@@ -70,6 +70,9 @@ export function holdLatePregnancyWeek(
         continue
       }
       if (canWrite && weekLate && held != null && ex.suggested_load_kg > held) rebuildLoadForExercise(ex, entry, held)
+      // A FIND-YOUR-WEIGHT PRICE (a never-logged lift at the testing week's price, mesocycle-edit.ts) is a starting guess,
+      // like the testing week's own: it is held to a reference that exists, and it never becomes one (B5e, F2).
+      if (ex.find_weight_price) continue
       heaviestThisWeek.set(ex.name, Math.max(heaviestThisWeek.get(ex.name) ?? 0, ex.suggested_load_kg))
     }
   }

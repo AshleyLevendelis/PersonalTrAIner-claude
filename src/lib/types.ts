@@ -406,6 +406,9 @@ export interface Exercise {
   // 'related_lift' is TODAY'S ROW only (liveRowExercise, 30 Nov 2026): a lift never logged, priced from the same lift
   // on the other free-weight implement (related-lift-price.ts). Never written into a plan.
   load_source?: 'estimate' | 'known_weight' | 'assumed_body' | 'related_lift'
+  /** (B5e F2) This week's number is the testing week's FIND-YOUR-WEIGHT price, for a lift never logged in an ordinary week
+   *  of a plan that tests (mesocycle-edit.ts recomputeLoad): a starting guess, which the 28-week hold never records. */
+  find_weight_price?: boolean
   /** With load_source 'related_lift': the logged lift the number came from, e.g. "Neutral-Grip Dumbbell Press". */
   load_source_from?: string
   /**

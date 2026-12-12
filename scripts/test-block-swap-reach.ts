@@ -351,6 +351,44 @@ console.log('\n4. From 28 weeks, WITH a log: every road that writes a replacemen
   setSupabaseClient(null as never)
 }
 
+console.log('\n§5b. F2 (B5e): a find-your-weight price never becomes the 28-week hold\'s reference')
+{
+  const { holdLatePregnancyWeek } = await import('../src/lib/late-pregnancy-hold')
+  const { buildReplacementSlot } = await import('../src/lib/mesocycle-edit')
+  const { getExerciseEntry } = await import('../src/lib/exercise-db')
+  const LIFT = 'Dumbbell Shoulder Press'
+  const row = (kg: number, fw = false) => ({ name: LIFT, sets: 3, reps: '8-10', rest: '90s', suggested_load_kg: kg, ...(fw ? { find_weight_price: true } : {}) })
+  const day = (kg: number, fw = false) => [{ day: 'Monday', focus: 'Push', exercises: [row(kg, fw)] }] as never as import('../src/lib/types').WorkoutDay[]
+  const run = (fw: boolean) => {
+    const held = new Map<string, number>()
+    const w1 = day(10, fw), w2 = day(16), w3 = day(18)
+    holdLatePregnancyWeek(w1, false, true, held)
+    holdLatePregnancyWeek(w2, false, true, held)
+    holdLatePregnancyWeek(w3, false, true, held)
+    return [w2[0].exercises[0].suggested_load_kg, w3[0].exercises[0].suggested_load_kg]
+  }
+  const [unmarked2] = run(false)
+  const [marked2, marked3] = run(true)
+  check('5p. the case binds: an ordinary 10 kg week from 28 weeks holds the next week at 10', unmarked2 === 10, unmarked2)
+  check('5q. a find-your-weight 10 kg records nothing: the next week\'s plan number (16) stands and becomes the reference (the 18 after it holds at 16)', marked2 === 16 && marked3 === 16, [marked2, marked3])
+  // The swap road marks exactly that price: a never-logged lift, an ordinary week, a plan that tests.
+  const entry = getExerciseEntry(LIFT)!
+  const slot = { name: 'Machine Shoulder Press', sets: 3, reps: '8-10', rest: '90s', intensity: 'RPE 7', suggested_load_kg: 30 } as never
+  const wk = { phase_label: 'Hypertrophy', week_in_block: 2, is_deload: false, isCalibrationWeek: false, week_number: 6 } as never
+  const who = profile({ training_experience: 'intermediate' })
+  const tests = await quiet(() => buildReplacementSlot(slot, entry, who, wk, false, true))
+  const noTest = await quiet(() => buildReplacementSlot(slot, entry, who, wk, false, false))
+  const stepped = await quiet(() => buildReplacementSlot(slot, entry, who, wk, false, true, { kg: 12, step: true }))
+  check('5r. a swap in a plan that tests marks its find-your-weight price; a plan that never tested, or a week stepped from the last, does not',
+    tests.find_weight_price === true && !noTest.find_weight_price && !stepped.find_weight_price && (tests.suggested_load_kg ?? 99) < (noTest.suggested_load_kg ?? 0), [tests.find_weight_price, tests.suggested_load_kg, noTest.find_weight_price, noTest.suggested_load_kg, stepped.find_weight_price])
+  // A weight she LIFTED written over it (the testing anchor, the block offer, a rebuild's carry) is hers again: unmarked.
+  const { patchBlockFromLiftedKg } = await import('../src/lib/beat-target-offer')
+  const marked = { week_number: 6, block_number: 2, week_in_block: 2, phase_label: 'Hypertrophy', is_deload: false, days: [{ day: 'Monday', focus: 'Push', exercises: [{ ...tests }] }] } as never as MesocycleWeek
+  const patched = patchBlockFromLiftedKg([marked], who, { blockNumber: 2, dayName: 'Monday', exIndex: 0, exerciseName: LIFT, liftedKg: 18, fromWeekInBlock: 1 })
+  const after = patched.next[0].days[0].exercises[0]
+  check('5s. a weight she lifted written over a find-your-weight price clears the mark (the hold reads it again)', patched.patched && after.load_from_log === true && !after.find_weight_price, { patched: patched.patched, after: { kg: after.suggested_load_kg, fw: after.find_weight_price } })
+}
+
 console.log('\n§6. ONE PLAN START (B5e, the lead\'s review F8): generation dates its weeks from the start App saves')
 {
   // App stamps a new plan's start from its FINISHED week 1 (snapPlanStart over mesocycleData[0].days); generation had

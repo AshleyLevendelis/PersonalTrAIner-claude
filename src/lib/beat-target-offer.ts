@@ -400,6 +400,8 @@ export function patchBlockFromLiftedKg(
       load_hold: load.hold ?? undefined,
       // Her own lifted weight, so the proportion clamps leave it standing (types.ts, load_from_log).
       load_from_log: true,
+      // A weight she lifted is no longer the find-your-weight guess (B5e F2): the 28-week hold reads it again.
+      find_weight_price: undefined,
     }
     patched = true
     return {
@@ -460,6 +462,8 @@ export function lowerBlockFromKg(
       load_guidance: load.basis,
       load_hold: load.hold ?? undefined,
       load_from_log: true,
+      // A weight she lifted is no longer the find-your-weight guess (B5e F2): the 28-week hold reads it again.
+      find_weight_price: undefined,
     }
     patched = true
     return {

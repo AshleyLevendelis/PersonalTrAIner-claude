@@ -376,7 +376,7 @@ export async function recomputeLoad(
    * pass's (holdLatePregnancyWeeks).
    */
   holdAtLifted: LatePregnancyHold | null = null,
-): Promise<LoadPrescription> {
+): Promise<LoadPrescription & { findWeightPrice?: true }> {
   // A WARM-UP MOVE IS PRICED FROM THE PERSON, as generation prices it (24 Nov 2026, warmup.ts primerPrescription):
   // never the testing week's discount, never its own halved weight read back as last week's.
   if (entry.mechanics_tier === 'primer') return primerPrescription(entry, profile, sets)
@@ -403,6 +403,9 @@ export async function recomputeLoad(
   // taking the main slot is the session's heaviest work and the one he has never done on this kit: his log wins; in a
   // plan with a testing week, the light start the plan gave its own untested lifts; else the estimate. The card says
   // to find the working weight this session, as before.
+  // A NEVER-LOGGED LIFT IN AN ORDINARY WEEK OF A PLAN THAT TESTS takes the testing week's find-your-weight price (the
+  // 2 Nov rule below): a starting guess, so the 28-week hold never records it as her reference (B5e, the lead's F2).
+  const findWeightPrice = !isCalibrationWeek && planCalibrates && recommendation?.weightKg == null && previousLoadingWeek == null
   const load = prescribeLoad(entry, profile, {
     targetRpeLabel: intensity,
     isFirstBlock: false,
@@ -414,14 +417,15 @@ export async function recomputeLoad(
       // for this slot's range, capped at the anchor; otherwise never above what she lifted.
       ? (lifted == null ? recommendation.weightKg : lifted.afterDeload ? Math.min(lifted.resumeKg ?? lifted.kg, lifted.kg) : Math.min(recommendation.weightKg, lifted.kg))
       : undefined) ?? (!isCalibrationWeek && previousLoadingWeek && !previousLoadingWeek.step ? previousLoadingWeek.kg : undefined),
-    isCalibrationWeek: isCalibrationWeek || (planCalibrates && recommendation?.weightKg == null && previousLoadingWeek == null),
+    isCalibrationWeek: isCalibrationWeek || findWeightPrice,
     // His setup lifts, as the plan itself was priced from them when he skipped the testing week (knownWorkingWeightsFor).
     knownWorkingWeights: knownWorkingWeightsFor(profile),
     unverifiedPreviousLoadingWeekKg: recommendation?.weightKg == null && !isCalibrationWeek && previousLoadingWeek?.step ? previousLoadingWeek.kg : undefined,
   })
-  return isMainLiftReset && recommendation?.weightKg == null
+  const priced = isMainLiftReset && recommendation?.weightKg == null
     ? { ...load, basis: `New lift — find your working weight this session, then let it ramp from here. ${load.basis}` }
     : load
+  return findWeightPrice && priced.starting_weight_kg != null ? { ...priced, findWeightPrice: true } : priced
 }
 
 export interface ReplacementProgramming {
@@ -612,7 +616,9 @@ export async function buildReplacementSlot(
         forceStartingWeightKg: (previousLoadingWeek?.kg ?? fresh.starting_weight_kg) * DELOAD_LOAD_FRACTION,
       })
     : fresh
-  return applyReplacement(slot, entry, load, profile, programming)
+  const built = applyReplacement(slot, entry, load, profile, programming)
+  // Marked so the 28-week hold reads past it (F2); a later week priced from it (a step) is the plan's ordinary guess.
+  return !week.is_deload && fresh.findWeightPrice ? { ...built, find_weight_price: true } : built
 }
 
 /**
