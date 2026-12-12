@@ -740,7 +740,7 @@ async function main() {
     check('C13. a weigh-in typed on another day is left as typed, even at the setup figure', (db.daily_metrics ?? []).find(x => x.profile_id === e.id && x.date === '2026-05-06')?.weight_kg === 187)
 
     const app = strip(raw('src/App.tsx'))
-    const patched = app.slice(app.indexOf('const handleProfilePatched'), app.indexOf('const handleProfilePatched') + 500)
+    const patched = app.slice(app.indexOf('const handleProfilePatched'), app.indexOf('const handleProfilePatched') + 1800) // widened 12 Dec 2026: #13's due-date check sits first
     check('C14. App: a saved weight change runs the correction', /patch\.weight_kg != null && patch\.weight_kg !== previousKg\) void handleWeightLogged\(\{ kg: patch\.weight_kg, previousKg \}\)/.test(patched))
     check('C14b. ...and Profile hands its saves to it (the first build put it on the Exercise tab\'s copy, found by verify:setup-weight-correction)', /<ProfileScreen[\s\S]{0,1200}onProfileChanged=\{handleProfilePatched\}/.test(app))
     check('C15. ...which is correctStartingWeight', /profileCorrection\s*\?\s*await correctStartingWeight\(/.test(app))
