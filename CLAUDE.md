@@ -3050,6 +3050,11 @@ building phase. So just update the weight. No message."*
 
 - **Model and effort by risk: his ruling 30 Nov 2026, "Mix by risk"** (over cheaper everywhere and over Opus everywhere): the top model for screens, the plan engine, the coach, the phone and watch and the safety reviews; a cheaper model (Sonnet) in a fresh, short-lived session for small mechanical jobs (a why-sheet line, sorting exam results); finished builder sessions closed, and a long-running builder restarted fresh with a written handover, because a session's cost is mostly re-reading its own history.
 
+- **LEAN PACE: his ruling 12 Dec 2026, "Lean"** (over balanced, full speed and pausing), after hearing a day of builders
+  cost about $600 at API prices: at most ONE builder (the top model only for engine, coach, safety or production work)
+  and ONE tester on the cheaper model at a time; jobs small and scoped, each builder handing over at about 300k
+  context; check-ins every 6 hours; the lead restarts itself fresh with a written handover when its own context is
+  large, because every message re-reads it.
 - **One writer at a time in the main session.** Subagents (`investigator`,
   `engine-tracer`, `gate-runner`, `regression-reviewer`) are for
   investigation, verification and review — they read, trace and report, they
