@@ -249,14 +249,19 @@ export function rampIsShort(ex: Pick<Exercise, 'calibration_ramp' | 'ramp_up'>):
  * The ramp's cue for a row as the card shows it, or null: no ramp, no printed weight, or a weight held at the heaviest he
  * has told us he owns (the testing week's own stated-limit cue says what to do there: reps, not weight).
  */
-export function rampCueFor(ex: Pick<Exercise, 'name' | 'calibration_ramp' | 'ramp_up' | 'suggested_load' | 'suggested_load_kg' | 'reps' | 'load_hold'>): string | null {
+export function rampCueFor(
+  ex: Pick<Exercise, 'name' | 'calibration_ramp' | 'ramp_up' | 'suggested_load' | 'suggested_load_kg' | 'reps' | 'load_hold'>,
+  /** The build-up rows the grid DRAWS right now (SetGrid, after a typed set 1 re-works them; L3). Absent: the printed ones. */
+  onScreen?: { rows: number; fromBar: boolean } | null,
+): string | null {
   if (!ex.calibration_ramp || ex.suggested_load_kg == null || ex.load_hold === 'stated_limit') return null
   // The empty bar is the light ramp's first rung where its first rung is 0% (the implement's floor). And the words name
   // only the rows the card DRAWS (formatRampSets, the card's own reader): at a light aim the middle rung can land under the
   // bar and drop out, and "then one step between" over a single bar row would describe a set that is not there.
-  const fromBar = ex.ramp_up?.sets?.[0]?.load_percent === 0
   const drawn = formatRampSets(ex as Exercise)
   // None drawn (the aim IS the empty bar): no build-up rows at all.
-  const rows = drawn && drawn.kind === 'kg' ? drawn.sets.length : drawn == null && ex.suggested_load_kg != null ? 0 : (ex.ramp_up?.sets?.length ?? 0)
+  const printedRows = drawn && drawn.kind === 'kg' ? drawn.sets.length : drawn == null && ex.suggested_load_kg != null ? 0 : (ex.ramp_up?.sets?.length ?? 0)
+  const fromBar = onScreen ? onScreen.fromBar : ex.ramp_up?.sets?.[0]?.load_percent === 0
+  const rows = onScreen ? onScreen.rows : printedRows
   return rampCueText(ex.suggested_load ?? `${ex.suggested_load_kg}kg`, ex.reps ?? '', ex.calibration_ramp, rampIsShort(ex), fromBar, rows)
 }

@@ -257,6 +257,16 @@ for (const [label, over] of [['aged 66', { age: 66 }], ['an age not known', { ag
   check(`generation: ${label} gets only the LIGHT ramp, on the testing week, at the discounted testing price (M3)`,
     lights.length > 0 && lights.every(e => e.calibration_ramp === 'light') && discounted.every(d => d[1] === d[2]) && loaded(g.m).every(({ w, ex }) => !ex.calibration_ramp || w.isCalibrationWeek), discounted)
 }
+// L3: the cue names the rows the grid DRAWS after a typed set 1 re-works them (liveRamp), not the printed ones.
+const lightLift = begBar[0] ?? begLight[0]
+check('the cue follows the rows on screen: two drawn say "one step between", one drawn says "first", none drawn is the plain set-1 line (L3)',
+  /one step between/.test(rampCueFor(lightLift, { rows: 2, fromBar: true }) ?? '') && / first\. Stop/.test(rampCueFor(lightLift, { rows: 1, fromBar: true }) ?? '')
+  && /^Set 1 finds your weight/.test(rampCueFor(lightLift, { rows: 0, fromBar: true }) ?? '') && /a light set/.test(rampCueFor(lightLift, { rows: 2, fromBar: false }) ?? ''))
+const gridSrc = readFileSync('src/components/exercise/SetGrid.tsx', 'utf8').replace(/\/\/.*$/gm, '')
+const rowSrc = readFileSync('src/components/exercise/ExerciseRow.tsx', 'utf8').replace(/\/\/.*$/gm, '')
+check('source: the grid reports the LIVE build-up rows (after a typed set 1) and the row hands them to the cue (L3)',
+  /const drawnRows = rampKind === 'kg' \? \(liveRampSets\?\.length \?\? 0\) : null/.test(gridSrc) && /onBuildUpDrawn\?\.\(\{ rows: drawnRows, fromBar: drawnFromBar \}\)/.test(gridSrc)
+  && /onBuildUpDrawn=\{setDrawnRamp\}/.test(rowSrc) && /const rampCue = rampCueFor\(ex, drawnRamp\)/.test(rowSrc))
 none('a flagged knee, on a lift that loads the knee', { injuries: ['knee'] }, e => (getExerciseEntry(e.name)?.loads_joints ?? []).includes('knee'))
 none('pregnancy (any stage)', { health_conditions: ['pregnancy'], gender: 'female' })
 none('a level not known', { training_experience: null })

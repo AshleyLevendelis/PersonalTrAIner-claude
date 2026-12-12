@@ -162,7 +162,9 @@ export function ExerciseRow({
   // said "Find your weight this week… START HERE · Set 1 · start at ~70kg" under three logged sets. The header, the
   // "start here" label and the start hint describe set 1 of a search, so they go once every working set is in.
   const findingWeight = !!isCalibrationWeek && rampProgress.workingDone < ex.sets
-  const rampCue = rampCueFor(ex)
+  // THE CUE NAMES THE ROWS ON SCREEN (L3): the grid tells the row how many build-up rows it draws once set 1 is typed.
+  const [drawnRamp, setDrawnRamp] = useState<{ rows: number; fromBar: boolean } | null>(null)
+  const rampCue = rampCueFor(ex, drawnRamp)
   const catalogEntry = getExerciseEntry(ex.name)
   const carriesExternalLoad = catalogEntry ? isExternallyLoaded(catalogEntry) : true
   const hasLoadStatement = ex.suggested_load_kg != null || ex.suggested_assistance_kg != null || ex.suggested_added_load_kg != null
@@ -444,6 +446,7 @@ export function ExerciseRow({
           // place percentages become kilos.
           rampSets={ramp && ramp.kind !== 'stale' ? ramp.sets.map(r => ({ setNumber: r.setNumber, kg: 'kg' in r ? r.kg : undefined, reps: r.reps, percent: 'percent' in r ? r.percent : undefined })) : undefined}
           rampKind={ramp?.kind}
+          onBuildUpDrawn={setDrawnRamp}
           calibration={isCalibrationWeek}
           askEffort={askEffort}
           tourEffortPreview={tourAnchor && tourStage === TOUR_OPENS.effort}
