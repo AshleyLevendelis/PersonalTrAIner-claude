@@ -14,7 +14,7 @@ import { allowedEquipmentFor, getFlaggedJoints } from './exercise-plan'
 import { getExerciseEntry } from './exercise-db'
 import { resolveBodyBasis } from './load-prescription'
 import { referenceWeightFromSet } from './working-weight'
-import { implausibleLifts } from './lift-plausibility'
+import { implausibleLifts, type ImplausibleLift } from './lift-plausibility'
 
 export type FirstLiftKey = 'known_squat_kg' | 'known_bench_kg' | 'known_deadlift_kg'
 
@@ -91,8 +91,29 @@ export function firstLiftsPatch(profile: UserProfile, sets: Partial<Record<First
   }
   if (Object.keys(patch).length === 0) return { ok: false, message: 'Put in at least one lift, or tap "I don\'t know".' }
   const flagged = implausibleLifts({ ...profile, ...patch }, resolveBodyBasis(profile).assumed)
-  if (flagged.length > 0) return { ok: false, message: flagged[0].message }
+  if (flagged.length > 0) return { ok: false, message: flaggedInHisWords(flagged[0], sets) }
   return { ok: true, patch: { ...patch, skip_calibration_week: true } }
+}
+
+/**
+ * The implausible-set line in the figures HE TYPED (QA walker Q4, 12 Dec 2026): the shared check judges the plan's number
+ * worked out from his set (a 2,000 kg single becomes "1463.5 kg"), and quoting that told him about a weight he never
+ * typed. The ceiling line names his own set; the impossible-pair line names the sets he typed (and a stored figure only
+ * where he typed none).
+ */
+function flaggedInHisWords(f: ImplausibleLift, sets: Partial<Record<FirstLiftKey, FirstLiftSet>>): string {
+  const typed = (key: FirstLiftKey): string | null => {
+    const s = sets[key]
+    const w = (s?.weightKg ?? '').trim(), r = (s?.reps ?? '').trim()
+    return w && r ? `${Number(w)} kg for ${Number(r)} ${Number(r) === 1 ? 'rep' : 'reps'}` : null
+  }
+  const keyOf = (lift: ImplausibleLift['lift']): FirstLiftKey => (lift === 'squat' ? 'known_squat_kg' : lift === 'bench' ? 'known_bench_kg' : 'known_deadlift_kg')
+  if (f.reason === 'above_ceiling') {
+    const mine = typed(keyOf(f.lift))
+    return mine ? f.message.replace(/^A (\w+) of [\d.]+ kg is/, `A $1 set of ${mine} is`) : f.message
+  }
+  const dead = typed('known_deadlift_kg'), bench = typed('known_bench_kg')
+  return dead && bench ? `A deadlift set of ${dead} alongside a bench set of ${bench} is unusual: a deadlift is normally a good deal heavier.` : f.message
 }
 
 /** The card's words, in one place. */
