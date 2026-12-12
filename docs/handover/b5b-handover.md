@@ -60,8 +60,12 @@ the lead's own session, or the session that created you) with the tip, then reba
   result, re-run them. CLAUDE.md lines for batch 2's A, B, C are NOT written yet (under the "Builder B5, 12 Dec 2026"
   section; some gates read CLAUDE.md: `grep -ln CLAUDE.md scripts/test-*.ts`, re-run them after). The handover's older
   note `docs/handover/b5-batch2-handover.md` (on batch 2) has A-C's detail and named-not-done items.
-- **D: NOT STARTED.** The lead's answer: build items 1-4, 6, 7 of `docs/plans/b5-batch2.md` D; item 5 (re-calibrating at
-  a block start in place of his 10 Oct "Offer it") is HELD until Ashley answers. Ramp wording all in ONE place, the
+- **D: NOT STARTED. BUILD ALL OF IT, items 1-7.** Ashley ruled on item 5 on 12 Dec 2026 (relayed by the lead), in his
+  words **"Go with the build-up in the session"** (option A, over keeping the offer). It REVERSES his 10 Oct "Offer it"
+  for MAIN lifts: a block start (and a new variation, batch 2 C) re-calibrates with a short ramp to the target set from
+  the carried estimate, and the block-start offer goes for main lifts (accessories keep it). Record it in CLAUDE.md (mark
+  the 10 Oct "Offer it" line under "His rulings of 10 Oct 2026" reversed for main lifts, with his words and the date) and
+  in BACKLOG. Order unchanged: R1-R5 first. Ramp wording all in ONE place, the
   phrasebook (`coach-voice.ts`), plain words, so a change after he sees screenshots is cheap.
 
 ## The code D touches (traced 12 Dec 2026)
