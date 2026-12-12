@@ -43,7 +43,9 @@ const heroSets = () => ev(`(() => { const m = document.querySelector('[data-test
 
 // seen-loaded: the loaded lifts were done before, so a set from the watch saves at the row's own weight (F8, 4 Dec 2026: a
 // first session's next box is his to fill, and the watch's tick saved nothing).
-await go('&session-day=1&health=android&seen-loaded=1')
+// strength-week (11 Dec 2026): today in the plan's first Maximal Strength week, whose 4-6 squat builds up in three rows,
+// as the warm-up section below needs (an 8-12 squat builds up in two since the build-up follows the work's intensity).
+await go('&session-day=1&health=android&seen-loaded=1&strength-week=1')
 check('0. the app is up', (await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)) === true)
 await wait(1500)
 if (await ev(`!!(${btn('/^Not now$/')})`)) { await clickAt(btn('/^Not now$/')); await wait(500) }
@@ -61,9 +63,12 @@ check('1d. a loaded lift is sent as "sets × reps @ N kg" figures', !!target, se
 check('1e. with its rest', (target?.restSeconds ?? 0) > 0, target)
 // The row's own figure: open it and read what its first tick would save.
 const rowSel = `[...document.querySelectorAll('[data-today-exercises] [data-exercise-name]')].find(r => r.dataset.exerciseName === ${JSON.stringify(target?.name ?? '')})`
+let rowWeight2 = null
 const rowWeight = await (async () => {
   if (!(await ev(`!!${rowSel}?.querySelector('[data-set-tick]')`))) { await clickAt(`${rowSel}?.querySelector('[role="button"]')`); await wait(900) }
   const w = await ev(`${rowSel}?.querySelector('[data-set-tick="open"][data-next-set="Set 1"]')?.dataset.nextWeight ?? null`)
+  // Set 2's own weight too: a strength week's sets climb (82.5, 90, 97.5), and each set saves at its own box's number.
+  rowWeight2 = await ev(`${rowSel}?.querySelector('[data-set-tick="open"][data-next-set="Set 2"]')?.dataset.nextWeight ?? null`)
   await clickAt(`${rowSel}?.querySelector('[role="button"]')`); await wait(700) // closed again, so the watch has to open it
   return w
 })()
@@ -180,7 +185,7 @@ const ticks = await ev(`(() => { const r = ${rowSel}; return r ? [...r.querySele
 check('2c. by the row\'s own ticks: Set 1 and Set 2 of that lift', Array.isArray(ticks) && ticks.some(l => /^Set 1\b/.test(l)) && ticks.some(l => /^Set 2\b/.test(l)), ticks)
 const rows = await ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => r.session_id !== 'ws-seen').filter(r => r.exercise_name === ${JSON.stringify(target?.name ?? '')} && !r.is_warmup).map(r => ({ n: r.set_number, kg: r.weight_kg }))`)
 const local = await ev(`(() => { try { return JSON.stringify(Object.entries(localStorage).filter(([k]) => /set/i.test(k)).map(([, v]) => v)).includes(${JSON.stringify(target?.name ?? '')}) } catch { return false } })()`)
-check('2d. saved at the weight the row prints (the phone\'s number, never the watch\'s)', rows.length === 2 && rows.every(r => Math.abs(r.kg - parseFloat(rowWeight)) < 0.01), { rows, rowWeight, local })
+check('2d. saved at the weight each set\'s row prints (the phone\'s number, never the watch\'s)', rows.length === 2 && rows.every(r => Math.abs(r.kg - parseFloat(r.n === 1 ? rowWeight : (rowWeight2 ?? rowWeight))) < 0.01), { rows, rowWeight, rowWeight2, local })
 const resent = await until(lastSent, v => v?.exercises?.find(x => x.name === target?.name)?.done === 2, 30)
 check('2e. the watch is sent the new count', resent?.exercises?.find(x => x.name === target?.name)?.done === 2)
 // THE WATCH IS TOLD WHERE THE PHONE IS (his gym report 27 Nov 2026: "the watch and phone disagree"): the lift and the

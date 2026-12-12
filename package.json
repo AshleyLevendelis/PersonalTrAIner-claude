@@ -120,6 +120,8 @@
     "test:sim-users": "TZ=UTC tsx scripts/test-sim-users.ts",
     "test:fixture-values": "tsx scripts/test-fixture-values.ts",
     "measure:volume": "NODE_ENV=production tsx scripts/measure-volume.ts",
+    "measure:session-shape": "NODE_ENV=production tsx scripts/measure-session-shape.ts",
+    "measure:load-progression": "NODE_ENV=production tsx scripts/measure-load-progression.ts",
     "test:differentiation": "tsx scripts/run-differentiation-audit.ts",
     "test:llm-review": "tsx scripts/run-llm-review.ts",
     "test:schema-parity": "node scripts/test-schema-parity.mjs",
@@ -241,6 +243,8 @@
     "test:onboarding-slots": "tsx scripts/test-onboarding-slots.ts",
     "test:working-weight-words": "tsx scripts/test-working-weight-words.ts",
     "test:lift-effort": "tsx scripts/test-lift-effort.ts",
+    "test:progression-rules": "tsx scripts/test-progression-rules.ts",
+    "test:session-shape-rules": "tsx scripts/test-session-shape-rules.ts",
     "test:set-nudge": "tsx scripts/test-set-nudge.ts",
     "test:bodyweight-progression": "tsx scripts/test-bodyweight-progression.ts",
     "test:qa-walk": "tsx scripts/test-qa-walk.ts",
@@ -562,6 +566,8 @@
     "test:concurrent-activity": "tsx scripts/test-concurrent-activity.ts",
     "verify:one-number": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/one-number.mjs",
     "verify:lift-effort": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/lift-effort.mjs",
+    "verify:load-session": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/load-session.mjs",
+    "verify:reps-cap": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/reps-cap.mjs",
     "verify:bodyweight-next-step": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/bodyweight-next-step.mjs",
     "verify:set-nudge": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/set-nudge.mjs",
     "verify:usual-meals": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/usual-meals.mjs",
@@ -932,7 +938,9 @@
     "verify:chat-opens-latest": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-opens-latest.mjs",
     "test:warmup-swap-balance": "tsx scripts/test-warmup-swap-balance.ts",
     "test:add-sport": "tsx scripts/test-add-sport.ts",
-    "verify:add-sport": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/add-sport.mjs"
+    "verify:add-sport": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/add-sport.mjs",
+    "test:low-recovery-trim": "tsx scripts/test-low-recovery-trim.ts",
+    "test:lower-mains-alternate": "tsx scripts/test-lower-mains-alternate.ts"
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "8.3.0",

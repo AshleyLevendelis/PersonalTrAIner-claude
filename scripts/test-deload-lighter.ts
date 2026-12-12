@@ -104,6 +104,18 @@ function blockPairs(weeks: MesocycleWeek[]) {
 }
 
 // ---------------------------------------------------------------------------
+// SCAN=1 re-derives the fixtures below: every bodyweight, low-recovery plan in the grid, printing the keys whose block
+// pairs are the dead-end case (no loaded row, sets already at the floor).
+if (process.env.SCAN === '1') {
+  const hits: string[] = []
+  for (const key of combos.keys()) {
+    if (!key.startsWith('bodyweight|') || !key.includes('|low|')) continue
+    const n = blockPairs(plan(key)).filter(p => p.before.loadedRows === 0 && p.deload.sets >= p.before.sets).length
+    if (n > 0) hits.push(`${key} (${n})`)
+  }
+  console.log(`SCAN: ${hits.length} keys\n${hits.join('\n')}`)
+  process.exit(0)
+}
 console.log('\n[1] The profiles the measurement named')
 // ---------------------------------------------------------------------------
 {
@@ -124,11 +136,13 @@ console.log('\n[1] The profiles the measurement named')
   // engine for block pairs with no loaded row and sets already at the floor.
   // It named these four and no others in the first 768 — the corner is
   // smaller than it was.
+  // RE-ANCHORED 11 Dec 2026 (Builder B4): the four keys above stopped being the dead-end case once low recovery was
+  // topped up and accessories started at 3 sets (their deloads now have sets to shed). Re-derived with SCAN=1 over the
+  // grid's bodyweight, low-recovery corner: these three, and no others.
   const OFFENDERS = [
-    'bodyweight|wrists|45-60|combat|beginner|fat_loss|low|love',
-    'bodyweight|wrists|45-60|combat|novice|hypertrophy|low|tolerate',
-    'bodyweight|wrists|60-90|combat|novice|conditioning|low|avoid',
-    'bodyweight|wrists|90+|combat|beginner|conditioning|low|tolerate',
+    'bodyweight|shoulders|30-45|functional|beginner|hypertrophy|low|tolerate',
+    'bodyweight|shoulders|30-45|functional|beginner|functional|low|avoid',
+    'bodyweight|wrists|45-60|bodybuilding|beginner|conditioning|low|tolerate',
   ]
 
   let pairsSeen = 0

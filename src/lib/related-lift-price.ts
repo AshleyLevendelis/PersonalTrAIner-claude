@@ -22,12 +22,13 @@
 // ---------------------------------------------------------------------------
 
 import { EXERCISE_DATABASE, getExerciseEntry, type ExerciseEntry } from './exercise-db'
-import { withWorkingLoadKg } from './progression-engine'
+import { withWorkingLoadKg, catchUpBarred } from './progression-engine'
 import { layoffWeightFrom, liftLayoff, type LayoffStatus } from './layoff'
 import { lateInPregnancy } from './health-conditions'
 import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile } from './types'
 import { categorize, getEquipmentFloorKg, isExternallyLoaded, loadingMode, plateStepKg, statedCeilingKg, variantPriceFraction } from './load-prescription'
 import { percentOf1RM, LIFT_SET_MAX_REPS } from './working-weight'
+import { lifterContextOf } from './lifter-context'
 
 /** Dumbbells -> barbell: a pair moves at most 90% of the barbell, so the barbell is at least 1/0.9 of the pair. */
 /* The card's sentence lives here, beside the only thing that writes it, so it loads on demand with it (first paint). */
@@ -85,7 +86,7 @@ export function relatedLiftsFor(target: ExerciseEntry): ExerciseEntry[] {
     && e.angle_vector === target.angle_vector)
 }
 
-export interface RelatedSet { weight_kg: number; reps_completed: number; is_bodyweight?: boolean; is_warmup?: boolean }
+export interface RelatedSet { weight_kg: number; reps_completed: number; is_bodyweight?: boolean; is_warmup?: boolean; rpe?: number | null }
 export interface RelatedPrice {
   kg: number
   fromName: string
@@ -110,7 +111,10 @@ export function priceFromRelatedLift(
   target: ExerciseEntry,
   repsLabel: string,
   printedKg: number,
-  sessions: { entry: ExerciseEntry; sets: readonly RelatedSet[]; daysAgo: number }[],
+  /** `prescribedTop`: the top of the range THAT session's date prescribed the related lift. A number: a set at exactly it
+   *  with no effort answer is a tick. Null: asked and not known, so every set with no answer is read as a tick (fails safe).
+   *  Absent: not asked (a caller with no plan), and the sets are read as typed. */
+  sessions: { entry: ExerciseEntry; sets: readonly RelatedSet[]; daysAgo: number; prescribedTop?: number | null }[],
   /** A stated kit limit for the target (statedCeilingKg): the converted number never passes it. */
   ceilingKg: number | null = null,
 ): RelatedPrice | null {
@@ -124,11 +128,18 @@ export function priceFromRelatedLift(
     for (const set of s.sets) {
       const w = Number(set.weight_kg), r = Number(set.reps_completed)
       if (set.is_warmup || set.is_bodyweight || !(w > 0) || !Number.isInteger(r) || r < 1 || r > LIFT_SET_MAX_REPS) continue
-      const e1rm = w * (1 + r / 30)
+      // AN UNTYPED TICK IS DONE AS PRESCRIBED, NEVER A SET TO THE LIMIT (the lead's review of 8893e70, item 1; S5's rule): a
+      // tick logs the top of its range (L4), so its reps are the app's number, not a count he made. It supports its own
+      // weight, converted, for as many reps as it logged or fewer, and nothing for more: never worked up to more reps, and
+      // never above what the same set read to the limit would price.
+      const answered = set.rpe != null && Number.isFinite(Number(set.rpe))
+      const tick = !answered && s.prescribedTop !== undefined && (s.prescribedTop == null || r === s.prescribedTop)
+      if (tick && top > r) continue
+      const convert = (x: number) => mode === 'dumbbell' ? (x * 2) * DUMBBELL_PAIR_TO_BARBELL : (x * BARBELL_TO_DUMBBELL_PAIR) / 2
       // Into the target's own unit: a dumbbell log is per hand, a barbell log is the bar.
-      const targetE1rm = mode === 'dumbbell' ? (e1rm * 2) * DUMBBELL_PAIR_TO_BARBELL : (e1rm * BARBELL_TO_DUMBBELL_PAIR) / 2
       // A lighter variant (close-grip, floor press) keeps its own discount off the parent's price (price_fraction).
-      const raw = targetE1rm * variantPriceFraction(target) * percentOf1RM(top, TARGET_RPE) / 100
+      const toLimit = convert(w * (1 + r / 30)) * variantPriceFraction(target) * percentOf1RM(top, TARGET_RPE) / 100
+      const raw = tick ? Math.min(convert(w) * variantPriceFraction(target), toLimit) : toLimit
       const step = plateStepKg(tMode)
       const kitCapped = ceilingKg != null && raw > ceilingKg
       const capped = kitCapped ? ceilingKg : raw
@@ -150,7 +161,11 @@ export interface RelatedCardWeight { kg: number; note: string; fromName: string;
  * lead's review of e6b989f, S1).
  */
 const RELATED_HELD = { held: true } as const
-export interface RelatedCardArgs { profileId: string; ex: Exercise; today: string; profile: UserProfile | null | undefined; layoff: LayoffStatus; currentWeek: MesocycleWeek | undefined }
+export interface RelatedCardArgs {
+  profileId: string; ex: Exercise; today: string; profile: UserProfile | null | undefined; layoff: LayoffStatus; currentWeek: MesocycleWeek | undefined
+  /** The reps the plan prescribed a lift on a date ("8-12"), or null when not known: a tick is read off it. */
+  prescribedRepsOn?: (exerciseName: string, date: string) => string | null
+}
 
 /**
  * A NEVER-LOGGED LIFT'S CARD WEIGHT FROM A RELATED LIFT (related-lift-price.ts), or null. The lead's review of 30 Nov
@@ -165,7 +180,7 @@ export interface RelatedCardArgs { profileId: string; ex: Exercise; today: strin
  */
 export async function relatedCardWeight(
   reads: { lastSessionSets: (profileId: string, exerciseId: string, beforeDate: string, opts?: { throwOnFail?: boolean }) => Promise<ExerciseSetLog[]> },
-  { profileId, ex, today, profile, layoff, currentWeek }: RelatedCardArgs,
+  { profileId, ex, today, profile, layoff, currentWeek, prescribedRepsOn }: RelatedCardArgs,
 ): Promise<RelatedCardWeight | typeof RELATED_HELD | null> {
   const printed = ex.suggested_load_kg
   const entry = getExerciseEntry(ex.name)
@@ -183,14 +198,21 @@ export async function relatedCardWeight(
     const sets = await reads.lastSessionSets(profileId, r.id, today)
     const date = sets[0]?.date ?? null
     const daysAgo = date ? Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000) : -1
-    return { entry: r, sets, daysAgo, date }
+    // THE RANGE THAT DAY PRESCRIBED, so a tick is read as one (item 1). Not known is null: every unanswered set a tick.
+    const reps = date && prescribedRepsOn ? prescribedRepsOn(r.name, date) : null
+    const prescribedTop = reps ? topOfRange(reps) : null
+    return { entry: r, sets, daysAgo, date, prescribedTop }
   }))
   if (held) return sessions.some(s => s.sets.some(x => !x.is_warmup)) ? RELATED_HELD : null
   const price = priceFromRelatedLift(entry, ex.reps, printed, sessions, profile ? statedCeilingKg(entry, profile) : null)
   if (!price) return null
   const lay = liftLayoff(layoff, sessions.find(s => s.entry.name === price.fromName)?.date ?? null, today)
   const eased = layoffWeightFrom(price.kg, lay, entry)
-  const shown = withWorkingLoadKg(ex, eased, profile ?? undefined).suggested_load_kg ?? eased
+  // NEVER ABOVE THE PRINTED NUMBER FOR A LIFTER BARRED FROM CATCHING UP (the lead's review H2, and of 8893e70 item 1): a
+  // beginner, a flagged or "Other" joint, any pregnancy, or a lifter not known opens no lift above the plan by ANY road.
+  const barred = catchUpBarred(ex.name, lifterContextOf(profile) ?? {})
+  const clamped = withWorkingLoadKg(ex, eased, profile ?? undefined).suggested_load_kg ?? eased
+  const shown = barred ? Math.min(clamped, printed) : clamped
   // REAL EVIDENCE WINS (the lead's review of e6b989f, S1): a related lift that prices at or below the printed number is
   // still his log, and is used; only NO related log falls through to the first-session price.
   // "Held at your kit limit" only when the limit is what the row shows: an old log eased BELOW the limit was not held

@@ -173,7 +173,7 @@ async function main() {
     check('an unreviewed session and a missed day still come first', pickNudge({ ...nin2, awaitingFeel: { date: T, isToday: false } }, [])?.kind === 'session_feel')
     check('it never tells him he got it wrong, and gives no heart rate to hold', !/too hard|too fast|wrong|should|must|keep (it|your heart rate) (under|below)/i.test(said?.text ?? ''))
     const chatSrc = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
-    check('the chat asks the rule with the plan\'s own session for the date, and passes no maximum when a condition is ticked', /effortGap: easyRanHard\(\{[\s\S]{0,400}session\?\.plannedActivity[\s\S]{0,300}estimatedMax: \(profile\.health_conditions \?\? \[\]\)\.length > 0 \? null : estimatedMaxHeartRate\(profile\.age\)/.test(chatSrc))
+    check('the chat asks the rule with the plan\'s own session for the date, and passes no maximum when a condition is ticked', /effortGap: easyRanHard\(\{[\s\S]{0,400}session\?\.plannedActivity[\s\S]{0,300}estimatedMax: zonesBarred\(profile\.health_conditions\) \? null : estimatedMaxHeartRate\(profile\.age\)/.test(chatSrc))
     const coach = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
     check('the coach is told how to answer a yes: the talk test, why easy days are easy, and still no number to hold', /AN EASY SESSION THAT RAN HARD/.test(coach) && /talk test/.test(coach) && /Still never a heart rate number to hold/.test(coach) && /take their word and move on/.test(coach))
   }

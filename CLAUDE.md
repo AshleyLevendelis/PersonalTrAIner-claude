@@ -197,6 +197,60 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   mine, 23 Nov 2026, his Push & Press day): never after isolation, finisher or trunk work. `test:compound-order`,
   `measure:compound-order` (735 -> 88 of 4,608 days; the 88 are knee-rehab days). The label and the block rotation can
   still name different main lifts on 826 of 4,499 days (BACKLOG)
+- **The weight follows his log: his "yes start the weight and session fixes", 11 Dec 2026** (Builder B4; CSCS the
+  rulebook's T7; `docs/plans/load-session-fixes.md`): after a deload the card resumes from the last loading session (+1
+  step if it was done; a new block's range carried by the estimated max at 2 in reserve), never reset to the printed
+  number (the printed plan keeps his 3 Dec "never past it"); an unfinished session holds; every session is judged on the
+  range ITS date prescribed; **a ticked set with nothing typed logs the TOP of the range** (it REVERSES the bottom-of-
+  range tick for a working set; the box shows the number it logs); the block offer reads loading weeks; week 2 is priced
+  at 2 in reserve; double progression: 2 steps past the top + 2, catch-up for a lift's first 3 sessions or >15% under,
+  capped 10% (lower-body compound) / 5% a session, reps first where one step is over 8% (the row's range widens to it), no
+  catch-up for a beginner, a novice's spinal lift or a flagged joint. `test:progression-rules`, `verify:load-session` A,
+  `measure:load-progression`. **And the lead's review of 11 Dec 2026 (CSCS, the lead's; everything FAILS SAFE)**: no
+  catch-up for a beginner, a flagged joint (temporary ease-offs and "Other" included), pregnancy or a level NOT KNOWN, on
+  the card, the summary and a swap (`lifter-context.ts`, `catchUpBarred`); ONE session's move everywhere
+  (`outgrown.ts sessionRaiseCeilingKg`: the card, the deload resume, the set nudge's chain from the session's start, the
+  testing week's anchor); an untyped tick is "done as prescribed", never 0 in reserve; a first exposure priced from his
+  other lifts sits above the plan only for someone who may catch up; no block-start raise offer from 28 weeks pregnant.
+  `test:progression-rules` §2, §8, §9, `test:set-nudge` §7, `test:testing-week-both-ways` §10
+- **The QA walker's findings, 11 Dec 2026 (CSCS, the lead's)**: the finish card's "next session" is the next session's
+  card (`nextSessionLines`, the card's own reader, lifts done today only, never "today"); an upper/lower week of four or
+  six days leads its second lower day with a hinge ("Hinge & Legs"), and the scorer flags a week whose lower main lifts
+  are all one pattern (`lower_mains_not_alternated`, new: Selection scores on such weeks are not comparable across it);
+  a swap keeps the same movement (substitution group) above the same tier; hip abduction and adduction are
+  `isolation_hip`, never a hinge. `test:lower-mains-alternate`, `test:progression-rules` §10. **And (Q2, the same day)**:
+  a hypertrophy week's squat day trades its carry for a chest press or a row ("Squat & Legs"), a fat-loss week carries on
+  one day at most, conditioning and functional keep theirs, and a six-day upper/lower week alternates; the scorer flags
+  a short hypertrophy week starving chest or back (`short_hypertrophy_upper_starved`, new) and extra carry days
+  (`carries_more_than_goal_needs`, new); Profile's schedule asks to rebuild once, when the sheet is done; a testing-week
+  lift with its sets logged drops its find-your-weight words. `test:lower-mains-alternate` §5, `verify:profile-fixes`
+  §12, `verify:calibration-search` 16. **And (Q3)**: a testing-week lift answered all Easy starts week 2 at the card's
+  find-your-weight start; Hard sets never get more reps at the same weight (week 2 keeps the tested range where the step
+  lands above them); the testing week's note says RPE 7 (3 reps left) and never "close to failure"; the same weight
+  copies the last set's reps however it was filled; a band move has no kg box ("Band"). `test:testing-week-both-ways`
+  §11, `test:week-note`, `verify:calibration-search` 9c, `verify:exercise-add` §9
+- **The session: his same words, 11 Dec 2026** (CSCS the rulebook's T2/T3/T6/T14/T16): a sport costs a notch of
+  recovery only when HARD (stated effort 0.7+, or combat more than twice a week; it replaces the 6 Sep "2+ sessions"
+  rule); the scorer's low-recovery time exemption is gone (**time scores for low recovery before 11 Dec are not
+  comparable**); **low recovery trains a SHORTER session: the lead's ruling the same day, recorded as CSCS (narrowing
+  item 7's top-up for low recovery only)**: about three quarters of a high-recovery peer's working sets, in fewer
+  exercises at full sets (never thinned to 2), the main lift and each pattern twice a week kept, the spare time offered
+  as optional mobility (`trimLowRecoveryWeek`, `workBudgetSeconds`; the lead's review T1: never required work, each plane
+  its own pattern, "elsewhere" counted in DAYS, never out of the push:pull band, `test:low-recovery-trim`); accessories
+  start at 3 sets past beginner; resistance exercises capped by length and level; the build-up by pattern and intensity
+  (40/60/80%, 3 heavy (sets of 5 or fewer, the range's bottom: the lead's ruling, confirmed), 2 moderate, 1 light, a feeler or nothing for a later lift of a warmed pattern, no empty bar, no
+  near-max single), priced 75 s a set, the reserve 3-8 min (8-10 with the prep drill); **a 3-5 min cool-down** in the
+  Finish section (open for a beginner and from 60, one tap otherwise, dropped first when time is short, "for how it feels
+  and your range of motion", never soreness or lactic acid). `test:session-shape-rules`, `verify:load-session` B,
+  `measure:session-shape`
+- **Heart-rate zones on a cardio session: HIS, 10 Dec 2026, "I do want heart rates in that… know what zone you're in"**
+  (it REVERSES the lead's 5 Dec removal of zone wording for the cardio card; nothing is prescribed by heart rate): opt-in
+  on Profile, Training, Heart-rate zones (on this phone, off by default); the maximum from a peak near or above the
+  estimate, else Tanaka (never 220 - age), ± 10; the reserve (Karvonen) with 3+ mornings in 7 days; always with the
+  talk test; "indicative on the wrist" for rounds or skipping; never with a health condition or pregnancy, **nor when
+  the profile could not be read (the lead's review H1: not known is not "none")**; a session peak only within 15 of the
+  estimate (no age: two sessions, at most 210); Profile and the card read one source (`useZoneBasis`).
+  `test:session-shape-rules` §5, `verify:load-session` C
 - **The testing week sets week 2 both ways** (CSCS, mine, 24 Nov 2026, his "some too light, others too heavy"): the
   "How was set 1?" answer is kept on the set; every set becomes an estimated max carried to next week's reps; a Hard,
   short or lighter testing session LOWERS the rest of the testing block (the one exception to "never downward"), a
@@ -1729,6 +1783,34 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   ruling "Only if they like cardio"; Profile and `propose_running_goal` for everyone.
   `test:running-ladder`, `verify:running-day`, `measure:running-personas`, `docs/plans/running.md`. Needs the
   `running_goal` migration, the `chat-gemini` deploy and an exam run
+
+### His rulings of 11 Dec 2026, the coaching rulebook (`docs/research/coaching-rulebook-2026-12-10.md`)
+- **"yes, go ahead with all six changes"** (11 Dec 2026, in the lead's conversation), approving the rulebook's verdicts
+  that CHANGE his earlier decisions. As they apply to the weights and the session (Builder B4):
+  - **Decision 1 (CHANGE), printed weights never past the estimate**: the estimate is a hypothesis to test, not a ceiling.
+    Built here as the CARD side (double progression with catch-up, the 10% / 5% caps, reps first on small loads, a line
+    saying why; rule T7, the lines under Promise 1 above). The printed plan still keeps his 3 Dec rule until the
+    session-zero calibration ramp (T8) lands in the next batch.
+  - **Decision 3 (KEEP FOR SOME), HR zones**: an opt-in layer with the uncertainty shown, effort words and the talk test
+    still first (rules C1-C4; the heart-rate zones line under Promise 1).
+  - **Decision 5 (CHANGE), 18 sets and 20-30 minutes**: the 18-set beginner ceiling stays; an exercise-count cap by level
+    and length (T3); 20-30 minute sessions are 4-5 exercises in pairs (main lift plus antagonist or non-competing pairs),
+    keeping squat-or-hinge, push and pull. BUILT: the count and the pairing, and (the lead's ruling) the time cap now
+    counts the session's pairs before it cuts, one rule for both (`shortSessionPairs`). MEASURED: that moved the mean
+    from 3.48 to 3.49 exercises; the limit is the 20-30 time model (the main lift's 2-minute rests and 75 s accessory
+    rests leave about four exercises in the 25-minute midpoint). **The lead's ruling (CSCS), 11 Dec 2026: 20-30 stays at
+    3-4 exercises; the rulebook's 4-5 is NOT taken** (his 15 Nov "main lift and two accessories"; a short session is
+    denser, not longer: never sized to the 30-minute top, never shorter accessory rests).
+- **The ticked set logs the box's number, the TOP of the range** (the lead's call under the CSCS delegation, 11 Dec 2026):
+  under double progression the box shows the target and a tick means it was hit. It NARROWS the old bottom-of-range tick
+  for a working set; his 27 Nov "Copy the last set" stands for later sets. **And a blank set never offers more than the
+  range's top** (his live Chin-Ups report the same day: last time's 10 on a 6-8 deload): box, tick, Log set button and
+  watch read one capped rule (`set-row.ts cappedAtPrescribedTop`); "last time × 10" stays a hint. `verify:reps-cap`
+- **A bodyweight lift that takes no added weight is chased to 20 reps at most** (CSCS, Builder B4's, 11 Dec 2026; or the
+  plan's own top where it prints more): with the tick logging the top and "one more rep" widening the row, a ticker had
+  climbed a rep a session without end. It NARROWS "bodyweight alone is not capped" (18 Nov) for the card's chase only;
+  the printed plan is unchanged. Past 20 the coach's answer is a harder variation, which has no card yet.
+  `test:bodyweight-progression` 4f2-4f4, sim:users B2
 
 ### His rulings of 6 Dec 2026, the coach's cost and depth (Builder E14; `docs/plans/coach-prompt-trim.md`)
 - **(A) "trim the rulebook and make sure it's cached."** The coach's rulebook (`COACH_RULES`) and its tool list are the

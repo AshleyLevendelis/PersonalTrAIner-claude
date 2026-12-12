@@ -6,7 +6,7 @@ import { dayArgInHisWords, liftMissingToday } from '@/lib/said-day'
 import { bestFor } from '@/lib/hold-best'
 import { sportToOffer, sportIsOtherTraining, alreadyNoted } from '@/lib/sport-offer'
 import { dueDateAsked } from '@/lib/due-date-ask'
-import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS, pregnancyWeeksOn, isHealthCondition } from '@/lib/health-conditions'
+import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS, pregnancyWeeksOn, isHealthCondition, zonesBarred } from '@/lib/health-conditions'
 import { conditionsSaid, conditionOfferName, HEALTH_CONDITION_OFFER_WORDS } from '@/lib/condition-offer'
 import { plainTyped } from '@/lib/typed-text'
 import { isRunningGoal, runningGoalLabel, raceDateWords, weeksBetween, reachableByRace, chooseRunningDays, raceDateMissing, RACE_DATE_QUESTION } from '@/lib/running'
@@ -86,6 +86,7 @@ import { planSessionKindToday, sessionKindFrom, buildSessionKindTodayProposal, S
 import { STYLE_OPTIONS, OFFERED_STYLE_OPTIONS, DURATION_OPTIONS, GOAL_OPTIONS } from '@/lib/onboarding-slots'
 import { getDurationBudgetSeconds } from '@/lib/session-duration'
 import { MOVEMENT_DEMANDS, TIMES_OF_DAY, canonicalDay, activityDays, describeActivity, reorderTracksForClassDays, HEAVY_TRACKS, activityCountsAsLoad, countWorkingSets } from '@/lib/concurrent-activity'
+import { demandsForSport, statedEffortFor } from '@/lib/sport-demands'
 import { getSplitForDays, generateMesocycle, setRandomSource, resetRandomSource } from '@/lib/exercise-plan'
 import { seededRngFromKey } from '@/lib/seeded-random'
 import type { ConcurrentActivity, FitnessGoal, ExerciseSetLog, Exercise } from '@/lib/types'
@@ -1739,7 +1740,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     effortGap: easyRanHard({
       logs: heartRecentCardio,
       plannedOn: date => { const a = trainingWeek.days.find(d => d.date === date)?.session?.plannedActivity; return a ? { activity: a.activity, targetRpe: a.targetRpe ?? null } : null },
-      estimatedMax: (profile.health_conditions ?? []).length > 0 ? null : estimatedMaxHeartRate(profile.age),
+      estimatedMax: zonesBarred(profile.health_conditions) ? null : estimatedMaxHeartRate(profile.age),
       today: activeSession.date,
     }),
   }
@@ -4178,8 +4179,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // case, where the point is to keep it out of FUTURE plans.
     const everyName = [...new Set(mesocycle.flatMap(w => w.days.flatMap(d => d.exercises.map(e => e.name))))]
     const needle = item.toLowerCase()
-    const onPlan = everyName.filter(n => n.toLowerCase() === needle
-      || new RegExp(`\\b${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(n.toLowerCase()))
+    // AN EXACT NAME WINS OUTRIGHT (verify:tradeoff-reach, 11 Dec 2026): "never give me Barbell Bench Press again" asked
+    // "Did you mean Barbell Bench Press, Incline Barbell Bench Press?" because the longer name contains the shorter. He
+    // named one exercise in full; only a partial word is a question.
+    const exact = everyName.filter(n => n.toLowerCase() === needle)
+    const onPlan = exact.length > 0 ? exact : everyName.filter(n =>
+      new RegExp(`\\b${needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(n.toLowerCase()))
     if (onPlan.length > 1) {
       return { ok: false, reason: `Did you mean ${onPlan.slice(0, 3).join(', ')}?` }
     }
@@ -6766,7 +6771,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
    * days one of them still carries a heavy session, and the card says which
    * rather than implying every class day got a light one.
    */
-  const buildConcurrentActivityProposal = (rawArgs: Record<string, unknown>): {
+  const buildConcurrentActivityProposal = (rawArgs: Record<string, unknown>, theirWords: string | null = null): {
     scopeKey: string
     preconditions: Record<string, unknown>
     payload: ConcurrentActivityPayload
@@ -6779,12 +6784,20 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if (!name || days.length === 0 || mesocycle.length === 0) return null
 
     const timeOfDay = (TIMES_OF_DAY as readonly string[]).includes(String(rawArgs.time_of_day)) ? rawArgs.time_of_day as ConcurrentActivity['timeOfDay'] : undefined
-    const demands = (Array.isArray(rawArgs.movement_demands) ? rawArgs.movement_demands : [])
-      .map(d => String(d)).filter(d => (MOVEMENT_DEMANDS as readonly string[]).includes(d))
-    const intensityRaw = typeof rawArgs.intensity === 'number' ? rawArgs.intensity : 0.6
+    // THE SAME DEMANDS AS PROFILE AND SETUP (the lead's review S4): the table's for a sport it knows (sport-demands.ts),
+    // with the coach's own estimate kept beside them for anything the table does not say.
+    const demands = [...new Set([...demandsForSport(name), ...(Array.isArray(rawArgs.movement_demands) ? rawArgs.movement_demands : [])
+      .map(d => String(d)).filter(d => (MOVEMENT_DEMANDS as readonly string[]).includes(d))])]
+    // HOW HARD COMES FROM HIS OWN WORDS, ON EVERY ROAD (the lead's review of 8893e70, item 3): the coach's number is an
+    // estimate, never his statement, so the coach's card reads his message through the reader setup reads
+    // (sport-demands.ts statedEffortFor). The app's own offer passes the effort that reader already found. Nothing said
+    // is nothing stored, and the plan's rule for an unstated effort decides.
+    const intensity = theirWords != null
+      ? statedEffortFor(name, theirWords)
+      : typeof rawArgs.intensity === 'number' && Number.isFinite(rawArgs.intensity) ? Math.min(1, Math.max(0, rawArgs.intensity)) : undefined
     const activity: ConcurrentActivity = {
       name, days, movement_demands: demands,
-      intensity: Math.min(1, Math.max(0, intensityRaw)),
+      ...(intensity != null ? { intensity } : {}),
       ...(timeOfDay ? { timeOfDay } : {}),
     }
 
@@ -8471,7 +8484,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           else refusal = moved.reason
         }
       } else if (result.proposal.kind === 'propose_concurrent_activity' && result.proposal.rawArgs) {
-        const activity = buildConcurrentActivityProposal(result.proposal.rawArgs)
+        const activity = buildConcurrentActivityProposal(result.proposal.rawArgs, userSaid)
         if (activity) built = { scopeKey: activity.scopeKey, preconditions: activity.preconditions, payload: activity.payload as unknown as Record<string, unknown>, preImage: activity.preImage, diff: activity.diff }
         else {
           // Either it is already recorded exactly like that, or no day the

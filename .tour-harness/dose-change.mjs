@@ -65,11 +65,21 @@ for (const date of futures ?? []) {
 }
 check('2a. a later day with a session is peeked', !!peeked, futures)
 const day2 = peeked ? new Date(`${peeked}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long' }) : ''
+// THE LAST EXERCISE PRESCRIBED IN REPS (RE-ANCHORED 12 Dec 2026): this took the day's last exercise, which became a
+// timed hold when the plan changed, and a hold has no reps to step. Walked from the last back, by the sheet's own steppers.
 const n = await ev(`document.querySelectorAll('[data-testid="peek-plan"] button[aria-label="Exercise options"]').length`)
-await clickAt(`document.querySelectorAll('[data-testid="peek-plan"] button[aria-label="Exercise options"]')[${n - 1}]`); await wait(500)
-check('2b. its last exercise\'s ⋮ offers "Change sets, reps or weight"', await has('[data-testid="peek-dose"]'))
-await clickAt(`document.querySelector('[data-testid="peek-dose"]')`)
-check('2c. ...it opens the sheet for that day', !!(await until(() => has('[data-testid="dose-sheet"]'), v => v, 20)) && (await text('[data-testid="dose-sheet"]')).includes(day2))
+let offersDose = false, opened = false
+for (let i = (n ?? 0) - 1; i >= 0; i--) {
+  await clickAt(`document.querySelectorAll('[data-testid="peek-plan"] button[aria-label="Exercise options"]')[${i}]`); await wait(500)
+  offersDose = await has('[data-testid="peek-dose"]')
+  if (!offersDose) break
+  await clickAt(`document.querySelector('[data-testid="peek-dose"]')`)
+  opened = !!(await until(() => has('[data-testid="dose-sheet"]'), v => v, 20)) && (await text('[data-testid="dose-sheet"]')).includes(day2)
+  if (await has('[data-testid="dose-reps-high"]')) break
+  await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await wait(500)
+}
+check('2b. a later exercise\'s ⋮ offers "Change sets, reps or weight"', offersDose)
+check('2c. ...it opens the sheet for that day', opened)
 const name2 = (await text('[data-testid="dose-sheet"] h2')).replace(/^Change /, '')
 const hasReps = await has('[data-testid="dose-reps-high"]')
 check('2d. its reps can be changed', hasReps)

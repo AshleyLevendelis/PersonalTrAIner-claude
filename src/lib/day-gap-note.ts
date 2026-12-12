@@ -68,7 +68,7 @@ function join(parts: string[]): string {
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
 }
 
-const LEG_PATTERNS = new Set(['knee_dominant', 'hip_hinge', 'single_leg', 'lunge', 'isolation_quad', 'isolation_hamstring', 'isolation_calf', 'isolation_glute'])
+const LEG_PATTERNS = new Set(['knee_dominant', 'hip_hinge', 'single_leg', 'lunge', 'isolation_quad', 'isolation_hamstring', 'isolation_hip', 'isolation_calf', 'isolation_glute'])
 
 /** What the day trains, in the order a person would say it. Read off the exercises, never off the label. */
 function whatTheDayIs(entries: ExerciseEntry[]): string {

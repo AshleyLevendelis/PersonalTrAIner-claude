@@ -23,6 +23,7 @@ import { pregnancyExclusion, pregnancyWarning } from './pregnancy-rules'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
 import { HEAVY_TRACKS, activityDays, reorderTracksForClassDays, effectiveRecoveryCapacity } from './concurrent-activity'
 import { dayAnchorExercise, anchorScore, canAnchor } from './session-derive'
+import { seededRngFromKey } from './seeded-random'
 import { isStartingOut, applyStartingOut, startingOutActivity } from './starting-out'
 import { applyPathwayWeek, PATHWAY_STRENGTH_NOTE, PATHWAY_STRENGTH_RUN_NOTE, BALANCE_WARMUP_ITEM } from './pathway'
 import { withCardioDays, cardioSplitFor } from './cardio-days'
@@ -39,6 +40,8 @@ type TrackFocus =
   | 'Push & Press'
   | 'Pull & Hinge'
   | 'Squat & Carry'
+  | 'Hinge & Legs'
+  | 'Squat & Legs'
   | 'Upper Pull & Core'
   | 'Full Body Power'
   | 'Full Body Strength'
@@ -212,6 +215,52 @@ export const TRACKS: Record<TrackFocus, TrackDefinition> = {
       { patterns: ['carry'], tier: 'tier2_compound', required: true },
       { patterns: ['single_leg'], tier: 'tier2_compound', required: false },
       { patterns: ['isolation_quad'], tier: 'tier3_isolation', required: false },
+      { patterns: ['isolation_calf'], tier: 'tier3_isolation', required: false },
+      { patterns: ['core'], tier: 'tier3_isolation', required: false },
+    ],
+  },
+  // THE SQUAT DAY WITHOUT A CARRY (the QA walker, 11 Dec 2026; CSCS, mine): on a hypertrophy week the carry slot gives
+  // way to upper-body volume, and on a fat-loss week a second carry day does. A 20-30 minute, four-day hypertrophy week
+  // had about 4 chest and 6 back sets against 15 for legs, with a carry taking one of the lower day's three or four
+  // places. A carry trains grip and trunk; it is not a hypertrophy driver for any muscle the goal is about, while chest
+  // and back each had one short day a week. The place goes to ONE horizontal press or row (whichever plane the week
+  // needs: a chest press where chest sits below back past the chest:back band, else a row), paired with the squat
+  // as a non-competing pair. A conditioning or functional week keeps its carries. Chosen in generateExercisePlan's
+  // day loop (goalTrackFor), never as a fallback; its upper slot is narrowed per week there.
+  'Squat & Legs': {
+    label: 'Squat & Legs',
+    primary_patterns: ['knee_dominant', 'single_leg'],
+    secondary_patterns: ['isolation_quad', 'isolation_calf', 'core'],
+    forbidden_patterns: ['isolation_bicep', 'isolation_tricep'],
+    primer_patterns: ['knee_dominant'],
+    required_patterns: [],
+    defining_patterns: ['knee_dominant', 'single_leg'],
+    slots: [
+      { patterns: ['knee_dominant'], tier: 'tier1_compound', required: true },
+      { patterns: ['horizontal_pull', 'horizontal_push'], tier: 'tier2_compound', required: true },
+      { patterns: ['single_leg'], tier: 'tier2_compound', required: false },
+      { patterns: ['isolation_quad'], tier: 'tier3_isolation', required: false },
+      { patterns: ['isolation_calf'], tier: 'tier3_isolation', required: false },
+      { patterns: ['core'], tier: 'tier3_isolation', required: false },
+    ],
+  },
+  // THE HINGE-LED LOWER DAY (the lead's QA walker, 11 Dec 2026; CSCS, the lead's 18 Nov rule "a week's lower-body main
+  // lifts alternate squat and hinge"): an upper/lower week of four or six days had two "Squat & Carry" days and no
+  // hinge-led day at all, so his week trained a back squat and a front squat as main lifts and hinged only with an RDL
+  // accessory. The second lower day leads with the hinge, single-leg work and a squat accessory beside it.
+  'Hinge & Legs': {
+    label: 'Hinge & Legs',
+    primary_patterns: ['hip_hinge', 'single_leg', 'knee_dominant'],
+    secondary_patterns: ['isolation_hamstring', 'isolation_calf', 'core'],
+    forbidden_patterns: ['horizontal_push', 'horizontal_pull', 'isolation_bicep', 'isolation_tricep'],
+    primer_patterns: ['hip_hinge'],
+    required_patterns: [],
+    defining_patterns: ['hip_hinge'],
+    slots: [
+      { patterns: ['hip_hinge'], tier: 'tier1_compound', required: true },
+      { patterns: ['single_leg'], tier: 'tier2_compound', required: true },
+      { patterns: ['knee_dominant'], tier: 'tier2_compound', required: false },
+      { patterns: ['isolation_hamstring'], tier: 'tier3_isolation', required: false },
       { patterns: ['isolation_calf'], tier: 'tier3_isolation', required: false },
       { patterns: ['core'], tier: 'tier3_isolation', required: false },
     ],
@@ -487,7 +536,7 @@ function trackTrainsLegs(track: TrackDefinition): boolean {
 }
 
 /** The leg movement patterns: compound and isolation. */
-const LEG_MOVEMENT_PATTERNS: ReadonlySet<string> = new Set(['knee_dominant', 'hip_hinge', 'single_leg', 'lunge', 'isolation_quad', 'isolation_hamstring', 'isolation_calf', 'isolation_glute'])
+const LEG_MOVEMENT_PATTERNS: ReadonlySet<string> = new Set(['knee_dominant', 'hip_hinge', 'single_leg', 'lunge', 'isolation_quad', 'isolation_hamstring', 'isolation_hip', 'isolation_calf', 'isolation_glute'])
 
 export function isLegPattern(pattern: string): boolean {
   return LEG_MOVEMENT_PATTERNS.has(pattern)
@@ -1635,6 +1684,49 @@ interface SupersetLabel {
   label: string
 }
 
+/**
+ * THE 20-30 MINUTE PAIRS, one rule for the time cap and the labels (11 Dec 2026, the lead's ruling: pairing happens
+ * before the time cap, because pairs share rest, which is the point of them). First an upper push with an upper pull
+ * (15 Nov 2026, CSCS: second-tier compounds, never across the main lift); then what is left, never the main lift, a
+ * movement-prep drill or cardio, in non-competing pairs, a lower-body lift with an upper-body or trunk one (the
+ * rulebook's Decision 5). `paired` is read and written: indices already in a pair stay out.
+ */
+function shortSessionPairs(entries: (ExerciseEntry | undefined)[], mainIdx: number, paired: Set<number>, isAnchor: (idx: number) => boolean): [number, number][] {
+  const out: [number, number][] = []
+  const isPush = (e: ExerciseEntry) => e.movement_pattern === 'horizontal_push' || e.movement_pattern === 'vertical_push'
+  const isPull = (e: ExerciseEntry) => e.movement_pattern === 'horizontal_pull' || e.movement_pattern === 'vertical_pull'
+  const compound = (idx: number) => { const e = entries[idx]; return !paired.has(idx) && e && e.mechanics_tier === 'tier2_compound' && (isPush(e) || isPull(e)) ? e : null }
+  for (let i = 0; i < entries.length; i++) {
+    const a = compound(i)
+    if (!a) continue
+    for (let j = i + 1; j < entries.length; j++) {
+      const b = compound(j)
+      if (!b || pairCrossesMainLift(mainIdx, i, j)) continue
+      if (!((isPush(a) && isPull(b)) || (isPull(a) && isPush(b)))) continue
+      paired.add(i); paired.add(j); out.push([i, j])
+      break
+    }
+  }
+  const LOWER: ReadonlySet<string> = new Set(['hip_hinge', 'knee_dominant', 'single_leg', 'isolation_quad', 'isolation_hamstring', 'isolation_hip', 'isolation_calf'])
+  const free = (idx: number) => {
+    if (paired.has(idx) || isAnchor(idx)) return null
+    const e = entries[idx]
+    return e && e.mechanics_tier !== 'primer' && e.mechanics_tier !== 'cardio' && e.mechanics_tier !== 'tier1_compound' ? e : null
+  }
+  for (let i = 0; i < entries.length; i++) {
+    const a = free(i)
+    if (!a) continue
+    for (let j = i + 1; j < entries.length; j++) {
+      const b = free(j)
+      if (!b || pairCrossesMainLift(mainIdx, i, j)) continue
+      if (LOWER.has(a.movement_pattern) === LOWER.has(b.movement_pattern)) continue
+      paired.add(i); paired.add(j); out.push([i, j])
+      break
+    }
+  }
+  return out
+}
+
 export function buildSupersetPairs(
   exercises: Exercise[],
   pool: ExerciseEntry[],
@@ -1687,28 +1779,15 @@ export function buildSupersetPairs(
   // compounds, never the main lift, never lower body (a squat paired with a hinge is the defect noted above), and
   // only at 20-30, where a full-body day's four patterns cannot otherwise fit.
   if (duration === '20-30') {
-    const isPush = (e: ExerciseEntry) => e.movement_pattern === 'horizontal_push' || e.movement_pattern === 'vertical_push'
-    const isPull = (e: ExerciseEntry) => e.movement_pattern === 'horizontal_pull' || e.movement_pattern === 'vertical_pull'
-    const shortPairable = (idx: number) => {
-      if (paired.has(idx)) return null
-      const e = pool.find(x => x.name === result[idx].name)
-      return e && e.mechanics_tier === 'tier2_compound' && (isPush(e) || isPull(e)) ? e : null
-    }
-    for (let i = 0; i < result.length; i++) {
-      const a = shortPairable(i)
-      if (!a) continue
-      for (let j = i + 1; j < result.length; j++) {
-        const b = shortPairable(j)
-        if (!b || pairCrossesMainLift(mainIdx, i, j)) continue
-        if (!((isPush(a) && isPull(b)) || (isPull(a) && isPush(b)))) continue
-        const letter = String.fromCharCode(65 + labelCounter)
-        result[i] = { ...result[i], superset_label: `${letter}1` }
-        result[j] = { ...result[j], superset_label: `${letter}2`, rest: 'alternate' }
-        paired.add(i)
-        paired.add(j)
-        labelCounter++
-        break
-      }
+    // THE DAY'S MAIN LIFT, whatever tier it is (a day with no first-tier compound is anchored on its hardest lift).
+    const anchor = dayAnchorExercise(result)
+    const pairs = shortSessionPairs(result.map(ex => pool.find(e => e.name === ex.name)), mainIdx, paired,
+      idx => idx === mainIdx || result[idx] === anchor || result[idx].tier === 'tier_1_primary')
+    for (const [i, j] of pairs) {
+      const letter = String.fromCharCode(65 + labelCounter)
+      result[i] = { ...result[i], superset_label: `${letter}1` }
+      result[j] = { ...result[j], superset_label: `${letter}2`, rest: 'alternate' }
+      labelCounter++
     }
   }
 
@@ -1929,6 +2008,10 @@ function stageTimeCap(
   protectedNames: Set<string> = new Set(),
   /** The day's named slot patterns, most important first (namedSlotOrder): what Phase 4 keeps longest. */
   namedPatterns: readonly string[] = [],
+  /** At 20-30 the session's pairs (shortSessionPairs) are counted before anything is cut. */
+  duration?: SessionDuration,
+  /** The day's name: Phase 4 never removes the last of what it promises (dayHoldsDefiningWork). */
+  focus?: string,
 ): { entry: ExerciseEntry; sets: number; reps: string; rest: string; restSeconds: number }[] {
   let estimated = estimateSessionDuration(dayExercises.map(e => ({ entry: e.entry, sets: e.sets, reps: e.reps, restSeconds: e.restSeconds })))
 
@@ -1959,6 +2042,17 @@ function stageTimeCap(
         paired.add(j)
         break
       }
+    }
+  }
+
+  // ...and at 20-30 the session's own pairs, the ones buildSupersetPairs will label (11 Dec 2026, the lead's ruling:
+  // pairing before the time cap; a pair shares its rest, so the day keeps four or five exercises instead of three).
+  if (duration === '20-30') {
+    const entries = dayExercises.map(e => e.entry)
+    // Priced as the session runs it: the second of a pair takes the shared 'alternate' rest (parseRestSeconds' 20 s),
+    // the label buildSupersetPairs gives it. Its written rest is left as it is, so a pair the cap later breaks keeps it.
+    for (const [, j] of shortSessionPairs(entries, mainIdxForPairing, paired, idx => idx === mainIdxForPairing || entries[idx].mechanics_tier === 'tier1_compound')) {
+      dayExercises[j] = { ...dayExercises[j], restSeconds: parseRestSeconds('alternate') }
     }
   }
 
@@ -2052,6 +2146,9 @@ function stageTimeCap(
     const removeIdx = trimVictimIndex(entriesNow, i =>
       dayExercises[i].entry.mechanics_tier !== 'cardio' &&
       !protectedNames.has(dayExercises[i].entry.name) &&
+      // ...nor what the day's name promises (11 Dec 2026: a low-recovery Shoulders & Abs day lost its shoulder work
+      // here, the scorer's day_label_mismatch; dayHoldsDefiningWork is the scorer's and the generator's one question).
+      (focus == null || dayHoldsDefiningWork(focus, entriesNow.filter((_, j) => j !== i))) &&
       !isStructuralSlot(entriesNow, i), namedPatterns)
     if (removeIdx < 0 || trainingSlotCount(entriesNow) <= 3) break
     const removed = dayExercises.splice(removeIdx, 1)[0]
@@ -2128,9 +2225,13 @@ export function getSplitForDays(dayCount: number, goal: FitnessGoal, splitPref: 
   if (splitPref === 'upper_lower') {
     if (dayCount <= 2) return ['Push & Press', 'Squat & Carry']
     if (dayCount === 3) return ['Push & Press', 'Squat & Carry', 'Upper Pull & Core']
-    if (dayCount === 4) return ['Push & Press', 'Squat & Carry', 'Upper Pull & Core', 'Squat & Carry']
+    // The second lower day leads with the hinge (the QA walker, 11 Dec 2026): squat, hinge, squat, hinge across the week.
+    if (dayCount === 4) return ['Push & Press', 'Squat & Carry', 'Upper Pull & Core', 'Hinge & Legs']
     if (dayCount === 5) return ['Push & Press', 'Squat & Carry', 'Upper Pull & Core', 'Squat & Carry', 'Pull & Hinge']
-    return ['Push & Press', 'Squat & Carry', 'Upper Pull & Core', 'Squat & Carry', 'Pull & Hinge', 'Squat & Carry']
+    // Six days alternate upper and lower (CSCS, mine, 11 Dec 2026): the fifth day was "Pull & Hinge", half a lower day,
+    // so a 20-30 minute hypertrophy week held 25 leg sets against 9 chest; an upper pull day takes its place (21 legs,
+    // 13 back, 9 chest measured). The week's hinge stays on the Hinge & Legs day.
+    return ['Push & Press', 'Squat & Carry', 'Upper Pull & Core', 'Hinge & Legs', 'Upper Pull & Core', 'Squat & Carry']
   }
   if (splitPref === 'full_body') {
     return Array(dayCount).fill('Full Body Power') as TrackFocus[]
@@ -2194,7 +2295,10 @@ function getExerciseCountForDuration(duration: SessionDuration): { tier1: number
   switch (duration) {
     // 20-30 (15 Nov 2026, CSCS): the main lift and two accessories, no isolation slot. Three exercises is the floor
     // every cut already keeps, so the short session is that floor by design rather than by trimming.
-    case '20-30': return { tier1: 1, tier2: 2, tier3: 0 }
+    // 4-5 IN PAIRS (11 Dec 2026, his "yes, go ahead with all six changes", the rulebook's Decision 5): the main lift and two
+    // antagonist or non-competing pairs, not three exercises. One isolation slot here; an advanced lifter's +1 makes the
+    // second pair. buildSupersetPairs pairs them (push with pull, then lower with upper or trunk).
+    case '20-30': return { tier1: 1, tier2: 2, tier3: 1 }
     case '30-45': return { tier1: 1, tier2: 2, tier3: 1 }
     case '45-60': return { tier1: 1, tier2: 2, tier3: 2 }
     case '60-90': return { tier1: 1, tier2: 4, tier3: 3 }
@@ -2231,6 +2335,36 @@ function adjustCountsForExperience(
   }
 
   return { ...counts, tier3: counts.tier3 + adjust }
+}
+
+/**
+ * HOW MANY RESISTANCE EXERCISES A SESSION HOLDS AT MOST (Builder B4, 11 Dec 2026; the coaching rulebook's T3, Ashley's
+ * "fewer exercises with 3+ sets"): by length and level, the top of the rulebook's range. Novice, which the rulebook
+ * does not name, takes the intermediate's figure. 90+ minutes is not in the table and is left as it was. Trims isolation first, then
+ * secondary compounds; never the main lift, never a tier below one.
+ */
+const EXERCISE_CAP: Partial<Record<SessionDuration, Record<'beginner' | 'novice' | 'intermediate' | 'advanced', number>>> = {
+  '20-30': { beginner: 4, novice: 4, intermediate: 4, advanced: 5 },
+  '30-45': { beginner: 5, novice: 5, intermediate: 5, advanced: 6 },
+  '45-60': { beginner: 6, novice: 6, intermediate: 6, advanced: 7 },
+  '60-90': { beginner: 6, novice: 8, intermediate: 8, advanced: 8 },
+}
+function capCountsForLength(
+  counts: { tier1: number; tier2: number; tier3: number },
+  duration: SessionDuration,
+  experience: string | null | undefined,
+  lowRecovery = false,
+): { tier1: number; tier2: number; tier3: number } {
+  const table = EXERCISE_CAP[duration]?.[(experience ?? 'novice') as 'beginner' | 'novice' | 'intermediate' | 'advanced']
+  // LOW RECOVERY TRAINS FEWER EXERCISES, NOT THINNER ONES (11 Dec 2026, the audit's CSCS reading: "fewer exercises at 3
+  // sets beats 4-5 at 2"): one exercise under the table, never under three, since accessories now start at 3 sets.
+  const total = counts.tier1 + counts.tier2 + counts.tier3
+  const cap = lowRecovery ? Math.max(3, Math.min(table ?? total, total) - 1) : table
+  if (cap == null) return counts
+  const out = { ...counts }
+  while (out.tier1 + out.tier2 + out.tier3 > cap && out.tier3 > (counts.tier3 > 0 ? 1 : 0)) out.tier3--
+  while (out.tier1 + out.tier2 + out.tier3 > cap && out.tier2 > 1) out.tier2--
+  return out
 }
 
 // A bodyweight/thin-pool session that reuses an exercise across multiple
@@ -2806,6 +2940,7 @@ export function patternLabel(pattern: MovementPattern): string {
     case 'isolation_quad': return 'quad work'
     case 'isolation_hamstring': return 'hamstring work'
     case 'isolation_calf': return 'calf work'
+    case 'isolation_hip': return 'hip abductor or adductor work'
     case 'cardio': return 'conditioning work'
     case 'core': return 'core work'
     case 'activation': return 'warm-up/activation work'
@@ -3999,7 +4134,9 @@ function getViableTrack(
   if (named && isTrackViable(TRACKS[named], pool)) return named
 
   const ranked = (Object.keys(TRACKS) as TrackFocus[])
-    .filter(focus => focus !== 'Full Body Strength')
+    // 'Hinge & Legs' is the SECOND lower day of an upper/lower week, never a stand-in: as one it is the richest leg
+    // track, and a week that already has a Pull & Hinge day then trained two hinge days and no squat (11 Dec 2026).
+    .filter(focus => focus !== 'Full Body Strength' && focus !== 'Hinge & Legs' && focus !== 'Squat & Legs')
     .map(focus => ({ focus, available: countAvailableForTrack(TRACKS[focus], pool) }))
     .sort((a, b) => b.available - a.available)
 
@@ -4010,6 +4147,48 @@ function getViableTrack(
   // track has the most material so the session is as full as it can be
   // rather than empty.
   return ranked[0]?.available > 0 ? ranked[0].focus : candidate
+}
+
+const PULL_SLOT_PATTERNS: ReadonlySet<MovementPattern> = new Set(['horizontal_pull', 'vertical_pull'])
+
+/**
+ * A WEEK CARRIES AT MOST ONCE UNLESS THE GOAL IS CONDITIONING OR FUNCTIONAL, AND A HYPERTROPHY WEEK NOT AT ALL (the QA
+ * walker, 11 Dec 2026; CSCS, mine, basis on the 'Squat & Legs' track): a "Squat & Carry" day becomes "Squat & Legs"
+ * (its carry place given to a chest press or a row) on every hypertrophy day and on every fat-loss day after the first. Only
+ * where the pool holds the squat day's own work and an upper press or row, so a pool that cannot build it keeps the
+ * day it had.
+ */
+function goalTracksFor(tracks: TrackFocus[], goal: string | undefined, pool: readonly ExerciseEntry[]): TrackFocus[] {
+  if (goal !== 'hypertrophy' && goal !== 'fat_loss') return tracks
+  const canBuild = isTrackViable(TRACKS['Squat & Legs'], pool as ExerciseEntry[]) &&
+    pool.some(e => e.mechanics_tier !== 'primer' && (e.movement_pattern === 'horizontal_push' || e.movement_pattern === 'horizontal_pull'))
+  if (!canBuild) return tracks
+  let carryDays = 0
+  return tracks.map(focus => {
+    if (focus !== 'Squat & Carry') return focus
+    carryDays++
+    return goal === 'hypertrophy' || carryDays > 1 ? 'Squat & Legs' : focus
+  })
+}
+
+/**
+ * The squat day's upper place: a CHEST press where the week's chest places sit below its back places by more than the
+ * 1:1.25 chest:back band the balance pass holds (measured first with "fewer places" alone: an upper/lower week took a
+ * row, the band then trimmed the week's rows to 2 sets, and chest stayed at 4 sets a week); else a row.
+ */
+function squatAndLegsFor(week: readonly TrackFocus[]): TrackDefinition {
+  let chest = 0, back = 0
+  for (const focus of week) {
+    if (focus === 'Squat & Legs') continue
+    for (const slot of TRACKS[focus].slots) {
+      if (slot.week_support) continue
+      if (slot.patterns.includes('horizontal_push')) chest++
+      if (slot.patterns.some(p => PULL_SLOT_PATTERNS.has(p))) back++
+    }
+  }
+  const plane: MovementPattern = chest * 1.25 < back ? 'horizontal_push' : 'horizontal_pull'
+  const base = TRACKS['Squat & Legs']
+  return { ...base, slots: base.slots.map(sl => sl.patterns.includes('horizontal_push') && sl.patterns.includes('horizontal_pull') ? { ...sl, patterns: [plane] } : sl) }
 }
 
 /**
@@ -4047,7 +4226,7 @@ export function selectDayExercises(
   const trainingStyle: TrainingStyle = profile.training_style || 'hybrid'
   const styleConfig = STYLE_CONFIGS[trainingStyle]
   const duration = profile.session_duration_preference || '45-60'
-  const counts = adjustCountsForExperience(getExerciseCountForDuration(duration), getExperienceConfig(profile.training_experience))
+  const counts = capCountsForLength(adjustCountsForExperience(getExerciseCountForDuration(duration), getExperienceConfig(profile.training_experience)), duration, profile.training_experience, effectiveRecoveryCapacity(profile) === 'low')
   const trace: ConstraintTrace = {
     equipment_filtered: [], injury_filtered: [], style_filtered: [], skill_filtered: [],
     time_cap_adjusted: [], exclusion_filtered: [], structure_adjusted: [],
@@ -6653,6 +6832,121 @@ export function daysDroppedForRecovery(profile: UserProfile): string[] {
 }
 
 
+/**
+ * LOW RECOVERY TRAINS A SHORTER SESSION (11 Dec 2026, the lead's CSCS ruling, narrowing item 7's top-up for low recovery
+ * only): fewer exercises at 3 sets, the main lift and pattern coverage kept, about three quarters of a high-recovery
+ * peer's working sets, and the spare time offered as optional mobility. Accessories start at 3 sets, so the 0.75 set
+ * multiplier no longer bites; measured, with the top-up open to low recovery its days were refilled with work to the
+ * clock (87% of high's sets, 2,477 of 9,216 plans tripping the scorer's 75%), and an exercise cap alone moved little
+ * (the track's required slots fill the day whatever the cap). So: the week is weighed against the same person's
+ * high-recovery week and gives up whole spare accessories (trimLowRecoveryWeek), and the mesocycle's set top-up is sized
+ * to three quarters of the time (workBudgetSeconds). The optional filler still sizes to the whole session.
+ */
+const LOW_RECOVERY_WORK_SHARE = 0.75
+function workBudgetSeconds(profile: Pick<UserProfile, 'session_duration_preference' | 'recovery_capacity' | 'concurrent_activities'>): number {
+  const budget = getDurationBudgetSeconds(profile.session_duration_preference || '45-60')
+  return effectiveRecoveryCapacity(profile) === 'low' ? Math.round(budget * LOW_RECOVERY_WORK_SHARE) : budget
+}
+/** A week's working sets as its loading weeks will carry them (an accessory at its loading floor), primers as written. */
+function loadingWeekVolume(days: WorkoutDay[], profile: UserProfile): number {
+  return days.reduce((n, d) => n + d.exercises.reduce((a, ex) => {
+    const entry = findEntry(ex.name)
+    if (!entry || entry.mechanics_tier === 'cardio' || typeof ex.sets !== 'number') return a
+    return a + (entry.mechanics_tier === 'primer' ? ex.sets : Math.max(loadingSetFloor(entry, profile), ex.sets))
+  }, 0), 0)
+}
+let buildingRecoveryReference = false
+/** The same person at HIGH recovery effectively (a stated low, or a hard sport's notch): sports kept, out of the notch. */
+export function recoveryReferenceProfile(profile: UserProfile): UserProfile {
+  return { ...profile, recovery_capacity: 'high', concurrent_activities: (profile.concurrent_activities ?? []).map(a => ({ ...a, keep_full_volume: true })) }
+}
+export function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, exclusions: string[], required: Set<string>, trace: ConstraintTrace): WorkoutDay[] {
+  if (buildingRecoveryReference || effectiveRecoveryCapacity(profile) !== 'low' || isStartingOut(profile)) return days
+  // The same person at high recovery, on its own fixed random stream so this plan's own draws are untouched.
+  // ...at HIGH recovery effectively, whatever made this one low (a stated low, or a hard sport's notch): its sports kept
+  // on the schedule but out of the notch, so a notch-made low and a stated low are weighed against the same week.
+  const highProfile = recoveryReferenceProfile(profile)
+  const saved = randomSource
+  buildingRecoveryReference = true
+  let reference: WorkoutDay[]
+  try { randomSource = seededRngFromKey('low-recovery-reference'); reference = generateExercisePlan(highProfile, exclusions).plan }
+  finally { randomSource = saved; buildingRecoveryReference = false }
+  const ratio = RECOVERY_SET_MULTIPLIER.low / RECOVERY_SET_MULTIPLIER.high
+  // Aimed at 0.93 of the ratio: the reference is weighed at its loading floor, and a high-recovery week fills its time
+  // with extra items that week 1 then carries at 2 sets, so the proxy overstates it (measured: 0.75 of the proxy landed
+  // at 0.79-0.86 of the real week on a quarter of the grid).
+  const target = Math.round(loadingWeekVolume(reference, profile) * ratio * 0.93)
+  const flagged = getFlaggedJoints(profile.injuries ?? [])
+  // EACH PLANE ITS OWN PATTERN (the lead's review T1, 11 Dec 2026): a Lat Pulldown and a Cable Row are not one pattern,
+  // nor an overhead press and a bench, so the trim never reads a week's only vertical pull as covered by its rows.
+  const group = (p: string | undefined) => p
+  const isCore = (e: ExerciseEntry | undefined) => e?.movement_pattern === 'core' && e.mechanics_tier !== 'primer'
+  let out = days.map(d => ({ ...d, exercises: d.exercises.slice() }))
+  for (let guard = 0; guard < 40 && loadingWeekVolume(out, profile) > target; guard++) {
+    const trunkInWeek = out.reduce((n, d) => n + d.exercises.filter(ex => isCore(findEntry(ex.name))).length, 0)
+    const planeSets = (pred: (o: ExerciseEntry) => boolean) => out.reduce((n, d) => n + d.exercises.reduce((a, x) => {
+      const y = findEntry(x.name)
+      return a + (y && y.mechanics_tier !== 'primer' && pred(y) && typeof x.sets === 'number' ? Math.max(loadingSetFloor(y, profile), x.sets) : 0)
+    }, 0), 0)
+    const weekPush = planeSets(o => o.movement_pattern === 'horizontal_push' || o.movement_pattern === 'vertical_push')
+    const weekPull = planeSets(o => o.movement_pattern === 'horizontal_pull' || o.movement_pattern === 'vertical_pull')
+    const candidates: { di: number; i: number; iso: number; setsOnDay: number }[] = []
+    out.forEach((d, di) => {
+      const entries = d.exercises.map(ex => findEntry(ex.name))
+      if (trainingSlotCount(entries) <= 3) return
+      const anchorEx = dayAnchorExercise(d.exercises)
+      const setsOnDay = loadingWeekVolume([d], profile)
+      d.exercises.forEach((ex, i) => {
+        const e = entries[i]
+        if (!e || e.mechanics_tier === 'primer' || e.mechanics_tier === 'cardio' || e.mechanics_tier === 'tier1_compound') return
+        // REQUIRED WORK STAYS (the lead's review T1): a lift the week needs for its pattern coverage (weeklyRequiredNames:
+        // a required slot, its substitute, a leg-support lift on an upper day, the rehab drill) is never the trim's.
+        if (ex.tier === 'tier_1_primary' || ex === anchorEx || isIndicatedFor(e, flagged) || required.has(ex.name)) return
+        const role = getVolumeRole(e)
+        if (role === 'main' || role === 'conditioning') return
+        if (isCore(e) && trunkInWeek - 1 < 2) return
+        // Never the last of its pattern on the day, unless the week keeps it at least twice elsewhere (CSCS: each pattern
+        // trained twice a week is the frequency standard; low recovery gives up the third and later exposures).
+        const onDay = entries.some((o, j) => j !== i && !!o && o.mechanics_tier !== 'primer' && group(o.movement_pattern) === group(e.movement_pattern))
+        // DAYS, not exercises (T1): two rows on one other day are one exposure, not two.
+        const elsewhere = out.reduce((n, od, k) => n + (k !== di && od.exercises.some(x => { const y = findEntry(x.name); return !!y && y.mechanics_tier !== 'primer' && group(y.movement_pattern) === group(e.movement_pattern) }) ? 1 : 0), 0)
+        // (The big patterns only: an isolation lift is the first thing a coach gives up for recovery, whatever else trains
+        // that muscle this week.)
+        const MAJOR = ['horizontal_push', 'vertical_push', 'horizontal_pull', 'vertical_pull', 'knee_dominant', 'hip_hinge', 'single_leg', 'carry']
+        if (MAJOR.includes(group(e.movement_pattern) ?? '') && !onDay && elsewhere < 2) return
+        // ...never what the day's name promises (dayHoldsDefiningWork, the scorer's and the generator's one question: a
+        // "Push & Press" day lost its only overhead press, 11 Dec 2026)...
+        const rest = entries.filter((o, j): o is ExerciseEntry => j !== i && !!o)
+        if (!dayHoldsDefiningWork(d.focus, rest)) return
+        // ...and a day that presses keeps its last pull: the week's "a day that presses also pulls" pass adds one back
+        // in loading weeks only, so the exercise changed inside the block at its deload (his 16 Nov ruling, 11 Dec 2026).
+        const isPressE = (o: ExerciseEntry) => o.movement_pattern === 'horizontal_push' || o.movement_pattern === 'vertical_push'
+        const isPullE = (o: ExerciseEntry) => o.movement_pattern === 'horizontal_pull' || o.movement_pattern === 'vertical_pull'
+        if (isPullE(e) && rest.some(o => o.mechanics_tier !== 'primer' && isPressE(o)) && !rest.some(o => o.mechanics_tier !== 'primer' && isPullE(o))) return
+        // ...and never takes the week out of the push:pull band the balance pass holds (pulling 1 to 1.5 times pushing),
+        // or further out of it. Inert while a plane covered its pair; with each plane its own pattern (T1) it binds on
+        // longer weeks (measured 11 Dec 2026: 12 of 72 sampled weeks had a press or pull taken, several left push-heavy).
+        const exSets = Math.max(loadingSetFloor(e, profile), typeof ex.sets === 'number' ? ex.sets : 0)
+        if (isPullE(e) && weekPull - exSets < weekPush) return
+        if (isPressE(e) && weekPull > (weekPush - exSets) * 1.5) return
+        candidates.push({ di, i, iso: e.mechanics_tier === 'tier3_isolation' ? 0 : 1, setsOnDay })
+      })
+    })
+    if (candidates.length === 0) break
+    candidates.sort((a, b) => b.setsOnDay - a.setsOnDay || a.iso - b.iso || b.i - a.i)
+    const { di, i } = candidates[0]
+    const gone = out[di].exercises[i]
+    trace.structure_adjusted.push({ exercise: gone.name, stage: 'structure', reason: `low recovery trains about three quarters of the volume, in fewer exercises at full sets — dropped "${gone.name}" from ${out[di].day}` })
+    out = out.map((d, k) => k === di ? { ...d, exercises: d.exercises.filter((_, j) => j !== i) } : d)
+  }
+  // A pair that lost a partner is no longer a pair.
+  return out.map(d => {
+    const counts = new Map<string, number>()
+    for (const ex of d.exercises) if (ex.superset_label) counts.set(ex.superset_label[0], (counts.get(ex.superset_label[0]) ?? 0) + 1)
+    return { ...d, exercises: d.exercises.map(ex => ex.superset_label && (counts.get(ex.superset_label[0]) ?? 0) < 2 ? { ...ex, superset_label: undefined, rest: ex.rest === 'alternate' ? '60s' : ex.rest } : ex) }
+  })
+}
+
 export function generateExercisePlan(profile: UserProfile, exclusions: string[] = []): PlanResult {
   const trace: ConstraintTrace = {
     equipment_filtered: [],
@@ -6668,17 +6962,19 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   const trainingStyle: TrainingStyle = profile.training_style || 'hybrid'
   const styleConfig = STYLE_CONFIGS[trainingStyle]
   const duration = profile.session_duration_preference || '45-60'
-  const totalBudgetSeconds = getDurationBudgetSeconds(duration)
+  // The work is sized to workBudgetSeconds (low recovery: three quarters, the rest optional); the warm-up is reserved
+  // from the whole session. (Without it his own low-recovery week went back to 2-set rows: measured 11 Dec 2026.)
+  const totalBudgetSeconds = workBudgetSeconds(profile)
   // Hold time back for the warm-up BEFORE exercises are allocated. Adding a
   // warm-up after the fact would push every session past the length the user
   // told us they have.
-  const warmupReserve = getWarmupReserveSeconds(totalBudgetSeconds)
+  const warmupReserve = getWarmupReserveSeconds(getDurationBudgetSeconds(duration))
   const budgetSeconds = totalBudgetSeconds - warmupReserve
   const experience = getExperienceConfig(profile.training_experience)
-  const counts = adjustCountsForExperience(
+  const counts = capCountsForLength(adjustCountsForExperience(
     getExerciseCountForDuration(duration),
     experience,
-  )
+  ), duration, profile.training_experience, effectiveRecoveryCapacity(profile) === 'low')
   const policy = getGoalPolicy(profile.fitness_goal || 'hypertrophy')
 
   // Compute feasible required patterns based on equipment & injury constraints
@@ -6764,11 +7060,11 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   // where the rest of the week trains legs once. getViableTrack draws nothing
   // from the random source, so resolving up front moves no other pick.
   const planHasPowerBlock = phaseSequenceFor(profile).includes('power')
-  const resolvedTracks = availableDays.map((_, index) => fullBodyTrackName(getViableTrack(split[index], pool), planHasPowerBlock))
+  const resolvedTracks = goalTracksFor(availableDays.map((_, index) => fullBodyTrackName(getViableTrack(split[index], pool), planHasPowerBlock)), profile.fitness_goal, pool)
 
   const days: WorkoutDay[] = availableDays.map((day, index) => {
     const trackFocus = resolvedTracks[index]
-    const track = TRACKS[trackFocus]
+    const track = trackFocus === 'Squat & Legs' ? squatAndLegsFor(resolvedTracks) : TRACKS[trackFocus]
     const legDaysElsewhere = resolvedTracks.filter((focus, i) => i !== index && isLegTrack(focus)).length
     const laterFixed = resolvedTracks.slice(index + 1).map(focus => fixedLowerMainPattern(TRACKS[focus]))
     const lowerMainsLater = { squat: laterFixed.filter(p => p === 'knee_dominant').length, hinge: laterFixed.filter(p => p === 'hip_hinge').length }
@@ -6808,7 +7104,7 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
 
     // STAGE 5: Time-cap optimization per day
     const preTimeCapNames = new Set(daySlots.map(s => s.entry.name))
-    const optimized = stageTimeCap(daySlots, budgetSeconds, trainingStyle, policy, trace, requiredNames, namedSlotOrder(trackFocus, trainingStyle))
+    const optimized = stageTimeCap(daySlots, budgetSeconds, trainingStyle, policy, trace, requiredNames, namedSlotOrder(trackFocus, trainingStyle), duration, trackFocus)
     // stageTimeCap's Phase 4 can drop an exercise outright under duration
     // pressure — that name was already added to weeklyUsed/allSelectedNames
     // above, on the assumption it was staying. Left uncleared, it becomes a
@@ -6878,6 +7174,7 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
       entry: s.entry,
       suggestedLoadKg: exercises[i]?.suggested_load_kg ?? null,
       loadSource: exercises[i]?.load_source,
+      reps: exercises[i]?.reps,
     }))
 
     const warmup = buildWarmup({
@@ -6934,7 +7231,8 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   // only what's prescribed inside each day changes. Deliberately AFTER the
   // full build rather than instead of it, so the day structure (which
   // weekdays, how many) is decided by exactly the same code for everyone.
-  const finalDays = isStartingOut(profile) ? applyStartingOut(budgetedDays, 1) : budgetedDays
+  const trimmedForRecovery = trimLowRecoveryWeek(budgetedDays, profile, exclusions, weeklyRequiredNames, trace)
+  const finalDays = isStartingOut(profile) ? applyStartingOut(trimmedForRecovery, 1) : trimmedForRecovery
 
   return { plan: finalDays, constraint_trace: trace, requiredNames: Array.from(weeklyRequiredNames) }
 }
@@ -6977,8 +7275,8 @@ function buildProgressionNote(
   }
   if (isCalibrationWeek) {
     return loadless
-      ? 'Start easier than you think you need — find the version of each move where the last rep feels like RPE 6, log what you actually did, and next week builds from YOUR numbers.'
-      : 'Loads start deliberately light — find the weight where the last rep feels like RPE 6, log it, and next week builds from YOUR numbers.'
+      ? 'Start easier than you think you need — find the version of each move where the last rep feels like RPE 7 (3 reps left), log what you actually did, and next week builds from YOUR numbers.'
+      : 'Loads start deliberately light — find the weight where the last rep feels like RPE 7 (3 reps left), log it, and next week builds from YOUR numbers.'
   }
   // A loadless week has no weight lever, so it reads as reps-emphasis
   // regardless of what the goal would otherwise ramp.
@@ -7488,6 +7786,20 @@ function classifyRotationTiers(exercises: Exercise[], byAnchor = false): Rotatio
  * unconstrained (high-recovery) path and the recovery-ratio-preserving path
  * below so the two can't silently diverge in how they estimate duration.
  */
+/**
+ * A LOADING WEEK'S SET FLOOR BEFORE ANY TIME CUT (Builder B4, 11 Dec 2026; the coaching rulebook's T2/T14): an
+ * accessory, isolation or secondary compound starts at 3 working sets for anyone past beginner, because two sets is
+ * under the effective dose for most goals; a beginner, a primer, a cardio slot and anything unknown keep the old 2.
+ * The main lift's own floor (3) is the role clamp's. Time pressure may still take an accessory to 2 later (the
+ * trimmers' floor), and the deload is untouched.
+ */
+export function loadingSetFloor(entry: ExerciseEntry | undefined, profile: Pick<UserProfile, 'training_experience'>): number {
+  if (!entry || (profile.training_experience ?? 'novice') === 'beginner') return 2
+  if (entry.mechanics_tier === 'primer' || entry.mechanics_tier === 'cardio') return 2
+  const role = getVolumeRole(entry)
+  return role === 'accessory' || role === 'isolation' ? 3 : 2
+}
+
 function simulateSetTopUp(
   baseSets: number[],
   eligible: number[],
@@ -7544,7 +7856,7 @@ function computeDurationTopUp(
   recoverySetMultiplier: number,
   phaseConfig: PhaseConfig,
 ): number[][] {
-  const totalBudgetSeconds = getDurationBudgetSeconds(profile.session_duration_preference || '45-60')
+  const totalBudgetSeconds = workBudgetSeconds(profile)
   // A real ceiling, not just a knob to raise until the numbers work out: no
   // sane program puts 15-20+ sets on one accessory. Raising this past ~6
   // (tried up to 20 while tuning) stopped fixing anything and started
@@ -7628,35 +7940,16 @@ function computeDurationTopUp(
       // slot has already hit its own (lower) ceiling.
       .sort((a, b) => (roles[a] === 'main' ? 1 : 0) - (roles[b] === 'main' ? 1 : 0))
 
-    const baseSets = day.exercises.map(ex =>
-      Math.max(2, Math.round(ex.sets * policy.setVolumeMultiplier * recoverySetMultiplier * phaseConfig.sets_multiplier))
+    const baseSets = day.exercises.map((ex, i) =>
+      Math.max(loadingSetFloor(entries[i], profile), Math.round(ex.sets * policy.setVolumeMultiplier * recoverySetMultiplier * phaseConfig.sets_multiplier))
     )
 
-    // Recovery constraint outranks time budget: low recovery_capacity is
-    // exempt from top-up entirely, not just capped by a recovery-scaled
-    // ceiling. The ceiling-based path below still let available session
-    // time pull sets back up toward what a high-recovery peer would get,
-    // which is exactly how a deliberate ~25% volume cut
-    // (RECOVERY_SET_MULTIPLIER.low) was quietly eroding to a much smaller
-    // real-world reduction (measured: only ~14% actual, not ~25%, in the
-    // majority of low-recovery combos before this exemption). The 2-set
-    // floor in baseSets above is untouched.
-    //
-    // LOAD-BEARING COUPLING — do not change one side without the other:
-    // quality-score.ts's scoreTimeRatio treats every low-recovery
-    // under-budget day as a full pass, on the assumption that it can ONLY
-    // be under budget because of this exact exemption — never because the
-    // engine failed to fill it. That assumption is only true as long as
-    // this function returns zero top-up for low recovery. Re-enable top-up
-    // here (even partially) without updating scoreTimeRatio's exemption to
-    // match, and the scorer will silently stop catching genuine under-fill
-    // for low-recovery profiles — a real regression that the 9216-combo
-    // harness will NOT flag, since the score would just look artificially
-    // perfect.
-    if (effectiveRecoveryCapacity(profile) === 'low') {
-      return day.exercises.map(() => 0)
-    }
-
+    // LOW RECOVERY IS TOPPED UP TOO, to its own lower ceiling (Builder B4, 11 Dec 2026; the plan audit of 10 Dec,
+    // Ashley's "fewer exercises with 3+ sets"). It used to be exempt from top-up entirely, so a low-recovery session
+    // kept its full time and spent it on conditioning and optional filler while every accessory sat at 2 sets (79% of
+    // his rows). Recovery still decides HOW MUCH: the ceiling path below scales a high-recovery peer's topped-up sets
+    // by the recovery ratio (0.75 for low), so low stays a quarter under high. The scorer's matching exemption
+    // (quality-score.ts scoreTimeRatio) went with this, so an under-filled low-recovery day is scored again.
     if (recoveryRatio >= 1) {
       // High recovery (or nothing eligible): no recovery-driven deficit to
       // guard against restoring, so top-up is bounded only by the role
@@ -9296,7 +9589,7 @@ export function generateMesocycle(
           // a fixed per-slot amount, so this holds sets flat across weeks 1-3
           // despite being duration-driven.
           const loadingWeekSets = clampToVolumeRole(
-            Math.max(2, Math.round(goalAdjustedBaseSets * phaseConfig.sets_multiplier)) + blockExtraSets[dayIdx][exIdx],
+            Math.max(loadingSetFloor(dbEntry, profile), Math.round(goalAdjustedBaseSets * phaseConfig.sets_multiplier)) + blockExtraSets[dayIdx][exIdx],
             volumeRole,
             (profile.session_duration_preference || '45-60') === '90+',
           )
@@ -10433,7 +10726,10 @@ export function generateMesocycle(
             const dayOf = (ex: Exercise) => days.find(d => d.exercises.includes(ex))
             // After the 20-30 minute trim the floor is that trim's own (two sets, any lift, any day): every lift there is
             // already at its role's floor, so the ordinary rule had nothing left to give.
-            const canGive = (ex: Exercise) => { const r = roleOf(ex); const d = dayOf(ex); return !!r && !!d && (shortSession ? ex.sets > 2 : ex.sets > getRoleSetFloor(r) && beginnerWorkingSets(d) > 10) }
+            // ...and a main lift gives only while it stays at or above every accessory on its day (11 Dec 2026, the quality
+            // scorer's set_hierarchy_inverted: a deadlift went 5 -> 3 here while the leg press it fed went 3 -> 4).
+            const keepsHierarchy = (ex: Exercise, d: WorkoutDay) => roleOf(ex) !== 'main' || d.exercises.every(o => o === ex || findEntry(o.name)?.mechanics_tier === 'primer' || roleOf(o) === 'main' || roleOf(o) === 'conditioning' || o.sets <= ex.sets - 1)
+            const canGive = (ex: Exercise) => { const r = roleOf(ex); const d = dayOf(ex); return !!r && !!d && keepsHierarchy(ex, d) && (shortSession ? ex.sets > 2 : ex.sets > getRoleSetFloor(r) && beginnerWorkingSets(d) > 10) }
             const donor = side(heavy).filter(ex => canGive(ex) && !blockRequired.has(ex.name)).sort((a, b) => b.sets - a.sets)[0]
               ?? side(heavy).filter(canGive).sort((a, b) => b.sets - a.sets)[0]
             const receiver = side(light).filter(ex => { const r = roleOf(ex); const d = dayOf(ex); return !!r && ex.sets < getRoleSetCeiling(r, true) && underItsMainLift(ex) && !!d && beginnerWorkingSets(d) + 1 <= setCap }).sort((a, b) => a.sets - b.sets)[0]
@@ -10451,7 +10747,8 @@ export function generateMesocycle(
               continue
             }
             if (receiver) receiver.sets += 1
-            if (donor && (!receiver || q + h >= 8)) donor.sets -= 1
+            // Asked again after the receiver's set, which may sit on the donor's own day.
+            if (donor && (!receiver || q + h >= 8) && canGive(donor)) donor.sets -= 1
           }
         }
         balanceThigh(Infinity)
@@ -10693,6 +10990,11 @@ export function generateMesocycle(
               chest: others.reduce((n, d) => n + setsOn(d, ['horizontal_push', 'isolation_chest']), 0) })
         }
       }
+      // ...AND A 20-30 SESSION STILL OVER AFTER ALL OF THAT GIVES UP A SET, MAIN LIFT LAST (11 Dec 2026, CSCS, mine). The
+      // build-up is now priced at 75 s a set, and the backstop above may not take a main lift under its floor of three, so
+      // a 20-30 day at every other floor ran seconds past 30 (the persona audit's #323, week 11). The same rule the 20-30
+      // trim already applies (trimShortSessionSets), run once more on the day as it now stands.
+      if (profile.session_duration_preference === '20-30') trimShortSessionSets(days, getSessionMaximumSeconds('20-30'), trimLog, getFlaggedJoints(profile.injuries ?? []))
 
       // PUSHING NEVER RUNS AWAY FROM PULLING (22 Nov 2026, the persona audit's C18; CSCS, mine): on a two-day 20-30 week
       // both presses and the one row sit at their two-set floor (push 4, pull 2), so no set can move and the balance pass
@@ -10835,12 +11137,18 @@ export function generateMesocycle(
             // the preamble never did.
             isDeload
               ? ''
-              // The goal's own framing shows once per block, alongside the
-              // phase's — repeating it every week would bury the phase-specific
-              // note under the same paragraph four times over.
-              : w === 1
-                ? `${phaseNote} ${goalNote}`
-                : phaseNote,
+              // THE TESTING WEEK SAYS ONE EFFORT (the lead's QA walker, 11 Dec 2026; CSCS, mine): it carried the phase's
+              // and the goal's "taken close to failure" beside its own "RPE 6", and the week is priced from sets with 3
+              // in reserve (its "About right" is RPE 7). It says only its own instruction; the phase and goal framing
+              // move to the first week after it.
+              : isCalibrationWeek
+                ? ''
+                // The goal's own framing shows once per block, alongside the
+                // phase's — repeating it every week would bury the phase-specific
+                // note under the same paragraph four times over.
+                : w === 1 || weeks.some(x => x.isCalibrationWeek && x.block_number === blockIndex + 1 && x.week_in_block === w - 1)
+                  ? `${phaseNote} ${goalNote}`
+                  : phaseNote,
             buildProgressionNote(w, isDeload, isCalibrationWeek, policy, loadless),
           ].filter(Boolean).join(' ')
         })(), runNote].filter(Boolean).join(' '),
@@ -10897,6 +11205,17 @@ export function generateMesocycle(
       }
     }
   })
+
+  // A PAIR WITH ONE HALF GONE IS NO PAIR (11 Dec 2026): a 20-30 day's second pair can lose a half to a later time trim,
+  // leaving "B1" with no B2 (test:short-session, 6 sessions). The label goes, as settle-week.ts clearOrphanedSupersetLabels
+  // does after an edit; an alternating rest becomes a rest of its own.
+  for (const w of weeks) for (let i = 0; i < w.days.length; i++) {
+    const counts = new Map<string, number>()
+    for (const ex of w.days[i].exercises) if (ex.superset_label) counts.set(ex.superset_label[0], (counts.get(ex.superset_label[0]) ?? 0) + 1)
+    if (![...counts.values()].some(n => n < 2)) continue
+    w.days[i] = { ...w.days[i], exercises: w.days[i].exercises.map(ex => ex.superset_label && (counts.get(ex.superset_label[0]) ?? 0) < 2
+      ? { ...ex, superset_label: undefined, rest: ex.rest === 'alternate' ? '60s' : ex.rest } : ex) }
+  }
 
   return weeks
 }

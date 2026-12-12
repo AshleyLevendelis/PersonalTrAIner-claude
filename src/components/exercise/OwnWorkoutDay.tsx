@@ -15,6 +15,7 @@ import {
 } from '@/lib/own-workout-plans'
 import { useRecording } from '@/lib/recording-store'
 import { cardioKindsFor, customCardioName } from '@/lib/cardio-kinds'
+import { zonesBarred } from '@/lib/health-conditions'
 
 // The workout screen and the builder are their own downloads: most days nobody opens them.
 const OwnWorkoutSheet = lazyWithReload(() => import('./OwnWorkoutSheet'))
@@ -284,7 +285,7 @@ export function ActiveCardio({ profileId, today, profile }: { profileId: string 
     <Suspense fallback={null}>
       <RecordActivityCard profileId={profileId} date={today}
         body={{ weightKg: profile?.weight_kg ?? null, age: profile?.age ?? null, gender: profile?.gender === 'male' || profile?.gender === 'female' ? profile.gender : null }}
-        noHeartBands={(profile?.health_conditions ?? []).length > 0} />
+        noHeartBands={zonesBarred(profile?.health_conditions)} />
     </Suspense>
   )
 }

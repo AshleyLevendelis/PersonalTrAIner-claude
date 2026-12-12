@@ -191,8 +191,11 @@ console.log('\n2. The coaching line: the most specific true thing, or nothing')
   // for one row per session; a chip label wired to it would make some lifts
   // read as prescribed and others as seeds within one session.
   const row = read('src/components/exercise/ExerciseRow.tsx')
+  // RE-ANCHORED 11 Dec 2026 (the QA walker): the label is the week's until the lift's working sets are all logged
+  // (findingWeight, read off isCalibrationWeek and the logged sets, never off the cue's row).
   check('the chip label is driven by the WEEK, not by which row got the cue',
-    /loadSourceLabel\(loadSource, isCalibrationWeek\)/.test(row) && /calibration=\{isCalibrationWeek\}/.test(row))
+    /const findingWeight = !!isCalibrationWeek && rampProgress\.workingDone < ex\.sets/.test(row) &&
+    /loadSourceLabel\(loadSource, findingWeight\)/.test(row) && /calibration=\{findingWeight\}/.test(row))
   check('...and TodayPanel passes the week to every row',
     /isCalibrationWeek: !!currentMesoWeekObj\?\.isCalibrationWeek/.test(today))
 

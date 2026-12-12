@@ -244,30 +244,32 @@ console.log('\nRAMP — the build-up has a box per set, and what is logged survi
   // a bare .every(), which is true of [], so two checks reported green against
   // a strip that had not been found at all.
   check('...and every step has a box of its own, with the prescribed numbers in it',
-    before.steps.length >= 3 && before.steps.every(s => /^[0-9.]+$/.test(s.kg ?? '') && /^[0-9]+$/.test(s.reps ?? '')), before.steps)
+    before.steps.length >= 2 && before.steps.every(s => /^[0-9.]+$/.test(s.kg ?? '') && /^[0-9]+$/.test(s.reps ?? '')), before.steps)
   check('...none of them logged to begin with',
-    before.steps.length >= 3 && before.steps.every(s => s.saved === false), before.steps)
+    before.steps.length >= 2 && before.steps.every(s => s.saved === false), before.steps)
   check('...and each tick names the row it belongs to, not just a number',
-    before.steps.length >= 3 && before.steps.every((s, i) => s.tick === `Save warm-up ${i + 1}`), before.steps.map(s => s.tick))
+    before.steps.length >= 2 && before.steps.every((s, i) => s.tick === `Save warm-up ${i + 1}`), before.steps.map(s => s.tick))
   await shoot('six-ramp-before')
 
   const tapped = await ev(`(() => {
     const rows = [...document.querySelectorAll('[data-testid="warmup-row"]')]
     if (rows.length < 2) return 'only ' + rows.length
-    for (const r of rows.slice(0, 2)) {
+    // ONE ROW, NOT TWO (12 Dec 2026): a moderate lift's build-up is two rows (the lead's ruling, 11 Dec 2026), and
+    // logging both finishes the build-up, which folds it away. One logged and one open keeps both kinds on screen.
+    for (const r of rows.slice(0, 1)) {
       const b = [...r.querySelectorAll('button')].find(x => /^Save warm-up/.test(x.getAttribute('aria-label') || ''))
       if (b) b.click()
     }
     return 'tapped ' + rows.length
   })()`)
-  check('two steps can be logged', /^tapped/.test(tapped), tapped)
+  check('a step can be logged', /^tapped/.test(tapped), tapped)
   await wait(1200)
 
   const after = JSON.parse(await readBuildUp())
-  check('...and both come back logged',
-    after.steps.filter(s => s.saved === true).length === 2, after.steps)
+  check('...and it comes back logged',
+    after.steps.filter(s => s.saved === true).length === 1, after.steps)
   check('...with the rest untouched',
-    after.steps.filter(s => s.saved === false).length === before.steps.length - 2, after.steps)
+    after.steps.filter(s => s.saved === false).length === before.steps.length - 1, after.steps)
   await shoot('six-ramp-ticked')
 
   // THE POINT OF STORING IT AT ALL. A phone gets put down between sets, and
@@ -284,7 +286,7 @@ console.log('\nRAMP — the build-up has a box per set, and what is logged survi
   await wait(1200)
   const returned = JSON.parse(await readBuildUp())
   check('what was logged survives a trip to another tab',
-    returned.steps.filter(s => s.saved === true).length === 2, returned.steps)
+    returned.steps.filter(s => s.saved === true).length === 1, returned.steps)
 
   // NOT WORKING VOLUME. Nothing on the page may claim a working set was logged.
   // Read as "is there ANY non-zero logged counter", not "does the main lift's

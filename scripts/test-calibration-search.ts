@@ -131,7 +131,13 @@ check('a heavier set on a DIFFERENT lift does not anchor this one',
   const atReps = calibrationAnchorsFor(week1, day, [log(1, plannedKg, { reps_completed: many }), log(2, plannedKg, { reps_completed: many })])
   check('the planned weight for far more reps than the top of the range anchors the lift above the guess', atReps.length === 1 && atReps[0].liftedKg > plannedKg, { atReps, reps: ex.reps })
   check('...by at most 10% in one session', atReps[0] != null && atReps[0].liftedKg <= plannedKg * 1.1 + 2.5 + 1e-9, atReps[0])
-  check('...and says it came from reps at the planned weight, never a set he did not lift', atReps[0]?.fromRepsAtKg === plannedKg && /from your easy sets at/.test(calibrationAnchorMessage(2, atReps) ?? ''), calibrationAnchorMessage(2, atReps))
+  // "EASY" ONLY OF SETS ANSWERED EASY (the lead's QA walker, 11 Dec 2026): unanswered sets are "your sets".
+  check('...and says it came from reps at the planned weight, never a set he did not lift (unanswered: "your sets", never "easy")', atReps[0]?.fromRepsAtKg === plannedKg
+    && /from your sets at/.test(calibrationAnchorMessage(2, atReps) ?? '') && !/easy/.test(calibrationAnchorMessage(2, atReps) ?? ''), calibrationAnchorMessage(2, atReps))
+  const easyReps = calibrationAnchorsFor(week1, day, [log(1, plannedKg, { reps_completed: many, rpe: 6 }), log(2, plannedKg, { reps_completed: many, rpe: 6 })])
+  const hardOne = calibrationAnchorsFor(week1, day, [log(1, plannedKg, { reps_completed: many, rpe: 6 }), log(2, plannedKg, { reps_completed: many })])
+  check('..."easy" only when every set at that weight was answered Easy', /from your easy sets at/.test(calibrationAnchorMessage(2, easyReps) ?? '') && !/easy/.test(calibrationAnchorMessage(2, hardOne) ?? ''),
+    { easy: calibrationAnchorMessage(2, easyReps), mixed: calibrationAnchorMessage(2, hardOne) })
   check('just the top of the range at the planned weight still anchors nothing', calibrationAnchorsFor(week1, day, [log(1, plannedKg, { reps_completed: top }), log(2, plannedKg, { reps_completed: top })]).length === 0)
 }
 const plan = planCalibrationAnchors(meso, profile, week1.week_number, day.day, [log(1, plannedKg), log(2, heavier), log(3, heavier - 5)])
@@ -342,7 +348,9 @@ const row = strip(read('src/components/exercise/ExerciseRow.tsx'))
 check('today\'s card hands the build-up to the grid as rows, not as a strip',
   /rampSets=\{/.test(row) && !/<RampStrip/.test(row))
 check('...and the build-up rows are built before the working ones', /const rowRefs: SetRef\[\] = \[\s*\n\s*\.\.\.warmupRowNumbers[\s\S]{0,160}?\.\.\.workingRowNumbers/.test(grid))
-check('...and the week reaches both the chip and the grid', (row.match(/calibration=\{isCalibrationWeek\}/g) || []).length >= 2)
+// RE-ANCHORED 11 Dec 2026: the chip takes the week until the lift's working sets are all logged (findingWeight); the grid
+// takes the week itself.
+check('...and the week reaches both the chip and the grid', /calibration=\{findingWeight\}/.test(row) && /calibration=\{isCalibrationWeek\}/.test(row) && /const findingWeight = !!isCalibrationWeek/.test(row))
 const ramp = strip(read('src/components/exercise/RampStrip.tsx'))
 check('the ramp says it comes first, on screen and not in a tooltip', /Ramp up first/.test(ramp) && /→ then set 1/.test(ramp) && !/title=[^\n]*then set 1/.test(ramp))
 

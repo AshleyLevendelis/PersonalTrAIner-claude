@@ -110,7 +110,10 @@ console.log('\n5. The length it says is the session\'s, as the header says it (1
   const said = line ? /^About (\d+) → (\d+) min\.$/.exec(line)!.slice(1).map(Number) : null
   const parts = dayLengthParts(withFiller as never)
   const after5 = p5.ok ? p5.mesocycle.find(w => w.week_number === WEEK.week_number)!.days.find(d => d.day === DAY.day)! : null
-  check('the fixture binds: the day\'s optional minutes make its total differ from its work', parts.optionalMinutes === 8 && Math.round(estimateDaySeconds(withFiller as never) / 60) === parts.workMinutes + 8, parts)
+  // RE-ANCHORED 11 Dec 2026: the day may carry optional minutes of its own (its cool-down, or a short day's spare time),
+  // so the filler adds 8 to whatever it had, and the total is the work plus all of them.
+  const ownOptional = dayLengthParts(DAY as never).optionalMinutes
+  check('the fixture binds: the day\'s optional minutes make its total differ from its work', parts.optionalMinutes === ownOptional + 8 && Math.round(estimateDaySeconds(withFiller as never) / 60) === parts.workMinutes + parts.optionalMinutes, { parts, ownOptional })
   check('it states a length line for a day that got shorter', !!said, p5.ok ? p5.lines : p5.refusal)
   check('the "before" is the session\'s work, the number on its header', !!said && said[0] === parts.workMinutes, { said, work: parts.workMinutes })
   check('...and the "after" is the eased session\'s work', !!said && !!after5 && said[1] === dayLengthParts(after5).workMinutes, { said, after: after5 ? dayLengthParts(after5).workMinutes : null })

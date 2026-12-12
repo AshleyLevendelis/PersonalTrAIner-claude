@@ -37,7 +37,7 @@ console.log('\n2. Where it binds')
   const prog = read('src/lib/progression-engine.ts')
   // RE-ANCHORED 4 Dec 2026 (the lead's re-review, MUST 1): the third place, the belt, now goes through the one bodyweight
   // rule, and its sets are filtered before the rule reads them.
-  check('an impossible count never reaches the top of the range, at all three places progression asks', (prog.match(/&& !repsLookImpossible\(s\.reps_completed, (topReps|prescribedRepRangeHigh)\)/g) ?? []).length === 2
+  check('an impossible count never reaches the top of the range, at all three places progression asks', (prog.match(/&& !repsLookImpossible\(s\.reps_completed, (topReps|prescribedRepRangeHigh|lastHigh)\)/g) ?? []).length === 2
     && /\.filter\((\w) => !repsLookImpossible\(\1\.reps_completed, prescribedRepRangeHigh\)\)\.map\((\w) => \(\{ reps: Number\(\2\.reps_completed\), addedKg/.test(prog.slice(prog.indexOf('export async function getAddedLoadProgression'))))
   const pr = read('src/lib/pr-engine.ts')
   check('...and is never a personal best, on both roads a best is built', /if \(repsLookImpossible\(row\.reps_completed, null,/.test(pr) && /\.filter\(l => l\.reps_completed > 0 && !repsLookImpossible\(l\.reps_completed, null,/.test(pr))

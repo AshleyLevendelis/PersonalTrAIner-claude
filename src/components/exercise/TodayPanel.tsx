@@ -1,6 +1,6 @@
 import { onSessionFinishRequest, takeSessionFinishRequest } from '@/lib/session-finish-channel'
 import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
-import { noteForProfile, isPregnant, lateInPregnancy } from '@/lib/health-conditions'
+import { noteForProfile, isPregnant, lateInPregnancy, zonesBarred } from '@/lib/health-conditions'
 import { LiveHeart } from '@/components/LiveHeart'
 import { isStartingOut } from '@/lib/starting-out'
 import { useEffect, useMemo, useRef, useState, Suspense } from 'react'
@@ -21,8 +21,8 @@ import { useDeadlineTick } from '@/hooks/useDeadlineTick'
 import { exerciseCoachLine } from '@/lib/exercise-coach-line'
 import { carriedWeightFor } from '@/lib/set-row'
 import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode } from '@/lib/load-prescription'
-import { getDoubleProgressionRecommendation, getAddedLoadProgression } from '@/lib/progression-engine'
-import { todaysCardWeights, liveRowExercise, parseRepsHigh, workingCtx, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, offPlanReader, type CardNote } from '@/lib/todays-card-weights'
+import { todaysCardWeights, liveRowExercise, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, nextSessionLines, type CardNote } from '@/lib/todays-card-weights'
+import { planCalibrationAnchors } from '@/lib/calibration-anchor'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
 import { summaryRowsOf, resolveTodaysWorkout } from '@/lib/session-review'
 import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, type ExerciseGroup } from '@/lib/session-derive'
@@ -79,6 +79,7 @@ import { tightnessWarmup, uncoveredNote } from '@/lib/tightness'
 import { ExerciseRow } from './ExerciseRow'
 import { SupersetGroup } from './SupersetGroup'
 import { FinishSection } from './FinisherRow'
+import { coolDownFor } from '@/lib/cool-down'
 import { isScheduledDay, dayDetail, prescriptionLine } from '@/lib/activity-day'
 import { AdditionalWorkSection } from './AdditionalWorkSection'
 import { AddUnplannedWork } from './AddUnplannedWork'
@@ -417,39 +418,14 @@ export function TodayPanel({
     const { planned: plannedExercises, prep: prepRows } = summaryRowsOf(workout)
     const summary = computeSessionSummary(logs, plannedExercises, result.startedAtIso, result.finishedAtIso, prepRows)
     const prs = computeSessionPRs(result.prBaseline, logs)
-    // "What next session prescribes" reuses the same function already called
-    // above for the live progressedLoads badges — scoped to a date AFTER
-    // today so today's own just-logged sets resolve as "last session" from
-    // the function's point of view, per its documented `sessionDate`
-    // contract (strictly-before lookup).
-    const dayAfter = new Date(today)
-    dayAfter.setDate(dayAfter.getDate() + 1)
-    const dayAfterStr = getLocalDateString(dayAfter)
-    // Same widening as the live rows above, and for the same reason: the
-    // four lifts that take added weight were excluded from this filter too,
-    // so "what next session prescribes" silently omitted them. One filter,
-    // two call sites — the re-assert-at-every-path shape this codebase keeps
-    // meeting.
-    const progressions = await Promise.all(
-      workout.exercises
-        // ONLY A REP PRESCRIPTION (19 Nov 2026, his summary: "Suitcase Carry — Hit 40 reps on every set"): a carry's
-        // "40m" and a hold's "30-45s" were read as rep counts. They follow the plan's own distance and load ramp.
-        .filter(ex => (ex.suggested_load_kg != null || ex.suggested_added_load_kg != null) && prescribedRepsHigh(ex.reps) != null
-          // A WARM-UP MOVE IS NOT PROGRESSED FROM ITS LOG (24 Nov 2026, warmup.ts primerPrescription): a dose for the
-          // person, priced the same on every route (checkDoubleProgression already leaves primers out).
-          && getExerciseEntry(ex.name)?.mechanics_tier !== 'primer')
-        .map(async ex => {
-          const rec = ex.suggested_added_load_kg != null
-            ? await getAddedLoadProgression(profileId!, ex.name, dayAfterStr, parseRepsHigh(ex.reps), {
-                allowance: bodyweightAllowanceOf(ex, { profile, mesocycle, currentWeek: currentMesoWeekObj, layoff }),
-                prescribedSets: ex.sets, repRangeLow: workingCtx(ex).repRangeLow, planAddedKg: ex.suggested_added_load_kg,
-                // The card's own inputs (the lead's review of e6b989f, S8): the off-plan reading and pregnancy.
-                offPlan: offPlanReader({ today, liveWeekPlan, mesocycle, planCreatedAt })(ex.name), pregnant: isPregnant(profile),
-              })
-            : await getDoubleProgressionRecommendation(profileId!, ex.name, dayAfterStr, parseRepsHigh(ex.reps), workingCtx(ex))
-          return [ex.name, rec] as const
-        })
-    )
+    // "NEXT SESSION" IS THE NEXT SESSION'S CARD (the lead's QA walker, 11 Dec 2026): asked of the card's own reader on the
+    // date each lift next comes up, against the plan as the testing week has just rewritten it (the same pure decision
+    // the Finish's anchor saves), and only for lifts with a working set logged today.
+    const doneToday = new Set(logs.filter(l => !l.is_warmup && (l.drop_index ?? 0) === 0 && l.date === today).map(l => l.exercise_name))
+    const planNow = hasMesocycle && currentMesoWeekObj?.isCalibrationWeek && profile
+      ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, logs.filter(l => l.date === today)).next
+      : mesocycle
+    const progressions = await nextSessionLines({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle: planNow, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff, doneToday }).catch(() => [])
     // TODAY'S CARDIO, READ AT THE MOMENT OF FINISHING through the one reader
     // (H21) — the finisher, anything unplanned, and anything still waiting on
     // this phone. It never rejects, so a dead connection cannot stop the card.
@@ -1715,10 +1691,16 @@ export function TodayPanel({
     ? workout.exercises.map(ex => {
         const { rowEx } = liveRowExercise(ex, { progressedLoads, progressedAddedLoads: addedForRows, layoff, profile, notes: progressionNotes })
         const id = ex.id ?? getExerciseId(ex.name)
+        const done = setsFor(id, ex.name).length
+        // A DAY WHOSE SETS CLIMB (82.5, 90, 97.5 in a strength week) sends the NEXT set's own weight, the one its row's box
+        // saves; the row's headline is the top set's (11 Dec 2026, found by verify:watch-sets in a strength week: the
+        // watch showed 97.5 while the phone saved set 1 at 82.5, on main too).
+        const nextSetKg = rowEx.per_set_load?.find(s => s.set_number === done + 1)?.load_kg
+        const suggestedLoad = nextSetKg != null && rowEx.suggested_load ? rowEx.suggested_load.replace(/\d+(?:\.\d+)?/, String(nextSetKg)) : rowEx.suggested_load
         return {
           id, name: rowEx.name, sets: rowEx.sets, reps: rowEx.reps,
-          suggestedLoad: rowEx.suggested_load, addedLoadKg: rowEx.suggested_added_load_kg ?? null,
-          restSeconds: parseRestSeconds(rowEx.rest ?? '60s'), done: setsFor(id, ex.name).length,
+          suggestedLoad, addedLoadKg: rowEx.suggested_added_load_kg ?? null,
+          restSeconds: parseRestSeconds(rowEx.rest ?? '60s'), done,
           // The notch the watch's − / + moves the weight by (his "Adjust reps and weight"): the implement's own.
           // His report 3 Dec 2026 (14 kg jumped to 16): 1 kg for dumbbells and kettlebells, the implement's notch otherwise.
           stepKg: (() => { const entry = getExerciseEntry(rowEx.name); if (!entry) return undefined; const mode = loadingMode(entry); return mode === 'dumbbell' || mode === 'single_implement' ? 1 : plateStepKg(mode) })(),
@@ -1909,6 +1891,7 @@ export function TodayPanel({
           <DoseSheet
             target={ex ? { dayName: doseTarget.ref.sayDay, exercise: ex, shownKg, noBlock: doseTarget.ref.date < today,
               testingWeek: !!mesocycle?.find(w => w.week_number === doseTarget.ref.weekNumber)?.isCalibrationWeek,
+              deloadWeek: !!mesocycle?.find(w => w.week_number === doseTarget.ref.weekNumber)?.is_deload,
               mainLift: mesocycle?.find(w => w.week_number === doseTarget.ref.weekNumber)?.days.find(d => d.day === planDay)?.exercises.find(e => e.tier === 'tier_1_primary') ?? null } : null}
             profile={profile ?? null}
             onClose={() => setDoseTarget(null)}
@@ -2432,7 +2415,7 @@ export function TodayPanel({
             <Suspense fallback={null}>
               <WatchLink rows={watchRows} cardio={watchTodayCardio} days={watchAhead} listEl={listEl} today={today} logs={logs}
                 title={workout!.focus?.trim() || 'Today\'s session'} age={profile?.age ?? null}
-                noZones={(profile?.health_conditions ?? []).length > 0} finished={status === 'finished'} />
+                noZones={zonesBarred(profile?.health_conditions)} finished={status === 'finished'} />
             </Suspense>
           )}
           <div ref={setListEl} data-today-exercises>
@@ -2470,7 +2453,7 @@ export function TodayPanel({
           </div>
           {/* "Finish" for what ends the session; "Also today" for a session the
               plan set apart from it. FinishSection decides which is which. */}
-          <FinishSection cardio={workout!.recommendedCardio} mobilityFiller={workout!.mobilityFiller} />
+          <FinishSection cardio={workout!.recommendedCardio} mobilityFiller={workout!.mobilityFiller} coolDown={coolDownFor(workout, profile)} />
           <AdditionalWorkSection
             plannedExercises={workout!.exercises}
             plannedCardio={[workout!.recommendedCardio?.activity, workout!.mobilityFiller?.activity]}
@@ -2597,7 +2580,7 @@ export function TodayPanel({
       {!watchRows && isPhoneApp() && (watchAhead.length > 0 || !!watchTodayCardio) && !peekDay && (
         <Suspense fallback={null}>
           <WatchLink rows={[]} cardio={watchTodayCardio} days={watchAhead} listEl={null} today={today} logs={logs}
-            title={workout?.focus?.trim() || 'Cardio'} age={profile?.age ?? null} noZones={(profile?.health_conditions ?? []).length > 0} />
+            title={workout?.focus?.trim() || 'Cardio'} age={profile?.age ?? null} noZones={zonesBarred(profile?.health_conditions)} />
         </Suspense>
       )}
 

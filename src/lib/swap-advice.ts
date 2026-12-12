@@ -30,7 +30,7 @@ const WORDS: Record<MovementPattern, string> = {
   vertical_pull: 'a pull-up or pulldown', hip_hinge: 'a hip hinge', knee_dominant: 'a squat',
   single_leg: 'a lunge or split squat', carry: 'a loaded carry', isolation_bicep: 'biceps work',
   isolation_tricep: 'triceps work', isolation_shoulder: 'shoulder work', isolation_trap: 'trap work',
-  isolation_quad: 'quad work', isolation_hamstring: 'hamstring work', isolation_calf: 'calf work',
+  isolation_quad: 'quad work', isolation_hamstring: 'hamstring work', isolation_calf: 'calf work', isolation_hip: 'hip abductor or adductor work',
   cardio: 'conditioning', core: 'core work', activation: 'a warm-up move',
 }
 const NOT_STRENGTH = new Set<MovementPattern>(['activation', 'cardio'])

@@ -14,7 +14,9 @@ const warmRows = () => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r =
 const workingRows = () => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(r => !r.is_warmup).length`)
 const allButton = () => ev(`document.querySelector('[data-testid="log-all-warmups"]')?.textContent.trim() ?? null`)
 
-await go('&session-day=1')
+// ?strength-week (12 Dec 2026): week 9, where today's squat is sets of 4-6, so it builds up in THREE rows (the lead's
+// ruling, 11 Dec 2026: two before 7-12 reps, three before 5 or fewer). Three are needed for "all" and "the rest" to differ.
+await go('&session-day=1&strength-week=1')
 check('1. the app is up', (await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)) === true)
 await wait(1500)
 if (await ev(`!!(${btn('/^Not now$/')})`)) { await clickAt(btn('/^Not now$/')); await wait(500) }
@@ -43,6 +45,11 @@ check('3. one button offers to log all of them', label0 === `Log all ${N} warm-u
 await ev(`document.querySelector('[data-testid="log-all-warmups"]')?.scrollIntoView({ block: 'center' })`); await wait(400)
 await shoot('warmups-one-tap-before')
 
+// WHAT ROW 1 SHOWS, read before its tick (RE-ANCHORED 12 Dec 2026: pinned as the empty bar x 10, which a heavy build-up
+// no longer has: it starts at 40% for 6, the lead's ruling of 11 Dec 2026).
+const first = await ev(`(() => { const b = document.querySelector('button[aria-label^="Save warm-up 1"]'); if (!b) return null
+  let row = b; for (let i = 0; i < 6 && row.parentElement && row.querySelectorAll('input').length < 2; i++) row = row.parentElement
+  return [...row.querySelectorAll('input')].slice(0, 2).map(x => parseFloat(String(x.value || x.placeholder).replace(/[^\\d.]/g, ''))) })()`)
 // One by hand first, so "all" has to mean "all still open".
 await clickAt(`document.querySelector('button[aria-label^="Save warm-up 1"]')`); await wait(900)
 const label1 = await allButton()
@@ -61,8 +68,8 @@ const tapped = await clickAt(`document.querySelector('[data-testid="log-all-warm
 await wait(1500)
 const rows = await until(warmRows, v => (v ?? []).length >= N, 20)
 check('5. one tap logs the rest: every warm-up stored', tapped && (rows ?? []).length === N, rows)
-const want = [[20, 10], ...(shown ?? []).map(r => r.n.slice(0, 2))]
-check('6. ...as written: each the numbers its own row showed (the first, ticked by hand, at the bar)', (shown ?? []).length === N - 1 && JSON.stringify((rows ?? []).map(r => [r.kg, r.reps])) === JSON.stringify(want), { stored: (rows ?? []).map(r => [r.kg, r.reps]), want, shown })
+const want = [first, ...(shown ?? []).map(r => r.n.slice(0, 2))]
+check('6. ...as written: each the numbers its own row showed (the first, ticked by hand, at its own row numbers)', (shown ?? []).length === N - 1 && JSON.stringify((rows ?? []).map(r => [r.kg, r.reps])) === JSON.stringify(want), { stored: (rows ?? []).map(r => [r.kg, r.reps]), want, shown })
 check('7. ...all filed as warm-ups on the squat, none as a working set', (rows ?? []).every(r => /squat/i.test(r.ex)) && (await workingRows()) === working0, { working0, now: await workingRows() })
 check('8. the button goes once nothing is left to log', (await allButton()) === null)
 const next = await ev(`document.querySelector('[data-next-set-button]')?.textContent.trim() ?? null`)

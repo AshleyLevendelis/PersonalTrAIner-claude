@@ -145,8 +145,22 @@ for (const dur of DURATIONS) {
 // ---------------------------------------------------------------------------
 console.log('\n2b. A superset still saves time after week 1')
 {
-  const alt = DURATIONS.reduce((n, d) => n + tally.get(d)!.pairAlt, 0)
-  const full = DURATIONS.reduce((n, d) => n + tally.get(d)!.pairFull, 0)
+  let alt = DURATIONS.reduce((n, d) => n + tally.get(d)!.pairAlt, 0)
+  let full = DURATIONS.reduce((n, d) => n + tally.get(d)!.pairFull, 0)
+  // AND ON A FUNCTIONAL GOAL (11 Dec 2026): every superset in this grid had been a carry with a trunk move on the squat
+  // day, and a hypertrophy week's squat day no longer carries (it holds a chest press or a row). The same grid at the
+  // goal that keeps its carries gives the check its pairs back.
+  for (const dur of DURATIONS) for (const equipment_access of EQUIP) for (const workout_split_preference of SPLITS) {
+    const profile = buildProfile({ session_duration_preference: dur, equipment_access, workout_split_preference, fitness_goal: 'functional' })
+    setRandomSource(seededRngFromKey(`f:${dur}:${equipment_access}:${workout_split_preference}:functional`))
+    const d = console.debug, w = console.warn
+    console.debug = () => {}; console.warn = () => {}
+    try {
+      for (const week of generateMesocycle(profile, generateExercisePlan(profile).plan)) if (week.week_number > 1 && !week.is_deload) {
+        for (const day of week.days) for (const e of day.exercises) if (e.superset_label && /2$/.test(e.superset_label)) { if (e.rest === 'alternate') alt++; else full++ }
+      }
+    } finally { console.debug = d; console.warn = w; resetRandomSource() }
+  }
   check(`every superset partner in weeks 2+ shares its partner's rest (${alt} alternating, ${full} given a full rest)`, full === 0, String(full))
   check('...and superset partners exist in weeks 2+, so the check has teeth', alt > 0, String(alt))
 }

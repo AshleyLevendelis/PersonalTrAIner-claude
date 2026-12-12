@@ -63,7 +63,11 @@ function measure(key: string) {
 
 console.log('\n[1] pull-heavy, and the injury left one press — not a flaw')
 {
-  const m = measure('minimalist|shoulders|30-45|hybrid|beginner|hypertrophy|low|avoid')
+  // MOVED 11 Dec 2026 from low to moderate recovery: a low-recovery week now gives up spare accessories (the lead's
+  // shorter-session ruling), a pull among them, and fell to 0.67; the same person at moderate is 4 to 10, one press.
+  // AND TO A FUNCTIONAL GOAL, 11 Dec 2026: a hypertrophy week's squat day now holds a chest press (the QA walker's fix),
+  // which spent this person's one press there too and left the week at 0.73. A functional week keeps its carry.
+  const m = measure('minimalist|shoulders|30-45|hybrid|beginner|functional|moderate|avoid')
   check('the plan really is pull-heavy (so the rule is being asked, not skipped)', m.ratio < 0.6, m)
   check('...and its pool really holds only one pressing exercise', m.presses <= 1, m)
   check('...and the score does not count it against the plan', m.flagged === false, m)

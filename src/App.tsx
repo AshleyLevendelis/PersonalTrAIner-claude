@@ -1766,6 +1766,7 @@ function App() {
             mesocycle: workingMesocycle,
             planCreatedAt: blockCheckPlanCreatedAt,
             now: blockCheckNow,
+            profile: restoredProfile,
           })
         })
         .then(catchup => {

@@ -157,6 +157,10 @@ export function ExerciseRow({
   // SetGrid already uses for its weight column, read from the catalogue rather
   // than inferred from a null weight, because "no number yet" and "no number
   // ever" are different things and only one of them is worth saying.
+  // THE SEARCH IS OVER ONCE ITS WORKING SETS ARE LOGGED (the QA walker, 11 Dec 2026): a done testing-week squat still
+  // said "Find your weight this week… START HERE · Set 1 · start at ~70kg" under three logged sets. The header, the
+  // "start here" label and the start hint describe set 1 of a search, so they go once every working set is in.
+  const findingWeight = !!isCalibrationWeek && rampProgress.workingDone < ex.sets
   const catalogEntry = getExerciseEntry(ex.name)
   const carriesExternalLoad = catalogEntry ? isExternallyLoaded(catalogEntry) : true
   const hasLoadStatement = ex.suggested_load_kg != null || ex.suggested_assistance_kg != null || ex.suggested_added_load_kg != null
@@ -348,8 +352,8 @@ export function ExerciseRow({
           track: the design draws none, and none of them may be lost. */}
       <div className="mt-2 space-y-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          {ex.suggested_load_kg != null && loadSourceLabel(loadSource, isCalibrationWeek) && (
-            <span className="text-[0.625rem] uppercase tracking-[.1em] text-muted-foreground">{loadSourceLabel(loadSource, isCalibrationWeek)}</span>
+          {ex.suggested_load_kg != null && loadSourceLabel(loadSource, findingWeight) && (
+            <span className="text-[0.625rem] uppercase tracking-[.1em] text-muted-foreground">{loadSourceLabel(loadSource, findingWeight)}</span>
           )}
           <TempoChip ex={ex} />
           {/* From 60, on her main strength lifts: up with intent, down under control (older-beginner.ts liftFastCue). */}
@@ -371,7 +375,7 @@ export function ExerciseRow({
               explained={explainedLoadChip}
               onToggleExplain={() => setExplainedLoadChip(v => !v)}
               progressionNote={progressionNote}
-              calibration={isCalibrationWeek}
+              calibration={findingWeight}
             />
           )}
         </div>
@@ -395,7 +399,7 @@ export function ExerciseRow({
             )}
           </div>
         )}
-        {showCalibrationCue && <CalibrationCue hasLoad={ex.suggested_load_kg != null} atStatedLimit={ex.load_hold === 'stated_limit'} />}
+        {showCalibrationCue && findingWeight && <CalibrationCue hasLoad={ex.suggested_load_kg != null} atStatedLimit={ex.load_hold === 'stated_limit'} />}
         {ex.selection_note && (
           <div>
             <button

@@ -240,6 +240,47 @@ await typeSearch('[data-testid="swap-dialog"] input[placeholder^="e.g."]', 'paus
 const swapNc = await until(() => ev(`(() => { const b = document.querySelector('[data-swap-candidate="Paused Bench Press"]'); return b ? { disabled: b.disabled, note: b.querySelector('[data-testid="near-copy-note"]')?.textContent ?? '' } : null })()`), v => !!v, 30)
 check('8b. the swap search finds the near-copy, pickable, with the same note', !!swapNc && !swapNc.disabled && /Your plan's own choice is Barbell Bench Press/.test(swapNc.note), swapNc)
 
+// --- 9. A BAND HAS NO KILOGRAMS (the lead's QA walker Q3, R5, 11 Dec 2026) ----------------------------------------------
+// Band Lat Pulldown's rows drew "0 kg [BW]": a weight box asking for a number no band carries. Added to today here, its
+// rows show "Band" in place of the box, with no bodyweight switch; a loaded lift's rows keep their weight box.
+await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&load=9#/tab/exercise` })
+await wait(4500)
+await until(order, o => Array.isArray(o) && o.length > 0)
+check('9a. the add sheet opens', (await tap('[data-testid="add-exercise"]')) && !!(await until(() => has('[data-testid="add-exercise-sheet"]'), v => v)))
+await typeSearch('[data-testid="add-exercise-search"]', 'band lat pulldown')
+const band = await until(() => ev(`!!document.querySelector('[data-add-candidate="Band Lat Pulldown"]')`), v => v, 30)
+await tap('[data-add-candidate="Band Lat Pulldown"]')
+await until(() => has('[data-scope="today"]'), v => v)
+check('9b. "Just today" adds Band Lat Pulldown', !!band && await tap('[data-scope="today"]'))
+await until(order, o => Array.isArray(o) && o.includes('Band Lat Pulldown'), 30)
+const rowOf = name => `document.querySelector('[data-exercise-name="' + ${JSON.stringify(JSON.stringify(name).slice(1, -1))} + '"]')`
+const openRow = async name => {
+  if (await ev(`!!(${rowOf(name)})?.querySelector('input[id^="setgrid-reps-"]')`)) return true
+  await ev(`(() => { const r = ${rowOf(name)}; if (r) r.scrollIntoView({ block: 'center' }); return !!r })()`)
+  await wait(300)
+  // The NAME, never the row's first button (that is its ⋮ menu): the screenshot of the first run showed the menu open.
+  const at = await ev(`(() => { const r = ${rowOf(name)}; const t = r && [...r.querySelectorAll('*')].find(x => x.children.length === 0 && x.textContent.trim() === ${JSON.stringify(name)}); if (!t) return null; const q = t.getBoundingClientRect(); return { x: q.left + q.width / 2, y: q.top + q.height / 2 } })()`)
+  if (at) for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 })
+  await wait(900)
+  return ev(`!!(${rowOf(name)})?.querySelector('input[id^="setgrid-reps-"]')`)
+}
+const bandOpened = await openRow('Band Lat Pulldown')
+const bandRow = await ev(`(() => { const r = ${rowOf('Band Lat Pulldown')}; if (!r) return null; r.scrollIntoView({ block: 'center' })
+  return { weightBoxes: r.querySelectorAll('input[id^="setgrid-weight-"]').length, bandCells: [...r.querySelectorAll('[data-testid="band-cell"]')].map(c => c.textContent.trim()), bw: [...r.querySelectorAll('button')].filter(b => b.getAttribute('aria-label') === 'Toggle bodyweight').length, reps: r.querySelectorAll('input[id^="setgrid-reps-"]').length } })()`)
+await shoot('exercise-add-band-row')
+check('9c. its rows show "Band" where the weight box was, with no kg box and no bodyweight switch, and keep their reps boxes',
+  bandOpened && !!bandRow && bandRow.weightBoxes === 0 && bandRow.bandCells.length > 0 && bandRow.bandCells.every(t => t === 'Band') && bandRow.bw === 0 && bandRow.reps === bandRow.bandCells.length, { bandOpened, bandRow })
+// A band set still logs on one tap: the tick takes its reps, with no weight to ask for.
+await ev(`(() => { const r = ${rowOf('Band Lat Pulldown')}; const b = r && [...r.querySelectorAll('button')].find(x => x.getAttribute('aria-label') === 'Save set 1'); if (b) b.click(); return !!b })()`)
+await wait(1500)
+const bandSaved = await ev(`(() => { const r = ${rowOf('Band Lat Pulldown')}; return !!(r && [...r.querySelectorAll('button')].find(x => x.getAttribute('aria-label') === 'Set 1 saved')) })()`)
+const bandErr = await ev(`(() => { const r = ${rowOf('Band Lat Pulldown')}; return r ? [...r.querySelectorAll('[role="alert"], .text-destructive')].map(n => n.textContent.trim()).filter(Boolean) : null })()`)
+check('9e. ...and ticking a band set saves it, asking for no weight', bandSaved === true && (bandErr ?? []).length === 0, { bandSaved, bandErr })
+const firstLoaded = (await order())?.find(n => n !== 'Band Lat Pulldown' && !/band|stretch|circles|walk|swing|plank|hold|bridge/i.test(n))
+const loadedOpened = firstLoaded ? await openRow(firstLoaded) : false
+const loadedBoxes = firstLoaded ? await ev(`(() => { const r = ${rowOf(firstLoaded)}; return r ? r.querySelectorAll('input[id^="setgrid-weight-"]').length : 0 })()`) : 0
+check('9d. ...while a loaded lift on the same session keeps its weight boxes (the check binds)', loadedOpened && loadedBoxes > 0, { firstLoaded, loadedOpened, loadedBoxes })
+
 console.log(failures === 0 ? '\nAll add checks passed.\n' : `\n${failures} add check(s) failed.\n`)
 ws.close(); chrome.kill(); server.close()
 process.exit(failures === 0 ? 0 : 1)
