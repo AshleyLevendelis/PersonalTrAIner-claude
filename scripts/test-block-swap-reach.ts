@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 /**
  * test:block-swap-reach — a "Whole block" swap writes only the weeks that still hold the lift being swapped, and the
  * weeks it writes climb like the plan's own (QA walk, 10 Nov 2026).
@@ -370,7 +371,21 @@ console.log('\n§5b. F2 (B5e): a find-your-weight price never becomes the 28-wee
   const [unmarked2] = run(false)
   const [marked2, marked3] = run(true)
   check('5p. the case binds: an ordinary 10 kg week from 28 weeks holds the next week at 10', unmarked2 === 10, unmarked2)
-  check('5q. a find-your-weight 10 kg records nothing: the next week\'s plan number (16) stands and becomes the reference (the 18 after it holds at 16)', marked2 === 16 && marked3 === 16, [marked2, marked3])
+  // B5f (the lead's review of F2): a lift FIRST seen from 28 weeks holds at its first printed number, find price or not,
+  // as generation holds it; the step-up the next week prices never becomes the hold.
+  check('5q. a lift first seen from 28 weeks at a find-your-weight 10 kg holds at 10 (the 16 and 18 after it are held there)', marked2 === 10 && marked3 === 10, [marked2, marked3])
+  // ...but an EXISTING lift's hold (14 kg, set before 28 weeks) is never lowered by a find price: the guess is held to it
+  // and records nothing.
+  const existing = (fw: boolean) => {
+    const held = new Map<string, number>()
+    const w0 = day(14), w1 = day(10, fw), w2 = day(16)
+    holdLatePregnancyWeek(w0, false, false, held)
+    holdLatePregnancyWeek(w1, false, true, held)
+    holdLatePregnancyWeek(w2, false, true, held)
+    return w2[0].exercises[0].suggested_load_kg
+  }
+  check('5q2. an existing lift held at 14: a find-your-weight 10 from 28 weeks does not become its hold (the next week holds at 14; an ordinary 10 would hold it at 10, the case binds)',
+    existing(true) === 14 && existing(false) === 10, [existing(true), existing(false)])
   // The swap road marks exactly that price: a never-logged lift, an ordinary week, a plan that tests.
   const entry = getExerciseEntry(LIFT)!
   const slot = { name: 'Machine Shoulder Press', sets: 3, reps: '8-10', rest: '90s', intensity: 'RPE 7', suggested_load_kg: 30 } as never
@@ -387,6 +402,14 @@ console.log('\n§5b. F2 (B5e): a find-your-weight price never becomes the 28-wee
   const patched = patchBlockFromLiftedKg([marked], who, { blockNumber: 2, dayName: 'Monday', exIndex: 0, exerciseName: LIFT, liftedKg: 18, fromWeekInBlock: 1 })
   const after = patched.next[0].days[0].exercises[0]
   check('5s. a weight she lifted written over a find-your-weight price clears the mark (the hold reads it again)', patched.patched && after.load_from_log === true && !after.find_weight_price, { patched: patched.patched, after: { kg: after.suggested_load_kg, fw: after.find_weight_price } })
+  // B5f: she lifted EXACTLY the find price. Nothing moves (patched false: nothing to announce), but the mark goes.
+  const same = patchBlockFromLiftedKg([marked], who, { blockNumber: 2, dayName: 'Monday', exIndex: 0, exerciseName: LIFT, liftedKg: tests.suggested_load_kg!, fromWeekInBlock: 1 })
+  const sameAfter = same.next[0].days[0].exercises[0]
+  check('5s2. lifted exactly the find-your-weight price: nothing patched, the mark cleared, the number unchanged',
+    !same.patched && same.unmarked === true && !sameAfter.find_weight_price && sameAfter.suggested_load_kg === tests.suggested_load_kg, { patched: same.patched, unmarked: same.unmarked, fw: sameAfter.find_weight_price })
+  const strip = (f: string) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1')
+  check('5s3. every caller of the patch keeps a cleared mark (keep-his-lifts twice, the rebuild carry, the testing anchor)',
+    (strip('src/lib/keep-his-lifts.ts').match(/r\.patched \|\| r\.unmarked/g) ?? []).length === 2 && /r\.patched \|\| r\.unmarked\) week = r\.next\[0\]/.test(strip('src/lib/plan-adaptations.ts')) && /r\.unmarked\) next = r\.next/.test(strip('src/lib/calibration-anchor.ts')))
 }
 
 console.log('\n§6. ONE PLAN START (B5e, the lead\'s review F8): generation dates its weeks from the start App saves')

@@ -59,7 +59,10 @@ export interface SettledWeek {
    * can say it before the tap. Ashley's ruling, 13 Sep 2026: a change to one
    * day may touch another day to keep the week balanced, and the app says so.
    */
-  balance: BalanceSettlement
+  balance: BalanceSettlement & {
+    /** The app's hard sessions on other days eased to keep the week inside its hard-day budget (B5f). */
+    eased: { day: string; activity: string }[]
+  }
 }
 
 export { rebuildWarmup }
@@ -68,7 +71,12 @@ export function settleWeek(
   week: MesocycleWeek,
   dayName: string,
   profile: UserProfile,
-  opts: { weekBalance?: boolean } = {},
+  opts: {
+    weekBalance?: boolean
+    /** The days whose app-added hard work this edit may ease (from today on, not trained, not in progress). Absent:
+     *  none (B5f). */
+    mayChange?: (dayName: string) => boolean
+  } = {},
 ): SettledWeek {
   // EVERY DAY IS COPIED FIRST, INCLUDING THE ONES NOT BEING EDITED.
   //
@@ -115,16 +123,21 @@ export function settleWeek(
   // balanced than it was, and running the pass anyway rebalanced whatever it found already outside its band: on
   // 420 of 4,816 one-place moves across a 144-plan grid a set count changed, usually on ANOTHER day, with nothing
   // said, and moving the exercise back did not put it back. Every other edit still gets the pass and its sentence.
-  // THE WEEK'S HARD DAYS, after any edit (B5e, the lead's review F6; hard-days.ts): a swap or a move can make a heavy leg
-  // day next to the app's hard cardio, so the app's added hard work is eased where the week now breaks the budget (never
-  // his lifting, his sport, or a session he placed). The eased session says why on its own card.
-  const budgeted = (w: MesocycleWeek): MesocycleWeek => {
-    const days = withinHardDayBudget(w.days, profile.concurrent_activities, !!w.is_deload)
-    return days.every((d, i) => d === w.days[i]) ? w : { ...w, days }
-  }
-  if (opts.weekBalance === false) return { week: budgeted(settled), balance: { changes: [], skipped: null } }
+  // THE WEEK'S HARD DAYS, after an edit that may touch other days (B5e, the lead's review F6; hard-days.ts): a swap or a
+  // removal can make a heavy leg day next to the app's hard cardio, so the app's added hard work is eased where the week
+  // now breaks the budget (never his lifting, his sport, or a session he placed).
+  // B5f (the lead's review, 12 Dec 2026): NEVER on an edit that moves no other day (weekBalance false: an addition, a
+  // reorder, a today-only swap; his 7 Nov "an addition moves no other day"), and ONLY on the days the caller names as
+  // open (`mayChange`: from today on, not trained, not in progress). A caller that cannot say which days are open eases
+  // NOTHING (fails safe: a trained day or the session he is in is never rewritten). What it eases is returned in
+  // `balance.eased` and said on the card by describeEditImpact, before the tap (his 13 Sep "stated, never silent").
+  if (opts.weekBalance === false) return { week: settled, balance: { changes: [], skipped: null, eased: [] } }
   const balance = settleWeekBalance(settled, profile)
-  return { week: budgeted(settled), balance }
+  const open = opts.mayChange ?? (() => false)
+  const budgeted = withinHardDayBudget(settled.days, profile.concurrent_activities, !!settled.is_deload, open)
+  if (budgeted.every((d, i) => d === settled.days[i])) return { week: settled, balance: { ...balance, eased: [] } }
+  const eased = settled.days.filter((d, i) => d !== budgeted[i]).map(d => ({ day: d.day, activity: (d.plannedActivity ?? d.recommendedCardio)?.activity ?? 'cardio' }))
+  return { week: { ...settled, days: budgeted }, balance: { ...balance, eased } }
 }
 
 /** A superset pair with one side removed/changed is no longer a pair — clears the label on whichever side is now alone rather than leaving it pointing at a partner that no longer matches. */

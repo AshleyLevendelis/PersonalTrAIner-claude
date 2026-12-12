@@ -71,8 +71,11 @@ export function holdLatePregnancyWeek(
       }
       if (canWrite && weekLate && held != null && ex.suggested_load_kg > held) rebuildLoadForExercise(ex, entry, held)
       // A FIND-YOUR-WEIGHT PRICE (a never-logged lift at the testing week's price, mesocycle-edit.ts) is a starting guess,
-      // like the testing week's own: it is held to a reference that exists, and it never becomes one (B5e, F2).
-      if (ex.find_weight_price) continue
+      // like the testing week's own: it is held to a reference that exists, and it never becomes one (B5e, F2)...
+      // EXCEPT for a lift with no reference that first appears from 28 weeks (B5f, the lead's review): it holds at its
+      // first printed number, as generation holds a lift first seen late, so the step-up the next week prices is clamped
+      // back to it rather than becoming the hold. An existing lift's hold is never set by a find price.
+      if (ex.find_weight_price && !(weekLate && held == null)) continue
       heaviestThisWeek.set(ex.name, Math.max(heaviestThisWeek.get(ex.name) ?? 0, ex.suggested_load_kg))
     }
   }

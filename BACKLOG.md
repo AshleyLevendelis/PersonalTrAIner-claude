@@ -2,6 +2,32 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B5f, 12 DEC 2026: THE LEAD'S REVIEW OF B5e (four small fixes).** Branch `claude/b5-batch2`. CSCS mine
+  under the delegation; one new card sentence, built from existing wording ("I'll also ... to keep your week ...").
+  **1 (MUST)** the edit tail ran the hard-day budget on every edit with every day open, and even when the edit moved no
+  other day: adding squats to a rest day (his 7 Nov "an addition moves no other day") silently turned the app's RPE-8
+  conditioning on a neighbouring day, trained or in progress included, into steady cardio, with nothing on the card. Now
+  `settleWeek` runs the budget only when `weekBalance !== false`, only on the days the caller names as open (`mayChange`:
+  from today on, not trained, not in progress), and a caller that names none eases NOTHING (fails safe). The ban road
+  opens the days its guard leaves open; the adaptation, put-back and keep roads only the days they change (they already
+  put every other day back). What it eases comes back in `balance.eased`, and every card that reads `describeEditImpact`
+  says it before the tap ("I'll also keep Wednesday's cardio intervals easy, so your week doesn't hold two hard days in a
+  row."), never the edited day's own change (his 13 Sep "stated, never silent"). COST, named: the screen's and coach's
+  swap, remove, shorten, volume, session-kind and rebuild-today roads pass no guard yet, so they ease nothing; a hard-day
+  overflow they create waits for the next rebuild, which fits it with its own guard. **2 (MUST)** a cardio session HE
+  places now eases nothing in any week (the later weeks of the block had the app's neighbouring conditioning eased with
+  nothing on the card); the app's own suggestion, on his yes, is still fitted as before (its later-week easing is still
+  not on its card: named for the lead). **3** F2 regression: from 28 weeks a lift FIRST seen at a find-your-weight price
+  now holds at that first printed number (as generation holds a lift first seen late), so the next week's step-up is
+  clamped back to it instead of becoming the hold; an EXISTING lift's hold is never set or lowered by a find price.
+  `patchBlockFromLiftedKg` clears the find mark where she lifted exactly the printed number (nothing moves, `patched` stays
+  false so nothing is announced; `unmarked` returned, and every caller keeps it). **4** `layoff.ts`'s comment said an
+  injury ease-off is always a gap; the code reads the variation's log whoever put it there, so an ease-off with a lift
+  from the variation map skips the easing too. Comment corrected (CSCS: a close variation carries the strength across
+  whoever chose it). Checks: `test:hard-days` [8] (8 new, 7c re-anchored), `test:block-swap-reach` §5b (5q rewritten for
+  the restored rule, 5q2, 5s2, 5s3), `test:progression-rules` 12d2. 14 mutations, 13 caught; the one missed is the price-equals branch after re-pricing in `patchBlockFromLiftedKg`, which no case reaches (the equal case lands on the branch before it, held by 5s2). Derived gates PENDING.
+  Deploys: frontend only. Proven by test, not driven in a browser (the new card sentence appears only where an easing
+  happens, which no driver fixture produces).
 - [x] **BUILDER B5e, 12 DEC 2026: THE LEAD'S REVIEW OF BATCH 2 (F1-F8 and the deload-anchor input).** Branch
   `claude/b5-batch2` (main merged in first). CSCS mine under the delegation; no new user-facing wording except the reuse of
   existing lines. **F1** a planned main-lift variation tripped the per-lift "been away" easing (back squat back in block 3

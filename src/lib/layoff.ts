@@ -86,8 +86,11 @@ export function liftLayoff(whole: LayoffStatus, liftLastDate: string | null | un
  * so the base lift comes back after about five weeks it was never "away" from: the same pattern, the same slot, trained
  * through. CSCS (mine): a close variation (MAIN_LIFT_VARIATIONS, same pattern, same kind of kit) carries most of the
  * lift's strength across, and it is the plan's own choice, so the gap that counts for the easing is the gap since the
- * SLOT was last trained: the later of the lift's own last date and its close variations' last dates. Anything outside
- * that map (a swap to an unrelated lift, an injury ease-off) is still a real gap and still eased.
+ * SLOT was last trained: the later of the lift's own last date and its close variations' last dates. A lift outside that
+ * map (a swap to an unrelated lift) is still a real gap and still eased. WHAT THE CODE DOES, whatever the reason the
+ * variation was trained (B5f, the lead's review): an injury ease-off that put a lift FROM the map in the slot (front squat
+ * for a sore back's back squat) also counts as the slot trained, so it skips the easing too. CSCS (mine): that is right,
+ * a close variation carries the strength across whoever chose it; only an unrelated stand-in leaves a gap.
  */
 export function slotLastDate(ownLastDate: string | null | undefined, variationLastDates: readonly (string | null | undefined)[]): string | null {
   let best: string | null = ownLastDate ?? null

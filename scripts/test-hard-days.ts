@@ -217,7 +217,7 @@ console.log('\n[6] One definition everywhere (B5e, the lead\'s review F6)')
   check('6k. the coach\'s "Add these to my plan" marks its sessions as the app\'s, and the cardio road runs the budget after placing',
     /also: rest\.map\(asPayload\), appSuggested: true \}/.test(strip('src/components/ChatAssistant.tsx')) && /next = plansWithinHardDayBudget\(next, profile\.concurrent_activities, touched,/.test(strip('src/lib/pending-action-executor.ts')))
   check('6l. a session edit\'s settle and a rebuild\'s splice run it too',
-    /withinHardDayBudget\(w\.days, profile\.concurrent_activities, !!w\.is_deload\)/.test(strip('src/lib/settle-week.ts')) && /withinHardDayBudget\(settled\.days, weekProfile\.concurrent_activities, !!settled\.is_deload, mayChange\)/.test(strip('src/lib/plan-adaptations.ts')))
+    /withinHardDayBudget\(settled\.days, profile\.concurrent_activities, !!settled\.is_deload, open\)/.test(strip('src/lib/settle-week.ts')) && /withinHardDayBudget\(settled\.days, weekProfile\.concurrent_activities, !!settled\.is_deload, mayChange\)/.test(strip('src/lib/plan-adaptations.ts')))
   check('6m. the conditioning week reads hard days through hard-days.ts, never a regex on the day\'s words',
     /isHardPlanDay\(row/.test(strip('src/lib/conditioning-week.ts')) && /hardSportDays\(profile\.concurrent_activities\)/.test(strip('src/lib/conditioning-week.ts')) && !/\\b\(leg\|legs/.test(strip('src/lib/conditioning-week.ts')))
 }
@@ -240,10 +240,42 @@ console.log('\n[7] The cardio road and the settle, through the real functions (F
   // A swap that makes Tuesday heavy legs next to the app's Wednesday intervals: the settle eases the app's session.
   const week = { week_number: 1, days: [{ ...lift('Tuesday', 'Barbell Bench Press') }, cardio('Wednesday', 8)] } as never as import('../src/lib/types').MesocycleWeek
   const swapped = { ...week, days: [lift('Tuesday', 'Barbell Squats'), week.days[1]] }
-  const settled = quiet(() => settleWeek(swapped, 'Tuesday', { concurrent_activities: [], training_experience: 'intermediate', equipment_access: 'full_gym', injuries: [] } as never))
-  const untouched = quiet(() => settleWeek(week, 'Tuesday', { concurrent_activities: [], training_experience: 'intermediate', equipment_access: 'full_gym', injuries: [] } as never))
+  const who = { concurrent_activities: [], training_experience: 'intermediate', equipment_access: 'full_gym', injuries: [] } as never
+  const open = { mayChange: () => true }
+  const settled = quiet(() => settleWeek(swapped, 'Tuesday', who, open))
+  const untouched = quiet(() => settleWeek(week, 'Tuesday', who, open))
+  const wedOf = (w: import('../src/lib/types').MesocycleWeek) => kindOf(w.days.find(d => d.day === 'Wednesday'))
   check('7c. an edit that makes heavy legs next to the app\'s intervals: the settle eases them; the edit that does not leaves them',
-    kindOf(settled.week.days.find(d => d.day === 'Wednesday')) === 4 && kindOf(untouched.week.days.find(d => d.day === 'Wednesday')) === 8)
+    wedOf(settled.week) === 4 && wedOf(untouched.week) === 8)
+
+  console.log('\n[8] B5f: the edit tail eases only what it may, never on an edit that moves no other day, and says so')
+  // His 7 Nov "an addition moves no other day": weekBalance false (an add, a reorder, a today-only swap) runs no budget.
+  const added = quiet(() => settleWeek(swapped, 'Tuesday', who, { weekBalance: false, mayChange: () => true }))
+  check('8a. an edit that moves no other day (weekBalance false) never eases the app\'s neighbouring intervals (7c binds)', wedOf(added.week) === 8 && added.balance.eased.length === 0, wedOf(added.week))
+  const noGuard = quiet(() => settleWeek(swapped, 'Tuesday', who))
+  check('8b. a caller that names no open days eases nothing (fails safe: a trained day or the session he is in is never rewritten)', wedOf(noGuard.week) === 8, wedOf(noGuard.week))
+  const trained = quiet(() => settleWeek(swapped, 'Tuesday', who, { mayChange: d => d !== 'Wednesday' }))
+  check('8c. a day the caller says is trained or in progress is never rewritten', wedOf(trained.week) === 8, wedOf(trained.week))
+  check('8d. what it eased is returned with the settle (day and the session it was)', settled.balance.eased.length === 1 && settled.balance.eased[0].day === 'Wednesday' && settled.balance.eased[0].activity === 'Cardio intervals', settled.balance.eased)
+  const { describeEditImpact } = await import('../src/lib/session-balance-cost')
+  const said = describeEditImpact(swapped, settled.week, 'Tuesday').balancing ?? ''
+  const notSaid = describeEditImpact(swapped, noGuard.week, 'Tuesday').balancing ?? ''
+  check('8e. the card says it before the tap ("keep Wednesday\'s cardio intervals easy"); nothing eased, nothing said',
+    /keep Wednesday's cardio intervals easy/.test(said) && !/easy/.test(notSaid), [said, notSaid])
+  const ownEdit = describeEditImpact({ ...swapped, days: [swapped.days[0], cardio('Wednesday', 8)] }, { ...swapped, days: [swapped.days[0], cardio('Wednesday', 4)] }, 'Wednesday').balancing ?? ''
+  check('8f. the edited day\'s own change is never repeated back as a side effect', !/easy/.test(ownEdit), ownEdit)
+  // Fix 2: a session HE places eases nothing in any week; the app's suggestion is fitted. Week 2 holds the app's
+  // conditioning on Thursday, next to the Wednesday he places.
+  const meso2 = [1, 2].map(n => ({ week_number: n, block_number: 1, label: `W${n}`, days: [lift('Monday', 'Barbell Bench Press'), ...(n === 2 ? [cardio('Thursday', 8)] : [])] })) as never
+  const hisOwn = await executeCardioSession(prof, meso2, pay(false))
+  const appOwn = await executeCardioSession(prof, meso2, pay(true))
+  const thu = (r: typeof hisOwn) => r.mesocycle.find(w => w.week_number === 2)?.days.find(d => d.day === 'Thursday')?.plannedActivity?.targetRpe
+  check('8g. his own session placed: the app\'s conditioning in a later week is left as it was; the app\'s suggestion eases it (the case binds)',
+    thu(hisOwn) === 8 && thu(appOwn) === 4, [thu(hisOwn), thu(appOwn)])
+  const strip8 = (f: string) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1')
+  check('8h. the ban road opens only the days its guard leaves open; the adaptation and rebuild roads only the days they change',
+    /mayChange: open \}/.test(strip8('src/lib/mesocycle-edit.ts')) && /!!isProtected && !isProtected\(week\.week_number, d\)/.test(strip8('src/lib/mesocycle-edit.ts'))
+    && /mayChange: name => changedDays\.includes\(name\)/.test(strip8('src/lib/plan-adaptations.ts')) && /mayChange: name => settle\.includes\(name\)/.test(strip8('src/lib/plan-adaptations.ts')) && /settleWeek\(week, dayName, profile, \{ mayChange \}\)/.test(strip8('src/lib/plan-adaptations.ts')))
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed`)

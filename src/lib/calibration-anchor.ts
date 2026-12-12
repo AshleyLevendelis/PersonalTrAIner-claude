@@ -340,7 +340,8 @@ export function planCalibrationAnchors(
     const r = a.lowered
       ? lowerBlockFromKg(next, profile, { ...anchor, fromKg: (a as CalibrationAnchor & { fromKg: number }).fromKg })
       : patchBlockFromLiftedKg(next, profile, anchor)
-    if (!r.patched) continue
+    // A find-your-weight mark cleared with no number moved is kept, and says nothing (B5f).
+    if (!r.patched) { if ('unmarked' in r && r.unmarked) next = r.next; continue }
     // READ THE RECEIPT OFF THE PLAN. Next week's row, before and after.
     const slotIn = (plan: MesocycleWeek[]) => plan
       .find(w => w.week_number === weekNumber + 1)?.days.find(d => d.day === dayName)?.exercises[a.exIndex]

@@ -1731,8 +1731,11 @@ export async function executeCardioSession(
   // THE WEEK'S HARD DAYS, AFTER THE PLACEMENT (B5e, the lead's review F6; hard-days.ts): at most three, never two in a
   // row, the app's added hard work eased where it breaks that, never a session he placed himself nor his sport. In the
   // week he asked about only the days this tap wrote may change (a day already done this week is never rewritten).
+  // B5f (the lead's review, 12 Dec 2026): a session HE places eases nothing, in any week. It is his (counted, never eased)
+  // and the card says only what he placed, so easing the app's neighbouring conditioning in the later weeks of the block
+  // would be a change nobody stated. Only the app's own suggestion, once he says yes, is fitted to the budget.
   const wrote = new Set(all.map(o => o.dayName))
-  next = plansWithinHardDayBudget(next, profile.concurrent_activities, touched, (wn, d) => wn !== payload.weekNumber || wrote.has(d))
+  if (payload.appSuggested) next = plansWithinHardDayBudget(next, profile.concurrent_activities, touched, (wn, d) => wn !== payload.weekNumber || wrote.has(d))
 
   if (!profile.id) {
     return { mesocycle: next, preImage, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }

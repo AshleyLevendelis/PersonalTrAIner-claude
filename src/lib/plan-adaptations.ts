@@ -253,7 +253,7 @@ async function substituteSlots(
     // 2026; adaptations did not. Settled against the CANDIDATE profile, so the
     // warm-up it builds respects the area being eased off.
     let settled: MesocycleWeek = { ...week, days }
-    for (const dayName of changedDays) settled = settleWeek(settled, dayName, candidateProfile).week
+    for (const dayName of changedDays) settled = settleWeek(settled, dayName, candidateProfile, { mayChange: name => changedDays.includes(name) }).week
     // ...and its week-level passes are not allowed to reach a day this change
     // was not aimed at: a trained day, or one outside the window.
     const result = keepDays({ ...week, days }, settled, name => changedDays.includes(name))
@@ -474,7 +474,7 @@ export function revertAdaptationChanges(
     }
     if (settle.length === 0) return working
     let settled = working
-    for (const dayName of settle) settled = settleWeek(settled, dayName, profile).week
+    for (const dayName of settle) settled = settleWeek(settled, dayName, profile, { mayChange: name => settle.includes(name) }).week
     return keepDays(working, settled, name => settle.includes(name))
   })
   return { mesocycle: next, changedWeeks: [...changedWeeks].sort((a, b) => a - b), restoredDays, keptEdits, restored, exact }
@@ -837,11 +837,12 @@ async function carryHerChoices(
           blockNumber: week.block_number ?? 1, dayName: day.day, exIndex, exerciseName: slot.name,
           liftedKg: kg, fromWeekInBlock: week.week_in_block ?? 1,
         })
-        if (r.patched) { week = r.next[0]; touched.add(day.day) }
+        if (r.patched || r.unmarked) week = r.next[0]
+        if (r.patched) touched.add(day.day)
       }
     }
   }
-  for (const dayName of touched) week = settleWeek(week, dayName, profile).week
+  for (const dayName of touched) week = settleWeek(week, dayName, profile, { mayChange }).week
   // THE TAIL WORKS ON THE WHOLE WEEK, so the kept days are put back after it (his report 17 Nov 2026: a rebuild card
   // said "days you've already trained stay exactly as they are" and listed today's finished session as "new
   // exercises"; settleWeek's week-wide passes had reached it). Protected is a property of the result.

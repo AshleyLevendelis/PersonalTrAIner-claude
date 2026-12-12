@@ -278,8 +278,36 @@ export function describeEditImpact(
   after: MesocycleWeek | undefined,
   editedDay: string,
 ): EditImpact {
+  const sentences = [describeBalancingDone(balancingChanges(before, after, editedDay)), describeHardDayEasing(hardDayEasings(before, after, editedDay))].filter(Boolean)
   return {
     cost: describeBalanceCost(before, after),
-    balancing: describeBalancingDone(balancingChanges(before, after, editedDay)),
+    balancing: sentences.length > 0 ? sentences.join(' ') : null,
   }
+}
+
+/**
+ * THE APP'S HARD CARDIO EASED BY THE EDIT (B5f, 12 Dec 2026): a session or post-lift conditioning at RPE 7+ before the
+ * edit that is easier after it, on any OTHER day, read off the trial the confirm runs, so the card says it before the tap (his
+ * 13 Sep "a change to one day may touch another, and it is stated, never silent").
+ */
+export function hardDayEasings(before: MesocycleWeek | undefined, after: MesocycleWeek | undefined, editedDay: string): { day: string; activity: string }[] {
+  if (!before || !after) return []
+  const out: { day: string; activity: string }[] = []
+  // The edited day's own change is the one he asked for (balancingChanges' rule).
+  for (const was of before.days.filter(d => d.day !== editedDay)) {
+    const now = after.days.find(d => d.day === was.day)
+    if (!now) continue
+    for (const key of ['plannedActivity', 'recommendedCardio'] as const) {
+      const a = was[key], b = now[key]
+      if (a && b && (a.targetRpe ?? 0) >= 7 && (b.targetRpe ?? 0) < (a.targetRpe ?? 0)) out.push({ day: was.day, activity: a.activity })
+    }
+  }
+  return out
+}
+
+export function describeHardDayEasing(eased: { day: string; activity: string }[]): string | null {
+  if (eased.length === 0) return null
+  const one = (e: { day: string; activity: string }) => `${e.day}'s ${e.activity.split(/\s+[—-]\s+/)[0].toLowerCase()}`
+  const list = eased.length === 1 ? one(eased[0]) : eased.slice(0, -1).map(one).join(', ') + ' and ' + one(eased[eased.length - 1])
+  return `I'll also keep ${list} easy, so your week doesn't hold two hard days in a row.`
 }

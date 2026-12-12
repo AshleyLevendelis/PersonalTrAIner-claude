@@ -410,6 +410,12 @@ console.log('\n[12] A main lift back from its planned close variation is not "aw
   check('12c. ...an unrelated lift in the meantime (leg press) is still a gap: eased as before', (unrelated.loads[SQ] ?? 100) < 100 && !!unrelated.notes[SQ]?.staleEased, { kg: unrelated.loads[SQ], note: unrelated.notes[SQ]?.note })
   check('12d. the slot\'s date is the later of the lift\'s own and its variations\' (none logged: the lift\'s own)',
     slotLastDate('2026-09-28', ['2026-10-26', null]) === '2026-10-26' && slotLastDate('2026-10-30', ['2026-10-26']) === '2026-10-30' && slotLastDate(null, [null]) === null && slotLastDate(undefined, ['2026-10-01']) === '2026-10-01')
+  // B5f (the lead's review): the comment says what the code does. The slot reads the variation's LOG, whatever put it in
+  // the slot (12b's front squat could as well be an injury stand-in), so an ease-off with a lift from the map skips the
+  // easing too; the old comment claimed an injury ease-off was always eased.
+  const layoffDoc = (await import('node:fs')).readFileSync('src/lib/layoff.ts', 'utf8')
+  check('12d2. layoff.ts says an ease-off stand-in from the variation map counts as the slot trained, never that every ease-off is eased',
+    !/an injury ease-off\) is still a real gap/.test(layoffDoc) && /injury ease-off that put a lift FROM the map in the slot/.test(layoffDoc))
   // Pull-ups <-> chin-ups go through the bodyweight card's own layoff gate: the same slot rule must reach it.
   const { readFileSync } = await import('node:fs')
   const src = readFileSync('src/lib/todays-card-weights.ts', 'utf8').replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1')

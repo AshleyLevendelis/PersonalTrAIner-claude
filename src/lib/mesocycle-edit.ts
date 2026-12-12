@@ -981,7 +981,9 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
     // happens everywhere. Dropping a slot outright (the no-candidate branch
     // above) makes the warm-up rebuild matter more, not less.
     let settled: MesocycleWeek = { ...week, days }
-    for (const dayName of touched) settled = settleWeek(settled, dayName, profile).week
+    // The hard-day budget may ease only a day the ban may write (B5f): no guard, nothing eased.
+    const open = (d: string) => !!isProtected && !isProtected(week.week_number, d)
+    for (const dayName of touched) settled = settleWeek(settled, dayName, profile, { mayChange: open }).week
     return settled
   })), profile, hold, (weekNumber, day) => isProtected?.(weekNumber, day) ?? false)
 }
