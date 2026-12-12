@@ -100,16 +100,24 @@ check('3d. ...and where every cardio day would touch the class, it is steady ins
 console.log('\n[4] Generated plans')
 {
   const PICK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-  const prof = (goal: string, n: number, sportDays: string[], cardioDays: number) => ({
+  // B5e F4: level, recovery, kit and the sport's effort move across the grid (one each per plan, by its index), so the
+  // branches they gate (a beginner's or low recovery's one interval day, home kit's cardio, an easy class that is no hard
+  // day) are reached; they were all fixed at one value.
+  let gi = 0
+  const LEVELS = ['intermediate', 'beginner', 'advanced', 'novice'], RECOVERY = ['moderate', 'low', 'high'], KIT = ['full_gym', 'home_gym', 'minimal'], EFFORT = [0.85, 0.5, 0.95]
+  const prof = (goal: string, n: number, sportDays: string[], cardioDays: number) => { const i = gi++; return ({
     id: 'p1', age: 34, gender: 'male', height_cm: 180, weight_kg: 82, activity_level: 'moderate', fitness_goal: goal,
-    equipment_access: 'full_gym', injuries: [], training_style: 'hybrid', training_experience: 'intermediate', session_duration_preference: '45-60',
-    recovery_capacity: 'moderate', workout_split_preference: 'ai_recommendation', training_days: W.map(day => ({ day, available: PICK.slice(0, n).includes(day) })),
-    dietary_preferences: [], concurrent_activities: sportDays.length ? sport(sportDays) : [], exercise_exclusions: [], conditioning_preference: 'love', cardio_days_per_week: cardioDays,
-  }) as unknown as UserProfile
+    equipment_access: KIT[i % 3], injuries: [], training_style: 'hybrid', training_experience: LEVELS[i % 4], session_duration_preference: '45-60',
+    recovery_capacity: RECOVERY[Math.floor(i / 4) % 3], workout_split_preference: 'ai_recommendation', training_days: W.map(day => ({ day, available: PICK.slice(0, n).includes(day) })),
+    dietary_preferences: [], concurrent_activities: sportDays.length ? sport(sportDays, EFFORT[Math.floor(i / 12) % 3]) : [], exercise_exclusions: [], conditioning_preference: 'love', cardio_days_per_week: cardioDays,
+  }) as unknown as UserProfile }
   const bad: string[] = []
+  const seen = new Set<string>()
   let weeks = 0, addedHardKept = 0
   for (const goal of ['fat_loss', 'conditioning', 'hypertrophy']) for (const n of [4, 5, 6]) for (const sd of [[], ['Thursday'], ['Tuesday', 'Saturday']]) for (const cd of [0, 2, 3]) {
     const p = prof(goal, n, sd, cd)
+    seen.add(`L${p.training_experience}`); seen.add(`R${p.recovery_capacity}`); seen.add(`K${p.equipment_access}`)
+    if (sd.length) seen.add(`E${(p.concurrent_activities as unknown as { intensity: number }[])[0].intensity}`)
     const meso = quiet(() => { setRandomSource(seededRngFromKey(`hard|${goal}|${n}|${sd}|${cd}`)); try { return generateMesocycle(p) } finally { resetRandomSource() } })
     for (const wk of meso.slice(0, 8)) {
       weeks++
@@ -130,28 +138,31 @@ console.log('\n[4] Generated plans')
   }
   check('4a. in 81 plans x 8 weeks, no hard session the app added is on a class day, next to a hard day, or a fourth hard day', bad.length === 0 && weeks === 648, bad.slice(0, 6))
   check('4b. ...and the app still adds hard sessions where they fit (the case binds)', addedHardKept > 50, addedHardKept)
+  check('4c. ...across every level, recovery, kit and sport effort the grid varies (each value reached)', gi === 81 && seen.size === LEVELS.length + RECOVERY.length + KIT.length + EFFORT.length, [...seen])
 }
 
 console.log('\n[5] The coach\'s conditioning week')
 {
-  const shape = (kinds: string): WeekDayShape[] => kinds.split(' ').map((k, i) => ({ day: W[i], kind: ({ U: 'upper', L: 'legs', R: 'rest' } as Record<string, WeekDayShape['kind']>)[k] }))
+  // B5e F4: a hard cardio day ('H', a planned session at RPE 7+) and an easy one ('E') are week shapes too.
+  const shape = (kinds: string): WeekDayShape[] => kinds.split(' ').map((k, i) => ({ day: W[i], kind: ({ U: 'upper', L: 'legs', R: 'rest', H: 'cardio', E: 'cardio' } as Record<string, WeekDayShape['kind']>)[k], hard: k === 'L' || k === 'H' }))
   const p = { concurrent_activities: sport(['Tuesday']), training_experience: 'intermediate', recovery_capacity: 'moderate', health_conditions: [], equipment_access: 'full_gym' } as never
   // EVERY WEEK SHAPE around a Tuesday class (each other day upper, legs or rest): the hard session is never the day after
   // the class, never next to a legs day, never a fourth hard day; and some shapes still get one (the case binds).
-  const kinds = ['U', 'L', 'R'], wrong: string[] = []
-  let withHard = 0
-  for (let m = 0; m < 3 ** 6; m++) {
-    const k = Array.from({ length: 6 }, (_, j) => kinds[Math.floor(m / 3 ** j) % 3])
+  const kinds = ['U', 'L', 'R', 'H', 'E'], wrong: string[] = []
+  let withHard = 0, withHardBesideCardio = 0
+  for (let m = 0; m < 5 ** 6; m++) {
+    const k = Array.from({ length: 6 }, (_, j) => kinds[Math.floor(m / 5 ** j) % 5])
     const s = [k[0], 'R', ...k.slice(1)].join(' ')
     const sh = shape(s)
     const hard = conditioningWeekFor(p, sh).sessions.find(x => x.kind === 'hard')
     if (!hard) continue
     withHard++
-    const i = W.indexOf(hard.day), hardAt = (j: number) => j === 1 || sh[(j + 7) % 7].kind === 'legs'
+    const i = W.indexOf(hard.day), hardAt = (j: number) => j === 1 || !!sh[(j + 7) % 7].hard
     if (hardAt(i - 1) || hardAt(i + 1) || [0, 1, 2, 3, 4, 5, 6].filter(hardAt).length >= 3) wrong.push(`${s}: ${hard.day}`)
+    if (k.includes('E') || k.includes('H')) withHardBesideCardio++
   }
-  check('5a. over all 729 week shapes: the hard session is never next to the class or a legs day, nor a fourth hard day', wrong.length === 0, wrong.slice(0, 5))
-  check('5a2. ...and a hard session is still offered in many shapes (the case binds)', withHard >= 40, withHard) // measured 50 of 729 on 12 Dec 2026
+  check('5a. over all 15,625 week shapes (upper, legs, rest, hard and easy cardio): the hard session is never next to the class, a legs day or a hard cardio day, nor a fourth hard day', wrong.length === 0, wrong.slice(0, 5))
+  check('5a2. ...and a hard session is still offered in many shapes, cardio weeks among them (the case binds)', withHard >= 40 && withHardBesideCardio >= 40, { withHard, withHardBesideCardio })
   const full = conditioningWeekFor(p, shape('L R L R L R R'))
   check('5b. a week already holding three hard days (legs Mon, Wed, Fri) plus the class gets no hard session', !full.sessions.some(s => s.kind === 'hard'), full.sessions)
 }

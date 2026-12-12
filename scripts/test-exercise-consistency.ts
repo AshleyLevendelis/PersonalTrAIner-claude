@@ -63,7 +63,10 @@ check('every name in the map is a main lift in the catalogue (tier 1, the same p
 
 console.log('\n2. Main lifts: the base lift, or the close variation its level schedules (B5, his 11 Dec Decision 2)')
 // A beginner and a novice beside the four plans above (intermediate and advanced), the level being the whole rule.
-const levelPlans = [...plans, ...(['beginner', 'novice'] as const).map((lvl, i) => build({ ...PROFILES[0], training_experience: lvl }, `exercise-consistency|level|${i}`))]
+const levelPlans = [...plans, ...(['beginner', 'novice'] as const).map((lvl, i) => build({ ...PROFILES[0], training_experience: lvl }, `exercise-consistency|level|${i}`)),
+  // B5e F5: a novice on each of the other three profiles, so a novice main lift WITH a variation open to a novice (a
+  // deadlift's trap bar, a pull-up's chin-up) is in the grid and the blocks 3-4 branch is reached, not only allowed.
+  ...PROFILES.slice(1).map((o, i) => build({ ...o, training_experience: 'novice' }, `exercise-consistency|novice|${i}`))]
 const mainChanges: string[] = [], varied: string[] = []
 let mainCompared = 0
 for (const { p, m } of levelPlans) {
@@ -86,13 +89,14 @@ check('a main lift changes only to its own close variation, and only in a block 
 check('...a beginner\'s main lifts never change', !varied.some(v => v.startsWith('beginner')), varied)
 check('...a novice varies only in blocks 3-4, an intermediate or advanced lifter in blocks 2 and 4 (and does, where a variation exists)',
   varied.every(v => /^novice block [34]|^(intermediate|advanced) block [24]/.test(v)) && varied.some(v => /^(intermediate|advanced)/.test(v)), varied)
+check('...and a novice DOES get its blocks 3-4 variation where one is open to a novice (the branch is reached)', varied.some(v => /^novice block [34]/.test(v)), varied)
 const pVar = levelPlans.flatMap(({ m }) => m.flatMap(w => w.days.flatMap(d => d.exercises.filter(e => e.tier === 'tier_1_primary' && /close variation/.test(e.selection_note ?? '')))))
 // THE PLAN'S OWN POOL DECIDES (equipment, injuries, pregnancy, skill, style): a novice whose squat day has no front squat
 // (it needs intermediate) keeps the back squat in blocks 3-4. Every variation chosen is in that plan's constrained pool.
 const outOfPool = levelPlans.flatMap(({ p, m }) => { const names = new Set(getConstrainedPool(p).map(e => e.name)); return m.flatMap(w => w.days.flatMap(d => d.exercises.filter(e => e.tier === 'tier_1_primary' && /close variation/.test(e.selection_note ?? '') && !names.has(e.name)).map(e => `${p.training_experience} wk${w.week_number}: ${e.name}`))) })
 check('every variation is in the plan\'s own pool (a novice never gets the front squat, which needs intermediate)', outOfPool.length === 0, outOfPool.slice(0, 5))
 check('fixture: the novice plan has a back-squat main lift, so a front squat is the variation it would take if the pool were ignored',
-  levelPlans[levelPlans.length - 1].m[0].days.some(d => d.exercises.some(e => e.tier === 'tier_1_primary' && e.name === 'Barbell Squats')), levelPlans[levelPlans.length - 1].m[0].days.map(d => d.exercises.find(e => e.tier === 'tier_1_primary')?.name))
+  levelPlans[plans.length + 1].m[0].days.some(d => d.exercises.some(e => e.tier === 'tier_1_primary' && e.name === 'Barbell Squats')), levelPlans[plans.length + 1].m[0].days.map(d => d.exercises.find(e => e.tier === 'tier_1_primary')?.name))
 check('...and a variation\'s slot keeps the main slot (tier) and says why ("a close variation")', pVar.length > 0, pVar.length)
 check('every day that had a main lift in week 1 still has one in every block (a variation never demotes the slot)',
   levelPlans.every(({ m }) => { const w1 = m[0]; return m.filter(w => w.week_in_block === 1).every(fw => w1.days.every(d => !d.exercises.some(e => e.tier === 'tier_1_primary') || fw.days.find(x => x.day === d.day)?.exercises.some(e => e.tier === 'tier_1_primary'))) }))
