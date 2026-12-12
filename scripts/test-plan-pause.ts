@@ -77,7 +77,11 @@ console.log('\n3. One function pauses and resumes, from every surface')
   check('the profile reads the pause (as running before the database has it)', /plan_paused_since: typeof profileRow\.plan_paused_since === 'string' \? profileRow\.plan_paused_since : null/.test(app))
   check('...and mirrors it into the store while drawing, so the first strip knows', /if \(profile\?\.id\) setPlanPausedSince\(profile\.id, profile\.plan_paused_since \?\? (?:null|dueDatePause)\b/.test(app))
   const h = app.slice(app.indexOf('const handlePlanPause = async'), app.indexOf('const handleProfilePatched'))
-  check('handlePlanPause saves today or null, says "not switched on yet" before the migration, and updates the screen', /const since = pause \? getLocalDateString\(getAppNow\((?:profile\.)?id\)\) : null/.test(h) && /if \(outcome === 'not-yet'(?: && !endsPregnancy)?\) \{?[\s\S]{0,200}?return (?:said \?\? )?PAUSE_WORDS\.notLive/.test(h) && /handleProfilePatched\(\{ (?:\.\.\.pausesPatch, )?plan_paused_since: since \}\)/.test(h))
+  // 12 Dec 2026: the sequence moved into plan-pause.ts runPlanPause (the lead's #14), driven with fakes by
+  // test:pause-resume; here, that App hands it today and mirrors what it returns.
+  const run = read('src/lib/plan-pause.ts')
+  const r = run.slice(run.indexOf('export async function runPlanPause'))
+  check('handlePlanPause saves today or null, says "not switched on yet" before the migration, and updates the screen', /today: getLocalDateString\(getAppNow\((?:profile\.)?id\)\)/.test(h) && /const since = opts\.pause \? opts\.today : null/.test(r) && /if \(outcome === 'not-yet'(?: && !opts\.endsPregnancy)?\) return \{ said: PAUSE_WORDS\.notLive \}/.test(r) && /handleProfilePatched\(\{[^\n]*plan_paused_since: result\.patch!\.plan_paused_since/.test(h))
   check('...handed to Profile, Exercise and the coach', (app.match(/onPlanPause=\{handlePlanPause\}/g) ?? []).length === 3)
   const store = read('src/lib/profile-store.ts')
   check('the write says when the database has no column, never pretends', /if \(isMissingColumnError\(error, 'plan_paused_since'\)\) return 'not-yet'/.test(store))

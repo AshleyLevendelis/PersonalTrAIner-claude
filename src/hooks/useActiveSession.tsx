@@ -26,7 +26,6 @@ import { useDeadlineTick } from './useDeadlineTick'
 import { restForStart, WATCH_REST } from '@/lib/watch-sync'
 import { getAppNow, getSessionDateContext } from '@/lib/dev-clock'
 import { getActiveMesocycleWeek } from '@/lib/calculations'
-import { planPauseKey } from '@/lib/plan-position'
 import {
   saveSet, deleteSet, retryFailedSet, getSetsForDate, readSetsForDate, getLocalSetsForDate, subscribeSetLogView, flushPending,
   getLastSessionSets, initSetLogStore, ensureSessionSynced, type SaveSetInput,
@@ -330,8 +329,7 @@ export function ActiveSessionProvider({
       liveWeek: devOverrideWeek ?? getActiveMesocycleWeek(planCreatedAt, getAppNow(profileId), totalWeeks),
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    // HIS PAUSES (plan-position.ts): a resume changes the week a date is in without changing the start, so it re-stamps.
-  }, [profileId, devOverrideWeek, devOverrideDay, planCreatedAt, totalWeeks, dayStamp, planPauseKey(planCreatedAt)])
+  }, [profileId, devOverrideWeek, devOverrideDay, planCreatedAt, totalWeeks, dayStamp])
 
   // SEEDED FROM THE PHONE, NOT FROM NOTHING. `[]` here was the first frame of
   // the "0 logged" bug: a reload drew an empty session and held it for as long

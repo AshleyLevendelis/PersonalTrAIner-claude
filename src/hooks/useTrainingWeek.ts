@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 
 import { countsAsSessionLog } from '@/lib/rounds-of'
-import { isPausedOn, planPausedSince, planPauseWindows, type PauseWindow } from '@/lib/plan-pause'
+import { isPausedOn, planPausedSince } from '@/lib/plan-pause'
 import { isMovementPrepRow } from '@/lib/session-duration'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { getWeeklyDashboard, getSessionMovesInRange, type WeeklyDashboardDay } from '@/lib/daily-tracking'
@@ -166,7 +166,6 @@ export function classifyDay(
   moves: SessionMove[] = [],
   /** The day a plan pause began (his "Add a pause"), or null: from then on a planned day is 'paused', never due or missed. */
   pausedSince: string | null = null,
-  pastPauses: readonly PauseWindow[] = [],
 ): DayGlyphState {
   // WHAT IS ACTUALLY RUN HERE, which is the plan's own row only for a day
   // nothing has happened to. On the RECEIVING end of a move this is the
@@ -187,7 +186,7 @@ export function classifyDay(
     if (dashboardDay && dashboardDay.workingLogs.length > 0) return dashboardDay.session?.is_completed ? 'done' : 'partial'
     // A PAUSED PLAN IS PAUSED ON ITS REST DAYS TOO (15 Nov 2026, browser test: paused on a Sunday rest day, Home and
     // Exercise never said so). Logged work above still wins.
-    if (!beforePlan && isPausedOn(dateStr, pausedSince, pastPauses)) return 'paused'
+    if (!beforePlan && isPausedOn(dateStr, pausedSince)) return 'paused'
     return beforePlan ? 'before_plan' : 'rest'
   }
   // A PRESCRIBED ACTIVITY IS A SESSION, not recovery (user test 8 Oct 2026, finding 19): the
@@ -199,7 +198,7 @@ export function classifyDay(
     // same rule as a day with no row at all, two lines up. It returned
     // 'recovery' before the logged work below was ever asked.
     if (!workout.plannedActivity && dashboardDay && dashboardDay.workingLogs.length > 0) return dashboardDay.session?.is_completed ? 'done' : 'partial'
-    if (!workout.plannedActivity) return beforePlan ? 'before_plan' : isPausedOn(dateStr, pausedSince, pastPauses) ? 'paused' : 'recovery'
+    if (!workout.plannedActivity) return beforePlan ? 'before_plan' : isPausedOn(dateStr, pausedSince) ? 'paused' : 'recovery'
     // NOT a planned session ended with no round done (11 Dec 2026): that is extra cardio, and the session stays due.
     if ((dashboardDay?.cardioLogs ?? []).some(countsAsSessionLog)) return 'done'
   }
@@ -273,7 +272,7 @@ export function classifyDay(
   if (planStartStr && dateStr < planStartStr) return 'before_plan'
 
   // PAUSED (his ruling 14 Nov 2026, "Add a pause"): nothing is due and nothing is missed. Logged work above still wins.
-  if (isPausedOn(dateStr, pausedSince, pastPauses)) return 'paused'
+  if (isPausedOn(dateStr, pausedSince)) return 'paused'
 
   return dateStr < todayStr ? 'missed' : 'due'
 }
@@ -292,8 +291,6 @@ interface BuildTrainingWeekInput {
   loading: boolean
   /** The day a plan pause began, or null (planPausedSince). */
   pausedSince?: string | null
-  /** Pauses he has resumed from: their days read paused, never missed. */
-  pastPauses?: readonly PauseWindow[]
 }
 
 /**
@@ -310,7 +307,7 @@ interface BuildTrainingWeekInput {
  * longer come from two counts.
  */
 function buildTrainingWeekDays(input: BuildTrainingWeekInput): TrainingWeekDay[] {
-  const { monday, today, plan, mesocycle, planCreatedAt, dashboard, moves, loading, pausedSince = null, pastPauses = [] } = input
+  const { monday, today, plan, mesocycle, planCreatedAt, dashboard, moves, loading, pausedSince = null } = input
   const planStartStr = planCreatedAt ? getLocalDateString(new Date(planCreatedAt)) : undefined
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(monday)
@@ -328,7 +325,7 @@ function buildTrainingWeekDays(input: BuildTrainingWeekInput): TrainingWeekDay[]
     // before data arrives, so gate explicitly on `loading`.
     const state = loading
       ? classifyLoadingSafe(dayName, dayPlan, dateStr, planStartStr)
-      : classifyDay(dayName, dateStr, today, dayPlan, dashboardDay, planStartStr, moves, pausedSince, pastPauses)
+      : classifyDay(dayName, dateStr, today, dayPlan, dashboardDay, planStartStr, moves, pausedSince)
     // Both ends of a move, resolved ONCE here rather than by each of the three
     // screens that need them. TodayPanel already reads the swap fact from this
     // hook rather than re-reading the row, with a comment recording why; this
@@ -477,7 +474,7 @@ export function useTrainingWeek(
   const monday = windowStart ? new Date(windowStart + 'T12:00:00')
     : sessionDate ? mondayOf(new Date(sessionDate + 'T12:00:00')) : new Date(getAppNow(profileId))
   const windowKey = `${profileId}|${getLocalDateString(monday)}|${getLocalDateString(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6, 12))}`
-  const days = buildTrainingWeekDays({ monday, today: sessionDate, plan, mesocycle, planCreatedAt, dashboard, moves, loading: loading && knownFor !== windowKey, pausedSince: planPausedSince(profileId), pastPauses: planPauseWindows(profileId) })
+  const days = buildTrainingWeekDays({ monday, today: sessionDate, plan, mesocycle, planCreatedAt, dashboard, moves, loading: loading && knownFor !== windowKey, pausedSince: planPausedSince(profileId) })
 
   const { sessionsDone, sessionsPlanned, sessionsLeft } = tallyWeek(days, sessionDate)
   /** True when this week was read from the server this time and nothing is in flight: safe to act on. */
@@ -526,7 +523,7 @@ export async function readTrainingWeeks(
     getSessionMovesInRange(profileId, from, to).catch(() => [] as SessionMove[]),
   ])
   const moves = [...readMoves, ...knownMoves.filter(m => !readMoves.some(r => r.fromDate === m.fromDate))]
-  const build = (m: Date) => buildTrainingWeekDays({ monday: m, today, plan, mesocycle, planCreatedAt, dashboard, moves, loading: false, pausedSince: planPausedSince(profileId), pastPauses: planPauseWindows(profileId) })
+  const build = (m: Date) => buildTrainingWeekDays({ monday: m, today, plan, mesocycle, planCreatedAt, dashboard, moves, loading: false, pausedSince: planPausedSince(profileId) })
   return { thisWeek: build(monday), lastWeek: build(lastMonday) }
 }
 
@@ -555,7 +552,7 @@ export async function readTrainingWeeksBack(
     getSessionMovesInRange(profileId, from, to).catch(() => [] as SessionMove[]),
   ])
   const moves = [...readMoves, ...knownMoves.filter(m => !readMoves.some(r => r.fromDate === m.fromDate))]
-  return mondays.map(m => buildTrainingWeekDays({ monday: m, today, plan, mesocycle, planCreatedAt, dashboard, moves, loading: false, pausedSince: planPausedSince(profileId), pastPauses: planPauseWindows(profileId) }))
+  return mondays.map(m => buildTrainingWeekDays({ monday: m, today, plan, mesocycle, planCreatedAt, dashboard, moves, loading: false, pausedSince: planPausedSince(profileId) }))
 }
 
 function classifyLoadingSafe(

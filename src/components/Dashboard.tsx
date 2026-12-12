@@ -323,8 +323,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
     // on "Rest day" beside its own week strip showing four sessions. Both are
     // App.tsx useState arrays, so the identity is stable and this re-runs when
     // the plan actually changes, not on every render.
-  // activeSession.liveWeek too: a plan whose start moves (a resume after a pause) changes the week the header names
-  // after this read has already run on the old one (11 Dec 2026, verify:pause-resume A6b).
+  // activeSession.liveWeek too: when the live week changes after this read has run (a race showed Week 2 on Home beside
+  // Week 1 on Exercise, 11 Dec 2026), the header re-reads it.
   }, [activeSession.ready, activeSession.date, activeSession.liveWeek, activeSession.logs.length, profile.id, weighInVersion, macros, retryVersion, exercisePlan, mesocycle, planCreatedAt, movesKey])
 
   // THE CALORIE CELL FOLLOWS THE MEAL LIST ON THE OTHER TAB.

@@ -37,17 +37,7 @@ export async function saveMealsElsewhere(profileId: string, answer: NonNullable<
  * A PLAN PAUSE (his ruling 14 Nov 2026, "Add a pause"): the date it began, or null to resume. Saved on its own so a
  * failure is said; 'not-yet' is the database without the column (its migration is run by hand): nothing was written.
  */
-export async function savePlanPause(profileId: string, since: string | null, pastPauses?: { from: string; to: string }[]): Promise<'saved' | 'not-yet'> {
-  // A RESUME KEEPS THE PAUSE IT ENDS (plan_pauses, 11 Dec 2026), in the same write, so a day inside it reads paused
-  // afterwards. Before that column's migration the resume is saved alone, as it always was.
-  if (pastPauses) {
-    const { error } = await supabase.from('fitness_profiles').update({ plan_paused_since: since, plan_pauses: pastPauses }).eq('id', profileId)
-    if (!error) return 'saved'
-    if (!isMissingColumnError(error, 'plan_pauses')) {
-      if (isMissingColumnError(error, 'plan_paused_since')) return 'not-yet'
-      throw error
-    }
-  }
+export async function savePlanPause(profileId: string, since: string | null): Promise<'saved' | 'not-yet'> {
   const { error } = await supabase.from('fitness_profiles').update({ plan_paused_since: since }).eq('id', profileId)
   if (!error) return 'saved'
   if (isMissingColumnError(error, 'plan_paused_since')) return 'not-yet'

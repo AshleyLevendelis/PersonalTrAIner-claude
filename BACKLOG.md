@@ -2,7 +2,7 @@
 
 Newest first. One line each.
 
-- [x] **THE LEAD'S REVIEW OF bec6c52, 11-12 DEC 2026 (Builder U5): rebuilds carry identity, kept days pass the hard stops, stand-ins come back, the pause never moves the plan.**
+- [x] **THE LEAD'S REVIEW OF bec6c52, 11-12 DEC 2026 (Builder U5): rebuilds carry identity, kept days pass the hard stops, stand-ins come back. (The pause half moved to pause v2, 12 Dec 2026.)**
   **What was wrong** (an independent review of the keep-his-lifts and due-date work; the rulings are the lead's, CSCS):
   - K1 (HIGH): the keep pass restored his whole old row (weights, reps, effort, rest) on a day whose shape had not
     changed. That undid the ceiling re-price (the reconcile then looped and its message was wrong), the late-pregnancy
@@ -68,26 +68,11 @@ Newest first. One line each.
   applies that week. This NARROWS HIS 11 OCT RULING ("logged weights carried through") FOR LOAD-RELATED CAUSES ONLY.
   `test:keep-identity` 30 checks, 15/15 mutations.
 
-  **P, THE PAUSE (the lead's design ruling, approved before the build)**: the start-shift (whole weeks rounded UP) rewound
-  into earlier weeks (a deload or testing week twice), had no upper bound, broke block date ranges and history, and
-  ignored moves and missed marks. Now the start NEVER moves: `plan-position.ts` is the one date-to-plan-position rule.
-  `getActiveMesocycleWeek`, `planDayDate` and `planWeeksOnDate` subtract each ended pause's CREDIT, its span in whole
-  weeks rounded DOWN (never more than he was away; 0 under a week, which covers "under 3 days changes nothing"), so he
-  resumes in the week he paused in when the weekday allows, else the next week's weekday, and never before the day he
-  paused. Every reader (block review, beat-target, load suggestions, weeks-on-plan, moves, missed marks, the week strips)
-  agrees because they all go through those three. App registers the pauses by plan start; the live week re-stamps on
-  resume (`planPauseKey`). A TESTING WEEK LEFT PART-DONE IS OWED (`planOwedOnResume`): its sessions from the pause on, not
-  done, move one per free day of the week he resumes in, never two in a day, never the day before a hard session of his
-  sport when another day is free; a loading week and a deload owe nothing. BASIS (the lead's CSCS, rulebook T13): never
-  catch-up sessions, because the return-after-a-break easing handles a missed loading week; the testing week is the one
-  exception, because every later weight is built on its numbers. The moves are written before the pause ends and put back
-  if it cannot (a failed put-back is said). Before the migration it says "not switched on yet" and changes nothing. With
-  the plan not loaded, a resume refuses. Her due-date pause, resumed, offers the POSTNATAL RESTART (a fresh plan from
-  week 1 with a testing week, without the pregnancy settings), never the pregnancy-era plan back.
-  `test:pause-resume` 36 checks, 17/17 mutations (one only after a missed-before-the-pause case was added);
-  `verify:pause-resume` 19 checks, 3/3 mutations (case C: twenty days in, paused twelve, back in week 2 on Exercise and
-  Home, where the calendar alone reads week 3). FOUND ON THE WAY: a plan day whose plain date falls inside a pause was
-  dated inside it; it is now dated the day he actually meets it (after the pause).
+  ~~**P, THE PAUSE**~~ **TAKEN OUT OF THIS BRANCH, 12 Dec 2026 (the lead; Builder U6)**: the pause credit
+  (`plan-position.ts`), the owed testing sessions and the kept pause windows (`plan_pauses`, its migration) are reverted
+  to main's behaviour and moved to pause v2 (`docs/plans/pause-resume-v2.md`, with the review's findings). Kept, because
+  they stand alone: "not switched on yet" before the migration with nothing changed here, a resume refusing until the
+  plan has loaded, and her due-date resume offering the postnatal restart. See the U6 entry at the top.
 
   **D1's input**: Profile's due-date box takes the chat's range (tomorrow to 42 weeks), the lead's permission for those two
   attributes of ProfileScreen.tsx (B4's file) and nothing else; checked against the chat's own reader.

@@ -152,8 +152,6 @@ export interface UserProfile {
   chat_summary?: { text: string; through: string } | null
   /** A plan pause (his ruling 14 Nov 2026, "Add a pause"): the local date it began, null while the plan runs. */
   plan_paused_since?: string | null
-  /** Past pauses, each { from, to } (to = the day he resumed), so a day inside one still reads paused. */
-  plan_pauses?: { from: string; to: string }[] | null
   /** A fat-loss stall change he said yes to (calorie-adjustment.ts): a trim, a maintenance break, the last change. Column `calorie_adjustment` (migration 20261211150000, not run); read with select('*'), missing before it runs. */
   calorie_adjustment?: import('./calorie-adjustment').CalorieAdjustment | null
   /** A running goal ('run_20' | '5k' | '10k' | 'half'), his 13 Nov 2026 strategy slice 6 (src/lib/running.ts). Asked in setup (optional) or told to the coach. Column `running_goal` (migration 20261114120000, not run). */
