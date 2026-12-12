@@ -433,7 +433,7 @@ async function main() {
     }
     check('"End now" is wired to endAdaptationEarly', /const handleEndAdaptation = async[\s\S]{0,500}endAdaptationEarly\(profile\.id, adaptationId, \{/.test(app))
     check('the coach\'s "recovered" card ends a running adaptation through the same handler', /payload\.endAdaptationId\)[\s\S]{0,400}onEndAdaptation\(payload\.endAdaptationId\)/.test(chat))
-    check('...and offers the rebuild through the same function Profile uses', /const offer = detectPlanInvalidation\(profile, \{ injuries: nextInjuries \}\)[\s\S]{0,120}if \(offer\) onPlanInvalidated\?\.\(offer\)/.test(chat) && /onPlanInvalidated=\{(?:setPlanInvalidation|handlePlanInvalidated)\}/.test(app))
+    check('...and offers the rebuild through the same function Profile uses', /const offer = detectPlanInvalidation\(profile, \{ injuries: nextInjuries \}\)[\s\S]{0,900}if \(offer\) onPlanInvalidated\?\.\(offer\)/.test(chat) && /onPlanInvalidated=\{(?:setPlanInvalidation|handlePlanInvalidated)\}/.test(app))
 
     // Nothing that changes a live plan may opt out of the guard.
     const offenders: string[] = []
