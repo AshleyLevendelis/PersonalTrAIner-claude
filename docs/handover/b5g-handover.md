@@ -303,5 +303,9 @@ Deploys: frontend on merge; `chat-gemini` for B5g's why-sheet (unchanged by B5i)
 A onboarding sets the ease-off list known and empty; reset clears it and the flag (App). B a failed per-lift read takes
 the ramp slot out of `rampEased` (todays-card-weights). C the repricing runs `settleWeekLoads` over the whole week, lower-only,
 stale holds become 'coherence' (calibration-anchor). D the offer uses `getActiveAdaptationsChecked`. E TodayPanel and
-useTodaysCardRows clear the per-lift answer with the break read landing, keep it through a recompute; `buildUpDrawn` deps.
-Level: `probeNextKg` and the stood-down ladder read `knownTrainingLevel`. `test:calibration-ramp` §8, 13 mutations caught.
+useTodaysCardRows key the per-lift answer to the break read it was worked out with (clearing it on landing stood every
+testing-week ramp down when the read returned the same object; the driver caught it), keep it through a recompute;
+`buildUpDrawn` deps.
+Level: `probeNextKg` and the stood-down ladder read `knownTrainingLevel`. `test:calibration-ramp` §8, 13 mutations caught,
+3 more on the E rework. Gates: 276 of 278 derived (meal-quality environmental; bundle budgets raised to measured + 4 kB),
+test:quality 11.76 with 0 under the floor, all 127 drivers pass. Left: items 8-10 (BACKLOG), the coach exam.

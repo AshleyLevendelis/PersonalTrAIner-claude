@@ -15,13 +15,22 @@ Newest first. One line each.
   Measured: the same one-arm press on a day without the main lift now comes down to match (it stayed at 40).
   **D**: the offer reads ease-offs through the checked read (`getActiveAdaptations` answers [] on an error, so its catch
   never ran).
-  **E**: the per-lift answer is cleared in the same commit as the break read landing (TodayPanel and the program's hook);
-  a recompute keeps the last landed answer (no flip to stood down and back); `buildUpDrawn` follows `rampToday`; the
-  program's hook keeps its weights through a recompute of the same day and drops them for another day.
+  **E**: the per-lift answer counts only for the break read it was worked out with (TodayPanel's `cardRamp.layoff`, the
+  program hook's `held.layoff`), so the render after the break read lands never uses the old answer; a recompute keeps
+  the last landed answer (no flip to stood down and back); `buildUpDrawn` follows `rampToday`; the program's hook keeps
+  its weights through a recompute of the same day and drops them for another day. CORRECTED in the same round: the first
+  version CLEARED the answer when the break read landed; when that read hands back the same "no break" object React
+  skips the render, the weights never re-ran, and every testing-week ramp stood down. `verify:calibration-ramp` caught it
+  (16 failures); 3 more mutations on the rework, all caught.
   **Level**: `probeNextKg`'s improvised cap and the stood-down ladder read `knownTrainingLevel` (a level not known: the
   lowest cap, the beginner ladder; the ladder differs only at 3-5 reps, so the check uses one).
   **Gates**: `test:calibration-ramp` 216 checks (section 8 new); 13 mutations, all caught (one re-run after a mutation that
-  did not compile; one check strengthened after a MISSED: the ladder case must be low-rep). Sweep and driver: see below.
+  did not compile; one check strengthened after a MISSED: the ladder case must be low-rep). **Sweep**: the gates of every
+  file changed since bc08e61, 278 run, 276 pass: `test:meal-quality` (no database here, environmental) and `test:bundle`
+  (first paint and total a few kB over: budgets raised to the measured size plus 4 kB, green). The 64 readers of the two
+  files the E rework touched, re-run: green. `test:quality` 11.76 / 12, 0 of 9,216 under the floor, the same rules moved
+  as round 1. All 127 screen drivers pass, `verify:calibration-ramp` included (the failed-read and lift-away cases, the
+  screenshots read).
 - [x] **BUILDER B5i, 12 DEC 2026: THE LEAD'S RE-REVIEW OF f88f3f0 (the calibration ramp), ITEMS 1-7 FIXED, 8-10 NAMED.**
   Branch `claude/b5-d`. Rulings are the lead's (CSCS); every one FAILS SAFE.
   **1, a lift away on its own** (`todays-card-weights.ts` `rampEased`, `ramp-today.ts` `RampDayFacts.liftEased`): the card's
