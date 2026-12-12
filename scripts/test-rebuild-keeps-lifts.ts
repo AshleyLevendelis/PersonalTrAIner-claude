@@ -266,7 +266,7 @@ async function main() {
     const kit = strip(readFileSync('src/lib/kit-change.ts', 'utf8'))
     check('the kit list\'s rebuild keeps them (only what is no longer possible changes)', /next = await keepAfterRebuild\(mesocycle, fresh, \{[^}]*profileFor: profileForWeeks\(profileAfter, windowed, fresh, context\.calendar\.planCreatedAt, context\.calendar\.today\), planCreatedAt: context\.calendar\.planCreatedAt, loadCarries: false \}\)/.test(kit))
     const ceiling = strip(readFileSync('src/lib/ceiling-reconcile.ts', 'utf8'))
-    check('...and a stated weight limit re-prices without re-picking', /const rebuilt = await keepAfterRebuild\(mesocycle, fresh, /.test(ceiling))
+    check('...and a stated weight limit re-prices without re-picking', /const kept = await keepAfterRebuild\(mesocycle, fresh, /.test(ceiling))
     const update = strip(readFileSync('src/lib/plan-update.ts', 'utf8'))
     check('the plan update keeps them itself (once, not twice)', /pickFreshWeek: matchDeload, keep: false/.test(update) && /keepHisLifts\(plan, next, regenerated,/.test(update))
     // The coach's lasting injury and the temporary ease-off rebuild through rebuildForInjury.
