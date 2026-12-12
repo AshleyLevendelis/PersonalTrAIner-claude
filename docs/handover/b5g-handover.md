@@ -270,3 +270,27 @@ is easy to rewrite: B5h's is at /tmp/claude-0/s/460600607000/scratchpad/mut.py i
 9. A rebuild or "Update my plan" drops `ramp_estimate` weeks back to table prices, which can be higher than the ramp
    proved.
 10. The coach's `lift_doses` quotes the stored-plan kg for a stood-down first ramp.
+
+## B5i (12 Dec 2026): THE LEAD'S RE-REVIEW OF f88f3f0, ITEMS 1-7 FIXED ON `claude/b5-d`; 8-10 IN BACKLOG
+
+BACKLOG's B5i entry has each fix, its basis and what was measured. In short:
+
+| Item | Where | Gate |
+|---|---|---|
+| 1 a lift away on its own | `todays-card-weights.ts` `CardWeights.rampEased` (the card's own `liftLayoff`, per ramp slot); `ramp-today.ts` `RampDayFacts.liftEased`, `rampTodayOf`; offer `blockRampHolds` from history | `test:calibration-ramp` §7; driver 23-25 |
+| 2 not known is not "none" | `layoffKnown` (TodayPanel, useTodaysCardRows, ChatAssistant); App `adaptationsKnown` (+ `plan-edit-context.ts adaptationsRead`) through ExerciseTab/TodayPanel/ProgramBrowse/ChatAssistant; Finish and preview pass `RampFinishFacts` | §7; driver 20-22 (`?adaptread=fail`) |
+| 3 the clamps keep their lowering | `priceLaterBlocksFromMax` (others only lowered, with a hold) | §5 (rewritten), §5 pair fixture |
+| 4 forced table ceiling records a hold | `load-prescription.ts tableCeilingHeld` -> `'implement'` | §7 |
+| 5 the level read safely | `training-level.ts` (leaf); `testingWeekFactor`; `prescribeLoad withReadableLevel` | §7 |
+| 6 the sweep on open | App: `poolProfile`, only once `adaptationsKnown` | §7 source |
+| 7 other days stood down | TodayPanel peek/week (`RAMP_NOT_KNOWN_TODAY` off today), ProgramBrowse (widened, flagged), ReadOnlyDayList `rampFacts.ramp` | §3 source, §7 |
+
+Decided here and flagged to the lead:
+- Item 4 records `'implement'`, not `'ceiling'` (the latter's words promise the weight can move after a logged set).
+- Item 5: a string that is no level prices as a beginner inside `prescribeLoad` (it priced `null`); '' keeps each table's
+  default except the testing-week factor (0.55, the ruling).
+- Item 7 widened to the program view (every day but today's row stood down; it used to assume no break).
+- The ramp's cue now appears once the card's weights land (before: at once). A fast read makes this invisible; a slow one
+  shows the stood-down row first.
+
+Mutations: 32 on `test:calibration-ramp` and 3 on the driver, all caught. Gate and sweep results: see the commit and BACKLOG.

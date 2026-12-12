@@ -2,6 +2,49 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B5i, 12 DEC 2026: THE LEAD'S RE-REVIEW OF f88f3f0 (the calibration ramp), ITEMS 1-7 FIXED, 8-10 NAMED.**
+  Branch `claude/b5-d`. Rulings are the lead's (CSCS); every one FAILS SAFE.
+  **1, a lift away on its own** (`todays-card-weights.ts` `rampEased`, `ramp-today.ts` `RampDayFacts.liftEased`): the card's
+  own weights now say, per ramp slot, whether the card eases THIS lift today: the whole break or the lift's own gap (the
+  same `liftLayoff` the row's weight is eased by, factor < 1; the 10-20 day hold band, factor 1, is not easing). That one
+  fact goes to the card, Finish, the summary preview and today's day in peek and the week view (`rampTodayOf`). The offer
+  (`beat-target-offer.ts blockRampHolds`) works each block ramp's gap out from history the card's way (`mainSlotLastDate`,
+  close variations counted); a failed read is not known, so the offer stays. CSCS basis: a ramp exists to test a lifter
+  at his current level; a lift eased for time away is not at it, so its answer must not re-anchor or lower a block. Known
+  difference, named: the card reads the lift's last PLAN session (off-plan sessions read past) and the offer the last
+  logged one; the offer can only differ by seeing a more recent session (it then skips the offer while the card on the day
+  may stand the ramp down). The two also ask on different days (the offer at open, the card on the ramp's day).
+  **2, not known is not "none"**: TodayPanel, useTodaysCardRows and the chat keep a `layoffKnown` flag beside NO_LAYOFF
+  (only a landed read sets it; NO_LAYOFF keeps its meaning for every other reader); App keeps `adaptationsKnown` (the
+  checked read, or the edit context's new `adaptationsRead`), passed to the Exercise tab, the program and the chat. A ramp
+  stands down while either is not known, or while the card's weights have not landed (the cue appears once they do:
+  the conservative side); Finish and the preview re-anchor no block and price no later block.
+  **3, the clamps keep their lowering** (`priceLaterBlocksFromMax`): on a repriced day every lift the coherence pass
+  LOWERS comes down, with its hold (`coherence`); raised answers are ignored. Measured on a fixture: a ramp pricing bench
+  80 -> 60 takes a one-arm press 40 -> under 0.65 of it, with a hold; a ramp raising bench leaves it at 20 with no hold.
+  **4, a forced price over the table ceiling records `implement`** ("as heavy as this gets"), NOT `ceiling`: `ceiling`'s
+  words promise "log a set and it can move again", untrue at the implement's top. The estimate path is unchanged (checked).
+  **5, the level read safely**: `knownTrainingLevel` moved to a leaf (`training-level.ts`, re-exported from lifter-context);
+  `testingWeekFactor` normalises the case and reads not known ('', 'expert', absent) as the smallest factor (0.55), and
+  `prescribeLoad` reads a mis-cased level as the level and a string that is no level as a beginner (it priced `null`).
+  Changes what '' prices in the TESTING WEEK only (0.70 -> 0.55); setup writes the slot's answer (`assembleProfile`), so '' should not occur: not measured on stored profiles (no database here).
+  **6, the sweep on open** runs on `poolProfile` and only once the ease-off read landed.
+  **7, other days**: peek and the week view draw TODAY on the card's facts and any other day STOOD DOWN (its break and
+  ease-offs are not known until it comes; the lead's "conservatively" option, the simpler of his two). **Widened, mine,
+  flag for the lead**: the program view (ProgramBrowse) does the same for every day but today's row (which is the card's,
+  via useTodaysCardRows, now always handed over once read so it is never stood down twice); it used to treat every day as
+  no break (NO_LAYOFF). Cost: the program and peek show a testing-week day ahead at the stood-down (discounted) weight and
+  build-up, and the day itself shows the ramp: the screen errs light ahead of time. The watch's days-ahead list was already
+  read with no ramp facts (stood down).
+  **Gates**: `test:calibration-ramp` 200 checks (was 175), section 7 new; 32 mutations, all caught (3 first came back
+  MISSED and each gained a check: the testing week's whole-break default, a no-level string, the not-known constant's
+  two halves; and the forced-only condition). `verify:calibration-ramp` 27 checks (cases 20-25 new: the ease-off read
+  failed, a lift away four weeks vs two); screenshots `calibration-ramp-read-failed.png`, `calibration-ramp-lift-away.png`
+  read. Harness: `real.tsx` `?adaptread=fail`, `__blockRampTarget`; `chat.tsx` passes `adaptationsKnown`.
+  **NAMED, NOT BUILT (the lead's items 8-10)**: (8) a block ramp logged by another road (the sweep, the coach, "I did it")
+  gets neither the re-anchor nor the offer: the offer is lost too. (9) A rebuild or "Update my plan" drops `ramp_estimate`
+  weeks back to table prices, which can be higher than the ramp proved. (10) The coach's `lift_doses` quotes the
+  stored-plan kg for a stood-down first ramp.
 - [x] **BUILDER B5h, 12 DEC 2026: THE LEAD'S REVIEW OF 3d32785 (the calibration ramp), FIXED.** Branch `claude/b5-d`.
   Every ruling is the lead's (CSCS) and FAILS SAFE: "not known" is never treated as safe. Basis and measurement per item.
   **H1, one evidence reader** (`calibration-ramp.ts readTestedSets`): the testing week's read for week 2

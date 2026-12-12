@@ -607,6 +607,31 @@ const rampTarget = (() => {
   const ex = d.exercises.find(e => e.calibration_ramp === 'first' && (getExerciseEntry(e.name)?.loads_joints ?? []).some(j => j.startsWith('knee')))!
   return { day: d.day, calibrationDate: planWeekOneDate(d.day), exercise: ex.name, printedKg: ex.suggested_load_kg }
 })()
+// A BLOCK-START RAMP LIFT THAT WAS TRAINED IN BLOCK 1 ON THE SAME DAY (B5i, the lead's re-review of f88f3f0, item 1): a
+// driver seeds its last session in week 1 (4 weeks away: the card eases it, so the ramp stands down) or in week 3 (2
+// weeks away: the hold band, the ramp holds), with another lift trained two days before so the whole training never broke.
+// Read off the plan; nothing named here.
+;(window as unknown as { __blockRampTarget: unknown }).__blockRampTarget = (() => {
+  const start = mesocycle.find(w => (w.block_number ?? 1) === 2 && w.week_in_block === 1)
+  if (!start) return null
+  const plusDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return isoOf(d) }
+  for (const d of start.days) {
+    const ex = d.exercises.find(e => e.calibration_ramp === 'block' && e.suggested_load_kg != null && formatRampSets(e)?.kind === 'kg')
+    if (!ex) continue
+    const slotIn = (n: number) => mesocycle.find(w => w.week_number === n)?.days.find(x => x.day === d.day)?.exercises.find(e => e.name === ex.name)
+    const w1 = slotIn(1), w3 = slotIn(3)
+    const other = d.exercises.find(e => e.name !== ex.name && e.suggested_load_kg != null && getExerciseEntry(e.name)?.mechanics_tier !== 'primer')
+    if (!w1 || !w3 || !other) continue
+    const weekOne = planWeekOneDate(d.day)
+    const date = plusDays(weekOne, 7 * (start.week_number - 1))
+    const top = (r: string) => Number(String(r ?? '8').match(/(\d+)\s*$/)?.[1] ?? 8)
+    return { day: d.day, date, exercise: ex.name, exerciseId: getExerciseId(ex.name),
+      week1: { date: weekOne, sets: w1.sets, kg: w1.suggested_load_kg, reps: top(w1.reps) },
+      week3: { date: plusDays(weekOne, 14), sets: w3.sets, kg: w3.suggested_load_kg, reps: top(w3.reps) },
+      other: { name: other.name, id: getExerciseId(other.name), date: plusDays(date, -2), kg: other.suggested_load_kg, reps: top(other.reps) } }
+  }
+  return null
+})()
 // WHICH LIFTS LOAD PLATES, asked of the app's own rule (12 Dec 2026), for a driver that needs a loaded row whose plate
 // calculator it can test: "the first row with a weight" became a cable row when the plan changed, and a cable stack
 // rightly has no plate calculator.

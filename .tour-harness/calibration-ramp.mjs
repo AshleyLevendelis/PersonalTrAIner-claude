@@ -196,4 +196,66 @@ if (kt) {
   check('18. the warm-up chip counts the rows drawn: one row fewer drawn, fewer minutes on the chip (measured: 9 to 8 on this fixture; L3)', mins(eased?.badge) > 0 && ew.length < (plain?.warm ?? []).length && mins(eased?.badge) < mins(plain?.badge), { plain: plain?.badge, eased: eased?.badge })
   await shoot('calibration-ramp-stood-down')
 }
+
+// THE LEAD'S RE-REVIEW OF f88f3f0 (B5i). Item 2: a read that has not landed or failed is NOT KNOWN, never "none". The
+// running ease-off read fails (?adaptread=fail): the testing-week ramp stands down on screen, at the testing week's discount.
+const liftRow = name => `(() => {
+  const name = ${JSON.stringify(name)}
+  const leaf = [...document.querySelectorAll('*')].find(x => x.children.length === 0 && x.textContent.trim() === name)
+  if (!leaf) return null
+  let sec = leaf
+  for (let i = 0; i < 20 && sec.parentElement; i++) { sec = sec.parentElement; if (sec.querySelector('input[id^="setgrid-weight-"]')) break }
+  const head = sec.innerText.split(/START HERE/i)[0]
+  const cues = [...sec.querySelectorAll('[data-testid="calibration-cue"]')].map(c => c.textContent.trim())
+  sec.scrollIntoView({ block: 'start' })
+  return { cues, number: (head.match(/~?\\s*[\\d.]+\\s*kg/) || [''])[0], words: [...document.querySelectorAll('*')].filter(x => x.children.length === 0 && /^(Build up to about |New block: build up)/.test(x.textContent.trim())).length } })()`
+const openNamed = name => `(() => { const name = ${JSON.stringify(name)}
+  const leaf = [...document.querySelectorAll('*')].find(x => x.children.length === 0 && x.textContent.trim() === name)
+  if (!leaf) return false; let p = leaf
+  for (let i = 0; i < 8 && p.parentElement; i++) { p = p.parentElement; if (p.tagName === 'BUTTON' || p.getAttribute('role') === 'button') { p.click(); return true } }
+  return false })()`
+const readOpen = async name => { let r = await ev(liftRow(name)); if (!r || r.cues.length === 0) { await ev(openNamed(name)); await wait(1500); r = await ev(liftRow(name)) } return r }
+console.log('\nWEEK 1 WITH THE EASE-OFF READ FAILED (not known: stood down)\n')
+await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&today=${target.calibrationDate}#/tab/exercise` })
+await wait(4500)
+const knownRow = await readOpen(target.exercise)
+await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&adaptread=fail&today=${target.calibrationDate}#/tab/exercise` })
+await wait(4500)
+const unknownRow = await readOpen(target.exercise)
+check('20. fixture: with the read landed the ramp lift carries the ramp\'s words', !!knownRow && knownRow.cues.some(c => /^Build up to about /.test(c)), knownRow)
+check('21. the ease-off read FAILED: not known, so no ramp words anywhere on the day (item 2)', !!unknownRow && unknownRow.words === 0 && !unknownRow.cues.some(c => /Build up to about |New block: build up/.test(c)), unknownRow)
+const kn = Number((knownRow?.number ?? '').match(/[\d.]+/)?.[0]), un = Number((unknownRow?.number ?? '').match(/[\d.]+/)?.[0])
+check('22. ...and its weight is the testing week\'s discount, under the ramp\'s estimate', kn > 0 && un > 0 && un < kn, { kn, un })
+await shoot('calibration-ramp-read-failed')
+
+// Item 1: A LIFT AWAY ON ITS OWN. The block-2 ramp lift last trained in week 1 (four weeks), while another lift was trained
+// two days before (the whole training never broke): the card eases this one lift, so its ramp stands down. The same lift
+// last trained in week 3 (two weeks: the hold band) keeps the ramp: the fact is this lift's own gap.
+const bt2 = await (async () => { await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off#/tab/exercise` }); await wait(3000); return ev(`window.__blockRampTarget`) })()
+check('23. the fixture publishes a block-2 ramp lift trained in block 1 on the same day', !!bt2 && !!bt2.date && !!bt2.week1 && !!bt2.week3, bt2)
+if (bt2) {
+  const seed = which => `window.__seedDb = (db, ctx) => {
+    const t = ${JSON.stringify(bt2)}
+    const add = (name, id, date, sets, kg, reps, tag) => { for (let s = 1; s <= sets; s++) {
+      const at = date + 'T10:0' + s + ':00.000Z'
+      db.exercise_set_logs.push({ id: 'b5i-' + tag + '-' + s, user_id: ctx.profileId, session_id: 'b5i-' + tag, date, exercise_name: name, exercise_id: id, set_number: s, weight_kg: kg, reps_completed: reps, rpe: 7, is_bodyweight: false, is_warmup: false, drop_index: 0, completed_at: at, created_at: at })
+    } }
+    const last = t[${JSON.stringify(which)}]
+    add(t.exercise, t.exerciseId, last.date, last.sets, last.kg, last.reps, 'ramp')
+    add(t.other.name, t.other.id, t.other.date, 3, t.other.kg, t.other.reps, 'other')
+  }`
+  const withSeed = async (which, flags) => {
+    const { result } = await send('Page.addScriptToEvaluateOnNewDocument', { source: seed(which) })
+    await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off${flags}&today=${bt2.date}#/tab/exercise` })
+    await wait(5000)
+    const r = await readOpen(bt2.exercise)
+    await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: result.identifier })
+    return r
+  }
+  const held = await withSeed('week3', '&lb=3')
+  check('24. last trained two weeks ago (the hold band): the block ramp HOLDS, "New block: build up" on the lift', !!held && held.cues.some(c => /^New block: build up/.test(c)), held)
+  const away = await withSeed('week1', '&lb=1')
+  check('25. last trained four weeks ago while other training went on: the card eases THIS lift, so its ramp stands down (item 1)', !!away && !away.cues.some(c => /New block: build up/.test(c)), away)
+  await shoot('calibration-ramp-lift-away')
+}
 finish()
