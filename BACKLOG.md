@@ -71,11 +71,15 @@ Newest first. One line each.
   day_label_mismatch 1 -> 0 (its workers loaded the source before the brief checkout).
   **Comparability:** none of the scorer's rules moved by definition; later-block load figures for ramp lifts change
   (capped, inside the clamps).
+  **THE LEAD'S RULING ON MY QUESTION (CSCS, 12 Dec 2026): an age NOT KNOWN caps the testing week at 0.70, as from 60**
+  (`testingWeekFactor`; fails safe; setup has required a birthday since 26 Nov, so it rarely binds). The card's
+  stand-down and the printed plan read the one factor; the constraint audit's literal rule says the same. Checks: the
+  factor, the card at 0.70 and the program at 0.70 of each lift's own estimate where 0.70 and 0.85 differ; 3 mutations,
+  3 caught; all 73 gates reading load-prescription.ts (and test:audit) green. The audit's own combinations always carry
+  an age, so its literal rule is consistency, not a check that binds.
   **NOT DONE / NAMED:** a session logged by another road (the sweep, the coach, "I did it") never prices later blocks or
   re-anchors a block ramp (not known whether the ramp held); a ramp re-work cannot add a row `formatRampSets` dropped
-  (pre-existing); the stand-down for a known level ignores an age not known (the testing week does too:
-  `testingWeekFactor` reads no age as under 60; the lead to decide whether the testing week itself should cap at 0.70
-  with the age not known). Deploys: frontend on merge; `chat-gemini` (why-sheet). No migration (new JSONB fields only).
+  (pre-existing). Deploys: frontend on merge; `chat-gemini` (why-sheet). No migration (new JSONB fields only).
 
 - [x] **BUILDER B5g, 12 DEC 2026: THE FIRST-SESSION CALIBRATION RAMP (batch 2 D; the rulebook's T8 and Decision 1's
   printed-plan half).** Branch `claude/b5-d` (from `claude/b5-batch2`). Items 1-7 of `docs/plans/b5-batch2.md` D

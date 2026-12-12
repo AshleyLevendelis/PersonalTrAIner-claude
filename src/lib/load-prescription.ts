@@ -1587,11 +1587,15 @@ const CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE: Record<TrainingExperience, nu
 
 /** The smallest testing-week factor (a beginner's): what a lift whose lifter is not known is discounted by (H3). */
 export const SMALLEST_TESTING_WEEK_FACTOR = Math.min(...Object.values(CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE))
-/** The testing week's factor for this person: by experience, at most 0.70 from 60. The constraint audit's
+/** The testing week's factor for this person: by experience, at most 0.70 from 60 or with the age not known. The constraint audit's
  *  calibration_load_ceiling writes the same rule as literal numbers, so a defect here cannot move both sides. */
 export function testingWeekFactor(profile: Pick<UserProfile, 'training_experience' | 'age'>): number {
   const factor = CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE[(profile.training_experience || 'novice') as TrainingExperience]
-  return (profile.age ?? 0) >= 60 ? Math.min(factor, OLDER_TESTING_WEEK_FACTOR_MAX) : factor
+  // AN AGE NOT KNOWN IS CAPPED AS FROM 60 (the lead's ruling, CSCS, 12 Dec 2026, B5h): it fails safe; setup has required a
+  // birthday since 26 Nov 2026, so it rarely binds. The card's stand-down and the printed plan both read this.
+  const age = profile.age
+  const ageKnown = typeof age === 'number' && Number.isFinite(age) && age > 0
+  return !ageKnown || age >= 60 ? Math.min(factor, OLDER_TESTING_WEEK_FACTOR_MAX) : factor
 }
 
 // Every loading week after a trainee's calibration week, for as long as an

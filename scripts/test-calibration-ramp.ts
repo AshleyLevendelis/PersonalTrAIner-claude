@@ -282,6 +282,19 @@ check('source: the chip is drawn from the warm-up as drawn, each row\'s build-up
 check('source: the week view and the peek draw the stood-down form from what is known (the card\'s profile and break)',
   (panelSrc2.match(/rampFacts=\{\{ profile, layoff \}\}/g) ?? []).length === 2 && /rampFacts=\{\{ profile: poolProfile, layoff: NO_LAYOFF \}\}/.test(readFileSync('src/components/exercise/ProgramBrowse.tsx', 'utf8'))
   && /withRampStoodDown\(ex, rampFacts\.layoff, rampFacts\.profile \?\? undefined\)/.test(readFileSync('src/components/exercise/ReadOnlyDayList.tsx', 'utf8')) && /rampFacts=\{rampFacts\}/.test(readFileSync('src/components/exercise/PeekPanel.tsx', 'utf8')))
+// THE PROGRAM FOLLOWS IT (the lead's ruling): a plan with the age not known prints its testing week at no more than 0.70
+// of each lift's own undamped estimate (one plate step for rounding), on lifts where 0.70 and 0.85 differ by more.
+const unknownAge = build({ age: null }, 'calibration-ramp|age-cap')
+const uW1 = unknownAge.m.find(w => w.isCalibrationWeek)!
+const capRows = uW1.days.flatMap(d => d.exercises.filter(e => e.suggested_load_kg != null && e.tier !== 'tier_0_primer' && !e.calibration_ramp)).flatMap(e => {
+  const en = getExerciseEntry(e.name); if (!en) return []
+  const est = prescribeLoad(en, unknownAge.p, { targetRpeLabel: e.intensity || '', sets: e.sets, repRangeLabel: e.reps }).starting_weight_kg
+  const step = getLoadIncrementKg(en, categorize(en), est ?? 0)
+  return est ? [{ n: e.name, kg: e.suggested_load_kg!, est, step }] : []
+})
+const binding = capRows.filter(r => r.est * 0.15 > 2 * r.step)
+check('the program prints an age-unknown testing week at 0.70 of the estimate, not 0.85, where the two differ (the lead\'s ruling)',
+  binding.length > 0 && binding.every(r => r.kg <= r.est * 0.70 + r.step), binding.slice(0, 5))
 none('a flagged knee, on a lift that loads the knee', { injuries: ['knee'] }, e => (getExerciseEntry(e.name)?.loads_joints ?? []).includes('knee'))
 none('pregnancy (any stage)', { health_conditions: ['pregnancy'], gender: 'female' })
 none('a level not known', { training_experience: null })
@@ -325,6 +338,10 @@ const oddLevel = withRampStoodDown(benchW1, NO_LAYOFF, { ...p, training_experien
 check('a level the app does not know: stood down at the smallest discount (M6 + H3)', oddLevel.calibration_ramp == null && oddLevel.suggested_load_kg === kgAt(0.55), oddLevel.suggested_load_kg)
 const noAge = withRampStoodDown(benchW1, NO_LAYOFF, { ...p, age: null } as unknown as UserProfile)
 check('an age not known since: stood down (M3), at the testing week\'s own factor (the program prints the same)', noAge.calibration_ramp == null && noAge.suggested_load_kg === kgAt(testingWeekFactor({ ...p, age: null } as never)), [noAge.suggested_load_kg])
+check('the testing week caps at 0.70 with the age NOT KNOWN, as from 60 (the lead\'s ruling); a known 34 keeps 0.85',
+  testingWeekFactor({ training_experience: 'intermediate', age: null } as never) === 0.70 && testingWeekFactor({ training_experience: 'intermediate', age: undefined } as never) === 0.70
+  && testingWeekFactor({ training_experience: 'intermediate', age: 34 }) === 0.85 && testingWeekFactor({ training_experience: 'beginner', age: null } as never) === 0.55)
+check('...so the card stands an age-unknown ramp down at 0.70 (the card and the program read one factor)', noAge.suggested_load_kg === kgAt(0.70), [noAge.suggested_load_kg, kgAt(0.70)])
 const old66 = withRampStoodDown(benchW1, NO_LAYOFF, { ...p, age: 66 } as unknown as UserProfile)
 check('aged 66 since: stood down at the from-60 cap (0.70)', old66.calibration_ramp == null && old66.suggested_load_kg === kgAt(0.70), old66.suggested_load_kg)
 check('nothing excluded: the row is the plan\'s, untouched', withRampStoodDown(benchW1, NO_LAYOFF, p) === benchW1)
