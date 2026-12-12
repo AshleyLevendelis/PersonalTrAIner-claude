@@ -641,7 +641,9 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 12 Dec 2026 by B5e (the lead's review F1-F8: the slot's last date, the variation schedule in rebuilds, one
   // hard-day reader run on three more roads): MEASURED 1921 (main measured 1908 the same day), so 1924.
   // RAISED 12 Dec 2026 by B5g (the calibration ramp: calibration-ramp.ts, the later-block pricing, the card's stand-down): MEASURED 1929, so 1932.
-  const APP_CHUNK_BUDGET_KB = 1932
+  // RAISED 12 Dec 2026 by B5h (the lead's review of the ramp: ramp-today.ts, one evidence reader, the L1 guard, the
+  // surfaces that draw a stood-down ramp): MEASURED 1936, so 1939.
+  const APP_CHUNK_BUDGET_KB = 1939
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1105,7 +1107,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 12 Dec 2026 by B5c (the same): MEASURED 4189, so 4193.
   // RAISED 12 Dec 2026 by B5e (the same): MEASURED 4196 (main 4180), so 4199.
   // RAISED 12 Dec 2026 by B5g (the calibration ramp: calibration-ramp.ts, the later-block pricing, the card's stand-down): MEASURED 4204, so 4207.
-  const TOTAL_BUDGET_KB = 4207
+  // RAISED 12 Dec 2026 by B5h (as the app chunk above): MEASURED 4211, so 4214.
+  const TOTAL_BUDGET_KB = 4214
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
