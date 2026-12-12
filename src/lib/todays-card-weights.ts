@@ -14,7 +14,7 @@ import { isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoa
 import { getFlaggedJoints } from './exercise-plan'
 import { PHASE_CONFIGS } from './periodization'
 import { repRange } from './set-nudge'
-import { easesWeights, easeWeightKg, easeAddedKg, layoffWeightFrom, liftLayoff, NO_LAYOFF as NO_LAYOFF_STATUS, type LayoffStatus } from './layoff'
+import { easesWeights, easeWeightKg, easeAddedKg, layoffWeightFrom, liftLayoff, slotLastDate, NO_LAYOFF as NO_LAYOFF_STATUS, type LayoffStatus } from './layoff'
 import { layoffLiftNote, staleLiftNote } from './coach-voice'
 import { planDaysForDate } from './plan-week'
 import { addDays as addDaysIso } from './session-move'
@@ -24,6 +24,19 @@ import { getExerciseEntry, getExerciseId, isIndicatedFor, type ExerciseEntry } f
 import { getLastSessionSets } from './set-log-store'
 import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import type { RelatedCardArgs, RelatedCardWeight } from './related-lift-price'
+import { MAIN_LIFT_VARIATIONS } from './main-lift-variation'
+
+/** The last date the lift's SLOT was trained: the lift or one of its close variations (layoff.ts slotLastDate, F1). A
+ *  failed read of a variation counts as nothing logged there (the lift's own date stands, so the easing can only be the
+ *  one it was before this rule). */
+export async function mainSlotLastDate(
+  lastSessionSets: (exerciseId: string, before: string) => Promise<ExerciseSetLog[]>, name: string, own: string | null | undefined, today: string,
+): Promise<string | null> {
+  const variations = MAIN_LIFT_VARIATIONS[name] ?? []
+  if (variations.length === 0) return own ?? null
+  const dates = await Promise.all(variations.map(v => lastSessionSets(getExerciseId(v), today).then(r => r[0]?.date ?? null).catch(() => null)))
+  return slotLastDate(own, dates)
+}
 
 /** `related`: the lift the number came from, when today's weight is a related lift's (related-lift-price.ts). */
 export interface CardNote {
@@ -293,7 +306,8 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       // at 65 for the rest of the pregnancy. With no printed number the deload's own weight is the safe side.
       if (afterDeload) holdAnchors[name] = deloadHoldAnchorKg(load.lastWeightKg, beforeDeload, printed ?? load.lastWeightKg, getExerciseEntry(name))
       // (liftedHoldAnchorKg below is this same reading for a lift priced OFF the card: a swap, ban, rebuild or addition.)
-      const lay = liftLayoff(layoff, load.lastDate ?? null, today)
+      // A PLANNED ROTATION TO ITS CLOSE VARIATION IS NOT A BREAK (F1): the gap is the main slot's, not the lift's own.
+      const lay = liftLayoff(layoff, await mainSlotLastDate((id, before) => reads.lastSessionSets(profileId, id, before), name, load.lastDate, today), today)
       if (lay.band !== 'none' && !currentWeek?.is_deload) {
         const say = (from: number, to: number) => lay.perLift ? staleLiftNote(lay.daysAway, from, to, false) : layoffLiftNote(lay, from, to, false)
         // A BREAK STRAIGHT AFTER A DELOAD EASES FROM WHAT WAS LIFTED BEFORE IT (CSCS, the same review): the deload's
@@ -588,7 +602,7 @@ async function bodyweightCard(
   const last = await lastSessionSets(id, today)
   if (last.length === 0) return [ex.name, null, 'bodyweight'] as const
   const lastDate = last[0]?.date ?? null
-  if (liftLayoff(layoff, lastDate, today).band !== 'none') return [ex.name, null, 'bodyweight'] as const
+  if (liftLayoff(layoff, await mainSlotLastDate(lastSessionSets, ex.name, lastDate, today), today).band !== 'none') return [ex.name, null, 'bodyweight'] as const
   // WHICH SESSIONS SPEAK FOR TODAY: one in this block is read against today's range ('same'; inside a block the plan
   // moves the range up a rep a week, 13-15, 14-16, 15-17, so the ramp is never counted twice); a deload or testing
   // week is read past ('paused'); a previous block is no history for the reps ('older': its range was reset on

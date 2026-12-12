@@ -80,6 +80,21 @@ export function liftLayoff(whole: LayoffStatus, liftLastDate: string | null | un
   return mine.factor < whole.factor ? mine : whole
 }
 
+/**
+ * A MAIN LIFT'S PLANNED VARIATION IS NOT A BREAK (Builder B5e, 12 Dec 2026, the lead's review F1). The plan rotates a main
+ * lift to its close variation for a block (main-lift-variation.ts: back squat in blocks 1 and 3, front squat in 2 and 4),
+ * so the base lift comes back after about five weeks it was never "away" from: the same pattern, the same slot, trained
+ * through. CSCS (mine): a close variation (MAIN_LIFT_VARIATIONS, same pattern, same kind of kit) carries most of the
+ * lift's strength across, and it is the plan's own choice, so the gap that counts for the easing is the gap since the
+ * SLOT was last trained: the later of the lift's own last date and its close variations' last dates. Anything outside
+ * that map (a swap to an unrelated lift, an injury ease-off) is still a real gap and still eased.
+ */
+export function slotLastDate(ownLastDate: string | null | undefined, variationLastDates: readonly (string | null | undefined)[]): string | null {
+  let best: string | null = ownLastDate ?? null
+  for (const d of variationLastDates) if (d && (!best || d > best)) best = d
+  return best
+}
+
 /** True when the first session back's weights are reduced (not merely held). */
 export function easesWeights(s: LayoffStatus): boolean {
   return s.factor < 1
