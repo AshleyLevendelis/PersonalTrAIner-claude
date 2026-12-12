@@ -1003,6 +1003,7 @@ function Harness() {
               onPlanPause={PAUSE ? async (pause: boolean) => { const w = window as unknown as { __planPause?: boolean[] }; w.__planPause = [...(w.__planPause ?? []), pause]; return null } : undefined}
               profile={kitProfile}
               activeAdaptations={KNEE_EASE ? [kneeEaseRow(PROFILE_ID) as never] : []}
+              adaptationsKnown
               kitController={kitController}
               macros={macros}
               exercisePlan={livePlan}

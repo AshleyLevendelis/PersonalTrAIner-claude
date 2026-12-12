@@ -13,18 +13,21 @@ import { lifterContextOf } from '../src/lib/lifter-context'
 import { constraintProfile } from '../src/lib/effective-constraints'
 import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource, enforceLoadCoherence, shipCalibrationRamp } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
-import { prescribeLoad, DELOAD_LOAD_FRACTION, getLoadIncrementKg, categorize, testingWeekFactor, shownLoadSource, isUnverifiedLoadSource } from '../src/lib/load-prescription'
+import { prescribeLoad, DELOAD_LOAD_FRACTION, getLoadIncrementKg, categorize, testingWeekFactor, shownLoadSource, isUnverifiedLoadSource, getLoadingCeilingKg } from '../src/lib/load-prescription'
 import { coachLoadSourceKey, coachLoadSourceWords } from '../src/lib/coach-load-source'
 import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
-import { planCalibrationAnchors, testingWeekEvidence, priceLaterBlocksFromMax } from '../src/lib/calibration-anchor'
-import { withRampStoodDown } from '../src/lib/todays-card-weights'
+import { planCalibrationAnchors, testingWeekEvidence, priceLaterBlocksFromMax, type RampFinishFacts } from '../src/lib/calibration-anchor'
+import type { RampToday } from '../src/lib/ramp-today'
+import { withRampStoodDown, todaysCardWeights, liveRowExercise, type CardWeightsReads } from '../src/lib/todays-card-weights'
+import { rampTodayOf, rampHoldsToday, RAMP_NOT_KNOWN_TODAY } from '../src/lib/ramp-today'
+import { NO_LAYOFF, layoffStatus } from '../src/lib/layoff'
+import { knownTrainingLevel } from '../src/lib/training-level'
 import { scorePlan } from '../src/lib/quality-score'
 import { settleWeek } from '../src/lib/settle-week'
 import { estimateDaySeconds } from '../src/lib/session-duration'
 import { formatRampSets, warmupAsDrawn } from '../src/lib/session-derive'
 import { sessionRaiseCeilingKg } from '../src/lib/outgrown'
 import { progressionShape } from '../src/lib/progression-engine'
-import { NO_LAYOFF, type LayoffStatus } from '../src/lib/layoff'
 import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile } from '../src/lib/types'
 
 let ran = 0, failures = 0
@@ -43,7 +46,10 @@ const build = (over: Record<string, unknown>, seed: string): { p: UserProfile; m
 const scheme = (ex: Exercise | undefined) => (ex?.ramp_up?.sets ?? []).map(s => `${s.load_percent}x${s.reps}`).join(',')
 const FIRST = FIRST_RAMP.map(r => `${r.load_percent}x${r.reps}`).join(',')
 const BLOCK = BLOCK_RAMP.map(r => `${r.load_percent}x${r.reps}`).join(',')
-const DAY = { layoffEases: false } as const
+const DAY: RampFinishFacts = { liftEased: () => false, adaptationsKnown: true }
+/** What the card knows of today (ramp-today.ts RampToday): every lift not eased, or every lift eased (items 1-2). */
+const KNOWN = (prof: UserProfile | undefined): RampToday => ({ liftEased: () => false, profile: prof })
+const EASED = (prof: UserProfile | undefined): RampToday => ({ liftEased: () => true, profile: prof })
 const loaded = (m: MesocycleWeek[]) => m.flatMap(w => w.days.flatMap(d => d.exercises.map(ex => ({ w, d, ex }))))
 const set = (name: string, kg: number, reps: number, rpe: number | null, n = 1, warm = false): ExerciseSetLog =>
   ({ exercise_name: name, exercise_id: getExerciseId(name), weight_kg: kg, reps_completed: reps, rpe, set_number: n, is_warmup: warm, date: '2026-09-07' }) as unknown as ExerciseSetLog
@@ -248,7 +254,7 @@ const upAfter = planCalibrationAnchors(beg.m, { ...beg.p, training_experience: '
 check('...even once his level reads higher: a light ramp\'s sets never price the later blocks', begLater(upAfter) === begLater(beg.m))
 check('...while their answer still moves next week, as the probe does', JSON.stringify(begAfter.find(w => w.week_number === begW1!.week_number + 1)) !== JSON.stringify(beg.m.find(w => w.week_number === begW1!.week_number + 1)))
 check('the card keeps a light ramp for a lifter still light; a FULL ramp for a lifter now a beginner stands down to the testing week',
-  withRampStoodDown(begLift, NO_LAYOFF, beg.p) === begLift && withRampStoodDown((ramped1[0] ?? week1.days[0].exercises[0]), NO_LAYOFF, { ...p, training_experience: 'beginner' } as UserProfile).calibration_ramp == null)
+  withRampStoodDown(begLift, KNOWN(beg.p), beg.p) === begLift && withRampStoodDown((ramped1[0] ?? week1.days[0].exercises[0]), KNOWN({ ...p, training_experience: 'beginner' } as UserProfile), { ...p, training_experience: 'beginner' } as UserProfile).calibration_ramp == null)
 for (const [label, over] of [['aged 66', { age: 66 }], ['an age not known', { age: null }]] as [string, Record<string, unknown>][]) {
   const g = build(over, `calibration-ramp|${label}`)
   const gw1 = g.m.find(w => w.isCalibrationWeek)
@@ -279,9 +285,10 @@ check('...and nothing differing is the same object', warmupAsDrawn(wu, new Map([
 const panelSrc2 = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 check('source: the chip is drawn from the warm-up as drawn, each row\'s build-up from the row as the card shows it (or as its grid reports)',
   /warmup=\{warmupAsDrawn\(workout!\.warmup, buildUpDrawn\)/.test(panelSrc2) && /formatRampSets\(liveRowExercise\(ex,/.test(panelSrc2) && /reportedBuildUp\[ex\.name\] \?\?/.test(panelSrc2) && /onBuildUpDrawn=\{reportBuildUp\}/.test(panelSrc2))
-check('source: the week view and the peek draw the stood-down form from what is known (the card\'s profile and break)',
-  (panelSrc2.match(/rampFacts=\{\{ profile, layoff \}\}/g) ?? []).length === 2 && /rampFacts=\{\{ profile: poolProfile, layoff: NO_LAYOFF \}\}/.test(readFileSync('src/components/exercise/ProgramBrowse.tsx', 'utf8'))
-  && /withRampStoodDown\(ex, rampFacts\.layoff, rampFacts\.profile \?\? undefined\)/.test(readFileSync('src/components/exercise/ReadOnlyDayList.tsx', 'utf8')) && /rampFacts=\{rampFacts\}/.test(readFileSync('src/components/exercise/PeekPanel.tsx', 'utf8')))
+check('source: the week view and the peek draw TODAY as the card does and any other day stood down (item 7)',
+  /rampFacts=\{\{ ramp: cell\.date === today \? rampToday : RAMP_NOT_KNOWN_TODAY, profile \}\}/.test(panelSrc2) && /rampFacts=\{\{ ramp: peekDate === today \? rampToday : RAMP_NOT_KNOWN_TODAY, profile \}\}/.test(panelSrc2)
+  && /rampFacts=\{workout === todayAsCard \? undefined : \{ ramp: RAMP_NOT_KNOWN_TODAY, profile: poolProfile \}\}/.test(readFileSync('src/components/exercise/ProgramBrowse.tsx', 'utf8').replace(/\/\/.*$/gm, ''))
+  && /withRampStoodDown\(ex, rampFacts\.ramp, rampFacts\.profile \?\? undefined\)/.test(readFileSync('src/components/exercise/ReadOnlyDayList.tsx', 'utf8')) && /rampFacts=\{rampFacts\}/.test(readFileSync('src/components/exercise/PeekPanel.tsx', 'utf8')))
 // THE PROGRAM FOLLOWS IT (the lead's ruling): a plan with the age not known prints its testing week at no more than 0.70
 // of each lift's own undamped estimate (one plate step for rounding), on lifts where 0.70 and 0.85 differ by more.
 const unknownAge = build({ age: null }, 'calibration-ramp|age-cap')
@@ -323,29 +330,29 @@ check('a block start\'s cue says the block', /^New block: build up to about /.te
 check('a short session\'s cue makes set 1 the test', /^Set 1 finds your weight: aim for about /.test(rampCueFor(shortRamps[0] ?? benchW1) ?? ''), rampCueFor(shortRamps[0] ?? benchW1))
 check('no ramp, no cue; a weight held at his stated limit keeps the testing week\'s own cue',
   rampCueFor({ ...benchW1, calibration_ramp: undefined }) === null && rampCueFor({ ...benchW1, load_hold: 'stated_limit' }) === null)
-const layoff: LayoffStatus = { band: 'ease80', daysAway: 50, factor: 0.8 }
-const down = withRampStoodDown(benchW1, layoff, p)
+const down = withRampStoodDown(benchW1, EASED(p), p)
 const wantKg = prescribeLoad(bench, p, { forceStartingWeightKg: (benchW1.suggested_load_kg ?? 0) * testingWeekFactor(p) }).starting_weight_kg
 check('first session back after a break: the ramp stands down (no ramp, the usual build-up, the testing week\'s discount)',
   down.calibration_ramp == null && scheme(down) !== FIRST && down.suggested_load_kg === wantKg && (down.suggested_load_kg ?? 0) < (benchW1.suggested_load_kg ?? 0), { kg: down.suggested_load_kg, wantKg, s: scheme(down) })
-const knee = withRampStoodDown(ramped1.find(e => (getExerciseEntry(e.name)?.loads_joints ?? []).includes('knee')) ?? benchW1, NO_LAYOFF, { ...p, injuries: ['knee', 'shoulder', 'lower_back'] } as UserProfile)
+const knee = withRampStoodDown(ramped1.find(e => (getExerciseEntry(e.name)?.loads_joints ?? []).includes('knee')) ?? benchW1, KNOWN({ ...p, injuries: ['knee', 'shoulder', 'lower_back'] } as UserProfile), { ...p, injuries: ['knee', 'shoulder', 'lower_back'] } as UserProfile)
 check('a joint flagged since (a temporary ease-off on the profile the card is given): stood down', knee.calibration_ramp == null)
 const kgAt = (f: number) => prescribeLoad(bench, p, { forceStartingWeightKg: (benchW1.suggested_load_kg ?? 0) * f }).starting_weight_kg
-const noProf = withRampStoodDown(benchW1, NO_LAYOFF, undefined)
+const noProf = withRampStoodDown(benchW1, KNOWN(undefined), undefined)
 check('no profile read: stood down (not known)', noProf.calibration_ramp == null)
 check('...and the WEIGHT is the smallest testing-week discount (0.55), never the estimate (H3)', noProf.suggested_load_kg === kgAt(0.55) && (noProf.suggested_load_kg ?? 0) < (benchW1.suggested_load_kg ?? 0), [noProf.suggested_load_kg, kgAt(0.55)])
-const oddLevel = withRampStoodDown(benchW1, NO_LAYOFF, { ...p, training_experience: 'expert' } as unknown as UserProfile) // impossible on purpose (M6)
+const oddProf = { ...p, training_experience: 'expert' } as unknown as UserProfile // impossible on purpose (M6)
+const oddLevel = withRampStoodDown(benchW1, KNOWN(oddProf), oddProf)
 check('a level the app does not know: stood down at the smallest discount (M6 + H3)', oddLevel.calibration_ramp == null && oddLevel.suggested_load_kg === kgAt(0.55), oddLevel.suggested_load_kg)
-const noAge = withRampStoodDown(benchW1, NO_LAYOFF, { ...p, age: null } as unknown as UserProfile)
+const noAge = withRampStoodDown(benchW1, KNOWN({ ...p, age: null } as unknown as UserProfile), { ...p, age: null } as unknown as UserProfile)
 check('an age not known since: stood down (M3), at the testing week\'s own factor (the program prints the same)', noAge.calibration_ramp == null && noAge.suggested_load_kg === kgAt(testingWeekFactor({ ...p, age: null } as never)), [noAge.suggested_load_kg])
 check('the testing week caps at 0.70 with the age NOT KNOWN, as from 60 (the lead\'s ruling); a known 34 keeps 0.85',
   testingWeekFactor({ training_experience: 'intermediate', age: null } as never) === 0.70 && testingWeekFactor({ training_experience: 'intermediate', age: undefined } as never) === 0.70
   && testingWeekFactor({ training_experience: 'intermediate', age: 34 }) === 0.85 && testingWeekFactor({ training_experience: 'beginner', age: null } as never) === 0.55)
 check('...so the card stands an age-unknown ramp down at 0.70 (the card and the program read one factor)', noAge.suggested_load_kg === kgAt(0.70), [noAge.suggested_load_kg, kgAt(0.70)])
-const old66 = withRampStoodDown(benchW1, NO_LAYOFF, { ...p, age: 66 } as unknown as UserProfile)
+const old66 = withRampStoodDown(benchW1, KNOWN({ ...p, age: 66 } as unknown as UserProfile), { ...p, age: 66 } as unknown as UserProfile)
 check('aged 66 since: stood down at the from-60 cap (0.70)', old66.calibration_ramp == null && old66.suggested_load_kg === kgAt(0.70), old66.suggested_load_kg)
-check('nothing excluded: the row is the plan\'s, untouched', withRampStoodDown(benchW1, NO_LAYOFF, p) === benchW1)
-check('a block ramp stands down too, without the testing week\'s discount', (() => { const d = withRampStoodDown(blockEx, layoff, p); return d.calibration_ramp == null && d.suggested_load_kg === blockEx.suggested_load_kg })())
+check('nothing excluded: the row is the plan\'s, untouched', withRampStoodDown(benchW1, KNOWN(p), p) === benchW1)
+check('a block ramp stands down too, without the testing week\'s discount', (() => { const d = withRampStoodDown(blockEx, EASED(p), p); return d.calibration_ramp == null && d.suggested_load_kg === blockEx.suggested_load_kg })())
 
 // ---------------------------------------------------------------------------
 console.log('\n5. The printed plan follows the ramp: later blocks priced from the calibrated max (a fake log)')
@@ -418,7 +425,22 @@ check('a repriced lift stays inside the coherence clamps: an incline never over 
   inclineRows.length > 0 && inclineRows.every(r => (r.inc.suggested_load_kg ?? 0) <= (r.flat.suggested_load_kg ?? 0)) && inclineRows[0].inc.load_hold === 'coherence', inclineRows.slice(0, 3).map(r => [r.inc.suggested_load_kg, r.flat.suggested_load_kg, r.inc.load_hold]))
 const curlWould = (() => { const c: typeof clampFixture[number]['days'] = JSON.parse(JSON.stringify(clampFixture.find(w => (w.block_number ?? 1) > 1)!.days)); enforceLoadCoherence(c); return c[0].exercises[2].suggested_load_kg })()
 check('fixture: the coherence pass would lower that curl on its own', (curlWould ?? 45) < 45, curlWould)
-check('...and the clamp never moves the OTHER lifts (only this lift\'s result is taken)', inclineRows.every(r => r.flat.suggested_load_kg === 50 && r.curl.suggested_load_kg === 45), inclineRows.slice(0, 2).map(r => [r.flat.suggested_load_kg, r.curl.suggested_load_kg]))
+check('...and another lift the clamps LOWER on a repriced day comes down too, with its hold (item 3); the flat press is not moved', inclineRows.every(r => r.flat.suggested_load_kg === 50 && r.curl.suggested_load_kg === curlWould && r.curl.load_hold === 'coherence'), inclineRows.slice(0, 2).map(r => [r.flat.suggested_load_kg, r.curl.suggested_load_kg, r.curl.load_hold]))
+// THE RULING'S OWN CASE (item 3): the ramp proved the main lift LIGHTER, and a one-sided press held at 0.65 of it comes down
+// with it, with a hold. A raised main lift never drags another lift UP.
+const pairFixture = (mainKg: number, oneArmKg: number) => m.map(w => (w.block_number ?? 1) < 2 ? w : { ...w, days: w.days.map((d, i) => i !== 0 ? d : { ...d, exercises: [
+  { ...lift, name: 'Barbell Bench Press', suggested_load_kg: mainKg, suggested_load: `~${mainKg}kg`, load_hold: undefined, load_from_log: undefined, weight_set_by_user: undefined, block_hold_note: undefined, calibration_ramp: undefined },
+  { ...lift, name: 'Single-Arm Dumbbell Bench Press', suggested_load_kg: oneArmKg, suggested_load: `~${oneArmKg}kg`, load_hold: undefined, load_from_log: undefined, weight_set_by_user: undefined, calibration_ramp: undefined },
+] }) })
+const lowered = priceLaterBlocksFromMax(pairFixture(80, 40), p, 'Barbell Bench Press', { maxKg: 60, ceilingKg: 60 }, 1, lifterContextOf(p))
+const lowRows = lowered.filter(w => (w.block_number ?? 1) > 1 && !w.is_deload).map(w => ({ main: w.days[0].exercises[0], arm: w.days[0].exercises[1] }))
+check('a ramp that LOWERS the main lift brings the one-sided press held against it down too (never above 0.65 of it), with a hold (item 3)',
+  lowRows.length > 0 && lowRows.every(r => (r.main.suggested_load_kg ?? 0) < 80 && (r.arm.suggested_load_kg ?? 99) <= Math.ceil((r.main.suggested_load_kg ?? 0) * 0.65 + 2.5) && (r.arm.suggested_load_kg ?? 99) < 40 && !!r.arm.load_hold),
+  lowRows.slice(0, 3).map(r => [r.main.suggested_load_kg, r.arm.suggested_load_kg, r.arm.load_hold]))
+const raised = priceLaterBlocksFromMax(pairFixture(40, 20), p, 'Barbell Bench Press', { maxKg: 200, ceilingKg: 200 }, 1, lifterContextOf(p))
+const raisedRows = raised.filter(w => (w.block_number ?? 1) > 1 && !w.is_deload).map(w => w.days[0].exercises)
+check('...and a ramp that RAISES the main lift never drags another lift up: every other row at or under its own number',
+  raisedRows.length > 0 && raisedRows.some(r => (r[0].suggested_load_kg ?? 0) > 40) && raisedRows.every(r => r[1].suggested_load_kg === 20 && r[1].load_hold === undefined), raisedRows.slice(0, 2).map(r => [r[0].suggested_load_kg, r[1].suggested_load_kg]))
 // M5: never over his own weight, a weight written from what he lifted, or a block-review hold.
 const marked = (mark: Partial<Exercise>) => m.map(w => (w.block_number ?? 1) < 2 ? w : { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => e.name === lift.name ? { ...e, ...mark } : e) })) })
 for (const [label, mark] of [['his own weight for the week', { weight_set_by_user: true }], ['a weight written from what he lifted (or a lowering)', { load_from_log: true }], ['a block-review hold', { block_hold_note: 'held' }]] as [string, Partial<Exercise>][]) {
@@ -447,11 +469,11 @@ const laterBefore = laterOf(m)
 for (const [label, prof, facts] of [
   ['pregnant', { ...p, health_conditions: ['pregnancy'], gender: 'female' }, DAY],
   ['a joint the lift loads flagged (a temporary ease-off laid over)', constraintProfile(p, { temporaryInjuries: ['knees', 'shoulders', 'lower_back', 'elbows', 'wrists', 'hips'], temporaryEquipment: null }), DAY],
-  ['a break (layoff-eased)', p, { layoffEases: true }],
+  ['a break (layoff-eased)', p, { liftEased: () => true, adaptationsKnown: true }],
   ['the profile\'s injuries not read', { ...p, injuries: null }, DAY],
   ['aged 66', { ...p, age: 66 }, DAY],
   ['age not known', { ...p, age: null }, DAY],
-] as [string, Record<string, unknown>, { layoffEases: boolean | null }][]) {
+] as [string, Record<string, unknown>, RampFinishFacts][]) {
   check(`§5 the later blocks are not priced from the ramp: ${label}`, laterOf(planCalibrationAnchors(m, prof as unknown as UserProfile, week1.week_number, day1.day, log, facts).next) === laterBefore)
 }
 const tickLog = [set(lift.name, liftKg, Number((lift.reps ?? '8').match(/\d+$/)?.[0] ?? 8), null, 1), set(lift.name, liftKg, Number((lift.reps ?? '8').match(/\d+$/)?.[0] ?? 8), null, 2)]
@@ -485,9 +507,9 @@ check('and the blocks after it follow the new max', nextBlocks.some(({ w, ex }) 
 const blockLower = [set(bl.name, (bl.suggested_load_kg ?? 40) * 0.6, 4, 10, 1)]
 const same = (r: { next: MesocycleWeek[]; applied: unknown[] }) => r.applied.length === 0 && JSON.stringify(r.next.map(w => w.days.map(d => d.exercises.map(e => e.suggested_load_kg)))) === JSON.stringify(m.map(w => w.days.map(d => d.exercises.map(e => e.suggested_load_kg))))
 check('fixture: a Hard, short set at the block start LOWERS the block when the ramp held', planCalibrationAnchors(m, p, start2.week_number, day2.day, blockLower, DAY).applied.some(a => a.lowered))
-const excluded: [string, UserProfile, { layoffEases: boolean | null }][] = [
-  ['a layoff-eased session (first back after a break)', p, { layoffEases: true }],
-  ['the break not known (the read failed)', p, { layoffEases: null }],
+const excluded: [string, UserProfile, RampFinishFacts][] = [
+  ['a layoff-eased session (first back after a break)', p, { liftEased: () => true, adaptationsKnown: true }],
+  ['the break not known (the read failed)', p, { liftEased: () => null, adaptationsKnown: true }],
   ['pregnant since', { ...p, health_conditions: ['pregnancy'], gender: 'female' } as unknown as UserProfile, DAY],
   ['a joint flagged since (the card\'s profile, an ease-off laid over)', constraintProfile(p, { temporaryInjuries: ['knees', 'shoulders', 'lower_back', 'elbows', 'wrists', 'hips'], temporaryEquipment: null }) as UserProfile, DAY],
   ['an injuries list not read', { ...p, injuries: null } as unknown as UserProfile, DAY],
@@ -497,17 +519,110 @@ for (const [label, prof, facts] of excluded) {
   check(`no block re-anchor, up or down, when the ramp did not hold: ${label}`, same(planCalibrationAnchors(m, prof, start2.week_number, day2.day, blockLog, facts)) && same(planCalibrationAnchors(m, prof, start2.week_number, day2.day, blockLower, facts)))
 }
 check('...and with no facts given at all (another logging road), not known: nothing', same(planCalibrationAnchors(m, p, start2.week_number, day2.day, blockLog)))
-const testLayoff = planCalibrationAnchors(m, p, week1.week_number, day1.day, log, { layoffEases: true }).next
+const testLayoff = planCalibrationAnchors(m, p, week1.week_number, day1.day, log, { liftEased: () => true, adaptationsKnown: true }).next
 check('a testing-week ramp that did not hold (a break) prices no later block from its sets (M1)', later(testLayoff, lift.name).every(({ w, ex }) => ex.every(e => e.suggested_load_kg === m.find(x => x.week_number === w.week_number)!.days.flatMap(d => d.exercises).find(x => x.name === lift.name)?.suggested_load_kg)))
-check('...while the testing week\'s own week-2 anchor still reads its sets (that rule is the testing week\'s, not the ramp\'s)', planCalibrationAnchors(m, p, week1.week_number, day1.day, log, { layoffEases: true }).applied.length > 0)
+check('...while the testing week\'s own week-2 anchor still reads its sets (that rule is the testing week\'s, not the ramp\'s)', planCalibrationAnchors(m, p, week1.week_number, day1.day, log, { liftEased: () => true, adaptationsKnown: true }).applied.length > 0)
 const appSrc = readFileSync('src/App.tsx', 'utf8')
 const finish = appSrc.slice(appSrc.indexOf('const handleCalibrationSessionFinished'), appSrc.indexOf('const handleCalibrationSessionFinished') + 1200)
-check('source: Finish anchors with the card\'s profile (poolProfile) and the card\'s layoff reading (M1)', /profile: poolProfile \?\? profile,/.test(finish) && /layoffEases,/.test(finish))
-const panelSrc = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8')
-check('source: the card hands Finish and the summary preview the SAME layoff reading it eased the card with', /onCalibrationSessionFinished\?\.\(\{ date: today, dayName: workout\.day, layoffEases: easesWeights\(layoff\) \}\)/.test(panelSrc) && /planCalibrationAnchors\(mesocycle, profile, liveWeek, workout\.day, [^\n]*\{ layoffEases: easesWeights\(layoff\) \}\)/.test(panelSrc))
+check('source: Finish anchors with the card\'s profile (poolProfile) and the card\'s own per-lift reading (M1, items 1-2)', /profile: poolProfile \?\? profile,/.test(finish) && /\n\s*day,\n/.test(finish))
+const panelSrc = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\/.*$/gm, '')
+check('source: the card hands Finish and the summary preview the SAME facts it drew the rows with (rampToday)', /onCalibrationSessionFinished\?\.\(\{ date: today, dayName: workout\.day, day: \{ liftEased: rampToday\.liftEased, adaptationsKnown \} \}\)/.test(panelSrc) && /planCalibrationAnchors\(mesocycle, profile, liveWeek, workout\.day, [^\n]*\{ liftEased: rampToday\.liftEased, adaptationsKnown \}\)/.test(panelSrc))
 const offerSrc = readFileSync('src/lib/beat-target-offer.ts', 'utf8').replace(/\/\/.*$/gm, '')
 const loop = offerSrc.slice(offerSrc.indexOf('if (!isMainLiftSlot(ex)) continue'), offerSrc.indexOf('const plannedKg = ex.suggested_load_kg'))
-check('source: the block-start offer skips a block-ramp slot only where the ramp HOLDS today (his 12 Dec ruling; H2; DB-bound, so read, not run)', /if \(ex\.calibration_ramp === 'block' && rampHolds\(ex\)\) continue/.test(loop) && /rampHoldsToday\(ex, \{ isDeload: false, layoffEases, profile: pool \}\)/.test(offerSrc) && /if \(adaptations == null \|\| last == null\) return \(\) => false/.test(offerSrc))
+check('source: the block-start offer skips a block-ramp slot only where the ramp HOLDS today (his 12 Dec ruling; H2; DB-bound, so read, not run)', /if \(ex\.calibration_ramp === 'block' && rampHolds\(ex\)\) continue/.test(loop) && /rampHoldsToday\(ex, \{ isDeload: false, liftEased: name => eased\.get\(name\) \?\? null, profile: pool \}\)/.test(offerSrc) && /if \(adaptations == null \|\| last == null\) return \(\) => false/.test(offerSrc))
+
+// ---------------------------------------------------------------------------
+console.log('\n7. The lead\'s re-review of f88f3f0: one per-lift fact, not known is not "none", the clamps, the holds, the level')
+// ITEM 1: a lift away on its own. The card's own weights say, per ramp slot, whether it eases THIS lift today.
+const rampDay = start2.days.find(d => d.exercises.some(e => e.calibration_ramp === 'block'))!
+const rampLift = rampDay.exercises.find(e => e.calibration_ramp === 'block')!
+const blockStartDate = (() => { const d = new Date('2026-09-07T12:00:00Z'); d.setUTCDate(d.getUTCDate() + (start2.week_number - 1) * 7); return d.toISOString().slice(0, 10) })()
+const daysBefore = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10) }
+const cardFor = async (liftGapDays: number, wholeLast: number | null) => {
+  const lastDate = daysBefore(blockStartDate, liftGapDays)
+  const reads: CardWeightsReads = {
+    lastSessionSets: (async (_pid: string, id: string, before: string) => id === (rampLift.id ?? getExerciseId(rampLift.name)) && before > lastDate
+      ? [{ ...set(rampLift.name, rampLift.suggested_load_kg ?? 60, 8, 7, 1), date: lastDate } as ExerciseSetLog] : []) as unknown as CardWeightsReads['lastSessionSets'],
+    recommendation: (async (_pid: string, name: string) => name === rampLift.name
+      ? { weightKg: rampLift.suggested_load_kg ?? 60, lastWeightKg: rampLift.suggested_load_kg ?? 60, didProgress: false, note: 'held', lastDate } : null) as unknown as CardWeightsReads['recommendation'],
+  }
+  const whole = wholeLast == null ? NO_LAYOFF : layoffStatus(daysBefore(blockStartDate, wholeLast), blockStartDate)
+  return todaysCardWeights({ profileId: 'p1', today: blockStartDate, liveWeek: start2.week_number, workout: { ...rampDay, exercises: [rampLift] }, liveWeekPlan: start2.days, mesocycle: m, planCreatedAt: '2026-09-07T08:00:00.000Z', currentWeek: start2, profile: p, layoff: whole }, reads)
+}
+const away35 = await cardFor(35, 2)
+const away12 = await cardFor(12, 2)
+const wholeBreak = await cardFor(35, 35)
+check('item 1: the card says a ramp lift away 35 days (other training went on) is EASED today, from its own gap', away35.rampEased[rampLift.name] === true, away35.rampEased)
+check('...and the 10-20 day hold band (factor 1) is not easing: the ramp still holds', away12.rampEased[rampLift.name] === false, away12.rampEased)
+check('...and the whole break eases it too', wholeBreak.rampEased[rampLift.name] === true)
+const testingCard = async (whole: typeof NO_LAYOFF) => todaysCardWeights({ profileId: 'p1', today: '2026-09-07', liveWeek: week1.week_number, workout: { ...day1, exercises: [lift] }, liveWeekPlan: week1.days, mesocycle: m, planCreatedAt: '2026-09-07T08:00:00.000Z', currentWeek: week1, profile: p, layoff: whole },
+  { lastSessionSets: (async () => []) as unknown as CardWeightsReads['lastSessionSets'], recommendation: (async () => null) as unknown as CardWeightsReads['recommendation'] })
+check('...and in the testing week (no history read) the whole break alone answers: eased after a break, not otherwise',
+  (await testingCard({ band: 'ease80', daysAway: 50, factor: 0.8 })).rampEased[lift.name] === true && (await testingCard(NO_LAYOFF)).rampEased[lift.name] === false)
+check('...only ramp slots are answered for (a slot not answered is not known)', Object.keys(away35.rampEased).every(n => n === rampLift.name))
+const rowOf = (w: typeof away35, known = true) => liveRowExercise(rampLift, { progressedLoads: w.loads, progressedAddedLoads: {}, layoff: NO_LAYOFF, profile: p, notes: w.notes, ramp: rampTodayOf(w.rampEased, known, p, true) }).rowEx
+check('item 1: on the card, a ramp lift eased by its OWN gap stands down; one in the hold band keeps its ramp', rowOf(away35).calibration_ramp == null && rowOf(away12).calibration_ramp === 'block', [rowOf(away35).calibration_ramp, rowOf(away12).calibration_ramp])
+const ownGap: RampFinishFacts = { liftEased: name => name === bl.name ? true : false, adaptationsKnown: true }
+const otherGap: RampFinishFacts = { liftEased: name => name === bl.name ? false : true, adaptationsKnown: true }
+check('item 1: at Finish, the ramp lift eased by its own gap re-anchors nothing, up or down (the scenario: back at block 2 eased to 0.9)', same(planCalibrationAnchors(m, p, start2.week_number, day2.day, blockLog, ownGap)) && same(planCalibrationAnchors(m, p, start2.week_number, day2.day, blockLower, ownGap)))
+check('...and the fact is PER LIFT: another lift\'s gap does not stand this ramp down', planCalibrationAnchors(m, p, start2.week_number, day2.day, blockLog, otherGap).applied.some(a => a.exerciseName === bl.name))
+check('...and a testing-week ramp eased by its own gap prices no later block', laterOf(planCalibrationAnchors(m, p, week1.week_number, day1.day, log, { liftEased: n => n === lift.name ? true : false, adaptationsKnown: true }).next) === laterBefore)
+// ITEM 2: not known is not "none", on the card, at Finish and in the preview.
+const t = rampTodayOf({ [bl.name]: false }, true, p, true)
+check('item 2: the per-lift answer is the card\'s once both reads landed', t.liftEased(bl.name) === false && t.profile === p)
+check('...the break read not landed: not known', rampTodayOf({ [bl.name]: false }, false, p, true).liftEased(bl.name) === null)
+check('...the card\'s weights not landed, or a slot it did not answer for: not known', rampTodayOf(null, true, p, true).liftEased(bl.name) === null && t.liftEased('Some Other Lift') === null)
+check('...the ease-off read not landed: the profile is not known (null)', rampTodayOf({ [bl.name]: false }, true, p, false).profile === null)
+const ramped = { ...benchW1 }
+check('item 2: on the card, not known stands the ramp down at the testing week\'s discount (every road to not known)',
+  [rampTodayOf(null, true, p, true), rampTodayOf({ [ramped.name]: false }, false, p, true), rampTodayOf({ [ramped.name]: false }, true, p, false), RAMP_NOT_KNOWN_TODAY].every(r => { const d = withRampStoodDown(ramped, r, p); return d.calibration_ramp == null && d.suggested_load_kg === kgAt(testingWeekFactor(p)) })
+  && withRampStoodDown(ramped, undefined, p).calibration_ramp == null && withRampStoodDown(ramped, rampTodayOf({ [ramped.name]: false }, true, p, true), p) === ramped)
+check('item 2: at Finish and in the preview, the ease-off read not landed re-anchors no block and prices no later block',
+  same(planCalibrationAnchors(m, p, start2.week_number, day2.day, blockLog, { liftEased: () => false, adaptationsKnown: false }))
+  && laterOf(planCalibrationAnchors(m, p, week1.week_number, day1.day, log, { liftEased: () => false, adaptationsKnown: false }).next) === laterBefore)
+check('...and the ramp holds only with both known (the fixture is not vacuous)', rampHoldsToday(bl, { isDeload: false, liftEased: () => false, profile: p }) && !rampHoldsToday(bl, { isDeload: false, liftEased: () => false, profile: null }))
+const panelRaw = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\/.*$/gm, '')
+check('source: the card\'s break read is KNOWN only when it lands (a failure leaves it not known), and the card\'s weights carry rampEased',
+  /\.then\(last => \{ if \(!cancelled\) \{ setLayoff\(layoffStatus\(last, today\)\); setLayoffKnown\(true\) \} \}\)\s*\n\s*\.catch\(\(\) => \{ if \(!cancelled\) setLayoff\(NO_LAYOFF\) \}\)/.test(panelRaw)
+  && /setCardRampEased\(w\.rampEased\)/.test(panelRaw) && /rampTodayOf\(cardRampEased, layoffKnown, profile, adaptationsKnown\)/.test(panelRaw)
+  && (panelRaw.match(/notes: progressionNotes, ramp: rampToday \}/g) ?? []).length >= 5)
+const appRaw = readFileSync('src/App.tsx', 'utf8').replace(/\/\/.*$/gm, '')
+check('source: App\'s ease-off list is KNOWN only after a read that did not fail (the edit context\'s own flag, or the checked read)',
+  /setAdaptationsKnown\(context\.adaptationsRead\)/.test(appRaw) && /if \(r\.failed\) \{ setAdaptationsKnown\(false\); return \}/.test(appRaw) && /adaptationsKnown=\{adaptationsKnown\}/.test(appRaw)
+  && /adaptationsRead = !active\.failed/.test(readFileSync('src/lib/plan-edit-context.ts', 'utf8')))
+const offerRaw = readFileSync('src/lib/beat-target-offer.ts', 'utf8').replace(/\/\/.*$/gm, '')
+check('source (item 1, the offer; DB-bound): each block ramp\'s easing is ITS OWN gap from history, and a read that fails is not known',
+  /eased\.set\(ex\.name, easesWeights\(liftLayoff\(whole, slot, today\)\)\)/.test(offerRaw) && /if \(own == null\) \{ eased\.set\(ex\.name, null\); return \}/.test(offerRaw)
+  && /getLastSessionSets\(profileId, ex\.id \?\? getExerciseId\(ex\.name\), today, \{ throwOnFail: true \}\)/.test(offerRaw) && /mainSlotLastDate\(/.test(offerRaw))
+// ITEM 6: the sweep on open sees what Finish sees.
+const sweepSrc = appRaw.slice(appRaw.indexOf('sweepCalibrationWeek({') - 400, appRaw.indexOf('sweepCalibrationWeek({') + 300)
+check('item 6: the sweep on open waits for the ease-off read and runs on the card\'s profile (poolProfile)', /!adaptationsKnown\) return/.test(sweepSrc) && /profile: poolProfile \?\? profile,/.test(sweepSrc))
+// ITEM 4: a table-ceiling clamp on the forced path records its hold.
+const db = getExerciseEntry('Dumbbell Bench Press')!
+const dbCeiling = getLoadingCeilingKg(db, categorize(db))
+const forcedOver = prescribeLoad(db, p, { forceStartingWeightKg: dbCeiling * 3, repRangeLabel: '8-10', sets: 3 })
+check('item 4: a forced price over the implement\'s realistic ceiling is clamped AND records why ("implement")', forcedOver.starting_weight_kg === dbCeiling && forcedOver.hold === 'implement', [forcedOver.starting_weight_kg, dbCeiling, forcedOver.hold])
+check('...under it, no hold; his own stated limit keeps its own reason', prescribeLoad(db, p, { forceStartingWeightKg: dbCeiling * 0.5, repRangeLabel: '8-10', sets: 3 }).hold === null
+  && prescribeLoad(db, { ...p, max_dumbbell_kg: 12 } as UserProfile, { forceStartingWeightKg: dbCeiling * 3, repRangeLabel: '8-10', sets: 3 }).hold === 'stated_limit')
+const strong = { ...p, weight_kg: 150, height_cm: 190, age: 30, training_experience: 'advanced' } as UserProfile
+const estOver = prescribeLoad(db, strong, { repRangeLabel: '3-5', targetRpeLabel: 'RPE 9', sets: 3 })
+check('...and the ESTIMATE path is unchanged (the ruling is the forced path): clamped at the ceiling with no new hold', estOver.starting_weight_kg === dbCeiling && estOver.hold === null, [estOver.starting_weight_kg, estOver.hold])
+// ITEM 5: the testing week's factor reads the level as known or not.
+check('item 5: the testing week\'s factor normalises the case ("Intermediate", " novice ")', testingWeekFactor({ training_experience: 'Intermediate' as never, age: 34 }) === 0.85 && testingWeekFactor({ training_experience: ' novice ' as never, age: 34 }) === 0.70)
+check('...and a level not known ("", "expert", absent) takes the smallest factor, never NaN', [''] .concat(['expert', 'INTERMEDIATEish']).every(l => testingWeekFactor({ training_experience: l as never, age: 34 }) === 0.55) && testingWeekFactor({ age: 34 } as never) === 0.55)
+const misCased = prescribeLoad(bench, { ...p, training_experience: 'Intermediate' } as unknown as UserProfile, { isCalibrationWeek: true, repRangeLabel: '8-10', sets: 3, targetRpeLabel: 'RPE 7' }).starting_weight_kg
+const knownCase = prescribeLoad(bench, p, { isCalibrationWeek: true, repRangeLabel: '8-10', sets: 3, targetRpeLabel: 'RPE 7' }).starting_weight_kg
+check('...so a mis-cased level prices a FINITE, discounted testing-week weight', typeof misCased === 'number' && Number.isFinite(misCased) && misCased > 0 && misCased <= (prescribeLoad(bench, p, { repRangeLabel: '8-10', sets: 3, targetRpeLabel: 'RPE 7' }).starting_weight_kg ?? 0), [misCased, knownCase])
+const noLevel = prescribeLoad(bench, { ...p, training_experience: 'expert' } as unknown as UserProfile, { isCalibrationWeek: true, repRangeLabel: '8-10', sets: 3, targetRpeLabel: 'RPE 7' }).starting_weight_kg
+const asBeginner = prescribeLoad(bench, { ...p, training_experience: 'beginner' } as UserProfile, { isCalibrationWeek: true, repRangeLabel: '8-10', sets: 3, targetRpeLabel: 'RPE 7' }).starting_weight_kg
+check('...and a string that is no level at all prices a finite weight, as a beginner (the lightest row of every table)', typeof noLevel === 'number' && Number.isFinite(noLevel) && noLevel === asBeginner, [noLevel, asBeginner])
+check('...one reader for the level (lifter-context re-exports the leaf)', knownTrainingLevel(' Advanced ') === 'advanced' && knownTrainingLevel('pro') === null)
+// ITEM 7: any other day draws stood down.
+check('item 7: another day\'s facts are NOT KNOWN on both halves (no easing answer, no profile)', RAMP_NOT_KNOWN_TODAY.liftEased(lift.name) === null && RAMP_NOT_KNOWN_TODAY.profile === null)
+check('item 7: another day (RAMP_NOT_KNOWN_TODAY) draws a ramp stood down', withRampStoodDown(benchW1, RAMP_NOT_KNOWN_TODAY, p).calibration_ramp == null)
+const hookSrc = readFileSync('src/hooks/useTodaysCardRows.ts', 'utf8').replace(/\/\/.*$/gm, '')
+check('source: the program\'s today row is the card\'s on the card\'s facts, and is always handed over once read (never stood down twice)',
+  /rampTodayOf\(weights\.rampEased, layoffKnown, profile, adaptationsKnown\)/.test(hookSrc) && /return \{ \.\.\.workout, exercises \}/.test(hookSrc) && !/every\(\(ex, i\) => ex === workout\.exercises\[i\]\)/.test(hookSrc))
 
 console.log(`\n${ran - failures}/${ran} checks passed`)
 if (failures > 0) process.exit(1)

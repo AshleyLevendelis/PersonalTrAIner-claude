@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------------------
 
 import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, resumeAfterDeloadFor, perSessionCap, catchUpBarred, progressionShape, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanWeekContext } from './progression-engine'
-import { lifterContextOf, knownTrainingLevel } from './lifter-context'
+import { lifterContextOf } from './lifter-context'
 import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
 import { testingWeekFactor, SMALLEST_TESTING_WEEK_FACTOR, isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad, loadingMode, roundToPlate, DELOAD_LOAD_FRACTION } from './load-prescription'
@@ -22,7 +22,7 @@ import { lateInPregnancy, isPregnant, PREGNANCY_HOLD_NOTE, pregnancyHoldAfterDel
 import { prescribedRepsHigh } from './set-plausibility'
 import { getExerciseEntry, getExerciseId, isIndicatedFor, type ExerciseEntry } from './exercise-db'
 import { getLastSessionSets } from './set-log-store'
-import { rampHoldsToday } from './ramp-today'
+import { rampHoldsToday, rampTodayOf, type RampToday } from './ramp-today'
 import { rampSchemeFor } from './warmup'
 import type { TrainingExperience } from './types'
 import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile, WorkoutDay } from './types'
@@ -57,6 +57,13 @@ export interface CardWeights {
   added: Record<string, number>
   /** The line under the row: why that number. */
   notes: Record<string, CardNote>
+  /**
+   * PER CALIBRATION-RAMP SLOT, WHETHER THE CARD EASES THIS LIFT TODAY (the lead's re-review of f88f3f0, item 1): the
+   * whole break, or the lift's own gap (liftLayoff, the same `lay` the row's weight is eased by), factor < 1. A ramp the
+   * card eases is not a test: it stands down on the card, at Finish, in the preview and the offer (ramp-today.ts). The
+   * 10-20 day hold band (factor 1) does not. A slot missing here is NOT KNOWN (rampEasedOf): the ramp stands down.
+   */
+  rampEased: Record<string, boolean>
 }
 
 export interface CardWeightsInput {
@@ -72,7 +79,7 @@ export interface CardWeightsInput {
   layoff: LayoffStatus
 }
 
-const NONE: CardWeights = { loads: {}, added: {}, notes: {} }
+const NONE: CardWeights = { loads: {}, added: {}, notes: {}, rampEased: {} }
 
 function parseRepsLow(reps: string): number {
   const rangeMatch = reps.match(/^(\d+)\s*-\s*(\d+)$/)
@@ -106,7 +113,10 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
   // WEEK 1 IS READ ONLY WHEN IT IS NOT A TESTING WEEK (4 Dec 2026, F8): a plan that skipped the testing week (he gave
   // his lifts) prices week 1's other lifts from the table, and their first session must open as a search too.
   if (!profileId || !workout || workout.exercises.length === 0) return NONE
-  if (liveWeek <= 1 && (!currentWeek || currentWeek.isCalibrationWeek)) return NONE
+  // THE WHOLE BREAK, for every ramp slot (item 1): a lift's own gap below can only add to it.
+  const rampEased: Record<string, boolean> = {}
+  for (const ex of workout.exercises) if (ex.calibration_ramp) rampEased[ex.name] = easesWeights(layoff)
+  if (liveWeek <= 1 && (!currentWeek || currentWeek.isCalibrationWeek)) return { ...NONE, rampEased }
   // THE FIRST SESSION AFTER A DELOAD STARTS FROM WHAT HE LIFTED (the lead, 4 Dec 2026, the simulator's F2: 1,086 of
   // 3,000). A deload logs its own (fewer) sets, today's block prescribes more, so the "a whole session" rule found no
   // complete session and returned nothing: the card fell to the plan's untested estimate, +30-50% with no word (a
@@ -282,6 +292,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         nextLoads[name] = r.kg
         // A stale-eased related price is a lift coming back: it carries the flag that holds today's nudge (S4).
         nextNotes[name] = { note: r.note, didProgress: false, related: r.fromName, staleEased: r.staleEased }
+        if (name in rampEased && r.staleEased) rampEased[name] = true
         continue
       }
       // Kept in separate maps on purpose: one is the weight of the bar,
@@ -311,6 +322,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       // (liftedHoldAnchorKg below is this same reading for a lift priced OFF the card: a swap, ban, rebuild or addition.)
       // A PLANNED ROTATION TO ITS CLOSE VARIATION IS NOT A BREAK (F1): the gap is the main slot's, not the lift's own.
       const lay = liftLayoff(layoff, await mainSlotLastDate((id, before) => reads.lastSessionSets(profileId, id, before), name, load.lastDate, today), today)
+      if (name in rampEased) rampEased[name] = easesWeights(lay)
       if (lay.band !== 'none' && !currentWeek?.is_deload) {
         const say = (from: number, to: number) => lay.perLift ? staleLiftNote(lay.daysAway, from, to, false) : layoffLiftNote(lay, from, to, false)
         // A BREAK STRAIGHT AFTER A DELOAD EASES FROM WHAT WAS LIFTED BEFORE IT (CSCS, the same review): the deload's
@@ -340,7 +352,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     // A FIRST EXPOSURE OR A RELATED LIFT'S PRICE HAS NO "LAST TIME" (the lead's review H2): it is held at the plan's own
     // printed number, which from 28 weeks never rises either.
     if (lateInPregnancy(profile, today)) holdForLatePregnancy(results, workout.exercises, nextLoads, nextNotes, holdAnchors)
-  return { loads: nextLoads, added: nextAdded, notes: nextNotes }
+  return { loads: nextLoads, added: nextAdded, notes: nextNotes, rampEased }
 }
 
 /**
@@ -716,12 +728,17 @@ const CHAT_CARD_WEIGHTS_BUDGET_MS = RELATED_PRICE_BUDGET_MS + 1000
  * makes (todaysCardWeights, then liveRowExercise with the offers he took), each turn. Null when they are not read within
  * the budget or the read fails: the coach is then given no planned weight at all.
  */
-export async function todaysCardRows(input: CardWeightsInput, opts: { budgetMs?: number; reads?: CardWeightsReads } = {}): Promise<Exercise[] | null> {
+export async function todaysCardRows(
+  input: CardWeightsInput,
+  /** `known`: whether the break and ease-off reads behind `layoff` and `profile` landed (item 2); absent is not known. */
+  opts: { budgetMs?: number; reads?: CardWeightsReads; known?: { layoff: boolean; adaptations: boolean } } = {},
+): Promise<Exercise[] | null> {
   const workout = input.workout
   if (!workout || !input.profileId) return null
   const taken = readTakenOffers(input.profileId, input.today)
   const work = todaysCardWeights(input, opts.reads ?? REAL_READS)
-    .then(w => workout.exercises.map(ex => liveRowExercise(ex, { progressedLoads: w.loads, progressedAddedLoads: { ...w.added, ...taken }, layoff: input.layoff, profile: input.profile ?? undefined, notes: w.notes }).rowEx))
+    .then(w => workout.exercises.map(ex => liveRowExercise(ex, { progressedLoads: w.loads, progressedAddedLoads: { ...w.added, ...taken }, layoff: input.layoff, profile: input.profile ?? undefined, notes: w.notes,
+      ramp: rampTodayOf(w.rampEased, !!opts.known?.layoff, input.profile, !!opts.known?.adaptations) }).rowEx))
     .catch(() => null)
   let timer: ReturnType<typeof setTimeout> | undefined
   const budget = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), opts.budgetMs ?? CHAT_CARD_WEIGHTS_BUDGET_MS) })
@@ -735,9 +752,13 @@ export async function todaysCardRows(input: CardWeightsInput, opts: { budgetMs?:
  */
 export function liveRowExercise(
   ex: Exercise,
-  { progressedLoads, progressedAddedLoads, layoff, profile, notes }: { progressedLoads: Record<string, number>; progressedAddedLoads: Record<string, number>; layoff: LayoffStatus; profile?: UserProfile; notes?: Record<string, CardNote> },
+  { progressedLoads, progressedAddedLoads, layoff, profile, notes, ramp }: {
+    progressedLoads: Record<string, number>; progressedAddedLoads: Record<string, number>; layoff: LayoffStatus; profile?: UserProfile; notes?: Record<string, CardNote>
+    /** What is known of today's ramps (ramp-today.ts rampTodayOf, items 1-2). Absent: NOT KNOWN, a ramp stands down. */
+    ramp?: RampToday
+  },
 ): { rowEx: Exercise; printedEasedFrom: number | null; progressedLoad: number | undefined } {
-  ex = withRampStoodDown(ex, layoff, profile)
+  ex = withRampStoodDown(ex, ramp, profile)
   // The progressed added weight REPLACES the plan's figure on the row, so a
   // trainee who hit their reps last week actually sees +17.5kg rather than
   // the plan's +15kg with a note about it. Substituted here, on a copy,
@@ -780,16 +801,18 @@ export function liveRowExercise(
 
 /**
  * THE CALIBRATION RAMP STANDS DOWN ON THE DAY WHEN AN EXCLUSION HOLDS TODAY THAT GENERATION COULD NOT SEE (calibration-
- * ramp.ts, the lead's hard list): the first session back after a break, a joint flagged since (a temporary ease-off is
+ * ramp.ts, the lead's hard list): the first session back after a break or after THIS lift's own gap (item 1), a read
+ * of either not landed (item 2), a joint flagged since (a temporary ease-off is
  * laid over the profile the card is given), pregnancy ticked since (any stage), a beginner or a level not known, or a profile not read.
  * The row goes back to the testing week as it was: the usual build-up, the find-your-weight cue, and on the plan's first
  * ramp the testing week's discount on the weight. A known lift is generation's (it skips the testing week).
  */
-export function withRampStoodDown(ex: Exercise, layoff: LayoffStatus, profile: UserProfile | undefined): Exercise {
+export function withRampStoodDown(ex: Exercise, ramp: RampToday | null | undefined, profile: UserProfile | undefined): Exercise {
   if (!ex.calibration_ramp) return ex
   const entry = getExerciseEntry(ex.name)
   // ONE ANSWER (ramp-today.ts, H2/M1): the Finish anchor and the block-start offer ask the same question of the same facts.
-  if (rampHoldsToday(ex, { isDeload: false, layoffEases: easesWeights(layoff), profile })) return ex
+  // Not known (no facts, a read not landed, a slot the card did not answer for) stands down (items 1-2).
+  if (ramp && rampHoldsToday(ex, { isDeload: false, ...ramp })) return ex
   const experience = (profile?.training_experience || 'beginner') as TrainingExperience
   const sets = rampSchemeFor(ex.reps, experience, false).map((r, k) => ({ set_number: k + 1, load_percent: r.load_percent, reps: r.reps, note: `${r.load_percent}% of today's working weight` }))
   const plain: Exercise = { ...ex, calibration_ramp: undefined, ramp_up: ex.ramp_up && sets.length ? { ...ex.ramp_up, sets } : undefined }
@@ -803,9 +826,8 @@ export function withRampStoodDown(ex: Exercise, layoff: LayoffStatus, profile: U
  *  week prints with, so the card and the program agree), or the smallest (a beginner's) when the profile or the level is
  *  not known (H3, M6). */
 function standDownFactor(profile: UserProfile | undefined): number {
-  const level = knownTrainingLevel(profile?.training_experience)
-  if (!profile || !level) return SMALLEST_TESTING_WEEK_FACTOR
-  return testingWeekFactor({ ...profile, training_experience: level })
+  // testingWeekFactor reads a level not known as the smallest factor itself (item 5): one rule, never a second copy.
+  return profile ? testingWeekFactor(profile) : SMALLEST_TESTING_WEEK_FACTOR
 }
 
 /**

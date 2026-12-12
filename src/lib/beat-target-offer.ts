@@ -59,8 +59,9 @@ import {
 import { rampHoldsToday } from './ramp-today'
 import { getActiveAdaptations } from './plan-adaptations-store'
 import { constraintProfile, effectiveConstraints } from './effective-constraints'
-import { getLastWorkingSessionDate } from './set-log-store'
-import { layoffStatus, easesWeights } from './layoff'
+import { getLastWorkingSessionDate, getLastSessionSets } from './set-log-store'
+import { layoffStatus, easesWeights, liftLayoff } from './layoff'
+import { mainSlotLastDate } from './todays-card-weights'
 
 /** What the offer would change, and everything confirm needs to apply it without re-reading history. */
 export interface BeatTargetPayload {
@@ -181,10 +182,13 @@ export interface CheckBeatTargetParams {
 
 /**
  * Whether each block-start ramp holds TODAY, asked as the card asks it (the lead's review of 3d32785, H2): the profile
- * with any running ease-off laid over, and whether the layoff rules ease today. Either read failing is not known, and a
- * ramp that is not known to hold does not take the offer's place (the offer only ever asks: the safe side).
+ * with any running ease-off laid over, and whether the layoff rules ease THIS lift today (the lead's re-review of f88f3f0,
+ * item 1): the whole break or the lift's own gap, worked out from history as the card does (liftLayoff over the slot's last
+ * date, its close variations counted: todays-card-weights.ts mainSlotLastDate). Any read failing is not known, and a ramp
+ * that is not known to hold does not take the offer's place (the offer only ever asks: the safe side).
  */
-async function blockRampHolds(profileId: string, profile: UserProfile, now: Date): Promise<(ex: Exercise) => boolean> {
+async function blockRampHolds(profileId: string, profile: UserProfile, now: Date, ramps: readonly Exercise[]): Promise<(ex: Exercise) => boolean> {
+  if (ramps.length === 0) return () => false
   const today = getLocalDateString(now)
   const [adaptations, last] = await Promise.all([
     getActiveAdaptations(profileId).catch(() => null),
@@ -192,8 +196,16 @@ async function blockRampHolds(profileId: string, profile: UserProfile, now: Date
   ])
   if (adaptations == null || last == null) return () => false
   const pool = constraintProfile(profile, effectiveConstraints(profile, adaptations, now))
-  const layoffEases = easesWeights(layoffStatus(last.d, today))
-  return ex => rampHoldsToday(ex, { isDeload: false, layoffEases, profile: pool })
+  const whole = layoffStatus(last.d, today)
+  const eased = new Map<string, boolean | null>()
+  await Promise.all(ramps.map(async ex => {
+    const own = await getLastSessionSets(profileId, ex.id ?? getExerciseId(ex.name), today, { throwOnFail: true })
+      .then(r => ({ d: r[0]?.date ?? null }), () => null)
+    if (own == null) { eased.set(ex.name, null); return }
+    const slot = await mainSlotLastDate((id, before) => getLastSessionSets(profileId, id, before), ex.name, own.d, today)
+    eased.set(ex.name, easesWeights(liftLayoff(whole, slot, today)))
+  }))
+  return ex => rampHoldsToday(ex, { isDeload: false, liftEased: name => eased.get(name) ?? null, profile: pool })
 }
 
 /**
@@ -232,7 +244,7 @@ export async function checkForBeatTargetOffer(
     .map(w => getWeekDateRange(planCreatedAt, w.week_number))
   const isLoading = (date: string) => !paused.some(p => date >= p.start && date < p.end)
   const candidates: BeatTargetPayload[] = []
-  const rampHolds = await blockRampHolds(profileId, profile as UserProfile, now)
+  const rampHolds = await blockRampHolds(profileId, profile as UserProfile, now, currentWeek.days.flatMap(d => d.exercises).filter(e => e.calibration_ramp === 'block'))
 
   for (const day of currentWeek.days) {
     for (let exIndex = 0; exIndex < day.exercises.length; exIndex++) {

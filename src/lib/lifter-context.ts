@@ -16,6 +16,7 @@ import { getFlaggedJoints } from './exercise-plan'
 import { partitionInjuries } from './onboarding-slots'
 import { isPregnant, lateInPregnancy } from './health-conditions'
 import { injuriesKnown } from './injuries-known'
+import { knownTrainingLevel } from './training-level'
 
 export interface LifterContext {
   experience: string | null
@@ -32,16 +33,8 @@ export interface LifterContext {
   age?: number | null
 }
 
-/**
- * THE LEVEL AS THE APP KNOWS IT, or null (the lead's review of 3d32785, M6): the case is normalised ("Intermediate",
- * " novice "), and anything that is not one of the four levels is NOT KNOWN, never read as a known non-beginner.
- */
-const LEVELS = ['beginner', 'novice', 'intermediate', 'advanced'] as const
-export type KnownLevel = typeof LEVELS[number]
-export function knownTrainingLevel(raw: string | null | undefined): KnownLevel | null {
-  const v = (raw ?? '').trim().toLowerCase()
-  return (LEVELS as readonly string[]).includes(v) ? v as KnownLevel : null
-}
+// THE LEVEL AS THE APP KNOWS IT lives in a leaf module (item 5: load-prescription reads it too); re-exported here.
+export { knownTrainingLevel, type KnownLevel } from './training-level'
 
 /** His lifting context, or null when there is no profile (not known: no catch-up). */
 export function lifterContextOf(profile: { id?: string; age?: number | null; training_experience?: string | null; injuries?: readonly string[] | null; health_conditions?: readonly string[] | null; due_date?: string | null } | null | undefined): LifterContext | null {

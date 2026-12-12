@@ -149,6 +149,14 @@ export function testingWeekEvidence(
 export type RampHolds = (ex: Exercise) => boolean
 /** Not known: a block ramp is not a test (fails safe). Callers that know the day pass rampHoldsToday. */
 const RAMP_NOT_KNOWN: RampHolds = () => false
+
+/** What Finish (and the summary's preview) knew of the day, from the card (ramp-today.ts RampToday, items 1-2). */
+export interface RampFinishFacts {
+  liftEased: (name: string) => boolean | null
+  /** The ease-off read behind the profile landed. False: not known, no ramp holds. */
+  adaptationsKnown: boolean
+}
+export const RAMP_FACTS_NOT_KNOWN: RampFinishFacts = { liftEased: () => null, adaptationsKnown: false }
 function slotTests(week: MesocycleWeek, ex: Exercise, holds: RampHolds): boolean {
   return !!week.isCalibrationWeek || (ex.calibration_ramp === 'block' && holds(ex))
 }
@@ -407,13 +415,15 @@ export function planCalibrationAnchors(
   dayName: string,
   sets: ExerciseSetLog[],
   /**
-   * What the card knew about the day (M1): whether the layoff rules eased it (null: not known). `profile` must be the
-   * profile the card used (poolProfile, ease-offs laid over). Absent: not known, so no ramp counts as having held.
+   * What the card knew about the day (M1, and the lead's re-review of f88f3f0, items 1-2): per lift, whether the card
+   * eased it (the whole break or its own gap; null: not known), and whether the ease-off read behind `profile` landed.
+   * `profile` must be the profile the card used (poolProfile, ease-offs laid over). Absent: not known, so no ramp counts
+   * as having held: no block re-anchor, no later block priced.
    */
-  day: { layoffEases: boolean | null } = { layoffEases: null },
+  day: RampFinishFacts = RAMP_FACTS_NOT_KNOWN,
 ): CalibrationAnchorPlan {
   const week = mesocycle.find(w => w.week_number === weekNumber)
-  const holds: RampHolds = ex => rampHoldsToday(ex, { isDeload: !!week?.is_deload, layoffEases: day.layoffEases, profile })
+  const holds: RampHolds = ex => rampHoldsToday(ex, { isDeload: !!week?.is_deload, liftEased: day.liftEased, profile: day.adaptationsKnown ? profile : null })
   const r = planBlockAnchors(mesocycle, profile, weekNumber, dayName, sets, holds)
   const later = laterBlocksFollowTheRamp(r.next, profile, weekNumber, dayName, sets, holds)
   if (later === r.next) return r
@@ -533,16 +543,24 @@ export function priceLaterBlocksFromMax(
       })
       return dayMoved ? { ...d, exercises } : d
     })
-    // INSIDE THE CLAMPS (M2): the week's coherence pass run on a copy, and only THIS lift's result taken, so a raised main
-    // lift never drags another lift's number and the repriced lift stays in proportion with the lifts it is held against.
+    // INSIDE THE CLAMPS (M2): the week's coherence pass run on a copy of every day this repricing changed. The repriced
+    // lift takes the pass's answer; ANY OTHER LIFT the pass LOWERS takes the lowering too, with its hold (the lead's
+    // re-review of f88f3f0, item 3, CSCS): when the ramp proved the main lift lighter than printed, the accessories held
+    // against it (a one-sided lift at 0.65 of the main, curls and laterals against the main press, an incline under the
+    // flat) come down with it. ONLY EVER LOWERING: a raised main lift never drags another lift UP (the pass's other
+    // answers are ignored), and a weight he set or lifted is the pass's own to leave (clampForCoherence).
     const clamped: WorkoutDay[] = JSON.parse(JSON.stringify(days))
     enforceLoadCoherence(clamped)
     const settled = days.map((d, di) => d === w.days[di] ? d : {
       ...d,
       exercises: d.exercises.map((e, ei) => {
-        if (e.name !== exerciseName || e.load_source !== 'ramp_estimate' || e === w.days[di].exercises[ei]) return e
         const c = clamped[di].exercises[ei]
-        return c.suggested_load_kg === e.suggested_load_kg ? e : { ...e, suggested_load: c.suggested_load, suggested_load_kg: c.suggested_load_kg, per_set_load: c.per_set_load, load_hold: c.load_hold }
+        if (e.name === exerciseName) {
+          if (e.load_source !== 'ramp_estimate' || e === w.days[di].exercises[ei]) return e
+          return c.suggested_load_kg === e.suggested_load_kg ? e : { ...e, suggested_load: c.suggested_load, suggested_load_kg: c.suggested_load_kg, per_set_load: c.per_set_load, load_hold: c.load_hold }
+        }
+        if (e.suggested_load_kg == null || c.suggested_load_kg == null || !(c.suggested_load_kg < e.suggested_load_kg)) return e
+        return { ...e, suggested_load: c.suggested_load, suggested_load_kg: c.suggested_load_kg, per_set_load: c.per_set_load, load_hold: c.load_hold ?? 'coherence' }
       }),
     })
     for (const d of settled) for (const e of d.exercises) {
@@ -663,13 +681,14 @@ export async function applyCalibrationAnchors(params: {
   planCreatedAt: string | undefined
   sessionDate: string
   dayName: string
-  /** Whether the card eased today for a break (M1): Finish passes the card's own reading, never a guess. */
-  layoffEases: boolean | null
+  /** What the card knew (M1, items 1-2): per lift whether it eased it, and whether the ease-off read landed. Finish
+   *  passes the card's own reading, never a guess. */
+  day: RampFinishFacts
 }): Promise<CalibrationAnchorPlan> {
-  const { profileId, profile, mesocycle, planCreatedAt, sessionDate, dayName, layoffEases } = params
+  const { profileId, profile, mesocycle, planCreatedAt, sessionDate, dayName, day } = params
   const weekNumber = getActiveMesocycleWeek(planCreatedAt, new Date(`${sessionDate}T12:00:00`), mesocycle.length || 4)
   const sets = await getSetsForDate(profileId, sessionDate)
-  const plan = planCalibrationAnchors(mesocycle, profile, weekNumber, dayName, sets, { layoffEases })
+  const plan = planCalibrationAnchors(mesocycle, profile, weekNumber, dayName, sets, day)
   await Promise.all(plan.changedWeeks.map(w => saveMesocycleWeek(profileId, w)))
   return plan
 }

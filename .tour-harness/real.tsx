@@ -58,7 +58,7 @@ import { Dashboard } from '@/components/Dashboard'
 import { NutritionDisplay } from '@/components/NutritionDisplay'
 import { ShowNumbersContext } from '@/lib/show-numbers'
 import { ExerciseTab } from '@/components/exercise/ExerciseTab'
-import { getActiveAdaptations, endAdaptationEarly, type PlanAdaptationRow } from '@/lib/plan-adaptations-store'
+import { getActiveAdaptationsChecked, endAdaptationEarly, type PlanAdaptationRow } from '@/lib/plan-adaptations-store'
 import { loadPlanEditContext } from '@/lib/plan-edit-context'
 import { ToolsTab } from '@/components/ToolsTab'
 import { BottomTabBar } from '@/components/BottomTabBar'
@@ -123,6 +123,8 @@ const rowOf = (name: string) => [...document.querySelectorAll<HTMLElement>('[dat
 }
 
 const KNEE_EASE = new URLSearchParams(location.search).get('kneeease') === '1'
+/** ?adaptread=fail: the running ease-off read fails, as App holds it (the lead's re-review of f88f3f0, item 2): not known. */
+const ADAPT_READ_FAILS = new URLSearchParams(location.search).get('adaptread') === 'fail'
 const kneeEaseRow = (profileId: string) => {
   const end = anchorDate(); end.setDate(end.getDate() + 2); end.setHours(12, 0, 0, 0)
   const start = anchorDate(); start.setDate(start.getDate() - 12)
@@ -2091,7 +2093,12 @@ function Harness() {
   // the harness mounts the tab without App.
   const [activeAdaptations, setActiveAdaptations] = useState<PlanAdaptationRow[]>([])
   const [endingAdaptationId, setEndingAdaptationId] = useState<string | null>(null)
-  const refreshAdaptations = () => { void getActiveAdaptations(PROFILE_ID).then(setActiveAdaptations) }
+  // AND WHETHER THAT READ LANDED, as App holds it (item 2): only the calibration ramp asks.
+  const [adaptationsKnown, setAdaptationsKnown] = useState(false)
+  const refreshAdaptations = () => {
+    if (ADAPT_READ_FAILS) return
+    void getActiveAdaptationsChecked(PROFILE_ID).then(r => { if (r.failed) { setAdaptationsKnown(false); return } setActiveAdaptations(r.rows); setAdaptationsKnown(true) })
+  }
   // READ ON MOUNT, as App.tsx:838 does (B5h): until now the harness only read them after an edit, so a running ease-off
   // (?kneeease=1) never reached the profile the tab is given.
   useEffect(() => { refreshAdaptations() }, [])
@@ -2227,6 +2234,7 @@ function Harness() {
             // it records what the card asked to save, so the driver reads the patch the app would write.
             onFirstSessionLifts={async patch => { (window as unknown as { __firstLifts?: unknown[] }).__firstLifts = [...((window as unknown as { __firstLifts?: unknown[] }).__firstLifts ?? []), patch]; return null }}
             activeAdaptations={activeAdaptations}
+            adaptationsKnown={adaptationsKnown}
             endingAdaptationId={endingAdaptationId}
             onAdaptationsChanged={refreshAdaptations}
             onEndAdaptation={handleEndAdaptation}

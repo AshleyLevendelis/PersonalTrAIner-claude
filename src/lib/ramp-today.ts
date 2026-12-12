@@ -18,10 +18,39 @@ import { rampExclusion } from './calibration-ramp'
 export interface RampDayFacts {
   /** Today's plan week is a deload. */
   isDeload: boolean
-  /** The layoff rules ease today (the first session back). NULL IS NOT KNOWN: the ramp does not hold. */
-  layoffEases: boolean | null
-  /** The profile the card uses (poolProfile: temporary ease-offs laid over). Absent is not known. */
+  /**
+   * Whether the card eases THIS lift today (the lead's re-review of f88f3f0, item 1): the whole break OR the lift's own
+   * gap (liftLayoff, factor < 1; the 10-20 day hold band is not easing). One fact for the card, Finish, the preview and
+   * the offer (rampEasedOf builds it from the card's weights). NULL IS NOT KNOWN (a read that has not landed or failed,
+   * item 2): the ramp does not hold.
+   */
+  liftEased: (name: string) => boolean | null
+  /** The profile the card uses (poolProfile: temporary ease-offs laid over). Absent is not known, and so is a profile
+   *  whose ease-off read has not landed or failed (item 2): callers pass null then. */
   profile: UserProfile | null | undefined
+}
+
+/** What a surface knows about today's ramps: the per-lift easing and the profile (null: not known). */
+export type RampToday = Pick<RampDayFacts, 'liftEased' | 'profile'>
+
+/** Nothing known (another day's facts, a read not landed): every ramp stands down (the lead's re-review, items 2 and 7). */
+export const RAMP_NOT_KNOWN_TODAY: RampToday = { liftEased: () => null, profile: null }
+
+/**
+ * THE ONE PER-LIFT ANSWER FROM WHAT A CALLER HOLDS (items 1-2): the card's `rampEased` (todaysCardWeights) once it has
+ * landed, and whether the break read landed; the profile only once the ease-off read landed (`adaptationsKnown`). Any of
+ * them not landed, or a slot the card did not answer for: NOT KNOWN, so the ramp stands down.
+ */
+export function rampTodayOf(
+  rampEased: Record<string, boolean> | null | undefined,
+  layoffKnown: boolean,
+  profile: UserProfile | null | undefined,
+  adaptationsKnown: boolean,
+): RampToday {
+  return {
+    liftEased: name => (layoffKnown && rampEased && name in rampEased ? rampEased[name] : null),
+    profile: adaptationsKnown ? profile : null,
+  }
 }
 
 /**
@@ -30,11 +59,12 @@ export interface RampDayFacts {
  */
 export function rampHoldsToday(ex: Pick<Exercise, 'name' | 'calibration_ramp' | 'suggested_load_kg'>, facts: RampDayFacts): boolean {
   if (!ex.calibration_ramp) return false
-  if (facts.layoffEases == null || !facts.profile) return false
+  const eased = facts.liftEased(ex.name)
+  if (eased == null || !facts.profile) return false
   const entry = getExerciseEntry(ex.name)
   const known = knownWorkingWeightsFor(facts.profile)
   const why = rampExclusion({
-    entry, isMain: true, loaded: ex.suggested_load_kg != null, isDeload: facts.isDeload, layoffEases: facts.layoffEases,
+    entry, isMain: true, loaded: ex.suggested_load_kg != null, isDeload: facts.isDeload, layoffEases: eased,
     knownLift: !!entry && hasKnownWorkingWeight(categorize(entry), known), lifter: lifterContextOf(facts.profile),
   })
   return why == null || (why === 'light' && ex.calibration_ramp === 'light')

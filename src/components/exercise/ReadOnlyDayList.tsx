@@ -12,7 +12,7 @@ import { shownLoadSource } from '@/lib/load-prescription'
 import { ExerciseLine, SectionLabel, sectionLabelFor } from './ExerciseLine'
 import { SupersetShell, rampedMemberLabels } from './SupersetGroup'
 import type { Exercise, UserProfile, WorkoutDay } from '@/lib/types'
-import type { LayoffStatus } from '@/lib/layoff'
+import type { RampToday } from '@/lib/ramp-today'
 import { withRampStoodDown } from '@/lib/todays-card-weights'
 
 // ---------------------------------------------------------------------------
@@ -74,9 +74,10 @@ export interface ReadOnlyDayListProps {
    * WHAT IS ALREADY KNOWN ABOUT TODAY'S LIFTER (the lead's review of 3d32785, L3): with it, a calibration ramp that would
    * stand down on the day (withRampStoodDown: a joint flagged since, pregnancy, a level or age now reading light, a lift
    * he has given since, a break) is drawn stood down here too, so the week view and the peek never show a ramp the card
-   * will not. Absent: the plan's rows as stored.
+   * will not. `ramp` is what is known of THIS day (ramp-today.ts: today's card facts, or RAMP_NOT_KNOWN_TODAY for any
+   * other day, which draws stood down: the lead's re-review of f88f3f0, item 7). Absent: the plan's rows as stored.
    */
-  rampFacts?: { profile: UserProfile | null | undefined; layoff: LayoffStatus }
+  rampFacts?: { ramp: RampToday; profile: UserProfile | null | undefined }
 }
 
 /** The groups that hold the first `limit` exercises (whole groups; a superset is never split). */
@@ -109,7 +110,7 @@ export function ReadOnlyDayList({
 }: ReadOnlyDayListProps) {
   // The rows as the day will draw them (L3): a ramp that stands down for a condition already known is drawn stood down.
   workout = useMemo(() => rampFacts
-    ? { ...workout, exercises: workout.exercises.map(ex => withRampStoodDown(ex, rampFacts.layoff, rampFacts.profile ?? undefined)) }
+    ? { ...workout, exercises: workout.exercises.map(ex => withRampStoodDown(ex, rampFacts.ramp, rampFacts.profile ?? undefined)) }
     : workout, [workout, rampFacts])
   const [explainedKey, setExplainedKey] = useState<string | null>(null)
   // WHY THIS EXERCISE, on the browse surface too. Separate from explainedKey

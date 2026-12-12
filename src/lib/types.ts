@@ -432,7 +432,7 @@ export interface Exercise {
    * (before any rep bump re-prescribed it), plus one the generator adds
    * afterwards:
    *   'ceiling'    the unverified ramp reached the standards estimate
-   *   'implement'  the improvised-implement safety cap
+   *   'implement'  the improvised-implement safety cap, or a forced price clamped at the implement's realistic ceiling
    *   'stated_limit'
    *                at the heaviest dumbbell/kettlebell the trainee has said
    *                they own (see LoadPrescription.hold)

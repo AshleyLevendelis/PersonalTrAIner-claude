@@ -23,7 +23,8 @@ import { exerciseCoachLine } from '@/lib/exercise-coach-line'
 import { carriedWeightFor } from '@/lib/set-row'
 import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode, shownLoadSource } from '@/lib/load-prescription'
 import { todaysCardWeights, liveRowExercise, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, nextSessionLines, type CardNote } from '@/lib/todays-card-weights'
-import { planCalibrationAnchors } from '@/lib/calibration-anchor'
+import { planCalibrationAnchors, type RampFinishFacts } from '@/lib/calibration-anchor'
+import { rampTodayOf, RAMP_NOT_KNOWN_TODAY, type RampToday } from '@/lib/ramp-today'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
 import { summaryRowsOf, resolveTodaysWorkout } from '@/lib/session-review'
 import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, formatRampSets, warmupAsDrawn, type ExerciseGroup } from '@/lib/session-derive'
@@ -168,6 +169,7 @@ export function TodayPanel({
   mesocycle,
   exclusions,
   profile,
+  adaptationsKnown = false,
   storedProfile,
   profileId,
   planCreatedAt,
@@ -196,6 +198,8 @@ export function TodayPanel({
   exclusions: string[]
   /** The profile a pool is built from: the saved one plus anything temporarily eased off. */
   profile?: UserProfile
+  /** The ease-off read behind `profile` landed (the lead's re-review of f88f3f0, item 2). False: not known. */
+  adaptationsKnown?: boolean
   /** The profile as saved — what a rebuild regenerates from. */
   storedProfile?: UserProfile
   profileId?: string
@@ -232,7 +236,7 @@ export function TodayPanel({
    * 2026: auto-apply from calibration week only). Fires for every closed
    * session; the callee decides whether the week was a calibration week.
    */
-  onCalibrationSessionFinished?: (args: { date: string; dayName: string; layoffEases: boolean | null }) => void
+  onCalibrationSessionFinished?: (args: { date: string; dayName: string; day: RampFinishFacts }) => void
   /** Start the plan again from week 1 after a very long break (layoff.ts). Resolves to a sentence on failure, null on success. */
   onRestartPlan?: () => Promise<string | null>
   /** Pause or resume the plan (his "Add a pause"); null when done. */
@@ -415,7 +419,7 @@ export function TodayPanel({
       return
     }
     setSummaryNothingLogged(false)
-    onCalibrationSessionFinished?.({ date: today, dayName: workout.day, layoffEases: easesWeights(layoff) })
+    onCalibrationSessionFinished?.({ date: today, dayName: workout.day, day: { liftEased: rampToday.liftEased, adaptationsKnown } })
     // The summary's count is the same working-set count (isMovementPrepRow), never one that adds the warm-up drills.
     const { planned: plannedExercises, prep: prepRows } = summaryRowsOf(workout)
     const summary = computeSessionSummary(logs, plannedExercises, result.startedAtIso, result.finishedAtIso, prepRows)
@@ -425,7 +429,7 @@ export function TodayPanel({
     // the Finish's anchor saves), and only for lifts with a working set logged today.
     const doneToday = new Set(logs.filter(l => !l.is_warmup && (l.drop_index ?? 0) === 0 && l.date === today).map(l => l.exercise_name))
     const planNow = hasMesocycle && (currentMesoWeekObj?.isCalibrationWeek || workout.exercises.some(e => e.calibration_ramp === 'block')) && profile
-      ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, logs.filter(l => l.date === today), { layoffEases: easesWeights(layoff) }).next
+      ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, logs.filter(l => l.date === today), { liftEased: rampToday.liftEased, adaptationsKnown }).next
       : mesocycle
     const progressions = await nextSessionLines({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle: planNow, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff, doneToday }).catch(() => [])
     // TODAY'S CARDIO, READ AT THE MOMENT OF FINISHING through the one reader
@@ -1156,15 +1160,25 @@ export function TodayPanel({
   // BEFORE today, so it stays on through today's own sets and is gone tomorrow. A
   // read that fails changes nothing: easing on a guess would be as wrong as not easing.
   const [layoff, setLayoff] = useState<LayoffStatus>(NO_LAYOFF)
+  // WHETHER THAT READ LANDED (the lead's re-review of f88f3f0, item 2): NO_LAYOFF keeps its meaning for every other
+  // reader (the card's easing never changes because a read is pending); only the calibration ramp asks this, and a read
+  // not landed or failed is NOT KNOWN there: the ramp stands down and Finish re-anchors no block.
+  const [layoffKnown, setLayoffKnown] = useState(false)
   useEffect(() => {
+    setLayoffKnown(false)
     if (!profileId) { setLayoff(NO_LAYOFF); return }
     let cancelled = false
     getLastWorkingSessionDate(profileId, today)
-      .then(last => { if (!cancelled) setLayoff(layoffStatus(last, today)) })
+      .then(last => { if (!cancelled) { setLayoff(layoffStatus(last, today)); setLayoffKnown(true) } })
       .catch(() => { if (!cancelled) setLayoff(NO_LAYOFF) })
     return () => { cancelled = true }
   }, [profileId, today])
   const layoffLine = layoffCardLine(layoff)
+  // PER RAMP LIFT, WHETHER THE CARD EASES IT TODAY (item 1: the whole break or the lift's own gap), from the card's own
+  // weights; null until they land. With the two reads' known-flags, ONE fact for the rows, Finish, the preview and today's
+  // day in peek and the week view (ramp-today.ts rampTodayOf).
+  const [cardRampEased, setCardRampEased] = useState<Record<string, boolean> | null>(null)
+  const rampToday = useMemo(() => rampTodayOf(cardRampEased, layoffKnown, profile, adaptationsKnown), [cardRampEased, layoffKnown, profile, adaptationsKnown])
   // THE BUILD-UP EACH ROW DRAWS (L3): what a grid reports (a typed set 1 re-works it), else the row as the card shows it
   // (a ramp stood down, a rung rounded away). The warm-up chip's minutes are counted from these.
   const [reportedBuildUp, setReportedBuildUp] = useState<Record<string, number>>({})
@@ -1172,7 +1186,7 @@ export function TodayPanel({
   const buildUpDrawn = useMemo(() => {
     const out = new Map<string, number>()
     for (const ex of workout?.exercises ?? []) {
-      const r = formatRampSets(liveRowExercise(ex, { progressedLoads, progressedAddedLoads: addedForRows, layoff, profile, notes: progressionNotes }).rowEx)
+      const r = formatRampSets(liveRowExercise(ex, { progressedLoads, progressedAddedLoads: addedForRows, layoff, profile, notes: progressionNotes, ramp: rampToday }).rowEx)
       out.set(ex.name, reportedBuildUp[ex.name] ?? (r && r.kind !== 'stale' ? r.sets.length : 0))
     }
     return out
@@ -1207,12 +1221,14 @@ export function TodayPanel({
     // TODAY'S CARD WEIGHTS: one library function (todays-card-weights.ts), so the coach's card reads the same number
     // the row shows (Builder E's ask, 28 Nov 2026). Here only the state it fills.
     let cancelled = false
+    setCardRampEased(null)
     void todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff })
       .then(w => {
         if (cancelled) return
         setProgressedAddedLoads(w.added)
         setProgressedLoads(w.loads)
         setProgressionNotes(w.notes)
+        setCardRampEased(w.rampEased)
       })
       .catch(() => {})
     return () => { cancelled = true }
@@ -1523,7 +1539,7 @@ export function TodayPanel({
     const cueIsOnMainLift = anchorIdx != null && mainLift != null && workout.exercises[anchorIdx] === mainLift
     // THE CALIBRATION RAMP'S CUE wins on its main lift (calibration-ramp.ts), read off the row as the card shows it.
     const mainRampCue = mainLift
-      ? rampCueFor(liveRowExercise(mainLift, { progressedLoads, progressedAddedLoads: {}, layoff, profile, notes: progressionNotes }).rowEx)
+      ? rampCueFor(liveRowExercise(mainLift, { progressedLoads, progressedAddedLoads: {}, layoff, profile, notes: progressionNotes, ramp: rampToday }).rowEx)
       : null
     return sessionNudge({
       mainLiftName: mainLift?.name ?? null,
@@ -1676,7 +1692,7 @@ export function TodayPanel({
     const exs = workout.exercises
     const groups = groupExercises(exs)
     const inSuperset = new Set(groups.flatMap(g => (g.kind === 'superset' ? g.members.map(m => m.exIndex) : [])))
-    const rows = exs.map(ex => liveRowExercise(ex, { progressedLoads, progressedAddedLoads: addedForRows, layoff, profile, notes: progressionNotes }).rowEx)
+    const rows = exs.map(ex => liveRowExercise(ex, { progressedLoads, progressedAddedLoads: addedForRows, layoff, profile, notes: progressionNotes, ramp: rampToday }).rowEx)
     const anchor = currentMesoWeekObj?.isCalibrationWeek ? resolveCalibrationAnchorIndex(exs) : null
     const anchorEntry = anchor != null ? getExerciseEntry(rows[anchor].name) : null
     const probeIndex = anchor != null && rows[anchor].suggested_load_kg != null && !!anchorEntry && isExternallyLoaded(anchorEntry) ? anchor : null
@@ -1707,7 +1723,7 @@ export function TodayPanel({
   // list's own ticks.
   const watchRows: WatchRow[] | null = showsTodaysSession && workout && isPhoneApp()
     ? workout.exercises.map(ex => {
-        const { rowEx } = liveRowExercise(ex, { progressedLoads, progressedAddedLoads: addedForRows, layoff, profile, notes: progressionNotes })
+        const { rowEx } = liveRowExercise(ex, { progressedLoads, progressedAddedLoads: addedForRows, layoff, profile, notes: progressionNotes, ramp: rampToday })
         const id = ex.id ?? getExerciseId(ex.name)
         const done = setsFor(id, ex.name).length
         // A DAY WHOSE SETS CLIMB (82.5, 90, 97.5 in a strength week) sends the NEXT set's own weight, the one its row's box
@@ -1898,7 +1914,7 @@ export function TodayPanel({
         // EXACTLY THE NUMBER THE ROW DRAWS (the review, MUST 3): today's through the row's own function (progression,
         // break easing, the ceiling clamp), another day's the plan's.
         const shownKg = ex?.suggested_load_kg == null ? null
-          : isToday ? (liveRowExercise(ex, { progressedLoads, progressedAddedLoads: addedForRows, layoff, profile, notes: progressionNotes }).rowEx.suggested_load_kg ?? ex.suggested_load_kg)
+          : isToday ? (liveRowExercise(ex, { progressedLoads, progressedAddedLoads: addedForRows, layoff, profile, notes: progressionNotes, ramp: rampToday }).rowEx.suggested_load_kg ?? ex.suggested_load_kg)
           : ex.suggested_load_kg
         const easedNote = isToday && ex && layoff.band !== 'none' && progressionNotes[ex.name]?.note
           ? `Your card had eased it after time off (${progressionNotes[ex.name].note}). If last time felt easy, going back is fine; if not, one session at the eased weight first is the safer step.`
@@ -1990,7 +2006,9 @@ export function TodayPanel({
               <ReadOnlyDayList
                 workout={cell.session}
                 limit={limit}
-                rampFacts={{ profile, layoff }}
+                // ANOTHER DAY'S FACTS ARE NOT TODAY'S (the lead's re-review of f88f3f0, item 7): today draws as the card
+                // does; any other day is drawn stood down (its break and ease-offs are not known until it comes).
+                rampFacts={{ ramp: cell.date === today ? rampToday : RAMP_NOT_KNOWN_TODAY, profile }}
                 onSwap={(exIndex, name) => cell.planWeek != null && editTarget(ref).ok && onOpenSwap(ref.planDayName, exIndex, name, ref.sayDay, ref.weekNumber)}
                 onBan={handleBan}
                 onOpenDetail={onOpenDetail}
@@ -2110,7 +2128,7 @@ export function TodayPanel({
             <div className={peekCell?.state === 'swapped' || peekCell?.state === 'missed' || peekDidLogs.length > 0 ? 'opacity-60' : undefined} data-testid="peek-plan">
               <PeekPanel
                 workout={peekWorkout}
-                rampFacts={{ profile, layoff }}
+                rampFacts={{ ramp: peekDate === today ? rampToday : RAMP_NOT_KNOWN_TODAY, profile }}
                 dayLabel={peekDay}
                 movedFromDayName={peekCell?.movedFrom?.dayName ?? null}
                 sessionLength={sessionEstimate.length}
@@ -2453,6 +2471,7 @@ export function TodayPanel({
             takenOffers={takenOffers}
             onAcceptAddedOffer={takeAddedOffer}
             layoff={layoff}
+            ramp={rampToday}
             profile={profile}
             lateInPregnancyToday={lateInPregnancy(profile, today)}
             onOpenSwap={onOpenSwap}
@@ -2629,6 +2648,7 @@ function ExerciseList({
   takenOffers = {},
   onAcceptAddedOffer,
   layoff,
+  ramp,
   profile,
   lateInPregnancyToday = false,
   onOpenSwap,
@@ -2660,6 +2680,8 @@ function ExerciseList({
   lateInPregnancyToday?: boolean
   /** The first session back after a break (layoff.ts): eases every number on the row. */
   layoff: LayoffStatus
+  /** What is known of today's calibration ramps (ramp-today.ts rampTodayOf, items 1-2). */
+  ramp: RampToday
   /** Reaches SetGrid via ExerciseRow, to judge a typed weight — see set-plausibility.ts. */
   profile?: UserProfile
   onOpenSwap: (dayName: string, exIndex: number, exerciseName: string, sayDay?: string) => void
@@ -2759,7 +2781,7 @@ function ExerciseList({
     // THE TOUR'S ANCHOR (22 Nov 2026): the main lift, opened for the effort stop so its question is on screen.
     const tourAnchor = exIndex === tourAnchorIndex
     const expanded = (exIndex in expandOverrides ? expandOverrides[exIndex] : defaultExpanded) || (tourAnchor && tourStage === TOUR_OPENS.effort)
-    const { rowEx, printedEasedFrom, progressedLoad } = liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile, notes: progressionNotes })
+    const { rowEx, printedEasedFrom, progressedLoad } = liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile, notes: progressionNotes, ramp })
     return {
       ex: rowEx,
       dayName,

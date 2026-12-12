@@ -1,4 +1,5 @@
 import { equipmentTierFor, ownsKitItem, type KitItem } from './kit-list'
+import { knownTrainingLevel } from './training-level'
 import type { TrainingExperience, UserProfile } from './types'
 import { getExerciseEntry, INJURED_JOINTS, type ExerciseEntry } from './exercise-db'
 import { KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_RPE, percentOf1RM } from './working-weight'
@@ -107,7 +108,8 @@ export interface LoadPrescription {
    * repeats can be told apart BY CAUSE. The scorer still counts a held bar as
    * a held bar (Ashley's ruling); this is so the measurement can say whether
    * the app already knows why.
-   *   'implement'  clamped by the improvised-implement safety ceiling
+   *   'implement'  clamped by the improvised-implement safety ceiling, or (forced path only, 12 Dec 2026) by the
+   *                implement's realistic table ceiling
    *   'stated_limit'
    *                sitting AT the heaviest dumbbell or kettlebell the trainee
    *                has told us they own. Added 9 Oct 2026: before it, a
@@ -1590,7 +1592,11 @@ export const SMALLEST_TESTING_WEEK_FACTOR = Math.min(...Object.values(CALIBRATIO
 /** The testing week's factor for this person: by experience, at most 0.70 from 60 or with the age not known. The constraint audit's
  *  calibration_load_ceiling writes the same rule as literal numbers, so a defect here cannot move both sides. */
 export function testingWeekFactor(profile: Pick<UserProfile, 'training_experience' | 'age'>): number {
-  const factor = CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE[(profile.training_experience || 'novice') as TrainingExperience]
+  // THE LEVEL READ AS KNOWN OR NOT (the lead's re-review of f88f3f0, item 5): '' used to become novice's 0.70 and a
+  // mis-cased level indexed nothing (NaN, so a NaN weight). The case is normalised; a level not known takes the smallest
+  // factor (a beginner's), the safe side, never NaN.
+  const level = knownTrainingLevel(profile.training_experience)
+  const factor = level ? CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE[level] : SMALLEST_TESTING_WEEK_FACTOR
   // AN AGE NOT KNOWN IS CAPPED AS FROM 60 (the lead's ruling, CSCS, 12 Dec 2026, B5h): it fails safe; setup has required a
   // birthday since 26 Nov 2026, so it rarely binds. The card's stand-down and the printed plan both read this.
   const age = profile.age
@@ -2170,11 +2176,26 @@ export function trunkStartKg(entry: ExerciseEntry, profile: UserProfile): number
 /** His 30 Aug 2026 ruling's sentence, said wherever a never-logged lift is held at its estimate (and his 3 Dec "Never past it, ask for a set"). */
 export const ESTIMATE_CEILING_BASIS = 'This is as far as the estimate goes — it has caught up with what the standards predict for you, so it holds here until there is something real to work from. Log a set and the number can start moving again.'
 
+/**
+ * THE LEVEL EVERY TABLE IN HERE INDEXES BY, READ SAFELY (the lead's re-review of f88f3f0, item 5): a mis-cased level
+ * ("Intermediate") is the level it names; a string that is no level at all ("expert") indexed nothing and priced a NaN
+ * weight, so it reads as a beginner, the lightest row of every table (the safe side). Empty or absent keeps each table's
+ * own default, as before (the testing week's factor reads that as not known itself: testingWeekFactor).
+ */
+function withReadableLevel(profile: UserProfile): UserProfile {
+  const raw = profile.training_experience
+  if (!raw) return profile
+  const level = knownTrainingLevel(raw)
+  if (level === raw) return profile
+  return { ...profile, training_experience: (level ?? 'beginner') as TrainingExperience }
+}
+
 export function prescribeLoad(
   entry: ExerciseEntry,
   profile: UserProfile,
   options: LoadPrescriptionOptions = {},
 ): LoadPrescription {
+  profile = withReadableLevel(profile)
   // Bodyweight movements: the load is the person. Prescribing kilos here would
   // be nonsense, so the progression lever is reps and leverage instead.
   if (!isExternallyLoaded(entry)) {
@@ -2390,6 +2411,12 @@ export function prescribeLoad(
       `a wrong number and should be traced, not just the clamp trusted.`
     )
   }
+  // A TABLE-CEILING CLAMP ON THE FORCED PATH SAYS WHY (the lead's re-review of f88f3f0, item 4): a later block priced from
+  // the calibration ramp's max (calibration-anchor.ts priceLaterBlocksFromMax), a block patch or a re-anchor can ask for
+  // more than the implement's realistic ceiling, and the frozen week then said nothing. Recorded as 'implement' ("as heavy
+  // as this gets"), never 'ceiling', whose words promise "log a set and it can move again", untrue at the implement's top.
+  // His own stated limit keeps its own reason (statedHeld, below). The estimate path is unchanged.
+  const tableCeilingHeld = options.forceStartingWeightKg != null && rounded > tableCeiling && tableCeiling <= loadingCeiling
   rounded = Math.min(rounded, loadingCeiling)
 
   // SAFETY ceiling — applied last, after both the estimate path and the
@@ -2521,7 +2548,7 @@ export function prescribeLoad(
     basis,
     load_source: fromKnownWeight ? 'known_weight' : bodyAssumed ? 'assumed_body' : 'estimate',
     per_set,
-    hold: implementHeld ? 'implement' : statedHeld ? 'stated_limit' : floorHeld ? 'floor' : rampArrived ? 'ceiling' : null,
+    hold: implementHeld ? 'implement' : statedHeld ? 'stated_limit' : tableCeilingHeld ? 'implement' : floorHeld ? 'floor' : rampArrived ? 'ceiling' : null,
   }
 }
 
