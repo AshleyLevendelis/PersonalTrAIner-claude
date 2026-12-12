@@ -326,9 +326,12 @@ check('the drop saved, with its own receipt naming it',
 // — not merely that some line mentioning it exists.
 check('...and the parent set\'s receipt is still its own, untouched',
   (saved.receipts ?? []).some(t => new RegExp(`^Set ${parentSet}: 9 reps @ ${String(parentKg).replace('.', '\\.')}kg`).test(t)), saved.receipts)
+// RE-ANCHORED 12 Dec 2026 (B5h): set 1's line is the one it read when it was logged, unchanged by the drop's write. It
+// was pinned to set 2's weight, which held only while no set nudge moved set 2 (B5g's week 2 holds the squat at the
+// estimate while its reps climb, so 8 reps is under the range and the next set steps down: the app is right).
+const set1Logged = (logged.receipts ?? []).find(t => /^Set 1: 8 reps @ /.test(t))
 check('...and so is the set before it',
-  // The weight each set was logged at, read off the row (it was 47.5 kg on Barbell Squats; the Front Squat's is lighter).
-  (saved.receipts ?? []).some(t => new RegExp(`^Set 1: 8 reps @ ${String(parentKg).replace('.', '\\.')}kg`).test(t)), saved.receipts)
+  !!set1Logged && (saved.receipts ?? []).includes(set1Logged), { set1Logged, receipts: saved.receipts })
 check('the working set count is STILL unchanged after the write',
   baselineWorking >= 3 && (saved.work ?? []).length === baselineWorking, { before: baselineWorking, after: saved.work?.length })
 // THE LOAD-BEARING ONE. Two sets and a drop are logged; the card must say two.
