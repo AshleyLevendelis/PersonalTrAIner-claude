@@ -44,6 +44,36 @@ Newest first. One line each.
   green. `test:quality` not re-run for batch 1 alone: generation's hold is the same core, moved, not changed (run after
   batch 2's rebase). Mutations: 18 tried, 16 caught, 2 equivalent (named above). DEPLOYS: `chat-gemini` (why-sheet,
   scheme line, the reach-out's 'hold'), `coach-reach-out` (its parser), frontend on merge.
+- [ ] **BUILDER B5, BATCH 2, 12 DEC 2026 (branch `claude/b5-batch2`): A, B, C BUILT; D (THE CALIBRATION RAMP) PLANNED,
+  NOT BUILT.** Plan and the traces' facts: `docs/plans/b5-batch2.md`. All CSCS, mine, from the rulebook his 11 Dec "all six
+  changes" approved.
+  **A. One quality cardio session when hard sport is light (Decision 8, C5-C6).** WRONG: any load-bearing sport made every
+  cardio day steady (`cardio-days.ts`), so one hard class a week blocked the quality session the rulebook allows, while the
+  coach's conditioning week allowed it: the two disagreed. NOW: 2+ hard sport days all steady; 1, one interval day a full
+  day clear of the class (never on, before or after it; where no day is clear, steady); 0, the usual mix. It NARROWS the
+  lead's 5 Dec "with a sport every cardio day is steady". The cardio-days advice reads the same rule.
+  **B. The weekly hard-day budget (C6).** WRONG: nothing counted hard days; three different "heavy legs" readers; a fat-loss
+  HIIT could sit next to a class or heavy legs. NOW: `hard-days.ts`, one reader (hard sport days by the app's own
+  `activityCountsAsLoad`; app-added sessions at RPE 7+; a lower-body compound main lift outside a deload): at most 3 hard
+  days, never two in a row (the week read round). Only what the APP added is eased (to easy, same minutes, a line saying
+  why); his lifting and sport are never changed; a session on a day already hard adds no hard day and stays (hard work
+  together). Runs are running.ts's and are counted, never eased. The coach's conditioning week now refuses a hard session
+  next to a class or legs day and a fourth hard day (it only refused a third in a row, so it could sit the day after a
+  class). NOT DONE: the scorer rule `hard_days_over_budget` named in the plan (the gate holds generated plans instead);
+  the other two heavy-legs readers (`days-ahead.ts`, the conditioning week's regex) still exist.
+  `test:hard-days` (24 checks; 10/10 mutations, two only after the fixtures were strengthened).
+  **C. The main lift's close variation by level (Decision 2, T10; NARROWS his 16 Nov "main lifts for the whole plan").**
+  Beginner: none. Novice: blocks 3-4. Intermediate/advanced: blocks 2 and 4. Explicit tier-1 map only (squat <-> front
+  squat, deadlift -> trap bar / sumo, pull-ups <-> chin-ups); the plan's own pool decides; none allowed keeps the base
+  lift. FOUND ON THE FIRST RUN: bench -> incline bench demoted the day's main slot (the incline is a tier-2 entry), so the
+  bench, overhead press and row have no variation until the catalogue holds a tier-1 one. The scorer's
+  `main_lift_changed_between_blocks` allows the scheduled variation (counts for novice+ not comparable before today).
+  The variation's first session on the card is the existing find-your-weight session. `test:exercise-consistency`
+  (20 checks; 7/7). NOT CHECKED: the block offer and the block review across a variation (code reading: a new lift has no
+  history, so no offer fires: the safe side).
+  **D. The ramp**: plan only, sent to the lead with two questions (it replaces the block-start offer, his 10 Oct "Offer
+  it"; and the ramp's wording is his band).
+  Why-sheet: three new entries, two edited. DEPLOYS: `chat-gemini` (why-sheet). Gates: see the lead's report.
 - [x] **BUILDER B5b, 12 DEC 2026: THE LEAD'S REVIEW OF B5 BATCH 1 (six items).** Branch `claude/b5-batch1`. CSCS mine
   under the delegation; no new wording in the medical band.
   **1a.** WRONG: the break's road left the card before the 28-week anchor was set, so a deload at 65 then ten days away
