@@ -512,3 +512,28 @@ export function undoKeepingPregnancyRules(previous: MesocycleWeek[], rebuilt: Me
   })
   return { weeks, kept }
 }
+
+/**
+ * STAND-INS COME BACK WHEN THE PROFILE STOPS RULING HIS LIFT OUT, REBUILD OR NOT (the lead's #12, 12 Dec 2026): kit
+ * ticked back on, or an injury the coach heard has cleared. Over every day from today the day guard does not protect,
+ * against the profile each week is built against (the running ease-offs still apply), with the one function every road
+ * uses (bringBackStandIns). A failed read refuses (nothing comes back). The caller saves the weeks that changed.
+ */
+export async function bringBackOnPlan(
+  mesocycle: MesocycleWeek[],
+  profileAfter: UserProfile,
+  context: PlanEditContext,
+  exclusions: string[],
+): Promise<{ mesocycle: MesocycleWeek[]; back: LiftNote[] }> {
+  if (context.readFailed || mesocycle.length === 0) return { mesocycle, back: [] }
+  const weekProfile = profileForWeeks(profileAfter, context, mesocycle, context.calendar.planCreatedAt, context.calendar.today)
+  const planCalibrates = calibrates(mesocycle)
+  const back: LiftNote[] = []
+  const out: MesocycleWeek[] = []
+  for (const week of mesocycle) {
+    const r = await bringBackStandIns(week, dayName => !context.isProtected(week.week_number, dayName), weekProfile(week.week_number), mesocycle, { exclusions, planCreatedAt: context.calendar.planCreatedAt }, planCalibrates)
+    back.push(...r.back)
+    out.push(r.back.length > 0 ? r.week : week)
+  }
+  return { mesocycle: out, back }
+}

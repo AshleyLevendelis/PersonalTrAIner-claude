@@ -1231,6 +1231,30 @@ export async function executeInjuryRecovered(
   return { receipt: { landed: [`Injuries: removed ${payload.injuryCode.replace('_', ' ')}`], failed: [] } }
 }
 
+/**
+ * AN INJURY CLEARED BY THE COACH BRINGS HIS LIFTS BACK, REBUILD OR NOT (the lead's #12, 12 Dec 2026): every lift that
+ * stood in for one of his, on the days from today nobody has trained, goes back once his passes every hard stop for the
+ * profile after the change (keep-his-lifts.ts bringBackOnPlan, the one function every road uses). The weeks that change
+ * are saved; a save that fails keeps the plan as it was and says so. Returns the plan to show.
+ */
+export async function bringStandInsBack(
+  profileAfter: UserProfile,
+  mesocycle: MesocycleWeek[],
+  context: PlanEditContext,
+  exclusions: string[],
+): Promise<{ mesocycle: MesocycleWeek[]; back: number; failed: boolean }> {
+  const { bringBackOnPlan } = await import('./keep-his-lifts')
+  const r = await bringBackOnPlan(mesocycle, profileAfter, context, exclusions)
+  if (r.back.length === 0 || !profileAfter.id) return { mesocycle, back: 0, failed: false }
+  try {
+    await Promise.all(changedWeeks(mesocycle, r.mesocycle).map(w => saveMesocycleWeek(profileAfter.id!, w)))
+  } catch (err) {
+    console.error('bringStandInsBack: saving failed', err)
+    return { mesocycle, back: 0, failed: true }
+  }
+  return { mesocycle: r.mesocycle, back: r.back.length, failed: false }
+}
+
 /** Mirrors executeInjuryAdaptation exactly, for the equipment/travel adaptation. */
 export async function executeEquipmentAdaptation(
   profile: UserProfile,
