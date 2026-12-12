@@ -476,6 +476,17 @@ Newest first. One line each.
   the shorter; an exact full name now wins outright, a partial word is still a question (`verify:tradeoff-reach` 2e-2f,
   the sweep's red run is the mutation). (5) `verify:next-set-now` needed a superset and a hypertrophy week now trades its
   carry for upper work: the harness takes `?goal=` (an input) and the driver uses a functional week.
+  THE FULL DRIVER SWEEP AT 57b4142 (289 drivers, three at once): 266 green, 24 red. Re-run one at a time, 16 were the
+  parallel run (setup and onboarding drivers fighting for CPU) and passed alone. Eight were my plan changes, each a
+  driver re-anchored by its INPUT, no app code changed: a moderate main lift builds up in two rows, not three (the
+  lead's ruling; `verify:ramp-readonly`, `verify:warmup-rows`, `verify:six` take two; `verify:warmups-one-tap` moves
+  to the strength week, sets of 4-6, three rows, and reads row 1's numbers instead of pinning the empty bar); the first
+  weighted row became a cable row, which rightly has no plate calculator (`verify:session-edit` 1i and
+  `verify:bodyweight-progress` 3h pick a row the app's own `takesPlateCalculator` says loads plates, published by the
+  harness as `__platesLoad`; both green on `main` first); a hypertrophy squat day trades its carry (`verify:qa-walk`
+  runs a fat-loss week, which keeps that day's carry); the later day's last exercise became a timed hold
+  (`verify:dose-change` walks back to the last exercise prescribed in reps). Mutations: 2/2 caught (the dose sheet's
+  reps stepper renamed; "Log all" skipping one row). All 24 green alone.
 - [ ] **THE WEIGHT AND SESSION FIXES, 11 DEC 2026 (Builder B4; Ashley's "yes start the weight and session fixes", and
   his 10 Dec "I do want heart rates in that").** Plan: `docs/plans/load-session-fixes.md`. Evidence: the plan audit of 10
   Dec (A1). WHAT WAS WRONG (measured, A1's scripts on `main` f879cfc): main lifts noticeably light (gap < 0.90) after
