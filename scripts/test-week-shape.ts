@@ -2,6 +2,7 @@
 // coach: one heavy floor pull a week, trunk work at least twice a week, "Power" only in a plan with a power block,
 // the foundations block's main lift at 8+ reps; and, found on the way, a trim never takes the day's main lift.
 // Read over a seeded spread of plans (ages, levels, kits, styles, goals, 3 and 4 days), plus her own.
+import { MAIN_LIFT_VARIATIONS } from '../src/lib/main-lift-variation'
 import { generateMesocycle, setRandomSource, phaseSequenceFor } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { getExerciseEntry, getMovementFamily } from '../src/lib/exercise-db'
@@ -87,7 +88,10 @@ for (const x of plans) {
   const ld = loading(x.m)
   ld[0].days.forEach((d, i) => {
     for (const e of d.exercises.filter(e => entry(e.name)?.mechanics_tier === 'tier1_compound')) {
-      const missing = ld.find(w => w.days[i]?.exercises.length && !w.days[i].exercises.some(y => y.name === e.name))
+      // ...or its scheduled close variation (batch 2 C, main-lift-variation.ts: NARROWS "main lifts for the whole plan"),
+      // never anything else: the trim still never takes the day's main lift.
+      const ok = [e.name, ...(MAIN_LIFT_VARIATIONS[e.name] ?? [])]
+      const missing = ld.find(w => w.days[i]?.exercises.length && !w.days[i].exercises.some(y => ok.includes(y.name)))
       if (missing) lost.push(`${x.key} day ${i} ${e.name} gone in w${missing.week_number}`)
     }
   })
