@@ -100,11 +100,11 @@ export async function executeExerciseSwap(
   profile: UserProfile,
   mesocycle: MesocycleWeek[],
   payload: ExerciseSwapPayload,
-  /** The plan's start as every screen reads it: the late-pregnancy hold dates its weeks from it. */
-  planCreatedAt: string | null | undefined,
   /** The hard stops, checked again at confirm (advise-then-allow fix 17): the profile carrying his injuries and any
    *  ease-off, and his never-again list. The card checked them; they may have changed while it sat. */
   stops?: { profile: UserProfile; exclusions: string[]; latestDate: string },
+  /** The plan's start as every screen reads it: the late-pregnancy hold dates its weeks from it (the lead's R1). */
+  planCreatedAt?: string | null,
 ): Promise<ExerciseSwapResult> {
   const preImage = mesocycle
   // A near-copy is found by its name only once its table is loaded (it is fetched on its own, after first paint).

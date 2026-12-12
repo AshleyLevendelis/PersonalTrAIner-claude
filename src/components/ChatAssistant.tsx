@@ -9843,7 +9843,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       const payload = row.payload as unknown as ExerciseSwapPayload
       const scope: SwapScope = editedScope === 'permanent' ? 'permanent' : payload.scope
       appliedScope = scope
-      const result = await executeExerciseSwap(profile, mesocycle, { ...payload, scope }, planCreatedAt ?? profile.created_at, { profile: poolProfile, exclusions: exerciseExclusions, latestDate: editReachesUntil(scope, payload.weekNumber) })
+      const result = await executeExerciseSwap(profile, mesocycle, { ...payload, scope }, { profile: poolProfile, exclusions: exerciseExclusions, latestDate: editReachesUntil(scope, payload.weekNumber) }, planCreatedAt ?? profile.created_at)
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0

@@ -2220,7 +2220,7 @@ function Harness() {
             // tapping the code that ships. Its sentence lands in the window
             // for a driver to read, as App's lands in its banner.
             onSwapExercise={async (weekNumber, dayName, exIndex, newExercise, scope) => {
-              const said = await swapOnScreen({ profile, mesocycle: editedMeso, weekNumber, dayName, exIndex, newExercise, scope, show: setEditedMeso })
+              const said = await swapOnScreen({ profile, mesocycle: editedMeso, weekNumber, dayName, exIndex, newExercise, scope, planCreatedAt: profile.created_at, show: setEditedMeso })
               ;(window as unknown as { __swapSaid: string | null }).__swapSaid = said
             }}
             // THE APP'S OWN BAN (screen-ban.ts), reached through the Exercise

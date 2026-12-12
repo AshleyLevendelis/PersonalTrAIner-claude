@@ -2,6 +2,48 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B5c, 12 DEC 2026: THE LEAD'S SECOND REVIEW OF B5 BATCH 1 (R1-R5).** Branch `claude/b5-batch1`. CSCS mine
+  under the delegation; no new wording in the medical band (the new lines restate the existing 28-week hold).
+  **R1.** WRONG: a replacement's week was dated "today + (week number - 1) weeks", so at plan week 10 and 20 weeks pregnant
+  a ban read week 10 as 29 weeks and held. NOW: one reading, the plan start plus whole weeks (`planWeekStartDate`, the
+  inverse of the week counter generation and the card use), in one context (`latePregnancyHold`) that every replacement
+  road takes as a REQUIRED argument, so the compiler named every caller: swap, ban, ease-off (substitute and rebuild),
+  reverting an ease-off, ceiling re-price, the keep rules (rebuild, stand-ins, kept days, bring-back), session rebuild,
+  session kind, and the add. Every screen and coach caller passes App's plan start. `test:block-swap-reach` 4f-4g (1/1:
+  dating from now caught; dating from today's week is an equivalent mutant while the start is known, recorded).
+  **R2.** WRONG: a logged lift from 28 weeks was held at `lastWeightKg`, the deload's weight after a deload. NOW: the card's
+  anchor through the card's own readers (`liftedHoldAnchorKg`: the last-loading-before-a-deload reader hoisted out of the
+  card, `deloadHoldAnchorKg` unchanged); after a deload the anchor IS the price, since the progression read the deload's
+  session. `test:block-swap-reach` 4h (1/1).
+  **R3.** WRONG: "never above the loading week before it" ran only on the swap. NOW: ONE pass over the finished weeks
+  (`holdLatePregnancyWeeks`, late-pregnancy-hold.ts), the same core generation now calls (`holdLatePregnancyWeek`, moved
+  out of exercise-plan.ts with `rebuildLoadForExercise`), at the end of every road above; `buildReplacementSlot`'s own
+  clamp is DELETED (two mechanisms for one property). The logged anchor stays in `recomputeLoad`: the pass is
+  synchronous and cannot read the log, so the two hold different halves (the week chain; what she lifted).
+  `test:block-swap-reach` 4i-4j and section 3 (pass core 1/1, deload clamp 1/1, the swap's tail 1/1). The ban's tail is an
+  equivalent mutant on this fixture (each week is priced alone off the anchor), named.
+  **R4.** WRONG: an addition was priced with no hold (22.5 kg quoted, the card held 20). NOW: `priceAddedLift` takes the
+  hold; the screen's add and the coach's add both pass it. `test:block-swap-reach` 4k (1/1). Not done: an addition of a
+  lift with NO log from 28 weeks is priced as before (estimate or the testing price); the card has no hold for it either.
+  **R5a.** WRONG: from 28 weeks Too easy's card holds the weight while the card line, the reach-out, the week review, the
+  brief, the coach's options, the why-sheet and the scheme line promised a step. NOW: a fourth move, `'hold'`
+  (`tooEasyMove`, off `latePregnant` in the lifter context, read from the due date), said everywhere: "From 28 weeks your
+  weights hold, so it stays at this weight." Both coach-moments parsers and the days-ahead pattern carry it.
+  `test:lift-effort` B5s-B5w (7/7).
+  **R5b.** WRONG: `cardLoadFor`'s kept-up branch replaced a reps-first answer with the plan's number one step up. NOW:
+  reps first wins (weight held, reps target carried). `test:lift-effort` B5r (1/1).
+  CSCS review: (1) the hold now bites on the right weeks only, so a mid-plan 20-week pregnancy progresses as anyone does;
+  (2) nothing taken away outside late pregnancy (the pass returns the plan untouched when she is not pregnant, checked);
+  (3) fundamentals unchanged; (4) no floor redefined: the deload stays 70% of the held number, the hold's reference only
+  comes down; (5) in scope. GATES: tsc clean; the 246 gates reading the changed files (3 shards, a worktree) plus bundle,
+  no-dead-code, functions-parse: 242 green first run; 6 red, all mine and all fixed: four checks pinned to the old call
+  shapes (ban-scope, exercise-add, stand-ins, swap-for-anything: re-anchored, the swap executor's new argument moved last),
+  a why-sheet rule over its 400-character line (the clause taken back out; the per-lift line says it), and `test:bundle`
+  1 kB over (budgets re-measured: 570/574, 726/730, 1915/1919, 4189/4193). Then the 199 readers of the files the fixes
+  touched: all green. Drivers: `verify:lift-effort`, `verify:exercise-add`, `verify:swap-request`, `verify:session-edit`
+  green. `test:quality` not re-run for batch 1 alone: generation's hold is the same core, moved, not changed (run after
+  batch 2's rebase). Mutations: 18 tried, 16 caught, 2 equivalent (named above). DEPLOYS: `chat-gemini` (why-sheet,
+  scheme line, the reach-out's 'hold'), `coach-reach-out` (its parser), frontend on merge.
 - [x] **BUILDER B5b, 12 DEC 2026: THE LEAD'S REVIEW OF B5 BATCH 1 (six items).** Branch `claude/b5-batch1`. CSCS mine
   under the delegation; no new wording in the medical band.
   **1a.** WRONG: the break's road left the card before the 28-week anchor was set, so a deload at 65 then ten days away

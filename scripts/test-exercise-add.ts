@@ -526,7 +526,7 @@ async function main() {
   const nearCopy = logOnlyExercises().find(e => !isContraindicatedFor(e, new Set()))
   const nc = nearCopy ? resolveAdditionAnywhere(nearCopy.name, healthy, [], '2026-11-28') : 'none'
   check('a near-copy stays log-only (his 3 Nov ruling): its own name is never added', !!nearCopy && (nc === null || !('entry' in (nc as object)) || (nc as { entry: { name: string } }).entry.name !== nearCopy.name), { near: nearCopy?.name, nc })
-  check('the confirm uses the same lookup', /resolveAdditionAnywhere\(payload\.exerciseName, profile, exclusions, latestDate\)/.test(readFileSync('src/lib/pending-action-executor.ts', 'utf8')) && /latestDate: string,\n\): Promise<SessionEditExecResult>/.test(readFileSync('src/lib/pending-action-executor.ts', 'utf8')))
+  check('the confirm uses the same lookup', /resolveAdditionAnywhere\(payload\.exerciseName, profile, exclusions, latestDate\)/.test(readFileSync('src/lib/pending-action-executor.ts', 'utf8')) && /latestDate: string,\n(?:  \/\*\*[^\n]*\*\/\n  planCreatedAt: string \| null \| undefined,\n)?\): Promise<SessionEditExecResult>/.test(readFileSync('src/lib/pending-action-executor.ts', 'utf8')))
   check('a movement the model invented resolves to nothing',
     resolveAdditionRequest('Turbo Encabulator Press', limited, []) === null)
   check('a real movement this profile is filtered out of resolves to nothing',
@@ -734,8 +734,8 @@ async function main() {
     const exec = code('src/lib/pending-action-executor.ts')
     const addExec = exec.slice(exec.indexOf('export async function executeExerciseAdd'), exec.indexOf('addExerciseToSession({'))
     check('the detector fires on the old call', /recomputeLoad\(/.test('await recomputeLoad(entry, profile, a, b, c, true)'))
-    check('the screen prices an addition with priceAddedLift', /priceAddedLift\(entry, profile, programming, week, mesocycle\)/.test(panel) && !/recomputeLoad\(/.test(panel))
-    check('the coach\'s confirm prices an addition with priceAddedLift', addExec.length > 0 && /priceAddedLift\(entry, profile, programming, week, mesocycle\)/.test(addExec) && !/recomputeLoad\(/.test(addExec))
+    check('the screen prices an addition with priceAddedLift', /priceAddedLift\(entry, profile, programming, week, mesocycle, latePregnancyHold\(profile, mesocycle, planCreatedAt/.test(panel) && !/recomputeLoad\(/.test(panel))
+    check('the coach\'s confirm prices an addition with priceAddedLift', addExec.length > 0 && /priceAddedLift\(entry, profile, programming, week, mesocycle, latePregnancyHold\(profile, mesocycle, planCreatedAt\)\)/.test(addExec) && !/recomputeLoad\(/.test(addExec))
   }
 
   console.log(failures === 0 ? '\nAll checks passed.' : `\n${failures} check(s) failed.`)
