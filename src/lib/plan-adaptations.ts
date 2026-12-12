@@ -9,6 +9,7 @@
 // 14-day change rewrote four days already trained and missed its last three.
 // ---------------------------------------------------------------------------
 
+import { withinHardDayBudget } from './hard-days'
 import { latePregnancyHold, holdLatePregnancyWeeks, type LatePregnancyHold } from './late-pregnancy-hold'
 import { REBUILD_READ_FAILED } from './rebuild-guards'
 import { runningStartWeek } from './running'
@@ -759,7 +760,11 @@ export async function rebuildAgainstProfile(
       phase_label: original.phase_label,
     }
     const spliced = keepDays(original, restoreDisplacedSessions(original, identity, mayChange), mayChange)
-    return stops(await carryHerChoices(original, spliced, weekProfile, exclusions, mayChange, calibrates(mesocycle), context.loadCarries === true, hold))
+    // THE WEEK'S HARD DAYS ON THE SPLICED WEEK (B5e, the lead's review F6): fresh days beside his kept ones can put the
+    // app's hard cardio next to a kept heavy leg day; only the days this rebuild may change are eased.
+    const settled = await stops(await carryHerChoices(original, spliced, weekProfile, exclusions, mayChange, calibrates(mesocycle), context.loadCarries === true, hold))
+    const days = withinHardDayBudget(settled.days, weekProfile.concurrent_activities, !!settled.is_deload, mayChange)
+    return days.every((d, j) => d === settled.days[j]) ? settled : { ...settled, days }
   })), clone, hold, (weekNumber, day) => context.isProtected(weekNumber, day) || beforeStart(weekNumber, day))
 }
 

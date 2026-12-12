@@ -61,11 +61,24 @@ export function isHeavyLegDay(day: Pick<WorkoutDay, 'exercises'>, isDeload = fal
 
 const hardSession = (s: { targetRpe?: number | null } | null | undefined) => (s?.targetRpe ?? 0) >= HARD_SESSION_RPE
 
-/** The hard work the APP added to a day, if any (a run is counted but is never the app's to ease). */
+/** A session HE placed on the day himself (not the app's suggestion he accepted): his, counted, never eased. */
+const hisPlaced = (day: Pick<WorkoutDay, 'plannedActivity'>) => !!day.plannedActivity?.placed_by_person && !day.plannedActivity.app_suggested
+
+/** The hard work the APP added to a day, if any (a run is counted but is never the app's to ease; nor is a session he
+ *  placed himself). */
 function addedHard(day: WorkoutDay): 'planned' | 'conditioning' | null {
-  if (hardSession(day.plannedActivity) && !isRunDay(day)) return 'planned'
+  if (hardSession(day.plannedActivity) && !isRunDay(day) && !hisPlaced(day)) return 'planned'
   if (day.recommendedCardio && !day.recommendedCardio.is_filler && hardSession(day.recommendedCardio)) return 'conditioning'
   return null
+}
+
+/**
+ * IS THIS PLAN DAY HARD (B5e, the lead's review F6: ONE definition for the plan, the coach's conditioning week and every
+ * road that places hard work after generation): heavy legs outside a deload, or a planned session (cardio, a run, an
+ * interval day, his own or the app's) at RPE 7+, or post-lift conditioning at RPE 7+ (never the optional filler).
+ */
+export function isHardPlanDay(d: Pick<WorkoutDay, 'exercises' | 'plannedActivity' | 'recommendedCardio'>, isDeload = false): boolean {
+  return isHeavyLegDay(d, isDeload) || hardSession(d.plannedActivity) || (!!d.recommendedCardio && !d.recommendedCardio.is_filler && hardSession(d.recommendedCardio))
 }
 
 /** Every hard weekday of this week, his and the app's. */
@@ -74,7 +87,7 @@ export function hardDaysOf(days: readonly WorkoutDay[], activities: readonly Con
   for (const d of days) {
     const i = dayIndex(d.day)
     if (i < 0) continue
-    if (isHeavyLegDay(d, isDeload) || hardSession(d.plannedActivity) || (d.recommendedCardio && !d.recommendedCardio.is_filler && hardSession(d.recommendedCardio))) out.add(i)
+    if (isHardPlanDay(d, isDeload)) out.add(i)
   }
   return out
 }
@@ -99,13 +112,16 @@ function easedConditioning(c: RecommendedCardio): RecommendedCardio {
  * none next to another; else it is eased. His sport and lifting days are read first (they are his), then the app's
  * hard sessions in weekday order, earliest kept first. Pure: returns new day objects where it changed one.
  */
-export function withinHardDayBudget(days: WorkoutDay[], activities: readonly ConcurrentActivity[] | null | undefined, isDeload = false): WorkoutDay[] {
+export function withinHardDayBudget(days: WorkoutDay[], activities: readonly ConcurrentActivity[] | null | undefined, isDeload = false,
+  /** A road placing hard work after generation names the days it may change (B5e F6: a trained day, one he is in, one
+   *  before the date asked for or one he placed is never rewritten): any other day's hard work counts as fixed. */
+  mayChange: (dayName: string) => boolean = () => true): WorkoutDay[] {
   const sport = hardSportDays(activities)
   const fixed = new Set(sport)
   for (const d of days) {
     const i = dayIndex(d.day)
     if (i < 0) continue
-    if (isHeavyLegDay(d, isDeload) || (isRunDay(d) && hardSession(d.plannedActivity))) fixed.add(i)
+    if (isHeavyLegDay(d, isDeload) || (hardSession(d.plannedActivity) && (isRunDay(d) || hisPlaced(d))) || (addedHard(d) && !mayChange(d.day))) fixed.add(i)
   }
   const kept = new Set(fixed)
   const order = days.map((d, k) => ({ d, k, i: dayIndex(d.day) })).filter(x => x.i >= 0 && addedHard(x.d)).sort((a, b) => a.i - b.i)
@@ -120,4 +136,19 @@ export function withinHardDayBudget(days: WorkoutDay[], activities: readonly Con
     out[k] = kind === 'planned' ? { ...d, plannedActivity: easedPlanned(d.plannedActivity!) } : { ...d, recommendedCardio: easedConditioning(d.recommendedCardio!) }
   }
   return out
+}
+
+/**
+ * THE BUDGET OVER A WHOLE PLAN, for a road that places or moves hard work AFTER generation (B5e F6: the coach's
+ * "Add these to my plan", a session edit's settle, a rebuild's splice). Each listed week is put inside the budget with its
+ * own deload flag; weeks not listed, and days `mayChange` refuses, are left exactly as they are. Returns the same week
+ * object where nothing changed.
+ */
+export function plansWithinHardDayBudget<W extends { week_number: number; is_deload?: boolean; days: WorkoutDay[] }>(weeks: W[], activities: readonly ConcurrentActivity[] | null | undefined,
+  weekNumbers: ReadonlySet<number> | null, mayChange: (weekNumber: number, dayName: string) => boolean = () => true): W[] {
+  return weeks.map(w => {
+    if (weekNumbers && !weekNumbers.has(w.week_number)) return w
+    const days = withinHardDayBudget(w.days, activities, !!w.is_deload, d => mayChange(w.week_number, d))
+    return days.every((d, i) => d === w.days[i]) ? w : { ...w, days }
+  })
 }

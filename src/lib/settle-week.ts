@@ -1,3 +1,4 @@
+import { withinHardDayBudget } from './hard-days'
 import type { Exercise, MesocycleWeek, UserProfile } from './types'
 import {
   enforceSetHierarchy,
@@ -114,9 +115,16 @@ export function settleWeek(
   // balanced than it was, and running the pass anyway rebalanced whatever it found already outside its band: on
   // 420 of 4,816 one-place moves across a 144-plan grid a set count changed, usually on ANOTHER day, with nothing
   // said, and moving the exercise back did not put it back. Every other edit still gets the pass and its sentence.
-  if (opts.weekBalance === false) return { week: settled, balance: { changes: [], skipped: null } }
+  // THE WEEK'S HARD DAYS, after any edit (B5e, the lead's review F6; hard-days.ts): a swap or a move can make a heavy leg
+  // day next to the app's hard cardio, so the app's added hard work is eased where the week now breaks the budget (never
+  // his lifting, his sport, or a session he placed). The eased session says why on its own card.
+  const budgeted = (w: MesocycleWeek): MesocycleWeek => {
+    const days = withinHardDayBudget(w.days, profile.concurrent_activities, !!w.is_deload)
+    return days.every((d, i) => d === w.days[i]) ? w : { ...w, days }
+  }
+  if (opts.weekBalance === false) return { week: budgeted(settled), balance: { changes: [], skipped: null } }
   const balance = settleWeekBalance(settled, profile)
-  return { week: settled, balance }
+  return { week: budgeted(settled), balance }
 }
 
 /** A superset pair with one side removed/changed is no longer a pair — clears the label on whichever side is now alone rather than leaving it pointing at a partner that no longer matches. */

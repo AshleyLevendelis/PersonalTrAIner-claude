@@ -12,6 +12,7 @@
 // guard against double-execution, that's the claim's job.
 // ---------------------------------------------------------------------------
 
+import { plansWithinHardDayBudget } from './hard-days'
 import { didNotSave, DAY_MOVE } from './coach-voice'
 import { adjustDayVolumeAdvised, describeVolumeChange, isVolumeAdjustable, type VolumeDirection } from './volume-adjust'
 import { rebuildFromCurrentWeek, rebuiltLine, rebuildKeepsLifts, rebuildLoadCarries } from './plan-invalidation'
@@ -1628,6 +1629,9 @@ export interface CardioSessionPayload {
   scope: 'today' | 'permanent'
   /** More sessions on other free days, written with this one in one tap (the app's conditioning week, 5 Dec 2026). */
   also?: Array<Pick<CardioSessionPayload, 'dayName' | 'activity' | 'minutes' | 'targetRpe' | 'reason' | 'rounds'>>
+  /** The sessions are the APP's suggestion he said yes to (the conditioning week's "Add these to my plan"): the hard-day
+   *  budget may ease them in a later week, as it does the app's own (B5e F6). */
+  appSuggested?: boolean
 }
 
 /**
@@ -1711,6 +1715,7 @@ export async function executeCardioSession(
         mobilityFiller: undefined,
         plannedActivity: {
           placed_by_person: true,
+          ...(payload.appSuggested ? { app_suggested: true } : {}),
           activity: one.activity,
           duration: one.minutes,
           targetRpe: one.targetRpe,
@@ -1722,6 +1727,12 @@ export async function executeCardioSession(
     next = next.map(w => (touched.has(w.week_number) ? withActivity(w) : w))
     landed.push(`${one.dayName}: ${one.activity}, ${one.minutes} min at RPE ${one.targetRpe}${one.rounds ? `, ${blockShape({ ...one.rounds })}` : ''}`)
   }
+
+  // THE WEEK'S HARD DAYS, AFTER THE PLACEMENT (B5e, the lead's review F6; hard-days.ts): at most three, never two in a
+  // row, the app's added hard work eased where it breaks that, never a session he placed himself nor his sport. In the
+  // week he asked about only the days this tap wrote may change (a day already done this week is never rewritten).
+  const wrote = new Set(all.map(o => o.dayName))
+  next = plansWithinHardDayBudget(next, profile.concurrent_activities, touched, (wn, d) => wn !== payload.weekNumber || wrote.has(d))
 
   if (!profile.id) {
     return { mesocycle: next, preImage, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }

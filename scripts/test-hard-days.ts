@@ -156,5 +156,84 @@ console.log('\n[5] The coach\'s conditioning week')
   check('5b. a week already holding three hard days (legs Mon, Wed, Fri) plus the class gets no hard session', !full.sessions.some(s => s.kind === 'hard'), full.sessions)
 }
 
+console.log('\n[6] One definition everywhere (B5e, the lead\'s review F6)')
+{
+  const { weekShapeFrom } = await import('../src/lib/conditioning-week')
+  const { isHardPlanDay, plansWithinHardDayBudget } = await import('../src/lib/hard-days')
+  const { withinHardDayBudget: _w } = await import('../src/lib/hard-days')
+  void _w
+  const upperAbs: WorkoutDay = { day: 'Monday', focus: 'Upper Body', exercises: [{ name: 'Barbell Bench Press', sets: 4, reps: '6-8', rest: '120s', tier: 'tier_1_primary' }, { name: 'Hanging Leg Raises', sets: 3, reps: '10-12', rest: '60s' }] } as never
+  const hardCardioDay = cardio('Friday', 8, 'Bike intervals')
+  const conditioningAfter: WorkoutDay = { ...lift('Wednesday', 'Barbell Bench Press'), recommendedCardio: { activity: 'Rowing Intervals', duration: 12, targetRpe: 8, timing: 'post_session', reason: '' } } as never
+  const shape = weekShapeFrom({ days: [upperAbs, conditioningAfter, hardCardioDay, lift('Saturday', 'Barbell Squats')] } as never)
+  const at = (d: string) => shape.find(x => x.day === d)
+  check('6a. an upper day with Hanging Leg Raises is not a legs day and not hard (no word match)', at('Monday')?.kind === 'upper' && at('Monday')?.hard === false, at('Monday'))
+  check('6b. a cardio day at RPE 8 and post-lift conditioning at RPE 8 are hard days', at('Friday')?.hard === true && at('Wednesday')?.hard === true, [at('Friday'), at('Wednesday')])
+  const deload = weekShapeFrom({ is_deload: true, days: [lift('Saturday', 'Barbell Squats')] } as never)
+  check('6c. heavy legs in a deload is not a hard day; the same day in a loading week is', deload.find(x => x.day === 'Saturday')?.hard === false && at('Saturday')?.hard === true)
+  check('6d. the shape\'s hard flag is the plan\'s own reader (isHardPlanDay) on every row', [upperAbs, conditioningAfter, hardCardioDay].every(d => isHardPlanDay(d) === at(d.day)?.hard))
+  // The coach's week reads it: a class on Tuesday and a hard bike day on Friday leave no hard session on Thursday or Saturday.
+  const p = { concurrent_activities: sport(['Tuesday']), training_experience: 'intermediate', recovery_capacity: 'moderate', health_conditions: [], equipment_access: 'full_gym' } as never
+  // Over every shape of the other days (upper lifting or rest), a Tuesday class and upper lifting on Monday with rowing
+  // intervals after it: at RPE 8 Monday is a hard day, so the coach's hard session is never on Sunday (the day before);
+  // at RPE 4 some shapes put it there (the case binds: the old word reader called Monday "upper", never hard).
+  const others = ['Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  let nextToHard = 0, nextToEasy = 0
+  for (let m = 0; m < 32; m++) {
+    const lifts = others.filter((_, j) => m & (1 << j)).map(d => lift(d, 'Barbell Bench Press'))
+    const monday = (rpe: number) => ({ ...lift('Monday', 'Barbell Bench Press'), recommendedCardio: { activity: 'Rowing Intervals', duration: 12, targetRpe: rpe, timing: 'post_session', reason: '' } })
+    const hardOn = (rpe: number) => conditioningWeekFor(p, weekShapeFrom({ days: [monday(rpe), ...lifts] } as never)).sessions.find(x => x.kind === 'hard')?.day
+    if (hardOn(8) === 'Sunday') nextToHard++
+    if (hardOn(4) === 'Sunday') nextToEasy++
+  }
+  check('6e. the coach\'s hard session is never the day before hard conditioning (Monday rowing at RPE 8), over 32 week shapes', nextToHard === 0, nextToHard)
+  check('6f. ...and with Monday rowing easy, some shapes put it on Sunday (the case binds)', nextToEasy > 0, nextToEasy)
+  // THE ROADS AFTER GENERATION. A session HE placed is his: counted, never eased. The app's suggestion he accepted may be.
+  const placed = (day: string, rpe: number, app: boolean): WorkoutDay => ({ ...cardio(day, rpe), plannedActivity: { activity: 'Conditioning rounds', duration: 30, targetRpe: rpe, placed_by_person: true, ...(app ? { app_suggested: true } : {}) } } as never)
+  const his = withinHardDayBudget([lift('Monday', 'Barbell Squats'), placed('Tuesday', 8, false)], [])
+  const appS = withinHardDayBudget([lift('Monday', 'Barbell Squats'), placed('Tuesday', 8, true)], [])
+  check('6g. next to heavy legs: his own placed session is kept, the app\'s suggestion he accepted is eased', kindOf(his[1]) === 8 && kindOf(appS[1]) === 4, [kindOf(his[1]), kindOf(appS[1])])
+  const hisWithApp = withinHardDayBudget([placed('Tuesday', 8, false), cardio('Wednesday', 8)], [])
+  check('6h. his placed hard day counts: the app\'s interval the day after it is eased', kindOf(hisWithApp[0]) === 8 && kindOf(hisWithApp[1]) === 4, hisWithApp.map(kindOf))
+  const locked = withinHardDayBudget([lift('Monday', 'Barbell Squats'), cardio('Tuesday', 8)], [], false, d => d !== 'Tuesday')
+  check('6i. a day the road may not change is never rewritten (it counts as fixed instead)', kindOf(locked[1]) === 8)
+  const weeks = [{ week_number: 1, days: [lift('Monday', 'Barbell Squats'), cardio('Tuesday', 8)] }, { week_number: 2, days: [lift('Monday', 'Barbell Squats'), cardio('Tuesday', 8)] }, { week_number: 3, is_deload: true, days: [lift('Monday', 'Barbell Squats'), cardio('Tuesday', 8)] }]
+  const out = plansWithinHardDayBudget(weeks, [], new Set([2, 3]))
+  check('6j. over a plan: only the weeks named, each with its own deload flag (week 3\'s legs are light, its interval stays)',
+    out[0] === weeks[0] && kindOf(out[1].days[1]) === 4 && kindOf(out[2].days[1]) === 8, out.map(w => kindOf(w.days[1])))
+  // Every road that places hard work after generation runs the budget (source; the behaviour is 6g-6j and [7]).
+  const strip = (f: string) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1')
+  check('6k. the coach\'s "Add these to my plan" marks its sessions as the app\'s, and the cardio road runs the budget after placing',
+    /also: rest\.map\(asPayload\), appSuggested: true \}/.test(strip('src/components/ChatAssistant.tsx')) && /next = plansWithinHardDayBudget\(next, profile\.concurrent_activities, touched,/.test(strip('src/lib/pending-action-executor.ts')))
+  check('6l. a session edit\'s settle and a rebuild\'s splice run it too',
+    /withinHardDayBudget\(w\.days, profile\.concurrent_activities, !!w\.is_deload\)/.test(strip('src/lib/settle-week.ts')) && /withinHardDayBudget\(settled\.days, weekProfile\.concurrent_activities, !!settled\.is_deload, mayChange\)/.test(strip('src/lib/plan-adaptations.ts')))
+  check('6m. the conditioning week reads hard days through hard-days.ts, never a regex on the day\'s words',
+    /isHardPlanDay\(row/.test(strip('src/lib/conditioning-week.ts')) && /hardSportDays\(profile\.concurrent_activities\)/.test(strip('src/lib/conditioning-week.ts')) && !/\\b\(leg\|legs/.test(strip('src/lib/conditioning-week.ts')))
+}
+
+console.log('\n[7] The cardio road and the settle, through the real functions (F6)')
+{
+  const { setSupabaseClient } = await import('../src/lib/supabase')
+  setSupabaseClient({ from: () => ({ upsert: () => Promise.resolve({ error: null }), delete: () => ({ eq: () => ({ eq: () => Promise.resolve({ error: null }) }) }) }) } as never)
+  const { executeCardioSession } = await import('../src/lib/pending-action-executor')
+  const { settleWeek } = await import('../src/lib/settle-week')
+  // Week 1 as the coach saw it (Wednesday free next to nothing hard); week 2 has heavy legs on Thursday.
+  const meso = [1, 2].map(n => ({ week_number: n, block_number: 1, label: `W${n}`, days: [lift('Monday', 'Barbell Bench Press'), ...(n === 2 ? [lift('Thursday', 'Barbell Squats')] : [])] })) as never
+  const prof = { id: '00000000-0000-4000-8000-000000000001', concurrent_activities: [] } as never
+  const pay = (app: boolean) => ({ weekNumber: 1, scope: 'permanent' as const, dayName: 'Wednesday', activity: 'Conditioning rounds', minutes: 30, targetRpe: 8, rounds: { rounds: 5, workSeconds: 180, restSeconds: 60 }, ...(app ? { appSuggested: true } : {}) })
+  const app = await executeCardioSession(prof, meso, pay(true))
+  const his = await executeCardioSession(prof, meso, pay(false))
+  const wed = (r: typeof app, wk: number) => r.mesocycle.find(w => w.week_number === wk)?.days.find(d => d.day === 'Wednesday')?.plannedActivity
+  check('7a. the app\'s conditioning week placed: kept hard in week 1, eased in week 2 where it sits before heavy legs', wed(app, 1)?.targetRpe === 8 && wed(app, 2)?.targetRpe === 4 && /Kept easy/.test(wed(app, 2)?.reason ?? ''), [wed(app, 1), wed(app, 2)])
+  check('7b. ...the same session he asked for himself is his: hard in both weeks', wed(his, 1)?.targetRpe === 8 && wed(his, 2)?.targetRpe === 8)
+  // A swap that makes Tuesday heavy legs next to the app's Wednesday intervals: the settle eases the app's session.
+  const week = { week_number: 1, days: [{ ...lift('Tuesday', 'Barbell Bench Press') }, cardio('Wednesday', 8)] } as never as import('../src/lib/types').MesocycleWeek
+  const swapped = { ...week, days: [lift('Tuesday', 'Barbell Squats'), week.days[1]] }
+  const settled = quiet(() => settleWeek(swapped, 'Tuesday', { concurrent_activities: [], training_experience: 'intermediate', equipment_access: 'full_gym', injuries: [] } as never))
+  const untouched = quiet(() => settleWeek(week, 'Tuesday', { concurrent_activities: [], training_experience: 'intermediate', equipment_access: 'full_gym', injuries: [] } as never))
+  check('7c. an edit that makes heavy legs next to the app\'s intervals: the settle eases them; the edit that does not leaves them',
+    kindOf(settled.week.days.find(d => d.day === 'Wednesday')) === 4 && kindOf(untouched.week.days.find(d => d.day === 'Wednesday')) === 8)
+}
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

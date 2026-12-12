@@ -5425,7 +5425,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     return {
       scopeKey: `${profile.id}:propose_cardio_session:conditioning:${sessions.map(s => s.day).join(',')}:${week.week_number}`,
       preconditions: { days: sessions.map(s => s.day) },
-      payload: { weekNumber: week.week_number, scope: 'permanent', ...asPayload(first), also: rest.map(asPayload) },
+      payload: { weekNumber: week.week_number, scope: 'permanent', ...asPayload(first), also: rest.map(asPayload), appSuggested: true },
       preImage: mesocycle,
       diff: {
         lead: ask(sessions.length === 1 ? 'add this session to your plan' : `add these ${sessions.length} sessions to your plan`),

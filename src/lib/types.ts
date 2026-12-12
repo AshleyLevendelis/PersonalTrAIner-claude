@@ -623,6 +623,9 @@ export interface PlannedActivity {
   rounds?: { rounds: number; workSeconds: number; restSeconds: number }
   /** HE put this session on the day (the coach's cardio card, on his yes): an update to the latest version keeps it (plan-update.ts). */
   placed_by_person?: boolean
+  /** ...but the session was the APP'S suggestion he accepted (the coach's conditioning week, B5e F6): the hard-day budget
+   *  (hard-days.ts) may still ease it, as it does the app's own added work. */
+  app_suggested?: boolean
 }
 
 export interface WorkoutDay {
