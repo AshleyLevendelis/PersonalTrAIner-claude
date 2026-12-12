@@ -2,6 +2,20 @@
 
 Newest first. One line each.
 
+- [x] **B5c: BATCH 2 REBASED ON R1-R5, 12 Dec 2026** (`claude/b5-batch2`). Rebase: BACKLOG conflict only (both kept).
+  CLAUDE.md lines for A, B, C written (with the one late-pregnancy hold line). Gates: the 200 readers of batch 2's files and
+  of CLAUDE.md, plus bundle, no-dead-code, functions-parse: 197 green; 3 red. (1) `test:coach-exam-fresh`: the coach changed
+  since the exam last ran, environmental (needs a live exam run on his machine). (2) `test:movement-families` REAL, batch 2
+  C's: an intermediate's block-2 Chin-Ups landed beside the day's Pull-Up Negatives, one bar pull twice (8 days in the
+  grid); the catalogue files Pull-Ups in another family, so only the variation could make the pair. CSCS, mine: the
+  variation yields where it would duplicate a movement already on the day (`isGenuineDuplicate`, the selector's and the
+  scorer's own line: same family, plane and implement), so a cable pulldown beside Chin-Ups stays; the day keeps Pull-Ups.
+  1/1 mutation caught. (3) `test:week-shape` pinned "main lifts for the whole plan", which batch 2 C narrowed by decision:
+  re-anchored to the main lift or its scheduled close variation, never anything else (1/1: a non-variation in the main slot
+  still fails). Then the 155 readers of the generator on the fix: all green. `test:quality` on the final code: 0 of 9,216
+  below 7.2, average 11.73 -> 11.77; frozen_week 4568 -> 4285, recovery_volume_not_reduced 726 -> 470,
+  push_pull_imbalance 54 -> 36, load_incoherent 4 -> 0, conditioning_share_over_budget 51 -> 58, fat_loss_structure_reduced
+  16 -> 17 (batch 1 and 2 together; the report file is not committed).
 - [x] **BUILDER B5c, 12 DEC 2026: THE LEAD'S SECOND REVIEW OF B5 BATCH 1 (R1-R5).** Branch `claude/b5-batch1`. CSCS mine
   under the delegation; no new wording in the medical band (the new lines restate the existing 28-week hold).
   **R1.** WRONG: a replacement's week was dated "today + (week number - 1) weeks", so at plan week 10 and 20 weeks pregnant

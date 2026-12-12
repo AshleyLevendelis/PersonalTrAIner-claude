@@ -9,7 +9,8 @@ its trace of the code D touches is still right (line numbers have drifted a litt
   the lead. BACKLOG "BUILDER B5c" has the detail, the mutation counts and the two equivalent mutants.
 - **`claude/b5-batch2`**: rebased on that tip (BACKLOG conflict: both entries kept; nothing else conflicted). CLAUDE.md
   lines for A, B, C are written (under "Builder B5, 12 Dec 2026"), with the one late-pregnancy hold line beside them.
-  Gate results for the rebase: in the BACKLOG entry "B5c: batch 2 rebased" and the lead's message.
+  Gate results: BACKLOG "B5c: BATCH 2 REBASED". One real defect found and fixed there (the variation made Chin-Ups +
+  Pull-Up Negatives on one day); `test:coach-exam-fresh` stays red until a live exam run on Ashley's machine.
 - **D: NOT STARTED. BUILD ALL OF IT, items 1-7** of `docs/plans/b5-batch2.md` D. Ashley ruled on item 5 on 12 Dec 2026:
   **"Go with the build-up in the session"** (it REVERSES his 10 Oct "Offer it" for MAIN lifts; accessories keep the
   offer). Record it in CLAUDE.md (mark the 10 Oct "Offer it" line reversed for main lifts, with his words and the date)
