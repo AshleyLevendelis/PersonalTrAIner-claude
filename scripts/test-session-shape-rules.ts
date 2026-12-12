@@ -241,11 +241,36 @@ check('5h2. conditions NOT KNOWN (a failed or missing profile read): no zones, n
   const ownMath = zoneCode.filter(f => /estimatedMaxHeartRate\(|Math\.max\(\s*estimatedMax|zoneOf\([^,]+,\s*(?:Math\.|\d|estimatedMax)/.test(code(f)))
   check('5h8. no other file works a zone out its own way (its own estimate, a stretched scale, a bare maximum)', ownMath.length === 0, ownMath)
   const scaleReaders = ['src/components/RecordActivityCard.tsx', 'src/components/WatchWorkoutsCard.tsx', 'src/components/exercise/WatchLink.tsx', 'src/components/ChatAssistant.tsx', 'src/components/exercise/CardioZoneLine.tsx', 'src/components/profile/HeartZonesSection.tsx']
-  check('5h9. every zone reader takes its scale from the one source (useZoneBasis)', scaleReaders.every(f => /useZoneBasis\(/.test(code(f))), scaleReaders.filter(f => !/useZoneBasis\(/.test(code(f))))
+  check('5h9. every zone reader takes its scale from the one source (useZoneBasis)', scaleReaders.every(f => /useZoneBasis(?:Read)?\(/.test(code(f))), scaleReaders.filter(f => !/useZoneBasis(?:Read)?\(/.test(code(f))))
   const javaZones = code('android/wear/src/main/java/uk/co/personaltrainerapp/wear/Zones.java')
   check('5h10. the watch reads the same scale: the reserve when the phone sends a resting rate, never stretched by a reading',
     /rest \+ FROM\[i\] \* \(estimatedMax - rest\)/.test(javaZones) && !/Math\.max\(estimatedMax, bpm\)/.test(javaZones)
     && /restingBpm/.test(code('src/lib/watch-session.ts')) && /restingBpm: zoneScale\?\.restingBpm/.test(code('src/components/exercise/WatchLink.tsx')))
+  // NEVER A SCALE THE PHONE HAS NOT READ (the lead's review of batch 1, 1b): mid-read or a failed read with nothing in
+  // memory leaves the field out (the watch keeps its last good one); off or a condition sends 0 on purpose; with no
+  // signal the in-memory profile's age estimate stands in, from the birthday; the coach's hello and the recorded
+  // workout's effort wait for the read, so one session never stores a different effort by network timing.
+  const { watchTodayPayload } = await import('../src/lib/watch-session')
+  const pay = (estimatedMax: number | null | undefined) => JSON.parse(watchTodayPayload({ date: '2026-12-12', title: 'Legs', estimatedMax, restingBpm: 55, rows: [], cardio: { name: 'Easy jog', minutes: 20 } as never })!) as Record<string, unknown>
+  check('5h11. the watch payload leaves the scale out when the phone has not read it, sends 0 for no zones, and the number when read',
+    !('estimatedMax' in pay(undefined)) && !('restingBpm' in pay(undefined)) && pay(null).estimatedMax === 0 && !('restingBpm' in pay(null)) && pay(183).estimatedMax === 183 && pay(183).restingBpm === 55,
+    { undef: pay(undefined), nul: pay(null), num: pay(183) })
+  const { fallbackZoneBasis } = await import('../src/hooks/useZoneBasis')
+  const fb = fallbackZoneBasis({ age: 30, date_of_birth: '1976-06-01', health_conditions: [] }, '2026-12-12')
+  check('5h12. no signal: the in-memory profile\'s estimate, its age from the birthday (50, not the stale 30), never a condition read as none',
+    fb?.maxBpm === Math.round(208 - 0.7 * 50) && fallbackZoneBasis({ age: 30, health_conditions: null }, '2026-12-12') === null
+    && fallbackZoneBasis({ age: 30, health_conditions: ['pregnancy'] }, '2026-12-12') === null && fallbackZoneBasis(null, '2026-12-12') === undefined, fb)
+  const link = code('src/components/exercise/WatchLink.tsx'), chat = code('src/components/ChatAssistant.tsx'), rec = code('src/components/RecordActivityCard.tsx'), hookSrc = code('src/hooks/useZoneBasis.ts')
+  check('5h13. the watch link sends nothing for a scale still reading or failed with nothing in memory',
+    /state === 'reading' \|\| zoneRead\.state === 'failed' \? undefined/.test(link) && /estimatedMax: zoneScale === undefined \? undefined/.test(link) && /zoneFallback=\{profile\}/.test(code('src/components/exercise/TodayPanel.tsx')))
+  check('5h14. a failed read falls back to the in-memory profile, else NOT KNOWN (never a null that reads as "no zones" to the watch)',
+    /fallbackZoneBasis\(fallbackRef\.current, date\)/.test(hookSrc) && /state: 'failed'/.test(hookSrc) && /return undefined/.test(hookSrc) && /currentAge\(p\.date_of_birth, p\.age, date\)/.test(hookSrc))
+  check('5h15. the coach\'s hello waits for the scale, and the recorded workout\'s effort is offered only once it is read',
+    /heartLoaded \|\| zonesReading\) return/.test(chat) && /useZoneBasisRead\(profile\.id, activeSession\.date, [^)]*\), profile\)/.test(chat)
+    && /zoneBasisRead === undefined \?/.test(rec) && /zoneFallback=\{profile\}/.test(code('src/components/exercise/OwnWorkoutDay.tsx')))
+  const store = code('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayStore.java')
+  check('5h16. the watch keeps its last good scale when a payload leaves it out (a sent 0 stands)',
+    /putString\("json", keepZoneScale\(prefs\(c\)\.getString\("json", null\), json\)\)/.test(store) && /if \(now\.has\("estimatedMax"\) \|\| before == null\) return json;/.test(store))
 }
 check('5h3. an unknown code is still a condition (no zones)', zoneBasis({ on: true, age: 36, healthConditions: ['something_new'], today }) === null)
 check('5l. a peak more than 15 above the age estimate (183) is an artefact: 203 alone leaves the estimate, beside a 190 the 190 is used',
@@ -261,7 +286,10 @@ check('5m. no age: a peak counts only when two sessions reached it, and never ab
   const card = strip('src/components/exercise/CardioZoneLine.tsx'), prof = strip('src/components/profile/HeartZonesSection.tsx'), hook = strip('src/hooks/useZoneBasis.ts')
   check('5n. ONE zone source (S3): the cardio card and Profile both read useZoneBasis(, and neither calls zoneBasis( itself',
     /useZoneBasis\(/.test(card) && /useZoneBasis\(/.test(prof) && !/\bzoneBasis\(/.test(card) && !/\bzoneBasis\(/.test(prof) && /\bzoneBasis\(/.test(hook))
-  check('5o. the reader fails safe: a profile read error or no row is no basis', /prof\.error\s*\|\|\s*!prof\.data\)\s*return null/.test(hook))
+  // Re-anchored 12 Dec 2026 (the lead's review 1b): a failed read is NOT KNOWN (undefined), which the hook turns into the
+  // in-memory profile's estimate or, with nothing in memory, 'failed': a drawer still draws no zones (basis null).
+  check('5o. the reader fails safe: a profile read error or no row is NOT KNOWN, drawn as no basis', /prof\.error\s*\|\|\s*!prof\.data\)\s*return undefined/.test(hook)
+    && /b === undefined \? \{ basis: null, state: 'failed' \}/.test(hook) && /r\.state === 'reading' \? undefined : r\.basis/.test(hook))
 }
 check('5i. no age and no peak: nothing', zoneBasis({ on: true, age: null, healthConditions: [], today }) === null)
 const line = cardioZoneLine('easy', byAge)

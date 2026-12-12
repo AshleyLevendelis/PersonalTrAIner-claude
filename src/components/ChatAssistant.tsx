@@ -236,7 +236,7 @@ import { subscribeCardioLogStore, deleteCardioLog, isPlausibleCardioDuration, is
 import { matchLoggedActivity } from '@/lib/cardio-remove'
 import { subscribeMealStore } from '@/lib/meal-store'
 import { easyRanHard } from '@/lib/heart-trends'
-import { useZoneBasis } from '@/hooks/useZoneBasis'
+import { useZoneBasisRead } from '@/hooks/useZoneBasis'
 import { getStepsForDate, logStepsManual, restoreStepsForDate, isPlausibleStepCount, MAX_PLAUSIBLE_DAILY_STEPS, isPhoneApp } from '@/lib/steps-store'
 import { buildCoachStepsSummary } from '@/lib/steps-context'
 import { buildCoachInjuriesSummary } from '@/lib/injuries-context'
@@ -1724,7 +1724,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   // what happened. What differs is only WHERE the sentence goes.
   // ---------------------------------------------------------------------------
   // THE ONE ZONE SCALE (B5): the coach's "easy ran hard" reads the same zones as the summary and the cardio card.
-  const zoneScale = useZoneBasis(profile.id, activeSession.date, !zonesBarred(profile.health_conditions)) ?? null
+  // The hello WAITS for it (the lead's review 1b): decided mid-read it would differ by network timing. With no signal
+  // the in-memory profile's age estimate stands in, as before B5.
+  const zoneRead = useZoneBasisRead(profile.id, activeSession.date, !zonesBarred(profile.health_conditions), profile)
+  const zoneScale = zoneRead.basis
+  const zonesReading = zoneRead.state === 'reading'
   const nudgeInput: NudgeInput = {
     today: activeSession.date,
     hour: getAppNow(profile.id).getHours(),
@@ -1939,7 +1943,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   useEffect(() => {
     if (!profile.id || nudgeInFlightRef.current) return
     if (!historyLoaded || isFirstEverChat !== false || isLoading) return
-    if (!proactiveData || !feelContext || trainingWeek.loading || !planKnown || !heartLoaded) return
+    if (!proactiveData || !feelContext || trainingWeek.loading || !planKnown || !heartLoaded || zonesReading) return
     if (messages.length === 0) return
     if (messages.length === 1 && !messages[0].id) return
     if (hasUnreadCoachMessage(messages, seenAttention)) return
@@ -2049,7 +2053,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       }
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile.id, historyLoaded, isFirstEverChat, isLoading, proactiveData, feelContext, trainingWeek.loading, planKnown, messages, seenAttention, clockTick, reminderSettings, logsMeals, heartLoaded, refreshedTick, watchRead])
+  }, [profile.id, historyLoaded, isFirstEverChat, isLoading, proactiveData, feelContext, trainingWeek.loading, planKnown, messages, seenAttention, clockTick, reminderSettings, logsMeals, heartLoaded, refreshedTick, watchRead, zonesReading])
 
   // One-shot finalization of the synchronous fallback greeting once we know
   // (a) whether this is a genuinely first-ever conversation (no prior

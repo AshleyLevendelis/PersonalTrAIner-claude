@@ -2414,7 +2414,7 @@ export function TodayPanel({
           {watchRows && (
             <Suspense fallback={null}>
               <WatchLink rows={watchRows} cardio={watchTodayCardio} days={watchAhead} listEl={listEl} today={today} logs={logs}
-                title={workout!.focus?.trim() || 'Today\'s session'} profileId={profileId}
+                title={workout!.focus?.trim() || 'Today\'s session'} profileId={profileId} zoneFallback={profile}
                 noZones={zonesBarred(profile?.health_conditions)} finished={status === 'finished'} />
             </Suspense>
           )}
@@ -2580,7 +2580,7 @@ export function TodayPanel({
       {!watchRows && isPhoneApp() && (watchAhead.length > 0 || !!watchTodayCardio) && !peekDay && (
         <Suspense fallback={null}>
           <WatchLink rows={[]} cardio={watchTodayCardio} days={watchAhead} listEl={null} today={today} logs={logs}
-            title={workout?.focus?.trim() || 'Cardio'} profileId={profileId} noZones={zonesBarred(profile?.health_conditions)} />
+            title={workout?.focus?.trim() || 'Cardio'} profileId={profileId} zoneFallback={profile} noZones={zonesBarred(profile?.health_conditions)} />
         </Suspense>
       )}
 

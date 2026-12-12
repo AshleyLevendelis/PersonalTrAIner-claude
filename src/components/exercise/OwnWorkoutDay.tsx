@@ -285,7 +285,7 @@ export function ActiveCardio({ profileId, today, profile }: { profileId: string 
     <Suspense fallback={null}>
       <RecordActivityCard profileId={profileId} date={today}
         body={{ weightKg: profile?.weight_kg ?? null, age: profile?.age ?? null, gender: profile?.gender === 'male' || profile?.gender === 'female' ? profile.gender : null }}
-        noHeartBands={zonesBarred(profile?.health_conditions)} />
+        zoneFallback={profile} noHeartBands={zonesBarred(profile?.health_conditions)} />
     </Suspense>
   )
 }

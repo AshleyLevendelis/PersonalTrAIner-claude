@@ -126,7 +126,7 @@ async function main() {
   check('the coach is told the flag, the fitness line and each session\'s average and highest', ctx.includes(flag!.line) && ctx.includes('Easy jog: average heart rate 152 → 141 over 6 weeks') && ctx.includes(`${day(T, -1)}: Legs session, average 118, highest 161.`), ctx)
   check('nothing to tell: nothing said (a person with no watch costs the coach no words)', heartContextForCoach({ resting: null, recovery: null, fitness: [], sessions: [] }) === '')
   const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
-  check('the chat sends the picture as heart_rate_context, hands the flag to the events and the opener, and waits for it before speaking', /heart_rate_context:\s*heartContext/.test(chat) && /recovery:\s*heartRecovery,/.test(chat) && /recovery:\s*heartRecovery && !skip\.recovery/.test(chat) && /setHeartContext\(m\.heartContextForCoach\(picture\)\)/.test(chat) && /!planKnown \|\| !heartLoaded\) return/.test(chat))
+  check('the chat sends the picture as heart_rate_context, hands the flag to the events and the opener, and waits for it before speaking', /heart_rate_context:\s*heartContext/.test(chat) && /recovery:\s*heartRecovery,/.test(chat) && /recovery:\s*heartRecovery && !skip\.recovery/.test(chat) && /setHeartContext\(m\.heartContextForCoach\(picture\)\)/.test(chat) && /!planKnown \|\| !heartLoaded \|\| zonesReading\) return/.test(chat))
   const fn = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
   // RE-ANCHORED 6 Dec 2026 (Builder E14): the facts ride with his message and the rule is in the cached rulebook.
   const sec = fn.slice(fn.indexOf('- HEART RATE: use it'), fn.indexOf('- HEART RATE: use it') + 1600)
@@ -175,7 +175,7 @@ async function main() {
     check('an unreviewed session and a missed day still come first', pickNudge({ ...nin2, awaitingFeel: { date: T, isToday: false } }, [])?.kind === 'session_feel')
     check('it never tells him he got it wrong, and gives no heart rate to hold', !/too hard|too fast|wrong|should|must|keep (it|your heart rate) (under|below)/i.test(said?.text ?? ''))
     const chatSrc = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
-    check('the chat asks the rule with the plan\'s own session for the date, and passes no maximum when a condition is ticked', /effortGap: easyRanHard\(\{[\s\S]{0,400}session\?\.plannedActivity[\s\S]{0,300}zoneScale,/.test(chatSrc) && /const zoneScale = useZoneBasis\(profile\.id, activeSession\.date, !zonesBarred\(profile\.health_conditions\)\) \?\? null/.test(chatSrc))
+    check('the chat asks the rule with the plan\'s own session for the date, and passes no maximum when a condition is ticked', /effortGap: easyRanHard\(\{[\s\S]{0,400}session\?\.plannedActivity[\s\S]{0,300}zoneScale,/.test(chatSrc) && /const zoneRead = useZoneBasisRead\(profile\.id, activeSession\.date, !zonesBarred\(profile\.health_conditions\), profile\)\s*const zoneScale = zoneRead\.basis/.test(chatSrc))
     const coach = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
     check('the coach is told how to answer a yes: the talk test, why easy days are easy, and still no number to hold', /AN EASY SESSION THAT RAN HARD/.test(coach) && /talk test/.test(coach) && /Still never a heart rate number to hold/.test(coach) && /take their word and move on/.test(coach))
   }

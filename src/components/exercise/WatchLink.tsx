@@ -15,7 +15,7 @@ import { effortFromRpe } from '@/lib/lift-effort'
 import { useEffect, useRef, useState } from 'react'
 import { watchKg, watchTodayPayload, watchNowFrom, waitingWatchSets, subscribeWatchSets, dropWatchSets, pendingWatchFinish, type WatchRow, type WatchSet, type WatchDay } from '@/lib/watch-session'
 import { tickForWatchSet, watchSetNeedsFill, deleteForWatchUndo } from '@/lib/watch-ticks'
-import { useZoneBasis } from '@/hooks/useZoneBasis'
+import { useZoneBasisRead, type ZoneFallback } from '@/hooks/useZoneBasis'
 import { readNextSet } from '@/lib/next-set-label'
 import type { WatchCardio } from '@/lib/planned-rounds'
 import { watchRampFor, type WatchRampHeld } from '@/lib/watch-ramp'
@@ -38,7 +38,7 @@ function typeInto(id: string | undefined, value: string): boolean {
   return true
 }
 
-export default function WatchLink({ rows, cardio, days, listEl, today, logs, title, profileId, noZones, finished = false }: {
+export default function WatchLink({ rows, cardio, days, listEl, today, logs, title, profileId, zoneFallback, noZones, finished = false }: {
   rows: WatchRow[]
   /** Today's planned cardio session, for the watch to run (rounds or minutes). */
   cardio?: WatchCardio | null
@@ -51,6 +51,8 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   title: string
   /** Whose zone scale to send (useZoneBasis: the same maximum and resting rate as every other zone reader, B5). */
   profileId: string | null | undefined
+  /** The profile the phone holds in memory: with no signal, the zones come from its age as before B5. */
+  zoneFallback?: ZoneFallback | null
   /** A health condition is ticked: the watch shows heart rate, never a zone (the phone's own rule). */
   noZones: boolean
   /** Today's session is finished on the phone: the watch ends its weights workout. */
@@ -58,7 +60,10 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
 }) {
   // THE PHONE'S NEXT SET, read off the list's own Log set facts and kept as text so a redraw that changes nothing sends
   // nothing (his gym report 27 Nov 2026: the watch and phone named different lifts and numbers).
-  const zoneScale = useZoneBasis(profileId, today, !noZones) ?? null
+  // NEVER A SCALE THE PHONE HAS NOT READ (the lead's review 1b): while reading, or a failed read with nothing in memory,
+  // the field is left out and the watch keeps its last good one. Off or a condition sends "no zones" on purpose.
+  const zoneRead = useZoneBasisRead(profileId, today, !noZones, zoneFallback)
+  const zoneScale = zoneRead.state === 'reading' || zoneRead.state === 'failed' ? undefined : zoneRead.basis
   const [nowJson, setNowJson] = useState('')
   // A BOX TYPED ON THE LIST (Set 1's weight re-works the build-up, rampToward) is a draft, not a log: any change to a
   // tick's facts is the moment to work the build-up out again (the lead's review M1). The payload is text, so a redraw
@@ -102,7 +107,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
     const last = work.length >= r.sets && work.length > 0 ? work.reduce((a, b) => (b.set_number > a.set_number ? b : a)) : null
     return last ? { ...r, felt: effortFromRpe(last.rpe) } : r
   }
-  const payload = watchTodayPayload({ date: today, title, estimatedMax: zoneScale?.maxBpm ?? null, restingBpm: zoneScale?.restingBpm ?? null,
+  const payload = watchTodayPayload({ date: today, title, estimatedMax: zoneScale === undefined ? undefined : zoneScale?.maxBpm ?? null, restingBpm: zoneScale?.restingBpm ?? null,
     rows: rows.map(r => withFelt(withRamp(r, todayLogs, { draft: setDraft, extras: extraSetsFor }), todayLogs)), cardio, days: days?.map(d => ({ ...d, rows: d.rows.map(r => withRamp(r, [])) })), now, finished,
     acked: savedTick >= 0 ? watchSavedIds(today) : [], rest: phoneRestForWatch(restEndsAt, restTotalMs, restLabel) })
   useEffect(() => {

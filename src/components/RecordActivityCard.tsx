@@ -13,7 +13,7 @@ import { effortForRpe, effortLabel, type EffortKey } from '@/lib/cardio-effort'
 import { tracksSteps } from '@/lib/cardio-kinds'
 import type { CardioLogView } from '@/lib/cardio-log-store'
 import { mostlyZone, ZONES, type HeartReading } from '@/lib/heart-series'
-import { useZoneBasis } from '@/hooks/useZoneBasis'
+import { useZoneBasis, type ZoneFallback } from '@/hooks/useZoneBasis'
 import { isPhoneApp } from '@/lib/steps-store'
 import { pairedStrap, liveHeartSource, useLiveHeartRate } from '@/lib/strap-live'
 import { startLiveSteps, useLiveSteps, useLiveStepsState } from '@/lib/live-steps'
@@ -52,10 +52,12 @@ function Title({ name }: { name: string }) {
   )
 }
 
-export function RecordActivityCard({ profileId, date, body, noHeartBands, onLogged }: {
+export function RecordActivityCard({ profileId, date, body, zoneFallback, noHeartBands, onLogged }: {
   profileId: string
   date: string
   body: BodyForEstimate
+  /** The profile the phone holds in memory: with no signal, the zones come from its age as before B5. */
+  zoneFallback?: ZoneFallback | null
   /** A health condition or pregnancy is ticked: heart rate is shown, never sorted into zones. */
   noHeartBands?: boolean
   /** A workout was logged: the day re-reads itself. */
@@ -123,7 +125,10 @@ export function RecordActivityCard({ profileId, date, body, noHeartBands, onLogg
   }, [rec?.startedAt, endedAt])
 
   // THE ONE ZONE SCALE (B5): the same reads and function as the cardio card and Profile; a failed read is no zones.
-  const estimatedMax = useZoneBasis(profileId, date, !noHeartBands) ?? null
+  // THE SAME SESSION NEVER STORES A DIFFERENT EFFORT BY NETWORK TIMING (the lead's review 1b): the effort logged is the
+  // zone's word, so the ended card waits for the scale (undefined: still reading) before it offers the log.
+  const zoneBasisRead = useZoneBasis(profileId, date, !noHeartBands, zoneFallback)
+  const estimatedMax = zoneBasisRead ?? null
 
   if (!rec) {
     if (!logged) return null
@@ -269,7 +274,7 @@ export function RecordActivityCard({ profileId, date, body, noHeartBands, onLogg
         <Title name={name} />
       </div>
       {/* Until the phone has answered, "Reading": never a half-empty card that looks like no steps were taken. */}
-      {reading || !figures || !samples ? (
+      {reading || !figures || !samples || zoneBasisRead === undefined ? (
         <p className="text-sm text-muted-foreground" data-record-reading>Reading your phone…</p>
       ) : (
         <>

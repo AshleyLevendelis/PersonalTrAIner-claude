@@ -140,7 +140,11 @@ export function watchNowFrom(next: { set: string; name: string; weight: string; 
   return { id: row.id, ...(reps > 0 ? { reps } : {}), ...(next.weight && Number.isFinite(kg) && kg > 0 ? { kg } : {}) }
 }
 
-export function watchTodayPayload(p: { date: string; title: string; estimatedMax: number | null
+export function watchTodayPayload(p: { date: string; title: string
+  /** The zone scale's maximum: a number, null for NO zones (off, a condition), or undefined when the phone has not read
+   *  it (reading, or a failed read with nothing in memory): then the field is left out and the watch keeps its last good
+   *  scale (the lead's review of batch 1, 1b: a blank sent mid-read blanked the watch's zones for the whole workout). */
+  estimatedMax: number | null | undefined
   /** The one zone scale's resting rate (heart-series.ts zoneOf, B5): with it, the watch reads zones on the reserve. */
   restingBpm?: number | null; rows: WatchRow[]; cardio?: WatchCardio | null; days?: readonly WatchDay[]; now?: { id: string; reps?: number; kg?: number } | null; finished?: boolean
   /** The watch's sets this phone has saved today, by id (watch-sync.ts): the watch stops saying they are waiting. */
@@ -153,7 +157,7 @@ export function watchTodayPayload(p: { date: string; title: string; estimatedMax
     v: 1,
     date: p.date,
     title: p.title,
-    estimatedMax: p.estimatedMax ?? 0,
+    ...(p.estimatedMax === undefined ? {} : { estimatedMax: p.estimatedMax ?? 0 }),
     ...(p.estimatedMax != null && p.restingBpm != null ? { restingBpm: p.restingBpm } : {}),
     exercises: p.rows.map(r => watchExercise(r, r.done, r.warmupsDone ?? 0)),
     ...(p.now ? { now: p.now } : {}),
