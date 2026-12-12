@@ -12,6 +12,7 @@ import type { PlannedActivity } from '@/lib/types'
 import { SetBar, Swatch } from './ExerciseBar'
 import { PlannedSessionStart, usePlannedTimerBusy } from './PlannedRoundsStart'
 import { PlannedCardioRow, useCardioLogsToday } from './CardioSetRow'
+import { CardioZoneLine } from './CardioZoneLine'
 
 // ---------------------------------------------------------------------------
 // TODAY'S CARDIO SESSION, DRAWN AS A SESSION (his request 25 Nov 2026, with his Wednesday Assault Bike card: "cardio
@@ -167,6 +168,8 @@ export function PlannedSessionHero({ dayName, focus, planned: asPlanned, optiona
           {rounds && <Stat value={String(rounds.rounds)} unit={work} label="Rounds" color="var(--working-track-done)" testid="planned-stat-rounds" />}
           <Stat value={key ? effortLabel(key) : '—'} label="Effort" color="var(--chart-3)" testid="planned-stat-effort" />
         </div>
+        {/* HIS ZONES, WHEN HE SWITCHED THEM ON (10 Dec 2026, heart-zones.ts): the effort word, the zone, the talk test. */}
+        <CardioZoneLine effort={key} activity={planned.activity} hasRounds={!!rounds} />
         {rounds && (
           <div className="px-3 pb-3">
             <SetBar rampTotal={0} rampDone={0} workingTotal={rounds.rounds} workingDone={done ? (roundCount && roundCount.logged < roundCount.planned ? Math.min(rounds.rounds, roundCount.logged) : rounds.rounds) : 0} />

@@ -14,7 +14,7 @@
 // asked for; the cost is said instead (`advice`).
 // ---------------------------------------------------------------------------
 
-import { getRoleSetCeiling, getRoleSetFloor, reconcilePerSetLoads } from './exercise-plan'
+import { getRoleSetCeiling, getRoleSetFloor, reconcilePerSetLoads, loadingSetFloor } from './exercise-plan'
 import { getExerciseEntry, getVolumeRole } from './exercise-db'
 import { isMovementPrepRow } from './session-duration'
 import { isPregnant, lateInPregnancy } from './health-conditions'
@@ -101,14 +101,18 @@ function canBeMadeHeavier(ex: Exercise): boolean {
  * The advice for new numbers on one exercise (CSCS, mine; basis in BACKLOG). Each line says what the change does to
  * the training effect and the better option; none refuses.
  */
-export function doseAdvice(ex: Exercise, sets: number, reps: RepRange | null, profile: UserProfile, mainLift?: Exercise | null): string[] {
+export function doseAdvice(ex: Exercise, sets: number, reps: RepRange | null, profile: UserProfile, mainLift?: Exercise | null,
+  /** A loading week (not a deload or testing week): the floor is the one generation gave the slot (the lead's review). */
+  loadingWeek = true): string[] {
   const out: string[] = []
   const entry = getExerciseEntry(ex.name)
   const role = entry ? getVolumeRole(entry) : null
   const isLong = (profile.session_duration_preference || '45-60') === '90+'
   const main = ex.tier === 'tier_1_primary'
   if (role && !isMovementPrepRow(ex)) {
-    const floor = getRoleSetFloor(role)
+    // THE FLOOR GENERATION GAVE IT (the lead's review, 11 Dec 2026): in a loading week an accessory past beginner starts at
+    // 3 (exercise-plan.ts loadingSetFloor), so 2 is under it; a deload or testing week keeps the role's own floor.
+    const floor = loadingWeek ? Math.max(getRoleSetFloor(role), loadingSetFloor(entry, profile)) : getRoleSetFloor(role)
     const ceiling = getRoleSetCeiling(role, isLong)
     if (sets > ceiling) out.push(`${sets} sets is more than the ${ceiling} your plan gives ${ex.name}. Past that, the extra sets add tiredness faster than they add results, and the rest of the session pays for it.`)
     if (sets < floor) out.push(`${sets} set${sets === 1 ? '' : 's'} is under the ${floor} your plan keeps for ${ex.name}, so it will do less for you. It still counts.`)
@@ -183,7 +187,7 @@ export function changeExerciseDose(p: DoseChangeParams): DoseChangeResult {
     return { ...w, days: w.days.map(x => (x.day === dayName ? { ...x, exercises } : x)) }
   })
   const mainLift = week?.days.find(d => d.day === dayName)?.exercises.find(e => e.tier === 'tier_1_primary') ?? null
-  const advice = doseAdvice(target, sets, reps, profile, mainLift)
+  const advice = doseAdvice(target, sets, reps, profile, mainLift, !!week && !week.is_deload && !week.isCalibrationWeek)
   return changed ? { mesocycle: next, changed: true, advice } : { mesocycle, changed: false, refusal: "I couldn't find that exercise on that day.", advice: [] }
 }
 

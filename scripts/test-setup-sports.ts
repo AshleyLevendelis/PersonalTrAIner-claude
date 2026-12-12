@@ -94,8 +94,10 @@ check('no prescribed cardio on either class day',
 void planWithout
 // Measured as test:concurrent-activity §6 does: the notch acts on the weeks, read at week 2.
 const week2 = (m: ReturnType<typeof generateMesocycle>) => m.find(w => w.week_number === 2)
-const a2 = countWorkingSets(week2(quiet(() => generateMesocycle(withSport))))
-const b2 = countWorkingSets(week2(quiet(() => generateMesocycle(without))))
+// 60-90 SINCE 11 DEC 2026 (as test:concurrent-activity §6): the notch now trains one exercise fewer where the count cap
+// binds, and at 45-60 the day's other passes fill it back (BACKLOG). The rest of this file reads her own 45-60 plan.
+const a2 = countWorkingSets(week2(quiet(() => generateMesocycle({ ...withSport, session_duration_preference: '60-90' }))))
+const b2 = countWorkingSets(week2(quiet(() => generateMesocycle({ ...without, session_duration_preference: '60-90' }))))
 check('...and week 2 holds less work than it would without the sport (the recovery notch)', a2 < b2, [a2, b2])
 
 console.log('\n4. The wiring (source; verify:onboarding-turns §26 drives it)')
@@ -109,6 +111,27 @@ const app = strip(readFileSync('src/App.tsx', 'utf8'))
 const ins = app.indexOf('const profileInsert = {')
 const insEnd = ins >= 0 ? app.indexOf('.insert(profileInsert)', ins) : -1
 check('the profile insert names the column, or a reload forgets it', ins >= 0 && insEnd > ins && /concurrent_activities: enrichedProfile\.concurrent_activities \?\? \[\],/.test(app.slice(ins, insEnd)))
+
+console.log('\n5. One rule for how hard a sport is, on every road (the lead\'s review of 8893e70, item 3)')
+{
+  const { statedEffortFor } = await import('../src/lib/sport-demands')
+  const { isLegTaxing } = await import('../src/lib/days-ahead')
+  const mt = sportsIn('I do muay thai tue and thu evenings')[0]
+  const fb = sportsIn('I play football on wednesdays')[0]
+  const fb2 = sportsIn('I play football on wednesdays and saturdays')[0]
+  check('5a. setup stores no effort he did not say (the table\'s figure is an assumption, never his statement)', !!mt && mt.intensity === undefined && !!fb && fb.intensity === undefined, { mt, fb })
+  check('5b. unstated: a combat class counts as hard, once-a-week football does not, twice-a-week football does (the 2+ rule)',
+    !!mt && activityCountsAsLoad(mt) && !!fb && !activityCountsAsLoad(fb) && !!fb2 && activityCountsAsLoad(fb2), { mt, fb, fb2 })
+  const hard = sportsIn('I do hard sparring muay thai on tuesdays')[0]
+  const easyFb = sportsIn('I play easy casual football on tuesdays and thursdays')[0]
+  check('5c. an effort he SAID is stored as Profile stores it (hard 0.8, easy 0.4), and decides', hard?.intensity === 0.8 && activityCountsAsLoad(hard) && easyFb?.intensity === 0.4 && !activityCountsAsLoad(easyFb), { hard, easyFb })
+  check('5d. read from the clause naming the sport: "hard muay thai, and easy yoga"', statedEffortFor('Muay Thai', 'hard muay thai tuesdays, and easy yoga sundays') === 0.8 && statedEffortFor('Yoga', 'hard muay thai tuesdays, and easy yoga sundays') === 0.4 && statedEffortFor('Football', 'I play football') === undefined)
+  check('5e. the day ahead reads hard the plan\'s way (once-a-week unstated football is not leg-taxing, twice is, a combat class is)', !!fb && !isLegTaxing(fb) && !!fb2 && isLegTaxing(fb2) && !!mt && isLegTaxing(mt), { fb, fb2, mt })
+  const ui = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
+  check('5f. the coach\'s card reads his message through the same reader, never the coach\'s own number',
+    /buildConcurrentActivityProposal\(result\.proposal\.rawArgs, userSaid\)/.test(ui) && /theirWords != null\s*\?\s*statedEffortFor\(name, theirWords\)/.test(ui))
+  check('5g. a stored list with no effort is still a sport list', parseSportsSlot(JSON.stringify([{ name: 'Muay Thai', days: ['Tuesday'], movement_demands: ['striking'] }]))?.length === 1)
+}
 
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.log(`setup sports: ${failures} check(s) failed`); process.exit(1) }

@@ -404,8 +404,13 @@ if (marked.grid) {
   const first = rows[0]
   check('8g. a bodyweight lift with history still says "last time" on the set that has it',
     !!first && typeof first.marker === 'string' && first.marker.startsWith('last time'), bw)
-  check('8h. ...naming only figures that are in that row\u2019s boxes',
-    !!first && !!first.marker && (first.marker.match(/[0-9]+(?:[.][0-9]+)?/g) || []).every(n => first.boxes.some(b => parseFloat(b) === parseFloat(n))), first)
+  // RE-ANCHORED 11 Dec 2026 (the lead's Chin-Ups ruling): a blank box never offers more reps than the range's top, and
+  // "last time × N" stays a hint, so last time's reps may sit ABOVE the box, which then holds fewer; anything else the
+  // marker names is in the boxes.
+  const boxNums = first?.boxes.map(b => parseFloat(b)).filter(n => Number.isFinite(n)) ?? []
+  const lastReps = first?.marker ? parseFloat((first.marker.match(/×\s*([0-9]+)/) || [])[1]) : NaN
+  check('8h. ...naming only figures that are in that row\u2019s boxes, its reps capped at the range\u2019s top',
+    !!first && !!first.marker && (first.marker.match(/[0-9]+(?:[.][0-9]+)?/g) || []).every(n => boxNums.includes(parseFloat(n)) || (parseFloat(n) === lastReps && boxNums.some(b => b > 0 && b < lastReps))), first)
   check('8i. ...and a set with no history behind it says nothing',
     rows.length > 1 && rows.slice(1).every(r => r.marker === null), rows)
   await ev(`(() => { const row = document.querySelector('[data-testid="last-time"]'); if (row) row.scrollIntoView({ block: 'center' }) })()`)

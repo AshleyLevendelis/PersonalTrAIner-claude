@@ -186,7 +186,9 @@ const sep = await ev(`(() => {
     note: note?.innerText ?? null,
     inView: !!r && r.top >= 0 && r.bottom <= window.innerHeight,
     finisherRows: document.querySelectorAll('[data-testid="finisher-row"]').length,
-    finishHeading: !!document.querySelector('[data-testid="finish-heading"]') && !document.querySelector('[data-testid="finisher-row-optional"]'),
+    // A "Finish" heading with nothing of the session's own under it (re-anchored 11 Dec 2026: the optional cool-down
+    // is the session's own and sits under Finish; the separate walk never does).
+    finishHeading: !!document.querySelector('[data-testid="finish-heading"]') && !document.querySelector('[data-testid="finisher-row-optional"]') && !document.querySelector('[data-testid="cool-down"]'),
     saysFinisher: /finisher/i.test(document.querySelector('[data-tour="extoday"]')?.parentElement?.innerText ?? document.body.innerText),
   }
 })()`)

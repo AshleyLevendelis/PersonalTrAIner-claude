@@ -418,7 +418,9 @@ async function main() {
   check('...and its warm-up detector fires on a band drill', warmupOutside({ day: 'Monday', focus: 'x', exercises: [], warmup: { mobility: [{ name: 'Band Pull-Aparts' }, { name: 'Shoulder Dislocates (broomstick or band)' }] } } as never, samKit).length === 1)
   const drillsNeedingKit = (readFileSync('src/lib/warmup.ts', 'utf8').match(/needs_equipment: \['[^\]]+\]/g) ?? []).length
   check('the gate\'s table of warm-up drills that need kit is the whole of the source\'s', drillsNeedingKit === Object.keys(WARMUP_DRILL_KIT).length, drillsNeedingKit)
-  const minimalistNoInjury = samProfile({ injuries: [] })
+  // 45-60 (re-anchored 11 Dec 2026): a 30-45 session's warm-up now guarantees no mobility drill (warmup.ts, the 8-10
+  // minute warm-up), so the tester's own length can no longer show a band drill to take away.
+  const minimalistNoInjury = samProfile({ injuries: [], session_duration_preference: '45-60' })
   const tierWarmups = new Set(generate(minimalistNoInjury, 'sam:3').flatMap(w => w.days.flatMap(d => warmupNames(d))))
   const noBandWarmups = new Set(generate(withKit(minimalistNoInjury, [{ mode: 'hasnt', items: ['bands'] }]), 'sam:3').flatMap(w => w.days.flatMap(d => warmupNames(d))))
   const withBandsWarmups = new Set(generate(withKit(minimalistNoInjury, [{ mode: 'only', items: ['dumbbells', 'bench', 'bands'] }]), 'sam:3').flatMap(w => w.days.flatMap(d => warmupNames(d))))
@@ -564,7 +566,8 @@ async function main() {
   }
   setSupabaseClient({ from: (table: string) => tableProxy(table), rpc: () => tableProxy('rpc') } as never)
 
-  const tierPlan = generate(samProfile(), 'sam:2')
+  // 45-60 since 11 Dec 2026, for the same reason as the warm-up checks above (the trial's warm-up check needs a band drill).
+  const tierPlan = generate(samProfile({ session_duration_preference: '45-60' }), 'sam:2')
   const statements: Statement[] = [{ mode: 'only', items: ['dumbbells', 'bench'] }]
   // ONE DAY IS ALREADY TRAINED: a week-1 day that holds kit he does not have,
   // so the guard has something to protect (a guard on a day nothing would

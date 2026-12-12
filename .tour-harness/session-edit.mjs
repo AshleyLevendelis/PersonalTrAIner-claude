@@ -116,7 +116,9 @@ check('1g. ...and no change to an exercise is left loose on the row', (strayVerb
 // is the half that tests it: the calculator stays ON THE ROW, not in the menu.
 await escape()
 const loadedName = (await ev(`(() => {
-  const r = [...document.querySelectorAll('[data-exercise-name]')].find(x => /~\\s*[\\d.]+\\s*kg/i.test(x.innerText || ''))
+  // A ROW THAT LOADS PLATES (12 Dec 2026), by the app's own rule: the first weighted row became a cable row.
+  const plates = new Set(window.__platesLoad ?? [])
+  const r = [...document.querySelectorAll('[data-exercise-name]')].find(x => plates.has(x.getAttribute('data-exercise-name')) && /~\\s*[\\d.]+\\s*kg/i.test(x.innerText || ''))
   return r ? r.getAttribute('data-exercise-name') : null })()`))
 check('1h. a row with a weight on it is there to read', !!loadedName, loadedName)
 if (loadedName) {

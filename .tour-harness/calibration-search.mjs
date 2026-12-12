@@ -123,6 +123,7 @@ check('1. the build-up is drawn ABOVE the working sets, in the same grid',
 check('2. ...and says what it is for, on screen',
   /ramp|warm.?up/i.test(buildUp?.caption || '') && /not counted|doesn.t count/i.test(buildUp?.caption || ''),
   buildUp?.caption)
+const searchWordsBefore = await ev(`(() => { const sec = ${SECTION}; return sec ? { cue: !!sec.querySelector('[data-testid="calibration-cue"]'), startHere: /start here/i.test(sec.innerText), startAt: /Set 1 · start at/.test(sec.innerText) } : null })()`)
 check('3. the number is labelled START HERE', (await ev(`(() => { const sec = ${SECTION}; return sec ? /start here/i.test(sec.innerText) : false })()`)) === true)
 const probe = await ev(`(() => { const sec = ${SECTION}; const c = sec && sec.querySelector('[data-testid="probe-chip"]'); return c ? c.textContent.trim() : null })()`)
 check('4. one start line ("start at", plain words since 15 Nov 2026), not three identical set chips', /Set 1 · start at ~?[\d.]+kg/.test(probe || '') && (await ev(`(() => { const sec = ${SECTION}; return sec ? /\\bS1: \\d/.test(sec.innerText) : true })()`)) === false, probe)
@@ -131,6 +132,11 @@ check('5. set 1 is pre-filled with the start weight', !!b1 && /^\d/.test(b1.plac
 check('6. sets 2 and 3 are empty and say which set they wait on, never "type it" (his report, 15 Nov 2026)', !!b2 && !!b3 && b2.value === '' && b3.value === '' && b2.placeholder === 'after set 1' && b3.placeholder === 'after set 2', { b2, b3 })
 await scrollTo('/Ramp up first/i'); await wait(500); await shoot('calibration-search-start')
 
+// Set 1's reps TYPED one under the range's top (R4, 11 Dec 2026): an untyped tick logs the top, which is also set 2's
+// default, so a copy and a default would print the same number and 9c could not tell them apart.
+const set1Typed = await ev(`(() => { const sec = ${SECTION}; const el = sec && sec.querySelector('input[id$="-s1"][id^="setgrid-reps-"]'); if (!el) return null
+  const top = Number(el.placeholder); if (!(top > 1)) return null; (${setValue})(el, String(top - 1)); return top - 1 })()`)
+await wait(300)
 check('7a. ticking set 1', await tapSave(1))
 await wait(1200)
 check('7b. ...logs it', (await savedState(1)) === 'Set 1 saved', await savedState(1))
@@ -144,6 +150,14 @@ check('9. ...About right keeps set 1\u2019s weight, Easy is heavier, Hard is lig
   kgOf('right') === parseFloat(b1?.placeholder) && kgOf('easy') > kgOf('right') && kgOf('hard') < kgOf('right'), { easy: kgOf('easy'), right: kgOf('right'), hard: kgOf('hard') })
 check('9b. ...each answer says out loud the weight it sets, and is a 44px tap',
   (ask?.buttons || []).length === 3 && ask.buttons.every(b => b.aria.includes(`${b.kg} kg`) && b.h >= 44), ask?.buttons)
+// "ABOUT RIGHT" COPIES SET 1'S REPS (the lead's QA walker Q3, R4, 11 Dec 2026): it fills set 2 at set 1's weight, and his
+// 27 Nov "Copy the last set" applies whenever the weight stays, so set 2's reps read set 1's, not the plan's number.
+await ev(`(() => { const sec = ${SECTION}; const b = sec && sec.querySelector('[data-testid="probe-feel"] button[data-feel="right"]'); if (b) b.click(); return !!b })()`)
+await wait(500)
+const set1Reps = set1Typed
+const reps2Right = await ev(`(() => { const sec = ${SECTION}; const el = sec && sec.querySelector('input[id$="-s2"][id^="setgrid-reps-"]'); return el ? { value: el.value, placeholder: el.placeholder } : null })()`)
+check('9c. "About right" keeps set 1\u2019s weight AND copies its reps into set 2 (Copy the last set)',
+  set1Reps != null && !!reps2Right && reps2Right.value === '' && Number(reps2Right.placeholder) === Number(set1Reps), { set1Reps, reps2Right })
 check('10a. tapping Easy', (await ev(`(() => { const sec = ${SECTION}; const b = sec && sec.querySelector('[data-testid="probe-feel"] button[data-feel="easy"]'); if (!b) return false; b.click(); return true })()`)) === true)
 await wait(500)
 const b2after = await box(2)
@@ -203,6 +217,18 @@ const easyKg = parseFloat((/up to ([\d.]+)\s*kg/.exec(easy3 || '') || [])[1] || 
 check('15b. ...set 3\u2019s box stays empty, waits on set 2 and asks "How was set 2?" first', !!b3waits && b3waits.value === '' && b3waits.placeholder === 'after set 2' && ask3, { b3waits, ask3 })
 check('15c. ...and its Easy answer moves more than one step from set 2 (set 2 went well past the range)', easyKg > set2Kg + 2.5, { set2Kg, easy3 })
 await shoot('calibration-search-nudge')
+
+// ONCE EVERY WORKING SET IS LOGGED THE SEARCH IS OVER (the QA walker, 11 Dec 2026): a done testing-week squat still read
+// "Find your weight this week… START HERE · Set 1 · start at ~70kg" over three logged sets. Set 3 takes the Easy answer
+// above, so the card goes to 3 of 3, and the search's header, label and start hint go with it.
+check('16a. ticking set 3 (filled by the answer above)', await tapSave(3))
+await wait(1500)
+const searchWordsAfter = await ev(`(() => { const sec = ${SECTION}; return sec ? { saved: [...sec.querySelectorAll('button')].some(b => b.getAttribute('aria-label') === 'Set 3 saved'), cue: !!sec.querySelector('[data-testid="calibration-cue"]'), startHere: /start here/i.test(sec.innerText), startAt: /Set 1 · start at/.test(sec.innerText) } : null })()`)
+check('16b. while the search ran, the card showed its header, START HERE and the start hint (so 16c binds)',
+  !!searchWordsBefore && searchWordsBefore.cue && searchWordsBefore.startHere && searchWordsBefore.startAt, searchWordsBefore)
+check('16c. with all three working sets logged, the find-your-weight header, START HERE and "Set 1 · start at" are gone',
+  !!searchWordsAfter && searchWordsAfter.saved && !searchWordsAfter.cue && !searchWordsAfter.startHere && !searchWordsAfter.startAt, searchWordsAfter)
+await shoot('calibration-search-done')
 
 console.log(failures === 0 ? '\nCalibration week reads as a search on the screen.\n' : `\n${failures} check(s) FAILED.\n`)
 ws.close(); chrome.kill(); server.close()

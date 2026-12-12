@@ -4,7 +4,7 @@
 // first open card in the list) and one tap saved a Chin-Up set never done. It also reported two taps 250 ms apart logging
 // two sets; on the whole app that did not reproduce at 100, 300 or 450 ms (the tick's own save already holds), so no
 // lockout was added and check 2 holds the property instead.
-// On the whole app (app-boot.html, ?session-day), a real session. PORT 9792.
+// On the whole app (app-boot.html, ?session-day, a functional goal so today keeps its carry and core superset), a real session. PORT 9792.
 // ---------------------------------------------------------------------------
 import { startDriver } from './driver-kit.mjs'
 
@@ -16,7 +16,7 @@ const inSuperset = n => `[...document.querySelectorAll('[data-testid="superset-a
 const btn = re => `[...document.querySelectorAll('button')].find(b => ${re}.test((b.textContent || '').trim()))`
 
 // seen-loaded: the loaded lifts have been done before, so each card is an ordinary session (F8, 4 Dec 2026).
-await go('&session-day=1&seen-loaded=1')
+await go('&session-day=1&seen-loaded=1&goal=functional')
 check('0a. the app is up', (await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)) === true)
 await wait(1500)
 if (await ev(`!!(${btn('/^Not now$/')})`)) { await clickAt(btn('/^Not now$/')); await wait(500) }

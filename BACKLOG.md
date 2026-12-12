@@ -678,6 +678,186 @@ Newest first. One line each.
   code, fixtures added, both then caught), `verify:round-end-early` (30 checks at 390x844; 10 mutations, 9 caught
   first time, the tenth after the driver gained a tap mid-round), `test:watch-flow` (196, the paused-round controls expectation changed on purpose). Needs a frontend deploy on
   merge and a phone and watch rebuild; no edge function, no migration.
+- [x] **THE LEAD'S REVIEW OF 7132010 AND THE QA WALKER'S FIVE, 11 DEC 2026 (Builder B4; rulings the lead's, CSCS; fail
+  SAFE).** Plan: `docs/plans/load-session-fixes.md`, "The lead's review". HARD STOPS: H1 no zone line unless the profile
+  read succeeded and holds no condition (a failed read had read as "none"; test 5h had used 'pregnant', the stored code
+  is 'pregnancy'); H2 a first exposure priced from his other lifts sits above the plan only for someone who may catch up,
+  F8 kept for the rest, the 28-week hold reaches a first or related price; H3 no block-start raise offer from 28 weeks.
+  SILENT DEFAULTS: S1 one lifter context (`lifter-context.ts`): a missing level or injuries list is no catch-up, on the
+  card, the summary and a swap; S2 the deload resume holds a cut-short session and stays inside one session's ceiling
+  (3 x 15 at 100 before a 3-5 block had carried to 122.5; now 105 / 110 / 102.5 barred); S3 a session peak counts only
+  within 15 of the age estimate (no age: two sessions, at most 210), and Profile and the card read one source
+  (`useZoneBasis`); S4 one sport table (`sport-demands.ts`) for setup, Profile and the coach; an unrated sport keeps the
+  old count; S5 an untyped tick is "done as prescribed" (40 x 12 before a 6-8 week priced 42, now 40), the 20% cap needs
+  Easy or About right; S6 one session's move (`sessionRaiseCeilingKg`) for the card, outgrown, the resume, the set
+  nudge's chain and the testing week. TRIM (T1): required work stays, "elsewhere" counts days, each plane its own
+  pattern, and (found when the push:pull check stopped being vacuous) never out of the push:pull band. SMALL: cool-down
+  heavy by the range's bottom, hips flagged, a pregnancy version; the dose sheet's floor 3 for a loading accessory.
+  THE QA WALKER: (a) the finish card's "next session" is the next session's card (`nextSessionLines`), for lifts done
+  today, on the plan the testing week just rewrote, never "today"; (b) "easy sets" only of sets answered Easy; (c) an
+  upper/lower week of four or six days had two Squat & Carry days: a Hinge & Legs track, and the scorer's new
+  `lower_mains_not_alternated` (it never fired because the grid only asks for the app's own split, and the only hinge
+  check was "a hinge somewhere"; Selection scores are not comparable on weeks it fires on); (d) the same substitution
+  group outscores the same tier in a swap list; the hip abduction and adduction machines are `isolation_hip` (were
+  hip_hinge), priced as before. FOUND BY THE SWEEP, fixed: as the richest leg track, Hinge & Legs was the FALLBACK for
+  a day that could not be built, so a shoulder-flagged bodyweight combat week trained two hinge days and no squat day (4
+  of 96 grid plans); the fallback search skips it (`test:lower-mains-alternate` §4). A sore hip now "wipes" the
+  isolation_hip pattern, which holds only the two hip machines, excluded for a sore hip before the retag too (gate
+  amended, every leg-day pattern still held). A four-day upper/lower week has one carry day now, so frozen-weeks' carry
+  checks sweep six-day weeks as well, or no carry reaches the cap. QA WALKER Q2 (the lead, same day): (B) Profile's
+  schedule saved and asked to rebuild on every tap, so Friday to Saturday asked twice and the first question covered
+  the second tap; taps now change a draft, saved together with one offer on "Save days" or on leaving the sheet
+  (`verify:profile-fixes` §12, 2/2 mutations). (E) a testing-week lift with every working set logged still read "Find
+  your weight this week… START HERE · Set 1 · start at ~70kg"; those go once the sets are in
+  (`verify:calibration-search` 16a-16c, 1/1). (F, CSCS mine) a 20-30 minute four-day hypertrophy week had about 4 chest
+  and 6 back sets against 15 legs, with a carry in the lower day's three or four places: a hypertrophy week's squat day
+  is "Squat & Legs", its carry place a chest press (where chest sits below back past the 1:1.25 band) or a row, paired
+  with the squat as a non-competing pair; a fat-loss week carries on one day at most; conditioning and functional keep
+  theirs; a six-day upper/lower week alternates (an upper pull day replaces the half-lower Pull & Hinge). Measured,
+  20-30 four-day upper/lower: chest 4 -> 6, push 7 -> 9, pull 6.5 -> 9.5, legs 15 -> 12; six-day: legs 24.8 -> 21. The
+  scorer gains `short_hypertrophy_upper_starved` and `carries_more_than_goal_needs` (new, so no before-counts), and
+  `test:lower-mains-alternate` §5 walks every split for both (7/7 mutations). THE TESTING WEEK SAYS ONE EFFORT (the
+  lead's): its stored note said the goal's "taken close to failure" beside "RPE 6"; it now says only RPE 7 (3 reps
+  left), the effort its "About right" means, and the goal's line moves to the week after (`test:week-note`, 3/3).
+  QA WALKER Q3 (CSCS, the lead's R1, mine R2): (R1) three Easy sets of 10 kg x 15 gave week 2 10 kg for 14-17 while
+  the card said 12; an all-Easy lift now takes the card's own find-your-weight start (`findWeightStartKg`), inside the
+  same one-session ceiling. COST, named: "Easy" is read as 5 in reserve, so by Epley 12 kg x 14 is near the limit; the
+  answer's "four or more" is a lower bound and the next session's first set re-tests it. (R2) three Hard sets of 6 kg x 12
+  supported about 5 kg for week 2's 14-17, and the dumbbell step put it back at 6 for MORE reps; where Hard sets meet a
+  step above what they support, week 2 keeps the tested range (6 kg x 12-15), and the receipt says so (it had said
+  "from your 5kg set", a set he never did). (R3) already on this branch: the finish card says "next session", never
+  "today" (`test:progression-rules` 10c). (R4) "About right" fills set 2 at set 1's weight, a typed value, so "Copy the
+  last set" never ran: the same weight now copies the reps however it got there (`sameWeightRepsFor`). (R5) a band move
+  drew "0 kg [BW]": its rows show "Band", no kg box, no bodyweight switch, and a tick still logs. Gates:
+  `test:testing-week-both-ways` §11 (3/3), `verify:calibration-search` 9c (1/1), `verify:exercise-add` §9 (1/1). Re-anchored
+  for F: calibration-search, exercise-today, frozen-weeks and session-length (functional twins for carries and
+  supersets), injury-rebuild, session-shape-rules 2d4 (the trim's direction; 2/2), compound-order 1a, warmup-fits-day 5b,
+  push-pull-score, lighter-today, testing-week-factor (the seed found, not assumed). NOT re-mutated: the re-anchored
+  fixtures whose check logic did not change (5b, 2b, 1a). THE GRID'S FIRST READ OF THE NEW CARRY RULE: 789 of 9,216
+  flagged, every one combat style, whose own requirement puts a loaded carry on most of its days (3-4 a week): the
+  style's choice, so the rule exempts combat (`test:lower-mains-alternate` 5g, 1/1). OPEN, for the lead: whether a
+  fighter on a hypertrophy or fat-loss goal needs a carry on four days a week (a combat-style question). NAMED, not built: an upper/lower week's
+  chest is still one press slot at 30-60 minutes (6-7 sets a week); a true mixed upper day would fix it. (e) sim:users P4 10.5% -> 6.5% of 400 (a never-logged lift's deload is the week
+  before's first-session price x 0.7). NOT MINE, traced: B2's breaches are targets inside the plan's own printed range
+  (core drills printed 18-23 to 20-25, his 18 Nov "bodyweight alone not capped"); P9's are other rules overriding "Too
+  easy" correctly (late-pregnancy holds, a prescribed set short of the range, a lift away two weeks, Hard twice). P4
+  residue: late-pregnancy holds (the card before held under what he lifted) and small cable stacks, not fully traced.
+  COST, named: T1 takes recovery_volume_not_reduced 403 -> 476 of 9,216 (low weeks keep more lifts); S6 means the
+  testing week moves week 2 at most 5% (upper) or 10% (lower compound) over the heaviest tested set, one step barred.
+  Gates: `test:progression-rules` (61), `test:low-recovery-trim` (new, 14), `test:lower-mains-alternate` (new, 13),
+  `test:session-shape-rules` (54), `test:set-nudge` (32), `test:testing-week-both-ways` (40), `test:add-sport` (19),
+  `test:calibration-search`, `test:exercise-dose`, `test:lift-effort`, `verify:load-session` C4-C5. Mutations: 36 + 3 +
+  8 + 2 + 8 + 2 (the fallback) + 1 (the carry cap) + 1 (hip wipe), all caught but M4 (no-age single peak: equivalent, the second-highest peak is undefined anyway) and M6
+  (barred lifter's "at most printed" binds only when no testing price exists).
+  THE DRIVER SWEEP AT 8dce2e8 (97 of 102 green), five fixed: (1) the band row caught Clamshell, a move listing BOTH
+  bodyweight and a band: a band-only row now needs no 'bodyweight' (`verify:calibration-search` 12-13). (2) The harness
+  profiles lacked `health_conditions`, which the database always fills, so the zone line's "not known is not none"
+  fail-safe hid it (`verify:load-session` C2). (3) A REAL DEFECT: finishing with no signal drew NO summary. The finish
+  card's next-session read loads a rule on demand; with no signal the load threw and the throw reached Finish. A read
+  that fails now leaves its lines out (never a guessed figure in their place) and the Finish always draws its card
+  (`test:progression-rules` 10d-10e, 2/2; `verify:gym-offline` 52/52). (4) A REAL DEFECT: "never give me Barbell Bench
+  Press again" asked "Did you mean Barbell Bench Press, Incline Barbell Bench Press?" because the longer name contains
+  the shorter; an exact full name now wins outright, a partial word is still a question (`verify:tradeoff-reach` 2e-2f,
+  the sweep's red run is the mutation). (5) `verify:next-set-now` needed a superset and a hypertrophy week now trades its
+  carry for upper work: the harness takes `?goal=` (an input) and the driver uses a functional week.
+  THE FULL DRIVER SWEEP AT 57b4142 (289 drivers, three at once): 266 green, 24 red. Re-run one at a time, 16 were the
+  parallel run (setup and onboarding drivers fighting for CPU) and passed alone. Eight were my plan changes, each a
+  driver re-anchored by its INPUT, no app code changed: a moderate main lift builds up in two rows, not three (the
+  lead's ruling; `verify:ramp-readonly`, `verify:warmup-rows`, `verify:six` take two; `verify:warmups-one-tap` moves
+  to the strength week, sets of 4-6, three rows, and reads row 1's numbers instead of pinning the empty bar); the first
+  weighted row became a cable row, which rightly has no plate calculator (`verify:session-edit` 1i and
+  `verify:bodyweight-progress` 3h pick a row the app's own `takesPlateCalculator` says loads plates, published by the
+  harness as `__platesLoad`; both green on `main` first); a hypertrophy squat day trades its carry (`verify:qa-walk`
+  runs a fat-loss week, which keeps that day's carry); the later day's last exercise became a timed hold
+  (`verify:dose-change` walks back to the last exercise prescribed in reps). Mutations: 2/2 caught (the dose sheet's
+  reps stepper renamed; "Log all" skipping one row). All 24 green alone.
+  THE LEAD'S RE-REVIEW OF 8893e70 (12 Dec 2026; CSCS the lead's): five fixes, each with a mutation-tested gate (11 of 11
+  caught). (1) H2 HELD ON THE RELATED-LIFT ROAD: a barred lifter (beginner, flagged or "Other" joint, any pregnancy, level
+  or injuries not known) never opens a never-logged lift above the printed weight from a related lift either; and a related
+  lift's untyped tick (no effort answer, at the top of the range ITS day prescribed, or any unanswered set when that day is
+  not known) is read as done as prescribed: it supports its own weight converted for as many reps as it logged or fewer,
+  never more, and never above the same set read to the limit (`test:progression-rules` 8f-8g, `test:related-lift-price`
+  6t1-6t4). (2) A LIGHTER WEIGHT HE CHOSE LOWERS THE BLOCK AGAIN with no typed reps on a rising range (S5 had switched the
+  24 Nov rule off there): the weight he finished (`provenKg`) decides (`test:testing-week-both-ways` 11e, F1 on the
+  12-15 -> 14-17 shrugs; 10c rewritten). (3) ONE RULE FOR A SPORT'S EFFORT: how hard is read from his own words
+  (`sport-demands.ts statedEffortFor`, the clause naming the sport) on setup, the chat's own offer and the coach's card (the
+  coach's number is no longer stored); the sport table's figure is an assumption and is not stored; an unstated effort
+  counts as hard for a combat or contact sport (striking or grappling demands, rugby included), else at 2+ sessions a week;
+  the day-ahead clash reads the same rule (`test:setup-sports` §5). (4) ZONES FAIL SAFE ON EVERY SCREEN: one test
+  (`health-conditions.ts zonesBarred`: not a readable list, or any condition) on Today's watch link, Home's watch card, own
+  workouts, the coach's heart facts, the zones sheet and Profile's row (`test:session-shape-rules` 5h4-5h6). (5) A MISSING
+  INJURIES LIST IS NOT KNOWN in `lifterContextOf` (null joints: barred). F2: the 28-week hold is its own function
+  (`holdForLatePregnancy`) and is asked directly (8d2). Needs the `chat-gemini` deploy (the coach tool's words, the
+  why-sheet lines). NOT DONE, for B5 (the lead's list): 6. the 28-week hold anchored on a deload weight; 7. a whole-block
+  swap steps up from 28 weeks; 8. "Too easy" +10% for a barred lifter; the cool-down for "Other"; the Figure-4 pregnancy
+  version; the combat carry question; and one zone definition for every reader (the fail-safe is shared, the zone maths is
+  not yet).
+- [ ] **THE WEIGHT AND SESSION FIXES, 11 DEC 2026 (Builder B4; Ashley's "yes start the weight and session fixes", and
+  his 10 Dec "I do want heart rates in that").** Plan: `docs/plans/load-session-fixes.md`. Evidence: the plan audit of 10
+  Dec (A1). WHAT WAS WRONG (measured, A1's scripts on `main` f879cfc): main lifts noticeably light (gap < 0.90) after
+  73% of deloads; a lifter who ticks without typing light on 91% of main sessions, 13 of 98 lifts ever caught up; the
+  block offer fired 0 times in 450 plans; his week 79% of rows at 2 sets (two Muay Thai classes at any effort took a
+  notch of recovery, and low recovery got no top-up); a 15-minute warm-up; no cool-down. WHAT CHANGED: Part 1 (L1, L3-L8:
+  resume after a deload from the pre-deload session, an unfinished session holds, each session judged on its own date's
+  range, a tick logs the top of the range, the offer reads loading weeks, week 2 at 2 in reserve with a 1.2 cap when
+  answered, double progression with catch-up, caps and reps-first); Part 2 (items 7-11: hard-only sport, low recovery
+  topped up and one exercise fewer where the cap binds, accessories at 3 sets, exercise caps, a RAMP build-up by pattern
+  and intensity, a cool-down, opt-in heart-rate zones). DECIDED BY ME, flagged to the lead: "the prescribed reps" for a
+  tick is the TOP of the range (his authorisation names a ticked set as the prescribed reps; it REVERSES his earlier
+  bottom-of-range rule); the 5%/10% caps also hold the 18 Nov "outgrown" jump (a bench at 100 x 20 now moves 5%, not
+  10%); novice takes the intermediate's exercise cap; the prep move stays at his 18 Sep half though the ladder now
+  starts at 40%. CSCS REVIEW in the plan doc. NOT CHANGED, named: L2 (a new block's accessory starts at the testing
+  week's price, median gap 0.72: the biggest light-accessory cost left); some 2-set rows and a 7th exercise come from
+  later balance passes (a pull added to a pressing week, a thin day's trunk work), not from selection; the full 835-gate
+  sweep was not run (see the report for what was). RESULTS (measured, tables in the plan doc): main lifts light after a
+  deload 74% -> 0%; a ticker's lifts that ever caught up 13 -> 98 of 98; honest logger's main sessions light 29% -> 1%;
+  block offers taken 0 -> 60; L2 accessory first gap 0.72 -> 0.83; his week's rows at 2 sets 94% -> about 6%, warm-up
+  15.5 -> 11.5-12 min; a cool-down on 86% of full-gym days. Quality: 0 of 9,216 below the floor; audit 17,427 of 17,427.
+  FOUND ON THE WAY AND FIXED: (1) a tick logging the top and "one more rep" widening the row had a ticker chasing a
+  bodyweight lift a rep a session without end (sim:users B2: 1,057 people on main, 1,568 here, 171 after); the card's
+  chase on a lift that takes no added weight now stops at 20 or the plan's own top (CSCS, mine; CLAUDE.md). The 171 left
+  are targets inside the plan's own printed range (it prints up to 26 on those lifts, his 18 Nov "bodyweight alone not
+  capped"): the simulator's rule and the generator disagree, the lead's to settle. (2) The watch was sent a climbing
+  day's TOP weight (97.5) while the phone saved set 1 at 82.5, on main too; it now gets the next set's own weight.
+  (3) A 20-30 session at every other floor ran seconds over (the build-up priced at 75 s a set); the 20-30 set trim runs
+  once more last. OPEN, THE LEAD'S: `test:quality` fails on `recovery_volume_not_reduced`, 726 -> 2,477 plans. Cause:
+  accessories start at 3 sets, which cancels low recovery's 0.75 set multiplier, and with the top-up exemption removed
+  (the instruction) low-recovery days are filled to the session's time like anyone's, so low trains about 87% of high's
+  volume, not 75%. Fewer exercises does not fix it (measured on 439 low-recovery profiles: one fewer 418 failing, a
+  quarter fewer 361, the time is refilled with work). The CSCS answer is a shorter low-recovery session (fewer
+  exercises at 3 sets, the spare time as optional mobility), which partly reverses item 7's top-up instruction, so it
+  was not built. Re-anchored gates and drivers, each on its property and mutation-tested, are listed in the report.
+  THE LEAD'S RULINGS, SAME DAY, BUILT: (a) **low recovery trains a shorter session**: the week is weighed against the same
+  person at genuinely high recovery (a base week on its own fixed random stream; sports kept on the schedule, out of the
+  notch) and gives up whole spare exercises, isolation first, to about 0.75 x 0.93 of that week (the proxy overstates a
+  high week, measured), never a main lift, prep or rehab drill, conditioning, the trunk floor, or a push/pull/squat/
+  hinge/single-leg/carry lift that is the day's last of its pattern unless the week keeps it twice elsewhere; its set
+  top-up and selection are sized to three quarters of the session and the optional filler to the whole. MEASURED on 439
+  low-recovery grid profiles: over the scorer's bar 418 -> 90, median 0.87 -> 0.69 of high, 0 days under the minimum or
+  over the maximum, mean optional time 27.5 min. His week: 12-13 sets a session, rows at 2 sets about 3%. Tried and
+  removed as inert once isolation went first: a push:pull guard and a prep-drill guard (the outcomes are held by
+  test:session-shape-rules 2d4 and test:warmup-fits-day 4c). (b) **20-30 pairs before the time cap**: one rule
+  (shortSessionPairs) for the cap and the labels; MEASURED 3.48 -> 3.49 exercises: the limit is the 20-30 time model
+  (main 120 s rests, accessories 75 s, a 25-minute midpoint), so 4-5 needs a decision on rests or on sizing to 30.
+  Pairing the main lift too was tried, changed nothing measurable, and was taken out. (c) **heavy is sets of 5 or
+  fewer**, read off the range's bottom (4-6 and 5-7 climb in three rungs, 6-8 in two). (d) bodyweight past 20: left.
+  **20-30 STAYS AT 3-4 EXERCISES: the lead's ruling (CSCS), 11 Dec 2026.** The rulebook's Decision 5 asked for 4-5 in
+  pairs; NOT TAKEN, because his own 15 Nov 2026 ruling already sets a 20-30 session at "main lift and two accessories",
+  and a short session should be denser, not longer: the 4-5 could only come from sizing 20-30 work to the 30-minute top
+  or cutting accessory rests, both refused. The pairing-before-the-cap rule (shortSessionPairs) stays; it moved the mean
+  3.48 -> 3.49. Heavy read off the range's bottom: confirmed by the lead.
+  **THE THREE RISES, TRACED AND FIXED (the lead's ask before merge):** exercise_changed_within_block 0 -> 7 -> 0 (the
+  trim took a pressing day's only pull; the week's "a day that presses also pulls" pass re-adds one in loading weeks
+  only, so the deload differed: the trim keeps it); set_hierarchy_inverted 0 -> 3 -> 0 (balanceThigh let a main lift
+  give sets below the accessory it fed, 5 -> 3 beside 3 -> 4: a main lift now gives only while it stays at or above every
+  accessory, asked after the receiver's set); day_label_mismatch 1 -> 17 -> 0 (the trim, and the time cap's Phase 4 under
+  low recovery's shorter budget, took what a day's name promises: both now ask dayHoldsDefiningWork). Scanned on every
+  low-recovery plan (3,072): 0 of each. FINAL at 59d39f2: test:quality green, 0 below the floor, 11.77, recovery 726 ->
+  403; audit passed; 546 of 548 test gates (coach-exam-fresh, harness-clock: red on main); 102 of 102 drivers.
+  QUALITY (9,216, at 1f7282c): 0 below the floor, 11.77 average, test:quality green; recovery_volume_not_reduced 726 ->
+  400 (2,477 before the trim); frozen_week 4,568 -> 4,350; NAMED RISES, small: day_label_mismatch 1 -> 17,
+  exercise_changed_within_block 0 -> 7, set_hierarchy_inverted 0 -> 3 (not traced; a trimmed day's label or a later
+  pass is the likely cause). Bundle on main 402a029 merged: app chunk 1849 (line 1854), total 4086 (line 4091).
 
 - [x] **ROUND 25 INTEGRATED, 10 DEC 2026 (Builder E15 as the lead's integrator).** Onto main `82be4bbe` plus E15's
   grounded advice, merged in order: E14 (cache layout, More detail fixes, weather, named day, kit line, voice footer),

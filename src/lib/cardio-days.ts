@@ -111,8 +111,8 @@ export function cardioSplitFor(profile: Pick<UserProfile, 'cardio_days_per_week'
 
 /**
  * HIS SPORT SESSIONS A WEEK that count as conditioning: the days of every activity the app already counts as training
- * load (concurrent-activity.ts: two sessions a week, a combat sport, or a hard effort). An easy once-a-week class is not
- * conditioning and counts nothing.
+ * load (concurrent-activity.ts activityCountsAsLoad: a hard effort, a combat class more than twice a week, or, on a row
+ * with no effort rating, two sessions a week or a combat class). An easy class is not conditioning and counts nothing.
  */
 export function sportSessionsAWeek(profile: Pick<UserProfile, 'concurrent_activities'>): number {
   return (profile.concurrent_activities ?? []).filter(activityCountsAsLoad).reduce((n, a) => n + activityDays([a]).size, 0)

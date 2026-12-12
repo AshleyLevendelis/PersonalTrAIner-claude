@@ -64,6 +64,7 @@ import { bestFor } from '@/lib/hold-best'
 import { bestReadingOf, weeksOnPlanPill, weeksOnPlanSentence } from '@/lib/coach-voice'
 import { useCardioLogsToday } from '@/components/exercise/CardioSetRow'
 import { cardioLine } from '@/lib/cardio-lines'
+import { zonesBarred } from '@/lib/health-conditions'
 
 interface DashboardProps {
   profile: UserProfile
@@ -770,7 +771,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
       {watchOn && profile.id && (
         <Suspense fallback={null}>
           <WatchWorkoutsCard profileId={profile.id} today={activeSession.date} body={{ weightKg: profile.weight_kg, age: profile.age, gender: profile.gender === 'male' || profile.gender === 'female' ? profile.gender : null }} planned={data.session.activity && data.session.focus ? { activity: data.session.focus, minutes: data.session.activity.minutes, rpe: data.session.activity.rpe ?? null, done: data.session.status === 'done' } : null}
-            noHeartBands={(profile.health_conditions ?? []).length > 0}
+            noHeartBands={zonesBarred(profile.health_conditions)}
             onLogged={() => { /* the cardio store tells Home's lines */ }} />
         </Suspense>
       )}

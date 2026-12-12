@@ -310,7 +310,8 @@ async function main() {
   const recRamp = await getDoubleProgressionRecommendation(userId, dead, W2, 8)
   const deadEntry = getExerciseEntry(dead)!
   const deadInc = getLoadIncrementKg(deadEntry, categorize(deadEntry), 100)
-  check('ramped session progresses from MAX (100), not first row (L3)', recRamp?.weightKg === 100 + deadInc, recRamp?.weightKg)
+  // 100 + one or two steps (two since 11 Dec 2026: a lift's first sessions catch up, progression-engine.ts stepsEarned).
+  check('ramped session progresses from MAX (100), not first row (L3)', recRamp?.weightKg === 100 + deadInc || recRamp?.weightKg === 100 + 2 * deadInc, recRamp?.weightKg)
 
   // Same-session overload toast (merged reads; prescribed 3x8-12 all at 12)
   const toast = await checkDoubleProgression(userId, bench, W1, 3, '8-12')

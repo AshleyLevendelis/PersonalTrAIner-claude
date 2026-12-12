@@ -2,6 +2,8 @@ import type { RecommendedCardio } from '@/lib/types'
 import { PlannedCardioRow } from './CardioSetRow'
 import { PlannedSessionStart, usePlannedTimerBusy } from './PlannedRoundsStart'
 import { isSeparateSession } from '@/lib/session-duration'
+import { useState } from 'react'
+import { COOL_DOWN_WHY, type CoolDown } from '@/lib/cool-down'
 
 // ---------------------------------------------------------------------------
 // The PRESCRIBED cardio entry point (LAYOUT-DESIGN.md §1.7 F) — activity,
@@ -67,13 +69,13 @@ export function FinisherRow({ cardio, onLogged, label = 'Finisher', testid, with
  *   - "Also today": a session the plan has set apart from the lifting.
  * One component so the Exercise tab cannot head a separate walk "Finish".
  */
-export function FinishSection({ cardio, mobilityFiller }: { cardio?: RecommendedCardio | null; mobilityFiller?: RecommendedCardio | null }) {
+export function FinishSection({ cardio, mobilityFiller, coolDown }: { cardio?: RecommendedCardio | null; mobilityFiller?: RecommendedCardio | null; coolDown?: CoolDown | null }) {
   const separate = cardio && isSeparateSession(cardio) ? cardio : null
   const finisher = cardio && !separate ? cardio : null
-  if (!cardio && !mobilityFiller) return null
+  if (!cardio && !mobilityFiller && !coolDown) return null
   return (
     <>
-      {(finisher || mobilityFiller) && (
+      {(finisher || mobilityFiller || coolDown) && (
         <>
           <p className="ds-label-compact" data-testid="finish-heading">Finish</p>
           {/* A filler the engine added to use spare time is counted as
@@ -83,6 +85,8 @@ export function FinishSection({ cardio, mobilityFiller }: { cardio?: Recommended
               cardio and still ran short — applyDurationFiller. Its own row,
               after the cardio, because that is the order to do them in. */}
           {mobilityFiller && <FinisherRow cardio={mobilityFiller} label="Optional" />}
+          {/* THE COOL-DOWN, LAST (11 Dec 2026, cool-down.ts): open for a beginner and from 60, one tap for anyone else. */}
+          {coolDown && <CoolDownRow coolDown={coolDown} />}
         </>
       )}
       {separate && (
@@ -93,5 +97,38 @@ export function FinishSection({ cardio, mobilityFiller }: { cardio?: Recommended
         </>
       )}
     </>
+  )
+}
+
+/** The cool-down's row: its length, one tap to open, then each item with its dose and the one honest line. */
+function CoolDownRow({ coolDown }: { coolDown: CoolDown }) {
+  const [open, setOpen] = useState(coolDown.openByDefault)
+  const minutes = Math.max(1, Math.round(coolDown.totalSeconds / 60))
+  return (
+    <div className="rounded-2xl border border-border/60 bg-card/60 px-4 py-3" data-testid="cool-down">
+      <button
+        type="button"
+        className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left"
+        aria-expanded={open}
+        data-testid="cool-down-toggle"
+        onClick={() => setOpen(o => !o)}
+      >
+        <span className="text-[0.875rem] font-semibold">Cool-down · {minutes} min</span>
+        <span className="text-xs text-muted-foreground">{open ? 'Hide' : 'Optional · Show'}</span>
+      </button>
+      {open && (
+        <div data-testid="cool-down-items">
+          <ul className="mt-1 space-y-1.5">
+            {coolDown.items.map(item => (
+              <li key={item.name} className="text-[0.8125rem]">
+                <span className="font-medium">{item.name}</span>
+                <span className="text-muted-foreground"> · {item.prescription}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-muted-foreground" data-testid="cool-down-why">{COOL_DOWN_WHY}</p>
+        </div>
+      )}
+    </div>
   )
 }

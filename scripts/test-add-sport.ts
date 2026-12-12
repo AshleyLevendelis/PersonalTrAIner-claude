@@ -13,7 +13,7 @@ const check = (name: string, ok: boolean, detail?: unknown) => { ran++; if (ok) 
 
 console.log('\n1. The form builds the coach\'s own shape')
 const a = activityFromForm({ name: '  Muay   Thai ', days: ['Thursday', 'tuesday', 'Tuesday', 'Funday'], effort: 'hard', timeOfDay: 'evening' })
-check('name tidied, days in week order (spelling the app\'s own, unknowns dropped, repeats once), Hard, evening', 'activity' in a && a.activity.name === 'Muay Thai' && a.activity.days.join() === 'Tuesday,Thursday' && a.activity.intensity === SPORT_EFFORT_INTENSITY.hard && a.activity.timeOfDay === 'evening' && a.activity.movement_demands.length === 0, a)
+check('name tidied, days in week order (spelling the app\'s own, unknowns dropped, repeats once), Hard, evening', 'activity' in a && a.activity.name === 'Muay Thai' && a.activity.days.join() === 'Tuesday,Thursday' && a.activity.intensity === SPORT_EFFORT_INTENSITY.hard && a.activity.timeOfDay === 'evening', a)
 check('...and reads as the coach\'s card writes it', 'activity' in a && describeActivity(a.activity) === 'Muay Thai · Tuesday & Thursday evenings', 'activity' in a ? describeActivity(a.activity) : a)
 check('no time of day is never guessed', (() => { const r = activityFromForm({ name: 'Yoga', days: ['Sunday'], effort: 'easy' }); return 'activity' in r && r.activity.timeOfDay === undefined })())
 check('no name: asked for one, nothing built', 'error' in activityFromForm({ name: '  ', days: ['Monday'], effort: 'easy' }))
@@ -24,6 +24,28 @@ console.log('\n2. How hard, in the rule\'s terms (CSCS: Hard alone counts as loa
 const one = (effort: 'easy' | 'steady' | 'hard') => { const r = activityFromForm({ name: 'Class', days: ['Monday'], effort }); return 'activity' in r ? r.activity : null }
 check('one Hard session a week counts as load', activityCountsAsLoad(one('hard')!) && SPORT_EFFORT_INTENSITY.hard >= HARD_ACTIVITY_INTENSITY)
 check('one Easy or Steady session does not', !activityCountsAsLoad(one('easy')!) && !activityCountsAsLoad(one('steady')!))
+
+console.log('\n2b. The same demands whichever road a sport came by (the lead\'s review S4, 11 Dec 2026)')
+{
+  const { sportsIn } = await import('../src/lib/setup-sports')
+  const { demandsForSport } = await import('../src/lib/sport-demands')
+  const fromSetup = sportsIn('I do muay thai tue and thu evenings')[0]
+  check('a Muay Thai class added on Profile carries the same movement demands setup gives it (striking among them)',
+    'activity' in a && JSON.stringify(a.activity.movement_demands) === JSON.stringify(fromSetup?.movement_demands) && a.activity.movement_demands.includes('striking'), { profile: 'activity' in a ? a.activity.movement_demands : a, setup: fromSetup?.movement_demands })
+  const bjj = activityFromForm({ name: 'Jiu jitsu', days: ['Monday', 'Wednesday', 'Friday'], effort: 'steady' })
+  check('...so three Steady jiu jitsu classes a week count as load on Profile, as they do from setup (combat more than twice a week)',
+    'activity' in bjj && activityCountsAsLoad(bjj.activity) && bjj.activity.movement_demands.includes('grappling'), bjj)
+  check('a name the table does not know has no demands (nothing invented)', demandsForSport('Ultimate frisbee').length === 0 && demandsForSport('Five-a-side').includes('running'))
+  const chat = readFileSync('src/components/ChatAssistant.tsx', 'utf8').replace(/(^|[^:])\/\/.*$/gm, '$1')
+  check('the coach\'s card reads the same table (demandsForSport(name)) beside its own estimate, and stores no made-up effort',
+    /const demands = \[\.\.\.new Set\(\[\.\.\.demandsForSport\(name\)/.test(chat) && !/typeof rawArgs\.intensity === 'number' \? rawArgs\.intensity : 0\.6/.test(chat))
+  // NO EFFORT RATING KEEPS THE OLD RULE (S4): two sessions, or any combat class, count; one easy-sounding class does not.
+  const unrated = (days: string[], demands: string[] = []) => ({ name: 'Class', days, movement_demands: demands }) as ConcurrentActivity
+  check('a sport with no effort rating: two sessions a week count, one does not, one combat class does',
+    activityCountsAsLoad(unrated(['Monday', 'Thursday'])) && !activityCountsAsLoad(unrated(['Monday'])) && activityCountsAsLoad(unrated(['Monday'], ['striking'])))
+  check('...while a RATED Easy pair does not (the 11 Dec "only if hard" rule stands for rated sports)',
+    !activityCountsAsLoad({ ...unrated(['Monday', 'Thursday']), intensity: SPORT_EFFORT_INTENSITY.easy }))
+}
 
 console.log('\n3. Saved into the list, replacing one of the same name, and the rebuild offer follows')
 const yoga: ConcurrentActivity = { name: 'Yoga', days: ['Sunday'], intensity: 0.4, movement_demands: [] }

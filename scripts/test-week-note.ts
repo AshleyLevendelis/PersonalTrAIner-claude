@@ -101,11 +101,20 @@ console.log('\n2. Nothing is said twice')
       const dupes = clauses.filter((c, i) => clauses.indexOf(c) !== i)
       if (dupes.length) repeats.push(`${label} W${w.week_number}: ${dupes.join(' / ')}`)
       // And the specific instruction Ashley saw twice on week 1.
-      const rpe6 = sentences.filter(s => /RPE 6/i.test(s)).length
-      if (rpe6 > 1) repeats.push(`${label} W${w.week_number}: RPE 6 stated ${rpe6}x`)
+      const rpe6 = sentences.filter(s => /RPE 7/i.test(s)).length
+      if (rpe6 > 1) repeats.push(`${label} W${w.week_number}: RPE 7 stated ${rpe6}x`)
     }
   }
   check('no week note announces the same thing twice', repeats.length === 0, repeats.slice(0, 4))
+}
+
+console.log('\n2b. The goal\'s framing moves to the week after the testing week (11 Dec 2026)')
+{
+  const hyp = PLANS.find(([label]) => /hypertrophy/.test(label))?.[1] ?? []
+  const calibAt = hyp.findIndex(w => w.isCalibrationWeek)
+  const next = calibAt >= 0 ? hyp[calibAt + 1] : undefined
+  check('the hypertrophy plan\'s first week after testing carries the goal\'s line (it moved, it was not lost)',
+    calibAt >= 0 && !!next && /Volume drives growth/.test(next.coach_note ?? '') && !/Volume drives growth/.test(hyp[calibAt].coach_note ?? ''), next?.coach_note)
 }
 
 console.log('\n3. The safety-relevant sentences still survive the trim')
@@ -113,8 +122,15 @@ console.log('\n3. The safety-relevant sentences still survive the trim')
   for (const [label, weeks] of PLANS) {
     const calib = weeks.find(w => w.isCalibrationWeek)
     if (calib) {
-      check(`${label}: the calibration week still says how to find the weight`,
-        /RPE 6/i.test(weekNoteText(calib)), weekNoteText(calib))
+      // RPE 7 SINCE 11 DEC 2026 (the lead's QA walker): the note said "RPE 6" after the phase's "taken close to failure",
+      // two efforts in one paragraph, and neither was the week's own: its "About right" answer is RPE 7 (3 in reserve),
+      // and RPE 6 is what the app reads as Easy, go heavier. The testing week now says RPE 7 and nothing about failure.
+      check(`${label}: the calibration week still says how to find the weight, at the effort its "About right" means`,
+        /RPE 7 \(3 reps left\)/i.test(weekNoteText(calib)) && !/RPE 6\b/.test(weekNoteText(calib)), weekNoteText(calib))
+      // The STORED note too: it is what the coach reads, and the shown text trims the goal's line, so a check on the
+      // screen's words alone passed with the goal's "close to failure" still sitting in the week (a MISSED mutation).
+      check(`${label}: ...and never asks for sets "close to failure" in the same week, shown or stored`,
+        !/to failure/i.test(weekNoteText(calib)) && !/to failure/i.test(calib.coach_note ?? '') && /RPE 7 \(3 reps left\)/.test(calib.coach_note ?? ''), calib.coach_note)
     }
     const deload = weeks.find(w => w.is_deload)
     if (deload) {

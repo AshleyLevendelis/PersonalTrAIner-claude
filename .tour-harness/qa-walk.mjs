@@ -24,7 +24,9 @@ const setVal = (expr, v) => ev(`(() => { const i = ${expr}; if (!i) return null;
 const box = (n, idx) => `(() => { const c = ${card(n)}; if (!c) return null; const open = [...c.querySelectorAll('button')].filter(b => /^Save set \\d/.test(b.getAttribute('aria-label') || '')).length; const ins = [...c.querySelectorAll('input')]; return ins.slice(ins.length - open * 2)[${idx}] ?? null })()`
 const openCard = async n => { if (!(await ev(`!!${tick(n, 1)} || !!${tick(n, 2)}`))) { await clickAt(`${card(n)}?.querySelector('[role=button]')`); await wait(900) } }
 
-await go('&plan-today&session-day=1&seen-loaded=1')
+// &goal=fat_loss (12 Dec 2026): a hypertrophy squat day trades its carry for upper work (the QA walker's Q2), and this
+// walk is about logging a carry, so his goal is fat loss, whose week keeps one carry day, this one (an INPUT: his stated goal).
+await go('&plan-today&session-day=1&seen-loaded=1&goal=fat_loss')
 check('0. the app is up', (await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)) === true)
 await wait(1200)
 if (await ev(`!!(${btn('/^Not now$/')})`)) { await clickAt(btn('/^Not now$/')); await wait(500) }

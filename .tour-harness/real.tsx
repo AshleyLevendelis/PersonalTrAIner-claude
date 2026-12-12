@@ -82,7 +82,7 @@ import { getActiveMesocycleWeek } from '@/lib/calculations'
 import { getExerciseId, getExerciseEntry, EXERCISE_DATABASE, contraindicatedJoints, isIndicatedFor } from '@/lib/exercise-db'
 import { isBodyweightRepLift } from '@/lib/todays-card-weights'
 import { estimateDaySeconds, optionalFillerSeconds } from '@/lib/session-duration'
-import { prescribeLoad, isExternallyLoaded } from '@/lib/load-prescription'
+import { prescribeLoad, isExternallyLoaded, takesPlateCalculator } from '@/lib/load-prescription'
 import { buildRestartedPlan } from '@/lib/plan-restart'
 import { ANCHOR_ISO, anchorDate, anchorNowMs, daysAgo, iso as isoOf, nearestAnchorDate } from './anchor.mjs'
 import '@/index.css'
@@ -108,6 +108,17 @@ import { topUpPlan, topUpOffer, topUpMealPlan, previewTopUpStart, isTopUpDismiss
 import { MEAL_LIBRARY } from '@/lib/meal-library-data'
 // The app's own root boundary, as main.tsx mounts it (verify:chunk-reload reads what it shows).
 import { AppErrorBoundary } from '@/components/AppErrorBoundary'
+import { readNextSet, nextSetLabel } from '@/lib/next-set-label'
+import { watchNowFrom } from '@/lib/watch-session'
+// THE LOG SET BUTTON AND THE WATCH'S "NOW", as the app works them out (11 Dec 2026, verify:reps-cap): readNextSet over
+// one exercise's row (the tab's button reads the same over the tab), nextSetLabel for the button's words, watchNowFrom
+// for the watch. Reads the screen; chooses nothing.
+const rowOf = (name: string) => [...document.querySelectorAll<HTMLElement>('[data-exercise-name]')].find(r => r.dataset.exerciseName === name) ?? null
+;(window as unknown as { __nextSetForTest: unknown }).__nextSetForTest = (name: string) => {
+  const row = rowOf(name)
+  const next = row ? readNextSet(row) : null
+  return next ? { label: nextSetLabel(next), now: watchNowFrom(next, [{ id: name, name }]) } : null
+}
 
 const KNEE_EASE = new URLSearchParams(location.search).get('kneeease') === '1'
 const kneeEaseRow = (profileId: string) => {
@@ -219,7 +230,9 @@ const THURSDAY = new URLSearchParams(location.search).get('thursday') === '1'
 //            week, at the deload's own number. Today must be this block's weight, not the deload's.
 //   ask    - no earlier session: the page for logging a lift's sets and answering the question.
 const EFFORT = new URLSearchParams(location.search).get('effort')
-const EFFORT_PLAN_AGE = EFFORT === 'deload' ? 79 : EFFORT === 'back' ? 30 : EFFORT === 'kept' ? 72 : 0
+//   top    - (11 Dec 2026, verify:load-session) the 'kept' week, every set at the TOP of the range, no answer: today
+//            must step up, and the card's line says why (progression-engine.ts stepsEarned).
+const EFFORT_PLAN_AGE = EFFORT === 'deload' ? 79 : EFFORT === 'back' ? 30 : (EFFORT === 'kept' || EFFORT === 'top') ? 72 : 0
 // ?away=N — COMING BACK AFTER N DAYS AWAY (8 Oct 2026, layoff.ts). The last working
 // session is N days before today, on a loaded lift of today's own session, logged at the
 // plan's weight with EVERY set at the top of the range — so without the break the card
@@ -343,6 +356,9 @@ export const STATED_DUMBBELL_KG = 24
 
 const profile: UserProfile = {
   id: PROFILE_ID,
+  // WHAT THE DATABASE FILLS (11 Dec 2026): health_conditions is NOT NULL DEFAULT '{}', so a real row always carries a
+  // list. Without it the zone basis reads "not known" (the lead's H1: never "none") and draws no zone.
+  health_conditions: [],
   // &age=70: an older trainee's card (22 Nov 2026, the "Lift fast, lower slow" cue). The plan is the same seeded plan.
   age: Number(new URLSearchParams(location.search).get('age') ?? 30), gender: 'male', height_cm: 178, weight_kg: 80,
   activity_level: WALKER ? 'sedentary' : 'moderate',
@@ -578,6 +594,10 @@ const rampTarget = (() => {
   })
 })()
 ;(window as unknown as { __rampTarget: unknown }).__rampTarget = rampTarget
+// WHICH LIFTS LOAD PLATES, asked of the app's own rule (12 Dec 2026), for a driver that needs a loaded row whose plate
+// calculator it can test: "the first row with a weight" became a cable row when the plan changed, and a cable stack
+// rightly has no plate calculator.
+;(window as unknown as { __platesLoad: string[] }).__platesLoad = EXERCISE_DATABASE.filter(e => takesPlateCalculator(e)).map(e => e.name)
 
 // THE CATALOGUE'S JOINT TAGS, for verify:hurts — so it can ask "does anything
 // left in this day still load the sore shoulder?" against the app's own data
@@ -650,13 +670,18 @@ const effortTarget = (() => {
   if (!ex && EFFORT === 'back') return { kind: EFFORT, name: '', sets: 0, repsLow: 0, liveWeek: liveWeekNo, isDeload: !!nowWeek.is_deload, lastWasDeload: !!thenWeek?.is_deload, printedNowKg: 0, printedThenKg: 0, lastKg: 0, seeded: false, todayLoaded: day.exercises.filter(e => (e.suggested_load_kg ?? 0) > 0).map(e => e.name) }
   if (!ex) return null
   const printedThenKg = before(ex.name) as number
-  const repsLow = Number(/\d+/.exec(ex.reps)?.[0] ?? 8)
+  // The range THAT session was prescribed (last week's slot), the range it is judged against (L5): its bottom for a
+  // session done as written, its top for 'top'.
+  const thenReps = thenWeek?.days.flatMap(d => d.exercises).find(e => e.name === ex.name)?.reps ?? ex.reps
+  const repsLow = Number(/\d+/.exec(thenReps)?.[0] ?? 8)
+  const repsHigh = Math.max(...(thenReps.match(/\d+/g) ?? ['8']).map(Number))
   return {
-    kind: EFFORT, name: ex.name, sets: ex.sets, repsLow, liveWeek: liveWeekNo, isDeload: !!nowWeek.is_deload, lastWasDeload: !!thenWeek?.is_deload,
+    kind: EFFORT, name: ex.name, sets: ex.sets, loggedSets: thenWeek?.days.flatMap(d => d.exercises).find(e => e.name === ex.name)?.sets ?? ex.sets, repsLow, repsHigh, liveWeek: liveWeekNo, isDeload: !!nowWeek.is_deload, lastWasDeload: !!thenWeek?.is_deload,
     printedNowKg: ex.suggested_load_kg as number, printedThenKg,
     // The plan's own number for each set this week (a lift can step up across its sets), else the one number.
     printedNowPerSetKg: Array.from({ length: ex.sets }, (_, i) => ex.per_set_load?.find(s => s.set_number === i + 1)?.load_kg ?? (ex.suggested_load_kg as number)),
-    lastKg: EFFORT === 'deload' ? printedThenKg + 5 : printedThenKg,
+    // 'top' is 5 kg over the plan, so this week's printed number cannot be the higher one and the step is the log's.
+    lastKg: EFFORT === 'deload' || EFFORT === 'top' ? printedThenKg + 5 : printedThenKg,
     seeded: EFFORT !== 'ask',
   }
 })()
@@ -701,7 +726,8 @@ const bwNextTarget = (() => {
   }
   const [lo, hi] = ((ex.reps.match(/\d+/g) ?? ['8', '10']).map(Number) as number[])
   const top = hi ?? lo
-  const reps = BWNEXT === 'top' ? Array(ex.sets).fill(top) : BWNEXT === 'two' ? [top, top, top - 1, ...Array(Math.max(0, ex.sets - 3)).fill(top)].slice(0, ex.sets) : [lo - 2, lo - 1, lo, ...Array(Math.max(0, ex.sets - 3)).fill(lo)].slice(0, ex.sets)
+  // 'over' (11 Dec 2026, his Chin-Ups report): every set two past the top, as last time's 10 on a 6-8.
+  const reps = BWNEXT === 'over' ? Array(ex.sets).fill(top + 2) : BWNEXT === 'top' ? Array(ex.sets).fill(top) : BWNEXT === 'two' ? [top, top, top - 1, ...Array(Math.max(0, ex.sets - 3)).fill(top)].slice(0, ex.sets) : [lo - 2, lo - 1, lo, ...Array(Math.max(0, ex.sets - 3)).fill(lo)].slice(0, ex.sets)
   const wk = mesocycle.find(w => w.week_number === liveWeekNo)
   return { kind: BWNEXT, name: ex.name, sets: ex.sets, reps, lo, hi: top, liveWeek: liveWeekNo, takesAdded: getExerciseEntry(ex.name)?.accepts_added_load === true, phase: wk?.phase_label ?? null, daysAgo: bwDaysAgo }
 })()
@@ -714,12 +740,16 @@ const awayTarget = (() => {
   const loaded = day.exercises.filter(e => (e.suggested_load_kg ?? 0) > 10)
   const ex = loaded.find(e => formatRampSets(e)?.kind === 'kg') ?? loaded[0]
   if (!ex) return null
-  const topReps = Number(String(ex.reps).split('-').pop()?.replace(/[^0-9]/g, '')) || 10
+  // THAT DAY'S OWN PRESCRIPTION (11 Dec 2026): a session is judged on the range and sets ITS date prescribed, and one
+  // with fewer sets than that holds, so the old session logs what its own week asked for: every set, at its top.
+  const thenWeekNo = getActiveMesocycleWeek(profile.created_at as string, daysAgo(AWAY), mesocycle.length)
+  const thenEx = mesocycle.find(w => w.week_number === thenWeekNo)?.days.flatMap(d => d.exercises).find(e => e.name === ex.name) ?? ex
+  const topReps = Number(String(thenEx.reps).split('-').pop()?.replace(/[^0-9]/g, '')) || 10
   return {
     name: ex.name,
     lastKg: ex.suggested_load_kg as number,
     topReps,
-    sets: ex.sets,
+    sets: thenEx.sets,
     days: AWAY,
     // Every OTHER loaded lift on today's card has no history: its number is the plan's
     // printed one, which the break must ease too.
@@ -1224,14 +1254,14 @@ const db: Db = {
       : []),
     ...(doneSeed?.sets ?? []),
     ...(effortTarget?.seeded
-      ? Array.from({ length: effortTarget.sets }, (_, i) => {
+      ? Array.from({ length: (effortTarget as { loggedSets?: number }).loggedSets ?? effortTarget.sets }, (_, i) => {
           const at = daysAgo(7); at.setHours(10, i, 0, 0)
           return {
             id: `eff${i}`, user_id: PROFILE_ID, session_id: 'sess-effort',
             exercise_id: getExerciseId(effortTarget.name), exercise_name: effortTarget.name,
-            set_number: i + 1, weight_kg: effortTarget.lastKg, reps_completed: effortTarget.repsLow,
+            set_number: i + 1, weight_kg: effortTarget.lastKg, reps_completed: effortTarget.kind === 'top' ? (effortTarget as { repsHigh: number }).repsHigh : effortTarget.repsLow,
             is_bodyweight: false, is_warmup: false, drop_index: 0,
-            rpe: effortTarget.kind === 'easy' && i === effortTarget.sets - 1 ? 5 : null,
+            rpe: effortTarget.kind === 'easy' && i === ((effortTarget as { loggedSets?: number }).loggedSets ?? effortTarget.sets) - 1 ? 5 : null,
             completed_at: at.toISOString(), date: isoOf(at),
           }
         })

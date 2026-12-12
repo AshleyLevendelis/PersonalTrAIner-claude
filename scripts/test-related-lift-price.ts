@@ -74,7 +74,7 @@ const TODAY = '2026-11-30'
 const daysBefore = (n: number) => new Date(Date.parse(`${TODAY}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10)
 const benchRow = { name: 'Barbell Bench Press', sets: 3, reps: '6-8', rest: '120s', tier: 'tier_1_primary', suggested_load_kg: 52.5, load_source: 'estimate' } as never
 const workout = { day: 'Monday', focus: 'Push & Press', exercises: [benchRow] } as never
-const male = { id: 'p1', weight_kg: 80, gender: 'male', age: 35, training_experience: 'intermediate', equipment_access: 'full_gym' } as never
+const male = { id: 'p1', weight_kg: 80, gender: 'male', age: 35, training_experience: 'intermediate', equipment_access: 'full_gym', injuries: [], health_conditions: [] } as never
 type Log = { set_number: number; weight_kg: number; reps_completed: number; is_bodyweight: boolean; is_warmup?: boolean; date: string }
 const logsOf = (rows: Record<string, Log[]>) => ({
   recommendation: async () => null,
@@ -122,13 +122,29 @@ check('6g. M3: from 28 weeks pregnant no related price goes over the printed pla
 const capped = { ...(male as object), equipment_access: 'minimalist', dumbbell_max_kg: 22, max_dumbbell_kg: 22 }
 const dbRow = { name: 'Dumbbell Bench Press', sets: 3, reps: '8-10', rest: '90s', tier: 'tier_2_secondary', suggested_load_kg: 14, load_source: 'estimate' } as never
 const dbCard = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout: { day: 'Monday', focus: 'Push', exercises: [dbRow] }, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01', currentWeek: { week_number: 3, is_deload: false }, profile: capped, layoff: NO_LAYOFF } as never,
-  logsOf({ 'barbell-bench-press': [{ set_number: 1, weight_kg: 100, reps_completed: 8, is_bodyweight: false, date: daysBefore(5) }] }) as never)
+  logsOf({ 'barbell-bench-press': [{ set_number: 1, weight_kg: 100, reps_completed: 8, is_bodyweight: false, rpe: 8, date: daysBefore(5) }] }) as never)
 check('6h. M4: a kit limit holds it, the card shows the held number, and the note says so',
   dbCard.loads['Dumbbell Bench Press'] === 22 && /about 22 kg here to start, held at your kit limit/.test(dbCard.notes['Dumbbell Bench Press']?.note ?? ''), dbCard)
 const dbStale = await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout: { day: 'Monday', focus: 'Push', exercises: [dbRow] }, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01', currentWeek: { week_number: 3, is_deload: false }, profile: capped, layoff: NO_LAYOFF } as never,
-  logsOf({ 'barbell-bench-press': [{ set_number: 1, weight_kg: 100, reps_completed: 8, is_bodyweight: false, date: daysBefore(30) }] }) as never)
+  logsOf({ 'barbell-bench-press': [{ set_number: 1, weight_kg: 100, reps_completed: 8, is_bodyweight: false, rpe: 8, date: daysBefore(30) }] }) as never)
 check('6h2. an old log eased BELOW the kit limit never says "held at your kit limit"; it says it was eased', (dbStale.loads['Dumbbell Bench Press'] ?? 99) < 22
   && !/held at your kit limit/.test(dbStale.notes['Dumbbell Bench Press']?.note ?? '') && /so eased/.test(dbStale.notes['Dumbbell Bench Press']?.note ?? ''), dbStale)
+// AN UNTYPED TICK IS DONE AS PRESCRIBED (the lead's review of 8893e70, item 1). 6h's sets carry an answer (rpe 8), so they are
+// typed; the same 100 x 8 ticked (no answer) on a day that prescribed 6-8 supports no more reps than it logged.
+const tickOn = (reps: string | null) => todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout: { day: 'Monday', focus: 'Push', exercises: [dbRow] }, liveWeekPlan: [], mesocycle: [], planCreatedAt: '2026-11-01', currentWeek: { week_number: 3, is_deload: false }, profile: male, layoff: NO_LAYOFF } as never,
+  logsOf({ 'barbell-bench-press': [{ set_number: 1, weight_kg: 100, reps_completed: 8, is_bodyweight: false, date: daysBefore(5) }] }) as never)
+const ticked = await tickOn(null)
+check('6t1. a tick of 100 x 8 never prices 8-10 reps from it (a tick carries no more reps than it logged): the first-session card', !ticked.notes['Dumbbell Bench Press']?.related, ticked)
+const { priceFromRelatedLift: prl } = await import('../src/lib/related-lift-price')
+const DB = getExerciseEntry('Dumbbell Bench Press')!, BBP = getExerciseEntry('Barbell Bench Press')!
+const typedP = prl(DB, '3-5', 14, [{ entry: BBP, daysAgo: 5, sets: [{ weight_kg: 100, reps_completed: 10 }] }])
+const tickP = prl(DB, '3-5', 14, [{ entry: BBP, daysAgo: 5, sets: [{ weight_kg: 100, reps_completed: 10 }], prescribedTop: 10 }])
+const tickHigh = prl(DB, '10-12', 14, [{ entry: BBP, daysAgo: 5, sets: [{ weight_kg: 100, reps_completed: 10 }], prescribedTop: 10 }])
+const answeredP = prl(DB, '3-5', 14, [{ entry: BBP, daysAgo: 5, sets: [{ weight_kg: 100, reps_completed: 10, rpe: 8 }], prescribedTop: 10 }])
+check('6t2. a tick (at its day\'s top, no answer) prices at most its own weight converted (40 a hand), never what 10 reps to the limit works up to for sets of 5',
+  !!typedP && !!tickP && typedP.kg > 40 && tickP.kg <= 40, { typedP, tickP })
+check('6t3. ...and toward MORE reps than it logged, nothing', tickHigh == null, tickHigh)
+check('6t4. ...while the same set with his answer is typed evidence, read as before', !!answeredP && answeredP.kg === typedP?.kg, { answeredP, typedP })
 const store = readFileSync(new URL('../src/lib/set-log-store.ts', import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')
 check('6h3. the shared reader can be told to throw on a failed read, and nothing else changes for its other callers', /opts: \{ throwOnFail\?: boolean \} = \{\}/.test(store) && /if \(opts\.throwOnFail\) throw e/.test(store))
 // THE BUDGET (30 Nov 2026): a related lift's read that never answers must not hold the card, or a coach offer, back.

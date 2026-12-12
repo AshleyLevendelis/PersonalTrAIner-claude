@@ -50,7 +50,11 @@ const PLAN_SUNDAY = new URLSearchParams(location.search).has('plan-sunday')
 const sundayBefore = (() => { const d = new Date(anchorNowMs()); d.setDate(d.getDate() - d.getDay()); d.setHours(20, 0, 0, 0); return d })()
 // ?plan-days-ago=N: the plan began N days ago (an INPUT, the pause driver's long-pause case); 9 when absent.
 const PLAN_DAYS_AGO = new URLSearchParams(location.search).has('plan-days-ago') ? Number(new URLSearchParams(location.search).get('plan-days-ago')) : 9
-const created = PLAN_SUNDAY ? sundayBefore.toISOString() : new Date(anchorNowMs() - (PLAN_TODAY ? 0 : PLAN_DAYS_AGO) * 86400000).toISOString()
+// ?strength-week: the plan was started seven weeks earlier (an INPUT: when he began), so today falls in the first week of
+// its Maximal Strength block, where the squat's work is 4-6 and builds up in three rows (11 Dec 2026, the build-up by
+// pattern and intensity). For verify:watch-sets, whose warm-up section needs three rows.
+const STRENGTH_WEEK = new URLSearchParams(location.search).has('strength-week')
+const created = PLAN_SUNDAY ? sundayBefore.toISOString() : new Date(anchorNowMs() - (PLAN_TODAY ? 0 : PLAN_DAYS_AGO + (STRENGTH_WEEK ? 49 : 0)) * 86400000).toISOString()
 const TRAIN_TODAY = new URLSearchParams(location.search).has('session-day')
 // ?cardio-day: he trains Sunday, Monday, Wednesday and Friday and asked for two cardio days a week (INPUTS: Profile's
 // days and "Cardio days a week"); the generator then decides which days are cardio. verify:watch-workouts reads the
@@ -166,6 +170,8 @@ const PERSONAS: Record<string, Record<string, unknown>> = {
 }
 const profileRow = {
   id: PROFILE_ID, owner_id: USER_ID, display_name: 'Sam',
+  // What the database fills: health_conditions is NOT NULL DEFAULT '{}' (a persona may set its own below).
+  health_conditions: [] as string[],
   age: 30, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'moderate',
   // ?meals=2 and ?no-snacks are INPUTS (what Profile's "Meals a day" and "Snacks" hold), for verify:meal-shape-rows:
   // the stored dishes below still cover lunch and the snack, which is exactly the state after he changes either.
@@ -192,6 +198,9 @@ const profileRow = {
   ...(PAUSED_DAYS_AGO != null ? { plan_paused_since: isoOf(new Date(anchorNowMs() - PAUSED_DAYS_AGO * 86400000)) } : {}),
   // ?due=YYYY-MM-DD: her due date as saved (an INPUT, with ?persona=pregnant), for verify:due-date-rebuild.
   ...(DUE_DATE ? { due_date: DUE_DATE } : {}),
+  // ?goal=: his stated goal (an INPUT), for a driver whose subject a goal decides: a functional week keeps its carry and
+  // core superset, which a hypertrophy week trades for upper work (the QA walker's Q2, 11 Dec 2026).
+  ...(new URLSearchParams(location.search).get('goal') ? { fitness_goal: new URLSearchParams(location.search).get('goal') } : {}),
   // ?persona=: the QA walker's people (INPUTS only: who they are and what they answered at setup), 11 Dec 2026.
   ...(PERSONA ? PERSONAS[PERSONA] ?? {} : {}),
 }

@@ -27,10 +27,10 @@ import { lastTime, sameAsSet, setReading, loggedSetReading, loggedCountLabel, SE
 import { repRange, setNudgeFor, type SetNudge } from '@/lib/set-nudge'
 import { bodyweightEffortLine, bodyweightSetNudge, bodyweightOfferOpen, type BodyweightAllowance } from '@/lib/bodyweight-progression'
 import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged, type PRResult } from '@/lib/pr-engine'
-import { getExerciseEntry } from '@/lib/exercise-db'
+import { getExerciseEntry, isBandEquipped } from '@/lib/exercise-db'
 import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, takesPlateCalculator, plateBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
 import { checkLoggedSetWeight, MAX_LOGGABLE_SET_KG, repsLookImpossible, prescribedRepsHigh } from '@/lib/set-plausibility'
-import { blankWeightFor, carriedRepsFor, carriedWeightFor, type BlankWeight } from '@/lib/set-row'
+import { blankWeightFor, carriedRepsFor, carriedWeightFor, tickedRepsFor, cappedAtPrescribedTop, sameWeightRepsFor, type BlankWeight } from '@/lib/set-row'
 import type { UserProfile } from '@/lib/types'
 import { EFFORT_RPE, PROBE_RPE, effortFromRpe, type LiftEffort } from '@/lib/lift-effort'
 import { restAfterWarmupSeconds, restBetweenWarmupsSeconds, warmupRestLabel } from '@/lib/warmup-rest'
@@ -239,6 +239,11 @@ export function SetGrid({
   const catalogEntry = getExerciseEntry(exerciseName)
   const isBodyweightCapable = catalogEntry ? !isExternallyLoaded(catalogEntry) : true
   const catalogEntryIsLoaded = catalogEntry ? isExternallyLoaded(catalogEntry) : false
+  /**
+   * A band move carries no kilograms: no weight box, no bodyweight switch (R5, 11 Dec 2026). Only where the band is the
+   * move's resistance: a drill done with a band OR bodyweight (a clamshell) keeps its box, since it can be either.
+   */
+  const bandOnly = catalogEntry ? isBandEquipped(catalogEntry) && !catalogEntry.equipment.includes('bodyweight') && !isExternallyLoaded(catalogEntry) : false
 
   // THE CALIBRATION SEARCH ONLY APPLIES WHERE THERE IS A WEIGHT TO SEARCH
   // FOR. Every rule below — no default on sets 2+, a refused tick on an
@@ -582,6 +587,7 @@ export function SetGrid({
       profile,
       enabled: askEffort && !ignoreLastTime && catalogEntryIsLoaded && prescriptionType !== 'time',
       noUp: noHeavierToday,
+      sessionStartKg: perSetLoadKg?.[0] ?? suggestedLoadKg ?? null,
     })
   }
   const workingBlankFor = (ref: SetRef): BlankWeight => {
@@ -631,15 +637,20 @@ export function SetGrid({
   /**
    * What a blank reps box logs, ONE rule for the saved value, the faint number and the Log set button: last session's
    * set where the row is last session's, else the set just done (his 27 Nov 2026 "Copy the last set",
-   * carriedRepsFor), else the bottom of the range (defaultRepsFor).
+   * carriedRepsFor), else the top of the range (defaultRepsFor, his 11 Dec 2026 ruling).
    */
   const blankRepsFor = (ref: SetRef): string => {
     const ghost = drivingGhostFor(ref)
-    if (ghost) return String(ghost.reps_completed)
+    // Last time's reps, never above today's range (his Chin-Ups report, 11 Dec 2026; set-row.ts cappedAtPrescribedTop).
+    if (ghost) return isWarm(ref) || isDrop(ref) ? String(ghost.reps_completed) : cappedAtPrescribedTop(String(ghost.reps_completed), prescribedReps)
     if (!isWarm(ref) && !isDrop(ref)) {
       const blank = plainWorkingBlankFor(ref)
       const carried = carriedRepsFor({ blank, nudged: blank.source === 'carried' && !!nudgeFor(ref), loggedWorkingSets: existingLogs, prescribedReps })
       if (carried != null) return carried
+      // The same weight typed or filled (a testing week's "About right") copies the set just done (set-row.ts).
+      const typedKg = inputFor(ref).weight
+      const same = typedKg ? sameWeightRepsFor({ weightKg: Number(typedKg), setNumber: ref.setNumber, loggedWorkingSets: existingLogs, prescribedReps }) : null
+      if (same != null) return same
     }
     return defaultRepsFor(ref)
   }
@@ -671,10 +682,12 @@ export function SetGrid({
    * suggesting "0" — the single value handleSaveSet refuses. Found by
    * driving the real tour against the real screens (verify:tour-real).
    *
-   * BOTTOM of the range, not the top, on Ashley's ruling: the app must never
-   * record more work than someone actually did. The number feeds the
-   * progression engine, so erring high would hand them heavier weights next
-   * week off the back of a set it invented.
+   * WAS the BOTTOM of the range, on Ashley's earlier ruling ("never record
+   * more work than someone actually did"). REVERSED for a working set by his
+   * 11 Dec 2026 "a ticked set counts as the prescribed reps" (the audit's L4:
+   * a lift done exactly as written never earned a step, 91% of a ticker's
+   * main sessions noticeably light). The top is what the box shows, so a
+   * tick logs the number on screen, and a set he did not reach is typed.
    *
    * First integer, which is the bottom for every shape the generator emits —
    * "9-11" -> 9, "8" -> 8, "33-48s" -> 33, "40m" -> 40 (time and distance
@@ -699,7 +712,8 @@ export function SetGrid({
     // rule above this one exists to prevent, from the other side. With no
     // fallback the save refuses until a real number is typed.
     if (isDrop(ref)) return ''
-    return /\d+/.exec(prescribedReps ?? '')?.[0] ?? ''
+    // THE TOP OF THE RANGE for a working set (his 11 Dec 2026 "a ticked set counts as the prescribed reps"; set-row.ts).
+    return tickedRepsFor(prescribedReps)
   }
 
   /**
@@ -732,7 +746,7 @@ export function SetGrid({
     const ghost = drivingGhostFor(ref)
 
     // Reps: typed -> ghost (repeat-last-week's tap-the-check convenience) ->
-    // the PRESCRIBED bottom of the range -> reject with a visible row error.
+    // the PRESCRIBED top of the range (11 Dec 2026) -> reject with a visible row error.
     // Reps of 0 (or nothing to fall back on) is never a valid "completed"
     // signal, no matter what weight is present — closes the gap where a
     // weight-only tap silently committed "0 reps" as a done set (it fed the
@@ -1343,6 +1357,11 @@ export function SetGrid({
             {/* h-11 is 44px, Ashley's 9 Sep ruling. `max` is a hint the browser
                 does not enforce — checkLoggedSetWeight in handleSaveSet is the
                 rule. The plate button sits inside the box on its right. */}
+            {/* A BAND HAS NO KILOGRAMS (the lead's QA walker Q3, R5, 11 Dec 2026): Band Lat Pulldown drew "0 kg [BW]", a weight
+                box asking for a number no band carries. The cell says what the resistance is; the set logs its reps. */}
+            {bandOnly ? (
+              <div className="flex h-11 items-center rounded-[8px] bg-[color:var(--surface-raised)] px-3 text-xs text-muted-foreground" data-testid="band-cell">Band</div>
+            ) : (
             <div className="relative min-w-0">
               <Input
                 id={`setgrid-weight-${exerciseId}-${k}`}
@@ -1389,9 +1408,10 @@ export function SetGrid({
                 </Button>
               )}
             </div>
+            )}
             {/* The implement's mark, or the bodyweight switch where the
                 movement can be done without load. */}
-            {onCard ? null : isBodyweightCapable ? (
+            {onCard ? null : bandOnly ? <span aria-hidden /> : isBodyweightCapable ? (
               <Button
                 variant={isBW ? 'default' : 'outline'}
                 size="sm"

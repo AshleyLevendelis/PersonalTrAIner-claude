@@ -20,7 +20,7 @@
 import type { ConcurrentActivity, WorkoutDay } from './types'
 import { getExerciseEntry } from './exercise-db'
 import { formatLoad, isLowerBodyMovement, labelModeForEntry } from './load-prescription'
-import { activityDays } from './concurrent-activity'
+import { activityDays, activityCountsAsLoad } from './concurrent-activity'
 import type { stuckLifts, lowProtein } from './coach-patterns'
 import { bestOption, type OptionKey, type ProgressionRead } from './progression-options'
 import { personalBest, type BestReading } from './coach-voice'
@@ -78,14 +78,14 @@ export interface DaysAhead {
 /** What a class or sport asks of the legs, read off the demands the coach mapped it onto. */
 const LEG_TAXING = new Set(['knee_dominant', 'running', 'conditioning', 'striking', 'grappling'])
 const COMBAT = new Set(['striking', 'grappling'])
-/** The same line the plan uses for "hard" (concurrent-activity.ts HARD_ACTIVITY_INTENSITY). */
-const HARD = 0.7
 
 /** A class or sport hard enough on the legs to cost a heavy lower-body session its quality. */
 export function isLegTaxing(a: ConcurrentActivity): boolean {
   const demands = (a.movement_demands ?? []).filter(d => LEG_TAXING.has(d))
   if (demands.length === 0) return false
-  return demands.some(d => COMBAT.has(d)) || (typeof a.intensity === 'number' && a.intensity >= HARD)
+  // ONE RULE FOR HARD (the lead's review of 8893e70, item 3): the plan's own (activityCountsAsLoad), so an unstated effort
+  // is read the same way here as in the plan.
+  return demands.some(d => COMBAT.has(d)) || activityCountsAsLoad(a)
 }
 
 /** The day's brief. `weekday` is the full name ("Tuesday"), the spelling the profile's other training uses. */

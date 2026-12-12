@@ -36,11 +36,14 @@
 import type { MesocycleWeek, UserProfile, Exercise } from './types'
 import type { ExerciseHistorySession } from './exercise-history'
 import { getActiveMesocycleWeek } from './calculations'
+import { lateInPregnancy } from './health-conditions'
+import { getLocalDateString, getAppNow } from './dev-clock'
 import {
   MIN_SESSIONS_TO_JUDGE,
   didExerciseStallInBlock,
   lastLoggedWeight,
   getBlockDateRange,
+  getWeekDateRange,
 } from './block-review'
 import { getExerciseHistory } from './exercise-history'
 import { getExerciseId, getExerciseEntry } from './exercise-db'
@@ -166,6 +169,8 @@ export interface CheckBeatTargetParams {
   mesocycle: MesocycleWeek[]
   planCreatedAt: string
   now: Date
+  /** Pregnancy and its due date: from 28 weeks no raise is offered (the lead's review H3). */
+  profile: Pick<UserProfile, 'health_conditions' | 'due_date'> | null
 }
 
 /**
@@ -180,9 +185,12 @@ export interface CheckBeatTargetParams {
  * biggest gap between planned and lifted.
  */
 export async function checkForBeatTargetOffer(
-  { profileId, mesocycle, planCreatedAt, now }: CheckBeatTargetParams,
+  { profileId, mesocycle, planCreatedAt, now, profile }: CheckBeatTargetParams,
 ): Promise<BeatTargetOffer | null> {
   if (mesocycle.length === 0) return null
+  // FROM 28 WEEKS PREGNANT NO NEW HEAVIER WEIGHTS (his ruling 15 Nov 2026, a hard stop; the lead's review H3): the block
+  // that starts then holds, so nothing offers to raise it. No profile to read is not known: no offer (fails safe).
+  if (!profile || lateInPregnancy(profile, getLocalDateString(now))) return null
 
   const liveWeek = getActiveMesocycleWeek(planCreatedAt, now, mesocycle.length)
   const currentWeek = mesocycle.find(w => w.week_number === liveWeek)
@@ -193,6 +201,13 @@ export async function checkForBeatTargetOffer(
   }
 
   const { start, end } = getBlockDateRange(planCreatedAt, currentWeek.block_number - 1)
+  // THE LAST BLOCK'S LOADING SESSIONS ONLY (Builder B4, 11 Dec 2026, the audit's L6): a block ends on its deload, so the
+  // most recent session was always the deload's lighter weight, the carry came out under the plan, and the offer never
+  // fired (0 in 450 simulated plans). Deload and testing weeks are read past, by the same week arithmetic as the range.
+  const paused = mesocycle
+    .filter(w => w.block_number === currentWeek.block_number! - 1 && (w.is_deload || w.isCalibrationWeek))
+    .map(w => getWeekDateRange(planCreatedAt, w.week_number))
+  const isLoading = (date: string) => !paused.some(p => date >= p.start && date < p.end)
   const candidates: BeatTargetPayload[] = []
 
   for (const day of currentWeek.days) {
@@ -209,7 +224,7 @@ export async function checkForBeatTargetOffer(
       if (plannedKg == null || plannedKg <= 0) continue
 
       const sessionsInBlock = (await getExerciseHistory(profileId, ex.id ?? getExerciseId(ex.name)))
-        .filter(s => s.date >= start && s.date < end)
+        .filter(s => s.date >= start && s.date < end && isLoading(s.date))
       // In the new block's reps, from the most recent session's best set.
       const recent = [...sessionsInBlock].sort((a, b) => b.date.localeCompare(a.date))[0]
       const carryKg = recent ? (carriedForRepRange(recent.topSetE1RM, ex.reps) ?? lastLoggedWeight(sessionsInBlock)) : 0
@@ -474,6 +489,11 @@ export async function confirmBeatTargetOffer(
   ) === (pre.plannedKg as number))
   if (claim.outcome !== 'claimed') return null
   const payload = claim.row.payload as unknown as BeatTargetPayload
+  // An offer raised before 28 weeks and tapped after it is refused, with nothing written (H3).
+  if (lateInPregnancy(profile, getLocalDateString(getAppNow(profileId)))) {
+    await resolvePendingAction(offerId, 'failed', { landed: [], failed: [{ op: 'load_catchup', error: 'From 28 weeks pregnant the plan holds its weights.' }] })
+    return null
+  }
 
   const entry = getExerciseEntry(payload.exerciseName)
   if (!entry) return null

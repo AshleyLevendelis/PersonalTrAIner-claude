@@ -19,6 +19,8 @@ export interface DoseTarget {
   testingWeek?: boolean
   /** The day's main lift, so more sets than it gets is said. */
   mainLift?: Exercise | null
+  /** A deload week: the set-floor advice uses the role's own floor, not a loading week's (exercise-dose.ts). */
+  deloadWeek?: boolean
   /** A PAST day (the review, 28 Nov 2026): "Whole block" from it would reach weeks before and including this one, so
    * only that day is offered. */
   noBlock?: boolean
@@ -73,7 +75,7 @@ export function DoseSheet({ target, profile, onClose, onSave }: {
   // below the number the card already shows) and says so there, before any tap.
   const ceiling = ex && profile ? plannedWeightCeiling(ex.name, profile) : null
   const kgMax = ceiling?.known ? Math.max(ceiling.kg, target?.shownKg ?? 0) : 500
-  const advice = ex && profile ? [...(doseChanged ? doseAdvice(ex, sets, reps, profile, target?.mainLift) : []), ...(kgChanged && kg != null ? weightAdvice(ex.name, target?.shownKg ?? kg, kg) : [])] : []
+  const advice = ex && profile ? [...(doseChanged ? doseAdvice(ex, sets, reps, profile, target?.mainLift, !target?.testingWeek && !target?.deloadWeek) : []), ...(kgChanged && kg != null ? weightAdvice(ex.name, target?.shownKg ?? kg, kg) : [])] : []
   const save = async (scope: SwapScope) => {
     setBusy(true); setError(null)
     const refusal = await onSave(sets, reps, kgChanged ? kg : null, scope)

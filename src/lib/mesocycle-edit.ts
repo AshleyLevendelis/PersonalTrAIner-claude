@@ -377,7 +377,11 @@ export async function recomputeLoad(
   let recommendation = null as Awaited<ReturnType<typeof import('./progression-engine').getDoubleProgressionRecommendation>>
   if (profile.id && repHigh != null) {
     const { getDoubleProgressionRecommendation } = await import('./progression-engine')
-    recommendation = await getDoubleProgressionRecommendation(profile.id, entry.name, new Date().toISOString().split('T')[0], repHigh)
+    // THE CARD'S CONTEXT (the lead's review S1): who is lifting (not known is no catch-up), the sets this slot prescribes
+    // (a session cut short holds, L8) and the bottom of its range, so a swapped-in lift moves as the card moves it.
+    const low = reps.match(/^(\d+)/)
+    recommendation = await getDoubleProgressionRecommendation(profile.id, entry.name, new Date().toISOString().split('T')[0], repHigh,
+      { prescribedSets: sets, ...(low ? { repRangeLow: parseInt(low[1], 10) } : {}), ...(lifterContextOf(profile) ?? {}) })
   }
 
   // A NEW MAIN LIFT IS PRICED AS EVERY OTHER UNTESTED LIFT IN ITS PLAN (device test, 29 Nov 2026, B1; CSCS, mine).
@@ -740,6 +744,7 @@ export function applyReplacement(
 export { clearOrphanedSupersetLabels } from './settle-week'
 import { clearOrphanedSupersetLabels, settleWeek } from './settle-week'
 import { equipmentTierFor } from './kit-list'
+import { lifterContextOf } from './lifter-context'
 
 export function isMainLiftSlot(ex: Exercise | undefined): boolean {
   return ex?.tier === 'tier_1_primary'

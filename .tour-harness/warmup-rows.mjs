@@ -161,7 +161,9 @@ if (!(present ?? []).includes(LOADED) || !(present ?? []).includes(BODYWEIGHT)) 
 console.log('\n  1. THE BUILD-UP, ON A LOADED LIFT')
 await openCard(LOADED)
 const loaded = await readCard(LOADED)
-check('the build-up rows render — three or more, unprompted', (loaded.warm?.length ?? 0) >= 3, { rows: loaded.warm?.length, head: loaded.head })
+// RE-ANCHORED 12 Dec 2026: a moderate main lift (7-12 reps) builds up in TWO rows (the lead's ruling, 11 Dec 2026: three
+// only before sets of 5 or fewer), and this fixture's lift is moderate. Two rows still prove rows, not a strip.
+check('the build-up rows render — two or more, unprompted', (loaded.warm?.length ?? 0) >= 2, { rows: loaded.warm?.length, head: loaded.head })
 check('each build-up row carries its own weight box, visibly sized',
   (loaded.warm ?? []).length > 0 && loaded.warm.every(r => r.weight && r.weight.w > 40 && r.weight.h >= 40),
   loaded.warm?.map(r => r.weight))
@@ -319,7 +321,7 @@ const typed6 = await readCard(LOADED)
 const warmTop1 = topOf(typed6)
 check(`typing a heavier Set 1 (${heavier} kg over ${set1Kg}) moves the top warm-up toward it`, warmTop0 != null && warmTop1 != null && heavier != null && warmTop1 > warmTop0 && warmTop1 < heavier, { warmTop0, warmTop1, heavier })
 const ladder6 = (typed6.warm ?? []).map(r => num(r.weight?.placeholder)).filter(x => x != null)
-check('...and the build-up still climbs, every numbered row under Set 1', ladder6.length >= 3 && ladder6.every((kg, i) => kg < heavier && (i === 0 || kg >= ladder6[i - 1])), ladder6)
+check('...and the build-up still climbs, every numbered row under Set 1', ladder6.length >= 2 && ladder6.every((kg, i) => kg < heavier && (i === 0 || kg >= ladder6[i - 1])), ladder6)
 check('...with no row lost going heavier', (typed6.warm?.length ?? -1) === (before6.warm?.length ?? -2))
 await typeInto('warmup-row', 0, String(heavier ?? ''))
 const tick = await ev(`(() => {

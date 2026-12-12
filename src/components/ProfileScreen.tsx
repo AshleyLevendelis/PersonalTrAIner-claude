@@ -19,7 +19,7 @@ import { otherInjuryOutcome, PELVIC_PREGNANCY_LINE } from '@/lib/other-injury'
 import { likeClash, likeRefusal as likeRefusalWords } from '@/lib/named-food-clash'
 import { HURT_KINDS, RED_FLAG_ADVICE, type HurtKind } from '@/lib/edit-reason'
 import { mentionsSymptom } from '@/lib/red-flag'
-import { HEALTH_CONDITION_OPTIONS, healthConditionsOf, hasHealthCondition, healthConditionLine, mealRestrictionsOf, isPregnant, pregnancyWeeksOn, DUE_DATE_ASK } from '@/lib/health-conditions'
+import { HEALTH_CONDITION_OPTIONS, healthConditionsOf, hasHealthCondition, healthConditionLine, mealRestrictionsOf, isPregnant, pregnancyWeeksOn, DUE_DATE_ASK, zonesBarred } from '@/lib/health-conditions'
 import { ENJOYED_ACTIVITY_OPTIONS } from '@/lib/pathway'
 import { RUNNING_GOAL_OPTIONS, isRunningGoal, raceDateWords } from '@/lib/running'
 import { MEAL_VARIETY_OPTIONS } from '@/lib/freestyle'
@@ -101,6 +101,7 @@ import { AccountSection } from '@/components/AccountSection'
 import { isHealthStepsConnected, phonePlatform } from '@/lib/steps-store'
 import { accountRowValue, readAccountStatus, type AccountStatus } from '@/lib/auth'
 import { cardioDaysPickerOptions, recommendCardioDays } from '@/lib/cardio-days-advice'
+import { heartZonesOn } from '@/lib/heart-zones'
 // Only the phone app draws it, so it is not in the website's first download.
 const HealthStepsSection = lazyWithReload(() => import('@/components/HealthStepsSection').then(m => ({ default: m.HealthStepsSection })))
 const HealthHeartSection = lazyWithReload(() => import('@/components/HealthStepsSection').then(m => ({ default: m.HealthHeartSection })))
@@ -352,6 +353,7 @@ function SheetRow({ label, value, onOpen }: { label: string; value: string; onOp
 }
 
 // Off first paint (18 Nov 2026: the sheet's editor put first paint 1 kB over its ceiling): fetched when the sheet opens.
+const HeartZonesSection = lazyWithReload(() => import('@/components/profile/HeartZonesSection').then(m => ({ default: m.HeartZonesSection })))
 const AllergiesEditor = lazyWithReload(() => import('@/components/profile/AllergiesEditor').then(m => ({ default: m.AllergiesEditor })))
 
 type ProfileSheet =
@@ -359,7 +361,7 @@ type ProfileSheet =
   | 'schedule' | 'equipment' | 'lifts' | 'style' | 'exavoid'
   | 'allergies' | 'diet' | 'likes' | 'avoid' | 'meals' | 'water'
   | 'tone' | 'remembers' | 'appearance' | 'reminders' | 'account' | 'health' | 'testing'
-  | 'activity' | 'numbers' | 'pause' | 'heart' | 'watchdata' | 'watch' | 'phoneapp'
+  | 'activity' | 'numbers' | 'pause' | 'heart' | 'watchdata' | 'watch' | 'phoneapp' | 'zones'
 
 /** Sheets whose contents a tester's report never shows: body, health, allergies, memories, the account. */
 const PRIVATE_SHEETS = new Set<string>(['body', 'goal', 'injuries', 'allergies', 'remembers', 'account'])
@@ -367,7 +369,7 @@ const PRIVATE_SHEETS = new Set<string>(['body', 'goal', 'injuries', 'allergies',
 const SHEET_TITLE: Record<ProfileSheet, string> = {
   body: 'Height & weight', goal: 'Goal', injuries: 'Injuries & health',
   schedule: 'Schedule', equipment: 'Equipment', lifts: 'Known lifts', style: 'Style & recovery', exavoid: 'Exercises to avoid',
-  activity: 'Daily activity', numbers: 'Calories & macros', pause: 'Pause my plan', heart: 'Heart rate & strap', watchdata: 'Watch workouts & sleep', watch: 'Watch app', phoneapp: 'Phone & watch',
+  activity: 'Daily activity', numbers: 'Calories & macros', pause: 'Pause my plan', heart: 'Heart rate & strap', watchdata: 'Watch workouts & sleep', watch: 'Watch app', phoneapp: 'Phone & watch', zones: 'Heart-rate zones',
   allergies: 'Allergies', diet: 'Diet', likes: 'Foods you like', avoid: 'Foods to avoid', meals: 'Meals & shopping', water: 'Water',
   tone: 'Chat replies', remembers: 'What it remembers', appearance: 'Appearance', reminders: 'Reminders', account: 'Account', health: 'Steps', testing: 'Help test the app',
 }
@@ -621,6 +623,12 @@ function EditableTagList({
       {unreadNote && <p role="status" className="text-xs text-[color:var(--role-warn-text)]" data-testid="food-list-unread">{unreadNote}</p>}
     </div>
   )
+}
+
+/** The same training days, ticked the same way (order-free). */
+function sameDayList(a: readonly TrainingDay[], b: readonly TrainingDay[]): boolean {
+  const on = (l: readonly TrainingDay[]) => l.filter(d => d.available).map(d => d.day).sort().join(',')
+  return on(a) === on(b)
 }
 
 function TrainingDaysEditor({ days, onSave }: { days: TrainingDay[]; onSave: (next: TrainingDay[]) => void }) {
@@ -1277,6 +1285,21 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
   // before, on a page of their own. A deep link (initialSection) opens the
   // sheet holding the section it scrolls to, so the scroll still lands.
   const [sheet, setSheet] = useState<ProfileSheet | null>(null)
+  // THE DAYS ARE SAVED ONCE, WHEN THE SHEET IS DONE (the QA walker, 11 Dec 2026): each tap saved at once and raised the
+  // rebuild question, so moving Friday to Saturday asked twice, and the first question covered the second tap. Taps now
+  // change a draft; "Save days", or leaving the sheet by any road (back, the phone's Back, closing Profile), saves every
+  // day change together and offers the rebuild once.
+  const [daysDraft, setDaysDraft] = useState<TrainingDay[] | null>(null)
+  const daysDraftRef = useRef<TrainingDay[] | null>(null)
+  const changeDaysDraft = (next: TrainingDay[] | null) => { daysDraftRef.current = next; setDaysDraft(next) }
+  const commitDays = () => {
+    const draft = daysDraftRef.current
+    changeDaysDraft(null)
+    if (draft && sameDayList(draft, profile.training_days ?? []) === false) savePatch({ training_days: draft })
+  }
+  const commitDaysRef = useRef(commitDays)
+  commitDaysRef.current = commitDays
+  useEffect(() => { if (sheet !== 'schedule') commitDaysRef.current() }, [sheet])
   const [waterUnit, setWaterUnit] = useWaterUnit()
   // Account row (20 Nov 2026): read once on open; a save inside the sheet hands back the new state.
   const [account, setAccount] = useState<AccountStatus | null>(null)
@@ -1740,7 +1763,10 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
         <div className="space-y-3 text-sm">
             <div className="space-y-1">
               <span className="text-muted-foreground">Training days</span>
-              <TrainingDaysEditor days={profile.training_days} onSave={v => savePatch({ training_days: v })} />
+              <TrainingDaysEditor days={daysDraft ?? profile.training_days} onSave={v => changeDaysDraft(sameDayList(v, profile.training_days ?? []) ? null : v)} />
+              {daysDraft && (
+                <Button type="button" className="h-11 w-full" data-testid="days-save" onClick={commitDays}>Save days</Button>
+              )}
             </div>
             {/* OTHER TRAINING — a second sport on a standing weekly schedule.
                 Written by the coach (propose_concurrent_activity) and shown
@@ -2319,6 +2345,10 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
       case 'phoneapp': return (
         <Suspense fallback={null}><PhoneAppNeededSection /></Suspense>
       )
+      // HIS SWITCH (10 Dec 2026, "know what zone you're in"): off by default, on this phone (heart-zones.ts).
+      case 'zones': return (
+        <Suspense fallback={null}><HeartZonesSection profile={profile} /></Suspense>
+      )
       case 'pause': return (
         <>{pauseBlock()}</>
       )
@@ -2450,6 +2480,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
               <SheetRow label="Exercises to avoid" value={listOrNone(exerciseDislikeValues, 'None')} onOpen={() => setSheet('exavoid')} />
               <SheetRow label="Style & recovery" value={styleOptionsFor(profile.training_style).find(o => o.value === profile.training_style)?.label ?? 'Not set'} onOpen={() => setSheet('style')} />
               {onPlanPause && <SheetRow label="Pause my plan" value={(planPausedSince(profileId) ?? profile.plan_paused_since) ? 'Paused' : 'Off'} onOpen={() => setSheet('pause')} />}
+              <SheetRow label="Heart-rate zones" value={zonesBarred(profile.health_conditions) ? 'Effort words' : heartZonesOn(profile.id) ? 'On' : 'Off'} onOpen={() => setSheet('zones')} />
             </ProfileGroup>
 
             <ProfileGroup label="Food">

@@ -109,6 +109,16 @@ const ceil = Number(big.advice.find(a => /more than the/.test(a))?.match(/more t
 check('...and exactly the ceiling says nothing about it', ceil > 1 && !changeExerciseDose({ mesocycle: MESO, profile: PROFILE, weekNumber: W1, dayName: DAY, exIndex: IDX, sets: ceil, reps: null, scope: 'today' }).advice.some(a => /more than the/.test(a)), ceil)
 const one = changeExerciseDose({ mesocycle: MESO, profile: PROFILE, weekNumber: W1, dayName: DAY, exIndex: IDX, sets: 1, reps: null, scope: 'today' })
 check('1 set is allowed, with the floor said', one.changed && one.advice.some(a => /^1 set is under the \d+ your plan keeps/.test(a)), one.advice)
+// THE FLOOR GENERATION GAVE IT (the lead's review, 11 Dec 2026): in a loading week an accessory past beginner starts at 3
+// sets (exercise-plan.ts loadingSetFloor), so 2 is said to be under it; a deload or testing week, or a beginner, keep 2.
+{
+  const acc = { name: 'Lateral Raises', sets: 3, reps: '12-15', rest: '60s', tier: 'tier_3_accessory', suggested_load_kg: 8 } as never
+  const loadingTwo = doseAdvice(acc, 2, null, PROFILE, null, true)
+  const deloadTwo = doseAdvice(acc, 2, null, PROFILE, null, false)
+  const beginnerTwo = doseAdvice(acc, 2, null, { ...PROFILE, training_experience: 'beginner' } as UserProfile, null, true)
+  check('2 sets on an accessory in a loading week is under the 3 the plan gives it; not in a deload, nor for a beginner',
+    loadingTwo.some(a => /^2 sets is under the 3 your plan keeps/.test(a)) && !deloadTwo.some(a => /is under the/.test(a)) && !beginnerTwo.some(a => /is under the/.test(a)), { loadingTwo, deloadTwo, beginnerTwo })
+}
 const loaded = { ...EX, suggested_load_kg: 20 }
 check('25 reps on a lift with a weight: stamina, and the better option', doseAdvice(loaded, EX.sets, { low: 22, high: 25 }, PROFILE).some(a => /^Past 20 reps/.test(a)))
 check('...20 reps is not past it', !doseAdvice(loaded, EX.sets, { low: 18, high: 20 }, PROFILE).some(a => /^Past 20 reps/.test(a)))

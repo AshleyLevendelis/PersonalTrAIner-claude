@@ -70,7 +70,7 @@ const { getDoubleProgressionRecommendation, cardLoadFor, sessionEffort, findWeig
 const { EFFORT_RPE, effortFromRpe } = await import('../src/lib/lift-effort')
 const { EFFORT_ASK, effortLabel, effortLine } = await import('../src/lib/coach-voice')
 const { DELOAD_LOAD_FRACTION } = await import('../src/lib/load-prescription')
-const { getExerciseEntry } = await import('../src/lib/exercise-db')
+const { getExerciseEntry, getExerciseId } = await import('../src/lib/exercise-db')
 type Effort = 'easy' | 'right' | 'hard'
 
 const BENCH = 'Barbell Bench Press'
@@ -84,7 +84,9 @@ const session = (date: string, sets: [number, number][], felt?: Effort | null, l
     rpe: felt && i === sets.length - 1 ? EFFORT_RPE[felt] : null,
   }))
 const TODAY = '2026-09-30'
-const CTX = { repRangeLow: 8, prescribedSets: 3 }
+// Who is lifting (lifter-context.ts): a lifter whose level is not known never catches up (the lead's review S1), so the
+// fixtures name an intermediate with nothing flagged.
+const CTX = { repRangeLow: 8, prescribedSets: 3, experience: 'intermediate', flaggedJoints: [] as string[] }
 const ask = async (...sessions: Row[][]) => {
   rows = sessions.flat()
   return getDoubleProgressionRecommendation('p1', BENCH, TODAY, 10, CTX)
@@ -292,14 +294,27 @@ console.log('\n[outgrown] Far past the top of the range moves more than one step
 {
   const { outgrownWeightKg, outgrownMargin } = await import('../src/lib/outgrown')
   check('O1. the margin is half the range and never under 3 reps', outgrownMargin(8, 12) === 3 && outgrownMargin(6, 15) === 5 && outgrownMargin(10, 11) === 3)
-  check('O2. 100 kg x 20 on 8-12: the 10% cap, laid on whole steps', outgrownWeightKg(100, [20, 20, 20], 8, 12, 2.5) === 110)
-  check('O3. worked from the WEAKEST set: 100 x 20, 20, 15 on 8-12', outgrownWeightKg(100, [20, 20, 15], 8, 12, 2.5) === 105, outgrownWeightKg(100, [20, 20, 15], 8, 12, 2.5))
-  check('O4. one set short of the margin: no jump (the ordinary rule applies)', outgrownWeightKg(100, [20, 20, 14], 8, 12, 2.5) === null)
-  check('O5. never less than one step', outgrownWeightKg(20, [30, 30], 8, 12, 2.5) === 22.5)
+  // ONE SESSION'S CEILING (outgrown.ts sessionRaiseCeilingKg, the lead's review S6): 10% a lower-body compound, 5% else,
+  // one step barred. It was a flat 10% here.
+  const LOWER = { lowerBodyCompound: true, noCatchUp: false }
+  check('O2. 100 kg x 20 on 8-12, a lower-body compound: the 10% cap, laid on whole steps', outgrownWeightKg(100, [20, 20, 20], 8, 12, 2.5, LOWER) === 110)
+  check('O2b. ...5% for anything else (105), one step barred (102.5)', outgrownWeightKg(100, [20, 20, 20], 8, 12, 2.5, { lowerBodyCompound: false, noCatchUp: false }) === 105
+    && outgrownWeightKg(100, [20, 20, 20], 8, 12, 2.5, { lowerBodyCompound: true, noCatchUp: true }) === 102.5)
+  check('O3. worked from the WEAKEST set: 100 x 20, 20, 15 on 8-12', outgrownWeightKg(100, [20, 20, 15], 8, 12, 2.5, LOWER) === 105, outgrownWeightKg(100, [20, 20, 15], 8, 12, 2.5, LOWER))
+  check('O4. one set short of the margin: no jump (the ordinary rule applies)', outgrownWeightKg(100, [20, 20, 14], 8, 12, 2.5, LOWER) === null)
+  check('O5. never less than one step', outgrownWeightKg(20, [30, 30], 8, 12, 2.5, LOWER) === 22.5)
   const r = await ask(session('2026-09-23', [[100, 20], [100, 20], [100, 20]]))
-  check('O6. on the card: 100 x 20 three times against 8-10 is 110, not 102.5', r?.weightKg === 110 && /Well past 10 reps/.test(r?.note ?? ''), r)
-  const plain = await ask(session('2026-09-23', topped(100)))
-  check('O7. hitting just the top is still one step', plain?.weightKg === 102.5, plain)
+  // RE-ANCHORED 11 Dec 2026 (Builder B4, the rulebook's T7): a jump is held to the per-session cap, 5% for an upper-body
+  // lift and 10% for a lower-body compound, never below the steps the rule earns.
+  check('O6. on the card: 100 x 20 three times against 8-10 is the 5% cap for a bench (105), not 110 or 102.5', r?.weightKg === 105, r)
+  const squat = { id: getExerciseId('Barbell Squats'), name: 'Barbell Squats' }
+  rows = session('2026-09-23', [[100, 20], [100, 20], [100, 20]], null, squat)
+  const sq = await getDoubleProgressionRecommendation('p1', squat.name, TODAY, 10, CTX)
+  check('O6b. ...and the 10% cap for a lower-body compound (110)', sq?.weightKg === 110 && /Well past 10 reps/.test(sq?.note ?? ''), sq)
+  const plain = await ask(session('2026-09-02', topped(100)), session('2026-09-09', topped(100)), session('2026-09-16', topped(100)), session('2026-09-23', topped(100)))
+  check('O7. hitting just the top, past a lift\'s first three sessions, is still one step', plain?.weightKg === 102.5, plain)
+  const early = await ask(session('2026-09-23', topped(100)))
+  check('O7b. ...and two in its first three (catch-up)', early?.weightKg === 105 && /first sessions on this lift/.test(early?.note ?? ''), early)
   const wild = await ask(session('2026-09-23', [[100, 40], [100, 40], [100, 40]]))
   check('O8. reps the odd-reps guard distrusts never earn a jump (held)', wild?.weightKg === 100, wild)
 }
@@ -319,7 +334,10 @@ console.log('\n[R] The held note names the range it judges (his summary, 19 Nov 
   const site = /\.filter\(ex => (!ex\.weight_set_by_user && )?\(ex\.suggested_load_kg != null \|\| ex\.suggested_added_load_kg != null(?: \|\| isBodyweightRepLift\(ex\))?\) && prescribedRepsHigh\(ex\.reps\) != null\b/g
   const only = [...panel.matchAll(site)]
   // NOT WIDENED, PINNED (the review, SHOULD 9): exactly two sites, and exactly one (today's card) skips a weight he set.
-  check('R4. a carry ("40m") or a hold ("30-45s") never reaches the reps note: both call sites ask for a rep prescription', only.length === 2 && only.filter(m => !!m[1]).length === 1, only.map(m => !!m[1]))
+  // RE-ANCHORED 11 Dec 2026 (the QA walker): the finish card's "next session" now asks the card itself
+  // (nextSessionLines -> todaysCardWeights), so there is ONE site, today's card's, and it skips a weight he set.
+  check('R4. a carry ("40m") or a hold ("30-45s") never reaches the reps note: the one call site asks for a rep prescription, and the finish card reads the card',
+    only.length === 1 && !!only[0][1] && /await nextSessionLines\(/.test(panel) && /const card = await todaysCardWeights\(/.test(panel), only.map(m => !!m[1]))
   const { prescribedRepsHigh } = await import('../src/lib/set-plausibility')
   check('R5. ...and that reader says "not reps" for a distance and a time, "18" for 15-18', prescribedRepsHigh('40m') === null && prescribedRepsHigh('30-45s') === null && prescribedRepsHigh('15-18') === 18)
 }

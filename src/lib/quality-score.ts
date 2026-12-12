@@ -99,7 +99,7 @@ function isMainCompound(ex: Exercise): boolean {
  * what counts as a miss. The tolerances either side are unchanged in shape;
  * they simply hang off the promise instead of the aim.
  */
-function scoreTimeRatio(seconds: number, minimum: number, maximum: number, exemptUnderrun: boolean): number {
+function scoreTimeRatio(seconds: number, minimum: number, maximum: number): number {
   // On target. The whole point: a 45-minute session for a "30-45" trainee is
   // the plan doing its job, not a near-miss.
   if (seconds >= minimum && seconds <= maximum) return 2
@@ -108,20 +108,11 @@ function scoreTimeRatio(seconds: number, minimum: number, maximum: number, exemp
     const ratio = diff / maximum
     return ratio <= 0.10 ? 2 : ratio <= 0.20 ? 1 : 0
   }
-  // LOAD-BEARING COUPLING with exercise-plan.ts's computeDurationTopUp — do
-  // not change one side without the other. `exemptUnderrun` is passed in as
-  // exactly `effectiveRecoveryCapacity(profile) === 'low'`, which is only a safe
-  // signal because computeDurationTopUp returns ZERO top-up sets for that
-  // exact case (see its own matching comment). That makes a low-recovery
-  // under-budget day categorically different from every other under-budget
-  // day: it is NEVER "the engine couldn't fill it," always "the user
-  // recovers slowly and this is the correct amount of work" — the same
-  // reasoning already applied to deload weeks below. If computeDurationTopUp
-  // ever starts giving low recovery ANY top-up again (even partial), this
-  // exemption must be revisited too, or the scorer will silently stop
-  // catching genuine under-fill for that profile. Overrun is untouched —
-  // running long is a real cost regardless of recovery tier.
-  if (exemptUnderrun) return 2
+  // NO LOW-RECOVERY EXEMPTION since 11 Dec 2026 (Builder B4): a low-recovery day is SHORTER WORK by the lead's ruling
+  // (exercise-plan.ts trimLowRecoveryWeek / workBudgetSeconds: about three quarters of a high-recovery peer's working
+  // sets), and the time it frees is offered as optional mobility, which this estimate counts, so an under-filled day is
+  // still the engine not filling it, scored like any other. Time scores from before 11 Dec 2026 are not comparable for
+  // low-recovery profiles.
   const ratio = (minimum - seconds) / minimum
   return ratio <= 0.20 ? 2 : ratio <= 0.35 ? 1 : 0
 }
@@ -173,14 +164,6 @@ function scoreTimeFit(profile: UserProfile, mesocycle: MesocycleWeek[]): Dimensi
   const budget = DURATION_BUDGET_SECONDS[duration]
   const minimum = getSessionMinimumSeconds(duration)
   const maximum = getSessionMaximumSeconds(duration)
-  // See scoreTimeRatio's own comment — this is only valid while
-  // computeDurationTopUp (exercise-plan.ts) returns zero top-up for low
-  // recovery_capacity. The two must move together.
-  // Effective, not stated: a second sport that counts as load puts a
-  // moderate profile on the low tier's zero-top-up path, and the exemption
-  // must follow the same value the generator read or every such plan scores
-  // as under-filled.
-  const exemptUnderrun = effectiveRecoveryCapacity(profile) === 'low'
   let worstScore = 2
   let worst: { week: number; day: string; seconds: number; ratio: number; isOver: boolean } | null = null
   let worstCardioScore = 2
@@ -196,7 +179,7 @@ function scoreTimeFit(profile: UserProfile, mesocycle: MesocycleWeek[]): Dimensi
     for (const day of week.days) {
       if (day.exercises.length === 0) continue
       const seconds = estimateDaySeconds(day)
-      const dayScore = scoreTimeRatio(seconds, minimum, maximum, exemptUnderrun)
+      const dayScore = scoreTimeRatio(seconds, minimum, maximum)
       if (dayScore < worstScore) {
         // Reported against the same edge it was JUDGED against, or the
         // message contradicts the score — "21% over budget (expected 37min)"
@@ -1100,6 +1083,56 @@ function scoreSelection(profile: UserProfile, mesocycle: MesocycleWeek[], exclus
     violatedRules.add('missing_hinge_pattern')
     deductions.push({ rule: 'missing_hinge_pattern', weekNumber: 1, detail: 'No hinge-pattern exercise anywhere in the week despite equipment allowing one' })
   }
+  // THE WEEK'S LOWER-BODY MAIN LIFTS ALTERNATE SQUAT AND HINGE (the lead's 18 Nov rule; the QA walker, 11 Dec 2026: his
+  // upper/lower week led two days with a squat and hinged only in an RDL accessory, and nothing here could see it, since
+  // "a hinge somewhere in the week" was all this asked). Fires when two or more days lead with a lower-body main lift, all
+  // of one pattern, while the pool held a main lift of the other. A NEW RULE, 11 Dec 2026: Selection scores before it are
+  // not comparable on weeks it fires on.
+  const lowerMains = (week1?.days ?? []).map(d => d.exercises.find(e => e.tier === 'tier_1_primary'))
+    .map(e => (e ? getExerciseEntry(e.name)?.movement_pattern : undefined)).filter(p => p === 'knee_dominant' || p === 'hip_hinge')
+  const poolMain = (p: string) => pool.some(e => e.mechanics_tier === 'tier1_compound' && e.movement_pattern === p)
+  if (lowerMains.length >= 2 && poolMain('knee_dominant') && poolMain('hip_hinge') && new Set(lowerMains).size === 1) {
+    violatedRules.add('lower_mains_not_alternated')
+    deductions.push({ rule: 'lower_mains_not_alternated', weekNumber: 1, detail: `Every lower-body main lift this week is a ${lowerMains[0] === 'knee_dominant' ? 'squat' : 'hinge'} (${lowerMains.length} days) though the equipment allows the other` })
+  }
+  // A SHORT HYPERTROPHY WEEK FEEDS CHEST AND BACK, AND CARRIES AT MOST ONCE (the QA walker, 11 Dec 2026; CSCS, mine):
+  // a 20-30 minute, four-day hypertrophy week had about 4 chest and 6 back working sets against 15 for legs, with carries
+  // on two days, and nothing here could see it (push:pull compares the two upper sides, never legs). Flagged where chest
+  // or back has under 1 set for every 2.5 leg sets though the pool holds a chest press and a pull; and, for any goal but
+  // conditioning or functional, a week holding a carry on more than one day. Grid plans ask only the app's own split, so
+  // test:lower-mains-alternate walks every split for both. NEW 11 Dec 2026: counts before it do not exist.
+  {
+    const fine = (name: string) => getExerciseEntry(name)?.movement_pattern
+    const CHEST = new Set(['horizontal_push', 'isolation_chest']), BACK = new Set(['horizontal_pull', 'vertical_pull'])
+    const LEGS = new Set(['knee_dominant', 'hip_hinge', 'single_leg', 'isolation_quad', 'isolation_hamstring', 'isolation_calf', 'isolation_glute', 'isolation_hip'])
+    let chest = 0, back = 0, legs = 0, carryDays = 0
+    for (const day of week1?.days ?? []) {
+      let carry = false
+      for (const ex of day.exercises) {
+        if (ex.tier === 'tier_0_primer') continue
+        const p = fine(ex.name)
+        if (!p) continue
+        if (CHEST.has(p)) chest += ex.sets
+        else if (BACK.has(p)) back += ex.sets
+        else if (LEGS.has(p)) legs += ex.sets
+        if (p === 'carry') carry = true
+      }
+      if (carry) carryDays++
+    }
+    const poolHas = (set: Set<string>) => pool.some(e => e.mechanics_tier !== 'primer' && set.has(e.movement_pattern))
+    if (profile.fitness_goal === 'hypertrophy' && profile.session_duration_preference === '20-30' && poolHas(CHEST) && poolHas(BACK) &&
+        Math.min(chest, back) * 2.5 < legs) {
+      violatedRules.add('short_hypertrophy_upper_starved')
+      deductions.push({ rule: 'short_hypertrophy_upper_starved', weekNumber: 1, detail: `A short hypertrophy week holds ${chest} chest and ${back} back sets against ${legs} for legs` })
+    }
+    // COMBAT STYLE ASKS FOR CARRIES ITSELF (its requiresPatterns: grip and trunk for a fighter), so its days are the
+    // style's choice, not the goal's: measured on the first grid run, all 789 flagged plans were combat. Whether four
+    // carry days suit a fighter is a question about the combat style, named in BACKLOG, not this rule's to fail.
+    if (profile.fitness_goal !== 'conditioning' && profile.fitness_goal !== 'functional' && profile.training_style !== 'combat' && carryDays > 1) {
+      violatedRules.add('carries_more_than_goal_needs')
+      deductions.push({ rule: 'carries_more_than_goal_needs', weekNumber: 1, detail: `Carries on ${carryDays} days of a ${String(profile.fitness_goal).replace('_', ' ')} week (at most one)` })
+    }
+  }
   // The push:pull ratio check above only fires when BOTH sides are nonzero
   // — a week with zero pull work (pushSets>0, pullSets===0) would otherwise
   // pass silently instead of failing the ratio it can't even compute.
@@ -1332,7 +1365,8 @@ function scoreGoalAlignment(profile: UserProfile, mesocycle: MesocycleWeek[], co
     const lowSets = sumWeeklySets(week1)
     const highSets = sumWeeklySets(highMeso.find(w => w.week_number === 1))
     // The comparison varies the STATED answer; the generator applies the
-    // EFFECTIVE one. With a load-bearing second sport "high" is built as
+    // EFFECTIVE one. With a load-bearing second sport (a HARD one since 11 Dec
+    // 2026, concurrent-activity.ts activityCountsAsLoad) "high" is built as
     // moderate and "low" stays low, so the expected gap is between those two
     // effective tiers — not the raw low/high gap the profile names suggest.
     const expectedRatio = RECOVERY_SET_MULTIPLIER[effectiveRecoveryCapacity(profile)] / RECOVERY_SET_MULTIPLIER[effectiveRecoveryCapacity(highProfile)]
