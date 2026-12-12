@@ -18,13 +18,12 @@ import { easesWeights, easeWeightKg, easeAddedKg, layoffWeightFrom, liftLayoff, 
 import { layoffLiftNote, staleLiftNote } from './coach-voice'
 import { planDaysForDate } from './plan-week'
 import { addDays as addDaysIso } from './session-move'
-import { lateExerciseSwapsApply, lateInPregnancy, isPregnant, PREGNANCY_HOLD_NOTE, pregnancyHoldAfterDeloadNote } from './health-conditions'
+import { lateInPregnancy, isPregnant, PREGNANCY_HOLD_NOTE, pregnancyHoldAfterDeloadNote } from './health-conditions'
 import { prescribedRepsHigh } from './set-plausibility'
 import { getExerciseEntry, getExerciseId, isIndicatedFor, type ExerciseEntry } from './exercise-db'
 import { getLastSessionSets } from './set-log-store'
 import { rampExclusion } from './calibration-ramp'
 import { rampSchemeFor } from './warmup'
-import { getLocalDateString, getAppNow } from './dev-clock'
 import type { TrainingExperience } from './types'
 import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import type { RelatedCardArgs, RelatedCardWeight } from './related-lift-price'
@@ -782,17 +781,16 @@ export function liveRowExercise(
 /**
  * THE CALIBRATION RAMP STANDS DOWN ON THE DAY WHEN AN EXCLUSION HOLDS TODAY THAT GENERATION COULD NOT SEE (calibration-
  * ramp.ts, the lead's hard list): the first session back after a break, a joint flagged since (a temporary ease-off is
- * laid over the profile the card is given), from 28 weeks pregnant on today's date, or a profile not read (not known).
+ * laid over the profile the card is given), pregnancy ticked since (any stage), a beginner or a level not known, or a profile not read.
  * The row goes back to the testing week as it was: the usual build-up, the find-your-weight cue, and on the plan's first
  * ramp the testing week's discount on the weight. A known lift is generation's (it skips the testing week).
  */
 export function withRampStoodDown(ex: Exercise, layoff: LayoffStatus, profile: UserProfile | undefined): Exercise {
   if (!ex.calibration_ramp) return ex
   const entry = getExerciseEntry(ex.name)
-  const today = getLocalDateString(getAppNow(profile?.id))
   const why = rampExclusion({
     entry, isMain: true, loaded: ex.suggested_load_kg != null, isDeload: false, layoffEases: easesWeights(layoff),
-    latePregnancy: !!profile && lateExerciseSwapsApply(profile, today), knownLift: false, lifter: lifterContextOf(profile),
+    knownLift: false, lifter: lifterContextOf(profile),
   })
   if (why == null) return ex
   const experience = (profile?.training_experience || 'beginner') as TrainingExperience

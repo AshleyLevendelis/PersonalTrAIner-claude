@@ -113,6 +113,11 @@ export interface FirstRunPlanShape {
   /** Week 1 is a calibration week — capped on purpose, and it has to be said. */
   startsLight: boolean
   /**
+   * Week 1's main lifts are built up to in the session (calibration-ramp.ts, B5g, 12 Dec 2026): only the other lifts start
+   * light, so "you'll start light" alone would be untrue of the lift he meets first.
+   */
+  buildsUp?: boolean
+  /**
    * The plan prescribes activities (walks) and no lifting at all — the
    * starting-out prescription. Every sentence about working weights and
    * climbing loads is false for it, and this is the app's FIRST message, so
@@ -207,7 +212,7 @@ export function planShapeFromMesocycle(
     week_number?: number
     block_number?: number
     isCalibrationWeek?: boolean
-    days?: { exercises?: unknown[]; plannedActivity?: unknown; focus?: string }[]
+    days?: { exercises?: { calibration_ramp?: string }[]; plannedActivity?: unknown; focus?: string }[]
   }[],
 ): FirstRunPlanShape | null {
   if (mesocycle.length === 0) return null
@@ -234,6 +239,7 @@ export function planShapeFromMesocycle(
     totalWeeks: mesocycle.length,
     blocks,
     startsLight: weekOne?.isCalibrationWeek === true,
+    buildsUp: weekOne?.isCalibrationWeek === true && daysSeen.some(d => (d.exercises ?? []).some(e => e?.calibration_ramp === 'first')),
     activityOnly,
     homeStrengthJoins,
   }
@@ -286,7 +292,9 @@ export function buildFirstRunIntro(
       ? "It starts with walks where you are, and from week 3 two short home strength sessions join them — about 15 minutes, no equipment, at an easy effort."
       : "It starts where you are and builds a little at a time — the same easy effort throughout, just a bit longer as the blocks go on.")
   } else if (shape?.startsLight && (shape.daysSinceStart ?? 0) < 7) {
-    structureParts.push("You'll start light on purpose while we find your working weights, then the loads climb, and every block ends with an easier week so the work actually sticks.")
+    structureParts.push(shape.buildsUp
+      ? "Your first week finds your working weights: you'll build up to each main lift in the session and the rest start light on purpose, then the loads climb, and every block ends with an easier week so the work actually sticks."
+      : "You'll start light on purpose while we find your working weights, then the loads climb, and every block ends with an easier week so the work actually sticks.")
   } else if (shape && shape.blocks >= 2) {
     structureParts.push('The loads climb through each one, and every block ends with an easier week so the work actually sticks.')
   }

@@ -7678,17 +7678,16 @@ const RAMP_SET_SECONDS = 75
 /**
  * The calibration ramp stamped onto a day's main lifts (calibration-ramp.ts): the slot is marked with its kind and, but
  * on a 20-30 minute session, its build-up becomes the ramp's rungs, the day's warm-up block following (its ramp rows and
- * its minutes). `open` says whether this lift may ramp (the exclusions, and for the testing week that it was priced at
- * the estimate).
+ * its minutes). `open` says whether this lift may ramp (the exclusions).
  */
-function withCalibrationRamp(day: WorkoutDay, kind: CalibrationRampKind, short: boolean, open: (ex: Exercise, entry: ExerciseEntry | undefined) => boolean): WorkoutDay {
+function withCalibrationRamp(day: WorkoutDay, kind: CalibrationRampKind, short: boolean, open: (entry: ExerciseEntry | undefined) => boolean): WorkoutDay {
   const mains = new Set(rampMainSlots(day.exercises))
   const scheme = calibrationRampScheme(kind, short)
   let warmup = day.warmup
   let changed = false
   const exercises = day.exercises.map((ex, i) => {
     if (!mains.has(i) || ex.suggested_load_kg == null) return ex
-    if (!open(ex, getExerciseEntry(ex.name))) return ex
+    if (!open(getExerciseEntry(ex.name))) return ex
     changed = true
     if (!scheme) return { ...ex, calibration_ramp: kind }
     const ramp: NonNullable<Exercise['ramp_up']> = {
@@ -9531,13 +9530,10 @@ export function generateMesocycle(
       // every later block start to a short ramp from the carried estimate (his 12 Dec "Go with the build-up in the
       // session"). The exclusions are calibration-ramp.ts's, decided once; an excluded lift keeps the testing week.
       const rampKind: CalibrationRampKind | null = isCalibrationWeek ? 'first' : w === 1 && blockIndex > 0 ? 'block' : null
-      const rampWeekDate = getLocalDateString(new Date(getAppNow(profile.id).getTime() + (weekCounter - 1) * 7 * 86_400_000))
       const rampOpenFor = (entry: ExerciseEntry | undefined): boolean => rampExclusion({
         entry, isMain: true, loaded: !!entry && isExternallyLoaded(entry), isDeload, layoffEases: false,
-        latePregnancy: lateExerciseSwapsApply(profile, rampWeekDate),
         knownLift: !!entry && hasKnownWorkingWeight(categorize(entry), knownWorkingWeights), lifter: rampLifter,
       }) == null
-      const rampPricedNames = new Set<string>()
 
       // Each lift's NATURAL load this week — what the ramp resolved to before
       // any rep bump or pin. Recorded even when the displayed weight is
@@ -10140,7 +10136,6 @@ export function generateMesocycle(
 
             // A RAMP LIFT IS PRICED AT THE ESTIMATE: the ramp in the session tests it (calibration-ramp.ts).
             const rampPriced = !!firstRampSlots?.has(exIdx)
-            if (rampPriced) rampPricedNames.add(dbEntry.name)
             load = prescribeLoad(dbEntry, profile, {
               targetRpeLabel: intensity,
               isFirstBlock: blockIndex === 0,
@@ -11176,8 +11171,9 @@ export function generateMesocycle(
       // main lifts that are still the day's main lifts. A 20-30 minute session keeps its usual build-up (rule 6).
       if (rampKind) {
         const short = profile.session_duration_preference === '20-30'
-        days.splice(0, days.length, ...days.map(d => withCalibrationRamp(d, rampKind, short,
-          (ex, entry) => rampOpenFor(entry) && (rampKind === 'block' || rampPricedNames.has(ex.name)))))
+        // A testing-week ramp is stamped where the lift was priced as one (the same main-lift reading on the same day):
+        // a guard re-checking that by name was measured never to bind (0 of 792 ramp slots in 324 plans) and taken out.
+        days.splice(0, days.length, ...days.map(d => withCalibrationRamp(d, rampKind, short, rampOpenFor)))
       }
       const runNote = runningWeekNote(days)
       weeks.push({

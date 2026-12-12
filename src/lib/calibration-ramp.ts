@@ -16,11 +16,12 @@
 //
 // A 20-30 MINUTE SESSION adds no rungs: its usual build-up stands and the first working set is the calibration.
 //
-// NEVER (the lead's hard list, 12 Dec 2026): a deload; a first session back from a break the layoff rules ease; from 28
-// weeks pregnant (and pregnant with no due date, read as late); a lift loading a flagged joint; a lift whose weight he
-// gave at setup; and any lifter catch-up is barred for on that lift (catchUpBarred: a beginner, a novice's spinal lift,
-// "Other", pregnancy, a level or injuries list not known). Those keep the testing week's discount and its probe: the
-// conservative side. Every exclusion is decided here, once, for generation and the card.
+// NEVER (the lead's hard list, 12 Dec 2026): a deload; a first session back from a break the layoff rules ease; a lift
+// loading a flagged joint; a lift whose weight he gave at setup; and any lifter catch-up is barred for on that lift
+// (catchUpBarred: a beginner, a novice's spinal lift, "Other", PREGNANCY AT ANY STAGE, a level or injuries list not known).
+// Pregnancy from 28 weeks, and pregnant with no due date read as late, are inside "pregnancy at any stage": a separate
+// late-pregnancy input was measured equivalent by mutation (it could never decide anything) and taken out. Those keep
+// the testing week's discount and its probe: the conservative side. Decided here, once, for generation and the card.
 //
 // THE MAX IS READ FROM THE LOG, NEVER STORED (item 3): `setEstimatedMaxKg` (calibration-anchor.ts) is the one Epley-with-
 // reserve every testing-week read uses; `calibratedMaxKg` takes the best of a lift's working sets on its ramp session.
@@ -45,7 +46,7 @@ export const BLOCK_RAMP: readonly RampRung[] = [{ load_percent: 50, reps: 5 }, {
 export const RAMP_TARGET_RIR = 2
 
 export type RampExclusion =
-  | 'deload' | 'layoff' | 'late_pregnancy' | 'flagged_joint' | 'known_lift' | 'barred' | 'not_main' | 'not_loaded'
+  | 'deload' | 'layoff' | 'flagged_joint' | 'known_lift' | 'barred' | 'not_main' | 'not_loaded'
 
 export interface RampContext {
   entry: ExerciseEntry | undefined
@@ -56,8 +57,6 @@ export interface RampContext {
   isDeload: boolean
   /** The layoff rules ease today (first session back). Generation passes false. */
   layoffEases: boolean
-  /** From 28 weeks pregnant on the session's date, or pregnant with no due date (lateExerciseSwapsApply). */
-  latePregnancy: boolean
   /** He gave this lift's weight at setup (hasKnownWorkingWeight). */
   knownLift: boolean
   /** Who is lifting (lifterContextOf); null is not known. */
@@ -70,7 +69,6 @@ export function rampExclusion(ctx: RampContext): RampExclusion | null {
   if (!ctx.entry || !ctx.loaded) return 'not_loaded'
   if (ctx.isDeload) return 'deload'
   if (ctx.layoffEases) return 'layoff'
-  if (ctx.latePregnancy) return 'late_pregnancy'
   if (ctx.knownLift) return 'known_lift'
   // A flagged joint is barred too; named on its own because it is the reason he would be given.
   const joints = ctx.lifter?.flaggedJoints
@@ -115,9 +113,12 @@ export function setEstimatedMaxKg(s: Pick<ExerciseSetLog, 'weight_kg' | 'reps_co
   return Number(s.weight_kg) * (1 + (s.reps_completed + reserve) / 30)
 }
 
+/** A rep range ("8-10", "6") or null: a time or a distance ("30s", "400m") is not one. */
 const range = (label: string | null | undefined): [number, number] | null => {
-  const n = (label ?? '').match(/\d+/g)?.map(Number).filter(x => x > 0) ?? []
-  return n.length === 0 ? null : [Math.min(...n), Math.max(...n)]
+  const m = /^\s*(\d+)\s*(?:-\s*(\d+))?\s*$/.exec(label ?? '')
+  if (!m) return null
+  const a = Number(m[1]), b = Number(m[2] ?? m[1])
+  return a > 0 && b > 0 ? [Math.min(a, b), Math.max(a, b)] : null
 }
 
 /**

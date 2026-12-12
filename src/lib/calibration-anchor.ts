@@ -39,9 +39,8 @@ import { patchBlockFromLiftedKg, lowerBlockFromKg, type LiftedAnchor } from './b
 import { effortFromRpe } from './lift-effort'
 import { sessionForDate, addDays, type SessionMove } from './session-move'
 import { getSessionMovesInRange } from './daily-tracking'
-import { getLocalDateString, getAppNow } from './dev-clock'
+import { getLocalDateString } from './dev-clock'
 import { setEstimatedMaxKg, calibratedMaxKg, priceFromMaxKg, reserveFromIntensity, rampExclusion } from './calibration-ramp'
-import { lateExerciseSwapsApply } from './health-conditions'
 
 export interface CalibrationAnchor {
   exIndex: number
@@ -434,7 +433,7 @@ export function laterBlocksFollowTheRamp(
     if (!entry) continue
     const blocked = rampExclusion({
       entry, isMain: true, loaded: true, isDeload: !!week.is_deload, layoffEases: false,
-      latePregnancy: lateExerciseSwapsApply(profile, getLocalDateString(getAppNow(profile.id))), knownLift: false, lifter,
+      knownLift: false, lifter,
     })
     if (blocked) continue
     const id = getExerciseId(ex.name)

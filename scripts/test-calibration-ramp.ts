@@ -1,0 +1,249 @@
+// ---------------------------------------------------------------------------
+// THE FIRST-SESSION CALIBRATION RAMP (Builder B5g, 12 Dec 2026; docs/plans/b5-batch2.md D; calibration-ramp.ts). The pure
+// planner, every exclusion, the generated plan (week 1's main lift built up to at the estimate, accessories still the
+// testing week, a short ramp at each later block start), the card's cue and its stand-down, the printed plan priced from
+// a calibrated max with a fake log, and the block-start re-calibration. Every check runs every time; one exit.
+// ---------------------------------------------------------------------------
+import { readFileSync } from 'node:fs'
+import {
+  FIRST_RAMP, BLOCK_RAMP, calibrationRampScheme, mainLiftSlots, rampExclusion, calibratedMaxKg, priceFromMaxKg,
+  reserveFromIntensity, setEstimatedMaxKg, rampCueFor, rampIsShort, type RampContext,
+} from '../src/lib/calibration-ramp'
+import { lifterContextOf } from '../src/lib/lifter-context'
+import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
+import { seededRngFromKey } from '../src/lib/seeded-random'
+import { prescribeLoad, DELOAD_LOAD_FRACTION, getLoadIncrementKg, categorize, testingWeekFactor } from '../src/lib/load-prescription'
+import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
+import { planCalibrationAnchors } from '../src/lib/calibration-anchor'
+import { withRampStoodDown } from '../src/lib/todays-card-weights'
+import { sessionRaiseCeilingKg } from '../src/lib/outgrown'
+import { progressionShape } from '../src/lib/progression-engine'
+import { NO_LAYOFF, type LayoffStatus } from '../src/lib/layoff'
+import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile } from '../src/lib/types'
+
+let ran = 0, failures = 0
+function check(label: string, ok: boolean, extra?: unknown) {
+  ran++
+  if (ok) console.log(`  ok: ${label}`)
+  else { failures++; console.error(`  FAIL: ${label}${extra !== undefined ? ` — got ${JSON.stringify(extra).slice(0, 500)}` : ''}`) }
+}
+const days = (names: string[]) => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => ({ day, available: names.includes(day) }))
+const base = { id: undefined, age: 34, gender: 'male', height_cm: 180, weight_kg: 82, activity_level: 'moderate', preferred_time: 'evening', bmr: 1800, tdee: 2600, workout_split_preference: 'ai_recommendation', weekly_schedule: {}, dietary_preferences: [], concurrent_activities: [], macro_calculation_mode: 'STANDARD_STATIC', coaching_persona: 'supportive', recovery_capacity: 'moderate', conditioning_preference: 'tolerate', created_at: '2026-09-07T08:00:00.000Z', equipment_access: 'full_gym', injuries: [], session_duration_preference: '45-60', fitness_goal: 'hypertrophy', training_experience: 'intermediate', training_style: 'bodybuilding', training_days: days(['Monday', 'Wednesday', 'Friday']) }
+const build = (over: Record<string, unknown>, seed: string): { p: UserProfile; m: MesocycleWeek[] } => {
+  const p = { ...base, ...over } as unknown as UserProfile
+  setRandomSource(seededRngFromKey(seed))
+  try { return { p, m: generateMesocycle(p, generateExercisePlan(p, []).plan) } } finally { resetRandomSource() }
+}
+const scheme = (ex: Exercise | undefined) => (ex?.ramp_up?.sets ?? []).map(s => `${s.load_percent}x${s.reps}`).join(',')
+const FIRST = FIRST_RAMP.map(r => `${r.load_percent}x${r.reps}`).join(',')
+const BLOCK = BLOCK_RAMP.map(r => `${r.load_percent}x${r.reps}`).join(',')
+const loaded = (m: MesocycleWeek[]) => m.flatMap(w => w.days.flatMap(d => d.exercises.map(ex => ({ w, d, ex }))))
+const set = (name: string, kg: number, reps: number, rpe: number | null, n = 1, warm = false): ExerciseSetLog =>
+  ({ exercise_name: name, exercise_id: getExerciseId(name), weight_kg: kg, reps_completed: reps, rpe, set_number: n, is_warmup: warm, date: '2026-09-07' }) as unknown as ExerciseSetLog
+
+// ---------------------------------------------------------------------------
+console.log('\n1. The pure planner: the ladders, the main lifts, the max and its price')
+check('the first session climbs 40% x 8, 60% x 5, 80% x 3 to set 1 (8 light, the reps falling)', FIRST === '40x8,60x5,80x3', FIRST)
+check('a block start is two rungs, 50% x 5 and 75% x 3', BLOCK === '50x5,75x3', BLOCK)
+check('a 20-30 minute session adds no rungs (null: its usual build-up stands, set 1 is the test)',
+  calibrationRampScheme('first', true) === null && calibrationRampScheme('block', true) === null && calibrationRampScheme('first', false)?.length === 3)
+check('the main lifts are the first tier-1 lift of each pattern, in order',
+  JSON.stringify(mainLiftSlots([
+    { name: 'A', tier: 'tier_2_secondary', movement_pattern: 'squat' }, { name: 'B', tier: 'tier_1_primary', movement_pattern: 'squat' },
+    { name: 'C', tier: 'tier_1_primary', movement_pattern: 'squat' }, { name: 'D', tier: 'tier_1_primary', movement_pattern: 'hinge' },
+  ])) === '[1,3]')
+check('one set\'s max: Epley with the reps he had left ("About right" = RPE 7, 3 left): 100 x 5 @7 = 126.67',
+  Math.abs(setEstimatedMaxKg({ weight_kg: 100, reps_completed: 5, rpe: 7 }) - 100 * (1 + 8 / 30)) < 1e-9)
+check('no answer is read as taken to the limit: 100 x 5 = 116.67', Math.abs(setEstimatedMaxKg({ weight_kg: 100, reps_completed: 5, rpe: null }) - 100 * (1 + 5 / 30)) < 1e-9)
+check('the calibrated max is the best working set; warm-ups and zero rows are left out',
+  Math.abs((calibratedMaxKg([set('X', 200, 3, null, 1, true), set('X', 80, 8, 7), set('X', 90, 6, 5), set('X', 0, 10, null)]) ?? 0) - 90 * (1 + 11 / 30)) < 1e-9
+  && calibratedMaxKg([set('X', 60, 8, 7, 1, true)]) === null)
+check('the price from a max is at the range\'s top with the reserve: 120 at 8-10 with 2 left = 120 / (1 + 12/30)',
+  Math.abs((priceFromMaxKg(120, '8-10', 2) ?? 0) - 120 / 1.4) < 1e-9 && priceFromMaxKg(120, '30s') === null && priceFromMaxKg(120, '6') != null)
+check('the reserve is read off the effort label\'s lower number (RPE 7-8 is 3 left), 2 when there is none',
+  reserveFromIntensity('RPE 7-8') === 3 && reserveFromIntensity('RPE 8') === 2 && reserveFromIntensity('') === 2)
+
+// ---------------------------------------------------------------------------
+console.log('\n2. Every exclusion (the lead\'s hard list), one at a time against an open case')
+const bench = getExerciseEntry('Barbell Bench Press')!
+const squat = getExerciseEntry('Barbell Squats')!
+const lifter = (over: Record<string, unknown> = {}) => lifterContextOf({ training_experience: 'intermediate', injuries: [], health_conditions: [], ...over } as never)
+const open: RampContext = { entry: bench, isMain: true, loaded: true, isDeload: false, layoffEases: false, knownLift: false, lifter: lifter() }
+check('fixture: an intermediate\'s bench with nothing flagged ramps', rampExclusion(open) === null, rampExclusion(open))
+const cases: [string, RampContext, string][] = [
+  ['not the main lift', { ...open, isMain: false }, 'not_main'],
+  ['no printed weight', { ...open, loaded: false }, 'not_loaded'],
+  ['a deload', { ...open, isDeload: true }, 'deload'],
+  ['the first session back after a break', { ...open, layoffEases: true }, 'layoff'],
+  ['pregnant from 28 weeks, or with no due date (inside pregnancy at any stage)', { ...open, lifter: lifter({ health_conditions: ['pregnancy'], due_date: null }) }, 'barred'],
+  ['a lift he gave at setup', { ...open, knownLift: true }, 'known_lift'],
+  ['a joint the lift loads is flagged', { ...open, entry: squat, lifter: lifter({ injuries: ['knee'] }) }, 'flagged_joint'],
+  ['a beginner (catch-up barred)', { ...open, lifter: lifter({ training_experience: 'beginner' }) }, 'barred'],
+  ['a novice\'s spinal lift', { ...open, entry: squat, lifter: lifter({ training_experience: 'novice' }) }, 'barred'],
+  ['an injury the app cannot place ("Other")', { ...open, lifter: lifter({ injuries: ['my left something'] }) }, 'barred'],
+  ['pregnant at any stage', { ...open, lifter: lifter({ health_conditions: ['pregnancy'] }) }, 'barred'],
+  ['a level not known', { ...open, lifter: lifter({ training_experience: null }) }, 'barred'],
+  ['an injuries list not read', { ...open, lifter: lifterContextOf({ training_experience: 'intermediate', injuries: null } as never) }, 'barred'],
+  ['no profile at all', { ...open, lifter: null }, 'barred'],
+]
+for (const [label, ctx, want] of cases) check(`${label}: ${want}`, rampExclusion(ctx) === want, rampExclusion(ctx))
+check('a novice\'s bench (not spinal) ramps', rampExclusion({ ...open, lifter: lifter({ training_experience: 'novice' }) }) === null)
+
+// ---------------------------------------------------------------------------
+console.log('\n3. The generated plan: week 1\'s main lifts ramp at the estimate, accessories keep the testing week, blocks re-calibrate')
+const { p, m } = build({}, 'calibration-ramp|1')
+const week1 = m.find(w => w.isCalibrationWeek)!
+const ramped1 = week1.days.flatMap(d => d.exercises.filter(e => e.calibration_ramp === 'first'))
+check('fixture: week 1 is the testing week, and every day whose main lift carries a weight has a ramp lift',
+  !!week1 && ramped1.length >= 2 && week1.days.filter(d => d.exercises.some(e => e.tier === 'tier_1_primary' && e.suggested_load_kg != null)).every(d => d.exercises.some(e => e.calibration_ramp === 'first')), ramped1.map(e => e.name))
+check('every ramp lift is its day\'s main lift for its pattern (tier 1)', ramped1.every(e => e.tier === 'tier_1_primary'))
+check('every ramp lift carries the first ladder', ramped1.every(e => scheme(e) === FIRST), ramped1.map(scheme))
+const warmSecs = (d: { warmup?: { general: { duration_seconds: number }[]; mobility: { duration_seconds: number }[]; ramp_ups: { sets: unknown[] }[]; total_seconds: number } }) =>
+  d.warmup ? d.warmup.general.reduce((n, g) => n + g.duration_seconds, 0) + d.warmup.mobility.reduce((n, g) => n + g.duration_seconds, 0) + d.warmup.ramp_ups.reduce((n, r) => n + r.sets.length * 75, 0) - d.warmup.total_seconds : 0
+const rampDays = m.flatMap(w => w.days.filter(d => d.exercises.some(e => e.calibration_ramp) && d.warmup))
+check('the warm-up\'s minutes count the ramp\'s sets (75 s each, as every build-up set is), like any day\'s',
+  rampDays.length > 0 && rampDays.every(d => warmSecs(d as never) === warmSecs(m.find(w => w.week_number === 2)!.days.find(x => x.day === d.day) as never)), rampDays.map(d => warmSecs(d as never)))
+check('the day\'s warm-up block lists the same ladder for it', week1.days.every(d => d.exercises.filter(e => e.calibration_ramp).every(e => d.warmup == null || d.warmup.ramp_ups.some(r => r.exercise === e.name && r.sets.map(s => `${s.load_percent}x${s.reps}`).join(',') === FIRST))))
+const priced = (ex: Exercise, calibration: boolean) => prescribeLoad(getExerciseEntry(ex.name)!, p, { targetRpeLabel: ex.intensity || '', isFirstBlock: true, sets: ex.sets, repRangeLabel: ex.reps, phase: week1.phase_label?.toLowerCase(), isCalibrationWeek: calibration, ...(calibration ? {} : { calibrationRamp: true }) }).starting_weight_kg
+const rampPrices = ramped1.map(e => ({ n: e.name, kg: e.suggested_load_kg, est: priced(e, false), disc: priced(e, true) }))
+check('a ramp lift is printed at the estimate, above the testing week\'s discounted price', rampPrices.every(r => r.kg != null && r.disc != null && r.kg > r.disc && r.kg >= (r.est ?? 0) * 0.95), rampPrices)
+const acc1 = week1.days.flatMap(d => d.exercises.filter(e => !e.calibration_ramp && e.suggested_load_kg != null && e.tier !== 'tier_0_primer'))
+const accPrices = acc1.map(e => ({ n: e.name, kg: e.suggested_load_kg, disc: priced(e, true), est: priced(e, false) }))
+check('fixture: week 1 has loaded accessories whose estimate is over their discount', accPrices.some(a => (a.est ?? 0) > (a.disc ?? 0)), accPrices)
+check('no accessory is priced at the ramp lift\'s full estimate where the discount differs', accPrices.every(a => a.est === a.disc || (a.kg ?? 0) < (a.est ?? 0)), accPrices)
+const starts = m.filter(w => (w.block_number ?? 1) > 1 && w.week_in_block === 1)
+check('fixture: three later block starts', starts.length === 3, starts.map(w => w.week_number))
+check('every later block start\'s main lifts carry the block ramp (two rungs)', starts.every(w => w.days.filter(d => d.exercises.some(e => e.suggested_load_kg != null && e.tier === 'tier_1_primary')).every(d => d.exercises.some(e => e.calibration_ramp === 'block' && scheme(e) === BLOCK))), starts.map(w => w.days.map(d => d.exercises.filter(e => e.calibration_ramp).map(e => e.name))))
+const strays = loaded(m).filter(({ w, ex }) => ex.calibration_ramp && !(w.isCalibrationWeek || ((w.block_number ?? 1) > 1 && w.week_in_block === 1)))
+check('no other week carries a ramp (weeks 2-4 of each block, the deloads)', strays.length === 0, strays.map(s => `${s.w.week_number} ${s.ex.name}`))
+const w2 = m.find(w => w.week_number === 2)!
+const holds = ramped1.map(e => ({ n: e.name, w1: e.suggested_load_kg, w2: w2.days.flatMap(d => d.exercises).find(x => x.name === e.name)?.suggested_load_kg }))
+check('unlogged, week 2 never prints a ramp lift below week 1 (it holds at the estimate: his 3 Dec rule for unlogged lifts)', holds.every(h => h.w2 == null || (h.w1 != null && h.w2 >= h.w1)), holds)
+
+const short = build({ session_duration_preference: '20-30' }, 'calibration-ramp|short')
+const shortRamps = short.m.find(w => w.isCalibrationWeek)!.days.flatMap(d => d.exercises.filter(e => e.calibration_ramp))
+check('a 20-30 minute plan still tests the main lift, with no extra rungs (its build-up is not the ladder)', shortRamps.length > 0 && shortRamps.every(e => scheme(e) !== FIRST && rampIsShort(e)), shortRamps.map(e => `${e.name} ${scheme(e)}`))
+const none = (label: string, over: Record<string, unknown>, extra?: (e: Exercise) => boolean) => {
+  const g = build(over, `calibration-ramp|${label}`)
+  const hits = loaded(g.m).filter(({ ex }) => ex.calibration_ramp && (!extra || extra(ex)))
+  check(`generation: ${label} gets no ramp`, hits.length === 0, hits.slice(0, 4).map(h => `${h.w.week_number} ${h.ex.name}`))
+  return g
+}
+const beg = none('a beginner', { training_experience: 'beginner' })
+const begW1 = beg.m.find(w => w.isCalibrationWeek)
+check('fixture: the beginner still has a testing week', !!begW1)
+none('a flagged knee, on a lift that loads the knee', { injuries: ['knee'] }, e => (getExerciseEntry(e.name)?.loads_joints ?? []).includes('knee'))
+none('pregnancy (any stage)', { health_conditions: ['pregnancy'], gender: 'female' })
+none('a level not known', { training_experience: null })
+const known = build({ skip_calibration_week: true, known_squat_kg: 100, known_bench_kg: 80, known_deadlift_kg: 120 } as Record<string, unknown>, 'calibration-ramp|known')
+check('known lifts: no testing week, so no first ramp', !known.m.some(w => w.isCalibrationWeek) && !loaded(known.m).some(({ ex }) => ex.calibration_ramp === 'first'))
+const knownCats = loaded(known.m).filter(({ w, ex }) => (w.block_number ?? 1) > 1 && w.week_in_block === 1 && ex.tier === 'tier_1_primary' && /Squat|Bench|Deadlift/.test(ex.name) && !/Front|Sumo|Trap/.test(ex.name))
+check('fixture: the known-lifts plan has a squat, bench or deadlift as a block start\'s main lift', knownCats.length > 0, knownCats.length)
+check('a lift he gave at setup never ramps, at a block start either (the lead\'s hard list)', knownCats.every(({ ex }) => !ex.calibration_ramp), knownCats.filter(({ ex }) => ex.calibration_ramp).map(({ ex }) => ex.name))
+
+// ---------------------------------------------------------------------------
+console.log('\n4. The card: the ramp\'s words on its main lift, and the stand-down when an exclusion holds today')
+const benchW1 = ramped1.find(e => e.name === 'Barbell Bench Press') ?? ramped1[0]
+const cue = rampCueFor(benchW1)
+check('the cue names the aim and the reps: "Build up to about X for N reps, 2 or 3 left in the tank"',
+  cue != null && cue.startsWith(`Build up to about ${String(benchW1.suggested_load).replace(/^~/, '')} for ${benchW1.reps} reps, 2 or 3 left in the tank`), cue)
+check('its words make no new claim: never "max" and never "failure"', !!cue && !/\bmax|failure/i.test(cue))
+const blockEx = starts[0]?.days.flatMap(d => d.exercises).find(e => e.calibration_ramp === 'block') ?? benchW1
+check('a block start\'s cue says the block', /^New block: build up to about /.test(rampCueFor(blockEx) ?? ''), rampCueFor(blockEx))
+check('a short session\'s cue makes set 1 the test', /^Set 1 finds your weight: aim for about /.test(rampCueFor(shortRamps[0]) ?? ''), rampCueFor(shortRamps[0]))
+check('no ramp, no cue; a weight held at his stated limit keeps the testing week\'s own cue',
+  rampCueFor({ ...benchW1, calibration_ramp: undefined }) === null && rampCueFor({ ...benchW1, load_hold: 'stated_limit' }) === null)
+const layoff: LayoffStatus = { band: 'ease80', daysAway: 50, factor: 0.8 }
+const down = withRampStoodDown(benchW1, layoff, p)
+const wantKg = prescribeLoad(bench, p, { forceStartingWeightKg: (benchW1.suggested_load_kg ?? 0) * testingWeekFactor(p) }).starting_weight_kg
+check('first session back after a break: the ramp stands down (no ramp, the usual build-up, the testing week\'s discount)',
+  down.calibration_ramp == null && scheme(down) !== FIRST && down.suggested_load_kg === wantKg && (down.suggested_load_kg ?? 0) < (benchW1.suggested_load_kg ?? 0), { kg: down.suggested_load_kg, wantKg, s: scheme(down) })
+const knee = withRampStoodDown(ramped1.find(e => (getExerciseEntry(e.name)?.loads_joints ?? []).includes('knee')) ?? benchW1, NO_LAYOFF, { ...p, injuries: ['knee', 'shoulder', 'lower_back'] } as UserProfile)
+check('a joint flagged since (a temporary ease-off on the profile the card is given): stood down', knee.calibration_ramp == null)
+check('no profile read: stood down (not known)', withRampStoodDown(benchW1, NO_LAYOFF, undefined).calibration_ramp == null)
+check('nothing excluded: the row is the plan\'s, untouched', withRampStoodDown(benchW1, NO_LAYOFF, p) === benchW1)
+check('a block ramp stands down too, without the testing week\'s discount', (() => { const d = withRampStoodDown(blockEx, layoff, p); return d.calibration_ramp == null && d.suggested_load_kg === blockEx.suggested_load_kg })())
+
+// ---------------------------------------------------------------------------
+console.log('\n5. The printed plan follows the ramp: later blocks priced from the calibrated max (a fake log)')
+const day1 = week1.days.find(d => d.exercises.some(e => e.calibration_ramp === 'first'))!
+const lift = day1.exercises.find(e => e.calibration_ramp === 'first')!
+const acc = day1.exercises.find(e => !e.calibration_ramp && e.suggested_load_kg != null && e.tier !== 'tier_0_primer')!
+const liftKg = (lift.suggested_load_kg ?? 0) + 10
+const log: ExerciseSetLog[] = [
+  set(lift.name, liftKg * 0.4, 8, null, 1, true), set(lift.name, liftKg * 0.6, 5, null, 2, true),
+  set(lift.name, liftKg, 10, 7, 1), set(lift.name, liftKg, 10, 7, 2), set(lift.name, liftKg, 9, 7, 3),
+  set(acc.name, acc.suggested_load_kg ?? 10, 12, 7, 1),
+  // another lift's set, far heavier: the max is read per lift, never off the session's best set.
+  set('Leg Press', 400, 12, 7, 1),
+]
+const maxKg = calibratedMaxKg(log.filter(s => s.exercise_name === lift.name))!
+check('fixture: the max is read off the working sets (the best: 10 reps with 3 left)', Math.abs(maxKg - liftKg * (1 + 13 / 30)) < 1e-9, maxKg)
+const after = planCalibrationAnchors(m, p, week1.week_number, day1.day, log).next
+const entry = getExerciseEntry(lift.name)!
+const shape = progressionShape(lift.name, lifterContextOf(p) ?? {})
+const later = (plan: MesocycleWeek[], name: string) => plan.filter(w => (w.block_number ?? 1) > 1).sort((a, b) => a.week_number - b.week_number)
+  .map(w => ({ w, ex: w.days.flatMap(d => d.exercises).filter(e => e.name === name && e.suggested_load_kg != null) }))
+  .filter(x => x.ex.length > 0)
+let prev: number | null = null
+for (const w of after.filter(x => (x.block_number ?? 1) === 1 && !x.is_deload)) for (const e of w.days.flatMap(d => d.exercises)) if (e.name === lift.name && e.suggested_load_kg != null) prev = e.suggested_load_kg
+const priceErrs: string[] = []
+let movedPastGenerated = 0
+for (const { w, ex } of later(after, lift.name)) {
+  let weekKg: number | null = null
+  for (const e of ex) {
+    let target: number
+    if (w.is_deload) target = (prev ?? 0) * DELOAD_LOAD_FRACTION
+    else {
+      target = priceFromMaxKg(maxKg, e.reps, reserveFromIntensity(e.intensity))!
+      if (prev != null) target = Math.min(target, sessionRaiseCeilingKg(prev, getLoadIncrementKg(entry, categorize(entry), prev), shape))
+    }
+    const want = prescribeLoad(entry, p, { targetRpeLabel: e.intensity || '', isFirstBlock: false, sets: e.sets, repRangeLabel: e.reps, forceStartingWeightKg: target }).starting_weight_kg
+    if (e.suggested_load_kg !== want) priceErrs.push(`wk${w.week_number} ${e.suggested_load_kg} want ${want}`)
+    if (!w.is_deload) weekKg = weekKg == null ? e.suggested_load_kg! : Math.min(weekKg, e.suggested_load_kg!)
+    const gen = m.find(x => x.week_number === w.week_number)!.days.flatMap(d => d.exercises).find(x => x.name === lift.name)
+    if (gen?.suggested_load_kg != null && e.suggested_load_kg! > gen.suggested_load_kg) movedPastGenerated++
+  }
+  if (weekKg != null) prev = weekKg
+}
+const own = (plan: MesocycleWeek[]) => plan.find(w => w.week_number === week1.week_number)!.days.find(d => d.day === day1.day)!.exercises.find(e => e.name === lift.name)?.suggested_load_kg
+check('the testing week\'s own printed number is left as the record (only later weeks move)', own(after) === own(m), [own(m), own(after)])
+check('fixture: the lift appears in later blocks', later(after, lift.name).length >= 9, later(after, lift.name).length)
+check('every later week prices the lift from the max at its own reps and effort, one session\'s move a week, the deload its fraction', priceErrs.length === 0, priceErrs.slice(0, 5))
+check('and that took the printed plan past the standards estimate he proved more than (the point of Decision 1)', movedPastGenerated > 0, movedPastGenerated)
+const accLater = (plan: MesocycleWeek[]) => later(plan, acc.name).map(x => x.ex.map(e => e.suggested_load_kg).join('/')).join(',')
+check('a lift without the ramp keeps its later blocks (his 3 Dec rule for it stands)', accLater(after) === accLater(m))
+check('the same sets read twice move nothing more (the max is read from the log, the plan does not drift)',
+  JSON.stringify(planCalibrationAnchors(after, p, week1.week_number, day1.day, log).next.map(w => w.days)) === JSON.stringify(after.map(w => w.days)))
+const hardLog = [set(lift.name, lift.suggested_load_kg ?? 50, 6, 9.5, 1)]
+const hardAfter = planCalibrationAnchors(m, p, week1.week_number, day1.day, hardLog).next
+const hardMax = calibratedMaxKg(hardLog)!
+const firstLater = later(hardAfter, lift.name).find(x => !x.w.is_deload)!
+check('a Hard, short set prices the later blocks DOWN from it too (both ways)',
+  firstLater.ex.every(e => (e.suggested_load_kg ?? 0) <= Math.ceil((priceFromMaxKg(hardMax, e.reps, reserveFromIntensity(e.intensity)) ?? 0) + 2.5)), firstLater.ex.map(e => e.suggested_load_kg))
+const barredAfter = planCalibrationAnchors(m, { ...p, training_experience: 'beginner' } as UserProfile, week1.week_number, day1.day, log).next
+check('a lifter barred since (now a beginner) is not repriced past the plan', accLater(barredAfter) === accLater(m) && later(barredAfter, lift.name).every(({ w, ex }) => ex.every(e => e.suggested_load_kg === m.find(x => x.week_number === w.week_number)!.days.flatMap(d => d.exercises).find(x => x.name === lift.name)?.suggested_load_kg)))
+
+// ---------------------------------------------------------------------------
+console.log('\n6. The block start re-calibrates: its answer re-anchors the block, in place of the offer')
+const start2 = starts[0] ?? week1
+const day2 = start2.days.find(d => d.exercises.some(e => e.calibration_ramp === 'block')) ?? day1
+const bl = day2.exercises.find(e => e.calibration_ramp === 'block') ?? lift
+const nonRamp = day2.exercises.find(e => !e.calibration_ramp && e.suggested_load_kg != null && e.tier !== 'tier_0_primer')
+const heavy = (bl.suggested_load_kg ?? 40) * 1.15
+const blockLog = [set(bl.name, heavy, Number((bl.reps ?? '8').match(/\d+$/)?.[0] ?? 8), 5, 1), ...(nonRamp ? [set(nonRamp.name, (nonRamp.suggested_load_kg ?? 10) * 1.3, 15, 5, 1)] : [])]
+const reanchored = planCalibrationAnchors(m, p, start2.week_number, day2.day, blockLog)
+const wk = (plan: MesocycleWeek[], n: number, name: string) => plan.find(w => w.week_number === n)!.days.find(d => d.day === day2.day)!.exercises.find(e => e.name === name)
+check('easy sets heavier than printed raise the rest of the block (week 2 of it)', (wk(reanchored.next, start2.week_number + 1, bl.name)?.suggested_load_kg ?? 0) > (wk(m, start2.week_number + 1, bl.name)?.suggested_load_kg ?? 0),
+  [wk(m, start2.week_number + 1, bl.name)?.suggested_load_kg, wk(reanchored.next, start2.week_number + 1, bl.name)?.suggested_load_kg])
+check('the anchor is announced for the block start\'s lift', reanchored.applied.some(a => a.exerciseName === bl.name))
+check('a lift without the block ramp in that session is not re-anchored (only the ramp tests)', !nonRamp || (!reanchored.applied.some(a => a.exerciseName === nonRamp.name) && wk(reanchored.next, start2.week_number + 1, nonRamp.name)?.suggested_load_kg === wk(m, start2.week_number + 1, nonRamp.name)?.suggested_load_kg))
+check('fixture: that day had another loaded lift logged', !!nonRamp)
+const nextBlocks = later(reanchored.next, bl.name).filter(x => (x.w.block_number ?? 1) > (start2.block_number ?? 2))
+check('and the blocks after it follow the new max', nextBlocks.some(({ w, ex }) => ex.some(e => e.suggested_load_kg !== m.find(x => x.week_number === w.week_number)!.days.flatMap(d => d.exercises).find(x => x.name === bl.name)?.suggested_load_kg)))
+const offerSrc = readFileSync('src/lib/beat-target-offer.ts', 'utf8').replace(/\/\/.*$/gm, '')
+const loop = offerSrc.slice(offerSrc.indexOf('if (!isMainLiftSlot(ex)) continue'), offerSrc.indexOf('const plannedKg = ex.suggested_load_kg'))
+check('source: the block-start offer skips a slot carrying the block ramp (his 12 Dec ruling; DB-bound, so read, not run)', /if \(ex\.calibration_ramp === 'block'\) continue/.test(loop))
+
+console.log(`\n${ran - failures}/${ran} checks passed`)
+if (failures > 0) process.exit(1)

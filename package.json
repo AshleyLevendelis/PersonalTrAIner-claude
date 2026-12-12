@@ -369,6 +369,7 @@
     "test:per-side-load": "tsx scripts/test-per-side-load.ts",
     "test:chips-match-sets": "tsx scripts/test-chips-match-sets.ts",
     "test:single-implement": "tsx scripts/test-single-implement.ts",
+    "test:calibration-ramp": "tsx scripts/test-calibration-ramp.ts",
     "test:calibration-search": "tsx scripts/test-calibration-search.ts",
     "test:warmup-rules": "tsx scripts/test-warmup-rules.ts",
     "test:what-happened": "tsx scripts/test-what-happened.ts",
