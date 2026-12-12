@@ -58,8 +58,8 @@ export const BLOCK_RAMP: readonly RampRung[] = [{ load_percent: 50, reps: 5 }, {
  * next set and next week as the probe always has. Basis: novices misjudge reps in reserve by 2-4, so for them the ramp is
  * motor practice, not an estimate of a max, and the load stays on the conservative anchor.
  */
-export const LIGHT_RAMP_BARBELL: readonly RampRung[] = [{ load_percent: 0, reps: 8 }, { load_percent: 60, reps: 5 }]
-export const LIGHT_RAMP: readonly RampRung[] = [{ load_percent: 40, reps: 8 }, { load_percent: 60, reps: 5 }]
+const LIGHT_RAMP_BARBELL: readonly RampRung[] = [{ load_percent: 0, reps: 8 }, { load_percent: 60, reps: 5 }]
+const LIGHT_RAMP: readonly RampRung[] = [{ load_percent: 40, reps: 8 }, { load_percent: 60, reps: 5 }]
 
 /** From this age the ramp is the light one (the testing week's own from-60 cap, load-prescription.ts MUST 4). */
 const OLDER_RAMP_AGE = 60

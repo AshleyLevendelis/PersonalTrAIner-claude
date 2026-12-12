@@ -802,7 +802,7 @@ export function withRampStoodDown(ex: Exercise, layoff: LayoffStatus, profile: U
 /** The testing week's discount for a stood-down first ramp: the person's own (testingWeekFactor, the same one the testing
  *  week prints with, so the card and the program agree), or the smallest (a beginner's) when the profile or the level is
  *  not known (H3, M6). */
-export function standDownFactor(profile: UserProfile | undefined): number {
+function standDownFactor(profile: UserProfile | undefined): number {
   const level = knownTrainingLevel(profile?.training_experience)
   if (!profile || !level) return SMALLEST_TESTING_WEEK_FACTOR
   return testingWeekFactor({ ...profile, training_experience: level })
