@@ -95,3 +95,86 @@ Read CLAUDE.md first (the B5 section's two new lines), then BACKLOG's B5g entry,
   later-block prices until the next ramp session. keep-his-lifts carries logged weights, not these.
 - The ramp at a stated kit limit falls back to the testing week's stated-limit cue (no new words written for it).
 - Deploys: frontend on merge; `chat-gemini` (why-sheet, app map). No migration.
+
+## THE LEAD'S REVIEW OF 3d32785 (12 Dec 2026, 17:33): NOT MERGING YET. FIX ALL OF THIS ON `claude/b5-d`
+
+B5g stopped here at about 300k context and handed over; nothing below is started. The rulings are CSCS, the lead's, and
+every one FAILS SAFE. Line numbers are as of `3d32785`. Paths are `calibration-ramp.ts` / `calibration-anchor.ts` unless
+named.
+
+### HIGH
+- **H1. One evidence reader.** `calibratedMaxKg` (:154) takes every non-warm-up set and reads an untyped tick as 0 in
+  reserve. Ruling: the later-block max uses EXACTLY block 1's evidence rules (`testingWeekEvidence`,
+  calibration-anchor :114-135):
+  - an untyped tick is "done as prescribed", never extrapolated;
+  - `repsLookImpossible` and confirmed outliers are left out;
+  - drop sets are left out;
+  - the max is capped at 1.1x/1.2x the heaviest weight lifted.
+  One reader for both, never two answers. Suggested shape: factor the e1rm-with-the-rules out of `testingWeekEvidence`
+  and have `calibratedMaxKg` call it.
+- **H2. The block re-anchor and the offer skip key on the STORED mark.** `slotTests` (:147), `planBlockAnchors` (:309)
+  and `beat-target-offer.ts` :220 re-check no exclusion. Ruling: at Finish, re-run `rampExclusion` on today's state:
+  pregnancy, a flagged joint or ease-off, a layoff or first session back, a profile not read, a deload. If it is
+  excluded, there is no re-anchor and the lift keeps the block-start offer. A layoff-eased session must never lower the
+  block.
+- **H3. Not known keeps the estimate.** `todays-card-weights.ts` :801: with the profile not read the ramp is dropped but
+  the undiscounted estimate stays. Ruling: not known gets the testing week's discount, as the comment promises. The gate
+  must assert the WEIGHT, not only that the mark is gone. (`testingWeekFactor` needs a profile: with none, use the
+  smallest factor, 0.55.)
+
+### MEDIUM-HIGH
+- **M1. Finish does not see what the card saw.** Finish (App.tsx :2919) passes the raw profile, and the anchor hard-codes
+  `layoffEases: false` / `knownLift: false` (:436-437). Ruling: Finish uses the same profile the card used
+  (`poolProfile`, ease-offs included) and the real layoff and known-lift facts. The summary preview (TodayPanel's
+  `planNow`) and the saved plan must agree.
+- **M2. Estimated weeks are stamped as history.** `priceLaterBlocksFromMax` stamps the weeks it writes
+  `load_from_log: true` (:500), which exempts them from the coherence clamps and lets the coach call them history.
+  Ruling: these weeks are estimates. Give them their own source, never `load_from_log`. They stay inside the clamps, and
+  the coach calls them "estimated from his testing week" (`coach-load-source.ts`). A ceiling hit there records a
+  `load_hold`.
+- **M3. The full ramp drops the testing week's age cap.** `rampPriced` drops `testingWeekFactor`, including the from-60
+  0.70 cap (MUST 4). Ruling: from 60, or with age not known, the lift gets the LIGHT ramp. It aims at the discounted
+  testing price and never prices later blocks, the same treatment as beginners. Add age 60+ and unknown-age fixtures.
+
+### MEDIUM
+- **M4. An edit wipes the ladder and keeps the mark.** Any edit to a ramp day (`settleWeek` -> `rebuildWarmup`)
+  silently replaces the ramp ladder while the mark and the estimate price stay. Ruling: every edit path re-applies
+  `withCalibrationRamp` after settling, or clears the mark AND restores the discounted price. Never the mark with the
+  wrong sets.
+- **M5. Later blocks are re-priced on every open.** `priceLaterBlocksFromMax` re-runs on every open and overwrites
+  hand-set weeks. Ruling: the evidence is used once (the `calibration_anchored_kg` pattern), and it never overwrites
+  `weight_set_by_user` or a lowering made by another road.
+- **M6. An unrecognised level reads as known.** An unrecognised or mis-cased level reads as a known non-beginner (:99,
+  against `catchUpBarred`). Ruling: normalise the case. Anything not one of the known levels is NOT known, so no ramp.
+
+### LOW
+- **L1. The deleted guard.** I deleted the guard checking that the base-slot index and the stamp agree after it bound
+  on 0 of 324 plans. Either measure it on the 9,216 grid or restore it. A lift must never ship at the estimate without
+  its mark.
+- **L2. The time fallback.** It must also apply to a day already over his time (exercise-plan.ts :7724, the
+  `estimateDaySeconds(day) <= maxSeconds` condition).
+- **L3. Every surface draws what is shown.**
+  - The cue must name the rows actually drawn after the set-1 re-work (SetGrid :346, the build-up re-derived toward a
+    typed set 1).
+  - Peek and the Week view must draw the stood-down form for conditions already known.
+  - The warm-up chip's minutes must count what is drawn.
+
+### FIXTURES AND THE REST
+- §5-6 of `test:calibration-ramp` run on one intermediate profile, age 34, with typed answers. Add: pregnant, a flagged
+  joint, a temporary ease-off, a layoff, profile not read, age 66, age not known, untyped ticks, impossible reps, and a
+  drop set.
+- The driver: at least one stood-down case on screen (e.g. `&exp=` a known fixture plus a seeded layoff, or a temporary
+  ease-off if the harness has one).
+- Mutation-test every new check.
+- `effective-constraints.ts` :89 turns an unknown injuries list into `[]` when an ease-off exists. Make it stay unknown.
+- Update BACKLOG (the findings, the rulings with their basis) and this handover, push, and message the lead the tip.
+
+### Tools that helped B5g
+- `/tmp/claude-0/s/150740143992/scratchpad/mut.py FILE OLD NEW "GATE CMD"` applies one mutation, runs the gate and
+  restores. Run mutations SERIALLY: two on one file at once clobber each other, and a mutation running during a sweep
+  feeds the sweep mutated source. The scratchpad may not survive; it is 25 lines.
+- The derived sweep: every `test:` script whose source names a changed module or CLAUDE.md (440 gates, about 70 min at
+  `xargs -P 4`). Report files (`quality-report.txt`, `audit-report.txt`, `differentiation-audit-report.txt`) must be
+  reverted before committing: the pre-commit hook refuses them.
+- `test:quality` takes about 25 minutes. The harness rebuild before a driver is `npx vite build --config
+  .tour-harness/vite.config.ts`.
