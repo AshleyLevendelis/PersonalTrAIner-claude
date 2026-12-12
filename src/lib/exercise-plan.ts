@@ -7271,6 +7271,8 @@ function buildProgressionNote(
   // find, or drop load, which for a bodyweight-only trainee is an
   // instruction about equipment she does not own.
   loadless = false,
+  /** The testing week's main lifts carry the calibration ramp (calibration-ramp.ts): only the other loads start light. */
+  ramps = false,
 ): string {
   if (isDeload) {
     // Carries the "resist the urge to push" nudge as a trailing clause
@@ -7284,7 +7286,11 @@ function buildProgressionNote(
   if (isCalibrationWeek) {
     return loadless
       ? 'Start easier than you think you need — find the version of each move where the last rep feels like RPE 7 (3 reps left), log what you actually did, and next week builds from YOUR numbers.'
-      : 'Loads start deliberately light — find the weight where the last rep feels like RPE 7 (3 reps left), log it, and next week builds from YOUR numbers.'
+      : ramps
+        // THE CALIBRATION RAMP'S WEEK (B5g, 12 Dec 2026): "Loads start deliberately light" was untrue of the main lift,
+        // printed at the estimate and built up to in the session. The rest of the sentence is the testing week's own.
+        ? 'Each main lift builds up in the session to set 1, with 2 or 3 reps left; the other loads start light: find the weight where the last rep feels like RPE 7 (3 reps left), log it, and next week builds from YOUR numbers.'
+        : 'Loads start deliberately light — find the weight where the last rep feels like RPE 7 (3 reps left), log it, and next week builds from YOUR numbers.'
   }
   // A loadless week has no weight lever, so it reads as reps-emphasis
   // regardless of what the goal would otherwise ramp.
@@ -7680,7 +7686,7 @@ const RAMP_SET_SECONDS = 75
  * on a 20-30 minute session, its build-up becomes the ramp's rungs, the day's warm-up block following (its ramp rows and
  * its minutes). `open` says whether this lift may ramp (the exclusions).
  */
-function withCalibrationRamp(day: WorkoutDay, kind: CalibrationRampKind, short: boolean, open: (entry: ExerciseEntry | undefined) => boolean): WorkoutDay {
+function withCalibrationRamp(day: WorkoutDay, kind: CalibrationRampKind, short: boolean, open: (entry: ExerciseEntry | undefined) => boolean, maxSeconds = Infinity): WorkoutDay {
   const mains = new Set(rampMainSlots(day.exercises))
   const scheme = calibrationRampScheme(kind, short)
   let warmup = day.warmup
@@ -7707,7 +7713,13 @@ function withCalibrationRamp(day: WorkoutDay, kind: CalibrationRampKind, short: 
     }
     return { ...ex, calibration_ramp: kind, ramp_up: ramp }
   })
-  return changed ? { ...day, exercises, ...(warmup ? { warmup } : {}) } : day
+  if (!changed) return day
+  const ramped = { ...day, exercises, ...(warmup ? { warmup } : {}) }
+  // THE TIME HE SAID HE HAS STILL HOLDS (test:session-length): where the ramp's extra rungs would take a day past it that
+  // was inside it, the day keeps its usual build-up and set 1 is the calibration, the short session's own form (rule 6).
+  return !short && estimateDaySeconds(ramped) > maxSeconds && estimateDaySeconds(day) <= maxSeconds
+    ? withCalibrationRamp(day, kind, true, open)
+    : ramped
 }
 
 export function mapTier(mechanicsTier: string): ExerciseTier {
@@ -11173,7 +11185,7 @@ export function generateMesocycle(
         const short = profile.session_duration_preference === '20-30'
         // A testing-week ramp is stamped where the lift was priced as one (the same main-lift reading on the same day):
         // a guard re-checking that by name was measured never to bind (0 of 792 ramp slots in 324 plans) and taken out.
-        days.splice(0, days.length, ...days.map(d => withCalibrationRamp(d, rampKind, short, rampOpenFor)))
+        days.splice(0, days.length, ...days.map(d => withCalibrationRamp(d, rampKind, short, rampOpenFor, getSessionMaximumSeconds(profile.session_duration_preference))))
       }
       const runNote = runningWeekNote(days)
       weeks.push({
@@ -11243,7 +11255,7 @@ export function generateMesocycle(
                 : w === 1 || weeks.some(x => x.isCalibrationWeek && x.block_number === blockIndex + 1 && x.week_in_block === w - 1)
                   ? `${phaseNote} ${goalNote}`
                   : phaseNote,
-            buildProgressionNote(w, isDeload, isCalibrationWeek, policy, loadless),
+            buildProgressionNote(w, isDeload, isCalibrationWeek, policy, loadless, days.some(d => d.exercises.some(e => e.calibration_ramp === 'first'))),
           ].filter(Boolean).join(' ')
         })(), runNote].filter(Boolean).join(' '),
         label: isDeload

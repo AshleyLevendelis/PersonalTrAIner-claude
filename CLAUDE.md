@@ -1797,8 +1797,9 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   that CHANGE his earlier decisions. As they apply to the weights and the session (Builder B4):
   - **Decision 1 (CHANGE), printed weights never past the estimate**: the estimate is a hypothesis to test, not a ceiling.
     Built here as the CARD side (double progression with catch-up, the 10% / 5% caps, reps first on small loads, a line
-    saying why; rule T7, the lines under Promise 1 above). The printed plan still keeps his 3 Dec rule until the
-    session-zero calibration ramp (T8) lands in the next batch.
+    saying why; rule T7, the lines under Promise 1 above). The printed plan's half landed with the calibration ramp
+    (Builder B5g, 12 Dec 2026, below): a ramp lift's later blocks are priced from what he lifted; every other unlogged
+    lift keeps his 3 Dec rule.
   - **Decision 3 (KEEP FOR SOME), HR zones**: an opt-in layer with the uncertainty shown, effort words and the talk test
     still first (rules C1-C4; the heart-rate zones line under Promise 1).
   - **Decision 5 (CHANGE), 18 sets and 20-30 minutes**: the 18-set beginner ceiling stays; an exercise-count cap by level
@@ -1847,6 +1848,25 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   keeps the belt its slot earned. Bench, overhead press and row have none until the catalogue holds a tier-1 one.
   **`main_lift_changed_between_blocks` counts for novice and up before 12 Dec 2026 are not comparable.**
   `test:exercise-consistency`, `test:advanced-lifter`
+- **The first-session calibration ramp (B5g, the rulebook's T8 and Decision 1's printed-plan half; CSCS, mine;
+  `calibration-ramp.ts`, `docs/plans/b5-batch2.md` D)**: in the testing week each day's main lift (the first tier-1 lift
+  of each pattern) builds up in the session (40% x 8, 60% x 5, 80% x 3) to set 1, priced at the estimate itself (no
+  testing-week discount) and shown as "Build up to about X for N reps, 2 or 3 left in the tank"; accessories keep the
+  testing week; a 20-30 minute session adds no rungs (set 1 is the test). The max is read from the log, never stored
+  (`setEstimatedMaxKg`, one function with the testing week's read), and every LATER block prices a ramp lift from it at
+  its own reps and effort, one session's move a week, under the kit, the deload its fraction (`priceLaterBlocksFromMax`).
+  NEVER (the lead's hard list): a deload, a first session back, a flagged joint, a lift he gave at setup, or a lifter
+  barred from catch-up (a beginner, a novice's spinal lift, "Other", pregnancy at any stage, a level or injuries not
+  known): those keep the testing week, and the card stands a ramp down when one holds today (`withRampStoodDown`). The
+  ramp's words are all in `coach-voice.ts` (his band). **On-plan load figures for ramp lifts before 12 Dec 2026 are not
+  comparable** (printed above the standards estimate where he proved more). `test:calibration-ramp`,
+  `verify:calibration-ramp`
+- **A new block's main lift is built up to in its first session, in place of the block-start offer: HIS RULING 12 Dec
+  2026, "Go with the build-up in the session"** (relayed by the lead). It REVERSES his 10 Oct "Offer it" for MAIN lifts
+  only (a two-rung ramp, 50% and 75%, to set 1 at the carried weight; its answer re-anchors the rest of the block, up or
+  down, and the blocks after it follow); a main lift the ramp excludes keeps the offer (the offer was only ever for main
+  lifts: `isMainLiftSlot`).
+  `test:calibration-ramp` §6
 - **"Too easy" for a lifter barred from catch-up is one step, never the 10% search** (beginner, flagged joint, "Other",
   pregnancy, level or injuries not known). `test:lift-effort` B5
 - **A fighter on a muscle or fat-loss goal carries on two days a week at most** (`COMBAT_CARRY_DAYS`); conditioning and
@@ -2972,6 +2992,8 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   automatically, and over applying it only after three sessions). Block start says "last block
   you did 18 kg x 11, that's 19 kg for 6-8, use it?" and nothing changes until he taps yes.
   `beat-target` §6
+  **REVERSED FOR MAIN LIFTS by his 12 Dec 2026 "Go with the build-up in the session"** (the block's first session tests
+  the carried weight; see the B5 section); a main lift the ramp excludes keeps the offer.
 - **A swap keeps the day's other dishes: "Resize, else leave."** Swapping a meal (or moving one
   between days) for one of the plan's own dishes leaves every other meal of that day on the dish
   it showed; they re-size together, about 25% either way, with one line and an Undo, and beyond

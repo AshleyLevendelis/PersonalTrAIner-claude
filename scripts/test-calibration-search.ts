@@ -34,7 +34,7 @@ import { calibrationAnchorsFor, planCalibrationAnchors, calibrationAnchorMessage
 import { patchBlockFromLiftedKg } from '../src/lib/beat-target-offer'
 import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
 import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, DELOAD_LOAD_FRACTION, nextSetRungsKg, probeNextKg } from '../src/lib/load-prescription'
-import type { UserProfile, ExerciseSetLog } from '../src/lib/types'
+import type { UserProfile, ExerciseSetLog, MesocycleWeek } from '../src/lib/types'
 import { blankWeightFor } from '../src/lib/set-row'
 import { perSetChipsWorthShowing } from '../src/components/exercise/LoadChip'
 
@@ -155,7 +155,18 @@ const deloadAfter = deloadWeek ? plan.next.find(n => n.week_number === deloadWee
 check('the block\'s deload backs off from the NEW number, so it stays a deload',
   !!deloadAfter && kgIn(deloadAfter) === roundToPlate(heavier * DELOAD_LOAD_FRACTION, mode) && kgIn(deloadAfter)! < heavier,
   { before: deloadWeek && kgIn(deloadWeek), after: deloadAfter && kgIn(deloadAfter), expected: roundToPlate(heavier * DELOAD_LOAD_FRACTION, mode) })
-check('the NEXT block is untouched', meso.filter(w => w.block_number !== week1.block_number).every(w => plan.next.find(n => n.week_number === w.week_number) === w))
+// RE-ANCHORED 12 Dec 2026 (B5g, the calibration ramp's item 4): the testing week's own block is the anchor's, and every
+// LATER block now prices a RAMP lift from what its sets showed (test:calibration-ramp §5). What still holds here: the
+// next blocks keep every other lift exactly as printed, and they move only where the ramp lift's number moved.
+const liftName = day.exercises[exIndex].name
+const laterBlocks = meso.filter(w => w.block_number !== week1.block_number)
+check('fixture: the anchored lift is a ramp lift (the testing week\'s main lift)', day.exercises[exIndex].calibration_ramp === 'first', day.exercises[exIndex].calibration_ramp)
+check('the NEXT blocks keep every other lift as printed (only the ramp lift follows its max)', laterBlocks.every(w => {
+  const after = plan.next.find(n => n.week_number === w.week_number)!
+  return w.days.every((d, i) => d.exercises.every((e, k) => e.name === liftName || after.days[i].exercises[k] === e))
+}))
+const liftKgs = (w: MesocycleWeek) => JSON.stringify(w.days.map(d => d.exercises.filter(e => e.name === liftName).map(e => e.suggested_load_kg)))
+const laterMoved = laterBlocks.filter(w => liftKgs(w) !== liftKgs(plan.next.find(n => n.week_number === w.week_number)!)).map(w => w.week_number)
 check('other lifts on that day are untouched',
   laterLoading.every(w => {
     const before = w.days.find(d => d.day === day.day)!.exercises
@@ -168,7 +179,7 @@ check('other days are untouched',
     return w.days.every((d, i) => d.day === day.day || after.days[i] === d)
   }))
 check('the changed weeks are exactly the ones the shell must save',
-  movedWeeks(plan, week1.week_number).sort().join() === block1.filter(w => (w.week_in_block ?? 1) > 1).map(w => w.week_number).sort().join()
+  movedWeeks(plan, week1.week_number).sort().join() === [...block1.filter(w => (w.week_in_block ?? 1) > 1).map(w => w.week_number), ...laterMoved].sort().join() && laterMoved.length > 0
   && plan.changedWeeks.some(w => w.week_number === week1.week_number),
   plan.changedWeeks.map(w => w.week_number))
 check('the printed row says where the number came from', laterLoading.every(w => {

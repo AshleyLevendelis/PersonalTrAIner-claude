@@ -130,8 +130,11 @@ console.log('\n2. The coaching line: the most specific true thing, or nothing')
     /\{coachLine && \(/.test(today) && /fallback: todayNudge\?\.text \?\? null/.test(today) && (today.match(/<TrainerNudge/g) ?? []).length === 2)
   // The cue is ONE string with two renderers, not two copies that drift.
   check('the calibration copy has a single source', /export function calibrationCueText/.test(cue))
+  // RE-ANCHORED 12 Dec 2026 (B5g): the row may carry the calibration ramp's own words instead (rampCueFor, its single
+  // source in coach-voice.ts); otherwise it renders this one, never a copy of its own.
   check('...and the row renders that, not its own copy',
-    /<span>\{calibrationCueText\(hasLoad, atStatedLimit\)\}<\/span>/.test(cue))
+    /<span>\{(text \?\? )?calibrationCueText\(hasLoad, atStatedLimit\)\}<\/span>/.test(cue)
+    && /text=\{rampCue\}/.test(readFileSync('src/components/exercise/ExerciseRow.tsx', 'utf8')) && /const rampCue = rampCueFor\(ex\)/.test(readFileSync('src/components/exercise/ExerciseRow.tsx', 'utf8')))
   check('...and TodayPanel reads the same one', /calibrationCueText\(/.test(today))
 
   // THE CUE MUST NOT ARGUE WITH THE NUMBER ABOVE IT. Ashley, 7 Sep 2026:

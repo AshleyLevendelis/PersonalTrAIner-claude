@@ -272,7 +272,11 @@ console.log('\n4. From 28 weeks, WITH a log: every road that writes a replacemen
   // only: weeks before today's are read, never rewritten (the old reading dated them all as today and held the whole
   // plan at its first weeks' prices).
   logRows = []
-  const rbDay = nov.find(w => w.week_number === 6)!.days.find(d => d.exercises.length > 3)!
+  // A DAY WHOSE MAIN LIFT HAS NO CALIBRATION RAMP (B5g, 12 Dec 2026): a ramp lift is printed at its estimate from week 1
+  // and holds there unlogged, so week 2 is not lighter and 5b2 could not bind. A novice's spinal lift never ramps (its
+  // lifter is barred from catch-up), and a pregnant lifter's plan never has a ramp at all, so this is her real case.
+  const rampFree = (d: { day: string }) => !nov.find(w => w.week_number === 1)!.days.find(x => x.day === d.day)?.exercises.some(e => e.calibration_ramp)
+  const rbDay = nov.find(w => w.week_number === 6)!.days.find(d => d.exercises.length > 3 && rampFree(d))!
   const mid30 = pregAt(10)
   const rb = await quiet(() => rebuildDayAroundMainLift({ mesocycle: nov, profile: mid30, weekNumber: 6, dayName: rbDay.day, exclusions: [], planCreatedAt: weeksAgo(5) }))
   const priced = (m: MesocycleWeek[], n: number) => J(m.find(w => w.week_number === n)?.days.map(d => [d.day, d.exercises.map(e => e.suggested_load_kg)]))

@@ -12,7 +12,8 @@
 // AT EACH BLOCK START (and so on a new close variation, which only ever starts at a block start: main-lift-variation.ts)
 // the main lift's first session is a SHORT ramp (two rungs) to the target set from the carried estimate, and its answer
 // re-anchors the block. HIS RULING 12 Dec 2026, "Go with the build-up in the session": it REPLACES the block-start offer
-// ("last block you did ..., use it?", his 10 Oct "Offer it") for MAIN lifts only; accessories keep the offer.
+// ("last block you did ..., use it?", his 10 Oct "Offer it") for main lifts, the only lifts it was ever made for
+// (isMainLiftSlot); a main lift the ramp excludes keeps the offer.
 //
 // A 20-30 MINUTE SESSION adds no rungs: its usual build-up stands and the first working set is the calibration.
 //

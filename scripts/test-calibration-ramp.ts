@@ -111,6 +111,8 @@ const acc1 = week1.days.flatMap(d => d.exercises.filter(e => !e.calibration_ramp
 const accPrices = acc1.map(e => ({ n: e.name, kg: e.suggested_load_kg, disc: priced(e, true), est: priced(e, false) }))
 check('fixture: week 1 has loaded accessories whose estimate is over their discount', accPrices.some(a => (a.est ?? 0) > (a.disc ?? 0)), accPrices)
 check('no accessory is priced at the ramp lift\'s full estimate where the discount differs', accPrices.every(a => a.est === a.disc || (a.kg ?? 0) < (a.est ?? 0)), accPrices)
+check('the testing week\'s note says the main lift builds up, never that every load starts light (only where it ramps)',
+  /Each main lift builds up in the session/.test(week1.coach_note ?? '') && !/Loads start deliberately light/.test(week1.coach_note ?? ''), week1.coach_note)
 const starts = m.filter(w => (w.block_number ?? 1) > 1 && w.week_in_block === 1)
 check('fixture: three later block starts', starts.length === 3, starts.map(w => w.week_number))
 check('every later block start\'s main lifts carry the block ramp (two rungs)', starts.every(w => w.days.filter(d => d.exercises.some(e => e.suggested_load_kg != null && e.tier === 'tier_1_primary')).every(d => d.exercises.some(e => e.calibration_ramp === 'block' && scheme(e) === BLOCK))), starts.map(w => w.days.map(d => d.exercises.filter(e => e.calibration_ramp).map(e => e.name))))
@@ -132,6 +134,7 @@ const none = (label: string, over: Record<string, unknown>, extra?: (e: Exercise
 const beg = none('a beginner', { training_experience: 'beginner' })
 const begW1 = beg.m.find(w => w.isCalibrationWeek)
 check('fixture: the beginner still has a testing week', !!begW1)
+check('...and its note is the testing week\'s own ("Loads start deliberately light")', /Loads start deliberately light/.test(begW1?.coach_note ?? ''), begW1?.coach_note)
 none('a flagged knee, on a lift that loads the knee', { injuries: ['knee'] }, e => (getExerciseEntry(e.name)?.loads_joints ?? []).includes('knee'))
 none('pregnancy (any stage)', { health_conditions: ['pregnancy'], gender: 'female' })
 none('a level not known', { training_experience: null })

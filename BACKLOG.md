@@ -2,6 +2,59 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B5g, 12 DEC 2026: THE FIRST-SESSION CALIBRATION RAMP (batch 2 D; the rulebook's T8 and Decision 1's
+  printed-plan half).** Branch `claude/b5-d` (from `claude/b5-batch2`). Items 1, 3-7 of `docs/plans/b5-batch2.md` D;
+  item 2 (a beginner's ladder) NOT built, see below. CSCS mine under the delegation unless marked.
+  **WRONG:** the testing week priced every unknown lift at 0.55-0.85 of the estimate and let "How was set N?" climb from
+  there: one week at a discount, not a test; nothing re-tested a block start; blocks 2-4 were priced from the standards
+  table again whatever block 1 found (the card followed his log, the printed plan did not).
+  **NOW:** `calibration-ramp.ts`. (1) In the testing week each day's MAIN lift (the first tier-1 lift of each pattern)
+  is printed at the estimate (`prescribeLoad` `calibrationRamp`, no discount) and its build-up is the ramp, 40% x 8, 60% x
+  5, 80% x 3, to set 1, the target set; the card says "Build up to about X for N reps, 2 or 3 left in the tank. That's set
+  1: tell us how it felt and we'll set the rest." Accessories keep the testing week. (3) The max is read from the log,
+  never stored: `setEstimatedMaxKg` (moved out of `calibration-anchor.ts`, now the ONE Epley-with-reserve the testing
+  week's read and the ramp use), `calibratedMaxKg`. (4) The printed plan follows it: `planCalibrationAnchors` now also
+  prices every LATER block of a ramp lift from that max at the week's own reps and effort (`priceLaterBlocksFromMax`), one
+  session's move a week from the week before (`sessionRaiseCeilingKg`, the lifter's own shape), every kit ceiling
+  (prescribeLoad's forced door), the deload its fraction; the ramp's own block stays the anchors' (up or down, as before).
+  (5) **His ruling 12 Dec 2026, "Go with the build-up in the session"** (relayed by the lead; REVERSES his 10 Oct "Offer
+  it" for main lifts, the only lifts it was ever made for): each later block start's main lift has a two-rung ramp (50% x
+  5, 75% x 3) to set 1 at the carried weight, its row is a find-your-weight row, and its answer re-anchors the rest of the
+  block (`slotTests`: the testing week, or a `calibration_ramp: 'block'` slot) and the blocks after it; the block-start
+  offer skips such a slot. A main lift the ramp excludes keeps the offer. (6) A 20-30 minute session adds no rungs: its
+  usual build-up stands and the cue says "Set 1 finds your weight: aim for about X ...". (7) NEVER (the lead's hard
+  list): a deload, a first session back, a flagged joint, a lift he gave at setup, and any lifter catch-up is barred for
+  (a beginner, a novice's spinal lift, "Other", pregnancy at any stage (so 28 weeks and the no-due-date case are inside
+  it), a level or injuries list not known): those keep the testing week; the card stands a stored ramp down when one
+  holds TODAY that generation could not see (`withRampStoodDown`: a layoff, a joint flagged since, a profile not read),
+  back to the usual build-up and, on the first ramp, the testing week's discount. `PLAN_ENGINE_VERSION` 4.
+  **DECIDED (mine, the reading of the lead's list, sent to the lead the same hour with the default):** "catchUpBarred
+  lifters stay conservative" read as NO ramp for them. That leaves plan item 2 (a beginner's two-rung ladder with an
+  empty-bar start and a "stop early" line) unbuilt, and a novice ramps only non-spinal main lifts. One predicate to change.
+  **WORDING (his band; every new user-facing sentence, for the lead to show him):** the three cues (`coach-voice.ts
+  rampCueText`): "Build up to about X for N reps, 2 or 3 left in the tank. That's set 1: tell us how it felt and we'll set
+  the rest." / "New block: build up to about X for N reps, 2 or 3 left in the tank. How set 1 feels sets this block's
+  weights." / "Set 1 finds your weight: aim for about X for N reps, 2 or 3 left in the tank. Then tell us how it felt and
+  we'll set the next one."; the "Why this weight" line (`RAMP_PRICE_BASIS`): "Where we expect you to land: build up to it,
+  and how set 1 feels sets your weights from here."; the first chat (`first-run-intro.ts`, only when week 1 has a ramp):
+  "Your first week finds your working weights: you'll build up to each main lift in the session and the rest start light
+  on purpose, then the loads climb, and every block ends with an easier week so the work actually sticks."; three new
+  why-sheet lines and two edited (`app-decisions.ts`); one clause in the coach's app map (chat-gemini).
+  **COSTS, named:** a testing-week main-lift session is one build-up set longer where the work is moderate (3 rungs, was
+  2; 75 s, counted in the warm-up's minutes); light work gains two. The 20-30 rule keeps short days whole. On-plan load
+  figures for ramp lifts are not comparable across 12 Dec. NOT DONE: the block ramp's re-anchor runs on Finish only (the
+  testing week's sweep of other logging roads, `sweepCalibrationWeek`, reads the testing week's dates, not block starts);
+  "Update my plan" and other rebuilds regenerate later blocks from the standards table (a rebuild loses the ramp's later-
+  block prices until the next ramp session; keep-his-lifts keeps logged weights only); a ramp at a stated kit limit falls
+  back to the testing week's stated-limit cue.
+  **GATES:** `test:calibration-ramp` NEW (71 checks: the planner, every exclusion, generation, the card's cue and
+  stand-down, later blocks priced from a fake log, the block-start re-calibration; 44 mutation runs over 38 sites, 36
+  caught; two guards measured equivalent and DELETED: a by-name re-check of the testing week's ramp that bound 0 times in
+  792 ramp slots over 324 plans, and a late-pregnancy input inside "pregnancy at any stage"). `verify:calibration-ramp` NEW
+  (the card in week 1: the ramp's words, its aim is the row's number, three climbing rungs under it, the nudge says the
+  same; week 2 says none of it). `test:block-swap-reach` 5b-5c re-anchored on a day whose main lift has no ramp (the case
+  needs week 2 lighter than week 3, which a ramp lift's held estimate removes; a pregnant lifter, its subject, never has a
+  ramp). DERIVED SWEEP: see the lead's message. DEPLOYS: frontend on merge; `chat-gemini` (why-sheet, app map).
 - [x] **BUILDER B5f, 12 DEC 2026: THE LEAD'S REVIEW OF B5e (four small fixes).** Branch `claude/b5-batch2`. CSCS mine
   under the delegation; one new card sentence, built from existing wording ("I'll also ... to keep your week ...").
   **1 (MUST)** the edit tail ran the hard-day budget on every edit with every day open, and even when the edit moved no

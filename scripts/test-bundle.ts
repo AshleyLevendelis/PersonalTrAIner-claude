@@ -281,8 +281,9 @@ console.log('\n1. The libraries are cached separately from the app')
   // MERGED 12 Dec 2026 by U6 (U5's branch: keep-his-lifts, the review fixes, U6's ten, the Profile row; main 341e9b3):
   // MEASURED 567, so 571.
   // RAISED 12 Dec 2026 by B5c (the lead's R1-R5: the one late-pregnancy hold module): MEASURED 570, so 574.
-  headroom('a deploy re-downloads', appGzip, 574, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 574`, appGzip < 574, appGzip)
+  // RAISED 12 Dec 2026 by B5g (the calibration ramp: calibration-ramp.ts, the later-block pricing, the card's stand-down): MEASURED 575, so 579.
+  headroom('a deploy re-downloads', appGzip, 579, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 579`, appGzip < 579, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -427,9 +428,10 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MERGED 11 Dec 2026 by Builder B4 (main 443454e with the QA walkers' fixes): MEASURED 716, so 721
   // MERGED 12 Dec 2026 by U6 (U5's branch on main 341e9b3): MEASURED 723, so 727.
   // RAISED 12 Dec 2026 by B5c (the same): MEASURED 726, so 730.
-  headroom('first paint fetches', firstLoadGzip, 730, 'kB gzipped')
+  // RAISED 12 Dec 2026 by B5g (the calibration ramp: calibration-ramp.ts, the later-block pricing, the card's stand-down): MEASURED 731, so 735.
+  headroom('first paint fetches', firstLoadGzip, 735, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 730, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 735, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -638,7 +640,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 12 Dec 2026 by B5c (the same): MEASURED 1915, so 1919.
   // RAISED 12 Dec 2026 by B5e (the lead's review F1-F8: the slot's last date, the variation schedule in rebuilds, one
   // hard-day reader run on three more roads): MEASURED 1921 (main measured 1908 the same day), so 1924.
-  const APP_CHUNK_BUDGET_KB = 1924
+  // RAISED 12 Dec 2026 by B5g (the calibration ramp: calibration-ramp.ts, the later-block pricing, the card's stand-down): MEASURED 1929, so 1932.
+  const APP_CHUNK_BUDGET_KB = 1932
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1101,7 +1104,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 12 Dec 2026 by B5b (the same fixes): MEASURED 4184, so 4188.
   // RAISED 12 Dec 2026 by B5c (the same): MEASURED 4189, so 4193.
   // RAISED 12 Dec 2026 by B5e (the same): MEASURED 4196 (main 4180), so 4199.
-  const TOTAL_BUDGET_KB = 4199
+  // RAISED 12 Dec 2026 by B5g (the calibration ramp: calibration-ramp.ts, the later-block pricing, the card's stand-down): MEASURED 4204, so 4207.
+  const TOTAL_BUDGET_KB = 4207
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
