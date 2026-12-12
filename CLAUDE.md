@@ -1820,6 +1820,22 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   the printed plan is unchanged. Past 20 the coach's answer is a harder variation, which has no card yet.
   `test:bodyweight-progression` 4f2-4f4, sim:users B2
 
+### Builder B5, 12 Dec 2026 (CSCS, mine; BACKLOG has the basis)
+- **From 28 weeks pregnant the weights hold at what she LIFTED**: after a deload, the last loading session's heaviest set,
+  never the deload's weight; a whole-block swap never steps up from 28 weeks either. `test:progression-rules` §11,
+  `test:block-swap-reach` §3
+- **"Too easy" for a lifter barred from catch-up is one step, never the 10% search** (beginner, flagged joint, "Other",
+  pregnancy, level or injuries not known). `test:lift-effort` B5
+- **A fighter on a muscle or fat-loss goal carries on two days a week at most** (`COMBAT_CARRY_DAYS`); conditioning and
+  functional keep the style's daily carry. `carries_more_than_goal_needs` counts for combat before 12 Dec are not
+  comparable. `test:lower-mains-alternate` 5h-5j
+- **Cool-down**: "Other" or an injuries list not read holds every stretch to a mild one; pregnant, the figure-4 is on a
+  bench. `test:session-shape-rules` 4j2-4j4
+- **ONE HEART-RATE ZONE DEFINITION FOR EVERY READER** (card, Profile, summary, live number, coach, watch): one scale
+  (`useZoneBasis`) and one function (`heart-series.ts zoneFloorBpm / zoneOf`), the reserve with 3+ mornings, never
+  stretched by a reading. A new zone reader asks these, never its own estimate. `test:session-shape-rules` 5h7-5h10.
+  Needs a phone and watch rebuild
+
 ### His rulings of 6 Dec 2026, the coach's cost and depth (Builder E14; `docs/plans/coach-prompt-trim.md`)
 - **(A) "trim the rulebook and make sure it's cached."** The coach's rulebook (`COACH_RULES`) and its tool list are the
   same bytes on every call for everyone, so Gemini's implicit cache can hit; nothing per-person or per-turn is ever
