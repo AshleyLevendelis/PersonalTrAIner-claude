@@ -351,6 +351,37 @@ console.log('\n4. From 28 weeks, WITH a log: every road that writes a replacemen
   setSupabaseClient(null as never)
 }
 
+console.log('\n§6. ONE PLAN START (B5e, the lead\'s review F8): generation dates its weeks from the start App saves')
+{
+  // App stamps a new plan's start from its FINISHED week 1 (snapPlanStart over mesocycleData[0].days); generation had
+  // snapped from the lifting-only base week. They differ when week 1's first session in the days before Monday is a run
+  // or cardio day the base does not hold: a runner (5k) lifting Mon/Wed with runs Tue/Sat, the plan made on a Thursday.
+  // Pregnant with a due date whose 28-week date falls between the two starts' week 8, the late block (swaps from the
+  // block whose next week is late) moves a whole block.
+  const { installMemoryStorage } = await import('./sim-users/fake-db')
+  installMemoryStorage()
+  const { setDevClockOverride, getAppNow } = await import('../src/lib/dev-clock')
+  const { snapPlanStart } = await import('../src/lib/plan-week')
+  const { PREGNANCY_LATE_EXCLUDED } = await import('../src/lib/pregnancy-rules')
+  const { readFileSync } = await import('node:fs')
+  setDevClockOverride('p-f8', '2026-12-10')
+  const W = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  const p = profile({ id: 'p-f8', gender: 'female', weight_kg: 66, training_experience: 'intermediate', conditioning_preference: 'love', cardio_days_per_week: 0,
+    running_goal: '5k', health_conditions: ['pregnancy'], due_date: '2027-04-25', training_days: W.map(day => ({ day, available: ['Monday', 'Tuesday', 'Wednesday', 'Saturday'].includes(day) })) })
+  const now = getAppNow('p-f8').toISOString()
+  const gen = (start?: string) => { setRandomSource(seededRngFromKey('f8')); try { return generateMesocycle(p, generateExercisePlan(p, []).plan, [], undefined, start) } finally { resetRandomSource() } }
+  const made = gen()
+  const appStart = snapPlanStart(now, made[0].days)
+  const baseStart = snapPlanStart(now, generateExercisePlan(p, []).plan)
+  const lateMoves = (m: MesocycleWeek[]) => m.map(w => w.days.some(d => d.exercises.some(e => PREGNANCY_LATE_EXCLUDED.has(e.name))) ? 'X' : '.').join('')
+  check('6a. the case binds: the base week and the finished week 1 snap to different starts (Thursday kept vs the coming Monday)', appStart !== baseStart, { appStart, baseStart })
+  check('6b. ...and the two starts put the late block in different places', lateMoves(gen(appStart)) !== lateMoves(gen(baseStart)), [lateMoves(gen(appStart)), lateMoves(gen(baseStart))])
+  check('6c. a new plan (no start given) takes its late block from the start App will save, never the base week\'s', lateMoves(made) === lateMoves(gen(appStart)) && lateMoves(made) !== lateMoves(gen(baseStart)), [lateMoves(made), lateMoves(gen(appStart))])
+  const app = readFileSync('src/App.tsx', 'utf8')
+  check('6d. App stamps a new plan from its finished week 1 (the same function, the same days generation re-dates from)', /setMesocycleCreatedAt\(snapPlanStart\(getAppNow\(enrichedProfile\.id\)\.toISOString\(\), mesocycleData\[0\]\?\.days\)\)/.test(app))
+  setDevClockOverride('p-f8', null)
+}
+
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.error(`${failures} block-swap-reach check(s) FAILED`); process.exit(1) }
 console.log('block-swap-reach: all checks passed')

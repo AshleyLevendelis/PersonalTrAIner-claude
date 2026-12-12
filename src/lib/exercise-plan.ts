@@ -9011,7 +9011,8 @@ export function generateMesocycle(
   const baseWeek = baseWorkout ?? basePlanResult!.plan
   // ONE DATE FOR A PLAN WEEK (the lead's third review, F5): generation and every edit read week `n` as the plan's start
   // plus whole weeks (planWeekStartDate), from the start App stamps (snapPlanStart), never "now plus n - 1 weeks".
-  const planStart = planStartAt ?? snapPlanStart(getAppNow(profile.id).toISOString(), baseWeek)
+  const nowIso = getAppNow(profile.id).toISOString()
+  const planStart = planStartAt ?? snapPlanStart(nowIso, baseWeek)
   const requiredNames = new Set(basePlanResult?.requiredNames ?? [])
   const goal = (profile.fitness_goal || 'hypertrophy') as FitnessGoal
   const experience = profile.training_experience || 'novice'
@@ -11235,6 +11236,19 @@ export function generateMesocycle(
       ? { ...ex, superset_label: undefined, rest: ex.rest === 'alternate' ? '60s' : ex.rest } : ex) }
   }
 
+  // ONE PLAN START, THE SAME EVERYWHERE (B5e, the lead's review F8). App stamps a new plan's start from its FINISHED week
+  // 1 (snapPlanStart over mesocycleData[0].days, and mesocycle-persistence reads it back the same way), which holds the
+  // cardio and run days the lifting-only base week above did not. Where the two disagree (a cardio day before the coming
+  // Monday keeps "the day you started"), the weeks are dated again from the finished week's start, so every date this
+  // plan was built on is the one App saves. Only a pregnancy reads a week's date while generating (planWeekIsLate and
+  // the block's late swaps), so only then is the plan built again; nothing else here depends on the start.
+  if (!planStartAt && isPregnant(profile)) {
+    const finished = snapPlanStart(nowIso, weeks[0]?.days)
+    if (finished !== planStart) {
+      trimLog?.splice(0)
+      return generateMesocycle(profile, baseWorkout, exclusions, trimLog, finished)
+    }
+  }
   return weeks
 }
 
