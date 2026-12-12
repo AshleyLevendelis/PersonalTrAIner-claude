@@ -42,6 +42,7 @@ import { getSessionMovesInRange } from './daily-tracking'
 import { getLocalDateString } from './dev-clock'
 import { readTestedSets, calibratedMaxKg, type RampEvidence, priceFromMaxKg, reserveFromIntensity } from './calibration-ramp'
 import { rampHoldsToday } from './ramp-today'
+import { enforceLoadCoherence } from './exercise-plan'
 
 export interface CalibrationAnchor {
   exIndex: number
@@ -452,7 +453,15 @@ function laterBlocksFollowTheRamp(
     // THE SAME READER AS THE TESTING WEEK'S (H1): drops, impossible reps and untyped ticks read as block 1 reads them.
     const evidence = calibratedMaxKg(working.filter(s => (s.exercise_id ?? getExerciseId(s.exercise_name)) === id), ex.reps)
     if (evidence == null) continue
+    // EVIDENCE IS USED ONCE (the lead's review of 3d32785, M5; the calibration_anchored_kg pattern): the same max never
+    // prices the later blocks a second time, so a week changed since (by him or another road) is left standing.
+    const stamp = Math.round(evidence.maxKg * 100) / 100
+    if (ex.ramp_priced_max_kg === stamp) continue
     next = priceLaterBlocksFromMax(next, profile, ex.name, evidence, week.block_number ?? 1, lifter)
+    next = next.map(w => w.week_number !== weekNumber ? w : {
+      ...w,
+      days: w.days.map(d => d.day !== dayName ? d : { ...d, exercises: d.exercises.map(e => (e.name === ex.name && e.calibration_ramp === ex.calibration_ramp ? { ...e, ramp_priced_max_kg: stamp } : e)) }),
+    })
   }
   return next
 }
@@ -482,10 +491,14 @@ export function priceLaterBlocksFromMax(
   for (const w of ordered) {
     if ((w.block_number ?? 1) <= afterBlock) continue
     let weekKg: number | null = null
+    // A row another road decided is left as it is (M5): his own weight for the week, a weight written from what he
+    // LIFTED (an anchor, the block offer, a lowering: load_from_log), a block-review hold.
+    const otherRoad = (e: Exercise) => !!e.weight_set_by_user || !!e.load_from_log || !!e.block_hold_note
     const days = w.days.map(d => {
       let dayMoved = false
       const exercises = d.exercises.map(e => {
         if (e.name !== exerciseName || e.suggested_load_kg == null) return e
+        if (otherRoad(e)) { if (!w.is_deload) weekKg = weekKg == null ? e.suggested_load_kg : Math.min(weekKg, e.suggested_load_kg); return e }
         let targetKg: number | null
         if (w.is_deload) {
           targetKg = prevKg != null ? prevKg * DELOAD_LOAD_FRACTION : null
@@ -502,23 +515,41 @@ export function priceLaterBlocksFromMax(
           targetRpeLabel: e.intensity || '', isFirstBlock: false, sets: e.sets, repRangeLabel: e.reps, forceStartingWeightKg: targetKg,
         })
         if (load.starting_weight_kg == null) return e
-        if (!w.is_deload) weekKg = weekKg == null ? load.starting_weight_kg : Math.min(weekKg, load.starting_weight_kg)
-        if (load.starting_weight_kg === e.suggested_load_kg) return e
-        dayMoved = true
-        return {
+        // AN ESTIMATE, NEVER HISTORY (the lead's review of 3d32785, M2): its own source, so the coach calls it an estimate
+        // and the coherence clamps (below) still keep it in proportion; a kit ceiling records its hold (load.hold).
+        const priced: Exercise = {
           ...e,
           suggested_load: load.display,
           suggested_load_kg: load.starting_weight_kg,
           per_set_load: load.per_set,
           load_guidance: load.basis,
           load_hold: load.hold ?? undefined,
-          load_from_log: true,
+          load_source: 'ramp_estimate',
+          load_from_log: undefined,
         }
+        if (priced.suggested_load_kg === e.suggested_load_kg && e.load_source === 'ramp_estimate') return e
+        dayMoved = true
+        return priced
       })
       return dayMoved ? { ...d, exercises } : d
     })
+    // INSIDE THE CLAMPS (M2): the week's coherence pass run on a copy, and only THIS lift's result taken, so a raised main
+    // lift never drags another lift's number and the repriced lift stays in proportion with the lifts it is held against.
+    const clamped: WorkoutDay[] = JSON.parse(JSON.stringify(days))
+    enforceLoadCoherence(clamped)
+    const settled = days.map((d, di) => d === w.days[di] ? d : {
+      ...d,
+      exercises: d.exercises.map((e, ei) => {
+        if (e.name !== exerciseName || e.load_source !== 'ramp_estimate' || e === w.days[di].exercises[ei]) return e
+        const c = clamped[di].exercises[ei]
+        return c.suggested_load_kg === e.suggested_load_kg ? e : { ...e, suggested_load: c.suggested_load, suggested_load_kg: c.suggested_load_kg, per_set_load: c.per_set_load, load_hold: c.load_hold }
+      }),
+    })
+    for (const d of settled) for (const e of d.exercises) {
+      if (e.name === exerciseName && e.suggested_load_kg != null && !w.is_deload && !otherRoad(e)) weekKg = weekKg == null ? e.suggested_load_kg : Math.min(weekKg, e.suggested_load_kg)
+    }
     if (weekKg != null) prevKg = weekKg
-    if (days.some((d, i) => d !== w.days[i])) { moved = true; byNumber.set(w.week_number, { ...w, days }) }
+    if (settled.some((d, i) => d !== w.days[i])) { moved = true; byNumber.set(w.week_number, { ...w, days: settled }) }
   }
   return moved ? mesocycle.map(w => byNumber.get(w.week_number) ?? w) : mesocycle
 }

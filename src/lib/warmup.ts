@@ -6,6 +6,7 @@ import {
   isExternallyLoaded, primerCarriesWeight, roundToPlate, loadingMode,
   formatLoad, labelModeForEntry, categorize, prescribeLoad,
   type PrescribedLoadSource, type LoadPrescription,
+  shownLoadSource,
 } from './load-prescription'
 import { getExerciseEntry, isContraindicatedFor, INJURED_JOINTS } from './exercise-db'
 import { pregnancyExclusion, PELVIC_FLOOR_WARMUP_ITEM } from './pregnancy-rules'
@@ -854,7 +855,7 @@ function rebuildWarmupCore(day: WorkoutDay, profile: UserProfile): WorkoutDay {
       compounds: entries.map(p => ({
         entry: p.entry,
         suggestedLoadKg: p.ex.suggested_load_kg ?? null,
-        loadSource: p.ex.load_source,
+        loadSource: shownLoadSource(p.ex.load_source),
         reps: p.ex.reps,
       })),
       equipment: equipmentTierFor(profile) || 'full_gym',

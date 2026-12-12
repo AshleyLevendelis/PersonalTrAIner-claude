@@ -96,7 +96,8 @@ const log = (setNumber: number, kg: number, extra: Partial<ExerciseSetLog> = {},
  * may add to the testing week; every check that the week is "untouched" compares this, so a changed number, name, set
  * count or rep range still fails.
  */
-const printed = (w: typeof week1) => JSON.stringify({ ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => { const { calibration_anchored_kg: _stamp, ...rest } = e; return rest }) })) })
+// RE-ANCHORED 12 Dec 2026 (B5h, M5): the ramp slot's evidence stamp (ramp_priced_max_kg) is the same kind of never-shown stamp.
+const printed = (w: typeof week1) => JSON.stringify({ ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => { const { calibration_anchored_kg: _stamp, ramp_priced_max_kg: _rampStamp, ...rest } = e; return rest }) })) })
 /** The later weeks an anchor moved: every changed week but the testing week itself. */
 const movedWeeks = (r: { changedWeeks: { week_number: number }[] }, testingWeek = 1) => r.changedWeeks.map(w => w.week_number).filter(n => n !== testingWeek)
 

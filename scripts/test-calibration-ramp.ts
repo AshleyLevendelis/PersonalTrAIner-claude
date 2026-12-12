@@ -11,9 +11,10 @@ import {
 } from '../src/lib/calibration-ramp'
 import { lifterContextOf } from '../src/lib/lifter-context'
 import { constraintProfile } from '../src/lib/effective-constraints'
-import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
+import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource, enforceLoadCoherence } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
-import { prescribeLoad, DELOAD_LOAD_FRACTION, getLoadIncrementKg, categorize, testingWeekFactor } from '../src/lib/load-prescription'
+import { prescribeLoad, DELOAD_LOAD_FRACTION, getLoadIncrementKg, categorize, testingWeekFactor, shownLoadSource, isUnverifiedLoadSource } from '../src/lib/load-prescription'
+import { coachLoadSourceKey, coachLoadSourceWords } from '../src/lib/coach-load-source'
 import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
 import { planCalibrationAnchors, testingWeekEvidence, priceLaterBlocksFromMax } from '../src/lib/calibration-anchor'
 import { withRampStoodDown } from '../src/lib/todays-card-weights'
@@ -319,6 +320,38 @@ const capKg = (lift.suggested_load_kg ?? 40) + 2.5
 const capped = priceLaterBlocksFromMax(m, p, lift.name, { maxKg: liftKg * 3, ceilingKg: capKg }, 1, lifterContextOf(p))
 const overCap = later(capped, lift.name).flatMap(({ w, ex }) => ex.filter(e => (e.suggested_load_kg ?? 0) > capKg + 2.5).map(e => `wk${w.week_number} ${e.suggested_load_kg}`))
 check('no later week is priced past the evidence\'s ceiling, whatever the max (H1: the cap over what he lifted)', overCap.length === 0 && later(capped, lift.name).length > 0, overCap.slice(0, 5))
+// M2: an ESTIMATE, never history. Its own source, the coach calls it an estimate, and it stays inside the clamps.
+const laterRows = later(after, lift.name).flatMap(({ w, ex }) => ex.filter(e => e.suggested_load_kg !== m.find(x => x.week_number === w.week_number)!.days.flatMap(d => d.exercises).find(x => x.name === lift.name)?.suggested_load_kg))
+check('every later row the ramp priced carries its own source (ramp_estimate), never load_from_log (M2)', laterRows.length > 0 && laterRows.every(e => e.load_source === 'ramp_estimate' && !e.load_from_log), laterRows.map(e => [e.load_source, e.load_from_log]))
+check('...the coach calls it an estimate from the testing week, never his history', laterRows.every(e => coachLoadSourceKey(e, false) === 'ramp_estimate') && /estimated from your testing week/.test(coachLoadSourceWords('ramp_estimate', laterRows[0] ?? lift)))
+check('...and every screen draws it as an estimate (the chip\'s own words, nothing new on screen)', shownLoadSource('ramp_estimate') === 'estimate' && isUnverifiedLoadSource('ramp_estimate') && shownLoadSource('known_weight') === 'known_weight')
+// The clamps: an incline press priced above the day's flat press comes back under it (incline never over flat, 0.9).
+const clampFixture = m.map(w => (w.block_number ?? 1) < 2 ? w : { ...w, days: w.days.map((d, i) => i !== 0 ? d : { ...d, exercises: [
+  { ...lift, name: 'Incline Barbell Bench Press', suggested_load_kg: 40, suggested_load: '~40kg', load_hold: undefined, load_from_log: undefined, weight_set_by_user: undefined, block_hold_note: undefined },
+  { ...lift, name: 'Barbell Bench Press', suggested_load_kg: 50, suggested_load: '~50kg', load_hold: undefined, calibration_ramp: undefined },
+  // a curl over the day's press ceiling: the coherence pass WOULD lower it, and the ramp must not be the road that does
+  { ...lift, name: 'Barbell Curls', suggested_load_kg: 45, suggested_load: '~45kg', load_hold: undefined, calibration_ramp: undefined },
+] }) })
+const inclinePriced = priceLaterBlocksFromMax(clampFixture, p, 'Incline Barbell Bench Press', { maxKg: 200, ceilingKg: 200 }, 1, lifterContextOf(p))
+const inclineRows = inclinePriced.filter(w => (w.block_number ?? 1) > 1 && !w.is_deload).map(w => ({ inc: w.days[0].exercises[0], flat: w.days[0].exercises[1], curl: w.days[0].exercises[2] }))
+check('a repriced lift stays inside the coherence clamps: an incline never over the day\'s flat press, marked as a coherence hold (M2)',
+  inclineRows.length > 0 && inclineRows.every(r => (r.inc.suggested_load_kg ?? 0) <= (r.flat.suggested_load_kg ?? 0)) && inclineRows[0].inc.load_hold === 'coherence', inclineRows.slice(0, 3).map(r => [r.inc.suggested_load_kg, r.flat.suggested_load_kg, r.inc.load_hold]))
+const curlWould = (() => { const c: typeof clampFixture[number]['days'] = JSON.parse(JSON.stringify(clampFixture.find(w => (w.block_number ?? 1) > 1)!.days)); enforceLoadCoherence(c); return c[0].exercises[2].suggested_load_kg })()
+check('fixture: the coherence pass would lower that curl on its own', (curlWould ?? 45) < 45, curlWould)
+check('...and the clamp never moves the OTHER lifts (only this lift\'s result is taken)', inclineRows.every(r => r.flat.suggested_load_kg === 50 && r.curl.suggested_load_kg === 45), inclineRows.slice(0, 2).map(r => [r.flat.suggested_load_kg, r.curl.suggested_load_kg]))
+// M5: never over his own weight, a weight written from what he lifted, or a block-review hold.
+const marked = (mark: Partial<Exercise>) => m.map(w => (w.block_number ?? 1) < 2 ? w : { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => e.name === lift.name ? { ...e, ...mark } : e) })) })
+for (const [label, mark] of [['his own weight for the week', { weight_set_by_user: true }], ['a weight written from what he lifted (or a lowering)', { load_from_log: true }], ['a block-review hold', { block_hold_note: 'held' }]] as [string, Partial<Exercise>][]) {
+  const src = marked(mark)
+  const r = priceLaterBlocksFromMax(src, p, lift.name, liftEv, 1, lifterContextOf(p))
+  check(`the ramp never reprices a row another road set: ${label} (M5)`, r === src || JSON.stringify(r) === JSON.stringify(src))
+}
+const stampSlot = (plan: MesocycleWeek[]) => plan.find(w => w.week_number === week1.week_number)!.days.find(d => d.day === day1.day)!.exercises.find(e => e.name === lift.name)
+check('the ramp slot records the max its later blocks were priced from (evidence once, M5)', stampSlot(after)?.ramp_priced_max_kg === Math.round(maxKg * 100) / 100, stampSlot(after)?.ramp_priced_max_kg)
+const edited = after.map(w => (w.block_number ?? 1) < 2 ? w : { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => e.name === lift.name ? { ...e, suggested_load_kg: 20, suggested_load: '~20kg' } : e) })) })
+check('...so the SAME sets read again (another Finish, a re-open) never overwrite what was changed since (M5)', JSON.stringify(planCalibrationAnchors(edited, p, week1.week_number, day1.day, log, DAY).next.filter(w => (w.block_number ?? 1) > 1)) === JSON.stringify(edited.filter(w => (w.block_number ?? 1) > 1)))
+const moreLog = [...log, set(lift.name, liftKg + 10, 10, 7, 4)]
+check('...while different evidence (a heavier set added) prices them again', JSON.stringify(planCalibrationAnchors(edited, p, week1.week_number, day1.day, moreLog, DAY).next.filter(w => (w.block_number ?? 1) > 1)) !== JSON.stringify(edited.filter(w => (w.block_number ?? 1) > 1)))
 check('a lift without the ramp keeps its later blocks (his 3 Dec rule for it stands)', accLater(after) === accLater(m))
 check('the same sets read twice move nothing more (the max is read from the log, the plan does not drift)',
   JSON.stringify(planCalibrationAnchors(after, p, week1.week_number, day1.day, log, DAY).next.map(w => w.days)) === JSON.stringify(after.map(w => w.days)))

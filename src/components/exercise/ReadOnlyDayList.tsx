@@ -8,6 +8,7 @@ import { formatRampSets, groupExercises, isConditioningDay, mainLiftGroupIndex, 
 import { getExerciseId } from '@/lib/exercise-db'
 import { RampStrip } from './RampStrip'
 import { LoadChip, type LoadSource } from './LoadChip'
+import { shownLoadSource } from '@/lib/load-prescription'
 import { ExerciseLine, SectionLabel, sectionLabelFor } from './ExerciseLine'
 import { SupersetShell, rampedMemberLabels } from './SupersetGroup'
 import type { Exercise, WorkoutDay } from '@/lib/types'
@@ -125,7 +126,7 @@ export function ReadOnlyDayList({
   // progression engine, which only runs for today's session (§2.2). Both
   // callers previously derived this identically; now they cannot disagree.
   const loadSourceFor = (ex: Exercise): LoadSource | undefined =>
-    ex.suggested_load_kg == null ? undefined : (ex.load_source ?? 'estimate')
+    ex.suggested_load_kg == null ? undefined : (shownLoadSource(ex.load_source) ?? 'estimate')
 
   const renderRow = (ex: Exercise, exIndex: number, supersetLabel?: string) => {
     const key = `${exIndex}:${ex.name}`

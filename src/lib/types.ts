@@ -405,7 +405,10 @@ export interface Exercise {
    */
   // 'related_lift' is TODAY'S ROW only (liveRowExercise, 30 Nov 2026): a lift never logged, priced from the same lift
   // on the other free-weight implement (related-lift-price.ts). Never written into a plan.
-  load_source?: 'estimate' | 'known_weight' | 'assumed_body' | 'related_lift'
+  // 'ramp_estimate' (the lead's review of 3d32785, M2): a later block's number priced from a calibration ramp's sets
+  // (calibration-anchor.ts priceLaterBlocksFromMax): AN ESTIMATE from what he built up to, never his history. It stays
+  // inside the coherence clamps (load_from_log is never set on it) and the coach calls it an estimate.
+  load_source?: 'estimate' | 'known_weight' | 'assumed_body' | 'related_lift' | 'ramp_estimate'
   /** (B5e F2) This week's number is the testing week's FIND-YOUR-WEIGHT price, for a lift never logged in an ordinary week
    *  of a plan that tests (mesocycle-edit.ts recomputeLoad): a starting guess, which the 28-week hold never records. */
   find_weight_price?: boolean
@@ -459,6 +462,12 @@ export interface Exercise {
    * A heavier set logged later is new evidence and anchors again. Never shown; changes nothing about this week.
    */
   calibration_anchored_kg?: number
+  /**
+   * ON A CALIBRATION-RAMP SLOT ONLY (the lead's review of 3d32785, M5): the max its later blocks were last priced from,
+   * rounded to 0.01 kg. Evidence is used once: the same sets never reprice the later blocks again (an edit made since is
+   * left standing); different evidence (another set that changes the max) prices them again. Never shown.
+   */
+  ramp_priced_max_kg?: number
   /**
    * THE CALIBRATION RAMP (calibration-ramp.ts, Builder B5g, 12 Dec 2026): this main lift's build-up is a ramp to a target
    * set, set 1. 'first' on the plan's testing week (priced at the estimate, no discount); 'block' on a block start (a

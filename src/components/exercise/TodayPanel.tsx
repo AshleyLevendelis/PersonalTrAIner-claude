@@ -21,7 +21,7 @@ import { useTrainingWeek } from '@/hooks/useTrainingWeek'
 import { useDeadlineTick } from '@/hooks/useDeadlineTick'
 import { exerciseCoachLine } from '@/lib/exercise-coach-line'
 import { carriedWeightFor } from '@/lib/set-row'
-import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode } from '@/lib/load-prescription'
+import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode, shownLoadSource } from '@/lib/load-prescription'
 import { todaysCardWeights, liveRowExercise, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, nextSessionLines, type CardNote } from '@/lib/todays-card-weights'
 import { planCalibrationAnchors } from '@/lib/calibration-anchor'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
@@ -2683,7 +2683,7 @@ function ExerciseList({
     if (progressionNotes[ex.name]?.related) return 'related_lift'
     if (progressionNotes[ex.name]?.staleEased) return 'eased_lift'
     if (progressedLoads[ex.name] != null) return 'logged'
-    return ex.load_source ?? 'estimate'
+    return shownLoadSource(ex.load_source) ?? 'estimate'
   }
 
   const isExerciseComplete = (ex: WorkoutDay['exercises'][number]) => {

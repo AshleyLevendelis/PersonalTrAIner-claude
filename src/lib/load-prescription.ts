@@ -51,7 +51,14 @@ export type PrescribedLoadSource = 'estimate' | 'known_weight' | 'assumed_body'
  * old ones are still out there.
  */
 export function isUnverifiedLoadSource(source: string | undefined): boolean {
-  return source == null || source === 'estimate' || source === 'assumed_body'
+  // A later block priced from a ramp's sets is an estimate too (M2): never read as verified.
+  return source == null || source === 'estimate' || source === 'assumed_body' || source === 'ramp_estimate'
+}
+
+/** THE SOURCE A SCREEN DRAWS (M2): a later block priced from a ramp's sets is an estimate on every chip and warm-up,
+ *  with the estimate's own words; only the coach is told where the estimate came from (coach-load-source.ts). */
+export function shownLoadSource<S extends string>(source: S | 'ramp_estimate' | undefined): Exclude<S, 'ramp_estimate'> | 'estimate' | undefined {
+  return source === 'ramp_estimate' ? 'estimate' : source as Exclude<S, 'ramp_estimate'> | undefined
 }
 
 export interface PerSetLoad {
