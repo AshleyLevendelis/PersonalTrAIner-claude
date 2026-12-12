@@ -9247,7 +9247,12 @@ export function generateMesocycle(
         // variation, where the plan's own pool allows it and the day does not already hold it.
         const rotatedPlain = baseTiers[exIdx] === 'main'
           ? mainLiftForBlock(ex.name, profile.training_experience, blockIndex,
-            name => pool.some(e => e.name === name) && !usedNamesThisDay.has(name) && !day.exercises.some((o, i) => i !== exIdx && o.name === name))
+            // ...and never the same movement twice on the day (isGenuineDuplicate, the selector's and the scorer's line;
+            // B5c, 12 Dec 2026: Chin-Ups beside the day's Pull-Up Negatives is one bar pull twice, while the catalogue files
+            // Pull-Ups in another family, so only the variation could make the pair; a cable pulldown beside it is fine).
+            // Where it would, the day keeps its base lift.
+            name => pool.some(e => e.name === name) && !usedNamesThisDay.has(name) && !day.exercises.some((o, i) => i !== exIdx && o.name === name)
+              && !day.exercises.some((o, i) => { const a = findEntry(name), b = findEntry(o.name); return i !== exIdx && !!a && !!b && isGenuineDuplicate(a, b) }))
           // REHAB STAYS REHAB ACROSS BLOCKS (22 Nov 2026, the persona audit's C16): rotation keeps a slot's group, pattern
           // and tier and nothing else, so an ankle's dorsiflexion drill became a clamshell and a bad back's Dead Bug a
           // Copenhagen plank at the block change; 18.6% of sessions that held rehab in week 1 lost it later. A rehab slot
