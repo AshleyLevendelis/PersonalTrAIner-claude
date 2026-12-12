@@ -1005,6 +1005,9 @@ export const POOL_WIDE_IMPLEMENT_TIERS = new Set<EquipmentAccess>(['full_gym', '
 // Context-aware required patterns (adjusted for infeasible scenarios)
 // ---------------------------------------------------------------------------
 
+/** Days a week a fighter on a muscle or fat-loss goal carries (B5; CSCS, mine: see the day loop). Read by the scorer too. */
+export const COMBAT_CARRY_DAYS = 2
+
 function getFeaibleRequiredPatterns(
   styleConfig: StyleConfig,
   equipmentAccess: EquipmentAccess,
@@ -7062,15 +7065,27 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   const planHasPowerBlock = phaseSequenceFor(profile).includes('power')
   const resolvedTracks = goalTracksFor(availableDays.map((_, index) => fullBodyTrackName(getViableTrack(split[index], pool), planHasPowerBlock)), profile.fitness_goal, pool)
 
+  // A FIGHTER'S CARRIES, TWO DAYS A WEEK ON A MUSCLE OR FAT-LOSS GOAL (B5, the lead's open question of 11 Dec 2026;
+  // CSCS, mine): the combat style asks for a loaded carry on every day, so a four-day week carried four times. A carry is
+  // worth it for a fighter (grip, a stiff trunk under load, the clinch), and the sport already taxes grip hard; a coach
+  // programs it once or twice a week. Past two days it takes a place the goal needs (chest, back, legs for muscle;
+  // more work for fat loss). A conditioning or functional goal keeps the style's carry every day. Counted in day order.
+  const carryCap = trainingStyle === 'combat' && (profile.fitness_goal === 'hypertrophy' || profile.fitness_goal === 'fat_loss') ? COMBAT_CARRY_DAYS : Infinity
+  // A day whose own track requires a carry (a fat-loss week's one "Squat & Carry") spends one of the two first.
+  const carriesByTrack = (focus: TrackFocus) => !!TRACKS[focus]?.slots.some(sl => sl.required && sl.patterns.includes('carry'))
+  const styleCarryAllowance = carryCap - resolvedTracks.filter(carriesByTrack).length
+  let styleCarryDays = 0
   const days: WorkoutDay[] = availableDays.map((day, index) => {
     const trackFocus = resolvedTracks[index]
     const track = trackFocus === 'Squat & Legs' ? squatAndLegsFor(resolvedTracks) : TRACKS[trackFocus]
+    const dayRequiredPatterns = !carriesByTrack(trackFocus) && styleCarryDays >= styleCarryAllowance ? feasiblePatterns.filter(p => p !== 'carry') : feasiblePatterns
     const legDaysElsewhere = resolvedTracks.filter((focus, i) => i !== index && isLegTrack(focus)).length
     const laterFixed = resolvedTracks.slice(index + 1).map(focus => fixedLowerMainPattern(TRACKS[focus]))
     const lowerMainsLater = { squat: laterFixed.filter(p => p === 'knee_dominant').length, hinge: laterFixed.filter(p => p === 'hip_hinge').length }
 
-    const { primer, rehab, main, requiredNames, selectionNotes } = selectExercisesForTrack(track, pool, counts, weeklyUsed, styleConfig, trace, policy, feasiblePatterns, weeklyAppearanceCount, profile.training_experience || 'novice', profile.session_duration_preference, getFlaggedJoints(profile.injuries ?? []), (equipmentTierFor(profile) || 'full_gym'), trainingStyle, legDaysElsewhere >= 2, lowerMainsLater, needsBeginnerSafeguards(profile) ? OLDER_BEGINNER_FOUNDATIONS : undefined)
+    const { primer, rehab, main, requiredNames, selectionNotes } = selectExercisesForTrack(track, pool, counts, weeklyUsed, styleConfig, trace, policy, dayRequiredPatterns, weeklyAppearanceCount, profile.training_experience || 'novice', profile.session_duration_preference, getFlaggedJoints(profile.injuries ?? []), (equipmentTierFor(profile) || 'full_gym'), trainingStyle, legDaysElsewhere >= 2, lowerMainsLater, needsBeginnerSafeguards(profile) ? OLDER_BEGINNER_FOUNDATIONS : undefined)
     for (const name of requiredNames) weeklyRequiredNames.add(name)
+    if (!carriesByTrack(trackFocus) && main.some(e => e.movement_pattern === 'carry')) styleCarryDays++
 
     // Build exercise list with sets/reps from style config
     const daySlots: { entry: ExerciseEntry; sets: number; reps: string; rest: string; restSeconds: number }[] = []

@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
-// WHAT THE HEART RATE SAYS ABOUT HIS TRAINING (his "Build 1, 2 and 3 now", 25 Nov 2026). Pure rules, no imports, so
-// every gate can run them; health-heart.ts reads the rows and hands them in.
+// WHAT THE HEART RATE SAYS ABOUT HIS TRAINING (his "Build 1, 2 and 3 now", 25 Nov 2026). Pure rules (one import: the zone
+// definition, itself import-free), so every gate can run them; health-heart.ts reads the rows and hands them in.
 //
 // 1. FITNESS: the same steady cardio session at a lower heart rate over the weeks is aerobic fitness improving, the
 //    plainest proof there is. Compared like for like only: one activity, steady efforts (Easy or Steady, RPE 6 or
@@ -15,6 +15,7 @@
 //
 // CSCS, mine (basis in BACKLOG, 25 Nov 2026). Neither is a target: effort stays in words (his 14 Nov 2026 ruling).
 // ---------------------------------------------------------------------------
+import { zoneOf, type ZoneScale } from './heart-series'
 
 export interface CardioHeartRow {
   date: string
@@ -142,7 +143,6 @@ export interface EffortGap {
   line: string
 }
 const EASY_RPE_MAX = 4
-const HARD_FROM_SHARE = 0.8
 const MIN_MINUTES = 10
 
 export function easyRanHard(p: {
@@ -150,11 +150,11 @@ export function easyRanHard(p: {
   logs: { date: string; activity_name: string; duration_minutes: number; avg_heart_rate?: number | null; max_heart_rate?: number | null }[]
   /** The plan's session on a date: its activity name and target effort, or null. */
   plannedOn: (date: string) => { activity: string; targetRpe?: number | null } | null
-  /** His estimated maximum heart rate, or null when heart rate is not to be judged for him. */
-  estimatedMax: number | null
+  /** The one zone scale (heart-series.ts zoneOf, through useZoneBasis), or null when heart rate is not to be judged for him. */
+  zoneScale: ZoneScale | null
   today: string
 }): EffortGap | null {
-  if (p.estimatedMax == null) return null
+  if (p.zoneScale == null) return null
   const t = dayNum(p.today)
   const recent = p.logs
     .filter(l => { const ago = t - dayNum(l.date); return ago === 0 || ago === 1 })
@@ -165,10 +165,10 @@ export function easyRanHard(p: {
     const plan = p.plannedOn(l.date)
     if (!plan || plan.targetRpe == null || plan.targetRpe > EASY_RPE_MAX) continue
     if (keyOf(plan.activity) !== keyOf(l.activity_name)) continue
-    const max = Math.max(p.estimatedMax, Number(l.max_heart_rate) || 0)
-    const share = avg / max
-    if (share < HARD_FROM_SHARE) continue
-    const zone = share >= 0.9 ? 5 : 4
+    // THE ONE ZONE DEFINITION (B5): the zone the summary and the card would say for this average, never a scale
+    // stretched by the session's own peak.
+    const zone = zoneOf(avg, p.zoneScale)
+    if (zone < 4) continue
     const name = l.activity_name.split(/\s+[—–-]\s+/)[0].trim()
     const when = l.date === p.today ? "Today's" : "Yesterday's"
     return {

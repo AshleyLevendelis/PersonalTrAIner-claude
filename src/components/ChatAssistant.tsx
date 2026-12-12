@@ -236,7 +236,7 @@ import { subscribeCardioLogStore, deleteCardioLog, isPlausibleCardioDuration, is
 import { matchLoggedActivity } from '@/lib/cardio-remove'
 import { subscribeMealStore } from '@/lib/meal-store'
 import { easyRanHard } from '@/lib/heart-trends'
-import { estimatedMaxHeartRate } from '@/lib/heart-series'
+import { useZoneBasis } from '@/hooks/useZoneBasis'
 import { getStepsForDate, logStepsManual, restoreStepsForDate, isPlausibleStepCount, MAX_PLAUSIBLE_DAILY_STEPS, isPhoneApp } from '@/lib/steps-store'
 import { buildCoachStepsSummary } from '@/lib/steps-context'
 import { buildCoachInjuriesSummary } from '@/lib/injuries-context'
@@ -1723,6 +1723,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   // Same inputs as the opener, deliberately: the two must never disagree about
   // what happened. What differs is only WHERE the sentence goes.
   // ---------------------------------------------------------------------------
+  // THE ONE ZONE SCALE (B5): the coach's "easy ran hard" reads the same zones as the summary and the cardio card.
+  const zoneScale = useZoneBasis(profile.id, activeSession.date, !zonesBarred(profile.health_conditions)) ?? null
   const nudgeInput: NudgeInput = {
     today: activeSession.date,
     hour: getAppNow(profile.id).getHours(),
@@ -1743,7 +1745,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     effortGap: easyRanHard({
       logs: heartRecentCardio,
       plannedOn: date => { const a = trainingWeek.days.find(d => d.date === date)?.session?.plannedActivity; return a ? { activity: a.activity, targetRpe: a.targetRpe ?? null } : null },
-      estimatedMax: zonesBarred(profile.health_conditions) ? null : estimatedMaxHeartRate(profile.age),
+      zoneScale,
       today: activeSession.date,
     }),
   }

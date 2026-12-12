@@ -136,6 +136,14 @@ final class TodayStore {
         } catch (Exception e) { return 0; }
     }
 
+    /** The resting rate the phone's zones are on (the reserve), from the same message; 0 for none (a share of the maximum). */
+    static int restingBpm(Context c) {
+        try {
+            String raw = prefs(c).getString("json", null);
+            return raw == null ? 0 : new JSONObject(raw).optInt("restingBpm", 0);
+        } catch (Exception e) { return 0; }
+    }
+
     /**
      * The phone's session for a date: today's own (with today's exact weights) when the phone sent it today, else the
      * day out of the week ahead it sent with it ("days"), so the watch has the plan when the phone is in the locker.

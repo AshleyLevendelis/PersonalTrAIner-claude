@@ -170,21 +170,24 @@ console.log('\n6. What the heart rate looked like (the summary\'s graph, time by
 
   // FIVE ZONES, each a tenth of the maximum (his ruling 26 Nov 2026). At a maximum of 200: zone 2 from 120, zone 3
   // from 140, zone 4 from 160, zone 5 from 180.
-  check('the lines are 60, 70, 80 and 90% of the maximum', zoneOf(119, 200) === 1 && zoneOf(120, 200) === 2 && zoneOf(139, 200) === 2 && zoneOf(140, 200) === 3 && zoneOf(159, 200) === 3 && zoneOf(160, 200) === 4 && zoneOf(179, 200) === 4 && zoneOf(180, 200) === 5 && zoneOf(200, 200) === 5)
+  check('the lines are 60, 70, 80 and 90% of the maximum', zoneOf(119, { maxBpm: 200 }) === 1 && zoneOf(120, { maxBpm: 200 }) === 2 && zoneOf(139, { maxBpm: 200 }) === 2 && zoneOf(140, { maxBpm: 200 }) === 3 && zoneOf(159, { maxBpm: 200 }) === 3 && zoneOf(160, { maxBpm: 200 }) === 4 && zoneOf(179, { maxBpm: 200 }) === 4 && zoneOf(180, { maxBpm: 200 }) === 5 && zoneOf(200, { maxBpm: 200 }) === 5)
   check('each zone carries the app\'s effort word: 1 and 2 are easy, 3 is steady, 4 and 5 are hard', ZONES.map(z => z.effort).join(',') === 'easy,easy,steady,hard,hard' && ZONES.map(z => z.word).join(',') === 'Very easy,Easy,Steady,Hard,All out')
   // The stepped session at a maximum of 200: 10 minutes at 110 (zone 1), 20 at 140 (zone 3), 10 at 170 (zone 4).
-  const z = heartZones(stepped, start, end, 200)
+  const z = heartZones(stepped, start, end, { maxBpm: 200 })
   check('time in zones: 10 minutes in zone 1 (110), 20 in zone 3 (140), 10 in zone 4 (170)', z !== null && JSON.stringify(z.minutes) === '[10,0,20,10,0]', z)
   check('...each zone\'s floor in beats, for the range the screen prints (120, 140, 160, 180)', z !== null && JSON.stringify(z.floors) === '[0,120,140,160,180]' && z.maxUsed === 200, z)
-  const flat = (bpm: number) => heartZones(every(1, () => bpm), start, end, 200)?.minutes.join(',')
+  const flat = (bpm: number) => heartZones(every(1, () => bpm), start, end, { maxBpm: 200 })?.minutes.join(',')
   check('a whole session at 179 is zone 4, at 180 zone 5', flat(179) === '0,0,0,40,0' && flat(180) === '0,0,0,0,40', [flat(179), flat(180)])
-  const over = heartZones(every(1, m => (m < 20 ? 150 : 200)), start, end, 180)
-  check('a session that went over the estimate is measured against its own highest reading (150 is zone 3 of 200, not zone 4 of 180)', over?.maxUsed === 200 && over?.minutes.join(',') === '0,0,20,0,20', over)
+  const over = heartZones(every(1, m => (m < 20 ? 150 : 200)), start, end, { maxBpm: 180 })
+  // ONE ZONE DEFINITION (B5): a reading above the maximum is zone 5 and never stretches the scale (150 of 180 is zone 3? no: 83%, zone 4).
+  check('a session that went over the estimate is read on the one scale, never stretched (150 of 180 is zone 4, 200 is zone 5)', over?.maxUsed === 180 && over?.minutes.join(',') === '0,0,0,20,20', over)
+  const reserve = heartZones(every(1, () => 140), start, end, { maxBpm: 200, restingBpm: 60 })
+  check('...and on the reserve when the scale has a resting rate: 140 with a resting 60 of 200 is 57%, zone 1 (zone 3 on a share of the maximum); floors 144, 158, 172, 186', reserve?.minutes.join(',') === '40,0,0,0,0' && reserve?.floors.join(',') === '0,144,158,172,186' && reserve?.restingUsed === 60, reserve)
   const shortEnd = new Date(start.getTime() + 20000)
-  check('a session of a few seconds charts no zones (five rows of "0 min" say nothing)', heartZones(Array.from({ length: 6 }, (_, i) => ({ bpm: 140, at: new Date(start.getTime() + i * 4000).toISOString() })), start, shortEnd, 200) === null)
+  check('a session of a few seconds charts no zones (five rows of "0 min" say nothing)', heartZones(Array.from({ length: 6 }, (_, i) => ({ bpm: 140, at: new Date(start.getTime() + i * 4000).toISOString() })), start, shortEnd, { maxBpm: 200 }) === null)
   check('no estimate (no age, or a condition ticked), no zones', heartZones(stepped, start, end, null) === null)
-  check('a watch that dropped out for most of the session draws no zones (15 of 40 minutes read)', heartZones(stepped.slice(0, 4), start, end, 200) === null, heartZones(stepped.slice(0, 4), start, end, 200))
-  check('...and a gap is not effort: one reading stands for five minutes at most', heartZones([stepped[0], stepped[1], stepped[2], ...stepped.slice(20)], start, end, 200)?.minutes[0] === 7, heartZones([stepped[0], stepped[1], stepped[2], ...stepped.slice(20)], start, end, 200))
+  check('a watch that dropped out for most of the session draws no zones (15 of 40 minutes read)', heartZones(stepped.slice(0, 4), start, end, { maxBpm: 200 }) === null, heartZones(stepped.slice(0, 4), start, end, { maxBpm: 200 }))
+  check('...and a gap is not effort: one reading stands for five minutes at most', heartZones([stepped[0], stepped[1], stepped[2], ...stepped.slice(20)], start, end, { maxBpm: 200 })?.minutes[0] === 7, heartZones([stepped[0], stepped[1], stepped[2], ...stepped.slice(20)], start, end, { maxBpm: 200 }))
 
   const zm = (minutes: [number, number, number, number, number]) => ({ minutes, floors: [0, 120, 140, 160, 180] as [number, number, number, number, number], maxUsed: 200 })
   check('mostly: the zone with the most minutes', mostlyZone(zm([3, 4, 28, 6, 1])) === 3 && mostlyZone(zm([3, 4, 8, 26, 1])) === 4 && mostlyZone(zm([30, 4, 8, 2, 0])) === 1)
@@ -194,7 +197,7 @@ console.log('\n6. What the heart rate looked like (the summary\'s graph, time by
   // lower zone still wins an exact tie.
   const zms = (minutes: [number, number, number, number, number], ms: [number, number, number, number, number]) => ({ ...zm(minutes), ms })
   check('...two zones that round to the same minute are told apart by their real time', mostlyZone(zms([0, 5, 5, 0, 0], [0, 290_000, 310_000, 0, 0])) === 3 && mostlyZone(zms([0, 5, 5, 0, 0], [0, 310_000, 290_000, 0, 0])) === 2)
-  check('...and what heartZones hands back carries that time (the zone logged is the zone charted)', (() => { const z = heartZones(stepped, start, end, 200); return !!z?.ms && z.ms.every((x, i) => Math.round(x / 60000) === z.minutes[i]) })())
+  check('...and what heartZones hands back carries that time (the zone logged is the zone charted)', (() => { const z = heartZones(stepped, start, end, { maxBpm: 200 }); return !!z?.ms && z.ms.every((x, i) => Math.round(x / 60000) === z.minutes[i]) })())
 
   check('pace: 42 minutes over 5.2 km is 8:05 a kilometre', pacePerKm(42, 5.2) === '8:05', pacePerKm(42, 5.2))
   check('...seconds are two digits (30 min over 5 km is 6:00)', pacePerKm(30, 5) === '6:00')
@@ -226,12 +229,12 @@ console.log('\n7. The plan beside it, and who sees effort bands')
   const card = strip(read('src/components/WatchWorkoutsCard.tsx'))
   check('the plan is put beside a workout only for TODAY\'s session, still to do, and never a strength workout', /const plan = planned && !planned\.done && !strength && localDateOf\(w\.start\) === today \? planned : null/.test(card))
   check('what it counts as is his choice when made, the kind of movement otherwise', /countAs\?\.id === w\.id \? countAs\.plan : isPlannedKind\(w\.type, plan\.activity\)/.test(card))
-  check('a strength session, a health condition or pregnancy: no zones', /const estimatedMax = noHeartBands \|\| isStrengthWorkout\(shown\.type\) \? null : estimatedMaxHeartRate\(body\.age\)/.test(card))
+  check('a strength session, a health condition or pregnancy: no zones', /const estimatedMax = isStrengthWorkout\(shown\.type\) \? null : zoneBasis/.test(card) && /const zoneBasis = useZoneBasis\(profileId, today, !noHeartBands\) \?\? null/.test(card))
   const home = strip(read('src/components/Dashboard.tsx'))
   check('...and Home says so from the profile\'s own ticks', /noHeartBands=\{zonesBarred\(profile\.health_conditions\)\}/.test(home))
   const figs = strip(read('src/components/WorkoutFigures.tsx'))
   check('each zone is its number, its word, its range and its minutes, never colour alone', /Z\{ZONES\[i\]\.zone\}/.test(figs) && /\{ZONES\[i\]\.word\}/.test(figs) && /\{range\(i\)\}/.test(figs) && /\{zones\.minutes\[i\]\}/.test(figs))
-  check('...and the screen says the zones come from an ESTIMATED top heart rate', /Zones are tenths of an estimated top heart rate of \{zones\.maxUsed\}/.test(figs))
+  check('...and the screen says the zones come from an ESTIMATED top heart rate', /Zones are tenths of an estimated top heart rate of \$\{zones\.maxUsed\}/.test(figs))
   check('the heart rate graph carries a spoken label with its average and highest', /aria-label=\{`Heart rate over the session/.test(figs))
 }
 

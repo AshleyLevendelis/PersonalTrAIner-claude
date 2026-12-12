@@ -1638,7 +1638,7 @@ public class MainActivity extends ComponentActivity {
         applyKeepOn();
         // The pill shows only a fresh reading (his brief "Hide the pill if there's no reading").
         boolean fresh = l.running && l.bpm > 0 && System.currentTimeMillis() - l.bpmAt <= WorkoutService.HR_HOLD_MS;
-        face.pill(pillScreen() && fresh, l.bpm, fresh ? Zones.zoneOf(l.bpm, TodayStore.estimatedMax(this)) : 0);
+        face.pill(pillScreen() && fresh, l.bpm, fresh ? Zones.zoneOf(l.bpm, TodayStore.estimatedMax(this), TodayStore.restingBpm(this)) : 0);
         face.pillDim(screen == Screen.PAUSED);
         if (inAmbient) { drawAmbient(); return; }
         if (screen == Screen.REST && restClock != null) {
