@@ -369,6 +369,11 @@ export async function recomputeLoad(
   planCalibrates = false,
   /** See buildReplacementSlot's previousLoadingWeek: with no logged number, step up from it (never past the estimate) or hold it. */
   previousLoadingWeek?: { kg: number; step: boolean },
+  /**
+   * FROM 28 WEEKS PREGNANT, NO NEW HEAVIER WEIGHT (buildReplacementSlot's hold): a logged lift is priced at what she
+   * LIFTED, never last time plus a step. A week with no log is held by buildReplacementSlot's one clamp.
+   */
+  holdAtLifted = false,
 ): Promise<LoadPrescription> {
   // A WARM-UP MOVE IS PRICED FROM THE PERSON, as generation prices it (24 Nov 2026, warmup.ts primerPrescription):
   // never the testing week's discount, never its own halved weight read back as last week's.
@@ -396,7 +401,9 @@ export async function recomputeLoad(
     sets,
     repRangeLabel: reps,
     // A logged number wins; else a held weight holds; else (below) a stepping one steps from last week's.
-    forceStartingWeightKg: recommendation?.weightKg ?? (!isCalibrationWeek && previousLoadingWeek && !previousLoadingWeek.step ? previousLoadingWeek.kg : undefined),
+    forceStartingWeightKg: (recommendation?.weightKg != null
+      ? (holdAtLifted && recommendation.lastWeightKg != null ? Math.min(recommendation.weightKg, recommendation.lastWeightKg) : recommendation.weightKg)
+      : undefined) ?? (!isCalibrationWeek && previousLoadingWeek && !previousLoadingWeek.step ? previousLoadingWeek.kg : undefined),
     isCalibrationWeek: isCalibrationWeek || (planCalibrates && recommendation?.weightKg == null && previousLoadingWeek == null),
     // His setup lifts, as the plan itself was priced from them when he skipped the testing week (knownWorkingWeightsFor).
     knownWorkingWeights: knownWorkingWeightsFor(profile),
@@ -553,9 +560,19 @@ export async function buildReplacementSlot(
    * price; and a deload is 70% of it. Undefined for a one-off edit, which prices as before.
    */
   previousLoadingWeek?: { kg: number; step: boolean },
+  /**
+   * The date this week falls on, where the caller knows it (the swap does). Absent, it is read from the week's own number
+   * counted from today, which is never earlier than the real date: a hold that starts early is the safe side.
+   */
+  weekDate?: string,
 ): Promise<Exercise> {
   const programming = replacementProgramming(slot, entry, profile, week, isMainLiftReset)
-  const fresh = await recomputeLoad(entry, profile, slot.intensity || '', programming.sets, programming.reps, isMainLiftReset, week.isCalibrationWeek === true, planCalibrates, week.is_deload ? undefined : previousLoadingWeek)
+  // FROM 28 WEEKS PREGNANT THE WEIGHTS HOLD, ON EVERY ROAD THAT WRITES A REPLACEMENT (the lead's review of batch 1, 3b; his
+  // "yes fix all four", 21 Nov 2026): a swap, a ban, a temporary ease-off, a rebuild, a ceiling change and a session
+  // rebuild all build their lift here. A logged lift is held at what she LIFTED (never last time plus a step), a week
+  // never rises above the loading week before it, and the deload is still 70%. One place, so no road can step past it.
+  const late = !week.is_deload && lateInPregnancy(profile, weekDate ?? replacementWeekDate(profile, week))
+  const fresh = await recomputeLoad(entry, profile, slot.intensity || '', programming.sets, programming.reps, isMainLiftReset, week.isCalibrationWeek === true, planCalibrates, week.is_deload ? undefined : previousLoadingWeek, late)
   // A DELOAD STAYS A DELOAD. recomputeLoad prices a lift at its full working
   // weight whatever the week, so a swap made "for the rest of the block" used
   // to write the recovery week at the same weight as the weeks before it —
@@ -577,7 +594,15 @@ export async function buildReplacementSlot(
         forceStartingWeightKg: (previousLoadingWeek?.kg ?? fresh.starting_weight_kg) * DELOAD_LOAD_FRACTION,
       })
     : fresh
-  return applyReplacement(slot, entry, load, profile, programming)
+  const built = applyReplacement(slot, entry, load, profile, programming)
+  return late && previousLoadingWeek && built.suggested_load_kg != null && built.suggested_load_kg > previousLoadingWeek.kg
+    ? withWorkingLoadKg(built, previousLoadingWeek.kg, profile) : built
+}
+
+/** The date a week of the plan falls on, counted from today by its own number: never earlier than the real date. */
+function replacementWeekDate(profile: UserProfile, week: object): string {
+  const n = (week as { week_number?: number }).week_number ?? 1
+  return getLocalDateString(new Date(getAppNow(profile.id).getTime() + Math.max(0, n - 1) * 7 * 86_400_000))
 }
 
 /**
@@ -814,15 +839,13 @@ export async function swapExerciseInMesocycle(params: SwapExerciseParams): Promi
     // FROM 28 WEEKS PREGNANT THE WEIGHTS HOLD on a swap's later weeks too (B5, the lead's item 7; his "yes fix all four",
     // 21 Nov 2026): the printed plan holds every lift from 28 weeks (exercise-plan.ts, the same week-date reading), and a
     // whole-block swap climbed a step a loading week past it. A week from 28 weeks never steps and never rises above the
-    // week before it, logged number or not (one clamp on the priced row, so a logged recommendation is held too); the
-    // deload is still 70% of it.
-    const weekLate = lateInPregnancy(profile, getLocalDateString(new Date(getAppNow(profile.id).getTime() + (weekNumber - currentWeekNumber) * 7 * 86_400_000)))
+    // week before it, logged number or not, and the first late week is held at what she LIFTED; the deload is still 70%
+    // of it. The hold itself lives in buildReplacementSlot (the lead's review 3b): this only says which date the week is.
+    const weekDate = getLocalDateString(new Date(getAppNow(profile.id).getTime() + (weekNumber - currentWeekNumber) * 7 * 86_400_000))
     const previous = previousLoadingKg != null
       ? { kg: previousLoadingKg, step: swapStepsLoad(newExercise, profile, week, slot.intensity, isMainLift) }
       : undefined
-    const priced = await buildReplacementSlot(slot, newExercise, profile, week, isMainLift, planCalibrates, previous)
-    const built = weekLate && !week.is_deload && previousLoadingKg != null && priced.suggested_load_kg != null && priced.suggested_load_kg > previousLoadingKg
-      ? withWorkingLoadKg(priced, previousLoadingKg, profile) : priced
+    const built = await buildReplacementSlot(slot, newExercise, profile, week, isMainLift, planCalibrates, previous, weekDate)
     const replaced: Exercise = { ...built, swapped_for: slot.swapped_for ?? slot.name }
     // A press swapped into an isolation slot goes in with the compounds (withCompoundPlaced, 30 Nov 2026).
     const exercises = withCompoundPlaced(clearOrphanedSupersetLabels(

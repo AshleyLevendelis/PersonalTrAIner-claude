@@ -148,6 +148,72 @@ console.log('\n3. From 28 weeks pregnant a whole-block swap holds its weight (B5
   check('...and the deload still backs off', late.every(k => k[3] != null && k[3]! <= k[2]!), late)
 }
 
+// ---------------------------------------------------------------------------
+console.log('\n4. From 28 weeks, WITH a log: every road that writes a replacement holds at what she lifted (the lead\'s review 3b)')
+{
+  const { getAppNow, getLocalDateString } = await import('../src/lib/dev-clock')
+  const { banExerciseFromMesocycle, buildReplacementSlot } = await import('../src/lib/mesocycle-edit')
+  const { getExerciseId } = await import('../src/lib/exercise-db')
+  const { setSupabaseClient } = await import('../src/lib/supabase')
+  // A database that answers the question it was asked (test:lift-effort's fake): her log of the incoming lift.
+  type Row = Record<string, unknown> & { completed_at: string }
+  let logRows: Row[] = []
+  const fakeFrom = () => {
+    const q = { eq: {} as Record<string, unknown>, lt: {} as Record<string, unknown> }
+    const api: Record<string, unknown> = {
+      select: () => api, gt: () => api, gte: () => api, lte: () => api, order: () => api, in: () => api, not: () => api, is: () => api,
+      eq: (c: string, v: unknown) => { q.eq[c] = v; return api },
+      lt: (c: string, v: unknown) => { q.lt[c] = v; return api },
+      limit: () => Promise.resolve({ data: logRows.filter(r => Object.entries(q.eq).every(([c, v]) => r[c] === v)).filter(r => Object.entries(q.lt).every(([c, v]) => String(r[c]) < String(v))).sort((a, b) => (a.completed_at < b.completed_at ? 1 : -1)), error: null }),
+      maybeSingle: () => Promise.resolve({ data: null, error: null }),
+      then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok),
+    }
+    return api
+  }
+  setSupabaseClient({ from: fakeFrom } as never)
+  const realToday = new Date().toISOString().split('T')[0]
+  const daysAgo = (n: number) => new Date(Date.parse(`${realToday}T12:00:00Z`) - n * 86_400_000).toISOString().split('T')[0]
+  const logOf = (name: string, kg: number, reps: number) => [10, 6, 3].flatMap(ago => [1, 2, 3].map(n => ({
+    id: `${ago}-${n}`, session_id: `s-${ago}`, user_id: 'p1', exercise_id: getExerciseId(name), exercise_name: name, set_number: n, weight_kg: kg,
+    reps_completed: reps, is_bodyweight: false, is_warmup: false, drop_index: 0, date: daysAgo(ago), completed_at: `${daysAgo(ago)}T10:00:00.000Z`, rpe: null })))
+  const dueIn = (weeks: number) => getLocalDateString(new Date(getAppNow('p1').getTime() + weeks * 7 * 86_400_000))
+  const who = (late: boolean) => ({ ...NOVICE, id: 'p1', gender: 'female', ...(late ? { health_conditions: ['pregnancy'], due_date: dueIn(6) } : {}) }) as unknown as UserProfile
+  const c = stepping[0]
+  const kg = (c.kg.find(k => k != null) ?? 20) as number
+  const top = parseInt(String(slotOf(nov, 2, c.day, c.i)?.reps ?? '10').split('-').pop()!, 10) || 10
+  logRows = logOf(c.to.name, kg, top + 2)
+  const swapKgs = async (p: UserProfile) => {
+    const s4 = await quiet(() => swapExerciseInMesocycle({ mesocycle: nov, profile: p, currentWeekNumber: 1, dayName: c.day, exIndex: c.i, newExercise: c.to, scope: 'permanent' }))
+    return [1, 2, 3, 4].map(n => slotOf(s4, n, c.day, c.i)?.suggested_load_kg ?? null)
+  }
+  const free = await swapKgs(who(false))
+  const held = await swapKgs(who(true))
+  check('4a. the case binds: not pregnant, her log moves the swapped-in lift above what she lifted', free[0] != null && free[0]! > kg, { lifted: kg, free })
+  check('4b. a whole-block swap from 28 weeks: the FIRST late week is held at what she lifted, and no loading week rises past it',
+    held[0] === kg && held[1]! <= kg && held[2]! <= kg && held[3]! <= kg, { lifted: kg, held })
+  // THE BAN: its replacement found first, for HER (late pregnancy rules can pick another lift), then logged.
+  const lift = slotOf(nov, 2, c.day, c.i)!.name
+  const banOnce = (p: UserProfile) => quiet(() => banExerciseFromMesocycle({ mesocycle: nov, profile: p, bannedName: lift, exclusions: [], isProtected: null }))
+  logRows = []
+  const picked = slotOf(await banOnce(who(true)), 2, c.day, c.i)
+  const pickedEntry = picked ? (await import('../src/lib/exercise-db')).getExerciseEntry(picked.name) : undefined
+  const pickedKg = typeof picked?.suggested_load_kg === 'number' && picked.suggested_load_kg > 0 ? picked.suggested_load_kg : 20
+  logRows = picked ? logOf(picked.name, pickedKg, top + 2) : []
+  const unheld = pickedEntry ? (await quiet(() => buildReplacementSlot(slotOf(nov, 2, c.day, c.i)!, pickedEntry, who(false), nov.find(w => w.week_number === 2)!, false, false))).suggested_load_kg ?? null : null
+  const bh = await (async () => { const b = await banOnce(who(true)); return [1, 2, 3].map(n => slotOf(b, n, c.day, c.i)) })()
+  check('4c. the case binds: the ban\'s replacement for her is a loaded lift she has logged, which her log would raise', !!pickedEntry && unheld != null && unheld > pickedKg, { picked: picked?.name, pickedKg, unheld })
+  check('4d. a ban from 28 weeks: its replacement is held at what she lifted in every loading week', bh.every(x => x?.name === picked?.name && x?.suggested_load_kg != null && x.suggested_load_kg <= pickedKg), { pickedKg, bh: bh.map(x => [x?.name, x?.suggested_load_kg]) })
+  // EVERY OTHER ROAD builds here: buildReplacementSlot itself, no previous week, a late date: held at the log.
+  const wk2 = nov.find(w => w.week_number === 2)!
+  const direct = await quiet(() => buildReplacementSlot(slotOf(nov, 2, c.day, c.i)!, c.to, who(true), wk2, false, false))
+  logRows = logOf(c.to.name, kg, top + 2)
+  const direct2 = await quiet(() => buildReplacementSlot(slotOf(nov, 2, c.day, c.i)!, c.to, who(true), wk2, false, false))
+  const stepped = await quiet(() => buildReplacementSlot(slotOf(nov, 2, c.day, c.i)!, c.to, who(true), wk2, false, false, { kg: kg - 5, step: true }))
+  check('4e. the one place: any road\'s replacement from 28 weeks is held at her log, and never above the loading week before it',
+    direct2.suggested_load_kg === kg && (stepped.suggested_load_kg ?? 0) <= kg - 5, { direct: direct.suggested_load_kg, direct2: direct2.suggested_load_kg, stepped: stepped.suggested_load_kg })
+  setSupabaseClient(null as never)
+}
+
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.error(`${failures} block-swap-reach check(s) FAILED`); process.exit(1) }
 console.log('block-swap-reach: all checks passed')
