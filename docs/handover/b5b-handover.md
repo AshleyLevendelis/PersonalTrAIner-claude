@@ -52,7 +52,7 @@ the lead's own session, or the session that created you) with the tip, then reba
 
 ## Where things stand (batch 2 and D)
 
-- **Batch 2** (`claude/b5-batch2`, tip 0b3e1b4 or later): rebased on batch 1 at ae16cfa (BACKLOG conflict: both entries
+- **Batch 2** (`claude/b5-batch2`, tip 0eb925d or later): rebased on batch 1 at ae16cfa (BACKLOG conflict: both entries
   kept). `test:advanced-lifter` is re-anchored (chin-ups, the variation, keep the belt; measured: 10 kg belted in the
   hypertrophy blocks). It must be rebased AGAIN after R1-R5 land. Its derived gates (169, list:
   `git diff --name-only claude/b5-batch1..claude/b5-batch2`, the readers of each changed src file, plus bundle,
