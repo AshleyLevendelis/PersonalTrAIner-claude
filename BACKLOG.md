@@ -2,6 +2,26 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B5i (2), 12 DEC 2026: THE LEAD'S THIRD REVIEW OF bc08e61, A-E AND TWO LEVEL READERS FIXED.** Branch
+  `claude/b5-d`. Rulings the lead's (CSCS); all fail safe.
+  **A**: a brand-new profile has a KNOWN, empty ease-off list (App's onboarding commit), so a signup who trains that
+  session gets the ramp and its evidence counts; a reset clears `activeAdaptations` and the flag (a leak older than the
+  branch: a new person could inherit the last person's ease-offs until the next read).
+  **B**: a per-lift history read that fails or times out takes the ramp slot out of `rampEased` (not known: stood down);
+  the card's other reads answer [] on failure, which looked like "no own gap". One answer on the card and the offer.
+  **C**: the repricing runs generation's own `settleWeekLoads` (one weight per prescription, then the clamps, until still)
+  over the WHOLE repriced week; lower-only for other lifts; a lowered lift that carried a hold ('ceiling', 'stated_limit')
+  records 'coherence', a hold the settle itself wrote ('matched') is kept. This path only; generation's guard untouched.
+  Measured: the same one-arm press on a day without the main lift now comes down to match (it stayed at 40).
+  **D**: the offer reads ease-offs through the checked read (`getActiveAdaptations` answers [] on an error, so its catch
+  never ran).
+  **E**: the per-lift answer is cleared in the same commit as the break read landing (TodayPanel and the program's hook);
+  a recompute keeps the last landed answer (no flip to stood down and back); `buildUpDrawn` follows `rampToday`; the
+  program's hook keeps its weights through a recompute of the same day and drops them for another day.
+  **Level**: `probeNextKg`'s improvised cap and the stood-down ladder read `knownTrainingLevel` (a level not known: the
+  lowest cap, the beginner ladder; the ladder differs only at 3-5 reps, so the check uses one).
+  **Gates**: `test:calibration-ramp` 216 checks (section 8 new); 13 mutations, all caught (one re-run after a mutation that
+  did not compile; one check strengthened after a MISSED: the ladder case must be low-rep). Sweep and driver: see below.
 - [x] **BUILDER B5i, 12 DEC 2026: THE LEAD'S RE-REVIEW OF f88f3f0 (the calibration ramp), ITEMS 1-7 FIXED, 8-10 NAMED.**
   Branch `claude/b5-d`. Rulings are the lead's (CSCS); every one FAILS SAFE.
   **1, a lift away on its own** (`todays-card-weights.ts` `rampEased`, `ramp-today.ts` `RampDayFacts.liftEased`): the card's

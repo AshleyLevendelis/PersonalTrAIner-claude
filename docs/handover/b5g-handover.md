@@ -297,3 +297,11 @@ Mutations: 32 on `test:calibration-ramp` (all caught), 3 on the driver (2 caught
 gate catches it). Sweep: 564 derived gates, 557 + 5 fixed green, `meal-quality` (database) and `coach-exam-fresh` (exam) as
 before; 127 screen drivers green; `test:quality` 11.76, 0 under the floor. Still open: items 8-10 (BACKLOG), the exam.
 Deploys: frontend on merge; `chat-gemini` for B5g's why-sheet (unchanged by B5i). No migration.
+
+## B5i (2): THE LEAD'S THIRD REVIEW OF bc08e61, A-E FIXED
+
+A onboarding sets the ease-off list known and empty; reset clears it and the flag (App). B a failed per-lift read takes
+the ramp slot out of `rampEased` (todays-card-weights). C the repricing runs `settleWeekLoads` over the whole week, lower-only,
+stale holds become 'coherence' (calibration-anchor). D the offer uses `getActiveAdaptationsChecked`. E TodayPanel and
+useTodaysCardRows clear the per-lift answer with the break read landing, keep it through a recompute; `buildUpDrawn` deps.
+Level: `probeNextKg` and the stood-down ladder read `knownTrainingLevel`. `test:calibration-ramp` §8, 13 mutations caught.
