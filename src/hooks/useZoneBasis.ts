@@ -55,6 +55,16 @@ export function useZoneBasisRead(profileId: string | null | undefined, date: str
   // The fallback is read when a read fails, never a reason to read again.
   const fallbackRef = useRef(fallback)
   fallbackRef.current = fallback
+  // READ AGAIN WHEN IT COULD NOW ANSWER (the lead's re-review, minor): the in-memory profile arriving after a failed read,
+  // or the phone coming back online, is a reason to ask again; nothing else is.
+  const hasFallback = !!fallback
+  const [online, setOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false)
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false)
+    globalThis.addEventListener?.('online', on)
+    globalThis.addEventListener?.('offline', off)
+    return () => { globalThis.removeEventListener?.('online', on); globalThis.removeEventListener?.('offline', off) }
+  }, [])
   useEffect(() => {
     let live = true
     if (!on || !profileId) { setRead({ basis: null, state: 'read' }); return }
@@ -66,7 +76,7 @@ export function useZoneBasisRead(profileId: string | null | undefined, date: str
     }
     readZoneBasis(profileId, date).then(b => { if (!live) return; if (b === undefined) failed(); else setRead({ basis: b, state: 'read' }) }, failed)
     return () => { live = false }
-  }, [on, profileId, date])
+  }, [on, profileId, date, hasFallback, online])
   return read
 }
 

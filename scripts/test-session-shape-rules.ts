@@ -268,6 +268,8 @@ check('5h2. conditions NOT KNOWN (a failed or missing profile read): no zones, n
   check('5h15. the coach\'s hello waits for the scale, and the recorded workout\'s effort is offered only once it is read',
     /heartLoaded \|\| zonesReading\) return/.test(chat) && /useZoneBasisRead\(profile\.id, activeSession\.date, [^)]*\), profile\)/.test(chat)
     && /zoneBasisRead === undefined \?/.test(rec) && /zoneFallback=\{profile\}/.test(code('src/components/exercise/OwnWorkoutDay.tsx')))
+  check('5h17. the read is asked again when the in-memory profile arrives or the phone comes back online',
+    /\}, \[on, profileId, date, hasFallback, online\]\)/.test(hookSrc) && /addEventListener\?\.\('online', on\)/.test(hookSrc))
   const store = code('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayStore.java')
   check('5h16. the watch keeps its last good scale when a payload leaves it out (a sent 0 stands)',
     /putString\("json", keepZoneScale\(prefs\(c\)\.getString\("json", null\), json\)\)/.test(store) && /if \(now\.has\("estimatedMax"\) \|\| before == null\) return json;/.test(store))
