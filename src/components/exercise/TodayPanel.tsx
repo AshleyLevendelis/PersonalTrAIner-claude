@@ -4,7 +4,7 @@ import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf } from '@/
 import { noteForProfile, isPregnant, lateInPregnancy, zonesBarred } from '@/lib/health-conditions'
 import { LiveHeart } from '@/components/LiveHeart'
 import { isStartingOut } from '@/lib/starting-out'
-import { useEffect, useMemo, useRef, useState, Suspense } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, Suspense } from 'react'
 import { takeRequestedExerciseDate, tabHash } from '@/lib/app-route'
 import { prescribedRepsHigh } from '@/lib/set-plausibility'
 import { lazyWithReload } from '@/lib/chunk-reload'
@@ -26,7 +26,7 @@ import { todaysCardWeights, liveRowExercise, isBodyweightRepLift, bodyweightAllo
 import { planCalibrationAnchors } from '@/lib/calibration-anchor'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
 import { summaryRowsOf, resolveTodaysWorkout } from '@/lib/session-review'
-import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, type ExerciseGroup } from '@/lib/session-derive'
+import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, formatRampSets, warmupAsDrawn, type ExerciseGroup } from '@/lib/session-derive'
 import { supersetTurn, restAfterSupersetSet, type SupersetMember } from '@/lib/superset-turn'
 import { sessionNudge } from '@/lib/session-nudge'
 import { TrainerNudge } from '@/components/TrainerNudge'
@@ -1165,6 +1165,18 @@ export function TodayPanel({
     return () => { cancelled = true }
   }, [profileId, today])
   const layoffLine = layoffCardLine(layoff)
+  // THE BUILD-UP EACH ROW DRAWS (L3): what a grid reports (a typed set 1 re-works it), else the row as the card shows it
+  // (a ramp stood down, a rung rounded away). The warm-up chip's minutes are counted from these.
+  const [reportedBuildUp, setReportedBuildUp] = useState<Record<string, number>>({})
+  const reportBuildUp = useCallback((name: string, rows: number) => setReportedBuildUp(prev => (prev[name] === rows ? prev : { ...prev, [name]: rows })), [])
+  const buildUpDrawn = useMemo(() => {
+    const out = new Map<string, number>()
+    for (const ex of workout?.exercises ?? []) {
+      const r = formatRampSets(liveRowExercise(ex, { progressedLoads, progressedAddedLoads: addedForRows, layoff, profile, notes: progressionNotes }).rowEx)
+      out.set(ex.name, reportedBuildUp[ex.name] ?? (r && r.kind !== 'stale' ? r.sets.length : 0))
+    }
+    return out
+  }, [workout, progressedLoads, addedForRows, layoff, profile, progressionNotes, reportedBuildUp])
   const breakStartDate = layoff.band !== 'none' ? addDays(today, -layoff.daysAway) : null
   const restartOffered = restartStillOffered(layoff.band, breakStartDate, planCreatedAt ? getLocalDateString(new Date(planCreatedAt)) : null)
   // "Not now" on the restart offer is remembered against THIS break (the date the last
@@ -1978,6 +1990,7 @@ export function TodayPanel({
               <ReadOnlyDayList
                 workout={cell.session}
                 limit={limit}
+                rampFacts={{ profile, layoff }}
                 onSwap={(exIndex, name) => cell.planWeek != null && editTarget(ref).ok && onOpenSwap(ref.planDayName, exIndex, name, ref.sayDay, ref.weekNumber)}
                 onBan={handleBan}
                 onOpenDetail={onOpenDetail}
@@ -2097,6 +2110,7 @@ export function TodayPanel({
             <div className={peekCell?.state === 'swapped' || peekCell?.state === 'missed' || peekDidLogs.length > 0 ? 'opacity-60' : undefined} data-testid="peek-plan">
               <PeekPanel
                 workout={peekWorkout}
+                rampFacts={{ profile, layoff }}
                 dayLabel={peekDay}
                 movedFromDayName={peekCell?.movedFrom?.dayName ?? null}
                 sessionLength={sessionEstimate.length}
@@ -2379,7 +2393,8 @@ export function TodayPanel({
             </div>
           )}
           <WarmupSection
-            warmup={workout!.warmup}
+            // THE MINUTES COUNT WHAT IS DRAWN (L3): each lift's build-up rows as its row shows them.
+            warmup={warmupAsDrawn(workout!.warmup, buildUpDrawn) ?? undefined}
             open={expandedWarmup}
             onToggle={() => setExpandedWarmup(v => !v)}
             extra={tightness.items}
@@ -2426,6 +2441,7 @@ export function TodayPanel({
           )}
           <div ref={setListEl} data-today-exercises>
           <ExerciseList
+            onBuildUpDrawn={reportBuildUp}
             workout={workout!}
             dayName={todayRef.planDayName}
             sayDay={todayRef.sayDay}
@@ -2601,6 +2617,7 @@ export function TodayPanel({
 }
 
 function ExerciseList({
+  onBuildUpDrawn,
   workout,
   dayName,
   sayDay,
@@ -2658,6 +2675,8 @@ function ExerciseList({
   banBusy: string | null
   onBan: (name: string) => void
   onSetCompleted: (exerciseName: string, setNumber: number, weight: number, reps: number, rest: string, sets: number, prescribedReps: string, tier?: string) => void
+  /** Each row's build-up rows as drawn, told to the panel (L3: the warm-up chip counts them). Stable. */
+  onBuildUpDrawn?: (exerciseName: string, rows: number) => void
 }) {
   // `status` from the session, by name: a bare `status` here type-checks as the browser's own window.status.
   const { setsFor, restLabel, status: sessionStatus, dismissRest } = useActiveSession()
@@ -2793,6 +2812,7 @@ function ExerciseList({
       canMoveDown: exIndex < workout.exercises.length - 1,
       banBusy: banBusy === ex.name,
       onSetCompleted: onSetCompletedInRounds,
+      onBuildUpDrawn,
       expanded,
       onToggleExpanded: () => setExpandOverrides(prev => ({ ...prev, [exIndex]: !expanded })),
       // "01", "02" in the order the session is done, supersets included.

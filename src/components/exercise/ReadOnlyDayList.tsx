@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { removeVerbFor } from '@/lib/session-edit'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -11,7 +11,9 @@ import { LoadChip, type LoadSource } from './LoadChip'
 import { shownLoadSource } from '@/lib/load-prescription'
 import { ExerciseLine, SectionLabel, sectionLabelFor } from './ExerciseLine'
 import { SupersetShell, rampedMemberLabels } from './SupersetGroup'
-import type { Exercise, WorkoutDay } from '@/lib/types'
+import type { Exercise, UserProfile, WorkoutDay } from '@/lib/types'
+import type { LayoffStatus } from '@/lib/layoff'
+import { withRampStoodDown } from '@/lib/todays-card-weights'
 
 // ---------------------------------------------------------------------------
 // ONE DAY, READ-ONLY — the list every surface that is NOT today renders
@@ -68,6 +70,13 @@ export interface ReadOnlyDayListProps {
    * groups only, so a superset is never cut in half; the rest of the day is the peek, one tap away.
    */
   limit?: number
+  /**
+   * WHAT IS ALREADY KNOWN ABOUT TODAY'S LIFTER (the lead's review of 3d32785, L3): with it, a calibration ramp that would
+   * stand down on the day (withRampStoodDown: a joint flagged since, pregnancy, a level or age now reading light, a lift
+   * he has given since, a break) is drawn stood down here too, so the week view and the peek never show a ramp the card
+   * will not. Absent: the plan's rows as stored.
+   */
+  rampFacts?: { profile: UserProfile | null | undefined; layoff: LayoffStatus }
 }
 
 /** The groups that hold the first `limit` exercises (whole groups; a superset is never split). */
@@ -96,7 +105,12 @@ export function ReadOnlyDayList({
   banBusyName,
   className,
   limit,
+  rampFacts,
 }: ReadOnlyDayListProps) {
+  // The rows as the day will draw them (L3): a ramp that stands down for a condition already known is drawn stood down.
+  workout = useMemo(() => rampFacts
+    ? { ...workout, exercises: workout.exercises.map(ex => withRampStoodDown(ex, rampFacts.layoff, rampFacts.profile ?? undefined)) }
+    : workout, [workout, rampFacts])
   const [explainedKey, setExplainedKey] = useState<string | null>(null)
   // WHY THIS EXERCISE, on the browse surface too. Separate from explainedKey
   // above, which explains the WEIGHT — two different questions, and a shared

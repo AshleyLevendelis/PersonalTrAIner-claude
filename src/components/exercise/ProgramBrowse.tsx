@@ -19,6 +19,7 @@ import { ReadOnlyDayList } from './ReadOnlyDayList'
 import { buildProgramCalendar } from '@/lib/program-calendar'
 import { WarmupSection } from './WarmupSection'
 import type { MesocycleWeek, UserProfile, WorkoutDay } from '@/lib/types'
+import { NO_LAYOFF } from '@/lib/layoff'
 
 // ---------------------------------------------------------------------------
 // PROGRAM BROWSE — design handoff 5a "Index", 1 Sep 2026. Replaces the
@@ -733,6 +734,7 @@ export function ProgramBrowse({
                   )}
                   <ReadOnlyDayList
                     workout={workout}
+                    rampFacts={{ profile: poolProfile, layoff: NO_LAYOFF }}
                     // Keyed by the row the session LIVES in, said as the
                     // day it is listed under: a session moved onto this day
                     // is another weekday's row, and the list's own weekday

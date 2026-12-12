@@ -21,7 +21,7 @@ import { withRampStoodDown } from '../src/lib/todays-card-weights'
 import { scorePlan } from '../src/lib/quality-score'
 import { settleWeek } from '../src/lib/settle-week'
 import { estimateDaySeconds } from '../src/lib/session-duration'
-import { formatRampSets } from '../src/lib/session-derive'
+import { formatRampSets, warmupAsDrawn } from '../src/lib/session-derive'
 import { sessionRaiseCeilingKg } from '../src/lib/outgrown'
 import { progressionShape } from '../src/lib/progression-engine'
 import { NO_LAYOFF, type LayoffStatus } from '../src/lib/layoff'
@@ -266,7 +266,22 @@ const gridSrc = readFileSync('src/components/exercise/SetGrid.tsx', 'utf8').repl
 const rowSrc = readFileSync('src/components/exercise/ExerciseRow.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 check('source: the grid reports the LIVE build-up rows (after a typed set 1) and the row hands them to the cue (L3)',
   /const drawnRows = rampKind === 'kg' \? \(liveRampSets\?\.length \?\? 0\) : null/.test(gridSrc) && /onBuildUpDrawn\?\.\(\{ rows: drawnRows, fromBar: drawnFromBar \}\)/.test(gridSrc)
-  && /onBuildUpDrawn=\{setDrawnRamp\}/.test(rowSrc) && /const rampCue = rampCueFor\(ex, drawnRamp\)/.test(rowSrc))
+  && /onBuildUpDrawn=\{onDrawn\}/.test(rowSrc) && /setDrawnRamp\(prev =>/.test(rowSrc) && /const rampCue = rampCueFor\(ex, drawnRamp\)/.test(rowSrc))
+// L3: the warm-up chip counts what is drawn; the week view and the peek draw the stood-down form for what is known.
+const wu = editDay.warmup!
+const rampName = mainName
+const printedRungs = wu.ramp_ups.find(r => r.exercise === rampName)?.sets.length ?? 0
+const asDrawn = warmupAsDrawn(wu, new Map([[rampName, 1]]))!
+check('the warm-up as drawn: a ladder drawn as one row costs one row\'s 75 s, not the printed rungs (L3)', printedRungs === 3 && asDrawn.total_seconds === wu.total_seconds - 2 * 75 && asDrawn.ramp_ups.find(r => r.exercise === rampName)?.sets.length === 1, [printedRungs, wu.total_seconds, asDrawn.total_seconds])
+const noneDrawn = warmupAsDrawn(wu, new Map([[rampName, 0]]))!
+check('...a lift drawing no build-up leaves the list (one move fewer) and its minutes', noneDrawn.ramp_ups.length === wu.ramp_ups.length - 1 && noneDrawn.total_seconds === wu.total_seconds - 3 * 75)
+check('...and nothing differing is the same object', warmupAsDrawn(wu, new Map([[rampName, 3]])) === wu)
+const panelSrc2 = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\/.*$/gm, '')
+check('source: the chip is drawn from the warm-up as drawn, each row\'s build-up from the row as the card shows it (or as its grid reports)',
+  /warmup=\{warmupAsDrawn\(workout!\.warmup, buildUpDrawn\)/.test(panelSrc2) && /formatRampSets\(liveRowExercise\(ex,/.test(panelSrc2) && /reportedBuildUp\[ex\.name\] \?\?/.test(panelSrc2) && /onBuildUpDrawn=\{reportBuildUp\}/.test(panelSrc2))
+check('source: the week view and the peek draw the stood-down form from what is known (the card\'s profile and break)',
+  (panelSrc2.match(/rampFacts=\{\{ profile, layoff \}\}/g) ?? []).length === 2 && /rampFacts=\{\{ profile: poolProfile, layoff: NO_LAYOFF \}\}/.test(readFileSync('src/components/exercise/ProgramBrowse.tsx', 'utf8'))
+  && /withRampStoodDown\(ex, rampFacts\.layoff, rampFacts\.profile \?\? undefined\)/.test(readFileSync('src/components/exercise/ReadOnlyDayList.tsx', 'utf8')) && /rampFacts=\{rampFacts\}/.test(readFileSync('src/components/exercise/PeekPanel.tsx', 'utf8')))
 none('a flagged knee, on a lift that loads the knee', { injuries: ['knee'] }, e => (getExerciseEntry(e.name)?.loads_joints ?? []).includes('knee'))
 none('pregnancy (any stage)', { health_conditions: ['pregnancy'], gender: 'female' })
 none('a level not known', { training_experience: null })

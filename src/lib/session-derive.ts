@@ -238,6 +238,25 @@ export function warmupBadgeText(planMoves: number, planMinutes: number, todayMov
     : `${moves(planMoves)} · ~${planMinutes} min`
 }
 
+/**
+ * THE WARM-UP AS THE CARD DRAWS IT (the lead's review of 3d32785, L3): the stored block counts the plan's build-up sets,
+ * and the card draws fewer or more (a calibration ramp stood down, a rung rounded away, a typed set 1 re-working the
+ * ladder). Given the build-up rows each lift actually draws, the block's list and minutes follow (75 s a set, the same
+ * price as the plan's); a lift drawing none leaves the list. Same object when nothing differs.
+ */
+export function warmupAsDrawn(warmup: WorkoutDay['warmup'] | null | undefined, drawn: ReadonlyMap<string, number>): WorkoutDay['warmup'] | null | undefined {
+  if (!warmup || !Array.isArray(warmup.ramp_ups) || drawn.size === 0) return warmup
+  let delta = 0
+  const ramp_ups = warmup.ramp_ups.flatMap(r => {
+    const n = drawn.get(r.exercise)
+    if (n == null || n === r.sets.length) return [r]
+    delta += (n - r.sets.length) * WARMUP_RAMP_SET_SECONDS
+    return n === 0 ? [] : [{ ...r, sets: r.sets.slice(0, n) }]
+  })
+  return delta === 0 && ramp_ups.length === warmup.ramp_ups.length ? warmup : { ...warmup, ramp_ups, total_seconds: Math.max(0, (warmup.total_seconds ?? 0) + delta) }
+}
+const WARMUP_RAMP_SET_SECONDS = 75
+
 /** Returns null when there is genuinely nothing renderable — callers should render nothing, exactly like the old `!warmup` guard. */
 export function normalizeWarmup(warmup: WorkoutDay['warmup'] | null | undefined): NormalizedWarmup | null {
   if (!warmup || typeof warmup !== 'object') return null

@@ -1,5 +1,5 @@
 import { extraSetsLine } from '@/lib/coach-voice'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { TesterReportMenuItem } from '@/components/TesterButtons'
 import { domingCue } from '@/lib/pregnancy-rules'
 import { TOUR_OPENS, setTourExercise, useTourStage } from '@/lib/tour-stage'
@@ -78,6 +78,8 @@ export interface ExerciseRowProps {
   onBan: () => void | Promise<void>
   banBusy: boolean
   onSetCompleted?: SetGridProps['onSetCompleted']
+  /** The build-up rows this lift draws, told to the panel (L3): the warm-up chip's minutes count them. Keep it stable. */
+  onBuildUpDrawn?: (exerciseName: string, rows: number) => void
   expanded: boolean
   onToggleExpanded: () => void
   onOpenHistory?: (exerciseId: string, exerciseName: string) => void
@@ -123,6 +125,7 @@ export function ExerciseRow({
   onBan,
   banBusy,
   onSetCompleted,
+  onBuildUpDrawn,
   expanded,
   onToggleExpanded,
   onOpenHistory,
@@ -164,6 +167,10 @@ export function ExerciseRow({
   const findingWeight = !!isCalibrationWeek && rampProgress.workingDone < ex.sets
   // THE CUE NAMES THE ROWS ON SCREEN (L3): the grid tells the row how many build-up rows it draws once set 1 is typed.
   const [drawnRamp, setDrawnRamp] = useState<{ rows: number; fromBar: boolean } | null>(null)
+  const onDrawn = useCallback((d: { rows: number; fromBar: boolean }) => {
+    setDrawnRamp(prev => (prev && prev.rows === d.rows && prev.fromBar === d.fromBar ? prev : d))
+    onBuildUpDrawn?.(ex.name, d.rows)
+  }, [ex.name, onBuildUpDrawn])
   const rampCue = rampCueFor(ex, drawnRamp)
   const catalogEntry = getExerciseEntry(ex.name)
   const carriesExternalLoad = catalogEntry ? isExternallyLoaded(catalogEntry) : true
@@ -446,7 +453,7 @@ export function ExerciseRow({
           // place percentages become kilos.
           rampSets={ramp && ramp.kind !== 'stale' ? ramp.sets.map(r => ({ setNumber: r.setNumber, kg: 'kg' in r ? r.kg : undefined, reps: r.reps, percent: 'percent' in r ? r.percent : undefined })) : undefined}
           rampKind={ramp?.kind}
-          onBuildUpDrawn={setDrawnRamp}
+          onBuildUpDrawn={onDrawn}
           calibration={isCalibrationWeek}
           askEffort={askEffort}
           tourEffortPreview={tourAnchor && tourStage === TOUR_OPENS.effort}
