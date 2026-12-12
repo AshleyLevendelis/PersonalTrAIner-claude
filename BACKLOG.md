@@ -39,22 +39,33 @@ Newest first. One line each.
   and how set 1 feels sets your weights from here."; the first chat (`first-run-intro.ts`, only when week 1 has a ramp):
   "Your first week finds your working weights: you'll build up to each main lift in the session and the rest start light
   on purpose, then the loads climb, and every block ends with an easier week so the work actually sticks."; three new
-  why-sheet lines and two edited (`app-decisions.ts`); one clause in the coach's app map (chat-gemini).
+  why-sheet lines and two edited (`app-decisions.ts`); one clause in the coach's app map (chat-gemini); the testing
+  week's note where its main lifts ramp: "Main lifts build up in the session to set 1; other loads start light: find the
+  weight where the last rep feels like RPE 7 (3 reps left), log it, and next week builds from YOUR numbers." (it had said
+  "Loads start deliberately light", untrue of the main lift; seen on the driver's screenshot).
   **COSTS, named:** a testing-week main-lift session is one build-up set longer where the work is moderate (3 rungs, was
-  2; 75 s, counted in the warm-up's minutes); light work gains two. The 20-30 rule keeps short days whole. On-plan load
+  2; 75 s, counted in the warm-up's minutes); light work gains two. The 20-30 rule keeps short days whole, and a day the
+  full ladder would take past the time he has keeps its usual build-up with set 1 as the test (`test:session-length`
+  caught one 30-45 session at 45+ before this). On-plan load
   figures for ramp lifts are not comparable across 12 Dec. NOT DONE: the block ramp's re-anchor runs on Finish only (the
   testing week's sweep of other logging roads, `sweepCalibrationWeek`, reads the testing week's dates, not block starts);
   "Update my plan" and other rebuilds regenerate later blocks from the standards table (a rebuild loses the ramp's later-
   block prices until the next ramp session; keep-his-lifts keeps logged weights only); a ramp at a stated kit limit falls
   back to the testing week's stated-limit cue.
-  **GATES:** `test:calibration-ramp` NEW (71 checks: the planner, every exclusion, generation, the card's cue and
+  **GATES:** `test:calibration-ramp` NEW (73 checks: the planner, every exclusion, generation, the card's cue and
   stand-down, later blocks priced from a fake log, the block-start re-calibration; 44 mutation runs over 38 sites, 36
   caught; two guards measured equivalent and DELETED: a by-name re-check of the testing week's ramp that bound 0 times in
   792 ramp slots over 324 plans, and a late-pregnancy input inside "pregnancy at any stage"). `verify:calibration-ramp` NEW
-  (the card in week 1: the ramp's words, its aim is the row's number, three climbing rungs under it, the nudge says the
-  same; week 2 says none of it). `test:block-swap-reach` 5b-5c re-anchored on a day whose main lift has no ramp (the case
+  (9 checks, 6/6 mutations: the card in week 1: the ramp's words, its aim is the row's number, three climbing rungs under
+  it, the nudge says the same, the week's note; week 2 says none of it). Re-anchored on their property (each mutation-
+  tested, all caught): `test:calibration-search` (later blocks keep every lift but the ramp lift), `test:lift-plausibility`
+  (a flagged lift prices week 1 as if never given; its "< 150" proxy failed on a trap-bar ESTIMATE of 152.5), `test:
+  exercise-today` (the cue's two sources), `test:week-note` (the note fits 260). `test:bundle` budgets raised to measured
+  plus a margin. `test:block-swap-reach` 5b-5c re-anchored on a day whose main lift has no ramp (the case
   needs week 2 lighter than week 3, which a ramp lift's held estimate removes; a pregnant lifter, its subject, never has a
-  ramp). DERIVED SWEEP: see the lead's message. DEPLOYS: frontend on merge; `chat-gemini` (why-sheet, app map).
+  ramp). DERIVED SWEEP: 440 `test:` gates reading a changed file or CLAUDE.md, 431 green first pass, 7 fixed above,
+  `test:meal-quality` (live database) and `test:coach-exam-fresh` (red on main; the prompt changed) red as expected;
+  34 re-run after the late edits, green. Handover `docs/handover/b5g-handover.md`. DEPLOYS: frontend on merge; `chat-gemini` (why-sheet, app map).
 - [x] **BUILDER B5f, 12 DEC 2026: THE LEAD'S REVIEW OF B5e (four small fixes).** Branch `claude/b5-batch2`. CSCS mine
   under the delegation; one new card sentence, built from existing wording ("I'll also ... to keep your week ...").
   **1 (MUST)** the edit tail ran the hard-day budget on every edit with every day open, and even when the edit moved no

@@ -414,7 +414,7 @@ export function planCalibrationAnchors(
  * own block is the anchors' (planBlockAnchors). Not for a lift an exclusion now covers (a joint flagged since, a lifter
  * barred from catch-up, late pregnancy on today's profile). Returns the same array when nothing moved.
  */
-export function laterBlocksFollowTheRamp(
+function laterBlocksFollowTheRamp(
   mesocycle: MesocycleWeek[],
   profile: UserProfile,
   weekNumber: number,

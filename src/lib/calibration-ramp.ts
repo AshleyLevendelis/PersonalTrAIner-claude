@@ -44,7 +44,7 @@ export const FIRST_RAMP: readonly RampRung[] = [{ load_percent: 40, reps: 8 }, {
 export const BLOCK_RAMP: readonly RampRung[] = [{ load_percent: 50, reps: 5 }, { load_percent: 75, reps: 3 }]
 
 /** Reps left in the tank the target set aims at, and the later weeks are priced at (a loading week's RPE 8). */
-export const RAMP_TARGET_RIR = 2
+const RAMP_TARGET_RIR = 2
 
 export type RampExclusion =
   | 'deload' | 'layoff' | 'flagged_joint' | 'known_lift' | 'barred' | 'not_main' | 'not_loaded'

@@ -7289,7 +7289,7 @@ function buildProgressionNote(
       : ramps
         // THE CALIBRATION RAMP'S WEEK (B5g, 12 Dec 2026): "Loads start deliberately light" was untrue of the main lift,
         // printed at the estimate and built up to in the session. The rest of the sentence is the testing week's own.
-        ? 'Each main lift builds up in the session to set 1, with 2 or 3 reps left; the other loads start light: find the weight where the last rep feels like RPE 7 (3 reps left), log it, and next week builds from YOUR numbers.'
+        ? 'Main lifts build up in the session to set 1; other loads start light: find the weight where the last rep feels like RPE 7 (3 reps left), log it, and next week builds from YOUR numbers.'
         : 'Loads start deliberately light — find the weight where the last rep feels like RPE 7 (3 reps left), log it, and next week builds from YOUR numbers.'
   }
   // A loadless week has no weight lever, so it reads as reps-emphasis
