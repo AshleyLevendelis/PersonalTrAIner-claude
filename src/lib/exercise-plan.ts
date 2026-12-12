@@ -4,6 +4,7 @@ import type {
   FatigueCost, MesocycleMovementPattern, EquipmentAccess, TrainingStyle,
   ConstraintTrace, ConstraintTraceEntry, PlanResult, TrainingExperience,
 } from './types'
+import { mainLiftForBlock, variationNote } from './main-lift-variation'
 import { withinHardDayBudget } from './hard-days'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { EXERCISE_DATABASE, INJURED_JOINTS, getMovementFamily, isGenuineDuplicate, getVolumeRole, muscleGroupsOf, meetsCapabilityRequirement, getExerciseId, contraindicatedJoints, isContraindicatedFor, isIndicatedFor, isRehabOnly, warmupSuitsDay, dayLiftPatterns, isPulseRaiser, isBandEquipped, isBallisticMovement, jointListDisplay, NEAREST_PATTERN_FALLBACK, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MovementPattern, type AngleVector, type VolumeRole, type MuscleGroup, getExerciseEntry } from './exercise-db'
@@ -9241,8 +9242,12 @@ export function generateMesocycle(
         const avoidFamilies = new Set(
           dayFamiliesByIndex.filter((f, i) => f && i !== exIdx) as string[]
         )
+        // ...EXCEPT THE VARIATION BY LEVEL (B5, his 11 Dec approval of the rulebook's Decision 2; main-lift-variation.ts):
+        // a novice's blocks 3-4 and an intermediate's or advanced lifter's blocks 2 and 4 take the main lift's close
+        // variation, where the plan's own pool allows it and the day does not already hold it.
         const rotatedPlain = baseTiers[exIdx] === 'main'
-          ? ex.name
+          ? mainLiftForBlock(ex.name, profile.training_experience, blockIndex,
+            name => pool.some(e => e.name === name) && !usedNamesThisDay.has(name) && !day.exercises.some((o, i) => i !== exIdx && o.name === name))
           // REHAB STAYS REHAB ACROSS BLOCKS (22 Nov 2026, the persona audit's C16): rotation keeps a slot's group, pattern
           // and tier and nothing else, so an ankle's dorsiflexion drill became a clamshell and a bad back's Dead Bug a
           // Copenhagen plank at the block change; 18.6% of sessions that held rehab in week 1 lost it later. A rehab slot
@@ -9313,6 +9318,13 @@ export function generateMesocycle(
         const rotatedEntry = findEntry(rotated)
         if (rotatedEntry) dayFamiliesByIndex[exIdx] = getMovementFamily(rotatedEntry)
         if (rotated === ex.name) return { ...ex, name: rotated }
+        // A MAIN LIFT'S VARIATION keeps the main slot's own prescription (its reps, sets and rest: the block's main-lift
+        // work), with its own identity and a line saying why; its weight is priced fresh for the new lift (its own
+        // estimate, and on the card a find-your-weight session, as any lift he has not done).
+        if (baseTiers[exIdx] === 'main') {
+          const v = findEntry(rotated)
+          return { ...ex, id: v?.id ?? getExerciseId(rotated), name: rotated, ramp_up: carryRampUp(ex.ramp_up, ex.name, rotated, v), selection_note: variationNote(rotated, ex.name) }
+        }
         // A rotation can land on an exercise with a different prescription
         // TYPE, not just a different name — same substitution_group/tier is
         // no guarantee (Farmer Squat Hold, a time-based hold, shares the

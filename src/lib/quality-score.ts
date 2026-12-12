@@ -1,4 +1,5 @@
 import type { UserProfile, MesocycleWeek, WorkoutDay, Exercise } from './types'
+import { blockTakesVariation, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
 import { getMovementFamily, isGenuineDuplicate, getVolumeRole, isIndicatedFor, type ExerciseEntry, getExerciseEntry } from './exercise-db'
 import { getConstrainedPool, generateMesocycle, beginnerWorkingSets, primerPatternsForTrack, getAffinityPrimerPool, getFlaggedJoints, CARDIO_RESERVED_SHARE, bestEquipmentRank, EQUIPMENT_QUALITY_TIERS, isEquipmentQualityExempt, worseKitOnSession, TRACKS, dayHoldsDefiningWork, pullHeavyIsPrescribed, COMBAT_CARRY_DAYS } from './exercise-plan'
 import { getGoalPolicy, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS } from './goal-policies'
@@ -812,7 +813,9 @@ function scoreSelection(profile: UserProfile, mesocycle: MesocycleWeek[], exclus
       violatedRules.add('exercise_changed_within_block')
       deductions.push({ rule: 'exercise_changed_within_block', detail: `An exercise changed inside a block: ${changedInBlock}` })
     }
-    // (2) Each day's main lift is the same in the first week of every block.
+    // (2) Each day's main lift is the same in the first week of every block, OR the close variation its level schedules
+    // for that block (B5, the rulebook's Decision 2, main-lift-variation.ts). Counts of this rule before 12 Dec 2026 are
+    // not comparable for novice and above.
     const firstWeeks = mesocycle.filter(w => (w.week_in_block ?? 1) === 1).sort((a, b) => a.week_number - b.week_number)
     let mainChanged: string | null = null
     if (week1 && !skipConsistency) for (const day of week1.days) {
@@ -820,7 +823,8 @@ function scoreSelection(profile: UserProfile, mesocycle: MesocycleWeek[], exclus
       if (!main) continue
       for (const fw of firstWeeks) {
         const other = fw.days.find(d => d.day === day.day)?.exercises.find(ex => ex.tier === 'tier_1_primary')?.name
-        if (!mainChanged && other && other !== main) mainChanged = `${day.day}: ${main} -> ${other} in week ${fw.week_number}`
+        const scheduled = blockTakesVariation(profile.training_experience, (fw.block_number ?? 1) - 1) && (MAIN_LIFT_VARIATIONS[main] ?? []).includes(other ?? '')
+        if (!mainChanged && other && other !== main && !scheduled) mainChanged = `${day.day}: ${main} -> ${other} in week ${fw.week_number}`
       }
     }
     if (mainChanged) {
