@@ -852,6 +852,21 @@ export function resumeAfterDeloadKg(b: NonNullable<PlanWeekContext['beforeDeload
   return Math.min(carried, done ? ceiling : achieved)
 }
 
+/**
+ * THE CARD'S RESUME AFTER A DELOAD FOR ONE LIFT (the lead's third review, F4): the step and plate of the lift, then
+ * resumeAfterDeloadKg for the range it is prescribed at. The card and a lift priced off the card (a swap, ban or rebuild
+ * from 28 weeks, liftedHoldAnchorKg) both call this, so they print one number. Null with nothing logged to read.
+ */
+export function resumeAfterDeloadFor(exerciseName: string, b: PlanWeekContext['beforeDeload'], todayRange: [number, number] | undefined, move?: MoveShape): number | null {
+  if (!b || b.sets.length === 0) return null
+  const entry = getExerciseEntry(exerciseName)
+  const loaded = !!entry && isExternallyLoaded(entry)
+  const plate = (kg: number) => (loaded ? roundToPlate(kg, loadingMode(entry!)) : kg)
+  const achieved = Math.max(...b.sets.map(x => x.kg))
+  const step = loaded ? getLoadIncrementKg(entry!, categorize(entry!), achieved) : calculateIncrement(achieved)
+  return resumeAfterDeloadKg(b, todayRange, step, plate, move ?? { lowerBodyCompound: progressionShape(exerciseName, {}).lowerBodyCompound, noCatchUp: true })
+}
+
 export interface CardLoad {
   weightKg: number
   note: string
@@ -890,7 +905,7 @@ export function cardLoadFor(rec: DoubleProgressionRecommendation, plan: PlanWeek
     const base = achieved ?? plate(last / DELOAD_LOAD_FRACTION)
     const step = loaded ? getLoadIncrementKg(entry!, categorize(entry!), base) : calculateIncrement(base)
     const move = plan.move ?? { lowerBodyCompound: progressionShape(exerciseName, {}).lowerBodyCompound, noCatchUp: true }
-    const resumed = b ? resumeAfterDeloadKg(b, plan.todayRange, step, plate, move) : null
+    const resumed = resumeAfterDeloadFor(exerciseName, b, plan.todayRange, move)
     if (resumed == null) {
       // Nothing logged before the deload to read: the old estimate from the deload's own weight.
       const weightKg = Math.min(plan.printedKg, base + step)

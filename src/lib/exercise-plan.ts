@@ -20,7 +20,8 @@ import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
   shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase,
 } from './periodization'
-import { rebuildLoadForExercise, holdLatePregnancyWeek } from './late-pregnancy-hold'
+import { rebuildLoadForExercise, holdLatePregnancyWeek, planWeekIsLate } from './late-pregnancy-hold'
+import { snapPlanStart, planWeekStartDate } from './plan-week'
 import { hasHealthCondition, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
 import { pregnancyExclusion, pregnancyWarning } from './pregnancy-rules'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
@@ -8993,6 +8994,11 @@ export function generateMesocycle(
    * relied on by every existing caller) having to change to carry it.
    */
   trimLog?: ConstraintTraceEntry[],
+  /**
+   * THE PLAN'S START, for a rebuild that keeps the plan's place (plan-adaptations): week `n` is then dated from it, as
+   * every edit dates it. Absent: a new plan, starting where App will stamp it (snapPlanStart of now, below).
+   */
+  planStartAt?: string | null,
 ): MesocycleWeek[] {
   // Asked once: the pool it reads does not change week to week.
   const keepPullingThisPlan = pullHeavyIsPrescribed(profile, exclusions)
@@ -9003,6 +9009,9 @@ export function generateMesocycle(
   // same as stageTimeCap's own protectedNames defaults to empty.
   const basePlanResult = baseWorkout ? undefined : generateExercisePlan(profile, exclusions)
   const baseWeek = baseWorkout ?? basePlanResult!.plan
+  // ONE DATE FOR A PLAN WEEK (the lead's third review, F5): generation and every edit read week `n` as the plan's start
+  // plus whole weeks (planWeekStartDate), from the start App stamps (snapPlanStart), never "now plus n - 1 weeks".
+  const planStart = planStartAt ?? snapPlanStart(getAppNow(profile.id).toISOString(), baseWeek)
   const requiredNames = new Set(basePlanResult?.requiredNames ?? [])
   const goal = (profile.fitness_goal || 'hypertrophy') as FitnessGoal
   const experience = profile.training_experience || 'novice'
@@ -9213,7 +9222,7 @@ export function generateMesocycle(
     // Does this block reach 28 weeks pregnant? Read at its LAST week's date (weekCounter is the weeks before it): the
     // whole block takes the late versions, a little early rather than a little late.
     // A STAGE NOT KNOWN TAKES THE SWAPS TOO (no due date: health-conditions.ts lateExerciseSwapsApply, the testers' S2 #14).
-    const blockLate = isPregnant(profile) && lateExerciseSwapsApply(profile, getLocalDateString(new Date(getAppNow(profile.id).getTime() + (weekCounter + 3) * 7 * 86_400_000)))
+    const blockLate = isPregnant(profile) && lateExerciseSwapsApply(profile, planWeekStartDate(planStart, weekCounter + 4) ?? getLocalDateString(getAppNow(profile.id)))
     const rotatedBlockDays = baseWeek.map((day, dayIdx) => {
       // Per-day dedup: a block rotation is computed independently per
       // exercise, with no visibility into what its day-mates just resolved
@@ -9914,7 +9923,7 @@ export function generateMesocycle(
           // THE PLAN'S WEEK, not the block's (21 Nov 2026): `w` is the week inside the block (1-4), so every block's week
           // 1 was dated today and a woman 20 weeks pregnant had RPE 7-8 in weeks 13-15 of the plan, 32-35 weeks along.
           // weekCounter is the week of the plan, counted from today, as the date it will actually be trained.
-          const lateWeek = lateInPregnancy(profile, getLocalDateString(new Date(getAppNow(profile.id).getTime() + (weekCounter - 1) * 7 * 86_400_000)))
+          const lateWeek = planWeekIsLate(profile, planStart, weekCounter)
           const intensity = isPrimer ? ex.intensity : resolveTargetRpe(phase, experience, w, isDeload, lateWeek ? LATE_PREGNANCY_SET_RPE_CEILING : hasHealthCondition(profile) ? HEALTH_SET_RPE_CEILING : undefined)
 
           let load = null as ReturnType<typeof prescribeLoad> | null
@@ -11071,10 +11080,10 @@ export function generateMesocycle(
       // number, and one first seen after 28 weeks holds at its first. After every load pass (coherence, the frozen-load
       // rep bump, the floors), so nothing later can raise it again. Weeks before 28 record each lift's number.
       if (isPregnant(profile)) {
-        const weekLate = lateInPregnancy(profile, getLocalDateString(new Date(getAppNow(profile.id).getTime() + (weekCounter - 1) * 7 * 86_400_000)))
+        const weekLate = planWeekIsLate(profile, planStart, weekCounter)
         // ONE CORE for generation and every edit road (late-pregnancy-hold.ts): an easier week is lighter than the held week
         // before it, and from 28 weeks the reference only ever comes down.
-        holdLatePregnancyWeek(days, isDeload, weekLate, pregnancyHoldKgByLift, findEntry)
+        holdLatePregnancyWeek(days, isDeload, weekLate, pregnancyHoldKgByLift, findEntry, isCalibrationWeek)
       }
       // THE RUNS, last of all, so no lifting pass sizes, trims or balances them (running.ts owns their minutes).
       if (runningGoalOf(profile) && !isStartingOut(profile)) {

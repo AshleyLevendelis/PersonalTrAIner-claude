@@ -239,7 +239,7 @@ async function revertAdaptation(profileId: string, row: PlanAdaptationRow, statu
     if (r.back.length > 0) changedWeeks.add(w.week_number)
     weeks.push(r.week)
   }
-  const heldWeeks = holdLatePregnancyWeeks(weeks, live.profile, hold)
+  const heldWeeks = holdLatePregnancyWeeks(weeks, live.profile, hold, live.isProtected)
   heldWeeks.forEach((w, i) => { if (w !== weeks[i]) changedWeeks.add(w.week_number) })
   const outcome = { ...reverted, mesocycle: heldWeeks, changedWeeks: [...changedWeeks] }
   try {

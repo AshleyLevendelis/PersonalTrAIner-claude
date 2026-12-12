@@ -179,5 +179,5 @@ async function repriceOverCeiling(
     }
     out.push({ ...week, days })
   }
-  return holdLatePregnancyWeeks(out, profile, hold)
+  return holdLatePregnancyWeeks(out, profile, hold, (weekNumber, day) => !mayChange(weekNumber, day))
 }

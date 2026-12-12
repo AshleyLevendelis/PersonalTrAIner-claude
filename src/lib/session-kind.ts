@@ -95,6 +95,8 @@ export interface PlanSessionKindParams {
   moves?: string[]
   /** The compiled exclusion list — bans and dislikes. */
   exclusions: string[]
+  /** The plan's start as every screen reads it. REQUIRED: the late-pregnancy hold dates every week from it (F1). */
+  planCreatedAt: string | null | undefined
   /** Working sets already logged on the day. A started session is never redrawn: it takes an added block. */
   loggedSets: number
   /** The day as he sees it in a sentence ("today", "Thursday"). Defaults to "today". */
@@ -252,7 +254,7 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
   const week = mesocycle.find(w => w.week_number === weekNumber)
   const live = week?.days.find(d => d.day === dayName)
   // From 28 weeks pregnant the weights hold (late-pregnancy-hold.ts): today's week, the pass over the plan at the end.
-  const hold = latePregnancyHold(profile, mesocycle, undefined, weekNumber)
+  const hold = latePregnancyHold(profile, mesocycle, p.planCreatedAt)
   if (!week || !live) return { ok: false, refusal: `I couldn't find ${isToday ? 'today' : sayDay} on your plan.` }
 
   // THE PLANNED DAY IS THE BASE, ALWAYS. A second request on a day already
@@ -629,7 +631,8 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
     ...week,
     days: week.days.map(d => (d.day === dayName ? { ...today, kind_today: markerOut } : d)),
   }
-  const finalWeek: MesocycleWeek = holdLatePregnancyWeeks(mesocycle.map(w => (w.week_number === weekNumber ? unheldWeek : w)), profile, hold)
+  const finalWeek: MesocycleWeek = holdLatePregnancyWeeks(mesocycle.map(w => (w.week_number === weekNumber ? unheldWeek : w)), profile, hold,
+    (w, d) => !(w === weekNumber && d === dayName))
     .find(w => w.week_number === weekNumber) ?? unheldWeek
   const seconds = estimateDaySeconds(today)
 

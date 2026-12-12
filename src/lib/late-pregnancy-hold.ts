@@ -31,9 +31,25 @@ export function rebuildLoadForExercise(ex: Exercise, entry: ExerciseEntry, targe
 }
 
 /**
+ * WHICH SLOTS SHARE ONE HOLD (the lead's third review, 12 Dec 2026): the lift ON ITS TRAINING DAY. A light day of a lift
+ * (Bench 12-15 on Thursday) is a different prescription from its heavy day (Bench 6-8 on Monday): keyed by name alone, the
+ * light day's number became the heavy day's hold and pulled it down. NOT by the rep range, which the review asked for:
+ * an accessory's range climbs week to week inside a block (a novice's 11-13, 13-15, 15-17, measured on
+ * test:block-swap-reach's plan), so keyed by range every week was "first seen" and nothing was ever held. The day is the
+ * prescription's identity across weeks; the range is not.
+ */
+const holdKey = (day: WorkoutDay, ex: Exercise) => `${day.day}|${ex.name}`
+
+/**
  * ONE WEEK OF THE HOLD, in place: a lift is clamped to its held number (its last loading-week number, the reference
  * only ever coming DOWN from 28 weeks), one first seen after 28 weeks holds at its first, and a deload from 28 weeks is
  * at most the deload fraction of the held number (never recorded as the new hold). Weeks before 28 only record.
+ *
+ * NEVER AN ANCHOR, NEVER A TARGET (the lead's third review, F2/F3): a weight she set herself (`weight_set_by_user`) is
+ * hers, as generation's coherence clamps treat it, so it neither sets the hold nor is clamped by it; and a calibration
+ * (testing) week's find-your-weight price is a starting guess, not a loading number, so it records nothing (the testing
+ * week's own rewrite of the block, calibration-anchor.ts, stays). `writable(day)` false: the day is read for the hold
+ * but never changed (a day trained or in progress, a week before the live one: each road's own rules).
  */
 export function holdLatePregnancyWeek(
   days: WorkoutDay[],
@@ -41,69 +57,87 @@ export function holdLatePregnancyWeek(
   weekLate: boolean,
   heldByLift: Map<string, number>,
   findEntry: (name: string) => ExerciseEntry | undefined = getExerciseEntry,
+  isCalibration = false,
+  writable: (day: WorkoutDay) => boolean = () => true,
 ): void {
-  for (const d of days) for (const ex of d.exercises) {
-    const entry = findEntry(ex.name)
-    if (!entry || ex.suggested_load_kg == null || entry.mechanics_tier === 'primer') continue
-    const held = heldByLift.get(ex.name)
-    if (isDeload) {
-      if (weekLate && held != null && ex.suggested_load_kg > held * DELOAD_LOAD_FRACTION) {
-        rebuildLoadForExercise(ex, entry, Math.max(getEquipmentFloorKg(entry), held * DELOAD_LOAD_FRACTION))
+  for (const d of days) {
+    const canWrite = writable(d)
+    for (const ex of d.exercises) {
+      const entry = findEntry(ex.name)
+      if (!entry || ex.suggested_load_kg == null || entry.mechanics_tier === 'primer' || ex.weight_set_by_user) continue
+      if (isCalibration) continue
+      const key = holdKey(d, ex)
+      const held = heldByLift.get(key)
+      if (isDeload) {
+        if (canWrite && weekLate && held != null && ex.suggested_load_kg > held * DELOAD_LOAD_FRACTION) {
+          rebuildLoadForExercise(ex, entry, Math.max(getEquipmentFloorKg(entry), held * DELOAD_LOAD_FRACTION))
+        }
+        continue
       }
-      continue
+      if (canWrite && weekLate && held != null && ex.suggested_load_kg > held) rebuildLoadForExercise(ex, entry, held)
+      heldByLift.set(key, weekLate && held != null ? Math.min(held, ex.suggested_load_kg) : ex.suggested_load_kg)
     }
-    if (weekLate && held != null && ex.suggested_load_kg > held) rebuildLoadForExercise(ex, entry, held)
-    heldByLift.set(ex.name, weekLate && held != null ? Math.min(held, ex.suggested_load_kg) : ex.suggested_load_kg)
   }
 }
 
-/** Where a road prices a week: the date that week is trained on, and the plan around it (for the lifted anchor). */
+/**
+ * IS PLAN WEEK `n` FROM 28 WEEKS PREGNANT, read on the date it begins (the plan's start plus whole weeks,
+ * planWeekStartDate). The ONE question: generation asks it of the start it builds from (snapPlanStart), every edit of
+ * the plan's own start. No start to read: false, never a guess.
+ */
+export function planWeekIsLate(profile: UserProfile, planStart: string | null | undefined, weekNumber: number): boolean {
+  const date = planWeekStartDate(planStart, weekNumber)
+  return date != null && lateInPregnancy(profile, date)
+}
+
+/** Where a road prices a week: the plan's start (its weeks' dates), today, and the plan around it (for the lifted anchor). */
 export interface LatePregnancyHold {
-  /** The date plan week `n` begins: from the plan start, the way generation dates it. */
-  weekDate: (weekNumber: number) => string
+  planCreatedAt: string
   today: string
+  /** Today's plan week: a week before it is never rewritten by the pass. */
+  liveWeek: number
   mesocycle: MesocycleWeek[]
-  planCreatedAt: string | null | undefined
   liveWeekPlan: WorkoutDay[]
 }
 
 /**
- * The hold's context for an edit of this plan, or null when she is not pregnant (nothing to hold). `planCreatedAt` is
- * the plan's start as every screen reads it (App: the mesocycle's own stamp, else the profile's). Without one a week is
- * dated from today by its distance from today's week, never earlier than the real date (a hold that starts early is the
- * safe side).
+ * The hold's context for an edit of this plan, or null when she is not pregnant or the plan's start is not in hand.
+ * `planCreatedAt` is the plan's start as every screen reads it (App: the mesocycle's own stamp, snapped, else the
+ * profile's). REQUIRED on every road (the lead's third review, F1): without it every earlier week was dated as today, so
+ * at 30 weeks and plan week 10 a "rebuild today" held the whole week at the testing week's prices. No start, no change.
  */
 export function latePregnancyHold(
   profile: UserProfile,
   mesocycle: MesocycleWeek[],
   planCreatedAt: string | null | undefined,
-  /** For an edit of TODAY's session with no start in hand (a session rebuild or kind change): today's plan week. */
-  todayWeek?: number,
 ): LatePregnancyHold | null {
-  if (!isPregnant(profile)) return null
+  if (!isPregnant(profile) || !planCreatedAt || planWeekStartDate(planCreatedAt, 1) == null) return null
   const now = getAppNow(profile.id)
   const today = getLocalDateString(now)
-  const liveWeek = planCreatedAt ? getActiveMesocycleWeek(planCreatedAt, now, mesocycle.length || 1) : (todayWeek ?? 1)
-  const weekDate = (n: number) => planWeekStartDate(planCreatedAt, n)
-    ?? getLocalDateString(new Date(now.getTime() + Math.max(0, n - liveWeek) * 7 * 86_400_000))
+  const liveWeek = getActiveMesocycleWeek(planCreatedAt, now, mesocycle.length || 1)
   const liveWeekPlan = mesocycle.find(w => w.week_number === liveWeek)?.days ?? []
-  return { weekDate, today, mesocycle, planCreatedAt, liveWeekPlan }
+  return { planCreatedAt, today, liveWeek, mesocycle, liveWeekPlan }
 }
 
 /** Is plan week `n` from 28 weeks pregnant? The one question every road asks. */
 export function weekIsLate(profile: UserProfile, hold: LatePregnancyHold | null, weekNumber: number): boolean {
-  return hold != null && lateInPregnancy(profile, hold.weekDate(weekNumber))
+  return hold != null && planWeekIsLate(profile, hold.planCreatedAt, weekNumber)
 }
 
 /**
  * THE PASS OVER THE FINISHED WEEKS (R3): every road that writes a replacement (swap, ban, ease-off, rebuild, ceiling
  * change, session rebuild, session kind) ends here, so no road can price a late week above the loading week before it,
  * whatever order it built its weeks in. Returns a copy; weeks it does not change keep their identity.
+ *
+ * IT CHANGES ONLY WHAT ITS ROAD MAY CHANGE (the lead's third review): a week before today's is read (its loading numbers
+ * set the hold) and never rewritten, and `isProtected(week, day)` (the road's own rule: a day trained, a session in
+ * progress, a date before the one asked for) leaves that day as it was.
  */
 export function holdLatePregnancyWeeks(
   mesocycle: MesocycleWeek[],
   profile: UserProfile,
   hold: LatePregnancyHold | null,
+  isProtected: (weekNumber: number, dayName: string) => boolean = () => false,
 ): MesocycleWeek[] {
   if (!hold) return mesocycle
   const heldByLift = new Map<string, number>()
@@ -111,7 +145,9 @@ export function holdLatePregnancyWeeks(
   for (const week of [...mesocycle].sort((a, b) => a.week_number - b.week_number)) {
     const days = week.days.map(d => ({ ...d, exercises: d.exercises.map(e => ({ ...e })) }))
     const before = JSON.stringify(days)
-    holdLatePregnancyWeek(days, week.is_deload === true, weekIsLate(profile, hold, week.week_number), heldByLift)
+    const pastWeek = week.week_number < hold.liveWeek
+    holdLatePregnancyWeek(days, week.is_deload === true, weekIsLate(profile, hold, week.week_number), heldByLift, getExerciseEntry,
+      week.isCalibrationWeek === true, d => !pastWeek && !isProtected(week.week_number, d.day))
     byNumber.set(week.week_number, JSON.stringify(days) === before ? week : { ...week, days })
   }
   return mesocycle.map(w => byNumber.get(w.week_number) ?? w)

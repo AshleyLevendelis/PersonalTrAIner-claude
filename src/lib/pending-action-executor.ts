@@ -1504,6 +1504,8 @@ export async function executeSessionRebuild(
   profile: UserProfile,
   mesocycle: MesocycleWeek[],
   payload: SessionRebuildPayload,
+  /** The plan's start as every screen reads it: the late-pregnancy hold dates its weeks from it (F1). */
+  planCreatedAt: string | null | undefined,
 ): Promise<AdaptationResult> {
   const preImage = mesocycle
   const landed: string[] = []
@@ -1515,6 +1517,7 @@ export async function executeSessionRebuild(
     weekNumber: payload.weekNumber,
     dayName: payload.dayName,
     exclusions: payload.exclusions,
+    planCreatedAt,
   })
   if (!result.changed) {
     return { mesocycle, preImage, receipt: { landed, failed: [{ op: 'rebuild', error: result.refusal ?? "I couldn't rebuild that one." }] } }

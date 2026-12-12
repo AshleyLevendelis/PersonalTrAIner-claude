@@ -5159,6 +5159,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
 
     const trial = await rebuildDayAroundMainLift({
       mesocycle, profile: poolProfile, weekNumber: on.weekNumber, dayName: day.day, exclusions: exerciseExclusions,
+      planCreatedAt: planCreatedAt ?? profile.created_at,
     })
     if (!trial.changed) return { refusal: on.say(trial.refusal ?? "I couldn't rebuild that one.") }
 
@@ -5239,7 +5240,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       const withRow = mesocycle.map(w => w.week_number !== ref.weekNumber || w.days.some(d => d.day === target.planDayName) ? w : { ...w, days: [...w.days, emptyRestRow(target.planDayName)] })
       const later = await planSessionKindToday({
         mesocycle: withRow, profile: poolProfile, weekNumber: ref.weekNumber, dayName: target.planDayName, kind, moves: movesAsked,
-        exclusions: exerciseExclusions, loggedSets: 0, sayDay: ref.sayDay,
+        exclusions: exerciseExclusions, loggedSets: 0, sayDay: ref.sayDay, planCreatedAt: planCreatedAt ?? profile.created_at,
       })
       if (!later.ok) return { refusal: sayDayIn(later.refusal, ref) ?? later.refusal }
       const w0 = buildSessionKindTodayProposal(later.offer, ref.sayDay)
@@ -5267,7 +5268,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const moves = Array.isArray(rawArgs.moves) ? rawArgs.moves.map(m => String(m)).filter(Boolean) : []
     const plan = await planSessionKindToday({
       mesocycle, profile: poolProfile, weekNumber: on.weekNumber, dayName: on.day.day, kind, moves,
-      exclusions: exerciseExclusions, loggedSets: activeSession.logs.filter(l => !l.is_warmup).length,
+      exclusions: exerciseExclusions, loggedSets: activeSession.logs.filter(l => !l.is_warmup).length, planCreatedAt: planCreatedAt ?? profile.created_at,
     })
     if (!plan.ok) return { refusal: on.say(plan.refusal) }
     const words = buildSessionKindTodayProposal(plan.offer, 'today')
@@ -10342,7 +10343,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_session_rebuild') {
       const payload = row.payload as unknown as SessionRebuildPayload
-      const result = await executeSessionRebuild(poolProfile, mesocycle, payload)
+      const result = await executeSessionRebuild(poolProfile, mesocycle, payload, planCreatedAt ?? profile.created_at)
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0

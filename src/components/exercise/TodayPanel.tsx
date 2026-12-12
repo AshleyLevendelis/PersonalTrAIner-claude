@@ -815,7 +815,7 @@ export function TodayPanel({
     const target = editTarget(todayRef)
     if (!target.ok) return target.refusal
     const result = await rebuildDayAroundMainLift({
-      mesocycle, profile, weekNumber: liveWeek, dayName: target.planDayName, exclusions,
+      mesocycle, profile, weekNumber: liveWeek, dayName: target.planDayName, exclusions, planCreatedAt: planCreatedAt ?? profile.created_at,
     })
     if (!result.changed) return say(result.refusal ?? "I couldn't rebuild that one.")
     const saved = await applySessionEdit({ mesocycle: result.mesocycle, changed: true }, 'today')
@@ -895,7 +895,7 @@ export function TodayPanel({
     const { planSessionKindToday } = await import('@/lib/session-kind')
     const plan = await planSessionKindToday({
       mesocycle, profile, weekNumber: ref.weekNumber, dayName: target.planDayName, kind, moves, exclusions,
-      loggedSets: isToday ? loggedWorkingToday : 0, sayDay: isToday ? 'today' : ref.sayDay,
+      loggedSets: isToday ? loggedWorkingToday : 0, sayDay: isToday ? 'today' : ref.sayDay, planCreatedAt: planCreatedAt ?? profile.created_at,
     })
     return plan.ok ? plan : { ok: false, refusal: sayDayIn(plan.refusal, ref) ?? plan.refusal }
   }

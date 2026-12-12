@@ -314,7 +314,7 @@ export async function keepHisLifts(
     back.push(...r.back)
     settledOut.push(r.week)
   }
-  return { weeks: holdLatePregnancyWeeks(settledOut, baseProfile, hold), arrived: [...arrived, ...back] }
+  return { weeks: holdLatePregnancyWeeks(settledOut, baseProfile, hold, (weekNumber, day) => !regenerated(weekNumber, day)), arrived: [...arrived, ...back] }
 }
 
 /** WHY A HARD STOP RULES A LIFT OUT FOR HIM, for a stand-in's provenance (K3): the same check hardStops makes. */
@@ -541,5 +541,5 @@ export async function bringBackOnPlan(
     back.push(...r.back)
     out.push(r.back.length > 0 ? r.week : week)
   }
-  return { mesocycle: back.length > 0 ? holdLatePregnancyWeeks(out, profileAfter, latePregnancyHold(profileAfter, out, context.calendar.planCreatedAt)) : out, back }
+  return { mesocycle: back.length > 0 ? holdLatePregnancyWeeks(out, profileAfter, latePregnancyHold(profileAfter, out, context.calendar.planCreatedAt), context.isProtected) : out, back }
 }

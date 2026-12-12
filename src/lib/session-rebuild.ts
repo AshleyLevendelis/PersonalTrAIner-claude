@@ -67,6 +67,11 @@ export interface RebuildSessionParams {
   dayName: string
   /** The compiled exercise-exclusion list — bans and dislikes, already resolved. */
   exclusions: string[]
+  /**
+   * The plan's start as every screen reads it. REQUIRED (the lead's third review, F1): the late-pregnancy hold dates
+   * every week from it; with none the hold changes nothing rather than guess.
+   */
+  planCreatedAt: string | null | undefined
 }
 
 const NOTHING = (mesocycle: MesocycleWeek[], refusal: string): SessionRebuildResult =>
@@ -96,7 +101,8 @@ function namesInPlay(week: MesocycleWeek, dayName: string): Set<string> {
  * with scope 'today'. Nothing here reaches the rest of the block.
  */
 export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Promise<SessionRebuildResult> {
-  const { mesocycle, profile, weekNumber, dayName, exclusions } = params
+  const { mesocycle, profile, weekNumber, dayName, exclusions, planCreatedAt } = params
+  const hold = latePregnancyHold(profile, mesocycle, planCreatedAt)
   const week = mesocycle.find(w => w.week_number === weekNumber)
   const day = week?.days.find(d => d.day === dayName)
 
@@ -146,7 +152,7 @@ export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Pr
 
     // isMainLiftReset false, always: a main lift never reaches this branch, so
     // passing true here could only ever mis-price an accessory as a new lift.
-    next.push(await buildReplacementSlot(slot, pick.exercise, profile, week, false, calibrates(mesocycle), undefined, latePregnancyHold(profile, mesocycle, undefined, weekNumber)))
+    next.push(await buildReplacementSlot(slot, pick.exercise, profile, week, false, calibrates(mesocycle), undefined, hold))
     // The incoming name is claimed, and the outgoing one stays claimed too —
     // a later slot must not re-introduce the exercise this rebuild just took
     // out, which would read as the app changing nothing.
@@ -165,7 +171,9 @@ export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Pr
   const settled = settleWeek({ ...week, days }, dayName, profile).week
 
   return {
-    mesocycle: holdLatePregnancyWeeks(mesocycle.map(w => (w.week_number === weekNumber ? settled : w)), profile, latePregnancyHold(profile, mesocycle, undefined, weekNumber)),
+    mesocycle: holdLatePregnancyWeeks(mesocycle.map(w => (w.week_number === weekNumber ? settled : w)), profile, hold,
+      // Only the day rebuilt is rewritten; every other day stays as it was.
+      (w, d) => !(w === weekNumber && d === dayName)),
     changed: true,
     replaced,
     kept,

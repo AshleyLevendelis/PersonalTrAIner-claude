@@ -390,7 +390,7 @@ export async function recomputeLoad(
     recommendation = await getDoubleProgressionRecommendation(profile.id, entry.name, new Date().toISOString().split('T')[0], repHigh,
       { prescribedSets: sets, ...(low ? { repRangeLow: parseInt(low[1], 10) } : {}), ...(lifterContextOf(profile) ?? {}) })
   }
-  let lifted: { kg: number; afterDeload: boolean } | undefined
+  let lifted: { kg: number; afterDeload: boolean; resumeKg?: number } | undefined
   if (holdAtLifted && recommendation?.weightKg != null && recommendation.lastWeightKg != null) {
     const { liftedHoldAnchorKg } = await import('./todays-card-weights')
     lifted = await liftedHoldAnchorKg({ profileId: profile.id, today: holdAtLifted.today, liveWeekPlan: holdAtLifted.liveWeekPlan, mesocycle: holdAtLifted.mesocycle, planCreatedAt: holdAtLifted.planCreatedAt },
@@ -410,9 +410,9 @@ export async function recomputeLoad(
     repRangeLabel: reps,
     // A logged number wins; else a held weight holds; else (below) a stepping one steps from last week's.
     forceStartingWeightKg: (recommendation?.weightKg != null
-      // After a deload the progression read the deload's session, so the card's anchor IS the price; otherwise never
-      // above what she lifted.
-      ? (lifted == null ? recommendation.weightKg : lifted.afterDeload ? lifted.kg : Math.min(recommendation.weightKg, lifted.kg))
+      // After a deload the progression read the deload's session, so the price is the card's own road (F4): its resume
+      // for this slot's range, capped at the anchor; otherwise never above what she lifted.
+      ? (lifted == null ? recommendation.weightKg : lifted.afterDeload ? Math.min(lifted.resumeKg ?? lifted.kg, lifted.kg) : Math.min(recommendation.weightKg, lifted.kg))
       : undefined) ?? (!isCalibrationWeek && previousLoadingWeek && !previousLoadingWeek.step ? previousLoadingWeek.kg : undefined),
     isCalibrationWeek: isCalibrationWeek || (planCalibrates && recommendation?.weightKg == null && previousLoadingWeek == null),
     // His setup lifts, as the plan itself was priced from them when he skipped the testing week (knownWorkingWeightsFor).
@@ -881,7 +881,9 @@ export async function swapExerciseInMesocycle(params: SwapExerciseParams): Promi
     const shown = settled.days.find(d => d.day === dayName)?.exercises.find(e => e.name === replaced.name)?.suggested_load_kg
     if (!week.is_deload && typeof shown === 'number' && shown > 0) previousLoadingKg = shown
   }
-  return holdLatePregnancyWeeks(mesocycle.map(week => replacedByWeek.get(week.week_number) ?? week), profile, hold)
+  // The pass writes only the days this swap wrote (a day trained, a week before today's: never).
+  return holdLatePregnancyWeeks(mesocycle.map(week => replacedByWeek.get(week.week_number) ?? week), profile, hold,
+    (weekNumber, day) => !(replacedByWeek.has(weekNumber) && day === dayName))
 }
 
 /**
@@ -970,7 +972,7 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
     let settled: MesocycleWeek = { ...week, days }
     for (const dayName of touched) settled = settleWeek(settled, dayName, profile).week
     return settled
-  })), profile, hold)
+  })), profile, hold, (weekNumber, day) => isProtected?.(weekNumber, day) ?? false)
 }
 
 /** True if the banned name is truly gone from every week — used by the audit and as a sanity check after a ban completes. */

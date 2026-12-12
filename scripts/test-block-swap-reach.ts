@@ -144,8 +144,9 @@ console.log('\n3. From 28 weeks pregnant a whole-block swap holds its weight (B5
   const early = await Promise.all(sample.map(c => kgs(preg(24), c)))    // 16 weeks: none is
   const crossing = await Promise.all(sample.map(c => kgs(preg(13), c))) // 27 weeks now: week 1 early, weeks 2-3 late
   check('fixture: a swap that climbs for a pregnancy short of 28 weeks exists (the case binds)', early.some(k => k[2]! > k[0]!), early)
-  check('from 28 weeks the loading weeks never rise: week 1 = week 2 = week 3', late.every(k => k[0] != null && k[0] === k[1] && k[1] === k[2]), late)
-  check('...crossing 28 weeks mid-block: week 1\'s weight holds from week 2 on, never a step above it', crossing.every(k => k[1] != null && k[1]! <= k[0]! && k[2]! <= k[1]!), crossing)
+  // Week 1 is this plan's testing week: its find-your-weight price is never the hold (the lead's third review, F3).
+  check('from 28 weeks the loading weeks never rise: week 2 = week 3 (week 1, the testing week, is not the hold)', nov[0].isCalibrationWeek === true && late.every(k => k[1] != null && k[1] === k[2]), late)
+  check('...crossing 28 weeks mid-block: week 2\'s weight holds into week 3, never a step above it', crossing.every(k => k[1] != null && k[2]! <= k[1]!), crossing)
   check('...and the deload still backs off', late.every(k => k[3] != null && k[3]! <= k[2]!), late)
 }
 
@@ -219,7 +220,7 @@ console.log('\n4. From 28 weeks, WITH a log: every road that writes a replacemen
   const mid = ({ ...NOVICE, id: 'p1', gender: 'female', health_conditions: ['pregnancy'], due_date: dueIn(20) }) as unknown as UserProfile
   const midHold = holdNow(mid, startWeeksAgo(9))
   check('4f. R1: mid-plan, a week is dated from the plan start (week 10 at 20 weeks pregnant is NOT late; week 18 is)',
-    !weekIsLate(mid, midHold, 10) && weekIsLate(mid, midHold, 18), { w10: midHold?.weekDate(10), w18: midHold?.weekDate(18) })
+    !weekIsLate(mid, midHold, 10) && weekIsLate(mid, midHold, 18), { start: midHold?.planCreatedAt })
   const wk10 = { ...wk2, week_number: 10 }
   const midBuilt = await quiet(() => buildReplacementSlot(slotOf(nov, 2, c.day, c.i)!, c.to, mid, wk10, false, false, undefined, midHold))
   check('4g. R1: ...so a replacement for plan week 10 at 20 weeks pregnant moves with her log, as for anyone (not held)', (midBuilt.suggested_load_kg ?? 0) > kg, { lifted: kg, built: midBuilt.suggested_load_kg })
@@ -254,6 +255,99 @@ console.log('\n4. From 28 weeks, WITH a log: every road that writes a replacemen
   const addFree = await quiet(() => priceAddedLift(c.to, who(false), prog, wk2, nov, holdNow(who(false))))
   check('4k. R4: an added lift from 28 weeks is priced at what she lifted (the case binds: not pregnant, it rises)',
     addLate.starting_weight_kg === kg && (addFree.starting_weight_kg ?? 0) > kg, { lifted: kg, late: addLate.starting_weight_kg, free: addFree.starting_weight_kg })
+
+  // ---------------------------------------------------------------------------
+  // 5. THE LEAD'S THIRD REVIEW OF THE HOLD (12 Dec 2026, F1-F5): each case built so the old code gives the wrong answer.
+  console.log('\n5. The hold: plan start required, her own weights and the testing week never anchors, the card\'s resume, one date')
+  const { rebuildDayAroundMainLift } = await import('../src/lib/session-rebuild')
+  const { planWeekStartDate } = await import('../src/lib/plan-week')
+  const { getExerciseEntry } = await import('../src/lib/exercise-db')
+  const weeksAgo = (w: number) => new Date(getAppNow('p1').getTime() - w * 7 * 86_400_000).toISOString()
+  const pregAt = (dueWeeks: number) => ({ ...NOVICE, id: 'p1', gender: 'female', health_conditions: ['pregnancy'], due_date: dueIn(dueWeeks) }) as unknown as UserProfile
+
+  // F1: no plan start, no hold change (never a guess); with one, a hold.
+  check('5a. F1: with no plan start the hold is null (no change), with one it is not', latePregnancyHold(pregAt(6), nov, null) === null && latePregnancyHold(pregAt(6), nov, undefined) === null && latePregnancyHold(pregAt(6), nov, startToday()) != null)
+  // F1 on the road: 30 weeks pregnant, plan begun 5 weeks ago (today is week 6). "Rebuild today" rewrites today's day
+  // only: weeks before today's are read, never rewritten (the old reading dated them all as today and held the whole
+  // plan at its first weeks' prices).
+  logRows = []
+  const rbDay = nov.find(w => w.week_number === 6)!.days.find(d => d.exercises.length > 3)!
+  const mid30 = pregAt(10)
+  const rb = await quiet(() => rebuildDayAroundMainLift({ mesocycle: nov, profile: mid30, weekNumber: 6, dayName: rbDay.day, exclusions: [], planCreatedAt: weeksAgo(5) }))
+  const priced = (m: MesocycleWeek[], n: number) => J(m.find(w => w.week_number === n)?.days.map(d => [d.day, d.exercises.map(e => e.suggested_load_kg)]))
+  const w2Moves = [3, 5].some(n => priced(nov, n) !== priced(nov, 2))
+  check('5b. F1: a mid-plan rebuild at 30 weeks leaves every earlier week as it was (the case binds: those weeks are priced above week 2)',
+    rb.changed && w2Moves && [1, 2, 3, 4, 5].every(n => J(rb.mesocycle.find(w => w.week_number === n)) === J(nov.find(w => w.week_number === n))), { changed: rb.changed, w2Moves })
+  // ...and the day it rebuilt is held from the weeks before 28 weeks (week 3, 27 weeks) on, never from week 2 (a start
+  // read as today dated week 2 as 31 weeks). The kept main lift, read by name on the day: weeks 3, 5 and 6 (4 deloads).
+  const mainName = rb.mainLift
+  const mkg = (m: MesocycleWeek[], n: number) => m.find(w => w.week_number === n)?.days.find(d => d.day === rbDay.day)?.exercises.find(e => e.name === mainName)?.suggested_load_kg
+  const want = Math.min(...[3, 5, 6].map(n => mkg(nov, n) ?? Infinity))
+  check('5b2. F1: the rebuilt day\'s main lift is held from week 3, the last week before 28 weeks (the case binds: week 2 is lighter)',
+    !!mainName && nov.find(w => w.week_number === 4)?.is_deload === true && (mkg(nov, 2) ?? Infinity) < want && mkg(rb.mesocycle, 6) === want, { mainName, w2: mkg(nov, 2), want, got: mkg(rb.mesocycle, 6) })
+  check('5c. ...and every other day of today\'s week too', nov.find(w => w.week_number === 6)!.days.filter(d => d.day !== rbDay.day).every(d => J(rb.mesocycle.find(w => w.week_number === 6)!.days.find(x => x.day === d.day)) === J(d)))
+
+  // A hand-built plan (one lift, Monday and Thursday), so each rule is read on its own. 34 weeks pregnant, begun today:
+  // every week is late.
+  const lift5 = c.to.name
+  const slot = (kg: number, reps: string, over: Record<string, unknown> = {}) => ({ name: lift5, sets: 3, reps, rest: '90s', intensity: 'RPE 8', suggested_load_kg: kg, suggested_load: `${kg}kg`, ...over })
+  const wk = (n: number, mon: Record<string, unknown>, thu: Record<string, unknown> | null = null, extra: Record<string, unknown> = {}) =>
+    ({ week_number: n, block_number: 1, label: `W${n}`, days: [{ day: 'Monday', exercises: [mon] }, ...(thu ? [{ day: 'Thursday', exercises: [thu] }] : [])], ...extra }) as unknown as MesocycleWeek
+  const late34 = pregAt(6)
+  const h = (m: MesocycleWeek[], start = startToday()) => latePregnancyHold(late34, m, start)
+  const kgAt = (m: MesocycleWeek[], n: number, day = 'Monday') => (m.find(w => w.week_number === n)?.days.find(d => d.day === day)?.exercises[0] as { suggested_load_kg?: number } | undefined)?.suggested_load_kg
+  check('5d. fixture: the lift is a loaded catalogue lift', !!getExerciseEntry(lift5) && getExerciseEntry(lift5)!.mechanics_tier !== 'primer', lift5)
+
+  // F2: a weight she set herself neither sets the hold nor is held.
+  const own = [wk(1, slot(40, '8-10')), wk(2, slot(30, '8-10', { weight_set_by_user: true })), wk(3, slot(40, '8-10')), wk(4, slot(60, '8-10', { weight_set_by_user: true }))]
+  const ownHeld = holdLatePregnancyWeeks(own, late34, h(own))
+  check('5e. F2: her own lighter weight is not the hold (week 3 stays 40, not 30)', kgAt(ownHeld, 3) === 40, [1, 2, 3, 4].map(n => kgAt(ownHeld, n)))
+  check('5f. F2: ...and her own heavier weight is hers (week 4 stays 60)', kgAt(ownHeld, 4) === 60, [1, 2, 3, 4].map(n => kgAt(ownHeld, n)))
+
+  // F3: the testing week's find-your-weight price is never the hold.
+  const cal = [wk(1, slot(20, '8-10'), null, { isCalibrationWeek: true }), wk(2, slot(40, '8-10')), wk(3, slot(45, '8-10'))]
+  const calHeld = holdLatePregnancyWeeks(cal, late34, h(cal))
+  check('5g. F3: week 2 is not held at the testing week\'s 20 (it stays 40), and week 3 is held at week 2\'s 40', kgAt(calHeld, 2) === 40 && kgAt(calHeld, 3) === 40, [1, 2, 3].map(n => kgAt(calHeld, n)))
+  // ...and generation reads it the same way: at 34 weeks a plan with a testing week does not print week 2 at week 1's price.
+  const gen34 = build({ ...NOVICE, gender: 'female', health_conditions: ['pregnancy'], due_date: dueIn(6) } as unknown as UserProfile, 'block-swap-reach|novice')
+  const genPairs = gen34[0]?.isCalibrationWeek ? gen34[0].days.flatMap(d => d.exercises.map((e, i) => [e.suggested_load_kg, gen34[1]?.days.find(x => x.day === d.day)?.exercises[i]] as const))
+    .filter(([w1, e2]) => typeof w1 === 'number' && e2?.name && typeof e2.suggested_load_kg === 'number' && getExerciseEntry(e2.name)?.mechanics_tier !== 'primer') : []
+  check('5h. F3: generation at 34 weeks prices some week-2 lift above its testing-week price (never anchored on week 1)',
+    genPairs.some(([w1, e2]) => (e2!.suggested_load_kg as number) > (w1 as number)), genPairs.slice(0, 4).map(([w1, e2]) => [w1, e2?.name, e2?.suggested_load_kg]))
+
+  // Protection: a week before today's and a protected day are read for the hold, never rewritten.
+  const prot = [wk(1, slot(40, '8-10')), wk(2, slot(50, '8-10')), wk(3, slot(55, '8-10')), wk(4, slot(55, '8-10'))]
+  const ph = holdLatePregnancyWeeks(prot, late34, h(prot, weeksAgo(2)), (n, d) => n === 3 && d === 'Monday')
+  check('5i. a week before today\'s is never rewritten (today is week 3: week 2 stays 50, above week 1\'s 40)', h(prot, weeksAgo(2))?.liveWeek === 3 && kgAt(ph, 1) === 40 && kgAt(ph, 2) === 50, [1, 2, 3, 4].map(n => kgAt(ph, n)))
+  check('5j. a protected day (trained, in progress) is left as it was; the next one is held at the weeks before', kgAt(ph, 3) === 55 && kgAt(ph, 4) === 40, [1, 2, 3, 4].map(n => kgAt(ph, n)))
+  // The pass's last week is read on the past week's prices (week 1, today's week 2: week 2 held at week 1's 40).
+  const past = [wk(1, slot(40, '8-10')), wk(2, slot(50, '8-10'))]
+  check('5k. ...a past week still sets the hold', kgAt(holdLatePregnancyWeeks(past, late34, h(past, weeksAgo(1))), 2) === 40)
+
+  // The lift on its day: a light day does not pull the heavy day down.
+  const two = [wk(1, slot(60, '5-6'), slot(30, '12-15')), wk(2, slot(60, '5-6'), slot(30, '12-15'))]
+  const twoHeld = holdLatePregnancyWeeks(two, late34, h(two))
+  check('5l. a light Thursday (30) does not pull the heavy Monday (60) down', kgAt(twoHeld, 2) === 60 && kgAt(twoHeld, 2, 'Thursday') === 30, [kgAt(twoHeld, 2), kgAt(twoHeld, 2, 'Thursday')])
+
+  // F4: AFTER A DELOAD, THE CARD'S ROAD. Lifted at 5 reps before the deload, priced for a 10-12 slot: never the 5-rep
+  // weight raw (the old price), but the card's resume for 10-12, capped at the anchor.
+  const f4 = nov.map(w => (w.week_number === 4 ? { ...w, is_deload: true } : w.week_number !== 3 ? w : { ...w, days: w.days.map(d => (d.day !== c.day ? d : { ...d, exercises: d.exercises.map((e, j) => (j === c.i ? { ...e, name: c.to.name, reps: '4-6' } : e)) })) }))
+    .concat(nov.some(w => w.week_number === 5) ? [] : [{ ...wk2, week_number: 5 }])
+  logRows = [...logOf(c.to.name, kg, 5).filter(r => r.date === daysAgo(10)), ...logOf(c.to.name, deloadKg, 5).filter(r => r.date === daysAgo(3))]
+  const f4Built = await quiet(() => buildReplacementSlot({ ...slotOf(nov, 2, c.day, c.i)!, reps: '10-12' }, c.to, who(true), { ...wk2, week_number: 5, is_deload: false }, false, false, undefined, holdNow(who(true), start24, f4)))
+  check('5m. F4: after a deload, a 5-rep weight is not printed in a higher-rep slot: the card\'s resume for that range (below what she lifted, above the deload)',
+    (f4Built.suggested_load_kg ?? Infinity) < kg && (f4Built.suggested_load_kg ?? 0) >= deloadKg && parseInt(String(f4Built.reps).split('-').pop()!, 10) > 6, { lifted: kg, deloadKg, built: f4Built.suggested_load_kg, reps: f4Built.reps })
+
+  // F5: ONE DATE FOR A WEEK. Plan begun 9 weeks ago, 20 weeks pregnant: no week of the 16 reaches 28 weeks (week 16 is 26),
+  // so generation given the start prints the same plan as for a pregnancy that never reaches 28 weeks; dated from today
+  // (the old reading) weeks 9 on were late.
+  const preg20 = { ...NOVICE, gender: 'female', health_conditions: ['pregnancy'], due_date: dueIn(20) } as unknown as UserProfile
+  const genWith = (p: UserProfile, start?: string) => { setRandomSource(seededRngFromKey('f5')); try { return generateMesocycle(p, generateExercisePlan(p, []).plan, [], undefined, start) } finally { resetRandomSource() } }
+  const early = { ...preg20, due_date: dueIn(36) } as unknown as UserProfile
+  const fromStart = genWith(preg20, weeksAgo(9)), fromToday = genWith(preg20), never = genWith(early)
+  check('5n. F5: generation dates week n from the plan start (the case binds: dated from today the plan differs)',
+    fromStart.length >= 16 && J(fromStart) === J(never) && J(fromToday) !== J(never), { weeks: fromStart.length })
+  check('5o. F5: ...the date it reads is the one every edit reads (week 10 begins on the start plus nine weeks)', planWeekStartDate(weeksAgo(9), 10) === getLocalDateString(getAppNow('p1')))
   setSupabaseClient(null as never)
 }
 

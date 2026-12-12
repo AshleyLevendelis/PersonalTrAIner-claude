@@ -6,7 +6,7 @@
 // liveRowExercise, which puts those numbers on the row (and eases a printed weight after a break).
 // ---------------------------------------------------------------------------
 
-import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, perSessionCap, catchUpBarred, progressionShape, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanWeekContext } from './progression-engine'
+import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, resumeAfterDeloadFor, perSessionCap, catchUpBarred, progressionShape, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanWeekContext } from './progression-engine'
 import { lifterContextOf } from './lifter-context'
 import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
@@ -395,13 +395,15 @@ export async function liftedHoldAnchorKg(
   last: { kg: number; date: string | null | undefined },
   printedNowKg: number | undefined,
   reads: CardWeightsReads = REAL_READS,
-): Promise<{ kg: number; afterDeload: boolean }> {
+): Promise<{ kg: number; afterDeload: boolean; resumeKg?: number }> {
   if (!last.date || !ctx.profileId) return { kg: last.kg, afterDeload: false }
   const then = planDaysForDate(last.date, ctx.today, ctx.liveWeekPlan, ctx.mesocycle ?? undefined, ctx.planCreatedAt ?? undefined)
   const thenWeek = then?.week != null ? ctx.mesocycle?.find(w => w.week_number === then.week) : undefined
   if (!thenWeek?.is_deload) return { kg: last.kg, afterDeload: false }
   const before = await lastLoadingBeforeReader(ctx, reads)(ex, last.date).catch(() => undefined)
-  return { kg: deloadHoldAnchorKg(last.kg, before, printedNowKg ?? last.kg, getExerciseEntry(ex.name)), afterDeload: true }
+  // THE CARD'S RESUME FOR THIS SLOT'S RANGE (F4): a 5-rep weight is never printed in a 10-12 slot; the anchor caps it.
+  const resumeKg = resumeAfterDeloadFor(ex.name, before, repRange(ex.reps) ?? undefined) ?? undefined
+  return { kg: deloadHoldAnchorKg(last.kg, before, printedNowKg ?? last.kg, getExerciseEntry(ex.name)), afterDeload: true, ...(resumeKg != null ? { resumeKg } : {}) }
 }
 
 /**

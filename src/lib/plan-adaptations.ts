@@ -30,8 +30,7 @@ import {
   type DayGuard, type PlanCalendar, type PlanDayOnDate, type PlanDayRef,
   buildOwedGuard,
 } from './plan-guard'
-import { addDays, daysBetween } from './session-move'
-import { getLocalDateString } from './dev-clock'
+import { addDays } from './session-move'
 import { constraintProfile, NO_ACTIVE_ADAPTATIONS, type EffectiveConstraints } from './effective-constraints'
 import { travelProfile } from './kit-list'
 
@@ -266,7 +265,7 @@ async function substituteSlots(
 
   touchedSlots.sort(comparePlanDays)
   changes.sort(comparePlanDays)
-  return { mesocycle: holdLatePregnancyWeeks(weeks, profile, hold), touchedSlots, droppedPatterns, changes }
+  return { mesocycle: holdLatePregnancyWeeks(weeks, profile, hold, context.isProtected), touchedSlots, droppedPatterns, changes }
 }
 
 export interface SubstituteForInjuryParams {
@@ -685,16 +684,12 @@ export async function rebuildAgainstProfile(
   // A RUNNING GOAL STARTS ITS LADDER WHERE IT JOINED THE PLAN (running.ts), never mid-ladder.
   const fromWeek = weekNumbers && weekNumbers.length > 0 ? Math.min(...weekNumbers) : 1
   const runningStart = runningStartWeek(mesocycle, fromWeek)
-  // HER WEEKS ON THE PLAN'S OWN DATES (the lead's ruling K4, 11 Dec 2026). Generation dates its weeks from today (week 1
-  // = today), but a rebuild keeps the plan's place, so its week 1 is the day the plan began. Every pregnancy rule
-  // generation applies (the from-28-weeks swaps per block, the weight hold, the lower effort) reads her due date against
-  // those dates, so the profile it generates against carries the due date moved by the same days: every week is then
-  // judged on its real date, the one test (lateExerciseSwapsApply) the keep pass and the swap advice read too.
-  const planStart = context.calendar.planCreatedAt && !Number.isNaN(new Date(context.calendar.planCreatedAt).getTime()) ? getLocalDateString(new Date(context.calendar.planCreatedAt)) : null
-  const dueShift = planStart ? daysBetween(planStart, context.calendar.today) : 0
+  // HER WEEKS ON THE PLAN'S OWN DATES (the lead's ruling K4, 11 Dec 2026; one date function since the third review, F5).
+  // A rebuild keeps the plan's place, so generation is given the plan's start and dates week `n` from it
+  // (planWeekStartDate), as every edit does: the from-28-weeks swaps per block, the weight hold and the lower effort are
+  // each judged on the week's real date.
   const generate = (againstProfile: UserProfile): MesocycleWeek[] => {
-    const due = againstProfile.due_date
-    const against: UserProfile = { ...againstProfile, running_start_week: runningStart, ...(due && dueShift !== 0 && /^\d{4}-\d{2}-\d{2}$/.test(due) ? { due_date: addDays(due, dueShift) } : {}) }
+    const against: UserProfile = { ...againstProfile, running_start_week: runningStart }
     // Both generate* calls are synchronous, so the seeded window never spans an
     // await and cannot leak into unrelated generation happening elsewhere.
     if (seedKey) setRandomSource(seededRngFromKey(seedKey))
@@ -704,7 +699,7 @@ export async function rebuildAgainstProfile(
       // M40): block rotation and weekly accessory rotation pick from their own
       // pool, which was built with no exclusions, so every rebuild let a banned
       // exercise back in from block 2. First generation (App) already passed them.
-      return generateMesocycle(against, plan.plan, exclusions)
+      return generateMesocycle(against, plan.plan, exclusions, undefined, context.calendar.planCreatedAt)
     } finally {
       if (seedKey) resetRandomSource()
     }
@@ -765,7 +760,7 @@ export async function rebuildAgainstProfile(
     }
     const spliced = keepDays(original, restoreDisplacedSessions(original, identity, mayChange), mayChange)
     return stops(await carryHerChoices(original, spliced, weekProfile, exclusions, mayChange, calibrates(mesocycle), context.loadCarries === true, hold))
-  })), clone, hold)
+  })), clone, hold, (weekNumber, day) => context.isProtected(weekNumber, day) || beforeStart(weekNumber, day))
 }
 
 /**
