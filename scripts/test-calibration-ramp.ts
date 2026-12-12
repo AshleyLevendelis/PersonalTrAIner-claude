@@ -19,6 +19,7 @@ import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
 import { planCalibrationAnchors, testingWeekEvidence, priceLaterBlocksFromMax } from '../src/lib/calibration-anchor'
 import { withRampStoodDown } from '../src/lib/todays-card-weights'
 import { scorePlan } from '../src/lib/quality-score'
+import { settleWeek } from '../src/lib/settle-week'
 import { formatRampSets } from '../src/lib/session-derive'
 import { sessionRaiseCeilingKg } from '../src/lib/outgrown'
 import { progressionShape } from '../src/lib/progression-engine'
@@ -154,6 +155,15 @@ check('fixture: week 1 has loaded accessories whose estimate is over their disco
 check('no accessory is priced at the ramp lift\'s full estimate where the discount differs', accPrices.every(a => a.est === a.disc || (a.kg ?? 0) < (a.est ?? 0)), accPrices)
 check('the testing week\'s note says the main lift builds up, never that every load starts light (only where it ramps)',
   /Main lifts build up in the session/.test(week1.coach_note ?? '') && !/Loads start deliberately light/.test(week1.coach_note ?? ''), week1.coach_note)
+// M4: an edit (every edit path ends in settleWeek's warm-up rebuild) never leaves the mark with the usual build-up's sets.
+const editDay = week1.days.find(d => d.exercises.some(e => e.calibration_ramp === 'first'))!
+const settled = settleWeek(week1, editDay.day, p).week.days.find(d => d.day === editDay.day)!
+const settledRamps = settled.exercises.filter(e => e.calibration_ramp === 'first')
+check('after an edit\'s settle, every ramp slot still carries its ladder, not the usual build-up (M4)', settledRamps.length > 0 && settledRamps.every(e => scheme(e) === FIRST), settledRamps.map(scheme))
+check('...the warm-up block lists the same ladder, and its minutes count it (75 s a rung)', settledRamps.every(e => settled.warmup?.ramp_ups.some(r => r.exercise === e.name && r.sets.map(x => `${x.load_percent}x${x.reps}`).join(',') === FIRST)) && warmSecs(settled as never) === warmSecs(editDay as never), [warmSecs(settled as never), warmSecs(editDay as never)])
+const removed = { ...week1, days: week1.days.map(d => d.day !== editDay.day ? d : { ...d, exercises: d.exercises.filter((e, i) => e.calibration_ramp || i !== d.exercises.length - 1) }) }
+const afterRemove = settleWeek(removed, editDay.day, p).week.days.find(d => d.day === editDay.day)!
+check('...and after removing another exercise from that day too', afterRemove.exercises.filter(e => e.calibration_ramp === 'first').every(e => scheme(e) === FIRST))
 const starts = m.filter(w => (w.block_number ?? 1) > 1 && w.week_in_block === 1)
 check('fixture: three later block starts', starts.length === 3, starts.map(w => w.week_number))
 check('every later block start\'s main lifts carry the block ramp (two rungs)', starts.every(w => w.days.filter(d => d.exercises.some(e => e.suggested_load_kg != null && e.tier === 'tier_1_primary')).every(d => d.exercises.some(e => e.calibration_ramp === 'block' && scheme(e) === BLOCK))), starts.map(w => w.days.map(d => d.exercises.filter(e => e.calibration_ramp).map(e => e.name))))
@@ -166,6 +176,10 @@ check('unlogged, week 2 never prints a ramp lift below week 1 (it holds at the e
 const short = build({ session_duration_preference: '20-30' }, 'calibration-ramp|short')
 const shortRamps = short.m.find(w => w.isCalibrationWeek)!.days.flatMap(d => d.exercises.filter(e => e.calibration_ramp))
 check('a 20-30 minute plan still tests the main lift, with no extra rungs (its build-up is not the ladder)', shortRamps.length > 0 && shortRamps.every(e => scheme(e) !== FIRST && rampIsShort(e)), shortRamps.map(e => `${e.name} ${scheme(e)}`))
+const shortW1 = short.m.find(w => w.isCalibrationWeek)!
+const shortDay = shortW1.days.find(d => d.exercises.some(e => e.calibration_ramp))!
+const shortSettled = settleWeek(shortW1, shortDay.day, short.p).week.days.find(d => d.day === shortDay.day)!.exercises.filter(e => e.calibration_ramp)
+check('a short ramp stays short through an edit (its usual build-up IS its form; M4 never adds the ladder there)', shortSettled.length > 0 && shortSettled.every(e => rampIsShort(e)), shortSettled.map(scheme))
 const none = (label: string, over: Record<string, unknown>, extra?: (e: Exercise) => boolean) => {
   const g = build(over, `calibration-ramp|${label}`)
   const hits = loaded(g.m).filter(({ ex }) => ex.calibration_ramp && (!extra || extra(ex)))
