@@ -350,7 +350,8 @@ console.log('\n12. The pregnancy audit, 22 Nov 2026 (his "A, and build fixes 2 a
   const app = readFileSync('src/App.tsx', 'utf8').replace(/^\s*\/\/.*$/gm, '')
   check('the app mirrors the due-date pause where every screen reads the pause', /setPlanPausedSince\(profile\.id, profile\.plan_paused_since \?\? dueDatePause, !!dueDatePause\)/.test(app))
   check('...saves it as a real pause so the phone reminders stop', /savePlanPause\(id, dueDatePause\)/.test(app))
-  check('...and resuming after it takes the pregnancy tick and due date off', /const endsPregnancy = !pause && !!dueDatePause/.test(app) && /if \(endsPregnancy\) await updateProfileField\(profile\.id, pregnancyOff\)/.test(app))
+  // 12 Dec 2026 (#14): the order lives in plan-pause.ts runPlanPause (the pause first), driven by test:pause-resume.
+  check('...and resuming after it takes the pregnancy tick and due date off', /const endsPregnancy = !pause && !!dueDatePause/.test(app) && /pause, endsPregnancy, planLoaded/.test(app) && /takePregnancyOff: \(\) => updateProfileField\(id, pregnancyOff\)/.test(app) && /await opts\.takePregnancyOff\(\)/.test(readFileSync('src/lib/plan-pause.ts', 'utf8')))
   setPlanPausedSince('due-test', '2026-12-10', true)
   check('a due-date pause is known as one, for the cards', pausedForDueDateOf('due-test') === true)
   setPlanPausedSince('due-test', '2026-12-10', false)
