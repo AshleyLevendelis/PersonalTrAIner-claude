@@ -155,6 +155,8 @@ export interface WorkingSetContext {
   flaggedJoints?: readonly string[] | null
   otherInjury?: boolean
   pregnant?: boolean
+  /** From 28 weeks pregnant (lifterContextOf): the weights hold, and "Too easy" holds with them ('hold'). */
+  latePregnant?: boolean
 }
 
 /**
@@ -367,6 +369,52 @@ export function sessionEffort(working: ExerciseSetLog[]): LiftEffort | null {
   const firstSet = Math.min(...working.map(s => s.set_number))
   if (carrying.set_number === firstSet && ordered.length > 1) return null
   return effortFromRpe(carrying.rpe)
+}
+
+/**
+ * "TOO EASY" FOR A LIFTER WHO MAY NOT CATCH UP (B5, the lead's item 8; CSCS, mine): a beginner, a flagged joint, "Other",
+ * pregnancy, or a level or injuries list not known (catchUpBarred). Everywhere else that lifter moves one step a session
+ * at most (sessionRaiseCeilingKg), and the +10% find-your-weight session ("go up again while it's easy") was the one road
+ * that broke it: two or three steps in a session on a joint we were told to be careful with. A coach's answer to "too easy"
+ * from such a lifter is still "more", but a measured more: one step, a normal session, and "Too easy" again next time is
+ * another step. The answer is honoured (it always moves the weight up); only its size follows who is lifting.
+ * Null for a lifter who may catch up (the 10% search stands).
+ */
+/**
+ * WHAT "TOO EASY" DOES FOR THIS LIFT AND THIS LIFTER (the lead's review of batch 1, 2c/3a): a find-your-weight session
+ * about 10% up ('search') for someone who may catch up; one step ('step') for someone barred (catchUpBarred); and, barred,
+ * where one step is more than 8% of the weight (6 kg -> 8 kg is +33%), the small-load rule: the same weight, reps first
+ * ('reps_first'). And from 28 weeks pregnant ('hold'; the lead's second review, R5): the weights hold, so Too easy keeps
+ * the weight; the card's hold returns it there anyway, and no sentence may promise a step it will not take.
+ * One answer for the card and for every sentence that tells him what Too easy will do.
+ */
+export type TooEasyMove = 'search' | 'step' | 'reps_first' | 'hold'
+export function tooEasyMove(lastWeightKg: number, exerciseName: string, ctx: Pick<WorkingSetContext, 'experience' | 'flaggedJoints' | 'otherInjury' | 'pregnant' | 'latePregnant'>): TooEasyMove {
+  if (ctx.latePregnant) return 'hold'
+  if (!catchUpBarred(exerciseName, ctx)) return 'search'
+  const entry = getExerciseEntry(exerciseName)
+  const step = entry && isExternallyLoaded(entry) ? getLoadIncrementKg(entry, categorize(entry), lastWeightKg) : calculateIncrement(lastWeightKg)
+  return lastWeightKg > 0 && step / lastWeightKg > SMALL_LOAD_STEP_SHARE ? 'reps_first' : 'step'
+}
+
+export function tooEasyBarredStep(lastWeightKg: number, exerciseName: string, ctx: WorkingSetContext,
+  /** The top of the range that session was prescribed: reps first aims two past it. */
+  high?: number | null,
+): { weightKg: number; didProgress: boolean; findWeight: false; note: string; repsTarget?: number } | null {
+  const move = tooEasyMove(lastWeightKg, exerciseName, ctx)
+  if (move === 'search') return null
+  if (move === 'hold') return { weightKg: lastWeightKg, didProgress: false, findWeight: false, note: `Too easy last time, but from 28 weeks your weights hold, so it stays at ${lastWeightKg}kg.` }
+  const entry = getExerciseEntry(exerciseName)
+  const stepKg = entry && isExternallyLoaded(entry) ? getLoadIncrementKg(entry, categorize(entry), lastWeightKg) : calculateIncrement(lastWeightKg)
+  if (move === 'reps_first') {
+    return { weightKg: lastWeightKg, didProgress: false, findWeight: false, ...(high != null && high > 0 ? { repsTarget: high + 2 } : {}),
+      note: high != null && high > 0
+        ? `Too easy last time, but one step (${stepKg}kg) is a big jump at ${lastWeightKg}kg, so reps first: ${high + 2} on every set, then up.`
+        : `Too easy last time, but one step (${stepKg}kg) is a big jump at ${lastWeightKg}kg, so reps first: add reps on every set, then up.` }
+  }
+  const weightKg = lastWeightKg + stepKg
+  return { weightKg, didProgress: true, findWeight: false,
+    note: `Too easy last time, so up a step to ${weightKg}kg today. Still easy next time and it goes up another.` }
 }
 
 /** One search step up from a weight that was too easy: 10%, and never less than one real step. */
@@ -616,6 +664,8 @@ export async function getDoubleProgressionRecommendation(
     const found = maxWorkingWeight(sessionSets)
     const feltAfter = sessionEffort(sessionSets)
     if (feltAfter === 'easy') {
+      const barredStep = tooEasyBarredStep(found, exerciseName, ctx, prescribedRepRangeHigh)
+      if (barredStep) return { ...barredStep, lastWeightKg: found, effort: feltAfter, fellShort: false, lastDate: searchDate }
       const weightKg = findWeightStartKg(found, exerciseName)
       return { weightKg, lastWeightKg: found, didProgress: true, findWeight: true, effort: feltAfter, fellShort: false, lastDate: searchDate,
         note: `Still too easy at ${found}kg, so today starts at ${weightKg}kg. Go up again if it's still easy: your heaviest good set becomes your weight.` }
@@ -670,6 +720,8 @@ export async function getDoubleProgressionRecommendation(
 
   // TOO EASY: today finds the weight.
   if (effort === 'easy') {
+    const barredStep = tooEasyBarredStep(lastWeight, exerciseName, ctx, lastHigh)
+    if (barredStep) return { ...said, ...barredStep, lastWeightKg: lastWeight }
     const weightKg = findWeightStartKg(lastWeight, exerciseName)
     return { ...said, weightKg, lastWeightKg: lastWeight, didProgress: true, findWeight: true,
       note: `Too easy last time, so today starts at ${weightKg}kg. Go up again if it's still easy: your heaviest good set becomes your weight.` }
@@ -800,6 +852,21 @@ export function resumeAfterDeloadKg(b: NonNullable<PlanWeekContext['beforeDeload
   return Math.min(carried, done ? ceiling : achieved)
 }
 
+/**
+ * THE CARD'S RESUME AFTER A DELOAD FOR ONE LIFT (the lead's third review, F4): the step and plate of the lift, then
+ * resumeAfterDeloadKg for the range it is prescribed at. The card and a lift priced off the card (a swap, ban or rebuild
+ * from 28 weeks, liftedHoldAnchorKg) both call this, so they print one number. Null with nothing logged to read.
+ */
+export function resumeAfterDeloadFor(exerciseName: string, b: PlanWeekContext['beforeDeload'], todayRange: [number, number] | undefined, move?: MoveShape): number | null {
+  if (!b || b.sets.length === 0) return null
+  const entry = getExerciseEntry(exerciseName)
+  const loaded = !!entry && isExternallyLoaded(entry)
+  const plate = (kg: number) => (loaded ? roundToPlate(kg, loadingMode(entry!)) : kg)
+  const achieved = Math.max(...b.sets.map(x => x.kg))
+  const step = loaded ? getLoadIncrementKg(entry!, categorize(entry!), achieved) : calculateIncrement(achieved)
+  return resumeAfterDeloadKg(b, todayRange, step, plate, move ?? { lowerBodyCompound: progressionShape(exerciseName, {}).lowerBodyCompound, noCatchUp: true })
+}
+
 export interface CardLoad {
   weightKg: number
   note: string
@@ -838,7 +905,7 @@ export function cardLoadFor(rec: DoubleProgressionRecommendation, plan: PlanWeek
     const base = achieved ?? plate(last / DELOAD_LOAD_FRACTION)
     const step = loaded ? getLoadIncrementKg(entry!, categorize(entry!), base) : calculateIncrement(base)
     const move = plan.move ?? { lowerBodyCompound: progressionShape(exerciseName, {}).lowerBodyCompound, noCatchUp: true }
-    const resumed = b ? resumeAfterDeloadKg(b, plan.todayRange, step, plate, move) : null
+    const resumed = resumeAfterDeloadFor(exerciseName, b, plan.todayRange, move)
     if (resumed == null) {
       // Nothing logged before the deload to read: the old estimate from the deload's own weight.
       const weightKg = Math.min(plan.printedKg, base + step)
@@ -871,7 +938,10 @@ export function cardLoadFor(rec: DoubleProgressionRecommendation, plan: PlanWeek
 
   // Did the last session keep up with the plan? Only then may the plan's own next number raise today's.
   const keptUp = plan.printedThenKg != null && last >= plan.printedThenKg && !rec.fellShort && rec.effort !== 'hard'
-  if (keptUp && plan.printedKg > rec.weightKg) {
+  // REPS FIRST WINS (the lead's second review, R5b): where one step is a big jump at this weight, Too easy keeps the weight
+  // and aims the reps past the top (tooEasyBarredStep). The plan's next number one step up is exactly that jump, so it
+  // never replaces a reps-first answer: the weight held and the reps target carry through, as the line promises.
+  if (keptUp && plan.printedKg > rec.weightKg && rec.repsTarget == null) {
     // A too-easy session is a find-your-weight day: it starts at the plan's number when that is already higher, and
     // still says why (it had read "done as planned" over a search the card was running).
     if (rec.findWeight) return { weightKg: plan.printedKg, note: rec.note.replace(`starts at ${rec.weightKg}kg`, `starts at ${plan.printedKg}kg`), didProgress: true, findWeight: true }

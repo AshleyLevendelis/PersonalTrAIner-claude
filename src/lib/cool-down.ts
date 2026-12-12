@@ -14,6 +14,7 @@
 import { INJURED_JOINTS, getExerciseEntry, type MovementPattern } from './exercise-db'
 import { workIntensity } from './warmup'
 import { isPregnant } from './health-conditions'
+import { partitionInjuries } from './onboarding-slots'
 import { estimateDaySeconds, getSessionMaximumSeconds } from './session-duration'
 import type { SessionDuration, WorkoutDay } from './types'
 
@@ -40,7 +41,10 @@ const STRETCHES: Stretch[] = [
   { area: 'quads', name: 'Standing Quad Stretch', prescription: '30-45s each leg, hold a wall', seconds: 75, joints: ['knee'] },
   { area: 'hamstrings', name: 'Seated Hamstring Stretch', prescription: '30-45s each leg, back long', seconds: 75, joints: ['lower_back_axial'],
     pregnant: { name: 'Standing Hamstring Stretch', prescription: '30s each leg, heel on a low step, back long' } },
-  { area: 'glutes', name: 'Seated Figure-4 Stretch', prescription: '30-45s each side', seconds: 75, joints: ['hip'] },
+  // PREGNANT: ON A BENCH OR CHAIR (B5, the lead's list; CSCS, mine): the floor version means getting down and up, which the
+  // other pregnant versions avoid; seated tall on a bench the same stretch needs neither.
+  { area: 'glutes', name: 'Seated Figure-4 Stretch', prescription: '30-45s each side', seconds: 75, joints: ['hip'],
+    pregnant: { name: 'Figure-4 Stretch on a Bench', prescription: '30s each side, sit tall on a bench or chair' } },
   // THE HIP AS WELL AS THE KNEE (the lead's review, 11 Dec 2026): the hip flexor stretch takes the front of the hip to
   // its end range, so "Hips & pelvis" on the injuries list leaves it out too.
   { area: 'hip_flexors', name: 'Half-Kneeling Hip Flexor Stretch', prescription: '30-45s each side, squeeze the back glute', seconds: 75, joints: ['knee', 'hip'],
@@ -90,6 +94,7 @@ function dayRunsHot(day: WorkoutDay): boolean {
  * standing one (getting down and up gets harder as the bump grows, and nothing here is ever done lying flat).
  */
 const PREGNANT_TENSION = ', to a mild stretch only'
+// (Also held to for an injury the app cannot place: see coolDownFor.)
 
 export function coolDownFor(
   day: WorkoutDay | null | undefined,
@@ -115,9 +120,15 @@ export function coolDownFor(
   // Easy movement alone (a hard day that worked nothing it has a stretch for) is three minutes, the cool-down's floor.
   const walk = stretches.length === 0 ? { ...EASY_MOVEMENT, prescription: '3 min, until your breathing settles', seconds: 180 } : EASY_MOVEMENT
   const pregnant = isPregnant(profile)
+  // AN INJURY THE APP CANNOT PLACE ("Other", in his own words), OR AN INJURIES LIST NOT READ (B5, the lead's list; CSCS,
+  // mine): no stretch can be left out for a joint nobody named, and none is (his "Other" keeps every exercise, so it keeps
+  // every stretch). What changes is how far: the same mild stretch the pregnant version holds to, never the end range,
+  // where an unknown sore spot is likeliest to be pulled. Not known is not "none".
+  const unplaced = !Array.isArray(profile.injuries) || partitionInjuries([...profile.injuries]).unrecognised.length > 0
+  const mild = pregnant || unplaced
   const items: CoolDownItem[] = [...(hot ? [walk] : []), ...stretches.map(s => {
     const v = pregnant && s.pregnant ? s.pregnant : s
-    return { name: v.name, prescription: pregnant ? `${v.prescription}${PREGNANT_TENSION}` : v.prescription, seconds: s.seconds }
+    return { name: v.name, prescription: mild ? `${v.prescription}${PREGNANT_TENSION}` : v.prescription, seconds: s.seconds }
   })]
   const totalSeconds = items.reduce((n, i) => n + i.seconds, 0)
   // THE FIRST THING A TIGHT DAY DROPS: offered only inside the session's own maximum.

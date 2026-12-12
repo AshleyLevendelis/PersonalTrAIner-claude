@@ -183,6 +183,19 @@ check('4j. while pregnant: the standing version of a kneeling or floor stretch, 
   !!preg && preg.items.filter(i => !/walk or bike/i.test(i.name)).length > 0
   && preg.items.filter(i => !/walk or bike/i.test(i.name)).every(i => /mild stretch only/.test(i.prescription) && !/Kneeling|Seated Hamstring/.test(i.name))
   && preg.items.some(i => /Standing Hip Flexor/.test(i.name)), preg?.items)
+// B5 (the lead's list): the Figure-4 has a pregnant version (a bench, not the floor), and an injury the app cannot place
+// ("Other") or an injuries list not read holds every stretch to a mild one, leaving none out.
+check('4j2. while pregnant the Figure-4 is on a bench, never the floor version (the case binds: the day offers it)',
+  !!healthy?.items.some(i => i.name === 'Seated Figure-4 Stretch') && !!preg?.items.some(i => i.name === 'Figure-4 Stretch on a Bench') && !preg?.items.some(i => i.name === 'Seated Figure-4 Stretch'),
+  { healthy: healthy?.items.map(i => i.name), preg: preg?.items.map(i => i.name) })
+const other = coolDownFor(legDay, { ...base({}), session_duration_preference: '90+', injuries: ['my left hip clicks on stairs'] })
+const notRead = coolDownFor(legDay, { ...base({}), session_duration_preference: '90+', injuries: null })
+const stretchesOf = (c: typeof other) => (c?.items ?? []).filter(i => !/walk or bike/i.test(i.name))
+check('4j3. "Other": the same stretches as without it, every one to a mild stretch only (and without it, none is)',
+  stretchesOf(other).length > 0 && stretchesOf(other).map(i => i.name).join() === stretchesOf(healthy).map(i => i.name).join()
+  && stretchesOf(other).every(i => /mild stretch only/.test(i.prescription)) && !stretchesOf(healthy).some(i => /mild stretch only/.test(i.prescription)),
+  { other: other?.items, healthy: healthy?.items })
+check('4j4. an injuries list not read is not "none": mild too', stretchesOf(notRead).length > 0 && stretchesOf(notRead).every(i => /mild stretch only/.test(i.prescription)), notRead?.items)
 check('4g. no cool-down on a rest day', coolDownFor({ day: 'Sunday', focus: 'Rest', exercises: [] } as never, base({})) === null)
 
 console.log('\n[5] Heart-rate zones, opt-in (item 11)')
@@ -196,7 +209,7 @@ check('5d. an observed peak near or above the estimate is used', peak.maxBpm ===
 check('5e. a low peak (he has never gone hard) is not', zoneBasis({ on: true, age: 36, healthConditions: [], sessionPeaksBpm: [150], today })!.maxFrom === 'age')
 const mornings = (n: number) => Array.from({ length: n }, (_, i) => ({ date: `2026-12-${String(10 - i).padStart(2, '0')}`, bpm: 55 + i }))
 const reserve = zoneBasis({ on: true, age: 36, healthConditions: [], resting: mornings(3), today })!
-check('5f. three mornings of resting heart rate: zones on the reserve (Karvonen)', reserve.restingBpm === 56 && zoneRange(2, reserve).low === Math.round(56 + 0.6 * (reserve.maxBpm - 56)))
+check('5f. three mornings of resting heart rate: zones on the reserve (Karvonen)', reserve.restingBpm === 56 && zoneRange(2, reserve).low === Math.ceil(56 + 0.6 * (reserve.maxBpm - 56) - 1e-9))
 check('5g. two mornings: a share of the maximum', zoneBasis({ on: true, age: 36, healthConditions: [], resting: mornings(2), today })!.restingBpm === null)
 check('5h. a health condition or pregnancy: no zones at all (effort words, his 14 Nov ruling)', zoneBasis({ on: true, age: 36, healthConditions: ['pregnancy'], today }) === null && zoneBasis({ on: true, age: 36, healthConditions: ['high_blood_pressure'], today }) === null)
 check('5h2. conditions NOT KNOWN (a failed or missing profile read): no zones, never read as "none" (H1, fails safe)',
@@ -214,6 +227,52 @@ check('5h2. conditions NOT KNOWN (a failed or missing profile read): no zones, n
   check('5h5. no screen counts the conditions list itself (a missing list read as none)', raw.length === 0, raw)
   const readers = ['src/components/exercise/TodayPanel.tsx', 'src/components/Dashboard.tsx', 'src/components/exercise/OwnWorkoutDay.tsx', 'src/components/ChatAssistant.tsx', 'src/components/profile/HeartZonesSection.tsx', 'src/components/ProfileScreen.tsx']
   check('5h6. each zone reader asks zonesBarred', readers.every(f => /zonesBarred\(profile\??\.health_conditions\)/.test(code(f))), readers.filter(f => !/zonesBarred\(profile\??\.health_conditions\)/.test(code(f))))
+  // ONE ZONE DEFINITION FOR EVERY READER (B5, the lead's list): the card's ranges (zoneRange) and the summary's, live
+  // number's and coach's zone (heart-series.ts zoneOf) agree beat for beat, on a share of the maximum and on the reserve;
+  // and no screen or rule works a zone out its own way (no estimate of its own, no scale stretched by a reading).
+  const { zoneOf } = await import('../src/lib/heart-series')
+  const agree = (b: { maxBpm: number; restingBpm: number | null }) => ([2, 3, 4] as const).every(z => {
+    const r = zoneRange(z, b as never)
+    return zoneOf(r.low, b) === z && zoneOf(r.low - 1, b) === z - 1 && zoneOf(r.high, b) === z && zoneOf(r.high + 1, b) === z + 1
+  })
+  check('5h7. the card\'s range for each zone is the zone every other reader says, on a share of the maximum and on the reserve',
+    agree({ maxBpm: 187, restingBpm: null }) && agree({ maxBpm: 187, restingBpm: 58 }) && agree({ maxBpm: 201, restingBpm: 44 }))
+  const zoneCode = [...walk('src/components'), ...walk('src/lib'), ...walk('src/hooks')].filter(f => !/heart-series\.ts$|heart-zones\.ts$/.test(f))
+  const ownMath = zoneCode.filter(f => /estimatedMaxHeartRate\(|Math\.max\(\s*estimatedMax|zoneOf\([^,]+,\s*(?:Math\.|\d|estimatedMax)/.test(code(f)))
+  check('5h8. no other file works a zone out its own way (its own estimate, a stretched scale, a bare maximum)', ownMath.length === 0, ownMath)
+  const scaleReaders = ['src/components/RecordActivityCard.tsx', 'src/components/WatchWorkoutsCard.tsx', 'src/components/exercise/WatchLink.tsx', 'src/components/ChatAssistant.tsx', 'src/components/exercise/CardioZoneLine.tsx', 'src/components/profile/HeartZonesSection.tsx']
+  check('5h9. every zone reader takes its scale from the one source (useZoneBasis)', scaleReaders.every(f => /useZoneBasis(?:Read)?\(/.test(code(f))), scaleReaders.filter(f => !/useZoneBasis(?:Read)?\(/.test(code(f))))
+  const javaZones = code('android/wear/src/main/java/uk/co/personaltrainerapp/wear/Zones.java')
+  check('5h10. the watch reads the same scale: the reserve when the phone sends a resting rate, never stretched by a reading',
+    /rest \+ FROM\[i\] \* \(estimatedMax - rest\)/.test(javaZones) && !/Math\.max\(estimatedMax, bpm\)/.test(javaZones)
+    && /restingBpm/.test(code('src/lib/watch-session.ts')) && /restingBpm: zoneScale\?\.restingBpm/.test(code('src/components/exercise/WatchLink.tsx')))
+  // NEVER A SCALE THE PHONE HAS NOT READ (the lead's review of batch 1, 1b): mid-read or a failed read with nothing in
+  // memory leaves the field out (the watch keeps its last good one); off or a condition sends 0 on purpose; with no
+  // signal the in-memory profile's age estimate stands in, from the birthday; the coach's hello and the recorded
+  // workout's effort wait for the read, so one session never stores a different effort by network timing.
+  const { watchTodayPayload } = await import('../src/lib/watch-session')
+  const pay = (estimatedMax: number | null | undefined) => JSON.parse(watchTodayPayload({ date: '2026-12-12', title: 'Legs', estimatedMax, restingBpm: 55, rows: [], cardio: { name: 'Easy jog', minutes: 20 } as never })!) as Record<string, unknown>
+  check('5h11. the watch payload leaves the scale out when the phone has not read it, sends 0 for no zones, and the number when read',
+    !('estimatedMax' in pay(undefined)) && !('restingBpm' in pay(undefined)) && pay(null).estimatedMax === 0 && !('restingBpm' in pay(null)) && pay(183).estimatedMax === 183 && pay(183).restingBpm === 55,
+    { undef: pay(undefined), nul: pay(null), num: pay(183) })
+  const { fallbackZoneBasis } = await import('../src/hooks/useZoneBasis')
+  const fb = fallbackZoneBasis({ age: 30, date_of_birth: '1976-06-01', health_conditions: [] }, '2026-12-12')
+  check('5h12. no signal: the in-memory profile\'s estimate, its age from the birthday (50, not the stale 30), never a condition read as none',
+    fb?.maxBpm === Math.round(208 - 0.7 * 50) && fallbackZoneBasis({ age: 30, health_conditions: null }, '2026-12-12') === null
+    && fallbackZoneBasis({ age: 30, health_conditions: ['pregnancy'] }, '2026-12-12') === null && fallbackZoneBasis(null, '2026-12-12') === undefined, fb)
+  const link = code('src/components/exercise/WatchLink.tsx'), chat = code('src/components/ChatAssistant.tsx'), rec = code('src/components/RecordActivityCard.tsx'), hookSrc = code('src/hooks/useZoneBasis.ts')
+  check('5h13. the watch link sends nothing for a scale still reading or failed with nothing in memory',
+    /state === 'reading' \|\| zoneRead\.state === 'failed' \? undefined/.test(link) && /estimatedMax: zoneScale === undefined \? undefined/.test(link) && /zoneFallback=\{profile\}/.test(code('src/components/exercise/TodayPanel.tsx')))
+  check('5h14. a failed read falls back to the in-memory profile, else NOT KNOWN (never a null that reads as "no zones" to the watch)',
+    /fallbackZoneBasis\(fallbackRef\.current, date\)/.test(hookSrc) && /state: 'failed'/.test(hookSrc) && /return undefined/.test(hookSrc) && /currentAge\(p\.date_of_birth, p\.age, date\)/.test(hookSrc))
+  check('5h15. the coach\'s hello waits for the scale, and the recorded workout\'s effort is offered only once it is read',
+    /heartLoaded \|\| zonesReading\) return/.test(chat) && /useZoneBasisRead\(profile\.id, activeSession\.date, [^)]*\), profile\)/.test(chat)
+    && /zoneBasisRead === undefined \?/.test(rec) && /zoneFallback=\{profile\}/.test(code('src/components/exercise/OwnWorkoutDay.tsx')))
+  check('5h17. the read is asked again when the in-memory profile arrives or the phone comes back online',
+    /\}, \[on, profileId, date, hasFallback, online\]\)/.test(hookSrc) && /addEventListener\?\.\('online', on\)/.test(hookSrc))
+  const store = code('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayStore.java')
+  check('5h16. the watch keeps its last good scale when a payload leaves it out (a sent 0 stands)',
+    /putString\("json", keepZoneScale\(prefs\(c\)\.getString\("json", null\), json\)\)/.test(store) && /if \(now\.has\("estimatedMax"\) \|\| before == null\) return json;/.test(store))
 }
 check('5h3. an unknown code is still a condition (no zones)', zoneBasis({ on: true, age: 36, healthConditions: ['something_new'], today }) === null)
 check('5l. a peak more than 15 above the age estimate (183) is an artefact: 203 alone leaves the estimate, beside a 190 the 190 is used',
@@ -229,7 +288,10 @@ check('5m. no age: a peak counts only when two sessions reached it, and never ab
   const card = strip('src/components/exercise/CardioZoneLine.tsx'), prof = strip('src/components/profile/HeartZonesSection.tsx'), hook = strip('src/hooks/useZoneBasis.ts')
   check('5n. ONE zone source (S3): the cardio card and Profile both read useZoneBasis(, and neither calls zoneBasis( itself',
     /useZoneBasis\(/.test(card) && /useZoneBasis\(/.test(prof) && !/\bzoneBasis\(/.test(card) && !/\bzoneBasis\(/.test(prof) && /\bzoneBasis\(/.test(hook))
-  check('5o. the reader fails safe: a profile read error or no row is no basis', /prof\.error\s*\|\|\s*!prof\.data\)\s*return null/.test(hook))
+  // Re-anchored 12 Dec 2026 (the lead's review 1b): a failed read is NOT KNOWN (undefined), which the hook turns into the
+  // in-memory profile's estimate or, with nothing in memory, 'failed': a drawer still draws no zones (basis null).
+  check('5o. the reader fails safe: a profile read error or no row is NOT KNOWN, drawn as no basis', /prof\.error\s*\|\|\s*!prof\.data\)\s*return undefined/.test(hook)
+    && /b === undefined \? \{ basis: null, state: 'failed' \}/.test(hook) && /r\.state === 'reading' \? undefined : r\.basis/.test(hook))
 }
 check('5i. no age and no peak: nothing', zoneBasis({ on: true, age: null, healthConditions: [], today }) === null)
 const line = cardioZoneLine('easy', byAge)

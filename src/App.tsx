@@ -3020,6 +3020,7 @@ function App() {
     // changed, and puts the plan back when the write fails.
     setWriteError(await swapOnScreen({
       profile, mesocycle, weekNumber, dayName, exIndex, newExercise, scope,
+      planCreatedAt: mesocycleCreatedAt ?? profile.created_at,
       show: setMesocycle,
     }))
   }

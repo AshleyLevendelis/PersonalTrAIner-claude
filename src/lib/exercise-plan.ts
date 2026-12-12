@@ -4,6 +4,8 @@ import type {
   FatigueCost, MesocycleMovementPattern, EquipmentAccess, TrainingStyle,
   ConstraintTrace, ConstraintTraceEntry, PlanResult, TrainingExperience,
 } from './types'
+import { mainLiftForBlock, variationNote } from './main-lift-variation'
+import { withinHardDayBudget } from './hard-days'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { EXERCISE_DATABASE, INJURED_JOINTS, getMovementFamily, isGenuineDuplicate, getVolumeRole, muscleGroupsOf, meetsCapabilityRequirement, getExerciseId, contraindicatedJoints, isContraindicatedFor, isIndicatedFor, isRehabOnly, warmupSuitsDay, dayLiftPatterns, isPulseRaiser, isBandEquipped, isBallisticMovement, jointListDisplay, NEAREST_PATTERN_FALLBACK, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MovementPattern, type AngleVector, type VolumeRole, type MuscleGroup, getExerciseEntry } from './exercise-db'
 import {
@@ -18,6 +20,8 @@ import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
   shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase,
 } from './periodization'
+import { rebuildLoadForExercise, holdLatePregnancyWeek, planWeekIsLate } from './late-pregnancy-hold'
+import { snapPlanStart, planWeekStartDate } from './plan-week'
 import { hasHealthCondition, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
 import { pregnancyExclusion, pregnancyWarning } from './pregnancy-rules'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
@@ -1004,6 +1008,9 @@ export const POOL_WIDE_IMPLEMENT_TIERS = new Set<EquipmentAccess>(['full_gym', '
 // ---------------------------------------------------------------------------
 // Context-aware required patterns (adjusted for infeasible scenarios)
 // ---------------------------------------------------------------------------
+
+/** Days a week a fighter on a muscle or fat-loss goal carries (B5; CSCS, mine: see the day loop). Read by the scorer too. */
+export const COMBAT_CARRY_DAYS = 2
 
 function getFeaibleRequiredPatterns(
   styleConfig: StyleConfig,
@@ -4491,22 +4498,7 @@ function coherenceGroup(entry: ExerciseEntry): string | null {
  * being clamped down is not a candidate for a strength-phase ramp, and a
  * ramped load has never also been a floored one.
  */
-function rebuildLoadForExercise(ex: Exercise, entry: ExerciseEntry, targetKg: number): void {
-  const mode = loadingMode(entry)
-  const rounded = roundToPlate(targetKg, mode)
-  // Shared with prescribeLoad's own label logic (load-prescription.ts) so a
-  // coherence-clamped Suitcase Carry or Overhead Carry still reads "(single
-  // side)" instead of silently losing that qualifier — this used to
-  // re-derive its own isDumbbell-only check, which is exactly the
-  // single-implement-unilateral gap that produced the "per hand" bug on a
-  // one-sided carry in the first place.
-  const display = formatLoad(rounded, labelModeForEntry(entry))
-  ex.suggested_load_kg = rounded
-  ex.suggested_load = display
-  if (ex.per_set_load && ex.per_set_load.length > 0) {
-    ex.per_set_load = ex.per_set_load.map(s => ({ ...s, load_kg: rounded, display }))
-  }
-}
+// rebuildLoadForExercise moved to late-pregnancy-hold.ts (12 Dec 2026), unchanged: the hold pass there needs it too.
 
 /**
  * Barbell/EZ-bar isolation work (Barbell Curls, Skull Crushers) has a much
@@ -7062,15 +7054,29 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   const planHasPowerBlock = phaseSequenceFor(profile).includes('power')
   const resolvedTracks = goalTracksFor(availableDays.map((_, index) => fullBodyTrackName(getViableTrack(split[index], pool), planHasPowerBlock)), profile.fitness_goal, pool)
 
+  // A FIGHTER'S CARRIES, TWO DAYS A WEEK ON A MUSCLE OR FAT-LOSS GOAL (B5, the lead's open question of 11 Dec 2026;
+  // CSCS, mine): the combat style asks for a loaded carry on every day, so a four-day week carried four times. A carry is
+  // worth it for a fighter (grip, a stiff trunk under load, the clinch), and the sport already taxes grip hard; a coach
+  // programs it once or twice a week. Past two days it takes a place the goal needs (chest, back, legs for muscle;
+  // more work for fat loss). A conditioning or functional goal keeps the style's carry every day. Counted in day order.
+  // The goal as the policy reads it (getGoalPolicy above: none set is hypertrophy), never the raw field (the lead's review 3d).
+  const carryGoal = profile.fitness_goal || 'hypertrophy'
+  const carryCap = trainingStyle === 'combat' && (carryGoal === 'hypertrophy' || carryGoal === 'fat_loss') ? COMBAT_CARRY_DAYS : Infinity
+  // A day whose own track requires a carry (a fat-loss week's one "Squat & Carry") spends one of the two first.
+  const carriesByTrack = (focus: TrackFocus) => !!TRACKS[focus]?.slots.some(sl => sl.required && sl.patterns.includes('carry'))
+  const styleCarryAllowance = carryCap - resolvedTracks.filter(carriesByTrack).length
+  let styleCarryDays = 0
   const days: WorkoutDay[] = availableDays.map((day, index) => {
     const trackFocus = resolvedTracks[index]
     const track = trackFocus === 'Squat & Legs' ? squatAndLegsFor(resolvedTracks) : TRACKS[trackFocus]
+    const dayRequiredPatterns = !carriesByTrack(trackFocus) && styleCarryDays >= styleCarryAllowance ? feasiblePatterns.filter(p => p !== 'carry') : feasiblePatterns
     const legDaysElsewhere = resolvedTracks.filter((focus, i) => i !== index && isLegTrack(focus)).length
     const laterFixed = resolvedTracks.slice(index + 1).map(focus => fixedLowerMainPattern(TRACKS[focus]))
     const lowerMainsLater = { squat: laterFixed.filter(p => p === 'knee_dominant').length, hinge: laterFixed.filter(p => p === 'hip_hinge').length }
 
-    const { primer, rehab, main, requiredNames, selectionNotes } = selectExercisesForTrack(track, pool, counts, weeklyUsed, styleConfig, trace, policy, feasiblePatterns, weeklyAppearanceCount, profile.training_experience || 'novice', profile.session_duration_preference, getFlaggedJoints(profile.injuries ?? []), (equipmentTierFor(profile) || 'full_gym'), trainingStyle, legDaysElsewhere >= 2, lowerMainsLater, needsBeginnerSafeguards(profile) ? OLDER_BEGINNER_FOUNDATIONS : undefined)
+    const { primer, rehab, main, requiredNames, selectionNotes } = selectExercisesForTrack(track, pool, counts, weeklyUsed, styleConfig, trace, policy, dayRequiredPatterns, weeklyAppearanceCount, profile.training_experience || 'novice', profile.session_duration_preference, getFlaggedJoints(profile.injuries ?? []), (equipmentTierFor(profile) || 'full_gym'), trainingStyle, legDaysElsewhere >= 2, lowerMainsLater, needsBeginnerSafeguards(profile) ? OLDER_BEGINNER_FOUNDATIONS : undefined)
     for (const name of requiredNames) weeklyRequiredNames.add(name)
+    if (!carriesByTrack(trackFocus) && main.some(e => e.movement_pattern === 'carry')) styleCarryDays++
 
     // Build exercise list with sets/reps from style config
     const daySlots: { entry: ExerciseEntry; sets: number; reps: string; rest: string; restSeconds: number }[] = []
@@ -8988,6 +8994,11 @@ export function generateMesocycle(
    * relied on by every existing caller) having to change to carry it.
    */
   trimLog?: ConstraintTraceEntry[],
+  /**
+   * THE PLAN'S START, for a rebuild that keeps the plan's place (plan-adaptations): week `n` is then dated from it, as
+   * every edit dates it. Absent: a new plan, starting where App will stamp it (snapPlanStart of now, below).
+   */
+  planStartAt?: string | null,
 ): MesocycleWeek[] {
   // Asked once: the pool it reads does not change week to week.
   const keepPullingThisPlan = pullHeavyIsPrescribed(profile, exclusions)
@@ -8998,6 +9009,10 @@ export function generateMesocycle(
   // same as stageTimeCap's own protectedNames defaults to empty.
   const basePlanResult = baseWorkout ? undefined : generateExercisePlan(profile, exclusions)
   const baseWeek = baseWorkout ?? basePlanResult!.plan
+  // ONE DATE FOR A PLAN WEEK (the lead's third review, F5): generation and every edit read week `n` as the plan's start
+  // plus whole weeks (planWeekStartDate), from the start App stamps (snapPlanStart), never "now plus n - 1 weeks".
+  const nowIso = getAppNow(profile.id).toISOString()
+  const planStart = planStartAt ?? snapPlanStart(nowIso, baseWeek)
   const requiredNames = new Set(basePlanResult?.requiredNames ?? [])
   const goal = (profile.fitness_goal || 'hypertrophy') as FitnessGoal
   const experience = profile.training_experience || 'novice'
@@ -9208,7 +9223,7 @@ export function generateMesocycle(
     // Does this block reach 28 weeks pregnant? Read at its LAST week's date (weekCounter is the weeks before it): the
     // whole block takes the late versions, a little early rather than a little late.
     // A STAGE NOT KNOWN TAKES THE SWAPS TOO (no due date: health-conditions.ts lateExerciseSwapsApply, the testers' S2 #14).
-    const blockLate = isPregnant(profile) && lateExerciseSwapsApply(profile, getLocalDateString(new Date(getAppNow(profile.id).getTime() + (weekCounter + 3) * 7 * 86_400_000)))
+    const blockLate = isPregnant(profile) && lateExerciseSwapsApply(profile, planWeekStartDate(planStart, weekCounter + 4) ?? getLocalDateString(getAppNow(profile.id)))
     const rotatedBlockDays = baseWeek.map((day, dayIdx) => {
       // Per-day dedup: a block rotation is computed independently per
       // exercise, with no visibility into what its day-mates just resolved
@@ -9237,8 +9252,17 @@ export function generateMesocycle(
         const avoidFamilies = new Set(
           dayFamiliesByIndex.filter((f, i) => f && i !== exIdx) as string[]
         )
+        // ...EXCEPT THE VARIATION BY LEVEL (B5, his 11 Dec approval of the rulebook's Decision 2; main-lift-variation.ts):
+        // a novice's blocks 3-4 and an intermediate's or advanced lifter's blocks 2 and 4 take the main lift's close
+        // variation, where the plan's own pool allows it and the day does not already hold it.
         const rotatedPlain = baseTiers[exIdx] === 'main'
-          ? ex.name
+          ? mainLiftForBlock(ex.name, profile.training_experience, blockIndex,
+            // ...and never the same movement twice on the day (isGenuineDuplicate, the selector's and the scorer's line;
+            // B5c, 12 Dec 2026: Chin-Ups beside the day's Pull-Up Negatives is one bar pull twice, while the catalogue files
+            // Pull-Ups in another family, so only the variation could make the pair; a cable pulldown beside it is fine).
+            // Where it would, the day keeps its base lift.
+            name => pool.some(e => e.name === name) && !usedNamesThisDay.has(name) && !day.exercises.some((o, i) => i !== exIdx && o.name === name)
+              && !day.exercises.some((o, i) => { const a = findEntry(name), b = findEntry(o.name); return i !== exIdx && !!a && !!b && isGenuineDuplicate(a, b) }))
           // REHAB STAYS REHAB ACROSS BLOCKS (22 Nov 2026, the persona audit's C16): rotation keeps a slot's group, pattern
           // and tier and nothing else, so an ankle's dorsiflexion drill became a clamshell and a bad back's Dead Bug a
           // Copenhagen plank at the block change; 18.6% of sessions that held rehab in week 1 lost it later. A rehab slot
@@ -9309,6 +9333,13 @@ export function generateMesocycle(
         const rotatedEntry = findEntry(rotated)
         if (rotatedEntry) dayFamiliesByIndex[exIdx] = getMovementFamily(rotatedEntry)
         if (rotated === ex.name) return { ...ex, name: rotated }
+        // A MAIN LIFT'S VARIATION keeps the main slot's own prescription (its reps, sets and rest: the block's main-lift
+        // work), with its own identity and a line saying why; its weight is priced fresh for the new lift (its own
+        // estimate, and on the card a find-your-weight session, as any lift he has not done).
+        if (baseTiers[exIdx] === 'main') {
+          const v = findEntry(rotated)
+          return { ...ex, id: v?.id ?? getExerciseId(rotated), name: rotated, ramp_up: carryRampUp(ex.ramp_up, ex.name, rotated, v), selection_note: variationNote(rotated, ex.name) }
+        }
         // A rotation can land on an exercise with a different prescription
         // TYPE, not just a different name — same substitution_group/tier is
         // no guarantee (Farmer Squat Hold, a time-based hold, shares the
@@ -9893,7 +9924,7 @@ export function generateMesocycle(
           // THE PLAN'S WEEK, not the block's (21 Nov 2026): `w` is the week inside the block (1-4), so every block's week
           // 1 was dated today and a woman 20 weeks pregnant had RPE 7-8 in weeks 13-15 of the plan, 32-35 weeks along.
           // weekCounter is the week of the plan, counted from today, as the date it will actually be trained.
-          const lateWeek = lateInPregnancy(profile, getLocalDateString(new Date(getAppNow(profile.id).getTime() + (weekCounter - 1) * 7 * 86_400_000)))
+          const lateWeek = planWeekIsLate(profile, planStart, weekCounter)
           const intensity = isPrimer ? ex.intensity : resolveTargetRpe(phase, experience, w, isDeload, lateWeek ? LATE_PREGNANCY_SET_RPE_CEILING : hasHealthCondition(profile) ? HEALTH_SET_RPE_CEILING : undefined)
 
           let load = null as ReturnType<typeof prescribeLoad> | null
@@ -11050,25 +11081,10 @@ export function generateMesocycle(
       // number, and one first seen after 28 weeks holds at its first. After every load pass (coherence, the frozen-load
       // rep bump, the floors), so nothing later can raise it again. Weeks before 28 record each lift's number.
       if (isPregnant(profile)) {
-        const weekLate = lateInPregnancy(profile, getLocalDateString(new Date(getAppNow(profile.id).getTime() + (weekCounter - 1) * 7 * 86_400_000)))
-        for (const d of days) for (const ex of d.exercises) {
-          const entry = findEntry(ex.name)
-          if (!entry || ex.suggested_load_kg == null || entry.mechanics_tier === 'primer') continue
-          const held = pregnancyHoldKgByLift.get(ex.name)
-          // AN EASIER WEEK IS LIGHTER THAN THE HELD WEEK BEFORE IT: the deload's weight is worked out from the block's
-          // week 3 before this hold lowered it (a held 12.5kg lat pulldown came back as a 20kg deload). Clamped to the
-          // deload fraction of the held number, never above it, and never recorded as the new hold.
-          if (isDeload) {
-            if (weekLate && held != null && ex.suggested_load_kg > held * DELOAD_LOAD_FRACTION) {
-              rebuildLoadForExercise(ex, entry, Math.max(getEquipmentFloorKg(entry), held * DELOAD_LOAD_FRACTION))
-            }
-            continue
-          }
-          if (weekLate && held != null && ex.suggested_load_kg > held) rebuildLoadForExercise(ex, entry, held)
-          // From 28 weeks the reference only ever comes DOWN: a lift that came out lighter in a later block (higher reps)
-          // holds there, rather than climbing back toward its pre-28-week number.
-          pregnancyHoldKgByLift.set(ex.name, weekLate && held != null ? Math.min(held, ex.suggested_load_kg) : ex.suggested_load_kg)
-        }
+        const weekLate = planWeekIsLate(profile, planStart, weekCounter)
+        // ONE CORE for generation and every edit road (late-pregnancy-hold.ts): an easier week is lighter than the held week
+        // before it, and from 28 weeks the reference only ever comes down.
+        holdLatePregnancyWeek(days, isDeload, weekLate, pregnancyHoldKgByLift, findEntry, isCalibrationWeek)
       }
       // THE RUNS, last of all, so no lifting pass sizes, trims or balances them (running.ts owns their minutes).
       if (runningGoalOf(profile) && !isStartingOut(profile)) {
@@ -11080,6 +11096,9 @@ export function generateMesocycle(
       if (!isStartingOut(profile)) {
         const withCardio = withCardioDays(days, profile, w, blockIndex, isDeload)
         days.splice(0, days.length, ...withCardio)
+        // THE WEEK'S HARD DAYS (hard-days.ts, B5, the rulebook's C6): at most three, never two in a row; only the hard
+        // cardio and conditioning the app added is eased, never his lifting or his sport. Last, after every session exists.
+        days.splice(0, days.length, ...withinHardDayBudget(days, profile.concurrent_activities, isDeload))
       }
       const runNote = runningWeekNote(days)
       weeks.push({
@@ -11217,6 +11236,19 @@ export function generateMesocycle(
       ? { ...ex, superset_label: undefined, rest: ex.rest === 'alternate' ? '60s' : ex.rest } : ex) }
   }
 
+  // ONE PLAN START, THE SAME EVERYWHERE (B5e, the lead's review F8). App stamps a new plan's start from its FINISHED week
+  // 1 (snapPlanStart over mesocycleData[0].days, and mesocycle-persistence reads it back the same way), which holds the
+  // cardio and run days the lifting-only base week above did not. Where the two disagree (a cardio day before the coming
+  // Monday keeps "the day you started"), the weeks are dated again from the finished week's start, so every date this
+  // plan was built on is the one App saves. Only a pregnancy reads a week's date while generating (planWeekIsLate and
+  // the block's late swaps), so only then is the plan built again; nothing else here depends on the start.
+  if (!planStartAt && isPregnant(profile)) {
+    const finished = snapPlanStart(nowIso, weeks[0]?.days)
+    if (finished !== planStart) {
+      trimLog?.splice(0)
+      return generateMesocycle(profile, baseWorkout, exclusions, trimLog, finished)
+    }
+  }
   return weeks
 }
 

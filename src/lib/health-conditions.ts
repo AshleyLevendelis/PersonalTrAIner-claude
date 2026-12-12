@@ -125,6 +125,8 @@ export const LATE_PREGNANCY_SET_RPE_CEILING = 7
 
 /** Said on a lift held at last time's weight from 28 weeks. */
 export const PREGNANCY_HOLD_NOTE = 'Same weight as last time: from 28 weeks the weights hold, and the effort stays comfortable.'
+/** The same hold after a deload, whose own weight is not "last time" (B5, item 6): the weight she lifted before it. */
+export const pregnancyHoldAfterDeloadNote = (kg: number) => `Back to the ${kg}kg you lifted before your deload: from 28 weeks the weights hold, and the effort stays comfortable.`
 
 /**
  * THE 28-WEEK EXERCISE SWAPS WHEN HER WEEK IS NOT KNOWN (the testers' report, 4 Dec 2026, S2 #14: Rotary Torso Machine,

@@ -19,8 +19,9 @@
 //     plan's session route puts a session on a day with no lifting (pending-action-executor.ts, executeCardioSession).
 //   - Each session carries its one-line reason.
 // ---------------------------------------------------------------------------
+import { HARD_DAYS_A_WEEK, hardSportDays, isHardPlanDay, isHeavyLegDay } from '@/lib/hard-days'
 import type { MesocycleWeek, UserProfile } from '@/lib/types'
-import { activityCountsAsLoad, activityDays } from '@/lib/concurrent-activity'
+import { activityCountsAsLoad } from '@/lib/concurrent-activity'
 import { cardioDaysForSport } from '@/lib/cardio-days-advice'
 import { hasHealthCondition } from '@/lib/health-conditions'
 import { equipmentTierFor } from '@/lib/kit-list'
@@ -28,16 +29,20 @@ import { CONDITIONING_BUTTONS, conditioningAddLabel } from '@/lib/sport-conditio
 
 const WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const
 export type DayKind = 'legs' | 'upper' | 'rest' | 'cardio'
-export interface WeekDayShape { day: string; kind: DayKind }
+/** `hard`: the plan's own hard-day reading of the day (hard-days.ts isHardPlanDay), never a guess from its words. */
+export interface WeekDayShape { day: string; kind: DayKind; hard?: boolean }
 
-/** The plan week as the conditioning week needs it: which days lift legs (a full-body day loads them), lift upper body,
- *  already carry cardio, or are free. */
-export function weekShapeFrom(week: Pick<MesocycleWeek, 'days'> | null | undefined): WeekDayShape[] {
+/** The plan week as the conditioning week needs it: which days lift legs, lift upper body, already carry cardio, or are
+ *  free, and WHICH ARE HARD, read through hard-days.ts (B5e, the lead's review F6: one definition with the plan; a
+ *  regex on the day's words called an upper day with Hanging Leg Raises "legs", missed a cardio day at RPE 8 and
+ *  post-lift conditioning, and counted a deload's legs). */
+export function weekShapeFrom(week: Pick<MesocycleWeek, 'days'> & { is_deload?: boolean } | null | undefined): WeekDayShape[] {
   return WEEK_DAYS.map(day => {
     const row = week?.days.find(d => d.day.toLowerCase() === day.toLowerCase())
-    if (!row || row.exercises.length === 0) return { day, kind: row?.plannedActivity ? 'cardio' : 'rest' }
-    const words = `${row.focus} ${row.exercises.map(e => e.name).join(' ')}`
-    return { day, kind: /\b(leg|legs|lower|squat|deadlift|lunge|full[- ]?body|glute|hamstring|quad)/i.test(words) ? 'legs' : 'upper' }
+    if (!row) return { day, kind: 'rest', hard: false }
+    const hard = isHardPlanDay(row, !!week?.is_deload)
+    if (row.exercises.length === 0) return { day, kind: row.plannedActivity ? 'cardio' : 'rest', hard }
+    return { day, kind: isHeavyLegDay(row) ? 'legs' : 'upper', hard }
   })
 }
 
@@ -72,7 +77,8 @@ export function conditioningWeekFor(profile: P, shape: WeekDayShape[], sportSaid
   const load = (profile.concurrent_activities ?? []).filter(activityCountsAsLoad)
   const named = (profile.concurrent_activities ?? []).find(a => a.name?.trim())
   const sport = load[0]?.name ?? named?.name ?? sportSaid ?? 'your classes'
-  const classDays = [...activityDays(load)].sort((a, b) => idx(a) - idx(b))
+  // His hard sport days: hard-days.ts's own reading (the plan's), in weekday order.
+  const classDays = [...hardSportDays(profile.concurrent_activities)].sort((a, b) => a - b).map(i => WEEK_DAYS[i] as string)
   const hardSessions = classDays.length
   const daysUnknown = classDays.length === 0
   const easyWanted = cardioDaysForSport(hardSessions)
@@ -80,7 +86,8 @@ export function conditioningWeekFor(profile: P, shape: WeekDayShape[], sportSaid
   const health = hasHealthCondition(profile)
   const kind = new Map(shape.map(s => [s.day, s.kind]))
   const isClass = (d: string) => classDays.includes(d)
-  const hardDay = (d: string) => isClass(d) || kind.get(d) === 'legs'
+  const hardOf = new Map(shape.map(s => [s.day, s.hard ?? s.kind === 'legs']))
+  const hardDay = (d: string) => isClass(d) || !!hardOf.get(d)
   // A free day: no lifting, no cardio already, no class; and the next day is neither a class nor heavy legs.
   const free = WEEK_DAYS.filter(d => kind.get(d) === 'rest' && !isClass(d) && !hardDay(at(idx(d) + 1)))
   // Prefer a day after upper-body lifting or a rest day (never right after a hard day when another day will do).
@@ -99,8 +106,11 @@ export function conditioningWeekFor(profile: P, shape: WeekDayShape[], sportSaid
       picked.push(d)
     })
     if (noHardBecause === null) {
-      // ONE hard session: never a third hard day in a row (the day before is a hard day and the one before that too).
-      const hd = ranked.filter(d => !picked.includes(d)).find(d => !(hardDay(at(idx(d) - 1)) && hardDay(at(idx(d) - 2))))
+      // ONE hard session, NEVER NEXT TO A HARD DAY and never a fourth hard day (B5, 12 Dec 2026, the rulebook's C6 his 11
+      // Dec approval brought in, one rule with the plan's hard-days.ts: it had only refused a third hard day in a row, so
+      // the session could sit the day after a class). The next day is already clear (`free`).
+      const hardInWeek = WEEK_DAYS.filter(hardDay).length
+      const hd = hardInWeek >= HARD_DAYS_A_WEEK ? undefined : ranked.filter(d => !picked.includes(d)).find(d => !hardDay(at(idx(d) - 1)))
       if (hd) {
         const combat = COMBAT.test(sport)
         const rounds = combat ? { rounds: 5, workSeconds: 180, restSeconds: 60 } : { rounds: 6, workSeconds: 120, restSeconds: 60 }

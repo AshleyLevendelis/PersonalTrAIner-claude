@@ -12,6 +12,7 @@
 // guard against double-execution, that's the claim's job.
 // ---------------------------------------------------------------------------
 
+import { plansWithinHardDayBudget } from './hard-days'
 import { didNotSave, DAY_MOVE } from './coach-voice'
 import { adjustDayVolumeAdvised, describeVolumeChange, isVolumeAdjustable, type VolumeDirection } from './volume-adjust'
 import { rebuildFromCurrentWeek, rebuiltLine, rebuildKeepsLifts, rebuildLoadCarries } from './plan-invalidation'
@@ -103,6 +104,8 @@ export async function executeExerciseSwap(
   /** The hard stops, checked again at confirm (advise-then-allow fix 17): the profile carrying his injuries and any
    *  ease-off, and his never-again list. The card checked them; they may have changed while it sat. */
   stops?: { profile: UserProfile; exclusions: string[]; latestDate: string },
+  /** The plan's start as every screen reads it: the late-pregnancy hold dates its weeks from it (the lead's R1). */
+  planCreatedAt?: string | null,
 ): Promise<ExerciseSwapResult> {
   const preImage = mesocycle
   // A near-copy is found by its name only once its table is loaded (it is fetched on its own, after first paint).
@@ -125,6 +128,7 @@ export async function executeExerciseSwap(
   const updatedMesocycle = await swapExerciseInMesocycle({
     mesocycle,
     profile,
+    planCreatedAt,
     currentWeekNumber: payload.weekNumber,
     dayName: payload.dayName,
     exIndex: payload.exIndex,
@@ -298,6 +302,8 @@ export async function executeExerciseAdd(
   /** The last day the addition reaches, for the from-28-weeks rules. REQUIRED (the lead's review, 28 Nov 2026): a
    *  default of today let the rules be judged too early, and a far-future default fired them at 12 weeks. */
   latestDate: string,
+  /** The plan's start as every screen reads it: the late-pregnancy hold dates the added-to week from it (the lead's R4). */
+  planCreatedAt: string | null | undefined,
 ): Promise<SessionEditExecResult> {
   const preImage = mesocycle
   const fail = (error: string): SessionEditExecResult =>
@@ -334,7 +340,8 @@ export async function executeExerciseAdd(
 
   // Priced as the screen prices it, by the one function both call (docs/plans/added-lift-price.md).
   const { priceAddedLift } = await import('./mesocycle-edit')
-  const load = await priceAddedLift(entry, profile, programming, week, mesocycle)
+  const { latePregnancyHold } = await import('./late-pregnancy-hold')
+  const load = await priceAddedLift(entry, profile, programming, week, mesocycle, latePregnancyHold(profile, mesocycle, planCreatedAt))
 
   const result = addExerciseToSession({
     mesocycle, profile,
@@ -421,7 +428,7 @@ export async function executeExerciseBan(
   // Sessions already trained keep it (M35): the same guard the screen's ban loads.
   const { loadPlanEditContext } = await import('./plan-edit-context')
   const isProtected = (await loadPlanEditContext(profile, mesocycle, planCreatedAt ?? profile.created_at)).banGuard(name)
-  const next = await banExerciseFromMesocycle({ mesocycle, profile, bannedName: name, exclusions: updated, isProtected })
+  const next = await banExerciseFromMesocycle({ mesocycle, profile, bannedName: name, exclusions: updated, isProtected, planCreatedAt: planCreatedAt ?? profile.created_at })
 
   try {
     await saveMesocycle(profile.id, next, planCreatedAt ?? profile.created_at)
@@ -1498,6 +1505,8 @@ export async function executeSessionRebuild(
   profile: UserProfile,
   mesocycle: MesocycleWeek[],
   payload: SessionRebuildPayload,
+  /** The plan's start as every screen reads it: the late-pregnancy hold dates its weeks from it (F1). */
+  planCreatedAt: string | null | undefined,
 ): Promise<AdaptationResult> {
   const preImage = mesocycle
   const landed: string[] = []
@@ -1509,6 +1518,7 @@ export async function executeSessionRebuild(
     weekNumber: payload.weekNumber,
     dayName: payload.dayName,
     exclusions: payload.exclusions,
+    planCreatedAt,
   })
   if (!result.changed) {
     return { mesocycle, preImage, receipt: { landed, failed: [{ op: 'rebuild', error: result.refusal ?? "I couldn't rebuild that one." }] } }
@@ -1619,6 +1629,9 @@ export interface CardioSessionPayload {
   scope: 'today' | 'permanent'
   /** More sessions on other free days, written with this one in one tap (the app's conditioning week, 5 Dec 2026). */
   also?: Array<Pick<CardioSessionPayload, 'dayName' | 'activity' | 'minutes' | 'targetRpe' | 'reason' | 'rounds'>>
+  /** The sessions are the APP's suggestion he said yes to (the conditioning week's "Add these to my plan"): the hard-day
+   *  budget may ease them in a later week, as it does the app's own (B5e F6). */
+  appSuggested?: boolean
 }
 
 /**
@@ -1702,6 +1715,7 @@ export async function executeCardioSession(
         mobilityFiller: undefined,
         plannedActivity: {
           placed_by_person: true,
+          ...(payload.appSuggested ? { app_suggested: true } : {}),
           activity: one.activity,
           duration: one.minutes,
           targetRpe: one.targetRpe,
@@ -1713,6 +1727,15 @@ export async function executeCardioSession(
     next = next.map(w => (touched.has(w.week_number) ? withActivity(w) : w))
     landed.push(`${one.dayName}: ${one.activity}, ${one.minutes} min at RPE ${one.targetRpe}${one.rounds ? `, ${blockShape({ ...one.rounds })}` : ''}`)
   }
+
+  // THE WEEK'S HARD DAYS, AFTER THE PLACEMENT (B5e, the lead's review F6; hard-days.ts): at most three, never two in a
+  // row, the app's added hard work eased where it breaks that, never a session he placed himself nor his sport. In the
+  // week he asked about only the days this tap wrote may change (a day already done this week is never rewritten).
+  // B5f (the lead's review, 12 Dec 2026): a session HE places eases nothing, in any week. It is his (counted, never eased)
+  // and the card says only what he placed, so easing the app's neighbouring conditioning in the later weeks of the block
+  // would be a change nobody stated. Only the app's own suggestion, once he says yes, is fitted to the budget.
+  const wrote = new Set(all.map(o => o.dayName))
+  if (payload.appSuggested) next = plansWithinHardDayBudget(next, profile.concurrent_activities, touched, (wn, d) => wn !== payload.weekNumber || wrote.has(d))
 
   if (!profile.id) {
     return { mesocycle: next, preImage, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }

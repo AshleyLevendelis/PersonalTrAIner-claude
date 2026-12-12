@@ -10,9 +10,9 @@
 //   2. TIME IN ZONES: how long the heart sat in each of five heart rate zones (below).
 //   3. PACE: minutes a kilometre, when the watch gave a distance.
 //
-// THE MAXIMUM IS AN ESTIMATE, AND THE SCREEN SAYS SO: 208 minus 0.7 times age (Tanaka, Monahan and Seals 2001), raised
-// to the highest reading in the session when he went above it. its error is about ten beats either way, so the zones
-// are "about". It is DESCRIPTION, after the fact: nothing here is a target, and no session is prescribed by heart
+// THE MAXIMUM IS AN ESTIMATE, AND THE SCREEN SAYS SO: the one scale (heart-zones.ts zoneBasis): a recent session peak
+// that earned it, else 208 minus 0.7 times age (Tanaka, Monahan and Seals 2001); never stretched by one reading. Its
+// error is about ten beats either way, so the zones are "about". It is DESCRIPTION, after the fact: nothing here is a target, and no session is prescribed by heart
 // rate (his 24 Nov ruling stands).
 //
 // NOT FOR EVERYONE: medication can hold a heart rate down, so with a health condition ticked, or pregnant, the zones
@@ -85,11 +85,28 @@ const LONGEST_HOLD_MS = 5 * 60 * 1000
 /** A stretch the workout was paused, wall-clock ms (the watch sends them with its End). */
 export interface PauseWindow { start: number; end: number }
 
-/** Which zone (1 to 5) a heart rate sits in, against a maximum. */
-export function zoneOf(bpm: number, max: number): 1 | 2 | 3 | 4 | 5 {
-  const share = bpm / max
+/**
+ * ONE ZONE DEFINITION FOR EVERY READER (B5, the lead's list, 12 Dec 2026; CSCS, mine). The cardio card and Profile drew
+ * zones on the heart-rate reserve from a checked maximum (heart-zones.ts zoneBasis), while the summary, the live number,
+ * the coach's "easy ran hard" and the watch drew them on a share of the age estimate, stretched by any one reading above
+ * it: the same beat could be "zone 2" on the card and "zone 3" on the summary. Now every reader asks THIS, with the scale
+ * zoneBasis builds: the maximum (a session peak that earned it, else 208 - 0.7 x age) and, with 3+ recent mornings, the
+ * resting rate (zones on the reserve, Karvonen; else a share of the maximum, the split every watch uses). A reading above
+ * the maximum is zone 5; it never stretches the scale (one spiked reading is the easiest thing to get wrong).
+ */
+export interface ZoneScale { maxBpm: number; restingBpm?: number | null }
+
+/** The lowest whole beat of a zone on this scale (zone 1's is the resting rate, or 0): every reader's edge, so a range
+ *  printed on one screen and a zone said on another can never disagree by a rounding. */
+export function zoneFloorBpm(zone: 1 | 2 | 3 | 4 | 5, scale: ZoneScale): number {
+  const rest = scale.restingBpm ?? 0
+  return Math.ceil(rest + ZONES[zone - 1].from * (scale.maxBpm - rest) - 1e-9)
+}
+
+/** Which zone (1 to 5) a heart rate sits in, on the one scale. */
+export function zoneOf(bpm: number, scale: ZoneScale): 1 | 2 | 3 | 4 | 5 {
   let z: 1 | 2 | 3 | 4 | 5 = 1
-  for (const def of ZONES) if (share >= def.from) z = def.zone
+  for (const def of ZONES) if (bpm >= zoneFloorBpm(def.zone, scale)) z = def.zone
   return z
 }
 
@@ -100,6 +117,8 @@ export interface HeartZones {
   floors: [number, number, number, number, number]
   /** The maximum the zones were drawn from. */
   maxUsed: number
+  /** The resting rate they were drawn on (the reserve), or null for a share of the maximum. */
+  restingUsed?: number | null
   /** The same time in milliseconds, unrounded: which zone was "mostly" is read from this when it is there, so a walk
    *  of under a minute in each zone still has one, and two zones that round to the same minute are told apart. */
   ms?: [number, number, number, number, number]
@@ -111,10 +130,10 @@ export interface HeartZones {
  * confident chart built from ten minutes).
  */
 export function heartZones(
-  samples: readonly HeartReading[], start: Date, end: Date, estimatedMax: number | null,
+  samples: readonly HeartReading[], start: Date, end: Date, scale: ZoneScale | null,
   pauses: readonly PauseWindow[] = [],
 ): HeartZones | null {
-  if (estimatedMax == null) return null
+  if (scale == null) return null
   const s0 = start.getTime(), e0 = end.getTime()
   // PAUSED TIME IS NOT PART OF IT (the watch's Pause, B11, the lead's review): a reading inside a pause is left out,
   // no reading is held across one, and the pause leaves the span. Without pauses this is exactly as it was.
@@ -123,12 +142,12 @@ export function heartZones(
   const rows = inWindow(samples, start, end).filter(r => !paused(r.ms))
   const span = e0 - s0 - cuts.reduce((sum, p) => sum + Math.min(p.end, e0) - Math.max(p.start, s0), 0)
   if (rows.length < 3 || !(span > 0)) return null
-  const maxUsed = Math.max(estimatedMax, ...rows.map(r => r.bpm))
+  const maxUsed = scale.maxBpm
   const ms = [0, 0, 0, 0, 0]
   rows.forEach((r, i) => {
     let until = i + 1 < rows.length ? rows[i + 1].ms : e0
     for (const p of cuts) if (p.start >= r.ms && p.start < until) until = p.start
-    ms[zoneOf(r.bpm, maxUsed) - 1] += Math.min(Math.max(0, until - r.ms), LONGEST_HOLD_MS)
+    ms[zoneOf(r.bpm, scale) - 1] += Math.min(Math.max(0, until - r.ms), LONGEST_HOLD_MS)
   })
   if (ms.reduce((a, b) => a + b, 0) < span * 0.5) return null
   const mins = (x: number) => Math.round(x / 60000)
@@ -136,8 +155,9 @@ export function heartZones(
   if (ms.every(x => mins(x) === 0)) return null
   return {
     minutes: [mins(ms[0]), mins(ms[1]), mins(ms[2]), mins(ms[3]), mins(ms[4])],
-    floors: [0, Math.ceil(maxUsed * 0.6), Math.ceil(maxUsed * 0.7), Math.ceil(maxUsed * 0.8), Math.ceil(maxUsed * 0.9)],
+    floors: [0, zoneFloorBpm(2, scale), zoneFloorBpm(3, scale), zoneFloorBpm(4, scale), zoneFloorBpm(5, scale)],
     maxUsed,
+    restingUsed: scale.restingBpm ?? null,
     ms: [ms[0], ms[1], ms[2], ms[3], ms[4]],
   }
 }

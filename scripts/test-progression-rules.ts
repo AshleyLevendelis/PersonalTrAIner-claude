@@ -328,5 +328,101 @@ console.log('\n[10] The finish card says what the next session\'s card will say 
   check('10e. the Finish draws its summary whatever the next-session read does', /doneToday \}\)\.catch\(\(\) => \[\]\)/.test(readSrc('src/components/exercise/TodayPanel.tsx', 'utf8')))
 }
 
+console.log('\n[11] The 28-week hold after a deload stands on the last LOADING weight, never the deload\'s (B5, item 6)')
+{
+  const { todaysCardWeights, holdForLatePregnancy, deloadHoldAnchorKg } = await import('../src/lib/todays-card-weights')
+  const { getExerciseEntry } = await import('../src/lib/exercise-db')
+  const created = '2026-09-07T08:00:00Z'
+  const slot = (kg: number) => ({ id, name: BENCH, sets: 3, reps: '8-10', rest: '120s', tier: 'tier_1_primary', suggested_load_kg: kg, load_source: 'estimate' })
+  const wk = (n: number, deload: boolean, kg: number) => ({ week_number: n, block_number: Math.ceil(n / 4), week_in_block: ((n - 1) % 4) + 1, is_deload: deload, phase_label: 'Hypertrophy', days: [{ day: 'Monday', focus: 'Push', exercises: [slot(kg)] }] })
+  const meso = [wk(1, false, 80), wk(2, false, 82.5), wk(3, false, 85), wk(4, true, 60), wk(5, false, 85), wk(6, false, 87.5), wk(7, false, 90), wk(8, true, 62.5)] as never as MesocycleWeek[]
+  rows.length = 0
+  rows.push(...log('2026-09-21', [[95, 10], [95, 10], [95, 10]]), ...log('2026-09-28', [[65, 10], [65, 10]]))
+  const card = async (who: Record<string, unknown>) => (await todaysCardWeights({ profileId: 'p1', today: '2026-10-05', liveWeek: 5, workout: meso[4].days[0], liveWeekPlan: meso[4].days, mesocycle: meso, planCreatedAt: created, currentWeek: meso[4],
+    profile: { id: 'p1', age: 32, gender: 'female', weight_kg: 68, training_experience: 'advanced', equipment_access: 'full_gym', injuries: [], health_conditions: [], ...who } as never, layoff: { band: 'none' } as never }))
+  const free = await card({})
+  const late = await card({ health_conditions: ['pregnancy'], due_date: '2026-11-30' })
+  check('11a. the case binds: not pregnant, the card resumes above the deload\'s 65 (from the 95 before it)', (free.loads[BENCH] ?? 0) >= 95, free.loads[BENCH])
+  check('11b. from 28 weeks pregnant, after a deload: held at the 95 she lifted before it, never the deload\'s 65', late.loads[BENCH] === 95 && /before your deload/.test(late.notes[BENCH]?.note ?? '') && !/Same weight as last time/.test(late.notes[BENCH]?.note ?? ''), { kg: late.loads[BENCH], note: late.notes[BENCH]?.note })
+  const entry = getExerciseEntry(BENCH)
+  check('11c. the anchor: the heaviest working set before the deload', deloadHoldAnchorKg(65, { sets: [{ kg: 92.5 }, { kg: 95 }, { kg: 0 }] }, 85, entry) === 95)
+  check('11d. ...nothing readable: the lower of the plan\'s held number and the deload read back up, never below the deload',
+    deloadHoldAnchorKg(65, undefined, 85, entry) === 85 && deloadHoldAnchorKg(50, undefined, 85, entry) < 85 && deloadHoldAnchorKg(50, undefined, 85, entry) > 50 && deloadHoldAnchorKg(65, undefined, 40, entry) === 65)
+  const hl: Record<string, number> = { [BENCH]: 97.5 }
+  const hn: Record<string, { note: string; didProgress: boolean }> = {}
+  holdForLatePregnancy([[BENCH, { lastWeightKg: 65 }, 'load']], meso[4].days[0].exercises, hl, hn, { [BENCH]: 95 })
+  check('11e. the hold itself prefers the anchor it is handed over the log\'s last (deload) weight', hl[BENCH] === 95 && !!hn[BENCH], hl)
+  // 1a (the lead's review of batch 1): a deload, then ten days or more away. The break's road must stand on the anchor too.
+  const away = async (who: Record<string, unknown>, layoff: Record<string, unknown>) => (await todaysCardWeights({ profileId: 'p1', today: '2026-10-12', liveWeek: 6, workout: meso[5].days[0], liveWeekPlan: meso[5].days, mesocycle: meso, planCreatedAt: created, currentWeek: meso[5],
+    profile: { id: 'p1', age: 32, gender: 'female', weight_kg: 68, training_experience: 'advanced', equipment_access: 'full_gym', injuries: [], health_conditions: [], ...who } as never, layoff: layoff as never }))
+  const gapLate = await away({ health_conditions: ['pregnancy'], due_date: '2026-11-30' }, { band: 'none' })
+  check('11f. the case binds: the lift\'s own gap is 14 days (the break\'s road, not the log\'s)', /14 days|two weeks|2 weeks/.test(gapLate.notes[BENCH]?.note ?? ''), gapLate.notes[BENCH]?.note)
+  check('11g. from 28 weeks, a deload then 14 days away: eased from the 95 she lifted, never held at the deload\'s 65', gapLate.loads[BENCH] === 95, { kg: gapLate.loads[BENCH], note: gapLate.notes[BENCH]?.note })
+  const gapWhole = await away({ health_conditions: ['pregnancy'], due_date: '2026-11-30' }, { band: 'ease90', daysAway: 28, factor: 0.9 })
+  check('11h. ...a whole-training break of 4 weeks after the deload: about 90% of the 95, not of the 65', (gapWhole.loads[BENCH] ?? 0) >= 80 && (gapWhole.loads[BENCH] ?? 0) <= 90, { kg: gapWhole.loads[BENCH], note: gapWhole.notes[BENCH]?.note })
+  const gapFree = await away({}, { band: 'none' })
+  check('11i. not pregnant, the same break also eases from the 95 (the deload\'s weight is light on purpose)', gapFree.loads[BENCH] === 95, { kg: gapFree.loads[BENCH], note: gapFree.notes[BENCH]?.note })
+  // ONE INPUT (B5e, the lead's review, minor): with nothing readable before the deload, the card reads the plan's printed
+  // number for the lift and a swap must read the same, never the engine's answer. Only the deload is logged; the lift is
+  // swapped into week 5 from 28 weeks. Not in the week: the deload's own 65 (the card's no-printed-number rule).
+  rows.length = 0
+  rows.push(...log('2026-09-28', [[65, 10], [65, 10]]))
+  const { buildReplacementSlot } = await import('../src/lib/mesocycle-edit')
+  const preg = { id: 'p1', age: 32, gender: 'female', weight_kg: 68, training_experience: 'advanced', equipment_access: 'full_gym', injuries: [], health_conditions: ['pregnancy'], due_date: '2026-11-30' } as never
+  const hold = (plan: MesocycleWeek['days']) => ({ planCreatedAt: created, today: '2026-10-05', liveWeek: 5, mesocycle: meso, liveWeekPlan: plan })
+  const incoming = { name: 'Machine Chest Press', sets: 3, reps: '8-10', rest: '120s', intensity: 'RPE 7', suggested_load_kg: 60 } as never
+  const swapIn = async (plan: MesocycleWeek['days']) => (await buildReplacementSlot(incoming, getExerciseEntry(BENCH)!, preg, meso[4], false, false, undefined, hold(plan) as never)).suggested_load_kg
+  const notInWeek = await swapIn([{ day: 'Monday', focus: 'Push', exercises: [] }] as never)
+  const inWeek = await swapIn(meso[4].days)
+  check('11j. a swap after a deload with nothing readable before it: the deload\'s own 65 where the week holds no printed number, the plan\'s held 85 where it does (the card\'s input)',
+    notInWeek === 65 && inWeek === 85, { notInWeek, inWeek })
+  rows.length = 0
+}
+
+console.log('\n[12] A main lift back from its planned close variation is not "away" (B5e, the lead\'s review F1), on the card')
+{
+  const { todaysCardWeights } = await import('../src/lib/todays-card-weights')
+  const { slotLastDate } = await import('../src/lib/layoff')
+  const SQ = 'Barbell Squats', FS = 'Front Squat', LP = 'Leg Press'
+  const created = '2026-09-07T08:00:00Z'
+  const lg = (name: string, date: string, kg: number) => [1, 2, 3].map(i => ({
+    user_id: 'p1', date, exercise_id: getExerciseId(name), exercise_name: name, set_number: i, weight_kg: kg, reps_completed: 8,
+    is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'reps', added_load_kg: null, session_id: `s-${name}-${date}`, rpe: null, completed_at: `${date}T10:00:00Z` }))
+  // Blocks of four loading weeks: back squat in block 1, its close variation (front squat) in block 2, back squat again in block 3.
+  const slot = (name: string, kg: number) => ({ id: getExerciseId(name), name, sets: 3, reps: '6-8', rest: '180s', tier: 'tier_1_primary', suggested_load_kg: kg, load_source: 'estimate' })
+  const wk = (n: number) => ({ week_number: n, block_number: Math.ceil(n / 4), week_in_block: ((n - 1) % 4) + 1, is_deload: false, phase_label: 'Strength',
+    days: [{ day: 'Monday', focus: 'Legs', exercises: [slot(n >= 5 && n <= 8 ? FS : SQ, n >= 5 && n <= 8 ? 80 : 100)] }] })
+  const meso = Array.from({ length: 12 }, (_, i) => wk(i + 1)) as never as MesocycleWeek[]
+  const card = async () => (await todaysCardWeights({ profileId: 'p1', today: '2026-11-02', liveWeek: 9, workout: meso[8].days[0], liveWeekPlan: meso[8].days, mesocycle: meso, planCreatedAt: created, currentWeek: meso[8],
+    profile: { id: 'p1', age: 34, gender: 'male', weight_kg: 85, training_experience: 'intermediate', equipment_access: 'full_gym', injuries: [], health_conditions: [] } as never, layoff: { band: 'none', daysAway: 0, factor: 1 } as never }))
+  const squatBlock = ['2026-09-07', '2026-09-14', '2026-09-21', '2026-09-28'].flatMap(d => lg(SQ, d, 100))
+  rows.length = 0
+  rows.push(...squatBlock)
+  const alone = await card()
+  check('12a. the case binds: back squat last done 35 days ago with nothing in its slot since is eased ("been away")', (alone.loads[SQ] ?? 100) < 100 && !!alone.notes[SQ]?.staleEased, { kg: alone.loads[SQ], note: alone.notes[SQ]?.note })
+  rows.push(...['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26'].flatMap(d => lg(FS, d, 80)))
+  const rotated = await card()
+  check('12b. back squat after a block of front squat (its planned close variation, last done 7 days ago): not eased, no "been away" line',
+    (rotated.loads[SQ] ?? 0) >= 100 && !rotated.notes[SQ]?.staleEased && !/away|weeks since|days since/i.test(rotated.notes[SQ]?.note ?? ''), { kg: rotated.loads[SQ], note: rotated.notes[SQ]?.note })
+  rows.length = 0
+  rows.push(...squatBlock, ...['2026-10-05', '2026-10-12', '2026-10-19', '2026-10-26'].flatMap(d => lg(LP, d, 160)))
+  const unrelated = await card()
+  check('12c. ...an unrelated lift in the meantime (leg press) is still a gap: eased as before', (unrelated.loads[SQ] ?? 100) < 100 && !!unrelated.notes[SQ]?.staleEased, { kg: unrelated.loads[SQ], note: unrelated.notes[SQ]?.note })
+  check('12d. the slot\'s date is the later of the lift\'s own and its variations\' (none logged: the lift\'s own)',
+    slotLastDate('2026-09-28', ['2026-10-26', null]) === '2026-10-26' && slotLastDate('2026-10-30', ['2026-10-26']) === '2026-10-30' && slotLastDate(null, [null]) === null && slotLastDate(undefined, ['2026-10-01']) === '2026-10-01')
+  // B5f (the lead's review): the comment says what the code does. The slot reads the variation's LOG, whatever put it in
+  // the slot (12b's front squat could as well be an injury stand-in), so an ease-off with a lift from the map skips the
+  // easing too; the old comment claimed an injury ease-off was always eased.
+  const layoffDoc = (await import('node:fs')).readFileSync('src/lib/layoff.ts', 'utf8')
+  check('12d2. layoff.ts says an ease-off stand-in from the variation map counts as the slot trained, never that every ease-off is eased',
+    !/an injury ease-off\) is still a real gap/.test(layoffDoc) && /injury ease-off that put a lift FROM the map in the slot/.test(layoffDoc))
+  // Pull-ups <-> chin-ups go through the bodyweight card's own layoff gate: the same slot rule must reach it.
+  const { readFileSync } = await import('node:fs')
+  const src = readFileSync('src/lib/todays-card-weights.ts', 'utf8').replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1')
+  check('12e. both layoff gates on the card (loaded and bodyweight) ask the slot\'s date, never the lift\'s own alone',
+    (src.match(/liftLayoff\(layoff, await mainSlotLastDate\(/g) ?? []).length === 2 && !/liftLayoff\(layoff, (load\.lastDate|lastDate)\b/.test(src))
+  rows.length = 0
+}
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

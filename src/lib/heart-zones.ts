@@ -17,7 +17,7 @@
 // NEVER for a health condition or pregnancy (his 14 Nov ruling: effort in words for them; medication can hold a heart
 // rate down) and never without an age or a peak. Nothing is PRESCRIBED by heart rate: the session is the same session.
 // ---------------------------------------------------------------------------
-import { estimatedMaxHeartRate } from './heart-series'
+import { estimatedMaxHeartRate, zoneFloorBpm, type ZoneScale } from './heart-series'
 import { addDays } from './session-move'
 import { zonesBarred } from './health-conditions'
 
@@ -26,8 +26,6 @@ export type ZoneNumber = 2 | 3 | 4
 
 /** The zone each of the plan's effort words is. */
 export const EFFORT_ZONE: Record<ZoneEffort, ZoneNumber> = { easy: 2, steady: 3, hard: 4 }
-/** Each zone's share (of the reserve, or of the maximum), the split heart-series.ts draws a finished session with. */
-const ZONE_SHARE: Record<ZoneNumber, [number, number]> = { 2: [0.6, 0.7], 3: [0.7, 0.8], 4: [0.8, 0.9] }
 /** The talk test, the words every zone is said with. */
 export const TALK_TEST: Record<ZoneNumber, string> = {
   2: 'you can talk in full sentences',
@@ -39,7 +37,7 @@ const MAX_ESTIMATE_ERROR_BPM = 10
 /** Morning readings in the last 7 days before the reserve is used. */
 const RESTING_READINGS_NEEDED = 3
 
-export interface ZoneBasis {
+export interface ZoneBasis extends ZoneScale {
   maxBpm: number
   maxFrom: 'peak' | 'age'
   /** Resting heart rate (a median of recent mornings) when there are enough; the zones are then on the reserve. */
@@ -99,10 +97,9 @@ export function zoneBasis(input: {
 
 /** A zone's heart-rate range on this basis. */
 export function zoneRange(zone: ZoneNumber, basis: ZoneBasis): { low: number; high: number } {
-  const [a, b] = ZONE_SHARE[zone]
-  const rest = basis.restingBpm ?? 0
-  const span = basis.maxBpm - rest
-  return { low: Math.round(rest + a * span), high: Math.round(rest + b * span) }
+  // The one definition (heart-series.ts zoneFloorBpm): a zone runs from its floor to the beat under the next zone's, as
+  // the summary prints it.
+  return { low: zoneFloorBpm(zone, basis), high: zoneFloorBpm((zone + 1) as 3 | 4 | 5, basis) - 1 }
 }
 
 /** The effort word the plan prescribes, said the way the effort row says it. */

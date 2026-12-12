@@ -342,5 +342,96 @@ console.log('\n[R] The held note names the range it judges (his summary, 19 Nov 
   check('R5. ...and that reader says "not reps" for a distance and a time, "18" for 15-18', prescribedRepsHigh('40m') === null && prescribedRepsHigh('30-45s') === null && prescribedRepsHigh('15-18') === 18)
 }
 
+console.log('\n[B5] "Too easy" for a lifter barred from catching up: one step, never the 10% search (the lead\'s item 8)')
+{
+  rows = session('2026-09-23', ticked(100), 'easy')
+  const who = async (over: Record<string, unknown>) => getDoubleProgressionRecommendation('p1', BENCH, TODAY, 10, { ...CTX, ...over } as never)
+  const free = await who({})
+  const barred = { beginner: await who({ experience: 'beginner' }), shoulder: await who({ flaggedJoints: ['shoulder'] }), other: await who({ otherInjury: true }),
+    pregnant: await who({ pregnant: true }), unknownLevel: await who({ experience: null }), injuriesNotRead: await who({ flaggedJoints: null }) }
+  check('B5a. the case binds: an intermediate with nothing flagged gets the 10% search (100 -> 110)', free?.weightKg === 110 && free.findWeight === true, free)
+  check('B5b. each barred lifter goes up exactly one step (102.5), never a search',
+    Object.values(barred).every(r => r?.weightKg === 102.5 && r.didProgress === true && !r.findWeight), Object.fromEntries(Object.entries(barred).map(([k, r]) => [k, [r?.weightKg, r?.findWeight]])))
+  check('B5c. ...and its line says a step, never "go up again if it\'s still easy"',
+    Object.values(barred).every(r => /up a step to 102\.5kg/.test(r?.note ?? '') && !/Go up again/.test(r?.note ?? '')), barred.beginner?.note)
+  // The answer still raises the weight, never a hold: "Too easy" is honoured, only its size follows who is lifting.
+  const card = cardLoadFor(barred.beginner!, { printedKg: 95, printedThenKg: 95, todayIsDeload: false, lastWasDeload: false }, BENCH)
+  check('B5d. through the card: the beginner\'s card shows the one step, not a find-your-weight day', card.weightKg === 102.5 && !card.findWeight, card)
+}
+
+console.log('\n[B5b] Too easy, barred, on a small weight: reps first, and every sentence says what will really happen (the lead\'s review 2c/3a)')
+{
+  const { tooEasyMove, tooEasyBarredStep } = await import('../src/lib/progression-engine')
+  const LAT = 'Lateral Raises'
+  const lat = { id: getExerciseId(LAT), name: LAT }
+  const stepAt6 = (await import('../src/lib/load-prescription')).getLoadIncrementKg(getExerciseEntry(LAT)!, (await import('../src/lib/load-prescription')).categorize(getExerciseEntry(LAT)!), 6)
+  check('B5e. the case binds: one step on a 6 kg raise is more than 8% of it', stepAt6 / 6 > 0.08, stepAt6)
+  check('B5f. the one answer: search for a free lifter, a step for a barred one on a big lift, reps first on the small weight',
+    tooEasyMove(6, LAT, { experience: 'intermediate', flaggedJoints: [] }) === 'search' && tooEasyMove(100, BENCH, { experience: 'beginner', flaggedJoints: [] }) === 'step'
+    && tooEasyMove(6, LAT, { experience: 'beginner', flaggedJoints: [] }) === 'reps_first' && tooEasyMove(6, LAT, {}) === 'reps_first')
+  rows = session('2026-09-23', [[6, 12], [6, 12], [6, 12]], 'easy', lat)
+  const rec = await getDoubleProgressionRecommendation('p1', LAT, TODAY, 12, { repRangeLow: 10, prescribedSets: 3, experience: 'beginner', flaggedJoints: [] } as never)
+  check('B5g. a beginner\'s Too easy on a 6 kg raise: the weight stays, two more reps on every set (never a +33% jump)',
+    rec?.weightKg === 6 && rec.didProgress === false && rec.repsTarget === 14 && /reps first/.test(rec.note) && !/up a step/.test(rec.note), rec)
+  const card = cardLoadFor(rec!, { printedKg: 6, printedThenKg: 6, todayIsDeload: false, lastWasDeload: false }, LAT)
+  check('B5h. through the card: 6 kg, the row widened to 14', card.weightKg === 6 && card.repsTarget === 14, card)
+  // R5b (the lead's second review): the plan's next number one step up is the kept-up branch's raise; reps first wins.
+  const stepUp = 6 + stepAt6
+  const cardUp = cardLoadFor(rec!, { printedKg: stepUp, printedThenKg: 6, todayIsDeload: false, lastWasDeload: false }, LAT)
+  check('B5r. R5b: with the plan printing one step up and the last session kept up, reps first still wins: 6 kg, 14 reps (the kept-up branch binds)',
+    cardUp.weightKg === 6 && cardUp.repsTarget === 14, { stepUp, cardUp })
+  // R5a: from 28 weeks pregnant, Too easy holds, and every sentence says so.
+  const late = { experience: 'intermediate', flaggedJoints: [], otherInjury: false, pregnant: true, latePregnant: true }
+  const heldStep = tooEasyBarredStep(100, BENCH, late as never, 10)
+  check('B5s. R5a: from 28 weeks the one answer is a hold, on a big lift and a small one, and the card keeps the weight with a line that says why',
+    tooEasyMove(100, BENCH, late) === 'hold' && tooEasyMove(6, LAT, late) === 'hold' && heldStep?.weightKg === 100 && heldStep.didProgress === false && /28 weeks/.test(heldStep.note), heldStep)
+  const { lifterContextOf } = await import('../src/lib/lifter-context')
+  const { getAppNow, getLocalDateString } = await import('../src/lib/dev-clock')
+  const dueIn = (w: number) => getLocalDateString(new Date(getAppNow('p1').getTime() + w * 7 * 86_400_000))
+  const ctxAt = (w: number) => lifterContextOf({ id: 'p1', training_experience: 'intermediate', injuries: [], health_conditions: ['pregnancy'], due_date: dueIn(w) })
+  check('B5t. R5a: the lifter context reads late pregnancy from her due date (34 weeks: late; 20 weeks: not)', ctxAt(6)?.latePregnant === true && ctxAt(20)?.latePregnant === false, [ctxAt(6), ctxAt(20)])
+  {
+    const { stallMessage: sm2, stallDrag: sd2, stallBrief: sb2 } = await import('../src/lib/stall-words')
+    const { tooEasyHow } = await import('../src/lib/progression-options')
+    const sx = { lift: BENCH, weight: '100kg', sessions: 3, easy: 'hold' as const }
+    const lines = [effortLine('easy', 'hold'), sm2('Hey. ', sx) ?? '', sd2(sx) ?? '', sb2(sx) ?? '', tooEasyHow('hold')]
+    check('B5u. R5a: the card line, the reach-out, the week review, the brief and the coach\'s options say the weight holds from 28 weeks, never a step, reps or 10%',
+      lines.every(t => /28 weeks/.test(t) && /hold/.test(t) && !/one step|10%|reps first|goes up/.test(t)), lines)
+  }
+  check('B5i. a big lift barred still goes up its one step (the step rule unchanged)', tooEasyBarredStep(100, BENCH, { experience: 'beginner', flaggedJoints: [] } as never, 10)?.weightKg === 102.5)
+  check('B5j. the effort line under Too easy says the barred lifter\'s move, never "finds your weight"',
+    effortLine('easy', 'step') === 'Next time goes up one step.' && /reps first/.test(effortLine('easy', 'reps_first')) && /finds your weight/.test(effortLine('easy'))
+    && /tooEasyMove\(/.test(readFileSync('src/components/exercise/SetGrid.tsx', 'utf8')) && /effortLine\(felt, easyMove\)/.test(readFileSync('src/components/exercise/SetGrid.tsx', 'utf8')))
+  const { stallMessage, stallDrag, stallBrief } = await import('../src/lib/stall-words')
+  const sm = { lift: BENCH, weight: '100kg', sessions: 3 }
+  check('B5k. the reach-out, the week review and the brief say a step or reps first for a barred lifter, never "about 10% heavier"',
+    [stallMessage('Hey. ', { ...sm, easy: 'step' }), stallDrag({ ...sm, easy: 'step' }), stallBrief({ ...sm, easy: 'step' })].every(t => !!t && /one step/.test(t) && !/10%/.test(t))
+    && [stallMessage('Hey. ', { ...sm, easy: 'reps_first' }), stallDrag({ ...sm, easy: 'reps_first' })].every(t => !!t && /reps first/.test(t) && !/10%/.test(t))
+    && /10% heavier/.test(stallMessage('Hey. ', sm) ?? ''))
+  const { readProgression, progressionFactLine } = await import('../src/lib/progression-options')
+  const sess = (date: string) => ({ date, sets: [{ w: 100, r: 8, rpe: null }, { w: 100, r: 8, rpe: null }] })
+  const pr = (easyMove?: 'search' | 'step' | 'reps_first') => readProgression({ lift: BENCH, sessions: [sess('2026-09-16'), sess('2026-09-20'), sess('2026-09-23')], repsMin: 8, repsTop: 10, weekKind: 'loading', mainLift: true, stepKg: 2.5, easyMove })
+  check('B5l. the coach\'s options line follows the lifter: one step for a barred one, 10% only for a free one',
+    (progressionFactLine(pr('step')) ?? '').includes('Too easy moves the next session up one step') && !/10%/.test(progressionFactLine(pr('step')) ?? '')
+    && /10% heavier/.test(progressionFactLine(pr()) ?? ''), progressionFactLine(pr('step')))
+  const { stuckLiftReads } = await import('../src/lib/progression-reads')
+  const logs = ['2026-09-16', '2026-09-20', '2026-09-23'].flatMap(d => [1, 2, 3].map(n => ({ date: d, exercise_name: BENCH, exercise_id: 'barbell-bench-press', weight_kg: 100, reps_completed: 8, is_warmup: false, drop_index: 0, set_number: n, rpe: null })))
+  const reads = (lifter: unknown) => stuckLiftReads({ sets: logs as never, prescribed: () => ({ repsMin: 8, repsMax: 10 }) as never, weekKind: 'loading', mainLift: () => true, today: TODAY, lifter: lifter as never })
+  check('B5m. the stuck-lift reads carry the card\'s own answer: a beginner one step, not known one step, a free lifter the search',
+    reads({ experience: 'beginner', flaggedJoints: [], otherInjury: false, pregnant: false })[0]?.easyMove === 'step' && reads(null)[0]?.easyMove === 'step'
+    && reads({ experience: 'intermediate', flaggedJoints: [], otherInjury: false, pregnant: false })[0]?.easyMove === 'search', reads(null).map(r => r.easyMove))
+  const { patternAheadOf } = await import('../src/lib/days-ahead')
+  const ahead = patternAheadOf({ stuck: [], reads: reads({ experience: 'beginner', flaggedJoints: [], otherInjury: false, pregnant: false }), tooHard: null, protein: null })
+  check('B5n. the reach-out\'s pattern carries it to the server, which keeps it', (ahead as { easy?: string } | null)?.easy === 'step'
+    && /p\.easy === 'step' \|\| p\.easy === 'reps_first'/.test(readFileSync('supabase/functions/_shared/coach-moments.ts', 'utf8')), ahead)
+  const shared = readFileSync('supabase/functions/_shared/plan-promise.ts', 'utf8') + readFileSync('supabase/functions/_shared/app-decisions.ts', 'utf8')
+  check('B5o. no fixed sentence promises "about 10% heavier" on Too easy without the barred lifter\'s step', !/starts? about 10% heavier[^(]{0,3}[.)'"]/.test(shared) && /one step, or more reps first/.test(shared))
+  const lateAhead = patternAheadOf({ stuck: [], reads: reads({ experience: 'intermediate', flaggedJoints: [], otherInjury: false, pregnant: true, latePregnant: true }), tooHard: null, protein: null })
+  const srcMoments = readFileSync('src/lib/coach-moments.ts', 'utf8'), fnMoments = readFileSync('supabase/functions/_shared/coach-moments.ts', 'utf8')
+  check('B5v. R5a: from 28 weeks the reach-out\'s pattern carries "hold", and BOTH parsers (app and server) keep it',
+    (lateAhead as { easy?: string } | null)?.easy === 'hold' && [srcMoments, fnMoments].every(t => /p\.easy === 'hold'/.test(t)), lateAhead)
+  check('B5w. R5a: the why-sheet and the coach\'s scheme line name the hold from 28 weeks', /From 28 weeks pregnant "Too easy" keeps the weight/.test(shared) && /from 28 weeks pregnant it keeps the weight/.test(shared))
+}
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

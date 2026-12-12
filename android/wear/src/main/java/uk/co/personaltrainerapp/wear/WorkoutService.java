@@ -189,6 +189,7 @@ public class WorkoutService extends Service {
     private final JSONArray pending = new JSONArray();
     private long lastBatchAt;
     private int estimatedMax;
+    private int restingBpm;
 
     static void start(Context c, String kind, String activity) {
         LIVE.lastActionAt = SystemClock.elapsedRealtime();
@@ -461,6 +462,7 @@ public class WorkoutService extends Service {
         lastRouteAt = 0; lastKeptLat = Double.NaN; lastKeptLng = Double.NaN;
         l.steps = onFoot ? 0 : -1; l.distanceM = onFoot ? 0 : -1; l.kcal = 0;
         estimatedMax = TodayStore.estimatedMax(this);
+        restingBpm = TodayStore.restingBpm(this);
         changed();
 
         if ("cardio".equals(kind)) {
@@ -588,7 +590,7 @@ public class WorkoutService extends Service {
         if (l.endedAt > 0 && at > l.endedAt) return; // after End: not part of the workout
         // A reading taken while paused counts for nothing: no zone time, no average, not sent (B11). The live number on
         // the Paused screen still moves (the lead's review: a frozen heart rate read as broken).
-        boolean counted = l.zones.reading(bpm, Zones.zoneOf(bpm, estimatedMax), at);
+        boolean counted = l.zones.reading(bpm, Zones.zoneOf(bpm, estimatedMax, restingBpm), at);
         if (at >= l.bpmAt) { l.bpm = bpm; l.bpmAt = at; }
         if (!counted) return;
         pending.put(new JSONArray().put(at).put(bpm));

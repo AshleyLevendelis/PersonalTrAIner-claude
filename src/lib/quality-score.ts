@@ -1,6 +1,7 @@
 import type { UserProfile, MesocycleWeek, WorkoutDay, Exercise } from './types'
+import { blockTakesVariation, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
 import { getMovementFamily, isGenuineDuplicate, getVolumeRole, isIndicatedFor, type ExerciseEntry, getExerciseEntry } from './exercise-db'
-import { getConstrainedPool, generateMesocycle, beginnerWorkingSets, primerPatternsForTrack, getAffinityPrimerPool, getFlaggedJoints, CARDIO_RESERVED_SHARE, bestEquipmentRank, EQUIPMENT_QUALITY_TIERS, isEquipmentQualityExempt, worseKitOnSession, TRACKS, dayHoldsDefiningWork, pullHeavyIsPrescribed } from './exercise-plan'
+import { getConstrainedPool, generateMesocycle, beginnerWorkingSets, primerPatternsForTrack, getAffinityPrimerPool, getFlaggedJoints, CARDIO_RESERVED_SHARE, bestEquipmentRank, EQUIPMENT_QUALITY_TIERS, isEquipmentQualityExempt, worseKitOnSession, TRACKS, dayHoldsDefiningWork, pullHeavyIsPrescribed, COMBAT_CARRY_DAYS } from './exercise-plan'
 import { getGoalPolicy, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS } from './goal-policies'
 import { EXPERIENCE_RPE_CEILING } from './periodization'
 import { setRandomSource, resetRandomSource } from './exercise-plan'
@@ -812,7 +813,9 @@ function scoreSelection(profile: UserProfile, mesocycle: MesocycleWeek[], exclus
       violatedRules.add('exercise_changed_within_block')
       deductions.push({ rule: 'exercise_changed_within_block', detail: `An exercise changed inside a block: ${changedInBlock}` })
     }
-    // (2) Each day's main lift is the same in the first week of every block.
+    // (2) Each day's main lift is the same in the first week of every block, OR the close variation its level schedules
+    // for that block (B5, the rulebook's Decision 2, main-lift-variation.ts). Counts of this rule before 12 Dec 2026 are
+    // not comparable for novice and above.
     const firstWeeks = mesocycle.filter(w => (w.week_in_block ?? 1) === 1).sort((a, b) => a.week_number - b.week_number)
     let mainChanged: string | null = null
     if (week1 && !skipConsistency) for (const day of week1.days) {
@@ -820,7 +823,8 @@ function scoreSelection(profile: UserProfile, mesocycle: MesocycleWeek[], exclus
       if (!main) continue
       for (const fw of firstWeeks) {
         const other = fw.days.find(d => d.day === day.day)?.exercises.find(ex => ex.tier === 'tier_1_primary')?.name
-        if (!mainChanged && other && other !== main) mainChanged = `${day.day}: ${main} -> ${other} in week ${fw.week_number}`
+        const scheduled = blockTakesVariation(profile.training_experience, (fw.block_number ?? 1) - 1) && (MAIN_LIFT_VARIATIONS[main] ?? []).includes(other ?? '')
+        if (!mainChanged && other && other !== main && !scheduled) mainChanged = `${day.day}: ${main} -> ${other} in week ${fw.week_number}`
       }
     }
     if (mainChanged) {
@@ -1125,12 +1129,14 @@ function scoreSelection(profile: UserProfile, mesocycle: MesocycleWeek[], exclus
       violatedRules.add('short_hypertrophy_upper_starved')
       deductions.push({ rule: 'short_hypertrophy_upper_starved', weekNumber: 1, detail: `A short hypertrophy week holds ${chest} chest and ${back} back sets against ${legs} for legs` })
     }
-    // COMBAT STYLE ASKS FOR CARRIES ITSELF (its requiresPatterns: grip and trunk for a fighter), so its days are the
-    // style's choice, not the goal's: measured on the first grid run, all 789 flagged plans were combat. Whether four
-    // carry days suit a fighter is a question about the combat style, named in BACKLOG, not this rule's to fail.
-    if (profile.fitness_goal !== 'conditioning' && profile.fitness_goal !== 'functional' && profile.training_style !== 'combat' && carryDays > 1) {
+    // COMBAT STYLE ASKS FOR CARRIES ITSELF (its requiresPatterns: grip and trunk for a fighter), so it may carry on
+    // COMBAT_CARRY_DAYS a week (B5, 12 Dec 2026, CSCS: the lead's open question answered; it had been exempt, and four
+    // carry days on a muscle or fat-loss goal went unflagged). Counts of this rule before 12 Dec are not comparable for
+    // combat plans.
+    const allowedCarryDays = profile.training_style === 'combat' ? COMBAT_CARRY_DAYS : 1
+    if (profile.fitness_goal !== 'conditioning' && profile.fitness_goal !== 'functional' && carryDays > allowedCarryDays) {
       violatedRules.add('carries_more_than_goal_needs')
-      deductions.push({ rule: 'carries_more_than_goal_needs', weekNumber: 1, detail: `Carries on ${carryDays} days of a ${String(profile.fitness_goal).replace('_', ' ')} week (at most one)` })
+      deductions.push({ rule: 'carries_more_than_goal_needs', weekNumber: 1, detail: `Carries on ${carryDays} days of a ${String(profile.fitness_goal).replace('_', ' ')} week (at most ${allowedCarryDays === 1 ? 'one' : allowedCarryDays})` })
     }
   }
   // The push:pull ratio check above only fires when BOTH sides are nonzero

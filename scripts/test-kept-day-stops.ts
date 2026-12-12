@@ -112,7 +112,7 @@ async function main() {
     const upd = strip(readFileSync('src/lib/plan-update.ts', 'utf8'))
     check('the plan update keeps the road\'s placed day (never puts his old one back over a replacement)', /if \(placedByHim\(was\)\) return d\b/.test(upd) && !/if \(placedByHim\(was\)\) return was/.test(upd))
     const adapt = strip(readFileSync('src/lib/plan-adaptations.ts', 'utf8'))
-    check('the one rebuild road stops the kept days, on both of its returns', (adapt.match(/return stops\(/g) ?? []).length === 2)
+    check('the one rebuild road stops the kept days, on both of its returns', (adapt.match(/return stops\(|= await stops\(/g) ?? []).length === 2 && /const settled = await stops\(await carryHerChoices\(/.test(adapt))
   }
 
   console.log(`\n${ran} checks ran.`)

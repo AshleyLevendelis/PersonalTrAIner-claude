@@ -162,7 +162,7 @@ export async function banOnScreen(input: {
   const updated = await banExerciseFromMesocycle({
     mesocycle, profile, bannedName: exerciseName,
     exclusions: [...new Set([...exclusions, exerciseName])],
-    isProtected,
+    isProtected, planCreatedAt: planCreatedAt ?? profile.created_at,
   })
   show(updated)
   try {

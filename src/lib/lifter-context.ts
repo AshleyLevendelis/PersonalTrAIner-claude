@@ -11,9 +11,10 @@
 // Built once, from the profile the card is given (App hands Exercise the profile with temporary ease-offs laid over it,
 // effective-constraints.ts), so every caller reads the same answer.
 // ---------------------------------------------------------------------------
+import { getAppNow, getLocalDateString } from './dev-clock'
 import { getFlaggedJoints } from './exercise-plan'
 import { partitionInjuries } from './onboarding-slots'
-import { isPregnant } from './health-conditions'
+import { isPregnant, lateInPregnancy } from './health-conditions'
 
 export interface LifterContext {
   experience: string | null
@@ -23,10 +24,12 @@ export interface LifterContext {
   /** An injury in his own words the app cannot place on a joint ("Other"): no lift catches up. */
   otherInjury: boolean
   pregnant: boolean
+  /** From 28 weeks pregnant by the due date, today (lateInPregnancy): the weights hold, so "Too easy" holds too. */
+  latePregnant: boolean
 }
 
 /** His lifting context, or null when there is no profile (not known: no catch-up). */
-export function lifterContextOf(profile: { training_experience?: string | null; injuries?: readonly string[] | null; health_conditions?: readonly string[] | null } | null | undefined): LifterContext | null {
+export function lifterContextOf(profile: { id?: string; training_experience?: string | null; injuries?: readonly string[] | null; health_conditions?: readonly string[] | null; due_date?: string | null } | null | undefined): LifterContext | null {
   if (!profile) return null
   // A MISSING INJURIES LIST IS NOT KNOWN, NEVER "NONE" (the lead's review of 8893e70, item 5): read as an empty list, it
   // let catch-up through for someone whose sore joint the app simply failed to read.
@@ -37,5 +40,6 @@ export function lifterContextOf(profile: { training_experience?: string | null; 
     flaggedJoints: known ? [...getFlaggedJoints(codes)] : null,
     otherInjury: unrecognised.length > 0,
     pregnant: isPregnant(profile),
+    latePregnant: lateInPregnancy(profile, getLocalDateString(getAppNow(profile.id))),
   }
 }

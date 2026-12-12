@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
-// WHAT THE HEART RATE SAYS ABOUT HIS TRAINING (his "Build 1, 2 and 3 now", 25 Nov 2026). Pure rules, no imports, so
-// every gate can run them; health-heart.ts reads the rows and hands them in.
+// WHAT THE HEART RATE SAYS ABOUT HIS TRAINING (his "Build 1, 2 and 3 now", 25 Nov 2026). Pure rules (one import: the zone
+// definition, itself import-free), so every gate can run them; health-heart.ts reads the rows and hands them in.
 //
 // 1. FITNESS: the same steady cardio session at a lower heart rate over the weeks is aerobic fitness improving, the
 //    plainest proof there is. Compared like for like only: one activity, steady efforts (Easy or Steady, RPE 6 or
@@ -15,6 +15,7 @@
 //
 // CSCS, mine (basis in BACKLOG, 25 Nov 2026). Neither is a target: effort stays in words (his 14 Nov 2026 ruling).
 // ---------------------------------------------------------------------------
+import { zoneOf, type ZoneScale } from './heart-series'
 
 export interface CardioHeartRow {
   date: string
@@ -127,14 +128,14 @@ export function recoveryFlag(rows: { date: string; bpm: number }[], today: strin
 // ---------------------------------------------------------------------------
 // 3. AN EASY SESSION THAT RAN HARD (his pick 26 Nov 2026, "A": the coach mentions it and offers; nothing changes
 //    without a yes). The plan asked for Easy and the heart rate says otherwise: its AVERAGE over the session sat in
-//    zone 4 or 5 (80% or more of his estimated maximum). The one gap the app speaks about, because it is the commonest
+//    zone 4 or 5 (on the one zone scale, heart-series.ts zoneOf: a share of the maximum, or of the reserve with 3+ mornings). The one gap the app speaks about, because it is the commonest
 //    real fault and the one with a clear cost: an easy day run hard stops being recovery or base work and borrows from
 //    the hard days. A hard session that ran easy is not raised (intervals rest between efforts, so their average says
 //    little), nor is a Steady one. By the average, which every logged session keeps whatever recorded it, so a strap,
 //    a watch that synced late and a phone restart all reach the same answer. Looked for on today and yesterday only:
 //    older than that it is not news. CSCS, mine; the maximum is an estimate (heart-series.ts), so the words say what
 //    was seen and ask, and never tell him he got it wrong. Not for anyone with a health condition or pregnancy
-//    ticked, and not without an age: the caller passes no maximum for them.
+//    ticked, and not without an age: the caller passes no zone scale for them.
 // ---------------------------------------------------------------------------
 export interface EffortGap {
   /** One per session, so it is raised once. */
@@ -142,7 +143,6 @@ export interface EffortGap {
   line: string
 }
 const EASY_RPE_MAX = 4
-const HARD_FROM_SHARE = 0.8
 const MIN_MINUTES = 10
 
 export function easyRanHard(p: {
@@ -150,11 +150,11 @@ export function easyRanHard(p: {
   logs: { date: string; activity_name: string; duration_minutes: number; avg_heart_rate?: number | null; max_heart_rate?: number | null }[]
   /** The plan's session on a date: its activity name and target effort, or null. */
   plannedOn: (date: string) => { activity: string; targetRpe?: number | null } | null
-  /** His estimated maximum heart rate, or null when heart rate is not to be judged for him. */
-  estimatedMax: number | null
+  /** The one zone scale (heart-series.ts zoneOf, through useZoneBasis), or null when heart rate is not to be judged for him. */
+  zoneScale: ZoneScale | null
   today: string
 }): EffortGap | null {
-  if (p.estimatedMax == null) return null
+  if (p.zoneScale == null) return null
   const t = dayNum(p.today)
   const recent = p.logs
     .filter(l => { const ago = t - dayNum(l.date); return ago === 0 || ago === 1 })
@@ -165,10 +165,10 @@ export function easyRanHard(p: {
     const plan = p.plannedOn(l.date)
     if (!plan || plan.targetRpe == null || plan.targetRpe > EASY_RPE_MAX) continue
     if (keyOf(plan.activity) !== keyOf(l.activity_name)) continue
-    const max = Math.max(p.estimatedMax, Number(l.max_heart_rate) || 0)
-    const share = avg / max
-    if (share < HARD_FROM_SHARE) continue
-    const zone = share >= 0.9 ? 5 : 4
+    // THE ONE ZONE DEFINITION (B5): the zone the summary and the card would say for this average, never a scale
+    // stretched by the session's own peak.
+    const zone = zoneOf(avg, p.zoneScale)
+    if (zone < 4) continue
     const name = l.activity_name.split(/\s+[—–-]\s+/)[0].trim()
     const when = l.date === p.today ? "Today's" : "Yesterday's"
     return {

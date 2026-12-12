@@ -2,6 +2,7 @@ import type { UserProfile, WorkoutDay, PlannedActivity } from '@/lib/types'
 import { hasHealthCondition } from '@/lib/health-conditions'
 import { effectiveRecoveryCapacity, activityCountsAsLoad, activityDays } from '@/lib/concurrent-activity'
 import { roundsMinutes } from '@/lib/planned-rounds'
+import { hardSportDays } from '@/lib/hard-days'
 
 // ---------------------------------------------------------------------------
 // CARDIO DAYS A WEEK (his ruling 24 Nov 2026, "A, build it"): someone who loves cardio is asked how many cardio days a
@@ -62,9 +63,12 @@ export function intervalDaysFor(cardioDays: number, cautious: boolean): number {
  * interval day the day before a lifting day costs most (tired legs spoil the lift); two interval days in a row cost
  * the same; cardio days back to back and lifting days back to back cost a little. Earliest wins a tie.
  */
-export function chooseCardioDays(available: string[], cardioDays: number, intervals: number): CardioSplit {
+export function chooseCardioDays(available: string[], cardioDays: number, intervals: number, sportDays: ReadonlySet<number> = new Set()): CardioSplit {
   const days = [...available].sort((a, b) => idx(a) - idx(b))
   if (cardioDays <= 0) return { liftDays: days, cardioDays: [] }
+  // A QUALITY SESSION A FULL DAY CLEAR OF HARD SPORT (B5; the rulebook's C6): never on a hard sport day, the day before it
+  // or the day after. Where no choice of days allows that many, one fewer interval day (it is steady instead).
+  const clear = (d: string) => { const i = idx(d); return !sportDays.has(i) && !sportDays.has((i + 6) % 7) && !sportDays.has((i + 1) % 7) }
   const n = days.length
   let best: { score: number; split: CardioSplit } | null = null
   for (let mask = 0; mask < 1 << n; mask++) {
@@ -73,12 +77,13 @@ export function chooseCardioDays(available: string[], cardioDays: number, interv
     const lift = days.filter((_, i) => !(mask & (1 << i)))
     for (let im = 0; im < 1 << cardio.length; im++) {
       if (bits(im) !== intervals) continue
+      if (cardio.some((d, k) => im & (1 << k) && !clear(d))) continue
       const split: CardioSplit = { liftDays: lift, cardioDays: cardio.map((d, k) => ({ day: d, kind: im & (1 << k) ? 'intervals' : 'steady' })) }
       const score = scoreSplit(split)
       if (!best || score < best.score) best = { score, split }
     }
   }
-  return best!.split
+  return best ? best.split : chooseCardioDays(available, cardioDays, intervals - 1, sportDays)
 }
 
 function scoreSplit(split: CardioSplit): number {
@@ -103,10 +108,12 @@ export function cardioSplitFor(profile: Pick<UserProfile, 'cardio_days_per_week'
   const count = cardioDaysFrom(cardioDaysRequested(profile), available.length)
   if (count === 0) return null
   const cautious = profile.training_experience === 'beginner' || effectiveRecoveryCapacity(profile) === 'low'
-  // HIS SPORT IS ALREADY THE HARD WORK (the lead's CSCS ruling, 5 Dec 2026, his Muay Thai question): with any sport that
-  // counts as training load, the gap is an EASY aerobic base, so every cardio day is steady, never intervals.
-  const intervals = sportSessionsAWeek(profile) > 0 ? 0 : intervalDaysFor(count, cautious)
-  return chooseCardioDays(available, count, intervals)
+  // HIS SPORT IS ALREADY THE HARD WORK (the lead's CSCS ruling, 5 Dec 2026, his Muay Thai question), NARROWED by his 11
+  // Dec approval of the rulebook's Decision 8 (B5; CSCS, mine): with TWO or more hard sport days a week every cardio day
+  // is steady; with ONE, one interval day at most, a full day clear of it; with none, the usual mix.
+  const sport = hardSportDays(profile.concurrent_activities)
+  const intervals = sport.size >= 2 ? 0 : sport.size === 1 ? Math.min(1, intervalDaysFor(count, cautious)) : intervalDaysFor(count, cautious)
+  return chooseCardioDays(available, count, intervals, sport)
 }
 
 /**

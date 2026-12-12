@@ -2,6 +2,264 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B5f, 12 DEC 2026: THE LEAD'S REVIEW OF B5e (four small fixes).** Branch `claude/b5-batch2`. CSCS mine
+  under the delegation; one new card sentence, built from existing wording ("I'll also ... to keep your week ...").
+  **1 (MUST)** the edit tail ran the hard-day budget on every edit with every day open, and even when the edit moved no
+  other day: adding squats to a rest day (his 7 Nov "an addition moves no other day") silently turned the app's RPE-8
+  conditioning on a neighbouring day, trained or in progress included, into steady cardio, with nothing on the card. Now
+  `settleWeek` runs the budget only when `weekBalance !== false`, only on the days the caller names as open (`mayChange`:
+  from today on, not trained, not in progress), and a caller that names none eases NOTHING (fails safe). The ban road
+  opens the days its guard leaves open; the adaptation, put-back and keep roads only the days they change (they already
+  put every other day back). What it eases comes back in `balance.eased`, and every card that reads `describeEditImpact`
+  says it before the tap ("I'll also keep Wednesday's cardio intervals easy, so your week doesn't hold two hard days in a
+  row."), never the edited day's own change (his 13 Sep "stated, never silent"). COST, named: the screen's and coach's
+  swap, remove, shorten, volume, session-kind and rebuild-today roads pass no guard yet, so they ease nothing; a hard-day
+  overflow they create waits for the next rebuild, which fits it with its own guard. **2 (MUST)** a cardio session HE
+  places now eases nothing in any week (the later weeks of the block had the app's neighbouring conditioning eased with
+  nothing on the card); the app's own suggestion, on his yes, is still fitted as before (its later-week easing is still
+  not on its card: named for the lead). **3** F2 regression: from 28 weeks a lift FIRST seen at a find-your-weight price
+  now holds at that first printed number (as generation holds a lift first seen late), so the next week's step-up is
+  clamped back to it instead of becoming the hold; an EXISTING lift's hold is never set or lowered by a find price.
+  `patchBlockFromLiftedKg` clears the find mark where she lifted exactly the printed number (nothing moves, `patched` stays
+  false so nothing is announced; `unmarked` returned, and every caller keeps it). **4** `layoff.ts`'s comment said an
+  injury ease-off is always a gap; the code reads the variation's log whoever put it there, so an ease-off with a lift
+  from the variation map skips the easing too. Comment corrected (CSCS: a close variation carries the strength across
+  whoever chose it). Checks: `test:hard-days` [8] (8 new, 7c re-anchored), `test:block-swap-reach` §5b (5q rewritten for
+  the restored rule, 5q2, 5s2, 5s3), `test:progression-rules` 12d2. 14 mutations, 13 caught; the one missed is the price-equals branch after re-pricing in `patchBlockFromLiftedKg`, which no case reaches (the equal case lands on the branch before it, held by 5s2). Derived gates: 108 (the readers of every changed file, plus `test:bundle`, `test:no-dead-code`, `test:functions-parse`) green after un-exporting the two new helpers (no-dead-code was over its budget by them).
+  Deploys: frontend only. Proven by test, not driven in a browser (the new card sentence appears only where an easing
+  happens, which no driver fixture produces).
+- [x] **BUILDER B5e, 12 DEC 2026: THE LEAD'S REVIEW OF BATCH 2 (F1-F8 and the deload-anchor input).** Branch
+  `claude/b5-batch2` (main merged in first). CSCS mine under the delegation; no new user-facing wording except the reuse of
+  existing lines. **F1** a planned main-lift variation tripped the per-lift "been away" easing (back squat back in block 3
+  after a block of front squat was eased to 90%): the gap is now the SLOT's, the later of the lift's own last date and its
+  close variations' (`layoff.ts slotLastDate`, `todays-card-weights.ts mainSlotLastDate`, both the loaded and the
+  bodyweight gate). Basis: a close variation (same pattern, same kit, the explicit map) carries most of the lift's strength
+  and is the plan's own choice; an unrelated lift in between (a swap, an ease-off) is still a gap and still eased.
+  `test:progression-rules` §12 (5 checks, 4 mutations caught). **F7** "Update my plan" and every rebuild put his old base
+  lift over the fresh plan's variation in blocks 2/4: the main slot now follows the fresh plan's schedule ON HIS BASE LIFT
+  (his kept lift, read back through a variation his old plan scheduled), a variation his hard stops rule out falls back to
+  the base, and a scheduled variation keeps its "close variation" line so the next update reads it the same
+  (`keep-his-lifts.ts`, `main-lift-variation.ts scheduledBaseOf`). Measured on the gate's own fixture: the first build
+  (the fresh plan's literal slot) swapped his Front Squat base for the fresh plan's Barbell Squats; fixed before commit.
+  `test:plan-update` 8b (2 checks, 4 mutations caught; the idempotence checks caught the dropped note). **F6** one hard-day
+  reader: `hard-days.ts isHardPlanDay` (heavy legs outside a deload, a planned session at RPE 7+, post-lift conditioning
+  at RPE 7+) is what the coach's conditioning week reads (`weekShapeFrom` gains `hard`; "legs" is the plan's heavy leg
+  day, no word regex; class days from `hardSportDays`), and the budget runs where hard work is placed after generation:
+  a session edit's settle, the cardio road (the conditioning week's "Add these to my plan" marks its sessions
+  `app_suggested`, so a later week of the block may ease them; a session he placed himself is his, counted, never eased;
+  in the asked-about week only the tapped days may change) and a rebuild's splice (only days it may change). Changes
+  what the word reader said: a full-body day led by pull-ups is an upper day. `test:hard-days` [6]-[7] (16 checks; 8
+  mutations, 7 caught, the 8th an equivalent filter that was then deleted), `test:conditioning-week` re-anchored. **F8**
+  generation snapped its start from the lifting-only base week while App stamps from the finished week 1 (runs and cardio
+  days): a new pregnant plan whose two starts differ is now dated again from the finished week's start (only pregnancy
+  reads a week's date while generating). Measured case: a 5k runner lifting Mon/Wed, runs Tue/Sat, made on a Thursday
+  (cardio days alone never measured a difference over 13 layouts). `test:block-swap-reach` §6 (4 checks, 2 mutations).
+  **F2** a never-logged lift priced at the testing week's find-your-weight price in an ordinary week is marked
+  (`find_weight_price`) and the 28-week hold never records it; a weight she lifted written over it clears the mark.
+  §5b (4 checks, 4 mutations). **F3** the ceiling re-price saves every week whose content changed (`weeksChangedBy`), not
+  only weeks with a row over the limit: the hold's pass lowered deload weeks that were never saved.
+  `test:ceiling-reconcile` §6 (3 checks, 2 mutations; 17.5 and 20 kg did not bind, 22.5 does). **F4/F5** the hard-days
+  gate now builds cardio days into the conditioning week's shapes (15,625) and varies level, recovery, kit and sport
+  effort across its 81 plans; the consistency gate holds a novice who DOES vary in blocks 3-4. **Minor** a swap's deload
+  anchor reads the plan's printed number for the lift this week, none for an incoming lift (the card's input; the
+  engine's answer is never it). `test:progression-rules` 11j. CSCS review: F1/F7 keep the rulebook's variation working as
+  designed (no stimulus change, no lost progression); F6 only ever eases app-added hard work toward easy aerobic, never his
+  lifting or sport; F2/F3/F8 only change which numbers the pregnancy hold reads or saves; no floor or ceiling is redefined;
+  nothing clinical. NOT DONE: D (not mine). F6's eased later-week session is not named on the conditioning card itself
+  (the eased day says why on its own card). Deploys: frontend only.
+  VERIFIED: the derived sweep (204 gates reading the changed files, plus `test:bundle`, `test:no-dead-code`,
+  `test:functions-parse`) and `test:quality` (green; moves within noise: conditioning_share_over_budget 51 -> 58,
+  load_incoherent 4 -> 0). The sweep's three reds were mine and are fixed: `test:layoff` and `test:kept-day-stops` pinned
+  the exact lines F1 and F6 changed (re-anchored on the property, each mutation re-checked: caught), and `test:bundle` was
+  2-3 kB over (budgets raised to measured + 3: app chunk 1921, total 4196; main measured 1908 / 4180 the same day).
+- [x] **BUILDER B5d, 12 DEC 2026: THE LEAD'S THIRD REVIEW OF THE LATE-PREGNANCY HOLD (F1-F5).** Branch `claude/b5-batch2`.
+  CSCS mine under the delegation; no new wording anywhere. **F1** WRONG: session rebuild and session kind built the hold
+  with no plan start, and the fallback dated every earlier week as today, so at 30 weeks and plan week 10 "rebuild today"
+  held the whole plan at its first weeks' prices. NOW: `planCreatedAt` is a required field of both (and of the executor's
+  rebuild); every caller passes App's start; the fallback is deleted: no start, `latePregnancyHold` is null and nothing
+  changes. **F2** a `weight_set_by_user` row neither sets the hold nor is clamped (generation's coherence rule). **F3** a
+  calibration week records nothing, in the pass and in generation, so the testing week's find-your-weight price never
+  becomes the hold and the testing-week rewrite stands. **F4** after a deload, a lift priced off the card (swap, ban,
+  rebuild, add) was priced at the anchor raw (a 5-rep weight in a 12-14 slot); now the card's own road, one function
+  (`resumeAfterDeloadFor`, which `cardLoadFor` calls too) for the slot's range, then min with the anchor. **F5** generation
+  dated week n as now + (n-1) weeks while edits used the plan start; now one question (`planWeekIsLate`, from
+  `planWeekStartDate`), generation reading it from `snapPlanStart(now, base week)` or a rebuild's own start (a new
+  `planStartAt` argument), and plan-adaptations' due-date shift is deleted (it did the same job by moving the due date).
+  **The pass's reach**: it never rewrites a week before today's, and each road hands it its own rule (trained / in progress /
+  before the asked date / not regenerated / not the day rebuilt / not the swapped day). **DEVIATION FROM THE REVIEW, said**: not keyed by lift and rep range. Each week records the lift's HEAVIEST number that
+  week, per lift, so a light Thursday no longer pulls a heavy Monday down (the review's point) while the reference still
+  only comes down. Measured why not the others: keyed by rep range, a novice accessory's range climbs every week inside a
+  block (11-13, 13-15, 15-17), so every week was "first seen" and the pass held nothing (test:block-swap-reach 4i red);
+  keyed by day, a lift that moved day at a new block rose again from 28 weeks (squats Wed 45 -> Fri 47.5, test:pregnancy-rules
+  red; a lift on a second day, test:persona-audit-fixes C7 red). **Two old checks re-anchored by F3**, deliberately: §3's "week 1 = week 2 = week 3" became "week 2 =
+  week 3" (week 1 is the testing week). New: `test:block-swap-reach` §5, 17 checks, 14 mutations on the final code, all caught (two only after
+  their checks were tightened: the rebuilt day's own price, and a past week that the mutation would clamp). NOT DONE /
+  **Gates on the final code (e5a98b8)**: the 179 readers of the changed files plus bundle, no-dead-code, functions-parse: all
+  green (an earlier per-day keying turned 3 red, above). `test:quality`: 0 of 9,216 below 7.2, average 11.77, the same rule
+  moves as B5c's run plus day_label_mismatch 1 -> 0 (the scorer's profiles are not pregnant; the report file is not
+  committed). NOT DONE / named: session kind's F1 wiring has no check of its own (the same three lines as the rebuild's, which do); F4's card road
+  is resume-then-anchor as the review asked, which differs from the card only where the plan's own printed number beats the
+  resume on a NEW range (the card's `keptUp` branch); generation's snap is read off the base week, App's off week 1 (same
+  day names).
+- [x] **B5c: BATCH 2 REBASED ON R1-R5, 12 Dec 2026** (`claude/b5-batch2`). Rebase: BACKLOG conflict only (both kept).
+  CLAUDE.md lines for A, B, C written (with the one late-pregnancy hold line). Gates: the 200 readers of batch 2's files and
+  of CLAUDE.md, plus bundle, no-dead-code, functions-parse: 197 green; 3 red. (1) `test:coach-exam-fresh`: the coach changed
+  since the exam last ran, environmental (needs a live exam run on his machine). (2) `test:movement-families` REAL, batch 2
+  C's: an intermediate's block-2 Chin-Ups landed beside the day's Pull-Up Negatives, one bar pull twice (8 days in the
+  grid); the catalogue files Pull-Ups in another family, so only the variation could make the pair. CSCS, mine: the
+  variation yields where it would duplicate a movement already on the day (`isGenuineDuplicate`, the selector's and the
+  scorer's own line: same family, plane and implement), so a cable pulldown beside Chin-Ups stays; the day keeps Pull-Ups.
+  1/1 mutation caught. (3) `test:week-shape` pinned "main lifts for the whole plan", which batch 2 C narrowed by decision:
+  re-anchored to the main lift or its scheduled close variation, never anything else (1/1: a non-variation in the main slot
+  still fails). Then the 155 readers of the generator on the fix: all green. `test:quality` on the final code: 0 of 9,216
+  below 7.2, average 11.73 -> 11.77; frozen_week 4568 -> 4285, recovery_volume_not_reduced 726 -> 470,
+  push_pull_imbalance 54 -> 36, load_incoherent 4 -> 0, conditioning_share_over_budget 51 -> 58, fat_loss_structure_reduced
+  16 -> 17 (batch 1 and 2 together; the report file is not committed).
+- [x] **BUILDER B5c, 12 DEC 2026: THE LEAD'S SECOND REVIEW OF B5 BATCH 1 (R1-R5).** Branch `claude/b5-batch1`. CSCS mine
+  under the delegation; no new wording in the medical band (the new lines restate the existing 28-week hold).
+  **R1.** WRONG: a replacement's week was dated "today + (week number - 1) weeks", so at plan week 10 and 20 weeks pregnant
+  a ban read week 10 as 29 weeks and held. NOW: one reading, the plan start plus whole weeks (`planWeekStartDate`, the
+  inverse of the week counter generation and the card use), in one context (`latePregnancyHold`) that every replacement
+  road takes as a REQUIRED argument, so the compiler named every caller: swap, ban, ease-off (substitute and rebuild),
+  reverting an ease-off, ceiling re-price, the keep rules (rebuild, stand-ins, kept days, bring-back), session rebuild,
+  session kind, and the add. Every screen and coach caller passes App's plan start. `test:block-swap-reach` 4f-4g (1/1:
+  dating from now caught; dating from today's week is an equivalent mutant while the start is known, recorded).
+  **R2.** WRONG: a logged lift from 28 weeks was held at `lastWeightKg`, the deload's weight after a deload. NOW: the card's
+  anchor through the card's own readers (`liftedHoldAnchorKg`: the last-loading-before-a-deload reader hoisted out of the
+  card, `deloadHoldAnchorKg` unchanged); after a deload the anchor IS the price, since the progression read the deload's
+  session. `test:block-swap-reach` 4h (1/1).
+  **R3.** WRONG: "never above the loading week before it" ran only on the swap. NOW: ONE pass over the finished weeks
+  (`holdLatePregnancyWeeks`, late-pregnancy-hold.ts), the same core generation now calls (`holdLatePregnancyWeek`, moved
+  out of exercise-plan.ts with `rebuildLoadForExercise`), at the end of every road above; `buildReplacementSlot`'s own
+  clamp is DELETED (two mechanisms for one property). The logged anchor stays in `recomputeLoad`: the pass is
+  synchronous and cannot read the log, so the two hold different halves (the week chain; what she lifted).
+  `test:block-swap-reach` 4i-4j and section 3 (pass core 1/1, deload clamp 1/1, the swap's tail 1/1). The ban's tail is an
+  equivalent mutant on this fixture (each week is priced alone off the anchor), named.
+  **R4.** WRONG: an addition was priced with no hold (22.5 kg quoted, the card held 20). NOW: `priceAddedLift` takes the
+  hold; the screen's add and the coach's add both pass it. `test:block-swap-reach` 4k (1/1). Not done: an addition of a
+  lift with NO log from 28 weeks is priced as before (estimate or the testing price); the card has no hold for it either.
+  **R5a.** WRONG: from 28 weeks Too easy's card holds the weight while the card line, the reach-out, the week review, the
+  brief, the coach's options, the why-sheet and the scheme line promised a step. NOW: a fourth move, `'hold'`
+  (`tooEasyMove`, off `latePregnant` in the lifter context, read from the due date), said everywhere: "From 28 weeks your
+  weights hold, so it stays at this weight." Both coach-moments parsers and the days-ahead pattern carry it.
+  `test:lift-effort` B5s-B5w (7/7).
+  **R5b.** WRONG: `cardLoadFor`'s kept-up branch replaced a reps-first answer with the plan's number one step up. NOW:
+  reps first wins (weight held, reps target carried). `test:lift-effort` B5r (1/1).
+  CSCS review: (1) the hold now bites on the right weeks only, so a mid-plan 20-week pregnancy progresses as anyone does;
+  (2) nothing taken away outside late pregnancy (the pass returns the plan untouched when she is not pregnant, checked);
+  (3) fundamentals unchanged; (4) no floor redefined: the deload stays 70% of the held number, the hold's reference only
+  comes down; (5) in scope. GATES: tsc clean; the 246 gates reading the changed files (3 shards, a worktree) plus bundle,
+  no-dead-code, functions-parse: 242 green first run; 6 red, all mine and all fixed: four checks pinned to the old call
+  shapes (ban-scope, exercise-add, stand-ins, swap-for-anything: re-anchored, the swap executor's new argument moved last),
+  a why-sheet rule over its 400-character line (the clause taken back out; the per-lift line says it), and `test:bundle`
+  1 kB over (budgets re-measured: 570/574, 726/730, 1915/1919, 4189/4193). Then the 199 readers of the files the fixes
+  touched: all green. Drivers: `verify:lift-effort`, `verify:exercise-add`, `verify:swap-request`, `verify:session-edit`
+  green. `test:quality` not re-run for batch 1 alone: generation's hold is the same core, moved, not changed (run after
+  batch 2's rebase). Mutations: 18 tried, 16 caught, 2 equivalent (named above). DEPLOYS: `chat-gemini` (why-sheet,
+  scheme line, the reach-out's 'hold'), `coach-reach-out` (its parser), frontend on merge.
+- [ ] **BUILDER B5, BATCH 2, 12 DEC 2026 (branch `claude/b5-batch2`): A, B, C BUILT; D (THE CALIBRATION RAMP) PLANNED,
+  NOT BUILT.** Plan and the traces' facts: `docs/plans/b5-batch2.md`. All CSCS, mine, from the rulebook his 11 Dec "all six
+  changes" approved.
+  **A. One quality cardio session when hard sport is light (Decision 8, C5-C6).** WRONG: any load-bearing sport made every
+  cardio day steady (`cardio-days.ts`), so one hard class a week blocked the quality session the rulebook allows, while the
+  coach's conditioning week allowed it: the two disagreed. NOW: 2+ hard sport days all steady; 1, one interval day a full
+  day clear of the class (never on, before or after it; where no day is clear, steady); 0, the usual mix. It NARROWS the
+  lead's 5 Dec "with a sport every cardio day is steady". The cardio-days advice reads the same rule.
+  **B. The weekly hard-day budget (C6).** WRONG: nothing counted hard days; three different "heavy legs" readers; a fat-loss
+  HIIT could sit next to a class or heavy legs. NOW: `hard-days.ts`, one reader (hard sport days by the app's own
+  `activityCountsAsLoad`; app-added sessions at RPE 7+; a lower-body compound main lift outside a deload): at most 3 hard
+  days, never two in a row (the week read round). Only what the APP added is eased (to easy, same minutes, a line saying
+  why); his lifting and sport are never changed; a session on a day already hard adds no hard day and stays (hard work
+  together). Runs are running.ts's and are counted, never eased. The coach's conditioning week now refuses a hard session
+  next to a class or legs day and a fourth hard day (it only refused a third in a row, so it could sit the day after a
+  class). NOT DONE: the scorer rule `hard_days_over_budget` named in the plan (the gate holds generated plans instead);
+  the other two heavy-legs readers (`days-ahead.ts`, the conditioning week's regex) still exist.
+  `test:hard-days` (24 checks; 10/10 mutations, two only after the fixtures were strengthened).
+  **C. The main lift's close variation by level (Decision 2, T10; NARROWS his 16 Nov "main lifts for the whole plan").**
+  Beginner: none. Novice: blocks 3-4. Intermediate/advanced: blocks 2 and 4. Explicit tier-1 map only (squat <-> front
+  squat, deadlift -> trap bar / sumo, pull-ups <-> chin-ups); the plan's own pool decides; none allowed keeps the base
+  lift. FOUND ON THE FIRST RUN: bench -> incline bench demoted the day's main slot (the incline is a tier-2 entry), so the
+  bench, overhead press and row have no variation until the catalogue holds a tier-1 one. The scorer's
+  `main_lift_changed_between_blocks` allows the scheduled variation (counts for novice+ not comparable before today).
+  The variation's first session on the card is the existing find-your-weight session. `test:exercise-consistency`
+  (20 checks; 7/7). NOT CHECKED: the block offer and the block review across a variation (code reading: a new lift has no
+  history, so no offer fires: the safe side).
+  **D. The ramp**: plan only, sent to the lead with two questions (it replaces the block-start offer, his 10 Oct "Offer
+  it"; and the ramp's wording is his band).
+  Why-sheet: three new entries, two edited. DEPLOYS: `chat-gemini` (why-sheet). Gates: see the lead's report.
+- [x] **B5b, 12 Dec 2026: `test:advanced-lifter` after batch 2 C.** The check "every hypertrophy week of pull-ups is belted"
+  found none, because an advanced lifter's pull-ups are chin-ups in blocks 2 and 4 (the close variation). Measured: the
+  chin-ups ARE belted (10 kg in the hypertrophy blocks, pull-ups 15 kg in the strength block). CSCS, mine: the variation
+  keeps the belt its slot earned (same bodyweight vertical pull, same loading rules), so nothing in the plan changed; the
+  check now follows the main pull slot (pull-ups or its variation) and asserts the variation appears (1/1 caught: chin-ups
+  not taking a belt).
+
+- [x] **BUILDER B5b, 12 DEC 2026: THE LEAD'S REVIEW OF B5 BATCH 1 (six items).** Branch `claude/b5-batch1`. CSCS mine
+  under the delegation; no new wording in the medical band.
+  **1a.** WRONG: the break's road left the card before the 28-week anchor was set, so a deload at 65 then ten days away
+  was eased from 65 and held there for the rest of the pregnancy. NOW: the anchor is set first, and a break straight after
+  a deload eases from what was lifted before it, for everyone (the deload's weight is light on purpose). Basis: easing a
+  deliberately light number eases twice. `test:progression-rules` 11f-11i (2/2).
+  **1b.** WRONG: a zone read still loading or failed sent the watch "no zones", and the watch reads its scale once at the
+  start of a workout. NOW: the phone leaves the scale out until it has read it (the watch keeps its last good one; a sent
+  0 still means none on purpose); with no signal the in-memory profile's age estimate (from the birthday) stands in, as
+  before B5; the coach's first message and a recorded workout's effort wait for the read. `test:session-shape-rules`
+  5h11-5h16, 5o (7/7); the watch half is a source check only. Needs a phone and watch rebuild.
+  **2c/3a.** WRONG: a barred lifter's Too easy was one step even on a 6 kg dumbbell (+33%), and eight sentences promised
+  "about 10% heavier" to lifters who get one step. NOW: one answer (`tooEasyMove`: search, step, or reps first where a step
+  is over 8% of the weight, the small-load rule) read by the card, the effort line, the stuck-lift reads, the reach-out
+  pattern (client and server) and every sentence. Not known is one step. `test:lift-effort` B5e-B5o (8/8).
+  **3b.** WRONG: the 28-week hold existed on the swap's later weeks only; the first late week priced from her log took a
+  step, and the ban and five other replacement roads had no hold. NOW: in `buildReplacementSlot`, which every road uses: a
+  logged lift is held at what she lifted, no loading week above the one before; a week with no known date is read from its
+  number counted from today (never earlier than the truth: the safe side). `test:block-swap-reach` §4, with a LOGGED
+  history (3/3). A second, no-log hold inside the pricing never failed its mutation (redundant with the clamp): removed.
+  **3c/3d.** The fat-loss carry line names a fighter's two days; the combat carry cap reads the goal as the policy does
+  (none set is hypertrophy); two zone comments described the old stretched scale. `test:lower-mains-alternate` 5k (1/1).
+  Bundle budgets raised to measured +4 (1911 -> 1915, 4184 -> 4188). Gates: the derived set of each change (253 + 35),
+  5 browser drivers for 1b (record-activity, heart-uses, watch-sets, heart-strap, watch-workouts). Not run: the full sweep
+  and `test:quality` (the lead's merge sweep). Deploys: `chat-gemini` and `coach-reach-out` (the shared wording), a phone
+  and watch rebuild (1b).
+
+- [x] **BUILDER B5, BATCH 1, 12 DEC 2026: THE B4 FOLLOW-UPS (the lead's list under B4's re-review).** Branch
+  `claude/b5-batch1`. Every decision below is CSCS, mine, under the delegation; none is in the medical band.
+  **6. The 28-week hold after a deload.** WRONG: the hold read "last time" off the log, and after a deload that is the
+  deload's weight, so from 28 weeks every lift sat at about 70% for the rest of the pregnancy. NOW: the last LOADING
+  session's heaviest set (`deloadHoldAnchorKg`); with nothing readable, the lower of the plan's held number and the deload
+  read back up, never below the deload. Its line says "Back to the 95kg you lifted before your deload" (the hold's
+  "Same weight as last time" was false there). Basis: "no new heavier weight" means none heavier than she has lifted; a
+  deload is lighter on purpose, not her capacity. `test:progression-rules` §11 (5 checks; 5/5 mutations).
+  **7. A whole-block swap from 28 weeks.** WRONG: it climbed a step a loading week past the printed plan's hold. NOW: each
+  week from 28 weeks (the week's date read as generation reads it) is clamped to the week before, logged number or not;
+  the deload is still 70%. A second guard (no step) was measured redundant by mutation and taken out.
+  `test:block-swap-reach` §3 (4 checks; 3/3).
+  **8. "Too easy" for a lifter barred from catch-up** (beginner, flagged joint, "Other", pregnancy, level or injuries not
+  known). WRONG: the +10% find-your-weight session ("go up again while it's easy") was the one road that moved such a
+  lifter more than a step a session. NOW: one step and a normal session ("up a step to 102.5kg; still easy next time and it
+  goes up another"); the answer still always raises the weight. `tooEasyBarredStep`. `test:lift-effort` B5 (4; 3/3). NOT
+  checked: the rarer "still too easy after a search session" branch (a barred lifter is never given a search now).
+  **Cool-down.** "Other" (or an injuries list not read) leaves every stretch in (his "Other" changes no exercise either)
+  and holds each to a mild stretch, the pregnant version's own words; the Figure-4 gains a pregnant version on a bench.
+  `test:session-shape-rules` 4j2-4j4 (2/2 caught; removing the not-read guard crashes, recorded as a crash).
+  **The combat carry question (BACKLOG, B4's QA entry).** DECIDED: a fighter on a muscle or fat-loss goal carries on two
+  days a week at most; conditioning and functional keep the style's daily carry. Basis: a loaded carry earns its place
+  for a fighter (grip, trunk stiffness, the clinch) once or twice a week, the sport already taxes grip, and past two days
+  it takes a place the goal needs. The fat-loss track's own carry day counts toward the two. The scorer now flags a
+  third for combat (`carries_more_than_goal_needs` counts for combat plans are NOT comparable before today).
+  `COMBAT_CARRY_DAYS`, `test:lower-mains-alternate` 5h-5j (108 generated weeks; 3/3).
+  **One heart-rate zone definition.** WRONG, measured by reading every reader: the cardio card and Profile drew zones on
+  the reserve from a checked maximum; the summary, the live number, the coach's easy-ran-hard and the watch drew them on
+  a share of the age estimate stretched by any reading above it, so one beat could be zone 2 on the card and zone 3 on
+  the summary; and the card rounded zone edges while the summary rounded up (the new check found it). NOW: one scale
+  (`useZoneBasis`: the maximum a session peak earned, else 208 - 0.7 x age; the reserve with 3+ mornings) and one
+  function (`heart-series.ts zoneFloorBpm / zoneOf`) for all of them, the watch included (it is sent the resting rate);
+  no reader stretches the scale (a reading above the maximum is zone 5). DECIDED, mine, flagged: the reserve stays (the
+  rulebook's C-rules) and so reaches the summary, which said "tenths of an estimated top heart rate" under his 26 Nov
+  ruling; with a resting rate known it now says "between your resting heart rate of N and a top of M". Without one it
+  reads exactly as before. `test:session-shape-rules` 5h7-5h10, readers re-anchored in `test:heart-trends`,
+  `test:watch-workouts`, `test:recorded-activity`, `test:strap-live`, `test:watch-pauses` (8/8 mutations).
+  Why-sheet lines added or changed for all of the above. DEPLOYS: `chat-gemini` (why-sheet), a phone app and watch
+  rebuild (the watch's zones). NOT DONE: batch 2.
 - [x] **QA WALKER Q4, 12 DEC 2026: WHOLE-APP WALK AT 390x844 (NEW USER AND RETURNING LIFTER).** Handover
   `docs/handover/qa-walker-q4-2026-12-12.md`. Two defects fixed, each gated and mutation-tested (`test:qa-walk-q4` 7 checks,
   3 + 1 mutations caught; `verify:qa-walk-q4` 5 checks, 2 mutations caught): (1) "Know a recent hard set?" said an

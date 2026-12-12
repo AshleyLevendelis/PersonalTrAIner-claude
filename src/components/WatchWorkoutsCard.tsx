@@ -7,7 +7,8 @@ import { splitActivity } from '@/lib/cardio-lines'
 import { effortForRpe, effortLabel, type EffortKey } from '@/lib/cardio-effort'
 import type { CardioLogView } from '@/lib/cardio-log-store'
 import { summariseHeartRate } from '@/lib/heart-strap'
-import { estimatedMaxHeartRate, mostlyZone, type HeartReading } from '@/lib/heart-series'
+import { mostlyZone, type HeartReading } from '@/lib/heart-series'
+import { useZoneBasis } from '@/hooks/useZoneBasis'
 import type { WatchWorkout } from '@/lib/health-steps'
 import {
   countsSteps, dismissWatchWorkout, isPlannedKind, isStrengthWorkout, localDateOf, logWatchWorkout, readWatchHeart, readWatchOffers,
@@ -91,11 +92,13 @@ export function WatchWorkoutsCard({ profileId, today, body, planned, noHeartBand
     return () => { live = false }
   }, [offerId, offerStart, offerEnd])
 
+  // THE ONE ZONE SCALE (B5), read before any early return (a hook).
+  const zoneBasis = useZoneBasis(profileId, today, !noHeartBands) ?? null
   if (!offer && !logged) return null
   // NO ZONES FOR LIFTING (CSCS, mine): heart rate between sets says little about how hard a lift was (the work is
   // short and the pulse lags it), so a strength session shows its heart rate and is never sorted into zones.
   const shown = logged?.workout ?? offer!
-  const estimatedMax = noHeartBands || isStrengthWorkout(shown.type) ? null : estimatedMaxHeartRate(body.age)
+  const estimatedMax = isStrengthWorkout(shown.type) ? null : zoneBasis
 
   // ---- The summary of what was just logged -------------------------------
   if (logged) {
@@ -109,7 +112,7 @@ export function WatchWorkoutsCard({ profileId, today, body, planned, noHeartBand
           minutes={view.duration_minutes} km={view.distance_km == null ? null : Number(view.distance_km)} showPace={!isStrengthWorkout(w.type)}
           kcal={view.active_kcal ?? null} kcalEstimated={!!view.kcal_estimated} steps={view.steps ?? null}
           avgHeart={view.avg_heart_rate ?? null} maxHeart={view.max_heart_rate ?? null}
-          samples={samples} start={start} end={end} estimatedMax={estimatedMax}
+          samples={samples} start={start} end={end} zoneScale={estimatedMax}
         />
         <p className="flex items-start gap-1.5 rounded-[12px] bg-primary/10 px-3 py-2.5 text-[0.8125rem] leading-[1.45] text-primary-text" data-watch-logged role="status">
           <Check className="mt-0.5 size-3.5 shrink-0" aria-hidden />
@@ -140,7 +143,7 @@ export function WatchWorkoutsCard({ profileId, today, body, planned, noHeartBand
   const planName = plan ? splitActivity(plan.activity).name : null
   const asPlan = plan ? (countAs?.id === w.id ? countAs.plan : isPlannedKind(w.type, plan.activity)) : false
   const planEffort = plan ? effortForRpe(plan.rpe) : null
-  const mostly = mostlyZone(zonesFor({ samples, start, end, estimatedMax }))
+  const mostly = mostlyZone(zonesFor({ samples, start, end, zoneScale: estimatedMax }))
 
   const log = async (effort: EffortKey) => {
     if (busy) return
@@ -174,7 +177,7 @@ export function WatchWorkoutsCard({ profileId, today, body, planned, noHeartBand
         minutes={minutes} km={km} showPace={!strength && countsSteps(w.type)}
         kcal={w.kcal != null && w.kcal > 0 ? w.kcal : null}
         avgHeart={figure?.avg ?? null} maxHeart={figure?.max ?? null}
-        samples={samples} start={start} end={end} estimatedMax={estimatedMax}
+        samples={samples} start={start} end={end} zoneScale={estimatedMax}
       />
       {plan && (
         <div className="rounded-[14px] border border-[color:var(--hairline)] px-3 py-3" data-watch-plan>

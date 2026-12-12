@@ -35,7 +35,9 @@ const week = { days: [
   { day: 'Friday', focus: 'Full Body', exercises: [{ name: 'Pull-Ups' }] },
   { day: 'Saturday', focus: 'Steady cardio', exercises: [], plannedActivity: { activity: 'Steady cardio', duration: 30, targetRpe: 5 } },
 ] } as unknown as MesocycleWeek
-check('upper, legs (a full-body day loads legs), cardio and free days', weekShapeFrom(week).map(s => s.kind).join(' ') === 'upper rest legs rest legs cardio rest', weekShapeFrom(week))
+// B5e F6: legs is the plan's heavy leg day (a lower-body compound main lift, hard-days.ts), so a full-body day led by
+// pull-ups is an upper day; the word reader called it legs.
+check('upper, legs (a lower-body main lift), cardio and free days', weekShapeFrom(week).map(s => s.kind).join(' ') === 'upper rest legs rest upper cardio rest', weekShapeFrom(week))
 
 console.log('\n2. Two classes a week (his Tue/Thu): the easy base only')
 const tueThu = shapeOf('U R L R U R R')

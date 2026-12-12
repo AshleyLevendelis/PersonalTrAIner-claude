@@ -66,7 +66,7 @@ export interface MomentFacts {
 
 /** One pattern worth a message (days-ahead.ts PatternAhead, the same shape). */
 export type PatternFact =
-  | { kind: 'stuck_lift'; lift: string; weight: string; sessions: number; option?: OptionKey; repsTop?: number; lighter?: string }
+  | { kind: 'stuck_lift'; lift: string; weight: string; sessions: number; option?: OptionKey; repsTop?: number; lighter?: string; easy?: 'step' | 'reps_first' | 'hold' }
   | { kind: 'too_hard'; times: number }
   | { kind: 'low_protein'; days: number }
 
@@ -164,7 +164,9 @@ export function aheadFacts(ahead: unknown, localToday: string): Pick<MomentFacts
     // ITS ONE OPTION, read only from the app's own keys (progression-options.ts); anything else is the plain ask.
     const option = p.option === 'tell_effort' || p.option === 'add_a_rep' || p.option === 'step_down' || p.option === 'swap' ? p.option : undefined
     out.pattern = { kind: 'stuck_lift', lift: text(p.lift)!, weight: text(p.weight, 30)!, sessions: count(p.sessions)!,
-      ...(option ? { option } : {}), ...(count(p.repsTop) ? { repsTop: count(p.repsTop)! } : {}), ...(text(p.lighter, 30) ? { lighter: text(p.lighter, 30)! } : {}) }
+      ...(option ? { option } : {}), ...(count(p.repsTop) ? { repsTop: count(p.repsTop)! } : {}), ...(text(p.lighter, 30) ? { lighter: text(p.lighter, 30)! } : {}),
+      // What Too easy does for him, from the app's own two keys only; absent is the find-your-weight session.
+      ...(p.easy === 'step' || p.easy === 'reps_first' || p.easy === 'hold' ? { easy: p.easy } : {}) }
   } else if (p?.kind === 'too_hard' && count(p.times)) {
     out.pattern = { kind: 'too_hard', times: count(p.times)! }
   } else if (p?.kind === 'low_protein' && count(p.days)) {
@@ -237,7 +239,7 @@ export interface CoachMessageDetail {
   /** What is coming up (25 Nov 2026): today's session, a clash, a pattern. Absent reads as the plain sentence. */
   session?: { name: string; lift: string | null; weight: string | null } | null
   clash?: { activity: string; when: 'today' | 'yesterday'; lift: string | null } | null
-  pattern?: { kind: 'stuck_lift'; lift: string; weight: string; sessions: number; option?: OptionKey; repsTop?: number; lighter?: string } | { kind: 'too_hard'; times: number } | { kind: 'low_protein'; days: number } | null
+  pattern?: { kind: 'stuck_lift'; lift: string; weight: string; sessions: number; option?: OptionKey; repsTop?: number; lighter?: string; easy?: 'step' | 'reps_first' | 'hold' } | { kind: 'too_hard'; times: number } | { kind: 'low_protein'; days: number } | null
   /** This week's bests, named with their numbers (25 Nov 2026, the review that says what moved). */
   weekBests?: { lift: string; best: string }[]
 }

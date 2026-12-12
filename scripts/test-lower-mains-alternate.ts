@@ -127,7 +127,37 @@ console.log('\n5. A short hypertrophy week feeds chest and back, and a week carr
   check('5f. ...and the same two carry days on a functional week are not a fault', !fn.includes('carries_more_than_goal_needs'), fn)
   // Combat style asks for carries itself (the grid's first run: all 789 flags were combat); the style's choice, not a fault.
   const combat = rulesFor({ ...short('hypertrophy'), training_style: 'combat' } as UserProfile, qaWeek)
-  check('5g. ...nor on a combat-style week, whose style asks for them (while 5e still flags the same week for a hybrid one)', !combat.includes('carries_more_than_goal_needs') && qa.includes('carries_more_than_goal_needs'), combat)
+  check('5g. ...nor on a combat-style week of two carry days, whose style asks for them (while 5e still flags the same week for a hybrid one)', !combat.includes('carries_more_than_goal_needs') && qa.includes('carries_more_than_goal_needs'), combat)
+  // B5 (12 Dec 2026, CSCS): a fighter on a muscle or fat-loss goal carries on two days at most. A third carry day is flagged
+  // for combat too; a conditioning goal keeps the style's carry every day.
+  const threeCarry = JSON.parse(JSON.stringify(qaWeek)) as MesocycleWeek[]
+  threeCarry[0].days[0].exercises.push(ex("Farmer's Walk", 3) as never)
+  const combat3 = rulesFor({ ...short('hypertrophy'), training_style: 'combat' } as UserProfile, threeCarry)
+  const combat3c = rulesFor({ ...short('conditioning'), training_style: 'combat' } as UserProfile, threeCarry)
+  check('5h. a combat week carrying on three days is flagged on hypertrophy, never on conditioning', combat3.includes('carries_more_than_goal_needs') && !combat3c.includes('carries_more_than_goal_needs'), { combat3, combat3c })
+  // GENERATION: every combat muscle or fat-loss week carries on two days at most; a combat conditioning week still carries
+  // on more (the case binds: the style's own carry on every day).
+  const carryDays = (days: { exercises: { name: string }[] }[]) => days.filter(d => d.exercises.some(e => getExerciseEntry(e.name)?.movement_pattern === 'carry')).length
+  const over: string[] = []
+  let condMax = 0, walked = 0
+  for (const goal of ['hypertrophy', 'fat_loss', 'conditioning']) for (const n of [3, 4, 5, 6]) for (const len of ['30-45', '45-60', '60-90']) for (const split of ['ai_recommendation', 'full_body', 'upper_lower']) {
+    const p = { ...profile(split, n, 'combat'), fitness_goal: goal, session_duration_preference: len } as unknown as UserProfile
+    const week = quiet(() => { setRandomSource(seededRngFromKey(`carry|${goal}|${n}|${len}|${split}`)); try { return generateMesocycle(p).find(w => !w.isCalibrationWeek && !w.is_deload)! } finally { resetRandomSource() } })
+    walked++
+    const c = carryDays(week.days)
+    if (goal === 'conditioning') condMax = Math.max(condMax, c)
+    else if (c > 2) over.push(`${goal} ${n}d ${len} ${split}: ${c}`)
+  }
+  check('5i. a generated combat week on a muscle or fat-loss goal carries on two days at most', over.length === 0 && walked === 108, over)
+  check('5j. ...while a combat conditioning week still carries on more than two (the cap is the goal\'s, and it binds)', condMax > 2, condMax)
+  // 3d (the lead's review of batch 1): no goal set reads as the policy reads it (hypertrophy), so the cap still holds.
+  let noGoalMax = 0
+  for (const n of [4, 5, 6]) {
+    const p = { ...profile('ai_recommendation', n, 'combat'), fitness_goal: undefined, session_duration_preference: '60-90' } as unknown as UserProfile
+    const week = quiet(() => { setRandomSource(seededRngFromKey(`carry|nogoal|${n}`)); try { return generateMesocycle(p).find(w => !w.isCalibrationWeek && !w.is_deload)! } finally { resetRandomSource() } })
+    noGoalMax = Math.max(noGoalMax, carryDays(week.days))
+  }
+  check('5k. a combat week with no goal set is capped as the policy reads it (hypertrophy): two carry days at most', noGoalMax > 0 && noGoalMax <= 2, noGoalMax)
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed`)

@@ -12,7 +12,8 @@ import {
 import { effortForRpe, effortLabel, type EffortKey } from '@/lib/cardio-effort'
 import { tracksSteps } from '@/lib/cardio-kinds'
 import type { CardioLogView } from '@/lib/cardio-log-store'
-import { estimatedMaxHeartRate, mostlyZone, ZONES, type HeartReading } from '@/lib/heart-series'
+import { mostlyZone, ZONES, type HeartReading } from '@/lib/heart-series'
+import { useZoneBasis, type ZoneFallback } from '@/hooks/useZoneBasis'
 import { isPhoneApp } from '@/lib/steps-store'
 import { pairedStrap, liveHeartSource, useLiveHeartRate } from '@/lib/strap-live'
 import { startLiveSteps, useLiveSteps, useLiveStepsState } from '@/lib/live-steps'
@@ -51,10 +52,12 @@ function Title({ name }: { name: string }) {
   )
 }
 
-export function RecordActivityCard({ profileId, date, body, noHeartBands, onLogged }: {
+export function RecordActivityCard({ profileId, date, body, zoneFallback, noHeartBands, onLogged }: {
   profileId: string
   date: string
   body: BodyForEstimate
+  /** The profile the phone holds in memory: with no signal, the zones come from its age as before B5. */
+  zoneFallback?: ZoneFallback | null
   /** A health condition or pregnancy is ticked: heart rate is shown, never sorted into zones. */
   noHeartBands?: boolean
   /** A workout was logged: the day re-reads itself. */
@@ -121,7 +124,11 @@ export function RecordActivityCard({ profileId, date, body, noHeartBands, onLogg
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rec?.startedAt, endedAt])
 
-  const estimatedMax = noHeartBands ? null : estimatedMaxHeartRate(body.age)
+  // THE ONE ZONE SCALE (B5): the same reads and function as the cardio card and Profile; a failed read is no zones.
+  // THE SAME SESSION NEVER STORES A DIFFERENT EFFORT BY NETWORK TIMING (the lead's review 1b): the effort logged is the
+  // zone's word, so the ended card waits for the scale (undefined: still reading) before it offers the log.
+  const zoneBasisRead = useZoneBasis(profileId, date, !noHeartBands, zoneFallback)
+  const estimatedMax = zoneBasisRead ?? null
 
   if (!rec) {
     if (!logged) return null
@@ -139,7 +146,7 @@ export function RecordActivityCard({ profileId, date, body, noHeartBands, onLogg
           minutes={logged.view.duration_minutes} km={logged.view.distance_km == null ? null : Number(logged.view.distance_km)} showPace={tracksSteps(logged.name)}
           kcal={logged.view.active_kcal ?? null} kcalEstimated={!!logged.view.kcal_estimated} steps={logged.view.steps ?? null}
           avgHeart={logged.view.avg_heart_rate ?? null} maxHeart={logged.view.max_heart_rate ?? null}
-          samples={logged.samples} start={logged.start} end={logged.end} estimatedMax={estimatedMax}
+          samples={logged.samples} start={logged.start} end={logged.end} zoneScale={estimatedMax}
         />
         <p className="flex items-start gap-1.5 rounded-[12px] bg-primary/10 px-3 py-2.5 text-[0.8125rem] leading-[1.45] text-primary-text" data-record-logged role="status">
           <Check className="mt-0.5 size-3.5 shrink-0" aria-hidden />
@@ -176,7 +183,7 @@ export function RecordActivityCard({ profileId, date, body, noHeartBands, onLogg
             <div className="rounded-[12px] bg-muted/40 px-3 py-2">
               <p className="text-[0.625rem] font-semibold uppercase tracking-[.12em] text-muted-foreground">Heart rate</p>
               <div className="mt-0.5 text-[1.125rem] font-semibold" data-record-live-heart>
-                {liveBpm != null ? <LiveHeart className="text-foreground" estimatedMax={estimatedMax} /> : <span className="text-muted-foreground">–</span>}
+                {liveBpm != null ? <LiveHeart className="text-foreground" zoneScale={estimatedMax} /> : <span className="text-muted-foreground">–</span>}
               </div>
             </div>
             {onFoot && (
@@ -249,7 +256,7 @@ export function RecordActivityCard({ profileId, date, body, noHeartBands, onLogg
   // THE ZONE, when the heart rate gives one: the zone the summary calls "mostly", from the same readings. The effort
   // stored is that zone's own word (zones 1-2 Easy, 3 Steady, 4-5 Hard: heart-series.ts ZONES), so the week and the
   // coach read it exactly as they read a tapped effort.
-  const zone = samples ? mostlyZone(zonesFor({ samples, start, end, estimatedMax })) : null
+  const zone = samples ? mostlyZone(zonesFor({ samples, start, end, zoneScale: estimatedMax })) : null
 
   const log = (effort: EffortKey, byZone: number | null = null) => {
     if (!figures) return
@@ -267,7 +274,7 @@ export function RecordActivityCard({ profileId, date, body, noHeartBands, onLogg
         <Title name={name} />
       </div>
       {/* Until the phone has answered, "Reading": never a half-empty card that looks like no steps were taken. */}
-      {reading || !figures || !samples ? (
+      {reading || !figures || !samples || zoneBasisRead === undefined ? (
         <p className="text-sm text-muted-foreground" data-record-reading>Reading your phone…</p>
       ) : (
         <>
@@ -275,7 +282,7 @@ export function RecordActivityCard({ profileId, date, body, noHeartBands, onLogg
             <WorkoutFigures
               minutes={minutes} km={figures.distanceKm} showPace={onFoot} kcal={figures.kcal} kcalEstimated={figures.kcalEstimated} steps={figures.steps}
               avgHeart={figures.avgHeartRate} maxHeart={figures.maxHeartRate}
-              samples={samples} start={start} end={end} estimatedMax={estimatedMax}
+              samples={samples} start={start} end={end} zoneScale={estimatedMax}
             />
           </div>
           {(figures.stepsFromWatch || figures.distanceFromWatch) && (

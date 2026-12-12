@@ -1,3 +1,4 @@
+import { latePregnancyHold } from '@/lib/late-pregnancy-hold'
 import { onSessionFinishRequest, takeSessionFinishRequest } from '@/lib/session-finish-channel'
 import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
 import { noteForProfile, isPregnant, lateInPregnancy, zonesBarred } from '@/lib/health-conditions'
@@ -814,7 +815,7 @@ export function TodayPanel({
     const target = editTarget(todayRef)
     if (!target.ok) return target.refusal
     const result = await rebuildDayAroundMainLift({
-      mesocycle, profile, weekNumber: liveWeek, dayName: target.planDayName, exclusions,
+      mesocycle, profile, weekNumber: liveWeek, dayName: target.planDayName, exclusions, planCreatedAt: planCreatedAt ?? profile.created_at,
     })
     if (!result.changed) return say(result.refusal ?? "I couldn't rebuild that one.")
     const saved = await applySessionEdit({ mesocycle: result.mesocycle, changed: true }, 'today')
@@ -894,7 +895,7 @@ export function TodayPanel({
     const { planSessionKindToday } = await import('@/lib/session-kind')
     const plan = await planSessionKindToday({
       mesocycle, profile, weekNumber: ref.weekNumber, dayName: target.planDayName, kind, moves, exclusions,
-      loggedSets: isToday ? loggedWorkingToday : 0, sayDay: isToday ? 'today' : ref.sayDay,
+      loggedSets: isToday ? loggedWorkingToday : 0, sayDay: isToday ? 'today' : ref.sayDay, planCreatedAt: planCreatedAt ?? profile.created_at,
     })
     return plan.ok ? plan : { ok: false, refusal: sayDayIn(plan.refusal, ref) ?? plan.refusal }
   }
@@ -1025,7 +1026,7 @@ export function TodayPanel({
     const tier = mapTier(entry.mechanics_tier)
     const programming = peerProgrammingFor(day.exercises.length > 0 ? day.exercises : week.days.flatMap(d => d.exercises), tier)
     if (!programming) return null
-    const load = await priceAddedLift(entry, profile, programming, week, mesocycle)
+    const load = await priceAddedLift(entry, profile, programming, week, mesocycle, latePregnancyHold(profile, mesocycle, planCreatedAt ?? profile.created_at))
     return { load, day, planDay }
   }
 
@@ -2414,7 +2415,7 @@ export function TodayPanel({
           {watchRows && (
             <Suspense fallback={null}>
               <WatchLink rows={watchRows} cardio={watchTodayCardio} days={watchAhead} listEl={listEl} today={today} logs={logs}
-                title={workout!.focus?.trim() || 'Today\'s session'} age={profile?.age ?? null}
+                title={workout!.focus?.trim() || 'Today\'s session'} profileId={profileId} zoneFallback={profile}
                 noZones={zonesBarred(profile?.health_conditions)} finished={status === 'finished'} />
             </Suspense>
           )}
@@ -2580,7 +2581,7 @@ export function TodayPanel({
       {!watchRows && isPhoneApp() && (watchAhead.length > 0 || !!watchTodayCardio) && !peekDay && (
         <Suspense fallback={null}>
           <WatchLink rows={[]} cardio={watchTodayCardio} days={watchAhead} listEl={null} today={today} logs={logs}
-            title={workout?.focus?.trim() || 'Cardio'} age={profile?.age ?? null} noZones={zonesBarred(profile?.health_conditions)} />
+            title={workout?.focus?.trim() || 'Cardio'} profileId={profileId} zoneFallback={profile} noZones={zonesBarred(profile?.health_conditions)} />
         </Suspense>
       )}
 

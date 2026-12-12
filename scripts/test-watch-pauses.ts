@@ -26,22 +26,22 @@ console.log('\n1. Time in zones leaves a pause out')
   for (let s = 900; s <= 1200; s += 10) samples.push({ at: at(s), bpm: 120 })
   const start = new Date(t0), end = new Date(t0 + min(20))
   const pauses = [{ start: t0 + min(5), end: t0 + min(15) }]
-  const z = heartZones(samples, start, end, 200, pauses)
+  const z = heartZones(samples, start, end, { maxBpm: 200 }, pauses)
   check('the 10 paused minutes add nothing to zone 5', z?.ms?.[4] === 0, z?.ms)
   check('zone 2 is the 10 minutes moving, the reading before the pause stopping at it', z?.ms?.[1] === min(10), z?.ms)
-  const old = heartZones(samples, start, end, 200)
+  const old = heartZones(samples, start, end, { maxBpm: 200 })
   check('the same readings with no pauses given are read exactly as before (zone 5 counted)', (old?.ms?.[4] ?? 0) > min(9), old?.ms)
   // A pause with no readings in it: the last reading before is never held across it.
   const quiet = samples.filter(r => { const s = (Date.parse(r.at) - t0) / 1000; return s < 300 || s >= 900 })
-  const zq = heartZones(quiet, start, end, 200, pauses)
-  const zqOld = heartZones(quiet, start, end, 200)
+  const zq = heartZones(quiet, start, end, { maxBpm: 200 }, pauses)
+  const zqOld = heartZones(quiet, start, end, { maxBpm: 200 })
   check('a quiet pause: the reading before it is not held across it (10 minutes, not 15)', zq?.ms?.[1] === min(10), zq?.ms)
   check("...where with no pauses the reading before is held up to 5 minutes, as before (14:50)", zqOld?.ms?.[1] === min(10) + 290_000, zqOld?.ms)
   // Coverage: 10 minutes of readings in a 20-minute window with 10 paused covers the time moving, so a chart is drawn.
   // Coverage binds here: 9 of the 10 minutes moving have readings (the first minute none), under half the 20-minute
   // window but well over half the time moving.
   const late = quiet.filter(r => (Date.parse(r.at) - t0) / 1000 >= 60)
-  check('the pause leaves the span too, so a paused workout\'s readings still cover it (9 of 10 minutes moving)', heartZones(late, start, end, 200, pauses) != null)
+  check('the pause leaves the span too, so a paused workout\'s readings still cover it (9 of 10 minutes moving)', heartZones(late, start, end, { maxBpm: 200 }, pauses) != null)
 }
 
 console.log('\n2. The bridge reads the new fields, and an older watch as before')

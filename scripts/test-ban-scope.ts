@@ -75,7 +75,7 @@ async function main() {
     // Thursday 8 Oct, the session finished: Monday, Tuesday and Thursday of
     // week 1 are trained; everything from Saturday on is still to come.
     const guard = guardOn(THU, [THU])
-    const banned = await silentlyAsync(() => banExerciseFromMesocycle({ mesocycle: plan, profile: sam, bannedName: victim, exclusions: [victim], isProtected: guard }))
+    const banned = await silentlyAsync(() => banExerciseFromMesocycle({ mesocycle: plan, profile: sam, bannedName: victim, exclusions: [victim], isProtected: guard, planCreatedAt: undefined }))
     const w1 = banned.find(w => w.week_number === 1)!
     check('the finished Thursday still holds it, exactly as trained',
       w1.days.find(d => d.day === 'Thursday') === thursday, w1.days.find(d => d.day === 'Thursday')?.exercises.map(e => e.name))
@@ -85,7 +85,7 @@ async function main() {
     check('...every trained session holding it kept it',
       trainedHolders.length > 0 && trainedHolders.every(k => { const [w, d] = k.split('|'); return banned.find(x => x.week_number === Number(w))!.days.find(x => x.day === d)!.exercises.some(e => e.name === victim) }), trainedHolders)
     // Not vacuous: the same ban with no guard rewrites the finished day.
-    const unguarded = await silentlyAsync(() => banExerciseFromMesocycle({ mesocycle: plan, profile: sam, bannedName: victim, exclusions: [victim], isProtected: null }))
+    const unguarded = await silentlyAsync(() => banExerciseFromMesocycle({ mesocycle: plan, profile: sam, bannedName: victim, exclusions: [victim], isProtected: null, planCreatedAt: undefined }))
     check('with no guard the finished day WOULD change (the check above is not vacuous)',
       unguarded.find(w => w.week_number === 1)!.days.find(d => d.day === 'Thursday') !== thursday && !containsExerciseName(unguarded, victim))
 
@@ -113,7 +113,7 @@ async function main() {
     const loadsAndPasses = (src: string) => loadsGuard.test(src)
       // The LOADED guard, by shorthand: "isProtected: null" would also name
       // the key and switch the guard off (caught by mutation).
-      && /banExerciseFromMesocycle\(\{[^}]*[\s,{]isProtected,?\s*\}\)/.test(src)
+      && /banExerciseFromMesocycle\(\{[^}]*[\s,{]isProtected(?:,\s*planCreatedAt[^,}]*)?,?\s*\}\)/.test(src)
     check('the screen\'s ban', loadsAndPasses(screen))
     check('the coach\'s ban', loadsAndPasses(coachExec))
     check('the coach\'s card counts with the same guard',

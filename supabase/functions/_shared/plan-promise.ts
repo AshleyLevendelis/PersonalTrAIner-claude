@@ -193,7 +193,8 @@ export const PLAN_SCHEME_NUDGE =
   "mechanism for it: his plan prints its own sets, reps and weights every week. Answer him again now, in your own voice " +
   "as his coach texting. Offer ONLY what the app can do, from PATTERNS THE APP SEES when it lists options for a lift " +
   "(each names its tool), otherwise: the weight goes up a step once every set reaches the top of its rep range; telling " +
-  "you a lift felt easy makes its next session start about 10% heavier; a small drop in weight to rebuild the reps " +
+  "you a lift felt easy moves its next session on (about 10% heavier to find the weight; one step, or more reps first " +
+  "where a step is a big jump, for a beginner, a lift on a sore joint or in pregnancy; from 28 weeks pregnant it keeps the weight, as her weights hold); a small drop in weight to rebuild the reps " +
   "(propose_exercise_dose). Say it as one short offer he can say yes to. Never a rep cycle, wave, percentage scheme or " +
   "week-by-week rep plan, and never say what you will do next week. Plain text, no headers, no bold.)"
 
@@ -201,7 +202,7 @@ export const PLAN_SCHEME_NUDGE =
 export const PLAN_SCHEME_FLOOR =
   "Your plan sets the reps and weights each week, so I won't put a separate scheme on top of it. What moves a weight: " +
   "once every set reaches the top of its rep range it goes up a step, and if a lift has felt easy, tell me and its next " +
-  "session starts about 10% heavier. How has it been feeling?\n" +
+  "session moves on: heavier, or more reps first where one step is a big jump. How has it been feeling?\n" +
   '[QUICK_REPLIES: "It\'s felt easy" | "About right" | "It\'s been hard"]'
 
 /**

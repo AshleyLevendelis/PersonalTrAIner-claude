@@ -78,8 +78,21 @@ export interface ProgressionOption {
   how: string
 }
 
+/** What "Too easy" does for this lift and lifter (progression-engine.ts tooEasyMove, held equal by test:progression-rules). */
+export type EasyMove = 'search' | 'step' | 'reps_first' | 'hold'
+
+/** What Too easy will do, said the way an option's "how" says it (the lead's review of batch 1, 2c/3a). */
+export function tooEasyHow(move: EasyMove | null | undefined): string {
+  if (move === 'hold') return 'Too easy keeps this weight: from 28 weeks her weights hold'
+  if (move === 'step') return 'Too easy moves the next session up one step'
+  if (move === 'reps_first') return 'Too easy keeps the weight and adds reps first (one step is a big jump at this weight), then moves it up'
+  return 'Too easy starts the next session about 10% heavier and finds the weight'
+}
+
 export interface ProgressionRead {
   lift: string
+  /** What Too easy does for this lift and lifter. */
+  easyMove: EasyMove
   finding: StallFinding
   /** A stall the coach may name: same weight, no rep gained, in a loading week, not the plan holding it. */
   stalled: boolean
@@ -133,6 +146,8 @@ export function readProgression(input: {
   mainLift: boolean
   stepKg: number | null
   floorKg?: number
+  /** What Too easy does for him on this lift (progression-engine.ts tooEasyMove); absent, the find-your-weight session. */
+  easyMove?: EasyMove | null
 }): ProgressionRead {
   const all = input.sessions.filter(s => s.sets.length > 0)
   const last = all[all.length - 1]
@@ -141,7 +156,7 @@ export function readProgression(input: {
   const run: LiftSession[] = []
   for (let i = all.length - 1; i >= 0 && top(all[i]).w === lastTop.w; i--) run.unshift(all[i])
   const base = {
-    lift: input.lift, weightKg: lastTop.w, sessions: run.length,
+    lift: input.lift, easyMove: input.easyMove ?? 'search' as EasyMove, weightKg: lastTop.w, sessions: run.length,
     repsFirst: run.length ? top(run[0]).r : 0, repsLast: lastTop.r, repsTop: input.repsTop,
     lighterKg: null as number | null, options: [] as ProgressionOption[],
   }
@@ -169,7 +184,7 @@ export function readProgression(input: {
 
   const tellEffort: ProgressionOption = {
     key: 'tell_effort', tool: 'propose_lift_effort',
-    how: 'Answer how it felt after the last set (or tell me): Too easy starts the next session about 10% heavier and finds the weight; About right two sessions running moves it up a step.',
+    how: `Answer how it felt after the last set (or tell me): ${tooEasyHow(input.easyMove)}; About right two sessions running moves it up a step.`,
   }
   const addRep: ProgressionOption = {
     key: 'add_a_rep', tool: null,
@@ -211,7 +226,7 @@ export function progressionFactLine(read: ProgressionRead): string | null {
     case 'deload_week': return `- ${read.lift}: this is a DELOAD week, lighter on purpose. Its weight is not meant to move this week, so it is not a plateau: never offer a fix for it this week.`
     case 'testing_week': return `- ${read.lift}: this is the TESTING week, which finds the working weights. Nothing has been set to stall against yet.`
     case 'plan_held': return `- ${read.lift}: ${w}, every set at the top of the range: the plan's next step moves it, not him. Not a plateau.`
-    case 'next_goes_up': return `- ${read.lift}: his last answer was Too easy, so the next session already starts heavier and finds his weight. Nothing to fix.`
+    case 'next_goes_up': return `- ${read.lift}: his last answer was Too easy, so ${read.easyMove === 'hold' ? 'from 28 weeks her weights hold, so the next session stays at this weight' : read.easyMove === 'step' ? 'the next session already goes up one step' : read.easyMove === 'reps_first' ? 'the next session already adds reps first at this weight (one step is a big jump here), then the weight follows' : 'the next session already starts heavier and finds his weight'}. Nothing to fix.`
     case 'app_steps_down': return `- ${read.lift}: hard or short two sessions running, so the app already brings it down to ${fmt(read.lighterKg ?? read.weightKg)} next time to get the reps back. Nothing else to fix.`
     default: {
       const why = read.finding === 'no_effort_answer' ? 'with no answer to how it felt'

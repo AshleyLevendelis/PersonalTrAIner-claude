@@ -319,7 +319,7 @@ export function patchBlockFromLiftedKg(
   mesocycle: MesocycleWeek[],
   profile: UserProfile,
   anchor: LiftedAnchor,
-): { next: MesocycleWeek[]; patched: boolean } {
+): { next: MesocycleWeek[]; patched: boolean; unmarked?: boolean } {
   const entry = getExerciseEntry(anchor.exerciseName)
   if (!entry) return { next: mesocycle, patched: false }
   const fromWeek = anchor.fromWeekInBlock ?? 1
@@ -342,6 +342,8 @@ export function patchBlockFromLiftedKg(
   const reachableKg = prescribeLoad(entry, profile, { forceStartingWeightKg: anchor.liftedKg }).starting_weight_kg ?? anchor.liftedKg
 
   let patched = false
+  /** A find-your-weight mark cleared where the number did not move (B5f): `patched` still means the number moved. */
+  let unmarked = false
   const next = mesocycle.map(week => {
     if (week.block_number !== anchor.blockNumber) return week
     if ((week.week_in_block ?? 1) < fromWeek) return week
@@ -372,7 +374,13 @@ export function patchBlockFromLiftedKg(
     // is defined by being lighter; bringing it down to its fraction is the
     // plan keeping its own rule, not this path acting as a brake.
     const deloadTooHeavy = week.is_deload && target.suggested_load_kg != null && target.suggested_load_kg > targetKg
-    if (!deloadTooHeavy && target.suggested_load_kg != null && target.suggested_load_kg >= targetKg) return week
+    // A FIND-YOUR-WEIGHT PRICE SHE HAS NOW LIFTED IS HER NUMBER (B5f, the lead's review of B5e F2): where the printed
+    // number already IS what she lifted, nothing moves, but the guess mark goes, so the 28-week hold reads it again.
+    const unmark = (): MesocycleWeek => {
+      unmarked = true
+      return { ...week, days: week.days.map(d => (d.day === at.dayName ? { ...d, exercises: d.exercises.map((e, i) => (i === at.index ? { ...e, find_weight_price: undefined } : e)) } : d)) }
+    }
+    if (!deloadTooHeavy && target.suggested_load_kg != null && target.suggested_load_kg >= targetKg) return target.find_weight_price && target.suggested_load_kg === targetKg ? unmark() : week
 
     const load = prescribeLoad(entry, profile, {
       targetRpeLabel: target.intensity || '',
@@ -385,7 +393,7 @@ export function patchBlockFromLiftedKg(
     // more clamp inside prescribeLoad (a backpack's strap limit) can hand back
     // exactly what was already printed; that week is left as it was, and if
     // every week is, nothing was patched and nothing may be announced.
-    if (load.starting_weight_kg === target.suggested_load_kg) return week
+    if (load.starting_weight_kg === target.suggested_load_kg) return target.find_weight_price ? unmark() : week
     const patchedEx: Exercise = {
       ...target,
       suggested_load: load.display,
@@ -400,6 +408,8 @@ export function patchBlockFromLiftedKg(
       load_hold: load.hold ?? undefined,
       // Her own lifted weight, so the proportion clamps leave it standing (types.ts, load_from_log).
       load_from_log: true,
+      // A weight she lifted is no longer the find-your-weight guess (B5e F2): the 28-week hold reads it again.
+      find_weight_price: undefined,
     }
     patched = true
     return {
@@ -409,7 +419,7 @@ export function patchBlockFromLiftedKg(
         : d)),
     }
   })
-  return { next, patched }
+  return { next, patched, unmarked }
 }
 
 /**
@@ -460,6 +470,8 @@ export function lowerBlockFromKg(
       load_guidance: load.basis,
       load_hold: load.hold ?? undefined,
       load_from_log: true,
+      // A weight she lifted is no longer the find-your-weight guess (B5e F2): the 28-week hold reads it again.
+      find_weight_price: undefined,
     }
     patched = true
     return {

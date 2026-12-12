@@ -269,7 +269,7 @@ export function ExerciseTab({
     const trial = (scope: SwapScope) => swapExerciseInMesocycle({
       mesocycle, profile, currentWeekNumber: weekNumber,
       dayName: swapTarget.dayName, exIndex: swapTarget.exIndex,
-      newExercise: candidate, scope,
+      newExercise: candidate, scope, planCreatedAt: planCreatedAt ?? profile.created_at,
     })
     const [today, block] = await Promise.all([trial('today'), trial('permanent')])
     const before = mesocycle.find(w => w.week_number === weekNumber)

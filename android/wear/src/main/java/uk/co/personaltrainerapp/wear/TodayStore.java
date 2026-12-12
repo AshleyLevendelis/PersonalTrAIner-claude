@@ -94,12 +94,30 @@ final class TodayStore {
      * one. The sets ticked on the watch and an Undo held down are kept (LiftFlow.doneCount).
      */
     static void save(Context c, String json) {
-        SharedPreferences.Editor e = prefs(c).edit().putString("json", json);
+        SharedPreferences.Editor e = prefs(c).edit().putString("json", keepZoneScale(prefs(c).getString("json", null), json));
         String day = today();
         for (String k : prefs(c).getAll().keySet()) {
             if (k.equals("chosen:" + day) || k.startsWith("skip:" + day + ":") || k.startsWith("reps:" + day + ":") || k.startsWith("kg:" + day + ":")) e.remove(k);
         }
         e.apply();
+    }
+
+    /**
+     * A PAYLOAD WITH NO ZONE SCALE KEEPS THE LAST GOOD ONE (the lead's review of batch 1, 1b): the phone leaves
+     * "estimatedMax" out while it has not read his scale (mid-read, or no signal with nothing in memory). A 0 it SENDS
+     * means no zones on purpose (a health condition), and is kept as sent.
+     */
+    static String keepZoneScale(String before, String json) {
+        try {
+            JSONObject now = new JSONObject(json);
+            if (now.has("estimatedMax") || before == null) return json;
+            JSONObject old = new JSONObject(before);
+            if (old.has("estimatedMax")) now.put("estimatedMax", old.optInt("estimatedMax", 0));
+            if (old.has("restingBpm")) now.put("restingBpm", old.optInt("restingBpm", 0));
+            return now.toString();
+        } catch (Exception e) {
+            return json;
+        }
     }
 
     /** Everything the watch kept for him: the plan, the week ahead, his maximum, his choices and ticks. */
@@ -133,6 +151,14 @@ final class TodayStore {
         try {
             String raw = prefs(c).getString("json", null);
             return raw == null ? 0 : new JSONObject(raw).optInt("estimatedMax", 0);
+        } catch (Exception e) { return 0; }
+    }
+
+    /** The resting rate the phone's zones are on (the reserve), from the same message; 0 for none (a share of the maximum). */
+    static int restingBpm(Context c) {
+        try {
+            String raw = prefs(c).getString("json", null);
+            return raw == null ? 0 : new JSONObject(raw).optInt("restingBpm", 0);
         } catch (Exception e) { return 0; }
     }
 

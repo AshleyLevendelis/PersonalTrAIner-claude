@@ -1820,6 +1820,45 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   the printed plan is unchanged. Past 20 the coach's answer is a harder variation, which has no card yet.
   `test:bodyweight-progression` 4f2-4f4, sim:users B2
 
+### Builder B5, 12 Dec 2026 (CSCS, mine; BACKLOG has the basis)
+- **From 28 weeks pregnant the weights hold at what she LIFTED**: after a deload, the last loading session's heaviest set,
+  never the deload's weight; a whole-block swap never steps up from 28 weeks either. `test:progression-rules` §11,
+  `test:block-swap-reach` §3. **On every road (the lead's second review, R1-R4, B5c)**: a week's date is the PLAN START plus
+  whole weeks, never "today plus its number"; every replacement road (swap, ban, ease-off and its end, ceiling re-price,
+  rebuilds and the keep rules, session rebuild, session kind) and the add take the one hold context and end with ONE pass
+  over the finished weeks (`late-pregnancy-hold.ts`, the core generation runs); after a deload the held weight is the
+  card's anchor; "Too easy" from 28 weeks HOLDS ('hold') and every sentence says so. `test:block-swap-reach` §4,
+  `test:lift-effort` B5r-B5w. **And (the lead's third review, B5d)**: no plan start, no hold change (never a guess); a
+  weight she set herself and a testing week's price are never the hold; the pass never rewrites a week before today's or
+  a day its road protects; a week records each lift's HEAVIEST number, so a light day never pulls the heavy day down; after a deload a lift priced off the card takes the card's own
+  resume for its range (`resumeAfterDeloadFor`), capped at the anchor; generation dates its weeks as edits do
+  (`planWeekIsLate`, from `snapPlanStart`). `test:block-swap-reach` §5
+- **One quality cardio session when hard sport is light (batch 2 A, the rulebook's Decision 8)**: 2+ hard sport days a
+  week, every cardio day is steady; 1, one interval day a full day clear of the class (never on, before or after it; none
+  clear, steady); 0, the usual mix. It NARROWS the lead's 5 Dec "with a sport every cardio day is steady"; the cardio-days
+  advice reads the same rule. `test:hard-days`
+- **At most 3 hard days a week, never two in a row (batch 2 B, C6)**: one reader (`hard-days.ts`: hard sport days, sessions
+  the app added at RPE 7+, a lower-body compound main lift outside a deload); only what the APP added is eased (to easy,
+  same minutes, a line saying why), never his lifting or sport; runs are counted, never eased; the coach's conditioning
+  week refuses a hard session next to a class or legs day and a fourth hard day. `test:hard-days`
+- **The main lift's close variation by level (batch 2 C, Decision 2; NARROWS his 16 Nov "main lifts for the whole plan")**:
+  beginner none; novice blocks 3-4; intermediate and advanced blocks 2 and 4; an explicit tier-1 map only (squat <-> front
+  squat, deadlift -> trap bar or sumo, pull-ups <-> chin-ups), from the plan's own pool, else the base lift; the variation
+  keeps the belt its slot earned. Bench, overhead press and row have none until the catalogue holds a tier-1 one.
+  **`main_lift_changed_between_blocks` counts for novice and up before 12 Dec 2026 are not comparable.**
+  `test:exercise-consistency`, `test:advanced-lifter`
+- **"Too easy" for a lifter barred from catch-up is one step, never the 10% search** (beginner, flagged joint, "Other",
+  pregnancy, level or injuries not known). `test:lift-effort` B5
+- **A fighter on a muscle or fat-loss goal carries on two days a week at most** (`COMBAT_CARRY_DAYS`); conditioning and
+  functional keep the style's daily carry. `carries_more_than_goal_needs` counts for combat before 12 Dec are not
+  comparable. `test:lower-mains-alternate` 5h-5j
+- **Cool-down**: "Other" or an injuries list not read holds every stretch to a mild one; pregnant, the figure-4 is on a
+  bench. `test:session-shape-rules` 4j2-4j4
+- **ONE HEART-RATE ZONE DEFINITION FOR EVERY READER** (card, Profile, summary, live number, coach, watch): one scale
+  (`useZoneBasis`) and one function (`heart-series.ts zoneFloorBpm / zoneOf`), the reserve with 3+ mornings, never
+  stretched by a reading. A new zone reader asks these, never its own estimate. `test:session-shape-rules` 5h7-5h10.
+  Needs a phone and watch rebuild
+
 ### His rulings of 6 Dec 2026, the coach's cost and depth (Builder E14; `docs/plans/coach-prompt-trim.md`)
 - **(A) "trim the rulebook and make sure it's cached."** The coach's rulebook (`COACH_RULES`) and its tool list are the
   same bytes on every call for everyone, so Gemini's implicit cache can hit; nothing per-person or per-turn is ever

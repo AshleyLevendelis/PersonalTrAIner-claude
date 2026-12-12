@@ -86,7 +86,7 @@ console.log('\n1. What the app can do about a lift that has not moved')
   const logs = flat.flatMap(s => s.sets.map((x, i) => ({ exercise_name: 'Trap Bar Deadlift', date: s.date, weight_kg: x.w, reps_completed: x.r, set_number: i + 1, rpe: null })))
   // THE PLAN'S OWN TOP OF RANGE (the lead, 10 Dec 2026): 12 here, never a fixed 10, so the message names what the plan says.
   const prescribed = () => ({ weightKg: 97.5, repsMin: 8, repsMax: 12 })
-  const reads = stuckLiftReads({ sets: logs, prescribed, today: '2026-12-01', weekKind: 'deload', mainLift: () => true })
+  const reads = stuckLiftReads({ sets: logs, prescribed, today: '2026-12-01', weekKind: 'deload', mainLift: () => true, lifter: null })
   check('from his logs on a deload week: read as the deload', reads.length === 1 && reads[0].finding === 'deload_week', reads.map(r => r.finding))
   check('the plan week\'s flags say which kind it is', weekKindOf({ is_deload: true }) === 'deload' && weekKindOf({ isCalibrationWeek: true }) === 'testing' && weekKindOf({}) === 'loading' && weekKindOf(null) === null)
 
@@ -94,7 +94,8 @@ console.log('\n1. What the app can do about a lift that has not moved')
   check('no stuck-lift message at all in a deload week', patternAheadOf({ stuck: [{ name: 'Trap Bar Deadlift', weightKg: 95, reps: 8, sessions: 3 }], reads, tooHard: null, protein: null }) === null)
   const firstNotStalled = patternAheadOf({ stuck: [], reads: [readProgression({ ...base, weekKind: 'loading', sessions: [sess('a', 60, [8]), sess('b', 60, [8]), sess('c', 60, [8], [5])], lift: 'Leg Press' }), readProgression({ ...base, sessions: flat, weekKind: 'loading' })], tooHard: null, protein: null })
   check('the message is about the lift that IS stalled, not the first one read', firstNotStalled?.kind === 'stuck_lift' && firstNotStalled.lift === 'Trap Bar Deadlift', firstNotStalled)
-  const loadingReads = stuckLiftReads({ sets: logs, prescribed, today: '2026-12-01', weekKind: 'loading', mainLift: () => true })
+  // A lifter the app lets catch up (re-anchored 12 Dec 2026: with no lifter the read is the safe side, one step).
+  const loadingReads = stuckLiftReads({ sets: logs, prescribed, today: '2026-12-01', weekKind: 'loading', mainLift: () => true, lifter: { experience: 'intermediate', flaggedJoints: [], otherInjury: false, pregnant: false } })
   const pat = patternAheadOf({ stuck: [{ name: 'Trap Bar Deadlift', weightKg: 95, reps: 8, sessions: 3 }], reads: loadingReads, tooHard: null, protein: null })
   check('a loading week: the stuck lift, carrying its option and the plan\'s own top of range (12)', pat?.kind === 'stuck_lift' && pat.option === 'tell_effort' && pat.lighter === '92.5kg' && pat.repsTop === 12, pat)
   check('...and the About right message names that 12', /reaches 12 reps/.test(coachMessage('pattern_spotted', { name: 'Ashley', pattern: { ...(pat as object), option: 'add_a_rep' } as never })))

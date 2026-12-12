@@ -110,7 +110,7 @@ async function main() {
   const lateAdd = await executeExerciseAdd({ ...hurt, injuries: [], health_conditions: ['pregnancy'], due_date: '2027-02-27', id: undefined } as unknown as UserProfile, meso, addPayload('Bulgarian Split Squats'), [], '2026-12-19')
   check('...and the from-28-weeks rules bind an add reaching past 28 weeks', /from 28 weeks pregnant/.test(addErr(lateAdd).error), addErr(lateAdd))
   const chat0 = strip(readFileSync(join(ROOT, 'src/components/ChatAssistant.tsx'), 'utf8'))
-  check('the coach\'s add card runs the same rule, at the farthest day it reaches', /const addStop = swapHardStop\(found\.entry, poolProfile, exerciseExclusions, editReachesUntil\('permanent', on\.weekNumber\)\)/.test(chat0) && /executeExerciseAdd\(poolProfile, mesocycle, addPayload, exerciseExclusions, editReachesUntil\(addPayload\.scope, addPayload\.weekNumber\)\)/.test(chat0))
+  check('the coach\'s add card runs the same rule, at the farthest day it reaches', /const addStop = swapHardStop\(found\.entry, poolProfile, exerciseExclusions, editReachesUntil\('permanent', on\.weekNumber\)\)/.test(chat0) && /executeExerciseAdd\(poolProfile, mesocycle, addPayload, exerciseExclusions, editReachesUntil\(addPayload\.scope, addPayload\.weekNumber\)(?:, planCreatedAt \?\? profile\.created_at)?\)/.test(chat0))
 
   console.log('\n3. The card and the coach')
   const chat = strip(readFileSync(join(ROOT, 'src/components/ChatAssistant.tsx'), 'utf8'))
@@ -121,7 +121,7 @@ async function main() {
   check('...a stop is refused there', /if \(stop\) return \{ ok: false, reason: stop \}/.test(card))
   check('...and the movement line only when HE chose (never on the list\'s stand-in, nor on the coach\'s own pick when the list is empty)', /const patternNote = !pick \|\| pick\.replaced \|\| !replacementNamed\(userSaid, newEntry\.name, oldEx\.name\) \? null : swapPatternAdvice\(/.test(card))
   check('...the different-movement line and any kit, style or level warning are on the card, as warnings', /\.\.\.\(patternNote \? \[\{ severity: 'warn' as const, text: patternNote \}\] : \[\]\)/.test(card) && /\.\.\.fitWarnings\.map\(text => \(\{ severity: 'warn' as const, text \}\)\)/.test(card) && /const fitWarnings = swapFitWarnings\(newEntry, poolProfile, exerciseExclusions\)/.test(card))
-  check('confirm hands the stops to the executor', /executeExerciseSwap\(profile, mesocycle, \{ \.\.\.payload, scope \}, \{ profile: poolProfile, exclusions: exerciseExclusions, latestDate: editReachesUntil\(scope, payload\.weekNumber\) \}\)/.test(chat))
+  check('confirm hands the stops to the executor', /executeExerciseSwap\(profile, mesocycle, \{ \.\.\.payload, scope \}, \{ profile: poolProfile, exclusions: exerciseExclusions, latestDate: editReachesUntil\(scope, payload\.weekNumber\) \}(?:, planCreatedAt \?\? profile\.created_at)?\)/.test(chat))
   const fn = readFileSync(join(ROOT, 'supabase/functions/chat-gemini/index.ts'), 'utf8')
   check('the tool no longer says the replacement MUST be the same pattern', !/must be biomechanically similar/.test(fn) && !/for a biomechanically similar alternative/.test(fn))
   check('...it says his named choice is proposed, even a different movement', /when THEY name one, it is what they named, even a different kind of movement: propose it/.test(fn))

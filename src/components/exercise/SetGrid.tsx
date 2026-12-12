@@ -23,6 +23,8 @@ import { InlineRest, restBelongsToSet } from './InlineRest'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { prescriptionUnit } from '@/lib/set-log-store'
 import { computeSetRowNumbers, nextExtraSetNumber, filterWarmupSets, filterDropSets, rowKey, setLabel, setLabelLong, liveRamp, set1SaidKg, warmupRowNumbersOf, warmupTickRefused, type SetRef } from '@/lib/session-derive'
+import { tooEasyMove } from '@/lib/progression-engine'
+import { lifterContextOf } from '@/lib/lifter-context'
 import { lastTime, sameAsSet, setReading, loggedSetReading, loggedCountLabel, SET_WAITING_TO_SEND, SET_DID_NOT_SAVE, FIRST_LOG_NOTE, EFFORT_ASK, effortLabel, effortLine, setNudgeLine, warmupAtWorkingWeight } from '@/lib/coach-voice'
 import { repRange, setNudgeFor, type SetNudge } from '@/lib/set-nudge'
 import { bodyweightEffortLine, bodyweightSetNudge, bodyweightOfferOpen, type BodyweightAllowance } from '@/lib/bodyweight-progression'
@@ -296,6 +298,9 @@ export function SetGrid({
     ? existingLogs.reduce((a, b) => (b.set_number > a.set_number ? b : a))
     : null
   const felt = lastWorkingLog ? effortFromRpe(lastWorkingLog.rpe) : null
+  // WHAT TOO EASY WILL DO FOR HIM ON THIS LIFT (the lead's review of batch 1, 3a): the weight rule's own answer, so the
+  // line never promises a 10% search to a lifter held to one step (or reps first on a small weight).
+  const easyMove = tooEasyMove(Math.max(0, ...existingLogs.map(l => Number(l.weight_kg) || 0)), exerciseName, lifterContextOf(profile) ?? {})
   const sayEffort = (effort: LiftEffort) => {
     if (!lastWorkingLog || !profileId) return
     logSet({
@@ -1726,7 +1731,7 @@ export function SetGrid({
               </button>
             ))}
           </div>
-          {felt && <p className="text-[0.75rem] text-muted-foreground" data-testid="lift-effort-line">{bodyweightLift ? bodyweightEffortLine(felt, { belted: bodyweightLift.belted, offerOpen: bodyweightOfferOpen(bodyweightLift.allowance, bodyweightLift.addedKg) }) : effortLine(felt)}</p>}
+          {felt && <p className="text-[0.75rem] text-muted-foreground" data-testid="lift-effort-line">{bodyweightLift ? bodyweightEffortLine(felt, { belted: bodyweightLift.belted, offerOpen: bodyweightOfferOpen(bodyweightLift.allowance, bodyweightLift.addedKg) }) : effortLine(felt, easyMove)}</p>}
         </div>
       )}
       <button

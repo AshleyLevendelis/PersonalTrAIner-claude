@@ -150,8 +150,8 @@ async function main() {
   // HIS 26 NOV RULING: with a heart rate the zone logs it; with none, Easy / Steady / Hard ("Keep Easy/Steady/Hard").
   const cardCode = card.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
   check('with a heart rate zone, one Log button saves the zone\'s own effort word', /\{zone \? \([\s\S]*?onClick=\{\(\) => log\(ZONES\[zone - 1\]\.effort, zone\)\}[\s\S]*?\) : \([\s\S]*?<EffortBox effort=\{null\}/.test(cardCode))
-  check('...the zone is the one the summary charts (same readings, same estimate), and none with a condition ticked', /const zone = samples \? mostlyZone\(zonesFor\(\{ samples, start, end, estimatedMax \}\)\) : null/.test(cardCode) && /const estimatedMax = noHeartBands \? null : estimatedMaxHeartRate\(body\.age\)/.test(cardCode))
-  check('...and the effort question waits for the heart readings (never Easy / Steady / Hard for a moment before the zone)', /\{reading \|\| !figures \|\| !samples \? \(/.test(cardCode) && /useState<HeartReading\[\] \| null>\(null\)/.test(cardCode))
+  check('...the zone is the one the summary charts (same readings, same estimate), and none with a condition ticked', /const zone = samples \? mostlyZone\(zonesFor\(\{ samples, start, end, zoneScale: estimatedMax \}\)\) : null/.test(cardCode) && /const zoneBasisRead = useZoneBasis\(profileId, date, !noHeartBands, zoneFallback\)\s*const estimatedMax = zoneBasisRead \?\? null/.test(cardCode))
+  check('...and the effort question waits for the heart readings (never Easy / Steady / Hard for a moment before the zone)', /\{reading \|\| !figures \|\| !samples \|\| zoneBasisRead === undefined \? \(/.test(cardCode) && /useState<HeartReading\[\] \| null>\(null\)/.test(cardCode))
 
   console.log('\n7. Any cardio, started from Exercise; steps and distance only on foot (his words, 27 Nov 2026)')
   {
@@ -362,11 +362,11 @@ async function main() {
     // THE SCREEN'S HALF, as source (verify:record-activity drives it).
     const strip = (x: string) => x.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
     const cardSrc = strip(readFileSync('src/components/RecordActivityCard.tsx', 'utf8'))
-    check('the running card shows the live heart rate WITH its zone, and no zone where none is drawn (condition, no age)', /<LiveHeart className="text-foreground" estimatedMax=\{estimatedMax\} \/>/.test(cardSrc) && /const estimatedMax = noHeartBands \? null : estimatedMaxHeartRate\(body\.age\)/.test(cardSrc))
+    check('the running card shows the live heart rate WITH its zone, and no zone where none is drawn (condition, no age)', /<LiveHeart className="text-foreground" zoneScale=\{estimatedMax\} \/>/.test(cardSrc) && /const zoneBasisRead = useZoneBasis\(profileId, date, !noHeartBands, zoneFallback\)\s*const estimatedMax = zoneBasisRead \?\? null/.test(cardSrc))
     check('...and with no strap paired it says how to get live heart rate, and that the watch\'s fills in', /Pair your strap for live heart rate[^']*Your watch’s heart rate fills in when it syncs\./.test(cardSrc))
     check('...and the finished card names heart rate among what is still to come', /figures\.avgHeartRate == null && 'heart rate'/.test(cardSrc))
     const heartSrc = strip(readFileSync('src/components/LiveHeart.tsx', 'utf8'))
-    check('the zone is the summary\'s own (zoneOf), only when a maximum is given', /const zone = estimatedMax \? zoneOf\(bpm, Math\.max\(estimatedMax, bpm\)\) : null/.test(heartSrc))
+    check('the zone is the summary\'s own (zoneOf on the one scale, never stretched), only when a scale is given', /const zone = zoneScale \? zoneOf\(bpm, zoneScale\) : null/.test(heartSrc))
     const manifest = strip(readFileSync('android/app/src/main/AndroidManifest.xml', 'utf8').replace(/<!--[\s\S]*?-->/g, ''))
     check('Android declares "Physical activity" for the step counter', /<uses-permission android:name="android\.permission\.ACTIVITY_RECOGNITION" \/>/.test(manifest))
     const main = readFileSync('android/app/src/main/java/uk/co/personaltrainerapp/MainActivity.java', 'utf8')

@@ -172,7 +172,7 @@ async function main() {
   {
     const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
     const store = strip(readFileSync('src/lib/plan-adaptations-store.ts', 'utf8'))
-    check('an ease-off ending (expired or ended early) runs it on every day not trained', /bringBackStandIns\(w, dayName => !live\.isProtected\(w\.week_number, dayName\)/.test(store) && /const outcome = \{ \.\.\.reverted, mesocycle: weeks/.test(store))
+    check('an ease-off ending (expired or ended early) runs it on every day not trained', /bringBackStandIns\(w, dayName => !live\.isProtected\(w\.week_number, dayName\)/.test(store) && /const outcome = \{ \.\.\.reverted, mesocycle: (?:heldWeeks|weeks)/.test(store))
     const keep = strip(readFileSync('src/lib/keep-his-lifts.ts', 'utf8'))
     check('...and the keep pass and the kept-day stops run it', /bringBackStandIns\(w, dayName => regenerated\(w\.week_number, dayName\)/.test(keep) && /let w = \(await bringBackStandIns\(week, keptDay/.test(keep))
   }

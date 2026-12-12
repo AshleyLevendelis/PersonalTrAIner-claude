@@ -562,7 +562,7 @@ export interface CoachMessageDetail {
   /** What is coming up (25 Nov 2026): today's session, a clash, a pattern. Absent reads as the plain sentence. */
   session?: { name: string; lift: string | null; weight: string | null } | null
   clash?: { activity: string; when: 'today' | 'yesterday'; lift: string | null } | null
-  pattern?: { kind: 'stuck_lift'; lift: string; weight: string; sessions: number; option?: OptionKey; repsTop?: number; lighter?: string } | { kind: 'too_hard'; times: number } | { kind: 'low_protein'; days: number } | null
+  pattern?: { kind: 'stuck_lift'; lift: string; weight: string; sessions: number; option?: OptionKey; repsTop?: number; lighter?: string; easy?: 'step' | 'reps_first' | 'hold' } | { kind: 'too_hard'; times: number } | { kind: 'low_protein'; days: number } | null
   /** This week's bests, named with their numbers (25 Nov 2026, the review that says what moved). */
   weekBests?: { lift: string; best: string }[]
 }
@@ -1797,8 +1797,15 @@ export const EFFORT_ASK = 'How did that feel?'
 export function effortLabel(effort: 'easy' | 'right' | 'hard'): string {
   return effort === 'easy' ? 'Too easy' : effort === 'right' ? 'About right' : 'Too hard'
 }
-export function effortLine(effort: 'easy' | 'right' | 'hard'): string {
-  if (effort === 'easy') return 'Next time starts heavier and finds your weight.'
+export function effortLine(effort: 'easy' | 'right' | 'hard',
+  /** What Too easy does for this lift and lifter (progression-engine.ts tooEasyMove; the lead's review of batch 1, 3a). */
+  easyMove: 'search' | 'step' | 'reps_first' | 'hold' = 'search'): string {
+  if (effort === 'easy') {
+    if (easyMove === 'hold') return 'From 28 weeks your weights hold, so it stays at this weight.'
+    if (easyMove === 'step') return 'Next time goes up one step.'
+    if (easyMove === 'reps_first') return 'Next time keeps this weight and adds reps first: one step is a big jump here.'
+    return 'Next time starts heavier and finds your weight.'
+  }
   if (effort === 'right') return 'Good. Keep this up and the weight goes up.'
   return 'Next time holds this weight.'
 }

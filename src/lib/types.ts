@@ -406,6 +406,9 @@ export interface Exercise {
   // 'related_lift' is TODAY'S ROW only (liveRowExercise, 30 Nov 2026): a lift never logged, priced from the same lift
   // on the other free-weight implement (related-lift-price.ts). Never written into a plan.
   load_source?: 'estimate' | 'known_weight' | 'assumed_body' | 'related_lift'
+  /** (B5e F2) This week's number is the testing week's FIND-YOUR-WEIGHT price, for a lift never logged in an ordinary week
+   *  of a plan that tests (mesocycle-edit.ts recomputeLoad): a starting guess, which the 28-week hold never records. */
+  find_weight_price?: boolean
   /** With load_source 'related_lift': the logged lift the number came from, e.g. "Neutral-Grip Dumbbell Press". */
   load_source_from?: string
   /**
@@ -623,6 +626,9 @@ export interface PlannedActivity {
   rounds?: { rounds: number; workSeconds: number; restSeconds: number }
   /** HE put this session on the day (the coach's cardio card, on his yes): an update to the latest version keeps it (plan-update.ts). */
   placed_by_person?: boolean
+  /** ...but the session was the APP'S suggestion he accepted (the coach's conditioning week, B5e F6): the hard-day budget
+   *  (hard-days.ts) may still ease it, as it does the app's own added work. */
+  app_suggested?: boolean
 }
 
 export interface WorkoutDay {

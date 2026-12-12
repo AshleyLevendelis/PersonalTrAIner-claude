@@ -1,4 +1,5 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, type ReactNode } from 'react'
+import { lifterContextOf } from '@/lib/lifter-context'
 import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause } from '@/lib/offer-rules'
 import { SYMPTOM_WORDS } from '@/lib/symptom-words'
 import { dayAndDate, justDayLabel, withoutOfferWords } from '@/lib/offer-text'
@@ -236,7 +237,7 @@ import { subscribeCardioLogStore, deleteCardioLog, isPlausibleCardioDuration, is
 import { matchLoggedActivity } from '@/lib/cardio-remove'
 import { subscribeMealStore } from '@/lib/meal-store'
 import { easyRanHard } from '@/lib/heart-trends'
-import { estimatedMaxHeartRate } from '@/lib/heart-series'
+import { useZoneBasisRead } from '@/hooks/useZoneBasis'
 import { getStepsForDate, logStepsManual, restoreStepsForDate, isPlausibleStepCount, MAX_PLAUSIBLE_DAILY_STEPS, isPhoneApp } from '@/lib/steps-store'
 import { buildCoachStepsSummary } from '@/lib/steps-context'
 import { buildCoachInjuriesSummary } from '@/lib/injuries-context'
@@ -1723,6 +1724,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   // Same inputs as the opener, deliberately: the two must never disagree about
   // what happened. What differs is only WHERE the sentence goes.
   // ---------------------------------------------------------------------------
+  // THE ONE ZONE SCALE (B5): the coach's "easy ran hard" reads the same zones as the summary and the cardio card.
+  // The hello WAITS for it (the lead's review 1b): decided mid-read it would differ by network timing. With no signal
+  // the in-memory profile's age estimate stands in, as before B5.
+  const zoneRead = useZoneBasisRead(profile.id, activeSession.date, !zonesBarred(profile.health_conditions), profile)
+  const zoneScale = zoneRead.basis
+  const zonesReading = zoneRead.state === 'reading'
   const nudgeInput: NudgeInput = {
     today: activeSession.date,
     hour: getAppNow(profile.id).getHours(),
@@ -1743,7 +1750,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     effortGap: easyRanHard({
       logs: heartRecentCardio,
       plannedOn: date => { const a = trainingWeek.days.find(d => d.date === date)?.session?.plannedActivity; return a ? { activity: a.activity, targetRpe: a.targetRpe ?? null } : null },
-      estimatedMax: zonesBarred(profile.health_conditions) ? null : estimatedMaxHeartRate(profile.age),
+      zoneScale,
       today: activeSession.date,
     }),
   }
@@ -1937,7 +1944,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   useEffect(() => {
     if (!profile.id || nudgeInFlightRef.current) return
     if (!historyLoaded || isFirstEverChat !== false || isLoading) return
-    if (!proactiveData || !feelContext || trainingWeek.loading || !planKnown || !heartLoaded) return
+    if (!proactiveData || !feelContext || trainingWeek.loading || !planKnown || !heartLoaded || zonesReading) return
     if (messages.length === 0) return
     if (messages.length === 1 && !messages[0].id) return
     if (hasUnreadCoachMessage(messages, seenAttention)) return
@@ -2047,7 +2054,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       }
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile.id, historyLoaded, isFirstEverChat, isLoading, proactiveData, feelContext, trainingWeek.loading, planKnown, messages, seenAttention, clockTick, reminderSettings, logsMeals, heartLoaded, refreshedTick, watchRead])
+  }, [profile.id, historyLoaded, isFirstEverChat, isLoading, proactiveData, feelContext, trainingWeek.loading, planKnown, messages, seenAttention, clockTick, reminderSettings, logsMeals, heartLoaded, refreshedTick, watchRead, zonesReading])
 
   // One-shot finalization of the synchronous fallback greeting once we know
   // (a) whether this is a genuinely first-ever conversation (no prior
@@ -3334,6 +3341,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       sets: recentLogsRef.current, prescribed: prescriptionLookup(planForDate), today: eatenToday,
       weekKind: weekKindOf(mesocycle.find(m => m.week_number === openerWeek)),
       mainLift: name => liveWeekDays.some(d => d.exercises.some(e => e.name === name && e.tier === 'tier_1_primary')),
+      lifter: lifterContextOf(profile),
     })
     const patterns = coachPatternLines({
       progression: stuckReads.map(progressionFactLine),
@@ -3737,7 +3745,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // confirm does the real work against the live plan.
     const trial = await swapExerciseInMesocycle({
       mesocycle, profile, currentWeekNumber: on.weekNumber,
-      dayName: day.day, exIndex, newExercise: newEntry, scope,
+      dayName: day.day, exIndex, newExercise: newEntry, scope, planCreatedAt: planCreatedAt ?? profile.created_at,
     })
     const impact = describeEditImpact(
       on.week, trial.find(w => w.week_number === on.weekNumber), day.day,
@@ -5151,6 +5159,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
 
     const trial = await rebuildDayAroundMainLift({
       mesocycle, profile: poolProfile, weekNumber: on.weekNumber, dayName: day.day, exclusions: exerciseExclusions,
+      planCreatedAt: planCreatedAt ?? profile.created_at,
     })
     if (!trial.changed) return { refusal: on.say(trial.refusal ?? "I couldn't rebuild that one.") }
 
@@ -5231,7 +5240,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       const withRow = mesocycle.map(w => w.week_number !== ref.weekNumber || w.days.some(d => d.day === target.planDayName) ? w : { ...w, days: [...w.days, emptyRestRow(target.planDayName)] })
       const later = await planSessionKindToday({
         mesocycle: withRow, profile: poolProfile, weekNumber: ref.weekNumber, dayName: target.planDayName, kind, moves: movesAsked,
-        exclusions: exerciseExclusions, loggedSets: 0, sayDay: ref.sayDay,
+        exclusions: exerciseExclusions, loggedSets: 0, sayDay: ref.sayDay, planCreatedAt: planCreatedAt ?? profile.created_at,
       })
       if (!later.ok) return { refusal: sayDayIn(later.refusal, ref) ?? later.refusal }
       const w0 = buildSessionKindTodayProposal(later.offer, ref.sayDay)
@@ -5259,7 +5268,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const moves = Array.isArray(rawArgs.moves) ? rawArgs.moves.map(m => String(m)).filter(Boolean) : []
     const plan = await planSessionKindToday({
       mesocycle, profile: poolProfile, weekNumber: on.weekNumber, dayName: on.day.day, kind, moves,
-      exclusions: exerciseExclusions, loggedSets: activeSession.logs.filter(l => !l.is_warmup).length,
+      exclusions: exerciseExclusions, loggedSets: activeSession.logs.filter(l => !l.is_warmup).length, planCreatedAt: planCreatedAt ?? profile.created_at,
     })
     if (!plan.ok) return { refusal: on.say(plan.refusal) }
     const words = buildSessionKindTodayProposal(plan.offer, 'today')
@@ -5416,7 +5425,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     return {
       scopeKey: `${profile.id}:propose_cardio_session:conditioning:${sessions.map(s => s.day).join(',')}:${week.week_number}`,
       preconditions: { days: sessions.map(s => s.day) },
-      payload: { weekNumber: week.week_number, scope: 'permanent', ...asPayload(first), also: rest.map(asPayload) },
+      payload: { weekNumber: week.week_number, scope: 'permanent', ...asPayload(first), also: rest.map(asPayload), appSuggested: true },
       preImage: mesocycle,
       diff: {
         lead: ask(sessions.length === 1 ? 'add this session to your plan' : `add these ${sessions.length} sessions to your plan`),
@@ -9835,7 +9844,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       const payload = row.payload as unknown as ExerciseSwapPayload
       const scope: SwapScope = editedScope === 'permanent' ? 'permanent' : payload.scope
       appliedScope = scope
-      const result = await executeExerciseSwap(profile, mesocycle, { ...payload, scope }, { profile: poolProfile, exclusions: exerciseExclusions, latestDate: editReachesUntil(scope, payload.weekNumber) })
+      const result = await executeExerciseSwap(profile, mesocycle, { ...payload, scope }, { profile: poolProfile, exclusions: exerciseExclusions, latestDate: editReachesUntil(scope, payload.weekNumber) }, planCreatedAt ?? profile.created_at)
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
@@ -10334,7 +10343,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       undoToken = ok ? row.id : undefined
     } else if (row.kind === 'propose_session_rebuild') {
       const payload = row.payload as unknown as SessionRebuildPayload
-      const result = await executeSessionRebuild(poolProfile, mesocycle, payload)
+      const result = await executeSessionRebuild(poolProfile, mesocycle, payload, planCreatedAt ?? profile.created_at)
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
@@ -10643,7 +10652,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // THE BUTTON SHE TAPPED IS THE SCOPE (29 Oct 2026): "Rest of block" applied today only, from the offer's own scope.
       const addPayload = { ...(row.payload as unknown as ExerciseAddPayload), ...(editedScope === 'permanent' || editedScope === 'today' ? { scope: editedScope as SwapScope } : {}) }
       appliedScope = addPayload.scope
-      const result = await executeExerciseAdd(poolProfile, mesocycle, addPayload, exerciseExclusions, editReachesUntil(addPayload.scope, addPayload.weekNumber))
+      const result = await executeExerciseAdd(poolProfile, mesocycle, addPayload, exerciseExclusions, editReachesUntil(addPayload.scope, addPayload.weekNumber), planCreatedAt ?? profile.created_at)
       receipt = sayReceipt(result.receipt, row.payload as unknown as ExerciseAddPayload)
       const ok = receipt.failed.length === 0
       title = ok ? RECEIPTS['propose_exercise_add'].done : RECEIPTS['propose_exercise_add'].failed
