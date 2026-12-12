@@ -16,12 +16,13 @@ Newest first. One line each.
   `planWeekStartDate`), generation reading it from `snapPlanStart(now, base week)` or a rebuild's own start (a new
   `planStartAt` argument), and plan-adaptations' due-date shift is deleted (it did the same job by moving the due date).
   **The pass's reach**: it never rewrites a week before today's, and each road hands it its own rule (trained / in progress /
-  before the asked date / not regenerated / not the day rebuilt / not the swapped day). **DEVIATION FROM THE REVIEW, said**:
-  the hold is keyed by lift ON ITS DAY, not lift and rep range. Measured on test:block-swap-reach's plan, a novice
-  accessory's range climbs every week inside a block (11-13, 13-15, 15-17), so keyed by range every week was "first seen" and
-  the pass held nothing (its own 4i went red). The day keeps a light Thursday from pulling a heavy Monday down, which was
-  the review's point. **Two old checks re-anchored by F3**, deliberately: §3's "week 1 = week 2 = week 3" became "week 2 =
-  week 3" (week 1 is the testing week). New: `test:block-swap-reach` §5, 17 checks, 13 mutations, all caught (two only after
+  before the asked date / not regenerated / not the day rebuilt / not the swapped day). **DEVIATION FROM THE REVIEW, said**: not keyed by lift and rep range. Each week records the lift's HEAVIEST number that
+  week, per lift, so a light Thursday no longer pulls a heavy Monday down (the review's point) while the reference still
+  only comes down. Measured why not the others: keyed by rep range, a novice accessory's range climbs every week inside a
+  block (11-13, 13-15, 15-17), so every week was "first seen" and the pass held nothing (test:block-swap-reach 4i red);
+  keyed by day, a lift that moved day at a new block rose again from 28 weeks (squats Wed 45 -> Fri 47.5, test:pregnancy-rules
+  red; a lift on a second day, test:persona-audit-fixes C7 red). **Two old checks re-anchored by F3**, deliberately: §3's "week 1 = week 2 = week 3" became "week 2 =
+  week 3" (week 1 is the testing week). New: `test:block-swap-reach` §5, 17 checks, 14 mutations on the final code, all caught (two only after
   their checks were tightened: the rebuilt day's own price, and a past week that the mutation would clamp). NOT DONE /
   named: session kind's F1 wiring has no check of its own (the same three lines as the rebuild's, which do); F4's card road
   is resume-then-anchor as the review asked, which differs from the card only where the plan's own printed number beats the

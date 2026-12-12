@@ -1830,7 +1830,7 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   card's anchor; "Too easy" from 28 weeks HOLDS ('hold') and every sentence says so. `test:block-swap-reach` §4,
   `test:lift-effort` B5r-B5w. **And (the lead's third review, B5d)**: no plan start, no hold change (never a guess); a
   weight she set herself and a testing week's price are never the hold; the pass never rewrites a week before today's or
-  a day its road protects; the hold is per lift ON ITS DAY; after a deload a lift priced off the card takes the card's own
+  a day its road protects; a week records each lift's HEAVIEST number, so a light day never pulls the heavy day down; after a deload a lift priced off the card takes the card's own
   resume for its range (`resumeAfterDeloadFor`), capped at the anchor; generation dates its weeks as edits do
   (`planWeekIsLate`, from `snapPlanStart`). `test:block-swap-reach` §5
 - **One quality cardio session when hard sport is light (batch 2 A, the rulebook's Decision 8)**: 2+ hard sport days a

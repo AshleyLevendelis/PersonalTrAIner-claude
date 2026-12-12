@@ -31,25 +31,20 @@ export function rebuildLoadForExercise(ex: Exercise, entry: ExerciseEntry, targe
 }
 
 /**
- * WHICH SLOTS SHARE ONE HOLD (the lead's third review, 12 Dec 2026): the lift ON ITS TRAINING DAY. A light day of a lift
- * (Bench 12-15 on Thursday) is a different prescription from its heavy day (Bench 6-8 on Monday): keyed by name alone, the
- * light day's number became the heavy day's hold and pulled it down. NOT by the rep range, which the review asked for:
- * an accessory's range climbs week to week inside a block (a novice's 11-13, 13-15, 15-17, measured on
- * test:block-swap-reach's plan), so keyed by range every week was "first seen" and nothing was ever held. The day is the
- * prescription's identity across weeks; the range is not.
- */
-const holdKey = (day: WorkoutDay, ex: Exercise) => `${day.day}|${ex.name}`
-
-/**
- * ONE WEEK OF THE HOLD, in place: a lift is clamped to its held number (its last loading-week number, the reference
- * only ever coming DOWN from 28 weeks), one first seen after 28 weeks holds at its first, and a deload from 28 weeks is
- * at most the deload fraction of the held number (never recorded as the new hold). Weeks before 28 only record.
+ * ONE WEEK OF THE HOLD, in place: a lift is clamped to its held number (the reference only ever coming DOWN from 28
+ * weeks), one first seen after 28 weeks holds at its first, and a deload from 28 weeks is at most the deload fraction of
+ * the held number (never recorded as the new hold). Weeks before 28 only record.
  *
- * NEVER AN ANCHOR, NEVER A TARGET (the lead's third review, F2/F3): a weight she set herself (`weight_set_by_user`) is
- * hers, as generation's coherence clamps treat it, so it neither sets the hold nor is clamped by it; and a calibration
- * (testing) week's find-your-weight price is a starting guess, not a loading number, so it records nothing (the testing
- * week's own rewrite of the block, calibration-anchor.ts, stays). `writable(day)` false: the day is read for the hold
- * but never changed (a day trained or in progress, a week before the live one: each road's own rules).
+ * WHAT A WEEK RECORDS IS THE LIFT'S HEAVIEST NUMBER THAT WEEK (the lead's third review, 12 Dec 2026): a light day of a
+ * lift (Bench 12-15 on Thursday) must not pull its heavy day (Bench 6-8 on Monday) down, which the old per-slot minimum
+ * did. Per lift, not per day or rep range: a lift that moves day at a new block, or whose range climbs week to week (a
+ * novice's 11-13, 13-15, 15-17), keeps its reference, so from 28 weeks it never goes back up by changing either.
+ *
+ * NEVER AN ANCHOR, NEVER A TARGET (F2/F3): a weight she set herself (`weight_set_by_user`) is hers, as generation's
+ * coherence clamps treat it, so it neither sets the hold nor is clamped by it; and a calibration (testing) week's
+ * find-your-weight price is a starting guess, not a loading number, so it records nothing (the testing week's own rewrite
+ * of the block, calibration-anchor.ts, stays). `writable(day)` false: the day is read for the hold but never changed (a
+ * day trained or in progress, a week before the live one: each road's own rules).
  */
 export function holdLatePregnancyWeek(
   days: WorkoutDay[],
@@ -60,14 +55,14 @@ export function holdLatePregnancyWeek(
   isCalibration = false,
   writable: (day: WorkoutDay) => boolean = () => true,
 ): void {
+  if (isCalibration) return
+  const heaviestThisWeek = new Map<string, number>()
   for (const d of days) {
     const canWrite = writable(d)
     for (const ex of d.exercises) {
       const entry = findEntry(ex.name)
       if (!entry || ex.suggested_load_kg == null || entry.mechanics_tier === 'primer' || ex.weight_set_by_user) continue
-      if (isCalibration) continue
-      const key = holdKey(d, ex)
-      const held = heldByLift.get(key)
+      const held = heldByLift.get(ex.name)
       if (isDeload) {
         if (canWrite && weekLate && held != null && ex.suggested_load_kg > held * DELOAD_LOAD_FRACTION) {
           rebuildLoadForExercise(ex, entry, Math.max(getEquipmentFloorKg(entry), held * DELOAD_LOAD_FRACTION))
@@ -75,8 +70,12 @@ export function holdLatePregnancyWeek(
         continue
       }
       if (canWrite && weekLate && held != null && ex.suggested_load_kg > held) rebuildLoadForExercise(ex, entry, held)
-      heldByLift.set(key, weekLate && held != null ? Math.min(held, ex.suggested_load_kg) : ex.suggested_load_kg)
+      heaviestThisWeek.set(ex.name, Math.max(heaviestThisWeek.get(ex.name) ?? 0, ex.suggested_load_kg))
     }
+  }
+  for (const [name, kg] of heaviestThisWeek) {
+    const held = heldByLift.get(name)
+    heldByLift.set(name, weekLate && held != null ? Math.min(held, kg) : kg)
   }
 }
 
