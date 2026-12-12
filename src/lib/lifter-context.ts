@@ -15,6 +15,7 @@ import { getAppNow, getLocalDateString } from './dev-clock'
 import { getFlaggedJoints } from './exercise-plan'
 import { partitionInjuries } from './onboarding-slots'
 import { isPregnant, lateInPregnancy } from './health-conditions'
+import { injuriesKnown } from './injuries-known'
 
 export interface LifterContext {
   experience: string | null
@@ -47,7 +48,7 @@ export function lifterContextOf(profile: { id?: string; age?: number | null; tra
   if (!profile) return null
   // A MISSING INJURIES LIST IS NOT KNOWN, NEVER "NONE" (the lead's review of 8893e70, item 5): read as an empty list, it
   // let catch-up through for someone whose sore joint the app simply failed to read.
-  const known = Array.isArray(profile.injuries)
+  const known = injuriesKnown(profile)
   const { codes, unrecognised } = partitionInjuries(known ? [...profile.injuries!] : [])
   return {
     experience: knownTrainingLevel(profile.training_experience),

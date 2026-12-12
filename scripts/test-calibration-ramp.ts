@@ -10,6 +10,7 @@ import {
   reserveFromIntensity, setEstimatedMaxKg, rampCueFor, rampIsShort, type RampContext,
 } from '../src/lib/calibration-ramp'
 import { lifterContextOf } from '../src/lib/lifter-context'
+import { constraintProfile } from '../src/lib/effective-constraints'
 import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { prescribeLoad, DELOAD_LOAD_FRACTION, getLoadIncrementKg, categorize, testingWeekFactor } from '../src/lib/load-prescription'
@@ -116,6 +117,13 @@ const cases: [string, RampContext, string][] = [
   ['a mis-cased beginner ("Beginner", M6): read as a beginner, the light ramp', { ...open, lifter: lifter({ training_experience: 'Beginner' }) }, 'light'],
 ]
 for (const [label, ctx, want] of cases) check(`${label}: ${want}`, rampExclusion(ctx) === want, rampExclusion(ctx))
+const unreadEased = constraintProfile({ ...base, injuries: null } as unknown as UserProfile, { temporaryInjuries: ['knees'], temporaryEquipment: null })
+check('an injuries list not read stays NOT KNOWN under an ease-off (effective-constraints :89): no ramp, no catch-up',
+  lifterContextOf(unreadEased)?.flaggedJoints === null && rampExclusion({ ...open, lifter: lifterContextOf(unreadEased) }) === 'barred', lifterContextOf(unreadEased))
+check('...while the ease-off still keeps its joint out of the pool, and the mark never reaches JSON (never saved)',
+  Array.isArray(unreadEased.injuries) && unreadEased.injuries.includes('knees') && !/not-read|INJURIES/.test(JSON.stringify(unreadEased)))
+const readEased = constraintProfile({ ...base, injuries: [] } as unknown as UserProfile, { temporaryInjuries: ['knees'], temporaryEquipment: null })
+check('...and a list that WAS read, with the same ease-off, is known (the knee flagged)', (lifterContextOf(readEased)?.flaggedJoints ?? []).length > 0, lifterContextOf(readEased))
 check('a novice\'s bench (not spinal) ramps', rampExclusion({ ...open, lifter: lifter({ training_experience: 'novice' }) }) === null)
 check('age 59 still gets the full ramp; a mis-cased "Intermediate" too', rampExclusion({ ...open, lifter: lifter({ age: 59 }) }) === null && rampExclusion({ ...open, lifter: lifter({ training_experience: ' Intermediate ' }) }) === null)
 check('M6 reaches catch-up too: an unknown level is not a known non-beginner there either', lifter({ training_experience: 'expert' })?.experience === null)
