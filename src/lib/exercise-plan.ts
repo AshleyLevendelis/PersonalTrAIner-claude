@@ -7719,9 +7719,10 @@ function withCalibrationRamp(day: WorkoutDay, kind: CalibrationRampKind, short: 
   })
   if (!changed) return day
   const ramped = { ...day, exercises, ...(warmup ? { warmup } : {}) }
-  // THE TIME HE SAID HE HAS STILL HOLDS (test:session-length): where the ramp's extra rungs would take a day past it that
-  // was inside it, the day keeps its usual build-up and set 1 is the calibration, the short session's own form (rule 6).
-  return !short && estimateDaySeconds(ramped) > maxSeconds && estimateDaySeconds(day) <= maxSeconds
+  // THE TIME HE SAID HE HAS STILL HOLDS (test:session-length): where the ramp's extra rungs would take a day past it, the
+  // day keeps its usual build-up and set 1 is the calibration, the short session's own form (rule 6). A day ALREADY over
+  // his time takes the short form too (the lead's review of 3d32785, L2): the rungs never add to an overrun.
+  return !short && estimateDaySeconds(ramped) > maxSeconds
     ? withCalibrationRamp(day, kind, true, open)
     : ramped
 }

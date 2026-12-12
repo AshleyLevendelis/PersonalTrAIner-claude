@@ -20,6 +20,7 @@ import { planCalibrationAnchors, testingWeekEvidence, priceLaterBlocksFromMax } 
 import { withRampStoodDown } from '../src/lib/todays-card-weights'
 import { scorePlan } from '../src/lib/quality-score'
 import { settleWeek } from '../src/lib/settle-week'
+import { estimateDaySeconds } from '../src/lib/session-duration'
 import { formatRampSets } from '../src/lib/session-derive'
 import { sessionRaiseCeilingKg } from '../src/lib/outgrown'
 import { progressionShape } from '../src/lib/progression-engine'
@@ -165,7 +166,9 @@ const removed = { ...week1, days: week1.days.map(d => d.day !== editDay.day ? d 
 const afterRemove = settleWeek(removed, editDay.day, p).week.days.find(d => d.day === editDay.day)!
 check('...and after removing another exercise from that day too', afterRemove.exercises.filter(e => e.calibration_ramp === 'first').every(e => scheme(e) === FIRST))
 // L1: the mark and the estimate price travel together (the guard restored, both ways).
-const bare: typeof editDay = { ...editDay, exercises: editDay.exercises.map(e => ({ ...e, calibration_ramp: undefined })) }
+// The day as generation hands it to the stamp: no mark, the usual build-up (the warm-up rebuilt from its lifts).
+const unmarked = { ...week1, days: week1.days.map(d => ({ ...d, exercises: d.exercises.map(e => ({ ...e, calibration_ramp: undefined })) })) }
+const bare: typeof editDay = settleWeek(unmarked, editDay.day, p).week.days.find(d => d.day === editDay.day) ?? editDay
 const mainName = (editDay.exercises.find(e => e.calibration_ramp === 'first') ?? editDay.exercises.find(e => e.tier === 'tier_1_primary') ?? editDay.exercises[0]).name
 const accName = (editDay.exercises.find(e => e.name !== mainName && e.suggested_load_kg != null && e.tier !== 'tier_0_primer' && e.tier !== 'tier_1_primary') ?? editDay.exercises[1]).name
 const levelFull = () => 'full' as const
@@ -180,6 +183,11 @@ const accWant = prescribeLoad(getExerciseEntry(accName)!, p, { forceStartingWeig
 check('a lift priced at the estimate that ships WITHOUT its mark goes back to the testing week\'s discount (L1, the other way)',
   !accAfter.calibration_ramp && accAfter.suggested_load_kg === accWant && (accAfter.suggested_load_kg ?? 0) < (accBefore.suggested_load_kg ?? 0), [accBefore.suggested_load_kg, accAfter.suggested_load_kg, accWant])
 check('...and a block start\'s ramp needs neither half (priced as the block is)', shipCalibrationRamp(bare, 'block', false, levelFull, new Set(), Infinity, p).exercises.some(e => e.calibration_ramp === 'block'))
+// L2: the time fallback applies to a day already over his time as well as to one the rungs would push over.
+const overBy = (secs: number) => shipCalibrationRamp(bare, 'first', false, levelFull, new Set([mainName]), secs, p).exercises.find(e => e.name === mainName)!
+check('a day the ladder would push past his time keeps its usual build-up (the short form)', rampIsShort(overBy(estimateDaySeconds(shipCalibrationRamp(bare, 'first', false, levelFull, new Set([mainName]), Infinity, p)) - 1)))
+check('a day ALREADY over his time takes the short form too: the rungs never add to an overrun (L2)', (() => { const e = overBy(estimateDaySeconds(bare) - 60); return e.calibration_ramp === 'first' && rampIsShort(e) })())
+check('...and a day with room keeps the full ladder', !rampIsShort(overBy(Infinity)) && scheme(overBy(Infinity)) === FIRST)
 const starts = m.filter(w => (w.block_number ?? 1) > 1 && w.week_in_block === 1)
 check('fixture: three later block starts', starts.length === 3, starts.map(w => w.week_number))
 check('every later block start\'s main lifts carry the block ramp (two rungs)', starts.every(w => w.days.filter(d => d.exercises.some(e => e.suggested_load_kg != null && e.tier === 'tier_1_primary')).every(d => d.exercises.some(e => e.calibration_ramp === 'block' && scheme(e) === BLOCK))), starts.map(w => w.days.map(d => d.exercises.filter(e => e.calibration_ramp).map(e => e.name))))
