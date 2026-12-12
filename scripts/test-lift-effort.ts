@@ -342,5 +342,22 @@ console.log('\n[R] The held note names the range it judges (his summary, 19 Nov 
   check('R5. ...and that reader says "not reps" for a distance and a time, "18" for 15-18', prescribedRepsHigh('40m') === null && prescribedRepsHigh('30-45s') === null && prescribedRepsHigh('15-18') === 18)
 }
 
+console.log('\n[B5] "Too easy" for a lifter barred from catching up: one step, never the 10% search (the lead\'s item 8)')
+{
+  rows = session('2026-09-23', ticked(100), 'easy')
+  const who = async (over: Record<string, unknown>) => getDoubleProgressionRecommendation('p1', BENCH, TODAY, 10, { ...CTX, ...over } as never)
+  const free = await who({})
+  const barred = { beginner: await who({ experience: 'beginner' }), shoulder: await who({ flaggedJoints: ['shoulder'] }), other: await who({ otherInjury: true }),
+    pregnant: await who({ pregnant: true }), unknownLevel: await who({ experience: null }), injuriesNotRead: await who({ flaggedJoints: null }) }
+  check('B5a. the case binds: an intermediate with nothing flagged gets the 10% search (100 -> 110)', free?.weightKg === 110 && free.findWeight === true, free)
+  check('B5b. each barred lifter goes up exactly one step (102.5), never a search',
+    Object.values(barred).every(r => r?.weightKg === 102.5 && r.didProgress === true && !r.findWeight), Object.fromEntries(Object.entries(barred).map(([k, r]) => [k, [r?.weightKg, r?.findWeight]])))
+  check('B5c. ...and its line says a step, never "go up again if it\'s still easy"',
+    Object.values(barred).every(r => /up a step to 102\.5kg/.test(r?.note ?? '') && !/Go up again/.test(r?.note ?? '')), barred.beginner?.note)
+  // The answer still raises the weight, never a hold: "Too easy" is honoured, only its size follows who is lifting.
+  const card = cardLoadFor(barred.beginner!, { printedKg: 95, printedThenKg: 95, todayIsDeload: false, lastWasDeload: false }, BENCH)
+  check('B5d. through the card: the beginner\'s card shows the one step, not a find-your-weight day', card.weightKg === 102.5 && !card.findWeight, card)
+}
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

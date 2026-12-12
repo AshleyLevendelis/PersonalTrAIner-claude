@@ -18,7 +18,7 @@ import { easesWeights, easeWeightKg, easeAddedKg, layoffWeightFrom, liftLayoff, 
 import { layoffLiftNote, staleLiftNote } from './coach-voice'
 import { planDaysForDate } from './plan-week'
 import { addDays as addDaysIso } from './session-move'
-import { lateInPregnancy, isPregnant, PREGNANCY_HOLD_NOTE } from './health-conditions'
+import { lateInPregnancy, isPregnant, PREGNANCY_HOLD_NOTE, pregnancyHoldAfterDeloadNote } from './health-conditions'
 import { prescribedRepsHigh } from './set-plausibility'
 import { getExerciseEntry, getExerciseId, isIndicatedFor, type ExerciseEntry } from './exercise-db'
 import { getLastSessionSets } from './set-log-store'
@@ -259,6 +259,8 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     const nextLoads: Record<string, number> = {}
     const nextAdded: Record<string, number> = {}
     const nextNotes: Record<string, CardNote> = {}
+    // THE 28-WEEK HOLD'S "LAST TIME" AFTER A DELOAD (B5, item 6): the last LOADING session's weight, never the deload's.
+    const holdAnchors: Record<string, number> = {}
     for (const [name, rec, kind] of results) {
       if (!rec) continue
       if (kind === 'bodyweight') {
@@ -313,13 +315,15 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       const thenWeek = then?.week != null ? mesocycle?.find(w => w.week_number === then.week) : undefined
       const thenSlot = then?.days.flatMap(d => d.exercises).find(e => e.name === name)
       const todayEx = workout.exercises.find(e => e.name === name)!
+      const beforeDeload = thenWeek?.is_deload && !currentWeek?.is_deload && load.lastDate ? await lastLoadingBefore(todayEx, load.lastDate) : undefined
+      if (thenWeek?.is_deload && !currentWeek?.is_deload) holdAnchors[name] = deloadHoldAnchorKg(load.lastWeightKg, beforeDeload, printed, getExerciseEntry(name))
       const card = cardLoadFor(load, {
         printedKg: printed,
         printedThenKg: thenSlot?.suggested_load_kg ?? undefined,
         todayIsDeload: !!currentWeek?.is_deload,
         lastWasDeload: !!thenWeek?.is_deload,
         testingWeekDecided: !!thenWeek?.isCalibrationWeek && thenSlot?.calibration_anchored_kg != null,
-        beforeDeload: thenWeek?.is_deload && !currentWeek?.is_deload && load.lastDate ? await lastLoadingBefore(todayEx, load.lastDate) : undefined,
+        beforeDeload,
         todayRange: repRange(todayEx.reps) ?? undefined,
         move: progressionShape(name, ctxFor(todayEx)),
       }, name)
@@ -330,7 +334,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     // go up stays at last time's, and the note says why. Lower or the same is untouched.
     // A FIRST EXPOSURE OR A RELATED LIFT'S PRICE HAS NO "LAST TIME" (the lead's review H2): it is held at the plan's own
     // printed number, which from 28 weeks never rises either.
-    if (lateInPregnancy(profile, today)) holdForLatePregnancy(results, workout.exercises, nextLoads, nextNotes)
+    if (lateInPregnancy(profile, today)) holdForLatePregnancy(results, workout.exercises, nextLoads, nextNotes, holdAnchors)
   return { loads: nextLoads, added: nextAdded, notes: nextNotes }
 }
 
@@ -345,16 +349,37 @@ export function holdForLatePregnancy(
   exercises: readonly { name: string; suggested_load_kg?: number | null }[],
   loads: Record<string, number>,
   notes: Record<string, CardNote>,
+  /** Per lift, the weight to hold at when it is not the log's last one: after a deload, the last LOADING weight (item 6). */
+  anchors: Record<string, number> = {},
 ): void {
   for (const [name, rec, kind] of results) {
     if (!rec) continue
     const printedNow = exercises.find(e => e.name === name)?.suggested_load_kg ?? undefined
-    const last = (rec as { lastWeightKg?: number }).lastWeightKg ?? (kind === 'first' || kind === 'related' ? printedNow : undefined)
+    const last = anchors[name] ?? (rec as { lastWeightKg?: number }).lastWeightKg ?? (kind === 'first' || kind === 'related' ? printedNow : undefined)
     if (last != null && loads[name] != null && loads[name] > last) {
       loads[name] = last
-      notes[name] = { note: PREGNANCY_HOLD_NOTE, didProgress: false }
+      notes[name] = { note: anchors[name] != null ? pregnancyHoldAfterDeloadNote(last) : PREGNANCY_HOLD_NOTE, didProgress: false }
     }
   }
+}
+
+/**
+ * WHERE THE 28-WEEK HOLD STANDS AFTER A DELOAD (B5, the lead's item 6; CSCS, mine): "no new heavier weight" means none
+ * heavier than she has LIFTED, and the deload's weight is a lighter one on purpose, not her capacity. Holding at it froze
+ * every lift at about 70% for the rest of the pregnancy. So: the heaviest working set of the last loading session before
+ * the deload; with none readable, the lower of the plan's own number (held from 28 weeks) and the deload's weight read back
+ * up (never above either, the safe side).
+ */
+export function deloadHoldAnchorKg(
+  deloadKg: number,
+  beforeDeload: { sets: { kg: number }[] } | undefined,
+  printedNowKg: number,
+  entry: ExerciseEntry | undefined,
+): number {
+  const lifted = beforeDeload?.sets.map(x => x.kg).filter(kg => kg > 0) ?? []
+  if (lifted.length > 0) return Math.max(...lifted)
+  const back = entry && isExternallyLoaded(entry) ? roundToPlate(deloadKg / DELOAD_LOAD_FRACTION, loadingMode(entry)) : deloadKg / DELOAD_LOAD_FRACTION
+  return Math.max(deloadKg, Math.min(printedNowKg, back))
 }
 
 /**

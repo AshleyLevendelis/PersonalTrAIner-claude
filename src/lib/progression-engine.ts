@@ -369,6 +369,25 @@ export function sessionEffort(working: ExerciseSetLog[]): LiftEffort | null {
   return effortFromRpe(carrying.rpe)
 }
 
+/**
+ * "TOO EASY" FOR A LIFTER WHO MAY NOT CATCH UP (B5, the lead's item 8; CSCS, mine): a beginner, a flagged joint, "Other",
+ * pregnancy, or a level or injuries list not known (catchUpBarred). Everywhere else that lifter moves one step a session
+ * at most (sessionRaiseCeilingKg), and the +10% find-your-weight session ("go up again while it's easy") was the one road
+ * that broke it: two or three steps in a session on a joint we were told to be careful with. A coach's answer to "too easy"
+ * from such a lifter is still "more", but a measured more: one step, a normal session, and "Too easy" again next time is
+ * another step. The answer is honoured (it always moves the weight up); only its size follows who is lifting.
+ * Null for a lifter who may catch up (the 10% search stands).
+ */
+export function tooEasyBarredStep(lastWeightKg: number, exerciseName: string, ctx: WorkingSetContext): { weightKg: number; didProgress: true; findWeight: false; note: string } | null {
+  if (!catchUpBarred(exerciseName, ctx)) return null
+  const entry = getExerciseEntry(exerciseName)
+  const weightKg = entry && isExternallyLoaded(entry)
+    ? lastWeightKg + getLoadIncrementKg(entry, categorize(entry), lastWeightKg)
+    : lastWeightKg + calculateIncrement(lastWeightKg)
+  return { weightKg, didProgress: true, findWeight: false,
+    note: `Too easy last time, so up a step to ${weightKg}kg today. Still easy next time and it goes up another.` }
+}
+
 /** One search step up from a weight that was too easy: 10%, and never less than one real step. */
 export function findWeightStartKg(lastWeightKg: number, exerciseName: string): number {
   const entry = getExerciseEntry(exerciseName)
@@ -616,6 +635,8 @@ export async function getDoubleProgressionRecommendation(
     const found = maxWorkingWeight(sessionSets)
     const feltAfter = sessionEffort(sessionSets)
     if (feltAfter === 'easy') {
+      const barredStep = tooEasyBarredStep(found, exerciseName, ctx)
+      if (barredStep) return { ...barredStep, lastWeightKg: found, effort: feltAfter, fellShort: false, lastDate: searchDate }
       const weightKg = findWeightStartKg(found, exerciseName)
       return { weightKg, lastWeightKg: found, didProgress: true, findWeight: true, effort: feltAfter, fellShort: false, lastDate: searchDate,
         note: `Still too easy at ${found}kg, so today starts at ${weightKg}kg. Go up again if it's still easy: your heaviest good set becomes your weight.` }
@@ -670,6 +691,8 @@ export async function getDoubleProgressionRecommendation(
 
   // TOO EASY: today finds the weight.
   if (effort === 'easy') {
+    const barredStep = tooEasyBarredStep(lastWeight, exerciseName, ctx)
+    if (barredStep) return { ...said, ...barredStep, lastWeightKg: lastWeight }
     const weightKg = findWeightStartKg(lastWeight, exerciseName)
     return { ...said, weightKg, lastWeightKg: lastWeight, didProgress: true, findWeight: true,
       note: `Too easy last time, so today starts at ${weightKg}kg. Go up again if it's still easy: your heaviest good set becomes your weight.` }

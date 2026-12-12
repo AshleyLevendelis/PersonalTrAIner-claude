@@ -328,5 +328,32 @@ console.log('\n[10] The finish card says what the next session\'s card will say 
   check('10e. the Finish draws its summary whatever the next-session read does', /doneToday \}\)\.catch\(\(\) => \[\]\)/.test(readSrc('src/components/exercise/TodayPanel.tsx', 'utf8')))
 }
 
+console.log('\n[11] The 28-week hold after a deload stands on the last LOADING weight, never the deload\'s (B5, item 6)')
+{
+  const { todaysCardWeights, holdForLatePregnancy, deloadHoldAnchorKg } = await import('../src/lib/todays-card-weights')
+  const { getExerciseEntry } = await import('../src/lib/exercise-db')
+  const created = '2026-09-07T08:00:00Z'
+  const slot = (kg: number) => ({ id, name: BENCH, sets: 3, reps: '8-10', rest: '120s', tier: 'tier_1_primary', suggested_load_kg: kg, load_source: 'estimate' })
+  const wk = (n: number, deload: boolean, kg: number) => ({ week_number: n, block_number: Math.ceil(n / 4), week_in_block: ((n - 1) % 4) + 1, is_deload: deload, phase_label: 'Hypertrophy', days: [{ day: 'Monday', focus: 'Push', exercises: [slot(kg)] }] })
+  const meso = [wk(1, false, 80), wk(2, false, 82.5), wk(3, false, 85), wk(4, true, 60), wk(5, false, 85), wk(6, false, 87.5), wk(7, false, 90), wk(8, true, 62.5)] as never as MesocycleWeek[]
+  rows.length = 0
+  rows.push(...log('2026-09-21', [[95, 10], [95, 10], [95, 10]]), ...log('2026-09-28', [[65, 10], [65, 10]]))
+  const card = async (who: Record<string, unknown>) => (await todaysCardWeights({ profileId: 'p1', today: '2026-10-05', liveWeek: 5, workout: meso[4].days[0], liveWeekPlan: meso[4].days, mesocycle: meso, planCreatedAt: created, currentWeek: meso[4],
+    profile: { id: 'p1', age: 32, gender: 'female', weight_kg: 68, training_experience: 'advanced', equipment_access: 'full_gym', injuries: [], health_conditions: [], ...who } as never, layoff: { band: 'none' } as never }))
+  const free = await card({})
+  const late = await card({ health_conditions: ['pregnancy'], due_date: '2026-11-30' })
+  check('11a. the case binds: not pregnant, the card resumes above the deload\'s 65 (from the 95 before it)', (free.loads[BENCH] ?? 0) >= 95, free.loads[BENCH])
+  check('11b. from 28 weeks pregnant, after a deload: held at the 95 she lifted before it, never the deload\'s 65', late.loads[BENCH] === 95 && /before your deload/.test(late.notes[BENCH]?.note ?? '') && !/Same weight as last time/.test(late.notes[BENCH]?.note ?? ''), { kg: late.loads[BENCH], note: late.notes[BENCH]?.note })
+  const entry = getExerciseEntry(BENCH)
+  check('11c. the anchor: the heaviest working set before the deload', deloadHoldAnchorKg(65, { sets: [{ kg: 92.5 }, { kg: 95 }, { kg: 0 }] }, 85, entry) === 95)
+  check('11d. ...nothing readable: the lower of the plan\'s held number and the deload read back up, never below the deload',
+    deloadHoldAnchorKg(65, undefined, 85, entry) === 85 && deloadHoldAnchorKg(50, undefined, 85, entry) < 85 && deloadHoldAnchorKg(50, undefined, 85, entry) > 50 && deloadHoldAnchorKg(65, undefined, 40, entry) === 65)
+  const hl: Record<string, number> = { [BENCH]: 97.5 }
+  const hn: Record<string, { note: string; didProgress: boolean }> = {}
+  holdForLatePregnancy([[BENCH, { lastWeightKg: 65 }, 'load']], meso[4].days[0].exercises, hl, hn, { [BENCH]: 95 })
+  check('11e. the hold itself prefers the anchor it is handed over the log\'s last (deload) weight', hl[BENCH] === 95 && !!hn[BENCH], hl)
+  rows.length = 0
+}
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

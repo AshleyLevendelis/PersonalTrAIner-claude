@@ -745,6 +745,9 @@ export { clearOrphanedSupersetLabels } from './settle-week'
 import { clearOrphanedSupersetLabels, settleWeek } from './settle-week'
 import { equipmentTierFor } from './kit-list'
 import { lifterContextOf } from './lifter-context'
+import { lateInPregnancy } from './health-conditions'
+import { getAppNow, getLocalDateString } from './dev-clock'
+import { withWorkingLoadKg } from './progression-engine'
 
 export function isMainLiftSlot(ex: Exercise | undefined): boolean {
   return ex?.tier === 'tier_1_primary'
@@ -808,10 +811,18 @@ export async function swapExerciseInMesocycle(params: SwapExerciseParams): Promi
 
     // HER CHOICE IS RECORDED ON THE ROW (swapped_for), so a rebuild of these weeks can carry it through. A swap of
     // a swap keeps the name of the lift she first moved away from.
+    // FROM 28 WEEKS PREGNANT THE WEIGHTS HOLD on a swap's later weeks too (B5, the lead's item 7; his "yes fix all four",
+    // 21 Nov 2026): the printed plan holds every lift from 28 weeks (exercise-plan.ts, the same week-date reading), and a
+    // whole-block swap climbed a step a loading week past it. A week from 28 weeks never steps and never rises above the
+    // week before it, logged number or not (one clamp on the priced row, so a logged recommendation is held too); the
+    // deload is still 70% of it.
+    const weekLate = lateInPregnancy(profile, getLocalDateString(new Date(getAppNow(profile.id).getTime() + (weekNumber - currentWeekNumber) * 7 * 86_400_000)))
     const previous = previousLoadingKg != null
       ? { kg: previousLoadingKg, step: swapStepsLoad(newExercise, profile, week, slot.intensity, isMainLift) }
       : undefined
-    const built = await buildReplacementSlot(slot, newExercise, profile, week, isMainLift, planCalibrates, previous)
+    const priced = await buildReplacementSlot(slot, newExercise, profile, week, isMainLift, planCalibrates, previous)
+    const built = weekLate && !week.is_deload && previousLoadingKg != null && priced.suggested_load_kg != null && priced.suggested_load_kg > previousLoadingKg
+      ? withWorkingLoadKg(priced, previousLoadingKg, profile) : priced
     const replaced: Exercise = { ...built, swapped_for: slot.swapped_for ?? slot.name }
     // A press swapped into an isolation slot goes in with the compounds (withCompoundPlaced, 30 Nov 2026).
     const exercises = withCompoundPlaced(clearOrphanedSupersetLabels(

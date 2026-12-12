@@ -98,7 +98,7 @@ check('"today" stays today', J((await quiet(() => swapExerciseInMesocycle({ meso
 console.log('\n2. Price: an untested swapped-in lift progresses the way the plan\'s own would, and its deload backs off the last week')
 const NOVICE = profile({ training_experience: 'novice' })
 const nov = build(NOVICE, 'block-swap-reach|novice')
-type Case = { from: string; to: ExerciseEntry; kg: (number | null)[]; reps: string[]; deload: boolean[]; steps: boolean }
+type Case = { from: string; to: ExerciseEntry; kg: (number | null)[]; reps: string[]; deload: boolean[]; steps: boolean; day: string; i: number }
 const cases: Case[] = []
 for (const d of nov.find(w => w.week_number === 1)!.days) for (let i = 0; i < d.exercises.length; i++) {
   const e = d.exercises[i]
@@ -108,7 +108,7 @@ for (const d of nov.find(w => w.week_number === 1)!.days) for (let i = 0; i < d.
     if (onDay.has(c.exercise.name) || !isExternallyLoaded(c.exercise)) continue
     const s2 = await quiet(() => swapExerciseInMesocycle({ mesocycle: nov, profile: NOVICE, currentWeekNumber: 1, dayName: d.day, exIndex: i, newExercise: c.exercise, scope: 'permanent' }))
     const rows = [1, 2, 3, 4].map(n => slotOf(s2, n, d.day, i)!)
-    cases.push({ from: e.name, to: c.exercise, kg: rows.map(r => r.suggested_load_kg ?? null), reps: rows.map(r => r.reps), deload: [1, 2, 3, 4].map(n => !!s2.find(w => w.week_number === n)?.is_deload), steps: swapStepsLoad(c.exercise, NOVICE, nov.find(w => w.week_number === 2)!, rows[1].intensity) })
+    cases.push({ from: e.name, to: c.exercise, kg: rows.map(r => r.suggested_load_kg ?? null), reps: rows.map(r => r.reps), deload: [1, 2, 3, 4].map(n => !!s2.find(w => w.week_number === n)?.is_deload), steps: swapStepsLoad(c.exercise, NOVICE, nov.find(w => w.week_number === 2)!, rows[1].intensity), day: d.day, i })
   }
 }
 const repHigh = (r: string) => Number(/(\d+)\s*$/.exec(r)?.[1] ?? NaN)
@@ -127,6 +127,26 @@ check('EVERY swapped-in lift progresses by one lever or the other: its weight or
 check('the deload backs off week 3 (about 70%, never of the calibration price)', cases.every(c => c.kg[3] != null && c.kg[3]! <= c.kg[2]! && (c.kg[3]! === c.kg[2]! || Math.abs(c.kg[3]! - c.kg[2]! * DELOAD_LOAD_FRACTION) <= 2.5)), cases.map(c => [c.to.name, c.kg]))
 check('...and for a lift that climbed, below week 3 and above 70% of week 1', stepping.every(c => c.kg[3]! < c.kg[2]! && c.kg[3]! > c.kg[0]! * DELOAD_LOAD_FRACTION - 0.01), stepping.map(c => [c.to.name, c.kg]))
 console.log(`  (measured, ${cases.length} swaps: ${stepping.slice(0, 2).map(c => `${c.from} -> ${c.to.name} ${J(c.kg)}`).join('; ')}; ${holding.slice(0, 2).map(c => `${c.from} -> ${c.to.name} ${J(c.kg)} ${J(c.reps)}`).join('; ')})`)
+
+// ---------------------------------------------------------------------------
+console.log('\n3. From 28 weeks pregnant a whole-block swap holds its weight (B5, the lead\'s item 7; the printed plan\'s own hold)')
+{
+  const { getAppNow, getLocalDateString } = await import('../src/lib/dev-clock')
+  const dueIn = (weeks: number) => getLocalDateString(new Date(getAppNow(undefined).getTime() + weeks * 7 * 86_400_000))
+  const preg = (dueWeeks: number) => ({ ...NOVICE, gender: 'female', health_conditions: ['pregnancy'], due_date: dueIn(dueWeeks) }) as unknown as UserProfile
+  const kgs = async (p: UserProfile, c: Case) => {
+    const s3 = await quiet(() => swapExerciseInMesocycle({ mesocycle: nov, profile: p, currentWeekNumber: 1, dayName: c.day, exIndex: c.i, newExercise: c.to, scope: 'permanent' }))
+    return [1, 2, 3, 4].map(n => slotOf(s3, n, c.day, c.i)?.suggested_load_kg ?? null)
+  }
+  const sample = stepping.slice(0, 3)
+  const late = await Promise.all(sample.map(c => kgs(preg(6), c)))      // 34 weeks: every week of the block is late
+  const early = await Promise.all(sample.map(c => kgs(preg(24), c)))    // 16 weeks: none is
+  const crossing = await Promise.all(sample.map(c => kgs(preg(13), c))) // 27 weeks now: week 1 early, weeks 2-3 late
+  check('fixture: a swap that climbs for a pregnancy short of 28 weeks exists (the case binds)', early.some(k => k[2]! > k[0]!), early)
+  check('from 28 weeks the loading weeks never rise: week 1 = week 2 = week 3', late.every(k => k[0] != null && k[0] === k[1] && k[1] === k[2]), late)
+  check('...crossing 28 weeks mid-block: week 1\'s weight holds from week 2 on, never a step above it', crossing.every(k => k[1] != null && k[1]! <= k[0]! && k[2]! <= k[1]!), crossing)
+  check('...and the deload still backs off', late.every(k => k[3] != null && k[3]! <= k[2]!), late)
+}
 
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.error(`${failures} block-swap-reach check(s) FAILED`); process.exit(1) }
