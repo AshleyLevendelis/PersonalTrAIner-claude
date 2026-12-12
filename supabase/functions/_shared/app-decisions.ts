@@ -647,6 +647,9 @@ export const APP_DECISIONS: AppDecision[] = [
   { area: 'Injuries & health', anchor: { file: 'src/lib/plan-pause.ts', token: 'restartTitle' }, also: ['start again', 'after the baby', 'postnatal', 'had the baby', 'back after pregnancy', 'restart my plan'],
     rule: 'Resuming after your due date takes the pregnancy settings off and offers a fresh plan from week 1, with a testing week to find your weights again, rather than the plan you had while pregnant.',
     why: 'Your strength and your body have changed since that plan was written, so a fresh start with a testing week sets weights from what you can do now.' },
+  { area: 'Injuries & health', anchor: { file: 'src/lib/plan-adaptations-store.ts', token: 'weekProfileWithout' }, also: ['ease-off ended', 'knee is better', 'back to normal', 'my exercises back', 'ended early', 'easing off'],
+    rule: 'When an ease-off ends, your own exercises come back to the days ahead, weighed fresh for now, except any that another ease-off still running, an injury, your kit or your never-again list rules out.',
+    why: 'Weights from before the ease-off may no longer fit what you can do now, so they are set again; and an exercise only comes back when nothing else you have told the app still rules it out.' },
 ]
 
 /** Files that mention a coaching decision but make none of their own; each with the reason. */

@@ -2,6 +2,53 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER U6 ON U5'S BRANCH, 12 DEC 2026: P (THE PAUSE REDESIGN) TAKEN OUT, AND THE LEAD'S TEN FIXES.**
+  **P reverted** (the lead's decision): `plan-position.ts`, the owed testing sessions and the kept pause windows are gone
+  (main's behaviour); the unapplied `plan_pauses` migration is deleted (nothing else used it); everything about pauses
+  beyond the three stand-alone pieces moves to pause v2 (`docs/plans/pause-resume-v2.md`). Kept: "not switched on yet"
+  before the migration with nothing changed here; a resume refusing until the plan has loaded; her due-date resume
+  offering the postnatal restart. `verify:pause-resume` (P only) deleted; `test:pause-resume` rewritten for what is kept
+  (21 checks, 11/11 mutations).
+  **The fixes**, each the lead's (CSCS) unless marked mine; each with a new gate, mutation-tested (file changed, checks
+  ran unchanged, baseline clean):
+  - #14: a resume after her due date writes the pause FIRST, then takes Pregnant off; if that fails the pause is put
+    back and it says it did not resume (`runPlanPause`, plan-pause.ts). In `test:pause-resume`.
+  - #4: a rebuild's hard stops are HIS only (never-again incl. the lift a version is of, injuries and running ease-offs,
+    kit, pregnancy); the generator's level, skill and older-beginner gates no longer decide what he keeps; machine
+    versions and near-copies are judged as themselves; 'level' is gone as a stand-in reason. Mine: a name the app cannot
+    find is left as it is (nothing known rules it out). `test:hard-stops` 16, 8/8.
+  - #9: plate rounding is never read as a ceiling (compared with the rounded weight); his main-lift floor is the plate at
+    or above what he earned. Mine (CSCS): rounding up costs at most one plate step, never less than earned.
+    `test:load-rule-plates` 13, 5/5.
+  - #3: an ease-off ending restores his lifts BY NAME through the hard stops, against each week's profile with the other
+    ease-offs still running, priced afresh (an ending is not load-neutral, K1); never the stored day whole; a failed read
+    refuses before anything is claimed. `test:ease-off-ending` 11, 7/7 (a fake database that records what it was asked);
+    `test:adaptations-respect-trained` re-anchored (an untouched day comes back by name and place, not as the stored
+    object).
+  - #8: the ceiling sweep counts only rows the day guard lets it change, re-prices any changeable row still over
+    (sessions he placed or moved included), returns quietly on a failed read, and a second open finds nothing (measured:
+    179 of 179 brought under, even at a 1 kg limit). A first version also filtered the message to rows "actually brought
+    down"; three MISSED mutations showed it inert (the re-price leaves none over), so it was deleted.
+    `test:ceiling-reconcile` 11, 5/5.
+  - #12: kit ticked back on (every kit-change mode) and an injury the coach hears has cleared bring stand-ins back,
+    rebuild or not, before the offer (`bringBackOnPlan`, `bringStandInsBack`). Mine: the card and receipt words.
+    `test:stand-ins-return` 14, 7/7.
+  - #13: a due date saved on Profile is checked with the chat's reader (after today, within 42 weeks) in App: refused,
+    never mirrored, no rebuild, the old date written back after Profile's write lands, and said ("That due date can't be
+    used..."). ProfileScreen.tsx untouched. NAMED: Profile's own write still reaches the database first; a refusal before
+    any write needs Profile's save to ask App (B4's file). `verify:due-date-rebuild` +6 (D), 4/4.
+  - #15: automatic due-date rebuild writes run in turn, each checked "still the latest?" just before its save
+    (`makeLatestWins`); no migration. `test:latest-wins` 11, 5/5.
+  - #11: each start-up plan check has its own catch (`startupStep`). `test:startup-steps` 12, 6/6; `verify:app-boot`.
+  - #5: moot with P out; owed and placed days still pass the hard stops (`stopsOnKeptDays`, K2).
+  **CSCS review (#3, #4, #8, #9)**: (1) training effect: he keeps his own lifts unless one of his safety stops rules them
+  out, and every weight that comes back is set for now. (2) takes away: a lift above the generator's level filter is no
+  longer swapped out of his plan; a coach keeps a lift his client already does safely. (3) patterns, overload, recovery
+  and specificity unchanged. (4) no floor or ceiling redefined: the ceiling test now reads the ceiling, not the plates.
+  (5) inside scope.
+  **Not verified**: a real phone; the coach's recovered-card path in a real chat (source-checked). Why-sheet: one entry
+  added (an ease-off ending).
+
 - [x] **THE LEAD'S REVIEW OF bec6c52, 11-12 DEC 2026 (Builder U5): rebuilds carry identity, kept days pass the hard stops, stand-ins come back. (The pause half moved to pause v2, 12 Dec 2026.)**
   **What was wrong** (an independent review of the keep-his-lifts and due-date work; the rulings are the lead's, CSCS):
   - K1 (HIGH): the keep pass restored his whole old row (weights, reps, effort, rest) on a day whose shape had not
