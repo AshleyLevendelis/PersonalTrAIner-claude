@@ -274,8 +274,9 @@ console.log('\n1. The libraries are cached separately from the app')
   // trend module and its store): MEASURED 541 on main 402a029 (3 left), 548 with it, so 544 -> 551 (the same 3 left).
   // MOVED 11 Dec 2026 by the lead (fat-loss merged with the QA walkers' fixes): MEASURED 551, so 551 -> 555.
   // MOVED 11 Dec 2026 by U5 (keep-his-lifts, pause shift, due-date rebuild, merged with main): MEASURED 554, so 555 -> 558.
-  headroom('a deploy re-downloads', appGzip, 558, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 558`, appGzip < 558, appGzip)
+  // MOVED 12 Dec 2026 by U5 (the review fixes: identity carry, kept-day stops, stand-ins, the pause position rule): MEASURED 557, so 558 -> 561.
+  headroom('a deploy re-downloads', appGzip, 561, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 561`, appGzip < 561, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -415,9 +416,10 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MOVED 11 Dec 2026 by Builder N3 (same change): MEASURED 698 on main 402a029, 704 with it, so 701 -> 707.
   // MOVED 11 Dec 2026 by the lead, same merge: MEASURED 707, so 707 -> 711.
   // MOVED 11 Dec 2026 by U5 (keep-his-lifts, pause shift, due-date rebuild, merged with main): MEASURED 710, so 711 -> 714.
-  headroom('first paint fetches', firstLoadGzip, 714, 'kB gzipped')
+  // MOVED 12 Dec 2026 by U5 (the review fixes: identity carry, kept-day stops, stand-ins, the pause position rule): MEASURED 714, so 714 -> 718.
+  headroom('first paint fetches', firstLoadGzip, 718, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 714, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 718, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -618,7 +620,8 @@ console.log('\n3. Nothing has crept back up')
   // MOVED again 11 Dec 2026 (N3, the review's fixes: the per-date targets, the quiet, the trend hook): MEASURED 1855
   // with them, so 1855 -> 1860 (5 left).
   // MOVED 11 Dec 2026 by U5 (keep-his-lifts, pause shift, due-date rebuild, merged with main): MEASURED 1867, so 1860 -> 1871.
-  const APP_CHUNK_BUDGET_KB = 1871
+  // MOVED 12 Dec 2026 by U5 (the review fixes: identity carry, kept-day stops, stand-ins, the pause position rule): MEASURED 1877, so 1871 -> 1881.
+  const APP_CHUNK_BUDGET_KB = 1881
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1073,7 +1076,8 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 11 Dec 2026 by Builder N3, same change: MEASURED 4065 on main, 4085 with it, so 4070 -> 4090.
   // MOVED again 11 Dec 2026 (N3, the review's fixes, merged with main): MEASURED 4091, so 4090 -> 4096.
   // MOVED 11 Dec 2026 by U5 (keep-his-lifts, pause shift, due-date rebuild, merged with main): MEASURED 4128, so 4096 -> 4132.
-  const TOTAL_BUDGET_KB = 4132
+  // MOVED 12 Dec 2026 by U5 (the review fixes: identity carry, kept-day stops, stand-ins, the pause position rule): MEASURED 4142, so 4132 -> 4146.
+  const TOTAL_BUDGET_KB = 4146
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
