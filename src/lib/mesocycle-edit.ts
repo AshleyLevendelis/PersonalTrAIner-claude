@@ -394,7 +394,12 @@ export async function recomputeLoad(
   if (holdAtLifted && recommendation?.weightKg != null && recommendation.lastWeightKg != null) {
     const { liftedHoldAnchorKg } = await import('./todays-card-weights')
     lifted = await liftedHoldAnchorKg({ profileId: profile.id, today: holdAtLifted.today, liveWeekPlan: holdAtLifted.liveWeekPlan, mesocycle: holdAtLifted.mesocycle, planCreatedAt: holdAtLifted.planCreatedAt },
-      { name: entry.name, reps } as Exercise, { kg: recommendation.lastWeightKg, date: recommendation.lastDate }, recommendation.weightKg)
+      { name: entry.name, reps } as Exercise, { kg: recommendation.lastWeightKg, date: recommendation.lastDate },
+      // ONE INPUT WITH THE CARD (B5e, the lead's review): the plan's own number for this lift this week, as the card passes
+      // today's printed number; none where the week does not hold it (an incoming lift), as the card with no printed
+      // number, so the anchor with nothing readable before the deload is the deload's own weight, the safe side. The
+      // engine's answer (recommendation.weightKg) is not the plan's number and is never this input.
+      holdAtLifted.liveWeekPlan.flatMap(d => d.exercises).find(e => e.name === entry.name)?.suggested_load_kg ?? undefined)
   }
 
   // A NEW MAIN LIFT IS PRICED AS EVERY OTHER UNTESTED LIFT IN ITS PLAN (device test, 29 Nov 2026, B1; CSCS, mine).

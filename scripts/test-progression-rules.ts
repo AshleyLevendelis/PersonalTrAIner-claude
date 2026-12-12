@@ -362,6 +362,20 @@ console.log('\n[11] The 28-week hold after a deload stands on the last LOADING w
   check('11h. ...a whole-training break of 4 weeks after the deload: about 90% of the 95, not of the 65', (gapWhole.loads[BENCH] ?? 0) >= 80 && (gapWhole.loads[BENCH] ?? 0) <= 90, { kg: gapWhole.loads[BENCH], note: gapWhole.notes[BENCH]?.note })
   const gapFree = await away({}, { band: 'none' })
   check('11i. not pregnant, the same break also eases from the 95 (the deload\'s weight is light on purpose)', gapFree.loads[BENCH] === 95, { kg: gapFree.loads[BENCH], note: gapFree.notes[BENCH]?.note })
+  // ONE INPUT (B5e, the lead's review, minor): with nothing readable before the deload, the card reads the plan's printed
+  // number for the lift and a swap must read the same, never the engine's answer. Only the deload is logged; the lift is
+  // swapped into week 5 from 28 weeks. Not in the week: the deload's own 65 (the card's no-printed-number rule).
+  rows.length = 0
+  rows.push(...log('2026-09-28', [[65, 10], [65, 10]]))
+  const { buildReplacementSlot } = await import('../src/lib/mesocycle-edit')
+  const preg = { id: 'p1', age: 32, gender: 'female', weight_kg: 68, training_experience: 'advanced', equipment_access: 'full_gym', injuries: [], health_conditions: ['pregnancy'], due_date: '2026-11-30' } as never
+  const hold = (plan: MesocycleWeek['days']) => ({ planCreatedAt: created, today: '2026-10-05', liveWeek: 5, mesocycle: meso, liveWeekPlan: plan })
+  const incoming = { name: 'Machine Chest Press', sets: 3, reps: '8-10', rest: '120s', intensity: 'RPE 7', suggested_load_kg: 60 } as never
+  const swapIn = async (plan: MesocycleWeek['days']) => (await buildReplacementSlot(incoming, getExerciseEntry(BENCH)!, preg, meso[4], false, false, undefined, hold(plan) as never)).suggested_load_kg
+  const notInWeek = await swapIn([{ day: 'Monday', focus: 'Push', exercises: [] }] as never)
+  const inWeek = await swapIn(meso[4].days)
+  check('11j. a swap after a deload with nothing readable before it: the deload\'s own 65 where the week holds no printed number, the plan\'s held 85 where it does (the card\'s input)',
+    notInWeek === 65 && inWeek === 85, { notInWeek, inWeek })
   rows.length = 0
 }
 
