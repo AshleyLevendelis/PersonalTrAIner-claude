@@ -1,0 +1,162 @@
+// ---------------------------------------------------------------------------
+// THE FIRST-SESSION CALIBRATION RAMP (Builder B5g, 12 Dec 2026; the coaching rulebook's T8 and Decision 1's printed-plan
+// half, approved by his 11 Dec "yes, go ahead with all six changes"; docs/plans/b5-batch2.md section D. CSCS, mine).
+//
+// WHAT IT REPLACES. The testing week priced every unknown lift at 0.55-0.85 of the standards estimate and let the
+// "How was set N?" answer climb from there: one week at a discount, not a test. For each day's MAIN lift (one per
+// movement pattern), the build-up before the working sets is now a calibration ramp: 8 light reps, then about 20-25%
+// steps with the reps falling, to a TARGET set of the day's reps with 2 or 3 left in the tank. Set 1 of the working sets
+// IS the target set (the existing "How was set 1?" is asked there); the printed weight beside it is the estimate itself,
+// shown as "aim for about X". Accessories keep the testing week as it was: a ramp per accessory would cost the session.
+//
+// AT EACH BLOCK START (and so on a new close variation, which only ever starts at a block start: main-lift-variation.ts)
+// the main lift's first session is a SHORT ramp (two rungs) to the target set from the carried estimate, and its answer
+// re-anchors the block. HIS RULING 12 Dec 2026, "Go with the build-up in the session": it REPLACES the block-start offer
+// ("last block you did ..., use it?", his 10 Oct "Offer it") for MAIN lifts only; accessories keep the offer.
+//
+// A 20-30 MINUTE SESSION adds no rungs: its usual build-up stands and the first working set is the calibration.
+//
+// NEVER (the lead's hard list, 12 Dec 2026): a deload; a first session back from a break the layoff rules ease; from 28
+// weeks pregnant (and pregnant with no due date, read as late); a lift loading a flagged joint; a lift whose weight he
+// gave at setup; and any lifter catch-up is barred for on that lift (catchUpBarred: a beginner, a novice's spinal lift,
+// "Other", pregnancy, a level or injuries list not known). Those keep the testing week's discount and its probe: the
+// conservative side. Every exclusion is decided here, once, for generation and the card.
+//
+// THE MAX IS READ FROM THE LOG, NEVER STORED (item 3): `setEstimatedMaxKg` (calibration-anchor.ts) is the one Epley-with-
+// reserve every testing-week read uses; `calibratedMaxKg` takes the best of a lift's working sets on its ramp session.
+// ---------------------------------------------------------------------------
+import type { ExerciseEntry } from './exercise-db'
+import type { Exercise, ExerciseSetLog } from './types'
+import { rampCueText } from './coach-voice'
+import { catchUpBarred } from './progression-engine'
+import type { LifterContext } from './lifter-context'
+
+/** Which ramp a slot carries: the plan's first session ('first'), a block start's short one ('block'). */
+export type CalibrationRampKind = 'first' | 'block'
+
+export interface RampRung { load_percent: number; reps: number }
+
+/** The first session's ladder: 8 light, then the reps falling as the weight climbs, to the target set (set 1). */
+export const FIRST_RAMP: readonly RampRung[] = [{ load_percent: 40, reps: 8 }, { load_percent: 60, reps: 5 }, { load_percent: 80, reps: 3 }]
+/** A block start's ladder: two rungs from the carried estimate, the lifter already knows the lift. */
+export const BLOCK_RAMP: readonly RampRung[] = [{ load_percent: 50, reps: 5 }, { load_percent: 75, reps: 3 }]
+
+/** Reps left in the tank the target set aims at, and the later weeks are priced at (a loading week's RPE 8). */
+export const RAMP_TARGET_RIR = 2
+
+export type RampExclusion =
+  | 'deload' | 'layoff' | 'late_pregnancy' | 'flagged_joint' | 'known_lift' | 'barred' | 'not_main' | 'not_loaded'
+
+export interface RampContext {
+  entry: ExerciseEntry | undefined
+  /** The day's main lift for its movement pattern (mainLiftSlots). */
+  isMain: boolean
+  /** A loaded lift with a printed weight. */
+  loaded: boolean
+  isDeload: boolean
+  /** The layoff rules ease today (first session back). Generation passes false. */
+  layoffEases: boolean
+  /** From 28 weeks pregnant on the session's date, or pregnant with no due date (lateExerciseSwapsApply). */
+  latePregnancy: boolean
+  /** He gave this lift's weight at setup (hasKnownWorkingWeight). */
+  knownLift: boolean
+  /** Who is lifting (lifterContextOf); null is not known. */
+  lifter: LifterContext | null
+}
+
+/** Why a slot gets no calibration ramp, or null when it does. The order is the reading order; the first that holds wins. */
+export function rampExclusion(ctx: RampContext): RampExclusion | null {
+  if (!ctx.isMain) return 'not_main'
+  if (!ctx.entry || !ctx.loaded) return 'not_loaded'
+  if (ctx.isDeload) return 'deload'
+  if (ctx.layoffEases) return 'layoff'
+  if (ctx.latePregnancy) return 'late_pregnancy'
+  if (ctx.knownLift) return 'known_lift'
+  // A flagged joint is barred too; named on its own because it is the reason he would be given.
+  const joints = ctx.lifter?.flaggedJoints
+  if (joints && (ctx.entry.loads_joints ?? []).some(j => joints.includes(j))) return 'flagged_joint'
+  if (!ctx.lifter || catchUpBarred(ctx.entry.name, ctx.lifter)) return 'barred'
+  return null
+}
+
+/**
+ * The rungs before the target set, or null to keep the usual build-up (a 20-30 minute session: its first working set is
+ * the calibration, rule 6).
+ */
+export function calibrationRampScheme(kind: CalibrationRampKind, shortSession: boolean): RampRung[] | null {
+  if (shortSession) return null
+  return (kind === 'first' ? FIRST_RAMP : BLOCK_RAMP).map(r => ({ ...r }))
+}
+
+/**
+ * The main lift of each movement pattern on a day: the first tier-1 lift of the pattern, in session order. Indexes into
+ * the day's exercises. A day with no tier-1 lift has none (the testing week's probe still runs on its rows).
+ */
+export function mainLiftSlots(exercises: readonly { tier?: string; movement_pattern?: string; name: string }[]): number[] {
+  const seen = new Set<string>()
+  const out: number[] = []
+  exercises.forEach((ex, i) => {
+    if (ex.tier !== 'tier_1_primary') return
+    const pattern = ex.movement_pattern ?? ex.name
+    if (seen.has(pattern)) return
+    seen.add(pattern)
+    out.push(i)
+  })
+  return out
+}
+
+/**
+ * ONE SET'S ESTIMATED MAX, the one function every testing-week and ramp read uses (item 3: computed from the logged set
+ * and its answer, never stored): Epley with the reps he had left. The answer to "How was set N?" is kept on the set as an
+ * effort (PROBE_RPE): 10 minus it is the reserve. No answer is read as taken to the limit, the app's standing safe read.
+ */
+export function setEstimatedMaxKg(s: Pick<ExerciseSetLog, 'weight_kg' | 'reps_completed' | 'rpe'>): number {
+  const reserve = s.rpe != null && Number.isFinite(Number(s.rpe)) ? Math.max(0, 10 - Number(s.rpe)) : 0
+  return Number(s.weight_kg) * (1 + (s.reps_completed + reserve) / 30)
+}
+
+const range = (label: string | null | undefined): [number, number] | null => {
+  const n = (label ?? '').match(/\d+/g)?.map(Number).filter(x => x > 0) ?? []
+  return n.length === 0 ? null : [Math.min(...n), Math.max(...n)]
+}
+
+/**
+ * The estimated max a ramp session's working sets support: the best set by the one Epley-with-reserve every testing-week
+ * read uses, warm-ups and bodyweight rows left out. Null with no loaded working set.
+ */
+export function calibratedMaxKg(sets: readonly ExerciseSetLog[]): number | null {
+  const working = sets.filter(s => !s.is_warmup && !s.is_bodyweight && Number(s.weight_kg) > 0 && s.reps_completed > 0)
+  if (working.length === 0) return null
+  return Math.max(...working.map(setEstimatedMaxKg))
+}
+
+/** Reps a week's effort label leaves in the tank: RPE 8 is 2. Read off the label's LOWER number (more in reserve). */
+export function reserveFromIntensity(label: string | null | undefined): number {
+  const n = (label ?? '').match(/\d+(?:\.\d+)?/g)?.map(Number).filter(x => x > 0 && x <= 10) ?? []
+  if (n.length === 0) return RAMP_TARGET_RIR
+  return Math.max(0, 10 - Math.min(...n))
+}
+
+/** The weight an estimated max asks for at a week's reps (the range's top) with its reserve. Unrounded. */
+export function priceFromMaxKg(maxKg: number, repsLabel: string | null | undefined, reserve: number = RAMP_TARGET_RIR): number | null {
+  const r = range(repsLabel)
+  if (!r || !(maxKg > 0)) return null
+  const top = r[1]
+  return maxKg / (1 + (top + reserve) / 30)
+}
+
+/** True when the row's build-up is not the ramp's own rungs: a 20-30 minute session kept its usual build-up (rule 6). */
+export function rampIsShort(ex: Pick<Exercise, 'calibration_ramp' | 'ramp_up'>): boolean {
+  if (!ex.calibration_ramp) return false
+  const want = (ex.calibration_ramp === 'first' ? FIRST_RAMP : BLOCK_RAMP).map(r => r.load_percent).join(',')
+  return (ex.ramp_up?.sets ?? []).map(r => r.load_percent).join(',') !== want
+}
+
+/**
+ * The ramp's cue for a row as the card shows it, or null: no ramp, no printed weight, or a weight held at the heaviest he
+ * has told us he owns (the testing week's own stated-limit cue says what to do there: reps, not weight).
+ */
+export function rampCueFor(ex: Pick<Exercise, 'calibration_ramp' | 'ramp_up' | 'suggested_load' | 'suggested_load_kg' | 'reps' | 'load_hold'>): string | null {
+  if (!ex.calibration_ramp || ex.suggested_load_kg == null || ex.load_hold === 'stated_limit') return null
+  return rampCueText(ex.suggested_load ?? `${ex.suggested_load_kg}kg`, ex.reps ?? '', ex.calibration_ramp, rampIsShort(ex))
+}

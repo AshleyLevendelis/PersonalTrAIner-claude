@@ -34,6 +34,7 @@ import { reconnectingLine } from '@/lib/coach-voice'
 import { readCardioLogsForDate } from '@/lib/cardio-log-store'
 import { cardioLine, splitActivity } from '@/lib/cardio-lines'
 import { calibrationCueText } from './CalibrationCue'
+import { rampCueFor } from '@/lib/calibration-ramp'
 import { planDaysForDate } from '@/lib/plan-week'
 import { readBorrowedDay, writeBorrowedDay, nextTrainingDay, subscribeBorrowedDay } from '@/lib/borrowed-day'
 import { trainAnywayChoices } from '@/lib/train-today'
@@ -423,7 +424,7 @@ export function TodayPanel({
     // date each lift next comes up, against the plan as the testing week has just rewritten it (the same pure decision
     // the Finish's anchor saves), and only for lifts with a working set logged today.
     const doneToday = new Set(logs.filter(l => !l.is_warmup && (l.drop_index ?? 0) === 0 && l.date === today).map(l => l.exercise_name))
-    const planNow = hasMesocycle && currentMesoWeekObj?.isCalibrationWeek && profile
+    const planNow = hasMesocycle && (currentMesoWeekObj?.isCalibrationWeek || workout.exercises.some(e => e.calibration_ramp === 'block')) && profile
       ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, logs.filter(l => l.date === today)).next
       : mesocycle
     const progressions = await nextSessionLines({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle: planNow, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff, doneToday }).catch(() => [])
@@ -1508,14 +1509,18 @@ export function TodayPanel({
     // Only when the cue is attached to THIS lift — otherwise the nudge would
     // give an instruction for a row further down the list without saying so.
     const cueIsOnMainLift = anchorIdx != null && mainLift != null && workout.exercises[anchorIdx] === mainLift
+    // THE CALIBRATION RAMP'S CUE wins on its main lift (calibration-ramp.ts), read off the row as the card shows it.
+    const mainRampCue = mainLift
+      ? rampCueFor(liveRowExercise(mainLift, { progressedLoads, progressedAddedLoads: {}, layoff, profile, notes: progressionNotes }).rowEx)
+      : null
     return sessionNudge({
       mainLiftName: mainLift?.name ?? null,
       progressionNote: mainLift
         ? (mainLift.block_hold_note ?? progressionNotes[mainLift.name]?.note ?? null)
         : null,
-      calibrationCue: cueIsOnMainLift
+      calibrationCue: mainRampCue ?? (cueIsOnMainLift
         ? calibrationCueText(mainLift!.suggested_load_kg != null, mainLift!.load_hold === 'stated_limit')
-        : null,
+        : null),
       coachNote: noteForProfile(currentMesoWeekObj?.coach_note, profile),
     })
   })()
@@ -2761,7 +2766,7 @@ function ExerciseList({
       // Every row of a calibration week, not just the anchor: the cue lands
       // once, but the chip above the number has to say the same thing on all
       // of them.
-      isCalibrationWeek: !!currentMesoWeekObj?.isCalibrationWeek || findsWeight(ex.name),
+      isCalibrationWeek: !!currentMesoWeekObj?.isCalibrationWeek || findsWeight(ex.name) || rowEx.calibration_ramp === 'block',
       // ASK HOW IT FELT, once the lift's sets are done: a loaded lift with a number, in a week where the answer
       // can mean something. Not a deload (light on purpose), not the calibration week (already a search).
       askEffort: asksEffort(ex, currentMesoWeekObj),

@@ -10,7 +10,7 @@ import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, wit
 import { lifterContextOf } from './lifter-context'
 import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
-import { isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad, loadingMode, roundToPlate, DELOAD_LOAD_FRACTION } from './load-prescription'
+import { testingWeekFactor, isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad, loadingMode, roundToPlate, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { getFlaggedJoints } from './exercise-plan'
 import { PHASE_CONFIGS } from './periodization'
 import { repRange } from './set-nudge'
@@ -18,10 +18,14 @@ import { easesWeights, easeWeightKg, easeAddedKg, layoffWeightFrom, liftLayoff, 
 import { layoffLiftNote, staleLiftNote } from './coach-voice'
 import { planDaysForDate } from './plan-week'
 import { addDays as addDaysIso } from './session-move'
-import { lateInPregnancy, isPregnant, PREGNANCY_HOLD_NOTE, pregnancyHoldAfterDeloadNote } from './health-conditions'
+import { lateExerciseSwapsApply, lateInPregnancy, isPregnant, PREGNANCY_HOLD_NOTE, pregnancyHoldAfterDeloadNote } from './health-conditions'
 import { prescribedRepsHigh } from './set-plausibility'
 import { getExerciseEntry, getExerciseId, isIndicatedFor, type ExerciseEntry } from './exercise-db'
 import { getLastSessionSets } from './set-log-store'
+import { rampExclusion } from './calibration-ramp'
+import { rampSchemeFor } from './warmup'
+import { getLocalDateString, getAppNow } from './dev-clock'
+import type { TrainingExperience } from './types'
 import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import type { RelatedCardArgs, RelatedCardWeight } from './related-lift-price'
 import { MAIN_LIFT_VARIATIONS } from './main-lift-variation'
@@ -734,6 +738,7 @@ export function liveRowExercise(
   ex: Exercise,
   { progressedLoads, progressedAddedLoads, layoff, profile, notes }: { progressedLoads: Record<string, number>; progressedAddedLoads: Record<string, number>; layoff: LayoffStatus; profile?: UserProfile; notes?: Record<string, CardNote> },
 ): { rowEx: Exercise; printedEasedFrom: number | null; progressedLoad: number | undefined } {
+  ex = withRampStoodDown(ex, layoff, profile)
   // The progressed added weight REPLACES the plan's figure on the row, so a
   // trainee who hit their reps last week actually sees +17.5kg rather than
   // the plan's +15kg with a note about it. Substituted here, on a copy,
@@ -772,6 +777,29 @@ export function liveRowExercise(
     ? { ...loaded, load_source: 'related_lift' as const, load_source_from: relatedFrom }
     : loaded
   return { rowEx: withRepsTarget(rowEx, notes?.[ex.name]?.repsTarget), printedEasedFrom, progressedLoad }
+}
+
+/**
+ * THE CALIBRATION RAMP STANDS DOWN ON THE DAY WHEN AN EXCLUSION HOLDS TODAY THAT GENERATION COULD NOT SEE (calibration-
+ * ramp.ts, the lead's hard list): the first session back after a break, a joint flagged since (a temporary ease-off is
+ * laid over the profile the card is given), from 28 weeks pregnant on today's date, or a profile not read (not known).
+ * The row goes back to the testing week as it was: the usual build-up, the find-your-weight cue, and on the plan's first
+ * ramp the testing week's discount on the weight. A known lift is generation's (it skips the testing week).
+ */
+export function withRampStoodDown(ex: Exercise, layoff: LayoffStatus, profile: UserProfile | undefined): Exercise {
+  if (!ex.calibration_ramp) return ex
+  const entry = getExerciseEntry(ex.name)
+  const today = getLocalDateString(getAppNow(profile?.id))
+  const why = rampExclusion({
+    entry, isMain: true, loaded: ex.suggested_load_kg != null, isDeload: false, layoffEases: easesWeights(layoff),
+    latePregnancy: !!profile && lateExerciseSwapsApply(profile, today), knownLift: false, lifter: lifterContextOf(profile),
+  })
+  if (why == null) return ex
+  const experience = (profile?.training_experience || 'beginner') as TrainingExperience
+  const sets = rampSchemeFor(ex.reps, experience, false).map((r, k) => ({ set_number: k + 1, load_percent: r.load_percent, reps: r.reps, note: `${r.load_percent}% of today's working weight` }))
+  const plain: Exercise = { ...ex, calibration_ramp: undefined, ramp_up: ex.ramp_up && sets.length ? { ...ex.ramp_up, sets } : undefined }
+  if (ex.calibration_ramp !== 'first' || ex.suggested_load_kg == null || !profile || !entry) return plain
+  return withWorkingLoadKg(plain, roundToPlate(ex.suggested_load_kg * testingWeekFactor(profile), loadingMode(entry)), profile)
 }
 
 /**

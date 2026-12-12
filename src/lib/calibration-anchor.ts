@@ -29,7 +29,7 @@
 import type { MesocycleWeek, UserProfile, WorkoutDay, ExerciseSetLog, Exercise } from './types'
 import { getActiveMesocycleWeek } from './calculations'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
-import { isExternallyLoaded, statedCeilingKg, getLoadIncrementKg, categorize } from './load-prescription'
+import { isExternallyLoaded, statedCeilingKg, getLoadIncrementKg, categorize, prescribeLoad, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { outgrownWeightKg, sessionRaiseCeilingKg } from './outgrown'
 import { progressionShape, findWeightStartKg } from './progression-engine'
 import { lifterContextOf, type LifterContext } from './lifter-context'
@@ -39,7 +39,9 @@ import { patchBlockFromLiftedKg, lowerBlockFromKg, type LiftedAnchor } from './b
 import { effortFromRpe } from './lift-effort'
 import { sessionForDate, addDays, type SessionMove } from './session-move'
 import { getSessionMovesInRange } from './daily-tracking'
-import { getLocalDateString } from './dev-clock'
+import { getLocalDateString, getAppNow } from './dev-clock'
+import { setEstimatedMaxKg, calibratedMaxKg, priceFromMaxKg, reserveFromIntensity, rampExclusion } from './calibration-ramp'
+import { lateExerciseSwapsApply } from './health-conditions'
 
 export interface CalibrationAnchor {
   exIndex: number
@@ -84,14 +86,6 @@ export interface CalibrationAnchor {
 /** Reps a loading week leaves in the tank (RPE 8): week 2 is priced at it. */
 const TESTING_TARGET_RIR = 2
 
-/** Reps left in the tank a testing-week set is read at (24 Nov 2026, docs/plans/testing-week-both-ways.md). */
-function repsInReserve(s: ExerciseSetLog): number {
-  // An answer he gave ("How was set 1 at 40 kg?") is kept as an effort on the set (SetGrid, PROBE_RPE): 10 minus it.
-  if (s.rpe != null && Number.isFinite(Number(s.rpe))) return Math.max(0, 10 - Number(s.rpe))
-  // No answer: read as taken to the limit, the app's standing safe read of a set (setup's "recent hard set" too).
-  return 0
-}
-
 const repRange = (label: string | undefined | null): [number, number] | null => {
   const n = (label ?? '').match(/\d+/g)?.map(Number).filter(x => x > 0) ?? []
   return n.length === 0 ? null : [Math.min(...n), Math.max(...n)]
@@ -129,7 +123,7 @@ export function testingWeekEvidence(
   const tickSupport = sets.filter(tick).reduce((m, s) => Math.max(m, Number(s.weight_kg)), 0)
   const top = range2?.[1] ?? range1?.[1] ?? null
   const ticksCarry = tickSupport > 0 && top != null && top1 != null && top <= top1 ? tickSupport : null
-  const e1rm = counted.length ? Math.max(...counted.map(s => Number(s.weight_kg) * (1 + (s.reps_completed + repsInReserve(s)) / 30))) : null
+  const e1rm = counted.length ? Math.max(...counted.map(setEstimatedMaxKg)) : null
   // PRICED AT THE LOADING WEEKS' TARGET, 2 IN RESERVE (Builder B4, 11 Dec 2026, the audit's L7): the estimate is taken to
   // the top of next week's range PLUS the 2 reps a loading week leaves, the effort the plan's own numbers aim at. The
   // cap over the heaviest set is 1.1 when no set carries his answer (read as taken to the limit, the safe reading) and
@@ -147,6 +141,18 @@ export function testingWeekEvidence(
 }
 
 /**
+ * WHERE A SESSION'S SETS ARE A TEST (calibration-ramp.ts, Builder B5g, 12 Dec 2026): every slot of the testing week, and
+ * at a later block start the main lift carrying the block's calibration ramp (his 12 Dec "Go with the build-up in the
+ * session": its answer re-anchors the block in place of the block-start offer). Nothing else.
+ */
+function slotTests(week: MesocycleWeek, ex: Exercise): boolean {
+  return !!week.isCalibrationWeek || ex.calibration_ramp === 'block'
+}
+function testsOn(week: MesocycleWeek, day: WorkoutDay): boolean {
+  return day.exercises.some(ex => slotTests(week, ex))
+}
+
+/**
  * Which lifts on this day earned a re-anchor UP: externally loaded, prescribed a number, and the sets say more than
  * that number. Read from what the sets PROVE for next week's reps (a heavy triple is not a weight for ten, and a set
  * he called Hard is not a working weight), or what they support worked through the reps he had left. Warm-ups and
@@ -160,11 +166,11 @@ export function calibrationAnchorsFor(
   /** Who is lifting (lifter-context.ts): absent is not known, and one step is the most week 2 moves (S1, S6). */
   lifter: LifterContext | null = null,
 ): CalibrationAnchor[] {
-  if (!week?.isCalibrationWeek || !day) return []
+  if (!week || !day || !testsOn(week, day)) return []
   const working = sets.filter(s => !s.is_warmup && !s.is_bodyweight && Number(s.weight_kg) > 0)
   const out: CalibrationAnchor[] = []
   day.exercises.forEach((ex, exIndex) => {
-    if (ex.suggested_load_kg == null) return
+    if (ex.suggested_load_kg == null || !slotTests(week, ex)) return
     const entry = getExerciseEntry(ex.name)
     // A WARM-UP MOVE IS NOT A TEST (24 Nov 2026): its weight is a dose priced from the person (warmup.ts).
     if (!entry || !isExternallyLoaded(entry) || entry.mechanics_tier === 'primer') return
@@ -215,7 +221,7 @@ export function calibrationLowersFor(
   nextSlot: (exIndex: number) => Exercise | undefined,
   lifter: LifterContext | null = null,
 ): (CalibrationAnchor & { fromKg: number })[] {
-  if (!week?.isCalibrationWeek || !day) return []
+  if (!week || !day || !testsOn(week, day)) return []
   const working = sets.filter(s => !s.is_warmup && !s.is_bodyweight && Number(s.weight_kg) > 0)
   // AN ANCHOR "UP" THAT DOES NOT REACH NEXT WEEK'S NUMBER IS NOT ONE (3 Dec 2026): since the testing week starts at
   // 0.85 of the estimate, a set he called Hard at the guess can support a little over the guess and still well under
@@ -224,7 +230,7 @@ export function calibrationLowersFor(
     .filter(a => a.liftedKg >= (nextSlot(a.exIndex)?.suggested_load_kg ?? 0)).map(a => a.exIndex))
   const out: (CalibrationAnchor & { fromKg: number })[] = []
   day.exercises.forEach((ex, exIndex) => {
-    if (ex.suggested_load_kg == null || ups.has(exIndex)) return
+    if (ex.suggested_load_kg == null || ups.has(exIndex) || !slotTests(week, ex)) return
     const next = nextSlot(exIndex)
     if (next?.suggested_load_kg == null || next.name !== ex.name) return
     const entry = getExerciseEntry(ex.name)
@@ -301,7 +307,7 @@ const NOTHING = (mesocycle: MesocycleWeek[]): CalibrationAnchorPlan =>
  * shared patch helper leaves any week already at or above the lifted number
  * alone.
  */
-export function planCalibrationAnchors(
+function planBlockAnchors(
   mesocycle: MesocycleWeek[],
   profile: UserProfile,
   weekNumber: number,
@@ -380,6 +386,126 @@ export function planCalibrationAnchors(
   const changedWeeks = next.filter((w, i) => w !== mesocycle[i])
   if (applied.length === 0) return { next: stamped, applied: [], changedWeeks, nextWeekNumber: null }
   return { next, applied, changedWeeks, nextWeekNumber: weekNumber + 1 }
+}
+
+/**
+ * The whole decision, with no I/O: the block's anchors (planBlockAnchors) and then, for a lift that carried the calibration
+ * ramp, every later block priced from what its sets proved (laterBlocksFollowTheRamp).
+ */
+export function planCalibrationAnchors(
+  mesocycle: MesocycleWeek[],
+  profile: UserProfile,
+  weekNumber: number,
+  dayName: string,
+  sets: ExerciseSetLog[],
+): CalibrationAnchorPlan {
+  const r = planBlockAnchors(mesocycle, profile, weekNumber, dayName, sets)
+  const later = laterBlocksFollowTheRamp(r.next, profile, weekNumber, dayName, sets)
+  if (later === r.next) return r
+  return { ...r, next: later, changedWeeks: later.filter((w, i) => w !== mesocycle[i]) }
+}
+
+/**
+ * THE PRINTED PLAN FOLLOWS THE RAMP (calibration-ramp.ts item 4, Builder B5g, 12 Dec 2026; Decision 1's printed-plan half,
+ * his 11 Dec approval). Once a ramp lift has an estimated max from its logged sets (calibratedMaxKg, read from the log,
+ * never stored), every week of every LATER block prices that lift from it at the week's own reps and effort, not from
+ * the standards table, so his 3 Dec "never past the estimate" no longer holds it. Still at most one session's move a week
+ * (sessionRaiseCeilingKg, from the week before, the lifter's own shape), and every kit ceiling (prescribeLoad's forced
+ * door, the same one the block patch uses); a deload is the deload fraction of the loading week before it. The ramp's
+ * own block is the anchors' (planBlockAnchors). Not for a lift an exclusion now covers (a joint flagged since, a lifter
+ * barred from catch-up, late pregnancy on today's profile). Returns the same array when nothing moved.
+ */
+export function laterBlocksFollowTheRamp(
+  mesocycle: MesocycleWeek[],
+  profile: UserProfile,
+  weekNumber: number,
+  dayName: string,
+  sets: ExerciseSetLog[],
+): MesocycleWeek[] {
+  const week = mesocycle.find(w => w.week_number === weekNumber)
+  const day = week?.days.find(d => d.day === dayName)
+  if (!week || !day) return mesocycle
+  const lifter = lifterContextOf(profile)
+  const working = sets.filter(s => !s.is_warmup && !s.is_bodyweight && Number(s.weight_kg) > 0)
+  let next = mesocycle
+  for (const ex of day.exercises) {
+    if (!ex.calibration_ramp) continue
+    const entry = getExerciseEntry(ex.name)
+    if (!entry) continue
+    const blocked = rampExclusion({
+      entry, isMain: true, loaded: true, isDeload: !!week.is_deload, layoffEases: false,
+      latePregnancy: lateExerciseSwapsApply(profile, getLocalDateString(getAppNow(profile.id))), knownLift: false, lifter,
+    })
+    if (blocked) continue
+    const id = getExerciseId(ex.name)
+    const maxKg = calibratedMaxKg(working.filter(s => (s.exercise_id ?? getExerciseId(s.exercise_name)) === id))
+    if (maxKg == null) continue
+    next = priceLaterBlocksFromMax(next, profile, ex.name, maxKg, week.block_number ?? 1, lifter)
+  }
+  return next
+}
+
+/** Every week after `afterBlock`, the lift priced from `maxKg` (laterBlocksFollowTheRamp). Pure; same array when nothing moved. */
+export function priceLaterBlocksFromMax(
+  mesocycle: MesocycleWeek[],
+  profile: UserProfile,
+  exerciseName: string,
+  maxKg: number,
+  afterBlock: number,
+  lifter: LifterContext | null,
+): MesocycleWeek[] {
+  const entry = getExerciseEntry(exerciseName)
+  if (!entry || !(maxKg > 0)) return mesocycle
+  const shape = progressionShape(exerciseName, lifter ?? {})
+  const ordered = [...mesocycle].sort((a, b) => a.week_number - b.week_number)
+  // The week before the first later block: the lift's last LOADING number in the ramp's own block or before it.
+  let prevKg: number | null = null
+  for (const w of ordered) {
+    if ((w.block_number ?? 1) > afterBlock || w.is_deload) continue
+    for (const d of w.days) for (const e of d.exercises) if (e.name === exerciseName && e.suggested_load_kg != null) prevKg = e.suggested_load_kg
+  }
+  const byNumber = new Map<number, MesocycleWeek>()
+  let moved = false
+  for (const w of ordered) {
+    if ((w.block_number ?? 1) <= afterBlock) continue
+    let weekKg: number | null = null
+    const days = w.days.map(d => {
+      let dayMoved = false
+      const exercises = d.exercises.map(e => {
+        if (e.name !== exerciseName || e.suggested_load_kg == null) return e
+        let targetKg: number | null
+        if (w.is_deload) {
+          targetKg = prevKg != null ? prevKg * DELOAD_LOAD_FRACTION : null
+        } else {
+          targetKg = priceFromMaxKg(maxKg, e.reps, reserveFromIntensity(e.intensity))
+          if (targetKg != null && prevKg != null) {
+            targetKg = Math.min(targetKg, sessionRaiseCeilingKg(prevKg, getLoadIncrementKg(entry, categorize(entry), prevKg), shape))
+          }
+        }
+        if (targetKg == null) return e
+        const load = prescribeLoad(entry, profile, {
+          targetRpeLabel: e.intensity || '', isFirstBlock: false, sets: e.sets, repRangeLabel: e.reps, forceStartingWeightKg: targetKg,
+        })
+        if (load.starting_weight_kg == null) return e
+        if (!w.is_deload) weekKg = weekKg == null ? load.starting_weight_kg : Math.min(weekKg, load.starting_weight_kg)
+        if (load.starting_weight_kg === e.suggested_load_kg) return e
+        dayMoved = true
+        return {
+          ...e,
+          suggested_load: load.display,
+          suggested_load_kg: load.starting_weight_kg,
+          per_set_load: load.per_set,
+          load_guidance: load.basis,
+          load_hold: load.hold ?? undefined,
+          load_from_log: true,
+        }
+      })
+      return dayMoved ? { ...d, exercises } : d
+    })
+    if (weekKg != null) prevKg = weekKg
+    if (days.some((d, i) => d !== w.days[i])) { moved = true; byNumber.set(w.week_number, { ...w, days }) }
+  }
+  return moved ? mesocycle.map(w => byNumber.get(w.week_number) ?? w) : mesocycle
 }
 
 /** One testing-week date: the session run on it (moves taken into account) and the sets logged on it. */

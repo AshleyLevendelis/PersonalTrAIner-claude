@@ -21,6 +21,7 @@ import { isExternallyLoaded, isUnverifiedLoadSource, splitLoadDisplay, unloadedL
 import { AssistanceChip } from './AssistanceChip'
 import { AddedLoadChip } from './AddedLoadChip'
 import { CalibrationCue } from './CalibrationCue'
+import { rampCueFor } from '@/lib/calibration-ramp'
 import { SetGrid, type SetGridProps } from './SetGrid'
 import type { Exercise, ExerciseSetLog } from '@/lib/types'
 import type { BodyweightAllowance } from '@/lib/bodyweight-progression'
@@ -161,6 +162,7 @@ export function ExerciseRow({
   // said "Find your weight this week… START HERE · Set 1 · start at ~70kg" under three logged sets. The header, the
   // "start here" label and the start hint describe set 1 of a search, so they go once every working set is in.
   const findingWeight = !!isCalibrationWeek && rampProgress.workingDone < ex.sets
+  const rampCue = rampCueFor(ex)
   const catalogEntry = getExerciseEntry(ex.name)
   const carriesExternalLoad = catalogEntry ? isExternallyLoaded(catalogEntry) : true
   const hasLoadStatement = ex.suggested_load_kg != null || ex.suggested_assistance_kg != null || ex.suggested_added_load_kg != null
@@ -399,7 +401,10 @@ export function ExerciseRow({
             )}
           </div>
         )}
-        {showCalibrationCue && findingWeight && <CalibrationCue hasLoad={ex.suggested_load_kg != null} atStatedLimit={ex.load_hold === 'stated_limit'} />}
+        {/* THE CALIBRATION RAMP'S CUE (calibration-ramp.ts) on its main lift until set 1 is in; else the testing week's. */}
+        {rampCue && rampProgress.workingDone === 0
+          ? <CalibrationCue hasLoad text={rampCue} />
+          : showCalibrationCue && findingWeight && <CalibrationCue hasLoad={ex.suggested_load_kg != null} atStatedLimit={ex.load_hold === 'stated_limit'} />}
         {ex.selection_note && (
           <div>
             <button

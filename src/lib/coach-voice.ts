@@ -1872,3 +1872,21 @@ export const SESSION_KIND_BLOCK_ADDED = 'Block added'
 
 /** The receipt title for a different kind of session on a LATER day this week (fix 8 (5)): "Thursday swapped". */
 export const sessionKindOtherDayDone = (day: string): string => `${day} swapped`
+
+// ---------------------------------------------------------------------------
+// THE CALIBRATION RAMP'S WORDS (Builder B5g, 12 Dec 2026; calibration-ramp.ts). ALL IN ONE PLACE, the lead's ruling, so a
+// change after he sees the screens is one edit. His band: plain and short, no new claims, never "max" and never "close
+// to failure". The aim is "about": the ramp finds the weight, the number is where it expects to land.
+// ---------------------------------------------------------------------------
+
+/** The cue under a main lift carrying the first session's ramp (the build-up rows above it are the ramp). */
+export function rampCueText(aimLabel: string, reps: string, kind: 'first' | 'block', shortSession: boolean): string {
+  const aim = `about ${aimLabel.replace(/^~/, '')} for ${reps} reps, 2 or 3 left in the tank`
+  if (shortSession) return `Set 1 finds your weight: aim for ${aim}. Then tell us how it felt and we'll set the next one.`
+  return kind === 'first'
+    ? `Build up to ${aim}. That's set 1: tell us how it felt and we'll set the rest.`
+    : `New block: build up to ${aim}. How set 1 feels sets this block's weights.`
+}
+
+/** The "Why this weight" line on a main lift priced at the estimate for its ramp (load-prescription basis). */
+export const RAMP_PRICE_BASIS = 'Where we expect you to land: build up to it, and how set 1 feels sets your weights from here.'

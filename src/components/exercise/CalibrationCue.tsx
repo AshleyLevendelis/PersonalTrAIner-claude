@@ -98,11 +98,11 @@ export function calibrationCueText(hasLoad: boolean, atStatedLimit = false): str
  * unrelated jobs on one screen. The ramp took violet; this took the quiet
  * grey every other explanatory line on the card uses.
  */
-export function CalibrationCue({ hasLoad, atStatedLimit = false }: { hasLoad: boolean; atStatedLimit?: boolean }) {
+export function CalibrationCue({ hasLoad, atStatedLimit = false, text }: { hasLoad: boolean; atStatedLimit?: boolean; /** The calibration ramp's cue (calibration-ramp.ts rampCueFor), in place of the testing week's. */ text?: string | null }) {
   return (
     <p className="flex items-start gap-1 text-[0.625rem] text-muted-foreground mt-0.5" data-testid="calibration-cue">
       <CornerDownRight className="size-2.5 mt-0.5 shrink-0" />
-      <span>{calibrationCueText(hasLoad, atStatedLimit)}</span>
+      <span>{text ?? calibrationCueText(hasLoad, atStatedLimit)}</span>
     </p>
   )
 }

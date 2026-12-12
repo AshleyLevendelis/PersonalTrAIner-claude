@@ -214,6 +214,10 @@ export async function checkForBeatTargetOffer(
     for (let exIndex = 0; exIndex < day.exercises.length; exIndex++) {
       const ex = day.exercises[exIndex]
       if (!isMainLiftSlot(ex)) continue
+      // A MAIN LIFT WITH THE BLOCK'S CALIBRATION RAMP IS TESTED IN THE SESSION INSTEAD (his ruling 12 Dec 2026, "Go with
+      // the build-up in the session"; calibration-ramp.ts): its first session's answer re-anchors the block, so it is
+      // never also offered. A lift the ramp excludes keeps the offer.
+      if (ex.calibration_ramp === 'block') continue
       // A lift block-review already held is one that stalled. It cannot also
       // have beaten its target, and re-reading it here would be asking the
       // same four weeks the same question twice.

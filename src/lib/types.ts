@@ -460,6 +460,12 @@ export interface Exercise {
    */
   calibration_anchored_kg?: number
   /**
+   * THE CALIBRATION RAMP (calibration-ramp.ts, Builder B5g, 12 Dec 2026): this main lift's build-up is a ramp to a target
+   * set, set 1. 'first' on the plan's testing week (priced at the estimate, no discount); 'block' on a block start (a
+   * short ramp from the carried estimate whose answer re-anchors the block, in place of the block-start offer).
+   */
+  calibration_ramp?: 'first' | 'block'
+  /**
    * THE EXERCISE THIS ONE REPLACED, by her choice (a swap), so a later rebuild can put her choice back where the
    * fresh plan brings the old one (run 5, H28, 11 Oct 2026: a rebuild dropped a Dumbbell Rows swap and handed back
    * the lift she had swapped out). Only a swap writes it; generation never does.

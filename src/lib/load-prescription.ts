@@ -3,6 +3,7 @@ import type { TrainingExperience, UserProfile } from './types'
 import { getExerciseEntry, INJURED_JOINTS, type ExerciseEntry } from './exercise-db'
 import { KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_RPE, percentOf1RM } from './working-weight'
 import { isPregnant } from './health-conditions'
+import { RAMP_PRICE_BASIS } from './coach-voice'
 
 // ---------------------------------------------------------------------------
 // LOAD PRESCRIPTION
@@ -175,6 +176,12 @@ export interface LoadPrescriptionOptions {
    * to protect against.
    */
   isCalibrationWeek?: boolean
+  /**
+   * A testing-week MAIN lift carrying the calibration ramp (calibration-ramp.ts, Builder B5g, 12 Dec 2026): priced at the
+   * estimate itself, no testing-week discount, because the ramp in the session finds the weight and set 1 is the target
+   * set. Only ever passed with isCalibrationWeek false; it changes the "Why this weight" line, never the number.
+   */
+  calibrationRamp?: boolean
   /**
    * Every loading week after calibration, for an exercise with no known
    * working weight — the load this same exercise resolved to on its last
@@ -1573,7 +1580,7 @@ const CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE: Record<TrainingExperience, nu
 
 /** The testing week's factor for this person: by experience, at most 0.70 from 60. The constraint audit's
  *  calibration_load_ceiling writes the same rule as literal numbers, so a defect here cannot move both sides. */
-function testingWeekFactor(profile: Pick<UserProfile, 'training_experience' | 'age'>): number {
+export function testingWeekFactor(profile: Pick<UserProfile, 'training_experience' | 'age'>): number {
   const factor = CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE[(profile.training_experience || 'novice') as TrainingExperience]
   return (profile.age ?? 0) >= 60 ? Math.min(factor, OLDER_TESTING_WEEK_FACTOR_MAX) : factor
 }
@@ -2430,6 +2437,8 @@ export function prescribeLoad(
     // us none of the three.
     : bodyAssumed
       ? buildAssumedBodyBasis(profile, options.isCalibrationWeek === true)
+      : options.calibrationRamp && !fromKnownWeight
+        ? RAMP_PRICE_BASIS
       : options.isCalibrationWeek && !fromKnownWeight
         ? 'Loads start deliberately light — find the weight where the last rep feels like RPE 7 (3 reps left), log it, and next week builds from YOUR numbers.'
         : options.unverifiedPreviousLoadingWeekKg != null && !fromKnownWeight

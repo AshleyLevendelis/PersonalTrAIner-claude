@@ -7,6 +7,8 @@ import type {
 import { mainLiftForBlock, variationNote } from './main-lift-variation'
 import { withinHardDayBudget } from './hard-days'
 import { getAppNow, getLocalDateString } from './dev-clock'
+import { mainLiftSlots, rampExclusion, calibrationRampScheme, type CalibrationRampKind } from './calibration-ramp'
+import { lifterContextOf } from './lifter-context'
 import { EXERCISE_DATABASE, INJURED_JOINTS, getMovementFamily, isGenuineDuplicate, getVolumeRole, muscleGroupsOf, meetsCapabilityRequirement, getExerciseId, contraindicatedJoints, isContraindicatedFor, isIndicatedFor, isRehabOnly, warmupSuitsDay, dayLiftPatterns, isPulseRaiser, isBandEquipped, isBallisticMovement, jointListDisplay, NEAREST_PATTERN_FALLBACK, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MovementPattern, type AngleVector, type VolumeRole, type MuscleGroup, getExerciseEntry } from './exercise-db'
 import {
   getExperienceConfig, getSkillDemand, isSkillAppropriate, applyRepFloor,
@@ -7662,6 +7664,53 @@ export function isSecondMainLift(
   return selected.some(e => e.mechanics_tier === 'tier1_compound')
 }
 
+/** The day's main lifts for the calibration ramp (calibration-ramp.ts mainLiftSlots), tiers read off the catalogue. */
+function rampMainSlots(exercises: readonly Exercise[]): number[] {
+  return mainLiftSlots(exercises.map(e => {
+    const entry = getExerciseEntry(e.name)
+    return { name: e.name, tier: entry ? mapTier(entry.mechanics_tier) : e.tier, movement_pattern: entry?.movement_pattern }
+  }))
+}
+
+/** A RAMP BUILD-UP SET IS PRICED AS EVERY BUILD-UP SET IS (warmup.ts SECONDS_PER_RAMP_SET). */
+const RAMP_SET_SECONDS = 75
+
+/**
+ * The calibration ramp stamped onto a day's main lifts (calibration-ramp.ts): the slot is marked with its kind and, but
+ * on a 20-30 minute session, its build-up becomes the ramp's rungs, the day's warm-up block following (its ramp rows and
+ * its minutes). `open` says whether this lift may ramp (the exclusions, and for the testing week that it was priced at
+ * the estimate).
+ */
+function withCalibrationRamp(day: WorkoutDay, kind: CalibrationRampKind, short: boolean, open: (ex: Exercise, entry: ExerciseEntry | undefined) => boolean): WorkoutDay {
+  const mains = new Set(rampMainSlots(day.exercises))
+  const scheme = calibrationRampScheme(kind, short)
+  let warmup = day.warmup
+  let changed = false
+  const exercises = day.exercises.map((ex, i) => {
+    if (!mains.has(i) || ex.suggested_load_kg == null) return ex
+    if (!open(ex, getExerciseEntry(ex.name))) return ex
+    changed = true
+    if (!scheme) return { ...ex, calibration_ramp: kind }
+    const ramp: NonNullable<Exercise['ramp_up']> = {
+      exercise: ex.name,
+      sets: scheme.map((r, k) => ({ set_number: k + 1, load_percent: r.load_percent, reps: r.reps, note: `${r.load_percent}% of today's working weight` })),
+      abbreviated: false,
+      loadSource: ex.ramp_up?.loadSource,
+    }
+    if (warmup) {
+      const before = warmup.ramp_ups.find(r => r.exercise === ex.name)
+      const added = ramp.sets.length - (before?.sets.length ?? 0)
+      warmup = {
+        ...warmup,
+        ramp_ups: before ? warmup.ramp_ups.map(r => (r === before ? ramp : r)) : [...warmup.ramp_ups, ramp],
+        total_seconds: warmup.total_seconds + added * RAMP_SET_SECONDS,
+      }
+    }
+    return { ...ex, calibration_ramp: kind, ramp_up: ramp }
+  })
+  return changed ? { ...day, exercises, ...(warmup ? { warmup } : {}) } : day
+}
+
 export function mapTier(mechanicsTier: string): ExerciseTier {
   const mapping: Record<string, ExerciseTier> = {
     tier1_compound: 'tier_1_primary',
@@ -9057,6 +9106,8 @@ export function generateMesocycle(
     implausibleLifts(profile, resolveBodyBasis(profile).assumed).map(f => f.lift),
   )
   const knownWorkingWeights = knownWorkingWeightsFor(profile)
+  // THE CALIBRATION RAMP'S LIFTER (calibration-ramp.ts): who is lifting, read once, for the ramp's exclusions.
+  const rampLifter = lifterContextOf(profile)
 
   // Whether this trainee may skip the calibration week.
   //
@@ -9475,6 +9526,19 @@ export function generateMesocycle(
       // recurring one.
       const isCalibrationWeek = weekCounter === 1 && !canSkipCalibration
 
+      // THE CALIBRATION RAMP (calibration-ramp.ts, Builder B5g, 12 Dec 2026; the rulebook's T8): on the testing week each
+      // day's main lift (one per pattern) builds up in the session to a target set priced at the estimate itself, and at
+      // every later block start to a short ramp from the carried estimate (his 12 Dec "Go with the build-up in the
+      // session"). The exclusions are calibration-ramp.ts's, decided once; an excluded lift keeps the testing week.
+      const rampKind: CalibrationRampKind | null = isCalibrationWeek ? 'first' : w === 1 && blockIndex > 0 ? 'block' : null
+      const rampWeekDate = getLocalDateString(new Date(getAppNow(profile.id).getTime() + (weekCounter - 1) * 7 * 86_400_000))
+      const rampOpenFor = (entry: ExerciseEntry | undefined): boolean => rampExclusion({
+        entry, isMain: true, loaded: !!entry && isExternallyLoaded(entry), isDeload, layoffEases: false,
+        latePregnancy: lateExerciseSwapsApply(profile, rampWeekDate),
+        knownLift: !!entry && hasKnownWorkingWeight(categorize(entry), knownWorkingWeights), lifter: rampLifter,
+      }) == null
+      const rampPricedNames = new Set<string>()
+
       // Each lift's NATURAL load this week — what the ramp resolved to before
       // any rep bump or pin. Recorded even when the displayed weight is
       // pinned, because this is the value next week's "has it moved yet?"
@@ -9544,6 +9608,10 @@ export function generateMesocycle(
         // within-tier (an accessory is only ever replaced by an accessory),
         // so the RANK the anchor is chosen on cannot change — only the name.
         const promotedAnchor = dayAnchorExercise(day.exercises)
+        // The testing week's ramp lifts on this day, priced at the estimate below (no discount).
+        const firstRampSlots = rampKind === 'first'
+          ? new Set(rampMainSlots(day.exercises).filter(i => rampOpenFor(getExerciseEntry(day.exercises[i].name))))
+          : null
         const exercises: Exercise[] = day.exercises.map((ex, exIdx) => {
           // THE SAME EXERCISE ALL BLOCK (his question 16 Nov 2026, with Gemini's answer; docs/plans/exercise-consistency.md;
           // CSCS: progress is read off the same movement four times, and a lift first met in week 3 of 4 gets two
@@ -10070,12 +10138,16 @@ export function generateMesocycle(
             }
 
 
+            // A RAMP LIFT IS PRICED AT THE ESTIMATE: the ramp in the session tests it (calibration-ramp.ts).
+            const rampPriced = !!firstRampSlots?.has(exIdx)
+            if (rampPriced) rampPricedNames.add(dbEntry.name)
             load = prescribeLoad(dbEntry, profile, {
               targetRpeLabel: intensity,
               isFirstBlock: blockIndex === 0,
               sets,
               phase,
-              isCalibrationWeek,
+              isCalibrationWeek: isCalibrationWeek && !rampPriced,
+              ...(rampPriced ? { calibrationRamp: true } : {}),
               knownWorkingWeights,
               forceStartingWeightKg,
               unverifiedPreviousLoadingWeekKg,
@@ -11099,6 +11171,13 @@ export function generateMesocycle(
         // THE WEEK'S HARD DAYS (hard-days.ts, B5, the rulebook's C6): at most three, never two in a row; only the hard
         // cardio and conditioning the app added is eased, never his lifting or his sport. Last, after every session exists.
         days.splice(0, days.length, ...withinHardDayBudget(days, profile.concurrent_activities, isDeload))
+      }
+      // THE RAMP ITSELF, stamped last on the week as it ships (after every pass that adds, trims or moves a lift), on the
+      // main lifts that are still the day's main lifts. A 20-30 minute session keeps its usual build-up (rule 6).
+      if (rampKind) {
+        const short = profile.session_duration_preference === '20-30'
+        days.splice(0, days.length, ...days.map(d => withCalibrationRamp(d, rampKind, short,
+          (ex, entry) => rampOpenFor(entry) && (rampKind === 'block' || rampPricedNames.has(ex.name)))))
       }
       const runNote = runningWeekNote(days)
       weeks.push({
