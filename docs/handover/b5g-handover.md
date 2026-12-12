@@ -213,3 +213,60 @@ Mutations: 56 on `test:calibration-ramp` and 4 on the driver, all caught. Sweep:
 
 Still open: `test:coach-exam-fresh` (the exam on his machine); deploys: frontend on merge, `chat-gemini` (why-sheet).
 No migration.
+
+## THE LEAD'S RE-REVIEW OF f88f3f0 (12 Dec 2026, 19:43): NOT MERGING YET. NEXT BUILDER, FIX THESE ON `claude/b5-d`
+
+B5h stopped here at about 300k context; nothing below is started. Confirmed fixed by the lead: H1, H3, M2-M6, L1, L2,
+effective-constraints. Rulings are the lead's (CSCS); everything FAILS SAFE. For each: a check, mutation-tested; then the
+derived gates over the whole branch (3ce598d..HEAD) plus `test:quality`; BACKLOG and this handover; push; message the
+lead the tip. The mutation helper (25 lines, apply one replacement, run the gate, restore, compare "N/M checks passed")
+is easy to rewrite: B5h's is at /tmp/claude-0/s/460600607000/scratchpad/mut.py if the scratchpad survived.
+
+### HIGH
+1. **A lift away on its own.** The card eases it with `liftLayoff` (todays-card-weights :313-321, perLift / staleEased);
+   `rampHoldsToday` (ramp-today.ts) is told only the WHOLE break (`withRampStoodDown` :792; TodayPanel's Finish and
+   preview pass `easesWeights(layoff)`; App's Finish handler takes `layoffEases`). Scenario: squat swapped away for
+   block 1, back at block 2 eased to 0.9; Finish lowers week 2 (calibrationLowersFor) and prices blocks 3-4 from it.
+   **Ruling:** any easing of THIS lift today (whole break or its own gap, factor < 1) stands the ramp down on the card, at
+   Finish, in the preview and in the offer: one fact passed to all. The 10-20 day "hold" band (factor 1) does NOT.
+   B5h notes: `RampDayFacts.layoffEases` is one boolean for the day; it wants a per-lift answer, e.g.
+   `liftEased?: (name) => boolean | null` beside it, fed from the card's own per-lift layoff (the `notes[...].staleEased`
+   / `liftLayoff(...).factor < 1`), and the offer's `blockRampHolds` working the per-lift gap out from history
+   (`slotLastDate`) or treating it as not known.
+2. **"Not known" still reads as "none"** on the card, Finish and the preview. TodayPanel's layoff starts as NO_LAYOFF
+   and stays NO_LAYOFF on a failed read (:1158-1164); App's `activeAdaptations` start `[]` and stay `[]` on a failed read
+   (:834, :838, :1647), so `poolProfile` reads "no ease-off". Only the offer fails safe.
+   **Ruling:** a layoff or ease-off read that has not landed or failed is NOT KNOWN: the ramp stands down and Finish
+   neither re-anchors nor prices later blocks, exactly like the offer. Carry the read state (layoffEases: null,
+   adaptations unknown) from the read to every caller. B5h notes: `rampHoldsToday` already returns false on
+   `layoffEases == null`; the gap is the two reads defaulting to known-empty. Watch every OTHER reader of `layoff` and
+   `poolProfile` (the card's easing must not change because a read is pending): keep a separate "known" flag rather than
+   changing NO_LAYOFF's meaning.
+
+### MEDIUM
+3. **Coherence on a copy keeps only the repriced lift** (calibration-anchor.ts `priceLaterBlocksFromMax`, the
+   `enforceLoadCoherence(clamped)` block). When the ramp LOWERS a main lift, the accessories held against it (one-sided
+   0.65 of the main, curls/laterals against the main press) stay above their ceilings with no hold.
+   **Ruling:** when later weeks are repriced, re-run the clamps on the WHOLE week and keep their lowering of other lifts
+   too; only ever lowering, each with its hold. (B5h's check "the clamp never moves the OTHER lifts" in
+   test:calibration-ramp §5 pins the old behaviour and must be rewritten: others may be LOWERED, never raised, with a hold.)
+4. **A table-ceiling clamp on the forced path records no `load_hold`** (load-prescription :2384-2393). Record it (the
+   ceiling reason) so the frozen week says why.
+5. **`testingWeekFactor` (:1593) reads the raw level**: '' becomes novice 0.70, a mis-cased level gives NaN. Read it
+   through `knownTrainingLevel` (lifter-context.ts); not known is the smallest factor (0.55, `SMALLEST_TESTING_WEEK_FACTOR`).
+   Never a NaN weight: add a check that a mis-cased level prices a finite, discounted weight. (Mind the cycle:
+   lifter-context imports exercise-plan, which imports load-prescription; move `knownTrainingLevel` to a leaf module.)
+6. **The sweep on open** (App :2956, `sweepCalibrationWeek`) uses the raw profile. Give it the same `poolProfile`, with
+   the ease-off read state per item 2, that Finish uses.
+
+### LOW
+7. **Peek and the Week view** stand other days down with TODAY's break status (TodayPanel's `rampFacts={{ profile,
+   layoff }}`, two places). Work each day's facts out for that day, or draw future days conservatively (stood down),
+   whichever is simpler and fails safe.
+
+### NAMED, NOT BUILT: add to BACKLOG
+8. A block ramp logged by another road (the sweep, the coach, "I did it") gets neither the re-anchor nor the offer: the
+   offer is lost too.
+9. A rebuild or "Update my plan" drops `ramp_estimate` weeks back to table prices, which can be higher than the ramp
+   proved.
+10. The coach's `lift_doses` quotes the stored-plan kg for a stood-down first ramp.
