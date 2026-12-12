@@ -4209,8 +4209,8 @@ function App() {
             <ChatAssistant
               profile={profile}
               poolProfile={poolProfile ?? profile}
-              adaptationsKnown={adaptationsKnown}
               activeAdaptations={activeAdaptations}
+              adaptationsKnown={adaptationsKnown}
               onAdaptationsChanged={refreshAdaptations}
               onEndAdaptation={handleEndAdaptation}
               onPlanInvalidated={handlePlanInvalidated}

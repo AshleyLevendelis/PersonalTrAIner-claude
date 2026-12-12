@@ -156,7 +156,7 @@ export interface RampFinishFacts {
   /** The ease-off read behind the profile landed. False: not known, no ramp holds. */
   adaptationsKnown: boolean
 }
-export const RAMP_FACTS_NOT_KNOWN: RampFinishFacts = { liftEased: () => null, adaptationsKnown: false }
+const RAMP_FACTS_NOT_KNOWN: RampFinishFacts = { liftEased: () => null, adaptationsKnown: false }
 function slotTests(week: MesocycleWeek, ex: Exercise, holds: RampHolds): boolean {
   return !!week.isCalibrationWeek || (ex.calibration_ramp === 'block' && holds(ex))
 }

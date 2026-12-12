@@ -321,7 +321,7 @@ export async function simulate(person: SimPerson, db: FakeDb): Promise<SimRecord
       rec.sessions.push(session)
       // THE TESTING WEEK REWRITES THE PLAN FROM WHAT HE LIFTED (the Finish button's rule).
       if (weekNow.isCalibrationWeek && daySets.length > 0) {
-        const r = await quiet(() => planCalibrationAnchors(plan, profile as UserProfile, w, day.day, daySets, { layoffEases: false }))
+        const r = await quiet(() => planCalibrationAnchors(plan, profile as UserProfile, w, day.day, daySets, { liftEased: () => false, adaptationsKnown: true }))
         plan = r.next
       }
     }

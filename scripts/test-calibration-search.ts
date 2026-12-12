@@ -143,7 +143,7 @@ check('a heavier set on a DIFFERENT lift does not anchor this one',
 }
 // RE-ANCHORED 12 Dec 2026 (B5h, the lead's M1): the day's facts are passed as Finish passes them (no break); absent, a ramp
 // is not known to have held and prices no later block.
-const plan = planCalibrationAnchors(meso, profile, week1.week_number, day.day, [log(1, plannedKg), log(2, heavier), log(3, heavier - 5)], { layoffEases: false })
+const plan = planCalibrationAnchors(meso, profile, week1.week_number, day.day, [log(1, plannedKg), log(2, heavier), log(3, heavier - 5)], { liftEased: () => false, adaptationsKnown: true })
 check('planning from the calibration week applies that anchor', plan.applied.length === 1 && plan.applied[0].liftedKg === heavier, plan.applied)
 check('...and points at the week after it', plan.nextWeekNumber === week1.week_number + 1, plan.nextWeekNumber)
 check('every later loading week of the block now carries the lifted number',
@@ -374,7 +374,7 @@ console.log('\n4. The hook: a finished session reaches the planner, after the no
 const today = strip(read('src/components/exercise/TodayPanel.tsx'))
 const finish = today.slice(today.indexOf('const handleFinish = async () => {'), today.indexOf('setSummaryData({ summary, prs, progressions })'))
 const exitAt = finish.indexOf('if (result.nothingLogged) {')
-const callAt = finish.search(/onCalibrationSessionFinished\?\.\(\{ date: today, dayName: workout\.day, layoffEases: easesWeights\(layoff\) \}\)/)
+const callAt = finish.search(/onCalibrationSessionFinished\?\.\(\{ date: today, dayName: workout\.day, day: \{ liftEased: rampToday\.liftEased, adaptationsKnown \} \}\)/)
 check('finishing a session tells the app which day just closed', callAt >= 0)
 check('...only after the "nothing logged" exit — an empty session anchors nothing', exitAt >= 0 && callAt > exitAt)
 check('the tab threads it through', /onCalibrationSessionFinished=\{onCalibrationSessionFinished\}/.test(strip(read('src/components/exercise/ExerciseTab.tsx'))))
