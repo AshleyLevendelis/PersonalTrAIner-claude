@@ -487,6 +487,27 @@ Newest first. One line each.
   runs a fat-loss week, which keeps that day's carry); the later day's last exercise became a timed hold
   (`verify:dose-change` walks back to the last exercise prescribed in reps). Mutations: 2/2 caught (the dose sheet's
   reps stepper renamed; "Log all" skipping one row). All 24 green alone.
+  THE LEAD'S RE-REVIEW OF 8893e70 (12 Dec 2026; CSCS the lead's): five fixes, each with a mutation-tested gate (11 of 11
+  caught). (1) H2 HELD ON THE RELATED-LIFT ROAD: a barred lifter (beginner, flagged or "Other" joint, any pregnancy, level
+  or injuries not known) never opens a never-logged lift above the printed weight from a related lift either; and a related
+  lift's untyped tick (no effort answer, at the top of the range ITS day prescribed, or any unanswered set when that day is
+  not known) is read as done as prescribed: it supports its own weight converted for as many reps as it logged or fewer,
+  never more, and never above the same set read to the limit (`test:progression-rules` 8f-8g, `test:related-lift-price`
+  6t1-6t4). (2) A LIGHTER WEIGHT HE CHOSE LOWERS THE BLOCK AGAIN with no typed reps on a rising range (S5 had switched the
+  24 Nov rule off there): the weight he finished (`provenKg`) decides (`test:testing-week-both-ways` 11e, F1 on the
+  12-15 -> 14-17 shrugs; 10c rewritten). (3) ONE RULE FOR A SPORT'S EFFORT: how hard is read from his own words
+  (`sport-demands.ts statedEffortFor`, the clause naming the sport) on setup, the chat's own offer and the coach's card (the
+  coach's number is no longer stored); the sport table's figure is an assumption and is not stored; an unstated effort
+  counts as hard for a combat or contact sport (striking or grappling demands, rugby included), else at 2+ sessions a week;
+  the day-ahead clash reads the same rule (`test:setup-sports` §5). (4) ZONES FAIL SAFE ON EVERY SCREEN: one test
+  (`health-conditions.ts zonesBarred`: not a readable list, or any condition) on Today's watch link, Home's watch card, own
+  workouts, the coach's heart facts, the zones sheet and Profile's row (`test:session-shape-rules` 5h4-5h6). (5) A MISSING
+  INJURIES LIST IS NOT KNOWN in `lifterContextOf` (null joints: barred). F2: the 28-week hold is its own function
+  (`holdForLatePregnancy`) and is asked directly (8d2). Needs the `chat-gemini` deploy (the coach tool's words, the
+  why-sheet lines). NOT DONE, for B5 (the lead's list): 6. the 28-week hold anchored on a deload weight; 7. a whole-block
+  swap steps up from 28 weeks; 8. "Too easy" +10% for a barred lifter; the cool-down for "Other"; the Figure-4 pregnancy
+  version; the combat carry question; and one zone definition for every reader (the fail-safe is shared, the zone maths is
+  not yet).
 - [ ] **THE WEIGHT AND SESSION FIXES, 11 DEC 2026 (Builder B4; Ashley's "yes start the weight and session fixes", and
   his 10 Dec "I do want heart rates in that").** Plan: `docs/plans/load-session-fixes.md`. Evidence: the plan audit of 10
   Dec (A1). WHAT WAS WRONG (measured, A1's scripts on `main` f879cfc): main lifts noticeably light (gap < 0.90) after

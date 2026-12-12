@@ -19,6 +19,7 @@
 // ---------------------------------------------------------------------------
 import { estimatedMaxHeartRate } from './heart-series'
 import { addDays } from './session-move'
+import { zonesBarred } from './health-conditions'
 
 export type ZoneEffort = 'easy' | 'steady' | 'hard'
 export type ZoneNumber = 2 | 3 | 4
@@ -67,6 +68,7 @@ function usablePeakBpm(sessionPeaksBpm: readonly number[] | null | undefined, es
   return second <= PEAK_NO_AGE_CEILING_BPM ? Math.round(second) : null
 }
 
+
 /**
  * The maximum and resting heart rate the zones are drawn from, or null when zones cannot be said honestly: switched
  * off, a health condition or pregnancy, conditions NOT KNOWN (a failed or missing profile read: the lead's review H1,
@@ -84,7 +86,7 @@ export function zoneBasis(input: {
   today: string
 }): ZoneBasis | null {
   if (!input.on) return null
-  if (!Array.isArray(input.healthConditions) || input.healthConditions.length > 0) return null
+  if (zonesBarred(input.healthConditions)) return null
   const estimate = estimatedMaxHeartRate(input.age)
   const peak = usablePeakBpm(input.sessionPeaksBpm, estimate)
   const maxBpm = peak ?? estimate

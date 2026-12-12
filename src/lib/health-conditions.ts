@@ -218,3 +218,11 @@ export function saidPregnant(text: string): boolean {
     || /\b(i'?m|we'?re)\s+expecting\s+(a\s+)?(baby|twins)\b/.test(t)
 }
 
+/**
+ * NO ZONE WHERE THE CONDITIONS ARE NOT KNOWN (the lead's review H1, and of 8893e70 item 4, 12 Dec 2026): a health condition
+ * or pregnancy bars every heart-rate zone and band, and so does anything that is not a readable list (no profile, a
+ * failed read, a missing column). One test, read by every screen that draws a zone, so none can read "not known" as "none".
+ */
+export function zonesBarred(healthConditions: unknown): boolean {
+  return !Array.isArray(healthConditions) || healthConditions.length > 0
+}

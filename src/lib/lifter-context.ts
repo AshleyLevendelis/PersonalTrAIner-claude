@@ -17,8 +17,9 @@ import { isPregnant } from './health-conditions'
 
 export interface LifterContext {
   experience: string | null
-  /** Joints on his injuries list (lasting and temporary): a lift loading any of them never catches up. */
-  flaggedJoints: readonly string[]
+  /** Joints on his injuries list (lasting and temporary): a lift loading any of them never catches up. Null when the list
+   *  could not be read (NOT KNOWN: no catch-up on any lift, catchUpBarred). */
+  flaggedJoints: readonly string[] | null
   /** An injury in his own words the app cannot place on a joint ("Other"): no lift catches up. */
   otherInjury: boolean
   pregnant: boolean
@@ -27,11 +28,13 @@ export interface LifterContext {
 /** His lifting context, or null when there is no profile (not known: no catch-up). */
 export function lifterContextOf(profile: { training_experience?: string | null; injuries?: readonly string[] | null; health_conditions?: readonly string[] | null } | null | undefined): LifterContext | null {
   if (!profile) return null
-  const injuries = [...(profile.injuries ?? [])]
-  const { codes, unrecognised } = partitionInjuries(injuries)
+  // A MISSING INJURIES LIST IS NOT KNOWN, NEVER "NONE" (the lead's review of 8893e70, item 5): read as an empty list, it
+  // let catch-up through for someone whose sore joint the app simply failed to read.
+  const known = Array.isArray(profile.injuries)
+  const { codes, unrecognised } = partitionInjuries(known ? [...profile.injuries!] : [])
   return {
     experience: profile.training_experience ?? null,
-    flaggedJoints: [...getFlaggedJoints(codes)],
+    flaggedJoints: known ? [...getFlaggedJoints(codes)] : null,
     otherInjury: unrecognised.length > 0,
     pregnant: isPregnant(profile),
   }

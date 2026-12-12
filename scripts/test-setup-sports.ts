@@ -112,6 +112,27 @@ const ins = app.indexOf('const profileInsert = {')
 const insEnd = ins >= 0 ? app.indexOf('.insert(profileInsert)', ins) : -1
 check('the profile insert names the column, or a reload forgets it', ins >= 0 && insEnd > ins && /concurrent_activities: enrichedProfile\.concurrent_activities \?\? \[\],/.test(app.slice(ins, insEnd)))
 
+console.log('\n5. One rule for how hard a sport is, on every road (the lead\'s review of 8893e70, item 3)')
+{
+  const { statedEffortFor } = await import('../src/lib/sport-demands')
+  const { isLegTaxing } = await import('../src/lib/days-ahead')
+  const mt = sportsIn('I do muay thai tue and thu evenings')[0]
+  const fb = sportsIn('I play football on wednesdays')[0]
+  const fb2 = sportsIn('I play football on wednesdays and saturdays')[0]
+  check('5a. setup stores no effort he did not say (the table\'s figure is an assumption, never his statement)', !!mt && mt.intensity === undefined && !!fb && fb.intensity === undefined, { mt, fb })
+  check('5b. unstated: a combat class counts as hard, once-a-week football does not, twice-a-week football does (the 2+ rule)',
+    !!mt && activityCountsAsLoad(mt) && !!fb && !activityCountsAsLoad(fb) && !!fb2 && activityCountsAsLoad(fb2), { mt, fb, fb2 })
+  const hard = sportsIn('I do hard sparring muay thai on tuesdays')[0]
+  const easyFb = sportsIn('I play easy casual football on tuesdays and thursdays')[0]
+  check('5c. an effort he SAID is stored as Profile stores it (hard 0.8, easy 0.4), and decides', hard?.intensity === 0.8 && activityCountsAsLoad(hard) && easyFb?.intensity === 0.4 && !activityCountsAsLoad(easyFb), { hard, easyFb })
+  check('5d. read from the clause naming the sport: "hard muay thai, and easy yoga"', statedEffortFor('Muay Thai', 'hard muay thai tuesdays, and easy yoga sundays') === 0.8 && statedEffortFor('Yoga', 'hard muay thai tuesdays, and easy yoga sundays') === 0.4 && statedEffortFor('Football', 'I play football') === undefined)
+  check('5e. the day ahead reads hard the plan\'s way (once-a-week unstated football is not leg-taxing, twice is, a combat class is)', !!fb && !isLegTaxing(fb) && !!fb2 && isLegTaxing(fb2) && !!mt && isLegTaxing(mt), { fb, fb2, mt })
+  const ui = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
+  check('5f. the coach\'s card reads his message through the same reader, never the coach\'s own number',
+    /buildConcurrentActivityProposal\(result\.proposal\.rawArgs, userSaid\)/.test(ui) && /theirWords != null\s*\?\s*statedEffortFor\(name, theirWords\)/.test(ui))
+  check('5g. a stored list with no effort is still a sport list', parseSportsSlot(JSON.stringify([{ name: 'Muay Thai', days: ['Tuesday'], movement_demands: ['striking'] }]))?.length === 1)
+}
+
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.log(`setup sports: ${failures} check(s) failed`); process.exit(1) }
 console.log('setup sports: all checks passed')

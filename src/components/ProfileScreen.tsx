@@ -19,7 +19,7 @@ import { otherInjuryOutcome, PELVIC_PREGNANCY_LINE } from '@/lib/other-injury'
 import { likeClash, likeRefusal as likeRefusalWords } from '@/lib/named-food-clash'
 import { HURT_KINDS, RED_FLAG_ADVICE, type HurtKind } from '@/lib/edit-reason'
 import { mentionsSymptom } from '@/lib/red-flag'
-import { HEALTH_CONDITION_OPTIONS, healthConditionsOf, hasHealthCondition, healthConditionLine, mealRestrictionsOf, isPregnant, pregnancyWeeksOn, DUE_DATE_ASK } from '@/lib/health-conditions'
+import { HEALTH_CONDITION_OPTIONS, healthConditionsOf, hasHealthCondition, healthConditionLine, mealRestrictionsOf, isPregnant, pregnancyWeeksOn, DUE_DATE_ASK, zonesBarred } from '@/lib/health-conditions'
 import { ENJOYED_ACTIVITY_OPTIONS } from '@/lib/pathway'
 import { RUNNING_GOAL_OPTIONS, isRunningGoal, raceDateWords } from '@/lib/running'
 import { MEAL_VARIETY_OPTIONS } from '@/lib/freestyle'
@@ -2478,7 +2478,7 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
               <SheetRow label="Exercises to avoid" value={listOrNone(exerciseDislikeValues, 'None')} onOpen={() => setSheet('exavoid')} />
               <SheetRow label="Style & recovery" value={styleOptionsFor(profile.training_style).find(o => o.value === profile.training_style)?.label ?? 'Not set'} onOpen={() => setSheet('style')} />
               {onPlanPause && <SheetRow label="Pause my plan" value={(planPausedSince(profileId) ?? profile.plan_paused_since) ? 'Paused' : 'Off'} onOpen={() => setSheet('pause')} />}
-              <SheetRow label="Heart-rate zones" value={(profile.health_conditions ?? []).length > 0 ? 'Effort words' : heartZonesOn(profile.id) ? 'On' : 'Off'} onOpen={() => setSheet('zones')} />
+              <SheetRow label="Heart-rate zones" value={zonesBarred(profile.health_conditions) ? 'Effort words' : heartZonesOn(profile.id) ? 'On' : 'Off'} onOpen={() => setSheet('zones')} />
             </ProfileGroup>
 
             <ProfileGroup label="Food">

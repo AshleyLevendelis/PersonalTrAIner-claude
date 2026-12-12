@@ -201,6 +201,20 @@ check('5g. two mornings: a share of the maximum', zoneBasis({ on: true, age: 36,
 check('5h. a health condition or pregnancy: no zones at all (effort words, his 14 Nov ruling)', zoneBasis({ on: true, age: 36, healthConditions: ['pregnancy'], today }) === null && zoneBasis({ on: true, age: 36, healthConditions: ['high_blood_pressure'], today }) === null)
 check('5h2. conditions NOT KNOWN (a failed or missing profile read): no zones, never read as "none" (H1, fails safe)',
   zoneBasis({ on: true, age: 36, healthConditions: undefined, today }) === null && zoneBasis({ on: true, age: 36, healthConditions: null, today }) === null)
+{
+  // EVERY SCREEN THAT DRAWS A ZONE OR A HEART BAND ASKS ONE TEST (the lead's review of 8893e70, item 4): conditions it
+  // cannot read are "has a condition", never "none". The test itself, then that no screen counts the list on its own.
+  const { zonesBarred } = await import('../src/lib/health-conditions')
+  check('5h4. the one test: not a list (no profile, a failed read) bars zones; an empty list does not; any condition does',
+    zonesBarred(undefined) && zonesBarred(null) && zonesBarred('pregnancy') && !zonesBarred([]) && zonesBarred(['pregnancy']))
+  const { readdirSync, statSync } = await import('node:fs')
+  const walk = (d: string): string[] => readdirSync(d).flatMap(n => { const f = `${d}/${n}`; return statSync(f).isDirectory() ? walk(f) : /\.tsx?$/.test(n) ? [f] : [] })
+  const code = (f: string) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')
+  const raw = walk('src/components').filter(f => /health_conditions \?\? \[\]\)\.length/.test(code(f)))
+  check('5h5. no screen counts the conditions list itself (a missing list read as none)', raw.length === 0, raw)
+  const readers = ['src/components/exercise/TodayPanel.tsx', 'src/components/Dashboard.tsx', 'src/components/exercise/OwnWorkoutDay.tsx', 'src/components/ChatAssistant.tsx', 'src/components/profile/HeartZonesSection.tsx', 'src/components/ProfileScreen.tsx']
+  check('5h6. each zone reader asks zonesBarred', readers.every(f => /zonesBarred\(profile\??\.health_conditions\)/.test(code(f))), readers.filter(f => !/zonesBarred\(profile\??\.health_conditions\)/.test(code(f))))
+}
 check('5h3. an unknown code is still a condition (no zones)', zoneBasis({ on: true, age: 36, healthConditions: ['something_new'], today }) === null)
 check('5l. a peak more than 15 above the age estimate (183) is an artefact: 203 alone leaves the estimate, beside a 190 the 190 is used',
   zoneBasis({ on: true, age: 36, healthConditions: [], sessionPeaksBpm: [203], today })!.maxFrom === 'age'

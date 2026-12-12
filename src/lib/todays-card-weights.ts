@@ -249,7 +249,9 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         // (related-lift-price.ts, 30 Nov 2026). Only an estimate is raised: a number he told us at setup stands.
         // ...and with no related lift, a first exposure (F8). Both under the one budget: a read that never answers
         // keeps the printed number, which is the safe side.
-        const priced = await relatedCardWeight(reads, { profileId, ex, today, profile, layoff, currentWeek }, () => firstExposure(ex))
+        // WHAT THE RELATED LIFT'S DAY PRESCRIBED (the lead's review of 8893e70, item 1): its ticks are read as done as prescribed.
+        const prescribedRepsOn = (name: string, date: string) => planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)?.days.flatMap(d => d.exercises).find(e => e.name === name)?.reps ?? null
+        const priced = await relatedCardWeight(reads, { profileId, ex, today, profile, layoff, currentWeek, prescribedRepsOn }, () => firstExposure(ex))
         if (priced && 'fromName' in priced) return [ex.name, priced, 'related'] as const
         return [ex.name, priced, 'first'] as const
       })
@@ -328,18 +330,31 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     // go up stays at last time's, and the note says why. Lower or the same is untouched.
     // A FIRST EXPOSURE OR A RELATED LIFT'S PRICE HAS NO "LAST TIME" (the lead's review H2): it is held at the plan's own
     // printed number, which from 28 weeks never rises either.
-    if (lateInPregnancy(profile, today)) {
-      for (const [name, rec, kind] of results) {
-        if (!rec) continue
-        const printedNow = workout.exercises.find(e => e.name === name)?.suggested_load_kg ?? undefined
-        const last = (rec as { lastWeightKg?: number }).lastWeightKg ?? (kind === 'first' || kind === 'related' ? printedNow : undefined)
-        if (last != null && nextLoads[name] != null && nextLoads[name] > last) {
-          nextLoads[name] = last
-          nextNotes[name] = { note: PREGNANCY_HOLD_NOTE, didProgress: false }
-        }
-      }
-    }
+    if (lateInPregnancy(profile, today)) holdForLatePregnancy(results, workout.exercises, nextLoads, nextNotes)
   return { loads: nextLoads, added: nextAdded, notes: nextNotes }
+}
+
+/**
+ * THE 28-WEEK HOLD, on its own so it can be asked directly (the lead's review of 8893e70, F2): through the card a pregnant
+ * lifter is already barred from catching up, so the hold never sees a raised number there, and a check through the card
+ * alone could not tell a working hold from a missing one. A weight above last time's (a first exposure's or a related
+ * lift's: above the printed number) comes back to it, with the hold's note. Mutates the two maps it is handed.
+ */
+export function holdForLatePregnancy(
+  results: readonly (readonly [string, unknown, string])[],
+  exercises: readonly { name: string; suggested_load_kg?: number | null }[],
+  loads: Record<string, number>,
+  notes: Record<string, CardNote>,
+): void {
+  for (const [name, rec, kind] of results) {
+    if (!rec) continue
+    const printedNow = exercises.find(e => e.name === name)?.suggested_load_kg ?? undefined
+    const last = (rec as { lastWeightKg?: number }).lastWeightKg ?? (kind === 'first' || kind === 'related' ? printedNow : undefined)
+    if (last != null && loads[name] != null && loads[name] > last) {
+      loads[name] = last
+      notes[name] = { note: PREGNANCY_HOLD_NOTE, didProgress: false }
+    }
+  }
 }
 
 /**

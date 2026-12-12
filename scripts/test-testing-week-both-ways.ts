@@ -205,8 +205,11 @@ console.log('\n10. The lead\'s review of 11 Dec 2026: an untyped tick, a Hard an
     && Math.floor((40 * (1 + 12 / 30) / (1 + 10 / 30)) * 2) / 2 > 40, tick)
   const typed = testingWeekEvidence([t(1, 40, 11), t(2, 40, 11)], '8-12', '6-8')
   check('10b. ...while typed reps short of the top still carry (40 x 11 supports more than 40 for 6-8)', (typed?.supportedKg ?? 0) > 40, typed)
+  // REWRITTEN (the lead's review of 8893e70, item 2): a tick on a rising range carries nothing UP, and what he lifted is
+  // still evidence: the weight he finished is kept (provenKg), so a lighter choice can still lower the block (3b).
   const tickHigher = testingWeekEvidence([t(1, 40, 12)], '8-12', '12-15')
-  check('10c. a tick supports nothing toward a week that asks MORE reps (no up from an untyped tick)', tickHigher?.supportedKg == null || tickHigher.supportedKg < 40, tickHigher)
+  check('10c. a tick supports nothing UP toward a week that asks MORE reps, and keeps the weight he finished as evidence',
+    (tickHigher?.supportedKg == null || tickHigher.supportedKg <= 40) && tickHigher?.provenKg === 40, tickHigher)
   const easyOnly = testingWeekEvidence([t(1, G, top + 8, { rpe: PROBE_RPE.easy })], ex.reps, ex.reps)
   const withHard = testingWeekEvidence([t(1, G, top + 8, { rpe: PROBE_RPE.easy }), t(2, G * 0.9, low, { rpe: PROBE_RPE.hard })], ex.reps, ex.reps)
   check('10d. the 20% answered cap only for Easy or About right answers: a Hard answer anywhere keeps 10%',
@@ -266,6 +269,18 @@ console.log('\n11. The QA walker Q3 (11 Dec 2026): all Easy moves week 2 up as t
   const said = r ? calibrationAnchorMessage((cal?.week_number ?? 0) + 1, r.applied) : null
   check('11d. ...and the receipt says the curls keep their reps, never a set he did not lift ("from your 5kg set")',
     !!said && said.includes(`for ${curl?.reps} again`) && !/from your 5kg set/.test(said), said)
+  // F1, THE RISING RANGE (the lead's review of 8893e70, item 2): the same shrugs (12-15 -> a higher range), ticked at a
+  // LIGHTER weight he chose, with no typed reps and no answer. A tick carries nothing up (S5), and the 24 Nov rule still
+  // lowers the block to the weight he chose.
+  const printed2 = meso.find(w => w.week_number === (cal?.week_number ?? 0) + 1)?.days.find(d => d.day === day?.day)?.exercises.find(e => e.name === shrug?.name)
+  const g = shrug?.suggested_load_kg ?? 0
+  const lighter = g - 2
+  const ticks = shrug ? [1, 2, 3].map(n => ({ exercise_id: getExerciseId(shrug.name), exercise_name: shrug.name, set_number: n, weight_kg: lighter, reps_completed: Math.max(...(shrug.reps.match(/\d+/g) ?? ['0']).map(Number)), is_warmup: false, is_bodyweight: false }) as unknown as ExerciseSetLog) : []
+  const rl = cal && day ? planCalibrationAnchors(meso, jo, cal.week_number, day.day, ticks) : null
+  const l2 = rl?.next.find(w => w.week_number === (cal?.week_number ?? 0) + 1)?.days.find(d => d.day === day?.day)?.exercises.find(e => e.name === shrug?.name)?.suggested_load_kg ?? null
+  check('11e. F1: a lighter weight he chose, ticked with no typed reps on a rising range, lowers week 2 to it',
+    g > 2 && printed2?.suggested_load_kg != null && l2 != null && l2 < printed2.suggested_load_kg && l2 >= lighter - 1e-9 && l2 <= g,
+    { tested: shrug?.reps, week2: printed2?.reps, g, lighter, printed: printed2?.suggested_load_kg, after: l2 })
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed`)

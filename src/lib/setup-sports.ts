@@ -18,15 +18,17 @@
  * What a sport asks of the body is the coach's estimate when it is said in
  * chat; here it is the table in sport-demands.ts (CSCS delegation, basis in
  * BACKLOG), the same table Profile and the coach's card read. What changes a
- * plan: an intensity of 0.7 or more, or a striking or grappling sport more
- * than twice a week (concurrent-activity.ts activityCountsAsLoad, his 11 Dec
- * "only if hard"); a row with no intensity keeps the old count.
+ * plan: an effort he SAID is hard (statedEffortFor), or a striking or grappling
+ * sport more than twice a week (concurrent-activity.ts activityCountsAsLoad, his
+ * 11 Dec "only if hard"); an effort he did not say is not stored (the lead's
+ * review of 8893e70): a combat or contact sport counts as hard, anything else
+ * at two or more sessions a week.
  */
 import type { ConcurrentActivity } from './types'
 import { dayRunsIn, type DayRun } from './onboarding-capture'
 import { activityDays } from './concurrent-activity'
 
-import { SPORTS } from './sport-demands'
+import { SPORTS, statedEffortFor } from './sport-demands'
 
 const FULL: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' }
 const ORDER = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
@@ -90,9 +92,12 @@ export function sportsIn(text: string): ConcurrentActivity[] {
     })
     const when = times.every(t => t === times[0]) ? times[0] : undefined
     const days = ORDER.filter(d => mine.some(run => run.days.some(x => FULL[x] === d)))
+    // HIS WORDS, NEVER THE TABLE'S GUESS (the lead's review of 8893e70, item 3): an effort he did not say is not stored,
+    // so the plan's rule for an unstated effort decides, the same on every road.
+    const intensity = statedEffortFor(sport.name, text)
     out.push({
       name: sport.name,
-      intensity: sport.intensity,
+      ...(intensity != null ? { intensity } : {}),
       days,
       movement_demands: [...sport.demands],
       ...(when ? { timeOfDay: when } : {}),
@@ -116,7 +121,7 @@ export function parseSportsSlot(v: unknown): ConcurrentActivity[] | null {
       && typeof (a as ConcurrentActivity).name === 'string' && (a as ConcurrentActivity).name.trim() !== ''
       && Array.isArray((a as ConcurrentActivity).days) && (a as ConcurrentActivity).days.length > 0
       && (a as ConcurrentActivity).days.every(d => ORDER.includes(d))
-      && typeof (a as ConcurrentActivity).intensity === 'number'
+      && ((a as ConcurrentActivity).intensity === undefined || typeof (a as ConcurrentActivity).intensity === 'number')
       && Array.isArray((a as ConcurrentActivity).movement_demands))
     return ok ? list as ConcurrentActivity[] : null
   } catch { return null }

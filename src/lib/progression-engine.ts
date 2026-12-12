@@ -152,7 +152,7 @@ export interface WorkingSetContext {
    * no catch-up (the lead's review, S1: it had read as "allowed").
    */
   experience?: string | null
-  flaggedJoints?: readonly string[]
+  flaggedJoints?: readonly string[] | null
   otherInjury?: boolean
   pregnant?: boolean
 }

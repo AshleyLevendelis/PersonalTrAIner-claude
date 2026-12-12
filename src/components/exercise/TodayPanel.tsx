@@ -1,6 +1,6 @@
 import { onSessionFinishRequest, takeSessionFinishRequest } from '@/lib/session-finish-channel'
 import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
-import { noteForProfile, isPregnant, lateInPregnancy } from '@/lib/health-conditions'
+import { noteForProfile, isPregnant, lateInPregnancy, zonesBarred } from '@/lib/health-conditions'
 import { LiveHeart } from '@/components/LiveHeart'
 import { isStartingOut } from '@/lib/starting-out'
 import { useEffect, useMemo, useRef, useState, Suspense } from 'react'
@@ -2415,7 +2415,7 @@ export function TodayPanel({
             <Suspense fallback={null}>
               <WatchLink rows={watchRows} cardio={watchTodayCardio} days={watchAhead} listEl={listEl} today={today} logs={logs}
                 title={workout!.focus?.trim() || 'Today\'s session'} age={profile?.age ?? null}
-                noZones={(profile?.health_conditions ?? []).length > 0} finished={status === 'finished'} />
+                noZones={zonesBarred(profile?.health_conditions)} finished={status === 'finished'} />
             </Suspense>
           )}
           <div ref={setListEl} data-today-exercises>
@@ -2580,7 +2580,7 @@ export function TodayPanel({
       {!watchRows && isPhoneApp() && (watchAhead.length > 0 || !!watchTodayCardio) && !peekDay && (
         <Suspense fallback={null}>
           <WatchLink rows={[]} cardio={watchTodayCardio} days={watchAhead} listEl={null} today={today} logs={logs}
-            title={workout?.focus?.trim() || 'Cardio'} age={profile?.age ?? null} noZones={(profile?.health_conditions ?? []).length > 0} />
+            title={workout?.focus?.trim() || 'Cardio'} age={profile?.age ?? null} noZones={zonesBarred(profile?.health_conditions)} />
         </Suspense>
       )}
 

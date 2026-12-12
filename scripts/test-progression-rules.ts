@@ -233,7 +233,29 @@ console.log('\n[8] A never-logged lift priced from his other lifts (L2): above t
   check('8c. ...and their note does not say "from how your other lifts compare" when the testing week\'s price set it',
     Object.values(all).filter(x => x.kg != null && x.kg < 40).every(x => !/other lifts compare/.test(x.note)), all)
   const late = await atOrUnder({ gender: 'female', health_conditions: ['pregnancy'], due_date: '2027-01-10' })
-  check('8d. from 28 weeks pregnant a first exposure never goes over the printed plan (the hold reaches a \'first\' result)', late.kg == null || late.kg <= 40, late)
+  check('8d. from 28 weeks pregnant a first exposure never goes over the printed plan (through the card)', late.kg == null || late.kg <= 40, late)
+  // F2 (the lead's review of 8893e70): through the card a pregnant lifter is already barred, so the hold never sees a raised
+  // number there. The hold itself, asked directly with numbers above the printed plan, as an eligible lifter's would be.
+  const { holdForLatePregnancy } = await import('../src/lib/todays-card-weights')
+  const hl: Record<string, number> = { 'Leg Extensions': 42.5, 'Barbell Bench Press': 66, 'Dumbbell Shoulder Press': 26 }
+  const hn: Record<string, { note: string; didProgress: boolean }> = {}
+  holdForLatePregnancy([['Leg Extensions', { kg: 42.5 }, 'first'], ['Barbell Bench Press', { kg: 66 }, 'related'], ['Dumbbell Shoulder Press', { lastWeightKg: 24 }, 'load']], dayOf().exercises, hl, hn)
+  check('8d2. the 28-week hold itself brings a first exposure, a related price and a raised logged lift back to the printed or last number',
+    hl['Leg Extensions'] === 40 && hl['Barbell Bench Press'] === 60 && hl['Dumbbell Shoulder Press'] === 24 && Object.keys(hn).length === 3, { hl, hn })
+  // F3 / ITEM 1 (the lead's review of 8893e70): the RELATED-LIFT road is held the same way. Barbell bench never logged, his
+  // dumbbell press logged heavy with an answer (typed evidence): above the printed 60 only for someone who may catch up.
+  const relDay = () => ({ day: 'Monday', focus: 'Push', exercises: [row('Barbell Bench Press', 60, '6-8')] })
+  const relMeso = [1, 2, 3].map(n => ({ week_number: n, block_number: 1, week_in_block: n, is_deload: false, phase_label: 'Hypertrophy', days: [relDay()] }))
+  const relRows: Record<string, unknown[]> = { [getExerciseId('Neutral-Grip Dumbbell Press')]: [1, 2, 3].map(i => ({ set_number: i, weight_kg: 32, reps_completed: 8, rpe: 8, is_bodyweight: false, date: '2026-11-09' })) }
+  const relReads = { recommendation: async () => null, lastSessionSets: async (_p: string, lid: string) => relRows[lid] ?? [] }
+  const rel = async (who: Record<string, unknown>) => (await todaysCardWeights({ profileId: 'p1', today: TODAY, liveWeek: 3, workout: relDay(), liveWeekPlan: [relDay()], mesocycle: relMeso, planCreatedAt: CREATED, currentWeek: relMeso[2],
+    profile: { id: 'p1', weight_kg: 80, gender: 'male', age: 35, equipment_access: 'full_gym', training_experience: 'intermediate', injuries: [], health_conditions: [], ...who }, layoff: NO_LAYOFF } as never, relReads as never)).loads['Barbell Bench Press'] ?? null
+  const relInter = await rel({})
+  const relBarred = { beginner: await rel({ training_experience: 'beginner' }), shoulder: await rel({ injuries: ['shoulder'] }), other: await rel({ injuries: ['my left hip clicks on stairs'] }),
+    pregnant: await rel({ gender: 'female', health_conditions: ['pregnancy'], due_date: '2027-05-20' }), unknownLevel: await rel({ training_experience: null }), injuriesNotRead: await rel({ injuries: undefined }) }
+  check('8f. the related-lift road: an intermediate with nothing flagged opens above the printed 60 (the case binds)', relInter != null && relInter > 60, relInter)
+  check('8g. ...a beginner, a flagged joint, "Other", pregnancy, an unknown level or an injuries list not read never opens above it',
+    Object.values(relBarred).every(kg => kg == null || kg <= 60), relBarred)
   // THE DELOAD (sim:users P4, 11 Dec 2026): a never-logged lift's deload card is the week before's first-session price
   // times the deload fraction, never the printed deload (which sat above the card before it).
   const delMeso = [...meso.slice(0, 2), { ...meso[2], is_deload: true, days: [{ ...dayOf(), exercises: dayOf().exercises.map(e => ({ ...e, sets: 2, suggested_load_kg: e.name === 'Leg Extensions' ? 38 : e.suggested_load_kg })) }] }]

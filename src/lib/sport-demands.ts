@@ -48,6 +48,28 @@ function sportNamed(name: string): Sport | null {
   return n ? SPORTS.find(s => s.re.test(n)) ?? null : null
 }
 
+/**
+ * HOW HARD HE SAID IT IS, FROM HIS OWN WORDS ONLY (the lead's review of 8893e70, item 3, 12 Dec 2026): one reader for setup,
+ * the chat's own offer and the coach's card, so the same words give the same answer on every road. The table's
+ * `intensity` above is an ASSUMPTION about the sport, never his statement, and is not stored as one. Read from the
+ * clause naming the sport ("hard sparring Muay Thai Tuesdays, and easy yoga Sundays": Muay Thai hard, yoga easy). The
+ * same three steps Profile's Easy / Steady / Hard store (concurrent-activity.ts SPORT_EFFORT_INTENSITY). None said: undefined,
+ * and the plan's rule for an unstated effort decides (concurrent-activity.ts activityCountsAsLoad).
+ */
+const SAID_HARD = /\b(?:hard|intense|sparring|spar|competitive|tough|brutal|full[- ]contact|heavy|all[- ]out)\b/i
+const SAID_EASY = /\b(?:easy|light|gentle|casual|relaxed|social|chilled|beginners?)\b/i
+const SAID_STEADY = /\b(?:steady|moderate|medium)\b/i
+export function statedEffortFor(name: string, words: string): number | undefined {
+  const re = sportNamed(name)?.re ?? new RegExp(`\\b${String(name ?? '').trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i')
+  const clauses = String(words ?? '').split(/[.;!?]|,|\band\b|\bbut\b/i).filter(c => re.test(c))
+  for (const c of clauses) {
+    if (SAID_HARD.test(c)) return 0.8
+    if (SAID_EASY.test(c)) return 0.4
+    if (SAID_STEADY.test(c)) return 0.6
+  }
+  return undefined
+}
+
 /** What the named sport asks of the body, in the plan's vocabulary; empty for a name the table does not know. */
 export function demandsForSport(name: string): Demand[] {
   return [...(sportNamed(name)?.demands ?? [])]

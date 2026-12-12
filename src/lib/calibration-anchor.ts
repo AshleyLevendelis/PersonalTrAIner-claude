@@ -232,9 +232,12 @@ export function calibrationLowersFor(
     if (!entry || !isExternallyLoaded(entry) || entry.mechanics_tier === 'primer') return
     const id = getExerciseId(ex.name)
     const ev = testingWeekEvidence(working.filter(s => (s.exercise_id ?? getExerciseId(s.exercise_name)) === id), ex.reps, next.reps)
-    if (!ev || ev.supportedKg == null) return
+    // A LIGHTER CHOICE LOWERS THE BLOCK WITH NO TYPED REPS TOO (the lead's review of 8893e70, item 2; the 24 Nov rule): a
+    // tick-only session has no supported figure on a rising range (S5 reads a tick as done as prescribed, never past it),
+    // and that switched the rule off. The weight he CHOSE and finished (provenKg) still says where week 2 starts.
+    if (!ev || (ev.supportedKg == null && !(ev.provenKg > 0))) return
     if (!ev.tooHeavy && !(ev.heaviestKg < ex.suggested_load_kg)) return
-    const to = Math.max(ev.provenKg, ev.supportedKg)
+    const to = Math.max(ev.provenKg, ev.supportedKg ?? 0)
     // EVIDENCE IS USED ONCE: the same sets lower the block once, however often the plan is read (a ratio applied on
     // every read would shrink it each time rounding left it above `to`).
     if (!(to > 0) || to >= next.suggested_load_kg || ex.calibration_anchored_kg === to) return
