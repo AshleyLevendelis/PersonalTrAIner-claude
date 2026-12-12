@@ -26,7 +26,7 @@ import { constraintProfile } from './effective-constraints'
 import { planDayDate } from './plan-guard'
 import { PREGNANCY_LATE_EXCLUDED, pregnancyExclusion } from './pregnancy-rules'
 import { hasHealthCondition, isPregnant, lateExerciseSwapsApply } from './health-conditions'
-import { prescribeLoad } from './load-prescription'
+import { prescribeLoad, roundToPlate, loadingMode, plateStepKg } from './load-prescription'
 import type { PlanEditContext } from './plan-adaptations'
 
 const lower = (s: string) => s.toLowerCase()
@@ -107,8 +107,23 @@ export function loadRuleApplies(w: MesocycleWeek, profile: UserProfile, name: st
   const flagged = getFlaggedJoints(profile.injuries ?? [])
   if ((entry.loads_joints ?? []).some(j => flagged.has(j))) return true
   if (kg == null || kg <= 0) return false
+  // A CEILING, NEVER THE PLATES (the lead's #9, 12 Dec 2026): prescribeLoad rounds a forced weight to something loadable
+  // and then clamps it; only the clamp is a load rule. So the answer is compared with the same weight rounded, never
+  // with the raw figure (81 kg rounds to 80 and had read as a ceiling).
   const reachable = prescribeLoad(entry, profile, { forceStartingWeightKg: kg }).starting_weight_kg
-  return reachable == null || reachable < kg - 0.01
+  return reachable == null || reachable < roundToPlate(kg, loadingMode(entry)) - 0.01
+}
+
+/**
+ * HIS EARNED WEIGHT, LOADABLE AND NEVER LIGHTER (#9): the plate step at or above it, so rounding can never bring his main
+ * lift back under what he earned.
+ */
+export function loadableAtLeast(name: string, kg: number): number {
+  const entry = getExerciseEntry(name)
+  if (!entry) return kg
+  const mode = loadingMode(entry)
+  const rounded = roundToPlate(kg, mode)
+  return rounded >= kg - 0.01 ? rounded : roundToPlate(rounded + plateStepKg(mode), mode)
 }
 
 /** His main lift in this week never comes back lighter than he had earned, when his weight may carry at all. */
@@ -116,7 +131,8 @@ function floorMainLift(w: MesocycleWeek, dayName: string, i: number, his: Exerci
   if (!loadCarries) return w
   const slot = w.days.find(d => d.day === dayName)?.exercises[i]
   if (!slot) return w
-  const floor = earnedMainKg(his, slot.reps)
+  const earned = earnedMainKg(his, slot.reps)
+  const floor = earned == null ? null : loadableAtLeast(slot.name, earned)
   if (floor == null || (slot.suggested_load_kg != null && slot.suggested_load_kg >= floor)) return w
   if (loadRuleApplies(w, profile, slot.name, floor)) return w
   const r = patchBlockFromLiftedKg([w], profile, { blockNumber: w.block_number ?? 1, dayName, exIndex: i, exerciseName: slot.name, liftedKg: floor, fromWeekInBlock: w.week_in_block ?? 1 })
