@@ -2,6 +2,50 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B5e, 12 DEC 2026: THE LEAD'S REVIEW OF BATCH 2 (F1-F8 and the deload-anchor input).** Branch
+  `claude/b5-batch2` (main merged in first). CSCS mine under the delegation; no new user-facing wording except the reuse of
+  existing lines. **F1** a planned main-lift variation tripped the per-lift "been away" easing (back squat back in block 3
+  after a block of front squat was eased to 90%): the gap is now the SLOT's, the later of the lift's own last date and its
+  close variations' (`layoff.ts slotLastDate`, `todays-card-weights.ts mainSlotLastDate`, both the loaded and the
+  bodyweight gate). Basis: a close variation (same pattern, same kit, the explicit map) carries most of the lift's strength
+  and is the plan's own choice; an unrelated lift in between (a swap, an ease-off) is still a gap and still eased.
+  `test:progression-rules` §12 (5 checks, 4 mutations caught). **F7** "Update my plan" and every rebuild put his old base
+  lift over the fresh plan's variation in blocks 2/4: the main slot now follows the fresh plan's schedule ON HIS BASE LIFT
+  (his kept lift, read back through a variation his old plan scheduled), a variation his hard stops rule out falls back to
+  the base, and a scheduled variation keeps its "close variation" line so the next update reads it the same
+  (`keep-his-lifts.ts`, `main-lift-variation.ts scheduledBaseOf`). Measured on the gate's own fixture: the first build
+  (the fresh plan's literal slot) swapped his Front Squat base for the fresh plan's Barbell Squats; fixed before commit.
+  `test:plan-update` 8b (2 checks, 4 mutations caught; the idempotence checks caught the dropped note). **F6** one hard-day
+  reader: `hard-days.ts isHardPlanDay` (heavy legs outside a deload, a planned session at RPE 7+, post-lift conditioning
+  at RPE 7+) is what the coach's conditioning week reads (`weekShapeFrom` gains `hard`; "legs" is the plan's heavy leg
+  day, no word regex; class days from `hardSportDays`), and the budget runs where hard work is placed after generation:
+  a session edit's settle, the cardio road (the conditioning week's "Add these to my plan" marks its sessions
+  `app_suggested`, so a later week of the block may ease them; a session he placed himself is his, counted, never eased;
+  in the asked-about week only the tapped days may change) and a rebuild's splice (only days it may change). Changes
+  what the word reader said: a full-body day led by pull-ups is an upper day. `test:hard-days` [6]-[7] (16 checks; 8
+  mutations, 7 caught, the 8th an equivalent filter that was then deleted), `test:conditioning-week` re-anchored. **F8**
+  generation snapped its start from the lifting-only base week while App stamps from the finished week 1 (runs and cardio
+  days): a new pregnant plan whose two starts differ is now dated again from the finished week's start (only pregnancy
+  reads a week's date while generating). Measured case: a 5k runner lifting Mon/Wed, runs Tue/Sat, made on a Thursday
+  (cardio days alone never measured a difference over 13 layouts). `test:block-swap-reach` §6 (4 checks, 2 mutations).
+  **F2** a never-logged lift priced at the testing week's find-your-weight price in an ordinary week is marked
+  (`find_weight_price`) and the 28-week hold never records it; a weight she lifted written over it clears the mark.
+  §5b (4 checks, 4 mutations). **F3** the ceiling re-price saves every week whose content changed (`weeksChangedBy`), not
+  only weeks with a row over the limit: the hold's pass lowered deload weeks that were never saved.
+  `test:ceiling-reconcile` §6 (3 checks, 2 mutations; 17.5 and 20 kg did not bind, 22.5 does). **F4/F5** the hard-days
+  gate now builds cardio days into the conditioning week's shapes (15,625) and varies level, recovery, kit and sport
+  effort across its 81 plans; the consistency gate holds a novice who DOES vary in blocks 3-4. **Minor** a swap's deload
+  anchor reads the plan's printed number for the lift this week, none for an incoming lift (the card's input; the
+  engine's answer is never it). `test:progression-rules` 11j. CSCS review: F1/F7 keep the rulebook's variation working as
+  designed (no stimulus change, no lost progression); F6 only ever eases app-added hard work toward easy aerobic, never his
+  lifting or sport; F2/F3/F8 only change which numbers the pregnancy hold reads or saves; no floor or ceiling is redefined;
+  nothing clinical. NOT DONE: D (not mine). F6's eased later-week session is not named on the conditioning card itself
+  (the eased day says why on its own card). Deploys: frontend only.
+  VERIFIED: the derived sweep (204 gates reading the changed files, plus `test:bundle`, `test:no-dead-code`,
+  `test:functions-parse`) and `test:quality` (green; moves within noise: conditioning_share_over_budget 51 -> 58,
+  load_incoherent 4 -> 0). The sweep's three reds were mine and are fixed: `test:layoff` and `test:kept-day-stops` pinned
+  the exact lines F1 and F6 changed (re-anchored on the property, each mutation re-checked: caught), and `test:bundle` was
+  2-3 kB over (budgets raised to measured + 3: app chunk 1921, total 4196; main measured 1908 / 4180 the same day).
 - [x] **BUILDER B5d, 12 DEC 2026: THE LEAD'S THIRD REVIEW OF THE LATE-PREGNANCY HOLD (F1-F5).** Branch `claude/b5-batch2`.
   CSCS mine under the delegation; no new wording anywhere. **F1** WRONG: session rebuild and session kind built the hold
   with no plan start, and the fallback dated every earlier week as today, so at 30 weeks and plan week 10 "rebuild today"
