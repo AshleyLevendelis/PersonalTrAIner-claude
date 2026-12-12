@@ -30,7 +30,8 @@ const quiet = console.log, loud = console.warn, err = console.error
 async function silently<T>(fn: () => T | Promise<T>): Promise<T> { console.log = () => {}; console.warn = () => {}; console.error = () => {}; try { return await fn() } finally { console.log = quiet; console.warn = loud; console.error = err } }
 
 let saves = 0
-setSupabaseClient({ from: () => ({ upsert: () => { saves++; return Promise.resolve({ error: null }) } }) } as never)
+const savedWeeks: number[] = []
+setSupabaseClient({ from: () => ({ upsert: (row: { week_number?: number }) => { saves++; if (row?.week_number != null) savedWeeks.push(row.week_number); return Promise.resolve({ error: null }) } }) } as never)
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 const sam = {
@@ -88,6 +89,25 @@ async function main() {
   const refused = await silently(() => reconcileToStatedCeilings(sam.id!, plan, capped, [], LIVE, { ...ctx, readFailed: true })).catch(() => null)
   check('nothing changes, nothing is written, and it returns rather than throws', !!refused && !refused.mesocycle && refused.messages.length === 0 && saves === 0)
 
+
+  console.log('\n6. F3 (B5e): every week the road changed is saved, the 28-week hold\'s too')
+  {
+    const { weeksChangedBy } = await import('../src/lib/ceiling-reconcile')
+    // From 28 weeks pregnant throughout, a 22.5 kg limit (measured: 17.5 and 20 put a row over it in every week, so
+    // nothing binds): the hold's pass after the re-price lowers weeks with no row over the limit
+    // (a deload is 70% of the re-priced reference), which only the save of EVERY changed week keeps.
+    const due = new Date(2026, 10, 16 + 7 * 6).toISOString().slice(0, 10)
+    const preg = { ...capped, max_dumbbell_kg: 22.5, gender: 'female', health_conditions: ['pregnancy'], due_date: due } as unknown as UserProfile
+    savedWeeks.length = 0
+    const r = await silently(() => reconcileToStatedCeilings(sam.id!, plan, preg, [], LIVE, ctx))
+    const out = r.mesocycle ?? plan
+    const changed = weeksChangedBy(plan, out).map(w => w.week_number).sort((a, b) => a - b)
+    const flagged = [...new Set(findCeilingViolations(plan, preg, LIVE, (w, d) => !ctx.isProtected(w, d)).map(v => v.weekNumber))]
+    const saved = [...new Set(savedWeeks)].sort((a, b) => a - b)
+    check('6a. the case binds: the road changed a week that had no row over the limit', changed.some(w => !flagged.includes(w)), { changed, flagged })
+    check('6b. every week it changed is saved (and nothing it did not change)', JSON.stringify(saved) === JSON.stringify(changed), { saved, changed })
+    check('6c. weeksChangedBy reads content, not object identity', weeksChangedBy(plan, plan.map(w => ({ ...w }))).length === 0 && weeksChangedBy(plan, plan.map(w => w.week_number === 4 ? { ...w, label: 'x' } : w)).map(w => w.week_number).join() === '4')
+  }
 
   console.log(`\n${ran} checks ran, ${failures} failed`)
   if (failures > 0) process.exit(1)

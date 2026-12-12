@@ -129,7 +129,10 @@ export async function reconcileToStatedCeilings(
 
   // NO LOOP, AND A TRUE MESSAGE (#8): every row it counted is one it may change, and the re-price above brings each one
   // under (measured: 179 of 179 at a 1 kg limit), so a second open finds nothing and the message counts what it did.
-  const touched = rebuilt.filter(w => weekNumbers.includes(w.week_number))
+  // EVERY WEEK THE ROAD CHANGED IS SAVED (B5e, the lead's review F3): the 28-week hold's pass at the end can change a
+  // week with no row over the limit (a later week held to a re-priced one), and saving only the weeks with a violation
+  // left those changes on screen and never in the store, so the next open read the old numbers back.
+  const touched = weeksChangedBy(mesocycle, rebuilt)
   await Promise.all(touched.map(w => saveMesocycleWeek(profileId, w)))
 
   // SAY WHY. Weights changing on open with no explanation is the app moving
@@ -143,6 +146,12 @@ export async function reconcileToStatedCeilings(
   ]
 
   return { mesocycle: rebuilt, messages, violations }
+}
+
+/** The weeks of `after` that differ from the same week in `before` (by content: a road may hand back a new object for
+ *  a week it did not change). */
+export function weeksChangedBy(before: MesocycleWeek[], after: MesocycleWeek[]): MesocycleWeek[] {
+  return after.filter(w => { const was = before.find(o => o.week_number === w.week_number); return !was || JSON.stringify(was) !== JSON.stringify(w) })
 }
 
 /** Every row the rebuild may change that is still over his stated limit, re-priced through prescribeLoad. */
