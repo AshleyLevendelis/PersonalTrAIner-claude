@@ -4294,6 +4294,7 @@ function App() {
       {testerOn && <Suspense fallback={null}><TesterReportHost profileId={profile?.id} /></Suspense>}
       <Suspense fallback={null}>
       <ProfileScreen
+        planUpdate={planUpdate}
         exercisePlan={exercisePlan}
         planBan={{
           mesocycle,

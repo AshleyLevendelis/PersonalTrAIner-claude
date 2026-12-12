@@ -345,7 +345,13 @@ async function main() {
     check('a cardio session he put on a day stays exactly', !!wed && JSON.stringify(wed) === JSON.stringify(earned.find(w => w.week_number === 6)!.days.find(d => d.day === 'Wednesday')))
     check('the session moved and still owed (week 5 Tuesday\'s, moved to Friday) stays as it was', JSON.stringify(shown[4].days.find(d => d.day === 'Tuesday')) === JSON.stringify(earned[4].days.find(d => d.day === 'Tuesday')))
     check('the banned lift is nowhere ahead', !shown.filter(w => w.week_number >= LIVE).some(w => w.days.some(d => d.exercises.some(e => lower(e.name) === lower(banned)))), banned)
-    if (t.kind === 'offer') check('...and what replaced it is named as new', /New, where none of yours fits/.test(t.lines.join(' ')), t.lines)
+    // RE-ANCHORED 12 Dec 2026 (the version moved to 3, and with it the seed): which lift fills the banned one's place
+    // follows the seed (another of his, or a new one). The property: a lift ahead that is not his is named as new, and
+    // with none the card does not say so.
+    // His lifts are his for THAT week (the keep pass keeps each block's own accessories), so "not his" is per week.
+    const hisIn = (wk: number) => new Set((earned.find(w => w.week_number === wk)?.days ?? []).flatMap(d => d.exercises.map(e => lower(e.name))))
+    const newAhead = shown.filter(w => w.week_number >= LIVE).flatMap(w => { const his = hisIn(w.week_number); return w.days.flatMap(d => d.exercises.filter(e => !isMovementPrepRow(e) && !his.has(lower(e.name))).map(e => e.name)) })
+    if (t.kind === 'offer') check('...and what replaced it is named as new when it is not his', /New, where none of yours fits/.test(t.lines.join(' ')) === newAhead.length > 0, { newAhead: newAhead.slice(0, 4), lines: t.lines })
     const newMain = shown[4].days.find(d => d.day === 'Thursday')?.exercises.find(isMainLiftSlot)
     check('a weight the plan had moved up to is kept (his main lift, the same reps)', !!newMain && newMain.name === mainThu.name && (newMain.reps !== mainThu.reps || (newMain.suggested_load_kg ?? 0) >= (mainThu.suggested_load_kg ?? 0) + 25), { was: (mainThu.suggested_load_kg ?? 40) + 25, now: newMain?.suggested_load_kg, reps: [mainThu.reps, newMain?.reps] })
     moves = []; exclusions = []
