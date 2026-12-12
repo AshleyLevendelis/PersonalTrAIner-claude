@@ -5,6 +5,7 @@ import { seededRngFromKey } from '../src/lib/seeded-random'
 import { getExerciseEntry, EXERCISE_DATABASE, isRehabOnly } from '../src/lib/exercise-db'
 import { isRegressionFor } from '../src/lib/periodization'
 import { labelModeForEntry } from '../src/lib/load-prescription'
+import { MAIN_LIFT_VARIATIONS } from '../src/lib/main-lift-variation'
 import type { UserProfile, MesocycleWeek } from '../src/lib/types'
 
 let passed = 0
@@ -40,9 +41,15 @@ check('...and holds a tier-2 core lift a strength block would cut (hanging leg r
 
 console.log('\n2. Pull-ups and dips carry weight in a muscle-building block, lighter than in a strength block')
 const added = (phase: RegExp) => his.filter(w => phase.test(w.phase_label ?? '') && !w.is_deload)
-  .flatMap(w => w.days.flatMap(d => d.exercises.filter(e => e.name === 'Pull-Ups').map(e => (e as { suggested_added_load_kg?: number }).suggested_added_load_kg ?? 0)))
+  .flatMap(w => w.days.flatMap(d => d.exercises.filter(e => MAIN_PULL.includes(e.name)).map(e => (e as { suggested_added_load_kg?: number }).suggested_added_load_kg ?? 0)))
+// RE-ANCHORED 12 Dec 2026 (B5b; batch 2 C, the main lift's variation): an advanced lifter's pull-ups are chin-ups in blocks
+// 2 and 4, the close variation (main-lift-variation.ts). CSCS, mine: the variation keeps the belt the slot earned, so the
+// check follows the main vertical pull slot (pull-ups or its chin-up variation), and the variation must actually appear.
+const MAIN_PULL = ['Pull-Ups', ...(MAIN_LIFT_VARIATIONS['Pull-Ups'] ?? [])]
 const hyp = added(/hypertrophy/i), str = added(/strength/i)
-check('every loading week of pull-ups in a hypertrophy block has a belt', hyp.length > 0 && hyp.every(kg => kg >= 2.5), hyp)
+check('the fixture binds: the hypertrophy blocks hold the chin-up variation in the pull-up slot',
+  his.some(w => /hypertrophy/i.test(w.phase_label ?? '') && w.days.some(d => d.exercises.some(e => e.name === 'Chin-Ups' && e.tier === 'tier_1_primary'))))
+check('every loading week of the main pull (pull-ups or its chin-up variation) in a hypertrophy block has a belt', hyp.length > 0 && hyp.every(kg => kg >= 2.5), hyp)
 check('...lighter than the strength block\'s', str.length > 0 && Math.max(...hyp) < Math.min(...str), { hyp, str })
 const novice = planOf(him({ training_experience: 'novice' }), 'nov')
 const novAdded = novice.flatMap(w => w.days.flatMap(d => d.exercises.map(e => (e as { suggested_added_load_kg?: number }).suggested_added_load_kg ?? 0)))

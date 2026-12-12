@@ -74,6 +74,13 @@ Newest first. One line each.
   **D. The ramp**: plan only, sent to the lead with two questions (it replaces the block-start offer, his 10 Oct "Offer
   it"; and the ramp's wording is his band).
   Why-sheet: three new entries, two edited. DEPLOYS: `chat-gemini` (why-sheet). Gates: see the lead's report.
+- [x] **B5b, 12 Dec 2026: `test:advanced-lifter` after batch 2 C.** The check "every hypertrophy week of pull-ups is belted"
+  found none, because an advanced lifter's pull-ups are chin-ups in blocks 2 and 4 (the close variation). Measured: the
+  chin-ups ARE belted (10 kg in the hypertrophy blocks, pull-ups 15 kg in the strength block). CSCS, mine: the variation
+  keeps the belt its slot earned (same bodyweight vertical pull, same loading rules), so nothing in the plan changed; the
+  check now follows the main pull slot (pull-ups or its variation) and asserts the variation appears (1/1 caught: chin-ups
+  not taking a belt).
+
 - [x] **BUILDER B5b, 12 DEC 2026: THE LEAD'S REVIEW OF B5 BATCH 1 (six items).** Branch `claude/b5-batch1`. CSCS mine
   under the delegation; no new wording in the medical band.
   **1a.** WRONG: the break's road left the card before the 28-week anchor was set, so a deload at 65 then ten days away
