@@ -105,7 +105,7 @@ console.log('\n4. The due date ("Ask due date"): weeks, and from 28 weeks one no
   check(`at 30 weeks no working set asks above RPE ${LATE_PREGNANCY_SET_RPE_CEILING}`, late > 0 && late <= LATE_PREGNANCY_SET_RPE_CEILING, { late })
   check('...while a plan that ends before 28 weeks still reaches the health ceiling of 8 (the late rule moved the number)', early > LATE_PREGNANCY_SET_RPE_CEILING && early <= 8, { early })
   const today = read('src/components/exercise/TodayPanel.tsx') + read('src/lib/todays-card-weights.ts')
-  check('today\'s card holds a weight that would go up, from 28 weeks', /if \(lateInPregnancy\(profile, today\)\) holdForLatePregnancy\(results, workout\.exercises, nextLoads, nextNotes\)/.test(today) && /loads\[name\] > last\) \{\s*loads\[name\] = last/.test(today))
+  check('today\'s card holds a weight that would go up, from 28 weeks', /if \(lateInPregnancy\(profile, today\)\) holdForLatePregnancy\(results, workout\.exercises, nextLoads, nextNotes, holdAnchors\)/.test(today) && /loads\[name\] > last\) \{\s*loads\[name\] = last/.test(today))
   check('Profile asks the due date under the tick, and it is read back on load', /data-testid="profile-due-date"/.test(read('src/components/ProfileScreen.tsx')) && /due_date: typeof profileRow\.due_date === 'string'/.test(read('src/App.tsx')))
   check('the database step exists', fs.existsSync('supabase/migrations/20261115120000_add_due_date.sql'))
 }

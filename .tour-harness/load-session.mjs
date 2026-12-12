@@ -93,7 +93,7 @@ await until(() => readZone(), v => v.line != null, 15)
 const on = await readZone()
 await shoot('load-session-C-zone')
 check('C2. zones on: the effort word, the zone and its range, and the talk test', /^(Easy|Steady|Hard) · zone [234] \(about \d+-\d+\) · (you can talk|only a few words)/.test(on.line ?? ''), on)
-check('C3. ...the range is from his age (30: maximum 187, zone 2 about 112-131 when Easy)', !/^Easy/.test(on.line ?? '') || /about 112-131/.test(on.line ?? ''), on.line)
+check('C3. ...the range is from his age (30: maximum 187, zone 2 about 113-130 when Easy: the summary edges, B5)', !/^Easy/.test(on.line ?? '') || /about 113-130/.test(on.line ?? ''), on.line)
 // H1 (the lead's review, 11 Dec 2026): zones on, but the profile read FAILS, or she is pregnant: no zone, the effort
 // word still there. A failed read is never "no conditions".
 await go(`&tour=off&today=${restDate}&fail-read=fitness_profiles`, '#/tab/exercise')
