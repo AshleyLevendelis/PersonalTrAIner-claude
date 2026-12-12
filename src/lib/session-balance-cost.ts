@@ -290,7 +290,7 @@ export function describeEditImpact(
  * edit that is easier after it, on any OTHER day, read off the trial the confirm runs, so the card says it before the tap (his
  * 13 Sep "a change to one day may touch another, and it is stated, never silent").
  */
-export function hardDayEasings(before: MesocycleWeek | undefined, after: MesocycleWeek | undefined, editedDay: string): { day: string; activity: string }[] {
+function hardDayEasings(before: MesocycleWeek | undefined, after: MesocycleWeek | undefined, editedDay: string): { day: string; activity: string }[] {
   if (!before || !after) return []
   const out: { day: string; activity: string }[] = []
   // The edited day's own change is the one he asked for (balancingChanges' rule).
@@ -305,7 +305,7 @@ export function hardDayEasings(before: MesocycleWeek | undefined, after: Mesocyc
   return out
 }
 
-export function describeHardDayEasing(eased: { day: string; activity: string }[]): string | null {
+function describeHardDayEasing(eased: { day: string; activity: string }[]): string | null {
   if (eased.length === 0) return null
   const one = (e: { day: string; activity: string }) => `${e.day}'s ${e.activity.split(/\s+[—-]\s+/)[0].toLowerCase()}`
   const list = eased.length === 1 ? one(eased[0]) : eased.slice(0, -1).map(one).join(', ') + ' and ' + one(eased[eased.length - 1])

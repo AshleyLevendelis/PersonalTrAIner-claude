@@ -25,7 +25,7 @@ Newest first. One line each.
   injury ease-off is always a gap; the code reads the variation's log whoever put it there, so an ease-off with a lift
   from the variation map skips the easing too. Comment corrected (CSCS: a close variation carries the strength across
   whoever chose it). Checks: `test:hard-days` [8] (8 new, 7c re-anchored), `test:block-swap-reach` §5b (5q rewritten for
-  the restored rule, 5q2, 5s2, 5s3), `test:progression-rules` 12d2. 14 mutations, 13 caught; the one missed is the price-equals branch after re-pricing in `patchBlockFromLiftedKg`, which no case reaches (the equal case lands on the branch before it, held by 5s2). Derived gates PENDING.
+  the restored rule, 5q2, 5s2, 5s3), `test:progression-rules` 12d2. 14 mutations, 13 caught; the one missed is the price-equals branch after re-pricing in `patchBlockFromLiftedKg`, which no case reaches (the equal case lands on the branch before it, held by 5s2). Derived gates: 108 (the readers of every changed file, plus `test:bundle`, `test:no-dead-code`, `test:functions-parse`) green after un-exporting the two new helpers (no-dead-code was over its budget by them).
   Deploys: frontend only. Proven by test, not driven in a browser (the new card sentence appears only where an easing
   happens, which no driver fixture produces).
 - [x] **BUILDER B5e, 12 DEC 2026: THE LEAD'S REVIEW OF BATCH 2 (F1-F8 and the deload-anchor input).** Branch
