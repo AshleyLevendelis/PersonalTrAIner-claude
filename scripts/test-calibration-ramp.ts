@@ -424,6 +424,25 @@ const hardMax = calibratedMaxKg(hardLog, lift.reps)!.maxKg
 const firstLater = later(hardAfter, lift.name).find(x => !x.w.is_deload)!
 check('a Hard, short set prices the later blocks DOWN from it too (both ways)',
   firstLater.ex.every(e => (e.suggested_load_kg ?? 0) <= Math.ceil((priceFromMaxKg(hardMax, e.reps, reserveFromIntensity(e.intensity)) ?? 0) + 2.5)), firstLater.ex.map(e => e.suggested_load_kg))
+// THE WIDER FIXTURES (the lead's review of 3d32785): §5 on more than one intermediate aged 34 with typed answers.
+const laterOf = (plan: MesocycleWeek[]) => JSON.stringify(later(plan, lift.name).map(({ w, ex }) => [w.week_number, ex.map(e => e.suggested_load_kg)]))
+const laterBefore = laterOf(m)
+for (const [label, prof, facts] of [
+  ['pregnant', { ...p, health_conditions: ['pregnancy'], gender: 'female' }, DAY],
+  ['a joint the lift loads flagged (a temporary ease-off laid over)', constraintProfile(p, { temporaryInjuries: ['knees', 'shoulders', 'lower_back', 'elbows', 'wrists', 'hips'], temporaryEquipment: null }), DAY],
+  ['a break (layoff-eased)', p, { layoffEases: true }],
+  ['the profile\'s injuries not read', { ...p, injuries: null }, DAY],
+  ['aged 66', { ...p, age: 66 }, DAY],
+  ['age not known', { ...p, age: null }, DAY],
+] as [string, Record<string, unknown>, { layoffEases: boolean | null }][]) {
+  check(`§5 the later blocks are not priced from the ramp: ${label}`, laterOf(planCalibrationAnchors(m, prof as unknown as UserProfile, week1.week_number, day1.day, log, facts).next) === laterBefore)
+}
+const tickLog = [set(lift.name, liftKg, Number((lift.reps ?? '8').match(/\d+$/)?.[0] ?? 8), null, 1), set(lift.name, liftKg, Number((lift.reps ?? '8').match(/\d+$/)?.[0] ?? 8), null, 2)]
+const tickPlan = planCalibrationAnchors(m, p, week1.week_number, day1.day, tickLog, DAY).next
+const overTick = later(tickPlan, lift.name).flatMap(({ ex }) => ex.filter(e => (e.suggested_load_kg ?? 0) > liftKg + 2.5)).map(e => e.suggested_load_kg)
+check('§5 untyped ticks: no later week past the ticked weight (done as prescribed, never extrapolated)', later(tickPlan, lift.name).length > 0 && overTick.length === 0, overTick.slice(0, 4))
+const noisy = [...log, { ...set(lift.name, liftKg * 0.7, 25, null, 3), drop_index: 1 } as ExerciseSetLog, set(lift.name, liftKg, 60, 5, 6)]
+check('§5 a drop set and an impossible set in the log price the later blocks exactly as without them', laterOf(planCalibrationAnchors(m, p, week1.week_number, day1.day, noisy, DAY).next) === laterOf(after))
 const barredAfter = planCalibrationAnchors(m, { ...p, training_experience: 'beginner' } as UserProfile, week1.week_number, day1.day, log, DAY).next
 check('a lifter barred since (now a beginner) is not repriced past the plan', accLater(barredAfter) === accLater(m) && later(barredAfter, lift.name).every(({ w, ex }) => ex.every(e => e.suggested_load_kg === m.find(x => x.week_number === w.week_number)!.days.flatMap(d => d.exercises).find(x => x.name === lift.name)?.suggested_load_kg)))
 
