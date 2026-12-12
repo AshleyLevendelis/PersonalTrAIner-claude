@@ -352,6 +352,16 @@ console.log('\n[11] The 28-week hold after a deload stands on the last LOADING w
   const hn: Record<string, { note: string; didProgress: boolean }> = {}
   holdForLatePregnancy([[BENCH, { lastWeightKg: 65 }, 'load']], meso[4].days[0].exercises, hl, hn, { [BENCH]: 95 })
   check('11e. the hold itself prefers the anchor it is handed over the log\'s last (deload) weight', hl[BENCH] === 95 && !!hn[BENCH], hl)
+  // 1a (the lead's review of batch 1): a deload, then ten days or more away. The break's road must stand on the anchor too.
+  const away = async (who: Record<string, unknown>, layoff: Record<string, unknown>) => (await todaysCardWeights({ profileId: 'p1', today: '2026-10-12', liveWeek: 6, workout: meso[5].days[0], liveWeekPlan: meso[5].days, mesocycle: meso, planCreatedAt: created, currentWeek: meso[5],
+    profile: { id: 'p1', age: 32, gender: 'female', weight_kg: 68, training_experience: 'advanced', equipment_access: 'full_gym', injuries: [], health_conditions: [], ...who } as never, layoff: layoff as never }))
+  const gapLate = await away({ health_conditions: ['pregnancy'], due_date: '2026-11-30' }, { band: 'none' })
+  check('11f. the case binds: the lift\'s own gap is 14 days (the break\'s road, not the log\'s)', /14 days|two weeks|2 weeks/.test(gapLate.notes[BENCH]?.note ?? ''), gapLate.notes[BENCH]?.note)
+  check('11g. from 28 weeks, a deload then 14 days away: eased from the 95 she lifted, never held at the deload\'s 65', gapLate.loads[BENCH] === 95, { kg: gapLate.loads[BENCH], note: gapLate.notes[BENCH]?.note })
+  const gapWhole = await away({ health_conditions: ['pregnancy'], due_date: '2026-11-30' }, { band: 'ease90', daysAway: 28, factor: 0.9 })
+  check('11h. ...a whole-training break of 4 weeks after the deload: about 90% of the 95, not of the 65', (gapWhole.loads[BENCH] ?? 0) >= 80 && (gapWhole.loads[BENCH] ?? 0) <= 90, { kg: gapWhole.loads[BENCH], note: gapWhole.notes[BENCH]?.note })
+  const gapFree = await away({}, { band: 'none' })
+  check('11i. not pregnant, the same break also eases from the 95 (the deload\'s weight is light on purpose)', gapFree.loads[BENCH] === 95, { kg: gapFree.loads[BENCH], note: gapFree.notes[BENCH]?.note })
   rows.length = 0
 }
 

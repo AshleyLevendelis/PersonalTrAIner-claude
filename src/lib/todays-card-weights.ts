@@ -297,26 +297,32 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       // stronger of the whole-training break and this lift's own gap. Its note says how long, never "your break".
       // THE DELOAD ALWAYS WINS (the lead, 4 Dec 2026, the simulator's F3: 639 of 3,000): a lift last done two weeks
       // ago took this lift's own "Held at X" BEFORE the deload's rule, so a deload week showed the full weight or more.
-      const lay = liftLayoff(layoff, (rec as { lastDate?: string | null }).lastDate ?? null, today)
+      // THE LOG'S ANSWER, READ AGAINST THE PLAN'S OWN WEEK (11 Nov 2026): a deload stays a deload, the session
+      // after one does not start from the deload's weight, and a session done as written follows the plan.
+      const load = rec as DoubleProgressionRecommendation
+      const printed = workout.exercises.find(e => e.name === name)?.suggested_load_kg
+      const then = load.lastDate ? planDaysForDate(load.lastDate, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined) : null
+      const thenWeek = then?.week != null ? mesocycle?.find(w => w.week_number === then.week) : undefined
+      const thenSlot = then?.days.flatMap(d => d.exercises).find(e => e.name === name)
+      const todayEx = workout.exercises.find(e => e.name === name)!
+      const afterDeload = !!thenWeek?.is_deload && !currentWeek?.is_deload
+      const beforeDeload = afterDeload && load.lastDate ? await lastLoadingBefore(todayEx, load.lastDate) : undefined
+      // THE ANCHOR IS SET BEFORE ANY ROAD LEAVES (the lead's review of batch 1, 1a): the break's road below used to
+      // `continue` before it, so a 28-week lifter who deloaded at 65 and then missed ten days was eased from 65 and held
+      // at 65 for the rest of the pregnancy. With no printed number the deload's own weight is the safe side.
+      if (afterDeload) holdAnchors[name] = deloadHoldAnchorKg(load.lastWeightKg, beforeDeload, printed ?? load.lastWeightKg, getExerciseEntry(name))
+      const lay = liftLayoff(layoff, load.lastDate ?? null, today)
       if (lay.band !== 'none' && !currentWeek?.is_deload) {
         const say = (from: number, to: number) => lay.perLift ? staleLiftNote(lay.daysAway, from, to, false) : layoffLiftNote(lay, from, to, false)
-        const last = (rec as { lastWeightKg: number }).lastWeightKg
+        // A BREAK STRAIGHT AFTER A DELOAD EASES FROM WHAT WAS LIFTED BEFORE IT (CSCS, the same review): the deload's
+        // weight is light on purpose, so easing from it eased twice. Everyone, not only the 28-week hold.
+        const last = holdAnchors[name] ?? load.lastWeightKg
         const eased = layoffWeightFrom(last, lay, getExerciseEntry(name))
         nextLoads[name] = eased
         nextNotes[name] = { note: say(last, eased), didProgress: false, staleEased: !!lay.perLift && eased < last }
         continue
       }
-      // THE LOG'S ANSWER, READ AGAINST THE PLAN'S OWN WEEK (11 Nov 2026): a deload stays a deload, the session
-      // after one does not start from the deload's weight, and a session done as written follows the plan.
-      const load = rec as DoubleProgressionRecommendation
-      const printed = workout.exercises.find(e => e.name === name)?.suggested_load_kg
       if (printed == null) { nextLoads[name] = load.weightKg; nextNotes[name] = { note: load.note, didProgress: load.didProgress }; continue }
-      const then = load.lastDate ? planDaysForDate(load.lastDate, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined) : null
-      const thenWeek = then?.week != null ? mesocycle?.find(w => w.week_number === then.week) : undefined
-      const thenSlot = then?.days.flatMap(d => d.exercises).find(e => e.name === name)
-      const todayEx = workout.exercises.find(e => e.name === name)!
-      const beforeDeload = thenWeek?.is_deload && !currentWeek?.is_deload && load.lastDate ? await lastLoadingBefore(todayEx, load.lastDate) : undefined
-      if (thenWeek?.is_deload && !currentWeek?.is_deload) holdAnchors[name] = deloadHoldAnchorKg(load.lastWeightKg, beforeDeload, printed, getExerciseEntry(name))
       const card = cardLoadFor(load, {
         printedKg: printed,
         printedThenKg: thenSlot?.suggested_load_kg ?? undefined,
