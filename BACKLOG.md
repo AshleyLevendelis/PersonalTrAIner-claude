@@ -65,7 +65,18 @@ Newest first. One line each.
   needs week 2 lighter than week 3, which a ramp lift's held estimate removes; a pregnant lifter, its subject, never has a
   ramp). DERIVED SWEEP: 440 `test:` gates reading a changed file or CLAUDE.md, 431 green first pass, 7 fixed above,
   `test:meal-quality` (live database) and `test:coach-exam-fresh` (red on main; the prompt changed) red as expected;
-  34 re-run after the late edits, green. Handover `docs/handover/b5g-handover.md`. DEPLOYS: frontend on merge; `chat-gemini` (why-sheet, app map).
+  34 re-run after the late edits, green; the 26 readers of quality-score.ts and the 45 readers of CLAUDE.md re-run
+  after the last edits, green (but `test:meal-quality`). Drivers: `verify:calibration-ramp` and the ten drivers for the
+  screens touched (calibration-search, testing-week-sweep, first-session-lifts, lift-effort, one-number, exercise-2a,
+  layoff, rest-day, live-run-5, chat-session-delete), all green. **`test:quality`: 11.76 of 12 (committed 11.73), 0 of
+  9,216 under 7.2.** Its first run FAILED its rise check: `calibration_not_conservative` 0 -> 2,293 and
+  `load_not_progressing` 0 -> 1,260, the scorer reading a ramp lift by the old design (week 1 at a discount, weeks 2-3
+  climbing). The scorer now exempts a `calibration_ramp: 'first'` lift from both (`test:calibration-ramp`, 2 checks, 3/3
+  mutations; the same plan with the marks taken off trips both): **both counts before 12 Dec 2026 are not comparable.**
+  Moved since the committed report (batch 2's earlier commits are in it too, so not all mine): recovery_volume_not_reduced
+  726 -> 470, frozen_week 4,568 -> 4,411, push_pull_imbalance 54 -> 36, conditioning_share_over_budget 51 -> 58,
+  load_incoherent 4 -> 0, fat_loss_structure_reduced 16 -> 17, day_label_mismatch 1 -> 0. Handover
+  `docs/handover/b5g-handover.md`. DEPLOYS: frontend on merge; `chat-gemini` (why-sheet, app map).
 - [x] **BUILDER B5f, 12 DEC 2026: THE LEAD'S REVIEW OF B5e (four small fixes).** Branch `claude/b5-batch2`. CSCS mine
   under the delegation; one new card sentence, built from existing wording ("I'll also ... to keep your week ...").
   **1 (MUST)** the edit tail ran the hard-day budget on every edit with every day open, and even when the edit moved no

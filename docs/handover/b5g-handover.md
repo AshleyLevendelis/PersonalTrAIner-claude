@@ -74,8 +74,12 @@ Read CLAUDE.md first (the B5 section's two new lines), then BACKLOG's B5g entry,
 - Derived sweep: 440 `test:` gates reading a changed file (or CLAUDE.md): 431 green on the first pass; 7 fixed above;
   `test:meal-quality` needs the live database (never runs in a cloud sweep); `test:coach-exam-fresh` red (red on main
   too, and any prompt change keeps it red until the exam is re-run on his machine). A targeted 34-gate re-run after the
-  late edits: green after the two fixes. Drivers: see the lead's message (they were running at handover time).
-- `test:quality`: see the lead's message.
+  late edits: green after the two fixes; the 26 readers of quality-score.ts and 45 readers of CLAUDE.md, green after the
+  last edits. Drivers: `verify:calibration-ramp` + 10 for the touched screens, all green.
+- `test:quality`: 11.76 / 12 (committed 11.73), 0 of 9,216 under 7.2. First run failed its rise check
+  (`calibration_not_conservative` 0 -> 2,293, `load_not_progressing` 0 -> 1,260: the scorer reading a ramp lift by the
+  old design); the scorer now exempts a `calibration_ramp: 'first'` lift from both (proved to bind, 3/3 mutations).
+  Both counts before 12 Dec are not comparable (CLAUDE.md says so).
 
 ## Not done / next
 

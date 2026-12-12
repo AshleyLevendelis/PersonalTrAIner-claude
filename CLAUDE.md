@@ -1859,7 +1859,9 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   barred from catch-up (a beginner, a novice's spinal lift, "Other", pregnancy at any stage, a level or injuries not
   known): those keep the testing week, and the card stands a ramp down when one holds today (`withRampStoodDown`). The
   ramp's words are all in `coach-voice.ts` (his band). **On-plan load figures for ramp lifts before 12 Dec 2026 are not
-  comparable** (printed above the standards estimate where he proved more). `test:calibration-ramp`,
+  comparable** (printed above the standards estimate where he proved more). The scorer reads a ramp lift as tested:
+  **`calibration_not_conservative` and `load_not_progressing` counts before 12 Dec 2026 are not comparable** (a ramp
+  lift is printed at the estimate and holds there unlogged while its reps climb). `test:calibration-ramp`,
   `verify:calibration-ramp`
 - **A new block's main lift is built up to in its first session, in place of the block-start offer: HIS RULING 12 Dec
   2026, "Go with the build-up in the session"** (relayed by the lead). It REVERSES his 10 Oct "Offer it" for MAIN lifts

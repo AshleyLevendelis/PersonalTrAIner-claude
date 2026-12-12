@@ -16,6 +16,7 @@ import { prescribeLoad, DELOAD_LOAD_FRACTION, getLoadIncrementKg, categorize, te
 import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
 import { planCalibrationAnchors } from '../src/lib/calibration-anchor'
 import { withRampStoodDown } from '../src/lib/todays-card-weights'
+import { scorePlan } from '../src/lib/quality-score'
 import { sessionRaiseCeilingKg } from '../src/lib/outgrown'
 import { progressionShape } from '../src/lib/progression-engine'
 import { NO_LAYOFF, type LayoffStatus } from '../src/lib/layoff'
@@ -143,6 +144,13 @@ check('known lifts: no testing week, so no first ramp', !known.m.some(w => w.isC
 const knownCats = loaded(known.m).filter(({ w, ex }) => (w.block_number ?? 1) > 1 && w.week_in_block === 1 && ex.tier === 'tier_1_primary' && /Squat|Bench|Deadlift/.test(ex.name) && !/Front|Sumo|Trap/.test(ex.name))
 check('fixture: the known-lifts plan has a squat, bench or deadlift as a block start\'s main lift', knownCats.length > 0, knownCats.length)
 check('a lift he gave at setup never ramps, at a block start either (the lead\'s hard list)', knownCats.every(({ ex }) => !ex.calibration_ramp), knownCats.filter(({ ex }) => ex.calibration_ramp).map(({ ex }) => ex.name))
+
+const rules = (plan: MesocycleWeek[]) => new Set(Object.values(scorePlan(p, plan, 'calibration-ramp', { skipComparisons: true }).dimensions).flatMap(d => d.deductions.map(x => x.rule)))
+const unramped = m.map(w => ({ ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (e.calibration_ramp === 'first' ? { ...e, calibration_ramp: undefined } : e)) })) }))
+const withRamp = rules(m), without = rules(unramped)
+check('the scorer reads a ramp lift as tested, not as a calibration week that is not conservative or a stalled load',
+  !withRamp.has('calibration_not_conservative') && !withRamp.has('load_not_progressing'), [...withRamp])
+check('...and the exemption binds: the same plan with the ramp marks taken off trips both', without.has('calibration_not_conservative') && without.has('load_not_progressing'), [...without])
 
 // ---------------------------------------------------------------------------
 console.log('\n4. The card: the ramp\'s words on its main lift, and the stand-down when an exclusion holds today')
