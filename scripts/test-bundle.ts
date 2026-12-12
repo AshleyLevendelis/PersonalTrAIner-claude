@@ -278,8 +278,10 @@ console.log('\n1. The libraries are cached separately from the app')
   // MOVED 11 Dec 2026 by Builder B4 again (the lead's review of 7132010: one zone source, the lifter context, one session
   // ceiling, the sport table): MEASURED 549 at f5fa6d5 (main c513e05 merged in), so 554.
   // MERGED 11 Dec 2026 by Builder B4 (main 443454e with the QA walkers' fixes): MEASURED 559, so 564
-  headroom('a deploy re-downloads', appGzip, 564, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 564`, appGzip < 564, appGzip)
+  // MERGED 12 Dec 2026 by U6 (U5's branch: keep-his-lifts, the review fixes, U6's ten, the Profile row; main 341e9b3):
+  // MEASURED 567, so 571.
+  headroom('a deploy re-downloads', appGzip, 571, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 571`, appGzip < 571, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -422,9 +424,10 @@ console.log('\n2b. The coach is not on the path to first paint')
   // low-recovery week trim and the 20-30 pair rule): MEASURED 701, set to 706 (measured plus about 5, this round's rule).
   // MOVED 11 Dec 2026 by Builder B4 again (the lead's review of 7132010), at f5fa6d5: MEASURED 705, so 710.
   // MERGED 11 Dec 2026 by Builder B4 (main 443454e with the QA walkers' fixes): MEASURED 716, so 721
-  headroom('first paint fetches', firstLoadGzip, 721, 'kB gzipped')
+  // MERGED 12 Dec 2026 by U6 (U5's branch on main 341e9b3): MEASURED 723, so 727.
+  headroom('first paint fetches', firstLoadGzip, 727, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 721, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 727, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -628,7 +631,8 @@ console.log('\n3. Nothing has crept back up')
   // low-recovery trim), on main 402a029 merged in: MEASURED 1849 (main 1831), so 1836 -> 1854.
   // MOVED 11 Dec 2026 by Builder B4 again (the lead's review of 7132010), at f5fa6d5: MEASURED 1853, so 1858.
   // MERGED 11 Dec 2026 by Builder B4 (main 443454e with the QA walkers' fixes): MEASURED 1883, so 1888
-  const APP_CHUNK_BUDGET_KB = 1888
+  // MERGED 12 Dec 2026 by U6 (U5's branch on main 341e9b3): MEASURED 1907, so 1911.
+  const APP_CHUNK_BUDGET_KB = 1911
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1087,7 +1091,8 @@ console.log('\n3. Nothing has crept back up')
   // MOVED 11 Dec 2026 by Builder B4, the QA walker's fixes (Squat & Legs, the schedule draft, the why-sheet lines): MEASURED
   // 4096, so 4101.
   // MERGED 11 Dec 2026 by Builder B4 (main 443454e with the QA walkers' fixes): MEASURED 4123, so 4128
-  const TOTAL_BUDGET_KB = 4128
+  // MERGED 12 Dec 2026 by U6 (U5's branch on main 341e9b3): MEASURED 4179, so 4183.
+  const TOTAL_BUDGET_KB = 4183
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
