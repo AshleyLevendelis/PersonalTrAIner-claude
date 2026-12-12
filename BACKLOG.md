@@ -40,7 +40,17 @@ Newest first. One line each.
   MISSED and each gained a check: the testing week's whole-break default, a no-level string, the not-known constant's
   two halves; and the forced-only condition). `verify:calibration-ramp` 27 checks (cases 20-25 new: the ease-off read
   failed, a lift away four weeks vs two); screenshots `calibration-ramp-read-failed.png`, `calibration-ramp-lift-away.png`
-  read. Harness: `real.tsx` `?adaptread=fail`, `__blockRampTarget`; `chat.tsx` passes `adaptationsKnown`.
+  read. Harness: `real.tsx` `?adaptread=fail`, `__blockRampTarget`; `chat.tsx` passes `adaptationsKnown`. Driver mutations: 3,
+  2 caught; the third (no facts handed to the card at all) reaches no screen, since every screen road passes its facts, and
+  `test:calibration-ramp` catches it. `test:exercise-dose-coach` source check re-anchored on the chat's ramp facts (1/1 caught).
+  **Sweep (whole branch 3ce598d..HEAD)**: 564 derived `test:` gates, 557 green on the first pass; 5 red fixed (three scripts
+  still passed the old Finish shape: sim-users crashed 20 of 48 people on it; two source checks; a constant left exported;
+  fixtures marked) and green on re-run; `test:meal-quality` needs the live database; `test:coach-exam-fresh` red on the
+  branch before B5i (the exam runs on his machine). 127 screen drivers (Exercise, program, peek, week view, app-boot), all
+  green. `test:bundle`, `test:no-dead-code`, `test:functions-parse` green; `tsc` clean. `test:quality` 11.76 / 12, 0 of 9,216
+  under the floor (rules moved since the committed report: recovery_volume_not_reduced 726 -> 470, frozen_week 4568 ->
+  4411, push_pull_imbalance 54 -> 36, conditioning_share_over_budget 51 -> 58, load_incoherent 4 -> 0). No deploy needed
+  beyond the frontend on merge (no edge function or migration changed in B5i).
   **NAMED, NOT BUILT (the lead's items 8-10)**: (8) a block ramp logged by another road (the sweep, the coach, "I did it")
   gets neither the re-anchor nor the offer: the offer is lost too. (9) A rebuild or "Update my plan" drops `ramp_estimate`
   weeks back to table prices, which can be higher than the ramp proved. (10) The coach's `lift_doses` quotes the
