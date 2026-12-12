@@ -213,6 +213,8 @@ async function revertAdaptation(profileId: string, row: PlanAdaptationRow, statu
     const { stands_in_for: _none, ...plain } = slot
     const built = await buildReplacementSlot(plain as typeof slot, entry, weekProfile(r.weekNumber), week, isMainLiftSlot(slot), planCalibrates)
     priced = priced.map(w => (w.week_number !== r.weekNumber ? w : { ...w, days: w.days.map(d => (d.day !== r.dayName ? d : { ...d, exercises: d.exercises.map((e, j) => (j === i ? built : e)) })) }))
+    // A day put back exactly keeps its own order and warm-up; any other day goes through the tail every edit runs.
+    if (reverted.exact.some(x => x.weekNumber === r.weekNumber && x.dayName === r.dayName)) continue
     if (!settle.has(r.weekNumber)) settle.set(r.weekNumber, new Set())
     settle.get(r.weekNumber)!.add(r.dayName)
   }
