@@ -1,4 +1,5 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, type ReactNode } from 'react'
+import { lifterContextOf } from '@/lib/lifter-context'
 import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause } from '@/lib/offer-rules'
 import { SYMPTOM_WORDS } from '@/lib/symptom-words'
 import { dayAndDate, justDayLabel, withoutOfferWords } from '@/lib/offer-text'
@@ -3340,6 +3341,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       sets: recentLogsRef.current, prescribed: prescriptionLookup(planForDate), today: eatenToday,
       weekKind: weekKindOf(mesocycle.find(m => m.week_number === openerWeek)),
       mainLift: name => liveWeekDays.some(d => d.exercises.some(e => e.name === name && e.tier === 'tier_1_primary')),
+      lifter: lifterContextOf(profile),
     })
     const patterns = coachPatternLines({
       progression: stuckReads.map(progressionFactLine),

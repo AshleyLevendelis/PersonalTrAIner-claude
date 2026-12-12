@@ -11,6 +11,8 @@ import { getExerciseEntry } from './exercise-db'
 import { categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg } from './load-prescription'
 import { stuckLifts, type PatternSet, type PrescribedFor } from './coach-patterns'
 import { readProgression, type LiftSession, type ProgressionRead, type WeekKind } from './progression-options'
+import { tooEasyMove } from './progression-engine'
+import type { LifterContext } from './lifter-context'
 
 /** A lift's sessions, oldest first, working sets only (the same filter coach-patterns uses). */
 function liftSessionsOf(sets: readonly (PatternSet & { rpe?: number | null; set_number?: number })[], name: string): LiftSession[] {
@@ -43,6 +45,8 @@ export function stuckLiftReads(input: {
   weekKind: WeekKind | null
   mainLift: (name: string) => boolean
   today: string
+  /** Who is lifting (lifter-context.ts): what Too easy does for him. Null is NOT KNOWN: one step, the safe side. */
+  lifter: LifterContext | null
 }): ProgressionRead[] {
   return stuckLifts(input.sets, 3, input.prescribed).map(s => {
     const sessions = liftSessionsOf(input.sets, s.name)
@@ -52,6 +56,8 @@ export function stuckLiftReads(input: {
     return readProgression({
       lift: s.name, sessions, repsMin: p?.repsMin ?? null, repsTop: p?.repsMax ?? null,
       weekKind: input.weekKind, mainLift: input.mainLift(s.name), stepKg: step, floorKg: floor,
+      // WHAT TOO EASY WILL DO FOR HIM (the lead's review of batch 1, 2c/3a): the card's own answer, so no line promises 10%.
+      easyMove: tooEasyMove(s.weightKg, s.name, input.lifter ?? {}),
     })
   })
 }

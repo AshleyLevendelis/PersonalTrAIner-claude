@@ -359,5 +359,51 @@ console.log('\n[B5] "Too easy" for a lifter barred from catching up: one step, n
   check('B5d. through the card: the beginner\'s card shows the one step, not a find-your-weight day', card.weightKg === 102.5 && !card.findWeight, card)
 }
 
+console.log('\n[B5b] Too easy, barred, on a small weight: reps first, and every sentence says what will really happen (the lead\'s review 2c/3a)')
+{
+  const { tooEasyMove, tooEasyBarredStep } = await import('../src/lib/progression-engine')
+  const LAT = 'Lateral Raises'
+  const lat = { id: getExerciseId(LAT), name: LAT }
+  const stepAt6 = (await import('../src/lib/load-prescription')).getLoadIncrementKg(getExerciseEntry(LAT)!, (await import('../src/lib/load-prescription')).categorize(getExerciseEntry(LAT)!), 6)
+  check('B5e. the case binds: one step on a 6 kg raise is more than 8% of it', stepAt6 / 6 > 0.08, stepAt6)
+  check('B5f. the one answer: search for a free lifter, a step for a barred one on a big lift, reps first on the small weight',
+    tooEasyMove(6, LAT, { experience: 'intermediate', flaggedJoints: [] }) === 'search' && tooEasyMove(100, BENCH, { experience: 'beginner', flaggedJoints: [] }) === 'step'
+    && tooEasyMove(6, LAT, { experience: 'beginner', flaggedJoints: [] }) === 'reps_first' && tooEasyMove(6, LAT, {}) === 'reps_first')
+  rows = session('2026-09-23', [[6, 12], [6, 12], [6, 12]], 'easy', lat)
+  const rec = await getDoubleProgressionRecommendation('p1', LAT, TODAY, 12, { repRangeLow: 10, prescribedSets: 3, experience: 'beginner', flaggedJoints: [] } as never)
+  check('B5g. a beginner\'s Too easy on a 6 kg raise: the weight stays, two more reps on every set (never a +33% jump)',
+    rec?.weightKg === 6 && rec.didProgress === false && rec.repsTarget === 14 && /reps first/.test(rec.note) && !/up a step/.test(rec.note), rec)
+  const card = cardLoadFor(rec!, { printedKg: 6, printedThenKg: 6, todayIsDeload: false, lastWasDeload: false }, LAT)
+  check('B5h. through the card: 6 kg, the row widened to 14', card.weightKg === 6 && card.repsTarget === 14, card)
+  check('B5i. a big lift barred still goes up its one step (the step rule unchanged)', tooEasyBarredStep(100, BENCH, { experience: 'beginner', flaggedJoints: [] } as never, 10)?.weightKg === 102.5)
+  check('B5j. the effort line under Too easy says the barred lifter\'s move, never "finds your weight"',
+    effortLine('easy', 'step') === 'Next time goes up one step.' && /reps first/.test(effortLine('easy', 'reps_first')) && /finds your weight/.test(effortLine('easy'))
+    && /tooEasyMove\(/.test(readFileSync('src/components/exercise/SetGrid.tsx', 'utf8')) && /effortLine\(felt, easyMove\)/.test(readFileSync('src/components/exercise/SetGrid.tsx', 'utf8')))
+  const { stallMessage, stallDrag, stallBrief } = await import('../src/lib/stall-words')
+  const sm = { lift: BENCH, weight: '100kg', sessions: 3 }
+  check('B5k. the reach-out, the week review and the brief say a step or reps first for a barred lifter, never "about 10% heavier"',
+    [stallMessage('Hey. ', { ...sm, easy: 'step' }), stallDrag({ ...sm, easy: 'step' }), stallBrief({ ...sm, easy: 'step' })].every(t => !!t && /one step/.test(t) && !/10%/.test(t))
+    && [stallMessage('Hey. ', { ...sm, easy: 'reps_first' }), stallDrag({ ...sm, easy: 'reps_first' })].every(t => !!t && /reps first/.test(t) && !/10%/.test(t))
+    && /10% heavier/.test(stallMessage('Hey. ', sm) ?? ''))
+  const { readProgression, progressionFactLine } = await import('../src/lib/progression-options')
+  const sess = (date: string) => ({ date, sets: [{ w: 100, r: 8, rpe: null }, { w: 100, r: 8, rpe: null }] })
+  const pr = (easyMove?: 'search' | 'step' | 'reps_first') => readProgression({ lift: BENCH, sessions: [sess('2026-09-16'), sess('2026-09-20'), sess('2026-09-23')], repsMin: 8, repsTop: 10, weekKind: 'loading', mainLift: true, stepKg: 2.5, easyMove })
+  check('B5l. the coach\'s options line follows the lifter: one step for a barred one, 10% only for a free one',
+    (progressionFactLine(pr('step')) ?? '').includes('Too easy moves the next session up one step') && !/10%/.test(progressionFactLine(pr('step')) ?? '')
+    && /10% heavier/.test(progressionFactLine(pr()) ?? ''), progressionFactLine(pr('step')))
+  const { stuckLiftReads } = await import('../src/lib/progression-reads')
+  const logs = ['2026-09-16', '2026-09-20', '2026-09-23'].flatMap(d => [1, 2, 3].map(n => ({ date: d, exercise_name: BENCH, exercise_id: 'barbell-bench-press', weight_kg: 100, reps_completed: 8, is_warmup: false, drop_index: 0, set_number: n, rpe: null })))
+  const reads = (lifter: unknown) => stuckLiftReads({ sets: logs as never, prescribed: () => ({ repsMin: 8, repsMax: 10 }) as never, weekKind: 'loading', mainLift: () => true, today: TODAY, lifter: lifter as never })
+  check('B5m. the stuck-lift reads carry the card\'s own answer: a beginner one step, not known one step, a free lifter the search',
+    reads({ experience: 'beginner', flaggedJoints: [], otherInjury: false, pregnant: false })[0]?.easyMove === 'step' && reads(null)[0]?.easyMove === 'step'
+    && reads({ experience: 'intermediate', flaggedJoints: [], otherInjury: false, pregnant: false })[0]?.easyMove === 'search', reads(null).map(r => r.easyMove))
+  const { patternAheadOf } = await import('../src/lib/days-ahead')
+  const ahead = patternAheadOf({ stuck: [], reads: reads({ experience: 'beginner', flaggedJoints: [], otherInjury: false, pregnant: false }), tooHard: null, protein: null })
+  check('B5n. the reach-out\'s pattern carries it to the server, which keeps it', (ahead as { easy?: string } | null)?.easy === 'step'
+    && /p\.easy === 'step' \|\| p\.easy === 'reps_first'/.test(readFileSync('supabase/functions/_shared/coach-moments.ts', 'utf8')), ahead)
+  const shared = readFileSync('supabase/functions/_shared/plan-promise.ts', 'utf8') + readFileSync('supabase/functions/_shared/app-decisions.ts', 'utf8')
+  check('B5o. no fixed sentence promises "about 10% heavier" on Too easy without the barred lifter\'s step', !/starts? about 10% heavier[^(]{0,3}[.)'"]/.test(shared) && /one step, or more reps first/.test(shared))
+}
+
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

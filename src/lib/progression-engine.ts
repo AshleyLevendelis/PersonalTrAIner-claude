@@ -378,12 +378,35 @@ export function sessionEffort(working: ExerciseSetLog[]): LiftEffort | null {
  * another step. The answer is honoured (it always moves the weight up); only its size follows who is lifting.
  * Null for a lifter who may catch up (the 10% search stands).
  */
-export function tooEasyBarredStep(lastWeightKg: number, exerciseName: string, ctx: WorkingSetContext): { weightKg: number; didProgress: true; findWeight: false; note: string } | null {
-  if (!catchUpBarred(exerciseName, ctx)) return null
+/**
+ * WHAT "TOO EASY" DOES FOR THIS LIFT AND THIS LIFTER (the lead's review of batch 1, 2c/3a): a find-your-weight session
+ * about 10% up ('search') for someone who may catch up; one step ('step') for someone barred (catchUpBarred); and, barred,
+ * where one step is more than 8% of the weight (6 kg -> 8 kg is +33%), the small-load rule: the same weight, reps first
+ * ('reps_first'). One answer for the card and for every sentence that tells him what Too easy will do.
+ */
+export type TooEasyMove = 'search' | 'step' | 'reps_first'
+export function tooEasyMove(lastWeightKg: number, exerciseName: string, ctx: Pick<WorkingSetContext, 'experience' | 'flaggedJoints' | 'otherInjury' | 'pregnant'>): TooEasyMove {
+  if (!catchUpBarred(exerciseName, ctx)) return 'search'
   const entry = getExerciseEntry(exerciseName)
-  const weightKg = entry && isExternallyLoaded(entry)
-    ? lastWeightKg + getLoadIncrementKg(entry, categorize(entry), lastWeightKg)
-    : lastWeightKg + calculateIncrement(lastWeightKg)
+  const step = entry && isExternallyLoaded(entry) ? getLoadIncrementKg(entry, categorize(entry), lastWeightKg) : calculateIncrement(lastWeightKg)
+  return lastWeightKg > 0 && step / lastWeightKg > SMALL_LOAD_STEP_SHARE ? 'reps_first' : 'step'
+}
+
+export function tooEasyBarredStep(lastWeightKg: number, exerciseName: string, ctx: WorkingSetContext,
+  /** The top of the range that session was prescribed: reps first aims two past it. */
+  high?: number | null,
+): { weightKg: number; didProgress: boolean; findWeight: false; note: string; repsTarget?: number } | null {
+  const move = tooEasyMove(lastWeightKg, exerciseName, ctx)
+  if (move === 'search') return null
+  const entry = getExerciseEntry(exerciseName)
+  const stepKg = entry && isExternallyLoaded(entry) ? getLoadIncrementKg(entry, categorize(entry), lastWeightKg) : calculateIncrement(lastWeightKg)
+  if (move === 'reps_first') {
+    return { weightKg: lastWeightKg, didProgress: false, findWeight: false, ...(high != null && high > 0 ? { repsTarget: high + 2 } : {}),
+      note: high != null && high > 0
+        ? `Too easy last time, but one step (${stepKg}kg) is a big jump at ${lastWeightKg}kg, so reps first: ${high + 2} on every set, then up.`
+        : `Too easy last time, but one step (${stepKg}kg) is a big jump at ${lastWeightKg}kg, so reps first: add reps on every set, then up.` }
+  }
+  const weightKg = lastWeightKg + stepKg
   return { weightKg, didProgress: true, findWeight: false,
     note: `Too easy last time, so up a step to ${weightKg}kg today. Still easy next time and it goes up another.` }
 }
@@ -635,7 +658,7 @@ export async function getDoubleProgressionRecommendation(
     const found = maxWorkingWeight(sessionSets)
     const feltAfter = sessionEffort(sessionSets)
     if (feltAfter === 'easy') {
-      const barredStep = tooEasyBarredStep(found, exerciseName, ctx)
+      const barredStep = tooEasyBarredStep(found, exerciseName, ctx, prescribedRepRangeHigh)
       if (barredStep) return { ...barredStep, lastWeightKg: found, effort: feltAfter, fellShort: false, lastDate: searchDate }
       const weightKg = findWeightStartKg(found, exerciseName)
       return { weightKg, lastWeightKg: found, didProgress: true, findWeight: true, effort: feltAfter, fellShort: false, lastDate: searchDate,
@@ -691,7 +714,7 @@ export async function getDoubleProgressionRecommendation(
 
   // TOO EASY: today finds the weight.
   if (effort === 'easy') {
-    const barredStep = tooEasyBarredStep(lastWeight, exerciseName, ctx)
+    const barredStep = tooEasyBarredStep(lastWeight, exerciseName, ctx, lastHigh)
     if (barredStep) return { ...said, ...barredStep, lastWeightKg: lastWeight }
     const weightKg = findWeightStartKg(lastWeight, exerciseName)
     return { ...said, weightKg, lastWeightKg: lastWeight, didProgress: true, findWeight: true,

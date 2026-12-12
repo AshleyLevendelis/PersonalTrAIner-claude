@@ -10,6 +10,7 @@
 // construction, matching §5.1's rule.
 // ---------------------------------------------------------------------------
 
+import { lifterContextOf } from './lifter-context'
 import { getTodayLedger, getEatenProteinByDate, type MealMacros } from './meal-store'
 import { getRecentLogs, getRecentCardioLogs } from './daily-tracking'
 import { effortForRpe, effortLabel } from './cardio-effort'
@@ -835,6 +836,7 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
             sets: workingLogs, today: todayStr, weekKind: weekKindOf(liveWeekData),
             prescribed: prescriptionLookup(date => planDaysForDate(date, todayStr, activeWeekDays, mesocycle, planCreatedAt).days),
             mainLift: name => activeWeekDays.some(d => d.exercises.some(e => e.name === name && e.tier === 'tier_1_primary')),
+            lifter: lifterContextOf(profile),
           }),
           tooHard: tirednessBuilding(workingLogs, todayStr),
           protein: proteinTarget > 0 ? lowProtein(byDate, todayStr, proteinTarget) : null,
