@@ -117,8 +117,8 @@ const cases: [string, RampContext, string][] = [
   ['age 66 (the from-60 cap, M3): the light ramp', { ...open, lifter: lifter({ age: 66 }) }, 'light'],
   ['age exactly 60: light', { ...open, lifter: lifter({ age: 60 }) }, 'light'],
   ['age not known: light (fails safe)', { ...open, lifter: lifter({ age: null }) }, 'light'],
-  ['a level the app does not know ("expert", M6): none', { ...open, lifter: lifter({ training_experience: 'expert' }) }, 'barred'],
-  ['a mis-cased beginner ("Beginner", M6): read as a beginner, the light ramp', { ...open, lifter: lifter({ training_experience: 'Beginner' }) }, 'light'],
+  ['a level the app does not know ("expert", M6): none', { ...open, lifter: lifter({ training_experience: 'expert' }) }, 'barred'], // impossible on purpose (M6)
+  ['a mis-cased beginner ("Beginner", M6): read as a beginner, the light ramp', { ...open, lifter: lifter({ training_experience: 'Beginner' }) }, 'light'], // impossible on purpose (M6)
 ]
 for (const [label, ctx, want] of cases) check(`${label}: ${want}`, rampExclusion(ctx) === want, rampExclusion(ctx))
 const unreadEased = constraintProfile({ ...base, injuries: null } as unknown as UserProfile, { temporaryInjuries: ['knees'], temporaryEquipment: null })
@@ -129,8 +129,8 @@ check('...while the ease-off still keeps its joint out of the pool, and the mark
 const readEased = constraintProfile({ ...base, injuries: [] } as unknown as UserProfile, { temporaryInjuries: ['knees'], temporaryEquipment: null })
 check('...and a list that WAS read, with the same ease-off, is known (the knee flagged)', (lifterContextOf(readEased)?.flaggedJoints ?? []).length > 0, lifterContextOf(readEased))
 check('a novice\'s bench (not spinal) ramps', rampExclusion({ ...open, lifter: lifter({ training_experience: 'novice' }) }) === null)
-check('age 59 still gets the full ramp; a mis-cased "Intermediate" too', rampExclusion({ ...open, lifter: lifter({ age: 59 }) }) === null && rampExclusion({ ...open, lifter: lifter({ training_experience: ' Intermediate ' }) }) === null)
-check('M6 reaches catch-up too: an unknown level is not a known non-beginner there either', lifter({ training_experience: 'expert' })?.experience === null)
+check('age 59 still gets the full ramp; a mis-cased "Intermediate" too', rampExclusion({ ...open, lifter: lifter({ age: 59 }) }) === null && rampExclusion({ ...open, lifter: lifter({ training_experience: ' Intermediate ' }) }) === null) // impossible on purpose (M6)
+check('M6 reaches catch-up too: an unknown level is not a known non-beginner there either', lifter({ training_experience: 'expert' })?.experience === null) // impossible on purpose (M6)
 
 // ---------------------------------------------------------------------------
 console.log('\n3. The generated plan: week 1\'s main lifts ramp at the estimate, accessories keep the testing week, blocks re-calibrate')
@@ -321,7 +321,7 @@ const kgAt = (f: number) => prescribeLoad(bench, p, { forceStartingWeightKg: (be
 const noProf = withRampStoodDown(benchW1, NO_LAYOFF, undefined)
 check('no profile read: stood down (not known)', noProf.calibration_ramp == null)
 check('...and the WEIGHT is the smallest testing-week discount (0.55), never the estimate (H3)', noProf.suggested_load_kg === kgAt(0.55) && (noProf.suggested_load_kg ?? 0) < (benchW1.suggested_load_kg ?? 0), [noProf.suggested_load_kg, kgAt(0.55)])
-const oddLevel = withRampStoodDown(benchW1, NO_LAYOFF, { ...p, training_experience: 'expert' } as unknown as UserProfile)
+const oddLevel = withRampStoodDown(benchW1, NO_LAYOFF, { ...p, training_experience: 'expert' } as unknown as UserProfile) // impossible on purpose (M6)
 check('a level the app does not know: stood down at the smallest discount (M6 + H3)', oddLevel.calibration_ramp == null && oddLevel.suggested_load_kg === kgAt(0.55), oddLevel.suggested_load_kg)
 const noAge = withRampStoodDown(benchW1, NO_LAYOFF, { ...p, age: null } as unknown as UserProfile)
 check('an age not known since: stood down (M3), at the testing week\'s own factor (the program prints the same)', noAge.calibration_ramp == null && noAge.suggested_load_kg === kgAt(testingWeekFactor({ ...p, age: null } as never)), [noAge.suggested_load_kg])
