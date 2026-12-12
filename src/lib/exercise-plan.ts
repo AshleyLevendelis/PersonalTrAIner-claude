@@ -18,6 +18,7 @@ import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
   shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase,
 } from './periodization'
+import { rebuildLoadForExercise, holdLatePregnancyWeek } from './late-pregnancy-hold'
 import { hasHealthCondition, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
 import { pregnancyExclusion, pregnancyWarning } from './pregnancy-rules'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
@@ -4494,22 +4495,7 @@ function coherenceGroup(entry: ExerciseEntry): string | null {
  * being clamped down is not a candidate for a strength-phase ramp, and a
  * ramped load has never also been a floored one.
  */
-function rebuildLoadForExercise(ex: Exercise, entry: ExerciseEntry, targetKg: number): void {
-  const mode = loadingMode(entry)
-  const rounded = roundToPlate(targetKg, mode)
-  // Shared with prescribeLoad's own label logic (load-prescription.ts) so a
-  // coherence-clamped Suitcase Carry or Overhead Carry still reads "(single
-  // side)" instead of silently losing that qualifier — this used to
-  // re-derive its own isDumbbell-only check, which is exactly the
-  // single-implement-unilateral gap that produced the "per hand" bug on a
-  // one-sided carry in the first place.
-  const display = formatLoad(rounded, labelModeForEntry(entry))
-  ex.suggested_load_kg = rounded
-  ex.suggested_load = display
-  if (ex.per_set_load && ex.per_set_load.length > 0) {
-    ex.per_set_load = ex.per_set_load.map(s => ({ ...s, load_kg: rounded, display }))
-  }
-}
+// rebuildLoadForExercise moved to late-pregnancy-hold.ts (12 Dec 2026), unchanged: the hold pass there needs it too.
 
 /**
  * Barbell/EZ-bar isolation work (Barbell Curls, Skull Crushers) has a much
@@ -11068,24 +11054,9 @@ export function generateMesocycle(
       // rep bump, the floors), so nothing later can raise it again. Weeks before 28 record each lift's number.
       if (isPregnant(profile)) {
         const weekLate = lateInPregnancy(profile, getLocalDateString(new Date(getAppNow(profile.id).getTime() + (weekCounter - 1) * 7 * 86_400_000)))
-        for (const d of days) for (const ex of d.exercises) {
-          const entry = findEntry(ex.name)
-          if (!entry || ex.suggested_load_kg == null || entry.mechanics_tier === 'primer') continue
-          const held = pregnancyHoldKgByLift.get(ex.name)
-          // AN EASIER WEEK IS LIGHTER THAN THE HELD WEEK BEFORE IT: the deload's weight is worked out from the block's
-          // week 3 before this hold lowered it (a held 12.5kg lat pulldown came back as a 20kg deload). Clamped to the
-          // deload fraction of the held number, never above it, and never recorded as the new hold.
-          if (isDeload) {
-            if (weekLate && held != null && ex.suggested_load_kg > held * DELOAD_LOAD_FRACTION) {
-              rebuildLoadForExercise(ex, entry, Math.max(getEquipmentFloorKg(entry), held * DELOAD_LOAD_FRACTION))
-            }
-            continue
-          }
-          if (weekLate && held != null && ex.suggested_load_kg > held) rebuildLoadForExercise(ex, entry, held)
-          // From 28 weeks the reference only ever comes DOWN: a lift that came out lighter in a later block (higher reps)
-          // holds there, rather than climbing back toward its pre-28-week number.
-          pregnancyHoldKgByLift.set(ex.name, weekLate && held != null ? Math.min(held, ex.suggested_load_kg) : ex.suggested_load_kg)
-        }
+        // ONE CORE for generation and every edit road (late-pregnancy-hold.ts): an easier week is lighter than the held week
+        // before it, and from 28 weeks the reference only ever comes down.
+        holdLatePregnancyWeek(days, isDeload, weekLate, pregnancyHoldKgByLift, findEntry)
       }
       // THE RUNS, last of all, so no lifting pass sizes, trims or balances them (running.ts owns their minutes).
       if (runningGoalOf(profile) && !isStartingOut(profile)) {

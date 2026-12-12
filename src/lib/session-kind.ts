@@ -1,3 +1,4 @@
+import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold'
 import type { Exercise, MesocycleWeek, TrainingStyle, UserProfile, WorkoutDay } from './types'
 import { getExerciseEntry, getVolumeRole, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MechanicsTier, type MovementPattern } from './exercise-db'
 import {
@@ -250,6 +251,8 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
   if (!option) return { ok: false, refusal: "I can't build that kind of session." }
   const week = mesocycle.find(w => w.week_number === weekNumber)
   const live = week?.days.find(d => d.day === dayName)
+  // From 28 weeks pregnant the weights hold (late-pregnancy-hold.ts): today's week, the pass over the plan at the end.
+  const hold = latePregnancyHold(profile, mesocycle, undefined, weekNumber)
   if (!week || !live) return { ok: false, refusal: `I couldn't find ${isToday ? 'today' : sayDay} on your plan.` }
 
   // THE PLANNED DAY IS THE BASE, ALWAYS. A second request on a day already
@@ -482,7 +485,7 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
     // takes its own canonical units (replacementProgramming), and a rep lift
     // takes its own bracket for this style and phase.
     const template: Exercise = { name: entry.name, sets, reps: '8-12', rest: `${rest}s`, substitution: '', intensity, prescription_type: 'reps' }
-    const ex = await buildReplacementSlot(template, entry, styleProfile, week, false, calibrates(mesocycle))
+    const ex = await buildReplacementSlot(template, entry, styleProfile, week, false, calibrates(mesocycle), undefined, hold)
     if (entry.prescription_type === 'intervals') ex.sets = deload ? halve(Math.max(2, Math.round(6 * exp.sets_multiplier))) : Math.max(2, Math.round(6 * exp.sets_multiplier))
     else if (deload && entry.prescription_type !== 'reps' && entry.prescription_type !== 'steady_state') ex.sets = halve(ex.sets)
     return ex
@@ -622,10 +625,12 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
   const settled = settleWeek({ ...week, days: week.days.map(d => (d.day === dayName ? fresh : d)) }, dayName, profile)
   const today = settled.week.days.find(d => d.day === dayName)!
   const markerOut: KindTodayMarker = { kind, label: option.label, planned: unmarked, droppedMainLift: plannedMain }
-  const finalWeek: MesocycleWeek = {
+  const unheldWeek: MesocycleWeek = {
     ...week,
     days: week.days.map(d => (d.day === dayName ? { ...today, kind_today: markerOut } : d)),
   }
+  const finalWeek: MesocycleWeek = holdLatePregnancyWeeks(mesocycle.map(w => (w.week_number === weekNumber ? unheldWeek : w)), profile, hold)
+    .find(w => w.week_number === weekNumber) ?? unheldWeek
   const seconds = estimateDaySeconds(today)
 
   return {

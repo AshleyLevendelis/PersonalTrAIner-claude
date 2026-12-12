@@ -9,6 +9,7 @@
 // 14-day change rewrote four days already trained and missed its last three.
 // ---------------------------------------------------------------------------
 
+import { latePregnancyHold, holdLatePregnancyWeeks, type LatePregnancyHold } from './late-pregnancy-hold'
 import { REBUILD_READ_FAILED } from './rebuild-guards'
 import { runningStartWeek } from './running'
 import type { MesocycleWeek, Exercise, UserProfile, EquipmentAccess, WorkoutDay } from './types'
@@ -174,6 +175,8 @@ async function substituteSlots(
   const touchedSlots: TouchedSlot[] = []
   const droppedPatterns: string[] = []
   const changes: AdaptationDayChange[] = []
+  // From 28 weeks pregnant the weights hold (late-pregnancy-hold.ts): weeks dated from the plan start, the pass at the end.
+  const hold = latePregnancyHold(profile, mesocycle, context.calendar.planCreatedAt)
 
   const weeks = await Promise.all(mesocycle.map(async week => {
     const isTarget = (dayName: string) => targets.has(`${week.week_number}|${dayName}`)
@@ -221,7 +224,7 @@ async function substituteSlots(
 
         onDay.add(pick.exercise.name)
         usedThisWeek.add(pick.exercise.name)
-        const replaced = await buildReplacementSlot(slot, pick.exercise, profile, week, isMainLiftSlot(slot), calibrates(mesocycle))
+        const replaced = await buildReplacementSlot(slot, pick.exercise, profile, week, isMainLiftSlot(slot), calibrates(mesocycle), undefined, hold)
         touchedSlots.push({
           weekNumber: week.week_number, dayName: day.day, position, before: slot.name, after: pick.exercise.name,
           note: pick.kind === 'off_style' ? ROW_NOTES.off_style
@@ -263,7 +266,7 @@ async function substituteSlots(
 
   touchedSlots.sort(comparePlanDays)
   changes.sort(comparePlanDays)
-  return { mesocycle: weeks, touchedSlots, droppedPatterns, changes }
+  return { mesocycle: holdLatePregnancyWeeks(weeks, profile, hold), touchedSlots, droppedPatterns, changes }
 }
 
 export interface SubstituteForInjuryParams {
@@ -733,7 +736,8 @@ export async function rebuildAgainstProfile(
     return date != null && date < context.fromDate
   }
   const owed = buildOwedGuard(mesocycle, context.calendar)
-  return Promise.all(mesocycle.map(async (original, i) => {
+  const hold = latePregnancyHold(clone, mesocycle, context.calendar.planCreatedAt)
+  return holdLatePregnancyWeeks(await Promise.all(mesocycle.map(async (original, i) => {
     if (!wanted(original.week_number)) return original
     const cautiousWeek = cautiousWeeks.has(original.week_number)
     const freshPlan = cautiousWeek ? cautious : plain
@@ -760,8 +764,8 @@ export async function rebuildAgainstProfile(
       phase_label: original.phase_label,
     }
     const spliced = keepDays(original, restoreDisplacedSessions(original, identity, mayChange), mayChange)
-    return stops(await carryHerChoices(original, spliced, weekProfile, exclusions, mayChange, calibrates(mesocycle), context.loadCarries === true))
-  }))
+    return stops(await carryHerChoices(original, spliced, weekProfile, exclusions, mayChange, calibrates(mesocycle), context.loadCarries === true, hold))
+  })), clone, hold)
 }
 
 /**
@@ -786,6 +790,7 @@ async function carryHerChoices(
   mayChange: (dayName: string) => boolean,
   planCalibrates: boolean,
   loadCarries: boolean,
+  hold: LatePregnancyHold | null,
 ): Promise<MesocycleWeek> {
   const { patchBlockFromLiftedKg } = await import('./beat-target-offer')
   const { loadRuleApplies, earnedMainKg } = await import('./keep-his-lifts')
@@ -814,7 +819,7 @@ async function carryHerChoices(
       if (herChoice && !banned.has(lower(herChoice)) && !current.exercises.some(e => lower(e.name) === lower(herChoice))) {
         const allowed = getReplacementCandidates(slot.name, profile, exclusions, undefined, dayLiftPatterns(current.exercises.map(e => e.name))).find(c => lower(c.exercise.name) === lower(herChoice))
         if (allowed) {
-          const replaced: Exercise = { ...(await buildReplacementSlot(slot, allowed.exercise, profile, week, isMainLiftSlot(slot), planCalibrates)), swapped_for: slot.name }
+          const replaced: Exercise = { ...(await buildReplacementSlot(slot, allowed.exercise, profile, week, isMainLiftSlot(slot), planCalibrates, undefined, hold)), swapped_for: slot.name }
           // Placed by the one rule (withCompoundPlaced), so a rebuild replaying his swap keeps the press with the
           // compounds. It only ever moves EARLIER, so no slot after this one shifts and the loop skips none.
           const placed = withCompoundPlaced(clearOrphanedSupersetLabels(current.exercises.map((e, i) => (i === exIndex ? replaced : e))), exIndex, slot.name)

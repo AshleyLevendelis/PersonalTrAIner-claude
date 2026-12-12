@@ -1,3 +1,4 @@
+import { latePregnancyHold } from '@/lib/late-pregnancy-hold'
 import { onSessionFinishRequest, takeSessionFinishRequest } from '@/lib/session-finish-channel'
 import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
 import { noteForProfile, isPregnant, lateInPregnancy, zonesBarred } from '@/lib/health-conditions'
@@ -1025,7 +1026,7 @@ export function TodayPanel({
     const tier = mapTier(entry.mechanics_tier)
     const programming = peerProgrammingFor(day.exercises.length > 0 ? day.exercises : week.days.flatMap(d => d.exercises), tier)
     if (!programming) return null
-    const load = await priceAddedLift(entry, profile, programming, week, mesocycle)
+    const load = await priceAddedLift(entry, profile, programming, week, mesocycle, latePregnancyHold(profile, mesocycle, planCreatedAt ?? profile.created_at))
     return { load, day, planDay }
   }
 

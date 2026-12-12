@@ -129,13 +129,14 @@ check('...and for a lift that climbed, below week 3 and above 70% of week 1', st
 console.log(`  (measured, ${cases.length} swaps: ${stepping.slice(0, 2).map(c => `${c.from} -> ${c.to.name} ${J(c.kg)}`).join('; ')}; ${holding.slice(0, 2).map(c => `${c.from} -> ${c.to.name} ${J(c.kg)} ${J(c.reps)}`).join('; ')})`)
 
 // ---------------------------------------------------------------------------
+const startToday = () => new Date().toISOString()
 console.log('\n3. From 28 weeks pregnant a whole-block swap holds its weight (B5, the lead\'s item 7; the printed plan\'s own hold)')
 {
   const { getAppNow, getLocalDateString } = await import('../src/lib/dev-clock')
   const dueIn = (weeks: number) => getLocalDateString(new Date(getAppNow(undefined).getTime() + weeks * 7 * 86_400_000))
   const preg = (dueWeeks: number) => ({ ...NOVICE, gender: 'female', health_conditions: ['pregnancy'], due_date: dueIn(dueWeeks) }) as unknown as UserProfile
   const kgs = async (p: UserProfile, c: Case) => {
-    const s3 = await quiet(() => swapExerciseInMesocycle({ mesocycle: nov, profile: p, currentWeekNumber: 1, dayName: c.day, exIndex: c.i, newExercise: c.to, scope: 'permanent' }))
+    const s3 = await quiet(() => swapExerciseInMesocycle({ mesocycle: nov, profile: p, currentWeekNumber: 1, dayName: c.day, exIndex: c.i, newExercise: c.to, scope: 'permanent', planCreatedAt: startToday() }))
     return [1, 2, 3, 4].map(n => slotOf(s3, n, c.day, c.i)?.suggested_load_kg ?? null)
   }
   const sample = stepping.slice(0, 3)
@@ -183,7 +184,7 @@ console.log('\n4. From 28 weeks, WITH a log: every road that writes a replacemen
   const top = parseInt(String(slotOf(nov, 2, c.day, c.i)?.reps ?? '10').split('-').pop()!, 10) || 10
   logRows = logOf(c.to.name, kg, top + 2)
   const swapKgs = async (p: UserProfile) => {
-    const s4 = await quiet(() => swapExerciseInMesocycle({ mesocycle: nov, profile: p, currentWeekNumber: 1, dayName: c.day, exIndex: c.i, newExercise: c.to, scope: 'permanent' }))
+    const s4 = await quiet(() => swapExerciseInMesocycle({ mesocycle: nov, profile: p, currentWeekNumber: 1, dayName: c.day, exIndex: c.i, newExercise: c.to, scope: 'permanent', planCreatedAt: startToday() }))
     return [1, 2, 3, 4].map(n => slotOf(s4, n, c.day, c.i)?.suggested_load_kg ?? null)
   }
   const free = await swapKgs(who(false))
@@ -193,24 +194,66 @@ console.log('\n4. From 28 weeks, WITH a log: every road that writes a replacemen
     held[0] === kg && held[1]! <= kg && held[2]! <= kg && held[3]! <= kg, { lifted: kg, held })
   // THE BAN: its replacement found first, for HER (late pregnancy rules can pick another lift), then logged.
   const lift = slotOf(nov, 2, c.day, c.i)!.name
-  const banOnce = (p: UserProfile) => quiet(() => banExerciseFromMesocycle({ mesocycle: nov, profile: p, bannedName: lift, exclusions: [], isProtected: null }))
+  const banOnce = (p: UserProfile) => quiet(() => banExerciseFromMesocycle({ mesocycle: nov, profile: p, bannedName: lift, exclusions: [], isProtected: null, planCreatedAt: startToday() }))
   logRows = []
   const picked = slotOf(await banOnce(who(true)), 2, c.day, c.i)
   const pickedEntry = picked ? (await import('../src/lib/exercise-db')).getExerciseEntry(picked.name) : undefined
   const pickedKg = typeof picked?.suggested_load_kg === 'number' && picked.suggested_load_kg > 0 ? picked.suggested_load_kg : 20
   logRows = picked ? logOf(picked.name, pickedKg, top + 2) : []
-  const unheld = pickedEntry ? (await quiet(() => buildReplacementSlot(slotOf(nov, 2, c.day, c.i)!, pickedEntry, who(false), nov.find(w => w.week_number === 2)!, false, false))).suggested_load_kg ?? null : null
+  const unheld = pickedEntry ? (await quiet(() => buildReplacementSlot(slotOf(nov, 2, c.day, c.i)!, pickedEntry, who(false), nov.find(w => w.week_number === 2)!, false, false, undefined, null))).suggested_load_kg ?? null : null
   const bh = await (async () => { const b = await banOnce(who(true)); return [1, 2, 3].map(n => slotOf(b, n, c.day, c.i)) })()
   check('4c. the case binds: the ban\'s replacement for her is a loaded lift she has logged, which her log would raise', !!pickedEntry && unheld != null && unheld > pickedKg, { picked: picked?.name, pickedKg, unheld })
   check('4d. a ban from 28 weeks: its replacement is held at what she lifted in every loading week', bh.every(x => x?.name === picked?.name && x?.suggested_load_kg != null && x.suggested_load_kg <= pickedKg), { pickedKg, bh: bh.map(x => [x?.name, x?.suggested_load_kg]) })
-  // EVERY OTHER ROAD builds here: buildReplacementSlot itself, no previous week, a late date: held at the log.
+  // EVERY OTHER ROAD builds here: buildReplacementSlot itself, a late week of a plan begun today: held at the log.
+  const { latePregnancyHold, holdLatePregnancyWeeks, weekIsLate } = await import('../src/lib/late-pregnancy-hold')
+  const { priceAddedLift } = await import('../src/lib/mesocycle-edit')
   const wk2 = nov.find(w => w.week_number === 2)!
-  const direct = await quiet(() => buildReplacementSlot(slotOf(nov, 2, c.day, c.i)!, c.to, who(true), wk2, false, false))
+  const holdNow = (p: UserProfile, start = startToday(), m: MesocycleWeek[] = nov) => latePregnancyHold(p, m, start)
   logRows = logOf(c.to.name, kg, top + 2)
-  const direct2 = await quiet(() => buildReplacementSlot(slotOf(nov, 2, c.day, c.i)!, c.to, who(true), wk2, false, false))
-  const stepped = await quiet(() => buildReplacementSlot(slotOf(nov, 2, c.day, c.i)!, c.to, who(true), wk2, false, false, { kg: kg - 5, step: true }))
-  check('4e. the one place: any road\'s replacement from 28 weeks is held at her log, and never above the loading week before it',
-    direct2.suggested_load_kg === kg && (stepped.suggested_load_kg ?? 0) <= kg - 5, { direct: direct.suggested_load_kg, direct2: direct2.suggested_load_kg, stepped: stepped.suggested_load_kg })
+  const direct = await quiet(() => buildReplacementSlot(slotOf(nov, 2, c.day, c.i)!, c.to, who(true), wk2, false, false, undefined, holdNow(who(true))))
+  check('4e. the one place: any road\'s replacement from 28 weeks is held at what she lifted', direct.suggested_load_kg === kg, { lifted: kg, direct: direct.suggested_load_kg })
+
+  // R1: A WEEK'S DATE COMES FROM THE PLAN START. Plan begun nine weeks ago (today is week 10), 20 weeks pregnant: week 10
+  // is 20 weeks, not 29 (today + nine weeks, the old reading), so a lift priced for it is NOT held; week 18 is 28 weeks.
+  const startWeeksAgo = (w: number) => new Date(getAppNow('p1').getTime() - w * 7 * 86_400_000).toISOString()
+  const mid = ({ ...NOVICE, id: 'p1', gender: 'female', health_conditions: ['pregnancy'], due_date: dueIn(20) }) as unknown as UserProfile
+  const midHold = holdNow(mid, startWeeksAgo(9))
+  check('4f. R1: mid-plan, a week is dated from the plan start (week 10 at 20 weeks pregnant is NOT late; week 18 is)',
+    !weekIsLate(mid, midHold, 10) && weekIsLate(mid, midHold, 18), { w10: midHold?.weekDate(10), w18: midHold?.weekDate(18) })
+  const wk10 = { ...wk2, week_number: 10 }
+  const midBuilt = await quiet(() => buildReplacementSlot(slotOf(nov, 2, c.day, c.i)!, c.to, mid, wk10, false, false, undefined, midHold))
+  check('4g. R1: ...so a replacement for plan week 10 at 20 weeks pregnant moves with her log, as for anyone (not held)', (midBuilt.suggested_load_kg ?? 0) > kg, { lifted: kg, built: midBuilt.suggested_load_kg })
+
+  // R2: AFTER A DELOAD THE ANCHOR IS WHAT SHE LIFTED BEFORE IT, never the deload's weight. Plan begun 24 days ago: week 3
+  // holds her loading session (10 days ago), week 4 is a deload with her deload session (3 days ago). Priced for week 5.
+  const deloadKg = Math.round(kg * 0.7 * 2) / 2
+  const withDeload = nov.map(w => (w.week_number === 4 ? { ...w, is_deload: true } : w)).concat(nov.some(w => w.week_number === 5) ? [] : [{ ...wk2, week_number: 5 }])
+  const start24 = new Date(getAppNow('p1').getTime() - 24 * 86_400_000).toISOString()
+  logRows = [...logOf(c.to.name, kg, top).filter(r => r.date === daysAgo(10)), ...logOf(c.to.name, deloadKg, top).filter(r => r.date === daysAgo(3))]
+  const wk5 = { ...wk2, week_number: 5, is_deload: false }
+  const afterDeload = await quiet(() => buildReplacementSlot(slotOf(nov, 2, c.day, c.i)!, c.to, who(true), wk5, false, false, undefined, holdNow(who(true), start24, withDeload)))
+  check('4h. R2: after a deload, a replacement from 28 weeks is held at what she lifted before it, not frozen at the deload\'s weight',
+    (afterDeload.suggested_load_kg ?? 0) > deloadKg && (afterDeload.suggested_load_kg ?? Infinity) <= kg, { lifted: kg, deloadKg, built: afterDeload.suggested_load_kg })
+
+  // R3: THE PASS OVER THE FINISHED WEEKS. A late week priced above the loading week before it is brought back to it, and
+  // the deload after it is at most 70% of the held number; not pregnant, nothing moves.
+  const w2kg = slotOf(nov, 2, c.day, c.i)?.suggested_load_kg ?? null
+  // Week 3 priced 10 kg above week 2, and the deload after it at week 2's full number (above 70% of it).
+  const bumped = nov.map(w => (w.week_number !== 3 && w.week_number !== 4 ? w : { ...w, days: w.days.map(d => (d.day !== c.day ? d : { ...d, exercises: d.exercises.map((e, j) => (j !== c.i || e.suggested_load_kg == null ? e : { ...e, suggested_load_kg: w.week_number === 3 ? e.suggested_load_kg + 10 : (w2kg ?? e.suggested_load_kg) })) })) }))
+  const passed = holdLatePregnancyWeeks(bumped, who(true), holdNow(who(true)))
+  const untouched = holdLatePregnancyWeeks(bumped, who(false), holdNow(who(false)))
+  check('4i. R3: the pass brings a late week back to the loading week before it (the case binds: it was 10 kg above)',
+    w2kg != null && (slotOf(bumped, 3, c.day, c.i)?.suggested_load_kg ?? 0) > w2kg && (slotOf(passed, 3, c.day, c.i)?.suggested_load_kg ?? Infinity) <= w2kg, { w2kg, bumped: slotOf(bumped, 3, c.day, c.i)?.suggested_load_kg, passed: slotOf(passed, 3, c.day, c.i)?.suggested_load_kg })
+  check('4j. R3: ...a deload is at most 70% of the held number, and not pregnant the pass changes nothing',
+    nov.find(w => w.week_number === 4)?.is_deload === true && (slotOf(passed, 4, c.day, c.i)?.suggested_load_kg ?? Infinity) <= (w2kg ?? 0) * DELOAD_LOAD_FRACTION + 1 && untouched === bumped, { w2kg, deload: slotOf(passed, 4, c.day, c.i)?.suggested_load_kg })
+
+  // R4: AN ADDITION HOLDS AS THE CARD DOES: from 28 weeks with a log, priced at what she lifted; not pregnant, her log moves it.
+  logRows = logOf(c.to.name, kg, top + 2)
+  const prog = { intensity: slotOf(nov, 2, c.day, c.i)?.intensity ?? '', sets: 3, reps: slotOf(nov, 2, c.day, c.i)?.reps ?? '8-10' }
+  const addLate = await quiet(() => priceAddedLift(c.to, who(true), prog, wk2, nov, holdNow(who(true))))
+  const addFree = await quiet(() => priceAddedLift(c.to, who(false), prog, wk2, nov, holdNow(who(false))))
+  check('4k. R4: an added lift from 28 weeks is priced at what she lifted (the case binds: not pregnant, it rises)',
+    addLate.starting_weight_kg === kg && (addFree.starting_weight_kg ?? 0) > kg, { lifted: kg, late: addLate.starting_weight_kg, free: addFree.starting_weight_kg })
   setSupabaseClient(null as never)
 }
 

@@ -1081,7 +1081,7 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
       if (candidates.length > 0) {
         const replacement = candidates[0].exercise
         const swapped = await swapExerciseInMesocycle({
-          mesocycle, profile, currentWeekNumber: 1, dayName, exIndex, newExercise: replacement, scope: 'today',
+          mesocycle, profile, currentWeekNumber: 1, dayName, exIndex, newExercise: replacement, scope: 'today', planCreatedAt: undefined,
         })
         const swappedEx = swapped.find(w => w.week_number === 1)!.days.find(d => d.day === dayName)!.exercises[exIndex]
         if (swappedEx.name !== replacement.name) {
@@ -1109,7 +1109,7 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
       const afterBan = await banExerciseFromMesocycle({
         mesocycle, profile, bannedName: anyExercise.name, exclusions: [anyExercise.name],
         // A plan generated here has never been trained on.
-        isProtected: null,
+        isProtected: null, planCreatedAt: undefined,
       })
       if (containsExerciseName(afterBan, anyExercise.name)) {
         failures.push({

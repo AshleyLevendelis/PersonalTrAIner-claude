@@ -3745,7 +3745,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     // confirm does the real work against the live plan.
     const trial = await swapExerciseInMesocycle({
       mesocycle, profile, currentWeekNumber: on.weekNumber,
-      dayName: day.day, exIndex, newExercise: newEntry, scope,
+      dayName: day.day, exIndex, newExercise: newEntry, scope, planCreatedAt: planCreatedAt ?? profile.created_at,
     })
     const impact = describeEditImpact(
       on.week, trial.find(w => w.week_number === on.weekNumber), day.day,
@@ -9843,7 +9843,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       const payload = row.payload as unknown as ExerciseSwapPayload
       const scope: SwapScope = editedScope === 'permanent' ? 'permanent' : payload.scope
       appliedScope = scope
-      const result = await executeExerciseSwap(profile, mesocycle, { ...payload, scope }, { profile: poolProfile, exclusions: exerciseExclusions, latestDate: editReachesUntil(scope, payload.weekNumber) })
+      const result = await executeExerciseSwap(profile, mesocycle, { ...payload, scope }, planCreatedAt ?? profile.created_at, { profile: poolProfile, exclusions: exerciseExclusions, latestDate: editReachesUntil(scope, payload.weekNumber) })
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
@@ -10651,7 +10651,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       // THE BUTTON SHE TAPPED IS THE SCOPE (29 Oct 2026): "Rest of block" applied today only, from the offer's own scope.
       const addPayload = { ...(row.payload as unknown as ExerciseAddPayload), ...(editedScope === 'permanent' || editedScope === 'today' ? { scope: editedScope as SwapScope } : {}) }
       appliedScope = addPayload.scope
-      const result = await executeExerciseAdd(poolProfile, mesocycle, addPayload, exerciseExclusions, editReachesUntil(addPayload.scope, addPayload.weekNumber))
+      const result = await executeExerciseAdd(poolProfile, mesocycle, addPayload, exerciseExclusions, editReachesUntil(addPayload.scope, addPayload.weekNumber), planCreatedAt ?? profile.created_at)
       receipt = sayReceipt(result.receipt, row.payload as unknown as ExerciseAddPayload)
       const ok = receipt.failed.length === 0
       title = ok ? RECEIPTS['propose_exercise_add'].done : RECEIPTS['propose_exercise_add'].failed

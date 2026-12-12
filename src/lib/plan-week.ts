@@ -110,3 +110,18 @@ export function liveWeekPlanOf(mesocycle: MesocycleWeek[] | null | undefined, li
 export function baseWeekLine(liveWeek: number): string {
   return `Week ${liveWeek} isn't in your saved plan, so today shows your starting week. Its reps don't step up week to week; starting a new plan fixes it.`
 }
+
+/**
+ * THE DATE A PLAN WEEK BEGINS (the lead's second review, R1, 12 Dec 2026): the plan's start plus whole weeks, as a local
+ * calendar date, the inverse of getActiveMesocycleWeek. Generation dates its weeks this way from the day it builds them;
+ * an edit made mid-plan must read the same dates, never "today plus the week's number" (at plan week 10 that read week 10
+ * as nine weeks from TODAY, so a woman 20 weeks pregnant was held as if 29). Null with no start to read.
+ */
+export function planWeekStartDate(planCreatedAt: string | null | undefined, weekNumber: number): string | null {
+  if (!planCreatedAt) return null
+  const start = new Date(planCreatedAt)
+  if (Number.isNaN(start.getTime())) return null
+  const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + Math.max(0, weekNumber - 1) * 7, 12, 0, 0)
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}

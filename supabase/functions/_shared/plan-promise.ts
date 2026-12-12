@@ -194,7 +194,7 @@ export const PLAN_SCHEME_NUDGE =
   "as his coach texting. Offer ONLY what the app can do, from PATTERNS THE APP SEES when it lists options for a lift " +
   "(each names its tool), otherwise: the weight goes up a step once every set reaches the top of its rep range; telling " +
   "you a lift felt easy moves its next session on (about 10% heavier to find the weight; one step, or more reps first " +
-  "where a step is a big jump, for a beginner, a lift on a sore joint or in pregnancy); a small drop in weight to rebuild the reps " +
+  "where a step is a big jump, for a beginner, a lift on a sore joint or in pregnancy; from 28 weeks pregnant it keeps the weight, as her weights hold); a small drop in weight to rebuild the reps " +
   "(propose_exercise_dose). Say it as one short offer he can say yes to. Never a rep cycle, wave, percentage scheme or " +
   "week-by-week rep plan, and never say what you will do next week. Plain text, no headers, no bold.)"
 

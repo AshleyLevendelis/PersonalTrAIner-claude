@@ -14,6 +14,7 @@
 //
 // Moved here from plan-update.ts (11 Dec 2026), which was its first user, so every rebuild shares one pass.
 // ---------------------------------------------------------------------------
+import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold'
 import type { Exercise, MesocycleWeek, StandInReason, UserProfile, WorkoutDay } from './types'
 import { dayLengthParts, isMovementPrepRow } from './session-duration'
 import { buildReplacementSlot, isMainLiftSlot, calibrates, getReplacementCandidates } from './mesocycle-edit'
@@ -195,6 +196,10 @@ export async function keepHisLifts(
   // A near-copy or machine version he chose is judged as itself (hardStopFor), so the table is loaded first.
   await ensureNearCopies()
   const planCalibrates = calibrates(plan)
+  // FROM 28 WEEKS PREGNANT THE WEIGHTS HOLD (late-pregnancy-hold.ts): weeks dated from the plan start, and the pass over
+  // the finished weeks at the end, as every road that writes a replacement does.
+  const baseProfile = opts.profileFor(opts.liveWeek)
+  const hold = latePregnancyHold(baseProfile, next, opts.planCreatedAt)
   const arrived: LiftNote[] = []
   const out: MesocycleWeek[] = []
   // EVERY HARD STOP, ONE CHECK (the lead's ruling, 11 Dec 2026): a lift carried into a week passes what generation
@@ -259,7 +264,7 @@ export async function keepHisLifts(
           }
           continue
         }
-        const built = await buildReplacementSlot(slot, entry, profile, w, main, planCalibrates)
+        const built = await buildReplacementSlot(slot, entry, profile, w, main, planCalibrates, undefined, hold)
         const replaced: Exercise = { ...built, ...(pick.swapped_for ? { swapped_for: pick.swapped_for } : {}), ...(pick.stands_in_for ? { stands_in_for: pick.stands_in_for } : {}) }
         w = { ...w, days: w.days.map(d => (d.day === day.day ? { ...d, exercises: d.exercises.map((e, j) => (j === i ? replaced : e)) } : d)) }
         // A WEIGHT THE PLAN HAD MOVED UP TO comes with the lift, converted to the new reps, never into a deload or past a
@@ -309,7 +314,7 @@ export async function keepHisLifts(
     back.push(...r.back)
     settledOut.push(r.week)
   }
-  return { weeks: settledOut, arrived: [...arrived, ...back] }
+  return { weeks: holdLatePregnancyWeeks(settledOut, baseProfile, hold), arrived: [...arrived, ...back] }
 }
 
 /** WHY A HARD STOP RULES A LIFT OUT FOR HIM, for a stand-in's provenance (K3): the same check hardStops makes. */
@@ -336,6 +341,7 @@ export async function bringBackStandIns(
   // A near-copy or machine version he chose is judged as itself (hardStopFor), so the table is loaded first.
   await ensureNearCopies()
   const allowed = hardStops(weeks, opts)
+  const hold = latePregnancyHold(profile, [...weeks], opts.planCreatedAt)
   const back: LiftNote[] = []
   let w = week
   for (const day of week.days) {
@@ -350,7 +356,7 @@ export async function bringBackStandIns(
       const { stands_in_for: _gone, ...rest } = slot
       // His lift is already on the day (another slot brought it back): this one stands in for nothing now.
       if (exercises.some(e => lower(e.name) === lower(his))) { exercises = exercises.map((e, j) => (j === i ? rest as Exercise : e)); continue }
-      const built = await buildReplacementSlot(rest as Exercise, entry, profile, w, isMainLiftSlot(slot), planCalibrates)
+      const built = await buildReplacementSlot(rest as Exercise, entry, profile, w, isMainLiftSlot(slot), planCalibrates, undefined, hold)
       exercises = exercises.map((e, j) => (j === i ? built : e))
       back.push({ week: week.week_number, day: day.day, name: his, replaces: slot.name, back: true })
     }
@@ -406,7 +412,7 @@ export async function stopsOnKeptDays(
       const pick = getReplacementCandidates(slot.name, profile, opts.exclusions, undefined, patterns)
         .find(c => allowed(profile, week.week_number, c.exercise.name) && !exercises.some(e => lower(e.name) === lower(c.exercise.name)))
       if (!pick) { exercises = exercises.filter((_, j) => j !== i); i--; continue }
-      const built = await buildReplacementSlot(slot, pick.exercise, profile, w, isMainLiftSlot(slot), planCalibrates)
+      const built = await buildReplacementSlot(slot, pick.exercise, profile, w, isMainLiftSlot(slot), planCalibrates, undefined, latePregnancyHold(profile, [...weeks], opts.planCreatedAt))
       const standIn: Exercise = { ...built, stands_in_for: { name: slot.stands_in_for?.name ?? slot.name, reason: reason(profile, week.week_number, slot.name) } }
       exercises = exercises.map((e, j) => (j === i ? standIn : e))
     }
@@ -535,5 +541,5 @@ export async function bringBackOnPlan(
     back.push(...r.back)
     out.push(r.back.length > 0 ? r.week : week)
   }
-  return { mesocycle: out, back }
+  return { mesocycle: back.length > 0 ? holdLatePregnancyWeeks(out, profileAfter, latePregnancyHold(profileAfter, out, context.calendar.planCreatedAt)) : out, back }
 }

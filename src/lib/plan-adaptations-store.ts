@@ -11,6 +11,7 @@
 // checkAndRevertExpiredAdaptations once per mesocycle load (App.tsx).
 // ---------------------------------------------------------------------------
 
+import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold'
 import { supabase } from './supabase'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { planDayDate } from './plan-guard'
@@ -201,6 +202,8 @@ async function revertAdaptation(profileId: string, row: PlanAdaptationRow, statu
     (weekNumber, name) => stops(weekProfile(weekNumber), weekNumber, name),
   )
   const planCalibrates = calibrates(reverted.mesocycle)
+  // From 28 weeks pregnant the weights hold (late-pregnancy-hold.ts): weeks dated from the plan start, the pass at the end.
+  const hold = latePregnancyHold(live.profile, reverted.mesocycle, live.planCreatedAt)
   let priced = reverted.mesocycle
   const settle = new Map<number, Set<string>>()
   for (const r of reverted.restored) {
@@ -211,7 +214,7 @@ async function revertAdaptation(profileId: string, row: PlanAdaptationRow, statu
     if (!week || !day || i < 0 || !entry) continue
     const slot = day.exercises[i]
     const { stands_in_for: _none, ...plain } = slot
-    const built = await buildReplacementSlot(plain as typeof slot, entry, weekProfile(r.weekNumber), week, isMainLiftSlot(slot), planCalibrates)
+    const built = await buildReplacementSlot(plain as typeof slot, entry, weekProfile(r.weekNumber), week, isMainLiftSlot(slot), planCalibrates, undefined, hold)
     priced = priced.map(w => (w.week_number !== r.weekNumber ? w : { ...w, days: w.days.map(d => (d.day !== r.dayName ? d : { ...d, exercises: d.exercises.map((e, j) => (j === i ? built : e)) })) }))
     // A day put back exactly keeps its own order and warm-up; any other day goes through the tail every edit runs.
     if (reverted.exact.some(x => x.weekNumber === r.weekNumber && x.dayName === r.dayName)) continue
@@ -236,7 +239,9 @@ async function revertAdaptation(profileId: string, row: PlanAdaptationRow, statu
     if (r.back.length > 0) changedWeeks.add(w.week_number)
     weeks.push(r.week)
   }
-  const outcome = { ...reverted, mesocycle: weeks, changedWeeks: [...changedWeeks] }
+  const heldWeeks = holdLatePregnancyWeeks(weeks, live.profile, hold)
+  heldWeeks.forEach((w, i) => { if (w !== weeks[i]) changedWeeks.add(w.week_number) })
+  const outcome = { ...reverted, mesocycle: heldWeeks, changedWeeks: [...changedWeeks] }
   try {
     await Promise.all(
       outcome.mesocycle

@@ -58,7 +58,7 @@ export function cardExercisesOf(day: WorkoutDay | null | undefined): CardExercis
 export type PatternAhead =
   // THE ONE BEST OPTION TRAVELS WITH THE FINDING (Builder E15, progression-options.ts): the reach-out says both, never
   // "there's a fix, want it?". `repsTop` and `lighter` are the numbers its sentence names.
-  | { kind: 'stuck_lift'; lift: string; weight: string; sessions: number; option?: OptionKey; repsTop?: number; lighter?: string; easy?: 'step' | 'reps_first' }
+  | { kind: 'stuck_lift'; lift: string; weight: string; sessions: number; option?: OptionKey; repsTop?: number; lighter?: string; easy?: 'step' | 'reps_first' | 'hold' }
   | { kind: 'too_hard'; times: number }
   | { kind: 'low_protein'; days: number }
 
@@ -127,7 +127,7 @@ export function patternAheadOf(input: {
     if (r && option) {
       return { kind: 'stuck_lift', lift: r.lift, weight: `${r.weightKg}kg`, sessions: r.sessions, option,
         ...(r.repsTop != null ? { repsTop: r.repsTop } : {}), ...(r.lighterKg != null ? { lighter: `${r.lighterKg}kg` } : {}),
-        ...(r.easyMove === 'step' || r.easyMove === 'reps_first' ? { easy: r.easyMove } : {}) }
+        ...(r.easyMove === 'step' || r.easyMove === 'reps_first' || r.easyMove === 'hold' ? { easy: r.easyMove } : {}) }
     }
   } else {
     const s = input.stuck[0]

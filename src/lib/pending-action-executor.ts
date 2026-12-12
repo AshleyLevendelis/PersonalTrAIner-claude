@@ -100,6 +100,8 @@ export async function executeExerciseSwap(
   profile: UserProfile,
   mesocycle: MesocycleWeek[],
   payload: ExerciseSwapPayload,
+  /** The plan's start as every screen reads it: the late-pregnancy hold dates its weeks from it. */
+  planCreatedAt: string | null | undefined,
   /** The hard stops, checked again at confirm (advise-then-allow fix 17): the profile carrying his injuries and any
    *  ease-off, and his never-again list. The card checked them; they may have changed while it sat. */
   stops?: { profile: UserProfile; exclusions: string[]; latestDate: string },
@@ -125,6 +127,7 @@ export async function executeExerciseSwap(
   const updatedMesocycle = await swapExerciseInMesocycle({
     mesocycle,
     profile,
+    planCreatedAt,
     currentWeekNumber: payload.weekNumber,
     dayName: payload.dayName,
     exIndex: payload.exIndex,
@@ -298,6 +301,8 @@ export async function executeExerciseAdd(
   /** The last day the addition reaches, for the from-28-weeks rules. REQUIRED (the lead's review, 28 Nov 2026): a
    *  default of today let the rules be judged too early, and a far-future default fired them at 12 weeks. */
   latestDate: string,
+  /** The plan's start as every screen reads it: the late-pregnancy hold dates the added-to week from it (the lead's R4). */
+  planCreatedAt: string | null | undefined,
 ): Promise<SessionEditExecResult> {
   const preImage = mesocycle
   const fail = (error: string): SessionEditExecResult =>
@@ -334,7 +339,8 @@ export async function executeExerciseAdd(
 
   // Priced as the screen prices it, by the one function both call (docs/plans/added-lift-price.md).
   const { priceAddedLift } = await import('./mesocycle-edit')
-  const load = await priceAddedLift(entry, profile, programming, week, mesocycle)
+  const { latePregnancyHold } = await import('./late-pregnancy-hold')
+  const load = await priceAddedLift(entry, profile, programming, week, mesocycle, latePregnancyHold(profile, mesocycle, planCreatedAt))
 
   const result = addExerciseToSession({
     mesocycle, profile,
@@ -421,7 +427,7 @@ export async function executeExerciseBan(
   // Sessions already trained keep it (M35): the same guard the screen's ban loads.
   const { loadPlanEditContext } = await import('./plan-edit-context')
   const isProtected = (await loadPlanEditContext(profile, mesocycle, planCreatedAt ?? profile.created_at)).banGuard(name)
-  const next = await banExerciseFromMesocycle({ mesocycle, profile, bannedName: name, exclusions: updated, isProtected })
+  const next = await banExerciseFromMesocycle({ mesocycle, profile, bannedName: name, exclusions: updated, isProtected, planCreatedAt: planCreatedAt ?? profile.created_at })
 
   try {
     await saveMesocycle(profile.id, next, planCreatedAt ?? profile.created_at)

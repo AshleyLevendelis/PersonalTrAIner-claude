@@ -102,26 +102,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
   const slotOn = (name: string, date: string) => planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
   const lifter = lifterContextOf(profile)
   const ctxFor = cardCtxReader({ today, liveWeekPlan, mesocycle, planCreatedAt, profile })
-  // THE LAST LOADING SESSION BEFORE A DELOAD (L1), reading past deload and testing weeks.
-  const lastLoadingBefore = async (ex: Exercise, beforeDate: string): Promise<PlanWeekContext['beforeDeload'] | undefined> => {
-    const id = ex.id ?? getExerciseId(ex.name)
-    let date = beforeDate
-    for (let i = 0; i < 6; i++) {
-      const rows = (await planLast(ex, id, date)).filter(r => !r.is_warmup && (r.drop_index ?? 0) === 0 && Number(r.weight_kg) > 0)
-      const d = rows[0]?.date
-      if (!d) return undefined
-      const then = slotOn(ex.name, d)
-      const week = then?.week != null ? mesocycle?.find(w => w.week_number === then.week) : undefined
-      if (week?.is_deload || week?.isCalibrationWeek) { date = d; continue }
-      const slot = then?.days.flatMap(x => x.exercises).find(e => e.name === ex.name)
-      const range = (slot ? repRange(slot.reps) : null) ?? repRange(ex.reps)
-      if (!range) return undefined
-      const sets = [...rows].sort((a, b) => a.set_number - b.set_number).slice(0, slot?.sets ?? rows.length)
-      return { sets: sets.map(r => ({ kg: Number(r.weight_kg), reps: Number(r.reps_completed) })), low: range[0], high: range[1], effort: sessionEffort(rows), printedThenKg: slot?.suggested_load_kg ?? undefined,
-        ...(slot?.sets != null ? { prescribedSets: slot.sets } : {}) }
-    }
-    return undefined
-  }
+  const lastLoadingBefore = lastLoadingBeforeReader({ profileId, today, liveWeekPlan, mesocycle, planCreatedAt }, reads)
   const planLast = (ex: Exercise, id: string, before: string) =>
     planSessionSets(b => reads.lastSessionSets(profileId, id, b).catch(() => []), before, offPlanFor(ex.name), parseRepsLow(ex.reps))
   // A LIFT'S FIRST SESSION IS A FIND-YOUR-WEIGHT SESSION (the lead, 4 Dec 2026, the simulator's F8: "says advanced, is
@@ -311,6 +292,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       // `continue` before it, so a 28-week lifter who deloaded at 65 and then missed ten days was eased from 65 and held
       // at 65 for the rest of the pregnancy. With no printed number the deload's own weight is the safe side.
       if (afterDeload) holdAnchors[name] = deloadHoldAnchorKg(load.lastWeightKg, beforeDeload, printed ?? load.lastWeightKg, getExerciseEntry(name))
+      // (liftedHoldAnchorKg below is this same reading for a lift priced OFF the card: a swap, ban, rebuild or addition.)
       const lay = liftLayoff(layoff, load.lastDate ?? null, today)
       if (lay.band !== 'none' && !currentWeek?.is_deload) {
         const say = (from: number, to: number) => lay.perLift ? staleLiftNote(lay.daysAway, from, to, false) : layoffLiftNote(lay, from, to, false)
@@ -367,6 +349,59 @@ export function holdForLatePregnancy(
       notes[name] = { note: anchors[name] != null ? pregnancyHoldAfterDeloadNote(last) : PREGNANCY_HOLD_NOTE, didProgress: false }
     }
   }
+}
+
+type LoadingReaderCtx = Pick<CardWeightsInput, 'profileId' | 'today' | 'liveWeekPlan' | 'mesocycle' | 'planCreatedAt'>
+
+/** THE LAST LOADING SESSION BEFORE A DELOAD (L1), reading past deload and testing weeks. One reader for the card and
+ * for a lift priced off the card (liftedHoldAnchorKg). */
+function lastLoadingBeforeReader(ctx: LoadingReaderCtx, reads: CardWeightsReads) {
+  const { profileId, today, liveWeekPlan, mesocycle, planCreatedAt } = ctx
+  const offPlanFor = offPlanReader({ today, liveWeekPlan, mesocycle, planCreatedAt })
+  const slotOn = (_name: string, date: string) => planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
+  const planLast = (ex: Exercise, id: string, before: string) =>
+    planSessionSets(b => reads.lastSessionSets(profileId as string, id, b).catch(() => []), before, offPlanFor(ex.name), parseRepsLow(ex.reps))
+  return async (ex: Exercise, beforeDate: string): Promise<PlanWeekContext['beforeDeload'] | undefined> => {
+    const id = ex.id ?? getExerciseId(ex.name)
+    let date = beforeDate
+    for (let i = 0; i < 6; i++) {
+      const rows = (await planLast(ex, id, date)).filter(r => !r.is_warmup && (r.drop_index ?? 0) === 0 && Number(r.weight_kg) > 0)
+      const d = rows[0]?.date
+      if (!d) return undefined
+      const then = slotOn(ex.name, d)
+      const week = then?.week != null ? mesocycle?.find(w => w.week_number === then.week) : undefined
+      if (week?.is_deload || week?.isCalibrationWeek) { date = d; continue }
+      const slot = then?.days.flatMap(x => x.exercises).find(e => e.name === ex.name)
+      const range = (slot ? repRange(slot.reps) : null) ?? repRange(ex.reps)
+      if (!range) return undefined
+      const sets = [...rows].sort((a, b) => a.set_number - b.set_number).slice(0, slot?.sets ?? rows.length)
+      return { sets: sets.map(r => ({ kg: Number(r.weight_kg), reps: Number(r.reps_completed) })), low: range[0], high: range[1], effort: sessionEffort(rows), printedThenKg: slot?.suggested_load_kg ?? undefined,
+        ...(slot?.sets != null ? { prescribedSets: slot.sets } : {}) }
+    }
+    return undefined
+  }
+}
+
+/**
+ * WHAT SHE HAS LIFTED, FOR A LIFT PRICED OFF THE CARD (the lead's second review, R2, 12 Dec 2026). From 28 weeks a swap,
+ * ban, rebuild or addition holds a logged lift at what she LIFTED, the card's hold: her last session's weight, unless
+ * that session was in a deload week, when it is the card's own deload anchor (deloadHoldAnchorKg off the last loading
+ * session before it), never the deload's lighter weight. `afterDeload` says which: a progression read off a deload
+ * session is itself a deload number, so the anchor then IS the price (the card resumes from the block, held). The same two readers the card uses, so the two cannot differ.
+ */
+export async function liftedHoldAnchorKg(
+  ctx: LoadingReaderCtx,
+  ex: Exercise,
+  last: { kg: number; date: string | null | undefined },
+  printedNowKg: number | undefined,
+  reads: CardWeightsReads = REAL_READS,
+): Promise<{ kg: number; afterDeload: boolean }> {
+  if (!last.date || !ctx.profileId) return { kg: last.kg, afterDeload: false }
+  const then = planDaysForDate(last.date, ctx.today, ctx.liveWeekPlan, ctx.mesocycle ?? undefined, ctx.planCreatedAt ?? undefined)
+  const thenWeek = then?.week != null ? ctx.mesocycle?.find(w => w.week_number === then.week) : undefined
+  if (!thenWeek?.is_deload) return { kg: last.kg, afterDeload: false }
+  const before = await lastLoadingBeforeReader(ctx, reads)(ex, last.date).catch(() => undefined)
+  return { kg: deloadHoldAnchorKg(last.kg, before, printedNowKg ?? last.kg, getExerciseEntry(ex.name)), afterDeload: true }
 }
 
 /**

@@ -33,11 +33,13 @@ export async function swapOnScreen(input: {
   exIndex: number
   newExercise: ExerciseEntry
   scope: SwapScope
+  /** The plan's start as every screen reads it: the late-pregnancy hold dates its weeks from it. */
+  planCreatedAt: string | null | undefined
   show: (mesocycle: MesocycleWeek[]) => void
 }): Promise<string | null> {
-  const { profile, mesocycle, weekNumber, dayName, exIndex, newExercise, scope, show } = input
+  const { profile, mesocycle, weekNumber, dayName, exIndex, newExercise, scope, planCreatedAt, show } = input
   const updated = await swapExerciseInMesocycle({
-    mesocycle, profile, currentWeekNumber: weekNumber, dayName, exIndex, newExercise, scope,
+    mesocycle, profile, currentWeekNumber: weekNumber, dayName, exIndex, newExercise, scope, planCreatedAt,
   })
   if (updated === mesocycle) return SWAP_CHANGED_NOTHING
   show(updated)

@@ -1,3 +1,4 @@
+import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold'
 import { isExternallyLoaded } from './load-prescription'
 import { getExerciseEntry, dayLiftPatterns } from './exercise-db'
 import type { MesocycleWeek, Exercise, UserProfile } from './types'
@@ -145,7 +146,7 @@ export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Pr
 
     // isMainLiftReset false, always: a main lift never reaches this branch, so
     // passing true here could only ever mis-price an accessory as a new lift.
-    next.push(await buildReplacementSlot(slot, pick.exercise, profile, week, false, calibrates(mesocycle)))
+    next.push(await buildReplacementSlot(slot, pick.exercise, profile, week, false, calibrates(mesocycle), undefined, latePregnancyHold(profile, mesocycle, undefined, weekNumber)))
     // The incoming name is claimed, and the outgoing one stays claimed too —
     // a later slot must not re-introduce the exercise this rebuild just took
     // out, which would read as the app changing nothing.
@@ -164,7 +165,7 @@ export async function rebuildDayAroundMainLift(params: RebuildSessionParams): Pr
   const settled = settleWeek({ ...week, days }, dayName, profile).week
 
   return {
-    mesocycle: mesocycle.map(w => (w.week_number === weekNumber ? settled : w)),
+    mesocycle: holdLatePregnancyWeeks(mesocycle.map(w => (w.week_number === weekNumber ? settled : w)), profile, latePregnancyHold(profile, mesocycle, undefined, weekNumber)),
     changed: true,
     replaced,
     kept,

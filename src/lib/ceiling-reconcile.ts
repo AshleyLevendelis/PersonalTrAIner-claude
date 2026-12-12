@@ -125,7 +125,7 @@ export async function reconcileToStatedCeilings(
   const kept = await keepAfterRebuild(mesocycle, fresh, { liveWeek: weekNumbers[0], exclusions, profileFor: profileForWeeks(profile, context, fresh, context.calendar.planCreatedAt, context.calendar.today), planCreatedAt: context.calendar.planCreatedAt, loadCarries: false })
   // A ROW THE ROAD KEPT AS IT WAS (a session he moved, still owed, or one he placed himself) is re-priced too, through
   // prescribeLoad (buildReplacementSlot, where every clamp lives), so nothing it can change is left over the limit.
-  const rebuilt = await repriceOverCeiling(kept, profile, currentWeek, mayChange)
+  const rebuilt = await repriceOverCeiling(kept, profile, currentWeek, mayChange, context.calendar.planCreatedAt)
 
   // NO LOOP, AND A TRUE MESSAGE (#8): every row it counted is one it may change, and the re-price above brings each one
   // under (measured: 179 of 179 at a 1 kg limit), so a second open finds nothing and the message counts what it did.
@@ -151,11 +151,15 @@ async function repriceOverCeiling(
   profile: UserProfile,
   fromWeek: number,
   mayChange: (weekNumber: number, dayName: string) => boolean,
+  planCreatedAt: string | null | undefined,
 ): Promise<MesocycleWeek[]> {
   const over = findCeilingViolations(weeks, profile, fromWeek, mayChange)
   if (over.length === 0) return weeks
   const { buildReplacementSlot, isMainLiftSlot, calibrates } = await import('./mesocycle-edit')
+  const { latePregnancyHold, holdLatePregnancyWeeks } = await import('./late-pregnancy-hold')
   const planCalibrates = calibrates(weeks)
+  // From 28 weeks pregnant the weights hold: weeks dated from the plan start, the pass at the end (late-pregnancy-hold.ts).
+  const hold = latePregnancyHold(profile, weeks, planCreatedAt)
   const out: MesocycleWeek[] = []
   for (const week of weeks) {
     if (!over.some(v => v.weekNumber === week.week_number)) { out.push(week); continue }
@@ -168,12 +172,12 @@ async function repriceOverCeiling(
         const ceiling = entry ? statedCeilingKg(entry, profile) : null
         exercises.push(entry && ceiling != null && ex.suggested_load_kg != null && ex.suggested_load_kg > ceiling
           // The same lift, re-priced: what it stands in for and what he swapped it for stay with it.
-          ? { ...(await buildReplacementSlot(ex, entry, profile, week, isMainLiftSlot(ex), planCalibrates)), ...(ex.stands_in_for ? { stands_in_for: ex.stands_in_for } : {}), ...(ex.swapped_for ? { swapped_for: ex.swapped_for } : {}) }
+          ? { ...(await buildReplacementSlot(ex, entry, profile, week, isMainLiftSlot(ex), planCalibrates, undefined, hold)), ...(ex.stands_in_for ? { stands_in_for: ex.stands_in_for } : {}), ...(ex.swapped_for ? { swapped_for: ex.swapped_for } : {}) }
           : ex)
       }
       days.push({ ...day, exercises })
     }
     out.push({ ...week, days })
   }
-  return out
+  return holdLatePregnancyWeeks(out, profile, hold)
 }

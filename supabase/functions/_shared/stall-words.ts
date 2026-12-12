@@ -26,9 +26,10 @@ export type OptionKey = 'tell_effort' | 'add_a_rep' | 'step_down' | 'swap'
  * lifter who may catch up; for a beginner, a sore joint, pregnancy or a level not known it is one step, and where one
  * step is a big jump at this weight, reps first (progression-engine.ts tooEasyMove). Absent: the 10% search.
  */
-export type EasyMove = 'search' | 'step' | 'reps_first'
+export type EasyMove = 'search' | 'step' | 'reps_first' | 'hold'
 function easyThen(move: EasyMove | null | undefined, its: boolean): string {
   const s = its ? 'its next session' : 'the next session'
+  if (move === 'hold') return `${s} stays at this weight, since from 28 weeks your weights hold`
   if (move === 'step') return `${s} goes up one step`
   if (move === 'reps_first') return `${s} adds reps first, since one step is a big jump at this weight`
   return `${s} starts about 10% heavier${its ? '' : ' to find your real weight'}`
