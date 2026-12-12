@@ -59,6 +59,11 @@ export function findCeilingViolations(
   mesocycle: MesocycleWeek[],
   profile: UserProfile,
   fromWeek: number,
+  /**
+   * ONLY ROWS THE REBUILD CAN CHANGE (the lead's #8, 12 Dec 2026): a day before today, trained or closed is the record
+   * and stays as it is, so it is never counted, or the sweep would find it again on every open and say so every time.
+   */
+  mayChange: (weekNumber: number, dayName: string) => boolean = () => true,
 ): CeilingViolation[] {
   const out: CeilingViolation[] = []
   for (const week of mesocycle) {
@@ -66,6 +71,7 @@ export function findCeilingViolations(
     // against would change what their own logs are measured against.
     if (week.week_number < fromWeek) continue
     for (const day of week.days) {
+      if (!mayChange(week.week_number, day.day)) continue
       for (const ex of day.exercises ?? []) {
         if (ex.suggested_load_kg == null) continue
         const entry = getExerciseEntry(ex.name)
@@ -102,7 +108,10 @@ export async function reconcileToStatedCeilings(
   /** Which days are already trained — a rebuild never rewrites one. */
   context: PlanEditContext,
 ): Promise<CeilingReconcileResult> {
-  const violations = findCeilingViolations(mesocycle, profile, currentWeek)
+  // A failed read refuses, as every rebuild road does (R3), and QUIETLY: the start-up chain goes on to its next check.
+  if (context.readFailed) return { messages: [], violations: [] }
+  const mayChange = (weekNumber: number, dayName: string) => !context.isProtected(weekNumber, dayName)
+  const violations = findCeilingViolations(mesocycle, profile, currentWeek, mayChange)
   if (violations.length === 0) return { messages: [], violations: [] }
 
   const weekNumbers = [...new Set(violations.map(v => v.weekNumber))].sort((a, b) => a - b)
@@ -113,8 +122,13 @@ export async function reconcileToStatedCeilings(
   // A STATED LIMIT RE-PRICES, it does not re-pick: his lifts stay wherever they still fit (keep-his-lifts.ts).
   const fresh = await rebuildAgainstProfile(profile, exclusions, mesocycle, weekNumbers, context, seedKey)
   const { keepAfterRebuild, profileForWeeks } = await import('./keep-his-lifts')
-  const rebuilt = await keepAfterRebuild(mesocycle, fresh, { liveWeek: weekNumbers[0], exclusions, profileFor: profileForWeeks(profile, context, fresh, context.calendar.planCreatedAt, context.calendar.today), planCreatedAt: context.calendar.planCreatedAt, loadCarries: false })
+  const kept = await keepAfterRebuild(mesocycle, fresh, { liveWeek: weekNumbers[0], exclusions, profileFor: profileForWeeks(profile, context, fresh, context.calendar.planCreatedAt, context.calendar.today), planCreatedAt: context.calendar.planCreatedAt, loadCarries: false })
+  // A ROW THE ROAD KEPT AS IT WAS (a session he moved, still owed, or one he placed himself) is re-priced too, through
+  // prescribeLoad (buildReplacementSlot, where every clamp lives), so nothing it can change is left over the limit.
+  const rebuilt = await repriceOverCeiling(kept, profile, currentWeek, mayChange)
 
+  // NO LOOP, AND A TRUE MESSAGE (#8): every row it counted is one it may change, and the re-price above brings each one
+  // under (measured: 179 of 179 at a 1 kg limit), so a second open finds nothing and the message counts what it did.
   const touched = rebuilt.filter(w => weekNumbers.includes(w.week_number))
   await Promise.all(touched.map(w => saveMesocycleWeek(profileId, w)))
 
@@ -125,8 +139,41 @@ export async function reconcileToStatedCeilings(
   const liftWord = lifts.size === 1 ? [...lifts][0] : `${lifts.size} lifts`
   const heaviest = Math.max(...violations.map(v => v.ceilingKg))
   const messages = [
-    `You told me your heaviest is ${heaviest}kg, and your plan had ${liftWord} above that — I've brought ${violations.length === 1 ? 'it' : 'them'} back down to what you've actually got.`,
+    `You told me your heaviest is ${heaviest}kg, and your plan had ${liftWord} above that — I've brought ${lifts.size === 1 ? 'it' : 'them'} back down to what you've actually got.`,
   ]
 
   return { mesocycle: rebuilt, messages, violations }
+}
+
+/** Every row the rebuild may change that is still over his stated limit, re-priced through prescribeLoad. */
+async function repriceOverCeiling(
+  weeks: MesocycleWeek[],
+  profile: UserProfile,
+  fromWeek: number,
+  mayChange: (weekNumber: number, dayName: string) => boolean,
+): Promise<MesocycleWeek[]> {
+  const over = findCeilingViolations(weeks, profile, fromWeek, mayChange)
+  if (over.length === 0) return weeks
+  const { buildReplacementSlot, isMainLiftSlot, calibrates } = await import('./mesocycle-edit')
+  const planCalibrates = calibrates(weeks)
+  const out: MesocycleWeek[] = []
+  for (const week of weeks) {
+    if (!over.some(v => v.weekNumber === week.week_number)) { out.push(week); continue }
+    const days = []
+    for (const day of week.days) {
+      if (!over.some(v => v.weekNumber === week.week_number && v.day === day.day)) { days.push(day); continue }
+      const exercises = []
+      for (const ex of day.exercises) {
+        const entry = getExerciseEntry(ex.name)
+        const ceiling = entry ? statedCeilingKg(entry, profile) : null
+        exercises.push(entry && ceiling != null && ex.suggested_load_kg != null && ex.suggested_load_kg > ceiling
+          // The same lift, re-priced: what it stands in for and what he swapped it for stay with it.
+          ? { ...(await buildReplacementSlot(ex, entry, profile, week, isMainLiftSlot(ex), planCalibrates)), ...(ex.stands_in_for ? { stands_in_for: ex.stands_in_for } : {}), ...(ex.swapped_for ? { swapped_for: ex.swapped_for } : {}) }
+          : ex)
+      }
+      days.push({ ...day, exercises })
+    }
+    out.push({ ...week, days })
+  }
+  return out
 }

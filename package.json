@@ -832,6 +832,7 @@
     "test:hard-stops": "tsx scripts/test-hard-stops.ts",
     "test:load-rule-plates": "tsx scripts/test-load-rule-plates.ts",
     "test:ease-off-ending": "tsx scripts/test-ease-off-ending.ts",
+    "test:ceiling-reconcile": "tsx scripts/test-ceiling-reconcile.ts",
     "verify:due-date-rebuild": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/due-date-rebuild.mjs",
     "verify:plan-pause": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/plan-pause.mjs",
     "verify:pregnancy-audit": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/pregnancy-audit.mjs",
