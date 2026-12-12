@@ -13,11 +13,11 @@
 // ---------------------------------------------------------------------------
 
 import { supabase } from './supabase'
-import { getSessionMovesInRange } from './daily-tracking'
+import { getSessionMovesInRangeChecked } from './daily-tracking'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { getLocalSetsForDate } from './set-log-store'
 import { getActiveSessionRecord } from './active-session-store'
-import { getActiveAdaptations, type PlanAdaptationRow } from './plan-adaptations-store'
+import { getActiveAdaptationsChecked, type PlanAdaptationRow } from './plan-adaptations-store'
 import { buildDayGuard, buildBanGuard, type DayGuard } from './plan-guard'
 import { addDays, type SessionMove } from './session-move'
 import { effectiveConstraints, isAdaptationActive } from './effective-constraints'
@@ -44,6 +44,11 @@ export interface LoadedPlanEditContext extends PlanEditContext {
    * exercise with even one logged set stay as they are, the record (plan-guard rule 1).
    */
   banGuard: (exerciseName: string) => DayGuard
+  /**
+   * A read this context rests on FAILED (sessions, logged sets, moves or running changes). Every existing caller acts
+   * as before (the guard already protects more on a failed read); the plan update refuses to plan or write on it.
+   */
+  readFailed: boolean
 }
 
 export async function loadPlanEditContext(
@@ -60,6 +65,7 @@ export async function loadPlanEditContext(
   /** Exercises with a set logged today, lower-cased. Null when it could not be read: then nothing is opened. */
   let loggedTodayNames: Set<string> | null = new Set<string>()
   let runningToday = false
+  let readFailed = false
 
   if (profile.id) {
     // What this phone already knows about today counts before the server
@@ -82,12 +88,13 @@ export async function loadPlanEditContext(
           .select('id, date, marked_missed, deliberate_rest, swapped_for_activity')
           .eq('profile_id', profile.id)
           .gte('date', today),
-        getSessionMovesInRange(profile.id, since < today ? since : today, horizon),
-        getActiveAdaptations(profile.id),
+        getSessionMovesInRangeChecked(profile.id, since < today ? since : today, horizon),
+        getActiveAdaptationsChecked(profile.id),
       ])
       if (sessions.error) throw sessions.error
-      moves = movesRead
-      adaptations = active
+      moves = movesRead.moves
+      adaptations = active.rows
+      if (movesRead.failed || active.failed) readFailed = true
       const rows = (sessions.data ?? []) as SessionFlags[]
       for (const s of rows) {
         if (s.marked_missed || s.deliberate_rest || s.swapped_for_activity) closed.add(s.date)
@@ -107,6 +114,7 @@ export async function loadPlanEditContext(
       console.error('Could not check what has been trained today, so today is being treated as trained:', err)
       closed.add(today)
       loggedTodayNames = null
+      readFailed = true
     }
   }
 
@@ -125,5 +133,6 @@ export async function loadPlanEditContext(
     calendar,
     constrainedUntil: injuryEnds.length > 0 ? injuryEnds[injuryEnds.length - 1] : null,
     adaptations: live,
+    readFailed,
   }
 }

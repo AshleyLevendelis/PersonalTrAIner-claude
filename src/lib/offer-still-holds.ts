@@ -19,6 +19,7 @@
 //
 // Pure apart from the two reads the day check needs, so a gate can ask it with a fake database.
 // ---------------------------------------------------------------------------
+import { planIsOlder } from './plan-version'
 import type { MesocycleWeek, WorkoutDay } from './types'
 import { addDays, resolveMoveTarget, sessionForDate } from './session-move'
 import { dayHasSession } from './day-verbs'
@@ -165,6 +166,13 @@ export async function offerStillHolds(kind: string, payload: Record<string, unkn
       const replaces = payload.replaces as { date?: unknown } | undefined
       return replaces && typeof replaces.date === 'string' ? offerStillHolds('propose_session_activity_swap', { date: replaces.date }, ctx) : true
     }
+    // AN UPDATE TO THE LATEST VERSION (plan-update.ts, the lead's review R6): only on the day it was worked out, and only
+    // while the plan is still older (another update, a restart or a new plan since makes the card stale).
+    case 'propose_plan_update':
+      return payload.fromDate === ctx.today && planIsOlder(ctx.mesocycle, {
+        liveWeek: Number(payload.fromWeek), today: ctx.today,
+        planCreatedAt: typeof payload.planCreatedAt === 'string' ? payload.planCreatedAt : undefined,
+      })
     // A SESSION BORROWED ONTO TODAY (28 Nov 2026): only while it is still that day and nothing was borrowed since.
     case 'propose_train_today':
       return payload.date === ctx.today && !readBorrowedDay(ctx.profileId, String(payload.date))

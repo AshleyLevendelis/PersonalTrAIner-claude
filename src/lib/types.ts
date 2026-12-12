@@ -347,6 +347,9 @@ export type ExerciseTier = 'tier_0_primer' | 'tier_1_primary' | 'tier_2_secondar
 export type FatigueCost = 'low' | 'moderate' | 'high'
 export type MesocycleMovementPattern = 'push' | 'pull' | 'hinge' | 'squat' | 'carry' | 'rotation' | 'isolation'
 
+/** Why a stand-in took his lift's place (Exercise.stands_in_for). */
+export type StandInReason = 'pregnancy' | 'injury' | 'kit' | 'ban'
+
 export interface Exercise {
   id?: string
   name: string
@@ -459,6 +462,13 @@ export interface Exercise {
    * the lift she had swapped out). Only a swap writes it; generation never does.
    */
   swapped_for?: string
+  /**
+   * A STAND-IN'S PROVENANCE (the lead's ruling K3, 11 Dec 2026): this lift took the place of HIS lift `name` because a hard
+   * stop ruled that one out (`reason`: her pregnancy weeks, an injury or ease-off, his kit, his never-again list). On
+   * every road, once `name` passes the same check again, it comes back and this goes (keep-his-lifts.ts
+   * bringBackStandIns). Written by the keep pass and the kept-day stops; generation never writes it.
+   */
+  stands_in_for?: { name: string; reason: StandInReason }
   /**
    * What the frozen-load rep bump did this week, when it ran at all (the
    * weight did not move from last week and the lift is eligible):
@@ -611,6 +621,8 @@ export interface PlannedActivity {
    * which also reads a protocol written into `activity`; absent, the session is minutes and effort as before.
    */
   rounds?: { rounds: number; workSeconds: number; restSeconds: number }
+  /** HE put this session on the day (the coach's cardio card, on his yes): an update to the latest version keeps it (plan-update.ts). */
+  placed_by_person?: boolean
 }
 
 export interface WorkoutDay {
@@ -685,6 +697,13 @@ export interface WorkoutDay {
    * is the full session again.
    */
   shortened_to_minutes?: number
+  /**
+   * Which version of the app's programming built this day (plan-update.ts, his "yes add the update my plan button",
+   * 11 Dec 2026). Rides in the week row's `days` jsonb, so it costs no migration; a day with none was built before
+   * versions were stamped and reads as version 1. The plan reads "older" when a session ahead carries less than
+   * PLAN_ENGINE_VERSION, and only then is "Update my plan" offered.
+   */
+  engine_version?: number
   /**
    * Set when this ONE day was swapped for a different KIND of session —
    * "let's do a cardio workout today", Ashley's live test 19 Oct 2026, and

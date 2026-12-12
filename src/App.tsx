@@ -1,4 +1,6 @@
 import { shortDateOf } from '@/lib/day-labels'
+import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeLatestWins } from '@/lib/rebuild-guards'
+import { startupStep } from '@/lib/startup-step'
 import { likeClash } from '@/lib/named-food-clash'
 import { TOUR_OPENS, useTourStage, replayAppTour } from '@/lib/tour-stage'
 import { forgetAllScreenEdits } from '@/lib/screen-edit-undo'
@@ -63,6 +65,7 @@ import { repricePrimerSlots } from '@/lib/primer-repair'
 import { placeSavedCompounds } from '@/lib/compound-repair'
 import { snapPlanStart } from '@/lib/plan-week'
 import { buildRestartedPlan } from '@/lib/plan-restart'
+import { makeLazyPlanUpdateController, stampEngineVersion, type PlanUpdateController, type PlanUpdateMemory } from '@/lib/plan-version'
 import { repriceForCorrectedProfile, repriceableWeekNumbers, describeReprice } from '@/lib/reprice-plan'
 import { type SwapScope } from '@/lib/mesocycle-edit'
 import { swapOnScreen } from '@/lib/screen-swap'
@@ -83,11 +86,12 @@ import { readBootSnapshot, saveBootSnapshot, clearBootSnapshot, type BootSnapsho
 import { clearKeptWeeks } from '@/lib/week-read-cache'
 import { ensureSignedIn, claimProfile, hasClaimedOnThisPhone, markClaimedOnThisPhone, shouldAskForEmail, findOwnedProfileId, describeSignInFailure, AUTH_LINK_AT_LOAD, reloadApp } from '@/lib/auth'
 import { SetNewPasswordScreen } from '@/components/SetNewPasswordScreen'
-import { rebuildFromCurrentWeek, detectPlanInvalidation, type PlanInvalidation } from '@/lib/plan-invalidation'
+import { rebuildFromCurrentWeek, rebuildKeepFor, detectPlanInvalidation, type PlanInvalidation } from '@/lib/plan-invalidation'
+import { DUE_DATE_REBUILD_WORDS } from '@/lib/due-date-words'
 import { planShape } from '@/lib/plan-shape'
 import { updateProfileField, savePlanPause, markProfileActive, saveMealsElsewhere, saveCalorieAdjustment } from '@/lib/profile-store'
 import { makeMealsElsewhereController } from '@/lib/coach-routes/meals-elsewhere'
-import { setPlanPausedSince, PAUSE_WORDS, setPlanPauseHandler } from '@/lib/plan-pause'
+import { setPlanPausedSince, PAUSE_WORDS, setPlanPauseHandler, isPausedOn, runPlanPause } from '@/lib/plan-pause'
 import { SignInScreen } from '@/components/SignInScreen'
 import { WelcomeScreen } from '@/components/WelcomeScreen'
 
@@ -901,6 +905,29 @@ function App() {
     },
   }) : null
   /**
+   * "UPDATE MY PLAN TO THE LATEST VERSION" (plan-update.ts; his "yes add the update my plan button", 11 Dec 2026). ONE
+   * controller, the meal-refit pattern: the Exercise tab's line, Profile's row and the coach's card all plan, confirm
+   * and undo through this object, so the same request gets the same plan and the same card wherever it was made. The
+   * last Apply is remembered here, outside the controller, because a new controller is built on every render.
+   */
+  const planUpdateMemory = useRef<PlanUpdateMemory>({ landing: null })
+  const planUpdate: PlanUpdateController | null = profile?.id && mesocycle.length > 0 ? (() => {
+    const createdAt = mesocycleCreatedAt ?? profile.created_at
+    const now = getAppNow(profile.id)
+    return makeLazyPlanUpdateController({
+      profile, mesocycle, planCreatedAt: createdAt, exclusions: effectiveExclusions,
+      liveWeek: getActiveMesocycleWeek(createdAt, now, mesocycle.length || 4),
+      today: getLocalDateString(now),
+      // A PAUSED PLAN (his pause, or her due date) is offered nothing until it runs again.
+      paused: isPausedOn(getLocalDateString(now), profile.plan_paused_since ?? dueDatePauseSince(profile, getLocalDateString(now))),
+      loadContext: () => loadPlanEditContext(profile, mesocycle, createdAt),
+      // An EDIT of the live plan: its start date is kept, or live-week detection rewinds to week 1.
+      save: weeks => saveMesocycle(profile.id!, weeks, createdAt),
+      show: weeks => { setMesocycle(weeks); setLogsVersion(v => v + 1); bumpCoachData() },
+      memory: planUpdateMemory.current,
+    })
+  })() : null
+  /**
    * WHAT HIS OWN MEALS ARE PLANNED AGAINST (my-meals.ts) — his 11 Nov 2026 ruling, "My usual meals first". Profile's
    * "My meals" sizes and checks a meal against the targets, diet and avoids the rest of the app is using right now,
    * and re-reads the meals after a save. Only the facts are handed over: the planner itself loads with Profile, so
@@ -1602,7 +1629,8 @@ function App() {
       ? editContextReady.then(async context => {
           try {
             const result = await checkAndRevertExpiredAdaptations(restoredProfile.id!, {
-              mesocycle: restoredMesocycle, isProtected: context.isProtected, profile: restoredProfile, exclusions: restoredExclusions,
+              mesocycle: restoredMesocycle, isProtected: context.isProtected, profile: restoredProfile, exclusions: restoredExclusions, planCreatedAt: fullMesocycle?.createdAt ?? restoredProfile.created_at ?? undefined,
+              readFailed: context.readFailed, adaptations: context.adaptations,
             })
             if (result.mesocycle) {
               sweptMesocycle = result.mesocycle
@@ -1646,11 +1674,13 @@ function App() {
       let workingMesocycle = restoredMesocycle
       // Set by the first link and read by the two rebuilds further down.
       let editContext: Awaited<NonNullable<typeof editContextReady>> | null = null
-      ;(adaptationSweep ?? Promise.resolve(null))
+      // EACH CHECK HAS ITS OWN CATCH (the lead's #11, startup-step.ts): one that throws is logged and answers "nothing
+      // to do", and the checks after it still run on the plan as it stood.
+      ;startupStep('adaptation sweep', () => adaptationSweep ?? null, null)
         .then(context => {
           editContext = context
           workingMesocycle = sweptMesocycle
-          return checkForBlockReview(restoredProfile.id!, workingMesocycle, restoredProfile, blockCheckPlanCreatedAt, blockCheckNow)
+          return startupStep('block review', () => checkForBlockReview(restoredProfile.id!, workingMesocycle, restoredProfile, blockCheckPlanCreatedAt, blockCheckNow), { messages: [] as string[] } as Awaited<ReturnType<typeof checkForBlockReview>>)
         })
         .then(blockReviewResult => {
           if (blockReviewResult.mesocycle) {
@@ -1663,7 +1693,7 @@ function App() {
           }
           if (blockReviewResult.messages.length > 0) setAdaptationMessages(prev => [...prev, ...blockReviewResult.messages.map(text => ({ text }))])
 
-          return checkForConsistencyHold(restoredProfile.id!, workingMesocycle, restoredProfile, blockCheckPlanCreatedAt, blockCheckNow)
+          return startupStep('consistency hold', () => checkForConsistencyHold(restoredProfile.id!, workingMesocycle, restoredProfile, blockCheckPlanCreatedAt, blockCheckNow), { messages: [] as string[] } as Awaited<ReturnType<typeof checkForConsistencyHold>>)
         })
         .then(consistencyResult => {
           if (consistencyResult.mesocycle) {
@@ -1691,14 +1721,15 @@ function App() {
           // No context means the plan could not be checked for trained days,
           // and a rebuild that cannot check does not run.
           if (!editContext) return { messages: [], violations: [] }
-          return reconcileToStatedCeilings(
+          const ceilingContext = editContext
+          return startupStep('stated ceilings', () => reconcileToStatedCeilings(
             restoredProfile.id!,
             workingMesocycle,
             restoredProfile,
             restoredExclusions,
             getActiveMesocycleWeek(blockCheckPlanCreatedAt, blockCheckNow, workingMesocycle.length),
-            editContext,
-          )
+            ceilingContext,
+          ), { messages: [], violations: [] } as Awaited<ReturnType<typeof reconcileToStatedCeilings>>)
         })
         .then(ceilingResult => {
           if (ceilingResult.mesocycle) {
@@ -1715,7 +1746,7 @@ function App() {
           // load-suggestions.ts's own header comment for why); only ever
           // surfaces a proposal, via the same dashboard banner, now with
           // real Confirm/Decline buttons instead of a plain Dismiss.
-          return checkForLoadSuggestions(restoredProfile.id!, workingMesocycle, restoredProfile, blockCheckPlanCreatedAt, blockCheckNow)
+          return startupStep('load suggestions', () => checkForLoadSuggestions(restoredProfile.id!, workingMesocycle, restoredProfile, blockCheckPlanCreatedAt, blockCheckNow), { suggestions: [] } as unknown as Awaited<ReturnType<typeof checkForLoadSuggestions>>)
         })
         .then(loadSuggestionResult => {
           if (loadSuggestionResult.suggestions.length > 0) {
@@ -1740,7 +1771,7 @@ function App() {
           // starts, so the closed-over value here is empty on a cold load.
           // The preview would then be built against a different exercise pool
           // than the confirm, and could name a banned lift in the offer text.
-          return getActiveFacts(restoredProfile.id!)
+          return startupStep('weight basis offer', () => getActiveFacts(restoredProfile.id!)
             .catch(() => [] as UserFactRow[])
             .then(facts => editContext ? checkForWeightBasisOffer({
               profileId: restoredProfile.id!,
@@ -1751,7 +1782,7 @@ function App() {
               planCreatedAt: blockCheckPlanCreatedAt,
               now: blockCheckNow,
               context: editContext,
-            }) : null)
+            }) : null), null)
         })
         .then(weightBasisOffer => {
           if (weightBasisOffer) {
@@ -1761,13 +1792,13 @@ function App() {
           // above may both have patched the plan, and this must read the plan
           // as they left it rather than as it was on load. See
           // beat-target-offer.ts for why this one asks and they do not.
-          return checkForBeatTargetOffer({
+          return startupStep('testing-week catch-up', () => checkForBeatTargetOffer({
             profileId: restoredProfile.id!,
             mesocycle: workingMesocycle,
             planCreatedAt: blockCheckPlanCreatedAt,
             now: blockCheckNow,
             profile: restoredProfile,
-          })
+          }), null)
         })
         .then(catchup => {
           if (catchup) {
@@ -2081,7 +2112,8 @@ function App() {
 
     const planResult = generateExercisePlan(enrichedProfile, effectiveOnboardingExclusions)
     const workout = planResult.plan
-    const mesocycleData = generateMesocycle(enrichedProfile, workout, effectiveOnboardingExclusions)
+    // A NEW PLAN IS BUILT BY TODAY'S ENGINE, and says so (plan-update.ts), so "Update my plan" is never offered on it.
+    const mesocycleData = stampEngineVersion(generateMesocycle(enrichedProfile, workout, effectiveOnboardingExclusions), { liveWeek: 1 })
 
     // The insert policy requires owner_id = auth.uid(), so a profile cannot be
     // created without a session and cannot be created owned by somebody else.
@@ -3064,7 +3096,8 @@ function App() {
     try {
       const context = await loadPlanEditContext(profile, mesocycle, mesocycleCreatedAt ?? profile.created_at)
       const result = await endAdaptationEarly(profile.id, adaptationId, {
-        mesocycle, isProtected: context.isProtected, profile, exclusions: effectiveExclusions,
+        mesocycle, isProtected: context.isProtected, profile, exclusions: effectiveExclusions, planCreatedAt: mesocycleCreatedAt ?? profile.created_at,
+        readFailed: context.readFailed, adaptations: context.adaptations,
       })
       if (!result.mesocycle) {
         refreshAdaptations()
@@ -3087,7 +3120,11 @@ function App() {
    * card (which rebuilds from a profile it has just saved, so it cannot wait for the state to catch up). Returns the
    * sentence to show when it fails, or null when the plan was rebuilt and saved.
    */
-  const rebuildPlanFrom = async (p: UserProfile, seedKey?: string): Promise<string | null> => {
+  const rebuildPlanFrom = async (
+    p: UserProfile, seedKey?: string, cause?: PlanInvalidation | null,
+    /** `fromDate`: the first date it may change (R5). `isCurrent`: false once a later request has started; nothing is then written (U1). */
+    run: { fromDate?: string; isCurrent?: () => boolean } = {},
+  ): Promise<string | null> => {
     if (!p.id) return `${couldNot('rebuild your plan just now')} Nothing has changed.`
     const currentWeek = getActiveMesocycleWeek(
       mesocycleCreatedAt ?? p.created_at, getAppNow(p.id), mesocycle.length || 4,
@@ -3095,25 +3132,141 @@ function App() {
     // Which days are already trained, read at the moment of the tap: the
     // rebuild leaves every one of them exactly as it is.
     const context = await loadPlanEditContext(p, mesocycle, mesocycleCreatedAt ?? p.created_at)
-    const result = await rebuildFromCurrentWeek(p, effectiveExclusions, mesocycle, currentWeek, context, { seedKey })
+    // R3 (the lead, 11 Dec 2026): a read that failed is never planned on; nothing is written, and it says so.
+    if (context.readFailed) return REBUILD_READ_FAILED
+    const result = await rebuildFromCurrentWeek(p, effectiveExclusions, mesocycle, currentWeek, context, { seedKey, ...(run.fromDate ? { fromDate: run.fromDate } : {}), ...rebuildKeepFor(p, cause) })
+    if (run.isCurrent && !run.isCurrent()) return REBUILD_SUPERSEDED
     if (!result.ok || !result.mesocycle) return result.error ?? `${couldNot('rebuild your plan just now')} Nothing has changed.`
+    const rebuilt = result.mesocycle
     const previous = mesocycle
-    setMesocycle(result.mesocycle)
+    const write = async (): Promise<string | null> => {
+      setMesocycle(rebuilt)
+      try {
+        // Same reasoning as the ban path: this is an EDIT of the live plan,
+        // so the original creation time has to survive or live-week
+        // detection rewinds to week 1.
+        await saveMesocycle(p.id!, rebuilt, mesocycleCreatedAt ?? p.created_at)
+      } catch (err) {
+        // The profile change itself already landed and is real. Only the plan
+        // rewrite failed, so say exactly that rather than implying the injury
+        // was not saved.
+        console.error('Persisting rebuild failed:', err)
+        setMesocycle(previous)
+        return "That change is saved, but your plan couldn't be rebuilt right now — reopen the app to try again."
+      }
+      lastRebuilt.current = rebuilt
+      setLogsVersion(v => v + 1)
+      return null
+    }
+    // #15: an automatic rebuild writes in turn, and only if it is still the latest when its turn comes, immediately
+    // before the save, so the database ends on the latest request's plan.
+    return run.isCurrent ? autoRebuildWrites.current.write(run.isCurrent, write) : write()
+  }
+  const lastRebuilt = useRef<MesocycleWeek[] | null>(null)
+  /** U1: each automatic rebuild takes a number; only the latest one's result is written or shown. */
+  const autoRebuildWrites = useRef(makeLatestWins())
+
+  /**
+   * HER DUE DATE REBUILDS THE PLAN AT ONCE (his ruling 11 Dec 2026, "Rebuild automatically"; due-date-ask.ts). A change
+   * that carries `automatic` gets no question: the rebuild road runs from today, keeping trained days, history and his
+   * exercises except what her new weeks rule out, and one line says so with an Undo. The save has already landed (both
+   * roads call this only after it). A failure says so and offers to try again; it is never silent. Undo puts the plan back
+   * EXCEPT a move her weeks rule out (the pregnancy rules are a hard stop), and says so.
+   */
+  type DueDateNotice =
+    | { kind: 'working' }
+    | { kind: 'done'; previous: MesocycleWeek[]; rebuilt: MesocycleWeek[]; p: UserProfile; fromWeek: number; at: number; changedDays: { weekNumber: number; dayName: string }[] }
+    | { kind: 'failed'; inv: PlanInvalidation; text?: string }
+    | { kind: 'undone' } | { kind: 'late'; text?: string }
+  const [dueDateNotice, setDueDateNotice] = useState<DueDateNotice | null>(null)
+  const runAutomaticRebuild = async (inv: PlanInvalidation) => {
+    if (!profile?.id || !inv.automatic || mesocycle.length === 0) return
+    const p: UserProfile = { ...profile, ...inv.automatic }
+    const previous = mesocycle
+    const now = getAppNow(p.id!)
+    const today = getLocalDateString(now)
+    const fromWeek = getActiveMesocycleWeek(mesocycleCreatedAt ?? p.created_at, now, mesocycle.length || 4)
+    // THE LATEST REQUEST WINS (U1): a second due date typed while the first rebuild runs discards the first's result.
+    const isCurrent = autoRebuildWrites.current.begin()
+    setDueDateNotice({ kind: 'working' })
+    lastRebuilt.current = null
+    // FROM TODAY (R5): never a day before it, whatever week it sits in.
+    const failed = await rebuildPlanFrom(p, `due-date:${p.id}:${inv.automatic.due_date ?? 'none'}:${today}`, inv, { fromDate: today, isCurrent })
+    if (failed === REBUILD_SUPERSEDED || !isCurrent()) return
+    const rebuilt = lastRebuilt.current
+    if (failed || !rebuilt) { setDueDateNotice({ kind: 'failed', inv, ...(failed === REBUILD_READ_FAILED ? { text: failed } : {}) }); return }
+    bumpCoachData()
+    const changedDays = changedPlanDays(previous, rebuilt, fromWeek)
+    setDueDateNotice({ kind: 'done', previous, rebuilt, p, fromWeek, at: Date.now(), changedDays })
+  }
+  const undoDueDateRebuild = async () => {
+    const n = dueDateNotice
+    if (!n || n.kind !== 'done' || !n.p.id) return
+    // Only while the plan is as the rebuild left it, and for ten minutes (measured on the clock that elapses).
+    if (mesocycle !== n.rebuilt || Date.now() - n.at > 10 * 60_000) { setDueDateNotice({ kind: 'late' }); return }
+    // A SET LOGGED ON A DAY IT CHANGED IS THE RECORD (U1, as the plan update): the Undo refuses, and a read that failed
+    // refuses too, never guessing.
+    const context = await loadPlanEditContext(n.p, mesocycle, mesocycleCreatedAt ?? n.p.created_at)
+    if (context.readFailed) { setDueDateNotice({ kind: 'late', text: DUE_DATE_REBUILD_WORDS.undoCantCheck }); return }
+    if (n.changedDays.some(d => context.isProtected(d.weekNumber, d.dayName))) { setDueDateNotice({ kind: 'late', text: DUE_DATE_REBUILD_WORDS.undoTrained }); return }
+    const { undoKeepingPregnancyRules } = await import('@/lib/keep-his-lifts')
+    const { settleWeek } = await import('@/lib/settle-week')
+    const undone = undoKeepingPregnancyRules(n.previous, n.rebuilt, n.p, mesocycleCreatedAt ?? n.p.created_at, n.fromWeek)
+    // A DAY THAT MIXES THE TWO (a banned move kept from the rebuild among his old rows) goes through the tail every
+    // edit runs, so its order, warm-up and balance hold.
+    const weeks = undone.weeks.map(w => {
+      const was = n.previous.find(x => x.week_number === w.week_number)
+      let out = w
+      for (const d of w.days) if (was && d !== was.days.find(x => x.day === d.day)) out = settleWeek(out, d.day, n.p).week
+      return out
+    })
+    setMesocycle(weeks)
     try {
-      // Same reasoning as the ban path: this is an EDIT of the live plan,
-      // so the original creation time has to survive or live-week
-      // detection rewinds to week 1.
-      await saveMesocycle(p.id, result.mesocycle, mesocycleCreatedAt ?? p.created_at)
+      await saveMesocycle(n.p.id, weeks, mesocycleCreatedAt ?? n.p.created_at)
     } catch (err) {
-      // The profile change itself already landed and is real. Only the plan
-      // rewrite failed, so say exactly that rather than implying the injury
-      // was not saved.
-      console.error('Persisting rebuild failed:', err)
-      setMesocycle(previous)
-      return "That change is saved, but your plan couldn't be rebuilt right now — reopen the app to try again."
+      console.error('Undoing the due-date rebuild failed:', err)
+      setMesocycle(n.rebuilt)
+      setWriteError("That couldn't be undone just now. Your plan still follows your weeks.")
+      return
     }
     setLogsVersion(v => v + 1)
-    return null
+    bumpCoachData()
+    setDueDateNotice({ kind: 'undone' })
+  }
+  /** Every change that may rebuild the plan comes through here: automatic ones run, the rest are offered. */
+  const handlePlanInvalidated = (inv: PlanInvalidation) => {
+    if (inv.automatic) {
+      const id = profile?.id
+      const previousDue = inv.previous?.due_date ?? null
+      void (async () => {
+        // #13: a refused due date (out of the reader's range) neither rebuilds nor lifts a pause; now that Profile's write
+        // has landed, the old date is written back over it.
+        const refusal = id ? await dueDateRefusal(inv.automatic?.due_date, id) : null
+        if (refusal && id) { refuseDueDate(id, previousDue, refusal); return }
+        void clearMistakenDueDatePause(inv)
+        void runAutomaticRebuild(inv)
+      })()
+    } else setPlanInvalidation(inv)
+  }
+  /**
+   * A DUE DATE ENTERED BY MISTAKE, THEN CORRECTED (the lead's ruling D1, 11 Dec 2026): a past date paused the plan (the
+   * due-date pause starts on it); corrected to a date still ahead, the pause it started is lifted, with no paused window
+   * kept, since she was never really paused. Only the pause that date started: one she chose herself is left alone.
+   */
+  const clearMistakenDueDatePause = async (inv: PlanInvalidation) => {
+    if (!profile?.id || !inv.automatic || !inv.previous) return
+    const id = profile.id
+    const today = getLocalDateString(getAppNow(id))
+    const was = inv.previous.due_date ?? null
+    const now = inv.automatic.due_date
+    if (!was || profile.plan_paused_since !== was || (now != null && now <= today)) return
+    try {
+      const outcome = await savePlanPause(id, null)
+      if (outcome === 'saved') setProfile(prev => (prev && prev.id === id ? { ...prev, plan_paused_since: null } : prev))
+    } catch (err) {
+      console.error('Lifting the due-date pause after a corrected date failed:', err)
+      setWriteError("Your due date is saved, but the pause it started couldn't be lifted just now. Resume it from Profile.")
+    }
   }
 
   /**
@@ -3139,7 +3292,8 @@ function App() {
     let rebuiltOk = false
     setRebuilding(true)
     try {
-      const failed = await rebuildPlanFrom(profile, rebuildPreview?.seedKey)
+      // THE POSTNATAL RESTART (the lead's ruling P): a fresh plan from week 1, never a rebuild of the pregnancy-era one.
+      const failed = planInvalidation?.restart ? await handleRestartPlan() : await rebuildPlanFrom(profile, rebuildPreview?.seedKey, planInvalidation)
       if (failed) {
         setWriteError(failed)
         return
@@ -3216,14 +3370,14 @@ function App() {
   const [rebuildPreview, setRebuildPreview] = useState<{ lines: string[]; seedKey: string } | null>(null)
   useEffect(() => {
     setRebuildPreview(null)
-    if (!planInvalidation || !profile?.id || mesocycle.length === 0) return
+    if (!planInvalidation || !profile?.id || mesocycle.length === 0 || planInvalidation.restart) return
     let cancelled = false
     const seedKey = `profile-rebuild:${profile.id}:${planInvalidation.title}:${getLocalDateString(getAppNow(profile.id))}`
     const createdAt = mesocycleCreatedAt ?? profile.created_at
     const currentWeek = getActiveMesocycleWeek(createdAt, getAppNow(profile.id), mesocycle.length || 4)
     void (async () => {
       const context = await loadPlanEditContext(profile, mesocycle, createdAt)
-      const trial = await rebuildFromCurrentWeek(profile, effectiveExclusions, mesocycle, currentWeek, context, { seedKey })
+      const trial = await rebuildFromCurrentWeek(profile, effectiveExclusions, mesocycle, currentWeek, context, { seedKey, ...rebuildKeepFor(profile, planInvalidation) })
       if (cancelled || !trial.ok || !trial.mesocycle) return
       const today = context.calendar.today
       setRebuildPreview({ seedKey, lines: describeRebuild(mesocycle, trial.mesocycle, { start: { fromWeek: currentWeek, fromDate: today, said: 'from today' }, planCreatedAt: createdAt, moves: context.calendar.moves, today }) })
@@ -3530,33 +3684,57 @@ function App() {
    */
   const handlePlanPause = async (pause: boolean): Promise<string | null> => {
     if (!profile?.id) return "That can't be changed until your profile has loaded."
-    const since = pause ? getLocalDateString(getAppNow(profile.id)) : null
+    const id = profile.id
     // RESUMING AFTER HER DUE DATE ENDS THE PREGNANCY SETTINGS (his ruling 22 Nov 2026, "A"): she starts again after her
-    // postnatal check, so "Pregnant" and the due date come off first (or the due date would pause it again at once), and
-    // the plan offers its rebuild without the pregnancy rules, as unticking it on Profile does.
+    // postnatal check, so "Pregnant" and the due date come off (or the due date would pause it again at once), and the
+    // postnatal RESTART is offered (the lead's ruling P), never the pregnancy-era plan back.
     const endsPregnancy = !pause && !!dueDatePause
     const pregnancyOff: Partial<UserProfile> = { health_conditions: (profile.health_conditions ?? []).filter(c => c !== 'pregnancy'), due_date: null }
-    try {
-      if (endsPregnancy) await updateProfileField(profile.id, pregnancyOff)
-      const outcome = await savePlanPause(profile.id, since)
-      if (outcome === 'not-yet' && !endsPregnancy) return PAUSE_WORDS.notLive
-    } catch (err) {
-      console.error('Saving the plan pause failed:', err)
-      return pause ? "Your plan didn't pause just now. Try again in a moment." : "Your plan didn't resume just now. Try again in a moment."
-    }
-    if (endsPregnancy) {
-      const invalidation = detectPlanInvalidation(profile, pregnancyOff)
-      handleProfilePatched({ ...pregnancyOff, plan_paused_since: since })
-      if (invalidation) setPlanInvalidation(invalidation)
-      return null
-    }
-    handleProfilePatched({ plan_paused_since: since })
+    // In order: the pause first, then the pregnancy settings, put back if the second fails (plan-pause.ts runPlanPause).
+    const result = await runPlanPause({
+      pause, endsPregnancy, planLoaded: mesocycle.length > 0, previousSince: profile.plan_paused_since ?? null,
+      today: getLocalDateString(getAppNow(id)),
+      savePause: next => savePlanPause(id, next),
+      takePregnancyOff: () => updateProfileField(id, pregnancyOff),
+    })
+    if (result.said) return result.said
+    handleProfilePatched({ ...(result.patch?.pregnancyOff ? pregnancyOff : {}), ...('plan_paused_since' in (result.patch ?? {}) ? { plan_paused_since: result.patch!.plan_paused_since } : {}) })
+    if (result.restart) setPlanInvalidation({ field: 'health_conditions', title: PAUSE_WORDS.restartTitle, detail: PAUSE_WORDS.restartDetail, restart: true })
     return null
   }
   if (profile?.id) setPlanPauseHandler(profile.id, handlePlanPause)
 
+  /**
+   * A DUE DATE IS CHECKED BEFORE THE APP TAKES IT (the lead's #13, 12 Dec 2026): Profile's save goes through the chat's
+   * own reader (due-date-ask.ts dueDateSaid), so the range is the chat's: after today, within 42 weeks. The sentence to
+   * say when it is refused, else null. Clearing it (null) is always allowed. Loaded on demand (the reader stays out of
+   * the first download).
+   */
+  const dueDateRefusal = async (due: string | null | undefined, id: string): Promise<string | null> => {
+    if (due == null) return null
+    const { dueDateSaid } = await import('@/lib/due-date-ask')
+    return dueDateSaid(`due ${due}`, getLocalDateString(getAppNow(id))) === due ? null : DUE_DATE_REBUILD_WORDS.refused
+  }
+  /** A refused due date is written back to what it was (Profile's own write was sent first), and said. */
+  const refuseDueDate = (id: string, previousDue: string | null, refusal: string) => {
+    setProfile(prev => (prev && prev.id === id ? { ...prev, due_date: previousDue } : prev))
+    updateProfileField(id, { due_date: previousDue }).catch(err => console.error('Putting the due date back after a refused one failed:', err))
+    setWriteError(refusal)
+  }
+
   const handleProfilePatched = (patch: Partial<UserProfile>) => {
     const previousKg = profile?.weight_kg ?? null
+    // #13: a new due date is mirrored only once the reader takes it; the rest of the patch goes on at once.
+    if (profile?.id && 'due_date' in patch && patch.due_date != null) {
+      const { due_date: due, ...rest } = patch
+      const id = profile.id
+      const previousDue = profile.due_date ?? null
+      patch = rest
+      void dueDateRefusal(due, id).then(refusal => {
+        if (refusal) refuseDueDate(id, previousDue, refusal)
+        else setProfile(prev => (prev && prev.id === id ? { ...prev, due_date: due } : prev))
+      })
+    }
     setProfile(prev => prev ? { ...prev, ...patch } : prev)
     if (patch.weight_kg != null && patch.weight_kg !== previousKg) void handleWeightLogged({ kg: patch.weight_kg, previousKg })
   }
@@ -3846,6 +4024,30 @@ function App() {
           </InsightBanner>
           </div>
         )}
+        {/* HER DUE DATE REBUILT THE PLAN (his ruling 11 Dec 2026): one line, over every screen (Profile's sheet too, where
+            the change is usually made), with Undo, or Try again when it failed. */}
+        {dueDateNotice && (
+          <div role="status" data-testid="due-date-rebuild" data-state={dueDateNotice.kind}
+            className="fixed left-3 right-3 z-[70] rounded-2xl bg-background shadow-lg"
+            // pointer-events: an open sheet (Profile, where the date is usually changed) turns taps off outside itself;
+            // the line's Undo and Try again must still take them.
+            style={{ top: 'calc(3.25rem + env(safe-area-inset-top))', pointerEvents: 'auto' }}>
+            <InsightBanner tone={dueDateNotice.kind === 'failed' ? 'warning' : 'ai'} className="items-start justify-between gap-2">
+              <span className="text-sm">
+                {dueDateNotice.kind === 'working' ? 'Updating your plan to your weeks…'
+                  : dueDateNotice.kind === 'done' ? DUE_DATE_REBUILD_WORDS.done
+                  : dueDateNotice.kind === 'failed' ? (dueDateNotice.text ? `${DUE_DATE_REBUILD_WORDS.failed} ${dueDateNotice.text}` : DUE_DATE_REBUILD_WORDS.failed)
+                  : dueDateNotice.kind === 'undone' ? DUE_DATE_REBUILD_WORDS.undone
+                  : dueDateNotice.text ?? DUE_DATE_REBUILD_WORDS.undoLate}
+              </span>
+              <span className="flex shrink-0 gap-1">
+                {dueDateNotice.kind === 'done' && <Button size="sm" variant="outline" className="min-h-11" data-testid="due-date-undo" onClick={() => void undoDueDateRebuild()}>{DUE_DATE_REBUILD_WORDS.undo}</Button>}
+                {dueDateNotice.kind === 'failed' && <Button size="sm" variant="outline" className="min-h-11" data-testid="due-date-retry" onClick={() => { const inv = dueDateNotice.inv; void runAutomaticRebuild(inv) }}>{DUE_DATE_REBUILD_WORDS.retry}</Button>}
+                {dueDateNotice.kind !== 'working' && <Button size="sm" variant="ghost" className="min-h-11" data-testid="due-date-dismiss" onClick={() => setDueDateNotice(null)}>OK</Button>}
+              </span>
+            </InsightBanner>
+          </div>
+        )}
         {/* THE STARTER TIER (his 13 Nov 2026 strategy, slice 4b): one switch every nutrition number reads. */}
         <ShowNumbersContext.Provider value={profile?.show_numbers !== false}>
         <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
@@ -3973,6 +4175,7 @@ function App() {
               onPlanPause={handlePlanPause}
               onFirstSessionLifts={handleFirstSessionLifts}
               kitController={kitController}
+              planUpdate={planUpdate}
             />
           </TabsContent>
 
@@ -3991,9 +4194,10 @@ function App() {
               activeAdaptations={activeAdaptations}
               onAdaptationsChanged={refreshAdaptations}
               onEndAdaptation={handleEndAdaptation}
-              onPlanInvalidated={setPlanInvalidation}
+              onPlanInvalidated={handlePlanInvalidated}
               onProfileAnswerUndone={handleProfileAnswerUndone}
               kitController={kitController}
+              planUpdate={planUpdate}
               macros={macros}
               exercisePlan={exercisePlan}
               mesocycle={mesocycle}
@@ -4090,6 +4294,7 @@ function App() {
       {testerOn && <Suspense fallback={null}><TesterReportHost profileId={profile?.id} /></Suspense>}
       <Suspense fallback={null}>
       <ProfileScreen
+        planUpdate={planUpdate}
         exercisePlan={exercisePlan}
         planBan={{
           mesocycle,
@@ -4102,7 +4307,7 @@ function App() {
         profile={profile}
         latestWeightKg={latestWeightKg}
         onProfileChanged={handleProfilePatched}
-        onPlanInvalidated={setPlanInvalidation}
+        onPlanInvalidated={handlePlanInvalidated}
         activeAdaptations={activeAdaptations}
         endingAdaptationId={endingAdaptationId}
         onEndAdaptation={handleEndAdaptation}

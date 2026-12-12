@@ -25,6 +25,7 @@ const ProgramBrowse = lazyWithReload(() => import('./ProgramBrowse').then(m => (
 const SwapDialog = lazyWithReload(() => import('./SwapDialog').then(m => ({ default: m.SwapDialog })))
 const RemoveExerciseSheet = lazyWithReload(() => import('./RemoveExerciseSheet').then(m => ({ default: m.RemoveExerciseSheet })))
 const BanExerciseSheet = lazyWithReload(() => import('./BanExerciseSheet').then(m => ({ default: m.BanExerciseSheet })))
+const PlanUpdateLine = lazyWithReload(() => import('./PlanUpdateLine').then(m => ({ default: m.PlanUpdateLine })))
 import { ExerciseDetailDialog, type ExerciseDetailTab } from './ExerciseDetailDialog'
 import type { ExerciseEntry } from '@/lib/exercise-db'
 import { swapExerciseInMesocycle, type SwapScope } from '@/lib/mesocycle-edit'
@@ -97,6 +98,8 @@ interface ExerciseTabProps {
   onFirstSessionLifts?: (patch: Partial<UserProfile>) => Promise<string | null>
   /** The one kit controller (kit-change.ts), so "I haven't got the kit" can change the kit for good (H34). */
   kitController?: import('@/lib/kit-change').KitController | null
+  /** "Update my plan to the latest version" (plan-update.ts): App's one controller, shared with Profile and the coach. */
+  planUpdate?: import('@/lib/plan-version').PlanUpdateController | null
 }
 
 export function ExerciseTab({
@@ -130,6 +133,7 @@ export function ExerciseTab({
   onPlanPause,
   onFirstSessionLifts,
   kitController = null,
+  planUpdate = null,
 }: ExerciseTabProps) {
   const { route } = useAppRoute()
   const { liveWeek } = useActiveSession()
@@ -436,6 +440,13 @@ export function ExerciseTab({
         onEnd={onEndAdaptation}
         className="mb-3 space-y-2"
       />
+      {/* A quiet offer, only when the plan ahead was built by an older engine AND the trial shows a change. */}
+      {/* Loaded only when there is something to show: an older plan, or an update still in its Undo window. */}
+      {planUpdate && (planUpdate.outdated || planUpdate.canUndo()) && (
+        <Suspense fallback={null}>
+          <PlanUpdateLine planUpdate={planUpdate} mesocycle={mesocycle} profileId={profileId} className="mb-3" />
+        </Suspense>
+      )}
       <TodayPanel
         plan={plan}
         mesocycle={mesocycle}

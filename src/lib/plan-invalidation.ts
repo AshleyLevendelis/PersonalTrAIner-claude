@@ -26,6 +26,8 @@ import { rebuildAgainstProfile, type PlanEditContext } from './plan-adaptations'
 import { getDurationBudgetSeconds } from './session-duration'
 import { isRunningGoal, runningGoalLabel } from './running'
 import { getFlaggedJoints } from './exercise-plan'
+import { isPregnant } from './health-conditions'
+import { DUE_DATE_REBUILD_WORDS } from './due-date-words'
 
 /**
  * The fields that make an existing plan wrong, and nothing else.
@@ -82,7 +84,7 @@ export const KNOWN_LIFT_FIELDS = ['known_squat_kg', 'known_bench_kg', 'known_dea
 // EXPERIENCE, RECOVERY AND CONDITIONING ADDED 8 Nov 2026, his ruling "Offer a rebuild" (QA round 2): all three are read
 // by the plan generator, and changing one on Profile saved it and left the plan as it was, with no word, the session-
 // length defect above again. They take the same road goal and style take: an offer, nothing changed until yes.
-export const PLAN_INVALIDATING_FIELDS = ['injuries', 'equipment_access', 'training_days', 'training_style', 'fitness_goal', 'start_preference', 'enjoyed_activities', 'health_conditions', 'running_goal', 'running_base_minutes', 'cardio_days_per_week', 'session_duration_preference', 'training_experience', 'recovery_capacity', 'conditioning_preference', ...KNOWN_LIFT_FIELDS] as const
+export const PLAN_INVALIDATING_FIELDS = ['injuries', 'equipment_access', 'training_days', 'training_style', 'fitness_goal', 'start_preference', 'enjoyed_activities', 'health_conditions', 'running_goal', 'running_base_minutes', 'cardio_days_per_week', 'session_duration_preference', 'training_experience', 'recovery_capacity', 'conditioning_preference', 'due_date', ...KNOWN_LIFT_FIELDS] as const
 export type PlanInvalidatingField = typeof PLAN_INVALIDATING_FIELDS[number] | 'concurrent_activities'
 
 /**
@@ -114,6 +116,28 @@ export interface PlanInvalidation {
   previousGoal?: UserProfile['fitness_goal']
   /** Raised by the chat's Profile-answer card with this id: a rebuild made from it is that card's (its Undo offers it back). */
   fromChatCard?: string
+  /**
+   * The injuries list before the change, on an injury change: a rebuild keeps his exercises, and the work a cleared
+   * injury had ruled out comes back (keep-his-lifts.ts `before`).
+   */
+  previousInjuries?: string[]
+  /**
+   * NO QUESTION: the plan rebuilds at once (his ruling 11 Dec 2026, "Rebuild automatically", for a due date: her weeks
+   * are a safety rule, not a preference). The value the change saved rides with it, so the rebuild never reads a profile
+   * that has not caught up.
+   */
+  automatic?: { due_date: string | null }
+  /**
+   * WHAT HER PREGNANCY SETTINGS WERE BEFORE THE CHANGE (K3): a rebuild after the Pregnant tick comes off, or a due date
+   * moves later, lets the work her old weeks ruled out come back (keep-his-lifts.ts `before`), as a cleared injury does.
+   */
+  previous?: Pick<UserProfile, 'health_conditions' | 'due_date'>
+  /**
+   * THE POSTNATAL RESTART (the lead's ruling P, 11 Dec 2026): resuming after her due date offers a fresh plan from week 1
+   * with a testing week, built without the pregnancy settings, never the pregnancy-era plan back. Apply starts it again
+   * (App handleRestartPlan) instead of rebuilding from this week.
+   */
+  restart?: boolean
 }
 
 /**
@@ -127,6 +151,10 @@ export function detectPlanInvalidation(
   before: UserProfile,
   patch: Partial<UserProfile>,
 ): PlanInvalidation | null {
+  // HER DUE DATE, while Pregnant is ticked: the plan follows her weeks at once (his ruling 11 Dec 2026).
+  if ('due_date' in patch && (patch.due_date ?? null) !== (before.due_date ?? null) && isPregnant({ ...before, ...patch })) {
+    return { field: 'due_date', title: DUE_DATE_REBUILD_WORDS.done, detail: '', automatic: { due_date: patch.due_date ?? null }, previous: { health_conditions: before.health_conditions ?? [], due_date: before.due_date ?? null } }
+  }
   if ('injuries' in patch) {
     const was = [...(before.injuries ?? [])].sort()
     const now = [...(patch.injuries ?? [])].sort()
@@ -139,6 +167,7 @@ export function detectPlanInvalidation(
       if (added.some(code => getFlaggedJoints([code]).size > 0)) {
         return {
           field: 'injuries',
+          previousInjuries: was,
           title: 'Rebuild your plan around this?',
           detail:
             'Your current plan was built before you added that, so it still includes exercises ' +
@@ -165,7 +194,7 @@ export function detectPlanInvalidation(
       // free-text entries from before the picker ("tennis elbow"); they never
       // changed a plan, so clearing one has nothing to give back.
       const removed = was.filter(i => !now.includes(i))
-      if (removed.some(code => getFlaggedJoints([code]).size > 0)) return REMOVED_INJURY_OFFER
+      if (removed.some(code => getFlaggedJoints([code]).size > 0)) return { ...REMOVED_INJURY_OFFER, previousInjuries: was }
     }
   }
 
@@ -219,8 +248,8 @@ export function detectPlanInvalidation(
       field: 'equipment_access',
       title: 'Rebuild your plan for this equipment?',
       detail: gained
-        ? 'Your current plan was built for less kit than you have now, so it leaves out exercises ' +
-          'you can do. I can rebuild it from this week onwards to use what you have. ' +
+        ? 'You have more kit than your plan was built for. I can rebuild it from this week onwards: your exercises ' +
+          'stay, and any that stood in for kit you did not have go back to the one they replaced. ' +
           'Everything you have already logged stays exactly as it is.'
         : 'Your current plan was built for what you had before, so it still asks for equipment ' +
           'you have just told me you do not have. I can rebuild it from this week onwards. ' +
@@ -303,6 +332,7 @@ export function detectPlanInvalidation(
       : pregnantBefore ? ' It also brings back the jumping and lying-flat moves the plan left out.' : ''
     return {
       field: 'health_conditions',
+      previous: { health_conditions: before.health_conditions ?? [], due_date: before.due_date ?? null },
       title: now ? 'Rebuild your plan around this?' : 'Rebuild your plan without the limits?',
       detail: (now
         ? 'I can rebuild your plan from this week so every set stops short of all-out and your cardio is set by effort, not heart rate.'
@@ -439,6 +469,43 @@ export function rebuiltLine(result: Pick<RebuildResult, 'weeksChanged' | 'weeksR
  * calling — so there is no clone-building here and no second source of truth
  * about what the user's injuries are.
  */
+/**
+ * WHICH REBUILDS KEEP HIS EXERCISES (the lead's CSCS ruling, 11 Dec 2026). A change about WHICH exercises suit him (his
+ * goal, his style, his experience, starting with walks or with training) may re-pick them, and the card says so; every
+ * other change keeps them (days move sessions, an injury or kit replaces only what it rules out, length and volume change
+ * the shape). Basis (CSCS): exercise selection follows the goal, the style and the level; days, kit, injuries and time
+ * are logistics, and a coach changes logistics without changing the programme he is progressing on.
+ */
+export function rebuildKeepsLifts(field: PlanInvalidatingField | null | undefined): boolean {
+  return field !== 'fitness_goal' && field !== 'training_style' && field !== 'training_experience' && field !== 'start_preference'
+}
+
+/**
+ * WHICH REBUILDS CARRY HIS EARNED WEIGHTS (the lead's ruling K1, 11 Dec 2026): only a change that is not about load (the
+ * plan update passes its own). Every other cause (kit, a ceiling, the due date, a health condition, a corrected known
+ * lift, volume, recovery) takes the fresh weights, and even these carry only where no load rule reaches the lift that
+ * week (keep-his-lifts.ts loadRuleApplies).
+ */
+export function rebuildLoadCarries(field: PlanInvalidatingField | null | undefined): boolean {
+  return LOAD_NEUTRAL_CAUSES.has(field as PlanInvalidatingField)
+}
+/**
+ * Widened the same day (the lead, CSCS, "to keep his 11 Oct ruling as wide as is safe"): an earned weight is the best
+ * evidence a coach has, so a change of goal, style or experience carries it too, converted across the new rep range;
+ * and an injury carries it for every lift that does not load that joint (loadRuleApplies holds the joint's back). It
+ * never carries on a cause ABOUT load: a ceiling, the due date or pregnancy, a health condition, a corrected known lift.
+ */
+const LOAD_NEUTRAL_CAUSES: ReadonlySet<PlanInvalidatingField> = new Set<PlanInvalidatingField>(['training_days', 'session_duration_preference', 'fitness_goal', 'training_style', 'training_experience', 'injuries'])
+
+/** The keep options for a rebuild raised by this change (the card's trial and the tap pass the same ones). */
+export function rebuildKeepFor(profile: UserProfile, cause: PlanInvalidation | null | undefined): { keep: boolean; loadCarries: boolean; before?: UserProfile } {
+  return {
+    keep: rebuildKeepsLifts(cause?.field),
+    loadCarries: rebuildLoadCarries(cause?.field),
+    ...(cause?.previousInjuries || cause?.previous ? { before: { ...profile, ...(cause.previousInjuries ? { injuries: cause.previousInjuries } : {}), ...(cause.previous ?? {}) } } : {}),
+  }
+}
+
 export async function rebuildFromCurrentWeek(
   profile: UserProfile,
   exclusions: string[],
@@ -454,7 +521,20 @@ export async function rebuildFromCurrentWeek(
    * `fromDate`: the first date she asked the change to start (run 5, H28: "from next week" rebuilt this week).
    * `seedKey`: the same plan on the card and on confirm — the card is read off a trial run of this very function.
    */
-  opts: { fromDate?: string; seedKey?: string } = {},
+  opts: {
+    fromDate?: string; seedKey?: string; pickFreshWeek?: Parameters<typeof rebuildAgainstProfile>[6]
+    /**
+     * HIS EXERCISES STAY (keep-his-lifts.ts; the lead's CSCS ruling, 11 Dec 2026): the default. A change of days,
+     * injuries, kit, session length or volume changes the plan's shape and keeps his lifts in it. `false` for a change
+     * that is about WHICH exercises (goal, style, experience, the starting point: rebuildKeepsLifts) and for the plan
+     * update, which keeps them itself.
+     */
+    keep?: boolean
+    /** The profile before the change, when it can give work back (an injury cleared): that work comes in. */
+    before?: UserProfile
+    /** His earned weights may come with his lifts (rebuildLoadCarries). Absent: the fresh weights, the safe side. */
+    loadCarries?: boolean
+  } = {},
 ): Promise<RebuildResult> {
   const forward = mesocycle.filter(w => w.week_number >= currentWeek).map(w => w.week_number)
   if (forward.length === 0) {
@@ -465,7 +545,13 @@ export async function rebuildFromCurrentWeek(
   }
 
   try {
-    const rebuilt = await rebuildAgainstProfile(profile, exclusions, mesocycle, forward, opts.fromDate ? { ...context, fromDate: opts.fromDate } : context, opts.seedKey)
+    const fresh = await rebuildAgainstProfile(profile, exclusions, mesocycle, forward, { ...context, ...(opts.fromDate ? { fromDate: opts.fromDate } : {}), loadCarries: opts.loadCarries === true }, opts.seedKey, opts.pickFreshWeek)
+    let rebuilt = fresh
+    if (opts.keep !== false) {
+      const { keepAfterRebuild, profileForWeeks } = await import('./keep-his-lifts')
+      const profileFor = profileForWeeks(profile, context, fresh, context.calendar.planCreatedAt, context.calendar.today)
+      rebuilt = await keepAfterRebuild(mesocycle, fresh, { liveWeek: currentWeek, exclusions, profileFor, before: opts.before, planCreatedAt: context.calendar.planCreatedAt, loadCarries: opts.loadCarries === true })
+    }
     const daysOf = (weeks: MesocycleWeek[], n: number) => JSON.stringify(weeks.find(w => w.week_number === n)?.days ?? null)
     const weeksChanged = forward.filter(n => daysOf(mesocycle, n) !== daysOf(rebuilt, n)).sort((a, b) => a - b)
     return { ok: true, mesocycle: rebuilt, weeksRebuilt: forward.length, weeksChanged }

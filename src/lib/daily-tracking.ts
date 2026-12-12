@@ -238,6 +238,18 @@ export async function getSessionMovesInRange(
   startDate: string,
   endDate: string,
 ): Promise<SessionMove[]> {
+  return (await getSessionMovesInRangeChecked(profileId, startDate, endDate)).moves
+}
+
+/**
+ * The same read, saying whether it failed (plan-update.ts, the lead's review of 11 Dec 2026): a caller that must not
+ * act on "could not check" asks this one. Every other caller keeps the answer above, unchanged.
+ */
+export async function getSessionMovesInRangeChecked(
+  profileId: string,
+  startDate: string,
+  endDate: string,
+): Promise<{ moves: SessionMove[]; failed: boolean }> {
   const [origins, arrivals] = await Promise.all([
     supabase
       .from('workout_sessions')
@@ -265,7 +277,7 @@ export async function getSessionMovesInRange(
     seen.add(r.date)
     moves.push({ fromDate: r.date, toDate: r.moved_to_date })
   }
-  return moves
+  return { moves, failed: !!origins.error || !!arrivals.error }
 }
 
 export async function setSessionMove(

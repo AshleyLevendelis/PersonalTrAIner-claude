@@ -10,6 +10,8 @@
 // not retire — see that file's original doc comment for why).
 // ---------------------------------------------------------------------------
 
+import { PlanUpdateLine } from '@/components/exercise/PlanUpdateLine'
+import type { PlanUpdateController } from '@/lib/plan-version'
 import { WATER_UNITS, WATER_UNIT_LABEL, quickWaterChips } from '@/lib/water-units'
 import { useWaterUnit } from '@/lib/water-unit-store'
 import { TOUR_OPENS, useTourStage } from '@/lib/tour-stage'
@@ -168,6 +170,11 @@ interface ProfileScreenProps {
    * ⋮ menu's own "Stop giving you X?" sheet and runs the same ban; one the plan does not hold is saved as before.
    */
   planBan?: { mesocycle: MesocycleWeek[]; loadGuard: (exerciseName: string) => Promise<DayGuard>; ban: (exerciseName: string) => Promise<BanOutcome | void> }
+  /**
+   * "UPDATE MY PLAN" (his "yes add the update my plan button", 11 Dec 2026): Training's row, always there; a tap runs the
+   * same trial and card as the Exercise line and the coach (one controller, App's). Absent: no plan to update.
+   */
+  planUpdate?: PlanUpdateController | null
   /** Temporary changes to the plan running now — listed under Injuries with "End now" (M25). */
   activeAdaptations?: PlanAdaptationRow[]
   endingAdaptationId?: string | null
@@ -700,7 +707,7 @@ function factEffect(fact: UserFactRow): string {
   return APPLIES_AT_NEXT_REBUILD
 }
 
-export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onProfileChanged, onPlanInvalidated, activeAdaptations, endingAdaptationId, onEndAdaptation, onCeilingsCorrected, onMemoryChanged, initialSection, revealSpeed, onRevealSpeedChange, onNewPlan, onReplayTour, onPlanPause, exercisePlan, planBan, backLabel = 'Back', calorieTarget, kit, myMeals, onEquipmentChoiceChanged }: ProfileScreenProps) {
+export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestWeightKg, onProfileChanged, onPlanInvalidated, activeAdaptations, endingAdaptationId, onEndAdaptation, onCeilingsCorrected, onMemoryChanged, initialSection, revealSpeed, onRevealSpeedChange, onNewPlan, onReplayTour, onPlanPause, exercisePlan, planBan, backLabel = 'Back', calorieTarget, kit, myMeals, onEquipmentChoiceChanged }: ProfileScreenProps) {
   const [pauseBusy, setPauseBusy] = useState(false)
   const [pauseNote, setPauseNote] = useState<string | null>(null)
   // Read once on mount: the store is the owner, this is the control's echo of
@@ -1741,6 +1748,8 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
                 type="date"
                 className="h-11 rounded-xl bg-[color:var(--surface-raised)] px-3 text-sm text-foreground"
                 value={profile.due_date ?? ''}
+                min={getLocalDateString(new Date(new Date(getAppNow(profileId)).setHours(12, 0, 0, 0) + 86_400_000))}
+                max={getLocalDateString(new Date(new Date(getAppNow(profileId)).setHours(12, 0, 0, 0) + 42 * 7 * 86_400_000))}
                 onChange={e => savePatch({ due_date: e.target.value || null })}
                 aria-label="Due date"
               />
@@ -2478,6 +2487,12 @@ export function ProfileScreen({ open, onOpenChange, profile, latestWeightKg, onP
               <SheetRow label="Exercises to avoid" value={listOrNone(exerciseDislikeValues, 'None')} onOpen={() => setSheet('exavoid')} />
               <SheetRow label="Style & recovery" value={styleOptionsFor(profile.training_style).find(o => o.value === profile.training_style)?.label ?? 'Not set'} onOpen={() => setSheet('style')} />
               {onPlanPause && <SheetRow label="Pause my plan" value={(planPausedSince(profileId) ?? profile.plan_paused_since) ? 'Paused' : 'Off'} onOpen={() => setSheet('pause')} />}
+              {planUpdate && (
+                // The rows' own hairline, at the group's width; the row's text lines up with the labels above it.
+                <div className="border-t" style={{ borderColor: 'color-mix(in srgb, var(--foreground) 7%, transparent)' }}>
+                  <PlanUpdateLine variant="row" planUpdate={planUpdate} mesocycle={planBan?.mesocycle} profileId={profileId} className="-mx-3" />
+                </div>
+              )}
               <SheetRow label="Heart-rate zones" value={zonesBarred(profile.health_conditions) ? 'Effort words' : heartZonesOn(profile.id) ? 'On' : 'Off'} onOpen={() => setSheet('zones')} />
             </ProfileGroup>
 

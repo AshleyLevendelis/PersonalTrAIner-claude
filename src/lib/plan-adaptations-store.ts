@@ -12,7 +12,9 @@
 // ---------------------------------------------------------------------------
 
 import { supabase } from './supabase'
-import { getAppNow } from './dev-clock'
+import { getAppNow, getLocalDateString } from './dev-clock'
+import { planDayDate } from './plan-guard'
+import { constraintProfile, effectiveConstraints } from './effective-constraints'
 import { saveMesocycleWeek } from './mesocycle-persistence'
 import type { MesocycleWeek, UserProfile } from './types'
 import { revertAdaptationChanges, adaptationConflictTest, type AdaptationRecord } from './plan-adaptations'
@@ -89,13 +91,18 @@ export async function createPlanAdaptation(input: CreatePlanAdaptationInput): Pr
 }
 
 export async function getActiveAdaptations(profileId: string): Promise<PlanAdaptationRow[]> {
+  return (await getActiveAdaptationsChecked(profileId)).rows
+}
+
+/** The same read, saying whether it failed: the plan update never rebuilds without a running ease-off it could not read. */
+export async function getActiveAdaptationsChecked(profileId: string): Promise<{ rows: PlanAdaptationRow[]; failed: boolean }> {
   const { data, error } = await supabase
     .from('plan_adaptations')
     .select('*')
     .eq('profile_id', profileId)
     .eq('status', 'active')
-  if (error || !data) return []
-  return data as PlanAdaptationRow[]
+  if (error || !data) return { rows: [], failed: true }
+  return { rows: data as PlanAdaptationRow[], failed: false }
 }
 
 /**
@@ -109,6 +116,37 @@ export interface LivePlan {
   profile: UserProfile
   /** Everything the person has banned — never put back by an ending. */
   exclusions: string[]
+  /** The plan's start, so her pregnancy weeks are read on real dates (absent: the safe side, late throughout). */
+  planCreatedAt?: string
+  /** A read the plan context rests on failed (PlanEditContext.readFailed): an ending refuses, never guesses (#3). */
+  readFailed?: boolean
+  /**
+   * The adaptations running, as loaded with the context: the OTHER ease-offs still apply to the weeks they reach, so a
+   * lift ending this one puts back must pass them too (#3). Absent: none other.
+   */
+  adaptations?: PlanAdaptationRow[]
+}
+
+/**
+ * THE PROFILE A WEEK IS BUILT AGAINST WHILE THIS ONE ENDS (the lead's #3, 12 Dec 2026): his profile with every OTHER
+ * running ease-off that reaches that week (the same constraint profile the rebuild road uses), never this one's.
+ */
+export function weekProfileWithout(live: LivePlan, endingId: string, today: string): (weekNumber: number) => UserProfile {
+  const others = (live.adaptations ?? []).filter(a => a.id !== endingId)
+  const cache = new Map<number, UserProfile>()
+  return weekNumber => {
+    if (others.length === 0) return live.profile
+    let p = cache.get(weekNumber)
+    if (!p) {
+      const week = live.mesocycle.find(w => w.week_number === weekNumber)
+      const dates = (week?.days ?? []).map(d => planDayDate(live.planCreatedAt, weekNumber, d.day)).filter((d): d is string => !!d).filter(d => d >= today).sort()
+      // A running ease-off reaches this week when it is still running on any day of it from today.
+      const reaches = dates.map(d => constraintProfile(live.profile, effectiveConstraints(live.profile, others, new Date(`${d}T12:00:00`)))).find(x => x !== live.profile)
+      p = reaches ?? live.profile
+      cache.set(weekNumber, p)
+    }
+    return p
+  }
 }
 
 /**
@@ -135,6 +173,9 @@ export interface LivePlan {
  * already gone wrong, and turns permanent loss into "the next load retries".
  */
 async function revertAdaptation(profileId: string, row: PlanAdaptationRow, status: 'expired' | 'ended_early', live: LivePlan): Promise<MesocycleWeek[] | null> {
+  // A FAILED READ REFUSES (the lead's #3, as every rebuild road, R3): what he has trained cannot be told, so nothing is
+  // claimed or written; the next load retries an expiry, and "End now" says it did not end.
+  if (live.readFailed) return null
   const { data: updated } = await supabase
     .from('plan_adaptations')
     .update({ status, ended_at: new Date().toISOString() })
@@ -143,10 +184,59 @@ async function revertAdaptation(profileId: string, row: PlanAdaptationRow, statu
     .select('id')
   if (!updated || updated.length === 0) return null
 
-  const outcome = revertAdaptationChanges(
+  const { bringBackStandIns, hardStops } = await import('./keep-his-lifts')
+  const { calibrates, buildReplacementSlot, isMainLiftSlot } = await import('./mesocycle-edit')
+  const { getExerciseEntry } = await import('./exercise-db')
+  const { settleWeek } = await import('./settle-week')
+  const { ensureNearCopies } = await import('./near-copies-loader')
+  await ensureNearCopies()
+  const weekProfile = weekProfileWithout(live, row.id, getLocalDateString(getAppNow(profileId)))
+  const stops = hardStops(live.mesocycle, { exclusions: live.exclusions, planCreatedAt: live.planCreatedAt })
+  // IDENTITY THROUGH THE KEEP RULES (the lead's #3, 12 Dec 2026): his lifts come back by name only where they pass his
+  // hard stops for that week's profile (the other ease-offs still running), and each is priced afresh: an ending is not
+  // a load-neutral cause (K1), so the stored row's old weights, reps and rest never return.
+  const reverted = revertAdaptationChanges(
     live.mesocycle, row.pre_image, row.affected_week_numbers ?? [], live.isProtected, live.profile,
     adaptationConflictTest(row.kind, row.injury_code, row.equipment_override), live.exclusions,
+    (weekNumber, name) => stops(weekProfile(weekNumber), weekNumber, name),
   )
+  const planCalibrates = calibrates(reverted.mesocycle)
+  let priced = reverted.mesocycle
+  const settle = new Map<number, Set<string>>()
+  for (const r of reverted.restored) {
+    const week = priced.find(w => w.week_number === r.weekNumber)
+    const day = week?.days.find(d => d.day === r.dayName)
+    const i = day ? day.exercises.findIndex(e => e.name === r.name) : -1
+    const entry = getExerciseEntry(r.name)
+    if (!week || !day || i < 0 || !entry) continue
+    const slot = day.exercises[i]
+    const { stands_in_for: _none, ...plain } = slot
+    const built = await buildReplacementSlot(plain as typeof slot, entry, weekProfile(r.weekNumber), week, isMainLiftSlot(slot), planCalibrates)
+    priced = priced.map(w => (w.week_number !== r.weekNumber ? w : { ...w, days: w.days.map(d => (d.day !== r.dayName ? d : { ...d, exercises: d.exercises.map((e, j) => (j === i ? built : e)) })) }))
+    // A day put back exactly keeps its own order and warm-up; any other day goes through the tail every edit runs.
+    if (reverted.exact.some(x => x.weekNumber === r.weekNumber && x.dayName === r.dayName)) continue
+    if (!settle.has(r.weekNumber)) settle.set(r.weekNumber, new Set())
+    settle.get(r.weekNumber)!.add(r.dayName)
+  }
+  for (const [weekNumber, days] of settle) {
+    priced = priced.map(w => {
+      if (w.week_number !== weekNumber) return w
+      let settled = w
+      for (const dayName of days) settled = settleWeek(settled, dayName, weekProfile(weekNumber), { weekBalance: false }).week
+      return settled
+    })
+  }
+  // A STAND-IN WHOSE REASON HAS ENDED GOES (the lead's ruling K3): the record puts back what this change did; a lift a
+  // later rebuild carried forward as a stand-in for his (Exercise.stands_in_for) comes back here too, on every day not
+  // trained, once his lift passes every hard stop again, for THAT week's profile (#3: the other ease-offs still apply).
+  const changedWeeks = new Set(reverted.changedWeeks)
+  const weeks: MesocycleWeek[] = []
+  for (const w of priced) {
+    const r = await bringBackStandIns(w, dayName => !live.isProtected(w.week_number, dayName), weekProfile(w.week_number), priced, { exclusions: live.exclusions, planCreatedAt: live.planCreatedAt }, planCalibrates)
+    if (r.back.length > 0) changedWeeks.add(w.week_number)
+    weeks.push(r.week)
+  }
+  const outcome = { ...reverted, mesocycle: weeks, changedWeeks: [...changedWeeks] }
   try {
     await Promise.all(
       outcome.mesocycle

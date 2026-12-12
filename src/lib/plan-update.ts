@@ -1,0 +1,380 @@
+// ---------------------------------------------------------------------------
+// "UPDATE MY PLAN TO THE LATEST VERSION" (his words, 11 Dec 2026: "yes add the update my plan button").
+//
+// The plan engine keeps improving (fewer exercises at three sets, a warm-up sized to the session, shorter weeks on low
+// recovery). A saved plan keeps the shape it was BUILT with. This gives the rest of his plan today's SHAPE and keeps:
+//   - his place: the same week, block, phase, deload and testing-week flags, and start date (no week 1, no new testing
+//     week). The one rebuild road keeps week identity; a fresh week is matched to his by its deload flag; the flags are
+//     then put back from his plan, so only content changes (the lead's review, R5);
+//   - WHICH LIFTS (his 16 Nov "same exercises all block; main lifts for the whole plan", R2): his main lift stays on
+//     every day ahead, and every accessory his plan has for that week stays where the new shape still has a slot for
+//     its movement; a NEW one comes in only where none of his fits, and the card names it. His plan already holds each
+//     block's accessories, so they still change at a new block exactly as his plan had them;
+//   - every day before today, every day trained, a session in progress, a session moved and still owed (the road's
+//     guards), a session HE added and a cardio session HE put on a day; his bans, swaps that still fit, temporary
+//     injury or kit changes, and weights the plan had already moved up to. Today's card prices a lift he keeps off his
+//     own LOG, so progression continues from what he lifted.
+//
+// NO SECOND REBUILD: rebuildFromCurrentWeek, seeded, so the card is read off a TRIAL of what Apply runs. ONE CONTROLLER
+// for every surface (the meal-refit pattern). NOTHING ON "COULD NOT CHECK" (R3): a failed read of what is trained, moved
+// or eased off means no offer and no write. "Up to date" is decided by VERSION (plan-version.ts), never by a diff.
+// ---------------------------------------------------------------------------
+
+import type { MesocycleWeek, WorkoutDay } from './types'
+import { rebuildFromCurrentWeek } from './plan-invalidation'
+import { describeRebuild } from './rebuild-card'
+import { buildOwedGuard, planDayDate, shortDate, weekdayIndex } from './plan-guard'
+import { fingerprintWeeks, undoStillFits } from './offer-still-holds'
+import { constraintProfile } from './effective-constraints'
+import { keepHisLifts, shapeOf, earnedMainKg } from './keep-his-lifts'
+import {
+  PLAN_ENGINE_VERSION, inTestingWeek, landingStillUndoable, planIsOlder, stampEngineVersion,
+  type PlanAhead, type PlanUpdateController, type PlanUpdateLive,
+} from './plan-version'
+
+export { PLAN_ENGINE_VERSION, PLAN_UPDATE_UNDO_MS, dayEngineVersion, stampEngineVersion, planIsOlder, type PlanUpdateLanding, type PlanUpdateController } from './plan-version'
+
+// ---------------------------------------------------------------------------
+// THE WORDS. Every number on the card is read off the trial.
+// ---------------------------------------------------------------------------
+
+export const PLAN_UPDATE_WORDS = {
+  rowLabel: 'Update my plan',
+  rowDetail: 'Rebuild the rest of your plan with the latest version. You keep your place, your logs and your weights.',
+  line: 'Your plan can be updated to the latest version.',
+  lineButton: 'See what changes',
+  lead: 'Update your plan to the latest version?',
+  why: "Your plan was built with an older version of the app's programming. This rebuilds the rest of it with the latest version.",
+  position: (week: number, total: number) => `You stay in week ${week} of ${total}, on the same start date: no restart and no new testing week.`,
+  stays: "Your logged sets, weights and swaps stay. Days you've trained aren't touched.",
+  sameLifts: 'Your main lifts and your other exercises stay as your plan has them, block by block, wherever the new sessions have room for them.',
+  upToDate: 'Your plan is already up to date.',
+  paused: "Your plan is paused, so there's nothing to update until it's running again.",
+  testingWeek: 'This is your testing week, finding your weights. The update is offered once it is done.',
+  couldNotCheck: "Couldn't check your plan right now. Try again in a moment.",
+  stale: 'That was worked out on an earlier day, so nothing was changed. Ask again to see it for today.',
+  apply: 'Apply',
+  notNow: 'Not now',
+  applied: 'Your plan is updated to the latest version.',
+  undone: 'Your plan is back as it was before the update.',
+  failed: "Your plan couldn't be updated just now, so nothing has changed. Try again in a moment.",
+  trainedSince: "You've trained on the updated plan since, so it stays as it is.",
+  noPlan: "There's no plan to update yet.",
+  noWeeksLeft: 'There are no weeks left in this plan to update.',
+} as const
+
+export type PlanUpdateTrial =
+  | { kind: 'up_to_date'; text: string }
+  | { kind: 'not_now'; reason: 'paused' | 'testing_week'; text: string }
+  | { kind: 'no_weeks'; text: string }
+  | { kind: 'error'; text: string }
+  | {
+      kind: 'offer'
+      seedKey: string
+      fromWeek: number
+      fromDate: string
+      lead: string
+      why: string
+      position: string
+      /** What changes, read off the trial. */
+      lines: string[]
+      stays: string
+    }
+
+export type PlanUpdateOutcome = { ok: true; text: string } | { ok: false; text: string; stale?: boolean }
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+/** The main lift's earned weight at new reps: one rule with every rebuild's (keep-his-lifts.ts). */
+export { earnedMainKg }
+
+/** A day as he sees it: the version stamp is bookkeeping, never a change. */
+const seen = (d: WorkoutDay | undefined | null): string => {
+  if (!d) return 'null'
+  const { engine_version: _v, ...rest } = d
+  return JSON.stringify(rest)
+}
+const withoutStamps = (weeks: MesocycleWeek[]): MesocycleWeek[] =>
+  weeks.map(w => ({ ...w, days: w.days.map(d => { const { engine_version: _v, ...rest } = d; return rest }) }))
+
+// ---------------------------------------------------------------------------
+// THE CARD'S DAY LINES: the shape, and every activity change (R4).
+// ---------------------------------------------------------------------------
+
+function setsPhrase(sets: number[]): string {
+  if (sets.length === 0) return ''
+  const lo = Math.min(...sets)
+  const hi = Math.max(...sets)
+  return lo === hi ? `${plural(lo, 'set')} each` : `${lo}-${hi} sets each`
+}
+
+const activityOf = (d: WorkoutDay | undefined): string | null => {
+  if (!d) return null
+  if (d.plannedActivity) return `${d.plannedActivity.activity}, ${d.plannedActivity.duration} min`
+  return null
+}
+const cardioOf = (d: WorkoutDay | undefined): string | null => {
+  const c = d?.recommendedCardio
+  return c && !c.is_filler ? `${c.activity}, ${c.duration} min` : null
+}
+
+/**
+ * One sentence per day of the first week the update changes, in date order: "Thu 17 Sep: 10 exercises to 6, 3 sets
+ * each; warm-up 13 to 11 min; about 79 to 49 min", "Sat 19 Sep: becomes a cardio day (Walk, 30 min)", "Wed: the
+ * after-lifting cardio (Bike, 20 min) is removed". A day whose shape did not move but whose content did says what did.
+ */
+export function describeShapeChanges(before: MesocycleWeek[], after: MesocycleWeek[], planCreatedAt: string | undefined): string[] {
+  const first = after.find(w => { const b = before.find(x => x.week_number === w.week_number); return b && w.days.some(d => seen(d) !== seen(b.days.find(x => x.day === d.day))) || (b?.days.some(d => !w.days.some(x => x.day === d.day)) ?? false) })
+  if (!first) return []
+  const was = before.find(w => w.week_number === first.week_number)
+  const dateOf = (day: string) => planDayDate(planCreatedAt, first.week_number, day) ?? ''
+  const names = [...new Set([...(was?.days ?? []).map(d => d.day), ...first.days.map(d => d.day)])]
+    .sort((a, b) => (dateOf(a) && dateOf(b) ? dateOf(a).localeCompare(dateOf(b)) : weekdayIndex(a) - weekdayIndex(b)))
+  const lines: string[] = []
+  for (const day of names) {
+    const bDay = was?.days.find(d => d.day === day)
+    const aDay = first.days.find(d => d.day === day)
+    if (seen(bDay) === seen(aDay)) continue
+    const date = dateOf(day)
+    const when = date ? shortDate(date) : day.slice(0, 3)
+    const b = shapeOf(bDay)
+    const a = shapeOf(aDay)
+    const parts: string[] = []
+    const bAct = activityOf(bDay)
+    const aAct = activityOf(aDay)
+    if (!a && aAct && (b || bAct !== aAct)) parts.push(`becomes a cardio day (${aAct})${bAct ? `, was ${bAct}` : ''}`)
+    else if (!a && !aAct && (b || bAct)) parts.push(`becomes a rest day${bAct ? ` (the ${bAct} session is removed)` : ''}`)
+    else if (a && !b) parts.push(`a new session, ${plural(a.exercises, 'exercise')}, ${setsPhrase(a.sets)}`)
+    else if (a && b) {
+      parts.push(a.exercises === b.exercises ? `${plural(a.exercises, 'exercise')}, ${setsPhrase(a.sets)}` : `${plural(b.exercises, 'exercise')} to ${a.exercises}, ${setsPhrase(a.sets)}`)
+      if (a.warmupMin !== b.warmupMin && (a.warmupMin > 0 || b.warmupMin > 0)) parts.push(`warm-up ${b.warmupMin} to ${a.warmupMin} min`)
+      if (a.minutes !== b.minutes) parts.push(`about ${b.minutes} to ${a.minutes} min`)
+    }
+    const bC = cardioOf(bDay)
+    const aC = cardioOf(aDay)
+    if (bC && !aC) parts.push(`the cardio (${bC}) is removed`)
+    else if (aC && !bC) parts.push(`adds cardio (${aC})`)
+    else if (aC && bC && aC !== bC) parts.push(`cardio ${bC} to ${aC}`)
+    if (parts.length === 0) parts.push('new exercises')
+    lines.push(`${when}: ${parts.join('; ')}`)
+  }
+  return lines.length > 0 ? [`Week ${first.week_number}, day by day: ${lines.join('. ')}.`] : []
+}
+
+// ---------------------------------------------------------------------------
+// SAME LIFTS (R2, his 16 Nov ruling). The road builds the new shape; this puts his lifts back into it.
+// ---------------------------------------------------------------------------
+
+
+// ---------------------------------------------------------------------------
+// THE BUILD: the road, then the update's own rules, then the card.
+// ---------------------------------------------------------------------------
+
+/** A fresh week stands in for his only with the same deload flag (R5): his place is kept, only content changes. */
+function matchDeload(original: MesocycleWeek, fresh: MesocycleWeek[], index: number): MesocycleWeek | undefined {
+  const same = (w: MesocycleWeek | undefined) => !!w && !!w.is_deload === !!original.is_deload && !!w.isCalibrationWeek === !!original.isCalibrationWeek
+  if (same(fresh[index])) return fresh[index]
+  for (let d = 1; d < fresh.length; d++) {
+    for (const j of [index - d, index + d]) if (j >= 0 && j < fresh.length && same(fresh[j])) return fresh[j]
+  }
+  return fresh[index]
+}
+
+/** A session HE placed: one he added to a day, or a cardio session he (or the coach, on his yes) put there. */
+const placedByHim = (d: WorkoutDay | undefined): boolean => !!d && (!!d.added_session || !!d.plannedActivity?.placed_by_person)
+
+interface Built {
+  next: MesocycleWeek[]
+  changed: { weekNumber: number; dayName: string }[]
+  lines: string[]
+}
+
+async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdateLive['loadContext']>>, seedKey: string): Promise<Built | { error: 'no_weeks' | 'failed' }> {
+  const plan = live.mesocycle
+  if (!plan.some(w => w.week_number >= live.liveWeek)) return { error: 'no_weeks' }
+  const result = await rebuildFromCurrentWeek(live.profile, live.exclusions, plan, live.liveWeek, context, { fromDate: live.today, seedKey, pickFreshWeek: matchDeload, keep: false, loadCarries: true })
+  if (!result.ok || !result.mesocycle) return { error: 'failed' }
+  const ahead: PlanAhead = { liveWeek: live.liveWeek, planCreatedAt: live.planCreatedAt, today: live.today }
+  // WHAT THE ROAD REGENERATED: a day it kept is the same object; a session he placed is put back and counts as kept.
+  const regen = new Set<string>()
+  let next = result.mesocycle.map(w => {
+    const original = plan.find(x => x.week_number === w.week_number)
+    if (!original || w === original) return w
+    const days = w.days.map(d => {
+      const was = original.days.find(x => x.day === d.day)
+      if (d === was) return d
+      // HIS PLACED SESSION is kept by the road itself (plan-adaptations), changed only where a hard stop replaced a move
+      // (K2): that day is the road's, never redrawn and never put back over the replacement.
+      if (placedByHim(was)) return d
+      regen.add(`${w.week_number}|${d.day}`)
+      return d
+    })
+    const kept = original.days.filter(d => placedByHim(d) && !days.some(x => x.day === d.day))
+    // HIS PLACE: only content changes (R5).
+    return {
+      ...w, days: [...days, ...kept].sort((a, b) => weekdayIndex(a.day) - weekdayIndex(b.day)),
+      is_deload: original.is_deload, isCalibrationWeek: original.isCalibrationWeek, week_in_block: original.week_in_block,
+    }
+  })
+  const regenerated = (weekNumber: number, dayName: string) => regen.has(`${weekNumber}|${dayName}`)
+  // A RUNNING EASE-OFF REACHES HIS LIFTS TOO: in the weeks it covers, one of his is carried back only if it suits the
+  // profile with that area flagged (the profile the road built those weeks against).
+  const cautious = constraintProfile(live.profile, context.constraints)
+  const eased = (weekNumber: number) => cautious !== live.profile && !!context.constrainedUntil
+    && (next.find(w => w.week_number === weekNumber)?.days ?? []).some(d => { const dt = planDayDate(live.planCreatedAt, weekNumber, d.day); return !!dt && dt >= live.today && dt <= context.constrainedUntil! })
+  const { weeks, arrived } = await keepHisLifts(plan, next, regenerated, { liveWeek: live.liveWeek, exclusions: live.exclusions, planCreatedAt: live.planCreatedAt, profileFor: w => (eased(w) ? cautious : live.profile), loadCarries: true })
+  next = stampEngineVersion(weeks, ahead, regenerated)
+
+  const changed: Built['changed'] = []
+  for (const w of next) {
+    const b = plan.find(x => x.week_number === w.week_number)
+    for (const name of new Set([...(b?.days ?? []).map(d => d.day), ...w.days.map(d => d.day)])) {
+      if (seen(b?.days.find(d => d.day === name)) !== seen(w.days.find(d => d.day === name))) changed.push({ weekNumber: w.week_number, dayName: name })
+    }
+  }
+
+  const start = { fromWeek: live.liveWeek, fromDate: live.today, said: 'from today' }
+  const general = describeRebuild(plan, withoutStamps(next), { start, planCreatedAt: live.planCreatedAt, moves: context.calendar.moves, today: live.today })
+  const shape = describeShapeChanges(plan, next, live.planCreatedAt)
+  // describeRebuild's week line stays where it says what the shape line does not: a day whose session changed.
+  const weekLine = general.find(l => /^Week \d+: /.test(l))
+  const focusMoves = weekLine ? weekLine.replace(/^Week \d+: /, '').replace(/\.$/, '').split('; ').filter(s => /\(was /.test(s)) : []
+  const firstArrivals = arrived.filter((a, i) => arrived.findIndex(x => x.name === a.name && x.day === a.day) === i)
+  const lines = [
+    ...(general[0] ? [general[0]] : []),
+    ...shape,
+    ...(focusMoves.length > 0 ? [`Sessions that move: ${focusMoves.join('; ')}.`] : []),
+    PLAN_UPDATE_WORDS.sameLifts,
+    ...(firstArrivals.length > 0 ? [`New, where none of yours fits: ${firstArrivals.slice(0, 4).map(a => `${a.name} on ${a.day.slice(0, 3)}${a.replaces ? ` (${a.replaces} no longer suits you)` : ''}`).join('; ')}${firstArrivals.length > 4 ? ` and ${firstArrivals.length - 4} more` : ''}.`] : []),
+    ...general.slice(1).filter(l => !/^Week \d+: /.test(l) && !/^New in your plan: /.test(l) && !/^Leaves your plan: /.test(l)),
+  ]
+  return { next, changed, lines: changed.length > 0 ? lines : [] }
+}
+
+// ---------------------------------------------------------------------------
+// THE CONTROLLER: one trial, one confirm, one undo, for every surface.
+// ---------------------------------------------------------------------------
+
+/** The seed of the trial and the Apply: the same plan on the card and in the plan, for this person, version and day. */
+function seedFor(profileId: string | undefined, today: string): string {
+  return `plan-update:${profileId ?? 'anon'}:v${PLAN_ENGINE_VERSION}:${today}`
+}
+const seedDay = (seedKey: string): string | null => /:(\d{4}-\d{2}-\d{2})$/.exec(seedKey)?.[1] ?? null
+
+/** The day's trial is worked out once per plan as it stands (R6): a new plan, a new day or new bans work it out again. */
+const trialKey = (live: PlanUpdateLive) => `${live.today}|${live.liveWeek}|${live.exclusions.join(',')}|${JSON.stringify(fingerprintWeeks(live.mesocycle))}`
+
+export function makePlanUpdateController(live: PlanUpdateLive): PlanUpdateController {
+  const now = live.now ?? (() => Date.now())
+  const ahead: PlanAhead = { liveWeek: live.liveWeek, planCreatedAt: live.planCreatedAt, today: live.today }
+
+  const gate = (): Exclude<PlanUpdateTrial, { kind: 'offer' }> | null => {
+    if (live.mesocycle.length === 0) return { kind: 'error', text: PLAN_UPDATE_WORDS.noPlan }
+    if (live.paused) return { kind: 'not_now', reason: 'paused', text: PLAN_UPDATE_WORDS.paused }
+    if (inTestingWeek(live.mesocycle, live.liveWeek)) return { kind: 'not_now', reason: 'testing_week', text: PLAN_UPDATE_WORDS.testingWeek }
+    if (!live.mesocycle.some(w => w.week_number >= live.liveWeek)) return { kind: 'no_weeks', text: PLAN_UPDATE_WORDS.noWeeksLeft }
+    if (!planIsOlder(live.mesocycle, ahead)) return { kind: 'up_to_date', text: PLAN_UPDATE_WORDS.upToDate }
+    return null
+  }
+  // A day the update may change: not trained, not a session moved and still owed (the road's own two guards).
+  const changeable = (context: Awaited<ReturnType<PlanUpdateLive['loadContext']>>) => {
+    const owed = buildOwedGuard(live.mesocycle, context.calendar)
+    return (weekNumber: number, dayName: string) => !context.isProtected(weekNumber, dayName) && !owed(weekNumber, dayName)
+  }
+
+  return {
+    outdated: gate() === null,
+    async plan() {
+      const blocked = gate()
+      if (blocked) return blocked
+      const key = trialKey(live)
+      if (live.memory.trial?.key === key) return live.memory.trial.result
+      try {
+        const context = await live.loadContext()
+        if (context.readFailed) return { kind: 'error', text: PLAN_UPDATE_WORDS.couldNotCheck }
+        // UP TO DATE BY VERSION: the older days must be ones the update may change (not trained, not owed).
+        if (!planIsOlder(live.mesocycle, ahead, changeable(context))) {
+          const r: PlanUpdateTrial = { kind: 'up_to_date', text: PLAN_UPDATE_WORDS.upToDate }
+          live.memory.trial = { key, result: r }
+          return r
+        }
+        const seedKey = seedFor(live.profile.id, live.today)
+        const built = await build(live, context, seedKey)
+        if ('error' in built) return built.error === 'no_weeks' ? { kind: 'no_weeks', text: PLAN_UPDATE_WORDS.noWeeksLeft } : { kind: 'error', text: PLAN_UPDATE_WORDS.failed }
+        // NOTHING HE WOULD SEE CHANGES (the lead's ruling, 11 Dec 2026): no card that does nothing. The days ahead are
+        // marked current quietly (bookkeeping, not a change to his plan), so the trial does not run again every day.
+        if (built.lines.length === 0) {
+          const r: PlanUpdateTrial = { kind: 'up_to_date', text: PLAN_UPDATE_WORDS.upToDate }
+          live.memory.trial = { key, result: r }
+          try { await live.save(built.next); live.show(built.next) } catch (err) { console.error('Marking the plan current did not save (it is asked again tomorrow):', err) }
+          return r
+        }
+        const r: PlanUpdateTrial = {
+          kind: 'offer', seedKey, fromWeek: live.liveWeek, fromDate: live.today,
+          lead: PLAN_UPDATE_WORDS.lead, why: PLAN_UPDATE_WORDS.why,
+          position: PLAN_UPDATE_WORDS.position(live.liveWeek, live.mesocycle.length),
+          lines: built.lines,
+          stays: PLAN_UPDATE_WORDS.stays,
+        }
+        live.memory.trial = { key, result: r }
+        return r
+      } catch (err) {
+        console.error('Plan update trial failed:', err)
+        return { kind: 'error', text: PLAN_UPDATE_WORDS.failed }
+      }
+    },
+    async confirm(seedKey) {
+      // A TRIAL FROM ANOTHER DAY IS NOT APPLIED (R6): the plan has moved on under it.
+      if (seedDay(seedKey) !== live.today) return { ok: false, stale: true, text: PLAN_UPDATE_WORDS.stale }
+      const blocked = gate()
+      if (blocked) return { ok: false, text: blocked.text }
+      try {
+        const context = await live.loadContext()
+        if (context.readFailed) return { ok: false, text: PLAN_UPDATE_WORDS.couldNotCheck }
+        if (!planIsOlder(live.mesocycle, ahead, changeable(context))) return { ok: false, text: PLAN_UPDATE_WORDS.upToDate }
+        const built = await build(live, context, seedKey)
+        if ('error' in built) return { ok: false, text: built.error === 'no_weeks' ? PLAN_UPDATE_WORDS.noWeeksLeft : PLAN_UPDATE_WORDS.failed }
+        try {
+          await live.save(built.next)
+        } catch (err) {
+          console.error('Saving the updated plan failed:', err)
+          return { ok: false, text: PLAN_UPDATE_WORDS.failed }
+        }
+        live.memory.landing = {
+          previous: live.mesocycle,
+          after: fingerprintWeeks(built.next),
+          weeks: built.next.filter(w => w.week_number >= live.liveWeek).map(w => w.week_number),
+          changedDays: built.changed,
+          text: PLAN_UPDATE_WORDS.applied,
+          at: now(),
+        }
+        live.memory.trial = undefined
+        live.show(built.next)
+        return { ok: true, text: PLAN_UPDATE_WORDS.applied }
+      } catch (err) {
+        console.error('Plan update failed:', err)
+        return { ok: false, text: PLAN_UPDATE_WORDS.failed }
+      }
+    },
+    canUndo: () => landingStillUndoable(live.memory, now()),
+    lastApplied: () => (landingStillUndoable(live.memory, now()) ? live.memory.landing!.text : null),
+    async undo() {
+      const l = live.memory.landing
+      if (!l) return { ok: false, text: "There's no update to undo." }
+      if (now() - l.at > 10 * 60 * 1000) return { ok: false, text: 'Undo only lasts 10 minutes, so nothing was changed.' }
+      if (!undoStillFits(l.after, live.mesocycle, l.weeks)) return { ok: false, text: "It's been changed again since, so nothing was changed. Undo the newer change first." }
+      try {
+        const context = await live.loadContext()
+        if (context.readFailed) return { ok: false, text: PLAN_UPDATE_WORDS.couldNotCheck }
+        if (l.changedDays.some(d => context.isProtected(d.weekNumber, d.dayName))) return { ok: false, text: PLAN_UPDATE_WORDS.trainedSince }
+        await live.save(l.previous)
+      } catch (err) {
+        console.error('Putting the plan back failed:', err)
+        return { ok: false, text: "That didn't undo, so nothing was changed. Try again in a moment." }
+      }
+      live.memory.landing = null
+      live.memory.trial = undefined
+      live.show(l.previous)
+      return { ok: true, text: PLAN_UPDATE_WORDS.undone }
+    },
+  }
+}

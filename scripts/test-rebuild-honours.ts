@@ -166,9 +166,13 @@ async function main() {
     check('the fixture has a dumbbell lift the rebuild keeps at the same reps (so an earned weight has somewhere to land)', !!lifted, w3.days.flatMap(d => d.exercises).filter(e => /Dumbbell/.test(e.name)).map(e => `${e.name} ${e.reps} ${e.suggested_load_kg}`))
     const earnedKg = lifted ? lifted.e.suggested_load_kg! + 4 : 0
     const earned = lifted ? swapped.map(w => w.week_number !== 3 ? w : { ...w, days: w.days.map(d => d.day !== lifted.d ? d : { ...d, exercises: d.exercises.map((e, i) => i === lifted.i ? { ...e, suggested_load_kg: earnedKg, suggested_load: `${earnedKg}kg` } : e) }) }) : swapped
-    const kept = await silently(() => rebuildAgainstProfile(sam, [], earned, [3], { ...untrainedPlanContext(cal(SUN)), fromDate: '2026-10-19' }, 'gate:load'))
+    // K1 (the lead, 11 Dec 2026): an earned weight carries only on a road whose cause is not about load (loadCarries).
+    const kept = await silently(() => rebuildAgainstProfile(sam, [], earned, [3], { ...untrainedPlanContext(cal(SUN)), fromDate: '2026-10-19', loadCarries: true }, 'gate:load'))
     const after = kept[2].days.flatMap(d => d.exercises).find(e => e.name === lifted?.e.name && e.reps === lifted?.e.reps)
-    check('a weight the plan had moved up to is kept at the same reps (never back to the estimate)', !!lifted && !!after && (after.suggested_load_kg ?? 0) >= earnedKg - 2.5, { lift: lifted?.e.name, earnedKg, after: after?.suggested_load_kg })
+    const fresh = await silently(() => rebuildAgainstProfile(sam, [], earned, [3], { ...untrainedPlanContext(cal(SUN)), fromDate: '2026-10-19' }, 'gate:load'))
+    const freshKg = fresh[2].days.flatMap(d => d.exercises).find(e => e.name === lifted?.e.name && e.reps === lifted?.e.reps)?.suggested_load_kg
+    check('...on a road about load (the default) the fresh weight stands, never his earned one', freshKg != null && freshKg < earnedKg, { freshKg, earnedKg })
+    check('a weight the plan had moved up to is kept at the same reps (never back to the estimate) on a days or length change', !!lifted && !!after && (after.suggested_load_kg ?? 0) >= earnedKg - 2.5, { lift: lifted?.e.name, earnedKg, after: after?.suggested_load_kg })
     const plainKg = plainRows.find(e => e.name === lifted?.e.name)?.suggested_load_kg
     check('...the contrast: without the earned weight the rebuild prints less', plainKg != null && plainKg < earnedKg, { plainKg, earnedKg })
   }
@@ -194,10 +198,10 @@ async function main() {
     const kinds = /const REBUILD_CARD_KINDS = new Set\(\[([^\]]+)\]\)/.exec(chat)?.[1] ?? ''
     check('the five rebuild tools are finished by the trial', ['propose_schedule_change', 'propose_session_length', 'propose_style_change', 'propose_goal_change', 'propose_concurrent_activity'].every(k => kinds.includes(`'${k}'`)), kinds)
     check('...the dispatcher calls it before a card is made', /REBUILD_CARD_KINDS\.has\(result\.proposal\.kind\)\)[\s\S]{0,200}await finishRebuildCard\(/.test(chat))
-    check('...the trial is the confirm path itself, seeded', /rebuildFromCurrentWeek\(after, exerciseExclusions, mesocycle, start\.fromWeek, context, \{ fromDate: start\.fromDate, seedKey \}\)/.test(chat))
+    check('...the trial is the confirm path itself, seeded', /rebuildFromCurrentWeek\(after, exerciseExclusions, mesocycle, start\.fromWeek, context, \{ fromDate: start\.fromDate, seedKey(?:, keep: [^}]*)? \}\)/.test(chat))
     check('...and the seed and start reach the payload confirm reads', /payload: \{ \.\.\.p, fromWeek: start\.fromWeek, fromDate: start\.fromDate, seedKey \}/.test(chat))
     const exec = code('src/lib/pending-action-executor.ts')
-    const runs = (exec.match(/rebuildFromCurrentWeek\(updated, exclusions, mesocycle, payload\.fromWeek, context, \{ fromDate: payload\.fromDate, seedKey: payload\.seedKey \}\)/g) ?? []).length
+    const runs = (exec.match(/rebuildFromCurrentWeek\(updated, exclusions, mesocycle, payload\.fromWeek, context, \{ fromDate: payload\.fromDate, seedKey: payload\.seedKey(?:, (?:keep|loadCarries): [^}]*)? \}\)/g) ?? []).length
     // 7 since 13 Nov 2026: the running goal (strategy slice 6) is a seventh rebuild executor. 8 since 29 Nov 2026: cardio
     // days by chat (the lead's review of item 1, MUST 3) joined the same road.
     check('every rebuild executor passes the start and the seed (8)', runs === 8, runs)
@@ -208,7 +212,7 @@ async function main() {
     const rebuildBody = /export (?:async )?function rebuildAgainstProfile[\s\S]*?\n}\n/.exec(adapt)?.[0] ?? ''
     check('a temporary KIT change is carried through a rebuild, not dropped', rebuildBody.length > 0 && /constraintProfile\(clone, context\.constraints\)/.test(rebuildBody) && !/temporaryEquipment: null/.test(rebuildBody), rebuildBody.length)
     check('...for as long as any temporary change runs', /const injuryEnds = live\.map\(/.test(code('src/lib/plan-edit-context.ts')))
-    check('the Profile rebuild offer lists the changes too, from the same seeded trial', /describeRebuild\(mesocycle, trial\.mesocycle/.test(code('src/App.tsx')) && /rebuildPlanFrom\(profile, rebuildPreview\?\.seedKey\)/.test(code('src/App.tsx')) && /rebuildFromCurrentWeek\(p, effectiveExclusions, mesocycle, currentWeek, context, \{ seedKey \}\)/.test(code('src/App.tsx')))
+    check('the Profile rebuild offer lists the changes too, from the same seeded trial', /describeRebuild\(mesocycle, trial\.mesocycle/.test(code('src/App.tsx')) && /rebuildPlanFrom\(profile, rebuildPreview\?\.seedKey(?:, planInvalidation)?\)/.test(code('src/App.tsx')) && /rebuildFromCurrentWeek\(p, effectiveExclusions, mesocycle, currentWeek, context, \{ seedKey(?:, \.\.\.\(run\.fromDate \? \{ fromDate: run\.fromDate \} : \{\}\))?(?:, \.\.\.rebuildKeepFor\(p, cause\))? \}\)/.test(code('src/App.tsx')))
     const fn = code('supabase/functions/chat-gemini/index.ts')
     const withStarts = ['propose_schedule_change', 'propose_session_length', 'propose_style_change', 'propose_goal_change', 'propose_concurrent_activity']
       .filter(t => { const i = fn.indexOf(`name: "${t}"`); return i >= 0 && /starts: \{/.test(fn.slice(i, i + 4000)) })

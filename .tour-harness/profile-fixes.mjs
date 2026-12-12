@@ -158,7 +158,7 @@ await wait(400)
 await pointAt(`[...document.querySelectorAll('[role="option"]')].find(o => /full gym/i.test(o.textContent))`)
 const detail4 = await until(() => text('[data-testid="plan-invalidation-detail"]'))
 check('4a. moving to more kit offers a rebuild (the fixture binds)', !!bigger && !!opened4 && !!detail4, { kitNow, detail4 })
-check('4b. ...that says the plan leaves out what you can now do, not "equipment you do not have"', /less kit than you have now/.test(detail4 ?? '') && !/do not have/.test(detail4 ?? ''), detail4)
+check('4b. ...that says the plan was built for less kit, not "equipment you do not have"', /more kit than your plan was built for/.test(detail4 ?? '') && !/equipment you do not have/.test(detail4 ?? ''), detail4)
 
 // --- 5. Tap sizes ----------------------------------------------------------------------------
 console.log('\n  5. Chips and the Add button are 44px')

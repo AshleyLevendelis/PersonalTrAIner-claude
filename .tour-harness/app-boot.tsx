@@ -29,6 +29,7 @@ import { makeFakeSupabase, type Db } from './fake-supabase'
 import { setDevClockOverride } from '@/lib/dev-clock'
 import { generateMesocycle, setRandomSource } from '@/lib/exercise-plan'
 import { toRow } from '@/lib/mesocycle-shape'
+import { stampEngineVersion } from '@/lib/plan-version'
 import { seededRngFromKey } from '@/lib/seeded-random'
 import { computeMealMacros } from '@/lib/food-db'
 import { computeTargets } from '@/lib/nutrition-targets'
@@ -47,11 +48,13 @@ const PLAN_TODAY = new URLSearchParams(location.search).has('plan-today')
 // a returning phone reads), his 16 Nov 2026 calendar. verify:live-test-nov14 section D.
 const PLAN_SUNDAY = new URLSearchParams(location.search).has('plan-sunday')
 const sundayBefore = (() => { const d = new Date(anchorNowMs()); d.setDate(d.getDate() - d.getDay()); d.setHours(20, 0, 0, 0); return d })()
+// ?plan-days-ago=N: the plan began N days ago (an INPUT, the pause driver's long-pause case); 9 when absent.
+const PLAN_DAYS_AGO = new URLSearchParams(location.search).has('plan-days-ago') ? Number(new URLSearchParams(location.search).get('plan-days-ago')) : 9
 // ?strength-week: the plan was started seven weeks earlier (an INPUT: when he began), so today falls in the first week of
 // its Maximal Strength block, where the squat's work is 4-6 and builds up in three rows (11 Dec 2026, the build-up by
 // pattern and intensity). For verify:watch-sets, whose warm-up section needs three rows.
 const STRENGTH_WEEK = new URLSearchParams(location.search).has('strength-week')
-const created = PLAN_SUNDAY ? sundayBefore.toISOString() : new Date(anchorNowMs() - (PLAN_TODAY ? 0 : 9 + (STRENGTH_WEEK ? 49 : 0)) * 86400000).toISOString()
+const created = PLAN_SUNDAY ? sundayBefore.toISOString() : new Date(anchorNowMs() - (PLAN_TODAY ? 0 : PLAN_DAYS_AGO + (STRENGTH_WEEK ? 49 : 0)) * 86400000).toISOString()
 const TRAIN_TODAY = new URLSearchParams(location.search).has('session-day')
 // ?cardio-day: he trains Sunday, Monday, Wednesday and Friday and asked for two cardio days a week (INPUTS: Profile's
 // days and "Cardio days a week"); the generator then decides which days are cardio. verify:watch-workouts reads the
@@ -106,6 +109,8 @@ const SETUP_TYPO = new URLSearchParams(location.search).has('setup-typo')
 // ?knee-injury: a knee on the injuries list (an INPUT), so Profile's Injuries & health sheet has one ticked, for
 // verify:tester-shot-mask (the report picture must leave that sheet out).
 const KNEE_INJURY = new URLSearchParams(location.search).has('knee-injury')
+const DUE_DATE = new URLSearchParams(location.search).get('due')
+const PAUSED_DAYS_AGO = new URLSearchParams(location.search).has('paused-days-ago') ? Number(new URLSearchParams(location.search).get('paused-days-ago')) : null
 
 // ?clear-storage: a phone with nothing kept from an earlier visit, wiped HERE, before anything of the app's runs, so a
 // page the driver just left cannot write into it afterwards.
@@ -188,6 +193,11 @@ const profileRow = {
   bmr: 1800, tdee: 2500, calorie_target: 2700, protein_g: 160, carbs_g: 320, fat_g: 80,
   ...(SETUP_TYPO ? { weight_kg: 187 } : {}),
   ...(KNEE_INJURY ? { injuries: ['knee'] } : {}),
+  // ?paused-days-ago=N: he paused his plan N days ago and has not resumed (an INPUT: the date the pause began), for
+  // verify:pause-resume.
+  ...(PAUSED_DAYS_AGO != null ? { plan_paused_since: isoOf(new Date(anchorNowMs() - PAUSED_DAYS_AGO * 86400000)) } : {}),
+  // ?due=YYYY-MM-DD: her due date as saved (an INPUT, with ?persona=pregnant), for verify:due-date-rebuild.
+  ...(DUE_DATE ? { due_date: DUE_DATE } : {}),
   // ?goal=: his stated goal (an INPUT), for a driver whose subject a goal decides: a functional week keeps its carry and
   // core superset, which a hypertrophy week trades for upper work (the QA walker's Q2, 11 Dec 2026).
   ...(new URLSearchParams(location.search).get('goal') ? { fitness_goal: new URLSearchParams(location.search).get('goal') } : {}),
@@ -282,9 +292,18 @@ const meal = (slot: string, idx: number, name: string, ingredients: { name: stri
   }
 }
 
+// ?plan-older: his plan was saved BEFORE the latest version of the app's programming (INPUTS: the rows as an older engine
+// left them: a longer session's shape, no version stamp), for verify:plan-update. Every other stored plan here is one
+// saved by today's version (an INPUT too: the stamp the rows carry), so no other driver is offered the update.
+const PLAN_OLDER = new URLSearchParams(location.search).has('plan-older')
+const storedWeeks = PLAN_OLDER ? (() => {
+  setRandomSource(seededRngFromKey('app-boot:older'))
+  return generateMesocycle({ ...profileRow, session_duration_preference: '90+' } as unknown as UserProfile)
+})() : stampEngineVersion(weeks, { liveWeek: 1 })
+
 const db: Db = {
   fitness_profiles: FRESH_PHONE ? [] : [profileRow],
-  mesocycle_weeks: PLAN_SUNDAY ? weeks.map(w => ({ ...toRow(PROFILE_ID, w), created_at: created })) : [], exercise_plans: [],
+  mesocycle_weeks: PLAN_SUNDAY ? storedWeeks.map(w => ({ ...toRow(PROFILE_ID, w), created_at: created })) : [], exercise_plans: [],
   meal_plan_slots: [
     meal('breakfast', 0, 'Porridge with berries', [{ name: 'dry oats', quantity: 90, unit: 'g' }, { name: 'whole milk', quantity: 300, unit: 'ml' }, { name: 'blueberries', quantity: 100, unit: 'g' }]),
     meal('lunch', 0, 'Chicken and rice', [{ name: 'raw chicken breast', quantity: 205, unit: 'g' }, { name: 'dry white rice', quantity: 90, unit: 'g' }]),
@@ -378,7 +397,7 @@ const fake = makeFakeSupabase(db, { session: { user: { id: USER_ID, email: null 
 setSupabaseClient(makeFakeSupabase(db, { session: { user: { id: USER_ID, email: null } }, slowMs: 0, alwaysUp: true }) as never)
 void (async () => {
 const { saveMesocycle } = await import('@/lib/mesocycle-persistence')
-await saveMesocycle(PROFILE_ID, weeks, created)
+await saveMesocycle(PROFILE_ID, storedWeeks, created)
 setSupabaseClient(fake)
 ;(window as unknown as Record<string, unknown>).__fakeDb = db
 // THE PHONE APP'S BACK (verify:phone-back): window.__ptBack, as main.tsx installs it in the phone app.

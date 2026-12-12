@@ -5,7 +5,7 @@ import { dayAndDate, justDayLabel, withoutOfferWords } from '@/lib/offer-text'
 import { dayArgInHisWords, liftMissingToday } from '@/lib/said-day'
 import { bestFor } from '@/lib/hold-best'
 import { sportToOffer, sportIsOtherTraining, alreadyNoted } from '@/lib/sport-offer'
-import { dueDateAsked } from '@/lib/due-date-ask'
+import { dueDateAsked, dueDateSaid, DUE_DATE_REBUILD_WORDS } from '@/lib/due-date-ask'
 import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS, pregnancyWeeksOn, isHealthCondition, zonesBarred } from '@/lib/health-conditions'
 import { conditionsSaid, conditionOfferName, HEALTH_CONDITION_OFFER_WORDS } from '@/lib/condition-offer'
 import { plainTyped } from '@/lib/typed-text'
@@ -72,6 +72,7 @@ import { buildCoachEatenSummary, eatenWindow } from '@/lib/coach-eaten'
 import { buildCoachWeekReview, weekReviewDates } from '@/lib/coach-week-review'
 import { changeSinceStart } from '@/lib/weight-trend'
 import { getExerciseEntry, getExerciseId, dayLiftPatterns, getVolumeRole } from '@/lib/exercise-db'
+import { PLAN_UPDATE_WORDS } from '@/lib/plan-update'
 import { createPendingAction, claimPendingAction, declinePendingAction, markExecuting, resolvePendingAction, getPendingAction, expireOldPendingActions, isWithinUndoWindow, undoWindowEndsAt, pendingWindowPassed, offerSurvivesFailedSave, type PendingActionReceipt } from '@/lib/pending-actions-store'
 import { APPEND_PROPOSAL_KINDS, INTENT_PROPOSAL_VERB, buildIntentProposal } from '@/lib/intent-proposal'
 import { buildWeighInProposal, executeWeighIn, WEIGH_IN_RECEIPT_HOLD_DETAIL, weighInCorrectionReceiptDetail, type WeighInPayload } from '@/lib/weigh-in-proposal'
@@ -80,7 +81,7 @@ import { pickAccountabilityCheckIn } from '@/lib/accountability'
 import { undoEatenCorrection } from '@/lib/eaten-correction'
 import { isBirthday } from '@/lib/body-units'
 import { wontText, timingRuleEffect, APPLIES_AT_NEXT_REBUILD } from '@/lib/fact-display'
-import { executeExerciseSwap, executeExerciseRemove, executeExerciseReorder, executeExerciseAdd, type ExerciseAddPayload, executeExerciseBan, type ExerciseBanPayload, undoSessionEdit, type ExerciseRemovePayload, type ExerciseReorderPayload, executeMealSwap, executeMealAddition, applyMealOptionToSlot, undoMealAddition, undoExerciseSwap, executeInjuryAdaptation, executeLastingInjury, executeInjuryRecovered, executeEquipmentAdaptation, executeVolumeChange, volumeStepForWeek, executeSessionShorten,
+import { executeExerciseSwap, executeExerciseRemove, executeExerciseReorder, executeExerciseAdd, type ExerciseAddPayload, executeExerciseBan, type ExerciseBanPayload, undoSessionEdit, type ExerciseRemovePayload, type ExerciseReorderPayload, executeMealSwap, executeMealAddition, applyMealOptionToSlot, undoMealAddition, undoExerciseSwap, executeInjuryAdaptation, executeLastingInjury, executeInjuryRecovered, bringStandInsBack, executeEquipmentAdaptation, executeVolumeChange, volumeStepForWeek, executeSessionShorten,
   executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeCardioDays, type CardioDaysPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, planExerciseDose, executeExerciseDose, type ExerciseDosePayload, pastSessionRow, undoPastDayLog, setPastSetEffort, type PastDayLogToken, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
 import { planSessionKindToday, sessionKindFrom, buildSessionKindTodayProposal, SESSION_KINDS } from '@/lib/session-kind'
 import { STYLE_OPTIONS, OFFERED_STYLE_OPTIONS, DURATION_OPTIONS, GOAL_OPTIONS } from '@/lib/onboarding-slots'
@@ -155,7 +156,7 @@ import { createPlanAdaptation, type PlanAdaptationRow } from '@/lib/plan-adaptat
 import { loadPlanEditContext } from '@/lib/plan-edit-context'
 import { planDaysInWindow, describeDateSpan, dayAndMonth, shortDate, type PlanDayOnDate } from '@/lib/plan-guard'
 import { areaInWords, endsOn, isAdaptationActive } from '@/lib/effective-constraints'
-import { detectPlanInvalidation, rebuildFromCurrentWeek, type PlanInvalidation } from '@/lib/plan-invalidation'
+import { detectPlanInvalidation, rebuildFromCurrentWeek, rebuildKeepsLifts, rebuildLoadCarries, type PlanInvalidation } from '@/lib/plan-invalidation'
 import { resolveRebuildStart, describeRebuild } from '@/lib/rebuild-card'
 import { updateProfileField } from '@/lib/profile-store'
 import { substituteForInjury, substituteForEquipment, assessAdaptation, countSlots } from '@/lib/plan-adaptations'
@@ -539,6 +540,8 @@ interface ChatAssistantProps {
    * function, the same one the Exercise tab's offer calls. A sentence on failure, null on success.
    */
   onRestartPlan?: () => Promise<string | null>
+  /** "Update my plan to the latest version" (plan-update.ts): App's one controller, shared with the Exercise line and Profile. */
+  planUpdate?: import('@/lib/plan-version').PlanUpdateController | null
   /** Pause or resume the plan (his "Add a pause"): App's one function, the same Profile's switch calls. Null when done. */
   onPlanPause?: (pause: boolean) => Promise<string | null>
   /**
@@ -690,7 +693,7 @@ const FOOD_OFFER_KINDS = new Set(['propose_meal_swap', 'propose_meal_addition', 
 /** How long a cleared chat can be put back (the app's other Undo lines use ten seconds or more). */
 const CLEAR_UNDO_MS = 10_000
 
-export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, onProfileAnswerUndone, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, fatLossTrend = null, fatLoss, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, mealsElsewhere, freestyle, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
+export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, onProfileAnswerUndone, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, fatLossTrend = null, fatLoss, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, planUpdate = null, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, mealsElsewhere, freestyle, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
   // "Show numbers" off (slice 4b): no calorie figure in the chat's own pills or cards (QA, 14 Nov 2026).
   const showNumbers = useShowNumbers()
   // NL logging (§3) writes through the SAME frozen session identity +
@@ -4517,7 +4520,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     if ('refusal' in start) return { refusal: start.refusal }
     const seedKey = `${built.scopeKey}:${start.fromDate}`
     const context = await loadEditContext()
-    const trial = await rebuildFromCurrentWeek(after, exerciseExclusions, mesocycle, start.fromWeek, context, { fromDate: start.fromDate, seedKey })
+    const trial = await rebuildFromCurrentWeek(after, exerciseExclusions, mesocycle, start.fromWeek, context, { fromDate: start.fromDate, seedKey, keep: rebuildKeepsLifts(kind === 'propose_style_change' ? 'training_style' : kind === 'propose_goal_change' ? 'fitness_goal' : null), loadCarries: rebuildLoadCarries(kind === 'propose_schedule_change' ? 'training_days' : kind === 'propose_session_length' ? 'session_duration_preference' : kind === 'propose_style_change' ? 'training_style' : kind === 'propose_goal_change' ? 'fitness_goal' : null) })
     if (!trial.ok || !trial.mesocycle) return { refusal: `I couldn't work that out on your plan just now (${trial.error ?? 'the rebuild failed'}), so nothing has changed. Try again in a moment.` }
     const lines = describeRebuild(mesocycle, trial.mesocycle, { start, planCreatedAt: planCreatedAt ?? profile.created_at, moves: context.calendar.moves, today: context.calendar.today })
     if (lines.length === 0) return { refusal: `That wouldn't change anything in your plan ${start.said} — the days it would touch are already trained or already like that.` }
@@ -6696,6 +6699,33 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
   }
 
   /**
+   * UPDATE MY PLAN TO THE LATEST VERSION (his ruling 11 Dec 2026; plan-update.ts). The card is App's one controller's
+   * trial, word for word, the same the Exercise line and Profile's row show; Apply and Undo go through the same
+   * controller. An up-to-date plan, or an update that would change nothing, is said so and builds no card.
+   */
+  const buildPlanUpdateProposal = async (rawArgs: Record<string, unknown>):
+    Promise<{ ok: true; scopeKey: string; preconditions: Record<string, unknown>; payload: Record<string, unknown>; diff: import('@/lib/pending-actions-store').ProposalDiff }
+    | { ok: false; refusal: string }> => {
+    if (!planUpdate) return { ok: false, refusal: PLAN_UPDATE_WORDS.noPlan }
+    const t = await planUpdate.plan()
+    if (t.kind !== 'offer') return { ok: false, refusal: t.text }
+    return {
+      ok: true,
+      scopeKey: `${profile.id}:propose_plan_update:${t.fromDate}`,
+      preconditions: { fromWeek: t.fromWeek, fromDate: t.fromDate },
+      payload: { seedKey: t.seedKey, fromWeek: t.fromWeek, fromDate: t.fromDate, planCreatedAt: planCreatedAt ?? profile.created_at },
+      diff: {
+        lead: ask('update your plan to the latest version'),
+        rows: [{ field: 'Plan', before: 'Built with an older version', after: 'The latest version, from today' }],
+        unchanged: [t.position, t.stays],
+        implications: [{ severity: 'info', text: t.why }, ...t.lines.map(text => ({ severity: 'info' as const, text }))],
+        rationale: typeof rawArgs.origin_verbatim_quote === 'string' ? rawArgs.origin_verbatim_quote : undefined,
+        reversible: true,
+      },
+    }
+  }
+
+  /**
    * PAUSE OR RESUME THE PLAN (his ruling 14 Nov 2026, "Add a pause"). Refused when it would change nothing; confirmed
    * through App's handlePlanPause, the same function Profile's switch calls.
    */
@@ -8461,6 +8491,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const pp = buildPlanPauseProposal(result.proposal.rawArgs ?? {})
         if (pp.ok) built = { scopeKey: pp.scopeKey, preconditions: pp.preconditions, payload: pp.payload, diff: pp.diff }
         else refusal = pp.refusal
+      } else if (result.proposal.kind === 'propose_plan_update') {
+        const upd = await buildPlanUpdateProposal(result.proposal.rawArgs ?? {})
+        if (upd.ok) built = { scopeKey: upd.scopeKey, preconditions: upd.preconditions, payload: upd.payload, diff: upd.diff }
+        else refusal = upd.refusal
       } else if (result.proposal.kind === 'propose_plan_restart') {
         const restart = buildPlanRestartProposal(result.proposal.rawArgs ?? {})
         if (restart.ok) built = { scopeKey: restart.scopeKey, preconditions: restart.preconditions, payload: restart.payload, diff: restart.diff }
@@ -9411,6 +9445,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
     const pauseOffer = !failed && !pendingAction && asksToPause(userText) ? buildPlanPauseProposal({ action: 'pause', origin_verbatim_quote: userText }) : null
     if (!failed && !pendingAction) {
       if (saidPregnant(userText) && !isPregnant(profile)) await offerFromApp('propose_pregnancy_tick', buildPregnancyTickProposal(userText))
+      // HER DUE DATE, said in the chat (his ruling 11 Dec 2026): the app offers to save it; saved, the plan follows her
+      // weeks at once, the same rebuild as Profile's date.
+      else if (isPregnant(profile) && saidDueDate(userText)) await offerFromApp('propose_due_date', buildDueDateProposal(userText, saidDueDate(userText)!))
       // "I'M ALLERGIC TO TREE NUTS" offers the allergy card (his ruling 15 Nov 2026); never saved silently.
       else if (allergensSaid(userText).some(x => !allergiesOf(profile).some(r => r.allergen === x))) {
         await offerFromApp('propose_allergy_record', buildAllergyRecordProposal(userText, allergensSaid(userText).filter(x => !allergiesOf(profile).some(r => r.allergen === x))))
@@ -9492,6 +9529,25 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       },
     }
   }
+
+  /** A due date she stated, when it is new (not the one saved). */
+  const saidDueDate = (text: string): string | null => {
+    const d = dueDateSaid(text, getLocalDateString(getAppNow(profile.id)))
+    return d && d !== (profile.due_date ?? null) ? d : null
+  }
+  /** "Save your due date as ...?": the date she said, saved on her tap, and the plan follows her weeks. */
+  const buildDueDateProposal = (said: string, dueDate: string) => ({
+    scopeKey: `${profile.id}:propose_due_date`,
+    preconditions: { due_date: profile.due_date ?? null },
+    payload: { dueDate } as Record<string, unknown>,
+    diff: {
+      lead: ask(DUE_DATE_REBUILD_WORDS.offer(shortDate(dueDate))),
+      rows: [{ field: 'Due date', before: profile.due_date ? shortDate(profile.due_date) : 'Not set', after: shortDate(dueDate) }],
+      unchanged: [PREGNANCY_TICK_WORDS.unchanged],
+      rationale: said,
+      reversible: false,
+    },
+  })
 
   /** "Tick Pregnant?": the one switch for exercise, calories and food (his rulings 15 Nov 2026). */
   const buildPregnancyTickProposal = (said: string) => ({
@@ -10028,6 +10084,20 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const offer = detectPlanInvalidation(profile, { health_conditions: next })
         if (offer) onPlanInvalidated?.(offer)
       }
+    } else if (row.kind === 'propose_due_date') {
+      // SAVED FIRST, THEN THE PLAN FOLLOWS (his ruling 11 Dec 2026): the same automatic rebuild Profile's date runs.
+      const dueDate = String((row.payload as { dueDate?: string }).dueDate ?? '')
+      const { error } = await supabase.from('fitness_profiles').update({ due_date: dueDate }).eq('id', profile.id)
+      const ok = !error && /^\d{4}-\d{2}-\d{2}$/.test(dueDate)
+      receipt = ok ? { landed: [DUE_DATE_REBUILD_WORDS.saved], failed: [] } : { landed: [], failed: [{ op: 'propose_due_date', error: DUE_DATE_REBUILD_WORDS.saveFailed }] }
+      title = ok ? RECEIPTS['propose_due_date'].done : RECEIPTS['propose_due_date'].failed
+      rows = ok ? [{ label: 'Due date', detail: shortDate(dueDate) }] : []
+      undoToken = undefined
+      if (ok) {
+        onProfileChanged({ due_date: dueDate })
+        const offer = detectPlanInvalidation(profile, { due_date: dueDate })
+        if (offer) onPlanInvalidated?.(offer)
+      }
     } else if (row.kind === 'propose_pregnancy_tick') {
       // The same column and the same rebuild offer as Profile's tick (one switch, two roads).
       const next = [...new Set([...healthConditionsOf(profile), 'pregnancy'])]
@@ -10053,6 +10123,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
       title = ok ? RECEIPTS['propose_plan_pause'].done : RECEIPTS['propose_plan_pause'].failed
       rows = ok ? [{ label: 'Plan', detail: pause ? PAUSE_WORDS.card : 'Running' }] : []
       undoToken = undefined
+    } else if (row.kind === 'propose_plan_update') {
+      // ONE CONTROLLER FOR EVERY SURFACE (plan-update.ts): the same seeded rebuild the card was read off, and the same
+      // put-back the Exercise line's Undo uses.
+      const out = planUpdate ? await planUpdate.confirm(String((row.payload as { seedKey?: unknown }).seedKey ?? '')) : { ok: false, text: PLAN_UPDATE_WORDS.failed }
+      receipt = out.ok
+        ? { landed: [out.text], failed: [] }
+        : { landed: [], failed: [{ op: 'propose_plan_update', error: out.text }] }
+      title = out.ok ? RECEIPTS['propose_plan_update'].done : RECEIPTS['propose_plan_update'].failed
+      rows = out.ok ? [{ label: 'Plan', detail: 'The latest version, from today' }] : []
+      undoToken = out.ok ? row.id : undefined
     } else if (row.kind === 'propose_plan_restart') {
       // ONE FUNCTION FOR BOTH SURFACES: App's handleRestartPlan, which the Exercise tab's
       // "Start again from week 1" also calls. No Undo: the old plan is replaced, and the
@@ -10195,6 +10275,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
           // Worked out against the profile as it WAS, like Profile does.
           const offer = detectPlanInvalidation(profile, { injuries: nextInjuries })
           onProfileChanged({ injuries: nextInjuries })
+          // HIS LIFTS COME BACK WHETHER OR NOT HE TAKES THE REBUILD (the lead's #12): a lift that stood in for one of his
+          // because of this injury goes back to his on every day from today nobody has trained.
+          const back = await bringStandInsBack({ ...profile, injuries: nextInjuries }, mesocycle, await loadEditContext(), exerciseExclusions)
+          if (back.back > 0) {
+            onMesocycleUpdated(back.mesocycle)
+            receipt = { landed: [...receipt.landed, `Your plan: ${back.back === 1 ? 'an exercise that stood in for one of yours is' : `${back.back} exercises that stood in for yours are`} back to yours`], failed: [] }
+          }
           if (offer) onPlanInvalidated?.(offer)
         }
       }
@@ -11098,6 +11185,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, activeAda
         const back = await undoSessionKindTodayWrite(profile.id, mesocycle, payload.weekNumber, payload.dayName, working.length, [...new Set(working.map(l => l.exercise_name))], row.pre_image as MesocycleWeek[] | null)
         if (!back.ok) return { refused: back.refusal, keep: false }
         onMesocycleUpdated(back.mesocycle)
+      } else if (row.kind === 'propose_plan_update') {
+        // THE CONTROLLER'S PUT-BACK, the Exercise line's own: only while the plan is as the update left it and no set
+        // has been logged on a day it changed; its sentence is the refusal.
+        if (!planUpdate) return { refused: RECEIPTS_UNDONE.cannot, keep: false }
+        const back = await planUpdate.undo()
+        if (!back.ok) return { refused: back.text, keep: false }
       } else if (row.kind === 'propose_session_rebuild') {
         // ONE WEEK, same as shortening: a rebuild is today-only by definition.
         const payload = row.payload as unknown as SessionRebuildPayload

@@ -68,6 +68,10 @@ export const PAUSE_WORDS = {
   notLive: "Pausing isn't switched on yet.",
   done: 'Your plan is paused. Nothing is due and I won\'t send workout reminders until you resume. Meals carry on.',
   resumed: 'Welcome back. Your plan is running again. If you\'ve been away 10 days or more, your first session back is eased in.',
+  notLoaded: "Your plan hasn't loaded yet, so it can't resume just now. Try again in a moment.",
+  // AFTER HER DUE DATE (the lead's ruling P, 11 Dec 2026): the postnatal restart, never the pregnancy-era plan back.
+  restartTitle: 'Start your plan again from week 1?',
+  restartDetail: 'A fresh plan with a testing week to find your weights again, built without the pregnancy settings. Everything you have already logged stays exactly as it is.',
   offerPause: 'Pause your plan from today? Nothing will be due or count as missed, and no workout reminders until you resume.',
   offerResume: 'Start your plan again from today? If you\'ve been away 10 days or more, your first session back is eased in.',
   unchanged: 'Your meals, history and settings stay as they are.',
@@ -79,4 +83,58 @@ export const PAUSE_WORDS = {
   dueDateLine: "Congratulations, or good luck if your baby's still on the way. Your training is paused. Start again once you've had your 6-8 week postnatal check with your GP.",
   dueDateResume: "I've had my check, start again",
   dueDateResumed: 'Welcome back. Your pregnancy settings are off now, and your first sessions back are eased in.',
+}
+
+/**
+ * PAUSE OR RESUME, IN ORDER (App's handlePlanPause; the lead's #14, 12 Dec 2026). The pause is written first, then, on a
+ * resume after her due date, the pregnancy settings come off; if they cannot, the pause is put back, so both stay as they
+ * were and she is told it did not resume. Before the pause's migration nothing is written and nothing changes here
+ * (`notLive`), except her due-date pause, which is read off the due date and so ends when the settings come off. A resume
+ * waits for the plan to load (`notLoaded`). After her due date the postnatal restart is offered (the lead's ruling P),
+ * never the pregnancy-era plan back.
+ *
+ * Returns what App does next: `said` to show (null when done), the profile patch to mirror, and whether to offer the
+ * restart. Nothing is mirrored when `said` is set.
+ */
+export async function runPlanPause(opts: {
+  pause: boolean
+  /** Resuming after her due date: the pregnancy settings come off and the restart is offered. */
+  endsPregnancy: boolean
+  /** The plan is loaded (a resume refuses without it). */
+  planLoaded: boolean
+  /** The saved pause before this change, put back if the second write fails. */
+  previousSince: string | null
+  /** The date a pause begins (today). */
+  today: string
+  savePause: (since: string | null) => Promise<'saved' | 'not-yet'>
+  takePregnancyOff: () => Promise<void>
+}): Promise<{ said: string | null; patch?: { plan_paused_since?: string | null; pregnancyOff?: true }; restart?: true }> {
+  const since = opts.pause ? opts.today : null
+  if (!opts.pause && !opts.planLoaded) return { said: PAUSE_WORDS.notLoaded }
+  const failed = opts.pause ? "Your plan didn't pause just now. Try again in a moment." : "Your plan didn't resume just now. Try again in a moment."
+  let outcome: 'saved' | 'not-yet'
+  try {
+    outcome = await opts.savePause(since)
+  } catch (err) {
+    console.error('Saving the plan pause failed:', err)
+    return { said: failed }
+  }
+  if (outcome === 'not-yet' && !opts.endsPregnancy) return { said: PAUSE_WORDS.notLive }
+  if (!opts.endsPregnancy) return { said: null, patch: { plan_paused_since: since } }
+  try {
+    await opts.takePregnancyOff()
+  } catch (err) {
+    console.error('Taking the pregnancy settings off on resume failed:', err)
+    if (outcome === 'saved') {
+      try {
+        const back = await opts.savePause(opts.previousSince)
+        if (back !== 'saved') console.error('Putting the plan pause back after a failed resume did not save:', back)
+      } catch (putBackErr) {
+        // Her due date still pauses the plan (it is read off the profile), so what she sees stays paused either way.
+        console.error('Putting the plan pause back after a failed resume failed:', putBackErr)
+      }
+    }
+    return { said: failed }
+  }
+  return { said: null, patch: { pregnancyOff: true, ...(outcome === 'saved' ? { plan_paused_since: since } : {}) }, restart: true }
 }

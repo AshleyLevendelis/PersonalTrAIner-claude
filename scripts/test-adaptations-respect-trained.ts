@@ -333,7 +333,10 @@ async function main() {
     // The days the ease-off changed that he has not touched since: found from its own record (every changed day
     // still ahead except the Thursday of week 2 he edited above), never assumed to be a Saturday.
     const untouched = knee.changes.filter(c => !guard(c.weekNumber, c.dayName) && !(c.weekNumber === 2 && c.dayName === 'Thursday'))
-    check('a day nobody touched since goes back exactly as it was (same object)', untouched.length >= 1 && untouched.every(c => dayOf(ended.mesocycle, c.weekNumber, c.dayName) === dayOf(plan, c.weekNumber, c.dayName)), untouched.map(c => `${c.weekNumber}:${c.dayName}`))
+    // 12 Dec 2026, the lead's #3: the stored day never comes back WHOLE (its weights predate the ease-off); its lifts come
+    // back by name, in their places, and are priced afresh by the ending road (test:ease-off-ending).
+    const sameNames = (c: { weekNumber: number; dayName: string }) => JSON.stringify((dayOf(ended.mesocycle, c.weekNumber, c.dayName)?.exercises ?? []).map(e => e.name)) === JSON.stringify((dayOf(plan, c.weekNumber, c.dayName)?.exercises ?? []).map(e => e.name))
+    check('a day nobody touched since gets every lift back, by name and in its place', untouched.length >= 1 && untouched.every(sameNames), untouched.map(c => `${c.weekNumber}:${c.dayName}`))
     check('on the day the person edited, their swap stays', namesOf(ended.mesocycle, 2, 'Thursday').includes('Wall Sit') && !namesOf(ended.mesocycle, 2, 'Thursday').includes(swapped.before), namesOf(ended.mesocycle, 2, 'Thursday'))
     const others = knee.touchedSlots.filter(s => s.weekNumber === 2 && s.dayName === 'Thursday' && s !== swapped)
     check('...and every other slot the adaptation changed that day is put back', others.length >= 1 && others.every(s => namesOf(ended.mesocycle, 2, 'Thursday').includes(s.before) && (!s.after || !namesOf(ended.mesocycle, 2, 'Thursday').includes(s.after))), { others: others.map(s => `${s.before}/${s.after}`), now: namesOf(ended.mesocycle, 2, 'Thursday') })
@@ -421,10 +424,16 @@ async function main() {
     check('the coach\'s context line is built with the adaptations', /buildCoachInjuriesSummary\(profile, activeAdaptations, getAppNow\(profile\.id\)\)/.test(chat))
     check('a profile write in the coach still uses the saved profile', /executeLastingInjury\(profile, mesocycle, payload,/.test(chat) && /executeInjuryRecovered\(profile, payload\)/.test(chat) && !/onProfileChanged\(\{ injuries: [^}]*poolProfile/.test(chat))
     check('Profile lists active adaptations under Injuries, with End now', /<h3 className="ds-label">Injuries<\/h3>[\s\S]{0,700}<ActiveAdaptationLines[\s\S]{0,200}onEnd=\{onEndAdaptation\}/.test(profileScreen))
-    check('the Exercise tab shows the same line above today\'s session', /<ActiveAdaptationLines[\s\S]{0,260}onEnd=\{onEndAdaptation\}[\s\S]{0,120}<TodayPanel/.test(tab))
+    // ABOVE TODAY'S SESSION, by position (the plan-update line sits between them since 11 Dec 2026): both are found,
+    // the adaptation line carries its End now, and it comes first.
+    {
+      const lineAt = tab.search(/<ActiveAdaptationLines[\s\S]{0,260}onEnd=\{onEndAdaptation\}/)
+      const panelAt = tab.indexOf('<TodayPanel')
+      check('the Exercise tab shows the same line above today\'s session', lineAt >= 0 && panelAt >= 0 && lineAt < panelAt, { lineAt, panelAt })
+    }
     check('"End now" is wired to endAdaptationEarly', /const handleEndAdaptation = async[\s\S]{0,500}endAdaptationEarly\(profile\.id, adaptationId, \{/.test(app))
     check('the coach\'s "recovered" card ends a running adaptation through the same handler', /payload\.endAdaptationId\)[\s\S]{0,400}onEndAdaptation\(payload\.endAdaptationId\)/.test(chat))
-    check('...and offers the rebuild through the same function Profile uses', /const offer = detectPlanInvalidation\(profile, \{ injuries: nextInjuries \}\)[\s\S]{0,120}if \(offer\) onPlanInvalidated\?\.\(offer\)/.test(chat) && /onPlanInvalidated=\{setPlanInvalidation\}/.test(app))
+    check('...and offers the rebuild through the same function Profile uses', /const offer = detectPlanInvalidation\(profile, \{ injuries: nextInjuries \}\)[\s\S]{0,900}if \(offer\) onPlanInvalidated\?\.\(offer\)/.test(chat) && /onPlanInvalidated=\{(?:setPlanInvalidation|handlePlanInvalidated)\}/.test(app))
 
     // Nothing that changes a live plan may opt out of the guard.
     const offenders: string[] = []
@@ -476,11 +485,11 @@ async function main() {
   // -------------------------------------------------------------------------
   {
     const removed = detectPlanInvalidation(sam, { injuries: [] })
-    check('removing the shoulder flag raises the offer', removed === REMOVED_INJURY_OFFER && removed.field === 'injuries', removed)
+    check('removing the shoulder flag raises the offer', removed?.title === REMOVED_INJURY_OFFER.title && removed.field === 'injuries', removed)
     check('it says what comes back, what it costs and what is kept', /from today/.test(removed?.detail ?? '') && /exercises ahead will change/.test(removed?.detail ?? '') && /already logged/.test(removed?.detail ?? '') && /already done/.test(removed?.detail ?? ''), removed?.detail)
     check('no "undefined", "null" or "NaN" in it', !/undefined|null|NaN/.test(`${removed?.title} ${removed?.detail}`))
     const added = detectPlanInvalidation(sam, { injuries: ['shoulders', 'knees'] })
-    check('adding one still raises its own, different offer', !!added && added !== REMOVED_INJURY_OFFER && /Rebuild your plan around this\?/.test(added.title))
+    check('adding one still raises its own, different offer', !!added && added.title !== REMOVED_INJURY_OFFER.title && /Rebuild your plan around this\?/.test(added.title))
     check('swapping one for another is described as the addition', detectPlanInvalidation(sam, { injuries: ['knees'] })?.title === 'Rebuild your plan around this?')
     check('re-saving the same list raises nothing', detectPlanInvalidation(sam, { injuries: ['shoulders'] }) === null)
     const legacy = { ...sam, injuries: ['shoulders', 'tennis elbow'] } as UserProfile

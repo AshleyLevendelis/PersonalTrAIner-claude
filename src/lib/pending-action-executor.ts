@@ -14,7 +14,7 @@
 
 import { didNotSave, DAY_MOVE } from './coach-voice'
 import { adjustDayVolumeAdvised, describeVolumeChange, isVolumeAdjustable, type VolumeDirection } from './volume-adjust'
-import { rebuildFromCurrentWeek, rebuiltLine } from './plan-invalidation'
+import { rebuildFromCurrentWeek, rebuiltLine, rebuildKeepsLifts, rebuildLoadCarries } from './plan-invalidation'
 import { updateProfileField } from './profile-store'
 import { isMissingColumnError } from './missing-column'
 import { isRunningGoal, runningGoalLabel, raceDateWords } from './running'
@@ -1231,6 +1231,30 @@ export async function executeInjuryRecovered(
   return { receipt: { landed: [`Injuries: removed ${payload.injuryCode.replace('_', ' ')}`], failed: [] } }
 }
 
+/**
+ * AN INJURY CLEARED BY THE COACH BRINGS HIS LIFTS BACK, REBUILD OR NOT (the lead's #12, 12 Dec 2026): every lift that
+ * stood in for one of his, on the days from today nobody has trained, goes back once his passes every hard stop for the
+ * profile after the change (keep-his-lifts.ts bringBackOnPlan, the one function every road uses). The weeks that change
+ * are saved; a save that fails keeps the plan as it was and says so. Returns the plan to show.
+ */
+export async function bringStandInsBack(
+  profileAfter: UserProfile,
+  mesocycle: MesocycleWeek[],
+  context: PlanEditContext,
+  exclusions: string[],
+): Promise<{ mesocycle: MesocycleWeek[]; back: number; failed: boolean }> {
+  const { bringBackOnPlan } = await import('./keep-his-lifts')
+  const r = await bringBackOnPlan(mesocycle, profileAfter, context, exclusions)
+  if (r.back.length === 0 || !profileAfter.id) return { mesocycle, back: 0, failed: false }
+  try {
+    await Promise.all(changedWeeks(mesocycle, r.mesocycle).map(w => saveMesocycleWeek(profileAfter.id!, w)))
+  } catch (err) {
+    console.error('bringStandInsBack: saving failed', err)
+    return { mesocycle, back: 0, failed: true }
+  }
+  return { mesocycle: r.mesocycle, back: r.back.length, failed: false }
+}
+
 /** Mirrors executeInjuryAdaptation exactly, for the equipment/travel adaptation. */
 export async function executeEquipmentAdaptation(
   profile: UserProfile,
@@ -1677,6 +1701,7 @@ export async function executeCardioSession(
         recommendedCardio: undefined,
         mobilityFiller: undefined,
         plannedActivity: {
+          placed_by_person: true,
           activity: one.activity,
           duration: one.minutes,
           targetRpe: one.targetRpe,
@@ -1736,7 +1761,7 @@ export async function executeScheduleChange(
     training_days: (profile.training_days ?? []).map(d => ({ ...d, available: wanted.has(d.day.toLowerCase()) })),
   }
 
-  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey })
+  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey, loadCarries: rebuildLoadCarries('training_days') })
   if (!rebuild.ok || !rebuild.mesocycle) {
     return {
       mesocycle,
@@ -1805,7 +1830,7 @@ export async function executeStyleChange(
   const preImage = mesocycle
   const updated: UserProfile = { ...profile, training_style: payload.trainingStyle }
 
-  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey })
+  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey, keep: rebuildKeepsLifts('training_style'), loadCarries: rebuildLoadCarries('training_style') })
   if (!rebuild.ok || !rebuild.mesocycle) {
     return {
       mesocycle,
@@ -1900,7 +1925,7 @@ export async function executeGoalChange(
   const preImage = mesocycle
   const updated: UserProfile = { ...profile, fitness_goal: payload.fitnessGoal }
 
-  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey })
+  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey, keep: rebuildKeepsLifts('fitness_goal'), loadCarries: rebuildLoadCarries('fitness_goal') })
   if (!rebuild.ok || !rebuild.mesocycle) {
     return {
       mesocycle,
@@ -2079,7 +2104,7 @@ export async function executeSessionLength(
   const preImage = mesocycle
   const updated: UserProfile = { ...profile, session_duration_preference: payload.sessionDuration }
 
-  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey })
+  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey, loadCarries: rebuildLoadCarries('session_duration_preference') })
   if (!rebuild.ok || !rebuild.mesocycle) {
     return {
       mesocycle,

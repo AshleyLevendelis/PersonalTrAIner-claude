@@ -222,8 +222,18 @@ export async function planKitChange(params: KitChangeParams): Promise<KitChangeP
     // is shown and the plan they get on confirm are the same plan (the trial
     // and the apply each run it once).
     const seedKey = `kit:${profile.id ?? 'anon'}:${JSON.stringify(profileAfter.kit_statements ?? [])}`
-    next = await rebuildAgainstProfile(profileAfter, exclusions, mesocycle, [...new Set(targetDays.map(d => d.weekNumber))], windowed, seedKey)
+    const fresh = await rebuildAgainstProfile(profileAfter, exclusions, mesocycle, [...new Set(targetDays.map(d => d.weekNumber))], windowed, seedKey)
+    // ONLY WHAT IS NO LONGER POSSIBLE CHANGES (keep-his-lifts.ts; the lead's CSCS ruling, 11 Dec 2026).
+    const { keepAfterRebuild, profileForWeeks } = await import('./keep-his-lifts')
+    next = await keepAfterRebuild(mesocycle, fresh, { liveWeek: Math.min(...targetDays.map(d => d.weekNumber)), exclusions, profileFor: profileForWeeks(profileAfter, windowed, fresh, context.calendar.planCreatedAt, context.calendar.today), planCreatedAt: context.calendar.planCreatedAt, loadCarries: false })
   }
+
+  // KIT TICKED BACK ON BRINGS HIS LIFTS BACK (the lead's #12, 12 Dec 2026): a lift that stood in for one of his because
+  // of kit he did not have goes back to his, in every mode, on the days from today nobody has trained.
+  const { bringBackOnPlan } = await import('./keep-his-lifts')
+  const returned = await bringBackOnPlan(next, profileAfter, context, exclusions)
+  next = returned.mesocycle
+  const cameBack = returned.back.length
 
   // A WARM-UP IS PART OF THE PLAN TOO. A day none of whose exercises needed the
   // kit can still open with Band Pull-Aparts; re-make that warm-up from the
@@ -258,13 +268,16 @@ export async function planKitChange(params: KitChangeParams): Promise<KitChangeP
 
   const first = changedDays.find(d => d.date)?.date
   const from = first ? ` from ${shortDate(first)}` : ''
-  const planLine = mode === 'none'
+  const backLine = cameBack > 0 ? ` ${cameBack === 1 ? 'An exercise that stood in for one of yours goes' : `${cameBack} exercises that stood in for yours go`} back to ${cameBack === 1 ? 'yours' : 'the ones they replaced'}.` : ''
+  const planLine = (mode === 'none' && cameBack > 0
+    ? backLine.trim()
+    : mode === 'none'
     ? (warmupsRebuilt > 0
         ? `Nothing on your plan needs that kit except ${warmupsRebuilt} warm-up${warmupsRebuilt === 1 ? '' : 's'}, which change${warmupsRebuilt === 1 ? 's' : ''}.`
         : 'Nothing on your plan needs to change.')
     : mode === 'rebuild'
       ? `${changedDays.length} day${changedDays.length === 1 ? '' : 's'} of your plan ${changedDays.length === 1 ? 'is' : 'are'} rebuilt around that${from}. Sessions you have already done stay as they are.`
-      : `${conflicts} exercise${conflicts === 1 ? '' : 's'} on your plan change${conflicts === 1 ? 's' : ''}${from}. Sessions you have already done stay as they are.`
+      : `${conflicts} exercise${conflicts === 1 ? '' : 's'} on your plan change${conflicts === 1 ? 's' : ''}${from}. Sessions you have already done stay as they are.`) + (mode !== 'none' ? backLine : '')
 
   return {
     statements, kitBefore, kitAfter, profileAfter, mode, mesocycle: next,

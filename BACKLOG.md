@@ -2,6 +2,299 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER U6 ON U5'S BRANCH, 12 DEC 2026: P (THE PAUSE REDESIGN) TAKEN OUT, AND THE LEAD'S TEN FIXES.**
+  **P reverted** (the lead's decision): `plan-position.ts`, the owed testing sessions and the kept pause windows are gone
+  (main's behaviour); the unapplied `plan_pauses` migration is deleted (nothing else used it); everything about pauses
+  beyond the three stand-alone pieces moves to pause v2 (`docs/plans/pause-resume-v2.md`). Kept: "not switched on yet"
+  before the migration with nothing changed here; a resume refusing until the plan has loaded; her due-date resume
+  offering the postnatal restart. `verify:pause-resume` (P only) deleted; `test:pause-resume` rewritten for what is kept
+  (21 checks, 11/11 mutations).
+  **The fixes**, each the lead's (CSCS) unless marked mine; each with a new gate, mutation-tested (file changed, checks
+  ran unchanged, baseline clean):
+  - #14: a resume after her due date writes the pause FIRST, then takes Pregnant off; if that fails the pause is put
+    back and it says it did not resume (`runPlanPause`, plan-pause.ts). In `test:pause-resume`.
+  - #4: a rebuild's hard stops are HIS only (never-again incl. the lift a version is of, injuries and running ease-offs,
+    kit, pregnancy); the generator's level, skill and older-beginner gates no longer decide what he keeps; machine
+    versions and near-copies are judged as themselves; 'level' is gone as a stand-in reason. Mine: a name the app cannot
+    find is left as it is (nothing known rules it out). `test:hard-stops` 16, 8/8.
+  - #9: plate rounding is never read as a ceiling (compared with the rounded weight); his main-lift floor is the plate at
+    or above what he earned. Mine (CSCS): rounding up costs at most one plate step, never less than earned.
+    `test:load-rule-plates` 13, 5/5.
+  - #3: an ease-off ending restores his lifts BY NAME through the hard stops, against each week's profile with the other
+    ease-offs still running, priced afresh (an ending is not load-neutral, K1); never the stored day whole; a failed read
+    refuses before anything is claimed. `test:ease-off-ending` 11, 7/7 (a fake database that records what it was asked);
+    `test:adaptations-respect-trained` re-anchored (an untouched day comes back by name and place, not as the stored
+    object).
+  - #8: the ceiling sweep counts only rows the day guard lets it change, re-prices any changeable row still over
+    (sessions he placed or moved included), returns quietly on a failed read, and a second open finds nothing (measured:
+    179 of 179 brought under, even at a 1 kg limit). A first version also filtered the message to rows "actually brought
+    down"; three MISSED mutations showed it inert (the re-price leaves none over), so it was deleted.
+    `test:ceiling-reconcile` 11, 5/5.
+  - #12: kit ticked back on (every kit-change mode) and an injury the coach hears has cleared bring stand-ins back,
+    rebuild or not, before the offer (`bringBackOnPlan`, `bringStandInsBack`). Mine: the card and receipt words.
+    `test:stand-ins-return` 14, 7/7.
+  - #13: a due date saved on Profile is checked with the chat's reader (after today, within 42 weeks) in App: refused,
+    never mirrored, no rebuild, the old date written back after Profile's write lands, and said ("That due date can't be
+    used..."). ProfileScreen.tsx untouched. NAMED: Profile's own write still reaches the database first; a refusal before
+    any write needs Profile's save to ask App (B4's file). `verify:due-date-rebuild` +6 (D), 4/4.
+  - #15: automatic due-date rebuild writes run in turn, each checked "still the latest?" just before its save
+    (`makeLatestWins`); no migration. `test:latest-wins` 11, 5/5.
+  - #11: each start-up plan check has its own catch (`startupStep`). `test:startup-steps` 12, 6/6; `verify:app-boot`.
+  - #5: moot with P out; owed and placed days still pass the hard stops (`stopsOnKeptDays`, K2).
+  **CSCS review (#3, #4, #8, #9)**: (1) training effect: he keeps his own lifts unless one of his safety stops rules them
+  out, and every weight that comes back is set for now. (2) takes away: a lift above the generator's level filter is no
+  longer swapped out of his plan; a coach keeps a lift his client already does safely. (3) patterns, overload, recovery
+  and specificity unchanged. (4) no floor or ceiling redefined: the ceiling test now reads the ceiling, not the plates.
+  (5) inside scope.
+  **Not verified**: a real phone; the coach's recovered-card path in a real chat (source-checked). Why-sheet: one entry
+  added (an ease-off ending).
+  **After the lead's second message (main 341e9b3 merged, B4's files released for the row)**: Profile, Training,
+  "Update my plan" (`PlanUpdateLine variant="row"`, after "Pause my plan"; `verify:plan-update` F1-F4, 2/2 real
+  mutations); `PLAN_ENGINE_VERSION` 3 = B4's merged shape (a plan stamped 2 is offered the update; `test:plan-update`'s
+  "named as new" check re-anchored to the property, green at 2 and 3); bundle budgets re-measured on the merged tree,
+  plus 4. FOUND BY THE SWEEP'S DRIVER, `verify:adaptation-line`: #3's first version re-settled an untouched day (warm-up
+  and order moved, the move "it hurts" took off did not return); an untouched day now comes back by the stored names in
+  order, weights re-set, and what the ease-off added goes (2/2 new mutations). Six source checks other gates held on the
+  moved code were re-anchored (adaptations-respect-trained, due-date-rebuild, pregnancy-rules, weigh-in-targets,
+  rebuild-keeps-lifts, rebuild-guards); `test:fixture-values` was red on a session length U5's gate used ('60-75').
+
+- [x] **THE LEAD'S REVIEW OF bec6c52, 11-12 DEC 2026 (Builder U5): rebuilds carry identity, kept days pass the hard stops, stand-ins come back. (The pause half moved to pause v2, 12 Dec 2026.)**
+  **What was wrong** (an independent review of the keep-his-lifts and due-date work; the rulings are the lead's, CSCS):
+  - K1 (HIGH): the keep pass restored his whole old row (weights, reps, effort, rest) on a day whose shape had not
+    changed. That undid the ceiling re-price (the reconcile then looped and its message was wrong), the late-pregnancy
+    weight hold and effort cap, a health condition's RPE cap, a knee's lighter start and a corrected known lift. FOUND ON
+    THE WAY: the rebuild road's own carry (`carryHerChoices`, from his 11 Oct run-5 ruling "logged weights carried
+    through") also carried earned plan weights on EVERY cause, so the same undoing happened on rebuilds with no keep pass.
+  - K2: a session he moved (still owed) or placed himself was kept by every rebuild without any hard-stop check.
+  - K3: a lift that stood in for his (pregnancy, injury, kit) stayed for ever: nothing remembered whose place it took.
+    The kit-gained card promised "to use what you have", which the keep pass (only what is impossible changes) never did.
+  - K4: the kit, ceiling and injury roads built every week against the plain profile, ignoring a running ease-off; and
+    generation dated a rebuild's weeks from TODAY while the keep pass and swap advice dated them from the plan's start.
+  - R3: a failed read (what he has trained) was planned on by every road but the plan update. R5: the automatic due-date
+    rebuild did not pass today as its first date. U1: two due dates in a row could both write; the Undo ignored a set
+    logged since and never settled a mixed day. D1: a past due date entered by mistake and corrected left its pause on.
+
+  **What changed**
+  - K1: his earned weight carries ONLY on a change of days or session length, or the plan update (`rebuildLoadCarries`,
+    `KeepOptions.loadCarries`, `PlanEditContext.loadCarries`), and only where no load rule reaches the lift that week
+    (`loadRuleApplies`: deload, testing week, any health condition or pregnancy, a flagged joint, a ceiling that would
+    clamp). On every other cause the fresh weights stand. The same-session restore keeps HIS ORDER and swaps, never his
+    rows, except on a load-neutral road with no load rule (so the plan update's "no card that does nothing" holds).
+  - K2: `stopsOnKeptDays` (keep-his-lifts.ts), called by the one rebuild road on both of its returns: a move ruled out on
+    an owed or placed day is replaced by the first swap candidate that passes `hardStops`, with the day's own tail (no
+    week-balance pass, as a reorder). Placed sessions are now kept by the road itself; the plan update keeps the road's
+    day. The card: "Your session moved to X stays there, with A in place of B, which your plan now rules out" and "Your
+    own session on X stays, with ...".
+  - K3: `Exercise.stands_in_for {name, reason}`, stamped by the keep pass, the kept-day stops and the pregnancy Undo, and
+    carried wherever the keep pass moves a lift. `bringBackStandIns` (one function) runs in the keep pass, the kept-day
+    stops and the ease-off ending road (ended early or expired). The pregnancy-off and due-date causes carry the
+    previous settings (`PlanInvalidation.previous`), so generation-made stand-ins (unstamped) come back through `before`
+    as a cleared injury's do. Kit card: "your exercises stay, and any that stood in for kit you did not have go back to
+    the one they replaced".
+  - K4: kit, ceiling and injury roads pass `profileForWeeks`. `rebuildAgainstProfile` generates against her due date
+    moved by (today minus the plan start), so every pregnancy rule generation applies judges each week on its real date,
+    the one test (`lateExerciseSwapsApply`) the keep pass and swap advice read. exercise-plan.ts (B4's) untouched.
+  - R3: `rebuildAgainstProfile` throws `REBUILD_READ_FAILED` on `context.readFailed`; every road goes through it, and
+    Profile's rebuild and the automatic one refuse before rebuilding. R5: `fromDate: today`. U1: a token per automatic
+    rebuild, the latest wins and an earlier result is discarded unwritten; the Undo refuses on a failed read or a trained
+    changed day (`changedPlanDays`), and a mixed day goes through `settleWeek`. D1: `clearMistakenDueDatePause`.
+
+  **Decided by whom**: K1-K4, R3, R5, U1, D1 are the lead's rulings (CSCS), 11 Dec 2026. Mine: the road's own carry
+  obeys K1 too (it narrows his 11 Oct "logged weights carried through" to load-neutral causes; told to the lead to
+  confirm with him); no week-balance pass on a kept day; the kit-card wording.
+
+  **CSCS review**: (1) the training effect: a rebuild about load now prescribes from the rules that set load on purpose,
+  not from yesterday's number. (2) what it takes away: on an injury, kit or ceiling rebuild he loses earned weight the
+  first session; the calibration and progression rules find it again within a session or two, the safe side. (3)
+  fundamentals: patterns, overload and specificity unchanged; recovery gains (holds and caps now hold). (4) no floor or
+  ceiling is redefined; the ceiling is now honoured where it was undone. (5) inside scope.
+
+  **Verified**: test:keep-identity 28 checks, 14/14 mutations; test:kept-day-stops 25, 10/11 (the 11th showed a marker
+  was inert: deleted); test:stand-ins 24, 12/12 (two only after the fixture was made to bind); test:rebuild-guards 22,
+  14/15 (the miss is equivalent: past days are already protected, so "from today" is the default). Re-anchored without
+  changing what they hold: test:rebuild-keeps-lifts, test:rebuild-honours (a weight check now names its cause and gains
+  its contrast), test:rebuild-offer (the kit card), test:due-date-rebuild. 76 derived gates run.
+  **Not verified**: a real phone; the browser drivers for the Undo-after-a-set and two-dates-in-a-row paths (App source
+  checks only). **Not done**: nothing named by the review; the browser cases for an Undo after a logged set and two due dates in a row are source-checked only.
+
+  **K1 WIDENED THE SAME DAY (the lead, CSCS, "to keep his 11 Oct ruling as wide as is safe")**: a change of goal, style or
+  experience carries his earned weight too, converted across the new rep range through the estimated max
+  (`earnedMainKg`), and an injury carries it for every lift that does not load that joint. It never carries on a cause
+  ABOUT load (a ceiling, the due date or pregnancy, a health condition, a corrected known lift) or where a load rule
+  applies that week. This NARROWS HIS 11 OCT RULING ("logged weights carried through") FOR LOAD-RELATED CAUSES ONLY.
+  `test:keep-identity` 30 checks, 15/15 mutations.
+
+  ~~**P, THE PAUSE**~~ **TAKEN OUT OF THIS BRANCH, 12 Dec 2026 (the lead; Builder U6)**: the pause credit
+  (`plan-position.ts`), the owed testing sessions and the kept pause windows (`plan_pauses`, its migration) are reverted
+  to main's behaviour and moved to pause v2 (`docs/plans/pause-resume-v2.md`, with the review's findings). Kept, because
+  they stand alone: "not switched on yet" before the migration with nothing changed here, a resume refusing until the
+  plan has loaded, and her due-date resume offering the postnatal restart. See the U6 entry at the top.
+
+  **D1's input**: Profile's due-date box takes the chat's range (tomorrow to 42 weeks), the lead's permission for those two
+  attributes of ProfileScreen.tsx (B4's file) and nothing else; checked against the chat's own reader.
+
+- [x] **SAFETY FIX TO "A REBUILD KEEPS HIS EXERCISES", 11 DEC 2026 (Builder U5, found by me building the due-date
+  rebuild).** The keep pass asked only the exercise pool whether a lift was still his to do, and the pool does not hold
+  the late-pregnancy swaps: generation applies those per block, by the block's dates (from 28 weeks, or with no due
+  date). So on a pregnant plan a rebuild that keeps lifts put split-stance and face-down work back into late blocks:
+  MEASURED on the gate's fixture at 30 weeks, Dumbbell Lateral Lunge and Dumbbell Reverse Lunge back into weeks 2-7.
+  Fixed in `keep-his-lifts.ts`: a lift in `PREGNANCY_LATE_EXCLUDED` (or a near-copy of one) is not kept in a block whose
+  last day reaches the late rules, the same test generation uses; every road passes the plan's start so the dates are
+  known (without it a pregnant plan is treated as late throughout, the safe side). `test:rebuild-keeps-lifts` 36 (the
+  guard removed: caught, the lunges listed); an early pregnancy whose plan ends before 28 weeks keeps them. It was on the
+  branch only (732b8d5), never on `main`.
+- [x] **A REBUILD KEEPS HIS EXERCISES, 11 DEC 2026 (Builder U5; the lead's CSCS ruling).** WAS: every rebuild regenerated
+  from the profile and re-picked the whole plan. MEASURED on a seeded 4-day bodybuilding plan, sessions ahead from week 2:
+  moving Friday to Saturday (the same four days) put 172 lifts into sessions that did not have them; ticking Shoulders,
+  240; a shorter session length, 116 (the lead measured 22-31 on his fixture). NOW: one pass (`keep-his-lifts.ts`, moved
+  out of the plan update, its first user) puts his lifts back into the fresh shape on every day a rebuild regenerated:
+  his main lift into the main slot, then each slot his lift of the same movement, then the same tier; his earned weight
+  comes with it and a main lift never comes back lighter (Epley across a change of reps). A lift stays only while it is
+  still his to do (the pool: kit, injuries, skill, bans); an injury's rehab drill is the fresh plan's and never
+  overwritten, and his old drill never fills an ordinary slot. PER CAUSE (`rebuildKeepsLifts`): days, injuries, kit,
+  session length, recovery, conditioning, cardio days, running, other sports, known lifts and health conditions KEEP;
+  goal, style, experience and the starting point (walks or training) RE-PICK, as exercise selection follows them.
+  An injury CLEARED brings its work back: the offer now carries the injuries as they were (`previousInjuries`), and a
+  fresh lift that was ruled out before and is his to do now takes its slot. Wired on every road: Profile's rebuild offer
+  and its card (one rule for both), the coach's trial and its executors (style and goal re-pick), the coach's injury
+  rebuild (`rebuildForInjury`), the kit list's rebuild and a stated weight limit (`ceiling-reconcile`). AFTER: Friday to
+  Saturday 0 new lifts and every main lift the same; Shoulders 112 (each one replacing a lift a shoulder rules out, leg
+  days untouched, no lift that still suits a sore shoulder taken out); shorter sessions 0; home dumbbells: nothing
+  impossible left, nothing still possible dropped. CSCS (the lead's, the five questions): the training effect is the
+  programme he is progressing on, kept; what it takes away is only what the change rules out; the fundamentals survive
+  (the fresh shape still balances the week); no floor redefined; in scope. NOT DONE: the card does not yet say in words
+  that a goal, style or experience change re-picks the exercises (it lists the new lifts, as it did); kit ADDED does not
+  bring new kit in (the lead's ruling: only what is no longer possible changes). Checks: `test:rebuild-keeps-lifts` 33
+  (mutations 15 tried, 14 caught here, the main-lift floor caught by `test:plan-update`; two rehab guards were inert on
+  generated plans and are held by a constructed day). `test:plan-update` 93 green after the move; two checks in
+  `test:adaptations-respect-trained` re-anchored from object identity to the offer's title (the offer now carries the
+  injuries as they were). `test:bundle` budgets raised to measured + 4: app chunk 1837 (1836 -> 1841), total 4093
+  (4092 -> 4097), for this and the pause entry below. Needs: frontend on merge; `chat-gemini` not needed (the coach's
+  half runs in the app).
+- [x] **A RESUMED PLAN PICKS UP THE WEEK HE WAS IN, 11 DEC 2026 (Builder U5; the lead's CSCS ruling).** WAS: the plan's
+  clock ran on while paused (the week is whole days from the plan's start), so paused on day 1 and resumed on day 12 he
+  landed in week 2 with the testing week never done; and once he resumed, the paused days read MISSED on the week
+  strips, because only the running pause was known. NOW: on resume the plan's start moves on by the paused days IN
+  WHOLE WEEKS, ROUNDED UP (`resumeShiftDays`, `shiftPlanStart` in `plan-pause.ts`); under 3 days nothing moves. Whole
+  weeks, mine (CSCS): the plan's days are named by weekday, so a move of, say, 11 days would put two Mondays in one plan
+  week (the same session twice) and no Friday; rounded up, nothing of the week he was in is lost and up to six days of it
+  come round again, the right way back after 3+ days off; the return-after-a-break easing still applies (it reads his
+  last logged session). Rounding down was measured against it and rejected: it drops up to six days of the testing week.
+  The moved start is one write of the plan rows (the start every screen already reads), saved BEFORE the pause ends and
+  put back if ending it fails. The pause he resumed from is kept as `{ from, to }` (new `plan_pauses` column, migration
+  20261211190000, written with the resume in one row update; before the migration the resume saves alone, as before),
+  mirrored like the running pause, and every week strip reads a day inside one as paused. Edge, named: in the lead's
+  case (resumed on a Saturday) the move is two weeks, so that Saturday and Sunday sit before the plan's new start and
+  nothing is due until week 1 begins on the Monday. History before the pause keeps its weekday (the move is whole weeks).
+  FOUND ON THE WAY, by reading the driver's screenshot: Home's header once said "Week 2" beside Exercise's "Week 1"
+  after the resume. Home's read named the week through the live week, which settles after the moved start lands, and
+  its effect did not re-run on it: a race (seen once, not reproduced in four later runs). Fixed by re-running on the live
+  week, pinned by a source check (mutation caught), since a race cannot be a reliable browser check.
+  Checks: `test:pause-resume` 28 (mutations 10 tried, 10 caught, two only after a check was rewritten: a regex that
+  matched classifyDay's own body, and one rollback of two), `verify:pause-resume` 15 on the WHOLE app (Profile's
+  Resume, the saved rows, Home's strip, the week label on Exercise and Home: Week 2 before, Week 1 after; mutations 6
+  tried, 5 caught; the sixth, Home's refresh, was a race the driver cannot force, and is held by the source check).
+  `test:plan-pause` and `test:session-move` re-anchored (their regexes named the old call shape), every gate reading
+  the changed files green, `verify:app-boot`, `verify:plan-pause`, `verify:plan-update`, `verify:home-tiles`,
+  `verify:week-boundary`, `verify:missed-day` green; tsc clean; `test:bundle` passes with 1 kB left. Needs: the
+  `plan_pauses` migration (the move works without it; the paused days reading paused after a resume needs it) and the
+  frontend on merge. NOT done: the coach's own week review and weeks-on-plan count read the strip's reader, so they follow;
+  the phone reminders server reads only the running pause (it never counts missed days, so nothing to fix there).
+- [x] **"UPDATE MY PLAN", THE LEAD'S R2 RULINGS APPLIED, 11 DEC 2026 (Builder U5).** (1) NOTHING HE WOULD SEE CHANGES:
+  no card that does nothing; the trial returns "up to date" and the days ahead are saved stamped current, quietly (no
+  line, no Undo), so the trial does not run again each day. (2) THE MAIN LIFT KEEPS ITS EARNED WEIGHT: on every week
+  ahead but a deload his main lift's weight is floored at what he earned, converted across a change of reps (Epley,
+  `earnedMainKg`) and written through the plan's own patch, so the update never lowers it. (3) CHANGE FROM THE APPROVED
+  PLAN, said to the lead: his accessories are kept in EVERY week ahead using his own plan's block-by-block choice (his
+  16 Nov ruling already holds each block's accessories), not only this block; otherwise every update reshuffled later
+  blocks from the seed alone and (1) could never happen. (4) A day ahead that is the same session (same lifts, total
+  sets within 1, warm-up within a minute, length within 3, same cardio) stays his day exactly. CSCS: the update moves
+  the session's SHAPE only; which lifts, and their earned loads, carry; a deload is left to the generator. Checks:
+  `test:plan-update` 93 (8 new; mutations 8 tried, 8 caught: floor removed, conversion broken, quiet card, quiet save
+  dropped, same-session rule removed and tightened, later-block rotation, plus the earlier rounds'),
+  `verify:plan-update` 22, tsc, `test:bundle` (4088 of 4092), `test:no-dead-code`. Needs: frontend on merge,
+  `chat-gemini` for the coach half. Waits on B4: Profile's row, the why-sheet line, the bundle re-measured merged.
+  BOTH DEVIATIONS CONFIRMED BY THE LEAD the same day. (A) THE READ RULE, and why: a day with no stamp reads as its
+  plan's highest stamp, else 1, so no other road has to know about versions and the generator (B4's file) is untouched;
+  stamping fresh days in the generator would have put stamp-only differences into every other rebuild's "what changed".
+  THE EDGE CASE, accepted as correct: an OLD plan (no stamp anywhere) whose days were regenerated by another road
+  (a rebuild, an injury change) still reads 1 for those days, so it is offered the update although some days are
+  already current. That is right: the rest of the plan is old, and the trial says "already up to date" (and stamps it
+  quietly) when nothing would change. (B) Accessories follow his own plan's rotation in every block (his 16 Nov ruling).
+  FULL SWEEP on 2ffd9a0: 488 of 489 passed; the one failure is `test:meal-quality`, environmental (needs the live
+  database and keys, "VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY must be set").
+- [x] **"UPDATE MY PLAN", THE LEAD'S REVIEW OF 26fc5da, 11 DEC 2026 (Builder U5), R1-R6, rulings the lead's (CSCS) and his
+  16 Nov "same exercises all block; main lifts for the whole plan".** R1 THE STAMP: every road other than a new plan,
+  a restart and the update saved unstamped days, so a current plan was offered the update after any change. FIXED BY
+  THE READ RULE, not by stamping in each writer: a day without a stamp reads as its PLAN (the highest stamp anywhere in
+  it), else 1 (`plan-version.ts`). Every road splices today's generator output or copies days into a plan, so none has
+  to know about versions; a plan saved before versions has no stamp and reads 1. DEVIATION, said to the lead: he asked
+  for the GENERATOR to stamp; the generator is in B4's file and stamping fresh days would have changed every other
+  rebuild's "what changed" comparisons (stamp-only diffs), so the read rule was chosen; the update stamps only the days
+  it rebuilt. Gate: eleven roads driven on a stamped plan (rebuilds, injury, weight basis, ease-off, swap, ban, add to
+  a rest row, remove, move, re-price, an inserted cardio row), none offered, plus every file that SAVES the plan listed
+  with its reason, read off a grep, so a new saver fails until classified. R2 SAME LIFTS (plan sent to the lead
+  first): after the road builds the new shape, his main lift goes back into the main slot of every day ahead, and for
+  the rest of this block each fresh slot takes his exercise with the same movement (then tier); a NEW one only where
+  none of his fits, named on the card; a lift banned or no longer in his pool (an injury, his kit, a running ease-off in
+  the weeks it covers) is not carried; an earned weight comes with his lift (same reps, never a deload). From the next
+  block the plan's own rotation. R3: `loadPlanEditContext` gained `readFailed` (moves and running changes read through
+  new error-reporting variants; every other caller unchanged); plan, Apply and Undo say "Couldn't check your plan
+  right now. Try again in a moment." and write nothing. R4: the card names a session that becomes a cardio day,
+  cardio added or removed; a session he added and a cardio session he put on a day (`placed_by_person`, set by the
+  coach's cardio card) are kept; the rebuild's "sessions that move" line comes back where it says more than the shape
+  line. R5: a fresh week stands in for his only with the same deload flag (`pickFreshWeek`, an opt-in on the shared
+  road), and his deload, testing-week and week-in-block flags are put back; nothing offered while paused (his pause
+  or her due date) or in the testing week. R6: `offerStillHolds` case (the coach's card is stale on another day or once
+  the plan is current), Apply refuses a trial from another day, the Undo and its line live in the controller (survives
+  a tab switch, one slot), "Not now" kept on the phone until the version changes, the trial cached per day and plan,
+  "no weeks left" typed. "Up to date" is by version over the days the update may change (not trained, not owed).
+  CHECKS: `test:plan-update` 86 checks, 27 mutations all caught (three only after their fixtures were made to bind:
+  older stamps behind him, the week-in-block of a re-matched deload, a placed session on a day the new plan also
+  fills). `verify:plan-update` 22 checks (the Undo after a trip to Home, "Not now" after reopening), 3 new mutations, all caught.
+  `test:bundle` total 4084 -> 4092 on a measured 4087. NOT DONE: the Profile row and the why-sheet line (B4's files).
+- [x] **"UPDATE MY PLAN TO THE LATEST VERSION", 11 DEC 2026 (Builder U5), his words "yes add the update my plan button".**
+  A saved plan keeps the shape it was built with, so he never got the engine's improvements (Builder B4's fewer
+  exercises at three sets, the sized warm-up, shorter low-recovery weeks) without New Plan, which loses his place. Now:
+  a version stamp on each stored day (`engine_version` in the `days` jsonb, NO migration; a day without one is version
+  1; `PLAN_ENGINE_VERSION` = 2, so every existing plan reads older); new plans and restarts are stamped at birth. A plan
+  reads older when a session from today on carries a lower version (days behind him never count). ONE controller
+  (`makePlanUpdateController`, `src/lib/plan-update.ts`) built by App and handed to the Exercise tab, Profile (pending)
+  and the coach (the meal-refit pattern): `plan()` runs a SEEDED TRIAL of the one rebuild road
+  (`rebuildFromCurrentWeek`, from today), `confirm(seed)` runs the same seed, stamps and saves the whole plan with its
+  start date kept, `undo()` puts the plan before back. KEPT, all by the existing road: week number, block, phase,
+  deload and testing-week flags (no restart, no new testing week), the start date, every day before today and every
+  day trained, bans, swaps that still fit, temporary injury/kit changes, and weights the plan had moved up to.
+  THE CARD (read off the trial, never written from what an update usually does): "Update your plan to the latest
+  version?", why, "You stay in week N of M, on the same start date: no restart and no new testing week.", the existing
+  rebuild lines plus a day-by-day shape line ("Thu 17 Sep: 10 exercises to 6, 3 sets each; warm-up 13 to 11 min;
+  about 79 to 49 min"), what stays, Apply / Not now. Nothing would change: "Your plan is already up to date." and no
+  card, on every surface. UNDO: ten minutes, only while the plan is as the update left it (fingerprints), and refused
+  in words once a set is logged on a day it changed ("You've trained on the updated plan since, so it stays as it is.").
+  SCREEN: a quiet line on Exercise ("Your plan can be updated to the latest version · See what changes"), drawn only
+  when the plan is older AND the trial shows a change. COACH: `propose_plan_update` (COACH_ACTIONS, words rule none:
+  offered off the app's stamp and trial; refusal-turn line; parity row; a courier on the server); the tool description
+  says offer it only when he asks for the latest plan or why his plan lacks something new, never unasked.
+  CSCS REVIEW (mine): (1) training effect: the remaining weeks get the current session design; progression is NOT
+  reset, because today's card prices every lift he keeps off his own log (todays-card-weights), and the rebuild carries
+  any plan weight already earned at the same reps; (2) what it takes away: lifts the new shape drops, named on the card
+  ("Leaves your plan: ..."), and a lift at new reps restarts from its estimate, also named ("New reps, so the weight
+  starts from an estimate: ..."); (3) fundamentals: the rebuild is the generator, so pattern coverage, push:pull and
+  the quality floor are the generator's, and the block's phase and deload stay where they were; (4) no floor or
+  ceiling redefined: the version stamp is new data, nothing old reads differently; (5) in scope.
+  NAMED, NOT DONE: the Profile row (ProfileScreen.tsx is Builder B4's until it merges; `PlanUpdateLine variant="row"`
+  is built and waiting) and any why-sheet line (app-decisions.ts, B4's). The update aligns weeks BY INDEX with a fresh
+  plan, as every rebuild does: if a future engine changes where deloads fall, a rebuilt week's content follows the new
+  engine while its label keeps the old one; bump the version and re-check that case then. The harness's default stored
+  plan is now stamped (an input: a plan saved by today's version) so no other driver is offered the update;
+  `?plan-older` stores an older one.
+  CHECKS: `test:plan-update` (58 checks; 17 mutations, 16 caught, the 17th equivalent: rebuilding from week 1 instead
+  of the live week changes nothing because the from-today date already shields every earlier day);
+  `verify:plan-update` (19 checks at 390x844 on the whole app through Apply and Undo, screenshots read; 7 mutations, 6 caught, the 7th showed a redundant guard on the Undo button, now deleted). `test:adaptations-respect-trained` re-anchored: its "line above today's session" check pinned a 120-character gap the new line sits in; now by position (1 mutation, caught). SWEEP: every `test:` gate reading a touched file (432) and every driver that boots the whole app (53), 481 of 485 green on the first commit; the 4 were the re-anchored check, the bundle and the coach's lead (all fixed and re-run green) and `test:meal-quality` (live database, environmental). Needs the
+  frontend on merge and the `chat-gemini` deploy for the coach's half.
+  SIZE: split so opening the app pays 1 kB (plan-version.ts: the stamp, "is it older?", the Undo window); the trial,
+  the words and the Exercise line load only when a plan is older or an update is in its Undo window. `test:bundle`'s
+  total moved 4070 -> 4084 kB on a measured 4079 (+14 kB of new code, no duplication); the other three budgets hold.
 - [x] **FAT-LOSS: THE INDEPENDENT REVIEW'S TEN FIXES, 11 DEC 2026 (Builder N3; the lead's rulings, CSCS, "fix them all,
   each with a gate, and close the fixture gaps"; everything fails SAFE).** (1) THE FIGURE HE SEES: a trim or add-back is
   applied to the FLOORED target (clamp(floored - trim, floors, upkeep)), so 150 added back to a sedentary woman held at

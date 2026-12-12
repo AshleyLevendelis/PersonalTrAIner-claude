@@ -1003,6 +1003,14 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
 
 **Changing the whole plan**
 - Start again — `screen only` (New Plan; `reset-clears-draft`)
+- **"Update my plan to the latest version": his request 11 Dec 2026, "yes add the update my plan button"**: the rest of
+  his plan rebuilt with today's engine through the one rebuild road, from today, in his place (same week, block, phase
+  and start date; no restart, no new testing week); trained days, logs, bans, swaps and earned weights kept; a card
+  read off a seeded trial, Apply / Not now, Undo for ten minutes; "already up to date" when nothing would change. A
+  version stamp rides on each stored day (no migration): **bump `PLAN_ENGINE_VERSION` (plan-version.ts) whenever the
+  session shape generation produces changes**, or nobody is offered it. One controller for the Exercise line, Profile's
+  row (pending B4) and the coach's `propose_plan_update`. `test:plan-update`, `verify:plan-update`. Needs the
+  `chat-gemini` deploy for the coach's half
 - Days, equipment, injuries (add / lasting / recovered), style, volume,
   other sports — both surfaces, proposed and confirmed — `rebuild-offer`,
   `profile-restore`, `coach-volume-schedule`, `injury-rebuild`,
@@ -2596,12 +2604,29 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   Needs the `due_date` migration and the `chat-gemini` and `generate-meals` deploys
 - **A moved session survives a change of days: "Keep it, still owed"**: it stays on the day it was moved to as a
   one-off that week, and the change-days card says so; an injury ease-off still reaches it. `test:qa-batch3` §11
+- **Her due date rebuilds the plan at once: his ruling 11 Dec 2026, "Rebuild automatically"** (relayed by the lead):
+  adding or changing the due date while Pregnant is ticked (Profile, or a date she says in the chat, saved on her tap)
+  rebuilds from today with no question, through the one rebuild road: trained days and history kept, her exercises
+  kept except the moves her new weeks rule out. One line says so: "Your due date changed, so your plan now follows your
+  weeks: from 28 weeks lying-flat and face-down moves are swapped for supported ones and your weights hold." Undo puts
+  back everything EXCEPT a move her weeks rule out (a hard stop), saying "Undone, except the moves your pregnancy weeks
+  rule out". The save lands first; a rebuild that fails says so with Try again, never silent. And no rebuild that keeps
+  lifts ever puts a late-pregnancy move back into a late block (`pregnancyBans`). `test:due-date-rebuild`,
+  `verify:due-date-rebuild`, `test:rebuild-keeps-lifts` §2d. Needs the `due_date` migration
 - **Her due date pauses the plan: his ruling 22 Nov 2026, "A"** (from the pregnancy audit; over asking whether the baby
   has come, and over leaving it): from the due date nothing is due, the cards say to start again after her 6-8 week
   postnatal check with her GP, and "I've had my check, start again" takes the Pregnant tick and due date off and offers the
   rebuild. And from 28 weeks the near-copies of banned moves go too (renegade row, reverse Nordic, Cossack squat, one-leg
   calf raises, loaded rotation; CSCS mine), and face-down work says "Stop if your stomach domes down the middle".
   `test:pregnancy-rules` §12, `verify:pregnancy-audit`, `docs/audits/pregnancy-plan-audit-2026-11-22.md`
+- **A rebuild carries identity, never prescription (the lead's rulings of 11 Dec 2026, CSCS)**:
+  his earned weight carries only on a change of days, session length, goal, style, experience or an injury elsewhere (and
+  the plan update), converted across reps, never on a cause about load or where a load rule applies that week (NARROWS
+  his 11 Oct "logged weights carried through"); moved and placed sessions pass every hard stop; a stand-in remembers what
+  it replaced and goes when the reason ends; a failed read refuses every rebuild. Her due-date pause, resumed, offers the
+  postnatal restart. (The pause credit, "a pause never moves the plan", moved to pause v2 on 12 Dec 2026,
+  `docs/plans/pause-resume-v2.md`: not built.) `test:keep-identity`, `test:kept-day-stops`, `test:stand-ins`,
+  `test:rebuild-guards`, `test:pause-resume`
 - **Plan pause: "Add a pause"**: Profile and the coach; while paused no session is due, nothing is missed, no workout
   reminder or cheerful nudge; meals carry on; resume is eased by the return-after-a-break rules. BUILT 15 Nov 2026,
   `test:plan-pause`, `verify:plan-pause`. Needs migration 20261114180000
