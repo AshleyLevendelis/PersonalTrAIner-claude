@@ -19,6 +19,7 @@ import type { Exercise, MesocycleWeek, StandInReason, UserProfile, WorkoutDay } 
 import { dayLengthParts, isMovementPrepRow } from './session-duration'
 import { buildReplacementSlot, isMainLiftSlot, calibrates, getReplacementCandidates } from './mesocycle-edit'
 import { getFlaggedJoints, isEquipmentAllowed } from './exercise-plan'
+import { MAIN_LIFT_VARIATIONS, scheduledBaseOf, variationNote } from './main-lift-variation'
 import { getExerciseEntry, isRehabOnly, dayLiftPatterns, isContraindicatedFor } from './exercise-db'
 import { settleWeek } from './settle-week'
 import { ensureNearCopies } from './near-copies-loader'
@@ -239,7 +240,25 @@ export async function keepHisLifts(
           arrived.push({ week: week.week_number, day: day.day, name: slot.name, ...(stands ? { replaces: stands.name } : {}) })
           continue
         }
-        const pick = already
+        // THE MAIN SLOT FOLLOWS THE FRESH PLAN'S SCHEDULE (B5e, the lead's review F7), ON HIS OWN BASE LIFT: where the
+        // fresh plan puts a close variation in this block (main-lift-variation.ts), his slot takes the variation of HIS
+        // base lift; where it puts the base, his base lift. His base is his kept main lift, read back through a variation
+        // his old plan had scheduled (that was the old plan's choice, not his). A variation his hard stops rule out falls
+        // back to his base. Its price, when it is not his old lift, is the fresh plan's (no weight carries across lifts).
+        let want: Exercise | undefined
+        if (main && mine[0]) {
+          const hisBase = scheduledBaseOf(mine[0]) ?? mine[0].name
+          const freshVaries = !!scheduledBaseOf(slot)
+          const wantName = freshVaries
+            ? ((MAIN_LIFT_VARIATIONS[hisBase] ?? []).find(v => v.toLowerCase() === lower(slot.name) || stillHis(profile, week.week_number, v)) ?? hisBase)
+            : hisBase
+          want = lower(mine[0].name) === lower(wantName) ? mine[0]
+            : (lower(wantName) === lower(slot.name) ? slot
+              : ({ name: wantName, sets: slot.sets, reps: slot.reps, rest: slot.rest, ...(freshVaries ? { selection_note: variationNote(wantName, hisBase) } : {}) } as Exercise))
+          if (lower(want.name) === lower(slot.name) && want !== mine[0]) { used.add(lower(mine[0].name)); continue }
+          if (want !== mine[0]) used.add(lower(mine[0].name))
+        }
+        const pick = (main ? want : undefined) ?? already
           ?? (main ? mine[0] : mine.find(e => e.movement_pattern && e.movement_pattern === slot.movement_pattern) ?? mine.find(e => e.tier && e.tier === slot.tier))
         if (!pick) { if (!main && !his.exercises.some(e => lower(e.name) === lower(slot.name))) arrived.push({ week: week.week_number, day: day.day, name: slot.name }); continue }
         used.add(lower(pick.name))
@@ -265,7 +284,7 @@ export async function keepHisLifts(
           continue
         }
         const built = await buildReplacementSlot(slot, entry, profile, w, main, planCalibrates, undefined, hold)
-        const replaced: Exercise = { ...built, ...(pick.swapped_for ? { swapped_for: pick.swapped_for } : {}), ...(pick.stands_in_for ? { stands_in_for: pick.stands_in_for } : {}) }
+        const replaced: Exercise = { ...built, ...(scheduledBaseOf(pick) ? { selection_note: pick.selection_note } : {}), ...(pick.swapped_for ? { swapped_for: pick.swapped_for } : {}), ...(pick.stands_in_for ? { stands_in_for: pick.stands_in_for } : {}) }
         w = { ...w, days: w.days.map(d => (d.day === day.day ? { ...d, exercises: d.exercises.map((e, j) => (j === i ? replaced : e)) } : d)) }
         // A WEIGHT THE PLAN HAD MOVED UP TO comes with the lift, converted to the new reps, never into a deload or past a
         // load rule (as the road carries one for a lift it kept by name).

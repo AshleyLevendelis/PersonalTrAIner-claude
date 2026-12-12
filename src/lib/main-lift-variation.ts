@@ -48,3 +48,8 @@ export function mainLiftForBlock(baseName: string, experience: TrainingExperienc
 export function variationNote(variation: string, base: string): string {
   return `${variation} this block in place of ${base}: a close variation, so the same muscles work with a different stress on the joints and a fresh number to build. ${base} comes back in a later block.`
 }
+
+/** The base lift a slot is this block's SCHEDULED variation of (its "Why this exercise" line names it), else undefined. */
+export function scheduledBaseOf(slot: { name: string; selection_note?: string | null }): string | undefined {
+  return (Object.keys(MAIN_LIFT_VARIATIONS)).find(b => (MAIN_LIFT_VARIATIONS[b] ?? []).includes(slot.name) && slot.selection_note === variationNote(slot.name, b))
+}

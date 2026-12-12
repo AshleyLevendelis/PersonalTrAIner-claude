@@ -499,6 +499,47 @@ async function main() {
     check('R4: a session that becomes cardio is named a cardio day, never a rest day', /becomes a cardio day \(Bike, 30 min\)/.test(cardioDay) && !/rest day/.test(cardioDay), cardioDay)
   }
 
+  console.log('\n8b. F7 (B5e): the main slot follows the fresh plan\'s scheduled base-or-variation')
+  {
+    // AN OLDER PLAN MADE BEFORE THE VARIATION: his main lift is the base in every block. "Update my plan" must give him
+    // the fresh plan's variation in the blocks that take one (an intermediate: 2 and 4), and his base where it schedules
+    // the base. Built from the current plan by putting each scheduled variation back to the base it replaced.
+    const { variationNote, MAIN_LIFT_VARIATIONS, blockTakesVariation } = await import('../src/lib/main-lift-variation')
+    const baseOf = (e: { name: string; selection_note?: string }) => Object.keys(MAIN_LIFT_VARIATIONS).find(b => e.selection_note === variationNote(e.name, b))
+    let undone = 0
+    const preVariation: MesocycleWeek[] = old.map(w => ({ ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => {
+      const b = isMainLiftSlot(e) ? baseOf(e) : undefined
+      if (!b) return e
+      undone++
+      const { selection_note: _n, ...rest } = e
+      return { ...rest, name: b, id: getExerciseEntry(b)?.id ?? rest.id }
+    }) })) }))
+    memory.landing = null; memory.trial = undefined
+    let shownPre: MesocycleWeek[] | null = null
+    const lvPre = liveOf(preVariation); lvPre.show = (w: MesocycleWeek[]) => { shownPre = w }
+    const tPre = await silently(() => makePlanUpdateController(liveOf(preVariation)).plan())
+    const rPre = tPre.kind === 'offer' ? await silently(() => makePlanUpdateController(lvPre).confirm(tPre.seedKey)) : null
+    let varied = 0, baseKept = 0
+    const wrong: string[] = []
+    for (const w of ((shownPre as MesocycleWeek[] | null) ?? []).filter(x => x.week_number > LIVE)) {
+      const was = preVariation.find(x => x.week_number === w.week_number)!
+      for (const d of w.days) {
+        const m = d.exercises.find(isMainLiftSlot)
+        const hm = (was.days.find(x => x.day === d.day)?.exercises ?? []).find(isMainLiftSlot)
+        if (!m || !hm) continue
+        const vars = MAIN_LIFT_VARIATIONS[hm.name] ?? []
+        const takes = blockTakesVariation(ash.training_experience, (w.block_number ?? 1) - 1) && vars.length > 0
+        if (takes && vars.includes(m.name)) varied++
+        else if (!takes && lower(m.name) === lower(hm.name)) baseKept++
+        else if (takes && lower(m.name) === lower(hm.name)) wrong.push(`${w.week_number} ${d.day}: kept ${hm.name} in a variation block`)
+        else wrong.push(`${w.week_number} ${d.day}: ${hm.name} -> ${m.name}`)
+      }
+    }
+    check('8b-a. the case binds: the older plan held the base where today\'s schedules a variation', undone > 0, undone)
+    check('8b-b. Update my plan: the variation is back in the blocks that take one, his base lift in the others, nothing else changed',
+      !!rPre?.ok && varied > 0 && baseKept > 0 && wrong.length === 0, { ok: rPre?.ok, varied, baseKept, wrong: wrong.slice(0, 4) })
+  }
+
   console.log('\n9. The wiring')
   {
     const app = code('src/App.tsx')
