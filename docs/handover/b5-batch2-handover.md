@@ -63,8 +63,9 @@ finished; re-run it (`/tmp/...` logs do not survive this container).
    or "main lifts never change"). Revert `quality-report.txt` / `audit-report.txt` before committing.
 2. CLAUDE.md lines for A, B, C (under the B5 section), then message the lead (`send_message` to the lead session) with
    the tip, gates, mutation counts, deploys (`chat-gemini` for the why-sheet) and what was not done.
-3. **D, the calibration ramp**: do NOT build until the lead answers the two questions in `docs/plans/b5-batch2.md` D
-   (the block-start offer change reverses his 10 Oct "Offer it"; the ramp's wording is his band).
+3. **D, the calibration ramp**: build items 1-4, 6 and 7 of `docs/plans/b5-batch2.md` D, per the lead's answer above;
+   item 5 (re-calibrating at a block start in place of the offer) stays HELD until the lead passes on his answer. Ramp
+   lines in the phrasebook only. It changes what the printed plan says: run `test:quality` and the testing-week gates.
 4. Named, not done: the scorer rule `hard_days_over_budget`; folding `days-ahead.ts dayBriefOf` and the conditioning
    week's legs regex onto `hard-days.ts isHeavyLegDay`; a tier-1 bench / overhead press / row variation in the catalogue.
 
