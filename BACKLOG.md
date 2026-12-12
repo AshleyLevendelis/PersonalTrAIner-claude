@@ -24,7 +24,10 @@ Newest first. One line each.
   red; a lift on a second day, test:persona-audit-fixes C7 red). **Two old checks re-anchored by F3**, deliberately: §3's "week 1 = week 2 = week 3" became "week 2 =
   week 3" (week 1 is the testing week). New: `test:block-swap-reach` §5, 17 checks, 14 mutations on the final code, all caught (two only after
   their checks were tightened: the rebuilt day's own price, and a past week that the mutation would clamp). NOT DONE /
-  named: session kind's F1 wiring has no check of its own (the same three lines as the rebuild's, which do); F4's card road
+  **Gates on the final code (e5a98b8)**: the 179 readers of the changed files plus bundle, no-dead-code, functions-parse: all
+  green (an earlier per-day keying turned 3 red, above). `test:quality`: 0 of 9,216 below 7.2, average 11.77, the same rule
+  moves as B5c's run plus day_label_mismatch 1 -> 0 (the scorer's profiles are not pregnant; the report file is not
+  committed). NOT DONE / named: session kind's F1 wiring has no check of its own (the same three lines as the rebuild's, which do); F4's card road
   is resume-then-anchor as the review asked, which differs from the card only where the plan's own printed number beats the
   resume on a NEW range (the card's `keptUp` branch); generation's snap is read off the base week, App's off week 1 (same
   day names).
