@@ -1,5 +1,5 @@
 import { shortDateOf } from '@/lib/day-labels'
-import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays } from '@/lib/rebuild-guards'
+import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeLatestWins } from '@/lib/rebuild-guards'
 import { likeClash } from '@/lib/named-food-clash'
 import { TOUR_OPENS, useTourStage, replayAppTour } from '@/lib/tour-stage'
 import { forgetAllScreenEdits } from '@/lib/screen-edit-undo'
@@ -3132,28 +3132,34 @@ function App() {
     const result = await rebuildFromCurrentWeek(p, effectiveExclusions, mesocycle, currentWeek, context, { seedKey, ...(run.fromDate ? { fromDate: run.fromDate } : {}), ...rebuildKeepFor(p, cause) })
     if (run.isCurrent && !run.isCurrent()) return REBUILD_SUPERSEDED
     if (!result.ok || !result.mesocycle) return result.error ?? `${couldNot('rebuild your plan just now')} Nothing has changed.`
+    const rebuilt = result.mesocycle
     const previous = mesocycle
-    setMesocycle(result.mesocycle)
-    try {
-      // Same reasoning as the ban path: this is an EDIT of the live plan,
-      // so the original creation time has to survive or live-week
-      // detection rewinds to week 1.
-      await saveMesocycle(p.id, result.mesocycle, mesocycleCreatedAt ?? p.created_at)
-    } catch (err) {
-      // The profile change itself already landed and is real. Only the plan
-      // rewrite failed, so say exactly that rather than implying the injury
-      // was not saved.
-      console.error('Persisting rebuild failed:', err)
-      setMesocycle(previous)
-      return "That change is saved, but your plan couldn't be rebuilt right now — reopen the app to try again."
+    const write = async (): Promise<string | null> => {
+      setMesocycle(rebuilt)
+      try {
+        // Same reasoning as the ban path: this is an EDIT of the live plan,
+        // so the original creation time has to survive or live-week
+        // detection rewinds to week 1.
+        await saveMesocycle(p.id!, rebuilt, mesocycleCreatedAt ?? p.created_at)
+      } catch (err) {
+        // The profile change itself already landed and is real. Only the plan
+        // rewrite failed, so say exactly that rather than implying the injury
+        // was not saved.
+        console.error('Persisting rebuild failed:', err)
+        setMesocycle(previous)
+        return "That change is saved, but your plan couldn't be rebuilt right now — reopen the app to try again."
+      }
+      lastRebuilt.current = rebuilt
+      setLogsVersion(v => v + 1)
+      return null
     }
-    lastRebuilt.current = result.mesocycle
-    setLogsVersion(v => v + 1)
-    return null
+    // #15: an automatic rebuild writes in turn, and only if it is still the latest when its turn comes, immediately
+    // before the save, so the database ends on the latest request's plan.
+    return run.isCurrent ? autoRebuildWrites.current.write(run.isCurrent, write) : write()
   }
   const lastRebuilt = useRef<MesocycleWeek[] | null>(null)
   /** U1: each automatic rebuild takes a number; only the latest one's result is written or shown. */
-  const autoRebuildSeq = useRef(0)
+  const autoRebuildWrites = useRef(makeLatestWins())
 
   /**
    * HER DUE DATE REBUILDS THE PLAN AT ONCE (his ruling 11 Dec 2026, "Rebuild automatically"; due-date-ask.ts). A change
@@ -3176,8 +3182,7 @@ function App() {
     const today = getLocalDateString(now)
     const fromWeek = getActiveMesocycleWeek(mesocycleCreatedAt ?? p.created_at, now, mesocycle.length || 4)
     // THE LATEST REQUEST WINS (U1): a second due date typed while the first rebuild runs discards the first's result.
-    const token = ++autoRebuildSeq.current
-    const isCurrent = () => token === autoRebuildSeq.current
+    const isCurrent = autoRebuildWrites.current.begin()
     setDueDateNotice({ kind: 'working' })
     lastRebuilt.current = null
     // FROM TODAY (R5): never a day before it, whatever week it sits in.

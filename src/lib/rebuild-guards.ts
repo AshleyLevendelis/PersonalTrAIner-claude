@@ -27,3 +27,28 @@ export function changedPlanDays(previous: readonly MesocycleWeek[], next: readon
   }
   return out
 }
+
+/**
+ * THE LATEST REQUEST WINS IN THE DATABASE TOO (the lead's #15, 12 Dec 2026). U1 discarded an earlier rebuild's result
+ * before it wrote, but two writes could still interleave: one checked "still current", began its save, and a later one
+ * then saved alongside it. Now the writes go one after another, and each asks "still current?" immediately before its
+ * own write begins, so a write that starts is the latest, and the last write to land is the latest request's. No
+ * migration: the order is kept on this phone, where both requests start.
+ */
+export function makeLatestWins() {
+  let seq = 0
+  let chain: Promise<unknown> = Promise.resolve()
+  return {
+    /** A new request: every earlier one stops being current. */
+    begin(): () => boolean {
+      const token = ++seq
+      return () => token === seq
+    },
+    /** Runs `write` after every write before it, only if `isCurrent()` still holds when its turn comes. */
+    write<T>(isCurrent: () => boolean, write: () => Promise<T>): Promise<T | typeof REBUILD_SUPERSEDED> {
+      const run = chain.then((): Promise<T | typeof REBUILD_SUPERSEDED> => (isCurrent() ? write() : Promise.resolve(REBUILD_SUPERSEDED)))
+      chain = run.catch(() => undefined)
+      return run
+    },
+  }
+}

@@ -82,9 +82,9 @@ async function main() {
   }
 
   console.log('\n3. U1: the latest wins, and the Undo checks')
-  check('each request takes a number; a result that is not the latest is discarded unwritten', /const token = \+\+autoRebuildSeq\.current/.test(run) && /const isCurrent = \(\) => token === autoRebuildSeq\.current/.test(run) && /if \(failed === REBUILD_SUPERSEDED \|\| !isCurrent\(\)\) return/.test(run))
+  check('each request takes a number; a result that is not the latest is discarded unwritten', /const isCurrent = autoRebuildWrites\.current\.begin\(\)/.test(run) && /if \(failed === REBUILD_SUPERSEDED \|\| !isCurrent\(\)\) return/.test(run))
   const rebuildFrom = between(app, 'const rebuildPlanFrom = async', 'const lastRebuilt')
-  check('...checked after the rebuild and before anything is set or saved', rebuildFrom.indexOf('if (run.isCurrent && !run.isCurrent()) return REBUILD_SUPERSEDED') > rebuildFrom.indexOf('const result = await rebuildFromCurrentWeek') && rebuildFrom.indexOf('if (run.isCurrent && !run.isCurrent()) return REBUILD_SUPERSEDED') < rebuildFrom.indexOf('setMesocycle(result.mesocycle)'))
+  check('...checked after the rebuild and before anything is set or saved', rebuildFrom.indexOf('if (run.isCurrent && !run.isCurrent()) return REBUILD_SUPERSEDED') > rebuildFrom.indexOf('const result = await rebuildFromCurrentWeek') && rebuildFrom.indexOf('if (run.isCurrent && !run.isCurrent()) return REBUILD_SUPERSEDED') < rebuildFrom.indexOf('setMesocycle(rebuilt)'))
   check('the superseded marker is never words he could see', REBUILD_SUPERSEDED.startsWith('\u0000'))
   const undo = between(app, 'const undoDueDateRebuild = async', 'const handlePlanInvalidated')
   check('the Undo reads what is trained first, and refuses on a failed read', /const context = await loadPlanEditContext\(/.test(undo) && /if \(context\.readFailed\) \{ setDueDateNotice\(\{ kind: 'late', text: DUE_DATE_REBUILD_WORDS\.undoCantCheck \}\); return \}/.test(undo))
