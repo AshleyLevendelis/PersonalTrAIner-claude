@@ -2,6 +2,15 @@
 
 Newest first. One line each.
 
+- [x] **QA WALKER Q4, 12 DEC 2026: WHOLE-APP WALK AT 390x844 (NEW USER AND RETURNING LIFTER).** Handover
+  `docs/handover/qa-walker-q4-2026-12-12.md`. Two defects fixed, each gated and mutation-tested (`test:qa-walk-q4` 7 checks,
+  3 + 1 mutations caught; `verify:qa-walk-q4` 5 checks, 2 mutations caught): (1) "Know a recent hard set?" said an
+  implausible set back as the plan's number ("A squat of 1463.5 kg" for a typed 2,000 kg single), now the figures he typed;
+  (2) the set row's weight and reps boxes had no spoken name (a screen reader read the placeholder, "enter"), now "<lift>
+  set N weight in kg" / "reps". Decided by the walker (wording and labels only; no prescription touched). Routed: a main
+  lift with fewer sets than its day's accessory (Pat's Thursday: lat pulldown 2 sets, cable row 4), a warm-up move's own
+  sets headed "WORKING SETS". Not done: the new-user setup walk (held by `verify:onboarding-walk`), chat with the coach
+  stubbed (app-boot has no coach). Derived gates re-run green (30 `test:` and 4 `verify:`).
 - [x] **BUILDER U6 ON U5'S BRANCH, 12 DEC 2026: P (THE PAUSE REDESIGN) TAKEN OUT, AND THE LEAD'S TEN FIXES.**
   **P reverted** (the lead's decision): `plan-position.ts`, the owed testing sessions and the kept pause windows are gone
   (main's behaviour); the unapplied `plan_pauses` migration is deleted (nothing else used it); everything about pauses
