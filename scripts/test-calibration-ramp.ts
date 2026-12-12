@@ -11,7 +11,7 @@ import {
 } from '../src/lib/calibration-ramp'
 import { lifterContextOf } from '../src/lib/lifter-context'
 import { constraintProfile } from '../src/lib/effective-constraints'
-import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource, enforceLoadCoherence } from '../src/lib/exercise-plan'
+import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource, enforceLoadCoherence, shipCalibrationRamp } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { prescribeLoad, DELOAD_LOAD_FRACTION, getLoadIncrementKg, categorize, testingWeekFactor, shownLoadSource, isUnverifiedLoadSource } from '../src/lib/load-prescription'
 import { coachLoadSourceKey, coachLoadSourceWords } from '../src/lib/coach-load-source'
@@ -156,7 +156,7 @@ check('no accessory is priced at the ramp lift\'s full estimate where the discou
 check('the testing week\'s note says the main lift builds up, never that every load starts light (only where it ramps)',
   /Main lifts build up in the session/.test(week1.coach_note ?? '') && !/Loads start deliberately light/.test(week1.coach_note ?? ''), week1.coach_note)
 // M4: an edit (every edit path ends in settleWeek's warm-up rebuild) never leaves the mark with the usual build-up's sets.
-const editDay = week1.days.find(d => d.exercises.some(e => e.calibration_ramp === 'first'))!
+const editDay = week1.days.find(d => d.exercises.some(e => e.calibration_ramp === 'first')) ?? week1.days[0]
 const settled = settleWeek(week1, editDay.day, p).week.days.find(d => d.day === editDay.day)!
 const settledRamps = settled.exercises.filter(e => e.calibration_ramp === 'first')
 check('after an edit\'s settle, every ramp slot still carries its ladder, not the usual build-up (M4)', settledRamps.length > 0 && settledRamps.every(e => scheme(e) === FIRST), settledRamps.map(scheme))
@@ -164,6 +164,22 @@ check('...the warm-up block lists the same ladder, and its minutes count it (75 
 const removed = { ...week1, days: week1.days.map(d => d.day !== editDay.day ? d : { ...d, exercises: d.exercises.filter((e, i) => e.calibration_ramp || i !== d.exercises.length - 1) }) }
 const afterRemove = settleWeek(removed, editDay.day, p).week.days.find(d => d.day === editDay.day)!
 check('...and after removing another exercise from that day too', afterRemove.exercises.filter(e => e.calibration_ramp === 'first').every(e => scheme(e) === FIRST))
+// L1: the mark and the estimate price travel together (the guard restored, both ways).
+const bare: typeof editDay = { ...editDay, exercises: editDay.exercises.map(e => ({ ...e, calibration_ramp: undefined })) }
+const mainName = (editDay.exercises.find(e => e.calibration_ramp === 'first') ?? editDay.exercises.find(e => e.tier === 'tier_1_primary') ?? editDay.exercises[0]).name
+const accName = (editDay.exercises.find(e => e.name !== mainName && e.suggested_load_kg != null && e.tier !== 'tier_0_primer' && e.tier !== 'tier_1_primary') ?? editDay.exercises[1]).name
+const levelFull = () => 'full' as const
+const shipped = shipCalibrationRamp(bare, 'first', false, levelFull, new Set([mainName]), Infinity, p)
+check('shipped: the lift priced at the estimate gets its mark, at its price', shipped.exercises.find(e => e.name === mainName)?.calibration_ramp === 'first' && shipped.exercises.find(e => e.name === mainName)?.suggested_load_kg === editDay.exercises.find(e => e.name === mainName)?.suggested_load_kg)
+const unpriced = shipCalibrationRamp(bare, 'first', false, levelFull, new Set(), Infinity, p)
+check('a main lift NOT priced at the estimate is never stamped (L1, one way)', unpriced.exercises.every(e => !e.calibration_ramp))
+const orphaned = shipCalibrationRamp(bare, 'first', false, levelFull, new Set([mainName, accName]), Infinity, p)
+const accBefore = editDay.exercises.find(e => e.name === accName)!
+const accAfter = orphaned.exercises.find(e => e.name === accName)!
+const accWant = prescribeLoad(getExerciseEntry(accName)!, p, { forceStartingWeightKg: (accBefore.suggested_load_kg ?? 0) * testingWeekFactor(p) }).starting_weight_kg
+check('a lift priced at the estimate that ships WITHOUT its mark goes back to the testing week\'s discount (L1, the other way)',
+  !accAfter.calibration_ramp && accAfter.suggested_load_kg === accWant && (accAfter.suggested_load_kg ?? 0) < (accBefore.suggested_load_kg ?? 0), [accBefore.suggested_load_kg, accAfter.suggested_load_kg, accWant])
+check('...and a block start\'s ramp needs neither half (priced as the block is)', shipCalibrationRamp(bare, 'block', false, levelFull, new Set(), Infinity, p).exercises.some(e => e.calibration_ramp === 'block'))
 const starts = m.filter(w => (w.block_number ?? 1) > 1 && w.week_in_block === 1)
 check('fixture: three later block starts', starts.length === 3, starts.map(w => w.week_number))
 check('every later block start\'s main lifts carry the block ramp (two rungs)', starts.every(w => w.days.filter(d => d.exercises.some(e => e.suggested_load_kg != null && e.tier === 'tier_1_primary')).every(d => d.exercises.some(e => e.calibration_ramp === 'block' && scheme(e) === BLOCK))), starts.map(w => w.days.map(d => d.exercises.filter(e => e.calibration_ramp).map(e => e.name))))
@@ -177,7 +193,7 @@ const short = build({ session_duration_preference: '20-30' }, 'calibration-ramp|
 const shortRamps = short.m.find(w => w.isCalibrationWeek)!.days.flatMap(d => d.exercises.filter(e => e.calibration_ramp))
 check('a 20-30 minute plan still tests the main lift, with no extra rungs (its build-up is not the ladder)', shortRamps.length > 0 && shortRamps.every(e => scheme(e) !== FIRST && rampIsShort(e)), shortRamps.map(e => `${e.name} ${scheme(e)}`))
 const shortW1 = short.m.find(w => w.isCalibrationWeek)!
-const shortDay = shortW1.days.find(d => d.exercises.some(e => e.calibration_ramp))!
+const shortDay = shortW1.days.find(d => d.exercises.some(e => e.calibration_ramp)) ?? shortW1.days[0]
 const shortSettled = settleWeek(shortW1, shortDay.day, short.p).week.days.find(d => d.day === shortDay.day)!.exercises.filter(e => e.calibration_ramp)
 check('a short ramp stays short through an edit (its usual build-up IS its form; M4 never adds the ladder there)', shortSettled.length > 0 && shortSettled.every(e => rampIsShort(e)), shortSettled.map(scheme))
 const none = (label: string, over: Record<string, unknown>, extra?: (e: Exercise) => boolean) => {
@@ -224,7 +240,7 @@ const upAfter = planCalibrationAnchors(beg.m, { ...beg.p, training_experience: '
 check('...even once his level reads higher: a light ramp\'s sets never price the later blocks', begLater(upAfter) === begLater(beg.m))
 check('...while their answer still moves next week, as the probe does', JSON.stringify(begAfter.find(w => w.week_number === begW1!.week_number + 1)) !== JSON.stringify(beg.m.find(w => w.week_number === begW1!.week_number + 1)))
 check('the card keeps a light ramp for a lifter still light; a FULL ramp for a lifter now a beginner stands down to the testing week',
-  withRampStoodDown(begLift, NO_LAYOFF, beg.p) === begLift && withRampStoodDown(ramped1[0], NO_LAYOFF, { ...p, training_experience: 'beginner' } as UserProfile).calibration_ramp == null)
+  withRampStoodDown(begLift, NO_LAYOFF, beg.p) === begLift && withRampStoodDown((ramped1[0] ?? week1.days[0].exercises[0]), NO_LAYOFF, { ...p, training_experience: 'beginner' } as UserProfile).calibration_ramp == null)
 for (const [label, over] of [['aged 66', { age: 66 }], ['an age not known', { age: null }]] as [string, Record<string, unknown>][]) {
   const g = build(over, `calibration-ramp|${label}`)
   const gw1 = g.m.find(w => w.isCalibrationWeek)
@@ -251,14 +267,14 @@ check('...and the exemption binds: the same plan with the ramp marks taken off t
 
 // ---------------------------------------------------------------------------
 console.log('\n4. The card: the ramp\'s words on its main lift, and the stand-down when an exclusion holds today')
-const benchW1 = ramped1.find(e => e.name === 'Barbell Bench Press') ?? ramped1[0]
+const benchW1 = ramped1.find(e => e.name === 'Barbell Bench Press') ?? (ramped1[0] ?? week1.days[0].exercises[0])
 const cue = rampCueFor(benchW1)
 check('the cue names the aim and the reps: "Build up to about X for N reps, 2 or 3 left in the tank"',
   cue != null && cue.startsWith(`Build up to about ${String(benchW1.suggested_load).replace(/^~/, '')} for ${benchW1.reps} reps, 2 or 3 left in the tank`), cue)
 check('its words make no new claim: never "max" and never "failure"', !!cue && !/\bmax|failure/i.test(cue))
 const blockEx = starts[0]?.days.flatMap(d => d.exercises).find(e => e.calibration_ramp === 'block') ?? benchW1
 check('a block start\'s cue says the block', /^New block: build up to about /.test(rampCueFor(blockEx) ?? ''), rampCueFor(blockEx))
-check('a short session\'s cue makes set 1 the test', /^Set 1 finds your weight: aim for about /.test(rampCueFor(shortRamps[0]) ?? ''), rampCueFor(shortRamps[0]))
+check('a short session\'s cue makes set 1 the test', /^Set 1 finds your weight: aim for about /.test(rampCueFor(shortRamps[0] ?? benchW1) ?? ''), rampCueFor(shortRamps[0] ?? benchW1))
 check('no ramp, no cue; a weight held at his stated limit keeps the testing week\'s own cue',
   rampCueFor({ ...benchW1, calibration_ramp: undefined }) === null && rampCueFor({ ...benchW1, load_hold: 'stated_limit' }) === null)
 const layoff: LayoffStatus = { band: 'ease80', daysAway: 50, factor: 0.8 }
@@ -283,9 +299,9 @@ check('a block ramp stands down too, without the testing week\'s discount', (() 
 
 // ---------------------------------------------------------------------------
 console.log('\n5. The printed plan follows the ramp: later blocks priced from the calibrated max (a fake log)')
-const day1 = week1.days.find(d => d.exercises.some(e => e.calibration_ramp === 'first'))!
-const lift = day1.exercises.find(e => e.calibration_ramp === 'first')!
-const acc = day1.exercises.find(e => !e.calibration_ramp && e.suggested_load_kg != null && e.tier !== 'tier_0_primer')!
+const day1 = week1.days.find(d => d.exercises.some(e => e.calibration_ramp === 'first')) ?? editDay
+const lift = day1.exercises.find(e => e.calibration_ramp === 'first') ?? day1.exercises.find(e => e.name === mainName)!
+const acc = day1.exercises.find(e => !e.calibration_ramp && e.name !== lift.name && e.suggested_load_kg != null && e.tier !== 'tier_0_primer')!
 const liftKg = (lift.suggested_load_kg ?? 0) + 10
 const log: ExerciseSetLog[] = [
   set(lift.name, liftKg * 0.4, 8, null, 1, true), set(lift.name, liftKg * 0.6, 5, null, 2, true),

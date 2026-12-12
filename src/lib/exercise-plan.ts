@@ -17,7 +17,7 @@ import {
 import { PREGNANCY_LATE_EXCLUDED, PREGNANCY_LATE_REPLACEMENTS, lateReplacementKind, PELVIC_FLOOR_WARMUP_ITEM, pregnancyExclusion as pregnancyExclusionLate } from './pregnancy-rules'
 import { isOlderBeginner, needsBeginnerSafeguards, beginnerSafeguardExclusion, olderAdultExclusion, OLDER_BEGINNER_REASON_TEXT, OLDER_BEGINNER_FOUNDATIONS } from './older-beginner'
 import { buildWarmup, getWarmupReserveSeconds, rebuildWarmup, resolveLoadFields, shortenRampsToFit, withBalanceWork, PRIMER_INTENSITY } from './warmup'
-import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor, shownLoadSource } from './load-prescription'
+import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor, shownLoadSource, testingWeekFactor } from './load-prescription'
 import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
   shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase,
@@ -7726,6 +7726,44 @@ function withCalibrationRamp(day: WorkoutDay, kind: CalibrationRampKind, short: 
     : ramped
 }
 
+/**
+ * THE MARK AND THE PRICE TRAVEL TOGETHER (the lead's review of 3d32785, L1; the guard restored, both ways). On the
+ * testing week a ramp is stamped only on a lift that was priced at the estimate as one (`priced`, by name); and a lift
+ * priced at the estimate that ships WITHOUT its mark (a later pass moved, swapped or demoted it) goes back to the testing
+ * week's discounted price, so no lift ever ships at the estimate without the ramp that tests it. A block start's ramp is
+ * priced as the block is and needs neither half.
+ */
+export function shipCalibrationRamp(
+  day: WorkoutDay,
+  kind: CalibrationRampKind,
+  short: boolean,
+  levelFor: (entry: ExerciseEntry | undefined) => 'full' | 'light' | null,
+  priced: ReadonlySet<string>,
+  maxSeconds: number,
+  profile: Pick<UserProfile, 'training_experience' | 'age'>,
+): WorkoutDay {
+  const open = kind === 'first'
+    ? (entry: ExerciseEntry | undefined) => {
+      const level = levelFor(entry)
+      return entry && priced.has(entry.name) ? level : level === 'light' ? 'light' : null
+    }
+    : levelFor
+  const stamped = withCalibrationRamp(day, kind, short, open, maxSeconds)
+  if (kind !== 'first' || priced.size === 0) return stamped
+  const orphan = (e: Exercise) => priced.has(e.name) && e.calibration_ramp !== 'first' && e.suggested_load_kg != null
+  if (!stamped.exercises.some(orphan)) return stamped
+  return {
+    ...stamped,
+    exercises: stamped.exercises.map(e => {
+      const entry = orphan(e) ? getExerciseEntry(e.name) : undefined
+      if (!entry) return e
+      const copy: Exercise = { ...e, load_guidance: undefined }
+      rebuildLoadForExercise(copy, entry, (e.suggested_load_kg ?? 0) * testingWeekFactor(profile))
+      return copy
+    }),
+  }
+}
+
 export function mapTier(mechanicsTier: string): ExerciseTier {
   const mapping: Record<string, ExerciseTier> = {
     tier1_compound: 'tier_1_primary',
@@ -9586,6 +9624,8 @@ export function generateMesocycle(
       // different-weight lift-weeks, 202 are identical work — so this key
       // costs one legitimate case and catches everything else.
       const weightDecidedThisWeek = new Map<string, number>()
+      // L1 (the lead's review of 3d32785): which lifts each day priced at the ESTIMATE as a testing-week ramp, by day name.
+      const rampPricedByDay = new Map<string, Set<string>>()
       const frozenBumpDecidedThisWeek = new Map<string, number>()
       // ...and what that decision WAS, so a second slot of the same lift
       // reports the same outcome rather than 'bought' for a bump it copied.
@@ -10155,6 +10195,7 @@ export function generateMesocycle(
 
             // A RAMP LIFT IS PRICED AT THE ESTIMATE: the ramp in the session tests it (calibration-ramp.ts).
             const rampPriced = !!firstRampSlots?.has(exIdx)
+            if (rampPriced) rampPricedByDay.set(day.day, (rampPricedByDay.get(day.day) ?? new Set()).add(dbEntry.name))
             load = prescribeLoad(dbEntry, profile, {
               targetRpeLabel: intensity,
               isFirstBlock: blockIndex === 0,
@@ -11190,9 +11231,11 @@ export function generateMesocycle(
       // main lifts that are still the day's main lifts. A 20-30 minute session keeps its usual build-up (rule 6).
       if (rampKind) {
         const short = profile.session_duration_preference === '20-30'
-        // A testing-week ramp is stamped where the lift was priced as one (the same main-lift reading on the same day):
-        // a guard re-checking that by name was measured never to bind (0 of 792 ramp slots in 324 plans) and taken out.
-        days.splice(0, days.length, ...days.map(d => withCalibrationRamp(d, rampKind, short, rampLevelFor, getSessionMaximumSeconds(profile.session_duration_preference))))
+        // THE MARK AND THE PRICE TRAVEL TOGETHER (the lead's review of 3d32785, L1; restored, both ways). A testing-week
+        // ramp is stamped only on a lift that was priced at the estimate as one; and a lift priced at the estimate that
+        // ships WITHOUT its mark (a later pass moved, swapped or demoted it) goes back to the testing week's discounted
+        // price, so no lift ever ships at the estimate without the ramp that tests it.
+        days.splice(0, days.length, ...days.map(d => shipCalibrationRamp(d, rampKind, short, rampLevelFor, rampPricedByDay.get(d.day) ?? new Set<string>(), getSessionMaximumSeconds(profile.session_duration_preference), profile)))
       }
       const runNote = runningWeekNote(days)
       weeks.push({
