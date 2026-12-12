@@ -10,9 +10,9 @@
 //   2. TIME IN ZONES: how long the heart sat in each of five heart rate zones (below).
 //   3. PACE: minutes a kilometre, when the watch gave a distance.
 //
-// THE MAXIMUM IS AN ESTIMATE, AND THE SCREEN SAYS SO: 208 minus 0.7 times age (Tanaka, Monahan and Seals 2001), raised
-// to the highest reading in the session when he went above it. its error is about ten beats either way, so the zones
-// are "about". It is DESCRIPTION, after the fact: nothing here is a target, and no session is prescribed by heart
+// THE MAXIMUM IS AN ESTIMATE, AND THE SCREEN SAYS SO: the one scale (heart-zones.ts zoneBasis): a recent session peak
+// that earned it, else 208 minus 0.7 times age (Tanaka, Monahan and Seals 2001); never stretched by one reading. Its
+// error is about ten beats either way, so the zones are "about". It is DESCRIPTION, after the fact: nothing here is a target, and no session is prescribed by heart
 // rate (his 24 Nov ruling stands).
 //
 // NOT FOR EVERYONE: medication can hold a heart rate down, so with a health condition ticked, or pregnant, the zones

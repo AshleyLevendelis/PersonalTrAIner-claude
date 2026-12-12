@@ -150,6 +150,14 @@ console.log('\n5. A short hypertrophy week feeds chest and back, and a week carr
   }
   check('5i. a generated combat week on a muscle or fat-loss goal carries on two days at most', over.length === 0 && walked === 108, over)
   check('5j. ...while a combat conditioning week still carries on more than two (the cap is the goal\'s, and it binds)', condMax > 2, condMax)
+  // 3d (the lead's review of batch 1): no goal set reads as the policy reads it (hypertrophy), so the cap still holds.
+  let noGoalMax = 0
+  for (const n of [4, 5, 6]) {
+    const p = { ...profile('ai_recommendation', n, 'combat'), fitness_goal: undefined, session_duration_preference: '60-90' } as unknown as UserProfile
+    const week = quiet(() => { setRandomSource(seededRngFromKey(`carry|nogoal|${n}`)); try { return generateMesocycle(p).find(w => !w.isCalibrationWeek && !w.is_deload)! } finally { resetRandomSource() } })
+    noGoalMax = Math.max(noGoalMax, carryDays(week.days))
+  }
+  check('5k. a combat week with no goal set is capped as the policy reads it (hypertrophy): two carry days at most', noGoalMax > 0 && noGoalMax <= 2, noGoalMax)
 }
 
 console.log(`\n${ran} checks ran, ${failures} failed`)

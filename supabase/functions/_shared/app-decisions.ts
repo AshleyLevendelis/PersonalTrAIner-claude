@@ -395,7 +395,7 @@ export const APP_DECISIONS: AppDecision[] = [
     rule: 'An upper/lower week alternates: the first lower day leads with a squat, the second with a hip hinge, and a six-day week runs upper, lower, upper, lower, upper, lower.',
     why: 'Two squat main lifts and no hinge leaves the back of the legs and the hinge pattern underloaded; alternating trains both, and a sixth half-lower day tipped the week heavily towards legs.' },
   { area: 'Weekly structure', anchor: { file: 'src/lib/exercise-plan.ts', token: 'goalTracksFor' }, also: ['carry', 'carries', "farmer's walk", 'chest', 'back', 'short session', 'hypertrophy', 'muscle'],
-    rule: 'On a muscle-building week the squat day\'s loaded carry is replaced by a chest press or a row (whichever the week is shorter of), and a fat-loss week carries on one day at most; conditioning and functional weeks keep their carries.',
+    rule: 'On a muscle-building week the squat day\'s loaded carry is replaced by a chest press or a row (whichever the week is shorter of), and a fat-loss week carries on one day at most (a fighter\'s on two, see the combat carry line); conditioning and functional weeks keep their carries.',
     why: 'A carry trains grip and trunk but builds no muscle the goal is about, and in short sessions chest and back each had one short day a week against two for legs.' },
   { area: 'Progression', anchor: { file: 'src/lib/exercise-db.ts', token: 'candidate.substitution_group === current.substitution_group' }, also: ['swap', 'replace', 'alternative', 'instead of'],
     rule: 'A swap list puts exercises of the same movement first (another hinge for a hinge), above others that only share its size or tier.',

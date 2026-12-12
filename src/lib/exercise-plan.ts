@@ -7070,7 +7070,9 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   // worth it for a fighter (grip, a stiff trunk under load, the clinch), and the sport already taxes grip hard; a coach
   // programs it once or twice a week. Past two days it takes a place the goal needs (chest, back, legs for muscle;
   // more work for fat loss). A conditioning or functional goal keeps the style's carry every day. Counted in day order.
-  const carryCap = trainingStyle === 'combat' && (profile.fitness_goal === 'hypertrophy' || profile.fitness_goal === 'fat_loss') ? COMBAT_CARRY_DAYS : Infinity
+  // The goal as the policy reads it (getGoalPolicy above: none set is hypertrophy), never the raw field (the lead's review 3d).
+  const carryGoal = profile.fitness_goal || 'hypertrophy'
+  const carryCap = trainingStyle === 'combat' && (carryGoal === 'hypertrophy' || carryGoal === 'fat_loss') ? COMBAT_CARRY_DAYS : Infinity
   // A day whose own track requires a carry (a fat-loss week's one "Squat & Carry") spends one of the two first.
   const carriesByTrack = (focus: TrackFocus) => !!TRACKS[focus]?.slots.some(sl => sl.required && sl.patterns.includes('carry'))
   const styleCarryAllowance = carryCap - resolvedTracks.filter(carriesByTrack).length

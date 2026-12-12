@@ -128,14 +128,14 @@ export function recoveryFlag(rows: { date: string; bpm: number }[], today: strin
 // ---------------------------------------------------------------------------
 // 3. AN EASY SESSION THAT RAN HARD (his pick 26 Nov 2026, "A": the coach mentions it and offers; nothing changes
 //    without a yes). The plan asked for Easy and the heart rate says otherwise: its AVERAGE over the session sat in
-//    zone 4 or 5 (80% or more of his estimated maximum). The one gap the app speaks about, because it is the commonest
+//    zone 4 or 5 (on the one zone scale, heart-series.ts zoneOf: a share of the maximum, or of the reserve with 3+ mornings). The one gap the app speaks about, because it is the commonest
 //    real fault and the one with a clear cost: an easy day run hard stops being recovery or base work and borrows from
 //    the hard days. A hard session that ran easy is not raised (intervals rest between efforts, so their average says
 //    little), nor is a Steady one. By the average, which every logged session keeps whatever recorded it, so a strap,
 //    a watch that synced late and a phone restart all reach the same answer. Looked for on today and yesterday only:
 //    older than that it is not news. CSCS, mine; the maximum is an estimate (heart-series.ts), so the words say what
 //    was seen and ask, and never tell him he got it wrong. Not for anyone with a health condition or pregnancy
-//    ticked, and not without an age: the caller passes no maximum for them.
+//    ticked, and not without an age: the caller passes no zone scale for them.
 // ---------------------------------------------------------------------------
 export interface EffortGap {
   /** One per session, so it is raised once. */
