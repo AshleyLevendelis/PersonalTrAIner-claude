@@ -40,6 +40,7 @@ const build = (over: Record<string, unknown>, seed: string): { p: UserProfile; m
 const scheme = (ex: Exercise | undefined) => (ex?.ramp_up?.sets ?? []).map(s => `${s.load_percent}x${s.reps}`).join(',')
 const FIRST = FIRST_RAMP.map(r => `${r.load_percent}x${r.reps}`).join(',')
 const BLOCK = BLOCK_RAMP.map(r => `${r.load_percent}x${r.reps}`).join(',')
+const DAY = { layoffEases: false } as const
 const loaded = (m: MesocycleWeek[]) => m.flatMap(w => w.days.flatMap(d => d.exercises.map(ex => ({ w, d, ex }))))
 const set = (name: string, kg: number, reps: number, rpe: number | null, n = 1, warm = false): ExerciseSetLog =>
   ({ exercise_name: name, exercise_id: getExerciseId(name), weight_kg: kg, reps_completed: reps, rpe, set_number: n, is_warmup: warm, date: '2026-09-07' }) as unknown as ExerciseSetLog
@@ -201,10 +202,10 @@ check('a light ramp off the bar says a light set instead, and both its rows (at 
 const begDay = begW1!.days.find(d => d.exercises.some(e => e.calibration_ramp === 'light'))!
 const begLift = begDay.exercises.find(e => e.calibration_ramp === 'light')!
 const begLog = [set(begLift.name, (begLift.suggested_load_kg ?? 20) + 20, 10, 5, 1), set(begLift.name, (begLift.suggested_load_kg ?? 20) + 20, 10, 5, 2)]
-const begAfter = planCalibrationAnchors(beg.m, beg.p, begW1!.week_number, begDay.day, begLog).next
+const begAfter = planCalibrationAnchors(beg.m, beg.p, begW1!.week_number, begDay.day, begLog, DAY).next
 const begLater = (plan: MesocycleWeek[]) => JSON.stringify(plan.filter(w => (w.block_number ?? 1) > 1).map(w => w.days.map(d => d.exercises.filter(e => e.name === begLift.name).map(e => e.suggested_load_kg))))
 check('their later blocks are never priced from the ramp (item 4 does not apply; the 3 Dec clamp stays)', begLater(begAfter) === begLater(beg.m))
-const upAfter = planCalibrationAnchors(beg.m, { ...beg.p, training_experience: 'intermediate' } as UserProfile, begW1!.week_number, begDay.day, begLog).next
+const upAfter = planCalibrationAnchors(beg.m, { ...beg.p, training_experience: 'intermediate' } as UserProfile, begW1!.week_number, begDay.day, begLog, DAY).next
 check('...even once his level reads higher: a light ramp\'s sets never price the later blocks', begLater(upAfter) === begLater(beg.m))
 check('...while their answer still moves next week, as the probe does', JSON.stringify(begAfter.find(w => w.week_number === begW1!.week_number + 1)) !== JSON.stringify(beg.m.find(w => w.week_number === begW1!.week_number + 1)))
 check('the card keeps a light ramp for a lifter still light; a FULL ramp for a lifter now a beginner stands down to the testing week',
@@ -281,7 +282,7 @@ const log: ExerciseSetLog[] = [
 const liftEv = calibratedMaxKg(log.filter(s => s.exercise_name === lift.name), lift.reps)!
 const maxKg = liftEv.maxKg
 check('fixture: the max is read off the working sets (the best: 10 reps with 3 left)', Math.abs(maxKg - liftKg * (1 + 13 / 30)) < 1e-9, liftEv)
-const after = planCalibrationAnchors(m, p, week1.week_number, day1.day, log).next
+const after = planCalibrationAnchors(m, p, week1.week_number, day1.day, log, DAY).next
 const entry = getExerciseEntry(lift.name)!
 const shape = progressionShape(lift.name, lifterContextOf(p) ?? {})
 const later = (plan: MesocycleWeek[], name: string) => plan.filter(w => (w.block_number ?? 1) > 1).sort((a, b) => a.week_number - b.week_number)
@@ -320,14 +321,14 @@ const overCap = later(capped, lift.name).flatMap(({ w, ex }) => ex.filter(e => (
 check('no later week is priced past the evidence\'s ceiling, whatever the max (H1: the cap over what he lifted)', overCap.length === 0 && later(capped, lift.name).length > 0, overCap.slice(0, 5))
 check('a lift without the ramp keeps its later blocks (his 3 Dec rule for it stands)', accLater(after) === accLater(m))
 check('the same sets read twice move nothing more (the max is read from the log, the plan does not drift)',
-  JSON.stringify(planCalibrationAnchors(after, p, week1.week_number, day1.day, log).next.map(w => w.days)) === JSON.stringify(after.map(w => w.days)))
+  JSON.stringify(planCalibrationAnchors(after, p, week1.week_number, day1.day, log, DAY).next.map(w => w.days)) === JSON.stringify(after.map(w => w.days)))
 const hardLog = [set(lift.name, lift.suggested_load_kg ?? 50, 6, 9.5, 1)]
-const hardAfter = planCalibrationAnchors(m, p, week1.week_number, day1.day, hardLog).next
+const hardAfter = planCalibrationAnchors(m, p, week1.week_number, day1.day, hardLog, DAY).next
 const hardMax = calibratedMaxKg(hardLog, lift.reps)!.maxKg
 const firstLater = later(hardAfter, lift.name).find(x => !x.w.is_deload)!
 check('a Hard, short set prices the later blocks DOWN from it too (both ways)',
   firstLater.ex.every(e => (e.suggested_load_kg ?? 0) <= Math.ceil((priceFromMaxKg(hardMax, e.reps, reserveFromIntensity(e.intensity)) ?? 0) + 2.5)), firstLater.ex.map(e => e.suggested_load_kg))
-const barredAfter = planCalibrationAnchors(m, { ...p, training_experience: 'beginner' } as UserProfile, week1.week_number, day1.day, log).next
+const barredAfter = planCalibrationAnchors(m, { ...p, training_experience: 'beginner' } as UserProfile, week1.week_number, day1.day, log, DAY).next
 check('a lifter barred since (now a beginner) is not repriced past the plan', accLater(barredAfter) === accLater(m) && later(barredAfter, lift.name).every(({ w, ex }) => ex.every(e => e.suggested_load_kg === m.find(x => x.week_number === w.week_number)!.days.flatMap(d => d.exercises).find(x => x.name === lift.name)?.suggested_load_kg)))
 
 // ---------------------------------------------------------------------------
@@ -338,7 +339,7 @@ const bl = day2.exercises.find(e => e.calibration_ramp === 'block') ?? lift
 const nonRamp = day2.exercises.find(e => !e.calibration_ramp && e.suggested_load_kg != null && e.tier !== 'tier_0_primer')
 const heavy = (bl.suggested_load_kg ?? 40) * 1.15
 const blockLog = [set(bl.name, heavy, Number((bl.reps ?? '8').match(/\d+$/)?.[0] ?? 8), 5, 1), ...(nonRamp ? [set(nonRamp.name, (nonRamp.suggested_load_kg ?? 10) * 1.3, 15, 5, 1)] : [])]
-const reanchored = planCalibrationAnchors(m, p, start2.week_number, day2.day, blockLog)
+const reanchored = planCalibrationAnchors(m, p, start2.week_number, day2.day, blockLog, DAY)
 const wk = (plan: MesocycleWeek[], n: number, name: string) => plan.find(w => w.week_number === n)!.days.find(d => d.day === day2.day)!.exercises.find(e => e.name === name)
 check('easy sets heavier than printed raise the rest of the block (week 2 of it)', (wk(reanchored.next, start2.week_number + 1, bl.name)?.suggested_load_kg ?? 0) > (wk(m, start2.week_number + 1, bl.name)?.suggested_load_kg ?? 0),
   [wk(m, start2.week_number + 1, bl.name)?.suggested_load_kg, wk(reanchored.next, start2.week_number + 1, bl.name)?.suggested_load_kg])
@@ -347,9 +348,34 @@ check('a lift without the block ramp in that session is not re-anchored (only th
 check('fixture: that day had another loaded lift logged', !!nonRamp)
 const nextBlocks = later(reanchored.next, bl.name).filter(x => (x.w.block_number ?? 1) > (start2.block_number ?? 2))
 check('and the blocks after it follow the new max', nextBlocks.some(({ w, ex }) => ex.some(e => e.suggested_load_kg !== m.find(x => x.week_number === w.week_number)!.days.flatMap(d => d.exercises).find(x => x.name === bl.name)?.suggested_load_kg)))
+// H2 + M1: the block re-anchor asks the card's own question of the day's facts. Excluded today: no re-anchor, and never a
+// lower one, so the block-start offer keeps the lift.
+const blockLower = [set(bl.name, (bl.suggested_load_kg ?? 40) * 0.6, 4, 10, 1)]
+const same = (r: { next: MesocycleWeek[]; applied: unknown[] }) => r.applied.length === 0 && JSON.stringify(r.next.map(w => w.days.map(d => d.exercises.map(e => e.suggested_load_kg)))) === JSON.stringify(m.map(w => w.days.map(d => d.exercises.map(e => e.suggested_load_kg))))
+check('fixture: a Hard, short set at the block start LOWERS the block when the ramp held', planCalibrationAnchors(m, p, start2.week_number, day2.day, blockLower, DAY).applied.some(a => a.lowered))
+const excluded: [string, UserProfile, { layoffEases: boolean | null }][] = [
+  ['a layoff-eased session (first back after a break)', p, { layoffEases: true }],
+  ['the break not known (the read failed)', p, { layoffEases: null }],
+  ['pregnant since', { ...p, health_conditions: ['pregnancy'], gender: 'female' } as unknown as UserProfile, DAY],
+  ['a joint flagged since (the card\'s profile, an ease-off laid over)', constraintProfile(p, { temporaryInjuries: ['knees', 'shoulders', 'lower_back', 'elbows', 'wrists', 'hips'], temporaryEquipment: null }) as UserProfile, DAY],
+  ['an injuries list not read', { ...p, injuries: null } as unknown as UserProfile, DAY],
+  ['aged 66 since (a full ramp now reads light)', { ...p, age: 66 } as UserProfile, DAY],
+]
+for (const [label, prof, facts] of excluded) {
+  check(`no block re-anchor, up or down, when the ramp did not hold: ${label}`, same(planCalibrationAnchors(m, prof, start2.week_number, day2.day, blockLog, facts)) && same(planCalibrationAnchors(m, prof, start2.week_number, day2.day, blockLower, facts)))
+}
+check('...and with no facts given at all (another logging road), not known: nothing', same(planCalibrationAnchors(m, p, start2.week_number, day2.day, blockLog)))
+const testLayoff = planCalibrationAnchors(m, p, week1.week_number, day1.day, log, { layoffEases: true }).next
+check('a testing-week ramp that did not hold (a break) prices no later block from its sets (M1)', later(testLayoff, lift.name).every(({ w, ex }) => ex.every(e => e.suggested_load_kg === m.find(x => x.week_number === w.week_number)!.days.flatMap(d => d.exercises).find(x => x.name === lift.name)?.suggested_load_kg)))
+check('...while the testing week\'s own week-2 anchor still reads its sets (that rule is the testing week\'s, not the ramp\'s)', planCalibrationAnchors(m, p, week1.week_number, day1.day, log, { layoffEases: true }).applied.length > 0)
+const appSrc = readFileSync('src/App.tsx', 'utf8')
+const finish = appSrc.slice(appSrc.indexOf('const handleCalibrationSessionFinished'), appSrc.indexOf('const handleCalibrationSessionFinished') + 1200)
+check('source: Finish anchors with the card\'s profile (poolProfile) and the card\'s layoff reading (M1)', /profile: poolProfile \?\? profile,/.test(finish) && /layoffEases,/.test(finish))
+const panelSrc = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8')
+check('source: the card hands Finish and the summary preview the SAME layoff reading it eased the card with', /onCalibrationSessionFinished\?\.\(\{ date: today, dayName: workout\.day, layoffEases: easesWeights\(layoff\) \}\)/.test(panelSrc) && /planCalibrationAnchors\(mesocycle, profile, liveWeek, workout\.day, [^\n]*\{ layoffEases: easesWeights\(layoff\) \}\)/.test(panelSrc))
 const offerSrc = readFileSync('src/lib/beat-target-offer.ts', 'utf8').replace(/\/\/.*$/gm, '')
 const loop = offerSrc.slice(offerSrc.indexOf('if (!isMainLiftSlot(ex)) continue'), offerSrc.indexOf('const plannedKg = ex.suggested_load_kg'))
-check('source: the block-start offer skips a slot carrying the block ramp (his 12 Dec ruling; DB-bound, so read, not run)', /if \(ex\.calibration_ramp === 'block'\) continue/.test(loop))
+check('source: the block-start offer skips a block-ramp slot only where the ramp HOLDS today (his 12 Dec ruling; H2; DB-bound, so read, not run)', /if \(ex\.calibration_ramp === 'block' && rampHolds\(ex\)\) continue/.test(loop) && /rampHoldsToday\(ex, \{ isDeload: false, layoffEases, profile: pool \}\)/.test(offerSrc) && /if \(adaptations == null \|\| last == null\) return \(\) => false/.test(offerSrc))
 
 console.log(`\n${ran - failures}/${ran} checks passed`)
 if (failures > 0) process.exit(1)

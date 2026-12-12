@@ -232,7 +232,7 @@ export function TodayPanel({
    * 2026: auto-apply from calibration week only). Fires for every closed
    * session; the callee decides whether the week was a calibration week.
    */
-  onCalibrationSessionFinished?: (args: { date: string; dayName: string }) => void
+  onCalibrationSessionFinished?: (args: { date: string; dayName: string; layoffEases: boolean | null }) => void
   /** Start the plan again from week 1 after a very long break (layoff.ts). Resolves to a sentence on failure, null on success. */
   onRestartPlan?: () => Promise<string | null>
   /** Pause or resume the plan (his "Add a pause"); null when done. */
@@ -415,7 +415,7 @@ export function TodayPanel({
       return
     }
     setSummaryNothingLogged(false)
-    onCalibrationSessionFinished?.({ date: today, dayName: workout.day })
+    onCalibrationSessionFinished?.({ date: today, dayName: workout.day, layoffEases: easesWeights(layoff) })
     // The summary's count is the same working-set count (isMovementPrepRow), never one that adds the warm-up drills.
     const { planned: plannedExercises, prep: prepRows } = summaryRowsOf(workout)
     const summary = computeSessionSummary(logs, plannedExercises, result.startedAtIso, result.finishedAtIso, prepRows)
@@ -425,7 +425,7 @@ export function TodayPanel({
     // the Finish's anchor saves), and only for lifts with a working set logged today.
     const doneToday = new Set(logs.filter(l => !l.is_warmup && (l.drop_index ?? 0) === 0 && l.date === today).map(l => l.exercise_name))
     const planNow = hasMesocycle && (currentMesoWeekObj?.isCalibrationWeek || workout.exercises.some(e => e.calibration_ramp === 'block')) && profile
-      ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, logs.filter(l => l.date === today)).next
+      ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, logs.filter(l => l.date === today), { layoffEases: easesWeights(layoff) }).next
       : mesocycle
     const progressions = await nextSessionLines({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle: planNow, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff, doneToday }).catch(() => [])
     // TODAY'S CARDIO, READ AT THE MOMENT OF FINISHING through the one reader

@@ -22,7 +22,7 @@ import { lateInPregnancy, isPregnant, PREGNANCY_HOLD_NOTE, pregnancyHoldAfterDel
 import { prescribedRepsHigh } from './set-plausibility'
 import { getExerciseEntry, getExerciseId, isIndicatedFor, type ExerciseEntry } from './exercise-db'
 import { getLastSessionSets } from './set-log-store'
-import { rampExclusion } from './calibration-ramp'
+import { rampHoldsToday } from './ramp-today'
 import { rampSchemeFor } from './warmup'
 import type { TrainingExperience } from './types'
 import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile, WorkoutDay } from './types'
@@ -788,13 +788,8 @@ export function liveRowExercise(
 export function withRampStoodDown(ex: Exercise, layoff: LayoffStatus, profile: UserProfile | undefined): Exercise {
   if (!ex.calibration_ramp) return ex
   const entry = getExerciseEntry(ex.name)
-  const why = rampExclusion({
-    entry, isMain: true, loaded: ex.suggested_load_kg != null, isDeload: false, layoffEases: easesWeights(layoff),
-    knownLift: false, lifter: lifterContextOf(profile),
-  })
-  // A light ramp still reading 'light' keeps its row; a FULL ramp now reading 'light' (his level changed since) stands down
-  // to the testing week, the conservative side, like any exclusion.
-  if (why == null || (why === 'light' && ex.calibration_ramp === 'light')) return ex
+  // ONE ANSWER (ramp-today.ts, H2/M1): the Finish anchor and the block-start offer ask the same question of the same facts.
+  if (rampHoldsToday(ex, { isDeload: false, layoffEases: easesWeights(layoff), profile })) return ex
   const experience = (profile?.training_experience || 'beginner') as TrainingExperience
   const sets = rampSchemeFor(ex.reps, experience, false).map((r, k) => ({ set_number: k + 1, load_percent: r.load_percent, reps: r.reps, note: `${r.load_percent}% of today's working weight` }))
   const plain: Exercise = { ...ex, calibration_ramp: undefined, ramp_up: ex.ramp_up && sets.length ? { ...ex.ramp_up, sets } : undefined }

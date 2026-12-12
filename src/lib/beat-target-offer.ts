@@ -56,6 +56,11 @@ import {
   resolvePendingAction,
   declinePendingAction,
 } from './pending-actions-store'
+import { rampHoldsToday } from './ramp-today'
+import { getActiveAdaptations } from './plan-adaptations-store'
+import { constraintProfile, effectiveConstraints } from './effective-constraints'
+import { getLastWorkingSessionDate } from './set-log-store'
+import { layoffStatus, easesWeights } from './layoff'
 
 /** What the offer would change, and everything confirm needs to apply it without re-reading history. */
 export interface BeatTargetPayload {
@@ -169,8 +174,26 @@ export interface CheckBeatTargetParams {
   mesocycle: MesocycleWeek[]
   planCreatedAt: string
   now: Date
-  /** Pregnancy and its due date: from 28 weeks no raise is offered (the lead's review H3). */
-  profile: Pick<UserProfile, 'health_conditions' | 'due_date'> | null
+  /** The profile: pregnancy and its due date (from 28 weeks no raise is offered, the lead's review H3), and who is lifting
+   *  for whether a block ramp holds today (ramp-today.ts, H2). */
+  profile: UserProfile | null
+}
+
+/**
+ * Whether each block-start ramp holds TODAY, asked as the card asks it (the lead's review of 3d32785, H2): the profile
+ * with any running ease-off laid over, and whether the layoff rules ease today. Either read failing is not known, and a
+ * ramp that is not known to hold does not take the offer's place (the offer only ever asks: the safe side).
+ */
+async function blockRampHolds(profileId: string, profile: UserProfile, now: Date): Promise<(ex: Exercise) => boolean> {
+  const today = getLocalDateString(now)
+  const [adaptations, last] = await Promise.all([
+    getActiveAdaptations(profileId).catch(() => null),
+    getLastWorkingSessionDate(profileId, today).then(d => ({ d }), () => null),
+  ])
+  if (adaptations == null || last == null) return () => false
+  const pool = constraintProfile(profile, effectiveConstraints(profile, adaptations, now))
+  const layoffEases = easesWeights(layoffStatus(last.d, today))
+  return ex => rampHoldsToday(ex, { isDeload: false, layoffEases, profile: pool })
 }
 
 /**
@@ -209,6 +232,7 @@ export async function checkForBeatTargetOffer(
     .map(w => getWeekDateRange(planCreatedAt, w.week_number))
   const isLoading = (date: string) => !paused.some(p => date >= p.start && date < p.end)
   const candidates: BeatTargetPayload[] = []
+  const rampHolds = await blockRampHolds(profileId, profile as UserProfile, now)
 
   for (const day of currentWeek.days) {
     for (let exIndex = 0; exIndex < day.exercises.length; exIndex++) {
@@ -216,8 +240,9 @@ export async function checkForBeatTargetOffer(
       if (!isMainLiftSlot(ex)) continue
       // A MAIN LIFT WITH THE BLOCK'S CALIBRATION RAMP IS TESTED IN THE SESSION INSTEAD (his ruling 12 Dec 2026, "Go with
       // the build-up in the session"; calibration-ramp.ts): its first session's answer re-anchors the block, so it is
-      // never also offered. A lift the ramp excludes keeps the offer.
-      if (ex.calibration_ramp === 'block') continue
+      // never also offered. A lift the ramp excludes keeps the offer, read TODAY (H2: a break, a joint flagged since,
+      // pregnancy, a profile not read: the ramp stands down on the card, so the offer stays).
+      if (ex.calibration_ramp === 'block' && rampHolds(ex)) continue
       // A lift block-review already held is one that stalled. It cannot also
       // have beaten its target, and re-reading it here would be asking the
       // same four weeks the same question twice.

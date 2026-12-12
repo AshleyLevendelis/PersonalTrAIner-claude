@@ -90,7 +90,7 @@ interface ExerciseTabProps {
   /** Fired when THIS tab changes a day (clearing a move from the moved-day card), so Home and the chat re-read. */
   onLogsUpdated?: () => void
   /** Fired when a session with logged sets closes — App re-anchors the printed program from a calibration week. */
-  onCalibrationSessionFinished?: (args: { date: string; dayName: string }) => void
+  onCalibrationSessionFinished?: (args: { date: string; dayName: string; layoffEases: boolean | null }) => void
   /** Start the plan again from week 1 after a very long break (layoff.ts). Resolves to a sentence on failure, null on success. */
   onRestartPlan?: () => Promise<string | null>
   /** Pause or resume the plan (his "Add a pause"); null when done. */

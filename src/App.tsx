@@ -2911,16 +2911,19 @@ function App() {
     }
   }
 
-  const handleCalibrationSessionFinished = async ({ date, dayName }: { date: string; dayName: string }) => {
+  const handleCalibrationSessionFinished = async ({ date, dayName, layoffEases }: { date: string; dayName: string; layoffEases: boolean | null }) => {
     if (!profile?.id || mesocycle.length === 0) return
     try {
+      // FINISH SEES WHAT THE CARD SAW (the lead's review of 3d32785, M1): the card's profile (ease-offs laid over) and its
+      // reading of the break, so the summary's preview, the saved plan and the card agree.
       const r = await applyCalibrationAnchors({
         profileId: profile.id,
-        profile,
+        profile: poolProfile ?? profile,
         mesocycle,
         planCreatedAt: mesocycleCreatedAt ?? profile.created_at,
         sessionDate: date,
         dayName,
+        layoffEases,
       })
       // The plan as saved is the plan on screen: a week that only gained its "already used" stamp is adopted too,
       // or the next edit of week 1 would save the copy without it.

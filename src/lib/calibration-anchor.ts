@@ -40,7 +40,8 @@ import { effortFromRpe } from './lift-effort'
 import { sessionForDate, addDays, type SessionMove } from './session-move'
 import { getSessionMovesInRange } from './daily-tracking'
 import { getLocalDateString } from './dev-clock'
-import { readTestedSets, calibratedMaxKg, type RampEvidence, priceFromMaxKg, reserveFromIntensity, rampExclusion } from './calibration-ramp'
+import { readTestedSets, calibratedMaxKg, type RampEvidence, priceFromMaxKg, reserveFromIntensity } from './calibration-ramp'
+import { rampHoldsToday } from './ramp-today'
 
 export interface CalibrationAnchor {
   exIndex: number
@@ -140,13 +141,18 @@ export function testingWeekEvidence(
 /**
  * WHERE A SESSION'S SETS ARE A TEST (calibration-ramp.ts, Builder B5g, 12 Dec 2026): every slot of the testing week, and
  * at a later block start the main lift carrying the block's calibration ramp (his 12 Dec "Go with the build-up in the
- * session": its answer re-anchors the block in place of the block-start offer). Nothing else.
+ * session": its answer re-anchors the block in place of the block-start offer) WHEN THE RAMP HELD THAT DAY (the lead's
+ * review of 3d32785, H2: ramp-today.ts, the card's own question; a layoff-eased session, a joint flagged since, pregnancy,
+ * a profile not read never re-anchor, and never lower, a block). Nothing else.
  */
-function slotTests(week: MesocycleWeek, ex: Exercise): boolean {
-  return !!week.isCalibrationWeek || ex.calibration_ramp === 'block'
+export type RampHolds = (ex: Exercise) => boolean
+/** Not known: a block ramp is not a test (fails safe). Callers that know the day pass rampHoldsToday. */
+const RAMP_NOT_KNOWN: RampHolds = () => false
+function slotTests(week: MesocycleWeek, ex: Exercise, holds: RampHolds): boolean {
+  return !!week.isCalibrationWeek || (ex.calibration_ramp === 'block' && holds(ex))
 }
-function testsOn(week: MesocycleWeek, day: WorkoutDay): boolean {
-  return day.exercises.some(ex => slotTests(week, ex))
+function testsOn(week: MesocycleWeek, day: WorkoutDay, holds: RampHolds): boolean {
+  return day.exercises.some(ex => slotTests(week, ex, holds))
 }
 
 /**
@@ -162,12 +168,14 @@ export function calibrationAnchorsFor(
   nextSlot: (exIndex: number) => Exercise | undefined = () => undefined,
   /** Who is lifting (lifter-context.ts): absent is not known, and one step is the most week 2 moves (S1, S6). */
   lifter: LifterContext | null = null,
+  /** Whether a block ramp held that day (H2). Absent: not known, so a block ramp is no test. */
+  holds: RampHolds = RAMP_NOT_KNOWN,
 ): CalibrationAnchor[] {
-  if (!week || !day || !testsOn(week, day)) return []
+  if (!week || !day || !testsOn(week, day, holds)) return []
   const working = sets.filter(s => !s.is_warmup && !s.is_bodyweight && Number(s.weight_kg) > 0)
   const out: CalibrationAnchor[] = []
   day.exercises.forEach((ex, exIndex) => {
-    if (ex.suggested_load_kg == null || !slotTests(week, ex)) return
+    if (ex.suggested_load_kg == null || !slotTests(week, ex, holds)) return
     const entry = getExerciseEntry(ex.name)
     // A WARM-UP MOVE IS NOT A TEST (24 Nov 2026): its weight is a dose priced from the person (warmup.ts).
     if (!entry || !isExternallyLoaded(entry) || entry.mechanics_tier === 'primer') return
@@ -217,17 +225,18 @@ export function calibrationLowersFor(
   sets: ExerciseSetLog[],
   nextSlot: (exIndex: number) => Exercise | undefined,
   lifter: LifterContext | null = null,
+  holds: RampHolds = RAMP_NOT_KNOWN,
 ): (CalibrationAnchor & { fromKg: number })[] {
-  if (!week || !day || !testsOn(week, day)) return []
+  if (!week || !day || !testsOn(week, day, holds)) return []
   const working = sets.filter(s => !s.is_warmup && !s.is_bodyweight && Number(s.weight_kg) > 0)
   // AN ANCHOR "UP" THAT DOES NOT REACH NEXT WEEK'S NUMBER IS NOT ONE (3 Dec 2026): since the testing week starts at
   // 0.85 of the estimate, a set he called Hard at the guess can support a little over the guess and still well under
   // next week's step (his bench: 47.5 Hard x 13 supports 48, week 2 printed 52.5). That must lower week 2, not leave it.
-  const ups = new Set(calibrationAnchorsFor(week, day, sets, nextSlot, lifter)
+  const ups = new Set(calibrationAnchorsFor(week, day, sets, nextSlot, lifter, holds)
     .filter(a => a.liftedKg >= (nextSlot(a.exIndex)?.suggested_load_kg ?? 0)).map(a => a.exIndex))
   const out: (CalibrationAnchor & { fromKg: number })[] = []
   day.exercises.forEach((ex, exIndex) => {
-    if (ex.suggested_load_kg == null || ups.has(exIndex) || !slotTests(week, ex)) return
+    if (ex.suggested_load_kg == null || ups.has(exIndex) || !slotTests(week, ex, holds)) return
     const next = nextSlot(exIndex)
     if (next?.suggested_load_kg == null || next.name !== ex.name) return
     const entry = getExerciseEntry(ex.name)
@@ -310,6 +319,7 @@ function planBlockAnchors(
   weekNumber: number,
   dayName: string,
   sets: ExerciseSetLog[],
+  holds: RampHolds,
 ): CalibrationAnchorPlan {
   const week = mesocycle.find(w => w.week_number === weekNumber)
   const day = week?.days.find(d => d.day === dayName)
@@ -318,8 +328,8 @@ function planBlockAnchors(
   const nextDay = mesocycle.find(w => w.week_number === weekNumber + 1 && w.block_number === week?.block_number)?.days.find(d => d.day === dayName)
   const nextSlot = (i: number) => (nextDay?.exercises[i]?.name === day?.exercises[i]?.name ? nextDay?.exercises[i] : undefined)
   const lifter = lifterContextOf(profile)
-  const lowers = calibrationLowersFor(week, day, sets, nextSlot, lifter)
-  const anchors: CalibrationAnchor[] = [...calibrationAnchorsFor(week, day, sets, nextSlot, lifter).filter(a => !lowers.some(l => l.exIndex === a.exIndex)), ...lowers]
+  const lowers = calibrationLowersFor(week, day, sets, nextSlot, lifter, holds)
+  const anchors: CalibrationAnchor[] = [...calibrationAnchorsFor(week, day, sets, nextSlot, lifter, holds).filter(a => !lowers.some(l => l.exIndex === a.exIndex)), ...lowers]
   if (!week || anchors.length === 0) return NOTHING(mesocycle)
 
   const blockNumber = week.block_number ?? 1
@@ -395,9 +405,16 @@ export function planCalibrationAnchors(
   weekNumber: number,
   dayName: string,
   sets: ExerciseSetLog[],
+  /**
+   * What the card knew about the day (M1): whether the layoff rules eased it (null: not known). `profile` must be the
+   * profile the card used (poolProfile, ease-offs laid over). Absent: not known, so no ramp counts as having held.
+   */
+  day: { layoffEases: boolean | null } = { layoffEases: null },
 ): CalibrationAnchorPlan {
-  const r = planBlockAnchors(mesocycle, profile, weekNumber, dayName, sets)
-  const later = laterBlocksFollowTheRamp(r.next, profile, weekNumber, dayName, sets)
+  const week = mesocycle.find(w => w.week_number === weekNumber)
+  const holds: RampHolds = ex => rampHoldsToday(ex, { isDeload: !!week?.is_deload, layoffEases: day.layoffEases, profile })
+  const r = planBlockAnchors(mesocycle, profile, weekNumber, dayName, sets, holds)
+  const later = laterBlocksFollowTheRamp(r.next, profile, weekNumber, dayName, sets, holds)
   if (later === r.next) return r
   return { ...r, next: later, changedWeeks: later.filter((w, i) => w !== mesocycle[i]) }
 }
@@ -418,6 +435,7 @@ function laterBlocksFollowTheRamp(
   weekNumber: number,
   dayName: string,
   sets: ExerciseSetLog[],
+  holds: RampHolds,
 ): MesocycleWeek[] {
   const week = mesocycle.find(w => w.week_number === weekNumber)
   const day = week?.days.find(d => d.day === dayName)
@@ -428,13 +446,8 @@ function laterBlocksFollowTheRamp(
   for (const ex of day.exercises) {
     // The light ramp's later blocks are never priced from it (the lead's ruling: item 4 does not apply; his 3 Dec clamp).
     if (ex.calibration_ramp !== 'first' && ex.calibration_ramp !== 'block') continue
-    const entry = getExerciseEntry(ex.name)
-    if (!entry) continue
-    const blocked = rampExclusion({
-      entry, isMain: true, loaded: true, isDeload: !!week.is_deload, layoffEases: false,
-      knownLift: false, lifter,
-    })
-    if (blocked) continue
+    // THE SAME QUESTION THE CARD ASKED (H2/M1): a ramp that did not hold that day prices nothing.
+    if (!holds(ex)) continue
     const id = getExerciseId(ex.name)
     // THE SAME READER AS THE TESTING WEEK'S (H1): drops, impossible reps and untyped ticks read as block 1 reads them.
     const evidence = calibratedMaxKg(working.filter(s => (s.exercise_id ?? getExerciseId(s.exercise_name)) === id), ex.reps)
@@ -613,16 +626,19 @@ export async function sweepCalibrationWeek(params: {
 
 export async function applyCalibrationAnchors(params: {
   profileId: string
+  /** The profile the card used (poolProfile: temporary ease-offs laid over), M1. */
   profile: UserProfile
   mesocycle: MesocycleWeek[]
   planCreatedAt: string | undefined
   sessionDate: string
   dayName: string
+  /** Whether the card eased today for a break (M1): Finish passes the card's own reading, never a guess. */
+  layoffEases: boolean | null
 }): Promise<CalibrationAnchorPlan> {
-  const { profileId, profile, mesocycle, planCreatedAt, sessionDate, dayName } = params
+  const { profileId, profile, mesocycle, planCreatedAt, sessionDate, dayName, layoffEases } = params
   const weekNumber = getActiveMesocycleWeek(planCreatedAt, new Date(`${sessionDate}T12:00:00`), mesocycle.length || 4)
   const sets = await getSetsForDate(profileId, sessionDate)
-  const plan = planCalibrationAnchors(mesocycle, profile, weekNumber, dayName, sets)
+  const plan = planCalibrationAnchors(mesocycle, profile, weekNumber, dayName, sets, { layoffEases })
   await Promise.all(plan.changedWeeks.map(w => saveMesocycleWeek(profileId, w)))
   return plan
 }
