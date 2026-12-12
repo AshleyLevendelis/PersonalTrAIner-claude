@@ -17,6 +17,7 @@ import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
 import { planCalibrationAnchors } from '../src/lib/calibration-anchor'
 import { withRampStoodDown } from '../src/lib/todays-card-weights'
 import { scorePlan } from '../src/lib/quality-score'
+import { formatRampSets } from '../src/lib/session-derive'
 import { sessionRaiseCeilingKg } from '../src/lib/outgrown'
 import { progressionShape } from '../src/lib/progression-engine'
 import { NO_LAYOFF, type LayoffStatus } from '../src/lib/layoff'
@@ -79,8 +80,10 @@ const cases: [string, RampContext, string][] = [
   ['pregnant from 28 weeks, or with no due date (inside pregnancy at any stage)', { ...open, lifter: lifter({ health_conditions: ['pregnancy'], due_date: null }) }, 'barred'],
   ['a lift he gave at setup', { ...open, knownLift: true }, 'known_lift'],
   ['a joint the lift loads is flagged', { ...open, entry: squat, lifter: lifter({ injuries: ['knee'] }) }, 'flagged_joint'],
-  ['a beginner (catch-up barred)', { ...open, lifter: lifter({ training_experience: 'beginner' }) }, 'barred'],
-  ['a novice\'s spinal lift', { ...open, entry: squat, lifter: lifter({ training_experience: 'novice' }) }, 'barred'],
+  ['a beginner: the LIGHT ramp (the lead\'s ruling)', { ...open, lifter: lifter({ training_experience: 'beginner' }) }, 'light'],
+  ['a novice\'s spinal lift: the light ramp', { ...open, entry: squat, lifter: lifter({ training_experience: 'novice' }) }, 'light'],
+  ['a beginner with "Other": none at all', { ...open, lifter: lifter({ training_experience: 'beginner', injuries: ['my left something'] }) }, 'barred'],
+  ['a pregnant beginner: none at all', { ...open, lifter: lifter({ training_experience: 'beginner', health_conditions: ['pregnancy'] }) }, 'barred'],
   ['an injury the app cannot place ("Other")', { ...open, lifter: lifter({ injuries: ['my left something'] }) }, 'barred'],
   ['pregnant at any stage', { ...open, lifter: lifter({ health_conditions: ['pregnancy'] }) }, 'barred'],
   ['a level not known', { ...open, lifter: lifter({ training_experience: null }) }, 'barred'],
@@ -132,10 +135,45 @@ const none = (label: string, over: Record<string, unknown>, extra?: (e: Exercise
   check(`generation: ${label} gets no ramp`, hits.length === 0, hits.slice(0, 4).map(h => `${h.w.week_number} ${h.ex.name}`))
   return g
 }
-const beg = none('a beginner', { training_experience: 'beginner' })
+// THE LIGHT RAMP (the lead's ruling, 12 Dec 2026): a beginner's testing-week main lifts build up lightly, at the testing
+// week's discounted price; nothing else of theirs ramps.
+const beg = build({ training_experience: 'beginner' }, 'calibration-ramp|a beginner')
 const begW1 = beg.m.find(w => w.isCalibrationWeek)
 check('fixture: the beginner still has a testing week', !!begW1)
 check('...and its note is the testing week\'s own ("Loads start deliberately light")', /Loads start deliberately light/.test(begW1?.coach_note ?? ''), begW1?.coach_note)
+const begLight = (begW1?.days ?? []).flatMap(d => d.exercises.filter(e => e.calibration_ramp === 'light'))
+check('a beginner\'s testing-week main lifts carry the light ramp, and nothing of theirs carries another',
+  begLight.length > 0 && loaded(beg.m).every(({ w, ex }) => !ex.calibration_ramp || (ex.calibration_ramp === 'light' && w.isCalibrationWeek)), begLight.map(e => e.name))
+const LIGHT_BAR = '0x8,60x5', LIGHT = '40x8,60x5'
+const begBar = begLight.filter(e => /Barbell|Squats|Deadlift|Bench Press/.test(e.name) && scheme(e).startsWith('0x'))
+check('two light rungs: the empty bar then one step for a barbell lift, a light set then one step otherwise',
+  begLight.every(e => [LIGHT_BAR, LIGHT].includes(scheme(e))) && begLight.some(e => scheme(e) === LIGHT_BAR), begLight.map(e => `${e.name} ${scheme(e)}`))
+const begPriced = (ex: Exercise) => prescribeLoad(getExerciseEntry(ex.name)!, beg.p, { targetRpeLabel: ex.intensity || '', isFirstBlock: true, sets: ex.sets, repRangeLabel: ex.reps, phase: begW1!.phase_label?.toLowerCase(), isCalibrationWeek: true }).starting_weight_kg
+check('their aim stays the testing week\'s discounted price', begLight.every(e => e.suggested_load_kg === begPriced(e)), begLight.map(e => [e.name, e.suggested_load_kg, begPriced(e)]))
+const begCue = rampCueFor(begBar[0] ?? begLight[0])
+const begRows = (() => { const r = formatRampSets(begBar[0] ?? begLight[0]); return r && r.kind === 'kg' ? r.sets.length : 0 })()
+check('the light cue: "stop" early if it feels heavy, and no reps-left claim',
+  /stop (the build-up )?early if it feels heavy/i.test(begCue ?? '') && !/left in the tank|\bmax|failure/i.test(begCue ?? ''), begCue)
+check('...and it names only the rows the card draws (a middle rung under the bar drops out, and so does "one step")',
+  /one step between/.test(begCue ?? '') === (begRows >= 2) && /^Set 1 finds your weight/.test(begCue ?? '') === (begRows === 0), { begCue, begRows })
+const begAll = begLight.map(e => { const r = formatRampSets(e); const n = r && r.kind === 'kg' ? r.sets.length : 0; return { n, cue: rampCueFor(e) ?? '' } })
+check('...on every light lift of the plan: two rows "one step between", one "first", none the plain set-1 line',
+  begAll.every(({ n, cue }) => n >= 2 ? /one step between/.test(cue) : n === 1 ? / first\. Stop/.test(cue) : /^Set 1 finds your weight/.test(cue)), begAll)
+const barCue = begAll.find(x => / first\. Stop|one step between/.test(x.cue) && /the empty bar/.test(x.cue))
+check('fixture: a beginner barbell lift heavy enough to build up from the empty bar says so', !!barCue, begAll)
+const offBar = { ...begLight[0], suggested_load_kg: 60, suggested_load: '~60kg', calibration_ramp: 'light' as const, ramp_up: { exercise: begLight[0].name, abbreviated: false, sets: [{ set_number: 1, load_percent: 40, reps: 8, note: '' }, { set_number: 2, load_percent: 60, reps: 5, note: '' }] } }
+check('a light ramp off the bar says a light set instead, and both its rows (at 60kg both are drawn)', /: a light set, then one step between/.test(rampCueFor(offBar) ?? ''), rampCueFor(offBar))
+const begDay = begW1!.days.find(d => d.exercises.some(e => e.calibration_ramp === 'light'))!
+const begLift = begDay.exercises.find(e => e.calibration_ramp === 'light')!
+const begLog = [set(begLift.name, (begLift.suggested_load_kg ?? 20) + 20, 10, 5, 1), set(begLift.name, (begLift.suggested_load_kg ?? 20) + 20, 10, 5, 2)]
+const begAfter = planCalibrationAnchors(beg.m, beg.p, begW1!.week_number, begDay.day, begLog).next
+const begLater = (plan: MesocycleWeek[]) => JSON.stringify(plan.filter(w => (w.block_number ?? 1) > 1).map(w => w.days.map(d => d.exercises.filter(e => e.name === begLift.name).map(e => e.suggested_load_kg))))
+check('their later blocks are never priced from the ramp (item 4 does not apply; the 3 Dec clamp stays)', begLater(begAfter) === begLater(beg.m))
+const upAfter = planCalibrationAnchors(beg.m, { ...beg.p, training_experience: 'intermediate' } as UserProfile, begW1!.week_number, begDay.day, begLog).next
+check('...even once his level reads higher: a light ramp\'s sets never price the later blocks', begLater(upAfter) === begLater(beg.m))
+check('...while their answer still moves next week, as the probe does', JSON.stringify(begAfter.find(w => w.week_number === begW1!.week_number + 1)) !== JSON.stringify(beg.m.find(w => w.week_number === begW1!.week_number + 1)))
+check('the card keeps a light ramp for a lifter still light; a FULL ramp for a lifter now a beginner stands down to the testing week',
+  withRampStoodDown(begLift, NO_LAYOFF, beg.p) === begLift && withRampStoodDown(ramped1[0], NO_LAYOFF, { ...p, training_experience: 'beginner' } as UserProfile).calibration_ramp == null)
 none('a flagged knee, on a lift that loads the knee', { injuries: ['knee'] }, e => (getExerciseEntry(e.name)?.loads_joints ?? []).includes('knee'))
 none('pregnancy (any stage)', { health_conditions: ['pregnancy'], gender: 'female' })
 none('a level not known', { training_experience: null })

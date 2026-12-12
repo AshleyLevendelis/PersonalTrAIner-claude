@@ -1880,7 +1880,16 @@ export const sessionKindOtherDayDone = (day: string): string => `${day} swapped`
 // ---------------------------------------------------------------------------
 
 /** The cue under a main lift carrying the first session's ramp (the build-up rows above it are the ramp). */
-export function rampCueText(aimLabel: string, reps: string, kind: 'first' | 'block', shortSession: boolean): string {
+export function rampCueText(aimLabel: string, reps: string, kind: 'first' | 'block' | 'light', shortSession: boolean, fromBar = false, rows = 2): string {
+  // THE LIGHT RAMP (a beginner, a novice's squat or deadlift) names no reps left: novices misjudge them, so the build-up is
+  // practice and the weight shown is the testing week's own, lighter one.
+  if (kind === 'light') {
+    const start = `about ${aimLabel.replace(/^~/, '')} for ${reps} reps`
+    // A short session keeps its usual build-up, and an aim AT the empty bar has no build-up rows to name at all.
+    return shortSession || rows === 0
+      ? `Set 1 finds your weight: start at ${start}, and stop early if it feels heavy. Then tell us how it felt.`
+      : `Build up to set 1 at ${start}: ${fromBar ? 'the empty bar' : 'a light set'}${rows >= 2 ? ', then one step between' : ' first'}. Stop the build-up early if it feels heavy, then tell us how set 1 felt.`
+  }
   const aim = `about ${aimLabel.replace(/^~/, '')} for ${reps} reps, 2 or 3 left in the tank`
   if (shortSession) return `Set 1 finds your weight: aim for ${aim}. Then tell us how it felt and we'll set the next one.`
   return kind === 'first'

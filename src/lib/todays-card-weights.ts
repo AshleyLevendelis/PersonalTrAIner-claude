@@ -792,7 +792,9 @@ export function withRampStoodDown(ex: Exercise, layoff: LayoffStatus, profile: U
     entry, isMain: true, loaded: ex.suggested_load_kg != null, isDeload: false, layoffEases: easesWeights(layoff),
     knownLift: false, lifter: lifterContextOf(profile),
   })
-  if (why == null) return ex
+  // A light ramp still reading 'light' keeps its row; a FULL ramp now reading 'light' (his level changed since) stands down
+  // to the testing week, the conservative side, like any exclusion.
+  if (why == null || (why === 'light' && ex.calibration_ramp === 'light')) return ex
   const experience = (profile?.training_experience || 'beginner') as TrainingExperience
   const sets = rampSchemeFor(ex.reps, experience, false).map((r, k) => ({ set_number: k + 1, load_percent: r.load_percent, reps: r.reps, note: `${r.load_percent}% of today's working weight` }))
   const plain: Exercise = { ...ex, calibration_ramp: undefined, ramp_up: ex.ramp_up && sets.length ? { ...ex.ramp_up, sets } : undefined }

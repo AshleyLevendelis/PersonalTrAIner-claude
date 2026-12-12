@@ -1855,9 +1855,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   testing week; a 20-30 minute session adds no rungs (set 1 is the test). The max is read from the log, never stored
   (`setEstimatedMaxKg`, one function with the testing week's read), and every LATER block prices a ramp lift from it at
   its own reps and effort, one session's move a week, under the kit, the deload its fraction (`priceLaterBlocksFromMax`).
-  NEVER (the lead's hard list): a deload, a first session back, a flagged joint, a lift he gave at setup, or a lifter
-  barred from catch-up (a beginner, a novice's spinal lift, "Other", pregnancy at any stage, a level or injuries not
-  known): those keep the testing week, and the card stands a ramp down when one holds today (`withRampStoodDown`). The
+  **A beginner, or a novice on a spinal lift, gets the LIGHT ramp (the lead's ruling, CSCS, 12 Dec 2026)**: two light
+  rungs (the empty bar for a barbell lift, then one step), "stop the build-up early if it feels heavy", no reps-left
+  claim, the aim the testing week's DISCOUNTED price, never priced into later blocks (his 3 Dec clamp stays); basis:
+  novices misjudge reps in reserve by 2-4, so the ramp is motor practice. Its words name only the rows the card draws.
+  NEVER (the lead's hard list): a deload, a first session back, a flagged joint, a lift he gave at setup, "Other",
+  pregnancy at any stage, a level or injuries not known: those keep the testing week, and the card stands a ramp down
+  when one holds today (`withRampStoodDown`; a full ramp whose lifter now reads as light stands down too). The
   ramp's words are all in `coach-voice.ts` (his band). **On-plan load figures for ramp lifts before 12 Dec 2026 are not
   comparable** (printed above the standards estimate where he proved more). The scorer reads a ramp lift as tested:
   **`calibration_not_conservative` and `load_not_progressing` counts before 12 Dec 2026 are not comparable** (a ramp

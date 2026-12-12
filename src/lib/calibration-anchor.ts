@@ -428,7 +428,8 @@ function laterBlocksFollowTheRamp(
   const working = sets.filter(s => !s.is_warmup && !s.is_bodyweight && Number(s.weight_kg) > 0)
   let next = mesocycle
   for (const ex of day.exercises) {
-    if (!ex.calibration_ramp) continue
+    // The light ramp's later blocks are never priced from it (the lead's ruling: item 4 does not apply; his 3 Dec clamp).
+    if (ex.calibration_ramp !== 'first' && ex.calibration_ramp !== 'block') continue
     const entry = getExerciseEntry(ex.name)
     if (!entry) continue
     const blocked = rampExclusion({

@@ -3,8 +3,8 @@
 Newest first. One line each.
 
 - [x] **BUILDER B5g, 12 DEC 2026: THE FIRST-SESSION CALIBRATION RAMP (batch 2 D; the rulebook's T8 and Decision 1's
-  printed-plan half).** Branch `claude/b5-d` (from `claude/b5-batch2`). Items 1, 3-7 of `docs/plans/b5-batch2.md` D;
-  item 2 (a beginner's ladder) NOT built, see below. CSCS mine under the delegation unless marked.
+  printed-plan half).** Branch `claude/b5-d` (from `claude/b5-batch2`). Items 1-7 of `docs/plans/b5-batch2.md` D
+  (item 2 on the lead's ruling, below). CSCS mine under the delegation unless marked.
   **WRONG:** the testing week priced every unknown lift at 0.55-0.85 of the estimate and let "How was set N?" climb from
   there: one week at a discount, not a test; nothing re-tested a block start; blocks 2-4 were priced from the standards
   table again whatever block 1 found (the card followed his log, the printed plan did not).
@@ -28,9 +28,23 @@ Newest first. One line each.
   it), a level or injuries list not known): those keep the testing week; the card stands a stored ramp down when one
   holds TODAY that generation could not see (`withRampStoodDown`: a layoff, a joint flagged since, a profile not read),
   back to the usual build-up and, on the first ramp, the testing week's discount. `PLAN_ENGINE_VERSION` 4.
-  **DECIDED (mine, the reading of the lead's list, sent to the lead the same hour with the default):** "catchUpBarred
-  lifters stay conservative" read as NO ramp for them. That leaves plan item 2 (a beginner's two-rung ladder with an
-  empty-bar start and a "stop early" line) unbuilt, and a novice ramps only non-spinal main lifts. One predicate to change.
+  **ITEM 2, THE LIGHT RAMP (the lead's ruling, CSCS, 12 Dec 2026, after my first report read "catchUpBarred" as no ramp):**
+  a beginner, or a novice on a spinal lift (squat, deadlift), gets two light rungs on the testing week (the empty bar for a
+  barbell lift, 0% read as the implement's floor; a light 40% set otherwise; then 60%), "stop the build-up early if it
+  feels heavy", and no reps-left claim. The aim stays the testing week's DISCOUNTED price; item 4 does not apply (later
+  blocks never priced from it, his 3 Dec clamp stays, even if his level later reads higher); the answer moves the next set
+  and next week as the probe always has. No block-start ramp for them (the offer stays). BASIS (the lead's): novices
+  misjudge reps in reserve by 2-4, so the ramp is motor practice, not a max estimate, and the load stays on the
+  conservative anchor. NO ramp at all, unchanged: a flagged joint, "Other", pregnancy at any stage, a level or injuries
+  list not known, a deload, a first session back, a known lift. FOUND ON THE SCREEN (the driver's beginner screenshot): at
+  a 22.5 kg squat the 60% rung lands under the empty bar and drops out, so "then one step between" described a row that
+  was not there; the cue now names only the rows the card draws (`formatRampSets`): two, "then one step between"; one,
+  "the empty bar first"; none (the aim IS the bar), the plain set-1 line. `rampExclusion` returns 'light' for this case.
+  New words: "Build up to set 1 at about X for N reps: the empty bar (a light set), then one step between (first). Stop
+  the build-up early if it feels heavy, then tell us how set 1 felt." / "Set 1 finds your weight: start at about X for N
+  reps, and stop early if it feels heavy. Then tell us how it felt." Why-sheet line edited to say it.
+  `test:calibration-ramp` 88 checks (+15; 15/15 new mutations caught, one only after a case where a light lifter's level
+  later reads higher), `verify:calibration-ramp` 13 checks (+5 at &exp=beginner; 2/2 new mutations).
   **WORDING (his band; every new user-facing sentence, for the lead to show him):** the three cues (`coach-voice.ts
   rampCueText`): "Build up to about X for N reps, 2 or 3 left in the tank. That's set 1: tell us how it felt and we'll set
   the rest." / "New block: build up to about X for N reps, 2 or 3 left in the tank. How set 1 feels sets this block's

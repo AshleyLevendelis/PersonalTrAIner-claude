@@ -19,7 +19,8 @@
 //
 // NEVER (the lead's hard list, 12 Dec 2026): a deload; a first session back from a break the layoff rules ease; a lift
 // loading a flagged joint; a lift whose weight he gave at setup; and any lifter catch-up is barred for on that lift
-// (catchUpBarred: a beginner, a novice's spinal lift, "Other", PREGNANCY AT ANY STAGE, a level or injuries list not known).
+// (catchUpBarred: "Other", PREGNANCY AT ANY STAGE, a level or injuries list not known); a beginner and a novice's spinal
+// lift get the LIGHT ramp instead (below).
 // Pregnancy from 28 weeks, and pregnant with no due date read as late, are inside "pregnancy at any stage": a separate
 // late-pregnancy input was measured equivalent by mutation (it could never decide anything) and taken out. Those keep
 // the testing week's discount and its probe: the conservative side. Decided here, once, for generation and the card.
@@ -30,11 +31,15 @@
 import type { ExerciseEntry } from './exercise-db'
 import type { Exercise, ExerciseSetLog } from './types'
 import { rampCueText } from './coach-voice'
+import { formatRampSets } from './session-derive'
 import { catchUpBarred } from './progression-engine'
 import type { LifterContext } from './lifter-context'
 
-/** Which ramp a slot carries: the plan's first session ('first'), a block start's short one ('block'). */
-export type CalibrationRampKind = 'first' | 'block'
+/**
+ * Which ramp a slot carries: the plan's first session ('first'), a block start's short one ('block'), or the LIGHT ramp
+ * of a beginner or a novice's spinal lift on the testing week ('light': the lead's ruling below).
+ */
+export type CalibrationRampKind = 'first' | 'block' | 'light'
 
 export interface RampRung { load_percent: number; reps: number }
 
@@ -42,6 +47,17 @@ export interface RampRung { load_percent: number; reps: number }
 export const FIRST_RAMP: readonly RampRung[] = [{ load_percent: 40, reps: 8 }, { load_percent: 60, reps: 5 }, { load_percent: 80, reps: 3 }]
 /** A block start's ladder: two rungs from the carried estimate, the lifter already knows the lift. */
 export const BLOCK_RAMP: readonly RampRung[] = [{ load_percent: 50, reps: 5 }, { load_percent: 75, reps: 3 }]
+
+/**
+ * THE LIGHT RAMP (the lead's ruling, CSCS, 12 Dec 2026): a beginner, or a novice on a spinal lift (squat, deadlift), gets
+ * two light rungs, the empty bar where the lift is a barbell lift (0% reads as the implement's floor on the card), then one
+ * step between, and "stop the build-up early if it feels heavy". Their aim stays the testing week's DISCOUNTED price and
+ * their later blocks are never priced from the ramp (item 4 does not apply; his 3 Dec clamp stays); their answer moves the
+ * next set and next week as the probe always has. Basis: novices misjudge reps in reserve by 2-4, so for them the ramp is
+ * motor practice, not an estimate of a max, and the load stays on the conservative anchor.
+ */
+export const LIGHT_RAMP_BARBELL: readonly RampRung[] = [{ load_percent: 0, reps: 8 }, { load_percent: 60, reps: 5 }]
+export const LIGHT_RAMP: readonly RampRung[] = [{ load_percent: 40, reps: 8 }, { load_percent: 60, reps: 5 }]
 
 /** Reps left in the tank the target set aims at, and the later weeks are priced at (a loading week's RPE 8). */
 const RAMP_TARGET_RIR = 2
@@ -64,8 +80,11 @@ export interface RampContext {
   lifter: LifterContext | null
 }
 
-/** Why a slot gets no calibration ramp, or null when it does. The order is the reading order; the first that holds wins. */
-export function rampExclusion(ctx: RampContext): RampExclusion | null {
+/**
+ * Why a slot gets no calibration ramp, 'light' when it gets only the light one, or null when it gets the full ramp. The
+ * order is the reading order; the first that holds wins.
+ */
+export function rampExclusion(ctx: RampContext): RampExclusion | 'light' | null {
   if (!ctx.isMain) return 'not_main'
   if (!ctx.entry || !ctx.loaded) return 'not_loaded'
   if (ctx.isDeload) return 'deload'
@@ -74,7 +93,12 @@ export function rampExclusion(ctx: RampContext): RampExclusion | null {
   // A flagged joint is barred too; named on its own because it is the reason he would be given.
   const joints = ctx.lifter?.flaggedJoints
   if (joints && (ctx.entry.loads_joints ?? []).some(j => joints.includes(j))) return 'flagged_joint'
-  if (!ctx.lifter || catchUpBarred(ctx.entry.name, ctx.lifter)) return 'barred'
+  // NO RAMP AT ALL where the lifter is not known or the body says hold back: no profile, a level or injuries list not read,
+  // "Other", pregnancy at any stage (28 weeks and the no-due-date case are inside it).
+  const l = ctx.lifter
+  if (!l || !l.experience || l.flaggedJoints == null || l.otherInjury || l.pregnant) return 'barred'
+  // What is left of catch-up's bar is a beginner, or a novice's spinal lift: the light ramp.
+  if (catchUpBarred(ctx.entry.name, l)) return 'light'
   return null
 }
 
@@ -82,9 +106,10 @@ export function rampExclusion(ctx: RampContext): RampExclusion | null {
  * The rungs before the target set, or null to keep the usual build-up (a 20-30 minute session: its first working set is
  * the calibration, rule 6).
  */
-export function calibrationRampScheme(kind: CalibrationRampKind, shortSession: boolean): RampRung[] | null {
+export function calibrationRampScheme(kind: CalibrationRampKind, shortSession: boolean, barbell = false): RampRung[] | null {
   if (shortSession) return null
-  return (kind === 'first' ? FIRST_RAMP : BLOCK_RAMP).map(r => ({ ...r }))
+  const ladder = kind === 'first' ? FIRST_RAMP : kind === 'block' ? BLOCK_RAMP : barbell ? LIGHT_RAMP_BARBELL : LIGHT_RAMP
+  return ladder.map(r => ({ ...r }))
 }
 
 /**
@@ -150,15 +175,23 @@ export function priceFromMaxKg(maxKg: number, repsLabel: string | null | undefin
 /** True when the row's build-up is not the ramp's own rungs: a 20-30 minute session kept its usual build-up (rule 6). */
 export function rampIsShort(ex: Pick<Exercise, 'calibration_ramp' | 'ramp_up'>): boolean {
   if (!ex.calibration_ramp) return false
-  const want = (ex.calibration_ramp === 'first' ? FIRST_RAMP : BLOCK_RAMP).map(r => r.load_percent).join(',')
-  return (ex.ramp_up?.sets ?? []).map(r => r.load_percent).join(',') !== want
+  const have = (ex.ramp_up?.sets ?? []).map(r => r.load_percent).join(',')
+  const wants = ex.calibration_ramp === 'first' ? [FIRST_RAMP] : ex.calibration_ramp === 'block' ? [BLOCK_RAMP] : [LIGHT_RAMP_BARBELL, LIGHT_RAMP]
+  return !wants.some(w => w.map(r => r.load_percent).join(',') === have)
 }
 
 /**
  * The ramp's cue for a row as the card shows it, or null: no ramp, no printed weight, or a weight held at the heaviest he
  * has told us he owns (the testing week's own stated-limit cue says what to do there: reps, not weight).
  */
-export function rampCueFor(ex: Pick<Exercise, 'calibration_ramp' | 'ramp_up' | 'suggested_load' | 'suggested_load_kg' | 'reps' | 'load_hold'>): string | null {
+export function rampCueFor(ex: Pick<Exercise, 'name' | 'calibration_ramp' | 'ramp_up' | 'suggested_load' | 'suggested_load_kg' | 'reps' | 'load_hold'>): string | null {
   if (!ex.calibration_ramp || ex.suggested_load_kg == null || ex.load_hold === 'stated_limit') return null
-  return rampCueText(ex.suggested_load ?? `${ex.suggested_load_kg}kg`, ex.reps ?? '', ex.calibration_ramp, rampIsShort(ex))
+  // The empty bar is the light ramp's first rung where its first rung is 0% (the implement's floor). And the words name
+  // only the rows the card DRAWS (formatRampSets, the card's own reader): at a light aim the middle rung can land under the
+  // bar and drop out, and "then one step between" over a single bar row would describe a set that is not there.
+  const fromBar = ex.ramp_up?.sets?.[0]?.load_percent === 0
+  const drawn = formatRampSets(ex as Exercise)
+  // None drawn (the aim IS the empty bar): no build-up rows at all.
+  const rows = drawn && drawn.kind === 'kg' ? drawn.sets.length : drawn == null && ex.suggested_load_kg != null ? 0 : (ex.ramp_up?.sets?.length ?? 0)
+  return rampCueText(ex.suggested_load ?? `${ex.suggested_load_kg}kg`, ex.reps ?? '', ex.calibration_ramp, rampIsShort(ex), fromBar, rows)
 }

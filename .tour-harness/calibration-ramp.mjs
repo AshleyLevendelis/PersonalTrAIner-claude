@@ -90,4 +90,34 @@ await wait(4500)
 await ev(expandMain); await wait(1500)
 const week2 = await ev(`[...document.querySelectorAll('*')].filter(x => x.children.length === 0 && /Build up to about |New block: build up/.test(x.textContent.trim())).length`)
 check('7. a week-2 session (no test, mid-block) says none of the ramp\'s words', week2 === 0, week2)
+
+// THE LIGHT RAMP (the lead's ruling, 12 Dec 2026): the same seeded plan at beginner level (&exp=beginner). Its main lift
+// builds up from the empty bar in two rungs to the testing week's own, lighter weight, with the "stop early" line.
+console.log('\nWEEK 1 AT BEGINNER LEVEL\n')
+await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&exp=beginner#/tab/exercise` })
+await wait(3000)
+const bt = await ev(`window.__rampTarget`)
+check('8. the beginner fixture publishes a day with a ramped, loaded lift', !!bt && !!bt.calibrationDate, bt)
+if (bt) {
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&exp=beginner&today=${bt.calibrationDate}#/tab/exercise` })
+  await wait(4500)
+  await ev(expandMain); await wait(1500)
+  const light = await ev(`(() => {
+    const cue = [...document.querySelectorAll('[data-testid="calibration-cue"]')].find(c => /^Build up to set 1 at about /.test(c.textContent.trim()))
+    if (!cue) return null; let sec = cue
+    for (let i = 0; i < 20 && sec.parentElement; i++) { sec = sec.parentElement; if (sec.querySelector('input[id^="setgrid-weight-"]') && /main lift/i.test(sec.innerText)) break }
+    const head = sec.innerText.split(/START HERE/i)[0].split(/main lift/i).pop()
+    const warm = [...sec.querySelectorAll('[data-testid="warmup-row"]')].map(r => { const i = r.querySelector('input[id^="setgrid-weight-"]'); return i ? Number(i.value || i.placeholder) : null })
+    sec.scrollIntoView({ block: 'start' })
+    return { cue: cue.textContent.trim(), number: (head.match(/~?\\s*[\\d.]+\\s*kg/) || [''])[0], warm } })()`)
+  check('9. a beginner\'s main lift carries the light ramp\'s words: "stop the build-up early", no reps-left claim',
+    !!light && /Stop the build-up early if it feels heavy/.test(light.cue) && !/left in the tank|\bmax|failure/i.test(light.cue), light)
+  const laim = Number((light?.cue ?? '').match(/about ~?([\d.]+)/)?.[1]), lshown = Number((light?.number ?? '').match(/[\d.]+/)?.[0])
+  check('10. its aim is the number on the row', laim > 0 && laim === lshown, { laim, lshown })
+  const lw = (light?.warm ?? []).filter(x => x != null)
+  check('11. two light rungs under it, climbing (the first the empty bar where it says so)', lw.length >= 1 && lw.length <= 2 && lw.every((k, i) => i === 0 || k > lw[i - 1]) && lw.every(k => k < laim)
+    && (!/the empty bar/.test(light?.cue ?? '') || lw[0] <= 20), { lw, laim, cue: light?.cue })
+  check('12. the words name only the rows on screen ("one step between" only over two rows)', /one step between/.test(light?.cue ?? '') === (lw.length === 2), { lw, cue: light?.cue })
+  await shoot('calibration-ramp-beginner')
+}
 finish()

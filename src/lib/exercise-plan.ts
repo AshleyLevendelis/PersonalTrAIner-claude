@@ -7684,18 +7684,22 @@ const RAMP_SET_SECONDS = 75
 /**
  * The calibration ramp stamped onto a day's main lifts (calibration-ramp.ts): the slot is marked with its kind and, but
  * on a 20-30 minute session, its build-up becomes the ramp's rungs, the day's warm-up block following (its ramp rows and
- * its minutes). `open` says whether this lift may ramp (the exclusions).
+ * its minutes). `open` says which ramp this lift may have (the exclusions): the full one, the light one (the testing week
+ * only: a beginner or a novice's spinal lift), or none.
  */
-function withCalibrationRamp(day: WorkoutDay, kind: CalibrationRampKind, short: boolean, open: (entry: ExerciseEntry | undefined) => boolean, maxSeconds = Infinity): WorkoutDay {
+function withCalibrationRamp(day: WorkoutDay, kind: CalibrationRampKind, short: boolean, open: (entry: ExerciseEntry | undefined) => 'full' | 'light' | null, maxSeconds = Infinity): WorkoutDay {
   const mains = new Set(rampMainSlots(day.exercises))
-  const scheme = calibrationRampScheme(kind, short)
   let warmup = day.warmup
   let changed = false
   const exercises = day.exercises.map((ex, i) => {
     if (!mains.has(i) || ex.suggested_load_kg == null) return ex
-    if (!open(getExerciseEntry(ex.name))) return ex
+    const entry = getExerciseEntry(ex.name)
+    const level = open(entry)
+    if (level == null || (level === 'light' && kind !== 'first')) return ex
+    const slotKind: CalibrationRampKind = level === 'light' ? 'light' : kind
+    const scheme = calibrationRampScheme(slotKind, short, !!entry && loadingMode(entry) === 'barbell')
     changed = true
-    if (!scheme) return { ...ex, calibration_ramp: kind }
+    if (!scheme) return { ...ex, calibration_ramp: slotKind }
     const ramp: NonNullable<Exercise['ramp_up']> = {
       exercise: ex.name,
       sets: scheme.map((r, k) => ({ set_number: k + 1, load_percent: r.load_percent, reps: r.reps, note: `${r.load_percent}% of today's working weight` })),
@@ -7711,7 +7715,7 @@ function withCalibrationRamp(day: WorkoutDay, kind: CalibrationRampKind, short: 
         total_seconds: warmup.total_seconds + added * RAMP_SET_SECONDS,
       }
     }
-    return { ...ex, calibration_ramp: kind, ramp_up: ramp }
+    return { ...ex, calibration_ramp: slotKind, ramp_up: ramp }
   })
   if (!changed) return day
   const ramped = { ...day, exercises, ...(warmup ? { warmup } : {}) }
@@ -9542,10 +9546,13 @@ export function generateMesocycle(
       // every later block start to a short ramp from the carried estimate (his 12 Dec "Go with the build-up in the
       // session"). The exclusions are calibration-ramp.ts's, decided once; an excluded lift keeps the testing week.
       const rampKind: CalibrationRampKind | null = isCalibrationWeek ? 'first' : w === 1 && blockIndex > 0 ? 'block' : null
-      const rampOpenFor = (entry: ExerciseEntry | undefined): boolean => rampExclusion({
-        entry, isMain: true, loaded: !!entry && isExternallyLoaded(entry), isDeload, layoffEases: false,
-        knownLift: !!entry && hasKnownWorkingWeight(categorize(entry), knownWorkingWeights), lifter: rampLifter,
-      }) == null
+      const rampLevelFor = (entry: ExerciseEntry | undefined): 'full' | 'light' | null => {
+        const verdict = rampExclusion({
+          entry, isMain: true, loaded: !!entry && isExternallyLoaded(entry), isDeload, layoffEases: false,
+          knownLift: !!entry && hasKnownWorkingWeight(categorize(entry), knownWorkingWeights), lifter: rampLifter,
+        })
+        return verdict == null ? 'full' : verdict === 'light' ? 'light' : null
+      }
 
       // Each lift's NATURAL load this week — what the ramp resolved to before
       // any rep bump or pin. Recorded even when the displayed weight is
@@ -9618,7 +9625,7 @@ export function generateMesocycle(
         const promotedAnchor = dayAnchorExercise(day.exercises)
         // The testing week's ramp lifts on this day, priced at the estimate below (no discount).
         const firstRampSlots = rampKind === 'first'
-          ? new Set(rampMainSlots(day.exercises).filter(i => rampOpenFor(getExerciseEntry(day.exercises[i].name))))
+          ? new Set(rampMainSlots(day.exercises).filter(i => rampLevelFor(getExerciseEntry(day.exercises[i].name)) === 'full'))
           : null
         const exercises: Exercise[] = day.exercises.map((ex, exIdx) => {
           // THE SAME EXERCISE ALL BLOCK (his question 16 Nov 2026, with Gemini's answer; docs/plans/exercise-consistency.md;
@@ -11185,7 +11192,7 @@ export function generateMesocycle(
         const short = profile.session_duration_preference === '20-30'
         // A testing-week ramp is stamped where the lift was priced as one (the same main-lift reading on the same day):
         // a guard re-checking that by name was measured never to bind (0 of 792 ramp slots in 324 plans) and taken out.
-        days.splice(0, days.length, ...days.map(d => withCalibrationRamp(d, rampKind, short, rampOpenFor, getSessionMaximumSeconds(profile.session_duration_preference))))
+        days.splice(0, days.length, ...days.map(d => withCalibrationRamp(d, rampKind, short, rampLevelFor, getSessionMaximumSeconds(profile.session_duration_preference))))
       }
       const runNote = runningWeekNote(days)
       weeks.push({
