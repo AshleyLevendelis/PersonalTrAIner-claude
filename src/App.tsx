@@ -1629,6 +1629,7 @@ function App() {
           try {
             const result = await checkAndRevertExpiredAdaptations(restoredProfile.id!, {
               mesocycle: restoredMesocycle, isProtected: context.isProtected, profile: restoredProfile, exclusions: restoredExclusions, planCreatedAt: fullMesocycle?.createdAt ?? restoredProfile.created_at ?? undefined,
+              readFailed: context.readFailed, adaptations: context.adaptations,
             })
             if (result.mesocycle) {
               sweptMesocycle = result.mesocycle
@@ -3091,6 +3092,7 @@ function App() {
       const context = await loadPlanEditContext(profile, mesocycle, mesocycleCreatedAt ?? profile.created_at)
       const result = await endAdaptationEarly(profile.id, adaptationId, {
         mesocycle, isProtected: context.isProtected, profile, exclusions: effectiveExclusions, planCreatedAt: mesocycleCreatedAt ?? profile.created_at,
+        readFailed: context.readFailed, adaptations: context.adaptations,
       })
       if (!result.mesocycle) {
         refreshAdaptations()

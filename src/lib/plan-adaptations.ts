@@ -326,6 +326,11 @@ export interface RevertOutcome {
   restoredDays: number
   /** Days where the person's own later edit was kept. */
   keptEdits: number
+  /**
+   * WHAT WAS PUT BACK, by name (the lead's #3, 12 Dec 2026): the ending restores IDENTITY, so the caller prices each of
+   * these afresh (an ending is not a load-neutral cause, K1); the stored row's old weights, reps and rest never return.
+   */
+  restored: { weekNumber: number; dayName: string; name: string }[]
 }
 
 /**
@@ -354,6 +359,12 @@ export function revertAdaptationChanges(
   profile: UserProfile,
   wouldHaveRemoved: (slot: Exercise) => boolean,
   exclusions: string[] = [],
+  /**
+   * HIS HARD STOPS FOR THE WEEK (the lead's #3): a lift is put back only where it passes them for the profile that week
+   * is built against (keep-his-lifts.ts hardStops, the other ease-offs still running). Absent: every lift passes (the
+   * old shape, for a caller that has no plan context).
+   */
+  allowed: (weekNumber: number, name: string) => boolean = () => true,
 ): RevertOutcome {
   const banned = new Set(exclusions.map(e => e.toLowerCase()))
   const changes: AdaptationDayChange[] = isAdaptationRecord(stored)
@@ -372,6 +383,7 @@ export function revertAdaptationChanges(
   let restoredDays = 0
   let keptEdits = 0
   const changedWeeks = new Set<number>()
+  const restored: RevertOutcome['restored'] = []
   const next = mesocycle.map(week => {
     const mine = changes.filter(c => c.weekNumber === week.week_number && !isProtected(c.weekNumber, c.dayName))
     if (mine.length === 0) return week
@@ -385,20 +397,18 @@ export function revertAdaptationChanges(
       // ease-off swaps the reverse lunge out, she bans the lunge, and putting the old day back whole brought it
       // back (found 3 Nov 2026; the ban guard below sat only on the slot-by-slot path). That day goes slot by
       // slot instead, where a banned slot keeps its stand-in.
-      const holdsBanned = change.was.exercises.some(e => banned.has(e.name.toLowerCase()))
-      const untouched = !legacy && !holdsBanned && names.length === change.became.length && names.every((n, i) => n === change.became[i])
-      if (untouched) {
-        working = { ...working, days: working.days.map(d => (d.day === change.dayName ? change.was : d)) }
-        restoredDays++
-        changedWeeks.add(week.week_number)
-        continue
-      }
+      // NEVER THE STORED DAY WHOLE (the lead's #3, 12 Dec 2026): its weights, reps and rest are from before the ease-off,
+      // and a ceiling, a hold or a cap set since would be undone. Every day goes slot by slot, his lifts back by name
+      // where they pass his hard stops this week, priced afresh by the caller; an untouched day put back in full still
+      // counts as restored.
+      const untouched = !legacy && names.length === change.became.length && names.every((n, i) => n === change.became[i])
       if (change.slots.length === 0) { keptEdits++; continue }
       const exercises = [...day.exercises]
       let put = 0
       for (const slot of change.slots) {
         if (exercises.some(e => e.name === slot.was.name)) continue
         if (banned.has(slot.was.name.toLowerCase())) continue
+        if (!allowed(week.week_number, slot.was.name)) continue
         if (legacy) {
           // No record of what replaced it. Put it back in its old place only
           // when that place now holds something that was not there before.
@@ -417,7 +427,9 @@ export function revertAdaptationChanges(
         if (at !== -1) { exercises[at] = slot.was; put++ }
       }
       if (put < change.slots.length) keptEdits++
+      else if (untouched) restoredDays++
       if (put === 0) continue
+      for (const slot of change.slots) if (exercises.includes(slot.was)) restored.push({ weekNumber: week.week_number, dayName: change.dayName, name: slot.was.name })
       working = { ...working, days: working.days.map(d => (d.day === change.dayName ? { ...d, exercises: clearOrphanedSupersetLabels(exercises) } : d)) }
       settle.push(change.dayName)
       changedWeeks.add(week.week_number)
@@ -427,7 +439,7 @@ export function revertAdaptationChanges(
     for (const dayName of settle) settled = settleWeek(settled, dayName, profile).week
     return keepDays(working, settled, name => settle.includes(name))
   })
-  return { mesocycle: next, changedWeeks: [...changedWeeks].sort((a, b) => a - b), restoredDays, keptEdits }
+  return { mesocycle: next, changedWeeks: [...changedWeeks].sort((a, b) => a - b), restoredDays, keptEdits, restored }
 }
 
 /** The "would this adaptation have removed that exercise" test, for an old stored row. */

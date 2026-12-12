@@ -333,7 +333,10 @@ async function main() {
     // The days the ease-off changed that he has not touched since: found from its own record (every changed day
     // still ahead except the Thursday of week 2 he edited above), never assumed to be a Saturday.
     const untouched = knee.changes.filter(c => !guard(c.weekNumber, c.dayName) && !(c.weekNumber === 2 && c.dayName === 'Thursday'))
-    check('a day nobody touched since goes back exactly as it was (same object)', untouched.length >= 1 && untouched.every(c => dayOf(ended.mesocycle, c.weekNumber, c.dayName) === dayOf(plan, c.weekNumber, c.dayName)), untouched.map(c => `${c.weekNumber}:${c.dayName}`))
+    // 12 Dec 2026, the lead's #3: the stored day never comes back WHOLE (its weights predate the ease-off); its lifts come
+    // back by name, in their places, and are priced afresh by the ending road (test:ease-off-ending).
+    const sameNames = (c: { weekNumber: number; dayName: string }) => JSON.stringify((dayOf(ended.mesocycle, c.weekNumber, c.dayName)?.exercises ?? []).map(e => e.name)) === JSON.stringify((dayOf(plan, c.weekNumber, c.dayName)?.exercises ?? []).map(e => e.name))
+    check('a day nobody touched since gets every lift back, by name and in its place', untouched.length >= 1 && untouched.every(sameNames), untouched.map(c => `${c.weekNumber}:${c.dayName}`))
     check('on the day the person edited, their swap stays', namesOf(ended.mesocycle, 2, 'Thursday').includes('Wall Sit') && !namesOf(ended.mesocycle, 2, 'Thursday').includes(swapped.before), namesOf(ended.mesocycle, 2, 'Thursday'))
     const others = knee.touchedSlots.filter(s => s.weekNumber === 2 && s.dayName === 'Thursday' && s !== swapped)
     check('...and every other slot the adaptation changed that day is put back', others.length >= 1 && others.every(s => namesOf(ended.mesocycle, 2, 'Thursday').includes(s.before) && (!s.after || !namesOf(ended.mesocycle, 2, 'Thursday').includes(s.after))), { others: others.map(s => `${s.before}/${s.after}`), now: namesOf(ended.mesocycle, 2, 'Thursday') })
