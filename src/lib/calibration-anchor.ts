@@ -42,7 +42,7 @@ import { getSessionMovesInRange } from './daily-tracking'
 import { getLocalDateString } from './dev-clock'
 import { readTestedSets, calibratedMaxKg, type RampEvidence, priceFromMaxKg, reserveFromIntensity } from './calibration-ramp'
 import { rampHoldsToday } from './ramp-today'
-import { settleWeekLoads } from './exercise-plan'
+import { settleWeekLoads, loadSetByAnotherRoad } from './exercise-plan'
 
 export interface CalibrationAnchor {
   exIndex: number
@@ -503,7 +503,7 @@ export function priceLaterBlocksFromMax(
     let weekKg: number | null = null
     // A row another road decided is left as it is (M5): his own weight for the week, a weight written from what he
     // LIFTED (an anchor, the block offer, a lowering: load_from_log), a block-review hold.
-    const otherRoad = (e: Exercise) => !!e.weight_set_by_user || !!e.load_from_log || !!e.block_hold_note
+    const otherRoad = loadSetByAnotherRoad
     const days = w.days.map(d => {
       let dayMoved = false
       const exercises = d.exercises.map(e => {

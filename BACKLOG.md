@@ -2,6 +2,33 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B5i (4), 13 DEC 2026: THE REVIEW OF 068ba02..5036896, ITEMS 1-4.** Branch `claude/b5-d2`. All fail safe.
+  **1 (MEDIUM)**: three answers to "may this row be lowered" became ONE, `loadSetByAnotherRoad` (exercise-plan.ts): his
+  own weight, `load_from_log`, a block-review hold. The testing week's repricing, the one-weight pass and the coherence
+  clamps all ask it, so a logged or block-held weight the repricing kept is no longer lowered and relabelled 'matched'
+  by the next swap, removal, move or ban (settleWeek -> settleWeekLoads). Before: the one-weight pass skipped only his
+  own weight; the clamps did not skip a block hold. **CSCS ruling (mine): when a protected and an unprotected row of the
+  same prescription disagree, the protected row stands; an estimate ABOVE it comes down to it ('matched': never ask for
+  more than the lift proved this week); an estimate BELOW it is left.** Basis: a logged weight is evidence and a block
+  hold a decision, neither an estimate to pull down; raising an estimate is not the settle's job (it only lowers, which
+  is what makes it converge, and the anchor/offer roads that wrote the protected row already decide which rows they
+  raise); the lower row is the conservative side, and the week's two weights then carry a stated reason (the log or the
+  hold), never a silent split. CSCS review: training effect unchanged for unprotected weeks (fixtures with no protected
+  row settle exactly as before); takes away nothing; no floor redefined; in scope.
+  **2**: TodayPanel's kept ramp answer (and the Program row's kept weights) are matched on the session's KEY (day and
+  focus), the date and the break read, not the workout object (`ramp-today.ts keepCardAnswer / keptCardAnswerFor`): a
+  week re-read or an in-place edit rebuilt the object and stood the ramp down and back mid-session. Stale comment fixed.
+  **3**: the Program row's failed recompute clears its kept answer, as the card does, so the two agree.
+  **4**: ease-off reads are ordered by the rebuilds' own latest-wins (`makeLatestWins`): the boot restore and
+  `refreshAdaptations` begin a request as they start, ending one early and both resets begin one too, and a read lands
+  only while it is newest, so a slow restore cannot overwrite an ease-off started meanwhile or mark it known. The
+  restore's sweep writes the plan and its messages only onto the profile it swept. NAMED, NOT BUILT: the later restore
+  chain (block review, consistency hold, ceilings, offers) still writes `setMesocycle` / `setAdaptationMessages` with no
+  profile guard (pre-existing, same shape).
+  **Gates**: `test:calibration-ramp` 253 checks (232 before); 18 mutations (5 on item 1, 6 on items 2-3, 7 on item 4),
+  all caught. Item 4's App wiring is held by source checks plus the guard's behaviour; no driver reproduces the race.
+  Derived sweep: 339 `test:` gates reading the changed files (test:quality, meal-quality, schema-parity left out), 338
+  pass; `test:no-dead-code` was over budget by the new export, fixed and re-run green; `test:bundle` green (4 kB left).
 - [x] **BUILDER B5i (3), 13 DEC 2026: THE LEAD'S REVIEW OF 158d55b, ITEMS 1-5.** Branch `claude/b5-d2` (cut from 068ba02;
   `claude/b5-d` is the lead's to merge). Rulings the lead's (CSCS); all fail safe.
   **1**: every history read behind a ramp slot's gap reports a failure. `getLastSessionSets` gained `onFail` (told when it

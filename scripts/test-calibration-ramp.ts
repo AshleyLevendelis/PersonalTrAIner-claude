@@ -21,11 +21,12 @@ import type { RampToday } from '../src/lib/ramp-today'
 import { rampSchemeFor } from '../src/lib/warmup'
 import { withRampStoodDown, todaysCardWeights, liveRowExercise, mainSlotLastDate, type CardWeightsReads } from '../src/lib/todays-card-weights'
 import { MAIN_LIFT_VARIATIONS } from '../src/lib/main-lift-variation'
-import { rampTodayOf, rampHoldsToday, RAMP_NOT_KNOWN_TODAY } from '../src/lib/ramp-today'
+import { rampTodayOf, rampHoldsToday, RAMP_NOT_KNOWN_TODAY, keepCardAnswer, keptCardAnswerFor } from '../src/lib/ramp-today'
 import { NO_LAYOFF, layoffStatus } from '../src/lib/layoff'
 import { knownTrainingLevel } from '../src/lib/training-level'
 import { scorePlan } from '../src/lib/quality-score'
 import { settleWeek } from '../src/lib/settle-week'
+import { makeLatestWins } from '../src/lib/rebuild-guards'
 import { estimateDaySeconds } from '../src/lib/session-duration'
 import { formatRampSets, warmupAsDrawn } from '../src/lib/session-derive'
 import { sessionRaiseCeilingKg } from '../src/lib/outgrown'
@@ -586,7 +587,7 @@ check('...and the ramp holds only with both known (the fixture is not vacuous)',
 const panelRaw = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 check('source: the card\'s break read is KNOWN only when it lands (a failure leaves it not known), and the card\'s weights carry rampEased',
   /\.then\(last => \{ if \(!cancelled\) \{ setLayoff\(layoffStatus\(last, today\)\); setLayoffKnown\(true\) \} \}\)\s*\n\s*\.catch\(\(\) => \{ if \(!cancelled\) setLayoff\(NO_LAYOFF\) \}\)/.test(panelRaw)
-  && /setCardRamp\(\{ workout, today, layoff, eased: w\.rampEased \}\)/.test(panelRaw) && /rampTodayOf\(\s*cardRamp && cardRamp\.layoff === layoff[^?]*\? cardRamp\.eased : null,\s*layoffKnown, profile, adaptationsKnown\)/.test(panelRaw)
+  && /setCardRamp\(keepCardAnswer\(workout, today, layoff, w\.rampEased\)\)/.test(panelRaw) && /rampTodayOf\(\s*keptCardAnswerFor\(cardRamp, workout, today, layoff\),\s*layoffKnown, profile, adaptationsKnown\)/.test(panelRaw)
   && (panelRaw.match(/notes: progressionNotes, ramp: rampToday \}/g) ?? []).length >= 5)
 const appRaw = readFileSync('src/App.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 check('source: App\'s ease-off list is KNOWN only after a read that did not fail (the edit context\'s own flag, or the checked read)',
@@ -664,12 +665,12 @@ check('D: the offer reads ease-offs through the CHECKED read, so a failed read i
 // E: stale facts and flips.
 const panelE = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 const weightsEffect = panelE.slice(panelE.indexOf('void todaysCardWeights(') - 200, panelE.indexOf('void todaysCardWeights('))
-check('E: an answer counts only for the break it was worked out on (never the render after the read lands)', /setCardRamp\(\{ workout, today, layoff, eased: w\.rampEased \}\)/.test(panelE) && /cardRamp\.layoff === layoff/.test(panelE))
+check('E: an answer counts only for the break it was worked out on (never the render after the read lands)', /setCardRamp\(keepCardAnswer\(workout, today, layoff, w\.rampEased\)\)/.test(panelE) && /keptCardAnswerFor\(cardRamp, workout, today, layoff\)/.test(panelE))
 check('E: a recompute keeps the last landed answer (nothing clears it before the weights are asked again)', !/setCardRamp\(null\)/.test(weightsEffect) && (panelE.match(/setCardRamp\(null\)/g) ?? []).length === 1)
 check('E: the warm-up chip\'s drawn rows follow the ramp facts (rampToday in its deps)', /reportedBuildUp, rampToday\]\)/.test(panelE))
 const hookE = readFileSync('src/hooks/useTodaysCardRows.ts', 'utf8').replace(/\/\/.*$/gm, '')
 check('E: the program\'s today row keeps its weights through a recompute of the same day and clears them when the break read lands',
-  /held\.workout === workout && held\.today === today && held\.layoff === layoff/.test(hookE) && /setHeld\(\{ workout, today, layoff, w \}\)/.test(hookE) && !/setWeights\(null\)/.test(hookE))
+  /keptCardAnswerFor\(held, workout, today, layoff\)/.test(hookE) && /setHeld\(keepCardAnswer\(workout, today, layoff, w\)\)/.test(hookE) && !/setWeights\(null\)/.test(hookE))
 // The two raw-level readers.
 const bag = EXERCISE_DATABASE.find(e => e.equipment.includes('weighted backpack') && e.mechanics_tier !== 'primer')!
 const probed = probeNextKg(30, 'easy', bag, { ...p, training_experience: 'expert' } as unknown as UserProfile) // impossible on purpose (the level read safely)
@@ -736,12 +737,97 @@ check('fixture: the same row with no other road on it IS lowered (so the two abo
 const matchedRows = day1Of(priceLaterBlocksFromMax(roads({ load_hold: 'matched' }), p, 'Barbell Bench Press', { maxKg: 60, ceilingKg: 60 }, 1, lifterContextOf(p)))
 check('item 5: a "matched" row the settle lowers again keeps "matched"', matchedRows.length > 0 && matchedRows.every(r => (r.suggested_load_kg ?? 99) < 40 && r.load_hold === 'matched'), matchedRows.slice(0, 2).map(r => [r.suggested_load_kg, r.load_hold]))
 // ITEM 3: TodayPanel's kept answer is matched on session, date and break, and a failed recompute clears it.
-check('item 3: the kept answer is used only for its own session, date and break', /cardRamp\.layoff === layoff && cardRamp\.workout === workout && cardRamp\.today === today/.test(panelE))
+// 13 Dec 2026 (the review of 068ba02..5036896, item 2): matched on the session's KEY, so a rebuilt copy of the same
+// session (a week re-read, an in-place edit) keeps the answer; another session, date or break read does not.
+{
+  const sess = m[0].days[0]
+  const brk = layoffStatus('2026-09-01', '2026-09-10')
+  const kept = keepCardAnswer(sess, '2026-09-10', brk, { 'Barbell Bench Press': true })
+  const copy: typeof sess = JSON.parse(JSON.stringify(sess))
+  check('item 2 (13 Dec): a REBUILT copy of the same session keeps the answer (no stand-down mid-session)', copy !== sess && keptCardAnswerFor(kept, copy, '2026-09-10', brk)?.['Barbell Bench Press'] === true)
+  check('item 2 (13 Dec): ...an edit inside it (a swapped row) keeps it too', keptCardAnswerFor(kept, { ...copy, exercises: copy.exercises.slice(1) }, '2026-09-10', brk) != null)
+  check('item 2 (13 Dec): another session on the date (another focus) is not known', keptCardAnswerFor(kept, { ...copy, focus: copy.focus + ' (moved)' }, '2026-09-10', brk) === null)
+  check('item 2 (13 Dec): another weekday is not known', keptCardAnswerFor(kept, { ...copy, day: copy.day === 'Monday' ? 'Tuesday' : 'Monday' }, '2026-09-10', brk) === null)
+  check('item 2 (13 Dec): another date is not known', keptCardAnswerFor(kept, copy, '2026-09-11', brk) === null)
+  check('item 2 (13 Dec): another break read (even an equal one) is not known (E)', keptCardAnswerFor(kept, copy, '2026-09-10', { ...brk }) === null)
+  check('item 2 (13 Dec): no session is not known', keptCardAnswerFor(kept, null, '2026-09-10', brk) === null && keptCardAnswerFor(null, copy, '2026-09-10', brk) === null)
+}
+check('source: today\'s card and the program\'s row both keep and read the answer through the key (never ===workout)',
+  /keptCardAnswerFor\(cardRamp, workout, today, layoff\)/.test(panelE) && /setCardRamp\(keepCardAnswer\(workout, today, layoff, w\.rampEased\)\)/.test(panelE)
+  && /keptCardAnswerFor\(held, workout, today, layoff\)/.test(hookSrc) && /setHeld\(keepCardAnswer\(workout, today, layoff, w\)\)/.test(hookSrc)
+  && !/\.workout === workout/.test(panelE) && !/\.workout === workout/.test(hookSrc))
 check('item 3: a recompute that fails clears it (never stale indefinitely)', /\.catch\(\(\) => \{ if \(!cancelled\) setCardRamp\(null\) \}\)/.test(panelE))
+check('item 3 (13 Dec): ...and the program\'s row clears its kept answer the same way (the two agree)', /\.catch\(\(\) => \{ if \(!cancelled\) setHeld\(null\) \}\)/.test(hookSrc) && !/\.catch\(\(\) => \{\}\)/.test(hookSrc))
 // ITEM 4: an ease-off read is applied only to the profile it was read for.
 const refresh = appA.slice(appA.indexOf('const refreshAdaptations = () => {'), appA.indexOf('const refreshAdaptations = () => {') + 600)
-check('item 4: refreshAdaptations applies its answer only while the same profile is on screen', /shownProfileId\.current !== forId\) return/.test(refresh) && /shownProfileId\.current = storedProfile\?\.id \?\? null/.test(appA))
-check('item 4: the restore applies its ease-offs only to the profile it restored', /if \(shownProfileId\.current === restoredProfile\.id\) \{\s*setActiveAdaptations\(context\.adaptations\)\s*setAdaptationsKnown\(context\.adaptationsRead\)/.test(appA))
+check('item 4: refreshAdaptations applies its answer only while the same profile is on screen', /shownProfileId\.current !== forId \|\| !stillNewest\(\)\) return/.test(refresh) && /shownProfileId\.current = storedProfile\?\.id \?\? null/.test(appA))
+check('item 4: the restore applies its ease-offs only to the profile it restored, and only while it is the NEWEST read (13 Dec)', /if \(shownProfileId\.current === restoredProfile\.id && restoreNewest\(\)\) \{\s*setActiveAdaptations\(context\.adaptations\)\s*setAdaptationsKnown\(context\.adaptationsRead\)/.test(appA))
+// 13 Dec 2026 (item 4): RECENCY, the rebuilds' own latest-wins order. Behaviour: a restore that began first and lands
+// last is not applied over a refresh that began after it; a local write makes every read in flight stale.
+{
+  const order = makeLatestWins()
+  const restore = order.begin()
+  const refreshNow = order.begin()
+  check('item 4 (13 Dec): a restore begun BEFORE a refresh is stale when it lands; the refresh is newest', !restore() && refreshNow())
+  const read = order.begin(); order.begin() /* ending an ease-off early */
+  check('item 4 (13 Dec): a local write makes a read in flight stale', !read())
+  const sweep = appA.slice(appA.indexOf('const adaptationSweep = editContextReady'), appA.indexOf('const adaptationSweep = editContextReady') + 2600)
+  check('source: every ease-off read begins a request (refresh, the restore only when it reads) and every local write begins one',
+    /const stillNewest = adaptationsOrder\.begin\(\)/.test(refresh) && /const restoreNewest = editContextReady \? adaptationsOrder\.begin\(\) : \(\) => false/.test(appA)
+    && (appA.match(/adaptationsOrder\.begin\(\)\s*\n\s*setActiveAdaptations\(/g) ?? []).length === 3)
+  check('source: the restore\'s sweep writes the plan and its messages only onto the profile it swept (13 Dec)',
+    /const stillShown = shownProfileId\.current === restoredProfile\.id/.test(sweep) && /if \(stillShown\) setMesocycle\(/.test(sweep) && /if \(stillShown && result\.messages\.length > 0\) setAdaptationMessages\(/.test(sweep)
+    && !/\n\s*setMesocycle\(/.test(sweep) && !/\n\s*if \(result\.messages\.length > 0\) setAdaptationMessages/.test(sweep))
+}
+
+// 13 DEC 2026, THE REVIEW OF 068ba02..5036896, ITEM 1: ONE answer to "may this row be lowered", for the repricing AND
+// every in-place edit's settle (settleWeek -> settleWeekLoads). A logged or block-held weight the repricing kept is not
+// lowered or relabelled by the next swap, removal, move or ban; an estimate above it still comes down to it; and a
+// prescription at two weights in one week always has a protected row as the reason.
+{
+  const twoWeights = (wk: MesocycleWeek) => {
+    const by = new Map<string, Exercise[]>()
+    for (const d of wk.days) for (const e of d.exercises) if (e.suggested_load_kg != null) {
+      const k = `${e.name}|${e.sets}|${e.reps}|${e.intensity}`; by.set(k, [...(by.get(k) ?? []), e])
+    }
+    return [...by.values()].filter(rows => new Set(rows.map(r => r.suggested_load_kg)).size > 1)
+  }
+  for (const [label, mark] of [['what he lifted (load_from_log)', { load_from_log: true }], ['a block-review hold', { block_hold_note: 'Held steady', load_hold: 'stated_limit' as const }]] as const) {
+    const repriced = priceLaterBlocksFromMax(roads(mark), p, 'Barbell Bench Press', { maxKg: 60, ceilingKg: 60 }, 1, lifterContextOf(p))
+    const later = repriced.find(w => (w.block_number ?? 1) > 1 && !w.is_deload)!
+    const before = later.days[1].exercises[0]
+    const settled = settleWeek(later, later.days[0].day, p).week
+    const after = settled.days[1].exercises[0]
+    check(`item 1 (13 Dec): after the repricing, an edit's settle leaves ${label} at its number and its hold`,
+      before.suggested_load_kg === 40 && after.suggested_load_kg === 40 && after.load_hold === before.load_hold, [before.suggested_load_kg, after.suggested_load_kg, before.load_hold, after.load_hold])
+    const split = twoWeights(settled)
+    check(`item 1 (13 Dec): ...and any prescription at two weights in that week has a protected row as its reason (${label})`,
+      split.every(rows => rows.some(r => !!r.weight_set_by_user || !!r.load_from_log || !!r.block_hold_note)), split.map(rs => rs.map(r => [r.name, r.suggested_load_kg])))
+  }
+  // An estimate ABOVE a protected row of the same prescription comes down to it ('matched'); never the protected one.
+  const arm = (kg: number, extra: Partial<Exercise> = {}): Exercise => ({ ...lift, name: 'Single-Arm Dumbbell Bench Press', sets: 3, reps: '8-10', intensity: 'RPE 7', suggested_load_kg: kg, suggested_load: `~${kg}kg`, per_set_load: undefined, load_hold: undefined, load_from_log: undefined, weight_set_by_user: undefined, block_hold_note: undefined, calibration_ramp: undefined, ...extra })
+  const pairWeek = (a: Exercise, b: Exercise): MesocycleWeek => ({ ...m[0], days: [{ ...m[0].days[0], day: 'Monday', exercises: [a] }, { ...m[0].days[0], day: 'Thursday', exercises: [b] }] })
+  const up = settleWeek(pairWeek(arm(30, { load_from_log: true }), arm(36)), 'Monday', p).week
+  check('item 1 (13 Dec): an estimate above a logged row of the same prescription comes down to it ("matched"); the logged row stands',
+    up.days[0].exercises[0].suggested_load_kg === 30 && !up.days[0].exercises[0].load_hold && up.days[1].exercises[0].suggested_load_kg === 30 && up.days[1].exercises[0].load_hold === 'matched',
+    up.days.map(d => [d.exercises[0].suggested_load_kg, d.exercises[0].load_hold]))
+  const free = settleWeek(pairWeek(arm(30), arm(36)), 'Monday', p).week
+  check('fixture: with no protection the two rows agree at the lower (the one-weight pass binds here)', free.days.every(d => d.exercises[0].suggested_load_kg === 30), free.days.map(d => d.exercises[0].suggested_load_kg))
+  // The coherence clamp leaves a block-review hold as it leaves a logged weight.
+  const mainKg = 40
+  const clampWeek = (extra: Partial<Exercise>): MesocycleWeek => ({ ...m[0], days: [{ ...m[0].days[0], day: 'Monday', exercises: [
+    { ...lift, name: 'Barbell Bench Press', suggested_load_kg: mainKg, suggested_load: `~${mainKg}kg`, per_set_load: undefined, load_hold: undefined, load_from_log: undefined, weight_set_by_user: undefined, block_hold_note: undefined, calibration_ramp: undefined },
+    arm(40, extra),
+  ] }] })
+  const heldClamp = settleWeek(clampWeek({ block_hold_note: 'Held steady' }), 'Monday', p).week.days[0].exercises[1]
+  const freeClamp = settleWeek(clampWeek({}), 'Monday', p).week.days[0].exercises[1]
+  check('item 1 (13 Dec): the coherence clamp leaves a block-review hold at its number', heldClamp.suggested_load_kg === 40 && heldClamp.load_hold == null, [heldClamp.suggested_load_kg, heldClamp.load_hold])
+  check('fixture: the same row with no hold IS clamped (so the check above binds)', (freeClamp.suggested_load_kg ?? 99) < 40, freeClamp.suggested_load_kg)
+  const planSrc = readFileSync('src/lib/exercise-plan.ts', 'utf8').replace(/\/\/.*$/gm, '')
+  const anchorSrc = readFileSync('src/lib/calibration-anchor.ts', 'utf8').replace(/\/\/.*$/gm, '')
+  check('source: the one-weight pass, the coherence clamp and the repricing ask ONE predicate',
+    /if \(loadSetByAnotherRoad\(ex\)\) continue/.test(planSrc) && /if \(loadSetByAnotherRoad\(ex\)\) return/.test(planSrc) && /const otherRoad = loadSetByAnotherRoad/.test(anchorSrc))
+}
 
 console.log(`\n${ran - failures}/${ran} checks passed`)
 if (failures > 0) process.exit(1)

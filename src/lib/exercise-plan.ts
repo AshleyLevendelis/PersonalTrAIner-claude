@@ -4646,11 +4646,23 @@ export function reconcilePerSetLoads(days: WorkoutDay[]): void {
  * it is held against does is not one the app has run out of room on, so no label is drawn for it
  * (progression-ceiling.ts).
  */
+/**
+ * A WEIGHT ANOTHER ROAD DECIDED, WHICH NO SETTLE PASS LOWERS OR RELABELS (13 Dec 2026, the review of 068ba02..5036896).
+ * ONE answer to "may this row be lowered", for the one-weight pass, the coherence clamps and the testing week's repricing
+ * (calibration-anchor.ts): his own weight for the week (weight_set_by_user), a weight written from what he LIFTED
+ * (load_from_log: an anchor, the block offer, a lowering), a block-review hold (block_hold_note). Three passes had three
+ * narrower answers, so a logged or held weight the repricing kept was lowered and relabelled 'matched' by the next
+ * in-place edit. Such a row still COUNTS as a reference for the rows around it; it is only never the one moved.
+ */
+export function loadSetByAnotherRoad(ex: Exercise): boolean {
+  return !!ex.weight_set_by_user || !!ex.load_from_log || !!ex.block_hold_note
+}
+
 function clampForCoherence(ex: Exercise, entry: ExerciseEntry, targetKg: number): void {
   // A WEIGHT SHE LIFTED IS EVIDENCE, NOT A GUESS (3 Nov 2026, CSCS). These clamps keep estimates in proportion; they
   // must not pull an earned 10 kg kickback back to 6 because another triceps lift is still on its guess (found by
-  // test:rebuild-honours once the clamps compared load on the body).
-  if (ex.load_from_log || ex.weight_set_by_user) return
+  // test:rebuild-honours once the clamps compared load on the body). A block-review hold is the same (13 Dec 2026).
+  if (loadSetByAnotherRoad(ex)) return
   const before = ex.suggested_load_kg
   rebuildLoadForExercise(ex, entry, targetKg)
   if (before != null && ex.suggested_load_kg != null && ex.suggested_load_kg < before && !ex.load_hold) ex.load_hold = 'coherence'
@@ -4817,10 +4829,17 @@ export function enforceOneWeightPerPrescription(days: WorkoutDay[]): void {
       else byPrescription.set(key, [{ ex, entry }])
     }
   }
+  // A ROW ANOTHER ROAD DECIDED STANDS (13 Dec 2026, CSCS, the lead's review of 068ba02..5036896). What he LIFTED
+  // (load_from_log) or a block-review hold is evidence or a decision, never an estimate to pull down: it is never lowered
+  // or relabelled here. It still counts in the minimum, so an estimate ABOVE it comes down to it ('matched': never ask
+  // for more than the lift has proved this week). An estimate BELOW it is left: raising an estimate is not this pass's
+  // job (it only ever lowers, which is what lets settleWeekLoads converge), and the row that differs carries its own
+  // reason (the log or the hold), so the week's two weights are explained, never silent.
   for (const items of byPrescription.values()) {
     if (items.length < 2) continue
     const min = Math.min(...items.map(i => i.ex.suggested_load_kg!))
     for (const { ex, entry } of items) {
+      if (loadSetByAnotherRoad(ex)) continue
       if (ex.suggested_load_kg! > min) {
         rebuildLoadForExercise(ex, entry, min)
         // Recorded so a week that repeats because of THIS rule can be told
