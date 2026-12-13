@@ -140,6 +140,8 @@ export interface WorkingSetContext {
    * such a session only when it is lighter. Absent: every session is the plan's (the old reading).
    */
   offPlan?: (date: string) => boolean
+  /** Told when the history read failed and answered from the offline queue alone (getLastSessionSets onFail). */
+  onReadFail?: () => void
   /**
    * THE RANGE A SESSION WAS PRESCRIBED ON ITS OWN DATE (Builder B4, 11 Dec 2026, the audit's L5). The plan buys progress
    * with reps when it holds a weight (7-9 after 6-8), so last week's 6 on a 6-8 is a set done, not a set short of today's
@@ -626,7 +628,7 @@ export async function getDoubleProgressionRecommendation(
   ctx: WorkingSetContext = {},
 ): Promise<DoubleProgressionRecommendation | null> {
   const exerciseId = getExerciseId(exerciseName)
-  const read = (before: string) => getLastSessionSets(profileId, exerciseId, before)
+  const read = (before: string) => getLastSessionSets(profileId, exerciseId, before, { onFail: ctx.onReadFail })
   const sessionSets = await planSessionSets(read, sessionDate, ctx.offPlan, ctx.repRangeLow)
   if (sessionSets.length === 0) return null
 

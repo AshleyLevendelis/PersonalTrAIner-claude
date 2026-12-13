@@ -19,7 +19,8 @@ import { getExerciseEntry, getExerciseId, EXERCISE_DATABASE } from '../src/lib/e
 import { planCalibrationAnchors, testingWeekEvidence, priceLaterBlocksFromMax, type RampFinishFacts } from '../src/lib/calibration-anchor'
 import type { RampToday } from '../src/lib/ramp-today'
 import { rampSchemeFor } from '../src/lib/warmup'
-import { withRampStoodDown, todaysCardWeights, liveRowExercise, type CardWeightsReads } from '../src/lib/todays-card-weights'
+import { withRampStoodDown, todaysCardWeights, liveRowExercise, mainSlotLastDate, type CardWeightsReads } from '../src/lib/todays-card-weights'
+import { MAIN_LIFT_VARIATIONS } from '../src/lib/main-lift-variation'
 import { rampTodayOf, rampHoldsToday, RAMP_NOT_KNOWN_TODAY } from '../src/lib/ramp-today'
 import { NO_LAYOFF, layoffStatus } from '../src/lib/layoff'
 import { knownTrainingLevel } from '../src/lib/training-level'
@@ -585,7 +586,7 @@ check('...and the ramp holds only with both known (the fixture is not vacuous)',
 const panelRaw = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 check('source: the card\'s break read is KNOWN only when it lands (a failure leaves it not known), and the card\'s weights carry rampEased',
   /\.then\(last => \{ if \(!cancelled\) \{ setLayoff\(layoffStatus\(last, today\)\); setLayoffKnown\(true\) \} \}\)\s*\n\s*\.catch\(\(\) => \{ if \(!cancelled\) setLayoff\(NO_LAYOFF\) \}\)/.test(panelRaw)
-  && /setCardRamp\(\{ layoff, eased: w\.rampEased \}\)/.test(panelRaw) && /rampTodayOf\(cardRamp && cardRamp\.layoff === layoff \? cardRamp\.eased : null, layoffKnown, profile, adaptationsKnown\)/.test(panelRaw)
+  && /setCardRamp\(\{ workout, today, layoff, eased: w\.rampEased \}\)/.test(panelRaw) && /rampTodayOf\(\s*cardRamp && cardRamp\.layoff === layoff[^?]*\? cardRamp\.eased : null,\s*layoffKnown, profile, adaptationsKnown\)/.test(panelRaw)
   && (panelRaw.match(/notes: progressionNotes, ramp: rampToday \}/g) ?? []).length >= 5)
 const appRaw = readFileSync('src/App.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 check('source: App\'s ease-off list is KNOWN only after a read that did not fail (the edit context\'s own flag, or the checked read)',
@@ -593,7 +594,7 @@ check('source: App\'s ease-off list is KNOWN only after a read that did not fail
   && /adaptationsRead = !active\.failed/.test(readFileSync('src/lib/plan-edit-context.ts', 'utf8')))
 const offerRaw = readFileSync('src/lib/beat-target-offer.ts', 'utf8').replace(/\/\/.*$/gm, '')
 check('source (item 1, the offer; DB-bound): each block ramp\'s easing is ITS OWN gap from history, and a read that fails is not known',
-  /eased\.set\(ex\.name, easesWeights\(liftLayoff\(whole, slot, today\)\)\)/.test(offerRaw) && /if \(own == null\) \{ eased\.set\(ex\.name, null\); return \}/.test(offerRaw)
+  /eased\.set\(ex\.name, easesWeights\(liftLayoff\(whole, slot\.d, today\)\)\)/.test(offerRaw) && /if \(slot == null\) \{ eased\.set\(ex\.name, null\); return \}/.test(offerRaw) && /if \(own == null\) \{ eased\.set\(ex\.name, null\); return \}/.test(offerRaw)
   && /getLastSessionSets\(profileId, ex\.id \?\? getExerciseId\(ex\.name\), today, \{ throwOnFail: true \}\)/.test(offerRaw) && /mainSlotLastDate\(/.test(offerRaw))
 // ITEM 6: the sweep on open sees what Finish sees.
 const sweepSrc = appRaw.slice(appRaw.indexOf('sweepCalibrationWeek({') - 400, appRaw.indexOf('sweepCalibrationWeek({') + 300)
@@ -663,8 +664,8 @@ check('D: the offer reads ease-offs through the CHECKED read, so a failed read i
 // E: stale facts and flips.
 const panelE = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 const weightsEffect = panelE.slice(panelE.indexOf('void todaysCardWeights(') - 200, panelE.indexOf('void todaysCardWeights('))
-check('E: an answer counts only for the break it was worked out on (never the render after the read lands)', /setCardRamp\(\{ layoff, eased: w\.rampEased \}\)/.test(panelE) && /cardRamp && cardRamp\.layoff === layoff \? cardRamp\.eased : null/.test(panelE))
-check('E: a recompute keeps the last landed answer (nothing clears it before the weights are asked again)', !/setCardRamp\(null\)/.test(panelE) && !/setCardRamp\(null\)/.test(weightsEffect))
+check('E: an answer counts only for the break it was worked out on (never the render after the read lands)', /setCardRamp\(\{ workout, today, layoff, eased: w\.rampEased \}\)/.test(panelE) && /cardRamp\.layoff === layoff/.test(panelE))
+check('E: a recompute keeps the last landed answer (nothing clears it before the weights are asked again)', !/setCardRamp\(null\)/.test(weightsEffect) && (panelE.match(/setCardRamp\(null\)/g) ?? []).length === 1)
 check('E: the warm-up chip\'s drawn rows follow the ramp facts (rampToday in its deps)', /reportedBuildUp, rampToday\]\)/.test(panelE))
 const hookE = readFileSync('src/hooks/useTodaysCardRows.ts', 'utf8').replace(/\/\/.*$/gm, '')
 check('E: the program\'s today row keeps its weights through a recompute of the same day and clears them when the break read lands',
@@ -681,6 +682,66 @@ const ladderOf = (prof: UserProfile) => (withRampStoodDown(heavyBench, RAMP_NOT_
 check('fixture: at 3-5 reps a beginner\'s ladder differs from an intermediate\'s', rampSchemeFor('3-5', 'beginner', false).length !== rampSchemeFor('3-5', 'intermediate', false).length)
 check('level: a stood-down ramp for a level not known builds up as a beginner (never an unknown key)', ladderOf({ ...p, training_experience: 'expert' } as unknown as UserProfile) === rampSchemeFor('3-5', 'beginner', false).map(x => `${x.load_percent}x${x.reps}`).join(',') // impossible on purpose (the level read safely)
   && ladderOf({ ...p, training_experience: 'Intermediate' } as unknown as UserProfile) === rampSchemeFor('3-5', 'intermediate', false).map(x => `${x.load_percent}x${x.reps}`).join(',')) // impossible on purpose (the level read safely)
+
+// ---------------------------------------------------------------------------
+console.log('\n9. The lead\'s review of 158d55b: the gap from reads that report failure, other roads, the kept answer, whose profile, matched')
+// ITEM 1: every read behind a ramp slot's gap reports a failure.
+const rampId = rampLift.id ?? getExerciseId(rampLift.name)
+const loggedOn = daysBefore(blockStartDate, 35)
+const loggedSet = { ...set(rampLift.name, rampLift.suggested_load_kg ?? 60, 8, 7, 1), date: loggedOn } as ExerciseSetLog
+const historyReads = (opts: { recFails?: boolean; quietFails?: boolean; rec?: boolean }): CardWeightsReads => ({
+  lastSessionSets: (async (_p: string, id: string, before: string, o?: { throwOnFail?: boolean; onFail?: () => void }) => {
+    if (opts.quietFails && !o?.throwOnFail) { o?.onFail?.(); return [] }
+    return id === rampId && before > loggedOn ? [loggedSet] : []
+  }) as unknown as CardWeightsReads['lastSessionSets'],
+  recommendation: (async (_p: string, name: string, _d: string, _h: number, ctx?: { onReadFail?: () => void }) => {
+    if (name !== rampLift.name) return null
+    if (opts.recFails) ctx?.onReadFail?.()
+    return opts.rec ? { weightKg: rampLift.suggested_load_kg ?? 60, lastWeightKg: rampLift.suggested_load_kg ?? 60, didProgress: false, note: 'held', lastDate: opts.recFails ? daysBefore(blockStartDate, 3) : loggedOn } : null
+  }) as unknown as CardWeightsReads['recommendation'],
+})
+const recFailed = await blockCard(historyReads({ recFails: true, rec: true }))
+check('item 1: the recommendation\'s own read FAILED (answered from the queue): the slot is not known, though the re-read answers', !(rampLift.name in recFailed.rampEased), recFailed.rampEased)
+const quietFailed = await blockCard(historyReads({ quietFails: true, rec: true }))
+check('item 1: any other unchecked read of the lift that failed: not known', !(rampLift.name in quietFailed.rampEased), quietFailed.rampEased)
+const noRec = await blockCard(historyReads({ rec: false }))
+check('item 1: a LOGGED lift whose last session gives no recommendation has its gap read from history (35 days away: eased)', noRec.rampEased[rampLift.name] === true, noRec.rampEased)
+const recOk = await blockCard(historyReads({ rec: true }))
+check('...and with every read answering, the card\'s own answer stands (the same 35 days: eased)', recOk.rampEased[rampLift.name] === true, recOk.rampEased)
+const withVariation = Object.keys(MAIN_LIFT_VARIATIONS).find(k => (MAIN_LIFT_VARIATIONS[k] ?? []).length > 0)!
+const varFails = (_id: string) => Promise.reject(new Error('timed out'))
+const checkedSlot = await mainSlotLastDate(varFails, withVariation, '2026-09-01', '2026-10-01', { checked: true }).then(() => 'answered', () => 'rejected')
+const uncheckedSlot = await mainSlotLastDate(varFails, withVariation, '2026-09-01', '2026-10-01')
+check('item 1: a close variation\'s failed read REJECTS on the checked road (not known), and counts as nothing on the old one', checkedSlot === 'rejected' && uncheckedSlot === '2026-09-01', [withVariation, checkedSlot, uncheckedSlot])
+const storeSrc = readFileSync('src/lib/set-log-store.ts', 'utf8').replace(/\/\/.*$/gm, '')
+const lastFn = storeSrc.slice(storeSrc.indexOf('export async function getLastSessionSets('), storeSrc.indexOf('const pendingSets = loadPending()', storeSrc.indexOf('export async function getLastSessionSets(')))
+check('source: the history read tells its caller when it answered from the queue alone (an error answer and a throw)', /if \(answered\.error\) opts\.onFail\?\.\(\)/.test(lastFn) && /if \(opts\.throwOnFail\) throw e\s*\n\s*opts\.onFail\?\.\(\)/.test(lastFn))
+const engSrc = readFileSync('src/lib/progression-engine.ts', 'utf8')
+check('source: the recommendation passes the failure on', /getLastSessionSets\(profileId, exerciseId, before, \{ onFail: ctx\.onReadFail \}\)/.test(engSrc))
+check('source: the offer reads the close variations through the throwing read too', /mainSlotLastDate\(\(id, before\) => getLastSessionSets\(profileId, id, before, \{ throwOnFail: true \}\), ex\.name, own\.d, today, \{ checked: true \}\)/.test(offerD))
+// ITEMS 2 AND 5: the settle never lowers a row another road set, and a matched row lowered again keeps 'matched'.
+const roads = (arm1: Partial<Exercise>) => m.map(w => (w.block_number ?? 1) < 2 ? w : { ...w, days: w.days.map((d, i) => i === 0 ? { ...d, exercises: [
+  { ...lift, name: 'Barbell Bench Press', suggested_load_kg: 80, suggested_load: '~80kg', load_hold: undefined, load_from_log: undefined, weight_set_by_user: undefined, block_hold_note: undefined, calibration_ramp: undefined },
+  { ...lift, name: 'Single-Arm Dumbbell Bench Press', sets: 3, reps: '8-10', intensity: 'RPE 7', suggested_load_kg: 40, suggested_load: '~40kg', load_hold: undefined, load_from_log: undefined, weight_set_by_user: undefined, block_hold_note: undefined, calibration_ramp: undefined },
+] } : i === 1 ? { ...d, exercises: [
+  { ...lift, name: 'Single-Arm Dumbbell Bench Press', sets: 3, reps: '8-10', intensity: 'RPE 7', suggested_load_kg: 40, suggested_load: '~40kg', load_hold: undefined, load_from_log: undefined, weight_set_by_user: undefined, block_hold_note: undefined, calibration_ramp: undefined, ...arm1 },
+] } : d) })
+const day1Of = (meso: MesocycleWeek[]) => meso.filter(w => (w.block_number ?? 1) > 1 && !w.is_deload).map(w => w.days[1].exercises[0])
+for (const [label, mark] of [['what he lifted (load_from_log)', { load_from_log: true }], ['a block-review hold (writeBlockWeight\'s note)', { block_hold_note: 'Held steady', load_hold: 'stated_limit' as const }]] as const) {
+  const rows = day1Of(priceLaterBlocksFromMax(roads(mark), p, 'Barbell Bench Press', { maxKg: 60, ceilingKg: 60 }, 1, lifterContextOf(p)))
+  check(`item 2: the settle leaves ${label} at its number and its hold`, rows.length > 0 && rows.every(r => r.suggested_load_kg === 40 && r.load_hold === (mark as Partial<Exercise>).load_hold), rows.slice(0, 2).map(r => [r.suggested_load_kg, r.load_hold]))
+}
+const freeRows = day1Of(priceLaterBlocksFromMax(roads({}), p, 'Barbell Bench Press', { maxKg: 60, ceilingKg: 60 }, 1, lifterContextOf(p)))
+check('fixture: the same row with no other road on it IS lowered (so the two above bind)', freeRows.length > 0 && freeRows.every(r => (r.suggested_load_kg ?? 99) < 40), freeRows.slice(0, 2).map(r => r.suggested_load_kg))
+const matchedRows = day1Of(priceLaterBlocksFromMax(roads({ load_hold: 'matched' }), p, 'Barbell Bench Press', { maxKg: 60, ceilingKg: 60 }, 1, lifterContextOf(p)))
+check('item 5: a "matched" row the settle lowers again keeps "matched"', matchedRows.length > 0 && matchedRows.every(r => (r.suggested_load_kg ?? 99) < 40 && r.load_hold === 'matched'), matchedRows.slice(0, 2).map(r => [r.suggested_load_kg, r.load_hold]))
+// ITEM 3: TodayPanel's kept answer is matched on session, date and break, and a failed recompute clears it.
+check('item 3: the kept answer is used only for its own session, date and break', /cardRamp\.layoff === layoff && cardRamp\.workout === workout && cardRamp\.today === today/.test(panelE))
+check('item 3: a recompute that fails clears it (never stale indefinitely)', /\.catch\(\(\) => \{ if \(!cancelled\) setCardRamp\(null\) \}\)/.test(panelE))
+// ITEM 4: an ease-off read is applied only to the profile it was read for.
+const refresh = appA.slice(appA.indexOf('const refreshAdaptations = () => {'), appA.indexOf('const refreshAdaptations = () => {') + 600)
+check('item 4: refreshAdaptations applies its answer only while the same profile is on screen', /shownProfileId\.current !== forId\) return/.test(refresh) && /shownProfileId\.current = storedProfile\?\.id \?\? null/.test(appA))
+check('item 4: the restore applies its ease-offs only to the profile it restored', /if \(shownProfileId\.current === restoredProfile\.id\) \{\s*setActiveAdaptations\(context\.adaptations\)\s*setAdaptationsKnown\(context\.adaptationsRead\)/.test(appA))
 
 console.log(`\n${ran - failures}/${ran} checks passed`)
 if (failures > 0) process.exit(1)

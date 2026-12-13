@@ -1179,8 +1179,12 @@ export function TodayPanel({
   // day in peek and the week view (ramp-today.ts rampTodayOf).
   // AN ANSWER COUNTS ONLY FOR THE BREAK IT WAS WORKED OUT ON (the lead's third review, E): the render after the break
   // read lands never uses an answer from the old one, and a recompute keeps the last landed answer until the new one lands.
-  const [cardRamp, setCardRamp] = useState<{ layoff: LayoffStatus; eased: Record<string, boolean> } | null>(null)
-  const rampToday = useMemo(() => rampTodayOf(cardRamp && cardRamp.layoff === layoff ? cardRamp.eased : null, layoffKnown, profile, adaptationsKnown), [cardRamp, layoff, layoffKnown, profile, adaptationsKnown])
+  // THE ANSWER COUNTS ONLY FOR THE SESSION, DATE AND BREAK IT WAS WORKED OUT FOR (the lead's review of 158d55b, item 3;
+  // useTodaysCardRows keeps its weights the same way): another day's or another break's answer is not known.
+  const [cardRamp, setCardRamp] = useState<{ workout: WorkoutDay | null | undefined; today: string; layoff: LayoffStatus; eased: Record<string, boolean> } | null>(null)
+  const rampToday = useMemo(() => rampTodayOf(
+    cardRamp && cardRamp.layoff === layoff && cardRamp.workout === workout && cardRamp.today === today ? cardRamp.eased : null,
+    layoffKnown, profile, adaptationsKnown), [cardRamp, layoff, workout, today, layoffKnown, profile, adaptationsKnown])
   // THE BUILD-UP EACH ROW DRAWS (L3): what a grid reports (a typed set 1 re-works it), else the row as the card shows it
   // (a ramp stood down, a rung rounded away). The warm-up chip's minutes are counted from these.
   const [reportedBuildUp, setReportedBuildUp] = useState<Record<string, number>>({})
@@ -1223,17 +1227,18 @@ export function TodayPanel({
     // TODAY'S CARD WEIGHTS: one library function (todays-card-weights.ts), so the coach's card reads the same number
     // the row shows (Builder E's ask, 28 Nov 2026). Here only the state it fills.
     let cancelled = false
-    // THE LAST LANDED ANSWER STANDS UNTIL THE NEW ONE LANDS (E): a recompute mid-session (a set logged, a week re-read)
-    // no longer flips the card to stood down and back. When the break read itself changes, its effect above clears it.
+    // THE LAST LANDED ANSWER STANDS UNTIL THE NEW ONE LANDS (E): a recompute mid-session (a week re-read) no longer flips
+    // the card to stood down and back. It is used only while its session, date and break are today's (cardRamp above),
+    // and a recompute that fails clears it, so a stale answer never sits on the card (item 3).
     void todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff })
       .then(w => {
         if (cancelled) return
         setProgressedAddedLoads(w.added)
         setProgressedLoads(w.loads)
         setProgressionNotes(w.notes)
-        setCardRamp({ layoff, eased: w.rampEased })
+        setCardRamp({ workout, today, layoff, eased: w.rampEased })
       })
-      .catch(() => {})
+      .catch(() => { if (!cancelled) setCardRamp(null) })
     return () => { cancelled = true }
   }, [profileId, liveWeek, workout, today, layoff, liveWeekPlan, mesocycle, planCreatedAt, currentMesoWeekObj])
 

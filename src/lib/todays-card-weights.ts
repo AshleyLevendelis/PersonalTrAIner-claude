@@ -34,10 +34,15 @@ import { MAIN_LIFT_VARIATIONS } from './main-lift-variation'
  *  one it was before this rule). */
 export async function mainSlotLastDate(
   lastSessionSets: (exerciseId: string, before: string) => Promise<ExerciseSetLog[]>, name: string, own: string | null | undefined, today: string,
+  /** checked: a failed variation read REJECTS instead of counting as nothing logged (a ramp's gap, item 1). */
+  opts: { checked?: boolean } = {},
 ): Promise<string | null> {
   const variations = MAIN_LIFT_VARIATIONS[name] ?? []
   if (variations.length === 0) return own ?? null
-  const dates = await Promise.all(variations.map(v => lastSessionSets(getExerciseId(v), today).then(r => r[0]?.date ?? null).catch(() => null)))
+  const dates = await Promise.all(variations.map(v => {
+    const date = lastSessionSets(getExerciseId(v), today).then(r => r[0]?.date ?? null)
+    return opts.checked ? date : date.catch(() => null)
+  }))
   return slotLastDate(own, dates)
 }
 
@@ -109,13 +114,26 @@ export interface CardWeightsReads {
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const REAL_READS: CardWeightsReads = { lastSessionSets: getLastSessionSets, recommendation: getDoubleProgressionRecommendation }
 
-export async function todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, layoff }: CardWeightsInput, reads: CardWeightsReads = REAL_READS): Promise<CardWeights> {
+export async function todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, layoff }: CardWeightsInput, given: CardWeightsReads = REAL_READS): Promise<CardWeights> {
+  // EVERY HISTORY READ REPORTS A FAILURE (the lead's review of 158d55b, item 1): the reads below answer from the offline
+  // queue alone when the server read fails, which looks exactly like "nothing logged since". A lift any of whose reads
+  // failed (its own id, by name or by row) is noted here, and a ramp slot so noted is not known (stands down).
+  const failedIds = new Set<string>()
+  const reads: CardWeightsReads = {
+    lastSessionSets: (uid, id, before, o = {}) =>
+      given.lastSessionSets(uid, id, before, { ...o, onFail: () => { failedIds.add(id); o.onFail?.() } })
+        .catch(e => { failedIds.add(id); throw e }),
+    recommendation: (uid, name, date, high, ctx = {}) =>
+      given.recommendation(uid, name, date, high, { ...ctx, onReadFail: () => { failedIds.add(getExerciseId(name)); ctx.onReadFail?.() } }),
+  }
   // WEEK 1 IS READ ONLY WHEN IT IS NOT A TESTING WEEK (4 Dec 2026, F8): a plan that skipped the testing week (he gave
   // his lifts) prices week 1's other lifts from the table, and their first session must open as a search too.
   if (!profileId || !workout || workout.exercises.length === 0) return NONE
   // THE WHOLE BREAK, for every ramp slot (item 1): a lift's own gap below can only add to it.
   const rampEased: Record<string, boolean> = {}
   for (const ex of workout.exercises) if (ex.calibration_ramp) rampEased[ex.name] = easesWeights(layoff)
+  // A ramp slot whose gap the card's own weight road read (a recommendation, or a related price eased for time away).
+  const gapFromCard = new Set<string>()
   if (liveWeek <= 1 && (!currentWeek || currentWeek.isCalibrationWeek)) return { ...NONE, rampEased }
   // THE FIRST SESSION AFTER A DELOAD STARTS FROM WHAT HE LIFTED (the lead, 4 Dec 2026, the simulator's F2: 1,086 of
   // 3,000). A deload logs its own (fewer) sets, today's block prescribes more, so the "a whole session" rule found no
@@ -292,7 +310,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         nextLoads[name] = r.kg
         // A stale-eased related price is a lift coming back: it carries the flag that holds today's nudge (S4).
         nextNotes[name] = { note: r.note, didProgress: false, related: r.fromName, staleEased: r.staleEased }
-        if (name in rampEased && r.staleEased) rampEased[name] = true
+        if (name in rampEased && r.staleEased) { rampEased[name] = true; gapFromCard.add(name) }
         continue
       }
       // Kept in separate maps on purpose: one is the weight of the bar,
@@ -322,7 +340,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       // (liftedHoldAnchorKg below is this same reading for a lift priced OFF the card: a swap, ban, rebuild or addition.)
       // A PLANNED ROTATION TO ITS CLOSE VARIATION IS NOT A BREAK (F1): the gap is the main slot's, not the lift's own.
       const lay = liftLayoff(layoff, await mainSlotLastDate((id, before) => reads.lastSessionSets(profileId, id, before), name, load.lastDate, today), today)
-      if (name in rampEased) rampEased[name] = easesWeights(lay)
+      if (name in rampEased) { rampEased[name] = easesWeights(lay); gapFromCard.add(name) }
       if (lay.band !== 'none' && !currentWeek?.is_deload) {
         const say = (from: number, to: number) => lay.perLift ? staleLiftNote(lay.daysAway, from, to, false) : layoffLiftNote(lay, from, to, false)
         // A BREAK STRAIGHT AFTER A DELOAD EASES FROM WHAT WAS LIFTED BEFORE IT (CSCS, the same review): the deload's
@@ -352,13 +370,21 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     // A FIRST EXPOSURE OR A RELATED LIFT'S PRICE HAS NO "LAST TIME" (the lead's review H2): it is held at the plan's own
     // printed number, which from 28 weeks never rises either.
     if (lateInPregnancy(profile, today)) holdForLatePregnancy(results, workout.exercises, nextLoads, nextNotes, holdAnchors)
-  // A PER-LIFT READ THAT FAILED OR TIMED OUT IS NOT KNOWN (the lead's third review of bc08e61, B): the reads above answer
-  // [] on a failure (planLast, the related price's own read), which looked exactly like "no own gap". Each ramp slot's own
-  // history is asked once more, told to throw; a failure takes the slot out, so it stands down. The offer reads the same way.
+  // A PER-LIFT READ THAT FAILED OR TIMED OUT IS NOT KNOWN (the lead's third review of bc08e61, B; his review of 158d55b,
+  // item 1): every read above reports a failure (failedIds), and a ramp slot any of whose reads failed stands down, even
+  // when the read below answers. A slot the card's weight road did not read (logged, but no recommendation: a session
+  // short of its sets, only warmed up) has its gap read from history as the offer reads it, with reads that throw.
   await Promise.all(Object.keys(rampEased).map(async name => {
     const ex = workout.exercises.find(e => e.name === name)
-    const read = await reads.lastSessionSets(profileId, ex?.id ?? getExerciseId(name), today, { throwOnFail: true }).then(() => true, () => false)
-    if (!read) delete rampEased[name]
+    const ids = [...new Set([ex?.id ?? getExerciseId(name), getExerciseId(name)])]
+    const ownId = ids[0]
+    const checked = (id: string, before: string) => given.lastSessionSets(profileId, id, before, { throwOnFail: true })
+    const gap = await checked(ownId, today)
+      .then(r => mainSlotLastDate(checked, name, r[0]?.date ?? null, today, { checked: true }))
+      .then(slot => ({ slot }), () => null)
+    const variationIds = (MAIN_LIFT_VARIATIONS[name] ?? []).map(v => getExerciseId(v))
+    if (gap == null || [...ids, ...variationIds].some(id => failedIds.has(id))) { delete rampEased[name]; return }
+    if (!gapFromCard.has(name)) rampEased[name] = rampEased[name] || easesWeights(liftLayoff(layoff, gap.slot, today))
   }))
   return { loads: nextLoads, added: nextAdded, notes: nextNotes, rampEased }
 }

@@ -836,14 +836,20 @@ function App() {
   // so "no ease-off" and "not known" looked the same to the calibration ramp. Only the ramp's readers ask this; every
   // other reader of poolProfile behaves as before.
   const [adaptationsKnown, setAdaptationsKnown] = useState(false)
+  // WHOSE PROFILE IS ON SCREEN NOW (the lead's review of 158d55b, item 4): an ease-off read that lands after a reset, or
+  // after another person's profile took over, is that person's answer, never this one's. Set on every render.
+  const shownProfileId = useRef<string | null>(null)
+  shownProfileId.current = storedProfile?.id ?? null
   const [endingAdaptationId, setEndingAdaptationId] = useState<string | null>(null)
   const refreshAdaptations = () => {
     if (!profile?.id) return
-    getActiveAdaptationsChecked(profile.id).then(r => {
+    const forId = profile.id
+    getActiveAdaptationsChecked(forId).then(r => {
+      if (shownProfileId.current !== forId) return
       if (r.failed) { setAdaptationsKnown(false); return }
       setActiveAdaptations(r.rows)
       setAdaptationsKnown(true)
-    }).catch(err => { console.error(err); setAdaptationsKnown(false) })
+    }).catch(err => { console.error(err); if (shownProfileId.current === forId) setAdaptationsKnown(false) })
   }
   /**
    * THE PROFILE A POOL OF EXERCISES IS BUILT FROM: the saved one, plus what is
@@ -1652,8 +1658,11 @@ function App() {
           } catch (err) {
             console.error(err)
           }
-          setActiveAdaptations(context.adaptations)
-          setAdaptationsKnown(context.adaptationsRead)
+          // Only for the profile it was read for (item 4): a reset or another sign-in since then keeps its own answer.
+          if (shownProfileId.current === restoredProfile.id) {
+            setActiveAdaptations(context.adaptations)
+            setAdaptationsKnown(context.adaptationsRead)
+          }
           return context
         })
       : null

@@ -553,7 +553,10 @@ export function priceLaterBlocksFromMax(
     const touched = days.some((d, di) => d !== w.days[di])
     const clamped: WorkoutDay[] = JSON.parse(JSON.stringify(days))
     if (touched) settleWeekLoads(clamped)
-    const loweredHold = (e: Exercise, c: Exercise): Exercise['load_hold'] => (c.load_hold && c.load_hold !== e.load_hold ? c.load_hold : 'coherence')
+    // A 'matched' row the settle lowers again is still matched (the lead's review of 158d55b, item 5): its number still
+    // comes from the one-weight rule, so it keeps that word; only a hold the settle did not write becomes 'coherence'.
+    const loweredHold = (e: Exercise, c: Exercise): Exercise['load_hold'] =>
+      (c.load_hold && (c.load_hold !== e.load_hold || c.load_hold === 'matched') ? c.load_hold : 'coherence')
     const settled = !touched ? days : days.map((d, di) => {
       let dayMoved = d !== w.days[di]
       const exercises = d.exercises.map((e, ei) => {
@@ -565,6 +568,10 @@ export function priceLaterBlocksFromMax(
             load_hold: c.suggested_load_kg != null && e.suggested_load_kg != null && c.suggested_load_kg < e.suggested_load_kg ? loweredHold(e, c) : c.load_hold }
         }
         if (e.suggested_load_kg == null || c.suggested_load_kg == null || !(c.suggested_load_kg < e.suggested_load_kg)) return e
+        // A ROW ANOTHER ROAD SET IS LEFT AS IT IS (the lead's review of 158d55b, item 2), as the coherence clamp leaves his
+        // own weight: what he lifted (load_from_log: an anchor, the block offer, lowerBlockFromKg), a block-review hold
+        // (writeBlockWeight's note). The one-weight pass would otherwise lower it to match, and relabel its hold.
+        if (otherRoad(e)) return e
         dayMoved = true
         return { ...e, suggested_load: c.suggested_load, suggested_load_kg: c.suggested_load_kg, per_set_load: c.per_set_load, load_hold: loweredHold(e, c) }
       })
