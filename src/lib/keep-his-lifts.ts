@@ -201,10 +201,20 @@ export async function keepHisLifts(
   // read as his own was matched to a fresh slot of its movement, his real lift then counted as "already on the day", and
   // the stand-in stayed for good (an ease-off that ended without its put-back kept a step-up for his lunge through
   // Update my plan). Same days, same per-week profile (a running ease-off still rules its lifts out), same function.
+  // His lift is matched to a fresh slot by the movement and tier of the slot it stood in, so it lands where the stand-in
+  // would have (the stand-in was picked from that slot's own group).
   const plan: MesocycleWeek[] = []
   for (const w of saved) {
-    plan.push(w.week_number < opts.liveWeek ? w
-      : (await bringBackStandIns(w, dayName => regenerated(w.week_number, dayName), opts.profileFor(w.week_number), saved, opts, planCalibrates)).week)
+    if (w.week_number < opts.liveWeek) { plan.push(w); continue }
+    const back = (await bringBackStandIns(w, dayName => regenerated(w.week_number, dayName), opts.profileFor(w.week_number), saved, opts, planCalibrates)).week
+    plan.push(back === w ? w : { ...back, days: back.days.map(d => {
+      const was = w.days.find(x => x.day === d.day)
+      if (!was || was === d) return d
+      return { ...d, exercises: d.exercises.map((e, i) => {
+        const s = was.exercises[i]
+        return s?.stands_in_for && lower(e.name) === lower(s.stands_in_for.name) ? { ...e, movement_pattern: s.movement_pattern, tier: s.tier } : e
+      }) }
+    }) })
   }
   // FROM 28 WEEKS PREGNANT THE WEIGHTS HOLD (late-pregnancy-hold.ts): weeks dated from the plan start, and the pass over
   // the finished weeks at the end, as every road that writes a replacement does.

@@ -243,10 +243,14 @@ async function main() {
     swaps.every(t => { const e = slotOf(kimEased, t, t.after!); return e?.stands_in_for?.name === t.before && e.stands_in_for.reason === 'injury' }), swaps)
   const regen = (w: number, d: string) => window.some(t => t.weekNumber === w && t.dayName === d)
   const kept = await silently(() => keepHisLifts(kimEased, kimFresh, regen, { liveWeek: 1, exclusions: [], planCreatedAt: KIM_CREATED, profileFor: () => kim, loadCarries: true }))
+  // A swap within the same movement hands his lift back in place. A swap for "the day's own kind of work" (a lunge
+  // off an upper day) leaves that slot to the fresh build's own choice for the day; either way no stand-in stays.
+  const samePattern = swaps.filter(t => slotOf(kimEased, t, t.after!)?.movement_pattern === slotOf(kimPlan, t, t.before)?.movement_pattern)
   const left = swaps.filter(t => slotOf(kept.weeks, t, t.after!))
-  const back = swaps.filter(t => slotOf(kept.weeks, t, t.before))
-  check('the ease-off over: the rebuild\'s keep pass hands back every lift it swapped, and keeps none of its stand-ins',
-    left.length === 0 && back.length === swaps.length, { left, back: back.length, of: swaps.length })
+  const back = samePattern.filter(t => slotOf(kept.weeks, t, t.before))
+  check('fixture: at least three of the swaps are within the same movement', samePattern.length >= 3, samePattern.length)
+  check('the ease-off over: the rebuild\'s keep pass hands back every same-movement lift it swapped, and keeps none of its stand-ins',
+    left.length === 0 && back.length === samePattern.length, { left, back: back.length, of: samePattern.length })
   // A road run while it is still on builds its fresh weeks against the profile with the knee flagged, as every road does.
   const kneeKim = { ...kim, injuries: [...(kim.injuries ?? []), 'knees'] } as UserProfile
   setRandomSource(seededRngFromKey('fresh')); const kneeFresh: MesocycleWeek[] = await silently(() => generateMesocycle(kneeKim)); resetRandomSource()
