@@ -189,14 +189,23 @@ export function profileForWeeks(profile: UserProfile, context: PlanEditContext, 
  * takes his lifts for THAT week.
  */
 export async function keepHisLifts(
-  plan: MesocycleWeek[],
+  saved: MesocycleWeek[],
   next: MesocycleWeek[],
   regenerated: (weekNumber: number, dayName: string) => boolean,
   opts: KeepOptions,
 ): Promise<{ weeks: MesocycleWeek[]; arrived: LiftNote[] }> {
   // A near-copy or machine version he chose is judged as itself (hardStopFor), so the table is loaded first.
   await ensureNearCopies()
-  const planCalibrates = calibrates(plan)
+  const planCalibrates = calibrates(saved)
+  // HIS LIFTS ARE READ WITH EVERY STAND-IN WHOSE REASON HAS ENDED ALREADY BACK (B6 second review, 2; K3): a stand-in
+  // read as his own was matched to a fresh slot of its movement, his real lift then counted as "already on the day", and
+  // the stand-in stayed for good (an ease-off that ended without its put-back kept a step-up for his lunge through
+  // Update my plan). Same days, same per-week profile (a running ease-off still rules its lifts out), same function.
+  const plan: MesocycleWeek[] = []
+  for (const w of saved) {
+    plan.push(w.week_number < opts.liveWeek ? w
+      : (await bringBackStandIns(w, dayName => regenerated(w.week_number, dayName), opts.profileFor(w.week_number), saved, opts, planCalibrates)).week)
+  }
   // FROM 28 WEEKS PREGNANT THE WEIGHTS HOLD (late-pregnancy-hold.ts): weeks dated from the plan start, and the pass over
   // the finished weeks at the end, as every road that writes a replacement does.
   const baseProfile = opts.profileFor(opts.liveWeek)

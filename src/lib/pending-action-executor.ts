@@ -1068,7 +1068,7 @@ export async function executeInjuryAdaptation(
   })
   const next = rebuilding
     ? await rebuildForInjury({ profile, injuryCode: payload.injuryCode, exclusions: payload.exclusions, mesocycle, targetDays, context })
-    : substitution!.mesocycle
+    : markEaseOffStandIns(substitution!.mesocycle, substitution!.touchedSlots, 'injury')
   const record: AdaptationRecord = {
     version: 2,
     days: targetDays,
@@ -1080,10 +1080,7 @@ export async function executeInjuryAdaptation(
     return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
   }
 
-  try {
-    await Promise.all(changedWeeks(mesocycle, result.mesocycle).map(w => saveMesocycleWeek(profile.id!, w)))
-  } catch (err) {
-    console.error('executeInjuryAdaptation: persisting failed', err)
+  if (!(await saveEaseOffWeeks(profile.id, mesocycle, result.mesocycle, 'executeInjuryAdaptation'))) {
     return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('The adaptation') }] } }
   }
 
@@ -1262,6 +1259,55 @@ export async function bringStandInsBack(
   return { mesocycle: r.mesocycle, back: r.back.length, failed: false }
 }
 
+/**
+ * AN EASE-OFF'S SWAP IS A STAND-IN (B6 second review, 2; the lead's ruling K3 applied to ease-offs): each lift it put in
+ * remembers whose place it took and why, so every road that rebuilds or keeps his lifts (Update my plan, a change of
+ * days, an ending) brings his lift back once the ease-off no longer rules it out, as it already does for a rebuild's
+ * stand-ins. Without it an ease-off whose ending could not be worked out left its swaps for good: a rebuild read the
+ * swapped-in lift as his. While the ease-off runs every road checks against the profile with it applied, so nothing
+ * comes back early. A slot already standing in keeps its first reason (his own lift is the one to come back).
+ */
+export function markEaseOffStandIns(mesocycle: MesocycleWeek[], touched: readonly { weekNumber: number; dayName: string; before: string; after: string | null }[], reason: 'injury' | 'kit'): MesocycleWeek[] {
+  const swaps = touched.filter(t => t.after)
+  if (swaps.length === 0) return mesocycle
+  return mesocycle.map(w => {
+    const here = swaps.filter(t => t.weekNumber === w.week_number)
+    if (here.length === 0) return w
+    return {
+      ...w,
+      days: w.days.map(d => {
+        const mine = here.filter(t => t.dayName === d.day)
+        if (mine.length === 0) return d
+        return { ...d, exercises: d.exercises.map(e => {
+          const t = mine.find(x => x.after === e.name)
+          return !t || e.stands_in_for ? e : { ...e, stands_in_for: { name: t.before, reason } }
+        }) }
+      }),
+    }
+  })
+}
+
+/**
+ * AN EASE-OFF'S WEEKS LAND TOGETHER OR NOT AT ALL (B6 second review, 1). A seven-day ease-off can reach two plan weeks;
+ * with each saved on its own, one could land and the other be refused, and the caller (rightly) makes no row for a
+ * failed save: the week that landed stayed eased with nothing to end it, its stand-ins permanent. So every week is
+ * tried, and when any is refused the ones that landed are saved back as they were. False: the ease-off did not start.
+ * If the put-back is refused too, the caller re-reads the stored plan (planAsSaved), so the screen shows what is there.
+ */
+export async function saveEaseOffWeeks(profileId: string, before: MesocycleWeek[], after: MesocycleWeek[], who: string): Promise<boolean> {
+  const weeks = changedWeeks(before, after)
+  const saved = await Promise.allSettled(weeks.map(w => saveMesocycleWeek(profileId, w)))
+  if (saved.every(r => r.status === 'fulfilled')) return true
+  console.error(`${who}: persisting failed`, saved.find(r => r.status === 'rejected'))
+  const landed = weeks.filter((_, i) => saved[i].status === 'fulfilled')
+  const putBack = await Promise.allSettled(landed.map(w => {
+    const was = before.find(b => b.week_number === w.week_number)
+    return was ? saveMesocycleWeek(profileId, was) : Promise.resolve()
+  }))
+  if (putBack.some(r => r.status === 'rejected')) console.error(`${who}: putting the weeks that landed back failed too`)
+  return false
+}
+
 /** Mirrors executeInjuryAdaptation exactly, for the equipment/travel adaptation. */
 export async function executeEquipmentAdaptation(
   profile: UserProfile,
@@ -1271,19 +1317,17 @@ export async function executeEquipmentAdaptation(
 ): Promise<PlanAdaptationResult> {
   const preImage = mesocycle
   const targetDays = windowDays(mesocycle, context, payload.durationDays, payload.startDate)
-  const result = await substituteForEquipment({
+  const substituted = await substituteForEquipment({
     mesocycle, profile, equipmentTier: payload.equipmentTier, targetDays, exclusions: payload.exclusions, context,
   })
+  const result = { ...substituted, mesocycle: markEaseOffStandIns(substituted.mesocycle, substituted.touchedSlots, 'kit') }
   const record: AdaptationRecord = { version: 2, days: targetDays, changes: result.changes }
 
   if (!profile.id) {
     return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
   }
 
-  try {
-    await Promise.all(changedWeeks(mesocycle, result.mesocycle).map(w => saveMesocycleWeek(profile.id!, w)))
-  } catch (err) {
-    console.error('executeEquipmentAdaptation: persisting failed', err)
+  if (!(await saveEaseOffWeeks(profile.id, mesocycle, result.mesocycle, 'executeEquipmentAdaptation'))) {
     return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('The adaptation') }] } }
   }
 

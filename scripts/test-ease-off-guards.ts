@@ -18,6 +18,11 @@ import { seededRngFromKey } from '../src/lib/seeded-random'
 import { setSupabaseClient } from '../src/lib/supabase'
 import { endAdaptationEarly, checkAndRevertExpiredAdaptations, recordEaseOffOrPutBack, type PlanAdaptationRow, type LivePlan } from '../src/lib/plan-adaptations-store'
 import { makeEaseOffReads } from '../src/lib/rebuild-guards'
+import { saveEaseOffWeeks, markEaseOffStandIns } from '../src/lib/pending-action-executor'
+import { substituteForInjury } from '../src/lib/plan-adaptations'
+import { keepHisLifts } from '../src/lib/keep-his-lifts'
+import { buildDayGuard, planDaysInWindow } from '../src/lib/plan-guard'
+import { NO_ACTIVE_ADAPTATIONS } from '../src/lib/effective-constraints'
 import type { MesocycleWeek, UserProfile } from '../src/lib/types'
 
 let failures = 0
@@ -35,6 +40,8 @@ async function silently<T>(fn: () => T | Promise<T>): Promise<T> { console.log =
 let rows: PlanAdaptationRow[] = []
 let saveFails = false
 let insertFails = false
+/** Week numbers whose save is refused (one week of an ease-off that reaches two). */
+const failWeeks = new Set<number>()
 const saved: { week: number; first: string | undefined }[] = []
 const builder = (table: string) => {
   const state: { op: string; patch: Record<string, unknown>; filters: Record<string, unknown> } = { op: 'select', patch: {}, filters: {} }
@@ -60,11 +67,10 @@ const builder = (table: string) => {
     insert: (v: Record<string, unknown>) => { state.op = 'insert'; state.patch = v; return b },
     single: () => Promise.resolve(result()),
     upsert: (v: Record<string, unknown>) => {
-      if (!saveFails && table === 'mesocycle_weeks') {
-        const w = v as { week_number: number; days: MesocycleWeek['days'] }
-        saved.push({ week: w.week_number, first: w.days.find(d => d.exercises.length > 0)?.exercises[0]?.name })
-      }
-      return Promise.resolve({ error: saveFails ? { message: 'refused' } : null })
+      const w = v as { week_number: number; days: MesocycleWeek['days'] }
+      const refused = saveFails || (table === 'mesocycle_weeks' && failWeeks.has(w.week_number))
+      if (!refused && table === 'mesocycle_weeks') saved.push({ week: w.week_number, first: w.days.find(d => d.exercises.length > 0)?.exercises[0]?.name })
+      return Promise.resolve({ error: refused ? { message: 'refused' } : null })
     },
     eq: (k: string, v: unknown) => { state.filters[k] = v; return b }, lt: () => b,
     maybeSingle: () => Promise.resolve(result()),
@@ -88,6 +94,7 @@ const row = (id: string, expiresInDays = 60): PlanAdaptationRow => ({
   affected_week_numbers: [2], pre_image: { version: 2, days: [], changes: [] }, pending_action_id: null,
   starts_at: new Date(Date.now() - 86400000).toISOString(), expires_at: new Date(Date.now() + expiresInDays * 86400000).toISOString(), ended_at: null,
 } as unknown as PlanAdaptationRow)
+const strip0 = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
 const statusOf = (id: string) => rows.find(r => r.id === id)?.status
 
 async function main() {
@@ -153,6 +160,30 @@ async function main() {
   await silently(() => checkAndRevertExpiredAdaptations(sam.id!, live()))
   check('fixture: a row that ends on a later load ends as usual', statusOf('y1') === 'expired', statusOf('y1'))
 
+  // A DROPPED CONNECTION NEVER COUNTS (B6 second review, 3): a part of the app not fetched, or a fetch that failed, on
+  // every load, keeps the row running and says nothing; it never ends without the put-back.
+  for (const [label, thrown] of [['a part of the app not fetched', 'Importing a module script failed.'], ['no connection', 'TypeError: Failed to fetch']] as const) {
+    const offline = { ...row(`z-${label}`, -1), pre_image: { version: 2, get changes(): never { throw new Error(thrown) }, days: [] } } as unknown as PlanAdaptationRow
+    rows = [offline]
+    const said: string[] = []
+    for (let i = 0; i < 4; i++) said.push(...(await silently(() => checkAndRevertExpiredAdaptations(sam.id!, live()))).messages)
+    check(`${label}, four loads running: the row still runs and nothing is said (never counted toward giving up)`, statusOf(offline.id) === 'active' && said.length === 0, [statusOf(offline.id), said])
+  }
+  // Two counted failures, then the row is ended elsewhere: its count goes, so the same id cannot inherit it.
+  const elsewhere = { ...row('w1', -1), pre_image: { version: 2, get changes(): never { throw new Error('broken') }, days: [] } } as unknown as PlanAdaptationRow
+  rows = [elsewhere]
+  await silently(() => checkAndRevertExpiredAdaptations(sam.id!, live()))
+  await silently(() => checkAndRevertExpiredAdaptations(sam.id!, live()))
+  rows = [{ ...row('w1', -1), status: 'expired' } as unknown as PlanAdaptationRow]
+  await silently(() => endAdaptationEarly(sam.id!, 'w1', live()))
+  // Were the count kept, one more failing load of the same id would be its third and end it.
+  rows = [elsewhere]
+  await silently(() => checkAndRevertExpiredAdaptations(sam.id!, live()))
+  const afterOne = statusOf('w1')
+  await silently(() => checkAndRevertExpiredAdaptations(sam.id!, live()))
+  await silently(() => checkAndRevertExpiredAdaptations(sam.id!, live()))
+  check('a row ended elsewhere after counted failures: its count is cleared (the next failure is the first, the third ends it)', afterOne === 'active' && statusOf('w1') === 'expired', [afterOne, statusOf('w1')])
+
   // Starting: the eased week is saved, then the row is refused. The week goes back as it was.
   const input = { profileId: sam.id!, kind: 'injury' as const, injuryCode: 'knees', durationDays: 7, affectedWeekNumbers: [2], record: record as never }
   rows = []; saved.length = 0; insertFails = true
@@ -170,6 +201,61 @@ async function main() {
   rows = []; saved.length = 0
   const ok = await silently(() => recordEaseOffOrPutBack(input, plan, eased))
   check('a row that saves: recorded, nothing written back', !!ok.row && rows.length === 1 && saved.length === 0, { ok, saved })
+
+  // A WEEK SAVE THAT HALF-LANDS (B6 second review, 1): an ease-off reaching weeks 2 and 3, week 3 refused. Week 2 landed,
+  // so it is saved back as it was; nothing is left eased with no row to end it.
+  const w3 = plan.find(w => w.week_number === 3)!
+  const d3 = w3.days.find(d => d.exercises.length > 0)!
+  const easedTwo = eased.map(w => w.week_number !== 3 ? w : { ...w, days: w.days.map(d => d.day !== d3.day ? d : { ...d, exercises: d.exercises.map((e, i) => (i === 0 ? { ...e, name: STAND_IN } : e)) }) })
+  saved.length = 0; failWeeks.add(3)
+  const half = await silently(() => saveEaseOffWeeks(sam.id!, plan, easedTwo, 'test'))
+  failWeeks.clear()
+  const lastOf = (n: number) => [...saved].reverse().find(x => x.week === n)
+  check('fixture: week 2 really landed eased first (so the put-back binds)', saved.some(x => x.week === 2 && x.first === STAND_IN), saved)
+  check('one week of two refused: the save fails, and the week that landed is saved back as it was (never left eased)',
+    half === false && lastOf(2)?.first === d2.exercises[0].name && lastOf(3) === undefined, { half, saved })
+  saved.length = 0
+  const whole = await silently(() => saveEaseOffWeeks(sam.id!, plan, easedTwo, 'test'))
+  check('both weeks land: the save holds, nothing written back', whole === true && saved.length === 2 && saved.every(x => x.first === STAND_IN), saved)
+
+  console.log('\nf. An ease-off\'s swaps are stand-ins, so a rebuild puts his lifts back once it is over (B6 second review, 2)')
+  // The case measured: a knee ease-off over a week whose Thursday holds five knee lifts. The ending could not be worked
+  // out, so the give-up line sends him to Update my plan, whose keep pass (keepHisLifts) must hand back HIS lifts.
+  const kim = {
+    id: undefined, age: 34, gender: 'male', height_cm: 180, weight_kg: 82, activity_level: 'moderate', fitness_goal: 'fat_loss',
+    equipment_access: 'minimalist', injuries: ['shoulders'], training_style: 'bodybuilding', training_experience: 'intermediate',
+    session_duration_preference: '30-45', workout_split_preference: 'ai_recommendation', max_dumbbell_kg: 24,
+    training_days: DAYS.map(d => ({ day: d, available: ['Monday', 'Tuesday', 'Thursday', 'Saturday'].includes(d) })),
+    weekly_schedule: {}, dietary_preferences: [], concurrent_activities: [], recovery_capacity: 'moderate', conditioning_preference: 'tolerate',
+  } as unknown as UserProfile
+  setRandomSource(seededRngFromKey('sam:3')); const kimPlan: MesocycleWeek[] = await silently(() => generateMesocycle(kim)); resetRandomSource()
+  setRandomSource(seededRngFromKey('fresh')); const kimFresh: MesocycleWeek[] = await silently(() => generateMesocycle(kim)); resetRandomSource()
+  const KIM_CREATED = new Date(2026, 9, 5).toISOString()
+  const cal = { planCreatedAt: KIM_CREATED, today: '2026-10-08', moves: [] }
+  const kimContext = { isProtected: buildDayGuard(kimPlan, { ...cal, loggedDates: [], closedDates: [] }), constraints: NO_ACTIVE_ADAPTATIONS, calendar: cal, constrainedUntil: null } as never
+  const window = planDaysInWindow(kimPlan, cal, 7)
+  const sub = await silently(() => substituteForInjury({ mesocycle: kimPlan, profile: kim, injuryCode: 'knees', targetDays: window, exclusions: [], context: kimContext }))
+  const swaps = sub.touchedSlots.filter(t => t.after)
+  const kimEased = markEaseOffStandIns(sub.mesocycle, sub.touchedSlots, 'injury')
+  const slotOf = (m: MesocycleWeek[], t: { weekNumber: number; dayName: string }, name: string) => m.find(w => w.week_number === t.weekNumber)?.days.find(d => d.day === t.dayName)?.exercises.find(e => e.name === name)
+  check('fixture: the ease-off swaps at least three lifts', swaps.length >= 3, swaps.length)
+  check('every lift the ease-off swapped in names the lift it stands in for, and why',
+    swaps.every(t => { const e = slotOf(kimEased, t, t.after!); return e?.stands_in_for?.name === t.before && e.stands_in_for.reason === 'injury' }), swaps)
+  const regen = (w: number, d: string) => window.some(t => t.weekNumber === w && t.dayName === d)
+  const kept = await silently(() => keepHisLifts(kimEased, kimFresh, regen, { liveWeek: 1, exclusions: [], planCreatedAt: KIM_CREATED, profileFor: () => kim, loadCarries: true }))
+  const left = swaps.filter(t => slotOf(kept.weeks, t, t.after!))
+  const back = swaps.filter(t => slotOf(kept.weeks, t, t.before))
+  check('the ease-off over: the rebuild\'s keep pass hands back every lift it swapped, and keeps none of its stand-ins',
+    left.length === 0 && back.length === swaps.length, { left, back: back.length, of: swaps.length })
+  // A road run while it is still on builds its fresh weeks against the profile with the knee flagged, as every road does.
+  const kneeKim = { ...kim, injuries: [...(kim.injuries ?? []), 'knees'] } as UserProfile
+  setRandomSource(seededRngFromKey('fresh')); const kneeFresh: MesocycleWeek[] = await silently(() => generateMesocycle(kneeKim)); resetRandomSource()
+  const stillEased = await silently(() => keepHisLifts(kimEased, kneeFresh, regen, { liveWeek: 1, exclusions: [], planCreatedAt: KIM_CREATED, profileFor: w => (window.some(t => t.weekNumber === w) ? kneeKim : kim), loadCarries: true }))
+  check('while it still runs (the profile with the knee flagged), none of his knee lifts comes back early',
+    swaps.every(t => !slotOf(stillEased.weeks, t, t.before)), swaps.filter(t => slotOf(stillEased.weeks, t, t.before)))
+  const execSrc = strip0(readFileSync(new URL('../src/lib/pending-action-executor.ts', import.meta.url), 'utf8'))
+  check('both ease-off executors mark their swaps (injury and kit)',
+    /markEaseOffStandIns\(substitution!\.mesocycle, substitution!\.touchedSlots, 'injury'\)/.test(execSrc) && /markEaseOffStandIns\(substituted\.mesocycle, substituted\.touchedSlots, 'kit'\)/.test(execSrc))
 
   console.log('\nd. A new ease-off is on the list the moment it is saved')
   let onScreen: string | null = 'p-A'
@@ -264,6 +350,14 @@ async function main() {
   check('d. the person on screen changes at once at both resets (a new plan, New Plan), before a late save can land',
     /shownProfileId\.current = enrichedProfile\.id \?\? null\s*setProfile\(enrichedProfile\)/.test(appSrc)
     && /shownProfileId\.current = null\s*setProfile\(null\)/.test(appSrc))
+  // Both targets notices (the restore's and the ordinary one): each says its line only for the person still on screen.
+  // (The weigh-in handler's own line is a pre-existing gap in a handler with other unguarded writes: BACKLOG.)
+  const notices = [...appSrc.matchAll(/snapshotTargetsIfChanged\(/g)].map(m => {
+    const tail = appSrc.slice(m.index!, m.index! + 900)
+    return /if \(([^)]*)\)\s*\{\s*setAdaptationMessages\(prev => \[\.\.\.prev, \{ text: moved \}\]\)/.exec(tail)?.[1]
+  }).filter((c): c is string => !!c)
+  check('c. every "your targets moved" line is said only for the profile still on screen (B6 second review, 8)',
+    notices.length === 2 && notices.every(c => /shownProfileId\.current === \w+(\.id)?\b/.test(c) && !/\|\|/.test(c)), notices)
   const tab = strip(readFileSync(new URL('../src/components/exercise/ExerciseTab.tsx', import.meta.url), 'utf8'))
   const chat = strip(readFileSync(new URL('../src/components/ChatAssistant.tsx', import.meta.url), 'utf8'))
   check('d. both places that save one hand the saved row on (the exercise row and the coach card)',
@@ -273,6 +367,12 @@ async function main() {
   // puts the weeks back; the coach records it BEFORE the plan reaches the screen.
   const rowSrc = strip(readFileSync(new URL('../src/lib/screen-adaptations.ts', import.meta.url), 'utf8'))
   const rowStarts = [...rowSrc.matchAll(/recordEaseOffOrPutBack\(/g)].map(m => m.index!)
+  // The receipt read first is only safe because a failed receipt leaves no week eased: both executors save through the
+  // all-or-nothing week save (B6 second review, 1), never a bare Promise.all of week saves.
+  const exec = strip(readFileSync(new URL('../src/lib/pending-action-executor.ts', import.meta.url), 'utf8'))
+  const execBody = (name: string) => { const at = exec.indexOf(`export async function ${name}(`); return exec.slice(at, exec.indexOf('\nexport ', at + 10)) }
+  check('e. both ease-off executors save their weeks all or nothing (a refused week puts back the ones that landed)',
+    ['executeInjuryAdaptation', 'executeEquipmentAdaptation'].every(n => { const b = execBody(n); return /saveEaseOffWeeks\(profile\.id/.test(b) && !/saveMesocycleWeek\(/.test(b) }))
   check('e. the exercise row: each start reads the week save\'s receipt first, then records through the put-back road',
     rowStarts.length === 2 && !/createPlanAdaptation\(/.test(rowSrc)
     && rowStarts.every(i => { const before = rowSrc.slice(Math.max(0, i - 700), i); return /if \(result\.receipt\.failed\.length > 0\) return \{ message: DID_NOT_SAVE/.test(before) })

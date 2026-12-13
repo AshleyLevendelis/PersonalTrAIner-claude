@@ -16,7 +16,9 @@ import { supabase } from './supabase'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { planDayDate } from './plan-guard'
 import { constraintProfile, effectiveConstraints } from './effective-constraints'
-import { saveMesocycleWeek } from './mesocycle-persistence'
+import { saveMesocycleWeek, isNetworkFailure } from './mesocycle-persistence'
+import { isConnectionFailure } from './connection-error'
+import { isChunkLoadError } from './chunk-reload'
 import type { MesocycleWeek, UserProfile } from './types'
 import { revertAdaptationChanges, adaptationConflictTest, type AdaptationRecord } from './plan-adaptations'
 import type { DayGuard } from './plan-guard'
@@ -335,6 +337,9 @@ export async function checkAndRevertExpiredAdaptations(profileId: string, live: 
       // would keep the ease-off running for ever, its stand-ins in the plan and End unable to reach it. After
       // EASE_OFF_END_ATTEMPTS failed loads the row ends without the automatic put-back, and one line says so and names
       // the rebuild that puts the plan back (a rebuild drops a stand-in whose reason has ended).
+      // A DROPPED CONNECTION IS NOT A BROKEN ENDING (B6 second review, 3): a part of the app that could not be fetched,
+      // or a read that never reached the server, is retried on the next load and never counts toward giving up.
+      if (passingFailure(err)) { console.error('Working out an ease-off ending failed on the connection; the next load retries:', err); continue }
       const attempts = noteEndingFailure(row.id)
       console.error(`Working out an ease-off ending failed (attempt ${attempts} of ${EASE_OFF_END_ATTEMPTS}):`, err)
       if (attempts < EASE_OFF_END_ATTEMPTS) continue
@@ -344,12 +349,14 @@ export async function checkAndRevertExpiredAdaptations(profileId: string, live: 
         .eq('id', row.id)
         .eq('status', 'active')
         .select('id')
-      if (!claimed || claimed.length === 0) continue
+      // Ended elsewhere (another phone, End now): its count goes too.
+      if (!claimed || claimed.length === 0) { forgetEndingFailures(row.id); continue }
       forgetEndingFailures(row.id)
       messages.push(describeUnrestoredEnding(row))
       continue
     }
-    if (!restored) continue // another caller already won this row's revert
+    // Ended by another caller (or the read refused): a row no longer running keeps no count; a running one keeps its own.
+    if (!restored) { if (!live.readFailed) forgetEndingFailures(row.id); continue }
     forgetEndingFailures(row.id)
     current = restored
     messages.push(describeReversion(row))
@@ -364,11 +371,17 @@ export async function checkAndRevertExpiredAdaptations(profileId: string, live: 
  */
 export async function endAdaptationEarly(profileId: string, adaptationId: string, live: LivePlan): Promise<RevertResult> {
   const { data } = await supabase.from('plan_adaptations').select('*').eq('id', adaptationId).eq('profile_id', profileId).maybeSingle()
-  if (!data || data.status !== 'active') return { mesocycle: null, messages: [] }
+  if (!data || data.status !== 'active') { if (data) forgetEndingFailures(adaptationId); return { mesocycle: null, messages: [] } }
   const row = data as PlanAdaptationRow
   const restored = await revertAdaptation(profileId, row, 'ended_early', live)
   if (!restored) return { mesocycle: null, messages: [] }
+  forgetEndingFailures(row.id)
   return { mesocycle: restored, messages: [describeReversion(row)] }
+}
+
+/** A failure that says nothing about the ease-off itself: no connection, or a part of the app not fetched. */
+function passingFailure(err: unknown): boolean {
+  return isChunkLoadError(err) || isConnectionFailure(err) || isNetworkFailure(err)
 }
 
 /** How many loads an expired ease-off's ending may fail before it ends without the automatic put-back (B6 review, 1c). */

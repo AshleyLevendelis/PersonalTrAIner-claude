@@ -1197,7 +1197,9 @@ function App() {
       const profileId = profile.id
       if (!anchorUnknownRef.current) snapshotTargetsIfChanged(profileId, profile, targets, targetWeightAnchorKg).then(result => {
         const moved = result.previous && targets ? targetsMoved(result.previous, targets, cause) : null
-        if (result.changedFromPrior && moved) {
+        // Only onto the person still on screen (B6 second review, 8): a snapshot that lands after a sign-in switch or
+        // New Plan says nothing to the next person, as the restore's twin of this line already holds.
+        if (result.changedFromPrior && moved && shownProfileId.current === profileId) {
           setAdaptationMessages(prev => [...prev, { text: moved }])
         }
       })
