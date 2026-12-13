@@ -1113,7 +1113,9 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 12 Dec 2026 by B5g (the calibration ramp: calibration-ramp.ts, the later-block pricing, the card's stand-down): MEASURED 4204, so 4207.
   // RAISED 12 Dec 2026 by B5h (as the app chunk above): MEASURED 4211, so 4214.
   // RAISED 12 Dec 2026 by B5i (the same): MEASURED 4214, so 4218.
-  const TOTAL_BUDGET_KB = 4218
+  // RAISED 13 Dec 2026 by B6's review fixes (the ease-off put-back road, the bounded expiry sweep): base 3dfcb21 MEASURED
+  // 4217, this change 4219, so 4222.
+  const TOTAL_BUDGET_KB = 4222
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

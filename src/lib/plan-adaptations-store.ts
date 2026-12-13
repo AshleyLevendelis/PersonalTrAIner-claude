@@ -88,6 +88,8 @@ export async function createPlanAdaptation(input: CreatePlanAdaptationInput): Pr
     .select()
     .single()
   if (error) throw error
+  // No row back is no row saved: the caller puts the eased weeks back (B6 review, 1b), never a start with nothing to end.
+  if (!data) throw new Error('The ease-off was not saved')
   return data as PlanAdaptationRow
 }
 
@@ -338,7 +340,7 @@ export async function checkAndRevertExpiredAdaptations(profileId: string, live: 
       if (attempts < EASE_OFF_END_ATTEMPTS) continue
       const { data: claimed } = await supabase
         .from('plan_adaptations')
-        .update({ status: 'expired', ended_at: new Date().toISOString() })
+        .update({ status: 'expired', ended_at: getAppNow(profileId).toISOString() })
         .eq('id', row.id)
         .eq('status', 'active')
         .select('id')

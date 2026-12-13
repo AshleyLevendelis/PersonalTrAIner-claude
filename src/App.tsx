@@ -3575,6 +3575,8 @@ function App() {
       localStorage.removeItem('fitplan_watch_saved')
       // The OLD person's recent foods on Nutrition's + sheet (batch 1): never offered to the next one.
       localStorage.removeItem('fitplan_recent_foods_v1')
+      // ...nor the count of their ease-off endings that failed (B6 review, 1c).
+      localStorage.removeItem('fitplan_easeoff_end_failures')
       shownProfileId.current = null
       setProfile(null)
       setMacros(null)

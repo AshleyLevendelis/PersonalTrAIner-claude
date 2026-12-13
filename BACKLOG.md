@@ -26,7 +26,11 @@ Newest first. One line each.
   **(2a, 2b)** `test:ease-off-guards` re-anchored on the property (who is ON SCREEN, not `profile.id`), and check c now
   covers the whole restore (meal picks to the targets notice) with a guard reader that refuses `|| true`, a guard ended
   before the write and an unguarded sibling, proven on those shapes in the gate. 32 checks (was 23), 15 mutations, 15
-  caught. **Not done, named (lower):** End's weeks are saved with `Promise.all`, so a reopen after a failed save can run
+  caught. The derived sweep (256 `test:` gates) found five more, all fixed: a missing-row insert now throws so it takes
+  the put-back road (`test:edit-reason`'s fake now answers an insert with its row), the give-up's end date is on the
+  app's clock (`test:qa-walk-q2`), New Plan clears the failure count (`test:reset-clears-draft`), `test:calibration-ramp`
+  re-anchored on "App's order is makeEaseOffReads" whatever it is passed, and `test:bundle`'s total budget raised
+  4218 -> 4222 (base 3dfcb21 measured 4217, this change 4219). **Not done, named (lower):** End's weeks are saved with `Promise.all`, so a reopen after a failed save can run
   before a slower week save settles; and End now's `setMesocycle` replaces the whole plan computed at the tap, so a plan
   edit landing during the ending is overwritten. Neither driven in a browser: no driver reaches a late save across a
   profile switch.

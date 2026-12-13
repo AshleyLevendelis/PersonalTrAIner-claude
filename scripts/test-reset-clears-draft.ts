@@ -83,6 +83,7 @@ const KEYS: Record<string, { clear: boolean; why: string }> = {
   fitplan_mealevent_voids_v1: { clear: false, why: 'offline meal-event removals (batch 1): still owed to the server, as the queue above is' },
   fitplan_mealevent_voids_dead_v1: { clear: false, why: 'removals the server refused (batch 1 re-review, 1C): still owed to it and shown on the badge until retried or discarded' },
   fitplan_recent_foods_v1: { clear: true, why: "the last person's recent foods on Nutrition's + sheet (batch 1)" },
+  fitplan_easeoff_end_failures: { clear: true, why: "the last person's ease-off endings that failed, counted toward giving up (B6 review, 1c)" },
   fitplan_mealevent_deadletter_v1: { clear: false, why: 'meal writes that already failed' },
 
   // WHAT HOME LAST SENT THE COACH'S REMINDER SERVICE (24 Sep 2026), so an

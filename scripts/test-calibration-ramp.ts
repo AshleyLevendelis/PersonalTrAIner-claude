@@ -893,7 +893,7 @@ check('item 4: the restore applies its ease-offs only to the profile it restored
     /setActiveAdaptations\(adaptationsOrder\.landed\(r\.rows, stillNewest\)\)/.test(appA) && /setActiveAdaptations\(adaptationsOrder\.landed\(context\.adaptations, restoreNewest\)\)/.test(appA)
     && !/setActiveAdaptations\(r\.rows\)/.test(appA) && !/setActiveAdaptations\(context\.adaptations\)/.test(appA))
   check('source: App\'s ease-off order is makeEaseOffReads, and begin() is called only where a full read starts',
-    /const adaptationsOrder = useRef\(makeEaseOffReads\(\)\)\.current/.test(appA) && (appA.match(/adaptationsOrder\.begin\(\)/g) ?? []).length === 2)
+    /const adaptationsOrder = useRef\(makeEaseOffReads\([^\n]*\)\)\.current/.test(appA) && (appA.match(/adaptationsOrder\.begin\(\)/g) ?? []).length === 2)
 }
 console.log(`\n${ran - failures}/${ran} checks passed`)
 if (failures > 0) process.exit(1)
