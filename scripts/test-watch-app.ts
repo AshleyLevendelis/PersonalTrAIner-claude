@@ -740,7 +740,7 @@ async function main() {
     /new OngoingActivity\.Builder\(this, NOTIFICATION_ID, b\)[\s\S]{0,120}setStaticIcon\(iconFor\(LIVE\.kind, LIVE\.activity\)\)[\s\S]{0,400}\.apply\(this\);[\s\S]{0,200}return b\.build\(\);/.test(svcHr)
     && /new Status\.TimerPart\(LIVE\.restEndsAt\)/.test(svcHr) && /new Status\.StopwatchPart\(/.test(svcHr)
     && /implementation "androidx\.wear:wear-ongoing:/.test(read('android/wear/build.gradle')))
-  check('...posted again once the workout has begun, so the face\'s clock counts from its start', /begin\(kind == null[^;]*;\s*showRunning\(\);/.test(svcHr))
+  check('...posted again once the workout has begun, so the face\'s clock counts from its start', /begin\(kind == null[^;]*;\s*(?:if \(fromPhone\) followTodayRest\(this\);\s*)?showRunning\(\);/.test(svcHr))
   // (4) The summary (28 Nov 2026 redesign): time, sets and exercises, kilograms lifted, and Save.
   check('the summary says the sets, the exercises and the kilograms lifted, from LiftFlow\'s words, with Save', /LiftFlow\.summaryLine\(sets, exercises\)/.test(mainT) && /LiftFlow\.liftedLine\(lifted\)/.test(mainT) && /mint\("Save", 300, 92, 38, false, R\.drawable\.ic_check, v -> endLift\(\)\)/.test(mainT))
 
@@ -799,7 +799,7 @@ async function main() {
     check('the timer screen is drawn from PhoneTimer in the phone\'s colour for the phase, the ring filling, the heart rate pill on top',
       /WatchStyle\.phaseColor\(PhoneTimer\.colour\(v\)\)/.test(m) && /screen == Screen\.PAUSED \|\| screen == Screen\.TIMER;/.test(m))
     check('...it opens when the phone starts or changes a timer (never over an edit, a running cardio or a summary), follows it, and goes when the phone ends it',
-      /a\.onPhoneTimer\(\);/.test(m) && /if \(!PhoneTimer\.live\(t\)\) \{ if \(screen == Screen\.TIMER\) leaveTimer\(\); return; \}/.test(m) && /if \(!busy && PhoneTimer\.autoShow\(t, PhoneLink\.phoneNow\(this\), TodayStore\.timerSeen\(this\)\)\) showTimer\(\);/.test(m) && /screen == Screen\.EDIT \|\| screen == Screen\.CARDIO/.test(m))
+      /a\.onPhoneTimer\(\);/.test(m) && /if \(!PhoneTimer\.live\(t\)\) \{ if \(screen == Screen\.TIMER\) leaveTimer\(\); return; \}/.test(m) && /if \(!busy && PhoneTimer\.autoShow\(t, PhoneLink\.phoneNow\(this\), TodayStore\.timerSeen\(this\)\)\) showTimer\(\);/.test(m) && /boolean busy = WatchSync\.busyScreen\(screen\.name\(\), false\);/.test(m) && /case "EDIT": case "CARDIO": case "PAUSED": case "CARDIO_DONE": case "EFFORT": case "SUMMARY": case "SENT": case "HOLD":\s*return true;/.test(strip(read(`${W}WatchSync.java`))))
     const ts3 = strip(read(`${W}TimerService.java`)), man = read('android/wear/src/main/AndroidManifest.xml')
     check('...buzzes as the planned intervals do, in TimerService (W-C 3: on with the app closed, the CPU held to the last), set again only when the anchor changes',
       /if \(!key\.equals\(timerKey\) && TimerService\.sync\(this\)\) timerKey = key;/.test(m) && /for \(IntervalFlow\.Buzz b : PhoneTimer\.buzzes\(t\)\)/.test(ts3) && /if \(!k\.equals\(key\)\) \{ key = k; schedule\(t, now\); \}/.test(ts3)
@@ -1093,7 +1093,7 @@ async function main() {
       /if \(screen == Screen\.SETUP && setupView != null\) \{ int\[\] now = TodayStore\.timerSetup\(this\); setupView\.settings\(now\[3\], now\[4\]\); \}/.test(m12)
       && /void settings\(int leadIn, int sound\) \{[^}]*this\.leadIn = leadIn;\s*this\.sound = sound;\s*invalidate\(\);/.test(rv) && !/settings\([^)]*\)\s*\{[^}]*setup\.(set|select|rounds|work|rest)/.test(rv))
     check('a screen-off keeps the setup screen as he left it: onResume never redraws it, with or without a lift running',
-      /else if \(screen != Screen\.EDIT && screen != Screen\.LIST && screen != Screen\.SETUP && screen != Screen\.HOLD\) showLift\(\);/.test(m12) && /screen != Screen\.SENT && screen != Screen\.SETUP && !\(screen == Screen\.CARDIO_START/.test(m12))
+      /else if \(screen != Screen\.EDIT && screen != Screen\.LIST && screen != Screen\.SETUP && screen != Screen\.HOLD\) showLift\(\);/.test(m12) && /screen != Screen\.SENT && screen != Screen\.SETUP && (?:screen != Screen\.TIMER && )?!\(screen == Screen\.CARDIO_START/.test(m12) && /l\.unsaved && \"cardio\"\.equals\(l\.kind\) && screen != Screen\.CARDIO_DONE && screen != Screen\.EFFORT && screen != Screen\.SETUP\)/.test(m12))
     check('a press acts only as a tap: the control under the finger going down and coming up, inside the touch slop (a drag onto START starts nothing)',
       /if \(action == MotionEvent\.ACTION_DOWN\) \{ downTarget = target\(e\);/.test(rv) && /boolean tap = RoundSetup\.isTap\(downTarget, t, Math\.hypot\(e\.getX\(\) - downX, e\.getY\(\) - downY\), slop\);[\s\S]{0,80}if \(!tap\) return true;/.test(rv)
       && /return down != NONE && down == up && travelled <= slop;/.test(rs))
@@ -1141,7 +1141,7 @@ async function main() {
     check('13d. the watch always tells the phone a weights workout ended, calories or none, dated the day it STARTED (an End after midnight)',
       /if \(l\.running\) \{\s*try \{\s*JSONObject e = new JSONObject\(\);\s*e\.put\("type", "lift-end"\);\s*e\.put\("date", l\.startedAt > 0 \? LiftFlow\.workoutDate\(l\.startedAt, java\.util\.TimeZone\.getDefault\(\)\) : TodayStore\.today\(\)\);\s*if \(l\.kcal > 0\) e\.put\("kcal"/.test(m13))
     const br = strip(read('src/lib/watch-bridge.ts'))
-    check('13e. the phone keeps the end, with the watch\'s start, until it can finish (never only the calories)', /e\.type === 'lift-end'[\s\S]{0,500}noteWatchFinish\(\{ date: e\.date, endedAt: num\(e\.endedAt\) \?\? Date\.now\(\), \.\.\.\(num\(e\.startedAt\) != null \? \{ startedAt: num\(e\.startedAt\)! \} : \{\}\) \}\)/.test(br))
+    check('13e. the phone keeps the end, with the watch\'s start, until it can finish (never only the calories)', /e\.type === 'lift-end'[\s\S]{0,500}noteWatchFinish\(\{ date: e\.date, endedAt: num\(e\.endedAt\) != null \? phoneTimeOf\(e, num\(e\.endedAt\)!\) : Date\.now\(\), \.\.\.\(num\(e\.startedAt\) != null \? \{ startedAt: phoneTimeOf\(e, num\(e\.startedAt\)!\) \} : \{\}\) \}\)/.test(br))
     const tp13 = strip(read('src/components/exercise/TodayPanel.tsx'))
     const hook13 = strip(read('src/hooks/useActiveSession.tsx'))
     check('13f. ONE Finish (the lead\'s review S4): the Exercise tab\'s own requestFinish runs the watch\'s End, from the STORED record\'s status (S1), and the provider runs no second one',
@@ -1176,7 +1176,7 @@ async function main() {
       && /for \(Runnable r : holdBuzzes\) main\.removeCallbacks\(r\);\s*holdBuzzes\.clear\(\);\s*l\.holdId = null;/.test(svc))
     check('14f. a screen-off or a new screen picks the hold up from the service; it is busy (no phone timer takes it); a swap stops it (S7)',
       /else if \(l\.holdId != null\) \{ if \(screen == Screen\.HOLD\) \{ main\.removeCallbacks\(holdTicker\); holdTicker\.run\(\); \} else drawHold\(\); \}/.test(m14)
-      && /screen == Screen\.SENT \|\| screen == Screen\.HOLD;/.test(m14) && /a\.screen == Screen\.HOLD && WorkoutService\.LIVE\.holdId != null && a\.holdExercise\(\) == null/.test(m14))
+      && /case "SENT": case "HOLD":\s*return true;/.test(strip(read(`${W}WatchSync.java`))) && /WatchSync\.busyScreen\(screen\.name\(\), false\)/.test(m14) && /a\.screen == Screen\.HOLD && WorkoutService\.LIVE\.holdId != null && a\.holdExercise\(\) == null/.test(m14))
     const sg = strip(read('src/components/exercise/SetGrid.tsx'))
     check('14g. the phone\'s row starts the SAME seconds as the watch (M2: the row\'s next value), logs itself, and Stop follows the same rule (M1)',
       /const n = Number\(typed \|\| blankRepsFor\(ref\)\)/.test(sg) && /Start \{holdSecondsFor\(ref, input\.reps\)\}s/.test(sg)

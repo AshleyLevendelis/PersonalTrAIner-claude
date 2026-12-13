@@ -61,6 +61,12 @@ import java.util.Locale;
  */
 public class MainActivity extends ComponentActivity {
     private static WeakReference<MainActivity> open = new WeakReference<>(null);
+    /**
+     * ON SCREEN NOW: true from onResume to onPause. `open` outlives onPause (a stopped screen is still redrawn), so a
+     * workout is only ever started from here while this is true (the lead's re-review of W8, item 1: a foreground start
+     * from a stopped screen is refused by Android and crashed the app; the listener's notification wakes it instead).
+     */
+    private boolean visible;
 
     /** Today's session changed on the phone: redraw the home or lift screen if it is showing. */
     static void refreshIfOpen() {
@@ -68,6 +74,8 @@ public class MainActivity extends ComponentActivity {
         // THE LIFT SCREENS FOLLOW THE PHONE (27 Nov 2026, his gym report): a set or a swap on the phone must not leave the
         // watch naming another exercise. An edit and the list are left as they are; a rest is redrawn, its clock untouched.
         if (a != null) a.runOnUiThread(() -> {
+            // TODAY'S SESSION STARTED ON THE PHONE (his report 13 Dec 2026): the workout starts here, on the session.
+            if (a.followPhoneStart()) { a.onPhoneTimer(); a.refreshBack(); return; }
             if (a.screen == Screen.HOME || (a.screen == Screen.CARDIO_START && !a.hasLifting())) a.showHome();
             // A REST THE PHONE STARTED (a set logged there, 10 Dec 2026) shows here as a rest.
             else if ((a.screen == Screen.NEXT || a.screen == Screen.LOG) && a.resting()) a.showRest();
@@ -81,6 +89,8 @@ public class MainActivity extends ComponentActivity {
             // ...and the rest's "what comes next" takes the phone's next set as it arrives (the nudged weight, the
             // copied reps: his 1 Dec report), the clock running on in the workout service.
             else if (a.screen == Screen.REST && a.resting()) a.showRest();
+            // THE PHONE IS BACK IN REACH (it just sent this): an End that waited on the watch now says it reached the phone.
+            else if (a.screen == Screen.SENT && a.savedSent) a.main.postDelayed(() -> { if (a.screen == Screen.SENT) a.drawSaved(PhoneLink.waiting(a)); }, 1_500);
             // THE PHONE'S TIMER (his report, 1 Dec 2026): shown when it starts, followed while it runs, gone when it ends.
             a.onPhoneTimer();
             // A plan that arrived can change where Back goes (the cardio start was the home, and is not now).
@@ -144,13 +154,20 @@ public class MainActivity extends ComponentActivity {
     protected void onResume() {
         super.onResume();
         WorkoutService.appVisible = true;
+        visible = true;
         // THE CLOCKS (10 Dec 2026, WatchSync rule 1): measured again when the last measurement is getting old.
         PhoneLink.pingIfDue(this);
         open = new WeakReference<>(this);
         WorkoutService.setOnChange(this::onLive);
         PhoneLink.flush(this);
+        // A SESSION STARTED ON THE PHONE while the watch app was away (his report 13 Dec 2026): started here as of it, and
+        // its lift screen is the one shown (the lead's review of W8, item 4: the start is asynchronous, so "running" is
+        // still false below and the home or timer drew over it).
+        boolean followed = followPhoneStart();
         WorkoutService.Live l = WorkoutService.LIVE;
-        if (l.running) {
+        if (followed) {
+            // drawn by followPhoneStart
+        } else if (l.running) {
             if ("lift".equals(l.kind)) {
                 if (resting()) { if (l.restEndsAt > SystemClock.elapsedRealtime()) showRest(); else endRest(); }
                 else if (l.endedAt > 0) showSummary();
@@ -159,8 +176,12 @@ public class MainActivity extends ComponentActivity {
                 else if (l.holdId != null) { if (screen == Screen.HOLD) { main.removeCallbacks(holdTicker); holdTicker.run(); } else drawHold(); }
                 else if (screen != Screen.EDIT && screen != Screen.LIST && screen != Screen.SETUP && screen != Screen.HOLD) showLift();
             } else if (WorkoutService.paused()) showPaused(); else showCardio();
-        } else if (screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SUMMARY && screen != Screen.SENT && screen != Screen.SETUP && !(screen == Screen.CARDIO_START && hasLifting())) {
-            showHome();
+        } else if (l.unsaved && "cardio".equals(l.kind) && screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SETUP) {
+            // ENDED, NOT YET SAVED (his report 13 Dec 2026): back on its Save screen, never the home.
+            showCardioDone();
+        } else if (screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SUMMARY && screen != Screen.SENT && screen != Screen.SETUP && screen != Screen.TIMER && !(screen == Screen.CARDIO_START && hasLifting())) {
+            // A TIMER RUNNING (his report 13 Dec 2026): the app opens on it, never the home it would have to be found from.
+            if (PhoneTimer.reopenOn(TodayStore.readTimer(this), PhoneLink.phoneNow(this))) showTimer(); else showHome();
         }
         onPhoneTimer();
         // OPENED FROM A TILE (W-C 4): the timer tile opens the running timer, or the Timers list; the today tile Home.
@@ -184,6 +205,7 @@ public class MainActivity extends ComponentActivity {
     protected void onPause() {
         super.onPause();
         WorkoutService.appVisible = false;
+        visible = false;
         WorkoutService.setOnChange(null);
         // OFF SCREEN: nothing of ours keeps it on or redraws it (his "make sure it doesn't drain the battery", 4 Dec 2026).
         // onResume draws the screen again, which restarts its own ticker.
@@ -365,7 +387,8 @@ public class MainActivity extends ComponentActivity {
         for (TodayStore.Exercise x : s.exercises) { done += TodayStore.done(this, x); total += x.sets; }
         face.segments(exerciseStates(s), 226);
         space(56);
-        line(28).add(done >= total ? "TODAY" : LiftFlow.todayKicker(java.util.Calendar.getInstance()), LABEL, 22, semibold()).spacing(0.18f);
+        boolean onPhone = !WorkoutService.LIVE.running && done < total && phoneStartFollow(false) != WatchSync.FOLLOW_NONE;
+        line(28).add(onPhone ? "RUNNING ON YOUR PHONE" : done >= total ? "TODAY" : LiftFlow.todayKicker(java.util.Calendar.getInstance()), onPhone ? MINT : LABEL, 22, semibold()).spacing(0.18f);
         space(14);
         String[] name = LiftFlow.titleLines(s.title);
         if (!name[0].isEmpty()) line(54).add(name[0], FG, 50, bold()).max(380);
@@ -381,7 +404,7 @@ public class MainActivity extends ComponentActivity {
         timers.setOnClickListener(v -> showTimers());
         stage.addView(timers, wide());
         grow();
-        if (done < total) mint(done > 0 ? "Continue" : "Start workout", 300, 92, 38, false, 0, v -> startLift());
+        if (done < total) mint(onPhone ? "Follow it here" : done > 0 ? "Continue" : "Start workout", 300, 92, 38, false, 0, v -> startLift());
         else outline("Summary", 300, 92, 34, v -> showSummary());
         space(52);
     }
@@ -436,6 +459,8 @@ public class MainActivity extends ComponentActivity {
         if (s == null) { showHome(); return; }
         if (!WorkoutService.LIVE.running && nextExercise(s) != null) {
             if (!hasHeartPermission()) { askForHeart(); return; }
+            // THE PHONE'S SESSION, ASKED ABOUT (the lead's review of W8, item 5): his tap here joins it, never a second start.
+            if (phoneStartFollow(false) != WatchSync.FOLLOW_NONE && joinPhoneStart()) return;
             WorkoutService.start(this, "lift", s.title);
             WorkoutService.LIVE.startedAt = System.currentTimeMillis();
             WorkoutService.LIVE.endedAt = 0;
@@ -443,6 +468,46 @@ public class MainActivity extends ComponentActivity {
             // kills an app whose foreground service never starts). The service marks it.
         }
         showLift();
+    }
+
+    /**
+     * TODAY'S SESSION, STARTED ON THE PHONE (his report 13 Dec 2026: "If I start it ... on the phone, it should immediately
+     * update on the watch"): the watch's weights workout starts as of the phone's start (WatchSync.phoneStartFollow says
+     * when), once per phone start, and the lift screen shows. Without heart-rate permission it starts nothing (the home's
+     * Start asks for it). Returns true when it started.
+     */
+    private boolean followPhoneStart() {
+        if (phoneStartFollow(WatchSync.busyScreen(screen.name(), true)) != WatchSync.FOLLOW_AUTO) return false;
+        return joinPhoneStart();
+    }
+
+    /**
+     * What to do with the phone's start now: one rule (WatchSync.phoneStartFollow) for the screen, the home's Start and
+     * the listener's wake. A workout running OR ENDED UNSAVED here is never followed over (the lead's review of W8,
+     * item 1); a busy screen, or a start over five minutes old, is asked about, never started by itself (item 5).
+     */
+    private int phoneStartFollow(boolean screenBusy) {
+        String json = TodayStore.rawToday(this);
+        WorkoutService.Live l = WorkoutService.LIVE;
+        return WatchSync.phoneStartFollow(TodayStore.phoneStarted(json), TodayStore.finishedToday(json), TodayStore.dateOf(json), TodayStore.today(),
+                l.running || l.unsaved, screenBusy, TodayStore.followedStart(this), PhoneLink.phoneNow(this));
+    }
+
+    /** Starts the watch's workout as part of the phone's session, as of its start, and shows its lift screen. */
+    private boolean joinPhoneStart() {
+        long started = TodayStore.phoneStarted(TodayStore.rawToday(this));
+        TodayStore.Session s = TodayStore.read(this);
+        if (!visible || started <= 0 || s == null || s.exercises.isEmpty() || !hasHeartPermission()) return false;
+        long before = TodayStore.followedStart(this);
+        TodayStore.followedStart(this, started);
+        if (!WorkoutService.startFromPhone(this, s.title, PhoneLink.toWatch(this, started))) {
+            // REFUSED BY ANDROID: not followed, so the home says "Running on your phone" with "Follow it here".
+            TodayStore.followedStart(this, before);
+            showHome();
+            return true;
+        }
+        showLift();
+        return true;
     }
 
     /** The next thing to do: an exercise's announcement before its first set, else its set. */
@@ -1144,7 +1209,26 @@ public class MainActivity extends ComponentActivity {
         }
         if (l.running) WorkoutService.end(this);
         startedId = null;
-        String[] words = LiftFlow.savedWords(PhoneLink.signedIn(this), "Your sets are on your phone.");
+        showSaved(PhoneLink.signedIn(this), "Your sets are on your phone.");
+    }
+
+    /** What End kept, said honestly: "Saved" once the phone has it, "Saved on watch" while it waits here (13 Dec 2026). */
+    private boolean savedSent;
+    private String savedDetail = "";
+    private void showSaved(boolean sent, String saved) {
+        savedSent = sent; savedDetail = saved;
+        // A MOMENT FOR THE SEND (PhoneLink.flush runs at once), then said as it stands; again whenever the phone is heard.
+        drawSaved(sent ? PhoneLink.waiting(this) : 0);
+        if (sent) main.postDelayed(() -> { if (screen == Screen.SENT) drawSaved(PhoneLink.waiting(this)); }, 3_000);
+    }
+    /** Everything waiting on the watch has reached the phone: an End still on screen says so (item 7). */
+    static void outboxDrained() {
+        MainActivity a = open.get();
+        if (a != null) a.runOnUiThread(() -> { if (a.screen == Screen.SENT && a.savedSent) a.drawSaved(PhoneLink.waiting(a)); });
+    }
+
+    private void drawSaved(int waiting) {
+        String[] words = LiftFlow.savedWords(savedSent, waiting, savedDetail);
         showSent(words[0], words[1]);
     }
 
@@ -1346,7 +1430,7 @@ public class MainActivity extends ComponentActivity {
         line(36).add(LiftFlow.joined(heart, LiftFlow.zoneSummary(zone, minutes)), TERTIARY, 30, semibold()).max(400);
         // An accidental start must be droppable: quiet, above the one main button.
         Line discard = new Line(this, unit, 64).add("Discard", MUTED, 24, semibold());
-        discard.setOnClickListener(v -> showHome());
+        discard.setOnClickListener(v -> { WorkoutService.LIVE.unsaved = false; showHome(); });
         stage.addView(discard, wide());
         grow();
         mint("Save", 300, 92, 38, false, R.drawable.ic_check, v -> {
@@ -1370,6 +1454,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void logCardio(String effort, int zone) {
+        WorkoutService.LIVE.unsaved = false; // saved now: reopening goes to the home again
         WorkoutService.Live l = WorkoutService.LIVE;
         boolean sent = false;
         try {
@@ -1399,8 +1484,7 @@ public class MainActivity extends ComponentActivity {
             if (pauses.length() > 0) e.put("pauses", pauses);
             sent = PhoneLink.send(this, e);
         } catch (Exception ignored) { /* our own object */ }
-        String[] words = LiftFlow.savedWords(sent, "It's logged on your phone.");
-        showSent(words[0], words[1]);
+        showSaved(sent, "It's logged on your phone.");
     }
 
     // ---------------------------------------------------------------- TIMER: the phone's timer, shown (1 Dec 2026)
@@ -1439,8 +1523,7 @@ public class MainActivity extends ComponentActivity {
         if (screen == Screen.TIMER) { showTimer(); return; }
         // Shown by itself only when it has changed since the watch last showed it (kept on disk: a resume or a set note
         // never brings back the same timer), and never over something the timer must not take away.
-        boolean busy = screen == Screen.EDIT || screen == Screen.CARDIO || screen == Screen.PAUSED || screen == Screen.CARDIO_DONE
-                || screen == Screen.EFFORT || screen == Screen.SUMMARY || screen == Screen.SENT || screen == Screen.HOLD;
+        boolean busy = WatchSync.busyScreen(screen.name(), false);
         if (!busy && PhoneTimer.autoShow(t, PhoneLink.phoneNow(this), TodayStore.timerSeen(this))) showTimer();
     }
 
@@ -1676,8 +1759,11 @@ public class MainActivity extends ComponentActivity {
 
     // ---------------------------------------------------------------- permissions
 
-    private boolean hasHeartPermission() {
-        return checkSelfPermission(heartPermission()) == PackageManager.PERMISSION_GRANTED;
+    private boolean hasHeartPermission() { return heartAllowed(this); }
+
+    /** Whether the watch may read heart rate (a weights workout starts nothing without it). */
+    static boolean heartAllowed(android.content.Context c) {
+        return c.checkSelfPermission(heartPermission()) == PackageManager.PERMISSION_GRANTED;
     }
 
     /** Wear OS 6 (Android 16) reads heart rate under a health permission; older under BODY_SENSORS. */

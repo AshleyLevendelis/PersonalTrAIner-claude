@@ -2,6 +2,91 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER W8 (4), 13 DEC 2026: A SET THE SERVER REFUSES SHOWS "DIDN'T SAVE" AND RETRY AGAIN (the lead's sweep:
+  `verify:sets-reconnect` §4, 4 of 42, green on `main`, red on this branch).** Traced with a trace in the page, not
+  reasoned: the screen's own read of the day computed its rows (the set still "saving"), the refusal then landed and the
+  store's notice drew the row "didn't save", and only after that did the read's answer reach the screen and put the
+  older "saving" copy back, with no Retry, until the next read. W8's time limit on the day's read (`time-limit.ts`)
+  added the few steps that let the refusal land in that gap; the race itself is older and only hidden on `main` by
+  timing. Fix (`useActiveSession.tsx`, the read's apply): a read that reached the server is applied as the local view
+  over the day's last-known rows it has just written, i.e. the same answer with the phone's marks as they stand NOW;
+  a failed read, or a phone with no storage, applies the read's own rows as before. W8's time limits untouched.
+  Mutation: the old line put back, 4a/4b/4d/4e fail, 42 of 42 ran (1 tried, 1 caught; the existing driver, no new
+  check). Gates: see the commit.
+- [x] **BUILDER W8 (3), 13 DEC 2026: THE NARROW RE-REVIEW OF W8, TWO ITEMS, BOTH RE-MEASURED TRUE AND FIXED.** Branch
+  `claude/w8-watch-live-sync`. **1 (HIGH)** the watch screen stays `open` after onPause, so a phone start arriving with
+  the app in the background reached `joinPhoneStart` and called `startForegroundService` from the background: Android
+  refuses that (ForegroundServiceStartNotAllowedException, or SecurityException for the health type), uncaught, so the
+  watch app crashed, and the wake was already spent. Now the screen joins only while ON SCREEN (`visible`, set in
+  onResume, cleared in onPause); in the background the listener's existing "tap to follow it here" alert is the road;
+  and `startFromPhone` catches a refused start, returns false, and the screen un-follows it and shows the home's
+  "Running on your phone · Follow it here". **2 (MED)** after End on the watch the phone kept telling the watch
+  "finished" until its own Finish; Continue on the watch started a fresh workout and the next phone set ended it again,
+  every time. A watch lift-start at or after the pending End (same day, both on the phone's clock: the End's time is
+  now read across with the measured difference too, and its start) supersedes it (`watchFinishSuperseded`): the End is dropped, so
+  "finished" stops and the phone's Finish never runs for it. Gates: `test:watch-live-sync` +5 (W13, W13b, 2i, 2j, a
+  detector proof; W5 re-anchored), 8 mutations, 8 caught (same 49 checks ran each time); tsc; offline watch compile with
+  `-XDshould-stop.ifError=FLOW`: the only new line is the missing `android.util` library, no flow error. Device test
+  steps 2i and 2j added. NOT proven on a real watch. Needs a phone and watch rebuild.
+- [x] **BUILDER W8 (2), 13 DEC 2026: THE REVIEW OF W8, EIGHT ITEMS, ALL RE-MEASURED TRUE AND FIXED.** Branch
+  `claude/w8-watch-live-sync`. **1 (HIGH)** following the phone's start checked only "running": an ended, unsaved walk
+  was wiped by the new workout and Save then sent a cardio end built from the lift; busy screens were ignored. Now ONE
+  rule (`WatchSync.phoneStartFollow`, NONE / AUTO / ASK) for the screen, the home's Start and the listener's wake: never
+  over a workout running OR unsaved; a busy screen (one list, `WatchSync.busyScreen`, shared with the phone's timer;
+  a start also leaves Timers, a round setup, a cardio start and the list) is asked about, never taken over. **2
+  (HIGH/MED)** a weights workout started on the watch recorded no followed start, so after its End the phone's start
+  (the watch's moment plus the clock difference) restarted a phantom backdated workout: the watch now records its own
+  start on the phone's clock, and a start within 10 s of a followed one is the same start; and while the watch's End
+  waits for the phone's Finish (Exercise not open), today's note says finished and sends no start. **3 (MED)** App drew
+  the live list without the "watch in reach" answer and then with it: a false/true flicker on every check (Exercise
+  remounted on every tab, its reads restarted, two watch notes a minute). It now draws with the last known answer.
+  **4 (MED)** onResume followed the start (async) and then, still "not running", drew the home or timer over the lift
+  screen: the lift screen now stays (W6 had pinned the bad order; re-anchored). **5 (MED)** any start under 6 h was
+  auto-followed, so a session he forgot to Finish auto-started a backdated workout hours later and blocked cardio. Mine
+  (UX, the lead's delegation): only a start under 5 minutes old is followed by itself; older, the home says "RUNNING ON
+  YOUR PHONE" with **Follow it here**; the wake nudge only for a fresh start, and never without heart permission. **6
+  (LOW/MED)** Finish's worst case was ~32 s (four limits in a row): one 8 s budget for the whole Finish (`endBudget`),
+  the day's two set reads share one; a close that TIMED OUT may still land, so when it lands the marker goes and the
+  summary's "hasn't synced yet" is taken back; a retried close writes Finish's minutes; one limit constant (the
+  last-session read is half of it). **7 (LOW)** "Saved on watch" stayed after the outbox emptied: redrawn when it empties.
+  **8 (LOW)** a paused timer reopened however old: not after 2 h paused, nor a stopwatch or lap counting for 6 h.
+  CSCS review: nothing prescribed changes. Verified: `test:watch-live-sync` 44 checks (was 31), 26/26 mutations caught
+  (one MISSED first, the set read's budget hand-off, and a check added); `test:watch-app` two checks re-anchored on the
+  one busy rule; offline watch compile with `-XDshould-stop.ifError=FLOW`: no new errors beyond the missing-library ones
+  (Context in the new helpers). NOT verified on his phone and watch (test list updated: 2e-2h, 3a2). Needs a phone and
+  watch rebuild.
+- [x] **BUILDER W8, 13 DEC 2026: WATCH AND PHONE LIVE IN STEP, AND ENDING WITH NO INTERNET (his report, his words:
+  "If I swap, add or remove an exercise on the phone, it should automatically immediately appear on the watch. If I start
+  it, start a timer or use a timer on the phone, it should immediately update on the watch ... if you exit the timer on
+  the watch ... it's not easy to get back to it ... when you don't have an internet connection, you can't end your
+  workout").** Branch `claude/w8-watch-live-sync`. Traced first (an investigator read the watch End and re-entry paths).
+  **1 (edits)**: the phone sends today's session only while the Exercise list is drawn; W7 kept it drawn on every tab for
+  4 h after the watch last SPOKE, and an idle watch app sends nothing, so a chat swap waited for Exercise to open. Now
+  also kept live while a watch is connected (the phone link's own status, asked once our watch app has ever been heard
+  here; on open, return and each minute). Every edit road (screen, coach, offline-queued, Undo) changes the list's rows,
+  so one gate covers them all. **2 (start, timers)**: timers were already sent on every change (W1 Dec/W7). The
+  SESSION'S START was never sent, and a phone rest reached the watch only with a watch workout running. Today's note now
+  carries `started` (the phone's clock); the watch starts its weights workout as of it, read onto its clock
+  (`WatchSync.followPhoneStart`: today's, not finished, nothing running, under 6 h, never the same start twice, so an End
+  on the watch stays ended), follows the phone's rest at once, and never sends a lift-start back. The app open: at once;
+  closed: a full-screen "Started on your phone" nudge (Android does not let a background listener start a health
+  workout), tap to follow. Never without heart permission. **3 (back in)**: every running workout already had a face
+  chip; gaps were (a) a walk ended and not saved (service gone, the app reopened on Home and the walk was never sent):
+  `LIVE.unsaved`, reopening lands on Save; (b) a phone timer: reopening landed on Home, now on the timer while running
+  or paused (`PhoneTimer.reopenOn`). **4 (End offline)**: nothing on the watch's End needs the internet (an outbox). The
+  stuck points were the PHONE's: Finish, the cardio End card's zone read and a watch End's cardio read await Supabase
+  calls with no time limit, so a connection that answers nothing hangs them. New `time-limit.ts` (8 s, then the "could
+  not ask" road already there: the phone's copy, a failed close retried later) on fetchServerSets, Finish's close,
+  readCardioLogs and the zone read. And the watch's End said "logged on your phone" while it was still waiting on the
+  watch: now "Saved on watch · It goes to your phone when it's back in reach", redrawn when the phone is heard.
+  CSCS review: nothing prescribed changes (sets, reps, load, rest and order untouched). Verified: `test:watch-live-sync`
+  (31 checks, 21/21 mutations caught); 212 derived gates green; 5 older source checks (watch-app 2, watch-flow 1,
+  watch-sync 2) re-anchored on the new lines, 3/3 re-mutated caught; watch compiled offline with
+  `-XDshould-stop.ifError=FLOW`: only the missing-library errors main also has, no new symbol names. NOT verified: any of
+  it on his phone and watch (needs both rebuilt; steps in `docs/handover/watch-sync-test.md`). NOT DONE, named: (i) with
+  another day tapped on Exercise's strip the list is not today's and sends nothing; (ii) the watch's workout state is
+  in memory only, so a killed watch process loses it; (iii) a timer started on the phone with the watch app closed gets
+  a 60 s nudge, not a face chip, until the app is opened once (TimerService starts only from the app).
 - [x] **BUILDER B6, 13 DEC 2026, THE LEAD'S SWEEP: THE FIRST PERSON LOST HIS OWN "TARGETS MOVED" LINE.** Branch
   `claude/b6-easeoff-guards`. `verify:new-plan-carryover` failed 2 of 19 here and passed on `main`. **Cause, traced and
   proven by removing the fix (the same 2 failures come back):** B6's guard "only onto the person still on screen" read

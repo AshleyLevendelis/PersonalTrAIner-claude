@@ -21,6 +21,7 @@ import { getAppNow } from './dev-clock'
 import { isConnectionFailure } from './connection-error'
 import type { CardioLog } from './types'
 import { isMissingColumnError } from './missing-column'
+import { withinTime } from './time-limit'
 
 const PENDING_KEY = 'fitplan_cardio_pending_v1'
 /** The server's cardio rows as this phone last saw them — see "THE PHONE'S OWN COPY" below. */
@@ -655,7 +656,8 @@ export async function readCardioLogs(userId: string, range: CardioRange): Promis
     let query = supabase.from('cardio_logs').select('*').eq('user_id', userId)
     if (range.from) query = query.gte('date', range.from)
     if (range.to) query = query.lte('date', range.to)
-    const { data, error } = await query.order('completed_at', { ascending: false })
+    // Past the limit, the phone's copy (time-limit.ts: a watch's End and the card's log read through here).
+    const { data, error } = await withinTime(query.order('completed_at', { ascending: false }))
     if (!error) server = (data || []) as CardioLog[]
   } catch {
     // Thrown rather than returned — the same failure, the same answer below.

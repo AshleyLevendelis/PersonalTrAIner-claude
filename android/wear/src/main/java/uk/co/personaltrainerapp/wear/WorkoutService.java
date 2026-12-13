@@ -75,6 +75,8 @@ public class WorkoutService extends Service {
     static final String ACTION_RESUME = "uk.co.personaltrainerapp.wear.RESUME";
     static final String EXTRA_REST_ENDS = "restEnds";  // on the elapsed clock; 0 cancels
     static final String EXTRA_REST_NEXT = "restNext";  // what comes next, for the notification
+    static final String EXTRA_STARTED_AT = "startedAt"; // wall clock of a start made elsewhere (the phone's); 0: now
+    static final String EXTRA_FROM_PHONE = "fromPhone";  // started because the phone's session runs: no lift-start back
     static final String EXTRA_KIND = "kind";         // "cardio" or "lift"
     static final String EXTRA_ACTIVITY = "activity"; // "Walk", "Run", "Bike", "Other", or the session's name
     // A PLANNED CARDIO SESSION (27 Nov 2026): its rounds, or minutes, run here so the buzzes come with the screen off.
@@ -139,6 +141,11 @@ public class WorkoutService extends Service {
         int pRounds, pWork, pRest, pMinutes;
         long pStartedAt;      // on the elapsed clock
         String effort = "";
+        /**
+         * ENDED AND NOT YET SAVED (his report 13 Dec 2026: "if you exit the timer on the watch ... it's not easy to get
+         * back to it"): a cardio workout between End and Save or Discard. Reopening the app lands on its Save screen.
+         */
+        boolean unsaved;
         String display = "";  // the plan's short name for the screens ("Assault Bike Rounds"); "" for a free workout
         long pausedAt;        // wall clock of the pause, 0 while not paused
         long pausedMs;        // paused time so far, wall clock
@@ -196,6 +203,28 @@ public class WorkoutService extends Service {
         LIVE.pMinutes = 0; LIVE.pRounds = 0; LIVE.display = "";
         Intent i = new Intent(c, WorkoutService.class).setAction(ACTION_START).putExtra(EXTRA_KIND, kind).putExtra(EXTRA_ACTIVITY, activity);
         ContextCompat.startForegroundService(c, i);
+    }
+
+    /**
+     * TODAY'S SESSION STARTED ON THE PHONE (his report 13 Dec 2026): the watch's weights workout, as of the phone's start
+     * read onto this watch's clock (`watchStartedAt`), so the two session clocks show the same time. Its start is never
+     * sent back to the phone (it came from there).
+     */
+    static boolean startFromPhone(Context c, String title, long watchStartedAt) {
+        Intent i = new Intent(c, WorkoutService.class).setAction(ACTION_START).putExtra(EXTRA_KIND, "lift").putExtra(EXTRA_ACTIVITY, title)
+                .putExtra(EXTRA_STARTED_AT, watchStartedAt).putExtra(EXTRA_FROM_PHONE, true);
+        // NEVER A CRASH (the lead's re-review of W8, item 1): Android refuses a foreground start from the background
+        // (ForegroundServiceStartNotAllowedException, an IllegalStateException) or for want of the health type's
+        // permission (SecurityException). Refused, nothing is changed and the caller offers "Follow it here" instead.
+        try {
+            ContextCompat.startForegroundService(c, i);
+        } catch (IllegalStateException | SecurityException e) {
+            android.util.Log.w("PtWorkout", "phone start refused", e);
+            return false;
+        }
+        LIVE.lastActionAt = SystemClock.elapsedRealtime();
+        LIVE.pMinutes = 0; LIVE.pRounds = 0; LIVE.display = "";
+        return true;
     }
 
     /** The day's planned cardio: logged under its plan name, with its rounds or minutes run and buzzed here. */
@@ -265,6 +294,14 @@ public class WorkoutService extends Service {
         if (end < 0) return false;
         rest(c, end, Math.max(totalMs, end - nowER), null, l.restNext == null ? "Rest" : l.restNext);
         return true;
+    }
+
+    /** The phone's running rest as its last today says (TodayStore), followed here: a start from the phone runs it too. */
+    static void followTodayRest(Context c) {
+        try {
+            org.json.JSONObject rest = TodayStore.rawToday(c) == null ? null : new org.json.JSONObject(TodayStore.rawToday(c)).optJSONObject("rest");
+            if (rest != null) followPhoneRest(c, rest.optLong("endsAt", 0), rest.optLong("totalMs", 0));
+        } catch (Exception ignored) { /* no rest */ }
     }
 
     private PowerManager.WakeLock restLock;
@@ -337,7 +374,10 @@ public class WorkoutService extends Service {
             // GPS ON FOOT ONLY, and only with his permission (a location service without it is refused by the watch).
             gps = "cardio".equals(kind) && isOnFoot(activity, onFootPlanned) && locationAllowed();
             goForeground(activity);
-            begin(kind == null ? "cardio" : kind, activity == null ? "Workout" : activity);
+            boolean fromPhone = intent.getBooleanExtra(EXTRA_FROM_PHONE, false);
+            begin(kind == null ? "cardio" : kind, activity == null ? "Workout" : activity, intent.getLongExtra(EXTRA_STARTED_AT, 0), fromPhone);
+            // ...and a rest the phone is already running runs here to the same end (its today arrived before this start).
+            if (fromPhone) followTodayRest(this);
             showRunning(); // again, now the workout's start is known: the face's clock counts from it
             if (intent.getIntExtra(EXTRA_MINUTES, 0) > 0) scheduleProgram();
         } else if (ACTION_END.equals(action)) {
@@ -451,10 +491,11 @@ public class WorkoutService extends Service {
         getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, notification(title, text, countdownTo));
     }
 
-    private void begin(String kind, String activity) {
+    private void begin(String kind, String activity, long startedAt, boolean fromPhone) {
         Live l = LIVE;
-        l.running = true; l.kind = kind; l.activity = activity; l.startedAt = System.currentTimeMillis(); l.endedAt = 0; l.routeMetres = 0; l.firstRouteAt = 0; l.lastRouteAt = 0;
-        l.pausedAt = 0; l.pausedMs = 0;
+        long nowWall = System.currentTimeMillis();
+        l.running = true; l.kind = kind; l.activity = activity; l.startedAt = startedAt > 0 && startedAt <= nowWall ? startedAt : nowWall; l.endedAt = 0; l.routeMetres = 0; l.firstRouteAt = 0; l.lastRouteAt = 0;
+        l.pausedAt = 0; l.pausedMs = 0; l.unsaved = false;
         l.bpm = 0; l.bpmAt = 0;
         l.zones.reset();
         boolean onFoot = "cardio".equals(kind) && isOnFoot(activity, onFootPlanned);
@@ -471,7 +512,10 @@ public class WorkoutService extends Service {
                 e.put("type", "cardio-start"); e.put("activity", activity); e.put("startedAt", l.startedAt);
                 PhoneLink.send(this, e);
             } catch (Exception ignored) { /* our own object */ }
-        } else if ("lift".equals(kind)) {
+        } else if ("lift".equals(kind) && !fromPhone) {
+            // ITS OWN START IS ALREADY FOLLOWED (the lead's review of W8, item 2): the phone starts its session as of this
+            // moment and sends that start back; after an End here it must never start a phantom workout again.
+            TodayStore.followedStart(this, PhoneLink.toPhone(this, l.startedAt));
             // A WEIGHTS WORKOUT STARTED ON THE WATCH STARTS TODAY'S SESSION ON THE PHONE (his report 10 Dec 2026: it
             // did not). The phone starts it at this moment, on its own clock (the event carries the clock difference),
             // and never over a session already running or finished there.
@@ -725,6 +769,7 @@ public class WorkoutService extends Service {
         sendBatch(true);
         sendRoute(true);
         l.running = false;
+        l.unsaved = "cardio".equals(l.kind);
         l.restEndsAt = 0;
         for (Runnable r : programBuzzes) main.removeCallbacks(r);
         programBuzzes.clear();

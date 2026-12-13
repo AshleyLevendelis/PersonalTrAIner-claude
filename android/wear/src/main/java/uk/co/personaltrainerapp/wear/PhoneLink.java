@@ -193,6 +193,9 @@ final class PhoneLink {
             // An event queued while the last send was finishing would wait for the next one: send it now. (When the
             // phone is out of reach this returns at once: the node lookup finds no phone and nothing is sent.)
             if (sentAll && waiting(app) > 0) flush(app);
+            // ...and once it is empty, an End still saying "Saved on watch" says it reached the phone (the lead's review
+            // of W8, item 7: it waited for the phone's next today, which may never come).
+            else if (sentAll) MainActivity.outboxDrained();
         });
     }
 
@@ -220,6 +223,9 @@ final class PhoneLink {
 
     /** A time on the phone's clock, on the watch's. */
     static long toWatch(Context c, long phoneMs) { return WatchSync.toWatch(phoneMs, clockBest(c)); }
+
+    /** A time on the watch's clock, on the phone's (the moment a weights workout started here, as the phone will read it). */
+    static long toPhone(Context c, long watchMs) { return WatchSync.phoneNow(watchMs, clockBest(c)); }
 
     private static java.util.List<WatchSync.Sample> readSamples(Context app) {
         java.util.List<WatchSync.Sample> out = new java.util.ArrayList<>();

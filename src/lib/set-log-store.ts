@@ -5,6 +5,7 @@ import type { ExerciseSetLog } from './types'
 import { isLoggableSetWeight, MAX_LOGGABLE_SET_KG } from './set-plausibility'
 import { isMissingColumnError } from './missing-column'
 import { isConnectionFailure } from './connection-error'
+import { endBudget, END_PATH_LIMIT_MS, type Within } from './time-limit'
 
 /**
  * THE COLUMN'S PLACEHOLDER, not a measurement: a session row is created with
@@ -1274,25 +1275,28 @@ export async function readSetsForDate(userId: string, date: string, opts: { incl
 }
 
 /** The server's rows for a day, or null when it could not be asked. Never throws. */
-async function fetchServerSets(userId: string, date: string): Promise<ExerciseSetLog[] | null> {
+async function fetchServerSets(userId: string, date: string, within: Within = endBudget()): Promise<ExerciseSetLog[] | null> {
   let server: ExerciseSetLog[] | null = null
   try {
-    const { data: session, error: sessionError } = await supabase
+    // A SERVER THAT NEVER ANSWERS IS ONE THAT COULD NOT BE ASKED (his report 13 Dec 2026): Finish reads through here,
+    // so past the limit the phone's own copy is the answer (time-limit.ts). Both reads share ONE budget (W8 review item 6),
+    // a Finish's own when it passes one.
+    const { data: session, error: sessionError } = await within(supabase
       .from('workout_sessions')
       .select('id')
       .eq('profile_id', userId)
       .eq('date', date)
-      .maybeSingle()
+      .maybeSingle())
     if (!sessionError) {
       if (!session) {
         server = []
       } else {
-        const { data, error } = await supabase
+        const { data, error } = await within(supabase
           .from('exercise_set_logs')
           .select('*')
           .eq('session_id', session.id)
           .order('exercise_name')
-          .order('set_number')
+          .order('set_number'))
         if (!error) server = ((data || []) as ServerSetRow[]).map(r => serverRowToView(r, date))
       }
     }
@@ -1328,9 +1332,9 @@ function settleRead(userId: string, date: string, server: ExerciseSetLog[] | nul
  *
  * Never throws.
  */
-export async function getSetsForDate(userId: string, date: string): Promise<ExerciseSetLog[]> {
+export async function getSetsForDate(userId: string, date: string, opts: { within?: Within } = {}): Promise<ExerciseSetLog[]> {
   const startedAtSeq = syncSeq
-  return settleRead(userId, date, await fetchServerSets(userId, date), startedAtSeq, false).rows
+  return settleRead(userId, date, await fetchServerSets(userId, date, opts.within), startedAtSeq, false).rows
 }
 
 /**
@@ -1393,7 +1397,7 @@ export function retryFailedSet(params: {
 }
 
 /** How long the last-session read may take before the phone answers from what it holds. */
-const LAST_SESSION_READ_MS = 4000
+const LAST_SESSION_READ_MS = END_PATH_LIMIT_MS / 2 // one source for every limit (W8 review item 6)
 
 /**
  * The trainee's most recent session for an exercise strictly before

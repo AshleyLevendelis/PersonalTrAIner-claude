@@ -787,7 +787,7 @@ check('...and a sign-in older than a sign-out already heard signs nobody in; a p
 check('the watch says "Not saved · Sign in on your phone" when nobody is signed in, and "Saved" only when it is kept', is('saved', "Saved|It's logged on your phone./Not saved|Sign in on your phone."), got['saved'])
 {
   const act = readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
-  check('...the cardio end says what send() did, and the lift end what the account is', /sent = PhoneLink\.send\(this, e\);[\s\S]{0,120}LiftFlow\.savedWords\(sent, "It's logged on your phone\."\)/.test(act) && /LiftFlow\.savedWords\(PhoneLink\.signedIn\(this\), "Your sets are on your phone\."\)/.test(act) && !/showSent\("Saved"/.test(act))
+  check('...the cardio end says what send() did, and the lift end what the account is', /sent = PhoneLink\.send\(this, e\);[\s\S]{0,120}showSaved\(sent, "It's logged on your phone\."\)/.test(act) && /showSaved\(PhoneLink\.signedIn\(this\), "Your sets are on your phone\."\)/.test(act) && /String\[\] words = LiftFlow\.savedWords\(savedSent, waiting, savedDetail\);/.test(act) && !/showSent\("Saved"/.test(act))
   check('Back is set again when a plan arrives (the cardio start stops being the home)', /a\.refreshBack\(\);/.test(act) && /private void refreshBack\(\) \{ back\.setEnabled\(!"exit"\.equals\(backTargetHere\(\)\)\); \}/.test(act))
 }
 

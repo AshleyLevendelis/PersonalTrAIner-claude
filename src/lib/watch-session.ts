@@ -150,7 +150,10 @@ export function watchTodayPayload(p: { date: string; title: string
   /** The watch's sets this phone has saved today, by id (watch-sync.ts): the watch stops saying they are waiting. */
   acked?: readonly string[]
   /** The phone's running rest, its end on this phone's clock: the watch's rest runs to the same end. */
-  rest?: { endsAt: number; totalMs: number; name: string } | null }): string | null {
+  rest?: { endsAt: number; totalMs: number; name: string } | null
+  /** TODAY'S SESSION RUNNING ON THE PHONE, its start on this phone's clock (his report 13 Dec 2026): the watch starts its
+   *  weights workout as of that moment. Null or absent when not running. */
+  started?: number | null }): string | null {
   const ahead = (p.days ?? []).filter(d => d.date > p.date && (d.rows.length > 0 || !!d.cardio))
   if (p.rows.length === 0 && !p.cardio && ahead.length === 0) return null
   return JSON.stringify({
@@ -166,6 +169,7 @@ export function watchTodayPayload(p: { date: string; title: string
     // THE PHONE IS THE SESSION (10 Dec 2026, his sync report): what it has saved of the watch's sets, and its rest.
     ...(p.acked && p.acked.length ? { acked: [...p.acked] } : {}),
     ...(p.rest ? { rest: p.rest } : {}),
+    ...(p.started != null && Number.isFinite(p.started) && p.started > 0 && !p.finished ? { started: p.started } : {}),
     // A PLANNED CARDIO SESSION (27 Nov 2026): the watch runs its rounds or minutes and logs it under this exact name.
     ...(p.cardio ? { cardio: watchCardio(p.cardio) } : {}),
     ...(ahead.length ? { days: ahead.map(d => ({ date: d.date, title: d.title, exercises: d.rows.map(r => watchExercise(r, 0, 0)), ...(d.cardio ? { cardio: watchCardio(d.cardio) } : {}) })) } : {}),
@@ -268,6 +272,14 @@ export function watchFinishStep(f: WatchFinish | null, today: string, status: 'i
   return status === 'running' ? 'finish' : 'drop'
 }
 
+/**
+ * A WATCH WORKOUT STARTED AGAIN AFTER ITS END (the lead's re-review of W8, item 2: End on the watch, then Continue): the
+ * newer start is a resume, so the End it follows no longer stands and must never end the resumed workout. Keyed by
+ * time, both on this phone's clock: a start at or after the End's moment, the same day, supersedes it.
+ */
+export function watchFinishSuperseded(f: WatchFinish | null, start: { date: string; startedAt: number } | null): boolean {
+  return !!f && !!start && f.date === start.date && start.startedAt >= f.endedAt
+}
 
 export function subscribeWatchSets(l: () => void): () => void {
   listeners.add(l)
