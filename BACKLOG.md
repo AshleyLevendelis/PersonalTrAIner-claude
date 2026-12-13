@@ -2,6 +2,22 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B6, 13 DEC 2026, THE LEAD'S SWEEP: THE FIRST PERSON LOST HIS OWN "TARGETS MOVED" LINE.** Branch
+  `claude/b6-easeoff-guards`. `verify:new-plan-carryover` failed 2 of 19 here and passed on `main`. **Cause, traced and
+  proven by removing the fix (the same 2 failures come back):** B6's guard "only onto the person still on screen" read
+  who is on screen from the last RENDER (`shownProfileId` is set as the screen draws). On a first open with no kept copy,
+  the restore's own answers (the targets snapshot, and the sweep and chain messages behind the same guard) can land before
+  React draws the profile, so the guard read "nobody" and dropped Sam's legitimate line. **Fix:** the restore claims the
+  screen as it sets the profile, synchronously, by the same decision its setter makes (`restoreClaimsScreen`: no kept
+  copy, or the kept person still shown). A reset (nobody) or another person since keeps theirs, so the cross-profile
+  protection stands. Placed before the facts setter, because `test:kit-list` holds the facts and profile setters together
+  (it went red in the first sweep when the line sat between them). **Verified:** `test:ease-off-guards` G1-G3 (84 checks),
+  4 mutations, 4 caught; `verify:new-plan-carryover` 19 of 19, catching 2 of 2 mutations (claim removed, predicate
+  broken). Gates derived from every script and driver naming App.tsx, rebuild-guards or the targets-moved line, plus
+  every driver that boots the app: 206 run, 204 passed first time; the two failures were `test:kit-list` (fixed above,
+  re-run green) and `test:onboarding-reachable` (no `dist/` built yet; green after `npm run build`). `tsc`, `test:bundle`,
+  `test:no-dead-code` clean. CSCS review: nothing prescribed changes (who sees a notice only). Not on a real phone.
+
 - [x] **BUILDER B6, 13 DEC 2026, THE FIFTH REVIEW OF B6 (b369692): A HALF-SAVED LINE THAT CLAIMED A PLAN IT COULD NOT
   READ.** Branch `claude/b6-easeoff-guards`. **(Medium) "Your plan now shows what was saved" was said when it could not be
   true.** When putting his lifts back half-landed and could not be taken off ('stuck', i.e. the connection dropped), the
