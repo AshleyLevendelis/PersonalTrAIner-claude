@@ -2,6 +2,34 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B6, 13 DEC 2026, THE REVIEW OF B6 (3dfcb21).** Branch `claude/b6-easeoff-guards`. **New in B6, fixed:**
+  **(3a)** a saved ease-off was put on the list after checking the OLD render's profile (callers await, then call the
+  stale closure), so after a new plan or another sign-in A's late save landed on B's list and its refresh began a read
+  that made B's in-flight one stale. The ease-off order is now told who is on screen (`makeEaseOffReads(() =>
+  shownProfileId.current)`; `added()` refuses another person's row), a refresh for someone no longer shown begins
+  nothing, and the on-screen id changes at once at both resets (a new plan, New Plan), not at the next render.
+  **(1c)** the expiry sweep caught every throw and moved on, so an ending that throws every time (an unpriceable entry,
+  a malformed record) kept the ease-off running for ever with End unable to reach it. **CSCS, mine:** an ease-off is a
+  temporary lighter prescription, and one that silently outlives its window stops the progression it was meant to
+  pause; a retry covers a slip that passes (offline, a lazy import), and three loads is enough to tell. After 3 failed
+  loads (counted on the phone, `fitplan_easeoff_end_failures`) the row ends WITHOUT the automatic put-back, and one
+  line says so and names the rebuild: "The time for easing off your knees is up, but your plan couldn't be put back on
+  its own. Profile, Training, Update my plan rebuilds it with your usual exercises." (the plan update is a fresh build
+  with no ease-off running, so the stand-ins go; that sentence is new wording in the app's voice, his band to change).
+  **Pre-existing, fixed:** **(1a)** the exercise row ignored the executor's failed week save and still made a row (and
+  now showed it on the list); it now reads the receipt as the coach does, makes no row, says it didn't save and shows the
+  plan as stored. **(1b)** starting saved the weeks, then the row could fail, leaving the plan eased with nothing to end
+  it. One road for both surfaces (`recordEaseOffOrPutBack`): the row is written and, if it cannot be, the weeks it
+  changed are saved back; the coach records BEFORE the plan reaches the screen and a refused row fails its receipt; a
+  put-back that fails too re-reads the stored plan. **(3b)** the restore's meal picks, memory and shopping-list reads and
+  the targets notice now land only for the profile still on screen (setup's own memory reads are untouched).
+  **(2a, 2b)** `test:ease-off-guards` re-anchored on the property (who is ON SCREEN, not `profile.id`), and check c now
+  covers the whole restore (meal picks to the targets notice) with a guard reader that refuses `|| true`, a guard ended
+  before the write and an unguarded sibling, proven on those shapes in the gate. 32 checks (was 23), 15 mutations, 15
+  caught. **Not done, named (lower):** End's weeks are saved with `Promise.all`, so a reopen after a failed save can run
+  before a slower week save settles; and End now's `setMesocycle` replaces the whole plan computed at the tap, so a plan
+  edit landing during the ending is overwritten. Neither driven in a browser: no driver reaches a late save across a
+  profile switch.
 - [x] **BUILDER B6, 13 DEC 2026: FOUR EASE-OFF DEFECTS FROM THE B5 D2 REVIEW.** Branch `claude/b6-easeoff-guards`.
   Each re-measured before fixing (the review's notes were right on all four). **(a)** ending an ease-off claimed the row
   FIRST, then ran every step that can throw (lazy imports, near-copies, re-pricing, stand-ins, the pregnancy hold)

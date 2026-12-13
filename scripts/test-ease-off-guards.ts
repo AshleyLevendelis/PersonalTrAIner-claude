@@ -6,14 +6,17 @@
 //   b. "End now" writes the plan and the list only onto the profile it was ended for.
 //   c. The restore chain's later checks write the plan and their messages only onto the profile they were run for.
 //   d. A new ease-off is on the list the moment it is saved; a read begun before the save never drops it, a read begun
-//      after it settles it.
+//      after it settles it. A save or a refresh that lands after the person on screen changed is nothing (B6 review, 3a).
+//   e. An expired ease-off whose ending keeps throwing ends after EASE_OFF_END_ATTEMPTS loads, without the put-back, and
+//      says so (B6 review, 1c); starting one is all or nothing: a row that cannot be saved puts the weeks back (1b), and
+//      a week save that failed makes no row (1a).
 // The database is a fake that keeps each row's status. One exit, at the bottom.
 // ---------------------------------------------------------------------------
 import { readFileSync } from 'node:fs'
 import { generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { setSupabaseClient } from '../src/lib/supabase'
-import { endAdaptationEarly, checkAndRevertExpiredAdaptations, type PlanAdaptationRow, type LivePlan } from '../src/lib/plan-adaptations-store'
+import { endAdaptationEarly, checkAndRevertExpiredAdaptations, recordEaseOffOrPutBack, type PlanAdaptationRow, type LivePlan } from '../src/lib/plan-adaptations-store'
 import { makeEaseOffReads } from '../src/lib/rebuild-guards'
 import type { MesocycleWeek, UserProfile } from '../src/lib/types'
 
@@ -31,11 +34,19 @@ async function silently<T>(fn: () => T | Promise<T>): Promise<T> { console.log =
 // while `saveFails` is set.
 let rows: PlanAdaptationRow[] = []
 let saveFails = false
+let insertFails = false
+const saved: { week: number; first: string | undefined }[] = []
 const builder = (table: string) => {
   const state: { op: string; patch: Record<string, unknown>; filters: Record<string, unknown> } = { op: 'select', patch: {}, filters: {} }
   const matching = () => rows.filter(r => Object.entries(state.filters).every(([k, v]) => (r as unknown as Record<string, unknown>)[k] === v))
   const result = () => {
     if (table !== 'plan_adaptations') return { data: null, error: null }
+    if (state.op === 'insert') {
+      if (insertFails) return { data: null, error: { message: 'insert refused' } }
+      const r = { id: `new-${rows.length}`, status: 'active', ...state.patch } as unknown as PlanAdaptationRow
+      rows.push(r)
+      return { data: r, error: null }
+    }
     if (state.op === 'update') {
       const hit = matching()
       for (const r of hit) Object.assign(r, state.patch)
@@ -46,7 +57,15 @@ const builder = (table: string) => {
   }
   const b: Record<string, unknown> = {
     select: () => b, update: (v: Record<string, unknown>) => { state.op = 'update'; state.patch = v; return b },
-    upsert: () => Promise.resolve({ error: saveFails ? { message: 'refused' } : null }),
+    insert: (v: Record<string, unknown>) => { state.op = 'insert'; state.patch = v; return b },
+    single: () => Promise.resolve(result()),
+    upsert: (v: Record<string, unknown>) => {
+      if (!saveFails && table === 'mesocycle_weeks') {
+        const w = v as { week_number: number; days: MesocycleWeek['days'] }
+        saved.push({ week: w.week_number, first: w.days.find(d => d.exercises.length > 0)?.exercises[0]?.name })
+      }
+      return Promise.resolve({ error: saveFails ? { message: 'refused' } : null })
+    },
     eq: (k: string, v: unknown) => { state.filters[k] = v; return b }, lt: () => b,
     maybeSingle: () => Promise.resolve(result()),
     then: (ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) => Promise.resolve(result()).then(ok, bad),
@@ -114,20 +133,59 @@ async function main() {
   check('the expiry sweep: one ending that throws leaves the others to end, and their plan reaches the caller',
     !sweepThrew && statusOf('x2') === 'expired' && !!swept.mesocycle && swept.messages.length === 1, [sweepThrew, statusOf('x2'), swept.messages])
 
+  console.log('\ne. Never silently past its window; starting is all or nothing')
+  // The same broken row keeps throwing on every load. A retry is kept for a slip that passes; a deterministic throw
+  // ends the row by the third load, says so once, and names the rebuild.
+  const second = await silently(() => checkAndRevertExpiredAdaptations(sam.id!, live()))
+  check('a second failing load still retries (the row runs, nothing said)', statusOf('x1') === 'active' && second.messages.length === 0, [statusOf('x1'), second.messages])
+  const third = await silently(() => checkAndRevertExpiredAdaptations(sam.id!, live()))
+  check('the third failing load ends it without the put-back, and one line says so and names the rebuild',
+    statusOf('x1') === 'expired' && third.messages.length === 1 && /couldn't be put back/.test(third.messages[0]) && /Update my plan/.test(third.messages[0]) && third.mesocycle === null,
+    [statusOf('x1'), third.messages])
+  const after = await silently(() => checkAndRevertExpiredAdaptations(sam.id!, live()))
+  check('...and it is said once (an ended row is not read again)', after.messages.length === 0, after.messages)
+  // A row that fails twice and then ends on the next load ends as usual, the count no bar to it.
+  const flaky = { ...row('y1', -1), pre_image: { version: 2, get changes(): never { throw new Error('once') }, days: [] } } as unknown as PlanAdaptationRow
+  rows = [flaky]
+  await silently(() => checkAndRevertExpiredAdaptations(sam.id!, live()))
+  await silently(() => checkAndRevertExpiredAdaptations(sam.id!, live()))
+  rows = [row('y1', -1)]
+  await silently(() => checkAndRevertExpiredAdaptations(sam.id!, live()))
+  check('fixture: a row that ends on a later load ends as usual', statusOf('y1') === 'expired', statusOf('y1'))
+
+  // Starting: the eased week is saved, then the row is refused. The week goes back as it was.
+  const input = { profileId: sam.id!, kind: 'injury' as const, injuryCode: 'knees', durationDays: 7, affectedWeekNumbers: [2], record: record as never }
+  rows = []; saved.length = 0; insertFails = true
+  const refused = await silently(() => recordEaseOffOrPutBack(input, plan, eased))
+  insertFails = false
+  const putBack = saved.filter(x => x.week === 2)
+  check('a row that cannot be saved: no row, and the week it changed is saved back as it was',
+    refused.row === null && 'putBack' in refused && refused.putBack === true && rows.length === 0 && putBack.length === 1 && putBack[0].first !== STAND_IN,
+    { refused, saved })
+  check('...and only the week the ease-off changed is written back', saved.length === 1, saved)
+  saved.length = 0; insertFails = true; saveFails = true
+  const stuck = await silently(() => recordEaseOffOrPutBack(input, plan, eased))
+  insertFails = false; saveFails = false
+  check('a put-back that fails too says so (the caller re-reads the stored plan)', stuck.row === null && 'putBack' in stuck && stuck.putBack === false, stuck)
+  rows = []; saved.length = 0
+  const ok = await silently(() => recordEaseOffOrPutBack(input, plan, eased))
+  check('a row that saves: recorded, nothing written back', !!ok.row && rows.length === 1 && saved.length === 0, { ok, saved })
+
   console.log('\nd. A new ease-off is on the list the moment it is saved')
-  type Row = { id: string }
+  let onScreen: string | null = 'p-A'
   const app = () => {
-    const order = makeEaseOffReads()
+    const order = makeEaseOffReads(() => onScreen)
     let list: Row[] = []
     return {
       get list() { return list.map(r => r.id).sort().join(',') },
       read() { const newest = order.begin(); return (got: Row[]) => { if (!newest()) return; list = order.landed(got, newest) } },
       add(r: Row) { order.added(r); list = order.landed(list) },
       end(id: string) { order.ended(id); list = order.landed(list) },
-      reset() { order.reset(); list = [] },
+      reset(next: string | null = onScreen) { onScreen = next; order.reset(); list = [] },
     }
   }
-  const knee = { id: 'knee' }, wrist = { id: 'wrist' }
+  type Row = { id: string; profile_id?: string }
+  const knee: Row = { id: 'knee', profile_id: 'p-A' }, wrist: Row = { id: 'wrist', profile_id: 'p-A' }
   const p = app(); p.read()([knee]); p.add(wrist)
   check('saved: on the list at once, before any refresh lands', p.list === 'knee,wrist', p.list)
   const q = app(); q.read()([knee]); const before = q.read(); q.add(wrist); before([knee])
@@ -140,6 +198,14 @@ async function main() {
   check('saved then ended here: gone', t.list === '', t.list)
   const u = app(); u.add(wrist); u.reset(); u.add(knee)
   check('a reset carries nothing saved to the next list (the next person\'s first save brings only theirs)', u.list === 'knee', u.list)
+  // A save for A that finishes AFTER the screen moved to B (a new plan, another sign-in): never on B's list.
+  onScreen = 'p-A'
+  const v = app(); v.read()([knee]); v.reset('p-B'); const bRead = v.read(); v.add(wrist); bRead([{ id: 'hip', profile_id: 'p-B' }])
+  check('a late save for the last person, after a reset to the next one, never joins the new list', v.list === 'hip', v.list)
+  onScreen = 'p-A'
+  const w = app(); w.reset(null); w.add(wrist)
+  check('...nor while no one is on screen (New Plan)', w.list === '', w.list)
+  onScreen = 'p-A'
 
   console.log('\nb, c, d. App wires it for the person on screen')
   const strip = (src: string) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
@@ -150,22 +216,76 @@ async function main() {
   const firstSet = endFn.search(/setMesocycle\(|setActiveAdaptations\(|setLogsVersion\(/)
   check('b. "End now" checks the profile on screen after the await and before any plan or list write',
     endAt >= 0 && /const forId = profile\.id/.test(endFn) && guardAt > 0 && firstSet > guardAt, [guardAt, firstSet])
-  const chainAt = appSrc.indexOf(";startupStep('adaptation sweep'")
-  const chain = appSrc.slice(chainAt, appSrc.indexOf('.catch(console.error)', chainAt))
-  const writes = [...chain.matchAll(/setMesocycle\(|setAdaptationMessages\(/g)].map(m => m.index!)
-  // Guarded: the nearest `chainShown()` before the write has no statement end (`;` or `}`) between it and the write.
-  const unguarded = writes.filter(i => { const before = chain.slice(Math.max(0, i - 200), i); const at = before.lastIndexOf('chainShown()'); return at < 0 || /[;}]/.test(before.slice(at)) })
-  check('c. every plan and message write in the restore chain is behind the on-screen profile check',
-    chainAt >= 0 && writes.length >= 8 && unguarded.length === 0 && /const chainShown = \(\) => shownProfileId\.current === restoredProfile\.id/.test(appSrc),
-    { writes: writes.length, unguarded: unguarded.map(i => chain.slice(i - 80, i + 20)) })
-  check('d. App puts a saved ease-off on the list through added(), for its own profile, and both readers settle with their own read',
-    /adaptationsOrder\.added\(added\)/.test(appSrc) && /added\.profile_id === profile\.id/.test(appSrc)
+  // THE WHOLE RESTORE, not only the chain (B6 review, 2b): from today's meal picks to the targets notice, every write of
+  // the plan, the messages or the picks sits directly under an `if` whose condition is an on-screen check, joined only
+  // by `&&` (an `||` lets it through), with nothing but `{` between the condition and the write.
+  const restoreAt = appSrc.indexOf('getMealPicksForDate(picksFor')
+  const restoreEnd = appSrc.indexOf('{ text: moved }', restoreAt)
+  const restore = appSrc.slice(restoreAt, restoreEnd + 40)
+  const SHOWN = /^(chainShown\(\)|stillShown|shownProfileId\.current === \w+(\.id)?)$/
+  const guardedAt = (src: string, i: number): boolean => {
+    const ifAt = src.lastIndexOf('if (', i)
+    if (ifAt < 0 || i - ifAt > 400) return false
+    let depth = 0, j = ifAt + 3
+    for (; j < i; j++) { if (src[j] === '(') depth++; else if (src[j] === ')' && --depth === 0) break }
+    if (j >= i) return false
+    const cond = src.slice(ifAt + 4, j)
+    if (/\|\|/.test(cond)) return false
+    if (!cond.split('&&').map(t => t.trim()).some(t => SHOWN.test(t))) return false
+    return /^[\s{]*$/.test(src.slice(j + 1, i))
+  }
+  // Prove the detector on shapes that must fail and one that must pass.
+  const probe = (code: string) => guardedAt(code, code.indexOf('setX('))
+  check('c. fixture: the guard reader refuses `|| true`, a guard ended before the write, and a sibling with no guard',
+    !probe('if (chainShown() || true) setX(1)') && !probe('if (chainShown()) a(); setX(1)') && !probe('if (r) setX(1)')
+    && !probe('if (chainShown()) { a() }\n setX(1)') && probe('if (catchup && chainShown()) {\n setX(1)'))
+  const writes = [...restore.matchAll(/setMesocycle\(|setAdaptationMessages\(|setManualMealPicks\(/g)].map(m => m.index!)
+  const unguarded = writes.filter(i => !guardedAt(restore, i))
+  check('c. every plan, message and meal-pick write in the restore is behind the on-screen profile check',
+    restoreAt >= 0 && restoreEnd > restoreAt && writes.length >= 12 && unguarded.length === 0
+    && /const chainShown = \(\) => shownProfileId\.current === restoredProfile\.id/.test(appSrc),
+    { writes: writes.length, unguarded: unguarded.map(i => restore.slice(i - 80, i + 20)) })
+  check('c. the restore\'s memory and shopping-list reads land only for the profile still on screen',
+    /reloadMemory\(restoredProfile\.id, true\)/.test(restore) && /reloadGrocery\(restoredProfile\.id, true\)/.test(restore)
+    && /const reloadMemory = async \(profileId: string, onlyIfShown = false\) => \{[^}]*?await Promise\.all\([\s\S]*?\n\s*if \(onlyIfShown && shownProfileId\.current !== profileId\) return\n/.test(appSrc)
+    && /const reloadGrocery = async \(profileId: string, onlyIfShown = false\) => \{\s*const items = await getAllGroceryItems\(profileId\)\s*if \(onlyIfShown && shownProfileId\.current !== profileId\) return\s*setGroceryItems\(items\)/.test(appSrc))
+  // WHOSE IT IS IS ASKED OF THE SCREEN, NOT OF THE RENDER THAT STARTED IT (3a): the order is told who is on screen, a
+  // saved row joins only if the order takes it, and a refresh for anyone else begins no read.
+  const refreshAt = appSrc.indexOf('const refreshAdaptations = () => {')
+  const refresh = appSrc.slice(refreshAt, appSrc.indexOf('\n  }\n', refreshAt))
+  const shownGuard = refresh.search(/if \(shownProfileId\.current !== forId\) return/)
+  check('d. App\'s order reads the profile ON SCREEN, a saved row joins only when added() takes it, and a refresh for anyone else begins nothing',
+    /makeEaseOffReads\(\(\) => shownProfileId\.current\)/.test(appSrc)
+    && /if \(added && adaptationsOrder\.added\(added\)\) setActiveAdaptations\(/.test(appSrc)
+    && !/added\.profile_id === profile\.id/.test(appSrc)
+    && shownGuard > 0 && shownGuard < refresh.indexOf('adaptationsOrder.begin()')
     && /landed\(r\.rows, stillNewest\)/.test(appSrc) && /landed\(context\.adaptations, restoreNewest\)/.test(appSrc)
     && (appSrc.match(/onAdaptationsChanged=\{handleAdaptationsChanged\}/g) ?? []).length === 2)
+  check('d. the person on screen changes at once at both resets (a new plan, New Plan), before a late save can land',
+    /shownProfileId\.current = enrichedProfile\.id \?\? null\s*setProfile\(enrichedProfile\)/.test(appSrc)
+    && /shownProfileId\.current = null\s*setProfile\(null\)/.test(appSrc))
   const tab = strip(readFileSync(new URL('../src/components/exercise/ExerciseTab.tsx', import.meta.url), 'utf8'))
   const chat = strip(readFileSync(new URL('../src/components/ChatAssistant.tsx', import.meta.url), 'utf8'))
   check('d. both places that save one hand the saved row on (the exercise row and the coach card)',
     (tab.match(/onAdaptationsChanged\?\.\(r\.adaptation\)/g) ?? []).length === 2 && (chat.match(/onAdaptationsChanged\?\.\(added\)/g) ?? []).length === 2)
+
+  // STARTING, ON BOTH SURFACES (1a, 1b): a failed week save makes no row, and the row goes through the one road that
+  // puts the weeks back; the coach records it BEFORE the plan reaches the screen.
+  const rowSrc = strip(readFileSync(new URL('../src/lib/screen-adaptations.ts', import.meta.url), 'utf8'))
+  const rowStarts = [...rowSrc.matchAll(/recordEaseOffOrPutBack\(/g)].map(m => m.index!)
+  check('e. the exercise row: each start reads the week save\'s receipt first, then records through the put-back road',
+    rowStarts.length === 2 && !/createPlanAdaptation\(/.test(rowSrc)
+    && rowStarts.every(i => { const before = rowSrc.slice(Math.max(0, i - 700), i); return /if \(result\.receipt\.failed\.length > 0\) return \{ message: DID_NOT_SAVE/.test(before) })
+    && (rowSrc.match(/if \(!recorded\.row\) return \{ message: DID_NOT_SAVE/g) ?? []).length === 2)
+  const chatStarts = ['propose_injury_adaptation', 'propose_equipment_adaptation'].map(k => {
+    const at = chat.indexOf(`row.kind === '${k}'`)
+    return chat.slice(at, chat.indexOf('} else if (row.kind', at + 10))
+  })
+  check('e. the coach: each start records through the put-back road before the plan reaches the screen, and a refused row fails the receipt',
+    !/createPlanAdaptation\(/.test(chat) && chatStarts.every(b => {
+      const rec = b.indexOf('recordEaseOffOrPutBack('), shown = b.indexOf('onMesocycleUpdated(')
+      return rec > 0 && shown > rec && /if \(!recorded\.row\) result\.receipt = \{ landed: \[\], failed:/.test(b)
+    }))
 
   console.log(`\n${ran} checks ran, ${failures} failed`)
   if (failures > 0) process.exit(1)

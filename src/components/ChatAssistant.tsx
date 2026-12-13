@@ -153,7 +153,7 @@ import { PAUSE_WORDS } from '@/lib/plan-pause'
 import { exercisesThatFit } from '@/lib/exercise-shortlist'
 import { swapExerciseInMesocycle, type SwapScope } from '@/lib/mesocycle-edit'
 import { swapNameFallback } from '@/lib/swap-name-fallback'
-import { createPlanAdaptation, type PlanAdaptationRow } from '@/lib/plan-adaptations-store'
+import { recordEaseOffOrPutBack, type PlanAdaptationRow } from '@/lib/plan-adaptations-store'
 import { loadPlanEditContext } from '@/lib/plan-edit-context'
 import { planDaysInWindow, describeDateSpan, dayAndMonth, shortDate, type PlanDayOnDate } from '@/lib/plan-guard'
 import { areaInWords, endsOn, isAdaptationActive } from '@/lib/effective-constraints'
@@ -10232,16 +10232,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     } else if (row.kind === 'propose_injury_adaptation') {
       const payload = row.payload as unknown as InjuryAdaptationPayload
       const result = await executeInjuryAdaptation(profile, mesocycle, payload, await loadEditContext())
-      onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
-      receipt = result.receipt
-      const ok = receipt.failed.length === 0
-      title = ok ? RECEIPTS['propose_injury_adaptation'].done : RECEIPTS['propose_injury_adaptation'].failed
-      rows = ok ? receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } }) : []
-      if (ok && profile.id) {
+      // ALL OR NOTHING (B6 review, 1b): the row is recorded BEFORE the plan reaches the screen, and a row that cannot be
+      // saved puts the eased weeks back, so the card never says done over an ease-off nothing can end.
+      let added: PlanAdaptationRow | null = null
+      if (result.receipt.failed.length === 0 && profile.id) {
         // No standard 10-minute Undo here — ending early is a separate,
         // longer-lived action (plan_adaptations.status='ended_early'), not
         // the receipt's own undo button.
-        const added = await createPlanAdaptation({
+        const recorded = await recordEaseOffOrPutBack({
           profileId: profile.id,
           kind: 'injury',
           injuryCode: payload.injuryCode,
@@ -10250,9 +10248,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           record: result.record,
           pendingActionId: row.id,
           durationDays: payload.durationDays,
-        })
-        onAdaptationsChanged?.(added)
+        }, mesocycle, result.mesocycle)
+        added = recorded.row
+        if (!recorded.row) result.receipt = { landed: [], failed: [{ op: 'save', error: didNotSave('The adaptation') }] }
       }
+      onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
+      receipt = result.receipt
+      const ok = receipt.failed.length === 0
+      title = ok ? RECEIPTS['propose_injury_adaptation'].done : RECEIPTS['propose_injury_adaptation'].failed
+      rows = ok ? receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } }) : []
+      if (ok && added) onAdaptationsChanged?.(added)
     } else if (row.kind === 'propose_injury_as_lasting') {
       const payload = row.payload as unknown as LastingInjuryPayload
       const result = await executeLastingInjury(profile, mesocycle, payload, await loadEditContext())
@@ -10322,13 +10327,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     } else if (row.kind === 'propose_equipment_adaptation') {
       const payload = row.payload as unknown as EquipmentAdaptationPayload
       const result = await executeEquipmentAdaptation(profile, mesocycle, payload, await loadEditContext())
-      onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
-      receipt = result.receipt
-      const ok = receipt.failed.length === 0
-      title = ok ? RECEIPTS['propose_equipment_adaptation'].done : RECEIPTS['propose_equipment_adaptation'].failed
-      rows = ok ? receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } }) : []
-      if (ok && profile.id) {
-        const added = await createPlanAdaptation({
+      let added: PlanAdaptationRow | null = null
+      if (result.receipt.failed.length === 0 && profile.id) {
+        const recorded = await recordEaseOffOrPutBack({
           profileId: profile.id,
           kind: 'equipment',
           equipmentOverride: payload.equipmentTier,
@@ -10337,9 +10338,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           record: result.record,
           pendingActionId: row.id,
           durationDays: payload.durationDays,
-        })
-        onAdaptationsChanged?.(added)
+        }, mesocycle, result.mesocycle)
+        added = recorded.row
+        if (!recorded.row) result.receipt = { landed: [], failed: [{ op: 'save', error: didNotSave('The adaptation') }] }
       }
+      onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
+      receipt = result.receipt
+      const ok = receipt.failed.length === 0
+      title = ok ? RECEIPTS['propose_equipment_adaptation'].done : RECEIPTS['propose_equipment_adaptation'].failed
+      rows = ok ? receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } }) : []
+      if (ok && added) onAdaptationsChanged?.(added)
     } else if (row.kind === 'propose_session_shorten') {
       const payload = row.payload as unknown as SessionShortenPayload
       const result = await executeSessionShorten(profile, mesocycle, payload)

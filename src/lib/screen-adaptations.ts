@@ -29,13 +29,15 @@ import type { MesocycleWeek, UserProfile } from './types'
 import { NIGGLE_EASE_OFF_DAYS, EQUIPMENT_SWITCH_DAYS, NOTHING_LOADS_THAT_AREA, NOTHING_LOADS_THAT_AREA_NOTED, equipmentNothingToChange } from './edit-reason'
 import { EQUIPMENT_OPTIONS } from './picker-options'
 import { substituteForInjury, substituteForEquipment, assessAdaptation, countSlots } from './plan-adaptations'
-import { executeInjuryAdaptation, executeLastingInjury, executeEquipmentAdaptation } from './pending-action-executor'
-import { createPlanAdaptation, type PlanAdaptationRow } from './plan-adaptations-store'
+import { executeInjuryAdaptation, executeLastingInjury, executeEquipmentAdaptation, planAsSaved } from './pending-action-executor'
+import { recordEaseOffOrPutBack, type PlanAdaptationRow } from './plan-adaptations-store'
 import { loadPlanEditContext } from './plan-edit-context'
 import { planDaysInWindow } from './plan-guard'
 
+const DID_NOT_SAVE = "That didn't save — try again in a moment."
+
 export interface RowAdaptationResult {
-  /** The new plan, when one was written. Absent means nothing changed. */
+  /** The new plan, when one was written; on a failed save, the plan as the store now holds it. Absent: nothing changed. */
   mesocycle?: MesocycleWeek[]
   /** A lasting injury also goes on the profile — the caller owns that write. */
   addInjuryCode?: string
@@ -96,19 +98,24 @@ export async function applyInjuryFromRow(
       : await executeInjuryAdaptation(profile, mesocycle, {
           injuryCode: area, durationDays: NIGGLE_EASE_OFF_DAYS, weekNumbers, startDate: context.calendar.today, exclusions, mode,
         }, context)
+    // A WEEK SAVE THAT FAILED IS NOT AN EASE-OFF (B6 review, 1a): the executor says so on its receipt, as the coach's
+    // card reads it; no row is made and nothing is said to have changed.
+    if (result.receipt.failed.length > 0) return { message: DID_NOT_SAVE, mesocycle: await planAsSaved(profile.id, result, mesocycle) }
     let adaptation: PlanAdaptationRow | undefined
     if (!lasting) {
-      adaptation = await createPlanAdaptation({
+      const recorded = await recordEaseOffOrPutBack({
         profileId: profile.id!, kind: 'injury', injuryCode: area,
         durationDays: NIGGLE_EASE_OFF_DAYS, affectedWeekNumbers: weekNumbers,
         record: result.record, reason: 'reported from the exercise row',
-      })
+      }, mesocycle, result.mesocycle)
+      if (!recorded.row) return { message: DID_NOT_SAVE, mesocycle: recorded.putBack ? undefined : await planAsSaved(profile.id, { ...result, receipt: { failed: [1] } }, mesocycle) }
+      adaptation = recorded.row
     }
     return { mesocycle: result.mesocycle, addInjuryCode: lasting ? area : undefined, message: null, adaptation }
   } catch {
     // SAY IT DID NOT WORK. A silent failure leaves somebody believing the app
     // is training around a sore shoulder when it is not.
-    return { message: "That didn't save — try again in a moment." }
+    return { message: DID_NOT_SAVE }
   }
 }
 
@@ -155,13 +162,15 @@ export async function applyEquipmentFromRow(
     const result = await executeEquipmentAdaptation(profile, mesocycle, {
       equipmentTier: tier as never, durationDays: EQUIPMENT_SWITCH_DAYS, weekNumbers, startDate: context.calendar.today, exclusions,
     }, context)
-    const adaptation = await createPlanAdaptation({
+    if (result.receipt.failed.length > 0) return { message: DID_NOT_SAVE, mesocycle: await planAsSaved(profile.id, result, mesocycle) }
+    const recorded = await recordEaseOffOrPutBack({
       profileId: profile.id!, kind: 'equipment', equipmentOverride: tier,
       durationDays: EQUIPMENT_SWITCH_DAYS, affectedWeekNumbers: weekNumbers,
       record: result.record, reason: 'reported from the exercise row',
-    })
-    return { mesocycle: result.mesocycle, message: null, adaptation }
+    }, mesocycle, result.mesocycle)
+    if (!recorded.row) return { message: DID_NOT_SAVE, mesocycle: recorded.putBack ? undefined : await planAsSaved(profile.id, { ...result, receipt: { failed: [1] } }, mesocycle) }
+    return { mesocycle: result.mesocycle, message: null, adaptation: recorded.row }
   } catch {
-    return { message: "That didn't save — try again in a moment." }
+    return { message: DID_NOT_SAVE }
   }
 }

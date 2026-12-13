@@ -91,6 +91,33 @@ export async function createPlanAdaptation(input: CreatePlanAdaptationInput): Pr
   return data as PlanAdaptationRow
 }
 
+/**
+ * STARTING AN EASE-OFF IS ALL OR NOTHING (B6 review, 1b): the eased weeks are saved first, so a row that then fails to
+ * save would leave the plan eased with nothing to end it, its stand-ins permanent. Here the row is written and, when it
+ * cannot be, the weeks it changed are saved back as they were. `putBack` false means the put-back failed too: the
+ * caller re-reads the stored plan, so the screen shows what is really there. One road for the exercise row and the coach.
+ */
+export async function recordEaseOffOrPutBack(
+  input: CreatePlanAdaptationInput,
+  before: MesocycleWeek[],
+  after: MesocycleWeek[],
+): Promise<{ row: PlanAdaptationRow } | { row: null; putBack: boolean }> {
+  try {
+    return { row: await createPlanAdaptation(input) }
+  } catch (err) {
+    console.error('Recording an ease-off failed; putting its weeks back:', err)
+    // The weeks the executor saved: the ones it handed back as new objects (pending-action-executor.ts changedWeeks).
+    const changed = before.filter(w => { const now = after.find(a => a.week_number === w.week_number); return !!now && now !== w })
+    try {
+      await Promise.all(changed.map(w => saveMesocycleWeek(input.profileId, w)))
+      return { row: null, putBack: true }
+    } catch (putBackErr) {
+      console.error('Putting the eased weeks back failed too:', putBackErr)
+      return { row: null, putBack: false }
+    }
+  }
+}
+
 export async function getActiveAdaptations(profileId: string): Promise<PlanAdaptationRow[]> {
   return (await getActiveAdaptationsChecked(profileId)).rows
 }
@@ -302,10 +329,26 @@ export async function checkAndRevertExpiredAdaptations(profileId: string, live: 
     try {
       restored = await revertAdaptation(profileId, row, 'expired', { ...live, mesocycle: current ?? live.mesocycle })
     } catch (err) {
-      console.error('Working out an ease-off ending failed; it stays running and the next load retries:', err)
+      // NEVER SILENTLY PAST ITS WINDOW (B6 review, 1c; CSCS, BACKLOG has the basis): a throw that comes back every load
+      // would keep the ease-off running for ever, its stand-ins in the plan and End unable to reach it. After
+      // EASE_OFF_END_ATTEMPTS failed loads the row ends without the automatic put-back, and one line says so and names
+      // the rebuild that puts the plan back (a rebuild drops a stand-in whose reason has ended).
+      const attempts = noteEndingFailure(row.id)
+      console.error(`Working out an ease-off ending failed (attempt ${attempts} of ${EASE_OFF_END_ATTEMPTS}):`, err)
+      if (attempts < EASE_OFF_END_ATTEMPTS) continue
+      const { data: claimed } = await supabase
+        .from('plan_adaptations')
+        .update({ status: 'expired', ended_at: new Date().toISOString() })
+        .eq('id', row.id)
+        .eq('status', 'active')
+        .select('id')
+      if (!claimed || claimed.length === 0) continue
+      forgetEndingFailures(row.id)
+      messages.push(describeUnrestoredEnding(row))
       continue
     }
     if (!restored) continue // another caller already won this row's revert
+    forgetEndingFailures(row.id)
     current = restored
     messages.push(describeReversion(row))
   }
@@ -324,6 +367,40 @@ export async function endAdaptationEarly(profileId: string, adaptationId: string
   const restored = await revertAdaptation(profileId, row, 'ended_early', live)
   if (!restored) return { mesocycle: null, messages: [] }
   return { mesocycle: restored, messages: [describeReversion(row)] }
+}
+
+/** How many loads an expired ease-off's ending may fail before it ends without the automatic put-back (B6 review, 1c). */
+const EASE_OFF_END_ATTEMPTS = 3
+const ENDING_FAILURES_KEY = 'fitplan_easeoff_end_failures'
+const endingFailuresInMemory: Record<string, number> = {}
+function readEndingFailures(): Record<string, number> {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(ENDING_FAILURES_KEY) : null
+    if (raw) return JSON.parse(raw) as Record<string, number>
+  } catch { /* fall through to this run's own count */ }
+  return { ...endingFailuresInMemory }
+}
+function writeEndingFailures(all: Record<string, number>): void {
+  for (const k of Object.keys(endingFailuresInMemory)) delete endingFailuresInMemory[k]
+  Object.assign(endingFailuresInMemory, all)
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(ENDING_FAILURES_KEY, JSON.stringify(all)) } catch { /* kept in memory */ }
+}
+function noteEndingFailure(id: string): number {
+  const all = readEndingFailures()
+  all[id] = (all[id] ?? 0) + 1
+  writeEndingFailures(all)
+  return all[id]
+}
+function forgetEndingFailures(id: string): void {
+  const all = readEndingFailures()
+  if (!(id in all)) return
+  delete all[id]
+  writeEndingFailures(all)
+}
+
+function describeUnrestoredEnding(row: PlanAdaptationRow): string {
+  const what = row.kind === 'injury' ? `easing off your ${row.injury_code?.replace('_', ' ')}` : 'your equipment change'
+  return `The time for ${what} is up, but your plan couldn't be put back on its own. Profile, Training, Update my plan rebuilds it with your usual exercises.`
 }
 
 function describeReversion(row: PlanAdaptationRow): string {

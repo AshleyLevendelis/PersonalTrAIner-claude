@@ -847,11 +847,14 @@ function App() {
   // profile guard above answers "whose"; this answers "which of his". ONLY A COMPLETE ANSWER makes a read stale (13 Dec
   // 2026, the review of 5036896..198158a, item 1): ending one ease-off is partial, so it never drops a read in flight;
   // every read that lands leaves out what was ended here (rebuild-guards.ts makeEaseOffReads).
-  const adaptationsOrder = useRef(makeEaseOffReads()).current
+  const adaptationsOrder = useRef(makeEaseOffReads(() => shownProfileId.current)).current
   const [endingAdaptationId, setEndingAdaptationId] = useState<string | null>(null)
   const refreshAdaptations = () => {
     if (!profile?.id) return
     const forId = profile.id
+    // A LATE REFRESH FOR SOMEONE NO LONGER ON SCREEN IS NOTHING (B6 review, 3a): callers await a save and then call this
+    // render's closure, so after a new plan or another sign-in it would begin a read that makes the new person's stale.
+    if (shownProfileId.current !== forId) return
     const stillNewest = adaptationsOrder.begin()
     getActiveAdaptationsChecked(forId).then(r => {
       if (shownProfileId.current !== forId || !stillNewest()) return
@@ -862,10 +865,8 @@ function App() {
   }
   /** A new ease-off was saved: on the list at once (B6, 13 Dec 2026), then the refresh confirms it. Only for its own profile. */
   const handleAdaptationsChanged = (added?: PlanAdaptationRow) => {
-    if (added && profile?.id && added.profile_id === profile.id) {
-      adaptationsOrder.added(added)
-      setActiveAdaptations(prev => adaptationsOrder.landed(prev))
-    }
+    // Whose it is is asked of the profile ON SCREEN now, never this render's (B6 review, 3a); added() refuses another's.
+    if (added && adaptationsOrder.added(added)) setActiveAdaptations(prev => adaptationsOrder.landed(prev))
     refreshAdaptations()
   }
   /**
@@ -887,8 +888,11 @@ function App() {
     setRevealSpeedState(speed)
     saveRevealSpeed(profile.id, speed)
   }
-  const reloadMemory = async (profileId: string) => {
+  // `onlyIfShown`: the boot restore's reads land only for the profile still on screen (B6 review, 3b). Setup's own reads
+  // run before its profile is shown, so they never pass it.
+  const reloadMemory = async (profileId: string, onlyIfShown = false) => {
     const [facts, goals, contextFacts] = await Promise.all([getActiveFacts(profileId), getActiveGoals(profileId), getActiveContextFacts(profileId)])
+    if (onlyIfShown && shownProfileId.current !== profileId) return
     setMemoryFacts(facts)
     setMemoryGoals(goals)
     setMemoryContextFacts(contextFacts)
@@ -899,8 +903,10 @@ function App() {
   // is reloaded after any chat write, same "caller reloads after" shape as
   // memory.
   const [groceryItems, setGroceryItems] = useState<GroceryItemRow[]>([])
-  const reloadGrocery = async (profileId: string) => {
-    setGroceryItems(await getAllGroceryItems(profileId))
+  const reloadGrocery = async (profileId: string, onlyIfShown = false) => {
+    const items = await getAllGroceryItems(profileId)
+    if (onlyIfShown && shownProfileId.current !== profileId) return
+    setGroceryItems(items)
   }
   const compiledExerciseExclusions = compileExerciseExclusions(memoryFacts)
   // A LEAN, not a ban — "not a fan of burpees but I'll do them". Reorders the
@@ -1638,7 +1644,8 @@ function App() {
     // survive reload, not just live in manualMealPicks React state.
     if (restoredProfile.id) {
       const todayDate = getSessionDateContext(restoredProfile.id).date
-      getMealPicksForDate(restoredProfile.id, todayDate).then(setManualMealPicks).catch(console.error)
+      const picksFor = restoredProfile.id
+      getMealPicksForDate(picksFor, todayDate).then(picks => { if (shownProfileId.current === picksFor) setManualMealPicks(picks) }).catch(console.error)
     }
 
     // Lazy check-on-load sweep (no scheduled-job infra exists in this
@@ -1853,7 +1860,7 @@ function App() {
         })
         .catch(console.error)
     }
-    if (restoredProfile.id) { void reloadMemory(restoredProfile.id); void reloadGrocery(restoredProfile.id) }
+    if (restoredProfile.id) { void reloadMemory(restoredProfile.id, true); void reloadGrocery(restoredProfile.id, true) }
 
     // Version today's targets when they differ from the last snapshot —
     // fire-and-forget; the M3 trend loop reads this history. changedFromPrior
@@ -1866,7 +1873,7 @@ function App() {
         // the new figure. targetsMoved returns null when nothing actually
         // moved, so the notice cannot fire on a change that did not happen.
         const moved = result.previous && liveTargets ? targetsMoved(result.previous, liveTargets, 'unknown') : null
-        if (result.changedFromPrior && moved) {
+        if (result.changedFromPrior && moved && shownProfileId.current === restoredProfile.id) {
           setAdaptationMessages(prev => [...prev, { text: moved }])
         }
       })
@@ -2306,6 +2313,8 @@ function App() {
       // that effect would find a null ref, decide the profile had changed,
       // and throw its own result away.
       activeProfileIdRef.current = enrichedProfile.id ?? null
+      // The person on screen changes NOW, not at the next render, so a late save or read for the last one is refused.
+      shownProfileId.current = enrichedProfile.id ?? null
       setProfile(enrichedProfile)
       // A BRAND-NEW PROFILE HAS A KNOWN, EMPTY EASE-OFF LIST (the lead's third review of bc08e61, A): nothing can be running
       // on an account made a second ago, so its first session's calibration ramp holds and its evidence counts.
@@ -3566,6 +3575,7 @@ function App() {
       localStorage.removeItem('fitplan_watch_saved')
       // The OLD person's recent foods on Nutrition's + sheet (batch 1): never offered to the next one.
       localStorage.removeItem('fitplan_recent_foods_v1')
+      shownProfileId.current = null
       setProfile(null)
       setMacros(null)
       // Per-profile derived state — leaving this set leaked the previous

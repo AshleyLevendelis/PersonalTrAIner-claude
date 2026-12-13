@@ -62,7 +62,7 @@ export function makeLatestWins() {
  * boot restore or a new ease-off's refresh still in flight was dropped and nothing read again; the list stayed empty or
  * short for the visit (a running knee ease-off missing from the swap, add and rebuild lists) and was still marked read.
  */
-export function makeEaseOffReads() {
+export function makeEaseOffReads(shownProfileId?: () => string | null | undefined) {
   const order = makeLatestWins()
   const endedHere = new Set<string>()
   // A NEW EASE-OFF IS ON THE LIST THE MOMENT IT IS SAVED (B6, 13 Dec 2026). Its refresh used to be the only way in, so
@@ -81,10 +81,16 @@ export function makeEaseOffReads() {
     reset: (): (() => boolean) => { endedHere.clear(); addedHere = []; return start() },
     /** One ease-off ended on this phone: a partial write, so no read is made stale; answers that land leave it out. */
     ended(id: string): void { endedHere.add(id); addedHere = addedHere.filter(a => a.row.id !== id) },
-    /** One ease-off saved on this phone: partial too; every answer carries it until a read begun after it settles it. */
-    added(row: { id?: string | null }): void {
-      if (!row.id) return
+    /**
+     * One ease-off saved on this phone: partial too; every answer carries it until a read begun after it settles it.
+     * ONLY FOR THE PERSON ON SCREEN (B6 review, 3a): a save that finishes after a new plan or another sign-in is the
+     * last person's, so it never joins this list. Answers whether it was taken.
+     */
+    added(row: { id?: string | null; profile_id?: string | null }): boolean {
+      if (!row.id) return false
+      if (shownProfileId && row.profile_id !== shownProfileId()) return false
       addedHere = [...addedHere.filter(a => a.row.id !== row.id), { row, after: begun }]
+      return true
     },
     /**
      * What a landing read applies: its rows, plus any saved here that a read begun after the save has not settled, less
