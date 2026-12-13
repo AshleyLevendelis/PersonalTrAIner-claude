@@ -182,6 +182,28 @@ final class WatchSync {
         return seenBefore ? -1 : end;
     }
 
+    // ------------------------------------------------------------------------------------ 2c. the phone's start
+
+    /** How old a phone start may be and still be followed: a session left running since yesterday is not. */
+    static final long FOLLOW_START_MAX_AGE_MS = 6 * 3600_000L;
+
+    /**
+     * TODAY'S SESSION STARTED ON THE PHONE (his report 13 Dec 2026: "If I start it ... on the phone, it should immediately
+     * update on the watch"). True when the watch should start its weights workout as of the phone's start:
+     *  - the phone's today names a start (its own clock, `phoneStarted`), is today's, and is not finished;
+     *  - no workout runs here;
+     *  - this start was never followed or seen running here (`followedKey`): a workout he ended on the watch is never
+     *    started again by the same phone session;
+     *  - the start is under six hours old (read on the phone's clock, `phoneNow`), and not more than a minute ahead.
+     */
+    static boolean followPhoneStart(long phoneStarted, boolean finished, String phoneDate, String today, boolean watchRunning, long followedKey, long phoneNow) {
+        if (phoneStarted <= 0 || finished || watchRunning) return false;
+        if (phoneDate == null || !phoneDate.equals(today)) return false;
+        if (phoneStarted == followedKey) return false;
+        long age = phoneNow - phoneStarted;
+        return age >= -60_000L && age < FOLLOW_START_MAX_AGE_MS;
+    }
+
     // ------------------------------------------------------------------------------------------ 3. the redraws
 
     /**

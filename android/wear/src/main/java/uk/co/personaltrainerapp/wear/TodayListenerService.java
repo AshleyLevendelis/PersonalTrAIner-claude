@@ -53,6 +53,17 @@ public class TodayListenerService extends WearableListenerService {
                 continue;
             }
             TodayStore.save(this, json);
+            // TODAY'S SESSION STARTED ON THE PHONE (his report 13 Dec 2026): a start already part of a workout here is
+            // noted (ending the watch's never restarts it); a new one brings the watch up on the session, where the
+            // screen starts its workout as of the phone's start (an open screen does it at once, refreshIfOpen).
+            long phoneStart = TodayStore.phoneStarted(json);
+            if (phoneStart > 0 && WorkoutService.LIVE.running && "lift".equals(WorkoutService.LIVE.kind)) TodayStore.followedStart(this, phoneStart);
+            else if (!WorkoutService.appVisible && phoneStart != TodayStore.startWoken(this)
+                    && WatchSync.followPhoneStart(phoneStart, TodayStore.finishedToday(json), TodayStore.dateOf(json), TodayStore.today(),
+                        WorkoutService.LIVE.running, TodayStore.followedStart(this), PhoneLink.phoneNow(this))) {
+                TodayStore.startWoken(this, phoneStart);
+                wakeForSession(this, json);
+            }
             // THE PHONE'S SAVED SETS AND ITS REST (10 Dec 2026, his sync report): the sets it names stop waiting here,
             // the rest it runs runs here to the same end.
             PhoneLink.afterToday(this, json);
@@ -69,4 +80,32 @@ public class TodayListenerService extends WearableListenerService {
         PtTile.refresh(this); // the tiles follow a new session or timer (W-C 4)
         MainActivity.refreshIfOpen();
     }
+
+    /** A full-screen nudge that opens the watch app on today's session, once per phone start (as TimerService.wake). */
+    static void wakeForSession(android.content.Context c, String json) {
+        try {
+            android.app.NotificationManager nm = c.getSystemService(android.app.NotificationManager.class);
+            if (nm.getNotificationChannel(WAKE_CHANNEL) == null) nm.createNotificationChannel(new android.app.NotificationChannel(WAKE_CHANNEL, "Session started", android.app.NotificationManager.IMPORTANCE_HIGH));
+            android.content.Intent i = new android.content.Intent(c, MainActivity.class).putExtra("open", "lift").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            android.app.PendingIntent open = android.app.PendingIntent.getActivity(c, 2, i, android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+            String title = new org.json.JSONObject(json).optString("title", "");
+            android.app.Notification n = new androidx.core.app.NotificationCompat.Builder(c, WAKE_CHANNEL)
+                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setContentTitle(title.isEmpty() ? "Session started" : title)
+                    .setContentText("Started on your phone · tap to follow it here")
+                    .setCategory(androidx.core.app.NotificationCompat.CATEGORY_WORKOUT)
+                    .setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH)
+                    .setAutoCancel(true)
+                    .setTimeoutAfter(60_000)
+                    .setContentIntent(open)
+                    .setFullScreenIntent(open, true)
+                    .build();
+            nm.notify(WAKE_ID, n);
+        } catch (Exception e) {
+            android.util.Log.w("PtToday", "session wake", e);
+        }
+    }
+
+    static final String WAKE_CHANNEL = "pt_session_wake";
+    static final int WAKE_ID = 4207;
 }

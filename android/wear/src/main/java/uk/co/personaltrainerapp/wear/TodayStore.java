@@ -120,6 +120,30 @@ final class TodayStore {
         }
     }
 
+    /** The phone's last today exactly as kept, or null. */
+    static String rawToday(Context c) { return prefs(c).getString("json", null); }
+
+    /**
+     * THE PHONE'S RUNNING SESSION (his report 13 Dec 2026): its start on the phone's clock from today's note, 0 when the
+     * note names none (idle, finished, or an older phone).
+     */
+    static long phoneStarted(String json) {
+        try { return json == null ? 0 : new JSONObject(json).optLong("started", 0); } catch (Exception e) { return 0; }
+    }
+
+    /** The day a phone note is for, or null. */
+    static String dateOf(String json) {
+        try { return json == null ? null : new JSONObject(json).optString("date", null); } catch (Exception e) { return null; }
+    }
+
+    /** The phone start the watch was last brought up for (one nudge per start). */
+    static long startWoken(Context c) { return prefs(c).getLong("startWoken", 0); }
+    static void startWoken(Context c, long key) { prefs(c).edit().putLong("startWoken", key).apply(); }
+
+    /** The phone start the watch has followed, or seen while its own workout ran: never followed (again). */
+    static long followedStart(Context c) { return prefs(c).getLong("followedStart", 0); }
+    static void followedStart(Context c, long key) { prefs(c).edit().putLong("followedStart", key).apply(); }
+
     /** Everything the watch kept for him: the plan, the week ahead, his maximum, his choices and ticks. */
     static void clearAll(Context c) { prefs(c).edit().clear().commit(); }
 

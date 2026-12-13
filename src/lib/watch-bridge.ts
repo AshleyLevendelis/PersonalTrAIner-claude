@@ -146,6 +146,16 @@ export async function tellWatchSignedIn(profileId: string, now = Date.now()): Pr
   try { await a.publishAccount(signedInJson(tag, now)); toldAccount = tag; return true } catch { return false }
 }
 
+/**
+ * A WATCH IN REACH NOW (his report 13 Dec 2026): the phone's link names a connected watch. False on the website, with
+ * no watch, or when the link cannot say; never throws. Read by App to keep today's list live (watch-sync.ts).
+ */
+export async function watchConnected(): Promise<boolean> {
+  const a = await watchBridgeAdapter()
+  if (!a) return false
+  try { return (await a.status()).connected === true } catch { return false }
+}
+
 /** Only the events stamped with this account: anything else was recorded for someone else, and is dropped. */
 export function forThisAccount(events: readonly unknown[], profileId: string): unknown[] {
   const tag = watchAccountTag(profileId)

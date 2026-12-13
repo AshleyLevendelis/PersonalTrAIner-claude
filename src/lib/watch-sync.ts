@@ -175,6 +175,16 @@ export function phoneRestForWatch(endsAtIso: string | null | undefined, totalMs:
   return { endsAt: end, totalMs: Math.max(0, totalMs ?? 0), name: label ?? '' }
 }
 
+/**
+ * TODAY'S SESSION, STARTED ON THE PHONE, for the watch (his report 13 Dec 2026: "If I start it ... on the phone, it should
+ * immediately update on the watch"): its start on this phone's clock while it runs; null when idle or finished.
+ */
+export function phoneStartForWatch(status: string | null | undefined, startedAtIso: string | null | undefined): number | null {
+  if (status !== 'running' || !startedAtIso) return null
+  const t = Date.parse(startedAtIso)
+  return Number.isFinite(t) && t > 0 ? t : null
+}
+
 // ------------------------------------------------------------------------------- 6. on its own second
 /**
  * How long until a count anchored at `anchorMs` shows its next second, plus a few ms so the redraw lands just after.
@@ -195,6 +205,12 @@ export const WATCH_LIVE_MS = 4 * 3600_000
  * was open: a swap made in the chat, or a set ticked while the phone showed Home, waited for it. In the phone app,
  * from the watch's last word for four hours, the list stays drawn (hidden) on every tab. Never on the website.
  */
-export function keepExerciseLive(phoneApp: boolean, lastSeen: number | null, now: number): boolean {
-  return phoneApp && lastSeen != null && now - lastSeen >= 0 && now - lastSeen < WATCH_LIVE_MS
+export function keepExerciseLive(phoneApp: boolean, lastSeen: number | null, now: number, watchConnected = false): boolean {
+  if (!phoneApp || lastSeen == null) return false
+  // A WATCH CONNECTED NOW (his report 13 Dec 2026: "If I swap, add or remove an exercise on the phone, it should
+  // automatically immediately appear on the watch"): the watch app only speaks while it records something, so a watch
+  // opened and idle on his wrist never reached the four hours, and a swap waited for Exercise to be opened. With a watch
+  // in reach that has run our app on this phone before, the list stays live.
+  if (watchConnected) return true
+  return now - lastSeen >= 0 && now - lastSeen < WATCH_LIVE_MS
 }

@@ -21,6 +21,7 @@
 // different week is a separate, view-local concern from P2 onward.
 // ---------------------------------------------------------------------------
 
+import { withinTime } from '@/lib/time-limit'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useDeadlineTick } from './useDeadlineTick'
 import { restForStart, WATCH_REST } from '@/lib/watch-sync'
@@ -687,12 +688,14 @@ export function ActiveSessionProvider({
     }
     let serverCloseFailed = false
     try {
-      const sessionId = await ensureSessionSynced(identity.profileId, identity.date, 'training')
+      // A SERVER THAT NEVER ANSWERS (his report 13 Dec 2026, "you can't end your workout"): past the limit it is a
+      // failed close, finished here and retried later (retryUnclosedSession), never a Finish that hangs.
+      const sessionId = await withinTime(ensureSessionSynced(identity.profileId, identity.date, 'training'))
       // The explicit tap IS the finish moment — on the app's clock, the same
       // one the sets and the start were stamped with. The duration is the
       // training time the finish card shows, so history says the same.
       const minutes = trainingMinutes(startedAt, allSets.map(s => s.completed_at), finishedAtIso)
-      await markSessionCompleted(sessionId, new Date(finishedAtIso), minutes)
+      await withinTime(markSessionCompleted(sessionId, new Date(finishedAtIso), minutes))
     } catch (e) {
       console.error(e)
       serverCloseFailed = true

@@ -3,6 +3,7 @@ import { supabase } from '@/lib/supabase'
 import { addDays } from '@/lib/session-move'
 import { zoneBasis, type ZoneBasis } from '@/lib/heart-zones'
 import { currentAge } from '@/lib/body-units'
+import { withinTime } from '@/lib/time-limit'
 
 // ---------------------------------------------------------------------------
 // ONE ZONE SOURCE (the lead's review, 11 Dec 2026, S3): Profile's table and the cardio card both draw from THIS, the
@@ -74,7 +75,8 @@ export function useZoneBasisRead(profileId: string | null | undefined, date: str
       const b = fallbackZoneBasis(fallbackRef.current, date)
       setRead(b === undefined ? { basis: null, state: 'failed' } : { basis: b, state: 'fallback' })
     }
-    readZoneBasis(profileId, date).then(b => { if (!live) return; if (b === undefined) failed(); else setRead({ basis: b, state: 'read' }) }, failed)
+    // Past the limit, the in-memory profile (his report 13 Dec 2026: the cardio End card waited on this read for ever).
+    withinTime(readZoneBasis(profileId, date)).then(b => { if (!live) return; if (b === undefined) failed(); else setRead({ basis: b, state: 'read' }) }, failed)
     return () => { live = false }
   }, [on, profileId, date, hasFallback, online])
   return read

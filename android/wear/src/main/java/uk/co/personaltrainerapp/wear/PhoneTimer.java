@@ -50,6 +50,12 @@ final class PhoneTimer {
     static boolean live(State s) { return s != null && !"off".equals(s.kind); }
 
     /** The anchor's key: a new start (or a resume, which re-anchors) is a new key; a pause, a stop or off has its own. */
+    /**
+     * REOPENING THE APP LANDS ON THE TIMER while it runs or is paused (his report 13 Dec 2026: "if you exit the timer on
+     * the watch ... it's not easy to get back to it"); never on one that has finished.
+     */
+    static boolean reopenOn(State s, long now) { return live(s) && !s.done && !"done".equals(at(s, now).phase); }
+
     static String key(State s) { return s == null ? "off" : s.kind + ":" + (s.running ? s.startedAt : -1) + ":" + s.done; }
 
     /**

@@ -5,6 +5,7 @@ import type { ExerciseSetLog } from './types'
 import { isLoggableSetWeight, MAX_LOGGABLE_SET_KG } from './set-plausibility'
 import { isMissingColumnError } from './missing-column'
 import { isConnectionFailure } from './connection-error'
+import { withinTime } from './time-limit'
 
 /**
  * THE COLUMN'S PLACEHOLDER, not a measurement: a session row is created with
@@ -1277,22 +1278,24 @@ export async function readSetsForDate(userId: string, date: string, opts: { incl
 async function fetchServerSets(userId: string, date: string): Promise<ExerciseSetLog[] | null> {
   let server: ExerciseSetLog[] | null = null
   try {
-    const { data: session, error: sessionError } = await supabase
+    // A SERVER THAT NEVER ANSWERS IS ONE THAT COULD NOT BE ASKED (his report 13 Dec 2026): Finish reads through here,
+    // so past the limit the phone's own copy is the answer (time-limit.ts).
+    const { data: session, error: sessionError } = await withinTime(supabase
       .from('workout_sessions')
       .select('id')
       .eq('profile_id', userId)
       .eq('date', date)
-      .maybeSingle()
+      .maybeSingle())
     if (!sessionError) {
       if (!session) {
         server = []
       } else {
-        const { data, error } = await supabase
+        const { data, error } = await withinTime(supabase
           .from('exercise_set_logs')
           .select('*')
           .eq('session_id', session.id)
           .order('exercise_name')
-          .order('set_number')
+          .order('set_number'))
         if (!error) server = ((data || []) as ServerSetRow[]).map(r => serverRowToView(r, date))
       }
     }

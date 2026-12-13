@@ -1049,10 +1049,22 @@ function App() {
   const [exerciseLive, setExerciseLive] = useState(() => keepExerciseLive(isPhoneApp(), watchLastSeen(), Date.now()))
   useEffect(() => {
     if (!isPhoneApp()) return
-    const check = () => setExerciseLive(keepExerciseLive(true, watchLastSeen(), Date.now()))
+    let gone = false
+    // A WATCH IN REACH counts as in use (his report 13 Dec 2026): asked only once this phone has heard our watch app.
+    const check = () => {
+      const seen = watchLastSeen()
+      setExerciseLive(keepExerciseLive(true, seen, Date.now()))
+      if (seen == null) return
+      void import('@/lib/watch-bridge').then(m => m.watchConnected()).then(connected => {
+        if (!gone) setExerciseLive(keepExerciseLive(true, watchLastSeen(), Date.now(), connected))
+      }).catch(() => {})
+    }
+    check()
+    const onVisible = () => { if (document.visibilityState === 'visible') check() }
     globalThis.addEventListener?.(WATCH_SEEN, check)
+    document.addEventListener('visibilitychange', onVisible)
     const every = setInterval(check, 60_000)
-    return () => { globalThis.removeEventListener?.(WATCH_SEEN, check); clearInterval(every) }
+    return () => { gone = true; globalThis.removeEventListener?.(WATCH_SEEN, check); document.removeEventListener('visibilitychange', onVisible); clearInterval(every) }
   }, [])
   const bumpCoachData = () => setCoachDataVersion(v => v + 1)
 

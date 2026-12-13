@@ -21,7 +21,7 @@ import type { WatchCardio } from '@/lib/planned-rounds'
 import { watchRampFor, type WatchRampHeld } from '@/lib/watch-ramp'
 import type { ExerciseSetLog } from '@/lib/types'
 import { useActiveSession } from '@/hooks/useActiveSession'
-import { armWatchPress, noteWatchSaved, noteWatchStart, pendingWatchStart, phoneRestForWatch, watchSavedIds, watchStartStep, WATCH_START } from '@/lib/watch-sync'
+import { armWatchPress, noteWatchSaved, noteWatchStart, pendingWatchStart, phoneRestForWatch, phoneStartForWatch, watchSavedIds, watchStartStep, WATCH_START } from '@/lib/watch-sync'
 
 /** The phone's own words for the three answers (coach-voice effortLabel). */
 const EFFORT_WORDS = { easy: 'Too easy', right: 'About right', hard: 'Too hard' } as const
@@ -69,7 +69,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   // tick's facts is the moment to work the build-up out again (the lead's review M1). The payload is text, so a redraw
   // that changes nothing sends nothing.
   const [, setListChanged] = useState(0)
-  const { setDraft, extraSetsFor, status, startSessionAt, restEndsAt, restTotalMs, restLabel } = useActiveSession()
+  const { setDraft, extraSetsFor, status, startSessionAt, startedAtIso, restEndsAt, restTotalMs, restLabel } = useActiveSession()
   // A WEIGHTS WORKOUT STARTED ON THE WATCH (his report 10 Dec 2026): today's session starts here, as of the watch's
   // moment, through the session's own start; never over one running or finished, never another day's.
   const [startTick, setStartTick] = useState(0)
@@ -109,7 +109,8 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   }
   const payload = watchTodayPayload({ date: today, title, estimatedMax: zoneScale === undefined ? undefined : zoneScale?.maxBpm ?? null, restingBpm: zoneScale?.restingBpm ?? null,
     rows: rows.map(r => withFelt(withRamp(r, todayLogs, { draft: setDraft, extras: extraSetsFor }), todayLogs)), cardio, days: days?.map(d => ({ ...d, rows: d.rows.map(r => withRamp(r, [])) })), now, finished,
-    acked: savedTick >= 0 ? watchSavedIds(today) : [], rest: phoneRestForWatch(restEndsAt, restTotalMs, restLabel) })
+    acked: savedTick >= 0 ? watchSavedIds(today) : [], rest: phoneRestForWatch(restEndsAt, restTotalMs, restLabel),
+    started: phoneStartForWatch(status, startedAtIso) })
   useEffect(() => {
     if (payload) void import('@/lib/watch-bridge').then(m => m.publishToday(payload)).catch(() => {})
   }, [payload])
