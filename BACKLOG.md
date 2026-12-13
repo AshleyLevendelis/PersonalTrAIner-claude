@@ -2,6 +2,47 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B6, 13 DEC 2026, THE THIRD REVIEW OF B6 (6d3cb63).** Branch `claude/b6-easeoff-guards`. Each finding
+  re-measured first. **(A, HIGH) His lift came back in the stand-in's role.** The keep pass's read step paired rows BY
+  INDEX after `bringBackStandIns` (which settles the day, so the order can move) and gave his returned lift the
+  stand-in's own catalogue movement and tier. MEASURED on a full-gym plan: his Thursday Front Squat (tier 1) eased for a
+  tier-2 Leg Press, then a rebuild whose fresh draw put another squat in the main slot: his squat was read as an
+  accessory, never matched to the main slot, and the fresh main lift stayed. Fix: a stand-in now records the ROLE of the
+  slot he held (`stands_in_for.slot`: his movement and tier, written by the ease-off marker and by every keep-pass writer,
+  inherited along a chain), `bringBackStandIns` gives his lift that role off the row's own record (identity, never
+  position), and the index-paired override is gone. Old stand-ins with no recorded role keep his lift's own catalogue
+  role. Checks: the main lift returns AS the main lift, once, with no stand-in left; a cross-movement "day's own work"
+  swap returns his lunge in its own slot with its own movement and tier; the on-plan bring-back returns it at tier 1.
+  **(B) Chains.** The ease-off marker named the lift it replaced even when that lift was itself a stand-in (pregnancy, a
+  ban); it now names the lift at the end of the chain, in his role. And an ending put a restored lift back with its own
+  stand-in record stripped, so a pregnancy stand-in became his lift for good; the record is kept.
+  **(C) The coach's "recovered" card** ran the bring-back on the plan the card was drawn on, after `onEndAdaptation` had
+  already replaced it, and saved with a bare `Promise.all` whose failure nobody read. Now: when an ease-off was ended
+  there, the stored plan is read back and used with the profile after the change; the save is all or nothing (the
+  ease-off's own `saveEaseOffWeeks`), a stuck put-back re-reads the stored plan; a failure says so in the receipt.
+  **(D) A refused put-back** was only console-logged under the same "didn't save". `saveEaseOffWeeks` now returns
+  saved / refused / stuck, and a stuck one (and a refused row whose put-back also failed) is said in its own words on
+  both surfaces. **(E)** A code fault quoting "timeout" (`reading 'timeout'`) counted as a dropped connection; it no
+  longer does. **(F)** With no plan start a running ease-off applied to no week (failed open); it now applies (fail safe).
+  **CSCS review (A is a prescription change).** 1 Training effect: his main lift returns as the main lift, so the session
+  keeps its heavy compound and its main-lift progression thread instead of an accessory copy. 2 What it takes away:
+  nothing he had; the fresh draw's other main lift yields to his, as every keep road already does. 3 Fundamentals:
+  pattern coverage and overload are restored, not changed. 4 No floor or ceiling redefined; a returned lift's sets and
+  reps are still priced by `buildReplacementSlot` as before (main-reset unchanged, measured inert on generated data, so
+  not changed). 5 In scope.
+  **NEW WORDS, ASHLEY'S TO CHANGE (flagged):** `EASE_OFF_HALF_SAVED` ("That didn't save, and part of it stayed on your
+  plan: the connection dropped before it could be taken back off. Your plan now shows what was saved.") and
+  `STAND_INS_NOT_BACK` ("Your own exercises couldn't be put back just now, so the ones standing in for them are still
+  on your plan."), both in `coach-voice.ts`.
+  Verified: `test:ease-off-guards` 65 checks (19 new), `test:stand-ins` 24; 16 mutations, 16 caught (the role on the
+  returned row only by `test:stand-ins`; a mutation harness that read only stdout first reported misses, fixed before
+  counting). A role written INTO the build (programming as a main slot) was tried and measured inert, so dropped. Sweep: 424 fast
+  gates, 422 pass; `test:adaptations-respect-trained` (a source window my block outgrew, widened, still caught by
+  removing the offer) and `test:bundle` (app chunk 1 kB over, budget 1945 measured) fixed; drivers adaptation-line,
+  rebuild-card, plan-update, app-boot, swap-request green. Not verified: a real save failure on a phone. Frontend only.
+  **LEAD, NOT FIXED: `test:session-length-change` is flaky on the pre-change tip too** (2 of 12 runs at 6d3cb63): its
+  rebuild is unseeded, and about one draw in six gives a 30-45 session at 2,742-2,793 s, a minute over the 2,700 s cap.
+  A real overrun in some draws, hidden by the missing seed; it needs tracing, not a looser cap.
 - [x] **BUILDER B6, 13 DEC 2026, THE SECOND REVIEW OF B6 (7d23794).** Branch `claude/b6-easeoff-guards`. Each finding
   re-measured first. **(1) A week save that half-landed left an orphan ease-off.** Both ease-off executors saved their
   weeks with `Promise.all`: a seven-day niggle reaching two plan weeks, one saved and one refused, returned a failed
