@@ -1144,6 +1144,15 @@ export function didNotSave(thing: string): string {
 }
 
 /**
+ * AN EASE-OFF THAT DID NOT SAVE AND COULD NOT BE TAKEN BACK OFF EITHER (B6 third review, D): part of it is on his plan
+ * with nothing to end it, so "didn't save" alone would be untrue. The screen re-reads and shows what was saved.
+ */
+export const EASE_OFF_HALF_SAVED = "That didn't save, and part of it stayed on your plan: the connection dropped before it could be taken back off. Your plan now shows what was saved."
+
+/** HIS LIFTS COULD NOT BE PUT BACK (B6 third review, C): the change itself landed, this follow-on did not. */
+export const STAND_INS_NOT_BACK = "Your own exercises couldn't be put back just now, so the ones standing in for them are still on your plan."
+
+/**
  * WHY SOMETHING ON THE "DIDN'T SAVE" LIST DID NOT SAVE, in words — H20, 9 Oct
  * 2026.
  *

@@ -129,7 +129,7 @@ import { timerStartedLine, timerLineInReply, timerRunningLine, lengthLabel, type
 import { whyInYourPlanFor } from '@/lib/why-in-plan'
 import { whyCardioInPlan, whyConditioningExercise } from '@/lib/why-cardio'
 import { isStartingOut } from '@/lib/starting-out'
-import { ask, whichOne, didNotSave, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES } from '@/lib/coach-voice'
+import { ask, whichOne, didNotSave, EASE_OFF_HALF_SAVED, STAND_INS_NOT_BACK, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
 import { buildCoachLiftDoses, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
 import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from '@/lib/dose-ask'
@@ -10250,7 +10250,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           durationDays: payload.durationDays,
         }, mesocycle, result.mesocycle)
         added = recorded.row
-        if (!recorded.row) result.receipt = { landed: [], failed: [{ op: 'save', error: didNotSave('The adaptation') }] }
+        if (!recorded.row) result.receipt = { landed: [], failed: [{ op: 'save', error: recorded.putBack ? didNotSave('The adaptation') : EASE_OFF_HALF_SAVED }] }
       }
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = result.receipt
@@ -10298,11 +10298,21 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           const offer = detectPlanInvalidation(profile, { injuries: nextInjuries })
           onProfileChanged({ injuries: nextInjuries })
           // HIS LIFTS COME BACK WHETHER OR NOT HE TAKES THE REBUILD (the lead's #12): a lift that stood in for one of his
-          // because of this injury goes back to his on every day from today nobody has trained.
-          const back = await bringStandInsBack({ ...profile, injuries: nextInjuries }, mesocycle, await loadEditContext(), exerciseExclusions)
+          // because of this injury goes back to his on every day from today nobody has trained. FROM THE PLAN AS IT NOW
+          // IS (B6 third review, C): when an ease-off was ended above, the plan this card was drawn on is gone, so the
+          // stored one is read back; the profile is the one after the change.
+          const profileAfter = { ...profile, injuries: nextInjuries }
+          const planNow = payload.alsoEndAdaptationId ? (await restoreMesocycle(profile.id!).catch(() => null))?.weeks ?? null : mesocycle
+          const back = planNow
+            ? await bringStandInsBack(profileAfter, planNow, await loadPlanEditContext(profileAfter, planNow, planCreatedAt ?? profile.created_at), exerciseExclusions)
+            : { mesocycle: null, back: 0, failed: true }
           if (back.back > 0) {
-            onMesocycleUpdated(back.mesocycle)
+            onMesocycleUpdated(back.mesocycle!)
             receipt = { landed: [...receipt.landed, `Your plan: ${back.back === 1 ? 'an exercise that stood in for one of yours is' : `${back.back} exercises that stood in for yours are`} back to yours`], failed: [] }
+          } else if (back.failed) {
+            // Said, never silent: the recovery itself landed, his lifts did not come back.
+            if (back.mesocycle && back.mesocycle !== planNow) onMesocycleUpdated(back.mesocycle)
+            receipt = { landed: [...receipt.landed, `Your plan: ${STAND_INS_NOT_BACK}`], failed: [] }
           }
           if (offer) onPlanInvalidated?.(offer)
         }
@@ -10340,7 +10350,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           durationDays: payload.durationDays,
         }, mesocycle, result.mesocycle)
         added = recorded.row
-        if (!recorded.row) result.receipt = { landed: [], failed: [{ op: 'save', error: didNotSave('The adaptation') }] }
+        if (!recorded.row) result.receipt = { landed: [], failed: [{ op: 'save', error: recorded.putBack ? didNotSave('The adaptation') : EASE_OFF_HALF_SAVED }] }
       }
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = result.receipt

@@ -13,7 +13,7 @@
 // ---------------------------------------------------------------------------
 
 import { plansWithinHardDayBudget } from './hard-days'
-import { didNotSave, DAY_MOVE } from './coach-voice'
+import { didNotSave, DAY_MOVE, EASE_OFF_HALF_SAVED } from './coach-voice'
 import { adjustDayVolumeAdvised, describeVolumeChange, isVolumeAdjustable, type VolumeDirection } from './volume-adjust'
 import { rebuildFromCurrentWeek, rebuiltLine, rebuildKeepsLifts, rebuildLoadCarries } from './plan-invalidation'
 import { updateProfileField } from './profile-store'
@@ -1068,7 +1068,7 @@ export async function executeInjuryAdaptation(
   })
   const next = rebuilding
     ? await rebuildForInjury({ profile, injuryCode: payload.injuryCode, exclusions: payload.exclusions, mesocycle, targetDays, context })
-    : markEaseOffStandIns(substitution!.mesocycle, substitution!.touchedSlots, 'injury')
+    : markEaseOffStandIns(mesocycle, substitution!.mesocycle, substitution!.touchedSlots, 'injury')
   const record: AdaptationRecord = {
     version: 2,
     days: targetDays,
@@ -1080,8 +1080,9 @@ export async function executeInjuryAdaptation(
     return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
   }
 
-  if (!(await saveEaseOffWeeks(profile.id, mesocycle, result.mesocycle, 'executeInjuryAdaptation'))) {
-    return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('The adaptation') }] } }
+  const savedInjury = await saveEaseOffWeeks(profile.id, mesocycle, result.mesocycle, 'executeInjuryAdaptation')
+  if (savedInjury !== 'saved') {
+    return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: savedInjury === 'stuck' ? EASE_OFF_HALF_SAVED : didNotSave('The adaptation') }] } }
   }
 
   return {
@@ -1250,13 +1251,12 @@ export async function bringStandInsBack(
   const { bringBackOnPlan } = await import('./keep-his-lifts')
   const r = await bringBackOnPlan(mesocycle, profileAfter, context, exclusions)
   if (r.back.length === 0 || !profileAfter.id) return { mesocycle, back: 0, failed: false }
-  try {
-    await Promise.all(changedWeeks(mesocycle, r.mesocycle).map(w => saveMesocycleWeek(profileAfter.id!, w)))
-  } catch (err) {
-    console.error('bringStandInsBack: saving failed', err)
-    return { mesocycle, back: 0, failed: true }
-  }
-  return { mesocycle: r.mesocycle, back: r.back.length, failed: false }
+  // ALL OR NOTHING (B6 third review, C), the ease-off's own save: a week refused puts back the ones that landed. When the
+  // put-back is refused too, the stored plan is read back, so the screen shows what is really there.
+  const saved = await saveEaseOffWeeks(profileAfter.id, mesocycle, r.mesocycle, 'bringStandInsBack')
+  if (saved === 'saved') return { mesocycle: r.mesocycle, back: r.back.length, failed: false }
+  const stored = saved === 'stuck' ? await restoreMesocycle(profileAfter.id).catch(() => null) : null
+  return { mesocycle: stored?.weeks ?? mesocycle, back: 0, failed: true }
 }
 
 /**
@@ -1267,9 +1267,13 @@ export async function bringStandInsBack(
  * swapped-in lift as his. While the ease-off runs every road checks against the profile with it applied, so nothing
  * comes back early. A slot already standing in keeps its first reason (his own lift is the one to come back).
  */
-export function markEaseOffStandIns(mesocycle: MesocycleWeek[], touched: readonly { weekNumber: number; dayName: string; before: string; after: string | null }[], reason: 'injury' | 'kit'): MesocycleWeek[] {
+export function markEaseOffStandIns(before: readonly MesocycleWeek[], mesocycle: MesocycleWeek[], touched: readonly { weekNumber: number; dayName: string; before: string; after: string | null }[], reason: 'injury' | 'kit'): MesocycleWeek[] {
   const swaps = touched.filter(t => t.after)
   if (swaps.length === 0) return mesocycle
+  // HIS ROW AS IT WAS (B6 third review, A and B): its role in the session, and, when it was itself standing in (her
+  // pregnancy weeks, a rebuild's stand-in), the lift IT stood in for, which is the one to come back (the chain is
+  // followed as the keep pass does).
+  const hisRow = (t: { weekNumber: number; dayName: string; before: string }) => before.find(w => w.week_number === t.weekNumber)?.days.find(d => d.day === t.dayName)?.exercises.find(e => e.name === t.before)
   return mesocycle.map(w => {
     const here = swaps.filter(t => t.weekNumber === w.week_number)
     if (here.length === 0) return w
@@ -1280,7 +1284,10 @@ export function markEaseOffStandIns(mesocycle: MesocycleWeek[], touched: readonl
         if (mine.length === 0) return d
         return { ...d, exercises: d.exercises.map(e => {
           const t = mine.find(x => x.after === e.name)
-          return !t || e.stands_in_for ? e : { ...e, stands_in_for: { name: t.before, reason } }
+          if (!t || e.stands_in_for) return e
+          const his = hisRow(t)
+          const slot = his?.stands_in_for?.slot ?? (his ? { movement_pattern: his.movement_pattern, tier: his.tier } : undefined)
+          return { ...e, stands_in_for: { name: his?.stands_in_for?.name ?? t.before, reason, ...(slot ? { slot } : {}) } }
         }) }
       }),
     }
@@ -1294,18 +1301,19 @@ export function markEaseOffStandIns(mesocycle: MesocycleWeek[], touched: readonl
  * tried, and when any is refused the ones that landed are saved back as they were. False: the ease-off did not start.
  * If the put-back is refused too, the caller re-reads the stored plan (planAsSaved), so the screen shows what is there.
  */
-export async function saveEaseOffWeeks(profileId: string, before: MesocycleWeek[], after: MesocycleWeek[], who: string): Promise<boolean> {
+export async function saveEaseOffWeeks(profileId: string, before: MesocycleWeek[], after: MesocycleWeek[], who: string): Promise<'saved' | 'refused' | 'stuck'> {
   const weeks = changedWeeks(before, after)
   const saved = await Promise.allSettled(weeks.map(w => saveMesocycleWeek(profileId, w)))
-  if (saved.every(r => r.status === 'fulfilled')) return true
+  if (saved.every(r => r.status === 'fulfilled')) return 'saved'
   console.error(`${who}: persisting failed`, saved.find(r => r.status === 'rejected'))
   const landed = weeks.filter((_, i) => saved[i].status === 'fulfilled')
   const putBack = await Promise.allSettled(landed.map(w => {
     const was = before.find(b => b.week_number === w.week_number)
     return was ? saveMesocycleWeek(profileId, was) : Promise.resolve()
   }))
-  if (putBack.some(r => r.status === 'rejected')) console.error(`${who}: putting the weeks that landed back failed too`)
-  return false
+  // A REFUSED PUT-BACK IS SAID (B6 third review, D): weeks that landed are still eased, with no row to end them.
+  if (putBack.some(r => r.status === 'rejected')) { console.error(`${who}: putting the weeks that landed back failed too`); return 'stuck' }
+  return 'refused'
 }
 
 /** Mirrors executeInjuryAdaptation exactly, for the equipment/travel adaptation. */
@@ -1320,15 +1328,16 @@ export async function executeEquipmentAdaptation(
   const substituted = await substituteForEquipment({
     mesocycle, profile, equipmentTier: payload.equipmentTier, targetDays, exclusions: payload.exclusions, context,
   })
-  const result = { ...substituted, mesocycle: markEaseOffStandIns(substituted.mesocycle, substituted.touchedSlots, 'kit') }
+  const result = { ...substituted, mesocycle: markEaseOffStandIns(mesocycle, substituted.mesocycle, substituted.touchedSlots, 'kit') }
   const record: AdaptationRecord = { version: 2, days: targetDays, changes: result.changes }
 
   if (!profile.id) {
     return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
   }
 
-  if (!(await saveEaseOffWeeks(profile.id, mesocycle, result.mesocycle, 'executeEquipmentAdaptation'))) {
-    return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('The adaptation') }] } }
+  const savedKit = await saveEaseOffWeeks(profile.id, mesocycle, result.mesocycle, 'executeEquipmentAdaptation')
+  if (savedKit !== 'saved') {
+    return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: savedKit === 'stuck' ? EASE_OFF_HALF_SAVED : didNotSave('The adaptation') }] } }
   }
 
   return {

@@ -241,8 +241,10 @@ async function revertAdaptation(profileId: string, row: PlanAdaptationRow, statu
     const entry = getExerciseEntry(r.name)
     if (!week || !day || i < 0 || !entry) continue
     const slot = day.exercises[i]
-    const { stands_in_for: _none, ...plain } = slot
-    const built = await buildReplacementSlot(plain as typeof slot, entry, weekProfile(r.weekNumber), week, isMainLiftSlot(slot), planCalibrates, undefined, hold)
+    // A lift put back that was ITSELF standing in (her pregnancy weeks, a rebuild's stand-in) stays one (B6 third review,
+    // B): its record comes with it, so his own lift returns when that reason ends too.
+    const built0 = await buildReplacementSlot(slot, entry, weekProfile(r.weekNumber), week, isMainLiftSlot(slot), planCalibrates, undefined, hold)
+    const built = slot.stands_in_for ? { ...built0, stands_in_for: slot.stands_in_for } : built0
     priced = priced.map(w => (w.week_number !== r.weekNumber ? w : { ...w, days: w.days.map(d => (d.day !== r.dayName ? d : { ...d, exercises: d.exercises.map((e, j) => (j === i ? built : e)) })) }))
     // A day put back exactly keeps its own order and warm-up; any other day goes through the tail every edit runs.
     if (reverted.exact.some(x => x.weekNumber === r.weekNumber && x.dayName === r.dayName)) continue

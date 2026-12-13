@@ -81,11 +81,11 @@ async function main() {
   console.log('\n3. The coach\'s recovered card')
   const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
   const branch = chat.slice(chat.indexOf("} else if (row.kind === 'propose_injury_recovered') {"), chat.indexOf("} else if (row.kind === 'propose_kit_change') {"))
-  check('the recovered card brings his lifts back, saved, with the profile after the change', /await bringStandInsBack\(\{ \.\.\.profile, injuries: nextInjuries \}, mesocycle, await loadEditContext\(\), exerciseExclusions\)/.test(branch) && /onMesocycleUpdated\(back\.mesocycle\)/.test(branch))
+  check('the recovered card brings his lifts back, saved, with the profile after the change', /const profileAfter = \{ \.\.\.profile, injuries: nextInjuries \}/.test(branch) && /await bringStandInsBack\(profileAfter, planNow, await loadPlanEditContext\(profileAfter, planNow, planCreatedAt \?\? profile\.created_at\), exerciseExclusions\)/.test(branch) && /onMesocycleUpdated\(back\.mesocycle!?\)/.test(branch))
   check('...before its rebuild offer, so it happens whether or not he takes it', branch.indexOf('bringStandInsBack(') > -1 && branch.indexOf('bringStandInsBack(') < branch.indexOf('if (offer) onPlanInvalidated'))
   const ex = strip(readFileSync('src/lib/pending-action-executor.ts', 'utf8'))
   const fn = ex.slice(ex.indexOf('export async function bringStandInsBack'), ex.indexOf('export async function bringStandInsBack') + 1200)
-  check('bringStandInsBack saves the weeks that changed and keeps the old plan on a failed save', /bringBackOnPlan\(mesocycle, profileAfter, context, exclusions\)/.test(fn) && /saveMesocycleWeek\(/.test(fn) && /return \{ mesocycle, back: 0, failed: true \}/.test(fn))
+  check('bringStandInsBack saves the weeks that changed all or nothing and keeps the old plan (or the stored one) on a failed save', /bringBackOnPlan\(mesocycle, profileAfter, context, exclusions\)/.test(fn) && /saveEaseOffWeeks\(profileAfter\.id, mesocycle, r\.mesocycle,/.test(fn) && /return \{ mesocycle: stored\?\.weeks \?\? mesocycle, back: 0, failed: true \}/.test(fn))
 
   console.log(`\n${ran} checks ran, ${failures} failed`)
   if (failures > 0) process.exit(1)
