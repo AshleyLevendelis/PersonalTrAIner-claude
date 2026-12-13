@@ -18,16 +18,21 @@ Newest first. One line each.
   already standing in keeps its first reason), and `keepHisLifts` reads his lifts with every stand-in whose reason has
   ended already back, on the days it regenerates, against each week's own profile (marking alone measured 2 of 5 back:
   a stand-in read as his was matched to a fresh slot of its movement and his real lift then counted as "already on the
-  day"). After: 5 of 5 back; with the knee still flagged, none. **The wording is unchanged** ("Profile, Training,
+  day"). After: 5 of 5 back; with the knee still flagged, none. **The derived sweep then caught my first version**
+  (`test:stand-ins`: taking pregnancy off brought Walking Lunges back on 7 days of 30): his returned lift was matched by
+  its OWN movement, and a stand-in from another group never met its fresh slot again. His returned lift now takes the
+  stand-in slot's movement and tier for matching only: `test:stand-ins` 24/24 (each day exactly as before), and the
+  ease-off case gives back every same-movement swap; a swap for "the day's own kind of work" (his lunge off an upper
+  day for a plank) leaves that slot to the fresh build, with no stand-in kept. **The wording is unchanged** ("Profile, Training,
   Update my plan rebuilds it with your usual exercises"); it is now true. Named limit: a slot the ease-off REMOVED (no
   replacement) has nothing to mark, so Update my plan fills it from the fresh plan, not by his old lift's name.
   **(3)** the give-up count no longer counts a throw that says nothing about the ease-off (no connection, a part of the
   app not fetched: retried every load, never ends it), and a count is cleared when the row ended elsewhere (End now, the
   sweep losing the claim). **(8)** App's ordinary "your targets moved" line is said only for the profile still on screen,
-  as the restore's twin already was. `test:ease-off-guards` 45 checks (was 32), 13 mutations, 11 caught; the 2 missed are
-  equivalent on what a check can see: the keep pre-pass using the live profile instead of each week's (the main keep loop
-  refuses the same lift with the week's profile, so the outcome is identical), and — before the fixture moved to
-  Safari's wording — chunk errors, whose Chrome text also matches the connection test. **Recorded, pre-existing, not in
+  as the restore's twin already was. `test:ease-off-guards` 46 checks (was 32), 14 mutations (13 there, 1 on `test:stand-ins`), 13 caught; the one missed
+  is equivalent: the keep pre-pass using the live profile instead of each week's (the main keep loop refuses the same
+  lift with the week's profile, so the outcome is identical). Chunk errors first came back missed because Chrome's
+  wording also matches the connection test; the fixture now uses Safari's, which does not. **Recorded, pre-existing, not in
   this branch:** **(4)** the give-up line is lost if the profile changes mid-restore (the row still ends). **(5)** a late
   `onMesocycleUpdated` / `onProfileChanged` after a sign-in switch (ExerciseTab, the coach's ease-off cards) can land on
   the next person. **(6)** an insert committed whose reply is lost runs the put-back with a live row left. **(7)** a
