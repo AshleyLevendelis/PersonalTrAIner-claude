@@ -2,6 +2,17 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER W8 (4), 13 DEC 2026: A SET THE SERVER REFUSES SHOWS "DIDN'T SAVE" AND RETRY AGAIN (the lead's sweep:
+  `verify:sets-reconnect` §4, 4 of 42, green on `main`, red on this branch).** Traced with a trace in the page, not
+  reasoned: the screen's own read of the day computed its rows (the set still "saving"), the refusal then landed and the
+  store's notice drew the row "didn't save", and only after that did the read's answer reach the screen and put the
+  older "saving" copy back, with no Retry, until the next read. W8's time limit on the day's read (`time-limit.ts`)
+  added the few steps that let the refusal land in that gap; the race itself is older and only hidden on `main` by
+  timing. Fix (`useActiveSession.tsx`, the read's apply): a read that reached the server is applied as the local view
+  over the day's last-known rows it has just written, i.e. the same answer with the phone's marks as they stand NOW;
+  a failed read, or a phone with no storage, applies the read's own rows as before. W8's time limits untouched.
+  Mutation: the old line put back, 4a/4b/4d/4e fail, 42 of 42 ran (1 tried, 1 caught; the existing driver, no new
+  check). Gates: see the commit.
 - [x] **BUILDER W8 (3), 13 DEC 2026: THE NARROW RE-REVIEW OF W8, TWO ITEMS, BOTH RE-MEASURED TRUE AND FIXED.** Branch
   `claude/w8-watch-live-sync`. **1 (HIGH)** the watch screen stays `open` after onPause, so a phone start arriving with
   the app in the background reached `joinPhoneStart` and called `startForegroundService` from the background: Android

@@ -430,7 +430,13 @@ export function ActiveSessionProvider({
       if (mine < appliedSeqRef.current) return          // a later read has already answered
       appliedSeqRef.current = mine
       const reached = read.source === 'server'
-      setLogs(prev => (sameRows(prev, read.rows) ? prev : read.rows))
+      // THE PHONE'S MARKS AS THEY STAND NOW, NOT AS THEY STOOD WHEN THE READ SETTLED (13 Dec 2026, verify:sets-reconnect
+      // §4): a set the server refused in the moments between the read's answer and this line was drawn "didn't save" by
+      // applyLocal, and the read's older copy then put it back to "saving" with no Retry, for good. The read has just
+      // written its answer as the day's last-known rows, so the local view over it is the same answer with today's marks.
+      const local = reached && identity.profileId ? getLocalSetsForDate(identity.profileId, identity.date) : null
+      const rows = local?.lastKnown ? local.rows : read.rows
+      setLogs(prev => (sameRows(prev, rows) ? prev : rows))
       setSetsKnown(read.lastKnown)
       // Back in touch after a failure: send what was waiting NOW rather than
       // whenever the queue's own backoff next comes round (up to a minute).
