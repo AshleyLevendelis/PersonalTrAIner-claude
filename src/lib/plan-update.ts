@@ -25,8 +25,7 @@ import { rebuildFromCurrentWeek } from './plan-invalidation'
 import { describeRebuild } from './rebuild-card'
 import { buildOwedGuard, planDayDate, shortDate, weekdayIndex } from './plan-guard'
 import { fingerprintWeeks, undoStillFits } from './offer-still-holds'
-import { constraintProfile } from './effective-constraints'
-import { keepHisLifts, shapeOf, earnedMainKg } from './keep-his-lifts'
+import { keepHisLifts, shapeOf, earnedMainKg, profileForWeeks } from './keep-his-lifts'
 import {
   PLAN_ENGINE_VERSION, inTestingWeek, landingStillUndoable, planIsOlder, stampEngineVersion,
   type PlanAhead, type PlanUpdateController, type PlanUpdateLive,
@@ -217,11 +216,10 @@ async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdat
   })
   const regenerated = (weekNumber: number, dayName: string) => regen.has(`${weekNumber}|${dayName}`)
   // A RUNNING EASE-OFF REACHES HIS LIFTS TOO: in the weeks it covers, one of his is carried back only if it suits the
-  // profile with that area flagged (the profile the road built those weeks against).
-  const cautious = constraintProfile(live.profile, context.constraints)
-  const eased = (weekNumber: number) => cautious !== live.profile && !!context.constrainedUntil
-    && (next.find(w => w.week_number === weekNumber)?.days ?? []).some(d => { const dt = planDayDate(live.planCreatedAt, weekNumber, d.day); return !!dt && dt >= live.today && dt <= context.constrainedUntil! })
-  const { weeks, arrived } = await keepHisLifts(plan, next, regenerated, { liveWeek: live.liveWeek, exclusions: live.exclusions, planCreatedAt: live.planCreatedAt, profileFor: w => (eased(w) ? cautious : live.profile), loadCarries: true })
+  // profile with that area flagged. ONE DEFINITION (B6 fourth review, 1): the road's own profileForWeeks, which reads a
+  // week it cannot date (no plan start) as eased, never as free.
+  const profileFor = profileForWeeks(live.profile, context, next, live.planCreatedAt, live.today)
+  const { weeks, arrived } = await keepHisLifts(plan, next, regenerated, { liveWeek: live.liveWeek, exclusions: live.exclusions, planCreatedAt: live.planCreatedAt, profileFor, loadCarries: true })
   next = stampEngineVersion(weeks, ahead, regenerated)
 
   const changed: Built['changed'] = []

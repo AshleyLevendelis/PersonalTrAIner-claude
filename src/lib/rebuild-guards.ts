@@ -62,17 +62,57 @@ export function makeLatestWins() {
  * boot restore or a new ease-off's refresh still in flight was dropped and nothing read again; the list stayed empty or
  * short for the visit (a running knee ease-off missing from the swap, add and rebuild lists) and was still marked read.
  */
-export function makeEaseOffReads() {
+export function makeEaseOffReads(shownProfileId?: () => string | null | undefined) {
   const order = makeLatestWins()
   const endedHere = new Set<string>()
+  // A NEW EASE-OFF IS ON THE LIST THE MOMENT IT IS SAVED (B6, 13 Dec 2026). Its refresh used to be the only way in, so
+  // between the save and that read landing the list was one short while it read as known (a just-saved knee ease-off
+  // missing from the swap, add and rebuild lists), and a read already in flight that began before the save landed short
+  // too. Each row saved here is kept with the number of reads begun before it; a read begun AFTER it is the database's
+  // whole answer and settles it (kept if there, gone if ended elsewhere); a read begun before it never drops it.
+  let begun = 0
+  const tokenOf = new WeakMap<() => boolean, number>()
+  let addedHere: { row: { id?: string | null }; after: number }[] = []
+  const start = (): (() => boolean) => { const isCurrent = order.begin(); tokenOf.set(isCurrent, ++begun); return isCurrent }
   return {
     /** A full read starts: every earlier read is stale when it lands. */
-    begin: (): (() => boolean) => order.begin(),
-    /** A whole list written locally (a new person, a reset): earlier reads are stale, and nothing ended carries over. */
-    reset: (): (() => boolean) => { endedHere.clear(); return order.begin() },
+    begin: start,
+    /** A whole list written locally (a new person, a reset): earlier reads are stale, and nothing ended or added carries over. */
+    reset: (): (() => boolean) => { endedHere.clear(); addedHere = []; return start() },
     /** One ease-off ended on this phone: a partial write, so no read is made stale; answers that land leave it out. */
-    ended(id: string): void { endedHere.add(id) },
-    /** What a landing read applies: its rows, less any ended on this phone. */
-    landed<T extends { id?: string | null }>(rows: readonly T[]): T[] { return rows.filter(r => !r.id || !endedHere.has(r.id)) },
+    ended(id: string): void { endedHere.add(id); addedHere = addedHere.filter(a => a.row.id !== id) },
+    /**
+     * One ease-off saved on this phone: partial too; every answer carries it until a read begun after it settles it.
+     * ONLY FOR THE PERSON ON SCREEN (B6 review, 3a): a save that finishes after a new plan or another sign-in is the
+     * last person's, so it never joins this list. Answers whether it was taken.
+     */
+    added(row: { id?: string | null; profile_id?: string | null }): boolean {
+      if (!row.id) return false
+      if (shownProfileId && row.profile_id !== shownProfileId()) return false
+      addedHere = [...addedHere.filter(a => a.row.id !== row.id), { row, after: begun }]
+      return true
+    },
+    /**
+     * What a landing read applies: its rows, plus any saved here that a read begun after the save has not settled, less
+     * any ended here. `read` is the landing read's own `begin`; without it (a local redraw) nothing is settled.
+     */
+    landed<T extends { id?: string | null }>(rows: readonly T[], read?: () => boolean): T[] {
+      const token = read ? tokenOf.get(read) : undefined
+      if (token !== undefined) addedHere = addedHere.filter(a => a.after >= token)
+      const ids = new Set(rows.map(r => r.id).filter(Boolean))
+      const carried = addedHere.filter(a => !ids.has(a.row.id)).map(a => a.row as T)
+      return [...rows, ...carried].filter(r => !r.id || !endedHere.has(r.id))
+    },
   }
+}
+
+/**
+ * WHETHER THE BOOT RESTORE PUTS ITS PROFILE ON SCREEN NOW (B6 sweep, 13 Dec 2026), the same decision as its profile
+ * setter, made synchronously so the restore's own late answers (the "targets moved" line, the sweep and the chain's
+ * messages) are kept for the person it restores. With no kept copy the restore always puts its profile on screen; with
+ * one, only while the kept person is still the one shown (a reset says nobody, another person says themselves).
+ */
+export function restoreClaimsScreen(hasKeptCopy: boolean, shownId: string | null, keptId: string | null): boolean {
+  if (!hasKeptCopy) return true
+  return keptId != null && shownId === keptId
 }

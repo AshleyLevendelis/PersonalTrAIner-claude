@@ -487,7 +487,18 @@ export interface Exercise {
    * every road, once `name` passes the same check again, it comes back and this goes (keep-his-lifts.ts
    * bringBackStandIns). Written by the keep pass and the kept-day stops; generation never writes it.
    */
-  stands_in_for?: { name: string; reason: StandInReason }
+  stands_in_for?: {
+    name: string
+    reason: StandInReason
+    /**
+     * THE ROLE HIS LIFT HAD IN THE SESSION (B6 third review, A): the movement and tier of the slot HE held, read when the
+     * stand-in was written. His lift comes back into that role (a main squat swapped for a tier-2 leg press returns as the
+     * main lift, never as an accessory), and the keep pass matches it to a fresh slot by it. The stand-in's own movement
+     * and tier are its catalogue entry's, never his slot's. Absent on stand-ins written before it: his lift then keeps its
+     * own catalogue role.
+     */
+    slot?: { movement_pattern?: MesocycleMovementPattern; tier?: ExerciseTier }
+  }
   /**
    * What the frozen-load rep bump did this week, when it ran at all (the
    * weight did not move from last week and the lift is eligible):

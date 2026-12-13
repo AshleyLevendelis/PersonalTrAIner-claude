@@ -82,7 +82,7 @@ import { pickAccountabilityCheckIn } from '@/lib/accountability'
 import { undoEatenCorrection } from '@/lib/eaten-correction'
 import { isBirthday } from '@/lib/body-units'
 import { wontText, timingRuleEffect, APPLIES_AT_NEXT_REBUILD } from '@/lib/fact-display'
-import { executeExerciseSwap, executeExerciseRemove, executeExerciseReorder, executeExerciseAdd, type ExerciseAddPayload, executeExerciseBan, type ExerciseBanPayload, undoSessionEdit, type ExerciseRemovePayload, type ExerciseReorderPayload, executeMealSwap, executeMealAddition, applyMealOptionToSlot, undoMealAddition, undoExerciseSwap, executeInjuryAdaptation, executeLastingInjury, executeInjuryRecovered, bringStandInsBack, executeEquipmentAdaptation, executeVolumeChange, volumeStepForWeek, executeSessionShorten,
+import { executeExerciseSwap, executeExerciseRemove, executeExerciseReorder, executeExerciseAdd, type ExerciseAddPayload, executeExerciseBan, type ExerciseBanPayload, undoSessionEdit, type ExerciseRemovePayload, type ExerciseReorderPayload, executeMealSwap, executeMealAddition, applyMealOptionToSlot, undoMealAddition, undoExerciseSwap, executeInjuryAdaptation, executeLastingInjury, executeInjuryRecovered, bringStandInsBack, planAsSavedRead, executeEquipmentAdaptation, executeVolumeChange, volumeStepForWeek, executeSessionShorten,
   executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeCardioDays, type CardioDaysPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, planExerciseDose, executeExerciseDose, type ExerciseDosePayload, pastSessionRow, undoPastDayLog, setPastSetEffort, type PastDayLogToken, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
 import { planSessionKindToday, sessionKindFrom, buildSessionKindTodayProposal, SESSION_KINDS } from '@/lib/session-kind'
 import { STYLE_OPTIONS, OFFERED_STYLE_OPTIONS, DURATION_OPTIONS, GOAL_OPTIONS } from '@/lib/onboarding-slots'
@@ -129,7 +129,7 @@ import { timerStartedLine, timerLineInReply, timerRunningLine, lengthLabel, type
 import { whyInYourPlanFor } from '@/lib/why-in-plan'
 import { whyCardioInPlan, whyConditioningExercise } from '@/lib/why-cardio'
 import { isStartingOut } from '@/lib/starting-out'
-import { ask, whichOne, didNotSave, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES } from '@/lib/coach-voice'
+import { ask, whichOne, didNotSave, EASE_OFF_HALF_SAVED, easeOffHalfSaved, STAND_INS_NOT_BACK, STAND_INS_PART_BACK, STAND_INS_PART_BACK_UNREAD, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
 import { buildCoachLiftDoses, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
 import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from '@/lib/dose-ask'
@@ -153,7 +153,7 @@ import { PAUSE_WORDS } from '@/lib/plan-pause'
 import { exercisesThatFit } from '@/lib/exercise-shortlist'
 import { swapExerciseInMesocycle, type SwapScope } from '@/lib/mesocycle-edit'
 import { swapNameFallback } from '@/lib/swap-name-fallback'
-import { createPlanAdaptation, type PlanAdaptationRow } from '@/lib/plan-adaptations-store'
+import { recordEaseOffOrPutBack, type PlanAdaptationRow } from '@/lib/plan-adaptations-store'
 import { loadPlanEditContext } from '@/lib/plan-edit-context'
 import { planDaysInWindow, describeDateSpan, dayAndMonth, shortDate, type PlanDayOnDate } from '@/lib/plan-guard'
 import { areaInWords, endsOn, isAdaptationActive } from '@/lib/effective-constraints'
@@ -438,7 +438,7 @@ interface ChatAssistantProps {
   /** Temporary changes to the plan running now, loaded by App with the plan. */
   activeAdaptations?: PlanAdaptationRow[]
   /** Fired when a card here starts a temporary change, so App re-reads them. */
-  onAdaptationsChanged?: () => void
+  onAdaptationsChanged?: (added?: PlanAdaptationRow) => void
   /** Ends a temporary change early; resolves to a sentence when it could not. */
   onEndAdaptation?: (id: string) => Promise<string | null>
   /** The rebuild offer — App asks, and only a yes rebuilds. Same road as Profile's. */
@@ -10232,16 +10232,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     } else if (row.kind === 'propose_injury_adaptation') {
       const payload = row.payload as unknown as InjuryAdaptationPayload
       const result = await executeInjuryAdaptation(profile, mesocycle, payload, await loadEditContext())
-      onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
-      receipt = result.receipt
-      const ok = receipt.failed.length === 0
-      title = ok ? RECEIPTS['propose_injury_adaptation'].done : RECEIPTS['propose_injury_adaptation'].failed
-      rows = ok ? receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } }) : []
-      if (ok && profile.id) {
+      // ALL OR NOTHING (B6 review, 1b): the row is recorded BEFORE the plan reaches the screen, and a row that cannot be
+      // saved puts the eased weeks back, so the card never says done over an ease-off nothing can end.
+      let added: PlanAdaptationRow | null = null
+      if (result.receipt.failed.length === 0 && profile.id) {
         // No standard 10-minute Undo here — ending early is a separate,
         // longer-lived action (plan_adaptations.status='ended_early'), not
         // the receipt's own undo button.
-        await createPlanAdaptation({
+        const recorded = await recordEaseOffOrPutBack({
           profileId: profile.id,
           kind: 'injury',
           injuryCode: payload.injuryCode,
@@ -10250,9 +10248,20 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           record: result.record,
           pendingActionId: row.id,
           durationDays: payload.durationDays,
-        })
-        onAdaptationsChanged?.()
+        }, mesocycle, result.mesocycle)
+        added = recorded.row
+        if (!recorded.row) result.receipt = { landed: [], failed: [{ op: 'save', error: recorded.putBack ? didNotSave('The adaptation') : EASE_OFF_HALF_SAVED }] }
       }
+      // HALF SAVED IS SAID AS SEEN (B6 fifth review): when the stored plan could not be read back either, the screen keeps
+      // the plan from before, so the line does not claim it shows what was saved.
+      const drawn = await planAsSavedRead(profile.id, result, mesocycle)
+      onMesocycleUpdated(drawn.weeks)
+      if (!drawn.readBack) result.receipt = { ...result.receipt, failed: result.receipt.failed.map(f => (f.error === EASE_OFF_HALF_SAVED ? { ...f, error: easeOffHalfSaved(false) } : f)) }
+      receipt = result.receipt
+      const ok = receipt.failed.length === 0
+      title = ok ? RECEIPTS['propose_injury_adaptation'].done : RECEIPTS['propose_injury_adaptation'].failed
+      rows = ok ? receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } }) : []
+      if (ok && added) onAdaptationsChanged?.(added)
     } else if (row.kind === 'propose_injury_as_lasting') {
       const payload = row.payload as unknown as LastingInjuryPayload
       const result = await executeLastingInjury(profile, mesocycle, payload, await loadEditContext())
@@ -10293,11 +10302,22 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           const offer = detectPlanInvalidation(profile, { injuries: nextInjuries })
           onProfileChanged({ injuries: nextInjuries })
           // HIS LIFTS COME BACK WHETHER OR NOT HE TAKES THE REBUILD (the lead's #12): a lift that stood in for one of his
-          // because of this injury goes back to his on every day from today nobody has trained.
-          const back = await bringStandInsBack({ ...profile, injuries: nextInjuries }, mesocycle, await loadEditContext(), exerciseExclusions)
+          // because of this injury goes back to his on every day from today nobody has trained. FROM THE PLAN AS IT NOW
+          // IS (B6 third review, C): when an ease-off was ended above, the plan this card was drawn on is gone, so the
+          // stored one is read back; the profile is the one after the change.
+          const profileAfter = { ...profile, injuries: nextInjuries }
+          const planNow = payload.alsoEndAdaptationId ? (await restoreMesocycle(profile.id!).catch(() => null))?.weeks ?? null : mesocycle
+          const back = planNow
+            ? await bringStandInsBack(profileAfter, planNow, await loadPlanEditContext(profileAfter, planNow, planCreatedAt ?? profile.created_at), exerciseExclusions)
+            // No plan to read: said only when the plan on the card had a stand-in to bring back (B6 fifth review).
+            : { mesocycle: null, back: 0, failed: mesocycle.some(w => w.days.some(d => d.exercises.some(e => e.stands_in_for))), why: 'read' as const, unread: false }
           if (back.back > 0) {
-            onMesocycleUpdated(back.mesocycle)
+            onMesocycleUpdated(back.mesocycle!)
             receipt = { landed: [...receipt.landed, `Your plan: ${back.back === 1 ? 'an exercise that stood in for one of yours is' : `${back.back} exercises that stood in for yours are`} back to yours`], failed: [] }
+          } else if (back.failed) {
+            // Said, never silent: the recovery itself landed, his lifts did not come back.
+            if (back.mesocycle && back.mesocycle !== planNow) onMesocycleUpdated(back.mesocycle)
+            receipt = { landed: [...receipt.landed, `Your plan: ${back.why === 'stuck' ? (back.unread ? STAND_INS_PART_BACK_UNREAD : STAND_INS_PART_BACK) : STAND_INS_NOT_BACK}`], failed: [] }
           }
           if (offer) onPlanInvalidated?.(offer)
         }
@@ -10322,13 +10342,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     } else if (row.kind === 'propose_equipment_adaptation') {
       const payload = row.payload as unknown as EquipmentAdaptationPayload
       const result = await executeEquipmentAdaptation(profile, mesocycle, payload, await loadEditContext())
-      onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
-      receipt = result.receipt
-      const ok = receipt.failed.length === 0
-      title = ok ? RECEIPTS['propose_equipment_adaptation'].done : RECEIPTS['propose_equipment_adaptation'].failed
-      rows = ok ? receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } }) : []
-      if (ok && profile.id) {
-        await createPlanAdaptation({
+      let added: PlanAdaptationRow | null = null
+      if (result.receipt.failed.length === 0 && profile.id) {
+        const recorded = await recordEaseOffOrPutBack({
           profileId: profile.id,
           kind: 'equipment',
           equipmentOverride: payload.equipmentTier,
@@ -10337,9 +10353,18 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           record: result.record,
           pendingActionId: row.id,
           durationDays: payload.durationDays,
-        })
-        onAdaptationsChanged?.()
+        }, mesocycle, result.mesocycle)
+        added = recorded.row
+        if (!recorded.row) result.receipt = { landed: [], failed: [{ op: 'save', error: recorded.putBack ? didNotSave('The adaptation') : EASE_OFF_HALF_SAVED }] }
       }
+      const drawn = await planAsSavedRead(profile.id, result, mesocycle)
+      onMesocycleUpdated(drawn.weeks)
+      if (!drawn.readBack) result.receipt = { ...result.receipt, failed: result.receipt.failed.map(f => (f.error === EASE_OFF_HALF_SAVED ? { ...f, error: easeOffHalfSaved(false) } : f)) }
+      receipt = result.receipt
+      const ok = receipt.failed.length === 0
+      title = ok ? RECEIPTS['propose_equipment_adaptation'].done : RECEIPTS['propose_equipment_adaptation'].failed
+      rows = ok ? receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } }) : []
+      if (ok && added) onAdaptationsChanged?.(added)
     } else if (row.kind === 'propose_session_shorten') {
       const payload = row.payload as unknown as SessionShortenPayload
       const result = await executeSessionShorten(profile, mesocycle, payload)

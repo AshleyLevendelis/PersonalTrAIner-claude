@@ -178,6 +178,8 @@ export function profileForWeeks(profile: UserProfile, context: PlanEditContext, 
   const cautious = constraintProfile(profile, context.constraints)
   return weekNumber => {
     if (cautious === profile || !context.constrainedUntil) return profile
+    // NO PLAN START, NO DATES (B6 third review, F): a week that cannot be dated is read as eased, never as free.
+    if (!planCreatedAt) return cautious
     const days = next.find(w => w.week_number === weekNumber)?.days ?? []
     return days.some(d => { const dt = planDayDate(planCreatedAt, weekNumber, d.day); return !!dt && dt >= today && dt <= context.constrainedUntil! }) ? cautious : profile
   }
@@ -189,14 +191,25 @@ export function profileForWeeks(profile: UserProfile, context: PlanEditContext, 
  * takes his lifts for THAT week.
  */
 export async function keepHisLifts(
-  plan: MesocycleWeek[],
+  saved: MesocycleWeek[],
   next: MesocycleWeek[],
   regenerated: (weekNumber: number, dayName: string) => boolean,
   opts: KeepOptions,
 ): Promise<{ weeks: MesocycleWeek[]; arrived: LiftNote[] }> {
   // A near-copy or machine version he chose is judged as itself (hardStopFor), so the table is loaded first.
   await ensureNearCopies()
-  const planCalibrates = calibrates(plan)
+  const planCalibrates = calibrates(saved)
+  // HIS LIFTS ARE READ WITH EVERY STAND-IN WHOSE REASON HAS ENDED ALREADY BACK (B6 second review, 2; K3): a stand-in
+  // read as his own was matched to a fresh slot of its movement, his real lift then counted as "already on the day", and
+  // the stand-in stayed for good (an ease-off that ended without its put-back kept a step-up for his lunge through
+  // Update my plan). Same days, same per-week profile (a running ease-off still rules its lifts out), same function.
+  // His lift comes back in the role HIS slot had (stands_in_for.slot, B6 third review A), so it is matched to the fresh
+  // slot of that movement and tier: a main lift to the main slot, once; never the stand-in's own catalogue role.
+  const plan: MesocycleWeek[] = []
+  for (const w of saved) {
+    plan.push(w.week_number < opts.liveWeek ? w
+      : (await bringBackStandIns(w, dayName => regenerated(w.week_number, dayName), opts.profileFor(w.week_number), saved, opts, planCalibrates)).week)
+  }
   // FROM 28 WEEKS PREGNANT THE WEIGHTS HOLD (late-pregnancy-hold.ts): weeks dated from the plan start, and the pass over
   // the finished weeks at the end, as every road that writes a replacement does.
   const baseProfile = opts.profileFor(opts.liveWeek)
@@ -228,14 +241,15 @@ export async function keepHisLifts(
         // An INJURY'S REHAB DRILL is the fresh plan's, never one of his ordinary lifts (and his old drill does not
         // stand in for an ordinary slot).
         if (rehab(slot.name)) continue
-        const main = isMainLiftSlot(slot)
+        const main = isMainLiftSlot(roleOf(slot))
         // His lift for this slot: his main lift for the main slot; otherwise the first of his not yet placed with the
         // same movement, then the same tier. A slot already holding one of his keeps it.
-        const mine = his.exercises.filter(e => !isMovementPrepRow(e) && !rehab(e.name) && !used.has(lower(e.name)) && isMainLiftSlot(e) === main)
+        // HIS SLOT'S ROLE, never a stand-in's own (B6 fourth review, 4): a stand-in still running matches by the slot it holds.
+        const mine = his.exercises.filter(e => !isMovementPrepRow(e) && !rehab(e.name) && !used.has(lower(e.name)) && isMainLiftSlot(roleOf(e)) === main)
         const already = mine.find(e => lower(e.name) === lower(slot.name))
         if (!already && comesBack(profile, week.week_number, slot.name)) {
           // The healed joint's work, back as the rebuild said it would be; it stands in for one of his, which is used.
-          const stands = main ? mine[0] : mine.find(e => e.movement_pattern && e.movement_pattern === slot.movement_pattern) ?? mine.find(e => e.tier && e.tier === slot.tier)
+          const stands = main ? mine[0] : mine.find(e => roleOf(e).movement_pattern && roleOf(e).movement_pattern === slot.movement_pattern) ?? mine.find(e => roleOf(e).tier && roleOf(e).tier === slot.tier)
           if (stands) used.add(lower(stands.name))
           arrived.push({ week: week.week_number, day: day.day, name: slot.name, ...(stands ? { replaces: stands.name } : {}) })
           continue
@@ -259,7 +273,7 @@ export async function keepHisLifts(
           if (want !== mine[0]) used.add(lower(mine[0].name))
         }
         const pick = (main ? want : undefined) ?? already
-          ?? (main ? mine[0] : mine.find(e => e.movement_pattern && e.movement_pattern === slot.movement_pattern) ?? mine.find(e => e.tier && e.tier === slot.tier))
+          ?? (main ? mine[0] : mine.find(e => roleOf(e).movement_pattern && roleOf(e).movement_pattern === slot.movement_pattern) ?? mine.find(e => roleOf(e).tier && roleOf(e).tier === slot.tier))
         if (!pick) { if (!main && !his.exercises.some(e => lower(e.name) === lower(slot.name))) arrived.push({ week: week.week_number, day: day.day, name: slot.name }); continue }
         used.add(lower(pick.name))
         if (lower(pick.name) === lower(slot.name)) {
@@ -278,7 +292,7 @@ export async function keepHisLifts(
           // REMEMBERS WHOSE PLACE IT TOOK (K3), so his lift comes back on any road once that reason ends.
           arrived.push({ week: week.week_number, day: day.day, name: slot.name, replaces: pick.name })
           if (entry) {
-            const standIn: Exercise = { ...slot, stands_in_for: { name: pick.stands_in_for?.name ?? pick.name, reason: stopReason(profile, week.week_number, pick.name) } }
+            const standIn: Exercise = { ...slot, stands_in_for: { name: pick.stands_in_for?.name ?? pick.name, reason: stopReason(profile, week.week_number, pick.name), slot: roleOf(pick) } }
             w = { ...w, days: w.days.map(d => (d.day === day.day ? { ...d, exercises: d.exercises.map((e, j) => (j === i ? standIn : e)) } : d)) }
           }
           continue
@@ -336,6 +350,11 @@ export async function keepHisLifts(
   return { weeks: holdLatePregnancyWeeks(settledOut, baseProfile, hold, (weekNumber, day) => !regenerated(weekNumber, day)), arrived: [...arrived, ...back] }
 }
 
+/** THE ROLE HIS ROW HAD (stands_in_for.slot): its own, or, when it was itself standing in, the role it inherited. */
+function roleOf(e: Exercise): NonNullable<NonNullable<Exercise['stands_in_for']>['slot']> {
+  return e.stands_in_for?.slot ?? { movement_pattern: e.movement_pattern, tier: e.tier }
+}
+
 /** WHY A HARD STOP RULES A LIFT OUT FOR HIM, for a stand-in's provenance (K3): the same check hardStops makes. */
 function standInReason(weeks: readonly MesocycleWeek[], opts: Pick<KeepOptions, 'exclusions' | 'planCreatedAt'>): (profile: UserProfile, weekNumber: number, name: string) => StandInReason {
   const stop = hardStopFor(weeks, opts)
@@ -375,8 +394,13 @@ export async function bringBackStandIns(
       const { stands_in_for: _gone, ...rest } = slot
       // His lift is already on the day (another slot brought it back): this one stands in for nothing now.
       if (exercises.some(e => lower(e.name) === lower(his))) { exercises = exercises.map((e, j) => (j === i ? rest as Exercise : e)); continue }
-      const built = await buildReplacementSlot(rest as Exercise, entry, profile, w, isMainLiftSlot(slot), planCalibrates, undefined, hold)
-      exercises = exercises.map((e, j) => (j === i ? built : e))
+      // HIS LIFT COMES BACK IN HIS SLOT'S ROLE (B6 third review, A): its movement and tier are the slot he held, read off
+      // this row's own record (never paired by position), so a main lift that a tier-2 lift stood in for is the main lift
+      // again. A stand-in written before the role was recorded keeps the old behaviour (his lift's own catalogue role).
+      const role = slot.stands_in_for?.slot
+      // Priced as the role he held (B6 fourth review, low): a main slot is priced as a main lift whatever stood in for it.
+      const built = await buildReplacementSlot(rest as Exercise, entry, profile, w, isMainLiftSlot(roleOf(slot)), planCalibrates, undefined, hold)
+      exercises = exercises.map((e, j) => (j === i ? { ...built, ...(role ?? {}) } : e))
       back.push({ week: week.week_number, day: day.day, name: his, replaces: slot.name, back: true })
     }
     if (exercises.every((e, j) => e === day.exercises[j])) continue
@@ -431,8 +455,8 @@ export async function stopsOnKeptDays(
       const pick = getReplacementCandidates(slot.name, profile, opts.exclusions, undefined, patterns)
         .find(c => allowed(profile, week.week_number, c.exercise.name) && !exercises.some(e => lower(e.name) === lower(c.exercise.name)))
       if (!pick) { exercises = exercises.filter((_, j) => j !== i); i--; continue }
-      const built = await buildReplacementSlot(slot, pick.exercise, profile, w, isMainLiftSlot(slot), planCalibrates, undefined, latePregnancyHold(profile, [...weeks], opts.planCreatedAt))
-      const standIn: Exercise = { ...built, stands_in_for: { name: slot.stands_in_for?.name ?? slot.name, reason: reason(profile, week.week_number, slot.name) } }
+      const built = await buildReplacementSlot(slot, pick.exercise, profile, w, isMainLiftSlot(roleOf(slot)), planCalibrates, undefined, latePregnancyHold(profile, [...weeks], opts.planCreatedAt))
+      const standIn: Exercise = { ...built, stands_in_for: { name: slot.stands_in_for?.name ?? slot.name, reason: reason(profile, week.week_number, slot.name), slot: roleOf(slot) } }
       exercises = exercises.map((e, j) => (j === i ? standIn : e))
     }
     w = { ...w, days: w.days.map(d => (d.day === day.day ? { ...d, exercises } : d)) }
@@ -529,7 +553,7 @@ export function undoKeepingPregnancyRules(previous: MesocycleWeek[], rebuilt: Me
       kept += bad.length
       if (rd && rd.exercises.length === d.exercises.length && bad.every(i => !banned(w.week_number, rd.exercises[i].name))) {
         // The kept slot stands in for his move (K3): it goes back to his once her weeks allow it.
-        return { ...d, exercises: d.exercises.map((e, i) => (bad.includes(i) ? { ...rd.exercises[i], stands_in_for: rd.exercises[i].stands_in_for ?? { name: e.stands_in_for?.name ?? e.name, reason: 'pregnancy' as const } } : e)) }
+        return { ...d, exercises: d.exercises.map((e, i) => (bad.includes(i) ? { ...rd.exercises[i], stands_in_for: rd.exercises[i].stands_in_for ?? { name: e.stands_in_for?.name ?? e.name, reason: 'pregnancy' as const, slot: roleOf(e) } } : e)) }
       }
       return rd ?? { ...d, exercises: d.exercises.filter((_, i) => !bad.includes(i)) }
     })

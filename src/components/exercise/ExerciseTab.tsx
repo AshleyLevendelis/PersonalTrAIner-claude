@@ -72,7 +72,7 @@ interface ExerciseTabProps {
   endingAdaptationId?: string | null
   onEndAdaptation?: (id: string) => Promise<string | null>
   /** Fired when a row here starts a temporary change, so App re-reads them. */
-  onAdaptationsChanged?: () => void
+  onAdaptationsChanged?: (added?: PlanAdaptationRow) => void
   profileId?: string
   /** Fired when steps are logged HERE, so the chat tab (which never unmounts) re-reads them. */
   planCreatedAt?: string
@@ -302,7 +302,7 @@ export function ExerciseTab({
     const r = await applyInjuryFromRow(saved, mesocycle, planCreatedAt, answer.hurt, answer.area, exclusions)
     if (r.mesocycle) onMesocycleUpdated?.(r.mesocycle)
     if (r.addInjuryCode) onProfileChanged?.({ injuries: [...(saved.injuries ?? []), r.addInjuryCode] })
-    if (r.mesocycle) onAdaptationsChanged?.()
+    if (r.mesocycle) onAdaptationsChanged?.(r.adaptation)
     return r.message
   }, [storedProfile, profile, mesocycle, planCreatedAt, exclusions, onMesocycleUpdated, onProfileChanged, onAdaptationsChanged])
 
@@ -311,7 +311,7 @@ export function ExerciseTab({
     if (!saved || !mesocycle) return 'No plan to edit.'
     const { applyEquipmentFromRow } = await import('@/lib/screen-adaptations')
     const r = await applyEquipmentFromRow(saved, mesocycle, planCreatedAt, tier, exclusions)
-    if (r.mesocycle) { onMesocycleUpdated?.(r.mesocycle); onAdaptationsChanged?.() }
+    if (r.mesocycle) { onMesocycleUpdated?.(r.mesocycle); onAdaptationsChanged?.(r.adaptation) }
     return r.message
   }, [storedProfile, profile, mesocycle, planCreatedAt, exclusions, onMesocycleUpdated, onAdaptationsChanged])
 

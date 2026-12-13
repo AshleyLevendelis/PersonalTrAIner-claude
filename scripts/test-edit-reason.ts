@@ -323,11 +323,16 @@ async function kitAndExclusions() {
   check('...and its caller passes that refusal on rather than dropping it', /const adaptation = await buildEquipmentAdaptationProposal\([^)]*\)\s*if \(adaptation && 'refusal' in adaptation\) refusal = adaptation\.refusal/.test(chat))
 
   // --- (c) bans are honoured, RUN ---
+  // An insert answers with its row, as the database does (B6 review: a start with no row saved is now a failed start).
+  let inserting = false
   const ok: unknown = new Proxy(function () {}, {
-    get: (_t, prop) => (prop === 'then' ? (resolve: (v: unknown) => void) => resolve({ data: null, error: null }) : ok),
+    get: (_t, prop) => {
+      if (prop === 'insert') inserting = true
+      return prop === 'then' ? (resolve: (v: unknown) => void) => resolve({ data: inserting ? { id: 'row-1' } : null, error: null }) : ok
+    },
     apply: () => ok,
   })
-  setSupabaseClient({ from: () => ok, rpc: () => ok } as never)
+  setSupabaseClient({ from: () => { inserting = false; return ok }, rpc: () => ok } as never)
   const quietLog = console.log; const quietWarn = console.warn
   const hush = async <T>(fn: () => Promise<T>): Promise<T> => { console.log = () => {}; console.warn = () => {}; try { return await fn() } finally { console.log = quietLog; console.warn = quietWarn } }
 

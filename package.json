@@ -842,6 +842,7 @@
     "test:hard-stops": "tsx scripts/test-hard-stops.ts",
     "test:load-rule-plates": "tsx scripts/test-load-rule-plates.ts",
     "test:ease-off-ending": "tsx scripts/test-ease-off-ending.ts",
+    "test:ease-off-guards": "tsx scripts/test-ease-off-guards.ts",
     "test:ceiling-reconcile": "tsx scripts/test-ceiling-reconcile.ts",
     "test:stand-ins-return": "tsx scripts/test-stand-ins-return.ts",
     "test:latest-wins": "tsx scripts/test-latest-wins.ts",
