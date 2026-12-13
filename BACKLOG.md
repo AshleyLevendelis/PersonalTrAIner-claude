@@ -2,6 +2,38 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER W8, 13 DEC 2026: WATCH AND PHONE LIVE IN STEP, AND ENDING WITH NO INTERNET (his report, his words:
+  "If I swap, add or remove an exercise on the phone, it should automatically immediately appear on the watch. If I start
+  it, start a timer or use a timer on the phone, it should immediately update on the watch ... if you exit the timer on
+  the watch ... it's not easy to get back to it ... when you don't have an internet connection, you can't end your
+  workout").** Branch `claude/w8-watch-live-sync`. Traced first (an investigator read the watch End and re-entry paths).
+  **1 (edits)**: the phone sends today's session only while the Exercise list is drawn; W7 kept it drawn on every tab for
+  4 h after the watch last SPOKE, and an idle watch app sends nothing, so a chat swap waited for Exercise to open. Now
+  also kept live while a watch is connected (the phone link's own status, asked once our watch app has ever been heard
+  here; on open, return and each minute). Every edit road (screen, coach, offline-queued, Undo) changes the list's rows,
+  so one gate covers them all. **2 (start, timers)**: timers were already sent on every change (W1 Dec/W7). The
+  SESSION'S START was never sent, and a phone rest reached the watch only with a watch workout running. Today's note now
+  carries `started` (the phone's clock); the watch starts its weights workout as of it, read onto its clock
+  (`WatchSync.followPhoneStart`: today's, not finished, nothing running, under 6 h, never the same start twice, so an End
+  on the watch stays ended), follows the phone's rest at once, and never sends a lift-start back. The app open: at once;
+  closed: a full-screen "Started on your phone" nudge (Android does not let a background listener start a health
+  workout), tap to follow. Never without heart permission. **3 (back in)**: every running workout already had a face
+  chip; gaps were (a) a walk ended and not saved (service gone, the app reopened on Home and the walk was never sent):
+  `LIVE.unsaved`, reopening lands on Save; (b) a phone timer: reopening landed on Home, now on the timer while running
+  or paused (`PhoneTimer.reopenOn`). **4 (End offline)**: nothing on the watch's End needs the internet (an outbox). The
+  stuck points were the PHONE's: Finish, the cardio End card's zone read and a watch End's cardio read await Supabase
+  calls with no time limit, so a connection that answers nothing hangs them. New `time-limit.ts` (8 s, then the "could
+  not ask" road already there: the phone's copy, a failed close retried later) on fetchServerSets, Finish's close,
+  readCardioLogs and the zone read. And the watch's End said "logged on your phone" while it was still waiting on the
+  watch: now "Saved on watch · It goes to your phone when it's back in reach", redrawn when the phone is heard.
+  CSCS review: nothing prescribed changes (sets, reps, load, rest and order untouched). Verified: `test:watch-live-sync`
+  (31 checks, 21/21 mutations caught); 212 derived gates green; 5 older source checks (watch-app 2, watch-flow 1,
+  watch-sync 2) re-anchored on the new lines, 3/3 re-mutated caught; watch compiled offline with
+  `-XDshould-stop.ifError=FLOW`: only the missing-library errors main also has, no new symbol names. NOT verified: any of
+  it on his phone and watch (needs both rebuilt; steps in `docs/handover/watch-sync-test.md`). NOT DONE, named: (i) with
+  another day tapped on Exercise's strip the list is not today's and sends nothing; (ii) the watch's workout state is
+  in memory only, so a killed watch process loses it; (iii) a timer started on the phone with the watch app closed gets
+  a 60 s nudge, not a face chip, until the app is opened once (TimerService starts only from the app).
 - [x] **BUILDER B5i (5), 13 DEC 2026: THE REVIEW OF 5036896..198158a, TWO ITEMS.** Branch `claude/b5-d2`.
   **1 (MEDIUM, safety-adjacent)**: ending an ease-off early called the ease-off order's `begin()` and then wrote a
   PARTIAL list (the old list less one row). `begin()` made every read in flight stale, so (A) End tapped during the boot

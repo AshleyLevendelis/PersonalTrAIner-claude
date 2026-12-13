@@ -165,7 +165,7 @@ public class MainActivity extends ComponentActivity {
                 else if (l.holdId != null) { if (screen == Screen.HOLD) { main.removeCallbacks(holdTicker); holdTicker.run(); } else drawHold(); }
                 else if (screen != Screen.EDIT && screen != Screen.LIST && screen != Screen.SETUP && screen != Screen.HOLD) showLift();
             } else if (WorkoutService.paused()) showPaused(); else showCardio();
-        } else if (l.unsaved && "cardio".equals(l.kind) && screen != Screen.CARDIO_DONE && screen != Screen.EFFORT) {
+        } else if (l.unsaved && "cardio".equals(l.kind) && screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SETUP) {
             // ENDED, NOT YET SAVED (his report 13 Dec 2026): back on its Save screen, never the home.
             showCardioDone();
         } else if (screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SUMMARY && screen != Screen.SENT && screen != Screen.SETUP && screen != Screen.TIMER && !(screen == Screen.CARDIO_START && hasLifting())) {

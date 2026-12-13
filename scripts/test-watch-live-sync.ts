@@ -152,7 +152,7 @@ public final class LiveCheck {
     && /putExtra\(EXTRA_STARTED_AT, watchStartedAt\)\.putExtra\(EXTRA_FROM_PHONE, true\)/.test(svc) && /static long phoneStarted\(String json\)/.test(store))
   const resume = act.slice(act.indexOf('protected void onResume()'), act.indexOf('protected void onNewIntent('))
   check('W8. reopening: an ended, unsaved cardio workout lands on Save; with nothing running, a live timer lands on the timer, else the home',
-    /\} else if \(l\.unsaved && "cardio"\.equals\(l\.kind\) && screen != Screen\.CARDIO_DONE && screen != Screen\.EFFORT\) \{\s*showCardioDone\(\);/.test(resume)
+    /\} else if \(l\.unsaved && "cardio"\.equals\(l\.kind\) && screen != Screen\.CARDIO_DONE && screen != Screen\.EFFORT && screen != Screen\.SETUP\) \{\s*showCardioDone\(\);/.test(resume)
     && /if \(PhoneTimer\.reopenOn\(TodayStore\.readTimer\(this\), PhoneLink\.phoneNow\(this\)\)\) showTimer\(\); else showHome\(\);/.test(resume))
   check('W9. "unsaved" is set at a cardio End, cleared at a start, a save and a discard',
     /l\.running = false;\s*l\.unsaved = "cardio"\.equals\(l\.kind\);/.test(svc) && /l\.pausedAt = 0; l\.pausedMs = 0; l\.unsaved = false;/.test(svc)

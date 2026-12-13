@@ -2167,6 +2167,12 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   rule on the phone side. `test:watch-sync`, `verify:watch-sets` §11, his test `docs/handover/watch-sync-test.md`. Needs
   a phone and watch rebuild
 
+- **And live, both ways, with no internet needed to end (W8, his report 13 Dec 2026)**: today's list stays live while
+  a watch is in reach, so every edit reaches it at once; the phone's session start starts the watch's workout as of it
+  (never twice, never after he ended it there) and its rest follows; the watch app reopens on a running timer and on
+  Save for an ended walk; every read or write in front of an End gives up after 8 s (`time-limit.ts`), and the watch
+  says "Saved on watch" while its End waits there. `test:watch-live-sync`. Needs a phone and watch rebuild
+
 ### His requests of 27 Nov 2026
 - **The watch's round timer setup is his chosen design: his words 4 Dec 2026, "this is better"**
   (`docs/design/watch/round-timer-setup-2026-12-04.png`): three pills, the value large with − and +, the bezel arc, the

@@ -740,7 +740,7 @@ async function main() {
     /new OngoingActivity\.Builder\(this, NOTIFICATION_ID, b\)[\s\S]{0,120}setStaticIcon\(iconFor\(LIVE\.kind, LIVE\.activity\)\)[\s\S]{0,400}\.apply\(this\);[\s\S]{0,200}return b\.build\(\);/.test(svcHr)
     && /new Status\.TimerPart\(LIVE\.restEndsAt\)/.test(svcHr) && /new Status\.StopwatchPart\(/.test(svcHr)
     && /implementation "androidx\.wear:wear-ongoing:/.test(read('android/wear/build.gradle')))
-  check('...posted again once the workout has begun, so the face\'s clock counts from its start', /begin\(kind == null[^;]*;\s*showRunning\(\);/.test(svcHr))
+  check('...posted again once the workout has begun, so the face\'s clock counts from its start', /begin\(kind == null[^;]*;\s*(?:if \(fromPhone\) followTodayRest\(this\);\s*)?showRunning\(\);/.test(svcHr))
   // (4) The summary (28 Nov 2026 redesign): time, sets and exercises, kilograms lifted, and Save.
   check('the summary says the sets, the exercises and the kilograms lifted, from LiftFlow\'s words, with Save', /LiftFlow\.summaryLine\(sets, exercises\)/.test(mainT) && /LiftFlow\.liftedLine\(lifted\)/.test(mainT) && /mint\("Save", 300, 92, 38, false, R\.drawable\.ic_check, v -> endLift\(\)\)/.test(mainT))
 
@@ -1093,7 +1093,7 @@ async function main() {
       /if \(screen == Screen\.SETUP && setupView != null\) \{ int\[\] now = TodayStore\.timerSetup\(this\); setupView\.settings\(now\[3\], now\[4\]\); \}/.test(m12)
       && /void settings\(int leadIn, int sound\) \{[^}]*this\.leadIn = leadIn;\s*this\.sound = sound;\s*invalidate\(\);/.test(rv) && !/settings\([^)]*\)\s*\{[^}]*setup\.(set|select|rounds|work|rest)/.test(rv))
     check('a screen-off keeps the setup screen as he left it: onResume never redraws it, with or without a lift running',
-      /else if \(screen != Screen\.EDIT && screen != Screen\.LIST && screen != Screen\.SETUP && screen != Screen\.HOLD\) showLift\(\);/.test(m12) && /screen != Screen\.SENT && screen != Screen\.SETUP && !\(screen == Screen\.CARDIO_START/.test(m12))
+      /else if \(screen != Screen\.EDIT && screen != Screen\.LIST && screen != Screen\.SETUP && screen != Screen\.HOLD\) showLift\(\);/.test(m12) && /screen != Screen\.SENT && screen != Screen\.SETUP && (?:screen != Screen\.TIMER && )?!\(screen == Screen\.CARDIO_START/.test(m12) && /l\.unsaved && \"cardio\"\.equals\(l\.kind\) && screen != Screen\.CARDIO_DONE && screen != Screen\.EFFORT && screen != Screen\.SETUP\)/.test(m12))
     check('a press acts only as a tap: the control under the finger going down and coming up, inside the touch slop (a drag onto START starts nothing)',
       /if \(action == MotionEvent\.ACTION_DOWN\) \{ downTarget = target\(e\);/.test(rv) && /boolean tap = RoundSetup\.isTap\(downTarget, t, Math\.hypot\(e\.getX\(\) - downX, e\.getY\(\) - downY\), slop\);[\s\S]{0,80}if \(!tap\) return true;/.test(rv)
       && /return down != NONE && down == up && travelled <= slop;/.test(rs))
