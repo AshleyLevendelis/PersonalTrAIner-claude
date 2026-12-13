@@ -616,7 +616,13 @@ function scoreProgression(profile: UserProfile, mesocycle: MesocycleWeek[]): Dim
         // progression; only flag flat/decreasing load when there was
         // somewhere for it to actually go.
         const pinnedAtFloor = l1 <= floor && l2 <= floor && l3 <= floor
-        if (expectsLoadRamp && !pinnedAtFloor && !(l1 <= l2 && l2 <= l3 && l3 > l1)) {
+        // A TESTING-WEEK MAIN LIFT WITH THE CALIBRATION RAMP (B5g, 12 Dec 2026; calibration-ramp.ts) is printed at the
+        // estimate on purpose: the ramp in the session and set 1's answer are its margin, not a discount, so it is not
+        // "not conservative"; and unlogged it holds at the estimate (his 3 Dec rule) while its reps climb, until set 1
+        // rewrites weeks 2-3 from what he lifted, so a flat printed load there is not a stall. Both counts before
+        // 12 Dec 2026 are NOT comparable.
+        const ramped = e1.calibration_ramp === 'first'
+        if (expectsLoadRamp && !pinnedAtFloor && !ramped && !(l1 <= l2 && l2 <= l3 && l3 > l1)) {
           violatedRules.add('load_not_progressing')
           deductions.push({
             rule: 'load_not_progressing', day: day.day, weekNumber: 1,
@@ -663,7 +669,7 @@ function scoreProgression(profile: UserProfile, mesocycle: MesocycleWeek[]): Dim
         // path, so l1/l3 for those can still sit close to 1.0 on a heavy
         // lift — which is exactly why this check only fires when the ratio
         // is suspiciously close to 1 (>0.97), not merely high.
-        if (expectsLoadRamp && w1.isCalibrationWeek && l3 > floor && l1 > l3 * 0.97) {
+        if (expectsLoadRamp && w1.isCalibrationWeek && !ramped && l3 > floor && l1 > l3 * 0.97) {
           violatedRules.add('calibration_not_conservative')
           deductions.push({
             rule: 'calibration_not_conservative', day: day.day, weekNumber: 1,

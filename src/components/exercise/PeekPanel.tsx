@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { X } from 'lucide-react'
-import { ReadOnlyDayList } from './ReadOnlyDayList'
+import { ReadOnlyDayList, type ReadOnlyDayListProps } from './ReadOnlyDayList'
 import { whatYouDid } from '@/lib/session-derive'
 import { splitActivity } from '@/lib/cardio-lines'
 import { plannedSessionRow } from '@/lib/planned-rounds'
@@ -74,7 +74,10 @@ export function PeekPanel({
   dayLabel,
   movedFromDayName,
   sessionLength,
+  rampFacts,
 }: {
+  /** What is already known about the lifter, so a ramp that will stand down is drawn stood down (L3). */
+  rampFacts?: ReadOnlyDayListProps['rampFacts']
   workout: WorkoutDay
   onExit: () => void
   onSwap: (exIndex: number, exerciseName: string) => void
@@ -144,6 +147,7 @@ export function PeekPanel({
       </div>
       <ReadOnlyDayList
         workout={workout}
+        rampFacts={rampFacts}
         onSwap={onSwap}
         onBan={onBan}
         onRemove={onRemove}

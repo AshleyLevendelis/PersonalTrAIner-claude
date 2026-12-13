@@ -19,7 +19,7 @@ import type { Exercise, WorkoutDay } from './types'
 
 export type CoachLoadSourceKey =
   | 'eased_break' | 'eased_lift' | 'set_by_you' | 'history' | 'related_lift'
-  | 'told' | 'starting_light' | 'testing_week' | 'estimate' | 'bodyweight'
+  | 'told' | 'starting_light' | 'testing_week' | 'estimate' | 'bodyweight' | 'ramp_estimate'
 
 /** What the card knows about today's row that the stored plan does not. */
 export interface LiveLoadFacts {
@@ -69,6 +69,8 @@ export function coachLoadSourceKey(ex: Row, calibrationWeek: boolean, live: Live
   if ((ex.load_source as string | undefined) === 'related_lift') return 'related_lift'
   if (live.fromLog?.has(ex.name) || ex.load_from_log) return 'history'
   const stored = ex.load_source as string | undefined
+  // A later block priced from the testing week's build-up is an ESTIMATE, never his history (M2).
+  if (stored === 'ramp_estimate') return 'ramp_estimate'
   if (stored === 'known_weight') return 'told'
   if (stored === 'assumed_body') return 'starting_light'
   return calibrationWeek ? 'testing_week' : 'estimate'
@@ -86,6 +88,7 @@ export function coachLoadSourceWords(key: CoachLoadSourceKey, ex: Row): string {
       : 'worked out from related lifts you have logged, since this lift has no history of its own yet'
     case 'told': return 'from the working weight you gave the app at setup'
     case 'starting_light': return 'starting light on purpose: some body details are missing, so it is a low floor, not a target'
+    case 'ramp_estimate': return 'estimated from your testing week: worked out from the sets you built up to, an estimate until you lift it'
     case 'testing_week': return 'a testing-week starting weight: an estimate to work up from, the week finds your real number'
     case 'estimate': return 'an estimate from your body weight, age and experience: there are no logged sets of this lift to go on yet'
     case 'bodyweight': return 'bodyweight, no weight to explain'

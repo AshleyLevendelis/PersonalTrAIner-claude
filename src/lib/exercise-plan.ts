@@ -7,6 +7,8 @@ import type {
 import { mainLiftForBlock, variationNote } from './main-lift-variation'
 import { withinHardDayBudget } from './hard-days'
 import { getAppNow, getLocalDateString } from './dev-clock'
+import { mainLiftSlots, rampExclusion, calibrationRampScheme, type CalibrationRampKind } from './calibration-ramp'
+import { lifterContextOf } from './lifter-context'
 import { EXERCISE_DATABASE, INJURED_JOINTS, getMovementFamily, isGenuineDuplicate, getVolumeRole, muscleGroupsOf, meetsCapabilityRequirement, getExerciseId, contraindicatedJoints, isContraindicatedFor, isIndicatedFor, isRehabOnly, warmupSuitsDay, dayLiftPatterns, isPulseRaiser, isBandEquipped, isBallisticMovement, jointListDisplay, NEAREST_PATTERN_FALLBACK, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MovementPattern, type AngleVector, type VolumeRole, type MuscleGroup, getExerciseEntry } from './exercise-db'
 import {
   getExperienceConfig, getSkillDemand, isSkillAppropriate, applyRepFloor,
@@ -15,7 +17,7 @@ import {
 import { PREGNANCY_LATE_EXCLUDED, PREGNANCY_LATE_REPLACEMENTS, lateReplacementKind, PELVIC_FLOOR_WARMUP_ITEM, pregnancyExclusion as pregnancyExclusionLate } from './pregnancy-rules'
 import { isOlderBeginner, needsBeginnerSafeguards, beginnerSafeguardExclusion, olderAdultExclusion, OLDER_BEGINNER_REASON_TEXT, OLDER_BEGINNER_FOUNDATIONS } from './older-beginner'
 import { buildWarmup, getWarmupReserveSeconds, rebuildWarmup, resolveLoadFields, shortenRampsToFit, withBalanceWork, PRIMER_INTENSITY } from './warmup'
-import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor } from './load-prescription'
+import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor, shownLoadSource, testingWeekFactor } from './load-prescription'
 import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
   shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase,
@@ -7179,7 +7181,7 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
     const compounds = optimized.map((s, i) => ({
       entry: s.entry,
       suggestedLoadKg: exercises[i]?.suggested_load_kg ?? null,
-      loadSource: exercises[i]?.load_source,
+      loadSource: shownLoadSource(exercises[i]?.load_source),
       reps: exercises[i]?.reps,
     }))
 
@@ -7269,6 +7271,8 @@ function buildProgressionNote(
   // find, or drop load, which for a bodyweight-only trainee is an
   // instruction about equipment she does not own.
   loadless = false,
+  /** The testing week's main lifts carry the calibration ramp (calibration-ramp.ts): only the other loads start light. */
+  ramps = false,
 ): string {
   if (isDeload) {
     // Carries the "resist the urge to push" nudge as a trailing clause
@@ -7282,7 +7286,11 @@ function buildProgressionNote(
   if (isCalibrationWeek) {
     return loadless
       ? 'Start easier than you think you need — find the version of each move where the last rep feels like RPE 7 (3 reps left), log what you actually did, and next week builds from YOUR numbers.'
-      : 'Loads start deliberately light — find the weight where the last rep feels like RPE 7 (3 reps left), log it, and next week builds from YOUR numbers.'
+      : ramps
+        // THE CALIBRATION RAMP'S WEEK (B5g, 12 Dec 2026): "Loads start deliberately light" was untrue of the main lift,
+        // printed at the estimate and built up to in the session. The rest of the sentence is the testing week's own.
+        ? 'Main lifts build up in the session to set 1; other loads start light: find the weight where the last rep feels like RPE 7 (3 reps left), log it, and next week builds from YOUR numbers.'
+        : 'Loads start deliberately light — find the weight where the last rep feels like RPE 7 (3 reps left), log it, and next week builds from YOUR numbers.'
   }
   // A loadless week has no weight lever, so it reads as reps-emphasis
   // regardless of what the goal would otherwise ramp.
@@ -7660,6 +7668,101 @@ export function isSecondMainLift(
 ): boolean {
   if (candidate.mechanics_tier !== 'tier1_compound') return false
   return selected.some(e => e.mechanics_tier === 'tier1_compound')
+}
+
+/** The day's main lifts for the calibration ramp (calibration-ramp.ts mainLiftSlots), tiers read off the catalogue. */
+function rampMainSlots(exercises: readonly Exercise[]): number[] {
+  return mainLiftSlots(exercises.map(e => {
+    const entry = getExerciseEntry(e.name)
+    return { name: e.name, tier: entry ? mapTier(entry.mechanics_tier) : e.tier, movement_pattern: entry?.movement_pattern }
+  }))
+}
+
+/** A RAMP BUILD-UP SET IS PRICED AS EVERY BUILD-UP SET IS (warmup.ts SECONDS_PER_RAMP_SET). */
+const RAMP_SET_SECONDS = 75
+
+/**
+ * The calibration ramp stamped onto a day's main lifts (calibration-ramp.ts): the slot is marked with its kind and, but
+ * on a 20-30 minute session, its build-up becomes the ramp's rungs, the day's warm-up block following (its ramp rows and
+ * its minutes). `open` says which ramp this lift may have (the exclusions): the full one, the light one (the testing week
+ * only: a beginner or a novice's spinal lift), or none.
+ */
+function withCalibrationRamp(day: WorkoutDay, kind: CalibrationRampKind, short: boolean, open: (entry: ExerciseEntry | undefined) => 'full' | 'light' | null, maxSeconds = Infinity): WorkoutDay {
+  const mains = new Set(rampMainSlots(day.exercises))
+  let warmup = day.warmup
+  let changed = false
+  const exercises = day.exercises.map((ex, i) => {
+    if (!mains.has(i) || ex.suggested_load_kg == null) return ex
+    const entry = getExerciseEntry(ex.name)
+    const level = open(entry)
+    if (level == null || (level === 'light' && kind !== 'first')) return ex
+    const slotKind: CalibrationRampKind = level === 'light' ? 'light' : kind
+    const scheme = calibrationRampScheme(slotKind, short, !!entry && loadingMode(entry) === 'barbell')
+    changed = true
+    if (!scheme) return { ...ex, calibration_ramp: slotKind }
+    const ramp: NonNullable<Exercise['ramp_up']> = {
+      exercise: ex.name,
+      sets: scheme.map((r, k) => ({ set_number: k + 1, load_percent: r.load_percent, reps: r.reps, note: `${r.load_percent}% of today's working weight` })),
+      abbreviated: false,
+      loadSource: ex.ramp_up?.loadSource,
+    }
+    if (warmup) {
+      const before = warmup.ramp_ups.find(r => r.exercise === ex.name)
+      const added = ramp.sets.length - (before?.sets.length ?? 0)
+      warmup = {
+        ...warmup,
+        ramp_ups: before ? warmup.ramp_ups.map(r => (r === before ? ramp : r)) : [...warmup.ramp_ups, ramp],
+        total_seconds: warmup.total_seconds + added * RAMP_SET_SECONDS,
+      }
+    }
+    return { ...ex, calibration_ramp: slotKind, ramp_up: ramp }
+  })
+  if (!changed) return day
+  const ramped = { ...day, exercises, ...(warmup ? { warmup } : {}) }
+  // THE TIME HE SAID HE HAS STILL HOLDS (test:session-length): where the ramp's extra rungs would take a day past it, the
+  // day keeps its usual build-up and set 1 is the calibration, the short session's own form (rule 6). A day ALREADY over
+  // his time takes the short form too (the lead's review of 3d32785, L2): the rungs never add to an overrun.
+  return !short && estimateDaySeconds(ramped) > maxSeconds
+    ? withCalibrationRamp(day, kind, true, open)
+    : ramped
+}
+
+/**
+ * THE MARK AND THE PRICE TRAVEL TOGETHER (the lead's review of 3d32785, L1; the guard restored, both ways). On the
+ * testing week a ramp is stamped only on a lift that was priced at the estimate as one (`priced`, by name); and a lift
+ * priced at the estimate that ships WITHOUT its mark (a later pass moved, swapped or demoted it) goes back to the testing
+ * week's discounted price, so no lift ever ships at the estimate without the ramp that tests it. A block start's ramp is
+ * priced as the block is and needs neither half.
+ */
+export function shipCalibrationRamp(
+  day: WorkoutDay,
+  kind: CalibrationRampKind,
+  short: boolean,
+  levelFor: (entry: ExerciseEntry | undefined) => 'full' | 'light' | null,
+  priced: ReadonlySet<string>,
+  maxSeconds: number,
+  profile: Pick<UserProfile, 'training_experience' | 'age'>,
+): WorkoutDay {
+  const open = kind === 'first'
+    ? (entry: ExerciseEntry | undefined) => {
+      const level = levelFor(entry)
+      return entry && priced.has(entry.name) ? level : level === 'light' ? 'light' : null
+    }
+    : levelFor
+  const stamped = withCalibrationRamp(day, kind, short, open, maxSeconds)
+  if (kind !== 'first' || priced.size === 0) return stamped
+  const orphan = (e: Exercise) => priced.has(e.name) && e.calibration_ramp !== 'first' && e.suggested_load_kg != null
+  if (!stamped.exercises.some(orphan)) return stamped
+  return {
+    ...stamped,
+    exercises: stamped.exercises.map(e => {
+      const entry = orphan(e) ? getExerciseEntry(e.name) : undefined
+      if (!entry) return e
+      const copy: Exercise = { ...e, load_guidance: undefined }
+      rebuildLoadForExercise(copy, entry, (e.suggested_load_kg ?? 0) * testingWeekFactor(profile))
+      return copy
+    }),
+  }
 }
 
 export function mapTier(mechanicsTier: string): ExerciseTier {
@@ -9057,6 +9160,8 @@ export function generateMesocycle(
     implausibleLifts(profile, resolveBodyBasis(profile).assumed).map(f => f.lift),
   )
   const knownWorkingWeights = knownWorkingWeightsFor(profile)
+  // THE CALIBRATION RAMP'S LIFTER (calibration-ramp.ts): who is lifting, read once, for the ramp's exclusions.
+  const rampLifter = lifterContextOf(profile)
 
   // Whether this trainee may skip the calibration week.
   //
@@ -9475,6 +9580,19 @@ export function generateMesocycle(
       // recurring one.
       const isCalibrationWeek = weekCounter === 1 && !canSkipCalibration
 
+      // THE CALIBRATION RAMP (calibration-ramp.ts, Builder B5g, 12 Dec 2026; the rulebook's T8): on the testing week each
+      // day's main lift (one per pattern) builds up in the session to a target set priced at the estimate itself, and at
+      // every later block start to a short ramp from the carried estimate (his 12 Dec "Go with the build-up in the
+      // session"). The exclusions are calibration-ramp.ts's, decided once; an excluded lift keeps the testing week.
+      const rampKind: CalibrationRampKind | null = isCalibrationWeek ? 'first' : w === 1 && blockIndex > 0 ? 'block' : null
+      const rampLevelFor = (entry: ExerciseEntry | undefined): 'full' | 'light' | null => {
+        const verdict = rampExclusion({
+          entry, isMain: true, loaded: !!entry && isExternallyLoaded(entry), isDeload, layoffEases: false,
+          knownLift: !!entry && hasKnownWorkingWeight(categorize(entry), knownWorkingWeights), lifter: rampLifter,
+        })
+        return verdict == null ? 'full' : verdict === 'light' ? 'light' : null
+      }
+
       // Each lift's NATURAL load this week — what the ramp resolved to before
       // any rep bump or pin. Recorded even when the displayed weight is
       // pinned, because this is the value next week's "has it moved yet?"
@@ -9507,6 +9625,8 @@ export function generateMesocycle(
       // different-weight lift-weeks, 202 are identical work — so this key
       // costs one legitimate case and catches everything else.
       const weightDecidedThisWeek = new Map<string, number>()
+      // L1 (the lead's review of 3d32785): which lifts each day priced at the ESTIMATE as a testing-week ramp, by day name.
+      const rampPricedByDay = new Map<string, Set<string>>()
       const frozenBumpDecidedThisWeek = new Map<string, number>()
       // ...and what that decision WAS, so a second slot of the same lift
       // reports the same outcome rather than 'bought' for a bump it copied.
@@ -9544,6 +9664,10 @@ export function generateMesocycle(
         // within-tier (an accessory is only ever replaced by an accessory),
         // so the RANK the anchor is chosen on cannot change — only the name.
         const promotedAnchor = dayAnchorExercise(day.exercises)
+        // The testing week's ramp lifts on this day, priced at the estimate below (no discount).
+        const firstRampSlots = rampKind === 'first'
+          ? new Set(rampMainSlots(day.exercises).filter(i => rampLevelFor(getExerciseEntry(day.exercises[i].name)) === 'full'))
+          : null
         const exercises: Exercise[] = day.exercises.map((ex, exIdx) => {
           // THE SAME EXERCISE ALL BLOCK (his question 16 Nov 2026, with Gemini's answer; docs/plans/exercise-consistency.md;
           // CSCS: progress is read off the same movement four times, and a lift first met in week 3 of 4 gets two
@@ -10070,12 +10194,16 @@ export function generateMesocycle(
             }
 
 
+            // A RAMP LIFT IS PRICED AT THE ESTIMATE: the ramp in the session tests it (calibration-ramp.ts).
+            const rampPriced = !!firstRampSlots?.has(exIdx)
+            if (rampPriced) rampPricedByDay.set(day.day, (rampPricedByDay.get(day.day) ?? new Set()).add(dbEntry.name))
             load = prescribeLoad(dbEntry, profile, {
               targetRpeLabel: intensity,
               isFirstBlock: blockIndex === 0,
               sets,
               phase,
-              isCalibrationWeek,
+              isCalibrationWeek: isCalibrationWeek && !rampPriced,
+              ...(rampPriced ? { calibrationRamp: true } : {}),
               knownWorkingWeights,
               forceStartingWeightKg,
               unverifiedPreviousLoadingWeekKg,
@@ -11100,6 +11228,16 @@ export function generateMesocycle(
         // cardio and conditioning the app added is eased, never his lifting or his sport. Last, after every session exists.
         days.splice(0, days.length, ...withinHardDayBudget(days, profile.concurrent_activities, isDeload))
       }
+      // THE RAMP ITSELF, stamped last on the week as it ships (after every pass that adds, trims or moves a lift), on the
+      // main lifts that are still the day's main lifts. A 20-30 minute session keeps its usual build-up (rule 6).
+      if (rampKind) {
+        const short = profile.session_duration_preference === '20-30'
+        // THE MARK AND THE PRICE TRAVEL TOGETHER (the lead's review of 3d32785, L1; restored, both ways). A testing-week
+        // ramp is stamped only on a lift that was priced at the estimate as one; and a lift priced at the estimate that
+        // ships WITHOUT its mark (a later pass moved, swapped or demoted it) goes back to the testing week's discounted
+        // price, so no lift ever ships at the estimate without the ramp that tests it.
+        days.splice(0, days.length, ...days.map(d => shipCalibrationRamp(d, rampKind, short, rampLevelFor, rampPricedByDay.get(d.day) ?? new Set<string>(), getSessionMaximumSeconds(profile.session_duration_preference), profile)))
+      }
       const runNote = runningWeekNote(days)
       weeks.push({
         week_number: weekCounter,
@@ -11168,7 +11306,7 @@ export function generateMesocycle(
                 : w === 1 || weeks.some(x => x.isCalibrationWeek && x.block_number === blockIndex + 1 && x.week_in_block === w - 1)
                   ? `${phaseNote} ${goalNote}`
                   : phaseNote,
-            buildProgressionNote(w, isDeload, isCalibrationWeek, policy, loadless),
+            buildProgressionNote(w, isDeload, isCalibrationWeek, policy, loadless, days.some(d => d.exercises.some(e => e.calibration_ramp === 'first'))),
           ].filter(Boolean).join(' ')
         })(), runNote].filter(Boolean).join(' '),
         label: isDeload

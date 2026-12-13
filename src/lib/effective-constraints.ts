@@ -25,6 +25,7 @@
 import type { EquipmentAccess, UserProfile } from './types'
 import { INJURY_OPTIONS } from './picker-options'
 import { travelProfile } from './kit-list'
+import { injuriesKnown, INJURIES_NOT_READ } from './injuries-known'
 
 /** The fields of a stored adaptation this file reads. `PlanAdaptationRow` satisfies it. */
 export interface ActiveAdaptationLike {
@@ -84,10 +85,14 @@ export function constraintProfile<P extends Pick<UserProfile, 'injuries' | 'equi
   // `travelProfile`. With no kit list that is exactly the old behaviour (the
   // tier swapped in). A temporary injury leaves the kit exactly as it is.
   const kitted = constraints.temporaryEquipment ? travelProfile(profile, constraints.temporaryEquipment) : profile
-  return {
+  const out = {
     ...kitted,
     injuries: [...(profile.injuries ?? []), ...constraints.temporaryInjuries.filter(c => !(profile.injuries ?? []).includes(c))],
   }
+  // A LIST NOT READ STAYS NOT KNOWN (the lead's review of 3d32785): the ease-off's joint still keeps its moves out of the
+  // pool, and every "is the list known?" reader (injuriesKnown) still reads it as not known.
+  if (!injuriesKnown(profile)) (out as { [INJURIES_NOT_READ]?: boolean })[INJURIES_NOT_READ] = true
+  return out
 }
 
 /** "your knees", "your lower back" — the area as the app already names it, in a sentence. */

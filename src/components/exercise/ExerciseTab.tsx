@@ -38,6 +38,7 @@ import type { ReasonAnswer } from './EditReasonStep'
 import type { WorkoutDay, MesocycleWeek, UserProfile } from '@/lib/types'
 import { loadPlanEditContext } from '@/lib/plan-edit-context'
 import type { PlanAdaptationRow } from '@/lib/plan-adaptations-store'
+import type { RampFinishFacts } from '@/lib/calibration-anchor'
 import { ActiveAdaptationLines } from './ActiveAdaptationLines'
 import { ScreenEditUndoLine } from './ScreenEditUndoLine'
 import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
@@ -65,6 +66,9 @@ interface ExerciseTabProps {
   storedProfile?: UserProfile
   /** Temporary changes running now — drawn as a line above today's session. */
   activeAdaptations?: PlanAdaptationRow[]
+  /** The ease-off read behind `profile` landed (the lead's re-review of f88f3f0, item 2). Absent or false: not known, so a
+   *  calibration ramp stands down and Finish re-anchors no block. */
+  adaptationsKnown?: boolean
   endingAdaptationId?: string | null
   onEndAdaptation?: (id: string) => Promise<string | null>
   /** Fired when a row here starts a temporary change, so App re-reads them. */
@@ -90,7 +94,7 @@ interface ExerciseTabProps {
   /** Fired when THIS tab changes a day (clearing a move from the moved-day card), so Home and the chat re-read. */
   onLogsUpdated?: () => void
   /** Fired when a session with logged sets closes — App re-anchors the printed program from a calibration week. */
-  onCalibrationSessionFinished?: (args: { date: string; dayName: string }) => void
+  onCalibrationSessionFinished?: (args: { date: string; dayName: string; day: RampFinishFacts }) => void
   /** Start the plan again from week 1 after a very long break (layoff.ts). Resolves to a sentence on failure, null on success. */
   onRestartPlan?: () => Promise<string | null>
   /** Pause or resume the plan (his "Add a pause"); null when done. */
@@ -110,6 +114,7 @@ export function ExerciseTab({
   profile,
   storedProfile,
   activeAdaptations,
+  adaptationsKnown = false,
   endingAdaptationId,
   onEndAdaptation,
   onAdaptationsChanged,
@@ -361,6 +366,7 @@ export function ExerciseTab({
           profileId={profileId}
           injuries={storedProfile?.injuries ?? profile?.injuries}
           poolProfile={profile}
+          adaptationsKnown={adaptationsKnown}
           initialWeek={route.kind === 'program' ? route.week : undefined}
           planCreatedAt={planCreatedAt}
           // WIRED, not merely available. ExerciseTab has had logsVersion since
@@ -452,6 +458,7 @@ export function ExerciseTab({
         mesocycle={mesocycle}
         exclusions={exclusions}
         profile={profile}
+        adaptationsKnown={adaptationsKnown}
         storedProfile={storedProfile}
         profileId={profileId}
         planCreatedAt={planCreatedAt}

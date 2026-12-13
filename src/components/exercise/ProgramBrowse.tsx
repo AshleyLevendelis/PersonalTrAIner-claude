@@ -19,6 +19,7 @@ import { ReadOnlyDayList } from './ReadOnlyDayList'
 import { buildProgramCalendar } from '@/lib/program-calendar'
 import { WarmupSection } from './WarmupSection'
 import type { MesocycleWeek, UserProfile, WorkoutDay } from '@/lib/types'
+import { RAMP_NOT_KNOWN_TODAY } from '@/lib/ramp-today'
 
 // ---------------------------------------------------------------------------
 // PROGRAM BROWSE — design handoff 5a "Index", 1 Sep 2026. Replaces the
@@ -64,6 +65,8 @@ interface ProgramBrowseProps {
    * The gap note asks it whether a press fits the kit; without it the note never makes a kit claim.
    */
   poolProfile?: UserProfile
+  /** The ease-off read behind poolProfile landed (item 2). */
+  adaptationsKnown?: boolean
   /** From the route hash (`#/exercise/program/{n}`) — where paging starts. */
   initialWeek?: number
   /** When the plan began: the calendar view lays every date out in the plan week it is in (program-calendar.ts). */
@@ -140,6 +143,7 @@ export function ProgramBrowse({
   profileId,
   injuries,
   poolProfile,
+  adaptationsKnown = false,
   initialWeek,
   planCreatedAt,
   refreshToken,
@@ -206,7 +210,7 @@ export function ProgramBrowse({
   const todayWorkout = todayCell?.movedTo ? undefined : (todayCell?.session ?? liveDays.find(d => d.day === todayName))
   const todayAsCard = useTodaysCardRows({
     profileId, today: todayDate, liveWeek, workout: todayWorkout, liveWeekPlan: liveDays, mesocycle, planCreatedAt,
-    profile: poolProfile, refreshToken,
+    profile: poolProfile, adaptationsKnown, refreshToken,
   })
 
   // Completion is real data this view used to throw away. One read-only
@@ -733,6 +737,9 @@ export function ProgramBrowse({
                   )}
                   <ReadOnlyDayList
                     workout={workout}
+                    // TODAY'S ROW IS THE CARD'S (useTodaysCardRows: already stood down or not, on today's facts); any other
+                    // day is drawn stood down, its facts not known until it comes (the lead's re-review, items 2 and 7).
+                    rampFacts={workout === todayAsCard ? undefined : { ramp: RAMP_NOT_KNOWN_TODAY, profile: poolProfile }}
                     // Keyed by the row the session LIVES in, said as the
                     // day it is listed under: a session moved onto this day
                     // is another weekday's row, and the list's own weekday

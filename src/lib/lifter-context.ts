@@ -15,6 +15,8 @@ import { getAppNow, getLocalDateString } from './dev-clock'
 import { getFlaggedJoints } from './exercise-plan'
 import { partitionInjuries } from './onboarding-slots'
 import { isPregnant, lateInPregnancy } from './health-conditions'
+import { injuriesKnown } from './injuries-known'
+import { knownTrainingLevel } from './training-level'
 
 export interface LifterContext {
   experience: string | null
@@ -26,20 +28,27 @@ export interface LifterContext {
   pregnant: boolean
   /** From 28 weeks pregnant by the due date, today (lateInPregnancy): the weights hold, so "Too easy" holds too. */
   latePregnant: boolean
+  /** His age, or null when not known (M3: the calibration ramp is light from 60 and when it is not known). Absent is not
+   *  known. */
+  age?: number | null
 }
 
+// THE LEVEL AS THE APP KNOWS IT lives in a leaf module (item 5: load-prescription reads it too); re-exported here.
+export { knownTrainingLevel, type KnownLevel } from './training-level'
+
 /** His lifting context, or null when there is no profile (not known: no catch-up). */
-export function lifterContextOf(profile: { id?: string; training_experience?: string | null; injuries?: readonly string[] | null; health_conditions?: readonly string[] | null; due_date?: string | null } | null | undefined): LifterContext | null {
+export function lifterContextOf(profile: { id?: string; age?: number | null; training_experience?: string | null; injuries?: readonly string[] | null; health_conditions?: readonly string[] | null; due_date?: string | null } | null | undefined): LifterContext | null {
   if (!profile) return null
   // A MISSING INJURIES LIST IS NOT KNOWN, NEVER "NONE" (the lead's review of 8893e70, item 5): read as an empty list, it
   // let catch-up through for someone whose sore joint the app simply failed to read.
-  const known = Array.isArray(profile.injuries)
+  const known = injuriesKnown(profile)
   const { codes, unrecognised } = partitionInjuries(known ? [...profile.injuries!] : [])
   return {
-    experience: profile.training_experience ?? null,
+    experience: knownTrainingLevel(profile.training_experience),
     flaggedJoints: known ? [...getFlaggedJoints(codes)] : null,
     otherInjury: unrecognised.length > 0,
     pregnant: isPregnant(profile),
     latePregnant: lateInPregnancy(profile, getLocalDateString(getAppNow(profile.id))),
+    age: typeof profile.age === 'number' && Number.isFinite(profile.age) && profile.age > 0 ? profile.age : null,
   }
 }

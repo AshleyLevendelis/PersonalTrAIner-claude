@@ -29,7 +29,7 @@
 import type { MesocycleWeek, UserProfile, WorkoutDay, ExerciseSetLog, Exercise } from './types'
 import { getActiveMesocycleWeek } from './calculations'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
-import { isExternallyLoaded, statedCeilingKg, getLoadIncrementKg, categorize } from './load-prescription'
+import { isExternallyLoaded, statedCeilingKg, getLoadIncrementKg, categorize, prescribeLoad, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { outgrownWeightKg, sessionRaiseCeilingKg } from './outgrown'
 import { progressionShape, findWeightStartKg } from './progression-engine'
 import { lifterContextOf, type LifterContext } from './lifter-context'
@@ -40,6 +40,9 @@ import { effortFromRpe } from './lift-effort'
 import { sessionForDate, addDays, type SessionMove } from './session-move'
 import { getSessionMovesInRange } from './daily-tracking'
 import { getLocalDateString } from './dev-clock'
+import { readTestedSets, calibratedMaxKg, type RampEvidence, priceFromMaxKg, reserveFromIntensity } from './calibration-ramp'
+import { rampHoldsToday } from './ramp-today'
+import { settleWeekLoads } from './exercise-plan'
 
 export interface CalibrationAnchor {
   exIndex: number
@@ -84,14 +87,6 @@ export interface CalibrationAnchor {
 /** Reps a loading week leaves in the tank (RPE 8): week 2 is priced at it. */
 const TESTING_TARGET_RIR = 2
 
-/** Reps left in the tank a testing-week set is read at (24 Nov 2026, docs/plans/testing-week-both-ways.md). */
-function repsInReserve(s: ExerciseSetLog): number {
-  // An answer he gave ("How was set 1 at 40 kg?") is kept as an effort on the set (SetGrid, PROBE_RPE): 10 minus it.
-  if (s.rpe != null && Number.isFinite(Number(s.rpe))) return Math.max(0, 10 - Number(s.rpe))
-  // No answer: read as taken to the limit, the app's standing safe read of a set (setup's "recent hard set" too).
-  return 0
-}
-
 const repRange = (label: string | undefined | null): [number, number] | null => {
   const n = (label ?? '').match(/\d+/g)?.map(Number).filter(x => x > 0) ?? []
   return n.length === 0 ? null : [Math.min(...n), Math.max(...n)]
@@ -108,13 +103,16 @@ export function testingWeekEvidence(
   thisRepsLabel: string | undefined | null,
   nextRepsLabel: string | undefined | null,
 ): { heaviestKg: number; provenKg: number; supportedKg: number | null; tooHeavy: boolean } | null {
-  const sets = mine.filter(s => Number(s.weight_kg) > 0)
-  if (sets.length === 0) return null
+  // ONE READER (the lead's review of 3d32785, H1): warm-ups, drops, bodyweight and impossible reps out; ticks "done as
+  // prescribed"; the cap over the heaviest lifted. The ramp's later-block max reads the same (calibratedMaxKg).
+  const t = readTestedSets(mine, thisRepsLabel)
+  if (!t) return null
+  const sets = t.sets
   const range1 = repRange(thisRepsLabel)
   const range2 = repRange(nextRepsLabel) ?? range1
   const low1 = range1?.[0] ?? 1
   const low2 = range2?.[0] ?? low1
-  const heaviestKg = Math.max(...sets.map(s => Number(s.weight_kg)))
+  const heaviestKg = t.heaviestKg
   const hard = (s: ExerciseSetLog) => effortFromRpe(s.rpe) === 'hard'
   // PROVEN: the heaviest weight lifted for next week's reps without it being Hard. Next week can start there.
   const provenKg = sets.filter(s => s.reps_completed >= low2 && !hard(s)).reduce((m, s) => Math.max(m, Number(s.weight_kg)), 0)
@@ -124,26 +122,46 @@ export function testingWeekEvidence(
   // week's top with no answer is read as a tick (a typed set that happens to match only loses the extrapolation, the safe
   // side): it supports its own weight for next week only when next week asks no more reps, and no more than that.
   const top1 = range1?.[1] ?? null
-  const tick = (s: ExerciseSetLog) => top1 != null && s.reps_completed === top1 && !(s.rpe != null && Number.isFinite(Number(s.rpe)))
-  const counted = sets.filter(s => !tick(s))
-  const tickSupport = sets.filter(tick).reduce((m, s) => Math.max(m, Number(s.weight_kg)), 0)
+  const tickSupport = t.tickKg
   const top = range2?.[1] ?? range1?.[1] ?? null
   const ticksCarry = tickSupport > 0 && top != null && top1 != null && top <= top1 ? tickSupport : null
-  const e1rm = counted.length ? Math.max(...counted.map(s => Number(s.weight_kg) * (1 + (s.reps_completed + repsInReserve(s)) / 30))) : null
+  const e1rm = t.e1rmKg
   // PRICED AT THE LOADING WEEKS' TARGET, 2 IN RESERVE (Builder B4, 11 Dec 2026, the audit's L7): the estimate is taken to
   // the top of next week's range PLUS the 2 reps a loading week leaves, the effort the plan's own numbers aim at. The
-  // cap over the heaviest set is 1.1 when no set carries his answer (read as taken to the limit, the safe reading) and
-  // 1.2 where he answered "How was set 1?" Easy or About right (his own reps-in-reserve is evidence a probe set was
-  // light); a Hard answer anywhere keeps 1.1 (S5). One session's ceiling (sessionRaiseCeilingKg) is applied by the caller.
+  // cap over the heaviest set (readTestedSets) is 1.1 when no set carries his answer and 1.2 where he answered "How was
+  // set 1?" with nothing Hard (S5). One session's ceiling (sessionRaiseCeilingKg) is applied by the caller.
   const fromSets = top == null || e1rm == null ? null : Math.floor((top === 1 ? e1rm : e1rm / (1 + (top + TESTING_TARGET_RIR) / 30)) * 2) / 2
   const carried = fromSets == null && ticksCarry == null ? null : Math.max(fromSets ?? 0, ticksCarry ?? 0)
-  const answered = sets.some(s => s.rpe != null && Number.isFinite(Number(s.rpe)))
-  const rpeRaised = answered && !sets.some(hard)
-  const supportedKg = carried == null ? null : Math.min(carried, heaviestKg * (rpeRaised ? 1.2 : 1.1))
+  const supportedKg = carried == null ? null : Math.min(carried, t.capKg)
   // TOO HEAVY: a set he called Hard, a set short of the range, or a session he chose to lift lighter than printed is
   // the caller's to compare (it knows the printed number).
   const tooHeavy = sets.some(s => hard(s) || s.reps_completed < low1)
   return { heaviestKg, provenKg, supportedKg, tooHeavy }
+}
+
+/**
+ * WHERE A SESSION'S SETS ARE A TEST (calibration-ramp.ts, Builder B5g, 12 Dec 2026): every slot of the testing week, and
+ * at a later block start the main lift carrying the block's calibration ramp (his 12 Dec "Go with the build-up in the
+ * session": its answer re-anchors the block in place of the block-start offer) WHEN THE RAMP HELD THAT DAY (the lead's
+ * review of 3d32785, H2: ramp-today.ts, the card's own question; a layoff-eased session, a joint flagged since, pregnancy,
+ * a profile not read never re-anchor, and never lower, a block). Nothing else.
+ */
+export type RampHolds = (ex: Exercise) => boolean
+/** Not known: a block ramp is not a test (fails safe). Callers that know the day pass rampHoldsToday. */
+const RAMP_NOT_KNOWN: RampHolds = () => false
+
+/** What Finish (and the summary's preview) knew of the day, from the card (ramp-today.ts RampToday, items 1-2). */
+export interface RampFinishFacts {
+  liftEased: (name: string) => boolean | null
+  /** The ease-off read behind the profile landed. False: not known, no ramp holds. */
+  adaptationsKnown: boolean
+}
+const RAMP_FACTS_NOT_KNOWN: RampFinishFacts = { liftEased: () => null, adaptationsKnown: false }
+function slotTests(week: MesocycleWeek, ex: Exercise, holds: RampHolds): boolean {
+  return !!week.isCalibrationWeek || (ex.calibration_ramp === 'block' && holds(ex))
+}
+function testsOn(week: MesocycleWeek, day: WorkoutDay, holds: RampHolds): boolean {
+  return day.exercises.some(ex => slotTests(week, ex, holds))
 }
 
 /**
@@ -159,12 +177,14 @@ export function calibrationAnchorsFor(
   nextSlot: (exIndex: number) => Exercise | undefined = () => undefined,
   /** Who is lifting (lifter-context.ts): absent is not known, and one step is the most week 2 moves (S1, S6). */
   lifter: LifterContext | null = null,
+  /** Whether a block ramp held that day (H2). Absent: not known, so a block ramp is no test. */
+  holds: RampHolds = RAMP_NOT_KNOWN,
 ): CalibrationAnchor[] {
-  if (!week?.isCalibrationWeek || !day) return []
+  if (!week || !day || !testsOn(week, day, holds)) return []
   const working = sets.filter(s => !s.is_warmup && !s.is_bodyweight && Number(s.weight_kg) > 0)
   const out: CalibrationAnchor[] = []
   day.exercises.forEach((ex, exIndex) => {
-    if (ex.suggested_load_kg == null) return
+    if (ex.suggested_load_kg == null || !slotTests(week, ex, holds)) return
     const entry = getExerciseEntry(ex.name)
     // A WARM-UP MOVE IS NOT A TEST (24 Nov 2026): its weight is a dose priced from the person (warmup.ts).
     if (!entry || !isExternallyLoaded(entry) || entry.mechanics_tier === 'primer') return
@@ -214,17 +234,18 @@ export function calibrationLowersFor(
   sets: ExerciseSetLog[],
   nextSlot: (exIndex: number) => Exercise | undefined,
   lifter: LifterContext | null = null,
+  holds: RampHolds = RAMP_NOT_KNOWN,
 ): (CalibrationAnchor & { fromKg: number })[] {
-  if (!week?.isCalibrationWeek || !day) return []
+  if (!week || !day || !testsOn(week, day, holds)) return []
   const working = sets.filter(s => !s.is_warmup && !s.is_bodyweight && Number(s.weight_kg) > 0)
   // AN ANCHOR "UP" THAT DOES NOT REACH NEXT WEEK'S NUMBER IS NOT ONE (3 Dec 2026): since the testing week starts at
   // 0.85 of the estimate, a set he called Hard at the guess can support a little over the guess and still well under
   // next week's step (his bench: 47.5 Hard x 13 supports 48, week 2 printed 52.5). That must lower week 2, not leave it.
-  const ups = new Set(calibrationAnchorsFor(week, day, sets, nextSlot, lifter)
+  const ups = new Set(calibrationAnchorsFor(week, day, sets, nextSlot, lifter, holds)
     .filter(a => a.liftedKg >= (nextSlot(a.exIndex)?.suggested_load_kg ?? 0)).map(a => a.exIndex))
   const out: (CalibrationAnchor & { fromKg: number })[] = []
   day.exercises.forEach((ex, exIndex) => {
-    if (ex.suggested_load_kg == null || ups.has(exIndex)) return
+    if (ex.suggested_load_kg == null || ups.has(exIndex) || !slotTests(week, ex, holds)) return
     const next = nextSlot(exIndex)
     if (next?.suggested_load_kg == null || next.name !== ex.name) return
     const entry = getExerciseEntry(ex.name)
@@ -301,12 +322,13 @@ const NOTHING = (mesocycle: MesocycleWeek[]): CalibrationAnchorPlan =>
  * shared patch helper leaves any week already at or above the lifted number
  * alone.
  */
-export function planCalibrationAnchors(
+function planBlockAnchors(
   mesocycle: MesocycleWeek[],
   profile: UserProfile,
   weekNumber: number,
   dayName: string,
   sets: ExerciseSetLog[],
+  holds: RampHolds,
 ): CalibrationAnchorPlan {
   const week = mesocycle.find(w => w.week_number === weekNumber)
   const day = week?.days.find(d => d.day === dayName)
@@ -315,8 +337,8 @@ export function planCalibrationAnchors(
   const nextDay = mesocycle.find(w => w.week_number === weekNumber + 1 && w.block_number === week?.block_number)?.days.find(d => d.day === dayName)
   const nextSlot = (i: number) => (nextDay?.exercises[i]?.name === day?.exercises[i]?.name ? nextDay?.exercises[i] : undefined)
   const lifter = lifterContextOf(profile)
-  const lowers = calibrationLowersFor(week, day, sets, nextSlot, lifter)
-  const anchors: CalibrationAnchor[] = [...calibrationAnchorsFor(week, day, sets, nextSlot, lifter).filter(a => !lowers.some(l => l.exIndex === a.exIndex)), ...lowers]
+  const lowers = calibrationLowersFor(week, day, sets, nextSlot, lifter, holds)
+  const anchors: CalibrationAnchor[] = [...calibrationAnchorsFor(week, day, sets, nextSlot, lifter, holds).filter(a => !lowers.some(l => l.exIndex === a.exIndex)), ...lowers]
   if (!week || anchors.length === 0) return NOTHING(mesocycle)
 
   const blockNumber = week.block_number ?? 1
@@ -380,6 +402,181 @@ export function planCalibrationAnchors(
   const changedWeeks = next.filter((w, i) => w !== mesocycle[i])
   if (applied.length === 0) return { next: stamped, applied: [], changedWeeks, nextWeekNumber: null }
   return { next, applied, changedWeeks, nextWeekNumber: weekNumber + 1 }
+}
+
+/**
+ * The whole decision, with no I/O: the block's anchors (planBlockAnchors) and then, for a lift that carried the calibration
+ * ramp, every later block priced from what its sets proved (laterBlocksFollowTheRamp).
+ */
+export function planCalibrationAnchors(
+  mesocycle: MesocycleWeek[],
+  profile: UserProfile,
+  weekNumber: number,
+  dayName: string,
+  sets: ExerciseSetLog[],
+  /**
+   * What the card knew about the day (M1, and the lead's re-review of f88f3f0, items 1-2): per lift, whether the card
+   * eased it (the whole break or its own gap; null: not known), and whether the ease-off read behind `profile` landed.
+   * `profile` must be the profile the card used (poolProfile, ease-offs laid over). Absent: not known, so no ramp counts
+   * as having held: no block re-anchor, no later block priced.
+   */
+  day: RampFinishFacts = RAMP_FACTS_NOT_KNOWN,
+): CalibrationAnchorPlan {
+  const week = mesocycle.find(w => w.week_number === weekNumber)
+  const holds: RampHolds = ex => rampHoldsToday(ex, { isDeload: !!week?.is_deload, liftEased: day.liftEased, profile: day.adaptationsKnown ? profile : null })
+  const r = planBlockAnchors(mesocycle, profile, weekNumber, dayName, sets, holds)
+  const later = laterBlocksFollowTheRamp(r.next, profile, weekNumber, dayName, sets, holds)
+  if (later === r.next) return r
+  return { ...r, next: later, changedWeeks: later.filter((w, i) => w !== mesocycle[i]) }
+}
+
+/**
+ * THE PRINTED PLAN FOLLOWS THE RAMP (calibration-ramp.ts item 4, Builder B5g, 12 Dec 2026; Decision 1's printed-plan half,
+ * his 11 Dec approval). Once a ramp lift has an estimated max from its logged sets (calibratedMaxKg, read from the log,
+ * never stored), every week of every LATER block prices that lift from it at the week's own reps and effort, not from
+ * the standards table, so his 3 Dec "never past the estimate" no longer holds it. Still at most one session's move a week
+ * (sessionRaiseCeilingKg, from the week before, the lifter's own shape), and every kit ceiling (prescribeLoad's forced
+ * door, the same one the block patch uses); a deload is the deload fraction of the loading week before it. The ramp's
+ * own block is the anchors' (planBlockAnchors). Not for a lift an exclusion now covers (a joint flagged since, a lifter
+ * barred from catch-up, late pregnancy on today's profile). Returns the same array when nothing moved.
+ */
+function laterBlocksFollowTheRamp(
+  mesocycle: MesocycleWeek[],
+  profile: UserProfile,
+  weekNumber: number,
+  dayName: string,
+  sets: ExerciseSetLog[],
+  holds: RampHolds,
+): MesocycleWeek[] {
+  const week = mesocycle.find(w => w.week_number === weekNumber)
+  const day = week?.days.find(d => d.day === dayName)
+  if (!week || !day) return mesocycle
+  const lifter = lifterContextOf(profile)
+  const working = sets.filter(s => !s.is_warmup && !s.is_bodyweight && Number(s.weight_kg) > 0)
+  let next = mesocycle
+  for (const ex of day.exercises) {
+    // The light ramp's later blocks are never priced from it (the lead's ruling: item 4 does not apply; his 3 Dec clamp).
+    if (ex.calibration_ramp !== 'first' && ex.calibration_ramp !== 'block') continue
+    // THE SAME QUESTION THE CARD ASKED (H2/M1): a ramp that did not hold that day prices nothing.
+    if (!holds(ex)) continue
+    const id = getExerciseId(ex.name)
+    // THE SAME READER AS THE TESTING WEEK'S (H1): drops, impossible reps and untyped ticks read as block 1 reads them.
+    const evidence = calibratedMaxKg(working.filter(s => (s.exercise_id ?? getExerciseId(s.exercise_name)) === id), ex.reps)
+    if (evidence == null) continue
+    // EVIDENCE IS USED ONCE (the lead's review of 3d32785, M5; the calibration_anchored_kg pattern): the same max never
+    // prices the later blocks a second time, so a week changed since (by him or another road) is left standing.
+    const stamp = Math.round(evidence.maxKg * 100) / 100
+    if (ex.ramp_priced_max_kg === stamp) continue
+    next = priceLaterBlocksFromMax(next, profile, ex.name, evidence, week.block_number ?? 1, lifter)
+    next = next.map(w => w.week_number !== weekNumber ? w : {
+      ...w,
+      days: w.days.map(d => d.day !== dayName ? d : { ...d, exercises: d.exercises.map(e => (e.name === ex.name && e.calibration_ramp === ex.calibration_ramp ? { ...e, ramp_priced_max_kg: stamp } : e)) }),
+    })
+  }
+  return next
+}
+
+/** Every week after `afterBlock`, the lift priced from `maxKg` (laterBlocksFollowTheRamp). Pure; same array when nothing moved. */
+export function priceLaterBlocksFromMax(
+  mesocycle: MesocycleWeek[],
+  profile: UserProfile,
+  exerciseName: string,
+  evidence: RampEvidence,
+  afterBlock: number,
+  lifter: LifterContext | null,
+): MesocycleWeek[] {
+  const { maxKg, ceilingKg } = evidence
+  const entry = getExerciseEntry(exerciseName)
+  if (!entry || !(maxKg > 0)) return mesocycle
+  const shape = progressionShape(exerciseName, lifter ?? {})
+  const ordered = [...mesocycle].sort((a, b) => a.week_number - b.week_number)
+  // The week before the first later block: the lift's last LOADING number in the ramp's own block or before it.
+  let prevKg: number | null = null
+  for (const w of ordered) {
+    if ((w.block_number ?? 1) > afterBlock || w.is_deload) continue
+    for (const d of w.days) for (const e of d.exercises) if (e.name === exerciseName && e.suggested_load_kg != null) prevKg = e.suggested_load_kg
+  }
+  const byNumber = new Map<number, MesocycleWeek>()
+  let moved = false
+  for (const w of ordered) {
+    if ((w.block_number ?? 1) <= afterBlock) continue
+    let weekKg: number | null = null
+    // A row another road decided is left as it is (M5): his own weight for the week, a weight written from what he
+    // LIFTED (an anchor, the block offer, a lowering: load_from_log), a block-review hold.
+    const otherRoad = (e: Exercise) => !!e.weight_set_by_user || !!e.load_from_log || !!e.block_hold_note
+    const days = w.days.map(d => {
+      let dayMoved = false
+      const exercises = d.exercises.map(e => {
+        if (e.name !== exerciseName || e.suggested_load_kg == null) return e
+        if (otherRoad(e)) { if (!w.is_deload) weekKg = weekKg == null ? e.suggested_load_kg : Math.min(weekKg, e.suggested_load_kg); return e }
+        let targetKg: number | null
+        if (w.is_deload) {
+          targetKg = prevKg != null ? prevKg * DELOAD_LOAD_FRACTION : null
+        } else {
+          targetKg = priceFromMaxKg(maxKg, e.reps, reserveFromIntensity(e.intensity))
+          // Never past the cap over what he lifted (readTestedSets: 1.1x, 1.2x answered), at any week's reps (H1).
+          if (targetKg != null) targetKg = Math.min(targetKg, ceilingKg)
+          if (targetKg != null && prevKg != null) {
+            targetKg = Math.min(targetKg, sessionRaiseCeilingKg(prevKg, getLoadIncrementKg(entry, categorize(entry), prevKg), shape))
+          }
+        }
+        if (targetKg == null) return e
+        const load = prescribeLoad(entry, profile, {
+          targetRpeLabel: e.intensity || '', isFirstBlock: false, sets: e.sets, repRangeLabel: e.reps, forceStartingWeightKg: targetKg,
+        })
+        if (load.starting_weight_kg == null) return e
+        // AN ESTIMATE, NEVER HISTORY (the lead's review of 3d32785, M2): its own source, so the coach calls it an estimate
+        // and the coherence clamps (below) still keep it in proportion; a kit ceiling records its hold (load.hold).
+        const priced: Exercise = {
+          ...e,
+          suggested_load: load.display,
+          suggested_load_kg: load.starting_weight_kg,
+          per_set_load: load.per_set,
+          load_guidance: load.basis,
+          load_hold: load.hold ?? undefined,
+          load_source: 'ramp_estimate',
+          load_from_log: undefined,
+        }
+        if (priced.suggested_load_kg === e.suggested_load_kg && e.load_source === 'ramp_estimate') return e
+        dayMoved = true
+        return priced
+      })
+      return dayMoved ? { ...d, exercises } : d
+    })
+    // INSIDE THE CLAMPS (M2), THE SAME SETTLE AS GENERATION (the lead's re-review of f88f3f0, item 3; his third review, C):
+    // settleWeekLoads (one weight per prescription, then the coherence clamps, until nothing moves) over a copy of the
+    // WHOLE repriced week, so a lowering that crosses days is kept too. The repriced lift takes the settle's answer; ANY
+    // OTHER LIFT it LOWERS takes the lowering (CSCS: when the ramp proved the main lift lighter, the accessories held
+    // against it come down with it). ONLY EVER LOWERING: raised answers are ignored, and a weight he set or lifted is the
+    // passes' own to leave. A lowering's hold is the one the settle wrote for it ('matched', 'coherence'); a hold the lift
+    // already carried ('ceiling', 'stated_limit') no longer explains the number, so it becomes 'coherence'.
+    const touched = days.some((d, di) => d !== w.days[di])
+    const clamped: WorkoutDay[] = JSON.parse(JSON.stringify(days))
+    if (touched) settleWeekLoads(clamped)
+    const loweredHold = (e: Exercise, c: Exercise): Exercise['load_hold'] => (c.load_hold && c.load_hold !== e.load_hold ? c.load_hold : 'coherence')
+    const settled = !touched ? days : days.map((d, di) => {
+      let dayMoved = d !== w.days[di]
+      const exercises = d.exercises.map((e, ei) => {
+        const c = clamped[di].exercises[ei]
+        if (e.name === exerciseName) {
+          if (e.load_source !== 'ramp_estimate' || e === w.days[di].exercises[ei]) return e
+          if (c.suggested_load_kg === e.suggested_load_kg) return e
+          return { ...e, suggested_load: c.suggested_load, suggested_load_kg: c.suggested_load_kg, per_set_load: c.per_set_load,
+            load_hold: c.suggested_load_kg != null && e.suggested_load_kg != null && c.suggested_load_kg < e.suggested_load_kg ? loweredHold(e, c) : c.load_hold }
+        }
+        if (e.suggested_load_kg == null || c.suggested_load_kg == null || !(c.suggested_load_kg < e.suggested_load_kg)) return e
+        dayMoved = true
+        return { ...e, suggested_load: c.suggested_load, suggested_load_kg: c.suggested_load_kg, per_set_load: c.per_set_load, load_hold: loweredHold(e, c) }
+      })
+      return dayMoved ? { ...d, exercises } : d
+    })
+    for (const d of settled) for (const e of d.exercises) {
+      if (e.name === exerciseName && e.suggested_load_kg != null && !w.is_deload && !otherRoad(e)) weekKg = weekKg == null ? e.suggested_load_kg : Math.min(weekKg, e.suggested_load_kg)
+    }
+    if (weekKg != null) prevKg = weekKg
+    if (settled.some((d, i) => d !== w.days[i])) { moved = true; byNumber.set(w.week_number, { ...w, days: settled }) }
+  }
+  return moved ? mesocycle.map(w => byNumber.get(w.week_number) ?? w) : mesocycle
 }
 
 /** One testing-week date: the session run on it (moves taken into account) and the sets logged on it. */
@@ -485,16 +682,20 @@ export async function sweepCalibrationWeek(params: {
 
 export async function applyCalibrationAnchors(params: {
   profileId: string
+  /** The profile the card used (poolProfile: temporary ease-offs laid over), M1. */
   profile: UserProfile
   mesocycle: MesocycleWeek[]
   planCreatedAt: string | undefined
   sessionDate: string
   dayName: string
+  /** What the card knew (M1, items 1-2): per lift whether it eased it, and whether the ease-off read landed. Finish
+   *  passes the card's own reading, never a guess. */
+  day: RampFinishFacts
 }): Promise<CalibrationAnchorPlan> {
-  const { profileId, profile, mesocycle, planCreatedAt, sessionDate, dayName } = params
+  const { profileId, profile, mesocycle, planCreatedAt, sessionDate, dayName, day } = params
   const weekNumber = getActiveMesocycleWeek(planCreatedAt, new Date(`${sessionDate}T12:00:00`), mesocycle.length || 4)
   const sets = await getSetsForDate(profileId, sessionDate)
-  const plan = planCalibrationAnchors(mesocycle, profile, weekNumber, dayName, sets)
+  const plan = planCalibrationAnchors(mesocycle, profile, weekNumber, dayName, sets, day)
   await Promise.all(plan.changedWeeks.map(w => saveMesocycleWeek(profileId, w)))
   return plan
 }

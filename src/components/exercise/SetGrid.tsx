@@ -95,6 +95,11 @@ export interface SetGridProps {
   /** 'kg' | 'bodyweight' | 'stale' — a stale ramp names an exercise this row is no longer for, so it prescribes nothing. */
   rampKind?: 'kg' | 'bodyweight' | 'stale'
   /**
+   * The build-up rows this grid DRAWS, told to the row above it (the lead's review of 3d32785, L3): the ramp's cue names
+   * the rows on screen, which a typed set 1 re-works (liveRamp). Called whenever the count or the first row changes.
+   */
+  onBuildUpDrawn?: (drawn: { rows: number; fromBar: boolean }) => void
+  /**
    * The unit the weight column is in — "kg per hand" for a dumbbell pair,
    * "kg (single side)" for a one-sided lift, plain "kg" otherwise.
    *
@@ -204,6 +209,7 @@ export function SetGrid({
   loadIsEstimate,
   rampSets,
   rampKind,
+  onBuildUpDrawn,
   calibration = false,
   askEffort = false,
   ignoreLastTime = false,
@@ -348,6 +354,11 @@ export function SetGrid({
     : null
   /** The build-up, worked out again toward that weight (session-derive liveRamp); the printed one until then. */
   const liveRampSets = liveRamp(rampSets, set1Said, suggestedLoadKg, exerciseName)
+  const drawnRows = rampKind === 'kg' ? (liveRampSets?.length ?? 0) : null
+  const drawnFromBar = rampKind === 'kg' && liveRampSets?.[0]?.percent === 0
+  useEffect(() => {
+    if (drawnRows != null) onBuildUpDrawn?.({ rows: drawnRows, fromBar: drawnFromBar })
+  }, [drawnRows, drawnFromBar, onBuildUpDrawn])
   const warmupLogs = filterWarmupSets(logs, exerciseId, exerciseName)
   const loggedWarmupNumbers = warmupLogs.map(l => l.set_number)
   const prescribedWarmupNumbers = (liveRampSets ?? []).map(r => r.setNumber)

@@ -6,6 +6,7 @@ import {
   isExternallyLoaded, primerCarriesWeight, roundToPlate, loadingMode,
   formatLoad, labelModeForEntry, categorize, prescribeLoad,
   type PrescribedLoadSource, type LoadPrescription,
+  shownLoadSource,
 } from './load-prescription'
 import { getExerciseEntry, isContraindicatedFor, INJURED_JOINTS } from './exercise-db'
 import { pregnancyExclusion, PELVIC_FLOOR_WARMUP_ITEM } from './pregnancy-rules'
@@ -13,6 +14,7 @@ import { isPregnant } from './health-conditions'
 import { getDurationBudgetSeconds } from './session-duration'
 import type { UserProfile, WorkoutDay } from './types'
 import { kitOf, equipmentTierFor, kitItemForEquipment, type ResolvedKit } from './kit-list'
+import { calibrationRampScheme, rampIsShort } from './calibration-ramp'
 
 // ---------------------------------------------------------------------------
 // WARM-UPS
@@ -838,6 +840,44 @@ export function rebuildWarmup(day: WorkoutDay, profile: UserProfile, opts: { bal
   return opts.balance === false ? rebuilt : withBalanceWork(rebuilt, profile)
 }
 
+/**
+ * AN EDIT NEVER LEAVES THE MARK WITH THE WRONG SETS (the lead's review of 3d32785, M4): the rebuild derives the usual
+ * build-up from the day's lifts, which replaced a calibration ramp's ladder while the slot kept its mark and its price.
+ * Every slot that carried the FULL ladder before the edit carries it after (its own kind, its own implement), and the
+ * warm-up's list and minutes follow; a slot already on its short form (a 20-30 minute day, or the time fallback) keeps
+ * the rebuilt build-up, which is that form.
+ */
+function withRampLaddersKept(before: WorkoutDay, after: WorkoutDay): WorkoutDay {
+  let warmup = after.warmup
+  let changed = false
+  const exercises = after.exercises.map((ex, i) => {
+    const was = before.exercises[i]
+    if (!ex.calibration_ramp || !was || was.name !== ex.name || was.calibration_ramp !== ex.calibration_ramp || rampIsShort(was)) return ex
+    const entry = getExerciseEntry(ex.name)
+    const scheme = calibrationRampScheme(ex.calibration_ramp, false, !!entry && loadingMode(entry) === 'barbell')
+    if (!scheme) return ex
+    const want = scheme.map(r => `${r.load_percent}x${r.reps}`).join(',')
+    if ((ex.ramp_up?.sets ?? []).map(r => `${r.load_percent}x${r.reps}`).join(',') === want) return ex
+    const ramp: RampBlock = {
+      exercise: ex.name,
+      sets: scheme.map((r, k) => ({ set_number: k + 1, load_percent: r.load_percent, reps: r.reps, note: `${r.load_percent}% of today's working weight` })),
+      abbreviated: false,
+      loadSource: ex.ramp_up?.loadSource,
+    }
+    if (warmup) {
+      const prior = warmup.ramp_ups.find(r => r.exercise === ex.name)
+      warmup = {
+        ...warmup,
+        ramp_ups: prior ? warmup.ramp_ups.map(r => (r === prior ? ramp : r)) : [...warmup.ramp_ups, ramp],
+        total_seconds: warmup.total_seconds + (ramp.sets.length - (prior?.sets.length ?? 0)) * SECONDS_PER_RAMP_SET,
+      }
+    }
+    changed = true
+    return { ...ex, ramp_up: ramp }
+  })
+  return changed ? { ...after, exercises, ...(warmup ? { warmup } : {}) } : after
+}
+
 function rebuildWarmupCore(day: WorkoutDay, profile: UserProfile): WorkoutDay {
   const entries = day.exercises
     .map(ex => ({ ex, entry: getExerciseEntry(ex.name) }))
@@ -854,7 +894,7 @@ function rebuildWarmupCore(day: WorkoutDay, profile: UserProfile): WorkoutDay {
       compounds: entries.map(p => ({
         entry: p.entry,
         suggestedLoadKg: p.ex.suggested_load_kg ?? null,
-        loadSource: p.ex.load_source,
+        loadSource: shownLoadSource(p.ex.load_source),
         reps: p.ex.reps,
       })),
       equipment: equipmentTierFor(profile) || 'full_gym',
@@ -866,13 +906,13 @@ function rebuildWarmupCore(day: WorkoutDay, profile: UserProfile): WorkoutDay {
       lowImpact: isOlderBeginner(profile),
     })
     const rampByName = new Map(warmup.ramp_ups.map(r => [r.exercise, r]))
-    return {
+    return withRampLaddersKept(day, {
       ...day,
       warmup,
       exercises: day.exercises.map(ex =>
         rampByName.has(ex.name) ? { ...ex, ramp_up: rampByName.get(ex.name) } : { ...ex, ramp_up: undefined },
       ),
-    }
+    })
   } catch (err) {
     console.error('[settle-week] warm-up rebuild failed; keeping the previous one', err)
     return day

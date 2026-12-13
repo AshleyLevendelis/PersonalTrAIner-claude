@@ -94,7 +94,15 @@ check('...and a trustworthy one still skips it, so the feature is not broken for
   saneWeeks[0].isCalibrationWeek === false)
 const flaggedMax = heaviest(flaggedWeeks), saneMax = heaviest(saneWeeks)
 console.log(`     week-1 heaviest — flagged ${flaggedMax}kg, trustworthy ${saneMax}kg`)
-check('the flagged number no longer drags week 1 up to it', flaggedMax < 150, flaggedMax)
+// RE-ANCHORED 12 Dec 2026 (B5g): this read "week 1's heaviest is under 150", a proxy. With the calibration ramp a main
+// lift the app knows nothing about is printed at its estimate, and this advanced man's trap-bar deadlift estimate is
+// 152.5, so the proxy failed on a number the flagged 150 had no part in. The property, asked directly: a flagged lift
+// prices week 1 exactly as if he had never given it (the same plan with no numbers at all), lift by lift.
+const unknownWeeks = meso({ skip_calibration_week: false })
+const flaggedFamily = (n: string) => /bench|deadlift/i.test(n)
+const w1 = (weeks: ReturnType<typeof meso>) => weeks[0].days.flatMap(d => d.exercises.filter(e => flaggedFamily(e.name) && e.suggested_load_kg != null).map(e => `${d.day} ${e.name} ${e.suggested_load_kg}`))
+check('fixture: week 1 holds bench and deadlift lifts to compare', w1(flaggedWeeks).length >= 2, w1(flaggedWeeks))
+check('the flagged numbers no longer drag week 1 up: its bench and deadlift lifts are priced as if he gave none', JSON.stringify(w1(flaggedWeeks)) === JSON.stringify(w1(unknownWeeks)), { flagged: w1(flaggedWeeks), unknown: w1(unknownWeeks) })
 check('...while a trustworthy number still anchors normally', saneMax > 100, saneMax)
 check('isImplausible agrees with implausibleLifts per lift',
   isImplausible(ashley, 'bench') && isImplausible(ashley, 'deadlift') && !isImplausible(ashley, 'squat'))

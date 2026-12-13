@@ -1368,6 +1368,11 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
           // safety mechanism for this equipment class; this check doesn't
           // apply to it.
           if (isImprovisedLoadImplement(entry)) continue
+          // A FULL CALIBRATION RAMP'S MAIN LIFT IS PRINTED AT THE ESTIMATE ON PURPOSE (calibration-ramp.ts, Builder B5g;
+          // B5h, 12 Dec 2026): the build-up in the session tests it, and its answer sets the rest. Exempt only where the
+          // MARK is on the slot, so a lift at the estimate WITHOUT its ramp still fails here (the lead's L1). The light
+          // ramp (beginners, novices' spinal lifts, from 60, age not known) stays at the testing week's discount and is held.
+          if (ex.calibration_ramp === 'first') continue
 
           // Same exercise, same week's own reps/RPE, WITHOUT calibration
           // dampening — the reference the ceiling is measured against.
@@ -1384,7 +1389,8 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
           // with any defect in it. 0.55 / 0.70 / 0.85 / 0.85 by experience, at most 0.70 from 60 (the lead's MUST 4).
           // Kit and table caps only ever lower the printed load, so they cannot make this fire.
           const byLevel: Record<string, number> = { beginner: 0.55, novice: 0.70, intermediate: 0.85, advanced: 0.85 }
-          const factor = (profile.age ?? 0) >= 60 ? Math.min(byLevel[experience], 0.70) : byLevel[experience]
+          // An age not known is capped as from 60 too (the lead's ruling, 12 Dec 2026).
+          const factor = profile.age == null || !(profile.age > 0) || profile.age >= 60 ? Math.min(byLevel[experience], 0.70) : byLevel[experience]
           const ceiling = fullEstimate.starting_weight_kg * factor
           // Equipment rounding (plate/dumbbell/stack increments) is a
           // physical constraint, not a conservatism failure — a ceiling

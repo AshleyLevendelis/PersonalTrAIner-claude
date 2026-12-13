@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { todaysCardWeights, liveRowExercise, type CardWeights } from '@/lib/todays-card-weights'
+import { rampTodayOf } from '@/lib/ramp-today'
 import { layoffStatus, NO_LAYOFF, type LayoffStatus } from '@/lib/layoff'
 import { getLastWorkingSessionDate } from '@/lib/set-log-store'
 import type { MesocycleWeek, UserProfile, WorkoutDay } from '@/lib/types'
@@ -20,32 +21,42 @@ export function useTodaysCardRows(args: {
   mesocycle: MesocycleWeek[] | undefined
   planCreatedAt: string | undefined
   profile: UserProfile | undefined
+  /** The ease-off read behind `profile` landed (item 2): false is not known, and a calibration ramp stands down. */
+  adaptationsKnown?: boolean
   refreshToken?: number
 }): WorkoutDay | null {
-  const { profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, profile, refreshToken } = args
+  const { profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, profile, adaptationsKnown = false, refreshToken } = args
   const [layoff, setLayoff] = useState<LayoffStatus>(NO_LAYOFF)
-  const [weights, setWeights] = useState<CardWeights | null>(null)
+  // The read landed (the lead's re-review of f88f3f0, item 2): only the calibration ramp asks; NO_LAYOFF keeps its meaning.
+  const [layoffKnown, setLayoffKnown] = useState(false)
+  // The card's weights FOR a day (the lead's third review, E): kept through a recompute of the same day, never carried to
+  // another day or another break (the ramp answer in it was worked out on the break it was asked with).
+  const [held, setHeld] = useState<{ workout: WorkoutDay; today: string; layoff: LayoffStatus; w: CardWeights } | null>(null)
+  const weights = held && held.workout === workout && held.today === today && held.layoff === layoff ? held.w : null
   useEffect(() => {
+    setLayoffKnown(false)
     if (!profileId) { setLayoff(NO_LAYOFF); return }
     let cancelled = false
     getLastWorkingSessionDate(profileId, today)
-      .then(last => { if (!cancelled) setLayoff(layoffStatus(last, today)) })
+      .then(last => { if (!cancelled) { setLayoff(layoffStatus(last, today)); setLayoffKnown(true) } })
       .catch(() => { if (!cancelled) setLayoff(NO_LAYOFF) })
     return () => { cancelled = true }
   }, [profileId, today, refreshToken])
   useEffect(() => {
-    setWeights(null)
     if (!profileId || !workout) return
     let cancelled = false
     const currentWeek = mesocycle?.find(w => w.week_number === liveWeek)
     void todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, layoff })
-      .then(w => { if (!cancelled) setWeights(w) })
+      .then(w => { if (!cancelled) setHeld({ workout, today, layoff, w }) })
       .catch(() => {})
     return () => { cancelled = true }
   }, [profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, profile, layoff, refreshToken])
   return useMemo(() => {
     if (!workout || !weights) return null
-    const exercises = workout.exercises.map(ex => liveRowExercise(ex, { progressedLoads: weights.loads, progressedAddedLoads: weights.added, layoff, profile, notes: weights.notes }).rowEx)
-    return exercises.every((ex, i) => ex === workout.exercises[i]) ? null : { ...workout, exercises }
-  }, [workout, weights, layoff, profile])
+    const ramp = rampTodayOf(weights.rampEased, layoffKnown, profile, adaptationsKnown)
+    const exercises = workout.exercises.map(ex => liveRowExercise(ex, { progressedLoads: weights.loads, progressedAddedLoads: weights.added, layoff, profile, notes: weights.notes, ramp }).rowEx)
+    // ALWAYS THE CARD'S ROW once read (items 1-2): the caller draws it as it is (a ramp that holds is unchanged here, and
+    // the caller must not stand it down again on other facts).
+    return { ...workout, exercises }
+  }, [workout, weights, layoff, layoffKnown, profile, adaptationsKnown])
 }

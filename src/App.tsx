@@ -70,7 +70,7 @@ import { repriceForCorrectedProfile, repriceableWeekNumbers, describeReprice } f
 import { type SwapScope } from '@/lib/mesocycle-edit'
 import { swapOnScreen } from '@/lib/screen-swap'
 import { banOnScreen, type BanOutcome } from '@/lib/screen-ban'
-import { checkAndRevertExpiredAdaptations, endAdaptationEarly, getActiveAdaptations, type PlanAdaptationRow } from '@/lib/plan-adaptations-store'
+import { checkAndRevertExpiredAdaptations, endAdaptationEarly, getActiveAdaptations, getActiveAdaptationsChecked, type PlanAdaptationRow } from '@/lib/plan-adaptations-store'
 import { loadPlanEditContext } from '@/lib/plan-edit-context'
 import { effectiveConstraints, constraintProfile } from '@/lib/effective-constraints'
 import { wontText } from '@/lib/fact-display'
@@ -80,7 +80,7 @@ import { checkForConsistencyHold } from '@/lib/block-consistency'
 import { checkForLoadSuggestions, confirmLoadSuggestion, declineLoadSuggestion } from '@/lib/load-suggestions'
 import { checkForWeightBasisOffer, confirmWeightBasisOffer, declineWeightBasisOffer, planHasAssumedBodyLoads } from '@/lib/weight-basis-offer'
 import { checkForBeatTargetOffer, confirmBeatTargetOffer, declineBeatTargetOffer } from '@/lib/beat-target-offer'
-import { applyCalibrationAnchors, calibrationAnchorMessage, sweepCalibrationWeek } from '@/lib/calibration-anchor'
+import { applyCalibrationAnchors, calibrationAnchorMessage, sweepCalibrationWeek, type RampFinishFacts } from '@/lib/calibration-anchor'
 import { getRevealSpeed, saveRevealSpeed, DEFAULT_REVEAL_SPEED, type RevealSpeed } from '@/lib/reveal-speed-store'
 import { readBootSnapshot, saveBootSnapshot, clearBootSnapshot, type BootSnapshot } from '@/lib/boot-cache'
 import { clearKeptWeeks } from '@/lib/week-read-cache'
@@ -832,10 +832,18 @@ function App() {
    * were no injuries on file. See effective-constraints.ts.
    */
   const [activeAdaptations, setActiveAdaptations] = useState<PlanAdaptationRow[]>([])
+  // WHETHER THAT LIST WAS READ (the lead's re-review of f88f3f0, item 2): it starts empty and stays empty on a failed read,
+  // so "no ease-off" and "not known" looked the same to the calibration ramp. Only the ramp's readers ask this; every
+  // other reader of poolProfile behaves as before.
+  const [adaptationsKnown, setAdaptationsKnown] = useState(false)
   const [endingAdaptationId, setEndingAdaptationId] = useState<string | null>(null)
   const refreshAdaptations = () => {
     if (!profile?.id) return
-    getActiveAdaptations(profile.id).then(setActiveAdaptations).catch(console.error)
+    getActiveAdaptationsChecked(profile.id).then(r => {
+      if (r.failed) { setAdaptationsKnown(false); return }
+      setActiveAdaptations(r.rows)
+      setAdaptationsKnown(true)
+    }).catch(err => { console.error(err); setAdaptationsKnown(false) })
   }
   /**
    * THE PROFILE A POOL OF EXERCISES IS BUILT FROM: the saved one, plus what is
@@ -1645,6 +1653,7 @@ function App() {
             console.error(err)
           }
           setActiveAdaptations(context.adaptations)
+          setAdaptationsKnown(context.adaptationsRead)
           return context
         })
       : null
@@ -2261,6 +2270,10 @@ function App() {
       // and throw its own result away.
       activeProfileIdRef.current = enrichedProfile.id ?? null
       setProfile(enrichedProfile)
+      // A BRAND-NEW PROFILE HAS A KNOWN, EMPTY EASE-OFF LIST (the lead's third review of bc08e61, A): nothing can be running
+      // on an account made a second ago, so its first session's calibration ramp holds and its evidence counts.
+      setActiveAdaptations([])
+      setAdaptationsKnown(true)
       setMacros(calculatedMacros)
       // Arms the app tour. Deliberately here and not in the `finally` below:
       // this line is only reached when a plan was genuinely built, and a tour of
@@ -2911,16 +2924,20 @@ function App() {
     }
   }
 
-  const handleCalibrationSessionFinished = async ({ date, dayName }: { date: string; dayName: string }) => {
+  const handleCalibrationSessionFinished = async ({ date, dayName, day }: { date: string; dayName: string; day: RampFinishFacts }) => {
     if (!profile?.id || mesocycle.length === 0) return
     try {
+      // FINISH SEES WHAT THE CARD SAW (the lead's review of 3d32785, M1): the card's profile (ease-offs laid over) and its
+      // reading of the break, so the summary's preview, the saved plan and the card agree.
       const r = await applyCalibrationAnchors({
         profileId: profile.id,
-        profile,
+        profile: poolProfile ?? profile,
         mesocycle,
         planCreatedAt: mesocycleCreatedAt ?? profile.created_at,
         sessionDate: date,
         dayName,
+        // The card's own per-lift reading and whether its ease-off read landed (items 1-2): not known re-anchors no block.
+        day,
       })
       // The plan as saved is the plan on screen: a week that only gained its "already used" stamp is adopted too,
       // or the next edit of week 1 would save the copy without it.
@@ -2946,11 +2963,14 @@ function App() {
   const planReady = mesocycle.length > 0 && planFromServer
   const sweepToday = profile?.id ? getLocalDateString(getAppNow(profile.id)) : null
   useEffect(() => {
-    if (!profile?.id || !planReady || !sweepToday) return
+    // THE SWEEP SEES WHAT FINISH SEES (the lead's re-review of f88f3f0, item 6): the card's profile, ease-offs laid over,
+    // and only once the ease-off read has landed (item 2: a read not landed or failed is not known, so nothing is swept on
+    // a guess; it runs when the read lands).
+    if (!profile?.id || !planReady || !sweepToday || !adaptationsKnown) return
     let live = true
     sweepCalibrationWeek({
       profileId: profile.id,
-      profile,
+      profile: poolProfile ?? profile,
       current: () => mesocycleNow.current,
       planCreatedAt: mesocycleCreatedAt ?? profile.created_at,
       today: sweepToday,
@@ -2962,7 +2982,7 @@ function App() {
     }).catch(err => console.error('[calibration-anchor] the sweep failed:', err))
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id, planReady, mesocycleCreatedAt, sweepToday, logsVersion, coachDataVersion])
+  }, [profile?.id, planReady, mesocycleCreatedAt, sweepToday, logsVersion, coachDataVersion, adaptationsKnown])
 
   // A SAVED PLAN TAKES THE CURRENT WARM-UP PRICE AND PUTS ITS COMPOUNDS WITH THE COMPOUNDS — ONE PASS, ONE SAVE (the
   // lead's review of b1575ff). primer-repair.ts: a warm-up weight written by an older rule (his 8 kg swing) is repriced.
@@ -3526,6 +3546,9 @@ function App() {
       setMealRegenerateError(null)
       setMealTopUpNote(null)
       setActiveAdaptationsForReset([])
+      // A NEW PERSON NEVER INHERITS THE LAST ONE'S EASE-OFFS OR THEIR "READ" FLAG (the lead's third review, A).
+      setActiveAdaptations([])
+      setAdaptationsKnown(false)
       setPlanInvalidation(null)
       setGroceryItems([])
       setMemoryGoals([])
@@ -4153,6 +4176,7 @@ function App() {
               profile={poolProfile ?? profile ?? undefined}
               storedProfile={profile ?? undefined}
               activeAdaptations={activeAdaptations}
+              adaptationsKnown={adaptationsKnown}
               endingAdaptationId={endingAdaptationId}
               onEndAdaptation={handleEndAdaptation}
               onAdaptationsChanged={refreshAdaptations}
@@ -4193,6 +4217,7 @@ function App() {
               profile={profile}
               poolProfile={poolProfile ?? profile}
               activeAdaptations={activeAdaptations}
+              adaptationsKnown={adaptationsKnown}
               onAdaptationsChanged={refreshAdaptations}
               onEndAdaptation={handleEndAdaptation}
               onPlanInvalidated={handlePlanInvalidated}

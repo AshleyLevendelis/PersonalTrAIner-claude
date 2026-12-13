@@ -34,7 +34,7 @@ import { calibrationAnchorsFor, planCalibrationAnchors, calibrationAnchorMessage
 import { patchBlockFromLiftedKg } from '../src/lib/beat-target-offer'
 import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
 import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, DELOAD_LOAD_FRACTION, nextSetRungsKg, probeNextKg } from '../src/lib/load-prescription'
-import type { UserProfile, ExerciseSetLog } from '../src/lib/types'
+import type { UserProfile, ExerciseSetLog, MesocycleWeek } from '../src/lib/types'
 import { blankWeightFor } from '../src/lib/set-row'
 import { perSetChipsWorthShowing } from '../src/components/exercise/LoadChip'
 
@@ -96,7 +96,8 @@ const log = (setNumber: number, kg: number, extra: Partial<ExerciseSetLog> = {},
  * may add to the testing week; every check that the week is "untouched" compares this, so a changed number, name, set
  * count or rep range still fails.
  */
-const printed = (w: typeof week1) => JSON.stringify({ ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => { const { calibration_anchored_kg: _stamp, ...rest } = e; return rest }) })) })
+// RE-ANCHORED 12 Dec 2026 (B5h, M5): the ramp slot's evidence stamp (ramp_priced_max_kg) is the same kind of never-shown stamp.
+const printed = (w: typeof week1) => JSON.stringify({ ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => { const { calibration_anchored_kg: _stamp, ramp_priced_max_kg: _rampStamp, ...rest } = e; return rest }) })) })
 /** The later weeks an anchor moved: every changed week but the testing week itself. */
 const movedWeeks = (r: { changedWeeks: { week_number: number }[] }, testingWeek = 1) => r.changedWeeks.map(w => w.week_number).filter(n => n !== testingWeek)
 
@@ -140,7 +141,9 @@ check('a heavier set on a DIFFERENT lift does not anchor this one',
     { easy: calibrationAnchorMessage(2, easyReps), mixed: calibrationAnchorMessage(2, hardOne) })
   check('just the top of the range at the planned weight still anchors nothing', calibrationAnchorsFor(week1, day, [log(1, plannedKg, { reps_completed: top }), log(2, plannedKg, { reps_completed: top })]).length === 0)
 }
-const plan = planCalibrationAnchors(meso, profile, week1.week_number, day.day, [log(1, plannedKg), log(2, heavier), log(3, heavier - 5)])
+// RE-ANCHORED 12 Dec 2026 (B5h, the lead's M1): the day's facts are passed as Finish passes them (no break); absent, a ramp
+// is not known to have held and prices no later block.
+const plan = planCalibrationAnchors(meso, profile, week1.week_number, day.day, [log(1, plannedKg), log(2, heavier), log(3, heavier - 5)], { liftEased: () => false, adaptationsKnown: true })
 check('planning from the calibration week applies that anchor', plan.applied.length === 1 && plan.applied[0].liftedKg === heavier, plan.applied)
 check('...and points at the week after it', plan.nextWeekNumber === week1.week_number + 1, plan.nextWeekNumber)
 check('every later loading week of the block now carries the lifted number',
@@ -155,7 +158,18 @@ const deloadAfter = deloadWeek ? plan.next.find(n => n.week_number === deloadWee
 check('the block\'s deload backs off from the NEW number, so it stays a deload',
   !!deloadAfter && kgIn(deloadAfter) === roundToPlate(heavier * DELOAD_LOAD_FRACTION, mode) && kgIn(deloadAfter)! < heavier,
   { before: deloadWeek && kgIn(deloadWeek), after: deloadAfter && kgIn(deloadAfter), expected: roundToPlate(heavier * DELOAD_LOAD_FRACTION, mode) })
-check('the NEXT block is untouched', meso.filter(w => w.block_number !== week1.block_number).every(w => plan.next.find(n => n.week_number === w.week_number) === w))
+// RE-ANCHORED 12 Dec 2026 (B5g, the calibration ramp's item 4): the testing week's own block is the anchor's, and every
+// LATER block now prices a RAMP lift from what its sets showed (test:calibration-ramp §5). What still holds here: the
+// next blocks keep every other lift exactly as printed, and they move only where the ramp lift's number moved.
+const liftName = day.exercises[exIndex].name
+const laterBlocks = meso.filter(w => w.block_number !== week1.block_number)
+check('fixture: the anchored lift is a ramp lift (the testing week\'s main lift)', day.exercises[exIndex].calibration_ramp === 'first', day.exercises[exIndex].calibration_ramp)
+check('the NEXT blocks keep every other lift as printed (only the ramp lift follows its max)', laterBlocks.every(w => {
+  const after = plan.next.find(n => n.week_number === w.week_number)!
+  return w.days.every((d, i) => d.exercises.every((e, k) => e.name === liftName || after.days[i].exercises[k] === e))
+}))
+const liftKgs = (w: MesocycleWeek) => JSON.stringify(w.days.map(d => d.exercises.filter(e => e.name === liftName).map(e => e.suggested_load_kg)))
+const laterMoved = laterBlocks.filter(w => liftKgs(w) !== liftKgs(plan.next.find(n => n.week_number === w.week_number)!)).map(w => w.week_number)
 check('other lifts on that day are untouched',
   laterLoading.every(w => {
     const before = w.days.find(d => d.day === day.day)!.exercises
@@ -168,7 +182,7 @@ check('other days are untouched',
     return w.days.every((d, i) => d.day === day.day || after.days[i] === d)
   }))
 check('the changed weeks are exactly the ones the shell must save',
-  movedWeeks(plan, week1.week_number).sort().join() === block1.filter(w => (w.week_in_block ?? 1) > 1).map(w => w.week_number).sort().join()
+  movedWeeks(plan, week1.week_number).sort().join() === [...block1.filter(w => (w.week_in_block ?? 1) > 1).map(w => w.week_number), ...laterMoved].sort().join() && laterMoved.length > 0
   && plan.changedWeeks.some(w => w.week_number === week1.week_number),
   plan.changedWeeks.map(w => w.week_number))
 check('the printed row says where the number came from', laterLoading.every(w => {
@@ -360,7 +374,7 @@ console.log('\n4. The hook: a finished session reaches the planner, after the no
 const today = strip(read('src/components/exercise/TodayPanel.tsx'))
 const finish = today.slice(today.indexOf('const handleFinish = async () => {'), today.indexOf('setSummaryData({ summary, prs, progressions })'))
 const exitAt = finish.indexOf('if (result.nothingLogged) {')
-const callAt = finish.search(/onCalibrationSessionFinished\?\.\(\{ date: today, dayName: workout\.day \}\)/)
+const callAt = finish.search(/onCalibrationSessionFinished\?\.\(\{ date: today, dayName: workout\.day, day: \{ liftEased: rampToday\.liftEased, adaptationsKnown \} \}\)/)
 check('finishing a session tells the app which day just closed', callAt >= 0)
 check('...only after the "nothing logged" exit — an empty session anchors nothing', exitAt >= 0 && callAt > exitAt)
 check('the tab threads it through', /onCalibrationSessionFinished=\{onCalibrationSessionFinished\}/.test(strip(read('src/components/exercise/ExerciseTab.tsx'))))

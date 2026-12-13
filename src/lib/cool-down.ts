@@ -17,6 +17,7 @@ import { isPregnant } from './health-conditions'
 import { partitionInjuries } from './onboarding-slots'
 import { estimateDaySeconds, getSessionMaximumSeconds } from './session-duration'
 import type { SessionDuration, WorkoutDay } from './types'
+import { injuriesKnown } from './injuries-known'
 
 export interface CoolDownItem { name: string; prescription: string; seconds: number }
 export interface CoolDown {
@@ -124,7 +125,7 @@ export function coolDownFor(
   // mine): no stretch can be left out for a joint nobody named, and none is (his "Other" keeps every exercise, so it keeps
   // every stretch). What changes is how far: the same mild stretch the pregnant version holds to, never the end range,
   // where an unknown sore spot is likeliest to be pulled. Not known is not "none".
-  const unplaced = !Array.isArray(profile.injuries) || partitionInjuries([...profile.injuries]).unrecognised.length > 0
+  const unplaced = !injuriesKnown(profile) || partitionInjuries([...profile.injuries!]).unrecognised.length > 0
   const mild = pregnant || unplaced
   const items: CoolDownItem[] = [...(hot ? [walk] : []), ...stretches.map(s => {
     const v = pregnant && s.pregnant ? s.pregnant : s

@@ -172,7 +172,7 @@ export async function run(profile: UserProfile, key: string, label: string, beha
           loggedReps: logged.map(l => l.reps_completed), loggedKg: logged.map(l => l.weight_kg), effort })
         lastKg.set(ex.name, Math.max(...logged.map(l => l.weight_kg)))
       }
-      if (wk.isCalibrationWeek && daySets.length) plan = (await quiet(() => planCalibrationAnchors(plan, profile, w, dd.day, daySets))).next
+      if (wk.isCalibrationWeek && daySets.length) plan = (await quiet(() => planCalibrationAnchors(plan, profile, w, dd.day, daySets, { liftEased: () => false, adaptationsKnown: true }))).next
     }
     if (trained) for (const [n, v] of truth) truth.set(n, v * (1 + gain))
     prevWeekDeload = !!w0.is_deload

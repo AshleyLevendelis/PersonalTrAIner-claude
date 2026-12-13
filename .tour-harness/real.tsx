@@ -58,7 +58,7 @@ import { Dashboard } from '@/components/Dashboard'
 import { NutritionDisplay } from '@/components/NutritionDisplay'
 import { ShowNumbersContext } from '@/lib/show-numbers'
 import { ExerciseTab } from '@/components/exercise/ExerciseTab'
-import { getActiveAdaptations, endAdaptationEarly, type PlanAdaptationRow } from '@/lib/plan-adaptations-store'
+import { getActiveAdaptationsChecked, endAdaptationEarly, type PlanAdaptationRow } from '@/lib/plan-adaptations-store'
 import { loadPlanEditContext } from '@/lib/plan-edit-context'
 import { ToolsTab } from '@/components/ToolsTab'
 import { BottomTabBar } from '@/components/BottomTabBar'
@@ -110,6 +110,8 @@ import { MEAL_LIBRARY } from '@/lib/meal-library-data'
 import { AppErrorBoundary } from '@/components/AppErrorBoundary'
 import { readNextSet, nextSetLabel } from '@/lib/next-set-label'
 import { watchNowFrom } from '@/lib/watch-session'
+import { constraintProfile, effectiveConstraints } from '@/lib/effective-constraints'
+import { getAppNow } from '@/lib/dev-clock'
 // THE LOG SET BUTTON AND THE WATCH'S "NOW", as the app works them out (11 Dec 2026, verify:reps-cap): readNextSet over
 // one exercise's row (the tab's button reads the same over the tab), nextSetLabel for the button's words, watchNowFrom
 // for the watch. Reads the screen; chooses nothing.
@@ -121,6 +123,8 @@ const rowOf = (name: string) => [...document.querySelectorAll<HTMLElement>('[dat
 }
 
 const KNEE_EASE = new URLSearchParams(location.search).get('kneeease') === '1'
+/** ?adaptread=fail: the running ease-off read fails, as App holds it (the lead's re-review of f88f3f0, item 2): not known. */
+const ADAPT_READ_FAILS = new URLSearchParams(location.search).get('adaptread') === 'fail'
 const kneeEaseRow = (profileId: string) => {
   const end = anchorDate(); end.setDate(end.getDate() + 2); end.setHours(12, 0, 0, 0)
   const start = anchorDate(); start.setDate(start.getDate() - 12)
@@ -594,6 +598,40 @@ const rampTarget = (() => {
   })
 })()
 ;(window as unknown as { __rampTarget: unknown }).__rampTarget = rampTarget
+// THE TESTING WEEK'S RAMP LIFTS THAT LOAD THE KNEE, by day (B5h, the lead's L3/H2): a driver standing on one of these days
+// with ?kneeease=1 (a running knee ease-off laid over the profile) sees the ramp stand down there. Read off the plan with
+// the catalogue's own joint tags; nothing named here.
+;(window as unknown as { __kneeRampTarget: unknown }).__kneeRampTarget = (() => {
+  const d = exercisePlan.find(day => day.exercises.some(e => e.calibration_ramp === 'first' && formatRampSets(e)?.kind === 'kg' && (getExerciseEntry(e.name)?.loads_joints ?? []).some(j => j.startsWith('knee'))))
+  if (!d) return null
+  const ex = d.exercises.find(e => e.calibration_ramp === 'first' && (getExerciseEntry(e.name)?.loads_joints ?? []).some(j => j.startsWith('knee')))!
+  return { day: d.day, calibrationDate: planWeekOneDate(d.day), exercise: ex.name, printedKg: ex.suggested_load_kg }
+})()
+// A BLOCK-START RAMP LIFT THAT WAS TRAINED IN BLOCK 1 ON THE SAME DAY (B5i, the lead's re-review of f88f3f0, item 1): a
+// driver seeds its last session in week 1 (4 weeks away: the card eases it, so the ramp stands down) or in week 3 (2
+// weeks away: the hold band, the ramp holds), with another lift trained two days before so the whole training never broke.
+// Read off the plan; nothing named here.
+;(window as unknown as { __blockRampTarget: unknown }).__blockRampTarget = (() => {
+  const start = mesocycle.find(w => (w.block_number ?? 1) === 2 && w.week_in_block === 1)
+  if (!start) return null
+  const plusDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return isoOf(d) }
+  for (const d of start.days) {
+    const ex = d.exercises.find(e => e.calibration_ramp === 'block' && e.suggested_load_kg != null && formatRampSets(e)?.kind === 'kg')
+    if (!ex) continue
+    const slotIn = (n: number) => mesocycle.find(w => w.week_number === n)?.days.find(x => x.day === d.day)?.exercises.find(e => e.name === ex.name)
+    const w1 = slotIn(1), w3 = slotIn(3)
+    const other = d.exercises.find(e => e.name !== ex.name && e.suggested_load_kg != null && getExerciseEntry(e.name)?.mechanics_tier !== 'primer')
+    if (!w1 || !w3 || !other) continue
+    const weekOne = planWeekOneDate(d.day)
+    const date = plusDays(weekOne, 7 * (start.week_number - 1))
+    const top = (r: string) => Number(String(r ?? '8').match(/(\d+)\s*$/)?.[1] ?? 8)
+    return { day: d.day, date, exercise: ex.name, exerciseId: getExerciseId(ex.name),
+      week1: { date: weekOne, sets: w1.sets, kg: w1.suggested_load_kg, reps: top(w1.reps) },
+      week3: { date: plusDays(weekOne, 14), sets: w3.sets, kg: w3.suggested_load_kg, reps: top(w3.reps) },
+      other: { name: other.name, id: getExerciseId(other.name), date: plusDays(date, -2), kg: other.suggested_load_kg, reps: top(other.reps) } }
+  }
+  return null
+})()
 // WHICH LIFTS LOAD PLATES, asked of the app's own rule (12 Dec 2026), for a driver that needs a loaded row whose plate
 // calculator it can test: "the first row with a weight" became a cable row when the plan changed, and a cable stack
 // rightly has no plate calculator.
@@ -2080,7 +2118,15 @@ function Harness() {
   // the harness mounts the tab without App.
   const [activeAdaptations, setActiveAdaptations] = useState<PlanAdaptationRow[]>([])
   const [endingAdaptationId, setEndingAdaptationId] = useState<string | null>(null)
-  const refreshAdaptations = () => { void getActiveAdaptations(PROFILE_ID).then(setActiveAdaptations) }
+  // AND WHETHER THAT READ LANDED, as App holds it (item 2): only the calibration ramp asks.
+  const [adaptationsKnown, setAdaptationsKnown] = useState(false)
+  const refreshAdaptations = () => {
+    if (ADAPT_READ_FAILS) return
+    void getActiveAdaptationsChecked(PROFILE_ID).then(r => { if (r.failed) { setAdaptationsKnown(false); return } setActiveAdaptations(r.rows); setAdaptationsKnown(true) })
+  }
+  // READ ON MOUNT, as App.tsx:838 does (B5h): until now the harness only read them after an edit, so a running ease-off
+  // (?kneeease=1) never reached the profile the tab is given.
+  useEffect(() => { refreshAdaptations() }, [])
   const handleEndAdaptation = async (adaptationId: string): Promise<string | null> => {
     setEndingAdaptationId(adaptationId)
     try {
@@ -2204,13 +2250,16 @@ function Harness() {
         )}
         {activeTab === 'exercise' && (
           <ExerciseTab plan={planBornAt === profile.created_at ? exercisePlan : editedMeso[0]?.days ?? exercisePlan} mesocycle={editedMeso} exclusions={[]}
-            profile={kitProfile} profileId={UNSAVED ? undefined as unknown as string : PROFILE_ID} planCreatedAt={planBornAt}
+            // WHAT App.tsx PASSES (its poolProfile, App.tsx:847): the profile with any running ease-off laid over it, so a
+            // driver standing on a day with ?kneeease=1 sees what the app's card sees (B5h, 12 Dec 2026).
+            profile={constraintProfile(kitProfile, effectiveConstraints(kitProfile, activeAdaptations, getAppNow(PROFILE_ID)))} profileId={UNSAVED ? undefined as unknown as string : PROFILE_ID} planCreatedAt={planBornAt}
             storedProfile={KIT ? kitProfile : undefined} kitController={kitController}
             onRestartPlan={restartPlan} onPlanPause={planPause}
             // What App passes saves the numbers and rebuilds the plan (test:first-session-lifts holds that half). Here
             // it records what the card asked to save, so the driver reads the patch the app would write.
             onFirstSessionLifts={async patch => { (window as unknown as { __firstLifts?: unknown[] }).__firstLifts = [...((window as unknown as { __firstLifts?: unknown[] }).__firstLifts ?? []), patch]; return null }}
             activeAdaptations={activeAdaptations}
+            adaptationsKnown={adaptationsKnown}
             endingAdaptationId={endingAdaptationId}
             onAdaptationsChanged={refreshAdaptations}
             onEndAdaptation={handleEndAdaptation}

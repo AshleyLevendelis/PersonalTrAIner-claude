@@ -21,9 +21,11 @@ import { planDayDate } from './plan-guard'
  * The version of the app's programming. 2 (11 Dec 2026): fewer exercises at three sets, a warm-up sized to the session,
  * shorter low-recovery weeks. 3 (12 Dec 2026, the lead): Builder B4's shape as merged to main (341e9b3: the progression
  * rules, the build-up by pattern and intensity, the cool-down, the capped reps); a plan stamped 2 was built before it and
- * is offered the update. Every plan saved before versions existed reads as 1.
+ * is offered the update. 4 (12 Dec 2026, Builder B5g): the first-session calibration ramp (a testing-week main lift built
+ * up to in the session, priced at the estimate; a short ramp at each later block start). Every plan saved before
+ * versions existed reads as 1.
  */
-export const PLAN_ENGINE_VERSION = 3
+export const PLAN_ENGINE_VERSION = 4
 
 const stampOf = (day: Pick<WorkoutDay, 'engine_version'>): number | null =>
   typeof day.engine_version === 'number' && Number.isFinite(day.engine_version) ? day.engine_version : null

@@ -49,6 +49,9 @@ export interface LoadedPlanEditContext extends PlanEditContext {
    * as before (the guard already protects more on a failed read); the plan update refuses to plan or write on it.
    */
   readFailed: boolean
+  /** The running ease-offs were READ (the lead's re-review of f88f3f0, item 2): false when that read failed or never ran,
+   *  so `adaptations` being empty is not known to mean "none". */
+  adaptationsRead: boolean
 }
 
 export async function loadPlanEditContext(
@@ -66,6 +69,7 @@ export async function loadPlanEditContext(
   let loggedTodayNames: Set<string> | null = new Set<string>()
   let runningToday = false
   let readFailed = false
+  let adaptationsRead = false
 
   if (profile.id) {
     // What this phone already knows about today counts before the server
@@ -95,6 +99,7 @@ export async function loadPlanEditContext(
       moves = movesRead.moves
       adaptations = active.rows
       if (movesRead.failed || active.failed) readFailed = true
+      adaptationsRead = !active.failed
       const rows = (sessions.data ?? []) as SessionFlags[]
       for (const s of rows) {
         if (s.marked_missed || s.deliberate_rest || s.swapped_for_activity) closed.add(s.date)
@@ -134,5 +139,6 @@ export async function loadPlanEditContext(
     constrainedUntil: injuryEnds.length > 0 ? injuryEnds[injuryEnds.length - 1] : null,
     adaptations: live,
     readFailed,
+    adaptationsRead,
   }
 }

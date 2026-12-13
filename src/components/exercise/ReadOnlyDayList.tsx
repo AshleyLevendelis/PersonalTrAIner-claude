@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { removeVerbFor } from '@/lib/session-edit'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -8,9 +8,12 @@ import { formatRampSets, groupExercises, isConditioningDay, mainLiftGroupIndex, 
 import { getExerciseId } from '@/lib/exercise-db'
 import { RampStrip } from './RampStrip'
 import { LoadChip, type LoadSource } from './LoadChip'
+import { shownLoadSource } from '@/lib/load-prescription'
 import { ExerciseLine, SectionLabel, sectionLabelFor } from './ExerciseLine'
 import { SupersetShell, rampedMemberLabels } from './SupersetGroup'
-import type { Exercise, WorkoutDay } from '@/lib/types'
+import type { Exercise, UserProfile, WorkoutDay } from '@/lib/types'
+import type { RampToday } from '@/lib/ramp-today'
+import { withRampStoodDown } from '@/lib/todays-card-weights'
 
 // ---------------------------------------------------------------------------
 // ONE DAY, READ-ONLY — the list every surface that is NOT today renders
@@ -67,6 +70,14 @@ export interface ReadOnlyDayListProps {
    * groups only, so a superset is never cut in half; the rest of the day is the peek, one tap away.
    */
   limit?: number
+  /**
+   * WHAT IS ALREADY KNOWN ABOUT TODAY'S LIFTER (the lead's review of 3d32785, L3): with it, a calibration ramp that would
+   * stand down on the day (withRampStoodDown: a joint flagged since, pregnancy, a level or age now reading light, a lift
+   * he has given since, a break) is drawn stood down here too, so the week view and the peek never show a ramp the card
+   * will not. `ramp` is what is known of THIS day (ramp-today.ts: today's card facts, or RAMP_NOT_KNOWN_TODAY for any
+   * other day, which draws stood down: the lead's re-review of f88f3f0, item 7). Absent: the plan's rows as stored.
+   */
+  rampFacts?: { ramp: RampToday; profile: UserProfile | null | undefined }
 }
 
 /** The groups that hold the first `limit` exercises (whole groups; a superset is never split). */
@@ -95,7 +106,12 @@ export function ReadOnlyDayList({
   banBusyName,
   className,
   limit,
+  rampFacts,
 }: ReadOnlyDayListProps) {
+  // The rows as the day will draw them (L3): a ramp that stands down for a condition already known is drawn stood down.
+  workout = useMemo(() => rampFacts
+    ? { ...workout, exercises: workout.exercises.map(ex => withRampStoodDown(ex, rampFacts.ramp, rampFacts.profile ?? undefined)) }
+    : workout, [workout, rampFacts])
   const [explainedKey, setExplainedKey] = useState<string | null>(null)
   // WHY THIS EXERCISE, on the browse surface too. Separate from explainedKey
   // above, which explains the WEIGHT — two different questions, and a shared
@@ -125,7 +141,7 @@ export function ReadOnlyDayList({
   // progression engine, which only runs for today's session (§2.2). Both
   // callers previously derived this identically; now they cannot disagree.
   const loadSourceFor = (ex: Exercise): LoadSource | undefined =>
-    ex.suggested_load_kg == null ? undefined : (ex.load_source ?? 'estimate')
+    ex.suggested_load_kg == null ? undefined : (shownLoadSource(ex.load_source) ?? 'estimate')
 
   const renderRow = (ex: Exercise, exIndex: number, supersetLabel?: string) => {
     const key = `${exIndex}:${ex.name}`

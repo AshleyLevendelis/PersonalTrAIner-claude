@@ -50,11 +50,13 @@ const PLAN_SUNDAY = new URLSearchParams(location.search).has('plan-sunday')
 const sundayBefore = (() => { const d = new Date(anchorNowMs()); d.setDate(d.getDate() - d.getDay()); d.setHours(20, 0, 0, 0); return d })()
 // ?plan-days-ago=N: the plan began N days ago (an INPUT, the pause driver's long-pause case); 9 when absent.
 const PLAN_DAYS_AGO = new URLSearchParams(location.search).has('plan-days-ago') ? Number(new URLSearchParams(location.search).get('plan-days-ago')) : 9
-// ?strength-week: the plan was started seven weeks earlier (an INPUT: when he began), so today falls in the first week of
+// ?strength-week: the plan was started eight weeks earlier (an INPUT: when he began), so today falls in the SECOND week of
 // its Maximal Strength block, where the squat's work is 4-6 and builds up in three rows (11 Dec 2026, the build-up by
-// pattern and intensity). For verify:watch-sets, whose warm-up section needs three rows.
+// pattern and intensity). For verify:watch-sets and verify:warmups-one-tap, whose warm-up sections need three rows.
+// MOVED A WEEK 12 Dec 2026 (B5h): the block's first week is a block start, where the main lift's build-up is the
+// calibration ramp's two rungs (his 12 Dec "Go with the build-up in the session"), so it no longer had three.
 const STRENGTH_WEEK = new URLSearchParams(location.search).has('strength-week')
-const created = PLAN_SUNDAY ? sundayBefore.toISOString() : new Date(anchorNowMs() - (PLAN_TODAY ? 0 : PLAN_DAYS_AGO + (STRENGTH_WEEK ? 49 : 0)) * 86400000).toISOString()
+const created = PLAN_SUNDAY ? sundayBefore.toISOString() : new Date(anchorNowMs() - (PLAN_TODAY ? 0 : PLAN_DAYS_AGO + (STRENGTH_WEEK ? 56 : 0)) * 86400000).toISOString()
 const TRAIN_TODAY = new URLSearchParams(location.search).has('session-day')
 // ?cardio-day: he trains Sunday, Monday, Wednesday and Friday and asked for two cardio days a week (INPUTS: Profile's
 // days and "Cardio days a week"); the generator then decides which days are cardio. verify:watch-workouts reads the
