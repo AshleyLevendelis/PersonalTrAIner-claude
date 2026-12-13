@@ -2,6 +2,37 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B6, 13 DEC 2026, THE SECOND REVIEW OF B6 (7d23794).** Branch `claude/b6-easeoff-guards`. Each finding
+  re-measured first. **(1) A week save that half-landed left an orphan ease-off.** Both ease-off executors saved their
+  weeks with `Promise.all`: a seven-day niggle reaching two plan weeks, one saved and one refused, returned a failed
+  receipt and (rightly) no row, with the landed week still eased and nothing to end it. Fixed in the executors, so both
+  surfaces get it: every week is tried and a refusal saves the landed ones back as they were (`saveEaseOffWeeks`); a
+  put-back refused too still re-reads the stored plan (residue, the twin of (7) below). The source check that held the
+  old shape is re-anchored on "both executors save all or nothing", with a behavioural partial-save case.
+  **(2) The give-up line was false, MEASURED.** A knee ease-off (the `sam:3` plan, Thursday) swapped 5 lifts and marked
+  none as a stand-in; run through Update my plan's keep pass after it ended, 2 swaps stayed (Low Box Step-Up for his
+  lateral lunge, Sliding Leg Curl for his leg curl) and 1 of 5 of his lifts came back: the pass read the swapped-in lift
+  as his. My note in the entry below ("a fresh build with no ease-off running, so the stand-ins go") was asserted, not
+  run. **CSCS, mine (the lead's K3 applied to ease-offs):** an ease-off's swap is a stand-in with a reason, and goes when
+  the reason ends, on every road. Built: the executors mark each swap (`markEaseOffStandIns`, reason injury / kit; a slot
+  already standing in keeps its first reason), and `keepHisLifts` reads his lifts with every stand-in whose reason has
+  ended already back, on the days it regenerates, against each week's own profile (marking alone measured 2 of 5 back:
+  a stand-in read as his was matched to a fresh slot of its movement and his real lift then counted as "already on the
+  day"). After: 5 of 5 back; with the knee still flagged, none. **The wording is unchanged** ("Profile, Training,
+  Update my plan rebuilds it with your usual exercises"); it is now true. Named limit: a slot the ease-off REMOVED (no
+  replacement) has nothing to mark, so Update my plan fills it from the fresh plan, not by his old lift's name.
+  **(3)** the give-up count no longer counts a throw that says nothing about the ease-off (no connection, a part of the
+  app not fetched: retried every load, never ends it), and a count is cleared when the row ended elsewhere (End now, the
+  sweep losing the claim). **(8)** App's ordinary "your targets moved" line is said only for the profile still on screen,
+  as the restore's twin already was. `test:ease-off-guards` 45 checks (was 32), 13 mutations, 11 caught; the 2 missed are
+  equivalent on what a check can see: the keep pre-pass using the live profile instead of each week's (the main keep loop
+  refuses the same lift with the week's profile, so the outcome is identical), and — before the fixture moved to
+  Safari's wording — chunk errors, whose Chrome text also matches the connection test. **Recorded, pre-existing, not in
+  this branch:** **(4)** the give-up line is lost if the profile changes mid-restore (the row still ends). **(5)** a late
+  `onMesocycleUpdated` / `onProfileChanged` after a sign-in switch (ExerciseTab, the coach's ease-off cards) can land on
+  the next person. **(6)** an insert committed whose reply is lost runs the put-back with a live row left. **(7)** a
+  put-back that half-lands is reported only as "didn't save". And the weigh-in handler's own "targets moved" line
+  (App, after `retarget.recorded`) is unguarded, in a handler whose other writes after its awaits are too.
 - [x] **BUILDER B6, 13 DEC 2026, THE REVIEW OF B6 (3dfcb21).** Branch `claude/b6-easeoff-guards`. **New in B6, fixed:**
   **(3a)** a saved ease-off was put on the list after checking the OLD render's profile (callers await, then call the
   stale closure), so after a new plan or another sign-in A's late save landed on B's list and its refresh began a read
