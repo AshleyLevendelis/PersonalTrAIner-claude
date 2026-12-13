@@ -19,7 +19,7 @@ Newest first. One line each.
   (`shownProfileId`, set each render).
   **Gates**: `test:calibration-ramp` 232 checks (§9 new); 17 mutations, all caught. Derived gates of the 7 changed source
   files: 172 run, 170 then 172 pass (`test:bundle` app chunk and deploy gz over by 1 and 0 kB: raised to measured + 4;
-  `test:related-lift-price` 6h3 pinned the old option shape, widened). Drivers: see the handover.
+  `test:related-lift-price` 6h3 pinned the old option shape, widened). Drivers: all 127 screen drivers pass after a harness rebuild.
 - [x] **BUILDER B5i (2), 12 DEC 2026: THE LEAD'S THIRD REVIEW OF bc08e61, A-E AND TWO LEVEL READERS FIXED.** Branch
   `claude/b5-d`. Rulings the lead's (CSCS); all fail safe.
   **A**: a brand-new profile has a KNOWN, empty ease-off list (App's onboarding commit), so a signup who trains that

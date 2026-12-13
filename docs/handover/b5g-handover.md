@@ -318,3 +318,5 @@ ramp slot with one is not known; an unrecommended logged lift's gap is read from
 3 TodayPanel's kept answer is matched on session, date and break; a failed recompute clears it. 4 ease-off reads apply
 only to the profile they were read for. 5 'matched' stays 'matched'. `test:calibration-ramp` §9, 17 mutations caught;
 172 derived gates pass (bundle budgets raised to measured + 4).
+
+- Drivers: all 127 screen drivers pass after a harness rebuild (13 Dec 2026).
