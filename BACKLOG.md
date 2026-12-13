@@ -2,6 +2,24 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B6, 13 DEC 2026, THE FIFTH REVIEW OF B6 (b369692): A HALF-SAVED LINE THAT CLAIMED A PLAN IT COULD NOT
+  READ.** Branch `claude/b6-easeoff-guards`. **(Medium) "Your plan now shows what was saved" was said when it could not be
+  true.** When putting his lifts back half-landed and could not be taken off ('stuck', i.e. the connection dropped), the
+  recovered card read the stored plan back; that read fails the same way (`restoreMesocycle` returns null), the screen
+  kept the plan from before, and the card still said STAND_INS_PART_BACK ("...Your plan now shows what was saved"). The
+  ease-off START had the same shape on both surfaces (EASE_OFF_HALF_SAVED after `planAsSaved` fell back to the plan from
+  before). Fix: `planAsSavedRead` says whether the plan drawn IS the stored one (`planAsSaved` now calls it);
+  `bringStandInsBack` marks a stuck result `unread` when the read-back failed; the coach card (both ease-off kinds and
+  the recovered card) and the exercise row choose the line by that (`easeOffHalfSaved`, STAND_INS_PART_BACK_UNREAD).
+  **NEW WORDING, Ashley's band** (two lines, the existing ones with their last sentence changed): "...Reopen the app to see
+  what was saved." **(Low)** the recovered card with no plan to read said "couldn't be put back" even with no stand-in on
+  the card's plan (now only with one); a failed read counted a stand-in on a trained or past day (now only days still to
+  come, the road's own guard). Verified: `test:ease-off-guards` 81 checks (seven new, the fake database now answers a
+  stored-plan read), 9 mutations, 9 caught (the first round missed the read-back flag itself; a direct check was added);
+  `test:stand-ins-return` regex widened for the new field. CSCS review: no prescription changes (words and what is drawn
+  after a failed save only). Not driven in a browser: the stuck-and-unreadable state needs a network that drops between
+  two writes and a read; held by the gate.
+
 - [x] **BUILDER B6, 13 DEC 2026, THE FOURTH REVIEW OF B6 (ea18a8a).** Branch `claude/b6-easeoff-guards`. Each finding
   re-measured first. **(1) "Update my plan" had its own copy of "is this week eased".** With no plan start (App can
   pass none) it read every week as free, so during a running knee ease-off the update brought back his knee-loading lifts

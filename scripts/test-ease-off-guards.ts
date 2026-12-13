@@ -18,7 +18,9 @@ import { seededRngFromKey } from '../src/lib/seeded-random'
 import { setSupabaseClient } from '../src/lib/supabase'
 import { endAdaptationEarly, checkAndRevertExpiredAdaptations, recordEaseOffOrPutBack, type PlanAdaptationRow, type LivePlan } from '../src/lib/plan-adaptations-store'
 import { makeEaseOffReads } from '../src/lib/rebuild-guards'
-import { saveEaseOffWeeks, markEaseOffStandIns, bringStandInsBack } from '../src/lib/pending-action-executor'
+import { saveEaseOffWeeks, markEaseOffStandIns, bringStandInsBack, planAsSavedRead } from '../src/lib/pending-action-executor'
+import { toRow } from '../src/lib/mesocycle-shape'
+import { EASE_OFF_HALF_SAVED, easeOffHalfSaved, STAND_INS_PART_BACK_UNREAD } from '../src/lib/coach-voice'
 import { substituteForInjury } from '../src/lib/plan-adaptations'
 import { keepHisLifts, bringBackStandIns, profileForWeeks } from '../src/lib/keep-his-lifts'
 import { isConnectionFailure } from '../src/lib/connection-error'
@@ -46,10 +48,13 @@ const failWeeks = new Set<number>()
 /** Weeks allowed this many more saves, then refused (a week that lands and whose put-back is then refused). */
 const savesLeft = new Map<number, number>()
 const saved: { week: number; first: string | undefined; days?: MesocycleWeek['days'] }[] = []
+/** What a read of the stored plan returns (null: the read fails, as restoreMesocycle reads an empty answer). */
+let storedRows: unknown[] | null = null
 const builder = (table: string) => {
   const state: { op: string; patch: Record<string, unknown>; filters: Record<string, unknown> } = { op: 'select', patch: {}, filters: {} }
   const matching = () => rows.filter(r => Object.entries(state.filters).every(([k, v]) => (r as unknown as Record<string, unknown>)[k] === v))
   const result = () => {
+    if (table === 'mesocycle_weeks' && state.op === 'select') return storedRows ? { data: storedRows, error: null } : { data: null, error: { message: 'offline' } }
     if (table !== 'plan_adaptations') return { data: null, error: null }
     if (state.op === 'insert') {
       if (insertFails) return { data: null, error: { message: 'insert refused' } }
@@ -77,7 +82,7 @@ const builder = (table: string) => {
       if (!refused && table === 'mesocycle_weeks') saved.push({ week: w.week_number, first: w.days.find(d => d.exercises.length > 0)?.exercises[0]?.name, days: w.days })
       return Promise.resolve({ error: refused ? { message: 'refused' } : null })
     },
-    eq: (k: string, v: unknown) => { state.filters[k] = v; return b }, lt: () => b,
+    eq: (k: string, v: unknown) => { state.filters[k] = v; return b }, lt: () => b, order: () => b,
     maybeSingle: () => Promise.resolve(result()),
     then: (ok: (v: unknown) => unknown, bad?: (e: unknown) => unknown) => Promise.resolve(result()).then(ok, bad),
   }
@@ -353,6 +358,32 @@ async function main() {
   failWeeks.clear(); savesLeft.clear()
   check('3. one week refused and the landed one cannot be put back: failed, as STUCK (part of it stayed)', stuck2.failed === true && stuck2.why === 'stuck' && stuck2.back === 0, { failed: stuck2.failed, why: stuck2.why })
   check('3. ...while a refusal whose landed week went back is REFUSED', half2.why === 'refused', half2.why)
+  // FIFTH REVIEW: stuck with the stored plan unreadable (the connection is gone) draws the plan from before and says so
+  // (unread, so the card does not claim "your plan now shows what was saved"); readable, it draws the stored plan.
+  check('5. stuck and the read-back fails: the plan from before, marked unread', stuck2.mesocycle === salTwo && stuck2.unread === true, { unread: stuck2.unread, same: stuck2.mesocycle === salTwo })
+  storedRows = salPlan.map(w => toRow(salWithId.id!, w))
+  saved.length = 0; failWeeks.add(2); savesLeft.set(1, 1)
+  const stuckRead = await silently(() => bringStandInsBack(salWithId, salTwo, salCtx, []))
+  failWeeks.clear(); savesLeft.clear(); storedRows = null
+  check('5. ...and when it reads back: the stored plan, not marked unread', stuckRead.why === 'stuck' && stuckRead.unread !== true && stuckRead.mesocycle !== salTwo && stuckRead.mesocycle.length === salPlan.length, { unread: stuckRead.unread, why: stuckRead.why })
+  // The words follow: the unread line never claims the plan on screen is what was saved, the read one does.
+  check('5. the unread half-saved lines drop "your plan now shows what was saved"', !/now shows what was saved/i.test(STAND_INS_PART_BACK_UNREAD) && !/now shows what was saved/i.test(easeOffHalfSaved(false)) && easeOffHalfSaved(true) === EASE_OFF_HALF_SAVED && /now shows what was saved/i.test(EASE_OFF_HALF_SAVED))
+  // The read-back flag every half-saved line is chosen by: a failed save whose stored plan cannot be read draws the plan
+  // from before, NOT read back; one that reads draws the stored plan, read back.
+  const unreadDraw = await silently(() => planAsSavedRead(salWithId.id, { mesocycle: salTwo, preImage: salPlan, receipt: { failed: [1] } }, salPlan))
+  storedRows = salPlan.map(w => toRow(salWithId.id!, w))
+  const readDraw = await silently(() => planAsSavedRead(salWithId.id, { mesocycle: salTwo, preImage: salPlan, receipt: { failed: [1] } }, salPlan))
+  storedRows = null
+  check('5. the plan drawn after a failed save says whether it was read back', unreadDraw.readBack === false && unreadDraw.weeks === salPlan && readDraw.readBack === true && readDraw.weeks !== salPlan, { unread: unreadDraw.readBack, read: readDraw.readBack })
+  // FIFTH REVIEW, low: a failed read counts a stand-in only on a day still to come; one on a trained day says nothing.
+  const readBadPast = await silently(() => bringStandInsBack(salWithId, salTwo, { ...(salCtx as object), readFailed: true, isProtected: () => true } as never, []))
+  check('5. a failed read with stand-ins only on trained days: nothing to say', readBadPast.failed === false && readBadPast.back === 0, { failed: readBadPast.failed, why: readBadPast.why })
+  // The screen and the card choose the line by the read-back (sources: the receipt swaps the line when the read failed).
+  const rec5 = strip0(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
+  const scr5 = strip0(readFileSync('src/lib/screen-adaptations.ts', 'utf8'))
+  check('5. the coach card swaps the half-saved line when the plan was not read back (both ease-off kinds), and the stand-ins line by unread',
+    (rec5.match(/if \(!drawn\.readBack\) result\.receipt = [^\n]*easeOffHalfSaved\(false\)/g) ?? []).length === 2 && /back\.unread \? STAND_INS_PART_BACK_UNREAD : STAND_INS_PART_BACK/.test(rec5))
+  check('5. the screen says the half-saved line through the read-back', /saidFailure\(failed, drawn\.readBack\)/.test(scr5) && !/EASE_OFF_HALF_SAVED, mesocycle:/.test(scr5))
 
   // FOURTH REVIEW, 4: a stand-in STILL RUNNING when the plan is rebuilt (Update my plan during the ease-off) matches by the
   // slot it holds, never its own tier: the tier-2 Leg Press standing in for his main lift takes the MAIN slot (the fresh
@@ -508,14 +539,14 @@ async function main() {
     ['executeInjuryAdaptation', 'executeEquipmentAdaptation'].every(n => { const b = execBody(n); return /saveEaseOffWeeks\(profile\.id/.test(b) && !/saveMesocycleWeek\(/.test(b) }))
   check('e. the exercise row: each start reads the week save\'s receipt first, then records through the put-back road',
     rowStarts.length === 2 && !/createPlanAdaptation\(/.test(rowSrc)
-    && rowStarts.every(i => { const before = rowSrc.slice(Math.max(0, i - 700), i); return /if \(result\.receipt\.failed\.length > 0\) return \{ message: saidFailure\(result\.receipt\.failed\)/.test(before) })
-    && (rowSrc.match(/if \(!recorded\.row\) return \{ message: recorded\.putBack \? DID_NOT_SAVE : EASE_OFF_HALF_SAVED/g) ?? []).length === 2)
+    && rowStarts.every(i => { const before = rowSrc.slice(Math.max(0, i - 700), i); return /if \(result\.receipt\.failed\.length > 0\) return failedSave\(profile\.id, result, mesocycle, result\.receipt\.failed\)/.test(before) })
+    && (rowSrc.match(/if \(!recorded\.row\) return recorded\.putBack \? \{ message: DID_NOT_SAVE \} : failedSave\([^\n]*\[\{ error: EASE_OFF_HALF_SAVED \}\]\)/g) ?? []).length === 2)
   const chatStarts = ['propose_injury_adaptation', 'propose_equipment_adaptation'].map(k => {
     const at = chat.indexOf(`row.kind === '${k}'`)
     return chat.slice(at, chat.indexOf('} else if (row.kind', at + 10))
   })
   check('e. the exercise row says a half-saved ease-off in its own words (the executor\'s stuck receipt passes through)',
-    /const saidFailure = \(failed: readonly \{ error: string \}\[\]\) => \(failed\.some\(f => f\.error === EASE_OFF_HALF_SAVED\) \? EASE_OFF_HALF_SAVED : DID_NOT_SAVE\)/.test(rowSrc))
+    /const saidFailure = \(failed: readonly \{ error: string \}\[\], readBack: boolean\) => \(failed\.some\(f => f\.error === EASE_OFF_HALF_SAVED\) \? easeOffHalfSaved\(readBack\) : DID_NOT_SAVE\)/.test(rowSrc))
   check('e. the coach: each start records through the put-back road before the plan reaches the screen, and a refused row fails the receipt',
     !/createPlanAdaptation\(/.test(chat) && chatStarts.every(b => {
       const rec = b.indexOf('recordEaseOffOrPutBack('), shown = b.indexOf('onMesocycleUpdated(')
@@ -527,8 +558,8 @@ async function main() {
     /const planNow = payload\.alsoEndAdaptationId \? \(await restoreMesocycle\(profile\.id!\)/.test(rec)
     && /bringStandInsBack\(profileAfter, planNow, await loadPlanEditContext\(profileAfter, planNow,/.test(rec) && !/bringStandInsBack\([^)]*, mesocycle,/.test(rec))
   check('C. ...and says so when they did not come back (STAND_INS_NOT_BACK)', /else if \(back\.failed\)[\s\S]{0,300}STAND_INS_NOT_BACK/.test(rec))
-  check('3. ...and a stuck one in its own words (STAND_INS_PART_BACK), a refused or unread one as STAND_INS_NOT_BACK',
-    /else if \(back\.failed\)[\s\S]{0,400}back\.why === 'stuck' \? STAND_INS_PART_BACK : STAND_INS_NOT_BACK/.test(rec) && /: \{ mesocycle: null, back: 0, failed: true, why: 'read'/.test(rec))
+  check('3. ...and a stuck one in its own words (STAND_INS_PART_BACK, or _UNREAD when the read-back failed), a refused or unread-plan one as STAND_INS_NOT_BACK (only with a stand-in on the card\'s plan)',
+    /else if \(back\.failed\)[\s\S]{0,400}back\.why === 'stuck' \? \(back\.unread \? STAND_INS_PART_BACK_UNREAD : STAND_INS_PART_BACK\) : STAND_INS_NOT_BACK/.test(rec) && /: \{ mesocycle: null, back: 0, failed: mesocycle\.some\([^\n]*stands_in_for[^\n]*why: 'read'/.test(rec))
 
   console.log('\nE, F (third review)')
   check('E. a fault in the app\'s own code is never a dropped connection, even quoting "timeout"',

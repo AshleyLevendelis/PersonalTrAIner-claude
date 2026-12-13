@@ -60,9 +60,21 @@ export async function planAsSaved(
   result: { mesocycle: MesocycleWeek[]; preImage?: MesocycleWeek[]; receipt: { failed: unknown[] } },
   before: MesocycleWeek[],
 ): Promise<MesocycleWeek[]> {
-  if (result.receipt.failed.length === 0) return result.mesocycle
+  return (await planAsSavedRead(profileId, result, before)).weeks
+}
+
+/**
+ * planAsSaved, and whether what it hands back IS the stored plan (B6 fifth review): a half-saved change says "your plan
+ * now shows what was saved" only when the read-back landed; a failed read draws the plan from before.
+ */
+export async function planAsSavedRead(
+  profileId: string | undefined,
+  result: { mesocycle: MesocycleWeek[]; preImage?: MesocycleWeek[]; receipt: { failed: unknown[] } },
+  before: MesocycleWeek[],
+): Promise<{ weeks: MesocycleWeek[]; readBack: boolean }> {
+  if (result.receipt.failed.length === 0) return { weeks: result.mesocycle, readBack: true }
   const stored = profileId ? await restoreMesocycle(profileId).catch(() => null) : null
-  return stored?.weeks ?? result.preImage ?? before
+  return stored ? { weeks: stored.weeks, readBack: true } : { weeks: result.preImage ?? before, readBack: false }
 }
 
 export interface ExerciseSwapPayload {
@@ -1247,11 +1259,12 @@ export async function bringStandInsBack(
   mesocycle: MesocycleWeek[],
   context: PlanEditContext,
   exclusions: string[],
-): Promise<{ mesocycle: MesocycleWeek[]; back: number; failed: boolean; why?: 'read' | 'refused' | 'stuck' }> {
+): Promise<{ mesocycle: MesocycleWeek[]; back: number; failed: boolean; why?: 'read' | 'refused' | 'stuck'; unread?: boolean }> {
   // A FAILED READ IS SAID (B6 fourth review, 2): with stand-ins on the plan, a read that failed is "couldn't put them
-  // back", never "nothing stood in". With none, there was nothing to put back.
+  // back", never "nothing stood in". With none, there was nothing to put back. Only a stand-in on a day still to come
+  // counts (B6 fifth review): one on a trained or past day is never brought back, so it is nothing to apologise for.
   if (context.readFailed) {
-    const anyStandIn = mesocycle.some(w => w.days.some(d => d.exercises.some(e => e.stands_in_for)))
+    const anyStandIn = mesocycle.some(w => w.days.some(d => !context.isProtected(w.week_number, d.day) && d.exercises.some(e => e.stands_in_for)))
     return { mesocycle, back: 0, failed: anyStandIn, ...(anyStandIn ? { why: 'read' as const } : {}) }
   }
   const { bringBackOnPlan } = await import('./keep-his-lifts')
@@ -1263,7 +1276,8 @@ export async function bringStandInsBack(
   if (saved === 'saved') return { mesocycle: r.mesocycle, back: r.back.length, failed: false }
   const stored = saved === 'stuck' ? await restoreMesocycle(profileAfter.id).catch(() => null) : null
   // STUCK IS NOT REFUSED (B6 fourth review, 3): some weeks kept his lifts back and could not be taken off again.
-  return { mesocycle: stored?.weeks ?? mesocycle, back: 0, failed: true, why: saved }
+  // A READ-BACK THAT FAILED TOO (B6 fifth review): the plan drawn is the one from before, and the words say so.
+  return { mesocycle: stored?.weeks ?? mesocycle, back: 0, failed: true, why: saved, ...(saved === 'stuck' && !stored ? { unread: true } : {}) }
 }
 
 /**
