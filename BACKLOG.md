@@ -22,8 +22,9 @@ Newest first. One line each.
   keep the injury exclusions the pool must carry. VERIFIED: new `test:ease-off-guards` (17 checks: (a) and the sweep
   driven against a fake database that keeps each row's status, (d) driven at the guard App uses, (b)-(d) wiring as
   source checks); 12 mutations, 12 caught. `test:calibration-ramp` source checks updated for `landed(rows, read)`.
-  Gates: see the commit. NOT run: `test:quality`/`test:audit` (no engine change), browser drivers beyond those named in
-  the commit. Frontend only.
+  Gates: 295 of 295 derived `test:` gates pass (every gate naming a touched file, `test:bundle` and `test:no-dead-code`
+  among them), `tsc` clean, drivers `verify:adaptation-line`, `rebuild-card`, `app-boot`, `moved-edit`, `swap-request`
+  pass. NOT run: `test:quality`/`test:audit` (no engine change), the other drivers, a full sweep. Frontend only.
 - [x] **BUILDER B5i (5), 13 DEC 2026: THE REVIEW OF 5036896..198158a, TWO ITEMS.** Branch `claude/b5-d2`.
   **1 (MEDIUM, safety-adjacent)**: ending an ease-off early called the ease-off order's `begin()` and then wrote a
   PARTIAL list (the old list less one row). `begin()` made every read in flight stale, so (A) End tapped during the boot
