@@ -26,7 +26,7 @@ import { NO_LAYOFF, layoffStatus } from '../src/lib/layoff'
 import { knownTrainingLevel } from '../src/lib/training-level'
 import { scorePlan } from '../src/lib/quality-score'
 import { settleWeek } from '../src/lib/settle-week'
-import { makeLatestWins } from '../src/lib/rebuild-guards'
+import { makeEaseOffReads, makeLatestWins } from '../src/lib/rebuild-guards'
 import { estimateDaySeconds } from '../src/lib/session-duration'
 import { formatRampSets, warmupAsDrawn } from '../src/lib/session-derive'
 import { sessionRaiseCeilingKg } from '../src/lib/outgrown'
@@ -761,7 +761,7 @@ check('item 3 (13 Dec): ...and the program\'s row clears its kept answer the sam
 // ITEM 4: an ease-off read is applied only to the profile it was read for.
 const refresh = appA.slice(appA.indexOf('const refreshAdaptations = () => {'), appA.indexOf('const refreshAdaptations = () => {') + 600)
 check('item 4: refreshAdaptations applies its answer only while the same profile is on screen', /shownProfileId\.current !== forId \|\| !stillNewest\(\)\) return/.test(refresh) && /shownProfileId\.current = storedProfile\?\.id \?\? null/.test(appA))
-check('item 4: the restore applies its ease-offs only to the profile it restored, and only while it is the NEWEST read (13 Dec)', /if \(shownProfileId\.current === restoredProfile\.id && restoreNewest\(\)\) \{\s*setActiveAdaptations\(context\.adaptations\)\s*setAdaptationsKnown\(context\.adaptationsRead\)/.test(appA))
+check('item 4: the restore applies its ease-offs only to the profile it restored, and only while it is the NEWEST read (13 Dec)', /if \(shownProfileId\.current === restoredProfile\.id && restoreNewest\(\)\) \{\s*setActiveAdaptations\(adaptationsOrder\.landed\(context\.adaptations\)\)\s*setAdaptationsKnown\(context\.adaptationsRead\)/.test(appA))
 // 13 Dec 2026 (item 4): RECENCY, the rebuilds' own latest-wins order. Behaviour: a restore that began first and lands
 // last is not applied over a refresh that began after it; a local write makes every read in flight stale.
 {
@@ -770,11 +770,11 @@ check('item 4: the restore applies its ease-offs only to the profile it restored
   const refreshNow = order.begin()
   check('item 4 (13 Dec): a restore begun BEFORE a refresh is stale when it lands; the refresh is newest', !restore() && refreshNow())
   const read = order.begin(); order.begin() /* ending an ease-off early */
-  check('item 4 (13 Dec): a local write makes a read in flight stale', !read())
+  check('item 4 (13 Dec): a complete local answer makes a read in flight stale', !read())
   const sweep = appA.slice(appA.indexOf('const adaptationSweep = editContextReady'), appA.indexOf('const adaptationSweep = editContextReady') + 2600)
-  check('source: every ease-off read begins a request (refresh, the restore only when it reads) and every local write begins one',
+  check('source: every ease-off read begins a request (refresh, the restore only when it reads); the two WHOLE local lists reset',
     /const stillNewest = adaptationsOrder\.begin\(\)/.test(refresh) && /const restoreNewest = editContextReady \? adaptationsOrder\.begin\(\) : \(\) => false/.test(appA)
-    && (appA.match(/adaptationsOrder\.begin\(\)\s*\n\s*setActiveAdaptations\(/g) ?? []).length === 3)
+    && (appA.match(/adaptationsOrder\.reset\(\)\s*\n\s*setActiveAdaptations\(\[\]\)/g) ?? []).length === 2)
   check('source: the restore\'s sweep writes the plan and its messages only onto the profile it swept (13 Dec)',
     /const stillShown = shownProfileId\.current === restoredProfile\.id/.test(sweep) && /if \(stillShown\) setMesocycle\(/.test(sweep) && /if \(stillShown && result\.messages\.length > 0\) setAdaptationMessages\(/.test(sweep)
     && !/\n\s*setMesocycle\(/.test(sweep) && !/\n\s*if \(result\.messages\.length > 0\) setAdaptationMessages/.test(sweep))
@@ -823,11 +823,77 @@ check('item 4: the restore applies its ease-offs only to the profile it restored
   const freeClamp = settleWeek(clampWeek({}), 'Monday', p).week.days[0].exercises[1]
   check('item 1 (13 Dec): the coherence clamp leaves a block-review hold at its number', heldClamp.suggested_load_kg === 40 && heldClamp.load_hold == null, [heldClamp.suggested_load_kg, heldClamp.load_hold])
   check('fixture: the same row with no hold IS clamped (so the check above binds)', (freeClamp.suggested_load_kg ?? 99) < 40, freeClamp.suggested_load_kg)
+  // 13 DEC 2026 (B5i (5), item 2): HIS OWN TYPED WEIGHT STANDS AND IS NEVER A REFERENCE (his 28 Nov ruling, item 12).
+  // Unlike a logged row, an estimate above it is NOT matched down to it, and it never anchors a clamp.
+  const typed = settleWeek(pairWeek(arm(30, { weight_set_by_user: true }), arm(36)), 'Monday', p).week
+  check('item 2 (13 Dec): his typed weight stands AND an estimate above it is NOT matched down to it (never a reference)',
+    typed.days[0].exercises[0].suggested_load_kg === 30 && typed.days[1].exercises[0].suggested_load_kg === 36 && typed.days[1].exercises[0].load_hold !== 'matched',
+    typed.days.map(d => [d.exercises[0].suggested_load_kg, d.exercises[0].load_hold]))
+  const benchDay = (extra: Partial<Exercise>): MesocycleWeek => ({ ...m[0], days: [{ ...m[0].days[0], day: 'Monday', exercises: [
+    { ...lift, name: 'Barbell Bench Press', suggested_load_kg: mainKg, suggested_load: `~${mainKg}kg`, per_set_load: undefined, load_hold: undefined, load_from_log: undefined, weight_set_by_user: undefined, block_hold_note: undefined, calibration_ramp: undefined, ...extra },
+    arm(40),
+  ] }] })
+  const typedAnchor = settleWeek(benchDay({ weight_set_by_user: true }), 'Monday', p).week.days[0].exercises[1]
+  check('item 2 (13 Dec): a typed main lift is never a clamp\'s anchor (a rough-day bench leaves the one-arm press at its number)',
+    typedAnchor.suggested_load_kg === 40 && typedAnchor.load_hold == null, [typedAnchor.suggested_load_kg, typedAnchor.load_hold])
+  const loggedAnchor = settleWeek(benchDay({ load_from_log: true }), 'Monday', p).week.days[0].exercises[1]
+  check('fixture: a LOGGED bench at the same number does anchor the clamp (the one-arm press comes down), so the check above binds',
+    (loggedAnchor.suggested_load_kg ?? 99) < 40, loggedAnchor.suggested_load_kg)
   const planSrc = readFileSync('src/lib/exercise-plan.ts', 'utf8').replace(/\/\/.*$/gm, '')
   const anchorSrc = readFileSync('src/lib/calibration-anchor.ts', 'utf8').replace(/\/\/.*$/gm, '')
   check('source: the one-weight pass, the coherence clamp and the repricing ask ONE predicate',
     /if \(loadSetByAnotherRoad\(ex\)\) continue/.test(planSrc) && /if \(loadSetByAnotherRoad\(ex\)\) return/.test(planSrc) && /const otherRoad = loadSetByAnotherRoad/.test(anchorSrc))
 }
 
+// 13 DEC 2026 (B5i (5), item 1): ONLY A COMPLETE ANSWER MAKES A READ STALE. Ending one ease-off early is partial: it
+// never drops a read in flight, and every answer that lands leaves the ended one out. Driven at the guard App uses.
+{
+  type Row = { id: string; joint: string }
+  const knee: Row = { id: 'knee', joint: 'knee' }, back: Row = { id: 'back', joint: 'back' }, wrist: Row = { id: 'wrist', joint: 'wrist' }
+  // A tiny App: a list, a known flag, and the same three roads (read lands, end, whole local list).
+  const app = () => {
+    const order = makeEaseOffReads()
+    let list: Row[] = [], known = false
+    return {
+      get list() { return list.map(r => r.id).sort().join(',') }, get known() { return known },
+      read() { const newest = order.begin(); return (rows: Row[]) => { if (!newest()) return; list = order.landed(rows); known = true } },
+      end(id: string) { order.ended(id); list = order.landed(list) },
+      reset() { order.reset(); list = []; known = false },
+    }
+  }
+  // Scenario A: End tapped while the boot restore is in flight (list still []). The restore must still land, less the ended one.
+  const a = app()
+  const restoreLands = a.read()
+  a.end('back')
+  restoreLands([knee, back])
+  check('item 1 (13 Dec): ending an ease-off while the boot restore is in flight never drops the restore; the knee stays, the ended one goes',
+    a.list === 'knee' && a.known, [a.list, a.known])
+  // Scenario B: a new ease-off's refresh is in flight when another is ended; the refresh lands with the new one in it.
+  const b = app()
+  b.read()([knee, back]); const refreshLands = b.read()
+  b.end('back')
+  refreshLands([knee, back, wrist])
+  check('item 1 (13 Dec): a new ease-off\'s refresh still lands after another is ended; the new one is in the list, the ended one is not',
+    b.list === 'knee,wrist' && b.known, [b.list, b.known])
+  // A read that lands BEFORE the end is put right by the end itself.
+  const c = app(); c.read()([knee, back]); c.end('back')
+  check('item 1 (13 Dec): the end takes its row off a list already read', c.list === 'knee', c.list)
+  // Complete answers still win: a reset makes a read in flight stale, and nothing ended carries over to the next person.
+  const d = app(); const old = d.read(); d.end('knee'); d.reset(); old([back]); d.read()([knee])
+  check('item 1 (13 Dec): a reset still drops a read in flight, and an ended id does not carry to the next list', d.list === 'knee' && d.known, [d.list, d.known])
+  const e = app(); const older = e.read(); const newer = e.read(); newer([knee]); older([knee, back])
+  check('fixture: two full reads still resolve latest-wins (the older read lands last and is dropped)', e.list === 'knee', e.list)
+}
+{
+  const endFn = appA.slice(appA.indexOf('const handleEndAdaptation = async'), appA.indexOf('const handleEndAdaptation = async') + 2200)
+  check('source: ending an ease-off early never begins or resets the read order; it marks the row ended and filters through landed()',
+    endFn.length > 1000 && !/adaptationsOrder\.(begin|reset)\(/.test(endFn) && /adaptationsOrder\.ended\(adaptationId\)/.test(endFn)
+    && /setActiveAdaptations\(prev => adaptationsOrder\.landed\(prev\)\)/.test(endFn))
+  check('source: both full reads apply their rows through landed() (refresh and the boot restore)',
+    /setActiveAdaptations\(adaptationsOrder\.landed\(r\.rows\)\)/.test(appA) && /setActiveAdaptations\(adaptationsOrder\.landed\(context\.adaptations\)\)/.test(appA)
+    && !/setActiveAdaptations\(r\.rows\)/.test(appA) && !/setActiveAdaptations\(context\.adaptations\)/.test(appA))
+  check('source: App\'s ease-off order is makeEaseOffReads, and begin() is called only where a full read starts',
+    /const adaptationsOrder = useRef\(makeEaseOffReads\(\)\)\.current/.test(appA) && (appA.match(/adaptationsOrder\.begin\(\)/g) ?? []).length === 2)
+}
 console.log(`\n${ran - failures}/${ran} checks passed`)
 if (failures > 0) process.exit(1)

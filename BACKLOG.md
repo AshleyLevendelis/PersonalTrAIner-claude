@@ -2,6 +2,27 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B5i (5), 13 DEC 2026: THE REVIEW OF 5036896..198158a, TWO ITEMS.** Branch `claude/b5-d2`.
+  **1 (MEDIUM, safety-adjacent)**: ending an ease-off early called the ease-off order's `begin()` and then wrote a
+  PARTIAL list (the old list less one row). `begin()` made every read in flight stale, so (A) End tapped during the boot
+  restore left the list empty for the visit, and (B) a new ease-off's refresh was dropped, the list short and still
+  marked known: a running knee ease-off missing from the pool, so the swap, add and rebuild lists and the ramp could
+  offer moves it excludes, with no signal. **Rule: only a COMPLETE answer may make a read in flight stale.** New
+  `makeEaseOffReads` (rebuild-guards.ts): `begin` (a full read starts), `reset` (a whole known list written locally: a
+  brand-new profile, a reset; it also forgets ended ids), `ended(id)` (partial, never stales a read), `landed(rows)`
+  (what any landing read applies: its rows less any ended on this phone). Every `begin()` caller checked: refresh and the
+  boot restore are full reads; the new-profile and reset lists are complete; the end was the only partial one. No
+  re-read after the end (a failed re-read would itself downgrade the list); the filter on top is enough, since a read
+  that started after the end's write cannot hold the row. CSCS: no prescription changes; it restores the injury
+  exclusions the pool must carry. **2 (LOW)**: the `loadSetByAnotherRoad` doc and the B5i (4) rule said every protected
+  row "still counts as a reference". True for a logged row and a block hold; his own typed weight is deliberately OUT of
+  the one-weight bucket and never a clamp's anchor (his 28 Nov ruling, item 12). Behaviour kept; comment and the B5i (4)
+  rule corrected. VERIFIED: `test:calibration-ramp` 264 checks (+11: both scenarios and the reset/latest-wins guards
+  driven at the guard App uses, three source checks on the wiring, the typed weight neither matched down to nor an
+  anchor, each with its binding fixture); 9 mutations, 9 caught (guard: ended stales, landed unfiltered, reset keeps ended
+  ids; App: end begins, refresh/restore unfiltered, new profile begins; plan: typed weight in the bucket, typed weight an
+  anchor). Gates: see the commit. NOT run: `test:quality`/`test:audit` (the plan-engine change is comments only).
+  Frontend only.
 - [x] **BUILDER B5i (4), 13 DEC 2026: THE REVIEW OF 068ba02..5036896, ITEMS 1-4.** Branch `claude/b5-d2`. All fail safe.
   **1 (MEDIUM)**: three answers to "may this row be lowered" became ONE, `loadSetByAnotherRoad` (exercise-plan.ts): his
   own weight, `load_from_log`, a block-review hold. The testing week's repricing, the one-weight pass and the coherence
@@ -9,7 +30,10 @@ Newest first. One line each.
   by the next swap, removal, move or ban (settleWeek -> settleWeekLoads). Before: the one-weight pass skipped only his
   own weight; the clamps did not skip a block hold. **CSCS ruling (mine): when a protected and an unprotected row of the
   same prescription disagree, the protected row stands; an estimate ABOVE it comes down to it ('matched': never ask for
-  more than the lift proved this week); an estimate BELOW it is left.** Basis: a logged weight is evidence and a block
+  more than the lift proved this week); an estimate BELOW it is left.** CORRECTED 13 Dec 2026 (B5i (5), item 2): that
+  holds for a LOGGED row and a BLOCK HOLD only. His own typed weight stands too but is never a reference: it is out of
+  the one-weight bucket and never a clamp's anchor (his 28 Nov ruling, item 12), so an estimate above it is NOT matched
+  down to it. Basis: a logged weight is evidence and a block
   hold a decision, neither an estimate to pull down; raising an estimate is not the settle's job (it only lowers, which
   is what makes it converge, and the anchor/offer roads that wrote the protected row already decide which rows they
   raise); the lower row is the conservative side, and the week's two weights then carry a stated reason (the log or the

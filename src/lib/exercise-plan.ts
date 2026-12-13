@@ -4652,7 +4652,11 @@ export function reconcilePerSetLoads(days: WorkoutDay[]): void {
  * (calibration-anchor.ts): his own weight for the week (weight_set_by_user), a weight written from what he LIFTED
  * (load_from_log: an anchor, the block offer, a lowering), a block-review hold (block_hold_note). Three passes had three
  * narrower answers, so a logged or held weight the repricing kept was lowered and relabelled 'matched' by the next
- * in-place edit. Such a row still COUNTS as a reference for the rows around it; it is only never the one moved.
+ * in-place edit. A LOGGED or HELD row still COUNTS as a reference for the rows around it (the one-weight minimum, a
+ * clamp's anchor); it is only never the one moved. HIS OWN WEIGHT is never a reference either, on purpose (his 28 Nov
+ * 2026 ruling, item 12, and the review's SHOULD 5): a rough-day 30 kg bench he typed is his for that week, not a level
+ * the day's other lifts or the week's copies are pulled down to. So it is out of the one-weight bucket and never a
+ * clamp's anchor (corrected 13 Dec 2026, the review of 5036896..198158a, item 2: this said every protected row counts).
  */
 export function loadSetByAnotherRoad(ex: Exercise): boolean {
   return !!ex.weight_set_by_user || !!ex.load_from_log || !!ex.block_hold_note
@@ -4831,7 +4835,7 @@ export function enforceOneWeightPerPrescription(days: WorkoutDay[]): void {
   }
   // A ROW ANOTHER ROAD DECIDED STANDS (13 Dec 2026, CSCS, the lead's review of 068ba02..5036896). What he LIFTED
   // (load_from_log) or a block-review hold is evidence or a decision, never an estimate to pull down: it is never lowered
-  // or relabelled here. It still counts in the minimum, so an estimate ABOVE it comes down to it ('matched': never ask
+  // or relabelled here. It still counts in the minimum (his own typed weight does NOT: it never entered the bucket, above), so an estimate ABOVE it comes down to it ('matched': never ask
   // for more than the lift has proved this week). An estimate BELOW it is left: raising an estimate is not this pass's
   // job (it only ever lowers, which is what lets settleWeekLoads converge), and the row that differs carries its own
   // reason (the log or the hold), so the week's two weights are explained, never silent.

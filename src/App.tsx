@@ -1,5 +1,5 @@
 import { shortDateOf } from '@/lib/day-labels'
-import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeLatestWins } from '@/lib/rebuild-guards'
+import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins } from '@/lib/rebuild-guards'
 import { startupStep } from '@/lib/startup-step'
 import { likeClash } from '@/lib/named-food-clash'
 import { TOUR_OPENS, useTourStage, replayAppTour } from '@/lib/tour-stage'
@@ -843,8 +843,10 @@ function App() {
   // WHICH EASE-OFF ANSWER IS NEWEST (13 Dec 2026, the review of 068ba02..5036896, item 4), the rebuilds' own latest-wins
   // order: every read begins a request as it STARTS and every local write begins one too; a read lands only while nothing
   // newer has begun, so a slow boot restore can never overwrite an ease-off started meanwhile (and mark it known). The
-  // profile guard above answers "whose"; this answers "which of his".
-  const adaptationsOrder = useRef(makeLatestWins()).current
+  // profile guard above answers "whose"; this answers "which of his". ONLY A COMPLETE ANSWER makes a read stale (13 Dec
+  // 2026, the review of 5036896..198158a, item 1): ending one ease-off is partial, so it never drops a read in flight;
+  // every read that lands leaves out what was ended here (rebuild-guards.ts makeEaseOffReads).
+  const adaptationsOrder = useRef(makeEaseOffReads()).current
   const [endingAdaptationId, setEndingAdaptationId] = useState<string | null>(null)
   const refreshAdaptations = () => {
     if (!profile?.id) return
@@ -853,7 +855,7 @@ function App() {
     getActiveAdaptationsChecked(forId).then(r => {
       if (shownProfileId.current !== forId || !stillNewest()) return
       if (r.failed) { setAdaptationsKnown(false); return }
-      setActiveAdaptations(r.rows)
+      setActiveAdaptations(adaptationsOrder.landed(r.rows))
       setAdaptationsKnown(true)
     }).catch(err => { console.error(err); if (shownProfileId.current === forId && stillNewest()) setAdaptationsKnown(false) })
   }
@@ -1673,7 +1675,7 @@ function App() {
           // Only for the profile it was read for (item 4): a reset or another sign-in since then keeps its own answer. And
           // only while it is the NEWEST answer (13 Dec 2026): an ease-off read or write started during a slow restore stands.
           if (shownProfileId.current === restoredProfile.id && restoreNewest()) {
-            setActiveAdaptations(context.adaptations)
+            setActiveAdaptations(adaptationsOrder.landed(context.adaptations))
             setAdaptationsKnown(context.adaptationsRead)
           }
           return context
@@ -2294,7 +2296,7 @@ function App() {
       setProfile(enrichedProfile)
       // A BRAND-NEW PROFILE HAS A KNOWN, EMPTY EASE-OFF LIST (the lead's third review of bc08e61, A): nothing can be running
       // on an account made a second ago, so its first session's calibration ramp holds and its evidence counts.
-      adaptationsOrder.begin()
+      adaptationsOrder.reset()
       setActiveAdaptations([])
       setAdaptationsKnown(true)
       setMacros(calculatedMacros)
@@ -3148,8 +3150,10 @@ function App() {
         return "That didn't end just now — try again in a moment."
       }
       setMesocycle(result.mesocycle)
-      adaptationsOrder.begin() // a local write is newer than any read still in flight (item 4)
-      setActiveAdaptations(prev => prev.filter(a => a.id !== adaptationId))
+      // PARTIAL, so it never makes a read in flight stale (13 Dec 2026, item 1): a boot restore or another ease-off's
+      // refresh still lands, less this one.
+      adaptationsOrder.ended(adaptationId)
+      setActiveAdaptations(prev => adaptationsOrder.landed(prev))
       setLogsVersion(v => v + 1)
       return null
     } catch (err) {
@@ -3571,7 +3575,7 @@ function App() {
       setMealTopUpNote(null)
       setActiveAdaptationsForReset([])
       // A NEW PERSON NEVER INHERITS THE LAST ONE'S EASE-OFFS OR THEIR "READ" FLAG (the lead's third review, A).
-      adaptationsOrder.begin()
+      adaptationsOrder.reset()
       setActiveAdaptations([])
       setAdaptationsKnown(false)
       setPlanInvalidation(null)
