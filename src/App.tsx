@@ -1050,12 +1050,17 @@ function App() {
   useEffect(() => {
     if (!isPhoneApp()) return
     let gone = false
+    // THE LAST ANSWER ABOUT A WATCH IN REACH, used until the next one lands (the lead's review of W8, item 3): worked out
+    // without it, every check drew the list false and then true again, which remounted Exercise on every tab, restarted
+    // its reads and sent the watch two notes a minute.
+    let connectedNow = false
     // A WATCH IN REACH counts as in use (his report 13 Dec 2026): asked only once this phone has heard our watch app.
     const check = () => {
       const seen = watchLastSeen()
-      setExerciseLive(keepExerciseLive(true, seen, Date.now()))
+      setExerciseLive(keepExerciseLive(true, seen, Date.now(), connectedNow))
       if (seen == null) return
       void import('@/lib/watch-bridge').then(m => m.watchConnected()).then(connected => {
+        connectedNow = connected
         if (!gone) setExerciseLive(keepExerciseLive(true, watchLastSeen(), Date.now(), connected))
       }).catch(() => {})
     }

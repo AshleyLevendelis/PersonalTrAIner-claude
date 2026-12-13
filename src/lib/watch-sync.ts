@@ -179,7 +179,10 @@ export function phoneRestForWatch(endsAtIso: string | null | undefined, totalMs:
  * TODAY'S SESSION, STARTED ON THE PHONE, for the watch (his report 13 Dec 2026: "If I start it ... on the phone, it should
  * immediately update on the watch"): its start on this phone's clock while it runs; null when idle or finished.
  */
-export function phoneStartForWatch(status: string | null | undefined, startedAtIso: string | null | undefined): number | null {
+export function phoneStartForWatch(status: string | null | undefined, startedAtIso: string | null | undefined, endedOnWatch = false): number | null {
+  // ENDED ON THE WATCH, NOT YET FINISHED HERE (the lead's review of W8, item 2): the phone's Finish waits for Exercise to
+  // be open, and meanwhile its running session must never read to the watch as a start to follow again.
+  if (endedOnWatch) return null
   if (status !== 'running' || !startedAtIso) return null
   const t = Date.parse(startedAtIso)
   return Number.isFinite(t) && t > 0 ? t : null

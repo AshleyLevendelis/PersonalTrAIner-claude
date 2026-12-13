@@ -54,7 +54,16 @@ final class PhoneTimer {
      * REOPENING THE APP LANDS ON THE TIMER while it runs or is paused (his report 13 Dec 2026: "if you exit the timer on
      * the watch ... it's not easy to get back to it"); never on one that has finished.
      */
-    static boolean reopenOn(State s, long now) { return live(s) && !s.done && !"done".equals(at(s, now).phase); }
+    static boolean reopenOn(State s, long now) {
+        if (!live(s) || s.done || "done".equals(at(s, now).phase)) return false;
+        // NOT ONE LEFT BEHIND (the lead's review of W8, item 8): a paused timer untouched for two hours, or a stopwatch or
+        // lap timer left counting for six, is no longer what he came back for; the Timers list still has it.
+        if (!s.running) { long ref = s.changedAt > 0 ? s.changedAt : s.sentAt; return ref <= 0 || now - ref < REOPEN_PAUSED_MAX_MS; }
+        if (!"round".equals(s.kind) && !"countdown".equals(s.kind)) return now - s.startedAt < REOPEN_COUNTING_MAX_MS;
+        return true;
+    }
+    static final long REOPEN_PAUSED_MAX_MS = 2 * 3600_000L;
+    static final long REOPEN_COUNTING_MAX_MS = 6 * 3600_000L;
 
     static String key(State s) { return s == null ? "off" : s.kind + ":" + (s.running ? s.startedAt : -1) + ":" + s.done; }
 

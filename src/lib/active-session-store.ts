@@ -51,6 +51,8 @@ export interface ActiveSessionRecord {
    * claiming a finish that has not happened yet.
    */
   serverCloseFailedAt?: string
+  /** The training minutes that Finish worked out, kept for the retried close so it writes the same figure. */
+  serverCloseMinutes?: number
   /** Deadline-anchored rest — set by startRest, cleared by dismissRest. Absent when no rest is running. */
   restEndsAt?: string
   restLabel?: string

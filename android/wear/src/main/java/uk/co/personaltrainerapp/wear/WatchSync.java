@@ -184,24 +184,59 @@ final class WatchSync {
 
     // ------------------------------------------------------------------------------------ 2c. the phone's start
 
-    /** How old a phone start may be and still be followed: a session left running since yesterday is not. */
+    /** How old a phone start may be and still be offered: a session left running since yesterday is not. */
     static final long FOLLOW_START_MAX_AGE_MS = 6 * 3600_000L;
+    /**
+     * How old a phone start may be and still be followed WITHOUT asking (the lead's review of W8, 13 Dec 2026, item 5):
+     * a session he forgot to Finish on the phone hours ago must never start a backdated workout on the watch the next
+     * time he opens it. A fresh start is followed at once; an older one waits for his tap (the home's Start).
+     */
+    static final long FOLLOW_AUTO_MS = 5 * 60_000L;
+    /**
+     * How close a phone start may be to one already followed (or started here) and still be the same start (item 2): a
+     * workout started on the watch reaches the phone as the watch's moment plus the measured clock difference, so the
+     * phone's start comes back a little off it. Ten seconds is many round trips; a real new session on the phone needs
+     * a Finish and a Start between, never ten seconds.
+     */
+    static final long FOLLOW_MATCH_MS = 10_000L;
+
+    static final int FOLLOW_NONE = 0, FOLLOW_AUTO = 1, FOLLOW_ASK = 2;
+
+    /**
+     * THE SCREENS A PHONE EVENT NEVER TAKES OVER (item 1: one rule for the phone's timer and the phone's start). The
+     * timer's set: an edit, a cardio workout, its Save and effort, a summary, a saved note, a hold. A START also leaves
+     * him where he is choosing something (the timers, a round setup, a cardio start, the exercise list): there it is
+     * offered on the home instead.
+     */
+    static boolean busyScreen(String screen, boolean forStart) {
+        if (screen == null) return false;
+        switch (screen) {
+            case "EDIT": case "CARDIO": case "PAUSED": case "CARDIO_DONE": case "EFFORT": case "SUMMARY": case "SENT": case "HOLD":
+                return true;
+            case "TIMERS": case "SETUP": case "CARDIO_START": case "LIST":
+                return forStart;
+            default:
+                return false;
+        }
+    }
 
     /**
      * TODAY'S SESSION STARTED ON THE PHONE (his report 13 Dec 2026: "If I start it ... on the phone, it should immediately
-     * update on the watch"). True when the watch should start its weights workout as of the phone's start:
-     *  - the phone's today names a start (its own clock, `phoneStarted`), is today's, and is not finished;
-     *  - no workout runs here;
-     *  - this start was never followed or seen running here (`followedKey`): a workout he ended on the watch is never
-     *    started again by the same phone session;
-     *  - the start is under six hours old (read on the phone's clock, `phoneNow`), and not more than a minute ahead.
+     * update on the watch"). What the watch does with the phone's start:
+     *  - NONE with no start, a finished one, another day's, a workout running OR ENDED UNSAVED here (`watchBusy`: Save
+     *    would otherwise send a cardio end built from the lift), one within FOLLOW_MATCH_MS of a start already followed
+     *    or begun here (`followedKey`: a workout he ended on the watch stays ended, and the watch's own start coming back
+     *    from the phone is not a new one), one six hours old or more, or more than a minute ahead;
+     *  - AUTO for a start under five minutes old with no busy screen showing (`screenBusy`): started at once;
+     *  - ASK otherwise: the home's Start follows it, never started by itself.
      */
-    static boolean followPhoneStart(long phoneStarted, boolean finished, String phoneDate, String today, boolean watchRunning, long followedKey, long phoneNow) {
-        if (phoneStarted <= 0 || finished || watchRunning) return false;
-        if (phoneDate == null || !phoneDate.equals(today)) return false;
-        if (phoneStarted == followedKey) return false;
+    static int phoneStartFollow(long phoneStarted, boolean finished, String phoneDate, String today, boolean watchBusy, boolean screenBusy, long followedKey, long phoneNow) {
+        if (phoneStarted <= 0 || finished || watchBusy) return FOLLOW_NONE;
+        if (phoneDate == null || !phoneDate.equals(today)) return FOLLOW_NONE;
+        if (followedKey > 0 && Math.abs(phoneStarted - followedKey) <= FOLLOW_MATCH_MS) return FOLLOW_NONE;
         long age = phoneNow - phoneStarted;
-        return age >= -60_000L && age < FOLLOW_START_MAX_AGE_MS;
+        if (age < -60_000L || age >= FOLLOW_START_MAX_AGE_MS) return FOLLOW_NONE;
+        return age < FOLLOW_AUTO_MS && !screenBusy ? FOLLOW_AUTO : FOLLOW_ASK;
     }
 
     // ------------------------------------------------------------------------------------------ 3. the redraws

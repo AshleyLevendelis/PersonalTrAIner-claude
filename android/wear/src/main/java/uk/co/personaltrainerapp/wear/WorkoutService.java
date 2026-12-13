@@ -504,6 +504,9 @@ public class WorkoutService extends Service {
                 PhoneLink.send(this, e);
             } catch (Exception ignored) { /* our own object */ }
         } else if ("lift".equals(kind) && !fromPhone) {
+            // ITS OWN START IS ALREADY FOLLOWED (the lead's review of W8, item 2): the phone starts its session as of this
+            // moment and sends that start back; after an End here it must never start a phantom workout again.
+            TodayStore.followedStart(this, PhoneLink.toPhone(this, l.startedAt));
             // A WEIGHTS WORKOUT STARTED ON THE WATCH STARTS TODAY'S SESSION ON THE PHONE (his report 10 Dec 2026: it
             // did not). The phone starts it at this moment, on its own clock (the event carries the clock difference),
             // and never over a session already running or finished there.

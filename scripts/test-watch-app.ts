@@ -799,7 +799,7 @@ async function main() {
     check('the timer screen is drawn from PhoneTimer in the phone\'s colour for the phase, the ring filling, the heart rate pill on top',
       /WatchStyle\.phaseColor\(PhoneTimer\.colour\(v\)\)/.test(m) && /screen == Screen\.PAUSED \|\| screen == Screen\.TIMER;/.test(m))
     check('...it opens when the phone starts or changes a timer (never over an edit, a running cardio or a summary), follows it, and goes when the phone ends it',
-      /a\.onPhoneTimer\(\);/.test(m) && /if \(!PhoneTimer\.live\(t\)\) \{ if \(screen == Screen\.TIMER\) leaveTimer\(\); return; \}/.test(m) && /if \(!busy && PhoneTimer\.autoShow\(t, PhoneLink\.phoneNow\(this\), TodayStore\.timerSeen\(this\)\)\) showTimer\(\);/.test(m) && /screen == Screen\.EDIT \|\| screen == Screen\.CARDIO/.test(m))
+      /a\.onPhoneTimer\(\);/.test(m) && /if \(!PhoneTimer\.live\(t\)\) \{ if \(screen == Screen\.TIMER\) leaveTimer\(\); return; \}/.test(m) && /if \(!busy && PhoneTimer\.autoShow\(t, PhoneLink\.phoneNow\(this\), TodayStore\.timerSeen\(this\)\)\) showTimer\(\);/.test(m) && /boolean busy = WatchSync\.busyScreen\(screen\.name\(\), false\);/.test(m) && /case "EDIT": case "CARDIO": case "PAUSED": case "CARDIO_DONE": case "EFFORT": case "SUMMARY": case "SENT": case "HOLD":\s*return true;/.test(strip(read(`${W}WatchSync.java`))))
     const ts3 = strip(read(`${W}TimerService.java`)), man = read('android/wear/src/main/AndroidManifest.xml')
     check('...buzzes as the planned intervals do, in TimerService (W-C 3: on with the app closed, the CPU held to the last), set again only when the anchor changes',
       /if \(!key\.equals\(timerKey\) && TimerService\.sync\(this\)\) timerKey = key;/.test(m) && /for \(IntervalFlow\.Buzz b : PhoneTimer\.buzzes\(t\)\)/.test(ts3) && /if \(!k\.equals\(key\)\) \{ key = k; schedule\(t, now\); \}/.test(ts3)
@@ -1176,7 +1176,7 @@ async function main() {
       && /for \(Runnable r : holdBuzzes\) main\.removeCallbacks\(r\);\s*holdBuzzes\.clear\(\);\s*l\.holdId = null;/.test(svc))
     check('14f. a screen-off or a new screen picks the hold up from the service; it is busy (no phone timer takes it); a swap stops it (S7)',
       /else if \(l\.holdId != null\) \{ if \(screen == Screen\.HOLD\) \{ main\.removeCallbacks\(holdTicker\); holdTicker\.run\(\); \} else drawHold\(\); \}/.test(m14)
-      && /screen == Screen\.SENT \|\| screen == Screen\.HOLD;/.test(m14) && /a\.screen == Screen\.HOLD && WorkoutService\.LIVE\.holdId != null && a\.holdExercise\(\) == null/.test(m14))
+      && /case "SENT": case "HOLD":\s*return true;/.test(strip(read(`${W}WatchSync.java`))) && /WatchSync\.busyScreen\(screen\.name\(\), false\)/.test(m14) && /a\.screen == Screen\.HOLD && WorkoutService\.LIVE\.holdId != null && a\.holdExercise\(\) == null/.test(m14))
     const sg = strip(read('src/components/exercise/SetGrid.tsx'))
     check('14g. the phone\'s row starts the SAME seconds as the watch (M2: the row\'s next value), logs itself, and Stop follows the same rule (M1)',
       /const n = Number\(typed \|\| blankRepsFor\(ref\)\)/.test(sg) && /Start \{holdSecondsFor\(ref, input\.reps\)\}s/.test(sg)

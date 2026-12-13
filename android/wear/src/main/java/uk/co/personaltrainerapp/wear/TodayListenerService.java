@@ -58,9 +58,11 @@ public class TodayListenerService extends WearableListenerService {
             // screen starts its workout as of the phone's start (an open screen does it at once, refreshIfOpen).
             long phoneStart = TodayStore.phoneStarted(json);
             if (phoneStart > 0 && WorkoutService.LIVE.running && "lift".equals(WorkoutService.LIVE.kind)) TodayStore.followedStart(this, phoneStart);
-            else if (!WorkoutService.appVisible && phoneStart != TodayStore.startWoken(this)
-                    && WatchSync.followPhoneStart(phoneStart, TodayStore.finishedToday(json), TodayStore.dateOf(json), TodayStore.today(),
-                        WorkoutService.LIVE.running, TodayStore.followedStart(this), PhoneLink.phoneNow(this))) {
+            // Only a FRESH start wakes the watch (the lead's review of W8, item 5), never over a workout running or ended
+            // unsaved here (item 1), and never without heart-rate permission (the screen would then start nothing).
+            else if (!WorkoutService.appVisible && phoneStart != TodayStore.startWoken(this) && MainActivity.heartAllowed(this)
+                    && WatchSync.phoneStartFollow(phoneStart, TodayStore.finishedToday(json), TodayStore.dateOf(json), TodayStore.today(),
+                        WorkoutService.LIVE.running || WorkoutService.LIVE.unsaved, false, TodayStore.followedStart(this), PhoneLink.phoneNow(this)) == WatchSync.FOLLOW_AUTO) {
                 TodayStore.startWoken(this, phoneStart);
                 wakeForSession(this, json);
             }

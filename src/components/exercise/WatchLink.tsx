@@ -107,10 +107,14 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
     const last = work.length >= r.sets && work.length > 0 ? work.reduce((a, b) => (b.set_number > a.set_number ? b : a)) : null
     return last ? { ...r, felt: effortFromRpe(last.rpe) } : r
   }
+  // A WORKOUT THE WATCH ENDED reaches the watch as ended (the lead's review of W8, item 2), while this phone's own Finish
+  // waits for Exercise to be open: never a start for the watch to follow again.
+  const [endedOnWatch, setEndedOnWatch] = useState(() => pendingWatchFinish()?.date === today)
+  useEffect(() => { const f = () => setEndedOnWatch(pendingWatchFinish()?.date === today); f(); return subscribeWatchSets(f) }, [today])
   const payload = watchTodayPayload({ date: today, title, estimatedMax: zoneScale === undefined ? undefined : zoneScale?.maxBpm ?? null, restingBpm: zoneScale?.restingBpm ?? null,
-    rows: rows.map(r => withFelt(withRamp(r, todayLogs, { draft: setDraft, extras: extraSetsFor }), todayLogs)), cardio, days: days?.map(d => ({ ...d, rows: d.rows.map(r => withRamp(r, [])) })), now, finished,
+    rows: rows.map(r => withFelt(withRamp(r, todayLogs, { draft: setDraft, extras: extraSetsFor }), todayLogs)), cardio, days: days?.map(d => ({ ...d, rows: d.rows.map(r => withRamp(r, [])) })), now, finished: finished || endedOnWatch,
     acked: savedTick >= 0 ? watchSavedIds(today) : [], rest: phoneRestForWatch(restEndsAt, restTotalMs, restLabel),
-    started: phoneStartForWatch(status, startedAtIso) })
+    started: phoneStartForWatch(status, startedAtIso, endedOnWatch) })
   useEffect(() => {
     if (payload) void import('@/lib/watch-bridge').then(m => m.publishToday(payload)).catch(() => {})
   }, [payload])

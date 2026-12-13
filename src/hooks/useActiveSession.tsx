@@ -21,7 +21,7 @@
 // different week is a separate, view-local concern from P2 onward.
 // ---------------------------------------------------------------------------
 
-import { withinTime } from '@/lib/time-limit'
+import { endBudget, TimedOut } from '@/lib/time-limit'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useDeadlineTick } from './useDeadlineTick'
 import { restForStart, WATCH_REST } from '@/lib/watch-sync'
@@ -221,6 +221,14 @@ export interface ActiveSessionProviderProps {
 const UNCLOSED_RETRY_MS = 20_000
 /** Fired on the window when a session finished offline has been marked finished on the server. */
 export const SESSION_CLOSE_SYNCED_EVENT = 'session-close-synced'
+
+/** The server took the close (a retry, or a Finish's write that landed after its limit): the marker goes, the summary is told. */
+function closeSynced(profileId: string, date: string): void {
+  const fresh = getActiveSessionRecord(profileId, date)
+  if (fresh) saveActiveSessionRecord({ ...fresh, serverCloseFailedAt: undefined, serverCloseMinutes: undefined })
+  // Said once, for the one line on screen that claimed otherwise: the summary's "hasn't synced yet" (10 Nov 2026).
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SESSION_CLOSE_SYNCED_EVENT))
+}
 export const REST_OVERRUN_GRACE_MS = 5 * 60 * 1000
 
 /**
@@ -663,7 +671,10 @@ export function ActiveSessionProvider({
     // could not undo any of it because a completed session outranks a chosen
     // rest. A session is the sets in it; with none, Finish closes the local
     // session and leaves the day exactly as it was.
-    const allSets = await getSetsForDate(identity.profileId, identity.date)
+    // ONE BUDGET FOR THE WHOLE FINISH (the lead's review of W8, item 6): the day's sets read and the server close share
+    // END_PATH_LIMIT_MS, never a limit each (about half a minute on a dead connection).
+    const within = endBudget()
+    const allSets = await getSetsForDate(identity.profileId, identity.date, { within })
     const workingSets = allSets.filter(s => !s.is_warmup)
     // THE REST GOES WITH THE SESSION (L16). "Rest complete — ready for set 3?"
     // stayed on every tab after Finish, for up to five minutes: nothing here
@@ -687,23 +698,31 @@ export function ActiveSessionProvider({
       return { startedAtIso: startedAt, finishedAtIso, prBaseline, nothingLogged: true }
     }
     let serverCloseFailed = false
+    // The explicit tap IS the finish moment — on the app's clock, the same
+    // one the sets and the start were stamped with. The duration is the
+    // training time the finish card shows, so history says the same, and a retried close writes the same figure.
+    const minutes = trainingMinutes(startedAt, allSets.map(s => s.completed_at), finishedAtIso)
+    let closing: Promise<unknown> | null = null
     try {
       // A SERVER THAT NEVER ANSWERS (his report 13 Dec 2026, "you can't end your workout"): past the limit it is a
-      // failed close, finished here and retried later (retryUnclosedSession), never a Finish that hangs.
-      const sessionId = await withinTime(ensureSessionSynced(identity.profileId, identity.date, 'training'))
-      // The explicit tap IS the finish moment — on the app's clock, the same
-      // one the sets and the start were stamped with. The duration is the
-      // training time the finish card shows, so history says the same.
-      const minutes = trainingMinutes(startedAt, allSets.map(s => s.completed_at), finishedAtIso)
-      await withinTime(markSessionCompleted(sessionId, new Date(finishedAtIso), minutes))
+      // close not yet synced, finished here and retried later (retryUnclosedSession), never a Finish that hangs.
+      const sessionId = await within(ensureSessionSynced(identity.profileId, identity.date, 'training'))
+      closing = markSessionCompleted(sessionId, new Date(finishedAtIso), minutes)
+      await within(closing)
     } catch (e) {
       console.error(e)
       serverCloseFailed = true
+      // A CLOSE THAT MAY STILL LAND (the lead's review of W8, item 6): it timed out, it did not fail. When it lands, the
+      // marker goes and the summary's "hasn't synced yet" is taken back, exactly as a retried close does.
+      if (closing && e instanceof TimedOut) {
+        const date = identity.date, profileId = identity.profileId
+        closing.then(() => closeSynced(profileId, date), () => { /* the marker stays; retried later */ })
+      }
     }
     // The local finish happens either way: the tap is the user's decision and
     // a dead connection must not veto it. What changes is that the failure is
     // now RECORDED rather than swallowed — see serverCloseFailedAt.
-    patchRecord({ status: 'finished', finishedAtIso, serverCloseFailedAt: serverCloseFailed ? finishedAtIso : undefined, ...noRest })
+    patchRecord({ status: 'finished', finishedAtIso, serverCloseFailedAt: serverCloseFailed ? finishedAtIso : undefined, serverCloseMinutes: serverCloseFailed && minutes > 0 ? minutes : undefined, ...noRest })
     setStatus('finished')
     return { startedAtIso: startedAt, finishedAtIso, prBaseline, serverCloseFailed }
   }, [identity.profileId, identity.date, patchRecord])
@@ -729,15 +748,13 @@ export function ActiveSessionProvider({
       const sessionId = await ensureSessionSynced(profileId, record.date, 'training')
       // The finish moment, not now — "now" is whenever the connection came
       // back, which could be the next morning.
-      await markSessionCompleted(sessionId, new Date(record.finishedAtIso ?? record.serverCloseFailedAt))
+      // THE MINUTES THE FINISH WORKED OUT (the lead's review of W8, item 6), never a second figure from a later read.
+      await markSessionCompleted(sessionId, new Date(record.finishedAtIso ?? record.serverCloseFailedAt), record.serverCloseMinutes)
     } catch (e) {
       console.error('Retrying a session close failed; will try again next time:', e)
       return
     }
-    const fresh = getActiveSessionRecord(profileId, record.date)
-    if (fresh) saveActiveSessionRecord({ ...fresh, serverCloseFailedAt: undefined })
-    // Said once, for the one line on screen that claimed otherwise: the summary's "hasn't synced yet" (10 Nov 2026).
-    if (typeof window !== 'undefined') window.dispatchEvent(new Event(SESSION_CLOSE_SYNCED_EVENT))
+    closeSynced(profileId, record.date)
   }, [])
 
   // Auto-close a stale "running" session left open past D7's 6h grace
