@@ -1144,6 +1144,33 @@ export function didNotSave(thing: string): string {
 }
 
 /**
+ * AN EASE-OFF THAT DID NOT SAVE AND COULD NOT BE TAKEN BACK OFF EITHER (B6 third review, D): part of it is on his plan
+ * with nothing to end it, so "didn't save" alone would be untrue. The screen re-reads and shows what was saved.
+ */
+export const EASE_OFF_HALF_SAVED = "That didn't save, and part of it stayed on your plan: the connection dropped before it could be taken back off. Your plan now shows what was saved."
+
+/**
+ * EASE_OFF_HALF_SAVED WHEN THE PLAN COULD NOT BE READ BACK EITHER (B6 fifth review): the screen still shows the plan from
+ * before, so "your plan now shows what was saved" would be untrue. NEW WORDING, his band.
+ */
+const EASE_OFF_HALF_SAVED_UNREAD = "That didn't save, and part of it stayed on your plan: the connection dropped before it could be taken back off. Reopen the app to see what was saved."
+
+/** The half-saved line for whether the stored plan was read back onto the screen (one choice for every caller). */
+export const easeOffHalfSaved = (readBack: boolean): string => (readBack ? EASE_OFF_HALF_SAVED : EASE_OFF_HALF_SAVED_UNREAD)
+
+/** HIS LIFTS COULD NOT BE PUT BACK (B6 third review, C): the change itself landed, this follow-on did not. */
+export const STAND_INS_NOT_BACK = "Your own exercises couldn't be put back just now, so the ones standing in for them are still on your plan."
+
+/**
+ * HIS LIFTS WERE PART PUT BACK AND COULD NOT BE TAKEN OFF AGAIN (B6 fourth review, 3; EASE_OFF_HALF_SAVED's shape): some
+ * weeks have his own exercises back and some do not, so "couldn't be put back" alone would be untrue. NEW WORDING, his band.
+ */
+export const STAND_INS_PART_BACK = "Your own exercises only came back in part: the connection dropped before the rest could be saved or the first part taken back off. Your plan now shows what was saved."
+
+/** STAND_INS_PART_BACK when the stored plan could not be read back either (B6 fifth review). NEW WORDING, his band. */
+export const STAND_INS_PART_BACK_UNREAD = "Your own exercises only came back in part: the connection dropped before the rest could be saved or the first part taken back off. Reopen the app to see what was saved."
+
+/**
  * WHY SOMETHING ON THE "DIDN'T SAVE" LIST DID NOT SAVE, in words — H20, 9 Oct
  * 2026.
  *

@@ -2,6 +2,202 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B6, 13 DEC 2026, THE LEAD'S SWEEP: THE FIRST PERSON LOST HIS OWN "TARGETS MOVED" LINE.** Branch
+  `claude/b6-easeoff-guards`. `verify:new-plan-carryover` failed 2 of 19 here and passed on `main`. **Cause, traced and
+  proven by removing the fix (the same 2 failures come back):** B6's guard "only onto the person still on screen" read
+  who is on screen from the last RENDER (`shownProfileId` is set as the screen draws). On a first open with no kept copy,
+  the restore's own answers (the targets snapshot, and the sweep and chain messages behind the same guard) can land before
+  React draws the profile, so the guard read "nobody" and dropped Sam's legitimate line. **Fix:** the restore claims the
+  screen as it sets the profile, synchronously, by the same decision its setter makes (`restoreClaimsScreen`: no kept
+  copy, or the kept person still shown). A reset (nobody) or another person since keeps theirs, so the cross-profile
+  protection stands. Placed before the facts setter, because `test:kit-list` holds the facts and profile setters together
+  (it went red in the first sweep when the line sat between them). **Verified:** `test:ease-off-guards` G1-G3 (84 checks),
+  4 mutations, 4 caught; `verify:new-plan-carryover` 19 of 19, catching 2 of 2 mutations (claim removed, predicate
+  broken). Gates derived from every script and driver naming App.tsx, rebuild-guards or the targets-moved line, plus
+  every driver that boots the app: 206 run, 204 passed first time; the two failures were `test:kit-list` (fixed above,
+  re-run green) and `test:onboarding-reachable` (no `dist/` built yet; green after `npm run build`). `tsc`, `test:bundle`,
+  `test:no-dead-code` clean. CSCS review: nothing prescribed changes (who sees a notice only). Not on a real phone.
+
+- [x] **BUILDER B6, 13 DEC 2026, THE FIFTH REVIEW OF B6 (b369692): A HALF-SAVED LINE THAT CLAIMED A PLAN IT COULD NOT
+  READ.** Branch `claude/b6-easeoff-guards`. **(Medium) "Your plan now shows what was saved" was said when it could not be
+  true.** When putting his lifts back half-landed and could not be taken off ('stuck', i.e. the connection dropped), the
+  recovered card read the stored plan back; that read fails the same way (`restoreMesocycle` returns null), the screen
+  kept the plan from before, and the card still said STAND_INS_PART_BACK ("...Your plan now shows what was saved"). The
+  ease-off START had the same shape on both surfaces (EASE_OFF_HALF_SAVED after `planAsSaved` fell back to the plan from
+  before). Fix: `planAsSavedRead` says whether the plan drawn IS the stored one (`planAsSaved` now calls it);
+  `bringStandInsBack` marks a stuck result `unread` when the read-back failed; the coach card (both ease-off kinds and
+  the recovered card) and the exercise row choose the line by that (`easeOffHalfSaved`, STAND_INS_PART_BACK_UNREAD).
+  **NEW WORDING, Ashley's band** (two lines, the existing ones with their last sentence changed): "...Reopen the app to see
+  what was saved." **(Low)** the recovered card with no plan to read said "couldn't be put back" even with no stand-in on
+  the card's plan (now only with one); a failed read counted a stand-in on a trained or past day (now only days still to
+  come, the road's own guard). Verified: `test:ease-off-guards` 81 checks (seven new, the fake database now answers a
+  stored-plan read), 9 mutations, 9 caught (the first round missed the read-back flag itself; a direct check was added);
+  `test:stand-ins-return` regex widened for the new field. CSCS review: no prescription changes (words and what is drawn
+  after a failed save only). Not driven in a browser: the stuck-and-unreadable state needs a network that drops between
+  two writes and a read; held by the gate.
+
+- [x] **BUILDER B6, 13 DEC 2026, THE FOURTH REVIEW OF B6 (ea18a8a).** Branch `claude/b6-easeoff-guards`. Each finding
+  re-measured first. **(1) "Update my plan" had its own copy of "is this week eased".** With no plan start (App can
+  pass none) it read every week as free, so during a running knee ease-off the update brought back his knee-loading lifts
+  in the eased weeks (a hard stop bypassed). MEASURED: the old copy, driven through the update controller with no start
+  date, brought back Single-Leg Leg Extension, Single-Leg Leg Press, Dumbbell Leg Curl and Dumbbell Front Squat. Fix:
+  `plan-update.ts` calls the road's own `profileForWeeks` (one definition; it reads an undated week as eased).
+  **(2) The coach's recovered card said nothing on a failed read.** `bringStandInsBack` now returns `failed`, `why: 'read'`
+  when the plan's context could not be read and stand-ins are on the plan (nothing to say when there are none); the card
+  says STAND_INS_NOT_BACK. **(3) A stuck save was told as a refusal.** `why` now carries `refused` vs `stuck` from the
+  all-or-nothing save; stuck says STAND_INS_PART_BACK. **NEW WORDING, ASHLEY'S BAND, flagged:** "Your own exercises only
+  came back in part: the connection dropped before the rest could be saved or the first part taken back off. Your plan
+  now shows what was saved." (EASE_OFF_HALF_SAVED's shape.) **(4) A stand-in still running at rebuild time was matched by
+  its OWN tier and movement.** The keep pass now reads `roleOf(e)` (the slot he held) everywhere it matches: the tier-2
+  Leg Press standing in for his main Front Squat keeps the MAIN slot during the ease-off, and when it ends his own Front
+  Squat returns as the day's one main lift (was: the fresh main lift stayed and his came back as a second one). (Low) The
+  returning lift is priced as the role he held (a main lift finds its weight as a main lift). `isMainLiftSlot` takes any
+  row with a tier.
+  **CSCS review.** 1: the training effect is the ease-off's: knee-loading work stays out until it ends, on every road.
+  2: nothing is taken away; one main lift a day is restored (two main lifts on one day doubled the heavy work). 3: pattern
+  coverage and progression survive (his main lift, priced as one). 4: no floor or ceiling redefined; a week without a
+  date is read on the safe side, as the third review's F already ruled. 5: in scope.
+  **Verified:** `test:ease-off-guards` 74 checks (10 new), `test:plan-update` 96 (1 new); 7 mutations, 7 caught (the read
+  guard, refused-vs-stuck, the card's words, the main-slot match, the accessory movement match, the returning lift's
+  pricing, and the update's own copy put back). Two were MISSED on the first round (accessory match, pricing) until a
+  check was added for each. The end-to-end case is the keep pass plus the bring-back (the two functions Update my plan
+  and the ending call), not the update controller with a stand-in in it. NOT a browser run of the card's new line. Gates: tsc clean; 469 `test:` gates derived from every file the branch touches,
+  all green after two fixes (`test:bundle`'s total at its line: base ea18a8a measured 4222 in a worktree, raised to 4224;
+  `test:stand-ins-return` pinned the old return line); drivers adaptation-line, rebuild-card, plan-update, app-boot,
+  swap-request green.
+
+- [x] **BUILDER B6, 13 DEC 2026, THE THIRD REVIEW OF B6 (6d3cb63).** Branch `claude/b6-easeoff-guards`. Each finding
+  re-measured first. **(A, HIGH) His lift came back in the stand-in's role.** The keep pass's read step paired rows BY
+  INDEX after `bringBackStandIns` (which settles the day, so the order can move) and gave his returned lift the
+  stand-in's own catalogue movement and tier. MEASURED on a full-gym plan: his Thursday Front Squat (tier 1) eased for a
+  tier-2 Leg Press, then a rebuild whose fresh draw put another squat in the main slot: his squat was read as an
+  accessory, never matched to the main slot, and the fresh main lift stayed. Fix: a stand-in now records the ROLE of the
+  slot he held (`stands_in_for.slot`: his movement and tier, written by the ease-off marker and by every keep-pass writer,
+  inherited along a chain), `bringBackStandIns` gives his lift that role off the row's own record (identity, never
+  position), and the index-paired override is gone. Old stand-ins with no recorded role keep his lift's own catalogue
+  role. Checks: the main lift returns AS the main lift, once, with no stand-in left; a cross-movement "day's own work"
+  swap returns his lunge in its own slot with its own movement and tier; the on-plan bring-back returns it at tier 1.
+  **(B) Chains.** The ease-off marker named the lift it replaced even when that lift was itself a stand-in (pregnancy, a
+  ban); it now names the lift at the end of the chain, in his role. And an ending put a restored lift back with its own
+  stand-in record stripped, so a pregnancy stand-in became his lift for good; the record is kept.
+  **(C) The coach's "recovered" card** ran the bring-back on the plan the card was drawn on, after `onEndAdaptation` had
+  already replaced it, and saved with a bare `Promise.all` whose failure nobody read. Now: when an ease-off was ended
+  there, the stored plan is read back and used with the profile after the change; the save is all or nothing (the
+  ease-off's own `saveEaseOffWeeks`), a stuck put-back re-reads the stored plan; a failure says so in the receipt.
+  **(D) A refused put-back** was only console-logged under the same "didn't save". `saveEaseOffWeeks` now returns
+  saved / refused / stuck, and a stuck one (and a refused row whose put-back also failed) is said in its own words on
+  both surfaces. **(E)** A code fault quoting "timeout" (`reading 'timeout'`) counted as a dropped connection; it no
+  longer does. **(F)** With no plan start a running ease-off applied to no week (failed open); it now applies (fail safe).
+  **CSCS review (A is a prescription change).** 1 Training effect: his main lift returns as the main lift, so the session
+  keeps its heavy compound and its main-lift progression thread instead of an accessory copy. 2 What it takes away:
+  nothing he had; the fresh draw's other main lift yields to his, as every keep road already does. 3 Fundamentals:
+  pattern coverage and overload are restored, not changed. 4 No floor or ceiling redefined; a returned lift's sets and
+  reps are still priced by `buildReplacementSlot` as before (main-reset unchanged, measured inert on generated data, so
+  not changed). 5 In scope.
+  **NEW WORDS, ASHLEY'S TO CHANGE (flagged):** `EASE_OFF_HALF_SAVED` ("That didn't save, and part of it stayed on your
+  plan: the connection dropped before it could be taken back off. Your plan now shows what was saved.") and
+  `STAND_INS_NOT_BACK` ("Your own exercises couldn't be put back just now, so the ones standing in for them are still
+  on your plan."), both in `coach-voice.ts`.
+  Verified: `test:ease-off-guards` 65 checks (19 new), `test:stand-ins` 24; 16 mutations, 16 caught (the role on the
+  returned row only by `test:stand-ins`; a mutation harness that read only stdout first reported misses, fixed before
+  counting). A role written INTO the build (programming as a main slot) was tried and measured inert, so dropped. Sweep: 424 fast
+  gates, 422 pass; `test:adaptations-respect-trained` (a source window my block outgrew, widened, still caught by
+  removing the offer) and `test:bundle` (app chunk 1 kB over, budget 1945 measured) fixed; drivers adaptation-line,
+  rebuild-card, plan-update, app-boot, swap-request green. Not verified: a real save failure on a phone. Frontend only.
+  **LEAD, NOT FIXED: `test:session-length-change` is flaky on the pre-change tip too** (2 of 12 runs at 6d3cb63): its
+  rebuild is unseeded, and about one draw in six gives a 30-45 session at 2,742-2,793 s, a minute over the 2,700 s cap.
+  A real overrun in some draws, hidden by the missing seed; it needs tracing, not a looser cap.
+- [x] **BUILDER B6, 13 DEC 2026, THE SECOND REVIEW OF B6 (7d23794).** Branch `claude/b6-easeoff-guards`. Each finding
+  re-measured first. **(1) A week save that half-landed left an orphan ease-off.** Both ease-off executors saved their
+  weeks with `Promise.all`: a seven-day niggle reaching two plan weeks, one saved and one refused, returned a failed
+  receipt and (rightly) no row, with the landed week still eased and nothing to end it. Fixed in the executors, so both
+  surfaces get it: every week is tried and a refusal saves the landed ones back as they were (`saveEaseOffWeeks`); a
+  put-back refused too still re-reads the stored plan (residue, the twin of (7) below). The source check that held the
+  old shape is re-anchored on "both executors save all or nothing", with a behavioural partial-save case.
+  **(2) The give-up line was false, MEASURED.** A knee ease-off (the `sam:3` plan, Thursday) swapped 5 lifts and marked
+  none as a stand-in; run through Update my plan's keep pass after it ended, 2 swaps stayed (Low Box Step-Up for his
+  lateral lunge, Sliding Leg Curl for his leg curl) and 1 of 5 of his lifts came back: the pass read the swapped-in lift
+  as his. My note in the entry below ("a fresh build with no ease-off running, so the stand-ins go") was asserted, not
+  run. **CSCS, mine (the lead's K3 applied to ease-offs):** an ease-off's swap is a stand-in with a reason, and goes when
+  the reason ends, on every road. Built: the executors mark each swap (`markEaseOffStandIns`, reason injury / kit; a slot
+  already standing in keeps its first reason), and `keepHisLifts` reads his lifts with every stand-in whose reason has
+  ended already back, on the days it regenerates, against each week's own profile (marking alone measured 2 of 5 back:
+  a stand-in read as his was matched to a fresh slot of its movement and his real lift then counted as "already on the
+  day"). After: 5 of 5 back; with the knee still flagged, none. **The derived sweep then caught my first version**
+  (`test:stand-ins`: taking pregnancy off brought Walking Lunges back on 7 days of 30): his returned lift was matched by
+  its OWN movement, and a stand-in from another group never met its fresh slot again. His returned lift now takes the
+  stand-in slot's movement and tier for matching only: `test:stand-ins` 24/24 (each day exactly as before), and the
+  ease-off case gives back every same-movement swap; a swap for "the day's own kind of work" (his lunge off an upper
+  day for a plank) leaves that slot to the fresh build, with no stand-in kept. **The wording is unchanged** ("Profile, Training,
+  Update my plan rebuilds it with your usual exercises"); it is now true. Named limit: a slot the ease-off REMOVED (no
+  replacement) has nothing to mark, so Update my plan fills it from the fresh plan, not by his old lift's name.
+  **(3)** the give-up count no longer counts a throw that says nothing about the ease-off (no connection, a part of the
+  app not fetched: retried every load, never ends it), and a count is cleared when the row ended elsewhere (End now, the
+  sweep losing the claim). **(8)** App's ordinary "your targets moved" line is said only for the profile still on screen,
+  as the restore's twin already was. `test:ease-off-guards` 46 checks (was 32), 14 mutations (13 there, 1 on `test:stand-ins`), 13 caught; the one missed
+  is equivalent: the keep pre-pass using the live profile instead of each week's (the main keep loop refuses the same
+  lift with the week's profile, so the outcome is identical). Chunk errors first came back missed because Chrome's
+  wording also matches the connection test; the fixture now uses Safari's, which does not. **Recorded, pre-existing, not in
+  this branch:** **(4)** the give-up line is lost if the profile changes mid-restore (the row still ends). **(5)** a late
+  `onMesocycleUpdated` / `onProfileChanged` after a sign-in switch (ExerciseTab, the coach's ease-off cards) can land on
+  the next person. **(6)** an insert committed whose reply is lost runs the put-back with a live row left. **(7)** a
+  put-back that half-lands is reported only as "didn't save". And the weigh-in handler's own "targets moved" line
+  (App, after `retarget.recorded`) is unguarded, in a handler whose other writes after its awaits are too.
+- [x] **BUILDER B6, 13 DEC 2026, THE REVIEW OF B6 (3dfcb21).** Branch `claude/b6-easeoff-guards`. **New in B6, fixed:**
+  **(3a)** a saved ease-off was put on the list after checking the OLD render's profile (callers await, then call the
+  stale closure), so after a new plan or another sign-in A's late save landed on B's list and its refresh began a read
+  that made B's in-flight one stale. The ease-off order is now told who is on screen (`makeEaseOffReads(() =>
+  shownProfileId.current)`; `added()` refuses another person's row), a refresh for someone no longer shown begins
+  nothing, and the on-screen id changes at once at both resets (a new plan, New Plan), not at the next render.
+  **(1c)** the expiry sweep caught every throw and moved on, so an ending that throws every time (an unpriceable entry,
+  a malformed record) kept the ease-off running for ever with End unable to reach it. **CSCS, mine:** an ease-off is a
+  temporary lighter prescription, and one that silently outlives its window stops the progression it was meant to
+  pause; a retry covers a slip that passes (offline, a lazy import), and three loads is enough to tell. After 3 failed
+  loads (counted on the phone, `fitplan_easeoff_end_failures`) the row ends WITHOUT the automatic put-back, and one
+  line says so and names the rebuild: "The time for easing off your knees is up, but your plan couldn't be put back on
+  its own. Profile, Training, Update my plan rebuilds it with your usual exercises." (the plan update is a fresh build
+  with no ease-off running, so the stand-ins go; that sentence is new wording in the app's voice, his band to change).
+  **Pre-existing, fixed:** **(1a)** the exercise row ignored the executor's failed week save and still made a row (and
+  now showed it on the list); it now reads the receipt as the coach does, makes no row, says it didn't save and shows the
+  plan as stored. **(1b)** starting saved the weeks, then the row could fail, leaving the plan eased with nothing to end
+  it. One road for both surfaces (`recordEaseOffOrPutBack`): the row is written and, if it cannot be, the weeks it
+  changed are saved back; the coach records BEFORE the plan reaches the screen and a refused row fails its receipt; a
+  put-back that fails too re-reads the stored plan. **(3b)** the restore's meal picks, memory and shopping-list reads and
+  the targets notice now land only for the profile still on screen (setup's own memory reads are untouched).
+  **(2a, 2b)** `test:ease-off-guards` re-anchored on the property (who is ON SCREEN, not `profile.id`), and check c now
+  covers the whole restore (meal picks to the targets notice) with a guard reader that refuses `|| true`, a guard ended
+  before the write and an unguarded sibling, proven on those shapes in the gate. 32 checks (was 23), 15 mutations, 15
+  caught. The derived sweep (256 `test:` gates) found five more, all fixed: a missing-row insert now throws so it takes
+  the put-back road (`test:edit-reason`'s fake now answers an insert with its row), the give-up's end date is on the
+  app's clock (`test:qa-walk-q2`), New Plan clears the failure count (`test:reset-clears-draft`), `test:calibration-ramp`
+  re-anchored on "App's order is makeEaseOffReads" whatever it is passed, and `test:bundle`'s total budget raised
+  4218 -> 4222 (base 3dfcb21 measured 4217, this change 4219). **Not done, named (lower):** End's weeks are saved with `Promise.all`, so a reopen after a failed save can run
+  before a slower week save settles; and End now's `setMesocycle` replaces the whole plan computed at the tap, so a plan
+  edit landing during the ending is overwritten. Neither driven in a browser: no driver reaches a late save across a
+  profile switch.
+- [x] **BUILDER B6, 13 DEC 2026: FOUR EASE-OFF DEFECTS FROM THE B5 D2 REVIEW.** Branch `claude/b6-easeoff-guards`.
+  Each re-measured before fixing (the review's notes were right on all four). **(a)** ending an ease-off claimed the row
+  FIRST, then ran every step that can throw (lazy imports, near-copies, re-pricing, stand-ins, the pregnancy hold)
+  OUTSIDE the try that reopens it: a throw left the row ended with the swaps never undone while "End now" said "That
+  didn't end just now". Now the plan is worked out first, then the claim, then the save (a failed save still reopens,
+  and a failed reopen is logged). The expiry sweep also catches one ending that throws and ends the rest (before, one
+  throw lost the whole sweep's result on screen). Residual, named: a save AND a reopen both failing leaves the row ended
+  (the old behaviour, no worse). **(b)** "End now" wrote the plan and list with no profile check after its awaits; now
+  it writes only while the profile it ended for is on screen (the ending itself stands). **(c)** the restore chain's
+  later checks (block review, consistency hold, ceilings, load suggestions, weight-basis offer, testing-week catch-up)
+  wrote the plan and messages with no profile check; all nine writes now sit behind `chainShown()`, as the sweep above
+  them. Each check's own database save is that profile's and is unchanged. **(d)** a new ease-off reached the list only
+  through its refresh, so between the save and the read landing the list was one short while marked known (and a read
+  begun before the save landed short too). `makeEaseOffReads` gains `added(row)`: the saved row is on the list at once;
+  a read begun BEFORE the save never drops it, a read begun AFTER it is the whole answer and settles it; `reset` forgets
+  it. Both save sites (the exercise row's sheet and the coach's two cards) hand the saved row to App. Two stale comments
+  in App (the order's header and the restore's "read or write") corrected. CSCS: no prescription changes; (a) and (d)
+  keep the injury exclusions the pool must carry. VERIFIED: new `test:ease-off-guards` (17 checks: (a) and the sweep
+  driven against a fake database that keeps each row's status, (d) driven at the guard App uses, (b)-(d) wiring as
+  source checks); 12 mutations, 12 caught. `test:calibration-ramp` source checks updated for `landed(rows, read)`.
+  Gates: 295 of 295 derived `test:` gates pass (every gate naming a touched file, `test:bundle` and `test:no-dead-code`
+  among them), `tsc` clean, drivers `verify:adaptation-line`, `rebuild-card`, `app-boot`, `moved-edit`, `swap-request`
+  pass. NOT run: `test:quality`/`test:audit` (no engine change), the other drivers, a full sweep. Frontend only.
 - [x] **BUILDER B5i (5), 13 DEC 2026: THE REVIEW OF 5036896..198158a, TWO ITEMS.** Branch `claude/b5-d2`.
   **1 (MEDIUM, safety-adjacent)**: ending an ease-off early called the ease-off order's `begin()` and then wrote a
   PARTIAL list (the old list less one row). `begin()` made every read in flight stale, so (A) End tapped during the boot

@@ -22,12 +22,17 @@
 
 const CONNECTION_PATTERN = /failed to fetch|networkerror|network request failed|network unavailable|load failed|fetch failed|err_network|err_internet|timed? ?out|aborted|econn|enotfound|offline/i
 
+// A FAULT IN THE APP'S OWN CODE IS NEVER A DROPPED CONNECTION (B6 third review, E), whatever word it happens to quote:
+// "Cannot read properties of undefined (reading 'timeout')" names a property, not a network.
+const CODE_FAULT = /cannot read propert|is not a function|is not defined|is not iterable|undefined is not|null is not/i
+
 /** True when a failure's own text says the request never reached the server. */
 export function isConnectionFailure(error: unknown): boolean {
   if (error == null) return false
-  if (typeof error === 'string') return CONNECTION_PATTERN.test(error)
+  if (typeof error === 'string') return !CODE_FAULT.test(error) && CONNECTION_PATTERN.test(error)
   const e = error as { code?: unknown; message?: unknown; name?: unknown }
   if (typeof e.code === 'string' && e.code.length > 0) return false
   if (e.name === 'AbortError') return true
-  return CONNECTION_PATTERN.test(String(e.message ?? ''))
+  const message = String(e.message ?? '')
+  return !CODE_FAULT.test(message) && CONNECTION_PATTERN.test(message)
 }

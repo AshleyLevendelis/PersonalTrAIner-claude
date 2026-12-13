@@ -29,18 +29,34 @@ import type { MesocycleWeek, UserProfile } from './types'
 import { NIGGLE_EASE_OFF_DAYS, EQUIPMENT_SWITCH_DAYS, NOTHING_LOADS_THAT_AREA, NOTHING_LOADS_THAT_AREA_NOTED, equipmentNothingToChange } from './edit-reason'
 import { EQUIPMENT_OPTIONS } from './picker-options'
 import { substituteForInjury, substituteForEquipment, assessAdaptation, countSlots } from './plan-adaptations'
-import { executeInjuryAdaptation, executeLastingInjury, executeEquipmentAdaptation } from './pending-action-executor'
-import { createPlanAdaptation } from './plan-adaptations-store'
+import { executeInjuryAdaptation, executeLastingInjury, executeEquipmentAdaptation, planAsSavedRead } from './pending-action-executor'
+import { recordEaseOffOrPutBack, type PlanAdaptationRow } from './plan-adaptations-store'
 import { loadPlanEditContext } from './plan-edit-context'
 import { planDaysInWindow } from './plan-guard'
+import { EASE_OFF_HALF_SAVED, easeOffHalfSaved } from './coach-voice'
+
+const DID_NOT_SAVE = "That didn't save — try again in a moment."
+/** A save that half-landed and could not be taken back off is said as that (B6 third review, D), never as "didn't save". */
+const saidFailure = (failed: readonly { error: string }[], readBack: boolean) => (failed.some(f => f.error === EASE_OFF_HALF_SAVED) ? easeOffHalfSaved(readBack) : DID_NOT_SAVE)
+
+/**
+ * A FAILED SAVE'S PLAN AND WORDS TOGETHER (B6 fifth review): the plan drawn is the stored one when it can be read back,
+ * else the one from before, and a half-saved line claims "your plan now shows what was saved" only in the first case.
+ */
+async function failedSave(profileId: string | undefined, result: Parameters<typeof planAsSavedRead>[1], before: MesocycleWeek[], failed: readonly { error: string }[]): Promise<{ message: string; mesocycle: MesocycleWeek[] }> {
+  const drawn = await planAsSavedRead(profileId, result, before)
+  return { message: saidFailure(failed, drawn.readBack), mesocycle: drawn.weeks }
+}
 
 export interface RowAdaptationResult {
-  /** The new plan, when one was written. Absent means nothing changed. */
+  /** The new plan, when one was written; on a failed save, the plan as the store now holds it. Absent: nothing changed. */
   mesocycle?: MesocycleWeek[]
   /** A lasting injury also goes on the profile — the caller owns that write. */
   addInjuryCode?: string
   /** A refusal or an explanation, or null when it simply worked. */
   message: string | null
+  /** The temporary ease-off saved, when one was: the caller puts it on the list at once (B6). */
+  adaptation?: PlanAdaptationRow
 }
 
 /**
@@ -94,18 +110,24 @@ export async function applyInjuryFromRow(
       : await executeInjuryAdaptation(profile, mesocycle, {
           injuryCode: area, durationDays: NIGGLE_EASE_OFF_DAYS, weekNumbers, startDate: context.calendar.today, exclusions, mode,
         }, context)
+    // A WEEK SAVE THAT FAILED IS NOT AN EASE-OFF (B6 review, 1a): the executor says so on its receipt, as the coach's
+    // card reads it; no row is made and nothing is said to have changed.
+    if (result.receipt.failed.length > 0) return failedSave(profile.id, result, mesocycle, result.receipt.failed)
+    let adaptation: PlanAdaptationRow | undefined
     if (!lasting) {
-      await createPlanAdaptation({
+      const recorded = await recordEaseOffOrPutBack({
         profileId: profile.id!, kind: 'injury', injuryCode: area,
         durationDays: NIGGLE_EASE_OFF_DAYS, affectedWeekNumbers: weekNumbers,
         record: result.record, reason: 'reported from the exercise row',
-      })
+      }, mesocycle, result.mesocycle)
+      if (!recorded.row) return recorded.putBack ? { message: DID_NOT_SAVE } : failedSave(profile.id, { ...result, receipt: { failed: [1] } }, mesocycle, [{ error: EASE_OFF_HALF_SAVED }])
+      adaptation = recorded.row
     }
-    return { mesocycle: result.mesocycle, addInjuryCode: lasting ? area : undefined, message: null }
+    return { mesocycle: result.mesocycle, addInjuryCode: lasting ? area : undefined, message: null, adaptation }
   } catch {
     // SAY IT DID NOT WORK. A silent failure leaves somebody believing the app
     // is training around a sore shoulder when it is not.
-    return { message: "That didn't save — try again in a moment." }
+    return { message: DID_NOT_SAVE }
   }
 }
 
@@ -152,13 +174,15 @@ export async function applyEquipmentFromRow(
     const result = await executeEquipmentAdaptation(profile, mesocycle, {
       equipmentTier: tier as never, durationDays: EQUIPMENT_SWITCH_DAYS, weekNumbers, startDate: context.calendar.today, exclusions,
     }, context)
-    await createPlanAdaptation({
+    if (result.receipt.failed.length > 0) return failedSave(profile.id, result, mesocycle, result.receipt.failed)
+    const recorded = await recordEaseOffOrPutBack({
       profileId: profile.id!, kind: 'equipment', equipmentOverride: tier,
       durationDays: EQUIPMENT_SWITCH_DAYS, affectedWeekNumbers: weekNumbers,
       record: result.record, reason: 'reported from the exercise row',
-    })
-    return { mesocycle: result.mesocycle, message: null }
+    }, mesocycle, result.mesocycle)
+    if (!recorded.row) return recorded.putBack ? { message: DID_NOT_SAVE } : failedSave(profile.id, { ...result, receipt: { failed: [1] } }, mesocycle, [{ error: EASE_OFF_HALF_SAVED }])
+    return { mesocycle: result.mesocycle, message: null, adaptation: recorded.row }
   } catch {
-    return { message: "That didn't save — try again in a moment." }
+    return { message: DID_NOT_SAVE }
   }
 }

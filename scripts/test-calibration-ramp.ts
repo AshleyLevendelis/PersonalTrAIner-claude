@@ -761,7 +761,7 @@ check('item 3 (13 Dec): ...and the program\'s row clears its kept answer the sam
 // ITEM 4: an ease-off read is applied only to the profile it was read for.
 const refresh = appA.slice(appA.indexOf('const refreshAdaptations = () => {'), appA.indexOf('const refreshAdaptations = () => {') + 600)
 check('item 4: refreshAdaptations applies its answer only while the same profile is on screen', /shownProfileId\.current !== forId \|\| !stillNewest\(\)\) return/.test(refresh) && /shownProfileId\.current = storedProfile\?\.id \?\? null/.test(appA))
-check('item 4: the restore applies its ease-offs only to the profile it restored, and only while it is the NEWEST read (13 Dec)', /if \(shownProfileId\.current === restoredProfile\.id && restoreNewest\(\)\) \{\s*setActiveAdaptations\(adaptationsOrder\.landed\(context\.adaptations\)\)\s*setAdaptationsKnown\(context\.adaptationsRead\)/.test(appA))
+check('item 4: the restore applies its ease-offs only to the profile it restored, and only while it is the NEWEST read (13 Dec)', /if \(shownProfileId\.current === restoredProfile\.id && restoreNewest\(\)\) \{\s*setActiveAdaptations\(adaptationsOrder\.landed\(context\.adaptations, restoreNewest\)\)\s*setAdaptationsKnown\(context\.adaptationsRead\)/.test(appA))
 // 13 Dec 2026 (item 4): RECENCY, the rebuilds' own latest-wins order. Behaviour: a restore that began first and lands
 // last is not applied over a refresh that began after it; a local write makes every read in flight stale.
 {
@@ -890,10 +890,10 @@ check('item 4: the restore applies its ease-offs only to the profile it restored
     endFn.length > 1000 && !/adaptationsOrder\.(begin|reset)\(/.test(endFn) && /adaptationsOrder\.ended\(adaptationId\)/.test(endFn)
     && /setActiveAdaptations\(prev => adaptationsOrder\.landed\(prev\)\)/.test(endFn))
   check('source: both full reads apply their rows through landed() (refresh and the boot restore)',
-    /setActiveAdaptations\(adaptationsOrder\.landed\(r\.rows\)\)/.test(appA) && /setActiveAdaptations\(adaptationsOrder\.landed\(context\.adaptations\)\)/.test(appA)
+    /setActiveAdaptations\(adaptationsOrder\.landed\(r\.rows, stillNewest\)\)/.test(appA) && /setActiveAdaptations\(adaptationsOrder\.landed\(context\.adaptations, restoreNewest\)\)/.test(appA)
     && !/setActiveAdaptations\(r\.rows\)/.test(appA) && !/setActiveAdaptations\(context\.adaptations\)/.test(appA))
   check('source: App\'s ease-off order is makeEaseOffReads, and begin() is called only where a full read starts',
-    /const adaptationsOrder = useRef\(makeEaseOffReads\(\)\)\.current/.test(appA) && (appA.match(/adaptationsOrder\.begin\(\)/g) ?? []).length === 2)
+    /const adaptationsOrder = useRef\(makeEaseOffReads\([^\n]*\)\)\.current/.test(appA) && (appA.match(/adaptationsOrder\.begin\(\)/g) ?? []).length === 2)
 }
 console.log(`\n${ran - failures}/${ran} checks passed`)
 if (failures > 0) process.exit(1)

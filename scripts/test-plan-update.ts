@@ -367,6 +367,15 @@ async function main() {
     const kneeLoaded = (weeks: MesocycleWeek[]) => weeks.filter(w => w.week_number === LIVE + 1).flatMap(w => w.days.flatMap(d => d.exercises.filter(e => !isMovementPrepRow(e) && !kneePool.has(lower(e.name))).map(e => e.name)))
     check('the fixture: his plan has knee-loading lifts in the week the ease-off reaches', kneeLoaded(old).length > 0, kneeLoaded(old))
     check('with a knee ease-off running, Apply carries it (none of his knee-loading lifts comes back that week)', er.ok && kneeLoaded(eased).length === 0, kneeLoaded(eased))
+    // NO PLAN START (B6 fourth review, 1): App can hand the update no start date. The weeks are read as eased, never free,
+    // through the road's own profileForWeeks (its own copy had read every week as free there).
+    memory.landing = null; memory.trial = undefined
+    let undatedEased: MesocycleWeek[] = old
+    const ulv = { ...liveOf(old, () => ({ ...ctxWith(old, logged), constraints: { temporaryInjuries: ['knees'], temporaryEquipment: null }, constrainedUntil: '2026-12-06' })), planCreatedAt: undefined }
+    ulv.show = (w: MesocycleWeek[]) => { undatedEased = w }
+    const ut = await silently(() => makePlanUpdateController(ulv).plan())
+    const ur = ut.kind === 'offer' ? await silently(() => makePlanUpdateController(ulv).confirm(ut.seedKey)) : { ok: false }
+    check('with a knee ease-off running and NO plan start, Apply still carries it (no knee-loading lift of his comes back)', ur.ok && kneeLoaded(undatedEased).length === 0, { ok: ur.ok, kind: ut.kind, back: kneeLoaded(undatedEased) })
     // Today's session running / sets logged: today is not touched.
     memory.landing = null; memory.trial = undefined
     logged = [...TRAINED, TODAY]

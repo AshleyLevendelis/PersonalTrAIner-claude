@@ -647,7 +647,9 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 12 Dec 2026 by B5h (the lead's review of the ramp: ramp-today.ts, one evidence reader, the L1 guard, the
   // surfaces that draw a stood-down ramp): MEASURED 1936, so 1939.
   // RAISED 13 Dec 2026 by B5i (3) (the same): MEASURED 1940, so 1944.
-  const APP_CHUNK_BUDGET_KB = 1944
+  // RAISED 13 Dec 2026 by B6 third review (stand-in role, truthful half-save words): MEASURED 1945, so 1945.
+  // RAISED 13 Dec 2026 by B6 fifth review (half-saved words by read-back): MEASURED 1946, so 1946.
+  const APP_CHUNK_BUDGET_KB = 1946
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1113,7 +1115,11 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 12 Dec 2026 by B5g (the calibration ramp: calibration-ramp.ts, the later-block pricing, the card's stand-down): MEASURED 4204, so 4207.
   // RAISED 12 Dec 2026 by B5h (as the app chunk above): MEASURED 4211, so 4214.
   // RAISED 12 Dec 2026 by B5i (the same): MEASURED 4214, so 4218.
-  const TOTAL_BUDGET_KB = 4218
+  // RAISED 13 Dec 2026 by B6's review fixes (the ease-off put-back road, the bounded expiry sweep): base 3dfcb21 MEASURED
+  // 4217, this change 4219, so 4222.
+  // RAISED 13 Dec 2026 by B6's fourth review (one ease-off definition, refused-vs-stuck words): base ea18a8a MEASURED 4222
+  // in a separate worktree (at the line), this change 4222 and over it by bytes, so 4224.
+  const TOTAL_BUDGET_KB = 4224
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
