@@ -647,7 +647,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 12 Dec 2026 by B5h (the lead's review of the ramp: ramp-today.ts, one evidence reader, the L1 guard, the
   // surfaces that draw a stood-down ramp): MEASURED 1936, so 1939.
   // RAISED 13 Dec 2026 by B5i (3) (the same): MEASURED 1940, so 1944.
-  const APP_CHUNK_BUDGET_KB = 1944
+  // RAISED 13 Dec 2026 by B6 third review (stand-in role, truthful half-save words): MEASURED 1945, so 1945.
+  const APP_CHUNK_BUDGET_KB = 1945
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
