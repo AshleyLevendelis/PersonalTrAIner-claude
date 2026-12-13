@@ -2,6 +2,28 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B6, 13 DEC 2026: FOUR EASE-OFF DEFECTS FROM THE B5 D2 REVIEW.** Branch `claude/b6-easeoff-guards`.
+  Each re-measured before fixing (the review's notes were right on all four). **(a)** ending an ease-off claimed the row
+  FIRST, then ran every step that can throw (lazy imports, near-copies, re-pricing, stand-ins, the pregnancy hold)
+  OUTSIDE the try that reopens it: a throw left the row ended with the swaps never undone while "End now" said "That
+  didn't end just now". Now the plan is worked out first, then the claim, then the save (a failed save still reopens,
+  and a failed reopen is logged). The expiry sweep also catches one ending that throws and ends the rest (before, one
+  throw lost the whole sweep's result on screen). Residual, named: a save AND a reopen both failing leaves the row ended
+  (the old behaviour, no worse). **(b)** "End now" wrote the plan and list with no profile check after its awaits; now
+  it writes only while the profile it ended for is on screen (the ending itself stands). **(c)** the restore chain's
+  later checks (block review, consistency hold, ceilings, load suggestions, weight-basis offer, testing-week catch-up)
+  wrote the plan and messages with no profile check; all nine writes now sit behind `chainShown()`, as the sweep above
+  them. Each check's own database save is that profile's and is unchanged. **(d)** a new ease-off reached the list only
+  through its refresh, so between the save and the read landing the list was one short while marked known (and a read
+  begun before the save landed short too). `makeEaseOffReads` gains `added(row)`: the saved row is on the list at once;
+  a read begun BEFORE the save never drops it, a read begun AFTER it is the whole answer and settles it; `reset` forgets
+  it. Both save sites (the exercise row's sheet and the coach's two cards) hand the saved row to App. Two stale comments
+  in App (the order's header and the restore's "read or write") corrected. CSCS: no prescription changes; (a) and (d)
+  keep the injury exclusions the pool must carry. VERIFIED: new `test:ease-off-guards` (17 checks: (a) and the sweep
+  driven against a fake database that keeps each row's status, (d) driven at the guard App uses, (b)-(d) wiring as
+  source checks); 12 mutations, 12 caught. `test:calibration-ramp` source checks updated for `landed(rows, read)`.
+  Gates: see the commit. NOT run: `test:quality`/`test:audit` (no engine change), browser drivers beyond those named in
+  the commit. Frontend only.
 - [x] **BUILDER B5i (5), 13 DEC 2026: THE REVIEW OF 5036896..198158a, TWO ITEMS.** Branch `claude/b5-d2`.
   **1 (MEDIUM, safety-adjacent)**: ending an ease-off early called the ease-off order's `begin()` and then wrote a
   PARTIAL list (the old list less one row). `begin()` made every read in flight stale, so (A) End tapped during the boot

@@ -841,8 +841,9 @@ function App() {
   const shownProfileId = useRef<string | null>(null)
   shownProfileId.current = storedProfile?.id ?? null
   // WHICH EASE-OFF ANSWER IS NEWEST (13 Dec 2026, the review of 068ba02..5036896, item 4), the rebuilds' own latest-wins
-  // order: every read begins a request as it STARTS and every local write begins one too; a read lands only while nothing
-  // newer has begun, so a slow boot restore can never overwrite an ease-off started meanwhile (and mark it known). The
+  // order: every read begins a request as it STARTS, and so does a local write of a WHOLE list (a new person, a reset); a
+  // read lands only while nothing newer has begun, so a slow boot restore never overwrites a newer read. A new ease-off is
+  // added to the list the moment it is saved (`added`), and the refresh that follows confirms it. The
   // profile guard above answers "whose"; this answers "which of his". ONLY A COMPLETE ANSWER makes a read stale (13 Dec
   // 2026, the review of 5036896..198158a, item 1): ending one ease-off is partial, so it never drops a read in flight;
   // every read that lands leaves out what was ended here (rebuild-guards.ts makeEaseOffReads).
@@ -855,9 +856,17 @@ function App() {
     getActiveAdaptationsChecked(forId).then(r => {
       if (shownProfileId.current !== forId || !stillNewest()) return
       if (r.failed) { setAdaptationsKnown(false); return }
-      setActiveAdaptations(adaptationsOrder.landed(r.rows))
+      setActiveAdaptations(adaptationsOrder.landed(r.rows, stillNewest))
       setAdaptationsKnown(true)
     }).catch(err => { console.error(err); if (shownProfileId.current === forId && stillNewest()) setAdaptationsKnown(false) })
+  }
+  /** A new ease-off was saved: on the list at once (B6, 13 Dec 2026), then the refresh confirms it. Only for its own profile. */
+  const handleAdaptationsChanged = (added?: PlanAdaptationRow) => {
+    if (added && profile?.id && added.profile_id === profile.id) {
+      adaptationsOrder.added(added)
+      setActiveAdaptations(prev => adaptationsOrder.landed(prev))
+    }
+    refreshAdaptations()
   }
   /**
    * THE PROFILE A POOL OF EXERCISES IS BUILT FROM: the saved one, plus what is
@@ -1673,9 +1682,10 @@ function App() {
             console.error(err)
           }
           // Only for the profile it was read for (item 4): a reset or another sign-in since then keeps its own answer. And
-          // only while it is the NEWEST answer (13 Dec 2026): an ease-off read or write started during a slow restore stands.
+          // only while it is the NEWEST answer (13 Dec 2026): a full read (or a whole list written) started during a slow
+          // restore stands. An ending is partial and never makes this stale; it is left out on landing (`landed`).
           if (shownProfileId.current === restoredProfile.id && restoreNewest()) {
-            setActiveAdaptations(adaptationsOrder.landed(context.adaptations))
+            setActiveAdaptations(adaptationsOrder.landed(context.adaptations, restoreNewest))
             setAdaptationsKnown(context.adaptationsRead)
           }
           return context
@@ -1707,6 +1717,9 @@ function App() {
       let workingMesocycle = restoredMesocycle
       // Set by the first link and read by the two rebuilds further down.
       let editContext: Awaited<NonNullable<typeof editContextReady>> | null = null
+      // ONLY ONTO THE PROFILE IT WAS RESTORED FOR (B6, 13 Dec 2026), as the sweep above: a reset or another sign-in while
+      // a check ran keeps its own plan and messages. Each check's own save is this profile's and stands.
+      const chainShown = () => shownProfileId.current === restoredProfile.id
       // EACH CHECK HAS ITS OWN CATCH (the lead's #11, startup-step.ts): one that throws is logged and answers "nothing
       // to do", and the checks after it still run on the plan as it stood.
       ;startupStep('adaptation sweep', () => adaptationSweep ?? null, null)
@@ -1718,26 +1731,26 @@ function App() {
         .then(blockReviewResult => {
           if (blockReviewResult.mesocycle) {
             workingMesocycle = blockReviewResult.mesocycle
-            setMesocycle(prev => {
+            if (chainShown()) setMesocycle(prev => {
               const byWeek = new Map(prev.map(w => [w.week_number, w]))
               for (const w of blockReviewResult.mesocycle!) byWeek.set(w.week_number, w)
               return [...byWeek.values()].sort((a, b) => a.week_number - b.week_number)
             })
           }
-          if (blockReviewResult.messages.length > 0) setAdaptationMessages(prev => [...prev, ...blockReviewResult.messages.map(text => ({ text }))])
+          if (chainShown() && blockReviewResult.messages.length > 0) setAdaptationMessages(prev => [...prev, ...blockReviewResult.messages.map(text => ({ text }))])
 
           return startupStep('consistency hold', () => checkForConsistencyHold(restoredProfile.id!, workingMesocycle, restoredProfile, blockCheckPlanCreatedAt, blockCheckNow), { messages: [] as string[] } as Awaited<ReturnType<typeof checkForConsistencyHold>>)
         })
         .then(consistencyResult => {
           if (consistencyResult.mesocycle) {
             workingMesocycle = consistencyResult.mesocycle
-            setMesocycle(prev => {
+            if (chainShown()) setMesocycle(prev => {
               const byWeek = new Map(prev.map(w => [w.week_number, w]))
               for (const w of consistencyResult.mesocycle!) byWeek.set(w.week_number, w)
               return [...byWeek.values()].sort((a, b) => a.week_number - b.week_number)
             })
           }
-          if (consistencyResult.messages.length > 0) setAdaptationMessages(prev => [...prev, ...consistencyResult.messages.map(text => ({ text }))])
+          if (chainShown() && consistencyResult.messages.length > 0) setAdaptationMessages(prev => [...prev, ...consistencyResult.messages.map(text => ({ text }))])
 
           // A plan can sit above a ceiling its own trainee already stated,
           // because this function did not read those columns back for a
@@ -1767,13 +1780,13 @@ function App() {
         .then(ceilingResult => {
           if (ceilingResult.mesocycle) {
             workingMesocycle = ceilingResult.mesocycle
-            setMesocycle(prev => {
+            if (chainShown()) setMesocycle(prev => {
               const byWeek = new Map(prev.map(w => [w.week_number, w]))
               for (const w of ceilingResult.mesocycle!) byWeek.set(w.week_number, w)
               return [...byWeek.values()].sort((a, b) => a.week_number - b.week_number)
             })
           }
-          if (ceilingResult.messages.length > 0) setAdaptationMessages(prev => [...prev, ...ceilingResult.messages.map(text => ({ text }))])
+          if (chainShown() && ceilingResult.messages.length > 0) setAdaptationMessages(prev => [...prev, ...ceilingResult.messages.map(text => ({ text }))])
 
           // Vision Step 6 — never patches the mesocycle itself (see
           // load-suggestions.ts's own header comment for why); only ever
@@ -1782,7 +1795,7 @@ function App() {
           return startupStep('load suggestions', () => checkForLoadSuggestions(restoredProfile.id!, workingMesocycle, restoredProfile, blockCheckPlanCreatedAt, blockCheckNow), { suggestions: [] } as unknown as Awaited<ReturnType<typeof checkForLoadSuggestions>>)
         })
         .then(loadSuggestionResult => {
-          if (loadSuggestionResult.suggestions.length > 0) {
+          if (chainShown() && loadSuggestionResult.suggestions.length > 0) {
             setAdaptationMessages(prev => [
               ...prev,
               ...loadSuggestionResult.suggestions.map(s => ({ text: s.text, loadSuggestionId: s.id })),
@@ -1818,7 +1831,7 @@ function App() {
             }) : null), null)
         })
         .then(weightBasisOffer => {
-          if (weightBasisOffer) {
+          if (weightBasisOffer && chainShown()) {
             setAdaptationMessages(prev => [...prev, { text: weightBasisOffer.text, weightBasisOfferId: weightBasisOffer.id }])
           }
           // The accelerator, last in the block-boundary chain: the two holds
@@ -1834,7 +1847,7 @@ function App() {
           }), null)
         })
         .then(catchup => {
-          if (catchup) {
+          if (catchup && chainShown()) {
             setAdaptationMessages(prev => [...prev, { text: catchup.text, loadCatchupId: catchup.id }])
           }
         })
@@ -3139,6 +3152,9 @@ function App() {
     if (!profile?.id) return "That can't be ended until your profile has loaded."
     if (endingAdaptationId) return 'One change is already being ended — give it a moment, then try again.'
     setEndingAdaptationId(adaptationId)
+    // ONLY ONTO THE PROFILE IT WAS ENDED FOR (B6, 13 Dec 2026), as the restore sweep's setters: a reset or another
+    // sign-in while it ran keeps its own plan and list. The ending itself was his and stands.
+    const forId = profile.id
     try {
       const context = await loadPlanEditContext(profile, mesocycle, mesocycleCreatedAt ?? profile.created_at)
       const result = await endAdaptationEarly(profile.id, adaptationId, {
@@ -3149,10 +3165,12 @@ function App() {
         refreshAdaptations()
         return "That didn't end just now — try again in a moment."
       }
+      // PARTIAL, as below: marked ended whoever is on screen, so a read of his list that lands later leaves it out.
+      adaptationsOrder.ended(adaptationId)
+      if (shownProfileId.current !== forId) return null
       setMesocycle(result.mesocycle)
       // PARTIAL, so it never makes a read in flight stale (13 Dec 2026, item 1): a boot restore or another ease-off's
       // refresh still lands, less this one.
-      adaptationsOrder.ended(adaptationId)
       setActiveAdaptations(prev => adaptationsOrder.landed(prev))
       setLogsVersion(v => v + 1)
       return null
@@ -4208,7 +4226,7 @@ function App() {
               adaptationsKnown={adaptationsKnown}
               endingAdaptationId={endingAdaptationId}
               onEndAdaptation={handleEndAdaptation}
-              onAdaptationsChanged={refreshAdaptations}
+              onAdaptationsChanged={handleAdaptationsChanged}
               profileId={profile?.id}
               planCreatedAt={mesocycleCreatedAt ?? profile?.created_at}
               devOverrideWeek={devOverrideWeek}
@@ -4247,7 +4265,7 @@ function App() {
               poolProfile={poolProfile ?? profile}
               activeAdaptations={activeAdaptations}
               adaptationsKnown={adaptationsKnown}
-              onAdaptationsChanged={refreshAdaptations}
+              onAdaptationsChanged={handleAdaptationsChanged}
               onEndAdaptation={handleEndAdaptation}
               onPlanInvalidated={handlePlanInvalidated}
               onProfileAnswerUndone={handleProfileAnswerUndone}

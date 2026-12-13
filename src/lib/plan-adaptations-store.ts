@@ -154,9 +154,10 @@ export function weekProfileWithout(live: LivePlan, endingId: string, today: stri
  * Ends an adaptation: puts back what IT changed, on days not yet trained, and
  * keeps anything the person has done to those days since. Shared by the
  * automatic expiry sweep and "End now". See `revertAdaptationChanges` for the
- * rule; this is only the claim-then-write around it.
+ * rule; this is only the plan-then-claim-then-write around it.
  *
- * The conditional update (`.eq('status', 'active')`) runs FIRST and its result
+ * The conditional update (`.eq('status', 'active')`) runs after the plan is worked
+ * out (nothing that can throw comes between it and the save) and its result
  * is checked before any mesocycle write happens — two concurrent callers
  * (e.g. React StrictMode's dev-only double-invoke, or two open tabs) can
  * both SELECT the same row while it's still 'active'; only the update that
@@ -177,14 +178,10 @@ async function revertAdaptation(profileId: string, row: PlanAdaptationRow, statu
   // A FAILED READ REFUSES (the lead's #3, as every rebuild road, R3): what he has trained cannot be told, so nothing is
   // claimed or written; the next load retries an expiry, and "End now" says it did not end.
   if (live.readFailed) return null
-  const { data: updated } = await supabase
-    .from('plan_adaptations')
-    .update({ status, ended_at: new Date().toISOString() })
-    .eq('id', row.id)
-    .eq('status', 'active') // never double-revert a row another caller already resolved
-    .select('id')
-  if (!updated || updated.length === 0) return null
-
+  // THE PLAN IS WORKED OUT BEFORE THE ROW IS CLAIMED (B6, 13 Dec 2026): every step below that can throw (a lazy import,
+  // the catalogue's near-copies, re-pricing, the stand-ins, the pregnancy hold) used to run AFTER the claim, outside the
+  // try that reopens it, so a throw there left the row ended with the swaps never undone while "End now" said "That
+  // didn't end just now". Only the claim and the save remain after it, and a save that fails reopens the row.
   const { bringBackStandIns, hardStops } = await import('./keep-his-lifts')
   const { calibrates, buildReplacementSlot, isMainLiftSlot } = await import('./mesocycle-edit')
   const { getExerciseEntry } = await import('./exercise-db')
@@ -242,6 +239,14 @@ async function revertAdaptation(profileId: string, row: PlanAdaptationRow, statu
   const heldWeeks = holdLatePregnancyWeeks(weeks, live.profile, hold, live.isProtected)
   heldWeeks.forEach((w, i) => { if (w !== weeks[i]) changedWeeks.add(w.week_number) })
   const outcome = { ...reverted, mesocycle: heldWeeks, changedWeeks: [...changedWeeks] }
+
+  const { data: updated } = await supabase
+    .from('plan_adaptations')
+    .update({ status, ended_at: new Date().toISOString() })
+    .eq('id', row.id)
+    .eq('status', 'active') // never double-revert a row another caller already resolved
+    .select('id')
+  if (!updated || updated.length === 0) return null
   try {
     await Promise.all(
       outcome.mesocycle
@@ -254,11 +259,12 @@ async function revertAdaptation(profileId: string, row: PlanAdaptationRow, statu
     // closed, which is the old behaviour and no worse. Not awaited into the
     // caller's result: either way this reversion did not happen, and saying
     // so is what stops the UI announcing one.
-    await supabase
+    const { error: reopenError } = await supabase
       .from('plan_adaptations')
       .update({ status: 'active', ended_at: null })
       .eq('id', row.id)
       .eq('status', status)
+    if (reopenError) console.error('Reopening the adaptation failed too; it stays ended until put back by hand:', reopenError)
     return null
   }
   return outcome.mesocycle
@@ -290,7 +296,15 @@ export async function checkAndRevertExpiredAdaptations(profileId: string, live: 
   const messages: string[] = []
   let current: MesocycleWeek[] | null = null
   for (const row of data as PlanAdaptationRow[]) {
-    const restored = await revertAdaptation(profileId, row, 'expired', { ...live, mesocycle: current ?? live.mesocycle })
+    // One ending that throws while it is being worked out leaves ITS row active (it was never claimed) and the others
+    // still end, so the weeks already saved for an earlier row still reach the screen (B6, 13 Dec 2026).
+    let restored: MesocycleWeek[] | null = null
+    try {
+      restored = await revertAdaptation(profileId, row, 'expired', { ...live, mesocycle: current ?? live.mesocycle })
+    } catch (err) {
+      console.error('Working out an ease-off ending failed; it stays running and the next load retries:', err)
+      continue
+    }
     if (!restored) continue // another caller already won this row's revert
     current = restored
     messages.push(describeReversion(row))

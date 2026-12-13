@@ -438,7 +438,7 @@ interface ChatAssistantProps {
   /** Temporary changes to the plan running now, loaded by App with the plan. */
   activeAdaptations?: PlanAdaptationRow[]
   /** Fired when a card here starts a temporary change, so App re-reads them. */
-  onAdaptationsChanged?: () => void
+  onAdaptationsChanged?: (added?: PlanAdaptationRow) => void
   /** Ends a temporary change early; resolves to a sentence when it could not. */
   onEndAdaptation?: (id: string) => Promise<string | null>
   /** The rebuild offer — App asks, and only a yes rebuilds. Same road as Profile's. */
@@ -10241,7 +10241,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         // No standard 10-minute Undo here — ending early is a separate,
         // longer-lived action (plan_adaptations.status='ended_early'), not
         // the receipt's own undo button.
-        await createPlanAdaptation({
+        const added = await createPlanAdaptation({
           profileId: profile.id,
           kind: 'injury',
           injuryCode: payload.injuryCode,
@@ -10251,7 +10251,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           pendingActionId: row.id,
           durationDays: payload.durationDays,
         })
-        onAdaptationsChanged?.()
+        onAdaptationsChanged?.(added)
       }
     } else if (row.kind === 'propose_injury_as_lasting') {
       const payload = row.payload as unknown as LastingInjuryPayload
@@ -10328,7 +10328,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       title = ok ? RECEIPTS['propose_equipment_adaptation'].done : RECEIPTS['propose_equipment_adaptation'].failed
       rows = ok ? receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } }) : []
       if (ok && profile.id) {
-        await createPlanAdaptation({
+        const added = await createPlanAdaptation({
           profileId: profile.id,
           kind: 'equipment',
           equipmentOverride: payload.equipmentTier,
@@ -10338,7 +10338,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           pendingActionId: row.id,
           durationDays: payload.durationDays,
         })
-        onAdaptationsChanged?.()
+        onAdaptationsChanged?.(added)
       }
     } else if (row.kind === 'propose_session_shorten') {
       const payload = row.payload as unknown as SessionShortenPayload

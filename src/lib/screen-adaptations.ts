@@ -30,7 +30,7 @@ import { NIGGLE_EASE_OFF_DAYS, EQUIPMENT_SWITCH_DAYS, NOTHING_LOADS_THAT_AREA, N
 import { EQUIPMENT_OPTIONS } from './picker-options'
 import { substituteForInjury, substituteForEquipment, assessAdaptation, countSlots } from './plan-adaptations'
 import { executeInjuryAdaptation, executeLastingInjury, executeEquipmentAdaptation } from './pending-action-executor'
-import { createPlanAdaptation } from './plan-adaptations-store'
+import { createPlanAdaptation, type PlanAdaptationRow } from './plan-adaptations-store'
 import { loadPlanEditContext } from './plan-edit-context'
 import { planDaysInWindow } from './plan-guard'
 
@@ -41,6 +41,8 @@ export interface RowAdaptationResult {
   addInjuryCode?: string
   /** A refusal or an explanation, or null when it simply worked. */
   message: string | null
+  /** The temporary ease-off saved, when one was: the caller puts it on the list at once (B6). */
+  adaptation?: PlanAdaptationRow
 }
 
 /**
@@ -94,14 +96,15 @@ export async function applyInjuryFromRow(
       : await executeInjuryAdaptation(profile, mesocycle, {
           injuryCode: area, durationDays: NIGGLE_EASE_OFF_DAYS, weekNumbers, startDate: context.calendar.today, exclusions, mode,
         }, context)
+    let adaptation: PlanAdaptationRow | undefined
     if (!lasting) {
-      await createPlanAdaptation({
+      adaptation = await createPlanAdaptation({
         profileId: profile.id!, kind: 'injury', injuryCode: area,
         durationDays: NIGGLE_EASE_OFF_DAYS, affectedWeekNumbers: weekNumbers,
         record: result.record, reason: 'reported from the exercise row',
       })
     }
-    return { mesocycle: result.mesocycle, addInjuryCode: lasting ? area : undefined, message: null }
+    return { mesocycle: result.mesocycle, addInjuryCode: lasting ? area : undefined, message: null, adaptation }
   } catch {
     // SAY IT DID NOT WORK. A silent failure leaves somebody believing the app
     // is training around a sore shoulder when it is not.
@@ -152,12 +155,12 @@ export async function applyEquipmentFromRow(
     const result = await executeEquipmentAdaptation(profile, mesocycle, {
       equipmentTier: tier as never, durationDays: EQUIPMENT_SWITCH_DAYS, weekNumbers, startDate: context.calendar.today, exclusions,
     }, context)
-    await createPlanAdaptation({
+    const adaptation = await createPlanAdaptation({
       profileId: profile.id!, kind: 'equipment', equipmentOverride: tier,
       durationDays: EQUIPMENT_SWITCH_DAYS, affectedWeekNumbers: weekNumbers,
       record: result.record, reason: 'reported from the exercise row',
     })
-    return { mesocycle: result.mesocycle, message: null }
+    return { mesocycle: result.mesocycle, message: null, adaptation }
   } catch {
     return { message: "That didn't save — try again in a moment." }
   }
