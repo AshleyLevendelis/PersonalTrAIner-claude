@@ -1426,8 +1426,10 @@ export async function getLastSessionSets(
   exerciseId: string,
   beforeDate: string,
   /** throwOnFail: a failed or timed-out read THROWS instead of answering from the offline queue alone (a caller for
-   * whom "nothing read" and "nothing logged" must not look the same: related-lift-price, 30 Nov 2026). */
-  opts: { throwOnFail?: boolean } = {},
+   * whom "nothing read" and "nothing logged" must not look the same: related-lift-price, 30 Nov 2026).
+   * onFail: told when the read failed or timed out and the answer below is the offline queue alone (the lead's review of
+   * 158d55b, item 1: a ramp slot whose gap came from such an answer is not known). */
+  opts: { throwOnFail?: boolean; onFail?: () => void } = {},
 ): Promise<ExerciseSetLog[]> {
   let serverRows: ServerSetRow[] = []
   try {
@@ -1446,6 +1448,7 @@ export async function getLastSessionSets(
     const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('no answer in time')), LAST_SESSION_READ_MS) })
     const answered = await Promise.race([read, late]).finally(() => clearTimeout(timer))
     const data = lastSessionRowsOrThrow(answered, opts.throwOnFail)
+    if (answered.error) opts.onFail?.()
     // Malformed rows are filtered out BEFORE picking "the latest session" —
     // a session that's entirely malformed (e.g. an old chat-logged 0kg entry)
     // must be skipped in favor of the last session with real data, not
@@ -1458,6 +1461,7 @@ export async function getLastSessionSets(
       .filter(r => !isMalformedZeroWeight(r) && (r.drop_index ?? 0) === 0)
   } catch (e) {
     if (opts.throwOnFail) throw e
+    opts.onFail?.()
     // Offline — pending-only view below.
   }
 

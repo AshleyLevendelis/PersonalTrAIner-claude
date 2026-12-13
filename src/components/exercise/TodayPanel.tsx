@@ -24,7 +24,7 @@ import { carriedWeightFor } from '@/lib/set-row'
 import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode, shownLoadSource } from '@/lib/load-prescription'
 import { todaysCardWeights, liveRowExercise, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, nextSessionLines, type CardNote } from '@/lib/todays-card-weights'
 import { planCalibrationAnchors, type RampFinishFacts } from '@/lib/calibration-anchor'
-import { rampTodayOf, RAMP_NOT_KNOWN_TODAY, type RampToday } from '@/lib/ramp-today'
+import { rampTodayOf, RAMP_NOT_KNOWN_TODAY, keepCardAnswer, keptCardAnswerFor, type RampToday, type KeptCardAnswer } from '@/lib/ramp-today'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
 import { summaryRowsOf, resolveTodaysWorkout } from '@/lib/session-review'
 import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, formatRampSets, warmupAsDrawn, type ExerciseGroup } from '@/lib/session-derive'
@@ -1179,8 +1179,14 @@ export function TodayPanel({
   // day in peek and the week view (ramp-today.ts rampTodayOf).
   // AN ANSWER COUNTS ONLY FOR THE BREAK IT WAS WORKED OUT ON (the lead's third review, E): the render after the break
   // read lands never uses an answer from the old one, and a recompute keeps the last landed answer until the new one lands.
-  const [cardRamp, setCardRamp] = useState<{ layoff: LayoffStatus; eased: Record<string, boolean> } | null>(null)
-  const rampToday = useMemo(() => rampTodayOf(cardRamp && cardRamp.layoff === layoff ? cardRamp.eased : null, layoffKnown, profile, adaptationsKnown), [cardRamp, layoff, layoffKnown, profile, adaptationsKnown])
+  // THE ANSWER COUNTS ONLY FOR THE SESSION, DATE AND BREAK IT WAS WORKED OUT FOR (the lead's review of 158d55b, item 3;
+  // useTodaysCardRows keeps its weights the same way): another day's or another break's answer is not known.
+  // MATCHED ON THE SESSION'S KEY, NOT ITS OBJECT (13 Dec 2026, item 2): a week re-read or an in-place edit rebuilds the
+  // workout object for the same session, and the ramp must not stand down and come back mid-session (cardSessionKey).
+  const [cardRamp, setCardRamp] = useState<KeptCardAnswer<Record<string, boolean>> | null>(null)
+  const rampToday = useMemo(() => rampTodayOf(
+    keptCardAnswerFor(cardRamp, workout, today, layoff),
+    layoffKnown, profile, adaptationsKnown), [cardRamp, layoff, workout, today, layoffKnown, profile, adaptationsKnown])
   // THE BUILD-UP EACH ROW DRAWS (L3): what a grid reports (a typed set 1 re-works it), else the row as the card shows it
   // (a ramp stood down, a rung rounded away). The warm-up chip's minutes are counted from these.
   const [reportedBuildUp, setReportedBuildUp] = useState<Record<string, number>>({})
@@ -1223,17 +1229,19 @@ export function TodayPanel({
     // TODAY'S CARD WEIGHTS: one library function (todays-card-weights.ts), so the coach's card reads the same number
     // the row shows (Builder E's ask, 28 Nov 2026). Here only the state it fills.
     let cancelled = false
-    // THE LAST LANDED ANSWER STANDS UNTIL THE NEW ONE LANDS (E): a recompute mid-session (a set logged, a week re-read)
-    // no longer flips the card to stood down and back. When the break read itself changes, its effect above clears it.
+    // THE LAST LANDED ANSWER STANDS UNTIL THE NEW ONE LANDS (E): a recompute mid-session (a week re-read, an in-place
+    // edit, each of which rebuilds the workout object) does not flip the card to stood down and back, because the answer
+    // is kept by the session's KEY (its day and focus), the date and the break read (keptCardAnswerFor, 13 Dec 2026), never
+    // by the object. A recompute that fails clears it, so a stale answer never sits on the card (item 3).
     void todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff })
       .then(w => {
         if (cancelled) return
         setProgressedAddedLoads(w.added)
         setProgressedLoads(w.loads)
         setProgressionNotes(w.notes)
-        setCardRamp({ layoff, eased: w.rampEased })
+        setCardRamp(keepCardAnswer(workout, today, layoff, w.rampEased))
       })
-      .catch(() => {})
+      .catch(() => { if (!cancelled) setCardRamp(null) })
     return () => { cancelled = true }
   }, [profileId, liveWeek, workout, today, layoff, liveWeekPlan, mesocycle, planCreatedAt, currentMesoWeekObj])
 

@@ -8,7 +8,8 @@
 // (withRampStoodDown); the anchor and the offer keyed on the STORED mark, so a layoff-eased session could re-anchor (and
 // lower) a block, and a lift the card had stood down was never offered. Now all four ask this.
 // ---------------------------------------------------------------------------
-import type { Exercise, UserProfile } from './types'
+import type { Exercise, UserProfile, WorkoutDay } from './types'
+import type { LayoffStatus } from './layoff'
 import { getExerciseEntry } from './exercise-db'
 import { categorize, hasKnownWorkingWeight } from './load-prescription'
 import { knownWorkingWeightsFor } from './exercise-plan'
@@ -41,6 +42,32 @@ export const RAMP_NOT_KNOWN_TODAY: RampToday = { liftEased: () => null, profile:
  * landed, and whether the break read landed; the profile only once the ease-off read landed (`adaptationsKnown`). Any of
  * them not landed, or a slot the card did not answer for: NOT KNOWN, so the ramp stands down.
  */
+/**
+ * WHICH SESSION AN ANSWER WAS WORKED OUT FOR, AS A KEY (13 Dec 2026, the review of 068ba02..5036896, item 2). The card's
+ * kept answer had been matched on the workout OBJECT, and a week re-read or an in-place edit rebuilds that object for the
+ * same session, so the ramp stood down and came back mid-session. The session is its day and its focus: a moved or added
+ * session on the same date is another key (another session), a rebuilt copy of the same one is not.
+ */
+function cardSessionKey(workout: WorkoutDay | null | undefined): string | null {
+  return workout ? `${workout.day}|${workout.focus}` : null
+}
+
+/** A kept answer, and what it was worked out for: the session's key, the date and the break read it was asked with. */
+export interface KeptCardAnswer<T> { session: string | null; today: string; layoff: LayoffStatus; value: T }
+
+export function keepCardAnswer<T>(workout: WorkoutDay | null | undefined, today: string, layoff: LayoffStatus, value: T): KeptCardAnswer<T> {
+  return { session: cardSessionKey(workout), today, layoff, value }
+}
+
+/**
+ * The kept answer, while it is for THIS session, date and break; else null (not known). The break is matched on its read
+ * (the object a landed read wrote), so the render after a new break read never uses the old one's answer (the lead's
+ * third review, E); the session on its key, so a rebuilt copy of the same session keeps it (item 2).
+ */
+export function keptCardAnswerFor<T>(kept: KeptCardAnswer<T> | null, workout: WorkoutDay | null | undefined, today: string, layoff: LayoffStatus): T | null {
+  return kept && kept.layoff === layoff && kept.today === today && kept.session === cardSessionKey(workout) ? kept.value : null
+}
+
 export function rampTodayOf(
   rampEased: Record<string, boolean> | null | undefined,
   layoffKnown: boolean,

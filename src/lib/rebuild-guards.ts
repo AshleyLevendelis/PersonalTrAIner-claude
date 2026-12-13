@@ -52,3 +52,27 @@ export function makeLatestWins() {
     },
   }
 }
+
+/**
+ * THE EASE-OFF LIST'S READ ORDER (13 Dec 2026, the review of 5036896..198158a, item 1). The latest-wins order above,
+ * plus ONE rule: only a COMPLETE answer may make a read in flight stale. A full read starting (`begin`) or a whole known
+ * list written locally (a brand-new profile's empty list, a reset: `reset`) is complete. Ending ONE ease-off early is
+ * PARTIAL (it knows one row is gone, not what else is running), so `ended` never makes a read stale: the read still
+ * lands, and every answer that lands leaves out what was ended here (`landed`). Before: the end called `begin`, so a
+ * boot restore or a new ease-off's refresh still in flight was dropped and nothing read again; the list stayed empty or
+ * short for the visit (a running knee ease-off missing from the swap, add and rebuild lists) and was still marked read.
+ */
+export function makeEaseOffReads() {
+  const order = makeLatestWins()
+  const endedHere = new Set<string>()
+  return {
+    /** A full read starts: every earlier read is stale when it lands. */
+    begin: (): (() => boolean) => order.begin(),
+    /** A whole list written locally (a new person, a reset): earlier reads are stale, and nothing ended carries over. */
+    reset: (): (() => boolean) => { endedHere.clear(); return order.begin() },
+    /** One ease-off ended on this phone: a partial write, so no read is made stale; answers that land leave it out. */
+    ended(id: string): void { endedHere.add(id) },
+    /** What a landing read applies: its rows, less any ended on this phone. */
+    landed<T extends { id?: string | null }>(rows: readonly T[]): T[] { return rows.filter(r => !r.id || !endedHere.has(r.id)) },
+  }
+}

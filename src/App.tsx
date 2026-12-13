@@ -1,5 +1,5 @@
 import { shortDateOf } from '@/lib/day-labels'
-import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeLatestWins } from '@/lib/rebuild-guards'
+import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins } from '@/lib/rebuild-guards'
 import { startupStep } from '@/lib/startup-step'
 import { likeClash } from '@/lib/named-food-clash'
 import { TOUR_OPENS, useTourStage, replayAppTour } from '@/lib/tour-stage'
@@ -836,14 +836,28 @@ function App() {
   // so "no ease-off" and "not known" looked the same to the calibration ramp. Only the ramp's readers ask this; every
   // other reader of poolProfile behaves as before.
   const [adaptationsKnown, setAdaptationsKnown] = useState(false)
+  // WHOSE PROFILE IS ON SCREEN NOW (the lead's review of 158d55b, item 4): an ease-off read that lands after a reset, or
+  // after another person's profile took over, is that person's answer, never this one's. Set on every render.
+  const shownProfileId = useRef<string | null>(null)
+  shownProfileId.current = storedProfile?.id ?? null
+  // WHICH EASE-OFF ANSWER IS NEWEST (13 Dec 2026, the review of 068ba02..5036896, item 4), the rebuilds' own latest-wins
+  // order: every read begins a request as it STARTS and every local write begins one too; a read lands only while nothing
+  // newer has begun, so a slow boot restore can never overwrite an ease-off started meanwhile (and mark it known). The
+  // profile guard above answers "whose"; this answers "which of his". ONLY A COMPLETE ANSWER makes a read stale (13 Dec
+  // 2026, the review of 5036896..198158a, item 1): ending one ease-off is partial, so it never drops a read in flight;
+  // every read that lands leaves out what was ended here (rebuild-guards.ts makeEaseOffReads).
+  const adaptationsOrder = useRef(makeEaseOffReads()).current
   const [endingAdaptationId, setEndingAdaptationId] = useState<string | null>(null)
   const refreshAdaptations = () => {
     if (!profile?.id) return
-    getActiveAdaptationsChecked(profile.id).then(r => {
+    const forId = profile.id
+    const stillNewest = adaptationsOrder.begin()
+    getActiveAdaptationsChecked(forId).then(r => {
+      if (shownProfileId.current !== forId || !stillNewest()) return
       if (r.failed) { setAdaptationsKnown(false); return }
-      setActiveAdaptations(r.rows)
+      setActiveAdaptations(adaptationsOrder.landed(r.rows))
       setAdaptationsKnown(true)
-    }).catch(err => { console.error(err); setAdaptationsKnown(false) })
+    }).catch(err => { console.error(err); if (shownProfileId.current === forId && stillNewest()) setAdaptationsKnown(false) })
   }
   /**
    * THE PROFILE A POOL OF EXERCISES IS BUILT FROM: the saved one, plus what is
@@ -1633,6 +1647,9 @@ function App() {
     const editContextReady = restoredProfile.id && restoredMesocycle.length > 0
       ? loadPlanEditContext(restoredProfile, restoredMesocycle, fullMesocycle?.createdAt ?? restoredProfile.created_at ?? undefined)
       : null
+    // The ease-off read above begins its request as it starts (item 4, 13 Dec 2026); with no read, no request, so a
+    // refresh in flight is not superseded by nothing.
+    const restoreNewest = editContextReady ? adaptationsOrder.begin() : () => false
     const adaptationSweep = editContextReady
       ? editContextReady.then(async context => {
           try {
@@ -1640,20 +1657,27 @@ function App() {
               mesocycle: restoredMesocycle, isProtected: context.isProtected, profile: restoredProfile, exclusions: restoredExclusions, planCreatedAt: fullMesocycle?.createdAt ?? restoredProfile.created_at ?? undefined,
               readFailed: context.readFailed, adaptations: context.adaptations,
             })
+            // ONLY ONTO THE PROFILE IT WAS SWEPT FOR (item 4, 13 Dec 2026): a reset or another sign-in since the restore
+            // began must not take this plan's weeks or messages.
+            const stillShown = shownProfileId.current === restoredProfile.id
             if (result.mesocycle) {
               sweptMesocycle = result.mesocycle
-              setMesocycle(prev => {
+              if (stillShown) setMesocycle(prev => {
                 const byWeek = new Map(prev.map(w => [w.week_number, w]))
                 for (const w of result.mesocycle!) byWeek.set(w.week_number, w)
                 return [...byWeek.values()].sort((a, b) => a.week_number - b.week_number)
               })
             }
-            if (result.messages.length > 0) setAdaptationMessages(prev => [...prev, ...result.messages.map(text => ({ text }))])
+            if (stillShown && result.messages.length > 0) setAdaptationMessages(prev => [...prev, ...result.messages.map(text => ({ text }))])
           } catch (err) {
             console.error(err)
           }
-          setActiveAdaptations(context.adaptations)
-          setAdaptationsKnown(context.adaptationsRead)
+          // Only for the profile it was read for (item 4): a reset or another sign-in since then keeps its own answer. And
+          // only while it is the NEWEST answer (13 Dec 2026): an ease-off read or write started during a slow restore stands.
+          if (shownProfileId.current === restoredProfile.id && restoreNewest()) {
+            setActiveAdaptations(adaptationsOrder.landed(context.adaptations))
+            setAdaptationsKnown(context.adaptationsRead)
+          }
           return context
         })
       : null
@@ -2272,6 +2296,7 @@ function App() {
       setProfile(enrichedProfile)
       // A BRAND-NEW PROFILE HAS A KNOWN, EMPTY EASE-OFF LIST (the lead's third review of bc08e61, A): nothing can be running
       // on an account made a second ago, so its first session's calibration ramp holds and its evidence counts.
+      adaptationsOrder.reset()
       setActiveAdaptations([])
       setAdaptationsKnown(true)
       setMacros(calculatedMacros)
@@ -3125,7 +3150,10 @@ function App() {
         return "That didn't end just now — try again in a moment."
       }
       setMesocycle(result.mesocycle)
-      setActiveAdaptations(prev => prev.filter(a => a.id !== adaptationId))
+      // PARTIAL, so it never makes a read in flight stale (13 Dec 2026, item 1): a boot restore or another ease-off's
+      // refresh still lands, less this one.
+      adaptationsOrder.ended(adaptationId)
+      setActiveAdaptations(prev => adaptationsOrder.landed(prev))
       setLogsVersion(v => v + 1)
       return null
     } catch (err) {
@@ -3547,6 +3575,7 @@ function App() {
       setMealTopUpNote(null)
       setActiveAdaptationsForReset([])
       // A NEW PERSON NEVER INHERITS THE LAST ONE'S EASE-OFFS OR THEIR "READ" FLAG (the lead's third review, A).
+      adaptationsOrder.reset()
       setActiveAdaptations([])
       setAdaptationsKnown(false)
       setPlanInvalidation(null)

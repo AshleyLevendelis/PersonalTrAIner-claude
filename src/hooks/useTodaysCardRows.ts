@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { todaysCardWeights, liveRowExercise, type CardWeights } from '@/lib/todays-card-weights'
-import { rampTodayOf } from '@/lib/ramp-today'
+import { rampTodayOf, keepCardAnswer, keptCardAnswerFor, type KeptCardAnswer } from '@/lib/ramp-today'
 import { layoffStatus, NO_LAYOFF, type LayoffStatus } from '@/lib/layoff'
 import { getLastWorkingSessionDate } from '@/lib/set-log-store'
 import type { MesocycleWeek, UserProfile, WorkoutDay } from '@/lib/types'
@@ -31,8 +31,10 @@ export function useTodaysCardRows(args: {
   const [layoffKnown, setLayoffKnown] = useState(false)
   // The card's weights FOR a day (the lead's third review, E): kept through a recompute of the same day, never carried to
   // another day or another break (the ramp answer in it was worked out on the break it was asked with).
-  const [held, setHeld] = useState<{ workout: WorkoutDay; today: string; layoff: LayoffStatus; w: CardWeights } | null>(null)
-  const weights = held && held.workout === workout && held.today === today && held.layoff === layoff ? held.w : null
+  // Kept by the session's KEY, not its object (13 Dec 2026, item 2), as today's card keeps its ramp answer: a re-read week
+  // rebuilds the object for the same session.
+  const [held, setHeld] = useState<KeptCardAnswer<CardWeights> | null>(null)
+  const weights = keptCardAnswerFor(held, workout, today, layoff)
   useEffect(() => {
     setLayoffKnown(false)
     if (!profileId) { setLayoff(NO_LAYOFF); return }
@@ -47,8 +49,10 @@ export function useTodaysCardRows(args: {
     let cancelled = false
     const currentWeek = mesocycle?.find(w => w.week_number === liveWeek)
     void todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, layoff })
-      .then(w => { if (!cancelled) setHeld({ workout, today, layoff, w }) })
-      .catch(() => {})
+      .then(w => { if (!cancelled) setHeld(keepCardAnswer(workout, today, layoff, w)) })
+      // A recompute that fails CLEARS the kept answer (13 Dec 2026, item 3), as today's card does: the program shows the
+      // plan's own row (a ramp not known stands down) rather than a stale answer the card no longer holds.
+      .catch(() => { if (!cancelled) setHeld(null) })
     return () => { cancelled = true }
   }, [profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, profile, layoff, refreshToken])
   return useMemo(() => {

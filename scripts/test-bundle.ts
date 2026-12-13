@@ -282,8 +282,9 @@ console.log('\n1. The libraries are cached separately from the app')
   // MEASURED 567, so 571.
   // RAISED 12 Dec 2026 by B5c (the lead's R1-R5: the one late-pregnancy hold module): MEASURED 570, so 574.
   // RAISED 12 Dec 2026 by B5g (the calibration ramp: calibration-ramp.ts, the later-block pricing, the card's stand-down): MEASURED 575, so 579.
-  headroom('a deploy re-downloads', appGzip, 579, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 579`, appGzip < 579, appGzip)
+  // RAISED 13 Dec 2026 by B5i (3) (the lead's review of 158d55b: reads that report failure, the settle's other roads): MEASURED 579, so 583.
+  headroom('a deploy re-downloads', appGzip, 583, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 583`, appGzip < 583, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -645,7 +646,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 12 Dec 2026 by B5g (the calibration ramp: calibration-ramp.ts, the later-block pricing, the card's stand-down): MEASURED 1929, so 1932.
   // RAISED 12 Dec 2026 by B5h (the lead's review of the ramp: ramp-today.ts, one evidence reader, the L1 guard, the
   // surfaces that draw a stood-down ramp): MEASURED 1936, so 1939.
-  const APP_CHUNK_BUDGET_KB = 1939
+  // RAISED 13 Dec 2026 by B5i (3) (the same): MEASURED 1940, so 1944.
+  const APP_CHUNK_BUDGET_KB = 1944
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')

@@ -203,8 +203,11 @@ async function blockRampHolds(profileId: string, profile: UserProfile, now: Date
     const own = await getLastSessionSets(profileId, ex.id ?? getExerciseId(ex.name), today, { throwOnFail: true })
       .then(r => ({ d: r[0]?.date ?? null }), () => null)
     if (own == null) { eased.set(ex.name, null); return }
-    const slot = await mainSlotLastDate((id, before) => getLastSessionSets(profileId, id, before), ex.name, own.d, today)
-    eased.set(ex.name, easesWeights(liftLayoff(whole, slot, today)))
+    // The close variations through the same throwing read (the lead's review of 158d55b, item 1): a failure is not known.
+    const slot = await mainSlotLastDate((id, before) => getLastSessionSets(profileId, id, before, { throwOnFail: true }), ex.name, own.d, today, { checked: true })
+      .then(d => ({ d }), () => null)
+    if (slot == null) { eased.set(ex.name, null); return }
+    eased.set(ex.name, easesWeights(liftLayoff(whole, slot.d, today)))
   }))
   return ex => rampHoldsToday(ex, { isDeload: false, liftEased: name => eased.get(name) ?? null, profile: pool })
 }
