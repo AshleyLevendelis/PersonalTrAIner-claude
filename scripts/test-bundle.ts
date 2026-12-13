@@ -649,7 +649,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 13 Dec 2026 by B5i (3) (the same): MEASURED 1940, so 1944.
   // RAISED 13 Dec 2026 by B6 third review (stand-in role, truthful half-save words): MEASURED 1945, so 1945.
   // RAISED 13 Dec 2026 by B6 fifth review (half-saved words by read-back): MEASURED 1946, so 1946.
-  const APP_CHUNK_BUDGET_KB = 1946
+  // RAISED 13 Dec 2026 by W8 (watch live sync: phone start, plan pushes, end-path time limits): MEASURED 1947, so 1947.
+  const APP_CHUNK_BUDGET_KB = 1947
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1119,7 +1120,8 @@ console.log('\n3. Nothing has crept back up')
   // 4217, this change 4219, so 4222.
   // RAISED 13 Dec 2026 by B6's fourth review (one ease-off definition, refused-vs-stuck words): base ea18a8a MEASURED 4222
   // in a separate worktree (at the line), this change 4222 and over it by bytes, so 4224.
-  const TOTAL_BUDGET_KB = 4224
+  // RAISED 13 Dec 2026 by W8 (watch live sync), measured 4225 on the merged tree, so 4225.
+  const TOTAL_BUDGET_KB = 4225
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
