@@ -32,6 +32,8 @@ const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'
 const read = (p: string) => readFileSync(p, 'utf8')
 const W = 'android/wear/src/main/java/uk/co/personaltrainerapp/wear/'
 
+const resumeOf = (a: string) => a.slice(a.indexOf('protected void onResume()'), a.indexOf('protected void onNewIntent('))
+
 async function main() {
   // ------------------------------------------------------------------------------------- the watch's rules, run
   const PKG = 'uk/co/personaltrainerapp/wear'
@@ -151,6 +153,22 @@ public final class LiveCheck {
   const idle = JSON.parse(session.watchTodayPayload({ ...base, started: null }) ?? '{}')
   check('2h. today\'s note carries the start the watch follows; none when idle; none once finished', withStart.started === now && !('started' in idle) && !('started' in finished) && finished.finished === true, { withStart, idle, finished })
 
+  // RE-REVIEW ITEM 2: End on the watch, then Continue there. The newer start is a resume: the End no longer stands.
+  const end = { date: '2026-12-13', endedAt: now }
+  check('2i. a watch start at or after its own End (same day) supersedes it; an earlier start, another day or nothing does not',
+    session.watchFinishSuperseded(end, { date: '2026-12-13', startedAt: now + 5_000 }) && session.watchFinishSuperseded(end, { date: '2026-12-13', startedAt: now })
+    && !session.watchFinishSuperseded(end, { date: '2026-12-13', startedAt: now - 1 }) && !session.watchFinishSuperseded(end, { date: '2026-12-14', startedAt: now + 5_000 })
+    && !session.watchFinishSuperseded(null, { date: '2026-12-13', startedAt: now + 5_000 }) && !session.watchFinishSuperseded(end, null))
+  {
+    const bridgeS = strip(read('src/lib/watch-bridge.ts'))
+    const liftStart = bridgeS.slice(bridgeS.indexOf("e.type === 'lift-start'"), bridgeS.indexOf("e.type === 'rest'"))
+    const liftEnd = bridgeS.slice(bridgeS.indexOf("e.type === 'lift-end'"), bridgeS.indexOf("e.type === 'route'"))
+    check('2j. the phone applies it: a lift-start that supersedes the pending End clears it (so "finished" stops going to the watch); both times on the phone\'s clock',
+      /const start = \{ date: e\.date, startedAt: phoneTimeOf\(e, num\(e\.startedAt\)!\) \}/.test(liftStart)
+      && /if \(watchFinishSuperseded\(pendingWatchFinish\(\), start\)\) noteWatchFinish\(null\)/.test(liftStart)
+      && /endedAt: num\(e\.endedAt\) != null \? phoneTimeOf\(e, num\(e\.endedAt\)!\) : Date\.now\(\)/.test(liftEnd))
+  }
+
   const limit = await import('../src/lib/time-limit')
   const never = new Promise<string>(() => {})
   const t0 = Date.now()
@@ -195,7 +213,19 @@ public final class LiveCheck {
   check('W5. the screen follows it by the one rule (running OR unsaved, its busy screens), only when AUTO; joining marks it followed and starts as of the phone\'s start, never without heart permission',
     /if \(phoneStartFollow\(WatchSync\.busyScreen\(screen\.name\(\), true\)\) != WatchSync\.FOLLOW_AUTO\) return false;\s*return joinPhoneStart\(\);/.test(follow)
     && /WatchSync\.phoneStartFollow\(TodayStore\.phoneStarted\(json\),[\s\S]{0,200}l\.running \|\| l\.unsaved, screenBusy,/.test(follow)
-    && /!hasHeartPermission\(\)\) return false;/.test(follow) && /TodayStore\.followedStart\(this, started\);\s*WorkoutService\.startFromPhone\(this, s\.title, PhoneLink\.toWatch\(this, started\)\);\s*showLift\(\);/.test(follow))
+    && /!hasHeartPermission\(\)\) return false;/.test(follow) && /TodayStore\.followedStart\(this, started\);\s*if \(!WorkoutService\.startFromPhone\(this, s\.title, PhoneLink\.toWatch\(this, started\)\)\) \{[\s\S]{0,200}\}\s*showLift\(\);/.test(follow))
+  // RE-REVIEW ITEM 1: a stopped screen is still `open`, and a foreground start from it crashed the app. Joining needs the
+  // screen ON SCREEN (set in onResume, cleared in onPause); a refused start is caught, un-followed, and asked about.
+  const pauseW13 = act.slice(act.indexOf('protected void onPause()'), act.indexOf('private final OnBackPressedCallback back'))
+  const startFP = svc.slice(svc.indexOf('static boolean startFromPhone('), svc.indexOf('static void startPlanned('))
+  check('W13. a phone start is joined only while the watch screen is ON SCREEN: set on resume, cleared on pause, checked before any start (re-review item 1)',
+    /super\.onResume\(\);\s*WorkoutService\.appVisible = true;\s*visible = true;/.test(resumeOf(act)) && /super\.onPause\(\);\s*WorkoutService\.appVisible = false;\s*visible = false;/.test(pauseW13)
+    && /if \(!visible \|\| started <= 0 \|\|/.test(follow) && follow.indexOf('!visible') < follow.indexOf('WorkoutService.startFromPhone('))
+  check('W13b. Android refusing the start never crashes: caught (background and permission), false back, the start un-followed and the home shown with "Follow it here"',
+    /try \{\s*ContextCompat\.startForegroundService\(c, i\);\s*\} catch \(IllegalStateException \| SecurityException e\) \{[\s\S]{0,120}return false;\s*\}/.test(startFP)
+    && startFP.indexOf('return false;') < startFP.indexOf('LIVE.lastActionAt')
+    && /if \(!WorkoutService\.startFromPhone\([^)]*\)\)\) \{\s*TodayStore\.followedStart\(this, before\);\s*showHome\(\);\s*return true;\s*\}/.test(follow))
+  check('the gate can fail: W13 rejects a join with no on-screen check', !/if \(!visible \|\| started <= 0 \|\|/.test('if (started <= 0 || s == null) return false;'))
   const resumeW6 = act.slice(act.indexOf('protected void onResume()'), act.indexOf('protected void onNewIntent('))
   check('W6. on every resume (before the running check) the start is followed AND its lift screen stays (review item 4: never the home or timer over it); also whenever a today arrives with the app open',
     /boolean followed = followPhoneStart\(\);\s*WorkoutService\.Live l = WorkoutService\.LIVE;\s*if \(followed\) \{[^{}]*\} else if \(l\.running\) \{/.test(resumeW6) && /if \(a\.followPhoneStart\(\)\) \{/.test(act))

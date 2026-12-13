@@ -61,6 +61,12 @@ import java.util.Locale;
  */
 public class MainActivity extends ComponentActivity {
     private static WeakReference<MainActivity> open = new WeakReference<>(null);
+    /**
+     * ON SCREEN NOW: true from onResume to onPause. `open` outlives onPause (a stopped screen is still redrawn), so a
+     * workout is only ever started from here while this is true (the lead's re-review of W8, item 1: a foreground start
+     * from a stopped screen is refused by Android and crashed the app; the listener's notification wakes it instead).
+     */
+    private boolean visible;
 
     /** Today's session changed on the phone: redraw the home or lift screen if it is showing. */
     static void refreshIfOpen() {
@@ -148,6 +154,7 @@ public class MainActivity extends ComponentActivity {
     protected void onResume() {
         super.onResume();
         WorkoutService.appVisible = true;
+        visible = true;
         // THE CLOCKS (10 Dec 2026, WatchSync rule 1): measured again when the last measurement is getting old.
         PhoneLink.pingIfDue(this);
         open = new WeakReference<>(this);
@@ -198,6 +205,7 @@ public class MainActivity extends ComponentActivity {
     protected void onPause() {
         super.onPause();
         WorkoutService.appVisible = false;
+        visible = false;
         WorkoutService.setOnChange(null);
         // OFF SCREEN: nothing of ours keeps it on or redraws it (his "make sure it doesn't drain the battery", 4 Dec 2026).
         // onResume draws the screen again, which restarts its own ticker.
@@ -489,9 +497,15 @@ public class MainActivity extends ComponentActivity {
     private boolean joinPhoneStart() {
         long started = TodayStore.phoneStarted(TodayStore.rawToday(this));
         TodayStore.Session s = TodayStore.read(this);
-        if (started <= 0 || s == null || s.exercises.isEmpty() || !hasHeartPermission()) return false;
+        if (!visible || started <= 0 || s == null || s.exercises.isEmpty() || !hasHeartPermission()) return false;
+        long before = TodayStore.followedStart(this);
         TodayStore.followedStart(this, started);
-        WorkoutService.startFromPhone(this, s.title, PhoneLink.toWatch(this, started));
+        if (!WorkoutService.startFromPhone(this, s.title, PhoneLink.toWatch(this, started))) {
+            // REFUSED BY ANDROID: not followed, so the home says "Running on your phone" with "Follow it here".
+            TodayStore.followedStart(this, before);
+            showHome();
+            return true;
+        }
         showLift();
         return true;
     }

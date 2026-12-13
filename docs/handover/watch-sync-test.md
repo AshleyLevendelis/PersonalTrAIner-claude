@@ -86,6 +86,14 @@ the watch app once on your wrist first, then leave it; open the phone app.
    h. On the watch, start a walk, **End** it but don't Save, then start the session on the phone.
    *You should see:* the watch stays on the walk's Save screen; Save logs the walk (never a weights session).
 
+   i. Open the watch app, then press the side button so the watch face shows (app in the background). Start the session
+      on the phone.
+   *You should see:* the watch app does not crash; a "Started on your phone · tap to follow it here" alert appears, and
+   tapping it opens the session with its workout running.
+   j. Start today's session on the watch, **End** it there, then tap **Continue** on the watch and log another set on the
+   phone.
+   *You should see:* the watch's workout keeps running (it does not end by itself after the phone's set).
+
 **3. Getting back to the watch app.**
    a. Start a round timer on the phone, open it on the watch, then press the watch's side button to leave the app.
       Open the app again from the app list.

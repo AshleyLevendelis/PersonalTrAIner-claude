@@ -2,6 +2,21 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER W8 (3), 13 DEC 2026: THE NARROW RE-REVIEW OF W8, TWO ITEMS, BOTH RE-MEASURED TRUE AND FIXED.** Branch
+  `claude/w8-watch-live-sync`. **1 (HIGH)** the watch screen stays `open` after onPause, so a phone start arriving with
+  the app in the background reached `joinPhoneStart` and called `startForegroundService` from the background: Android
+  refuses that (ForegroundServiceStartNotAllowedException, or SecurityException for the health type), uncaught, so the
+  watch app crashed, and the wake was already spent. Now the screen joins only while ON SCREEN (`visible`, set in
+  onResume, cleared in onPause); in the background the listener's existing "tap to follow it here" alert is the road;
+  and `startFromPhone` catches a refused start, returns false, and the screen un-follows it and shows the home's
+  "Running on your phone · Follow it here". **2 (MED)** after End on the watch the phone kept telling the watch
+  "finished" until its own Finish; Continue on the watch started a fresh workout and the next phone set ended it again,
+  every time. A watch lift-start at or after the pending End (same day, both on the phone's clock: the End's time is
+  now read across with the measured difference too, and its start) supersedes it (`watchFinishSuperseded`): the End is dropped, so
+  "finished" stops and the phone's Finish never runs for it. Gates: `test:watch-live-sync` +5 (W13, W13b, 2i, 2j, a
+  detector proof; W5 re-anchored), 8 mutations, 8 caught (same 49 checks ran each time); tsc; offline watch compile with
+  `-XDshould-stop.ifError=FLOW`: the only new line is the missing `android.util` library, no flow error. Device test
+  steps 2i and 2j added. NOT proven on a real watch. Needs a phone and watch rebuild.
 - [x] **BUILDER W8 (2), 13 DEC 2026: THE REVIEW OF W8, EIGHT ITEMS, ALL RE-MEASURED TRUE AND FIXED.** Branch
   `claude/w8-watch-live-sync`. **1 (HIGH)** following the phone's start checked only "running": an ended, unsaved walk
   was wiped by the new workout and Save then sent a cardio end built from the lift; busy screens were ignored. Now ONE

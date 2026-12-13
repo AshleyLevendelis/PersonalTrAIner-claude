@@ -22,7 +22,7 @@ import { noteWatchSeen } from '@/lib/watch-seen'
 import type { BodyForEstimate } from './activity-figures'
 import type { EffortKey } from './cardio-effort'
 import { isPhoneApp } from './steps-store'
-import { queueWatchSet, noteWatchFinish } from './watch-session'
+import { queueWatchSet, noteWatchFinish, pendingWatchFinish, watchFinishSuperseded } from './watch-session'
 import { tracksSteps } from './cardio-kinds'
 import { sameWorkout, watchKcal, watchMetres, watchSteps } from './watch-cardio-live'
 import { getTimerPrefs, getTimerRecord, TIMER_CHANGED, WATCH_TIMER_COMMAND, WATCH_TIMER_SAID } from './timer-store'
@@ -220,7 +220,11 @@ export async function applyWatchEvents(events: readonly unknown[], ctx: WatchCon
       } else if (e.type === 'lift-start' && typeof e.date === 'string' && num(e.startedAt) != null) {
         // A WEIGHTS WORKOUT STARTED ON THE WATCH (his report 10 Dec 2026: "starting a workout on the watch doesn't start
         // it on the phone"): kept until the Exercise list can start today's session, as of the watch's moment.
-        noteWatchStart({ date: e.date, startedAt: phoneTimeOf(e, num(e.startedAt)!) })
+        const start = { date: e.date, startedAt: phoneTimeOf(e, num(e.startedAt)!) }
+        noteWatchStart(start)
+        // ...AND A START AFTER THE WATCH'S OWN END IS A RESUME (the lead's re-review of W8, item 2): that End no longer
+        // stands, so the phone stops telling the watch "finished" and never ends the resumed workout.
+        if (watchFinishSuperseded(pendingWatchFinish(), start)) noteWatchFinish(null)
         out.started++
       } else if (e.type === 'rest' && typeof e.name === 'string' && num(e.endsAt) != null) {
         // THE WATCH MOVED ITS REST (a nudge or a skip): where it now ends, on this phone's clock. Kept for the set that
@@ -233,7 +237,7 @@ export async function applyWatchEvents(events: readonly unknown[], ctx: WatchCon
         if (num(e.kcal) != null && num(e.kcal)! > 0) await (await import('./session-calories')).saveSessionCalories(ctx.profileId, e.date, e.kcal)
         // ...AND THE END ITSELF (his live session 4 Dec 2026): the phone's session for that day is finished by its own
         // Finish once the watch's sets are saved (ActiveSessionProvider), never left open while the watch reads done.
-        noteWatchFinish({ date: e.date, endedAt: num(e.endedAt) ?? Date.now(), ...(num(e.startedAt) != null ? { startedAt: num(e.startedAt)! } : {}) })
+        noteWatchFinish({ date: e.date, endedAt: num(e.endedAt) != null ? phoneTimeOf(e, num(e.endedAt)!) : Date.now(), ...(num(e.startedAt) != null ? { startedAt: phoneTimeOf(e, num(e.startedAt)!) } : {}) })
         out.logged++
       } else if (e.type === 'route') {
         // THE ROUTE OF A WALK, JOG OR RUN (his ruling 28 Nov 2026, "Save the route"): kept with the workout, his alone.

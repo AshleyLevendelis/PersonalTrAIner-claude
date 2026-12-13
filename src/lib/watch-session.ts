@@ -272,6 +272,14 @@ export function watchFinishStep(f: WatchFinish | null, today: string, status: 'i
   return status === 'running' ? 'finish' : 'drop'
 }
 
+/**
+ * A WATCH WORKOUT STARTED AGAIN AFTER ITS END (the lead's re-review of W8, item 2: End on the watch, then Continue): the
+ * newer start is a resume, so the End it follows no longer stands and must never end the resumed workout. Keyed by
+ * time, both on this phone's clock: a start at or after the End's moment, the same day, supersedes it.
+ */
+export function watchFinishSuperseded(f: WatchFinish | null, start: { date: string; startedAt: number } | null): boolean {
+  return !!f && !!start && f.date === start.date && start.startedAt >= f.endedAt
+}
 
 export function subscribeWatchSets(l: () => void): () => void {
   listeners.add(l)

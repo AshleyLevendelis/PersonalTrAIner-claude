@@ -210,12 +210,21 @@ public class WorkoutService extends Service {
      * read onto this watch's clock (`watchStartedAt`), so the two session clocks show the same time. Its start is never
      * sent back to the phone (it came from there).
      */
-    static void startFromPhone(Context c, String title, long watchStartedAt) {
-        LIVE.lastActionAt = SystemClock.elapsedRealtime();
-        LIVE.pMinutes = 0; LIVE.pRounds = 0; LIVE.display = "";
+    static boolean startFromPhone(Context c, String title, long watchStartedAt) {
         Intent i = new Intent(c, WorkoutService.class).setAction(ACTION_START).putExtra(EXTRA_KIND, "lift").putExtra(EXTRA_ACTIVITY, title)
                 .putExtra(EXTRA_STARTED_AT, watchStartedAt).putExtra(EXTRA_FROM_PHONE, true);
-        ContextCompat.startForegroundService(c, i);
+        // NEVER A CRASH (the lead's re-review of W8, item 1): Android refuses a foreground start from the background
+        // (ForegroundServiceStartNotAllowedException, an IllegalStateException) or for want of the health type's
+        // permission (SecurityException). Refused, nothing is changed and the caller offers "Follow it here" instead.
+        try {
+            ContextCompat.startForegroundService(c, i);
+        } catch (IllegalStateException | SecurityException e) {
+            android.util.Log.w("PtWorkout", "phone start refused", e);
+            return false;
+        }
+        LIVE.lastActionAt = SystemClock.elapsedRealtime();
+        LIVE.pMinutes = 0; LIVE.pRounds = 0; LIVE.display = "";
+        return true;
     }
 
     /** The day's planned cardio: logged under its plan name, with its rounds or minutes run and buzzed here. */

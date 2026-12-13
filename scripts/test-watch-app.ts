@@ -1141,7 +1141,7 @@ async function main() {
     check('13d. the watch always tells the phone a weights workout ended, calories or none, dated the day it STARTED (an End after midnight)',
       /if \(l\.running\) \{\s*try \{\s*JSONObject e = new JSONObject\(\);\s*e\.put\("type", "lift-end"\);\s*e\.put\("date", l\.startedAt > 0 \? LiftFlow\.workoutDate\(l\.startedAt, java\.util\.TimeZone\.getDefault\(\)\) : TodayStore\.today\(\)\);\s*if \(l\.kcal > 0\) e\.put\("kcal"/.test(m13))
     const br = strip(read('src/lib/watch-bridge.ts'))
-    check('13e. the phone keeps the end, with the watch\'s start, until it can finish (never only the calories)', /e\.type === 'lift-end'[\s\S]{0,500}noteWatchFinish\(\{ date: e\.date, endedAt: num\(e\.endedAt\) \?\? Date\.now\(\), \.\.\.\(num\(e\.startedAt\) != null \? \{ startedAt: num\(e\.startedAt\)! \} : \{\}\) \}\)/.test(br))
+    check('13e. the phone keeps the end, with the watch\'s start, until it can finish (never only the calories)', /e\.type === 'lift-end'[\s\S]{0,500}noteWatchFinish\(\{ date: e\.date, endedAt: num\(e\.endedAt\) != null \? phoneTimeOf\(e, num\(e\.endedAt\)!\) : Date\.now\(\), \.\.\.\(num\(e\.startedAt\) != null \? \{ startedAt: phoneTimeOf\(e, num\(e\.startedAt\)!\) \} : \{\}\) \}\)/.test(br))
     const tp13 = strip(read('src/components/exercise/TodayPanel.tsx'))
     const hook13 = strip(read('src/hooks/useActiveSession.tsx'))
     check('13f. ONE Finish (the lead\'s review S4): the Exercise tab\'s own requestFinish runs the watch\'s End, from the STORED record\'s status (S1), and the provider runs no second one',
