@@ -146,7 +146,7 @@ check('6t2. a tick (at its day\'s top, no answer) prices at most its own weight 
 check('6t3. ...and toward MORE reps than it logged, nothing', tickHigh == null, tickHigh)
 check('6t4. ...while the same set with his answer is typed evidence, read as before', !!answeredP && answeredP.kg === typedP?.kg, { answeredP, typedP })
 const store = readFileSync(new URL('../src/lib/set-log-store.ts', import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '')
-check('6h3. the shared reader can be told to throw on a failed read, and nothing else changes for its other callers', /opts: \{ throwOnFail\?: boolean \} = \{\}/.test(store) && /if \(opts\.throwOnFail\) throw e/.test(store))
+check('6h3. the shared reader can be told to throw on a failed read, and nothing else changes for its other callers', /opts: \{ throwOnFail\?: boolean(; onFail\?: \(\) => void)? \} = \{\}/.test(store) && /if \(opts\.throwOnFail\) throw e/.test(store))
 // THE BUDGET (30 Nov 2026): a related lift's read that never answers must not hold the card, or a coach offer, back.
 const { RELATED_PRICE_BUDGET_MS } = await import('../src/lib/todays-card-weights')
 const hanging = { recommendation: async () => null, lastSessionSets: (_p: string, id: string) => id === 'barbell-bench-press' ? Promise.resolve([]) : new Promise<never>(() => {}) }
