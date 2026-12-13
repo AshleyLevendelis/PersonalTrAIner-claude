@@ -309,3 +309,12 @@ testing-week ramp down when the read returned the same object; the driver caught
 Level: `probeNextKg` and the stood-down ladder read `knownTrainingLevel`. `test:calibration-ramp` §8, 13 mutations caught,
 3 more on the E rework. Gates: 276 of 278 derived (meal-quality environmental; bundle budgets raised to measured + 4 kB),
 test:quality 11.76 with 0 under the floor, all 127 drivers pass. Left: items 8-10 (BACKLOG), the coach exam.
+
+## B5i (3): THE LEAD'S REVIEW OF 158d55b, ITEMS 1-5 (branch claude/b5-d2)
+
+1 the card notes every failed history read (`onFail` on `getLastSessionSets`, `onReadFail` on the recommendation) and a
+ramp slot with one is not known; an unrecommended logged lift's gap is read from history with throwing reads
+(`mainSlotLastDate { checked }`, the offer too). 2 the repricing settle never lowers or relabels another road's row.
+3 TodayPanel's kept answer is matched on session, date and break; a failed recompute clears it. 4 ease-off reads apply
+only to the profile they were read for. 5 'matched' stays 'matched'. `test:calibration-ramp` §9, 17 mutations caught;
+172 derived gates pass (bundle budgets raised to measured + 4).

@@ -2,6 +2,24 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B5i (3), 13 DEC 2026: THE LEAD'S REVIEW OF 158d55b, ITEMS 1-5.** Branch `claude/b5-d2` (cut from 068ba02;
+  `claude/b5-d` is the lead's to merge). Rulings the lead's (CSCS); all fail safe.
+  **1**: every history read behind a ramp slot's gap reports a failure. `getLastSessionSets` gained `onFail` (told when it
+  answered from the offline queue alone, on an error answer or a throw); the recommendation passes it on (`onReadFail`);
+  the card wraps its reads, notes every lift id whose read failed, and a ramp slot so noted (its own id or a close
+  variation's) is not known, even when the re-read at the end answers. A logged lift whose last session gives no
+  recommendation has its gap read from history the offer's way, with throwing reads; `mainSlotLastDate` takes
+  `{ checked }` so a failed variation read rejects there (the offer reads the variations that way too).
+  **2**: in `priceLaterBlocksFromMax`'s settle, a row another road set (his own weight, `load_from_log`: an anchor, the
+  block offer, `lowerBlockFromKg`; a block-review hold's note) is never lowered or relabelled, as the coherence clamp
+  leaves his own weight. **5**: a 'matched' row lowered again keeps 'matched'.
+  **3**: TodayPanel's kept ramp answer counts only for the session, date and break it was worked out for (the hook's
+  rule); a failed recompute clears it; the stale comment is corrected.
+  **4**: `refreshAdaptations` and the restore apply an ease-off read only while the profile it was read for is on screen
+  (`shownProfileId`, set each render).
+  **Gates**: `test:calibration-ramp` 232 checks (§9 new); 17 mutations, all caught. Derived gates of the 7 changed source
+  files: 172 run, 170 then 172 pass (`test:bundle` app chunk and deploy gz over by 1 and 0 kB: raised to measured + 4;
+  `test:related-lift-price` 6h3 pinned the old option shape, widened). Drivers: see the handover.
 - [x] **BUILDER B5i (2), 12 DEC 2026: THE LEAD'S THIRD REVIEW OF bc08e61, A-E AND TWO LEVEL READERS FIXED.** Branch
   `claude/b5-d`. Rulings the lead's (CSCS); all fail safe.
   **A**: a brand-new profile has a KNOWN, empty ease-off list (App's onboarding commit), so a signup who trains that
