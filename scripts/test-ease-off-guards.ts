@@ -340,6 +340,45 @@ async function main() {
   const whole2 = await silently(() => bringStandInsBack(salWithId, salTwo, salCtx, []))
   check('C. ...and when every week saves, his lift is back in both', whole2.failed === false && whole2.back === 2, { failed: whole2.failed, back: whole2.back })
 
+  // FOURTH REVIEW, 2: a failed read is said ("couldn't put them back"), never "nothing stood in"; with no stand-in on the
+  // plan there was nothing to put back. Nothing is written either way.
+  saved.length = 0
+  const readBad = await silently(() => bringStandInsBack(salWithId, salTwo, { ...(salCtx as object), readFailed: true } as never, []))
+  const readBadNone = await silently(() => bringStandInsBack(salWithId, salPlan, { ...(salCtx as object), readFailed: true } as never, []))
+  check('2. a failed read with stand-ins on the plan: failed, said as a read, nothing written', readBad.failed === true && readBad.why === 'read' && readBad.back === 0 && readBad.mesocycle === salTwo && saved.length === 0, { readBad: { failed: readBad.failed, why: readBad.why }, saved: saved.length })
+  check('2. ...and with none on the plan: nothing to say', readBadNone.failed === false && readBadNone.back === 0, { failed: readBadNone.failed, why: readBadNone.why })
+  // FOURTH REVIEW, 3: refused (the landed week put back) and stuck (it could not be) are told apart.
+  saved.length = 0; failWeeks.add(2); savesLeft.set(1, 1)
+  const stuck2 = await silently(() => bringStandInsBack(salWithId, salTwo, salCtx, []))
+  failWeeks.clear(); savesLeft.clear()
+  check('3. one week refused and the landed one cannot be put back: failed, as STUCK (part of it stayed)', stuck2.failed === true && stuck2.why === 'stuck' && stuck2.back === 0, { failed: stuck2.failed, why: stuck2.why })
+  check('3. ...while a refusal whose landed week went back is REFUSED', half2.why === 'refused', half2.why)
+
+  // FOURTH REVIEW, 4: a stand-in STILL RUNNING when the plan is rebuilt (Update my plan during the ease-off) matches by the
+  // slot it holds, never its own tier: the tier-2 Leg Press standing in for his main lift takes the MAIN slot (the fresh
+  // main lift goes), so when the ease-off ends his own main lift comes back as the one main lift of the day.
+  const kneeSal = { ...sal, injuries: ['knees'] } as UserProfile
+  const duringKept = await silently(() => keepHisLifts(salEased, salFresh, thuOnly, { liveWeek: 1, exclusions: [], planCreatedAt: KIM_CREATED, profileFor: () => kneeSal, loadCarries: true }))
+  const duringThu = duringKept.weeks[0].days.find(d => d.day === 'Thursday')!
+  const legRow = duringThu.exercises.find(e => e.name === STAND)
+  check('4. during the ease-off the stand-in keeps the main slot (never an accessory slot under a fresh main lift)',
+    !!legRow && legRow.stands_in_for?.name === hisMain?.name && !duringThu.exercises.some(e => e.name === OTHER), duringThu.exercises.map(e => `${e.name}|${e.tier}|${e.stands_in_for?.slot?.tier ?? ''}`))
+  const afterEnd = await silently(() => bringBackStandIns(duringKept.weeks[0], d => d === 'Thursday', sal, duringKept.weeks, { exclusions: [], planCreatedAt: KIM_CREATED }, false))
+  const endThu = afterEnd.week.days.find(d => d.day === 'Thursday')!
+  const endMains = endThu.exercises.filter(e => e.tier === 'tier_1_primary')
+  check('4 (low). the main lift that comes back is priced as a main lift (a new main lift finds its weight), never as the accessory the stand-in was',
+    /^New lift/.test(endMains[0]?.load_guidance ?? ''), endMains[0]?.load_guidance)
+  // An ACCESSORY stand-in still running, cross-movement (an upper day's own work standing in for his lunge): against his
+  // own shape it matches HIS slot by its recorded movement, so it stays in his slot and nothing of the fresh day is lost.
+  const kneeKim2 = { ...kim, injuries: [...(kim.injuries ?? []), 'knees'] } as UserProfile
+  const crossDuring = await silently(() => keepHisLifts(kimEased, kimPlan, regen, { liveWeek: 1, exclusions: [], planCreatedAt: KIM_CREATED, profileFor: () => kneeKim2, loadCarries: true }))
+  const crossAt = (m: MesocycleWeek[], t: { weekNumber: number; dayName: string }, name: string) => m.find(w => w.week_number === t.weekNumber)?.days.find(d => d.day === t.dayName)?.exercises.findIndex(e => e.name === name) ?? -1
+  check('4. a cross-movement stand-in still running stays in HIS slot (matched by the movement it holds, never its own)',
+    cross.length > 0 && cross.every(t => { const i = crossAt(kimEased, t, t.after!); return i >= 0 && crossAt(crossDuring.weeks, t, t.after!) === i }),
+    cross.map(t => ({ was: crossAt(kimEased, t, t.after!), now: crossAt(crossDuring.weeks, t, t.after!) })))
+  check('4. ...and when it ends: exactly one main lift on the day, his own', endMains.length === 1 && endMains[0].name === hisMain?.name && !endThu.exercises.some(e => e.name === STAND),
+    endThu.exercises.map(e => `${e.name}|${e.tier}`))
+
   // B: a stand-in for a lift that was ITSELF standing in names the lift at the end of the chain, and keeps its role.
   const chainedRaw = salPlan.map(w => w.week_number !== 1 ? w : { ...w, days: w.days.map(d => d.day !== 'Thursday' ? d : { ...d, exercises: d.exercises.map((e, i) => (i === mainAt ? { ...e, name: 'Goblet Squat', tier: 'tier_2_secondary' as const, stands_in_for: { name: hisMain?.name ?? '', reason: 'pregnancy' as const, slot: { movement_pattern: 'squat' as const, tier: 'tier_1_primary' as const } } } : e)) }) })
   const chainedEased = markEaseOffStandIns(chainedRaw, chainedRaw.map(w => w.week_number !== 1 ? w : { ...w, days: w.days.map(d => d.day !== 'Thursday' ? d : { ...d, exercises: d.exercises.map((e, i) => { if (i !== mainAt) return e; const { stands_in_for: _s, ...rest } = e; return { ...rest, name: STAND } }) }) }), [{ weekNumber: 1, dayName: 'Thursday', before: 'Goblet Squat', after: STAND }], 'injury')
@@ -488,6 +527,8 @@ async function main() {
     /const planNow = payload\.alsoEndAdaptationId \? \(await restoreMesocycle\(profile\.id!\)/.test(rec)
     && /bringStandInsBack\(profileAfter, planNow, await loadPlanEditContext\(profileAfter, planNow,/.test(rec) && !/bringStandInsBack\([^)]*, mesocycle,/.test(rec))
   check('C. ...and says so when they did not come back (STAND_INS_NOT_BACK)', /else if \(back\.failed\)[\s\S]{0,300}STAND_INS_NOT_BACK/.test(rec))
+  check('3. ...and a stuck one in its own words (STAND_INS_PART_BACK), a refused or unread one as STAND_INS_NOT_BACK',
+    /else if \(back\.failed\)[\s\S]{0,400}back\.why === 'stuck' \? STAND_INS_PART_BACK : STAND_INS_NOT_BACK/.test(rec) && /: \{ mesocycle: null, back: 0, failed: true, why: 'read'/.test(rec))
 
   console.log('\nE, F (third review)')
   check('E. a fault in the app\'s own code is never a dropped connection, even quoting "timeout"',

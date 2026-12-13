@@ -241,14 +241,15 @@ export async function keepHisLifts(
         // An INJURY'S REHAB DRILL is the fresh plan's, never one of his ordinary lifts (and his old drill does not
         // stand in for an ordinary slot).
         if (rehab(slot.name)) continue
-        const main = isMainLiftSlot(slot)
+        const main = isMainLiftSlot(roleOf(slot))
         // His lift for this slot: his main lift for the main slot; otherwise the first of his not yet placed with the
         // same movement, then the same tier. A slot already holding one of his keeps it.
-        const mine = his.exercises.filter(e => !isMovementPrepRow(e) && !rehab(e.name) && !used.has(lower(e.name)) && isMainLiftSlot(e) === main)
+        // HIS SLOT'S ROLE, never a stand-in's own (B6 fourth review, 4): a stand-in still running matches by the slot it holds.
+        const mine = his.exercises.filter(e => !isMovementPrepRow(e) && !rehab(e.name) && !used.has(lower(e.name)) && isMainLiftSlot(roleOf(e)) === main)
         const already = mine.find(e => lower(e.name) === lower(slot.name))
         if (!already && comesBack(profile, week.week_number, slot.name)) {
           // The healed joint's work, back as the rebuild said it would be; it stands in for one of his, which is used.
-          const stands = main ? mine[0] : mine.find(e => e.movement_pattern && e.movement_pattern === slot.movement_pattern) ?? mine.find(e => e.tier && e.tier === slot.tier)
+          const stands = main ? mine[0] : mine.find(e => roleOf(e).movement_pattern && roleOf(e).movement_pattern === slot.movement_pattern) ?? mine.find(e => roleOf(e).tier && roleOf(e).tier === slot.tier)
           if (stands) used.add(lower(stands.name))
           arrived.push({ week: week.week_number, day: day.day, name: slot.name, ...(stands ? { replaces: stands.name } : {}) })
           continue
@@ -272,7 +273,7 @@ export async function keepHisLifts(
           if (want !== mine[0]) used.add(lower(mine[0].name))
         }
         const pick = (main ? want : undefined) ?? already
-          ?? (main ? mine[0] : mine.find(e => e.movement_pattern && e.movement_pattern === slot.movement_pattern) ?? mine.find(e => e.tier && e.tier === slot.tier))
+          ?? (main ? mine[0] : mine.find(e => roleOf(e).movement_pattern && roleOf(e).movement_pattern === slot.movement_pattern) ?? mine.find(e => roleOf(e).tier && roleOf(e).tier === slot.tier))
         if (!pick) { if (!main && !his.exercises.some(e => lower(e.name) === lower(slot.name))) arrived.push({ week: week.week_number, day: day.day, name: slot.name }); continue }
         used.add(lower(pick.name))
         if (lower(pick.name) === lower(slot.name)) {
@@ -397,7 +398,8 @@ export async function bringBackStandIns(
       // this row's own record (never paired by position), so a main lift that a tier-2 lift stood in for is the main lift
       // again. A stand-in written before the role was recorded keeps the old behaviour (his lift's own catalogue role).
       const role = slot.stands_in_for?.slot
-      const built = await buildReplacementSlot(rest as Exercise, entry, profile, w, isMainLiftSlot(slot), planCalibrates, undefined, hold)
+      // Priced as the role he held (B6 fourth review, low): a main slot is priced as a main lift whatever stood in for it.
+      const built = await buildReplacementSlot(rest as Exercise, entry, profile, w, isMainLiftSlot(roleOf(slot)), planCalibrates, undefined, hold)
       exercises = exercises.map((e, j) => (j === i ? { ...built, ...(role ?? {}) } : e))
       back.push({ week: week.week_number, day: day.day, name: his, replaces: slot.name, back: true })
     }
@@ -453,7 +455,7 @@ export async function stopsOnKeptDays(
       const pick = getReplacementCandidates(slot.name, profile, opts.exclusions, undefined, patterns)
         .find(c => allowed(profile, week.week_number, c.exercise.name) && !exercises.some(e => lower(e.name) === lower(c.exercise.name)))
       if (!pick) { exercises = exercises.filter((_, j) => j !== i); i--; continue }
-      const built = await buildReplacementSlot(slot, pick.exercise, profile, w, isMainLiftSlot(slot), planCalibrates, undefined, latePregnancyHold(profile, [...weeks], opts.planCreatedAt))
+      const built = await buildReplacementSlot(slot, pick.exercise, profile, w, isMainLiftSlot(roleOf(slot)), planCalibrates, undefined, latePregnancyHold(profile, [...weeks], opts.planCreatedAt))
       const standIn: Exercise = { ...built, stands_in_for: { name: slot.stands_in_for?.name ?? slot.name, reason: reason(profile, week.week_number, slot.name), slot: roleOf(slot) } }
       exercises = exercises.map((e, j) => (j === i ? standIn : e))
     }

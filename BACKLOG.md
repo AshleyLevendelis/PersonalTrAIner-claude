@@ -2,6 +2,36 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B6, 13 DEC 2026, THE FOURTH REVIEW OF B6 (ea18a8a).** Branch `claude/b6-easeoff-guards`. Each finding
+  re-measured first. **(1) "Update my plan" had its own copy of "is this week eased".** With no plan start (App can
+  pass none) it read every week as free, so during a running knee ease-off the update brought back his knee-loading lifts
+  in the eased weeks (a hard stop bypassed). MEASURED: the old copy, driven through the update controller with no start
+  date, brought back Single-Leg Leg Extension, Single-Leg Leg Press, Dumbbell Leg Curl and Dumbbell Front Squat. Fix:
+  `plan-update.ts` calls the road's own `profileForWeeks` (one definition; it reads an undated week as eased).
+  **(2) The coach's recovered card said nothing on a failed read.** `bringStandInsBack` now returns `failed`, `why: 'read'`
+  when the plan's context could not be read and stand-ins are on the plan (nothing to say when there are none); the card
+  says STAND_INS_NOT_BACK. **(3) A stuck save was told as a refusal.** `why` now carries `refused` vs `stuck` from the
+  all-or-nothing save; stuck says STAND_INS_PART_BACK. **NEW WORDING, ASHLEY'S BAND, flagged:** "Your own exercises only
+  came back in part: the connection dropped before the rest could be saved or the first part taken back off. Your plan
+  now shows what was saved." (EASE_OFF_HALF_SAVED's shape.) **(4) A stand-in still running at rebuild time was matched by
+  its OWN tier and movement.** The keep pass now reads `roleOf(e)` (the slot he held) everywhere it matches: the tier-2
+  Leg Press standing in for his main Front Squat keeps the MAIN slot during the ease-off, and when it ends his own Front
+  Squat returns as the day's one main lift (was: the fresh main lift stayed and his came back as a second one). (Low) The
+  returning lift is priced as the role he held (a main lift finds its weight as a main lift). `isMainLiftSlot` takes any
+  row with a tier.
+  **CSCS review.** 1: the training effect is the ease-off's: knee-loading work stays out until it ends, on every road.
+  2: nothing is taken away; one main lift a day is restored (two main lifts on one day doubled the heavy work). 3: pattern
+  coverage and progression survive (his main lift, priced as one). 4: no floor or ceiling redefined; a week without a
+  date is read on the safe side, as the third review's F already ruled. 5: in scope.
+  **Verified:** `test:ease-off-guards` 74 checks (10 new), `test:plan-update` 96 (1 new); 7 mutations, 7 caught (the read
+  guard, refused-vs-stuck, the card's words, the main-slot match, the accessory movement match, the returning lift's
+  pricing, and the update's own copy put back). Two were MISSED on the first round (accessory match, pricing) until a
+  check was added for each. The end-to-end case is the keep pass plus the bring-back (the two functions Update my plan
+  and the ending call), not the update controller with a stand-in in it. NOT a browser run of the card's new line. Gates: tsc clean; 469 `test:` gates derived from every file the branch touches,
+  all green after two fixes (`test:bundle`'s total at its line: base ea18a8a measured 4222 in a worktree, raised to 4224;
+  `test:stand-ins-return` pinned the old return line); drivers adaptation-line, rebuild-card, plan-update, app-boot,
+  swap-request green.
+
 - [x] **BUILDER B6, 13 DEC 2026, THE THIRD REVIEW OF B6 (6d3cb63).** Branch `claude/b6-easeoff-guards`. Each finding
   re-measured first. **(A, HIGH) His lift came back in the stand-in's role.** The keep pass's read step paired rows BY
   INDEX after `bringBackStandIns` (which settles the day, so the order can move) and gave his returned lift the

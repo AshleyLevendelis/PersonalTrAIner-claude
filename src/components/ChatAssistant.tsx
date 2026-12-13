@@ -129,7 +129,7 @@ import { timerStartedLine, timerLineInReply, timerRunningLine, lengthLabel, type
 import { whyInYourPlanFor } from '@/lib/why-in-plan'
 import { whyCardioInPlan, whyConditioningExercise } from '@/lib/why-cardio'
 import { isStartingOut } from '@/lib/starting-out'
-import { ask, whichOne, didNotSave, EASE_OFF_HALF_SAVED, STAND_INS_NOT_BACK, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES } from '@/lib/coach-voice'
+import { ask, whichOne, didNotSave, EASE_OFF_HALF_SAVED, STAND_INS_NOT_BACK, STAND_INS_PART_BACK, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
 import { buildCoachLiftDoses, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
 import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from '@/lib/dose-ask'
@@ -10305,14 +10305,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           const planNow = payload.alsoEndAdaptationId ? (await restoreMesocycle(profile.id!).catch(() => null))?.weeks ?? null : mesocycle
           const back = planNow
             ? await bringStandInsBack(profileAfter, planNow, await loadPlanEditContext(profileAfter, planNow, planCreatedAt ?? profile.created_at), exerciseExclusions)
-            : { mesocycle: null, back: 0, failed: true }
+            : { mesocycle: null, back: 0, failed: true, why: 'read' as const }
           if (back.back > 0) {
             onMesocycleUpdated(back.mesocycle!)
             receipt = { landed: [...receipt.landed, `Your plan: ${back.back === 1 ? 'an exercise that stood in for one of yours is' : `${back.back} exercises that stood in for yours are`} back to yours`], failed: [] }
           } else if (back.failed) {
             // Said, never silent: the recovery itself landed, his lifts did not come back.
             if (back.mesocycle && back.mesocycle !== planNow) onMesocycleUpdated(back.mesocycle)
-            receipt = { landed: [...receipt.landed, `Your plan: ${STAND_INS_NOT_BACK}`], failed: [] }
+            receipt = { landed: [...receipt.landed, `Your plan: ${back.why === 'stuck' ? STAND_INS_PART_BACK : STAND_INS_NOT_BACK}`], failed: [] }
           }
           if (offer) onPlanInvalidated?.(offer)
         }

@@ -795,7 +795,7 @@ import { latePregnancyHold, weekIsLate, holdLatePregnancyWeeks, type LatePregnan
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { withWorkingLoadKg } from './progression-engine'
 
-export function isMainLiftSlot(ex: Exercise | undefined): boolean {
+export function isMainLiftSlot(ex: Pick<Exercise, 'tier'> | undefined): boolean {
   return ex?.tier === 'tier_1_primary'
 }
 

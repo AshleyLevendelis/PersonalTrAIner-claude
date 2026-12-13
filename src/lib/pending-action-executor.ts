@@ -1247,7 +1247,13 @@ export async function bringStandInsBack(
   mesocycle: MesocycleWeek[],
   context: PlanEditContext,
   exclusions: string[],
-): Promise<{ mesocycle: MesocycleWeek[]; back: number; failed: boolean }> {
+): Promise<{ mesocycle: MesocycleWeek[]; back: number; failed: boolean; why?: 'read' | 'refused' | 'stuck' }> {
+  // A FAILED READ IS SAID (B6 fourth review, 2): with stand-ins on the plan, a read that failed is "couldn't put them
+  // back", never "nothing stood in". With none, there was nothing to put back.
+  if (context.readFailed) {
+    const anyStandIn = mesocycle.some(w => w.days.some(d => d.exercises.some(e => e.stands_in_for)))
+    return { mesocycle, back: 0, failed: anyStandIn, ...(anyStandIn ? { why: 'read' as const } : {}) }
+  }
   const { bringBackOnPlan } = await import('./keep-his-lifts')
   const r = await bringBackOnPlan(mesocycle, profileAfter, context, exclusions)
   if (r.back.length === 0 || !profileAfter.id) return { mesocycle, back: 0, failed: false }
@@ -1256,7 +1262,8 @@ export async function bringStandInsBack(
   const saved = await saveEaseOffWeeks(profileAfter.id, mesocycle, r.mesocycle, 'bringStandInsBack')
   if (saved === 'saved') return { mesocycle: r.mesocycle, back: r.back.length, failed: false }
   const stored = saved === 'stuck' ? await restoreMesocycle(profileAfter.id).catch(() => null) : null
-  return { mesocycle: stored?.weeks ?? mesocycle, back: 0, failed: true }
+  // STUCK IS NOT REFUSED (B6 fourth review, 3): some weeks kept his lifts back and could not be taken off again.
+  return { mesocycle: stored?.weeks ?? mesocycle, back: 0, failed: true, why: saved }
 }
 
 /**

@@ -1116,7 +1116,9 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 12 Dec 2026 by B5i (the same): MEASURED 4214, so 4218.
   // RAISED 13 Dec 2026 by B6's review fixes (the ease-off put-back road, the bounded expiry sweep): base 3dfcb21 MEASURED
   // 4217, this change 4219, so 4222.
-  const TOTAL_BUDGET_KB = 4222
+  // RAISED 13 Dec 2026 by B6's fourth review (one ease-off definition, refused-vs-stuck words): base ea18a8a MEASURED 4222
+  // in a separate worktree (at the line), this change 4222 and over it by bytes, so 4224.
+  const TOTAL_BUDGET_KB = 4224
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
