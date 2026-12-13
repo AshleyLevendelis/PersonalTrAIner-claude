@@ -17,7 +17,7 @@ import { generateMesocycle, setRandomSource, resetRandomSource } from '../src/li
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { setSupabaseClient } from '../src/lib/supabase'
 import { endAdaptationEarly, checkAndRevertExpiredAdaptations, recordEaseOffOrPutBack, type PlanAdaptationRow, type LivePlan } from '../src/lib/plan-adaptations-store'
-import { makeEaseOffReads } from '../src/lib/rebuild-guards'
+import { makeEaseOffReads, restoreClaimsScreen } from '../src/lib/rebuild-guards'
 import { saveEaseOffWeeks, markEaseOffStandIns, bringStandInsBack, planAsSavedRead } from '../src/lib/pending-action-executor'
 import { toRow } from '../src/lib/mesocycle-shape'
 import { EASE_OFF_HALF_SAVED, easeOffHalfSaved, STAND_INS_PART_BACK_UNREAD } from '../src/lib/coach-voice'
@@ -570,6 +570,20 @@ async function main() {
   const dated = profileForWeeks(kim, easedCtx, kimPlan, KIM_CREATED, '2026-10-08')
   check('F. with no plan start a running ease-off still applies (fail safe), as it does to a dated week it reaches',
     (undated.injuries ?? []).includes('knees') && (dated(1).injuries ?? []).includes('knees') && !(dated(9).injuries ?? []).includes('knees'), { undated: undated.injuries, w1: dated(1).injuries, w9: dated(9).injuries })
+
+  console.log('\nG (sweep): the first person keeps his own restore answers')
+  // The B6 guard dropped the first person's own "targets moved" line on a first open: the restore's answer landed before
+  // React drew him, so "who is on screen" still read nobody. The restore now claims the screen as it sets him.
+  check('G1. with no kept copy the restore claims the screen (first open: nobody drawn yet)', restoreClaimsScreen(false, null, null) === true)
+  check('G2. with a kept copy still shown, it claims it; after a reset (nobody) or another person, it does not',
+    restoreClaimsScreen(true, 'sam', 'sam') && !restoreClaimsScreen(true, null, 'sam') && !restoreClaimsScreen(true, 'sal', 'sam'))
+  const appG = strip(readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8'))
+  const claimAt = appG.indexOf('restoreClaimsScreen(!!boot, shownProfileId.current')
+  const claimLine = claimAt >= 0 ? appG.slice(claimAt, appG.indexOf('\n', claimAt)) : ''
+  const setterAt = appG.indexOf('setProfile(cur => (stillAsKept(cur, boot?.profile) ? savedProfile : cur))')
+  const snapAt = appG.indexOf('snapshotTargetsIfChanged(restoredProfile.id!')
+  check('G3. the restore sets "who is on screen" to its profile BEFORE its setter and its snapshot, not at the next render',
+    claimAt >= 0 && setterAt >= 0 && snapAt >= 0 && claimAt < setterAt && setterAt < snapAt && /shownProfileId\.current = savedProfile\.id/.test(claimLine), { claimAt, setterAt, snapAt })
 
   console.log(`\n${ran} checks ran, ${failures} failed`)
   if (failures > 0) process.exit(1)

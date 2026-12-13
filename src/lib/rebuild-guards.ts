@@ -105,3 +105,14 @@ export function makeEaseOffReads(shownProfileId?: () => string | null | undefine
     },
   }
 }
+
+/**
+ * WHETHER THE BOOT RESTORE PUTS ITS PROFILE ON SCREEN NOW (B6 sweep, 13 Dec 2026), the same decision as its profile
+ * setter, made synchronously so the restore's own late answers (the "targets moved" line, the sweep and the chain's
+ * messages) are kept for the person it restores. With no kept copy the restore always puts its profile on screen; with
+ * one, only while the kept person is still the one shown (a reset says nobody, another person says themselves).
+ */
+export function restoreClaimsScreen(hasKeptCopy: boolean, shownId: string | null, keptId: string | null): boolean {
+  if (!hasKeptCopy) return true
+  return keptId != null && shownId === keptId
+}

@@ -1,5 +1,5 @@
 import { shortDateOf } from '@/lib/day-labels'
-import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins } from '@/lib/rebuild-guards'
+import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen } from '@/lib/rebuild-guards'
 import { startupStep } from '@/lib/startup-step'
 import { likeClash } from '@/lib/named-food-clash'
 import { TOUR_OPENS, useTourStage, replayAppTour } from '@/lib/tour-stage'
@@ -1602,6 +1602,12 @@ function App() {
     const keptMeso = boot?.mesocycle ?? []
     const freshMesoMissing = restoredMesocycle.length === 0 && keptMeso.length > 0
     setMemoryFacts(cur => (stillAsKept(cur, boot?.facts) ? restoredFacts : cur))
+    // THE PERSON ON SCREEN IS THIS ONE FROM NOW, not from the next render (B6 sweep, 13 Dec 2026): on a first open with no
+    // kept copy, the restore's own answers (the "targets moved" line, the sweep and the chain's messages) can land before
+    // React draws the profile, and the guard below then read "nobody" and dropped the first person's own line. Claimed only
+    // where the setter just below puts this profile on screen: no kept copy, or the kept person still shown (a reset
+    // or another person since then keeps theirs, so B6's cross-profile guard stands).
+    if (restoreClaimsScreen(!!boot, shownProfileId.current, boot?.profile?.id ?? null)) shownProfileId.current = savedProfile.id ?? null
     setProfile(cur => (stillAsKept(cur, boot?.profile) ? savedProfile : cur))
     if (!weighInsUnread) setLatestWeightKg(cur => (stillAsKept(cur, boot?.latestWeightKg) ? restoredWeight : cur))
     // A kept copy's targets beat a guess; with no copy, the anchor is left unset rather than set from a fallback.
