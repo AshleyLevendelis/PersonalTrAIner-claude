@@ -649,8 +649,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 13 Dec 2026 by B5i (3) (the same): MEASURED 1940, so 1944.
   // RAISED 13 Dec 2026 by B6 third review (stand-in role, truthful half-save words): MEASURED 1945, so 1945.
   // RAISED 13 Dec 2026 by B6 fifth review (half-saved words by read-back): MEASURED 1946, so 1946.
-  // RAISED 13 Dec 2026 by W8 (watch live sync: phone start, plan pushes, end-path time limits): MEASURED 1947, so 1947.
-  const APP_CHUNK_BUDGET_KB = 1947
+  // RAISED 13 Dec 2026 by W8 (watch live sync: phone start, plan pushes, end-path time limits): MEASURED 1947 (rounded; over it by bytes), so 1948.
+  const APP_CHUNK_BUDGET_KB = 1948
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
