@@ -2169,7 +2169,8 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
 
 - **And live, both ways, with no internet needed to end (W8, his report 13 Dec 2026)**: today's list stays live while
   a watch is in reach, so every edit reaches it at once; the phone's session start starts the watch's workout as of it
-  (never twice, never after he ended it there) and its rest follows; the watch app reopens on a running timer and on
+  (never twice, never after he ended it there, never over an unsaved workout; only a start under 5 minutes old by
+  itself, an older one offered on the watch's home) and its rest follows; the watch app reopens on a running timer and on
   Save for an ended walk; every read or write in front of an End gives up after 8 s (`time-limit.ts`), and the watch
   says "Saved on watch" while its End waits there. `test:watch-live-sync`. Needs a phone and watch rebuild
 

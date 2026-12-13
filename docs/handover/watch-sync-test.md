@@ -74,23 +74,37 @@ the watch app once on your wrist first, then leave it; open the phone app.
    *You should see:* each change on the watch within a couple of seconds, the same time left on both.
    d. End the workout **on the watch** (Save) while the phone session is still open.
    *You should see:* the watch stays ended; it does not start itself again from the phone.
+   e. **Start on the watch** this time (phone on Home), log one set, then **End** on the watch before opening the
+      phone's Exercise tab.
+   *You should see:* the watch stays ended (no workout starts again by itself, no heart-rate icon on the face); open
+   Exercise on the phone and it finishes the session there.
+   f. On the phone, start the session, then wait **more than 5 minutes** before opening the watch app.
+   *You should see:* the watch does NOT start a workout by itself; its home says "RUNNING ON YOUR PHONE" with
+   **Follow it here**. Tap it: the workout runs, on the phone's clock.
+   g. On the watch, open **Timers** (or Cardio ›), then start the session on the phone.
+   *You should see:* the watch stays on the list you were in; go back to its home and it offers **Follow it here**.
+   h. On the watch, start a walk, **End** it but don't Save, then start the session on the phone.
+   *You should see:* the watch stays on the walk's Save screen; Save logs the walk (never a weights session).
 
 **3. Getting back to the watch app.**
    a. Start a round timer on the phone, open it on the watch, then press the watch's side button to leave the app.
       Open the app again from the app list.
    *You should see:* it opens on the timer, not the home screen. (The timer icon on the watch face does the same.)
+   a2. Start a stopwatch on the phone, pause it, and leave it for more than 2 hours. Open the watch app.
+   *You should see:* the home screen, not the old paused stopwatch (it is still under Timers).
    b. Start a walk on the watch, **End** it, then leave the app *before* tapping Save. Open the app again.
    *You should see:* the Save screen for that walk, not the home screen.
 
 **4. Ending with no internet.**
    a. Phone in airplane mode **with Bluetooth turned back on** (so the watch can still reach it). Do a set, then
       **Finish** the session on the phone.
-   *You should see:* the summary within about 8 seconds, never stuck. Turn airplane mode off: the session still says
+   *You should see:* the summary within about 8 seconds in all, never stuck. Turn airplane mode off: the session still says
    finished, and History shows it once the signal is back.
    b. Phone in airplane mode. Start a walk from Exercise, **End**, pick the effort.
    *You should see:* the effort buttons appear within about 8 seconds and the walk logs.
    c. Phone's Bluetooth **off**. On the watch, start a walk, End, Save.
    *You should see:* "Saved on watch · It goes to your phone when it's back in reach." Turn Bluetooth on and open the
-   phone app: the walk is logged once, and the watch's line changes to "Saved".
+   phone app: the walk is logged once, and the watch's line changes to "Saved" (within a few seconds, even if the phone
+   sends nothing back).
 
 If a step doesn't match, note the step number and what you saw.

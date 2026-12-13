@@ -2,6 +2,33 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER W8 (2), 13 DEC 2026: THE REVIEW OF W8, EIGHT ITEMS, ALL RE-MEASURED TRUE AND FIXED.** Branch
+  `claude/w8-watch-live-sync`. **1 (HIGH)** following the phone's start checked only "running": an ended, unsaved walk
+  was wiped by the new workout and Save then sent a cardio end built from the lift; busy screens were ignored. Now ONE
+  rule (`WatchSync.phoneStartFollow`, NONE / AUTO / ASK) for the screen, the home's Start and the listener's wake: never
+  over a workout running OR unsaved; a busy screen (one list, `WatchSync.busyScreen`, shared with the phone's timer;
+  a start also leaves Timers, a round setup, a cardio start and the list) is asked about, never taken over. **2
+  (HIGH/MED)** a weights workout started on the watch recorded no followed start, so after its End the phone's start
+  (the watch's moment plus the clock difference) restarted a phantom backdated workout: the watch now records its own
+  start on the phone's clock, and a start within 10 s of a followed one is the same start; and while the watch's End
+  waits for the phone's Finish (Exercise not open), today's note says finished and sends no start. **3 (MED)** App drew
+  the live list without the "watch in reach" answer and then with it: a false/true flicker on every check (Exercise
+  remounted on every tab, its reads restarted, two watch notes a minute). It now draws with the last known answer.
+  **4 (MED)** onResume followed the start (async) and then, still "not running", drew the home or timer over the lift
+  screen: the lift screen now stays (W6 had pinned the bad order; re-anchored). **5 (MED)** any start under 6 h was
+  auto-followed, so a session he forgot to Finish auto-started a backdated workout hours later and blocked cardio. Mine
+  (UX, the lead's delegation): only a start under 5 minutes old is followed by itself; older, the home says "RUNNING ON
+  YOUR PHONE" with **Follow it here**; the wake nudge only for a fresh start, and never without heart permission. **6
+  (LOW/MED)** Finish's worst case was ~32 s (four limits in a row): one 8 s budget for the whole Finish (`endBudget`),
+  the day's two set reads share one; a close that TIMED OUT may still land, so when it lands the marker goes and the
+  summary's "hasn't synced yet" is taken back; a retried close writes Finish's minutes; one limit constant (the
+  last-session read is half of it). **7 (LOW)** "Saved on watch" stayed after the outbox emptied: redrawn when it empties.
+  **8 (LOW)** a paused timer reopened however old: not after 2 h paused, nor a stopwatch or lap counting for 6 h.
+  CSCS review: nothing prescribed changes. Verified: `test:watch-live-sync` 44 checks (was 31), 26/26 mutations caught
+  (one MISSED first, the set read's budget hand-off, and a check added); `test:watch-app` two checks re-anchored on the
+  one busy rule; offline watch compile with `-XDshould-stop.ifError=FLOW`: no new errors beyond the missing-library ones
+  (Context in the new helpers). NOT verified on his phone and watch (test list updated: 2e-2h, 3a2). Needs a phone and
+  watch rebuild.
 - [x] **BUILDER W8, 13 DEC 2026: WATCH AND PHONE LIVE IN STEP, AND ENDING WITH NO INTERNET (his report, his words:
   "If I swap, add or remove an exercise on the phone, it should automatically immediately appear on the watch. If I start
   it, start a timer or use a timer on the phone, it should immediately update on the watch ... if you exit the timer on
