@@ -19,7 +19,10 @@ Newest first. One line each.
   rebuilt warm-up whole, rebuild road fits, filler gives first with the warm-up untouched, rehab-only and injury drills
   keep 3 sets while an ordinary drill comes to 1); the four pinned seeds still fit; 30 runs in a row green. Gates: 56 readers
   of settle-week, keep-his-lifts and session-duration plus the named set, all green; verify:exercise-add and
-  verify:session-edit green; test:quality 11.76, 0 of 9,216 below 7.2, no rule moved (generation untouched). 6 mutations, 6 caught (two only after
+  verify:session-edit green; test:quality 11.76, 0 of 9,216 below 7.2, and it printed
+  six rules moved against the COMMITTED report (e.g. recovery_volume_not_reduced 726 -> 470, frozen_week 4568 -> 4411).
+  Not from this change: it touches no generation path (the shortening runs only inside settleWeek when told the pre-edit
+  week), so the committed report predates earlier merges. Not attributed by an A/B run here. 6 mutations, 6 caught (two only after
   the fixture's rehab and injury drills were moved to different joints: both covered the wrist and masked each other).
 - [x] **G2, 14 DEC 2026: `test:session-length-change` FLAKE WAS A REAL APP DEFECT, FIXED.** Branch `claude/g2-session-length-flake`.
   CSCS, mine. The gate seeded the plan but not the rebuild, so it sampled a different rebuild each run. Seeded sweep of 80
