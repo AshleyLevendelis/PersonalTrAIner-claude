@@ -13,25 +13,33 @@
 //   - today's profile otherwise (pregnancy, injuries, level and age ticked since count: the conservative side).
 // Any read failing is NOT KNOWN: the ramp does not count, so nothing re-anchors and the offer keeps the lift (it only asks).
 // ---------------------------------------------------------------------------
-import type { Exercise, ExerciseSetLog, UserProfile } from './types'
+import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile } from './types'
 import { getAllAdaptationsChecked, type PlanAdaptationRow } from './plan-adaptations-store'
 import { constraintProfile, effectiveConstraints, type ActiveAdaptationLike } from './effective-constraints'
-import { getLastWorkingSessionDate, getLastSessionSets } from './set-log-store'
-import { layoffStatus, easesWeights, liftLayoff } from './layoff'
-import { mainSlotLastDate } from './todays-card-weights'
+import { getLastWorkingSessionDate, getSetsForDates } from './set-log-store'
+import { layoffStatus, easesWeights, liftLayoff, slotLastDate } from './layoff'
+import { MAIN_LIFT_VARIATIONS } from './main-lift-variation'
 import { getExerciseId } from './exercise-db'
-import { addDays } from './session-move'
+import { addDays, sessionForDate, type SessionMove } from './session-move'
+import { getSessionMovesInRangeChecked } from './daily-tracking'
+import { getActiveMesocycleWeek } from './calculations'
+import { getLocalDateString } from './dev-clock'
 import { rampHoldsToday, type RampToday } from './ramp-today'
 
 const NOT_KNOWN: RampToday = { liftEased: () => null, profile: null }
 
+/** A stored instant as his local calendar date (WALK DATES AS DATES: never the first ten characters of a UTC instant). */
+const localDateOf = (iso: string): string => getLocalDateString(new Date(iso))
+
+
 /**
  * The ease-offs that covered `date` (a whole local day), running or ended: started on or before it and not ended or
- * expired before it began. Returned as running ones, so effectiveConstraints lays every one of them over the profile.
+ * expired before it began. Each instant is read as HIS LOCAL DATE (B7 review, item 3: a UTC cut put a morning ease-off
+ * east of UTC on the day before). Returned as running ones, so effectiveConstraints lays every one of them over the profile.
  */
 export function adaptationsCovering(rows: readonly Pick<PlanAdaptationRow, 'kind' | 'status' | 'injury_code' | 'equipment_override' | 'starts_at' | 'expires_at' | 'ended_at'>[], date: string): ActiveAdaptationLike[] {
   return rows
-    .filter(a => a.starts_at.slice(0, 10) <= date && (a.ended_at ?? a.expires_at).slice(0, 10) >= date)
+    .filter(a => localDateOf(a.starts_at) <= date && localDateOf(a.ended_at ?? a.expires_at) >= date)
     .map(a => ({ kind: a.kind, status: 'active', injury_code: a.injury_code, equipment_override: a.equipment_override, starts_at: a.starts_at, expires_at: '9999-12-31T00:00:00.000Z' }))
 }
 
@@ -39,14 +47,17 @@ export function adaptationsCovering(rows: readonly Pick<PlanAdaptationRow, 'kind
 export interface RampDayReads {
   adaptations: () => Promise<{ rows: PlanAdaptationRow[]; failed: boolean }>
   lastWorkingDate: (before: string) => Promise<string | null>
-  lastSessionSets: (exerciseId: string, before: string) => Promise<ExerciseSetLog[]>
+  /** The last LOCAL date this lift (by id) was logged before a local date; rejects when the read failed. */
+  liftLastDate: (exerciseId: string, before: string) => Promise<string | null>
 }
 
 export function realRampDayReads(profileId: string): RampDayReads {
   return {
     adaptations: () => getAllAdaptationsChecked(profileId),
     lastWorkingDate: before => getLastWorkingSessionDate(profileId, before),
-    lastSessionSets: (id, before) => getLastSessionSets(profileId, id, before, { throwOnFail: true }),
+    // Local dates on both sides (set-log-store reads a day past and filters on the local calendar), never
+    // getLastSessionSets' UTC instant against a local date.
+    liftLastDate: (id, before) => getLastWorkingSessionDate(profileId, before, id),
   }
 }
 
@@ -65,36 +76,116 @@ export async function rampFactsOn(reads: RampDayReads, profile: UserProfile, dat
   const whole = layoffStatus(last.d, date)
   const eased = new Map<string, boolean | null>()
   await Promise.all(ramps.map(async ex => {
-    const own = await reads.lastSessionSets(ex.id ?? getExerciseId(ex.name), date).then(r => ({ d: r[0]?.date ?? null }), () => null)
-    if (own == null) { eased.set(ex.name, null); return }
-    const slot = await mainSlotLastDate(reads.lastSessionSets, ex.name, own.d, date, { checked: true })
-      .then(d => ({ d }), () => null)
-    eased.set(ex.name, slot == null ? null : easesWeights(liftLayoff(whole, slot.d, date)))
+    // The lift's own gap and its main-lift variations' (mainSlotLastDate's rule, slotLastDate), all on local dates.
+    const ids = [ex.id ?? getExerciseId(ex.name), ...(MAIN_LIFT_VARIATIONS[ex.name] ?? []).map(v => getExerciseId(v))]
+    const lasts = await Promise.all(ids.map(id => reads.liftLastDate(id, date))).then(r => r, () => null)
+    if (lasts == null) { eased.set(ex.name, null); return }
+    const [own, ...variations] = lasts
+    eased.set(ex.name, easesWeights(liftLayoff(whole, slotLastDate(own, variations), date)))
   }))
   return { liftEased: name => eased.get(name) ?? null, profile: pool }
 }
 
-/** The day a block ramp lift was last logged inside its ramp week, up to today; null when it was not; undefined: not known. */
-export async function rampLoggedOn(reads: RampDayReads, ex: Exercise, rampWeek: { start: string; end: string }, today: string): Promise<string | null | undefined> {
-  const before = [rampWeek.end, addDays(today, 1)].sort()[0]
-  const rows = await reads.lastSessionSets(ex.id ?? getExerciseId(ex.name), before).then(r => r, () => undefined)
-  if (rows === undefined) return undefined
-  const d = rows[0]?.date ?? null
-  return d != null && d >= rampWeek.start ? d : null
+/**
+ * WHICH DATES A BLOCK RAMP'S SWEEP READS (Builder B7, item 8): the first week of the block he is in now (after the first
+ * block), when it carries a block ramp, its dates before today (today is Finish's; the offer asks `throughToday`, since a
+ * ramp logged today is done). Null otherwise: a block ramp only
+ * re-anchors its own block, and a block behind him is never rewritten.
+ */
+export function blockRampSweepDates(
+  mesocycle: MesocycleWeek[],
+  planCreatedAt: string | undefined,
+  today: string,
+  opts: { throughToday?: boolean } = {},
+): { weekNumber: number; dates: string[] } | null {
+  if (!planCreatedAt) return null
+  const total = mesocycle.length || 4
+  const weekOf = (date: string) => getActiveMesocycleWeek(planCreatedAt, new Date(`${date}T12:00:00`), total)
+  const nowWeek = mesocycle.find(w => w.week_number === weekOf(today))
+  if (!nowWeek) return null
+  const block = nowWeek.block_number ?? 1
+  // Block 1's first week carries the FIRST ramp (the testing week's own sweep), never a block ramp, so it returns below.
+  const rampWeek = mesocycle.filter(w => (w.block_number ?? 1) === block).sort((a, b) => a.week_number - b.week_number)[0]
+  if (!rampWeek || !rampWeek.days.some(d => d.exercises.some(e => e.calibration_ramp === 'block'))) return null
+  const start = getLocalDateString(new Date(planCreatedAt))
+  const dates: string[] = []
+  for (let i = (rampWeek.week_number - 2) * 7; i < (rampWeek.week_number + 1) * 7; i++) {
+    if (i < 0) continue
+    const date = addDays(start, i)
+    if (opts.throughToday ? date > today : date >= today) break
+    if (weekOf(date) === rampWeek.week_number) dates.push(date)
+  }
+  return dates.length > 0 ? { weekNumber: rampWeek.week_number, dates } : null
+}
+
+/** One ramp-week date whose session carries block ramps and holds sets: the sweep's unit, and the offer's. */
+export interface BlockRampDay { date: string; dayName: string; sets: ExerciseSetLog[]; ramps: Exercise[] }
+
+/**
+ * THE RAMP SESSIONS, pure (one definition for the sweep and the offer, B7 review item 2): each date whose session (moves
+ * applied, sessionForDate) carries a block ramp and has sets logged on it.
+ */
+export function blockRampDays(week: MesocycleWeek, dates: readonly string[], moves: SessionMove[], setsByDate: Map<string, ExerciseSetLog[]>): BlockRampDay[] {
+  const out: BlockRampDay[] = []
+  for (const date of dates) {
+    const session = sessionForDate({ date, plan: week.days, moves }).day
+    const sets = setsByDate.get(date) ?? []
+    const ramps = session?.exercises.filter(e => e.calibration_ramp === 'block') ?? []
+    if (!session || ramps.length === 0 || sets.length === 0) continue
+    out.push({ date, dayName: session.day, sets, ramps })
+  }
+  return out
 }
 
 /**
- * THE ONE READER FOR THE OFFER (item 8): true when a block ramp takes the block-start offer's place. Done (logged inside
- * its week, by ANY road): it counts only if it held on THAT day, so a ramp done while it did not hold, or with its day not
- * known, keeps the offer. Not yet done: it will test the lift if it holds today. Not known whether it was done: the offer
- * stays (the safe side: the offer only asks).
+ * The ramp week's sessions as logged, read: moves and sets for its dates before today (through today with
+ * `throughToday`, for the offer). Null: no block ramp in scope, or a read failed (not known: the sweep anchors nothing,
+ * the offer keeps the lift).
+ */
+export async function readBlockRampDays(
+  profileId: string, mesocycle: MesocycleWeek[], planCreatedAt: string | undefined, today: string, opts: { throughToday?: boolean } = {},
+): Promise<{ weekNumber: number; days: BlockRampDay[] } | null> {
+  const scope = blockRampSweepDates(mesocycle, planCreatedAt, today, opts)
+  if (!scope) return { weekNumber: 0, days: [] }
+  const week = mesocycle.find(w => w.week_number === scope.weekNumber)
+  if (!week) return { weekNumber: scope.weekNumber, days: [] }
+  const { dates } = scope
+  try {
+    const [moves, setsByDate] = await Promise.all([
+      getSessionMovesInRangeChecked(profileId, dates[0], dates[dates.length - 1]),
+      getSetsForDates(profileId, dates, { throwOnFail: true }),
+    ])
+    if (moves.failed) return null
+    return { weekNumber: scope.weekNumber, days: blockRampDays(week, dates, moves.moves, setsByDate) }
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The date of THIS slot's ramp session: the first ramp day whose session is the slot's own day (`dayName`, moves
+ * applied) and holds this lift's working sets. Null: not done yet. A later log of the lift that week (a second day, his
+ * own workout, the coach, "I did it") is never its ramp session.
+ */
+export function rampSessionDate(days: readonly BlockRampDay[], dayName: string, ex: Exercise): string | null {
+  const id = ex.id ?? getExerciseId(ex.name)
+  const hit = days.find(d => d.dayName === dayName && d.ramps.some(r => r.name === ex.name)
+    && d.sets.some(s => !s.is_warmup && (s.exercise_id ?? getExerciseId(s.exercise_name)) === id))
+  return hit?.date ?? null
+}
+
+/**
+ * THE ONE READER FOR THE OFFER (item 8): true when a block ramp takes the block-start offer's place. Done (its ramp
+ * session logged, by ANY road): it counts only if it held on THAT day, so a ramp done while it did not hold, or with its
+ * day not known, keeps the offer. Not yet done: it will test the lift if it holds today. Not known whether it was done
+ * (`days` null: a read failed): the offer stays (the safe side: the offer only asks).
  */
 export async function blockRampTakesOffersPlace(
-  reads: RampDayReads, profile: UserProfile, ex: Exercise, rampWeek: { start: string; end: string }, today: string,
+  reads: RampDayReads, profile: UserProfile, ex: Exercise, dayName: string, days: readonly BlockRampDay[] | null, today: string,
 ): Promise<boolean> {
   if (ex.calibration_ramp !== 'block') return false
-  const on = await rampLoggedOn(reads, ex, rampWeek, today)
-  if (on === undefined) return false
+  if (days == null) return false
+  const on = rampSessionDate(days, dayName, ex)
   const facts = await rampFactsOn(reads, profile, on ?? today, [ex])
   return rampHoldsToday(ex, { isDeload: false, ...facts })
 }

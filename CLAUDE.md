@@ -1875,8 +1875,9 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   `test:calibration-ramp` §6
 - **A block ramp counts however it was logged; a rebuild keeps the ramp's price** (Builder B7, 14 Dec 2026, CSCS mine): one
   reader judges a ramp on the facts of the day its sets were logged (`ramp-done.ts`: the break, the lift's gap, every
-  ease-off that covered the day), for the open-time sweep and the block-start offer (a ramp that did not count keeps the
-  offer); every rebuild re-prices `ramp_estimate` weeks from the ramp's max, never above it, raising only where an earned
+  ease-off that covered the day, all on his LOCAL dates), for the open-time sweep and the block-start offer (a ramp that
+  did not count keeps the offer; the ramp session is the slot's own day holding the lift, one definition for both,
+  `readBlockRampDays`, never a later log of the lift that week); every rebuild re-prices `ramp_estimate` weeks from the ramp's max, never above it, raising only where an earned
   weight would carry (`carryRampPrices`); the coach's `lift_doses` quotes the card's own weight for today.
   `test:calibration-ramp` §10, `measure:ramp-carry`
 - **"Too easy" for a lifter barred from catch-up is one step, never the 10% search** (beginner, flagged joint, "Other",

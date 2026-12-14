@@ -1343,7 +1343,12 @@ export async function getSetsForDate(userId: string, date: string, opts: { withi
  * unsent sets laid over the server's, a refused set left out), and a read that could not be made falls back to the
  * phone's copy for every date. Never throws.
  */
-export async function getSetsForDates(userId: string, dates: string[]): Promise<Map<string, ExerciseSetLog[]>> {
+export async function getSetsForDates(
+  userId: string, dates: string[],
+  /** throwOnFail: a failed read THROWS instead of answering from the offline queue alone (the block ramp's offer, B7
+   *  review: "not read" must not look like "not done"). */
+  opts: { throwOnFail?: boolean } = {},
+): Promise<Map<string, ExerciseSetLog[]>> {
   const startedAtSeq = syncSeq
   const out = new Map<string, ExerciseSetLog[]>()
   if (dates.length === 0) return out
@@ -1374,6 +1379,7 @@ export async function getSetsForDates(userId: string, dates: string[]): Promise<
   } catch {
     byDate = null
   }
+  if (byDate == null && opts.throwOnFail) throw new Error('sets for dates: read failed')
   for (const date of dates) out.set(date, settleRead(userId, date, byDate ? byDate.get(date) ?? [] : null, startedAtSeq, false).rows)
   return out
 }

@@ -2,6 +2,32 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B7 REVIEW FIXES, 14 DEC 2026: THE RAMP READER'S THREE DATE DEFECTS (all MEDIUM), FIXED.** Branch
+  `claude/b7-ramp-followups`. CSCS, mine; fails safe. Each re-measured (by reading the reads) before fixing.
+  **(1) The lift's own gap compared a UTC instant with a local date.** `rampFactsOn` asked `getLastSessionSets(id, date)`,
+  which filters `completed_at < date` and dates rows by `completed_at.slice(0, 10)`: in Sydney a ramp at 08:00 on 15 Dec
+  is 21:00 on 14 Dec UTC, so the ramp session read as its OWN "previous session", a 1-day gap, and a lift back from 4
+  weeks off read as not eased (the sweep then anchored the block, and later blocks, from an eased session). Fix: the
+  gap and its variations read `getLastWorkingSessionDate(..., liftId)`, which reads a day past and filters on the LOCAL
+  calendar (its convention, already gated west of UTC in `test:layoff`); `getLastSessionSets` is unchanged for its other
+  callers (WHEN TWO SIDES SHARE A CONVENTION: not proven safe to move for them).
+  **(2) The offer judged the latest log of the lift that week, not the ramp session.** `rampLoggedOn` took the last date
+  the lift was logged before the week ended, so a second log (another day, his own workout, the coach, "I did it")
+  became "the ramp": ramp under an ease-off then a clean log lost both anchor and offer; ramp held then a log under an
+  ease-off was anchored AND offered. Fix: ONE definition of the ramp session for sweep and offer (`ramp-done.ts`
+  `readBlockRampDays` -> `blockRampDays`: the ramp week's dates whose session, moves applied, carries a block ramp and has
+  sets; `rampSessionDate`: the slot's own day holding this lift's working sets). The offer reads it through today
+  (a ramp logged today is done); moves and sets read CHECKED, so a failed read keeps the offer (`getSetsForDates` gained
+  `throwOnFail`, other callers unchanged). `blockRampSweepDates` moved into `ramp-done.ts` (re-exported) to avoid an
+  import cycle. Side effect, deliberate: the sweep now anchors nothing when its moves or sets read fails (it used to go on
+  with no moves and the phone's queue alone); the next open retries.
+  **(3) Ease-off start and end were cut to UTC dates.** Now his local date (`adaptationsCovering`).
+  CSCS review: (1) training effect: a returning lift's ramp no longer re-anchors a block from an eased session; (2) takes
+  away nothing (a failed read keeps the offer, which only asks); (3) fundamentals unchanged; (4) no floor redefined;
+  (5) in scope. Verified: `test:calibration-ramp` 308/308 (new: Sydney cases through the fakes AND the real read on a
+  fake database, a lift logged twice in the ramp week, the ramp day holding only other lifts, failed moves / sets reads,
+  through-today); 13 mutations, 13 caught (one only after the other-lifts fixture was added). Not proven on a phone; no
+  driver reaches the block-start offer.
 - [x] **BUILDER B7, 14 DEC 2026: THE CALIBRATION RAMP'S THREE NAMED GAPS (the lead's items 8-10 of the B5i review),
   BUILT.** Branch `claude/b7-ramp-followups`. CSCS, mine; every item fails safe. Each re-measured first.
   **(8) A block ramp logged by another road** (the six-hour close, "I did it, not in the app", the coach's log tools).

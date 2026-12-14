@@ -56,7 +56,7 @@ import {
   resolvePendingAction,
   declinePendingAction,
 } from './pending-actions-store'
-import { blockRampTakesOffersPlace, realRampDayReads } from './ramp-done'
+import { blockRampTakesOffersPlace, realRampDayReads, readBlockRampDays } from './ramp-done'
 
 /** What the offer would change, and everything confirm needs to apply it without re-reading history. */
 export interface BeatTargetPayload {
@@ -213,9 +213,12 @@ export async function checkForBeatTargetOffer(
   const candidates: BeatTargetPayload[] = []
   // ONE READER, WHATEVER ROAD LOGGED IT (ramp-done.ts, item 8): a ramp done this week counts only if it held on ITS day;
   // one still to come takes the offer's place if it holds today. Not known: the offer keeps the lift.
-  const rampWeek = getWeekDateRange(planCreatedAt, currentWeek.week_number)
   const rampReads = realRampDayReads(profileId)
   const today = getLocalDateString(now)
+  // THE RAMP SESSION IS THE SWEEP'S (B7 review, item 2): the slot's own day's session, read once, through today.
+  const rampDays = currentWeek.days.some(d => d.exercises.some(e => e.calibration_ramp === 'block'))
+    ? (await readBlockRampDays(profileId, mesocycle, planCreatedAt, today, { throughToday: true }))?.days ?? null
+    : []
 
   for (const day of currentWeek.days) {
     for (let exIndex = 0; exIndex < day.exercises.length; exIndex++) {
@@ -225,7 +228,7 @@ export async function checkForBeatTargetOffer(
       // the build-up in the session"; calibration-ramp.ts): its first session's answer re-anchors the block, so it is
       // never also offered. A lift the ramp excludes keeps the offer, read TODAY (H2: a break, a joint flagged since,
       // pregnancy, a profile not read: the ramp stands down on the card, so the offer stays).
-      if (ex.calibration_ramp === 'block' && await blockRampTakesOffersPlace(rampReads, profile as UserProfile, ex, rampWeek, today)) continue
+      if (ex.calibration_ramp === 'block' && await blockRampTakesOffersPlace(rampReads, profile as UserProfile, ex, day.day, rampDays, today)) continue
       // A lift block-review already held is one that stalled. It cannot also
       // have beaten its target, and re-reading it here would be asking the
       // same four weeks the same question twice.
