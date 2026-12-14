@@ -712,6 +712,7 @@ export const APP_DECISIONS_EXEMPT: Record<string, string> = {
   'src/lib/coach-opener.ts': 'what the coach says first; the one coaching rule it carries, the raised resting heart rate, is on the sheet under heart-trends.ts',
   'src/lib/strap-live.ts': 'pairs and connects the strap and keeps its readings on the phone; it shows the number and prescribes nothing',
   'src/lib/heart-strap.ts': 'reads a chest strap over Bluetooth; it only drops readings outside 30-230 bpm, a sensor check, and prescribes nothing',
+  'src/lib/ramp-done.ts': 'reads whether a block ramp was really done on its own day (local dates, the ease-offs that covered that day, failed reads never safe), for the open-time sweep and the block offer; the rule it applies is on the sheet under calibration-ramp.ts BLOCK_RAMP',
   'src/lib/ramp-today.ts': 'asks whether a printed calibration ramp still holds today, for the card, Finish and the block offer; the exclusions it reads are on the sheet under calibration-ramp.ts FIRST_RAMP',
   'src/lib/injuries-known.ts': 'keeps an injuries list that was never read marked as not known under an ease-off; the rules that read it are on the sheet under their own files',
   'src/lib/lifter-context.ts': 'reads who is lifting off the profile for catch-up; the rule it feeds (who may catch up) is on the sheet under progression-engine.ts stepsEarned',
