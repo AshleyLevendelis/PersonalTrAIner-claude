@@ -1873,6 +1873,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   down, and the blocks after it follow); a main lift the ramp excludes keeps the offer (the offer was only ever for main
   lifts: `isMainLiftSlot`).
   `test:calibration-ramp` §6
+- **A block ramp counts however it was logged; a rebuild keeps the ramp's price** (Builder B7, 14 Dec 2026, CSCS mine): one
+  reader judges a ramp on the facts of the day its sets were logged (`ramp-done.ts`: the break, the lift's gap, every
+  ease-off that covered the day, all on his LOCAL dates), for the open-time sweep and the block-start offer (a ramp that
+  did not count keeps the offer; the ramp session is the slot's own day holding the lift, one definition for both,
+  `readBlockRampDays`, never a later log of the lift that week); every rebuild re-prices `ramp_estimate` weeks from the ramp's max, never above it, raising only where an earned
+  weight would carry (`carryRampPrices`); the coach's `lift_doses` quotes the card's own weight for today.
+  `test:calibration-ramp` §10, `measure:ramp-carry`
 - **"Too easy" for a lifter barred from catch-up is one step, never the 10% search** (beginner, flagged joint, "Other",
   pregnancy, level or injuries not known). `test:lift-effort` B5
 - **A fighter on a muscle or fat-loss goal carries on two days a week at most** (`COMBAT_CARRY_DAYS`); conditioning and

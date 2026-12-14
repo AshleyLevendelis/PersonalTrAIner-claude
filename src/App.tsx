@@ -3043,6 +3043,8 @@ function App() {
     sweepCalibrationWeek({
       profileId: profile.id,
       profile: poolProfile ?? profile,
+      // The block ramp's facts start from the stored profile and lay the ramp day's ease-offs over it (M3), as the offer.
+      rampBaseProfile: profile,
       current: () => mesocycleNow.current,
       planCreatedAt: mesocycleCreatedAt ?? profile.created_at,
       today: sweepToday,

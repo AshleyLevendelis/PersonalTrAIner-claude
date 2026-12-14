@@ -107,6 +107,14 @@ export interface CoachLiftDose {
   source_words: string
 }
 
+/** Today's kg as the card shows it (item 10): the card's row when read; else the plan's, except a ramp row, which the card
+ *  may stand down (the discount), so it is not known. */
+function todaysKg(ex: Exercise, rows: readonly Exercise[] | null | undefined): number | null {
+  const shown = rows?.find(r => r.name === ex.name)
+  if (shown) return shown.suggested_load_kg ?? null
+  return ex.calibration_ramp ? null : ex.suggested_load_kg ?? null
+}
+
 function restSeconds(rest: string | undefined): number | null {
   if (!rest) return null
   const m = /^\s*(\d+)\s*s\s*$/i.exec(rest) ?? /^\s*(\d+)\s*sec/i.exec(rest)
@@ -125,6 +133,12 @@ export function buildCoachLiftDoses(input: {
   todayDayName: string | null
   calibrationWeek: boolean
   live?: LiveLoadFacts
+  /**
+   * TODAY'S ROWS AS THE CARD SHOWS THEM (todays-card-weights.ts todaysCardRows; Builder B7, item 10): today's kg is the
+   * card's own answer, so a first ramp the card stood down (the testing week's discount) is never quoted at the stored,
+   * undiscounted estimate. Null: not read in time; a ramp row of today's then has no kg (not known), never the stored one.
+   */
+  todayRows?: readonly Exercise[] | null
 }): CoachLiftDose[] {
   const ordered = [...input.days].sort((a, b) => Number(b.day === input.todayDayName) - Number(a.day === input.todayDayName))
   const seen = new Set<string>()
@@ -150,7 +164,7 @@ export function buildCoachLiftDoses(input: {
       const from = live.related?.get(ex.name)
       out.push({
         name: ex.name, day: d.day, sets: ex.sets, reps: String(ex.reps), rest_s: restSeconds(ex.rest),
-        kg: ex.suggested_load_kg ?? null, source: key, source_words: coachLoadSourceWords(key, from ? { ...ex, load_source_from: from } : ex),
+        kg: isToday ? todaysKg(ex, input.todayRows) : ex.suggested_load_kg ?? null, source: key, source_words: coachLoadSourceWords(key, from ? { ...ex, load_source_from: from } : ex),
       })
     }
   }

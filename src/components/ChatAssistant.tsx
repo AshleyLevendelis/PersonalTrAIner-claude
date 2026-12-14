@@ -2598,6 +2598,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       todayDayName: todayMovedFrom ? todayMovedFrom.dayName : activeSession.dayName,
       calibrationWeek: !!activeMesoWeek?.isCalibrationWeek,
       live: liveLoads ?? { breakEases: easesWeights(breakStatus) },
+      // Today's kg is the card's own answer (item 10): a stood-down first ramp is quoted at the weight the card shows.
+      todayRows: cardRows,
     })
 
     return {

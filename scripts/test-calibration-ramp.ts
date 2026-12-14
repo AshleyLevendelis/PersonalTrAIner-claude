@@ -532,7 +532,8 @@ const panelSrc = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').
 check('source: the card hands Finish and the summary preview the SAME facts it drew the rows with (rampToday)', /onCalibrationSessionFinished\?\.\(\{ date: today, dayName: workout\.day, day: \{ liftEased: rampToday\.liftEased, adaptationsKnown \} \}\)/.test(panelSrc) && /planCalibrationAnchors\(mesocycle, profile, liveWeek, workout\.day, [^\n]*\{ liftEased: rampToday\.liftEased, adaptationsKnown \}\)/.test(panelSrc))
 const offerSrc = readFileSync('src/lib/beat-target-offer.ts', 'utf8').replace(/\/\/.*$/gm, '')
 const loop = offerSrc.slice(offerSrc.indexOf('if (!isMainLiftSlot(ex)) continue'), offerSrc.indexOf('const plannedKg = ex.suggested_load_kg'))
-check('source: the block-start offer skips a block-ramp slot only where the ramp HOLDS today (his 12 Dec ruling; H2; DB-bound, so read, not run)', /if \(ex\.calibration_ramp === 'block' && rampHolds\(ex\)\) continue/.test(loop) && /rampHoldsToday\(ex, \{ isDeload: false, liftEased: name => eased\.get\(name\) \?\? null, profile: pool \}\)/.test(offerSrc) && /if \(adaptations == null \|\| last == null\) return \(\) => false/.test(offerSrc))
+const doneSrc = readFileSync('src/lib/ramp-done.ts', 'utf8').replace(/\/\/.*$/gm, '')
+check('source: the block-start offer skips a block-ramp slot only where the ramp takes its place (his 12 Dec ruling; H2; item 8: ramp-done.ts, run below)', /if \(ex\.calibration_ramp === 'block' && await blockRampTakesOffersPlace\(rampReads, profile as UserProfile, ex, day\.day, rampDays, today\)\) continue/.test(loop) && /return rampHoldsToday\(ex, \{ isDeload: false, \.\.\.facts \}\)/.test(doneSrc) && /if \(adaptations == null \|\| last == null\) return NOT_KNOWN/.test(doneSrc))
 
 // ---------------------------------------------------------------------------
 console.log('\n7. The lead\'s re-review of f88f3f0: one per-lift fact, not known is not "none", the clamps, the holds, the level')
@@ -593,13 +594,20 @@ const appRaw = readFileSync('src/App.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 check('source: App\'s ease-off list is KNOWN only after a read that did not fail (the edit context\'s own flag, or the checked read)',
   /setAdaptationsKnown\(context\.adaptationsRead\)/.test(appRaw) && /if \(r\.failed\) \{ setAdaptationsKnown\(false\); return \}/.test(appRaw) && /adaptationsKnown=\{adaptationsKnown\}/.test(appRaw)
   && /adaptationsRead = !active\.failed/.test(readFileSync('src/lib/plan-edit-context.ts', 'utf8')))
-const offerRaw = readFileSync('src/lib/beat-target-offer.ts', 'utf8').replace(/\/\/.*$/gm, '')
-check('source (item 1, the offer; DB-bound): each block ramp\'s easing is ITS OWN gap from history, and a read that fails is not known',
-  /eased\.set\(ex\.name, easesWeights\(liftLayoff\(whole, slot\.d, today\)\)\)/.test(offerRaw) && /if \(slot == null\) \{ eased\.set\(ex\.name, null\); return \}/.test(offerRaw) && /if \(own == null\) \{ eased\.set\(ex\.name, null\); return \}/.test(offerRaw)
-  && /getLastSessionSets\(profileId, ex\.id \?\? getExerciseId\(ex\.name\), today, \{ throwOnFail: true \}\)/.test(offerRaw) && /mainSlotLastDate\(/.test(offerRaw))
+const offerRaw = readFileSync('src/lib/ramp-done.ts', 'utf8').replace(/\/\/.*$/gm, '')
+check('source (item 1, the offer, now ramp-done.ts; DB-bound): each block ramp\'s easing is ITS OWN gap from history, and a read that fails is not known',
+  /eased\.set\(ex\.name, easesWeights\(liftLayoff\(whole, slotLastDate\(own, variations\), date\)\)\)/.test(offerRaw) && /if \(lasts == null\) \{ eased\.set\(ex\.name, null\); return \}/.test(offerRaw)
+  && /liftLastDate: \(id, before\) => getLastWorkingSessionDate\(profileId, before, id, \{ strict: true \}\)/.test(offerRaw) && /MAIN_LIFT_VARIATIONS\[ex\.name\]/.test(offerRaw))
 // ITEM 6: the sweep on open sees what Finish sees.
 const sweepSrc = appRaw.slice(appRaw.indexOf('sweepCalibrationWeek({') - 400, appRaw.indexOf('sweepCalibrationWeek({') + 300)
 check('item 6: the sweep on open waits for the ease-off read and runs on the card\'s profile (poolProfile)', /!adaptationsKnown\) return/.test(sweepSrc) && /profile: poolProfile \?\? profile,/.test(sweepSrc))
+// B7 REVIEW M3: the block ramp's facts start from the STORED profile on both roads (the sweep and the offer), never one
+// with today's ease-offs already laid over: rampFactsOn lays the ramp day's own.
+const appNoComments = appRaw.replace(/\/\/.*$/gm, '')
+const offerCall = appNoComments.slice(appNoComments.indexOf('checkForBeatTargetOffer({'), appNoComments.indexOf('checkForBeatTargetOffer({') + 300)
+check('B7 review M3: the sweep hands the block ramp the stored profile (rampBaseProfile: profile), as the offer gets the stored one (restoredProfile)',
+  /rampBaseProfile: profile,/.test(appNoComments) && !/rampBaseProfile: poolProfile/.test(appNoComments) && /profile: restoredProfile,/.test(offerCall)
+  && /rampFactsOn\(reads, params\.rampBaseProfile, d\.date, d\.ramps\)/.test(readFileSync('src/lib/calibration-anchor.ts', 'utf8')))
 // ITEM 4: a table-ceiling clamp on the forced path records its hold.
 const db = getExerciseEntry('Dumbbell Bench Press')!
 const dbCeiling = getLoadingCeilingKg(db, categorize(db))
@@ -660,8 +668,8 @@ check('C: a lowered lift that carried a hold records "coherence", never the old 
 const calSrcC = readFileSync('src/lib/calibration-anchor.ts', 'utf8').replace(/\/\/.*$/gm, '')
 check('source: the repricing settles the whole week with generation\'s own settle', /if \(touched\) settleWeekLoads\(clamped\)/.test(calSrcC) && !/enforceLoadCoherence\(clamped\)/.test(calSrcC))
 // D: the offer's ease-off read reports failure.
-const offerD = readFileSync('src/lib/beat-target-offer.ts', 'utf8').replace(/\/\/.*$/gm, '')
-check('D: the offer reads ease-offs through the CHECKED read, so a failed read is not known', /getActiveAdaptationsChecked\(profileId\)\.then\(r => \(r\.failed \? null : r\.rows\), \(\) => null\)/.test(offerD) && !/getActiveAdaptations\(profileId\)/.test(offerD))
+const offerD = readFileSync('src/lib/ramp-done.ts', 'utf8').replace(/\/\/.*$/gm, '')
+check('D: the offer reads ease-offs through a CHECKED read, so a failed read is not known', /reads\.adaptations\(\)\.then\(r => \(r\.failed \? null : r\.rows\), \(\) => null\)/.test(offerD) && /getAllAdaptationsChecked\(profileId\)/.test(offerD) && !/getActiveAdaptations\(profileId\)/.test(offerD))
 // E: stale facts and flips.
 const panelE = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 const weightsEffect = panelE.slice(panelE.indexOf('void todaysCardWeights(') - 200, panelE.indexOf('void todaysCardWeights('))
@@ -719,7 +727,7 @@ const lastFn = storeSrc.slice(storeSrc.indexOf('export async function getLastSes
 check('source: the history read tells its caller when it answered from the queue alone (an error answer and a throw)', /if \(answered\.error\) opts\.onFail\?\.\(\)/.test(lastFn) && /if \(opts\.throwOnFail\) throw e\s*\n\s*opts\.onFail\?\.\(\)/.test(lastFn))
 const engSrc = readFileSync('src/lib/progression-engine.ts', 'utf8')
 check('source: the recommendation passes the failure on', /getLastSessionSets\(profileId, exerciseId, before, \{ onFail: ctx\.onReadFail \}\)/.test(engSrc))
-check('source: the offer reads the close variations through the throwing read too', /mainSlotLastDate\(\(id, before\) => getLastSessionSets\(profileId, id, before, \{ throwOnFail: true \}\), ex\.name, own\.d, today, \{ checked: true \}\)/.test(offerD))
+check('source: the offer reads the close variations through the same local-date read, and any failure is not known', /const ids = \[ex\.id \?\? getExerciseId\(ex\.name\), \.\.\.\(MAIN_LIFT_VARIATIONS\[ex\.name\] \?\? \[\]\)/.test(offerD) && /Promise\.all\(ids\.map\(id => reads\.liftLastDate\(id, date\)\)\)\.then\(r => r, \(\) => null\)/.test(offerD))
 // ITEMS 2 AND 5: the settle never lowers a row another road set, and a matched row lowered again keeps 'matched'.
 const roads = (arm1: Partial<Exercise>) => m.map(w => (w.block_number ?? 1) < 2 ? w : { ...w, days: w.days.map((d, i) => i === 0 ? { ...d, exercises: [
   { ...lift, name: 'Barbell Bench Press', suggested_load_kg: 80, suggested_load: '~80kg', load_hold: undefined, load_from_log: undefined, weight_set_by_user: undefined, block_hold_note: undefined, calibration_ramp: undefined },
@@ -894,6 +902,247 @@ check('item 4: the restore applies its ease-offs only to the profile it restored
     && !/setActiveAdaptations\(r\.rows\)/.test(appA) && !/setActiveAdaptations\(context\.adaptations\)/.test(appA))
   check('source: App\'s ease-off order is makeEaseOffReads, and begin() is called only where a full read starts',
     /const adaptationsOrder = useRef\(makeEaseOffReads\([^\n]*\)\)\.current/.test(appA) && (appA.match(/adaptationsOrder\.begin\(\)/g) ?? []).length === 2)
+}
+
+// ---------------------------------------------------------------------------
+console.log('\n10. Builder B7 (the lead\'s items 8-10): a ramp logged by any road, a rebuild keeps the ramp\'s price, the coach quotes the card')
+{
+  const { adaptationsCovering, rampFactsOn, rampSessionDate, blockRampDays, blockRampTakesOffersPlace, realRampDayReads } = await import('../src/lib/ramp-done')
+  const { getLocalDateString } = await import('../src/lib/dev-clock')
+  const { addDays } = await import('../src/lib/session-move')
+  const { blockRampSweepDates, planBlockRampSweep } = await import('../src/lib/calibration-anchor')
+  const { carryRampPrices, keepAfterRebuild } = await import('../src/lib/keep-his-lifts')
+  const { buildCoachLiftDoses } = await import('../src/lib/coach-load-source')
+  type Reads = import('../src/lib/ramp-done').RampDayReads
+  type Row = import('../src/lib/plan-adaptations-store').PlanAdaptationRow
+  const ease = (code: string, start: string, end: string | null, expires: string): Row => ({ id: code, profile_id: 'p', kind: 'injury', status: end ? 'ended_early' : 'active', injury_code: code, equipment_override: null, severity: null, reason: null, affected_week_numbers: [], pre_image: [], pending_action_id: null, starts_at: `${start}T09:00:00.000Z`, expires_at: `${expires}T09:00:00.000Z`, ended_at: end ? `${end}T09:00:00.000Z` : null, created_at: `${start}T09:00:00.000Z` })
+  // ITEM 8: which ease-offs covered a day, running or ended since.
+  const cov = adaptationsCovering([ease('knees', '2026-10-01', '2026-10-09', '2026-10-20'), ease('wrists', '2026-10-10', null, '2026-10-20'), ease('hips', '2026-09-20', '2026-10-02', '2026-10-20')], '2026-10-06')
+  check('item 8: an ease-off that covered the day counts though it ENDED since; one started after or ended before does not', cov.map(a => a.injury_code).join(',') === 'knees' && cov.every(a => a.status === 'active'), cov)
+  const dateIn = (weekNo: number, plus = 2) => { const d = new Date(`${p.created_at!.slice(0, 10)}T12:00:00`); d.setDate(d.getDate() + (weekNo - 1) * 7 + plus); return d.toISOString().slice(0, 10) }
+  const laterScope = blockRampSweepDates(m, p.created_at as string, dateIn(start2.week_number + 5))
+  const rampWeekNo = start2.week_number
+  const sweepScope = blockRampSweepDates(m, p.created_at as string, dateIn(rampWeekNo + 1))
+  check('fixture: the block ramp is in the first week of block 2', (start2.block_number ?? 1) === 2 && day2.exercises.some(e => e.calibration_ramp === 'block'), [start2.block_number, start2.week_number])
+  check('item 8: the ramp sweep reads the ramp week\'s dates before today while he is in that block', !!sweepScope && sweepScope.weekNumber === rampWeekNo && sweepScope.dates.length === 7, sweepScope)
+  check('...never a block behind him (in the next block it reads THAT block\'s ramp week), nothing in block 1 or on the ramp week\'s first day', laterScope?.weekNumber !== rampWeekNo && (laterScope == null || laterScope.weekNumber > rampWeekNo) && blockRampSweepDates(m, p.created_at as string, '2026-09-10') == null && blockRampSweepDates(m, p.created_at as string, sweepScope?.dates[0] ?? '') == null)
+  const rampDate = sweepScope?.dates[2] ?? '2026-10-07'
+  const prevDate = (() => { const d = new Date(`${rampDate}T12:00:00`); d.setDate(d.getDate() - 2); return d.toISOString().slice(0, 10) })()
+  const blId = bl.id ?? getExerciseId(bl.name)
+  // THE FAKE HOLDS LOGGED INSTANTS, as the server does (B7 review, item 1): a set at 10:00 local, written as UTC, and read
+  // back as his LOCAL date. The east-of-UTC cases below run in Sydney, where 10:00 is the evening before in UTC.
+  const at10 = (date: string) => new Date(`${date}T10:00:00`).toISOString()
+  const fakeReads = (o: { working?: string[]; adaptFails?: boolean; liftFails?: boolean; rows?: Row[]; loggedOn?: string | null; liftLast?: string | null } = {}): Reads => ({
+    adaptations: async () => (o.adaptFails ? { rows: [], failed: true } : { rows: o.rows ?? [], failed: false }),
+    lastWorkingDate: async (before: string) => (o.working ?? [prevDate, rampDate]).filter(d => d < before).sort().pop() ?? null,
+    liftLastDate: async (id: string, before: string) => {
+      if (o.liftFails) throw new Error('read failed')
+      if (id !== blId) return null
+      const last = o.liftLast === undefined ? prevDate : o.liftLast
+      const logged = [o.loggedOn, last].filter((d): d is string => !!d).map(at10)
+      return logged.map(i => getLocalDateString(new Date(i))).filter(d => d < before).sort().pop() ?? null
+    },
+  })
+  const heldOn = async (r: Reads, prof: UserProfile = p) => rampHoldsToday(bl, { isDeload: false, ...(await rampFactsOn(r, prof, rampDate, [bl])) })
+  check('item 8: the day\'s facts, all read and no break: the ramp held that day', await heldOn(fakeReads()))
+  check('...a break before that day (last trained 6 weeks before): it did not hold', !(await heldOn(fakeReads({ working: ['2026-08-20', rampDate], liftLast: '2026-08-20' }))))
+  check('...the whole break read AS OF that day (the lift itself new to him, every lift last trained 6 weeks before it): it did not hold', !(await heldOn(fakeReads({ working: ['2026-08-20', rampDate], liftLast: null }))) && (await heldOn(fakeReads({ working: [prevDate, rampDate], liftLast: null }))))
+  check('...an ease-off that covered that day, ended since: it did not hold (a joint flagged then)', !(await heldOn(fakeReads({ rows: ['knees', 'shoulders', 'lower_back', 'elbows', 'wrists', 'hips'].map(c => ease(c, prevDate, '2026-12-01', '2026-12-30')) }))))
+  check('...the ease-off read failed: not known, it did not count', !(await heldOn(fakeReads({ adaptFails: true }))))
+  check('...the lift\'s own read failed: not known, it did not count', !(await heldOn(fakeReads({ liftFails: true }))))
+  // ITEM 1, EAST OF UTC: the ramp session itself is never its own "last time".
+  const tz0 = process.env.TZ
+  process.env.TZ = 'Australia/Sydney'
+  const fourWeeksBack = addDays(rampDate, -28)
+  const returning = fakeReads({ working: [fourWeeksBack, rampDate], loggedOn: rampDate, liftLast: fourWeeksBack })
+  const sydneyEased = (await rampFactsOn(returning, p, rampDate, [bl])).liftEased(bl.name)
+  check('item 1 (Sydney): a ramp logged at 10:00 local (the evening before in UTC), back after 4 weeks off the lift: the lift\'s own gap is 4 weeks, so it is eased and did not hold',
+    sydneyEased === true && !(await heldOn(returning)), { sydneyEased, at: at10(rampDate) })
+  // THE REAL READ, through the store, on a fake database that honours its filters: local dates both sides.
+  type DbRow = Record<string, unknown>
+  let dbRows: DbRow[] = []
+  let dbFails = false
+  const fakeFrom = (table: string) => {
+    const filters: ((r: DbRow) => boolean)[] = []
+    const chain: Record<string, unknown> = {}
+    chain.select = () => chain
+    chain.eq = (c: string, v: unknown) => { filters.push(r => r[c] === v); return chain }
+    chain.lt = (c: string, v: unknown) => { filters.push(r => String(r[c]) < String(v)); return chain }
+    let lim = Infinity
+    chain.order = () => chain
+    chain.limit = (n: number) => { lim = n; return chain }
+    chain.then = (resolve: (v: unknown) => void) => resolve(dbFails ? { data: null, error: { message: 'TypeError: Failed to fetch' } } : { data: dbRows.filter(r => r.__table === table && filters.every(f => f(r))).sort((x, y) => String(y.completed_at).localeCompare(String(x.completed_at))).slice(0, lim), error: null })
+    return chain
+  }
+  const { setSupabaseClient } = await import('../src/lib/supabase')
+  setSupabaseClient({ from: fakeFrom } as never)
+  const dbRow = (instant: string, exId = blId): DbRow => ({ __table: 'exercise_set_logs', user_id: 'p1', exercise_id: exId, is_warmup: false, drop_index: 0, weight_kg: 60, is_bodyweight: false, reps_completed: 8, session_id: instant, set_number: 1, completed_at: instant })
+  dbRows = [dbRow(at10(fourWeeksBack)), dbRow(at10(rampDate))]
+  const realLast = await realRampDayReads('p1').liftLastDate(blId, rampDate).then(v => v, e => `threw ${e}`)
+  check('item 1 (Sydney, the real read): the lift\'s last date before its ramp day is 4 weeks back, never the ramp session itself', realLast === fourWeeksBack, { realLast, fourWeeksBack, rows: dbRows.map(r => r.completed_at) })
+  // B7 REVIEW NOTE: the date bound is IN the read. 45 sets on the ramp day itself (a busy session) must not fill the
+  // 40-row window and hide the session four weeks back.
+  dbRows = [dbRow(at10(fourWeeksBack)), ...Array.from({ length: 45 }, (_, i) => dbRow(new Date(`${rampDate}T10:${String(i).padStart(2, '0')}:00`).toISOString()))]
+  const busyLast = await realRampDayReads('p1').liftLastDate(blId, rampDate).then(v => v, e => `threw ${e}`)
+  const busyWhole = await realRampDayReads('p1').lastWorkingDate(rampDate).then(v => v, e => `threw ${e}`)
+  check('B7 review note (Sydney): 45 sets on the ramp day do not hide the session 4 weeks before it (the bound is in the read, not after the 40)', busyLast === fourWeeksBack && busyWhole === fourWeeksBack, { busyLast, busyWhole })
+  // B7 REVIEW M1: a failed read with no signal is NOT KNOWN on the ramp's road, never "never trained" from an empty queue.
+  dbFails = true
+  const { getLastWorkingSessionDate: lastDateOf } = await import('../src/lib/set-log-store')
+  const looseOffline = await lastDateOf('p1', rampDate, blId).then(v => v, e => `threw ${e}`)
+  const strictLift = await realRampDayReads('p1').liftLastDate(blId, rampDate).then(v => v, () => 'rejected')
+  const strictWhole = await realRampDayReads('p1').lastWorkingDate(rampDate).then(v => v, () => 'rejected')
+  const factsOffline = await rampFactsOn({ ...realRampDayReads('p1'), adaptations: async () => ({ rows: [], failed: false }) }, p, rampDate, [bl])
+  dbFails = false
+  check('fixture: the read looks offline, and the loose (other callers\') read answers from the empty queue: null, "never trained"', looseOffline === null, looseOffline)
+  check('B7 review M1: the ramp\'s reads reject on that failure (lift and whole history), so the lift\'s easing is NOT KNOWN and the ramp does not count',
+    strictLift === 'rejected' && strictWhole === 'rejected' && factsOffline.liftEased(bl.name) === null && !rampHoldsToday(bl, { isDeload: false, ...factsOffline }), { strictLift, strictWhole })
+  // ITEM 3: an ease-off begun at 08:00 local on the ramp day is the ramp day's (22:00 UTC the day before is not).
+  const morning = new Date(`${rampDate}T08:00:00`).toISOString()
+  const covSyd = adaptationsCovering([{ ...ease('knees', rampDate, null, '2026-12-30'), starts_at: morning }], addDays(rampDate, -1))
+  const covSyd2 = adaptationsCovering([{ ...ease('knees', '2026-09-01', null, '2026-12-30'), ended_at: new Date(`${rampDate}T08:00:00`).toISOString(), status: 'ended_early' }], rampDate)
+  check('item 3 (Sydney): an ease-off started at 08:00 local did not cover the day before; one ended at 08:00 local covered that day', covSyd.length === 0 && covSyd2.length === 1, { morning, covSyd, covSyd2 })
+  process.env.TZ = tz0
+  // ITEM 2: THE RAMP SESSION IS THE SWEEP'S, never the latest log of the lift that week.
+  const weekDates = sweepScope?.dates ?? []
+  const rampDay = weekDates.find(d => blockRampDays(start2, [d], [], new Map([[d, blockLog]])).some(x => x.dayName === day2.day)) ?? rampDate
+  const laterDate = weekDates.find(d => d > rampDay && d !== rampDay) ?? weekDates[weekDates.length - 1]
+  const twice = new Map<string, ExerciseSetLog[]>([[rampDay, blockLog], [laterDate, [set(bl.name, 50, 8, 7, 1)]]])
+  const days = blockRampDays(start2, weekDates, [], twice)
+  const { sessionForDate: sessionOn } = await import('../src/lib/session-move')
+  const sessions = weekDates.flatMap(date => { const d = sessionOn({ date, plan: start2.days, moves: [] }).day; return d ? [{ date, dayName: d.day }] : [] })
+  const readOf = (dd: typeof days) => ({ days: dd, sessions })
+  check('fixture: the lift is logged twice in the ramp week, on its ramp day and a later day', !!laterDate && laterDate > rampDay && days.length >= 1, { rampDay, laterDate, days: days.map(d => d.date) })
+  check('item 2: the ramp session is the slot\'s own day, never the later log of the same lift', rampSessionDate(days, day2.day, bl) === rampDay && rampSessionDate(days, day2.day + 'x', bl) === null)
+  const otherOnly = blockRampDays(start2, weekDates, [], new Map([[rampDay, [set('Some Other Lift', 20, 10, 7, 1)]]]))
+  check('...the ramp day logged with only OTHER lifts (the ramp lift skipped): not its ramp session', otherOnly.length >= 1 && rampSessionDate(otherOnly, day2.day, bl) === null, otherOnly.map(d => d.date))
+  check('...not logged yet: null (still to come)', rampSessionDate(blockRampDays(start2, weekDates, [], new Map()), day2.day, bl) === null)
+  // The offer judges the ramp day: ramp under a break, a clean later log of the lift keeps the offer...
+  const breakThenClean = (o: { rampHeld: boolean }): Reads => ({
+    adaptations: async () => ({ rows: [], failed: false }),
+    lastWorkingDate: async before => (o.rampHeld ? [addDays(rampDay, -2), rampDay, laterDate] : ['2026-06-01', rampDay, laterDate]).filter(d => d < before).sort().pop() ?? null,
+    liftLastDate: async (id, before) => id !== blId ? null : (o.rampHeld ? [addDays(rampDay, -2), rampDay, laterDate] : ['2026-06-01', rampDay, laterDate]).filter(d => d < before).sort().pop() ?? null,
+  })
+  check('item 2: ramp done during a break, the lift logged again cleanly later that week: the offer stays (judged on the RAMP day)',
+    !(await blockRampTakesOffersPlace(breakThenClean({ rampHeld: false }), p, bl, day2.day, readOf(days), laterDate)))
+  check('...ramp held on its day, a later log under an ease-off: the ramp takes the offer\'s place (anchored, never also offered)',
+    await blockRampTakesOffersPlace({ ...breakThenClean({ rampHeld: true }), adaptations: async () => ({ rows: ['knees', 'shoulders', 'lower_back', 'elbows', 'wrists', 'hips'].map(c => ease(c, laterDate, null, '2026-12-30')), failed: false }) }, p, bl, day2.day, readOf(days), addDays(laterDate, 1)))
+  check('...a ramp still to come takes it while it holds today; not when today\'s facts are not known',
+    await blockRampTakesOffersPlace(fakeReads({ liftLast: '2026-09-28' }), p, bl, day2.day, readOf([]), weekDates[0] ?? rampDate)
+    && !(await blockRampTakesOffersPlace(fakeReads({ liftLast: '2026-09-28', adaptFails: true }), p, bl, day2.day, readOf([]), weekDates[0] ?? rampDate)))
+  check('...whether it was done not known (the read failed): the offer keeps the lift; a lift with no block ramp never takes it',
+    !(await blockRampTakesOffersPlace(fakeReads(), p, bl, day2.day, null, laterDate)) && !(await blockRampTakesOffersPlace(fakeReads(), p, { ...bl, calibration_ramp: undefined }, day2.day, readOf(days), laterDate)))
+  // B7 REVIEW M2: the slot's ramp day PASSED with no ramp session (not trained, or the lift logged on another day by his own
+  // workout, the coach or "I did it"): the ramp did not happen and the sweep anchors nothing, so the offer keeps the lift,
+  // whatever today's facts say. Only a ramp day today or ahead is judged on today's facts.
+  const onlyLater = blockRampDays(start2, weekDates, [], new Map([[laterDate, [set(bl.name, 50, 8, 7, 1)]]]))
+  const holdsNow = fakeReads({ liftLast: '2026-09-28' })
+  check('fixture: today\'s facts hold (a ramp still ahead takes the offer\'s place) and the ramp day is in the read\'s sessions', await blockRampTakesOffersPlace(holdsNow, p, bl, day2.day, readOf([]), rampDay) && sessions.some(x => x.dayName === day2.day && x.date === rampDay))
+  check('B7 review M2: the ramp day passed untrained: the offer keeps the lift (never suppressed on today\'s facts)', !(await blockRampTakesOffersPlace(holdsNow, p, bl, day2.day, readOf([]), laterDate)))
+  check('...the ramp day passed and the lift was logged only on ANOTHER day that week: the offer keeps it', rampSessionDate(onlyLater, day2.day, bl) === null && !(await blockRampTakesOffersPlace(holdsNow, p, bl, day2.day, readOf(onlyLater), addDays(laterDate, 1))))
+  // THE READ (readBlockRampDays): today counts for the offer, and a failed read is NOT KNOWN (null), never "not done".
+  const { readBlockRampDays, blockRampSweepDates: sweepDatesOf } = await import('../src/lib/ramp-done')
+  const lastRampDate = weekDates[weekDates.length - 1]
+  const toLast = sweepDatesOf(m, p.created_at as string, lastRampDate)
+  const toLastIncl = sweepDatesOf(m, p.created_at as string, lastRampDate, { throughToday: true })
+  check('the offer reads its ramp week THROUGH today (a ramp logged today is done); the sweep, before it',
+    !!toLast && !toLast.dates.includes(lastRampDate) && !!toLastIncl && toLastIncl.dates.includes(lastRampDate), { toLast, toLastIncl })
+  let failOn: 'none' | 'moves' | 'sets' = 'none'
+  const sessionFrom = (table: string) => {
+    const q: { not?: boolean; inCol?: string; inVals?: unknown[] } = {}
+    const chain: Record<string, unknown> = {}
+    for (const k of ['select', 'eq', 'gte', 'lte', 'order', 'limit']) chain[k] = () => chain
+    chain.not = () => { q.not = true; return chain }
+    chain.in = (c: string, v: unknown[]) => { q.inCol = c; q.inVals = v; return chain }
+    chain.then = (resolve: (v: unknown) => void) => {
+      const err = { message: 'boom' }
+      if (table === 'workout_sessions' && q.not) return resolve(failOn === 'moves' ? { data: null, error: err } : { data: [], error: null })
+      if (table === 'workout_sessions') return resolve(failOn === 'sets' ? { data: null, error: err } : { data: [{ id: 'ramp-s', date: rampDay }], error: null })
+      return resolve({ data: [{ user_id: 'p1', session_id: 'ramp-s', exercise_id: blId, exercise_name: bl.name, set_number: 1, is_warmup: false, drop_index: 0, weight_kg: 60, reps_completed: 8, is_bodyweight: false, completed_at: at10(rampDay) }], error: null })
+    }
+    return chain
+  }
+  setSupabaseClient({ from: sessionFrom } as never)
+  const readOk = await readBlockRampDays('p1', m, p.created_at as string, lastRampDate, { throughToday: true }).catch(e => `threw ${e}`)
+  failOn = 'moves'
+  const readMovesFail = await readBlockRampDays('p1', m, p.created_at as string, lastRampDate, { throughToday: true }).catch(e => `threw ${e}`)
+  failOn = 'sets'
+  const readSetsFail = await readBlockRampDays('p1', m, p.created_at as string, lastRampDate, { throughToday: true }).catch(e => `threw ${e}`)
+  failOn = 'none'
+  check('the read finds the ramp session from the log', typeof readOk === 'object' && readOk != null && rampSessionDate(readOk.days, day2.day, bl) === rampDay, readOk)
+  check('...and names the session on every date read, logged or not (the ramp day included)', typeof readOk === 'object' && readOk != null && readOk.sessions.some(x => x.dayName === day2.day && x.date === rampDay) && readOk.sessions.length > readOk.days.length, typeof readOk === 'object' ? readOk?.sessions : readOk)
+  check('...the moves read failed: not known (null), never "not done"', readMovesFail === null, readMovesFail)
+  check('...the sets read failed: not known (null), never "not done"', readSetsFail === null, readSetsFail)
+  const doneSrc8 = readFileSync('src/lib/ramp-done.ts', 'utf8').replace(/\/\/.*$/gm, '')
+  const offerSrc8 = readFileSync('src/lib/beat-target-offer.ts', 'utf8').replace(/\/\/.*$/gm, '')
+  check('source: the sweep and the offer read the ramp sessions through ONE reader (readBlockRampDays -> blockRampDays)',
+    /readBlockRampDays\(profileId, current\(\), planCreatedAt, today\)/.test(readFileSync('src/lib/calibration-anchor.ts', 'utf8')) && /readBlockRampDays\(profileId, mesocycle, planCreatedAt, today, \{ throughToday: true \}\)/.test(offerSrc8)
+    && /days: blockRampDays\(week, dates, moves\.moves, setsByDate\)/.test(doneSrc8) && !/\.slice\(0, 10\)/.test(doneSrc8))
+  // THE SWEEP: the same decision as Finish, on the day's own facts.
+  const finishSame = planCalibrationAnchors(m, p, start2.week_number, day2.day, blockLog, DAY)
+  const swept = planBlockRampSweep(m, p, start2.week_number, [{ date: rampDate, dayName: day2.day, sets: blockLog, facts: { liftEased: () => false, profile: p } }])
+  check('item 8: a block ramp logged by another road, its day held, re-anchors the block exactly as Finish would', swept.applied.length > 0 && JSON.stringify(swept.next) === JSON.stringify(finishSame.next) && swept.nextWeekNumber === start2.week_number + 1, swept.applied)
+  const sweptNot = planBlockRampSweep(m, p, start2.week_number, [{ date: rampDate, dayName: day2.day, sets: blockLower, facts: { liftEased: () => null, profile: p } }])
+  const sweptEased = planBlockRampSweep(m, p, start2.week_number, [{ date: rampDate, dayName: day2.day, sets: blockLower, facts: { liftEased: () => true, profile: p } }])
+  const sweptNoProfile = planBlockRampSweep(m, p, start2.week_number, [{ date: rampDate, dayName: day2.day, sets: blockLog, facts: { liftEased: () => false, profile: null } }])
+  check('...and with its day not known, eased, or its profile not read: nothing, up or down', same(sweptNot) && same(sweptEased) && same(sweptNoProfile))
+  const calSrc8 = readFileSync('src/lib/calibration-anchor.ts', 'utf8').replace(/\/\/.*$/gm, '')
+  check('source: the open-time sweep reaches the block ramp when there is no testing week to sweep, on each date\'s own facts',
+    /if \(!scope\) return sweepBlockRamp\(params\)/.test(calSrc8) && /facts: await rampFactsOn\(reads, params\.rampBaseProfile, d\.date, d\.ramps\)/.test(calSrc8))
+
+  // ITEM 9: a rebuild carries the ramp's price, never above it.
+  const rebuildFixture = async (factor: number, loadCarries: boolean, seedKey: string) => {
+    setRandomSource(seededRngFromKey(seedKey))
+    let fresh: MesocycleWeek[]
+    try { fresh = generateMesocycle(p, generateExercisePlan(p, []).plan) } finally { resetRandomSource() }
+    const kg = (lift.suggested_load_kg ?? 40) * factor
+    const ramped = planCalibrationAnchors(m, p, week1.week_number, day1.day, [1, 2, 3].map(n => set(lift.name, kg, 8, 8, n)), DAY).next
+    // A rebuild from week 5 keeps the weeks behind him as they are (the one rebuild road regenerates from the live week).
+    fresh = fresh.map(w => (w.week_number < 5 ? ramped.find(x => x.week_number === w.week_number)! : w))
+    const regenerated = (wn: number, dn: string) => fresh.find(w => w.week_number === wn)?.days.find(d => d.day === dn) !== ramped.find(w => w.week_number === wn)?.days.find(d => d.day === dn)
+    const plain = await keepAfterRebuild(ramped, fresh, { liveWeek: 5, exclusions: [], profileFor: () => p, planCreatedAt: p.created_at, loadCarries })
+    return { ramped, fresh, plain, regenerated }
+  }
+  const rows = (plan: MesocycleWeek[], wn: number) => plan.find(w => w.week_number === wn)!.days.flatMap(d => d.exercises).filter(e => e.name === lift.name && e.suggested_load_kg != null).map(e => e.suggested_load_kg!)
+  const rampRowsOf = (plan: MesocycleWeek[]) => plan.flatMap(w => w.days.flatMap(d => d.exercises.filter(e => e.name === lift.name && e.load_source === 'ramp_estimate').map(() => w.week_number)))
+  const light = await rebuildFixture(0.75, true, 'b7-light')
+  const lightWeeks = [...new Set(rampRowsOf(light.ramped))].filter(n => n >= 5)
+  const freshAbove = lightWeeks.filter(n => Math.max(...rows(light.fresh, n)) > Math.max(...rows(light.ramped, n)) + 0.01)
+  check('fixture: the ramp came in light, and the fresh rebuild\'s table prices sit ABOVE it in later weeks (the measured defect)', lightWeeks.length >= 4 && freshAbove.length > 0, [lightWeeks, freshAbove])
+  const above = lightWeeks.flatMap(n => rows(light.plain, n).filter(kg => kg > Math.max(...rows(light.ramped, n)) + 0.01).map(kg => `wk${n} ${kg}`))
+  check('item 9: after a rebuild (Update my plan, a change of days or length), no later week is priced above what the ramp proved', above.length === 0, above.slice(0, 5))
+  check('...and the rows it re-prices say they are the ramp\'s estimate, never history', lightWeeks.every(n => light.plain.find(w => w.week_number === n)!.days.flatMap(d => d.exercises).filter(e => e.name === lift.name && e.suggested_load_kg != null).every(e => e.load_source === 'ramp_estimate' || e.load_from_log || e.weight_set_by_user)))
+  const lightNoCarry = await rebuildFixture(0.75, false, 'b7-light')
+  check('...on a road about load too (an injury, the kit, a ceiling): a LOWER ramp price is always kept', lightWeeks.every(n => Math.max(...rows(lightNoCarry.plain, n)) <= Math.max(...rows(light.ramped, n)) + 0.01))
+  const heavy = await rebuildFixture(1.3, true, 'b7-heavy')
+  const heavyWeeks = [...new Set(rampRowsOf(heavy.ramped))].filter(n => n >= 5 && !heavy.ramped.find(w => w.week_number === n)!.is_deload)
+  const heavyBack = heavyWeeks.filter(n => Math.max(...rows(heavy.plain, n)) >= Math.max(...rows(heavy.ramped, n)) - 0.01)
+  check('fixture: the ramp came in heavy, above the table', heavyWeeks.some(n => Math.max(...rows(heavy.fresh, n)) < Math.max(...rows(heavy.ramped, n)) - 0.01), heavyWeeks)
+  check('item 9: on a road not about load (days, length, the plan update) the HIGHER ramp price comes with his lift, as an earned weight does', heavyBack.length === heavyWeeks.length && heavyWeeks.length > 0, [heavyWeeks, heavyBack])
+  const heavyNoCarry = await rebuildFixture(1.3, false, 'b7-heavy')
+  const raisedNoCarry = heavyWeeks.filter(n => Math.max(...rows(heavyNoCarry.plain, n)) > Math.max(...rows(heavyNoCarry.fresh, n)) + 0.01)
+  check('...and on a road about load the rebuild\'s own lower price stands (K1: never raised)', raisedNoCarry.length === 0, raisedNoCarry)
+  const direct = carryRampPrices(light.ramped, light.fresh, { liveWeek: 9, regenerated: light.regenerated, profileFor: () => p, loadCarries: true })
+  check('...weeks before the live week are never touched', direct.filter(w => w.week_number < 9).every(w => w === light.fresh.find(x => x.week_number === w.week_number)))
+  const none = carryRampPrices(light.ramped, light.fresh, { liveWeek: 5, regenerated: () => false, profileFor: () => p, loadCarries: true })
+  check('...nor a day the rebuild left as it was', none === light.fresh || none.every((w, i) => w === light.fresh[i]))
+  const unstamped = light.ramped.map(w => ({ ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => ({ ...e, ramp_priced_max_kg: undefined })) })) }))
+  check('...and a plan with no ramp stamp (no ramp ever priced it) is left as the rebuild made it', carryRampPrices(unstamped, light.fresh, { liveWeek: 5, regenerated: light.regenerated, profileFor: () => p, loadCarries: true }) === light.fresh)
+
+  // ITEM 10: the coach quotes the card's own weight for today's ramp.
+  const firstRow = day1.exercises.find(e => e.calibration_ramp === 'first')!
+  const stoodDown = withRampStoodDown(firstRow, RAMP_NOT_KNOWN_TODAY, p)
+  check('fixture: the card stands today\'s first ramp down to a lighter weight', stoodDown.suggested_load_kg != null && stoodDown.suggested_load_kg < (firstRow.suggested_load_kg ?? 0), [firstRow.suggested_load_kg, stoodDown.suggested_load_kg])
+  const doses = (todayRows: Exercise[] | null | undefined) => buildCoachLiftDoses({ days: [day1], todayDayName: day1.day, calibrationWeek: true, todayRows })
+  const dose = (todayRows: Exercise[] | null | undefined, name: string) => doses(todayRows).find(d => d.name === name)
+  check('item 10: lift_doses quotes the weight the card SHOWS for a stood-down first ramp, never the stored estimate', dose(day1.exercises.map(e => (e === firstRow ? stoodDown : e)), firstRow.name)?.kg === stoodDown.suggested_load_kg, dose(day1.exercises.map(e => (e === firstRow ? stoodDown : e)), firstRow.name))
+  check('...and with the card\'s rows not read, today\'s ramp has no kg (not known), never the stored one', dose(null, firstRow.name)?.kg === null)
+  const plainRow = day1.exercises.find(e => !e.calibration_ramp && e.suggested_load_kg != null)!
+  check('...a lift without a ramp keeps the plan\'s kg when the rows are not read, and another day\'s rows keep the plan\'s', dose(null, plainRow.name)?.kg === plainRow.suggested_load_kg
+    && buildCoachLiftDoses({ days: [day1], todayDayName: 'Nonday', calibrationWeek: true, todayRows: [stoodDown] }).find(d => d.name === firstRow.name)?.kg === firstRow.suggested_load_kg)
+  const chatSrc = readFileSync('src/components/ChatAssistant.tsx', 'utf8').replace(/\/\/.*$/gm, '')
+  const dosesCall = chatSrc.slice(chatSrc.indexOf('const liftDoses = buildCoachLiftDoses({'), chatSrc.indexOf('const liftDoses = buildCoachLiftDoses({') + 500)
+  check('source: the chat hands lift_doses the card\'s own rows for today', /todayRows: cardRows,/.test(dosesCall))
 }
 console.log(`\n${ran - failures}/${ran} checks passed`)
 if (failures > 0) process.exit(1)

@@ -2,6 +2,91 @@
 
 Newest first. One line each.
 
+- [x] **B7 SECOND REVIEW, 14 DEC 2026: THREE MORE RAMP-READER DEFECTS (M1-M3, MEDIUM) AND THE 40-ROW WINDOW, FIXED.**
+  Branch `claude/b7-ramp-followups`. CSCS, mine; everything fails safe. Each re-measured from the code before fixing.
+  **M1, fail-open**: the ramp's per-lift read went to `getLastWorkingSessionDate(..., liftId)`, which with no signal
+  answers from the offline queue alone; an empty queue read as "never trained", eased nothing, and a ramp that stood down
+  on a 5-week-old lift counted as held (block re-priced from eased sets, offer suppressed). Fix: an opt-in `strict` mode
+  (any failure throws) used by the ramp's two reads only; the other callers are unchanged. **M2**: a ramp day already
+  behind him with no ramp session (not trained, or the lift logged on another day) was judged on TODAY's facts and could
+  suppress the offer while the sweep anchored nothing. Fix: `readBlockRampDays` names the session on every date read;
+  the offer keeps the lift when the slot's day passed unrampped, and asks today's facts only while it is today or ahead.
+  **M3**: the sweep laid the ramp day's ease-offs over a profile already carrying TODAY's; it now starts from the stored
+  profile (`rampBaseProfile`), as the offer does. **Note**: the last-session read bounds by his local midnight IN the
+  query, so 40+ sets on the date itself can no longer fill the window and hide an earlier session.
+  Verified: `test:calibration-ramp` 316/316; 9 mutations, 8 caught, 1 equivalent (strict on the whole-history read,
+  which already throws on any failure); 272 derived gates green; `verify:calibration-search`, `verify:load-session`,
+  `verify:layoff`, `verify:app-boot` green. Not run: the full sweep with `test:quality` (no generation change). No deploy.
+- [x] **BUILDER B7 REVIEW FIXES, 14 DEC 2026: THE RAMP READER'S THREE DATE DEFECTS (all MEDIUM), FIXED.** Branch
+  `claude/b7-ramp-followups`. CSCS, mine; fails safe. Each re-measured (by reading the reads) before fixing.
+  **(1) The lift's own gap compared a UTC instant with a local date.** `rampFactsOn` asked `getLastSessionSets(id, date)`,
+  which filters `completed_at < date` and dates rows by `completed_at.slice(0, 10)`: in Sydney a ramp at 08:00 on 15 Dec
+  is 21:00 on 14 Dec UTC, so the ramp session read as its OWN "previous session", a 1-day gap, and a lift back from 4
+  weeks off read as not eased (the sweep then anchored the block, and later blocks, from an eased session). Fix: the
+  gap and its variations read `getLastWorkingSessionDate(..., liftId)`, which reads a day past and filters on the LOCAL
+  calendar (its convention, already gated west of UTC in `test:layoff`); `getLastSessionSets` is unchanged for its other
+  callers (WHEN TWO SIDES SHARE A CONVENTION: not proven safe to move for them).
+  **(2) The offer judged the latest log of the lift that week, not the ramp session.** `rampLoggedOn` took the last date
+  the lift was logged before the week ended, so a second log (another day, his own workout, the coach, "I did it")
+  became "the ramp": ramp under an ease-off then a clean log lost both anchor and offer; ramp held then a log under an
+  ease-off was anchored AND offered. Fix: ONE definition of the ramp session for sweep and offer (`ramp-done.ts`
+  `readBlockRampDays` -> `blockRampDays`: the ramp week's dates whose session, moves applied, carries a block ramp and has
+  sets; `rampSessionDate`: the slot's own day holding this lift's working sets). The offer reads it through today
+  (a ramp logged today is done); moves and sets read CHECKED, so a failed read keeps the offer (`getSetsForDates` gained
+  `throwOnFail`, other callers unchanged). `blockRampSweepDates` moved into `ramp-done.ts` (re-exported) to avoid an
+  import cycle. Side effect, deliberate: the sweep now anchors nothing when its moves or sets read fails (it used to go on
+  with no moves and the phone's queue alone); the next open retries.
+  **(3) Ease-off start and end were cut to UTC dates.** Now his local date (`adaptationsCovering`).
+  CSCS review: (1) training effect: a returning lift's ramp no longer re-anchors a block from an eased session; (2) takes
+  away nothing (a failed read keeps the offer, which only asks); (3) fundamentals unchanged; (4) no floor redefined;
+  (5) in scope. Verified: `test:calibration-ramp` 308/308 (new: Sydney cases through the fakes AND the real read on a
+  fake database, a lift logged twice in the ramp week, the ramp day holding only other lifts, failed moves / sets reads,
+  through-today); 13 mutations, 13 caught (one only after the other-lifts fixture was added). Not proven on a phone; no
+  driver reaches the block-start offer.
+- [x] **BUILDER B7, 14 DEC 2026: THE CALIBRATION RAMP'S THREE NAMED GAPS (the lead's items 8-10 of the B5i review),
+  BUILT.** Branch `claude/b7-ramp-followups`. CSCS, mine; every item fails safe. Each re-measured first.
+  **(8) A block ramp logged by another road** (the six-hour close, "I did it, not in the app", the coach's log tools).
+  Re-measured by reading the code: only Finish passed the day's facts; the sweep covered the testing week only, and the
+  block-start offer skipped a ramp lift whenever its ramp held TODAY, so a ramp done another way re-anchored nothing AND
+  lost the offer. Fix: ONE reader of "did this ramp hold on the day it was logged" (`ramp-done.ts rampFactsOn`): the
+  break as of that day, the lift's own gap before it (variations counted, the card's own `liftLayoff`), every ease-off
+  that COVERED that day, running or ended since (`adaptationsCovering`, a new checked read of all ease-offs), today's
+  profile otherwise (pregnancy, injuries, level, age ticked since: the conservative side). Any read failing: not known.
+  The open-time sweep now also reads the current block's ramp week (`blockRampSweepDates`, dates before today: today is
+  Finish's) and decides each logged day exactly as Finish would on that day's facts (`planBlockRampSweep`; evidence still
+  used once, so a Finish-anchored day is not anchored twice). The offer asks `blockRampTakesOffersPlace`: a ramp done
+  this week counts only if it held on ITS day (else the offer keeps the lift: the measured defect, a ramp done first
+  back after a break was skipped by the offer because it holds today), one still to come takes the offer's place while
+  it holds today, and "was it done?" not known keeps the offer (it only asks). Basis: a block ramp is a test only when
+  the session could test (H2); the offer is the safe fallback because it changes nothing until he says yes.
+  **(9) A rebuild dropped `ramp_estimate` weeks back to the table.** Measured (`measure:ramp-carry`, 32 plans, rebuild
+  from week 5 with the weeks behind kept): ramp proved light, **48 of 192** later rows priced ABOVE what the ramp proved;
+  after, **0**. Ramp proved heavy: 0 of 144 loading rows lost it, before and after (the main lift's earned-weight floor
+  already carried it on a road not about load). Fix (`keep-his-lifts.ts carryRampPrices`, inside the one rebuild road, so
+  Update my plan, days, length, goal, injury, kit and ceiling all get it): the regenerated days are priced again from
+  the ramp slot's stamped max (`ramp_priced_max_kg`) through `priceLaterBlocksFromMax`, under the heaviest number the
+  ramp printed (the evidence's own cap is not stored, so the conservative one). A LOWER price is always taken (with the
+  clamps' lowerings of the accessories held against it); a HIGHER one only as an earned weight carries (K1: a road not
+  about load, no load rule on the lift that week). Weeks before the live week, days the rebuild left, rows another road
+  set (his weight, a weight from what he lifted, a block-review hold) and a plan with no ramp stamp are untouched.
+  **(10) The coach's `lift_doses` quoted the stored kg for a stood-down first ramp** (the undiscounted estimate, while
+  the card showed the testing week's discount). Fix: today's kg is the card's own row (`todaysCardRows`, already read
+  each turn); not read in time, a ramp row of today's carries no kg (not known), never the stored one. Other days, and
+  today's lifts with no ramp, unchanged. Needs the frontend only (the server reads `kg` as before).
+  **CSCS review**: (1) training effect: a block is re-anchored from a real test however it was logged, and never from a
+  session that could not test; a rebuild keeps the price the ramp proved instead of a table guess that can be heavier.
+  (2) What it takes away: nothing prescribed is raised past the ramp; on a road about load, a higher ramp price is NOT
+  restored (the fresh rebuild's own price stands, K1). (3) Fundamentals: progression continues from what he lifted;
+  recovery unaffected; no pattern or volume change. (4) No floor or ceiling redefined: the ramp's cap is applied as the
+  most it ever printed, tighter than the evidence's own. (5) In scope: no diagnosis; the injury and pregnancy reads only
+  ever stand a ramp down.
+  **Gates**: `test:calibration-ramp` 297 checks (was 264), section 10 new, three source checks re-anchored on
+  `ramp-done.ts` (the offer's reads moved there); 18 mutations, all caught (two first MISSED: the fake history ignored the
+  date it was asked about, fixed with a check where the whole break binds; the block-1 guard in `blockRampSweepDates` was
+  redundant with its ramp check and was removed rather than tested). Sweep: 211 derived `test:` gates (every script reading a changed file plus the named ones), 210 green on the first pass, `test:bundle` over by 2 kB (app chunk) and 4 kB (total), raised to the measured 1950 / 4229 and green. `test:quality` 11.76 / 12, 0 of 9,216 under the floor; the rules moved since the committed report are B5i's (recovery_volume_not_reduced 726 -> 470, frozen_week 4568 -> 4411, push_pull_imbalance 54 -> 36, conditioning_share_over_budget 51 -> 58, load_incoherent 4 -> 0) plus fat_loss_structure_reduced 16 -> 17 and day_label_mismatch 1 -> 0; B7 changes no generation code.
+  Drivers: 13 green (`verify:calibration-search`, `verify:load-session`, `verify:plan-update`, `verify:calibration-ramp`, and the nine chat drivers that load ChatAssistant). No edge function or migration changed: frontend on merge only.
+  NOT BUILT: today's own ramp logged by another road (no Finish) re-anchors on the NEXT day's open, as the testing week's
+  sweep does; the evidence's own cap is not stored on the plan (the rebuild uses the tighter printed one).
 - [x] **BUILDER W8 (4), 13 DEC 2026: A SET THE SERVER REFUSES SHOWS "DIDN'T SAVE" AND RETRY AGAIN (the lead's sweep:
   `verify:sets-reconnect` §4, 4 of 42, green on `main`, red on this branch).** Traced with a trace in the page, not
   reasoned: the screen's own read of the day computed its rows (the set still "saving"), the refusal then landed and the
@@ -433,7 +518,7 @@ Newest first. One line each.
   **NAMED, NOT BUILT (the lead's items 8-10)**: (8) a block ramp logged by another road (the sweep, the coach, "I did it")
   gets neither the re-anchor nor the offer: the offer is lost too. (9) A rebuild or "Update my plan" drops `ramp_estimate`
   weeks back to table prices, which can be higher than the ramp proved. (10) The coach's `lift_doses` quotes the
-  stored-plan kg for a stood-down first ramp.
+  stored-plan kg for a stood-down first ramp. **BUILT 14 Dec 2026 by B7 (entry at the top of this file).**
 - [x] **BUILDER B5h, 12 DEC 2026: THE LEAD'S REVIEW OF 3d32785 (the calibration ramp), FIXED.** Branch `claude/b5-d`.
   Every ruling is the lead's (CSCS) and FAILS SAFE: "not known" is never treated as safe. Basis and measurement per item.
   **H1, one evidence reader** (`calibration-ramp.ts readTestedSets`): the testing week's read for week 2

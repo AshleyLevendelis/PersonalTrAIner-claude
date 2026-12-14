@@ -1343,7 +1343,12 @@ export async function getSetsForDate(userId: string, date: string, opts: { withi
  * unsent sets laid over the server's, a refused set left out), and a read that could not be made falls back to the
  * phone's copy for every date. Never throws.
  */
-export async function getSetsForDates(userId: string, dates: string[]): Promise<Map<string, ExerciseSetLog[]>> {
+export async function getSetsForDates(
+  userId: string, dates: string[],
+  /** throwOnFail: a failed read THROWS instead of answering from the offline queue alone (the block ramp's offer, B7
+   *  review: "not read" must not look like "not done"). */
+  opts: { throwOnFail?: boolean } = {},
+): Promise<Map<string, ExerciseSetLog[]>> {
   const startedAtSeq = syncSeq
   const out = new Map<string, ExerciseSetLog[]>()
   if (dates.length === 0) return out
@@ -1374,6 +1379,7 @@ export async function getSetsForDates(userId: string, dates: string[]): Promise<
   } catch {
     byDate = null
   }
+  if (byDate == null && opts.throwOnFail) throw new Error('sets for dates: read failed')
   for (const date of dates) out.set(date, settleRead(userId, date, byDate ? byDate.get(date) ?? [] : null, startedAtSeq, false).rows)
   return out
 }
@@ -1523,7 +1529,12 @@ function looksOffline(e: unknown): boolean {
   return !err?.code && /fetch|network|timed? ?out|no answer|offline/i.test(String(err?.message ?? e))
 }
 
-export async function getLastWorkingSessionDate(userId: string, beforeDate: string, exerciseId?: string): Promise<string | null> {
+export async function getLastWorkingSessionDate(
+  userId: string, beforeDate: string, exerciseId?: string,
+  // STRICT (B7 review M1, 14 Dec 2026): ANY failure throws, the offline queue never answers alone. A question about a PAST
+  // day (did the ramp hold then?) cannot be answered from sets waiting to send: "none in the queue" reads as "never trained".
+  opts: { strict?: boolean } = {},
+): Promise<string | null> {
   // ONE LIFT, when named (28 Nov 2026, the coach's "how did X feel" on an earlier day: is that day the lift's latest
   // session?). Same rules, filtered to the lift, so no second fetcher of last session's sets is needed for a date.
   let read = supabase
@@ -1538,15 +1549,16 @@ export async function getLastWorkingSessionDate(userId: string, beforeDate: stri
   let rows: ServerSetRow[] = []
   try {
     const { data, error } = await read
-      // A day past the date, then filtered on the local calendar below: a set logged late
-      // yesterday west of UTC completes after UTC midnight and would otherwise be missed.
-      .lt('completed_at', addDays(beforeDate, 1))
+      // BOUNDED IN THE READ (B7 review note, 14 Dec 2026): before HIS LOCAL midnight of the date, so the 40 newest rows
+      // are all before it. A day past the date in UTC let a busy session on the date itself (or later ones, for a past
+      // date) fill the window and read as "no session before it".
+      .lt('completed_at', new Date(`${beforeDate}T00:00:00`).toISOString())
       .order('completed_at', { ascending: false })
       .limit(40)
     if (error) throw error
     rows = (data || []) as ServerSetRow[]
   } catch (e) {
-    if (!exerciseId || !looksOffline(e)) throw e
+    if (opts.strict || !exerciseId || !looksOffline(e)) throw e
   }
   const server = rows
     .filter(r => !isMalformedZeroWeight(r) && (r.drop_index ?? 0) === 0)
