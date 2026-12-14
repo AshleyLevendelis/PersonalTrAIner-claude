@@ -30,10 +30,11 @@ import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { detectPlanInvalidation, PLAN_INVALIDATING_FIELDS } from '../src/lib/plan-invalidation'
 import { executeSessionLength } from '../src/lib/pending-action-executor'
-import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
+import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource, keepRebuiltWarmupWithinMax } from '../src/lib/exercise-plan'
+import { settleWeek, rebuildWarmup } from '../src/lib/settle-week'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { getSessionMaximumSeconds, estimateDaySeconds } from '../src/lib/session-duration'
-import type { UserProfile, SessionDuration } from '../src/lib/types'
+import type { UserProfile, SessionDuration, WorkoutDay, Exercise } from '../src/lib/types'
 import { untrainedPlanContext } from '../src/lib/plan-adaptations'
 // A plan nobody has trained on: no day is protected. (A live plan loads the
 // real guard — see test:adaptations-respect-trained.)
@@ -123,10 +124,14 @@ console.log('\n3. Confirming a lasting change REACHES the plan')
   // NO profile.id, so the executor's database writes are skipped and the
   // rebuild still runs. That is the real code path, not a stub — the writes
   // are already guarded by `if (profile.id)` for exactly this reason.
+  // SEEDED (g2, 14 Dec 2026): the rebuild draws from the random source, and unseeded it sampled a different plan each
+  // run; about one draw in ten left a day 3-67 s over the cap (the rebuilt warm-up undoing generation's time fit).
+  setRandomSource(seededRngFromKey('session-length-change-rebuild'))
   const result = await executeSessionLength(
     { ...profile, id: undefined } as unknown as UserProfile,
     meso, [], { sessionDuration: WANTED, fromWeek: CURRENT }, GATE_CONTEXT,
   )
+  resetRandomSource()
   check('the rebuild succeeded', result.receipt.failed.length === 0, result.receipt.failed)
   check('...and returned a plan', result.mesocycle.length === meso.length, result.mesocycle.length)
 
@@ -149,6 +154,22 @@ console.log('\n3. Confirming a lasting change REACHES the plan')
     .map(d => estimateDaySeconds(d)).filter(sec => sec > cap))
   check('...and the plan it replaced genuinely did NOT fit, so that is a real test',
     beforeOver.length > 0, beforeOver.length)
+
+  // PINNED OVERRUN (g2): rebuild draws 1, 41, 66 and 78 of this plan left week 7's Squat & Legs 14-67 s over the cap
+  // before the fix (rebuilt warm-up put back what generation had shortened). Each is a fixed seed, so it is not a sample.
+  for (const n of [1, 41, 66, 78]) {
+    setRandomSource(seededRngFromKey('rebuild-' + n))
+    const r = await executeSessionLength(
+      { ...profile, id: undefined } as unknown as UserProfile,
+      meso, [], { sessionDuration: WANTED, fromWeek: CURRENT }, GATE_CONTEXT,
+    )
+    resetRandomSource()
+    const overPinned = r.mesocycle.filter(w => w.week_number >= CURRENT).flatMap(w => (w.days ?? [])
+      .filter(d => (d.exercises ?? []).length > 0)
+      .map(d => ({ week: w.week_number, day: d.day, seconds: estimateDaySeconds(d) }))
+      .filter(x => x.seconds > cap))
+    check(`pinned rebuild draw ${n} fits ${WANTED}`, overPinned.length === 0, overPinned.slice(0, 3))
+  }
 
   check('the receipt names how many weeks moved',
     result.receipt.landed.some(l => /Changed \d+ weeks?, from week \d+/.test(l)), result.receipt.landed)
@@ -203,6 +224,72 @@ console.log('\n5. The today-only path still does not touch the profile')
   // exact divergence this tool exists to close.
   check('...after the rebuild, never before it',
     length.indexOf('rebuildFromCurrentWeek') < length.indexOf('updateProfileField'))
+}
+
+
+console.log('\n6. The warm-up fit: the rebuild road only, filler first, never a rehab drill (g2 review, 14 Dec 2026)')
+{
+  // The fixture is pinned rebuild draw 1 of section 3's plan: its week 7 Tuesday is the day that ran over before the fix.
+  setRandomSource(seededRngFromKey('session-length-change'))
+  const profile = base()
+  const seededMeso = generateMesocycle(profile, generateExercisePlan(profile).plan)
+  setRandomSource(seededRngFromKey('rebuild-1'))
+  const meso = (await executeSessionLength({ ...profile, id: undefined } as unknown as UserProfile, seededMeso, [],
+    { sessionDuration: '30-45', fromWeek: 3 }, GATE_CONTEXT)).mesocycle
+  resetRandomSource()
+  Object.assign(profile, { session_duration_preference: '30-45' })
+  const cap = getSessionMaximumSeconds('30-45')
+  const all = meso.filter(x => x.week_number >= 3).flatMap(w => w.days.filter(d => d.exercises.length > 0 && !!d.warmup).map(d => ({ w, d })))
+  // The shape the fix exists for: a day that fits as it stands and runs over once its warm-up is rebuilt.
+  const tight = all.filter(({ d }) => estimateDaySeconds(d) <= cap && estimateDaySeconds(rebuildWarmup(d, profile)) > cap)
+  check('a day exists that fits and runs over once its warm-up is rebuilt (so this section binds)', tight.length > 0, tight.length)
+  const { w, d } = tight[0] ?? all[0]
+  const dayOf = (week: typeof w) => week.days.find(x => x.day === d.day)!
+  const setsOf = (day: WorkoutDay) => day.exercises.map(e => `${e.name}:${e.sets}`).join('|')
+
+  // AN ADDITION (or any edit off the rebuild road): settleWeek is handed the day as it now stands and is NOT told what it
+  // was before. Nothing may be shortened: his 13 Sep "add it and say the session is now longer".
+  const plain = dayOf(settleWeek(w, d.day, profile, { weekBalance: false }).week)
+  const rebuiltPlain = rebuildWarmup(d, profile)
+  check('off the rebuild road, the rebuilt warm-up is left whole (the session is said to be longer, never shortened)',
+    JSON.stringify(plain.warmup) === JSON.stringify(rebuiltPlain.warmup) && estimateDaySeconds(plain) > cap,
+    { seconds: estimateDaySeconds(plain), cap })
+  check('...and no exercise loses a set', setsOf(plain) === setsOf(rebuiltPlain), [setsOf(plain), setsOf(rebuiltPlain)])
+
+  // THE REBUILD ROAD: told the week as generated, the day is kept within the cap.
+  const road = dayOf(settleWeek(w, d.day, profile, { weekBalance: false, warmupFitAgainst: w }).week)
+  check('on the rebuild road the day is kept within the cap', estimateDaySeconds(road) <= cap, { seconds: estimateDaySeconds(road), cap })
+  check('...with every exercise still there', road.exercises.length === d.exercises.length, [road.exercises.length, d.exercises.length])
+  // A day that did NOT fit before is never shortened (that shape is an addition he asked for).
+  const grownBefore = { ...d, exercises: [...d.exercises, ...d.exercises.slice(-2).map(e => ({ ...e, name: e.name }))] }
+  const notFitted = keepRebuiltWarmupWithinMax(grownBefore, rebuildWarmup(grownBefore, profile), cap, [])
+  check('a day that did not fit before is left exactly as rebuilt', JSON.stringify(notFitted) === JSON.stringify(rebuildWarmup(grownBefore, profile)))
+
+  // OPTIONAL FILLER GIVES FIRST: a day whose rebuilt warm-up fits with room, given a 10-minute mobility close-out that
+  // takes it about three minutes over. The filler shrinks; the warm-up is not touched.
+  const roomy = all.map(({ d: x }) => rebuildWarmup(x, profile)).find(x => (x.warmup!.mobility.length > 1 || x.warmup!.general.some(g => g.duration_seconds > 120)) && !x.mobilityFiller && !x.recommendedCardio?.is_filler)
+  check('a day with stretches to give exists for the filler case', !!roomy)
+  if (roomy) {
+    const limit = estimateDaySeconds(roomy) + 7 * 60
+    const minutes = 10
+    const withFiller: WorkoutDay = { ...roomy, mobilityFiller: { activity: 'Mobility flow', duration: minutes, targetRpe: 2, timing: 'post_session', reason: 'optional', is_filler: true } }
+    const fit = keepRebuiltWarmupWithinMax(roomy, withFiller, limit, [])
+    check('filler case: the day fits', estimateDaySeconds(fit) <= limit, [estimateDaySeconds(fit), limit])
+    check('...the filler gave the time', (fit.mobilityFiller?.duration ?? 0) < minutes, fit.mobilityFiller?.duration)
+    check('...and the warm-up is untouched', JSON.stringify(fit.warmup) === JSON.stringify(roomy.warmup))
+  } else { check('filler case: the day fits', false); check('...the filler gave the time', false); check('...and the warm-up is untouched', false) }
+
+  // A REHAB DRILL IS NEVER CUT: a rehab-only drill (no injury on the profile), and an injury's drill when the profile
+  // flags it (on the rebuild road a running ease-off arrives as an injury), each at 3 sets beside an ordinary prep drill
+  // at 3 sets, on a day well over the cap. The ordinary drill comes down to one set; neither rehab drill moves.
+  const template = d.exercises[0]
+  const row = (name: string): Exercise => ({ ...template, name, sets: 3, tier: 'tier_0_primer' } as Exercise)
+  const heavy: WorkoutDay = { ...rebuildWarmup(d, profile), exercises: [row('Banded Ankle Dorsiflexion'), row('Wrist Circles'), row('Bodyweight Squat Marches'), ...d.exercises] }
+  const cut = keepRebuiltWarmupWithinMax(d, heavy, cap, ['wrists'])
+  const setsNamed = (name: string) => cut.exercises.find(e => e.name === name)?.sets
+  check('rehab case binds: the ordinary prep drill came down to one set', setsNamed('Bodyweight Squat Marches') === 1, setsNamed('Bodyweight Squat Marches'))
+  check('...a rehab-only drill keeps its 3 sets whatever the profile says', setsNamed('Banded Ankle Dorsiflexion') === 3, setsNamed('Banded Ankle Dorsiflexion'))
+  check("...an injury's drill keeps its 3 sets", setsNamed('Wrist Circles') === 3, setsNamed('Wrist Circles'))
 }
 
 console.log(failures === 0 ? '\nAll session-length-change checks passed.\n' : `\n${failures} check(s) FAILED.\n`)

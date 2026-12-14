@@ -2,6 +2,39 @@
 
 Newest first. One line each.
 
+- [x] **G2 REVIEW, 14 DEC 2026: THE WARM-UP FIT MOVED TO THE REBUILD ROAD ONLY; FILLER FIRST; REHAB DRILLS KEPT.** Branch
+  `claude/g2-session-length-flake`. CSCS, mine. Two MEDIUM defects in the fix below, both re-measured. (1) WRONG BASELINE:
+  `settleWeek` measured "fitted before" on the day it was handed, which every caller hands in AFTER its edit, so on an
+  addition the grown day could read as fitting and the shortening could take the first prep drill to one set (possibly
+  the one he just added), against his 13 Sep "add it and say the session is now longer". Traced: of every settleWeek
+  caller, only the rebuild road (keep-his-lifts) ever triggered it. Now settleWeek shortens only when told the week as it
+  was before the edit (`warmupFitAgainst`), and only keep-his-lifts tells it (the freshly generated week, which generation
+  already fitted). An addition, swap, removal or reorder never shortens. (2) FILLER NOT FIRST: optional mobility and a
+  filler finisher now yield before the warm-up (his "optional filler is the first thing any budget takes back").
+  (3) LEAD CHECKED: on the rebuild road the week's profile carries a running ease-off as an injury (`profileForWeeks`), so
+  its drill is protected; any rehab-only drill is protected too, whatever the profile says. CSCS review: training effect
+  unchanged (only warm-up minutes, optional filler and at most an ordinary prep drill's extra sets on a rebuilt day that
+  generation had fitted); takes away nothing he asked for; fundamentals intact (no work shed, no pattern, rest or main
+  lift touched); no floor redefined; in scope. Gate `test:session-length-change` §6 (13 new checks: addition leaves the
+  rebuilt warm-up whole, rebuild road fits, filler gives first with the warm-up untouched, rehab-only and injury drills
+  keep 3 sets while an ordinary drill comes to 1); the four pinned seeds still fit; 30 runs in a row green. Gates: 56 readers
+  of settle-week, keep-his-lifts and session-duration plus the named set, all green; verify:exercise-add and
+  verify:session-edit green; test:quality 11.76, 0 of 9,216 below 7.2, and it printed
+  six rules moved against the COMMITTED report (e.g. recovery_volume_not_reduced 726 -> 470, frozen_week 4568 -> 4411).
+  Not from this change: it touches no generation path (the shortening runs only inside settleWeek when told the pre-edit
+  week), so the committed report predates earlier merges. Not attributed by an A/B run here. 6 mutations, 6 caught (two only after
+  the fixture's rehab and injury drills were moved to different joints: both covered the wrist and masked each other).
+- [x] **G2, 14 DEC 2026: `test:session-length-change` FLAKE WAS A REAL APP DEFECT, FIXED.** Branch `claude/g2-session-length-flake`.
+  CSCS, mine. The gate seeded the plan but not the rebuild, so it sampled a different rebuild each run. Seeded sweep of 80
+  rebuilds of a 30-45 plan: 8 left week 7 or 15's Squat & Legs day 3-67 s over the 2,700 s cap (so it was NOT a wrong
+  threshold). Cause, proved by removing it (8 of 80 -> 0): generation's last check shortens a day's warm-up before shedding
+  work, then the edit tail (`settleWeek`) rebuilt the warm-up from scratch and put the stretches and general minutes back.
+  Fix: `keepRebuiltWarmupWithinMax` (exercise-plan.ts), called from `settleWeek`: only a day that fitted BEFORE the rebuild
+  and no longer does gets the same warm-up shortening; no work is shed, and an added exercise (his 13 Sep "say it is
+  longer") is unaffected since that day did not fit before. CSCS lens: protects rest, patterns, sets and the main lift;
+  the warm-up gives first, as the 22 Nov short-session ruling already says. Gate: rebuild seeded; four pinned seeds
+  (rebuild-1, 41, 66, 78) reproduce the overrun; 2 mutations (fix removed, wrong cap) both caught (4 and 4+ failures).
+  Sweep after: 0 of 80. Not run: `test:quality` (generation unchanged; edit tail only).
 - [x] **B7 SECOND REVIEW, 14 DEC 2026: THREE MORE RAMP-READER DEFECTS (M1-M3, MEDIUM) AND THE 40-ROW WINDOW, FIXED.**
   Branch `claude/b7-ramp-followups`. CSCS, mine; everything fails safe. Each re-measured from the code before fixing.
   **M1, fail-open**: the ramp's per-lift read went to `getLastWorkingSessionDate(..., liftId)`, which with no signal

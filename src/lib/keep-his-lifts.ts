@@ -313,7 +313,8 @@ export async function keepHisLifts(
         touched.add(day.day)
       }
     }
-    for (const dayName of touched) w = settleWeek(w, dayName, profile).week
+    // The day as generated fitted the session's time; the rebuilt warm-up is kept within it (g2: filler, then warm-up).
+    for (const dayName of touched) w = settleWeek(w, dayName, profile, { warmupFitAgainst: week }).week
     // The tail works on the whole week: a day the road kept is put back exactly as it was. A DAY WHOSE SHAPE DID NOT
     // CHANGE keeps HIS ORDER and his swaps (identity), never his old rows: the reps, rest, effort and weights are the
     // fresh rebuild's (K1: a restored row undid the ceiling re-price, the pregnancy hold, the health cap and a knee's

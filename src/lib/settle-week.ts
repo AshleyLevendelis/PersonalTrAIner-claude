@@ -1,9 +1,11 @@
 import { withinHardDayBudget } from './hard-days'
+import { getSessionMaximumSeconds } from './session-duration'
 import type { Exercise, MesocycleWeek, UserProfile } from './types'
 import {
   enforceSetHierarchy,
   settleWeekLoads,
   settleWeekBalance,
+  keepRebuiltWarmupWithinMax,
   type BalanceSettlement,
 } from './exercise-plan'
 import { rebuildWarmup } from './warmup'
@@ -76,6 +78,10 @@ export function settleWeek(
     /** The days whose app-added hard work this edit may ease (from today on, not trained, not in progress). Absent:
      *  none (B5f). */
     mayChange?: (dayName: string) => boolean
+    /** THE WEEK AS IT WAS BEFORE THE EDIT, given only by the rebuild road (keep-his-lifts, g2): a day that fitted the
+     *  session's time there is kept within it after its warm-up is rebuilt (filler first, then the warm-up; a rehab drill
+     *  is never cut, work is never shed). Absent on every other edit, so an addition is never shortened (his 13 Sep "say it is longer"). */
+    warmupFitAgainst?: MesocycleWeek
   } = {},
 ): SettledWeek {
   // EVERY DAY IS COPIED FIRST, INCLUDING THE ONES NOT BEING EDITED.
@@ -111,7 +117,12 @@ export function settleWeek(
 
   const settled: MesocycleWeek = {
     ...week,
-    days: days.map(d => (d.day === dayName ? rebuildWarmup(d, profile) : d)),
+    days: days.map(d => {
+      if (d.day !== dayName) return d
+      const rebuilt = rebuildWarmup(d, profile)
+      const before = opts.warmupFitAgainst?.days.find(x => x.day === dayName)
+      return before ? keepRebuiltWarmupWithinMax(before, rebuilt, getSessionMaximumSeconds(profile.session_duration_preference || '45-60'), profile.injuries ?? []) : rebuilt
+    }),
   }
 
   // LAST, exactly as generation runs it — after the day's own passes and after

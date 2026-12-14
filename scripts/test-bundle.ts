@@ -282,9 +282,9 @@ console.log('\n1. The libraries are cached separately from the app')
   // MEASURED 567, so 571.
   // RAISED 12 Dec 2026 by B5c (the lead's R1-R5: the one late-pregnancy hold module): MEASURED 570, so 574.
   // RAISED 12 Dec 2026 by B5g (the calibration ramp: calibration-ramp.ts, the later-block pricing, the card's stand-down): MEASURED 575, so 579.
-  // RAISED 13 Dec 2026 by B5i (3) (the lead's review of 158d55b: reads that report failure, the settle's other roads): MEASURED 579, so 583.
-  headroom('a deploy re-downloads', appGzip, 583, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 583`, appGzip < 583, appGzip)
+  // RAISED 14 Dec 2026 by g2 (warm-up kept within the cap, ~1 kB): MEASURED 583 at the line, so 584. Earlier: // RAISED 13 Dec 2026 by B5i (3) (the lead's review of 158d55b: reads that report failure, the settle's other roads): MEASURED 579, so 583.
+  headroom('a deploy re-downloads', appGzip, 584, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 584`, appGzip < 584, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -654,8 +654,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 13 Dec 2026 by W8 (watch live sync: phone start, plan pushes, end-path time limits): MEASURED 1947 (rounded; over it by bytes), so 1948.
   // RAISED 14 Dec 2026 by B7 (the ramp's three gaps: the date-based ramp reader, the block ramp sweep, the rebuild's ramp
   // carry): MEASURED 1950, so 1950.
-  // RAISED 14 Dec 2026 by the B7 review fixes: 1950 at 4bcd775 already at the line, MEASURED 1950 (over by bytes), so 1951.
-  const APP_CHUNK_BUDGET_KB = 1951
+  // RAISED 14 Dec 2026 by g2: MEASURED 1951 at the line, so 1952; and total 4230 to 4231. Earlier: // RAISED 14 Dec 2026 by the B7 review fixes: 1950 at 4bcd775 already at the line, MEASURED 1950 (over by bytes), so 1951.
+  const APP_CHUNK_BUDGET_KB = 1952
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1128,7 +1128,7 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 13 Dec 2026 by W8 (watch live sync), measured 4225 on the merged tree, so 4225.
   // RAISED 14 Dec 2026 by B7 (the ramp's three gaps), measured 4229, so 4229.
   // RAISED 14 Dec 2026 by the B7 review fixes: 4229 at 4bcd775 at the line, MEASURED 4229 (over by bytes), so 4230.
-  const TOTAL_BUDGET_KB = 4230
+  const TOTAL_BUDGET_KB = 4231
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
