@@ -742,7 +742,7 @@ async function main() {
     const app = strip(raw('src/App.tsx'))
     const patched = app.slice(app.indexOf('const handleProfilePatched'), app.indexOf('const handleProfilePatched') + 1800) // widened 12 Dec 2026: #13's due-date check sits first
     check('C14. App: a saved weight change runs the correction', /patch\.weight_kg != null && patch\.weight_kg !== previousKg\) void handleWeightLogged\(\{ kg: patch\.weight_kg, previousKg \}\)/.test(patched))
-    check('C14b. ...and Profile hands its saves to it (the first build put it on the Exercise tab\'s copy, found by verify:setup-weight-correction)', /<ProfileScreen[\s\S]{0,1200}onProfileChanged=\{handleProfilePatched\}/.test(app))
+    check('C14b. ...and Profile hands its saves to it (the first build put it on the Exercise tab\'s copy, found by verify:setup-weight-correction)', /<ProfileScreen[\s\S]{0,1200}onProfileChanged=\{profilePatchedForShown\}/.test(app) && /profilePatchedForShown = useMemo\([^\n]*profilePatchedNow\.current\(patch\)/.test(app) && /profilePatchedNow\.current = handleProfilePatched/.test(app))
     check('C15. ...which is correctStartingWeight', /profileCorrection\s*\?\s*await correctStartingWeight\(/.test(app))
     check('C16. ...and a corrected weigh-in saves the weight on the profile', /if \(correctedStartKg != null\) \{[\s\S]{0,200}updateProfileField\(profile\.id, \{ weight_kg: correctedStartKg \}\)/.test(app))
     const chat = strip(raw('src/components/ChatAssistant.tsx'))
