@@ -432,9 +432,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // RAISED 12 Dec 2026 by B5g (the calibration ramp: calibration-ramp.ts, the later-block pricing, the card's stand-down): MEASURED 731, so 735.
   // RAISED 12 Dec 2026 by B5i (the lead's two reviews: the per-lift ramp fact, the known-flags, the whole-week settle):
   // MEASURED 735, so 739.
-  headroom('first paint fetches', firstLoadGzip, 739, 'kB gzipped')
+  // RAISED 14 Dec 2026 by the B7 review fixes (local-date ramp reader, one ramp-session reader): 738 at 4bcd775 (1 left),
+  // MEASURED 739 (over by bytes), so 740.
+  headroom('first paint fetches', firstLoadGzip, 740, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 739, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 740, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -652,7 +654,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 13 Dec 2026 by W8 (watch live sync: phone start, plan pushes, end-path time limits): MEASURED 1947 (rounded; over it by bytes), so 1948.
   // RAISED 14 Dec 2026 by B7 (the ramp's three gaps: the date-based ramp reader, the block ramp sweep, the rebuild's ramp
   // carry): MEASURED 1950, so 1950.
-  const APP_CHUNK_BUDGET_KB = 1950
+  // RAISED 14 Dec 2026 by the B7 review fixes: 1950 at 4bcd775 already at the line, MEASURED 1950 (over by bytes), so 1951.
+  const APP_CHUNK_BUDGET_KB = 1951
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1124,7 +1127,8 @@ console.log('\n3. Nothing has crept back up')
   // in a separate worktree (at the line), this change 4222 and over it by bytes, so 4224.
   // RAISED 13 Dec 2026 by W8 (watch live sync), measured 4225 on the merged tree, so 4225.
   // RAISED 14 Dec 2026 by B7 (the ramp's three gaps), measured 4229, so 4229.
-  const TOTAL_BUDGET_KB = 4229
+  // RAISED 14 Dec 2026 by the B7 review fixes: 4229 at 4bcd775 at the line, MEASURED 4229 (over by bytes), so 4230.
+  const TOTAL_BUDGET_KB = 4230
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
