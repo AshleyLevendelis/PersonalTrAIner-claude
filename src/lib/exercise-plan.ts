@@ -6221,6 +6221,22 @@ function shortenWarmupToFit(day: WorkoutDay, budgetSeconds: number, flaggedJoint
   return { ...day, warmup, exercises }
 }
 
+/**
+ * A REBUILT WARM-UP MUST NOT UNDO GENERATION'S TIME FIT (g2, 14 Dec 2026; CSCS, mine). Generation's last check shortens a
+ * day's warm-up before it sheds any work (`shortenWarmupToFit`), and an edit tail (`settleWeek`) then rebuilds that
+ * warm-up from scratch, putting the stretches and general minutes back. Measured on the session-length rebuild: 8 of 80
+ * draws of a 30-45 plan ran 3-67 s over the 2,700 s cap, all of them days that fitted until the rebuild. So: a day that
+ * fitted before the rebuild and no longer does gets the same warm-up shortening, and nothing else. Work is never shed
+ * here (his 13 Sep "add it and say the session is now longer" still holds for an addition: that day did not fit before).
+ */
+export function keepRebuiltWarmupWithinMax(before: WorkoutDay, after: WorkoutDay, maxSeconds: number, injuries: string[]): WorkoutDay {
+  if (!after.warmup || after.exercises.length === 0) return after
+  if (estimateDaySeconds(before) > maxSeconds) return after
+  const flagged = new Set<string>()
+  for (const injury of injuries) INJURED_JOINTS[injury]?.forEach(j => flagged.add(j))
+  return shortenWarmupToFit(after, maxSeconds, flagged)
+}
+
 function enforceDayDurationBudget(
   day: WorkoutDay,
   budgetSeconds: number,

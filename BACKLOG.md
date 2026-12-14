@@ -2,6 +2,17 @@
 
 Newest first. One line each.
 
+- [x] **G2, 14 DEC 2026: `test:session-length-change` FLAKE WAS A REAL APP DEFECT, FIXED.** Branch `claude/g2-session-length-flake`.
+  CSCS, mine. The gate seeded the plan but not the rebuild, so it sampled a different rebuild each run. Seeded sweep of 80
+  rebuilds of a 30-45 plan: 8 left week 7 or 15's Squat & Legs day 3-67 s over the 2,700 s cap (so it was NOT a wrong
+  threshold). Cause, proved by removing it (8 of 80 -> 0): generation's last check shortens a day's warm-up before shedding
+  work, then the edit tail (`settleWeek`) rebuilt the warm-up from scratch and put the stretches and general minutes back.
+  Fix: `keepRebuiltWarmupWithinMax` (exercise-plan.ts), called from `settleWeek`: only a day that fitted BEFORE the rebuild
+  and no longer does gets the same warm-up shortening; no work is shed, and an added exercise (his 13 Sep "say it is
+  longer") is unaffected since that day did not fit before. CSCS lens: protects rest, patterns, sets and the main lift;
+  the warm-up gives first, as the 22 Nov short-session ruling already says. Gate: rebuild seeded; four pinned seeds
+  (rebuild-1, 41, 66, 78) reproduce the overrun; 2 mutations (fix removed, wrong cap) both caught (4 and 4+ failures).
+  Sweep after: 0 of 80. Not run: `test:quality` (generation unchanged; edit tail only).
 - [x] **B7 SECOND REVIEW, 14 DEC 2026: THREE MORE RAMP-READER DEFECTS (M1-M3, MEDIUM) AND THE 40-ROW WINDOW, FIXED.**
   Branch `claude/b7-ramp-followups`. CSCS, mine; everything fails safe. Each re-measured from the code before fixing.
   **M1, fail-open**: the ramp's per-lift read went to `getLastWorkingSessionDate(..., liftId)`, which with no signal

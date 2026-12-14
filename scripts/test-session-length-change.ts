@@ -123,10 +123,14 @@ console.log('\n3. Confirming a lasting change REACHES the plan')
   // NO profile.id, so the executor's database writes are skipped and the
   // rebuild still runs. That is the real code path, not a stub — the writes
   // are already guarded by `if (profile.id)` for exactly this reason.
+  // SEEDED (g2, 14 Dec 2026): the rebuild draws from the random source, and unseeded it sampled a different plan each
+  // run; about one draw in ten left a day 3-67 s over the cap (the rebuilt warm-up undoing generation's time fit).
+  setRandomSource(seededRngFromKey('session-length-change-rebuild'))
   const result = await executeSessionLength(
     { ...profile, id: undefined } as unknown as UserProfile,
     meso, [], { sessionDuration: WANTED, fromWeek: CURRENT }, GATE_CONTEXT,
   )
+  resetRandomSource()
   check('the rebuild succeeded', result.receipt.failed.length === 0, result.receipt.failed)
   check('...and returned a plan', result.mesocycle.length === meso.length, result.mesocycle.length)
 
@@ -149,6 +153,22 @@ console.log('\n3. Confirming a lasting change REACHES the plan')
     .map(d => estimateDaySeconds(d)).filter(sec => sec > cap))
   check('...and the plan it replaced genuinely did NOT fit, so that is a real test',
     beforeOver.length > 0, beforeOver.length)
+
+  // PINNED OVERRUN (g2): rebuild draws 1, 41, 66 and 78 of this plan left week 7's Squat & Legs 14-67 s over the cap
+  // before the fix (rebuilt warm-up put back what generation had shortened). Each is a fixed seed, so it is not a sample.
+  for (const n of [1, 41, 66, 78]) {
+    setRandomSource(seededRngFromKey('rebuild-' + n))
+    const r = await executeSessionLength(
+      { ...profile, id: undefined } as unknown as UserProfile,
+      meso, [], { sessionDuration: WANTED, fromWeek: CURRENT }, GATE_CONTEXT,
+    )
+    resetRandomSource()
+    const overPinned = r.mesocycle.filter(w => w.week_number >= CURRENT).flatMap(w => (w.days ?? [])
+      .filter(d => (d.exercises ?? []).length > 0)
+      .map(d => ({ week: w.week_number, day: d.day, seconds: estimateDaySeconds(d) }))
+      .filter(x => x.seconds > cap))
+    check(`pinned rebuild draw ${n} fits ${WANTED}`, overPinned.length === 0, overPinned.slice(0, 3))
+  }
 
   check('the receipt names how many weeks moved',
     result.receipt.landed.some(l => /Changed \d+ weeks?, from week \d+/.test(l)), result.receipt.landed)

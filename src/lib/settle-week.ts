@@ -1,9 +1,11 @@
 import { withinHardDayBudget } from './hard-days'
+import { getSessionMaximumSeconds } from './session-duration'
 import type { Exercise, MesocycleWeek, UserProfile } from './types'
 import {
   enforceSetHierarchy,
   settleWeekLoads,
   settleWeekBalance,
+  keepRebuiltWarmupWithinMax,
   type BalanceSettlement,
 } from './exercise-plan'
 import { rebuildWarmup } from './warmup'
@@ -111,7 +113,11 @@ export function settleWeek(
 
   const settled: MesocycleWeek = {
     ...week,
-    days: days.map(d => (d.day === dayName ? rebuildWarmup(d, profile) : d)),
+    days: days.map((d, i) => {
+      if (d.day !== dayName) return d
+      // Measured against the day as it was handed in, so only a day the rebuild itself pushed over is shortened.
+      return keepRebuiltWarmupWithinMax(week.days[i], rebuildWarmup(d, profile), getSessionMaximumSeconds(profile.session_duration_preference || '45-60'), profile.injuries ?? [])
+    }),
   }
 
   // LAST, exactly as generation runs it — after the day's own passes and after
