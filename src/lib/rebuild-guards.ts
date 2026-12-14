@@ -116,3 +116,21 @@ export function restoreClaimsScreen(hasKeptCopy: boolean, shownId: string | null
   if (!hasKeptCopy) return true
   return keptId != null && shownId === keptId
 }
+
+/**
+ * A SCREEN'S HANDLER IS FOR THE PERSON IT WAS HANDED TO (B8, 14 Dec 2026; B6's item 5). App hands each tab and the coach
+ * an `onMesocycleUpdated` / `onProfileChanged` bound to the profile on screen at that render. A caller that awaits a save
+ * calls the handler its own render held, so after a sign-in switch the late call carries the old person's id and is
+ * refused here: A's plan is never drawn as B's (where the next edit would save A's weeks under B's id), and A's injuries
+ * never replace B's in memory. One guard for every async caller, none of which need to know about it.
+ */
+export function forShownProfile<A extends unknown[]>(
+  boundId: string | null | undefined,
+  shownId: () => string | null | undefined,
+  apply: (...args: A) => void,
+): (...args: A) => void {
+  return (...args: A) => {
+    if (boundId == null || shownId() !== boundId) return
+    apply(...args)
+  }
+}

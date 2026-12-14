@@ -17,7 +17,7 @@ import { generateMesocycle, setRandomSource, resetRandomSource } from '../src/li
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { setSupabaseClient } from '../src/lib/supabase'
 import { endAdaptationEarly, checkAndRevertExpiredAdaptations, recordEaseOffOrPutBack, type PlanAdaptationRow, type LivePlan } from '../src/lib/plan-adaptations-store'
-import { makeEaseOffReads, restoreClaimsScreen } from '../src/lib/rebuild-guards'
+import { makeEaseOffReads, restoreClaimsScreen, forShownProfile } from '../src/lib/rebuild-guards'
 import { saveEaseOffWeeks, markEaseOffStandIns, bringStandInsBack, planAsSavedRead } from '../src/lib/pending-action-executor'
 import { toRow } from '../src/lib/mesocycle-shape'
 import { EASE_OFF_HALF_SAVED, easeOffHalfSaved, STAND_INS_PART_BACK_UNREAD } from '../src/lib/coach-voice'
@@ -584,6 +584,47 @@ async function main() {
   const snapAt = appG.indexOf('snapshotTargetsIfChanged(restoredProfile.id!')
   check('G3. the restore sets "who is on screen" to its profile BEFORE its setter and its snapshot, not at the next render',
     claimAt >= 0 && setterAt >= 0 && snapAt >= 0 && claimAt < setterAt && setterAt < snapAt && /shownProfileId\.current = savedProfile\.id/.test(claimLine), { claimAt, setterAt, snapAt })
+
+  console.log('\nH (B8): a late handler call after a sign-in switch lands on nobody')
+  // B6's item 5: an ease-off or lasting injury for A still saving when a sign-in switch puts B on screen. The awaited
+  // caller calls the handler ITS render held; that handler is bound to A and refused once B is shown.
+  let screenNow: string | null = 'ann'
+  const drawn: string[] = []
+  const forAnn = forShownProfile('ann', () => screenNow, (plan: string) => { drawn.push(plan) })
+  forAnn('ann-plan-1')
+  screenNow = 'ben'
+  const forBen = forShownProfile('ben', () => screenNow, (plan: string) => { drawn.push(plan) })
+  forAnn('ann-plan-late')
+  forBen('ben-plan')
+  check('H1. the handler held by A\'s render applies while A is shown, and is refused once B is (B\'s own applies)',
+    drawn.join(',') === 'ann-plan-1,ben-plan', drawn)
+  const unbound: string[] = []
+  forShownProfile(null, () => null, (x: string) => { unbound.push(x) })('x')
+  screenNow = null
+  forAnn('after-reset')
+  check('H2. a handler bound to nobody never applies, and A\'s is refused after a reset (nobody shown)', unbound.length === 0 && !drawn.includes('after-reset'))
+  const appH = strip(readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8'))
+  const handedMeso = [...appH.matchAll(/onMesocycleUpdated=\{([^}]*)\}/g)].map(m => m[1])
+  const handedProfile = [...appH.matchAll(/onProfileChanged=\{([^}]*)\}/g)].map(m => m[1])
+  check('H3. every screen and the coach are handed the bound handlers, never the raw setter or patcher',
+    handedMeso.length >= 2 && handedProfile.length >= 4 && handedMeso.every(h => h === 'mesocycleUpdatedForShown') && handedProfile.every(h => h === 'profilePatchedForShown'), { handedMeso, handedProfile })
+  check('H4. each is bound to the profile drawn this render, judged by who is on screen at the call, and kept per person',
+    /const shownId = storedProfile\?\.id \?\? null/.test(appH)
+    && /mesocycleUpdatedForShown = useMemo\(\(\) => forShownProfile\(shownId, \(\) => shownProfileId\.current, [^\n]*setMesocycle\(weeks\)\), \[shownId\]\)/.test(appH)
+    && /profilePatchedForShown = useMemo\(\(\) => forShownProfile\(shownId, \(\) => shownProfileId\.current, [^\n]*profilePatchedNow\.current\(patch\)\), \[shownId\]\)/.test(appH))
+  const lateApp = [...appH.matchAll(/\.then\([^\n]*handleProfilePatched\(|saveMealsElsewhere[\s\S]{0,200}?handleProfilePatched\(|runPlanPause\([\s\S]{0,600}?handleProfilePatched\(|patch: patch => handleProfilePatched\(/g)]
+  check('H5. App\'s own profile patches said after a save go through patchProfileFor (the person they were saved for)',
+    lateApp.length === 0 && (appH.match(/patchProfileFor\(/g) ?? []).length >= 5 && /if \(id != null && shownProfileId\.current === id\) handleProfilePatched\(patch\)/.test(appH), lateApp.map(m => m[0].slice(0, 80)))
+  const chatH = strip(readFileSync(new URL('../src/components/ChatAssistant.tsx', import.meta.url), 'utf8'))
+  const lastingAt = chatH.indexOf("row.kind === 'propose_injury_as_lasting'")
+  const lastingBlock = lastingAt >= 0 ? chatH.slice(lastingAt, chatH.indexOf("title = ok ? RECEIPTS['propose_injury_as_lasting']", lastingAt)) : ''
+  check('H6. the coach\'s lasting-injury card mirrors the injury only when its save landed',
+    /if \(result\.receipt\.failed\.length === 0\) onProfileChanged\(\{ injuries:/.test(lastingBlock) && !/^\s*onProfileChanged\(\{ injuries:/m.test(lastingBlock), lastingBlock.slice(0, 200))
+  const rowH = strip(readFileSync(new URL('../src/lib/screen-adaptations.ts', import.meta.url), 'utf8'))
+  const notedAt = rowH.indexOf('message: NOTHING_LOADS_THAT_AREA_NOTED')
+  const beforeNoted = notedAt >= 0 ? rowH.slice(Math.max(0, notedAt - 600), notedAt) : ''
+  check('H7. "I\'ve noted it for future plans" is said only after the injury is saved (a failed save says it did not save)',
+    /await updateProfileField\(profile\.id, \{ injuries: \[/.test(beforeNoted) && /catch \{ return \{ message: DID_NOT_SAVE \} \}/.test(beforeNoted), beforeNoted.slice(-300))
 
   console.log(`\n${ran} checks ran, ${failures} failed`)
   if (failures > 0) process.exit(1)
