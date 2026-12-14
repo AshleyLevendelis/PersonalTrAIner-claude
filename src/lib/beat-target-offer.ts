@@ -216,9 +216,10 @@ export async function checkForBeatTargetOffer(
   const rampReads = realRampDayReads(profileId)
   const today = getLocalDateString(now)
   // THE RAMP SESSION IS THE SWEEP'S (B7 review, item 2): the slot's own day's session, read once, through today.
+  // The read whole (its sessions too: a ramp day behind him with no ramp session keeps the offer, B7 review M2).
   const rampDays = currentWeek.days.some(d => d.exercises.some(e => e.calibration_ramp === 'block'))
-    ? (await readBlockRampDays(profileId, mesocycle, planCreatedAt, today, { throughToday: true }))?.days ?? null
-    : []
+    ? await readBlockRampDays(profileId, mesocycle, planCreatedAt, today, { throughToday: true })
+    : { days: [], sessions: [] }
 
   for (const day of currentWeek.days) {
     for (let exIndex = 0; exIndex < day.exercises.length; exIndex++) {

@@ -689,6 +689,11 @@ export async function sweepCalibrationWeek(params: {
   planCreatedAt: string | undefined
   today: string
   adopt: (next: MesocycleWeek[]) => void
+  /**
+   * The profile AS STORED, no ease-off laid over (B7 review M3): the block ramp's facts lay the RAMP DAY's own ease-offs
+   * over it (rampFactsOn), as the offer's do, so today's running ones never count on a day they did not cover.
+   */
+  rampBaseProfile: UserProfile
 }): Promise<CalibrationAnchorPlan> {
   const { profileId, profile, current, planCreatedAt, today, adopt } = params
   const scope = calibrationSweepDates(current(), planCreatedAt, today)
@@ -718,6 +723,7 @@ export async function sweepCalibrationWeek(params: {
 async function sweepBlockRamp(params: {
   profileId: string
   profile: UserProfile
+  rampBaseProfile: UserProfile
   current: () => MesocycleWeek[]
   planCreatedAt: string | undefined
   today: string
@@ -730,7 +736,7 @@ async function sweepBlockRamp(params: {
   const { weekNumber } = read
   const reads = params.reads ?? realRampDayReads(profileId)
   const days: (CalibrationDay & { facts: RampToday })[] = []
-  for (const d of read.days) days.push({ date: d.date, dayName: d.dayName, sets: d.sets, facts: await rampFactsOn(reads, profile, d.date, d.ramps) })
+  for (const d of read.days) days.push({ date: d.date, dayName: d.dayName, sets: d.sets, facts: await rampFactsOn(reads, params.rampBaseProfile, d.date, d.ramps) })
   if (days.length === 0) return NOTHING(current())
   // Decided against the plan AS IT IS NOW (asked after the reads), as the testing week's sweep is.
   const plan = planBlockRampSweep(current(), profile, weekNumber, days)
