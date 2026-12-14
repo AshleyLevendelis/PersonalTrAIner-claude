@@ -6223,18 +6223,27 @@ function shortenWarmupToFit(day: WorkoutDay, budgetSeconds: number, flaggedJoint
 
 /**
  * A REBUILT WARM-UP MUST NOT UNDO GENERATION'S TIME FIT (g2, 14 Dec 2026; CSCS, mine). Generation's last check shortens a
- * day's warm-up before it sheds any work (`shortenWarmupToFit`), and an edit tail (`settleWeek`) then rebuilds that
- * warm-up from scratch, putting the stretches and general minutes back. Measured on the session-length rebuild: 8 of 80
- * draws of a 30-45 plan ran 3-67 s over the 2,700 s cap, all of them days that fitted until the rebuild. So: a day that
- * fitted before the rebuild and no longer does gets the same warm-up shortening, and nothing else. Work is never shed
- * here (his 13 Sep "add it and say the session is now longer" still holds for an addition: that day did not fit before).
+ * day's warm-up before it sheds any work (`shortenWarmupToFit`); the rebuild road (keep-his-lifts) then runs the edit tail
+ * (`settleWeek`), which rebuilds that warm-up from scratch and puts the stretches and general minutes back. Measured on the
+ * session-length rebuild: 8 of 80 draws of a 30-45 plan ran 3-67 s over the 2,700 s cap, all days that fitted as generated.
+ * So, ONLY on that road and only for a day that fitted BEFORE the edit (`before`: the freshly generated day): the optional
+ * filler gives first (his "optional filler is the first thing any budget takes back"), then the warm-up's stretches and
+ * general minutes, then (as generation does) the ordinary movement-prep drill to one set. A REHAB DRILL IS NEVER CUT:
+ * one for a joint in `injuries` (on this road the week's profile carries a running ease-off as an injury,
+ * `profileForWeeks`) or any rehab-only drill whatever the profile says. Work is never shed. Never called on an addition:
+ * his 13 Sep "add it and say the session is now longer" (the review of 14 Dec found the first version measured the grown
+ * day and could cut a primer he had just added).
  */
 export function keepRebuiltWarmupWithinMax(before: WorkoutDay, after: WorkoutDay, maxSeconds: number, injuries: string[]): WorkoutDay {
   if (!after.warmup || after.exercises.length === 0) return after
   if (estimateDaySeconds(before) > maxSeconds) return after
   const flagged = new Set<string>()
   for (const injury of injuries) INJURED_JOINTS[injury]?.forEach(j => flagged.add(j))
-  return shortenWarmupToFit(after, maxSeconds, flagged)
+  for (const ex of after.exercises) {
+    const e = findEntry(ex.name)
+    if (e && isRehabOnly(e)) (e.indicated_joints ?? []).forEach(j => flagged.add(j))
+  }
+  return shortenWarmupToFit(yieldFillerTo(after, maxSeconds), maxSeconds, flagged)
 }
 
 function enforceDayDurationBudget(
