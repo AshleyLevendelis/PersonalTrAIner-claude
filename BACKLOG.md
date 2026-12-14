@@ -2,6 +2,21 @@
 
 Newest first. One line each.
 
+- [x] **B7 SECOND REVIEW, 14 DEC 2026: THREE MORE RAMP-READER DEFECTS (M1-M3, MEDIUM) AND THE 40-ROW WINDOW, FIXED.**
+  Branch `claude/b7-ramp-followups`. CSCS, mine; everything fails safe. Each re-measured from the code before fixing.
+  **M1, fail-open**: the ramp's per-lift read went to `getLastWorkingSessionDate(..., liftId)`, which with no signal
+  answers from the offline queue alone; an empty queue read as "never trained", eased nothing, and a ramp that stood down
+  on a 5-week-old lift counted as held (block re-priced from eased sets, offer suppressed). Fix: an opt-in `strict` mode
+  (any failure throws) used by the ramp's two reads only; the other callers are unchanged. **M2**: a ramp day already
+  behind him with no ramp session (not trained, or the lift logged on another day) was judged on TODAY's facts and could
+  suppress the offer while the sweep anchored nothing. Fix: `readBlockRampDays` names the session on every date read;
+  the offer keeps the lift when the slot's day passed unrampped, and asks today's facts only while it is today or ahead.
+  **M3**: the sweep laid the ramp day's ease-offs over a profile already carrying TODAY's; it now starts from the stored
+  profile (`rampBaseProfile`), as the offer does. **Note**: the last-session read bounds by his local midnight IN the
+  query, so 40+ sets on the date itself can no longer fill the window and hide an earlier session.
+  Verified: `test:calibration-ramp` 316/316; 9 mutations, 8 caught, 1 equivalent (strict on the whole-history read,
+  which already throws on any failure); 272 derived gates green; `verify:calibration-search`, `verify:load-session`,
+  `verify:layoff`, `verify:app-boot` green. Not run: the full sweep with `test:quality` (no generation change). No deploy.
 - [x] **BUILDER B7 REVIEW FIXES, 14 DEC 2026: THE RAMP READER'S THREE DATE DEFECTS (all MEDIUM), FIXED.** Branch
   `claude/b7-ramp-followups`. CSCS, mine; fails safe. Each re-measured (by reading the reads) before fixing.
   **(1) The lift's own gap compared a UTC instant with a local date.** `rampFactsOn` asked `getLastSessionSets(id, date)`,
