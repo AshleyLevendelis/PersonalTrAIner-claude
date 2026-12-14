@@ -24,6 +24,8 @@ import { getExerciseEntry, isRehabOnly, dayLiftPatterns, isContraindicatedFor } 
 import { settleWeek } from './settle-week'
 import { ensureNearCopies } from './near-copies-loader'
 import { patchBlockFromLiftedKg } from './beat-target-offer'
+import { priceLaterBlocksFromMax } from './calibration-anchor'
+import { lifterContextOf } from './lifter-context'
 import { constraintProfile } from './effective-constraints'
 import { planDayDate } from './plan-guard'
 import { PREGNANCY_LATE_EXCLUDED, pregnancyExclusion } from './pregnancy-rules'
@@ -347,7 +349,64 @@ export async function keepHisLifts(
     back.push(...r.back)
     settledOut.push(r.week)
   }
-  return { weeks: holdLatePregnancyWeeks(settledOut, baseProfile, hold, (weekNumber, day) => !regenerated(weekNumber, day)), arrived: [...arrived, ...back] }
+  // WHAT THE RAMP PROVED COMES WITH HIS LIFT (item 9): a later block priced from his testing week's build-up never goes
+  // back to the table's guess on a rebuild, and never above what the ramp proved.
+  const carried = carryRampPrices(plan, settledOut, { liveWeek: opts.liveWeek, regenerated, profileFor: opts.profileFor, loadCarries: opts.loadCarries })
+  return { weeks: holdLatePregnancyWeeks(carried, baseProfile, hold, (weekNumber, day) => !regenerated(weekNumber, day)), arrived: [...arrived, ...back] }
+}
+
+/**
+ * A REBUILD CARRIES THE RAMP-PROVEN PRICE, NEVER ABOVE IT (Builder B7, 14 Dec 2026; the lead's item 9; CSCS, mine).
+ *
+ * A later block priced from a calibration ramp (load_source 'ramp_estimate', calibration-anchor.ts priceLaterBlocksFromMax)
+ * is the plan's own estimate from what he lifted. Every rebuild regenerated those weeks from the standards table, which
+ * can sit ABOVE what the ramp proved (measured: 36 of 144 rows on 12 plans whose ramp came in light). So the regenerated
+ * days are priced again from the ramp's max (the slot's own stamp, ramp_priced_max_kg) through the same function, under a
+ * ceiling of the heaviest number the ramp had printed for him (the evidence's cap is not stored, so the conservative one):
+ *   - a price LOWER than the rebuild's is always taken (never above what the ramp proved; the clamps' lowerings of the
+ *     accessories held against it come with it, as priceLaterBlocksFromMax settles them);
+ *   - a price HIGHER is taken only as his earned weight is (K1): on a road not about load, with no load rule reaching the
+ *     lift that week (loadRuleApplies); else the rebuild's own, lower, price stands.
+ * Weeks before the live week and days the rebuild left as they were are never touched; a row another road set (his
+ * weight, a weight from what he lifted, a block-review hold) is priceLaterBlocksFromMax's to leave. Exported for the gate.
+ */
+export function carryRampPrices(
+  saved: readonly MesocycleWeek[],
+  rebuilt: MesocycleWeek[],
+  opts: { liveWeek: number; regenerated: (weekNumber: number, dayName: string) => boolean; profileFor: (weekNumber: number) => UserProfile; loadCarries: boolean },
+): MesocycleWeek[] {
+  const names = new Set(saved.flatMap(w => w.days.flatMap(d => d.exercises.filter(e => e.load_source === 'ramp_estimate').map(e => e.name))))
+  let out = rebuilt
+  for (const name of names) {
+    // The ramp that priced it: its stamped max and its block (the latest, if more than one ramp priced it).
+    let stamp: { maxKg: number; block: number } | null = null
+    for (const w of saved) for (const d of w.days) for (const e of d.exercises) {
+      if (e.name === name && (e.calibration_ramp === 'first' || e.calibration_ramp === 'block') && e.ramp_priced_max_kg != null && (!stamp || (w.block_number ?? 1) >= stamp.block)) stamp = { maxKg: e.ramp_priced_max_kg, block: w.block_number ?? 1 }
+    }
+    const printed = saved.flatMap(w => (w.is_deload ? [] : w.days.flatMap(d => d.exercises.filter(e => e.name === name && e.load_source === 'ramp_estimate' && e.suggested_load_kg != null).map(e => e.suggested_load_kg!))))
+    if (!stamp || printed.length === 0) continue
+    const profile = opts.profileFor(opts.liveWeek)
+    const priced = priceLaterBlocksFromMax(out, profile, name, { maxKg: stamp.maxKg, ceilingKg: Math.max(...printed) }, stamp.block, lifterContextOf(profile))
+    if (priced === out) continue
+    out = out.map((w, wi) => {
+      const p = priced[wi]
+      if (p === w || w.week_number < opts.liveWeek) return w
+      let moved = false
+      const days = w.days.map((d, di) => {
+        const pd = p.days[di]
+        if (pd === d || !opts.regenerated(w.week_number, d.day)) return d
+        const kgIn = (day: WorkoutDay) => day.exercises.filter(e => e.name === name && e.suggested_load_kg != null).map(e => e.suggested_load_kg!)
+        const before = kgIn(d)
+        const after = kgIn(pd)
+        const raises = after.some((kg, i) => before[i] != null && kg > before[i] + 0.01)
+        if (raises && (!opts.loadCarries || after.some(kg => loadRuleApplies(w, opts.profileFor(w.week_number), name, kg)))) return d
+        moved = true
+        return pd
+      })
+      return moved ? { ...w, days } : w
+    })
+  }
+  return out
 }
 
 /** THE ROLE HIS ROW HAD (stands_in_for.slot): its own, or, when it was itself standing in, the role it inherited. */

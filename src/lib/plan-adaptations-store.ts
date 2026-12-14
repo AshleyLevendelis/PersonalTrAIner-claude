@@ -138,6 +138,19 @@ export async function getActiveAdaptationsChecked(profileId: string): Promise<{ 
 }
 
 /**
+ * EVERY EASE-OFF HE HAS HAD, running or ended, saying whether the read failed (Builder B7, 14 Dec 2026, item 8): a block
+ * ramp logged by another road is judged on ITS day, and an ease-off that has ended since still covered that day.
+ */
+export async function getAllAdaptationsChecked(profileId: string): Promise<{ rows: PlanAdaptationRow[]; failed: boolean }> {
+  const { data, error } = await supabase
+    .from('plan_adaptations')
+    .select('*')
+    .eq('profile_id', profileId)
+  if (error || !data) return { rows: [], failed: true }
+  return { rows: data as PlanAdaptationRow[], failed: false }
+}
+
+/**
  * The live plan an adaptation is being ended against: what it holds NOW, which
  * days are already trained, and whose plan it is. Required, because ending is
  * a change to the plan like any other and obeys the same day guard.

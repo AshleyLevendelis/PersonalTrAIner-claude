@@ -41,7 +41,8 @@ import { sessionForDate, addDays, type SessionMove } from './session-move'
 import { getSessionMovesInRange } from './daily-tracking'
 import { getLocalDateString } from './dev-clock'
 import { readTestedSets, calibratedMaxKg, type RampEvidence, priceFromMaxKg, reserveFromIntensity } from './calibration-ramp'
-import { rampHoldsToday } from './ramp-today'
+import { rampHoldsToday, type RampToday } from './ramp-today'
+import { rampFactsOn, realRampDayReads, type RampDayReads } from './ramp-done'
 import { settleWeekLoads, loadSetByAnotherRoad } from './exercise-plan'
 
 export interface CalibrationAnchor {
@@ -652,6 +653,58 @@ export function isTestingWeekDate(mesocycle: MesocycleWeek[] | undefined, planCr
 }
 
 /**
+ * WHICH DATES A BLOCK RAMP'S SWEEP READS (Builder B7, item 8): the first week of the block he is in now (after the first
+ * block), when it carries a block ramp, its dates before today (today is Finish's). Null otherwise: a block ramp only
+ * re-anchors its own block, and a block behind him is never rewritten.
+ */
+export function blockRampSweepDates(
+  mesocycle: MesocycleWeek[],
+  planCreatedAt: string | undefined,
+  today: string,
+): { weekNumber: number; dates: string[] } | null {
+  if (!planCreatedAt) return null
+  const total = mesocycle.length || 4
+  const weekOf = (date: string) => getActiveMesocycleWeek(planCreatedAt, new Date(`${date}T12:00:00`), total)
+  const nowWeek = mesocycle.find(w => w.week_number === weekOf(today))
+  if (!nowWeek) return null
+  const block = nowWeek.block_number ?? 1
+  // Block 1's first week carries the FIRST ramp (the testing week's own sweep), never a block ramp, so it returns below.
+  const rampWeek = mesocycle.filter(w => (w.block_number ?? 1) === block).sort((a, b) => a.week_number - b.week_number)[0]
+  if (!rampWeek || !rampWeek.days.some(d => d.exercises.some(e => e.calibration_ramp === 'block'))) return null
+  const start = getLocalDateString(new Date(planCreatedAt))
+  const dates: string[] = []
+  for (let i = (rampWeek.week_number - 2) * 7; i < (rampWeek.week_number + 1) * 7; i++) {
+    if (i < 0) continue
+    const date = addDays(start, i)
+    if (date >= today) break
+    if (weekOf(date) === rampWeek.week_number) dates.push(date)
+  }
+  return dates.length > 0 ? { weekNumber: rampWeek.week_number, dates } : null
+}
+
+/**
+ * THE BLOCK RAMP COUNTS HOWEVER IT WAS LOGGED (item 8), pure: each ramp-week date whose session carries a block ramp and
+ * has sets is decided as Finish decides it, on THAT day's facts (ramp-done.ts rampFactsOn, handed in per date). A date
+ * whose facts are not known re-anchors nothing (planCalibrationAnchors' own not-known rule).
+ */
+export function planBlockRampSweep(
+  mesocycle: MesocycleWeek[],
+  profile: UserProfile,
+  weekNumber: number,
+  days: (CalibrationDay & { facts: RampToday })[],
+): CalibrationAnchorPlan {
+  let next = mesocycle
+  const applied: CalibrationAnchor[] = []
+  for (const d of days) {
+    const r = planCalibrationAnchors(next, d.facts.profile ?? profile, weekNumber, d.dayName, d.sets, { liftEased: d.facts.liftEased, adaptationsKnown: d.facts.profile != null })
+    next = r.next
+    applied.push(...r.applied)
+  }
+  const changedWeeks = next.filter((w, i) => w !== mesocycle[i])
+  return { next, applied, changedWeeks, nextWeekNumber: applied.length > 0 ? weekNumber + 1 : null }
+}
+
+/**
  * The shell: reads moves and sets for the dates above, then decides against the plan AS IT IS NOW (`current()`, asked
  * after the reads, so an edit made while they were in flight is not written over). Saves exactly the changed weeks.
  */
@@ -665,7 +718,7 @@ export async function sweepCalibrationWeek(params: {
 }): Promise<CalibrationAnchorPlan> {
   const { profileId, profile, current, planCreatedAt, today, adopt } = params
   const scope = calibrationSweepDates(current(), planCreatedAt, today)
-  if (!scope) return NOTHING(current())
+  if (!scope) return sweepBlockRamp(params)
   const { weekNumber, dates } = scope
   const [moves, setsByDate] = await Promise.all([
     getSessionMovesInRange(profileId, dates[0], dates[dates.length - 1]).catch(() => [] as SessionMove[]),
@@ -681,6 +734,44 @@ export async function sweepCalibrationWeek(params: {
     if (session && sets.length > 0) days.push({ date, dayName: session.day, sets })
   })
   const plan = planCalibrationSweep(mesocycle, profile, weekNumber, days)
+  if (plan.changedWeeks.length === 0) return plan
+  adopt(plan.next)
+  await Promise.all(plan.changedWeeks.map(w => saveMesocycleWeek(profileId, w)))
+  return plan
+}
+
+/** The block ramp's sweep (item 8): the shell of planBlockRampSweep, the same shape as the testing week's. */
+async function sweepBlockRamp(params: {
+  profileId: string
+  profile: UserProfile
+  current: () => MesocycleWeek[]
+  planCreatedAt: string | undefined
+  today: string
+  adopt: (next: MesocycleWeek[]) => void
+  reads?: RampDayReads
+}): Promise<CalibrationAnchorPlan> {
+  const { profileId, profile, current, planCreatedAt, today, adopt } = params
+  const scope = blockRampSweepDates(current(), planCreatedAt, today)
+  if (!scope) return NOTHING(current())
+  const { weekNumber, dates } = scope
+  const [moves, setsByDate] = await Promise.all([
+    getSessionMovesInRange(profileId, dates[0], dates[dates.length - 1]).catch(() => [] as SessionMove[]),
+    getSetsForDates(profileId, dates),
+  ])
+  const reads = params.reads ?? realRampDayReads(profileId)
+  const week = current().find(w => w.week_number === weekNumber)
+  if (!week) return NOTHING(current())
+  const days: (CalibrationDay & { facts: RampToday })[] = []
+  for (const date of dates) {
+    const session = sessionForDate({ date, plan: week.days, moves }).day
+    const sets = setsByDate.get(date) ?? []
+    const ramps = session?.exercises.filter(e => e.calibration_ramp === 'block') ?? []
+    if (!session || ramps.length === 0 || sets.length === 0) continue
+    days.push({ date, dayName: session.day, sets, facts: await rampFactsOn(reads, profile, date, ramps) })
+  }
+  if (days.length === 0) return NOTHING(current())
+  // Decided against the plan AS IT IS NOW (asked after the reads), as the testing week's sweep is.
+  const plan = planBlockRampSweep(current(), profile, weekNumber, days)
   if (plan.changedWeeks.length === 0) return plan
   adopt(plan.next)
   await Promise.all(plan.changedWeeks.map(w => saveMesocycleWeek(profileId, w)))

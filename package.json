@@ -965,7 +965,8 @@
     "verify:add-sport": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/add-sport.mjs",
     "test:low-recovery-trim": "tsx scripts/test-low-recovery-trim.ts",
     "test:lower-mains-alternate": "tsx scripts/test-lower-mains-alternate.ts",
-    "test:hard-days": "tsx scripts/test-hard-days.ts"
+    "test:hard-days": "tsx scripts/test-hard-days.ts",
+    "measure:ramp-carry": "tsx scripts/measure-ramp-carry.ts"
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "8.3.0",
