@@ -127,7 +127,7 @@ export function makeReadinessController(live: ReadinessLive): ReadinessControlle
     const plan = planReadinessLighter({ mesocycle: live.mesocycle, profile: live.profile, weekNumber: t.weekNumber, dayName: t.dayName })
     if (!plan.ok) { setOutcome('as_planned', answers, from); return { kind: 'as_planned', text: plan.refusal } }
     setOutcome('offered', answers, from)
-    return { kind: 'offer', key: `readiness:${live.today}:${t.weekNumber}:${t.dayName}:${plan.fingerprint}`, saw: W.offerSaw, change: W.offerChange, lines: plan.lines, yes: W.yes, no: W.no, verb: W.offerVerb }
+    return { kind: 'offer', key: `readiness:${live.today}:${t.weekNumber}:${t.dayName}:${plan.fingerprint}`, saw: from === 'chat' ? W.offerSawChat : W.offerSaw, change: W.offerChange, lines: plan.lines, yes: W.yes, no: W.no, verb: W.offerVerb }
   }
 
   const undoable = () => !!live.memory.landing && now() - live.memory.landing.at <= READINESS_UNDO_MS

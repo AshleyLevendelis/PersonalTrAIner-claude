@@ -191,7 +191,7 @@ async function run() {
   const due = await c().due()
   check('signs (two missed this week) ask, with the reason in his terms', due.ask && due.intro.includes(READINESS_WORDS.why.missed_or_hard), due)
   const t = await c().answer(BAD)
-  check('two worst answers offer the lighter session', t.kind === 'offer', t)
+  check('two worst answers offer the lighter session, in the check-in\'s words', t.kind === 'offer' && t.saw === READINESS_WORDS.offerSaw, t)
   check('nothing is saved before the tap', a.saved.length === 0)
   check('the answers are kept on this phone for today', safe(() => (a.remembered.at(-1) as { outcome: string }).outcome === 'offered'))
   check('the coach is told the answers and that it was offered', c().coachLine().includes('sleep poor') && c().coachLine().includes('offered a lighter session'), c().coachLine())
@@ -255,7 +255,7 @@ async function run() {
 
   const chat = fake()
   const tc = await makeReadinessController(chat.live).fromChat("slept terribly and I'm absolutely knackered")
-  check("the chat: his words offer the same lighter session", tc.kind === 'offer', tc)
+  check("the chat: his words offer the same lighter session, said as what HE said", tc.kind === 'offer' && tc.saw === READINESS_WORDS.offerSawChat && tc.change === READINESS_WORDS.offerChange, tc)
   check('...and the coach is told it came from what he said', makeReadinessController(chat.live).coachLine().includes('from what he told you'))
   const pain = fake()
   const tp = await makeReadinessController(pain.live).fromChat('my shoulder hurts and I slept badly')

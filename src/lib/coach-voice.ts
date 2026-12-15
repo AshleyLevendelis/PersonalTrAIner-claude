@@ -1954,6 +1954,8 @@ export const READINESS_WORDS = {
   done: 'Done',
   /** The offer: what the answers said, then the change, then the two buttons. */
   offerSaw: 'Your answers say today is a lower day.',
+  /** The chat's card: he said it in words, not taps. */
+  offerSawChat: "From what you've said, today is a lower day.",
   offerChange: "I'd keep your main lift at its weight and make the rest of today lighter: fewer sets, same weights, stopping with 3 reps in the tank. Only today changes.",
   offerVerb: 'make today lighter',
   yes: 'Lighter session',
