@@ -910,6 +910,21 @@ const toolDeclarations = [
     },
   },
   {
+    name: "propose_block_decision",
+    description:
+      "PROPOSES the app's one suggestion about how his training is going (his ruling 15 Dec 2026, \"Offer, one tap\"): repeat a block he mostly missed, start again from week 1 after a block barely trained, repeat a week he missed, a lighter week when tiredness is building, or keeping the main lifts and dropping the extras after missed sessions. Does NOT apply anything: the app reads his own logs, shows what it saw and one change, and he taps. Call it when he asks how his block or week went, whether to repeat it, says he's missed a lot, is falling behind, or feels run down. THE APP DECIDES what, if anything, to offer; never name the change yourself or promise one. NOT for a long break of 12+ weeks (propose_plan_restart), a pause (propose_plan_pause) or shortening only today (propose_session_shorten).",
+    parameters: {
+      type: "object",
+      properties: {
+        origin_verbatim_quote: {
+          type: "string",
+          description: "The exact substring of the user's CURRENT message asking for this. Must be copied verbatim, not paraphrased.",
+        },
+      },
+      required: ["origin_verbatim_quote"],
+    },
+  },
+  {
     name: "propose_plan_update",
     description:
       "PROPOSES updating the user's plan to the LATEST VERSION of the app's programming (his ruling 11 Dec 2026, \"yes add the update my plan button\") — this does NOT apply anything, the app shows a card and the user taps Apply. The app keeps improving how it builds sessions, and a plan keeps the shape it was built with; this rebuilds only the REST of the plan with the latest version. It KEEPS their place (the same week, block and start date: no restart, no new testing week), every day already trained, their logged sets and weights, their swaps and bans. Call it when they ASK for it: 'update my plan', 'can I get the latest version of my plan', 'give me the new plan format', or when they ask why their plan doesn't have something the app now does ('why don't my sessions have the shorter warm-up?', 'my plan still has 6 exercises, I heard it's 5 now'). NEVER offer it unasked. THE APP DECIDES whether there is anything to update: when the plan is already on the latest version, or the update would change nothing, it says 'Your plan is already up to date' and no card appears, so never promise changes; offer it and let the card list them. NOT for starting again from week 1 after a long break (propose_plan_restart), and NOT for changing their goal, days, equipment, style or session length (those have their own tools).",
@@ -4502,6 +4517,21 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
             reply: "",
             proposal: {
               kind: "propose_plan_restart",
+              rawArgs: { origin_verbatim_quote: args.origin_verbatim_quote },
+            },
+          }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (name === "propose_block_decision") {
+        // A courier like the plan update: what to offer is read off his own logs and plan by ONE controller the
+        // Exercise card also uses (smart-blocks-controller.ts); the coach cannot offer what the screen would not.
+        return new Response(
+          JSON.stringify({
+            reply: "",
+            proposal: {
+              kind: "propose_block_decision",
               rawArgs: { origin_verbatim_quote: args.origin_verbatim_quote },
             },
           }),

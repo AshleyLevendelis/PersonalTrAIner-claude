@@ -4394,6 +4394,7 @@ function App() {
               onProfileAnswerUndone={handleProfileAnswerUndone}
               kitController={kitController}
               planUpdate={planUpdate}
+              smartBlocks={smartBlocks}
               macros={macros}
               exercisePlan={exercisePlan}
               mesocycle={mesocycle}

@@ -54,10 +54,11 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_session_shorten` | yes | a card (`propose_session_shorten`) | never when asked "from now on" |
 | `propose_train_today` | yes | a card (`propose_train_today`) | never when asked "from now on" |
 
-## The whole plan (16)
+## The whole plan (17)
 
 | Action | On the screen too | Arrives as | His words must... |
 |---|---|---|---|
+| `propose_block_decision` | yes | a card (`propose_block_decision`) | (no words rule: offered only off the app's own reading of his block and week; nothing to offer says so and builds no card) |
 | `propose_cardio_days` | yes | a card (`propose_cardio_days`) | never off one occasion; never off a maybe |
 | `propose_concurrent_activity` | yes | a card (`propose_concurrent_activity`) | never off one occasion; never off a maybe |
 | `propose_equipment_adaptation` | yes | a card (`propose_equipment_adaptation`) | never when asked to hold or pause |

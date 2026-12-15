@@ -173,6 +173,10 @@ export async function offerStillHolds(kind: string, payload: Record<string, unkn
         liveWeek: Number(payload.fromWeek), today: ctx.today,
         planCreatedAt: typeof payload.planCreatedAt === 'string' ? payload.planCreatedAt : undefined,
       })
+    // SMARTER BLOCKS (smart-blocks-controller.ts): only on the day it was worked out; the controller re-works the offer
+    // at the tap and refuses one that is no longer the same.
+    case 'propose_block_decision':
+      return typeof payload.key === 'string' && payload.key.endsWith(`:${ctx.today}`)
     // A SESSION BORROWED ONTO TODAY (28 Nov 2026): only while it is still that day and nothing was borrowed since.
     case 'propose_train_today':
       return payload.date === ctx.today && !readBorrowedDay(ctx.profileId, String(payload.date))
