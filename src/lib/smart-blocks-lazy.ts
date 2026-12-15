@@ -10,7 +10,7 @@ import { isPregnant } from './health-conditions'
 import { readRedFlag, unpromptedAfterRedFlag } from './red-flag'
 
 /** The three quiet facts, read as smart-blocks-live.ts reads them (the controller's smartBlockQuietKey, same letters). */
-export function lazyQuietKey(a: Pick<SmartBlocksAppInput, 'paused' | 'profile'>): string {
+function lazyQuietKey(a: Pick<SmartBlocksAppInput, 'paused' | 'profile'>): string {
   const redFlag = !!a.profile.id && unpromptedAfterRedFlag(readRedFlag(a.profile.id), Date.now()) !== 'normal'
   return `${a.paused ? 'P' : '-'}${isPregnant(a.profile) ? 'G' : '-'}${redFlag ? 'R' : '-'}`
 }

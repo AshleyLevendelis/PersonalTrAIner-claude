@@ -659,7 +659,9 @@ console.log('\n3. Nothing has crept back up')
   // carry): MEASURED 1950, so 1950.
   // RAISED 14 Dec 2026 by g2: MEASURED 1951 at the line, so 1952; and total 4230 to 4231. Earlier: // RAISED 14 Dec 2026 by the B7 review fixes: 1950 at 4bcd775 already at the line, MEASURED 1950 (over by bytes), so 1951.
   // RAISED 15 Dec 2026 by smarter blocks: main at the line (1952), MEASURED 1954, so 1955.
-  const APP_CHUNK_BUDGET_KB = 1955
+  // RAISED AGAIN 15 Dec 2026 by the smarter-blocks review fixes (the card's quiet re-check, strict lift and week reads):
+  // MEASURED 1955 (+0.7 kB), so 1956.
+  const APP_CHUNK_BUDGET_KB = 1956
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1135,7 +1137,9 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 15 Dec 2026 by B8b (late App writes guarded): MEASURED 4231 at the line (over by bytes), so 4232.
   // RAISED 15 Dec 2026 by smarter blocks (19 kB loaded on first ask, the card 2, the coach's tool 2): main at 4232, MEASURED
   // 4256, so 4257.
-  const TOTAL_BUDGET_KB = 4257
+  // RAISED 15 Dec 2026 by the smarter-blocks review fixes (the hard-stop pass and the facts reader, both lazy): MEASURED
+  // 4262, so 4263.
+  const TOTAL_BUDGET_KB = 4263
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

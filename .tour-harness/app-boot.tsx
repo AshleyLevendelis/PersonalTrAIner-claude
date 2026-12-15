@@ -314,6 +314,13 @@ const blockHalfSessions = BLOCK_HALF ? (() => {
   }
   return out
 })() : []
+// ...and the work in each (an INPUT: what he lifted). A session marked finished with no working set has never counted as
+// trained on the strip or Home (classifyDay, Ashley's empty Thursday), and the block review now reads that same count.
+const blockHalfSets = blockHalfSessions.map((s, i) => ({
+  id: `half-set-${i}`, user_id: PROFILE_ID, session_id: s.id, exercise_id: getExerciseId('Dumbbell Rows'), exercise_name: 'Dumbbell Rows',
+  set_number: 1, weight_kg: 20, reps_completed: 8, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
+  completed_at: new Date(`${s.date}T10:00:00`).toISOString(), date: s.date,
+}))
 
 const db: Db = {
   fitness_profiles: FRESH_PHONE ? [] : [profileRow],
@@ -344,7 +351,7 @@ const db: Db = {
     { id: 'm1', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 86400000)), weight_kg: WEIGH },
     { id: 'm2', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 5 * 86400000)), weight_kg: 80.4 },
   ],
-  daily_steps: [], water_logs: [], exercise_set_logs: [...seenLoadedSets, ...testingSets, ...weekDoneSets],
+  daily_steps: [], water_logs: [], exercise_set_logs: [...seenLoadedSets, ...testingSets, ...weekDoneSets, ...blockHalfSets],
   workout_sessions: [
     ...blockHalfSessions,
     // ?today-missed / ?today-rest: today already marked missed, or made a rest day, as the day menu writes it (an INPUT;

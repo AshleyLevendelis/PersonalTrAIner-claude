@@ -34,6 +34,7 @@ import { planDayDate } from '../src/lib/plan-guard'
 import { readFileSync } from 'node:fs'
 import { setSupabaseClient } from '../src/lib/supabase'
 import { getExerciseHistory } from '../src/lib/exercise-history'
+import { offerStillHolds } from '../src/lib/offer-still-holds'
 
 let ran = 0
 let failed = 0
@@ -527,6 +528,10 @@ async function run() {
   q3.stored = newer
   const rOld = tq3.kind === 'offer' ? await makeSmartBlockController({ ...q3.live, mesocycle: newer }).confirm(tq3.key) : null
   check("a card from an older plan in hand is refused even where the store agrees with today's", !!rOld && !rOld.ok && q3.saved.length === 0, rOld)
+  // THE CHAT CARD'S TAP-TIME CHECK reads the key's DATE (offer-still-holds.ts): a key carrying the plan print is today's.
+  const ctxOn = (today: string) => ({ profileId: 'p1', today, planForDate: () => [], weekOf: () => 5, mesocycle: PLAN }) as unknown as Parameters<typeof offerStillHolds>[2]
+  check("the chat's tap-time check reads a printed key as today's card", await offerStillHolds('propose_block_decision', { key: keyQ }, ctxOn('2026-10-05')), keyQ)
+  check("...and as stale on another day", !(await offerStillHolds('propose_block_decision', { key: keyQ }, ctxOn('2026-10-06'))))
   const lazySrc = readFileSync('src/lib/smart-blocks-lazy.ts', 'utf8')
   const lazyRe = /dismissed\.add\(key\.replace\((\/.*?\/), ''\)\)/.exec(lazySrc)?.[1]
   check("the lazy decline strips a key exactly as the controller's scopeOfKey", !!lazyRe && keyQ.replace(eval(lazyRe) as RegExp, '') === scopeOfKey(keyQ), lazyRe)

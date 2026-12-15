@@ -55,7 +55,7 @@ export interface SmartBlockFactsDeps {
   pausedSince: () => string | null
 }
 
-export function storeDeps(profileId: string): SmartBlockFactsDeps {
+function storeDeps(profileId: string): SmartBlockFactsDeps {
   return {
     readDays: (from, to) => getWeeklyDashboard(profileId, from, to).then(week => weekWithLocalWork(profileId, week, from, to, true)),
     readMoves: (from, to) => getSessionMovesInRangeChecked(profileId, from, to),

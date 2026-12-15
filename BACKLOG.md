@@ -4,7 +4,7 @@ Newest first. One line each.
 
 - [x] **SMARTER BLOCKS, THE LEAD'S CODE REVIEW FIXED, 15 DEC 2026 (branch `claude/p1-smart-blocks`).** The review of
   phase 1 found a repeat could bring back what he has ruled out, and "trained" was not Home's count. Fixed, each with a
-  check, every check mutation-tested (`test:smart-blocks` 121 -> 190 checks; 36 mutations, 36 caught).
+  check, every check mutation-tested (`test:smart-blocks` 121 -> 192 checks).
   **HIGH 1, hard stops on every copied day:** a repeated block or week is a COPY of weeks built before a later ban,
   lasting injury, kit change, running ease-off or lower stated ceiling. Every day an offer writes now goes through the
   rebuild road's own functions (new `smart-blocks-stops.ts`): `stopsOnKeptDays` (bans, injuries and ease-offs via
@@ -41,7 +41,16 @@ Newest first. One line each.
   means "no sessions", never a failed read.
   **Not covered / named:** the late-pregnancy hold step is not mutation-tested through the controller (pregnancy keeps
   every offer quiet, so it is the second lock); the settle tail runs without the week-balance pass by choice; Home's
-  "N of M" for off-day training is unchanged. **Gates:** listed in the commit; full sweep is the lead's.
+  "N of M" for off-day training is unchanged.
+  **Found while verifying (the "grep every reader" rule, again):** (a) the chat card's tap-time check
+  (`offer-still-holds.ts`) read the card key's date off its END, so every coach card went stale once the key carried the
+  plan print; `verify:smart-blocks` E4 caught it, and the check now reads the date by pattern (gated, 2 mutations
+  caught). (b) the browser fixture's five "trained" sessions were marked finished with NO working sets, which the strip
+  has never counted (the empty-Thursday rule); they now carry a logged set each (an input). (c) `test:bundle`: the app
+  chunk +0.7 kB and the total +6 kB (lazy) went over budgets that had 1 kB left; raised to the measured 1956 / 4263.
+  **Gates:** `test:smart-blocks` 192 checks (38 mutations, 38 caught), `verify:smart-blocks` 21 (E4 mutation caught),
+  66 derived `test:` gates green plus bundle, no-dead-code, functions-parse, offer-rules, coach-parity;
+  `verify:chat-2b`, `verify:chat-meal-move` green. Full sweep is the lead's.
 - [x] **SMARTER BLOCKS, PHASE 1 OF 3, 15 DEC 2026: THE APP READS HOW A BLOCK AND A WEEK WENT, AND OFFERS ONE CHANGE, ONE
   TAP.** Branch `claude/p1-smart-blocks`; plan `docs/plans/smart-blocks.md`. His rulings 15 Dec 2026 (relayed by the lead):
   "Smarter blocks first", and for a block gone badly "Offer, one tap" (Repeat / Move on, nothing changes until he taps),

@@ -192,7 +192,7 @@ export function planPrint(weeks: MesocycleWeek[]): string {
 }
 
 /** The card's quiet conditions as one string (smart-blocks-lazy.ts builds the same from the same three facts). */
-export function smartBlockQuietKey(q: Pick<Quiet, 'paused' | 'pregnant' | 'redFlag'>): string {
+function smartBlockQuietKey(q: Pick<Quiet, 'paused' | 'pregnant' | 'redFlag'>): string {
   return `${q.paused ? 'P' : '-'}${q.pregnant ? 'G' : '-'}${q.redFlag ? 'R' : '-'}`
 }
 
