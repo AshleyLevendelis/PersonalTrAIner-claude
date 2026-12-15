@@ -198,30 +198,33 @@ export function easierWeek(mesocycle: readonly MesocycleWeek[], liveWeek: number
  *
  * NEVER (the lead's review, MEDIUM 4; CSCS: fewer sets, never a missing pattern, the pattern-floor ruling of 18 Sep 2026):
  *   - the week's LAST exercise covering a fundamental movement pattern (push, pull, hinge, squat, carry, rotation:
- *     isLastCarrierOfPattern, read over every exercise the week keeps, the days not changed included);
+ *     isLastCarrierOfPattern, read over every exercise the week keeps: a day not changed counts only when `carries` says
+ *     it does (trained, or still ahead), so a missed day gone by never covers a pattern for the week);
  *   - the goal's conditioning (an intervals prescription or a cardio move; a day's own cardio is kept with the day).
  * A superset half that loses its partner is repaired (label and its "alternate" rest) by the settle pass the controller
  * runs on every changed day (settle-week.ts clearOrphanedSupersetLabels), which also rebuilds the warm-up.
  */
 const isConditioning = (ex: Exercise): boolean => ex.prescription_type === 'intervals' || getExerciseEntry(ex.name)?.mechanics_tier === 'cardio'
 
-export function dropExtras(mesocycle: readonly MesocycleWeek[], liveWeek: number, changeable: DayGuard, keep: (ex: Exercise) => boolean): { weeks: MesocycleWeek[]; dropped: number; days: string[] } | null {
+export function dropExtras(mesocycle: readonly MesocycleWeek[], liveWeek: number, changeable: DayGuard, keep: (ex: Exercise) => boolean, carries: DayGuard): { weeks: MesocycleWeek[]; dropped: number; days: string[] } | null {
   const live = mesocycle.find(w => w.week_number === liveWeek)
   if (!live) return null
   const byTier = (ex: Exercise) => ex.tier === 'tier_0_primer' || ex.tier === 'tier_1_primary' || ex.tier === 'tier_2_secondary' || keep(ex) || isConditioning(ex)
-  // What each day would keep by tier alone; the days not changed keep everything.
+  // What each day would keep by tier alone; the days not changed keep everything, and cover a pattern only when trained
+  // or still ahead (`carries`): a missed day gone by carries nothing.
   const kept = new Map<string, Exercise[]>()
   for (const d of live.days) {
     const open = changeable(liveWeek, d.day) && d.exercises.length > 0
     kept.set(d.day, open ? d.exercises.filter(byTier) : [...d.exercises])
   }
+  const carrier = (day: WorkoutDay): Exercise[] => (changeable(liveWeek, day.day) && day.exercises.length > 0) || carries(liveWeek, day.day) ? (kept.get(day.day) ?? []) : []
   // THE PATTERN FLOOR, over the whole week: an extra whose pattern nothing kept carries stays.
   for (const d of live.days) {
     if (!changeable(liveWeek, d.day) || d.exercises.length === 0) continue
     for (const ex of d.exercises) {
       const k = kept.get(d.day)!
       if (k.includes(ex)) continue
-      const week = [...live.days.flatMap(x => kept.get(x.day) ?? []), ex].map(e => getExerciseEntry(e.name))
+      const week = [...live.days.flatMap(carrier), ex].map(e => getExerciseEntry(e.name))
       if (isLastCarrierOfPattern(week, week.length - 1)) kept.set(d.day, d.exercises.filter(e => k.includes(e) || e === ex))
     }
   }

@@ -2,6 +2,12 @@
 
 Newest first. One line each.
 
+- [x] **SMARTER BLOCKS, THE LEAD'S RE-REVIEW, 15 DEC 2026: a missed day gone by no longer covers a pattern.** "Drop the
+  extras" counted every day it may not change as a pattern carrier, so a missed Monday squat day let Wednesday's only
+  squat-pattern accessory go: a week with no squat work ahead (CSCS: the 18 Sep pattern floor). Now a day not changed
+  covers a pattern only when it was trained or is still ahead (`dropExtras`'s `carries`, the controller's `trained` guard).
+  `test:smart-blocks` 193 checks; mutation (count every day again) caught. NOT covered: the controller's "still ahead"
+  half (a protected day later this week) is wiring no gate reaches; the apply rule is gated.
 - [x] **SMARTER BLOCKS, THE LEAD'S CODE REVIEW FIXED, 15 DEC 2026 (branch `claude/p1-smart-blocks`).** The review of
   phase 1 found a repeat could bring back what he has ruled out, and "trained" was not Home's count. Fixed, each with a
   check, every check mutation-tested (`test:smart-blocks` 121 -> 192 checks).

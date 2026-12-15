@@ -351,7 +351,7 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
     }
     if (offer === 'drop_extras') {
       const build = async (ctx: PlanEditContext) => {
-        const r = dropExtras(live.mesocycle, liveWeek, (wn, dn) => changeable(wn, dn) && !ctx.isProtected(wn, dn), live.isRehab)
+        const r = dropExtras(live.mesocycle, liveWeek, (wn, dn) => changeable(wn, dn) && !ctx.isProtected(wn, dn), live.isRehab, (wn, dn) => trained(wn, dn) || (planDayDate(live.planCreatedAt, wn, dn) ?? live.today) >= live.today)
         if (!r) return null
         // THE SETTLE TAIL on every changed day (MEDIUM 4): a superset half repaired, the warm-up rebuilt from what is left.
         const changed = r.days.map(dayName => ({ weekNumber: liveWeek, dayName }))

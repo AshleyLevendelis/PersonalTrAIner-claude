@@ -198,21 +198,22 @@ check('a lighter week keeps every weight', ewWed.exercises.every((e, i) => e.sug
 check('never in a deload week', easierWeek(PLAN, 4, ALL) === null)
 check('never in the testing week', easierWeek(PLAN, 1, ALL) === null)
 const rehab = (e: Exercise) => e.name === 'Dead Bug'
-const de = dropExtras(PLAN, 2, ALL, rehab)!
+const de = dropExtras(PLAN, 2, ALL, rehab, ALL)!
 const deMon = de.weeks[1].days[0].exercises.map(e => e.name)
 check('dropping extras keeps warm-up, main lift, compounds, the rehab drill and the conditioning', deMon.join() === 'Band Pull-Aparts,Barbell Squats,Dumbbell Rows,Burpees,Dead Bug', deMon)
 check('dropping extras drops tier-3 isolation, both halves of a superset included (tiers 3 and 4 reached)', !deMon.includes('Leg Extensions') && !deMon.includes('Lateral Raises') && de.dropped === 4, de.dropped)
-const deNoRehab = dropExtras(PLAN, 2, ALL, () => false)!
+const deNoRehab = dropExtras(PLAN, 2, ALL, () => false, ALL)!
 check('tier-4 core goes when it is not his rehab drill', !deNoRehab.weeks[1].days[0].exercises.some(e => e.name === 'Dead Bug'))
 // THE PATTERN FLOOR (pattern-floor, 18 Sep 2026): a week whose only PULL is a tier-3 Face Pulls keeps it.
 const PULL_ONLY = PLAN.map(w => ({ ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.filter(e => e.name !== 'Dumbbell Rows').concat(d.day === 'Wednesday' ? [ex('Face Pulls', 'tier_3_isolation', 3)] : []) })) }))
-const dePull = dropExtras(PULL_ONLY, 2, ALL, () => false)!
+const dePull = dropExtras(PULL_ONLY, 2, ALL, () => false, ALL)!
 check("never the week's last exercise covering a movement pattern (its only pull stays)", dePull.weeks[1].days.find(d => d.day === 'Wednesday')!.exercises.some(e => e.name === 'Face Pulls'), dePull.weeks[1].days[1].exercises.map(e => e.name))
 const PULL_KEPT_ELSEWHERE = PULL_ONLY.map(w => (w.week_number !== 2 ? w : { ...w, days: w.days.map(d => (d.day === 'Friday' ? { ...d, exercises: [...d.exercises, ex('Dumbbell Rows', 'tier_2_secondary')] } : d)) }))
-check('...but it goes when a kept lift covers the pattern elsewhere in the week', !dropExtras(PULL_KEPT_ELSEWHERE, 2, ALL, () => false)!.weeks[1].days.find(d => d.day === 'Wednesday')!.exercises.some(e => e.name === 'Face Pulls'))
+check('...but it goes when a kept lift covers the pattern elsewhere in the week', !dropExtras(PULL_KEPT_ELSEWHERE, 2, ALL, () => false, ALL)!.weeks[1].days.find(d => d.day === 'Wednesday')!.exercises.some(e => e.name === 'Face Pulls'))
 const PULL_ON_PAST_DAY = PULL_ONLY.map(w => (w.week_number !== 2 ? w : { ...w, days: w.days.map(d => (d.day === 'Monday' ? { ...d, exercises: [...d.exercises, ex('Face Pulls', 'tier_3_isolation')] } : d)) }))
-check('...and a day not changed (gone by) counts as covering it', !dropExtras(PULL_ON_PAST_DAY, 2, (_w, d) => d !== 'Monday', () => false)!.weeks[1].days.find(d => d.day === 'Wednesday')!.exercises.some(e => e.name === 'Face Pulls'))
-check('a day nothing would keep lifting in is left alone', dropExtras([{ ...PLAN[1], days: [{ day: 'Monday', exercises: [ex('Band Pull-Aparts', 'tier_0_primer'), ex('Curl', 'tier_3_isolation')] } as unknown as WorkoutDay] }], 2, ALL, () => false) === null)
+check('...and a day gone by that was TRAINED counts as covering it', !dropExtras(PULL_ON_PAST_DAY, 2, (_w, d) => d !== 'Monday', () => false, ALL)!.weeks[1].days.find(d => d.day === 'Wednesday')!.exercises.some(e => e.name === 'Face Pulls'))
+check('...but a day gone by that was MISSED covers nothing: its only pull ahead stays (re-review, 15 Dec 2026)', dropExtras(PULL_ON_PAST_DAY, 2, (_w, d) => d !== 'Monday', () => false, (_w, d) => d !== 'Monday')!.weeks[1].days.find(d => d.day === 'Wednesday')!.exercises.some(e => e.name === 'Face Pulls'))
+check('a day nothing would keep lifting in is left alone', dropExtras([{ ...PLAN[1], days: [{ day: 'Monday', exercises: [ex('Band Pull-Aparts', 'tier_0_primer'), ex('Curl', 'tier_3_isolation')] } as unknown as WorkoutDay] }], 2, ALL, () => false, ALL) === null)
 
 // ---------------------------------------------------------------------------
 console.log('\n6. Fewer sets after a month away')
