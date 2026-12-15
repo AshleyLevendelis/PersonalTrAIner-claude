@@ -10272,7 +10272,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // App.tsx's profile state in lockstep, same reasoning onMesocycleUpdated
       // exists for: the executor is pure and returns what changed rather than
       // mutating App.tsx's state directly.
-      onProfileChanged({ injuries: profile.injuries.includes(payload.injuryCode) ? profile.injuries : [...profile.injuries, payload.injuryCode] })
+      // ONLY WHAT WAS SAVED (B8, 14 Dec 2026): a failed receipt wrote no injury, so nothing is mirrored.
+      if (result.receipt.failed.length === 0) onProfileChanged({ injuries: profile.injuries.includes(payload.injuryCode) ? profile.injuries : [...profile.injuries, payload.injuryCode] })
       receipt = result.receipt
       const ok = receipt.failed.length === 0
       title = ok ? RECEIPTS['propose_injury_as_lasting'].done : RECEIPTS['propose_injury_as_lasting'].failed

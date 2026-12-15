@@ -2,6 +2,31 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B8, 14 DEC 2026: A LATE PLAN OR PROFILE WRITE LANDS ONLY ON THE PERSON IT WAS MADE FOR (B6's item 5).**
+  Branch `claude/b8-late-writes`. **The defect:** an ease-off or lasting injury for A still saving when a sign-in switch
+  put B on screen called `onMesocycleUpdated` / `onProfileChanged` from its own render, and both applied to whoever was
+  shown: A's plan drawn as B's (the next edit would then save A's weeks under B's id) and A's injuries replacing B's in
+  memory. **Fix, in one place:** App hands every tab and the coach handlers bound to the profile drawn at that render
+  (`forShownProfile`, rebuild-guards.ts, kept per person with a memo); an awaited caller holds its own render's handler,
+  so after a switch (or a reset) the call is refused. No caller changed. App's own patches said after a save (calorie
+  adjustment on a goal change and on a restart, meals cooked elsewhere, the pause, the fat-loss trend) go through
+  `patchProfileFor(id, ...)`, the same rule. **Also fixed:** the coach's lasting-injury card mirrored the injury on
+  screen even when its save failed (now only when it landed); and, found on the way, PRE-EXISTING: the exercise row's
+  "I've noted it for future plans" (a lasting injury on a plan where nothing loads that area) never saved the injury,
+  only showed it, so a reload lost what the line said was noted. It now saves it and says "That didn't save" when it
+  cannot. **Not done, named (items 4, 6, 7 of the B6 second review):** (4) the give-up line for a person who left
+  mid-restore is still dropped (delivering it later needs a store, not a guard); (6) an ease-off insert that committed
+  but whose reply was lost still runs the put-back and leaves a live row (needs a look-up by pending action or an
+  idempotent insert); (7) re-read: a put-back that half-lands already says the half-saved line on both surfaces
+  (`putBack: false` -> EASE_OFF_HALF_SAVED), so I found nothing to fix; the review's wording may have meant another
+  road. **Verified:** `test:ease-off-guards` H1-H7 (91 checks), 12 mutations, 12 caught (the guard, both bindings, the
+  memo key, the screen read, three of App's late patches, the coach's receipt gate, the row's save and its failure line);
+  two source checks pinned to the old handler name re-anchored on the property (`test:plan-pause`,
+  `test:weigh-in-targets` C14b), 3/3 mutations caught. Gates derived from every script and driver naming the four files,
+  plus every driver that boots the app or drives an injury: 339 run (249 `test:`, 90 `verify:`), 337 green first time, the
+  two above green after re-anchoring. `tsc`, `test:bundle`, `test:no-dead-code` clean. CSCS review: nothing prescribed
+  changes; the saved injury list now matches what the row said (an injury he reported is kept for future plans, as
+  promised). Not on a real phone; the sign-in switch mid-save is held by the gate, not driven.
 - [x] **G2 REVIEW, 14 DEC 2026: THE WARM-UP FIT MOVED TO THE REBUILD ROAD ONLY; FILLER FIRST; REHAB DRILLS KEPT.** Branch
   `claude/g2-session-length-flake`. CSCS, mine. Two MEDIUM defects in the fix below, both re-measured. (1) WRONG BASELINE:
   `settleWeek` measured "fitted before" on the day it was handed, which every caller hands in AFTER its edit, so on an

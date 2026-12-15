@@ -1,5 +1,5 @@
 import { shortDateOf } from '@/lib/day-labels'
-import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen } from '@/lib/rebuild-guards'
+import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen, forShownProfile } from '@/lib/rebuild-guards'
 import { startupStep } from '@/lib/startup-step'
 import { likeClash } from '@/lib/named-food-clash'
 import { TOUR_OPENS, useTourStage, replayAppTour } from '@/lib/tour-stage'
@@ -840,6 +840,11 @@ function App() {
   // after another person's profile took over, is that person's answer, never this one's. Set on every render.
   const shownProfileId = useRef<string | null>(null)
   shownProfileId.current = storedProfile?.id ?? null
+  // A PATCH FOR ONE PERSON, said after a save, lands only while that person is on screen (B8, 14 Dec 2026): App's own
+  // awaited profile writes go through this, the tabs' and the coach's through the bound handlers below.
+  const patchProfileFor = (id: string | null | undefined, patch: Partial<UserProfile>) => {
+    if (id != null && shownProfileId.current === id) handleProfilePatched(patch)
+  }
   // WHICH EASE-OFF ANSWER IS NEWEST (13 Dec 2026, the review of 068ba02..5036896, item 4), the rebuilds' own latest-wins
   // order: every read begins a request as it STARTS, and so does a local write of a WHOLE list (a new person, a reset); a
   // read lands only while nothing newer has begun, so a slow boot restore never overwrites a newer read. A new ease-off is
@@ -1002,7 +1007,7 @@ function App() {
   // ---------------------------------------------------------------------
   const fatLossState = useFatLossTrend({
     profile, weightKg: targetWeightAnchorKg ?? profile?.weight_kg, ready: !isRestoring, logsVersion,
-    patch: patch => handleProfilePatched(patch),
+    patch: patch => patchProfileFor(profile?.id, patch),
   })
   const fatLossOffer = fatLossState.offer
   const fatLossController = fatLossState.controller
@@ -1023,7 +1028,7 @@ function App() {
     const next = adjustmentOnGoalChange(last.goal, nutritionGoalNow, targetsToday(profile.id))
     if (next === undefined) return
     const id = profile.id
-    void saveCalorieAdjustment(id, next).then(r => { if (r === 'saved') handleProfilePatched({ calorie_adjustment: next }) }).catch(() => {})
+    void saveCalorieAdjustment(id, next).then(r => { if (r === 'saved') patchProfileFor(id, { calorie_adjustment: next }) }).catch(() => {})
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isRestoring, profile?.id, nutritionGoalNow])
 
@@ -2986,7 +2991,7 @@ function App() {
       setMesocycleCreatedAt(snapPlanStart(bornAt, weeks[0]?.days))
       // A plan started again starts the fat-loss tree again too (calorie-adjustment.ts): no trim carried, dated today.
       const fresh = adjustmentOnRestart(nutritionGoalOf(profile), targetsToday(profile.id))
-      if (profile.calorie_adjustment || fresh) void saveCalorieAdjustment(profile.id, fresh).then(r => { if (r === 'saved') handleProfilePatched({ calorie_adjustment: fresh }) }).catch(() => {})
+      if (profile.calorie_adjustment || fresh) void saveCalorieAdjustment(profile.id, fresh).then(r => { if (r === 'saved') patchProfileFor(profile.id, { calorie_adjustment: fresh }) }).catch(() => {})
       setLogsVersion(v => v + 1)
       bumpCoachData()
       return null
@@ -3663,7 +3668,7 @@ function App() {
       if (!profile?.id) return 'failed'
       // A thrown save is a failure, said as one; 'not-yet' is only the database without the column (E's find, 29 Nov).
       const result = await saveMealsElsewhere(profile.id, next).catch(() => 'failed' as const)
-      if (result === 'saved') handleProfilePatched({ meals_elsewhere: next })
+      if (result === 'saved') patchProfileFor(profile.id, { meals_elsewhere: next })
       return result
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -3808,7 +3813,7 @@ function App() {
       takePregnancyOff: () => updateProfileField(id, pregnancyOff),
     })
     if (result.said) return result.said
-    handleProfilePatched({ ...(result.patch?.pregnancyOff ? pregnancyOff : {}), ...('plan_paused_since' in (result.patch ?? {}) ? { plan_paused_since: result.patch!.plan_paused_since } : {}) })
+    patchProfileFor(id, { ...(result.patch?.pregnancyOff ? pregnancyOff : {}), ...('plan_paused_since' in (result.patch ?? {}) ? { plan_paused_since: result.patch!.plan_paused_since } : {}) })
     if (result.restart) setPlanInvalidation({ field: 'health_conditions', title: PAUSE_WORDS.restartTitle, detail: PAUSE_WORDS.restartDetail, restart: true })
     return null
   }
@@ -3848,6 +3853,15 @@ function App() {
     setProfile(prev => prev ? { ...prev, ...patch } : prev)
     if (patch.weight_kg != null && patch.weight_kg !== previousKg) void handleWeightLogged({ kg: patch.weight_kg, previousKg })
   }
+
+  // THE HANDLERS A SCREEN HOLDS ARE FOR THE PERSON ON SCREEN WHEN IT GOT THEM (B8, 14 Dec 2026): a save still running
+  // when a sign-in switch puts somebody else on screen calls its own render's handler, bound to the old id, and is
+  // refused (forShownProfile). Kept stable per person so a tab's callbacks do not churn on every render.
+  const profilePatchedNow = useRef(handleProfilePatched)
+  profilePatchedNow.current = handleProfilePatched
+  const shownId = storedProfile?.id ?? null
+  const mesocycleUpdatedForShown = useMemo(() => forShownProfile(shownId, () => shownProfileId.current, (weeks: MesocycleWeek[]) => setMesocycle(weeks)), [shownId])
+  const profilePatchedForShown = useMemo(() => forShownProfile(shownId, () => shownProfileId.current, (patch: Partial<UserProfile>) => profilePatchedNow.current(patch)), [shownId])
 
   if (recoveryOpen) {
     // "Not now" leaves the link behind and starts as usual, at the app's own address.
@@ -4203,7 +4217,7 @@ function App() {
               latestWeightKg={latestWeightKg}
               targetWeightKg={targetWeightAnchorKg ?? profile?.weight_kg ?? null}
               onMacroSplitChange={handleMacroSplitChange}
-              onProfileChanged={handleProfilePatched}
+              onProfileChanged={profilePatchedForShown}
               profileId={profile.id}
               date={getSessionDateContext(profile.id).date}
               planCreatedAt={mesocycleCreatedAt ?? profile.created_at}
@@ -4273,8 +4287,8 @@ function App() {
               devBypassLocks={devBypassLocks}
               onSwapExercise={handleSwapExercise}
               onBanExercise={handleBanExercise}
-              onMesocycleUpdated={setMesocycle}
-              onProfileChanged={handleProfilePatched}
+              onMesocycleUpdated={mesocycleUpdatedForShown}
+              onProfileChanged={profilePatchedForShown}
               onDevOverrideWeekChange={setDevOverrideWeek}
               onDevOverrideDayChange={setDevOverrideDay}
               onDevBypassLocksChange={setDevBypassLocks}
@@ -4325,8 +4339,8 @@ function App() {
               onPlanUpdate={handlePlanUpdate}
               onLogsUpdated={() => { setLogsVersion(v => v + 1); bumpCoachData() }}
               onWeightLogged={handleWeightLogged}
-              onMesocycleUpdated={setMesocycle}
-              onProfileChanged={handleProfilePatched}
+              onMesocycleUpdated={mesocycleUpdatedForShown}
+              onProfileChanged={profilePatchedForShown}
               onGoalMealsNeedRebuild={handleRegenerateAllMeals}
               mealRefit={mealRefitOffer}
               onMealRefitConfirm={handleMealRefitConfirm}
@@ -4418,7 +4432,7 @@ function App() {
         onOpenChange={setProfileInfoOpen}
         profile={profile}
         latestWeightKg={latestWeightKg}
-        onProfileChanged={handleProfilePatched}
+        onProfileChanged={profilePatchedForShown}
         onPlanInvalidated={handlePlanInvalidated}
         activeAdaptations={activeAdaptations}
         endingAdaptationId={endingAdaptationId}

@@ -81,7 +81,7 @@ console.log('\n3. One function pauses and resumes, from every surface')
   // test:pause-resume; here, that App hands it today and mirrors what it returns.
   const run = read('src/lib/plan-pause.ts')
   const r = run.slice(run.indexOf('export async function runPlanPause'))
-  check('handlePlanPause saves today or null, says "not switched on yet" before the migration, and updates the screen', /today: getLocalDateString\(getAppNow\((?:profile\.)?id\)\)/.test(h) && /const since = opts\.pause \? opts\.today : null/.test(r) && /if \(outcome === 'not-yet'(?: && !opts\.endsPregnancy)?\) return \{ said: PAUSE_WORDS\.notLive \}/.test(r) && /handleProfilePatched\(\{[^\n]*plan_paused_since: result\.patch!\.plan_paused_since/.test(h))
+  check('handlePlanPause saves today or null, says "not switched on yet" before the migration, and updates the screen', /today: getLocalDateString\(getAppNow\((?:profile\.)?id\)\)/.test(h) && /const since = opts\.pause \? opts\.today : null/.test(r) && /if \(outcome === 'not-yet'(?: && !opts\.endsPregnancy)?\) return \{ said: PAUSE_WORDS\.notLive \}/.test(r) && /patchProfileFor\(id, \{[^\n]*plan_paused_since: result\.patch!\.plan_paused_since/.test(h))
   check('...handed to Profile, Exercise and the coach', (app.match(/onPlanPause=\{handlePlanPause\}/g) ?? []).length === 3)
   const store = read('src/lib/profile-store.ts')
   check('the write says when the database has no column, never pretends', /if \(isMissingColumnError\(error, 'plan_paused_since'\)\) return 'not-yet'/.test(store))

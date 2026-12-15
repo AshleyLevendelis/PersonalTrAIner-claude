@@ -32,6 +32,7 @@ import { substituteForInjury, substituteForEquipment, assessAdaptation, countSlo
 import { executeInjuryAdaptation, executeLastingInjury, executeEquipmentAdaptation, planAsSavedRead } from './pending-action-executor'
 import { recordEaseOffOrPutBack, type PlanAdaptationRow } from './plan-adaptations-store'
 import { loadPlanEditContext } from './plan-edit-context'
+import { updateProfileField } from './profile-store'
 import { planDaysInWindow } from './plan-guard'
 import { EASE_OFF_HALF_SAVED, easeOffHalfSaved } from './coach-voice'
 
@@ -95,9 +96,14 @@ export async function applyInjuryFromRow(
     // so there is nothing to ease off — saying so is more use than a spinner
     // that ends with the plan unchanged and no explanation. A lasting one
     // still goes on the profile, because next block might.
-    return lasting
-      ? { addInjuryCode: area, message: NOTHING_LOADS_THAT_AREA_NOTED }
-      : { message: NOTHING_LOADS_THAT_AREA }
+    if (!lasting) return { message: NOTHING_LOADS_THAT_AREA }
+    // "I'VE NOTED IT" IS A SAVE (B8, 14 Dec 2026): it was only mirrored on screen, so a reload lost the injury the line
+    // said was noted. Saved as the coach's lasting card saves it, and said as not saved when it did not land.
+    if (!profile.id) return { message: DID_NOT_SAVE }
+    if (!(profile.injuries ?? []).includes(area)) {
+      try { await updateProfileField(profile.id, { injuries: [...(profile.injuries ?? []), area] }) } catch { return { message: DID_NOT_SAVE } }
+    }
+    return { addInjuryCode: area, message: NOTHING_LOADS_THAT_AREA_NOTED }
   }
   // Being time-bounded does not make a gutted plan acceptable: a fortnight of
   // a hollow programme is still a fortnight of not training. The coach's own
