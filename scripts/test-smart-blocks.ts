@@ -230,6 +230,11 @@ async function run() {
   check('"Move on" is remembered for that block', (await makeSmartBlockController(b.live).plan()).kind === 'none')
   check('"Move on" saves nothing', b.saved.length === 0)
 
+  const cached = fake({ today: '2026-10-05', liveWeek: 5, sessions: half })
+  await makeSmartBlockController(cached.live).plan()
+  const redNow = await makeSmartBlockController({ ...cached.live, quiet: { ...cached.live.quiet, redFlag: true } }).plan()
+  check("the day's kept trial never hides a red flag raised since", redNow.kind === 'quiet', redNow)
+  check("the day's trial is kept (the store is read once)", (await makeSmartBlockController(cached.live).plan()).kind === 'offer' && cached.asked.length === 1)
   const c = fake({ today: '2026-10-05', liveWeek: 5, sessions: half, quiet: { pregnant: true } })
   const t3 = await makeSmartBlockController(c.live).plan()
   check('pregnant: nothing offered, said plainly', t3.kind === 'quiet' && t3.text === SMART_BLOCK_WORDS.quiet)
@@ -275,8 +280,14 @@ async function run() {
   clock.t = 11 * 60 * 1000
   check('Undo lasts ten minutes', !makeSmartBlockController(h2.live).canUndo() && (await makeSmartBlockController(h2.live).undo()).ok === false)
 
+  const j = fake({ today: '2026-12-07', liveWeek: 14, sessions: half })
+  check('(the case binds: without the restart, a missed week is offered)', (await makeSmartBlockController(j.live).plan()).kind === 'offer')
+  j.facts = { ...j.facts, lastSessionBefore: '2026-09-09' }
+  j.live.memory.trial = undefined // a new day's read (the trial is kept for the day)
+  check('never beside the long-break restart card (one offer at a time)', (await makeSmartBlockController(j.live).plan()).kind === 'none')
   const i = fake({ today: '2026-10-05', liveWeek: 5, sessions: half })
   i.facts = { ...i.facts, readFailed: true }
+  i.live.memory.trial = undefined
   const t10 = await makeSmartBlockController(i.live).plan()
   check('a failed read offers nothing and says so', t10.kind === 'error' && t10.text === SMART_BLOCK_WORDS.couldNotCheck)
   check('the first week of a block is the review moment', atBlockStart(PLAN, 5)?.endedBlock === 1 && atBlockStart(PLAN, 6) === null && atBlockStart(PLAN, 1) === null)

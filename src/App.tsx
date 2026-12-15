@@ -65,6 +65,8 @@ import { repricePrimerSlots } from '@/lib/primer-repair'
 import { placeSavedCompounds } from '@/lib/compound-repair'
 import { snapPlanStart } from '@/lib/plan-week'
 import { buildRestartedPlan } from '@/lib/plan-restart'
+import { makeSmartBlocksForApp, newSmartBlockMemory } from '@/lib/smart-blocks-live'
+import type { SmartBlockController } from '@/lib/smart-blocks-controller'
 import { makeLazyPlanUpdateController, stampEngineVersion, type PlanUpdateController, type PlanUpdateMemory } from '@/lib/plan-version'
 import { repriceForCorrectedProfile, repriceableWeekNumbers, describeReprice } from '@/lib/reprice-plan'
 import { type SwapScope } from '@/lib/mesocycle-edit'
@@ -954,6 +956,12 @@ function App() {
    * and undo through this object, so the same request gets the same plan and the same card wherever it was made. The
    * last Apply is remembered here, outside the controller, because a new controller is built on every render.
    */
+  /**
+   * SMARTER BLOCKS (smart-blocks-controller.ts; his 15 Dec 2026 "Offer, one tap"): ONE controller for the Exercise card
+   * and the coach's propose_block_decision. Nothing changes until he taps.
+   */
+  const smartBlockMemory = useRef<ReturnType<typeof newSmartBlockMemory> | null>(null)
+  if (profile?.id && !smartBlockMemory.current) smartBlockMemory.current = newSmartBlockMemory(profile.id)
   const planUpdateMemory = useRef<PlanUpdateMemory>({ landing: null })
   const planUpdate: PlanUpdateController | null = profile?.id && mesocycle.length > 0 ? (() => {
     const createdAt = mesocycleCreatedAt ?? profile.created_at
@@ -969,6 +977,21 @@ function App() {
       save: weeks => saveMesocycle(profile.id!, weeks, createdAt),
       show: weeks => { setMesocycle(weeks); setLogsVersion(v => v + 1); bumpCoachData() },
       memory: planUpdateMemory.current,
+    })
+  })() : null
+  const smartBlocks: SmartBlockController | null = profile?.id && mesocycle.length > 0 && smartBlockMemory.current ? (() => {
+    const createdAt = mesocycleCreatedAt ?? profile.created_at
+    const now = getAppNow(profile.id)
+    const today = getLocalDateString(now)
+    return makeSmartBlocksForApp({
+      profile, mesocycle, planCreatedAt: createdAt,
+      liveWeek: getActiveMesocycleWeek(createdAt, now, mesocycle.length || 4), today,
+      paused: isPausedOn(today, profile.plan_paused_since ?? dueDatePauseSince(profile, today)),
+      memory: smartBlockMemory.current,
+      loadContext: () => loadPlanEditContext(profile, mesocycle, createdAt),
+      save: weeks => saveMesocycle(profile.id!, weeks, createdAt),
+      show: weeks => { setMesocycle(weeks); setLogsVersion(v => v + 1); bumpCoachData() },
+      restart: () => handleRestartPlan(),
     })
   })() : null
   /**
@@ -4347,6 +4370,7 @@ function App() {
               onFirstSessionLifts={handleFirstSessionLifts}
               kitController={kitController}
               planUpdate={planUpdate}
+              smartBlocks={smartBlocks}
             />
           </TabsContent>
 

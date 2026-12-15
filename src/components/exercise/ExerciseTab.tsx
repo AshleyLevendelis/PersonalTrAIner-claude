@@ -25,6 +25,7 @@ const ProgramBrowse = lazyWithReload(() => import('./ProgramBrowse').then(m => (
 const SwapDialog = lazyWithReload(() => import('./SwapDialog').then(m => ({ default: m.SwapDialog })))
 const RemoveExerciseSheet = lazyWithReload(() => import('./RemoveExerciseSheet').then(m => ({ default: m.RemoveExerciseSheet })))
 const BanExerciseSheet = lazyWithReload(() => import('./BanExerciseSheet').then(m => ({ default: m.BanExerciseSheet })))
+const SmartBlockOffer = lazyWithReload(() => import('./SmartBlockOffer').then(m => ({ default: m.SmartBlockOffer })))
 const PlanUpdateLine = lazyWithReload(() => import('./PlanUpdateLine').then(m => ({ default: m.PlanUpdateLine })))
 import { ExerciseDetailDialog, type ExerciseDetailTab } from './ExerciseDetailDialog'
 import type { ExerciseEntry } from '@/lib/exercise-db'
@@ -104,6 +105,8 @@ interface ExerciseTabProps {
   kitController?: import('@/lib/kit-change').KitController | null
   /** "Update my plan to the latest version" (plan-update.ts): App's one controller, shared with Profile and the coach. */
   planUpdate?: import('@/lib/plan-version').PlanUpdateController | null
+  /** Smarter blocks (smart-blocks-controller.ts): the one offer, if any; the same controller the coach is given. */
+  smartBlocks?: import('@/lib/smart-blocks-controller').SmartBlockController | null
 }
 
 export function ExerciseTab({
@@ -139,6 +142,7 @@ export function ExerciseTab({
   onFirstSessionLifts,
   kitController = null,
   planUpdate = null,
+  smartBlocks = null,
 }: ExerciseTabProps) {
   const { route } = useAppRoute()
   const { liveWeek } = useActiveSession()
@@ -449,6 +453,12 @@ export function ExerciseTab({
       />
       {/* A quiet offer, only when the plan ahead was built by an older engine AND the trial shows a change. */}
       {/* Loaded only when there is something to show: an older plan, or an update still in its Undo window. */}
+      {/* SMARTER BLOCKS (his 15 Dec 2026 "Offer, one tap"): what the app saw and the one change, never applied unasked. */}
+      {smartBlocks && (
+        <Suspense fallback={null}>
+          <SmartBlockOffer smartBlocks={smartBlocks} mesocycle={mesocycle} className="mb-3" />
+        </Suspense>
+      )}
       {planUpdate && (planUpdate.outdated || planUpdate.canUndo()) && (
         <Suspense fallback={null}>
           <PlanUpdateLine planUpdate={planUpdate} mesocycle={mesocycle} profileId={profileId} className="mb-3" />

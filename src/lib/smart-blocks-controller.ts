@@ -13,6 +13,9 @@ import type { PlanEditContext } from './plan-adaptations'
 import { buildOwedGuard, planDayDate } from './plan-guard'
 import { fingerprintWeeks, undoStillFits } from './offer-still-holds'
 import { addDays, daysBetween } from './session-move'
+import { layoffStatus } from './layoff'
+import { getLocalDateString } from './dev-clock'
+import { restartStillOffered } from './plan-restart'
 import {
   atBlockStart, fatigueSigns, pickOffer, quietReason, readBlockEnd, readMissed, repsFallingTwiceRunning, weekMayEase,
   type BlockEndReading, type FatigueSign, type LiftSessionPoint, type Quiet, type SmartOfferKind,
@@ -98,6 +101,8 @@ export interface SmartBlockFacts {
   restingHrRaised?: boolean
   /** Phone app only (absent = not read): two or more short nights running. */
   shortSleepRun?: boolean
+  /** The last working session before today, however long ago (the layoff restart's own reading). */
+  lastSessionBefore?: string | null
   readFailed?: boolean
 }
 
@@ -105,6 +110,8 @@ export interface SmartBlockMemory {
   landing: { previous: MesocycleWeek[]; after: Record<string, string>; weeks: number[]; changedDays: { weekNumber: number; dayName: string }[]; text: string; at: number } | null
   /** Scopes he has answered "Move on" / "Not now" to on this phone. */
   dismissed: Set<string>
+  /** The day's trial for this plan, so opening the tab again does not read the store again. */
+  trial?: { key: string; result: SmartBlockTrial }
 }
 
 export interface SmartBlockLive {
@@ -208,6 +215,10 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
     const from = blockStart ? (weekStart(live, endedWeeks[0]?.week_number ?? liveWeek) ?? live.today) : addDays(live.today, -28)
     const facts = await live.loadFacts({ from, to: live.today, mainLifts: mainLiftsOf(blockStart ? endedWeeks : [liveWeekObj, ...(prev ? [prev] : [])]) })
     if (facts.readFailed) return { trial: { kind: 'error', text: SMART_BLOCK_WORDS.couldNotCheck } }
+    // NEVER TWO OFFERS AT ONCE: the long-break restart (layoff.ts) has its own card and outranks every offer here.
+    if (facts.lastSessionBefore && restartStillOffered(layoffStatus(facts.lastSessionBefore, live.today).band, facts.lastSessionBefore, live.planCreatedAt ? getLocalDateString(new Date(live.planCreatedAt)) : null)) {
+      return { trial: { kind: 'none', text: SMART_BLOCK_WORDS.nothing } }
+    }
     const doneDates = new Set(facts.sessions.filter(s => s.date < live.today).map(s => s.date))
     const countDone = (dates: string[]) => dates.filter(d => doneDates.has(d)).length
 
@@ -297,7 +308,15 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
 
   return {
     async plan() {
-      try { return (await work()).trial } catch (err) {
+      const cacheKey = `${live.today}|${live.liveWeek}|${[...live.memory.dismissed].join(',')}|${JSON.stringify(fingerprintWeeks(live.mesocycle))}`
+      // QUIET IS ASKED EVERY TIME (a red flag or a pause since the morning ends every offer at once).
+      if (quietReason(quiet)) return { kind: 'quiet', text: SMART_BLOCK_WORDS.quiet }
+      if (live.memory.trial?.key === cacheKey) return live.memory.trial.result
+      try {
+        const result = (await work()).trial
+        if (result.kind !== 'error') live.memory.trial = { key: cacheKey, result }
+        return result
+      } catch (err) {
         console.error('Smart block trial failed:', err)
         return { kind: 'error', text: SMART_BLOCK_WORDS.couldNotCheck }
       }
@@ -323,6 +342,7 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
           : w.trial.offer === 'repeat_week' ? SMART_BLOCK_WORDS.repeat_week.applied
             : w.trial.offer === 'easier_week' ? SMART_BLOCK_WORDS.easier_week.applied
               : SMART_BLOCK_WORDS.drop_extras.applied
+        live.memory.trial = undefined
         live.memory.landing = {
           previous: live.mesocycle, after: fingerprintWeeks(built.weeks),
           weeks: built.weeks.filter(x => x.week_number >= live.liveWeek).map(x => x.week_number),
@@ -338,6 +358,7 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
     decline(key) {
       const scope = key.replace(/:\d{4}-\d{2}-\d{2}$/, '')
       live.memory.dismissed.add(scope)
+      live.memory.trial = undefined
       live.remember?.(live.memory.dismissed)
     },
     canUndo: undoable,
@@ -357,6 +378,7 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
         return { ok: false, text: SMART_BLOCK_WORDS.failed }
       }
       live.memory.landing = null
+      live.memory.trial = undefined
       live.show(l.previous)
       return { ok: true, text: SMART_BLOCK_WORDS.undone }
     },
