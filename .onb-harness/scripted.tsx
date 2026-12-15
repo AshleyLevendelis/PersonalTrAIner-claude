@@ -91,6 +91,8 @@ const SAM_SO_FAR = {
   trainingStyle: 'functional', conditioningPreference: 'tolerate',
   // His answer to the kit ticks (18 Oct 2026), shown once to every home trainer: dumbbells and a flat bench.
   kitTicks: ['dumbbells', 'bench'],
+  // "Any training you enjoy?" (his 15 Dec 2026 ruling): answered with nothing picked, so the training half is done.
+  enjoyedTraining: [],
 }
 
 if (state === 'h14') {
@@ -278,7 +280,7 @@ if (state === 'review' || state === 'review-card' || state === 'review-notes') {
     ...SAM_SO_FAR, recoveryCapacity: 'moderate', age: '31', heightCm: '178', weightKg: '82',
     gender: 'male', mealsPerDay: 3, dietaryPreferences: ['nut-free'], dislikedFoods: 'mushrooms',
     // What he usually eats (asked since 11 Nov 2026): answered, or the review would not be open.
-    usualFoods: 'porridge, chicken and rice',
+    usualFoods: 'porridge, chicken and rice', enjoyedTraining: [],
     maxDumbbellKg: '24',
   }
   seed(draft(
@@ -319,7 +321,7 @@ if (state === 'none-left') {
     ...SAM_SO_FAR, recoveryCapacity: 'moderate', age: '31', heightCm: '178', weightKg: '82',
     gender: 'male', mealsPerDay: 3, dietaryPreferences: ['nut-free'], includeSnacks: true, cookingTime: 'moderate',
     // Already answered, so Foods to avoid is still the ONE question left, which is what this state is for.
-    breakfastStyle: 'cooked', usualFoods: '',
+    breakfastStyle: 'cooked', usualFoods: '', enjoyedTraining: [],
   }
   seed(draft(
     [
@@ -392,7 +394,7 @@ if (state === 'review-lifter') {
     ...JO_SO_FAR, knowsWorkingLifts: false, trainingDays: ['Mon', 'Wed', 'Fri'], sessionDuration: '45-60',
     trainingStyle: 'functional', conditioningPreference: 'tolerate', recoveryCapacity: 'moderate',
     age: '34', heightCm: '170', weightKg: '70', gender: 'female', mealsPerDay: 3,
-    dietaryPreferences: [], dislikedFoods: 'none', usualFoods: '',
+    dietaryPreferences: [], dislikedFoods: 'none', usualFoods: '', enjoyedTraining: [],
   }
   seed(draft(
     [
@@ -413,7 +415,7 @@ if (state === 'review-known-lifts') {
     trainingDays: ['Mon', 'Wed', 'Fri'], sessionDuration: '45-60',
     trainingStyle: 'functional', conditioningPreference: 'tolerate', recoveryCapacity: 'moderate',
     age: '34', heightCm: '170', weightKg: '70', gender: 'female', mealsPerDay: 3,
-    dietaryPreferences: [], dislikedFoods: 'none', usualFoods: '',
+    dietaryPreferences: [], dislikedFoods: 'none', usualFoods: '', enjoyedTraining: [],
   }
   seed(draft(
     [
