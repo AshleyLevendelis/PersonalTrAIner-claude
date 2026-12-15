@@ -1,0 +1,112 @@
+# New workout types: circuits, HIIT, classes, jump training (phase 3 of 3)
+
+His ruling, 15 Dec 2026: **"One optional setup question (Recommended)"**. Setup asks "Any training you enjoy?" with four
+taps (circuits, HIIT, classes, jump training) and Skip. The plan includes what he picks, inside his goal and his safety
+rules; it can be changed on Profile or by asking the coach. Phases 1 and 2: `smart-blocks.md`, `readiness-checkin.md`.
+Every training number below is mine under the CSCS delegation (basis in BACKLOG); every sentence a person reads is in
+`coach-voice.ts` and is flagged for his review.
+
+## Traced first (15 Dec 2026)
+
+- **The week already has the slots.** The goal's conditioning (`recommendedCardio`, non-filler, on lifting days) is placed
+  and its minutes are already paid for by the sizing passes; the cardio days (`cardio-days.ts`) take whole days out of
+  lifting through ONE function (`running.ts liftingDaysFor`) and are added back week by week as `plannedActivity`.
+- **The timers already run the formats.** The round timer has Tabata (8 x 20s/10s) and EMOM (`style: 'emom'`); a planned
+  session with `rounds` gets Start and a one-tap log (`planned-rounds.ts`, `PlannedSessionHero`).
+- **The hard-day reader already counts them.** `hard-days.ts isHardPlanDay` counts any planned session or non-filler
+  conditioning at RPE 7+, and `withinHardDayBudget` eases what the app added. What it cannot do today is ease a FORMAT:
+  it turns an added session into "Steady cardio" and loses the stations.
+- **Jumps are already gated in places.** `pregnancy-rules.ts PREGNANCY_IMPACT`, `older-beginner.ts OLDER_ADULT_IMPACT`
+  (from 65) and the beginner-from-60 impact rule. Box Jumps and Broad Jumps are catalogue `primer` entries.
+
+## The stored answer
+
+`profiles.enjoyed_training text[]` (default empty): any of `circuits`, `hiit`, `classes`, `jumps`. A migration FILE only.
+Reads default in JS; writes go through the strip-on-missing-column helper; named in App.tsx's onboarding insert and in
+`PLAN_INVALIDATING_FIELDS` (a change offers the rebuild, the road style and goal use). "Athletic / functional work" is
+NOT a fifth tap: it is the existing Functional style ("Athletic movement & strength"); jump training is what it adds.
+
+## The engine (`src/lib/workout-types.ts`, one post-pass, after the cardio days and before the hard-day budget)
+
+### HIIT and circuits: the week's conditioning, in his format
+- **In place first.** Each of the week's goal conditioning blocks takes a picked format at its OWN minutes (the time
+  budget already holds them; a format is 8-20 minutes of work inside them). Both picked: they alternate, HIIT first.
+- **Else one of its own.** A week with no conditioning gets ONE short session of its own (12 minutes, an independent
+  session: never added to the lifting time) on the lifting day with the least lifting that is not heavy legs.
+- **Stations** come only from the person's own allowed pool (the plan's equipment, injury, pregnancy, age and skill
+  filters; style is the only stage skipped, as the swap list does): bike / rower / ski or a bodyweight mover, a squat or
+  lunge pattern, a push, a pull or row, a hinge (kettlebell swing where held), a trunk move. Nothing outside the pool.
+
+| Format | Shape | Week 1 > 2 > 3 of a block | Deload | Who |
+|---|---|---|---|---|
+| EMOM | a set number of reps each minute, rest the remainder | 10 > 12 > 14 minutes | 8 min | everyone; the beginner's and any capped format |
+| AMRAP | as many rounds as possible of 3-4 stations, steady pace | 8 > 10 > 12 minutes | 6 min | past beginner |
+| Tabata | 8 x 20s on / 10s off, 1 min between blocks | 2 > 3 > 3 blocks (week 3 adds a station) | 1 block | intermediate and advanced only |
+| Circuit | 4-6 stations, work:rest, rounds | 2 rounds 30:30 > 3 rounds 35:25 > 3 rounds 40:20 | 2 rounds 30:30 | everyone (beginner 4 stations) |
+
+- **Progression is density and variation, never just more.** Inside a block: minutes or work:rest (density). Across
+  blocks: the format rotates (EMOM > AMRAP > Tabata, by level) and a station moves to its harder variation where the pool
+  holds one (incline push-up > push-up, goblet squat > goblet reverse lunge, step-up > box jump only where jumps are allowed).
+- **Effort.** RPE 8 (Tabata: "hard, never all-out" at 8-9 is the protocol, kept to 8 here). A health condition, pregnancy
+  or a beginner: RPE 7, EMOM and circuits only, rests never shorter than the work.
+- **Deload.** The block's deload week keeps the format at its deload line and RPE 7.
+
+### Classes: a class-style session of its own
+- **It takes a training day only where lifting keeps three.** With 4+ lifting days left after any cardio days, one becomes
+  a class-style session (`liftingDaysFor`, the one function that already takes cardio days out). Fewer, and the pick
+  shapes the conditioning as a class-style circuit (the circuit row above). Never with a running goal (runs win days).
+- **The session**: 40 minutes (30 on 30-45 sessions, 20 on 20-30): a 6-minute warm-up, then three blocks of 4 stations
+  (lower, push, pull, trunk or cardio), 40s:20s x 3 rounds, a minute between blocks, a 4-minute cool-down. RPE 7.
+  Progression: week 1 > 3 rounds 30:30 > 35:25 > 40:20; later blocks rotate the stations to harder variations. Deload:
+  2 rounds 30:30, RPE 6. Started on the round timer from the day's card like any planned session.
+
+### Jump training: a short plyometric block before the main lift
+- **Where**: after the warm-up, before the first lift, on heavy-leg days only (so it adds no hard day), at most two days a
+  week, never two days running. A week with no heavy-leg day gets none.
+- **Dose by foot contacts** (NSCA's contact counts scaled down for a block that precedes heavy lifting):
+
+| Level | Block 1 > 2 > 3+ moves | Contacts a session, week 1 > 2 > 3 | Deload |
+|---|---|---|---|
+| beginner (from block 2) | squat jump / low box jump only | 15 > 18 > 20 | 8 |
+| novice / intermediate | box jump > broad jump | 20 > 25 > 30 | 12 |
+| advanced | box jump > broad jump > skater bounds | 24 > 30 > 36 | 15 |
+
+  Sets of 5 (bounds 3 a side), full rest between (30-45 s), "step down from the box, land softly". It replaces nothing:
+  its 4-6 minutes come out of the day's optional mobility first, else the last accessory loses a set; never the main lift.
+- **NEVER** (the hard list; any one and no jumps at all, and the coach is told why): a beginner's first block; the testing
+  week; from 60 a beginner and from 65 anyone (the existing impact rules); pregnant (any stage); a knee, ankle, hip or
+  lower back on the injuries list, an ease-off on those joints, or "Other"; a health condition; injuries or level not
+  known; a body-mass index of 35 or more (30-35: box jumps only, stepping down); a 20-30 minute session; low recovery
+  gets one jump day at most.
+
+## The hard-day budget (`hard-days.ts`, extended, not copied)
+
+- HIIT, circuit and class sessions at RPE 7+ are hard days through the reader that exists (`isHardPlanDay`).
+- Jumps add no hard day (they live only on heavy-leg days, which are already hard).
+- **Easing keeps the format.** When the budget eases a session the app added, a format session is eased to the SAME
+  stations at an easy, conversational effort (RPE 5, the circuit's work:rest at 30:30), with the existing eased line.
+  Nothing he placed himself and no sport day is ever touched (unchanged).
+
+## 20-30 minute sessions
+No finisher after lifting (unchanged rule); HIIT and circuits come as a 10-minute session of their own; a class day is 20
+minutes; no jump block.
+
+## The quality scorer
+No grid profile carries a pick, so the 9,216-profile rules cannot move. Two new rules for picked plans, read by
+`measure:workout-types` over a picked grid: `enjoyed_type_missing` (an allowed pick absent from a loading week) and
+`jumps_when_barred` (a jump block for anyone on the hard list; must be 0). Hard-day faults stay the existing rules.
+
+## Surfaces
+- **Setup**: one optional screen after the cardio question, four taps (multi-select) and Skip; wording in the onboarding
+  file, flagged. Not asked on the starting-out pathway (it has its own question).
+- **Profile**: Training, "Training you enjoy", the same four ticks; a change offers the rebuild (`plan-invalidation.ts`).
+- **The day**: a format session shows its stations and Start (the round timer at its numbers); a jump block shows its
+  moves, contacts and landing cue.
+- **The coach**: `propose_enjoyed_training` (a row in `COACH_ACTIONS`, an offer rule: his words must name a type he
+  enjoys or wants dropped; a refusalTurn entry), Apply / Not now, then the same rebuild road. Told the picks and, for
+  jumps, why they are held back. A why-sheet line in `app-decisions.ts`. Parity: both surfaces.
+
+## Not in phase 3 (named)
+- A format for the cardio days (they stay low-impact bike / rower intervals).
+- A class-style day for a 2-3 day lifter (the pick shapes conditioning instead).
+- Whether the model offers `propose_enjoyed_training` when it should is model behaviour (needs `chat-gemini` and an exam).
