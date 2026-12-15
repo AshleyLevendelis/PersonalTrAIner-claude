@@ -130,7 +130,7 @@ import { timerStartedLine, timerLineInReply, timerRunningLine, lengthLabel, type
 import { whyInYourPlanFor } from '@/lib/why-in-plan'
 import { whyCardioInPlan, whyConditioningExercise } from '@/lib/why-cardio'
 import { isStartingOut } from '@/lib/starting-out'
-import { ask, whichOne, didNotSave, EASE_OFF_HALF_SAVED, easeOffHalfSaved, STAND_INS_NOT_BACK, STAND_INS_PART_BACK, STAND_INS_PART_BACK_UNREAD, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES } from '@/lib/coach-voice'
+import { ask, whichOne, didNotSave, EASE_OFF_HALF_SAVED, easeOffHalfSaved, STAND_INS_NOT_BACK, STAND_INS_PART_BACK, STAND_INS_PART_BACK_UNREAD, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES, READINESS_WORDS } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
 import { buildCoachLiftDoses, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
 import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from '@/lib/dose-ask'
@@ -221,6 +221,7 @@ import { decideChatMove } from '@/lib/move-logged-sets-chat'
 import { normalizeExternalUrl } from '@/lib/chat-links'
 import { buildFirstRunIntro, isFirstChat, planShapeFromMesocycle, type FirstRunSessionBrief } from '@/lib/first-run-intro'
 import { buildSessionReview, resolveTodaysWorkout, trainedPlan, splitDayLogs, SESSION_FACTS_UNREAD, type CardioRow, type OwnDone } from '@/lib/session-review'
+import { DAYS_AROUND_UNREAD } from '@/lib/readiness-record'
 import { isPRCacheLoaded, getPRBaseline, computeSessionPRs } from '@/lib/pr-engine'
 import { readSessionSummary } from '@/lib/session-summary-store'
 import { readCardioLogsForDate } from '@/lib/cardio-log-store'
@@ -549,6 +550,8 @@ interface ChatAssistantProps {
   planUpdate?: import('@/lib/plan-version').PlanUpdateController | null
   /** Smarter blocks (smart-blocks-controller.ts): the Exercise card's own controller, so the coach offers what it would. */
   smartBlocks?: import('@/lib/smart-blocks-controller').SmartBlockController | null
+  /** The readiness check-in (readiness-controller.ts): the Exercise card's own controller, so the coach offers what it would. */
+  readiness?: import('@/lib/readiness-controller').ReadinessController | null
   /** Pause or resume the plan (his "Add a pause"): App's one function, the same Profile's switch calls. Null when done. */
   onPlanPause?: (pause: boolean) => Promise<string | null>
   /**
@@ -700,7 +703,7 @@ const FOOD_OFFER_KINDS = new Set(['propose_meal_swap', 'propose_meal_addition', 
 /** How long a cleared chat can be put back (the app's other Undo lines use ten seconds or more). */
 const CLEAR_UNDO_MS = 10_000
 
-export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptationsKnown = false, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, onProfileAnswerUndone, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, fatLossTrend = null, fatLoss, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, planUpdate = null, smartBlocks = null, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, mealsElsewhere, freestyle, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
+export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptationsKnown = false, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, onProfileAnswerUndone, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, fatLossTrend = null, fatLoss, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, planUpdate = null, readiness = null, smartBlocks = null, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, mealsElsewhere, freestyle, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
   // "Show numbers" off (slice 4b): no calorie figure in the chat's own pills or cards (QA, 14 Nov 2026).
   const showNumbers = useShowNumbers()
   // NL logging (§3) writes through the SAME frozen session identity +
@@ -2819,6 +2822,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       own_workouts: awareness.own_workouts ?? null,
       watch_waiting: awareness.watch_waiting ?? null,
       tightness_today: awareness.tightness_today ?? null,
+      readiness_today: awareness.readiness_today ?? null,
+      days_around: awareness.days_around ?? null,
       session_review: awareness.session_review ?? null,
       meal_markers: awareness.meal_markers ?? null,
       // WHAT THEY LOGGED AS EATEN, today and the seven days before (H26). The
@@ -3312,6 +3317,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       setup_answers: or(buildCoachSetupAnswers(profile, today)),
       own_workouts: or(buildCoachOwnWorkouts({ workouts: loadOwnWorkouts(id), plans: ownPlans(id), today })),
       watch_waiting: or(buildCoachWatchWaiting(offers, today)),
+      // TODAY'S READINESS CHECK-IN (readiness-record.ts): his answers and what came of them, or nothing.
+      readiness_today: or(readiness?.coachLine() ?? ''),
+      // THE APP'S NEXT DAYS (days-around.ts, phase 2): today and the next three, with heavy legs, his hard classes and any
+      // clash, from the plan's own hard-day readers; each date's session as the screens resolve it (moves included).
+      days_around: or(await import('@/lib/days-around').then(m => m.buildDaysAround([0, 1, 2, 3].map(i => {
+        const date = addDays(today, i)
+        const own = planDaysForDate(date, activeSession.date, liveWeekDays, mesocycle, planCreatedAt ?? profile.created_at)
+        const week = mesocycle.find(w => w.week_number === own.week)
+        return { date, weekday: dayNameOf(date), day: sessionForDate({ date, plan: own.days, moves: movesAround }).day, deload: !!week?.is_deload }
+      }), profile.concurrent_activities)).catch(() => DAYS_AROUND_UNREAD)),
       tightness_today: or(buildCoachTightness(tight, tightnessWarmup(tight, profile.injuries ?? [], warmupNames, isPregnant(profile)))),
       // TODAY'S SESSION AS DONE (his live report 4 Dec 2026, "Rate todays completed workout"): planned against done, swaps,
       // extras, time, his 1-10, the phase, the session still to do and what comes next, from the screens' readers.
@@ -6748,6 +6763,34 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   }
 
   /**
+   * THE READINESS CHECK-IN, BY CHAT (his 15 Dec 2026 "When signs look off"; readiness-controller.ts). The APP reads how
+   * he feels from HIS OWN MESSAGE (readinessFromWords), with this morning's taps, and runs the Exercise card's decision:
+   * a lighter session is the same offer (Apply / Undo through the same controller); "train as planned" and a pain word
+   * (the app's triage question) are said in the app's words and build no card.
+   */
+  const buildReadinessProposal = async (rawArgs: Record<string, unknown>, said: string):
+    Promise<{ ok: true; scopeKey: string; preconditions: Record<string, unknown>; payload: Record<string, unknown>; diff: import('@/lib/pending-actions-store').ProposalDiff }
+    | { ok: false; refusal: string }> => {
+    if (!readiness) return { ok: false, refusal: READINESS_WORDS.noSession }
+    const t = await readiness.fromChat(said)
+    if (t.kind !== 'offer') return { ok: false, refusal: t.text }
+    return {
+      ok: true,
+      scopeKey: `${profile.id}:propose_readiness_lighter:${t.key}`,
+      preconditions: { key: t.key },
+      payload: { key: t.key },
+      diff: {
+        lead: `${t.saw} ${ask(t.verb)}`,
+        rows: t.lines.map(l => ({ field: 'Today', before: 'As planned', after: l })),
+        unchanged: [],
+        implications: [{ severity: 'info', text: t.change }],
+        rationale: typeof rawArgs.origin_verbatim_quote === 'string' ? rawArgs.origin_verbatim_quote : undefined,
+        reversible: true,
+      },
+    }
+  }
+
+  /**
    * UPDATE MY PLAN TO THE LATEST VERSION (his ruling 11 Dec 2026; plan-update.ts). The card is App's one controller's
    * trial, word for word, the same the Exercise line and Profile's row show; Apply and Undo go through the same
    * controller. An up-to-date plan, or an update that would change nothing, is said so and builds no card.
@@ -8544,6 +8587,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         const bd = await buildBlockDecisionProposal(result.proposal.rawArgs ?? {})
         if (bd.ok) built = { scopeKey: bd.scopeKey, preconditions: bd.preconditions, payload: bd.payload, diff: bd.diff }
         else refusal = bd.refusal
+      } else if (result.proposal.kind === 'propose_readiness_lighter') {
+        const rd = await buildReadinessProposal(result.proposal.rawArgs ?? {}, userSaid)
+        if (rd.ok) built = { scopeKey: rd.scopeKey, preconditions: rd.preconditions, payload: rd.payload, diff: rd.diff }
+        else refusal = rd.refusal
       } else if (result.proposal.kind === 'propose_plan_update') {
         const upd = await buildPlanUpdateProposal(result.proposal.rawArgs ?? {})
         if (upd.ok) built = { scopeKey: upd.scopeKey, preconditions: upd.preconditions, payload: upd.payload, diff: upd.diff }
@@ -10187,6 +10234,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       title = out.ok ? RECEIPTS['propose_block_decision'].done : RECEIPTS['propose_block_decision'].failed
       rows = out.ok ? [{ label: 'Plan', detail: out.text }] : []
       undoToken = out.ok && payload.offer !== 'reset' ? row.id : undefined
+    } else if (row.kind === 'propose_readiness_lighter') {
+      // ONE CONTROLLER FOR EVERY SURFACE (readiness-controller.ts): today's session must still be the one on the card.
+      const payload = row.payload as { key?: unknown }
+      const out = readiness ? await readiness.confirm(String(payload.key ?? '')) : { ok: false, text: READINESS_WORDS.failed }
+      receipt = out.ok
+        ? { landed: [out.text], failed: [] }
+        : { landed: [], failed: [{ op: 'propose_readiness_lighter', error: out.text }] }
+      title = out.ok ? RECEIPTS['propose_readiness_lighter'].done : RECEIPTS['propose_readiness_lighter'].failed
+      rows = out.ok ? [{ label: 'Today', detail: out.text }] : []
+      undoToken = out.ok ? row.id : undefined
     } else if (row.kind === 'propose_plan_update') {
       // ONE CONTROLLER FOR EVERY SURFACE (plan-update.ts): the same seeded rebuild the card was read off, and the same
       // put-back the Exercise line's Undo uses.
@@ -11007,6 +11064,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const handleRejectProposal = async (msgIndex: number) => {
     const msg = messages[msgIndex]
     if (!msg.pendingAction) return
+    // "NOT NOW" ON THE READINESS CARD IS HIS ANSWER FOR TODAY (the lead's review, item 7): kept like the screen's "Train as
+    // planned", so a later turn never rebuilds the card from this morning's taps.
+    if (msg.pendingAction.kind === 'propose_readiness_lighter') readiness?.decline()
     await declinePendingAction(msg.pendingAction.id)
     setMessages(prev => prev.map((m, i) =>
       i === msgIndex && m.pendingAction ? { ...m, pendingAction: { ...m.pendingAction, status: 'declined' } } : m
@@ -11280,6 +11340,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         // on a day it changed); its sentence is the refusal.
         if (!smartBlocks) return { refused: RECEIPTS_UNDONE.cannot, keep: false }
         const back = await smartBlocks.undo()
+        if (!back.ok) return { refused: back.text, keep: false }
+      } else if (row.kind === 'propose_readiness_lighter') {
+        // THE CONTROLLER'S PUT-BACK, the Exercise card's own (ten minutes, nothing logged today since).
+        if (!readiness) return { refused: RECEIPTS_UNDONE.cannot, keep: false }
+        const back = await readiness.undo()
         if (!back.ok) return { refused: back.text, keep: false }
       } else if (row.kind === 'propose_plan_update') {
         // THE CONTROLLER'S PUT-BACK, the Exercise line's own: only while the plan is as the update left it and no set
@@ -12269,7 +12334,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                                   receipt={msg.receipt.result}
                                   // A BLOCK DECISION'S PUT-BACK IS KEPT IN MEMORY ONLY (smart-blocks-controller.ts): drawn only while the
                                   // controller can still do it (gone after a reload or its ten minutes), never a button that cannot work.
-                                  undoAvailable={!!msg.receipt.undoToken && isWithinUndoWindow(msg.receipt.resolvedAt ?? null) && (msg.receipt.kind !== 'propose_block_decision' || !!smartBlocks?.canUndo())}
+                                  undoAvailable={!!msg.receipt.undoToken && isWithinUndoWindow(msg.receipt.resolvedAt ?? null) && (msg.receipt.kind !== 'propose_block_decision' || !!smartBlocks?.canUndo()) && (msg.receipt.kind !== 'propose_readiness_lighter' || !!readiness?.canUndo())}
                                   undoUntil={undoWindowEndsAt(msg.receipt.resolvedAt)}
                                   onUndo={msg.receipt.undoToken ? () => handleUndoReceipt(i) : undefined}
                                   onViewProfile={

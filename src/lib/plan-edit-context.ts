@@ -52,6 +52,8 @@ export interface LoadedPlanEditContext extends PlanEditContext {
   /** The running ease-offs were READ (the lead's re-review of f88f3f0, item 2): false when that read failed or never ran,
    *  so `adaptations` being empty is not known to mean "none". */
   adaptationsRead: boolean
+  /** Dates he marked missed, rested or swapped for an activity (from today on): a day with no session to change. */
+  closedDates: ReadonlySet<string>
 }
 
 export async function loadPlanEditContext(
@@ -138,6 +140,7 @@ export async function loadPlanEditContext(
     calendar,
     constrainedUntil: injuryEnds.length > 0 ? injuryEnds[injuryEnds.length - 1] : null,
     adaptations: live,
+    closedDates: closed,
     readFailed,
     adaptationsRead,
   }

@@ -403,6 +403,26 @@ async function run() {
   check('the first week of a block is the review moment', atBlockStart(PLAN, 5)?.endedBlock === 1 && atBlockStart(PLAN, 6) === null && atBlockStart(PLAN, 1) === null)
   check('a date helper sanity check', addDays('2026-10-05', -28) === '2026-09-07')
 
+  // A CUT NEVER STACKS ON A CUT (the lead's review of phase 2, item 3): a day the readiness check-in (or "make it easier")
+  // already lightened takes no further cut from the easier week or drop-the-extras.
+  const markDay = (plan: MesocycleWeek[], wn: number, dn: string): MesocycleWeek[] => plan.map(w => (w.week_number !== wn ? w : {
+    ...w, days: w.days.map(d => (d.day !== dn ? d : { ...d, lightened_today: true, lightened_from: { planned: d, left: 'x' } })),
+  }))
+  const setsOn = (weeks: MesocycleWeek[] | undefined, wn: number, dn: string) => JSON.stringify(weeks?.find(w => w.week_number === wn)?.days.find(d => d.day === dn)?.exercises.map(e => e.sets))
+  const hx = fake({ today: '2026-09-21', liveWeek: 3, sessions: ['2026-09-14', '2026-09-16', '2026-09-18'], ratings: { '2026-09-16': 9, '2026-09-18': 10 }, lifts: fall, plan: markDay(PLAN, 3, 'Monday') })
+  const tx = await makeSmartBlockController(hx.live).plan()
+  const rx = tx.kind === 'offer' && tx.offer === 'easier_week' ? await makeSmartBlockController(hx.live).confirm(tx.key) : null
+  check('cross-phase: a lighter week leaves a day the readiness check-in already lightened as it is', !!rx?.ok && setsOn(hx.saved[0], 3, 'Monday') === setsOn(PLAN, 3, 'Monday'), { tx, rx })
+  check('...and still eases the rest of the week (the case binds)', !!rx?.ok && setsOn(hx.saved[0], 3, 'Wednesday') !== setsOn(PLAN, 3, 'Wednesday'))
+  // A LIGHTENED DAY IS NEVER COPIED FORWARD (the lead's re-review): a repeat carries the planned day, no cut, no mark.
+  const litPlan = PLAN.map(w => (w.week_number !== 2 ? w : { ...w, days: w.days.map(d => (d.day !== 'Monday' ? d : { ...d, exercises: d.exercises.map(e => ({ ...e, sets: 1 })), lightened_today: true, lightened_from: { planned: d, left: 'x' } })) }))
+  const rwLit = repeatWeek(litPlan, 3, ALL, NONE)
+  const copiedMon = rwLit?.find(w => w.week_number === 3)?.days.find(d => d.day === 'Monday')
+  check('a repeated week copies the PLANNED day, never a lightened one or its mark', !!copiedMon && !copiedMon.lightened_from && !copiedMon.lightened_today && JSON.stringify(copiedMon.exercises.map(e => e.sets)) === setsOn(PLAN, 2, 'Monday') && setsOn(PLAN, 2, 'Monday') !== JSON.stringify(PLAN[1].days[0].exercises.map(() => 1)), copiedMon?.exercises.map(e => e.sets))
+  const fx = fake({ today: '2026-09-25', liveWeek: 3, sessions: ['2026-09-07', '2026-09-09', '2026-09-11', '2026-09-14', '2026-09-16', '2026-09-18'], plan: markDay(PLAN, 3, 'Friday') })
+  const tfx = await makeSmartBlockController(fx.live).plan()
+  check('cross-phase: drop-the-extras is not offered on a day already lightened (today the only day left)', tfx.kind !== 'offer', tfx)
+
   // -------------------------------------------------------------------------
   console.log('\n8. The real facts reader, on fake stored rows (HIGH 2-3, MEDIUM 5)')
   const req = (from: string, to: string, plan: MesocycleWeek[] = PLAN, createdAt = '2026-09-07T09:00:00', live = 2) => ({ from, to, mainLifts: ['Barbell Squats'], mesocycle: plan, planCreatedAt: createdAt, livePlan: plan.find(w => w.week_number === live)!.days })

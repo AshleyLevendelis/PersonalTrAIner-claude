@@ -36,25 +36,27 @@ interface TightnessSheetProps {
   selected: string[]
   onAnswer: (answer: TightnessAnswer) => void
   busy?: boolean
+  /** Open straight at "is it a niggle..." (the readiness check-in's "Something hurts": the app's one pain triage). */
+  startAtHurt?: boolean
 }
 
 /** 44px minimum, the same as every other sheet here — one thumb, mid-changing-room. */
 const CHIP = 'w-full min-h-[44px] justify-start text-left'
 
-export function TightnessSheet({ open, onOpenChange, selected, onAnswer, busy }: TightnessSheetProps) {
+export function TightnessSheet({ open, onOpenChange, selected, onAnswer, busy, startAtHurt = false }: TightnessSheetProps) {
   const [picked, setPicked] = useState<string[]>(selected)
-  const [hurting, setHurting] = useState(false)
+  const [hurting, setHurting] = useState(startAtHurt)
   const [hurtKind, setHurtKind] = useState<'niggle' | 'lasting' | null>(null)
   const [redFlag, setRedFlag] = useState(false)
 
-  const reset = () => { setPicked(selected); setHurting(false); setHurtKind(null); setRedFlag(false) }
+  const reset = () => { setPicked(selected); setHurting(startAtHurt); setHurtKind(null); setRedFlag(false) }
 
   // SHOW HER OWN ANSWER BACK WHEN SHE REOPENS IT. useState only takes its
   // initial value, and this component stays mounted between openings, so the
   // chips came back blank the second time — a tap that looked like it had been
   // forgotten. Found by the browser driver, not by reading: the sheet looked
   // right on first open, which is the only state a screenshot catches.
-  useEffect(() => { if (open) reset() }, [open, selected.join('|')])  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) reset() }, [open, selected.join('|'), startAtHurt])  // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => { onOpenChange(false); reset() }
 
   const toggle = (v: string) =>

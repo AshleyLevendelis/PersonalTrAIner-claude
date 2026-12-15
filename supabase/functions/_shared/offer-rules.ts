@@ -111,6 +111,9 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   // SMARTER BLOCKS (his 15 Dec 2026 "Offer, one tap"; smart-blocks-controller.ts): the app's own reading of his block
   // and week decides what is offered (a repeat, a restart, a lighter week, shorter sessions), never his words alone.
   propose_block_decision: { family: 'plan', screen: 'screen', card: 'propose_block_decision', rule: none('offered only off the app\'s own reading of his block and week; nothing to offer says so and builds no card') },
+  // THE READINESS CHECK-IN BY CHAT (his 15 Dec 2026 "When signs look off"; readiness-controller.ts): TODAY only, and
+  // the APP reads how he feels from his own message and decides; a pain word builds nothing (the triage question).
+  propose_readiness_lighter: { family: 'day', screen: 'screen', card: 'propose_readiness_lighter', rule: T },
   propose_exercise_swap: { family: 'exercise', screen: 'screen', card: 'propose_exercise_swap', rule: none('the card offers Just today or Whole block; he picks the scope') },
   propose_exercise_remove: { family: 'exercise', screen: 'screen', rule: none('the card offers Just today or Whole block; he picks the scope') },
   propose_exercise_add: { family: 'exercise', screen: 'screen', card: 'propose_exercise_add', rule: none('the card offers Just today or Whole block; he picks the scope') },

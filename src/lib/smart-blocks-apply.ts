@@ -51,8 +51,21 @@ function copiedExercise(ex: Exercise, priceFrom?: Exercise): Exercise {
   }
 }
 
+/** A day "make it easier" or the readiness check-in lightened, as the PLAN had it: each exercise the plan held takes its
+ *  planned sets and effort again and both marks go (the lead's re-review, 15 Dec 2026), so a repeated week or block
+ *  never copies one day's cut forward, nor a mark that would keep either phase from ever offering on the copy. */
+function asPlannedDay(d: WorkoutDay): WorkoutDay {
+  const from = d.lightened_from
+  const out: WorkoutDay = from
+    ? { ...d, exercises: d.exercises.map(ex => { const was = from.planned.exercises.find(e => e.name === ex.name); return was ? { ...ex, sets: was.sets, intensity: was.intensity } : ex }) }
+    : { ...d }
+  delete out.lightened_from
+  delete out.lightened_today
+  return out
+}
+
 function copiedDay(d: WorkoutDay, priceWeek?: MesocycleWeek): WorkoutDay | null {
-  const own = planOwnDay(d)
+  const own = planOwnDay(asPlannedDay(d))
   if (!own) return null
   const sameDay = priceWeek?.days.find(x => x.day === own.day)
   const priceOf = (name: string) => sameDay?.exercises.find(e => e.name === name) ?? priceWeek?.days.flatMap(x => x.exercises).find(e => e.name === name)
@@ -71,6 +84,20 @@ export const SMART_NOTES = {
   easierWeek: 'A lighter week: fewer sets at the same weights, stopping with 3 reps in the tank. Nothing to prove.',
   dropExtras: 'This week keeps your main lifts and drops the extras, so the sessions left are shorter.',
 } as const
+
+/**
+ * ALREADY LIGHTER, READ ONE WAY BY BOTH PHASES (the lead's review of phase 2, item 3): a day carrying the "make it
+ * easier" / readiness mark (lightened_today, lightened_from), or a week phase 1 eased or stripped of its extras, takes no
+ * further cut from either side. Phase 1's easier week and drop-the-extras skip such a day; the readiness check-in offers
+ * nothing on it. Two cuts stacked would take a tired day far below what either rule meant (CSCS: one dip, not two).
+ */
+export function dayAlreadyLightened(day: Pick<WorkoutDay, 'lightened_today' | 'lightened_from'> | null | undefined): boolean {
+  return !!day && (!!day.lightened_today || !!day.lightened_from)
+}
+export function weekAlreadyEased(week: Pick<MesocycleWeek, 'coach_note'> | null | undefined): boolean {
+  const note = week?.coach_note ?? ''
+  return note.includes(SMART_NOTES.easierWeek) || note.includes(SMART_NOTES.dropExtras)
+}
 
 const withNote = (w: MesocycleWeek, note: string): string => (w.coach_note?.includes(note) ? w.coach_note : w.coach_note ? `${note} ${w.coach_note}` : note)
 /** A copied testing week's own note ("find your weights") is not true of a normal week: the block's first ordinary week's note is. */

@@ -1560,6 +1560,7 @@ export const RECEIPTS: Record<string, ReceiptTitles> = {
   propose_plan_restart: { done: 'Plan started again', failed: "I couldn't start your plan again" },
   propose_plan_update: { done: 'Plan updated', failed: "I couldn't update your plan" },
   propose_block_decision: { done: 'Plan changed', failed: "I couldn't change your plan" },
+  propose_readiness_lighter: { done: 'Today made lighter', failed: "I couldn't change today's session" },
   propose_plan_pause: { done: 'Done', failed: "I couldn't change your plan's pause" },
   propose_pregnancy_tick: { done: 'Done', failed: "I couldn't save that to your profile" },
   propose_due_date: { done: 'Due date saved', failed: "I couldn't save your due date" },
@@ -1927,3 +1928,59 @@ export function rampCueText(aimLabel: string, reps: string, kind: 'first' | 'blo
 
 /** The "Why this weight" line on a main lift priced at the estimate for its ramp (load-prescription basis). */
 export const RAMP_PRICE_BASIS = 'Where we expect you to land: build up to it, and how set 1 feels sets your weights from here.'
+
+// ---------------------------------------------------------------------------
+// THE READINESS CHECK-IN (his ruling 15 Dec 2026, "When signs look off"; readiness.ts, readiness-controller.ts).
+// EVERY SENTENCE HERE IS NEW WORDING FOR HIS REVIEW (wording is his). The Exercise card and the coach's card say these.
+// ---------------------------------------------------------------------------
+export const READINESS_WORDS = {
+  title: 'Quick check before you start',
+  /** Why it is asked today: the signs, in his terms (one line, first). */
+  why: {
+    short_sleep: "you've had a run of short nights",
+    resting_hr: 'your resting heart rate has been up for three mornings',
+    missed_or_hard: 'your last few sessions were missed or felt like a 9 or 10',
+    reps_falling: 'your reps have dropped on a main lift',
+  },
+  intro: (reasons: string[]) => `I noticed ${reasons.join(' and ')}. Ten seconds: how are you today?`,
+  questions: {
+    sleep: { label: 'Sleep', options: { good: 'Good', ok: 'OK', poor: 'Poor' } },
+    energy: { label: 'Energy', options: { good: 'Good', ok: 'OK', low: 'Low' } },
+    soreness: { label: 'Soreness', options: { none: 'None', some: 'Some', very: 'Very sore' } },
+    stress: { label: 'Stress', options: { low: 'Low', some: 'Some', high: 'High' } },
+  },
+  hurts: 'Something hurts',
+  skip: 'Skip',
+  done: 'Done',
+  /** The offer: what the answers said, then the change, then the two buttons. */
+  offerSaw: 'Your answers say today is a lower day.',
+  /** The chat's card: he said it in words, not taps. */
+  offerSawChat: "From what you've said, today is a lower day.",
+  offerChange: "I'd keep your main lift at its weight and make the rest of today lighter: fewer sets, same weights, stopping with 3 reps in the tank. Only today changes.",
+  offerVerb: 'make today lighter',
+  yes: 'Lighter session',
+  no: 'Train as planned',
+  effortLine: 'Every working set stops at about RPE 7 (3 reps in the tank).',
+  planned: 'Train as planned. Warm up well and judge your first working set: if it feels heavy, keep the weight and stop a rep earlier.',
+  plannedFresh: "You're good to go: train as planned.",
+  applied: "Today's session is lighter: your main lift is kept, fewer sets on the rest, same weights.",
+  declined: 'Training as planned today.',
+  hurtsQuestion: 'Before anything changes: is it a niggle today, something that has been there a while, or sharp, one-sided or getting worse?',
+  nothingToLighten: "Today's session is already as light as it goes, so there's nothing to take off. Keep the weights and stop with 3 reps in the tank.",
+  quiet: "Not now: nothing about today's session is offered while your plan is paused, while you're pregnant, for two days after you've told me something worrying, or in your testing week.",
+  noSession: "There's no session on your plan today, so there's nothing to make lighter.",
+  started: "You've already started today's session, so it stays as it is. Stop each set with 3 reps in the tank if you're flat.",
+  stale: "Today's session has changed since that was worked out, so nothing was changed. Ask again to see it for today.",
+  couldNotCheck: "Couldn't check today's session right now. Try again in a moment.",
+  failed: "That didn't save, so nothing has changed. Try again in a moment.",
+  undone: "Today's session is back to the full plan.",
+  undoTooLate: 'Undo only lasts 10 minutes, so nothing was changed.',
+  noUndo: "There's nothing to undo.",
+  trainedSince: "You've logged sets in today's session since, so it stays lighter.",
+  /** Phase 1's card (smarter blocks) has an offer up: one change at a time. */
+  otherOffer: "There's already a change to your plan waiting on Exercise. Answer that one first.",
+  /** The long-break restart card is up (layoff.ts): it outranks a lighter day. */
+  restartOffered: "You've been away a while, so Exercise is offering a fresh start from week 1. Answer that one first.",
+  /** The first session back after a break is eased already (layoff.ts). */
+  backFromBreak: "Your first session back after a break is eased already, so there's nothing more to take off today.",
+} as const

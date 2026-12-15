@@ -67,6 +67,8 @@ import { snapPlanStart } from '@/lib/plan-week'
 import { buildRestartedPlan } from '@/lib/plan-restart'
 import { makeLazySmartBlocks, newSmartBlockMemory } from '@/lib/smart-blocks-lazy'
 import type { SmartBlockController } from '@/lib/smart-blocks-controller'
+import { makeLazyReadiness, newReadinessMemory } from '@/lib/readiness-lazy'
+import type { ReadinessController } from '@/lib/readiness-controller'
 import { makeLazyPlanUpdateController, stampEngineVersion, type PlanUpdateController, type PlanUpdateMemory } from '@/lib/plan-version'
 import { repriceForCorrectedProfile, repriceableWeekNumbers, describeReprice } from '@/lib/reprice-plan'
 import { type SwapScope } from '@/lib/mesocycle-edit'
@@ -995,6 +997,27 @@ function App() {
       save: weeks => saveMesocycle(profile.id!, weeks, createdAt),
       show: weeks => { setMesocycle(weeks); setLogsVersion(v => v + 1); bumpCoachData() },
       restart: () => handleRestartPlan(),
+    })
+  })() : null
+  /**
+   * THE READINESS CHECK-IN (readiness-controller.ts; his 15 Dec 2026 "When signs look off"): ONE controller for the
+   * Exercise card and the coach's propose_readiness_lighter. Asked only when signs look off; nothing changes until he taps.
+   */
+  const readinessMemory = useRef<ReturnType<typeof newReadinessMemory> | null>(null)
+  if (profile?.id && !readinessMemory.current) readinessMemory.current = newReadinessMemory(profile.id)
+  const readiness: ReadinessController | null = profile?.id && mesocycle.length > 0 && readinessMemory.current ? (() => {
+    const createdAt = mesocycleCreatedAt ?? profile.created_at
+    const now = getAppNow(profile.id)
+    const today = getLocalDateString(now)
+    return makeLazyReadiness({
+      profile, mesocycle, planCreatedAt: createdAt,
+      liveWeek: getActiveMesocycleWeek(createdAt, now, mesocycle.length || 4), today,
+      paused: isPausedOn(today, profile.plan_paused_since ?? dueDatePauseSince(profile, today)),
+      memory: readinessMemory.current,
+      smartBlocks,
+      loadContext: () => loadPlanEditContext(profile, mesocycle, createdAt),
+      save: weeks => saveMesocycle(profile.id!, weeks, createdAt),
+      show: weeks => { setMesocycle(weeks); setLogsVersion(v => v + 1); bumpCoachData() },
     })
   })() : null
   /**
@@ -4374,6 +4397,7 @@ function App() {
               kitController={kitController}
               planUpdate={planUpdate}
               smartBlocks={smartBlocks}
+              readiness={readiness}
             />
           </TabsContent>
 
@@ -4398,6 +4422,7 @@ function App() {
               kitController={kitController}
               planUpdate={planUpdate}
               smartBlocks={smartBlocks}
+              readiness={readiness}
               macros={macros}
               exercisePlan={exercisePlan}
               mesocycle={mesocycle}

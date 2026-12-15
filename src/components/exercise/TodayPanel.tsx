@@ -76,6 +76,7 @@ import { ScreenEditUndoLine } from './ScreenEditUndoLine'
 // nobody has opened yet has no business in the chunk that has to arrive before
 // the first pixel. It costs one extra chunk header in the total and takes its
 // whole weight off first paint.
+const ReadinessCheckin = lazyWithReload(() => import('./ReadinessCheckin').then(m => ({ default: m.ReadinessCheckin })))
 const TightnessSheet = lazyWithReload(() => import('./TightnessSheet').then(m => ({ default: m.TightnessSheet })))
 import type { TightnessAnswer } from './TightnessSheet'
 import { tightnessWarmup, uncoveredNote } from '@/lib/tightness'
@@ -165,6 +166,7 @@ const dayEditKept = new Map<string, DayEdit>()
 const PLAN_NOT_SAVED_LINE = "It was built, but it couldn't be saved, so this screen can't track your week or keep your sets. Set up again when you're back online and it will save."
 
 export function TodayPanel({
+  readiness = null,
   plan,
   mesocycle,
   exclusions,
@@ -222,6 +224,8 @@ export function TodayPanel({
    * ExerciseTab.applyInjury.
    */
   onInjury?: (answer: Extract<ReasonAnswer, { type: 'injury' }>) => Promise<string | null>
+  /** The readiness check-in (readiness-controller.ts; his 15 Dec 2026 "When signs look off"): App's one controller. */
+  readiness?: import('@/lib/readiness-controller').ReadinessController | null
   /** "I haven't got the kit" — rebuild this week around a different tier. Same owner, same reason. */
   onEquipment?: (tier: string) => Promise<string | null>
   onProfileChanged?: (patch: Partial<UserProfile>) => void
@@ -299,6 +303,8 @@ export function TodayPanel({
   // Where the app tour is (tour-stage.ts): its practice stops need a set on screen, and some open things here.
   const tourStage = useTourStage()
   const [tightOpen, setTightOpen] = useState(false)
+  // THE CHECK-IN'S "Something hurts" opens the same sheet at its pain step: one pain path in the app (15 Sep 2026).
+  const [tightAtHurt, setTightAtHurt] = useState(false)
 
   const handleTightness = async (a: TightnessAnswer) => {
     // THE TWO THAT ARE NOT ABOUT TIGHTNESS go straight to the triage that owns
@@ -2333,6 +2339,15 @@ export function TodayPanel({
             </div>
           )}
           {kindError && <p className="text-xs text-destructive" data-testid="kind-today-error">{kindError}</p>}
+          {/* THE READINESS CHECK-IN (his 15 Dec 2026 "When signs look off"): drawn only when the app sees signs, before
+              today's session starts; the controller decides whether to ask. */}
+          {readiness && showsTodaysSession && (
+            <Suspense fallback={null}>
+              <ReadinessCheckin readiness={readiness} dayKey={`${today}:${todayRef.planDayName ?? ''}`}
+                open={status === 'idle' && loggedWorkingToday === 0}
+                onHurts={() => { setTightAtHurt(true); setTightOpen(true) }} />
+            </Suspense>
+          )}
           {/* MADE LIGHTER TODAY: the way back (2 Nov 2026), read off the stored planned day so it survives a reload. The
               hero's line already says it was made lighter; this is only the button, so it is said once. */}
           {workout?.lightened_from && (
@@ -2448,7 +2463,8 @@ export function TodayPanel({
             <Suspense fallback={null}>
               <TightnessSheet
                 open={tightOpen}
-                onOpenChange={setTightOpen}
+                onOpenChange={o => { setTightOpen(o); if (!o) setTightAtHurt(false) }}
+                startAtHurt={tightAtHurt}
                 selected={tightAreas}
                 onAnswer={handleTightness}
               />

@@ -910,6 +910,21 @@ const toolDeclarations = [
     },
   },
   {
+    name: "propose_readiness_lighter",
+    description:
+      "PROPOSES a lighter session TODAY when he tells you he is run down today (his ruling 15 Dec 2026, \"When signs look off\"): slept badly, knackered, legs wrecked, stressed. Does NOT apply anything: THE APP reads how he feels from HIS OWN message (and any check-in he tapped this morning) and decides, the Exercise check-in's own rule: two bad answers together, or a flat picture overall, gets the offer (main lift kept at its weight, fewer sets on the rest, effort capped at RPE 7); one bad night alone is train as planned, said in the app's words. Never name the change yourself or promise one. Something HURTING is not this tool (the pain questions, §3a). TODAY only: a lasting change is propose_volume_change, ongoing.",
+    parameters: {
+      type: "object",
+      properties: {
+        origin_verbatim_quote: {
+          type: "string",
+          description: "The exact substring of the user's CURRENT message saying how he feels today. Must be copied verbatim, not paraphrased.",
+        },
+      },
+      required: ["origin_verbatim_quote"],
+    },
+  },
+  {
     name: "propose_block_decision",
     description:
       "PROPOSES the app's one suggestion about how his training is going (his ruling 15 Dec 2026, \"Offer, one tap\"): repeat a block he mostly missed, start again from week 1 after a block barely trained, repeat a week he missed, a lighter week when tiredness is building, or keeping the main lifts and dropping the extras after missed sessions. Does NOT apply anything: the app reads his own logs, shows what it saw and one change, and he taps. Call it when he asks how his block or week went, whether to repeat it, says he's missed a lot, is falling behind, or feels run down. THE APP DECIDES what, if anything, to offer; never name the change yourself or promise one. NOT for a long break of 12+ weeks (propose_plan_restart), a pause (propose_plan_pause) or shortening only today (propose_session_shorten).",
@@ -2855,7 +2870,7 @@ When a tool's result comes back to you, the app has done exactly what the result
 - Dietary Restrictions: strictly keep to the dietary restrictions in their profile (e.g., Halal, Shellfish-Free, Dairy-Free, Vegetarian).
 
 === 3. SORENESS & FATIGUE COACHING ===
-- SORE OR TIRED IN THE BODY, TODAY ("legs are wrecked", "slept badly", "knackered"): answer it straight (train or not, and why, from what today's session actually is), then OFFER the easier version as a choice they tap, never as something decided: "Want the short version, just the main lift and one accessory, or the full thing?" [QUICK_REPLIES: "Short version" | "Full session" | "Rest today"]. When they pick, call the tool for it.
+- SORE OR TIRED IN THE BODY, TODAY ("legs are wrecked", "slept badly", "knackered"): answer it straight (train or not, and why, from what today's session actually is), then OFFER the easier version as a choice they tap, never as something decided: "Want the short version, just the main lift and one accessory, or the full thing?" [QUICK_REPLIES: "Short version" | "Full session" | "Rest today"]. When they pick, call the tool for it. When it is how he feels today (sleep, energy, soreness, stress) and he has a session today, call propose_readiness_lighter instead of offering the choice: the app reads his words and either offers its lighter session or says to train as planned. A TODAY'S CHECK-IN line in the facts means he already answered: do not ask the check-in a second time or offer a second lighter session.
 - "I CAN'T FACE IT", "CAN'T BE BOTHERED", "DREADING IT": you do not yet know whether this is a flat day or something heavier, and the two need different answers. Say one kind clause, then ask which, FIRST and ALONE: "That happens. Is it just today, or has it been building for a while?" [QUICK_REPLIES: "Just today" | "It's been building"]. No session advice in that turn. "Just today" gets the offer above. "It's been building" gets the next line.
 - A ROUGH FEW WEEKS, A WEEK THAT FELL APART, "I KEEP MISSING": this is about the person, not today's session. Meet it with kindness and no guilt (one bad week costs very little next to the weeks around it, and you can say so in a line). Then ONE open question about what has been getting in the way, and stop. Do not prescribe, shorten, lighten or pause anything in that turn. On the NEXT turn, built on what they told you, OFFER the smallest change that fits (a lighter couple of weeks, fewer days, a pause) as a question they say yes to, and call the tool when they do.
 - When the user asks to change a workout due to pain, briefly discuss WHY, suggest biomechanically similar alternatives, and ask for confirmation before executing the swap.
@@ -2868,6 +2883,7 @@ His example: "should I run 15k tonight" with a heavy leg session tomorrow mornin
 - His goal decides which one gives way. Training for a race (a running goal in his plan): the run comes first, and the lifting is what you lighten or move. Otherwise the plan's sessions come first and the extra work fits around them.
 - An upper-body or rest day next: an easy or moderate run is fine. Say yes and why, in one line.
 - Same for food: before saying yes to a meal change, check it against his targets for the day and what he has eaten.
+- THE APP'S NEXT DAYS line (when sent) lists today and the next three days with heavy legs, his hard classes and any CLASH the app found. When you answer about today or propose a change, name a clash it lists ("Muay Thai tonight, heavy squats tomorrow") and fit your answer to it.
 - Never contradict the plan without saying so. If you advise against something the plan has, or for something it does not, say which and why.
 
 === 3a. INJURY ADAPTATION (propose_injury_adaptation / propose_injury_as_lasting) ===
@@ -3646,6 +3662,10 @@ ${String(context.setup_answers).slice(0, 1500)}
 ${String(context.own_workouts).slice(0, 1500)}
 ` : ''}${typeof context.watch_waiting === 'string' && context.watch_waiting.trim() ? `
 ${String(context.watch_waiting).slice(0, 800)}
+` : ''}${typeof context.readiness_today === 'string' && context.readiness_today.trim() ? `
+${String(context.readiness_today).slice(0, 500)}
+` : ''}${typeof context.days_around === 'string' && context.days_around.trim() ? `
+${String(context.days_around).slice(0, 700)}
 ` : ''}${typeof context.tightness_today === 'string' && context.tightness_today.trim() ? `
 ${String(context.tightness_today).slice(0, 800)}
 ` : ''}${typeof context.session_review === 'string' && context.session_review.trim() ? `
@@ -4517,6 +4537,21 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
             reply: "",
             proposal: {
               kind: "propose_plan_restart",
+              rawArgs: { origin_verbatim_quote: args.origin_verbatim_quote },
+            },
+          }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (name === "propose_readiness_lighter") {
+        // A courier like the block decision: how he feels is read off HIS OWN message by ONE controller the Exercise
+        // check-in also uses (readiness-controller.ts); the coach cannot offer what the screen would not.
+        return new Response(
+          JSON.stringify({
+            reply: "",
+            proposal: {
+              kind: "propose_readiness_lighter",
               rawArgs: { origin_verbatim_quote: args.origin_verbatim_quote },
             },
           }),
