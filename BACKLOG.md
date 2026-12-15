@@ -2,6 +2,29 @@
 
 Newest first. One line each.
 
+- [x] **BUILDER B8b, 15 DEC 2026: THE REST OF APP'S LATE WRITES LAND ONLY ON THE PERSON EACH ACTION STARTED FOR (B8's
+  review, M1, M2, low).** Branch `claude/b8b-late-writes`. **M1, re-measured true:** the fat-loss hook's patch read
+  `profile?.id` when it LANDED (its ref is rebuilt every render), so Apply or Undo still saving when a sign-in switch put B
+  on screen gave B A's calorie change and step target in memory; and an Undo held from A's change, with B's calories
+  matching, would have written A's "previous" to B's profile. Now the controller says each patch for the id the tap
+  started with, its Undo record names that id and refuses anyone else. **M2, re-measured true, plus three found on the
+  way:** the shared rebuild (first-session lifts and the rebuild offer), first-session lifts' mirror, the ceiling re-price
+  (its revert and its message), the due-date rebuild, its Undo (after two dynamic imports and after its save, both found
+  by the new check), the rebuild offer's error line, the weigh-in retarget (profile, anchor, targets, both messages, and
+  the goal-proximity nudge, found on the way) and the macro split's revert all ask ONE definition (`isShown`,
+  rebuild-guards.ts, App's `stillShown`) after every await; a rebuild for somebody no longer shown writes nothing.
+  Profile and the coach are handed the rebuild offer and the ceiling re-price bound to the profile drawn at render (as
+  B8's handlers), so an inner "who is shown" guard at their start was measured inert and not kept. **Low:** the Exercise
+  row no longer mirrors an injury already on the list. **Checks:** `test:ease-off-guards` H5b, H8-H11, including a
+  detector over the late handlers' bodies (any screen write after an await or `.then` with no `stillShown` since it; a
+  guard inside a closed catch covers only that branch; clearing to null is exempt), proven on fixtures first;
+  `test:fat-loss-review` 4b drives the controller through a switch mid-tap. 20 mutations, 20 caught (two first MISSED:
+  the Undo owner check, which the fixture could not reach until B's calories matched A's change, and the ceiling's tail
+  guard, which the detector credited to a guard in the catch above it; both fixed). Four checks pinned to the old handler
+  names re-anchored on the property (`test:adaptations-respect-trained`, `test:due-date-rebuild`,
+  `test:first-session-lifts`, `test:rebuild-guards`); `test:bundle` total 4231 -> 4232 (MEASURED 4231, over by bytes).
+  193 derived `test:` gates run, 188 green first time, the five above green after. CSCS review: nothing prescribed
+  changes; a change reaches only the person who made it. Not on a real phone; the switch mid-save is held by gates.
 - [x] **BUILDER B8, 14 DEC 2026: A LATE PLAN OR PROFILE WRITE LANDS ONLY ON THE PERSON IT WAS MADE FOR (B6's item 5).**
   Branch `claude/b8-late-writes`. **The defect:** an ease-off or lasting injury for A still saving when a sign-in switch
   put B on screen called `onMesocycleUpdated` / `onProfileChanged` from its own render, and both applied to whoever was
