@@ -107,6 +107,8 @@ interface ExerciseTabProps {
   planUpdate?: import('@/lib/plan-version').PlanUpdateController | null
   /** Smarter blocks (smart-blocks-controller.ts): the one offer, if any; the same controller the coach is given. */
   smartBlocks?: import('@/lib/smart-blocks-controller').SmartBlockController | null
+  /** The readiness check-in (readiness-controller.ts): the same controller the coach is given. */
+  readiness?: import('@/lib/readiness-controller').ReadinessController | null
 }
 
 export function ExerciseTab({
@@ -143,6 +145,7 @@ export function ExerciseTab({
   kitController = null,
   planUpdate = null,
   smartBlocks = null,
+  readiness = null,
 }: ExerciseTabProps) {
   const { route } = useAppRoute()
   const { liveWeek } = useActiveSession()
@@ -465,6 +468,7 @@ export function ExerciseTab({
         </Suspense>
       )}
       <TodayPanel
+        readiness={readiness}
         plan={plan}
         mesocycle={mesocycle}
         exclusions={exclusions}
