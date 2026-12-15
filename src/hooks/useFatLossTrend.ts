@@ -38,8 +38,8 @@ export function useFatLossTrend(input: {
   ready: boolean
   /** Bumped whenever a log is written anywhere. */
   logsVersion: number
-  /** Write a change onto the profile on screen. */
-  patch: (patch: Partial<UserProfile>) => void
+  /** Write a change onto the profile of `forId` (the person the action started for), refused for anyone else. */
+  patch: (patch: Partial<UserProfile>, forId: string) => void
   /** The clock (epoch ms) quiets are measured on: Date.now in the app, the harness's anchor in a driver. */
   now?: () => number
 }): FatLossTrendState {
@@ -81,7 +81,7 @@ export function useFatLossTrend(input: {
 
   const controller = useMemo(() => makeFatLossController({
     profile: () => ref.current.profile,
-    patch: patch => ref.current.patch(patch),
+    patch: (patch, forId) => ref.current.patch(patch, forId),
     weightKg: () => ref.current.weightKg ?? ref.current.profile?.weight_kg,
     changed: () => setTick(t => t + 1),
     now: () => (ref.current.now ?? Date.now)(),

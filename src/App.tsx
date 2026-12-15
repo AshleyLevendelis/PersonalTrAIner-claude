@@ -1,5 +1,5 @@
 import { shortDateOf } from '@/lib/day-labels'
-import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen, forShownProfile } from '@/lib/rebuild-guards'
+import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen, forShownProfile, isShown } from '@/lib/rebuild-guards'
 import { startupStep } from '@/lib/startup-step'
 import { likeClash } from '@/lib/named-food-clash'
 import { TOUR_OPENS, useTourStage, replayAppTour } from '@/lib/tour-stage'
@@ -843,8 +843,10 @@ function App() {
   // A PATCH FOR ONE PERSON, said after a save, lands only while that person is on screen (B8, 14 Dec 2026): App's own
   // awaited profile writes go through this, the tabs' and the coach's through the bound handlers below.
   const patchProfileFor = (id: string | null | undefined, patch: Partial<UserProfile>) => {
-    if (id != null && shownProfileId.current === id) handleProfilePatched(patch)
+    if (stillShown(id)) handleProfilePatched(patch)
   }
+  // B8b (15 Dec 2026): every late write App makes after an await asks this, with the id its action STARTED for.
+  const stillShown = (id: string | null | undefined) => isShown(id, shownProfileId.current)
   // WHICH EASE-OFF ANSWER IS NEWEST (13 Dec 2026, the review of 068ba02..5036896, item 4), the rebuilds' own latest-wins
   // order: every read begins a request as it STARTS, and so does a local write of a WHOLE list (a new person, a reset); a
   // read lands only while nothing newer has begun, so a slow boot restore never overwrites a newer read. A new ease-off is
@@ -1007,7 +1009,7 @@ function App() {
   // ---------------------------------------------------------------------
   const fatLossState = useFatLossTrend({
     profile, weightKg: targetWeightAnchorKg ?? profile?.weight_kg, ready: !isRestoring, logsVersion,
-    patch: patch => patchProfileFor(profile?.id, patch),
+    patch: (patch, forId) => patchProfileFor(forId, patch),
   })
   const fatLossOffer = fatLossState.offer
   const fatLossController = fatLossState.controller
@@ -3147,6 +3149,7 @@ function App() {
    */
   const handleCeilingsCorrected = async (patch: Partial<UserProfile>) => {
     if (!profile?.id || mesocycle.length === 0) return
+    const forId = profile.id
     const corrected = { ...profile, ...patch } as UserProfile
     // THE APP'S CLOCK, never the phone's raw one (QA walk Q2, 11 Dec 2026): with the clock moved (the test page's
     // dev clock) a rebuild read week 13 on week 1 and rebuilt weeks nobody was in.
@@ -3170,10 +3173,12 @@ function App() {
       )
     } catch (err) {
       console.error('Re-pricing after a corrected ceiling failed to save — reverting', err)
+      if (!stillShown(forId)) return
       setMesocycle(previous)
       setWriteError("Your weights couldn't be updated just now — the plan is unchanged.")
       return
     }
+    if (!stillShown(forId)) return
     const text = describeReprice(changes)
     if (text) setAdaptationMessages(prev => [...prev, { text }])
   }
@@ -3248,6 +3253,8 @@ function App() {
     const rebuilt = result.mesocycle
     const previous = mesocycle
     const write = async (): Promise<string | null> => {
+      // ONLY FOR THE PERSON IT WAS ASKED FOR (B8b): a sign-in switch or reset during the reads above writes nothing.
+      if (!stillShown(p.id)) return REBUILD_SUPERSEDED
       setMesocycle(rebuilt)
       try {
         // Same reasoning as the ban path: this is an EDIT of the live plan,
@@ -3259,7 +3266,7 @@ function App() {
         // rewrite failed, so say exactly that rather than implying the injury
         // was not saved.
         console.error('Persisting rebuild failed:', err)
-        setMesocycle(previous)
+        if (stillShown(p.id)) setMesocycle(previous)
         return "That change is saved, but your plan couldn't be rebuilt right now — reopen the app to try again."
       }
       lastRebuilt.current = rebuilt
@@ -3300,7 +3307,7 @@ function App() {
     lastRebuilt.current = null
     // FROM TODAY (R5): never a day before it, whatever week it sits in.
     const failed = await rebuildPlanFrom(p, `due-date:${p.id}:${inv.automatic.due_date ?? 'none'}:${today}`, inv, { fromDate: today, isCurrent })
-    if (failed === REBUILD_SUPERSEDED || !isCurrent()) return
+    if (failed === REBUILD_SUPERSEDED || !isCurrent() || !stillShown(p.id)) return
     const rebuilt = lastRebuilt.current
     if (failed || !rebuilt) { setDueDateNotice({ kind: 'failed', inv, ...(failed === REBUILD_READ_FAILED ? { text: failed } : {}) }); return }
     bumpCoachData()
@@ -3315,10 +3322,12 @@ function App() {
     // A SET LOGGED ON A DAY IT CHANGED IS THE RECORD (U1, as the plan update): the Undo refuses, and a read that failed
     // refuses too, never guessing.
     const context = await loadPlanEditContext(n.p, mesocycle, mesocycleCreatedAt ?? n.p.created_at)
+    if (!stillShown(n.p.id)) return
     if (context.readFailed) { setDueDateNotice({ kind: 'late', text: DUE_DATE_REBUILD_WORDS.undoCantCheck }); return }
     if (n.changedDays.some(d => context.isProtected(d.weekNumber, d.dayName))) { setDueDateNotice({ kind: 'late', text: DUE_DATE_REBUILD_WORDS.undoTrained }); return }
     const { undoKeepingPregnancyRules } = await import('@/lib/keep-his-lifts')
     const { settleWeek } = await import('@/lib/settle-week')
+    if (!stillShown(n.p.id)) return
     const undone = undoKeepingPregnancyRules(n.previous, n.rebuilt, n.p, mesocycleCreatedAt ?? n.p.created_at, n.fromWeek)
     // A DAY THAT MIXES THE TWO (a banned move kept from the rebuild among his old rows) goes through the tail every
     // edit runs, so its order, warm-up and balance hold.
@@ -3333,10 +3342,12 @@ function App() {
       await saveMesocycle(n.p.id, weeks, mesocycleCreatedAt ?? n.p.created_at)
     } catch (err) {
       console.error('Undoing the due-date rebuild failed:', err)
+      if (!stillShown(n.p.id)) return
       setMesocycle(n.rebuilt)
       setWriteError("That couldn't be undone just now. Your plan still follows your weeks.")
       return
     }
+    if (!stillShown(n.p.id)) return
     setLogsVersion(v => v + 1)
     bumpCoachData()
     setDueDateNotice({ kind: 'undone' })
@@ -3351,6 +3362,7 @@ function App() {
         // has landed, the old date is written back over it.
         const refusal = id ? await dueDateRefusal(inv.automatic?.due_date, id) : null
         if (refusal && id) { refuseDueDate(id, previousDue, refusal); return }
+        if (!stillShown(id)) return
         void clearMistakenDueDatePause(inv)
         void runAutomaticRebuild(inv)
       })()
@@ -3391,8 +3403,11 @@ function App() {
       return `${couldNot('save those numbers just now')} Nothing has changed.`
     }
     const next = { ...profile, ...patch }
-    setProfile(prev => (prev ? { ...prev, ...patch } : prev))
-    return rebuildPlanFrom(next)
+    // B8b: his numbers are saved; somebody else on screen now gets neither the mirror nor a rebuild.
+    if (!stillShown(profile.id)) return null
+    setProfile(prev => (prev && prev.id === profile.id ? { ...prev, ...patch } : prev))
+    const failed = await rebuildPlanFrom(next)
+    return failed === REBUILD_SUPERSEDED ? null : failed
   }
 
   const handleConfirmRebuild = async () => {
@@ -3402,6 +3417,7 @@ function App() {
     try {
       // THE POSTNATAL RESTART (the lead's ruling P): a fresh plan from week 1, never a rebuild of the pregnancy-era one.
       const failed = planInvalidation?.restart ? await handleRestartPlan() : await rebuildPlanFrom(profile, rebuildPreview?.seedKey, planInvalidation)
+      if (failed === REBUILD_SUPERSEDED || !stillShown(profile.id)) return
       if (failed) {
         setWriteError(failed)
         return
@@ -3686,8 +3702,11 @@ function App() {
     setMacros(targets)
     // A FAILED SAVE AND A REJECTED ONE PUT THE SAME THING BACK (the lead's review SHOULD 11, 28 Nov 2026): a rejection had
     // left the new split showing while nothing was saved.
+    const forId = profile.id
     const revert = (why: unknown) => {
       console.error('Macro split save failed — reverting', why)
+      // B8b: put back only onto the person it was changed for.
+      if (!stillShown(forId)) return false
       setProfile(prev => (prev ? { ...prev, ...revertPatch } : prev))
       setMacros(computeTargets({ ...updated, ...revertPatch }, { latestWeightKg: targetWeightAnchorKg }))
       return false
@@ -3714,11 +3733,15 @@ function App() {
       : await retargetAfterWeighIn(profile.id, profile, exercisePlan)
     // Unread (8 Nov 2026): the weigh-in is saved; the targets stay as they are until a read can see it.
     if (retarget.unread) return
+    // B8b: saved for the person it was logged for; somebody else on screen now keeps their own targets.
+    const forId = profile.id
+    if (!stillShown(forId)) return
     // A weigh-in that corrected the setup figure the same day: the profile takes the right weight too.
     const correctedStartKg = retarget.correctedStartKg
     if (correctedStartKg != null) {
-      setProfile(prev => (prev ? { ...prev, weight_kg: correctedStartKg } : prev))
+      setProfile(prev => (prev && prev.id === forId ? { ...prev, weight_kg: correctedStartKg } : prev))
       await updateProfileField(profile.id, { weight_kg: correctedStartKg }).catch(err => console.error('The corrected setup weight did not save on the profile', err))
+      if (!stillShown(forId)) return
     }
     anchorUnknownRef.current = false
     const targets = retarget.targets
@@ -3727,7 +3750,7 @@ function App() {
     setMacros(targets)
     retarget.recorded.then(result => {
       const moved = result.previous && targets ? targetsMoved(result.previous, targets, 'weigh_in') : null
-      if (result.changedFromPrior && moved) {
+      if (result.changedFromPrior && moved && stillShown(forId)) {
         setAdaptationMessages(prev => [...prev, { text: moved }])
       }
     })
@@ -3752,7 +3775,7 @@ function App() {
           // Never stacks: checkForWeightBasisOffer returns the SAME row while
           // one is outstanding, so a second weigh-in re-surfaces the existing
           // offer rather than adding a second banner.
-          if (offer) {
+          if (offer && stillShown(forId)) {
             setAdaptationMessages(prev =>
               prev.some(m => m.weightBasisOfferId === offer.id)
                 ? prev
@@ -3764,6 +3787,7 @@ function App() {
 
     // Goal-proximity nudge — same ask-first check as the initial load path.
     const goals = await getActiveGoals(profile.id).catch(() => [])
+    if (!stillShown(forId)) return correctedStartKg != null ? { correctedStartKg } : {}
     const weightGoal = goals.find(g => g.metric === 'body_weight_kg')
     if (weightGoal) {
       const info = retarget.anchorKg == null ? null : describeGoalProximity(retarget.anchorKg, weightGoal)
@@ -3862,6 +3886,13 @@ function App() {
   const shownId = storedProfile?.id ?? null
   const mesocycleUpdatedForShown = useMemo(() => forShownProfile(shownId, () => shownProfileId.current, (weeks: MesocycleWeek[]) => setMesocycle(weeks)), [shownId])
   const profilePatchedForShown = useMemo(() => forShownProfile(shownId, () => shownProfileId.current, (patch: Partial<UserProfile>) => profilePatchedNow.current(patch)), [shownId])
+  // B8b: the same for a rebuild offer and a ceiling re-price a screen raises after its save lands.
+  const planInvalidatedNow = useRef(handlePlanInvalidated)
+  planInvalidatedNow.current = handlePlanInvalidated
+  const ceilingsCorrectedNow = useRef(handleCeilingsCorrected)
+  ceilingsCorrectedNow.current = handleCeilingsCorrected
+  const planInvalidatedForShown = useMemo(() => forShownProfile(shownId, () => shownProfileId.current, (inv: PlanInvalidation) => planInvalidatedNow.current(inv)), [shownId])
+  const ceilingsCorrectedForShown = useMemo(() => forShownProfile(shownId, () => shownProfileId.current, (patch: Partial<UserProfile>) => { void ceilingsCorrectedNow.current(patch) }), [shownId])
 
   if (recoveryOpen) {
     // "Not now" leaves the link behind and starts as usual, at the app's own address.
@@ -4320,7 +4351,7 @@ function App() {
               adaptationsKnown={adaptationsKnown}
               onAdaptationsChanged={handleAdaptationsChanged}
               onEndAdaptation={handleEndAdaptation}
-              onPlanInvalidated={handlePlanInvalidated}
+              onPlanInvalidated={planInvalidatedForShown}
               onProfileAnswerUndone={handleProfileAnswerUndone}
               kitController={kitController}
               planUpdate={planUpdate}
@@ -4433,11 +4464,11 @@ function App() {
         profile={profile}
         latestWeightKg={latestWeightKg}
         onProfileChanged={profilePatchedForShown}
-        onPlanInvalidated={handlePlanInvalidated}
+        onPlanInvalidated={planInvalidatedForShown}
         activeAdaptations={activeAdaptations}
         endingAdaptationId={endingAdaptationId}
         onEndAdaptation={handleEndAdaptation}
-        onCeilingsCorrected={handleCeilingsCorrected}
+        onCeilingsCorrected={ceilingsCorrectedForShown}
         kit={kitController}
         myMeals={myMealsSource}
         onEquipmentChoiceChanged={handleEquipmentChoiceChanged}

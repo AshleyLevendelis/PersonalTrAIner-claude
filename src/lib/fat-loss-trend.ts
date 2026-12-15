@@ -396,6 +396,8 @@ export interface FatLossUndoRecord {
   touchesSteps: boolean
   /** The step target this change wrote (steps only), so an Undo can tell whether he has set his own since. */
   writtenStepTarget?: number | null
+  /** Whose profile the change was written to (B8b): an Undo for anyone else on screen puts nothing back. */
+  forId?: string
 }
 /** What Apply answers, on the screen and in the chat: the read-back and what its Undo needs, or why nothing changed. */
 export type FatLossApplied = { ok: true; line: string; record: FatLossUndoRecord } | { ok: false; reason: string }

@@ -63,7 +63,9 @@ export const FAT_LOSS_CHANGED_SINCE = 'Things have changed since I offered that,
  */
 export function makeFatLossController(deps: {
   profile: () => UserProfile | null
-  patch: (patch: Partial<UserProfile>) => void
+  /** Says a saved change onto the profile of `forId`, the person the action STARTED for (B8b): awaits sit between the
+   *  start and this call, and by then somebody else may be on screen, so the caller refuses a patch for anyone else. */
+  patch: (patch: Partial<UserProfile>, forId: string) => void
   weightKg: () => number | null | undefined
   /** Read the trend again (the offer goes once applied, and comes back on an Undo). */
   changed: () => void
@@ -91,14 +93,16 @@ export function makeFatLossController(deps: {
       let result: 'saved' | 'not-yet'
       try { result = await save(p.id, w.adjustment, touchesSteps ? { value: w.stepTarget as number } : undefined) } catch { return { ok: false, reason: `${couldNot('make that change')} Nothing was changed.` } }
       if (result === 'not-yet') return { ok: false, reason: FAT_LOSS_NOT_YET }
-      deps.patch({ calorie_adjustment: w.adjustment, ...(touchesSteps ? { daily_step_target: w.stepTarget } : {}) })
+      deps.patch({ calorie_adjustment: w.adjustment, ...(touchesSteps ? { daily_step_target: w.stepTarget } : {}) }, p.id)
       deps.changed()
       const line = fatLossDoneLine(holds, fresh.targetKcal, holds.targetAfter ?? fresh.targetKcal, p.show_numbers !== false)
-      return { ok: true, line, record: { written: w.adjustment, previous, previousStepTarget, touchesSteps, writtenStepTarget: touchesSteps ? (w.stepTarget as number) : null } }
+      return { ok: true, line, record: { written: w.adjustment, previous, previousStepTarget, touchesSteps, writtenStepTarget: touchesSteps ? (w.stepTarget as number) : null, forId: p.id } }
     },
     undo: async record => {
       const now = deps.profile()
       if (!now?.id) return { ok: false, reason: `${couldNot('put that back')} It's still in place.` }
+      // An Undo held from one person's change never writes to another's profile (B8b).
+      if (record.forId != null && record.forId !== now.id) return { ok: false, reason: `${couldNot('put that back')} It's still in place.` }
       if (adjustmentKey(now.calorie_adjustment) !== adjustmentKey(record.written)) return { ok: false, reason: 'Your targets have changed since, so nothing was put back.' }
       // Steps he has set by hand since are his: put the calories back and leave the steps (said).
       const stepsStill = record.touchesSteps && (now.daily_step_target ?? null) === record.writtenStepTarget
@@ -106,7 +110,7 @@ export function makeFatLossController(deps: {
         const back = await save(now.id, record.previous, stepsStill ? { value: record.previousStepTarget } : undefined)
         if (back !== 'saved') return { ok: false, reason: FAT_LOSS_NOT_YET }
       } catch { return { ok: false, reason: `${couldNot('put that back')} It's still in place.` } }
-      deps.patch({ calorie_adjustment: record.previous, ...(stepsStill ? { daily_step_target: record.previousStepTarget } : {}) })
+      deps.patch({ calorie_adjustment: record.previous, ...(stepsStill ? { daily_step_target: record.previousStepTarget } : {}) }, now.id)
       deps.changed()
       return record.touchesSteps && !stepsStill ? { ok: true, note: FAT_LOSS_STEPS_LEFT } : { ok: true }
     },

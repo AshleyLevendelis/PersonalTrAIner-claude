@@ -124,13 +124,21 @@ export function restoreClaimsScreen(hasKeptCopy: boolean, shownId: string | null
  * refused here: A's plan is never drawn as B's (where the next edit would save A's weeks under B's id), and A's injuries
  * never replace B's in memory. One guard for every async caller, none of which need to know about it.
  */
+/**
+ * IS THE PERSON AN ACTION STARTED FOR STILL THE ONE ON SCREEN (B8b, 15 Dec 2026)? The one definition every late write in
+ * App asks after an await: nobody bound, or somebody else (a sign-in switch, a reset) shown now, and the write is refused.
+ */
+export function isShown(boundId: string | null | undefined, shownNow: string | null | undefined): boolean {
+  return boundId != null && shownNow === boundId
+}
+
 export function forShownProfile<A extends unknown[]>(
   boundId: string | null | undefined,
   shownId: () => string | null | undefined,
   apply: (...args: A) => void,
 ): (...args: A) => void {
   return (...args: A) => {
-    if (boundId == null || shownId() !== boundId) return
+    if (!isShown(boundId, shownId())) return
     apply(...args)
   }
 }

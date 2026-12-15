@@ -301,7 +301,8 @@ export function ExerciseTab({
     const { applyInjuryFromRow } = await import('@/lib/screen-adaptations')
     const r = await applyInjuryFromRow(saved, mesocycle, planCreatedAt, answer.hurt, answer.area, exclusions)
     if (r.mesocycle) onMesocycleUpdated?.(r.mesocycle)
-    if (r.addInjuryCode) onProfileChanged?.({ injuries: [...(saved.injuries ?? []), r.addInjuryCode] })
+    // Never listed twice (B8b): the noted save skips an area already on the list, and so does the mirror.
+    if (r.addInjuryCode && !(saved.injuries ?? []).includes(r.addInjuryCode)) onProfileChanged?.({ injuries: [...(saved.injuries ?? []), r.addInjuryCode] })
     if (r.mesocycle) onAdaptationsChanged?.(r.adaptation)
     return r.message
   }, [storedProfile, profile, mesocycle, planCreatedAt, exclusions, onMesocycleUpdated, onProfileChanged, onAdaptationsChanged])
