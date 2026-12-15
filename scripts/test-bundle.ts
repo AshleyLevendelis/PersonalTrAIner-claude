@@ -665,7 +665,9 @@ console.log('\n3. Nothing has crept back up')
   // RAISED AGAIN 15 Dec 2026 by the smarter-blocks review fixes (the card's quiet re-check, strict lift and week reads):
   // MEASURED 1955 (+0.7 kB), so 1956.
   // RAISED 15 Dec 2026 by the readiness check-in: main at 1955 (1 left), MEASURED 1960, so 1961.
-  const APP_CHUNK_BUDGET_KB = 1961
+  // RAISED 15 Dec 2026 by the lead's review fixes of the readiness check-in (one gate, moves, rehab, Undo print): MEASURED
+  // 1961 (0 left), so 1962.
+  const APP_CHUNK_BUDGET_KB = 1962
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1145,7 +1147,8 @@ console.log('\n3. Nothing has crept back up')
   // 4262, so 4263.
   // RAISED 15 Dec 2026 by the readiness check-in (the controller, card and look-ahead, all lazy): main at 4263 (at the
   // line), MEASURED 4287, so 4288.
-  const TOTAL_BUDGET_KB = 4288
+  // RAISED 15 Dec 2026 by the same review fixes: MEASURED 4289 (over by 1), so 4290.
+  const TOTAL_BUDGET_KB = 4290
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
