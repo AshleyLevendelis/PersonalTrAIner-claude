@@ -74,6 +74,7 @@ import { buildCoachWeekReview, weekReviewDates } from '@/lib/coach-week-review'
 import { changeSinceStart } from '@/lib/weight-trend'
 import { getExerciseEntry, getExerciseId, dayLiftPatterns, getVolumeRole } from '@/lib/exercise-db'
 import { PLAN_UPDATE_WORDS } from '@/lib/plan-update'
+import { SMART_BLOCK_FALLBACK as SMART_BLOCK_WORDS } from '@/lib/smart-blocks-lazy'
 import { createPendingAction, claimPendingAction, declinePendingAction, markExecuting, resolvePendingAction, getPendingAction, expireOldPendingActions, isWithinUndoWindow, undoWindowEndsAt, pendingWindowPassed, offerSurvivesFailedSave, type PendingActionReceipt } from '@/lib/pending-actions-store'
 import { APPEND_PROPOSAL_KINDS, INTENT_PROPOSAL_VERB, buildIntentProposal } from '@/lib/intent-proposal'
 import { buildWeighInProposal, executeWeighIn, WEIGH_IN_RECEIPT_HOLD_DETAIL, weighInCorrectionReceiptDetail, type WeighInPayload } from '@/lib/weigh-in-proposal'
@@ -546,6 +547,8 @@ interface ChatAssistantProps {
   onRestartPlan?: () => Promise<string | null>
   /** "Update my plan to the latest version" (plan-update.ts): App's one controller, shared with the Exercise line and Profile. */
   planUpdate?: import('@/lib/plan-version').PlanUpdateController | null
+  /** Smarter blocks (smart-blocks-controller.ts): the Exercise card's own controller, so the coach offers what it would. */
+  smartBlocks?: import('@/lib/smart-blocks-controller').SmartBlockController | null
   /** Pause or resume the plan (his "Add a pause"): App's one function, the same Profile's switch calls. Null when done. */
   onPlanPause?: (pause: boolean) => Promise<string | null>
   /**
@@ -697,7 +700,7 @@ const FOOD_OFFER_KINDS = new Set(['propose_meal_swap', 'propose_meal_addition', 
 /** How long a cleared chat can be put back (the app's other Undo lines use ten seconds or more). */
 const CLEAR_UNDO_MS = 10_000
 
-export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptationsKnown = false, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, onProfileAnswerUndone, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, fatLossTrend = null, fatLoss, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, planUpdate = null, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, mealsElsewhere, freestyle, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
+export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptationsKnown = false, activeAdaptations = [], onAdaptationsChanged, onEndAdaptation, onPlanInvalidated, onProfileAnswerUndone, kitController = null, macros, exercisePlan, mesocycle, planCreatedAt, mealPlan, exerciseExclusions, latestWeightKg, targetWeightKg, onPlanUpdate, onLogsUpdated, onWeightLogged, onMesocycleUpdated, onProfileChanged, onGoalMealsNeedRebuild, mealRefit = null, onMealRefitConfirm, fatLossTrend = null, fatLoss, mealTopUp = null, emptyMeals = [], onMealTopUpStart, onMealTopUpConfirm, onRestartPlan, planUpdate = null, smartBlocks = null, onPlanPause, onMealDayMovePlan, onMealDayMoveConfirm, onMealDayMoveUndo, onMealRebalance, onEatingOut, onMealKnockOn, onMealKnockOnMove, onMealSwapApplied, upcomingMeals, onUpcomingMealPickApplied, onMealOptionsChanged, onAddMealDayToGrocery, onRemoveMealDayFromGrocery, onFindMoreMealOptions, memoryFacts, memoryGoals, memoryContextFacts, onMemoryChanged, onOpenProfile, groceryItems, onGroceryChanged, onOpenGrocery, onWaterChanged, onStepsChanged, onOpenExercise, onOpenDashboard, dataVersion = 0, onAttentionChange, chatVisible = false, revealSpeed = DEFAULT_REVEAL_SPEED, pendingLoadSuggestions, headerAction, mealsElsewhere, freestyle, onMacroSplitChange, chosenMeals }: ChatAssistantProps) {
   // "Show numbers" off (slice 4b): no calorie figure in the chat's own pills or cards (QA, 14 Nov 2026).
   const showNumbers = useShowNumbers()
   // NL logging (§3) writes through the SAME frozen session identity +
@@ -6718,6 +6721,33 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   }
 
   /**
+   * SMARTER BLOCKS (his 15 Dec 2026 "Offer, one tap"; smart-blocks-controller.ts). The card is the Exercise card's
+   * controller's trial, word for word: what the app saw and the one change; Apply and Undo go through the same
+   * controller. Nothing to offer is said so and builds no card.
+   */
+  const buildBlockDecisionProposal = async (rawArgs: Record<string, unknown>):
+    Promise<{ ok: true; scopeKey: string; preconditions: Record<string, unknown>; payload: Record<string, unknown>; diff: import('@/lib/pending-actions-store').ProposalDiff }
+    | { ok: false; refusal: string }> => {
+    if (!smartBlocks) return { ok: false, refusal: SMART_BLOCK_WORDS.nothing }
+    const t = await smartBlocks.plan()
+    if (t.kind !== 'offer') return { ok: false, refusal: t.text }
+    return {
+      ok: true,
+      scopeKey: `${profile.id}:propose_block_decision:${t.key}`,
+      preconditions: { key: t.key },
+      payload: { key: t.key, offer: t.offer, yes: t.yes, no: t.no },
+      diff: {
+        lead: `${t.saw} ${ask(t.verb)}`,
+        rows: [{ field: 'Plan', before: 'As it is', after: t.yes }],
+        unchanged: [],
+        implications: [{ severity: 'info', text: t.change }],
+        rationale: typeof rawArgs.origin_verbatim_quote === 'string' ? rawArgs.origin_verbatim_quote : undefined,
+        reversible: t.offer !== 'reset',
+      },
+    }
+  }
+
+  /**
    * UPDATE MY PLAN TO THE LATEST VERSION (his ruling 11 Dec 2026; plan-update.ts). The card is App's one controller's
    * trial, word for word, the same the Exercise line and Profile's row show; Apply and Undo go through the same
    * controller. An up-to-date plan, or an update that would change nothing, is said so and builds no card.
@@ -8510,6 +8540,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         const pp = buildPlanPauseProposal(result.proposal.rawArgs ?? {})
         if (pp.ok) built = { scopeKey: pp.scopeKey, preconditions: pp.preconditions, payload: pp.payload, diff: pp.diff }
         else refusal = pp.refusal
+      } else if (result.proposal.kind === 'propose_block_decision') {
+        const bd = await buildBlockDecisionProposal(result.proposal.rawArgs ?? {})
+        if (bd.ok) built = { scopeKey: bd.scopeKey, preconditions: bd.preconditions, payload: bd.payload, diff: bd.diff }
+        else refusal = bd.refusal
       } else if (result.proposal.kind === 'propose_plan_update') {
         const upd = await buildPlanUpdateProposal(result.proposal.rawArgs ?? {})
         if (upd.ok) built = { scopeKey: upd.scopeKey, preconditions: upd.preconditions, payload: upd.payload, diff: upd.diff }
@@ -10142,6 +10176,17 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       title = ok ? RECEIPTS['propose_plan_pause'].done : RECEIPTS['propose_plan_pause'].failed
       rows = ok ? [{ label: 'Plan', detail: pause ? PAUSE_WORDS.card : 'Running' }] : []
       undoToken = undefined
+    } else if (row.kind === 'propose_block_decision') {
+      // ONE CONTROLLER FOR EVERY SURFACE (smart-blocks-controller.ts): the offer is worked out again at the tap and
+      // applied only if it is still the one on the card.
+      const payload = row.payload as { key?: unknown; offer?: unknown }
+      const out = smartBlocks ? await smartBlocks.confirm(String(payload.key ?? '')) : { ok: false, text: SMART_BLOCK_WORDS.failed }
+      receipt = out.ok
+        ? { landed: [out.text], failed: [] }
+        : { landed: [], failed: [{ op: 'propose_block_decision', error: out.text }] }
+      title = out.ok ? RECEIPTS['propose_block_decision'].done : RECEIPTS['propose_block_decision'].failed
+      rows = out.ok ? [{ label: 'Plan', detail: out.text }] : []
+      undoToken = out.ok && payload.offer !== 'reset' ? row.id : undefined
     } else if (row.kind === 'propose_plan_update') {
       // ONE CONTROLLER FOR EVERY SURFACE (plan-update.ts): the same seeded rebuild the card was read off, and the same
       // put-back the Exercise line's Undo uses.
@@ -11230,6 +11275,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         const back = await undoSessionKindTodayWrite(profile.id, mesocycle, payload.weekNumber, payload.dayName, working.length, [...new Set(working.map(l => l.exercise_name))], row.pre_image as MesocycleWeek[] | null)
         if (!back.ok) return { refused: back.refusal, keep: false }
         onMesocycleUpdated(back.mesocycle)
+      } else if (row.kind === 'propose_block_decision') {
+        // THE CONTROLLER'S PUT-BACK, the Exercise card's own (ten minutes, the plan as the change left it, nothing trained
+        // on a day it changed); its sentence is the refusal.
+        if (!smartBlocks) return { refused: RECEIPTS_UNDONE.cannot, keep: false }
+        const back = await smartBlocks.undo()
+        if (!back.ok) return { refused: back.text, keep: false }
       } else if (row.kind === 'propose_plan_update') {
         // THE CONTROLLER'S PUT-BACK, the Exercise line's own: only while the plan is as the update left it and no set
         // has been logged on a day it changed; its sentence is the refusal.
@@ -12216,7 +12267,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                                   summary={msg.receipt.summary}
                                   status={msg.receipt.status}
                                   receipt={msg.receipt.result}
-                                  undoAvailable={!!msg.receipt.undoToken && isWithinUndoWindow(msg.receipt.resolvedAt ?? null)}
+                                  // A BLOCK DECISION'S PUT-BACK IS KEPT IN MEMORY ONLY (smart-blocks-controller.ts): drawn only while the
+                                  // controller can still do it (gone after a reload or its ten minutes), never a button that cannot work.
+                                  undoAvailable={!!msg.receipt.undoToken && isWithinUndoWindow(msg.receipt.resolvedAt ?? null) && (msg.receipt.kind !== 'propose_block_decision' || !!smartBlocks?.canUndo())}
                                   undoUntil={undoWindowEndsAt(msg.receipt.resolvedAt)}
                                   onUndo={msg.receipt.undoToken ? () => handleUndoReceipt(i) : undefined}
                                   onViewProfile={

@@ -277,7 +277,7 @@ export function classifyDay(
   return dateStr < todayStr ? 'missed' : 'due'
 }
 
-interface BuildTrainingWeekInput {
+export interface BuildTrainingWeekInput {
   /** The Monday the window starts on. */
   monday: Date
   /** The session date: today, as the app counts it. */
@@ -306,7 +306,7 @@ interface BuildTrainingWeekInput {
  * strip draws, through readTrainingWeeks below, so "0 of 4 done" and "7th session this week" can no
  * longer come from two counts.
  */
-function buildTrainingWeekDays(input: BuildTrainingWeekInput): TrainingWeekDay[] {
+export function buildTrainingWeekDays(input: BuildTrainingWeekInput): TrainingWeekDay[] {
   const { monday, today, plan, mesocycle, planCreatedAt, dashboard, moves, loading, pausedSince = null } = input
   const planStartStr = planCreatedAt ? getLocalDateString(new Date(planCreatedAt)) : undefined
   return Array.from({ length: 7 }, (_, i) => {

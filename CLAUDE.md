@@ -1821,6 +1821,18 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   the printed plan is unchanged. Past 20 the coach's answer is a harder variation, which has no card yet.
   `test:bodyweight-progression` 4f2-4f4, sim:users B2
 
+### His rulings of 15 Dec 2026, smarter blocks (`docs/plans/smart-blocks.md`; phase 1 of 3)
+- **"Smarter blocks first", and a block gone badly: "Offer, one tap"** (Repeat / Move on, nothing changes until he taps,
+  both surfaces, one controller `smart-blocks-controller.ts`). CSCS mine: at a new block's first week, under a quarter of
+  the last block done offers a restart from week 1, under 60% (or under two thirds with main lifts down) a repeat; **flat
+  lifts alone move on** (T12 step 6 is the next block's rep range). A repeat copies the block in front of the next (plan
+  four weeks longer, every block still four weeks, never a testing week, never while pregnant). Two of T11's signs offer
+  a lighter rest-of-week (sets x0.6, same weights, RPE 7 at most); two missed this week offer "keep the main lifts, drop
+  the extras"; a whole week missed offers it again in place. One offer at a time, none while paused, pregnant, after a red
+  flag, beside the restart card or in the testing week; one answer a week. `test:smart-blocks`, `verify:smart-blocks`.
+  Needs the `chat-gemini` deploy for the coach's `propose_block_decision`. NOT BUILT: beginners' fewer fixed deloads, the
+  fewer-sets return on the card (reader only, `layoff.ts returnSetsFactor`)
+
 ### Builder B5, 12 Dec 2026 (CSCS, mine; BACKLOG has the basis)
 - **From 28 weeks pregnant the weights hold at what she LIFTED**: after a deload, the last loading session's heaviest set,
   never the deload's weight; a whole-block swap never steps up from 28 weeks either. `test:progression-rules` §11,

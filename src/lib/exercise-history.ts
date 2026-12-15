@@ -14,6 +14,7 @@ import type { BestReading } from './coach-voice'
 // ---------------------------------------------------------------------------
 
 import { supabase } from './supabase'
+import { getLocalDateString } from './dev-clock'
 import { isMalformedZeroWeight, getSetsForSession } from './set-log-store'
 import { readCardioLogs } from './cardio-log-store'
 import { cardioLine } from './cardio-lines'
@@ -128,7 +129,15 @@ export function groupSetsBySession(rows: RawHistoryRow[]): ExerciseHistorySessio
  * session first — the purpose-built idx_exercise_set_logs_user_exercise_completed
  * index makes this a single indexed query.
  */
-export async function getExerciseHistory(userId: string, exerciseId: string, limit = 300): Promise<ExerciseHistorySession[]> {
+export async function getExerciseHistory(
+  userId: string, exerciseId: string, limit = 300,
+  /**
+   * STRICT: a failed read THROWS instead of reading as no history (the smarter-blocks review, 15 Dec 2026, LOW 9: "his
+   * lifts went down" must never be judged off an empty answer). LOCAL DATES: each session dated on HIS calendar, not the
+   * UTC slice (LOW 8: a 23:30 set in Sydney is the day he trained). Both off by default: every other caller unchanged.
+   */
+  opts: { strict?: boolean; localDates?: boolean } = {},
+): Promise<ExerciseHistorySession[]> {
   const { data, error } = await supabase
     .from('exercise_set_logs')
     .select('*')
@@ -137,7 +146,10 @@ export async function getExerciseHistory(userId: string, exerciseId: string, lim
     .eq('is_warmup', false)
     .order('completed_at', { ascending: false })
     .limit(limit)
-  if (error || !data) return []
+  if (error || !data) {
+    if (opts.strict) throw error ?? new Error('Lift history read returned nothing')
+    return []
+  }
 
   const rows: RawHistoryRow[] = data
     // THE EIGHTH PLACE A DROP HAD TO BE EXCLUDED, and the one with teeth.
@@ -158,7 +170,7 @@ export async function getExerciseHistory(userId: string, exerciseId: string, lim
     .filter((r: { weight_kg: number; is_bodyweight: boolean }) => !isMalformedZeroWeight(r))
     .map((r: { session_id: string; completed_at: string; set_number: number; weight_kg: number; reps_completed: number; rpe: number | null; is_bodyweight: boolean }) => ({
       session_id: r.session_id,
-      date: r.completed_at.slice(0, 10),
+      date: opts.localDates ? getLocalDateString(new Date(r.completed_at)) : r.completed_at.slice(0, 10),
       set_number: r.set_number,
       weight_kg: Number(r.weight_kg),
       reps_completed: r.reps_completed,

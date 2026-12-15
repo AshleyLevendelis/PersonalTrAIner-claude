@@ -522,6 +522,9 @@ export async function getWeeklyDashboard(
         .order('set_number', { ascending: true }),
     ])
     if (exercisesResult.error) throw exercisesResult.error
+    // A FAILED SET READ IS NEVER "NO SETS" (the lead's review of smarter blocks, 15 Dec 2026): every trained day of the
+    // week would read missed. Every caller already catches (the strip keeps what it knew; the block review offers nothing).
+    if (logsResult.error) throw logsResult.error
     allExercises = (exercisesResult.data || []) as WorkoutExerciseRow[]
     const dateBySession = new Map(sessions.map(s => [s.id, s.date]))
     allLogs = ((logsResult.data || []) as (ExerciseSetLog & { session_id: string })[]).map(row => ({

@@ -303,6 +303,25 @@ const storedWeeks = PLAN_OLDER ? (() => {
   return generateMesocycle({ ...profileRow, session_duration_preference: '90+' } as unknown as UserProfile)
 })() : stampEngineVersion(weeks, { liveWeek: 1 })
 
+// ?block-half: five sessions trained in the plan's first four weeks (an INPUT: the days he trained), on its first five
+// training days, so the block that just ended was about a third done. verify:smart-blocks, with ?plan-days-ago=30.
+const BLOCK_HALF = new URLSearchParams(location.search).has('block-half')
+const blockHalfSessions = BLOCK_HALF ? (() => {
+  const out: { id: string; profile_id: string; date: string; is_completed: boolean; felt: null }[] = []
+  for (let d = 0; d < 28 && out.length < 5; d++) {
+    const when = new Date(new Date(created).getTime() + d * 86400000)
+    if ([1, 2, 4, 5].includes(when.getDay())) out.push({ id: `ws-half-${d}`, profile_id: PROFILE_ID, date: isoOf(when), is_completed: true, felt: null })
+  }
+  return out
+})() : []
+// ...and the work in each (an INPUT: what he lifted). A session marked finished with no working set has never counted as
+// trained on the strip or Home (classifyDay, Ashley's empty Thursday), and the block review now reads that same count.
+const blockHalfSets = blockHalfSessions.map((s, i) => ({
+  id: `half-set-${i}`, user_id: PROFILE_ID, session_id: s.id, exercise_id: getExerciseId('Dumbbell Rows'), exercise_name: 'Dumbbell Rows',
+  set_number: 1, weight_kg: 20, reps_completed: 8, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
+  completed_at: new Date(`${s.date}T10:00:00`).toISOString(), date: s.date,
+}))
+
 const db: Db = {
   fitness_profiles: FRESH_PHONE ? [] : [profileRow],
   mesocycle_weeks: PLAN_SUNDAY ? storedWeeks.map(w => ({ ...toRow(PROFILE_ID, w), created_at: created })) : [], exercise_plans: [],
@@ -332,8 +351,9 @@ const db: Db = {
     { id: 'm1', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 86400000)), weight_kg: WEIGH },
     { id: 'm2', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 5 * 86400000)), weight_kg: 80.4 },
   ],
-  daily_steps: [], water_logs: [], exercise_set_logs: [...seenLoadedSets, ...testingSets, ...weekDoneSets],
+  daily_steps: [], water_logs: [], exercise_set_logs: [...seenLoadedSets, ...testingSets, ...weekDoneSets, ...blockHalfSets],
   workout_sessions: [
+    ...blockHalfSessions,
     // ?today-missed / ?today-rest: today already marked missed, or made a rest day, as the day menu writes it (an INPUT;
     // verify:chat-session-buttons asks the chat to start it and expects Home's answer, never a started session).
     ...(new URLSearchParams(location.search).has('today-missed') ? [{ id: 'ws-today-missed', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs())), is_completed: false, felt: null, marked_missed: true }] : []),

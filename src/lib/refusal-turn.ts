@@ -130,6 +130,7 @@ const ENTRIES: Record<string, DecideEntry> = {
   propose_plan_pause: plan('Pause when you cannot train for a week or more; a few missed days just carry on.'),
   propose_plan_restart: plan('After twelve weeks or more off, a restart with a testing week finds your weights again safely.'),
   propose_plan_update: plan('An update rebuilds only the weeks ahead with the latest programming; you keep your week, your logs and your weights.'),
+  propose_block_decision: plan('A block mostly missed is repeated before the plan steps up; tiredness building up gets a lighter week; a busy week keeps the main lifts.'),
   propose_meals_elsewhere: plan('Tell me which meals are cooked for you and on which days; I count them and plan the rest around them.'),
   propose_freestyle_day: plan('One freestyle day a week is plenty: keep protein up and the calories roughly in range.'),
   propose_lift_effort: plan('Too easy means you could have done three or more extra reps; too hard means the last reps broke form.'),

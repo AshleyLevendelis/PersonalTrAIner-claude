@@ -95,6 +95,9 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   // "UPDATE MY PLAN TO THE LATEST VERSION" (his 11 Dec 2026 ruling; plan-update.ts): the app's version stamp and a trial of
   // the rebuild decide whether there is anything to offer; an up-to-date plan is said so and no card is built.
   propose_plan_update: { family: 'plan', screen: 'screen', card: 'propose_plan_update', rule: none('offered only off the app\'s own version stamp and a trial that shows a change; up to date says so and builds no card') },
+  // SMARTER BLOCKS (his 15 Dec 2026 "Offer, one tap"; smart-blocks-controller.ts): the app's own reading of his block
+  // and week decides what is offered (a repeat, a restart, a lighter week, shorter sessions), never his words alone.
+  propose_block_decision: { family: 'plan', screen: 'screen', card: 'propose_block_decision', rule: none('offered only off the app\'s own reading of his block and week; nothing to offer says so and builds no card') },
   propose_exercise_swap: { family: 'exercise', screen: 'screen', card: 'propose_exercise_swap', rule: none('the card offers Just today or Whole block; he picks the scope') },
   propose_exercise_remove: { family: 'exercise', screen: 'screen', rule: none('the card offers Just today or Whole block; he picks the scope') },
   propose_exercise_add: { family: 'exercise', screen: 'screen', card: 'propose_exercise_add', rule: none('the card offers Just today or Whole block; he picks the scope') },
