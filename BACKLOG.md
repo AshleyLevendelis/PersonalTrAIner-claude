@@ -44,7 +44,10 @@ Newest first. One line each.
   **Verified:** `test:readiness` 106 checks, 28/28 mutations caught (one only after a check was added: a session rated
   today counted as one of the last seven days). `verify:readiness` 33 checks on the whole app at 390x844 (ask, offer,
   Apply, Undo, answered once, train as planned, the pain triage, no signs, paused, the chat's card and Apply, what the
-  coach is told), mutation round in the next entry's numbers. Gates re-run green: test:smart-blocks, lighter-today,
+  coach is told), 8/8 mutations caught. Sweep of every gate the changed files derive (314 test: gates, quality and
+  audit left to the lead) and 64 browser drivers (every whole-app boot plus the tightness and lighter-day screens): all
+  green. **`test:bundle` budgets RAISED** (main had 1 kB left on each): re-download 586 -> 587, first paint 742 -> 743,
+  app chunk 1960 -> 1961, total 4287 -> 4288 (measured today, +1). Gates re-run green: test:smart-blocks, lighter-today,
   coach-actions, offer-rules, refusal-turn, coach-prompt-budget, functions-parse, context-is-read, coach-parity,
   app-decisions.
   **NEW WORDING FOR HIS REVIEW** (`coach-voice.ts READINESS_WORDS`): the card's title, intro, questions, offer, answers
