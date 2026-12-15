@@ -23,7 +23,7 @@ Newest first. One line each.
   1,268 hard and 852 eased by the budget (40%: legs next to lifting days leave little room); a class day next to heavy
   legs is always eased (named). Two findings while building: the block-consistency pass stripped the jump block (absent
   from the testing week), now exempt; three formats for one conditioning slot left two never appearing, now rotated.
-  `test:workout-types` (52 checks); `verify:workout-types`. Wording flagged for Ashley (coach-voice `WORKOUT_TYPE_WORDS`,
+  `test:workout-types` (55 checks; 32 mutations, 30 caught, the 2 misses were dead code and are removed); `verify:workout-types` (11). No picks: byte-identical plans (192 hashed against main). Bundle budgets raised by the measured +5 kB gzipped (the plan engine is in first paint). Wording flagged for Ashley (coach-voice `WORKOUT_TYPE_WORDS`,
   the refusal line, the why-sheet lines). Needs migration 20261215120000 and the `chat-gemini` deploy for the coach.
   NOT BUILT: formats for the cardio days; a class day for 2-3 day lifters; the ease-off road for a jump block (barred
   joints already hold jumps out at generation).

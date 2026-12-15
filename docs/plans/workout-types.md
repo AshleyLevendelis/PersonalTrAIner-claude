@@ -49,7 +49,8 @@ NOT a fifth tap: it is the existing Functional style ("Athletic movement & stren
   holds one (incline push-up > push-up, goblet squat > goblet reverse lunge, step-up > box jump only where jumps are allowed).
 - **Effort.** RPE 8 (Tabata: "hard, never all-out" at 8-9 is the protocol, kept to 8 here). A health condition, pregnancy
   or a beginner: RPE 7, EMOM and circuits only, rests never shorter than the work.
-- **Deload.** The block's deload week keeps the format at its deload line and RPE 7.
+- **Deload.** The block's deload week keeps the format at its deload line and RPE 6 (under the hard-day line).
+- **Rotation.** A week with fewer conditioning slots than formats picked rotates them week by week, so every pick comes round each block.
 
 ### Classes: a class-style session of its own
 - **It takes a training day only where lifting keeps three.** With 4+ lifting days left after any cardio days, one becomes
@@ -71,8 +72,9 @@ NOT a fifth tap: it is the existing Functional style ("Athletic movement & stren
 | novice / intermediate | box jump > broad jump | 20 > 25 > 30 | 12 |
 | advanced | box jump > broad jump > skater bounds | 24 > 30 > 36 | 15 |
 
-  Sets of 5 (bounds 3 a side), full rest between (30-45 s), "step down from the box, land softly". It replaces nothing:
-  its 4-6 minutes come out of the day's optional mobility first, else the last accessory loses a set; never the main lift.
+  Sets of 5, 45 s rest, "step down from the box, land softly". It goes after the warm-up drills and replaces nothing:
+  the day's optional filler pays first, then the block shrinks (to two sets); a day it still does not fit skips it. The
+  block-consistency pass leaves it alone (the testing week holds none).
 - **NEVER** (the hard list; any one and no jumps at all, and the coach is told why): a beginner's first block; the testing
   week; from 60 a beginner and from 65 anyone (the existing impact rules); pregnant (any stage); a knee, ankle, hip or
   lower back on the injuries list, an ease-off on those joints, or "Other"; a health condition; injuries or level not
@@ -110,3 +112,10 @@ No grid profile carries a pick, so the 9,216-profile rules cannot move. Two new 
 - A format for the cardio days (they stay low-impact bike / rower intervals).
 - A class-style day for a 2-3 day lifter (the pick shapes conditioning instead).
 - Whether the model offers `propose_enjoyed_training` when it should is model behaviour (needs `chat-gemini` and an exam).
+
+## As built (15 Dec 2026)
+- Measured on an 80-plan grid: 2,120 format sessions, 1,268 hard and 852 eased by the hard-day budget; 270 jump blocks;
+  120 class weeks. A class day next to heavy legs is always eased (its stations at an easy pace), by the budget's rule.
+- No picks: the plan is byte-for-byte what it was (192 varied plans hashed against main).
+- `test:workout-types` 55 checks (32 mutations tried over three rounds, 30 caught; the 2 missed were a dead filter,
+  removed, and a redundant exclusion, removed). `verify:workout-types` 11 checks on the real screens.

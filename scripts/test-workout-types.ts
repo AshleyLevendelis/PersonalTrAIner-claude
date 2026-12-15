@@ -16,7 +16,7 @@ import { generateMesocycle, setRandomSource, resetRandomSource, getConstrainedPo
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { estimateDaySeconds, getSessionMaximumSeconds } from '../src/lib/session-duration'
 import { liftingDaysFor, classDayOf } from '../src/lib/running'
-import { JUMP_INJURY_CODES } from '../src/lib/jump-gates'
+import { JUMP_INJURY_CODES, personJumpsHeldLine, enjoyedTrainingContextLine } from '../src/lib/jump-gates'
 import { INJURED_JOINTS } from '../src/lib/exercise-db'
 import type { UserProfile, WorkoutDay, TrainingFormat } from '../src/lib/types'
 
@@ -74,6 +74,11 @@ check('2h. a shoulder or wrist alone does not', held({ injuries: ['shoulders'] }
 check('2i. not known: injuries not read, level not known, age not known', held({ injuries: null as never }) === 'not_known' && held({ training_experience: null as never }) === 'not_known' && held({ age: null as never }) === 'not_known')
 check('2j. a body-mass index of 35 or more; 34 is allowed (on the box only, 3f)', held({ weight_kg: 114 }) === 'body_mass' && held({ weight_kg: 110 }) === null)
 check('2k. a 20-30 minute session', held({ session_duration_preference: '20-30' }) === 'short_session')
+
+check("2l. Profile's line says why for the person (70: from 65), nothing for a clean case or a beginner's first block, nothing without the pick",
+  /from 65/.test(personJumpsHeldLine(person({ age: 70 })) ?? '') && personJumpsHeldLine(person()) === null && personJumpsHeldLine(person({ training_experience: 'beginner' })) === null && personJumpsHeldLine(person({ age: 70, enjoyed_training: ['hiit'] })) === null)
+check("2m. the coach is told the picks and the held-back reason; nothing when none is picked",
+  /circuits, hiit, classes, jumps/.test(enjoyedTrainingContextLine(person({ age: 70 }))) && /held back: .*from 65/.test(enjoyedTrainingContextLine(person({ age: 70 }))) && enjoyedTrainingContextLine(person({ enjoyed_training: [] })) === '')
 
 console.log('\n[3] The formats')
 const P = person()
