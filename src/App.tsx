@@ -2988,18 +2988,21 @@ function App() {
       if (weeks.length === 0) return couldNot('start your plan again')
       const bornAt = getAppNow(profile.id).toISOString()
       await saveMesocycle(profile.id, weeks, bornAt)
-      setMesocycle(weeks)
-      setExercisePlan(weeks[0].days)
-      setMesocycleCreatedAt(snapPlanStart(bornAt, weeks[0]?.days))
       // A plan started again starts the fat-loss tree again too (calorie-adjustment.ts): no trim carried, dated today.
       const fresh = adjustmentOnRestart(nutritionGoalOf(profile), targetsToday(profile.id))
       if (profile.calorie_adjustment || fresh) void saveCalorieAdjustment(profile.id, fresh).then(r => { if (r === 'saved') patchProfileFor(profile.id, { calorie_adjustment: fresh }) }).catch(() => {})
+      // B8b review 1: her restarted plan (and its fat-loss reset) is SAVED under her id whatever happens; only what is
+      // drawn on the screen waits for her to still be the one shown. Done for her, so nothing to say to anyone else.
+      if (!stillShown(profile.id)) return null
+      setMesocycle(weeks)
+      setExercisePlan(weeks[0].days)
+      setMesocycleCreatedAt(snapPlanStart(bornAt, weeks[0]?.days))
       setLogsVersion(v => v + 1)
       bumpCoachData()
       return null
     } catch (err) {
       console.error('Restarting the plan failed:', err)
-      return couldNot('start your plan again')
+      return stillShown(profile.id) ? couldNot('start your plan again') : null
     }
   }
 
@@ -3253,9 +3256,10 @@ function App() {
     const rebuilt = result.mesocycle
     const previous = mesocycle
     const write = async (): Promise<string | null> => {
-      // ONLY FOR THE PERSON IT WAS ASKED FOR (B8b): a sign-in switch or reset during the reads above writes nothing.
-      if (!stillShown(p.id)) return REBUILD_SUPERSEDED
-      setMesocycle(rebuilt)
+      // HER PLAN IS ALWAYS SAVED UNDER HER ID (B8b review 3): a sign-in switch or reset during the reads above stops only
+      // what is drawn on the screen now showing somebody else; her own rebuilt plan still lands, so a saved due date or
+      // first-session lifts never sit beside a plan that was never rebuilt.
+      if (stillShown(p.id)) setMesocycle(rebuilt)
       try {
         // Same reasoning as the ban path: this is an EDIT of the live plan,
         // so the original creation time has to survive or live-week
@@ -3266,9 +3270,12 @@ function App() {
         // rewrite failed, so say exactly that rather than implying the injury
         // was not saved.
         console.error('Persisting rebuild failed:', err)
-        if (stillShown(p.id)) setMesocycle(previous)
+        if (!stillShown(p.id)) return REBUILD_SUPERSEDED
+        setMesocycle(previous)
         return "That change is saved, but your plan couldn't be rebuilt right now — reopen the app to try again."
       }
+      if (!stillShown(p.id)) return REBUILD_SUPERSEDED
+      setMesocycle(rebuilt)
       lastRebuilt.current = rebuilt
       setLogsVersion(v => v + 1)
       return null
@@ -3307,7 +3314,10 @@ function App() {
     lastRebuilt.current = null
     // FROM TODAY (R5): never a day before it, whatever week it sits in.
     const failed = await rebuildPlanFrom(p, `due-date:${p.id}:${inv.automatic.due_date ?? 'none'}:${today}`, inv, { fromDate: today, isCurrent })
-    if (failed === REBUILD_SUPERSEDED || !isCurrent() || !stillShown(p.id)) return
+    // B8b review 2: a run that is no longer the latest leaves the banner to the run that is; one whose person is no
+    // longer shown clears its "working" line, so it never sticks on the next person's screen.
+    if (!stillShown(p.id)) { setDueDateNotice(n => (n?.kind === 'working' ? null : n)); return }
+    if (failed === REBUILD_SUPERSEDED || !isCurrent()) return
     const rebuilt = lastRebuilt.current
     if (failed || !rebuilt) { setDueDateNotice({ kind: 'failed', inv, ...(failed === REBUILD_READ_FAILED ? { text: failed } : {}) }); return }
     bumpCoachData()
@@ -3403,11 +3413,11 @@ function App() {
       return `${couldNot('save those numbers just now')} Nothing has changed.`
     }
     const next = { ...profile, ...patch }
-    // B8b: his numbers are saved; somebody else on screen now gets neither the mirror nor a rebuild.
-    if (!stillShown(profile.id)) return null
-    setProfile(prev => (prev && prev.id === profile.id ? { ...prev, ...patch } : prev))
+    // B8b review 3: his numbers are saved and HIS plan is rebuilt and saved under his id even if somebody else is now on
+    // screen (rebuildPlanFrom draws only for the person shown); the mirror and the card's answer are the shown person's.
+    if (stillShown(profile.id)) setProfile(prev => (prev && prev.id === profile.id ? { ...prev, ...patch } : prev))
     const failed = await rebuildPlanFrom(next)
-    return failed === REBUILD_SUPERSEDED ? null : failed
+    return failed === REBUILD_SUPERSEDED || !stillShown(profile.id) ? null : failed
   }
 
   const handleConfirmRebuild = async () => {
@@ -3662,6 +3672,11 @@ function App() {
       setMemoryContextFacts([])
       setUnrecognisedDietaryRestrictions(null)
       setWriteError(null)
+      // B8b review 2: every per-person notice goes with the person (a "working" due-date line has no OK to close it).
+      setDueDateNotice(null)
+      setRebuildPreview(null)
+      setRebuildDoneFor(null)
+      setMealRefitError(null)
       setInitialMealBuild(false)
       activeProfileIdRef.current = null
       // Two device keys that are not filed under a profile: the shopping day (and its snooze) and a chat draft.
@@ -3858,7 +3873,7 @@ function App() {
   const refuseDueDate = (id: string, previousDue: string | null, refusal: string) => {
     setProfile(prev => (prev && prev.id === id ? { ...prev, due_date: previousDue } : prev))
     updateProfileField(id, { due_date: previousDue }).catch(err => console.error('Putting the due date back after a refused one failed:', err))
-    setWriteError(refusal)
+    if (stillShown(id)) setWriteError(refusal)
   }
 
   const handleProfilePatched = (patch: Partial<UserProfile>) => {

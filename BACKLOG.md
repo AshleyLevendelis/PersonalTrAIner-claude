@@ -2,6 +2,17 @@
 
 Newest first. One line each.
 
+- [x] **B8b, THE REVIEW'S THREE MEDIUMS, 15 DEC 2026: A LATE ACTION STILL SAVES THE PERSON'S OWN DATA; ONLY THEIR SCREEN
+  IS GUARDED.** Same branch. All three re-measured true. (1) The postnatal restart saved her plan then drew it, its date
+  and the logs bump on whoever was shown: the screen side now waits for `stillShown`, the plan and its fat-loss reset are
+  saved first, and a failure is said only to her. (2) The due-date rebuild's "Updating your plan to your weeks..." line has
+  no OK while working, and a switch or reset left it on the next person's screen for good: a run whose person is gone
+  clears its working line, and a reset clears the due-date line, the rebuild preview, the rebuild-done note and the meal
+  refit error. (3) The B8b guard returned BEFORE the save, so a due date or first-session lifts saved during a switch kept
+  a plan never rebuilt (testing week not skipped, card said fine): the rebuild now always saves under her id and draws only
+  for the shown person; first-session lifts always rebuild his plan. Low: a refused due date is said only to its person.
+  `test:ease-off-guards` H12a-c, H13a-b, H14 (and H9b now holds the restart and three more setters): 8 mutations, 8
+  caught. Source checks only: no driver switches sign-in mid-action (the B8b gap, still named).
 - [x] **BUILDER B8b, 15 DEC 2026: THE REST OF APP'S LATE WRITES LAND ONLY ON THE PERSON EACH ACTION STARTED FOR (B8's
   review, M1, M2, low).** Branch `claude/b8b-late-writes`. **M1, re-measured true:** the fat-loss hook's patch read
   `profile?.id` when it LANDED (its ref is rebuilt every render), so Apply or Undo still saving when a sign-in switch put B

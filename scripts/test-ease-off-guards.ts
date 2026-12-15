@@ -624,7 +624,7 @@ async function main() {
     isShown('a', 'a') && !isShown('a', 'b') && !isShown('a', null) && !isShown(null, null) && !isShown(undefined, 'a'))
   // H9: every screen write App makes AFTER an await (or inside a .then) in its late handlers asks stillShown first, since
   // that await. A property of the bodies, not of one handler's text: a new setter after an await without the ask fails.
-  const SETTERS = /\b(setMesocycle|setProfile|setMacros|setAdaptationMessages|setWriteError|setPlanInvalidation|setDueDateNotice|setLatestWeightKg|setTargetWeightAnchorKg)\(/g
+  const SETTERS = /\b(setMesocycle|setProfile|setMacros|setAdaptationMessages|setWriteError|setPlanInvalidation|setDueDateNotice|setLatestWeightKg|setTargetWeightAnchorKg|setExercisePlan|setMesocycleCreatedAt|setLogsVersion)\(/g
   const bodyOf = (name: string): string => {
     const at = appH.indexOf(`const ${name} = `)
     if (at < 0) return ''
@@ -659,7 +659,7 @@ async function main() {
     && lateUnguarded('const f = () => { p.then(r => setProfile(r)) }').length === 1
     && lateUnguarded('const f = async () => { await x(); setPlanInvalidation(null) }').length === 0
     && lateUnguarded('const f = async () => { try { await x() } catch { if (!stillShown(id)) return; setMesocycle(b) } setMesocycle(a) }').length === 1)
-  const LATE = ['rebuildPlanFrom', 'handleCeilingsCorrected', 'runAutomaticRebuild', 'undoDueDateRebuild', 'handlePlanInvalidated', 'handleFirstSessionLifts', 'handleConfirmRebuild', 'handleWeightLogged']
+  const LATE = ['rebuildPlanFrom', 'handleCeilingsCorrected', 'runAutomaticRebuild', 'undoDueDateRebuild', 'handlePlanInvalidated', 'handleFirstSessionLifts', 'handleConfirmRebuild', 'handleWeightLogged', 'handleRestartPlan']
   const bodies = LATE.map(n => [n, bodyOf(n)] as const)
   const offenders = bodies.flatMap(([n, b]) => lateUnguarded(b).map(x => `${n}: ${x}`))
   check('H9b. every late App handler asks stillShown (the id its action started for) before each screen write after an await',
@@ -677,6 +677,35 @@ async function main() {
     handedInv.length >= 2 && handedCeil.length >= 1 && handedInv.every(h => h === 'planInvalidatedForShown') && handedCeil.every(h => h === 'ceilingsCorrectedForShown')
     && /planInvalidatedForShown = useMemo\(\(\) => forShownProfile\(shownId, \(\) => shownProfileId\.current,/.test(appH)
     && /ceilingsCorrectedForShown = useMemo\(\(\) => forShownProfile\(shownId, \(\) => shownProfileId\.current,/.test(appH), { handedInv, handedCeil })
+  // H12-H14 (B8b review, 15 Dec 2026): a late action keeps SAVING the person's own data under their own id; only the
+  // screen is guarded. So no return (guarded or not) may stand between the action and its save.
+  const rpf = bodyOf('rebuildPlanFrom')
+  const writeAt = rpf.indexOf('const write = async')
+  const toSave = writeAt >= 0 ? rpf.slice(writeAt, rpf.indexOf('await saveMesocycle(p.id!', writeAt)) : ''
+  check('H12a. a rebuild saves her rebuilt plan under her id before any "not shown" return (a switch never drops her save)',
+    writeAt >= 0 && toSave.length > 0 && rpf.indexOf('await saveMesocycle(p.id!', writeAt) > writeAt && !/\breturn\b/.test(toSave), toSave)
+  const fsl = bodyOf('handleFirstSessionLifts')
+  const nextAt = fsl.indexOf('const next = ')
+  const toRebuild = nextAt >= 0 ? fsl.slice(nextAt, fsl.indexOf('await rebuildPlanFrom(next)', nextAt)) : ''
+  check('H12b. first-session lifts rebuild HIS plan after his numbers save, whoever is on screen by then',
+    nextAt >= 0 && fsl.indexOf('await rebuildPlanFrom(next)', nextAt) > nextAt && !/\breturn\b/.test(toRebuild), toRebuild)
+  const rsp = bodyOf('handleRestartPlan')
+  const rsSave = rsp.indexOf('await saveMesocycle(profile.id')
+  const toAdj = rsSave >= 0 ? rsp.slice(rsSave, rsp.indexOf('saveCalorieAdjustment(profile.id', rsSave)) : ''
+  check('H12c. the restart saves her plan and its fat-loss reset before any "not shown" return; the screen side is guarded',
+    rsSave >= 0 && rsp.indexOf('saveCalorieAdjustment(profile.id', rsSave) > rsSave && !/\breturn\b/.test(toAdj)
+    && /if \(!stillShown\(profile\.id\)\) return null\s+setMesocycle\(weeks\)/.test(rsp), toAdj)
+  const rar = bodyOf('runAutomaticRebuild')
+  const afterRun = rar.slice(rar.indexOf('await rebuildPlanFrom('))
+  const firstReturn = afterRun.search(/\breturn\b/)
+  check('H13a. a due-date rebuild whose person is no longer shown clears its "working" line before it stops',
+    firstReturn > 0 && /if \(!stillShown\(p\.id\)\) \{ setDueDateNotice\(n => \(n\?\.kind === 'working' \? null : n\)\); return \}/.test(afterRun.slice(0, firstReturn + 10)), afterRun.slice(0, 400))
+  const resetBody = bodyOf('handleReset')
+  check('H13b. a reset clears every per-person notice, the due-date line among them (a "working" line has no OK)',
+    ['setDueDateNotice(null)', 'setRebuildPreview(null)', 'setRebuildDoneFor(null)', 'setMealRefitError(null)', 'setPlanInvalidation(null)', 'setWriteError(null)'].every(x => resetBody.includes(x)), resetBody.length)
+  const refuse = bodyOf('refuseDueDate')
+  check('H14. a refused due date is said only to the person it was typed for',
+    /if \(stillShown\(id\)\) setWriteError\(refusal\)/.test(refuse) && !/^\s*setWriteError\(refusal\)/m.test(refuse), refuse)
   const exH = strip(readFileSync(new URL('../src/components/exercise/ExerciseTab.tsx', import.meta.url), 'utf8'))
   const mirror = exH.slice(exH.indexOf('if (r.addInjuryCode'), exH.indexOf('if (r.addInjuryCode') + 220)
   check('H11. the Exercise row mirrors a noted injury only when it is not already listed',
