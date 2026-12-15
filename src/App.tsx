@@ -1457,6 +1457,8 @@ function App() {
       running_base_minutes: typeof profileRow.running_base_minutes === 'number' ? profileRow.running_base_minutes : null,
       // Cardio days a week (cardio-days.ts), absent before its migration: read as none asked.
       cardio_days_per_week: typeof profileRow.cardio_days_per_week === 'number' ? profileRow.cardio_days_per_week : null,
+      // The training he enjoys (workout-types.ts), absent before its migration: read as none picked.
+      enjoyed_training: Array.isArray(profileRow.enjoyed_training) ? profileRow.enjoyed_training : [],
       // Helping test the app (tester toolkit, 25 Nov 2026): the date they agreed, null when not a tester, and ABSENT
       // (undefined) before its migration, so the tester log is never switched off by a read that did not say.
       tester_since: 'tester_since' in profileRow ? (typeof profileRow.tester_since === 'string' ? profileRow.tester_since : null) : undefined,
@@ -2299,6 +2301,8 @@ function App() {
         running_goal: enrichedProfile.running_goal ?? null,
         // Cardio days a week (cardio-days.ts). Column pending its migration: dropped on retry below.
         cardio_days_per_week: enrichedProfile.cardio_days_per_week ?? null,
+        // The training he enjoys (workout-types.ts). Column pending its migration: dropped on retry below.
+        enjoyed_training: enrichedProfile.enjoyed_training ?? [],
         meals_per_day: enrichedProfile.meals_per_day ?? 3,
         include_snacks: enrichedProfile.include_snacks ?? true,
         // NAMED HERE OR WRITTEN ONCE AND NEVER READ BACK — this insert is
@@ -2359,7 +2363,7 @@ function App() {
     // migration costs that one answer and never the whole profile.
     {
       let pending: Record<string, unknown> = profileInsert
-      const PENDING_COLUMNS = ['date_of_birth', 'enjoyed_activities', 'running_goal', 'health_conditions', 'cardio_days_per_week']
+      const PENDING_COLUMNS = ['date_of_birth', 'enjoyed_activities', 'running_goal', 'health_conditions', 'cardio_days_per_week', 'enjoyed_training']
       for (let tries = 0; tries < PENDING_COLUMNS.length; tries++) {
         // Whichever one the database named, in either order.
         const column = PENDING_COLUMNS.find(c => c in pending && insertError && isMissingColumnError(insertError, c))

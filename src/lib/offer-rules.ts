@@ -110,6 +110,9 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   propose_meals_elsewhere: { family: 'meals', screen: 'screen', card: 'propose_meals_elsewhere', rule: { words: ['standing', 'definite', 'elsewhere'] } },
   propose_freestyle_day: { family: 'meals', screen: 'screen', card: 'propose_freestyle_day', rule: { words: ['definite'] } },
   propose_cardio_days: { family: 'plan', screen: 'screen', card: 'propose_cardio_days', rule: { words: ['standing', 'definite'] } },
+  // The training he enjoys (workout-types.ts, his 15 Dec 2026 ruling): a lasting change, and the app reads each type from
+  // his own words (coach-routes/enjoyed-training.ts), so a type he never named is never added or taken away.
+  propose_enjoyed_training: { family: 'plan', screen: 'screen', card: 'propose_enjoyed_training', rule: S },
   propose_macro_split: { family: 'meals', screen: 'screen', card: 'propose_macro_split', rule: { words: ['definite'] } },
   propose_profile_answer: { family: 'plan', screen: 'screen', card: 'propose_profile_answer', rule: S },
   propose_water_target: { family: 'meals', screen: 'screen', card: 'propose_water_target', rule: { words: ['definite'] } },

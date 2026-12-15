@@ -1,0 +1,126 @@
+// ---------------------------------------------------------------------------
+// THE TRAINING HE ENJOYS (his ruling 15 Dec 2026, "One optional setup question"; src/lib/workout-types.ts). The harness
+// profile picks all four (?enjoy=...) and the GENERATOR builds the week; this drives the real Exercise tab at 390x844 on
+// the days it chose (a format, the class-style day, a jump block) and Profile's row (the taps, the held-back line, the offer).
+// ---------------------------------------------------------------------------
+import { createServer } from 'http'
+import { readFileSync, existsSync, writeFileSync } from 'fs'
+import { join, extname } from 'path'
+import { spawn } from 'child_process'
+
+const DIST = new URL('./dist/', import.meta.url).pathname
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
+const server = createServer((q, r) => {
+  const p = q.url.split('?')[0]
+  const f = join(DIST, p === '/' ? '/.tour-harness/real.html' : p)
+  if (!existsSync(f)) { r.writeHead(404); r.end('nf'); return }
+  r.writeHead(200, { 'Content-Type': T[extname(f)] ?? 'application/octet-stream' })
+  r.end(readFileSync(f))
+})
+await new Promise(r => server.listen(0, r))
+const port = server.address().port
+const PORT = 9783
+const chrome = spawn('/opt/pw-browsers/chromium', ['--headless=new', `--remote-debugging-port=${PORT}`, '--no-sandbox', '--disable-gpu', 'about:blank'], { stdio: 'ignore' })
+const wait = ms => new Promise(r => setTimeout(r, ms))
+let t
+for (let i = 0; i < 80; i++) {
+  try { const l = await fetch(`http://127.0.0.1:${PORT}/json/list`).then(r => r.json()); const g = l.find(x => x.type === 'page'); if (g) { t = g.webSocketDebuggerUrl; break } } catch {}
+  await wait(250)
+}
+const ws = new WebSocket(t); await new Promise(r => ws.addEventListener('open', r, { once: true }))
+let id = 0; const pend = new Map()
+ws.addEventListener('message', e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id) } })
+const send = (m, p = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method: m, params: p })) })
+const ev = async x => (await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true })).result?.result?.value
+const shoot = async name => {
+  const s = await send('Page.captureScreenshot', { format: 'png' })
+  writeFileSync(new URL(`./${name}.png`, import.meta.url).pathname, Buffer.from(s.result.data, 'base64'))
+}
+let failures = 0
+let ran = 0
+const check = (name, ok, detail) => {
+  ran++
+  if (ok) console.log(`    ✓ ${name}`)
+  else { failures++; console.error(`    ✗ ${name}${detail !== undefined ? ` — ${JSON.stringify(detail).slice(0, 360)}` : ''}`) }
+}
+const until = async (expr, ms = 8000) => { for (let i = 0; i < ms / 250; i++) { const v = await ev(expr); if (v) return v; await wait(250) } return ev(expr) }
+const q = s => `document.querySelector(${JSON.stringify(s)})`
+const textOf = s => ev(`${q(s)}?.innerText?.replace(/\\s+/g, ' ').trim() ?? null`)
+// A dispatched click at the element's centre (a bare .click() can open and shut a row in one tick).
+const tap = async sel => {
+  const at = await ev(`(() => { const e = ${q(sel)}; if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+  if (!at) return false
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: at.x, y: at.y, button: 'left', clickCount: 1 })
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: at.x, y: at.y, button: 'left', clickCount: 1 })
+  return true
+}
+
+await send('Page.enable'); await send('Runtime.enable')
+await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+
+await send('Page.enable'); await send('Runtime.enable')
+await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+let loads = 0
+const ENJOY = 'circuits,hiit,classes,jumps'
+const load = async (extra, tab) => {
+  loads++
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&enjoy=${ENJOY}&n=${loads}${extra}#/tab/${tab}` })
+  await wait(4000)
+}
+const NAMES = { emom: 'EMOM', amrap: 'AMRAP', tabata: 'Tabata', circuit: 'Circuit', class: 'Class-style circuit' }
+
+console.log('\nTHE TRAINING HE ENJOYS, BUILT INTO THE PLAN\n')
+await load('', 'exercise')
+const days = (await ev('window.__typeDays ?? null')) ?? []
+const fmtDay = days.find(d => d.format && !d.cls && !d.eased) ?? days.find(d => d.format && !d.cls)
+const classDay = days.find(d => d.cls)
+const jumpDay = days.find(d => d.jump)
+check('0. the generated week holds a format, a class-style day and a jump block', !!fmtDay && !!classDay && !!jumpDay, days)
+
+console.log('\n  A. A conditioning format on a lifting day')
+await load(`&today=${fmtDay?.date}`, 'exercise')
+const rowSel = fmtDay?.timing === 'independent_session' ? '[data-testid="separate-session-row"]' : '[data-testid="finisher-row"]'
+await until(q(rowSel))
+const rowText = await textOf(rowSel)
+check('A1. the row names his format and its first station', !!rowText && rowText.includes(fmtDay?.eased ? 'Circuit' : NAMES[fmtDay?.format]) && rowText.includes(fmtDay?.stations?.[0] ?? '§'), { rowText, fmtDay })
+check('A2. ...and it starts on a timer from the row', await ev(`!!document.querySelector(${JSON.stringify(rowSel)})?.querySelector('[data-testid="planned-rounds-start"], [data-testid="planned-timed-start"]')`), rowText)
+await shoot('workout-types-format')
+
+console.log('\n  B. The class-style day')
+await load(`&today=${classDay?.date}`, 'exercise')
+await until(q('[data-testid="planned-activity"]'))
+const title = await textOf('[data-testid="activity-day-title"]')
+const card = await textOf('[data-testid="planned-activity"]')
+check('B1. the day is the class-style session, by name', title === 'Class-style session', title)
+check('B2. ...with its stations and a Start for its rounds', (classDay?.stations ?? []).slice(0, 2).every(s => (card ?? '').includes(s)) && await ev(`!!${q('[data-testid="planned-rounds-start"]')}`), { card, st: classDay?.stations })
+await shoot('workout-types-class')
+
+console.log('\n  C. The jump block on a leg day')
+await load(`&today=${jumpDay?.date}`, 'exercise')
+await until(q(`[data-exercise-name="${jumpDay?.jump}"]`))
+const order = await ev(`(() => { const all = [...document.querySelectorAll('[data-exercise-name]')].map(e => e.getAttribute('data-exercise-name')); return { jump: all.indexOf(${JSON.stringify(jumpDay?.jump)}), lift: all.indexOf(${JSON.stringify(jumpDay?.firstLift)}) } })()`)
+check('C1. the jumps come before the day\'s first lift', order && order.jump >= 0 && order.lift > order.jump, { order, jumpDay })
+const jumpRow = await textOf(`[data-exercise-name="${jumpDay?.jump}"]`)
+check('C2. ...as sets of 5, never a weight', /\b5\b/.test(jumpRow ?? '') && !/\bkg\b/.test(jumpRow ?? ''), jumpRow)
+await shoot('workout-types-jumps')
+
+console.log('\n  D. Profile: the row, the held-back line, and a change offers the rebuild')
+await send('Page.navigate', { url: `http://127.0.0.1:${port}/.tour-harness/profile.html?enjoy=jumps&age=70&n=${++loads}` })
+await wait(3500)
+await ev(`document.querySelector('[data-profile-row="Goal"]')?.click()`); await wait(900)
+const taps = await ev(`[...document.querySelectorAll('[data-enjoyed-training]')].map(b => b.textContent.trim() + ':' + b.getAttribute('aria-pressed'))`)
+check('D1. four taps, his pick pressed', (taps ?? []).join() === 'Circuits:false,HIIT:false,Classes:false,Jump training:true', taps)
+const heldLine = await textOf('[data-testid="profile-jumps-held"]')
+check('D2. at 70 the row says why jump training is left out', /from 65/.test(heldLine ?? ''), heldLine)
+await tap('[data-enjoyed-training="hiit"]'); await wait(1500)
+const offer = await textOf('[data-testid="plan-invalidation-title"]')
+check('D3. tapping HIIT offers the rebuild in its own words', offer === 'Build HIIT and jump training into your plan?', offer)
+await shoot('workout-types-profile')
+
+const txt = await ev('document.body.innerText')
+check('Z. nothing leaked onto the page', !/undefined|NaN|\[object Object\]/.test(txt ?? ''))
+
+console.log(`\n${ran} checks ran.`)
+ws.close(); chrome.kill(); server.close()
+if (failures > 0) { console.error(`${failures} check(s) failed.`); process.exit(1) }
+console.log('The training he enjoys is in his plan, on its timers, and on Profile.\n')

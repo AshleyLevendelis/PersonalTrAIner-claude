@@ -1528,6 +1528,7 @@ export const RECEIPTS: Record<string, ReceiptTitles> = {
   propose_meals_elsewhere: { done: 'Saved', failed: "I couldn't save that" },
   propose_freestyle_day: { done: 'Saved', failed: "I couldn't change that day" },
   propose_cardio_days: { done: 'Rebuilt', failed: "I couldn't change it" },
+  propose_enjoyed_training: { done: 'Rebuilt', failed: "I couldn't change it" },
   propose_macro_split: { done: 'Switched', failed: "I couldn't switch it" },
   propose_water_target: { done: 'Changed', failed: "I couldn't change it" },
   propose_profile_answer: { done: 'Changed', failed: "I couldn't change it" },
@@ -1984,3 +1985,76 @@ export const READINESS_WORDS = {
   /** The first session back after a break is eased already (layoff.ts). */
   backFromBreak: "Your first session back after a break is eased already, so there's nothing more to take off today.",
 } as const
+
+// ---------------------------------------------------------------------------
+// WORKOUT TYPES (phase 3, 15 Dec 2026; docs/plans/workout-types.md). Every sentence a person reads about circuits,
+// HIIT, classes and jump training. Ashley's band: flagged for his review in the builder's report.
+// ---------------------------------------------------------------------------
+export const WORKOUT_TYPE_WORDS = {
+  /** The four taps, on setup, Profile and the coach's card. */
+  labels: { circuits: 'Circuits', hiit: 'HIIT', classes: 'Classes', jumps: 'Jump training' } as Record<'circuits' | 'hiit' | 'classes' | 'jumps', string>,
+  question: 'Any training you enjoy?',
+  why: "I'll build what you pick into your plan, as long as it fits your goal and keeps you safe.",
+  profileRow: 'Training you enjoy',
+  /** The setup chips' second line. */
+  optionDescription: {
+    circuits: 'Stations, one after another',
+    hiit: 'Short, hard intervals: EMOM, AMRAP, Tabata',
+    classes: 'A class-style session in your week',
+    jumps: 'Jumps before your leg lifts, once it is safe',
+  } as Record<'circuits' | 'hiit' | 'classes' | 'jumps', string>,
+  profileNone: 'None picked',
+  /** The format names the day's card shows. */
+  formatName: { emom: 'EMOM', amrap: 'AMRAP', tabata: 'Tabata', circuit: 'Circuit', class: 'Class-style circuit' } as Record<'emom' | 'amrap' | 'tabata' | 'circuit' | 'class', string>,
+  /** What each format asks, one line under the stations. */
+  how: {
+    emom: (minutes: number, reps: number) => `Every minute for ${minutes} minutes: ${reps} reps of the next move, then rest until the minute is up.`,
+    amrap: (minutes: number) => `As many rounds as you can in ${minutes} minutes at a pace you can keep. Note your rounds to beat next week.`,
+    tabata: (blocks: number) => `${blocks} ${blocks === 1 ? 'block' : 'blocks'} of 8 rounds: 20 seconds hard, 10 seconds off, a minute between blocks. Hard, never all-out.`,
+    circuit: (rounds: number, work: number, rest: number) => `${rounds} ${rounds === 1 ? 'round' : 'rounds'} of every station: ${work} seconds on, ${rest} seconds to move to the next.`,
+    class: (blocks: number, rounds: number, work: number, rest: number) => `A warm-up, then ${blocks} ${blocks === 1 ? 'block' : 'blocks'} of 4 stations, ${rounds} rounds each: ${work} seconds on, ${rest} seconds off. A cool-down to finish.`,
+  },
+  /** Why this session is what it is (the card's reason line). */
+  reason: {
+    hiit: 'Your conditioning as HIIT, because you enjoy it.',
+    circuits: 'Your conditioning as a circuit, because you enjoy circuits.',
+    classes: 'A class-style session, because you enjoy classes.',
+    classStyleCircuit: 'Your conditioning as a class-style circuit, because you enjoy classes.',
+  },
+  /** The budget eased it: same stations, easy effort (hard-days.ts). */
+  /** A class day's stations, on its card (its activity line is only its name). */
+  stations: (names: string[]) => `Stations: ${names.join(', ')}.`,
+  easedHow: 'The same stations at an easy pace you could talk at: 30 seconds on, 30 seconds off.',
+  /** The jump block on a leg day. */
+  jumpNote: (contacts: number) => `Jump training: ${contacts} jumps in sets of 5, fresh, before your main lift. Land softly and step down from the box. Rest until you feel springy again.`,
+  /** Why jump training is held back (the coach's facts and Profile's line). One sentence each, first that applies. */
+  jumpsHeld: {
+    first_block: 'Jump training starts after your first block, once your landings have a base of strength under them.',
+    testing_week: 'No jump training in your testing week.',
+    age: 'Jump training is left out from 65 (and for a beginner from 60): the landings are the risk, and the app cannot check them.',
+    pregnant: 'No jump training while you are pregnant.',
+    joint: 'No jump training while your knees, ankles, hips or lower back are on your injuries list.',
+    health: 'No jump training with a health condition on your profile.',
+    not_known: "Jump training waits until I know your level and injuries.",
+    body_mass: 'Jump training is left out for now: landings put several times your body weight through your knees.',
+    short_session: 'No room for jump training in a 20-30 minute session: your main lift comes first.',
+    no_leg_day: 'Jump training goes on your leg days, and this plan has none.',
+  } as Record<string, string>,
+  /** The rebuild offer when the picks change (Profile, plan-invalidation.ts) and the coach's card (the same words). */
+  offerTitle: (names: string[]) => names.length > 0 ? `Build ${listWords(names)} into your plan?` : 'Take them out of your plan?',
+  offerDetail: (names: string[]) => names.length > 0
+    ? `I can rebuild your plan from this week with ${listWords(names)} in it, inside your goal and your safety rules. Everything you have already logged stays exactly as it is.`
+    : 'I can rebuild your plan from this week without them: your conditioning goes back to its usual sessions. Everything you have already logged stays exactly as it is.',
+  /** The class-style day's own label on the strip. */
+  classDayFocus: 'Class-style session',
+} as const
+
+function listWords(names: string[]): string {
+  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+}
+/** The picks as words for a sentence ("circuits, HIIT and jump training"). */
+export function enjoyedTrainingNames(picks: readonly ('circuits' | 'hiit' | 'classes' | 'jumps')[]): string[] {
+  return picks.map(t => (t === 'hiit' ? 'HIIT' : t === 'jumps' ? 'jump training' : WORKOUT_TYPE_WORDS.labels[t].toLowerCase()))
+}
+export const enjoyedTrainingOfferTitle = (picks: readonly ('circuits' | 'hiit' | 'classes' | 'jumps')[]) => WORKOUT_TYPE_WORDS.offerTitle(enjoyedTrainingNames(picks))
+export const enjoyedTrainingOfferDetail = (picks: readonly ('circuits' | 'hiit' | 'classes' | 'jumps')[]) => WORKOUT_TYPE_WORDS.offerDetail(enjoyedTrainingNames(picks))

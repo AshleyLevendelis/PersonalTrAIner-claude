@@ -87,7 +87,8 @@ import { describeActivity, activityFromForm, withActivity, type SportEffort, typ
 import { resolveExerciseName } from '@/lib/set-parse'
 import { resolveExerciseDislike } from '@/lib/fact-compiler'
 import { buildDataExport, downloadExport, summariseExport, deleteMyAccount, ACCOUNT_DELETE_NOT_READY } from '@/lib/user-data'
-import { dietTargetCaveat, WORKING_WEIGHT_LIFTS, workingWeightProfileNote } from '@/lib/coach-voice'
+import { dietTargetCaveat, WORKING_WEIGHT_LIFTS, workingWeightProfileNote, WORKOUT_TYPE_WORDS } from '@/lib/coach-voice'
+import { WORKOUT_TYPES, enjoyedTrainingOf, personJumpsHeldLine as personJumpsHeld } from '@/lib/workout-types'
 import { KitTicks } from '@/components/KitTicks'
 import type { KitController } from '@/lib/kit-change'
 import type { MyMealsSource } from '@/lib/my-meals'
@@ -1259,7 +1260,7 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
       onProfileChanged(revertPatch)
       // A SETTING WHOSE DATABASE STEP HAS NOT RUN is not a connection problem, and saying so would send him to
       // check his signal for nothing.
-      if ((['enjoyed_activities', 'meal_variety', 'show_numbers', 'running_goal', 'health_conditions', 'due_date', 'allergies', 'cardio_days_per_week'] as const).some(c => c in patch && isMissingColumnError(err, c))) {
+      if ((['enjoyed_activities', 'meal_variety', 'show_numbers', 'running_goal', 'health_conditions', 'due_date', 'allergies', 'cardio_days_per_week', 'enjoyed_training'] as const).some(c => c in patch && isMissingColumnError(err, c))) {
         setSaveError("That setting isn't switched on yet, so it couldn't be saved. Nothing else has changed.")
         return
       }
@@ -1556,6 +1557,40 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
                       >{o.label}</button>
                     )
                   })}
+                </div>
+              </Row>
+            )}
+            {/* THE TRAINING HE ENJOYS (his ruling 15 Dec 2026, "One optional setup question"; workout-types.ts): the four taps
+                setup asked, any of them, each saved at once and offered the rebuild (plan-invalidation.ts). Not on the
+                pathway, which asks its own question. Why jump training is held back is said under the taps. */}
+            {!isStartingOut(profile) && (
+              <Row label={WORKOUT_TYPE_WORDS.profileRow}>
+                <div className="flex flex-col items-end gap-1">
+                  <div className="flex flex-wrap justify-end gap-2" data-testid="profile-enjoyed-training">
+                    {WORKOUT_TYPES.map(t => {
+                      const on = enjoyedTrainingOf(profile).includes(t)
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          aria-pressed={on}
+                          data-enjoyed-training={t}
+                          className="min-h-[44px] rounded-full px-4 text-[0.875rem]"
+                          style={{
+                            border: `1px solid ${on ? 'var(--primary)' : 'var(--hairline)'}`,
+                            color: on ? 'var(--primary)' : 'var(--foreground)',
+                          }}
+                          onClick={() => {
+                            const current = enjoyedTrainingOf(profile)
+                            savePatch({ enjoyed_training: on ? current.filter(a => a !== t) : [...current, t] })
+                          }}
+                        >{WORKOUT_TYPE_WORDS.labels[t]}</button>
+                      )
+                    })}
+                  </div>
+                  {personJumpsHeld(profile) && (
+                    <p className="max-w-[16rem] text-right text-[0.8125rem] text-muted-foreground" data-testid="profile-jumps-held">{personJumpsHeld(profile)}</p>
+                  )}
                 </div>
               </Row>
             )}

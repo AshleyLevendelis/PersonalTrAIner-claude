@@ -24,6 +24,7 @@
 import type { ConcurrentActivity, PlannedActivity, RecommendedCardio, WorkoutDay } from './types'
 import { activityCountsAsLoad, activityDays } from './concurrent-activity'
 import { getExerciseEntry } from './exercise-db'
+import { easedFormat, formatActivity, formatHow, formatRounds, formatStations } from './training-format'
 // A run's activity names (running.ts RUN_ACTIVITY and its walk-run), read here by name because running.ts imports
 // cardio-days.ts, which imports this file (test:hard-days holds the two equal).
 export const RUN_NAMES: readonly string[] = ['Run', 'Walk-run']
@@ -100,10 +101,22 @@ export function hardDayFaults(hard: ReadonlySet<number>): { over: boolean; backT
 const EASED_LINE = 'Kept easy this week: your week already has its hard days, and two hard days in a row cost more than they give.'
 const EASY_RPE = 4
 
+// HIS FORMAT IS KEPT WHEN IT IS EASED (phase 3, workout-types.ts; CSCS, mine): a circuit, HIIT or class he picked becomes
+// the same stations at an easy, conversational pace (RPE 5), never "Steady cardio": the week stays inside its hard days
+// and the training he enjoys is still the training he gets.
+const FORMAT_EASY_RPE = 5
 function easedPlanned(p: PlannedActivity): PlannedActivity {
+  if (p.format) {
+    const f = easedFormat(p.format)
+    return { ...p, duration: f.minutes, targetRpe: FORMAT_EASY_RPE, rounds: formatRounds(f), format: f, reason: `${formatStations(f)} ${formatHow(f)} ${EASED_LINE}` }
+  }
   return { activity: 'Steady cardio', duration: p.duration, targetRpe: EASY_RPE, reason: `${p.duration} minutes at a pace you could hold a conversation at. ${EASED_LINE}` }
 }
 function easedConditioning(c: RecommendedCardio): RecommendedCardio {
+  if (c.format) {
+    const f = easedFormat(c.format)
+    return { ...c, activity: formatActivity(f), duration: f.minutes, targetRpe: FORMAT_EASY_RPE, format: f, reason: `${formatHow(f)} ${EASED_LINE}` }
+  }
   return { ...c, activity: 'Easy Cycling or Incline Walk — conversational pace: you can talk in full sentences', targetRpe: EASY_RPE, reason: EASED_LINE }
 }
 

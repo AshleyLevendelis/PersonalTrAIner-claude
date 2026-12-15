@@ -4,7 +4,8 @@ import { ALLERGEN_FOOD_PATTERNS } from './allergen-words'
 import { splitFoodList, splitUsualFoods } from './food-list'
 import { SELECTABLE_DIETARY_PREFERENCES, type DietaryPreference } from '@/lib/diet-rules'
 import { GOALS_THAT_MEAN_TRAIN } from '@/lib/starting-out'
-import { liftSetQuestion, liftAsStored } from './coach-voice'
+import { liftSetQuestion, liftAsStored, WORKOUT_TYPE_WORDS } from './coach-voice'
+import { WORKOUT_TYPES, isWorkoutType } from './enjoyed-training'
 import type {
   UserProfile,
   FitnessGoal,
@@ -503,6 +504,8 @@ export interface OnboardingSlotValues {
    * optional"). Asked only on the pathway; one walk a week becomes one of them (pathway.ts). [] means neither.
    */
   enjoyedActivities: string[]
+  /** The training he enjoys (workout-types.ts): any of circuits, hiit, classes, jumps. */
+  enjoyedTraining: string[]
   /** A running goal (his 13 Nov 2026 strategy, slice 6): 'none' or a RunningGoal. Optional, asked of everyone. */
   runningGoal: string | null
   /** Cardio days a week, '0'-'3' (cardio-days.ts, his 24 Nov 2026 "A"); asked only of someone who loves cardio. */
@@ -554,6 +557,7 @@ export function initialSlotValues(): OnboardingSlotValues {
     otherSports: '',
     kitTicks: null,
     enjoyedActivities: [],
+    enjoyedTraining: [],
     runningGoal: null,
     cardioDays: null,
   }
@@ -751,6 +755,12 @@ const CARDIO_DAYS_SLOT_OPTIONS: { value: string; icon: string; label: string; de
   { value: '2', icon: '🚣', label: '2 days', description: 'Intervals and a steady session' },
   { value: '3', icon: '🔥', label: '3 days', description: 'Two interval sessions and one steady' },
 ]
+
+// THE TRAINING HE ENJOYS (his ruling 15 Dec 2026, "One optional setup question"): four taps, any of them, or Skip.
+const ENJOYED_TRAINING_ICONS: Record<string, string> = { circuits: '🔁', hiit: '⏱️', classes: '👥', jumps: '🦘' }
+const ENJOYED_TRAINING_OPTIONS: { value: string; icon: string; label: string; description: string }[] = WORKOUT_TYPES.map(t => ({
+  value: t, icon: ENJOYED_TRAINING_ICONS[t], label: WORKOUT_TYPE_WORDS.labels[t], description: WORKOUT_TYPE_WORDS.optionDescription[t],
+}))
 
 const ENJOYED_OPTIONS: { value: EnjoyedActivity; icon: string; label: string; description: string }[] =
   ENJOYED_ACTIVITY_OPTIONS.map(o => ({ value: o.value, icon: o.value === 'swimming' ? '🏊' : '🚴', label: o.label, description: `A ${o.label.toLowerCase()} session in place of one walk a week` }))
@@ -1023,6 +1033,9 @@ export const ONBOARDING_SLOTS: SlotDef[] = [
   // CARDIO DAYS, OPTIONAL, AND ONLY FOR SOMEONE WHO LOVES CARDIO (his ruling 24 Nov 2026, "A, build it"). One more
   // question for them; setup is the same length for everyone else.
   { key: 'cardioDays', question: 'How many days a week would you like a cardio session of its own?', why: "They take some of your training days; lifting always keeps two.", inputHint: 'None, 1, 2 or 3', shortLabel: 'Cardio days', control: 'single', required: false, requiredIf: lovesCardio, options: CARDIO_DAYS_SLOT_OPTIONS, destination: 'column', validate: isOneOf(CARDIO_DAYS_SLOT_OPTIONS) },
+  // THE TRAINING HE ENJOYS, OPTIONAL, ONCE (his ruling 15 Dec 2026, "One optional setup question (Recommended)"): asked
+  // of everyone off the pathway (which asks its own question just below); nothing ticked is a skip.
+  { key: 'enjoyedTraining', question: WORKOUT_TYPE_WORDS.question, why: WORKOUT_TYPE_WORDS.why, inputHint: 'Pick any, or skip', shortLabel: WORKOUT_TYPE_WORDS.profileRow, control: 'multi', required: false, requiredIf: v => !choseThePathway(v), options: ENJOYED_TRAINING_OPTIONS, destination: 'column', validate: isSubsetOf(ENJOYED_TRAINING_OPTIONS) },
   { key: 'enjoyedActivities', question: 'Apart from walking, do you enjoy swimming or cycling?', why: "I'll swap one walk a week for it.", inputHint: 'Swimming, cycling, or neither', shortLabel: 'Also enjoy', control: 'multi', required: false, requiredIf: choseThePathway, options: ENJOYED_OPTIONS, destination: 'column', validate: isSubsetOf(ENJOYED_OPTIONS) },
   // REQUIRED, and the comment that used to sit here argued the opposite.
   //
@@ -1569,6 +1582,7 @@ export function assembleProfile(data: OnboardingSlotValues): UserProfile {
     concurrent_activities: parseSportsSlot(data.otherSports) ?? [],
     // What he enjoys besides walking, only on the pathway (pathway.ts reads it).
     enjoyed_activities: choseThePathway(data) ? data.enjoyedActivities.filter(isEnjoyedActivity) : [],
+    enjoyed_training: choseThePathway(data) ? [] : (data.enjoyedTraining ?? []).filter(isWorkoutType),
     // A running goal when he chose one (running.ts); "Not for now" and no answer are both none.
     running_goal: lovesCardio(data) && isRunningGoal(data.runningGoal) ? data.runningGoal : null,
     cardio_days_per_week: lovesCardio(data) && /^[0-3]$/.test(data.cardioDays ?? '') ? Number(data.cardioDays) : null,

@@ -1750,6 +1750,19 @@ const toolDeclarations = [
     },
   },
   {
+    name: "propose_enjoyed_training",
+    description: "PROPOSES adding or dropping the training he enjoys in his plan (Profile's \"Training you enjoy\"): circuits, hiit, classes, jumps ('put some HIIT in my plan', 'I love circuits', 'no more jump training'). A standing change; the app reads each type from his words, shows Profile's own rebuild offer and he taps Apply.",
+    parameters: {
+      type: "object",
+      properties: {
+        add: { type: "array", items: { type: "string", enum: ["circuits", "hiit", "classes", "jumps"] }, description: "Types he wants in." },
+        remove: { type: "array", items: { type: "string", enum: ["circuits", "hiit", "classes", "jumps"] }, description: "Types he wants out." },
+        origin_verbatim_quote: { type: "string", description: "The exact substring of the user's CURRENT message. Copied verbatim." },
+      },
+      required: ["origin_verbatim_quote"],
+    },
+  },
+  {
     name: "propose_macro_split",
     description: "PROPOSES switching how his calories divide between protein, carbs and fat to one of the app's four presets: balanced, higher protein, lower carb, higher carb ('can I have more protein in my targets', 'switch me to lower carb'). Calories stay the same. This does NOT apply anything: the app shows the before and after grams and he taps Apply. An exact gram figure is not this tool: the app points him to the custom split on Nutrition. Never off a maybe.",
     parameters: {
@@ -3617,7 +3630,7 @@ ${userName ? `- Name: ${userName}\n` : ''}${knownFactLines([["Age", context.prof
 - Exercises that fit them, by movement: ${context.profile.exercises_that_fit || 'not sent'}
 - Training Experience: ${context.profile.training_experience || 'not recorded (activity-only profile, or not asked)'}
 - Training Style: ${context.profile.training_style || 'not recorded (activity-only profile, or not asked)'}
-${knownFact(context.training_days_count) ? `- Training Days: Originally ${context.training_days_count} days/week (user can add or remove days at any time via chat — this is NOT a ceiling)\n` : ''}${knownFact(context.session_duration_preference) ? `- Session Duration: ${context.session_duration_preference} minutes\n` : '- Session Duration: not sent this turn: read it from the plan below, and never assume one.\n'}${!knownFact(context.workout_split_preference) ? '' : context.workout_split_preference === 'ai_recommendation' ? '- Workout Split: the app chooses it\n' : `- Workout Split: ${context.workout_split_preference} (their explicit choice: keep to it unless they ask to change it)\n`}${context.plan_paused_since ? `- THEIR PLAN IS PAUSED since ${context.plan_paused_since} (they chose to). No session is due and none is missed: never ask about a session, a missed day or the week's count while it holds, and never nudge them to train. Meals carry on. If they want to train again, offer propose_plan_pause with action resume.\n` : ''}${typeof context.cardio_days_line === 'string' && context.cardio_days_line ? `- ${context.cardio_days_line}\n` : ''}${typeof context.recommendations_line === 'string' && context.recommendations_line ? `- ${context.recommendations_line}\n` : ''}${typeof context.conditioning_line === 'string' && context.conditioning_line ? `- ${context.conditioning_line} Use these days and numbers whenever their conditioning comes up; never move the hard session next to a class.\n` : ''}- Running goal: ${context.running_goal || 'none'}.${context.offer_running_goal ? " They told setup they love cardio and setup no longer asks about running: when the conversation allows, offer ONCE, in one line, to work towards a running goal (a 5k, a 10k or a half), and call propose_running_goal only on their yes. If they decline, never offer it again." : ''}
+${knownFact(context.training_days_count) ? `- Training Days: Originally ${context.training_days_count} days/week (user can add or remove days at any time via chat — this is NOT a ceiling)\n` : ''}${knownFact(context.session_duration_preference) ? `- Session Duration: ${context.session_duration_preference} minutes\n` : '- Session Duration: not sent this turn: read it from the plan below, and never assume one.\n'}${!knownFact(context.workout_split_preference) ? '' : context.workout_split_preference === 'ai_recommendation' ? '- Workout Split: the app chooses it\n' : `- Workout Split: ${context.workout_split_preference} (their explicit choice: keep to it unless they ask to change it)\n`}${context.plan_paused_since ? `- THEIR PLAN IS PAUSED since ${context.plan_paused_since} (they chose to). No session is due and none is missed: never ask about a session, a missed day or the week's count while it holds, and never nudge them to train. Meals carry on. If they want to train again, offer propose_plan_pause with action resume.\n` : ''}${typeof context.cardio_days_line === 'string' && context.cardio_days_line ? `- ${context.cardio_days_line}\n` : ''}${typeof context.enjoyed_training_line === 'string' && context.enjoyed_training_line ? `- ${context.enjoyed_training_line}\n` : ''}${typeof context.recommendations_line === 'string' && context.recommendations_line ? `- ${context.recommendations_line}\n` : ''}${typeof context.conditioning_line === 'string' && context.conditioning_line ? `- ${context.conditioning_line} Use these days and numbers whenever their conditioning comes up; never move the hard session next to a class.\n` : ''}- Running goal: ${context.running_goal || 'none'}.${context.offer_running_goal ? " They told setup they love cardio and setup no longer asks about running: when the conversation allows, offer ONCE, in one line, to work towards a running goal (a 5k, a 10k or a half), and call propose_running_goal only on their yes. If they decline, never offer it again." : ''}
 - Injuries: ${context.injuries_summary || 'No injuries or sore areas currently on file.'}
 ${context.concurrent_activities && context.concurrent_activities.length > 0 ? `OTHER TRAINING THEY DO (a standing weekly commitment outside this plan — the plan below was built around it):\n${context.concurrent_activities.map((a: { name: string; intensity: number; days: string[]; movement_demands: string[]; timeOfDay?: string; keep_full_volume?: boolean }) => `- ${a.name}: ${a.days.join(", ")}${a.timeOfDay ? ` ${a.timeOfDay}s` : ""}${a.intensity ? `, roughly ${Math.round(a.intensity * 100)}% effort` : ""}${a.movement_demands?.length ? ` (${a.movement_demands.join(", ")})` : ""}${a.keep_full_volume ? " — they chose to KEEP FULL lifting volume despite it" : ""}`).join("\n")}\n` : ""}
 NUTRITION TARGETS:
@@ -4690,6 +4703,13 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
         // Courier shape (item 1): the app plans the card with the screen's own planner and applies it through the screen's own save.
         return new Response(
           JSON.stringify({ reply: "", proposal: { kind: "propose_cardio_days", rawArgs: { days: args.days } } }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (name === "propose_enjoyed_training") {
+        // Courier shape: the app reads each type from HIS words (coach-routes/enjoyed-training.ts) and runs Profile's rebuild road.
+        return new Response(
+          JSON.stringify({ reply: "", proposal: { kind: "propose_enjoyed_training", rawArgs: { add: args.add ?? [], remove: args.remove ?? [] } } }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }

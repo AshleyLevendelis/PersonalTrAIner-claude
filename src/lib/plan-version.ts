@@ -23,9 +23,10 @@ import { planDayDate } from './plan-guard'
  * rules, the build-up by pattern and intensity, the cool-down, the capped reps); a plan stamped 2 was built before it and
  * is offered the update. 4 (12 Dec 2026, Builder B5g): the first-session calibration ramp (a testing-week main lift built
  * up to in the session, priced at the estimate; a short ramp at each later block start). Every plan saved before
- * versions existed reads as 1.
+ * versions existed reads as 1. 5 (15 Dec 2026, phase 3): the training he enjoys (workout-types.ts): his circuit, HIIT and
+ * class formats, a class-style day and jump blocks; a format eased by the hard-day budget keeps its stations.
  */
-export const PLAN_ENGINE_VERSION = 4
+export const PLAN_ENGINE_VERSION = 5
 
 const stampOf = (day: Pick<WorkoutDay, 'engine_version'>): number | null =>
   typeof day.engine_version === 'number' && Number.isFinite(day.engine_version) ? day.engine_version : null

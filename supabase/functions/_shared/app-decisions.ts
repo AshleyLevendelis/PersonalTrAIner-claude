@@ -458,6 +458,13 @@ export const APP_DECISIONS: AppDecision[] = [
     rule: 'The app recommends cardio days from your week: two easy 30-45 minute ones with up to three sport sessions, one with four or more, never past what lifting can spare (two training days); they replace training days, so the week gets no longer.',
     why: 'Your sport is already the hard conditioning, so the gap is an easy base that speeds recovery; for fat loss the calorie target does the work and lifting keeps muscle.' },
 
+  { area: 'Weekly structure', anchor: { file: 'src/lib/workout-types.ts', token: 'withWorkoutTypes' }, also: ['circuit', 'circuits', 'hiit', 'emom', 'amrap', 'tabata', 'class', 'classes', 'training you enjoy', 'enjoy'],
+    rule: 'Training you enjoy goes into your plan: circuits and HIIT become your conditioning (EMOM, AMRAP or Tabata by level, getting denser each week and harder each block), and classes become a class-style session on one of your days when lifting keeps three; on a week already full of hard days they run at an easy pace instead.',
+    why: 'Training you enjoy is training you keep doing, and at most three hard days a week, never two in a row, is what lets you recover from them.' },
+  { area: 'Weekly structure', anchor: { file: 'src/lib/workout-types.ts', token: 'jumpsHeldBack' }, also: ['jump', 'jumps', 'jump training', 'plyometric', 'box jump', 'broad jump'],
+    rule: 'Jump training is a short block of 15-36 jumps before your main lift on up to two leg days a week, never two days running, and it waits for your second block as a beginner, the end of your testing week, and is left out from 65, while pregnant, with a health condition, a sore knee, ankle, hip or lower back, or a 20-30 minute session.',
+    why: 'Jumps train power best when you are fresh, and the landing is where the risk is, so they come once a base of strength is there and never where the landing cannot be checked.' },
+
   // ---- Weekly structure ---------------------------------------------------------------------------------------------
   { area: 'Weekly structure', anchor: { file: 'src/lib/exercise-plan.ts', token: 'lowerMainToPrefer' }, also: ['squat', 'deadlift', 'full body'],
     rule: 'On full-body days the main lower-body lift alternates between a squat and a hinge across the week.',

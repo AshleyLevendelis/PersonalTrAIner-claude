@@ -33,7 +33,8 @@ import { seededRngFromKey } from './seeded-random'
 import { isStartingOut, applyStartingOut, startingOutActivity } from './starting-out'
 import { applyPathwayWeek, PATHWAY_STRENGTH_NOTE, PATHWAY_STRENGTH_RUN_NOTE, BALANCE_WARMUP_ITEM } from './pathway'
 import { withCardioDays, cardioSplitFor } from './cardio-days'
-import { liftingDaysFor, withRunDays, pathwayWithRuns, runningWeekNote, runningGoalOf, runOnDay, ladderWeekOf } from './running'
+import { withWorkoutTypes, enjoyedTrainingOf } from './workout-types'
+import { liftingDaysFor, classDayOf, withRunDays, pathwayWithRuns, runningWeekNote, runningGoalOf, runOnDay, ladderWeekOf } from './running'
 import { getDurationBudgetSeconds, getSessionMinimumSeconds, getSessionMaximumSeconds, getSteadyStateSeconds, DEFAULT_CARRY_DISTANCE_M, estimateDaySeconds, estimateSlotsSeconds, parseRestSeconds, SESSION_OVERHEAD_SECONDS, yieldFillerTo, optionalFillerSeconds } from './session-duration'
 import { implausibleLifts } from './lift-plausibility'
 import { kitOf, equipmentTierFor, kitAllowsEquipment, kitInWords, type ResolvedKit } from './kit-list'
@@ -9170,6 +9171,10 @@ export function generateMesocycle(
   const expConfig = getExperienceConfig(experience)
   const styleConfig = STYLE_CONFIGS[profile.training_style || 'hybrid']
   const pool = getConstrainedPool(profile, exclusions)
+  // THE TRAINING HE ENJOYS (workout-types.ts, his 15 Dec 2026 ruling): its stations come from this pool only (style is
+  // the one stage skipped, as the swap list does), and its class-style day is the one liftingDaysFor took out.
+  const typePool = enjoyedTrainingOf(profile).length > 0 && !isStartingOut(profile) ? new Set(getConstrainedPool(profile, exclusions, { skipStyle: true }).map(e => e.name)) : null
+  const typeClassDay = typePool ? classDayOf(profile, false) : null
   const policy = getGoalPolicy(goal)
   // Through effectiveRecoveryCapacity, never the raw answer: a qualifying
   // second sport is one notch of recovery spent before the gym (see
@@ -11272,6 +11277,9 @@ export function generateMesocycle(
       if (!isStartingOut(profile)) {
         const withCardio = withCardioDays(days, profile, w, blockIndex, isDeload)
         days.splice(0, days.length, ...withCardio)
+        // THE TRAINING HE ENJOYS (workout-types.ts): his formats, his class-style day and his jump blocks, after every
+        // session exists and before the hard-day budget, which counts them (and eases a format he picked as a format).
+        if (typePool) days.splice(0, days.length, ...withWorkoutTypes(days, profile, { weekInBlock: w, blockIndex, isDeload, isCalibrationWeek, pool: typePool, classDay: typeClassDay }))
         // THE WEEK'S HARD DAYS (hard-days.ts, B5, the rulebook's C6): at most three, never two in a row; only the hard
         // cardio and conditioning the app added is eased, never his lifting or his sport. Last, after every session exists.
         days.splice(0, days.length, ...withinHardDayBudget(days, profile.concurrent_activities, isDeload))
@@ -11404,8 +11412,10 @@ export function generateMesocycle(
         // kept an exercise the loading weeks' set cap had removed (20 working sets beside 18; persona audit S9).
         for (const w of blockWeeks) for (let i = 0; i < w.days.length; i++) {
           const d = w.days[i]
-          if (d.day !== dn || d.exercises.every(e => everywhere(e.name))) continue
-          w.days[i] = { ...d, exercises: d.exercises.filter(e => everywhere(e.name)) }
+          // A JUMP BLOCK (workout-types.ts) is not one of the block's exercises: it is held back in the testing week and
+          // a week whose day has no room, by its own rules, and never takes the day's other exercises with it.
+          if (d.day !== dn || d.exercises.every(e => e.jump_block || everywhere(e.name))) continue
+          w.days[i] = { ...d, exercises: d.exercises.filter(e => e.jump_block || everywhere(e.name)) }
         }
       }
     }

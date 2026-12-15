@@ -21,6 +21,8 @@
 // remember doing, which is the same rule the coach's injury rebuild follows.
 // ---------------------------------------------------------------------------
 
+import { enjoyedTrainingOf } from './enjoyed-training'
+import { enjoyedTrainingOfferTitle, enjoyedTrainingOfferDetail } from './coach-voice'
 import type { UserProfile, MesocycleWeek, SessionDuration } from './types'
 import { rebuildAgainstProfile, type PlanEditContext } from './plan-adaptations'
 import { getDurationBudgetSeconds } from './session-duration'
@@ -84,7 +86,7 @@ export const KNOWN_LIFT_FIELDS = ['known_squat_kg', 'known_bench_kg', 'known_dea
 // EXPERIENCE, RECOVERY AND CONDITIONING ADDED 8 Nov 2026, his ruling "Offer a rebuild" (QA round 2): all three are read
 // by the plan generator, and changing one on Profile saved it and left the plan as it was, with no word, the session-
 // length defect above again. They take the same road goal and style take: an offer, nothing changed until yes.
-export const PLAN_INVALIDATING_FIELDS = ['injuries', 'equipment_access', 'training_days', 'training_style', 'fitness_goal', 'start_preference', 'enjoyed_activities', 'health_conditions', 'running_goal', 'running_base_minutes', 'cardio_days_per_week', 'session_duration_preference', 'training_experience', 'recovery_capacity', 'conditioning_preference', 'due_date', ...KNOWN_LIFT_FIELDS] as const
+export const PLAN_INVALIDATING_FIELDS = ['injuries', 'equipment_access', 'training_days', 'training_style', 'fitness_goal', 'start_preference', 'enjoyed_activities', 'health_conditions', 'running_goal', 'running_base_minutes', 'cardio_days_per_week', 'enjoyed_training', 'session_duration_preference', 'training_experience', 'recovery_capacity', 'conditioning_preference', 'due_date', ...KNOWN_LIFT_FIELDS] as const
 export type PlanInvalidatingField = typeof PLAN_INVALIDATING_FIELDS[number] | 'concurrent_activities'
 
 /**
@@ -351,6 +353,18 @@ export function detectPlanInvalidation(
       detail: now.length > 0
         ? `I can rebuild your plan from this week so one walk a week is ${now.join(' or ')}, at the same easy effort and the same minutes. Everything you have already logged stays exactly as it is.`
         : 'I can rebuild your plan from this week with every activity day as a walk. Everything you have already logged stays exactly as it is.',
+    }
+  }
+
+  // THE TRAINING HE ENJOYS (workout-types.ts, his 15 Dec 2026 ruling): his formats, a class-style day and jump blocks
+  // join the plan or leave it. Offered like every other rebuild: nothing changes until yes. The words are coach-voice's.
+  if ('enjoyed_training' in patch
+      && [...enjoyedTrainingOf(patch)].sort().join(',') !== [...enjoyedTrainingOf(before)].sort().join(',')) {
+    const picks = enjoyedTrainingOf(patch)
+    return {
+      field: 'enjoyed_training',
+      title: enjoyedTrainingOfferTitle(picks),
+      detail: enjoyedTrainingOfferDetail(picks),
     }
   }
 

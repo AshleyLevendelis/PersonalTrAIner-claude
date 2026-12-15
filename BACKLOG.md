@@ -2,6 +2,31 @@
 
 Newest first. One line each.
 
+- [x] **WORKOUT TYPES, PHASE 3 OF SMARTER COACHING, 15 DEC 2026: circuits, HIIT, classes and jump training in the
+  plan.** His ruling that day, "One optional setup question (Recommended)": setup asks "Any training you enjoy?" (four
+  taps, Skip), Profile has the same row, the coach has `propose_enjoyed_training`. `docs/plans/workout-types.md`.
+  CSCS, mine, with the basis: (1) HIIT and circuits take the week's goal conditioning IN PLACE at its own minutes (the
+  sizing already paid for it), else one 12-minute session of its own; specificity to the goal is kept because only the
+  FORMAT changes, and adherence is the reason to change it (enjoyed training is repeated training). (2) Formats by
+  level: EMOM for a beginner, an unknown level or any health condition (self-paced work, built-in rest); AMRAP from
+  novice; Tabata from intermediate only (near-maximal by design). Progression is density inside a block (EMOM 10>12>14
+  min, circuit 30:30>35:25>40:20) and a harder station variation and a new format each block; deloads keep the format,
+  shorter, at RPE 6. A week with fewer conditioning slots than picks rotates the format week by week. (3) A class-style
+  day takes a training day only where lifting keeps three (two strength days a week is the floor for keeping strength,
+  three to progress it). (4) Jumps: a contact-counted block (NSCA counts scaled down, 15-36 a session) after the
+  warm-up drills and before the main lift (fresh, the NSCA order), only on heavy-leg days (so no new hard day; 48h
+  between plyometric sessions, never two days running, two a week at most, one on low recovery). The hard list (any one,
+  none): a beginner's first block, the testing week, a beginner from 60 or anyone from 65 (the existing impact rules),
+  pregnancy, any health condition, a knee, ankle, hip or lower back on the list, "Other", not known, BMI 35+ (30-35 box
+  jumps only: the landing is on the box), a 20-30 minute session. (5) The hard-day budget eases an added format as the
+  SAME stations at an easy pace (RPE 5), never "Steady cardio". MEASURED on an 80-plan grid: 2,120 format sessions,
+  1,268 hard and 852 eased by the budget (40%: legs next to lifting days leave little room); a class day next to heavy
+  legs is always eased (named). Two findings while building: the block-consistency pass stripped the jump block (absent
+  from the testing week), now exempt; three formats for one conditioning slot left two never appearing, now rotated.
+  `test:workout-types` (52 checks); `verify:workout-types`. Wording flagged for Ashley (coach-voice `WORKOUT_TYPE_WORDS`,
+  the refusal line, the why-sheet lines). Needs migration 20261215120000 and the `chat-gemini` deploy for the coach.
+  NOT BUILT: formats for the cardio days; a class day for 2-3 day lifters; the ease-off road for a jump block (barred
+  joints already hold jumps out at generation).
 - [x] **READINESS, THE LEAD'S RE-REVIEW, 15 DEC 2026: a decline holds through a pain word; a repeat copies the planned
   day.** (1) After "Train as planned" or "Not now", a pain word in the chat (or the screen's "Something hurts") set the
   day's outcome to "hurts", which cleared the decline, so the morning's card could still apply. A pain word now asks the
