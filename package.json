@@ -451,6 +451,7 @@
     "verify:meal-counter": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/meal-counter.mjs",
     "verify:modal-close": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/modal-close.mjs",
     "verify:activity-swap": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/activity-swap.mjs",
+    "verify:smart-blocks": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/smart-blocks.mjs",
     "verify:plan-update": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/plan-update.mjs",
     "verify:rebuild-card": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/rebuild-card.mjs",
     "verify:no-tool-claim": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/no-tool-claim.mjs",

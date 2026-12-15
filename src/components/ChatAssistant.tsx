@@ -74,7 +74,7 @@ import { buildCoachWeekReview, weekReviewDates } from '@/lib/coach-week-review'
 import { changeSinceStart } from '@/lib/weight-trend'
 import { getExerciseEntry, getExerciseId, dayLiftPatterns, getVolumeRole } from '@/lib/exercise-db'
 import { PLAN_UPDATE_WORDS } from '@/lib/plan-update'
-import { SMART_BLOCK_WORDS } from '@/lib/smart-blocks-controller'
+import { SMART_BLOCK_FALLBACK as SMART_BLOCK_WORDS } from '@/lib/smart-blocks-lazy'
 import { createPendingAction, claimPendingAction, declinePendingAction, markExecuting, resolvePendingAction, getPendingAction, expireOldPendingActions, isWithinUndoWindow, undoWindowEndsAt, pendingWindowPassed, offerSurvivesFailedSave, type PendingActionReceipt } from '@/lib/pending-actions-store'
 import { APPEND_PROPOSAL_KINDS, INTENT_PROPOSAL_VERB, buildIntentProposal } from '@/lib/intent-proposal'
 import { buildWeighInProposal, executeWeighIn, WEIGH_IN_RECEIPT_HOLD_DETAIL, weighInCorrectionReceiptDetail, type WeighInPayload } from '@/lib/weigh-in-proposal'
@@ -6737,7 +6737,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       preconditions: { key: t.key },
       payload: { key: t.key, offer: t.offer, yes: t.yes, no: t.no },
       diff: {
-        lead: t.saw,
+        lead: `${t.saw} ${ask(t.verb)}`,
         rows: [{ field: 'Plan', before: 'As it is', after: t.yes }],
         unchanged: [],
         implications: [{ severity: 'info', text: t.change }],

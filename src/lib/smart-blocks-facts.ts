@@ -16,7 +16,7 @@ import type { LiftSessionPoint } from './smart-blocks'
 import type { SmartBlockFacts } from './smart-blocks-controller'
 
 /** A session's top set: the heaviest weight, and the most reps done at it. */
-export function liftPoint(s: ExerciseHistorySession): LiftSessionPoint {
+function liftPoint(s: ExerciseHistorySession): LiftSessionPoint {
   const atTop = s.sets.filter(x => !x.isBodyweight && x.weightKg === s.topSetWeightKg)
   const topReps = atTop.length > 0 ? Math.max(...atTop.map(x => x.repsCompleted)) : s.topSetReps
   return { date: s.date, topKg: s.topSetWeightKg, topReps, e1rm: s.topSetE1RM }

@@ -24,6 +24,7 @@ import { returnSetsFactor, returnSets } from '../src/lib/layoff'
 import { makeSmartBlockController, SMART_BLOCK_WORDS, type SmartBlockFacts, type SmartBlockLive } from '../src/lib/smart-blocks-controller'
 import type { Exercise, MesocycleWeek, WorkoutDay } from '../src/lib/types'
 import { addDays } from '../src/lib/session-move'
+import { planDayDate } from '../src/lib/plan-guard'
 
 let ran = 0
 let failed = 0
@@ -119,9 +120,10 @@ const PLAN: MesocycleWeek[] = Array.from({ length: 16 }, (_, i) => {
   }
 })
 const ALL: (w: number, d: string) => boolean = () => true
+const NONE: (w: number, d: string) => boolean = () => false
 
 console.log('\n5. What each Apply does')
-const rb1 = repeatBlock(PLAN, 1, ALL)!
+const rb1 = repeatBlock(PLAN, 1, ALL, NONE)!
 check('a repeated block makes the plan four weeks longer', rb1.length === 20)
 check('every block is still four weeks long, weeks 4n-3 to 4n', [1, 2, 3, 4, 5].every(b => rb1.filter(w => w.block_number === b).map(w => w.week_number).join() === [4 * b - 3, 4 * b - 2, 4 * b - 1, 4 * b].join()), rb1.map(w => `${w.week_number}:${w.block_number}`))
 check('the copy is never a testing week', rb1.filter(w => w.block_number === 2).every(w => !w.isCalibrationWeek))
@@ -130,20 +132,24 @@ check('the copy keeps its deload week', !!rb1.find(w => w.week_number === 8)?.is
 check('the old block 2 follows, unchanged, at weeks 9-12', JSON.stringify(rb1.find(w => w.week_number === 9)!.days) === JSON.stringify(PLAN.find(w => w.week_number === 5)!.days) && rb1.find(w => w.week_number === 9)!.label.startsWith('Week 9'))
 check('weeks before are untouched', rb1.slice(0, 4).every((w, i) => w === PLAN[i]))
 check('the source weeks themselves are untouched', PLAN[0].isCalibrationWeek === true && PLAN[0].days[0].exercises[1].calibration_ramp === 'first')
-check('refused once a day of the new block is not changeable', repeatBlock(PLAN, 1, (w, d) => !(w === 5 && d === 'Monday')) === null)
+check('refused once a day of the new block is trained', repeatBlock(PLAN, 1, ALL, (w, d) => w === 5 && d === 'Monday') === null)
+const rbPast = repeatBlock(PLAN, 1, (w, d) => !(w === 5 && d === 'Monday'), NONE)!
+check('a day already gone by keeps what it showed; the repeat starts from today', JSON.stringify(rbPast.find(w => w.week_number === 5)!.days.find(d => d.day === 'Monday')) === JSON.stringify(PLAN[4].days[0]) && rbPast.find(w => w.week_number === 5)!.days.find(d => d.day === 'Wednesday')!.exercises[1].calibration_ramp === 'block')
 const withPlaced = PLAN.map(w => (w.week_number === 2 ? { ...w, days: [...w.days, { day: 'Saturday', focus: 'Mine', exercises: [ex('Curl', 'tier_3_isolation')], added_session: { prior: null } } as unknown as WorkoutDay] } : w))
-check('a session he added is not copied into the repeat', !repeatBlock(withPlaced, 1, ALL)!.find(w => w.week_number === 6)!.days.some(d => d.day === 'Saturday'))
-check('a repeat of the last block is refused (nothing follows it)', repeatBlock(PLAN, 4, ALL) === null)
+check('a session he added is not copied into the repeat', !repeatBlock(withPlaced, 1, ALL, NONE)!.find(w => w.week_number === 6)!.days.some(d => d.day === 'Saturday'))
+check('a repeat of the last block is refused (nothing follows it)', repeatBlock(PLAN, 4, ALL, NONE) === null)
 
-const rw = repeatWeek(PLAN, 3, ALL)!
+const rw = repeatWeek(PLAN, 3, ALL, NONE)!
 check("a repeated week takes last week's sessions in place", JSON.stringify(rw.find(w => w.week_number === 3)!.days) === JSON.stringify(PLAN[1].days))
 check('the plan keeps its length and flags', rw.length === 16 && rw.find(w => w.week_number === 3)!.week_in_block === 3)
-check('never across a block start', repeatWeek(PLAN, 5, ALL) === null)
+check('never across a block start', repeatWeek(PLAN, 5, ALL, NONE) === null)
 const NO_DELOAD = PLAN.map(w => ({ ...w, is_deload: false }))
-check('never across a block start, even from a loading week', repeatWeek(NO_DELOAD, 5, ALL) === null && repeatWeek(NO_DELOAD, 4, ALL) !== null)
-check('never onto a deload week', repeatWeek(PLAN, 4, ALL) === null)
-check('never from the testing week', repeatWeek(PLAN, 2, ALL) === null)
-check('refused when a day this week was trained', repeatWeek(PLAN, 3, (w, d) => !(w === 3 && d === 'Monday')) === null)
+check('never across a block start, even from a loading week', repeatWeek(NO_DELOAD, 5, ALL, NONE) === null && repeatWeek(NO_DELOAD, 4, ALL, NONE) !== null)
+check('never onto a deload week', repeatWeek(PLAN, 4, ALL, NONE) === null)
+check('never from the testing week', repeatWeek(PLAN, 2, ALL, NONE) === null)
+check('refused when a day this week was trained', repeatWeek(PLAN, 3, ALL, (w, d) => w === 3 && d === 'Monday') === null)
+const rwPast = repeatWeek(PLAN, 3, (w, d) => !(w === 3 && d === 'Monday'), NONE)!
+check('a repeated week keeps the days gone by', JSON.stringify(rwPast[2].days.find(d => d.day === 'Monday')) === JSON.stringify(PLAN[2].days[0]) && JSON.stringify(rwPast[2].days.find(d => d.day === 'Friday')) === JSON.stringify(PLAN[1].days[2]))
 
 check('sets ease by about 40%: 4 to 2, 3 to 2, 5 to 3', easedSets({ sets: 4, tier: 'tier_2_secondary' }) === 2 && easedSets({ sets: 3, tier: 'tier_3_isolation' }) === 2 && easedSets({ sets: 5, tier: 'tier_2_secondary' }) === 3)
 check('a main lift never under 2', easedSets({ sets: 3, tier: 'tier_1_primary' }) === 2 && easedSets({ sets: 2, tier: 'tier_1_primary' }) === 2)
@@ -190,7 +196,8 @@ function fake(opts: { today: string; liveWeek: number; sessions: string[]; ratin
   const build = (mesocycle: MesocycleWeek[]): SmartBlockLive => ({
     profile: { id: 'p1' }, mesocycle, planCreatedAt: '2026-09-07T09:00:00', liveWeek: opts.liveWeek, today: opts.today,
     quiet: { paused: false, pregnant: false, redFlag: false, restartOffered: false, ...opts.quiet },
-    loadContext: async () => ({ isProtected: (w: number, d: string) => f.protectedDays.has(`${w}|${d}`), constraints: {} as never, calendar: { planCreatedAt: '2026-09-07T09:00:00', today: opts.today, moves: [] }, constrainedUntil: null }),
+    // LIKE THE REAL STORE: every day gone by is protected, trained or not (plan-edit-context.ts).
+    loadContext: async () => ({ isProtected: (w: number, d: string) => f.protectedDays.has(`${w}|${d}`) || (planDayDate('2026-09-07T09:00:00', w, d) ?? '9999') < opts.today, constraints: {} as never, calendar: { planCreatedAt: '2026-09-07T09:00:00', today: opts.today, moves: [] }, constrainedUntil: null }),
     loadFacts: async req => { f.asked.push(req); return f.facts },
     isRehab: () => false,
     save: async w => { f.saved.push(w) },
@@ -224,6 +231,22 @@ async function run() {
   const u = await ctrl().undo()
   check('Undo puts the plan back', u.ok && a.saved[1].length === 16 && a.shown[a.shown.length - 1] === PLAN, u)
 
+  const mid = fake({ today: '2026-10-07', liveWeek: 5, sessions: half })
+  const tMid = await makeSmartBlockController(mid.live).plan()
+  check('the review still runs on the Wednesday of the new block (Monday and Tuesday untrained)', tMid.kind === 'offer' && tMid.offer === 'repeat_block', tMid)
+  const rMid = tMid.kind === 'offer' ? await makeSmartBlockController(mid.live).confirm(tMid.key) : null
+  check("...and Apply writes over the untrained Monday too", !!rMid?.ok && mid.saved[0]?.length === 20)
+  const tAfter = await makeSmartBlockController(mid.live).plan()
+  check('after a repeat on a Wednesday, the days he missed this week are not offered next (one answer a week)', tAfter.kind === 'none', tAfter)
+  const uMid = await makeSmartBlockController(mid.live).undo()
+  check('Undo works on a Wednesday (the days gone by, which the store protects, were never written)', uMid.ok && mid.saved[1]?.length === 16, uMid)
+  const mid2 = fake({ today: '2026-10-07', liveWeek: 5, sessions: half })
+  const tMid2 = await makeSmartBlockController(mid2.live).plan()
+  if (tMid2.kind === 'offer') makeSmartBlockController(mid2.live).decline(tMid2.key)
+  check('"Move on" stands down every offer for the rest of that week', (await makeSmartBlockController(mid2.live).plan()).kind === 'none')
+  const nextWeek = makeSmartBlockController({ ...mid2.live, liveWeek: 6, today: '2026-10-16' })
+  const tNext = await nextWeek.plan()
+  check('...and next week can be offered again (week 5 was missed whole)', tNext.kind === 'offer' && tNext.offer === 'repeat_week', tNext)
   const b = fake({ today: '2026-10-05', liveWeek: 5, sessions: half })
   const t2 = await makeSmartBlockController(b.live).plan()
   if (t2.kind === 'offer') makeSmartBlockController(b.live).decline(t2.key)
@@ -244,6 +267,7 @@ async function run() {
   check('a card from another day is not applied', t4.kind === 'offer' && (await makeSmartBlockController(d.live).confirm(t4.key.replace('2026-10-05', '2026-10-04'))).ok === false && d.saved.length === 0)
   check('a key for a different offer is not applied', t4.kind === 'offer' && (await makeSmartBlockController(d.live).confirm(t4.key.replace('repeat_block', 'reset'))).ok === false && d.restarts === 0 && d.saved.length === 0)
   d.protectedDays.add('5|Monday')
+  d.live.memory.trial = undefined
   check('once the new block is trained the repeat is not applied', t4.kind === 'offer' && (await makeSmartBlockController(d.live).confirm(t4.key)).ok === false && d.saved.length === 0)
 
   const e = fake({ today: '2026-10-05', liveWeek: 5, sessions: half.slice(0, 1) })

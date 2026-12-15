@@ -32,7 +32,7 @@ export type BlockDecision = 'move_on' | 'repeat' | 'reset'
  * RESET under a quarter done. Basis (T13): a four-week block with under a quarter of its sessions is a month mostly not
  * training, T13's "4 to 8 weeks away" row, where finding the working weights again (a testing week) is the safe answer.
  */
-export const RESET_BELOW = 0.25
+const RESET_BELOW = 0.25
 /**
  * REPEAT from a quarter to under 60% done. Basis (T13): missing more than a third of a block means its stimulus was not
  * received; at about half or less, the next block's step up (heavier, or a new rep range) would be built on work that
@@ -40,11 +40,11 @@ export const RESET_BELOW = 0.25
  */
 export const REPEAT_BELOW = 0.6
 /** From 60% to under two thirds, a repeat only when the main lifts also went down (T13's "missed more than a third"). */
-export const REPEAT_IF_DOWN_BELOW = 2 / 3
+const REPEAT_IF_DOWN_BELOW = 2 / 3
 /** A main lift "fell" when its estimated max dropped this much over the block (a 5% fall is past day-to-day noise). */
-export const FELL_BY = 0.05
+const FELL_BY = 0.05
 /** Fewer scheduled sessions than this and there is nothing to judge (a block with one session a week shown). */
-export const MIN_SCHEDULED_TO_JUDGE = 4
+const MIN_SCHEDULED_TO_JUDGE = 4
 
 export interface BlockEndInput {
   /** Sessions the ended block's plan held on its dates (training days, not rest days). */
@@ -109,7 +109,7 @@ export type FatigueSign = 'reps_falling' | 'resting_hr' | 'short_sleep' | 'hard_
 /** Two of T11's signs, never one: a single bad night or a single hard session is not fatigue. */
 export const SIGNS_NEEDED = 2
 /** "Hard sessions": the last two rated sessions both at this or above (1-10; 9-10 is his own "hard" band). */
-export const HARD_SESSION_AT = 9
+const HARD_SESSION_AT = 9
 
 /**
  * Reps falling two sessions running at the same weight (T11): the last three sessions of the lift at one top weight, each
@@ -176,7 +176,7 @@ export function readMissed(input: MissedInput): MissedReading {
 export type SmartOfferKind = 'reset' | 'repeat_block' | 'repeat_week' | 'easier_week' | 'drop_extras'
 
 /** Highest first. The layoff restart (layoff.ts) outranks all of these and is offered by its own card. */
-export const OFFER_ORDER: readonly SmartOfferKind[] = ['reset', 'repeat_block', 'repeat_week', 'easier_week', 'drop_extras']
+const OFFER_ORDER: readonly SmartOfferKind[] = ['reset', 'repeat_block', 'repeat_week', 'easier_week', 'drop_extras']
 
 export interface Quiet {
   paused: boolean

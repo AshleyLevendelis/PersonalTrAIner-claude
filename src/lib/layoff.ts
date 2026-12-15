@@ -155,8 +155,8 @@ export function breakDayKg(printedKg: number, lastLoggedKg: number | null, s: La
 // ---------------------------------------------------------------------------
 
 export const RETURN_GAP_DAYS = 28
-export const RETURN_WEEK1_SETS = 0.65
-export const RETURN_WEEK2_SETS = 0.85
+const RETURN_WEEK1_SETS = 0.65
+const RETURN_WEEK2_SETS = 0.85
 
 /**
  * The share of working sets for today after a month or more away. `sessionDates` are the dates of working sessions

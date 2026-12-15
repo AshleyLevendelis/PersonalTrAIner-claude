@@ -303,6 +303,18 @@ const storedWeeks = PLAN_OLDER ? (() => {
   return generateMesocycle({ ...profileRow, session_duration_preference: '90+' } as unknown as UserProfile)
 })() : stampEngineVersion(weeks, { liveWeek: 1 })
 
+// ?block-half: five sessions trained in the plan's first four weeks (an INPUT: the days he trained), on its first five
+// training days, so the block that just ended was about a third done. verify:smart-blocks, with ?plan-days-ago=30.
+const BLOCK_HALF = new URLSearchParams(location.search).has('block-half')
+const blockHalfSessions = BLOCK_HALF ? (() => {
+  const out: { id: string; profile_id: string; date: string; is_completed: boolean; felt: null }[] = []
+  for (let d = 0; d < 28 && out.length < 5; d++) {
+    const when = new Date(new Date(created).getTime() + d * 86400000)
+    if ([1, 2, 4, 5].includes(when.getDay())) out.push({ id: `ws-half-${d}`, profile_id: PROFILE_ID, date: isoOf(when), is_completed: true, felt: null })
+  }
+  return out
+})() : []
+
 const db: Db = {
   fitness_profiles: FRESH_PHONE ? [] : [profileRow],
   mesocycle_weeks: PLAN_SUNDAY ? storedWeeks.map(w => ({ ...toRow(PROFILE_ID, w), created_at: created })) : [], exercise_plans: [],
@@ -334,6 +346,7 @@ const db: Db = {
   ],
   daily_steps: [], water_logs: [], exercise_set_logs: [...seenLoadedSets, ...testingSets, ...weekDoneSets],
   workout_sessions: [
+    ...blockHalfSessions,
     // ?today-missed / ?today-rest: today already marked missed, or made a rest day, as the day menu writes it (an INPUT;
     // verify:chat-session-buttons asks the chat to start it and expects Home's answer, never a started session).
     ...(new URLSearchParams(location.search).has('today-missed') ? [{ id: 'ws-today-missed', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs())), is_completed: false, felt: null, marked_missed: true }] : []),

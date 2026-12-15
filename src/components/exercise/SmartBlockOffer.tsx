@@ -64,8 +64,8 @@ export function SmartBlockOffer({ smartBlocks, mesocycle, className }: SmartBloc
           </div>
         </div>
       )}
-      {!offer && (applied || said) && (
-        <div className="flex items-center justify-between gap-3 px-1 text-sm" data-testid="smart-block-result" role="status">
+      {(applied || said) && (
+        <div className="mt-2 flex items-center justify-between gap-3 px-1 text-sm" data-testid="smart-block-result" role="status">
           <span className={said && !said.ok ? 'text-destructive' : 'text-foreground'}>{said?.text ?? applied}</span>
           {applied && !said && smartBlocks.canUndo() && (
             <button type="button" className="min-h-11 shrink-0 px-2 font-medium text-primary disabled:opacity-50" data-testid="smart-block-undo" disabled={!!busy} onClick={() => void undo()}>

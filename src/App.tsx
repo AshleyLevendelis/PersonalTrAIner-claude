@@ -65,7 +65,7 @@ import { repricePrimerSlots } from '@/lib/primer-repair'
 import { placeSavedCompounds } from '@/lib/compound-repair'
 import { snapPlanStart } from '@/lib/plan-week'
 import { buildRestartedPlan } from '@/lib/plan-restart'
-import { makeSmartBlocksForApp, newSmartBlockMemory } from '@/lib/smart-blocks-live'
+import { makeLazySmartBlocks, newSmartBlockMemory } from '@/lib/smart-blocks-lazy'
 import type { SmartBlockController } from '@/lib/smart-blocks-controller'
 import { makeLazyPlanUpdateController, stampEngineVersion, type PlanUpdateController, type PlanUpdateMemory } from '@/lib/plan-version'
 import { repriceForCorrectedProfile, repriceableWeekNumbers, describeReprice } from '@/lib/reprice-plan'
@@ -983,7 +983,7 @@ function App() {
     const createdAt = mesocycleCreatedAt ?? profile.created_at
     const now = getAppNow(profile.id)
     const today = getLocalDateString(now)
-    return makeSmartBlocksForApp({
+    return makeLazySmartBlocks({
       profile, mesocycle, planCreatedAt: createdAt,
       liveWeek: getActiveMesocycleWeek(createdAt, now, mesocycle.length || 4), today,
       paused: isPausedOn(today, profile.plan_paused_since ?? dueDatePauseSince(profile, today)),

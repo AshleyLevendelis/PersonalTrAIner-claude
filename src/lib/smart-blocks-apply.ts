@@ -47,21 +47,39 @@ export const SMART_NOTES = {
 const withNote = (w: MesocycleWeek, note: string): string => (w.coach_note?.includes(note) ? w.coach_note : w.coach_note ? `${note} ${w.coach_note}` : note)
 
 /**
+ * The first copied week over the week it replaces: a day that may be written takes the copy, a day that may not (a day
+ * already gone by, untrained) keeps what the plan had there, so nothing behind him changes.
+ */
+function overDaysBehind(copy: WorkoutDay[], original: MesocycleWeek, writable: DayGuard): WorkoutDay[] {
+  const names = new Set([...copy.map(d => d.day), ...original.days.map(d => d.day)])
+  const out: WorkoutDay[] = []
+  for (const name of names) {
+    if (writable(original.week_number, name)) { const c = copy.find(d => d.day === name); if (c) out.push(c) } else {
+      const o = original.days.find(d => d.day === name)
+      if (o) out.push(o)
+    }
+  }
+  return out
+}
+
+/**
  * REPEAT THE ENDED BLOCK. Its four weeks are copied in front of the block that was about to start, which moves back four
  * weeks with every week after it, content unchanged: the plan is four weeks longer and every block stays four weeks long
- * (block-review.ts and block-consistency.ts work out a block's dates as weeks 4n-3 to 4n). Refused (null) when any day
- * of the block that was about to start is not changeable: once it has started, it is not repeated over.
+ * (block-review.ts and block-consistency.ts work out a block's dates as weeks 4n-3 to 4n). Refused (null) once any day
+ * of the block that was about to start has been TRAINED: once it has started, it is not repeated over. Days of its first
+ * week already gone by (untrained) keep what they showed; the repeat starts from today.
  */
-export function repeatBlock(mesocycle: readonly MesocycleWeek[], endedBlock: number, changeable: DayGuard): MesocycleWeek[] | null {
+export function repeatBlock(mesocycle: readonly MesocycleWeek[], endedBlock: number, writable: DayGuard, trained: DayGuard): MesocycleWeek[] | null {
   const source = mesocycle.filter(w => w.block_number === endedBlock).sort((a, b) => a.week_number - b.week_number)
   if (source.length === 0) return null
   const firstNew = source[source.length - 1].week_number + 1
   const starting = mesocycle.find(w => w.week_number === firstNew)
   if (!starting || starting.block_number !== endedBlock + 1) return null
-  if (starting.days.some(d => !changeable(starting.week_number, d.day))) return null
+  if (starting.days.some(d => trained(starting.week_number, d.day))) return null
   const shift = source.length
   const copies: MesocycleWeek[] = source.map((w, i) => {
     const weekNumber = firstNew + i
+    const days = w.days.map(copiedDay).filter((d): d is WorkoutDay => !!d)
     return {
       ...w,
       week_number: weekNumber,
@@ -69,7 +87,7 @@ export function repeatBlock(mesocycle: readonly MesocycleWeek[], endedBlock: num
       label: relabel(w.label, weekNumber),
       isCalibrationWeek: false,
       coach_note: withNote(w, SMART_NOTES.repeatBlock(endedBlock)),
-      days: w.days.map(copiedDay).filter((d): d is WorkoutDay => !!d),
+      days: i === 0 ? overDaysBehind(days, starting, writable) : days,
     }
   })
   const before = mesocycle.filter(w => w.week_number < firstNew)
@@ -83,26 +101,28 @@ export function repeatBlock(mesocycle: readonly MesocycleWeek[], endedBlock: num
 }
 
 /**
- * REPEAT A MISSED WEEK, IN PLACE: this week's sessions become last week's (the ones he missed), so nothing is skipped
- * and nothing is doubled (T13: about a week away, repeat last loads, no penalty). The plan's length and every block's
- * dates stay. Refused (null) unless every day of this week is changeable, and never across a block start (the block-end
- * review owns that moment) or onto a deload or testing week.
+ * REPEAT A MISSED WEEK, IN PLACE: this week's sessions from today become last week's (the ones he missed), so nothing is
+ * skipped and nothing is doubled (T13: about a week away, repeat last loads, no penalty). The plan's length and every
+ * block's dates stay. Refused (null) once a day of this week is trained, and never across a block start (the block-end
+ * review owns that moment) or onto or from a deload or testing week. Days already gone by keep what they showed.
  */
-export function repeatWeek(mesocycle: readonly MesocycleWeek[], liveWeek: number, changeable: DayGuard): MesocycleWeek[] | null {
+export function repeatWeek(mesocycle: readonly MesocycleWeek[], liveWeek: number, writable: DayGuard, trained: DayGuard): MesocycleWeek[] | null {
   const live = mesocycle.find(w => w.week_number === liveWeek)
   const missed = mesocycle.find(w => w.week_number === liveWeek - 1)
   if (!live || !missed) return null
   if (live.block_number !== missed.block_number || live.is_deload || live.isCalibrationWeek || missed.is_deload || missed.isCalibrationWeek) return null
-  if (live.days.some(d => !changeable(liveWeek, d.day))) return null
+  if (live.days.some(d => trained(liveWeek, d.day))) return null
   const kept = live.days.filter(placedByHim)
   const copies = missed.days.map(copiedDay).filter((d): d is WorkoutDay => !!d && !kept.some(k => k.day === d.day))
-  const next: MesocycleWeek = { ...live, days: [...copies, ...kept], coach_note: withNote(live, SMART_NOTES.repeatWeek(missed.week_number)) }
+  const days = [...overDaysBehind(copies, { ...live, days: live.days.filter(d => !placedByHim(d)) }, writable), ...kept]
+  if (!days.some(d => writable(liveWeek, d.day) && copies.includes(d))) return null
+  const next: MesocycleWeek = { ...live, days, coach_note: withNote(live, SMART_NOTES.repeatWeek(missed.week_number)) }
   return mesocycle.map(w => (w.week_number === liveWeek ? next : w))
 }
 
 /** About 40% fewer working sets (T11: 30-50%), never under 1, a main lift never under 2. */
 export const EASIER_SET_SHARE = 0.6
-export const EASIER_RPE_CAP = 7
+const EASIER_RPE_CAP = 7
 
 /** "RPE 7-8" -> "RPE 6-7": T11's deload stops 3 or more reps from failure (RPE 7 at most). */
 export function easedIntensity(intensity: string | undefined): string | undefined {

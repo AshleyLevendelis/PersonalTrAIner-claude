@@ -7,20 +7,12 @@
 import type { MesocycleWeek, UserProfile } from './types'
 import type { PlanEditContext } from './plan-adaptations'
 import { makeSmartBlockController, type SmartBlockController, type SmartBlockMemory } from './smart-blocks-controller'
+import { rememberDismissed } from './smart-blocks-lazy'
 import { loadSmartBlockFacts } from './smart-blocks-facts'
 import { getExerciseEntry, isIndicatedFor } from './exercise-db'
 import { getFlaggedJoints } from './exercise-plan'
 import { isPregnant } from './health-conditions'
 import { readRedFlag, unpromptedAfterRedFlag } from './red-flag'
-
-const memoryKey = (profileId: string) => `fitplan_smart_blocks_dismissed:${profileId}`
-
-/** This phone's "Move on" answers, read once per App mount (a scope never comes back once answered). */
-export function newSmartBlockMemory(profileId: string | undefined): SmartBlockMemory {
-  let dismissed: string[] = []
-  try { dismissed = profileId ? JSON.parse(localStorage.getItem(memoryKey(profileId)) ?? '[]') : [] } catch { dismissed = [] }
-  return { landing: null, dismissed: new Set(Array.isArray(dismissed) ? dismissed : []) }
-}
 
 export interface SmartBlocksAppInput {
   profile: UserProfile
@@ -36,9 +28,8 @@ export interface SmartBlocksAppInput {
   restart: () => Promise<string | null>
 }
 
-export function makeSmartBlocksForApp(a: SmartBlocksAppInput): SmartBlockController | null {
-  if (!a.profile.id || a.mesocycle.length === 0) return null
-  const profileId = a.profile.id
+export function makeSmartBlocksForApp(a: SmartBlocksAppInput): SmartBlockController {
+  const profileId = a.profile.id ?? ''
   const joints = getFlaggedJoints(a.profile.injuries ?? [])
   return makeSmartBlockController({
     profile: a.profile, mesocycle: a.mesocycle, planCreatedAt: a.planCreatedAt, liveWeek: a.liveWeek, today: a.today,
@@ -52,6 +43,6 @@ export function makeSmartBlocksForApp(a: SmartBlocksAppInput): SmartBlockControl
     loadFacts: req => loadSmartBlockFacts(profileId, req),
     isRehab: ex => { const e = getExerciseEntry(ex.name); return !!e && joints.size > 0 && isIndicatedFor(e, joints) },
     save: a.save, show: a.show, restart: a.restart, memory: a.memory,
-    remember: d => { try { localStorage.setItem(memoryKey(profileId), JSON.stringify([...d])) } catch { /* this phone keeps nothing */ } },
+    remember: d => { if (profileId) rememberDismissed(profileId, d) },
   })
 }
