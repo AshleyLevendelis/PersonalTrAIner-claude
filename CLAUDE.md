@@ -1833,6 +1833,16 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   Needs the `chat-gemini` deploy for the coach's `propose_block_decision`. NOT BUILT: beginners' fewer fixed deloads, the
   fewer-sets return on the card (reader only, `layoff.ts returnSetsFactor`)
 
+- **A readiness check-in, only when signs look off: his ruling 15 Dec 2026, "When signs look off"** (phase 2, over
+  "before every session" and "once a week"; `docs/plans/readiness-checkin.md`). On Exercise before today's session, four
+  one-tap questions (sleep, energy, soreness, stress), drawn only on a sign (short nights, resting heart rate up, 2+ of
+  the last 7 days' sessions missed or rated 9-10, reps falling); two worst answers or 5 of 8 OFFERS a lighter session
+  today (main lift one set fewer at most, never under 2; the rest about 40% fewer; same weights; RPE 7), Undo; one bad
+  answer is train as planned (CSCS mine). "Something hurts" is the one pain triage. Quiet as phase 1, plus a deload, a
+  started or already-lighter day, once a day. One controller (`readiness-controller.ts`) for the card and the coach's
+  `propose_readiness_lighter`, which reads HIS words; the coach is told the answers and gets the app's NEXT DAYS line
+  with its clashes (`days-around.ts`). `test:readiness`, `verify:readiness`. Needs the `chat-gemini` deploy for the coach
+
 ### Builder B5, 12 Dec 2026 (CSCS, mine; BACKLOG has the basis)
 - **From 28 weeks pregnant the weights hold at what she LIFTED**: after a deload, the last loading session's heaviest set,
   never the deload's weight; a whole-block swap never steps up from 28 weeks either. `test:progression-rules` §11,

@@ -2,6 +2,57 @@
 
 Newest first. One line each.
 
+- [x] **THE READINESS CHECK-IN AND THE COACH LOOKING AHEAD (phase 2 of 3), 15 DEC 2026, branch `claude/p2-readiness`.**
+  His ruling 15 Dec 2026, **"When signs look off"** (over "before every session" and over "once a week"). Plan:
+  `docs/plans/readiness-checkin.md`. A 10-second check-in on Exercise before today's session (sleep, energy, soreness,
+  stress; one tap each), drawn ONLY when the app already sees a sign; from the answers the app OFFERS a lighter session
+  for today (Lighter session / Train as planned, one line with Undo), never automatic. Both surfaces through one
+  controller (`readiness-controller.ts`, phase 1's shape): the coach's new courier `propose_readiness_lighter` reads how
+  he feels from HIS OWN message (`readinessFromWords`), never the model's arguments; the answers go to the coach as a
+  `TODAY'S CHECK-IN` line. The answers are kept on this phone for the day (no migration).
+  **Traced first:** "make it easier" (`lighter-today.ts`) and the coach's `propose_volume_change` scope today already
+  lighten a day, but neither protects the main lift's sets or caps effort, and both are his request, not the app's
+  offer. The check-in reuses their `lightened_from` mark, so the card's own "Put the full session back" works on it.
+  **CSCS, mine, with the basis:**
+  (1) **One sign asks** (`SIGNS_TO_ASK`): a run of short nights (the sleep reader's own flag), resting heart rate 5+ up
+  three mornings (`recoveryFlag`), two or more of the last seven days' sessions missed or rated 9-10 counted together
+  (Home's own count, `tallySessions`), or reps falling two sessions running on a main lift (phase 1's reader). A
+  question costs ten seconds; T11 asks two signs before the APP changes a week, and here his answers are the second
+  reading. No sign, no question: never a daily nag.
+  (2) **The decision** (`readinessVerdict`): answers score 0 / 1 / 2; a lighter session is offered when two are at their
+  worst or the four total 5+ of 8. One bad answer (a poor night, sore legs) is a normal training day ("warm up, judge
+  the first set"). A short wellness questionnaire read the way a coach reads one, not a validated cut-off: two bad
+  signals together, or a flat picture, is where full volume costs more recovery than it buys; one alone is noise.
+  (3) **"Lighter"** (`readinessSets`, `readinessLighterDay`): weights unchanged; the main lift (tier 1) loses at most one
+  working set and never goes under 2 (his 13 Sep "protect the main lift"); other working exercises about 40% fewer sets,
+  never under 1 (phase 1's `easedSets`); every working exercise capped at RPE 7, 3 reps in the tank (`easedIntensity`);
+  prep untouched; today only, no week-balance pass (the "make it easier" rule). T11's deload content applied to one day,
+  smaller on the main lift because one low day is not a deload.
+  **Quiet / one offer at a time:** paused, pregnant, 48 hours after a red flag, the testing week, the long-break restart,
+  a phase 1 offer up, a deload week, the first session back from a break (already eased), a day already lighter or eased
+  by phase 1, a started day, no session today, already answered today. Pain is never scored: "Something hurts" opens
+  the Tightness sheet straight at its pain step (the app's one triage, `edit-reason.ts`), and a pain word in the chat
+  gets the triage question and builds nothing.
+  **Phase 1's hand-over item 3 done here:** sleep and resting heart rate now reach the facts of BOTH phases
+  (`recovery-signals.ts`, `loadFactsForApp`), absent when not read, never false.
+  **The coach looks ahead:** prompt §3b0 already said "Ahead and before"; what was missing was the app's own reading.
+  New `days-around.ts` sends today and the next three days (each session as the screens resolve it, heavy legs, his hard
+  classes) with the app's CLASHES (a hard leg-taxing class the day before or the day of heavy legs; two hard days back to
+  back), from `hard-days.ts` and `days-ahead.ts`'s own tests, nothing new; one sentence added to §3b0 and one to the
+  "sore or tired today" rule. Prompt budget: fixed prefix 81,275 -> 81,694 tokens (ceiling 87,230); per-turn heavy
+  median 5,679 -> 5,681 (ceiling 5,973). Why-sheet: three new lines.
+  **Verified:** `test:readiness` 106 checks, 28/28 mutations caught (one only after a check was added: a session rated
+  today counted as one of the last seven days). `verify:readiness` 33 checks on the whole app at 390x844 (ask, offer,
+  Apply, Undo, answered once, train as planned, the pain triage, no signs, paused, the chat's card and Apply, what the
+  coach is told), mutation round in the next entry's numbers. Gates re-run green: test:smart-blocks, lighter-today,
+  coach-actions, offer-rules, refusal-turn, coach-prompt-budget, functions-parse, context-is-read, coach-parity,
+  app-decisions.
+  **NEW WORDING FOR HIS REVIEW** (`coach-voice.ts READINESS_WORDS`): the card's title, intro, questions, offer, answers
+  and receipts. **NOT DONE, named:** a moved or borrowed session today is not offered the check-in (fails safe: nothing
+  asked); "Not now" on the chat's card is not recorded as declined; whether the model calls the tool when it should needs
+  the `chat-gemini` deploy and an exam case; a phone's sleep and heart rate are unproven on a device; the card sits
+  under Start session, so tapping Start skips it (deliberate: it is optional).
+  **Deploys:** frontend on merge; `chat-gemini` for the coach's tool, the facts lines and the prompt lines. No migration.
 - [x] **SMARTER BLOCKS, THE LEAD'S RE-REVIEW, 15 DEC 2026: a missed day gone by no longer covers a pattern.** "Drop the
   extras" counted every day it may not change as a pattern carrier, so a missed Monday squat day let Wednesday's only
   squat-pattern accessory go: a week with no squat work ahead (CSCS: the 18 Sep pattern floor). Now a day not changed
