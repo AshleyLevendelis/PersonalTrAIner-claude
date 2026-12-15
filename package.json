@@ -670,6 +670,7 @@
     "test:ingredient-units": "tsx scripts/test-ingredient-units.ts",
     "test:week-boundaries": "tsx scripts/test-week-boundaries.ts",
     "test:layoff": "tsx scripts/test-layoff.ts",
+    "test:smart-blocks": "tsx scripts/test-smart-blocks.ts",
     "measure:meal-library": "tsx scripts/measure-meal-library.ts",
     "test:meal-library-depth": "tsx scripts/test-meal-library-depth.ts",
     "test:dumbbell-pack": "tsx scripts/test-dumbbell-pack.ts",

@@ -143,3 +143,43 @@ export function breakDayKg(printedKg: number, lastLoggedKg: number | null, s: La
   if (lastLoggedKg != null && lastLoggedKg > 0) return layoffWeightFrom(lastLoggedKg, s, entry)
   return easeWeightKg(printedKg, s, entry)
 }
+
+// ---------------------------------------------------------------------------
+// FEWER SETS AS WELL AS LESS WEIGHT AFTER A MONTH AWAY (smart blocks, 15 Dec 2026; the rulebook's T13: "4 to 8 weeks:
+// restart at about 80 to 85% of last loads, volume about 60 to 70% for week 1, back to plan over 2 weeks").
+// CSCS (mine): the risk on return is unaccustomed VOLUME (soreness, joints) more than the bar's weight, so after 28 days
+// or more without a working session the first week back is about 65% of the working sets and the second about 85%,
+// then the plan's own. Measured from the first session back (the return), so it lasts two weeks, not one session;
+// derived from the session dates each time, never stored. A gap under 28 days changes no sets (the weight bands above
+// already cover it).
+// ---------------------------------------------------------------------------
+
+export const RETURN_GAP_DAYS = 28
+export const RETURN_WEEK1_SETS = 0.65
+export const RETURN_WEEK2_SETS = 0.85
+
+/**
+ * The share of working sets for today after a month or more away. `sessionDates` are the dates of working sessions
+ * BEFORE today (local YYYY-MM-DD, any order). 1 when no such break ended in the last two weeks.
+ */
+export function returnSetsFactor(sessionDates: readonly string[], today: string): number {
+  const dates = [...new Set(sessionDates.filter(d => d < today))].sort()
+  if (dates.length === 0) return 1
+  const last = dates[dates.length - 1]
+  if (daysBetween(last, today) >= RETURN_GAP_DAYS) return RETURN_WEEK1_SETS
+  for (let i = dates.length - 1; i >= 1; i--) {
+    if (daysBetween(dates[i - 1], dates[i]) < RETURN_GAP_DAYS) continue
+    const since = daysBetween(dates[i], today)
+    if (since < 7) return RETURN_WEEK1_SETS
+    if (since < 14) return RETURN_WEEK2_SETS
+    return 1
+  }
+  return 1
+}
+
+/** A lift's working sets after the return factor: never under 1, a main lift never under 2, never more than written. */
+export function returnSets(sets: number, factor: number, mainLift: boolean): number {
+  if (factor >= 1 || !(sets > 0)) return sets
+  const floor = Math.min(sets, mainLift ? 2 : 1)
+  return Math.max(floor, Math.round(sets * factor))
+}
