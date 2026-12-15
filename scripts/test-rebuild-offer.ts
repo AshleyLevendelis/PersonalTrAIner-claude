@@ -164,7 +164,8 @@ console.log('\n2. And nothing else does')
     // + health_conditions, his ruling 14 Nov 2026: a condition caps every set at RPE 8 and the cardio at 7, by effort.
     // + cardio_days_per_week, his ruling 24 Nov 2026 "A": cardio days take some training days from lifting.
     // + due_date, his ruling 11 Dec 2026 "Rebuild automatically": her weeks decide which moves she gets (no question asked).
-    [...PLAN_INVALIDATING_FIELDS].sort().join(',') === 'cardio_days_per_week,conditioning_preference,due_date,enjoyed_activities,equipment_access,fitness_goal,health_conditions,injuries,known_bench_kg,known_deadlift_kg,known_squat_kg,recovery_capacity,running_base_minutes,running_goal,session_duration_preference,start_preference,training_days,training_experience,training_style',
+    // + enjoyed_training, his ruling 15 Dec 2026 "One optional setup question": his formats, class day and jump blocks.
+    [...PLAN_INVALIDATING_FIELDS].sort().join(',') === 'cardio_days_per_week,conditioning_preference,due_date,enjoyed_activities,enjoyed_training,equipment_access,fitness_goal,health_conditions,injuries,known_bench_kg,known_deadlift_kg,known_squat_kg,recovery_capacity,running_base_minutes,running_goal,session_duration_preference,start_preference,training_days,training_experience,training_style',
     PLAN_INVALIDATING_FIELDS)
   // HIS RULING, 8 Nov 2026, "Offer a rebuild": each of the three offers one, in words about what it shapes, and only
   // when it actually changed.

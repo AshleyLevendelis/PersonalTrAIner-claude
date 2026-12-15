@@ -16,6 +16,8 @@ import { generateMesocycle, setRandomSource, resetRandomSource, getConstrainedPo
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { estimateDaySeconds, getSessionMaximumSeconds } from '../src/lib/session-duration'
 import { liftingDaysFor, classDayOf } from '../src/lib/running'
+import { JUMP_INJURY_CODES } from '../src/lib/jump-gates'
+import { INJURED_JOINTS } from '../src/lib/exercise-db'
 import type { UserProfile, WorkoutDay, TrainingFormat } from '../src/lib/types'
 
 let ran = 0, failures = 0
@@ -65,16 +67,18 @@ check('2d. from 65 at any level, and a beginner from 60; a 60-year-old intermedi
 check('2e. pregnant, at any stage', held({ health_conditions: ['pregnancy'] }) === 'pregnant')
 check('2f. any other health condition', held({ health_conditions: ['high_blood_pressure'] }) === 'health')
 check('2g. a knee, an ankle, a hip or a lower back on the injuries list; an injury the app cannot place ("Other")',
-  ['knee', 'ankle', 'hip', 'lower_back'].every(j => held({ injuries: [j] }) === 'joint') && held({ injuries: ['Other: tight calf'] }) === 'joint', ['knee', 'ankle', 'hip', 'lower_back', 'Other: tight calf'].map(j => held({ injuries: [j] })))
-check('2h. a shoulder or wrist alone does not', held({ injuries: ['shoulder'] }) === null && held({ injuries: ['wrist'] }) === null)
-check('2i. not known: injuries not read, level not known, age not known', held({ injuries: null as never }) === 'not_known' && held({ training_experience: '' as never }) === 'not_known' && held({ age: null as never }) === 'not_known')
+  ['knees', 'ankles', 'hips', 'lower_back'].every(j => held({ injuries: [j] }) === 'joint') && held({ injuries: ['Other: tight calf'] }) === 'joint', ['knees', 'ankles', 'hips', 'lower_back', 'Other: tight calf'].map(j => held({ injuries: [j] })))
+check('2g2. the barred injury codes are exactly those whose joints take a landing (the catalogue\'s own map)',
+  Object.keys(INJURED_JOINTS).filter(c => INJURED_JOINTS[c].some(j => ['knee', 'ankle', 'hip', 'lower_back_axial'].includes(j))).sort().join() === [...JUMP_INJURY_CODES].sort().join(), JUMP_INJURY_CODES)
+check('2h. a shoulder or wrist alone does not', held({ injuries: ['shoulders'] }) === null && held({ injuries: ['wrists'] }) === null)
+check('2i. not known: injuries not read, level not known, age not known', held({ injuries: null as never }) === 'not_known' && held({ training_experience: null as never }) === 'not_known' && held({ age: null as never }) === 'not_known')
 check('2j. a body-mass index of 35 or more; 34 is allowed (on the box only, 3f)', held({ weight_kg: 114 }) === 'body_mass' && held({ weight_kg: 110 }) === null)
 check('2k. a 20-30 minute session', held({ session_duration_preference: '20-30' }) === 'short_session')
 
 console.log('\n[3] The formats')
 const P = person()
 check('3a. HIIT by level: a beginner, an unknown level and a health condition get EMOM only; Tabata only intermediate and up',
-  [0, 1, 2].every(b => hiitKindFor(person({ training_experience: 'beginner' }), b) === 'emom' && hiitKindFor(person({ health_conditions: ['diabetes'] }), b) === 'emom' && hiitKindFor(person({ training_experience: '' as never }), b) === 'emom')
+  [0, 1, 2].every(b => hiitKindFor(person({ training_experience: 'beginner' }), b) === 'emom' && hiitKindFor(person({ health_conditions: ['diabetes'] }), b) === 'emom' && hiitKindFor(person({ training_experience: null as never }), b) === 'emom')
   && [0, 1, 2, 3].every(b => hiitKindFor(person({ training_experience: 'novice' }), b) !== 'tabata') && [0, 1, 2].map(b => hiitKindFor(P, b)).join() === 'emom,amrap,tabata')
 const f = (type: 'hiit' | 'circuits' | 'classes', c: ReturnType<typeof ctx>, minutes: number | null = null, p = P) => buildFormat(type, p, fullPool, c, minutes)!
 check('3b. EMOM grows inside a block: 10, 12, 14 minutes; the deload is 8', [1, 2, 3].map(w => f('hiit', ctx({ weekInBlock: w })).minutes).join() === '10,12,14' && f('hiit', ctx({ isDeload: true })).minutes === 8)

@@ -17,10 +17,8 @@
 import type { PlannedActivity, RecommendedCardio, SessionDuration, TrainingFormat, UserProfile, WorkoutDay } from './types'
 import { WORKOUT_TYPE_WORDS as W } from './coach-voice'
 import { hasHealthCondition } from './health-conditions'
-import { injuriesKnown } from './injuries-known'
-import { partitionInjuries } from './onboarding-slots'
 import { knownTrainingLevel } from './training-level'
-import { getExerciseEntry, INJURED_JOINTS } from './exercise-db'
+import { getExerciseEntry } from './exercise-db'
 import { estimateDaySeconds, getSessionMaximumSeconds } from './session-duration'
 import { isHeavyLegDay, withinHardDayBudget, dayIndex } from './hard-days'
 import { formatHow, formatActivity, formatRounds } from './training-format'
@@ -38,40 +36,13 @@ type Prof = Pick<UserProfile, 'training_experience' | 'injuries' | 'health_condi
 const level = (p: Prof) => knownTrainingLevel(p.training_experience)
 
 /** A beginner, an unknown level, or a health condition (pregnancy is one): EMOM and circuits only, RPE 7. */
-export function cautiousFormats(p: Prof): boolean {
+function cautiousFormats(p: Prof): boolean {
   const l = level(p)
   return !l || l === 'beginner' || hasHealthCondition(p)
 }
 
-const JUMP_JOINTS = new Set(['knee', 'ankle', 'hip', 'lower_back', 'lower_back_axial'])
-
-function bmiOf(p: Prof): number | null {
-  const h = Number(p.height_cm), w = Number(p.weight_kg)
-  return h > 0 && w > 0 ? w / Math.pow(h / 100, 2) : null
-}
-
-export type JumpHeld = 'first_block' | 'testing_week' | 'age' | 'pregnant' | 'joint' | 'health' | 'not_known' | 'body_mass' | 'short_session'
-
-/**
- * WHY JUMP TRAINING IS HELD BACK, or null when it may go in (CSCS, mine; the hard list in the plan). Every gate fails
- * safe: a level, an age or an injuries list the app could not read holds it back.
- */
-export function jumpsHeldBack(p: Prof, ctx: { blockIndex: number; isCalibrationWeek?: boolean }): JumpHeld | null {
-  if (!injuriesKnown(p) || !level(p)) return 'not_known'
-  if (hasHealthCondition(p)) return (p.health_conditions ?? []).includes('pregnancy') ? 'pregnant' : 'health'
-  const age = typeof p.age === 'number' && Number.isFinite(p.age) && p.age > 0 ? p.age : null
-  if (age == null) return 'not_known'
-  if (age >= 65 || (age >= 60 && level(p) === 'beginner')) return 'age'
-  const { codes, unrecognised } = partitionInjuries([...(p.injuries ?? [])])
-  if (unrecognised.length > 0) return 'joint'
-  if (codes.some(c => (INJURED_JOINTS[c] ?? []).some(j => JUMP_JOINTS.has(j)))) return 'joint'
-  const bmi = bmiOf(p)
-  if (bmi != null && bmi >= 35) return 'body_mass'
-  if (p.session_duration_preference === '20-30') return 'short_session'
-  if (ctx.isCalibrationWeek) return 'testing_week'
-  if (level(p) === 'beginner' && ctx.blockIndex === 0) return 'first_block'
-  return null
-}
+export { jumpsHeldBack, personJumpsHeldLine, enjoyedTrainingContextLine, type JumpHeld } from './jump-gates'
+import { jumpsHeldBack, bmiOf } from './jump-gates'
 
 // ---------------------------------------------------------------------------
 // The stations: ladders, easiest first, read against his own pool
@@ -306,7 +277,7 @@ export function withWorkoutTypes(days: WorkoutDay[], profile: Prof & Pick<UserPr
 // Jump training
 // ---------------------------------------------------------------------------
 
-export const JUMP_SET_REPS = 5
+const JUMP_SET_REPS = 5
 const JUMP_REST = '45s'
 
 /** Contacts a session by level and week (NSCA's counts, scaled down for a block that precedes heavy lifting). */
@@ -330,7 +301,7 @@ export function jumpMoveFor(p: Prof, pool: ReadonlySet<string>, blockIndex: numb
 }
 
 /** At most two jump days a week (one on low recovery). */
-export const JUMP_DAYS_A_WEEK = 2
+const JUMP_DAYS_A_WEEK = 2
 
 /** Heavy-leg days in calendar order: the candidates for a jump block (never two days running; see withJumpBlocks). */
 function jumpCandidates(days: WorkoutDay[]): WorkoutDay[] {
@@ -386,27 +357,4 @@ function withJumpBlocks(days: WorkoutDay[], p: Prof, ctx: WorkoutTypesCtx): Work
     if (withBlock !== d) done.set(d, withBlock)
   }
   return days.map(d => done.get(d) ?? d)
-}
-
-/** Why jump training is held back for this PERSON, whatever the week (Profile's line): not the first block or the
- *  testing week, which pass on their own. */
-export function personJumpsHeldLine(p: Prof): string | null {
-  if (!enjoyedTrainingOf(p).includes('jumps')) return null
-  const held = jumpsHeldBack(p, { blockIndex: 99 })
-  return held ? W.jumpsHeld[held] : null
-}
-
-/** The coach's line for the turn: his picks and, where it applies, why jump training is held back. Empty when none. */
-export function enjoyedTrainingContextLine(p: Prof): string {
-  const picks = enjoyedTrainingOf(p)
-  if (picks.length === 0) return ''
-  const held = personJumpsHeldLine(p)
-  return `Training they enjoy (built into their plan; change with propose_enjoyed_training): ${picks.join(', ')}.${held ? ` Jump training is held back: ${held}` : ''}`
-}
-
-/** Why the plan holds no jump block for a person who picked jumps (the coach's facts), or null. */
-export function jumpsHeldLine(p: Prof, ctx: { blockIndex: number; isCalibrationWeek?: boolean }): string | null {
-  if (!enjoyedTrainingOf(p).includes('jumps')) return null
-  const held = jumpsHeldBack(p, ctx)
-  return held ? W.jumpsHeld[held] : null
 }

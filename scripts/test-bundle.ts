@@ -286,9 +286,9 @@ console.log('\n1. The libraries are cached separately from the app')
   // RAISED 15 Dec 2026 by smarter blocks (App's lazy controller and the Exercise card's slot; the reading itself loads on
   // first ask, its own 19 kB chunk): main at 583 (1 left), MEASURED 584, so 585.
   // RAISED 15 Dec 2026 by the readiness check-in (App's lazy controller and record, the card's slot, the words): main at
-  // 584 (1 left), MEASURED 586, so 587.
-  headroom('a deploy re-downloads', appGzip, 587, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 587`, appGzip < 587, appGzip)
+  // 584 (1 left), MEASURED 586, so 587. RAISED 15 Dec 2026 by workout types (phase 3: the formats, the class day and the jump blocks live in the plan engine): main 586, MEASURED 591, so 592.
+  headroom('a deploy re-downloads', appGzip, 592, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 592`, appGzip < 592, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -440,9 +440,10 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MEASURED 739 (over by bytes), so 740.
   // RAISED 15 Dec 2026 by smarter blocks: main at 739 (1 left), MEASURED 740, so 741.
   // RAISED 15 Dec 2026 by the readiness check-in: main at 740 (1 left), MEASURED 742, so 743.
-  headroom('first paint fetches', firstLoadGzip, 743, 'kB gzipped')
+  // RAISED 15 Dec 2026 by workout types (phase 3: the formats, the class day and the jump blocks live in the plan engine): main 742, MEASURED 747, so 748.
+  headroom('first paint fetches', firstLoadGzip, 748, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 743, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 748, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -667,7 +668,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 15 Dec 2026 by the readiness check-in: main at 1955 (1 left), MEASURED 1960, so 1961.
   // RAISED 15 Dec 2026 by the lead's review fixes of the readiness check-in (one gate, moves, rehab, Undo print): MEASURED
   // 1961 (0 left), so 1962.
-  const APP_CHUNK_BUDGET_KB = 1962
+  // RAISED 15 Dec 2026 by workout types (phase 3: the formats, the class day and the jump blocks live in the plan engine): main 1961, MEASURED 1977, so 1978.
+  const APP_CHUNK_BUDGET_KB = 1978
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1148,7 +1150,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 15 Dec 2026 by the readiness check-in (the controller, card and look-ahead, all lazy): main at 4263 (at the
   // line), MEASURED 4287, so 4288.
   // RAISED 15 Dec 2026 by the same review fixes: MEASURED 4289 (over by 1), so 4290.
-  const TOTAL_BUDGET_KB = 4290
+  // RAISED 15 Dec 2026 by workout types (phase 3: the formats, the class day and the jump blocks live in the plan engine): main 4289, MEASURED 4309, so 4310.
+  const TOTAL_BUDGET_KB = 4310
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

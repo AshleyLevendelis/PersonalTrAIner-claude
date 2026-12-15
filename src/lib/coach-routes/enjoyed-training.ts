@@ -19,11 +19,11 @@ const SAID: Record<WorkoutType, RegExp> = {
 }
 
 /** The types his own words name. */
-export function typesInHisWords(said: string): WorkoutType[] {
+function typesInHisWords(said: string): WorkoutType[] {
   return WORKOUT_TYPES.filter(t => SAID[t].test(said))
 }
 
-export const ENJOYED_TRAINING_REFUSALS = {
+const ENJOYED_TRAINING_REFUSALS = {
   which: 'Which would you like in your plan: circuits, HIIT, classes or jump training?',
   same: 'Your plan already has that.',
 }
