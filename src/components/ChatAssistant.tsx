@@ -221,6 +221,7 @@ import { decideChatMove } from '@/lib/move-logged-sets-chat'
 import { normalizeExternalUrl } from '@/lib/chat-links'
 import { buildFirstRunIntro, isFirstChat, planShapeFromMesocycle, type FirstRunSessionBrief } from '@/lib/first-run-intro'
 import { buildSessionReview, resolveTodaysWorkout, trainedPlan, splitDayLogs, SESSION_FACTS_UNREAD, type CardioRow, type OwnDone } from '@/lib/session-review'
+import { DAYS_AROUND_UNREAD } from '@/lib/readiness-record'
 import { isPRCacheLoaded, getPRBaseline, computeSessionPRs } from '@/lib/pr-engine'
 import { readSessionSummary } from '@/lib/session-summary-store'
 import { readCardioLogsForDate } from '@/lib/cardio-log-store'
@@ -3325,7 +3326,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         const own = planDaysForDate(date, activeSession.date, liveWeekDays, mesocycle, planCreatedAt ?? profile.created_at)
         const week = mesocycle.find(w => w.week_number === own.week)
         return { date, weekday: dayNameOf(date), day: sessionForDate({ date, plan: own.days, moves: movesAround }).day, deload: !!week?.is_deload }
-      }), profile.concurrent_activities)).catch(() => '')),
+      }), profile.concurrent_activities)).catch(() => DAYS_AROUND_UNREAD)),
       tightness_today: or(buildCoachTightness(tight, tightnessWarmup(tight, profile.injuries ?? [], warmupNames, isPregnant(profile)))),
       // TODAY'S SESSION AS DONE (his live report 4 Dec 2026, "Rate todays completed workout"): planned against done, swaps,
       // extras, time, his 1-10, the phase, the session still to do and what comes next, from the screens' readers.
@@ -11063,6 +11064,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const handleRejectProposal = async (msgIndex: number) => {
     const msg = messages[msgIndex]
     if (!msg.pendingAction) return
+    // "NOT NOW" ON THE READINESS CARD IS HIS ANSWER FOR TODAY (the lead's review, item 7): kept like the screen's "Train as
+    // planned", so a later turn never rebuilds the card from this morning's taps.
+    if (msg.pendingAction.kind === 'propose_readiness_lighter') readiness?.decline()
     await declinePendingAction(msg.pendingAction.id)
     setMessages(prev => prev.map((m, i) =>
       i === msgIndex && m.pendingAction ? { ...m, pendingAction: { ...m.pendingAction, status: 'declined' } } : m

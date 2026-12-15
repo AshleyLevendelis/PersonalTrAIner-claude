@@ -21,7 +21,7 @@ import {
   type BlockEndReading, type FatigueSign, type LiftSessionPoint, type Quiet, type SmartBlockDay, type SmartOfferKind,
 } from './smart-blocks'
 import { SMART_BLOCK_FALLBACK, SMART_BLOCK_UNDO_MS } from './smart-blocks-lazy'
-import { SMART_NOTES, dropExtras, easierWeek, repeatBlock, repeatWeek, type DayGuard } from './smart-blocks-apply'
+import { SMART_NOTES, dayAlreadyLightened, dropExtras, easierWeek, repeatBlock, repeatWeek, type DayGuard } from './smart-blocks-apply'
 import { holdHardStops } from './smart-blocks-stops'
 
 
@@ -242,6 +242,10 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
       const date = planDayDate(live.planCreatedAt, weekNumber, dayName)
       return !date || date >= live.today
     }
+    // A CUT NEVER STACKS ON A CUT (the lead's review of phase 2, item 3): a day the readiness check-in or "make it easier"
+    // already lightened takes no further cut from the easier week or drop-the-extras (dayAlreadyLightened, both phases).
+    const cuttable: DayGuard = (weekNumber, dayName) =>
+      changeable(weekNumber, dayName) && !dayAlreadyLightened(live.mesocycle.find(w => w.week_number === weekNumber)?.days.find(d => d.day === dayName))
     const liveWeek = live.liveWeek
     const prev = live.mesocycle.find(w => w.week_number === liveWeek - 1)
     const blockStart = atBlockStart(live.mesocycle, liveWeek)
@@ -343,7 +347,7 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
     if (offer === 'easier_week') {
       const falling = Object.entries(recent).filter(([, pts]) => repsFallingTwiceRunning(pts)).map(([n]) => n)
       const build = async (ctx: PlanEditContext) => {
-        const r = easierWeek(live.mesocycle, liveWeek, (wn, dn) => changeable(wn, dn) && !ctx.isProtected(wn, dn))
+        const r = easierWeek(live.mesocycle, liveWeek, (wn, dn) => cuttable(wn, dn) && !ctx.isProtected(wn, dn))
         return r ? { weeks: r.weeks, changed: r.days.map(dayName => ({ weekNumber: liveWeek, dayName })) } : null
       }
       if (!(await build(context))) return { trial: { kind: 'none', text: W.nothing } }
@@ -351,7 +355,7 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
     }
     if (offer === 'drop_extras') {
       const build = async (ctx: PlanEditContext) => {
-        const r = dropExtras(live.mesocycle, liveWeek, (wn, dn) => changeable(wn, dn) && !ctx.isProtected(wn, dn), live.isRehab, (wn, dn) => trained(wn, dn) || (planDayDate(live.planCreatedAt, wn, dn) ?? live.today) >= live.today)
+        const r = dropExtras(live.mesocycle, liveWeek, (wn, dn) => cuttable(wn, dn) && !ctx.isProtected(wn, dn), live.isRehab, (wn, dn) => trained(wn, dn) || (planDayDate(live.planCreatedAt, wn, dn) ?? live.today) >= live.today)
         if (!r) return null
         // THE SETTLE TAIL on every changed day (MEDIUM 4): a superset half repaired, the warm-up rebuilt from what is left.
         const changed = r.days.map(dayName => ({ weekNumber: liveWeek, dayName }))

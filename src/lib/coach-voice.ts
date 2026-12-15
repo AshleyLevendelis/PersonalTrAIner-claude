@@ -1977,4 +1977,10 @@ export const READINESS_WORDS = {
   undoTooLate: 'Undo only lasts 10 minutes, so nothing was changed.',
   noUndo: "There's nothing to undo.",
   trainedSince: "You've logged sets in today's session since, so it stays lighter.",
+  /** Phase 1's card (smarter blocks) has an offer up: one change at a time. */
+  otherOffer: "There's already a change to your plan waiting on Exercise. Answer that one first.",
+  /** The long-break restart card is up (layoff.ts): it outranks a lighter day. */
+  restartOffered: "You've been away a while, so Exercise is offering a fresh start from week 1. Answer that one first.",
+  /** The first session back after a break is eased already (layoff.ts). */
+  backFromBreak: "Your first session back after a break is eased already, so there's nothing more to take off today.",
 } as const

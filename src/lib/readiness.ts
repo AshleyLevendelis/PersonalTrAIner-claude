@@ -10,7 +10,7 @@
 // is a measurement.
 // ---------------------------------------------------------------------------
 
-import type { MesocycleWeek, UserProfile, WorkoutDay } from './types'
+import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import { repsFallingTwiceRunning, tallySessions, type LiftSessionPoint, type SmartBlockDay } from './smart-blocks'
 import { easedIntensity, easedSets } from './smart-blocks-apply'
 import { settleWeek } from './settle-week'
@@ -129,10 +129,17 @@ export function readinessSets(ex: { sets: number; tier?: string }): number {
   return easedSets({ sets: ex.sets, tier: ex.tier as never })
 }
 
-export function readinessLighterDay(day: WorkoutDay): WorkoutDay {
+/**
+ * A REHAB DRILL IS LEFT AS IT IS (the lead's review, item 4; phase 1's drop-the-extras protects it the same way, with the
+ * same check, smart-blocks-live.ts rehabCheckFor): it is there for a flagged joint, and a tired day is no reason to do less
+ * of what keeps the joint working. Its sets and effort are untouched.
+ */
+export type RehabCheck = (ex: Exercise) => boolean
+
+export function readinessLighterDay(day: WorkoutDay, isRehab: RehabCheck = () => false): WorkoutDay {
   return {
     ...day,
-    exercises: day.exercises.map(ex => (ex.tier === 'tier_0_primer' ? ex : { ...ex, sets: readinessSets(ex), intensity: easedIntensity(ex.intensity) })),
+    exercises: day.exercises.map(ex => (ex.tier === 'tier_0_primer' || isRehab(ex) ? ex : { ...ex, sets: readinessSets(ex), intensity: easedIntensity(ex.intensity) })),
   }
 }
 
@@ -145,12 +152,12 @@ export type ReadinessPlan =
  * `lightened_from` mark "make it easier" writes (lighter-today.ts), so the card's own "Put the full session back" and
  * undoLighterToday both work on it. Today only: the week-balance pass is not run, as for "make it easier".
  */
-export function planReadinessLighter(input: { mesocycle: MesocycleWeek[]; profile: UserProfile; weekNumber: number; dayName: string }): ReadinessPlan {
+export function planReadinessLighter(input: { mesocycle: MesocycleWeek[]; profile: UserProfile; weekNumber: number; dayName: string; isRehab?: RehabCheck }): ReadinessPlan {
   const { mesocycle, profile, weekNumber, dayName } = input
   const week = mesocycle.find(w => w.week_number === weekNumber)
   const day = week?.days.find(d => d.day === dayName)
   if (!week || !day || day.exercises.length === 0) return { ok: false, refusal: READINESS_WORDS.noSession }
-  const lighter = readinessLighterDay(day)
+  const lighter = readinessLighterDay(day, input.isRehab)
   const changed = lighter.exercises.some((ex, i) => ex.sets !== day.exercises[i].sets || ex.intensity !== day.exercises[i].intensity)
   if (!changed) return { ok: false, refusal: READINESS_WORDS.nothingToLighten }
   const settled = settleWeek({ ...week, days: week.days.map(d => (d.day === dayName ? { ...lighter, lightened_today: true } : d)) }, dayName, profile, { weekBalance: false })

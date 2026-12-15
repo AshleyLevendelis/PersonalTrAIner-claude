@@ -6,17 +6,17 @@
 // changes until he taps. Today only. The answers are kept on this phone for today and told to the coach.
 // ---------------------------------------------------------------------------
 
-import type { MesocycleWeek, UserProfile, WorkoutDay } from './types'
+import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import type { PlanEditContext } from './plan-adaptations'
 import type { SmartBlockFacts } from './smart-blocks-controller'
-import { planDayDate } from './plan-guard'
+import { planRowsOnDate } from './plan-guard'
 import { addDays, daysBetween } from './session-move'
 import { layoffStatus } from './layoff'
 import { restartStillOffered } from './plan-restart'
 import { getLocalDateString } from './dev-clock'
-import { SMART_NOTES } from './smart-blocks-apply'
+import { dayAlreadyLightened, weekAlreadyEased } from './smart-blocks-apply'
 import { quietReason, type Quiet } from './smart-blocks'
-import { dayFingerprint, undoLighterToday } from './lighter-today'
+import { CHANGED_SINCE, undoLighterToday } from './lighter-today'
 import { READINESS_WORDS } from './coach-voice'
 import {
   planReadinessLighter, readinessCoachLine, readinessFromWords, readinessSigns, readinessVerdict, SIGNS_TO_ASK,
@@ -28,6 +28,7 @@ const READINESS_UNDO_MS = 10 * 60 * 1000
 export interface ReadinessMemory {
   /** Today's check-in on this phone (null: none yet). */
   record: ReadinessRecord | null
+  /** `left` is fullDayPrint of the day as Apply left it: Undo refuses once it reads differently. */
   landing: { previous: MesocycleWeek[]; weekNumber: number; dayName: string; left: string; at: number } | null
 }
 
@@ -42,7 +43,10 @@ export interface ReadinessLive {
   loadFacts: (req: { from: string; to: string; mainLifts: string[] }) => Promise<SmartBlockFacts>
   /** Phase 1's card has an offer up: never two offers at once. A failed read answers true (nothing is asked). */
   otherOffer: () => Promise<boolean>
-  loadContext: () => Promise<PlanEditContext & { readFailed?: boolean }>
+  /** `closedDates`: days marked missed, rested or swapped (plan-edit-context.ts); today in it has nothing to lighten. */
+  loadContext: () => Promise<PlanEditContext & { readFailed?: boolean; closedDates?: ReadonlySet<string> }>
+  /** A rehab drill for a flagged joint (smart-blocks-live.ts rehabCheckFor): kept as it is on a lighter day. */
+  isRehab?: (ex: Exercise) => boolean
   save: (weeks: MesocycleWeek[]) => Promise<void>
   show: (weeks: MesocycleWeek[]) => void
   memory: ReadinessMemory
@@ -73,6 +77,7 @@ export interface ReadinessController {
   /** His message in the chat, read by the app: the same decision. */
   fromChat(message: string): Promise<ReadinessTrial>
   confirm(key: string): Promise<ReadinessOutcomeResult>
+  /** "Train as planned" on the screen, or "Not now" on the chat's card: kept for today, honoured on both surfaces. */
   decline(): void
   skip(): void
   /** "Something hurts": recorded, nothing offered; the screen opens the one pain triage. */
@@ -85,49 +90,97 @@ export interface ReadinessController {
 
 const ACTIVE_OUTCOMES: readonly ReadinessOutcome[] = ['offered']
 
+/**
+ * THE WHOLE DAY AS IT STANDS, fuller than lighter-today's dayFingerprint (names and sets): a second "make it easier", a
+ * weight, reps, rest or effort edit after Apply all change it, so Undo never reverts what he did since (item 6).
+ */
+export function fullDayPrint(day: WorkoutDay | null | undefined): string {
+  if (!day) return ''
+  return JSON.stringify(day.exercises.map(e => [e.name, e.sets ?? 0, e.reps ?? '', e.suggested_load_kg ?? null, e.intensity ?? '', e.rest ?? '', e.tier ?? '']))
+}
+
+interface Target { weekNumber: number; dayName: string; day: WorkoutDay }
+type Gate =
+  | { ok: true; t: Target; facts: SmartBlockFacts }
+  | { ok: false; reason: string; kind: 'quiet' | 'none' | 'error'; text: string }
+
 export function makeReadinessController(live: ReadinessLive): ReadinessController {
   const now = live.now ?? (() => Date.now())
   const week = live.mesocycle.find(w => w.week_number === live.liveWeek)
   const quiet: Quiet = { ...live.quiet, testingWeek: !!week?.isCalibrationWeek, restartOffered: false }
   const W = READINESS_WORDS
 
-  /** TODAY'S SESSION, by its plan date: a day of this week whose date is today and that holds work. */
-  const target = (weeks: MesocycleWeek[] = live.mesocycle): { weekNumber: number; dayName: string; day: WorkoutDay } | null => {
-    const w = weeks.find(x => x.week_number === live.liveWeek)
-    const day = w?.days.find(d => planDayDate(live.planCreatedAt, live.liveWeek, d.day) === live.today && d.exercises.length > 0)
-    return w && day ? { weekNumber: w.week_number, dayName: day.day, day } : null
+  /**
+   * TODAY'S SESSION AS THE EXERCISE TAB RESOLVES IT (the lead's review, item 2): plan-guard's planRowsOnDate, which reads
+   * the plan's week by date and the session moves through session-move's sessionForDate. A session moved ONTO today is
+   * that session (its own plan row); a session moved AWAY from today leaves nothing. This plan week first.
+   */
+  const resolveToday = (ctx: PlanEditContext): Target | null => {
+    const rows = planRowsOnDate(live.mesocycle, ctx.calendar, live.today)
+    const row = rows.find(r => r.weekNumber === live.liveWeek) ?? rows[0]
+    const day = row ? live.mesocycle.find(w => w.week_number === row.weekNumber)?.days.find(d => d.day === row.dayName) : undefined
+    return row && day && day.exercises.length > 0 ? { weekNumber: row.weekNumber, dayName: row.dayName, day } : null
   }
 
   const keep = (r: ReadinessRecord) => { live.memory.record = r; live.remember?.(r) }
   const todays = () => (live.memory.record?.date === live.today ? live.memory.record : null)
+  const declinedToday = () => todays()?.outcome === 'declined'
   const setOutcome = (outcome: ReadinessOutcome, answers?: Partial<ReadinessAnswers>, from: 'screen' | 'chat' = todays()?.from ?? 'screen') =>
     keep({ date: live.today, answers: answers ?? todays()?.answers ?? {}, outcome, from })
 
-  /** The day as it stands: nothing about it may be lighter already, started or eased by phase 1. */
-  const dayBlocked = async (): Promise<string | null> => {
-    const t = target()
-    if (!t) return W.noSession
-    if (week?.is_deload) return 'deload'
-    if (t.day.lightened_today || t.day.lightened_from) return 'already lighter'
-    if ((week?.coach_note ?? '').includes(SMART_NOTES.easierWeek)) return 'already lighter'
+  const no = (reason: string, kind: 'quiet' | 'none' | 'error', text: string): Gate => ({ ok: false, reason, kind, text })
+
+  /**
+   * THE QUIET CONDITIONS, IN ONE PLACE (the lead's review, item 1): due() on the screen, fromChat() for the coach's card
+   * and confirm() at the tap all ask this, so the chat can never offer what the screen would not, and an Apply never
+   * lands on a day that has changed underneath it. Nothing is offered when: quiet (paused, pregnant, red flag, testing
+   * week); the plan can't be read; today has no session (a rest day, or its session was moved away); today is marked
+   * missed, rested or swapped; it is a deload; the day or week is already lighter (either phase, dayAlreadyLightened /
+   * weekAlreadyEased); today is started; phase 1 has an offer up; the long-break restart is offered; or it is the first
+   * session back from a break (already eased, layoff.ts).
+   */
+  const gate = async (): Promise<Gate> => {
+    if (quietReason(quiet)) return no('quiet', 'quiet', W.quiet)
+    if (!week) return no('no week', 'none', W.noSession)
     const ctx = await live.loadContext()
-    if (ctx.readFailed) return W.couldNotCheck
-    if (ctx.isProtected(t.weekNumber, t.dayName)) return W.started
-    return null
+    if (ctx.readFailed) return no('read failed', 'error', W.couldNotCheck)
+    if (ctx.closedDates?.has(live.today)) return no('marked missed or rest', 'none', W.noSession)
+    const t = resolveToday(ctx)
+    if (!t) return no(W.noSession, 'none', W.noSession)
+    const tWeek = live.mesocycle.find(w => w.week_number === t.weekNumber)
+    if (tWeek?.isCalibrationWeek) return no('testing week', 'quiet', W.quiet)
+    if (tWeek?.is_deload) return no('deload', 'none', W.nothingToLighten)
+    if (dayAlreadyLightened(t.day) || weekAlreadyEased(tWeek)) return no('already lighter', 'none', W.nothingToLighten)
+    if (ctx.isProtected(t.weekNumber, t.dayName)) return no(W.started, 'none', W.started)
+    if (await live.otherOffer()) return no('another offer', 'none', W.otherOffer)
+    const prev = live.mesocycle.find(x => x.week_number === t.weekNumber - 1)
+    const lifts = [...new Set([...t.day.exercises, ...(tWeek?.days.flatMap(d => d.exercises) ?? []), ...(prev?.days.flatMap(d => d.exercises) ?? [])].filter(e => e.tier === 'tier_1_primary').map(e => e.name))]
+    const facts = await live.loadFacts({ from: addDays(live.today, -28), to: live.today, mainLifts: lifts })
+    if (facts.readFailed) return no('read failed', 'error', W.couldNotCheck)
+    // THE LONG-BREAK RESTART OUTRANKS EVERYTHING, and the first session back from a break is already eased (layoff.ts).
+    if (facts.lastSessionBefore) {
+      if (restartStillOffered(layoffStatus(facts.lastSessionBefore, live.today).band, facts.lastSessionBefore, live.planCreatedAt ? getLocalDateString(new Date(live.planCreatedAt)) : null)) return no('restart offered', 'none', W.restartOffered)
+      if (daysBetween(facts.lastSessionBefore, live.today) >= 10) return no('back from a break', 'none', W.backFromBreak)
+    }
+    return { ok: true, t, facts }
   }
 
-  const trialFor = (answers: Partial<ReadinessAnswers>, from: 'screen' | 'chat'): ReadinessTrial => {
+  const planFor = (t: Target) => planReadinessLighter({ mesocycle: live.mesocycle, profile: live.profile, weekNumber: t.weekNumber, dayName: t.dayName, isRehab: live.isRehab })
+  const keyFor = (t: Target, fingerprint: string) => `readiness:${live.today}:${t.weekNumber}:${t.dayName}:${fingerprint}`
+
+  const trialFor = (t: Target, answers: Partial<ReadinessAnswers>, from: 'screen' | 'chat'): ReadinessTrial => {
     const verdict = readinessVerdict(answers)
+    // HIS DECLINE STANDS until a new card is built from what he says now: "train as planned" again never wipes it, or the
+    // morning's card could still be applied (found by the gate's own decline case).
+    const planned: ReadinessOutcome = declinedToday() ? 'declined' : 'as_planned'
     if (verdict.kind === 'as_planned') {
-      setOutcome('as_planned', answers, from)
+      setOutcome(planned, answers, from)
       return { kind: 'as_planned', text: verdict.score === 0 ? W.plannedFresh : W.planned }
     }
-    const t = target()
-    if (!t) return { kind: 'none', text: W.noSession }
-    const plan = planReadinessLighter({ mesocycle: live.mesocycle, profile: live.profile, weekNumber: t.weekNumber, dayName: t.dayName })
-    if (!plan.ok) { setOutcome('as_planned', answers, from); return { kind: 'as_planned', text: plan.refusal } }
+    const plan = planFor(t)
+    if (!plan.ok) { setOutcome(planned, answers, from); return { kind: 'as_planned', text: plan.refusal } }
     setOutcome('offered', answers, from)
-    return { kind: 'offer', key: `readiness:${live.today}:${t.weekNumber}:${t.dayName}:${plan.fingerprint}`, saw: from === 'chat' ? W.offerSawChat : W.offerSaw, change: W.offerChange, lines: plan.lines, yes: W.yes, no: W.no, verb: W.offerVerb }
+    return { kind: 'offer', key: keyFor(t, plan.fingerprint), saw: from === 'chat' ? W.offerSawChat : W.offerSaw, change: W.offerChange, lines: plan.lines, yes: W.yes, no: W.no, verb: W.offerVerb }
   }
 
   const undoable = () => !!live.memory.landing && now() - live.memory.landing.at <= READINESS_UNDO_MS
@@ -137,21 +190,9 @@ export function makeReadinessController(live: ReadinessLive): ReadinessControlle
       try {
         if (quietReason(quiet)) return { ask: false, reason: 'quiet' }
         if (todays()) return { ask: false, reason: 'answered today' }
-        if (!week || week.isCalibrationWeek) return { ask: false, reason: 'testing week' }
-        const blocked = await dayBlocked()
-        if (blocked) return { ask: false, reason: blocked }
-        if (await live.otherOffer()) return { ask: false, reason: 'another offer' }
-        const t = target()!
-        const prev = live.mesocycle.find(x => x.week_number === live.liveWeek - 1)
-        const lifts = [...new Set([...t.day.exercises, ...(week.days.flatMap(d => d.exercises)), ...(prev?.days.flatMap(d => d.exercises) ?? [])].filter(e => e.tier === 'tier_1_primary').map(e => e.name))]
-        const facts = await live.loadFacts({ from: addDays(live.today, -28), to: live.today, mainLifts: lifts })
-        if (facts.readFailed) return { ask: false, reason: 'read failed' }
-        // THE LONG-BREAK RESTART OUTRANKS EVERYTHING, and the first session back from a break is already eased (layoff.ts).
-        if (facts.lastSessionBefore) {
-          if (restartStillOffered(layoffStatus(facts.lastSessionBefore, live.today).band, facts.lastSessionBefore, live.planCreatedAt ? getLocalDateString(new Date(live.planCreatedAt)) : null)) return { ask: false, reason: 'restart offered' }
-          if (daysBetween(facts.lastSessionBefore, live.today) >= 10) return { ask: false, reason: 'back from a break' }
-        }
-        const signs = readinessSigns({ today: live.today, days: facts.days, lifts: facts.lifts, restingHrRaised: facts.restingHrRaised, shortSleepRun: facts.shortSleepRun })
+        const g = await gate()
+        if (!g.ok) return { ask: false, reason: g.reason }
+        const signs = readinessSigns({ today: live.today, days: g.facts.days, lifts: g.facts.lifts, restingHrRaised: g.facts.restingHrRaised, shortSleepRun: g.facts.shortSleepRun })
         if (signs.length < SIGNS_TO_ASK) return { ask: false, reason: 'no signs' }
         return { ask: true, signs, intro: W.intro(signs.map(s => W.why[s])) }
       } catch (err) {
@@ -160,35 +201,43 @@ export function makeReadinessController(live: ReadinessLive): ReadinessControlle
       }
     },
     async answer(answers) {
-      if (quietReason(quiet)) return { kind: 'quiet', text: W.quiet }
-      return trialFor(answers, 'screen')
+      try {
+        const g = await gate()
+        if (!g.ok) return { kind: g.kind, text: g.text }
+        return trialFor(g.t, answers, 'screen')
+      } catch (err) {
+        console.error('Readiness answer failed:', err)
+        return { kind: 'error', text: W.couldNotCheck }
+      }
     },
     async fromChat(message) {
       if (quietReason(quiet)) return { kind: 'quiet', text: W.quiet }
       const read = readinessFromWords(message)
-      if (read.pain) { setOutcome('hurts', { ...todays()?.answers, ...read.answers }, 'chat'); return { kind: 'hurts', text: W.hurtsQuestion } }
-      const blocked = await dayBlocked().catch(() => W.couldNotCheck)
-      if (blocked === W.noSession || blocked === W.started || blocked === W.couldNotCheck) return { kind: blocked === W.couldNotCheck ? 'error' : 'none', text: blocked }
-      if (blocked) return { kind: 'none', text: W.nothingToLighten }
+      // AFTER "TRAIN AS PLANNED" (screen) OR "NOT NOW" (chat) TODAY, this morning's taps are his answer and are never
+      // read again (item 7): only what he says now can build a card.
+      const base = declinedToday() ? {} : todays()?.answers
+      if (read.pain) { setOutcome('hurts', { ...base, ...read.answers }, 'chat'); return { kind: 'hurts', text: W.hurtsQuestion } }
+      let g: Gate
+      try { g = await gate() } catch { g = no('error', 'error', W.couldNotCheck) }
+      if (!g.ok) return { kind: g.kind, text: g.text }
       // HIS WORDS WIN over this morning's taps where they say something; the taps fill the rest.
-      return trialFor({ ...todays()?.answers, ...read.answers }, 'chat')
+      return trialFor(g.t, { ...base, ...read.answers }, 'chat')
     },
     async confirm(key) {
       try {
-        if (quietReason(quiet)) return { ok: false, stale: true, text: W.quiet }
-        const t = target()
-        if (!t) return { ok: false, stale: true, text: W.noSession }
-        const ctx = await live.loadContext()
-        if (ctx.readFailed) return { ok: false, text: W.couldNotCheck }
-        if (ctx.isProtected(t.weekNumber, t.dayName)) return { ok: false, stale: true, text: W.started }
-        const plan = planReadinessLighter({ mesocycle: live.mesocycle, profile: live.profile, weekNumber: t.weekNumber, dayName: t.dayName })
-        if (!plan.ok || `readiness:${live.today}:${t.weekNumber}:${t.dayName}:${plan.fingerprint}` !== key) return { ok: false, stale: true, text: W.stale }
+        // A CARD FROM BEFORE HE CHOSE "TRAIN AS PLANNED" is not applied (item 7).
+        if (declinedToday()) return { ok: false, stale: true, text: W.declined }
+        const g = await gate()
+        if (!g.ok) return { ok: false, stale: g.kind !== 'error', text: g.text }
+        const t = g.t
+        const plan = planFor(t)
+        if (!plan.ok || keyFor(t, plan.fingerprint) !== key) return { ok: false, stale: true, text: W.stale }
         try { await live.save(plan.mesocycle) } catch (err) {
           console.error('Saving the lighter session failed:', err)
           return { ok: false, text: W.failed }
         }
         const after = plan.mesocycle.find(w => w.week_number === t.weekNumber)?.days.find(d => d.day === t.dayName)
-        live.memory.landing = { previous: live.mesocycle, weekNumber: t.weekNumber, dayName: t.dayName, left: after ? dayFingerprint(after) : '', at: now() }
+        live.memory.landing = { previous: live.mesocycle, weekNumber: t.weekNumber, dayName: t.dayName, left: fullDayPrint(after), at: now() }
         setOutcome('applied')
         live.show(plan.mesocycle)
         return { ok: true, text: W.applied }
@@ -205,6 +254,10 @@ export function makeReadinessController(live: ReadinessLive): ReadinessControlle
       const l = live.memory.landing
       if (!l) return { ok: false, text: W.noUndo }
       if (now() - l.at > READINESS_UNDO_MS) return { ok: false, text: W.undoTooLate }
+      // ONLY WHILE THE DAY IS AS APPLY LEFT IT (item 6): a second "make it easier", a weight or reps edit since, and the
+      // day stays as he has it, in lighter-today's own words.
+      const nowDay = live.mesocycle.find(w => w.week_number === l.weekNumber)?.days.find(d => d.day === l.dayName)
+      if (fullDayPrint(nowDay) !== l.left) return { ok: false, text: CHANGED_SINCE }
       try {
         const ctx = await live.loadContext()
         if (ctx.readFailed) return { ok: false, text: W.couldNotCheck }

@@ -72,6 +72,20 @@ export const SMART_NOTES = {
   dropExtras: 'This week keeps your main lifts and drops the extras, so the sessions left are shorter.',
 } as const
 
+/**
+ * ALREADY LIGHTER, READ ONE WAY BY BOTH PHASES (the lead's review of phase 2, item 3): a day carrying the "make it
+ * easier" / readiness mark (lightened_today, lightened_from), or a week phase 1 eased or stripped of its extras, takes no
+ * further cut from either side. Phase 1's easier week and drop-the-extras skip such a day; the readiness check-in offers
+ * nothing on it. Two cuts stacked would take a tired day far below what either rule meant (CSCS: one dip, not two).
+ */
+export function dayAlreadyLightened(day: Pick<WorkoutDay, 'lightened_today' | 'lightened_from'> | null | undefined): boolean {
+  return !!day && (!!day.lightened_today || !!day.lightened_from)
+}
+export function weekAlreadyEased(week: Pick<MesocycleWeek, 'coach_note'> | null | undefined): boolean {
+  const note = week?.coach_note ?? ''
+  return note.includes(SMART_NOTES.easierWeek) || note.includes(SMART_NOTES.dropExtras)
+}
+
 const withNote = (w: MesocycleWeek, note: string): string => (w.coach_note?.includes(note) ? w.coach_note : w.coach_note ? `${note} ${w.coach_note}` : note)
 /** A copied testing week's own note ("find your weights") is not true of a normal week: the block's first ordinary week's note is. */
 const copyNote = (w: MesocycleWeek, priceWeek: MesocycleWeek | undefined, note: string): string => (priceWeek ? withNote(priceWeek, note) : withNote(w, note))

@@ -29,6 +29,9 @@ export function dayFingerprint(day: WorkoutDay): string {
   return day.exercises.map(e => `${e.name}:${e.sets ?? 0}`).join('|')
 }
 
+/** Undo's refusal when the day was changed after the lighter session landed (lighter-today and the readiness check-in). */
+export const CHANGED_SINCE = "You've changed today's session since, so I've left it as it is."
+
 export type LighterPlan =
   | { ok: true; mesocycle: MesocycleWeek[]; lines: string[]; advice: string[] }
   | { ok: false; refusal: string }
@@ -116,7 +119,7 @@ export function undoLighterToday(
   const from = day?.lightened_from
   if (!week || !day || !from) return { ok: false, refusal: "Today is the full session already, so there's nothing to put back." }
   if (loggedSets > 0) return { ok: false, refusal: `You've logged sets in today's session, so it stays lighter. ${dayName} is back to the full session next week.` }
-  if (dayFingerprint(day) !== from.left) return { ok: false, refusal: "You've changed today's session since, so I've left it as it is." }
+  if (dayFingerprint(day) !== from.left) return { ok: false, refusal: CHANGED_SINCE }
   const restored: MesocycleWeek = { ...week, days: week.days.map(d => (d.day === dayName ? from.planned : d)) }
   return { ok: true, mesocycle: mesocycle.map(w => (w.week_number === weekNumber ? restored : w)) }
 }

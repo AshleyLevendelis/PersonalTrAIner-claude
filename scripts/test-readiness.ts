@@ -20,14 +20,17 @@ import {
   readinessSigns, missedOrHard, readinessVerdict, readinessSets, readinessLighterDay, planReadinessLighter, readinessFromWords,
   SIGNS_TO_ASK, WORST_TO_OFFER, SCORE_TO_OFFER,
 } from '../src/lib/readiness'
-import { readinessCoachLine } from '../src/lib/readiness-record'
+import { readinessCoachLine, DAYS_AROUND_UNREAD } from '../src/lib/readiness-record'
 import { makeReadinessController, type ReadinessLive } from '../src/lib/readiness-controller'
 import { buildDaysAround } from '../src/lib/days-around'
-import { undoLighterToday, dayFingerprint } from '../src/lib/lighter-today'
+import { undoLighterToday, dayFingerprint, planLighterToday, CHANGED_SINCE } from '../src/lib/lighter-today'
+import { fullDayPrint } from '../src/lib/readiness-controller'
+import { rehabCheckFor } from '../src/lib/smart-blocks-live'
+import type { SessionMove } from '../src/lib/session-move'
 import { SMART_NOTES } from '../src/lib/smart-blocks-apply'
 import { READINESS_WORDS } from '../src/lib/coach-voice'
 import { NO_ACTIVE_ADAPTATIONS } from '../src/lib/effective-constraints'
-import { getExerciseEntry } from '../src/lib/exercise-db'
+import { getExerciseEntry, EXERCISE_DATABASE } from '../src/lib/exercise-db'
 import { planDayDate } from '../src/lib/plan-guard'
 import { OFFER_RULES } from '../src/lib/offer-rules'
 import type { LiftSessionPoint, SmartBlockDay } from '../src/lib/smart-blocks'
@@ -164,7 +167,7 @@ check('small talk says nothing', Object.keys(w('what is for dinner?').answers).l
 // ---------------------------------------------------------------------------
 console.log('\n5. The controller, end to end')
 interface Fake { live: ReadinessLive; saved: MesocycleWeek[][]; shown: MesocycleWeek[][]; protectedDays: Set<string>; remembered: unknown[]; asked: number }
-function fake(o: { mesocycle?: MesocycleWeek[]; quiet?: Partial<ReadinessLive['quiet']>; facts?: Partial<Awaited<ReturnType<ReadinessLive['loadFacts']>>>; other?: boolean; today?: string; clock?: { t: number }; readFailed?: boolean } = {}): Fake {
+function fake(o: { mesocycle?: MesocycleWeek[]; quiet?: Partial<ReadinessLive['quiet']>; facts?: Partial<Awaited<ReturnType<ReadinessLive['loadFacts']>>>; other?: boolean | { up: boolean }; today?: string; clock?: { t: number }; readFailed?: boolean; moves?: SessionMove[]; closed?: string[]; isRehab?: ReadinessLive['isRehab'] } = {}): Fake {
   const created = '2026-09-07T09:00:00'
   const today = o.today ?? TODAY
   const clock = o.clock ?? { t: 1_000_000 }
@@ -174,8 +177,19 @@ function fake(o: { mesocycle?: MesocycleWeek[]; quiet?: Partial<ReadinessLive['q
     profile: HIM, mesocycle, planCreatedAt: created, liveWeek: 5, today,
     quiet: { paused: false, pregnant: false, redFlag: false, ...o.quiet },
     loadFacts: async () => { f.asked++; return { days: twoMissed, lifts: {}, lastSessionBefore: '2026-10-05', ...o.facts } },
-    otherOffer: async () => !!o.other,
-    loadContext: async () => ({ isProtected: (wk: number, d: string) => f.protectedDays.has(`${wk}|${d}`) || (planDayDate(created, wk, d) ?? '9999') < today, constraints: NO_ACTIVE_ADAPTATIONS, calendar: { today, planCreatedAt: created, moves: [] }, constrainedUntil: null, ...(o.readFailed ? { readFailed: true } : {}) }) as never,
+    otherOffer: async () => (typeof o.other === 'object' ? o.other.up : !!o.other),
+    // LIKE THE REAL GUARD: a day gone by is protected, and a moved session is judged on the day it now sits on.
+    loadContext: async () => ({
+      isProtected: (wk: number, d: string) => {
+        const own = planDayDate(created, wk, d) ?? '9999'
+        const sits = (o.moves ?? []).find(m => m.fromDate === own)?.toDate ?? own
+        return f.protectedDays.has(`${wk}|${d}`) || sits < today
+      },
+      constraints: NO_ACTIVE_ADAPTATIONS, calendar: { today, planCreatedAt: created, moves: o.moves ?? [] }, constrainedUntil: null,
+      closedDates: new Set(o.closed ?? []),
+      ...(o.readFailed ? { readFailed: true } : {}),
+    }) as never,
+    isRehab: o.isRehab,
     save: async ws => { f.saved.push(ws) },
     show: ws => { f.shown.push(ws); f.live = build(ws) },
     memory, remember: r => { f.remembered.push(r) }, now: () => clock.t,
@@ -266,6 +280,122 @@ async function run() {
   check('a day not today is never the coach line', readinessCoachLine({ date: '2026-10-06', answers: { sleep: 'poor' }, outcome: 'offered', from: 'screen' }, TODAY) === '')
 
   // -------------------------------------------------------------------------
+  console.log('\n5b. The lead\'s review of phase 2: one gate, moved sessions, no stacked cuts, rehab, Undo, a decline')
+  const wedOf = (ws: MesocycleWeek[] | undefined, dn = 'Wednesday') => ws?.find(x => x.week_number === 5)?.days.find(d => d.day === dn)
+  // ITEM 1: the chat and the tap ask the SAME quiet conditions as the screen.
+  const ch1 = fake({ other: true })
+  const c1 = await makeReadinessController(ch1.live).fromChat("slept terribly and I'm absolutely knackered")
+  check('the chat: phase 1\'s card up, nothing offered (one offer at a time)', c1.kind === 'none' && c1.text === READINESS_WORDS.otherOffer, c1)
+  const ch2 = fake({ facts: { lastSessionBefore: '2026-09-20' } })
+  const c2 = await makeReadinessController(ch2.live).fromChat("slept terribly and I'm absolutely knackered")
+  check('the chat: the first session back from a break is not offered (already eased)', c2.kind === 'none' && c2.text === READINESS_WORDS.backFromBreak, c2)
+  // A plan begun AFTER his last session had no break to restart from; one begun before it, and away 12+ weeks, does.
+  const restartPlan = plan()
+  const ch3 = fake({ mesocycle: restartPlan, facts: { lastSessionBefore: '2026-06-01' } })
+  ch3.live = { ...ch3.live, planCreatedAt: '2026-05-04T09:00:00', liveWeek: 5 }
+  const ch3b = fake({ facts: { lastSessionBefore: '2026-06-01' } })
+  const c3 = await makeReadinessController({ ...ch3b.live, planCreatedAt: '2026-05-04T09:00:00', mesocycle: Array.from({ length: 24 }, (_, i) => ({ ...plan()[i % 8], week_number: i + 1 })), liveWeek: 23 }).fromChat("slept terribly and I'm absolutely knackered")
+  check('the chat: never beside the long-break restart card', c3.kind === 'none' && c3.text === READINESS_WORDS.restartOffered, c3)
+  const ch4 = fake({ mesocycle: plan().map(x => (x.week_number === 5 ? { ...x, coach_note: SMART_NOTES.dropExtras } : x)) })
+  const c4 = await makeReadinessController(ch4.live).fromChat("slept terribly and I'm absolutely knackered")
+  check('the chat: a week phase 1 stripped of its extras gets no further cut', c4.kind === 'none' && c4.text === READINESS_WORDS.nothingToLighten, c4)
+  check('the screen: the same week is not asked about', !(await makeReadinessController(ch4.live).due()).ask)
+  const upLater = { up: false }
+  const ch5 = fake({ other: upLater })
+  const t5c = await makeReadinessController(ch5.live).fromChat("slept terribly and I'm absolutely knackered")
+  upLater.up = true
+  const r5c = t5c.kind === 'offer' ? await makeReadinessController(ch5.live).confirm(t5c.key) : null
+  check('the tap: phase 1\'s card came up since the chat\'s card, so Apply saves nothing', t5c.kind === 'offer' && !!r5c && !r5c.ok && ch5.saved.length === 0, r5c)
+  const ch6 = fake()
+  const t6c = await makeReadinessController(ch6.live).fromChat("slept terribly and I'm absolutely knackered")
+  const ch6b = fake({ facts: { lastSessionBefore: '2026-09-20' } })
+  const r6c = t6c.kind === 'offer' ? await makeReadinessController(ch6b.live).confirm(t6c.key) : null
+  check('the tap: the gate is asked again (back from a break: nothing saved)', t6c.kind === 'offer' && !!r6c && !r6c.ok && ch6b.saved.length === 0, r6c)
+  const ch7 = fake({ quiet: { paused: true } })
+  const r7c = await makeReadinessController(ch7.live).confirm(t6c.kind === 'offer' ? t6c.key : 'x')
+  check('the tap: paused since the card, nothing saved', !r7c.ok && ch7.saved.length === 0)
+
+  // ITEM 2: today's session as the Exercise tab resolves it, moves and all.
+  const moveIn: SessionMove = { fromDate: '2026-10-09', toDate: TODAY } as SessionMove
+  const mv = fake({ moves: [moveIn] })
+  const tmv = await makeReadinessController(mv.live).answer(BAD)
+  check("a session moved ONTO today: that session's card (Friday's)", tmv.kind === 'offer' && tmv.key.includes(':5:Friday:') && tmv.lines.some(l => l.startsWith('Deadlifts:')), tmv)
+  const rmv = tmv.kind === 'offer' ? await makeReadinessController(mv.live).confirm(tmv.key) : null
+  check("...Apply lightens Friday's session and leaves Wednesday's own row as planned", !!rmv?.ok && !!wedOf(mv.saved[0], 'Friday')?.lightened_today && !wedOf(mv.saved[0])?.lightened_today && JSON.stringify(wedOf(mv.saved[0])) === JSON.stringify(wedOf(plan())), rmv)
+  const away: SessionMove = { fromDate: TODAY, toDate: '2026-10-08' } as SessionMove
+  const aw = fake({ moves: [away] })
+  check("today's session moved away: not asked", !(await makeReadinessController(aw.live).due()).ask)
+  const taw = await makeReadinessController(aw.live).fromChat("slept terribly and I'm absolutely knackered")
+  check("...and the chat offers nothing ('no session today')", taw.kind === 'none' && taw.text === READINESS_WORDS.noSession, taw)
+  const tbefore = await makeReadinessController(fake().live).answer(BAD)
+  const raw = tbefore.kind === 'offer' ? await makeReadinessController(aw.live).confirm(tbefore.key) : null
+  check('...and a card from before the move is not applied', !!raw && !raw.ok && aw.saved.length === 0, raw)
+  const ms = fake({ closed: [TODAY] })
+  check('today marked missed or rested: not asked', !(await makeReadinessController(ms.live).due()).ask)
+  const tms = await makeReadinessController(ms.live).fromChat("slept terribly and I'm absolutely knackered")
+  check('...and the chat offers nothing', tms.kind === 'none' && tms.text === READINESS_WORDS.noSession, tms)
+
+  // ITEM 3: a day already lightened gets no further cut (the readiness side; phase 1's side is test:smart-blocks).
+  const eas = plan()
+  const easy = planLighterToday({ mesocycle: eas, profile: HIM, weekNumber: 5, dayName: 'Wednesday', sayDay: 'Today' })
+  const el = fake({ mesocycle: easy.ok ? easy.mesocycle : eas })
+  check('(the case binds: "make it easier" marked today)', easy.ok && !!wedOf(easy.mesocycle)?.lightened_from)
+  check('a day "make it easier" already lightened: not asked', !(await makeReadinessController(el.live).due()).ask)
+  const tel = await makeReadinessController(el.live).fromChat("slept terribly and I'm absolutely knackered")
+  check('...and the chat offers no second cut', tel.kind === 'none' && tel.text === READINESS_WORDS.nothingToLighten, tel)
+
+  // ITEM 4: a rehab drill keeps its sets and effort.
+  const rehabName = 'Dead Bug'
+  const isRehab = (e: Exercise) => e.name === rehabName
+  const RP = planReadinessLighter({ mesocycle: plan(), profile: HIM, weekNumber: 5, dayName: 'Wednesday', isRehab })
+  const rb2 = RP.ok ? wedOf(RP.mesocycle)?.exercises.find(e => e.name === rehabName) : null
+  const rbPlan = dayFor('Wednesday').exercises.find(e => e.name === rehabName)!
+  check('a rehab drill keeps its sets and effort on a lighter day', !!rb2 && rb2.sets === rbPlan.sets && rb2.intensity === rbPlan.intensity, rb2)
+  const rbNo = planReadinessLighter({ mesocycle: plan(), profile: HIM, weekNumber: 5, dayName: 'Wednesday' })
+  check('(the case binds: the same drill is cut when it is not rehab)', rbNo.ok && wedOf(rbNo.mesocycle)?.exercises.find(e => e.name === rehabName)?.intensity !== rbPlan.intensity)
+  const rf = fake({ isRehab })
+  const trf = await makeReadinessController(rf.live).answer(BAD)
+  const rrf = trf.kind === 'offer' ? await makeReadinessController(rf.live).confirm(trf.key) : null
+  check('...through the controller too', !!rrf?.ok && wedOf(rf.saved[0])?.exercises.find(e => e.name === rehabName)?.intensity === rbPlan.intensity)
+  const KNEE = { ...HIM, injuries: ['knees'] } as unknown as UserProfile
+  const kneeDrill = EXERCISE_DATABASE.find(e => (e.indicated_joints ?? []).includes('knee'))?.name
+  check('(the case binds: the catalogue holds a knee drill)', !!kneeDrill && !!rehabCheckFor(KNEE)({ name: kneeDrill } as Exercise), kneeDrill)
+  check("the app's rehab check is phase 1's, and names a real knee drill", !!kneeDrill && !rehabCheckFor(HIM)({ name: kneeDrill } as Exercise), kneeDrill)
+
+  // ITEM 6: Undo only while the day is as Apply left it.
+  const ud = fake({ clock: { t: 0 } })
+  const tud = await makeReadinessController(ud.live).answer(BAD)
+  if (tud.kind === 'offer') await makeReadinessController(ud.live).confirm(tud.key)
+  const second = planLighterToday({ mesocycle: ud.live.mesocycle, profile: HIM, weekNumber: 5, dayName: 'Wednesday', sayDay: 'Today' })
+  check('(the case binds: a second "make it easier" passes lighter-today\'s own name-and-sets check)', second.ok && dayFingerprint(wedOf(second.mesocycle)!) === wedOf(second.mesocycle)!.lightened_from!.left)
+  if (second.ok) ud.live.show(second.mesocycle)
+  const savedBefore = ud.saved.length
+  const uud = await makeReadinessController(ud.live).undo()
+  check('Undo refuses after a second "make it easier", in the existing words, and saves nothing', !uud.ok && uud.text === CHANGED_SINCE && ud.saved.length === savedBefore, uud)
+  const ue = fake({ clock: { t: 0 } })
+  const tue = await makeReadinessController(ue.live).answer(BAD)
+  if (tue.kind === 'offer') await makeReadinessController(ue.live).confirm(tue.key)
+  ue.live.show(ue.live.mesocycle.map(x => (x.week_number !== 5 ? x : { ...x, days: x.days.map(d => (d.day !== 'Wednesday' ? d : { ...d, exercises: d.exercises.map(e => (e.tier === 'tier_1_primary' ? { ...e, suggested_load_kg: 65 } : e)) })) })))
+  const uue = await makeReadinessController(ue.live).undo()
+  check('Undo refuses after a weight edit (names and sets unchanged)', !uue.ok && uue.text === CHANGED_SINCE, uue)
+  check('a fuller print sees reps, weight and effort', fullDayPrint(dayFor('Monday')) !== fullDayPrint({ ...dayFor('Monday'), exercises: dayFor('Monday').exercises.map((e, i) => (i === 1 ? { ...e, reps: '3-5' } : e)) }))
+
+  // ITEM 7: "Train as planned" (or the chat's "Not now") holds for today on both surfaces.
+  const dc = fake()
+  const tdc = await makeReadinessController(dc.live).answer(BAD)
+  makeReadinessController(dc.live).decline()
+  const later = await makeReadinessController(dc.live).fromChat('bit of a rough night')
+  check("after 'Train as planned', a later chat turn is not rebuilt from the morning's taps", tdc.kind === 'offer' && later.kind === 'as_planned', later)
+  const nodc = fake()
+  await makeReadinessController(nodc.live).answer(BAD)
+  check('(the case binds: without the decline the same words with the taps offer)', (await makeReadinessController(nodc.live).fromChat('bit of a rough night')).kind === 'offer')
+  const rdc = tdc.kind === 'offer' ? await makeReadinessController(dc.live).confirm(tdc.key) : null
+  check("...and the morning's card is not applied after it", !!rdc && !rdc.ok && dc.saved.length === 0, rdc)
+  check('...and the screen does not ask again', !(await makeReadinessController(dc.live).due()).ask)
+  const own = await makeReadinessController(dc.live).fromChat("slept terribly and I'm absolutely knackered")
+  check('...but what he says NOW can still build a card', own.kind === 'offer', own)
+
+  // -------------------------------------------------------------------------
   console.log('\n6. The coach looks ahead')
   const legDay = dayFor('Monday')
   const pushDay = dayFor('Wednesday')
@@ -313,6 +443,12 @@ async function run() {
   check("the chat reads HIS words through the controller (never the model's)", /buildReadinessProposal\(result\.proposal\.rawArgs \?\? \{\}, userSaid\)/.test(chatSrc) && /readiness\.fromChat\(said\)/.test(chatSrc))
   check('Apply and Undo in the chat go through the same controller', /readiness\.confirm\(String\(payload\.key/.test(chatSrc) && /const back = await readiness\.undo\(\)/.test(chatSrc))
   check('the chat sends the check-in line and the next days', /readiness_today: or\(readiness\?\.coachLine\(\)/.test(chatSrc) && /m\.buildDaysAround\(/.test(chatSrc))
+  check('the chat: a failed next-days read is SAID, never sent as nothing (item 5)', /m\.buildDaysAround\([\s\S]{0,700}?\.catch\(\(\) => DAYS_AROUND_UNREAD\)/.test(chatSrc) && !/buildDaysAround\([\s\S]{0,700}?\.catch\(\(\) => ''\)/.test(chatSrc))
+  check('...and the marker says it could not read them', /couldn't read/.test(DAYS_AROUND_UNREAD) && DAYS_AROUND_UNREAD.length > 0)
+  check('the chat: "Not now" on the readiness card is recorded (item 7)', /const handleRejectProposal[\s\S]{0,400}?kind === 'propose_readiness_lighter'\) readiness\?\.decline\(\)/.test(chatSrc))
+  const liveSrc = read('src/lib/smart-blocks-live.ts')
+  check("the phone's health read has a time limit, and a timeout is absent (item 8)", /withinTime\(readRecoverySignals\([^)]*\)\)\)\.catch\(\(\) => \(\{\}\)\)/.test(liveSrc))
+  check('both phases hand the controller the one rehab check (item 4)', /isRehab: rehabCheckFor\(a\.profile\)/.test(liveSrc) && /isRehab: rehabCheckFor\(a\.profile\)/.test(read('src/lib/readiness-live.ts')))
 }
 
 run().catch(err => { failed++; say(`  FAIL: the run threw — ${err?.stack ?? err}`) }).finally(() => {

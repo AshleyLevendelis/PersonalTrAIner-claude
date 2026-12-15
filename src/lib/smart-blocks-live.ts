@@ -4,7 +4,7 @@
 // very same controller.
 // ---------------------------------------------------------------------------
 
-import type { MesocycleWeek, UserProfile } from './types'
+import type { Exercise, MesocycleWeek, UserProfile } from './types'
 import type { PlanEditContext } from './plan-adaptations'
 import { makeSmartBlockController, type SmartBlockController, type SmartBlockMemory } from './smart-blocks-controller'
 import { rememberDismissed } from './smart-blocks-lazy'
@@ -15,6 +15,7 @@ import { isPregnant } from './health-conditions'
 import { readRedFlag, unpromptedAfterRedFlag } from './red-flag'
 import { readRecoverySignals } from './recovery-signals'
 import { getAppNow } from './dev-clock'
+import { withinTime } from './time-limit'
 import type { SmartBlockFacts } from './smart-blocks-controller'
 
 export interface SmartBlocksAppInput {
@@ -37,7 +38,6 @@ export interface SmartBlocksAppInput {
 
 export function makeSmartBlocksForApp(a: SmartBlocksAppInput): SmartBlockController {
   const profileId = a.profile.id ?? ''
-  const joints = getFlaggedJoints(a.profile.injuries ?? [])
   return makeSmartBlockController({
     profile: a.profile, exclusions: a.exclusions, readStored: a.readStored,
     mesocycle: a.mesocycle, planCreatedAt: a.planCreatedAt, liveWeek: a.liveWeek, today: a.today,
@@ -49,10 +49,16 @@ export function makeSmartBlocksForApp(a: SmartBlocksAppInput): SmartBlockControl
     },
     loadContext: a.loadContext,
     loadFacts: req => loadFactsForApp(a, req),
-    isRehab: ex => { const e = getExerciseEntry(ex.name); return !!e && joints.size > 0 && isIndicatedFor(e, joints) },
+    isRehab: rehabCheckFor(a.profile),
     save: a.save, show: a.show, restart: a.restart, memory: a.memory,
     remember: d => { if (profileId) rememberDismissed(profileId, d) },
   })
+}
+
+/** A REHAB DRILL for one of his flagged joints: ONE check, so phase 1 and the readiness check-in protect the same moves. */
+export function rehabCheckFor(profile: Pick<UserProfile, 'injuries'>): (ex: Exercise) => boolean {
+  const joints = getFlaggedJoints(profile.injuries ?? [])
+  return ex => { const e = getExerciseEntry(ex.name); return !!e && joints.size > 0 && isIndicatedFor(e, joints) }
 }
 
 /**
@@ -66,7 +72,9 @@ export async function loadFactsForApp(a: Pick<SmartBlocksAppInput, 'profile' | '
       ...req, mesocycle: a.mesocycle, planCreatedAt: a.planCreatedAt,
       livePlan: a.mesocycle.find(w => w.week_number === a.liveWeek)?.days ?? [],
     }),
-    profileId ? readRecoverySignals(profileId, a.today, getAppNow(profileId)) : Promise.resolve({}),
+    // A TIME LIMIT ON THE PHONE'S HEALTH READ (the lead's review, item 8): a read that never answers held both phases'
+    // cards for ever. Past the limit, or on a failure, the signals are ABSENT (not read), which is never a sign.
+    profileId ? withinTime(readRecoverySignals(profileId, a.today, getAppNow(profileId))).catch(() => ({})) : Promise.resolve({}),
   ])
   return { ...facts, ...signals }
 }
