@@ -104,3 +104,9 @@ pregnant, or in the testing week. "Move on" (or "Not now") is remembered on this
 - A reactive deload in weeks 2-3 does not drop that block's own week-4 deload.
 - Sleep and resting heart rate are phone-app signals only; on the website the easier-week offer has two signals.
 - Reset has no Undo (the restart road has none today).
+
+## Built in phase 1 (15 Dec 2026)
+
+Everything above except: the beginners' deload change in generation, the fewer-sets return wired into today's card (the
+reader `returnSetsFactor` exists and is gated), and sleep / resting heart rate passed to the controller (absent = not
+read; the lighter week runs on reps and ratings today). Hand-over: `docs/handover/smart-blocks-phase1.md`.

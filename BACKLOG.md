@@ -2,6 +2,41 @@
 
 Newest first. One line each.
 
+- [x] **SMARTER BLOCKS, PHASE 1 OF 3, 15 DEC 2026: THE APP READS HOW A BLOCK AND A WEEK WENT, AND OFFERS ONE CHANGE, ONE
+  TAP.** Branch `claude/p1-smart-blocks`; plan `docs/plans/smart-blocks.md`. His rulings 15 Dec 2026 (relayed by the lead):
+  "Smarter blocks first", and for a block gone badly "Offer, one tap" (Repeat / Move on, nothing changes until he taps),
+  on BOTH surfaces. **Built:** `smart-blocks.ts` (reads, decides), `smart-blocks-apply.ts` (the plan changes),
+  `smart-blocks-controller.ts` (ONE controller: trial, Apply, Undo 10 min, Move on), the Exercise card
+  (`SmartBlockOffer.tsx`), the coach's `propose_block_decision` (a courier; the card is the controller's words), four
+  why-sheet lines, offer rule, refusal turn, parity row, and `layoff.ts returnSetsFactor` (the reader only).
+  **CSCS decisions (mine), with basis:** (1) block-end review at a new block's first week, before any of it is trained:
+  under a quarter of the ended block's sessions done -> offer a restart from week 1 with a testing week (T13's 4-8 weeks
+  row); under 60% -> offer a repeat (T13: over a third missed, the stimulus was not received; the next step up would rest
+  on work not done); 60% to two thirds with the main lifts DOWN (more fell than rose, one by 5%+) -> repeat. **Flat lifts
+  alone are NOT a repeat** (narrows the brief's "flat/down"): with the block done a flat lift is T12's plateau, and moving
+  on to the next block's rep range is T12 step 6; block-review.ts already holds the stalled lift. (2) "Repeat" = the
+  ended block's four weeks copied in front of the next block, every later week four weeks back, plan four weeks longer,
+  every block still four weeks (the 4n-3..4n date arithmetic other readers use holds); the copy is never a testing week
+  (a testing-week build-up becomes a block start's); his own added sessions are not copied; days gone by keep what they
+  showed; refused once the new block is trained; never while pregnant (her rules run by date). (3) Lighter week on two
+  of T11's signs (reps falling two sessions running at one weight on a main lift; resting HR +5 three mornings; short
+  nights; last two sessions rated 9-10), sets x0.6 (main lift floor 2), same weights, RPE capped at 7; not in a deload or
+  testing week, not back from a 10+ day break, once a block. (4) Missed (T13): one -> nothing; two this week -> keep
+  warm-up, main lift, second-tier compounds and rehab, drop isolation and finishers from today; last week missed whole
+  (2+ sessions, not a deload/testing week, same block) -> this week's days from today become last week's, in place (no
+  length change, so block dates hold). (5) 28+ days off -> sets 65% the first week back, 85% the second (T13's 60-70%
+  over two weeks). (6) One offer at a time, priority reset > repeat block > repeat week > lighter > drop extras; never
+  beside the long-break restart card; nothing while paused, due-date paused, pregnant, within 48h of a red flag, or in
+  the testing week; Move on or an Apply ends offers for the rest of that week. **Found by the browser driver, not by the
+  gate:** the review never ran once the new block's Monday had gone by (the store protects every past day, so "trained"
+  is now read off the logs), Undo refused for the same reason, and a repeat was followed at once by a "drop the extras"
+  card. **Checks:** `test:smart-blocks` (121; 31 mutations, 29 caught, 1 equivalent: the before-today filter, 1
+  redundant stale-key guard deleted), `verify:smart-blocks` (21; 7 mutations, 7 caught). Bundle budgets raised
+  by the measured amount (main had 0-1 kB left). **NOT BUILT (phase 2):** beginners skipping the week-4 deload of
+  blocks 1 and 3 (a generation change; test:quality not moved by this branch); wiring returnSetsFactor into today's card
+  set rows; a reactive deload in weeks 2-3 does not drop that block's week-4 deload; sleep and resting heart rate are not
+  passed to the controller yet (phone-only reads; on every surface today the lighter week has two signs, reps and
+  ratings); reset has no Undo (the restart road has none). Needs the `chat-gemini` deploy for the coach's tool.
 - [x] **B8b, THE REVIEW'S THREE MEDIUMS, 15 DEC 2026: A LATE ACTION STILL SAVES THE PERSON'S OWN DATA; ONLY THEIR SCREEN
   IS GUARDED.** Same branch. All three re-measured true. (1) The postnatal restart saved her plan then drew it, its date
   and the logs bump on whoever was shown: the screen side now waits for `stillShown`, the plan and its fat-loss reset are
