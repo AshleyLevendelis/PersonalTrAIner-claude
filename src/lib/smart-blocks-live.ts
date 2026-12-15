@@ -21,6 +21,10 @@ export interface SmartBlocksAppInput {
   liveWeek: number
   today: string
   paused: boolean
+  /** His never-again list (App's compiled exercise exclusions): every written day passes it (smart-blocks-stops.ts). */
+  exclusions: string[]
+  /** The stored plan, read again at the tap (null: could not read). */
+  readStored?: () => Promise<MesocycleWeek[] | null>
   memory: SmartBlockMemory
   loadContext: () => Promise<PlanEditContext & { readFailed?: boolean }>
   save: (weeks: MesocycleWeek[]) => Promise<void>
@@ -32,7 +36,8 @@ export function makeSmartBlocksForApp(a: SmartBlocksAppInput): SmartBlockControl
   const profileId = a.profile.id ?? ''
   const joints = getFlaggedJoints(a.profile.injuries ?? [])
   return makeSmartBlockController({
-    profile: a.profile, mesocycle: a.mesocycle, planCreatedAt: a.planCreatedAt, liveWeek: a.liveWeek, today: a.today,
+    profile: a.profile, exclusions: a.exclusions, readStored: a.readStored,
+    mesocycle: a.mesocycle, planCreatedAt: a.planCreatedAt, liveWeek: a.liveWeek, today: a.today,
     quiet: {
       paused: a.paused,
       pregnant: isPregnant(a.profile),
@@ -40,7 +45,10 @@ export function makeSmartBlocksForApp(a: SmartBlocksAppInput): SmartBlockControl
       restartOffered: false, // worked out inside the controller from the last session (layoff.ts's own reading)
     },
     loadContext: a.loadContext,
-    loadFacts: req => loadSmartBlockFacts(profileId, req),
+    loadFacts: req => loadSmartBlockFacts(profileId, {
+      ...req, mesocycle: a.mesocycle, planCreatedAt: a.planCreatedAt,
+      livePlan: a.mesocycle.find(w => w.week_number === a.liveWeek)?.days ?? [],
+    }),
     isRehab: ex => { const e = getExerciseEntry(ex.name); return !!e && joints.size > 0 && isIndicatedFor(e, joints) },
     save: a.save, show: a.show, restart: a.restart, memory: a.memory,
     remember: d => { if (profileId) rememberDismissed(profileId, d) },

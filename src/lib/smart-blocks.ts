@@ -231,3 +231,54 @@ export function weekMayEase(mesocycle: readonly MesocycleWeek[], liveWeek: numbe
   const w = mesocycle.find(x => x.week_number === liveWeek)
   return !!w && !w.is_deload && !w.isCalibrationWeek
 }
+
+// ---------------------------------------------------------------------------
+// 6. SESSIONS DONE, COUNTED AS HOME COUNTS THEM (the lead's review of 15 Dec 2026, HIGH 2-3)
+// ---------------------------------------------------------------------------
+
+/**
+ * One date as the week strip classifies it (useTrainingWeek.ts buildTrainingWeekDays, smart-blocks-facts.ts): whether it
+ * counts toward the week's "N of M" (dayCountsTowardWeek), whether it is DONE there (dayCountsAsDone: a finished session,
+ * or a day swapped for an activity that was logged), whether any work was logged (a session left unfinished included),
+ * and whether it is an EXTRA: work on a day the plan held no session for (a rest day he trained on).
+ */
+export interface SmartBlockDay {
+  date: string
+  counts: boolean
+  done: boolean
+  worked: boolean
+  extra: boolean
+  /** The 1-10 rating he gave the session, where he gave one. */
+  effort: number | null
+}
+
+/** The Monday (local YYYY-MM-DD) of a date's Monday-to-Sunday week: every "this week" count's week (his 15 Oct ruling). */
+export function mondayOfDate(date: string): string {
+  const d = new Date(`${date}T12:00:00`)
+  const back = (d.getDay() + 6) % 7
+  d.setDate(d.getDate() - back)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/**
+ * SESSIONS DUE AND DONE between two dates (from inclusive, to exclusive), MONDAY TO SUNDAY as Home counts them: a missed
+ * day, a rest he chose, a swap with nothing logged never count as done, a moved session counts once where it ran. ONE
+ * difference, and it is the point (HIGH 3): a session trained on a day the plan left free is not an EXTRA session owed, it
+ * is that week's planned session done on another day, so it counts as done and not as planned; within one Monday-to-Sunday
+ * week done never exceeds planned. A block trained on other days is never read as a block missed.
+ */
+export function tallySessions(days: readonly SmartBlockDay[], from: string, to: string): { due: number; done: number } {
+  const weeks = new Map<string, { due: number; done: number }>()
+  for (const d of days) {
+    if (d.date < from || d.date >= to || !d.counts) continue
+    const m = mondayOfDate(d.date)
+    const w = weeks.get(m) ?? { due: 0, done: 0 }
+    if (!d.extra) w.due++
+    if (d.done) w.done++
+    weeks.set(m, w)
+  }
+  let due = 0
+  let done = 0
+  for (const w of weeks.values()) { due += w.due; done += Math.min(w.due, w.done) }
+  return { due, done }
+}

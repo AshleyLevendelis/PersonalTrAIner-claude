@@ -17,11 +17,12 @@ import { layoffStatus } from './layoff'
 import { getLocalDateString } from './dev-clock'
 import { restartStillOffered } from './plan-restart'
 import {
-  atBlockStart, fatigueSigns, pickOffer, quietReason, readBlockEnd, readMissed, repsFallingTwiceRunning, weekMayEase,
-  type BlockEndReading, type FatigueSign, type LiftSessionPoint, type Quiet, type SmartOfferKind,
+  atBlockStart, fatigueSigns, mondayOfDate, pickOffer, quietReason, readBlockEnd, readMissed, repsFallingTwiceRunning, tallySessions, weekMayEase,
+  type BlockEndReading, type FatigueSign, type LiftSessionPoint, type Quiet, type SmartBlockDay, type SmartOfferKind,
 } from './smart-blocks'
 import { SMART_BLOCK_FALLBACK, SMART_BLOCK_UNDO_MS } from './smart-blocks-lazy'
 import { SMART_NOTES, dropExtras, easierWeek, repeatBlock, repeatWeek, type DayGuard } from './smart-blocks-apply'
+import { holdHardStops } from './smart-blocks-stops'
 
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -83,6 +84,15 @@ export const SMART_BLOCK_WORDS = {
   },
   nothing: SMART_BLOCK_FALLBACK.nothing,
   quiet: "Not now: nothing about your plan's blocks is offered while it's paused, while you're pregnant, for two days after you've told me something worrying, or in your testing week.",
+  /** A tap refused because one of the quiet conditions came true since the card was drawn: its own reason (MEDIUM 6). */
+  quietNow: {
+    paused: 'Your plan is paused, so nothing was changed.',
+    pregnant: "Nothing about your plan's blocks changes while you're pregnant, so nothing was changed.",
+    redFlag: "After what you told me, I'm not changing your plan for a couple of days, so nothing was changed.",
+    restartOffered: 'Your plan is offering a fresh start after your break, so nothing was changed here.',
+    testingWeek: "It's your testing week, so nothing was changed.",
+  } as Record<keyof Quiet, string>,
+  planChanged: "Your plan has changed since that was worked out, so nothing was changed. Ask again to see it for the plan as it is now.",
   couldNotCheck: "Couldn't check your plan right now. Try again in a moment.",
   stale: 'That was worked out on an earlier day, so nothing was changed. Ask again to see it for today.',
   failed: SMART_BLOCK_FALLBACK.failed,
@@ -98,8 +108,9 @@ export const SMART_BLOCK_WORDS = {
 // ---------------------------------------------------------------------------
 
 export interface SmartBlockFacts {
-  /** Working sessions logged between the dates asked for (local YYYY-MM-DD), with the 1-10 rating where given. */
-  sessions: { date: string; effort: number | null }[]
+  /** Every date from the Monday of the first date asked for to the Sunday of today's week, as the week strip classifies
+   *  it (smart-blocks-facts.ts): Home's own count, never a second definition of a session done. */
+  days: SmartBlockDay[]
   /** Each main lift asked for: its sessions between the dates, oldest first. */
   lifts: Record<string, LiftSessionPoint[]>
   /** Phone app only (absent = not read): heart-trends.ts recoveryFlag fired today. */
@@ -120,7 +131,15 @@ export interface SmartBlockMemory {
 }
 
 export interface SmartBlockLive {
-  profile: Pick<UserProfile, 'id'>
+  /** The whole profile: every written day passes his hard stops against it (smart-blocks-stops.ts). */
+  profile: UserProfile
+  /** His never-again list (App's compiled exercise exclusions). */
+  exclusions: string[]
+  /**
+   * The plan as it is STORED, read again at the tap (MEDIUM 10/11): a card worked out against a plan that has changed
+   * since is refused, the way an Undo is. Null: could not read. Absent (the gates' fakes): the plan in hand is trusted.
+   */
+  readStored?: () => Promise<MesocycleWeek[] | null>
   mesocycle: MesocycleWeek[]
   planCreatedAt: string | undefined
   liveWeek: number
@@ -144,7 +163,7 @@ export type SmartBlockTrial =
   | { kind: 'none'; text: string }
   | { kind: 'quiet'; text: string }
   | { kind: 'error'; text: string }
-  | { kind: 'offer'; offer: SmartOfferKind; key: string; scope: string; saw: string; change: string; yes: string; no: string; /** "repeat block 1 before stepping up": the coach card asks it. */ verb: string }
+  | { kind: 'offer'; offer: SmartOfferKind; /** scope:date:plan print, so a card from another day or another plan is never applied. */ key: string; scope: string; saw: string; change: string; yes: string; no: string; /** "repeat block 1 before stepping up": the coach card asks it. */ verb: string }
 
 export type SmartBlockOutcome = { ok: true; text: string } | { ok: false; text: string; stale?: boolean }
 
@@ -155,6 +174,8 @@ export interface SmartBlockController {
   decline(key: string): void
   canUndo(): boolean
   lastApplied(): string | null
+  /** The quiet conditions as they stand (pause, pregnancy, red flag): the card asks again when they change (MEDIUM 6). */
+  quietKey(): string
   undo(): Promise<SmartBlockOutcome>
 }
 
@@ -162,19 +183,22 @@ export interface SmartBlockController {
 // READING THE PLAN'S DAYS
 // ---------------------------------------------------------------------------
 
-const isSession = (d: WorkoutDay) => d.exercises.length > 0 || !!d.plannedActivity
+/** A short print of a plan (offer-still-holds.ts fingerprintWeeks, every week): a card names the plan it was worked out on. */
+export function planPrint(weeks: MesocycleWeek[]): string {
+  const text = JSON.stringify(fingerprintWeeks(weeks))
+  let h = 2166136261
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) }
+  return `p${(h >>> 0).toString(36)}`
+}
 
-/** Dates of a week's sessions (moved sessions read at the date they moved to, so a moved day is never "missed"). */
-function sessionDates(live: SmartBlockLive, week: MesocycleWeek, moves: { fromDate: string; toDate: string }[]): string[] {
-  const out: string[] = []
-  for (const d of week.days) {
-    if (!isSession(d)) continue
-    const date = planDayDate(live.planCreatedAt, week.week_number, d.day)
-    if (!date) continue
-    const moved = moves.find(m => m.fromDate === date)
-    out.push(moved ? moved.toDate : date)
-  }
-  return out.sort()
+/** The card's quiet conditions as one string (smart-blocks-lazy.ts builds the same from the same three facts). */
+export function smartBlockQuietKey(q: Pick<Quiet, 'paused' | 'pregnant' | 'redFlag'>): string {
+  return `${q.paused ? 'P' : '-'}${q.pregnant ? 'G' : '-'}${q.redFlag ? 'R' : '-'}`
+}
+
+/** "repeat_block:block1:2026-10-05:pabc" -> "repeat_block:block1": what "Move on" remembers. */
+export function scopeOfKey(key: string): string {
+  return key.replace(/:\d{4}-\d{2}-\d{2}(:p[0-9a-z]+)?$/, '')
 }
 
 const mainLiftsOf = (weeks: MesocycleWeek[]): string[] =>
@@ -193,7 +217,7 @@ function weekStart(live: SmartBlockLive, weekNumber: number): string | null {
 
 interface Worked {
   trial: SmartBlockTrial
-  build?: (context: PlanEditContext) => { weeks: MesocycleWeek[]; changed: { weekNumber: number; dayName: string }[] } | null
+  build?: (context: PlanEditContext) => Promise<{ weeks: MesocycleWeek[]; changed: { weekNumber: number; dayName: string }[] } | null>
 }
 
 export function makeSmartBlockController(live: SmartBlockLive): SmartBlockController {
@@ -218,7 +242,6 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
       const date = planDayDate(live.planCreatedAt, weekNumber, dayName)
       return !date || date >= live.today
     }
-    const moves = context.calendar.moves ?? []
     const liveWeek = live.liveWeek
     const prev = live.mesocycle.find(w => w.week_number === liveWeek - 1)
     const blockStart = atBlockStart(live.mesocycle, liveWeek)
@@ -230,40 +253,42 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
     if (facts.lastSessionBefore && restartStillOffered(layoffStatus(facts.lastSessionBefore, live.today).band, facts.lastSessionBefore, live.planCreatedAt ? getLocalDateString(new Date(live.planCreatedAt)) : null)) {
       return { trial: { kind: 'none', text: SMART_BLOCK_WORDS.nothing } }
     }
-    const doneDates = new Set(facts.sessions.filter(s => s.date < live.today).map(s => s.date))
-    const countDone = (dates: string[]) => dates.filter(d => doneDates.has(d)).length
-    // TRAINED: a day gone by with a session logged on its date, or today's or a later day the store protects (a set
-    // logged today). The store's own guard also protects every untrained day gone by, so it cannot tell "trained" alone.
+    // WORK LOGGED on a date (a finished session, one left unfinished, a logged swap), as the strip reads it.
+    const workedDates = new Set(facts.days.filter(d => d.worked && d.date < live.today).map(d => d.date))
+    // TRAINED: a day gone by with work logged on its date, or today's or a later day the store protects (a set logged
+    // today). The store's own guard also protects every untrained day gone by, so it cannot tell "trained" alone.
     const trained: DayGuard = (weekNumber, dayName) => {
       const date = planDayDate(live.planCreatedAt, weekNumber, dayName)
-      return date && date < live.today ? doneDates.has(date) : context.isProtected(weekNumber, dayName)
+      return date && date < live.today ? workedDates.has(date) : context.isProtected(weekNumber, dayName)
     }
 
     // 1. THE BLOCK-END REVIEW, at a new block's first week, before any of it is trained.
     let blockEnd: BlockEndReading | null = null
     if (blockStart && !liveWeekObj.days.some(d => trained(liveWeek, d.day))) {
-      const due = endedWeeks.flatMap(w => sessionDates(live, w, moves)).filter(d => d < live.today)
+      // HOME'S COUNT over the ended block's dates (tallySessions): a session trained on another day is a session done.
+      const block = tallySessions(facts.days, from, live.today)
       const lifts: Record<string, LiftSessionPoint[]> = {}
-      const blockFrom = due[0] ?? from
-      for (const [name, pts] of Object.entries(facts.lifts)) lifts[name] = pts.filter(p => p.date >= blockFrom && p.date < live.today)
-      blockEnd = readBlockEnd({ scheduled: due.length, done: Math.min(due.length, countDone(due)), mainLifts: lifts })
+      for (const [name, pts] of Object.entries(facts.lifts)) lifts[name] = pts.filter(p => p.date >= from && p.date < live.today)
+      blockEnd = readBlockEnd({ scheduled: block.due, done: block.done, mainLifts: lifts })
     }
 
-    // 3. MISSED SESSIONS, inside a block (the block-end review owns its first week).
-    const dueThis = sessionDates(live, liveWeekObj, moves).filter(d => d < live.today)
-    const dueLast = prev ? sessionDates(live, prev, moves) : []
+    // 3. MISSED SESSIONS, inside a block (the block-end review owns its first week). "THIS WEEK" IS MONDAY TO SUNDAY (his
+    // 15 Oct 2026 ruling), so these are Home's own counts of this week and last.
+    const monday = mondayOfDate(live.today)
+    const thisWeek = tallySessions(facts.days, monday, live.today)
+    const lastWeek = tallySessions(facts.days, addDays(monday, -7), monday)
     const missed = readMissed({
-      dueThisWeek: dueThis.length, doneThisWeek: countDone(dueThis),
-      dueLastWeek: blockStart ? 0 : dueLast.length, doneLastWeek: countDone(dueLast),
+      dueThisWeek: thisWeek.due, doneThisWeek: thisWeek.done,
+      dueLastWeek: blockStart ? 0 : lastWeek.due, doneLastWeek: lastWeek.done,
       lastWeekLight: !prev || !!prev.is_deload || !!prev.isCalibrationWeek,
     })
 
     // 2. AN EASIER WEEK BY NEED, never in a deload or testing week, the first session back, or twice in one block.
     const recent: Record<string, LiftSessionPoint[]> = {}
     for (const [name, pts] of Object.entries(facts.lifts)) recent[name] = pts.filter(p => p.date >= addDays(live.today, -28))
-    const ratings = facts.sessions.filter(s => s.effort != null).sort((a, b) => a.date.localeCompare(b.date)).map(s => s.effort as number)
+    const ratings = facts.days.filter(d => d.worked && d.effort != null).sort((a, b) => a.date.localeCompare(b.date)).map(d => d.effort as number)
     const signs = fatigueSigns({ mainLifts: recent, ratings, restingHrRaised: facts.restingHrRaised, shortSleepRun: facts.shortSleepRun })
-    const lastSession = [...doneDates].sort().pop()
+    const lastSession = [...workedDates].sort().pop()
     const backFromBreak = !!lastSession && daysBetween(lastSession, live.today) >= 10
     const easedThisBlock = live.mesocycle.some(w => w.block_number === liveWeekObj.block_number && (w.coach_note ?? '').includes(SMART_NOTES.easierWeek))
     const easierAllowed = weekMayEase(live.mesocycle, liveWeek) && !backFromBreak && !easedThisBlock
@@ -274,50 +299,66 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
     const offer = pickOffer({ blockEnd, missed, signs, easierAllowed }, quiet, dismissed)
     if (!offer) return { trial: { kind: 'none', text: SMART_BLOCK_WORDS.nothing } }
     const scope = `${offer}:${scopeOf(offer)}`
-    const key = `${scope}:${live.today}`
+    const key = `${scope}:${live.today}:${planPrint(live.mesocycle)}`
     const W = SMART_BLOCK_WORDS
     // THE DAYS AN APPLY WROTE: from today on (a day gone by is never written, and the store protects every one of them, so
     // counting one would read as "trained since" and refuse every Undo).
     const changedDays = (weeks: MesocycleWeek[], from: number) => weeks.filter(w => w.week_number >= from).flatMap(w => w.days
       .filter(d => (planDayDate(live.planCreatedAt, w.week_number, d.day) ?? live.today) >= live.today)
       .map(d => ({ weekNumber: w.week_number, dayName: d.day })))
+    // EVERY DAY AN OFFER WRITES PASSES HIS HARD STOPS (HIGH 1, smart-blocks-stops.ts), against TODAY's profile, bans,
+    // injuries, ease-offs, kit and ceilings, before the card is drawn and again at the tap.
+    const stopped = async (ctx: PlanEditContext, weeks: MesocycleWeek[], changed: { weekNumber: number; dayName: string }[]) => {
+      const written = new Set(changed.map(c => `${c.weekNumber}|${c.dayName}`))
+      return holdHardStops(weeks, (wn, dn) => written.has(`${wn}|${dn}`), {
+        profile: live.profile, exclusions: live.exclusions, context: ctx, planCreatedAt: live.planCreatedAt, today: live.today, liveWeek,
+      })
+    }
 
     if (offer === 'reset' && blockEnd) {
       return { trial: { kind: 'offer', offer, key, scope, saw: W.reset.saw(blockEnd), change: W.reset.change, verb: W.reset.verb, yes: W.reset.yes, no: W.reset.no } }
     }
     if (offer === 'repeat_block' && blockEnd && blockStart) {
       const ended = blockStart.endedBlock
-      const build = (ctx: PlanEditContext) => {
+      const build = async (ctx: PlanEditContext) => {
         const weeks = repeatBlock(live.mesocycle, ended, (wn, dn) => changeable(wn, dn) && !ctx.isProtected(wn, dn), (wn, dn) => trained(wn, dn) || (planDayDate(live.planCreatedAt, wn, dn) ?? '') >= live.today && ctx.isProtected(wn, dn))
-        return weeks ? { weeks, changed: changedDays(weeks, liveWeek) } : null
+        if (!weeks) return null
+        // THE COPIED WEEKS ONLY are written (the weeks after them move back four, content unchanged).
+        const changed = changedDays(weeks.filter(w => w.week_number < liveWeek + endedWeeks.length), liveWeek)
+        return { weeks: await stopped(ctx, weeks, changed), changed }
       }
-      if (!build(context)) return { trial: { kind: 'none', text: W.nothing } }
+      if (!(await build(context))) return { trial: { kind: 'none', text: W.nothing } }
       return { trial: { kind: 'offer', offer, key, scope, saw: W.repeat_block.saw(blockEnd), change: W.repeat_block.change(ended, live.mesocycle.length + endedWeeks.length), verb: W.repeat_block.verb(ended), yes: W.repeat_block.yes, no: W.repeat_block.no }, build }
     }
     if (offer === 'repeat_week' && prev) {
-      const build = (ctx: PlanEditContext) => {
+      const build = async (ctx: PlanEditContext) => {
         const weeks = repeatWeek(live.mesocycle, liveWeek, (wn, dn) => changeable(wn, dn) && !ctx.isProtected(wn, dn), (wn, dn) => trained(wn, dn) || (planDayDate(live.planCreatedAt, wn, dn) ?? '') >= live.today && ctx.isProtected(wn, dn))
-        return weeks ? { weeks, changed: changedDays(weeks.filter(w => w.week_number === liveWeek), liveWeek) } : null
+        if (!weeks) return null
+        const changed = changedDays(weeks.filter(w => w.week_number === liveWeek), liveWeek)
+        return { weeks: await stopped(ctx, weeks, changed), changed }
       }
-      if (!build(context)) return { trial: { kind: 'none', text: W.nothing } }
-      return { trial: { kind: 'offer', offer, key, scope, saw: W.repeat_week.saw(prev.week_number, dueLast.length), change: W.repeat_week.change, verb: W.repeat_week.verb, yes: W.repeat_week.yes, no: W.repeat_week.no }, build }
+      if (!(await build(context))) return { trial: { kind: 'none', text: W.nothing } }
+      return { trial: { kind: 'offer', offer, key, scope, saw: W.repeat_week.saw(prev.week_number, lastWeek.due), change: W.repeat_week.change, verb: W.repeat_week.verb, yes: W.repeat_week.yes, no: W.repeat_week.no }, build }
     }
     if (offer === 'easier_week') {
       const falling = Object.entries(recent).filter(([, pts]) => repsFallingTwiceRunning(pts)).map(([n]) => n)
-      const build = (ctx: PlanEditContext) => {
+      const build = async (ctx: PlanEditContext) => {
         const r = easierWeek(live.mesocycle, liveWeek, (wn, dn) => changeable(wn, dn) && !ctx.isProtected(wn, dn))
         return r ? { weeks: r.weeks, changed: r.days.map(dayName => ({ weekNumber: liveWeek, dayName })) } : null
       }
-      if (!build(context)) return { trial: { kind: 'none', text: W.nothing } }
+      if (!(await build(context))) return { trial: { kind: 'none', text: W.nothing } }
       return { trial: { kind: 'offer', offer, key, scope, saw: W.easier_week.saw(signs, falling), change: W.easier_week.change, verb: W.easier_week.verb, yes: W.easier_week.yes, no: W.easier_week.no }, build }
     }
     if (offer === 'drop_extras') {
-      const build = (ctx: PlanEditContext) => {
+      const build = async (ctx: PlanEditContext) => {
         const r = dropExtras(live.mesocycle, liveWeek, (wn, dn) => changeable(wn, dn) && !ctx.isProtected(wn, dn), live.isRehab)
-        return r ? { weeks: r.weeks, changed: r.days.map(dayName => ({ weekNumber: liveWeek, dayName })) } : null
+        if (!r) return null
+        // THE SETTLE TAIL on every changed day (MEDIUM 4): a superset half repaired, the warm-up rebuilt from what is left.
+        const changed = r.days.map(dayName => ({ weekNumber: liveWeek, dayName }))
+        return { weeks: await stopped(ctx, r.weeks, changed), changed }
       }
-      if (!build(context)) return { trial: { kind: 'none', text: W.nothing } }
-      return { trial: { kind: 'offer', offer, key, scope, saw: W.drop_extras.saw(dueThis.length - countDone(dueThis)), change: W.drop_extras.change, verb: W.drop_extras.verb, yes: W.drop_extras.yes, no: W.drop_extras.no }, build }
+      if (!(await build(context))) return { trial: { kind: 'none', text: W.nothing } }
+      return { trial: { kind: 'offer', offer, key, scope, saw: W.drop_extras.saw(thisWeek.due - thisWeek.done), change: W.drop_extras.change, verb: W.drop_extras.verb, yes: W.drop_extras.yes, no: W.drop_extras.no }, build }
     }
     return { trial: { kind: 'none', text: W.nothing } }
   }
@@ -341,6 +382,18 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
     },
     async confirm(key) {
       try {
+        // QUIET FIRST, WITH ITS OWN REASON (MEDIUM 6): a pause, a red flag or a pregnancy since the card was drawn.
+        const why = quietReason(quiet)
+        if (why) return { ok: false, stale: true, text: SMART_BLOCK_WORDS.quietNow[why] }
+        // THE PLAN AS STORED (MEDIUM 10/11): a card worked out on a plan that has changed since is never applied.
+        if (live.readStored) {
+          const stored = await live.readStored()
+          if (!stored) return { ok: false, text: SMART_BLOCK_WORDS.couldNotCheck }
+          // From today's week on (a week gone by is history any on-open pass may have tidied). A card from an older plan
+          // in hand is refused below: its key carries that plan's print, and the offer worked out again carries this one.
+          const ahead = (ws: MesocycleWeek[]) => planPrint(ws.filter(w => w.week_number >= live.liveWeek))
+          if (ahead(stored) !== ahead(live.mesocycle)) return { ok: false, stale: true, text: SMART_BLOCK_WORDS.planChanged }
+        }
         // RE-WORKED AT THE TAP: the offer must still be the one on the card (a session logged since, a pause, a new day).
         const w = await work()
         if (w.trial.kind !== 'offer' || w.trial.key !== key) return { ok: false, stale: true, text: w.trial.kind === 'error' ? w.trial.text : SMART_BLOCK_WORDS.stale }
@@ -350,7 +403,7 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
         }
         const context = await live.loadContext()
         if (context.readFailed) return { ok: false, text: SMART_BLOCK_WORDS.couldNotCheck }
-        const built = w.build?.(context)
+        const built = await w.build?.(context)
         if (!built) return { ok: false, stale: true, text: SMART_BLOCK_WORDS.stale }
         try { await live.save(built.weeks) } catch (err) {
           console.error('Saving the smart block change failed:', err)
@@ -374,7 +427,7 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
       }
     },
     decline(key) {
-      const scope = key.replace(/:\d{4}-\d{2}-\d{2}$/, '')
+      const scope = scopeOfKey(key)
       live.memory.dismissed.add(scope)
       live.memory.dismissed.add(`any:week${live.liveWeek}`)
       live.memory.trial = undefined
@@ -382,6 +435,7 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
     },
     canUndo: undoable,
     lastApplied: () => (undoable() ? live.memory.landing!.text : null),
+    quietKey: () => smartBlockQuietKey(live.quiet),
     async undo() {
       const l = live.memory.landing
       if (!l) return { ok: false, text: SMART_BLOCK_WORDS.noUndo }

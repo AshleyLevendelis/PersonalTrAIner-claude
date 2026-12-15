@@ -155,7 +155,7 @@ export function weeksChangedBy(before: MesocycleWeek[], after: MesocycleWeek[]):
 }
 
 /** Every row the rebuild may change that is still over his stated limit, re-priced through prescribeLoad. */
-async function repriceOverCeiling(
+export async function repriceOverCeiling(
   weeks: MesocycleWeek[],
   profile: UserProfile,
   fromWeek: number,

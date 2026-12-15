@@ -12267,7 +12267,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                                   summary={msg.receipt.summary}
                                   status={msg.receipt.status}
                                   receipt={msg.receipt.result}
-                                  undoAvailable={!!msg.receipt.undoToken && isWithinUndoWindow(msg.receipt.resolvedAt ?? null)}
+                                  // A BLOCK DECISION'S PUT-BACK IS KEPT IN MEMORY ONLY (smart-blocks-controller.ts): drawn only while the
+                                  // controller can still do it (gone after a reload or its ten minutes), never a button that cannot work.
+                                  undoAvailable={!!msg.receipt.undoToken && isWithinUndoWindow(msg.receipt.resolvedAt ?? null) && (msg.receipt.kind !== 'propose_block_decision' || !!smartBlocks?.canUndo())}
                                   undoUntil={undoWindowEndsAt(msg.receipt.resolvedAt)}
                                   onUndo={msg.receipt.undoToken ? () => handleUndoReceipt(i) : undefined}
                                   onViewProfile={

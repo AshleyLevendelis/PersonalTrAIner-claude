@@ -161,6 +161,11 @@ const RETURN_WEEK2_SETS = 0.85
 /**
  * The share of working sets for today after a month or more away. `sessionDates` are the dates of working sessions
  * BEFORE today (local YYYY-MM-DD, any order). 1 when no such break ended in the last two weeks.
+ *
+ * FOR PHASE 2'S CALLER (the smarter-blocks review, 15 Dec 2026, LOW 12): an EMPTY list means "no sessions", and this
+ * answers 1 (no break). A history that could NOT BE READ is not an empty one: the caller must not pass [] for a failed
+ * read, or a month away reads as "no break" and the full sets come back. Read it strict and hold the plan's sets on a
+ * failure, never this function's 1.
  */
 export function returnSetsFactor(sessionDates: readonly string[], today: string): number {
   const dates = [...new Set(sessionDates.filter(d => d < today))].sort()

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MesocycleWeek } from '@/lib/types'
 import type { SmartBlockController, SmartBlockTrial } from '@/lib/smart-blocks-controller'
+import { QUIET_CHANGED } from '@/lib/fat-loss-quiet'
 
 // ---------------------------------------------------------------------------
 // SMARTER BLOCKS ON THE SCREEN (smart-blocks-controller.ts; his 15 Dec 2026 "Offer, one tap"). The Exercise tab draws
@@ -22,12 +23,21 @@ export function SmartBlockOffer({ smartBlocks, mesocycle, className }: SmartBloc
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null)
   const latest = useRef(smartBlocks)
   latest.current = smartBlocks
+  // A RED FLAG IS ANNOUNCED (red-flag.ts, QUIET_CHANGED): the card asks again at once, never only when the plan changes.
+  const [announced, setAnnounced] = useState(0)
+  useEffect(() => {
+    const on = () => setAnnounced(n => n + 1)
+    window.addEventListener(QUIET_CHANGED, on)
+    return () => window.removeEventListener(QUIET_CHANGED, on)
+  }, [])
+  // THE QUIET CONDITIONS AS THEY STAND (a pause, pregnancy, a red flag): a change asks again (the lead's review, MEDIUM 6).
+  const quietKey = smartBlocks?.quietKey() ?? ''
 
   useEffect(() => {
     let cancelled = false
     void latest.current?.plan().then(t => { if (!cancelled) setTrial(t) })
     return () => { cancelled = true }
-  }, [mesocycle])
+  }, [mesocycle, quietKey, announced])
 
   if (!smartBlocks) return null
   const applied = smartBlocks.lastApplied()

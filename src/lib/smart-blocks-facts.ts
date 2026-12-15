@@ -1,19 +1,29 @@
 // ---------------------------------------------------------------------------
 // SMARTER BLOCKS: THE FACTS, READ FROM THE STORE (smart-blocks-controller.ts asks; docs/plans/smart-blocks.md).
 //
-// A day counts as trained when it holds a working set, a finished session or a logged cardio session (a day swapped for
-// an activity and logged is a session done: his 8 Nov "Count it as a session"). ANY read that fails makes the whole
-// answer `readFailed`, and the controller offers nothing: a failed read is never "he trained nothing".
-// Reads use select('*') (CLAUDE.md: a named column is a migration dependency).
+// EVERY DAY IS CLASSIFIED BY THE WEEK STRIP'S OWN BUILDER (useTrainingWeek.ts buildTrainingWeekDays, the reader behind
+// Home's "N of M", the coach's week review and the strip): the lead's review of 15 Dec 2026, HIGH 2-3. So a day marked
+// missed, a rest he chose and a swap with nothing logged are never "trained"; a moved session counts where it ran; a
+// swap with its activity logged counts as done (his 8 Nov "Count it as a session"); and a session trained on another
+// day is work done (tallySessions, smart-blocks.ts). No second definition of a session done lives here.
+//
+// ANY read that fails makes the whole answer `readFailed`, and the controller offers nothing: a failed read is never "he
+// trained nothing" (the week read throws on a failed set read; moves use the checked read; each lift's history and the
+// last session are read STRICT). Lift dates are his LOCAL dates, as every other date here is (LOW 8).
 // ---------------------------------------------------------------------------
 
-import { supabase } from './supabase'
+import { buildTrainingWeekDays, dayCountsAsDone, dayCountsTowardWeek } from '../hooks/useTrainingWeek'
+import { getWeeklyDashboard, getSessionMovesInRangeChecked, type WeeklyDashboardDay } from './daily-tracking'
+import { weekWithLocalWork } from './week-local-work'
 import { getExerciseHistory, type ExerciseHistorySession } from './exercise-history'
 import { getExerciseId } from './exercise-db'
 import { getLastWorkingSessionDate } from './set-log-store'
-import { getLocalDateString } from './dev-clock'
-import type { LiftSessionPoint } from './smart-blocks'
+import { planPausedSince } from './plan-pause'
+import { dayHasSession } from './day-verbs'
+import { addDays, type SessionMove } from './session-move'
+import { mondayOfDate, type LiftSessionPoint, type SmartBlockDay } from './smart-blocks'
 import type { SmartBlockFacts } from './smart-blocks-controller'
+import type { MesocycleWeek, WorkoutDay } from './types'
 
 /** A session's top set: the heaviest weight, and the most reps done at it. */
 function liftPoint(s: ExerciseHistorySession): LiftSessionPoint {
@@ -22,32 +32,69 @@ function liftPoint(s: ExerciseHistorySession): LiftSessionPoint {
   return { date: s.date, topKg: s.topSetWeightKg, topReps, e1rm: s.topSetE1RM }
 }
 
-export async function loadSmartBlockFacts(profileId: string, req: { from: string; to: string; mainLifts: string[] }): Promise<SmartBlockFacts & { lastSessionBefore?: string | null }> {
+export interface SmartBlockFactsRequest {
+  from: string
+  /** Today (local YYYY-MM-DD). */
+  to: string
+  mainLifts: string[]
+  mesocycle: MesocycleWeek[]
+  planCreatedAt: string | undefined
+  /** Today's plan week's days (what the strip is handed for today's week). */
+  livePlan: WorkoutDay[]
+}
+
+/** The store reads, injectable so the gate drives this very reader on fake rows (test:smart-blocks §8). */
+export interface SmartBlockFactsDeps {
+  /** The week strip's read: throws on any failed read. */
+  readDays: (from: string, to: string) => Promise<WeeklyDashboardDay[]>
+  readMoves: (from: string, to: string) => Promise<{ moves: SessionMove[]; failed: boolean }>
+  /** One lift's history, STRICT (throws on a failed read) and on local dates. */
+  readLift: (name: string) => Promise<ExerciseHistorySession[]>
+  /** The last working session before a date, STRICT. */
+  readLastSession: (before: string) => Promise<string | null>
+  pausedSince: () => string | null
+}
+
+export function storeDeps(profileId: string): SmartBlockFactsDeps {
+  return {
+    readDays: (from, to) => getWeeklyDashboard(profileId, from, to).then(week => weekWithLocalWork(profileId, week, from, to, true)),
+    readMoves: (from, to) => getSessionMovesInRangeChecked(profileId, from, to),
+    readLift: name => getExerciseHistory(profileId, getExerciseId(name), 300, { strict: true, localDates: true }),
+    readLastSession: before => getLastWorkingSessionDate(profileId, before, undefined, { strict: true }),
+    pausedSince: () => planPausedSince(profileId),
+  }
+}
+
+export async function loadSmartBlockFacts(profileId: string, req: SmartBlockFactsRequest, deps: SmartBlockFactsDeps = storeDeps(profileId)): Promise<SmartBlockFacts> {
   try {
-    const [sessions, sets, cardio] = await Promise.all([
-      supabase.from('workout_sessions').select('*').eq('profile_id', profileId).gte('date', req.from).lte('date', req.to),
-      supabase.from('exercise_set_logs').select('*').eq('user_id', profileId).eq('is_warmup', false)
-        .gte('completed_at', new Date(`${req.from}T00:00:00`).toISOString()).lt('completed_at', new Date(`${req.to}T23:59:59`).toISOString()),
-      supabase.from('cardio_logs').select('*').eq('user_id', profileId).gte('date', req.from).lte('date', req.to),
-    ])
-    if (sessions.error || sets.error || cardio.error) return { sessions: [], lifts: {}, readFailed: true }
-    const byDate = new Map<string, number | null>()
-    for (const r of (sessions.data ?? []) as { date: string; effort?: number | null }[]) byDate.set(r.date, r.effort ?? byDate.get(r.date) ?? null)
-    for (const r of (sets.data ?? []) as { completed_at: string; drop_index?: number | null }[]) {
-      if ((r.drop_index ?? 0) !== 0) continue
-      const d = getLocalDateString(new Date(r.completed_at))
-      if (!byDate.has(d)) byDate.set(d, null)
+    // WHOLE MONDAY-TO-SUNDAY WEEKS, from the Monday of the first date to the Sunday of today's week.
+    const firstMonday = mondayOfDate(req.from)
+    const lastMonday = mondayOfDate(req.to)
+    const [dashboard, moves] = await Promise.all([deps.readDays(firstMonday, addDays(lastMonday, 6)), deps.readMoves(firstMonday, addDays(lastMonday, 6))])
+    if (moves.failed) return { days: [], lifts: {}, readFailed: true }
+    const pausedSince = deps.pausedSince()
+    const days: SmartBlockDay[] = []
+    for (let m = firstMonday; m <= lastMonday; m = addDays(m, 7)) {
+      const week = buildTrainingWeekDays({
+        monday: new Date(`${m}T12:00:00`), today: req.to, plan: req.livePlan, mesocycle: req.mesocycle,
+        planCreatedAt: req.planCreatedAt, dashboard, moves: moves.moves, loading: false, pausedSince,
+      })
+      for (const d of week) {
+        const done = dayCountsAsDone(d)
+        const worked = done || d.state === 'done' || d.state === 'partial'
+        const effort = (dashboard.find(x => x.date === d.date)?.session as { effort?: number | null } | null | undefined)?.effort ?? null
+        days.push({ date: d.date, counts: dayCountsTowardWeek(d), done, worked, extra: worked && !dayHasSession(d.session), effort })
+      }
     }
-    for (const r of (cardio.data ?? []) as { date: string }[]) if (!byDate.has(r.date)) byDate.set(r.date, null)
     const lifts: Record<string, LiftSessionPoint[]> = {}
     await Promise.all(req.mainLifts.map(async name => {
-      const history = await getExerciseHistory(profileId, getExerciseId(name))
+      const history = await deps.readLift(name)
       lifts[name] = history.filter(s => s.date >= req.from && s.date <= req.to).map(liftPoint).sort((a, b) => a.date.localeCompare(b.date))
     }))
-    const lastSessionBefore = await getLastWorkingSessionDate(profileId, req.to, undefined, { strict: true })
-    return { sessions: [...byDate].map(([date, effort]) => ({ date, effort })), lifts, lastSessionBefore }
+    const lastSessionBefore = await deps.readLastSession(req.to)
+    return { days, lifts, lastSessionBefore }
   } catch (err) {
     console.error('Reading the facts for the block review failed:', err)
-    return { sessions: [], lifts: {}, readFailed: true }
+    return { days: [], lifts: {}, readFailed: true }
   }
 }

@@ -987,6 +987,9 @@ function App() {
       profile, mesocycle, planCreatedAt: createdAt,
       liveWeek: getActiveMesocycleWeek(createdAt, now, mesocycle.length || 4), today,
       paused: isPausedOn(today, profile.plan_paused_since ?? dueDatePauseSince(profile, today)),
+      exclusions: effectiveExclusions,
+      // The plan as STORED, read again at the tap: a card worked out on a plan changed since is refused.
+      readStored: () => restoreMesocycle(profile.id!).then(r => r?.weeks ?? null).catch(() => null),
       memory: smartBlockMemory.current,
       loadContext: () => loadPlanEditContext(profile, mesocycle, createdAt),
       save: weeks => saveMesocycle(profile.id!, weeks, createdAt),

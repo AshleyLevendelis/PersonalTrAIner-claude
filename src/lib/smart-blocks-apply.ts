@@ -4,11 +4,17 @@
 // Every function returns new weeks and never touches a day the caller's `changeable` guard refuses (a trained day, a
 // day before today, a session moved and still owed). None of them prices a lift: today's card prices every lift off his
 // LOG (progression-engine.ts, layoff.ts), so a copied week's printed weight is a starting point, as everywhere.
-// HARD STOPS ARE NEVER REOPENED: a copy is of weeks the plan already held for him, built under the same injuries, bans,
-// ceilings and kit; nothing is generated. Pregnancy is refused before any of this runs (smart-blocks.ts quiet).
+//
+// WHAT THIS FILE DOES NOT DO, AND WHO DOES (the lead's review of 15 Dec 2026, HIGH 1): a copy is of weeks the plan held
+// for him WHEN THEY WERE BUILT, and a ban, a lasting injury, a kit change, an ease-off or a lower ceiling added since is
+// not in them. These functions are pure and copy only; the controller runs every written day through
+// smart-blocks-stops.ts (the rebuild road's own hard stops, stopsOnKeptDays, the settle tail, the ceiling re-price and
+// the late-pregnancy hold) before anything is saved or shown. Never save what these return without it.
 // ---------------------------------------------------------------------------
 
 import type { Exercise, MesocycleWeek, WorkoutDay } from './types'
+import { getExerciseEntry } from './exercise-db'
+import { isLastCarrierOfPattern } from './exercise-plan'
 
 export type DayGuard = (weekNumber: number, dayName: string) => boolean
 
@@ -21,20 +27,42 @@ function planOwnDay(d: WorkoutDay): WorkoutDay | null {
   return d
 }
 
-/** A copied exercise is never a testing-week lift: its build-up becomes a block start's (still builds up to set 1). */
-function copiedExercise(ex: Exercise): Exercise {
-  const { block_hold_note: _hold, ...rest } = ex
-  return rest.calibration_ramp === 'first' ? { ...rest, calibration_ramp: 'block' } : { ...rest }
+/**
+ * A COPIED EXERCISE IS A NORMAL BLOCK'S, NEVER A TESTING WEEK'S (the lead's review, MEDIUM 7). A full testing-week ramp
+ * ('first') becomes a block start's ('block': still builds up to set 1); a LIGHT one (a beginner, a novice's spinal lift,
+ * from 60) becomes no ramp at all, as a normal block start gives such a lifter (exercise-plan.ts withCalibrationRamp:
+ * 'light' only on the testing week). The testing week's price markers go (find-your-weight, evidence already used), and
+ * `priceFrom` (the same lift in the block's first ordinary week) replaces a testing-week price and its words.
+ */
+function copiedExercise(ex: Exercise, priceFrom?: Exercise): Exercise {
+  const { block_hold_note: _hold, find_weight_price: _find, calibration_anchored_kg: _anchored, ramp_priced_max_kg: _priced, ...rest } = ex
+  const out: Exercise = { ...rest }
+  if (rest.calibration_ramp === 'first') out.calibration_ramp = 'block'
+  else if (rest.calibration_ramp === 'light') delete out.calibration_ramp
+  if (!priceFrom) return out
+  return {
+    ...out,
+    suggested_load_kg: priceFrom.suggested_load_kg,
+    suggested_load: priceFrom.suggested_load,
+    per_set_load: priceFrom.per_set_load,
+    load_guidance: priceFrom.load_guidance,
+    load_source: priceFrom.load_source,
+    intensity: priceFrom.intensity,
+  }
 }
 
-function copiedDay(d: WorkoutDay): WorkoutDay | null {
+function copiedDay(d: WorkoutDay, priceWeek?: MesocycleWeek): WorkoutDay | null {
   const own = planOwnDay(d)
   if (!own) return null
-  return { ...own, exercises: own.exercises.map(copiedExercise) }
+  const sameDay = priceWeek?.days.find(x => x.day === own.day)
+  const priceOf = (name: string) => sameDay?.exercises.find(e => e.name === name) ?? priceWeek?.days.flatMap(x => x.exercises).find(e => e.name === name)
+  return { ...own, exercises: own.exercises.map(e => copiedExercise(e, priceWeek ? priceOf(e.name) : undefined)) }
 }
 
-function relabel(label: string, weekNumber: number): string {
-  return /^Week \d+/.test(label) ? label.replace(/^Week \d+/, `Week ${weekNumber}`) : label
+/** "Week 5 — Base (wk 1 of block 1)" -> "Week 9 — Base (wk 1 of block 2)": the week's number and its block's. */
+function relabel(label: string, weekNumber: number, blockNumber?: number): string {
+  const numbered = /^Week \d+/.test(label) ? label.replace(/^Week \d+/, `Week ${weekNumber}`) : label
+  return blockNumber != null ? numbered.replace(/\bof block \d+/, `of block ${blockNumber}`) : numbered
 }
 
 export const SMART_NOTES = {
@@ -45,6 +73,8 @@ export const SMART_NOTES = {
 } as const
 
 const withNote = (w: MesocycleWeek, note: string): string => (w.coach_note?.includes(note) ? w.coach_note : w.coach_note ? `${note} ${w.coach_note}` : note)
+/** A copied testing week's own note ("find your weights") is not true of a normal week: the block's first ordinary week's note is. */
+const copyNote = (w: MesocycleWeek, priceWeek: MesocycleWeek | undefined, note: string): string => (priceWeek ? withNote(priceWeek, note) : withNote(w, note))
 
 /**
  * The first copied week over the week it replaces: a day that may be written takes the copy, a day that may not (a day
@@ -77,16 +107,19 @@ export function repeatBlock(mesocycle: readonly MesocycleWeek[], endedBlock: num
   if (!starting || starting.block_number !== endedBlock + 1) return null
   if (starting.days.some(d => trained(starting.week_number, d.day))) return null
   const shift = source.length
+  // A TESTING WEEK COPIED is priced and worded as the block's first ordinary week (MEDIUM 7).
+  const ordinary = source.find(w => !w.isCalibrationWeek && !w.is_deload)
   const copies: MesocycleWeek[] = source.map((w, i) => {
     const weekNumber = firstNew + i
-    const days = w.days.map(copiedDay).filter((d): d is WorkoutDay => !!d)
+    const priceWeek = w.isCalibrationWeek ? ordinary : undefined
+    const days = w.days.map(d => copiedDay(d, priceWeek)).filter((d): d is WorkoutDay => !!d)
     return {
       ...w,
       week_number: weekNumber,
       block_number: endedBlock + 1,
-      label: relabel(w.label, weekNumber),
+      label: relabel(priceWeek?.label ?? w.label, weekNumber, endedBlock + 1),
       isCalibrationWeek: false,
-      coach_note: withNote(w, SMART_NOTES.repeatBlock(endedBlock)),
+      coach_note: copyNote(w, priceWeek, SMART_NOTES.repeatBlock(endedBlock)),
       days: i === 0 ? overDaysBehind(days, starting, writable) : days,
     }
   })
@@ -95,7 +128,7 @@ export function repeatBlock(mesocycle: readonly MesocycleWeek[], endedBlock: num
     ...w,
     week_number: w.week_number + shift,
     block_number: (w.block_number ?? 1) + 1,
-    label: relabel(w.label, w.week_number + shift),
+    label: relabel(w.label, w.week_number + shift, (w.block_number ?? 1) + 1),
   }))
   return [...before, ...copies, ...after]
 }
@@ -113,7 +146,7 @@ export function repeatWeek(mesocycle: readonly MesocycleWeek[], liveWeek: number
   if (live.block_number !== missed.block_number || live.is_deload || live.isCalibrationWeek || missed.is_deload || missed.isCalibrationWeek) return null
   if (live.days.some(d => trained(liveWeek, d.day))) return null
   const kept = live.days.filter(placedByHim)
-  const copies = missed.days.map(copiedDay).filter((d): d is WorkoutDay => !!d && !kept.some(k => k.day === d.day))
+  const copies = missed.days.map(d => copiedDay(d)).filter((d): d is WorkoutDay => !!d && !kept.some(k => k.day === d.day))
   const days = [...overDaysBehind(copies, { ...live, days: live.days.filter(d => !placedByHim(d)) }, writable), ...kept]
   if (!days.some(d => writable(liveWeek, d.day) && copies.includes(d))) return null
   const next: MesocycleWeek = { ...live, days, coach_note: withNote(live, SMART_NOTES.repeatWeek(missed.week_number)) }
@@ -162,23 +195,48 @@ export function easierWeek(mesocycle: readonly MesocycleWeek[], liveWeek: number
  * KEEP THE MAIN LIFTS, DROP THE EXTRAS, from today to the end of this week: warm-up, main lift, the second-tier
  * compounds and any rehab drill (`keep`) stay; isolation and finisher work goes. A day that would keep no lifting work
  * is left as it is.
+ *
+ * NEVER (the lead's review, MEDIUM 4; CSCS: fewer sets, never a missing pattern, the pattern-floor ruling of 18 Sep 2026):
+ *   - the week's LAST exercise covering a fundamental movement pattern (push, pull, hinge, squat, carry, rotation:
+ *     isLastCarrierOfPattern, read over every exercise the week keeps, the days not changed included);
+ *   - the goal's conditioning (an intervals prescription or a cardio move; a day's own cardio is kept with the day).
+ * A superset half that loses its partner is repaired (label and its "alternate" rest) by the settle pass the controller
+ * runs on every changed day (settle-week.ts clearOrphanedSupersetLabels), which also rebuilds the warm-up.
  */
+const isConditioning = (ex: Exercise): boolean => ex.prescription_type === 'intervals' || getExerciseEntry(ex.name)?.mechanics_tier === 'cardio'
+
 export function dropExtras(mesocycle: readonly MesocycleWeek[], liveWeek: number, changeable: DayGuard, keep: (ex: Exercise) => boolean): { weeks: MesocycleWeek[]; dropped: number; days: string[] } | null {
   const live = mesocycle.find(w => w.week_number === liveWeek)
   if (!live) return null
+  const byTier = (ex: Exercise) => ex.tier === 'tier_0_primer' || ex.tier === 'tier_1_primary' || ex.tier === 'tier_2_secondary' || keep(ex) || isConditioning(ex)
+  // What each day would keep by tier alone; the days not changed keep everything.
+  const kept = new Map<string, Exercise[]>()
+  for (const d of live.days) {
+    const open = changeable(liveWeek, d.day) && d.exercises.length > 0
+    kept.set(d.day, open ? d.exercises.filter(byTier) : [...d.exercises])
+  }
+  // THE PATTERN FLOOR, over the whole week: an extra whose pattern nothing kept carries stays.
+  for (const d of live.days) {
+    if (!changeable(liveWeek, d.day) || d.exercises.length === 0) continue
+    for (const ex of d.exercises) {
+      const k = kept.get(d.day)!
+      if (k.includes(ex)) continue
+      const week = [...live.days.flatMap(x => kept.get(x.day) ?? []), ex].map(e => getExerciseEntry(e.name))
+      if (isLastCarrierOfPattern(week, week.length - 1)) kept.set(d.day, d.exercises.filter(e => k.includes(e) || e === ex))
+    }
+  }
   let dropped = 0
   const days: string[] = []
   const nextDays = live.days.map(d => {
     if (!changeable(liveWeek, d.day) || d.exercises.length === 0) return d
-    const kept = d.exercises.filter(ex => ex.tier === 'tier_0_primer' || ex.tier === 'tier_1_primary' || ex.tier === 'tier_2_secondary' || keep(ex))
-    const lifting = kept.filter(ex => ex.tier !== 'tier_0_primer')
-    if (lifting.length === 0 || kept.length === d.exercises.length) return d
-    dropped += d.exercises.length - kept.length
+    const k = kept.get(d.day)!
+    const lifting = k.filter(ex => ex.tier !== 'tier_0_primer')
+    if (lifting.length === 0 || k.length === d.exercises.length) return d
+    dropped += d.exercises.length - k.length
     days.push(d.day)
-    return { ...d, exercises: kept }
+    return { ...d, exercises: k }
   })
   if (dropped === 0) return null
   const next: MesocycleWeek = { ...live, days: nextDays, coach_note: withNote(live, SMART_NOTES.dropExtras) }
   return { weeks: mesocycle.map(w => (w.week_number === liveWeek ? next : w)), dropped, days }
 }
-
