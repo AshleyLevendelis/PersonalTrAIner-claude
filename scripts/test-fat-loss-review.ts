@@ -246,6 +246,39 @@ console.log('\n4. The tap reads the trend again; anything changed since refuses 
   check('sameOffer: a different trim amount does not', sameOffer({ ...trim, kcal: (trim.kcal ?? 0) - 10 }, r0.step, r0) === null)
 }
 
+console.log('\n4b. A change is said onto the person it was made for (B8b): a sign-in switch mid-tap moves nobody else')
+{
+  const ann = profile()
+  const ben = { ...profile(), id: 'ben-profile' } as UserProfile
+  let current: UserProfile = ann
+  const saved: string[] = []
+  const said: { forId: string; patch: Partial<UserProfile> }[] = []
+  const controller = makeFatLossController({
+    profile: () => current,
+    patch: (patch, forId) => { said.push({ forId, patch }) },
+    weightKg: () => current.weight_kg,
+    changed: () => {},
+    // The switch lands while the tap is re-reading the trend.
+    read: async p => { const r = readFatLossTrend({ ...inputs(p), eaten: food(seen(ann, null)) }); current = ben; return r },
+    save: async id => { saved.push(id); return 'saved' },
+  })
+  const r0 = read(ann)!
+  const a = await controller.apply(r0.options.find(o => o.kind === 'trim')!, r0.step)
+  check('B8b-1. the change is saved to Ann and said for Ann, though Ben is on screen when it lands',
+    a.ok && saved.join() === ann.id && said.length === 1 && said[0].forId === ann.id, { a, saved, said })
+  check('B8b-2. the Undo record names whose change it was', a.ok && a.record.forId === ann.id, a)
+  if (a.ok) {
+    const n = saved.length
+    // Ben's calories happen to read as Ann's change left hers, so only the record's owner can refuse it.
+    current = { ...ben, calorie_adjustment: a.record.written }
+    const u = await controller.undo(a.record)
+    check('B8b-3. Ann\'s Undo with Ben on screen puts nothing back and writes nothing to Ben', !u.ok && saved.length === n && said.length === 1, { u, saved })
+    current = { ...ann, calorie_adjustment: a.record.written }
+    const u2 = await controller.undo(a.record)
+    check('B8b-4. ...and with Ann back on screen it works, said for Ann', u2.ok && said[said.length - 1].forId === ann.id, { u2, said })
+  } else { check('B8b-3 (skipped)', false); check('B8b-4 (skipped)', false) }
+}
+
 console.log('\n5. Undo compares records, not key order, and leaves his own step target alone')
 {
   let current = profile()

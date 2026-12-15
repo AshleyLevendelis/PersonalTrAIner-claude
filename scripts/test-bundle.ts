@@ -1128,7 +1128,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 13 Dec 2026 by W8 (watch live sync), measured 4225 on the merged tree, so 4225.
   // RAISED 14 Dec 2026 by B7 (the ramp's three gaps), measured 4229, so 4229.
   // RAISED 14 Dec 2026 by the B7 review fixes: 4229 at 4bcd775 at the line, MEASURED 4229 (over by bytes), so 4230.
-  const TOTAL_BUDGET_KB = 4231
+  // RAISED 15 Dec 2026 by B8b (late App writes guarded): MEASURED 4231 at the line (over by bytes), so 4232.
+  const TOTAL_BUDGET_KB = 4232
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

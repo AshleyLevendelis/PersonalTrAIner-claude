@@ -17,7 +17,7 @@ import { generateMesocycle, setRandomSource, resetRandomSource } from '../src/li
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { setSupabaseClient } from '../src/lib/supabase'
 import { endAdaptationEarly, checkAndRevertExpiredAdaptations, recordEaseOffOrPutBack, type PlanAdaptationRow, type LivePlan } from '../src/lib/plan-adaptations-store'
-import { makeEaseOffReads, restoreClaimsScreen, forShownProfile } from '../src/lib/rebuild-guards'
+import { makeEaseOffReads, restoreClaimsScreen, forShownProfile, isShown } from '../src/lib/rebuild-guards'
 import { saveEaseOffWeeks, markEaseOffStandIns, bringStandInsBack, planAsSavedRead } from '../src/lib/pending-action-executor'
 import { toRow } from '../src/lib/mesocycle-shape'
 import { EASE_OFF_HALF_SAVED, easeOffHalfSaved, STAND_INS_PART_BACK_UNREAD } from '../src/lib/coach-voice'
@@ -614,7 +614,102 @@ async function main() {
     && /profilePatchedForShown = useMemo\(\(\) => forShownProfile\(shownId, \(\) => shownProfileId\.current, [^\n]*profilePatchedNow\.current\(patch\)\), \[shownId\]\)/.test(appH))
   const lateApp = [...appH.matchAll(/\.then\([^\n]*handleProfilePatched\(|saveMealsElsewhere[\s\S]{0,200}?handleProfilePatched\(|runPlanPause\([\s\S]{0,600}?handleProfilePatched\(|patch: patch => handleProfilePatched\(/g)]
   check('H5. App\'s own profile patches said after a save go through patchProfileFor (the person they were saved for)',
-    lateApp.length === 0 && (appH.match(/patchProfileFor\(/g) ?? []).length >= 5 && /if \(id != null && shownProfileId\.current === id\) handleProfilePatched\(patch\)/.test(appH), lateApp.map(m => m[0].slice(0, 80)))
+    lateApp.length === 0 && (appH.match(/patchProfileFor\(/g) ?? []).length >= 5 && /if \(stillShown\(id\)\) handleProfilePatched\(patch\)/.test(appH), lateApp.map(m => m[0].slice(0, 80)))
+  // H5b (B8b, 15 Dec 2026): the fat-loss controller's patch is said for the id its action STARTED with, never the profile
+  // read when the patch lands (its ref is rebuilt every render, so `profile?.id` there is whoever is on screen by then).
+  const fatHook = appH.slice(appH.indexOf('useFatLossTrend({'), appH.indexOf('useFatLossTrend({') + 400)
+  check('H5b. the fat-loss hook\'s patch goes to patchProfileFor with the id the controller hands it, never the profile on screen',
+    /patch: \((\w+), (\w+)\) => patchProfileFor\(\2, \1\)/.test(fatHook) && !/patchProfileFor\(profile\?\.id/.test(fatHook), fatHook)
+  check('H8. isShown: nobody bound, nobody shown, or somebody else shown is false; the same person is true',
+    isShown('a', 'a') && !isShown('a', 'b') && !isShown('a', null) && !isShown(null, null) && !isShown(undefined, 'a'))
+  // H9: every screen write App makes AFTER an await (or inside a .then) in its late handlers asks stillShown first, since
+  // that await. A property of the bodies, not of one handler's text: a new setter after an await without the ask fails.
+  const SETTERS = /\b(setMesocycle|setProfile|setMacros|setAdaptationMessages|setWriteError|setPlanInvalidation|setDueDateNotice|setLatestWeightKg|setTargetWeightAnchorKg|setExercisePlan|setMesocycleCreatedAt|setLogsVersion)\(/g
+  const bodyOf = (name: string): string => {
+    const at = appH.indexOf(`const ${name} = `)
+    if (at < 0) return ''
+    const rest = appH.slice(at + 1)
+    const end = rest.search(/\n  (const|type|let|function|useEffect|\/\/|\/\*\*) /)
+    return end < 0 ? '' : appH.slice(at, at + 1 + end)
+  }
+  const lateUnguarded = (body: string): string[] => {
+    const marks = [...body.matchAll(/\bawait\b|\.then\(/g)].map(m => m.index!)
+    const out: string[] = []
+    for (const m of body.matchAll(SETTERS)) {
+      // Clearing (`setX(null)`) never puts one person's data on another's screen.
+      if (body.startsWith('null)', m.index! + m[0].length)) continue
+      const before = marks.filter(i => i < m.index!)
+      if (before.length === 0) continue
+      // A guard inside a catch block that has closed covers only that branch, never what follows it.
+      let since = body.slice(before[before.length - 1], m.index!)
+      for (let c = since.search(/(?<!\.)\bcatch\s*(?:\([^)]*\))?\s*\{/); c >= 0; c = since.search(/(?<!\.)\bcatch\s*(?:\([^)]*\))?\s*\{/)) {
+        const open = since.indexOf('{', c)
+        let depth = 0, end = -1
+        for (let i = open; i < since.length; i++) { if (since[i] === '{') depth++; else if (since[i] === '}' && --depth === 0) { end = i; break } }
+        if (end < 0) break
+        since = since.slice(0, c) + since.slice(end + 1)
+      }
+      if (!/stillShown\(/.test(since)) out.push(body.slice(Math.max(0, m.index! - 60), m.index! + 30))
+    }
+    return out
+  }
+  check('H9a. the detector finds an lateUnguarded write after an await, and passes a guarded one',
+    lateUnguarded('const f = async () => { await x(); setMesocycle(a) }').length === 1
+    && lateUnguarded('const f = async () => { await x(); if (!stillShown(id)) return; setMesocycle(a) }').length === 0
+    && lateUnguarded('const f = () => { p.then(r => setProfile(r)) }').length === 1
+    && lateUnguarded('const f = async () => { await x(); setPlanInvalidation(null) }').length === 0
+    && lateUnguarded('const f = async () => { try { await x() } catch { if (!stillShown(id)) return; setMesocycle(b) } setMesocycle(a) }').length === 1)
+  const LATE = ['rebuildPlanFrom', 'handleCeilingsCorrected', 'runAutomaticRebuild', 'undoDueDateRebuild', 'handlePlanInvalidated', 'handleFirstSessionLifts', 'handleConfirmRebuild', 'handleWeightLogged', 'handleRestartPlan']
+  const bodies = LATE.map(n => [n, bodyOf(n)] as const)
+  const offenders = bodies.flatMap(([n, b]) => lateUnguarded(b).map(x => `${n}: ${x}`))
+  check('H9b. every late App handler asks stillShown (the id its action started for) before each screen write after an await',
+    bodies.every(([, b]) => b.length > 200 && /await|\.then\(/.test(b)) && offenders.length === 0, { offenders, empty: bodies.filter(([, b]) => b.length <= 200).map(([n]) => n) })
+  const macro = bodyOf('handleMacroSplitChange')
+  const revertAt = macro.indexOf('const revert = ')
+  const revertBody = revertAt >= 0 ? macro.slice(revertAt, macro.indexOf('\n    }', revertAt)) : ''
+  check('H9c. the macro split\'s revert (called from a .then) puts back only onto the person it was changed for',
+    /const forId = profile\.id/.test(macro) && /if \(!stillShown\(forId\)\) return false/.test(revertBody) && revertBody.indexOf('stillShown(') < revertBody.indexOf('setProfile('), revertBody)
+  check('H9d. the late write guard is the one definition (isShown with who is on screen now), shared with patchProfileFor',
+    /const stillShown = \(id: string \| null \| undefined\) => isShown\(id, shownProfileId\.current\)/.test(appH) && /if \(stillShown\(id\)\) handleProfilePatched\(patch\)/.test(appH))
+  const handedInv = [...appH.matchAll(/onPlanInvalidated=\{([^}]*)\}/g)].map(m => m[1])
+  const handedCeil = [...appH.matchAll(/onCeilingsCorrected=\{([^}]*)\}/g)].map(m => m[1])
+  check('H10. a screen\'s rebuild offer and ceiling re-price are handed bound to the profile drawn that render',
+    handedInv.length >= 2 && handedCeil.length >= 1 && handedInv.every(h => h === 'planInvalidatedForShown') && handedCeil.every(h => h === 'ceilingsCorrectedForShown')
+    && /planInvalidatedForShown = useMemo\(\(\) => forShownProfile\(shownId, \(\) => shownProfileId\.current,/.test(appH)
+    && /ceilingsCorrectedForShown = useMemo\(\(\) => forShownProfile\(shownId, \(\) => shownProfileId\.current,/.test(appH), { handedInv, handedCeil })
+  // H12-H14 (B8b review, 15 Dec 2026): a late action keeps SAVING the person's own data under their own id; only the
+  // screen is guarded. So no return (guarded or not) may stand between the action and its save.
+  const rpf = bodyOf('rebuildPlanFrom')
+  const writeAt = rpf.indexOf('const write = async')
+  const toSave = writeAt >= 0 ? rpf.slice(writeAt, rpf.indexOf('await saveMesocycle(p.id!', writeAt)) : ''
+  check('H12a. a rebuild saves her rebuilt plan under her id before any "not shown" return (a switch never drops her save)',
+    writeAt >= 0 && toSave.length > 0 && rpf.indexOf('await saveMesocycle(p.id!', writeAt) > writeAt && !/\breturn\b/.test(toSave), toSave)
+  const fsl = bodyOf('handleFirstSessionLifts')
+  const nextAt = fsl.indexOf('const next = ')
+  const toRebuild = nextAt >= 0 ? fsl.slice(nextAt, fsl.indexOf('await rebuildPlanFrom(next)', nextAt)) : ''
+  check('H12b. first-session lifts rebuild HIS plan after his numbers save, whoever is on screen by then',
+    nextAt >= 0 && fsl.indexOf('await rebuildPlanFrom(next)', nextAt) > nextAt && !/\breturn\b/.test(toRebuild), toRebuild)
+  const rsp = bodyOf('handleRestartPlan')
+  const rsSave = rsp.indexOf('await saveMesocycle(profile.id')
+  const toAdj = rsSave >= 0 ? rsp.slice(rsSave, rsp.indexOf('saveCalorieAdjustment(profile.id', rsSave)) : ''
+  check('H12c. the restart saves her plan and its fat-loss reset before any "not shown" return; the screen side is guarded',
+    rsSave >= 0 && rsp.indexOf('saveCalorieAdjustment(profile.id', rsSave) > rsSave && !/\breturn\b/.test(toAdj)
+    && /if \(!stillShown\(profile\.id\)\) return null\s+setMesocycle\(weeks\)/.test(rsp), toAdj)
+  const rar = bodyOf('runAutomaticRebuild')
+  const afterRun = rar.slice(rar.indexOf('await rebuildPlanFrom('))
+  const firstReturn = afterRun.search(/\breturn\b/)
+  check('H13a. a due-date rebuild whose person is no longer shown clears its "working" line before it stops',
+    firstReturn > 0 && /if \(!stillShown\(p\.id\)\) \{ setDueDateNotice\(n => \(n\?\.kind === 'working' \? null : n\)\); return \}/.test(afterRun.slice(0, firstReturn + 10)), afterRun.slice(0, 400))
+  const resetBody = bodyOf('handleReset')
+  check('H13b. a reset clears every per-person notice, the due-date line among them (a "working" line has no OK)',
+    ['setDueDateNotice(null)', 'setRebuildPreview(null)', 'setRebuildDoneFor(null)', 'setMealRefitError(null)', 'setPlanInvalidation(null)', 'setWriteError(null)'].every(x => resetBody.includes(x)), resetBody.length)
+  const refuse = bodyOf('refuseDueDate')
+  check('H14. a refused due date is said only to the person it was typed for',
+    /if \(stillShown\(id\)\) setWriteError\(refusal\)/.test(refuse) && !/^\s*setWriteError\(refusal\)/m.test(refuse), refuse)
+  const exH = strip(readFileSync(new URL('../src/components/exercise/ExerciseTab.tsx', import.meta.url), 'utf8'))
+  const mirror = exH.slice(exH.indexOf('if (r.addInjuryCode'), exH.indexOf('if (r.addInjuryCode') + 220)
+  check('H11. the Exercise row mirrors a noted injury only when it is not already listed',
+    /if \(r\.addInjuryCode && !\(saved\.injuries \?\? \[\]\)\.includes\(r\.addInjuryCode\)\) onProfileChanged/.test(mirror), mirror)
   const chatH = strip(readFileSync(new URL('../src/components/ChatAssistant.tsx', import.meta.url), 'utf8'))
   const lastingAt = chatH.indexOf("row.kind === 'propose_injury_as_lasting'")
   const lastingBlock = lastingAt >= 0 ? chatH.slice(lastingAt, chatH.indexOf("title = ok ? RECEIPTS['propose_injury_as_lasting']", lastingAt)) : ''

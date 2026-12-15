@@ -124,7 +124,7 @@ async function main() {
   console.log('\n5. App: automatic means no question, a line, Undo, and a failure said')
   {
     const app = strip(readFileSync('src/App.tsx', 'utf8'))
-    check('every change that may rebuild comes through one handler, on Profile and the chat', (app.match(/onPlanInvalidated=\{handlePlanInvalidated\}/g) ?? []).length === 2 && !/onPlanInvalidated=\{setPlanInvalidation\}/.test(app))
+    check('every change that may rebuild comes through one handler, on Profile and the chat', (app.match(/onPlanInvalidated=\{planInvalidatedForShown\}/g) ?? []).length === 2 && /planInvalidatedNow\.current = handlePlanInvalidated/.test(app) && !/onPlanInvalidated=\{setPlanInvalidation\}/.test(app))
     // 12 Dec 2026 (#13): the automatic branch first asks the reader whether the date can be used.
     check('...which runs an automatic one and offers the rest', /const handlePlanInvalidated = \(inv: PlanInvalidation\) => \{\s*if \(inv\.automatic\) \{[\s\S]{0,900}?void runAutomaticRebuild\(inv\)[\s\S]{0,40}?\} else setPlanInvalidation\(inv\)/.test(app))
     const run = app.slice(app.indexOf('const runAutomaticRebuild'), app.indexOf('const undoDueDateRebuild'))
