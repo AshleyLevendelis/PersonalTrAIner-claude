@@ -216,7 +216,9 @@ export function makeReadinessController(live: ReadinessLive): ReadinessControlle
       // AFTER "TRAIN AS PLANNED" (screen) OR "NOT NOW" (chat) TODAY, this morning's taps are his answer and are never
       // read again (item 7): only what he says now can build a card.
       const base = declinedToday() ? {} : todays()?.answers
-      if (read.pain) { setOutcome('hurts', { ...base, ...read.answers }, 'chat'); return { kind: 'hurts', text: W.hurtsQuestion } }
+      // A PAIN WORD NEVER CLEARS A DECLINE (the lead's re-review, 15 Dec 2026): the triage question is asked, and a card from
+      // before "Train as planned" stays unapplied.
+      if (read.pain) { if (!declinedToday()) setOutcome('hurts', { ...base, ...read.answers }, 'chat'); return { kind: 'hurts', text: W.hurtsQuestion } }
       let g: Gate
       try { g = await gate() } catch { g = no('error', 'error', W.couldNotCheck) }
       if (!g.ok) return { kind: g.kind, text: g.text }
@@ -248,7 +250,7 @@ export function makeReadinessController(live: ReadinessLive): ReadinessControlle
     },
     decline() { if (!todays() || ACTIVE_OUTCOMES.includes(todays()!.outcome)) setOutcome('declined') },
     skip() { if (!todays()) setOutcome('skipped', {}) },
-    hurts() { setOutcome('hurts') },
+    hurts() { if (!declinedToday()) setOutcome('hurts') },
     canUndo: undoable,
     async undo() {
       const l = live.memory.landing

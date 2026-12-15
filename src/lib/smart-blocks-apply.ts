@@ -51,8 +51,21 @@ function copiedExercise(ex: Exercise, priceFrom?: Exercise): Exercise {
   }
 }
 
+/** A day "make it easier" or the readiness check-in lightened, as the PLAN had it: each exercise the plan held takes its
+ *  planned sets and effort again and both marks go (the lead's re-review, 15 Dec 2026), so a repeated week or block
+ *  never copies one day's cut forward, nor a mark that would keep either phase from ever offering on the copy. */
+function asPlannedDay(d: WorkoutDay): WorkoutDay {
+  const from = d.lightened_from
+  const out: WorkoutDay = from
+    ? { ...d, exercises: d.exercises.map(ex => { const was = from.planned.exercises.find(e => e.name === ex.name); return was ? { ...ex, sets: was.sets, intensity: was.intensity } : ex }) }
+    : { ...d }
+  delete out.lightened_from
+  delete out.lightened_today
+  return out
+}
+
 function copiedDay(d: WorkoutDay, priceWeek?: MesocycleWeek): WorkoutDay | null {
-  const own = planOwnDay(d)
+  const own = planOwnDay(asPlannedDay(d))
   if (!own) return null
   const sameDay = priceWeek?.days.find(x => x.day === own.day)
   const priceOf = (name: string) => sameDay?.exercises.find(e => e.name === name) ?? priceWeek?.days.flatMap(x => x.exercises).find(e => e.name === name)

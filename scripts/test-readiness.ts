@@ -392,6 +392,14 @@ async function run() {
   const rdc = tdc.kind === 'offer' ? await makeReadinessController(dc.live).confirm(tdc.key) : null
   check("...and the morning's card is not applied after it", !!rdc && !rdc.ok && dc.saved.length === 0, rdc)
   check('...and the screen does not ask again', !(await makeReadinessController(dc.live).due()).ask)
+  // A PAIN WORD AFTER THE DECLINE never clears it (the lead's re-review): the morning's card stays unapplied.
+  const pd = fake()
+  const tpd = await makeReadinessController(pd.live).answer(BAD)
+  makeReadinessController(pd.live).decline()
+  const ppd = await makeReadinessController(pd.live).fromChat('my knee hurts a bit')
+  makeReadinessController(pd.live).hurts()
+  const rpd = tpd.kind === 'offer' ? await makeReadinessController(pd.live).confirm(tpd.key) : null
+  check("a pain word after 'Train as planned' asks the triage and the morning's card still does not apply", ppd.kind === 'hurts' && !!rpd && !rpd.ok && pd.saved.length === 0, { ppd, rpd })
   const own = await makeReadinessController(dc.live).fromChat("slept terribly and I'm absolutely knackered")
   check('...but what he says NOW can still build a card', own.kind === 'offer', own)
 

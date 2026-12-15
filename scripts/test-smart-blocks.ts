@@ -414,6 +414,11 @@ async function run() {
   const rx = tx.kind === 'offer' && tx.offer === 'easier_week' ? await makeSmartBlockController(hx.live).confirm(tx.key) : null
   check('cross-phase: a lighter week leaves a day the readiness check-in already lightened as it is', !!rx?.ok && setsOn(hx.saved[0], 3, 'Monday') === setsOn(PLAN, 3, 'Monday'), { tx, rx })
   check('...and still eases the rest of the week (the case binds)', !!rx?.ok && setsOn(hx.saved[0], 3, 'Wednesday') !== setsOn(PLAN, 3, 'Wednesday'))
+  // A LIGHTENED DAY IS NEVER COPIED FORWARD (the lead's re-review): a repeat carries the planned day, no cut, no mark.
+  const litPlan = PLAN.map(w => (w.week_number !== 2 ? w : { ...w, days: w.days.map(d => (d.day !== 'Monday' ? d : { ...d, exercises: d.exercises.map(e => ({ ...e, sets: 1 })), lightened_today: true, lightened_from: { planned: d, left: 'x' } })) }))
+  const rwLit = repeatWeek(litPlan, 3, ALL, NONE)
+  const copiedMon = rwLit?.find(w => w.week_number === 3)?.days.find(d => d.day === 'Monday')
+  check('a repeated week copies the PLANNED day, never a lightened one or its mark', !!copiedMon && !copiedMon.lightened_from && !copiedMon.lightened_today && JSON.stringify(copiedMon.exercises.map(e => e.sets)) === setsOn(PLAN, 2, 'Monday') && setsOn(PLAN, 2, 'Monday') !== JSON.stringify(PLAN[1].days[0].exercises.map(() => 1)), copiedMon?.exercises.map(e => e.sets))
   const fx = fake({ today: '2026-09-25', liveWeek: 3, sessions: ['2026-09-07', '2026-09-09', '2026-09-11', '2026-09-14', '2026-09-16', '2026-09-18'], plan: markDay(PLAN, 3, 'Friday') })
   const tfx = await makeSmartBlockController(fx.live).plan()
   check('cross-phase: drop-the-extras is not offered on a day already lightened (today the only day left)', tfx.kind !== 'offer', tfx)

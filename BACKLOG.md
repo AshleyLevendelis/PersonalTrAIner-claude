@@ -2,6 +2,15 @@
 
 Newest first. One line each.
 
+- [x] **READINESS, THE LEAD'S RE-REVIEW, 15 DEC 2026: a decline holds through a pain word; a repeat copies the planned
+  day.** (1) After "Train as planned" or "Not now", a pain word in the chat (or the screen's "Something hurts") set the
+  day's outcome to "hurts", which cleared the decline, so the morning's card could still apply. A pain word now asks the
+  triage and leaves the decline in place. (2) A repeated week or block copied a day "make it easier" or the check-in had
+  lightened: the cut sets and the marks, so neither phase would ever offer on the copy. A copy now takes the plan's own
+  sets and effort and no mark (`asPlannedDay`). CSCS: a repeat is the plan's week, never one day's fatigue response.
+  `test:readiness` 144, `test:smart-blocks` 197; 3 mutations, 3 caught. Left (low): a later chat turn reading "as
+  planned" leaves an earlier card live until its key goes stale; phase 1 and readiness each read the facts once per
+  gate (latency only).
 - [x] **READINESS CHECK-IN: THE LEAD'S CODE REVIEW, 8 DEFECTS FIXED, 15 DEC 2026, branch `claude/p2-readiness`.** All
   found by the lead's review of `1a70a4e`; decided here (mechanical, or CSCS mine with the basis below). No new feature.
   (1) **Coach path parity (MEDIUM-HIGH).** The chat's card and the tap checked only quiet and the day; they skipped
