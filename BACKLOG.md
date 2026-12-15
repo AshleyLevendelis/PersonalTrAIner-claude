@@ -2,6 +2,45 @@
 
 Newest first. One line each.
 
+- [x] **READINESS CHECK-IN: THE LEAD'S CODE REVIEW, 8 DEFECTS FIXED, 15 DEC 2026, branch `claude/p2-readiness`.** All
+  found by the lead's review of `1a70a4e`; decided here (mechanical, or CSCS mine with the basis below). No new feature.
+  (1) **Coach path parity (MEDIUM-HIGH).** The chat's card and the tap checked only quiet and the day; they skipped
+  phase 1's card being up, the long-break restart and the first session back from a break, which the screen honoured.
+  Now ONE function (`gate()` in `readiness-controller.ts`) holds every quiet condition and `due()`, `answer()`,
+  `fromChat()` and `confirm()` all call it, so the chat can never offer what the screen would not and an Apply re-asks
+  everything at the tap.
+  (2) **The wrong session made lighter when sessions had moved (MEDIUM-HIGH).** Today was found by its plan date and
+  moves were ignored. Now `planRowsOnDate` (plan-guard, which resolves moves through `sessionForDate`, the Exercise
+  tab's own resolver; no new resolver): a session moved ONTO today is the one lightened; a session moved AWAY, or a day
+  marked missed, rested or swapped (`closedDates`, newly exposed by `loadPlanEditContext`), offers nothing.
+  (3) **Cuts stacked across phases (MEDIUM).** One reading for both sides (`dayAlreadyLightened`, `weekAlreadyEased` in
+  `smart-blocks-apply.ts`): phase 1's easier week and drop-the-extras skip a day carrying the readiness / "make it
+  easier" mark; readiness offers nothing on such a day or on a week phase 1 eased OR stripped of extras (it checked only
+  the easier week). CSCS: one dip for a tired day, never two stacked; two cuts would take the day below what either rule
+  meant (the main-lift floor of 2 sets and the 40% accessory cut were each sized as the WHOLE reduction).
+  (4) **Rehab drills were cut (MEDIUM).** A rehab drill for a flagged joint now keeps its sets and effort on a lighter
+  day, by phase 1's own check (`rehabCheckFor`, one function both phases are handed). CSCS: the drill is there for the
+  joint, not for training stress; a tired day is no reason to do less of what keeps it working.
+  (5) A failed next-days read went to the coach as `''`, the same as "no clash"; it now sends `DAYS_AROUND_UNREAD`, the
+  session-review "couldn't read" pattern.
+  (6) Undo compared nothing it stored; it now refuses, in lighter-today's existing words (`CHANGED_SINCE`), whenever the
+  day reads differently from how Apply left it, by a fuller print (`fullDayPrint`: name, sets, reps, weight, effort,
+  rest, tier), because a second "make it easier" passes lighter-today's own name-and-sets print.
+  (7) "Train as planned" (screen) and "Not now" (the chat's card) are kept for today: a later chat turn reads only what
+  he says then, never the morning's taps; a card from before the decline is not applied; a later "as planned" answer no
+  longer wipes the decline (found by the new gate's own case: the morning card could still be applied).
+  (8) The phone's health read had no time limit inside both phases' facts read; it is now under `withinTime`
+  (time-limit.ts) and a timeout reads as ABSENT, never a sign.
+  **New wording for his review** (READINESS_WORDS): `otherOffer`, `restartOffered`, `backFromBreak` (the chat now says
+  why nothing is offered in those three cases).
+  **CSCS review:** (1) training effect: no change to what a lighter day is; it only stops a second cut, a cut on rehab,
+  and a cut on the wrong session; (2) takes away: nothing a coach would keep (a moved session is still lightened, as the
+  one he is about to do); (3) fundamentals: main-lift floor and rehab dose now hold whichever phase acted first;
+  (4) no floor or ceiling redefined; (5) in scope.
+  **Verified:** `test:readiness` 143 checks (37 new), `test:smart-blocks` 196 (3 new); 21 mutations, 21 caught, each
+  with the full check count run. Item 8 is held by a source check only (the reader is not injectable; no timeout was
+  driven). Derived gates: 228 `test:` gates reading the changed files, 227 green, `test:bundle` 1 kB over and its two budgets raised to today's measurement (app 1962, total 4290). Drivers: `verify:readiness` 33, `verify:smart-blocks` 21, `verify:setup-answers`, `verify:chat-missing-fields`, `verify:named-food-clash`, `verify:app-boot`, `verify:offer-text` green; `verify:chat-tester-rules` C7 (pregnancy due-date question) fails identically at `1a70a4e` (21 ran, 1 failed): pre-existing, not touched here. NOT on a real phone. Needs the
+  `chat-gemini` deploy only as before (no new server change).
 - [x] **THE READINESS CHECK-IN AND THE COACH LOOKING AHEAD (phase 2 of 3), 15 DEC 2026, branch `claude/p2-readiness`.**
   His ruling 15 Dec 2026, **"When signs look off"** (over "before every session" and over "once a week"). Plan:
   `docs/plans/readiness-checkin.md`. A 10-second check-in on Exercise before today's session (sleep, energy, soreness,
