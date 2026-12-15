@@ -35,9 +35,9 @@ export type ReadinessSign = 'short_sleep' | 'resting_hr' | 'missed_or_hard' | 'r
  */
 export const SIGNS_TO_ASK = 1
 /** Missed and very hard sessions in the last seven days, counted together (his brief: "two or more"). */
-export const MISSED_OR_HARD_AT = 2
+const MISSED_OR_HARD_AT = 2
 /** "Very hard": a session he rated 9 or 10 out of 10 (his own top band on the 1-10, session-effort.ts). */
-export const VERY_HARD_EFFORT = 9
+const VERY_HARD_EFFORT = 9
 const LOOK_BACK_DAYS = 7
 
 export interface ReadinessSignInput {

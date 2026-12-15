@@ -23,7 +23,7 @@ import {
   type ReadinessAnswers, type ReadinessOutcome, type ReadinessRecord, type ReadinessSign,
 } from './readiness'
 
-export const READINESS_UNDO_MS = 10 * 60 * 1000
+const READINESS_UNDO_MS = 10 * 60 * 1000
 
 export interface ReadinessMemory {
   /** Today's check-in on this phone (null: none yet). */
