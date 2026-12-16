@@ -175,3 +175,7 @@ Each item, where it landed, and its check (`test:workout-types` section 8 unless
 - Mutations: logic 19 tried, 18 caught, 1 equivalent (simplified away); screens 6 tried, 6 caught; the re-anchored
   `test:day-length` pin 1 of 1.
 - Bundle ceilings at today's measured size + 1 (596 / 752 / 1989 / 4322).
+- Sweep: see the BACKLOG entry (576 of 585 logic gates green at 95ea94d, every red explained or fixed and re-run;
+  `test:quality` green alone; 129 drivers green, four of them only alone).
+- Not done: a real phone; the index mapping in the read-only list (a menu edit from a stood-down day reaches the stored
+  row) is held by code and a source check only, no driver taps an edit on such a day.

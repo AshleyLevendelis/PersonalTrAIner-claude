@@ -25,8 +25,16 @@ Newest first. One line each.
   CSCS, mine: (C) a ban is about the movement, so its heavier twin is the same exposure; (F) a class-style session under
   ten minutes is a warm-up, not a class; (J) two hard sport days are the week's hard conditioning, the class day included.
   Checks: `test:workout-types` 96 (section 8 new, 5r new, 7k corrected), 19 mutations, 18 caught, the 19th an equivalent
-  branch, simplified away; `verify:workout-types` 18 (C4-C6, E1-E2 new), 6 mutations (see the handover for the result).
-  Sweep: see the handover. No deploy needed beyond the frontend; the why-sheet line ships with the `chat-gemini` deploy.
+  branch, simplified away; `verify:workout-types` 18 (C4-C6, E1-E2 new), 6 mutations, 6 caught; three source pins that
+  named the old variable (`test:day-length`, `test:live-run-5`, `test:planned-rounds`) re-anchored on the property, each
+  mutation-checked. SWEEP at 95ea94d: 585 logic gates, 576 green; red: `test:meal-quality` and `test:schema-parity` (no
+  database here), `test:coach-exam-fresh` (stale on main too), five fixed since and re-run green (bundle at measured +1:
+  596/752/1989/4322; no-dead-code; the three pins), `test:quality` timed out under load and passed ALONE at 6cf94ee
+  (11.76 / 12, 0 of 9,216 below the floor; its rule moves are against the report committed at #107, and the grid picks
+  no workout types, so these paths do not run there: reasoned, not measured). 66 gates reading the files changed after
+  the sweep re-run green. 129 browser drivers for the touched screens and App: 125 green in the batch, the other four
+  (`hurts`, `chat-one-off-sport`, `exercise-add`, `watch-sets`) green alone. No deploy beyond the frontend; the why-sheet
+  line ships with the `chat-gemini` deploy.
 
 - [x] **WORKOUT TYPES: THE LEAD'S REVIEW FIXED AND TESTED, 16 DEC 2026, builders P3b (code) and P3c (tests, two fixes),
   branch `claude/p3-workout-types`.** What the review found, and what changed: (1) stations skipped the hard stops the
