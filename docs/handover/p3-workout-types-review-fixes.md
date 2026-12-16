@@ -146,3 +146,6 @@ cost (it builds a pool only for weeks holding a format or jump block).
 - `verify:workout-types` 13 checks: D3/D4 drive the Save button (one offer for two taps); C3 is today's card at 66 on a
   plan made at 30 (`real.tsx ?liveAge=`).
 - Bundle ceilings raised to measured +1 (595 / 751 / 1986 / 4319). `test:hard-days` 8h accepted `exclusions` on the ban road.
+- Full sweep done (see the BACKLOG entry): everything green except no-database gates and the stale coach exam (also red
+  on main). Quality identical to main. Left: the picks-not-saved banner and the coach's reading of today are
+  source-checked only; the coach exam needs a run after the `chat-gemini` deploy.

@@ -38,7 +38,13 @@ Newest first. One line each.
   hand, is held by `test:workout-types` 7l). Six other gates pinned the old code's text and were re-anchored on their
   property, each mutation-checked: `test:hard-days` 8h, `test:onboarding-handover`, `test:session-review` 4d,
   `test:session-move`, `test:date-of-birth`, and `test:bundle` (ceilings at today's measured size +1: 595, 751, 1986,
-  4319 kB). SWEEP_LINE Needs migration 20261215120000 and the `chat-gemini` deploy (unchanged).
+  4319 kB). **Full sweep on this branch**: 583 `test:` gates, 576 green; the 7 red were `test:meal-quality`,
+  `test:schema-parity` (no database here) and `test:coach-exam-fresh` (stale on main too: the exam needs a run on his
+  machine), and four fixed since (onboarding-handover, session-review, session-move, date-of-birth). 305 `verify:`
+  drivers, 303 green; `verify:rls` has no database here and `verify:chat-more-detail` was red since phase 3's first commit
+  (its fake coach answered "pain" to any request mentioning a knee, and the jump why-line names one), now 75/75.
+  `test:quality` on the branch and on main: identical (11.76 of 12, 0 below 7.2, the same rule counts), as it must be:
+  no grid profile picks a type. tsc clean. Needs migration 20261215120000 and the `chat-gemini` deploy (unchanged).
 - [x] **WORKOUT TYPES, PHASE 3 OF SMARTER COACHING, 15 DEC 2026: circuits, HIIT, classes and jump training in the
   plan.** His ruling that day, "One optional setup question (Recommended)": setup asks "Any training you enjoy?" (four
   taps, Skip), Profile has the same row, the coach has `propose_enjoyed_training`. `docs/plans/workout-types.md`.
