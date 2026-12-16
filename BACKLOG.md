@@ -2,6 +2,32 @@
 
 Newest first. One line each.
 
+- [x] **WORKOUT TYPES: THE RE-REVIEW'S GAPS CLOSED, 16 DEC 2026, builder P3d, branch `claude/p3-workout-types`.** (A) The
+  Undo after the due-date rebuild put previous days back whole, so a circuit or EMOM station or a jump block her
+  pregnancy bars could return: `undoKeepingPregnancyRules` now ends in the one settle over every week from the date asked
+  (a protected day untouched). (B) Never-again bans reached the settle only on the ban road: they now come from ONE source
+  every road reads (`standing-exclusions.ts`, set where App compiles them; the settle and `typesPoolFor` join it with a
+  road's own list). (C) A ban bars its own movement and near-copies as station replacements (catalogue family, else the
+  version's parent, never the broad substitution group): banning Kettlebell Swings no longer gives the heavy swing; 7k
+  had locked in the wrong answer and now asks for the station to go. (D) The peek, the week view and Program draw a day
+  through the same stand-down as today's card (`ReadOnlyDayList typesFacts`, each row's menu mapped back to the stored
+  row; the peek's class and cardio lines, Program's lines and counts read the stood-down day). (E) A level not read at
+  60-64 bars impact stations (fails safe, as the jump gates). (F) Class days are eased by make-it-easier, readiness, an
+  easier week and keep-the-main-lifts, and shortened (to the minutes asked, 10 at least, never under one round of each
+  station); a day with no set left to take still eases its format and drops the jump block. (G) An ease-off ending puts
+  a format's stations back (the class day had nothing to restore). (H) The low-recovery rest days read the class day
+  from the same pool as generation (bans in). (I) A format stored with no record of what it replaced (before `was`
+  existed) is never deleted: easy cardio at its minutes (new phrasebook line `formatReverted`). (J) The grid varies sport
+  and cardio days and FOUND ONE: a class day alone, in a deload, with two hard sport days, stayed at RPE 6; the easing
+  for two hard sport days now covers the class day too. ALSO: Profile's held-back line reads the taps on screen; the
+  "yet" is gone from the jump level line and the why-sheet ("no easier jump to give you", FOR ASHLEY: his band);
+  closing the Profile dialog with a tap unsaved DOES save it and offer the rebuild (checked in the browser, E2).
+  CSCS, mine: (C) a ban is about the movement, so its heavier twin is the same exposure; (F) a class-style session under
+  ten minutes is a warm-up, not a class; (J) two hard sport days are the week's hard conditioning, the class day included.
+  Checks: `test:workout-types` 96 (section 8 new, 5r new, 7k corrected), 19 mutations, 18 caught, the 19th an equivalent
+  branch, simplified away; `verify:workout-types` 18 (C4-C6, E1-E2 new), 6 mutations (see the handover for the result).
+  Sweep: see the handover. No deploy needed beyond the frontend; the why-sheet line ships with the `chat-gemini` deploy.
+
 - [x] **WORKOUT TYPES: THE LEAD'S REVIEW FIXED AND TESTED, 16 DEC 2026, builders P3b (code) and P3c (tests, two fixes),
   branch `claude/p3-workout-types`.** What the review found, and what changed: (1) stations skipped the hard stops the
   lifting road adds after the pool: a pregnant person with no due date could get planks, mountain climbers, push-ups,

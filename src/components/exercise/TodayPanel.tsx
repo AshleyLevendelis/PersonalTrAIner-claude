@@ -1504,7 +1504,8 @@ export function TodayPanel({
     // the peeked day's — and the shortfall note, which is about TODAY's
     // session against the length asked for, is not shown at all.
     if (peekDay) {
-      const shown = peekWorkout && peekWorkout.exercises.length > 0 ? peekWorkout : null
+      // The day as drawn (P3d item D): a stood-down jump block is not in its minutes either.
+      const shown = peekDrawn && peekDrawn.exercises.length > 0 ? peekDrawn : null
       return { length: shown ? formatDayLength(dayLengthParts(shown)) : undefined, note: undefined }
     }
     if (!workout || workout.exercises.length === 0) return { length: undefined, note: undefined }

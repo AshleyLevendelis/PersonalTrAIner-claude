@@ -14,11 +14,6 @@ export function setStandingExclusions(list: readonly string[]): void {
   standing = [...list]
 }
 
-/** The bans as last read. */
-export function standingExclusions(): readonly string[] {
-  return standing
-}
-
 /** A road's own list joined with the standing one. */
 export function withStandingExclusions(own: readonly string[] = []): string[] {
   return [...new Set([...own, ...standing])]
