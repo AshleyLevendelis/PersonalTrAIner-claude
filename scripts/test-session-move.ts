@@ -247,7 +247,7 @@ const panel = strip(src('src/components/exercise/TodayPanel.tsx'))
 const resolver = strip(src('src/lib/session-review.ts'))
 const resolverBody = resolver.slice(resolver.indexOf('export function resolveTodaysWorkout'), resolver.indexOf('export function resolveTodaysWorkout') + 600)
 check('the Exercise tab blanks a moved-away day rather than re-reading the plan',
-  /const workout = resolveTodaysWorkout\(todayCell,/.test(panel) &&
+  /* the resolver's day, or it through the workout-types stand-down (P3c), which only takes away */ (/const workout = resolveTodaysWorkout\(todayCell, borrowedDayName/.test(panel) || (/const storedWorkout = resolveTodaysWorkout\(todayCell, borrowedDayName/.test(panel) && /const workout = useMemo\(\(\) => withTypesStoodDown\(storedWorkout, /.test(panel))) &&
   /return cell\?\.movedTo\s*\?\s*undefined\s*:/.test(resolverBody))
 check('...and still takes an ordinary day from the same hook, not its own plan lookup',
   // RE-ANCHORED 29 Nov 2026 (device test B2): the tour's practice day now answers between the two, by date.
