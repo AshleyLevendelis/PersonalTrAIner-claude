@@ -18,7 +18,21 @@ import { estimateDaySeconds, getSessionMaximumSeconds } from '../src/lib/session
 import { liftingDaysFor, classDayOf } from '../src/lib/running'
 import { JUMP_INJURY_CODES, personJumpsHeldLine, enjoyedTrainingContextLine } from '../src/lib/jump-gates'
 import { INJURED_JOINTS } from '../src/lib/exercise-db'
-import type { UserProfile, WorkoutDay, TrainingFormat } from '../src/lib/types'
+import type { UserProfile, WorkoutDay, TrainingFormat, MesocycleWeek } from '../src/lib/types'
+import { stationBarred, gatedPool, settleFormatsAndJumps, withTypesStoodDown, JUMP_MOVES } from '../src/lib/workout-types'
+import { lighterTypesDay, LIGHTER_FORMAT_RPE } from '../src/lib/training-format'
+import { settleWeek, settleWeekTypes } from '../src/lib/settle-week'
+import { banExerciseFromMesocycle } from '../src/lib/mesocycle-edit'
+import { planLighterToday } from '../src/lib/lighter-today'
+import { readinessLighterDay } from '../src/lib/readiness'
+import { easierWeek, dropExtras } from '../src/lib/smart-blocks-apply'
+import { shortenDayTo, classSessionPossible } from '../src/lib/exercise-plan'
+import { offerStillHolds } from '../src/lib/offer-still-holds'
+import { LEVEL_NOT_READ } from '../src/lib/training-level'
+import { lifterContextOf } from '../src/lib/lifter-context'
+import { WORKOUT_TYPE_WORDS } from '../src/lib/coach-voice'
+import { substituteForInjury, untrainedPlanContext } from '../src/lib/plan-adaptations'
+import { holdLatePregnancyWeeks } from '../src/lib/late-pregnancy-hold'
 
 let ran = 0, failures = 0
 const check = (name: string, ok: boolean, detail?: unknown) => {
@@ -61,7 +75,8 @@ console.log('\n[2] The jump gates (the hard list)')
 const held = (extra: Partial<UserProfile>, c = ctx()) => jumpsHeldBack(person(extra), c)
 check('2a. a 34-year-old intermediate with nothing flagged, block 1, a loading week: allowed', held({}) === null)
 check('2b. the testing week holds them back', held({}, ctx({ isCalibrationWeek: true })) === 'testing_week')
-check("2c. a beginner's first block holds them back; the second block does not", held({ training_experience: 'beginner' }) === 'first_block' && held({ training_experience: 'beginner' }, ctx({ blockIndex: 1 })) === null)
+check("2c. a beginner or a novice is held back at every block (the catalogue's jumps need intermediate skill); an intermediate is not",
+  [0, 1, 3].every(b => held({ training_experience: 'beginner' }, ctx({ blockIndex: b })) === 'level' && held({ training_experience: 'novice' }, ctx({ blockIndex: b })) === 'level') && held({}, ctx({ blockIndex: 0 })) === null)
 check('2d. from 65 at any level, and a beginner from 60; a 60-year-old intermediate is allowed',
   held({ age: 66, training_experience: 'advanced' }) === 'age' && held({ age: 61, training_experience: 'beginner' }, ctx({ blockIndex: 2 })) === 'age' && held({ age: 61 }) === null)
 check('2e. pregnant, at any stage', held({ health_conditions: ['pregnancy'] }) === 'pregnant')
@@ -75,8 +90,8 @@ check('2i. not known: injuries not read, level not known, age not known', held({
 check('2j. a body-mass index of 35 or more; 34 is allowed (on the box only, 3f)', held({ weight_kg: 114 }) === 'body_mass' && held({ weight_kg: 110 }) === null)
 check('2k. a 20-30 minute session', held({ session_duration_preference: '20-30' }) === 'short_session')
 
-check("2l. Profile's line says why for the person (70: from 65), nothing for a clean case or a beginner's first block, nothing without the pick",
-  /from 65/.test(personJumpsHeldLine(person({ age: 70 })) ?? '') && personJumpsHeldLine(person()) === null && personJumpsHeldLine(person({ training_experience: 'beginner' })) === null && personJumpsHeldLine(person({ age: 70, enjoyed_training: ['hiit'] })) === null)
+check("2l. Profile's line says why for the person (70: from 65; a novice: intermediate level), nothing for a clean case, nothing without the pick",
+  /from 65/.test(personJumpsHeldLine(person({ age: 70 })) ?? '') && personJumpsHeldLine(person()) === null && /intermediate level/.test(personJumpsHeldLine(person({ training_experience: 'novice' })) ?? '') && personJumpsHeldLine(person({ age: 70, enjoyed_training: ['hiit'] })) === null)
 check("2m. the coach is told the picks and the held-back reason; nothing when none is picked",
   /circuits, hiit, classes, jumps/.test(enjoyedTrainingContextLine(person({ age: 70 }))) && /held back: .*from 65/.test(enjoyedTrainingContextLine(person({ age: 70 }))) && enjoyedTrainingContextLine(person({ enjoyed_training: [] })) === '')
 
@@ -111,10 +126,16 @@ check("3k. a beginner's first two blocks stay on the first rung", rungFor(person
 check('3l. a class-style session: 40 minutes (30 on a 30-45 session, 20 on 20-30), blocks of four stations, the deload two rounds',
   classFormat(P, fullPool, ctx())!.minutes === 40 && classFormat(person({ session_duration_preference: '30-45' }), fullPool, ctx())!.minutes === 30 && classFormat(person({ session_duration_preference: '20-30' }), fullPool, ctx())!.minutes === 20
   && (() => { const x = classFormat(P, fullPool, ctx({ isDeload: true }))!; return x.rounds / ((x.blocks ?? 1) * 4) === 2 })())
-check('3m. contacts by level and week: intermediate 20, 25, 30, the deload 12; a beginner 15; an advanced lifter 24',
-  [1, 2, 3].map(w => jumpContacts(P, ctx({ weekInBlock: w }))).join() === '20,25,30' && jumpContacts(P, ctx({ isDeload: true })) === 12 && jumpContacts(person({ training_experience: 'beginner' }), ctx()) === 15 && jumpContacts(person({ training_experience: 'advanced' }), ctx()) === 24)
-check('3n. the jump: box jumps first, broad jumps next block; a body-mass index of 30-35 stays on the box; a beginner stays on the box',
-  jumpMoveFor(P, fullPool, 0) === 'Box Jumps' && jumpMoveFor(P, fullPool, 1) === 'Broad Jumps' && jumpMoveFor(person({ weight_kg: 102 }), fullPool, 3) === 'Box Jumps' && jumpMoveFor(person({ training_experience: 'beginner' }), fullPool, 3) === 'Box Jumps')
+check('3m. contacts by level and week: intermediate 20, 25, 30, the deload 12; an advanced lifter 24, 30, 36, the deload 15',
+  [1, 2, 3].map(w => jumpContacts(P, ctx({ weekInBlock: w }))).join() === '20,25,30' && jumpContacts(P, ctx({ isDeload: true })) === 12 && [1, 2, 3].map(w => jumpContacts(person({ training_experience: 'advanced' }), ctx({ weekInBlock: w }))).join() === '24,30,36' && jumpContacts(person({ training_experience: 'advanced' }), ctx({ isDeload: true })) === 15)
+{
+  // A novice's and a beginner's OWN pool (the catalogue's skill demand) holds neither jump: the level gate says why.
+  const ownPool = (lvl: string) => new Set(quiet(() => getConstrainedPool(person({ training_experience: lvl as never }), [], { skipStyle: true })).map(e => e.name))
+  check('3n. the jump: box jumps first, broad jumps next block; a body-mass index of 30-35 stays on the box; a novice\'s and a beginner\'s own pool hold no jump (nothing to build)',
+    jumpMoveFor(P, fullPool, 0) === 'Box Jumps' && jumpMoveFor(P, fullPool, 1) === 'Broad Jumps' && jumpMoveFor(person({ weight_kg: 102 }), fullPool, 3) === 'Box Jumps'
+    && ['novice', 'beginner'].every(l => jumpMoveFor(person({ training_experience: l as never }), ownPool(l), 1) === null) && jumpMoveFor(P, ownPool('intermediate'), 1) === 'Broad Jumps')
+  check('3o. the jump ladder holds only jumps with a landing: never Skater Bounds (catalogued as timed cardio)', jumpMoveFor(P, new Set(['Skater Bounds']), 0) === null && [0, 1, 2, 3].every(b => jumpMoveFor(P, new Set([...fullPool, 'Skater Bounds']), b) !== 'Skater Bounds'))
+}
 
 console.log('\n[4] The hard-day budget eases a format as a format')
 {
@@ -175,7 +196,7 @@ console.log('\n[5] Generated plans')
       if (jumpDays.some(d => !isHeavyLegDay(d, false))) note('jumps on a day that is not heavy legs', `${tag} w${wk.week_number}`)
       if (jumpDays.some(a => jumpDays.some(b => a !== b && [1, 6].includes(Math.abs(dayIndex(a.day) - dayIndex(b.day)))))) note('jump days back to back', `${tag} w${wk.week_number}`)
       if (jumpDays.length && jumpsHeldBack(p, { blockIndex: (wk.block_number ?? 1) - 1, isCalibrationWeek: wk.isCalibrationWeek })) note('jumps for someone held back', `${tag} w${wk.week_number}`)
-      if (jumpDays.some(d => d.exercises.some(e => e.jump_block && !/^(Box Jumps|Broad Jumps|Skater Bounds)$/.test(e.name)))) note('a jump block that is not a jump', tag)
+      if (jumpDays.some(d => d.exercises.some(e => e.jump_block && !/^(Box Jumps|Broad Jumps)$/.test(e.name)))) note('a jump block that is not a jump', tag)
       if (jumpDays.some(d => { const at = d.exercises.findIndex(e => e.jump_block); return d.exercises.slice(0, at).some(e => e.tier !== 'tier_0_primer') })) note('a jump block after a lift', tag)
       // The time he asked for: no lifting day longer than his cap unless it already was without his picks.
       const before = plain.find(x => x.week_number === wk.week_number)
@@ -244,6 +265,47 @@ console.log('\n[5] Generated plans')
   check('5p. low recovery takes one jump day a week; moderate takes two (two leg days apart)', jumpsOn('low') === 1 && jumpsOn('moderate') === 2, { low: jumpsOn('low'), moderate: jumpsOn('moderate') })
 }
 
+
+{
+  // 5q. THE HARD LIST ON GENERATED PLANS, from literal cases (never the gate as its own oracle). Each person picks all
+  // four types; the plan must hold no jump block, and no format may hold a station a coach would bar for that person.
+  const dueIn = (weeksPregnant: number) => { const d = new Date(Date.UTC(2026, 11, 16)); d.setUTCDate(d.getUTCDate() + (40 - weeksPregnant) * 7); return d.toISOString().slice(0, 10) }
+  const IMPACT = ['Jump Rope', 'Jumping Jacks', 'Burpees', 'High Knees', 'Box Jumps', 'Broad Jumps', 'Skater Bounds', 'Medicine Ball Slams']
+  const SWINGS = ['Kettlebell Swings', 'Kettlebell Swing (Heavy)']
+  const PREGNANT_NO = [...IMPACT, ...SWINGS, 'Plank', 'Side Plank', 'Plank Shoulder Taps', 'Mountain Climbers', 'Push-Ups', 'Decline Push-Ups', 'Walking Lunges', 'Reverse Lunge (Bodyweight)', 'Dumbbell Reverse Lunge', 'Dead Bug']
+  const cases: { name: string; x: Partial<UserProfile>; never: string[]; maxRpe?: number; noTabata?: boolean }[] = [
+    { name: 'pregnant at 20 weeks', x: { gender: 'female' as never, health_conditions: ['pregnancy'], due_date: dueIn(20) } as never, never: PREGNANT_NO, maxRpe: 7, noTabata: true },
+    { name: 'pregnant, no due date', x: { gender: 'female' as never, health_conditions: ['pregnancy'] }, never: PREGNANT_NO, maxRpe: 7, noTabata: true },
+    { name: 'age 66', x: { age: 66 }, never: IMPACT },
+    { name: 'hips on the injuries list', x: { injuries: ['hips'] }, never: IMPACT },
+    { name: 'a beginner in block 1', x: { training_experience: 'beginner' }, never: [...IMPACT, ...SWINGS], maxRpe: 7, noTabata: true },
+    { name: '"Other" on the injuries list', x: { injuries: ['Other: sore calf'] }, never: [...IMPACT, ...SWINGS] },
+    { name: 'a health condition (high blood pressure)', x: { health_conditions: ['high_blood_pressure'] }, never: IMPACT, maxRpe: 7, noTabata: true },
+  ]
+  const problems: string[] = []
+  let formatsSeen = 0
+  const rawHadBarred: string[] = []
+  for (const c of cases) {
+    const p = person({ fitness_goal: 'conditioning' as never, ...c.x })
+    const meso = quiet(() => { setRandomSource(seededRngFromKey(`lit|${c.name}`)); try { return generateMesocycle(p) } finally { resetRandomSource() } })
+    const raw = new Set(quiet(() => getConstrainedPool(p, [], { skipStyle: true })).map(e => e.name))
+    if (c.never.some(n => raw.has(n))) rawHadBarred.push(c.name)
+    for (const wk of meso) for (const d of wk.days) {
+      if (d.exercises.some(e => e.jump_block)) problems.push(`${c.name}: jump block w${wk.week_number} ${d.day}`)
+      for (const a of [d.recommendedCardio, d.plannedActivity]) {
+        if (!a?.format) continue
+        formatsSeen++
+        const bad = a.format.stations.filter(s => c.never.includes(s))
+        if (bad.length) problems.push(`${c.name}: ${bad} w${wk.week_number}`)
+        if (c.maxRpe != null && (a.targetRpe ?? 0) > c.maxRpe) problems.push(`${c.name}: RPE ${a.targetRpe} w${wk.week_number}`)
+        if (c.noTabata && a.format.kind === 'tabata') problems.push(`${c.name}: tabata w${wk.week_number}`)
+      }
+    }
+  }
+  check('5q. literal cases (pregnant at 20 weeks and with no due date, 66, hips, a beginner in block 1, "Other", a health condition): no jump block, no barred station, effort capped, no Tabata',
+    problems.length === 0 && formatsSeen > 60 && rawHadBarred.length === cases.length, { problems: problems.slice(0, 6), formatsSeen, rawHadBarred })
+}
+
 console.log('\n[6] The wiring')
 {
   const src = readFileSync('src/lib/exercise-plan.ts', 'utf8')
@@ -251,6 +313,161 @@ console.log('\n[6] The wiring')
   check('6a. generation runs the pass after the cardio days and before the hard-day budget', a > 0 && c > 0 && b > 0 && c < a && a < b)
   check('6b. the same-exercises-all-block pass leaves jump blocks alone', /e\.jump_block \|\| everywhere\(e\.name\)/.test(src))
 }
+
+
+console.log('\n[7] The lead\'s review fixes')
+const PREG = person({ gender: 'female' as never, health_conditions: ['pregnancy'] })
+{
+  // 1. The station gate, literal names (pregnant, no due date: the late list from the start).
+  const raw = new Set(quiet(() => getConstrainedPool(PREG, [], { skipStyle: true })).map(e => e.name))
+  const NAMES = ['Plank', 'Mountain Climbers', 'Kettlebell Swings', 'Walking Lunges', 'Push-Ups']
+  check('7a. pregnant, no due date: Plank, Mountain Climbers, Kettlebell Swings, Walking Lunges and Push-Ups are in her raw pool and out of the station pool',
+    NAMES.every(n => raw.has(n)) && NAMES.every(n => !gatedPool(raw, PREG).has(n)) && NAMES.every(n => stationBarred(n, PREG) === 'pregnant') && gatedPool(raw, PREG).has('Goblet Squats'),
+    NAMES.map(n => [n, raw.has(n), stationBarred(n, PREG)]))
+  check('7b. 66 at any level, and a beginner at 61: skipping, jumping jacks and burpees are out (age); a 34-year-old and a 61-year-old intermediate keep them; swings stay at 66', ['Jump Rope', 'Jumping Jacks', 'Burpees'].every(n => stationBarred(n, person({ age: 66, training_experience: 'advanced' })) === 'age' && stationBarred(n, person({ age: 61, training_experience: 'beginner' })) === 'age' && stationBarred(n, person()) === null && stationBarred(n, person({ age: 61 })) === null) && stationBarred('Kettlebell Swings', person({ age: 66 })) === null)
+  check('7c. "Other" on the injuries list or an injuries list not read: nothing ballistic or impact (swings, jump rope); a goblet squat stays',
+    ['Kettlebell Swings', 'Jump Rope'].every(n => stationBarred(n, person({ injuries: ['Other: sore calf'] })) === 'joint' && stationBarred(n, person({ injuries: null as never })) === 'not_known')
+    && stationBarred('Goblet Squats', person({ injuries: ['Other: sore calf'] })) === null && stationBarred('Kettlebell Swings', person()) === null)
+}
+const circuit = (stations: string[], was: TrainingFormat['was'] = { activity: 'Rowing Machine', duration: 12, targetRpe: 7, reason: 'Goal conditioning.' }): TrainingFormat =>
+  ({ type: 'circuits', kind: 'circuit', stations, rounds: stations.length * 2, workSeconds: 30, restSeconds: 30, minutes: stations.length * 2 + 1, was } as never)
+const legDay = (day: string, extra: Partial<WorkoutDay> = {}): WorkoutDay => ({ day, focus: 'Legs', exercises: [
+  { name: 'Box Jumps', sets: 4, reps: '5', rest: '45s', tier: 'tier_0_primer', jump_block: true },
+  { name: 'Barbell Squats', sets: 4, reps: '5-8', rest: '120s', tier: 'tier_1_primary' },
+  { name: 'Romanian Deadlift', sets: 3, reps: '8-10', rest: '90s', tier: 'tier_2_secondary' },
+], ...extra } as never)
+{
+  // 2. The settle every edit road ends with.
+  const f = circuit(['Goblet Squats', 'Push-Ups', 'Seated Cable Row', 'Plank'])
+  const day = legDay('Monday', { recommendedCardio: { activity: 'Circuit', duration: f.minutes, targetRpe: 7, timing: 'post_session', reason: '', format: f } } as never)
+  const [out] = settleFormatsAndJumps([day], PREG, { blockIndex: 1 })
+  check('7d. pregnant: the jump block goes; Push-Ups becomes Incline Push-Ups and Plank becomes Bird Dog (easier rung first, Dead Bug lies flat); the lifts stay',
+    !out.exercises.some(e => e.jump_block) && out.exercises.map(e => e.name).join() === 'Barbell Squats,Romanian Deadlift' && out.recommendedCardio?.format?.stations.join() === 'Goblet Squats,Incline Push-Ups,Seated Cable Row,Bird Dog', out.recommendedCardio?.format?.stations)
+  // Both swings are the whole hinge ladder, and Burpees is on none: one station is left.
+  const thin = legDay('Monday', { exercises: [legDay('x').exercises[1]], recommendedCardio: { activity: 'Circuit', duration: 9, targetRpe: 7, timing: 'post_session', reason: '', format: circuit(['Kettlebell Swings', 'Kettlebell Swing (Heavy)', 'Burpees', 'Goblet Squats']) } } as never)
+  const [rev] = settleFormatsAndJumps([thin], PREG, { blockIndex: 1 })
+  const [gone] = settleFormatsAndJumps([{ ...thin, recommendedCardio: { ...thin.recommendedCardio!, format: { ...thin.recommendedCardio!.format!, was: null } } }], PREG, { blockIndex: 1 })
+  check('7e. a format left with fewer than two stations goes back to the conditioning it replaced; a session of its own goes',
+    rev.recommendedCardio?.activity === 'Rowing Machine' && !rev.recommendedCardio?.format && rev.recommendedCardio?.duration === 12 && !gone.recommendedCardio, [rev.recommendedCardio, gone.recommendedCardio])
+  const cls = classFormat(P, fullPool, ctx())!
+  const classDay = { day: 'Wednesday', focus: 'Class-style session', exercises: [], plannedActivity: { activity: 'Class-style session', duration: cls.minutes, targetRpe: 7, format: { ...cls, stations: ['Kettlebell Swings', 'Kettlebell Swing (Heavy)', 'Burpees', 'Goblet Squats'] } } } as never as WorkoutDay
+  const [cr] = settleFormatsAndJumps([classDay], PREG, { blockIndex: 1 })
+  check('7f. a class day its rules now rule out becomes easy cardio, said', !cr.plannedActivity?.format && (cr.plannedActivity?.targetRpe ?? 9) <= 4 && cr.plannedActivity?.reason === WORKOUT_TYPE_WORDS.classReverted(cls.minutes), cr.plannedActivity)
+  const days = [day, legDay('Thursday')]
+  const kept = settleFormatsAndJumps(days, PREG, { blockIndex: 1 }, n => n !== 'Monday')
+  check('7g. a day the road may not change (trained, in progress) is left exactly as it is; nothing to settle returns the same array',
+    kept[0] === day && !kept[1].exercises.some(e => e.jump_block) && settleFormatsAndJumps(days, person(), { blockIndex: 1, pool: fullPool }) === days)
+  const banned = settleFormatsAndJumps([day], person(), { blockIndex: 1, pool: new Set([...fullPool].filter(n => n !== 'Seated Cable Row')) })[0]
+  check('7h. a station his pool no longer holds (a never-again ban, a kit change) is replaced from its own ladder', !banned.recommendedCardio!.format!.stations.includes('Seated Cable Row') && banned.recommendedCardio!.format!.stations.length === 4 && banned.exercises.some(e => e.jump_block), banned.recommendedCardio!.format!.stations)
+  // The roads themselves.
+  const week: MesocycleWeek = { week_number: 5, block_number: 2, days } as never
+  const sw = quiet(() => settleWeek(week, 'Thursday', PREG)).week
+  check('7i. the shared tail (settleWeek): the edited day loses its jump block under her rules; a day it was not asked to change keeps its own',
+    !sw.days.find(d => d.day === 'Thursday')!.exercises.some(e => e.jump_block) && sw.days.find(d => d.day === 'Monday')!.exercises.some(e => e.jump_block))
+  const wt = quiet(() => settleWeekTypes(week, person(), ['Seated Cable Row']))
+  check('7j. settleWeekTypes reads the never-again bans into the pool', !wt.days[0].recommendedCardio!.format!.stations.includes('Seated Cable Row'))
+}
+await (async () => {
+  const p = person()
+  const f = circuit(['Goblet Squats', 'Push-Ups', 'Kettlebell Swings', 'Plank'])
+  const weeks: MesocycleWeek[] = [1, 2].map(n => ({ week_number: n, block_number: 1, days: [legDay('Monday', { recommendedCardio: { activity: 'Circuit', duration: f.minutes, targetRpe: 7, timing: 'post_session', reason: '', format: f } } as never)] })) as never
+  const out = await quiet(() => banExerciseFromMesocycle({ mesocycle: weeks, profile: p, bannedName: 'Kettlebell Swings', exclusions: ['Kettlebell Swings'], isProtected: (w: number) => w === 1, planCreatedAt: null }))
+  const st = (w: number) => out.find(x => x.week_number === w)!.days[0].recommendedCardio?.format?.stations ?? []
+  check('7k. a never-again ban reaches his stations in every untrained week (a trained week is left as it was)', !st(2).includes('Kettlebell Swings') && st(2).length === 4 && st(1).includes('Kettlebell Swings'), [st(1), st(2)])
+})()
+{
+  // 3. Today's card.
+  const stored = legDay('Monday')
+  const at66 = withTypesStoodDown(stored, person({ age: 66 }), { blockIndex: 1 })!
+  check("7l. today's card: a jump block his rules now hold back stands down (66 since the plan was made); no profile in hand stands it down; a clean profile draws the day as stored",
+    !at66.exercises.some(e => e.jump_block) && !withTypesStoodDown(stored, null, { blockIndex: 1 })!.exercises.some(e => e.jump_block) && withTypesStoodDown(stored, person(), { blockIndex: 1 }) === stored)
+  const src = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8') + readFileSync('src/components/ChatAssistant.tsx', 'utf8')
+  check('7m. ...Exercise and the coach read today through it (source only: a driver proves it is reached)', (src.match(/withTypesStoodDown\(/g) ?? []).length >= 2)
+}
+{
+  // 4. Lighter and shorter days.
+  const emom: TrainingFormat = { type: 'hiit', kind: 'emom', stations: ['Goblet Squats', 'Push-Ups'], rounds: 14, workSeconds: 60, restSeconds: 0, minutes: 14, reps: 10 } as never
+  const day = legDay('Monday', { recommendedCardio: { activity: 'EMOM', duration: 14, targetRpe: 8, timing: 'post_session', reason: 'x', format: emom } } as never)
+  const l = lighterTypesDay(day)
+  check('7n. a lighter day: no jump block; his EMOM kept at about 60% (14 to 8 or 9 minutes) and RPE 7 at most, marked lightened',
+    !l.exercises.some(e => e.jump_block) && l.recommendedCardio!.format!.lightened === true && l.recommendedCardio!.duration >= 8 && l.recommendedCardio!.duration <= 9 && l.recommendedCardio!.targetRpe <= LIGHTER_FORMAT_RPE && l.recommendedCardio!.format!.stations.join() === 'Goblet Squats,Push-Ups', l.recommendedCardio)
+  const week: MesocycleWeek = { week_number: 3, block_number: 1, days: [day, legDay('Thursday')] } as never
+  const lt = quiet(() => planLighterToday({ mesocycle: [week], profile: person(), weekNumber: 3, dayName: 'Monday', sayDay: 'today' }))
+  const ltDay = lt.ok ? lt.mesocycle[0].days.find(d => d.day === 'Monday') : null
+  const rd = readinessLighterDay(day)
+  const ew = easierWeek([week], 3, () => true)
+  const de = dropExtras([week], 3, () => true, () => false, () => false)
+  const sh = quiet(() => shortenDayTo(week, 'Monday', person(), 30))
+  const noJump = (d: WorkoutDay | null | undefined) => !!d && !d.exercises.some(e => e.jump_block)
+  check('7o. every lighter or shorter road drops the jump block: lighter today, the readiness check-in, an easier week, keep-the-main-lifts, shorten',
+    noJump(ltDay) && noJump(rd) && !!ew && ew.weeks[0].days.every(noJump) && !!de && de.weeks[0].days.every(noJump) && noJump(sh.week.days.find(d => d.day === 'Monday')),
+    { lt: lt.ok, ltDay: ltDay?.exercises.map(e => e.name), ew: !!ew, de: !!de, sh: sh.changed })
+}
+{
+  // 5. Two or more hard sport days: his sport is the hard conditioning.
+  const legs = (day: string): WorkoutDay => ({ day, focus: 'Legs', exercises: [{ name: 'Barbell Squats', sets: 4, reps: '5', rest: '120s', tier: 'tier_1_primary' }], recommendedCardio: { activity: 'Rowing Machine', duration: 12, targetRpe: 7, timing: 'post_session', reason: '' } } as never)
+  const upper = (day: string): WorkoutDay => ({ day, focus: 'Push', exercises: [{ name: 'Barbell Bench Press', sets: 4, reps: '5', rest: '120s', tier: 'tier_1_primary' }], recommendedCardio: { activity: 'Rowing Machine', duration: 12, targetRpe: 7, timing: 'post_session', reason: '' } } as never)
+  const days = [legs('Monday'), upper('Tuesday'), legs('Thursday'), upper('Friday')]
+  const sport = (dd: string[]) => [{ name: 'Rugby', days: dd, intensity: 0.85, movement_demands: [] }] as never
+  const run = (acts: never) => withWorkoutTypes(days, person({ enjoyed_training: ['hiit'], concurrent_activities: acts }), { ...ctx(), pool: fullPool, activities: acts })
+  const fmts = (out: WorkoutDay[]) => out.flatMap(d => d.recommendedCardio?.format ? [d.recommendedCardio] : [])
+  const heavy = fmts(run(sport(['Wednesday', 'Saturday'])))
+  const one = withinHardDayBudget(run(sport(['Saturday'])), sport(['Saturday']))
+  check('7p. two hard sport days: every HIIT block he enjoys comes at an easy pace (RPE 5), none hard; one hard sport day keeps at least one hard HIIT',
+    heavy.length > 0 && heavy.every(c => c.format!.eased && c.targetRpe <= 5) && one.some(d => d.recommendedCardio?.format?.type === 'hiit' && !d.recommendedCardio.format.eased), { heavy: heavy.map(c => c.targetRpe), one: one.map(d => d.recommendedCardio?.targetRpe) })
+}
+{
+  // 6. The jump-day cap reads recovery as the plan does (a hard sport takes a notch).
+  const leg = (day: string, main: string): WorkoutDay => ({ day, focus: 'Legs', exercises: [{ name: main, sets: 3, reps: '5', rest: '120s', tier: 'tier_1_primary' }], mobilityFiller: { activity: 'Mobility', duration: 15, targetRpe: 2, timing: 'post_session', reason: '' } } as never)
+  const acts = [{ name: 'Rugby', days: ['Saturday', 'Sunday'], intensity: 0.85, movement_demands: [] }] as never
+  const n = withWorkoutTypes([leg('Monday', 'Barbell Squats'), leg('Thursday', 'Deadlifts')], person({ enjoyed_training: ['jumps'], recovery_capacity: 'moderate', concurrent_activities: acts }), { ...ctx(), pool: fullPool }).filter(d => d.exercises.some(e => e.jump_block)).length
+  check('7q. moderate recovery with a hard sport reads as low: one jump day a week, not two', n === 1, n)
+}
+await (async () => {
+  // 7. The coach's card checked against his picks at the tap.
+  const c = (live: unknown) => offerStillHolds('propose_enjoyed_training', { picks: ['hiit', 'jumps'], before: ['circuits'] }, { profileId: 'p1', today: '2026-12-16', planForDate: () => [], weekOf: () => 1, mesocycle: [], liveProfile: { enjoyed_training: live } })
+  check('7r. the coach\'s card holds while his picks are as it read them (any order) and turns stale once Profile changed them', (await c(['circuits'])) === true && (await c(['circuits', 'classes'])) === false && (await c([])) === false)
+})()
+{
+  // 9. A class day only when a class can be built from his pool.
+  const fiveDays = W.map(day => ({ day, available: W.slice(0, 5).includes(day) }))
+  const thinP = person({ enjoyed_training: ['classes'], equipment_access: 'bodyweight' as never, training_days: fiveDays, gender: 'female' as never, health_conditions: ['pregnancy'], injuries: ['knees', 'shoulders', 'wrists', 'lower_back'] })
+  const fullP = person({ enjoyed_training: ['classes'], training_days: fiveDays })
+  const thin = quiet(() => classSessionPossible(thinP)), full = quiet(() => classSessionPossible(fullP))
+  check('7s. a pool too thin for a class-style session keeps all its lifting days; a full gym gives one up', !thin && full && liftingDaysFor(thinP, false, thin) === null && classDayOf(thinP, false, thin) === null && classDayOf(thinP, false, true) !== null && liftingDaysFor(fullP, false, full)!.size === 4, { thin, full })
+}
+{
+  // 10. A level App filled in is not a known level.
+  const filled = { ...person(), [LEVEL_NOT_READ]: true } as UserProfile
+  const spread = { ...filled }
+  check('7t. a level App filled in reads as not known: jumps held back, the lifter context has no level (a spread keeps the mark); the same profile unmarked is intermediate',
+    jumpsHeldBack(filled, ctx()) === 'not_known' && lifterContextOf(spread as never).experience === null && lifterContextOf(person() as never).experience === 'intermediate' && jumpsHeldBack(person(), ctx()) === null)
+  const app = readFileSync('src/App.tsx', 'utf8')
+  check('7u. App marks a level or injuries list it did not read, and says when his picks did not save (source only)',
+    /if \(!profileRow\.training_experience\)[^\n]*LEVEL_NOT_READ\] = true/.test(app) && /droppedColumns\.includes\('enjoyed_training'\)[\s\S]{0,160}setUnsavedProfileWarning\(WORKOUT_TYPE_WORDS\.picksNotSaved\)/.test(app))
+}
+
+
+await (async () => {
+  // The ease-off road and the late-pregnancy pass (the lead's review item 2).
+  const p = person()
+  const lunges = circuit(['Goblet Squats', 'Push-Ups', 'Seated Cable Row', 'Walking Lunges'])
+  const upper: WorkoutDay = { day: 'Tuesday', focus: 'Push', exercises: [{ name: 'Barbell Bench Press', sets: 4, reps: '5-8', rest: '120s', tier: 'tier_1_primary' }], recommendedCardio: { activity: 'Circuit', duration: lunges.minutes, targetRpe: 7, timing: 'post_session', reason: '', format: lunges } } as never
+  const weeks: MesocycleWeek[] = [{ week_number: 1, block_number: 2, days: [legDay('Monday'), upper] }] as never
+  const cal = { planCreatedAt: new Date(2026, 11, 14).toISOString(), today: '2026-12-16', moves: [] }
+  const sub = await quiet(() => substituteForInjury({ mesocycle: weeks, profile: p, injuryCode: 'knees', targetDays: [{ weekNumber: 1, dayName: 'Monday' }, { weekNumber: 1, dayName: 'Tuesday' }], exclusions: [], context: untrainedPlanContext(cal as never) }))
+  const mon = sub.mesocycle[0].days.find(d => d.day === 'Monday')!, tue = sub.mesocycle[0].days.find(d => d.day === 'Tuesday')!
+  check('7v. a knee ease-off: the leg day\'s jump block goes (never swapped for another move); a day with no knee lift still loses its lunge station (its knee-free stations kept), and the day counts as changed',
+    !mon.exercises.some(e => e.jump_block || JUMP_MOVES.includes(e.name)) && !tue.recommendedCardio!.format!.stations.includes('Walking Lunges') && tue.recommendedCardio!.format!.stations.includes('Push-Ups') && tue.recommendedCardio!.format!.stations.length >= 2 && sub.changes.some(c => c.dayName === 'Tuesday'),
+    { mon: mon.exercises.map(e => e.name), tue: tue.recommendedCardio?.format?.stations })
+  const preg = person({ gender: 'female' as never, health_conditions: ['pregnancy'] })
+  const pw: MesocycleWeek[] = [1, 2].map(n => ({ week_number: n, block_number: 1, days: [legDay('Monday')] })) as never
+  const held = quiet(() => holdLatePregnancyWeeks(pw, preg, { planCreatedAt: cal.planCreatedAt, today: cal.today, liveWeek: 2, mesocycle: pw, liveWeekPlan: pw[1].days }))
+  check('7w. the late-pregnancy pass takes the jump block off every week it may write, and leaves a week before today\'s as it was',
+    held[0].days[0].exercises.some(e => e.jump_block) && !held[1].days[0].exercises.some(e => e.jump_block))
+  const src = readFileSync('src/lib/plan-invalidation.ts', 'utf8')
+  check('7x. every rebuild settles his formats and jump blocks over the rebuilt weeks (source only: the rebuild road needs the whole app context)', /settlePlanTypes\(rebuilt, constraintProfile\(profile, context\.constraints\), exclusions, context\.isProtected/.test(src))
+})()
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

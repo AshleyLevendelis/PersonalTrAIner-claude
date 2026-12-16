@@ -101,7 +101,12 @@ export function stationBarred(name: string, p: Prof): StationBarred | null {
   const e = getExerciseEntry(name)
   if (!e) return 'unknown'
   if (isPregnant(p) && (pregnancyExclusion(e) || PREGNANCY_LATE_EXCLUDED.has(e.name) || (!!e.parent && PREGNANCY_LATE_EXCLUDED.has(e.parent)) || impact(e))) return 'pregnant'
-  if (olderAdultExclusion(p, e) || (needsBeginnerSafeguards(p) && beginnerSafeguardExclusion(p, e))) return 'age'
+  // From 65 at any level and a beginner from 60 (the jump gate's own ages): the impact list too, not only the big jumps.
+  // Timed conditioning repeats a landing for 30-40 seconds, fast and tired (skipping, jumping jacks, high knees): a coach
+  // keeps an older adult's conditioning on the rower, the bike or the ropes (CSCS, P3c). Swings stay, as on the lifts.
+  const age = typeof p.age === 'number' && Number.isFinite(p.age) ? p.age : null
+  const olderForImpact = age != null && (age >= 65 || (age >= 60 && knownLevelOf(p) === 'beginner'))
+  if (olderAdultExclusion(p, e) || (needsBeginnerSafeguards(p) && beginnerSafeguardExclusion(p, e)) || (olderForImpact && (PREGNANCY_IMPACT.has(e.name) || (!!e.parent && PREGNANCY_IMPACT.has(e.parent))))) return 'age'
   if (!injuriesKnown(p)) return impact(e) ? 'not_known' : null
   const { codes, unrecognised } = partitionInjuries([...(p.injuries ?? [])])
   if (unrecognised.length > 0 && impact(e)) return 'joint'

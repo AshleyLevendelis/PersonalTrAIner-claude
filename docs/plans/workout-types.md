@@ -32,10 +32,19 @@ NOT a fifth tap: it is the existing Functional style ("Athletic movement & stren
 - **In place first.** Each of the week's goal conditioning blocks takes a picked format at its OWN minutes (the time
   budget already holds them; a format is 8-20 minutes of work inside them). Both picked: they alternate, HIIT first.
 - **Else one of its own.** A week with no conditioning gets ONE short session of its own (12 minutes, an independent
-  session: never added to the lifting time) on the lifting day with the least lifting that is not heavy legs.
+  session: never added to the lifting time) ON A HEAVY-LEG DAY where the week has one (CSCS: hard work kept together,
+  so it adds no hard day and the easy days stay easy; the hard-day budget would ease it anywhere else), else the lifting
+  day with the least lifting. (Corrected 16 Dec 2026: this line said "not heavy legs"; the code always did the opposite,
+  and the code is the coach's answer.)
 - **Stations** come only from the person's own allowed pool (the plan's equipment, injury, pregnancy, age and skill
   filters; style is the only stage skipped, as the swap list does): bike / rower / ski or a bodyweight mover, a squat or
   lunge pattern, a push, a pull or row, a hinge (kettlebell swing where held), a trunk move. Nothing outside the pool.
+- **The station gate (the lead's review, 16 Dec 2026)**: on top of the pool, every station passes what the lifting road
+  adds after it: pregnant at ANY stage (a due date or not) takes the late-pregnancy list (split stance, single leg,
+  face-down planks and push-ups, mountain climbers), lying flat, impact and anything ballistic (swings); from 65, and a
+  beginner from 60, no impact station (skipping, jumping jacks, burpees, high knees: CSCS, P3c; swings stay, as on the
+  lifts); "Other" or an injuries list not read, nothing ballistic or impact; a flagged joint, the catalogue's
+  contraindications. The same gate runs on every edit road (below), never only at generation.
 
 | Format | Shape | Week 1 > 2 > 3 of a block | Deload | Who |
 |---|---|---|---|---|
@@ -46,7 +55,7 @@ NOT a fifth tap: it is the existing Functional style ("Athletic movement & stren
 
 - **Progression is density and variation, never just more.** Inside a block: minutes or work:rest (density). Across
   blocks: the format rotates (EMOM > AMRAP > Tabata, by level) and a station moves to its harder variation where the pool
-  holds one (incline push-up > push-up, goblet squat > goblet reverse lunge, step-up > box jump only where jumps are allowed).
+  holds one (incline push-up > push-up, goblet squat > step-up > reverse lunge; a station is never a jump).
 - **Effort.** RPE 8 (Tabata: "hard, never all-out" at 8-9 is the protocol, kept to 8 here). A health condition, pregnancy
   or a beginner: RPE 7, EMOM and circuits only, rests never shorter than the work.
 - **Deload.** The block's deload week keeps the format at its deload line and RPE 6 (under the hard-day line).
@@ -68,18 +77,23 @@ NOT a fifth tap: it is the existing Functional style ("Athletic movement & stren
 
 | Level | Block 1 > 2 > 3+ moves | Contacts a session, week 1 > 2 > 3 | Deload |
 |---|---|---|---|
-| beginner (from block 2) | squat jump / low box jump only | 15 > 18 > 20 | 8 |
-| novice / intermediate | box jump > broad jump | 20 > 25 > 30 | 12 |
-| advanced | box jump > broad jump > skater bounds | 24 > 30 > 36 | 15 |
+| beginner, novice | none (held back, and told why: "level") | - | - |
+| intermediate | box jump > broad jump | 20 > 25 > 30 | 12 |
+| advanced | box jump > broad jump | 24 > 30 > 36 | 15 |
+
+  (Corrected 16 Dec 2026, the lead's review item 8: the catalogue has no low-skill jump, no squat jump or pogo, and box
+  and broad jumps ask for intermediate skill, so a beginner's or novice's pick built nothing, silently. They are held
+  back with a reason. Skater Bounds is out of the ladder: it is catalogued as timed cardio, and a 5-rep set of it drew as
+  an interval row. A 30-35 body-mass index stays on the box, stepping down.)
 
   Sets of 5, 45 s rest, "step down from the box, land softly". It goes after the warm-up drills and replaces nothing:
   the day's optional filler pays first, then the block shrinks (to two sets); a day it still does not fit skips it. The
   block-consistency pass leaves it alone (the testing week holds none).
-- **NEVER** (the hard list; any one and no jumps at all, and the coach is told why): a beginner's first block; the testing
+- **NEVER** (the hard list; any one and no jumps at all, and the coach is told why): a beginner or novice; the testing
   week; from 60 a beginner and from 65 anyone (the existing impact rules); pregnant (any stage); a knee, ankle, hip or
   lower back on the injuries list, an ease-off on those joints, or "Other"; a health condition; injuries or level not
   known; a body-mass index of 35 or more (30-35: box jumps only, stepping down); a 20-30 minute session; low recovery
-  gets one jump day at most.
+  (read as the plan reads it: a hard sport takes a notch) gets one jump day at most.
 
 ## The hard-day budget (`hard-days.ts`, extended, not copied)
 
@@ -94,9 +108,25 @@ No finisher after lifting (unchanged rule); HIIT and circuits come as a 10-minut
 minutes; no jump block.
 
 ## The quality scorer
-No grid profile carries a pick, so the 9,216-profile rules cannot move. Two new rules for picked plans, read by
-`measure:workout-types` over a picked grid: `enjoyed_type_missing` (an allowed pick absent from a loading week) and
-`jumps_when_barred` (a jump block for anyone on the hard list; must be 0). Hard-day faults stay the existing rules.
+No grid profile carries a pick, so the 9,216-profile rules cannot move. (Corrected 16 Dec 2026: this section named two
+scorer rules and a `measure:workout-types` script that were never built. Both properties are held instead by
+`test:workout-types` over its own picked grid: 5f/5g, a pick present in every block, and 5b/5q, no jump block for anyone
+on the hard list, from literal cases.) Hard-day faults stay the existing rules.
+
+## Every edit road (the lead's review, 16 Dec 2026)
+- **One settle** (`settleFormatsAndJumps`, through `settle-week.ts settleWeekTypes / settlePlanTypes`) at the end of the
+  shared tail, the never-again ban, the injury ease-off, the late-pregnancy pass and every rebuild: a jump block his
+  rules now hold back goes; a ruled-out station is replaced from its own ladder, the easier rung first, else dropped; a
+  format left with under two stations goes back to the conditioning it replaced (a session of its own goes; a class day
+  becomes easy cardio, said). A trained or running day is never touched.
+- **Today's card** stands the same things down whatever the stored plan holds (`withTypesStoodDown`, Exercise and the coach).
+- **Lighter and shorter days** (lighter today, the readiness check-in, an easier week, keep the main lifts, shorten):
+  no jump block; his format at about 60% of its rounds and RPE 7 at most.
+- **Two or more hard sport days**: every format comes at an easy pace; no hard HIIT is added on top.
+- **A class day** is taken only when his own pool can build the class (`classSessionPossible`); else lifting keeps it.
+- **The coach's card** is checked against his picks at the tap; a level or injuries list App filled in reads as not known.
+- **Profile**: the taps are a draft with a Save button, one rebuild offer for the whole set; setup says when the picks
+  did not save (the column's migration still to run).
 
 ## Surfaces
 - **Setup**: one optional screen after the cardio question, four taps (multi-select) and Skip; wording in the onboarding

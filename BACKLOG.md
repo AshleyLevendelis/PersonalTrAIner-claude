@@ -2,6 +2,38 @@
 
 Newest first. One line each.
 
+- [x] **WORKOUT TYPES: THE LEAD'S REVIEW FIXED AND TESTED, 16 DEC 2026, builders P3b (code) and P3c (tests, two fixes),
+  branch `claude/p3-workout-types`.** What the review found, and what changed: (1) stations skipped the hard stops the
+  lifting road adds after the pool: a pregnant person with no due date could get planks, mountain climbers, push-ups,
+  walking lunges and kettlebell swings as stations. Now `stationBarred` / `gatedPool`: pregnant at ANY stage takes the
+  late list, lying flat, impact and ballistic; "Other" or injuries not read, nothing ballistic or impact; a flagged joint,
+  the catalogue's contraindications. (2) Edit roads left a barred station or jump block stored: one settle
+  (`settleFormatsAndJumps`) now ends the shared tail, the ban, the injury ease-off, the late-pregnancy pass and every
+  rebuild (a ruled-out station replaced from its own ladder, easier rung first, else dropped; under two stations, back to
+  the conditioning it replaced; a class day to easy cardio, said). (3) Today's card stands them down whatever is stored
+  (Exercise and the coach). (4) Lighter and shorter days (lighter today, readiness, easier week, keep the main lifts,
+  shorten) drop the jump block and take the format to about 60% at RPE 7 at most. (5) Two or more hard sport days: every
+  format easy, no hard HIIT added. (6) The jump-day cap reads recovery as the plan does (a hard sport takes a notch). (7)
+  The coach's card is checked against his picks at the tap. (8) A novice's or beginner's jump pick built nothing,
+  silently: held back with a reason ("level"); Skater Bounds out of the jump ladder. (9) A class day is taken only when
+  his pool can build a class. (10) A level App filled in reads as not known. Lower: setup says when the picks did not
+  save; Profile's taps are a draft with one Save and one offer; the plan doc corrected (its heavy-legs line was the
+  opposite of the code, and it named two scorer rules and a measure script that never existed).
+  **CSCS, mine, with the basis.** (a) Pregnancy takes the late list from the start for stations (the no-due-date "assume
+  later stage" ruling, applied everywhere): timed conditioning is done fast and tired, when balance and a face-down hold
+  go first. (b) **NEW in P3c: from 65 at any level, and a beginner from 60, no impact STATION** (skipping, jumping jacks,
+  burpees, high knees): the lifting road's older-adult list held only the big jumps, and a station repeats a landing for
+  30-40 seconds under fatigue, so a coach keeps that conditioning on the rower, bike or ropes. Swings stay, as on the
+  lifts (kettlebell swings wait only for novice). (c) Box and broad jumps need intermediate skill and the catalogue has
+  no squat jump or pogo, so beginners and novices get no jumps until it does (said, never silent). (d) An own session
+  goes on a heavy-leg day: hard work together, so it adds no hard day. (e) With two hard sport days the sport IS the
+  hard conditioning (the rulebook's Decision 8). (f) A knee ease-off takes every knee-loading station out of a circuit,
+  the squat as well as the lunge, and the circuit runs on its knee-free stations (measured on the real road).
+  **Verified**: `test:workout-types` 81 checks (was 55), with 7 literal cases on generated plans (pregnant at 20 weeks
+  and with no due date, 66, hips, a beginner in block 1, "Other", high blood pressure: no jump block, no barred station
+  from a hand-written list, effort capped, no Tabata) and one check per review item on the real road functions;
+  MUTATIONS_LINE. NOT driven in a browser: today's card stand-down, the picks-not-saved banner (both source-checked
+  only). `verify:workout-types` VERIFY_LINE. Needs migration 20261215120000 and the `chat-gemini` deploy (unchanged).
 - [x] **WORKOUT TYPES, PHASE 3 OF SMARTER COACHING, 15 DEC 2026: circuits, HIIT, classes and jump training in the
   plan.** His ruling that day, "One optional setup question (Recommended)": setup asks "Any training you enjoy?" (four
   taps, Skip), Profile has the same row, the coach has `propose_enjoyed_training`. `docs/plans/workout-types.md`.
