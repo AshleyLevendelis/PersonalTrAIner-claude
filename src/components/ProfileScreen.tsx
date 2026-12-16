@@ -87,7 +87,9 @@ import { describeActivity, activityFromForm, withActivity, type SportEffort, typ
 import { resolveExerciseName } from '@/lib/set-parse'
 import { resolveExerciseDislike } from '@/lib/fact-compiler'
 import { buildDataExport, downloadExport, summariseExport, deleteMyAccount, ACCOUNT_DELETE_NOT_READY } from '@/lib/user-data'
-import { dietTargetCaveat, WORKING_WEIGHT_LIFTS, workingWeightProfileNote } from '@/lib/coach-voice'
+import { dietTargetCaveat, WORKING_WEIGHT_LIFTS, workingWeightProfileNote, WORKOUT_TYPE_WORDS } from '@/lib/coach-voice'
+import { WORKOUT_TYPES, enjoyedTrainingOf, type WorkoutType } from '@/lib/enjoyed-training'
+import { personJumpsHeldLine as personJumpsHeld } from '@/lib/jump-gates'
 import { KitTicks } from '@/components/KitTicks'
 import type { KitController } from '@/lib/kit-change'
 import type { MyMealsSource } from '@/lib/my-meals'
@@ -1259,7 +1261,7 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
       onProfileChanged(revertPatch)
       // A SETTING WHOSE DATABASE STEP HAS NOT RUN is not a connection problem, and saying so would send him to
       // check his signal for nothing.
-      if ((['enjoyed_activities', 'meal_variety', 'show_numbers', 'running_goal', 'health_conditions', 'due_date', 'allergies', 'cardio_days_per_week'] as const).some(c => c in patch && isMissingColumnError(err, c))) {
+      if ((['enjoyed_activities', 'meal_variety', 'show_numbers', 'running_goal', 'health_conditions', 'due_date', 'allergies', 'cardio_days_per_week', 'enjoyed_training'] as const).some(c => c in patch && isMissingColumnError(err, c))) {
         setSaveError("That setting isn't switched on yet, so it couldn't be saved. Nothing else has changed.")
         return
       }
@@ -1307,6 +1309,21 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
   const commitDaysRef = useRef(commitDays)
   commitDaysRef.current = commitDays
   useEffect(() => { if (sheet !== 'schedule') commitDaysRef.current() }, [sheet])
+  // THE TRAINING HE ENJOYS, ONE OFFER FOR THE TAPS TOGETHER (P3b, the lead's review; the days' 11 Dec fix, mirrored): each
+  // tap saved at once and raised a rebuild offer per tap. Taps change a draft; "Save", or leaving the sheet, saves them
+  // together and offers the rebuild once.
+  const [picksDraft, setPicksDraft] = useState<WorkoutType[] | null>(null)
+  const picksDraftRef = useRef<WorkoutType[] | null>(null)
+  const changePicksDraft = (next: WorkoutType[] | null) => { picksDraftRef.current = next; setPicksDraft(next) }
+  const samePicks = (a: readonly string[], b: readonly string[]) => [...a].sort().join() === [...b].sort().join()
+  const commitPicks = () => {
+    const draft = picksDraftRef.current
+    changePicksDraft(null)
+    if (draft && !samePicks(draft, enjoyedTrainingOf(profile))) savePatch({ enjoyed_training: draft })
+  }
+  const commitPicksRef = useRef(commitPicks)
+  commitPicksRef.current = commitPicks
+  useEffect(() => { commitPicksRef.current() }, [sheet])
   const [waterUnit, setWaterUnit] = useWaterUnit()
   // Account row (20 Nov 2026): read once on open; a save inside the sheet hands back the new state.
   const [account, setAccount] = useState<AccountStatus | null>(null)
@@ -1556,6 +1573,45 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
                       >{o.label}</button>
                     )
                   })}
+                </div>
+              </Row>
+            )}
+            {/* THE TRAINING HE ENJOYS (his ruling 15 Dec 2026, "One optional setup question"; workout-types.ts): the four taps
+                setup asked, any of them, each saved at once and offered the rebuild (plan-invalidation.ts). Not on the
+                pathway, which asks its own question. Why jump training is held back is said under the taps. */}
+            {!isStartingOut(profile) && (
+              <Row label={WORKOUT_TYPE_WORDS.profileRow}>
+                <div className="flex flex-col items-end gap-1">
+                  <div className="flex flex-wrap justify-end gap-2" data-testid="profile-enjoyed-training">
+                    {WORKOUT_TYPES.map(t => {
+                      const on = (picksDraft ?? enjoyedTrainingOf(profile)).includes(t)
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          aria-pressed={on}
+                          data-enjoyed-training={t}
+                          className="min-h-[44px] rounded-full px-4 text-[0.875rem]"
+                          style={{
+                            border: `1px solid ${on ? 'var(--primary)' : 'var(--hairline)'}`,
+                            color: on ? 'var(--primary)' : 'var(--foreground)',
+                          }}
+                          onClick={() => {
+                            const current = picksDraft ?? enjoyedTrainingOf(profile)
+                            const next = WORKOUT_TYPES.filter(x => (x === t ? !on : current.includes(x)))
+                            changePicksDraft(samePicks(next, enjoyedTrainingOf(profile)) ? null : next)
+                          }}
+                        >{WORKOUT_TYPE_WORDS.labels[t]}</button>
+                      )
+                    })}
+                  </div>
+                  {picksDraft && (
+                    <Button type="button" className="h-11" data-testid="enjoyed-training-save" onClick={commitPicks}>{WORKOUT_TYPE_WORDS.savePicks}</Button>
+                  )}
+                  {/* THE PICKS ON SCREEN, saved or not (P3d): the line answers the taps he sees, never the last save. */}
+                  {personJumpsHeld(picksDraft ? { ...profile, enjoyed_training: picksDraft } : profile) && (
+                    <p className="max-w-[16rem] text-right text-[0.8125rem] text-muted-foreground" data-testid="profile-jumps-held">{personJumpsHeld(picksDraft ? { ...profile, enjoyed_training: picksDraft } : profile)}</p>
+                  )}
                 </div>
               </Row>
             )}

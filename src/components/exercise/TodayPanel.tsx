@@ -27,6 +27,7 @@ import { planCalibrationAnchors, type RampFinishFacts } from '@/lib/calibration-
 import { rampTodayOf, RAMP_NOT_KNOWN_TODAY, keepCardAnswer, keptCardAnswerFor, type RampToday, type KeptCardAnswer } from '@/lib/ramp-today'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
 import { summaryRowsOf, resolveTodaysWorkout } from '@/lib/session-review'
+import { withTypesStoodDown, typesCtxOf } from '@/lib/workout-types'
 import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, formatRampSets, warmupAsDrawn, type ExerciseGroup } from '@/lib/session-derive'
 import { supersetTurn, restAfterSupersetSet, type SupersetMember } from '@/lib/superset-turn'
 import { sessionNudge } from '@/lib/session-nudge'
@@ -530,7 +531,15 @@ export function TodayPanel({
   // session back "in case she still wanted it today"; Ashley, 8 Sep 2026: "it
   // didnt move my workout." A moved session leaves this screen. Borrowing a
   // day still works: it blanks todayCell above, so the plan lookup answers.
-  const workout = resolveTodaysWorkout(todayCell, borrowedDayName, tourPractice ? tourPractice.day : null, liveWeekPlan, effectiveDayName)
+  const storedWorkout = resolveTodaysWorkout(todayCell, borrowedDayName, tourPractice ? tourPractice.day : null, liveWeekPlan, effectiveDayName)
+  // HIS FORMATS AND JUMP BLOCK, AS TODAY ALLOWS (P3b, the lead's review item 3; the calibration ramp's stand-down, mirrored):
+  // a jump block his hard stops now hold back (pregnancy, a birthday past 65, a joint flagged since, his level) and a
+  // station they rule out are stood down on the card whatever the stored plan holds.
+  const workout = useMemo(() => withTypesStoodDown(storedWorkout, profile, {
+    blockIndex: Math.max(0, (currentMesoWeekObj?.block_number ?? 1) - 1),
+    isCalibrationWeek: currentMesoWeekObj?.isCalibrationWeek === true,
+    isDeload: currentMesoWeekObj?.is_deload === true,
+  }), [storedWorkout, profile, currentMesoWeekObj])
   // THE SUMMARY FOLLOWS A SET LOGGED AFTER FINISH (the Exercise walk, 19 Nov 2026; his 8 Nov "Add to it"). The card is
   // saved at the moment of finishing, so one more set left the day's bar on "2 of 18" beside a summary still reading
   // "1/18 planned sets". Its counts and volume are read again from the sets as they stand; only once the day's sets
@@ -1420,6 +1429,11 @@ export function TodayPanel({
     // The cell's own session, looked up in the plan week ITS date falls in; a day next week is next week's.
     ? (peekCell ? peekCell.session ?? null : liveWeekPlan.find(d => d.day === peekDay))
     : null
+  // THE PEEKED DAY AS IT WILL BE DRAWN (P3d, the lead's re-review item D): his jump block and stations stood down as
+  // today's card stands them down, read in the day's own plan week. The stored day stays the edit target.
+  const typesFactsFor = (planWeek: number | null | undefined) => ({ profile, ctx: typesCtxOf(mesocycle?.find(w => w.week_number === (planWeek ?? liveWeek))) })
+  const peekTypesFacts = typesFactsFor(peekCell?.planWeek)
+  const peekDrawn = withTypesStoodDown(peekWorkout ?? undefined, peekTypesFacts.profile, peekTypesFacts.ctx) ?? null
   // The peeked day's reference — a swap opened from the peek writes to the
   // row the session LIVES in (Monday's, for a session moved to Friday), and
   // a day swapped for football or rested on purpose opens none.
@@ -1490,7 +1504,8 @@ export function TodayPanel({
     // the peeked day's — and the shortfall note, which is about TODAY's
     // session against the length asked for, is not shown at all.
     if (peekDay) {
-      const shown = peekWorkout && peekWorkout.exercises.length > 0 ? peekWorkout : null
+      // The day as drawn (P3d item D): a stood-down jump block is not in its minutes either.
+      const shown = peekDrawn && peekDrawn.exercises.length > 0 ? peekDrawn : null
       return { length: shown ? formatDayLength(dayLengthParts(shown)) : undefined, note: undefined }
     }
     if (!workout || workout.exercises.length === 0) return { length: undefined, note: undefined }
@@ -2013,15 +2028,19 @@ export function TodayPanel({
       {moveError && peekDay && !weekOpen && <p className="px-1 text-xs text-destructive" role="alert" data-testid="peek-edit-error">{moveError}</p>}
       {weekOpen ? (
         <ExerciseWeekView
-          days={weekTrain.days}
+          // Each day as it will be drawn (P3d item D): its counts and class line read the stood-down day.
+          days={weekTrain.days.map(c => (c.session ? { ...c, session: withTypesStoodDown(c.session, typesFactsFor(c.planWeek).profile, typesFactsFor(c.planWeek).ctx) ?? c.session } : c))}
           todayName={todayName}
           onOpenDay={d => { setWeekOpen(false); openPeek(weekTrain.days.find(c => c.dayName === d)?.date ?? null) }}
           renderDay={(cell, limit) => {
             // In the day's own plan week (the strip's rule), never assumed to be this one.
             const ref = sessionRefFromCell(cell, cell.planWeek ?? liveWeek)
-            return cell.session ? (
+            // The STORED session, so the menu's index reaches the stored row; the list stands it down itself.
+            const stored = weekTrain.days.find(c => c.date === cell.date)?.session ?? cell.session
+            return stored ? (
               <ReadOnlyDayList
-                workout={cell.session}
+                workout={stored}
+                typesFacts={typesFactsFor(cell.planWeek)}
                 limit={limit}
                 // ANOTHER DAY'S FACTS ARE NOT TODAY'S (the lead's re-review of f88f3f0, item 7): today draws as the card
                 // does; any other day is drawn stood down (its break and ease-offs are not known until it comes).
@@ -2053,16 +2072,16 @@ export function TodayPanel({
             {peekDidLogs.length > 0 && <PeekWhatYouDid logs={peekDidLogs} />}
             {/* A PLANNED SESSION ON ANOTHER DAY IS SHOWN AS A SESSION (23 Nov 2026): "Wednesday: Assault Bike Rounds,
                 16 minutes." was his whole view of it. What it is, its rounds and why, read off the plan. */}
-            {!peekBeforePlan && peekWorkout?.plannedActivity ? (
-              <PlannedActivityPeek dayName={peekDay} focus={peekWorkout.focus} planned={peekWorkout.plannedActivity} onExit={() => setPeekDate(null)} />
-            ) : !peekBeforePlan && peekWorkout?.recommendedCardio && peekDate ? (
+            {!peekBeforePlan && peekDrawn?.plannedActivity ? (
+              <PlannedActivityPeek dayName={peekDay} focus={peekDrawn.focus} planned={peekDrawn.plannedActivity} onExit={() => setPeekDate(null)} />
+            ) : !peekBeforePlan && peekDrawn?.recommendedCardio && peekDate ? (
               /* THE DAY'S OWN CARD, NOT A SENTENCE (his report 25 Nov 2026): the optional cardio is a row like an
                  exercise, loggable on a past day, previewed on a day to come. */
               <PeekRecoveryDay
                 dayName={peekDay}
                 date={peekDate}
                 today={today}
-                cardio={peekWorkout.recommendedCardio}
+                cardio={peekDrawn!.recommendedCardio!}
                 back={<PeekBackToToday onClick={() => setPeekDate(null)} />}
               />
             ) : (
@@ -2146,6 +2165,7 @@ export function TodayPanel({
               <PeekPanel
                 workout={peekWorkout}
                 rampFacts={{ ramp: peekDate === today ? rampToday : RAMP_NOT_KNOWN_TODAY, profile }}
+                typesFacts={peekTypesFacts}
                 dayLabel={peekDay}
                 movedFromDayName={peekCell?.movedFrom?.dayName ?? null}
                 sessionLength={sessionEstimate.length}

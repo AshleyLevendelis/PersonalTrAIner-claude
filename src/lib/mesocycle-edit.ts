@@ -788,7 +788,7 @@ export function applyReplacement(
 // to move: the shared tail calls it, and this file now calls the shared tail,
 // which would otherwise be an import cycle between the two.
 export { clearOrphanedSupersetLabels } from './settle-week'
-import { clearOrphanedSupersetLabels, settleWeek } from './settle-week'
+import { clearOrphanedSupersetLabels, settleWeek, settleWeekTypes } from './settle-week'
 import { equipmentTierFor } from './kit-list'
 import { lifterContextOf } from './lifter-context'
 import { latePregnancyHold, weekIsLate, holdLatePregnancyWeeks, type LatePregnancyHold } from './late-pregnancy-hold'
@@ -983,8 +983,10 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
     let settled: MesocycleWeek = { ...week, days }
     // The hard-day budget may ease only a day the ban may write (B5f): no guard, nothing eased.
     const open = (d: string) => !!isProtected && !isProtected(week.week_number, d)
-    for (const dayName of touched) settled = settleWeek(settled, dayName, profile, { mayChange: open }).week
-    return settled
+    for (const dayName of touched) settled = settleWeek(settled, dayName, profile, { mayChange: open, exclusions }).week
+    // A BANNED STATION (P3b, the lead's review item 2): a format's stations are not exercises, so the search above never
+    // finds one. Every untrained day of every week has its formats and jump blocks put inside the ban.
+    return settleWeekTypes(settled, profile, exclusions, d => !isProtected?.(week.week_number, d))
   })), profile, hold, (weekNumber, day) => isProtected?.(weekNumber, day) ?? false)
 }
 

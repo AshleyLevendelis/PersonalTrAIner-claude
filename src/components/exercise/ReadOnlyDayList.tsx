@@ -14,6 +14,7 @@ import { SupersetShell, rampedMemberLabels } from './SupersetGroup'
 import type { Exercise, UserProfile, WorkoutDay } from '@/lib/types'
 import type { RampToday } from '@/lib/ramp-today'
 import { withRampStoodDown } from '@/lib/todays-card-weights'
+import { withTypesStoodDown, type SettleTypesCtx } from '@/lib/workout-types'
 
 // ---------------------------------------------------------------------------
 // ONE DAY, READ-ONLY — the list every surface that is NOT today renders
@@ -78,6 +79,12 @@ export interface ReadOnlyDayListProps {
    * other day, which draws stood down: the lead's re-review of f88f3f0, item 7). Absent: the plan's rows as stored.
    */
   rampFacts?: { ramp: RampToday; profile: UserProfile | null | undefined }
+  /**
+   * HIS FORMATS AND JUMP BLOCK AS TODAY'S CARD DRAWS THEM (P3d, the lead's re-review item D): a jump block or station his
+   * hard stops now rule out is drawn stood down on every screen, from his profile and the day's own plan week. The menu's
+   * edits still aim at the stored row (each index is read back to the day as stored).
+   */
+  typesFacts?: { profile: UserProfile | null | undefined; ctx: SettleTypesCtx }
 }
 
 /** The groups that hold the first `limit` exercises (whole groups; a superset is never split). */
@@ -94,24 +101,33 @@ export function groupsUpTo(groups: ExerciseGroup[], limit: number | undefined): 
 }
 
 export function ReadOnlyDayList({
-  workout,
-  onSwap,
+  workout: storedDay,
+  onSwap: onSwapStored,
   onBan,
-  onRemove,
-  onMove,
+  onRemove: onRemoveStored,
+  onMove: onMoveStored,
   onAdd,
-  onChangeDose,
+  onChangeDose: onChangeDoseStored,
   onOpenDetail,
   onOpenHistory,
   banBusyName,
   className,
   limit,
   rampFacts,
+  typesFacts,
 }: ReadOnlyDayListProps) {
+  // HIS JUMP BLOCK AND STATIONS STOOD DOWN AS TODAY'S CARD STANDS THEM DOWN (P3d item D), each drawn row remembering where
+  // it sits in the stored day, so a swap, removal, move or dose change from this list reaches the row it names.
+  const typed = useMemo(() => (typesFacts ? withTypesStoodDown(storedDay, typesFacts.profile, typesFacts.ctx) ?? storedDay : storedDay), [storedDay, typesFacts])
+  const storedIndex = (i: number): number => { const at = storedDay.exercises.indexOf(typed.exercises[i]); return at < 0 ? i : at }
+  const onSwap = (i: number, name: string) => onSwapStored(storedIndex(i), name)
+  const onRemove = onRemoveStored ? (i: number, name: string) => onRemoveStored(storedIndex(i), name) : undefined
+  const onMove = onMoveStored ? (i: number, dir: -1 | 1) => onMoveStored(storedIndex(i), dir) : undefined
+  const onChangeDose = onChangeDoseStored ? (i: number, name: string) => onChangeDoseStored(storedIndex(i), name) : undefined
   // The rows as the day will draw them (L3): a ramp that stands down for a condition already known is drawn stood down.
-  workout = useMemo(() => rampFacts
-    ? { ...workout, exercises: workout.exercises.map(ex => withRampStoodDown(ex, rampFacts.ramp, rampFacts.profile ?? undefined)) }
-    : workout, [workout, rampFacts])
+  const workout = useMemo(() => rampFacts
+    ? { ...typed, exercises: typed.exercises.map(ex => withRampStoodDown(ex, rampFacts.ramp, rampFacts.profile ?? undefined)) }
+    : typed, [typed, rampFacts])
   const [explainedKey, setExplainedKey] = useState<string | null>(null)
   // WHY THIS EXERCISE, on the browse surface too. Separate from explainedKey
   // above, which explains the WEIGHT — two different questions, and a shared
@@ -179,13 +195,13 @@ export function ReadOnlyDayList({
                   <ArrowRightLeft className="size-3.5" />
                   Swap exercise
                 </DropdownMenuItem>
-                {onMove && exIndex > 0 && (
+                {onMove && storedIndex(exIndex) > 0 && (
                   <DropdownMenuItem onClick={() => onMove(exIndex, -1)} data-testid="peek-move-up">
                     <ArrowUp className="size-3.5" />
                     Move earlier
                   </DropdownMenuItem>
                 )}
-                {onMove && exIndex < workout.exercises.length - 1 && (
+                {onMove && storedIndex(exIndex) < storedDay.exercises.length - 1 && (
                   <DropdownMenuItem onClick={() => onMove(exIndex, 1)} data-testid="peek-move-down">
                     <ArrowDown className="size-3.5" />
                     Move later
@@ -200,7 +216,7 @@ export function ReadOnlyDayList({
                 {onRemove && (
                   <DropdownMenuItem onClick={() => onRemove(exIndex, ex.name)} data-testid="peek-remove">
                     <MinusCircle className="size-3.5" />
-                    {removeVerbFor(workout, exIndex)}
+                    {removeVerbFor(storedDay, storedIndex(exIndex))}
                   </DropdownMenuItem>
                 )}
                 {/* Testers only (tester toolkit, 25 Nov 2026): every exercise menu, the week view's too. */}

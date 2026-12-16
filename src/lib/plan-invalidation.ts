@@ -21,6 +21,8 @@
 // remember doing, which is the same rule the coach's injury rebuild follows.
 // ---------------------------------------------------------------------------
 
+import { enjoyedTrainingOf } from './enjoyed-training'
+import { enjoyedTrainingOfferTitle, enjoyedTrainingOfferDetail } from './coach-voice'
 import type { UserProfile, MesocycleWeek, SessionDuration } from './types'
 import { rebuildAgainstProfile, type PlanEditContext } from './plan-adaptations'
 import { getDurationBudgetSeconds } from './session-duration'
@@ -84,7 +86,7 @@ export const KNOWN_LIFT_FIELDS = ['known_squat_kg', 'known_bench_kg', 'known_dea
 // EXPERIENCE, RECOVERY AND CONDITIONING ADDED 8 Nov 2026, his ruling "Offer a rebuild" (QA round 2): all three are read
 // by the plan generator, and changing one on Profile saved it and left the plan as it was, with no word, the session-
 // length defect above again. They take the same road goal and style take: an offer, nothing changed until yes.
-export const PLAN_INVALIDATING_FIELDS = ['injuries', 'equipment_access', 'training_days', 'training_style', 'fitness_goal', 'start_preference', 'enjoyed_activities', 'health_conditions', 'running_goal', 'running_base_minutes', 'cardio_days_per_week', 'session_duration_preference', 'training_experience', 'recovery_capacity', 'conditioning_preference', 'due_date', ...KNOWN_LIFT_FIELDS] as const
+export const PLAN_INVALIDATING_FIELDS = ['injuries', 'equipment_access', 'training_days', 'training_style', 'fitness_goal', 'start_preference', 'enjoyed_activities', 'health_conditions', 'running_goal', 'running_base_minutes', 'cardio_days_per_week', 'enjoyed_training', 'session_duration_preference', 'training_experience', 'recovery_capacity', 'conditioning_preference', 'due_date', ...KNOWN_LIFT_FIELDS] as const
 export type PlanInvalidatingField = typeof PLAN_INVALIDATING_FIELDS[number] | 'concurrent_activities'
 
 /**
@@ -354,6 +356,18 @@ export function detectPlanInvalidation(
     }
   }
 
+  // THE TRAINING HE ENJOYS (workout-types.ts, his 15 Dec 2026 ruling): his formats, a class-style day and jump blocks
+  // join the plan or leave it. Offered like every other rebuild: nothing changes until yes. The words are coach-voice's.
+  if ('enjoyed_training' in patch
+      && [...enjoyedTrainingOf(patch)].sort().join(',') !== [...enjoyedTrainingOf(before)].sort().join(',')) {
+    const picks = enjoyedTrainingOf(patch)
+    return {
+      field: 'enjoyed_training',
+      title: enjoyedTrainingOfferTitle(picks),
+      detail: enjoyedTrainingOfferDetail(picks),
+    }
+  }
+
   // A RUNNING GOAL (his 13 Nov 2026 strategy, slice 6; running.ts): runs join the week and replace lifting days down to
   // two (one for a half), or leave it again. Offered like every other rebuild: nothing changes until yes.
   if ('running_goal' in patch && (patch.running_goal ?? null) !== (before.running_goal ?? null)) {
@@ -551,6 +565,14 @@ export async function rebuildFromCurrentWeek(
       const { keepAfterRebuild, profileForWeeks } = await import('./keep-his-lifts')
       const profileFor = profileForWeeks(profile, context, fresh, context.calendar.planCreatedAt, context.calendar.today)
       rebuilt = await keepAfterRebuild(mesocycle, fresh, { liveWeek: currentWeek, exclusions, profileFor, before: opts.before, planCreatedAt: context.calendar.planCreatedAt, loadCarries: opts.loadCarries === true })
+    }
+    // HIS FORMATS AND JUMP BLOCKS INSIDE HIS HARD STOPS (P3b, the lead's review item 2): a kept day or lift can carry one the
+    // fresh weeks would not hold. Every rebuilt week, with any temporary ease-off laid over the profile, trained days left.
+    {
+      const { settlePlanTypes } = await import('./settle-week')
+      const { constraintProfile } = await import('./effective-constraints')
+      const forwardSet = new Set(forward)
+      rebuilt = settlePlanTypes(rebuilt, constraintProfile(profile, context.constraints), exclusions, context.isProtected, n => forwardSet.has(n))
     }
     const daysOf = (weeks: MesocycleWeek[], n: number) => JSON.stringify(weeks.find(w => w.week_number === n)?.days ?? null)
     const weeksChanged = forward.filter(n => daysOf(mesocycle, n) !== daysOf(rebuilt, n)).sort((a, b) => a - b)

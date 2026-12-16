@@ -458,6 +458,19 @@ export const APP_DECISIONS: AppDecision[] = [
     rule: 'The app recommends cardio days from your week: two easy 30-45 minute ones with up to three sport sessions, one with four or more, never past what lifting can spare (two training days); they replace training days, so the week gets no longer.',
     why: 'Your sport is already the hard conditioning, so the gap is an easy base that speeds recovery; for fat loss the calorie target does the work and lifting keeps muscle.' },
 
+  { area: 'Weekly structure', anchor: { file: 'src/lib/workout-types.ts', token: 'withWorkoutTypes' }, also: ['circuit', 'circuits', 'hiit', 'emom', 'amrap', 'tabata', 'class', 'classes', 'training you enjoy', 'enjoy'],
+    rule: 'Training you enjoy goes into your plan: circuits and HIIT become your conditioning (EMOM, AMRAP or Tabata by level, getting denser each week and harder each block), and classes become a class-style session on one of your days when lifting keeps three; on a week already full of hard days they run at an easy pace instead.',
+    why: 'Training you enjoy is training you keep doing, and at most three hard days a week, never two in a row, is what lets you recover from them.' },
+  { area: 'Weekly structure', anchor: { file: 'src/lib/jump-gates.ts', token: 'jumpsHeldBack' }, numbersFrom: [{ file: 'src/lib/workout-types.ts', token: 'jumpContacts' }], also: ['jump', 'jumps', 'jump training', 'plyometric', 'box jump', 'broad jump'],
+    rule: 'Jump training is a short block of 20-36 jumps before your main lift on up to two leg days a week (one when recovery is low), never two days running; it starts at intermediate level, waits for the end of your testing week, and is left out from 65, while pregnant, with a health condition, a sore knee, ankle, hip or lower back, or a 20-30 minute session.',
+    why: 'Jumps train power best when you are fresh, and the landing is where the risk is: box and broad jumps need landings you have practised, and the app has no easier jump to give, so they never go where the landing cannot be checked.' },
+  { area: 'Weekly structure', anchor: { file: 'src/lib/training-format.ts', token: 'lighterTypesDay' }, numbersFrom: [{ file: 'src/lib/training-format.ts', token: 'LIGHTER_FORMAT_RPE' }], also: ['lighter', 'easier', 'shorter', 'tired', 'circuit', 'hiit', 'jumps'],
+    rule: 'On a lighter or shorter day your circuit, HIIT or class keeps its stations at about 60% of its rounds and RPE 7 at most, and the jump block comes out.',
+    why: 'A day made lighter for fatigue or time keeps the training you enjoy but takes the hardest, most fatiguing part off it; jumps need you fresh, so they wait for a day you are.' },
+  { area: 'Injuries & health', anchor: { file: 'src/lib/workout-types.ts', token: 'stationBarred' }, also: ['station', 'stations', 'circuit', 'hiit', 'class', 'skipping', 'jump rope', 'jumping jacks', 'burpees', 'mountain climbers', 'plank'],
+    rule: 'A circuit, HIIT or class station passes every rule your lifts do: while pregnant no lying flat, face-down, single-leg, impact or swinging moves; from 65 (a beginner from 60) no skipping, jumping jacks or burpees; with an injury the app cannot place, nothing jumping or swinging.',
+    why: 'Timed conditioning is done fast and tired, which is exactly when balance, a landing or a face-down hold goes first, so a station is held to the same rules as a lift, never looser.' },
+
   // ---- Weekly structure ---------------------------------------------------------------------------------------------
   { area: 'Weekly structure', anchor: { file: 'src/lib/exercise-plan.ts', token: 'lowerMainToPrefer' }, also: ['squat', 'deadlift', 'full body'],
     rule: 'On full-body days the main lower-body lift alternates between a squat and a hinge across the week.',

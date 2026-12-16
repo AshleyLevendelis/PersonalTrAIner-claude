@@ -116,6 +116,7 @@ const ENTRIES: Record<string, DecideEntry> = {
   propose_schedule_change: { decide: p => { const r = recommendedTrainingDays(p); return { lines: [`For your week I'd train ${r.days} days: ${r.why}. Tell me which days suit you and I'll rebuild around them.`] } } },
   propose_water_target: { decide: p => { const ml = recommendedWaterMl(p); return ml ? { lines: [`For your weight I'd aim for about ${litres(ml)} a day from drinks, a bit more on hot days or when you sweat a lot.`], chips: [`${litres(ml)} (recommended)`] } : { lines: ['About 35 ml per kilo of body weight a day from drinks is a good start, a bit more on hot days.'] } } },
   propose_profile_answer: { decide: (p, args) => PROFILE_FIELD[String(args.field ?? '')]?.(p) ?? null },
+  propose_enjoyed_training: plan("Pick what you'd look forward to: circuits and HIIT shape your conditioning, classes can take one of your training days, and jump training goes before your leg lifts once it's safe for you."),
   propose_running_goal: plan('A race date lets the plan count back the weeks to it; with no race, I build towards the distance with no deadline.'),
   propose_macro_split: plan('Higher protein suits fat loss and muscle gain, higher carb suits lots of hard conditioning, balanced suits most; your calories stay the same whichever you pick.'),
   propose_concurrent_activity: plan('Tell me the days and how hard it is; I count it as training so the gym work fits around it.'),

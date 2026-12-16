@@ -130,7 +130,7 @@ function main() {
   const home = src('src/lib/dashboard-data.ts')
   const dash = src('src/components/Dashboard.tsx')
   check('the programme list words its length through the helper, from the parts',
-    /formatDayLength\(length\)/.test(browse) && /dayLengthParts\(workout\)/.test(browse) && /length\.workingSets/.test(browse))
+    /formatDayLength\(length\)/.test(browse) && /dayLengthParts\((workout|drawn!?)\)/.test(browse) && /length\.workingSets/.test(browse))
   check('…and no longer costs a day itself', !/estimateDaySeconds\(/.test(browse))
   check('the Exercise tab\'s header is handed a worded length, for the day that is OPEN',
     /data-testid="hero-length">[\s\S]{0,200}\{sessionEstimate\.length\}/.test(panel) && /if \(peekDay\) \{[\s\S]{0,260}formatDayLength\(dayLengthParts\(shown\)\)/.test(panel) && /formatDayLength\(dayLengthParts\(workout\)\)/.test(panel))

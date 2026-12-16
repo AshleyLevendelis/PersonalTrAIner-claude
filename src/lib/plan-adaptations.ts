@@ -25,7 +25,7 @@ import {
   isMainLiftSlot,
   getReplacementCandidates,
 } from './mesocycle-edit'
-import { settleWeek } from './settle-week'
+import { settleWeek, settleWeekTypes, settlePlanTypes } from './settle-week'
 import {
   comparePlanDays, planWeeksOnDate, weekdayIndex, NOTHING_TRAINED, planDayDate,
   type DayGuard, type PlanCalendar, type PlanDayOnDate, type PlanDayRef,
@@ -198,6 +198,14 @@ async function substituteSlots(
 
       for (const [position, slot] of day.exercises.entries()) {
         if (!conflicts(slot)) { exercises.push(slot); continue }
+        // A JUMP BLOCK IS NEVER REPLACED (P3b, the lead's review item 2): jumps done or none. One the eased area rules out
+        // goes, and the day keeps the rest of its warm-up and lifting.
+        if (slot.jump_block) {
+          touchedSlots.push({ weekNumber: week.week_number, dayName: day.day, position, before: slot.name, after: null })
+          slots.push({ position, was: slot, became: null })
+          exercises.push(null)
+          continue
+        }
         const entry = getExerciseEntry(slot.name)
         if (!entry) { exercises.push(slot); continue }
 
@@ -236,7 +244,16 @@ async function substituteSlots(
         exercises.push(replaced)
       }
 
-      if (slots.length === 0) { days.push(day); continue }
+      if (slots.length === 0) {
+        // HIS FORMATS TOO (P3b): a station the eased area rules out (or a jump block the joint now holds back) changes the
+        // day even where no lift conflicts. The settle below does the work on the candidate profile.
+        const typed = settleWeekTypes({ ...week, days: [day] }, candidateProfile, exclusions).days[0]
+        if (typed === day) { days.push(day); continue }
+        changedDays.push(day.day)
+        days.push(typed)
+        changes.push({ weekNumber: week.week_number, dayName: day.day, was: day, became: [], slots })
+        continue
+      }
       changedDays.push(day.day)
       // A compound that took an isolation slot goes in with the compounds (withCompoundPlaced; the lead's review S6,
       // 30 Nov 2026). The put-back finds a stand-in by NAME, so moving it changes nothing the put-back reads.
@@ -396,8 +413,20 @@ export function revertAdaptationChanges(
     let working = week
     const settle: string[] = []
     for (const change of mine) {
-      const day = working.days.find(d => d.day === change.dayName)
+      let day = working.days.find(d => d.day === change.dayName)
       if (!day) { keptEdits++; continue }
+      // HIS FORMAT COMES BACK TOO (P3d, the lead's re-review item G): a circuit, EMOM or class whose stations the ease-off
+      // replaced or reverted goes back to the stations it had, the settle below holding every station to his hard stops
+      // as they are now (a station still ruled out is replaced from its ladder again). On a class day (no exercises, no
+      // slots) this is the only thing the ending has to put back.
+      const formatBack = withFormatBack(day, change.was)
+      if (formatBack) {
+        day = formatBack
+        working = { ...working, days: working.days.map(d => (d.day === change.dayName ? formatBack : d)) }
+        if (!settle.includes(change.dayName)) settle.push(change.dayName)
+        changedWeeks.add(week.week_number)
+        if (day.exercises.length === 0) { restoredDays++; continue }
+      }
       const names = day.exercises.map(e => e.name)
       // A day nobody edited goes back whole, EXCEPT one whose old version holds something banned since: a knee
       // ease-off swaps the reverse lunge out, she bans the lunge, and putting the old day back whole brought it
@@ -478,6 +507,24 @@ export function revertAdaptationChanges(
     return keepDays(working, settled, name => settle.includes(name))
   })
   return { mesocycle: next, changedWeeks: [...changedWeeks].sort((a, b) => a - b), restoredDays, keptEdits, restored, exact }
+}
+
+/**
+ * The day with the format it had before the adaptation (recommendedCardio and plannedActivity), where an ease-off changed
+ * it: replaced stations, or reverted to plain cardio. Null when nothing differs, when the day before held no format, or
+ * when the day now holds a different kind of format (his own later change is kept).
+ */
+function withFormatBack(day: WorkoutDay, was: WorkoutDay): WorkoutDay | null {
+  let out: WorkoutDay | null = null
+  for (const key of ['recommendedCardio', 'plannedActivity'] as const) {
+    const before = was[key]
+    const now = (out ?? day)[key]
+    if (!before?.format) continue
+    if (now?.format && (now.format.type !== before.format.type || now.format.kind !== before.format.kind)) continue
+    if (JSON.stringify(now) === JSON.stringify(before)) continue
+    out = { ...(out ?? day), [key]: before }
+  }
+  return out
 }
 
 /** The "would this adaptation have removed that exercise" test, for an old stored row. */

@@ -165,6 +165,8 @@ export interface UserProfile {
   running_base_minutes?: number | null
   /** How many cardio days a week he wants as sessions of their own, 0-3 (his ruling 24 Nov 2026, "A"; src/lib/cardio-days.ts). Asked in setup only of someone who loves cardio; on Profile for everyone. Column `cardio_days_per_week` (migration 20261124160000, not run); missing before it runs. */
   cardio_days_per_week?: number | null
+  /** The training he enjoys, any of 'circuits' | 'hiit' | 'classes' | 'jumps' (his ruling 15 Dec 2026, "One optional setup question"; src/lib/workout-types.ts). Column `enjoyed_training` (migration 20261215120000, not run); missing before it runs. */
+  enjoyed_training?: string[] | null
   /** NOT A COLUMN: the plan week the running ladder starts, worked out by a rebuild from the plan it replaces (running.ts runningStartWeek). Absent means week 1. */
   running_start_week?: number
   /** How much he is happy to repeat meals (slice 4e): 'variety' (default) | 'some' | 'same'. Column `meal_variety`, migration 20261113140000, not run. */
@@ -568,6 +570,8 @@ export interface Exercise {
    * anything chosen outside initial generation (manual swaps, substitutions).
    */
   selection_note?: string
+  /** A jump-training block in the movement-prep slot (workout-types.ts): foot contacts, never a weight. */
+  jump_block?: boolean
   /**
    * VISION.md Step 4 ("logged sets... should feed the next block"). Set only
    * on week 1 of a block whose starting weight was held flat because the
@@ -612,6 +616,33 @@ export interface RecommendedCardio {
    * any user whose conditioning_preference expected fewer (or zero) sessions.
    */
   is_filler?: boolean
+  /** His picked format (workout-types.ts): the stations and the numbers the card and the round timer read. */
+  format?: TrainingFormat
+}
+
+/**
+ * A CONDITIONING OR CLASS FORMAT HE PICKED (workout-types.ts, his ruling 15 Dec 2026). `rounds` counts every work
+ * interval the round timer runs (an EMOM: one a minute; an AMRAP: one countdown). `eased`: the week's hard-day budget
+ * kept the stations at an easy pace (hard-days.ts).
+ */
+export interface TrainingFormat {
+  type: 'hiit' | 'circuits' | 'classes'
+  kind: 'emom' | 'amrap' | 'tabata' | 'circuit' | 'class'
+  stations: string[]
+  minutes: number
+  rounds: number
+  workSeconds: number
+  restSeconds: number
+  /** Tabata and a class: how many blocks. */
+  blocks?: number
+  /** EMOM and AMRAP: reps of each move. */
+  reps?: number
+  eased?: boolean
+  /** Made lighter or shorter for one day (lighter-today, the readiness check-in, an easier week, shorten): fewer rounds, RPE 7 at most. */
+  lightened?: boolean
+  /** The goal conditioning this format took the place of (null: a session of its own, with none before it), so a format
+   *  whose stations an edit rules out can go back to it (workout-types.ts settleFormatsAndJumps). */
+  was?: { activity: string; duration: number; targetRpe: number; reason: string } | null
 }
 
 /**
@@ -656,6 +687,8 @@ export interface PlannedActivity {
   /** ...but the session was the APP'S suggestion he accepted (the coach's conditioning week, B5e F6): the hard-day budget
    *  (hard-days.ts) may still ease it, as it does the app's own added work. */
   app_suggested?: boolean
+  /** His picked format, for a class-style session (workout-types.ts). */
+  format?: TrainingFormat
 }
 
 export interface WorkoutDay {
@@ -853,7 +886,7 @@ export interface ChatPendingActionView {
 }
 
 export interface ChatReceiptView {
-  kind: 'log_workout' | 'propose_fat_loss_change' | 'propose_cardio_remove' | 'propose_session_delete' | 'propose_exercise_swap' | 'propose_exercise_add' | 'propose_exercise_remove' | 'propose_exercise_reorder' | 'propose_meal_swap' | 'propose_custom_meal' | 'propose_meal_food_add' | 'propose_meal_food_remove' | 'propose_meal_food_replace' | 'propose_meal_food_resize' | 'propose_injury_adaptation' | 'propose_injury_as_lasting' | 'propose_injury_recovered' | 'propose_equipment_adaptation' | 'propose_kit_change' | 'propose_volume_change' | 'propose_session_shorten' | 'propose_session_length' | 'propose_running_goal' | 'propose_schedule_change' | 'propose_style_change' | 'propose_goal_change' | 'propose_concurrent_activity' | 'propose_rest_day' | 'propose_train_today' | 'propose_own_workout' | 'propose_lift_effort' | 'propose_exercise_dose' | 'propose_meals_elsewhere' | 'propose_freestyle_day' | 'propose_cardio_days' | 'propose_macro_split' | 'propose_missed_session' | 'propose_block_decision' | 'propose_readiness_lighter' | 'propose_session_activity_swap' | 'propose_weigh_in' | 'memory_fact_saved' | 'memory_goal_saved' | 'memory_context_fact_saved' | 'display_name_saved' | 'grocery_item_added' | 'grocery_item_removed' | 'grocery_day_added' | 'water_logged' | 'steps_logged'
+  kind: 'log_workout' | 'propose_fat_loss_change' | 'propose_cardio_remove' | 'propose_session_delete' | 'propose_exercise_swap' | 'propose_exercise_add' | 'propose_exercise_remove' | 'propose_exercise_reorder' | 'propose_meal_swap' | 'propose_custom_meal' | 'propose_meal_food_add' | 'propose_meal_food_remove' | 'propose_meal_food_replace' | 'propose_meal_food_resize' | 'propose_injury_adaptation' | 'propose_injury_as_lasting' | 'propose_injury_recovered' | 'propose_equipment_adaptation' | 'propose_kit_change' | 'propose_volume_change' | 'propose_session_shorten' | 'propose_session_length' | 'propose_running_goal' | 'propose_schedule_change' | 'propose_style_change' | 'propose_goal_change' | 'propose_concurrent_activity' | 'propose_rest_day' | 'propose_train_today' | 'propose_own_workout' | 'propose_lift_effort' | 'propose_exercise_dose' | 'propose_meals_elsewhere' | 'propose_freestyle_day' | 'propose_cardio_days' | 'propose_enjoyed_training' | 'propose_macro_split' | 'propose_missed_session' | 'propose_block_decision' | 'propose_readiness_lighter' | 'propose_session_activity_swap' | 'propose_weigh_in' | 'memory_fact_saved' | 'memory_goal_saved' | 'memory_context_fact_saved' | 'display_name_saved' | 'grocery_item_added' | 'grocery_item_removed' | 'grocery_day_added' | 'water_logged' | 'steps_logged'
   title: string
   rows: { label: string; detail: string; note?: string }[]
   summary?: string

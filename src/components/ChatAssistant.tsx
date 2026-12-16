@@ -84,7 +84,7 @@ import { undoEatenCorrection } from '@/lib/eaten-correction'
 import { isBirthday } from '@/lib/body-units'
 import { wontText, timingRuleEffect, APPLIES_AT_NEXT_REBUILD } from '@/lib/fact-display'
 import { executeExerciseSwap, executeExerciseRemove, executeExerciseReorder, executeExerciseAdd, type ExerciseAddPayload, executeExerciseBan, type ExerciseBanPayload, undoSessionEdit, type ExerciseRemovePayload, type ExerciseReorderPayload, executeMealSwap, executeMealAddition, applyMealOptionToSlot, undoMealAddition, undoExerciseSwap, executeInjuryAdaptation, executeLastingInjury, executeInjuryRecovered, bringStandInsBack, planAsSavedRead, executeEquipmentAdaptation, executeVolumeChange, volumeStepForWeek, executeSessionShorten,
-  executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeCardioDays, type CardioDaysPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, planExerciseDose, executeExerciseDose, type ExerciseDosePayload, pastSessionRow, undoPastDayLog, setPastSetEffort, type PastDayLogToken, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
+  executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeCardioDays, type CardioDaysPayload, executeEnjoyedTraining, type EnjoyedTrainingPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, planExerciseDose, executeExerciseDose, type ExerciseDosePayload, pastSessionRow, undoPastDayLog, setPastSetEffort, type PastDayLogToken, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
 import { planSessionKindToday, sessionKindFrom, buildSessionKindTodayProposal, SESSION_KINDS } from '@/lib/session-kind'
 import { STYLE_OPTIONS, OFFERED_STYLE_OPTIONS, DURATION_OPTIONS, GOAL_OPTIONS } from '@/lib/onboarding-slots'
 import { getDurationBudgetSeconds } from '@/lib/session-duration'
@@ -220,6 +220,7 @@ import { planMoveLoggedSets, applyMoveLoggedSets, moveLine } from '@/lib/move-lo
 import { decideChatMove } from '@/lib/move-logged-sets-chat'
 import { normalizeExternalUrl } from '@/lib/chat-links'
 import { buildFirstRunIntro, isFirstChat, planShapeFromMesocycle, type FirstRunSessionBrief } from '@/lib/first-run-intro'
+import { withTypesStoodDown } from '@/lib/workout-types'
 import { buildSessionReview, resolveTodaysWorkout, trainedPlan, splitDayLogs, SESSION_FACTS_UNREAD, type CardioRow, type OwnDone } from '@/lib/session-review'
 import { DAYS_AROUND_UNREAD } from '@/lib/readiness-record'
 import { isPRCacheLoaded, getPRBaseline, computeSessionPRs } from '@/lib/pr-engine'
@@ -257,6 +258,7 @@ import { useTrainingWeek, readTrainingWeeks } from '@/hooks/useTrainingWeek'
 import { lessonDue, lessonBrief, lessonTaughtIn, taughtFromRows, actionDataWithLesson, type TaughtLesson } from '@/lib/coach-lessons'
 import { pausedForDueDateOf } from '@/lib/plan-pause'
 import { cardioDaysContextLine, cardioDaysTurn, readCardioDaysChip } from '@/lib/cardio-days-advice'
+import { enjoyedTrainingContextLine } from '@/lib/jump-gates'
 import { recommendationsContextLine, refusalTurn } from '@/lib/refusal-turn'
 import { conditioningContextLine, conditioningFullWeek, conditioningTurn, conditioningWeekFor, weekShapeFrom } from '@/lib/conditioning-week'
 import { alreadyPlannedLine, hardNextToClass, sameSessionOnDay } from '@/lib/cardio-card-checks'
@@ -672,7 +674,7 @@ function sessionCutoffHour(preferredTime: string | undefined): number {
 }
 
 /** The coach tools that rebuild the rest of the plan; each card is finished by finishRebuildCard. */
-const REBUILD_CARD_KINDS = new Set(['propose_schedule_change', 'propose_session_length', 'propose_running_goal', 'propose_style_change', 'propose_goal_change', 'propose_concurrent_activity', 'propose_cardio_days'])
+const REBUILD_CARD_KINDS = new Set(['propose_schedule_change', 'propose_session_length', 'propose_running_goal', 'propose_style_change', 'propose_goal_change', 'propose_concurrent_activity', 'propose_cardio_days', 'propose_enjoyed_training'])
 /** The rebuild cards whose Undo writes weeks back THEN a setting: a retry after the setting's save failed must finish. */
 const REBUILD_UNDO_KINDS = REBUILD_CARD_KINDS
 
@@ -2759,6 +2761,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // CARDIO DAYS AND THE APP'S RECOMMENDATION FOR HIS WEEK (5 Dec 2026, cardio-days-advice.ts): a prose answer uses
       // the app's number, never one of its own.
       cardio_days_line: cardioDaysContextLine(profile),
+      // The training he enjoys (workout-types.ts): his picks, and why jump training is held back when it is.
+      enjoyed_training_line: enjoyedTrainingContextLine(profile),
       // THE APP'S OTHER RECOMMENDATIONS (refusal-turn.ts): session length, training days, water, steps, meals a day.
       recommendations_line: recommendationsContextLine(profile),
       // THE APP'S CONDITIONING WEEK (the lead's CSCS ruling, 5 Dec 2026): a sport-conditioning question is answered with
@@ -3203,7 +3207,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const isToday = today === activeSession.date
     const borrowed = isToday ? readBorrowedDay(id, today) : null
     const cell = trainingWeek.days.find(d => d.date === today)
-    const session = isToday ? resolveTodaysWorkout(borrowed ? undefined : cell, borrowed, null, liveWeekDays, borrowed ?? activeSession.dayName) ?? null : null
+    const stored = isToday ? resolveTodaysWorkout(borrowed ? undefined : cell, borrowed, null, liveWeekDays, borrowed ?? activeSession.dayName) ?? null : null
+    // As the card draws it (P3b): his jump block and stations stood down where his hard stops now rule them out.
+    const weekObj = mesocycle.find(w => w.week_number === openerWeek)
+    const session = withTypesStoodDown(stored ?? undefined, profile, { blockIndex: Math.max(0, (weekObj?.block_number ?? 1) - 1), isCalibrationWeek: weekObj?.isCalibrationWeek === true, isDeload: weekObj?.is_deload === true }) ?? null
     return { isToday, borrowed, cell, session }
   }
   /**
@@ -4031,6 +4038,25 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         },
       }
     }
+    if (kind === 'propose_enjoyed_training') {
+      // THE TRAINING HE ENJOYS (his ruling 15 Dec 2026): every type read from HIS words (coach-routes/enjoyed-training.ts),
+      // then the rebuild road with Profile's own offer words (finishRebuildCard runs the seeded trial).
+      const { planEnjoyedTraining } = await import('@/lib/coach-routes/enjoyed-training')
+      const plan = planEnjoyedTraining(profile, rawArgs.add, rawArgs.remove, userSaid)
+      if (!plan.ok) return { refusal: plan.reason }
+      return {
+        scopeKey: `${profile.id}:propose_enjoyed_training:${plan.picks.join('+') || 'none'}`,
+        preconditions: { before: plan.before, picks: plan.picks },
+        payload: { picks: plan.picks, before: plan.before },
+        preImage: mesocycle,
+        diff: {
+          lead: ask(plan.title.replace(/\?$/, '').replace(/^./, c => c.toLowerCase())),
+          rows: [plan.row],
+          implications: [{ severity: 'warn', text: plan.detail }],
+          reversible: true,
+        },
+      }
+    }
     if (kind === 'propose_profile_answer') {
       // TEN PROFILE ANSWERS (Batch 2 item 3): the value from his words against Profile's own options, or what to ask.
       const { planProfileAnswer } = await import('@/lib/coach-routes/profile-answer')
@@ -4550,6 +4576,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       : kind === 'propose_goal_change' ? { ...profile, fitness_goal: p.fitnessGoal as UserProfile['fitness_goal'] }
       : kind === 'propose_concurrent_activity' ? profileAfterConcurrentActivity(profile, p as unknown as Parameters<typeof profileAfterConcurrentActivity>[1])
       : kind === 'propose_cardio_days' ? { ...profile, cardio_days_per_week: p.cardioDays as number }
+      : kind === 'propose_enjoyed_training' ? { ...profile, enjoyed_training: p.picks as string[] }
       : null
     if (!after) return { built }
     const start = resolveRebuildStart(rawArgs.starts, { liveWeek: activeSession.liveWeek, today: activeSession.date, planCreatedAt: planCreatedAt ?? profile.created_at, totalWeeks: mesocycle.length })
@@ -8647,7 +8674,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         const weighIn = buildWeighInProposal(profile.id, result.proposal.rawArgs, await getWeighInPicture(profile.id))
         if (weighIn) built = { scopeKey: weighIn.scopeKey, preconditions: weighIn.preconditions, payload: weighIn.payload as unknown as Record<string, unknown>, diff: weighIn.diff }
         else refusal = "That weight doesn't look right — could you give it to me in kilograms (e.g. 86.4)?"
-      } else if (['propose_meals_elsewhere', 'propose_freestyle_day', 'propose_cardio_days', 'propose_macro_split', 'propose_water_target', 'propose_profile_answer'].includes(result.proposal.kind)) {
+      } else if (['propose_meals_elsewhere', 'propose_freestyle_day', 'propose_cardio_days', 'propose_enjoyed_training', 'propose_macro_split', 'propose_water_target', 'propose_profile_answer'].includes(result.proposal.kind)) {
         const route = await buildRouteCard(result.proposal.kind, result.proposal.rawArgs ?? {}, userSaid)
         if ('refusal' in route) refusal = route.refusal
         else built = { scopeKey: route.scopeKey, preconditions: route.preconditions, payload: route.payload, preImage: route.preImage, diff: route.diff }
@@ -10629,6 +10656,18 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       rows = receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } })
       // A half-saved plan keeps its Undo: putting everything back is the clean way out.
       undoToken = countSaved ? row.id : undefined
+    } else if (row.kind === 'propose_enjoyed_training') {
+      // THE CARDIO DAYS' ROAD: the seed the card was read from, rebuild first and write second, the true state said.
+      const payload = row.payload as unknown as EnjoyedTrainingPayload
+      const result = await executeEnjoyedTraining(profile, mesocycle, exerciseExclusions, payload, await loadEditContext())
+      onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
+      const saved = result.receipt.landed.some(l => l.startsWith('Training you enjoy'))
+      if (saved) onProfileChanged({ enjoyed_training: payload.picks })
+      receipt = result.receipt
+      const ok = receipt.failed.length === 0
+      title = ok ? RECEIPTS['propose_enjoyed_training'].done : saved ? 'Half saved' : RECEIPTS['propose_enjoyed_training'].failed
+      rows = receipt.landed.map(line => { const [label, detail] = line.split(': '); return { label, detail } })
+      undoToken = saved ? row.id : undefined
     } else if (row.kind === 'propose_profile_answer') {
       // WHAT PROFILE'S savePatch RUNS: the invalidation read against the profile as it was, the write, the screens
       // following, and Profile's own rebuild offer once the write has landed (experience, recovery, conditioning).
@@ -11255,6 +11294,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       const cardioBefore = (row.preconditions as { before?: number } | null)?.before
       if (cardioCard && typeof cardioBefore !== 'number') return { refused: RECEIPTS_UNDONE.cannot, keep: false }
       if (cardioCard && ![cardioCard.cardioDays, cardioBefore].includes(profile.cardio_days_per_week ?? 0)) return { refused: RECEIPTS_UNDONE.changedSince, keep: true }
+      // THE TRAINING HE ENJOYS: the picks too, as the card left them (changed on Profile since is left alone).
+      const enjoyedCard = row.kind === 'propose_enjoyed_training' ? row.payload as unknown as EnjoyedTrainingPayload : null
+      const enjoyedBefore = (row.preconditions as { before?: string[] } | null)?.before
+      const pickKey = (xs: readonly string[] | null | undefined) => [...(xs ?? [])].sort().join(',')
+      if (enjoyedCard && !Array.isArray(enjoyedBefore)) return { refused: RECEIPTS_UNDONE.cannot, keep: false }
+      if (enjoyedCard && ![pickKey(enjoyedCard.picks), pickKey(enjoyedBefore)].includes(pickKey(profile.enjoyed_training))) return { refused: RECEIPTS_UNDONE.changedSince, keep: true }
 
       if (row.kind === 'propose_exercise_swap') {
         const payload = row.payload as unknown as ExerciseSwapPayload
@@ -11376,7 +11421,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         if (!preImage || !planCreatedAt) return { refused: RECEIPTS_UNDONE.cannot, keep: false }
         await undoExerciseSwap(profile.id, preImage, payload.weekNumber, payload.scope, planCreatedAt)
         onMesocycleUpdated(preImage)
-      } else if (row.kind === 'propose_volume_change' || row.kind === 'propose_schedule_change' || row.kind === 'propose_session_length' || row.kind === 'propose_style_change' || row.kind === 'propose_goal_change' || row.kind === 'propose_concurrent_activity' || row.kind === 'propose_running_goal' || row.kind === 'propose_cardio_days') {
+      } else if (row.kind === 'propose_volume_change' || row.kind === 'propose_schedule_change' || row.kind === 'propose_session_length' || row.kind === 'propose_style_change' || row.kind === 'propose_goal_change' || row.kind === 'propose_concurrent_activity' || row.kind === 'propose_running_goal' || row.kind === 'propose_cardio_days' || row.kind === 'propose_enjoyed_training') {
         // Both wrote a RUN of weeks, so undo restores the same run rather
         // than the swap's single week. The starting week comes off the
         // payload, not off today's live week — undoing tomorrow must put
@@ -11395,7 +11440,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                   ? (row.payload as unknown as RunningGoalPayload).fromWeek
                   : row.kind === 'propose_cardio_days'
                     ? (row.payload as unknown as CardioDaysPayload).fromWeek
-                    : (row.payload as unknown as ScheduleChangePayload).fromWeek
+                    : row.kind === 'propose_enjoyed_training'
+                      ? (row.payload as unknown as EnjoyedTrainingPayload).fromWeek
+                      : (row.payload as unknown as ScheduleChangePayload).fromWeek
         await undoWeekRangeChange(profile.id, preImage, fromWeek)
         onMesocycleUpdated(preImage)
         if (row.kind === 'propose_schedule_change') {
@@ -11438,6 +11485,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           const patch: Partial<UserProfile> = { running_goal: pre?.before ?? null, running_race_date: pre?.beforeRaceDate ?? null, running_base_minutes: pre?.beforeBase ?? null }
           await updateProfileField(profile.id, patch)
           onProfileChanged(patch)
+        }
+        if (row.kind === 'propose_enjoyed_training') {
+          // The plan goes back, so the picks it was built from go back with it (checked as left above).
+          const before = (row.preconditions as { before?: string[] } | null)?.before ?? []
+          await updateProfileField(profile.id, { enjoyed_training: before })
+          onProfileChanged({ enjoyed_training: before })
         }
         if (row.kind === 'propose_cardio_days') {
           // The plan goes back, so the count it was built from goes back with it. (The live count was checked before

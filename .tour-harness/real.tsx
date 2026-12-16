@@ -340,6 +340,9 @@ const RUNNER = new URLSearchParams(location.search).get('runner') === '1'
 // days, their sessions and their rounds are the generator's own.
 const CARDIO_DAYS = new URLSearchParams(location.search).get('cardiodays') === '2'
 const RAN_LONG = new URLSearchParams(location.search).get('ranlong') === '1'
+// ?enjoy=circuits,hiit,classes,jumps — THE TRAINING HE ENJOYS (his ruling 15 Dec 2026; verify:workout-types): the INPUT is
+// his picks; the formats, the class day and the jump blocks are the generator's own.
+const ENJOY = (new URLSearchParams(location.search).get('enjoy') ?? '').split(',').filter(Boolean)
 // Strategy slice 4: ?numbers=off is the starter tier (his Profile switch, as App provides it); ?pastate=1 seeds the week.
 const NUMBERS_OFF = new URLSearchParams(location.search).get('numbers') === 'off'
 const PAST_ATE = new URLSearchParams(location.search).get('pastate') === '1'
@@ -399,6 +402,7 @@ const profile: UserProfile = {
   ...(ABSURD ? { max_dumbbell_kg: STATED_DUMBBELL_KG } : {}),
   ...(RUNNER ? { running_goal: '5k', running_base_minutes: 30 } : {}),
   ...(CARDIO_DAYS ? { cardio_days_per_week: 2 } : {}),
+  ...(ENJOY.length ? { enjoyed_training: ENJOY, fitness_goal: 'fat_loss' as const } : {}),
   ...(FATLOSS ? { daily_step_target: 8000, created_at: (() => { const d = daysAgo(98); d.setHours(8, 0, 0, 0); return d.toISOString() })() } : {}),
   // ?fatloss=bmr (the review, 11 Dec 2026): a sedentary woman held at her BMR (1,701 > 1,400), losing over 1% a week.
   ...(FATLOSS === 'bmr' ? { gender: 'female' as const, weight_kg: 95, height_cm: 170, age: 30, activity_level: 'sedentary' as const } : {}),
@@ -418,6 +422,10 @@ const MSEED = new URLSearchParams(location.search).get('mseed') ?? MOBILITY_SEED
 setRandomSource(seededRngFromKey(MOBILITY ? `tour-real-screens|mobility|${MSEED}` : 'tour-real-screens'))
 const generated0 = generateMesocycle(profile)
 // Where the generator put them in week 1, as dates the driver can stand on (read off the plan, never typed).
+// Where his picks landed in the plan's second week (the testing week holds no jumps), as dates the driver can stand on.
+;(window as unknown as { __typeDays: unknown }).__typeDays = ENJOY.length
+  ? (generated0[1]?.days ?? []).map(d => ({ day: d.day, date: planWeekOneDate(d.day, 1), format: d.recommendedCardio?.format?.kind ?? d.plannedActivity?.format?.kind ?? null, eased: !!(d.recommendedCardio?.format?.eased ?? d.plannedActivity?.format?.eased), timing: d.recommendedCardio?.timing ?? null, cls: d.plannedActivity?.format?.kind === 'class', jump: d.exercises.find(e => e.jump_block)?.name ?? null, firstLift: d.exercises.find(e => e.tier !== 'tier_0_primer')?.name ?? null, stations: d.recommendedCardio?.format?.stations ?? d.plannedActivity?.format?.stations ?? [] })).filter(x => x.format || x.jump)
+  : null
 ;(window as unknown as { __cardioDays: unknown }).__cardioDays = CARDIO_DAYS
   ? (generated0[0]?.days ?? []).filter(d => d.plannedActivity && /^(Cardio intervals|Steady cardio)$/.test(d.plannedActivity.activity))
       .map(d => ({ day: d.day, activity: d.plannedActivity!.activity, date: planWeekOneDate(d.day), rounds: d.plannedActivity!.rounds ?? null, duration: d.plannedActivity!.duration }))
@@ -426,6 +434,9 @@ const generated0 = generateMesocycle(profile)
 // then the flag is taken off and nothing rebuilds it: the Shoulders day keeps no press while presses now fit the kit.
 // The INPUT is chosen (when the flag came off); the plan is the generator's own.
 if (SAM && new URLSearchParams(location.search).get('cleared') === '1') profile.injuries = []
+// &liveAge=66 (with enjoy=, P3c): the plan is made at the profile's age, then a birthday past 65 arrives and nothing
+// rebuilds it: the stored leg day keeps its jump block, and today's card must stand it down. INPUT only (the age).
+if (new URLSearchParams(location.search).get('liveAge')) profile.age = Number(new URLSearchParams(location.search).get('liveAge'))
 // ?prep=1 — A PREP MOVE THAT NEEDS A BELL, which the generator does not pick.
 //
 // Ashley, 18 Sep 2026: her Kettlebell Swings sat in the prep slot with no
@@ -521,12 +532,12 @@ const exercisePlan = mesocycle[0].days
 // The date on which a given weekday falls inside PLAN WEEK 1 — the seven days
 // from the plan's creation. getActiveMesocycleWeek floors elapsed days over 7,
 // and getAppNow reads noon, so created_at's own date through +6 is week 1.
-function planWeekOneDate(dayName: string): string {
+function planWeekOneDate(dayName: string, weekOffset = 0): string {
   const start = new Date(profile.created_at as string)
   const startMidnight = new Date(start.getFullYear(), start.getMonth(), start.getDate())
   for (let i = 0; i < 7; i++) {
     const d = new Date(startMidnight)
-    d.setDate(d.getDate() + i)
+    d.setDate(d.getDate() + i + 7 * weekOffset)
     if (DAYS[d.getDay()] === dayName) return isoOf(d)
   }
   throw new Error(`planWeekOneDate: no ${dayName} in plan week 1`)

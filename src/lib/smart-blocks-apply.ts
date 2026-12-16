@@ -12,6 +12,7 @@
 // the late-pregnancy hold) before anything is saved or shown. Never save what these return without it.
 // ---------------------------------------------------------------------------
 
+import { lighterTypesDay } from './training-format'
 import type { Exercise, MesocycleWeek, WorkoutDay } from './types'
 import { getExerciseEntry } from './exercise-db'
 import { isLastCarrierOfPattern } from './exercise-plan'
@@ -209,9 +210,12 @@ export function easierWeek(mesocycle: readonly MesocycleWeek[], liveWeek: number
   if (!live || live.is_deload || live.isCalibrationWeek) return null
   const days: string[] = []
   const nextDays = live.days.map(d => {
-    if (!changeable(liveWeek, d.day) || d.exercises.length === 0) return d
+    // A CLASS DAY (a format and no exercises) is a session too, and eases with the rest (P3d item F).
+    const typed = lighterTypesDay(d)
+    if (!changeable(liveWeek, d.day) || (d.exercises.length === 0 && typed === d)) return d
     days.push(d.day)
-    return { ...d, exercises: d.exercises.map(ex => ({ ...ex, sets: easedSets(ex), intensity: ex.tier === 'tier_0_primer' ? ex.intensity : easedIntensity(ex.intensity) })) }
+    // His jump block goes and his format comes shorter and easier (P3b, the lead's review item 4).
+    return { ...typed, exercises: typed.exercises.map(ex => ({ ...ex, sets: easedSets(ex), intensity: ex.tier === 'tier_0_primer' ? ex.intensity : easedIntensity(ex.intensity) })) }
   })
   if (days.length === 0) return null
   const next: MesocycleWeek = { ...live, days: nextDays, coach_note: withNote(live, SMART_NOTES.easierWeek) }
@@ -258,15 +262,21 @@ export function dropExtras(mesocycle: readonly MesocycleWeek[], liveWeek: number
   let dropped = 0
   const days: string[] = []
   const nextDays = live.days.map(d => {
-    if (!changeable(liveWeek, d.day) || d.exercises.length === 0) return d
-    const k = kept.get(d.day)!
+    if (!changeable(liveWeek, d.day)) return d
+    // A CLASS DAY (a format and no exercises) keeps its session, shorter and easier (P3d item F); and a day with no extra
+    // to drop still eases the format it holds.
+    const typed = lighterTypesDay(d)
+    if (d.exercises.length === 0) { if (typed === d) return d; days.push(d.day); return typed }
+    // A jump block is an extra too (P3b, the lead's review item 4): kept only while the day keeps nothing else.
+    const k = kept.get(d.day)!.filter(ex => !ex.jump_block)
     const lifting = k.filter(ex => ex.tier !== 'tier_0_primer')
-    if (lifting.length === 0 || k.length === d.exercises.length) return d
+    if (lifting.length === 0) return d
+    if (k.length === d.exercises.length) { if (typed === d) return d; days.push(d.day); return typed }
     dropped += d.exercises.length - k.length
     days.push(d.day)
-    return { ...d, exercises: k }
+    return { ...lighterTypesDay(d), exercises: k }
   })
-  if (dropped === 0) return null
+  if (dropped === 0 && days.length === 0) return null
   const next: MesocycleWeek = { ...live, days: nextDays, coach_note: withNote(live, SMART_NOTES.dropExtras) }
   return { weeks: mesocycle.map(w => (w.week_number === liveWeek ? next : w)), dropped, days }
 }

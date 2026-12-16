@@ -5,6 +5,7 @@ import { getActiveMesocycleWeek } from './calculations'
 import { planWeekStartDate } from './plan-week'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
+import { settleFormatsAndJumps } from './workout-types'
 
 // ---------------------------------------------------------------------------
 // FROM 28 WEEKS PREGNANT THE WEIGHTS HOLD (his "yes fix all four", 21 Nov 2026), ON EVERY ROAD (the lead's second review
@@ -153,7 +154,11 @@ export function holdLatePregnancyWeeks(
     const pastWeek = week.week_number < hold.liveWeek
     holdLatePregnancyWeek(days, week.is_deload === true, weekIsLate(profile, hold, week.week_number), heldByLift, getExerciseEntry,
       week.isCalibrationWeek === true, d => !pastWeek && !isProtected(week.week_number, d.day))
-    byNumber.set(week.week_number, JSON.stringify(days) === before ? week : { ...week, days })
+    // HIS FORMATS AND JUMP BLOCKS (P3b, the lead's review item 2): no jump block while pregnant, and no station off the
+    // pregnancy lists (late list included, from the start), on the days this pass may write.
+    const typed = settleFormatsAndJumps(days, profile, { blockIndex: Math.max(0, (week.block_number ?? 1) - 1), isCalibrationWeek: week.isCalibrationWeek === true, isDeload: week.is_deload === true },
+      name => !pastWeek && !isProtected(week.week_number, name))
+    byNumber.set(week.week_number, JSON.stringify(typed) === before ? week : { ...week, days: typed })
   }
   return mesocycle.map(w => byNumber.get(w.week_number) ?? w)
 }

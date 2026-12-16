@@ -541,7 +541,7 @@ await section(16, 'M1 — a parked question is kept, counted, and handed over wh
     const all = { displayName: 'Sam', fitnessGoal: 'fat_loss', trainingExperience: 'intermediate', activityLevel: 'moderate',
       equipment: 'minimalist', kitTicks: ['dumbbells', 'bench'], injuries: [], trainingDays: ['Mon', 'Wed', 'Fri'], sessionDuration: '30-45', trainingStyle: 'functional',
       conditioningPreference: 'tolerate', recoveryCapacity: 'moderate', age: '31', heightCm: '178', weightKg: '82', gender: 'male',
-      mealsPerDay: 3, dietaryPreferences: [], dislikedFoods: '', usualFoods: '' }
+      mealsPerDay: 3, dietaryPreferences: [], dislikedFoods: '', usualFoods: '', enjoyedTraining: [] }
     d.values = { ...d.values, ...all }; d.confirmedSlots = Object.keys(all)
     localStorage.setItem('fitplan_onboarding_draft', JSON.stringify(d))
     localStorage.removeItem('fitplan_parked_questions')

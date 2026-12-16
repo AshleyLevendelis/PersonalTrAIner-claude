@@ -60,7 +60,8 @@ globalThis.fetch = async (input: any, init?: any) => {
     const detail = !!body.generationConfig?.thinkingConfig?.thinkingLevel || /THIS TURN IS \\"MORE DETAIL\\"/.test(text);
     const reply = editing ? (/three to six numbered points/.test(text) ? DRAFT_DETAIL : "Keep your squat rest at three minutes so every set counts.\nHit your protein on training days, because that is when the repair happens.")
       : detail ? DRAFT_DETAIL
-      : /knee/.test(text) ? "Sorry to hear that. Sharp pain on squats needs a physio to look at it, so stop squatting until then."
+      // HIS words, not the whole request: the app's facts and why-lines can name a knee on any turn (the jump line, P3c).
+      : /knee/.test(JSON.stringify(body.contents?.at(-1)?.parts?.at(-1) ?? "")) ? "Sorry to hear that. Sharp pain on squats needs a physio to look at it, so stop squatting until then."
       : DRAFT_TIPS;
     // The usage block as the real API sends it (field names from the API's usageMetadata); a call asked to think by
     // level reports its thought tokens there, which is what the usage line must read and print.

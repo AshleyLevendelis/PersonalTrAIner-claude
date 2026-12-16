@@ -121,6 +121,7 @@ const ASKS: Record<SlotKey, Asks> = {
   enjoyedActivities: /(enjoy|like) (swimming|cycling)|swimming or cycling|besides walking/i,
   runningGoal: /running goal|work towards a run|run (a )?(5|10) ?k|half marathon|20 minutes non-stop/i,
   cardioDays: /cardio (session|day)s? of (its|their) own|days a week .*cardio|cardio days/i,
+  enjoyedTraining: /training (do )?you enjoy|enjoy (circuits|hiit|classes|jump)|circuits, hiit|jump training/i,
 }
 
 /**

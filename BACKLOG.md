@@ -2,6 +2,108 @@
 
 Newest first. One line each.
 
+- [x] **WORKOUT TYPES: THE RE-REVIEW'S GAPS CLOSED, 16 DEC 2026, builder P3d, branch `claude/p3-workout-types`.** (A) The
+  Undo after the due-date rebuild put previous days back whole, so a circuit or EMOM station or a jump block her
+  pregnancy bars could return: `undoKeepingPregnancyRules` now ends in the one settle over every week from the date asked
+  (a protected day untouched). (B) Never-again bans reached the settle only on the ban road: they now come from ONE source
+  every road reads (`standing-exclusions.ts`, set where App compiles them; the settle and `typesPoolFor` join it with a
+  road's own list). (C) A ban bars its own movement and near-copies as station replacements (catalogue family, else the
+  version's parent, never the broad substitution group): banning Kettlebell Swings no longer gives the heavy swing; 7k
+  had locked in the wrong answer and now asks for the station to go. (D) The peek, the week view and Program draw a day
+  through the same stand-down as today's card (`ReadOnlyDayList typesFacts`, each row's menu mapped back to the stored
+  row; the peek's class and cardio lines, Program's lines and counts read the stood-down day). (E) A level not read at
+  60-64 bars impact stations (fails safe, as the jump gates). (F) Class days are eased by make-it-easier, readiness, an
+  easier week and keep-the-main-lifts, and shortened (to the minutes asked, 10 at least, never under one round of each
+  station); a day with no set left to take still eases its format and drops the jump block. (G) An ease-off ending puts
+  a format's stations back (the class day had nothing to restore). (H) The low-recovery rest days read the class day
+  from the same pool as generation (bans in). (I) A format stored with no record of what it replaced (before `was`
+  existed) is never deleted: easy cardio at its minutes (new phrasebook line `formatReverted`). (J) The grid varies sport
+  and cardio days and FOUND ONE: a class day alone, in a deload, with two hard sport days, stayed at RPE 6; the easing
+  for two hard sport days now covers the class day too. ALSO: Profile's held-back line reads the taps on screen; the
+  "yet" is gone from the jump level line and the why-sheet ("no easier jump to give you", FOR ASHLEY: his band);
+  closing the Profile dialog with a tap unsaved DOES save it and offer the rebuild (checked in the browser, E2).
+  CSCS, mine: (C) a ban is about the movement, so its heavier twin is the same exposure; (F) a class-style session under
+  ten minutes is a warm-up, not a class; (J) two hard sport days are the week's hard conditioning, the class day included.
+  Checks: `test:workout-types` 96 (section 8 new, 5r new, 7k corrected), 19 mutations, 18 caught, the 19th an equivalent
+  branch, simplified away; `verify:workout-types` 18 (C4-C6, E1-E2 new), 6 mutations, 6 caught; three source pins that
+  named the old variable (`test:day-length`, `test:live-run-5`, `test:planned-rounds`) re-anchored on the property, each
+  mutation-checked. SWEEP at 95ea94d: 585 logic gates, 576 green; red: `test:meal-quality` and `test:schema-parity` (no
+  database here), `test:coach-exam-fresh` (stale on main too), five fixed since and re-run green (bundle at measured +1:
+  596/752/1989/4322; no-dead-code; the three pins), `test:quality` timed out under load and passed ALONE at 6cf94ee
+  (11.76 / 12, 0 of 9,216 below the floor; its rule moves are against the report committed at #107, and the grid picks
+  no workout types, so these paths do not run there: reasoned, not measured). 66 gates reading the files changed after
+  the sweep re-run green. 129 browser drivers for the touched screens and App: 125 green in the batch, the other four
+  (`hurts`, `chat-one-off-sport`, `exercise-add`, `watch-sets`) green alone. No deploy beyond the frontend; the why-sheet
+  line ships with the `chat-gemini` deploy.
+
+- [x] **WORKOUT TYPES: THE LEAD'S REVIEW FIXED AND TESTED, 16 DEC 2026, builders P3b (code) and P3c (tests, two fixes),
+  branch `claude/p3-workout-types`.** What the review found, and what changed: (1) stations skipped the hard stops the
+  lifting road adds after the pool: a pregnant person with no due date could get planks, mountain climbers, push-ups,
+  walking lunges and kettlebell swings as stations. Now `stationBarred` / `gatedPool`: pregnant at ANY stage takes the
+  late list, lying flat, impact and ballistic; "Other" or injuries not read, nothing ballistic or impact; a flagged joint,
+  the catalogue's contraindications. (2) Edit roads left a barred station or jump block stored: one settle
+  (`settleFormatsAndJumps`) now ends the shared tail, the ban, the injury ease-off, the late-pregnancy pass and every
+  rebuild (a ruled-out station replaced from its own ladder, easier rung first, else dropped; under two stations, back to
+  the conditioning it replaced; a class day to easy cardio, said). (3) Today's card stands them down whatever is stored
+  (Exercise and the coach). (4) Lighter and shorter days (lighter today, readiness, easier week, keep the main lifts,
+  shorten) drop the jump block and take the format to about 60% at RPE 7 at most. (5) Two or more hard sport days: every
+  format easy, no hard HIIT added. (6) The jump-day cap reads recovery as the plan does (a hard sport takes a notch). (7)
+  The coach's card is checked against his picks at the tap. (8) A novice's or beginner's jump pick built nothing,
+  silently: held back with a reason ("level"); Skater Bounds out of the jump ladder. (9) A class day is taken only when
+  his pool can build a class. (10) A level App filled in reads as not known. Lower: setup says when the picks did not
+  save; Profile's taps are a draft with one Save and one offer; the plan doc corrected (its heavy-legs line was the
+  opposite of the code, and it named two scorer rules and a measure script that never existed).
+  **CSCS, mine, with the basis.** (a) Pregnancy takes the late list from the start for stations (the no-due-date "assume
+  later stage" ruling, applied everywhere): timed conditioning is done fast and tired, when balance and a face-down hold
+  go first. (b) **NEW in P3c: from 65 at any level, and a beginner from 60, no impact STATION** (skipping, jumping jacks,
+  burpees, high knees): the lifting road's older-adult list held only the big jumps, and a station repeats a landing for
+  30-40 seconds under fatigue, so a coach keeps that conditioning on the rower, bike or ropes. Swings stay, as on the
+  lifts (kettlebell swings wait only for novice). (c) Box and broad jumps need intermediate skill and the catalogue has
+  no squat jump or pogo, so beginners and novices get no jumps until it does (said, never silent). (d) An own session
+  goes on a heavy-leg day: hard work together, so it adds no hard day. (e) With two hard sport days the sport IS the
+  hard conditioning (the rulebook's Decision 8). (f) A knee ease-off takes every knee-loading station out of a circuit,
+  the squat as well as the lunge, and the circuit runs on its knee-free stations (measured on the real road).
+  **Verified**: `test:workout-types` 82 checks (was 55), with 7 literal cases on generated plans (pregnant at 20 weeks
+  and with no due date, 66, hips, a beginner in block 1, "Other", high blood pressure: no jump block, no barred station
+  from a hand-written list, effort capped, no Tabata) and one check per review item on the real road functions;
+  35 mutations of the engine and roads, 32 caught first time; the 3 misses (the easier-rung order, a jump held back for a reason that is not a station ban, the ease-off swapping a jump block for a warm-up drill) each got a stronger check and are caught now, 35 of 35. NOT driven in a browser: the picks-not-saved banner and the coach's reading of today (source-checked only).
+  `verify:workout-types` 13 checks (was 11): Profile's Save makes one offer for two taps (D3, D4), and today's card on a
+  plan made at 30 read at 66 draws no jump block (C3, `real.tsx ?liveAge=`); 4 mutations, 3 caught (the 4th, no profile in
+  hand, is held by `test:workout-types` 7l). Six other gates pinned the old code's text and were re-anchored on their
+  property, each mutation-checked: `test:hard-days` 8h, `test:onboarding-handover`, `test:session-review` 4d,
+  `test:session-move`, `test:date-of-birth`, and `test:bundle` (ceilings at today's measured size +1: 595, 751, 1986,
+  4319 kB). **Full sweep on this branch**: 583 `test:` gates, 576 green; the 7 red were `test:meal-quality`,
+  `test:schema-parity` (no database here) and `test:coach-exam-fresh` (stale on main too: the exam needs a run on his
+  machine), and four fixed since (onboarding-handover, session-review, session-move, date-of-birth). 305 `verify:`
+  drivers, 303 green; `verify:rls` has no database here and `verify:chat-more-detail` was red since phase 3's first commit
+  (its fake coach answered "pain" to any request mentioning a knee, and the jump why-line names one), now 75/75.
+  `test:quality` on the branch and on main: identical (11.76 of 12, 0 below 7.2, the same rule counts), as it must be:
+  no grid profile picks a type. tsc clean. Needs migration 20261215120000 and the `chat-gemini` deploy (unchanged).
+- [x] **WORKOUT TYPES, PHASE 3 OF SMARTER COACHING, 15 DEC 2026: circuits, HIIT, classes and jump training in the
+  plan.** His ruling that day, "One optional setup question (Recommended)": setup asks "Any training you enjoy?" (four
+  taps, Skip), Profile has the same row, the coach has `propose_enjoyed_training`. `docs/plans/workout-types.md`.
+  CSCS, mine, with the basis: (1) HIIT and circuits take the week's goal conditioning IN PLACE at its own minutes (the
+  sizing already paid for it), else one 12-minute session of its own; specificity to the goal is kept because only the
+  FORMAT changes, and adherence is the reason to change it (enjoyed training is repeated training). (2) Formats by
+  level: EMOM for a beginner, an unknown level or any health condition (self-paced work, built-in rest); AMRAP from
+  novice; Tabata from intermediate only (near-maximal by design). Progression is density inside a block (EMOM 10>12>14
+  min, circuit 30:30>35:25>40:20) and a harder station variation and a new format each block; deloads keep the format,
+  shorter, at RPE 6. A week with fewer conditioning slots than picks rotates the format week by week. (3) A class-style
+  day takes a training day only where lifting keeps three (two strength days a week is the floor for keeping strength,
+  three to progress it). (4) Jumps: a contact-counted block (NSCA counts scaled down, 15-36 a session) after the
+  warm-up drills and before the main lift (fresh, the NSCA order), only on heavy-leg days (so no new hard day; 48h
+  between plyometric sessions, never two days running, two a week at most, one on low recovery). The hard list (any one,
+  none): a beginner's first block, the testing week, a beginner from 60 or anyone from 65 (the existing impact rules),
+  pregnancy, any health condition, a knee, ankle, hip or lower back on the list, "Other", not known, BMI 35+ (30-35 box
+  jumps only: the landing is on the box), a 20-30 minute session. (5) The hard-day budget eases an added format as the
+  SAME stations at an easy pace (RPE 5), never "Steady cardio". MEASURED on an 80-plan grid: 2,120 format sessions,
+  1,268 hard and 852 eased by the budget (40%: legs next to lifting days leave little room); a class day next to heavy
+  legs is always eased (named). Two findings while building: the block-consistency pass stripped the jump block (absent
+  from the testing week), now exempt; three formats for one conditioning slot left two never appearing, now rotated.
+  `test:workout-types` (55 checks; 32 mutations, 30 caught, the 2 misses were dead code and are removed); `verify:workout-types` (11). No picks: byte-identical plans (192 hashed against main). Bundle budgets raised by the measured +5 kB gzipped (the plan engine is in first paint). Wording flagged for Ashley (coach-voice `WORKOUT_TYPE_WORDS`,
+  the refusal line, the why-sheet lines). Needs migration 20261215120000 and the `chat-gemini` deploy for the coach.
+  NOT BUILT: formats for the cardio days; a class day for 2-3 day lifters; the ease-off road for a jump block (barred
+  joints already hold jumps out at generation).
 - [x] **READINESS, THE LEAD'S RE-REVIEW, 15 DEC 2026: a decline holds through a pain word; a repeat copies the planned
   day.** (1) After "Train as planned" or "Not now", a pain word in the chat (or the screen's "Something hurts") set the
   day's outcome to "hurts", which cleared the decline, so the morning's card could still apply. A pain word now asks the

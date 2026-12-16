@@ -173,7 +173,7 @@ async function main() {
   const tools = strip(readFileSync('src/components/ToolsTab.tsx', 'utf8'))
   check('the round timer logs a planned round as the session (one effort tap)', /roundIsPlannedSession\(timers\.roundConfig, p\.activity, todayDate\)/.test(tools) && /\[todaysPlanned, todaysConditioning\]/.test(tools) && /<PlannedRoundEffort/.test(tools))
   const peek = strip(readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8'))
-  check('another day\'s planned session is a preview, not one sentence', /peekWorkout\?\.plannedActivity \? \(\s*<PlannedActivityPeek /.test(peek) && !/plannedActivity\.duration\} minutes\./.test(peek))
+  check('another day\'s planned session is a preview, not one sentence', /peek(?:Workout|Drawn)\?\.plannedActivity \? \(\s*<PlannedActivityPeek /.test(peek) && !/plannedActivity\.duration\} minutes\./.test(peek))
 
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.error(`${failures} failure(s)`); process.exit(1) }

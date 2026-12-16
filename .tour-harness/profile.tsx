@@ -130,9 +130,13 @@ const availableIdx = new Set([0, 1, 3, 4])
 
 // home_gym by default. NOT real.tsx's ?legcurl=1, which also flips the split
 // to push/pull/legs — a second change this page has no opinion about.
+// ?enjoy=hiit,jumps — THE TRAINING HE ENJOYS (workout-types.ts, verify:workout-types), as INPUT; &age=N his age.
+const ENJOY = (new URLSearchParams(location.search).get('enjoy') ?? '').split(',').filter(Boolean)
+const AGE = Number(new URLSearchParams(location.search).get('age') ?? 30)
 const baseProfile: UserProfile = {
   id: PROFILE_ID,
-  age: 30, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'moderate',
+  enjoyed_training: ENJOY,
+  age: AGE, gender: 'male', height_cm: 178, weight_kg: 80, activity_level: 'moderate',
   // 'build_muscle' sat here until 17 Sep 2026 and is not a FitnessGoal at
   // all — the four are fat_loss, hypertrophy, functional, conditioning. It
   // never showed because nothing on this screen rendered the goal; the

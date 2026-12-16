@@ -12,8 +12,10 @@
 // guard against double-execution, that's the claim's job.
 // ---------------------------------------------------------------------------
 
+import { lighterTypesDay } from './training-format'
+import { isWorkoutType } from './enjoyed-training'
 import { plansWithinHardDayBudget } from './hard-days'
-import { didNotSave, DAY_MOVE, EASE_OFF_HALF_SAVED } from './coach-voice'
+import { didNotSave, DAY_MOVE, EASE_OFF_HALF_SAVED, enjoyedTrainingNames } from './coach-voice'
 import { adjustDayVolumeAdvised, describeVolumeChange, isVolumeAdjustable, type VolumeDirection } from './volume-adjust'
 import { rebuildFromCurrentWeek, rebuiltLine, rebuildKeepsLifts, rebuildLoadCarries } from './plan-invalidation'
 import { updateProfileField } from './profile-store'
@@ -1411,7 +1413,10 @@ export function volumeStepForWeek(
   sayDay: string,
 ): ReturnType<typeof adjustDayVolumeAdvised> | null {
   if (scope !== 'today' && !isVolumeAdjustable(week)) return null
-  return adjustDayVolumeAdvised(day, direction, profile, { deload: scope === 'today' && !!week.is_deload, sayDay, scope })
+  const advised = adjustDayVolumeAdvised(day, direction, profile, { deload: scope === 'today' && !!week.is_deload, sayDay, scope })
+  // A LIGHTER TODAY drops his jump block and takes his format shorter and easier, as the screen's does (P3b, item 4).
+  if (direction !== 'lighter' || scope !== 'today' || !advised.result.changed) return advised
+  return { ...advised, result: { ...advised.result, day: lighterTypesDay(advised.result.day) } }
 }
 
 /**
@@ -2128,6 +2133,60 @@ export async function executeRunningGoal(
 // as the running goal's. The card was read off a seeded trial (finishRebuildCard); this runs that seed. REBUILD FIRST,
 // WRITE SECOND: a rebuild that fails writes nothing. Once the count is saved, a week that fails to save leaves a
 // half-saved plan, and the receipt says exactly that (the count landed, which weeks did not), never "nothing changed".
+/** The coach's "training you enjoy" card (coach-routes/enjoyed-training.ts): his picks after the change. */
+export interface EnjoyedTrainingPayload {
+  picks: string[]
+  fromWeek: number
+  fromDate?: string
+  seedKey?: string
+}
+
+/**
+ * THE TRAINING HE ENJOYS, FROM THE COACH'S CARD (his ruling 15 Dec 2026): the cardio days' road exactly. The rebuild
+ * first, from the seed the card was read from; the picks saved; the weeks written; the true state said.
+ */
+export async function executeEnjoyedTraining(
+  profile: UserProfile,
+  mesocycle: MesocycleWeek[],
+  exclusions: string[],
+  payload: EnjoyedTrainingPayload,
+  context: PlanEditContext,
+): Promise<AdaptationResult> {
+  const preImage = mesocycle
+  const updated: UserProfile = { ...profile, enjoyed_training: payload.picks }
+  const rebuild = await rebuildFromCurrentWeek(updated, exclusions, mesocycle, payload.fromWeek, context, { fromDate: payload.fromDate, seedKey: payload.seedKey })
+  if (!rebuild.ok || !rebuild.mesocycle) {
+    return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'rebuild', error: rebuild.error ?? 'The plan could not be rebuilt, so nothing was changed.' }] } }
+  }
+  const failed: { op: string; error: string }[] = []
+  let saved = false
+  if (profile.id) {
+    try { await updateProfileField(profile.id, { enjoyed_training: payload.picks }); saved = true }
+    catch (e) {
+      failed.push({ op: 'save', error: isMissingColumnError(e as { code?: string; message?: string }, 'enjoyed_training')
+        ? "Training you enjoy isn't switched on yet, so nothing was changed"
+        : "Your picks didn't save, so nothing was changed" })
+    }
+    if (failed.length === 0) {
+      for (const week of rebuild.mesocycle) {
+        if (week.week_number < payload.fromWeek) continue
+        try { await saveMesocycleWeek(profile.id, week) }
+        catch { failed.push({ op: 'save', error: `Week ${week.week_number} didn't save` }) }
+      }
+    }
+  }
+  const named = payload.picks.length ? enjoyedTrainingNames(payload.picks.filter(isWorkoutType)).join(', ') : 'none'
+  if (saved && failed.length > 0) failed.unshift({ op: 'save', error: `Training you enjoy is saved, but not every week of your plan was rebuilt. Undo puts it all back, or ask me again to finish it` })
+  return {
+    mesocycle: failed.length === 0 ? rebuild.mesocycle : mesocycle,
+    preImage,
+    receipt: {
+      landed: !saved ? [] : failed.length === 0 ? [`Training you enjoy: ${named}`, rebuiltLine(rebuild, payload.fromWeek)] : [`Training you enjoy: ${named}`],
+      failed,
+    },
+  }
+}
+
 export interface CardioDaysPayload {
   cardioDays: 0 | 1 | 2 | 3
   fromWeek: number

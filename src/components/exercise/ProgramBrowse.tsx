@@ -15,6 +15,7 @@ import { weekDelta } from '@/lib/week-delta'
 import { weekRole } from '@/lib/week-role'
 import { prescriptionLine } from '@/lib/activity-day'
 import { shortPhaseLabel } from '@/lib/periodization'
+import { withTypesStoodDown, typesCtxOf } from '@/lib/workout-types'
 import { ReadOnlyDayList } from './ReadOnlyDayList'
 import { buildProgramCalendar } from '@/lib/program-calendar'
 import { WarmupSection } from './WarmupSection'
@@ -519,6 +520,10 @@ export function ProgramBrowse({
           const movedFrom = cell?.movedFrom ?? null
           const planned = movedTo ? undefined : (cell?.session ?? days.find(d => d.day === dayName))
           const workout = planned && todayAsCard && browsingLiveWeek && dayName === todayName && planned === todayWorkout ? todayAsCard : planned
+          // THE DAY AS IT WILL BE DRAWN (P3d, the lead's re-review item D): his jump block and stations stood down as today's
+          // card stands them down, in this plan week. What is shown reads `drawn`; every edit still aims at `workout`.
+          const typesFacts = { profile: poolProfile, ctx: typesCtxOf(weekObj) }
+          const drawn = withTypesStoodDown(workout, typesFacts.profile, typesFacts.ctx)
           // The plan's own row, read deliberately raw, so the origin can still
           // NAME what left after the resolver has correctly emptied the day.
           const leftBehind = movedTo ? days.find(d => d.day === dayName) : undefined
@@ -529,12 +534,12 @@ export function ProgramBrowse({
           const done = loggedDays.has(`${browseWeek}|${dayName}`)
           const dim = done && !isToday
           const open = openDay === dayName && trains
-          const sets = daySets(workout)
+          const sets = daySets(drawn)
           // ONE helper for a day's printed length, shared with the Exercise tab's
           // header and Home — see dayLengthParts. The bar beside it still scales
           // on every row's sets (`sets`), which is a comparison between days.
-          const length = trains ? dayLengthParts(workout) : null
-          const main = trains ? mainLiftLine(workout) : null
+          const length = trains ? dayLengthParts(drawn!) : null
+          const main = trains ? mainLiftLine(drawn!) : null
           // WHAT WAS DONE INSTEAD, on the live week only — for the reason a
           // move is: a swap is a fact about one date, not an edit to the plan
           // (M14, 9 Oct 2026). The row keeps the planned session and says what
@@ -551,11 +556,11 @@ export function ProgramBrowse({
               // add-on first (or, with neither, calling a prescribed 20-minute
               // walk "light movement and mobility") is the browse-list version
               // of the empty card on Today.
-              ? (workout?.plannedActivity
-                  ? prescriptionLine(workout.plannedActivity)
-                  : workout?.recommendedCardio
+              ? (drawn?.plannedActivity
+                  ? prescriptionLine(drawn!.plannedActivity)
+                  : drawn?.recommendedCardio
                   // OPTIONAL, SAID AS SUCH (Sal/Margaret, 14 Nov 2026): a rest day's cardio is a suggestion.
-                  ? `Optional: ${prescriptionLine(workout.recommendedCardio)}`
+                  ? `Optional: ${prescriptionLine(drawn!.recommendedCardio)}`
                   : 'Light movement and mobility.')
               : null
 
@@ -710,14 +715,14 @@ export function ProgramBrowse({
                 >
                   <p className="flex items-baseline justify-between pt-1 text-[0.625rem] font-semibold uppercase tracking-[.12em] text-text-tertiary" data-testid="program-exercises-heading">
                     <span>Exercises</span>
-                    <span className="tabular-mono font-normal normal-case tracking-normal">{workout.exercises.length}</span>
+                    <span className="tabular-mono font-normal normal-case tracking-normal">{drawn!.exercises.length}</span>
                   </p>
                   {/* Day-level notes the old cards carried — kept, quietly. */}
-                  {workout.recommendedCardio && (
+                  {drawn?.recommendedCardio && (
                     <p className="text-xs text-muted-foreground" data-testid="program-day-cardio">
-                      {isSeparateSession(workout.recommendedCardio) ? `${SEPARATE_SESSION_LABEL}: ` : ''}
-                      {prescriptionLine(workout.recommendedCardio)}
-                      {workout.recommendedCardio.timing === 'post_session' ? ' — after the lifting' : ''}
+                      {isSeparateSession(drawn!.recommendedCardio) ? `${SEPARATE_SESSION_LABEL}: ` : ''}
+                      {prescriptionLine(drawn!.recommendedCardio)}
+                      {drawn!.recommendedCardio.timing === 'post_session' ? ' — after the lifting' : ''}
                     </p>
                   )}
                   {workout.mobilityFiller && (
@@ -725,7 +730,7 @@ export function ProgramBrowse({
                       Optional: {prescriptionLine(workout.mobilityFiller)}
                     </p>
                   )}
-                  {workout.conditioning_note && !workout.recommendedCardio && (
+                  {workout.conditioning_note && !drawn?.recommendedCardio && (
                     <p className="text-xs text-muted-foreground">{workout.conditioning_note}</p>
                   )}
                   {(() => {
@@ -737,6 +742,7 @@ export function ProgramBrowse({
                   )}
                   <ReadOnlyDayList
                     workout={workout}
+                    typesFacts={typesFacts}
                     // TODAY'S ROW IS THE CARD'S (useTodaysCardRows: already stood down or not, on today's facts); any other
                     // day is drawn stood down, its facts not known until it comes (the lead's re-review, items 2 and 7).
                     rampFacts={workout === todayAsCard ? undefined : { ramp: RAMP_NOT_KNOWN_TODAY, profile: poolProfile }}

@@ -274,7 +274,7 @@ console.log('\n[7] The cardio road and the settle, through the real functions (F
     thu(hisOwn) === 8 && thu(appOwn) === 4, [thu(hisOwn), thu(appOwn)])
   const strip8 = (f: string) => readFileSync(f, 'utf8').replace(/\/\*[\s\S]*?\*\/|(^|[^:])\/\/.*$/gm, '$1')
   check('8h. the ban road opens only the days its guard leaves open; the adaptation and rebuild roads only the days they change',
-    /mayChange: open \}/.test(strip8('src/lib/mesocycle-edit.ts')) && /!!isProtected && !isProtected\(week\.week_number, d\)/.test(strip8('src/lib/mesocycle-edit.ts'))
+    /mayChange: open(, exclusions)? \}/.test(strip8('src/lib/mesocycle-edit.ts')) && /!!isProtected && !isProtected\(week\.week_number, d\)/.test(strip8('src/lib/mesocycle-edit.ts'))
     && /mayChange: name => changedDays\.includes\(name\)/.test(strip8('src/lib/plan-adaptations.ts')) && /mayChange: name => settle\.includes\(name\)/.test(strip8('src/lib/plan-adaptations.ts')) && /settleWeek\(week, dayName, profile, \{ mayChange \}\)/.test(strip8('src/lib/plan-adaptations.ts')))
 }
 

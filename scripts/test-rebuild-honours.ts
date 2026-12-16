@@ -203,8 +203,9 @@ async function main() {
     const exec = code('src/lib/pending-action-executor.ts')
     const runs = (exec.match(/rebuildFromCurrentWeek\(updated, exclusions, mesocycle, payload\.fromWeek, context, \{ fromDate: payload\.fromDate, seedKey: payload\.seedKey(?:, (?:keep|loadCarries): [^}]*)? \}\)/g) ?? []).length
     // 7 since 13 Nov 2026: the running goal (strategy slice 6) is a seventh rebuild executor. 8 since 29 Nov 2026: cardio
-    // days by chat (the lead's review of item 1, MUST 3) joined the same road.
-    check('every rebuild executor passes the start and the seed (8)', runs === 8, runs)
+    // days by chat (the lead's review of item 1, MUST 3) joined the same road. 9 since 15 Dec 2026: the training he
+    // enjoys by chat (workout-types, executeEnjoyedTraining), the cardio days' road.
+    check('every rebuild executor passes the start and the seed (9)', runs === 9, runs)
     check('...cardio days by chat is one of them, finished by the trial', kinds.includes("'propose_cardio_days'") && /executeCardioDays[\s\S]{0,900}seedKey: payload\.seedKey/.test(exec))
     const adapt = code('src/lib/plan-adaptations.ts')
     // Read inside the rebuild only: a TRAVEL substitution replaces the running travel kit on purpose, and the

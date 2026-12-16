@@ -1,4 +1,7 @@
 import { shortDateOf } from '@/lib/day-labels'
+import { WORKOUT_TYPE_WORDS } from '@/lib/coach-voice'
+import { LEVEL_NOT_READ } from '@/lib/training-level'
+import { INJURIES_NOT_READ } from '@/lib/injuries-known'
 import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen, forShownProfile, isShown } from '@/lib/rebuild-guards'
 import { startupStep } from '@/lib/startup-step'
 import { likeClash } from '@/lib/named-food-clash'
@@ -193,6 +196,7 @@ import { InsightBanner } from '@/components/ui/insight-banner'
 import type { TrainerNudgeProps } from '@/components/TrainerNudge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { getActiveFacts, getActiveGoals, getActiveContextFacts, createFact, createContextFact, createGoal, type UserFactRow, type UserGoalRow, type UserContextFactRow } from '@/lib/memory-store'
+import { setStandingExclusions } from '@/lib/standing-exclusions'
 import { compileExerciseExclusions, compileFoodDislikes, compileTimingRules, compileSoftExercisePreferences, compileSoftFoodPreferences, compileTrainingDayOverrides, compileKnownLiftOverrides, compileKitStatements, kitFactsIn, resolveFoodTarget, resolveExerciseTarget } from '@/lib/fact-compiler'
 import { profileWithKit, kitStatementFact, describeKitStatement } from '@/lib/kit-list'
 import { makeKitController, clearKitStatements, type KitController } from '@/lib/kit-change'
@@ -936,6 +940,9 @@ function App() {
   // favorite_cuisines/dietary_preferences/injuries were never duplicated
   // and still read straight off the profile.
   const effectiveExclusions = compiledExerciseExclusions
+  // HIS NEVER-AGAIN BANS FOR EVERY EDIT ROAD'S SETTLE (P3d item B): recorded where they are read, so a road that never had
+  // them in hand still keeps a banned move out of his stations. Idempotent: the same list every render.
+  setStandingExclusions(compiledExerciseExclusions)
   const effectiveDislikedFoods = compiledFoodDislikes
   /**
    * THE KIT LIST'S ONE CONTROLLER (kit-change.ts). Profile's ticks and the
@@ -1457,6 +1464,8 @@ function App() {
       running_base_minutes: typeof profileRow.running_base_minutes === 'number' ? profileRow.running_base_minutes : null,
       // Cardio days a week (cardio-days.ts), absent before its migration: read as none asked.
       cardio_days_per_week: typeof profileRow.cardio_days_per_week === 'number' ? profileRow.cardio_days_per_week : null,
+      // The training he enjoys (workout-types.ts), absent before its migration: read as none picked.
+      enjoyed_training: Array.isArray(profileRow.enjoyed_training) ? profileRow.enjoyed_training : [],
       // Helping test the app (tester toolkit, 25 Nov 2026): the date they agreed, null when not a tester, and ABSENT
       // (undefined) before its migration, so the tester log is never switched off by a read that did not say.
       tester_since: 'tester_since' in profileRow ? (typeof profileRow.tester_since === 'string' ? profileRow.tester_since : null) : undefined,
@@ -1526,6 +1535,12 @@ function App() {
       carbs_g: Number(profileRow.carbs_g),
       fat_g: Number(profileRow.fat_g),
     }
+    // A LEVEL OR INJURIES LIST NOT READ STAYS NOT KNOWN (P3b, the lead's review item 10): the fills above keep the plan
+    // buildable, and the mark keeps every fail-safe reader (jumps, the calibration ramp, catch-up) from reading a fill
+    // as a known novice with nothing flagged. Both columns are NOT NULL in the database, so this marks only a read that
+    // came back without them.
+    if (!profileRow.training_experience) (savedProfile as { [LEVEL_NOT_READ]?: boolean })[LEVEL_NOT_READ] = true
+    if (!Array.isArray(profileRow.injuries)) (savedProfile as { [INJURIES_NOT_READ]?: boolean })[INJURIES_NOT_READ] = true
 
     const restoredExclusions: string[] = profileRow.exercise_exclusions || []
     setExerciseExclusions(restoredExclusions)
@@ -2299,6 +2314,8 @@ function App() {
         running_goal: enrichedProfile.running_goal ?? null,
         // Cardio days a week (cardio-days.ts). Column pending its migration: dropped on retry below.
         cardio_days_per_week: enrichedProfile.cardio_days_per_week ?? null,
+        // The training he enjoys (workout-types.ts). Column pending its migration: dropped on retry below.
+        enjoyed_training: enrichedProfile.enjoyed_training ?? [],
         meals_per_day: enrichedProfile.meals_per_day ?? 3,
         include_snacks: enrichedProfile.include_snacks ?? true,
         // NAMED HERE OR WRITTEN ONCE AND NEVER READ BACK — this insert is
@@ -2357,17 +2374,24 @@ function App() {
     let { data, error: insertError } = await supabase.from('fitness_profiles').insert(profileInsert).select('id, created_at').maybeSingle()
     // COLUMNS WHOSE MIGRATIONS MAY NOT HAVE RUN YET: each is dropped and the insert retried, so a pending
     // migration costs that one answer and never the whole profile.
+    const droppedColumns: string[] = []
     {
       let pending: Record<string, unknown> = profileInsert
-      const PENDING_COLUMNS = ['date_of_birth', 'enjoyed_activities', 'running_goal', 'health_conditions', 'cardio_days_per_week']
+      const PENDING_COLUMNS = ['date_of_birth', 'enjoyed_activities', 'running_goal', 'health_conditions', 'cardio_days_per_week', 'enjoyed_training']
       for (let tries = 0; tries < PENDING_COLUMNS.length; tries++) {
         // Whichever one the database named, in either order.
         const column = PENDING_COLUMNS.find(c => c in pending && insertError && isMissingColumnError(insertError, c))
         if (!column) break
         const { [column]: _notYet, ...without } = pending
         pending = without
+        droppedColumns.push(column)
         ;({ data, error: insertError } = await supabase.from('fitness_profiles').insert(pending).select('id, created_at').maybeSingle())
       }
+    }
+    // HIS PICKS ARE SAID NOT TO HAVE SAVED (P3b, the lead's review): with the column's migration still to run, the
+    // training he enjoys was dropped from the insert and would be gone on the next open, with nothing said.
+    if (!insertError && droppedColumns.includes('enjoyed_training') && (enrichedProfile.enjoyed_training ?? []).length > 0) {
+      setUnsavedProfileWarning(WORKOUT_TYPE_WORDS.picksNotSaved)
     }
 
     if (insertError) {
@@ -3387,7 +3411,7 @@ function App() {
     const { undoKeepingPregnancyRules } = await import('@/lib/keep-his-lifts')
     const { settleWeek } = await import('@/lib/settle-week')
     if (!stillShown(n.p.id)) return
-    const undone = undoKeepingPregnancyRules(n.previous, n.rebuilt, n.p, mesocycleCreatedAt ?? n.p.created_at, n.fromWeek)
+    const undone = undoKeepingPregnancyRules(n.previous, n.rebuilt, n.p, mesocycleCreatedAt ?? n.p.created_at, n.fromWeek, context.isProtected)
     // A DAY THAT MIXES THE TWO (a banned move kept from the rebuild among his old rows) goes through the tail every
     // edit runs, so its order, warm-up and balance hold.
     const weeks = undone.weeks.map(w => {

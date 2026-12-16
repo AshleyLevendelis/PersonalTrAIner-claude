@@ -10,6 +10,7 @@
 // is a measurement.
 // ---------------------------------------------------------------------------
 
+import { lighterTypesDay } from './training-format'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import { repsFallingTwiceRunning, tallySessions, type LiftSessionPoint, type SmartBlockDay } from './smart-blocks'
 import { easedIntensity, easedSets } from './smart-blocks-apply'
@@ -17,7 +18,7 @@ import { settleWeek } from './settle-week'
 import { dayFingerprint } from './lighter-today'
 import { dayLengthParts } from './session-duration'
 import { addDays } from './session-move'
-import { READINESS_WORDS } from './coach-voice'
+import { READINESS_WORDS, WORKOUT_TYPE_WORDS as W } from './coach-voice'
 import { READINESS_QUESTIONS, type ReadinessAnswers, type ReadinessQuestion } from './readiness-record'
 
 export { READINESS_QUESTIONS, type ReadinessAnswers, type ReadinessQuestion } from './readiness-record'
@@ -137,9 +138,11 @@ export function readinessSets(ex: { sets: number; tier?: string }): number {
 export type RehabCheck = (ex: Exercise) => boolean
 
 export function readinessLighterDay(day: WorkoutDay, isRehab: RehabCheck = () => false): WorkoutDay {
+  // No jump block on a day the signs say is off, and his format shorter and easier (P3b, the lead's review item 4).
+  const typed = lighterTypesDay(day)
   return {
-    ...day,
-    exercises: day.exercises.map(ex => (ex.tier === 'tier_0_primer' || isRehab(ex) ? ex : { ...ex, sets: readinessSets(ex), intensity: easedIntensity(ex.intensity) })),
+    ...typed,
+    exercises: typed.exercises.map(ex => (ex.tier === 'tier_0_primer' || isRehab(ex) ? ex : { ...ex, sets: readinessSets(ex), intensity: easedIntensity(ex.intensity) })),
   }
 }
 
@@ -156,9 +159,12 @@ export function planReadinessLighter(input: { mesocycle: MesocycleWeek[]; profil
   const { mesocycle, profile, weekNumber, dayName } = input
   const week = mesocycle.find(w => w.week_number === weekNumber)
   const day = week?.days.find(d => d.day === dayName)
-  if (!week || !day || day.exercises.length === 0) return { ok: false, refusal: READINESS_WORDS.noSession }
+  // A CLASS DAY (a format, no exercises) is a session to make lighter too, and a format or jump block eases even where the
+  // lifting has nothing left to give (P3d, the lead's re-review item F).
+  const typesMoved = !!day && lighterTypesDay(day) !== day
+  if (!week || !day || (day.exercises.length === 0 && !typesMoved)) return { ok: false, refusal: READINESS_WORDS.noSession }
   const lighter = readinessLighterDay(day, input.isRehab)
-  const changed = lighter.exercises.some((ex, i) => ex.sets !== day.exercises[i].sets || ex.intensity !== day.exercises[i].intensity)
+  const changed = typesMoved || lighter.exercises.some((ex, i) => ex.sets !== day.exercises[i].sets || ex.intensity !== day.exercises[i].intensity)
   if (!changed) return { ok: false, refusal: READINESS_WORDS.nothingToLighten }
   const settled = settleWeek({ ...week, days: week.days.map(d => (d.day === dayName ? { ...lighter, lightened_today: true } : d)) }, dayName, profile, { weekBalance: false })
   const after = settled.week.days.find(d => d.day === dayName)
@@ -177,6 +183,10 @@ export function planReadinessLighter(input: { mesocycle: MesocycleWeek[]; profil
   const before = dayLengthParts(day).workMinutes
   const now = dayLengthParts(after).workMinutes
   if (now < before) lines.push(`About ${before} → ${now} min.`)
+  for (const key of ['plannedActivity', 'recommendedCardio'] as const) {
+    const was = day[key], is = after[key]
+    if (was?.format && is?.format?.lightened && !was.format.lightened) lines.push(`${is.activity}: ${was.duration} → ${is.duration} min. ${W.lighterFormat}`)
+  }
   return { ok: true, mesocycle: mesocycle.map(w => (w.week_number === weekNumber ? finalWeek : w)), lines, fingerprint: dayFingerprint(day) }
 }
 

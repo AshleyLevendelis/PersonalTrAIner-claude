@@ -2,6 +2,7 @@ import type { UserProfile, WorkoutDay, PlannedActivity } from '@/lib/types'
 import { PATHWAY_RUN_FOCUS } from '@/lib/pathway'
 import { addDays } from '@/lib/session-move'
 import { cardioSplitFor } from '@/lib/cardio-days'
+import { classDayFrom } from '@/lib/enjoyed-training'
 
 // ---------------------------------------------------------------------------
 // RUNNING (his 13 Nov 2026 strategy, slice 6, ruling 4 "the first sport is running"; built on his "Build it").
@@ -420,9 +421,23 @@ function scoreSplit(split: RunningSplit): number {
 }
 
 /** The training days a running goal leaves to lifting; everything else in the app sees only these. */
-export function liftingDaysFor(
-  profile: Pick<UserProfile, 'running_goal' | 'training_days'> & Partial<Pick<UserProfile, 'cardio_days_per_week' | 'training_experience' | 'recovery_capacity' | 'concurrent_activities'>>,
+/** The training day his class-style session takes (workout-types.ts), or null: never on the pathway or with a running
+ *  goal, and only where lifting keeps three days after any cardio days. One reader for the split and the week. */
+export function classDayOf(
+  profile: Pick<UserProfile, 'running_goal' | 'training_days'> & Partial<Pick<UserProfile, 'cardio_days_per_week' | 'training_experience' | 'recovery_capacity' | 'concurrent_activities' | 'enjoyed_training'>>,
   isStartingOutPlan: boolean,
+  /** Whether his own pool can make a class-style session (exercise-plan.ts classSessionPossible); false keeps the day. */
+  canHoldClass = true,
+): string | null {
+  if (isStartingOutPlan || runningGoalOf(profile)) return null
+  const split = cardioSplitFor(profile as Parameters<typeof cardioSplitFor>[0])
+  return classDayFrom(split ? split.liftDays : (profile.training_days ?? []).filter(d => d.available).map(d => d.day), profile, canHoldClass)
+}
+
+export function liftingDaysFor(
+  profile: Pick<UserProfile, 'running_goal' | 'training_days'> & Partial<Pick<UserProfile, 'cardio_days_per_week' | 'training_experience' | 'recovery_capacity' | 'concurrent_activities' | 'enjoyed_training'>>,
+  isStartingOutPlan: boolean,
+  canHoldClass = true,
 ): Set<string> | null {
   if (isStartingOutPlan) return null
   const goal = runningGoalOf(profile)
@@ -430,6 +445,10 @@ export function liftingDaysFor(
   // lifting the way run days are, and added back week by week.
   if (!goal) {
     const split = cardioSplitFor(profile as Parameters<typeof cardioSplitFor>[0])
+    // A CLASS-STYLE DAY (workout-types.ts, his 15 Dec 2026 ruling): with four or more lifting days left after the cardio
+    // days, one becomes his class-style session, the way a cardio day does.
+    const classDay = classDayOf(profile, false, canHoldClass)
+    if (classDay) return new Set((split ? split.liftDays : (profile.training_days ?? []).filter(d => d.available).map(d => d.day)).filter(d => d !== classDay))
     return split ? new Set(split.liftDays) : null
   }
   const available = (profile.training_days ?? []).filter(d => d.available).map(d => d.day)

@@ -9,6 +9,8 @@ import {
   type BalanceSettlement,
 } from './exercise-plan'
 import { rebuildWarmup } from './warmup'
+import { typesPoolFor } from './exercise-plan'
+import { settleFormatsAndJumps } from './workout-types'
 
 // ---------------------------------------------------------------------------
 // WHAT MUST HOLD AFTER ANY EDIT — one tail, every path.
@@ -82,6 +84,8 @@ export function settleWeek(
      *  session's time there is kept within it after its warm-up is rebuilt (filler first, then the warm-up; a rehab drill
      *  is never cut, work is never shed). Absent on every other edit, so an addition is never shortened (his 13 Sep "say it is longer"). */
     warmupFitAgainst?: MesocycleWeek
+    /** His never-again bans, for the formats' station pool (P3b): a road that knows them passes them. */
+    exclusions?: string[]
   } = {},
 ): SettledWeek {
   // EVERY DAY IS COPIED FIRST, INCLUDING THE ONES NOT BEING EDITED.
@@ -115,7 +119,7 @@ export function settleWeek(
   // rule, and load coherence's fourth clamp spans the week too).
   settleWeekLoads(days)
 
-  const settled: MesocycleWeek = {
+  const shaped: MesocycleWeek = {
     ...week,
     days: days.map(d => {
       if (d.day !== dayName) return d
@@ -124,6 +128,9 @@ export function settleWeek(
       return before ? keepRebuiltWarmupWithinMax(before, rebuilt, getSessionMaximumSeconds(profile.session_duration_preference || '45-60'), profile.injuries ?? []) : rebuilt
     }),
   }
+  // HIS FORMATS AND JUMP BLOCKS INSIDE HIS HARD STOPS AS THEY ARE NOW (P3b, the lead's review item 2): on the days this
+  // edit may change (the edited day alone when the caller names none).
+  const settled = settleWeekTypes(shaped, profile, opts.exclusions ?? [], opts.mayChange ?? (name => name === dayName))
 
   // LAST, exactly as generation runs it — after the day's own passes and after
   // the warm-up exists, because the safety trim inside it prices the session
@@ -165,4 +172,32 @@ export function clearOrphanedSupersetLabels(exercises: Exercise[]): Exercise[] {
     if ((letterCounts.get(letter) ?? 0) < 2) return { ...ex, superset_label: undefined, rest: ex.rest === 'alternate' ? '60s' : ex.rest }
     return ex
   })
+}
+
+/**
+ * ONE WEEK'S FORMATS AND JUMP BLOCKS PUT INSIDE THE PERSON'S HARD STOPS AS THEY ARE NOW (P3b, the lead's review item 2;
+ * workout-types.ts settleFormatsAndJumps), against his own pool (kit, bans, injuries, pregnancy, skill, age), on the days
+ * `mayChange` allows. Every edit road ends here: the shared tail above, the ban, the ease-off, the late-pregnancy pass and
+ * the rebuild. The same week object when nothing changed (and no pool is built for a week that holds none).
+ */
+export function settleWeekTypes(week: MesocycleWeek, profile: UserProfile, exclusions: string[] = [], mayChange: (dayName: string) => boolean = () => true): MesocycleWeek {
+  const holds = week.days.some(d => d.exercises.some(e => e.jump_block) || !!d.recommendedCardio?.format || !!d.plannedActivity?.format)
+  if (!holds) return week
+  // His bans from the one source every road shares, joined with the road's own (P3d item B): typesPoolFor.
+  const pool = typesPoolFor(profile, exclusions)
+  const days = settleFormatsAndJumps(week.days, profile, { blockIndex: Math.max(0, (week.block_number ?? 1) - 1), isCalibrationWeek: week.isCalibrationWeek === true, isDeload: week.is_deload === true, pool, exclusions }, mayChange)
+  return days === week.days ? week : { ...week, days }
+}
+
+/** Every listed week of a plan through settleWeekTypes (`isProtected`: a trained day, one in progress, one before the date
+ *  asked for, left as it is). The same array when nothing changed. */
+export function settlePlanTypes(weeks: MesocycleWeek[], profile: UserProfile, exclusions: string[] = [], isProtected: (weekNumber: number, dayName: string) => boolean = () => false, only?: (weekNumber: number) => boolean): MesocycleWeek[] {
+  let changed = false
+  const out = weeks.map(w => {
+    if (only && !only(w.week_number)) return w
+    const next = settleWeekTypes(w, profile, exclusions, d => !isProtected(w.week_number, d))
+    if (next !== w) changed = true
+    return next
+  })
+  return changed ? out : weeks
 }
