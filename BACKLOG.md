@@ -29,11 +29,16 @@ Newest first. One line each.
   goes on a heavy-leg day: hard work together, so it adds no hard day. (e) With two hard sport days the sport IS the
   hard conditioning (the rulebook's Decision 8). (f) A knee ease-off takes every knee-loading station out of a circuit,
   the squat as well as the lunge, and the circuit runs on its knee-free stations (measured on the real road).
-  **Verified**: `test:workout-types` 81 checks (was 55), with 7 literal cases on generated plans (pregnant at 20 weeks
+  **Verified**: `test:workout-types` 82 checks (was 55), with 7 literal cases on generated plans (pregnant at 20 weeks
   and with no due date, 66, hips, a beginner in block 1, "Other", high blood pressure: no jump block, no barred station
   from a hand-written list, effort capped, no Tabata) and one check per review item on the real road functions;
-  MUTATIONS_LINE. NOT driven in a browser: today's card stand-down, the picks-not-saved banner (both source-checked
-  only). `verify:workout-types` VERIFY_LINE. Needs migration 20261215120000 and the `chat-gemini` deploy (unchanged).
+  35 mutations of the engine and roads, 32 caught first time; the 3 misses (the easier-rung order, a jump held back for a reason that is not a station ban, the ease-off swapping a jump block for a warm-up drill) each got a stronger check and are caught now, 35 of 35. NOT driven in a browser: the picks-not-saved banner and the coach's reading of today (source-checked only).
+  `verify:workout-types` 13 checks (was 11): Profile's Save makes one offer for two taps (D3, D4), and today's card on a
+  plan made at 30 read at 66 draws no jump block (C3, `real.tsx ?liveAge=`); 4 mutations, 3 caught (the 4th, no profile in
+  hand, is held by `test:workout-types` 7l). Six other gates pinned the old code's text and were re-anchored on their
+  property, each mutation-checked: `test:hard-days` 8h, `test:onboarding-handover`, `test:session-review` 4d,
+  `test:session-move`, `test:date-of-birth`, and `test:bundle` (ceilings at today's measured size +1: 595, 751, 1986,
+  4319 kB). SWEEP_LINE Needs migration 20261215120000 and the `chat-gemini` deploy (unchanged).
 - [x] **WORKOUT TYPES, PHASE 3 OF SMARTER COACHING, 15 DEC 2026: circuits, HIIT, classes and jump training in the
   plan.** His ruling that day, "One optional setup question (Recommended)": setup asks "Any training you enjoy?" (four
   taps, Skip), Profile has the same row, the coach has `propose_enjoyed_training`. `docs/plans/workout-types.md`.
