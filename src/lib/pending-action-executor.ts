@@ -12,6 +12,7 @@
 // guard against double-execution, that's the claim's job.
 // ---------------------------------------------------------------------------
 
+import { lighterTypesDay } from './training-format'
 import { isWorkoutType } from './enjoyed-training'
 import { plansWithinHardDayBudget } from './hard-days'
 import { didNotSave, DAY_MOVE, EASE_OFF_HALF_SAVED, enjoyedTrainingNames } from './coach-voice'
@@ -1412,7 +1413,10 @@ export function volumeStepForWeek(
   sayDay: string,
 ): ReturnType<typeof adjustDayVolumeAdvised> | null {
   if (scope !== 'today' && !isVolumeAdjustable(week)) return null
-  return adjustDayVolumeAdvised(day, direction, profile, { deload: scope === 'today' && !!week.is_deload, sayDay, scope })
+  const advised = adjustDayVolumeAdvised(day, direction, profile, { deload: scope === 'today' && !!week.is_deload, sayDay, scope })
+  // A LIGHTER TODAY drops his jump block and takes his format shorter and easier, as the screen's does (P3b, item 4).
+  if (direction !== 'lighter' || scope !== 'today' || !advised.result.changed) return advised
+  return { ...advised, result: { ...advised.result, day: lighterTypesDay(advised.result.day) } }
 }
 
 /**

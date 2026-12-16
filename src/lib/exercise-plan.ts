@@ -33,7 +33,8 @@ import { seededRngFromKey } from './seeded-random'
 import { isStartingOut, applyStartingOut, startingOutActivity } from './starting-out'
 import { applyPathwayWeek, PATHWAY_STRENGTH_NOTE, PATHWAY_STRENGTH_RUN_NOTE, BALANCE_WARMUP_ITEM } from './pathway'
 import { withCardioDays, cardioSplitFor } from './cardio-days'
-import { withWorkoutTypes, enjoyedTrainingOf } from './workout-types'
+import { withWorkoutTypes, enjoyedTrainingOf, classFormat, gatedPool } from './workout-types'
+import { lighterTypesDay } from './training-format'
 import { liftingDaysFor, classDayOf, withRunDays, pathwayWithRuns, runningWeekNote, runningGoalOf, runOnDay, ladderWeekOf } from './running'
 import { getDurationBudgetSeconds, getSessionMinimumSeconds, getSessionMaximumSeconds, getSteadyStateSeconds, DEFAULT_CARRY_DISTANCE_M, estimateDaySeconds, estimateSlotsSeconds, parseRestSeconds, SESSION_OVERHEAD_SECONDS, yieldFillerTo, optionalFillerSeconds } from './session-duration'
 import { implausibleLifts } from './lift-plausibility'
@@ -6851,10 +6852,22 @@ export function getExerciseCompatibilityWarnings(
  */
 const LOW_RECOVERY_MAX_DAYS = 4
 const WEEK_ORDER = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+/**
+ * CAN HIS OWN POOL MAKE A CLASS-STYLE SESSION? (P3b, the lead's review item 9.) The class day was decided before any
+ * class format existed, so a pool too thin for one (pregnancy and injuries together, little kit) lost a lifting day to
+ * nothing. Now the day is taken only when the session it is for can be built: the same pool, gates and builder the week
+ * uses. Cheap when classes are not picked.
+ */
+export function classSessionPossible(profile: UserProfile, exclusions: string[] = []): boolean {
+  if (!enjoyedTrainingOf(profile).includes('classes') || isStartingOut(profile)) return false
+  const pool = gatedPool(new Set(getConstrainedPool(profile, exclusions, { skipStyle: true }).map(e => e.name)), profile)
+  return classFormat(profile, pool, { weekInBlock: 1, blockIndex: 0, isDeload: false }) != null
+}
+
 export function daysDroppedForRecovery(profile: UserProfile): string[] {
   if (effectiveRecoveryCapacity(profile) !== 'low') return []
   let chosen = (profile.training_days || []).filter(d => d.available).map(d => d.day)
-  const lifting = liftingDaysFor(profile, isStartingOut(profile))
+  const lifting = liftingDaysFor(profile, isStartingOut(profile), classSessionPossible(profile))
   if (lifting) chosen = chosen.filter(d => lifting.has(d))
   if (chosen.length <= LOW_RECOVERY_MAX_DAYS) return []
   const idx = chosen.map(d => WEEK_ORDER.indexOf(d)).filter(x => x >= 0).sort((a, b) => a - b)
@@ -7069,7 +7082,7 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   // A RUNNING GOAL (his 13 Nov 2026 strategy, slice 6; running.ts): the run days are taken out before anything is
   // split, so lifting is planned for the days left to it. generateMesocycle adds the runs back, week by week.
   {
-    const lifting = liftingDaysFor(profile, isStartingOut(profile))
+    const lifting = liftingDaysFor(profile, isStartingOut(profile), classSessionPossible(profile, exclusions))
     if (lifting) availableDays = availableDays.filter(d => lifting.has(d.day))
   }
   {
@@ -8541,7 +8554,8 @@ export function shortenDayTo(
   // minutes on a day of 56 minutes' lifting and a 19-minute optional mobility
   // flow dropped three exercises and kept the mobility. The filler exists only
   // to use time the work left over; a day being cut for time has none left.
-  const yielded = yieldFillerTo(day, budgetSeconds)
+  // A SHORTER DAY DROPS HIS JUMP BLOCK AND TAKES HIS FORMAT SHORTER AND EASIER (P3b, the lead's review item 4).
+  const yielded = yieldFillerTo(lighterTypesDay(day), budgetSeconds)
   const fillerMinutesRemoved = Math.round((optionalFillerSeconds(day) - optionalFillerSeconds(yielded)) / 60)
   if (estimateDaySeconds(yielded) <= budgetSeconds) {
     const marked: WorkoutDay = { ...yielded, shortened_to_minutes: minutes }
@@ -9174,7 +9188,7 @@ export function generateMesocycle(
   // THE TRAINING HE ENJOYS (workout-types.ts, his 15 Dec 2026 ruling): its stations come from this pool only (style is
   // the one stage skipped, as the swap list does), and its class-style day is the one liftingDaysFor took out.
   const typePool = enjoyedTrainingOf(profile).length > 0 && !isStartingOut(profile) ? new Set(getConstrainedPool(profile, exclusions, { skipStyle: true }).map(e => e.name)) : null
-  const typeClassDay = typePool ? classDayOf(profile, false) : null
+  const typeClassDay = typePool ? classDayOf(profile, false, classSessionPossible(profile, exclusions)) : null
   const policy = getGoalPolicy(goal)
   // Through effectiveRecoveryCapacity, never the raw answer: a qualifying
   // second sport is one notch of recovery spent before the gym (see

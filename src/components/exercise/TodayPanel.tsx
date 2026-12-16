@@ -27,6 +27,7 @@ import { planCalibrationAnchors, type RampFinishFacts } from '@/lib/calibration-
 import { rampTodayOf, RAMP_NOT_KNOWN_TODAY, keepCardAnswer, keptCardAnswerFor, type RampToday, type KeptCardAnswer } from '@/lib/ramp-today'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
 import { summaryRowsOf, resolveTodaysWorkout } from '@/lib/session-review'
+import { withTypesStoodDown } from '@/lib/workout-types'
 import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, formatRampSets, warmupAsDrawn, type ExerciseGroup } from '@/lib/session-derive'
 import { supersetTurn, restAfterSupersetSet, type SupersetMember } from '@/lib/superset-turn'
 import { sessionNudge } from '@/lib/session-nudge'
@@ -530,7 +531,15 @@ export function TodayPanel({
   // session back "in case she still wanted it today"; Ashley, 8 Sep 2026: "it
   // didnt move my workout." A moved session leaves this screen. Borrowing a
   // day still works: it blanks todayCell above, so the plan lookup answers.
-  const workout = resolveTodaysWorkout(todayCell, borrowedDayName, tourPractice ? tourPractice.day : null, liveWeekPlan, effectiveDayName)
+  const storedWorkout = resolveTodaysWorkout(todayCell, borrowedDayName, tourPractice ? tourPractice.day : null, liveWeekPlan, effectiveDayName)
+  // HIS FORMATS AND JUMP BLOCK, AS TODAY ALLOWS (P3b, the lead's review item 3; the calibration ramp's stand-down, mirrored):
+  // a jump block his hard stops now hold back (pregnancy, a birthday past 65, a joint flagged since, his level) and a
+  // station they rule out are stood down on the card whatever the stored plan holds.
+  const workout = useMemo(() => withTypesStoodDown(storedWorkout, profile, {
+    blockIndex: Math.max(0, (currentMesoWeekObj?.block_number ?? 1) - 1),
+    isCalibrationWeek: currentMesoWeekObj?.isCalibrationWeek === true,
+    isDeload: currentMesoWeekObj?.is_deload === true,
+  }), [storedWorkout, profile, currentMesoWeekObj])
   // THE SUMMARY FOLLOWS A SET LOGGED AFTER FINISH (the Exercise walk, 19 Nov 2026; his 8 Nov "Add to it"). The card is
   // saved at the moment of finishing, so one more set left the day's bar on "2 of 18" beside a summary still reading
   // "1/18 planned sets". Its counts and volume are read again from the sets as they stand; only once the day's sets

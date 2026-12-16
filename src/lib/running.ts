@@ -426,15 +426,18 @@ function scoreSplit(split: RunningSplit): number {
 export function classDayOf(
   profile: Pick<UserProfile, 'running_goal' | 'training_days'> & Partial<Pick<UserProfile, 'cardio_days_per_week' | 'training_experience' | 'recovery_capacity' | 'concurrent_activities' | 'enjoyed_training'>>,
   isStartingOutPlan: boolean,
+  /** Whether his own pool can make a class-style session (exercise-plan.ts classSessionPossible); false keeps the day. */
+  canHoldClass = true,
 ): string | null {
   if (isStartingOutPlan || runningGoalOf(profile)) return null
   const split = cardioSplitFor(profile as Parameters<typeof cardioSplitFor>[0])
-  return classDayFrom(split ? split.liftDays : (profile.training_days ?? []).filter(d => d.available).map(d => d.day), profile)
+  return classDayFrom(split ? split.liftDays : (profile.training_days ?? []).filter(d => d.available).map(d => d.day), profile, canHoldClass)
 }
 
 export function liftingDaysFor(
   profile: Pick<UserProfile, 'running_goal' | 'training_days'> & Partial<Pick<UserProfile, 'cardio_days_per_week' | 'training_experience' | 'recovery_capacity' | 'concurrent_activities' | 'enjoyed_training'>>,
   isStartingOutPlan: boolean,
+  canHoldClass = true,
 ): Set<string> | null {
   if (isStartingOutPlan) return null
   const goal = runningGoalOf(profile)
@@ -444,7 +447,7 @@ export function liftingDaysFor(
     const split = cardioSplitFor(profile as Parameters<typeof cardioSplitFor>[0])
     // A CLASS-STYLE DAY (workout-types.ts, his 15 Dec 2026 ruling): with four or more lifting days left after the cardio
     // days, one becomes his class-style session, the way a cardio day does.
-    const classDay = classDayOf(profile, false)
+    const classDay = classDayOf(profile, false, canHoldClass)
     if (classDay) return new Set((split ? split.liftDays : (profile.training_days ?? []).filter(d => d.available).map(d => d.day)).filter(d => d !== classDay))
     return split ? new Set(split.liftDays) : null
   }

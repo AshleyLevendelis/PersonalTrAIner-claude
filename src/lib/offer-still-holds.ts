@@ -182,6 +182,13 @@ export async function offerStillHolds(kind: string, payload: Record<string, unkn
     // the controller re-builds today's lighter session at the tap and refuses one whose day has changed since.
     case 'propose_readiness_lighter':
       return typeof payload.key === 'string' && /^readiness:(\d{4}-\d{2}-\d{2}):/.exec(payload.key)?.[1] === ctx.today
+    // THE TRAINING HE ENJOYS (P3b, the lead's review item 7): the card was worked out from his picks as they stood; a
+    // change on Profile since (or another card) makes it describe a rebuild that is no longer the one Apply would run.
+    case 'propose_enjoyed_training': {
+      if (!ctx.liveProfile || !Array.isArray(payload.before)) return true
+      const key = (xs: unknown) => (Array.isArray(xs) ? [...xs].map(String).sort().join(',') : '')
+      return key(ctx.liveProfile.enjoyed_training) === key(payload.before)
+    }
     // A SESSION BORROWED ONTO TODAY (28 Nov 2026): only while it is still that day and nothing was borrowed since.
     case 'propose_train_today':
       return payload.date === ctx.today && !readBorrowedDay(ctx.profileId, String(payload.date))

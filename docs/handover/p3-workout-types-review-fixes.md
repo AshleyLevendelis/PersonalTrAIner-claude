@@ -65,3 +65,70 @@ health condition) asserting no jump block and no barred station in generated pla
   `.onb-harness/scripted.tsx` answer `enjoyedTraining: []`.
 - No picks must stay byte-identical (192-plan hash vs main 8760ef9 matched).
 - Bundle: keep the measured raise; lazy-loading the pass off first paint only if cheap.
+
+## Status after builder P3b (16 Dec 2026): code in, NOTHING TESTED
+
+P3b's context ran out. Everything below is committed and `tsc` is clean, but **no gate has been run, no new check
+written, no mutation tested, no driver run, no BACKLOG entry, no doc fix**. The next builder starts by running
+`test:workout-types` (expect failures where its old expectations changed: 2c, 3m, 3n, and possibly 5j/5o) and the
+derived gates.
+
+### Item by item
+1. **Station pool hard stops: DONE in code, untested.** `workout-types.ts stationBarred(name, p)` + `gatedPool`. Pregnant
+   at ANY stage (no due date included): pregnancy lists + `PREGNANCY_LATE_EXCLUDED` + anything ballistic/impact (swings
+   out). Age: `olderAdultExclusion`, beginner-60 safeguards. Injuries not known or "Other": no impact/ballistic. Flagged
+   joints: catalogue contraindications. Kit and bans come from the pool. `withWorkoutTypes` now uses the gated pool.
+   REMAINS: replace test 5n with literal cases (pregnant, no due date: no Plank, Mountain Climbers, Kettlebell Swings,
+   Walking Lunges, Push-Ups station).
+2. **Edit roads: DONE in code, untested.** `settleFormatsAndJumps` (workout-types.ts): drops a jump block that is held
+   back / not in `JUMP_MOVES` / ruled out; replaces a ruled-out station from its own ladder (easier rung first), else
+   drops it; <2 stations reverts to `format.was` (new field: the conditioning it replaced; null = own session, removed;
+   a class day becomes easy cardio, `W.classReverted`). Wired through `settle-week.ts settleWeekTypes / settlePlanTypes`
+   into: settleWeek's tail (mayChange days, else the edited day; new `opts.exclusions`), the ban road (every week, the
+   ban's exclusions), the ease-off loop (`plan-adaptations.ts`: a conflicting jump block is dropped never replaced; a
+   day whose formats change counts as changed), `holdLatePregnancyWeeks` (pool-less settle), and `rebuildFromCurrentWeek`
+   after keep-his-lifts (forward weeks, ease-offs laid over, trained days protected). REMAINS: tests per road;
+   `undoKeepingPregnancyRules` not touched; kit-change road assumed to share the ease-off loop (CHECK).
+3. **Card stand-down: DONE in code, untested.** `withTypesStoodDown` in TodayPanel (`useMemo` over the resolved
+   workout) and ChatAssistant's `resolveChatToday`. No profile = jump block stands down. REMAINS: a driver.
+4. **Lighter/shorter roads: DONE in code, untested.** `training-format.ts lighterFormat / lighterTypesDay` (jump block
+   dropped, format ~60% rounds, RPE <= 7, `lightened` flag, `W.lighterFormat` line). Wired: lighter-today, coach volume
+   today (`volumeStepForWeek`), `readinessLighterDay`, `easierWeek`, `dropExtras` (jump block is an extra),
+   `shortenDayTo` (before the filler yield). REMAINS: tests; check undo of lighter-today restores the jump block (it
+   uses the pre-change day, so it should).
+5. **2+ hard sport days: DONE in code, untested.** Keep-one-hard-HIIT skipped and every format/class eased
+   (`easedConditioning`/`easedPlanned`, now exported from hard-days.ts). REMAINS: sport fixtures (1 and 2+ hard days)
+   and `cardio_days_per_week` in grid section 5.
+6. **Jump days cap on `effectiveRecoveryCapacity`: DONE, untested.**
+7. **offer-still-holds: DONE, untested.** Own case comparing live picks to `payload.before` (ChatAssistant now puts
+   `before` in the payload). REMAINS: a check.
+8. **Jump skill: DONE, untested. CSCS decision (record in BACKLOG):** the catalogue has no low-skill jump (no squat jump
+   or pogo), box and broad jumps need intermediate, so a beginner or novice is held back with new reason `level`
+   (`first_block` removed: unreachable). Contacts row for beginners removed. Skater Bounds taken out of the jump ladder
+   (`JUMP_MOVES` = Box, Broad): it is catalogued as timed cardio. REMAINS: tests 2c, 3m, 3n rewritten; Profile and coach
+   line now say the level reason.
+9. **Class day only when a class can be built: DONE, untested.** `exercise-plan.ts classSessionPossible(profile,
+   exclusions)` (gated pool + `classFormat`), passed as `canHoldClass` through `liftingDaysFor`/`classDayOf`/
+   `classDayFrom` (default true for other callers). REMAINS: a test (thin pool keeps its lifting day).
+10. **Not known: DONE, untested.** `training-level.ts LEVEL_NOT_READ` + `knownLevelOf`; App marks a missing level and
+    injuries list (both columns are NOT NULL, so a no-op in practice); `jump-gates` and `lifter-context` read
+    `knownLevelOf`. REMAINS: a test.
+
+### Lower items
+- Onboarding insert strip warning: DONE, untested (`W.picksNotSaved` banner when `enjoyed_training` was dropped).
+- Profile one offer per tap set: DONE in code, untested, NOT driven (draft + "Save" button + commit on sheet change,
+  the days pattern). `verify:workout-types` and any driver tapping the picks must tap Save now. CHECK the commit-on-
+  sheet-change effect: it runs on mount with no draft (harmless), but confirm the row's sheet really changes `sheet`.
+- Plan doc claims and heavy-legs placement: NOT STARTED. Code places an own session on heavy legs first (comment
+  updated); fix the doc's "not heavy legs" line, delete `enjoyed_type_missing`, `jumps_when_barred`,
+  `measure:workout-types` (or build them), fix the jump table (beginner/novice now none; advanced box > broad).
+- Skater Bounds display: resolved by removal from the ladder (above).
+- Test 5b independent literal cases: NOT STARTED.
+
+### New wording for Ashley (coach-voice `WORKOUT_TYPE_WORDS`)
+`jumpsHeld.level`, `classReverted`, `lighterFormat`, `picksNotSaved`, `savePicks`.
+
+### Not run
+tsc only (clean). No `test:`, `verify:`, bundle, no-dead-code, functions-parse, app-decisions, coach-prompt-budget or
+quality run. Watch `test:bundle` (TodayPanel and ChatAssistant now import workout-types statically) and settleWeek's
+cost (it builds a pool only for weeks holding a format or jump block).

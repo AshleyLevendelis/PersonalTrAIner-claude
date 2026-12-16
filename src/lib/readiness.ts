@@ -10,6 +10,7 @@
 // is a measurement.
 // ---------------------------------------------------------------------------
 
+import { lighterTypesDay } from './training-format'
 import type { Exercise, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import { repsFallingTwiceRunning, tallySessions, type LiftSessionPoint, type SmartBlockDay } from './smart-blocks'
 import { easedIntensity, easedSets } from './smart-blocks-apply'
@@ -137,9 +138,11 @@ export function readinessSets(ex: { sets: number; tier?: string }): number {
 export type RehabCheck = (ex: Exercise) => boolean
 
 export function readinessLighterDay(day: WorkoutDay, isRehab: RehabCheck = () => false): WorkoutDay {
+  // No jump block on a day the signs say is off, and his format shorter and easier (P3b, the lead's review item 4).
+  const typed = lighterTypesDay(day)
   return {
-    ...day,
-    exercises: day.exercises.map(ex => (ex.tier === 'tier_0_primer' || isRehab(ex) ? ex : { ...ex, sets: readinessSets(ex), intensity: easedIntensity(ex.intensity) })),
+    ...typed,
+    exercises: typed.exercises.map(ex => (ex.tier === 'tier_0_primer' || isRehab(ex) ? ex : { ...ex, sets: readinessSets(ex), intensity: easedIntensity(ex.intensity) })),
   }
 }
 

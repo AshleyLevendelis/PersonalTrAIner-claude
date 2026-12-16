@@ -14,3 +14,17 @@ export function knownTrainingLevel(raw: string | null | undefined): KnownLevel |
   const v = (raw ?? '').trim().toLowerCase()
   return (LEVELS as readonly string[]).includes(v) ? v as KnownLevel : null
 }
+
+/**
+ * A LEVEL NOT READ (P3b, the lead's review item 10): App fills a missing `training_experience` with 'novice' so the plan
+ * can be built, and that fill reads, everywhere, as a known novice. App marks such a profile with this symbol (spreads keep
+ * it, JSON and the database never see it), the way INJURIES_NOT_READ marks an injuries list not read, and the readers
+ * that must fail safe ask `knownLevelOf`, never the raw field.
+ */
+export const LEVEL_NOT_READ: unique symbol = Symbol('level-not-read')
+
+/** The level as the app KNOWS it for this profile: null when not one of the four, or when App filled it in. */
+export function knownLevelOf(profile: { training_experience?: string | null } | null | undefined): KnownLevel | null {
+  if (!profile || (profile as { [LEVEL_NOT_READ]?: boolean })[LEVEL_NOT_READ]) return null
+  return knownTrainingLevel(profile.training_experience)
+}

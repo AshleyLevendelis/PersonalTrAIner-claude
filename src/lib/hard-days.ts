@@ -105,14 +105,14 @@ const EASY_RPE = 4
 // the same stations at an easy, conversational pace (RPE 5), never "Steady cardio": the week stays inside its hard days
 // and the training he enjoys is still the training he gets.
 const FORMAT_EASY_RPE = 5
-function easedPlanned(p: PlannedActivity): PlannedActivity {
+export function easedPlanned(p: PlannedActivity): PlannedActivity {
   if (p.format) {
     const f = easedFormat(p.format)
     return { ...p, duration: f.minutes, targetRpe: FORMAT_EASY_RPE, rounds: formatRounds(f), format: f, reason: `${formatStations(f)} ${formatHow(f)} ${EASED_LINE}` }
   }
   return { activity: 'Steady cardio', duration: p.duration, targetRpe: EASY_RPE, reason: `${p.duration} minutes at a pace you could hold a conversation at. ${EASED_LINE}` }
 }
-function easedConditioning(c: RecommendedCardio): RecommendedCardio {
+export function easedConditioning(c: RecommendedCardio): RecommendedCardio {
   if (c.format) {
     const f = easedFormat(c.format)
     return { ...c, activity: formatActivity(f), duration: f.minutes, targetRpe: FORMAT_EASY_RPE, format: f, reason: `${formatHow(f)} ${EASED_LINE}` }

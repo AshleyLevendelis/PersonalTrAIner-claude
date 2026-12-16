@@ -16,7 +16,7 @@ import { getFlaggedJoints } from './exercise-plan'
 import { partitionInjuries } from './onboarding-slots'
 import { isPregnant, lateInPregnancy } from './health-conditions'
 import { injuriesKnown } from './injuries-known'
-import { knownTrainingLevel } from './training-level'
+import { knownLevelOf } from './training-level'
 
 export interface LifterContext {
   experience: string | null
@@ -44,7 +44,7 @@ export function lifterContextOf(profile: { id?: string; age?: number | null; tra
   const known = injuriesKnown(profile)
   const { codes, unrecognised } = partitionInjuries(known ? [...profile.injuries!] : [])
   return {
-    experience: knownTrainingLevel(profile.training_experience),
+    experience: knownLevelOf(profile),
     flaggedJoints: known ? [...getFlaggedJoints(codes)] : null,
     otherInjury: unrecognised.length > 0,
     pregnant: isPregnant(profile),

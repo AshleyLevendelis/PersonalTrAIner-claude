@@ -88,7 +88,7 @@ import { resolveExerciseName } from '@/lib/set-parse'
 import { resolveExerciseDislike } from '@/lib/fact-compiler'
 import { buildDataExport, downloadExport, summariseExport, deleteMyAccount, ACCOUNT_DELETE_NOT_READY } from '@/lib/user-data'
 import { dietTargetCaveat, WORKING_WEIGHT_LIFTS, workingWeightProfileNote, WORKOUT_TYPE_WORDS } from '@/lib/coach-voice'
-import { WORKOUT_TYPES, enjoyedTrainingOf } from '@/lib/enjoyed-training'
+import { WORKOUT_TYPES, enjoyedTrainingOf, type WorkoutType } from '@/lib/enjoyed-training'
 import { personJumpsHeldLine as personJumpsHeld } from '@/lib/jump-gates'
 import { KitTicks } from '@/components/KitTicks'
 import type { KitController } from '@/lib/kit-change'
@@ -1309,6 +1309,21 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
   const commitDaysRef = useRef(commitDays)
   commitDaysRef.current = commitDays
   useEffect(() => { if (sheet !== 'schedule') commitDaysRef.current() }, [sheet])
+  // THE TRAINING HE ENJOYS, ONE OFFER FOR THE TAPS TOGETHER (P3b, the lead's review; the days' 11 Dec fix, mirrored): each
+  // tap saved at once and raised a rebuild offer per tap. Taps change a draft; "Save", or leaving the sheet, saves them
+  // together and offers the rebuild once.
+  const [picksDraft, setPicksDraft] = useState<WorkoutType[] | null>(null)
+  const picksDraftRef = useRef<WorkoutType[] | null>(null)
+  const changePicksDraft = (next: WorkoutType[] | null) => { picksDraftRef.current = next; setPicksDraft(next) }
+  const samePicks = (a: readonly string[], b: readonly string[]) => [...a].sort().join() === [...b].sort().join()
+  const commitPicks = () => {
+    const draft = picksDraftRef.current
+    changePicksDraft(null)
+    if (draft && !samePicks(draft, enjoyedTrainingOf(profile))) savePatch({ enjoyed_training: draft })
+  }
+  const commitPicksRef = useRef(commitPicks)
+  commitPicksRef.current = commitPicks
+  useEffect(() => { commitPicksRef.current() }, [sheet])
   const [waterUnit, setWaterUnit] = useWaterUnit()
   // Account row (20 Nov 2026): read once on open; a save inside the sheet hands back the new state.
   const [account, setAccount] = useState<AccountStatus | null>(null)
@@ -1569,7 +1584,7 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
                 <div className="flex flex-col items-end gap-1">
                   <div className="flex flex-wrap justify-end gap-2" data-testid="profile-enjoyed-training">
                     {WORKOUT_TYPES.map(t => {
-                      const on = enjoyedTrainingOf(profile).includes(t)
+                      const on = (picksDraft ?? enjoyedTrainingOf(profile)).includes(t)
                       return (
                         <button
                           key={t}
@@ -1582,13 +1597,17 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
                             color: on ? 'var(--primary)' : 'var(--foreground)',
                           }}
                           onClick={() => {
-                            const current = enjoyedTrainingOf(profile)
-                            savePatch({ enjoyed_training: on ? current.filter(a => a !== t) : [...current, t] })
+                            const current = picksDraft ?? enjoyedTrainingOf(profile)
+                            const next = WORKOUT_TYPES.filter(x => (x === t ? !on : current.includes(x)))
+                            changePicksDraft(samePicks(next, enjoyedTrainingOf(profile)) ? null : next)
                           }}
                         >{WORKOUT_TYPE_WORDS.labels[t]}</button>
                       )
                     })}
                   </div>
+                  {picksDraft && (
+                    <Button type="button" className="h-11" data-testid="enjoyed-training-save" onClick={commitPicks}>{WORKOUT_TYPE_WORDS.savePicks}</Button>
+                  )}
                   {personJumpsHeld(profile) && (
                     <p className="max-w-[16rem] text-right text-[0.8125rem] text-muted-foreground" data-testid="profile-jumps-held">{personJumpsHeld(profile)}</p>
                   )}

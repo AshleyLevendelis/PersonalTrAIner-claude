@@ -25,10 +25,12 @@ export function isWorkoutType(v: unknown): v is WorkoutType {
 /** Lifting keeps this many days before a class takes one. */
 export const CLASS_DAY_LIFT_FLOOR = 3
 
-/** The lifting day a class-style session takes, or null (no class pick, or lifting would fall under three days). The
- *  day whose loss leaves the fewest lifting days back to back; the latest on a tie. */
-export function classDayFrom(liftDays: readonly string[], profile: { enjoyed_training?: readonly string[] | null; running_goal?: unknown }): string | null {
-  if (!enjoyedTrainingOf(profile).includes('classes') || profile.running_goal) return null
+/** The lifting day a class-style session takes, or null (no class pick, or lifting would fall under three days, or
+ *  `canHold` false: his own pool cannot make a class-style session, so lifting keeps the day: P3b, the lead's review
+ *  item 9, read by exercise-plan.ts classSessionPossible). The day whose loss leaves the fewest lifting days back to
+ *  back; the latest on a tie. */
+export function classDayFrom(liftDays: readonly string[], profile: { enjoyed_training?: readonly string[] | null; running_goal?: unknown }, canHold = true): string | null {
+  if (!canHold || !enjoyedTrainingOf(profile).includes('classes') || profile.running_goal) return null
   if (liftDays.length <= CLASS_DAY_LIFT_FLOOR) return null
   const sorted = [...liftDays].sort((a, b) => dayIx(a) - dayIx(b))
   let best: { day: string; score: number } | null = null

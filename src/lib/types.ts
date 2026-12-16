@@ -638,6 +638,11 @@ export interface TrainingFormat {
   /** EMOM and AMRAP: reps of each move. */
   reps?: number
   eased?: boolean
+  /** Made lighter or shorter for one day (lighter-today, the readiness check-in, an easier week, shorten): fewer rounds, RPE 7 at most. */
+  lightened?: boolean
+  /** The goal conditioning this format took the place of (null: a session of its own, with none before it), so a format
+   *  whose stations an edit rules out can go back to it (workout-types.ts settleFormatsAndJumps). */
+  was?: { activity: string; duration: number; targetRpe: number; reason: string } | null
 }
 
 /**

@@ -566,6 +566,14 @@ export async function rebuildFromCurrentWeek(
       const profileFor = profileForWeeks(profile, context, fresh, context.calendar.planCreatedAt, context.calendar.today)
       rebuilt = await keepAfterRebuild(mesocycle, fresh, { liveWeek: currentWeek, exclusions, profileFor, before: opts.before, planCreatedAt: context.calendar.planCreatedAt, loadCarries: opts.loadCarries === true })
     }
+    // HIS FORMATS AND JUMP BLOCKS INSIDE HIS HARD STOPS (P3b, the lead's review item 2): a kept day or lift can carry one the
+    // fresh weeks would not hold. Every rebuilt week, with any temporary ease-off laid over the profile, trained days left.
+    {
+      const { settlePlanTypes } = await import('./settle-week')
+      const { constraintProfile } = await import('./effective-constraints')
+      const forwardSet = new Set(forward)
+      rebuilt = settlePlanTypes(rebuilt, constraintProfile(profile, context.constraints), exclusions, context.isProtected, n => forwardSet.has(n))
+    }
     const daysOf = (weeks: MesocycleWeek[], n: number) => JSON.stringify(weeks.find(w => w.week_number === n)?.days ?? null)
     const weeksChanged = forward.filter(n => daysOf(mesocycle, n) !== daysOf(rebuilt, n)).sort((a, b) => a - b)
     return { ok: true, mesocycle: rebuilt, weeksRebuilt: forward.length, weeksChanged }

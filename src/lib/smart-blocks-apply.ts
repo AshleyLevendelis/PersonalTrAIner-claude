@@ -12,6 +12,7 @@
 // the late-pregnancy hold) before anything is saved or shown. Never save what these return without it.
 // ---------------------------------------------------------------------------
 
+import { lighterTypesDay } from './training-format'
 import type { Exercise, MesocycleWeek, WorkoutDay } from './types'
 import { getExerciseEntry } from './exercise-db'
 import { isLastCarrierOfPattern } from './exercise-plan'
@@ -211,7 +212,9 @@ export function easierWeek(mesocycle: readonly MesocycleWeek[], liveWeek: number
   const nextDays = live.days.map(d => {
     if (!changeable(liveWeek, d.day) || d.exercises.length === 0) return d
     days.push(d.day)
-    return { ...d, exercises: d.exercises.map(ex => ({ ...ex, sets: easedSets(ex), intensity: ex.tier === 'tier_0_primer' ? ex.intensity : easedIntensity(ex.intensity) })) }
+    // His jump block goes and his format comes shorter and easier (P3b, the lead's review item 4).
+    const typed = lighterTypesDay(d)
+    return { ...typed, exercises: typed.exercises.map(ex => ({ ...ex, sets: easedSets(ex), intensity: ex.tier === 'tier_0_primer' ? ex.intensity : easedIntensity(ex.intensity) })) }
   })
   if (days.length === 0) return null
   const next: MesocycleWeek = { ...live, days: nextDays, coach_note: withNote(live, SMART_NOTES.easierWeek) }
@@ -259,12 +262,13 @@ export function dropExtras(mesocycle: readonly MesocycleWeek[], liveWeek: number
   const days: string[] = []
   const nextDays = live.days.map(d => {
     if (!changeable(liveWeek, d.day) || d.exercises.length === 0) return d
-    const k = kept.get(d.day)!
+    // A jump block is an extra too (P3b, the lead's review item 4): kept only while the day keeps nothing else.
+    const k = kept.get(d.day)!.filter(ex => !ex.jump_block)
     const lifting = k.filter(ex => ex.tier !== 'tier_0_primer')
     if (lifting.length === 0 || k.length === d.exercises.length) return d
     dropped += d.exercises.length - k.length
     days.push(d.day)
-    return { ...d, exercises: k }
+    return { ...lighterTypesDay(d), exercises: k }
   })
   if (dropped === 0) return null
   const next: MesocycleWeek = { ...live, days: nextDays, coach_note: withNote(live, SMART_NOTES.dropExtras) }

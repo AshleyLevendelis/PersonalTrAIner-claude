@@ -16,12 +16,17 @@
 // ---------------------------------------------------------------------------
 import type { PlannedActivity, RecommendedCardio, SessionDuration, TrainingFormat, UserProfile, WorkoutDay } from './types'
 import { WORKOUT_TYPE_WORDS as W } from './coach-voice'
-import { hasHealthCondition } from './health-conditions'
-import { knownTrainingLevel } from './training-level'
-import { getExerciseEntry } from './exercise-db'
+import { hasHealthCondition, isPregnant } from './health-conditions'
+import { knownLevelOf } from './training-level'
+import { getExerciseEntry, isBallisticMovement, isContraindicatedFor, INJURED_JOINTS, type ExerciseEntry } from './exercise-db'
 import { estimateDaySeconds, getSessionMaximumSeconds } from './session-duration'
-import { isHeavyLegDay, withinHardDayBudget, dayIndex } from './hard-days'
+import { isHeavyLegDay, withinHardDayBudget, dayIndex, hardSportDays, easedConditioning, easedPlanned } from './hard-days'
 import { formatHow, formatActivity, formatRounds } from './training-format'
+import { PREGNANCY_LATE_EXCLUDED, PREGNANCY_IMPACT, pregnancyExclusion } from './pregnancy-rules'
+import { olderAdultExclusion, needsBeginnerSafeguards, beginnerSafeguardExclusion } from './older-beginner'
+import { injuriesKnown } from './injuries-known'
+import { partitionInjuries } from './onboarding-slots'
+import { effectiveRecoveryCapacity } from './concurrent-activity'
 
 export { WORKOUT_TYPES, enjoyedTrainingOf, isWorkoutType, classDayFrom, CLASS_DAY_LIFT_FLOOR, type WorkoutType } from './enjoyed-training'
 import { enjoyedTrainingOf } from './enjoyed-training'
@@ -31,9 +36,9 @@ import { enjoyedTrainingOf } from './enjoyed-training'
 // ---------------------------------------------------------------------------
 
 type Prof = Pick<UserProfile, 'training_experience' | 'injuries' | 'health_conditions' | 'age' | 'session_duration_preference' | 'recovery_capacity'>
-  & Partial<Pick<UserProfile, 'height_cm' | 'weight_kg' | 'enjoyed_training'>>
+  & Partial<Pick<UserProfile, 'height_cm' | 'weight_kg' | 'enjoyed_training' | 'concurrent_activities'>>
 
-const level = (p: Prof) => knownTrainingLevel(p.training_experience)
+const level = (p: Prof) => knownLevelOf(p)
 
 /** A beginner, an unknown level, or a health condition (pregnancy is one): EMOM and circuits only, RPE 7. */
 function cautiousFormats(p: Prof): boolean {
@@ -73,6 +78,41 @@ function stationsFor(slots: readonly Slot[], pool: ReadonlySet<string>, rung: nu
     if (n && !out.includes(n)) out.push(n)
   }
   return out
+}
+
+// ---------------------------------------------------------------------------
+// THE STATION GATE (P3b, the lead's review item 1; CSCS, mine). Every station passes every hard stop a lift passes, on
+// generation AND every edit road. The pool (getConstrainedPool, style skipped) already holds the kit, the never-again bans,
+// the injuries list, early pregnancy, skill and age; this adds what the lifting road applies on top of the pool:
+//   - PREGNANT, AT ANY STAGE (a due date or not): the late-pregnancy list too (split stance, single leg, face-down
+//     planks and push-ups, mountain climbers) and anything ballistic (kettlebell swings). Timed conditioning is done fast
+//     and tired, which is exactly when balance and a face-down hold go first; the lifting road dates its weeks, a
+//     station is held to the late list from the start (the no-due-date "assume later stage" ruling, everywhere).
+//   - From 65 at any level, a beginner from 60: the impact rules (olderAdultExclusion, beginnerSafeguardExclusion).
+//   - An injury the app cannot place ("Other"), or an injuries list not read: nothing ballistic and no impact.
+//   - A joint flagged on the list (or laid over it by an ease-off): the catalogue's own contraindications.
+// ---------------------------------------------------------------------------
+export type StationBarred = 'unknown' | 'pregnant' | 'age' | 'joint' | 'not_known'
+
+const impact = (e: ExerciseEntry) => isBallisticMovement(e) || PREGNANCY_IMPACT.has(e.name) || (!!e.parent && PREGNANCY_IMPACT.has(e.parent))
+
+/** Why this move may not be a station (or a jump) for this person, or null. */
+export function stationBarred(name: string, p: Prof): StationBarred | null {
+  const e = getExerciseEntry(name)
+  if (!e) return 'unknown'
+  if (isPregnant(p) && (pregnancyExclusion(e) || PREGNANCY_LATE_EXCLUDED.has(e.name) || (!!e.parent && PREGNANCY_LATE_EXCLUDED.has(e.parent)) || impact(e))) return 'pregnant'
+  if (olderAdultExclusion(p, e) || (needsBeginnerSafeguards(p) && beginnerSafeguardExclusion(p, e))) return 'age'
+  if (!injuriesKnown(p)) return impact(e) ? 'not_known' : null
+  const { codes, unrecognised } = partitionInjuries([...(p.injuries ?? [])])
+  if (unrecognised.length > 0 && impact(e)) return 'joint'
+  const joints = new Set(codes.flatMap(c => INJURED_JOINTS[c] ?? []))
+  if (joints.size > 0 && isContraindicatedFor(e, joints)) return 'joint'
+  return null
+}
+
+/** The pool the formats and jumps may draw from: his pool, every station gate applied. */
+export function gatedPool(pool: ReadonlySet<string>, p: Prof): Set<string> {
+  return new Set([...pool].filter(n => !stationBarred(n, p)))
 }
 
 // ---------------------------------------------------------------------------
@@ -179,8 +219,11 @@ function reasonFor(type: 'hiit' | 'circuits' | 'classes', asCircuit: boolean): s
   return type === 'classes' ? (asCircuit ? W.reason.classStyleCircuit : W.reason.classes) : W.reason[type]
 }
 
-function asConditioning(base: RecommendedCardio, f: TrainingFormat, rpe: number): RecommendedCardio {
-  return { ...base, activity: formatActivity(f), duration: f.minutes, targetRpe: rpe, reason: `${reasonFor(f.type, true)} ${formatHow(f)}`, format: f }
+function asConditioning(base: RecommendedCardio | null, f: TrainingFormat, rpe: number): RecommendedCardio {
+  // What it took the place of rides with it, so an edit that rules its stations out can put it back.
+  const was = base ? { activity: base.activity, duration: base.duration, targetRpe: base.targetRpe, reason: base.reason } : null
+  const shell: RecommendedCardio = base ?? { activity: '', duration: f.minutes, targetRpe: 0, timing: 'independent_session', reason: '' }
+  return { ...shell, activity: formatActivity(f), duration: f.minutes, targetRpe: rpe, reason: `${reasonFor(f.type, true)} ${formatHow(f)}`, format: { ...f, was } }
 }
 
 // ---------------------------------------------------------------------------
@@ -203,9 +246,11 @@ const realConditioning = (d: WorkoutDay) => !!d.recommendedCardio && !d.recommen
 const workSets = (d: WorkoutDay) => d.exercises.reduce((n, e) => n + (e.tier === 'tier_0_primer' ? 0 : e.sets ?? 0), 0)
 
 /** The week with his picked training in it. Pure: new day objects where it changed one. */
-export function withWorkoutTypes(days: WorkoutDay[], profile: Prof & Pick<UserProfile, 'concurrent_activities'>, ctx: WorkoutTypesCtx): WorkoutDay[] {
+export function withWorkoutTypes(days: WorkoutDay[], profile: Prof & Pick<UserProfile, 'concurrent_activities'>, rawCtx: WorkoutTypesCtx): WorkoutDay[] {
   const picks = enjoyedTrainingOf(profile)
   if (picks.length === 0) return days
+  // Every station and jump from the GATED pool (the hard stops above), never the raw one.
+  const ctx: WorkoutTypesCtx = { ...rawCtx, pool: gatedPool(rawCtx.pool, profile) }
   let out = days.map(d => d)
 
   // 1. CLASSES: a class-style session on its own day (the day liftingDaysFor took out of lifting).
@@ -213,7 +258,7 @@ export function withWorkoutTypes(days: WorkoutDay[], profile: Prof & Pick<UserPr
   if (classDay) {
     const f = classFormat(profile, ctx.pool, ctx)
     if (f) {
-      const planned: PlannedActivity = { activity: W.classDayFocus, duration: f.minutes, targetRpe: rpeFor('classes', profile, ctx), rounds: formatRounds(f), reason: `${W.reason.classes} ${W.stations(f.stations)} ${formatHow(f)}`, format: f }
+      const planned: PlannedActivity = { activity: W.classDayFocus, duration: f.minutes, targetRpe: rpeFor('classes', profile, ctx), rounds: formatRounds(f), reason: `${W.reason.classes} ${W.stations(f.stations)} ${formatHow(f)}`, format: { ...f, was: null } }
       out = out.filter(d => isLiftDay(d) || dayIndex(d.day) !== dayIndex(classDay))
       out.push({ day: classDay, focus: W.classDayFocus, exercises: [], is_scheduled: true, plannedActivity: planned } as WorkoutDay)
       out.sort((a, b) => dayIndex(a.day) - dayIndex(b.day))
@@ -239,7 +284,9 @@ export function withWorkoutTypes(days: WorkoutDay[], profile: Prof & Pick<UserPr
       placed.add(type)
       return { ...d, recommendedCardio: asConditioning(d.recommendedCardio!, f, rpeFor(type, profile, ctx)) }
     })
-    // A week with no conditioning to shape: one session of its own (never added to the lifting time).
+    // A week with no conditioning to shape: one session of its own (never added to the lifting time), ON A HEAVY-LEG DAY
+    // where the week has one (CSCS, mine: hard work kept together, so it adds no hard day and the easy days stay easy;
+    // the hard-day budget would ease it anywhere else), else the lifting day with the least lifting.
     const lifts = out.filter(isLiftDay)
     if (placed.size === 0 && lifts.length > 0) {
       const own = (preferHeavy: boolean) => {
@@ -252,20 +299,28 @@ export function withWorkoutTypes(days: WorkoutDay[], profile: Prof & Pick<UserPr
       if (host && f) {
         const minutes = profile.session_duration_preference === '20-30' ? Math.min(f.minutes, 10) : f.minutes
         const fitted = buildFormat(type, profile, ctx.pool, ctx, minutes) ?? f
-        const base: RecommendedCardio = { activity: '', duration: fitted.minutes, targetRpe: 0, timing: 'independent_session', reason: '' }
-        out = out.map(d => d === host ? { ...d, recommendedCardio: asConditioning(base, fitted, rpeFor(type, profile, ctx)) } : d)
+        out = out.map(d => d === host ? { ...d, recommendedCardio: asConditioning(null, fitted, rpeFor(type, profile, ctx)) } : d)
       }
     }
     // Hard HIIT he picked survives the week's budget at least once where the week allows: if every HIIT block would be
     // eased, one more goes on a heavy-leg day (hard work together: it adds no hard day), as a session of its own.
-    if (formatTypes.includes('hiit') && !ctx.isDeload) {
+    // NOT WITH TWO OR MORE HARD SPORT DAYS (the lead's review item 5; the rulebook's Decision 8, hard-days.ts): his sport is
+    // the week's hard conditioning, so every format he enjoys comes at an easy pace, never a hard HIIT on top.
+    const sportHeavy = hardSportDays(ctx.activities ?? profile.concurrent_activities).size >= 2
+    if (sportHeavy) {
+      out = out.map(d => {
+        if (d.recommendedCardio?.format && !d.recommendedCardio.format.eased) return { ...d, recommendedCardio: easedConditioning(d.recommendedCardio) }
+        if (d.plannedActivity?.format && !d.plannedActivity.format.eased) return { ...d, plannedActivity: easedPlanned(d.plannedActivity) }
+        return d
+      })
+    }
+    if (formatTypes.includes('hiit') && !ctx.isDeload && !sportHeavy) {
       const trial = withinHardDayBudget(out, ctx.activities ?? profile.concurrent_activities, ctx.isDeload)
       const hardHiit = trial.some(d => d.recommendedCardio?.format?.type === 'hiit' && !d.recommendedCardio.format.eased)
       const host = out.find(d => isLiftDay(d) && isHeavyLegDay(d, false) && !realConditioning(d))
       const f = buildFormat('hiit', profile, ctx.pool, ctx, profile.session_duration_preference === '20-30' ? 10 : null)
       if (!hardHiit && host && f) {
-        const base: RecommendedCardio = { activity: '', duration: f.minutes, targetRpe: 0, timing: 'independent_session', reason: '' }
-        out = out.map(d => d === host ? { ...d, recommendedCardio: asConditioning(base, f, rpeFor('hiit', profile, ctx)) } : d)
+        out = out.map(d => d === host ? { ...d, recommendedCardio: asConditioning(null, f, rpeFor('hiit', profile, ctx)) } : d)
       }
     }
   }
@@ -283,24 +338,26 @@ const JUMP_REST = '45s'
 /** Contacts a session by level and week (NSCA's counts, scaled down for a block that precedes heavy lifting). */
 export function jumpContacts(p: Prof, c: FormatCtx): number {
   const l = level(p)
-  const row = l === 'beginner' ? [15, 18, 20, 8] : l === 'advanced' ? [24, 30, 36, 15] : [20, 25, 30, 12]
+  const row = l === 'advanced' ? [24, 30, 36, 15] : [20, 25, 30, 12]
   return c.isDeload ? row[3] : row[wk(c) - 1]
 }
 
-/** The jump for this block: box jumps first (the landing is on the box), then broad jumps, then (advanced) bounds. A
- *  body-mass index of 30 or more stays on the box. Only moves his pool holds. */
+/** The only moves a jump block may hold (box jumps land on the box; broad jumps on the floor). Skater Bounds is NOT one
+ *  (P3b): the catalogue has it as timed conditioning, so a 5-rep set of it drew as an interval row. */
+export const JUMP_MOVES: readonly string[] = ['Box Jumps', 'Broad Jumps']
+
+/** The jump for this block: box jumps first, then broad jumps. A body-mass index of 30 or more stays on the box. Only
+ *  moves his GATED pool holds (his own pool: a novice's never holds them; jumpsHeldBack says so first). */
 export function jumpMoveFor(p: Prof, pool: ReadonlySet<string>, blockIndex: number): string | null {
-  const l = level(p)
   const bmi = bmiOf(p)
-  const ladder = bmi != null && bmi >= 30 ? ['Box Jumps'] : l === 'beginner' ? ['Box Jumps'] : l === 'advanced' ? ['Box Jumps', 'Broad Jumps', 'Skater Bounds'] : ['Box Jumps', 'Broad Jumps']
-  const held = ladder.filter(n => pool.has(n))
+  const ladder = bmi != null && bmi >= 30 ? ['Box Jumps'] : JUMP_MOVES
   // Box jumps need a box; broad jumps need only floor. Fall back to whatever rung his pool holds.
+  const held = ladder.filter(n => pool.has(n) && !stationBarred(n, p))
   if (held.length === 0) return null
-  const turn = Math.max(0, blockIndex - (l === 'beginner' ? 1 : 0))
-  return held[Math.min(turn, held.length - 1)]
+  return held[Math.min(Math.max(0, blockIndex), held.length - 1)]
 }
 
-/** At most two jump days a week (one on low recovery). */
+/** At most two jump days a week (one on low recovery, a hard sport counted in). */
 const JUMP_DAYS_A_WEEK = 2
 
 /** Heavy-leg days in calendar order: the candidates for a jump block (never two days running; see withJumpBlocks). */
@@ -346,7 +403,8 @@ function withJumpBlocks(days: WorkoutDay[], p: Prof, ctx: WorkoutTypesCtx): Work
   const move = jumpMoveFor(p, ctx.pool, ctx.blockIndex)
   if (!move) return days
   const contacts = jumpContacts(p, ctx)
-  const max = p.recovery_capacity === 'low' ? 1 : JUMP_DAYS_A_WEEK
+  // Recovery as the plan reads it (a sport counted in: the lead's review item 6), never the raw answer.
+  const max = effectiveRecoveryCapacity({ recovery_capacity: p.recovery_capacity, concurrent_activities: p.concurrent_activities ?? [] }) === 'low' ? 1 : JUMP_DAYS_A_WEEK
   const done = new Map<WorkoutDay, WorkoutDay>()
   for (const d of jumpCandidates(days)) {
     if (done.size >= max) break
@@ -357,4 +415,102 @@ function withJumpBlocks(days: WorkoutDay[], p: Prof, ctx: WorkoutTypesCtx): Work
     if (withBlock !== d) done.set(d, withBlock)
   }
   return days.map(d => done.get(d) ?? d)
+}
+
+// ---------------------------------------------------------------------------
+// EVERY EDIT ROAD (P3b, the lead's review items 2 and 3). Generation gates the stations and the jumps; an edit made
+// afterwards (an injury added or eased off, pregnancy ticked, a never-again ban, a kit change, a rebuild that keeps his
+// lifts) could leave a barred station or jump block in the stored plan, and today's card drew whatever was stored. One
+// settle, run at the end of every road, and the same settle without a pool on today's card.
+// ---------------------------------------------------------------------------
+export interface SettleTypesCtx {
+  blockIndex: number
+  isCalibrationWeek?: boolean
+  isDeload?: boolean
+  /** His pool as the road reads it (kit, bans, injuries); absent on today's card, where only the person's own gates run. */
+  pool?: ReadonlySet<string> | null
+}
+
+/** The ladder a station came from, if any. */
+function ladderOf(name: string): readonly string[] | null {
+  for (const l of Object.values(LADDERS)) if ((l as readonly string[]).includes(name)) return l
+  return null
+}
+
+/** A format with every station that now fails a gate replaced from its own ladder (the easier rung first), else dropped;
+ *  null when fewer than two stations are left. The same object when every station passes. */
+function settledFormat(f: TrainingFormat, ok: (name: string) => boolean): TrainingFormat | null {
+  if (f.stations.every(ok)) return f
+  const out: string[] = []
+  for (const st of f.stations) {
+    if (ok(st)) { if (!out.includes(st)) out.push(st); continue }
+    const ladder = ladderOf(st)
+    if (!ladder) continue
+    const at = ladder.indexOf(st)
+    // Nearest rung, easier first: a station ruled out is never swapped for a harder one when an easier one fits.
+    const order = [...ladder.slice(0, at).reverse(), ...ladder.slice(at + 1)]
+    const next = order.find(n => ok(n) && !f.stations.includes(n) && !out.includes(n))
+    if (next) out.push(next)
+  }
+  if (out.length < 2) return null
+  if (f.kind === 'circuit' || f.kind === 'class') {
+    const per = Math.max(1, Math.round(f.rounds / Math.max(1, f.kind === 'class' ? (f.blocks ?? 1) * 4 : f.stations.length)))
+    if (f.kind === 'class') return { ...f, stations: out }
+    return { ...f, stations: out, rounds: per * out.length, minutes: f.eased ? f.minutes : per * out.length + (per - 1) }
+  }
+  return { ...f, stations: out }
+}
+
+/**
+ * THE WEEK'S DAYS WITH EVERY FORMAT AND JUMP BLOCK PUT INSIDE THE PERSON'S HARD STOPS AS THEY ARE NOW. A jump block goes
+ * when jumps are held back for him (pregnancy, age, a flagged joint, level, a testing week...), when it holds a move that
+ * is not a jump, or one his pool or the station gate rules out. A format's ruled-out station is replaced from its own
+ * ladder, else dropped; a format left with fewer than two goes back to the conditioning it replaced (a session of its own
+ * goes; a class day becomes easy cardio). `mayChange` leaves a day it refuses (trained, in progress) exactly as it is.
+ * Pure; the same array when nothing changed.
+ */
+export function settleFormatsAndJumps(days: WorkoutDay[], profile: Prof, ctx: SettleTypesCtx, mayChange: (dayName: string) => boolean = () => true): WorkoutDay[] {
+  const pool = ctx.pool ?? null
+  const ok = (n: string) => (!pool || pool.has(n)) && !stationBarred(n, profile)
+  const jumpsHeld = jumpsHeldBack(profile, { blockIndex: ctx.blockIndex, isCalibrationWeek: ctx.isCalibrationWeek }) != null
+  let changed = false
+  const out = days.map(d => {
+    if (!mayChange(d.day)) return d
+    let next = d
+    if (d.exercises.some(e => e.jump_block && (jumpsHeld || !JUMP_MOVES.includes(e.name) || !ok(e.name)))) {
+      next = { ...next, exercises: next.exercises.filter(e => !(e.jump_block && (jumpsHeld || !JUMP_MOVES.includes(e.name) || !ok(e.name)))) }
+    }
+    const rc = next.recommendedCardio
+    if (rc?.format) {
+      const f = settledFormat(rc.format, ok)
+      if (f !== rc.format) {
+        if (f) next = { ...next, recommendedCardio: { ...rc, activity: formatActivity(f), duration: f.minutes, format: f } }
+        else if (rc.format.was) next = { ...next, recommendedCardio: { ...rc, ...rc.format.was, format: undefined } }
+        else { next = { ...next }; delete next.recommendedCardio }
+      }
+    }
+    const pa = next.plannedActivity
+    if (pa?.format) {
+      const f = settledFormat(pa.format, ok)
+      if (f !== pa.format) {
+        next = f
+          ? { ...next, plannedActivity: { ...pa, rounds: formatRounds(f), reason: (pa.reason ?? '').replace(W.stations(pa.format.stations), W.stations(f.stations)), format: f } }
+          : { ...next, plannedActivity: { activity: 'Steady cardio', duration: pa.duration, targetRpe: 4, reason: W.classReverted(pa.duration) } }
+      }
+    }
+    if (next !== d) changed = true
+    return next
+  })
+  return changed ? out : days
+}
+
+/** TODAY'S CARD (the lead's review item 3, mirroring the calibration ramp's stand-down): the day as it will be drawn, with
+ *  whatever the person's hard stops now rule out stood down, whatever is stored. Only the person's own gates (no pool). */
+export function withTypesStoodDown(day: WorkoutDay | undefined, profile: Prof | null | undefined, ctx: SettleTypesCtx): WorkoutDay | undefined {
+  if (!day) return day
+  const holdsTypes = day.exercises.some(e => e.jump_block) || !!day.recommendedCardio?.format || !!day.plannedActivity?.format
+  if (!holdsTypes) return day
+  // No profile in hand is NOT KNOWN: a jump block stands down (formats keep their stations; nothing to judge them by).
+  if (!profile) return { ...day, exercises: day.exercises.filter(e => !e.jump_block) }
+  return settleFormatsAndJumps([day], profile, { ...ctx, pool: null })[0]
 }

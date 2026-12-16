@@ -220,6 +220,7 @@ import { planMoveLoggedSets, applyMoveLoggedSets, moveLine } from '@/lib/move-lo
 import { decideChatMove } from '@/lib/move-logged-sets-chat'
 import { normalizeExternalUrl } from '@/lib/chat-links'
 import { buildFirstRunIntro, isFirstChat, planShapeFromMesocycle, type FirstRunSessionBrief } from '@/lib/first-run-intro'
+import { withTypesStoodDown } from '@/lib/workout-types'
 import { buildSessionReview, resolveTodaysWorkout, trainedPlan, splitDayLogs, SESSION_FACTS_UNREAD, type CardioRow, type OwnDone } from '@/lib/session-review'
 import { DAYS_AROUND_UNREAD } from '@/lib/readiness-record'
 import { isPRCacheLoaded, getPRBaseline, computeSessionPRs } from '@/lib/pr-engine'
@@ -3206,7 +3207,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const isToday = today === activeSession.date
     const borrowed = isToday ? readBorrowedDay(id, today) : null
     const cell = trainingWeek.days.find(d => d.date === today)
-    const session = isToday ? resolveTodaysWorkout(borrowed ? undefined : cell, borrowed, null, liveWeekDays, borrowed ?? activeSession.dayName) ?? null : null
+    const stored = isToday ? resolveTodaysWorkout(borrowed ? undefined : cell, borrowed, null, liveWeekDays, borrowed ?? activeSession.dayName) ?? null : null
+    // As the card draws it (P3b): his jump block and stations stood down where his hard stops now rule them out.
+    const weekObj = mesocycle.find(w => w.week_number === openerWeek)
+    const session = withTypesStoodDown(stored ?? undefined, profile, { blockIndex: Math.max(0, (weekObj?.block_number ?? 1) - 1), isCalibrationWeek: weekObj?.isCalibrationWeek === true, isDeload: weekObj?.is_deload === true }) ?? null
     return { isToday, borrowed, cell, session }
   }
   /**
@@ -4043,7 +4047,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       return {
         scopeKey: `${profile.id}:propose_enjoyed_training:${plan.picks.join('+') || 'none'}`,
         preconditions: { before: plan.before, picks: plan.picks },
-        payload: { picks: plan.picks },
+        payload: { picks: plan.picks, before: plan.before },
         preImage: mesocycle,
         diff: {
           lead: ask(plan.title.replace(/\?$/, '').replace(/^./, c => c.toLowerCase())),

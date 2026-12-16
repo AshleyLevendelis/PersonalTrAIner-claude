@@ -25,7 +25,7 @@ import {
   isMainLiftSlot,
   getReplacementCandidates,
 } from './mesocycle-edit'
-import { settleWeek } from './settle-week'
+import { settleWeek, settleWeekTypes, settlePlanTypes } from './settle-week'
 import {
   comparePlanDays, planWeeksOnDate, weekdayIndex, NOTHING_TRAINED, planDayDate,
   type DayGuard, type PlanCalendar, type PlanDayOnDate, type PlanDayRef,
@@ -198,6 +198,14 @@ async function substituteSlots(
 
       for (const [position, slot] of day.exercises.entries()) {
         if (!conflicts(slot)) { exercises.push(slot); continue }
+        // A JUMP BLOCK IS NEVER REPLACED (P3b, the lead's review item 2): jumps done or none. One the eased area rules out
+        // goes, and the day keeps the rest of its warm-up and lifting.
+        if (slot.jump_block) {
+          touchedSlots.push({ weekNumber: week.week_number, dayName: day.day, position, before: slot.name, after: null })
+          slots.push({ position, was: slot, became: null })
+          exercises.push(null)
+          continue
+        }
         const entry = getExerciseEntry(slot.name)
         if (!entry) { exercises.push(slot); continue }
 
@@ -236,7 +244,16 @@ async function substituteSlots(
         exercises.push(replaced)
       }
 
-      if (slots.length === 0) { days.push(day); continue }
+      if (slots.length === 0) {
+        // HIS FORMATS TOO (P3b): a station the eased area rules out (or a jump block the joint now holds back) changes the
+        // day even where no lift conflicts. The settle below does the work on the candidate profile.
+        const typed = settleWeekTypes({ ...week, days: [day] }, candidateProfile, exclusions).days[0]
+        if (typed === day) { days.push(day); continue }
+        changedDays.push(day.day)
+        days.push(typed)
+        changes.push({ weekNumber: week.week_number, dayName: day.day, was: day, became: [], slots })
+        continue
+      }
       changedDays.push(day.day)
       // A compound that took an isolation slot goes in with the compounds (withCompoundPlaced; the lead's review S6,
       // 30 Nov 2026). The put-back finds a stand-in by NAME, so moving it changes nothing the put-back reads.

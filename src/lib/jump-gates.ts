@@ -7,12 +7,12 @@ import { WORKOUT_TYPE_WORDS as W } from './coach-voice'
 import { hasHealthCondition } from './health-conditions'
 import { injuriesKnown } from './injuries-known'
 import { partitionInjuries } from './onboarding-slots'
-import { knownTrainingLevel } from './training-level'
+import { knownLevelOf } from './training-level'
 import { enjoyedTrainingOf } from './enjoyed-training'
 
 type Prof = Pick<UserProfile, 'training_experience' | 'injuries' | 'health_conditions' | 'age' | 'session_duration_preference'>
   & Partial<Pick<UserProfile, 'height_cm' | 'weight_kg' | 'enjoyed_training'>>
-const level = (p: Prof) => knownTrainingLevel(p.training_experience)
+const level = (p: Prof) => knownLevelOf(p)
 
 /** The injuries-list codes whose joints take a landing (INJURED_JOINTS: knees, ankles, hips, lower back), read here by
  *  code so Profile need not load the exercise catalogue (test:workout-types holds the two equal). */
@@ -23,11 +23,12 @@ export function bmiOf(p: Prof): number | null {
   return h > 0 && w > 0 ? w / Math.pow(h / 100, 2) : null
 }
 
-export type JumpHeld = 'first_block' | 'testing_week' | 'age' | 'pregnant' | 'joint' | 'health' | 'not_known' | 'body_mass' | 'short_session'
+export type JumpHeld = 'level' | 'testing_week' | 'age' | 'pregnant' | 'joint' | 'health' | 'not_known' | 'body_mass' | 'short_session'
 
 /**
  * WHY JUMP TRAINING IS HELD BACK, or null when it may go in (CSCS, mine; the hard list in the plan). Every gate fails
- * safe: a level, an age or an injuries list the app could not read holds it back.
+ * safe: a level, an age or an injuries list the app could not read holds it back (App's 'novice' and [] fills are marked
+ * not read: knownLevelOf, injuriesKnown).
  */
 export function jumpsHeldBack(p: Prof, ctx: { blockIndex: number; isCalibrationWeek?: boolean }): JumpHeld | null {
   if (!injuriesKnown(p) || !level(p)) return 'not_known'
@@ -38,16 +39,19 @@ export function jumpsHeldBack(p: Prof, ctx: { blockIndex: number; isCalibrationW
   const { codes, unrecognised } = partitionInjuries([...(p.injuries ?? [])])
   if (unrecognised.length > 0) return 'joint'
   if (codes.some(c => JUMP_INJURY_CODES.includes(c))) return 'joint'
+  // INTERMEDIATE AND UP (P3b, the lead's review item 8; CSCS, mine): the catalogue's only jumps with a real landing (box
+  // and broad jumps) ask for intermediate skill, and it holds no low-skill jump (no squat jump, no pogo hop). A beginner or
+  // novice building nothing silently was the defect: they are held back, and told why.
+  if (level(p) === 'beginner' || level(p) === 'novice') return 'level'
   const bmi = bmiOf(p)
   if (bmi != null && bmi >= 35) return 'body_mass'
   if (p.session_duration_preference === '20-30') return 'short_session'
   if (ctx.isCalibrationWeek) return 'testing_week'
-  if (level(p) === 'beginner' && ctx.blockIndex === 0) return 'first_block'
   return null
 }
 
-/** Why jump training is held back for this PERSON, whatever the week (Profile's line): not the first block or the
- *  testing week, which pass on their own. */
+/** Why jump training is held back for this PERSON, whatever the week (Profile's line): not the testing week, which
+ *  passes on its own. */
 export function personJumpsHeldLine(p: Prof): string | null {
   if (!enjoyedTrainingOf(p).includes('jumps')) return null
   const held = jumpsHeldBack(p, { blockIndex: 99 })

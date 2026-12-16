@@ -1,4 +1,7 @@
 import { shortDateOf } from '@/lib/day-labels'
+import { WORKOUT_TYPE_WORDS } from '@/lib/coach-voice'
+import { LEVEL_NOT_READ } from '@/lib/training-level'
+import { INJURIES_NOT_READ } from '@/lib/injuries-known'
 import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen, forShownProfile, isShown } from '@/lib/rebuild-guards'
 import { startupStep } from '@/lib/startup-step'
 import { likeClash } from '@/lib/named-food-clash'
@@ -1528,6 +1531,12 @@ function App() {
       carbs_g: Number(profileRow.carbs_g),
       fat_g: Number(profileRow.fat_g),
     }
+    // A LEVEL OR INJURIES LIST NOT READ STAYS NOT KNOWN (P3b, the lead's review item 10): the fills above keep the plan
+    // buildable, and the mark keeps every fail-safe reader (jumps, the calibration ramp, catch-up) from reading a fill
+    // as a known novice with nothing flagged. Both columns are NOT NULL in the database, so this marks only a read that
+    // came back without them.
+    if (!profileRow.training_experience) (savedProfile as { [LEVEL_NOT_READ]?: boolean })[LEVEL_NOT_READ] = true
+    if (!Array.isArray(profileRow.injuries)) (savedProfile as { [INJURIES_NOT_READ]?: boolean })[INJURIES_NOT_READ] = true
 
     const restoredExclusions: string[] = profileRow.exercise_exclusions || []
     setExerciseExclusions(restoredExclusions)
@@ -2361,6 +2370,7 @@ function App() {
     let { data, error: insertError } = await supabase.from('fitness_profiles').insert(profileInsert).select('id, created_at').maybeSingle()
     // COLUMNS WHOSE MIGRATIONS MAY NOT HAVE RUN YET: each is dropped and the insert retried, so a pending
     // migration costs that one answer and never the whole profile.
+    const droppedColumns: string[] = []
     {
       let pending: Record<string, unknown> = profileInsert
       const PENDING_COLUMNS = ['date_of_birth', 'enjoyed_activities', 'running_goal', 'health_conditions', 'cardio_days_per_week', 'enjoyed_training']
@@ -2370,8 +2380,14 @@ function App() {
         if (!column) break
         const { [column]: _notYet, ...without } = pending
         pending = without
+        droppedColumns.push(column)
         ;({ data, error: insertError } = await supabase.from('fitness_profiles').insert(pending).select('id, created_at').maybeSingle())
       }
+    }
+    // HIS PICKS ARE SAID NOT TO HAVE SAVED (P3b, the lead's review): with the column's migration still to run, the
+    // training he enjoys was dropped from the insert and would be gone on the next open, with nothing said.
+    if (!insertError && droppedColumns.includes('enjoyed_training') && (enrichedProfile.enjoyed_training ?? []).length > 0) {
+      setUnsavedProfileWarning(WORKOUT_TYPE_WORDS.picksNotSaved)
     }
 
     if (insertError) {
