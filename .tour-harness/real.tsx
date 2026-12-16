@@ -434,6 +434,9 @@ const generated0 = generateMesocycle(profile)
 // then the flag is taken off and nothing rebuilds it: the Shoulders day keeps no press while presses now fit the kit.
 // The INPUT is chosen (when the flag came off); the plan is the generator's own.
 if (SAM && new URLSearchParams(location.search).get('cleared') === '1') profile.injuries = []
+// &liveAge=66 (with enjoy=, P3c): the plan is made at the profile's age, then a birthday past 65 arrives and nothing
+// rebuilds it: the stored leg day keeps its jump block, and today's card must stand it down. INPUT only (the age).
+if (new URLSearchParams(location.search).get('liveAge')) profile.age = Number(new URLSearchParams(location.search).get('liveAge'))
 // ?prep=1 — A PREP MOVE THAT NEEDS A BELL, which the generator does not pick.
 //
 // Ashley, 18 Sep 2026: her Kettlebell Swings sat in the prep slot with no

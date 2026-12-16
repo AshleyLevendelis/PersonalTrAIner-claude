@@ -104,6 +104,13 @@ const jumpRow = await textOf(`[data-exercise-name="${jumpDay?.jump}"]`)
 check('C2. ...as sets of 5, never a weight', /\b5\b/.test(jumpRow ?? '') && !/\bkg\b/.test(jumpRow ?? ''), jumpRow)
 await shoot('workout-types-jumps')
 
+console.log("\n  C2. Today's card stands a stored jump block down when his rules now hold it back")
+await load(`&today=${jumpDay?.date}&liveAge=66`, 'exercise')
+await until(q(`[data-exercise-name="${jumpDay?.firstLift}"]`))
+const after = await ev(`[...document.querySelectorAll('[data-exercise-name]')].map(e => e.getAttribute('data-exercise-name'))`)
+check('C3. at 66 (the plan made at 30) the same day draws no jump block, and keeps its first lift', Array.isArray(after) && after.includes(jumpDay?.firstLift) && !after.includes(jumpDay?.jump), { after, jumpDay })
+await shoot('workout-types-jumps-stood-down')
+
 console.log('\n  D. Profile: the row, the held-back line, and a change offers the rebuild')
 await send('Page.navigate', { url: `http://127.0.0.1:${port}/.tour-harness/profile.html?enjoy=jumps&age=70&n=${++loads}` })
 await wait(3500)
