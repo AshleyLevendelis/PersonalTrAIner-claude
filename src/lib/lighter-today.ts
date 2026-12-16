@@ -79,7 +79,7 @@ export function planLighterToday(input: {
   ]
   const settled = settleWeek(
     // His jump block goes and his format comes shorter and easier (P3b, the lead's review item 4).
-    { ...week, days: week.days.map(d => (d.day === dayName ? { ...lighterTypesDay(result.changed ? result.day : day), lightened_today: true } : d)) },
+    { ...week, days: week.days.map(d => (d.day === dayName ? { ...lighterTypesDay(result.day), lightened_today: true } : d)) },
     dayName,
     profile,
     { weekBalance: false },
