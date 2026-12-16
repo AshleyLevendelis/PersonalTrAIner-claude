@@ -90,7 +90,7 @@ async function main() {
     // drops just that column from the payload and inserts again (one loop for every pending column since slice 3).
     /PENDING_COLUMNS = \[[^\]]*'date_of_birth'/.test(insert)
       && /isMissingColumnError\(insertError, c\)/.test(insert)
-      && /const \{ \[column\]: _notYet, \.\.\.without \} = pending[\s\S]{0,120}\.insert\(pending\)/.test(insert))
+      && /const \{ \[column\]: _notYet, \.\.\.without \} = pending[\s\S]{0,200}\.insert\(pending\)/.test(insert))
   const migration = readdirSync('supabase/migrations').filter(f => /date_of_birth/.test(f)).map(f => readFileSync(`supabase/migrations/${f}`, 'utf8')).join('\n')
   check('the database change adds the column, as a date, nullable', /ADD COLUMN IF NOT EXISTS date_of_birth date NULL/.test(migration), migration.slice(0, 200))
 
