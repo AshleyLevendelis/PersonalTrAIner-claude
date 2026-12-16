@@ -149,3 +149,29 @@ cost (it builds a pool only for weeks holding a format or jump block).
 - Full sweep done (see the BACKLOG entry): everything green except no-database gates and the stale coach exam (also red
   on main). Quality identical to main. Left: the picks-not-saved banner and the coach's reading of today are
   source-checked only; the coach exam needs a run after the `chat-gemini` deploy.
+
+## P3d, the re-review's gaps (16 Dec 2026)
+
+Each item, where it landed, and its check (`test:workout-types` section 8 unless named):
+- A. Undo after the due-date rebuild: `keep-his-lifts.ts undoKeepingPregnancyRules` ends in `settlePlanTypes` from
+  `fromWeek` (App passes `context.isProtected`). 8a.
+- B. Bans from one source: `standing-exclusions.ts` (App sets it where it compiles the bans); `settleFormatsAndJumps`
+  joins it in its `ok()`, pool or not; `exercise-plan.ts typesPoolFor` joins it for generation, the class day and the
+  low-recovery days. 8b, 8c.
+- C. `workout-types.ts barredByBan`: catalogue family, else a version's parent, never the substitution group. 7k
+  corrected (the heavy swing is no replacement), 8d.
+- D. `ReadOnlyDayList typesFacts` (stand-down plus each row's stored index), the peek (`peekDrawn`, `peekTypesFacts`), the
+  week view and Program (`drawn`). 8e/8f source; `verify:workout-types` C4-C6.
+- E. `stationBarred`: a level not read at 60-64 is barred. 8g.
+- F. Class days on lighter-today, readiness, easierWeek, dropExtras, shortenDayTo (10 minutes at least); the
+  "no set left" refusal still eases the format. 8h, 8i.
+- G. `plan-adaptations.ts withFormatBack` on an ease-off ending. 8j.
+- H. `daysDroppedForRecovery(profile, exclusions)`, generation passes them. 8k.
+- I. `format.was === undefined`: easy cardio at its minutes (`W.formatReverted`), never deleted. 8l.
+- J. The grid varies sport and cardio days (5r). It found a class day alone, in a deload, with two hard sport days left
+  at RPE 6: the easing now runs after every step, class day included.
+- Profile's held line reads the draft (`verify:workout-types` E1); closing the dialog with a tap unsaved saves it and
+  offers the rebuild (E2: it already did, now held). "yet" gone from `jumpsHeld.level` and the why-sheet (8m).
+- Mutations: logic 19 tried, 18 caught, 1 equivalent (simplified away); screens 6 tried, 6 caught; the re-anchored
+  `test:day-length` pin 1 of 1.
+- Bundle ceilings at today's measured size + 1 (596 / 752 / 1989 / 4322).
