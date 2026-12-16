@@ -9,7 +9,7 @@ import {
   type BalanceSettlement,
 } from './exercise-plan'
 import { rebuildWarmup } from './warmup'
-import { getConstrainedPool } from './exercise-plan'
+import { typesPoolFor } from './exercise-plan'
 import { settleFormatsAndJumps } from './workout-types'
 
 // ---------------------------------------------------------------------------
@@ -183,8 +183,9 @@ export function clearOrphanedSupersetLabels(exercises: Exercise[]): Exercise[] {
 export function settleWeekTypes(week: MesocycleWeek, profile: UserProfile, exclusions: string[] = [], mayChange: (dayName: string) => boolean = () => true): MesocycleWeek {
   const holds = week.days.some(d => d.exercises.some(e => e.jump_block) || !!d.recommendedCardio?.format || !!d.plannedActivity?.format)
   if (!holds) return week
-  const pool = new Set(getConstrainedPool(profile, exclusions, { skipStyle: true }).map(e => e.name))
-  const days = settleFormatsAndJumps(week.days, profile, { blockIndex: Math.max(0, (week.block_number ?? 1) - 1), isCalibrationWeek: week.isCalibrationWeek === true, isDeload: week.is_deload === true, pool }, mayChange)
+  // His bans from the one source every road shares, joined with the road's own (P3d item B): typesPoolFor.
+  const pool = typesPoolFor(profile, exclusions)
+  const days = settleFormatsAndJumps(week.days, profile, { blockIndex: Math.max(0, (week.block_number ?? 1) - 1), isCalibrationWeek: week.isCalibrationWeek === true, isDeload: week.is_deload === true, pool, exclusions }, mayChange)
   return days === week.days ? week : { ...week, days }
 }
 

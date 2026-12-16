@@ -18,7 +18,7 @@ import type { PlannedActivity, RecommendedCardio, SessionDuration, TrainingForma
 import { WORKOUT_TYPE_WORDS as W } from './coach-voice'
 import { hasHealthCondition, isPregnant } from './health-conditions'
 import { knownLevelOf } from './training-level'
-import { getExerciseEntry, isBallisticMovement, isContraindicatedFor, INJURED_JOINTS, type ExerciseEntry } from './exercise-db'
+import { getExerciseEntry, isBallisticMovement, isContraindicatedFor, INJURED_JOINTS, movementFamilyOverrides, type ExerciseEntry } from './exercise-db'
 import { estimateDaySeconds, getSessionMaximumSeconds } from './session-duration'
 import { isHeavyLegDay, withinHardDayBudget, dayIndex, hardSportDays, easedConditioning, easedPlanned } from './hard-days'
 import { formatHow, formatActivity, formatRounds } from './training-format'
@@ -27,6 +27,7 @@ import { olderAdultExclusion, needsBeginnerSafeguards, beginnerSafeguardExclusio
 import { injuriesKnown } from './injuries-known'
 import { partitionInjuries } from './onboarding-slots'
 import { effectiveRecoveryCapacity } from './concurrent-activity'
+import { withStandingExclusions } from './standing-exclusions'
 
 export { WORKOUT_TYPES, enjoyedTrainingOf, isWorkoutType, classDayFrom, CLASS_DAY_LIFT_FLOOR, type WorkoutType } from './enjoyed-training'
 import { enjoyedTrainingOf } from './enjoyed-training'
@@ -105,7 +106,9 @@ export function stationBarred(name: string, p: Prof): StationBarred | null {
   // Timed conditioning repeats a landing for 30-40 seconds, fast and tired (skipping, jumping jacks, high knees): a coach
   // keeps an older adult's conditioning on the rower, the bike or the ropes (CSCS, P3c). Swings stay, as on the lifts.
   const age = typeof p.age === 'number' && Number.isFinite(p.age) ? p.age : null
-  const olderForImpact = age != null && (age >= 65 || (age >= 60 && knownLevelOf(p) === 'beginner'))
+  // A level NOT READ at 60-64 is barred too (fails safe, as the jump gates read it: not known is not "past beginner").
+  const lvl = knownLevelOf(p)
+  const olderForImpact = age != null && (age >= 65 || (age >= 60 && (lvl == null || lvl === 'beginner')))
   if (olderAdultExclusion(p, e) || (needsBeginnerSafeguards(p) && beginnerSafeguardExclusion(p, e)) || (olderForImpact && (PREGNANCY_IMPACT.has(e.name) || (!!e.parent && PREGNANCY_IMPACT.has(e.parent))))) return 'age'
   if (!injuriesKnown(p)) return impact(e) ? 'not_known' : null
   const { codes, unrecognised } = partitionInjuries([...(p.injuries ?? [])])
@@ -113,6 +116,25 @@ export function stationBarred(name: string, p: Prof): StationBarred | null {
   const joints = new Set(codes.flatMap(c => INJURED_JOINTS[c] ?? []))
   if (joints.size > 0 && isContraindicatedFor(e, joints)) return 'joint'
   return null
+}
+
+/**
+ * A NEVER-AGAIN BAN REACHES THE MOVE'S NEAR-COPIES AND ITS OWN MOVEMENT FAMILY (P3d, item C): banning Kettlebell Swings
+ * never brings back Kettlebell Swing (Heavy) as a station. The key is the catalogue's named family (exercise-db
+ * MOVEMENT_FAMILIES, "the same movement wearing different hats"), else the parent a version belongs to, else the name;
+ * never the broad substitution group, so banning Push-Ups does not take every press out of a circuit.
+ */
+function banKey(name: string): string {
+  const e = getExerciseEntry(name)
+  const base = e?.parent ?? name
+  return movementFamilyOverrides()[base] ?? movementFamilyOverrides()[name] ?? base
+}
+
+/** Is this move one of his never-again bans, a near-copy of one, or the same movement under another name? */
+export function barredByBan(name: string, exclusions: readonly string[]): boolean {
+  if (exclusions.length === 0) return false
+  const key = banKey(name)
+  return exclusions.some(x => x === name || banKey(x) === key)
 }
 
 /** The pool the formats and jumps may draw from: his pool, every station gate applied. */
@@ -274,6 +296,7 @@ export function withWorkoutTypes(days: WorkoutDay[], profile: Prof & Pick<UserPr
   if (picks.includes('jumps') && !jumpsHeldBack(profile, ctx)) out = withJumpBlocks(out, profile, ctx)
 
   // 3. HIIT AND CIRCUITS (and classes as a class-style circuit when no day was taken): the week's conditioning.
+  const sportHeavy = hardSportDays(ctx.activities ?? profile.concurrent_activities).size >= 2
   const formatTypes = (['hiit', 'circuits', 'classes'] as const).filter(t => picks.includes(t) && (t !== 'classes' || !classDay))
   if (formatTypes.length > 0) {
     // ROTATED BY THE WEEK OF THE BLOCK: with fewer conditioning blocks than formats picked, each pick still comes round in
@@ -311,14 +334,6 @@ export function withWorkoutTypes(days: WorkoutDay[], profile: Prof & Pick<UserPr
     // eased, one more goes on a heavy-leg day (hard work together: it adds no hard day), as a session of its own.
     // NOT WITH TWO OR MORE HARD SPORT DAYS (the lead's review item 5; the rulebook's Decision 8, hard-days.ts): his sport is
     // the week's hard conditioning, so every format he enjoys comes at an easy pace, never a hard HIIT on top.
-    const sportHeavy = hardSportDays(ctx.activities ?? profile.concurrent_activities).size >= 2
-    if (sportHeavy) {
-      out = out.map(d => {
-        if (d.recommendedCardio?.format && !d.recommendedCardio.format.eased) return { ...d, recommendedCardio: easedConditioning(d.recommendedCardio) }
-        if (d.plannedActivity?.format && !d.plannedActivity.format.eased) return { ...d, plannedActivity: easedPlanned(d.plannedActivity) }
-        return d
-      })
-    }
     if (formatTypes.includes('hiit') && !ctx.isDeload && !sportHeavy) {
       const trial = withinHardDayBudget(out, ctx.activities ?? profile.concurrent_activities, ctx.isDeload)
       const hardHiit = trial.some(d => d.recommendedCardio?.format?.type === 'hiit' && !d.recommendedCardio.format.eased)
@@ -330,6 +345,16 @@ export function withWorkoutTypes(days: WorkoutDay[], profile: Prof & Pick<UserPr
     }
   }
 
+  // TWO OR MORE HARD SPORT DAYS (the lead's review item 5; the rulebook's Decision 8, hard-days.ts): his sport is the week's
+  // hard conditioning, so every format he enjoys comes at an easy pace, the class day included (P3d: a class day alone,
+  // in a deload, had escaped this when it sat inside the HIIT-and-circuits step).
+  if (sportHeavy) {
+    out = out.map(d => {
+      if (d.recommendedCardio?.format && !d.recommendedCardio.format.eased) return { ...d, recommendedCardio: easedConditioning(d.recommendedCardio) }
+      if (d.plannedActivity?.format && !d.plannedActivity.format.eased) return { ...d, plannedActivity: easedPlanned(d.plannedActivity) }
+      return d
+    })
+  }
   return out
 }
 
@@ -434,6 +459,8 @@ export interface SettleTypesCtx {
   isDeload?: boolean
   /** His pool as the road reads it (kit, bans, injuries); absent on today's card, where only the person's own gates run. */
   pool?: ReadonlySet<string> | null
+  /** A road's own never-again list; the standing one (standing-exclusions.ts) is always joined in, pool or not (P3d B). */
+  exclusions?: readonly string[]
 }
 
 /** The ladder a station came from, if any. */
@@ -476,7 +503,10 @@ function settledFormat(f: TrainingFormat, ok: (name: string) => boolean): Traini
  */
 export function settleFormatsAndJumps(days: WorkoutDay[], profile: Prof, ctx: SettleTypesCtx, mayChange: (dayName: string) => boolean = () => true): WorkoutDay[] {
   const pool = ctx.pool ?? null
-  const ok = (n: string) => (!pool || pool.has(n)) && !stationBarred(n, profile)
+  // HIS NEVER-AGAIN BANS ON EVERY ROAD, pool or not (P3d items B and C): read here from the one source every road shares,
+  // near-copies and the same movement included, so no replacement rung and no stored station can be a banned move.
+  const bans = withStandingExclusions(ctx.exclusions ?? [])
+  const ok = (n: string) => (!pool || pool.has(n)) && !stationBarred(n, profile) && !barredByBan(n, bans)
   const jumpsHeld = jumpsHeldBack(profile, { blockIndex: ctx.blockIndex, isCalibrationWeek: ctx.isCalibrationWeek }) != null
   let changed = false
   const out = days.map(d => {
@@ -491,6 +521,9 @@ export function settleFormatsAndJumps(days: WorkoutDay[], profile: Prof, ctx: Se
       if (f !== rc.format) {
         if (f) next = { ...next, recommendedCardio: { ...rc, activity: formatActivity(f), duration: f.minutes, format: f } }
         else if (rc.format.was) next = { ...next, recommendedCardio: { ...rc, ...rc.format.was, format: undefined } }
+        // NO RECORD (a plan stored before `was` existed, P3d item I) is not "a session of its own": the block stays, as
+        // easy cardio at its own minutes, never deleted. Only a recorded null (nothing before it) is taken away.
+        else if (rc.format.was === undefined) next = { ...next, recommendedCardio: { ...rc, activity: 'Steady cardio', targetRpe: 4, reason: W.formatReverted(rc.duration), format: undefined } }
         else { next = { ...next }; delete next.recommendedCardio }
       }
     }
@@ -518,4 +551,9 @@ export function withTypesStoodDown(day: WorkoutDay | undefined, profile: Prof | 
   // No profile in hand is NOT KNOWN: a jump block stands down (formats keep their stations; nothing to judge them by).
   if (!profile) return { ...day, exercises: day.exercises.filter(e => !e.jump_block) }
   return settleFormatsAndJumps([day], profile, { ...ctx, pool: null })[0]
+}
+
+/** The stand-down's facts for a day in this plan week (its block, testing week, deload). */
+export function typesCtxOf(week: { block_number?: number | null; isCalibrationWeek?: boolean; is_deload?: boolean } | null | undefined): SettleTypesCtx {
+  return { blockIndex: Math.max(0, (week?.block_number ?? 1) - 1), isCalibrationWeek: week?.isCalibrationWeek === true, isDeload: week?.is_deload === true }
 }

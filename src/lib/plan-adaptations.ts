@@ -413,8 +413,20 @@ export function revertAdaptationChanges(
     let working = week
     const settle: string[] = []
     for (const change of mine) {
-      const day = working.days.find(d => d.day === change.dayName)
+      let day = working.days.find(d => d.day === change.dayName)
       if (!day) { keptEdits++; continue }
+      // HIS FORMAT COMES BACK TOO (P3d, the lead's re-review item G): a circuit, EMOM or class whose stations the ease-off
+      // replaced or reverted goes back to the stations it had, the settle below holding every station to his hard stops
+      // as they are now (a station still ruled out is replaced from its ladder again). On a class day (no exercises, no
+      // slots) this is the only thing the ending has to put back.
+      const formatBack = withFormatBack(day, change.was)
+      if (formatBack) {
+        day = formatBack
+        working = { ...working, days: working.days.map(d => (d.day === change.dayName ? formatBack : d)) }
+        if (!settle.includes(change.dayName)) settle.push(change.dayName)
+        changedWeeks.add(week.week_number)
+        if (day.exercises.length === 0) { restoredDays++; continue }
+      }
       const names = day.exercises.map(e => e.name)
       // A day nobody edited goes back whole, EXCEPT one whose old version holds something banned since: a knee
       // ease-off swaps the reverse lunge out, she bans the lunge, and putting the old day back whole brought it
@@ -495,6 +507,24 @@ export function revertAdaptationChanges(
     return keepDays(working, settled, name => settle.includes(name))
   })
   return { mesocycle: next, changedWeeks: [...changedWeeks].sort((a, b) => a - b), restoredDays, keptEdits, restored, exact }
+}
+
+/**
+ * The day with the format it had before the adaptation (recommendedCardio and plannedActivity), where an ease-off changed
+ * it: replaced stations, or reverted to plain cardio. Null when nothing differs, when the day before held no format, or
+ * when the day now holds a different kind of format (his own later change is kept).
+ */
+function withFormatBack(day: WorkoutDay, was: WorkoutDay): WorkoutDay | null {
+  let out: WorkoutDay | null = null
+  for (const key of ['recommendedCardio', 'plannedActivity'] as const) {
+    const before = was[key]
+    const now = (out ?? day)[key]
+    if (!before?.format) continue
+    if (now?.format && (now.format.type !== before.format.type || now.format.kind !== before.format.kind)) continue
+    if (JSON.stringify(now) === JSON.stringify(before)) continue
+    out = { ...(out ?? day), [key]: before }
+  }
+  return out
 }
 
 /** The "would this adaptation have removed that exercise" test, for an old stored row. */

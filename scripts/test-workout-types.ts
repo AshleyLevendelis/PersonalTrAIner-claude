@@ -24,7 +24,7 @@ import { lighterTypesDay, LIGHTER_FORMAT_RPE } from '../src/lib/training-format'
 import { settleWeek, settleWeekTypes } from '../src/lib/settle-week'
 import { banExerciseFromMesocycle } from '../src/lib/mesocycle-edit'
 import { planLighterToday } from '../src/lib/lighter-today'
-import { readinessLighterDay } from '../src/lib/readiness'
+import { readinessLighterDay, planReadinessLighter } from '../src/lib/readiness'
 import { easierWeek, dropExtras } from '../src/lib/smart-blocks-apply'
 import { shortenDayTo, classSessionPossible } from '../src/lib/exercise-plan'
 import { offerStillHolds } from '../src/lib/offer-still-holds'
@@ -33,6 +33,12 @@ import { lifterContextOf } from '../src/lib/lifter-context'
 import { WORKOUT_TYPE_WORDS } from '../src/lib/coach-voice'
 import { substituteForInjury, untrainedPlanContext } from '../src/lib/plan-adaptations'
 import { holdLatePregnancyWeeks } from '../src/lib/late-pregnancy-hold'
+import { undoKeepingPregnancyRules } from '../src/lib/keep-his-lifts'
+import { setStandingExclusions } from '../src/lib/standing-exclusions'
+import { typesPoolFor, daysDroppedForRecovery } from '../src/lib/exercise-plan'
+import { barredByBan, typesCtxOf } from '../src/lib/workout-types'
+import { revertAdaptationChanges } from '../src/lib/plan-adaptations'
+import { registerNearCopies } from '../src/lib/exercise-db'
 
 let ran = 0, failures = 0
 const check = (name: string, ok: boolean, detail?: unknown) => {
@@ -162,6 +168,8 @@ console.log('\n[5] Generated plans')
   const KIT = ['full_gym', 'home_gym', 'bodyweight'] as const
   const PICKS = [['circuits'], ['hiit'], ['classes'], ['jumps'], ['circuits', 'hiit', 'classes', 'jumps']]
   const DAYS = [3, 4, 5, 6]
+  const SPORT = [[], [{ name: 'Rugby', days: ['Sunday'], intensity: 0.85, movement_demands: [] }], [{ name: 'Rugby', days: ['Wednesday', 'Sunday'], intensity: 0.85, movement_demands: [] }]]
+  let heavyFormats = 0, heavyHard = 0, cardioDayPlans = 0
   const LEN = ['45-60', '30-45', '20-30', '60-90']
   let i = 0
   const bad: Record<string, string[]> = {}
@@ -170,7 +178,10 @@ console.log('\n[5] Generated plans')
   let jumpBlocks = 0, formats = 0, classDays = 0, easedFormats = 0, hardFormats = 0
   for (const goal of ['fat_loss', 'hypertrophy', 'conditioning', 'functional']) for (const picks of PICKS) for (const n of DAYS) {
     const k = i++
-    const p = person({ fitness_goal: goal as never, enjoyed_training: picks, training_experience: LEVELS[k % 4], equipment_access: KIT[Math.floor(k / 4) % 3] as never, session_duration_preference: LEN[Math.floor(k / 3) % 4] as never, training_days: W.map(day => ({ day, available: W.slice(0, n).includes(day) })) })
+    // P3d item J: sport (none, one hard day, two) and cardio days vary too, so the two-hard-sport-days branch is reached.
+    const p = person({ fitness_goal: goal as never, enjoyed_training: picks, training_experience: LEVELS[k % 4], equipment_access: KIT[Math.floor(k / 4) % 3] as never, session_duration_preference: LEN[Math.floor(k / 3) % 4] as never, training_days: W.map(day => ({ day, available: W.slice(0, n).includes(day) })),
+      concurrent_activities: SPORT[Math.floor(k / 2) % 3] as never, cardio_days_per_week: (Math.floor(k / 5) % 3) as never })
+    const sportHeavy = (p.concurrent_activities as unknown as { days: string[] }[]).reduce((t, a) => t + a.days.length, 0) >= 2
     seen.add(`${p.training_experience}|${p.equipment_access}|${p.session_duration_preference}`)
     const meso = quiet(() => { setRandomSource(seededRngFromKey(`wt|${k}`)); try { return generateMesocycle(p) } finally { resetRandomSource() } })
     const plain = quiet(() => { setRandomSource(seededRngFromKey(`wt|${k}`)); try { return generateMesocycle({ ...p, enjoyed_training: [] }) } finally { resetRandomSource() } })
@@ -178,9 +189,11 @@ console.log('\n[5] Generated plans')
     const cap = getSessionMaximumSeconds(p.session_duration_preference as never)
     const tag = `${goal}|${picks.join('+')}|${n}d|${p.training_experience}|${p.equipment_access}|${p.session_duration_preference}`
     const blockTypes = new Map<number, Set<string>>()
+    if ((p.cardio_days_per_week ?? 0) > 0) cardioDayPlans++
     for (const wk of meso) {
       const fmts = wk.days.flatMap(d => [d.recommendedCardio?.format, d.plannedActivity?.format]).filter(Boolean) as TrainingFormat[]
       formats += fmts.length
+      if (sportHeavy) { heavyFormats += fmts.length; heavyHard += fmts.filter(x => !x.eased).length; for (const x of fmts.filter(x => !x.eased)) note("hard format with two hard sport days", `${tag} w${wk.week_number} ${x.kind} deload=${!!wk.is_deload} cal=${!!wk.isCalibrationWeek}`) }
       for (const x of fmts) {
         if (x.eased) easedFormats++; else hardFormats++
         if (!x.stations.every(s => pool.has(s))) note('station outside his pool', `${tag} w${wk.week_number}: ${x.stations}`)
@@ -228,6 +241,8 @@ console.log('\n[5] Generated plans')
   check('5g. classes, when picked, are in every block (a day of its own or a class-style circuit)', !bad['classes picked, none in the block'], bad['classes picked, none in the block'])
   check('5h. the deload keeps formats at RPE 6 or less; no Tabata below intermediate', !bad['deload format above RPE 6'] && !bad['tabata for a beginner or novice'], bad)
   check('5i. a class day leaves at least three lifting days', !bad['a class day with fewer than three lifting days'], bad['a class day with fewer than three lifting days'])
+  check('5r. two hard sport days a week: every format he enjoys comes at an easy pace, on generated plans (the grid reaches it, and cardio days vary)',
+    heavyFormats > 10 && heavyHard === 0 && cardioDayPlans > 20, { heavyFormats, heavyHard, cardioDayPlans, where: bad['hard format with two hard sport days'] })
   check('5j. the grid reaches what it holds: jump blocks, class days, hard and eased formats, every level, kit and length', jumpBlocks > 20 && classDays > 10 && hardFormats > 50 && easedFormats > 10 && seen.size >= 12, { jumpBlocks, classDays, hardFormats, easedFormats, seen: seen.size })
 }
 {
@@ -380,7 +395,9 @@ await (async () => {
   const weeks: MesocycleWeek[] = [1, 2].map(n => ({ week_number: n, block_number: 1, days: [legDay('Monday', { recommendedCardio: { activity: 'Circuit', duration: f.minutes, targetRpe: 7, timing: 'post_session', reason: '', format: f } } as never)] })) as never
   const out = await quiet(() => banExerciseFromMesocycle({ mesocycle: weeks, profile: p, bannedName: 'Kettlebell Swings', exclusions: ['Kettlebell Swings'], isProtected: (w: number) => w === 1, planCreatedAt: null }))
   const st = (w: number) => out.find(x => x.week_number === w)!.days[0].recommendedCardio?.format?.stations ?? []
-  check('7k. a never-again ban reaches his stations in every untrained week (a trained week is left as it was)', !st(2).includes('Kettlebell Swings') && st(2).length === 4 && st(1).includes('Kettlebell Swings'), [st(1), st(2)])
+  // P3d item C: the swing's own heavier version is the same movement, so it is NOT a replacement (the hinge ladder holds
+  // nothing else): the station goes and the circuit keeps its other three.
+  check('7k. a never-again ban reaches his stations in every untrained week, its heavier version too (a trained week is left as it was)', !st(2).some(n => /Kettlebell Swing/.test(n)) && st(2).length === 3 && st(1).includes('Kettlebell Swings'), [st(1), st(2)])
 })()
 {
   // 3. Today's card.
@@ -475,6 +492,120 @@ await (async () => {
   const src = readFileSync('src/lib/plan-invalidation.ts', 'utf8')
   check('7x. every rebuild settles his formats and jump blocks over the rebuilt weeks (source only: the rebuild road needs the whole app context)', /settlePlanTypes\(rebuilt, constraintProfile\(profile, context\.constraints\), exclusions, context\.isProtected/.test(src))
 })()
+
+console.log('\n[8] The re-review (P3d): Undo, bans on every road, every screen, the age gate, class days on every lighter road')
+{
+  // A. The Undo after the due-date rebuild puts back no station or jump block her pregnancy bars.
+  const preg = person({ gender: 'female' as never, health_conditions: ['pregnancy'] })
+  const f = circuit(['Goblet Squats', 'Kettlebell Swings', 'Seated Cable Row', 'Plank'])
+  const day: WorkoutDay = { day: 'Monday', focus: 'Legs', exercises: [{ name: 'Goblet Squats', sets: 3, reps: '8-10', rest: '90s', tier: 'tier_1_primary' }], recommendedCardio: { activity: 'Circuit', duration: f.minutes, targetRpe: 7, timing: 'post_session', reason: '', format: f } } as never
+  const previous: MesocycleWeek[] = [1, 2].map(n => ({ week_number: n, block_number: 1, days: [day] })) as never
+  const undone = quiet(() => undoKeepingPregnancyRules(previous, previous, preg, undefined, 2, (w, d) => w === 2 && d === 'Tuesday'))
+  const st = (w: number) => undone.weeks.find(x => x.week_number === w)!.days[0].recommendedCardio?.format?.stations ?? []
+  check('8a. Undo after the due-date rebuild: a restored circuit holds no station her pregnancy bars (swings, plank), from the week asked; a week before it is as it was',
+    !st(2).some(n => n === 'Kettlebell Swings' || n === 'Plank') && st(2).length >= 2 && st(1).includes('Kettlebell Swings'), [st(1), st(2)])
+}
+{
+  // B. His never-again bans on every road, read from one source, with no pool and no list passed.
+  const f = circuit(['Goblet Squats', 'Push-Ups', 'Seated Cable Row', 'Plank'])
+  const day: WorkoutDay = { day: 'Monday', focus: 'Legs', exercises: [{ name: 'Goblet Squats', sets: 3, reps: '8-10', rest: '90s', tier: 'tier_1_primary' }], recommendedCardio: { activity: 'Circuit', duration: f.minutes, targetRpe: 7, timing: 'post_session', reason: '', format: f } } as never
+  const before = settleFormatsAndJumps([day], person(), { blockIndex: 1 })
+  setStandingExclusions(['Seated Cable Row'])
+  const settleNoList = settleFormatsAndJumps([day], person(), { blockIndex: 1 })[0].recommendedCardio?.format?.stations ?? []
+  const tail = quiet(() => settleWeek({ week_number: 3, block_number: 1, days: [day] } as never, 'Monday', person())).week.days[0].recommendedCardio?.format?.stations ?? []
+  const pool = quiet(() => typesPoolFor(person()))
+  setStandingExclusions([])
+  check('8b. a road that passes no list (the shared tail, today\'s card) still keeps a never-again ban out of his stations; with nothing banned the day is as it was',
+    before[0] === day && !settleNoList.includes('Seated Cable Row') && settleNoList.length === 4 && !tail.includes('Seated Cable Row'), { settleNoList, tail })
+  check('8c. the pool his formats draw from (generation, the class day, the low-recovery days) joins the standing bans', !pool.has('Seated Cable Row') && quiet(() => typesPoolFor(person())).has('Seated Cable Row'))
+}
+{
+  // C. A ban reaches the same movement and its near-copies, never the broad group.
+  registerNearCopies([['Kettlebell Swing (Russian Style)', 'Kettlebell Swings']])
+  check('8d. banning Kettlebell Swings bars its heavy version and a near-copy of it; banning Push-Ups leaves Incline Push-Ups and banning nothing bars nothing',
+    barredByBan('Kettlebell Swing (Heavy)', ['Kettlebell Swings']) && barredByBan('Kettlebell Swing (Russian Style)', ['Kettlebell Swings']) && barredByBan('Kettlebell Swings', ['Kettlebell Swings'])
+    && !barredByBan('Incline Push-Ups', ['Push-Ups']) && !barredByBan('Goblet Squats', ['Kettlebell Swings']) && !barredByBan('Kettlebell Swing (Heavy)', []))
+  registerNearCopies([])
+}
+{
+  // D. Every screen that draws a day stands down what today's card stands down (the drivers prove the pixels).
+  const src = ['src/components/exercise/ReadOnlyDayList.tsx', 'src/components/exercise/ProgramBrowse.tsx', 'src/components/exercise/PeekPanel.tsx', 'src/components/exercise/TodayPanel.tsx'].map(f => [f, readFileSync(f, 'utf8')] as const)
+  const at = (f: string) => src.find(x => x[0].endsWith(f))![1]
+  check('8e. the read-only day list, the peek, the week list and Program draw through the stand-down, and the list maps each row back to the stored day (source only)',
+    /withTypesStoodDown\(storedDay/.test(at('ReadOnlyDayList.tsx')) && /storedDay\.exercises\.indexOf\(typed\.exercises\[i\]\)/.test(at('ReadOnlyDayList.tsx'))
+    && /typesFacts=\{typesFacts\}/.test(at('ProgramBrowse.tsx')) && /const drawn = withTypesStoodDown\(workout/.test(at('ProgramBrowse.tsx'))
+    && /typesFacts=\{peekTypesFacts\}/.test(at('TodayPanel.tsx')) && /planned=\{peekDrawn\.plannedActivity\}/.test(at('TodayPanel.tsx')) && /typesFacts=\{typesFactsFor\(cell\.planWeek\)\}/.test(at('TodayPanel.tsx')))
+  const ctxW = typesCtxOf({ block_number: 3, isCalibrationWeek: false, is_deload: true })
+  check('8f. ...in the day\'s own plan week (block, deload)', ctxW.blockIndex === 2 && ctxW.isDeload === true && typesCtxOf(undefined).blockIndex === 0)
+}
+{
+  // E. An unread level at 60-64 is barred from impact stations, as the jump gates read it.
+  const unread = (age: number) => ({ ...person({ age }), [LEVEL_NOT_READ]: true }) as UserProfile
+  check('8g. 62 with a level not read: jump rope and jumping jacks are out (age); 62 and intermediate keeps them; 58 not read keeps them',
+    ['Jump Rope', 'Jumping Jacks'].every(n => stationBarred(n, unread(62)) === 'age' && stationBarred(n, person({ age: 62 })) === null && stationBarred(n, unread(58)) !== 'age'),
+    ['Jump Rope', 'Jumping Jacks'].map(n => [stationBarred(n, unread(62)), stationBarred(n, person({ age: 62 })), stationBarred(n, unread(58))]))
+}
+{
+  // F. A class day eases and shortens on every road; a day at its set floor still eases its format.
+  const cls = classFormat(P, fullPool, ctx())!
+  const classDay: WorkoutDay = { day: 'Wednesday', focus: 'Class-style session', exercises: [], is_scheduled: true, plannedActivity: { activity: 'Class-style session', duration: cls.minutes, targetRpe: 7, rounds: 1, reason: 'x', format: { ...cls, was: null } } } as never
+  const week: MesocycleWeek = { week_number: 3, block_number: 1, days: [legDay('Monday'), classDay] } as never
+  const lt = quiet(() => planLighterToday({ mesocycle: [week], profile: person(), weekNumber: 3, dayName: 'Wednesday', sayDay: 'today' }))
+  const ltDay = lt.ok ? lt.mesocycle[0].days.find(d => d.day === 'Wednesday') : null
+  const rp = quiet(() => planReadinessLighter({ mesocycle: [week], profile: person(), weekNumber: 3, dayName: 'Wednesday' }))
+  const rpDay = rp.ok ? rp.mesocycle[0].days.find(d => d.day === 'Wednesday') : null
+  const ew = easierWeek([week], 3, () => true)
+  // A week whose only open day is the class day: keep-the-main-lifts has nothing to drop, and still eases it.
+  const de = dropExtras([{ ...week, days: [classDay] }], 3, () => true, () => false, () => false)
+  const sh = quiet(() => shortenDayTo(week, 'Wednesday', person(), 20))
+  const shDay = sh.week.days.find(d => d.day === 'Wednesday')
+  const lighter = (d: WorkoutDay | null | undefined) => !!d && d.plannedActivity?.format?.lightened === true && (d.plannedActivity.targetRpe ?? 9) <= LIGHTER_FORMAT_RPE && d.plannedActivity.duration < cls.minutes
+  check('8h. a class day is made lighter by "make it easier", the readiness check-in, an easier week and keep-the-main-lifts, and shortened to the minutes asked for',
+    lighter(ltDay) && lighter(rpDay) && !!ew && ew.days.includes('Wednesday') && lighter(ew.weeks[0].days.find(d => d.day === 'Wednesday')) && !!de && de.days.includes('Wednesday') && lighter(de.weeks[0].days.find(d => d.day === 'Wednesday'))
+    && sh.changed && (shDay?.plannedActivity?.duration ?? 99) <= 20 && shDay?.plannedActivity?.format?.lightened === true,
+    { lt: lt.ok ? 'ok' : lt.refusal, rp: rp.ok ? 'ok' : rp.refusal, ew: ew?.days, de: de?.days, sh: [sh.changed, shDay?.plannedActivity?.duration, sh.refusal] })
+  // Every lift at one set: nothing left to take, but the jump block and the EMOM still ease.
+  const emom: TrainingFormat = { type: 'hiit', kind: 'emom', stations: ['Goblet Squats', 'Push-Ups'], rounds: 14, workSeconds: 60, restSeconds: 0, minutes: 14, reps: 10 } as never
+  const floor = legDay('Monday', { exercises: legDay('x').exercises.map(e => ({ ...e, sets: 1 })), recommendedCardio: { activity: 'EMOM', duration: 14, targetRpe: 8, timing: 'post_session', reason: 'x', format: emom } } as never)
+  const fl = quiet(() => planLighterToday({ mesocycle: [{ week_number: 3, block_number: 1, days: [floor] } as never], profile: person(), weekNumber: 3, dayName: 'Monday', sayDay: 'today' }))
+  const flDay = fl.ok ? fl.mesocycle[0].days[0] : null
+  check('8i. "make it easier" on a day with no set left to take still eases his format and drops the jump block',
+    !!flDay && !flDay.exercises.some(e => e.jump_block) && flDay.recommendedCardio?.format?.lightened === true, fl.ok ? flDay?.recommendedCardio : fl.refusal)
+}
+await (async () => {
+  // G. An ease-off ending puts a class day's station back.
+  const cls = circuit(['Goblet Squats', 'Push-Ups', 'Seated Cable Row', 'Walking Lunges'])
+  const classDay: WorkoutDay = { day: 'Wednesday', focus: 'Class-style session', exercises: [], plannedActivity: { activity: 'Class-style session', duration: 30, targetRpe: 7, rounds: 1, reason: '', format: { ...cls, type: 'classes', kind: 'class', blocks: 1, rounds: 12 } } } as never
+  const weeks: MesocycleWeek[] = [{ week_number: 1, block_number: 2, days: [legDay('Monday'), classDay] }] as never
+  const cal = { planCreatedAt: new Date(2026, 11, 14).toISOString(), today: '2026-12-16', moves: [] }
+  const sub = await quiet(() => substituteForInjury({ mesocycle: weeks, profile: person(), injuryCode: 'knees', targetDays: [{ weekNumber: 1, dayName: 'Wednesday' }], exclusions: [], context: untrainedPlanContext(cal as never) }))
+  const eased = sub.mesocycle[0].days.find(d => d.day === 'Wednesday')!.plannedActivity?.format?.stations ?? []
+  const back = quiet(() => revertAdaptationChanges(sub.mesocycle, { version: 2, days: [], changes: sub.changes } as never, [1], () => false, person(), () => false))
+  const after = back.mesocycle[0].days.find(d => d.day === 'Wednesday')!.plannedActivity?.format?.stations ?? []
+  check('8j. a knee ease-off takes the lunge off a class day, and ending it puts the lunge back',
+    !eased.includes('Walking Lunges') && after.includes('Walking Lunges') && back.changedWeeks.includes(1), { eased, after })
+})()
+{
+  // H. The low-recovery days read the class day from the same pool generation does (his bans in).
+  const low = person({ enjoyed_training: ['classes'], recovery_capacity: 'low', training_days: W.map(day => ({ day, available: W.slice(0, 6).includes(day) })) })
+  // Bans that leave his pool no lower or push station: no class can be built, so no day goes to one.
+  const noClass = ['Air Squat', 'Reverse Lunge (Bodyweight)', 'Goblet Squats', 'Step-Ups (Bodyweight)', 'Dumbbell Reverse Lunge', 'Walking Lunges', 'Knee Push-Ups', 'Incline Push-Ups', 'Push-Ups', 'Decline Push-Ups']
+  const withBans = quiet(() => daysDroppedForRecovery(low, noClass)), without = quiet(() => daysDroppedForRecovery(low))
+  check('8k. low recovery: with bans that leave no class to build, the class day is not taken and one more day rests (the generator\'s own reading); without them one rests',
+    !quiet(() => classSessionPossible(low, noClass)) && quiet(() => classSessionPossible(low)) && withBans.length === 2 && without.length === 1, { withBans, without })
+}
+{
+  // I. A plan stored before `was` existed keeps its conditioning block.
+  const old = circuit(['Kettlebell Swings', 'Kettlebell Swing (Heavy)', 'Burpees', 'Goblet Squats'], undefined)
+  delete (old as { was?: unknown }).was
+  const day: WorkoutDay = { day: 'Monday', focus: 'Legs', exercises: [{ name: 'Goblet Squats', sets: 3, reps: '8', rest: '90s', tier: 'tier_1_primary' }], recommendedCardio: { activity: 'Circuit', duration: 9, targetRpe: 7, timing: 'post_session', reason: '', format: old } } as never
+  const [out] = settleFormatsAndJumps([day], PREG, { blockIndex: 1 })
+  check('8l. a format stored with no record of what it replaced, ruled out: the block stays as easy cardio at its minutes, never deleted', !!out.recommendedCardio && !out.recommendedCardio.format && out.recommendedCardio.duration === 9 && out.recommendedCardio.targetRpe <= 4, out.recommendedCardio)
+}
+{
+  // The words: no promise of an easier jump to come.
+  check('8m. the held-back line for a level promises nothing ("yet" is a promise)', !/\byet\b/i.test(WORKOUT_TYPE_WORDS.jumpsHeld.level) && /no easier jump to give you\.$/.test(WORKOUT_TYPE_WORDS.jumpsHeld.level), WORKOUT_TYPE_WORDS.jumpsHeld.level)
+}
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)

@@ -1608,8 +1608,9 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
                   {picksDraft && (
                     <Button type="button" className="h-11" data-testid="enjoyed-training-save" onClick={commitPicks}>{WORKOUT_TYPE_WORDS.savePicks}</Button>
                   )}
-                  {personJumpsHeld(profile) && (
-                    <p className="max-w-[16rem] text-right text-[0.8125rem] text-muted-foreground" data-testid="profile-jumps-held">{personJumpsHeld(profile)}</p>
+                  {/* THE PICKS ON SCREEN, saved or not (P3d): the line answers the taps he sees, never the last save. */}
+                  {personJumpsHeld(picksDraft ? { ...profile, enjoyed_training: picksDraft } : profile) && (
+                    <p className="max-w-[16rem] text-right text-[0.8125rem] text-muted-foreground" data-testid="profile-jumps-held">{personJumpsHeld(picksDraft ? { ...profile, enjoyed_training: picksDraft } : profile)}</p>
                   )}
                 </div>
               </Row>

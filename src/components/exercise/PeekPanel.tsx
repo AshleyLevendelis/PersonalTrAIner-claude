@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button'
 import { X } from 'lucide-react'
+import { withTypesStoodDown } from '@/lib/workout-types'
 import { ReadOnlyDayList, type ReadOnlyDayListProps } from './ReadOnlyDayList'
 import { whatYouDid } from '@/lib/session-derive'
 import { splitActivity } from '@/lib/cardio-lines'
@@ -75,9 +76,12 @@ export function PeekPanel({
   movedFromDayName,
   sessionLength,
   rampFacts,
+  typesFacts,
 }: {
   /** What is already known about the lifter, so a ramp that will stand down is drawn stood down (L3). */
   rampFacts?: ReadOnlyDayListProps['rampFacts']
+  /** His jump block and stations stood down as today's card stands them down (P3d item D). */
+  typesFacts?: ReadOnlyDayListProps['typesFacts']
   workout: WorkoutDay
   onExit: () => void
   onSwap: (exIndex: number, exerciseName: string) => void
@@ -106,6 +110,7 @@ export function PeekPanel({
    */
   sessionLength?: string
 }) {
+  const drawnCount = (typesFacts ? withTypesStoodDown(workout, typesFacts.profile, typesFacts.ctx) ?? workout : workout).exercises.length
   return (
     <div className="rounded-xl bg-card">
       {/* THE SAME HERO AS TODAY, and deliberately so.
@@ -138,7 +143,7 @@ export function PeekPanel({
           </span>
           <p className="mt-1.5 text-[1.875rem] font-bold leading-[1.05] tracking-[-.03em]">{workout.focus}</p>
           <p className="mt-1.5 text-[0.75rem] text-muted-foreground" data-testid="hero-meta">
-            {workout.exercises.length} exercise{workout.exercises.length === 1 ? '' : 's'}{sessionLength ? ` · ${sessionLength}` : ''}
+            {drawnCount} exercise{drawnCount === 1 ? '' : 's'}{sessionLength ? ` · ${sessionLength}` : ''}
           </p>
         </div>
         <Button variant="ghost" size="icon" className="size-7 shrink-0" onClick={onExit} aria-label="Close">
@@ -148,6 +153,7 @@ export function PeekPanel({
       <ReadOnlyDayList
         workout={workout}
         rampFacts={rampFacts}
+        typesFacts={typesFacts}
         onSwap={onSwap}
         onBan={onBan}
         onRemove={onRemove}

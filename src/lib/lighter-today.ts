@@ -3,6 +3,7 @@ import { adjustDayVolumeAdvised } from './volume-adjust'
 import { lighterTypesDay } from './training-format'
 import { settleWeek } from './settle-week'
 import { dayLengthParts } from './session-duration'
+import { WORKOUT_TYPE_WORDS as W } from './coach-voice'
 
 // ---------------------------------------------------------------------------
 // "MAKE IT EASIER TODAY" — SHOWN FIRST, THEN DONE, THEN UNDOABLE (2 Nov 2026,
@@ -52,17 +53,23 @@ export function planLighterToday(input: {
   const week = mesocycle.find(w => w.week_number === weekNumber)
   const day = week?.days.find(d => d.day === dayName)
   if (!week || !day) return { ok: false, refusal: "I can't see today's session just now." }
-  // AN EMPTY DAY IS NOT A DAY AT ITS FLOOR (M26).
-  if (day.exercises.length === 0) return { ok: false, refusal: "There's no session here to make lighter." }
+  // HIS FORMAT AND JUMP BLOCK, eased however the lifting goes (P3d, the lead's re-review item F): a class day holds no
+  // exercises and is still a session to make lighter; a day whose lifting is at its floor still eases its format.
+  const typesLighter = lighterTypesDay(day)
+  const typesMove = typesLighter !== day
+  // AN EMPTY DAY IS NOT A DAY AT ITS FLOOR (M26), unless it is a class-style session.
+  if (day.exercises.length === 0 && !typesMove) return { ok: false, refusal: "There's no session here to make lighter." }
   // ADVISE, THEN ALLOW (his ruling 28 Nov 2026, fix 7): a deload week, a day already made lighter and a day at the
   // plan's set floor each take the step, with the reason said first. Only "nothing left to take" stays a no-op.
   // A SECOND STEP builds on the first ONLY while the day is still as the first left it. A day changed since (a swap,
   // a ban, an addition) starts afresh from what it holds now, so Undo can never bring back what that change removed
   // (his 29 Oct rule: an Undo puts back only what is still as the card left it).
   const again = day.lightened_from && dayFingerprint(day) === day.lightened_from.left ? day.lightened_from : null
-  const advised = adjustDayVolumeAdvised(day, 'lighter', profile, { deload: !!week.is_deload, sayDay, scope: 'today' })
+  const advised = day.exercises.length > 0
+    ? adjustDayVolumeAdvised(day, 'lighter', profile, { deload: !!week.is_deload, sayDay, scope: 'today' })
+    : { result: { changed: false, day }, advice: [] as string[] }
   const result = advised.result
-  if (!result.changed) {
+  if (!result.changed && !typesMove) {
     // SAY WHAT IS LEFT, AND WHAT IS STILL POSSIBLE (M26): every exercise is down to one set.
     return { ok: false, refusal: `${sayDay}'s session has no set left to take: every exercise is down to one set, and warm-up moves stay as they are. You can still shorten it, swap an exercise for an easier one, or move it to another day from the day menu.` }
   }
@@ -72,7 +79,7 @@ export function planLighterToday(input: {
   ]
   const settled = settleWeek(
     // His jump block goes and his format comes shorter and easier (P3b, the lead's review item 4).
-    { ...week, days: week.days.map(d => (d.day === dayName ? { ...lighterTypesDay(result.day), lightened_today: true } : d)) },
+    { ...week, days: week.days.map(d => (d.day === dayName ? { ...lighterTypesDay(result.changed ? result.day : day), lightened_today: true } : d)) },
     dayName,
     profile,
     { weekBalance: false },
@@ -102,6 +109,11 @@ export function planLighterToday(input: {
   const before = dayLengthParts(day).workMinutes
   const now = dayLengthParts(after).workMinutes
   if (now < before) lines.push(`About ${before} → ${now} min.`)
+  // The format's own minutes, where it is the session (a class day) or rides after the lifting.
+  for (const key of ['plannedActivity', 'recommendedCardio'] as const) {
+    const was = day[key], is = after[key]
+    if (was?.format && is?.format?.lightened && !was.format.lightened) lines.push(`${is.activity}: ${was.duration} → ${is.duration} min. ${W.lighterFormat}`)
+  }
   lines.push('Weights and reps stay the same. Only today changes; the rest of your week is as it was.')
   return { ok: true, mesocycle: mesocycle.map(w => (w.week_number === weekNumber ? finalWeek : w)), lines, advice }
 }

@@ -196,6 +196,7 @@ import { InsightBanner } from '@/components/ui/insight-banner'
 import type { TrainerNudgeProps } from '@/components/TrainerNudge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { getActiveFacts, getActiveGoals, getActiveContextFacts, createFact, createContextFact, createGoal, type UserFactRow, type UserGoalRow, type UserContextFactRow } from '@/lib/memory-store'
+import { setStandingExclusions } from '@/lib/standing-exclusions'
 import { compileExerciseExclusions, compileFoodDislikes, compileTimingRules, compileSoftExercisePreferences, compileSoftFoodPreferences, compileTrainingDayOverrides, compileKnownLiftOverrides, compileKitStatements, kitFactsIn, resolveFoodTarget, resolveExerciseTarget } from '@/lib/fact-compiler'
 import { profileWithKit, kitStatementFact, describeKitStatement } from '@/lib/kit-list'
 import { makeKitController, clearKitStatements, type KitController } from '@/lib/kit-change'
@@ -939,6 +940,9 @@ function App() {
   // favorite_cuisines/dietary_preferences/injuries were never duplicated
   // and still read straight off the profile.
   const effectiveExclusions = compiledExerciseExclusions
+  // HIS NEVER-AGAIN BANS FOR EVERY EDIT ROAD'S SETTLE (P3d item B): recorded where they are read, so a road that never had
+  // them in hand still keeps a banned move out of his stations. Idempotent: the same list every render.
+  setStandingExclusions(compiledExerciseExclusions)
   const effectiveDislikedFoods = compiledFoodDislikes
   /**
    * THE KIT LIST'S ONE CONTROLLER (kit-change.ts). Profile's ticks and the
@@ -3407,7 +3411,7 @@ function App() {
     const { undoKeepingPregnancyRules } = await import('@/lib/keep-his-lifts')
     const { settleWeek } = await import('@/lib/settle-week')
     if (!stillShown(n.p.id)) return
-    const undone = undoKeepingPregnancyRules(n.previous, n.rebuilt, n.p, mesocycleCreatedAt ?? n.p.created_at, n.fromWeek)
+    const undone = undoKeepingPregnancyRules(n.previous, n.rebuilt, n.p, mesocycleCreatedAt ?? n.p.created_at, n.fromWeek, context.isProtected)
     // A DAY THAT MIXES THE TWO (a banned move kept from the rebuild among his old rows) goes through the tail every
     // edit runs, so its order, warm-up and balance hold.
     const weeks = undone.weeks.map(w => {

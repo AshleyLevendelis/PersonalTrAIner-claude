@@ -33,8 +33,9 @@ import { seededRngFromKey } from './seeded-random'
 import { isStartingOut, applyStartingOut, startingOutActivity } from './starting-out'
 import { applyPathwayWeek, PATHWAY_STRENGTH_NOTE, PATHWAY_STRENGTH_RUN_NOTE, BALANCE_WARMUP_ITEM } from './pathway'
 import { withCardioDays, cardioSplitFor } from './cardio-days'
-import { withWorkoutTypes, enjoyedTrainingOf, classFormat, gatedPool } from './workout-types'
-import { lighterTypesDay } from './training-format'
+import { withWorkoutTypes, enjoyedTrainingOf, classFormat, gatedPool, barredByBan } from './workout-types'
+import { withStandingExclusions } from './standing-exclusions'
+import { lighterTypesDay, formatRounds } from './training-format'
 import { liftingDaysFor, classDayOf, withRunDays, pathwayWithRuns, runningWeekNote, runningGoalOf, runOnDay, ladderWeekOf } from './running'
 import { getDurationBudgetSeconds, getSessionMinimumSeconds, getSessionMaximumSeconds, getSteadyStateSeconds, DEFAULT_CARRY_DISTANCE_M, estimateDaySeconds, estimateSlotsSeconds, parseRestSeconds, SESSION_OVERHEAD_SECONDS, yieldFillerTo, optionalFillerSeconds } from './session-duration'
 import { implausibleLifts } from './lift-plausibility'
@@ -6860,14 +6861,26 @@ const WEEK_ORDER = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Sat
  */
 export function classSessionPossible(profile: UserProfile, exclusions: string[] = []): boolean {
   if (!enjoyedTrainingOf(profile).includes('classes') || isStartingOut(profile)) return false
-  const pool = gatedPool(new Set(getConstrainedPool(profile, exclusions, { skipStyle: true }).map(e => e.name)), profile)
+  const pool = gatedPool(typesPoolFor(profile, exclusions), profile)
   return classFormat(profile, pool, { weekInBlock: 1, blockIndex: 0, isDeload: false }) != null
 }
 
-export function daysDroppedForRecovery(profile: UserProfile): string[] {
+/**
+ * THE ONE POOL HIS FORMATS AND JUMPS DRAW FROM, on generation and on every edit road (P3d, items B and C): the
+ * constrained pool (style skipped) under his never-again bans, the road's own list joined with the standing one, and no
+ * near-copy or same-family move of a banned one (workout-types.ts barredByBan).
+ */
+export function typesPoolFor(profile: UserProfile, exclusions: readonly string[] = []): Set<string> {
+  const bans = withStandingExclusions(exclusions)
+  return new Set(getConstrainedPool(profile, bans, { skipStyle: true }).map(e => e.name).filter(n => !barredByBan(n, bans)))
+}
+
+/** The days rested for low recovery. `exclusions`: his never-again bans, so the class day is decided on the same pool
+ *  generation decides it on (P3d item H); the standing list is joined in either way. */
+export function daysDroppedForRecovery(profile: UserProfile, exclusions: string[] = []): string[] {
   if (effectiveRecoveryCapacity(profile) !== 'low') return []
   let chosen = (profile.training_days || []).filter(d => d.available).map(d => d.day)
-  const lifting = liftingDaysFor(profile, isStartingOut(profile), classSessionPossible(profile))
+  const lifting = liftingDaysFor(profile, isStartingOut(profile), classSessionPossible(profile, exclusions))
   if (lifting) chosen = chosen.filter(d => lifting.has(d))
   if (chosen.length <= LOW_RECOVERY_MAX_DAYS) return []
   const idx = chosen.map(d => WEEK_ORDER.indexOf(d)).filter(x => x >= 0).sort((a, b) => a - b)
@@ -7086,7 +7099,7 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
     if (lifting) availableDays = availableDays.filter(d => lifting.has(d.day))
   }
   {
-    const dropped = new Set(daysDroppedForRecovery(profile))
+    const dropped = new Set(daysDroppedForRecovery(profile, exclusions))
     if (dropped.size) availableDays = availableDays.filter(d => !dropped.has(d.day))
   }
   const splitPref = profile.workout_split_preference || 'ai_recommendation'
@@ -8529,6 +8542,8 @@ function mainLiftNamesOf(day: WorkoutDay): Set<string> {
   return new Set(promoted ? [promoted.name] : [])
 }
 
+const CLASS_SHORTEST_MINUTES = 10
+
 export function shortenDayTo(
   week: MesocycleWeek,
   dayName: string,
@@ -8541,8 +8556,27 @@ export function shortenDayTo(
   const nothing = (refusal: string): DayShortening =>
     ({ week, changed: false, droppedExercises: [], setsRemoved: 0, achievedMinutes: 0, fillerMinutesRemoved: 0, refusal })
 
-  if (!day || day.exercises.length === 0) return nothing(`There's no session on ${dayName} to shorten.`)
   if (!Number.isFinite(minutes) || minutes <= 0) return nothing("I need a number of minutes to aim for.")
+  // A CLASS DAY (a format, no exercises) shortens too (P3d, the lead's re-review item F): the same stations, easier
+  // (lighterTypesDay), and fitted to the minutes asked for, never under one round of each station.
+  const pa = day?.plannedActivity
+  if (day && day.exercises.length === 0 && pa?.format) {
+    if (pa.duration <= minutes) return { week, changed: false, droppedExercises: [], setsRemoved: 0, achievedMinutes: pa.duration, fillerMinutesRemoved: 0, refusal: `${dayName}'s session already fits in ${minutes} minutes.` }
+    const lighter = lighterTypesDay(day)
+    const lp = lighter.plannedActivity!
+    const f = lp.format!
+    // Ten minutes at the least (the "Shortest version" asks for its floor): shorter is a warm-up, not a class.
+    const aim = Math.max(minutes, CLASS_SHORTEST_MINUTES)
+    const fitted = lp.duration <= aim ? lp : (() => {
+      const floor = Math.max(f.stations.length, (f.blocks ?? 1) * 4)
+      const rounds = Math.max(floor, Math.round(f.rounds * (aim / f.minutes)))
+      const nf = { ...f, minutes: aim, rounds }
+      return { ...lp, duration: aim, rounds: formatRounds(nf), format: nf }
+    })()
+    const marked: WorkoutDay = { ...lighter, plannedActivity: fitted, shortened_to_minutes: minutes }
+    return { week: { ...week, days: week.days.map(d => (d.day === dayName ? marked : d)) }, changed: true, droppedExercises: [], setsRemoved: 0, achievedMinutes: fitted.duration, fillerMinutesRemoved: 0 }
+  }
+  if (!day || day.exercises.length === 0) return nothing(`There's no session on ${dayName} to shorten.`)
 
   const budgetSeconds = Math.round(minutes * 60)
   const before = estimateDaySeconds(day)
@@ -9187,7 +9221,7 @@ export function generateMesocycle(
   const pool = getConstrainedPool(profile, exclusions)
   // THE TRAINING HE ENJOYS (workout-types.ts, his 15 Dec 2026 ruling): its stations come from this pool only (style is
   // the one stage skipped, as the swap list does), and its class-style day is the one liftingDaysFor took out.
-  const typePool = enjoyedTrainingOf(profile).length > 0 && !isStartingOut(profile) ? new Set(getConstrainedPool(profile, exclusions, { skipStyle: true }).map(e => e.name)) : null
+  const typePool = enjoyedTrainingOf(profile).length > 0 && !isStartingOut(profile) ? typesPoolFor(profile, exclusions) : null
   const typeClassDay = typePool ? classDayOf(profile, false, classSessionPossible(profile, exclusions)) : null
   const policy = getGoalPolicy(goal)
   // Through effectiveRecoveryCapacity, never the raw answer: a qualifying

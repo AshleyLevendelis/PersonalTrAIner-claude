@@ -21,7 +21,7 @@ import { buildReplacementSlot, isMainLiftSlot, calibrates, getReplacementCandida
 import { getFlaggedJoints, isEquipmentAllowed } from './exercise-plan'
 import { MAIN_LIFT_VARIATIONS, scheduledBaseOf, variationNote } from './main-lift-variation'
 import { getExerciseEntry, isRehabOnly, dayLiftPatterns, isContraindicatedFor } from './exercise-db'
-import { settleWeek } from './settle-week'
+import { settleWeek, settlePlanTypes } from './settle-week'
 import { ensureNearCopies } from './near-copies-loader'
 import { patchBlockFromLiftedKg } from './beat-target-offer'
 import { priceLaterBlocksFromMax } from './calibration-anchor'
@@ -598,7 +598,7 @@ export function pregnancyBans(profile: UserProfile, weeks: readonly MesocycleWee
  * stays as the rebuild made it (the slot at the same place, when the day has the same exercises count and that slot is
  * allowed; else the rebuilt day). Days before `fromWeek` are the plan as it was.
  */
-export function undoKeepingPregnancyRules(previous: MesocycleWeek[], rebuilt: MesocycleWeek[], profile: UserProfile, planCreatedAt: string | undefined, fromWeek: number): { weeks: MesocycleWeek[]; kept: number } {
+export function undoKeepingPregnancyRules(previous: MesocycleWeek[], rebuilt: MesocycleWeek[], profile: UserProfile, planCreatedAt: string | undefined, fromWeek: number, isProtected: (weekNumber: number, dayName: string) => boolean = () => false): { weeks: MesocycleWeek[]; kept: number } {
   const banned = pregnancyBans(profile, previous, planCreatedAt)
   let kept = 0
   const weeks = previous.map(w => {
@@ -619,7 +619,10 @@ export function undoKeepingPregnancyRules(previous: MesocycleWeek[], rebuilt: Me
     })
     return changed ? { ...w, days } : w
   })
-  return { weeks, kept }
+  // EVERY RESTORED WEEK'S FORMATS AND JUMP BLOCKS INSIDE HER HARD STOPS (P3d, the lead's re-review item A): a day put back
+  // whole can hold a circuit or EMOM station, or a jump block, her pregnancy bars, and the caller settles only the days
+  // whose exercises differ. The one settle every road ends in, over every week from `fromWeek`, a protected day untouched.
+  return { weeks: settlePlanTypes(weeks, profile, [], isProtected, n => n >= fromWeek), kept }
 }
 
 /**

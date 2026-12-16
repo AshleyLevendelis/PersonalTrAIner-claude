@@ -2029,7 +2029,7 @@ export const WORKOUT_TYPE_WORDS = {
   jumpNote: (contacts: number) => `Jump training: ${contacts} jumps in sets of 5, fresh, before your main lift. Land softly and step down from the box. Rest until you feel springy again.`,
   /** Why jump training is held back (the coach's facts and Profile's line). One sentence each, first that applies. */
   jumpsHeld: {
-    level: 'Jump training starts once you reach intermediate level: box and broad jumps need landings you have practised, and your plan has no easier jump yet.',
+    level: 'Jump training starts once you reach intermediate level: box and broad jumps need landings you have practised, and your plan has no easier jump to give you.',
     testing_week: 'No jump training in your testing week.',
     age: 'Jump training is left out from 65 (and for a beginner from 60): the landings are the risk, and the app cannot check them.',
     pregnant: 'No jump training while you are pregnant.',
@@ -2046,6 +2046,7 @@ export const WORKOUT_TYPE_WORDS = {
     ? `I can rebuild your plan from this week with ${listWords(names)} in it, inside your goal and your safety rules. Everything you have already logged stays exactly as it is.`
     : 'I can rebuild your plan from this week without them: your conditioning goes back to its usual sessions. Everything you have already logged stays exactly as it is.',
   /** A class day whose stations your rules now rule out (an injury, pregnancy, kit): easy cardio in its place (P3b). */
+  formatReverted: (minutes: number) => `${minutes} minutes of easy cardio at a pace you could hold a conversation at. The stations no longer suit your plan, so this replaces them.`,
   classReverted: (minutes: number) => `${minutes} minutes of easy cardio at a pace you could hold a conversation at. The class-style stations no longer suit your plan, so this replaces them.`,
   /** A lighter or shorter day keeps his format, shorter and easier (P3b). */
   lighterFormat: 'Shorter and easier today: fewer rounds, and keep it to RPE 7.',
