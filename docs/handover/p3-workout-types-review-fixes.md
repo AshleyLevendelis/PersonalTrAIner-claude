@@ -132,3 +132,17 @@ derived gates.
 tsc only (clean). No `test:`, `verify:`, bundle, no-dead-code, functions-parse, app-decisions, coach-prompt-budget or
 quality run. Watch `test:bundle` (TodayPanel and ChatAssistant now import workout-types statically) and settleWeek's
 cost (it builds a pool only for weeks holding a format or jump block).
+
+## Status after builder P3c (16 Dec 2026): tested, two fixes, sweep pending in this file's last lines
+
+- `test:workout-types` 81 checks (was 55): 2c, 2l, 3m, 3n rewritten for the level gate; 3o (no Skater Bounds); 5q seven
+  literal cases on generated plans (pregnant 20 weeks, pregnant no due date, 66, hips, beginner block 1, "Other", high
+  blood pressure) against a hand-written barred list, never the gate; section 7, one check per review item on the real
+  road functions (settleWeek, the ban, the knee ease-off, the late-pregnancy pass, lighter today, readiness, easier week,
+  drop extras, shorten, the coach's tap check, classSessionPossible, LEVEL_NOT_READ). 7m, 7u, 7x are source-only.
+- Fix 1 (CSCS, P3c): from 65 (a beginner from 60) no impact STATION (skipping, jumping jacks, burpees, high knees);
+  swings stay. Fix 2: the why-sheet's jump line said beginners get jumps from block 2; corrected, plus lines for the
+  station gate and the lighter day (`test:app-decisions` required one for training-format.ts).
+- `verify:workout-types` 13 checks: D3/D4 drive the Save button (one offer for two taps); C3 is today's card at 66 on a
+  plan made at 30 (`real.tsx ?liveAge=`).
+- Bundle ceilings raised to measured +1 (595 / 751 / 1986 / 4319). `test:hard-days` 8h accepted `exclusions` on the ban road.

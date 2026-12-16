@@ -357,8 +357,15 @@ const legDay = (day: string, extra: Partial<WorkoutDay> = {}): WorkoutDay => ({ 
   const kept = settleFormatsAndJumps(days, PREG, { blockIndex: 1 }, n => n !== 'Monday')
   check('7g. a day the road may not change (trained, in progress) is left exactly as it is; nothing to settle returns the same array',
     kept[0] === day && !kept[1].exercises.some(e => e.jump_block) && settleFormatsAndJumps(days, person(), { blockIndex: 1, pool: fullPool }) === days)
-  const banned = settleFormatsAndJumps([day], person(), { blockIndex: 1, pool: new Set([...fullPool].filter(n => n !== 'Seated Cable Row')) })[0]
-  check('7h. a station his pool no longer holds (a never-again ban, a kit change) is replaced from its own ladder', !banned.recommendedCardio!.format!.stations.includes('Seated Cable Row') && banned.recommendedCardio!.format!.stations.length === 4 && banned.exercises.some(e => e.jump_block), banned.recommendedCardio!.format!.stations)
+  // Push-Ups sits between Incline (easier) and Decline (harder), both in his pool: the easier one must win.
+  const banned = settleFormatsAndJumps([day], person(), { blockIndex: 1, pool: new Set([...fullPool].filter(n => n !== 'Seated Cable Row' && n !== 'Push-Ups')) })[0]
+  check('7h. a station his pool no longer holds (a never-again ban, a kit change) is replaced from its own ladder, the easier rung when both neighbours are open',
+    fullPool.has('Incline Push-Ups') && fullPool.has('Decline Push-Ups') && banned.recommendedCardio!.format!.stations.join() === 'Goblet Squats,Incline Push-Ups,Dumbbell Rows,Plank' && banned.exercises.some(e => e.jump_block), banned.recommendedCardio!.format!.stations)
+  // Reasons that are not a station ban: a level, the testing week, a 20-30 minute session (box jumps pass the station gate).
+  const jumpsLeft = (pp: UserProfile, c: { blockIndex: number; isCalibrationWeek?: boolean }) => settleFormatsAndJumps([legDay('Monday')], pp, c)[0].exercises.some(e => e.jump_block)
+  check('7g2. the settle also takes a jump block off for a novice, in the testing week and on a 20-30 minute session; an allowed intermediate keeps it',
+    stationBarred('Box Jumps', person({ training_experience: 'novice' })) === null && !jumpsLeft(person({ training_experience: 'novice' }), { blockIndex: 1 }) && !jumpsLeft(person(), { blockIndex: 0, isCalibrationWeek: true })
+    && !jumpsLeft(person({ session_duration_preference: '20-30' }), { blockIndex: 1 }) && jumpsLeft(person(), { blockIndex: 1 }))
   // The roads themselves.
   const week: MesocycleWeek = { week_number: 5, block_number: 2, days } as never
   const sw = quiet(() => settleWeek(week, 'Thursday', PREG)).week
