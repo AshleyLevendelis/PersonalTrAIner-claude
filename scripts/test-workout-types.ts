@@ -465,7 +465,7 @@ await (async () => {
   const sub = await quiet(() => substituteForInjury({ mesocycle: weeks, profile: p, injuryCode: 'knees', targetDays: [{ weekNumber: 1, dayName: 'Monday' }, { weekNumber: 1, dayName: 'Tuesday' }], exclusions: [], context: untrainedPlanContext(cal as never) }))
   const mon = sub.mesocycle[0].days.find(d => d.day === 'Monday')!, tue = sub.mesocycle[0].days.find(d => d.day === 'Tuesday')!
   check('7v. a knee ease-off: the leg day\'s jump block goes (never swapped for another move); a day with no knee lift still loses its lunge station (its knee-free stations kept), and the day counts as changed',
-    !mon.exercises.some(e => e.jump_block || JUMP_MOVES.includes(e.name)) && !tue.recommendedCardio!.format!.stations.includes('Walking Lunges') && tue.recommendedCardio!.format!.stations.includes('Push-Ups') && tue.recommendedCardio!.format!.stations.length >= 2 && sub.changes.some(c => c.dayName === 'Tuesday'),
+    !mon.exercises.some(e => e.jump_block || JUMP_MOVES.includes(e.name)) && !mon.exercises.some(e => e.tier === 'tier_0_primer') && sub.touchedSlots.some(t => t.before === 'Box Jumps' && t.after === null) && !tue.recommendedCardio!.format!.stations.includes('Walking Lunges') && tue.recommendedCardio!.format!.stations.includes('Push-Ups') && tue.recommendedCardio!.format!.stations.length >= 2 && sub.changes.some(c => c.dayName === 'Tuesday'),
     { mon: mon.exercises.map(e => e.name), tue: tue.recommendedCardio?.format?.stations })
   const preg = person({ gender: 'female' as never, health_conditions: ['pregnancy'] })
   const pw: MesocycleWeek[] = [1, 2].map(n => ({ week_number: n, block_number: 1, days: [legDay('Monday')] })) as never
