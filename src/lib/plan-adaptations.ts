@@ -34,6 +34,7 @@ import {
 import { addDays } from './session-move'
 import { constraintProfile, NO_ACTIVE_ADAPTATIONS, type EffectiveConstraints } from './effective-constraints'
 import { travelProfile } from './kit-list'
+import { canonical } from './canonical'
 
 /**
  * WHAT EVERY PATH THAT REPLACES DAYS OF A LIVE PLAN MUST KNOW, and is not
@@ -100,6 +101,29 @@ export interface AdaptationDayChange {
   became: string[]
   /** Each slot it changed. Empty when the day was rebuilt whole. */
   slots: { position: number; was: Exercise; became: string | null }[]
+  /**
+   * EACH FORMAT FIELD AS THE ADAPTATION LEFT IT (P3e item 2): its fingerprint, null where the field was empty. Ending the
+   * adaptation puts a format back only into a field still as it was left; one changed since (a lighter session, the
+   * readiness check-in, his own edit) is his and stays, or its Undo breaks. Absent on records stored before 16 Dec 2026.
+   */
+  formatLeft?: { recommendedCardio: string | null; plannedActivity: string | null }
+}
+
+/** A format field's fingerprint: the whole field, keys sorted (canonical.ts), so it reads the same after a jsonb round trip
+ *  (P3f: JSON.stringify's key order did not survive one, and every ending then kept the stand-in). */
+function formatPrint(field: WorkoutDay['recommendedCardio'] | WorkoutDay['plannedActivity'] | undefined): string | null {
+  return field ? canonical(field) : null
+}
+
+/** The record's changes, each with its format fields as the FINAL plan holds them (after every pass the road ran), for
+ *  the days whose day before held a format. Call on the plan the road saves. */
+export function withFormatsLeft(changes: AdaptationDayChange[], after: MesocycleWeek[]): AdaptationDayChange[] {
+  return changes.map(c => {
+    if (!c.was.recommendedCardio?.format && !c.was.plannedActivity?.format) return c
+    const day = after.find(w => w.week_number === c.weekNumber)?.days.find(d => d.day === c.dayName)
+    if (!day) return c
+    return { ...c, formatLeft: { recommendedCardio: formatPrint(day.recommendedCardio), plannedActivity: formatPrint(day.plannedActivity) } }
+  })
 }
 
 /**
@@ -419,7 +443,7 @@ export function revertAdaptationChanges(
       // replaced or reverted goes back to the stations it had, the settle below holding every station to his hard stops
       // as they are now (a station still ruled out is replaced from its ladder again). On a class day (no exercises, no
       // slots) this is the only thing the ending has to put back.
-      const formatBack = withFormatBack(day, change.was)
+      const formatBack = withFormatBack(day, change.was, change.formatLeft)
       if (formatBack) {
         day = formatBack
         working = { ...working, days: working.days.map(d => (d.day === change.dayName ? formatBack : d)) }
@@ -513,15 +537,39 @@ export function revertAdaptationChanges(
  * The day with the format it had before the adaptation (recommendedCardio and plannedActivity), where an ease-off changed
  * it: replaced stations, or reverted to plain cardio. Null when nothing differs, when the day before held no format, or
  * when the day now holds a different kind of format (his own later change is kept).
+ * NEVER OVER A CHANGE MADE SINCE (P3e item 2): a field no longer as the adaptation left it (`left`, its fingerprint) is
+ * kept as it is, the lighter-today Undo pattern. A record from before the fingerprint keeps a day marked lighter since.
  */
-function withFormatBack(day: WorkoutDay, was: WorkoutDay): WorkoutDay | null {
+function withFormatBack(day: WorkoutDay, was: WorkoutDay, left?: AdaptationDayChange['formatLeft']): WorkoutDay | null {
+  if (!left && (day.lightened_from || day.lightened_today)) return null
   let out: WorkoutDay | null = null
   for (const key of ['recommendedCardio', 'plannedActivity'] as const) {
     const before = was[key]
     const now = (out ?? day)[key]
     if (!before?.format) continue
+    if (canonical(now ?? null) === canonical(before)) continue
+    if (left) {
+      // THE EASE-OFF'S OWN WRITE (P3f): the field as it left it comes back. Changed since, it is his only where a road of
+      // his marked the day (a lighter session, the readiness check-in: their Undo needs the field as they left it) or
+      // he placed the session himself; then the field stays, and the lighter day's Undo is pointed at the format he
+      // had, so it can never bring the ended ease-off's stand-in back. Changed by anything else (an automatic pass: the
+      // hard-day budget's easing, which rewrites the format's kind and sets `eased`), it is not his: unsure, so it
+      // comes back and the settle the caller runs holds it to his hard stops and the budget again.
+      if (formatPrint(now) !== left[key]) {
+        const his = !!(day.lightened_from || day.lightened_today || now?.format?.lightened || (now as { placed_by_person?: boolean } | undefined)?.placed_by_person)
+        if (his) {
+          const planned: WorkoutDay | undefined = (out ?? day).lightened_from?.planned
+          if (planned && formatPrint(planned[key]) === left[key]) {
+            const lf: NonNullable<WorkoutDay['lightened_from']> = (out ?? day).lightened_from!
+            out = { ...(out ?? day), lightened_from: { ...lf, planned: { ...planned, [key]: before } } }
+          }
+          continue
+        }
+      }
+      out = { ...(out ?? day), [key]: before }
+      continue
+    }
     if (now?.format && (now.format.type !== before.format.type || now.format.kind !== before.format.kind)) continue
-    if (JSON.stringify(now) === JSON.stringify(before)) continue
     out = { ...(out ?? day), [key]: before }
   }
   return out

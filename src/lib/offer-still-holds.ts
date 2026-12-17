@@ -27,16 +27,9 @@ import { getSessionMovesInRange, getWeeklyDashboard } from './daily-tracking'
 import { supabase } from './supabase'
 import { readBorrowedDay } from './borrowed-day'
 import { workingSetCount } from './session-delete-words'
+import { canonical } from './canonical'
 
-/** A plan week as text that reads the same however it was built (in memory or read back), keys in order. */
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined).sort(([a], [b]) => a.localeCompare(b))
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(',')}}`
-  }
-  return JSON.stringify(value ?? null)
-}
+// A plan week as text that reads the same however it was built (in memory or read back), keys in order: canonical.ts.
 
 /** One short fingerprint per week number: what a week holds, not where it came from. */
 export function fingerprintWeeks(weeks: MesocycleWeek[]): Record<string, string> {

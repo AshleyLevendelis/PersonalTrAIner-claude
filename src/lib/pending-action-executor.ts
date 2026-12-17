@@ -42,7 +42,7 @@ import { takeOffEaten, putBackEaten, logCorrected, undoEatenCorrection } from '.
 import type { MealMovePayload } from './meal-move'
 import type { MealDayMovePayload, MealDayMoveLeg } from './meal-day-move'
 import { STYLE_OPTIONS, DURATION_OPTIONS, GOAL_OPTIONS } from './onboarding-slots'
-import { substituteForInjury, substituteForEquipment, rebuildForInjury, dayChangesBetween, type AdaptationRecord, type PlanEditContext } from './plan-adaptations'
+import { substituteForInjury, substituteForEquipment, rebuildForInjury, dayChangesBetween, withFormatsLeft, type AdaptationRecord, type PlanEditContext } from './plan-adaptations'
 import { planDaysInWindow, type PlanDayOnDate } from './plan-guard'
 import type { PendingActionReceipt } from './pending-actions-store'
 import { wontText } from './fact-display'
@@ -1086,7 +1086,7 @@ export async function executeInjuryAdaptation(
   const record: AdaptationRecord = {
     version: 2,
     days: targetDays,
-    changes: substitution ? substitution.changes : dayChangesBetween(mesocycle, next),
+    changes: withFormatsLeft(substitution ? substitution.changes : dayChangesBetween(mesocycle, next), next),
   }
   const result = { mesocycle: next, touchedSlots: substitution?.touchedSlots ?? [] }
 
@@ -1175,7 +1175,7 @@ export async function executeLastingInjury(
   const touchedSlots = substitution?.touchedSlots ?? []
   const record: AdaptationRecord = {
     version: 2, days: targetDays,
-    changes: substitution ? substitution.changes : dayChangesBetween(mesocycle, nextMesocycle),
+    changes: withFormatsLeft(substitution ? substitution.changes : dayChangesBetween(mesocycle, nextMesocycle), nextMesocycle),
   }
 
   if (!profile.id) {
@@ -1352,7 +1352,7 @@ export async function executeEquipmentAdaptation(
     mesocycle, profile, equipmentTier: payload.equipmentTier, targetDays, exclusions: payload.exclusions, context,
   })
   const result = { ...substituted, mesocycle: markEaseOffStandIns(mesocycle, substituted.mesocycle, substituted.touchedSlots, 'kit') }
-  const record: AdaptationRecord = { version: 2, days: targetDays, changes: result.changes }
+  const record: AdaptationRecord = { version: 2, days: targetDays, changes: withFormatsLeft(result.changes, result.mesocycle) }
 
   if (!profile.id) {
     return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
