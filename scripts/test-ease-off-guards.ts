@@ -248,7 +248,7 @@ async function main() {
     stuckSave === 'stuck' && saved.length === 1 && saved[0].week === 2 && saved[0].first === STAND_IN, { stuckSave, saved })
   const execSrcD = strip0(readFileSync(new URL('../src/lib/pending-action-executor.ts', import.meta.url), 'utf8'))
   check('both ease-off executors say a stuck save in its own words (the half-saved sentence), a refused one as "didn\'t save"',
-    (execSrcD.match(/=== 'stuck' \? EASE_OFF_HALF_SAVED : didNotSave\('The adaptation'\)/g) ?? []).length === 2)
+    (execSrcD.match(/=== 'stuck' \? EASE_OFF_HALF_SAVED : (?:planSaveFailureText\([^,]+, )?didNotSave\('The adaptation'\)/g) ?? []).length === 2)
 
   console.log('\nf. An ease-off\'s swaps are stand-ins, so a rebuild puts his lifts back once it is over (B6 second review, 2)')
   // The case measured: a knee ease-off over a week whose Thursday holds five knee lifts. The ending could not be worked
@@ -497,7 +497,8 @@ async function main() {
     { writes: writes.length, unguarded: unguarded.map(i => restore.slice(i - 80, i + 20)) })
   check('c. the restore\'s memory and shopping-list reads land only for the profile still on screen',
     /reloadMemory\(restoredProfile\.id, true\)/.test(restore) && /reloadGrocery\(restoredProfile\.id, true\)/.test(restore)
-    && /const reloadMemory = async \(profileId: string, onlyIfShown = false\) => \{[^}]*?await Promise\.all\([\s\S]*?\n\s*if \(onlyIfShown && shownProfileId\.current !== profileId\) return\n/.test(appSrc)
+    && /const reloadMemory = \(profileId: string, onlyIfShown = false\) =>\s*memoryReader\.read\(profileId, \(\) => !onlyIfShown \|\| shownProfileId\.current === profileId\)/.test(appSrc)
+    && /if \(stillFor\(\) && epoch === myEpoch\) \{/.test(readFileSync(new URL('../src/lib/memory-read.ts', import.meta.url), 'utf8'))
     && /const reloadGrocery = async \(profileId: string, onlyIfShown = false\) => \{\s*const items = await getAllGroceryItems\(profileId\)\s*if \(onlyIfShown && shownProfileId\.current !== profileId\) return\s*setGroceryItems\(items\)/.test(appSrc))
   // WHOSE IT IS IS ASKED OF THE SCREEN, NOT OF THE RENDER THAT STARTED IT (3a): the order is told who is on screen, a
   // saved row joins only if the order takes it, and a refresh for anyone else begins no read.

@@ -71,7 +71,7 @@ console.log('\n1. Swapping an exercise')
   const swap = stripComments(readFileSync(join(ROOT, 'src/lib/screen-swap.ts'), 'utf8'))
   const caught = swap.slice(swap.indexOf('catch'))
   check('a failed save is reported, not only logged',
-    /setWriteError\(\s*await swapOnScreen\(/.test(body) && /return SWAP_DID_NOT_SAVE/.test(caught))
+    /setWriteError\(\s*await swapOnScreen\(/.test(body) && /return (?:planSaveFailureText\(err, )?SWAP_DID_NOT_SAVE\)?/.test(caught))
   check('...and the screen is put back rather than left showing the swap',
     /show:\s*setMesocycle/.test(body) && /show\(mesocycle\)/.test(caught))
   check('...and a swap that changed NOTHING says so instead of saving the same week and closing',

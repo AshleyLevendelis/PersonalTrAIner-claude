@@ -85,7 +85,7 @@ async function main() {
   check('...before its rebuild offer, so it happens whether or not he takes it', branch.indexOf('bringStandInsBack(') > -1 && branch.indexOf('bringStandInsBack(') < branch.indexOf('if (offer) onPlanInvalidated'))
   const ex = strip(readFileSync('src/lib/pending-action-executor.ts', 'utf8'))
   const fn = ex.slice(ex.indexOf('export async function bringStandInsBack'), ex.indexOf('export async function bringStandInsBack') + 2000)
-  check('bringStandInsBack saves the weeks that changed all or nothing and keeps the old plan (or the stored one) on a failed save', /bringBackOnPlan\(mesocycle, profileAfter, context, exclusions\)/.test(fn) && /saveEaseOffWeeks\(profileAfter\.id, mesocycle, r\.mesocycle,/.test(fn) && /return \{ mesocycle: stored\?\.weeks \?\? mesocycle, back: 0, failed: true, why: saved[,}]/.test(fn))
+  check('bringStandInsBack saves the weeks that changed all or nothing and keeps the old plan (or the stored one) on a failed save', /bringBackOnPlan\(mesocycle, profileAfter, context, exclusions\)/.test(fn) && /saveEaseOffWeeks\(profileAfter\.id, mesocycle, r\.mesocycle,/.test(fn) && /return \{ mesocycle: stored\?\.weeks \?\? mesocycle, back: 0, failed: true, why: saved(?: === 'unread' \? 'refused' : saved)?[,}]/.test(fn))
 
   console.log(`\n${ran} checks ran, ${failures} failed`)
   if (failures > 0) process.exit(1)

@@ -600,7 +600,7 @@ check('source (item 1, the offer, now ramp-done.ts; DB-bound): each block ramp\'
   && /liftLastDate: \(id, before\) => getLastWorkingSessionDate\(profileId, before, id, \{ strict: true \}\)/.test(offerRaw) && /MAIN_LIFT_VARIATIONS\[ex\.name\]/.test(offerRaw))
 // ITEM 6: the sweep on open sees what Finish sees.
 const sweepSrc = appRaw.slice(appRaw.indexOf('sweepCalibrationWeek({') - 400, appRaw.indexOf('sweepCalibrationWeek({') + 300)
-check('item 6: the sweep on open waits for the ease-off read and runs on the card\'s profile (poolProfile)', /!adaptationsKnown\) return/.test(sweepSrc) && /profile: poolProfile \?\? profile,/.test(sweepSrc))
+check('item 6: the sweep on open waits for the ease-off read and runs on the card\'s profile (poolProfile)', /!adaptationsKnown\b[^\n]*\) return/.test(sweepSrc) && /profile: poolProfile \?\? profile,/.test(sweepSrc))
 // B7 REVIEW M3: the block ramp's facts start from the STORED profile on both roads (the sweep and the offer), never one
 // with today's ease-offs already laid over: rampFactsOn lays the ramp day's own.
 const appNoComments = appRaw.replace(/\/\/.*$/gm, '')
