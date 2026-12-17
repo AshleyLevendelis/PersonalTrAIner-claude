@@ -34,6 +34,7 @@ import {
 import { addDays } from './session-move'
 import { constraintProfile, NO_ACTIVE_ADAPTATIONS, type EffectiveConstraints } from './effective-constraints'
 import { travelProfile } from './kit-list'
+import { canonical } from './canonical'
 
 /**
  * WHAT EVERY PATH THAT REPLACES DAYS OF A LIVE PLAN MUST KNOW, and is not
@@ -108,9 +109,10 @@ export interface AdaptationDayChange {
   formatLeft?: { recommendedCardio: string | null; plannedActivity: string | null }
 }
 
-/** A format field's fingerprint: the whole field as stored, so any later change to it reads as a change. */
+/** A format field's fingerprint: the whole field, keys sorted (canonical.ts), so it reads the same after a jsonb round trip
+ *  (P3f: JSON.stringify's key order did not survive one, and every ending then kept the stand-in). */
 function formatPrint(field: WorkoutDay['recommendedCardio'] | WorkoutDay['plannedActivity'] | undefined): string | null {
-  return field ? JSON.stringify(field) : null
+  return field ? canonical(field) : null
 }
 
 /** The record's changes, each with its format fields as the FINAL plan holds them (after every pass the road ran), for
@@ -545,9 +547,29 @@ function withFormatBack(day: WorkoutDay, was: WorkoutDay, left?: AdaptationDayCh
     const before = was[key]
     const now = (out ?? day)[key]
     if (!before?.format) continue
-    if (left && formatPrint(day[key]) !== left[key]) continue
+    if (canonical(now ?? null) === canonical(before)) continue
+    if (left) {
+      // THE EASE-OFF'S OWN WRITE (P3f): the field as it left it comes back. Changed since, it is his only where a road of
+      // his marked the day (a lighter session, the readiness check-in: their Undo needs the field as they left it) or
+      // he placed the session himself; then the field stays, and the lighter day's Undo is pointed at the format he
+      // had, so it can never bring the ended ease-off's stand-in back. Changed by anything else (an automatic pass: the
+      // hard-day budget's easing, which rewrites the format's kind and sets `eased`), it is not his: unsure, so it
+      // comes back and the settle the caller runs holds it to his hard stops and the budget again.
+      if (formatPrint(now) !== left[key]) {
+        const his = !!(day.lightened_from || day.lightened_today || now?.format?.lightened || (now as { placed_by_person?: boolean } | undefined)?.placed_by_person)
+        if (his) {
+          const planned: WorkoutDay | undefined = (out ?? day).lightened_from?.planned
+          if (planned && formatPrint(planned[key]) === left[key]) {
+            const lf: NonNullable<WorkoutDay['lightened_from']> = (out ?? day).lightened_from!
+            out = { ...(out ?? day), lightened_from: { ...lf, planned: { ...planned, [key]: before } } }
+          }
+          continue
+        }
+      }
+      out = { ...(out ?? day), [key]: before }
+      continue
+    }
     if (now?.format && (now.format.type !== before.format.type || now.format.kind !== before.format.kind)) continue
-    if (JSON.stringify(now) === JSON.stringify(before)) continue
     out = { ...(out ?? day), [key]: before }
   }
   return out

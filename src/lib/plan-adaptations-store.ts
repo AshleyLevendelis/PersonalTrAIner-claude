@@ -15,6 +15,7 @@ import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold
 import { supabase } from './supabase'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { planDayDate } from './plan-guard'
+import { standingExclusionsKnown } from './standing-exclusions'
 import { constraintProfile, effectiveConstraints } from './effective-constraints'
 import { saveMesocycleWeek, isNetworkFailure } from './mesocycle-persistence'
 import { isConnectionFailure } from './connection-error'
@@ -113,7 +114,8 @@ export async function recordEaseOffOrPutBack(
     // The weeks the executor saved: the ones it handed back as new objects (pending-action-executor.ts changedWeeks).
     const changed = before.filter(w => { const now = after.find(a => a.week_number === w.week_number); return !!now && now !== w })
     try {
-      await Promise.all(changed.map(w => saveMesocycleWeek(input.profileId, w)))
+      // Weeks already stored, put back: never waits on his unread never-again list (P3f).
+      await Promise.all(changed.map(w => saveMesocycleWeek(input.profileId, w, { addsHardStop: true })))
       return { row: null, putBack: true }
     } catch (putBackErr) {
       console.error('Putting the eased weeks back failed too:', putBackErr)
@@ -286,6 +288,9 @@ async function revertAdaptation(profileId: string, row: PlanAdaptationRow, statu
   heldWeeks.forEach((w, i) => { if (w !== weeks[i]) changedWeeks.add(w.week_number) })
   const outcome = { ...reverted, mesocycle: heldWeeks, changedWeeks: [...changedWeeks] }
 
+  // NOT CLAIMED WHILE HIS NEVER-AGAIN LIST IS UNREAD (P3f): the weeks it puts back would be refused at the save, so the
+  // row would be closed, refused, and reopened. It stays active; the next sweep, once the list is read, ends it.
+  if (!standingExclusionsKnown()) return null
   const { data: updated } = await supabase
     .from('plan_adaptations')
     .update({ status, ended_at: new Date().toISOString() })

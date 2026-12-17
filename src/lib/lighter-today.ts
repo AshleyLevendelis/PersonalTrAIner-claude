@@ -1,3 +1,4 @@
+import { canonical } from './canonical'
 import type { MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import { adjustDayVolumeAdvised } from './volume-adjust'
 import { lighterTypesDay } from './training-format'
@@ -28,7 +29,14 @@ export interface LightenedFrom {
 
 /** The exercises and their sets: what "make it easier" changes, and what a later edit would change too. */
 export function dayFingerprint(day: WorkoutDay): string {
-  return day.exercises.map(e => `${e.name}:${e.sets ?? 0}`).join('|')
+  const lifts = day.exercises.map(e => `${e.name}:${e.sets ?? 0}`).join('|')
+  // HIS FORMATS TOO (P3f): on a class day the exercises are empty, so an ease-off ending that put his stations back left
+  // the print unchanged and Undo brought the ended ease-off's stand-in stations back. Keys sorted (canonical.ts), so it
+  // reads the same after a jsonb round trip; a day with no format prints as before.
+  const formats = day.recommendedCardio?.format || day.plannedActivity?.format
+    ? `#${canonical({ rc: day.recommendedCardio?.format ?? null, pa: day.plannedActivity?.format ?? null })}`
+    : ''
+  return lifts + formats
 }
 
 /** Undo's refusal when the day was changed after the lighter session landed (lighter-today and the readiness check-in). */

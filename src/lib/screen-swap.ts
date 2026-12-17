@@ -18,6 +18,7 @@ import type { MesocycleWeek, UserProfile } from './types'
 import type { ExerciseEntry } from './exercise-db'
 import { swapExerciseInMesocycle, type SwapScope } from './mesocycle-edit'
 import { saveScopedEdit } from './mesocycle-persistence'
+import { planSaveFailureText } from './standing-exclusions'
 import { sweepStaleForTarget } from './pending-actions-store'
 import { publishScreenEdit, recordScreenEdit, screenEditText } from './screen-edit-undo'
 
@@ -71,6 +72,7 @@ export async function swapOnScreen(input: {
   } catch (err) {
     console.error('Persisting swap failed:', err)
     show(mesocycle)
-    return SWAP_DID_NOT_SAVE
+    // His settings unread is not a connection problem (P3f): the app's own sentence.
+    return planSaveFailureText(err, SWAP_DID_NOT_SAVE)
   }
 }

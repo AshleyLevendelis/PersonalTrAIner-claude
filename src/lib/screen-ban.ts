@@ -24,6 +24,7 @@ import { banExerciseFromMesocycle } from './mesocycle-edit'
 import { loadPlanEditContext } from './plan-edit-context'
 import type { DayGuard } from './plan-guard'
 import { saveMesocycle } from './mesocycle-persistence'
+import { addStandingExclusions, planSaveFailureText } from './standing-exclusions'
 import { createFact, deleteFactPermanently } from './memory-store'
 import { couldNot } from './coach-voice'
 import { wontText } from './fact-display'
@@ -129,6 +130,8 @@ export async function banOnScreen(input: {
       resolvedRefs: [exerciseName],
     })
     factId = fact.id
+    // THE BAN IS HIS FROM THIS MOMENT on every road (P3f, as the coach's ban), not only once the re-read lands.
+    addStandingExclusions([exerciseName])
     await reloadMemory()
   } catch (err) {
     console.error('Recording the ban failed:', err)
@@ -151,7 +154,7 @@ export async function banOnScreen(input: {
       return null
     } catch (err) {
       console.error('Restoring the plan after an undone ban failed:', err)
-      return `${exerciseName} can be picked again, but your plan couldn't be put back just now — reopen the app to retry.`
+      return planSaveFailureText(err, `${exerciseName} can be picked again, but your plan couldn't be put back just now — reopen the app to retry.`)
     }
   }
 
@@ -166,7 +169,8 @@ export async function banOnScreen(input: {
   })
   show(updated)
   try {
-    await saveMesocycle(profileId, updated, planCreatedAt ?? profile.created_at)
+    // A BAN ADDS A HARD STOP (P3f): its rewrite never waits on the rest of his list; the open-time settle brings it in.
+    await saveMesocycle(profileId, updated, planCreatedAt ?? profile.created_at, { addsHardStop: true })
   } catch (err) {
     // The preference row DID land, so the ban is real and survives — only
     // this plan's rewrite failed. Say exactly that, and put the screen back.

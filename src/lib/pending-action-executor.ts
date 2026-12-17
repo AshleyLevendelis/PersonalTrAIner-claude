@@ -30,7 +30,7 @@ import { rebuildDayAroundMainLift } from './session-rebuild'
 import type { SessionKindOffer } from './session-kind'
 import { shortenOrFloor } from './exercise-plan'
 import { saveMesocycle, saveMesocycleWeek, saveScopedEdit, weeksTouchedByScope, restoreMesocycle } from './mesocycle-persistence'
-import { addStandingExclusions } from './standing-exclusions'
+import { addStandingExclusions, planSaveFailureText, BansUnreadError } from './standing-exclusions'
 import { getExerciseEntry } from './exercise-db'
 import { swapPoolMeal, clearMealPick, getMealPicksForDate, getMealPicksForDates, setMealPick, USER_REQUESTED_TAG, type MealSlotName } from './meal-store'
 import { supabase } from './supabase'
@@ -167,7 +167,7 @@ export async function executeExerciseSwap(
     return {
       mesocycle: updatedMesocycle,
       preImage,
-      receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('The swap') }] },
+      receipt: { landed: [], failed: [{ op: 'save', error: planSaveFailureText(err, didNotSave('The swap')) }] },
     }
   }
 
@@ -281,7 +281,7 @@ export async function executeExerciseRemove(
     await saveScopedEdit(profile.id, result.mesocycle, payload.weekNumber, payload.scope)
   } catch (err) {
     console.error('executeExerciseRemove: persisting failed', err)
-    return { mesocycle: result.mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('That') }] } }
+    return { mesocycle: result.mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: planSaveFailureText(err, didNotSave('That')) }] } }
   }
   // A rest he declared over a day the plan rests is cleared with the session (it is a plan rest day again).
   if (whole?.restChosen) await setDeliberateRest(profile.id, whole.date, false)
@@ -371,7 +371,7 @@ export async function executeExerciseAdd(
     await saveScopedEdit(profile.id, result.mesocycle, payload.weekNumber, payload.scope)
   } catch (err) {
     console.error('executeExerciseAdd: persisting failed', err)
-    return { mesocycle: result.mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('That') }] } }
+    return { mesocycle: result.mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: planSaveFailureText(err, didNotSave('That')) }] } }
   }
   return {
     mesocycle: result.mesocycle, preImage,
@@ -448,7 +448,9 @@ export async function executeExerciseBan(
   const next = await banExerciseFromMesocycle({ mesocycle, profile, bannedName: name, exclusions: updated, isProtected, planCreatedAt: planCreatedAt ?? profile.created_at })
 
   try {
-    await saveMesocycle(profile.id, next, planCreatedAt ?? profile.created_at)
+    // A BAN ADDS A HARD STOP (P3f): its plan rewrite never waits on the rest of his list being read; the open-time settle
+    // brings any other ban in once it is.
+    await saveMesocycle(profile.id, next, planCreatedAt ?? profile.created_at, { addsHardStop: true })
   } catch (err) {
     console.error('executeExerciseBan: persisting failed', err)
     // THE FACT LANDED, so the ban is real and survives — only this plan's
@@ -486,7 +488,7 @@ export async function executeExerciseReorder(
     await saveScopedEdit(profile.id, result.mesocycle, payload.weekNumber, payload.scope)
   } catch (err) {
     console.error('executeExerciseReorder: persisting failed', err)
-    return { mesocycle: result.mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('That') }] } }
+    return { mesocycle: result.mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: planSaveFailureText(err, didNotSave('That')) }] } }
   }
   const where = payload.neighbourName ? ` — now ${payload.placement ?? 'next to'} ${payload.neighbourName}` : ''
   return {
@@ -1097,7 +1099,7 @@ export async function executeInjuryAdaptation(
     return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: 'No profile to save against' }] } }
   }
 
-  const savedInjury = await saveEaseOffWeeks(profile.id, mesocycle, result.mesocycle, 'executeInjuryAdaptation')
+  const savedInjury = await saveEaseOffWeeks(profile.id, mesocycle, result.mesocycle, 'executeInjuryAdaptation', { addsHardStop: true })
   if (savedInjury !== 'saved') {
     return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: savedInjury === 'stuck' ? EASE_OFF_HALF_SAVED : didNotSave('The adaptation') }] } }
   }
@@ -1186,13 +1188,14 @@ export async function executeLastingInjury(
   }
 
   try {
-    await Promise.all(changedWeeks(mesocycle, nextMesocycle).map(w => saveMesocycleWeek(profile.id!, w)))
+    // A LASTING INJURY ADDS A HARD STOP (P3f): it saves with the stops it has; his bans reach it at the open-time settle.
+    await Promise.all(changedWeeks(mesocycle, nextMesocycle).map(w => saveMesocycleWeek(profile.id!, w, { addsHardStop: true })))
     if (!profile.injuries.includes(payload.injuryCode)) {
       await updateProfileField(profile.id, { injuries: [...profile.injuries, payload.injuryCode] })
     }
   } catch (err) {
     console.error('executeLastingInjury: persisting failed', err)
-    return { mesocycle: nextMesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('That') }] } }
+    return { mesocycle: nextMesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: planSaveFailureText(err, didNotSave('That')) }] } }
   }
 
   const rebuiltWeeks = new Set(record.changes.map(c => c.weekNumber)).size
@@ -1248,7 +1251,7 @@ export async function executeInjuryRecovered(
     await updateProfileField(profile.id, { injuries: profile.injuries.filter(i => i !== payload.injuryCode) })
   } catch (err) {
     console.error('executeInjuryRecovered: persisting failed', err)
-    return { receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('That') }] } }
+    return { receipt: { landed: [], failed: [{ op: 'save', error: planSaveFailureText(err, didNotSave('That')) }] } }
   }
   return { receipt: { landed: [`Injuries: removed ${payload.injuryCode.replace('_', ' ')}`], failed: [] } }
 }
@@ -1282,7 +1285,7 @@ export async function bringStandInsBack(
   const stored = saved === 'stuck' ? await restoreMesocycle(profileAfter.id).catch(() => null) : null
   // STUCK IS NOT REFUSED (B6 fourth review, 3): some weeks kept his lifts back and could not be taken off again.
   // A READ-BACK THAT FAILED TOO (B6 fifth review): the plan drawn is the one from before, and the words say so.
-  return { mesocycle: stored?.weeks ?? mesocycle, back: 0, failed: true, why: saved, ...(saved === 'stuck' && !stored ? { unread: true } : {}) }
+  return { mesocycle: stored?.weeks ?? mesocycle, back: 0, failed: true, why: saved === 'unread' ? 'refused' : saved, ...(saved === 'stuck' && !stored ? { unread: true } : {}) }
 }
 
 /**
@@ -1327,15 +1330,22 @@ export function markEaseOffStandIns(before: readonly MesocycleWeek[], mesocycle:
  * tried, and when any is refused the ones that landed are saved back as they were. False: the ease-off did not start.
  * If the put-back is refused too, the caller re-reads the stored plan (planAsSaved), so the screen shows what is there.
  */
-export async function saveEaseOffWeeks(profileId: string, before: MesocycleWeek[], after: MesocycleWeek[], who: string): Promise<'saved' | 'refused' | 'stuck'> {
+export async function saveEaseOffWeeks(profileId: string, before: MesocycleWeek[], after: MesocycleWeek[], who: string,
+  /** The road ADDS a hard stop (an injury ease-off): it never waits on his unread never-again list (P3f). */
+  options: { addsHardStop?: boolean } = {}): Promise<'saved' | 'refused' | 'stuck' | 'unread'> {
   const weeks = changedWeeks(before, after)
-  const saved = await Promise.allSettled(weeks.map(w => saveMesocycleWeek(profileId, w)))
+  const saved = await Promise.allSettled(weeks.map(w => saveMesocycleWeek(profileId, w, { addsHardStop: options.addsHardStop })))
   if (saved.every(r => r.status === 'fulfilled')) return 'saved'
+  // REFUSED WHOLE BECAUSE HIS SETTINGS ARE UNREAD (P3f): the guard refuses before anything is written, so nothing
+  // landed and there is nothing to put back; the screen says the app's own sentence.
+  if (saved.every(r => r.status === 'rejected' && r.reason instanceof BansUnreadError)) return 'unread'
   console.error(`${who}: persisting failed`, saved.find(r => r.status === 'rejected'))
   const landed = weeks.filter((_, i) => saved[i].status === 'fulfilled')
   const putBack = await Promise.allSettled(landed.map(w => {
     const was = before.find(b => b.week_number === w.week_number)
-    return was ? saveMesocycleWeek(profileId, was) : Promise.resolve()
+    // A put-back restores weeks already stored, so it never waits on his unread list (P3f): a refusal here would leave
+    // the plan eased with nothing to end it.
+    return was ? saveMesocycleWeek(profileId, was, { addsHardStop: true }) : Promise.resolve()
   }))
   // A REFUSED PUT-BACK IS SAID (B6 third review, D): weeks that landed are still eased, with no row to end them.
   if (putBack.some(r => r.status === 'rejected')) { console.error(`${who}: putting the weeks that landed back failed too`); return 'stuck' }
@@ -1363,7 +1373,7 @@ export async function executeEquipmentAdaptation(
 
   const savedKit = await saveEaseOffWeeks(profile.id, mesocycle, result.mesocycle, 'executeEquipmentAdaptation')
   if (savedKit !== 'saved') {
-    return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: savedKit === 'stuck' ? EASE_OFF_HALF_SAVED : didNotSave('The adaptation') }] } }
+    return { mesocycle: result.mesocycle, preImage, record, receipt: { landed: [], failed: [{ op: 'save', error: savedKit === 'stuck' ? EASE_OFF_HALF_SAVED : planSaveFailureText(savedKit === 'unread' ? new BansUnreadError() : null, didNotSave('The adaptation')) }] } }
   }
 
   return {
@@ -1475,7 +1485,7 @@ export async function executeVolumeChange(
   for (const week of next) {
     if (!payload.weekNumbers.includes(week.week_number)) continue
     try { if (profile.id) await saveMesocycleWeek(profile.id, week); savedWeeks++ }
-    catch { failed.push({ op: 'save', error: `Week ${week.week_number} didn't save` }) }
+    catch (err) { failed.push({ op: 'save', error: planSaveFailureText(err, `Week ${week.week_number} didn't save`) }) }
   }
 
   // NOTHING LANDED IF NO WEEK SAVED (chat walk C4, 19 Nov 2026): the lines above describe the change, and with every
@@ -1546,7 +1556,7 @@ export async function executeSessionShorten(
   )
 
   try { if (profile.id) await saveMesocycleWeek(profile.id, settled.week) }
-  catch { failed.push({ op: 'save', error: didNotSave('That') }) }
+  catch (err) { failed.push({ op: 'save', error: planSaveFailureText(err, didNotSave('That')) }) }
 
   // ONE WEEK, ONE WRITE: if it did not save, nothing landed (see executeVolumeChange).
   if (failed.length > 0) return { mesocycle, preImage, receipt: { landed: [], failed } }
@@ -1614,7 +1624,7 @@ export async function executeSessionRebuild(
 
   const settledWeek = result.mesocycle.find(w => w.week_number === payload.weekNumber)
   try { if (profile.id && settledWeek) await saveMesocycleWeek(profile.id, settledWeek) }
-  catch { failed.push({ op: 'save', error: didNotSave('That') }) }
+  catch (err) { failed.push({ op: 'save', error: planSaveFailureText(err, didNotSave('That')) }) }
 
   // ONE WEEK, ONE WRITE: if it did not save, nothing landed (see executeVolumeChange).
   if (failed.length > 0) return { mesocycle, preImage, receipt: { landed: [], failed } }
@@ -1667,7 +1677,7 @@ export async function executeSessionKindToday(
   const failed: { op: string; error: string }[] = []
   const week = done.mesocycle.find(w => w.week_number === payload.weekNumber)
   try { if (profile.id && week) await saveMesocycleWeek(profile.id, week) }
-  catch { failed.push({ op: 'save', error: didNotSave('That') }) }
+  catch (err) { failed.push({ op: 'save', error: planSaveFailureText(err, didNotSave('That')) }) }
   return { mesocycle: failed.length > 0 ? mesocycle : done.mesocycle, preImage, receipt: { landed: failed.length > 0 ? [] : landed, failed } }
 }
 
@@ -1826,7 +1836,7 @@ export async function executeCardioSession(
     await saveScopedEdit(profile.id, next, payload.weekNumber, payload.scope)
   } catch (err) {
     console.error('executeCardioSession: persisting failed', err)
-    return { mesocycle: next, preImage, receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('That session') }] } }
+    return { mesocycle: next, preImage, receipt: { landed: [], failed: [{ op: 'save', error: planSaveFailureText(err, didNotSave('That session')) }] } }
   }
 
   return { mesocycle: next, preImage, receipt: { landed, failed } }
@@ -1882,7 +1892,7 @@ export async function executeScheduleChange(
     for (const week of rebuild.mesocycle) {
       if (week.week_number < payload.fromWeek) continue
       try { await saveMesocycleWeek(profile.id, week) }
-      catch { failed.push({ op: 'save', error: `Week ${week.week_number} didn't save` }) }
+      catch (err) { failed.push({ op: 'save', error: planSaveFailureText(err, `Week ${week.week_number} didn't save`) }) }
     }
   }
 
@@ -1954,7 +1964,7 @@ export async function executeStyleChange(
     for (const week of rebuild.mesocycle) {
       if (week.week_number < payload.fromWeek) continue
       try { await saveMesocycleWeek(profile.id, week) }
-      catch { failed.push({ op: 'save', error: `Week ${week.week_number} didn't save` }) }
+      catch (err) { failed.push({ op: 'save', error: planSaveFailureText(err, `Week ${week.week_number} didn't save`) }) }
     }
   }
 
@@ -2051,7 +2061,7 @@ export async function executeGoalChange(
     for (const week of rebuild.mesocycle) {
       if (week.week_number < payload.fromWeek) continue
       try { await saveMesocycleWeek(profile.id, week) }
-      catch { failed.push({ op: 'save', error: `Week ${week.week_number} didn't save` }) }
+      catch (err) { failed.push({ op: 'save', error: planSaveFailureText(err, `Week ${week.week_number} didn't save`) }) }
     }
   }
 
@@ -2113,7 +2123,7 @@ export async function executeRunningGoal(
       for (const week of rebuild.mesocycle) {
         if (week.week_number < payload.fromWeek) continue
         try { await saveMesocycleWeek(profile.id, week) }
-        catch { failed.push({ op: 'save', error: `Week ${week.week_number} didn't save` }) }
+        catch (err) { failed.push({ op: 'save', error: planSaveFailureText(err, `Week ${week.week_number} didn't save`) }) }
       }
     }
   }
@@ -2174,7 +2184,7 @@ export async function executeEnjoyedTraining(
       for (const week of rebuild.mesocycle) {
         if (week.week_number < payload.fromWeek) continue
         try { await saveMesocycleWeek(profile.id, week) }
-        catch { failed.push({ op: 'save', error: `Week ${week.week_number} didn't save` }) }
+        catch (err) { failed.push({ op: 'save', error: planSaveFailureText(err, `Week ${week.week_number} didn't save`) }) }
       }
     }
   }
@@ -2223,7 +2233,7 @@ export async function executeCardioDays(
       for (const week of rebuild.mesocycle) {
         if (week.week_number < payload.fromWeek) continue
         try { await saveMesocycleWeek(profile.id, week) }
-        catch { failed.push({ op: 'save', error: `Week ${week.week_number} didn't save` }) }
+        catch (err) { failed.push({ op: 'save', error: planSaveFailureText(err, `Week ${week.week_number} didn't save`) }) }
       }
     }
   }
@@ -2284,7 +2294,7 @@ export async function executeSessionLength(
     for (const week of rebuild.mesocycle) {
       if (week.week_number < payload.fromWeek) continue
       try { await saveMesocycleWeek(profile.id, week) }
-      catch { failed.push({ op: 'save', error: `Week ${week.week_number} didn't save` }) }
+      catch (err) { failed.push({ op: 'save', error: planSaveFailureText(err, `Week ${week.week_number} didn't save`) }) }
     }
   }
 
@@ -2758,7 +2768,7 @@ export async function executeConcurrentActivity(
     for (const week of rebuild.mesocycle) {
       if (week.week_number < payload.fromWeek) continue
       try { await saveMesocycleWeek(profile.id, week) }
-      catch { failed.push({ op: 'save', error: `Week ${week.week_number} didn't save` }) }
+      catch (err) { failed.push({ op: 'save', error: planSaveFailureText(err, `Week ${week.week_number} didn't save`) }) }
     }
   }
 
@@ -2842,7 +2852,7 @@ export async function executeSecondSportVolume(
     for (const week of rebuild.mesocycle) {
       if (week.week_number < payload.fromWeek) continue
       try { await saveMesocycleWeek(profile.id, week) }
-      catch { failed.push({ op: 'save', error: `Week ${week.week_number} didn't save` }) }
+      catch (err) { failed.push({ op: 'save', error: planSaveFailureText(err, `Week ${week.week_number} didn't save`) }) }
     }
   }
 
@@ -2986,7 +2996,7 @@ export async function executeExerciseDose(
   const slot = done.mesocycle.find(w => w.week_number === payload.weekNumber)?.days.find(d => d.day === payload.dayName)?.exercises[payload.exIndex]
   const landed = [`${payload.exerciseName}: ${slot ? `${slot.sets} × ${slot.reps}${slot.suggested_load_kg != null ? ` @ ${slot.suggested_load_kg} kg` : ''}` : 'changed'}`]
   try { if (profile.id) await saveScopedEdit(profile.id, done.mesocycle, payload.weekNumber, payload.scope) }
-  catch { return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: didNotSave('That change') }] } } }
+  catch (err) { return { mesocycle, preImage, receipt: { landed: [], failed: [{ op: 'save', error: planSaveFailureText(err, didNotSave('That change')) }] } } }
   return { mesocycle: done.mesocycle, preImage, receipt: { landed, failed: [] } }
 }
 

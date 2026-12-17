@@ -10,7 +10,7 @@ import { forgetAllScreenEdits } from '@/lib/screen-edit-undo'
 import { emptyMealsOf } from '@/lib/empty-meal'
 import { ShowNumbersContext } from '@/lib/show-numbers'
 import { couldNot, targetsMoved, mealsDrifted, type TargetMoveCause } from '@/lib/coach-voice'
-import { useState, useEffect, useRef, lazy, Suspense, useMemo } from 'react'
+import { useState, useEffect, useRef, lazy, Suspense, useMemo, useSyncExternalStore } from 'react'
 import { isPhoneApp } from '@/lib/steps-store'
 import { keepExerciseLive } from '@/lib/watch-sync'
 import { watchLastSeen, WATCH_SEEN } from '@/lib/watch-seen'
@@ -63,7 +63,8 @@ import { checkMealRefit, isRefitDeclined, declineRefit, type MealRefit } from '@
 import { gradeDay } from '@/lib/meal-day-grade'
 import { supabase } from '@/lib/supabase'
 import { describeRebuild } from '@/lib/rebuild-card'
-import { saveMesocycle, saveMesocycleWeek, saveScopedEdit, restoreMesocycle } from '@/lib/mesocycle-persistence'
+import { saveMesocycle, saveMesocycleWeek, saveScopedEdit, restoreMesocycle, setKeptWeekSettler } from '@/lib/mesocycle-persistence'
+import { settleKeptWeek, settlePlanForBans, causeAddsHardStop } from '@/lib/bans-settle'
 import { repricePrimerSlots } from '@/lib/primer-repair'
 import { placeSavedCompounds } from '@/lib/compound-repair'
 import { snapPlanStart } from '@/lib/plan-week'
@@ -196,7 +197,8 @@ import { InsightBanner } from '@/components/ui/insight-banner'
 import type { TrainerNudgeProps } from '@/components/TrainerNudge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { getActiveFacts, getActiveGoals, getActiveContextFacts, createFact, createContextFact, createGoal, type UserFactRow, type UserGoalRow, type UserContextFactRow } from '@/lib/memory-store'
-import { setStandingExclusions, onBansUnread } from '@/lib/standing-exclusions'
+import { makeMemoryReader } from '@/lib/memory-read'
+import { setStandingExclusions, onBansUnread, beginBansRead, landBansRead, standingExclusionsKnown, subscribeStandingExclusions, standingExclusionsVersion, planSaveFailureText } from '@/lib/standing-exclusions'
 import { compileExerciseExclusions, compileFoodDislikes, compileTimingRules, compileSoftExercisePreferences, compileSoftFoodPreferences, compileTrainingDayOverrides, compileKnownLiftOverrides, compileKitStatements, kitFactsIn, resolveFoodTarget, resolveExerciseTarget } from '@/lib/fact-compiler'
 import { profileWithKit, kitStatementFact, describeKitStatement } from '@/lib/kit-list'
 import { makeKitController, clearKitStatements, type KitController } from '@/lib/kit-change'
@@ -255,9 +257,6 @@ function App() {
   // HIS NEVER-AGAIN BANS ARE KNOWN OR NOT (P3e item 1), declared once, before any road can run: the copy kept from the
   // last open was a read; with none, they are not read until the restore below reads them.
   useState(() => { setStandingExclusions(boot?.facts ? compileExerciseExclusions(boot.facts) : null); return null })
-  // The facts as last drawn, for the restore below to ask whether anything has read them since the kept copy.
-  const memoryFactsNow = useRef(memoryFacts)
-  memoryFactsNow.current = memoryFacts
   /**
    * THE PROFILE AS SAVED, and beside it THE PROFILE EVERYTHING IS HANDED.
    *
@@ -911,25 +910,15 @@ function App() {
   }
   // `onlyIfShown`: the boot restore's reads land only for the profile still on screen (B6 review, 3b). Setup's own reads
   // run before its profile is shown, so they never pass it.
-  const reloadMemory = async (profileId: string, onlyIfShown = false) => {
-    let read: [UserFactRow[], UserGoalRow[], UserContextFactRow[]]
-    try {
-      read = await Promise.all([getActiveFacts(profileId), getActiveGoals(profileId), getActiveContextFacts(profileId)])
-    } catch (err) {
-      // A FAILED READ IS NOT "NO BANS" (P3e item 1): the list he has now is not known, so no road stores a plan until a
-      // read lands. The caller still hears the failure.
-      if (!onlyIfShown || shownProfileId.current === profileId) setStandingExclusions(null)
-      throw err
-    }
-    const [facts, goals, contextFacts] = read
-    if (onlyIfShown && shownProfileId.current !== profileId) return
-    // AT ONCE, not on the next render: a road in the same handler as a ban or an unban (the ban's own save, its Undo)
-    // reads the list as it now is.
-    setStandingExclusions(compileExerciseExclusions(facts))
-    setMemoryFacts(facts)
-    setMemoryGoals(goals)
-    setMemoryContextFacts(contextFacts)
-  }
+  // ONE READ OF HIS MEMORY (memory-read.ts, P3f): his bans from the facts read alone, never downgraded by a failed re-read,
+  // the newest read winning, and none begun before a New Plan landing on the next person.
+  const memoryReader = useRef(makeMemoryReader({
+    getFacts: getActiveFacts, getGoals: getActiveGoals, getContext: getActiveContextFacts,
+    bansOf: compileExerciseExclusions,
+    setFacts: setMemoryFacts, setGoals: setMemoryGoals, setContext: setMemoryContextFacts,
+  })).current
+  const reloadMemory = (profileId: string, onlyIfShown = false) =>
+    memoryReader.read(profileId, () => !onlyIfShown || shownProfileId.current === profileId)
   // Grocery list (VISION-ARCHITECTURE.md §5.4) — a snapshot for the chat's
   // "what's on my list" context and chat-add merge decisions. Not the Meals
   // tab's source of truth (GroceryList.tsx owns its own live state) — this
@@ -967,6 +956,8 @@ function App() {
     return () => onBansUnread(null)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id])
+  // WHETHER HIS BANS ARE READ, as React sees it (P3f): the open-time roads below re-run the moment they become known.
+  const bansVersion = useSyncExternalStore(subscribeStandingExclusions, standingExclusionsVersion)
   const effectiveDislikedFoods = compiledFoodDislikes
   /**
    * THE KIT LIST'S ONE CONTROLLER (kit-change.ts). Profile's ticks and the
@@ -1387,6 +1378,8 @@ function App() {
     const quiet = <T,>(p: PromiseLike<T>): Promise<T> => { const q = Promise.resolve(p); q.catch(() => {}); return q }
     const profileP = quiet(supabase.from('fitness_profiles').select('*').eq('id', ownedId).maybeSingle())
     let factsUnread = false
+    // The restore's own read of his bans takes its number with every other (P3f, newest wins).
+    const restoreBansToken = beginBansRead()
     const startReadsP = quiet(Promise.all([
       readPools(ownedId),
       supabase.from('exercise_plans').select('*').eq('profile_id', ownedId),
@@ -1723,7 +1716,7 @@ function App() {
     if (restoreClaimsScreen(!!boot, shownProfileId.current, boot?.profile?.id ?? null)) shownProfileId.current = savedProfile.id ?? null
     // His bans as just read, for the person now on screen; a failed read leaves them as they were (the kept copy's, or
     // not known), never "none" (P3e item 1). reloadMemory below reads them again either way.
-    if (!factsUnread && shownProfileId.current === savedProfile.id && stillAsKept(memoryFactsNow.current, boot?.facts)) setStandingExclusions(compileExerciseExclusions(restoredFacts))
+    if (shownProfileId.current === savedProfile.id) landBansRead(restoreBansToken, factsUnread ? null : compileExerciseExclusions(restoredFacts))
     setMemoryFacts(cur => (stillAsKept(cur, boot?.facts) ? restoredFacts : cur))
     setProfile(cur => (stillAsKept(cur, boot?.profile) ? savedProfile : cur))
     if (!weighInsUnread) setLatestWeightKg(cur => (stillAsKept(cur, boot?.latestWeightKg) ? restoredWeight : cur))
@@ -3159,7 +3152,8 @@ function App() {
     // THE SWEEP SEES WHAT FINISH SEES (the lead's re-review of f88f3f0, item 6): the card's profile, ease-offs laid over,
     // and only once the ease-off read has landed (item 2: a read not landed or failed is not known, so nothing is swept on
     // a guess; it runs when the read lands).
-    if (!profile?.id || !planReady || !sweepToday || !adaptationsKnown) return
+    // NOT WHILE HIS BANS ARE UNREAD (P3f): its save would be refused; it runs again the moment they are read (bansVersion).
+    if (!profile?.id || !planReady || !sweepToday || !adaptationsKnown || !standingExclusionsKnown()) return
     let live = true
     sweepCalibrationWeek({
       profileId: profile.id,
@@ -3177,7 +3171,7 @@ function App() {
     }).catch(err => console.error('[calibration-anchor] the sweep failed:', err))
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id, planReady, mesocycleCreatedAt, sweepToday, logsVersion, coachDataVersion, adaptationsKnown])
+  }, [profile?.id, planReady, mesocycleCreatedAt, sweepToday, logsVersion, coachDataVersion, adaptationsKnown, bansVersion])
 
   // A SAVED PLAN TAKES THE CURRENT WARM-UP PRICE AND PUTS ITS COMPOUNDS WITH THE COMPOUNDS — ONE PASS, ONE SAVE (the
   // lead's review of b1575ff). primer-repair.ts: a warm-up weight written by an older rule (his 8 kg swing) is repriced.
@@ -3186,7 +3180,8 @@ function App() {
   // "Train anyway" and anything logged today, and a started session is never redrawn; it is put right from next week.
   // A save that fails says so, once, where adaptation notes show.
   useEffect(() => {
-    if (!profile?.id || !planReady) return
+    // Not while his bans are unread (P3f): the save would be refused; it runs again when they are read.
+    if (!profile?.id || !planReady || !standingExclusionsKnown()) return
     const profileId = profile.id
     const liveWeek = getActiveMesocycleWeek(mesocycleCreatedAt ?? profile.created_at, getAppNow(profileId), mesocycleNow.current.length || 4)
     const primed = repricePrimerSlots(mesocycleNow.current, profile)
@@ -3199,7 +3194,44 @@ function App() {
       setAdaptationMessages(prev => [...prev, { text: "I tidied your plan's warm-up weights and exercise order but couldn't save it just now. It will try again next time you open the app." }])
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id, planReady, profile?.weight_kg, profile?.training_experience, profile?.gender])
+  }, [profile?.id, planReady, profile?.weight_kg, profile?.training_experience, profile?.gender, bansVersion])
+
+  // THE OPEN-TIME SETTLE (P3f): a plan saved while his never-again list was unread (a road that ADDS a hard stop never
+  // waits on it) is settled against the list once it is read, from this week on, a trained day or one in progress left
+  // as it is. Runs on open and whenever the list changes; saves only the weeks it changed.
+  useEffect(() => {
+    if (!profile?.id || !planReady || !adaptationsKnown || !standingExclusionsKnown()) return
+    let live = true
+    const profileId = profile.id
+    const forProfile = poolProfile ?? profile
+    const createdAt = mesocycleCreatedAt ?? profile.created_at
+    loadPlanEditContext(profile, mesocycleNow.current, createdAt).then(context => {
+      if (!live || context.readFailed || !standingExclusionsKnown()) return
+      const before = mesocycleNow.current
+      const liveWeek = getActiveMesocycleWeek(createdAt, getAppNow(profileId), before.length || 4)
+      return settlePlanForBans(before, forProfile, liveWeek, context.isProtected, createdAt).then(r => {
+        // Only onto the plan it read (a road that wrote since will settle on its own tail), and only what changed.
+        if (!live || r.changed.length === 0 || mesocycleNow.current !== before) return
+        setMesocycle(r.weeks)
+        return Promise.all(r.weeks.filter(w => r.changed.includes(w.week_number)).map(w => saveMesocycleWeek(profileId, w)))
+      })
+    }).catch(err => console.error('[bans-settle] could not settle or save:', err))
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id, planReady, adaptationsKnown, bansVersion])
+
+  // A WEEK KEPT ON THE PHONE IS SETTLED AGAINST HIS BANS BEFORE IT IS SENT (P3f): kept while they were unread, it never met
+  // them. Days after today only (bans-settle.ts).
+  const keptSettleInputs = useRef({ profile: poolProfile ?? profile, createdAt: mesocycleCreatedAt ?? profile?.created_at })
+  keptSettleInputs.current = { profile: poolProfile ?? profile, createdAt: mesocycleCreatedAt ?? profile?.created_at }
+  useEffect(() => {
+    setKeptWeekSettler((profileId, week) => {
+      const { profile: p, createdAt } = keptSettleInputs.current
+      if (!p || p.id !== profileId) return week
+      return settleKeptWeek(week, p, createdAt, getLocalDateString(getAppNow(profileId)))
+    })
+    return () => setKeptWeekSettler(null)
+  }, [])
 
   /**
    * The write behind a ban — recording the preference, rewriting the plan,
@@ -3375,7 +3407,9 @@ function App() {
         // Same reasoning as the ban path: this is an EDIT of the live plan,
         // so the original creation time has to survive or live-week
         // detection rewinds to week 1.
-        await saveMesocycle(p.id!, rebuilt, mesocycleCreatedAt ?? p.created_at)
+        // A REBUILD THAT ADDS A HARD STOP (a due date, an injury, a condition) never waits on his unread never-again list
+        // (P3f); his bans reach it at the open-time settle. Any other rebuild is refused while they are unread.
+        await saveMesocycle(p.id!, rebuilt, mesocycleCreatedAt ?? p.created_at, { addsHardStop: causeAddsHardStop(cause, p) })
       } catch (err) {
         // The profile change itself already landed and is real. Only the plan
         // rewrite failed, so say exactly that rather than implying the injury
@@ -3383,7 +3417,7 @@ function App() {
         console.error('Persisting rebuild failed:', err)
         if (!stillShown(p.id)) return REBUILD_SUPERSEDED
         setMesocycle(previous)
-        return "That change is saved, but your plan couldn't be rebuilt right now — reopen the app to try again."
+        return planSaveFailureText(err, "That change is saved, but your plan couldn't be rebuilt right now — reopen the app to try again.")
       }
       if (!stillShown(p.id)) return REBUILD_SUPERSEDED
       setMesocycle(rebuilt)
@@ -3460,12 +3494,13 @@ function App() {
     })
     setMesocycle(weeks)
     try {
-      await saveMesocycle(n.p.id, weeks, mesocycleCreatedAt ?? n.p.created_at)
+      // Her pregnancy rules ride with this Undo (a hard stop kept), so it never waits on his unread list (P3f).
+      await saveMesocycle(n.p.id, weeks, mesocycleCreatedAt ?? n.p.created_at, { addsHardStop: true })
     } catch (err) {
       console.error('Undoing the due-date rebuild failed:', err)
       if (!stillShown(n.p.id)) return
       setMesocycle(n.rebuilt)
-      setWriteError("That couldn't be undone just now. Your plan still follows your weeks.")
+      setWriteError(planSaveFailureText(err, "That couldn't be undone just now. Your plan still follows your weeks."))
       return
     }
     if (!stillShown(n.p.id)) return
@@ -3762,7 +3797,7 @@ function App() {
       // profile must not start life wearing the old one's kit.
       setMemoryFacts([])
       // ...nor the old one's never-again list: not known until the next person has one (P3e item 1).
-      setStandingExclusions(null)
+      memoryReader.forget()
       // NOTHING OF THE LAST PERSON SURVIVES A NEW PLAN (his Sal and Margaret test, 14 Nov 2026). The app is not
       // reloaded, so every piece of per-profile state is cleared here by name. The weight anchor was the serious one:
       // left set, the next profile's targets were worked out at the LAST person's weight (Margaret, who gave none,

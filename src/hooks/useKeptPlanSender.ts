@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { keptPlanWeeks, sendKeptPlanWeeks, subscribeKeptPlanWeeks } from '@/lib/mesocycle-persistence'
+import { subscribeStandingExclusions } from '@/lib/standing-exclusions'
 
 /** How often a plan change kept on the phone is offered to the server while the app stays open. */
 const KNOCK_MS = 20_000
@@ -23,7 +24,9 @@ export function useKeptPlanSender(profileId: string | null | undefined, onSent?:
     const knock = window.setInterval(send, KNOCK_MS)
     // A change kept just now starts the knocking on its own; nothing to do here but be subscribed for the count.
     const off = subscribeKeptPlanWeeks(() => {})
-    return () => { stopped = true; window.removeEventListener('online', send); window.clearInterval(knock); off() }
+    // A week kept while his never-again list was unread goes the moment the list is read (P3f), not on the next knock.
+    const offBans = subscribeStandingExclusions(send)
+    return () => { stopped = true; window.removeEventListener('online', send); window.clearInterval(knock); off(); offBans() }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- onSent is a callback, not a reason to re-arm
   }, [profileId])
 }
