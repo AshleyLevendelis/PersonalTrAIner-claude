@@ -196,7 +196,7 @@ import { InsightBanner } from '@/components/ui/insight-banner'
 import type { TrainerNudgeProps } from '@/components/TrainerNudge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { getActiveFacts, getActiveGoals, getActiveContextFacts, createFact, createContextFact, createGoal, type UserFactRow, type UserGoalRow, type UserContextFactRow } from '@/lib/memory-store'
-import { setStandingExclusions } from '@/lib/standing-exclusions'
+import { setStandingExclusions, onBansUnread } from '@/lib/standing-exclusions'
 import { compileExerciseExclusions, compileFoodDislikes, compileTimingRules, compileSoftExercisePreferences, compileSoftFoodPreferences, compileTrainingDayOverrides, compileKnownLiftOverrides, compileKitStatements, kitFactsIn, resolveFoodTarget, resolveExerciseTarget } from '@/lib/fact-compiler'
 import { profileWithKit, kitStatementFact, describeKitStatement } from '@/lib/kit-list'
 import { makeKitController, clearKitStatements, type KitController } from '@/lib/kit-change'
@@ -251,7 +251,15 @@ function App() {
   const [boot] = useState<BootSnapshot | null>(() => {
     try { return readBootSnapshot(localStorage.getItem(STORAGE_KEY)) } catch { return null }
   })
-  const [memoryFacts, setMemoryFacts] = useState<UserFactRow[]>(() => boot?.facts ?? [])
+  const [memoryFacts, setMemoryFacts] = useState<UserFactRow[]>(() => {
+    // HIS NEVER-AGAIN BANS ARE KNOWN OR NOT (P3e item 1), declared before any road can run: the copy kept from the last
+    // open was a read; with none, they are not read until the restore below reads them.
+    setStandingExclusions(boot?.facts ? compileExerciseExclusions(boot.facts) : null)
+    return boot?.facts ?? []
+  })
+  // The facts as last drawn, for the restore below to ask whether anything has read them since the kept copy.
+  const memoryFactsNow = useRef(memoryFacts)
+  memoryFactsNow.current = memoryFacts
   /**
    * THE PROFILE AS SAVED, and beside it THE PROFILE EVERYTHING IS HANDED.
    *
@@ -906,8 +914,20 @@ function App() {
   // `onlyIfShown`: the boot restore's reads land only for the profile still on screen (B6 review, 3b). Setup's own reads
   // run before its profile is shown, so they never pass it.
   const reloadMemory = async (profileId: string, onlyIfShown = false) => {
-    const [facts, goals, contextFacts] = await Promise.all([getActiveFacts(profileId), getActiveGoals(profileId), getActiveContextFacts(profileId)])
+    let read: [UserFactRow[], UserGoalRow[], UserContextFactRow[]]
+    try {
+      read = await Promise.all([getActiveFacts(profileId), getActiveGoals(profileId), getActiveContextFacts(profileId)])
+    } catch (err) {
+      // A FAILED READ IS NOT "NO BANS" (P3e item 1): the list he has now is not known, so no road stores a plan until a
+      // read lands. The caller still hears the failure.
+      if (!onlyIfShown || shownProfileId.current === profileId) setStandingExclusions(null)
+      throw err
+    }
+    const [facts, goals, contextFacts] = read
     if (onlyIfShown && shownProfileId.current !== profileId) return
+    // AT ONCE, not on the next render: a road in the same handler as a ban or an unban (the ban's own save, its Undo)
+    // reads the list as it now is.
+    setStandingExclusions(compileExerciseExclusions(facts))
     setMemoryFacts(facts)
     setMemoryGoals(goals)
     setMemoryContextFacts(contextFacts)
@@ -940,9 +960,15 @@ function App() {
   // favorite_cuisines/dietary_preferences/injuries were never duplicated
   // and still read straight off the profile.
   const effectiveExclusions = compiledExerciseExclusions
-  // HIS NEVER-AGAIN BANS FOR EVERY EDIT ROAD'S SETTLE (P3d item B): recorded where they are read, so a road that never had
-  // them in hand still keeps a banned move out of his stations. Idempotent: the same list every render.
-  setStandingExclusions(compiledExerciseExclusions)
+  // HIS NEVER-AGAIN BANS FOR EVERY EDIT ROAD'S SETTLE (P3d item B) are recorded where they are READ (the boot copy above,
+  // the restore and reloadMemory), never on render: a render after a road's own ban would put back the list from before
+  // it. A save refused while they are not known asks for them again (P3e item 1).
+  useEffect(() => {
+    const id = profile?.id
+    onBansUnread(id ? () => { reloadMemory(id, true).catch(err => console.error('Re-reading your never-again list failed:', err)) } : null)
+    return () => onBansUnread(null)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id])
   const effectiveDislikedFoods = compiledFoodDislikes
   /**
    * THE KIT LIST'S ONE CONTROLLER (kit-change.ts). Profile's ticks and the
@@ -1362,6 +1388,7 @@ function App() {
     // the target's weight only as its fallback, so it is handed over as a promise and awaited only there.
     const quiet = <T,>(p: PromiseLike<T>): Promise<T> => { const q = Promise.resolve(p); q.catch(() => {}); return q }
     const profileP = quiet(supabase.from('fitness_profiles').select('*').eq('id', ownedId).maybeSingle())
+    let factsUnread = false
     const startReadsP = quiet(Promise.all([
       readPools(ownedId),
       supabase.from('exercise_plans').select('*').eq('profile_id', ownedId),
@@ -1372,6 +1399,7 @@ function App() {
       // the tier alone, as before any of this existed, and says so.
       getActiveFacts(ownedId).catch(err => {
         console.error('Could not read what you have told the app, so your kit is being read from your equipment setting alone:', err)
+        factsUnread = true
         return [] as UserFactRow[]
       }),
     ]))
@@ -1696,6 +1724,9 @@ function App() {
     // or another person since then keeps theirs, so B6's cross-profile guard stands).
     if (restoreClaimsScreen(!!boot, shownProfileId.current, boot?.profile?.id ?? null)) shownProfileId.current = savedProfile.id ?? null
     setMemoryFacts(cur => (stillAsKept(cur, boot?.facts) ? restoredFacts : cur))
+    // His bans as just read, for the person now on screen; a failed read leaves them as they were (the kept copy's, or
+    // not known), never "none" (P3e item 1). reloadMemory below reads them again either way.
+    if (!factsUnread && shownProfileId.current === savedProfile.id && stillAsKept(memoryFactsNow.current, boot?.facts)) setStandingExclusions(compileExerciseExclusions(restoredFacts))
     setProfile(cur => (stillAsKept(cur, boot?.profile) ? savedProfile : cur))
     if (!weighInsUnread) setLatestWeightKg(cur => (stillAsKept(cur, boot?.latestWeightKg) ? restoredWeight : cur))
     // A kept copy's targets beat a guess; with no copy, the anchor is left unset rather than set from a fallback.
@@ -1956,7 +1987,11 @@ function App() {
         })
         .catch(console.error)
     }
-    if (restoredProfile.id) { void reloadMemory(restoredProfile.id, true); void reloadGrocery(restoredProfile.id, true) }
+    if (restoredProfile.id) {
+      // A failed read is said, never an unhandled rejection; the bans stay not known and the next save asks again.
+      reloadMemory(restoredProfile.id, true).catch(err => console.error('Reading what you have told the app failed:', err))
+      void reloadGrocery(restoredProfile.id, true)
+    }
 
     // Version today's targets when they differ from the last snapshot —
     // fire-and-forget; the M3 trend loop reads this history. changedFromPrior
@@ -2448,6 +2483,9 @@ function App() {
     if (data) {
       enrichedProfile.id = data.id
       localStorage.setItem(STORAGE_KEY, data.id)
+      // A NEW ACCOUNT'S NEVER-AGAIN LIST IS KNOWN (P3e item 1): setup's own dislikes, nothing else can exist yet. The
+      // memory re-reads below replace it with the rows as written.
+      setStandingExclusions(resolvedDislikeRefs)
       // THE FIRST ANCHOR. The 1 kg rule compares the 7-day average with "the
       // average that last set the target", and at sign-up nothing had recorded
       // one — so the first weigh-in became it, and 82 kg -> 81.2 kg the same
@@ -2655,7 +2693,9 @@ function App() {
         // Full-fidelity save — every week, with loads/phase/warmup intact.
         // Passing mesocycleData directly (not the `mesocycle` state) matters:
         // setMesocycle() below hasn't run yet, so the state is still empty.
-        await saveMesocycle(data.id, mesocycleData, getAppNow(data.id).toISOString())
+        // His FIRST plan, built with setup's own exercise dislikes in hand (a new account has no other never-again row), so
+        // an unread standing list cannot have been missed (P3e item 1).
+        await saveMesocycle(data.id, mesocycleData, getAppNow(data.id).toISOString(), { ownBans: true })
       } catch (err) {
         console.error('Persisting mesocycle failed:', err)
       }
@@ -3723,6 +3763,8 @@ function App() {
       // handed to every tab is derived from them (the kit list), so a new
       // profile must not start life wearing the old one's kit.
       setMemoryFacts([])
+      // ...nor the old one's never-again list: not known until the next person has one (P3e item 1).
+      setStandingExclusions(null)
       // NOTHING OF THE LAST PERSON SURVIVES A NEW PLAN (his Sal and Margaret test, 14 Nov 2026). The app is not
       // reloaded, so every piece of per-profile state is cleared here by name. The weight anchor was the serious one:
       // left set, the next profile's targets were worked out at the LAST person's weight (Margaret, who gave none,

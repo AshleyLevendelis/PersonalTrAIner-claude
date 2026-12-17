@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import type { MesocycleWeek } from './types'
 import { toRow, fromRow, type MesocycleWeekRow } from './mesocycle-shape'
 import { snapPlanStart } from './plan-week'
+import { refuseWhileBansUnread, standingExclusionsKnown } from './standing-exclusions'
 
 // ---------------------------------------------------------------------------
 // Full-fidelity mesocycle round-trip (see the mesocycle_weeks migration for
@@ -22,8 +23,14 @@ export { toRow, fromRow }
  * creation time forward, or the delete+insert would stamp "now" and silently
  * rewind the trainee to week 1. Omit it only for a genuinely NEW plan.
  */
-export async function saveMesocycle(profileId: string, weeks: MesocycleWeek[], preserveCreatedAt?: string): Promise<void> {
+export async function saveMesocycle(
+  profileId: string, weeks: MesocycleWeek[], preserveCreatedAt?: string,
+  /** `ownBans`: the road built this plan with his whole never-again list in its own hand (setup's first plan), so an
+   *  unread standing list cannot have been missed. Every other road is refused while it is not known (P3e item 1). */
+  options: { ownBans?: boolean } = {},
+): Promise<void> {
   if (weeks.length === 0) return
+  if (!options.ownBans) refuseWhileBansUnread()
 
   // UPSERT FIRST, TRIM SECOND. This was `delete every row, then insert`, and
   // between those two calls the trainee had NO PLAN IN THE DATABASE. A dropped
@@ -161,6 +168,8 @@ export function weeksTouchedByScope(
 }
 
 export async function saveMesocycleWeek(profileId: string, week: MesocycleWeek): Promise<void> {
+  // NEVER A WEEK SETTLED WITHOUT HIS BANS (P3e item 1): while they are not read, nothing is stored.
+  refuseWhileBansUnread()
   const { error } = await supabase
     .from('mesocycle_weeks')
     .upsert(toRow(profileId, week), { onConflict: 'profile_id,week_number' })
@@ -252,6 +261,9 @@ export const SAVE_WEEK_WAIT_MS = 6000
 
 /** One week, saved now or kept for later. Throws only on a real refusal. */
 export async function saveWeekKeepingOffline(profileId: string, week: MesocycleWeek): Promise<'saved' | 'kept'> {
+  // Before the offline net: with no signal any error reads as "no network", and a week settled without his bans would
+  // be kept on the phone and sent later. A refusal is a refusal.
+  refuseWhileBansUnread()
   try {
     // A SAVE THAT HANGS IS KEPT, NOT WAITED ON (his report 27 Nov 2026: a swap sat on "Applying…" on a gym's signal,
     // where the request neither lands nor fails). Past the limit it is treated as no signal: the week is kept on the
@@ -277,6 +289,9 @@ let flushing: Promise<number> | null = null
 export function sendKeptPlanWeeks(profileId: string): Promise<number> {
   if (flushing) return flushing
   flushing = (async () => {
+    // A week kept on the phone was settled with his bans known; while they are not read now (an open whose read has not
+    // landed), it waits for the next knock rather than being refused and dropped.
+    if (!standingExclusionsKnown()) return keptPlanWeeks(profileId).size
     for (const week of keptPlanWeeks(profileId).values()) {
       try { await saveMesocycleWeek(profileId, week) } catch (error) {
         // A refusal will be refused again: drop it rather than knock for ever. The screen already shows the edit, and
