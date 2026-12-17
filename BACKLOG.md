@@ -2,6 +2,56 @@
 
 Newest first. One line each.
 
+- [x] **THE BANS GUARD REWORKED, 17 DEC 2026, builder P3f, branch `claude/p3-followups`.** An independent review of P3e
+  found its "bans known" guard did more harm than the gap it closed: a failed RE-read made a known list unknown (so every
+  save was refused), a goals or context read failing did the same, an older read could put back a list missing a ban, a
+  read for the last person could land after New Plan, the offline net REFUSED a gym-floor swap (against his 10 Nov
+  "offline comes first"), the kept-week sender dropped a week whose save was refused for unread settings, roads that ADD
+  a hard stop (an injury, a due date) were blocked, the expiry sweep claimed an ease-off row then was refused and reopened
+  it, the open-time roads never re-ran once the list was read, and screens said "check your connection". And the P3e
+  ease-off fingerprint (JSON.stringify) did not survive a jsonb round trip, so every ending would have kept the stand-in.
+  WHAT CHANGED: (1) `memory-read.ts` (out of App.tsx so a gate drives it): his bans hang on the facts read alone; a failed
+  facts RE-read never downgrades a known list (only a read that has never succeeded leaves "not known"); goals and context
+  failures never touch it; newest read wins (facts AND goals); New Plan (`forget`) stops every read begun before it;
+  a ban added mid-read stops the older read landing (`standing-exclusions.ts` begin/landBansRead with a generation). The
+  restore's own facts read lands by the same token. (2) OFFLINE FIRST: with the list unread the screen's edit is KEPT on
+  the phone (never refused) and a read is asked for; the sender settles each kept week against the list as then read
+  (`bans-settle.ts settleKeptWeek`: days after today only) before sending, never drops one for want of the list (an
+  unread refusal mid-send keeps it and the rest), and knocks the moment the list is read. (3) Roads that ADD a hard stop
+  save with the stops they have (`addsHardStop`): the injury ease-off, a lasting injury, the due-date or pregnancy /
+  condition / injury-added rebuild (`causeAddsHardStop`) and its Undo, a ban (screen and coach), and an ease-off's
+  put-back. Red-flag paths save no plan (advice only), so nothing to unblock there. Every other road is still refused
+  while unread. (4) THE OPEN-TIME SETTLE (App): once the list is read, and whenever it changes, every untrained day from
+  the live week on has a banned lift replaced by the ban road and a banned station by the format settle; only changed
+  weeks are saved. (5) The expiry sweep checks "known" before claiming the row. (6) The testing-week sweep and the primer
+  repair wait for the list and re-run when it is read (`bansVersion`). (7) Every plan-save failure on the screen and in
+  the executors says "I couldn't read your settings just now, so nothing was changed. Try again in a moment." when that
+  is the cause (`planSaveFailureText`); a kit ease-off refused whole reports "unread", with nothing to put back.
+  THE FINGERPRINT: `canonical()` moved to `canonical.ts` (offer-still-holds uses it); the ease-off's left-prints use it;
+  a field still as left comes back; changed since and marked his (a lighter or readiness day, `format.lightened`, a
+  session he placed) it stays, and the lighter day's Undo target is pointed at the format he had (so Undo never brings
+  back the ended ease-off's stand-in); changed by anything else (the hard-day budget's easing: new kind, `eased`) it is
+  restored and settled ("if unsure, restore and settle"). `dayFingerprint` (lighter-today's Undo, readiness) now prints
+  the formats too, canonically, so a class day changed since refuses its Undo.
+  CSCS, mine: no prescription changes. A ban stays a hard stop; what changed is WHEN it bites (the save, the kept week's
+  send, or the open-time settle) so an injury or pregnancy stop, which is the more urgent hard stop, never waits on it.
+  Scope: nothing clinical. Checks: `test:bans-known` rewritten (43 checks, behavioural: the memory reader with failed
+  goals/facts reads, out-of-order reads, a ban mid-read, New Plan mid-read; the save layer offline and online; the sender
+  with a mid-send flip; ease-off unread), `test:workout-types` 9b corrected and 9d-9k new (jsonb round trip with
+  Postgres's key order, the class day reduced to {activity, duration, targetRpe, reason}, an eased field, the lighter
+  day's Undo after an ending, Undo on a class day, the kept-week settle, the open-time settle). Four older source pins
+  named the old code shape and were re-anchored on their property (`test:calibration-ramp` item 6, `test:silent-writes`,
+  `test:ease-off-guards` x2, `test:stand-ins-return`), each mutation-checked. 43 distinct mutations: 41 caught; five first
+  missed: three got a sharper or new check and were then caught (newest-wins for goals, the open-time settle's guard, the
+  sender's knock on a read), two were duplicate mechanisms (a sender pre-check behind the save's own refusal, an identity
+  return nothing read) and were simplified away. `test:bundle` budgets raised 1-3 kB to today's measurements
+  (598 / 754 / 1994 / 4328). SWEEP: the 242 logic gates reading any changed file (plus bundle, no-dead-code,
+  offline-ready): all green except `test:meal-quality` (no database here) and the five fixed above, re-run green.
+  Browser drivers: all 201 that load the real app page or the app's start (the 62 app-boot drivers, verify:gym-offline,
+  verify:workout-types included): 201 of 201 green, on the final source (three lanes in worktrees; the first four on the commit before, whose source is the same). No deploy or migration beyond the frontend. NOT DONE, named: the sender's knock on the
+  list being read is held by a source check only (no driver reaches it); the open-time settle costs one plan-context read
+  per open; P3e's pre-existing gap (the open-time block checks read the deprecated `exercise_exclusions` column) stands.
+
 - [x] **WORKOUT TYPES: THE FINAL REVIEW'S THREE GAPS, 17 DEC 2026, builder P3e, branch `claude/p3-followups`.**
   (1) BANS NOT YET READ. The standing never-again list started empty with no "loaded" flag, was set on RENDER, and a
   failed read left it empty with an unhandled rejection, so in that window a swap, ease-off or session edit could keep or
