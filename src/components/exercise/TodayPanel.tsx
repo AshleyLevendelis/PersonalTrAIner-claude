@@ -996,7 +996,7 @@ export function TodayPanel({
     if (!mesocycle) return
     const target = editTarget(todayRef)
     if (!target.ok) { setLighterError(target.refusal); return }
-    const back = undoLighterToday(mesocycle, liveWeek, target.planDayName, loggedWorkingToday)
+    const back = undoLighterToday(mesocycle, liveWeek, target.planDayName, loggedWorkingToday, profile ? { profile, exclusions } : undefined)
     if (!back.ok) { setLighterError(back.refusal); return }
     setLighterBusy(true); setLighterError(null)
     const failed = await applySessionEdit({ mesocycle: back.mesocycle, changed: true }, 'today')

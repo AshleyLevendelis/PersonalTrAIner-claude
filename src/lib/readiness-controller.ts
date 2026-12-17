@@ -265,7 +265,7 @@ export function makeReadinessController(live: ReadinessLive): ReadinessControlle
         if (ctx.readFailed) return { ok: false, text: W.couldNotCheck }
         if (ctx.isProtected(l.weekNumber, l.dayName)) return { ok: false, text: W.trainedSince }
         // lighter-today's own put-back: only while the day is as the Apply left it (his 29 Oct Undo rule).
-        const back = undoLighterToday(live.mesocycle, l.weekNumber, l.dayName, 0)
+        const back = undoLighterToday(live.mesocycle, l.weekNumber, l.dayName, 0, { profile: live.profile })
         if (!back.ok) return { ok: false, text: back.refusal }
         await live.save(back.mesocycle)
         live.memory.landing = null

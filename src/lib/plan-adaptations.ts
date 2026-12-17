@@ -411,6 +411,11 @@ export function revertAdaptationChanges(
    * old shape, for a caller that has no plan context).
    */
   allowed: (weekNumber: number, name: string) => boolean = () => true,
+  /**
+   * THE PROFILE EACH WEEK IS SETTLED AGAINST (P3g, the lead's review 3a): the one `allowed` reads (the other ease-offs
+   * still running), so a restored format's stations are held to the same hard stops as the lifts put back. Absent: `profile`.
+   */
+  profileFor: (weekNumber: number) => UserProfile = () => profile,
 ): RevertOutcome {
   const banned = new Set(exclusions.map(e => e.toLowerCase()))
   const changes: AdaptationDayChange[] = isAdaptationRecord(stored)
@@ -443,13 +448,21 @@ export function revertAdaptationChanges(
       // replaced or reverted goes back to the stations it had, the settle below holding every station to his hard stops
       // as they are now (a station still ruled out is replaced from its ladder again). On a class day (no exercises, no
       // slots) this is the only thing the ending has to put back.
-      const formatBack = withFormatBack(day, change.was, change.formatLeft)
-      if (formatBack) {
+      const formatBack0 = withFormatBack(day, change.was, change.formatLeft)
+      if (formatBack0) {
+        // A LIGHTER DAY'S UNDO TARGET POINTED AT HIS FORMAT (P3g, the lead's review 3b) is held to his hard stops now, as
+        // the week's profile reads them, so the Undo can never write back a station barred since the lighter session.
+        const lfNow = formatBack0.lightened_from
+        const formatBack: WorkoutDay = lfNow && lfNow !== day.lightened_from
+          ? { ...formatBack0, lightened_from: { ...lfNow, planned: settleWeekTypes({ ...working, days: [lfNow.planned] }, profileFor(week.week_number), exclusions).days[0] } }
+          : formatBack0
+        // Only a field actually put back counts as a restore; a repointed Undo target alone does not (the review's low item).
+        const putBack = (['recommendedCardio', 'plannedActivity'] as const).some(k => formatBack[k] !== day![k])
         day = formatBack
         working = { ...working, days: working.days.map(d => (d.day === change.dayName ? formatBack : d)) }
         if (!settle.includes(change.dayName)) settle.push(change.dayName)
         changedWeeks.add(week.week_number)
-        if (day.exercises.length === 0) { restoredDays++; continue }
+        if (day.exercises.length === 0) { if (putBack) restoredDays++; continue }
       }
       const names = day.exercises.map(e => e.name)
       // A day nobody edited goes back whole, EXCEPT one whose old version holds something banned since: a knee
@@ -527,7 +540,7 @@ export function revertAdaptationChanges(
     }
     if (settle.length === 0) return working
     let settled = working
-    for (const dayName of settle) settled = settleWeek(settled, dayName, profile, { mayChange: name => settle.includes(name) }).week
+    for (const dayName of settle) settled = settleWeek(settled, dayName, profileFor(week.week_number), { exclusions, mayChange: name => settle.includes(name) }).week
     return keepDays(working, settled, name => settle.includes(name))
   })
   return { mesocycle: next, changedWeeks: [...changedWeeks].sort((a, b) => a - b), restoredDays, keptEdits, restored, exact }
@@ -556,7 +569,9 @@ function withFormatBack(day: WorkoutDay, was: WorkoutDay, left?: AdaptationDayCh
       // hard-day budget's easing, which rewrites the format's kind and sets `eased`), it is not his: unsure, so it
       // comes back and the settle the caller runs holds it to his hard stops and the budget again.
       if (formatPrint(now) !== left[key]) {
-        const his = !!(day.lightened_from || day.lightened_today || now?.format?.lightened || (now as { placed_by_person?: boolean } | undefined)?.placed_by_person)
+        // A FIELD HE EMPTIED is his too (P3g, the lead's review 1a): train-on-a-day clears recommendedCardio and places his
+        // session; putting the ease-off's old format back beside it would be two prescriptions on one day.
+        const his = !!(now == null || day.lightened_from || day.lightened_today || now?.format?.lightened || (now as { placed_by_person?: boolean } | undefined)?.placed_by_person)
         if (his) {
           const planned: WorkoutDay | undefined = (out ?? day).lightened_from?.planned
           if (planned && formatPrint(planned[key]) === left[key]) {
