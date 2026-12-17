@@ -23,7 +23,7 @@ import { stationBarred, gatedPool, settleFormatsAndJumps, withTypesStoodDown, JU
 import { lighterTypesDay, LIGHTER_FORMAT_RPE } from '../src/lib/training-format'
 import { settleWeek, settleWeekTypes } from '../src/lib/settle-week'
 import { banExerciseFromMesocycle } from '../src/lib/mesocycle-edit'
-import { planLighterToday } from '../src/lib/lighter-today'
+import { planLighterToday, undoLighterToday } from '../src/lib/lighter-today'
 import { readinessLighterDay, planReadinessLighter } from '../src/lib/readiness'
 import { easierWeek, dropExtras } from '../src/lib/smart-blocks-apply'
 import { shortenDayTo, classSessionPossible } from '../src/lib/exercise-plan'
@@ -34,10 +34,10 @@ import { WORKOUT_TYPE_WORDS } from '../src/lib/coach-voice'
 import { substituteForInjury, untrainedPlanContext } from '../src/lib/plan-adaptations'
 import { holdLatePregnancyWeeks } from '../src/lib/late-pregnancy-hold'
 import { undoKeepingPregnancyRules } from '../src/lib/keep-his-lifts'
-import { setStandingExclusions } from '../src/lib/standing-exclusions'
+import { setStandingExclusions, resetStandingExclusions } from '../src/lib/standing-exclusions'
 import { typesPoolFor, daysDroppedForRecovery } from '../src/lib/exercise-plan'
 import { barredByBan, typesCtxOf } from '../src/lib/workout-types'
-import { revertAdaptationChanges } from '../src/lib/plan-adaptations'
+import { revertAdaptationChanges, withFormatsLeft } from '../src/lib/plan-adaptations'
 import { registerNearCopies } from '../src/lib/exercise-db'
 
 let ran = 0, failures = 0
@@ -514,7 +514,7 @@ console.log('\n[8] The re-review (P3d): Undo, bans on every road, every screen, 
   const settleNoList = settleFormatsAndJumps([day], person(), { blockIndex: 1 })[0].recommendedCardio?.format?.stations ?? []
   const tail = quiet(() => settleWeek({ week_number: 3, block_number: 1, days: [day] } as never, 'Monday', person())).week.days[0].recommendedCardio?.format?.stations ?? []
   const pool = quiet(() => typesPoolFor(person()))
-  setStandingExclusions([])
+  resetStandingExclusions()
   check('8b. a road that passes no list (the shared tail, today\'s card) still keeps a never-again ban out of his stations; with nothing banned the day is as it was',
     before[0] === day && !settleNoList.includes('Seated Cable Row') && settleNoList.length === 4 && !tail.includes('Seated Cable Row'), { settleNoList, tail })
   check('8c. the pool his formats draw from (generation, the class day, the low-recovery days) joins the standing bans', !pool.has('Seated Cable Row') && quiet(() => typesPoolFor(person())).has('Seated Cable Row'))
@@ -585,6 +585,43 @@ await (async () => {
   check('8j. a knee ease-off takes the lunge off a class day, and ending it puts the lunge back',
     !eased.includes('Walking Lunges') && after.includes('Walking Lunges') && back.changedWeeks.includes(1), { eased, after })
 })()
+await (async () => {
+  // P3e item 2. An ease-off ending never restores a format over a change made since: a lighter session after the
+  // ease-off keeps its format, and its "Put the full session back" still works. A day nobody changed still gets it back.
+  const cls = circuit(['Goblet Squats', 'Push-Ups', 'Seated Cable Row', 'Walking Lunges'])
+  const classDay: WorkoutDay = { day: 'Wednesday', focus: 'Class-style session', exercises: [], plannedActivity: { activity: 'Class-style session', duration: 30, targetRpe: 7, rounds: 1, reason: '', format: { ...cls, type: 'classes', kind: 'class', blocks: 1, rounds: 12 } } } as never
+  const weeks: MesocycleWeek[] = [{ week_number: 1, block_number: 2, days: [legDay('Monday'), classDay] }] as never
+  const cal = { planCreatedAt: new Date(2026, 11, 14).toISOString(), today: '2026-12-16', moves: [] }
+  const sub = await quiet(() => substituteForInjury({ mesocycle: weeks, profile: person(), injuryCode: 'knees', targetDays: [{ weekNumber: 1, dayName: 'Wednesday' }], exclusions: [], context: untrainedPlanContext(cal as never) }))
+  const stamped = withFormatsLeft(sub.changes, sub.mesocycle)
+  const record = (changes: unknown) => ({ version: 2, days: [], changes } as never)
+  const lt = quiet(() => planLighterToday({ mesocycle: sub.mesocycle, profile: person(), weekNumber: 1, dayName: 'Wednesday', sayDay: 'today' }))
+  const lightened = lt.ok ? lt.mesocycle : sub.mesocycle
+  const lightDay = lightened[0].days.find(d => d.day === 'Wednesday')!
+  const fmt = (m: MesocycleWeek[]) => JSON.stringify(m[0].days.find(d => d.day === 'Wednesday')!.plannedActivity)
+  const backStamped = quiet(() => revertAdaptationChanges(lightened, record(stamped), [1], () => false, person(), () => false))
+  const backOld = quiet(() => revertAdaptationChanges(lightened, record(sub.changes), [1], () => false, person(), () => false))
+  const undo = undoLighterToday(backStamped.mesocycle, 1, 'Wednesday', 0)
+  check('9a. a lighter session made after a knee ease-off keeps its format when the ease-off ends, with its record or an older one, and its Undo still works',
+    lt.ok && !!lightDay.lightened_from && fmt(backStamped.mesocycle) === fmt(lightened) && fmt(backOld.mesocycle) === fmt(lightened) && undo.ok,
+    { lt: lt.ok, stamped: fmt(backStamped.mesocycle) === fmt(lightened), old: fmt(backOld.mesocycle) === fmt(lightened), undo: undo.ok ? 'ok' : undo.refusal })
+  const plain = quiet(() => revertAdaptationChanges(sub.mesocycle, record(stamped), [1], () => false, person(), () => false))
+  const plainStations = plain.mesocycle[0].days.find(d => d.day === 'Wednesday')!.plannedActivity?.format?.stations ?? []
+  check('9b. the record stamps what the ease-off left, and a day nobody changed since gets its lunge back',
+    stamped.some(c => c.dayName === 'Wednesday' && c.formatLeft?.plannedActivity === JSON.stringify(sub.mesocycle[0].days.find(d => d.day === 'Wednesday')!.plannedActivity)) && plainStations.includes('Walking Lunges'), { plainStations })
+})()
+{
+  // P3e item 1. A list not read bars nothing new, and the stand-down changes nothing stored; read, it bars.
+  const day: WorkoutDay = { day: 'Monday', focus: 'Legs', exercises: [{ name: 'Goblet Squats', sets: 3, reps: '8', rest: '90s', tier: 'tier_1_primary' }], recommendedCardio: { activity: 'Circuit', duration: 9, targetRpe: 7, timing: 'post_session', reason: '', format: circuit(['Goblet Squats', 'Push-Ups', 'Seated Cable Row']) } } as never
+  const stations = (d: WorkoutDay | undefined) => d?.recommendedCardio?.format?.stations ?? []
+  setStandingExclusions(null)
+  const unknownOut = withTypesStoodDown(day, person(), { blockIndex: 1 })
+  setStandingExclusions(['Seated Cable Row'])
+  const knownOut = withTypesStoodDown(day, person(), { blockIndex: 1 })
+  resetStandingExclusions()
+  check('9c. bans not read: the card keeps the stations (nothing new barred); read: a banned station is stood down',
+    stations(unknownOut).includes('Seated Cable Row') && !stations(knownOut).includes('Seated Cable Row') && stations(day).includes('Seated Cable Row'), { unknown: stations(unknownOut), known: stations(knownOut) })
+}
 {
   // H. The low-recovery days read the class day from the same pool generation does (his bans in).
   const low = person({ enjoyed_training: ['classes'], recovery_capacity: 'low', training_days: W.map(day => ({ day, available: W.slice(0, 6).includes(day) })) })

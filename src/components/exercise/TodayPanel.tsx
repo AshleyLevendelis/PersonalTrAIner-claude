@@ -535,11 +535,16 @@ export function TodayPanel({
   // HIS FORMATS AND JUMP BLOCK, AS TODAY ALLOWS (P3b, the lead's review item 3; the calibration ramp's stand-down, mirrored):
   // a jump block his hard stops now hold back (pregnancy, a birthday past 65, a joint flagged since, his level) and a
   // station they rule out are stood down on the card whatever the stored plan holds.
+  // His never-again list as a stable key, so the card and the rested days follow a ban or an unban (P3e item 3) without
+  // re-running on every render's new array.
+  const exclusionsKey = exclusions.join('\n')
   const workout = useMemo(() => withTypesStoodDown(storedWorkout, profile, {
     blockIndex: Math.max(0, (currentMesoWeekObj?.block_number ?? 1) - 1),
     isCalibrationWeek: currentMesoWeekObj?.isCalibrationWeek === true,
     isDeload: currentMesoWeekObj?.is_deload === true,
-  }), [storedWorkout, profile, currentMesoWeekObj])
+    exclusions,
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [storedWorkout, profile, currentMesoWeekObj, exclusionsKey])
   // THE SUMMARY FOLLOWS A SET LOGGED AFTER FINISH (the Exercise walk, 19 Nov 2026; his 8 Nov "Add to it"). The card is
   // saved at the moment of finishing, so one more set left the day's bar on "2 of 18" beside a summary still reading
   // "1/18 planned sets". Its counts and volume are read again from the sets as they stand; only once the day's sets
@@ -1326,7 +1331,9 @@ export function TodayPanel({
   const volumeNames = volume ? volume.names.join(' and ') : ''
   // LOW RECOVERY RESTS SOME CHOSEN DAYS, AND SAYS WHICH (his ruling 22 Nov 2026, "b"). Read from the profile, so it is
   // true of a plan made before the ruling too, through the generator's own function.
-  const recoveryRestDays = useMemo(() => (profile ? daysDroppedForRecovery(profile) : []), [profile])
+  // The same never-again list generation decided the class day on (P3d item H), and a change to it re-reads (P3e item 3).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const recoveryRestDays = useMemo(() => (profile ? daysDroppedForRecovery(profile, exclusions) : []), [profile, exclusionsKey])
   const [volumeBusy, setVolumeBusy] = useState(false)
   const [volumeError, setVolumeError] = useState<string | null>(null)
   /**

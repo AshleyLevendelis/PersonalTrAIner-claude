@@ -251,12 +251,10 @@ function App() {
   const [boot] = useState<BootSnapshot | null>(() => {
     try { return readBootSnapshot(localStorage.getItem(STORAGE_KEY)) } catch { return null }
   })
-  const [memoryFacts, setMemoryFacts] = useState<UserFactRow[]>(() => {
-    // HIS NEVER-AGAIN BANS ARE KNOWN OR NOT (P3e item 1), declared before any road can run: the copy kept from the last
-    // open was a read; with none, they are not read until the restore below reads them.
-    setStandingExclusions(boot?.facts ? compileExerciseExclusions(boot.facts) : null)
-    return boot?.facts ?? []
-  })
+  const [memoryFacts, setMemoryFacts] = useState<UserFactRow[]>(() => boot?.facts ?? [])
+  // HIS NEVER-AGAIN BANS ARE KNOWN OR NOT (P3e item 1), declared once, before any road can run: the copy kept from the
+  // last open was a read; with none, they are not read until the restore below reads them.
+  useState(() => { setStandingExclusions(boot?.facts ? compileExerciseExclusions(boot.facts) : null); return null })
   // The facts as last drawn, for the restore below to ask whether anything has read them since the kept copy.
   const memoryFactsNow = useRef(memoryFacts)
   memoryFactsNow.current = memoryFacts
@@ -1723,10 +1721,10 @@ function App() {
     // where the setter just below puts this profile on screen: no kept copy, or the kept person still shown (a reset
     // or another person since then keeps theirs, so B6's cross-profile guard stands).
     if (restoreClaimsScreen(!!boot, shownProfileId.current, boot?.profile?.id ?? null)) shownProfileId.current = savedProfile.id ?? null
-    setMemoryFacts(cur => (stillAsKept(cur, boot?.facts) ? restoredFacts : cur))
     // His bans as just read, for the person now on screen; a failed read leaves them as they were (the kept copy's, or
     // not known), never "none" (P3e item 1). reloadMemory below reads them again either way.
     if (!factsUnread && shownProfileId.current === savedProfile.id && stillAsKept(memoryFactsNow.current, boot?.facts)) setStandingExclusions(compileExerciseExclusions(restoredFacts))
+    setMemoryFacts(cur => (stillAsKept(cur, boot?.facts) ? restoredFacts : cur))
     setProfile(cur => (stillAsKept(cur, boot?.profile) ? savedProfile : cur))
     if (!weighInsUnread) setLatestWeightKg(cur => (stillAsKept(cur, boot?.latestWeightKg) ? restoredWeight : cur))
     // A kept copy's targets beat a guess; with no copy, the anchor is left unset rather than set from a fallback.

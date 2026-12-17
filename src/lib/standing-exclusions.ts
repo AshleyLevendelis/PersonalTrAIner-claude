@@ -44,7 +44,7 @@ export function withStandingExclusions(own: readonly string[] = []): string[] {
 }
 
 /** What a refused save says (the app's ordinary "couldn't read, try again"). */
-export const BANS_UNREAD_TEXT = `${couldNot('read your settings just now, so nothing was changed')} Try again in a moment.`
+const BANS_UNREAD_TEXT = `${couldNot('read your settings just now, so nothing was changed')} Try again in a moment.`
 
 export class BansUnreadError extends Error {
   constructor() { super(BANS_UNREAD_TEXT); this.name = 'BansUnreadError' }
