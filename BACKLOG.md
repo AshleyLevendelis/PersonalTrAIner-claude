@@ -28,6 +28,21 @@ Newest first. One line each.
   new (a session he placed kept; the record stamped; all three builders wrapped; today's card and the rested days read the
   list and re-read; an undefined field reads as a stored one), 109 checks; 12 mutations, 12 caught (one, the undefined
   drop, first missed and got 9q). `test:bundle` ceilings raised 1 kB each to today's measurement (753 / 1990 / 4324; main had none left). No deploy or migration beyond the frontend.
+  THE LEAD'S REVIEW OF 83c8682, FIXED (each verified first): (1a) a format field he EMPTIED since the ease-off
+  (train-on-a-day clears the circuit after the lifting and places his session) counted as "not his", so the ending put
+  the old circuit back beside his session: two prescriptions on one day. A removed field is now his and stays empty.
+  (3b) The lighter day's Undo target, pointed at his pre-ease-off format, was written back verbatim: a station banned
+  since (or barred by another ease-off still running) would return. Now held twice: at the ending, settled against the
+  week's profile; at Undo, `undoLighterToday` takes his profile and never-again list and settles the day's formats
+  (both Undo roads, the Exercise card and the readiness check-in). Formats only: a LIFT banned since in a lighter day's
+  stored plan still comes back on Undo, pre-existing and outside this brief, NOT FIXED. (3a) The ending's settle used
+  the plain profile while the lifts were held to the week's profile with the other ease-offs still running; now both
+  use it (`profileFor`, the store passes `weekProfile`), with the road's exclusions. Low items done: a repoint alone is
+  no longer counted as a restored day; `canonical()` sorts keys by code unit, not locale. CSCS: the stricter side every
+  time (two prescriptions is a recovery cost he did not choose; a barred station never returns by an Undo). Checks:
+  `test:workout-types` 9r-9y (the recommendedCardio key, an emptied field, Undo after a ban, two overlapping ease-offs,
+  the repoint held, the restore count, code-unit order, the wiring), 117 checks; 9 mutations, 9 caught (six first
+  missed and each got a check). Derived gates on 8699fc7: 134 of 134 green (bundle included).
 
 - [x] **WORKOUT TYPES: THE RE-REVIEW'S GAPS CLOSED, 16 DEC 2026, builder P3d, branch `claude/p3-workout-types`.** (A) The
   Undo after the due-date rebuild put previous days back whole, so a circuit or EMOM station or a jump block her
