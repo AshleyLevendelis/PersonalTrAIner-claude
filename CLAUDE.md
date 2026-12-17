@@ -1821,6 +1821,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   the printed plan is unchanged. Past 20 the coach's answer is a harder variation, which has no card yet.
   `test:bodyweight-progression` 4f2-4f4, sim:users B2
 
+### His ruling of 17 Dec 2026, weights that go up (`docs/plans/weekly-progression.md`)
+- **The weeks ahead follow his log on their own: his ruling 17 Dec 2026, "Update automatically"** (over "Offer it
+  first"): after a logged session the printed weeks ahead are re-forecast from what he lifted, with one line saying so;
+  it REPLACES his 10 Oct "Offer it" for the block-start carry. With it (CSCS, mine): a loaded compound goes up a step a
+  loading week with its reps held, a new block starts above the last (by estimated max), reps-first only for small
+  loads, and the estimate is no longer a ceiling for any lift. Hard stops, deloads and "Too hard holds" unchanged.
+
 ### His rulings of 15 Dec 2026, smarter blocks (`docs/plans/smart-blocks.md`; phase 1 of 3)
 - **"Smarter blocks first", and a block gone badly: "Offer, one tap"** (Repeat / Move on, nothing changes until he taps,
   both surfaces, one controller `smart-blocks-controller.ts`). CSCS mine: at a new block's first week, under a quarter of

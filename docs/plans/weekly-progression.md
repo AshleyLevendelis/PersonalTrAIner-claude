@@ -105,7 +105,9 @@ New gates come with it, each mutation-tested.
 **Order:** 1, 4 and 5 first (the forecast), then 3 (the ticker), then 6 and 7. Item 2 waits on his answer. One builder
 at a time; engine work, so on the top model.
 
-## His decision
+## His decision, 17 Dec 2026: "Update automatically"
 
-Should the weeks ahead change on their own as he logs, or should the app offer the change first? This replaces his
-10 Oct "Offer it" for block starts if he picks automatic.
+Asked whether the weeks ahead should change on their own as he logs or be offered first, he chose **automatic** (my
+recommendation). The future weeks are re-forecast from his log after each logged session, with one plain line saying
+what moved; no offer, no tap. It REPLACES his 10 Oct "Offer it" for the block-start carry. The days already trained,
+the hard stops (injuries, bans, pregnancy, kit ceilings), deloads, the testing week and "Too hard holds" are untouched.

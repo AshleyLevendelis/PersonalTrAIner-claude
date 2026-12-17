@@ -2,6 +2,15 @@
 
 Newest first. One line each.
 
+- [ ] **WEIGHTS THAT GO UP WEEK BY WEEK, 17 DEC 2026, lead, branch `claude/progression-plan`.** His report: "weights are
+  staying and not moving up week by week". MEASURED (nothing changed): the printed plan held the weight on 382 of 591
+  loading-week steps inside a block and raised it on 209; weeks 13-15 print the same as weeks 5-7 (the estimate is a
+  ceiling, each block re-prices from the table, reps climb instead of weight); on today's card a lifter 20% stronger
+  than the guess who ticks or types the top without an effort answer stays ~25% light for 16 weeks. Plan:
+  `docs/plans/weekly-progression.md` (seven steps, CSCS mine). **HIS RULING 17 DEC 2026, "Update automatically"** (over
+  "Offer it first", my recommendation): the weeks ahead are re-forecast from his log on their own, with a line saying
+  so; it REPLACES his 10 Oct "Offer it" for the block-start carry and the "offer, never apply" for printed weights.
+  Hard stops, deloads, the testing week's role and "Too hard holds" unchanged. Builder next.
 - [x] **WORKOUT TYPES: THE RE-REVIEW'S GAPS CLOSED, 16 DEC 2026, builder P3d, branch `claude/p3-workout-types`.** (A) The
   Undo after the due-date rebuild put previous days back whole, so a circuit or EMOM station or a jump block her
   pregnancy bars could return: `undoKeepingPregnancyRules` now ends in the one settle over every week from the date asked
