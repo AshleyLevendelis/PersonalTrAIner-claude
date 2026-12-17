@@ -2,6 +2,38 @@
 
 Newest first. One line each.
 
+- [x] **WORKOUT TYPES: THE FINAL REVIEW'S THREE GAPS, 17 DEC 2026, builder P3e, branch `claude/p3-followups`.**
+  (1) BANS NOT YET READ. The standing never-again list started empty with no "loaded" flag, was set on RENDER, and a
+  failed read left it empty with an unhandled rejection, so in that window a swap, ease-off or session edit could keep or
+  re-ladder a banned station and SAVE it. Now `standing-exclusions.ts` holds known / not known / undeclared (no app: gates
+  and harness pages, treated as known-empty). The app declares it where it READS (the kept copy on first render, the
+  restore's own read, every `reloadMemory`, at once rather than on the next render; a failed read declares NOT KNOWN;
+  New Plan forgets it; a new account's is setup's own dislikes), never on render, which would put back the list from
+  before a road's own ban. While not known nothing new is barred, today's card changes nothing stored, and EVERY PLAN
+  SAVE IS REFUSED at the save layer (`saveMesocycle`, `saveMesocycleWeek`, the offline net BEFORE it can keep a week,
+  `saveScopedEdit` through them) with "I couldn't read your settings just now, so nothing was changed. Try again in a
+  moment.", and the refusal asks the app for a fresh read. A week kept offline while known waits (not dropped) while not
+  known. Setup's first plan passes `ownBans` (its whole list in hand). The coach's ban adds the move to the list before it
+  saves (it never re-read memory). The restore's `reloadMemory` rejection is caught. THE LIFTING ROADS (swap, add,
+  remove, every rebuild, the open-time sweeps) HAD THE SAME WINDOW: they pass `effectiveExclusions`, which was `[]`
+  until the read landed. Closed the same way, by the same save-layer guard, since every one of them writes through it.
+  Callers that print their own failure text show "didn't save, check your connection" rather than the new sentence (the
+  refusal's own words reach only callers that show the error): named, not changed. (2) EASE-OFF END OVERWRITE: ending
+  an ease-off put the pre-ease-off format back wholesale, over a later make-it-easier or readiness lightening (whose
+  `lightened_from` Undo then broke). Each change record now stamps the format fields as the road LEFT them
+  (`withFormatsLeft`, on all three ease-off records); ending puts a format back only into a field still as left. A
+  record from before the stamp leaves a day marked lighter alone. (3) STALE MEMO: today's card stand-down and the
+  low-recovery rested days now take his list and recompute when it changes (a stable key, not each render's array).
+  NOT FIXED, named: the open-time block checks still read the deprecated `exercise_exclusions` profile column for lifting
+  (`restoredExclusions`), not his memory rows: a pre-existing gap, outside this brief. CSCS: no prescription changes; a
+  ban is a hard stop, so "not read" fails safe (refuse) rather than open. Checks: `test:bans-known` NEW (20 checks),
+  `test:workout-types` 9a-9c NEW (99 checks); 20 mutations, 20 caught (one first written as a syntax-breaking mutant the
+  harness correctly refused as a crash, rewritten). `test:bundle` budgets raised by 1 kB each to today's measurements
+  (597 / 753 / 1991 / 4324; main had 1 kB left). Sweep on the final tree: the 111 logic gates reading App.tsx, the
+  persistence or the standing list, plus the named ones, and all 61 browser drivers that boot the whole app plus
+  `verify:workout-types`: 177 of 177 green. Earlier wider sweep (266 gates) red only on the five `smoke:` scripts (no
+  database here) and the three fixed above. No deploy or migration needed beyond the frontend.
+
 - [x] **WORKOUT TYPES: THE RE-REVIEW'S GAPS CLOSED, 16 DEC 2026, builder P3d, branch `claude/p3-workout-types`.** (A) The
   Undo after the due-date rebuild put previous days back whole, so a circuit or EMOM station or a jump block her
   pregnancy bars could return: `undoKeepingPregnancyRules` now ends in the one settle over every week from the date asked
