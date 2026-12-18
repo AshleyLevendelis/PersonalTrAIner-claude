@@ -53,7 +53,15 @@ Newest first. One line each.
   round timer tagged for the one-tap log, the weekly one saved with every date) 5 mutations, 5 caught (my harness first read
   only stdout, where the driver's failures do not go, and called all five missed: re-run reading both); `test:home-workout`
   re-anchored on the new minutes expression (56). Seven exam cases `designer-*` (the exam is stale by design until re-run on
-  his machine). SWEEP: see the next line when it lands. NOT DONE: a saved circuit started from Exercise on a LATER day runs
+  his machine). SWEEP on 519c7d2: 631 of 638 (tests then the 49 drivers naming the proposal card); test:quality passed, 0 of
+  9,216 below the 7.2 floor, average 11.71, and 401 grid plans hash identically on `main` and this branch (the new machines
+  move no generated plan). Reds: meal-quality and schema-parity (environmental), coach-exam-fresh (stale by design, seven
+  new cases); FIXED after it and re-run green: test:bundle (the designer's words had gone into the first-paint phrasebook,
+  moved to `designer-words.ts`; app chunk, re-download and total raised to today's measurement: 1999 -> 2000, 599 -> 600,
+  4355 -> 4356), test:coach-promises (an exam question was word for word an example in the coach's tool description:
+  reworded), test:grounded-advice (pinned the old `designNoKitSession` call in the chat: re-anchored on the one designer,
+  1 mutation caught), verify:own-workout-chat B5 (its fixture had the coach invent goblet squats for "a hotel workout" he
+  never named, which the designer now replaces: he names them, 36 of 36). NOT DONE: a saved circuit started from Exercise on a LATER day runs
   as an ordinary own workout (its stations show "40" in the reps box; the round-timer Start lives on the chat receipt, today
   only); editing every occurrence of a weekly one at once (each is changed alone); the backstop sentence still says
   "no-kit workout" when he named kit (shown only if the route misses); the real model's choice is unproven until the exam

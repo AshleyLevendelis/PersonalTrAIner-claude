@@ -255,7 +255,9 @@ console.log('\n8. The card never narrates the screen; an expired offer is one ta
   check('an expired offer shows "Offer it again" when the chat can send his request again', /status === 'expired' && onOfferAgain/.test(card) && /Offer it again/.test(card))
   check('...which sends his own request again, so it is rebuilt against today', /onOfferAgain=\{offerAgainFor\(i\)\}/.test(chat) && /const asked = \[\.\.\.messages\.slice\(0, i\)\]\.reverse\(\)\.find\(m => m\.role === 'user'/.test(chat) && /handleQuickReply\(asked\)/.test(chat))
   check('the coach\'s tool reads design and minutes, and names the time rule', /design: args\.design, minutes: args\.minutes/.test(strip('supabase/functions/chat-gemini/index.ts')) && /A TIME THEY NAME IS THE TIME IT IS FOR/.test(read('supabase/functions/chat-gemini/index.ts')))
-  check('the chat\'s card passes his words and the no-kit design', /buildOwnWorkoutProposal\(result\.proposal\.rawArgs \?\? \{\}, userSaid\)/.test(chat) && /designNoKitSession\(\{/.test(chat))
+  // RE-ANCHORED 18 Dec 2026 (builder H2): the chat designs through the one designer, whose no-kit case is this design.
+  const designer = readFileSync('src/lib/workout-designer.ts', 'utf8')
+  check('the chat\'s card passes his words and the no-kit design', /buildOwnWorkoutProposal\(result\.proposal\.rawArgs \?\? \{\}, userSaid\)/.test(chat) && /designForProfile\(\{/.test(chat) && /designNoKitSession\(\{/.test(designer))
   check('"Instead of tomorrow\'s <session>" swaps the day through the day-swap road, and its Undo puts it back', /executeSwapForActivity\(profile, swap\)/.test(chat) && /undoSwapForActivity\(profile\.id, insteadOf\)/.test(chat) && /options: \['instead', 'alongside'\]/.test(chat))
 }
 
