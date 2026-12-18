@@ -127,7 +127,7 @@ const AREA: Record<Slot, Area> = { push: 'upper', vpush: 'upper', pull: 'upper',
 const KIT_MOVES: Record<Slot, string[]> = {
   push: ['Barbell Bench Press', 'Dumbbell Bench Press', 'Dumbbell Floor Press', 'Push-Ups', 'Incline Push-Ups', 'Knee Push-Ups'],
   vpush: ['Overhead Press', 'Dumbbell Shoulder Press', 'Single-Arm Kettlebell Press', 'Band Shoulder Press', 'Pike Push-Ups', 'Incline Push-Ups'],
-  pull: ['Pull-Ups', 'Barbell Rows', 'Dumbbell Rows', 'Single-Arm Kettlebell Row', 'Band Lat Pulldown', 'Kneeling Band Lat Pulldown', 'Towel Row', 'Table Row', 'Prone Y-T Raises'],
+  pull: ['Pull-Ups', 'Barbell Rows', 'Dumbbell Rows', 'Bent-Over Dumbbell Row', 'Single-Arm Kettlebell Row', 'Band Lat Pulldown', 'Kneeling Band Lat Pulldown', 'Towel Row', 'Table Row', 'Prone Y-T Raises'],
   squat: ['Barbell Squats', 'Goblet Squats', 'Dumbbell Front Squat', 'Dumbbell Reverse Lunge', 'Split Squat (Bodyweight)', 'Air Squat', 'Box Squat (Bodyweight)'],
   hinge: ['Romanian Deadlifts', 'Kettlebell Deadlift', 'Dumbbell Hip Thrust', 'Single-Leg Dumbbell RDL', 'Single-Leg Glute Bridge', 'Glute Bridge'],
   core: ['Pallof Press', 'Dumbbell Woodchop', 'Plank', 'Dead Bug', 'Side Plank', 'Bird Dog'],
@@ -210,7 +210,16 @@ function strength(input: DesignInput, minutes: number, allowed: (n: string) => E
   const taken = new Set<string>()
   const sets = lvl === 'beginner' && minutes <= 20 ? 2 : 3
   const items: OwnWorkoutItemArg[] = [{ cardio: W.warmUp, minutes: minutes <= 20 ? 3 : 4 }]
-  const pick = (slot: Slot) => KIT_MOVES[slot].map(allowed).find(e => !!e && !taken.has(e.name)) ?? null
+  // ONE OF EACH MOVEMENT (a band pulldown and its kneeling twin are one exercise twice): a slot repeated takes a different
+  // substitution group where the kit has one, else (only below three strength moves) the next on the list.
+  const groups = new Set<string>()
+  const pick = (slot: Slot) => {
+    const ok = KIT_MOVES[slot].map(allowed).filter((e): e is ExerciseEntry => !!e && !taken.has(e.name))
+    // The same movement twice only to reach three strength moves; past that, one fewer move is the better session.
+    const e = ok.find(x => !groups.has(x.substitution_group)) ?? (items.length - 1 < 3 ? ok[0] ?? null : null)
+    if (e) groups.add(e.substitution_group)
+    return e
+  }
   for (const slot of want) {
     const e = pick(slot)
     if (!e) continue
@@ -294,8 +303,10 @@ function circuit(input: DesignInput, minutes: number, allowed: (n: string) => Ex
   for (const p of input.pieces) {
     const name = MACHINE[p]
     if (!name) continue
-    // A treadmill station is the steady one where the sprint is ruled out or the caution holds (no sprint starts in 40 s).
-    const choice = p === 'treadmill' && (input.caution || !allowed(name)) ? 'Treadmill (Steady)' : name
+    // A TREADMILL STATION IN A CIRCUIT IS THE STEADY ONE (CSCS, the lead's): moving on every 40 seconds means stepping off
+    // a running belt, which is where a treadmill trips people. Sprints are for an intervals workout, where he stays on it,
+    // and never under the caution or where his body rules them out.
+    const choice = p === 'treadmill' && (input.format !== 'intervals' || input.caution || !allowed(name)) ? 'Treadmill (Steady)' : name
     const e = getExerciseEntry(choice)
     const why = e ? input.stop(e) : null
     if (!e || why) { leftOut.push(W.leftOut(choice, why)); continue }

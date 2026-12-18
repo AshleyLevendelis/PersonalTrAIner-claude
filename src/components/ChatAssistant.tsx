@@ -5683,7 +5683,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const weekdays = weekdaysSaid(said).length > 0 ? weekdaysSaid(said) : Array.isArray(rawArgs.weekdays) ? (rawArgs.weekdays as unknown[]).filter((d): d is number => typeof d === 'number' && d >= 0 && d <= 6) : []
     const repeat = weekdays.length > 0 ? repeatDates({ weekdays, from: activeSession.date, trained: d => d === activeSession.date && activeSession.logs.length > 0 }) : null
     const offer = planOwnWorkoutOffer({
-      mode: repeat ? 'plan' : rawArgs.mode, name: designed ? (typeof rawArgs.name === 'string' && rawArgs.name.trim() ? rawArgs.name : designed.name) : rawArgs.name, date: repeat ? repeat.dates[0] ?? null : rawArgs.date, items: designed ? designed.items : rawArgs.items,
+      mode: repeat || (designed && rawArgs.date == null && rawArgs.mode !== 'start') ? 'plan' : rawArgs.mode, name: designed ? (typeof rawArgs.name === 'string' && rawArgs.name.trim() ? rawArgs.name : designed.name) : rawArgs.name, date: repeat ? repeat.dates[0] ?? null : rawArgs.date ?? (designed ? forDate : undefined), items: designed ? designed.items : rawArgs.items,
       today: activeSession.date,
       // A day more than six ahead is named with its date ("Monday 29 Nov"), so a wrong date shows on the card.
       dayName: d => daysBetween(activeSession.date, d) <= 6 ? dayNameOf(d)

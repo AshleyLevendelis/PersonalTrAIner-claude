@@ -1,0 +1,197 @@
+// ---------------------------------------------------------------------------
+// ANY WORKOUT FROM THE CHAT (his request 18 Dec 2026; docs/plans/workout-designer.md): his six examples typed into the
+// real chat (chat.tsx), the model's turn stubbed at the fetch boundary with a coach that reaches for a gym tool on kit
+// words or writes its own exercise list for a design. The app's half: the route, the design and the card.
+//   A. "short on time, a short session" stays the plan's own session, trimmed;
+//   B. a hotel and a skipping rope; C. a 30-minute circuit with 5 stations, Applied, and its Start on the round timer;
+//   D. 10 kg dumbbells and bands; E. elliptical, assault bike, treadmill and kettlebells; F. home, no weights;
+//   R. every Monday and Thursday, asked instead-or-as-well once, saved with every date.
+// NOT PROVEN HERE: what the real model calls (the exam's workout-designer cases); the round timer's end and its one-tap log
+// (planned rounds, verify:planned-rounds); the coach's server route (test:workout-designer).
+// ---------------------------------------------------------------------------
+import { createServer } from 'http'
+import { readFileSync, existsSync, writeFileSync } from 'fs'
+import { join, extname } from 'path'
+import { spawn } from 'child_process'
+import { OPEN_OFFER_DETAILS_SCRIPT } from './driver-kit.mjs'
+
+const DIST = new URL('./dist/', import.meta.url).pathname
+const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
+const server = createServer((q, r) => {
+  const p = q.url.split('?')[0]
+  const page = new URL(q.url, 'http://x').searchParams.get('page') === 'chat' ? '/.tour-harness/chat.html' : '/.tour-harness/real.html'
+  const f = join(DIST, p === '/' ? page : p)
+  if (!existsSync(f)) { r.writeHead(404); r.end('nf'); return }
+  r.writeHead(200, { 'Content-Type': T[extname(f)] ?? 'application/octet-stream' }); r.end(readFileSync(f))
+})
+await new Promise(r => server.listen(0, r)); const port = server.address().port
+const PORT = 9771
+const chrome = spawn('/opt/pw-browsers/chromium', ['--headless=new', `--remote-debugging-port=${PORT}`, '--no-sandbox', '--disable-gpu', 'about:blank'], { stdio: 'ignore' })
+const wait = ms => new Promise(r => setTimeout(r, ms)); let t
+for (let i = 0; i < 80; i++) { try { const l = await fetch(`http://127.0.0.1:${PORT}/json/list`).then(r => r.json()); const g = l.find(x => x.type === 'page'); if (g) { t = g.webSocketDebuggerUrl; break } } catch {} await wait(250) }
+const ws = new WebSocket(t); await new Promise(r => ws.addEventListener('open', r, { once: true }))
+let id = 0; const pend = new Map(); const pageErrors = []
+ws.addEventListener('message', e => {
+  const m = JSON.parse(e.data)
+  if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id) }
+  if (m.method === 'Runtime.exceptionThrown') pageErrors.push(m.params?.exceptionDetails?.exception?.description ?? m.params?.exceptionDetails?.text)
+})
+const send = (m, p = {}) => new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method: m, params: p })) })
+const ev = async x => (await send('Runtime.evaluate', { expression: x, returnByValue: true, awaitPromise: true })).result?.result?.value
+const shoot = async name => { const s = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(new URL(`./${name}.png`, import.meta.url).pathname, Buffer.from(s.result.data, 'base64')) }
+await send('Page.enable'); await send('Runtime.enable')
+// His "One line, numbers on tap" (17 Nov 2026): this driver reads what an offer SAYS, so it opens Details as he would.
+// The folded default itself is held by verify:offer-text (1e-1f).
+await send('Page.addScriptToEvaluateOnNewDocument', { source: OPEN_OFFER_DETAILS_SCRIPT })
+await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
+await send('Emulation.setFocusEmulationEnabled', { enabled: true })
+
+let failures = 0
+let ran = 0
+const check = (name, ok, detail) => {
+  ran++
+  if (ok) console.log(`    ✓ ${name}`)
+  else { failures++; console.error(`    ✗ ${name}${detail !== undefined ? ` — ${JSON.stringify(detail).slice(0, 460)}` : ''}`) }
+}
+
+const J = JSON.stringify
+const pointAt = async at => { for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x: at.x, y: at.y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 }) }
+const centreOf = expr => ev(`(() => { const n = ${expr}; if (!n) return null; n.scrollIntoView({ block: 'center' }); const r = n.getBoundingClientRect(); return r.width ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null })()`)
+const tapExpr = async expr => { const at = await centreOf(expr); if (!at) return false; await wait(150); const again = await centreOf(expr); await pointAt(again ?? at); await wait(500); return true }
+const q = sel => `document.querySelector(${J(sel)})`
+const byText = (text, tag = 'button') => `[...document.querySelectorAll(${J(tag)})].reverse().find(b => (b.textContent || '').replace(/\\s+/g, ' ').trim() === ${J(text)})`
+/** (kept from the template) RE-ANCHORED 31 Oct 2026 (Exercise 2a): the two ways to add are at the foot, each one tap — "Add exercise", and
+ *  "I also did…" for work off the plan. Asked for by what they do, never by their words. */
+const openAddChoice = async label => tapExpr(q(/unplanned/i.test(label) ? '[data-testid="add-unplanned"]' : '[data-testid="add-exercise"]'))
+const until = async (expr, ms = 8000) => { const t0 = Date.now(); let v = await ev(expr); while (!v && Date.now() - t0 < ms) { await wait(200); v = await ev(expr) } return v }
+const typeText = async text => { for (const ch of String(text)) { await send('Input.dispatchKeyEvent', { type: 'keyDown', text: ch, key: ch }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: ch }) } await wait(250) }
+const texts = sel => ev(`[...document.querySelectorAll(${J(sel)})].map(n => n.innerText.replace(/\\s+/g, ' ').trim())`)
+
+let loads = 0
+const TODAY = '2026-09-16'
+const own = () => ev(`(() => { const k = Object.keys(localStorage).find(k => k.startsWith('fitplan_own_workouts_v1:')); return k ? JSON.parse(localStorage.getItem(k)) : [] })()`)
+const plans = () => ev(`(() => { const k = Object.keys(localStorage).find(k => k.startsWith('fitplan_own_plans_v1:')); return k ? JSON.parse(localStorage.getItem(k)).filter(p => !p.deleted) : [] })()`)
+
+const EX = {
+  a: 'short on time today, give me a short session',
+  b: "I'm in a hotel with just a skipping rope, give me 30 minutes",
+  c: 'give me a 30 minute circuit with 5 stations',
+  d: 'I only have 10kg dumbbells and bands today, 40 minutes',
+  e: 'a circuit with the elliptical, assault bike, treadmill and kettlebells, 35 mins',
+  f: 'home workout today, no weights',
+  r: 'every Monday and Thursday give me a 20 minute circuit at home',
+}
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+  window.__asked = []
+  const realFetch = window.fetch
+  window.fetch = async (url, init) => {
+    const u = String(url)
+    if (u.includes('chat-gemini')) {
+      const body = JSON.parse((init && init.body) || '{}')
+      const said = String(body.message || '')
+      window.__asked.push(said)
+      const out = p => new Response(JSON.stringify({ reply: '', proposal: p }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      // A FAKE COACH, wrong in the ways a model can be: a gym tool for kit words, its own exercise list for a design.
+      if (/short on time/i.test(said)) return out({ kind: 'propose_session_shorten', rawArgs: { minutes: 30 } })
+      if (/skipping rope/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'start', items: [{ exercise: 'Burpees' }, { exercise: 'Box Jumps' }] } })
+      if (/5 stations/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'plan', design: 'designed', items: [], minutes: 30 } })
+      if (/10kg dumbbells/i.test(said)) return out({ kind: 'propose_session_shorten', rawArgs: { minutes: 40 } })
+      if (/assault bike/i.test(said)) return out({ kind: 'propose_session_kind_today', rawArgs: { kind: 'functional' } })
+      if (/no weights/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'plan', design: 'no_kit', items: [] } })
+      if (/every monday/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'plan', design: 'designed', format: 'circuit', items: [], weekdays: [1, 4] } })
+      return new Response(JSON.stringify({ reply: '' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }
+    return realFetch(url, init)
+  }
+` })
+const setValue = `(el, v) => { const proto = window.HTMLTextAreaElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })) }`
+const say = async text => {
+  await ev(`(() => { const t = document.querySelector('textarea'); if (t) (${setValue})(t, ${J(text)}) })()`)
+  await wait(300)
+  return ev(`(() => { const b = [...document.querySelectorAll('button')].find(x => /send/i.test(x.getAttribute('aria-label') || '')); if (!b || b.disabled) return false; b.click(); return true })()`)
+}
+const loadChat = async () => {
+  await send('Page.navigate', { url: `http://127.0.0.1:${port}/?page=chat&n=${++loads}` })
+  const up = await until(`!!document.querySelector('textarea')`, 15000)
+  await ev(`Object.keys(localStorage).filter(k => k.startsWith('fitplan_own_')).forEach(k => localStorage.removeItem(k))`)
+  return up
+}
+const offer = () => ev(`(() => { const c = [...document.querySelectorAll('[data-testid="proposal-card"]')].pop(); if (!c) return null;
+  return { status: c.getAttribute('data-card-status'), text: c.innerText.replace(/\\s+/g, ' '), btns: [...c.querySelectorAll('[data-testid="offer-buttons"] button')].map(b => (b.textContent || '').trim()) } })()`)
+const pendingOffer = () => until(`(() => { const c = [...document.querySelectorAll('[data-testid="proposal-card"]')].pop(); return !!c && c.getAttribute('data-card-status') === 'pending' })()`, 15000)
+const minutesOn = t => Number((/About (\d+) minutes\./.exec(t ?? '') ?? [])[1])
+const ask = async (key, label) => {
+  check(`${label}0. a fresh chat`, !!(await loadChat()))
+  check(`${label}1. he types it`, await say(EX[key]))
+  check(`${label}2. an offer comes`, !!(await pendingOffer()))
+  return offer()
+}
+
+console.log('\nANY WORKOUT FROM THE CHAT: his six examples, with a fake coach that reaches for the wrong tool or writes its own list\n')
+
+console.log('  A. "Short on time, a short session": the plan\'s own session, trimmed (the progression kept)')
+const a = await ask('a', 'A')
+check('A3. it is the shorten card, never a designed workout', !!a && !/Warm-up: march/.test(a.text) && !/no kit|circuit/i.test(a.text), a?.text)
+await shoot('designer-a-short')
+
+console.log('\n  B. A hotel and a skipping rope')
+const b = await ask('b', 'B')
+check('B3. the app designed it: the rope is in, the coach\'s burpees and box jumps are not', /Jump Rope/.test(b?.text ?? '') && !/Burpees|Box Jumps/.test(b?.text ?? ''), b?.text)
+check('B4. nothing that needs kit he did not name', !/barbell|dumbbell|kettlebell|machine|cable|bench/i.test(b?.text ?? ''), b?.text)
+check('B5. "About N minutes", 30 or under', minutesOn(b?.text) > 0 && minutesOn(b?.text) <= 30, b?.text)
+await shoot('designer-b-hotel-rope')
+
+console.log('\n  C. A 30-minute circuit with 5 stations, run on the round timer')
+const c = await ask('c', 'C')
+const ct = c?.text ?? ''
+check('C3. five stations, each at its seconds, and the shape said', (ct.match(/\b40 s\b/g) ?? []).length === 5 && /5 stations, \d rounds: 40 seconds on, 20 off/.test(ct), ct)
+check('C4. "About N minutes", 30 or under', minutesOn(ct) > 0 && minutesOn(ct) <= 30, ct)
+check('C5. no barbell or pull-up to the clock', !/Barbell|Pull-Ups/.test(ct), ct)
+check('C6. today holds a plan session: instead of it, or as well', (c?.btns ?? []).some(x => /^Instead of today's /.test(x)) && (c?.btns ?? []).includes('As well as it'), c?.btns)
+await shoot('designer-c-circuit')
+check('C7. "As well as it" taps', await tapExpr(byText('As well as it')))
+const start = await until(`(() => { const b = document.querySelector('[data-testid="start-circuit"]'); return b ? b.innerText.replace(/\\s+/g, ' ').trim() : null })()`, 8000)
+check('C8. the receipt has a Start for the round timer: stations by rounds', /^Start · 5 × \d+/.test(start ?? ''), start)
+check('C9. Start opens the round timer on Tools', await tapExpr(q('[data-testid="start-circuit"]')) && /tools/.test(await ev('location.hash')), await ev('location.hash'))
+const round = await ev(`(() => { for (const k of Object.keys(localStorage)) { const v = localStorage.getItem(k) || ''; if (/roundConfig|"rounds"/.test(v) && /planned/.test(v)) return v } return null })()`)
+check('C10. the round is tagged with the workout\'s name and today, so its end logs it in one tap', !!round && /minute circuit/.test(round) && round.includes('2026-09-16'), round?.slice(0, 300))
+await shoot('designer-c-start')
+
+console.log('\n  D. 10 kg dumbbells and bands (the coach reached for the shorten)')
+const d = await ask('d', 'D')
+const dt = d?.text ?? ''
+check('D3. the app designed it from his kit: dumbbell and band moves, never one movement twice', /Dumbbell/.test(dt) && /Band/.test(dt) && !(/Band Lat Pulldown/.test(dt) && /Kneeling Band Lat Pulldown/.test(dt)), dt)
+check('D4. every weight on it is 10 kg, never more', (dt.match(/(\d+(?:\.\d+)?) kg/g) ?? []).length >= 1 && (dt.match(/(\d+(?:\.\d+)?) kg/g) ?? []).every(x => parseFloat(x) === 10), dt)
+check('D5. the fixed weight is said: the reps do the work', /weights stay the same/.test(dt), dt)
+check('D6. "About N minutes", 40 or under', minutesOn(dt) > 0 && minutesOn(dt) <= 40, dt)
+await shoot('designer-d-dumbbells')
+
+console.log('\n  E. Elliptical, assault bike, treadmill and kettlebells (the coach reached for a session kind)')
+const e = await ask('e', 'E')
+const et = e?.text ?? ''
+check('E3. a circuit holding all three machines and kettlebell work', /Elliptical/.test(et) && /Assault Bike/.test(et) && /Treadmill/.test(et) && /Goblet|Kettlebell/.test(et) && /stations/.test(et), et)
+check('E4. never the functional session kind', !/functional/i.test(et), et)
+check('E5. "About N minutes", 35 or under', minutesOn(et) > 0 && minutesOn(et) <= 35, et)
+await shoot('designer-e-machines')
+
+console.log('\n  F. Home, no weights')
+const f = await ask('f', 'F')
+check('F3. the no-kit workout, nothing that needs kit', /no kit/i.test(f?.text ?? '') && !/barbell|dumbbell|kettlebell|machine|band|cable/i.test(f?.text ?? ''), f?.text)
+await shoot('designer-f-no-weights')
+
+console.log('\n  R. Every Monday and Thursday')
+const r = await ask('r', 'R')
+check('R3. the card says every Monday and Thursday for the next 8 weeks', /Every Monday and Thursday for the next 8 weeks\./.test(r?.text ?? ''), r?.text)
+const asWell = (r?.btns ?? []).includes('As well as them')
+check('R4. it asks once: instead of the plan\'s sessions on those days, or as well', asWell && (r?.btns ?? []).includes("Instead of the plan's session on those days"), r?.btns)
+check('R5. "As well as them" taps', asWell && await tapExpr(byText('As well as them')))
+await until(`(() => { const k = Object.keys(localStorage).find(k => k.startsWith('fitplan_own_plans_v1:')); return !!k && JSON.parse(localStorage.getItem(k)).length > 0 })()`, 8000)
+const saved = await plans()
+const wd = ds => new Date(`${ds}T12:00:00`).getDay()
+check('R6. saved with every date written out: Mondays and Thursdays only', saved.length === 1 && saved[0].onDates.length >= 14 && saved[0].onDates.every(x => [1, 4].includes(wd(x))), saved[0]?.onDates)
+await shoot('designer-r-weekly')
+
+check('no uncaught error on the page', pageErrors.length === 0, pageErrors)
+console.log(`\n${ran} checks ran. ${failures === 0 ? 'Any workout, designed by the app.' : `${failures} check(s) FAILED.`}\n`)
+ws.close(); chrome.kill(); server.close()
+process.exit(failures === 0 ? 0 : 1)

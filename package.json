@@ -317,6 +317,7 @@
     "test:home-workout": "tsx scripts/test-home-workout.ts",
     "test:workout-designer": "tsx scripts/test-workout-designer.ts",
     "verify:home-workout": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/home-workout.mjs",
+    "verify:workout-designer": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/workout-designer.mjs",
     "test:coach-exam-grader": "tsx scripts/test-coach-exam-grader.ts",
     "test:coach-exam-runner": "tsx scripts/test-coach-exam-runner.ts",
     "test:coach-exam-judge": "tsx scripts/test-coach-exam-judge.ts",

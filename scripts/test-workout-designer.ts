@@ -197,6 +197,7 @@ function main() {
   check('no two stations in a row load the same area, wherever a split is possible', adj.length === 0, adj.slice(0, 3))
   check('every machine he named is a station', missing.length === 0, missing.slice(0, 3))
   const e = design(base(), 'a circuit with the elliptical, assault bike, treadmill and kettlebells, 35 mins', 35)
+  check('a treadmill in a circuit is the steady one (no stepping off a sprinting belt); in intervals it can be the sprint', e.circuit!.stations.includes('Treadmill (Steady)') && designWorkout({ planned: null, minutes: 25, level: 'intermediate', allows: kitAllowance(['treadmill']), pieces: ['treadmill'], kg: {}, format: 'intervals', caution: false, stop: () => null }).circuit!.stations.includes('Treadmill Intervals'), e.circuit)
   check('his elliptical, assault bike, treadmill and kettlebell circuit holds all three machines and kettlebell work', ['Elliptical', 'Assault Bike'].every(n => e.circuit!.stations.includes(n)) && e.circuit!.stations.some(n => /Treadmill/.test(n)) && e.circuit!.stations.some(n => getExerciseEntry(n)!.equipment.includes('kettlebell')), e.circuit)
   const c5 = design(base(), 'a 30 minute circuit with 5 stations', 30)
   check('his 30-minute circuit with 5 stations: 5 stations, as many rounds as fit, never a barbell or a pull-up to the clock', c5.circuit!.stations.length === 5 && c5.minutes <= 30 && c5.circuit!.rounds >= 3 && c5.circuit!.stations.every(n => circuitSafe(getExerciseEntry(n)!)), c5.circuit)
