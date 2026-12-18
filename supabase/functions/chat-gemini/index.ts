@@ -26,6 +26,7 @@ import { checkSpendCap, CHAT_CAP } from "../_shared/spend-cap.ts";
 import { resolvePlainReply, resolveToolReply, SAVE_NUDGE, ANNOUNCES_THE_SAVE, ADVICE_NUDGE, EVALUATION_NUDGE, NUMBERS_NUDGE, type ReplyCheck, type ToolReplyOptions } from "./tool-reply.ts";
 import { detectPlanClaim, planClaimFloorText } from "../_shared/plan-claim.ts";
 import { routeTakeBack } from "./undo-route.ts";
+import { routeNoGym } from "./home-route.ts";
 import { kitHeLacks, kitNudge, kitFloor, type KitMiss } from "./kit-check.ts";
 import { weatherClaim, WEATHER_NUDGE, weatherFloor } from "./weather-check.ts";
 import { namedDayToAdd, namedDayNudge } from "./named-day-add.ts";
@@ -513,7 +514,7 @@ const toolDeclarations = [
         },
         reason: {
           type: "string",
-          description: "One short sentence on why this swap makes sense — shown on the card as the rationale.",
+          description: "One short sentence on why this swap makes sense. For the record only; never shown on the card.",
         },
         origin_verbatim_quote: {
           type: "string",
@@ -565,7 +566,7 @@ const toolDeclarations = [
         },
         reason: {
           type: "string",
-          description: "One short sentence on why this fits — shown on the card as the rationale.",
+          description: "One short sentence on why this fits. For the record only; never shown on the card.",
         },
         origin_verbatim_quote: {
           type: "string",
@@ -981,7 +982,7 @@ const toolDeclarations = [
         },
         reason: {
           type: "string",
-          description: "One short sentence on why this swap makes sense — shown on the card as the rationale.",
+          description: "One short sentence on why this swap makes sense. For the record only; never shown on the card.",
         },
         origin_verbatim_quote: {
           type: "string",
@@ -1104,7 +1105,7 @@ const toolDeclarations = [
         },
         reason: {
           type: "string",
-          description: "One short sentence on what the user described — shown on the card as the rationale.",
+          description: "One short sentence on what the user described. For the record only; never shown on the card.",
         },
         origin_verbatim_quote: {
           type: "string",
@@ -1128,7 +1129,7 @@ const toolDeclarations = [
         },
         reason: {
           type: "string",
-          description: "One short sentence on what the user described — shown on the card as the rationale.",
+          description: "One short sentence on what the user described. For the record only; never shown on the card.",
         },
         origin_verbatim_quote: {
           type: "string",
@@ -1176,7 +1177,7 @@ const toolDeclarations = [
         },
         reason: {
           type: "string",
-          description: "One short sentence on what the user described (e.g. 'hotel gym for a week') — shown on the card as the rationale.",
+          description: "One short sentence on what the user described (e.g. 'hotel gym for a week'). For the record only; never shown on the card.",
         },
         origin_verbatim_quote: {
           type: "string",
@@ -1237,7 +1238,7 @@ const toolDeclarations = [
         },
         reason: {
           type: "string",
-          description: "One short sentence on what the user described (e.g. 'only has 30 minutes on Tuesdays') — shown on the card as the rationale.",
+          description: "One short sentence on what the user described (e.g. 'only has 30 minutes on Tuesdays'). For the record only; never shown on the card.",
         },
         origin_verbatim_quote: {
           type: "string",
@@ -1265,7 +1266,7 @@ const toolDeclarations = [
         },
         reason: {
           type: "string",
-          description: "One short sentence on what they described (e.g. 'has to leave for work at 8') — shown on the card as the rationale.",
+          description: "One short sentence on what they described (e.g. 'has to leave for work at 8'). For the record only; never shown on the card.",
         },
         origin_verbatim_quote: {
           type: "string",
@@ -1327,7 +1328,7 @@ const toolDeclarations = [
         },
         reason: {
           type: "string",
-          description: "One short sentence on what the user described (e.g. 'new job, less time in the mornings') — shown on the card as the rationale.",
+          description: "One short sentence on what the user described (e.g. 'new job, less time in the mornings'). For the record only; never shown on the card.",
         },
         origin_verbatim_quote: {
           type: "string",
@@ -1351,7 +1352,7 @@ const toolDeclarations = [
         },
         reason: {
           type: "string",
-          description: "One short sentence on what they described (e.g. 'bored of this session', 'gym too busy for the rack') — shown on the card as the rationale.",
+          description: "One short sentence on what they described (e.g. 'bored of this session', 'gym too busy for the rack'). For the record only; never shown on the card.",
         },
         origin_verbatim_quote: {
           type: "string",
@@ -1365,7 +1366,7 @@ const toolDeclarations = [
   {
     name: "propose_session_kind_today",
     description:
-      "PROPOSES replacing TODAY'S WHOLE SESSION (or, when they name one, a LATER day's this week) with a different KIND of session — cardio, functional, bodybuilding or hybrid — for that day only. Pass `day` only when they name a day other than today. This does NOT apply anything: the app builds the session from their own kit, injuries and exercises to avoid, shows it, and the user taps Confirm. Use it when they want a different TYPE of workout today: 'let's do a cardio workout today', 'I can't do weights today', 'give me a functional workout today with sled push and box jumps', 'can I do a bodybuilding session today instead'. WHAT IT DOES, so you can say it plainly: the whole day changes, MAIN LIFT INCLUDED (Ashley's ruling), and the main lift is back the next time it is due — missing it today does not change its weight; the day is back to the planned session next week. IT IS NOT propose_session_rebuild: that one keeps the main lift and swaps the rest for more of the same kind ('give me something different today', 'I'm bored of this one'). IT IS NOT propose_style_change: that rebuilds the rest of their plan in a new style for good. IT IS NOT propose_cardio_session, which puts a cardio session on a day that has none. Pass the moves they NAMED in `moves`, in their words — never add moves they did not name; the app says which of them it cannot do with their kit (or does not have at all) and what it used instead.",
+      "PROPOSES replacing TODAY'S WHOLE SESSION (or, when they name one, a LATER day's this week) with a different KIND of session — cardio, functional, bodybuilding or hybrid — for that day only. Pass `day` only when they name a day other than today. This does NOT apply anything: the app builds the session from their own kit, injuries and exercises to avoid, shows it, and the user taps Confirm. Use it when they want a different TYPE of workout today: 'let's do a cardio workout today', 'I can't do weights today', 'give me a functional workout today with sled push and box jumps', 'can I do a bodybuilding session today instead'. NOT for home, a hotel, travelling, no gym, can't get to the gym, no equipment or no kit: that is propose_own_workout design 'no_kit' with the minutes they said (this card uses their gym kit). WHAT IT DOES, so you can say it plainly: the whole day changes, MAIN LIFT INCLUDED (Ashley's ruling), and the main lift is back the next time it is due — missing it today does not change its weight; the day is back to the planned session next week. IT IS NOT propose_session_rebuild: that one keeps the main lift and swaps the rest for more of the same kind ('give me something different today', 'I'm bored of this one'). IT IS NOT propose_style_change: that rebuilds the rest of their plan in a new style for good. IT IS NOT propose_cardio_session, which puts a cardio session on a day that has none. Pass the moves they NAMED in `moves`, in their words — never add moves they did not name; the app says which of them it cannot do with their kit (or does not have at all) and what it used instead.",
     parameters: {
       type: "object",
       properties: {
@@ -1385,7 +1386,7 @@ const toolDeclarations = [
         },
         reason: {
           type: "string",
-          description: "One short sentence on why, in their terms (e.g. 'can't do weights today') — shown on the card as the rationale.",
+          description: "One short sentence on why, in their terms (e.g. 'can't do weights today'). For the record only; never shown on the card.",
         },
         origin_verbatim_quote: {
           type: "string",
@@ -1481,7 +1482,7 @@ const toolDeclarations = [
         },
         reason: {
           type: "string",
-          description: "One short sentence on what the user described (e.g. 'starting evening classes on Thursdays') — shown on the card as the rationale.",
+          description: "One short sentence on what the user described (e.g. 'starting evening classes on Thursdays'). For the record only; never shown on the card.",
         },
         origin_verbatim_quote: {
           type: "string",
@@ -1521,7 +1522,7 @@ const toolDeclarations = [
           items: { type: "string" },
         },
         gym_time_of_day: { type: "string", enum: ["morning", "evening"], description: "PASSENGER, optional: when their GYM sessions are, only when the same message states it." },
-        reason: { type: "string", description: "One short sentence on what the user described — shown on the card as the rationale." },
+        reason: { type: "string", description: "One short sentence on what the user described. For the record only; never shown on the card." },
         origin_verbatim_quote: { type: "string", description: "The exact substring of the user's CURRENT message describing the activity. Copied verbatim, not paraphrased." },
       },
       required: ["name", "days", "origin_verbatim_quote"],
@@ -1545,7 +1546,7 @@ const toolDeclarations = [
         },
         reason: {
           type: "string",
-          description: "One short sentence on what the user described (e.g. 'wants to focus on building size') — shown on the card as the rationale.",
+          description: "One short sentence on what the user described (e.g. 'wants to focus on building size'). For the record only; never shown on the card.",
         },
         origin_verbatim_quote: {
           type: "string",
@@ -1573,7 +1574,7 @@ const toolDeclarations = [
         },
         reason: {
           type: "string",
-          description: "One short sentence on what the user described (e.g. 'happy with where their weight is, wants to build now') — shown on the card as the rationale.",
+          description: "One short sentence on what the user described (e.g. 'happy with where their weight is, wants to build now'). For the record only; never shown on the card.",
         },
         origin_verbatim_quote: {
           type: "string",
@@ -2944,7 +2945,7 @@ When the user says they're away or at a different gym for a period and will trai
 - Do not reach for propose_volume_change for a TIME problem. Fewer sets across the board is a different thing from a shorter session, and time is what they told you about.
 
 === 3d4. A DIFFERENT KIND OF SESSION TODAY (propose_session_kind_today) ===
-- "Let's do a cardio workout today", "I can't do weights today", "give me a functional workout today with sled push and box jumps", "can I do a bodybuilding session today instead" — call propose_session_kind_today with the kind (cardio, functional, bodybuilding or hybrid) and, in moves, the exercises they named in their own words. They want a different TYPE of session, for today. A LATER day this week works the same way ("make Thursday cardio this week"): pass that day; that week only, the plan is back the week after.
+- "Let's do a cardio workout today", "I can't do weights today", "give me a functional workout today with sled push and box jumps", "can I do a bodybuilding session today instead" — call propose_session_kind_today with the kind (cardio, functional, bodybuilding or hybrid) and, in moves, the exercises they named in their own words. They want a different TYPE of session, for today. NO GYM (home, hotel, travelling, can't get to the gym, no equipment or kit) is never this tool: it builds from their gym kit; call propose_own_workout design 'no_kit' with the minutes they said. A LATER day this week works the same way ("make Thursday cardio this week"): pass that day; that week only, the plan is back the week after.
 - THE DISTINCTION, word for word: SAME KIND, different exercises ("something different today", "I'm bored of this one") is propose_session_rebuild, which keeps the main lift. A DIFFERENT KIND today (cardio, functional, a different style) is this tool, which replaces the whole day. A different kind FROM NOW ON ("switch me to functional for good") is propose_style_change. If you cannot tell whether they mean today or for good, ask.
 - Say what it will do, in their terms: the whole session changes for today, main lift included; the main lift is back the next time it is due and missing it today does not change its weight; the day is back to the planned session next week. NEVER list the exercises yourself and never promise a move they named — the app builds it from their kit and injuries, and the card says which named moves it could not include and what it used instead (there is no sled in the app at all, so never promise one).
 - SAYING WHAT THEY'D RATHER FINISH WITH IS ENOUGH, ONCE TODAY'S SESSION HAS STARTED: with a working set logged, "drop what's left and finish with a circuit" names the kind ("conditioning" is cardio), so call this tool now; the app adds the block after what is done, and nothing already lifted is lost. Never ask which kind of conditioning or which moves: the app builds the block from their kit, and the card shows it. BEFORE the session starts, "cut the accessories and finish with cardio" KEEPS THE MAIN LIFT (his 13 Sep shorten ruling): offer propose_session_shorten, or propose_exercise_remove for the accessories they named, and say the cardio goes on after it; this tool would replace the whole day, main lift included, so it is not the answer to that.
@@ -3216,7 +3217,7 @@ FUNCTION CALL RULES (CRITICAL):
 - Trigger propose_lift_effort when they tell you how one of today's lifts felt ('that bench felt easy'): the app records it as the Exercise screen's own question does, and the next weight follows it.
 - Trigger propose_meals_elsewhere when a meal is cooked for them on set weekdays ('lunch at work Monday to Friday'); propose_freestyle_day when they want ONE day to eat what they like; propose_cardio_days when they want a number of cardio days a week; propose_macro_split for one of the four split presets. Each is a card; never off a maybe or one occasion.
 - Trigger propose_exercise_dose when they ask for different sets, reps or weight on ONE exercise ('make bench 5 sets', 'put my squat at 100'): send only the numbers they gave. 'Heavier' or 'more weight' on ONE lift is this tool, never the day's volume change; with no number, answer the question and ask what weight they have in mind. The app says what it costs and lets them do it; only a weight over their kit's limit or the pregnancy rules are refused, and the card says why.
-- Trigger propose_own_workout when they want a workout of THEIR OWN rather than the plan's: started now ('let's do my own session today: bench, rows, curls') or saved for later ('set me up push-ups, squats and lunges for Saturday'). With no exercises named, ask what they want; a home, hotel-room or no-kit one is design 'no_kit' (the app builds it). A time they name ('tomorrow morning') is the day it is for, never mode 'start'; on a day holding a plan session the app asks whether it goes instead of it or as well (say the recovery cost in one line if both). Pass only what they named. Never describe how the app's screens work.
+- Trigger propose_own_workout when they want a workout of THEIR OWN rather than the plan's: started now ('let's do my own session today: bench, rows, curls') or saved for later ('set me up push-ups, squats and lunges for Saturday'). With no exercises named, ask what they want; a home, hotel-room or no-kit one, or any 'can't get to the gym', is design 'no_kit' with the minutes they said (the app builds it), never propose_session_kind_today. A time they name ('tomorrow morning') is the day it is for, never mode 'start'; on a day holding a plan session the app asks whether it goes instead of it or as well (say the recovery cost in one line if both). Pass only what they named. Never describe how the app's screens work.
 - Trigger propose_train_today when today is a rest day and they ASK to train today ("add a weight session just for today", "give me a session today"). Never answer that with "there's no session to swap": a rest day has nothing to swap, and that is not an answer to a request to train.
 - ASKED FOR SOMETHING THE PLAN ADVISES AGAINST, OFFER IT WITH THE REASON. Training on a rest day, an extra session, heavy legs the day before a hard run: say in one or two lines what it costs and the better option if there is one, then offer it. Only something unsafe is refused (a red-flag symptom, an allergen, a load the app will not prescribe). "I can't" and "there's nothing to change" are never the whole reply to a request; say what you CAN do instead.
 - Answer exercise form/technique questions ("How do I do X?", "What muscles does X work?") directly in your text response, in the how-to shape §1 gives: the one to three cues that matter most for this person as short numbered lines, then the "Full form guide" offer. Target muscles, common mistakes and further tips belong in the full guide, when they ask for it — never all in the first answer.
@@ -3976,6 +3977,11 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     const takeBack = routeTakeBack(parts, message);
     if (takeBack.rerouted) console.log(`take-back rerouted ${takeBack.rerouted}`);
     parts = takeBack.parts;
+    // NO GYM TODAY REACHES THE NO-KIT WORKOUT (his live report, 18 Dec 2026; home-route.ts): a kind card built from his
+    // gym kit, on words that say he has no gym, becomes the app-designed no-kit workout with the minutes HE said.
+    const noGym = routeNoGym(parts, message, typeof context?.current_local_date === "string" ? context.current_local_date : null);
+    if (noGym.rerouted) console.log(`no-gym rerouted ${noGym.rerouted}`);
+    parts = noGym.parts;
 
     const functionCallPart = parts.find((p: { functionCall?: unknown }) => p.functionCall);
 
