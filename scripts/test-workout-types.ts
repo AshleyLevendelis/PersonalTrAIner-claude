@@ -11,7 +11,7 @@
 // ---------------------------------------------------------------------------
 import { readFileSync } from 'node:fs'
 import { enjoyedTrainingOf, classDayFrom, jumpsHeldBack, buildFormat, classFormat, hiitKindFor, rpeFor, stationFor, jumpContacts, jumpMoveFor, withJumpBlock, withWorkoutTypes, rungFor, CLASS_DAY_LIFT_FLOOR } from '../src/lib/workout-types'
-import { withinHardDayBudget, isHeavyLegDay, dayIndex } from '../src/lib/hard-days'
+import { withinHardDayBudget, isHeavyLegDay, dayIndex, easedPlanned } from '../src/lib/hard-days'
 import { generateMesocycle, setRandomSource, resetRandomSource, getConstrainedPool } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { estimateDaySeconds, getSessionMaximumSeconds } from '../src/lib/session-duration'
@@ -23,7 +23,8 @@ import { stationBarred, gatedPool, settleFormatsAndJumps, withTypesStoodDown, JU
 import { lighterTypesDay, LIGHTER_FORMAT_RPE } from '../src/lib/training-format'
 import { settleWeek, settleWeekTypes } from '../src/lib/settle-week'
 import { banExerciseFromMesocycle } from '../src/lib/mesocycle-edit'
-import { planLighterToday } from '../src/lib/lighter-today'
+import { planLighterToday, undoLighterToday, CHANGED_SINCE } from '../src/lib/lighter-today'
+import { canonical } from '../src/lib/canonical'
 import { readinessLighterDay, planReadinessLighter } from '../src/lib/readiness'
 import { easierWeek, dropExtras } from '../src/lib/smart-blocks-apply'
 import { shortenDayTo, classSessionPossible } from '../src/lib/exercise-plan'
@@ -37,7 +38,7 @@ import { undoKeepingPregnancyRules } from '../src/lib/keep-his-lifts'
 import { setStandingExclusions } from '../src/lib/standing-exclusions'
 import { typesPoolFor, daysDroppedForRecovery } from '../src/lib/exercise-plan'
 import { barredByBan, typesCtxOf } from '../src/lib/workout-types'
-import { revertAdaptationChanges } from '../src/lib/plan-adaptations'
+import { revertAdaptationChanges, withFormatsLeft } from '../src/lib/plan-adaptations'
 import { registerNearCopies } from '../src/lib/exercise-db'
 
 let ran = 0, failures = 0
@@ -584,6 +585,209 @@ await (async () => {
   const after = back.mesocycle[0].days.find(d => d.day === 'Wednesday')!.plannedActivity?.format?.stations ?? []
   check('8j. a knee ease-off takes the lunge off a class day, and ending it puts the lunge back',
     !eased.includes('Walking Lunges') && after.includes('Walking Lunges') && back.changedWeeks.includes(1), { eased, after })
+})()
+await (async () => {
+  // P3e item 2. An ease-off ending never restores a format over a change made since: a lighter session after the
+  // ease-off keeps its format, and its "Put the full session back" still works. A day nobody changed still gets it back.
+  const cls = circuit(['Goblet Squats', 'Push-Ups', 'Seated Cable Row', 'Walking Lunges'])
+  const classDay: WorkoutDay = { day: 'Wednesday', focus: 'Class-style session', exercises: [], plannedActivity: { activity: 'Class-style session', duration: 30, targetRpe: 7, rounds: 1, reason: '', format: { ...cls, type: 'classes', kind: 'class', blocks: 1, rounds: 12 } } } as never
+  const weeks: MesocycleWeek[] = [{ week_number: 1, block_number: 2, days: [legDay('Monday'), classDay] }] as never
+  const cal = { planCreatedAt: new Date(2026, 11, 14).toISOString(), today: '2026-12-16', moves: [] }
+  const sub = await quiet(() => substituteForInjury({ mesocycle: weeks, profile: person(), injuryCode: 'knees', targetDays: [{ weekNumber: 1, dayName: 'Wednesday' }], exclusions: [], context: untrainedPlanContext(cal as never) }))
+  const stamped = withFormatsLeft(sub.changes, sub.mesocycle)
+  const record = (changes: unknown) => ({ version: 2, days: [], changes } as never)
+  const lt = quiet(() => planLighterToday({ mesocycle: sub.mesocycle, profile: person(), weekNumber: 1, dayName: 'Wednesday', sayDay: 'today' }))
+  const lightened = lt.ok ? lt.mesocycle : sub.mesocycle
+  const lightDay = lightened[0].days.find(d => d.day === 'Wednesday')!
+  const fmt = (m: MesocycleWeek[]) => JSON.stringify(m[0].days.find(d => d.day === 'Wednesday')!.plannedActivity)
+  const backStamped = quiet(() => revertAdaptationChanges(lightened, record(stamped), [1], () => false, person(), () => false))
+  const backOld = quiet(() => revertAdaptationChanges(lightened, record(sub.changes), [1], () => false, person(), () => false))
+  const undo = undoLighterToday(backStamped.mesocycle, 1, 'Wednesday', 0)
+  check('9a. a lighter session made after a knee ease-off keeps its format when the ease-off ends, with its record or an older one, and its Undo still works',
+    lt.ok && !!lightDay.lightened_from && fmt(backStamped.mesocycle) === fmt(lightened) && fmt(backOld.mesocycle) === fmt(lightened) && undo.ok,
+    { lt: lt.ok, stamped: fmt(backStamped.mesocycle) === fmt(lightened), old: fmt(backOld.mesocycle) === fmt(lightened), undo: undo.ok ? 'ok' : undo.refusal })
+  const plain = quiet(() => revertAdaptationChanges(sub.mesocycle, record(stamped), [1], () => false, person(), () => false))
+  const plainStations = plain.mesocycle[0].days.find(d => d.day === 'Wednesday')!.plannedActivity?.format?.stations ?? []
+  check('9b. the record stamps what the ease-off left, and a day nobody changed since gets its lunge back',
+    stamped.some(c => c.dayName === 'Wednesday' && c.formatLeft?.plannedActivity === canonical(sub.mesocycle[0].days.find(d => d.day === 'Wednesday')!.plannedActivity)) && plainStations.includes('Walking Lunges'), { plainStations })
+
+  // P3f. The fingerprint survives the database. A plan week and the ease-off's record are both stored as jsonb, which
+  // reorders keys (shorter first, then bytewise); the fingerprint must read the same afterwards, or every ending keeps the
+  // stand-in for good.
+  const jsonbOrder = (v: unknown): unknown => Array.isArray(v) ? v.map(jsonbOrder)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined)
+      .sort(([a], [b]) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0)).map(([k, x]) => [k, jsonbOrder(x)])) : v
+  const viaDb = <T,>(v: T): T => JSON.parse(JSON.stringify(jsonbOrder(JSON.parse(JSON.stringify(v))))) as T
+  const wedOf = (m: MesocycleWeek[]) => m[0].days.find(d => d.day === 'Wednesday')!
+  const rtBack = quiet(() => revertAdaptationChanges(viaDb(sub.mesocycle), viaDb(record(stamped)), [1], () => false, person(), () => false))
+  check('9d. read back from the database (keys reordered), a circuit day nobody changed still gets its lunge back',
+    (wedOf(rtBack.mesocycle).plannedActivity?.format?.stations ?? []).includes('Walking Lunges'), wedOf(rtBack.mesocycle).plannedActivity?.format?.stations)
+
+  // A class day the ease-off took every station from: the real knee ease-off leaves {activity, duration, targetRpe, reason}.
+  const allKnee = { type: 'classes', kind: 'class', stations: ['Goblet Squats', 'Walking Lunges', 'Jump Squats', 'Burpees'], rounds: 12, workSeconds: 30, restSeconds: 30, minutes: 30, blocks: 1, was: null } as never as TrainingFormat
+  const kneeClass: WorkoutDay = { day: 'Wednesday', focus: 'Class-style session', exercises: [], plannedActivity: { activity: 'Class-style session', duration: 30, targetRpe: 7, rounds: 1, reason: '', format: allKnee } } as never
+  const kc = await quiet(() => substituteForInjury({ mesocycle: [{ week_number: 1, block_number: 2, days: [legDay('Monday'), kneeClass] }] as never, profile: person(), injuryCode: 'knees', targetDays: [{ weekNumber: 1, dayName: 'Wednesday' }], exclusions: [], context: untrainedPlanContext(cal as never) }))
+  const kcStamped = withFormatsLeft(kc.changes, kc.mesocycle)
+  const lost = wedOf(kc.mesocycle).plannedActivity
+  const storedLost = wedOf(viaDb(kc.mesocycle)).plannedActivity
+  const kcBack = quiet(() => revertAdaptationChanges(viaDb(kc.mesocycle), viaDb(record(kcStamped)), [1], () => false, person(), () => false))
+  const kcAfter = wedOf(kcBack.mesocycle).plannedActivity
+  check('9e. a class day that lost its stations ({activity, duration, targetRpe, reason}), read back from the database, gets its class back',
+    !lost?.format && Object.keys(storedLost ?? {})[0] === 'reason' && Object.keys(lost ?? {})[0] !== 'reason'
+    && kcAfter?.format?.type === 'classes' && (kcAfter.format.stations ?? []).includes('Walking Lunges'),
+    { lost: Object.keys(lost ?? {}), stored: Object.keys(storedLost ?? {}), after: kcAfter })
+
+  // An automatic pass since (the hard-day budget eases it: a new kind, `eased`) is not his change: unsure, so it comes back.
+  const easedPlan = sub.mesocycle.map(w => ({ ...w, days: w.days.map(d => (d.day === 'Wednesday' ? { ...d, plannedActivity: easedPlanned(d.plannedActivity!) } : d)) }))
+  const easedBack = quiet(() => revertAdaptationChanges(viaDb(easedPlan), viaDb(record(stamped)), [1], () => false, person(), () => false))
+  const ef = wedOf(easedBack.mesocycle).plannedActivity?.format
+  check('9f. eased by an automatic pass after the ease-off (kind and `eased` changed), the ending still puts his class and its lunge back',
+    wedOf(easedPlan).plannedActivity?.format?.eased === true && ef?.kind === 'class' && (ef.stations ?? []).includes('Walking Lunges'), ef)
+
+  // Made lighter on the ease-off's stand-in: the lighter day stays, and its Undo brings back HIS stations, never the
+  // ended ease-off's stand-in.
+  const ltBack = quiet(() => revertAdaptationChanges(viaDb(lightened), viaDb(record(stamped)), [1], () => false, person(), () => false))
+  const ltUndo = undoLighterToday(ltBack.mesocycle, 1, 'Wednesday', 0)
+  const undoneStations = ltUndo.ok ? (wedOf(ltUndo.mesocycle).plannedActivity?.format?.stations ?? []) : []
+  check('9g. a lighter day on the stand-in keeps its format at the ending, and its Undo puts back his stations (the lunge), not the stand-in',
+    lt.ok && canonical(wedOf(ltBack.mesocycle).plannedActivity) === canonical(wedOf(lightened).plannedActivity) && ltUndo.ok && undoneStations.includes('Walking Lunges') && !eased0(sub).includes('Walking Lunges'),
+    { undo: ltUndo.ok ? undoneStations : ltUndo.refusal, standIn: eased0(sub) })
+})()
+function eased0(sub: { mesocycle: MesocycleWeek[] }): string[] { return sub.mesocycle[0].days.find(d => d.day === 'Wednesday')!.plannedActivity?.format?.stations ?? [] }
+await (async () => {
+  // P3f. "Put the full session back" fingerprints the formats too: on a class day (no exercises) a station changed since
+  // the lighter session is a change since, and the Undo refuses rather than putting back what it had captured.
+  const cls = circuit(['Goblet Squats', 'Push-Ups', 'Seated Cable Row', 'Walking Lunges'])
+  const classDay: WorkoutDay = { day: 'Wednesday', focus: 'Class-style session', exercises: [], plannedActivity: { activity: 'Class-style session', duration: 30, targetRpe: 7, rounds: 1, reason: '', format: { ...cls, type: 'classes', kind: 'class', blocks: 1, rounds: 12 } } } as never
+  const weeks: MesocycleWeek[] = [{ week_number: 1, block_number: 2, days: [legDay('Monday'), classDay] }] as never
+  const lt = quiet(() => planLighterToday({ mesocycle: weeks, profile: person(), weekNumber: 1, dayName: 'Wednesday', sayDay: 'today' }))
+  const lightened = lt.ok ? lt.mesocycle : weeks
+  const changed = lightened.map(w => ({ ...w, days: w.days.map(d => (d.day !== 'Wednesday' || !d.plannedActivity?.format ? d : { ...d, plannedActivity: { ...d.plannedActivity, format: { ...d.plannedActivity.format, stations: d.plannedActivity.format.stations.map(st => (st === 'Walking Lunges' ? 'Step-Ups (Bodyweight)' : st)) } } })) }))
+  const refused = undoLighterToday(changed, 1, 'Wednesday', 0)
+  const jsonbOrder = (v: unknown): unknown => Array.isArray(v) ? v.map(jsonbOrder)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined)
+      .sort(([a], [b]) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0)).map(([k, x]) => [k, jsonbOrder(x)])) : v
+  const stored = undoLighterToday(JSON.parse(JSON.stringify(jsonbOrder(lightened))), 1, 'Wednesday', 0)
+  check('9h. on a class day, a station changed since the lighter session makes its Undo refuse; untouched and read back from the database, it still undoes',
+    lt.ok && !refused.ok && refused.refusal === CHANGED_SINCE && stored.ok, { lt: lt.ok, refused: refused.ok ? 'undid' : refused.refusal, stored: stored.ok ? 'ok' : stored.refusal })
+})()
+await (async () => {
+  // P3g. A format he placed himself after the ease-off is his: the ending keeps it, read back from the database too.
+  const cls = circuit(['Goblet Squats', 'Push-Ups', 'Seated Cable Row', 'Walking Lunges'])
+  const classDay: WorkoutDay = { day: 'Wednesday', focus: 'Class-style session', exercises: [], plannedActivity: { activity: 'Class-style session', duration: 30, targetRpe: 7, rounds: 1, reason: '', format: { ...cls, type: 'classes', kind: 'class', blocks: 1, rounds: 12 } } } as never
+  const weeks: MesocycleWeek[] = [{ week_number: 1, block_number: 2, days: [legDay('Monday'), classDay] }] as never
+  const cal = { planCreatedAt: new Date(2026, 11, 14).toISOString(), today: '2026-12-16', moves: [] }
+  const sub = await quiet(() => substituteForInjury({ mesocycle: weeks, profile: person(), injuryCode: 'knees', targetDays: [{ weekNumber: 1, dayName: 'Wednesday' }], exclusions: [], context: untrainedPlanContext(cal as never) }))
+  const stamped = withFormatsLeft(sub.changes, sub.mesocycle)
+  const record = { version: 2, days: [], changes: stamped } as never
+  const jsonbOrder = (v: unknown): unknown => Array.isArray(v) ? v.map(jsonbOrder)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined)
+      .sort(([a], [b]) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0)).map(([k, x]) => [k, jsonbOrder(x)])) : v
+  const viaDb = <T,>(v: T): T => JSON.parse(JSON.stringify(jsonbOrder(JSON.parse(JSON.stringify(v))))) as T
+  const his = { activity: 'Rower', duration: 20, targetRpe: 5, reason: '', placed_by_person: true, format: { ...circuit(['Rower', 'Push-Ups']), type: 'circuit' } }
+  const placed = sub.mesocycle.map(w => ({ ...w, days: w.days.map(d => (d.day === 'Wednesday' ? { ...d, plannedActivity: his } : d)) })) as never as MesocycleWeek[]
+  const back = quiet(() => revertAdaptationChanges(viaDb(placed), viaDb(record), [1], () => false, person(), () => false))
+  const wed = back.mesocycle[0].days.find(d => d.day === 'Wednesday')!.plannedActivity
+  check('9l. a session he placed himself on the day after the ease-off stays when it ends (read back from the database)',
+    canonical(wed) === canonical(his) && !(wed?.format?.stations ?? []).includes('Walking Lunges'), wed)
+  const stampedSome = stamped.some(c => c.dayName === 'Wednesday' && typeof c.formatLeft?.plannedActivity === 'string')
+  check('9m. the record notes what the ease-off left in each format field', stampedSome, stamped.map(c => c.formatLeft))
+})()
+{
+  // P3g. Every ease-off record builder notes the formats it left (injury, lasting-injury-style rebuild, kit), on the plan it saves.
+  const ex = readFileSync('src/lib/pending-action-executor.ts', 'utf8').replace(/\/\/.*$/gm, '')
+  const builders = ex.split('const record: AdaptationRecord =').slice(1).map(rest => rest.slice(0, rest.indexOf('if (')))
+  const wrapped = builders.filter(b => /withFormatsLeft\(/.test(b))
+  check('9n. all three ease-off record builders stamp formatLeft through withFormatsLeft', builders.length === 3 && wrapped.length === 3, { builders: builders.length, wrapped: wrapped.length })
+  // P3g. Today's card and the rested days take the never-again list generation uses, and re-read when it changes.
+  const tp = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\/.*$/gm, '')
+  check('9o. today\'s card stands formats down against the same list, and re-reads when it changes',
+    /withTypesStoodDown\(storedWorkout, profile, \{[\s\S]{0,300}exclusions,\s*\}\), \[storedWorkout, profile, currentMesoWeekObj, exclusionsKey\]\)/.test(tp))
+  check('9p. the rested low-recovery days read the same list, and re-read when it changes',
+    /daysDroppedForRecovery\(profile, exclusions\) : \[\]\), \[profile, exclusionsKey\]\)/.test(tp) && /const exclusionsKey = exclusions\.join\(/.test(tp))
+}
+{
+  // P3g. A field left undefined in memory is simply absent once stored: the fingerprint reads the two the same.
+  const inMemory = { activity: 'Circuit', duration: 9, timing: undefined, format: { stations: ['Push-Ups'], was: undefined } }
+  const stored = JSON.parse(JSON.stringify(inMemory))
+  check('9q. the fingerprint reads an undefined field and a stored one (dropped) the same', canonical(inMemory) === canonical(stored), { a: canonical(inMemory), b: canonical(stored) })
+}
+await (async () => {
+  // P3g, the lead's review. (1a) the recommendedCardio key, and a field he emptied since; (3b) Undo after a ban; (3a) two
+  // ease-offs overlapping: the restored stations are held to the week's profile, the one still running included.
+  const cal = { planCreatedAt: new Date(2026, 11, 14).toISOString(), today: '2026-12-16', moves: [] }
+  const jsonbOrder = (v: unknown): unknown => Array.isArray(v) ? v.map(jsonbOrder)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined)
+      .sort(([a], [b]) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0)).map(([k, x]) => [k, jsonbOrder(x)])) : v
+  const viaDb = <T,>(v: T): T => JSON.parse(JSON.stringify(jsonbOrder(JSON.parse(JSON.stringify(v))))) as T
+  const record = (changes: unknown) => ({ version: 2, days: [], changes } as never)
+  const ease = async (weeks: MesocycleWeek[], day: string) => {
+    const sub = await quiet(() => substituteForInjury({ mesocycle: weeks, profile: person(), injuryCode: 'knees', targetDays: [{ weekNumber: 1, dayName: day }], exclusions: [], context: untrainedPlanContext(cal as never) }))
+    return { sub, stamped: withFormatsLeft(sub.changes, sub.mesocycle) }
+  }
+  // (1a) A circuit after the lifting (recommendedCardio) with a knee station.
+  const fri: WorkoutDay = { day: 'Friday', focus: 'Upper', exercises: [{ name: 'Push-Ups', sets: 3, reps: '10', rest: '60s', tier: 'tier_2_secondary' }], recommendedCardio: { activity: 'Circuit', duration: 9, targetRpe: 7, timing: 'post_session', reason: '', format: circuit(['Walking Lunges', 'Push-Ups', 'Seated Cable Row']) } } as never
+  const rc = await ease([{ week_number: 1, block_number: 2, days: [legDay('Monday'), fri] }] as never, 'Friday')
+  const rcOf = (m: MesocycleWeek[]) => m[0].days.find(d => d.day === 'Friday')!
+  const rcBack = quiet(() => revertAdaptationChanges(viaDb(rc.sub.mesocycle), viaDb(record(rc.stamped)), [1], () => false, person(), () => false))
+  check('9r. a circuit after the lifting: the ease-off took its knee station, the record stamps it, and ending puts the lunge back',
+    !(rcOf(rc.sub.mesocycle).recommendedCardio?.format?.stations ?? []).includes('Walking Lunges')
+    && rc.stamped.some(c => c.dayName === 'Friday' && typeof c.formatLeft?.recommendedCardio === 'string')
+    && (rcOf(rcBack.mesocycle).recommendedCardio?.format?.stations ?? []).includes('Walking Lunges'), rcOf(rcBack.mesocycle).recommendedCardio)
+  const placedSession = { activity: 'Easy bike', duration: 30, targetRpe: 4, reason: '', placed_by_person: true }
+  const emptied = rc.sub.mesocycle.map(w => ({ ...w, days: w.days.map(d => { if (d.day !== 'Friday') return d; const n = { ...d, plannedActivity: placedSession } as WorkoutDay; delete n.recommendedCardio; return n }) })) as never as MesocycleWeek[]
+  const emBack = quiet(() => revertAdaptationChanges(viaDb(emptied), viaDb(record(rc.stamped)), [1], () => false, person(), () => false))
+  check('9s. a field he emptied since (his own session placed on the day, the circuit cleared) stays empty at the ending: never two prescriptions on one day',
+    !rcOf(emBack.mesocycle).recommendedCardio && canonical(rcOf(emBack.mesocycle).plannedActivity) === canonical(placedSession), rcOf(emBack.mesocycle))
+
+  // (3b) A lighter day on the ease-off's stand-in, the ease-off ends (the Undo target now his circuit with the lunge), then
+  // he bans the lunge: Undo stands it down; without the hold it would write it back (the detector).
+  const cls = circuit(['Goblet Squats', 'Push-Ups', 'Seated Cable Row', 'Walking Lunges'])
+  const classDay: WorkoutDay = { day: 'Wednesday', focus: 'Class-style session', exercises: [], plannedActivity: { activity: 'Class-style session', duration: 30, targetRpe: 7, rounds: 1, reason: '', format: { ...cls, type: 'classes', kind: 'class', blocks: 1, rounds: 12 } } } as never
+  const cd = await ease([{ week_number: 1, block_number: 2, days: [legDay('Monday'), classDay] }] as never, 'Wednesday')
+  const lt = quiet(() => planLighterToday({ mesocycle: cd.sub.mesocycle, profile: person(), weekNumber: 1, dayName: 'Wednesday', sayDay: 'today' }))
+  const ended = quiet(() => revertAdaptationChanges(viaDb(lt.ok ? lt.mesocycle : cd.sub.mesocycle), viaDb(record(cd.stamped)), [1], () => false, person(), () => false))
+  setStandingExclusions(['Walking Lunges'])
+  const held = undoLighterToday(ended.mesocycle, 1, 'Wednesday', 0, { profile: person() })
+  const bare = undoLighterToday(ended.mesocycle, 1, 'Wednesday', 0)
+  setStandingExclusions([])
+  const st = (r: typeof held) => (r.ok ? r.mesocycle[0].days.find(d => d.day === 'Wednesday')!.plannedActivity?.format?.stations ?? [] : ['(refused)'])
+  check('9t. Undo after a ban: the lighter day\'s put-back stands the banned station down (without the hold it would come back)',
+    lt.ok && held.ok && !st(held).includes('Walking Lunges') && st(held).length === 4 && st(bare).includes('Walking Lunges'), { held: st(held), bare: st(bare) })
+
+  // (3a) Two ease-offs: ending the knee one while another still running bars a station (here the week's profile carries a
+  // pregnancy, the hardest stop to miss): the restored class day is settled against that profile, not the plain one.
+  const jumpCls = circuit(['Goblet Squats', 'Push-Ups', 'Seated Cable Row', 'Burpees'])
+  const jumpDay: WorkoutDay = { ...classDay, plannedActivity: { ...classDay.plannedActivity!, format: { ...jumpCls, type: 'classes', kind: 'class', blocks: 1, rounds: 12 } } } as never
+  const jd = await ease([{ week_number: 1, block_number: 2, days: [legDay('Monday'), jumpDay] }] as never, 'Wednesday')
+  const weekP = person({ health_conditions: ['pregnancy'] } as never)
+  const twoBack = quiet(() => revertAdaptationChanges(viaDb(jd.sub.mesocycle), viaDb(record(jd.stamped)), [1], () => false, person(), () => false, [], () => true, () => weekP))
+  const oneBack = quiet(() => revertAdaptationChanges(viaDb(jd.sub.mesocycle), viaDb(record(jd.stamped)), [1], () => false, person(), () => false))
+  const jst = (m: MesocycleWeek[]) => m[0].days.find(d => d.day === 'Wednesday')!.plannedActivity?.format?.stations ?? []
+  check('9u. two ease-offs: the ending settles the restored class day against the week\'s profile (the burpee stays out); with the plain profile it comes back',
+    !jst(twoBack.mesocycle).includes('Burpees') && jst(twoBack.mesocycle).length >= 3 && jst(oneBack.mesocycle).includes('Burpees'), { two: jst(twoBack.mesocycle), one: jst(oneBack.mesocycle) })
+})()
+await (async () => {
+  // P3g, the lead's review, the rest. (3b at the ending) a lighter day's Undo target pointed at his format is held to the
+  // week's profile then; (low) a repoint alone is not a restore; (low) stored prints compare keys by code unit.
+  const cal = { planCreatedAt: new Date(2026, 11, 14).toISOString(), today: '2026-12-16', moves: [] }
+  const cls = circuit(['Goblet Squats', 'Push-Ups', 'Seated Cable Row', 'Burpees'])
+  const classDay: WorkoutDay = { day: 'Wednesday', focus: 'Class-style session', exercises: [], plannedActivity: { activity: 'Class-style session', duration: 30, targetRpe: 7, rounds: 1, reason: '', format: { ...cls, type: 'classes', kind: 'class', blocks: 1, rounds: 12 } } } as never
+  const sub = await quiet(() => substituteForInjury({ mesocycle: [{ week_number: 1, block_number: 2, days: [legDay('Monday'), classDay] }] as never, profile: person(), injuryCode: 'knees', targetDays: [{ weekNumber: 1, dayName: 'Wednesday' }], exclusions: [], context: untrainedPlanContext(cal as never) }))
+  const rec = { version: 2, days: [], changes: withFormatsLeft(sub.changes, sub.mesocycle) } as never
+  const lt = quiet(() => planLighterToday({ mesocycle: sub.mesocycle, profile: person(), weekNumber: 1, dayName: 'Wednesday', sayDay: 'today' }))
+  const weekP = person({ health_conditions: ['pregnancy'] } as never)
+  const out = quiet(() => revertAdaptationChanges(lt.ok ? lt.mesocycle : sub.mesocycle, rec, [1], () => false, person(), () => false, [], () => true, () => weekP))
+  const plannedSt = out.mesocycle[0].days.find(d => d.day === 'Wednesday')!.lightened_from?.planned.plannedActivity?.format?.stations ?? []
+  check('9v. the ending points the lighter day\'s Undo at his class held to the week\'s hard stops (the burpee another ease-off bars stays out)',
+    lt.ok && plannedSt.length >= 3 && !plannedSt.includes('Burpees') && plannedSt.includes('Goblet Squats'), plannedSt)
+  check('9w. a lighter class day whose Undo target was only repointed is not counted as a restored day', out.restoredDays === 0, out.restoredDays)
+  check('9x. stored prints order keys by code unit, never by locale', canonical({ b: 1, B: 2, a: 3 }) === '{"B":2,"a":3,"b":1}', canonical({ b: 1, B: 2, a: 3 }))
+  const src = (f: string) => readFileSync(f, 'utf8').replace(/\/\/.*$/gm, '')
+  check('9y. both Undo roads of a lighter day hold the put-back to his hard stops, and the ending passes the week\'s profile (source only)',
+    /undoLighterToday\(mesocycle, liveWeek, target\.planDayName, loggedWorkingToday, profile \? \{ profile, exclusions \}/.test(src('src/components/exercise/TodayPanel.tsx'))
+    && /undoLighterToday\([^)]*\{ profile: live\.profile \}\)/.test(src('src/lib/readiness-controller.ts'))
+    && /revertAdaptationChanges\([\s\S]{0,500}stops\(weekProfile\(weekNumber\), weekNumber, name\),\s*weekProfile,\s*\)/.test(src('src/lib/plan-adaptations-store.ts')))
 })()
 {
   // H. The low-recovery days read the class day from the same pool generation does (his bans in).

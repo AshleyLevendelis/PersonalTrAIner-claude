@@ -241,6 +241,7 @@ async function revertAdaptation(profileId: string, row: PlanAdaptationRow, statu
     live.mesocycle, row.pre_image, row.affected_week_numbers ?? [], live.isProtected, live.profile,
     adaptationConflictTest(row.kind, row.injury_code, row.equipment_override), live.exclusions,
     (weekNumber, name) => stops(weekProfile(weekNumber), weekNumber, name),
+    weekProfile,
   )
   const planCalibrates = calibrates(reverted.mesocycle)
   // From 28 weeks pregnant the weights hold (late-pregnancy-hold.ts): weeks dated from the plan start, the pass at the end.

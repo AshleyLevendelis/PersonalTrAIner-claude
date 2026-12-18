@@ -444,10 +444,10 @@ console.log('\n2b. The coach is not on the path to first paint')
   // RAISED 15 Dec 2026 by smarter blocks: main at 739 (1 left), MEASURED 740, so 741.
   // RAISED 15 Dec 2026 by the readiness check-in: main at 740 (1 left), MEASURED 742, so 743.
   // RAISED 15 Dec 2026 by workout types (phase 3: the formats, the class day and the jump blocks live in the plan engine): main 742, MEASURED 747, so 748.
-  // RAISED 16 Dec 2026 by the workout-types review fixes: MEASURED 750, so 751. Again by the re-review's (P3d): MEASURED 751, so 752.
-  headroom('first paint fetches', firstLoadGzip, 752, 'kB gzipped')
+  // RAISED 16 Dec 2026 by the workout-types review fixes: MEASURED 750, so 751. Again by the re-review's (P3d): MEASURED 751, so 752. Again by P3g (the ease-off format fingerprint): MEASURED 752, so 753.
+  headroom('first paint fetches', firstLoadGzip, 753, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 752, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 753, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -673,8 +673,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 15 Dec 2026 by the lead's review fixes of the readiness check-in (one gate, moves, rehab, Undo print): MEASURED
   // 1961 (0 left), so 1962.
   // RAISED 15 Dec 2026 by workout types (phase 3: the formats, the class day and the jump blocks live in the plan engine): main 1961, MEASURED 1977, so 1978.
-  // RAISED 16 Dec 2026 by the workout-types review fixes: MEASURED 1985, so 1986. Again by the re-review's (P3d): MEASURED 1988, so 1989.
-  const APP_CHUNK_BUDGET_KB = 1989
+  // RAISED 16 Dec 2026 by the workout-types review fixes: MEASURED 1985, so 1986. Again by the re-review's (P3d): MEASURED 1988, so 1989. Again by P3g: MEASURED 1989, so 1990.
+  const APP_CHUNK_BUDGET_KB = 1990
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1156,8 +1156,8 @@ console.log('\n3. Nothing has crept back up')
   // line), MEASURED 4287, so 4288.
   // RAISED 15 Dec 2026 by the same review fixes: MEASURED 4289 (over by 1), so 4290.
   // RAISED 15 Dec 2026 by workout types (phase 3: the formats, the class day and the jump blocks live in the plan engine): main 4289, MEASURED 4309, so 4310.
-  // RAISED 16 Dec 2026 by the workout-types review fixes: MEASURED 4318, so 4319. Again by the re-review's (P3d): MEASURED 4321, so 4322.
-  const TOTAL_BUDGET_KB = 4322
+  // RAISED 16 Dec 2026 by the workout-types review fixes: MEASURED 4318, so 4319. Again by the re-review's (P3d): MEASURED 4321, so 4322. Again by P3g: MEASURED 4323, so 4324.
+  const TOTAL_BUDGET_KB = 4324
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
