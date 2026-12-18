@@ -2,6 +2,46 @@
 
 Newest first. One line each.
 
+- [ ] **STANDARDS PANEL, 18 DEC 2026, builder P1, branch `claude/standards-panel` (measures only: no edit under `src/`; no deploy, migration, model call).**
+  WHY: his "no paid expert" word of 18 Dec: the answer key is published standards, cited per check, run on every change. BUILT:
+  (1) `scripts/standards-panel/personas.ts`: 31 fixed people (ages 17-72, both sexes, full gym / home dumbbells / minimal kit /
+  bodyweight, every goal, 20-30 to 60-90 minutes, 2-6 days, knee / back / shoulder / "Other" injuries, BP / heart / diabetes,
+  pregnant at 12, 24 and 33 weeks, a Muay Thai fighter, a half-marathon runner, low recovery, vegan, nut allergy, 150 kg, a
+  12 kg dumbbell limit), each built by `assembleProfile` from setup answers (a fixture chooses the INPUT; the due date is set as Profile
+  sets it). (2) `docs/standards/answer-key.md`: 33 numbered rules (10 HARD, 23 SOFT), each with source, range and how the panel
+  measures it; **11 are marked UNSOURCED: needs checking** (A1, A2, A4, A5, A8, B2, B9, B13, B14, C5, C9) and several SOURCED
+  entries carry a hedge ("page needs checking", "not sure"); eleven recorded app rulings that DIFFER from a standard are LISTED, not
+  resolved. NO SOURCE DOCUMENT WAS READ (the container cannot reach them): every range is from memory and the first job of the
+  list's owner is to open each document and tick the number. (3) `npm run measure:standards-panel` (writes
+  `docs/standards/panel-report.md`: people, ranked failing standards, a per-person grid with the plan's own numbers; 15 s). (4)
+  `npm run test:standards-panel`: fails on any HARD breach; also holds that the panel still spans the brief's space (read off the
+  BUILT profiles), that key and rules agree (id, HARD/SOFT, SOURCED/UNSOURCED), and that every HARD rule has a detector proof (a
+  deliberately broken person it must catch); prints "N checks ran". (5) `npm run mutate:standards-panel`.
+  MEASURED at `origin/main` (seeded, repeatable): 585 checks over 31 people, **0 HARD breaches**, 85 soft breaches over 11 rules.
+  Ranked (sourced): B4 weekly load rise over 10% (5 people; novices P15/P19 squat +17-18% and deadlift +13-14% in week 3, an
+  intermediate's landmine press +14%); B1 the half-marathon runner trains strength one day a week (his running ruling, CMO asks 2);
+  C1 the fighter's protein 2.24 g/kg (limit 2.2); B12 the plan prescribes under 150 minutes of aerobic work for 25 of 28 (counts the
+  plan's own cardio only); C6 fruit and veg under 400 g a day for 25 of 31 (lower bound); B8 warm-up under 5 minutes for 5 people (the
+  20-30 minute and short sessions); C3 carbs under 3 g/kg for 5 fat-loss women; B11 the three people over 65 get 5-6 exercises a
+  session against 8-10; C7 red meat over 70 g a day for 8. UNSOURCED, reported apart: B2 (a pattern trained once a week for 5
+  people on 3-4 days) and B14. Nothing is fixed here: the lead decides what goes to builders.
+  MUTATIONS (one change at a time, file asserted changed, find-string asserted unique, same check count as baseline, files restored
+  byte-identical): **13 of 13 caught**: injury filter off (A1), lying-down pregnancy exclusion off (A3), diet check bypassed (A6),
+  stated ceiling ignored (A5), no deficit under 18 removed (A8), medical-scope filter off (A10), default protein 3.2 g/kg (soft C1:
+  1 -> 24 people), and six against the panel itself (supine list, nut list, a deleted key entry, the vegan person's diet, a HARD
+  rule downgraded). A4 needed a PAIRED mutation: two independent guards (the RPE ceiling and the phase table) sit above its
+  threshold, so removing the ceiling alone changed no plan (measured). Two of three misses on the way were mine: a soft mutation
+  aimed at a constant the app does not use, and two "panel list" mutations written as alternations that kept the original.
+  NOT mutation-tested against the engine, DETECTOR PROOF ONLY: A7 (the library holds no liver or pate dish, so it cannot fail
+  offline) and A9 (the app's floors, 1,400 and 1,800, sit far above 800). A2's independent half was not separately mutated.
+  FOUND ON THE WAY (mine, fixed before reporting): my first A3 list flagged a seated chest-press machine and side-lying hip
+  abduction as lying on the back (a false HARD failure) and the first meal builder omitted the pregnancy flag (a false oily-fish
+  failure); the warm-up check first used a 60 s-per-item guess instead of the app's own `warmup.total_seconds` (12 -> 5 people).
+  Each was caught by reading the numbers beside the verdict. NAMED LIMITS: the coach's model is never called (A10 tests only the
+  code-level filter); meals are the offline library, not dishes a model writes; ingredient-line word lists are the panel's own and
+  are lower bounds; the coach weights in `run.ts` are my opinion, the counts are measured. `tsc --noEmit` clean (it does not cover
+  `scripts/`); a full sweep was NOT run (no `src/` change). Needs: no deploy.
+
 - [ ] **HOME WORKOUT FIX, 18 DEC 2026, builder H1, branch `claude/home-workout-fix` (needs the `chat-gemini` deploy; new
   wording for his sign-off below).** CAUSE CONFIRMED in the code as the lead traced it (the model's real args still unseen):
   the kind tool's description invited "I can't do weights today", nothing routed no-gym words to `no_kit`, the kind card is
