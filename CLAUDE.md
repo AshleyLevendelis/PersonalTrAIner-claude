@@ -1840,6 +1840,11 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   AVERAGE loading week as a max plus the level's gain (`carriedBlockMaxKg`); all Easy in the testing week sets week 2 at
   the discount taken off. **`frozen_week`, block-transition and on-plan load figures before 18 Dec 2026 are not
   comparable.** `test:weekly-progression`, `measure:printed-progression`
+- **A WEEK HELD AT THE CAP REPEATS EXACTLY, so `frozen_week` counts high by design (the lead's rulings, 18 Dec 2026):** a
+  week held at the backstop or the estimate, and a forced or stated week the cap (`printedClimbCapKg`) binds, repeats the
+  week before, weight AND reps, and a cap that binds rounds DOWN to the plate (`capToPlateKg`, the one place). The scorer's
+  `frozen_week` fired on 5,414 of 9,216 plans (58.7%) at 836d2ba; **`frozen_week` counts before 18 Dec 2026 are not
+  comparable.** One stated climb (`statedClimbKg`) for generation and the edit roads. `test:weekly-progression` §8-9
 
 ### His rulings of 15 Dec 2026, smarter blocks (`docs/plans/smart-blocks.md`; phase 1 of 3)
 - **"Smarter blocks first", and a block gone badly: "Offer, one tap"** (Repeat / Move on, nothing changes until he taps,

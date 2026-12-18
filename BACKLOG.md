@@ -32,6 +32,81 @@ Newest first. One line each.
   weight is above the heaviest weight you said your kit has, it comes down to that limit, never lower than it." The
   follow-ups (two of them safety) and step 2, "Update automatically", went to builder W3 on branch
   `claude/weekly-progression-3`. Needs the frontend deploy (on merge) and the `chat-gemini` deploy.
+- [ ] **WEIGHTS THAT GO UP, JOB A: THE LEAD'S THIRD REVIEW (of 836d2ba) FIXED, 18 DEC 2026, builder W3, branch
+  `claude/weekly-progression-3`.** Each finding confirmed in the code first (the review read it without running it); the
+  CSCS calls are the lead's. (1) CONFIRMED: a stated lift held at the backstop still bought a rep (prescribeLoad's forced
+  branch set no hold, so `heldAtEstimate` was false). Now a forced or stated week the cap (`printedClimbCapKg`) binds is a
+  HOLD: `capToPlateKg` rounds it down and reports `bound`, generation passes `forcedCapHeld`, prescribeLoad marks the row
+  'ceiling' (the trunk path too: Cable Woodchops' block carry was the case), and the week repeats the one before, weight
+  and reps. Read as: the capped weight is min(step, cap) rounded down, never below the week before; a week that reaches the
+  cap from below still rises to it, and every week after repeats it exactly. (6) CONFIRMED and wider than the brief: the
+  nearest plate landed past the cap on the block carry too (Woodchops block 2 printed 17.5 under a 17.25 cap, so block 3's
+  correct 15 looked like a drop). ONE place rounds a cap, `capToPlateKg`, asked of the PLATE not the raw number; the
+  prescribeLoad backstop rounds down where the backstop itself binds (`backstopBinds`; a week held at the week before keeps
+  it). Literal: 45 under a 44 kg cap is 42.5. Cost: a small accessory whose one step overshoots the backstop now holds
+  (a 10 kg raise with a 2 kg step under an advanced 10% backstop stays 10; it climbs by reps, as small loads do). (4)
+  CONFIRMED: `&& !fromKnownWeight` kept the edit roads off the stated climb. ONE definition, `statedClimbKg` (printed weekly
+  step from the week before, under `printedClimbCapKg` over a fresh estimate, never below the week before, rounded down
+  and held where bound): generation's weeks 2-3 and prescribeLoad's known path on every edit road call it. Measured: the
+  ban of a stated 120 kg squat now climbs its Front Squat 92.5 / 95 / 97.5 in each block (was 92.5 / 92.5 / 95, and block 3
+  restarted at 90). The ban's block crossing goes through `capToPlateKg` too and carries the hold. (2) SAFETY, CONFIRMED:
+  a health list not read read as "none" in conditioning. New `healthCautionApplies` (a condition OR not read); FIXED, the
+  intensity readers: the goal conditioning and the finisher (`getConditioningProfile`, exercise-plan ~6538, ~8967),
+  workout formats (`cautiousFormats`: EMOM, RPE 7), the cardio-day dose (`capped`: RPE 7, 30 s / 90 s), the sport
+  conditioning week (RPE 7, "never all-out"), and jumps (held back as not known). Already fail-safe: the set RPE cap
+  (~10225), the printed hold (~9307), catch-up, a rebuild's carry, added load, the card's pregnant flag
+  (todays-card-weights 706). LEFT FOR THE LEAD, PREGNANCY-SPECIFIC (applying them to "not read" would give every unread
+  profile pregnancy's exercise exclusions and rep floor): the pool filter and its reason (exercise-plan 6751, 6805, 7077,
+  7271), the pregnancy rep floor (9086, 10034, exercise-dose 157/178, own-workout-plans 176, own-workout-offer 84), the
+  phase list (9164/9168), late-pregnancy swaps and holds (9498, 11384, 11461, 11638, late-pregnancy-hold 120,
+  keep-his-lifts 576; these need a due date), stations (workout-types 104), older-beginner 127. WORDING OR OFFERS ONLY:
+  cardio-days-advice 139, cool-down 123, warmup 905, TodayPanel 567, swap-advice 72, smart-blocks-lazy 15,
+  smart-blocks-live 46, readiness-live 19, plan-invalidation 157, nutrition-targets 507, refusal-turn 78,
+  setup-answers-context 83, App, ChatAssistant, ProfileScreen, NutritionDisplay. ALSO SEEN, NOT FIXED: `cardioSplitFor`'s
+  interval count reads the raw level (`training_experience === 'beginner'`), so a level not read gets a novice's
+  intervals; `isTempoEligible` reads the strap limit from the level it is passed. (3) SAFETY, CONFIRMED: the boot cache
+  wrote the profile with JSON, which drops symbol keys, so a kept profile opened as "read, none" for all three lists. The
+  marks are kept as plain fields beside the profile (`notRead`) and put back on read. (5) CONFIRMED on both roads: a deload
+  row over the limit was clamped TO the limit. `deloadUnderCeilingKg` (weight-ceiling.ts): the clamped loading weight (the
+  lift's last loading week, brought down to the limit) times the row's own share. AND the phase: the sweep passed none and
+  the kit road passed the week's LABEL ("Maximal Strength") where the per-set ramp reads the KEY ('strength'), so neither
+  road ever ramped: one lookup, `phaseOfLabel` (periodization.ts; the card's own copy now calls it). (7) The improvised
+  strap cap reads `knownLevelOf` (`improvisedStrapLimitKg`): a level not read gets the beginner's 8 kg, on the trunk path
+  too. THE CLAMP WARNING LEAD: traced on 1 in 19 and 1 in 41 of the grid and the six Ashley-like profiles; it fired ONLY
+  from the rotation probe (`estimateEffectiveTotalKg` -> `preservesRelativeLoad`), never on a printed row: an advanced
+  lifter's Dumbbell Hip Thrust estimate (78-82 kg) outgrows one 48 kg dumbbell, which is the table working, not an
+  arithmetic fault. The probe now asks quietly (`quietTableCeiling`); the clamp still applies to its number. The Romanian
+  Deadlift warning did not reproduce on those samples; the same probe is the likely road (not proven). CHECKS:
+  `test:weekly-progression` 73 -> 99 (section 9: light stated lifters, a free one and a holding one, with a TIGHT cap
+  check, no step of slack; rounding literals; the edit road's stated climb, every week pair up; the strap cap; a holding
+  lifter at the estimate buys no rep (`rep_bump`); the capped block carry and the ban's capped crossing, both held; the
+  deload fraction on both roads, and a stored plan where the estimate does not move; the per-set ramp on both roads;
+  conditioning, formats, cardio dose, the sport week and jumps with the health list not read); section 4 and 6 fixtures
+  re-anchored on the round-down rule (one step over the estimate, not two; the backstop window counts the estimate's own
+  rounding). `test:boot-cache` +3 (the marks round-trip, each on its own). MUTATIONS: 30 tried, 27 caught. Not caught,
+  each equivalent where it was tried: prescribeLoad's own forced-path round-down (callers now pass a value already rounded
+  down, so it was REMOVED: one place rounds a cap); the finisher's conditioning (exercise-plan ~8967: every finisher brief
+  is at or under RPE 7 with no heart-rate words, so caution cannot change it today); the ban crossing's round-down in the
+  fixture that binds (16.8 rounds to 16 either way on a dumbbell; the rounding itself is caught by the literal and the
+  plan checks). The second half of `heldAtEstimate` is LIVE (it alone decides a rep on 2,452 rows in a 96-profile sample,
+  mostly trunk work for beginners with a condition) and is now caught. FOR THE LEAD, CSCS: that second half freezes TRUNK
+  work (Cable Woodchops 10 kg, Russian Twist 4 kg) for a holding lifter with no rep progression at all: trunk work has no
+  `categorize` so `loadStepUnaffordable` never exempts it, though one 2 kg step on 4 kg is a small load. Not changed.
+  `verify:app-boot` 19 of 19. No new user-facing wording: the backstop and estimate sentences now also show on capped
+  stated, carried and trunk rows, and a jump held for a health list not read gives the existing "not known" reason. FOR
+  THE LEAD, A METRIC: `frozen_week` fired on 5,414 of 9,216 plans (58.7%) at 836d2ba because held weeks repeat exactly by
+  design; `frozen_week` counts before 18 Dec 2026 are not comparable (CLAUDE.md, weights section). FULL SWEEP on e0130fb: 581 of
+  585 gates. `test:coach-exam-fresh` is environmental (the exam needs his machine). `test:calibration-search`'s "a second
+  sweep changes nothing" is intermittent: failed once alone on e0130fb, then 0 of 16 runs, passes on bcdeba1, and the test
+  notes it on 4077d0e too; cause NOT found. Two were real and fixed in 28b332c: `test:fixture-values` (a fixture used
+  fitness_goal 'strength', not a goal; now hypertrophy, whose Maximal Strength block ramps the floor press, the phase
+  mutation caught on both roads); `test:frozen-weeks` (a holding lifter at the estimate now repeats exactly, by the
+  ruling, and the row said nothing: it records `rep_bump: 'held'`, the labeller reads it as no lever left, and the gate
+  counts those repeats apart and requires the label; 4 in its sweep, both halves mutation-tested). `test:quality` on
+  28b332c: 0 of 9,216 below the 7.2 floor (9,072 at 11-12); since the committed report `frozen_week` 4,568 -> 5,533 (by
+  design, above), `recovery_volume_not_reduced` 726 -> 470, `push_pull_imbalance` 54 -> 36, `load_incoherent` 4 -> 0,
+  `conditioning_share_over_budget` 51 -> 58 (NOT traced; a lead),
+  `fat_loss_structure_reduced` 16 -> 17.
 - [ ] **WEIGHTS THAT GO UP, JOB 1: THE LEAD'S SECOND REVIEW (of d5bfacc) FIXED, 18 DEC 2026, builder, branch
   `claude/weekly-progression`.** Each finding confirmed in the code first; the CSCS calls are the lead's (his
   delegation). (1) SAFETY, stated lifts (skip the testing week, `known_*_kg`): weeks 2-3 stepped by the raw percentage

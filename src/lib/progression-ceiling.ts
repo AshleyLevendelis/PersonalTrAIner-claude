@@ -86,7 +86,7 @@ function noLeverLeft(ex: Exercise): boolean {
   // rep bump is a different KIND of no from a cap — the lever exists and the
   // app declined to pull it — but from the trainee's side a rep that is not
   // there is a rep that is not there, and the week is identical either way.
-  if (ex.rep_bump === 'capped' || ex.rep_bump === 'range_fixed' || ex.rep_bump === 'band') return true
+  if (ex.rep_bump === 'capped' || ex.rep_bump === 'range_fixed' || ex.rep_bump === 'band' || ex.rep_bump === 'held') return true
   if (ex.distance_bump === 'capped') return true
   return false
 }

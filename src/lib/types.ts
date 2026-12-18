@@ -513,9 +513,12 @@ export interface Exercise {
    *   'matched'      whatever the bump did, the rep target was then set to
    *                  the one this lift already shows at this weight this
    *                  week (one target per lift per week)
+   *   'held'         the week is held at the cap (the backstop, or the estimate for a lifter the
+   *                  app may not progress freely): it repeats the week before, weight AND reps,
+   *                  by decision (the lead's review, 18 Dec 2026)
    * Absent when the bump was not in question (weight moved, deload, carry…).
    */
-  rep_bump?: 'bought' | 'capped' | 'range_fixed' | 'band' | 'matched'
+  rep_bump?: 'bought' | 'capped' | 'range_fixed' | 'band' | 'matched' | 'held'
   /**
    * The carry twin of `rep_bump` — what the frozen-load DISTANCE ramp did
    * this week, when it ran at all (a carry, weight unchanged from last

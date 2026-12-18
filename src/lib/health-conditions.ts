@@ -57,6 +57,15 @@ export function healthConditionsKnown(profile: { health_conditions?: readonly st
   return !(profile as { [HEALTH_NOT_READ]?: boolean })[HEALTH_NOT_READ]
 }
 
+/**
+ * THE HEALTH CAUTION APPLIES (the lead's third review, 18 Dec 2026; CSCS, the lead's): a condition ticked, OR a list the
+ * app could not read (HEALTH_NOT_READ: pregnancy lives there). Not read is cautious, the same as a condition, wherever
+ * the list decides intensity or load: RPE 7 conditioning, no max-effort formats, the capped cardio dose, no jumps.
+ */
+export function healthCautionApplies(profile: { health_conditions?: readonly string[] | null } | null | undefined): boolean {
+  return hasHealthCondition(profile) || !healthConditionsKnown(profile)
+}
+
 export function hasHealthCondition(profile: { health_conditions?: readonly string[] | null } | null | undefined): boolean {
   return healthConditionsOf(profile).length > 0
 }

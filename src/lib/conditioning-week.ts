@@ -23,7 +23,7 @@ import { HARD_DAYS_A_WEEK, hardSportDays, isHardPlanDay, isHeavyLegDay } from '@
 import type { MesocycleWeek, UserProfile } from '@/lib/types'
 import { activityCountsAsLoad } from '@/lib/concurrent-activity'
 import { cardioDaysForSport } from '@/lib/cardio-days-advice'
-import { hasHealthCondition } from '@/lib/health-conditions'
+import { healthCautionApplies } from '@/lib/health-conditions'
 import { equipmentTierFor } from '@/lib/kit-list'
 import { CONDITIONING_BUTTONS, conditioningAddLabel } from '@/lib/sport-conditioning-ask'
 
@@ -83,7 +83,8 @@ export function conditioningWeekFor(profile: P, shape: WeekDayShape[], sportSaid
   const daysUnknown = classDays.length === 0
   const easyWanted = cardioDaysForSport(hardSessions)
   const cautious = profile.training_experience === 'beginner' || profile.recovery_capacity === 'low'
-  const health = hasHealthCondition(profile)
+  // A health list not read is cautious, as a condition is (the lead's third review): RPE 7, never all-out.
+  const health = healthCautionApplies(profile)
   const kind = new Map(shape.map(s => [s.day, s.kind]))
   const isClass = (d: string) => classDays.includes(d)
   const hardOf = new Map(shape.map(s => [s.day, s.hard ?? s.kind === 'legs']))

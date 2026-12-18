@@ -3,7 +3,7 @@ import type { MesocycleWeek, Exercise, UserProfile } from './types'
 import type { DayGuard } from './plan-guard'
 import { getSmartReplacements, NEAREST_PATTERN_FALLBACK, type ExerciseEntry, getExerciseEntry, dayLiftPatterns } from './exercise-db'
 import { getConstrainedPool, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS, withCompoundPlaced } from './exercise-plan'
-import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION, impliedMaxKg, weightForMaxKg, printedClimbCapKg } from './load-prescription'
+import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION, impliedMaxKg, weightForMaxKg, printedClimbCapKg, capToPlateKg, loadingMode } from './load-prescription'
 import { getGoalPolicy } from './goal-policies'
 import { resolveLoadFields, primerPrescription } from './warmup'
 import { PHASE_CONFIGS, getPhaseTempo, formatTempo, stepHoldSeconds } from './periodization'
@@ -368,7 +368,7 @@ export async function recomputeLoad(
    */
   planCalibrates = false,
   /** See buildReplacementSlot's previousLoadingWeek: with no logged number, step up from it (past the estimate as generation does, to its backstop) or hold it. */
-  previousLoadingWeek?: { kg: number; step: boolean },
+  previousLoadingWeek?: { kg: number; step: boolean; capHeld?: 'backstop' | 'estimate' },
   /**
    * FROM 28 WEEKS PREGNANT, NO NEW HEAVIER WEIGHT: a logged lift is priced at what she LIFTED (the card's anchor,
    * liftedHoldAnchorKg: after a deload, the last loading session before it, never the deload's weight; the lead's R2),
@@ -423,6 +423,10 @@ export async function recomputeLoad(
       ? (lifted == null ? recommendation.weightKg : lifted.afterDeload ? Math.min(lifted.resumeKg ?? lifted.kg, lifted.kg) : Math.min(recommendation.weightKg, lifted.kg))
       : undefined) ?? (!isCalibrationWeek && previousLoadingWeek && !previousLoadingWeek.step ? previousLoadingWeek.kg : undefined),
     isCalibrationWeek: isCalibrationWeek || findWeightPrice,
+    // A held weight the cap bound (a ban's block crossing, printedClimbCapKg) is held, as generation's own (the lead's third
+    // review): only where that held weight is the price (no logged number).
+    ...(recommendation?.weightKg == null && !isCalibrationWeek && previousLoadingWeek && !previousLoadingWeek.step && previousLoadingWeek.capHeld
+      ? { forcedCapHeld: previousLoadingWeek.capHeld } : {}),
     // His setup lifts, as the plan itself was priced from them when he skipped the testing week (knownWorkingWeightsFor).
     knownWorkingWeights: knownWorkingWeightsFor(profile),
     unverifiedPreviousLoadingWeekKg: recommendation?.weightKg == null && !isCalibrationWeek && previousLoadingWeek?.step ? previousLoadingWeek.kg : undefined,
@@ -591,7 +595,7 @@ export async function buildReplacementSlot(
    * generation's unverified ramp does, or holds it while the reps climb, rather than restarting at the calibration
    * price; and a deload is 70% of it. Undefined for a one-off edit, which prices as before.
    */
-  previousLoadingWeek: { kg: number; step: boolean } | undefined,
+  previousLoadingWeek: { kg: number; step: boolean; capHeld?: 'backstop' | 'estimate' } | undefined,
   /**
    * THE LATE-PREGNANCY HOLD'S CONTEXT for this plan (latePregnancyHold; null when she is not pregnant). Required, so no
    * road can leave it out: the week's date is read from the plan start, the one answer (the lead's R1).
@@ -994,15 +998,21 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
       const sameBlock = was != null && was.block === (week.block_number ?? 1)
       // Into a new block the weight carries through its max, under generation's own cap (printedClimbCapKg: the estimate
       // plus the backstop, or the estimate for a lifter who may not progress freely), one function for both roads.
+      // A WEEK THE CAP BINDS rounds DOWN to the plate and is held (capToPlateKg; the lead's third review), as generation's.
+      let capHeld: 'backstop' | 'estimate' | undefined
       const carriedKg = was == null ? null : sameBlock ? was.kg
         : (() => {
             const m = impliedMaxKg(was.kg, was.reps, was.intensity)
             const kg = m == null ? null : weightForMaxKg(m, oldSlot.reps, oldSlot.intensity)
             const fresh = prescribeLoad(replacement, profile, { targetRpeLabel: oldSlot.intensity ?? '', repRangeLabel: oldSlot.reps, sets: oldSlot.sets, isFirstBlock: false, knownWorkingWeights: knownWorkingWeightsFor(profile) }).starting_weight_kg
-            return kg == null || fresh == null ? kg : Math.min(kg, printedClimbCapKg(fresh, printedCeilingHolds(lifterContextOf(profile), replacement, hasHealthCondition(profile)), profile))
+            if (kg == null || fresh == null) return kg
+            const holds = printedCeilingHolds(lifterContextOf(profile), replacement, hasHealthCondition(profile))
+            const capped = capToPlateKg(kg, printedClimbCapKg(fresh, holds, profile), loadingMode(replacement))
+            if (capped.bound) capHeld = holds ? 'estimate' : 'backstop'
+            return capped.kg
           })()
       const previous = carriedKg == null || week.isCalibrationWeek ? undefined
-        : { kg: carriedKg, step: sameBlock && swapStepsLoad(replacement, profile, week, oldSlot.intensity, isMainLiftSlot(oldSlot)) }
+        : { kg: carriedKg, step: sameBlock && swapStepsLoad(replacement, profile, week, oldSlot.intensity, isMainLiftSlot(oldSlot)), ...(capHeld ? { capHeld } : {}) }
       const replaced = await buildReplacementSlot(oldSlot, replacement, profile, week, isMainLiftSlot(oldSlot), calibrates(mesocycle), previous, hold)
       if (!week.is_deload && !week.isCalibrationWeek && typeof replaced.suggested_load_kg === 'number' && replaced.suggested_load_kg > 0) {
         const prior = previousByLift.get(replacement.name)

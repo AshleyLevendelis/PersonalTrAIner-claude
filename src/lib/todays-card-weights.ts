@@ -12,7 +12,7 @@ import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type Bodyweight
 import { kitItemsFor } from './kit-list'
 import { testingWeekFactor, SMALLEST_TESTING_WEEK_FACTOR, isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad, loadingMode, roundToPlate, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { getFlaggedJoints } from './exercise-plan'
-import { PHASE_CONFIGS } from './periodization'
+import { phaseOfLabel } from './periodization'
 import { repRange } from './set-nudge'
 import { easesWeights, easeWeightKg, easeAddedKg, layoffWeightFrom, liftLayoff, slotLastDate, NO_LAYOFF as NO_LAYOFF_STATUS, type LayoffStatus } from './layoff'
 import { layoffLiftNote, staleLiftNote } from './coach-voice'
@@ -602,9 +602,7 @@ function addedLoadSourceOf(ex: Exercise, profile: UserProfile | null | undefined
 
 /** The phase a stored week is in, read back from its label (the week stores the label, not the phase). */
 function phaseOfWeek(week: MesocycleWeek | undefined): string | null {
-  const label = week?.phase_label?.trim()
-  if (!label) return null
-  return Object.values(PHASE_CONFIGS).find(c => c.label === label)?.phase ?? null
+  return phaseOfLabel(week?.phase_label)
 }
 
 /**

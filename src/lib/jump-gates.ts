@@ -4,7 +4,7 @@
 // ---------------------------------------------------------------------------
 import type { UserProfile } from './types'
 import { WORKOUT_TYPE_WORDS as W } from './coach-voice'
-import { hasHealthCondition } from './health-conditions'
+import { hasHealthCondition, healthConditionsKnown } from './health-conditions'
 import { injuriesKnown } from './injuries-known'
 import { partitionInjuries } from './onboarding-slots'
 import { knownLevelOf } from './training-level'
@@ -31,7 +31,8 @@ export type JumpHeld = 'level' | 'testing_week' | 'age' | 'pregnant' | 'joint' |
  * not read: knownLevelOf, injuriesKnown).
  */
 export function jumpsHeldBack(p: Prof, ctx: { blockIndex: number; isCalibrationWeek?: boolean }): JumpHeld | null {
-  if (!injuriesKnown(p) || !level(p)) return 'not_known'
+  // A health list not read holds jumps back too (the lead's third review): pregnancy lives in it.
+  if (!injuriesKnown(p) || !level(p) || !healthConditionsKnown(p)) return 'not_known'
   if (hasHealthCondition(p)) return (p.health_conditions ?? []).includes('pregnancy') ? 'pregnant' : 'health'
   const age = typeof p.age === 'number' && Number.isFinite(p.age) && p.age > 0 ? p.age : null
   if (age == null) return 'not_known'

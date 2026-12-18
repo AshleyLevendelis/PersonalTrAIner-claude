@@ -23,6 +23,30 @@ import type { UserProfile, MacroTargets, WorkoutDay, MesocycleWeek } from './typ
 import type { UserFactRow } from './memory-store'
 import type { MealSlotName } from './meal-store'
 import type { PoolOption } from './meal-generation'
+import { LEVEL_NOT_READ } from './training-level'
+import { INJURIES_NOT_READ } from './injuries-known'
+import { HEALTH_NOT_READ } from './health-conditions'
+
+/**
+ * THE NOT-READ MARKS, KEPT AS PLAIN FIELDS (the lead's third review, 18 Dec 2026, SAFETY). App marks a profile whose
+ * level, injuries or health list the server did not give it (LEVEL_NOT_READ, INJURIES_NOT_READ, HEALTH_NOT_READ). The
+ * marks are symbols, and JSON drops symbol keys, so a kept profile opened as "read, none": a list not read was treated
+ * as no injury and no condition until the server answered (or for the whole session, offline). Kept beside the profile
+ * and put back on it when the copy is read.
+ */
+const MARKS = [['level', LEVEL_NOT_READ], ['injuries', INJURIES_NOT_READ], ['health', HEALTH_NOT_READ]] as const
+type NotReadMarks = Partial<Record<(typeof MARKS)[number][0], true>>
+function marksOf(profile: UserProfile): NotReadMarks {
+  const out: NotReadMarks = {}
+  for (const [field, sym] of MARKS) if ((profile as unknown as Record<symbol, unknown>)[sym]) out[field] = true
+  return out
+}
+function withMarks(profile: UserProfile, marks: NotReadMarks | undefined): UserProfile {
+  if (!marks) return profile
+  const out = { ...profile } as UserProfile
+  for (const [field, sym] of MARKS) if (marks[field]) (out as unknown as Record<symbol, boolean>)[sym] = true
+  return out
+}
 
 export interface BootSnapshot {
   v: 1
@@ -37,6 +61,8 @@ export interface BootSnapshot {
   mesocycle: MesocycleWeek[]
   mesocycleCreatedAt: string | null
   pools: Partial<Record<MealSlotName, PoolOption[]>>
+  /** The profile's not-read marks (see MARKS), which JSON cannot carry on the profile itself. */
+  notRead?: NotReadMarks
 }
 
 const KEY = 'fitplan_boot_v1'
@@ -55,7 +81,8 @@ export function readBootSnapshot(storedProfileId: string | null): BootSnapshot |
     if (!s || s.v !== 1) return null
     if (!s.profile || s.profile.id !== storedProfileId || !Array.isArray(s.mesocycle) || !Array.isArray(s.exercisePlan)) return null
     if (!Array.isArray(s.facts) || !Array.isArray(s.exclusions) || !s.pools || typeof s.pools !== 'object') return null
-    return s as BootSnapshot
+    // The marks go back on the profile: a list not read is still not read when the app opens from the copy.
+    return { ...(s as BootSnapshot), profile: withMarks(s.profile, s.notRead) }
   } catch {
     return null
   }
@@ -67,9 +94,9 @@ export function clearBootSnapshot(): void {
 }
 
 /** False when it could not be kept (no storage, full, or too big); the next open then starts from the server. */
-export function saveBootSnapshot(snapshot: Omit<BootSnapshot, 'v' | 'savedAt'>): boolean {
+export function saveBootSnapshot(snapshot: Omit<BootSnapshot, 'v' | 'savedAt' | 'notRead'>): boolean {
   try {
-    const text = JSON.stringify({ v: 1, savedAt: new Date().toISOString(), ...snapshot })
+    const text = JSON.stringify({ v: 1, savedAt: new Date().toISOString(), ...snapshot, notRead: marksOf(snapshot.profile) })
     if (text.length > MAX_CHARS) { localStorage.removeItem(KEY); return false }
     localStorage.setItem(KEY, text)
     return true

@@ -30,6 +30,8 @@
 
 import { statedCeilingKg, prescribeLoad } from './load-prescription'
 import { getExerciseEntry } from './exercise-db'
+import { deloadUnderCeilingKg } from './weight-ceiling'
+import { phaseOfLabel } from './periodization'
 import { rebuildAgainstProfile, type PlanEditContext } from './plan-adaptations'
 import { saveMesocycleWeek } from './mesocycle-persistence'
 import type { MesocycleWeek, UserProfile } from './types'
@@ -184,8 +186,11 @@ export async function repriceOverCeiling(
         // through the replacement road it took the testing week's find-your-weight price and could print below the week
         // before. Clamped through prescribeLoad (rounding, units, per-set rows and every other clamp), its four fields
         // together; everything else about the row stays.
+        // A DELOAD ROW keeps its fraction of the clamped loading weight (deloadUnderCeilingKg; the lead's third review),
+        // never the limit itself. The week's phase goes in, so the per-set ramp a strength week prints stays.
         if (isOver && !week.isCalibrationWeek) {
-          const load = prescribeLoad(entry!, profile, { forceStartingWeightKg: ceiling!, targetRpeLabel: ex.intensity ?? '', repRangeLabel: ex.reps, sets: ex.sets })
+          const kg = week.is_deload ? deloadUnderCeilingKg(weeks, week.week_number, ex.name, ex.suggested_load_kg!, ceiling!) : ceiling!
+          const load = prescribeLoad(entry!, profile, { forceStartingWeightKg: kg, targetRpeLabel: ex.intensity ?? '', repRangeLabel: ex.reps, sets: ex.sets, phase: phaseOfLabel(week.phase_label) ?? undefined })
           exercises.push({ ...ex, suggested_load: load.display, suggested_load_kg: load.starting_weight_kg, per_set_load: load.per_set, load_guidance: load.basis })
           continue
         }
