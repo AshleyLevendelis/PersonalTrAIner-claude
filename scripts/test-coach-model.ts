@@ -19,11 +19,11 @@ const check = (label: string, ok: boolean, extra?: unknown) => {
 
 const APP = 'gemini-app-default'
 const TEST_URL = `https://${TEST_PROJECT_REF}.supabase.co`
-const PROD_URL = 'https://sdkhuczcfnqqimdgfiks.supabase.co'
+const PROD_URL = 'https://anotherprojectref0000.supabase.co' // any project that is not TEST: production's own ref may only be named in db-target.mjs (test:deploy-path)
 
 console.log('[1] which model answers')
 check('TEST with an override answers with it', coachModelFor(APP, 'gemini-candidate-1', TEST_URL) === 'gemini-candidate-1')
-check('PRODUCTION ignores an override', coachModelFor(APP, 'gemini-candidate-1', PROD_URL) === APP)
+check('any project but TEST (production included) ignores an override', coachModelFor(APP, 'gemini-candidate-1', PROD_URL) === APP)
 check('a look-alike host is not TEST', coachModelFor(APP, 'gemini-candidate-1', `https://${TEST_PROJECT_REF}.supabase.co.evil.example`) === APP)
 check('no URL is not TEST', coachModelFor(APP, 'gemini-candidate-1', undefined) === APP)
 check('no override is the app\'s own', coachModelFor(APP, undefined, TEST_URL) === APP && coachModelFor(APP, '   ', TEST_URL) === APP)
