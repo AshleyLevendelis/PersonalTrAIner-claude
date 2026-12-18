@@ -2,6 +2,21 @@
 
 Newest first. One line each.
 
+- [ ] **"30 MIN HOME WORKOUT" GOT A GYM SESSION, 18 DEC 2026, his live report, lead (traced, NOT FIXED).** He typed "I can't
+  make it to the gym today. Can you give me a 30min home workout" and got "Want me to make today a bodybuilding session
+  instead of Upper Pull & Core?", listing barbell squats at 82.5 kg and 36 kg dumbbells, "About 39 minutes", and a last line
+  "Can't make the gym, requests a 30-minute home workout". He rated it 2/10 (Gemini said the same). Cause, traced from the
+  code (the model's args were not seen): the model picked `propose_session_kind_today` (chat-gemini index.ts ~1366, whose
+  description invites "I can't do weights today"), not `propose_own_workout` design 'no_kit'. Nothing in the prompt
+  (§3d4 ~2946) or in `offer-rules.ts` (~71) sends home, hotel or no-gym phrasing to no_kit. The kind tool has no minutes, so
+  it used the profile's 45-60 and the profile's gym kit. Its `reason` is drawn as the card's rationale
+  (ChatAssistant ~5316/5343, ProposalCard ~184), and so is the reason on every other kind that passes `rawArgs.reason`.
+  FIX (next builder after W3's job A, CSCS mine): (1) a code backstop in offer-rules: the kind card is refused when his
+  words say home / hotel / no gym / no equipment / can't get to the gym, with the coach answering on the no_kit road; the
+  same line goes in the kind tool's description, §3d4 and the own-workout line; (2) the minutes he names are a ceiling
+  (no_kit already clamps 15-60); (3) a model `reason` is never drawn as a card line unless it is his own quoted words. Audit
+  every kind in the list, and keep the "Just today" scope line he liked. A driver types his exact message (fake coach
+  returns the kind tool) and checks the card; plus an exam case. Needs the `chat-gemini` deploy.
 - [x] **WEIGHTS THAT GO UP: STEP 1 MERGED AND ITS WORDING APPROVED, 18 DEC 2026, lead.** PR 144 merged after a full
   sweep on 836d2ba: test 584 pass, verify 304 pass; the only reds are the four environmental ones. His approval came the
   same day, in his words: "approve all four wording lines". The four lines: "Still no logged number for this lift, so
