@@ -21,7 +21,7 @@ Newest first. One line each.
   rounded up: a 3-minute warm-up and a short block of two or three moves at 30/30 (`shortBlock`). JOB B, THE DESIGNER
   (`workout-designer.ts`, one entry point; the no-kit home workout is its kit-is-nothing, strength case, unchanged):
   stated kit is a hard filter for this workout only (never written to Profile); a stated weight is printed and never
-  exceeded, reps 10-15 then a 3-second lowering carry the progression, and a lift the weight is over the plan's ceiling
+  exceeded (CORRECTED by H3, below: the "3-second lowering" line broke the standing "nothing slows a lift" rule and is gone), and a lift the weight is over the plan's ceiling
   for is passed over; formats strength / circuit / intervals (a strength design takes a finisher from his own kit, so
   "mixed" is that); circuits of stations (40/20 novice up, 30/30 beginner or caution, as many rounds as fit after a
   5-minute warm-up, straight through so the card's clock is the round timer's), arranged so no two in a row load the same
@@ -43,7 +43,7 @@ Newest first. One line each.
   of gym lifts he cannot do; a circuit alternates areas so the pace holds. (2) takes away: nothing from the plan (a design
   stands in for a day only when he taps Instead); in a circuit, barbell lifts and pull-ups against the clock, and treadmill
   sprints (stepping off a running belt every 40 seconds) are left out by design. (3) fundamentals: the day's pattern kept,
-  progression on a fixed weight by reps then tempo, the minutes he has respected, hard stops on every move. (4) no floor
+  a fixed weight (CORRECTED by H3: no tempo, and no promise of progression the app cannot keep), the minutes he has respected, hard stops on every move. (4) no floor
   redefined: the no-kit design's 15-60 clamp is unchanged; under 15 is a new, separate short block. (5) in scope: the
   "Other" and not-read readings change only which moves go in, never a diagnosis. CHECKS: `test:workout-designer` (103 checks;
   every level x six examples x every minute 5-60 priced from the items; every kit x format x level: every move fits the
@@ -66,8 +66,7 @@ Newest first. One line each.
   only); editing every occurrence of a weekly one at once (each is changed alone); the backstop sentence still says
   "no-kit workout" when he named kit (shown only if the route misses); the real model's choice is unproven until the exam
   runs after the deploy. FOR ASHLEY'S SIGN-OFF (new wording, all in `designer-words.ts DESIGNER_WORDS` plus two button labels):
-  "Your weights stay the same, so the reps do the work: when every set reaches the top of its range, slow the lowering to 3
-  seconds." / "Keep every move at a comfortable effort, about 3 reps or a few breaths short of your limit (RPE 7)." / "Go hard
+  [REPLACED by H3: "Your weights are fixed, so add a rep or two when the sets feel easy."] / "Keep every move at a comfortable effort, about 3 reps or a few breaths short of your limit (RPE 7)." / "Go hard
   but even: a pace you can keep for every round." / "5 stations, 4 rounds: 40 seconds on, 20 off, straight through." / "6
   rounds of 30 seconds on, 30 off, taking the moves in turn." / "3 rounds fit your 20 minutes." / "A quick warm-up, then 3
   moves, 30 seconds each with 30 off, 3 times through." / "Assault Bike is left out: <the stop's own reason>." / "<Move> has a

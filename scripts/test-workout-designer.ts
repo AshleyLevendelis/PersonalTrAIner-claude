@@ -386,7 +386,7 @@ function main() {
   check('ages 60-64, a beginner: no technique, barbell, hanging or jumping lift in any design', bars.length === 0, bars.slice(0, 4))
   check('...the stop is the designer\'s, and it says why', /barbell lift/.test(designerStop(base({ age: 62, training_experience: 'beginner' }), [], TODAY)(getExerciseEntry('Barbell Squats')!) ?? '') && designerStop(base({ age: 59, training_experience: 'beginner' }), [], TODAY)(getExerciseEntry('Barbell Squats')!) === null)
   const ownOld = planOwnWorkoutOffer({ mode: 'plan', name: 'Mine', date: TODAY, items: [{ exercise: 'Barbell Squats', sets: 3, reps: '8' }], today: TODAY, dayName: d => d, resolve, profile: base({ age: 62, training_experience: 'beginner' }), exclusions: [], newId: () => 'o' })
-  check('...his OWN list keeps it, with the line (advise then allow, his 28 Nov ruling)', ownOld.ok && ownOld.warnings.some(w => /barbell lift/.test(w)), ownOld)
+  check('...his OWN list keeps it, with the line (advise then allow, his 28 Nov ruling)', ownOld.ok && ownOld.warnings.some(w => /barbell lift.*It's in because you asked for it\./.test(w)), ownOld)
 
   console.log('\n18. His list is his only when he named each whole exercise (M8)')
   check('"Plyo Push-Ups" is not "push-ups"', !itemsNamedByHim([{ exercise: 'Plyo Push-Ups' }], 'push-ups and squats for Saturday'))

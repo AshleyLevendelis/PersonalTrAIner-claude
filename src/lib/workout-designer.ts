@@ -69,7 +69,7 @@ const LEVEL_RANK: Record<Level, number> = { beginner: 0, novice: 1, intermediate
  */
 export function designerStop(profile: UserProfile, exclusions: readonly string[], date: string): (entry: ExerciseEntry) => string | null {
   const parts = designerStopParts(profile, exclusions, date)
-  return entry => parts.hard(entry) ?? parts.advice(entry)
+  return entry => parts.hard(entry) ?? parts.advice(entry)?.left ?? null
 }
 
 /**
@@ -81,7 +81,7 @@ export function designerStop(profile: UserProfile, exclusions: readonly string[]
  * from 65 no jump with a landing, and a beginner from 60's safer list (no technique, barbell, hanging or jumping lift).
  * A design treats both as stops (designerStop).
  */
-export function designerStopParts(profile: UserProfile, exclusions: readonly string[], date: string): { hard: (entry: ExerciseEntry) => string | null; advice: (entry: ExerciseEntry) => string | null } {
+export function designerStopParts(profile: UserProfile, exclusions: readonly string[], date: string): { hard: (entry: ExerciseEntry) => string | null; advice: (entry: ExerciseEntry) => { left: string; kept: string } | null } {
   const known = injuriesKnown(profile)
   const unplaced = !known || partitionInjuries([...(profile.injuries ?? [])]).unrecognised.length > 0
   return {
@@ -93,11 +93,11 @@ export function designerStopParts(profile: UserProfile, exclusions: readonly str
       return null
     },
     advice: entry => {
-      if (olderAdultExclusion(profile, entry)) return W.olderJump(entry.name)
+      if (olderAdultExclusion(profile, entry)) return { left: W.olderJump(entry.name), kept: W.olderJumpKept(entry.name) }
       // A BEGINNER FROM 60 (or a pregnant beginner) GETS THE SAFER LIST (21 Nov 2026, older-beginner.ts; the lead's
       // review M7: the designer had no such stop, so a 62-year-old beginner's design could hold a barbell or a hang).
       const why = beginnerSafeguardExclusion(profile, entry)
-      if (why) return W.beginnerSafer(entry.name, OLDER_BEGINNER_REASON_TEXT[why])
+      if (why) return { left: W.beginnerSafer(entry.name, OLDER_BEGINNER_REASON_TEXT[why]), kept: W.beginnerSaferKept(entry.name, OLDER_BEGINNER_REASON_TEXT[why]) }
       return null
     },
   }

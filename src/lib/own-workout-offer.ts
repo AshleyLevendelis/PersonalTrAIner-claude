@@ -43,8 +43,8 @@ function stopsOn(entry: ExerciseEntry, profile: UserProfile, exclusions: readonl
     const hard = parts.hard(entry)
     if (hard) return { stop: hard, advice: null }
     const a = parts.advice(entry)
-    if (a && designed) return { stop: a, advice: null }
-    advice = advice ?? a
+    if (a && designed) return { stop: a.left, advice: null }
+    advice = advice ?? a?.kept ?? null
   }
   return { stop: null, advice }
 }

@@ -32,7 +32,10 @@ export const DESIGNER_WORDS = {
   unusedLevel: (plural: boolean) => `the moves ${plural ? 'they' : 'it'} would be used for come once you've trained a while.`,
   unusedNotNeeded: (plural: boolean) => `a workout this length didn't need ${plural ? 'them' : 'it'}.`,
   overTime: (real: number, asked: number) => `This takes about ${real} minutes, more than your ${asked}: that's the shortest it can be with what you asked for.`,
-  beginnerSafer: (name: string, why: string) => `${name} is ${why}, so I've left it out for now.`,
+  beginnerSafer: (name: string, why: string) => `${name} is ${why}, so I won't put it in yet.`,
+  // HIS OWN LIST KEEPS IT, with the reason (advise, then allow: his 28 Nov ruling).
+  beginnerSaferKept: (name: string, why: string) => `${name} is ${why}. It's in because you asked for it.`,
+  olderJumpKept: (name: string) => `${name} has a jump with a landing, which your plan leaves out from 65. It's in because you asked for it; land softly.`,
   warmUpFirst: 'Do the warm-up before you tap Start: the timer runs the stations.',
   repeatLeftOff: (n: number, why: 'due' | 'end' | 'pause') => `${n === 1 ? 'One date is' : `${n} dates are`} left off: ${why === 'due' ? "it's from your due date on" : why === 'end' ? 'your plan ends before then' : 'your plan is paused then'}.`.replace("it's from", n === 1 ? "it's from" : "they're from"),
   alongsideCost: 'As well as it means two sessions that day: more to recover from before your next one.',
