@@ -291,9 +291,10 @@ console.log('\n1. The libraries are cached separately from the app')
   // RAISED again 16 Dec 2026 by the re-review's fixes (P3d: every screen's stand-down, bans on every road, class days on the
   // lighter roads): MEASURED 595, so 596.
   // RAISED 17 Dec 2026 by weekly progression (the plan engine's block carry and step, the testing week's full estimate):
-  // MEASURED 596, so 597.
-  headroom('a deploy re-downloads', appGzip, 597, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 597`, appGzip < 597, appGzip)
+  // MEASURED 596, so 597. RAISED 18 Dec 2026 (the lead's review of weekly progression: backstop, capped step, edit
+  // roads' shared rule): MEASURED 597, so 598.
+  headroom('a deploy re-downloads', appGzip, 598, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 598`, appGzip < 598, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -678,7 +679,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 15 Dec 2026 by workout types (phase 3: the formats, the class day and the jump blocks live in the plan engine): main 1961, MEASURED 1977, so 1978.
   // RAISED 16 Dec 2026 by the workout-types review fixes: MEASURED 1985, so 1986. Again by the re-review's (P3d): MEASURED 1988, so 1989. Again by P3g: MEASURED 1989, so 1990.
   // RAISED 18 Dec 2026 by weekly progression merged on main: MEASURED 1992, so 1993.
-  const APP_CHUNK_BUDGET_KB = 1993
+  // RAISED 18 Dec 2026 (the lead's review of weekly progression): MEASURED 1994, so 1995.
+  const APP_CHUNK_BUDGET_KB = 1995
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1162,7 +1164,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 15 Dec 2026 by workout types (phase 3: the formats, the class day and the jump blocks live in the plan engine): main 4289, MEASURED 4309, so 4310.
   // RAISED 16 Dec 2026 by the workout-types review fixes: MEASURED 4318, so 4319. Again by the re-review's (P3d): MEASURED 4321, so 4322. Again by P3g: MEASURED 4323, so 4324.
   // RAISED 18 Dec 2026 by weekly progression merged on main: MEASURED 4326, so 4327.
-  const TOTAL_BUDGET_KB = 4327
+  // RAISED 18 Dec 2026 (the lead's review of weekly progression): MEASURED 4329, so 4330.
+  const TOTAL_BUDGET_KB = 4330
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

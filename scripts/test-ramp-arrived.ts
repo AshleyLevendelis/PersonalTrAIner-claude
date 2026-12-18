@@ -149,7 +149,8 @@ console.log('\n5. The two sentences cannot collapse back into one')
   check('the arrival is decided where both sides of the comparison are in scope, and only where the ceiling holds',
     /rampArrived = ceilingHolds && stepped >= estimate/.test(src))
   check('...and where it holds the min is still what sets the weight',
-    /estimate = ceilingHolds \? Math\.min\(stepped, estimate\) : stepped/.test(src))
+    // (18 Dec 2026, the lead's review: past it, the backstop stops the climb: climbTop.)
+    /estimate = ceilingHolds \? Math\.min\(stepped, estimate\) : Math\.min\(stepped, climbTop\)/.test(src))
 }
 
 if (failures > 0) { console.error(`\n${failures} failure(s)`); process.exit(1) }

@@ -363,7 +363,7 @@ console.log('\n6. The roads that re-price a climbed plan: a lower kit limit, and
 {
   const { repriceForCorrectedProfile } = await import('../src/lib/reprice-plan')
   // An intermediate on dumbbells whose printed weeks climbed past the estimate.
-  const p = ashleyBase({ training_experience: 'intermediate', equipment_access: 'home_dumbbells', max_dumbbell_kg: 40, concurrent_activities: [] } as Partial<UserProfile>)
+  const p = ashleyBase({ training_experience: 'intermediate', equipment_access: 'minimalist', max_dumbbell_kg: 40, concurrent_activities: [] } as Partial<UserProfile>)
   const plan = gen('weekly-progression|reprice', p)
   // Find a dumbbell row printed ABOVE its own estimate (the case the ratio could not see), by property.
   let target: { week: number; ex: Exercise; est: number } | null = null
@@ -487,7 +487,7 @@ console.log('\n7. Who may climb past the estimate in print (printedCeilingHolds,
 
   // A STATED KETTLEBELL LIMIT, on the re-price road: a single kettlebell row printed at 32 comes down to a new 24 limit.
   const { repriceForCorrectedProfile } = await import('../src/lib/reprice-plan')
-  const kb = ashleyBase({ training_experience: 'intermediate', equipment_access: 'home_dumbbells', max_single_implement_kg: 32, concurrent_activities: [] } as Partial<UserProfile>)
+  const kb = ashleyBase({ training_experience: 'intermediate', equipment_access: 'minimalist', max_single_implement_kg: 32, concurrent_activities: [] } as Partial<UserProfile>)
   const row = { name: 'Kettlebell Deadlift', sets: 3, reps: '8-10', intensity: 'RPE 7-8', suggested_load_kg: 32, suggested_load: '32 kg' } as Exercise
   const one = [{ week_number: 5, block_number: 2, phase_label: 'Hypertrophy', days: [{ day: 'Monday', exercises: [row] }] }] as unknown as MesocycleWeek[]
   const r = repriceForCorrectedProfile(one, kb, { ...kb, max_single_implement_kg: 24 } as UserProfile, [5])
