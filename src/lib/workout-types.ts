@@ -16,7 +16,7 @@
 // ---------------------------------------------------------------------------
 import type { PlannedActivity, RecommendedCardio, SessionDuration, TrainingFormat, UserProfile, WorkoutDay } from './types'
 import { WORKOUT_TYPE_WORDS as W } from './coach-voice'
-import { hasHealthCondition, isPregnant } from './health-conditions'
+import { healthCautionApplies, isPregnant } from './health-conditions'
 import { knownLevelOf } from './training-level'
 import { getExerciseEntry, isBallisticMovement, isContraindicatedFor, INJURED_JOINTS, movementFamilyOverrides, type ExerciseEntry } from './exercise-db'
 import { estimateDaySeconds, getSessionMaximumSeconds } from './session-duration'
@@ -41,10 +41,10 @@ type Prof = Pick<UserProfile, 'training_experience' | 'injuries' | 'health_condi
 
 const level = (p: Prof) => knownLevelOf(p)
 
-/** A beginner, an unknown level, or a health condition (pregnancy is one): EMOM and circuits only, RPE 7. */
+/** A beginner, an unknown level, or a health condition (pregnancy is one) or a health list not read: EMOM and circuits only, RPE 7. */
 function cautiousFormats(p: Prof): boolean {
   const l = level(p)
-  return !l || l === 'beginner' || hasHealthCondition(p)
+  return !l || l === 'beginner' || healthCautionApplies(p)
 }
 
 export { jumpsHeldBack, personJumpsHeldLine, enjoyedTrainingContextLine, type JumpHeld } from './jump-gates'

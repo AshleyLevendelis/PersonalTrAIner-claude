@@ -890,3 +890,13 @@ export function describeMacrocycle(
 
 /** Exported so the mesocycle can rotate within the same constrained pool. */
 export { EXPERIENCE_RPE_CEILING }
+
+/**
+ * THE PHASE A STORED WEEK IS IN, read back from its label (a week stores the label, "Strength", not the phase key,
+ * "strength", that prescribeLoad's per-set ramp reads). Null with no label or one that names no phase.
+ */
+export function phaseOfLabel(label: string | null | undefined): TrainingPhase | null {
+  const l = label?.trim()
+  if (!l) return null
+  return Object.values(PHASE_CONFIGS).find(c => c.label === l)?.phase ?? null
+}

@@ -68,6 +68,30 @@ async function main() {
   check('a full phone answers "not kept", never throws', fullAnswer === false, fullAnswer)
   full = false
 
+  // THE NOT-READ MARKS SURVIVE THE COPY (the lead's third review, SAFETY): a profile whose level, injuries and health list
+  // were not read opens from the copy still not read (JSON drops the symbol marks), and a read profile opens read.
+  {
+    const { LEVEL_NOT_READ, knownLevelOf } = await import('../src/lib/training-level')
+    const { INJURIES_NOT_READ, injuriesKnown } = await import('../src/lib/injuries-known')
+    const { HEALTH_NOT_READ, healthConditionsKnown, healthCautionApplies } = await import('../src/lib/health-conditions')
+    const p = { id: ID, weight_kg: 80, training_experience: 'novice', injuries: [], health_conditions: [] } as Record<string | symbol, unknown>
+    p[LEVEL_NOT_READ] = true; p[INJURIES_NOT_READ] = true; p[HEALTH_NOT_READ] = true
+    saveBootSnapshot({ ...snap, profile: p as never })
+    const back = readBootSnapshot(ID)?.profile as never
+    check('a profile not read (level, injuries, health) opens from the copy still not read, never as "none"',
+      !!back && knownLevelOf(back) === null && injuriesKnown(back) === false && healthConditionsKnown(back) === false && healthCautionApplies(back) === true,
+      back && [knownLevelOf(back), injuriesKnown(back), healthConditionsKnown(back)])
+    const readP = { id: ID, weight_kg: 80, training_experience: 'novice', injuries: [], health_conditions: [] }
+    saveBootSnapshot({ ...snap, profile: readP as never })
+    const back2 = readBootSnapshot(ID)?.profile as never
+    check('...and a profile read as none opens read as none', !!back2 && knownLevelOf(back2) === 'novice' && injuriesKnown(back2) === true && healthConditionsKnown(back2) === true)
+    const oneP = { ...readP } as Record<string | symbol, unknown>; oneP[HEALTH_NOT_READ] = true
+    saveBootSnapshot({ ...snap, profile: oneP as never })
+    const back3 = readBootSnapshot(ID)?.profile as never
+    check('...each mark on its own (health not read alone)', !!back3 && healthConditionsKnown(back3) === false && injuriesKnown(back3) === true && knownLevelOf(back3) === 'novice')
+    saveBootSnapshot(snap)
+  }
+
   console.log('\n2. The start (App.tsx)')
   const app = read('src/App.tsx')
   for (const [name, init] of [

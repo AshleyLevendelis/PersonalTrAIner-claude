@@ -15,8 +15,8 @@
 // ---------------------------------------------------------------------------
 
 import { getExerciseEntry } from './exercise-db'
-import { categorize, effectiveLoadingCeilingKg, isExternallyLoaded, prescribeLoad } from './load-prescription'
-import type { UserProfile } from './types'
+import { categorize, effectiveLoadingCeilingKg, isExternallyLoaded, prescribeLoad, DELOAD_LOAD_FRACTION } from './load-prescription'
+import type { UserProfile, MesocycleWeek } from './types'
 
 export type PlannedWeightCeiling = { known: true; kg: number } | { known: false }
 
@@ -34,4 +34,23 @@ export function plannedWeightCeiling(name: string, profile: UserProfile): Planne
 export function plannedWeightStop(name: string, kg: number, c: PlannedWeightCeiling): string | null {
   if (!c.known) return `${name}: the app doesn't know this exercise, so it can't check a weight for it against your kit. Pick it from the list, or leave the weight blank.`
   return kg > c.kg ? `${name}: ${kg} kg is over ${c.kg} kg, the most your plan would ever give it with your kit, so it can't be saved. ${c.kg} kg or less can.` : null
+}
+
+/**
+ * A DELOAD ROW UNDER A LOWERED LIMIT KEEPS ITS FRACTION (the lead's third review, 18 Dec 2026): clamping a deload row to
+ * the limit itself printed a "recovery week" at the limit, as heavy as the loading week clamped beside it. The deload is
+ * a fraction of its loading week, so it keeps that fraction of the CLAMPED loading weight: the lift's last loading week
+ * before it (its heaviest row there), brought down to the limit, times the row's own share of it (DELOAD_LOAD_FRACTION
+ * where no loading week holds the lift). The kit road and the open-time sweep both call this.
+ */
+export function deloadUnderCeilingKg(weeks: readonly MesocycleWeek[], deloadWeekNumber: number, name: string, deloadKg: number, ceilingKg: number): number {
+  const before = [...weeks].filter(w => w.week_number < deloadWeekNumber && !w.is_deload && !w.isCalibrationWeek).sort((a, b) => b.week_number - a.week_number)
+  for (const w of before) {
+    const rows = w.days.flatMap(d => d.exercises).filter(e => e.name === name && typeof e.suggested_load_kg === 'number' && e.suggested_load_kg > 0)
+    if (rows.length === 0) continue
+    const loadingKg = Math.max(...rows.map(e => e.suggested_load_kg!))
+    const share = deloadKg < loadingKg ? deloadKg / loadingKg : DELOAD_LOAD_FRACTION
+    return Math.min(loadingKg, ceilingKg) * share
+  }
+  return ceilingKg * DELOAD_LOAD_FRACTION
 }
