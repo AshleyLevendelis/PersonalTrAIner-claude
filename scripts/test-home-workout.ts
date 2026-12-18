@@ -103,7 +103,7 @@ function main() {
   check('the card says how long, from the design, and "Just today" when it stands in for a plan session',
     /text: `About \$\{designed\.minutes\} minutes\.`/.test(chat) && /designed && replaces \? \[\{ severity: 'info' as const, text: SCOPE\.today\(replaces\.dayName\) \}\]/.test(chat))
   check('his own minutes come first, then the coach\'s, then his usual length (60 at most)',
-    /minutes: minutesSaid\(said\) \?\? \(typeof rawArgs\.minutes === 'number' \? rawArgs\.minutes : Math\.min\(60, Math\.round\(getDurationBudgetSeconds\(/.test(chat))
+    /minutes: minutesSaid\(said\) \?\? argNum\('minutes'\) \?\? Math\.min\(60, Math\.round\(getDurationBudgetSeconds\(/.test(chat))
 
   console.log('\n5. The coach\'s reason is never a card line')
   const reason = "Can't make the gym, requests a 30-minute home workout"

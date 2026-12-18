@@ -53,6 +53,12 @@ export interface OwnWorkoutPayload {
   items: OwnWorkoutOfferItem[]
   /** The plan session on its day, when it holds one: "Instead of tomorrow's <focus>" swaps it out (Builder E15). */
   replaces?: { date: string; dayName: string; focus: string }
+  /** A designed circuit (workout-designer.ts): what the round timer runs, station by station. */
+  circuit?: { stations: number; rounds: number; workSeconds: number; restSeconds: number }
+  /** Every week on the days he named (own-workout-repeat.ts): every date it goes on, written out. */
+  repeatDates?: string[]
+  /** The plan sessions on those days, swapped out for it when he taps "Instead" (asked once, at setup). */
+  replacesAll?: { date: string; dayName: string; focus: string }[]
 }
 
 export type OwnWorkoutOffer =
@@ -203,7 +209,7 @@ function asPlan(p: OwnWorkoutPayload, nowIso: string): OwnPlan {
     items: p.items.map(i => i.kind === 'cardio'
       ? newPlanCardio(i.activity, i.minutes)
       : { ...newPlanLift(i.name), sets: i.sets, reps: i.reps, weight: i.weight }),
-    onDates: p.mode === 'plan' && p.date ? [p.date] : [],
+    onDates: p.mode === 'plan' && p.repeatDates && p.repeatDates.length > 0 ? [...p.repeatDates] : p.mode === 'plan' && p.date ? [p.date] : [],
     updatedAt: nowIso,
   }
 }

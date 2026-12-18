@@ -84,9 +84,9 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   propose_volume_change: { family: 'plan', screen: 'screen', card: 'propose_volume_change', rule: S },
   propose_kit_change: { family: 'plan', screen: 'screen', card: 'propose_kit_change', rule: S },
   ban_exercise: { family: 'exercise', screen: 'screen', card: 'propose_exercise_ban', rule: S },
-  propose_session_shorten: { family: 'day', screen: 'screen', card: 'propose_session_shorten', rule: T },
+  propose_session_shorten: { family: 'day', screen: 'screen', card: 'propose_session_shorten', rule: { words: ['today', 'nogym'] } },
   propose_session_kind_today: { family: 'day', screen: 'screen', card: 'propose_session_kind_today', rule: { words: ['today', 'nogym'] } },
-  propose_session_rebuild: { family: 'day', screen: 'screen', card: 'propose_session_rebuild', rule: T },
+  propose_session_rebuild: { family: 'day', screen: 'screen', card: 'propose_session_rebuild', rule: { words: ['today', 'nogym'] } },
   propose_rest_day: { family: 'day', screen: 'screen', card: 'propose_rest_day', rule: { words: ['today', 'trained'] } },
   propose_session_move: { family: 'day', screen: 'screen', card: 'propose_session_move', rule: T },
   propose_session_activity_swap: { family: 'day', screen: 'screen', card: 'propose_session_activity_swap', rule: { words: ['today', 'definite'] } },
@@ -140,7 +140,7 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   // A SESSION ON A REST DAY, TODAY ONLY (28 Nov 2026, his "Add a weight session just for today" and his ruling "the
   // app should be able to do whatever I ask it but give reasons or advise around it"): the rest day card's "Train
   // anyway", reached from the chat. Never off "from now on": a regular extra day is a change of training days.
-  propose_train_today: { family: 'day', screen: 'screen', card: 'propose_train_today', rule: T },
+  propose_train_today: { family: 'day', screen: 'screen', card: 'propose_train_today', rule: { words: ['today', 'nogym'] } },
   // HOW A LIFT FELT, TOLD IN THE CHAT (Builder D's route, wired 28 Nov 2026): the screen's Too easy / About right / Too
   // hard, on today's lift. Never off a maybe: a guess at how it felt is not his answer.
   propose_lift_effort: { family: 'logging', screen: 'screen', card: 'propose_lift_effort', rule: { words: ['definite'] } },
@@ -260,16 +260,21 @@ function kitSpecific(t: string): boolean {
 /**
  * NO GYM TODAY, IN HIS WORDS (his live report, 18 Dec 2026). Whole words and phrases only: "at home", "a home workout",
  * "hotel", "travelling", "no gym", "can't make it to the gym", "no equipment", "no kit". A gym where he is ("my home
- * gym", "the hotel gym", "garage gym") is kit, not the lack of it, so it does not count unless he also says he has
- * nothing ("no equipment"). One reader for the offer check, the coach's server route and the app.
+ * gym", "the hotel gym", "a hotel that has a gym") is kit, not the lack of it, so it does not count unless he also says
+ * he has nothing ("no equipment"). Not counted (the lead's review of the merged fix, 18 Dec 2026): "working from home"
+ * (where he works, not where he trains) and a trip that is over ("I've been travelling, back at the gym today"). One
+ * reader for the offer check, the coach's server route and the app.
  */
 export function saysNoGym(message: string | null | undefined): boolean {
   const t = String(message ?? '').toLowerCase().replace(/[‘’]/g, "'")
   const nothing = /\b(?:no|without(?:\s+any)?)\s+(?:equipment|kit|weights)\b|\bno\s+gym\b|\bwithout\s+(?:a\s+|the\s+)?gym\b/.test(t)
   if (nothing) return true
   if (/\b(?:can'?t|cannot|can\s+not|couldn'?t|won'?t|unable\s+to|not\s+able\s+to|not\s+going\s+to)(?!\s+wait\b)\s+(?:\w+\s+){0,4}?(?:the\s+)?gym\b/.test(t)) return true
-  if (/\b(?:home|hotel|garage)\s+gym\b/.test(t)) return false
-  return /\b(?:at|from)\s+home\b|\bhome\s+(?:workout|session|training|circuit)s?\b|\bhotel\b|\btravel(?:l)?ing\b/.test(t)
+  // HE IS AT A GYM: back at it, or at it today. A trip he names in the past tense is over.
+  if (/\bback\s+(?:at|in|to)\s+(?:the\s+|my\s+)?gym\b|\b(?:i'?m|i\s+am)\s+(?:at|in)\s+(?:the\s+|my\s+)?gym\b/.test(t)) return false
+  if (/\b(?:home|hotel|garage)\s+gym\b|\bhotel'?s\s+gym\b|\bhotel\b[^.?!]{0,30}\b(?:has|with|have|got)\s+(?:a\s+|its\s+own\s+)?gym\b/.test(t)) return false
+  const travelling = /\btravel(?:l)?ing\b/.test(t) && !/\b(?:been|was|were|had\s+been)\s+travel(?:l)?ing\b/.test(t)
+  return /\bat\s+home\b|(?<!\bwork(?:ing)?\s)\bfrom\s+home\b|\bhome\s+(?:workout|session|training|circuit)s?\b|\bhotel\b/.test(t) || travelling
 }
 
 /**
@@ -287,25 +292,142 @@ export function minutesSaid(message: string | null | undefined): number | null {
   return null
 }
 
-/** Tools that build a session from his usual gym kit: sent to the no-kit workout when his words say he has no gym. */
-export const GYM_SESSION_TOOLS: readonly string[] = ['propose_session_kind_today']
+/** One piece of kit he named, for this workout only (never written to Profile's kit list). */
+export type KitPiece = 'dumbbells' | 'kettlebell' | 'bands' | 'rope' | 'barbell' | 'rack' | 'bench' | 'pullup_bar'
+  | 'elliptical' | 'assault_bike' | 'treadmill' | 'rower' | 'bike'
+export interface KitSaid {
+  pieces: KitPiece[]
+  /** A fixed weight he named ("10 kg dumbbells", "a 16kg kettlebell"), by piece. */
+  kg: Partial<Record<'dumbbells' | 'kettlebell', number>>
+  /** He said he has no weights or no equipment (a rope or a band he names still counts). */
+  none: boolean
+}
+const KIT_WORDS: [KitPiece, RegExp][] = [
+  ['dumbbells', /\bdumb-?bells?\b|\bdbs?\b/],
+  ['kettlebell', /\bkettle-?bells?\b|\bkbs?\b/],
+  ['bands', /\b(?:resistance\s+)?bands?\b|\bloop\s+bands?\b/],
+  ['rope', /\b(?:skipping|jump|speed)\s+ropes?\b/],
+  ['barbell', /\bbarbells?\b|\bolympic\s+bar\b/],
+  ['rack', /\b(?:squat\s+|power\s+)?rack\b|\bsquat\s+stands?\b/],
+  ['bench', /\bbench\b(?!\s+press)/],
+  ['pullup_bar', /\bpull-?\s?up\s+bar\b|\bchin-?\s?up\s+bar\b/],
+  ['elliptical', /\belliptical\b|\bcross-?trainer\b/],
+  ['assault_bike', /\b(?:assault|air|echo|fan)\s+bikes?\b/],
+  ['treadmill', /\btreadmills?\b/],
+  ['rower', /\brow(?:ing)?\s+machines?\b|\browers?\b|\bergs?\b/],
+  ['bike', /\b(?:exercise|stationary|spin|static)\s+bikes?\b|\bwatt\s?bikes?\b/],
+]
+/**
+ * THE KIT HE NAMED FOR THIS WORKOUT, or null when he named none (the designer then uses his Profile kit). "No weights
+ * but I've got a skipping rope" keeps the rope; "10kg dumbbells and bands at home" keeps both and the 10 kg. A piece
+ * named only to say he lacks it ("no dumbbells") is left out.
+ */
+export function kitSaid(message: string | null | undefined): KitSaid | null {
+  const t = String(message ?? '').toLowerCase().replace(/[‘’]/g, "'")
+  const none = /\b(?:no|without(?:\s+any)?)\s+(?:equipment|kit|weights)\b|\bnothing\s+(?:at\s+all|here|with\s+me)\b|\bbody\s?weight\s+only\b|\bonly\s+(?:my\s+)?body\s?weight\b|\bjust\s+(?:my\s+)?body\s?weight\b/.test(t)
+  const pieces: KitPiece[] = []
+  const kg: KitSaid['kg'] = {}
+  for (const [piece, re] of KIT_WORDS) {
+    const m = re.exec(t)
+    if (!m) continue
+    const before = t.slice(Math.max(0, m.index - 14), m.index)
+    if (/\b(?:no|without|not\s+any|don'?t\s+have(?:\s+any)?)\s+(?:\w+\s+)?$/.test(before)) continue
+    // An assault bike is not an exercise bike, and an air bike's word "bike" must not add a second piece.
+    if (piece === 'bike' && pieces.includes('assault_bike')) continue
+    pieces.push(piece)
+    if (piece === 'dumbbells' || piece === 'kettlebell') {
+      const w = /(\d{1,2}(?:\.\d)?)\s*-?\s*(?:kg|kgs|kilos?)\s*(?:\w+\s+){0,1}$/.exec(t.slice(Math.max(0, m.index - 16), m.index))
+      if (w) kg[piece] = Number(w[1])
+    }
+  }
+  if (pieces.length === 0 && !none) return null
+  return { pieces, kg, none }
+}
+
+/** The SHAPE he asked for: a circuit with stations, intervals, or none said. */
+export interface FormatSaid { format: 'circuit' | 'intervals' | null; stations: number | null; rounds: number | null; work: number | null; rest: number | null }
+export function formatSaid(message: string | null | undefined): FormatSaid {
+  const t = String(message ?? '').toLowerCase()
+  const num = (re: RegExp) => { const m = re.exec(t); return m ? Number(m[1]) : null }
+  const stations = num(/\b(\d{1,2})\s*(?:-\s*)?stations?\b/)
+  const rounds = num(/\b(\d{1,2})\s*(?:rounds?|circuits?\s+through|times\s+through)\b/)
+  const work = num(/\b(\d{2,3})\s*(?:s|secs?|seconds?)\s*(?:on|work)\b/)
+  const rest = num(/\b(\d{1,3})\s*(?:s|secs?|seconds?)\s*(?:off|rest)\b/)
+  const format = /\bcircuits?\b|\bstations?\b/.test(t) ? 'circuit' : /\bintervals?\b|\bhiit\b|\btabata\b/.test(t) ? 'intervals' : null
+  return { format, stations: stations && stations >= 2 && stations <= 10 ? stations : null, rounds: rounds && rounds >= 1 && rounds <= 10 ? rounds : null, work: work && work >= 10 && work <= 180 ? work : null, rest: rest != null && rest <= 180 ? rest : null }
+}
+
+/** Weekdays he asked it on, every week ("every Monday and Thursday", "on Tuesdays"): 0 = Sunday. Empty when none. */
+export function weekdaysSaid(message: string | null | undefined): number[] {
+  const t = String(message ?? '').toLowerCase()
+  if (!/\bevery\b|\beach\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)days\b|\bweekly\b|\brecurring\b|\breoccurring\b|\bevery\s+week\b/.test(t)) return []
+  const names = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+  const out: number[] = []
+  const re = /\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/g
+  let m: RegExpExecArray | null
+  while ((m = re.exec(t))) { const d = names.indexOf(m[1]); if (d >= 0 && !out.includes(d)) out.push(d) }
+  return out.sort((a, b) => a - b)
+}
 
 /**
- * THE NO-KIT WORKOUT HIS WORDS ASK FOR, in place of a gym-kit card (his live report, 18 Dec 2026), or null when the
- * tool is not one of those or his words do not say he has no gym. One function for the coach's server (home-route.ts,
+ * HIS WORDS ASK THE APP TO DESIGN A WORKOUT (docs/plans/workout-designer.md): no gym where he is, kit he names, or a
+ * shape he names (a circuit, stations, intervals). "Short on time, give me a short session" with none of those is the
+ * plan's own session trimmed (propose_session_shorten keeps the progression), so it is not one.
+ */
+export function designerWanted(message: string | null | undefined): boolean {
+  const k = kitSaid(message)
+  return saysNoGym(message) || (!!k && (k.none || k.pieces.length > 0)) || formatSaid(message).format != null
+}
+
+/**
+ * Tools that build a session from his usual gym kit and plan: sent to the designed workout when his words ask for one
+ * (the lead's review of the merged fix, 18 Dec 2026: "I'm at home, only got 30 mins" reached the shorten tool and got
+ * gym lifts). A plain "short on time" stays on the shorten.
+ */
+export const GYM_SESSION_TOOLS: readonly string[] = ['propose_session_kind_today', 'propose_session_shorten', 'propose_session_rebuild', 'propose_train_today']
+
+/**
+ * THE WORKOUT HIS WORDS ASK FOR, in place of a gym-kit card (his live report, 18 Dec 2026), or null when the tool is
+ * not one of those or his words do not ask for a designed workout. One function for the coach's server (home-route.ts,
  * on the model's call) and the app (before its own checkpoint, so a coach not yet redeployed lands the same card).
  * Saved on today (the card asks "Instead of today's <session>" or "As well as it"; a day he named is read from his words
- * by the app), with the minutes HE said and never the model's; with none said, the app uses his usual length.
+ * by the app), with the minutes HE said and never the model's; with none said, the app uses his usual length. The
+ * model's exercises never travel: the app designs from his kit, minutes and shape (designer.ts). With no kit and no
+ * shape named it is the bodybuilt no-kit design ('no_kit'); otherwise 'designed', carrying what he said.
  */
 export function noGymWorkout(tool: string, message: string | null | undefined, today: string | null | undefined): { tool: 'propose_own_workout'; args: Record<string, unknown> } | null {
-  if (!GYM_SESSION_TOOLS.includes(tool) || !saysNoGym(message)) return null
+  if (!GYM_SESSION_TOOLS.includes(tool) || !designerWanted(message)) return null
   const said = String(message ?? '').trim()
   const minutes = minutesSaid(said)
   const date = typeof today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(today) ? today : null
   return {
     tool: 'propose_own_workout',
-    args: { mode: date ? 'plan' : 'start', ...(date ? { date } : {}), design: 'no_kit', items: [], ...(minutes != null ? { minutes } : {}), origin_verbatim_quote: said.slice(0, 300) },
+    args: { mode: date ? 'plan' : 'start', ...(date ? { date } : {}), design: designOf(said), items: [], ...(minutes != null ? { minutes } : {}), origin_verbatim_quote: said.slice(0, 300) },
   }
+}
+
+/**
+ * THE COACH'S LIST IS HIS LIST only when every item in it is in his own words (workout-designer.md item 6: "A model
+ * exercise list is used only when HE names the exercises"): each item's distinctive word (four letters or more, not a
+ * generic one) is in his message. "Bench, squats and rows for Saturday" keeps its list; "a 30-minute circuit" with a
+ * list of the model's own is designed by the app instead.
+ */
+export function itemsNamedByHim(items: unknown, message: string | null | undefined): boolean {
+  if (!Array.isArray(items) || items.length === 0) return false
+  const t = String(message ?? '').toLowerCase()
+  const GENERIC = new Set(['dumbbell', 'dumbbells', 'barbell', 'kettlebell', 'band', 'bands', 'machine', 'cable', 'bodyweight', 'single', 'seated', 'standing', 'incline', 'decline', 'press', 'with', 'from', 'warm', 'circuit', 'minutes', 'minute'])
+  return items.every(raw => {
+    const i = raw as { exercise?: unknown; cardio?: unknown }
+    const name = String(i?.exercise ?? i?.cardio ?? '').toLowerCase()
+    const words = name.split(/[^a-z]+/).filter(w => w.length >= 4 && !GENERIC.has(w)).map(w => w.replace(/(?:es|s)$/, ''))
+    return words.length > 0 && words.some(w => t.includes(w))
+  })
+}
+
+/** 'no_kit' when he named no kit and no shape (the original home workout), else 'designed'. */
+export function designOf(message: string | null | undefined): 'no_kit' | 'designed' {
+  const k = kitSaid(message)
+  return (k && k.pieces.length > 0) || formatSaid(message).format != null ? 'designed' : 'no_kit'
 }
 
 // SOMEBODY ELSE COOKS IT, IN HIS WORDS (the lead's reviews of e1874c2a and 6ccb9f0e, 30 Nov 2026). A third party cooking,
