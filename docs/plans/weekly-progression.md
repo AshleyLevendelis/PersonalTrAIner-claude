@@ -132,3 +132,11 @@ the hard stops (injuries, bans, pregnancy, kit ceilings), deloads, the testing w
   repeated weeks 5-7).
 - **Not done:** step 2 (re-forecast from his log, his ruling; retire the block-start offer), steps 3 and 6 (job 2). The
   card's own small-load test (`stepsEarned`, `tooEasyMove`) still reads the percentage step: defect 1, job 2.
+
+## The lead's review of job 1, fixed (18 Dec 2026)
+
+Every stored week comes down to a lowered kit limit; the printed climb has a backstop with no logged set (10% trained,
+15% novice, 20% beginner over the estimate) and a capped weekly step (2.5 kg upper, 5 kg lower main lifts); a health
+condition holds at the estimate; one predicate (`printedCeilingHolds`) and one step (`printedWeeklyStepKg`) for
+generation, swap and ban. Step 4's "full estimate" route was removed: held to one session's move from what he lifted, it
+was inert beside the card's own all-Easy rule. Details and numbers: BACKLOG.

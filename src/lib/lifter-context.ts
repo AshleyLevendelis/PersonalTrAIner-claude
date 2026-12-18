@@ -52,3 +52,19 @@ export function lifterContextOf(profile: { id?: string; age?: number | null; tra
     age: typeof profile.age === 'number' && Number.isFinite(profile.age) && profile.age > 0 ? profile.age : null,
   }
 }
+
+/**
+ * DOES THE ESTIMATE STAY A CEILING ON THE PRINTED PLAN FOR THIS LIFT? (17 Dec 2026; the lead's review, 18 Dec 2026, CSCS.)
+ * ONE predicate for generation and every edit road. True (held at the estimate) for a lifter the app may not progress
+ * freely: not known (no context, level or injuries list not read), "Other", pregnant at any stage, a health condition (its
+ * sets are capped at RPE 8; a forecast past the estimate without a logged set would ask for more), or a lift loading a
+ * flagged joint.
+ * WHY IT DIFFERS FROM catchUpBarred: that bars the CARD's fast moves (two steps, 10%) off evidence that may not be
+ * trustworthy. This decides whether a printed forecast may run linearly, one capped step a week, past the estimate. A
+ * beginner and a novice's spinal lift are barred from catch-up (they misjudge reps in reserve) but keep the linear climb:
+ * linear progression is the beginner method, and the backstop (printedBackstopShare) stops it before a set is logged.
+ */
+export function printedCeilingHolds(ctx: LifterContext | null, entry: { loads_joints?: readonly string[] }, healthCondition: boolean): boolean {
+  if (!ctx || ctx.experience == null || ctx.flaggedJoints == null || ctx.otherInjury || ctx.pregnant || healthCondition) return true
+  return (entry.loads_joints ?? []).some(j => (ctx.flaggedJoints ?? []).includes(j))
+}

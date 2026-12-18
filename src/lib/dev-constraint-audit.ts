@@ -6,7 +6,7 @@ import type {
   WorkoutDay, ConstraintTrace, PlanResult, TrainingExperience, RecoveryCapacity, FitnessGoal,
 } from './types'
 import { getSkillDemand, isSkillAppropriate } from './experience-config'
-import { categorize, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, estimateEffectiveTotalKg, isExternallyLoaded, isPerSideLoad, prescribeLoad, getEquipmentFloorKg, getLoadingCeilingKg, loadingMode, unverifiedRampStepKg, plateStepKg, pairPriceFactor, impliedMaxKg, weightForMaxKg } from './load-prescription'
+import { categorize, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, estimateEffectiveTotalKg, isExternallyLoaded, isPerSideLoad, prescribeLoad, getEquipmentFloorKg, getLoadingCeilingKg, loadingMode, unverifiedRampStepKg, plateStepKg, pairPriceFactor } from './load-prescription'
 
 // A genuine outer-bound safety backstop — not a conservatism patch (the
 // capability-model round replaced the old CATEGORY_CAPS_KG, which existed to
@@ -1471,6 +1471,23 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
     // more than one step from the last week's WEIGHT (8-10 reps to 4-6 is heavier by design). What it may never do is
     // stand for more than the lift's best max so far plus the level's block gain for each block since (written here as
     // literals, so a change to the engine's table cannot move both sides).
+    // THE AUDIT'S OWN MAX, NOT THE ENGINE'S (the lead's review, 18 Dec 2026): the engine prices a block from impliedMaxKg,
+    // so checking it with the same function could only agree with itself. Written out here: the rep midpoint, the RPE
+    // midpoint (a missing effort read as RPE 8, the conservative side), reps to failure = reps + (10 - RPE), Epley.
+    const auditMaxKg = (kg: number, reps: string | undefined, rpe: string | undefined): number | null => {
+      const r = (reps ?? '').match(/^(\d+)\s*-\s*(\d+)$/) ?? (reps ?? '').match(/^(\d+)$/)
+      if (!r || !(kg > 0)) return null
+      const repMid = r[2] != null ? (Number(r[1]) + Number(r[2])) / 2 : Number(r[1])
+      const q = (rpe ?? '').match(/(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)/) ?? (rpe ?? '').match(/(\d+(?:\.\d+)?)/)
+      const rpeMid = q ? (q[2] != null ? (Number(q[1]) + Number(q[2])) / 2 : Number(q[1])) : 8
+      const toFailure = Math.max(1, repMid + (10 - rpeMid))
+      return kg * (1 + (toFailure - 1) / 30)
+    }
+    // ...and back, the same written-out relationship (a missing effort read as RPE 6 here, the light side).
+    const auditWeightForMaxKg = (max: number, reps: string | undefined, rpe: string | undefined): number | null => {
+      const one = auditMaxKg(1, reps, rpe && /\d/.test(rpe) ? rpe : 'RPE 6')
+      return one == null || !(max > 0) ? null : max / one
+    }
     const gainLit = ({ beginner: 0.05, novice: 0.035, intermediate: 0.02, advanced: 0.01 } as Record<string, number>)[experience] ?? 0
     // Read from every slot of the weeks BEFORE the one asked about: the best max so far and the latest block it was in.
     const bestBefore = (name: string, weekNum: number): { maxKg: number; block: number } | null => {
@@ -1479,7 +1496,7 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
         if (w.week_number >= weekNum || w.is_deload) continue
         for (const d of w.days) for (const e of d.exercises) {
           if (e.name !== name || e.suggested_load_kg == null) continue
-          const m = impliedMaxKg(e.suggested_load_kg, e.reps, e.intensity)
+          const m = auditMaxKg(e.suggested_load_kg, e.reps, e.intensity)
           if (m == null) continue
           maxKg = Math.max(maxKg, m)
           block = Math.max(block, w.block_number ?? 0)
@@ -1529,7 +1546,7 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
               const reference = own ?? converted
               const best = bestBefore(ex.name, week.week_number)
               const carriedKg = own != null && best != null
-                ? weightForMaxKg(best.maxKg * Math.pow(1 + gainLit, Math.max(1, (blockNum ?? 0) - best.block)), ex.reps, ex.intensity)
+                ? auditWeightForMaxKg(best.maxKg * Math.pow(1 + gainLit, Math.max(1, (blockNum ?? 0) - best.block)), ex.reps, ex.intensity)
                 : null
               const ceiling = Math.max(reference, carriedKg ?? 0) + step + roundingTolerance
               if (ex.suggested_load_kg > ceiling && ex.suggested_load_kg > floor) {

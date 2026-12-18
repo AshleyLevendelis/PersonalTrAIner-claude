@@ -34,7 +34,7 @@ import { seededRngFromKey } from '../src/lib/seeded-random'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { getExerciseEntry } from '../src/lib/exercise-db'
-import { prescribeLoad, isExternallyLoaded, categorize, loadingMode, getEquipmentFloorKg, DELOAD_LOAD_FRACTION } from '../src/lib/load-prescription'
+import { prescribeLoad, isExternallyLoaded, categorize, loadingMode, getEquipmentFloorKg, DELOAD_LOAD_FRACTION, smallestStepKg, smallLoadStepShare } from '../src/lib/load-prescription'
 import { EXERCISE_DATABASE } from '../src/lib/exercise-db'
 import { applyReplacement, banExerciseFromMesocycle, swapExerciseInMesocycle, replacementProgramming, buildReplacementSlot, getReplacementCandidates, calibrates, swapStepsLoad } from '../src/lib/mesocycle-edit'
 import { substituteForInjury } from '../src/lib/plan-adaptations'
@@ -103,6 +103,8 @@ async function main() {
   const loadedMismatchNotARamp: string[] = []
   const deloadOff: string[] = []
   let deloadFour = 0
+  const fourKinds: Record<string, number> = {}
+  const fourOther: string[] = []
   let plans = 0
   for (const equipment_access of ['bodyweight', 'minimalist', 'home_gym', 'full_gym'])
     for (const fitness_goal of ['hypertrophy', 'fat_loss', 'conditioning'])
@@ -140,7 +142,20 @@ async function main() {
             // deload, and a self-consistent one. Never more than four.
             const gap = Math.abs(low(mine) - low(e.reps))
             if (mine !== e.reps && w.is_deload && gap > 4) deloadOff.push(where)
-            if (mine !== e.reps && w.is_deload && gap > 2) deloadFour++
+            if (mine !== e.reps && w.is_deload && gap > 2) {
+              deloadFour++
+              // RE-MEASURED 18 DEC 2026 (the lead's review of weekly progression job 1): the four-rep kind is only a lift
+              // whose weight cannot drop a real step (weightless, at the implement's floor, or a small load whose smallest
+              // step is over its small-load line of the loading weight the deload backs off).
+              const kg = e.suggested_load_kg
+              const loading = kg != null ? kg / 0.7 : null
+              const why = kg == null || !isExternallyLoaded(entry) ? 'weightless'
+                : kg <= getEquipmentFloorKg(entry) ? 'floor'
+                : loading != null && smallestStepKg(entry) / loading > smallLoadStepShare(entry) ? 'small'
+                : 'other'
+              fourKinds[why] = (fourKinds[why] ?? 0) + 1
+              if (why === 'other') fourOther.push(`${where} ${kg} kg`)
+            }
           }
         }
   const pct = (k: string) => tally[k] ? tally[k].same / tally[k].n : NaN
@@ -161,6 +176,8 @@ async function main() {
   check('a loaded lift on a deload: at least 85% (measured 85.1%)', pct('deload/loaded') >= 0.85, { pct: pct('deload/loaded'), eg: tally['deload/loaded']?.bad })
   check('a weightless lift on a deload: at least 88% (the two-rep cut it cannot see)', pct('deload/bodyweight') >= 0.88, { pct: pct('deload/bodyweight'), eg: tally['deload/bodyweight']?.bad })
   check('...and never more than four reps away on any deload', deloadOff.length === 0, deloadOff.slice(0, 4))
+  console.log(`     the four-rep deload rows by kind: ${JSON.stringify(fourKinds)}`)
+  check('...and every four-rep row is a lift whose weight cannot drop a real step (weightless, at the floor, or a small load)', deloadFour > 0 && fourOther.length === 0, { fourKinds, other: fourOther.slice(0, 4) })
   check(`...with the four-rep kind staying rare (${deloadFour} of ${(tally['deload/loaded']?.n ?? 0) + (tally['deload/bodyweight']?.n ?? 0)} deload slots, under 4%: 3.3% measured 17 Dec 2026, was under 3%, the same small-load reason as above)`, deloadFour / ((tally['deload/loaded']?.n ?? 0) + (tally['deload/bodyweight']?.n ?? 0)) < 0.04, deloadFour)
 
   // -------------------------------------------------------------------------
@@ -222,7 +239,11 @@ async function main() {
     // of the last loading week. The other paths still price every week on its own. Keyed by day and lift.
     const ramps = label.startsWith('swap ')
     const prevLoading = new Map<string, number>()
+    // A ban's replacement, by lift: the lowest weight it showed last loading week (as the ban road reads it).
+    let banPrev = new Map<string, number>()
+    let banPrevNext = new Map<string, number>()
     for (const w of [...after].sort((a, b) => a.week_number - b.week_number)) {
+      if (banPrevNext.size > 0) { banPrev = new Map([...banPrev, ...banPrevNext]); banPrevNext = new Map() }
       const was = before.find(x => x.week_number === w.week_number)!
       // What generation gave an untouched lift of each lever class and tier
       // this week — the independent yardstick, read off the plan, not off the
@@ -267,7 +288,24 @@ async function main() {
             ? prescribeLoad(entry, p, { ...opts, forceStartingWeightKg: (prev ?? full.starting_weight_kg) * DELOAD_LOAD_FRACTION })
             : full
           if (ramps && !w.is_deload && typeof e.suggested_load_kg === 'number' && e.suggested_load_kg > 0) prevLoading.set(`${d.day}|${e.name}`, e.suggested_load_kg)
-          if (priced.starting_weight_kg !== (e.suggested_load_kg ?? null)) wrongPrice.push(`${label} wk${w.week_number} ${d.day} ${e.name} ${e.reps}: shows ${e.suggested_load_kg}, priced for its reps ${priced.starting_weight_kg}`)
+          if (label.startsWith('ban ') && !w.is_deload && !w.isCalibrationWeek && typeof e.suggested_load_kg === 'number' && e.suggested_load_kg > 0) banPrevNext.set(e.name, Math.min(banPrevNext.get(e.name) ?? Infinity, e.suggested_load_kg))
+          // A BAN'S REPLACEMENT CLIMBS LIKE GENERATION'S OWN LIFTS (18 Dec 2026, the lead's review of weekly progression job
+          // 1): it steps from its own last loading week (one capped step, 2.5 / 5 kg on a main lift, else the smallest real
+          // step), past the estimate up to the backstop (10-20% over a fresh estimate, literals), holds, or carries a block
+          // through its max; a deload is 70% of the week before. Judged by that property, not by the flat price.
+          const banRow = label.startsWith('ban ')
+          const lastKg = banPrev.get(e.name)
+          if (banRow && !w.isCalibrationWeek && typeof e.suggested_load_kg === 'number' && lastKg != null) {
+            const kg = e.suggested_load_kg
+            const est = prescribeLoad(entry, p, opts).starting_weight_kg ?? 0
+            const backstop = est * (1 + (({ beginner: 0.20, novice: 0.15, intermediate: 0.10, advanced: 0.10 } as Record<string, number>)[String(p.training_experience)] ?? 0))
+            const lower = ['hip_hinge', 'knee_dominant', 'single_leg'].includes(entry.movement_pattern)
+            const step = entry.mechanics_tier === 'tier1_compound' && loadingMode(entry) !== 'dumbbell' ? Math.max(smallestStepKg(entry), lower ? 5 : 2.5) : smallestStepKg(entry)
+            const ok = w.is_deload
+              ? kg <= lastKg * DELOAD_LOAD_FRACTION + smallestStepKg(entry) || kg <= getEquipmentFloorKg(entry)
+              : (kg <= Math.max(lastKg + step, priced.starting_weight_kg ?? 0) + 1e-9 && kg <= Math.max(backstop + smallestStepKg(entry), lastKg, priced.starting_weight_kg ?? 0))
+            if (!ok) wrongPrice.push(`${label} wk${w.week_number} ${d.day} ${e.name} ${e.reps}: shows ${kg}, after ${lastKg} (step ${step}, backstop ${backstop.toFixed(1)})`)
+          } else if (priced.starting_weight_kg !== (e.suggested_load_kg ?? null)) wrongPrice.push(`${label} wk${w.week_number} ${d.day} ${e.name} ${e.reps}: shows ${e.suggested_load_kg}, priced for its reps ${priced.starting_weight_kg}`)
           if (w.isCalibrationWeek && e.suggested_load_kg != null) {
             // Read off the plan again: the same lift, same place, the week after.
             const next = after.find(x => x.week_number === w.week_number + 1)?.days.find(x => x.day === d.day)?.exercises.find(x => x.name === e.name)

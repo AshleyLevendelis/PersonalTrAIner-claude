@@ -597,6 +597,14 @@ async function main() {
   const untrainedDays = (m: MesocycleWeek[]) => m.flatMap(w => w.days.filter(d => !(w.week_number === 1 && d.day === TRAINED)))
   const trialNames = untrainedDays(trial.mesocycle).flatMap(d => d.exercises.map(e => e.name))
   check('from today to the end of the plan, nothing left needs kit he does not have', trialNames.every(n => outside(n, samKit).length === 0), [...new Set(trialNames.filter(n => outside(n, samKit).length > 0))])
+  // A KEPT ROW OVER THE NEW CEILING COMES DOWN (the lead's review of weekly progression, 18 Dec 2026): a kit change can
+  // lower a lift's ceiling without replacing it, and the printed plan can sit above the estimate. Asked of the same
+  // function the screen asks (plannedWeightCeiling), on every day from today nobody has trained.
+  const { plannedWeightCeiling } = await import('../src/lib/weight-ceiling')
+  const overKit = untrainedDays(trial.mesocycle).flatMap(d => d.exercises.filter(e => {
+    const c = plannedWeightCeiling(e.name, trial.profileAfter)
+    return e.suggested_load_kg != null && c.known && e.suggested_load_kg > c.kg
+  }).map(e => `${e.name} ${e.suggested_load_kg}`))
   const trialWarm = untrainedDays(trial.mesocycle).flatMap(d => warmupOutside(d, samKit))
   check('...warm-ups included', trialWarm.length === 0 && untrainedDays(tierPlan).some(d => warmupOutside(d, samKit).length > 0), trialWarm.slice(0, 3))
   check('the summary a card can print has a line for the kit and a line for the plan',
@@ -640,6 +648,20 @@ async function main() {
   const bandGuard = { ...context, isProtected: (w: number, d: string) => w === 1 && d === BAND_TRAINED }
   const bandParams = { ...params, profile: bandBase, mesocycle: bandPlan, context: bandGuard, statements: [{ mode: 'hasnt', items: ['bands'] }] as Statement[], rawPhrase: "I don't own bands" }
   const bandTrial = await hush(() => planKitChange(bandParams))
+  // ...on a plan whose printed weeks CLIMBED past the estimate (constructed: one kept, still-allowed loaded row from today
+  // on stands 10 kg over what the new kit allows, as a week climbed under the old kit could). It must come down to it.
+  let climbed: { w: number; day: string; i: number; name: string; kg: number } | null = null
+  for (const w of bandTrial.mesocycle) for (const d of w.days) d.exercises.forEach((e, i) => {
+    if (climbed || (w.week_number === 1 && d.day === BAND_TRAINED) || e.suggested_load_kg == null || e.tier === 'tier_0_primer') return
+    const before = bandPlan.find(x => x.week_number === w.week_number)?.days.find(x => x.day === d.day)?.exercises[i]
+    const c = plannedWeightCeiling(e.name, bandTrial.profileAfter)
+    if (before?.name === e.name && c.known && c.kg > 0) climbed = { w: w.week_number, day: d.day, i, name: e.name, kg: c.kg }
+  })
+  const pick = climbed as { w: number; day: string; i: number; name: string; kg: number } | null
+  const inflated = pick ? bandPlan.map(w => w.week_number !== pick.w ? w : { ...w, days: w.days.map(d => d.day !== pick.day ? d : { ...d, exercises: d.exercises.map((e, i) => i !== pick.i ? e : { ...e, suggested_load_kg: pick.kg + 10 }) }) }) : bandPlan
+  const climbedTrial = pick ? await hush(() => planKitChange({ ...bandParams, mesocycle: inflated })) : null
+  const landed = pick && climbedTrial ? climbedTrial.mesocycle.find(w => w.week_number === pick.w)?.days.find(d => d.day === pick.day)?.exercises.find(e => e.name === pick.name)?.suggested_load_kg : null
+  check(`a kept row climbed over the kit's ceiling comes down to it, and the card says so (mode ${climbedTrial?.mode})`, pick != null && climbedTrial?.mode !== 'rebuild' && landed != null && landed <= pick.kg && /down to the most your kit now allows/.test(climbedTrial!.summary.join(' ')), { pick, landed, summary: climbedTrial?.summary })
   const touched = bandTrial.touchedSlots
   say(`   "no bands": mode ${bandTrial.mode}, ${touched.length} slots, ${bandTrial.warmupsRebuilt} warm-ups re-made`)
   check('slot by slot: every row is a slot that needed a band, and what replaces it does not',

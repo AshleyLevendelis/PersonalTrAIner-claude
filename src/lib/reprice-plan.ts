@@ -175,6 +175,8 @@ export function repriceForCorrectedProfile(
   current: UserProfile,
   corrected: UserProfile,
   weekNumbers: number[],
+  /** The days this road may write (a kit change: from today, never a trained day). Absent: every day of those weeks. */
+  mayWrite?: (weekNumber: number, dayName: string) => boolean,
 ): RepriceResult {
   const targets = new Set(weekNumbers)
   const changes: RepricedLoad[] = []
@@ -184,6 +186,7 @@ export function repriceForCorrectedProfile(
     let weekTouched = false
 
     const days = week.days.map(day => {
+      if (mayWrite && !mayWrite(week.week_number, day.day)) return day
       let dayTouched = false
       const exercises = day.exercises.map(ex => {
         const entry = getExerciseEntry(ex.name)
@@ -217,13 +220,24 @@ export function repriceForCorrectedProfile(
         // and must survive.
         const before = prescribeLoad(entry, current, opts)
         const after = prescribeLoad(entry, corrected, opts)
-        if (before.starting_weight_kg == null || after.starting_weight_kg == null) return ex
-        if (after.starting_weight_kg === before.starting_weight_kg) return ex
+        const estimatesMoved = before.starting_weight_kg != null && after.starting_weight_kg != null
+          && after.starting_weight_kg !== before.starting_weight_kg
+        // A STORED WEIGHT ABOVE THE NEW CEILING COMES DOWN WHATEVER THE ESTIMATES SAY (the lead's review of weekly
+        // progression job 1, 18 Dec 2026). Since the printed plan climbs past the estimate, a later week can sit above
+        // what a fresh estimate gives, so lowering his kit limit can leave the estimate unmoved (it was already under the
+        // new limit) while the stored week is over it. The ratio alone skipped exactly that week. A hard stop: the kit
+        // ceiling holds on every stored loading week from the change week on.
+        const most = plannedWeightCeiling(ex.name, corrected)
+        const overCeiling = most.known && ex.suggested_load_kg > most.kg
+        if (!estimatesMoved && !overCeiling) return ex
 
-        const ratio = after.starting_weight_kg / before.starting_weight_kg
+        const ratio = estimatesMoved ? after.starting_weight_kg! / before.starting_weight_kg! : 1
+        const target = ex.suggested_load_kg * ratio
+        // prescribeLoad's own clamp takes the forced weight down to the corrected ceiling (the same clamps
+        // plannedWeightCeiling reads), so the over-ceiling row lands on it with its four fields together.
         const load = prescribeLoad(entry, corrected, {
           ...opts,
-          forceStartingWeightKg: ex.suggested_load_kg * ratio,
+          forceStartingWeightKg: target,
         })
         if (load.starting_weight_kg === ex.suggested_load_kg) return ex
 

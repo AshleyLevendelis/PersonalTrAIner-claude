@@ -29,9 +29,9 @@
 import type { MesocycleWeek, UserProfile, WorkoutDay, ExerciseSetLog, Exercise } from './types'
 import { getActiveMesocycleWeek } from './calculations'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
-import { isExternallyLoaded, statedCeilingKg, getLoadIncrementKg, categorize, prescribeLoad, DELOAD_LOAD_FRACTION, testingWeekFactor, impliedMaxKg, weightForMaxKg, roundToPlate, loadingMode } from './load-prescription'
+import { isExternallyLoaded, statedCeilingKg, getLoadIncrementKg, categorize, prescribeLoad, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { outgrownWeightKg, sessionRaiseCeilingKg } from './outgrown'
-import { progressionShape, findWeightStartKg, catchUpBarred } from './progression-engine'
+import { progressionShape, findWeightStartKg } from './progression-engine'
 import { lifterContextOf, type LifterContext } from './lifter-context'
 import { getSetsForDate, getSetsForDates } from './set-log-store'
 import { saveMesocycleWeek } from './mesocycle-persistence'
@@ -214,24 +214,15 @@ export function calibrationAnchorsFor(
     // one-session ceiling the card applies, and only from sets that reached the range's bottom.
     const allEasy = atLifted.length > 0 && atLifted.every(x => effortFromRpe(x.rpe) === 'easy' && (range == null || x.reps_completed >= range[0]))
     const easyFloor = allEasy ? findWeightStartKg(lifted, ex.name) : 0
-    // ALL EASY ON A LIFT THE TESTING WEEK PRICED LIGHT SETS WEEK 2 AT THE FULL ESTIMATE (17 Dec 2026, weekly progression
-    // step 4; CSCS, mine): the testing week priced it at a share of the app's estimate (testingWeekFactor) because the app
-    // did not know him; every set "Easy" (4 or more left) at that share says the discount was not needed, so week 2 is the
-    // estimate itself at week 2's reps, not one step over the discounted price (bench 77.5 -> 80 against an estimate of
-    // about 90). The app's own estimate, so the one-session ceiling does not cut it; his stated kit limit does. Never for a
-    // lifter barred from catching up (catchUpBarred: a beginner, a novice's spinal lift, a flagged joint, pregnancy, not
-    // known), a lift priced from his own numbers, or a ramp lift (already priced at the estimate).
-    const discounted = !!week.isCalibrationWeek && ex.load_source !== 'known_weight' && ex.calibration_ramp !== 'first' && ex.load_source !== 'ramp_estimate'
-    const fullEstimateKg = allEasy && discounted && lifter && !catchUpBarred(ex.name, lifter) && ex.suggested_load_kg > 0
-      ? (() => {
-          const factor = testingWeekFactor({ training_experience: lifter.experience ?? undefined, age: lifter.age ?? undefined } as Parameters<typeof testingWeekFactor>[0])
-          const next = nextSlot(exIndex)
-          const max = impliedMaxKg(ex.suggested_load_kg! / factor, ex.reps, ex.intensity)
-          const kg = max == null ? null : weightForMaxKg(max, next?.reps ?? ex.reps, next?.intensity ?? ex.intensity)
-          return kg == null ? 0 : roundToPlate(kg, loadingMode(entry))
-        })()
-      : 0
-    const up = Math.max(fullEstimateKg, Math.min(Math.max(ev.provenKg, outgrown ?? 0, ev.supportedKg ?? 0, easyFloor), Math.max(ev.provenKg, sessionRaiseCeilingKg(lifted, step, shape))))
+    // ALL EASY: NO SEPARATE "FULL ESTIMATE" ROUTE (17 Dec 2026 step 4, REMOVED 18 Dec 2026 on the lead's review; CSCS, the
+    // lead's). Job 1 set week 2 at the testing discount taken off the PRINTED weight, outside the one-session ceiling.
+    // The review held it to what he LIFTED and never past one session's move (sessionRaiseCeilingKg). Built that way and
+    // mutation-tested, the route was inert: easyFloor above already lifts an all-Easy lift to min(+10% or a step, one
+    // session's move), which is never below a discount-off figure capped at the same move. Measured by mutation: taking
+    // its "lifted" read, its estimate cap or its floor guard out changed nothing; only removing the session cap did. One
+    // mechanism, not two: week 2 after an all-Easy testing week is one session's move up (bench 70 -> 72.5, squat
+    // 100 -> 110), from what he lifted, never the discount taken off the printed number.
+    const up = Math.min(Math.max(ev.provenKg, outgrown ?? 0, ev.supportedKg ?? 0, easyFloor), Math.max(ev.provenKg, sessionRaiseCeilingKg(lifted, step, shape)))
     // EVIDENCE IS USED ONCE (18 Nov 2026): a weight this slot was already anchored from does not anchor again.
     if (up > Math.max(ex.suggested_load_kg, ex.calibration_anchored_kg ?? 0)) {
       out.push({ exIndex, exerciseName: ex.name, plannedKg: ex.suggested_load_kg, liftedKg: up, ...(ev.tooHeavy ? { hardEvidence: true } : {}), ...(up > ev.provenKg && up > lifted ? { fromRepsAtKg: lifted, fromEasySets: atLifted.length > 0 && atLifted.every(x => effortFromRpe(x.rpe) === 'easy') } : {}) })

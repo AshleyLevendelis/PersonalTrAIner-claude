@@ -254,6 +254,18 @@ export async function planKitChange(params: KitChangeParams): Promise<KitChangeP
     return changed ? { ...week, days } : week
   })
 
+  // A KIT CHANGE CAN LOWER A CEILING (no kettlebell: a goblet squat's ceiling falls to the heaviest dumbbell) on a lift
+  // it does not replace, and the printed plan can sit above the estimate (weekly progression, 17 Dec 2026), so a kept
+  // row over the new ceiling comes down to it (the lead's review, 18 Dec 2026). The re-price road's own clamp, with the
+  // profile unchanged on both sides, so only the ceiling acts.
+  const { repriceForCorrectedProfile } = await import('./reprice-plan')
+  const clamped = repriceForCorrectedProfile(next, profileAfter, profileAfter, [...new Set(targetDays.map(d => d.weekNumber))],
+    (w, d) => wantedDays.has(`${w}|${d}`) && !context.isProtected(w, d))
+  next = clamped.mesocycle
+  const loweredLine = clamped.changes.length > 0
+    ? ` ${clamped.changes.length === 1 ? '1 weight comes' : `${clamped.changes.length} weights come`} down to the most your kit now allows.`
+    : ''
+
   const dateOf = new Map(targetDays.map(d => [`${d.weekNumber}|${d.dayName}`, d.date]))
   const changedDays: KitChangedDay[] = dayChangesBetween(mesocycle, next)
     .filter(c => JSON.stringify(c.was.exercises.map(e => e.name)) !== JSON.stringify(c.became))
@@ -274,10 +286,10 @@ export async function planKitChange(params: KitChangeParams): Promise<KitChangeP
     : mode === 'none'
     ? (warmupsRebuilt > 0
         ? `Nothing on your plan needs that kit except ${warmupsRebuilt} warm-up${warmupsRebuilt === 1 ? '' : 's'}, which change${warmupsRebuilt === 1 ? 's' : ''}.`
-        : 'Nothing on your plan needs to change.')
+        : loweredLine ? loweredLine.trim().replace(/^1 weight comes/, 'One weight comes') : 'Nothing on your plan needs to change.')
     : mode === 'rebuild'
       ? `${changedDays.length} day${changedDays.length === 1 ? '' : 's'} of your plan ${changedDays.length === 1 ? 'is' : 'are'} rebuilt around that${from}. Sessions you have already done stay as they are.`
-      : `${conflicts} exercise${conflicts === 1 ? '' : 's'} on your plan change${conflicts === 1 ? 's' : ''}${from}. Sessions you have already done stay as they are.`) + (mode !== 'none' ? backLine : '')
+      : `${conflicts} exercise${conflicts === 1 ? '' : 's'} on your plan change${conflicts === 1 ? 's' : ''}${from}. Sessions you have already done stay as they are.`) + (mode !== 'none' ? backLine : '') + (mode === 'none' && warmupsRebuilt === 0 && cameBack === 0 ? '' : loweredLine)
 
   return {
     statements, kitBefore, kitAfter, profileAfter, mode, mesocycle: next,

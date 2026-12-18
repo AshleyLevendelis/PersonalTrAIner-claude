@@ -496,8 +496,14 @@ function parseRpeMidpoint(label: string | undefined): number {
 export function impliedMaxKg(kg: number, repsLabel: string | undefined, rpeLabel: string | undefined): number | null {
   const reps = parseRepsMidpoint(repsLabel)
   if (reps == null || !(kg > 0)) return null
-  return kg / (percentOf1RM(reps, parseRpeMidpoint(rpeLabel)) / 100)
+  // WORKING BACK TO A MAX, A MISSING EFFORT IS READ AS RPE 8, NOT 6 (the lead's review of weekly progression job 1, 18 Dec
+  // 2026). parseRpeMidpoint's 6 is the light side when pricing a weight FROM a max; read the other way it claims four
+  // reps in reserve he may not have had and inflates the max. RPE 8 (two left) is the plan's usual working effort.
+  const rpe = rpeLabel && /\d/.test(rpeLabel) ? parseRpeMidpoint(rpeLabel) : MAX_READ_DEFAULT_RPE
+  return kg / (percentOf1RM(reps, rpe) / 100)
 }
+/** The effort a weight with no effort label is read at when it is turned back into a max (impliedMaxKg). */
+const MAX_READ_DEFAULT_RPE = 8
 export function weightForMaxKg(maxKg: number, repsLabel: string | undefined, rpeLabel: string | undefined): number | null {
   const reps = parseRepsMidpoint(repsLabel)
   if (reps == null || !(maxKg > 0)) return null
@@ -1411,6 +1417,39 @@ export function smallestStepKg(entry: ExerciseEntry): number {
 }
 
 /**
+ * ONE PRINTED WEEK'S STEP FOR A LIFT CLIMBING PAST THE ESTIMATE (the lead's review of weekly progression job 1, 18 Dec
+ * 2026; CSCS, the lead's). ONE function for generation and every edit road (swap, ban, ease-off, session rebuild), so a
+ * lift re-priced in block 4 climbs as generation's own weeks do. A main lift (tier 1) takes its percentage step, capped
+ * at 2.5 kg for an upper-body lift and 5 kg for a lower-body one: 3.5% of a 110 kg bench rounded to 5 kg a week, and a
+ * deadlift's 7.5, are a coach's monthly jumps, not weekly ones (NSCA: 2.5-5 kg upper, 5-10 kg lower, applied when the
+ * reps are earned; a printed forecast takes the low end). A per-hand dumbbell pair and every accessory take the
+ * implement's smallest real step. Never below the smallest real step (a stack that moves in 5s moves in 5s).
+ */
+const PRINTED_MAIN_STEP_CAP_KG = { upper: 2.5, lower: 5 } as const
+export function printedWeeklyStepKg(entry: ExerciseEntry, category: string | null, fromKg: number): number {
+  const smallest = smallestStepKg(entry)
+  // (A per-hand dumbbell pair needs no branch: its percentage step snaps to its smallest real step at any weight a rack
+  // holds, measured 18 Dec 2026, and no main lift in the catalogue is a pair.)
+  if (entry.mechanics_tier !== 'tier1_compound') return smallest
+  const lower = ['hip_hinge', 'knee_dominant', 'single_leg'].includes(entry.movement_pattern)
+  const cap = lower ? PRINTED_MAIN_STEP_CAP_KG.lower : PRINTED_MAIN_STEP_CAP_KG.upper
+  return Math.max(smallest, Math.min(getLoadIncrementKg(entry, category, fromKg), cap))
+}
+
+/**
+ * HOW FAR AN UNLOGGED LIFT MAY CLIMB PAST ITS ESTIMATE IN THE PRINTED PLAN (the lead's review, 18 Dec 2026; CSCS, the
+ * lead's). The weekly step is a coach's linear forecast and stays; this is the relative backstop on it: with no logged
+ * session of the lift since the plan began, the printed weight never stands more than this share above the app's own
+ * estimate for the same reps and effort. Once he logs the lift, his log moves it (the card, and the re-forecast).
+ * Wider for a beginner (linear progression is the beginner method: weeks of real gains), narrower for a trained lifter
+ * (an intermediate gains a few percent a month). A level not known: none, the estimate holds.
+ */
+const PRINTED_BACKSTOP_BY_LEVEL: Record<string, number> = { beginner: 0.20, novice: 0.15, intermediate: 0.10, advanced: 0.10 }
+export function printedBackstopShare(level: string | null | undefined): number {
+  return PRINTED_BACKSTOP_BY_LEVEL[(level ?? '').toLowerCase()] ?? 0
+}
+
+/**
  * The double-progression increment for one "notch" of overload — how much
  * gets added once a trainee has earned it (hit the top of their rep range on
  * every set). `currentWeightKg` must be in the SAME units the caller tracks
@@ -2231,6 +2270,10 @@ export function trunkStartKg(entry: ExerciseEntry, profile: UserProfile): number
 }
 
 /** His 30 Aug 2026 ruling's sentence, said wherever a never-logged lift is held at its estimate (and his 3 Dec "Never past it, ask for a set"). */
+// THE TWO SENTENCES FOR A LIFT CLIMBING PAST THE ESTIMATE (18 Dec 2026; FOR ASHLEY'S SIGN-OFF, his band): the old one
+// said "capped by the standards estimate" of a weight that no longer is.
+const CLIMBING_BASIS = 'Still no logged number for this lift, so this week goes up one step from last week, the way a coach plans a block. Log it and your sets set the weight from then on.'
+const BACKSTOP_BASIS = 'This is as far ahead as the plan goes without a logged set: it holds here until you log this lift. Log a set and the number can start moving again.'
 export const ESTIMATE_CEILING_BASIS = 'This is as far as the estimate goes — it has caught up with what the standards predict for you, so it holds here until there is something real to work from. Log a set and the number can start moving again.'
 
 /**
@@ -2322,6 +2365,9 @@ export function prescribeLoad(
   // Hoisted because those two are in different scopes and this is the only
   // honest way to carry the fact between them.
   let rampArrived = false
+  // A climbing lift held at its backstop (printedBackstopShare): the same "log a set and it moves" as an arrived ramp.
+  let backstopHeld = false
+  let climbedIntoTableCeiling = false
   let floorHeld = false
   let implementHeld = false
 
@@ -2430,9 +2476,7 @@ export function prescribeLoad(
       // an accessory's smallest real step (its 7.5% would be a second plate every week).
       const stepped = options.unverifiedPreviousLoadingWeekKg + (ceilingHolds
         ? unverifiedRampStepKg(entry)
-        : entry.mechanics_tier === 'tier1_compound'
-          ? getLoadIncrementKg(entry, category, options.unverifiedPreviousLoadingWeekKg)
-          : smallestStepKg(entry))
+        : printedWeeklyStepKg(entry, category, options.unverifiedPreviousLoadingWeekKg))
       // WHEN THE STEP OVERSHOOTS, THE RAMP HAS ARRIVED and this weight stops
       // moving for good — there is nothing left to move it toward. Recorded
       // rather than inferred later, because only here is both side of the
@@ -2440,7 +2484,16 @@ export function prescribeLoad(
       // number is right either way, but the SENTENCE that ships with it was
       // claiming a step that no longer happens.
       rampArrived = ceilingHolds && stepped >= estimate
-      estimate = ceilingHolds ? Math.min(stepped, estimate) : stepped
+      // PAST THE ESTIMATE, NEVER PAST THE BACKSTOP (printedBackstopShare): no unlogged runaway.
+      // The estimate itself, before the step, inside the implement's table: only then is a climb that reaches the table's
+      // top the climb's doing (held and said); an estimate already over it is a real upstream fault and is still warned.
+      climbedIntoTableCeiling = !ceilingHolds && roundToPlate(estimate, mode) <= getLoadingCeilingKg(entry, category)
+      const backstop = estimate * (1 + printedBackstopShare(profile.training_experience))
+      // The backstop STOPS a climb; it never pulls a week below the one before (a block's first week carried to just over
+      // it by the implement's rounding holds there, never drops back a plate).
+      const climbTop = Math.max(backstop, options.unverifiedPreviousLoadingWeekKg)
+      backstopHeld = !ceilingHolds && stepped > climbTop
+      estimate = ceilingHolds ? Math.min(stepped, estimate) : Math.min(stepped, climbTop)
     }
 
     // Recorded, not inferred later: only here is the pre-rounding estimate in
@@ -2470,7 +2523,7 @@ export function prescribeLoad(
   const loadingCeiling = effectiveLoadingCeilingKg(entry, category, profile)
   // A PRINTED WEEK CLIMBING PAST THE ESTIMATE (estimateCeiling false, 17 Dec 2026) reaches the implement's top by design:
   // that is the weight arriving at the heaviest the kit goes, not an upstream fault, so it is held and said, not warned.
-  const climbingPastEstimate = options.unverifiedPreviousLoadingWeekKg != null && options.estimateCeiling === false
+  const climbingPastEstimate = options.forceStartingWeightKg == null && climbedIntoTableCeiling
   if (rounded > tableCeiling && !climbingPastEstimate) {
     console.warn(
       `[Load Prescription] "${entry.name}" computed ${rounded}kg, above the ${tableCeiling}kg realistic ` +
@@ -2564,7 +2617,11 @@ export function prescribeLoad(
               // So this says what is happening, why, and the one thing that
               // changes it.
               ? ESTIMATE_CEILING_BASIS
-              : 'Still no logged number for this lift, so this week goes up by one small step from last time, capped by the standards estimate. Log it and let the effort target correct it.')
+              : backstopHeld
+                ? BACKSTOP_BASIS
+                : options.estimateCeiling === false
+                  ? CLIMBING_BASIS
+                  : 'Still no logged number for this lift, so this week goes up by one small step from last time, capped by the standards estimate. Log it and let the effort target correct it.')
           : fromKnownWeight
             ? 'Seeded from the working weight you reported for this lift. Let the effort target correct it if it has changed.'
             : isImprovisedLoadImplement(entry)
@@ -2615,7 +2672,7 @@ export function prescribeLoad(
     basis,
     load_source: fromKnownWeight ? 'known_weight' : bodyAssumed ? 'assumed_body' : 'estimate',
     per_set,
-    hold: implementHeld ? 'implement' : statedHeld ? 'stated_limit' : tableCeilingHeld ? 'implement' : floorHeld ? 'floor' : rampArrived ? 'ceiling' : null,
+    hold: implementHeld ? 'implement' : statedHeld ? 'stated_limit' : tableCeilingHeld ? 'implement' : floorHeld ? 'floor' : (rampArrived || backstopHeld) ? 'ceiling' : null,
   }
 }
 

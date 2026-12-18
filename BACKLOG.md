@@ -2,6 +2,70 @@
 
 Newest first. One line each.
 
+- [ ] **WEIGHTS THAT GO UP, JOB 1: THE LEAD'S REVIEW FIXED, 18 DEC 2026, builder, branch `claude/weekly-progression`.** Each
+  finding verified first; CSCS calls are the lead's (his delegation), basis below. (1) BLOCKER, a lower kit limit left
+  climbed weeks above it: `repriceForCorrectedProfile` kept a stored row when the before/after estimates matched, and a
+  printed week can now sit above the estimate. Every stored loading week from the change week on now comes down to the
+  new ceiling whatever the estimates say (`plannedWeightCeiling`, through prescribeLoad's own clamp). Other roads traced
+  (engine-tracer): the kit-list change kept rows it did not replace with no ceiling pass, now clamped by the same
+  function with a card line "N weights come down to the most your kit now allows" (FOR ASHLEY: new words); rebuild
+  carries, the plan update and `carryRampPrices` already go through `loadRuleApplies` / prescribeLoad (clamped); the
+  late-pregnancy pass only lowers. NOT FIXED, named: days a rebuild keeps as stored (owed, placed) and the open-time
+  sweep (`findCeilingViolations` reads only the STATED ceiling, not the implement table or a bag's strap limit); a ceiling
+  answered on today's card (`saveStatedCeiling`) re-prices nothing until the next open. (2) The testing week's all-Easy
+  route priced week 2 off the PRINTED weight outside the one-session ceiling. Rebuilt to the lead's rule (from what he
+  lifted, within a step of printed, never past one session's move or the undiscounted estimate) and mutation-tested:
+  INERT. The card's existing all-Easy rule (`easyFloor`, +10% or a step, capped at one session's move) already reaches
+  min(that, one session's move), which a discount figure capped at the same move can never beat; removing the "lifted"
+  read, the estimate cap or the floor guard changed nothing, only removing the session cap did. Deleted: one mechanism.
+  Week 2 after all Easy is one session's move up (bench 70 -> 72.5, squat 100 -> 110): job 1's step 4 (bench 77.5 -> the
+  full ~90) is GONE under this ruling, FOR THE LEAD. Fixtures: lifted at printed, under printed, at the implement's
+  floor, upper and lower body, expected values from literals. (3) CSCS, the lead's: the printed climb keeps its weekly
+  step but has a BACKSTOP: with no logged set, never more than 10% (intermediate, advanced) / 15% (novice) / 20%
+  (beginner) over the lift's estimate at the same reps and effort (`printedBackstopShare`), in the weekly climb AND the
+  block carry; the backstop stops a climb, never pulls a week below the one before (a carry rounded just over it holds).
+  A health condition now holds at the estimate (its RPE 8 cap). ONE predicate for generation and the edit roads,
+  `printedCeilingHolds` in lifter-context.ts, with WHY it differs from `catchUpBarred` written there: catch-up bars the
+  card's fast moves off untrustworthy evidence; a beginner and a novice's spinal lift keep the linear printed climb
+  (linear progression is the beginner method) inside the backstop; a health condition is the reverse. (4) CSCS: the
+  printed weekly step of a main lift is capped at 2.5 kg upper body, 5 kg lower body (`printedWeeklyStepKg`; NSCA 2.5-5 /
+  5-10 kg when earned, a forecast takes the low end; 3.5% of a 110 kg bench rounded to 5). A dumbbell pair needs no
+  branch: no main lift is a pair, and a pair's main-lift percentage step snaps to its smallest step at 50 and 80 kg a
+  hand (checked). (5) "Why this weight": a climbing week said "capped by the standards estimate"; now
+  `CLIMBING_BASIS` "Still no logged number for this lift, so this week goes up one step from last week, the way a coach
+  plans a block. Log it and your sets set the weight from then on." and, at the backstop, `BACKSTOP_BASIS` "This is as
+  far ahead as the plan goes without a logged set: it holds here until you log this lift. Log a set and the number can
+  start moving again." (FOR ASHLEY: both new). The table-ceiling "safety net, not a fix" warning is back for real faults:
+  silenced only where the estimate itself was inside the table and the climb took it to the top. (6) `impliedMaxKg` read
+  a missing RPE as 6, inflating a max worked back from a weight; now RPE 8 (`MAX_READ_DEFAULT_RPE`). The constraint
+  audit's block-transition rule now reads a max with its own written-out formula, never the engine's. (7) Edit roads:
+  `recomputeLoad` passes generation's rule (estimateCeiling off when stepping from the lift's own week, unless
+  `printedCeilingHolds` or a carry), so a whole-block swap climbs with the same capped step and backstop; a BAN now walks
+  the weeks in order and its replacement steps from its own last loading week (a new block carried through its max, a
+  deload 70% of the week before) instead of a flat estimate or testing-week price in every week. NOT DONE, named: the
+  temporary ease-off / kit substitution road (`substituteSlots`) still prices each week alone (parallel, short-lived);
+  roads that put back a lift with its own history (ease-off end, keep-his-lifts, ceiling reconcile) still price it flat.
+  (8) Smart-blocks repeat: measured, the copied block and the next block keep their stored weights, no carry jump (bench
+  70/72.5/72.5 repeated, block after it unchanged). Found by the tracer, NOT FIXED: a REBUILD after a repeat maps fresh
+  weeks by position, so the repeated weeks get the next block's content and prices (pre-existing, rebuild road).
+  MEASURED (`measure:printed-progression --grid=37`, 256 plans, before = 4077d0e): loading-week pairs up 5,034 -> 4,553,
+  held 14,502 -> 14,983 (big-load holds 998 -> 1,418: the backstop); block on block rose 3,756 -> 3,573, fell 241 -> 345;
+  main lifts with a block identical to an earlier one 3 -> 22 (both blocks at the backstop, by design until he logs).
+  His bench (advanced): weeks 13-15 105 / 107.5 / 112.5 -> 105 / 107.5 / 107.5x7-9; intermediate: tops at 72.5 from
+  week 6 (estimate ~66 + 10%). `measure:load-progression` (the card): unchanged within 0.02 everywhere (week 15 gaps
+  up 0.01-0.03; one accessory more caught up in the slowest scenario). The replacement-prescription four-rep deload rows
+  re-measured: 113 of 3,426, ALL at the implement's floor (none "other"), now a check. CHECKS: `test:weekly-progression`
+  24 -> 58 (backstop, step caps, basis words, the re-price road on a climbed dumbbell plan, a stated kettlebell limit,
+  the ban road, the predicate for flagged joint / Other / level and injuries not known / pregnant / health condition /
+  beginner / novice, the health-condition plan, impliedMaxKg, the audit's own formula); `test:kit-list` +2 (a kept row
+  climbed over the kit's ceiling comes down, and the card says so); `test:replacement-prescription` re-anchored (a ban's
+  replacement judged by the climb property, not a flat price) +1 (four-rep rows by kind). MUTATIONS: round 1, 20 tried:
+  14 caught, 6 missed, each a finding: 4 led to deleting inert code (the redundant re-price min, the whole testing-week
+  route, its guards), the dumbbell-pair branch removed (unreachable), the kit clamp's "miss" was the harness reading
+  stdout only (re-run with stderr: caught). Round 2, 16 tried: 14 caught; missed: the ban's same-week snapshot
+  (equivalent on real plans: no generated plan holds a lift twice a week, checked on three splits; kept, correct by
+  construction) and the card's pre-existing easyFloor (not this change). Deploys: frontend only, plus `chat-gemini` for
+  the why-sheet lines (`_shared/app-decisions.ts`). Not done here: step 2 and job 2 (another builder).
 - [ ] **WEIGHTS THAT GO UP WEEK BY WEEK, JOB 1 (steps 1, 4, 5, 7), 17-18 DEC 2026, builder, branch
   `claude/weekly-progression`.** `docs/plans/weekly-progression.md`. CSCS mine throughout, under the rulebook's Decision 1
   (his 11 Dec "yes, go ahead with all six changes": the estimate is a hypothesis, not a ceiling). BUILT: (1) the printed

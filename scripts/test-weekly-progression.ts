@@ -16,8 +16,10 @@
 import { generateMesocycle, setRandomSource, resetRandomSource, carriedBlockMaxKg } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
-import { prescribeLoad, impliedMaxKg, weightForMaxKg, testingWeekFactor, smallestStepKg, smallLoadStepShare, isExternallyLoaded, getLoadIncrementKg, categorize } from '../src/lib/load-prescription'
-import { planCalibrationAnchors } from '../src/lib/calibration-anchor'
+import { prescribeLoad, impliedMaxKg, weightForMaxKg, testingWeekFactor, smallestStepKg, smallLoadStepShare, printedWeeklyStepKg, isExternallyLoaded, getLoadIncrementKg, categorize } from '../src/lib/load-prescription'
+import { planCalibrationAnchors, calibrationAnchorsFor } from '../src/lib/calibration-anchor'
+import { lifterContextOf } from '../src/lib/lifter-context'
+import { roundToPlate, loadingMode, getEquipmentFloorKg } from '../src/lib/load-prescription'
 import { MAIN_LIFT_VARIATIONS } from '../src/lib/main-lift-variation'
 import { PROBE_RPE } from '../src/lib/lift-effort'
 import { ashleyBase } from './measure-ashley-profiles'
@@ -72,6 +74,21 @@ const notUp: string[] = [], repCreep: string[] = [], identical: string[] = [], n
 let squatCarry: { b1: number; b3: number; gain: number; lift: string } | null = null
 // The level's block gain, as the engine's BLOCK_GAIN_BY_LEVEL states it (written here as literals so a change to it shows).
 const BLOCK_GAIN: Record<string, number> = { beginner: 0.05, novice: 0.035, intermediate: 0.02, advanced: 0.01 }
+// THE PRINTED BACKSTOP (the lead's review, 18 Dec 2026), as literals: with no logged set, never more than this share
+// above the app's own estimate for the same reps and effort.
+const BACKSTOP: Record<string, number> = { beginner: 0.20, novice: 0.15, intermediate: 0.10, advanced: 0.10 }
+/** The weight the backstop allows for this row (a fresh estimate at its reps and effort, times the literal share). */
+function backstopKg(entry: NonNullable<ReturnType<typeof getExerciseEntry>>, p: UserProfile, ex: Exercise, block: number): number | null {
+  const est = prescribeLoad(entry, p, { targetRpeLabel: ex.intensity, repRangeLabel: ex.reps, sets: ex.sets, isFirstBlock: block === 1 }).starting_weight_kg
+  return est == null ? null : est * (1 + (BACKSTOP[p.training_experience as string] ?? 0))
+}
+/** At (or within one smallest step of) the backstop: held there by design until a set is logged. */
+const atBackstop = (entry: NonNullable<ReturnType<typeof getExerciseEntry>>, p: UserProfile, ex: Exercise, block: number) => {
+  const b = backstopKg(entry, p, ex, block)
+  return b != null && ex.suggested_load_kg! >= b - smallestStepKg(entry) - 1e-9
+}
+let backstopHeldPairs = 0
+const overBackstop: string[] = [], bigStep: string[] = []
 for (const { label, p } of free) {
   const plan = gen(`weekly-progression|${label}`, p)
   for (const [name, rows] of rowsByLift(plan)) {
@@ -88,7 +105,17 @@ for (const { label, p } of free) {
         pairs++
         if (main && smallestStepKg(entry) / kgA > 0.08) lightMainPairs++
         if (!main) compoundPairs++
-        if (!(kgB > kgA) && !EXPLAINED_HOLDS.has(b.ex.load_hold ?? '')) notUp.push(`${label} ${name} w${a.week} ${kgA}x${a.ex.reps} -> w${b.week} ${kgB}x${b.ex.reps} hold=${b.ex.load_hold ?? '-'}`)
+        // A week at the backstop holds by design (no unlogged runaway); counted so the exemption cannot go vacuous.
+        const heldAtBackstop = !(kgB > kgA) && atBackstop(entry, p, b.ex, b.block)
+        if (heldAtBackstop) backstopHeldPairs++
+        // THE WEEKLY STEP, AS LITERALS (item 4): a main lift's printed step is at most 2.5 kg upper body, 5 kg lower body,
+        // a dumbbell pair and an accessory the implement's smallest real step (rounding can add one smallest step).
+        if (kgB > kgA && b.ex.load_hold !== 'coherence') {
+          const lower = ['hip_hinge', 'knee_dominant', 'single_leg'].includes(entry.movement_pattern)
+          const capStep = main && loadingMode(entry) !== 'dumbbell' ? Math.max(smallestStepKg(entry), lower ? 5 : 2.5) : smallestStepKg(entry)
+          if (kgB - kgA > capStep + 1e-9) bigStep.push(`${label} ${name} w${a.week} ${kgA} -> ${kgB} (cap ${capStep})`)
+        }
+        if (!(kgB > kgA) && !heldAtBackstop && !EXPLAINED_HOLDS.has(b.ex.load_hold ?? '')) notUp.push(`${label} ${name} w${a.week} ${kgA}x${a.ex.reps} -> w${b.week} ${kgB}x${b.ex.reps} hold=${b.ex.load_hold ?? '-'}`)
         const lowOf = (r: string) => Number((r.match(/\d+/) ?? ['0'])[0])
         // (A weight the coherence pass set is its decision, not the progression's: related lifts kept in proportion.)
         if (kgB > kgA && lowOf(b.ex.reps) > lowOf(a.ex.reps) && b.ex.load_hold !== 'coherence') repCreep.push(`${label} ${name} w${a.week} ${a.ex.reps} -> ${b.ex.reps}`)
@@ -101,6 +128,12 @@ for (const { label, p } of free) {
         if (kgB !== kgA && !repsFirstThenStep && !EXPLAINED_HOLDS.has(b.ex.load_hold ?? '')) smallMoved.push(`${label} ${name} w${a.week} ${kgA} -> ${kgB}`)
       }
     }
+    // NO UNLOGGED RUNAWAY: every loading week of a compound stands at most the backstop's share above its estimate.
+    if (compound) for (const r of rows) {
+      if (r.ex.load_hold === 'coherence' || r.ex.rep_bump) continue
+      const b = backstopKg(entry, p, r.ex, r.block)
+      if (b != null && r.ex.suggested_load_kg! > roundToPlate(b, loadingMode(entry)) + smallestStepKg(entry) + 1e-9) overBackstop.push(`${label} ${name} w${r.week} ${r.ex.suggested_load_kg}x${r.ex.reps} > backstop ${b.toFixed(1)}`)
+    }
     // Block on block, by the max the week stands for at its own reps and effort.
     const firstOf = new Map<number, Row>()
     for (const r of rows) if (!firstOf.has(r.block)) firstOf.set(r.block, r)
@@ -109,7 +142,9 @@ for (const { label, p } of free) {
       // The effort is part of the week: a power block asking the same weights at a LOWER effort than the strength block
       // before it (RPE 6-7 against 7-8) is the same max moved faster, not a repeat.
       const sig = (b: number) => rows.filter(r => r.block === b).map(r => `${r.ex.suggested_load_kg}x${r.ex.reps}@${r.ex.intensity}`).join('|')
-      for (let i = 0; i < blocks.length; i++) for (let j = i + 1; j < blocks.length; j++) if (sig(blocks[i]) === sig(blocks[j])) identical.push(`${label} ${name} b${blocks[i]}=b${blocks[j]}`)
+      // Two blocks both held at the backstop may repeat: the forecast stops there until he logs the lift.
+      const blockAtBackstop = (bl: number) => rows.filter(r => r.block === bl).every(r => atBackstop(entry, p, r.ex, r.block))
+      for (let i = 0; i < blocks.length; i++) for (let j = i + 1; j < blocks.length; j++) if (sig(blocks[i]) === sig(blocks[j]) && !(blockAtBackstop(blocks[i]) && blockAtBackstop(blocks[j]))) identical.push(`${label} ${name} b${blocks[i]}=b${blocks[j]}`)
       for (let i = 1; i < blocks.length; i++) {
         if (blocks[i] !== blocks[i - 1] + 1) continue
         const a = firstOf.get(blocks[i - 1])!.ex, b = firstOf.get(blocks[i])!.ex
@@ -123,9 +158,9 @@ for (const { label, p } of free) {
         const slack = impliedMaxKg(smallestStepKg(entry), b.reps, b.intensity) ?? 0
         const g = BLOCK_GAIN[p.training_experience as string] ?? 0
         // ...and never under the block before's average loading week (the testing week's light probe is not part of it).
-        if (!EXPLAINED_HOLDS.has(b.load_hold ?? '') && mb < avg - slack) underCarry.push(`${label} ${name} b${blocks[i]} ${b.suggested_load_kg}x${b.reps} (${mb.toFixed(1)}) under b${blocks[i - 1]} avg ${avg.toFixed(1)}`)
+        if (!EXPLAINED_HOLDS.has(b.load_hold ?? '') && !atBackstop(entry, p, b, blocks[i]) && mb < avg - slack) underCarry.push(`${label} ${name} b${blocks[i]} ${b.suggested_load_kg}x${b.reps} (${mb.toFixed(1)}) under b${blocks[i - 1]} avg ${avg.toFixed(1)}`)
         if (!EXPLAINED_HOLDS.has(b.load_hold ?? '') && mb > avg * (1 + g) + slack) runaway.push(`${label} ${name} b${blocks[i]} ${b.suggested_load_kg}x${b.reps} (${mb.toFixed(1)}) over b${blocks[i - 1]} avg ${avg.toFixed(1)} +${g * 100}%`)
-        if (!(mb > ma)) notAbove.push(`${label} ${name} b${blocks[i - 1]} ${a.suggested_load_kg}x${a.reps} (${ma.toFixed(1)}) -> b${blocks[i]} ${b.suggested_load_kg}x${b.reps} (${mb.toFixed(1)})`)
+        if (!(mb > ma) && !atBackstop(entry, p, b, blocks[i])) notAbove.push(`${label} ${name} b${blocks[i - 1]} ${a.suggested_load_kg}x${a.reps} (${ma.toFixed(1)}) -> b${blocks[i]} ${b.suggested_load_kg}x${b.reps} (${mb.toFixed(1)})`)
       }
     }
     // A small load carries its block: the next block's first week stands for at least the block's average max.
@@ -157,6 +192,9 @@ for (const { label, p } of free) {
 check(`the case binds: big-load compound week pairs (${pairs}, ${compoundPairs} of them secondary compounds) and main-lift block pairs (${blockPairs})`, pairs >= 40 && compoundPairs >= 10 && blockPairs >= 10, { pairs, compoundPairs, blockPairs })
 check(`the case binds: light main lifts, one step 8-12% of the weight (${lightMainPairs} week pairs), climb by load too (a beginner's linear progression)`, lightMainPairs >= 2, lightMainPairs)
 check('a loaded compound goes UP every loading week inside a block, whatever the goal (or names what holds it)', notUp.length === 0, notUp.slice(0, 5))
+check(`...the backstop holds some weeks (${backstopHeldPairs} week pairs) and lets most climb (the exemption is not the rule)`, backstopHeldPairs >= 1 && backstopHeldPairs * 3 < pairs, { backstopHeldPairs, pairs })
+check('no unlogged printed week of a compound stands more than the backstop above its estimate (10% trained, 15% novice, 20% beginner)', overBackstop.length === 0, overBackstop.slice(0, 5))
+check('a main lift\'s printed weekly step is at most 2.5 kg (upper body) or 5 kg (lower body); a pair or an accessory, its smallest step', bigStep.length === 0, bigStep.slice(0, 5))
 check('...with its reps held as the weight goes up (no rep creep)', repCreep.length === 0, repCreep.slice(0, 5))
 check('no main lift repeats an earlier block, kg, reps and effort', identical.length === 0, identical.slice(0, 5))
 check('each block\'s first week stands for a higher max than the block before\'s', notAbove.length === 0, notAbove.slice(0, 5))
@@ -204,19 +242,45 @@ console.log('\n3. A lifter the app may not progress freely keeps the estimate as
   check('no week prints a lift above its estimate for her', over.length === 0, over.slice(0, 5))
 }
 
-console.log('\n4. prescribeLoad: the estimate is a ceiling only where it is asked to be')
+console.log('\n4. prescribeLoad: the estimate is a ceiling only where it is asked to be; past it, one capped step and a backstop')
 {
   const p = ashleyBase()
   const bench = getExerciseEntry('Barbell Bench Press')!
   const est = prescribeLoad(bench, p, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '6-8', sets: 4 }).starting_weight_kg!
-  const prev = est + 10
-  const capped = prescribeLoad(bench, p, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '6-8', sets: 4, unverifiedPreviousLoadingWeekKg: prev }).starting_weight_kg
-  const stepped = prescribeLoad(bench, p, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '6-8', sets: 4, unverifiedPreviousLoadingWeekKg: prev, estimateCeiling: false }).starting_weight_kg
+  const at = (entry: typeof bench, prev: number, o: Record<string, unknown> = {}) => prescribeLoad(entry, p, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '6-8', sets: 4, unverifiedPreviousLoadingWeekKg: prev, ...o })
+  const capped = at(bench, est + 10).starting_weight_kg
   check('default: a week past the estimate is held at the estimate', capped === est, { est, capped })
-  check('estimateCeiling false: one real step past last week (the main lift\'s percentage step)', stepped === prev + getLoadIncrementKg(bench, categorize(bench), prev), { prev, stepped })
+  const stepped = at(bench, est, { estimateCeiling: false }).starting_weight_kg
+  check('estimateCeiling false: one step past last week (printedWeeklyStepKg)', stepped === est + printedWeeklyStepKg(bench, categorize(bench), est), { est, stepped })
+  // THE CAP, as literals: a 140 kg bench's 3.5% rounds to 5 kg and is printed as 2.5; a 220 kg deadlift's to 7.5, printed 5.
+  const dl = getExerciseEntry('Deadlifts')!
+  check('the weekly step: 2.5 kg for a 140 kg bench (its 3.5% would be 5)', printedWeeklyStepKg(bench, categorize(bench), 140) === 2.5 && getLoadIncrementKg(bench, categorize(bench), 140) === 5, getLoadIncrementKg(bench, categorize(bench), 140))
+  check('...5 kg for a 220 kg deadlift (its 3.5% would be 7.5)', printedWeeklyStepKg(dl, categorize(dl), 220) === 5 && getLoadIncrementKg(dl, categorize(dl), 220) === 7.5, getLoadIncrementKg(dl, categorize(dl), 220))
+  // A dumbbell pair moves its smallest real step: its percentage step already snaps there (checked at a rack's 50 kg).
+  // (Asked of the Dumbbell Bench Press as a tier-1 lift: no main lift in the catalogue is a pair today.)
+  const dbp = { ...getExerciseEntry('Dumbbell Bench Press')!, mechanics_tier: 'tier1_compound' as const }
+  check('...a dumbbell pair as a main lift, its smallest real step per hand at 50 and 80 kg a hand', [50, 80].every(kg => printedWeeklyStepKg(dbp, categorize(dbp), kg) === smallestStepKg(dbp)), [50, 80].map(kg => [printedWeeklyStepKg(dbp, categorize(dbp), kg), smallestStepKg(dbp)]))
   const raise = getExerciseEntry('Lateral Raises')!
-  const r = prescribeLoad(raise, p, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '12-15', sets: 3, unverifiedPreviousLoadingWeekKg: 40, estimateCeiling: false }).starting_weight_kg
-  check('...and an accessory steps by its smallest real step, never a second plate', r === 40 + smallestStepKg(raise), { r, step: smallestStepKg(raise) })
+  const rEst = prescribeLoad(raise, p, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '12-15', sets: 3 }).starting_weight_kg!
+  const r = prescribeLoad(raise, p, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '12-15', sets: 3, unverifiedPreviousLoadingWeekKg: rEst, estimateCeiling: false }).starting_weight_kg
+  check('...and an accessory steps by its smallest real step, never a second plate', r === rEst + smallestStepKg(raise), { r, rEst, step: smallestStepKg(raise) })
+  // THE BACKSTOP: advanced, 10%. Far above it, the week is held at the backstop (rounded), and says why.
+  const far = at(bench, est * 1.10 - 1, { estimateCeiling: false })
+  check('the backstop: a climb never prints more than 10% over an advanced lifter\'s estimate (literal), and is held as "ceiling"',
+    far.starting_weight_kg! <= est * 1.10 + smallestStepKg(bench) && far.starting_weight_kg! >= est * 1.10 - smallestStepKg(bench) && far.hold === 'ceiling', { est, kg: far.starting_weight_kg, hold: far.hold })
+  check('...and its words do not claim a step or the standards cap', !/goes up|capped by the standards/i.test(far.basis ?? ''), far.basis)
+  // A week carried in just over the backstop by rounding holds there; it never drops back below the week before.
+  const just = at(bench, est * 1.10 + 2, { estimateCeiling: false }).starting_weight_kg!
+  check('...and the backstop never pulls a week below the one before it (holds, never drops)', just >= roundToPlate(est * 1.10 + 2, loadingMode(bench)), { just, prev: est * 1.10 + 2 })
+  const climb = at(bench, est, { estimateCeiling: false })
+  check('a climbing week no longer says it is "capped by the standards estimate"', !/capped by the standards/i.test(climb.basis ?? '') && /one step/i.test(climb.basis ?? ''), climb.basis)
+  // A beginner climbs further before the backstop (20%), a novice 15% (literals, so the table cannot move both sides).
+  for (const [lvl, share] of [['beginner', 0.20], ['novice', 0.15]] as const) {
+    const pb = ashleyBase({ training_experience: lvl } as Partial<UserProfile>)
+    const e = prescribeLoad(bench, pb, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '6-8', sets: 4 }).starting_weight_kg!
+    const k = prescribeLoad(bench, pb, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '6-8', sets: 4, unverifiedPreviousLoadingWeekKg: e * (1 + share) - 1, estimateCeiling: false }).starting_weight_kg!
+    check(`...a ${lvl}'s backstop is ${share * 100}% over the estimate`, Math.abs(k - e * (1 + share)) <= smallestStepKg(bench), { e, k })
+  }
 }
 
 console.log('\n5. The testing week: all Easy on a lift priced light sets week 2 at the full estimate')
@@ -249,11 +313,186 @@ function easyRun(p: UserProfile, key: string) {
   const inter = easyRun(ashleyBase({ training_experience: 'intermediate', concurrent_activities: [] } as Partial<UserProfile>), 'weekly-progression|easy-intermediate')
   check('the case binds: an intermediate\'s testing week holds a lift priced light (under the full estimate by more than two steps)',
     !!inter && inter.full != null && inter.planned + 2 * inter.step < inter.full, inter)
-  check('all Easy: week 2 lands at the full estimate (within one step), not one step over the testing price',
-    !!inter && inter.after != null && inter.full != null && inter.after >= inter.full - inter.step && inter.after > inter.planned + inter.step, inter)
+  // (the lead's review, 18 Dec 2026): week 2 moves up from what he lifted, at most one session's move (the card's 5% /
+  // 10% rule, literals), never past the full estimate.
+  check('all Easy, in the plan: week 2 moves up from the printed weight, at most one session\'s move, never past the full estimate',
+    !!inter && inter.after != null && inter.full != null && inter.after > (inter.printed2 ?? inter.planned) - 1e-9 && inter.after > inter.planned
+      && inter.after <= inter.planned * 1.10 + inter.step && inter.after <= inter.full + inter.step, inter)
   const beg = easyRun(ashleyBase({ training_experience: 'beginner', concurrent_activities: [] } as Partial<UserProfile>), 'weekly-progression|easy-beginner')
   check('a beginner (barred from catching up) keeps the old answer: never the full estimate',
     !!beg && beg.full != null && (beg.after ?? beg.printed2 ?? 0) < beg.full - beg.step, beg)
+}
+
+console.log('\n5b. The testing week, all Easy, from what he LIFTED (fixtures; expected values from literals)')
+{
+  // percentOf1RM written out here (reps + reps left at the RPE, Epley), so the engine's own function is not the judge.
+  const pct = (reps: number, rpe: number) => 100 / (1 + (Math.max(1, reps + (10 - rpe)) - 1) / 30)
+  const inter = ashleyBase({ training_experience: 'intermediate', concurrent_activities: [] } as Partial<UserProfile>)
+  const lifter = lifterContextOf(inter)
+  const FACTOR = 0.85 // intermediate, under 60 (literal)
+  const run = (name: string, printed: number, lifted: number, reps: string, rpe: string, nextReps: string, nextRpe: string) => {
+    const ex = { name, sets: 3, reps, intensity: rpe, suggested_load_kg: printed, load_source: 'estimate' } as Exercise
+    const next = { ...ex, reps: nextReps, intensity: nextRpe } as Exercise
+    const top = Math.max(...reps.split('-').map(Number))
+    const sets: ExerciseSetLog[] = [1, 2, 3].map(n => ({ user_id: 'u', date: '2026-12-14', exercise_name: name, exercise_id: getExerciseId(name), set_number: n, weight_kg: lifted, reps_completed: top, rpe: PROBE_RPE.easy, is_bodyweight: false }) as ExerciseSetLog)
+    const week = { week_number: 1, isCalibrationWeek: true, days: [] } as unknown as MesocycleWeek
+    const day = { day: 'Monday', exercises: [ex] } as unknown as Parameters<typeof calibrationAnchorsFor>[1]
+    return calibrationAnchorsFor(week, day, sets, () => next, lifter)[0]?.liftedKg ?? null
+  }
+  // A. Bench, lifted the printed 70 kg x 10 (8-10 @ RPE 7), week 2 is 6-8 @ RPE 7-8. Upper body: one session moves 5%
+  //    (70 * 0.05 = 3.5 kg, so one 2.5 kg step): 72.5, though the discount taken off would say about 79.
+  const a = run('Barbell Bench Press', 70, 70, '8-10', 'RPE 7', '6-8', 'RPE 7-8')
+  const aFull = 70 / FACTOR * pct(7, 7.5) / pct(9, 7)
+  check('lifted the printed weight: up, but never more than one session\'s move (bench 70 -> 72.5, not the ~79 the discount says)', a === 72.5 && aFull > 76, { a, aFull })
+  // B. Squat, lifted the printed 100: lower body 10% (4 steps of 2.5): at most 110, under the discount-off ~113.
+  const b = run('Barbell Squats', 100, 100, '8-10', 'RPE 7', '6-8', 'RPE 7-8')
+  const bFull = 100 / FACTOR * pct(7, 7.5) / pct(9, 7)
+  check('a lower-body lift: at most 10% in one session (squat 100 -> at most 110, under the ~113 the discount says)', b != null && b > 100 && b <= 110 && bFull > 110, { b, bFull })
+  // C. Lifted UNDER the printed weight by more than a step (printed 80, lifted 72.5): a lighter choice is its own
+  //    evidence; no discount comes off it, so week 2 never reaches the printed 80 (the lowering is calibrationLowersFor's).
+  const c = run('Barbell Bench Press', 80, 72.5, '8-10', 'RPE 7', '6-8', 'RPE 7-8')
+  check('lifted under the printed weight: no discount taken off his lighter weight (no anchor at or above 80; 72.5 / 0.85 would be 85)', c == null || c <= 75, c)
+  // D. The printed weight held up at the implement's floor (an empty 20 kg bar, the estimate under it): the discount
+  //    cannot be read off it. Week 2 moves at most one session's move from what he lifted.
+  const floor = getEquipmentFloorKg(getExerciseEntry('Barbell Bench Press')!)
+  const d = run('Barbell Bench Press', floor, floor, '8-10', 'RPE 7', '6-8', 'RPE 7-8')
+  check(`printed at the implement's floor (${floor} kg): at most one step over it (${floor + 2.5})`, d == null || d <= floor + 2.5, { d, floor })
+}
+
+console.log('\n6. The roads that re-price a climbed plan: a lower kit limit, and a ban, use the same rules')
+{
+  const { repriceForCorrectedProfile } = await import('../src/lib/reprice-plan')
+  // An intermediate on dumbbells whose printed weeks climbed past the estimate.
+  const p = ashleyBase({ training_experience: 'intermediate', equipment_access: 'home_dumbbells', max_dumbbell_kg: 40, concurrent_activities: [] } as Partial<UserProfile>)
+  const plan = gen('weekly-progression|reprice', p)
+  // Find a dumbbell row printed ABOVE its own estimate (the case the ratio could not see), by property.
+  let target: { week: number; ex: Exercise; est: number } | null = null
+  for (const w of plan) {
+    if (w.is_deload || w.isCalibrationWeek || target) continue
+    for (const d of w.days) for (const ex of d.exercises) {
+      const entry = getExerciseEntry(ex.name)
+      if (target || !entry || ex.suggested_load_kg == null || loadingMode(entry) !== 'dumbbell' || ex.tier === 'tier_0_primer' || ex.weight_set_by_user) continue
+      const est = prescribeLoad(entry, p, { targetRpeLabel: ex.intensity, repRangeLabel: ex.reps, sets: ex.sets, isFirstBlock: (w.block_number ?? 1) === 1 }).starting_weight_kg
+      if (est != null && ex.suggested_load_kg >= est + 2 * smallestStepKg(entry)) target = { week: w.week_number, ex, est }
+    }
+  }
+  check('the case binds: a dumbbell week printed at least two steps over its own estimate', target != null, target && { name: target.ex.name, kg: target.ex.suggested_load_kg, est: target.est })
+  if (target) {
+    // The new limit sits between the estimate and the printed weight: the estimate does not move, the stored row must.
+    const limit = Math.floor((target.est + target.ex.suggested_load_kg!) / 2)
+    const lowered = { ...p, max_dumbbell_kg: limit } as UserProfile
+    const r = repriceForCorrectedProfile(plan, p, lowered, plan.map(w => w.week_number))
+    const over: string[] = []
+    for (const w of r.mesocycle) for (const d of w.days) for (const ex of d.exercises) {
+      const entry = getExerciseEntry(ex.name)
+      if (entry && loadingMode(entry) === 'dumbbell' && (ex.suggested_load_kg ?? 0) > limit) over.push(`w${w.week_number} ${ex.name} ${ex.suggested_load_kg}`)
+    }
+    check(`a lower dumbbell limit (${limit} kg, between the estimate and the printed week) brings every stored week down to it`, over.length === 0 && r.changes.length > 0, { over: over.slice(0, 5), changes: r.changes.length })
+    const same = repriceForCorrectedProfile(plan, p, p, plan.map(w => w.week_number))
+    check('...and an unchanged limit moves nothing (idempotent)', same.changes.length === 0, same.changes.slice(0, 3))
+  } else { check('a lower dumbbell limit brings every stored week down to it', false); check('...and an unchanged limit moves nothing (idempotent)', false) }
+
+  // THE BAN ROAD: a main lift banned for a whole plan; its replacement climbs past its estimate week on week inside a
+  // block, by at most generation's capped step, never past the backstop (no testing-week price printed flat).
+  const { banExerciseFromMesocycle } = await import('../src/lib/mesocycle-edit')
+  const pb = ashleyBase({ training_experience: 'intermediate', concurrent_activities: [] } as Partial<UserProfile>)
+  const pl = gen('weekly-progression|ban', pb)
+  const bannedName = 'Barbell Bench Press'
+  console.log = () => {}; console.warn = () => {}
+  let after: MesocycleWeek[] = pl
+  try { after = await banExerciseFromMesocycle({ mesocycle: pl, profile: { ...pb, id: undefined } as unknown as UserProfile, bannedName, exclusions: [bannedName] } as Parameters<typeof banExerciseFromMesocycle>[0]) } finally { console.log = realLog; console.warn = realWarn }
+  const swappedIn = new Map<string, Row[]>()
+  for (const w of after) {
+    if (w.is_deload || w.isCalibrationWeek) continue
+    for (const d of w.days) {
+      const before = pl.find(x => x.week_number === w.week_number)?.days.find(x => x.day === d.day)
+      d.exercises.forEach((ex, i) => {
+        if (before?.exercises[i]?.name !== bannedName || ex.suggested_load_kg == null) return
+        if (!swappedIn.has(ex.name)) swappedIn.set(ex.name, [])
+        swappedIn.get(ex.name)!.push({ week: w.week_number, block: w.block_number ?? 1, ex })
+      })
+    }
+  }
+  let ups = 0, pairsB = 0
+  const badStep: string[] = [], overB: string[] = [], flatB: string[] = []
+  for (const [name, rows] of swappedIn) {
+    const entry = getExerciseEntry(name)!
+    const byWeek = new Map<number, Row>()
+    for (const r of rows) if (!byWeek.has(r.week) || r.ex.suggested_load_kg! < byWeek.get(r.week)!.ex.suggested_load_kg!) byWeek.set(r.week, r)
+    const ws = [...byWeek.keys()].sort((x, y) => x - y)
+    for (let i = 1; i < ws.length; i++) {
+      const a = byWeek.get(ws[i - 1])!, b = byWeek.get(ws[i])!
+      if (a.block !== b.block || b.week !== a.week + 1 || b.ex.load_hold === 'coherence') continue
+      pairsB++
+      const d = b.ex.suggested_load_kg! - a.ex.suggested_load_kg!
+      if (d > 0) ups++
+      // A hold is the small-load rule (reps first) or the backstop, never a flat testing-week price.
+      else if (!(smallestStepKg(entry) / a.ex.suggested_load_kg! > smallLoadStepShare(entry)) && !atBackstop(entry, pb, b.ex, b.block)) flatB.push(`${name} w${a.week} ${a.ex.suggested_load_kg} -> w${b.week} ${b.ex.suggested_load_kg}`)
+      const lower = ['hip_hinge', 'knee_dominant', 'single_leg'].includes(entry.movement_pattern)
+      const cap = entry.mechanics_tier === 'tier1_compound' && loadingMode(entry) !== 'dumbbell' ? Math.max(smallestStepKg(entry), lower ? 5 : 2.5) : smallestStepKg(entry)
+      if (d > cap + 1e-9) badStep.push(`${name} w${a.week} ${a.ex.suggested_load_kg} -> w${b.week} ${b.ex.suggested_load_kg}`)
+    }
+    for (const r of rows) {
+      const bk = backstopKg(entry, pb, r.ex, r.block)
+      if (bk != null && r.ex.suggested_load_kg! > roundToPlate(bk, loadingMode(entry)) + smallestStepKg(entry)) overB.push(`${name} w${r.week} ${r.ex.suggested_load_kg} > ${bk.toFixed(1)}`)
+    }
+  }
+  check(`the ban's replacement climbs week on week inside a block (${ups} of ${pairsB} week pairs up), as generation's lifts do`, pairsB >= 4 && ups >= 2, { ups, pairsB, lifts: [...swappedIn.keys()] })
+  check('...and where it holds, it is a small load climbing reps or the backstop, never a flat price', flatB.length === 0, flatB.slice(0, 5))
+  check('...by at most generation\'s capped step', badStep.length === 0, badStep.slice(0, 5))
+  check('...and never past the backstop', overB.length === 0, overB.slice(0, 5))
+}
+
+console.log('\n6b. Reading a weight back to a max: a missing effort is RPE 8, not 6 (no inflated max)')
+{
+  const none = impliedMaxKg(100, '8', undefined), eight = impliedMaxKg(100, '8', 'RPE 8'), six = impliedMaxKg(100, '8', 'RPE 6')
+  // Literal: 8 reps at RPE 8 is 10 to failure, 100 x (1 + 9/30) = 130; at RPE 6, 12 to failure, 136.7.
+  check('impliedMaxKg(100, 8 reps, no effort) is 130 (RPE 8), never 136.7 (RPE 6)', none != null && Math.abs(none - 130) < 0.01 && eight === none && six != null && six > none, { none, eight, six })
+  const audit = (await import('node:fs')).readFileSync('src/lib/dev-constraint-audit.ts', 'utf8').replace(/\/\/.*$/gm, '')
+  check('the constraint audit reads a max with its own written-out formula, never the engine\'s impliedMaxKg / weightForMaxKg', !/\bimpliedMaxKg\s*\(|\bweightForMaxKg\s*\(/.test(audit) && /auditMaxKg\s*\(/.test(audit))
+}
+
+console.log('\n7. Who may climb past the estimate in print (printedCeilingHolds, one predicate for generation and the edit roads)')
+{
+  const { printedCeilingHolds } = await import('../src/lib/lifter-context')
+  const base = ashleyBase({ training_experience: 'intermediate', injuries: [], concurrent_activities: [] } as Partial<UserProfile>)
+  const squat = getExerciseEntry('Barbell Squats')!, bench = getExerciseEntry('Barbell Bench Press')!
+  const holds = (o: Partial<UserProfile>, e = squat, hc = false) => printedCeilingHolds(lifterContextOf({ ...base, ...o } as UserProfile), e, hc)
+  const kneeCode = 'knee'
+  check('a trained lifter with nothing flagged climbs (the estimate is not a ceiling)', holds({}) === false, holds({}))
+  check('a beginner and a novice climb (linear progression; catch-up bars are the card\'s)', holds({ training_experience: 'beginner' } as Partial<UserProfile>) === false && holds({ training_experience: 'novice' } as Partial<UserProfile>) === false)
+  check('a level not known holds at the estimate', holds({ training_experience: null } as unknown as Partial<UserProfile>) === true)
+  check('an injuries list not read holds', holds({ injuries: null } as unknown as Partial<UserProfile>) === true)
+  check('"Other" (an injury the app cannot place) holds', holds({ injuries: ['Something odd in my side'] } as Partial<UserProfile>) === true)
+  check('a lift loading a flagged joint holds; one that does not, climbs', holds({ injuries: [kneeCode] } as Partial<UserProfile>) === true && holds({ injuries: [kneeCode] } as Partial<UserProfile>, bench) === false,
+    [holds({ injuries: [kneeCode] } as Partial<UserProfile>), holds({ injuries: [kneeCode] } as Partial<UserProfile>, bench), squat.loads_joints])
+  check('pregnant holds; a health condition holds', holds({ health_conditions: ['pregnancy'] } as Partial<UserProfile>) === true && holds({}, squat, true) === true)
+  // IN THE PLAN: a health condition's printed weeks never stand above the estimate (its sets are capped at RPE 8).
+  const hc = ashleyBase({ training_experience: 'intermediate', health_conditions: ['high_blood_pressure'], concurrent_activities: [] } as Partial<UserProfile>)
+  const plan = gen('weekly-progression|health', hc)
+  let rows = 0
+  const over: string[] = []
+  for (const w of plan) {
+    if (w.is_deload || w.isCalibrationWeek) continue
+    for (const d of w.days) for (const ex of d.exercises) {
+      const entry = getExerciseEntry(ex.name)
+      if (!entry || ex.suggested_load_kg == null || ex.rep_bump || ex.tier === 'tier_0_primer' || !isExternallyLoaded(entry) || entry.prescription_type === 'distance_load') continue
+      const est = prescribeLoad(entry, hc, { targetRpeLabel: ex.intensity, repRangeLabel: ex.reps, sets: ex.sets, isFirstBlock: (w.block_number ?? 1) === 1 }).starting_weight_kg
+      if (est == null) continue
+      rows++
+      if (ex.suggested_load_kg > est + smallestStepKg(entry)) over.push(`w${w.week_number} ${ex.name} ${ex.suggested_load_kg} > est ${est}`)
+    }
+  }
+  check(`a health condition: no printed week above its estimate (${rows} rows)`, rows >= 30 && over.length === 0, { rows, over: over.slice(0, 5) })
+
+  // A STATED KETTLEBELL LIMIT, on the re-price road: a single kettlebell row printed at 32 comes down to a new 24 limit.
+  const { repriceForCorrectedProfile } = await import('../src/lib/reprice-plan')
+  const kb = ashleyBase({ training_experience: 'intermediate', equipment_access: 'home_dumbbells', max_single_implement_kg: 32, concurrent_activities: [] } as Partial<UserProfile>)
+  const row = { name: 'Kettlebell Deadlift', sets: 3, reps: '8-10', intensity: 'RPE 7-8', suggested_load_kg: 32, suggested_load: '32 kg' } as Exercise
+  const one = [{ week_number: 5, block_number: 2, phase_label: 'Hypertrophy', days: [{ day: 'Monday', exercises: [row] }] }] as unknown as MesocycleWeek[]
+  const r = repriceForCorrectedProfile(one, kb, { ...kb, max_single_implement_kg: 24 } as UserProfile, [5])
+  const got = r.mesocycle[0].days[0].exercises[0].suggested_load_kg
+  check('a stated kettlebell limit lowered to 24 kg brings a 32 kg printed row down to it', got != null && got <= 24 && r.changes.length === 1, { got, changes: r.changes })
 }
 
 console.log(`\n${ran} checks ran`)
