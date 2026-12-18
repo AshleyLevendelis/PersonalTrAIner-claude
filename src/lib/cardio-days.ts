@@ -1,5 +1,5 @@
 import type { UserProfile, WorkoutDay, PlannedActivity } from '@/lib/types'
-import { hasHealthCondition } from '@/lib/health-conditions'
+import { healthCautionApplies } from '@/lib/health-conditions'
 import { effectiveRecoveryCapacity, activityCountsAsLoad, activityDays } from '@/lib/concurrent-activity'
 import { roundsMinutes } from '@/lib/planned-rounds'
 import { hardSportDays } from '@/lib/hard-days'
@@ -131,8 +131,9 @@ export function sportSessionsAWeek(profile: Pick<UserProfile, 'concurrent_activi
 
 type DoseProfile = Pick<UserProfile, 'training_experience' | 'health_conditions' | 'injuries'>
 
+// A health list not read is capped too (the lead's third review): not read is cautious, as a condition is.
 function capped(profile: DoseProfile): boolean {
-  return hasHealthCondition(profile)
+  return healthCautionApplies(profile)
 }
 
 /** Where he can do it: low impact always; a sore knee, hip or ankle keeps off the walk and the rower. */

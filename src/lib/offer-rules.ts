@@ -19,6 +19,10 @@
 //             4 Dec 2026: "my knee is aching on the step downs" went straight to an ease-off card.
 //   trained   a rest day. Not offered for TODAY once he has logged working sets today (AI testers, 4 Dec 2026: "I can't
 //             train today" got a rest-day card with 16 of 16 sets done, and with 9 of 17). Another date is untouched.
+//   nogym     a session built from his usual gym kit. Not offered when his words say he has no gym today: home, a hotel,
+//             travelling, no gym, can't get or make it to the gym, no equipment or no kit (his live report, 18 Dec 2026:
+//             "I can't make it to the gym today. Can you give me a 30min home workout" got a bodybuilding session with
+//             barbell squats). The coach's server sends that call to the no-kit workout instead (home-route.ts).
 //   none      no words rule, with the reason: what checks it instead.
 // A rule can be several. When one fails nothing is built: the coach answers what he said in its own words (his ruling
 // 17 Nov 2026, "Coach answers"), the app's sentence below being the fallback.
@@ -27,7 +31,7 @@
 // definite-mention.ts (also synced); the caller passes its answer in.
 // ---------------------------------------------------------------------------
 
-export type WordsRule = 'standing' | 'today' | 'definite' | 'kit' | 'elsewhere' | 'triaged' | 'trained'
+export type WordsRule = 'standing' | 'today' | 'definite' | 'kit' | 'elsewhere' | 'triaged' | 'trained' | 'nogym'
 export type OfferRule = { words: readonly WordsRule[] } | { none: string }
 
 const S: OfferRule = { words: ['standing'] }
@@ -68,7 +72,7 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   propose_kit_change: { family: 'plan', screen: 'screen', card: 'propose_kit_change', rule: S },
   ban_exercise: { family: 'exercise', screen: 'screen', card: 'propose_exercise_ban', rule: S },
   propose_session_shorten: { family: 'day', screen: 'screen', card: 'propose_session_shorten', rule: T },
-  propose_session_kind_today: { family: 'day', screen: 'screen', card: 'propose_session_kind_today', rule: T },
+  propose_session_kind_today: { family: 'day', screen: 'screen', card: 'propose_session_kind_today', rule: { words: ['today', 'nogym'] } },
   propose_session_rebuild: { family: 'day', screen: 'screen', card: 'propose_session_rebuild', rule: T },
   propose_rest_day: { family: 'day', screen: 'screen', card: 'propose_rest_day', rule: { words: ['today', 'trained'] } },
   propose_session_move: { family: 'day', screen: 'screen', card: 'propose_session_move', rule: T },
@@ -240,6 +244,57 @@ function kitSpecific(t: string): boolean {
   return /\b(gym|weights?|dumbbells?|kettlebells?|barbells?|bands?|bench|machines?|cables?|pull-?up bar|bodyweight|body weight|trx|suspension|skipping rope|jump rope|hotel room|nothing at all|no equipment|no weights|(?:home|garage) (?:gym|set-?up))\b/.test(t)
 }
 
+/**
+ * NO GYM TODAY, IN HIS WORDS (his live report, 18 Dec 2026). Whole words and phrases only: "at home", "a home workout",
+ * "hotel", "travelling", "no gym", "can't make it to the gym", "no equipment", "no kit". A gym where he is ("my home
+ * gym", "the hotel gym", "garage gym") is kit, not the lack of it, so it does not count unless he also says he has
+ * nothing ("no equipment"). One reader for the offer check, the coach's server route and the app.
+ */
+export function saysNoGym(message: string | null | undefined): boolean {
+  const t = String(message ?? '').toLowerCase().replace(/[‘’]/g, "'")
+  const nothing = /\b(?:no|without(?:\s+any)?)\s+(?:equipment|kit|weights)\b|\bno\s+gym\b|\bwithout\s+(?:a\s+|the\s+)?gym\b/.test(t)
+  if (nothing) return true
+  if (/\b(?:can'?t|cannot|can\s+not|couldn'?t|won'?t|unable\s+to|not\s+able\s+to|not\s+going\s+to)(?!\s+wait\b)\s+(?:\w+\s+){0,4}?(?:the\s+)?gym\b/.test(t)) return true
+  if (/\b(?:home|hotel|garage)\s+gym\b/.test(t)) return false
+  return /\b(?:at|from)\s+home\b|\bhome\s+(?:workout|session|training|circuit)s?\b|\bhotel\b|\btravel(?:l)?ing\b/.test(t)
+}
+
+/**
+ * THE MINUTES HE SAID HE HAS ("30min", "a 30-minute workout", "20 mins", "half an hour", "an hour"), or null. A time
+ * he names is a ceiling the card never goes over (his live report, 18 Dec 2026: asked for 30, shown "About 39 minutes").
+ */
+export function minutesSaid(message: string | null | undefined): number | null {
+  const t = String(message ?? '').toLowerCase()
+  const m = /\b(\d{1,3})\s*-?\s*(?:minutes?|mins?|min)\b/.exec(t)
+  if (m) { const n = Number(m[1]); return n >= 5 && n <= 240 ? n : null }
+  if (/\bhalf\s+(?:an\s+)?hour\b/.test(t)) return 30
+  if (/\b(?:quarter\s+of\s+an\s+hour)\b/.test(t)) return 15
+  const h = /\b(an|one|1|2|two)\s*(?:hours?|hrs?|h)\b/.exec(t)
+  if (h) return h[1] === '2' || h[1] === 'two' ? 120 : 60
+  return null
+}
+
+/** Tools that build a session from his usual gym kit: sent to the no-kit workout when his words say he has no gym. */
+export const GYM_SESSION_TOOLS: readonly string[] = ['propose_session_kind_today']
+
+/**
+ * THE NO-KIT WORKOUT HIS WORDS ASK FOR, in place of a gym-kit card (his live report, 18 Dec 2026), or null when the
+ * tool is not one of those or his words do not say he has no gym. One function for the coach's server (home-route.ts,
+ * on the model's call) and the app (before its own checkpoint, so a coach not yet redeployed lands the same card).
+ * Saved on today (the card asks "Instead of today's <session>" or "As well as it"; a day he named is read from his words
+ * by the app), with the minutes HE said and never the model's; with none said, the app uses his usual length.
+ */
+export function noGymWorkout(tool: string, message: string | null | undefined, today: string | null | undefined): { tool: 'propose_own_workout'; args: Record<string, unknown> } | null {
+  if (!GYM_SESSION_TOOLS.includes(tool) || !saysNoGym(message)) return null
+  const said = String(message ?? '').trim()
+  const minutes = minutesSaid(said)
+  const date = typeof today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(today) ? today : null
+  return {
+    tool: 'propose_own_workout',
+    args: { mode: date ? 'plan' : 'start', ...(date ? { date } : {}), design: 'no_kit', items: [], ...(minutes != null ? { minutes } : {}), origin_verbatim_quote: said.slice(0, 300) },
+  }
+}
+
 // SOMEBODY ELSE COOKS IT, IN HIS WORDS (the lead's reviews of e1874c2a and 6ccb9f0e, 30 Nov 2026). A third party cooking,
 // providing or catering a MEAL ("my wife cooks dinner", "mum does Sunday dinner", "the office caters lunch", "lunch is
 // provided at work"), read off his CURRENT message only (and, when it answers the coach, that question). Any first-person
@@ -320,6 +375,8 @@ export function exchangeUserTurns(turns: readonly { role: string; content: strin
   return turns.slice(from).filter((u, k) => u.role === 'user' && (u.recent || from + k > lastAsk && lastAsk !== -1)).map(u => u.content)
 }
 
+const NO_GYM_WHY = "they said they have no gym today (home, a hotel, travelling, no kit), and that card builds a session from their usual gym kit and length; offer a no-kit workout instead (propose_own_workout, design 'no_kit', with the minutes they named), and never list gym exercises"
+export const NO_GYM_SAY = "I've left today's session as it is. I can build you a no-kit workout for where you are instead. How long have you got?"
 const ELSEWHERE_WHY = 'nothing they said names somebody else cooking it, so it is a meal of their own, not a meal cooked for them; ask how much of each food they have in ONE question, then offer it as their own meal'
 // THE ONE-OFF ESTIMATE REFUSED (the lead's re-check): a dish with no place in this message may be the meal out he
 // mentioned before, or his own cooking. One question settles which, never a guess either way.
@@ -483,6 +540,9 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
       const t = painTriage(message, opts.priorCoach, opts.recentUser ?? [], opts.symptom === true)
       if (t === 'red_flag') return { rule: w, why: RED_FLAG_WHY, say: redFlagSay(opts) }
       if (t === 'untriaged') return { rule: w, why: TRIAGE_WHY, say: TRIAGE_ASK }
+    }
+    if (w === 'nogym' && saysNoGym(message)) {
+      return { rule: w, why: NO_GYM_WHY, say: NO_GYM_SAY }
     }
     if (w === 'definite' && opts.hedged) {
       return { rule: w, why: 'they only said they might, so nothing goes on their plan until they decide',

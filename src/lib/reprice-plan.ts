@@ -56,7 +56,8 @@
 // ---------------------------------------------------------------------------
 import { prescribeLoad } from './load-prescription'
 import { getExerciseEntry } from './exercise-db'
-import { plannedWeightCeiling } from './weight-ceiling'
+import { plannedWeightCeiling, deloadUnderCeilingKg } from './weight-ceiling'
+import { phaseOfLabel } from './periodization'
 import type { MesocycleWeek, UserProfile, Exercise } from './types'
 
 /** One weight that moved, in the terms the screen needs to say it. */
@@ -213,7 +214,8 @@ export function repriceForCorrectedProfile(
           isFirstBlock: (week.block_number ?? 1) === 1,
           sets: ex.sets,
           repRangeLabel: ex.reps,
-          phase: week.phase_label,
+          // The phase KEY, read from the week's label ("Strength" -> 'strength'): the per-set ramp reads the key.
+          phase: phaseOfLabel(week.phase_label) ?? undefined,
         }
         // THE SAME SLOT, PRICED TWICE. Only the ratio between them is the
         // fact's doing; everything else about the stored weight is the plan's
@@ -232,7 +234,11 @@ export function repriceForCorrectedProfile(
         if (!estimatesMoved && !overCeiling) return ex
 
         const ratio = estimatesMoved ? after.starting_weight_kg! / before.starting_weight_kg! : 1
-        const target = ex.suggested_load_kg * ratio
+        // A DELOAD ROW OVER THE NEW CEILING keeps its fraction of the clamped loading weight (deloadUnderCeilingKg; the
+        // lead's third review), never the ceiling itself, which made the recovery week as heavy as the week before it.
+        const target = overCeiling && week.is_deload
+          ? Math.min(ex.suggested_load_kg * ratio, deloadUnderCeilingKg(mesocycle, week.week_number, ex.name, ex.suggested_load_kg, most.kg))
+          : ex.suggested_load_kg * ratio
         // prescribeLoad's own clamp takes the forced weight down to the corrected ceiling (the same clamps
         // plannedWeightCeiling reads), so the over-ceiling row lands on it with its four fields together.
         const load = prescribeLoad(entry, corrected, {

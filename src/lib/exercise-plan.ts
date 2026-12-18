@@ -17,14 +17,14 @@ import {
 import { PREGNANCY_LATE_EXCLUDED, PREGNANCY_LATE_REPLACEMENTS, lateReplacementKind, PELVIC_FLOOR_WARMUP_ITEM, pregnancyExclusion as pregnancyExclusionLate } from './pregnancy-rules'
 import { isOlderBeginner, needsBeginnerSafeguards, beginnerSafeguardExclusion, olderAdultExclusion, OLDER_BEGINNER_REASON_TEXT, OLDER_BEGINNER_FOUNDATIONS } from './older-beginner'
 import { buildWarmup, getWarmupReserveSeconds, rebuildWarmup, resolveLoadFields, shortenRampsToFit, withBalanceWork, PRIMER_INTENSITY } from './warmup'
-import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor, shownLoadSource, testingWeekFactor, impliedMaxKg, weightForMaxKg, smallestStepKg, smallLoadStepShare, printedClimbCapKg, printedWeeklyStepKg } from './load-prescription'
+import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor, shownLoadSource, testingWeekFactor, impliedMaxKg, weightForMaxKg, smallestStepKg, smallLoadStepShare, printedClimbCapKg, printedWeeklyStepKg, capToPlateKg, statedClimbKg } from './load-prescription'
 import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
   shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase,
 } from './periodization'
 import { rebuildLoadForExercise, holdLatePregnancyWeek, planWeekIsLate } from './late-pregnancy-hold'
 import { snapPlanStart, planWeekStartDate } from './plan-week'
-import { hasHealthCondition, healthConditionsKnown, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
+import { hasHealthCondition, healthCautionApplies, healthConditionsKnown, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
 import { pregnancyExclusion, pregnancyWarning } from './pregnancy-rules'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
 import { HEAVY_TRACKS, activityDays, reorderTracksForClassDays, effectiveRecoveryCapacity } from './concurrent-activity'
@@ -6535,7 +6535,7 @@ function assignConditioningNotes(days: WorkoutDay[], profile: UserProfile, polic
   const classDays = activityDays(profile.concurrent_activities)
   const restDayNames = allDayNames.filter(d => !trainingDayNames.has(d) && !classDays.has(d))
 
-  const cardioForGoal = getConditioningProfile(goal, hasHealthCondition(profile))
+  const cardioForGoal = getConditioningProfile(goal, healthCautionApplies(profile))
   // CARDIO DAYS ARE THE GOAL'S CONDITIONING (cardio-days.ts): each one he asked for is one fewer to add elsewhere.
   let remaining = Math.max(0, Math.round(resolveConditioningFrequency(policy, profile.conditioning_preference)) - (isStartingOut(profile) ? 0 : (cardioSplitFor(profile)?.cardioDays.length ?? 0)))
 
@@ -8964,7 +8964,7 @@ function applyDurationFiller(
       continue
     }
 
-    const cardioForGoal = getConditioningProfile(profile.fitness_goal, hasHealthCondition(profile))
+    const cardioForGoal = getConditioningProfile(profile.fitness_goal, healthCautionApplies(profile))
     day.conditioning_note = `Optional finisher: ${cardioForGoal.heavyDayBrief.activity} (~${fillerMinutes} min) — today's session ran under your time budget.`
     day.recommendedCardio = {
       ...cardioForGoal.heavyDayBrief,
@@ -10311,11 +10311,13 @@ export function generateMesocycle(
             const statedClimb = carriedKg == null && unverifiedPreviousLoadingWeekKg == null && baselineKg != null && rampLoad
               && !unverifiedForCategory && (w === 2 || w === 3)
             if (carriedKg == null && unverifiedPreviousLoadingWeekKg == null && baselineKg != null) {
-              const step = !unverifiedForCategory ? printedWeeklyStepKg(dbEntry, category, baselineKg) : increment
-              if (w === 2) {
-                forceStartingWeightKg = rampLoad ? baselineKg + step : baselineKg
+              // (A stated climb's weight is set below by statedClimbKg, once the fresh estimate is in scope.)
+              if (statedClimb) {
+                forceStartingWeightKg = baselineKg
+              } else if (w === 2) {
+                forceStartingWeightKg = rampLoad ? baselineKg + increment : baselineKg
               } else if (w === 3) {
-                forceStartingWeightKg = rampLoad ? baselineKg + 2 * step : baselineKg
+                forceStartingWeightKg = rampLoad ? baselineKg + 2 * increment : baselineKg
               }
             }
 
@@ -10334,6 +10336,7 @@ export function generateMesocycle(
             // above a fresh estimate by week 3 (see load-prescription.ts's
             // percentage-based increments), so this is a pure backstop for
             // contamination, not a constraint on normal progression.
+            let forcedCapHeld: 'backstop' | 'estimate' | undefined
             if (forceStartingWeightKg != null) {
               const freshReference = prescribeLoad(dbEntry, profile, {
                 targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase,
@@ -10343,16 +10346,26 @@ export function generateMesocycle(
               // apply to it (it pulled a novice's bench back to the table in block 4, 55 kg to 45 kg). For a lifter whose
               // estimate stays a ceiling, the fresh estimate is the ceiling on the carry too.
               const fresh = freshReference.starting_weight_kg
-              if (carriedKg != null) {
+              if (statedClimb) {
+                // ONE DEFINITION OF THE STATED CLIMB (statedClimbKg), the edit roads' too: steps from the stated baseline
+                // under the cap over a fresh estimate; a week the cap binds is a hold, rounded down to the plate.
+                const holds = printedCeilingHolds(dbEntry)
+                if (fresh != null) {
+                  const climbed = statedClimbKg(dbEntry, category, baselineKg!, w - 1, fresh, holds, profile)
+                  forceStartingWeightKg = climbed.kg
+                  if (climbed.bound) forcedCapHeld = holds ? 'estimate' : 'backstop'
+                }
+              } else if (carriedKg != null) {
                 // The carry is the lift's own (unlogged, at generation) history, so the printed backstop bounds it too:
                 // never more than printedBackstopShare above a fresh estimate at this week's reps and effort.
-                const cap = fresh == null ? null : printedClimbCapKg(fresh, printedCeilingHolds(dbEntry), profile)
-                if (cap != null && forceStartingWeightKg > cap) forceStartingWeightKg = cap
-              } else if (statedClimb) {
-                // A STATED LIFT'S CLIMB: the stated number is the estimate (fresh prices from it), so the same backstop
-                // over it, or the estimate itself for a lifter who may not progress freely.
-                const cap = fresh == null ? null : printedClimbCapKg(fresh, printedCeilingHolds(dbEntry), profile)
-                if (cap != null && forceStartingWeightKg > cap) forceStartingWeightKg = cap
+                // A WEEK THE CAP BINDS IS A HOLD (the lead's third review, 18 Dec 2026; CSCS, the lead's): rounded DOWN to the
+                // plate (never past the cap) and repeated, weight and reps (prescribeLoad marks it 'ceiling').
+                const holds = printedCeilingHolds(dbEntry)
+                const capped = fresh == null ? null : capToPlateKg(forceStartingWeightKg, printedClimbCapKg(fresh, holds, profile), loadingMode(dbEntry))
+                if (capped?.bound) {
+                  forceStartingWeightKg = capped.kg
+                  forcedCapHeld = holds ? 'estimate' : 'backstop'
+                }
               } else if (fresh != null && forceStartingWeightKg > fresh * 1.25) {
                 forceStartingWeightKg = fresh
               }
@@ -10412,6 +10425,8 @@ export function generateMesocycle(
               ...(rampPriced ? { calibrationRamp: true } : {}),
               knownWorkingWeights,
               forceStartingWeightKg,
+              // (A deload's 70% of a held week is not itself held: it backs off from it.)
+              ...(forcedCapHeld && !isDeload ? { forcedCapHeld } : {}),
               unverifiedPreviousLoadingWeekKg,
               estimateCeiling,
               repRangeLabel: reps,
@@ -10466,6 +10481,8 @@ export function generateMesocycle(
               && dbEntry.prescription_type !== 'steady_state'
 
             const previousNaturalKg = previousWeekPreCoherenceKgByLift.get(dbEntry.name)
+            // Said on the row, so the repeat reads as the hold it is (the labeller's "no lever left").
+            if (heldAtEstimate && !isCarry && !isDeload && !isCalibrationWeek && naturalKg != null && naturalKg === previousNaturalKg) repBump = 'held'
             if (canBuyReps && naturalKg != null && previousNaturalKg != null && naturalKg === previousNaturalKg) {
               // Decided once per lift per week, then reused by any other slot
               // holding the same lift, so both slots show the same target.

@@ -2,13 +2,58 @@
 
 Newest first. One line each.
 
+- [ ] **HOME WORKOUT FIX, 18 DEC 2026, builder H1, branch `claude/home-workout-fix` (needs the `chat-gemini` deploy; new
+  wording for his sign-off below).** CAUSE CONFIRMED in the code as the lead traced it (the model's real args still unseen):
+  the kind tool's description invited "I can't do weights today", nothing routed no-gym words to `no_kit`, the kind card is
+  built from the profile's gym kit and 45-60, and its `reason` was drawn as the card's last line. ALSO FOUND: the no-kit
+  design itself overshot a short time (15 minutes priced 17, 25 priced 26), and its card never said how long. CHANGED: (1)
+  ROUTE, one converter (`offer-rules.ts noGymWorkout`, synced): his words read whole-word (`saysNoGym`: at/from home, a
+  home workout, hotel, travelling, no gym, can't/won't make it or get to the gym, no equipment/kit/weights; a home, hotel
+  or garage GYM is kit and does not count) and his minutes (`minutesSaid`: "30min", "20 mins", "half an hour", "an hour").
+  The coach's server turns a `propose_session_kind_today` call on those words into `propose_own_workout` design no_kit,
+  saved on today, with HIS minutes and the model's text dropped (`chat-gemini/home-route.ts`, before the call is read and
+  before the checkpoint); the app does the same before its own checkpoint, so an undeployed coach lands the same card. The
+  backstop: the kind card's words rule gains `nogym` (refused with "I've left today's session as it is. I can build you a
+  no-kit workout for where you are instead. How long have you got?"). The kind tool's description, §3d4 and the own-workout
+  line say the same. (2) MINUTES A CEILING (CSCS, mine): his words first, then the coach's number, then (item 4) his usual
+  length from the budget table, 60 at most (was a flat 30); over the minutes, the finisher goes first, then one trunk set;
+  the strength work is never cut, and measured over 736 sessions (4 levels, 4 days, 15-60 minutes) those two always fit,
+  so no further step was built (two I wrote were dead code, found by mutation, removed). The card now says "About N
+  minutes." and, standing in for a plan session, "Just today — <day> is back to normal next week." (his liked line, the
+  kind card's own words). His request: about 26 minutes, warm-up, Towel Row, Table Row, Prone Y-T Raises, Plank, an
+  optional burpee finisher (on the harness's Upper Pull & Core day); "Instead of today's Upper Pull & Core" or "As well as it".
+  (3) THE COACH'S REASON IS NEVER A CARD LINE, every kind: `card-rationale.ts withoutCoachReason` at the one place coach
+  cards are stored drops a rationale equal to the tool's `reason` (about twenty builders passed it); his quoted words
+  (origin_verbatim_quote) and the app's own sentences ("First on your swap list for ...") stay; every card keeps its lead,
+  rows and the app's lines, so none loses its only explanation. The 14 tool descriptions that promised "shown on the card
+  as the rationale" now say "never shown". A rest day's stored `reason` is untouched (payload, not a card line). CSCS
+  REVIEW: (1) effect: a home day keeps the planned day's pattern (a pull day stays pulls) instead of a gym session of
+  another pattern with gym loads; (2) takes away: only the optional finisher and a trunk set when time is short; a
+  no-minutes request now gets up to 4 strength moves at a 45-60 setting, not 3; (3) fundamentals: pattern, order and hard
+  stops as E15 built them; (4) no floor redefined: the 15-60 clamp is unchanged, the 30-minute default is replaced by his
+  usual length (said here); (5) in scope. CHECKS: `test:home-workout` (56, new), `verify:home-workout` (25, new: his exact
+  message with the coach's live mistake; the card has no barbell or gym kit, "About 26 minutes", no coach line, "Just
+  today", the two choices; Instead swaps today; a kind he asked for still comes without the coach's reason; 15 minutes in
+  a hotel prices 15); exam case `home-workout-30-min` (the exam is stale by design until re-run on his machine).
+  MUTATIONS: test gate 25 tried, 20 caught first time; two source checks a mutation dodged were tightened, then caught;
+  two missed because they removed steps that never ran (a set off each strength move, a move cut), so those steps were
+  deleted, and the one left (the trunk set) was then caught. Driver: 8 tried, 6 caught first time, the minutes reader
+  caught once section D (15 minutes) was added; the finisher drop binds only at 25 minutes and the driver does not reach
+  it (the gate does). SWEEP on e204295: test 582 of 587
+  (meal-quality and schema-parity environmental; coach-exam-fresh stale by design; bundle 1 kB over and one dead export,
+  both fixed in b5b77d2), drivers 49 of 49 (every driver naming the proposal card, plus this one); test:quality on b5b77d2 passed: 0 of 9,216 below the 7.2 floor, average 11.72 (the rules it lists as moved match the committed weekly-progression work, none from this change).
+  NOT DONE: `propose_session_rebuild` and `propose_session_shorten` take no-gym words the same way and would build from gym
+  kit too (same shape, not routed: lead's call); a quoted rationale is not checked to be a substring of his message; the
+  real model's choice is unproven until the exam runs. FOR ASHLEY'S SIGN-OFF (new wording): the refusal line above (shown
+  only if the route ever misses); "About N minutes." and the "Just today" line on the no-kit card (existing sentences, new
+  place); and the coach's note under cards is gone on every card.
 - [ ] **WORKOUT DESIGNER: ANY WORKOUT FROM THE CHAT, ONE DAY OR EVERY WEEK, 18 DEC 2026, his request, lead (queued after
   H1).** His words: "The chat should be able to generate all kinds of workouts ... for just an individual day, or
   reoccurring." His ruling the same day: "keep asking instead or as well as each time". Traced: only the bodyweight no_kit
   template and the plan trim exist. There is no kit-aware designer, no circuit, no recurrence and no assault bike entry.
   Plan and CSCS calls: `docs/plans/workout-designer.md`. Builder H2 starts once H1 (the home-workout routing fix) is
   merged, because both touch the coach's own-workout road.
-- [ ] **"30 MIN HOME WORKOUT" GOT A GYM SESSION, 18 DEC 2026, his live report, lead (traced, NOT FIXED).** He typed "I can't
+- [x] **"30 MIN HOME WORKOUT" GOT A GYM SESSION, 18 DEC 2026, his live report, lead (traced; FIXED by builder H1, entry above).** He typed "I can't
   make it to the gym today. Can you give me a 30min home workout" and got "Want me to make today a bodybuilding session
   instead of Upper Pull & Core?", listing barbell squats at 82.5 kg and 36 kg dumbbells, "About 39 minutes", and a last line
   "Can't make the gym, requests a 30-minute home workout". He rated it 2/10 (Gemini said the same). Cause, traced from the
@@ -32,6 +77,81 @@ Newest first. One line each.
   weight is above the heaviest weight you said your kit has, it comes down to that limit, never lower than it." The
   follow-ups (two of them safety) and step 2, "Update automatically", went to builder W3 on branch
   `claude/weekly-progression-3`. Needs the frontend deploy (on merge) and the `chat-gemini` deploy.
+- [ ] **WEIGHTS THAT GO UP, JOB A: THE LEAD'S THIRD REVIEW (of 836d2ba) FIXED, 18 DEC 2026, builder W3, branch
+  `claude/weekly-progression-3`.** Each finding confirmed in the code first (the review read it without running it); the
+  CSCS calls are the lead's. (1) CONFIRMED: a stated lift held at the backstop still bought a rep (prescribeLoad's forced
+  branch set no hold, so `heldAtEstimate` was false). Now a forced or stated week the cap (`printedClimbCapKg`) binds is a
+  HOLD: `capToPlateKg` rounds it down and reports `bound`, generation passes `forcedCapHeld`, prescribeLoad marks the row
+  'ceiling' (the trunk path too: Cable Woodchops' block carry was the case), and the week repeats the one before, weight
+  and reps. Read as: the capped weight is min(step, cap) rounded down, never below the week before; a week that reaches the
+  cap from below still rises to it, and every week after repeats it exactly. (6) CONFIRMED and wider than the brief: the
+  nearest plate landed past the cap on the block carry too (Woodchops block 2 printed 17.5 under a 17.25 cap, so block 3's
+  correct 15 looked like a drop). ONE place rounds a cap, `capToPlateKg`, asked of the PLATE not the raw number; the
+  prescribeLoad backstop rounds down where the backstop itself binds (`backstopBinds`; a week held at the week before keeps
+  it). Literal: 45 under a 44 kg cap is 42.5. Cost: a small accessory whose one step overshoots the backstop now holds
+  (a 10 kg raise with a 2 kg step under an advanced 10% backstop stays 10; it climbs by reps, as small loads do). (4)
+  CONFIRMED: `&& !fromKnownWeight` kept the edit roads off the stated climb. ONE definition, `statedClimbKg` (printed weekly
+  step from the week before, under `printedClimbCapKg` over a fresh estimate, never below the week before, rounded down
+  and held where bound): generation's weeks 2-3 and prescribeLoad's known path on every edit road call it. Measured: the
+  ban of a stated 120 kg squat now climbs its Front Squat 92.5 / 95 / 97.5 in each block (was 92.5 / 92.5 / 95, and block 3
+  restarted at 90). The ban's block crossing goes through `capToPlateKg` too and carries the hold. (2) SAFETY, CONFIRMED:
+  a health list not read read as "none" in conditioning. New `healthCautionApplies` (a condition OR not read); FIXED, the
+  intensity readers: the goal conditioning and the finisher (`getConditioningProfile`, exercise-plan ~6538, ~8967),
+  workout formats (`cautiousFormats`: EMOM, RPE 7), the cardio-day dose (`capped`: RPE 7, 30 s / 90 s), the sport
+  conditioning week (RPE 7, "never all-out"), and jumps (held back as not known). Already fail-safe: the set RPE cap
+  (~10225), the printed hold (~9307), catch-up, a rebuild's carry, added load, the card's pregnant flag
+  (todays-card-weights 706). LEFT FOR THE LEAD, PREGNANCY-SPECIFIC (applying them to "not read" would give every unread
+  profile pregnancy's exercise exclusions and rep floor): the pool filter and its reason (exercise-plan 6751, 6805, 7077,
+  7271), the pregnancy rep floor (9086, 10034, exercise-dose 157/178, own-workout-plans 176, own-workout-offer 84), the
+  phase list (9164/9168), late-pregnancy swaps and holds (9498, 11384, 11461, 11638, late-pregnancy-hold 120,
+  keep-his-lifts 576; these need a due date), stations (workout-types 104), older-beginner 127. WORDING OR OFFERS ONLY:
+  cardio-days-advice 139, cool-down 123, warmup 905, TodayPanel 567, swap-advice 72, smart-blocks-lazy 15,
+  smart-blocks-live 46, readiness-live 19, plan-invalidation 157, nutrition-targets 507, refusal-turn 78,
+  setup-answers-context 83, App, ChatAssistant, ProfileScreen, NutritionDisplay. ALSO SEEN, NOT FIXED: `cardioSplitFor`'s
+  interval count reads the raw level (`training_experience === 'beginner'`), so a level not read gets a novice's
+  intervals; `isTempoEligible` reads the strap limit from the level it is passed. (3) SAFETY, CONFIRMED: the boot cache
+  wrote the profile with JSON, which drops symbol keys, so a kept profile opened as "read, none" for all three lists. The
+  marks are kept as plain fields beside the profile (`notRead`) and put back on read. (5) CONFIRMED on both roads: a deload
+  row over the limit was clamped TO the limit. `deloadUnderCeilingKg` (weight-ceiling.ts): the clamped loading weight (the
+  lift's last loading week, brought down to the limit) times the row's own share. AND the phase: the sweep passed none and
+  the kit road passed the week's LABEL ("Maximal Strength") where the per-set ramp reads the KEY ('strength'), so neither
+  road ever ramped: one lookup, `phaseOfLabel` (periodization.ts; the card's own copy now calls it). (7) The improvised
+  strap cap reads `knownLevelOf` (`improvisedStrapLimitKg`): a level not read gets the beginner's 8 kg, on the trunk path
+  too. THE CLAMP WARNING LEAD: traced on 1 in 19 and 1 in 41 of the grid and the six Ashley-like profiles; it fired ONLY
+  from the rotation probe (`estimateEffectiveTotalKg` -> `preservesRelativeLoad`), never on a printed row: an advanced
+  lifter's Dumbbell Hip Thrust estimate (78-82 kg) outgrows one 48 kg dumbbell, which is the table working, not an
+  arithmetic fault. The probe now asks quietly (`quietTableCeiling`); the clamp still applies to its number. The Romanian
+  Deadlift warning did not reproduce on those samples; the same probe is the likely road (not proven). CHECKS:
+  `test:weekly-progression` 73 -> 99 (section 9: light stated lifters, a free one and a holding one, with a TIGHT cap
+  check, no step of slack; rounding literals; the edit road's stated climb, every week pair up; the strap cap; a holding
+  lifter at the estimate buys no rep (`rep_bump`); the capped block carry and the ban's capped crossing, both held; the
+  deload fraction on both roads, and a stored plan where the estimate does not move; the per-set ramp on both roads;
+  conditioning, formats, cardio dose, the sport week and jumps with the health list not read); section 4 and 6 fixtures
+  re-anchored on the round-down rule (one step over the estimate, not two; the backstop window counts the estimate's own
+  rounding). `test:boot-cache` +3 (the marks round-trip, each on its own). MUTATIONS: 30 tried, 27 caught. Not caught,
+  each equivalent where it was tried: prescribeLoad's own forced-path round-down (callers now pass a value already rounded
+  down, so it was REMOVED: one place rounds a cap); the finisher's conditioning (exercise-plan ~8967: every finisher brief
+  is at or under RPE 7 with no heart-rate words, so caution cannot change it today); the ban crossing's round-down in the
+  fixture that binds (16.8 rounds to 16 either way on a dumbbell; the rounding itself is caught by the literal and the
+  plan checks). The second half of `heldAtEstimate` is LIVE (it alone decides a rep on 2,452 rows in a 96-profile sample,
+  mostly trunk work for beginners with a condition) and is now caught. FOR THE LEAD, CSCS: that second half freezes TRUNK
+  work (Cable Woodchops 10 kg, Russian Twist 4 kg) for a holding lifter with no rep progression at all: trunk work has no
+  `categorize` so `loadStepUnaffordable` never exempts it, though one 2 kg step on 4 kg is a small load. Not changed.
+  `verify:app-boot` 19 of 19. No new user-facing wording: the backstop and estimate sentences now also show on capped
+  stated, carried and trunk rows, and a jump held for a health list not read gives the existing "not known" reason. FOR
+  THE LEAD, A METRIC: `frozen_week` fired on 5,414 of 9,216 plans (58.7%) at 836d2ba because held weeks repeat exactly by
+  design; `frozen_week` counts before 18 Dec 2026 are not comparable (CLAUDE.md, weights section). FULL SWEEP on e0130fb: 581 of
+  585 gates. `test:coach-exam-fresh` is environmental (the exam needs his machine). `test:calibration-search`'s "a second
+  sweep changes nothing" is intermittent: failed once alone on e0130fb, then 0 of 16 runs, passes on bcdeba1, and the test
+  notes it on 4077d0e too; cause NOT found. Two were real and fixed in 28b332c: `test:fixture-values` (a fixture used
+  fitness_goal 'strength', not a goal; now hypertrophy, whose Maximal Strength block ramps the floor press, the phase
+  mutation caught on both roads); `test:frozen-weeks` (a holding lifter at the estimate now repeats exactly, by the
+  ruling, and the row said nothing: it records `rep_bump: 'held'`, the labeller reads it as no lever left, and the gate
+  counts those repeats apart and requires the label; 4 in its sweep, both halves mutation-tested). `test:quality` on
+  28b332c: 0 of 9,216 below the 7.2 floor (9,072 at 11-12); since the committed report `frozen_week` 4,568 -> 5,533 (by
+  design, above), `recovery_volume_not_reduced` 726 -> 470, `push_pull_imbalance` 54 -> 36, `load_incoherent` 4 -> 0,
+  `conditioning_share_over_budget` 51 -> 58 (NOT traced; a lead),
+  `fat_loss_structure_reduced` 16 -> 17.
 - [ ] **WEIGHTS THAT GO UP, JOB 1: THE LEAD'S SECOND REVIEW (of d5bfacc) FIXED, 18 DEC 2026, builder, branch
   `claude/weekly-progression`.** Each finding confirmed in the code first; the CSCS calls are the lead's (his
   delegation). (1) SAFETY, stated lifts (skip the testing week, `known_*_kg`): weeks 2-3 stepped by the raw percentage

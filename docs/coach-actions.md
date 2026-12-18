@@ -48,7 +48,7 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_readiness_lighter` | yes | a card (`propose_readiness_lighter`) | never when asked "from now on" |
 | `propose_rest_day` | yes | a card (`propose_rest_day`) | never when asked "from now on"; never once working sets are logged today |
 | `propose_session_activity_swap` | yes | a card (`propose_session_activity_swap`) | never when asked "from now on"; never off a maybe |
-| `propose_session_kind_today` | yes | a card (`propose_session_kind_today`) | never when asked "from now on" |
+| `propose_session_kind_today` | yes | a card (`propose_session_kind_today`) | never when asked "from now on"; never when he says he has no gym (home, a hotel, no kit): the no-kit workout instead |
 | `propose_session_length` | yes | a card (`propose_session_length`) | never off one occasion |
 | `propose_session_move` | yes | a card (`propose_session_move`) | never when asked "from now on" |
 | `propose_session_rebuild` | yes | a card (`propose_session_rebuild`) | never when asked "from now on" |

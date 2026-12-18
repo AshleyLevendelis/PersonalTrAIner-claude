@@ -82,10 +82,14 @@ function backstopKg(entry: NonNullable<ReturnType<typeof getExerciseEntry>>, p: 
   const est = prescribeLoad(entry, p, { targetRpeLabel: ex.intensity, repRangeLabel: ex.reps, sets: ex.sets, isFirstBlock: block === 1 }).starting_weight_kg
   return est == null ? null : est * (1 + (BACKSTOP[p.training_experience as string] ?? 0))
 }
-/** At (or within one smallest step of) the backstop: held there by design until a set is logged. */
+/**
+ * At (or within one smallest step of) the backstop: held there by design until a set is logged. The backstop rounds DOWN
+ * to the plate (the lead's third review), and the estimate read here is itself rounded (up to half a step, times the
+ * share), so the window is a step and that rounding below the backstop.
+ */
 const atBackstop = (entry: NonNullable<ReturnType<typeof getExerciseEntry>>, p: UserProfile, ex: Exercise, block: number) => {
   const b = backstopKg(entry, p, ex, block)
-  return b != null && ex.suggested_load_kg! >= b - smallestStepKg(entry) - 1e-9
+  return b != null && ex.suggested_load_kg! >= b - smallestStepKg(entry) * (1 + 0.5 * (1 + (BACKSTOP[p.training_experience as string] ?? 0))) - 1e-9
 }
 let backstopHeldPairs = 0
 const overBackstop: string[] = [], bigStep: string[] = []
@@ -263,7 +267,14 @@ console.log('\n4. prescribeLoad: the estimate is a ceiling only where it is aske
   const raise = getExerciseEntry('Lateral Raises')!
   const rEst = prescribeLoad(raise, p, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '12-15', sets: 3 }).starting_weight_kg!
   const r = prescribeLoad(raise, p, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '12-15', sets: 3, unverifiedPreviousLoadingWeekKg: rEst, estimateCeiling: false }).starting_weight_kg
-  check('...and an accessory steps by its smallest real step, never a second plate', r === rEst + smallestStepKg(raise), { r, rEst, step: smallestStepKg(raise) })
+  // An accessory whose smallest step fits under the backstop steps by exactly that step (a cable row: 2.5 on ~60 kg).
+  const row = getExerciseEntry('Cable Rows')!
+  const cEst = prescribeLoad(row, p, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '10-12', sets: 3 }).starting_weight_kg!
+  const c = prescribeLoad(row, p, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '10-12', sets: 3, unverifiedPreviousLoadingWeekKg: cEst, estimateCeiling: false }).starting_weight_kg
+  check('...and an accessory steps by its smallest real step, never a second plate', cEst * 0.1 >= smallestStepKg(row) && c === cEst + smallestStepKg(row), { c, cEst, step: smallestStepKg(row) })
+  // ...and where that step overshoots the backstop (2 kg on a 10 kg raise, 10% allowed), the backstop binds and rounds
+  // DOWN (the lead's third review): the week holds at 10, never the 12 the nearest plate gave.
+  check('...a step past the backstop rounds DOWN to the plate and holds (a 10 kg raise, 2 kg step, 10% backstop: 10, never 12)', rEst * 0.1 < smallestStepKg(raise) && r === rEst && prescribeLoad(raise, p, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '12-15', sets: 3, unverifiedPreviousLoadingWeekKg: rEst, estimateCeiling: false }).hold === 'ceiling', { r, rEst, step: smallestStepKg(raise) })
   // THE BACKSTOP: advanced, 10%. Far above it, the week is held at the backstop (rounded), and says why.
   const far = at(bench, est * 1.10 - 1, { estimateCeiling: false })
   check('the backstop: a climb never prints more than 10% over an advanced lifter\'s estimate (literal), and is held as "ceiling"',
@@ -373,10 +384,12 @@ console.log('\n6. The roads that re-price a climbed plan: a lower kit limit, and
       const entry = getExerciseEntry(ex.name)
       if (target || !entry || ex.suggested_load_kg == null || loadingMode(entry) !== 'dumbbell' || ex.tier === 'tier_0_primer' || ex.weight_set_by_user) continue
       const est = prescribeLoad(entry, p, { targetRpeLabel: ex.intensity, repRangeLabel: ex.reps, sets: ex.sets, isFirstBlock: (w.block_number ?? 1) === 1 }).starting_weight_kg
-      if (est != null && ex.suggested_load_kg >= est + 2 * smallestStepKg(entry)) target = { week: w.week_number, ex, est }
+      // (One step: the backstop rounds DOWN to the plate since the lead's third review, so an intermediate's 10% rarely
+      // reaches two dumbbell steps.)
+      if (est != null && ex.suggested_load_kg >= est + smallestStepKg(entry)) target = { week: w.week_number, ex, est }
     }
   }
-  check('the case binds: a dumbbell week printed at least two steps over its own estimate', target != null, target && { name: target.ex.name, kg: target.ex.suggested_load_kg, est: target.est })
+  check('the case binds: a dumbbell week printed at least a step over its own estimate', target != null, target && { name: target.ex.name, kg: target.ex.suggested_load_kg, est: target.est })
   if (target) {
     // The new limit sits between the estimate and the printed weight: the estimate does not move, the stored row must.
     const limit = Math.floor((target.est + target.ex.suggested_load_kg!) / 2)
@@ -660,6 +673,276 @@ console.log('\n8. The lead\'s second review: stated lifts, held weeks, not-read 
     const got = out.find(w => w.week_number === pk.week)?.days.find(d => d.day === pk.day)?.exercises[pk.i]?.suggested_load_kg
     check(`the open-time sweep clamps a loading row over the limit TO the limit (${pk.name} ${pk.kg} -> ${got}, limit ${limit}), never to the testing price`, got === limit, { got, limit })
   } else check('the open-time sweep clamps a loading row over the limit TO the limit', false, 'no dumbbell row found')
+}
+
+console.log('\n9. The lead\'s third review: a capped stated or carried week holds (rounded down, repeated), the edit roads climb a stated lift')
+{
+  const { printedCeilingHolds } = await import('../src/lib/lifter-context')
+  const { banExerciseFromMesocycle } = await import('../src/lib/mesocycle-edit')
+  const { roundDownToPlate, capToPlateKg, improvisedStrapLimitKg } = await import('../src/lib/load-prescription')
+  const { LEVEL_NOT_READ } = await import('../src/lib/training-level')
+  void printedCeilingHolds
+  // LIGHT STATED NUMBERS, so the cap binds: a 40 kg squat and a 30 kg bench (one 5 kg squat step is 12% of 40, past an
+  // intermediate's 10%). A free lifter and a holding one (a health condition).
+  const light = (o: Partial<UserProfile>) => ashleyBase({ training_experience: 'intermediate', skip_calibration_week: true, known_squat_kg: 40, known_bench_kg: 30, known_deadlift_kg: 50, concurrent_activities: [], ...o } as Partial<UserProfile>)
+  const bars = new Set(['Barbell Bench Press', 'Barbell Squats', 'Deadlifts'])
+  const kwOf = (p: UserProfile) => ({ squat: p.known_squat_kg, bench: p.known_bench_kg, deadlift: p.known_deadlift_kg }) as never
+  for (const { label, p, share } of [
+    { label: 'free', p: light({}), share: 0.10 },
+    { label: 'holding (health condition)', p: light({ health_conditions: ['high_blood_pressure'] } as Partial<UserProfile>), share: 0 },
+  ]) {
+    const plan = gen(`weekly-progression|light-stated|${label}`, p)
+    let capped = 0, rowsN = 0
+    const over: string[] = [], bumped: string[] = []
+    for (const [name, rows] of rowsByLift(plan)) {
+      if (!bars.has(name)) continue
+      const entry = getExerciseEntry(name)!
+      for (let i = 0; i < rows.length; i++) {
+        const b = rows[i]
+        rowsN++
+        if (b.ex.load_hold === 'ceiling') capped++
+        // TIGHT: never past the cap at all (no step of slack), the bar itself excepted.
+        const est = prescribeLoad(entry, p, { targetRpeLabel: b.ex.intensity, repRangeLabel: b.ex.reps, sets: b.ex.sets, isFirstBlock: b.block === 1, knownWorkingWeights: kwOf(p) }).starting_weight_kg!
+        const allowed = Math.max(est * (1 + share), getEquipmentFloorKg(entry))
+        if (b.ex.suggested_load_kg! > allowed + 1e-9) over.push(`${name} w${b.week} ${b.ex.suggested_load_kg}x${b.ex.reps} > ${allowed.toFixed(2)}`)
+        if (i === 0) continue
+        const a = rows[i - 1]
+        if (a.block !== b.block || b.week !== a.week + 1 || b.ex.load_hold !== 'ceiling') continue
+        if (b.ex.suggested_load_kg === a.ex.suggested_load_kg && b.ex.reps !== a.ex.reps) bumped.push(`${name} w${a.week} ${a.ex.suggested_load_kg}x${a.ex.reps} -> ${b.ex.reps}`)
+      }
+    }
+    check(`light stated lifts, ${label}: the cap binds (${capped} held rows of ${rowsN})`, capped >= 2, { capped, rowsN })
+    check(`...never a kilo past the cap, rounded DOWN (${label})`, over.length === 0, over.slice(0, 4))
+    check(`...and a capped week repeats the week before, reps too (${label})`, bumped.length === 0, bumped.slice(0, 4))
+  }
+
+  // ROUNDING DOWN, as literals: 44 kg on a bar is 42.5 (the nearest plate is 45); a cap that does not bind leaves it.
+  check('a 40 kg stated squat stepped to 45 under a 44 kg cap is 42.5, never 45', capToPlateKg(45, 44, 'barbell').kg === 42.5 && capToPlateKg(45, 44, 'barbell').bound && roundDownToPlate(44, 'barbell') === 42.5 && capToPlateKg(42.5, 44, 'barbell').bound === false,
+    [capToPlateKg(45, 44, 'barbell'), capToPlateKg(42.5, 44, 'barbell')])
+
+  // THE EDIT ROADS CLIMB A STATED LIFT (one definition, statedClimbKg): ban the stated squat for a whole plan; its
+  // replacement in the squat family steps inside a block (it printed the flat estimate), never past the cap.
+  const kp = ashleyBase({ training_experience: 'intermediate', skip_calibration_week: true, known_squat_kg: 120, known_bench_kg: 90, known_deadlift_kg: 150, concurrent_activities: [] } as Partial<UserProfile>)
+  const kplan = gen('weekly-progression|stated-ban-climb', kp)
+  const bannedS = 'Barbell Squats'
+  console.log = () => {}; console.warn = () => {}
+  let kb: MesocycleWeek[] = kplan
+  try { kb = await banExerciseFromMesocycle({ mesocycle: kplan, profile: { ...kp, id: undefined } as unknown as UserProfile, bannedName: bannedS, exclusions: [bannedS] } as Parameters<typeof banExerciseFromMesocycle>[0]) } finally { console.log = realLog; console.warn = realWarn }
+  const repl: Row[] = []
+  for (const w of kb) {
+    if (w.is_deload || w.isCalibrationWeek) continue
+    for (const d of w.days) d.exercises.forEach((e, i) => {
+      const entry = getExerciseEntry(e.name)
+      if (e.suggested_load_kg != null && entry && hasFamily(entry) && kplan.find(x => x.week_number === w.week_number)?.days.find(x => x.day === d.day)?.exercises[i]?.name === bannedS) repl.push({ week: w.week_number, block: w.block_number ?? 1, ex: e })
+    })
+  }
+  let upsS = 0, pairsS = 0
+  const overS: string[] = []
+  for (let i = 1; i < repl.length; i++) {
+    const a = repl[i - 1], b = repl[i]
+    if (a.ex.name !== b.ex.name || a.block !== b.block || b.week !== a.week + 1) continue
+    pairsS++
+    if (b.ex.suggested_load_kg! > a.ex.suggested_load_kg!) upsS++
+    const entry = getExerciseEntry(b.ex.name)!
+    const est = prescribeLoad(entry, kp, { targetRpeLabel: b.ex.intensity, repRangeLabel: b.ex.reps, sets: b.ex.sets, isFirstBlock: b.block === 1, knownWorkingWeights: kwOf(kp) }).starting_weight_kg!
+    if (b.ex.suggested_load_kg! > est * 1.10 + 1e-9) overS.push(`${b.ex.name} w${b.week} ${b.ex.suggested_load_kg} > ${(est * 1.1).toFixed(2)}`)
+  }
+  check(`a stated lift's ban replacement climbs inside a block on the edit road (${upsS} of ${pairsS} week pairs up; ${[...new Set(repl.map(r => r.ex.name))].join(', ')})`, pairsS >= 4 && upsS === pairsS, { upsS, pairsS })
+  check('...never past the cap over the stated number', overS.length === 0, overS.slice(0, 4))
+
+  // THE STRAP CAP READS THE LEVEL AS THE APP KNOWS IT: a level not read gets the beginner's limit.
+  const nov = ashleyBase({ training_experience: 'novice' } as Partial<UserProfile>)
+  const nr = { ...nov } as UserProfile; (nr as unknown as Record<symbol, boolean>)[LEVEL_NOT_READ] = true
+  check('the improvised-load strap limit: a level not read is the beginner\'s (8 kg), a novice read is 12', improvisedStrapLimitKg(nr) === 8 && improvisedStrapLimitKg(nov) === 12, [improvisedStrapLimitKg(nr), improvisedStrapLimitKg(nov)])
+  const bag = getExerciseEntry('Backpack Overhead Press')
+  if (bag) {
+    const got = prescribeLoad(bag, nr, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '8-10', sets: 3, forceStartingWeightKg: 30 }).starting_weight_kg
+    check(`...and prescribeLoad holds a not-read lifter's ${bag.name} at it (forced 30 -> ${got})`, got != null && got <= 8, got)
+  } else check('...a backpack lift exists to check the strap cap on', false)
+}
+
+// A BLOCK CARRY THE CAP BINDS IS A HOLD, ROUNDED DOWN: the grid novice's Cable Woodchops (trunk work, a 2.5 kg stack step)
+// carries to 16.7 kg under a 17.25 kg cap; the nearest plate (17.5) would stand past it, so it is 15 and held.
+{
+  const gp = buildProfile(generateAllCombinations().find(c => comboKey(c) === 'full_gym|none|30-45|combat|novice|fat_loss|moderate|love')!)
+  const plan = gen('weekly-progression|grid novice combat fat loss', gp)
+  const firsts: string[] = [], held: string[] = []
+  for (const w of plan) {
+    if (w.is_deload || w.isCalibrationWeek || (w.block_number ?? 1) === 1) continue
+    if (w.week_number !== Math.min(...plan.filter(x => x.block_number === w.block_number && !x.is_deload && !x.isCalibrationWeek).map(x => x.week_number))) continue
+    for (const d of w.days) for (const ex of d.exercises) if (ex.name === 'Cable Woodchops') { firsts.push(`w${w.week_number} ${ex.suggested_load_kg}x${ex.reps} ${ex.load_hold}`); if (ex.load_hold === 'ceiling' && ex.suggested_load_kg! <= 15) held.push(ex.name) }
+  }
+  check(`a block carry the cap binds is held and rounded down (Cable Woodchops block starts: ${firsts.join(', ')})`, firsts.length >= 2 && held.length === firsts.length, firsts)
+}
+
+// THE BAN'S BLOCK CROSSING UNDER THE CAP, ROUNDED DOWN AND HELD. A grid beginner (20% backstop) whose squat's replacement
+// crosses into a block where the carried weight stands past the cap (found by search: 5 of 108 crossings bind, 18 Dec 2026).
+{
+  const lp = buildProfile(generateAllCombinations().find(c => comboKey(c) === 'full_gym|none|30-45|functional|beginner|hypertrophy|low|love')!)
+  const lplan = gen('ban-search', lp)
+  const { banExerciseFromMesocycle } = await import('../src/lib/mesocycle-edit')
+  const bannedL = 'Barbell Squats'
+  console.log = () => {}; console.warn = () => {}
+  let lb: MesocycleWeek[] = lplan
+  try { lb = await banExerciseFromMesocycle({ mesocycle: lplan, profile: { ...lp, id: undefined } as unknown as UserProfile, bannedName: bannedL, exclusions: [bannedL] } as Parameters<typeof banExerciseFromMesocycle>[0]) } finally { console.log = realLog; console.warn = realWarn }
+  const rowsL: Row[] = []
+  for (const w of lb) {
+    if (w.is_deload || w.isCalibrationWeek) continue
+    for (const d of w.days) d.exercises.forEach((e, i) => { if (e.suggested_load_kg != null && lplan.find(x => x.week_number === w.week_number)?.days.find(x => x.day === d.day)?.exercises[i]?.name === bannedL) rowsL.push({ week: w.week_number, block: w.block_number ?? 1, ex: e }) })
+  }
+  const overL: string[] = [], crossings: string[] = []
+  for (let i = 1; i < rowsL.length; i++) {
+    const a = rowsL[i - 1], b = rowsL[i], entry = getExerciseEntry(b.ex.name)!
+    if (a.block === b.block || a.ex.name !== b.ex.name) continue
+    const est = prescribeLoad(entry, lp, { targetRpeLabel: b.ex.intensity, repRangeLabel: b.ex.reps, sets: b.ex.sets, isFirstBlock: false }).starting_weight_kg!
+    const cap = Math.max(est * 1.2, getEquipmentFloorKg(entry))
+    if (b.ex.suggested_load_kg! > cap + 1e-9) overL.push(`w${b.week} ${b.ex.name} ${b.ex.suggested_load_kg} > ${cap.toFixed(2)}`)
+    crossings.push(`w${b.week} ${b.ex.name} ${b.ex.suggested_load_kg}x${b.ex.reps} ${b.ex.load_hold} (cap ${cap.toFixed(2)})`)
+  }
+  check(`the ban's block crossing: never past the cap, rounded DOWN (${crossings.join('; ')})`, crossings.length >= 1 && overL.length === 0, overL.slice(0, 4))
+  check('...and a crossing the cap binds is held', crossings.some(c => c.includes(' ceiling ')), crossings)
+}
+
+// A DELOAD UNDER A LOWERED LIMIT KEEPS ITS FRACTION, AND A CLAMPED ROW KEEPS ITS PER-SET RAMP (the lead's third review,
+// item 5), on both roads: the open-time sweep (repriceOverCeiling) and the kit change (repriceForCorrectedProfile).
+{
+  const { repriceOverCeiling } = await import('../src/lib/ceiling-reconcile')
+  const { repriceForCorrectedProfile } = await import('../src/lib/reprice-plan')
+  const mp = ashleyBase({ training_experience: 'intermediate', equipment_access: 'minimalist', max_dumbbell_kg: 40, concurrent_activities: [] } as Partial<UserProfile>)
+  const mplan = gen('weekly-progression|reprice', mp)
+  // A dumbbell lift in a deload week, with its loading week before it.
+  let pick: { name: string; deloadWeek: number; dKg: number; lKg: number } | null = null
+  for (const w of mplan) {
+    if (pick || !w.is_deload) continue
+    for (const d of w.days) for (const e of d.exercises) {
+      const entry = getExerciseEntry(e.name)
+      if (pick || !entry || loadingMode(entry) !== 'dumbbell' || e.suggested_load_kg == null || e.suggested_load_kg < 14 || e.tier === 'tier_0_primer') continue
+      const prev = mplan.find(x => x.week_number === w.week_number - 1)
+      const lKg = Math.max(0, ...(prev?.days.flatMap(x => x.exercises).filter(x => x.name === e.name).map(x => x.suggested_load_kg ?? 0) ?? []))
+      if (lKg > e.suggested_load_kg + 4) pick = { name: e.name, deloadWeek: w.week_number, dKg: e.suggested_load_kg, lKg }
+    }
+  }
+  const pd = pick as { name: string; deloadWeek: number; dKg: number; lKg: number } | null
+  if (pd) {
+    // The limit sits just under the deload's weight: the deload row is over it, and so is the loading week.
+    const limit = pd.dKg - 2
+    const want = limit * (pd.dKg / pd.lKg)
+    const lowered = { ...mp, max_dumbbell_kg: limit } as UserProfile
+    const deloadOf = (plan: MesocycleWeek[]) => Math.max(...plan.find(w => w.week_number === pd.deloadWeek)!.days.flatMap(d => d.exercises).filter(e => e.name === pd.name).map(e => e.suggested_load_kg ?? 0))
+    console.log = () => {}; console.warn = () => {}
+    let swept: MesocycleWeek[] = mplan
+    try { swept = await repriceOverCeiling(mplan, lowered, 1, () => true, null) } finally { console.log = realLog; console.warn = realWarn }
+    const kit = repriceForCorrectedProfile(mplan, mp, lowered, mplan.map(w => w.week_number)).mesocycle
+    const near = (kg: number) => kg < limit && Math.abs(kg - want) <= 1 + 1e-9
+    check(`the open-time sweep: a deload row over the limit keeps its fraction of the clamped loading weight (${pd.name} w${pd.deloadWeek} ${pd.dKg} of ${pd.lKg}, limit ${limit}: ${deloadOf(swept)}, ~${want.toFixed(1)}), never the limit`, near(deloadOf(swept)), deloadOf(swept))
+    check(`the kit change: the same deload row keeps its fraction (${deloadOf(kit)}, ~${want.toFixed(1)})`, near(deloadOf(kit)), deloadOf(kit))
+  } else check('a dumbbell deload row with a heavier loading week exists', false)
+
+  // THE KIT ROAD WHERE THE ESTIMATE DOES NOT MOVE (so the ratio is 1 and only the ceiling rule lowers the row). No
+  // generated deload sits above its own estimate (searched, 18 Dec 2026), so the case is a STORED plan written heavier
+  // (an older build, kept rows): the loading week at its estimate + 6 kg, the deload at + 4, the new limit at + 2.
+  if (pd) {
+    const entry = getExerciseEntry(pd.name)!
+    const heavy = JSON.parse(JSON.stringify(mplan)) as MesocycleWeek[]
+    const dRows = heavy.find(w => w.week_number === pd.deloadWeek)!.days.flatMap(d => d.exercises).filter(e => e.name === pd.name)
+    const lRows = heavy.find(w => w.week_number === pd.deloadWeek - 1)!.days.flatMap(d => d.exercises).filter(e => e.name === pd.name)
+    const est = prescribeLoad(entry, mp, { targetRpeLabel: dRows[0].intensity, repRangeLabel: dRows[0].reps, sets: dRows[0].sets, isFirstBlock: (heavy.find(w => w.week_number === pd.deloadWeek)!.block_number ?? 1) === 1 }).starting_weight_kg!
+    const dKg = est + 4, lKg = est + 6
+    for (const e of dRows) { e.suggested_load_kg = dKg; e.per_set_load = e.per_set_load?.map(x => ({ ...x, load_kg: dKg })) }
+    for (const e of lRows) { e.suggested_load_kg = lKg; e.per_set_load = e.per_set_load?.map(x => ({ ...x, load_kg: lKg })) }
+    const limit = est + 2
+    const kit = repriceForCorrectedProfile(heavy, mp, { ...mp, max_dumbbell_kg: limit } as UserProfile, heavy.map(w => w.week_number)).mesocycle
+    const got = Math.max(...kit.find(w => w.week_number === pd.deloadWeek)!.days.flatMap(d => d.exercises).filter(e => e.name === pd.name).map(e => e.suggested_load_kg ?? 0))
+    const want = limit * (dKg / lKg)
+    check(`the kit change, estimate unmoved: a stored deload row over the new limit keeps its fraction (${pd.name} w${pd.deloadWeek} ${dKg} of ${lKg}, est ${est}, limit ${limit}: ${got}, ~${want.toFixed(1)})`, est <= limit && got < limit && Math.abs(got - want) <= 1 + 1e-9, got)
+  }
+
+  // THE PER-SET RAMP STAYS: a strength-phase compound clamped to the limit still ramps its sets (the phase goes in).
+  // (A strength goal on dumbbells: its Maximal Strength block ramps the sets, 22/24/26/28 on the floor press, measured.)
+  const sp = ashleyBase({ training_experience: 'intermediate', equipment_access: 'minimalist', max_dumbbell_kg: 40, fitness_goal: 'hypertrophy', concurrent_activities: [] } as Partial<UserProfile>)
+  const splan = gen('weekly-progression|reprice', sp)
+  let rp: { week: number; day: string; i: number; name: string; kg: number } | null = null
+  for (const w of splan) {
+    if (rp || w.is_deload || w.isCalibrationWeek) continue
+    for (const d of w.days) d.exercises.forEach((e, i) => {
+      if (!rp && e.name === 'Dumbbell Floor Press' && e.suggested_load_kg != null && (e.per_set_load?.length ?? 0) > 1 && new Set(e.per_set_load!.map(x => x.load_kg)).size > 1) rp = { week: w.week_number, day: d.day, i, name: e.name, kg: e.suggested_load_kg }
+    })
+  }
+  const r0 = rp as { week: number; day: string; i: number; name: string; kg: number } | null
+  if (r0) {
+    const limitedBar = { ...sp, max_dumbbell_kg: r0.kg - 4 } as UserProfile
+    console.log = () => {}; console.warn = () => {}
+    let out: MesocycleWeek[] = splan
+    try { out = await repriceOverCeiling(splan, limitedBar, 1, () => true, null) } finally { console.log = realLog; console.warn = realWarn }
+    const row = out.find(w => w.week_number === r0.week)!.days.find(d => d.day === r0.day)!.exercises[r0.i]
+    const kitRow = repriceForCorrectedProfile(splan, sp, limitedBar, splan.map(w => w.week_number)).mesocycle.find(w => w.week_number === r0.week)!.days.find(d => d.day === r0.day)!.exercises[r0.i]
+    const ramps = (e: Exercise) => new Set((e.per_set_load ?? []).map(x => x.load_kg)).size > 1
+    check(`a ramping ${r0.name} clamped to a lower limit keeps its per-set ramp, on the sweep (${row.suggested_load_kg} kg, ${(row.per_set_load ?? []).map(x => x.load_kg).join('/')})`, row.suggested_load_kg! <= r0.kg - 4 && ramps(row), row.per_set_load)
+    check(`...and on the kit change (${kitRow.suggested_load_kg} kg, ${(kitRow.per_set_load ?? []).map(x => x.load_kg).join('/')})`, kitRow.suggested_load_kg! <= r0.kg - 4 && ramps(kitRow), kitRow.per_set_load)
+  } else check('a ramping dumbbell floor press row exists', false)
+}
+
+// THE HEALTH LIST NOT READ IS CAUTIOUS IN CONDITIONING TOO (the lead's third review, item 2): RPE 7, no max-effort format,
+// the capped interval dose, no jumps; the same as a condition, and the plain profile (read, none) is not.
+{
+  const { HEALTH_NOT_READ } = await import('../src/lib/health-conditions')
+  const { hiitKindFor, rpeFor } = await import('../src/lib/workout-types')
+  const { intervalSession } = await import('../src/lib/cardio-days')
+  const { conditioningWeekFor } = await import('../src/lib/conditioning-week')
+  const { jumpsHeldBack } = await import('../src/lib/jump-gates')
+  const plain = ashleyBase({ training_experience: 'intermediate', age: 35, fitness_goal: 'fat_loss', concurrent_activities: [] } as Partial<UserProfile>)
+  const nr = { ...plain } as UserProfile; (nr as unknown as Record<symbol, boolean>)[HEALTH_NOT_READ] = true
+  const ctx = { weekInBlock: 2, blockIndex: 2, isDeload: false }
+  check('workout formats: a health list not read gets EMOM at RPE 7 (the plain profile gets a harder format at 8)',
+    hiitKindFor(nr, 2) === 'emom' && rpeFor('hiit', nr, ctx) === 7 && hiitKindFor(plain, 2) !== 'emom' && rpeFor('hiit', plain, ctx) === 8,
+    [hiitKindFor(nr, 2), rpeFor('hiit', nr, ctx), hiitKindFor(plain, 2), rpeFor('hiit', plain, ctx)])
+  const iNr = intervalSession(nr, 2, 2, false), iPlain = intervalSession(plain, 2, 2, false)
+  check('cardio intervals: a health list not read is capped (RPE 7, 30 s work, 90 s easy) as a condition is',
+    iNr.targetRpe === 7 && iNr.rounds?.workSeconds === 30 && iNr.rounds?.restSeconds === 90 && iPlain.targetRpe === 8,
+    [iNr.targetRpe, iNr.rounds, iPlain.targetRpe])
+  const sportP = { ...plain, concurrent_activities: [{ name: 'Muay Thai', intensity: 0.8, days: ['Saturday'], movement_demands: [] }] } as unknown as UserProfile
+  const sportNr = { ...sportP } as UserProfile; (sportNr as unknown as Record<symbol, boolean>)[HEALTH_NOT_READ] = true
+  const shape = (['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as const).map(d => ({ day: d, kind: (d === 'Monday' || d === 'Friday') ? 'upper' : 'rest' }))
+  const cw = (p: UserProfile) => JSON.stringify(conditioningWeekFor(p as never, shape as never, 'Muay Thai'))
+  check('the sport conditioning week: a health list not read is "never all-out" at RPE 7, as a condition is (the plain one reaches 8)',
+    !/about 8 out of 10/.test(cw(sportNr)) && /about 7 out of 10, never all-out/.test(cw(sportNr)) && /about 8 out of 10/.test(cw(sportP)),
+    [cw(sportNr).slice(0, 200), cw(sportP).slice(0, 200)])
+  check('jumps: a health list not read holds them back (not known)', jumpsHeldBack(nr as never, { blockIndex: 2 }) === 'not_known' && jumpsHeldBack(plain as never, { blockIndex: 2 }) !== 'not_known',
+    [jumpsHeldBack(nr as never, { blockIndex: 2 }), jumpsHeldBack(plain as never, { blockIndex: 2 })])
+  // ...and the plan's own goal conditioning (getConditioningProfile): no recommended cardio above RPE 7 when not read.
+  const maxCardioRpe = (plan: MesocycleWeek[]) => Math.max(0, ...plan.flatMap(w => w.days.map(d => (d.recommendedCardio as { targetRpe?: number } | undefined)?.targetRpe ?? 0)))
+  // (A grid profile whose goal conditioning reaches RPE 8: a fat-loss dedicated day, measured 18 Dec 2026.)
+  const cp = buildProfile(generateAllCombinations().find(c => comboKey(c) === 'bodyweight|wrists|30-45|combat|intermediate|fat_loss|moderate|avoid')!)
+  const cnr = { ...cp } as UserProfile; (cnr as unknown as Record<symbol, boolean>)[HEALTH_NOT_READ] = true
+  const pPlan = gen('weekly-progression|conditioning-nr', cp), nPlan = gen('weekly-progression|conditioning-nr', cnr)
+  check('the plan\'s goal conditioning: a health list not read never above RPE 7 (the plain plan goes higher)', maxCardioRpe(nPlan) > 0 && maxCardioRpe(nPlan) <= 7 && maxCardioRpe(pPlan) > 7, [maxCardioRpe(nPlan), maxCardioRpe(pPlan)])
+}
+
+// A HOLDING LIFTER AT THE ESTIMATE BUYS NO REP (heldAtEstimate's second half: a week with no 'ceiling' mark of its own,
+// the weight at or over a fresh estimate, the same as the week before). A grid beginner with a health condition whose
+// block-4 bench carries to 30 kg, the estimate, as block 3 finished (measured 18 Dec 2026).
+{
+  const hp = { ...buildProfile(generateAllCombinations().find(c => comboKey(c) === 'full_gym|none|30-45|functional|beginner|hypertrophy|low|love')!), health_conditions: ['high_blood_pressure'] } as UserProfile
+  const plan = gen('weekly-progression|holding-repeat', hp)
+  let atEst = 0
+  const bought: string[] = []
+  for (const w of plan) {
+    if (w.is_deload || w.isCalibrationWeek) continue
+    for (const d of w.days) for (const ex of d.exercises) {
+      const entry = getExerciseEntry(ex.name)
+      if (!entry || ex.suggested_load_kg == null || !isExternallyLoaded(entry) || entry.prescription_type === 'distance_load' || !categorize(entry)) continue
+      if (smallestStepKg(entry) / ex.suggested_load_kg > smallLoadStepShare(entry)) continue
+      const est = prescribeLoad(entry, hp, { targetRpeLabel: ex.intensity, repRangeLabel: ex.reps, sets: ex.sets, isFirstBlock: (w.block_number ?? 1) === 1 }).starting_weight_kg
+      if (est == null || ex.suggested_load_kg < est) continue
+      atEst++
+      if (ex.rep_bump === 'bought') bought.push(`w${w.week_number} ${ex.name} ${ex.suggested_load_kg}x${ex.reps} (est ${est})`)
+    }
+  }
+  check(`a holding lifter at the estimate buys no rep (${atEst} rows at it)`, atEst >= 5 && bought.length === 0, bought.slice(0, 4))
+}
+
+function hasFamily(entry: NonNullable<ReturnType<typeof getExerciseEntry>>): boolean {
+  return ['squat', 'goblet_squat', 'bench', 'deadlift'].includes(categorize(entry) ?? '')
 }
 
 console.log(`\n${ran} checks ran`)

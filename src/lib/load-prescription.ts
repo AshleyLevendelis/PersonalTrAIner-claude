@@ -232,6 +232,20 @@ export interface LoadPrescriptionOptions {
    */
   forceStartingWeightKg?: number
   /**
+   * THE FORCED WEIGHT WAS CAPPED BY printedClimbCapKg (the lead's third review, 18 Dec 2026; CSCS, the lead's): a forced or
+   * stated week the cap bound is a HOLD. The caller rounded it DOWN to the plate (capToPlateKg), the row is held
+   * ('ceiling': "log a set and it can move again"), and generation repeats the week before, weight and reps. 'backstop'
+   * for a lifter climbing past the estimate, 'estimate' for one the app may not progress freely (printedCeilingHolds).
+   */
+  forcedCapHeld?: 'backstop' | 'estimate'
+  /**
+   * A PROBE, NEVER PRINTED (estimateEffectiveTotalKg, the rotation guard's yardstick): the table-ceiling warning stays
+   * quiet. Traced 18 Dec 2026 (the lead's lead): the "Dumbbell Hip Thrust computed 78-82 kg, above the 48 kg ceiling"
+   * warning came only from this probe, for advanced lifters whose hip thrust outgrows one dumbbell. No printed row
+   * carried it; the clamp still applies to the probe's number.
+   */
+  quietTableCeiling?: boolean
+  /**
    * The prescribed rep range for this exercise this week, e.g. '8-12'. Now
    * does double duty: it's the actual input to percentOf1RM (not just cosmetic
    * text for the progression-basis message), so an inaccurate or missing
@@ -1330,6 +1344,26 @@ export function takesPlateCalculator(entry: ExerciseEntry | undefined): boolean 
 const NEVER_PLATE_LOADED = new Set(['medicine ball', 'kettlebell', 'weighted backpack', 'resistance band'])
 
 /** Round to something actually loadable rather than a number like 43.7kg. */
+/**
+ * ROUND DOWN TO THE PLATE, for a weight a cap has bound (the lead's third review, 18 Dec 2026): a 40 kg stated squat
+ * capped at 44 kg is 42.5, never the 45 the nearest plate would give. Never below the implement's floor (an empty bar
+ * is the lightest a bar goes, whatever the cap).
+ */
+export function roundDownToPlate(kg: number, mode: LoadingMode): number {
+  const step = PLATE_STEP_KG[mode]
+  return Math.max(LOADING_FLOOR_KG[mode], Math.floor(kg / step + 1e-9) * step)
+}
+
+/**
+ * A weight under a cap: the weight itself when its plate stays at or under the cap, else the cap rounded DOWN to the
+ * plate (`bound`). Asked of the PLATE, not the raw number: a 16.4 kg carry under a 17.4 kg cap is 17.5 on a stack, past
+ * the cap, so the cap binds and it is 15.
+ */
+export function capToPlateKg(kg: number, capKg: number, mode: LoadingMode): { kg: number; bound: boolean } {
+  return roundToPlate(kg, mode) > capKg + 1e-9 && roundDownToPlate(capKg, mode) < roundToPlate(kg, mode)
+    ? { kg: roundDownToPlate(capKg, mode), bound: true } : { kg, bound: false }
+}
+
 export function roundToPlate(kg: number, mode: LoadingMode): number {
   const floor = LOADING_FLOOR_KG[mode]
   const step = PLATE_STEP_KG[mode]
@@ -1456,8 +1490,29 @@ export function printedBackstopShare(profile: { training_experience?: string | n
  * backstop. ONE function for every road that forces a printed weight past the estimate: the block carry, a known
  * (stated) lift's weekly climb, and a ban's replacement crossing into a new block.
  */
+/**
+ * THE IMPROVISED-LOAD STRAP LIMIT FOR THIS LIFTER, from the level as the app KNOWS it (the lead's third review, 18 Dec
+ * 2026): a level not read (knownLevelOf null) gets the beginner's limit, never the novice default a raw read gave it.
+ */
+export function improvisedStrapLimitKg(profile: { training_experience?: string | null } | null | undefined): number {
+  const level = knownLevelOf(profile) ?? 'beginner'
+  return IMPROVISED_IMPLEMENT_CEILING_KG[level as keyof typeof IMPROVISED_IMPLEMENT_CEILING_KG] ?? IMPROVISED_IMPLEMENT_CEILING_KG.beginner
+}
+
 export function printedClimbCapKg(freshKg: number, holds: boolean, profile: { training_experience?: string | null }): number {
   return holds ? freshKg : freshKg * (1 + printedBackstopShare(profile))
+}
+
+/**
+ * THE STATED CLIMB, ONE DEFINITION (the lead's third review, 18 Dec 2026): a lift priced from a weight he stated at setup
+ * steps `steps` printed weekly steps (printedWeeklyStepKg, from `fromKg`) a loading week, under printedClimbCapKg over a
+ * fresh estimate at this week's reps and effort, never below `fromKg` (a cap never pulls a week below the one before).
+ * Where the cap binds the weight rounds DOWN to the plate and the week is a hold (`bound`). Generation's weeks 2-3 and
+ * every edit road (a swap's or a ban's week stepping from the lift's own last week) call this.
+ */
+export function statedClimbKg(entry: ExerciseEntry, category: string | null, fromKg: number, steps: number, freshKg: number, holds: boolean, profile: { training_experience?: string | null }): { kg: number; bound: boolean } {
+  const stepped = fromKg + steps * printedWeeklyStepKg(entry, category, fromKg)
+  return capToPlateKg(stepped, Math.max(printedClimbCapKg(freshKg, holds, profile), fromKg), loadingMode(entry))
 }
 
 /**
@@ -2330,16 +2385,18 @@ export function prescribeLoad(
   if (trunk != null) {
     // EVERY CEILING HOLDS ON A FORCED TRUNK WEIGHT TOO (the lead's review of b1575ff, MUST 1): the table, his stated
     // kit limit and the improvised-implement cap, as on every other lift.
-    const cap = Math.min(effectiveLoadingCeilingKg(entry, null, profile), isImprovisedLoadImplement(entry) ? IMPROVISED_IMPLEMENT_CEILING_KG[profile.training_experience || 'novice'] : Infinity)
+    const cap = Math.min(effectiveLoadingCeilingKg(entry, null, profile), isImprovisedLoadImplement(entry) ? improvisedStrapLimitKg(profile) : Infinity)
     const kg = Math.min(trunk, cap)
     const stated = statedCeilingKg(entry, profile)
+    // A forced trunk week a cap bound (forcedCapHeld) is a hold, as on every other lift.
+    const capHeld = options.forceStartingWeightKg != null && !!options.forcedCapHeld
     return {
       starting_weight_kg: kg,
       display: `~${kg}kg`,
-      basis: 'A light start from your body weight and level: add reps before weight.',
+      basis: capHeld && kg >= trunk ? (options.forcedCapHeld === 'backstop' ? BACKSTOP_BASIS : ESTIMATE_CEILING_BASIS) : 'A light start from your body weight and level: add reps before weight.',
       load_source: 'estimate',
       per_set: null,
-      hold: kg < trunk ? (stated != null && kg >= stated ? 'stated_limit' : 'implement') : null,
+      hold: kg < trunk ? (stated != null && kg >= stated ? 'stated_limit' : 'implement') : capHeld ? 'ceiling' : null,
     }
   }
   if (!category) {
@@ -2378,6 +2435,7 @@ export function prescribeLoad(
   let rampArrived = false
   // A climbing lift held at its backstop (printedBackstopShare): the same "log a set and it moves" as an arrived ramp.
   let backstopHeld = false
+  let backstopBinds = false
   let climbedIntoTableCeiling = false
   let floorHeld = false
   let implementHeld = false
@@ -2397,6 +2455,7 @@ export function prescribeLoad(
     // number (baseline + N increments, or last session's weight ± an
     // increment). Nothing here should re-derive or re-scale it; only round
     // it to something loadable.
+    // (A week a cap bound arrives already rounded DOWN to the plate: capToPlateKg, the one place that rounds a cap.)
     rounded = roundToPlate(options.forceStartingWeightKg, mode)
   } else {
     // Carries are dosed by distance ("40m"), not reps — parsing that label
@@ -2476,7 +2535,15 @@ export function prescribeLoad(
     if (mode === 'dumbbell' && ISOLATION_PAIR_FROM_BAR.has(category)) estimate = estimate * DUMBBELL_PAIR_OF_BAR
     if ((mode === 'dumbbell' || (mode === 'single_implement' && perSideLoad)) && PRESS_PAIR_FROM_BAR.has(category)) estimate = estimate * DUMBBELL_PAIR_PRESS_OF_BAR
 
-    if (options.unverifiedPreviousLoadingWeekKg != null && !fromKnownWeight) {
+    if (options.unverifiedPreviousLoadingWeekKg != null && fromKnownWeight) {
+      // A STATED LIFT STEPPING FROM ITS OWN LAST WEEK on an edit road (a swap or a ban, the lead's third review): the
+      // stated number is the estimate, and the climb is generation's own (statedClimbKg), never the flat estimate.
+      const climbHolds = options.estimateCeiling !== false
+      const climbed = statedClimbKg(entry, category, options.unverifiedPreviousLoadingWeekKg, 1, estimate, climbHolds, profile)
+      rampArrived = climbed.bound && climbHolds
+      backstopHeld = climbed.bound && !climbHolds
+      estimate = climbed.kg
+    } else if (options.unverifiedPreviousLoadingWeekKg != null && !fromKnownWeight) {
       // Every loading week after calibration, still no verified number for
       // this exercise — see UNVERIFIED_RAMP_STEP_KG's doc comment. Applied
       // post per-side-halving so the previous value and the step are in the
@@ -2504,6 +2571,8 @@ export function prescribeLoad(
       // it by the implement's rounding holds there, never drops back a plate).
       const climbTop = Math.max(backstop, options.unverifiedPreviousLoadingWeekKg)
       backstopHeld = !ceilingHolds && stepped > climbTop
+      // The backstop itself binds (not the week before it holds at): round it DOWN to the plate below.
+      backstopBinds = backstopHeld && backstop > options.unverifiedPreviousLoadingWeekKg
       estimate = ceilingHolds ? Math.min(stepped, estimate) : Math.min(stepped, climbTop)
     }
 
@@ -2511,7 +2580,8 @@ export function prescribeLoad(
     // scope. A number rounded UP to the bar or the lightest pair is held by
     // the equipment, not by anything about the trainee.
     floorHeld = estimate < LOADING_FLOOR_KG[mode]
-    rounded = roundToPlate(estimate, mode)
+    // HELD AT THE BACKSTOP, ROUNDED DOWN (the lead's third review): the nearest plate could stand past the backstop.
+    rounded = backstopBinds ? roundDownToPlate(estimate, mode) : roundToPlate(estimate, mode)
   }
 
   // SAFETY ceiling — general per-implement cap, checked before the
@@ -2535,7 +2605,7 @@ export function prescribeLoad(
   // A PRINTED WEEK CLIMBING PAST THE ESTIMATE (estimateCeiling false, 17 Dec 2026) reaches the implement's top by design:
   // that is the weight arriving at the heaviest the kit goes, not an upstream fault, so it is held and said, not warned.
   const climbingPastEstimate = options.forceStartingWeightKg == null && climbedIntoTableCeiling
-  if (rounded > tableCeiling && !climbingPastEstimate) {
+  if (rounded > tableCeiling && !climbingPastEstimate && !options.quietTableCeiling) {
     console.warn(
       `[Load Prescription] "${entry.name}" computed ${rounded}kg, above the ${tableCeiling}kg realistic ` +
       `ceiling for its implement — clamping. This is a safety net, not a fix: something upstream produced ` +
@@ -2560,7 +2630,7 @@ export function prescribeLoad(
     // strap/posture limit is a safety judgement about the implement, not a
     // statement about the trainee, so someone insisting their rucksack takes
     // 40kg still gets the experience-scaled figure.
-    const strapLimit = IMPROVISED_IMPLEMENT_CEILING_KG[profile.training_experience || 'novice']
+    const strapLimit = improvisedStrapLimitKg(profile)
     const statedBag = statedCeilingKg(entry, profile)
     const beforeImplementCap = rounded
     rounded = Math.min(rounded, statedBag == null ? strapLimit : Math.min(strapLimit, statedBag))
@@ -2596,6 +2666,8 @@ export function prescribeLoad(
     ? (statedLimit!.noun === 'bag'
         ? `Held at ${statedLimit!.kg}kg — as much as you've told me your bag holds. The reps go up instead.`
         : `Held at your ${statedLimit!.kg}kg ${statedLimit!.noun} — the heaviest you've told me you have. The reps go up instead.`)
+    : options.forceStartingWeightKg != null && options.forcedCapHeld
+    ? (options.forcedCapHeld === 'backstop' ? BACKSTOP_BASIS : ESTIMATE_CEILING_BASIS)
     : options.forceStartingWeightKg != null
     ? (options.loadIsProgressing === false
         ? buildRepsProgressionBasis(options.repRangeLabel)
@@ -2612,7 +2684,7 @@ export function prescribeLoad(
         ? RAMP_PRICE_BASIS
       : options.isCalibrationWeek && !fromKnownWeight
         ? 'Loads start deliberately light — find the weight where the last rep feels like RPE 7 (3 reps left), log it, and next week builds from YOUR numbers.'
-        : options.unverifiedPreviousLoadingWeekKg != null && !fromKnownWeight
+        : options.unverifiedPreviousLoadingWeekKg != null && (!fromKnownWeight || rampArrived || backstopHeld)
           ? (rampArrived
               // THE RAMP HAS ARRIVED AND THE WEIGHT WILL NOT MOVE AGAIN on
               // its own. The sentence beneath this one — "this week goes up
@@ -2683,7 +2755,7 @@ export function prescribeLoad(
     basis,
     load_source: fromKnownWeight ? 'known_weight' : bodyAssumed ? 'assumed_body' : 'estimate',
     per_set,
-    hold: implementHeld ? 'implement' : statedHeld ? 'stated_limit' : tableCeilingHeld ? 'implement' : floorHeld ? 'floor' : (rampArrived || backstopHeld) ? 'ceiling' : null,
+    hold: implementHeld ? 'implement' : statedHeld ? 'stated_limit' : tableCeilingHeld ? 'implement' : floorHeld ? 'floor' : (rampArrived || backstopHeld || (options.forceStartingWeightKg != null && options.forcedCapHeld)) ? 'ceiling' : null,
   }
 }
 
@@ -2716,6 +2788,7 @@ export function estimateEffectiveTotalKg(entry: ExerciseEntry, profile: UserProf
     targetRpeLabel: `RPE ${RELATIVE_LOAD_REFERENCE_RPE}`,
     repRangeLabel: String(RELATIVE_LOAD_REFERENCE_REPS),
     sets: 1,
+    quietTableCeiling: true,
   })
   if (load.starting_weight_kg == null) return null
   // A per-side prescription is already one side's number — double it back to

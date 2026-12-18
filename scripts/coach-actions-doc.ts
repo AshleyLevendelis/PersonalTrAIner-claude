@@ -11,6 +11,7 @@ const RULE_WORDS: Record<import('../src/lib/offer-rules').WordsRule, string> = {
   standing: 'never off one occasion', today: 'never when asked "from now on"', definite: 'never off a maybe',
   kit: 'never when asked to hold or pause', elsewhere: 'never unless somebody else cooks it',
   triaged: 'say which kind of pain it is, never sharp, one-sided or getting worse', trained: 'never once working sets are logged today',
+  nogym: 'never when he says he has no gym (home, a hotel, no kit): the no-kit workout instead',
 }
 
 export function renderCoachActionsDoc(): string {

@@ -112,7 +112,18 @@ export function designNoKitSession(input: {
     notes.push(`${finisher}: ${f.on} seconds on, ${f.off} off, ${f.rounds} rounds, to finish. Skip it if you're short on time.`)
   }
   // About 1.5 minutes a set with its rest; the finisher its own rounds.
-  const est = Math.round((items[0].minutes ?? 4) + items.slice(1).reduce((a, i) => a + (i.exercise === finisher ? (i.sets ?? 0) : (i.sets ?? 3) * 1.5), 0))
+  const estimate = () => (items[0].minutes ?? 4) + items.slice(1).reduce((a, i) => a + (i.exercise === finisher ? (i.sets ?? 0) : (i.sets ?? 3) * 1.5), 0)
+  // THE MINUTES HE HAS ARE A CEILING (his live report, 18 Dec 2026: asked for 30, the card said 39). Over it, what goes
+  // first is what a coach cuts first: the finisher (optional by design), then a set off the trunk work. The strength
+  // work is never touched: those two always bring it under from 15 minutes up (test:home-workout prices every level,
+  // day and length 15-60), so no further step exists to cut a set or a move.
+  if (estimate() > minutes && finisher) {
+    items.splice(items.findIndex(i => i.exercise === finisher), 1)
+    notes.length = 0
+  }
+  const coreItem = core ? items.find(i => i.exercise === core) : undefined
+  if (estimate() > minutes && coreItem && (coreItem.sets ?? 3) > 2) coreItem.sets = 2
+  const est = Math.round(estimate())
   const focus = input.planned?.focus?.trim()
   return { name: focus ? `${focus}, no kit` : 'No-kit workout', items, notes, minutes: est }
 }
