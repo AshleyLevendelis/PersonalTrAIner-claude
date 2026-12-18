@@ -2,13 +2,58 @@
 
 Newest first. One line each.
 
+- [ ] **HOME WORKOUT FIX, 18 DEC 2026, builder H1, branch `claude/home-workout-fix` (needs the `chat-gemini` deploy; new
+  wording for his sign-off below).** CAUSE CONFIRMED in the code as the lead traced it (the model's real args still unseen):
+  the kind tool's description invited "I can't do weights today", nothing routed no-gym words to `no_kit`, the kind card is
+  built from the profile's gym kit and 45-60, and its `reason` was drawn as the card's last line. ALSO FOUND: the no-kit
+  design itself overshot a short time (15 minutes priced 17, 25 priced 26), and its card never said how long. CHANGED: (1)
+  ROUTE, one converter (`offer-rules.ts noGymWorkout`, synced): his words read whole-word (`saysNoGym`: at/from home, a
+  home workout, hotel, travelling, no gym, can't/won't make it or get to the gym, no equipment/kit/weights; a home, hotel
+  or garage GYM is kit and does not count) and his minutes (`minutesSaid`: "30min", "20 mins", "half an hour", "an hour").
+  The coach's server turns a `propose_session_kind_today` call on those words into `propose_own_workout` design no_kit,
+  saved on today, with HIS minutes and the model's text dropped (`chat-gemini/home-route.ts`, before the call is read and
+  before the checkpoint); the app does the same before its own checkpoint, so an undeployed coach lands the same card. The
+  backstop: the kind card's words rule gains `nogym` (refused with "I've left today's session as it is. I can build you a
+  no-kit workout for where you are instead. How long have you got?"). The kind tool's description, §3d4 and the own-workout
+  line say the same. (2) MINUTES A CEILING (CSCS, mine): his words first, then the coach's number, then (item 4) his usual
+  length from the budget table, 60 at most (was a flat 30); over the minutes, the finisher goes first, then one trunk set;
+  the strength work is never cut, and measured over 736 sessions (4 levels, 4 days, 15-60 minutes) those two always fit,
+  so no further step was built (two I wrote were dead code, found by mutation, removed). The card now says "About N
+  minutes." and, standing in for a plan session, "Just today — <day> is back to normal next week." (his liked line, the
+  kind card's own words). His request: about 26 minutes, warm-up, Towel Row, Table Row, Prone Y-T Raises, Plank, an
+  optional burpee finisher (on the harness's Upper Pull & Core day); "Instead of today's Upper Pull & Core" or "As well as it".
+  (3) THE COACH'S REASON IS NEVER A CARD LINE, every kind: `card-rationale.ts withoutCoachReason` at the one place coach
+  cards are stored drops a rationale equal to the tool's `reason` (about twenty builders passed it); his quoted words
+  (origin_verbatim_quote) and the app's own sentences ("First on your swap list for ...") stay; every card keeps its lead,
+  rows and the app's lines, so none loses its only explanation. The 14 tool descriptions that promised "shown on the card
+  as the rationale" now say "never shown". A rest day's stored `reason` is untouched (payload, not a card line). CSCS
+  REVIEW: (1) effect: a home day keeps the planned day's pattern (a pull day stays pulls) instead of a gym session of
+  another pattern with gym loads; (2) takes away: only the optional finisher and a trunk set when time is short; a
+  no-minutes request now gets up to 4 strength moves at a 45-60 setting, not 3; (3) fundamentals: pattern, order and hard
+  stops as E15 built them; (4) no floor redefined: the 15-60 clamp is unchanged, the 30-minute default is replaced by his
+  usual length (said here); (5) in scope. CHECKS: `test:home-workout` (56, new), `verify:home-workout` (25, new: his exact
+  message with the coach's live mistake; the card has no barbell or gym kit, "About 26 minutes", no coach line, "Just
+  today", the two choices; Instead swaps today; a kind he asked for still comes without the coach's reason; 15 minutes in
+  a hotel prices 15); exam case `home-workout-30-min` (the exam is stale by design until re-run on his machine).
+  MUTATIONS: test gate 25 tried, 20 caught first time; two source checks a mutation dodged were tightened, then caught;
+  two missed because they removed steps that never ran (a set off each strength move, a move cut), so those steps were
+  deleted, and the one left (the trunk set) was then caught. Driver: 8 tried, 6 caught first time, the minutes reader
+  caught once section D (15 minutes) was added; the finisher drop binds only at 25 minutes and the driver does not reach
+  it (the gate does). SWEEP on e204295: test 582 of 587
+  (meal-quality and schema-parity environmental; coach-exam-fresh stale by design; bundle 1 kB over and one dead export,
+  both fixed in b5b77d2), drivers 49 of 49 (every driver naming the proposal card, plus this one); test:quality on b5b77d2 passed: 0 of 9,216 below the 7.2 floor, average 11.72 (the rules it lists as moved match the committed weekly-progression work, none from this change).
+  NOT DONE: `propose_session_rebuild` and `propose_session_shorten` take no-gym words the same way and would build from gym
+  kit too (same shape, not routed: lead's call); a quoted rationale is not checked to be a substring of his message; the
+  real model's choice is unproven until the exam runs. FOR ASHLEY'S SIGN-OFF (new wording): the refusal line above (shown
+  only if the route ever misses); "About N minutes." and the "Just today" line on the no-kit card (existing sentences, new
+  place); and the coach's note under cards is gone on every card.
 - [ ] **WORKOUT DESIGNER: ANY WORKOUT FROM THE CHAT, ONE DAY OR EVERY WEEK, 18 DEC 2026, his request, lead (queued after
   H1).** His words: "The chat should be able to generate all kinds of workouts ... for just an individual day, or
   reoccurring." His ruling the same day: "keep asking instead or as well as each time". Traced: only the bodyweight no_kit
   template and the plan trim exist. There is no kit-aware designer, no circuit, no recurrence and no assault bike entry.
   Plan and CSCS calls: `docs/plans/workout-designer.md`. Builder H2 starts once H1 (the home-workout routing fix) is
   merged, because both touch the coach's own-workout road.
-- [ ] **"30 MIN HOME WORKOUT" GOT A GYM SESSION, 18 DEC 2026, his live report, lead (traced, NOT FIXED).** He typed "I can't
+- [x] **"30 MIN HOME WORKOUT" GOT A GYM SESSION, 18 DEC 2026, his live report, lead (traced; FIXED by builder H1, entry above).** He typed "I can't
   make it to the gym today. Can you give me a 30min home workout" and got "Want me to make today a bodybuilding session
   instead of Upper Pull & Core?", listing barbell squats at 82.5 kg and 36 kg dumbbells, "About 39 minutes", and a last line
   "Can't make the gym, requests a 30-minute home workout". He rated it 2/10 (Gemini said the same). Cause, traced from the
