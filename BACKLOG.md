@@ -43,7 +43,18 @@ Newest first. One line each.
   (`measure:printed-progression --grid=37`, against d5bfacc): pairs up 4,553 -> 4,566; held 14,983 -> 14,970 of which reps
   climbed 14,748 -> 14,097 and flat 235 -> 873 (held weeks now repeat); block on block rose 3,573 -> 3,438, fell 345 -> 420
   (no inflated carry from bought reps); main lifts with an identical block 22 -> 20. His bench (advanced) weeks 13-15:
-  105 / 107.5 / 107.5 x 6-8 (was 107.5 x 7-9). No new wording.
+  105 / 107.5 / 107.5 x 6-8 (was 107.5 x 7-9). FULL SWEEP on 70c0fec (every `test:` but the two database ones, plus six
+  kit, offer and setup drivers): 587 passed, 4 failed; fixed since: `test:bundle` (1-3 kB over, budgets to today's
+  measurement), `test:app-decisions` (the open-time clamp is a decision: a why-sheet line, FOR ASHLEY: "When a planned
+  weight is above the heaviest weight you said your kit has, it comes down to that limit, never lower than it.");
+  `test:coach-exam-fresh` as on 4077d0e (his machine); `test:calibration-search` "a second sweep changes nothing" failed
+  inside the sweep and passed alone three times, as the lead saw on 4077d0e: intermittent, not traced, its check now
+  prints what moved. test:quality held the floor (0 of 9,216 below, 11.72). FOR THE LEAD, A METRIC COST: the scorer's
+  `frozen_week` (a week's load and reps unchanged from the last) now fires on 5,414 plans (58.7%), against 4,568 in the
+  committed report and 2,437 after job 1. That is the two rulings working as written: a week held at the backstop or the
+  estimate repeats exactly (no rep bump), and the scorer counts it as frozen. Whether the scorer should exempt a week held
+  at the backstop (which says why on the row) changes what the rule measures: the lead's call, not built. No other new
+  wording.
 - [ ] **WEIGHTS THAT GO UP, JOB 1: THE LEAD'S REVIEW FIXED, 18 DEC 2026, builder, branch `claude/weekly-progression`.** Each
   finding verified first; CSCS calls are the lead's (his delegation), basis below. (1) BLOCKER, a lower kit limit left
   climbed weeks above it: `repriceForCorrectedProfile` kept a stored row when the before/after estimates matched, and a
