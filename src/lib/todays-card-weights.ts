@@ -18,7 +18,7 @@ import { easesWeights, easeWeightKg, easeAddedKg, layoffWeightFrom, liftLayoff, 
 import { layoffLiftNote, staleLiftNote } from './coach-voice'
 import { planDaysForDate } from './plan-week'
 import { addDays as addDaysIso } from './session-move'
-import { lateInPregnancy, isPregnant, PREGNANCY_HOLD_NOTE, pregnancyHoldAfterDeloadNote } from './health-conditions'
+import { lateInPregnancy, isPregnant, healthConditionsKnown, PREGNANCY_HOLD_NOTE, pregnancyHoldAfterDeloadNote } from './health-conditions'
 import { prescribedRepsHigh } from './set-plausibility'
 import { getExerciseEntry, getExerciseId, isIndicatedFor, type ExerciseEntry } from './exercise-db'
 import { getLastSessionSets } from './set-log-store'
@@ -702,7 +702,8 @@ async function bodyweightCard(
     repLow: range[0],
     repHigh: range[1],
     allowance: bodyweightAllowanceOf(ex, { profile, mesocycle, currentWeek, layoff }),
-    pregnant: isPregnant(profile),
+    // A health list not read is not known (pregnancy lives there): no added weight offered (fails safe, 18 Dec 2026).
+    pregnant: isPregnant(profile) || !healthConditionsKnown(profile),
     holdForPregnancy: lateInPregnancy(profile, today),
     // 20 only where the lift's resistance can be raised (his 18 Nov ruling); bodyweight alone is not capped BELOW the
     // plan's own top. ...BUT THE CHASE PAST THE TOP STOPS AT 20 (11 Dec 2026, Builder B4, CSCS): once a ticked set logs

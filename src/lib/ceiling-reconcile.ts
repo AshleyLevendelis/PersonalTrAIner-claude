@@ -28,7 +28,7 @@
 // became known late.
 // ---------------------------------------------------------------------------
 
-import { statedCeilingKg } from './load-prescription'
+import { statedCeilingKg, prescribeLoad } from './load-prescription'
 import { getExerciseEntry } from './exercise-db'
 import { rebuildAgainstProfile, type PlanEditContext } from './plan-adaptations'
 import { saveMesocycleWeek } from './mesocycle-persistence'
@@ -179,7 +179,17 @@ export async function repriceOverCeiling(
       for (const ex of day.exercises) {
         const entry = getExerciseEntry(ex.name)
         const ceiling = entry ? statedCeilingKg(entry, profile) : null
-        exercises.push(entry && ceiling != null && ex.suggested_load_kg != null && ex.suggested_load_kg > ceiling
+        const isOver = entry && ceiling != null && ex.suggested_load_kg != null && ex.suggested_load_kg > ceiling
+        // A ROW OUTSIDE THE TESTING WEEK IS CLAMPED TO THE LIMIT (the lead's review, 18 Dec 2026; CSCS, the lead's): re-priced
+        // through the replacement road it took the testing week's find-your-weight price and could print below the week
+        // before. Clamped through prescribeLoad (rounding, units, per-set rows and every other clamp), its four fields
+        // together; everything else about the row stays.
+        if (isOver && !week.isCalibrationWeek) {
+          const load = prescribeLoad(entry!, profile, { forceStartingWeightKg: ceiling!, targetRpeLabel: ex.intensity ?? '', repRangeLabel: ex.reps, sets: ex.sets })
+          exercises.push({ ...ex, suggested_load: load.display, suggested_load_kg: load.starting_weight_kg, per_set_load: load.per_set, load_guidance: load.basis })
+          continue
+        }
+        exercises.push(isOver
           // The same lift, re-priced: what it stands in for and what he swapped it for stay with it.
           ? { ...(await buildReplacementSlot(ex, entry, profile, week, isMainLiftSlot(ex), planCalibrates, undefined, hold)), ...(ex.stands_in_for ? { stands_in_for: ex.stands_in_for } : {}), ...(ex.swapped_for ? { swapped_for: ex.swapped_for } : {}) }
           : ex)

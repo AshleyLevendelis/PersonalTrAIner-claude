@@ -17,14 +17,14 @@ import {
 import { PREGNANCY_LATE_EXCLUDED, PREGNANCY_LATE_REPLACEMENTS, lateReplacementKind, PELVIC_FLOOR_WARMUP_ITEM, pregnancyExclusion as pregnancyExclusionLate } from './pregnancy-rules'
 import { isOlderBeginner, needsBeginnerSafeguards, beginnerSafeguardExclusion, olderAdultExclusion, OLDER_BEGINNER_REASON_TEXT, OLDER_BEGINNER_FOUNDATIONS } from './older-beginner'
 import { buildWarmup, getWarmupReserveSeconds, rebuildWarmup, resolveLoadFields, shortenRampsToFit, withBalanceWork, PRIMER_INTENSITY } from './warmup'
-import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor, shownLoadSource, testingWeekFactor, impliedMaxKg, weightForMaxKg, smallestStepKg, smallLoadStepShare, printedBackstopShare } from './load-prescription'
+import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor, shownLoadSource, testingWeekFactor, impliedMaxKg, weightForMaxKg, smallestStepKg, smallLoadStepShare, printedClimbCapKg, printedWeeklyStepKg } from './load-prescription'
 import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
   shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase,
 } from './periodization'
 import { rebuildLoadForExercise, holdLatePregnancyWeek, planWeekIsLate } from './late-pregnancy-hold'
 import { snapPlanStart, planWeekStartDate } from './plan-week'
-import { hasHealthCondition, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
+import { hasHealthCondition, healthConditionsKnown, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
 import { pregnancyExclusion, pregnancyWarning } from './pregnancy-rules'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
 import { HEAVY_TRACKS, activityDays, reorderTracksForClassDays, effectiveRecoveryCapacity } from './concurrent-activity'
@@ -9304,7 +9304,7 @@ export function generateMesocycle(
    * progresses. Their log, the deload, "Too hard holds" and every ceiling still apply.
    */
   // (lifter-context.ts printedCeilingHolds: one predicate with the edit roads; why it differs from catchUpBarred is there.)
-  const healthConditionHolds = hasHealthCondition(profile)
+  const healthConditionHolds = hasHealthCondition(profile) || !healthConditionsKnown(profile)
   const printedCeilingHolds = (entry: ExerciseEntry): boolean => printedCeilingHoldsFor(rampLifter, entry, healthConditionHolds)
   /**
    * THE NEW BLOCK'S FIRST LOADING WEEK FROM THE LAST BLOCK (17 Dec 2026; steps 1, 5 and 7 of the plan). The lift's best max
@@ -10222,7 +10222,7 @@ export function generateMesocycle(
           // 1 was dated today and a woman 20 weeks pregnant had RPE 7-8 in weeks 13-15 of the plan, 32-35 weeks along.
           // weekCounter is the week of the plan, counted from today, as the date it will actually be trained.
           const lateWeek = planWeekIsLate(profile, planStart, weekCounter)
-          const intensity = isPrimer ? ex.intensity : resolveTargetRpe(phase, experience, w, isDeload, lateWeek ? LATE_PREGNANCY_SET_RPE_CEILING : hasHealthCondition(profile) ? HEALTH_SET_RPE_CEILING : undefined)
+          const intensity = isPrimer ? ex.intensity : resolveTargetRpe(phase, experience, w, isDeload, lateWeek ? LATE_PREGNANCY_SET_RPE_CEILING : (hasHealthCondition(profile) || !healthConditionsKnown(profile)) ? HEALTH_SET_RPE_CEILING : undefined)
 
           let load = null as ReturnType<typeof prescribeLoad> | null
           // Independent of the load branch below — an assistance exercise
@@ -10304,11 +10304,18 @@ export function generateMesocycle(
               // A carry keeps it: its lever past the estimate is distance (the frozen-carry walk), never a heavier bag.
               estimateCeiling = previousForThisLift == null || isCarry || printedCeilingHolds(dbEntry)
             }
+            // A LIFT PRICED FROM A WEIGHT HE STATED AT SETUP (the lead's review, 18 Dec 2026; CSCS, the lead's): a stated set is
+            // a claim, not a logged set. The stated number is the estimate; weeks 2-3 step by the printed weekly step
+            // (printedWeeklyStepKg, never the raw percentage increment), capped by printedClimbCapKg below like every other
+            // road past the estimate.
+            const statedClimb = carriedKg == null && unverifiedPreviousLoadingWeekKg == null && baselineKg != null && rampLoad
+              && !unverifiedForCategory && (w === 2 || w === 3)
             if (carriedKg == null && unverifiedPreviousLoadingWeekKg == null && baselineKg != null) {
+              const step = !unverifiedForCategory ? printedWeeklyStepKg(dbEntry, category, baselineKg) : increment
               if (w === 2) {
-                forceStartingWeightKg = rampLoad ? baselineKg + increment : baselineKg
+                forceStartingWeightKg = rampLoad ? baselineKg + step : baselineKg
               } else if (w === 3) {
-                forceStartingWeightKg = rampLoad ? baselineKg + 2 * increment : baselineKg
+                forceStartingWeightKg = rampLoad ? baselineKg + 2 * step : baselineKg
               }
             }
 
@@ -10339,7 +10346,12 @@ export function generateMesocycle(
               if (carriedKg != null) {
                 // The carry is the lift's own (unlogged, at generation) history, so the printed backstop bounds it too:
                 // never more than printedBackstopShare above a fresh estimate at this week's reps and effort.
-                const cap = fresh == null ? null : printedCeilingHolds(dbEntry) ? fresh : fresh * (1 + printedBackstopShare(profile.training_experience))
+                const cap = fresh == null ? null : printedClimbCapKg(fresh, printedCeilingHolds(dbEntry), profile)
+                if (cap != null && forceStartingWeightKg > cap) forceStartingWeightKg = cap
+              } else if (statedClimb) {
+                // A STATED LIFT'S CLIMB: the stated number is the estimate (fresh prices from it), so the same backstop
+                // over it, or the estimate itself for a lifter who may not progress freely.
+                const cap = fresh == null ? null : printedClimbCapKg(fresh, printedCeilingHolds(dbEntry), profile)
                 if (cap != null && forceStartingWeightKg > cap) forceStartingWeightKg = cap
               } else if (fresh != null && forceStartingWeightKg > fresh * 1.25) {
                 forceStartingWeightKg = fresh
@@ -10442,7 +10454,14 @@ export function generateMesocycle(
               thisWeekPreCoherenceKg.set(dbEntry.name, already == null ? naturalKg : Math.min(already, naturalKg))
             }
 
-            const canBuyReps = !isCarry && !isDeload && !isCalibrationWeek
+            // A WEEK HELD AT THE BACKSTOP OR THE ESTIMATE REPEATS THE WEEK BEFORE, WEIGHT AND REPS (the lead's review, 18 Dec
+            // 2026; CSCS, the lead's): "it holds here until you log this lift" means the same week again, not a rep more,
+            // which would also inflate the max the next block is carried from. The same for a lifter the app may not
+            // progress freely (printedCeilingHolds) sitting at the estimate. A small load whose step is too big still
+            // climbs by reps (reps first is its progression, not a hold).
+            const heldAtEstimate = load.hold === 'ceiling' || (printedCeilingHolds(dbEntry) && !loadStepUnaffordable && naturalKg != null
+              && naturalKg >= (prescribeLoad(dbEntry, profile, { targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase, knownWorkingWeights, repRangeLabel: reps, loadIsProgressing: rampLoad }).starting_weight_kg ?? Infinity))
+            const canBuyReps = !isCarry && !isDeload && !isCalibrationWeek && !heldAtEstimate
               && dbEntry.prescription_type !== 'intervals'
               && dbEntry.prescription_type !== 'steady_state'
 

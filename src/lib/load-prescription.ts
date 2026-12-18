@@ -1,9 +1,9 @@
 import { equipmentTierFor, ownsKitItem, type KitItem } from './kit-list'
-import { knownTrainingLevel } from './training-level'
+import { knownTrainingLevel, knownLevelOf } from './training-level'
 import type { TrainingExperience, UserProfile } from './types'
 import { getExerciseEntry, INJURED_JOINTS, type ExerciseEntry } from './exercise-db'
 import { KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_RPE, percentOf1RM } from './working-weight'
-import { isPregnant } from './health-conditions'
+import { isPregnant, healthConditionsKnown } from './health-conditions'
 import { RAMP_PRICE_BASIS } from './coach-voice'
 
 // ---------------------------------------------------------------------------
@@ -1445,8 +1445,19 @@ export function printedWeeklyStepKg(entry: ExerciseEntry, category: string | nul
  * (an intermediate gains a few percent a month). A level not known: none, the estimate holds.
  */
 const PRINTED_BACKSTOP_BY_LEVEL: Record<string, number> = { beginner: 0.20, novice: 0.15, intermediate: 0.10, advanced: 0.10 }
-export function printedBackstopShare(level: string | null | undefined): number {
-  return PRINTED_BACKSTOP_BY_LEVEL[(level ?? '').toLowerCase()] ?? 0
+/** The share for this lifter, from the level as the app KNOWS it (knownLevelOf: a level not read is none). */
+export function printedBackstopShare(profile: { training_experience?: string | null } | null | undefined): number {
+  return PRINTED_BACKSTOP_BY_LEVEL[knownLevelOf(profile) ?? ''] ?? 0
+}
+
+/**
+ * THE MOST A PRINTED WEEK MAY STAND, given a fresh estimate at its reps and effort (the lead's review, 18 Dec 2026):
+ * the estimate itself for a lifter who may not progress freely (printedCeilingHolds), else the estimate plus the
+ * backstop. ONE function for every road that forces a printed weight past the estimate: the block carry, a known
+ * (stated) lift's weekly climb, and a ban's replacement crossing into a new block.
+ */
+export function printedClimbCapKg(freshKg: number, holds: boolean, profile: { training_experience?: string | null }): number {
+  return holds ? freshKg : freshKg * (1 + printedBackstopShare(profile))
 }
 
 /**
@@ -2488,7 +2499,7 @@ export function prescribeLoad(
       // The estimate itself, before the step, inside the implement's table: only then is a climb that reaches the table's
       // top the climb's doing (held and said); an estimate already over it is a real upstream fault and is still warned.
       climbedIntoTableCeiling = !ceilingHolds && roundToPlate(estimate, mode) <= getLoadingCeilingKg(entry, category)
-      const backstop = estimate * (1 + printedBackstopShare(profile.training_experience))
+      const backstop = estimate * (1 + printedBackstopShare(profile))
       // The backstop STOPS a climb; it never pulls a week below the one before (a block's first week carried to just over
       // it by the implement's rounding holds there, never drops back a plate).
       const climbTop = Math.max(backstop, options.unverifiedPreviousLoadingWeekKg)
@@ -2954,7 +2965,8 @@ export function addedLoadAllowance(
   // NO ADDED WEIGHT WHILE PREGNANT, in the plan and on the card alike (the lead's review of 4a53d10, SHOULD 1; CSCS,
   // the lead's): a belt or a weighted vest loads the trunk and the pelvic floor, and her rules already hold the effort
   // and the reps (pregnancy-rules.ts). One gate, here, read by generation (prescribeAddedLoad) and the card.
-  if (isPregnant(profile)) return null
+  // A health list not read is not known (pregnancy lives there): no added weight (fails safe, 18 Dec 2026).
+  if (isPregnant(profile) || !healthConditionsKnown(profile)) return null
 
   // A deload exists to back off. Recovery comes from doing less, not from
   // carrying the same belt for fewer reps — the same reason tempo skips it.

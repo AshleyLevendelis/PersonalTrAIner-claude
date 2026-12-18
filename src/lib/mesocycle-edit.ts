@@ -3,7 +3,7 @@ import type { MesocycleWeek, Exercise, UserProfile } from './types'
 import type { DayGuard } from './plan-guard'
 import { getSmartReplacements, NEAREST_PATTERN_FALLBACK, type ExerciseEntry, getExerciseEntry, dayLiftPatterns } from './exercise-db'
 import { getConstrainedPool, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS, withCompoundPlaced } from './exercise-plan'
-import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION, impliedMaxKg, weightForMaxKg } from './load-prescription'
+import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION, impliedMaxKg, weightForMaxKg, printedClimbCapKg } from './load-prescription'
 import { getGoalPolicy } from './goal-policies'
 import { resolveLoadFields, primerPrescription } from './warmup'
 import { PHASE_CONFIGS, getPhaseTempo, formatTempo, stepHoldSeconds } from './periodization'
@@ -992,8 +992,15 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
       const replacement = candidates[0].exercise
       const was = lastWeek.get(replacement.name)
       const sameBlock = was != null && was.block === (week.block_number ?? 1)
+      // Into a new block the weight carries through its max, under generation's own cap (printedClimbCapKg: the estimate
+      // plus the backstop, or the estimate for a lifter who may not progress freely), one function for both roads.
       const carriedKg = was == null ? null : sameBlock ? was.kg
-        : (() => { const m = impliedMaxKg(was.kg, was.reps, was.intensity); return m == null ? null : weightForMaxKg(m, oldSlot.reps, oldSlot.intensity) })()
+        : (() => {
+            const m = impliedMaxKg(was.kg, was.reps, was.intensity)
+            const kg = m == null ? null : weightForMaxKg(m, oldSlot.reps, oldSlot.intensity)
+            const fresh = prescribeLoad(replacement, profile, { targetRpeLabel: oldSlot.intensity ?? '', repRangeLabel: oldSlot.reps, sets: oldSlot.sets, isFirstBlock: false, knownWorkingWeights: knownWorkingWeightsFor(profile) }).starting_weight_kg
+            return kg == null || fresh == null ? kg : Math.min(kg, printedClimbCapKg(fresh, printedCeilingHolds(lifterContextOf(profile), replacement, hasHealthCondition(profile)), profile))
+          })()
       const previous = carriedKg == null || week.isCalibrationWeek ? undefined
         : { kg: carriedKg, step: sameBlock && swapStepsLoad(replacement, profile, week, oldSlot.intensity, isMainLiftSlot(oldSlot)) }
       const replaced = await buildReplacementSlot(oldSlot, replacement, profile, week, isMainLiftSlot(oldSlot), calibrates(mesocycle), previous, hold)

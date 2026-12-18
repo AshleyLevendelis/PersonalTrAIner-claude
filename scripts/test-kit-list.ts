@@ -658,9 +658,14 @@ async function main() {
     if (before?.name === e.name && c.known && c.kg > 0) climbed = { w: w.week_number, day: d.day, i, name: e.name, kg: c.kg }
   })
   const pick = climbed as { w: number; day: string; i: number; name: string; kg: number } | null
-  const inflated = pick ? bandPlan.map(w => w.week_number !== pick.w ? w : { ...w, days: w.days.map(d => d.day !== pick.day ? d : { ...d, exercises: d.exercises.map((e, i) => i !== pick.i ? e : { ...e, suggested_load_kg: pick.kg + 10 }) }) }) : bandPlan
+  const inflatedOnce = pick ? bandPlan.map(w => w.week_number !== pick.w ? w : { ...w, days: w.days.map(d => d.day !== pick.day ? d : { ...d, exercises: d.exercises.map((e, i) => i !== pick.i ? e : { ...e, suggested_load_kg: pick.kg + 10 }) }) }) : bandPlan
+  // ...and the same on the TRAINED day (week 1), which the clamp must never touch: what he trained is history.
+  const trainedRowIdx = bandPlan[0].days.find(d => d.day === BAND_TRAINED)?.exercises.findIndex(e => e.suggested_load_kg != null && e.tier !== 'tier_0_primer') ?? -1
+  const inflated = inflatedOnce.map(w => w.week_number !== 1 ? w : { ...w, days: w.days.map(d => d.day !== BAND_TRAINED ? d : { ...d, exercises: d.exercises.map((e, i) => i !== trainedRowIdx ? e : { ...e, suggested_load_kg: 999 }) }) })
   const climbedTrial = pick ? await hush(() => planKitChange({ ...bandParams, mesocycle: inflated })) : null
   const landed = pick && climbedTrial ? climbedTrial.mesocycle.find(w => w.week_number === pick.w)?.days.find(d => d.day === pick.day)?.exercises.find(e => e.name === pick.name)?.suggested_load_kg : null
+  const trainedKept = climbedTrial?.mesocycle.find(w => w.week_number === 1)?.days.find(d => d.day === BAND_TRAINED)?.exercises[trainedRowIdx]?.suggested_load_kg
+  check('...and a trained day is never clamped (history stays as it was)', trainedRowIdx >= 0 && trainedKept === 999, { trainedRowIdx, trainedKept })
   check(`a kept row climbed over the kit's ceiling comes down to it, and the card says so (mode ${climbedTrial?.mode})`, pick != null && climbedTrial?.mode !== 'rebuild' && landed != null && landed <= pick.kg && /down to the most your kit now allows/.test(climbedTrial!.summary.join(' ')), { pick, landed, summary: climbedTrial?.summary })
   const touched = bandTrial.touchedSlots
   say(`   "no bands": mode ${bandTrial.mode}, ${touched.length} slots, ${bandTrial.warmupsRebuilt} warm-ups re-made`)

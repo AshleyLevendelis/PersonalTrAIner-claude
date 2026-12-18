@@ -42,6 +42,21 @@ export function healthConditionsOf(profile: { health_conditions?: readonly strin
   return HEALTH_CONDITION_OPTIONS.map(o => o.value).filter(v => have.has(v))
 }
 
+/**
+ * A HEALTH-CONDITIONS LIST NOT READ STAYS NOT KNOWN (the lead's review, 18 Dec 2026; CSCS, fails safe). App fills a
+ * missing column with [] so the plan can build, and marks the profile (a symbol key: spreads keep it, JSON and the
+ * database never see it), the way LEVEL_NOT_READ and INJURIES_NOT_READ do. Pregnancy lives in this list, so the
+ * training-load readers (the printed climb, catch-up, the set effort cap, a rebuild's carried weight) treat not known
+ * as holding. Exercise-choice readers (pregnancy swaps, jump gates, rep floors) still read the list as written.
+ */
+export const HEALTH_NOT_READ: unique symbol = Symbol('health-not-read')
+export function healthConditionsKnown(profile: { health_conditions?: readonly string[] | null } | null | undefined): boolean {
+  // The MARK decides, as knownLevelOf's does: an absent list on a profile the app built itself (setup, a test fixture) is
+  // "none"; only a read that came back without the column is marked. No profile at all is not known.
+  if (!profile) return false
+  return !(profile as { [HEALTH_NOT_READ]?: boolean })[HEALTH_NOT_READ]
+}
+
 export function hasHealthCondition(profile: { health_conditions?: readonly string[] | null } | null | undefined): boolean {
   return healthConditionsOf(profile).length > 0
 }

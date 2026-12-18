@@ -2,6 +2,48 @@
 
 Newest first. One line each.
 
+- [ ] **WEIGHTS THAT GO UP, JOB 1: THE LEAD'S SECOND REVIEW (of d5bfacc) FIXED, 18 DEC 2026, builder, branch
+  `claude/weekly-progression`.** Each finding confirmed in the code first; the CSCS calls are the lead's (his
+  delegation). (1) SAFETY, stated lifts (skip the testing week, `known_*_kg`): weeks 2-3 stepped by the raw percentage
+  increment with no backstop and no `printedCeilingHolds`. CSCS (the lead's): a stated set is a claim, not a logged set;
+  the stated number IS the estimate. Now weeks 2-3 step by `printedWeeklyStepKg` and every forced printed weight past the
+  estimate goes through ONE cap, `printedClimbCapKg` (the estimate for a holding lifter, else the estimate plus the
+  backstop), on the block carry, the stated-lift climb and the ban's block crossing. Measured on an advanced lifter with
+  stated 110 / 150 / 190: 16 steps up, none over 2.5 kg upper / 5 kg lower, none past 10% over the stated estimate; a
+  health condition with the same numbers never above it. (2) A week held at the backstop or the estimate bought a rep
+  (87.5 x 8-10, then 9-11, then 10-12), inflating the next block's carry. CSCS (the lead's): it repeats the week before,
+  weight AND reps; the same for a holding lifter at the estimate; a small load still climbs by reps (its progression);
+  a carry still walks further (distance is its lever). (3) SAFETY, a health-conditions list not read read as "none"
+  (pregnancy lives there). Now marked like the level and the injuries (`HEALTH_NOT_READ`, App's profile read,
+  `healthConditionsKnown`: the MARK decides, as `knownLevelOf` does, so a profile the app built itself with no list is
+  none). FIXED, the training-load readers, all fail safe: the printed climb (`printedCeilingHolds`), catch-up on the card
+  (`catchUpBarred`), the set effort cap in generation (RPE 8), a rebuild's carried weight (`loadRuleApplies`), and added
+  weight / a belt (`addedLoadAllowance`, and the card's bodyweight step). LEFT AS WRITTEN, FOR THE LEAD (they read the
+  list for exercise choice or offers, not load): generation's pregnancy pool filter and exclusion reason
+  (exercise-plan ~6751, 6805, 7077, 7271), the pregnancy rep floor (~9086, 10034, exercise-dose 157/178), the phase list
+  (~9164-9168), late-pregnancy block swaps and holds (~9498, 11350, 11427, 11604, late-pregnancy-hold 120, keep-his-lifts
+  575), the conditioning effort cap (~6538, 8967), older-beginner 127, jump-gates 35, workout-types 47/104, the smart-block
+  and readiness offers' pregnant flag (smart-blocks-live 46, readiness-live 19), and the screens and coach
+  (ChatAssistant, ProfileScreen, NutritionDisplay, nutrition-targets, refusal-turn, cardio-days, cardio-days-advice,
+  conditioning-week, own-workout-*, cool-down, warmup, swap-advice, setup-answers-context, plan-invalidation, App). No
+  wording changed. (4) A ban's replacement crossing into a new block skipped generation's cap: now `printedClimbCapKg`,
+  priced with his stated numbers too (without them a stated deadlift's replacement fell 147.5 x 8-10 -> 115 x 10-12 at
+  block 3, measured). (5) The open-time ceiling sweep re-priced a loading row over the limit at the testing week's price
+  (below the week before): `repriceOverCeiling` (the sweep and the smart-blocks stops both use it) now CLAMPS a row
+  outside the testing week to the limit through prescribeLoad (four fields together); the testing week keeps its road.
+  ALSO: `printedBackstopShare` reads the level as the app knows it (`knownLevelOf`), so a filled-in level not read gets
+  none. CHECKS: `test:weekly-progression` 58 -> 73 (section 8: the real not-read paths for level, injuries and health; the
+  health-not-read plan, its RPE cap, catch-up, the belt, a rebuild's carry; stated lifts for a free and a holding lifter;
+  held weeks repeat; the ban with a holding lifter, on a plan with no testing week, since in a plan that tests the
+  replacement starts at the testing price and never reaches its estimate in 16 weeks (measured: the guard could not bind
+  there); the stated lift's ban across a block; the open-time clamp to the exact limit), rep-bumped rows no longer
+  skipped in the backstop and estimate checks; `test:kit-list` +1 (a trained day is never clamped). MUTATIONS, round 3:
+  15 tried, 15 caught (four missed first and each got a fixture that binds: the ban's holding lifter, the open-time clamp,
+  the rebuild's carry, the kit road's day guard; one more found the ban's missing stated numbers). MEASURED
+  (`measure:printed-progression --grid=37`, against d5bfacc): pairs up 4,553 -> 4,566; held 14,983 -> 14,970 of which reps
+  climbed 14,748 -> 14,097 and flat 235 -> 873 (held weeks now repeat); block on block rose 3,573 -> 3,438, fell 345 -> 420
+  (no inflated carry from bought reps); main lifts with an identical block 22 -> 20. His bench (advanced) weeks 13-15:
+  105 / 107.5 / 107.5 x 6-8 (was 107.5 x 7-9). No new wording.
 - [ ] **WEIGHTS THAT GO UP, JOB 1: THE LEAD'S REVIEW FIXED, 18 DEC 2026, builder, branch `claude/weekly-progression`.** Each
   finding verified first; CSCS calls are the lead's (his delegation), basis below. (1) BLOCKER, a lower kit limit left
   climbed weeks above it: `repriceForCorrectedProfile` kept a stored row when the before/after estimates matched, and a
