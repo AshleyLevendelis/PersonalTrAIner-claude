@@ -1,6 +1,7 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, type ReactNode } from 'react'
 import { lifterContextOf } from '@/lib/lifter-context'
-import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause } from '@/lib/offer-rules'
+import { withoutCoachReason } from '@/lib/card-rationale'
+import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause, minutesSaid, noGymWorkout } from '@/lib/offer-rules'
 import { SYMPTOM_WORDS } from '@/lib/symptom-words'
 import { dayAndDate, justDayLabel, withoutOfferWords } from '@/lib/offer-text'
 import { dayArgInHisWords, liftMissingToday } from '@/lib/said-day'
@@ -5654,7 +5655,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const plannedDay = noKit ? sessionForDate({ date: forDate, plan: planForDate(forDate), moves: movesAround }).day : null
     const designed = noKit ? designNoKitSession({
       planned: plannedDay && dayHasSession(plannedDay) ? { focus: plannedDay.focus, exercises: plannedDay.exercises.map(e => e.name) } : null,
-      minutes: typeof rawArgs.minutes === 'number' ? rawArgs.minutes : null,
+      // THE MINUTES HE SAID ARE A CEILING (his live report, 18 Dec 2026): his own words first, then the coach's number,
+      // then his usual session length (60 at most, the design's own cap).
+      minutes: minutesSaid(said) ?? (typeof rawArgs.minutes === 'number' ? rawArgs.minutes : Math.min(60, Math.round(getDurationBudgetSeconds(poolProfile.session_duration_preference || '45-60') / 60))),
       level: (poolProfile.training_experience ?? 'novice') as Level,
       stop: e => swapHardStop(e, poolProfile, exerciseExclusions, forDate),
     }) : null
@@ -5695,6 +5698,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           ...offer.warnings.map(text => ({ severity: 'warn' as const, text })),
           ...offer.notes.map(text => ({ severity: 'info' as const, text })),
           ...(designed ? designed.notes.map(text => ({ severity: 'info' as const, text })) : []),
+          // HOW LONG, AND FOR HOW LONG (his live report, 18 Dec 2026: he liked "Just today" on the kind card): the design's
+          // own estimate, never over the minutes he has, and, standing in for a plan session, that it is that day only.
+          ...(designed ? [{ severity: 'info' as const, text: `About ${designed.minutes} minutes.` }] : []),
+          ...(designed && replaces ? [{ severity: 'info' as const, text: SCOPE.today(replaces.dayName) }] : []),
           ...(todaySession ? [{ severity: 'info' as const, text: `It's a separate workout: today's ${todaySession} stays on your plan.` }] : []),
           // WHAT IT DOES, NEVER HOW THE SCREEN WORKS (Builder E15: "sets in the boxes; nothing is logged until you tick").
           ...(replaces ? [] : [{ severity: 'info' as const, text: p.mode === 'start' ? 'It starts on Exercise now.' : p.date ? `It's on ${p.date === activeSession.date ? 'today' : dayNameOf(p.date)}, ready to start.` : 'It stays in your workouts, ready for any day.' }]),
@@ -8093,6 +8100,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // ...AND "I'M NOT A FAN OF X" IS ASKED "just this meal, or never?". Both decisions are one function since 19 Nov
     // 2026 (app-asks-first.ts), so the coach exam marks the turn he would actually see. The race date is the third,
     // asked where the running offer is built below.
+    // NO GYM TODAY REACHES THE NO-KIT WORKOUT (his live report, 18 Dec 2026; offer-rules.ts noGymWorkout): the coach's
+    // server already sends a gym-kit card on "home / hotel / can't get to the gym" words to the app-designed no-kit
+    // workout; the phone does the same, so a coach not yet redeployed lands the same card.
+    const noGym = result.proposal && profile.id ? noGymWorkout(result.proposal.kind, userSaid, getLocalDateString(getAppNow(profile.id))) : null
+    if (noGym && result.proposal) result = { ...result, reply: '', proposal: { ...result.proposal, kind: noGym.tool, rawArgs: noGym.args } }
     const asksFirst = result.proposal ? appAsksFirst(result.proposal.kind, result.proposal.rawArgs, userSaid) : null
     if (asksFirst && asksFirst.why !== 'race_date') return { text: refusalTurn({ kind: result.proposal!.kind, args: result.proposal!.rawArgs, said: userSaid, answer: answerFirstText(result), refusal: asksFirst.text, profile }), outcome: 'refused' }
     if (result.proposal && profile.id) {
@@ -8956,6 +8968,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         // It still cost something, so it goes on the card instead of vanishing.
         built = { ...built, diff: applyTradeoff(built.diff, downgradeToCard(advice.verdict)) }
       }
+
+      // THE COACH'S OWN "REASON" IS NEVER A LINE ON THE CARD (his live report, 18 Dec 2026; card-rationale.ts): every kind.
+      built = { ...built, diff: withoutCoachReason(built.diff, result.proposal.rawArgs) }
 
       const proposalKind = kindOverride ?? result.proposal.kind
       const row = await createPendingAction({
