@@ -426,6 +426,19 @@ export async function setSwappedForActivity(
   return !error
 }
 
+/**
+ * CLEARS A DAY'S SWAP ONLY WHEN IT NAMES THIS ACTIVITY (the lead's review, 18 Dec 2026, M9): a weekly workout of his,
+ * put on "instead of" the plan's session, swapped each of its days under its own name; taking one of its days off, or
+ * deleting it, puts that day's plan session back. A swap made some other way names something else and is left alone.
+ * 'cleared', 'not-ours' (nothing of this workout's there) or 'failed' (the read or the write did not go through).
+ */
+export async function clearSwapIfNamed(profileId: string, date: string, activity: string): Promise<'cleared' | 'not-ours' | 'failed'> {
+  const { data, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', profileId).eq('date', date).maybeSingle()
+  if (error) return 'failed'
+  if ((data as { swapped_for_activity?: string | null } | null)?.swapped_for_activity !== activity) return 'not-ours'
+  return (await setSwappedForActivity(profileId, date, null)) ? 'cleared' : 'failed'
+}
+
 export interface WeeklyDashboardDay {
   date: string
   metric: DailyMetric | null

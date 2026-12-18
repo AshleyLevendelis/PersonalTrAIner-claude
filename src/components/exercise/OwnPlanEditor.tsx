@@ -18,7 +18,7 @@ import { ExercisePicker } from './OwnWorkoutSheet'
  * exercise ... Have it all ready, and you go to the gym and you just start"). A name, then each exercise with its sets,
  * reps, an optional weight and his rest, and any cardio with its minutes. Save keeps it by name; Delete removes it.
  */
-export default function OwnPlanEditor({ profileId, plan: initial, isNew, equipmentAccess, profile, exclusions, onSaved, onClose }: {
+export default function OwnPlanEditor({ profileId, plan: initial, isNew, equipmentAccess, profile, exclusions, onSaved, onClose, onDeleted }: {
   profileId: string
   plan: OwnPlan
   isNew: boolean
@@ -27,6 +27,8 @@ export default function OwnPlanEditor({ profileId, plan: initial, isNew, equipme
   exclusions?: string[]
   onSaved: (plan: OwnPlan) => void
   onClose: () => void
+  /** Deleted: the days it was on, so a plan session it stood in for goes back (the lead's review, M9). */
+  onDeleted?: (plan: OwnPlan) => void
 }) {
   const [p, setP] = useState<OwnPlan>(initial)
   const [picking, setPicking] = useState<null | 'lift' | 'cardio'>(isNew && initial.items.length === 0 ? 'lift' : null)
@@ -111,7 +113,7 @@ export default function OwnPlanEditor({ profileId, plan: initial, isNew, equipme
             <div className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2" data-testid="own-plan-delete-confirm">
               <span className="text-[0.8125rem]">Delete “{initial.name}” from your workouts?</span>
               <button type="button" className="min-h-11 px-2 text-[0.8125rem] font-semibold text-[color:var(--destructive)]" data-testid="own-plan-delete-yes"
-                onClick={() => { deleteOwnPlan(profileId, initial.id, now()); onClose() }}>Delete</button>
+                onClick={() => { deleteOwnPlan(profileId, initial.id, now()); onDeleted?.(initial); onClose() }}>Delete</button>
             </div>
           ) : (
             <button type="button" className="min-h-11 text-[0.875rem] text-muted-foreground" data-testid="own-plan-delete" onClick={() => setConfirmDelete(true)}>Delete this workout</button>

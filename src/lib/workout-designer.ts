@@ -8,8 +8,8 @@
 //
 // CSCS basis (the lead's calls, recorded in BACKLOG 18 Dec 2026):
 //   - KIT HE STATES IS A HARD FILTER, FOR THIS WORKOUT ONLY: a move goes in only when everything it needs is in his
-//     list (or it needs nothing). A weight he states ("10 kg dumbbells") is fixed, so reps and then a slower lowering
-//     carry the progression, and no number past it is ever printed. Never written to Profile's kit list.
+//     list (or it needs nothing). A weight he states ("10 kg dumbbells") is fixed: no number past it is ever printed,
+//     and the card says to add a rep or two when the sets feel easy (nothing slows a lift the plan does not). Never written to Profile's kit list.
 //   - MINUTES ARE A CEILING, the warm-up inside them: the card's "About N minutes" is worked out from the design and is
 //     never over what he said. Under 15 minutes is designed, never rounded up: a 3-minute warm-up and a short block.
 //   - A CIRCUIT is built from stations: 40 s work / 20 s rest at novice and up, 30 / 30 for a beginner or under the
@@ -27,7 +27,8 @@ import type { OwnWorkoutItemArg } from './own-workout-offer'
 import { designNoKitSession, type Level, type NoKitSession } from './no-kit-session'
 import type { KitPiece, KitSaid } from './offer-rules'
 import { swapHardStop } from './swap-advice'
-import { olderAdultExclusion } from './older-beginner'
+import { olderAdultExclusion, beginnerSafeguardExclusion, OLDER_BEGINNER_REASON_TEXT } from './older-beginner'
+import { estimateSlotsSeconds } from './session-duration'
 import { pregnancyExclusion } from './pregnancy-rules'
 import { healthCautionApplies } from './health-conditions'
 import { injuriesKnown } from './injuries-known'
@@ -67,15 +68,38 @@ const LEVEL_RANK: Record<Level, number> = { beginner: 0, novice: 1, intermediate
  * a 68-year-old's design hold burpees and read an injury the app could not place as none). A sentence, or null.
  */
 export function designerStop(profile: UserProfile, exclusions: readonly string[], date: string): (entry: ExerciseEntry) => string | null {
+  const parts = designerStopParts(profile, exclusions, date)
+  return entry => parts.hard(entry) ?? parts.advice(entry)
+}
+
+/**
+ * THE STOPS IN TWO KINDS, for a list HE named (the lead's review, 18 Dec 2026, M8, read against his 28 Nov ruling "keep
+ * the hard stops": the only refusals are pain triaged as a red flag, a move his injuries list excludes, the load ceilings
+ * and the pregnancy rules, with his never-again list). `hard` refuses: swapHardStop, and an injury the app cannot place
+ * (or a list it could not read) read the cautious way, no impact, which is the injuries stop when the injury cannot be
+ * placed. `advice` is what a DESIGN leaves out by choice and HIS list keeps with a line saying why (advise, then allow):
+ * from 65 no jump with a landing, and a beginner from 60's safer list (no technique, barbell, hanging or jumping lift).
+ * A design treats both as stops (designerStop).
+ */
+export function designerStopParts(profile: UserProfile, exclusions: readonly string[], date: string): { hard: (entry: ExerciseEntry) => string | null; advice: (entry: ExerciseEntry) => string | null } {
   const known = injuriesKnown(profile)
   const unplaced = !known || partitionInjuries([...(profile.injuries ?? [])]).unrecognised.length > 0
-  return entry => {
-    const hard = swapHardStop(entry, profile, exclusions, date)
-    if (hard) return hard
-    if (olderAdultExclusion(profile, entry)) return W.olderJump(entry.name)
-    // An injury it cannot place, or a list it could not read: no impact (the jump gates' own cautious reading).
-    if (unplaced && pregnancyExclusion(entry) === 'impact') return W.unplacedImpact(entry.name)
-    return null
+  return {
+    hard: entry => {
+      const hard = swapHardStop(entry, profile, exclusions, date)
+      if (hard) return hard
+      // An injury it cannot place, or a list it could not read: no impact (the jump gates' own cautious reading).
+      if (unplaced && pregnancyExclusion(entry) === 'impact') return W.unplacedImpact(entry.name)
+      return null
+    },
+    advice: entry => {
+      if (olderAdultExclusion(profile, entry)) return W.olderJump(entry.name)
+      // A BEGINNER FROM 60 (or a pregnant beginner) GETS THE SAFER LIST (21 Nov 2026, older-beginner.ts; the lead's
+      // review M7: the designer had no such stop, so a 62-year-old beginner's design could hold a barbell or a hang).
+      const why = beginnerSafeguardExclusion(profile, entry)
+      if (why) return W.beginnerSafer(entry.name, OLDER_BEGINNER_REASON_TEXT[why])
+      return null
+    },
   }
 }
 
@@ -135,8 +159,26 @@ const KIT_MOVES: Record<Slot, string[]> = {
 /** Cardio stations with no kit: the low-impact ones close the list, so the impact stops (pregnancy, 65, "Other") leave one. */
 const BODY_CARDIO = ['High Knees', 'Mountain Climbers', 'Shadow Boxing', 'Lateral Step Touches', 'Bodyweight Squat Marches', 'Step-Ups (Bodyweight)']
 
-const pieceOf = (e: ExerciseEntry): 'dumbbells' | 'kettlebell' | null =>
-  e.equipment.some(q => q === 'kettlebell') && !e.equipment.some(q => /dumbbell/.test(q)) ? 'kettlebell' : e.equipment.some(q => /dumbbell/.test(q)) ? 'dumbbells' : e.equipment.includes('kettlebell') ? 'kettlebell' : null
+/**
+ * THE WEIGHT HE HAS FOR THIS MOVE (the lead's review, M2: a goblet squat takes a dumbbell or a kettlebell, and the old
+ * reader always said dumbbells, so a stated kettlebell weight skipped the ceiling). The pieces he named that the move can
+ * use, each with its stated weight; the first whose weight the plan's ceiling for the move allows (or that has no stated
+ * weight) is the one it is done with. `ok` false: every weight he has for it is over the ceiling.
+ */
+function loadFor(e: ExerciseEntry, input: Pick<DesignInput, 'pieces' | 'kg' | 'ceilingKg'>): { ok: boolean; kg?: number } {
+  const usable = (['dumbbells', 'kettlebell'] as const).filter(p => input.pieces.includes(p) && PIECE_KIT[p].some(q => e.equipment.includes(q)))
+  if (usable.length === 0) return { ok: true }
+  const ceiling = input.ceilingKg ? input.ceilingKg(e.name) : null
+  for (const p of usable) {
+    const kg = input.kg[p]
+    if (kg == null) return { ok: true }
+    if (ceiling == null || kg <= ceiling) return { ok: true, kg }
+  }
+  return { ok: false }
+}
+
+/** Does this move use the piece (its equipment is the piece's)? */
+const usesPiece = (e: ExerciseEntry, piece: KitPiece) => PIECE_KIT[piece].some(q => e.equipment.includes(q))
 
 /**
  * THE ONE DESIGNER. No kit and no shape is the no-kit home workout as it was (no-kit-session.ts); everything else is
@@ -151,33 +193,187 @@ export function designWorkout(input: DesignInput): DesignedWorkout {
     const min = e.capability_requirement?.minExperience as Level | undefined
     if (min && LEVEL_RANK[min] > LEVEL_RANK[lvl]) return null
     // A weight he named is fixed: a lift it is too heavy for (over the plan's own ceiling for it) is passed over.
-    const piece = pieceOf(e)
-    const kg = piece ? input.kg[piece] : undefined
-    if (kg != null && input.ceilingKg) { const c = input.ceilingKg(e.name); if (c != null && kg > c) return null }
+    if (!loadFor(e, input).ok) return null
     return e
   }
   const noKit = input.pieces.length === 0
-  if (minutes < 15) return shortBlock(input, minutes, allowed)
-  if (input.format === 'strength' && noKit) {
+  let out: DesignedWorkout
+  if (minutes < 15) out = shortBlock(input, minutes, allowed)
+  else if (input.format === 'strength' && noKit) {
     const s = designNoKitSession({ planned: input.planned, minutes, level: lvl, stop: e => (input.stop(e) || !kitFits(e, input.allows) ? 'out' : null) })
-    return withCaution({ ...s, format: 'strength', circuit: null, leftOut: [] }, input.caution)
+    // THE APP'S OWN CLOCK (M10): the no-kit design is re-priced on the same rest rules as every designed strength
+    // workout and trimmed to his minutes the same way.
+    out = withCaution(fitStrength({ ...s, format: 'strength', circuit: null, leftOut: [] }, minutes, lvl, null), input.caution, minutes)
+  } else if (input.format === 'strength') out = withCaution(strength(input, minutes, allowed), input.caution, minutes)
+  else out = circuit(input, minutes, allowed)
+  return withKitWords(out, input, allowed)
+}
+
+/**
+ * WHAT HE NAMED AND WHAT IT BECAME (the lead's review, M1 and M3). A weight he named is read back on the card, so a
+ * misread is seen before Apply; a piece he named that the design does not use is said, with why, never a bodyweight
+ * design under his kit's title; and the fixed-weight line only where a weight is printed.
+ */
+function withKitWords(w: DesignedWorkout, input: DesignInput, allowed: (n: string) => ExerciseEntry | null): DesignedWorkout {
+  const used = (p: KitPiece) => w.items.some(i => { const e = getExerciseEntry(i.exercise ?? i.cardio ?? ''); return !!e && usesPiece(e, p) })
+  const notes = w.notes.filter(n => n !== W.fixedWeight)
+  const unused: string[] = []
+  for (const p of input.pieces) {
+    if (MACHINE[p] && p !== 'rope') continue // a machine he named is a station, or already said to be left out
+    if (used(p)) continue
+    unused.push(W.kitUnused(PIECE_WORD[p], PIECE_PLURAL.has(p), unusedWhy(p, input, allowed)))
   }
-  if (input.format === 'strength') return withCaution(strength(input, minutes, allowed), input.caution)
-  return circuit(input, minutes, allowed)
+  const weighed = w.items.some(i => i.weight_kg != null)
+  const read = (['dumbbells', 'kettlebell'] as const).filter(p => input.kg[p] != null).map(p => `${input.kg[p]} kg ${PIECE_PLURAL.has(p) ? PIECE_WORD[p] : PIECE_WORD[p]}`)
+  const usedPieces = input.pieces.filter(p => !MACHINE[p] && used(p))
+  // HIS KIT'S NAME ONLY FOR THE KIT IN IT: a strength design is named for the pieces it uses.
+  const focus = input.planned?.focus?.trim()
+  const label = kitLabel(usedPieces)
+  const name = w.format === 'strength' && input.pieces.length > 0 ? (focus ? `${focus}, ${label}` : `${cap(label)} workout`) : w.name
+  return {
+    ...w, name,
+    notes: [
+      ...(read.length > 0 ? [W.kitRead(read)] : []),
+      ...notes,
+      ...unused,
+      ...(weighed ? [W.fixedWeight] : []),
+    ],
+  }
 }
 
-/** Under the health caution: no max-effort finisher, and the effort cap said once. */
-function withCaution(w: DesignedWorkout, caution: boolean): DesignedWorkout {
+const PIECE_WORD: Record<KitPiece, string> = {
+  dumbbells: 'dumbbells', kettlebell: 'kettlebell', bands: 'bands', rope: 'skipping rope', barbell: 'barbell', rack: 'rack', bench: 'bench', pullup_bar: 'pull-up bar',
+  elliptical: 'elliptical', assault_bike: 'assault bike', treadmill: 'treadmill', rower: 'rower', bike: 'bike',
+}
+const PIECE_PLURAL = new Set<KitPiece>(['dumbbells', 'bands'])
+
+/** Why a piece he named is not in the design, in the app's words. */
+function unusedWhy(p: KitPiece, input: DesignInput, allowed: (n: string) => ExerciseEntry | null): string {
+  const pool = [...new Set([...Object.values(KIT_MOVES).flat(), ...BODY_CARDIO, ...Object.values(MACHINE)])]
+    .map(n => getExerciseEntry(n)).filter((e): e is ExerciseEntry => !!e && usesPiece(e, p))
+  const plural = PIECE_PLURAL.has(p)
+  if (pool.some(e => kitFits(e, input.allows) && !input.stop(e) && !loadFor(e, input).ok)) {
+    const kg = p === 'dumbbells' || p === 'kettlebell' ? input.kg[p] : undefined
+    return W.unusedTooHeavy(kg ?? null, plural)
+  }
+  if (pool.length > 0 && pool.every(e => !kitFits(e, input.allows) || !!input.stop(e) || !allowed(e.name)) && pool.some(e => kitFits(e, input.allows) && !!input.stop(e))) return W.unusedStopped(plural)
+  if (pool.length > 0 && pool.every(e => !kitFits(e, input.allows))) return W.unusedNeedsMore(p === 'bench' ? 'weights' : 'a barbell')
+  if (pool.some(e => kitFits(e, input.allows) && !input.stop(e) && !allowed(e.name))) return W.unusedLevel(plural)
+  return W.unusedNotNeeded(plural)
+}
+
+/** Under the health caution: no max-effort finisher, and the effort cap said once. The time is the design's own. */
+function withCaution(w: DesignedWorkout, caution: boolean, minutes: number): DesignedWorkout {
   if (!caution) return w
-  const finisher = w.items.find(i => i.exercise && /^\d+s$/.test(String(i.reps ?? '')) && getExerciseEntry(i.exercise)?.mechanics_tier === 'cardio')
+  const finisher = w.items.find(isFinisher)
   const items = finisher ? w.items.filter(i => i !== finisher) : w.items
-  const est = Math.min(w.minutes, Math.round(priceStrength(items)))
-  return { ...w, items, minutes: est, notes: [...w.notes.filter(n => !finisher || !n.startsWith(`${finisher.exercise}:`)), W.cautionEffort] }
+  void minutes
+  return { ...w, items, minutes: Math.round(priceStrength(items)), notes: [...w.notes.filter(n => !finisher || !n.startsWith(`${finisher.exercise}:`)), W.cautionEffort] }
 }
 
-/** About 1.5 minutes a set with its rest; a timed finisher a minute a round; the warm-up its minutes. */
+const isFinisher = (i: OwnWorkoutItemArg) => !!i.exercise && /^\d+s$/.test(String(i.reps ?? '')) && getExerciseEntry(i.exercise)?.mechanics_tier === 'cardio'
+
+/**
+ * THE REST A DESIGNED SET GETS, by the app's own rules (the lead's review, M10: about 1.5 minutes a set was kinder than
+ * the plan's own rests). CSCS, the lead's, read off REST_FLOOR_BY_TIER and the style tables: the main lift (the first
+ * strength move) rests 2 minutes when it is a loaded compound at 12 reps or fewer; a loaded compound otherwise 75 s; an
+ * accessory, a bodyweight move or trunk work 60 s. A timed cardio finisher is its own rounds.
+ */
+function designedRestSeconds(e: ExerciseEntry | undefined, isMain: boolean, reps: string): number {
+  if (!e) return 60
+  const loaded = e.equipment.some(q => q !== 'bodyweight')
+  const compound = e.mechanics_tier === 'tier1_compound' || e.mechanics_tier === 'tier2_compound'
+  const top = Number((/(\d+)(?!.*\d)/.exec(reps.replace(/\s*each side$/, '')) ?? [])[1] ?? 0)
+  if (isMain && loaded && compound && top > 0 && top <= 12) return 120
+  if (loaded && compound) return 75
+  return 60
+}
+/** A barbell main lift is built up to: two build-up sets, 75 s each with their rest (the session's own price). */
+const BUILD_UP_SECONDS = 2 * 75
+
+/**
+ * The time a strength design takes, ON THE APP'S OWN CLOCK (session-duration.ts estimateSlotsSeconds: each set's reps at
+ * the app's pace plus its rest, and getting into each exercise): the warm-up its minutes, a barbell main lift's build-up,
+ * a timed finisher its rounds on and off.
+ */
 function priceStrength(items: readonly OwnWorkoutItemArg[]): number {
-  return (items[0]?.minutes ?? 4) + items.slice(1).reduce((a, i) => a + (/^\d+s$/.test(String(i.reps ?? '')) && getExerciseEntry(i.exercise ?? '')?.mechanics_tier === 'cardio' ? (i.sets ?? 0) : (i.sets ?? 3) * 1.5), 0)
+  let seconds = (items[0]?.cardio ? items[0].minutes ?? 4 : 0) * 60
+  const lifts = items.filter(i => !!i.exercise)
+  for (const i of lifts) {
+    const e = getExerciseEntry(i.exercise!)
+    if (isFinisher(i)) { const on = Number(/^(\d+)s$/.exec(String(i.reps))?.[1] ?? 30); seconds += (i.sets ?? 0) * (on + (i.rest_seconds ?? 30)); continue }
+    // EACH SIDE IS TWICE THE WORK: "10-15 each side" is 20-30 reps of time.
+    const r = String(i.reps ?? '10')
+    const side = /\s*each side$/.test(r)
+    const reps = side ? r.replace(/\s*each side$/, '').replace(/\d+/g, n => String(Number(n) * 2)) : r
+    seconds += estimateSlotsSeconds([{ entry: e, sets: i.sets ?? 3, reps, restSeconds: i.rest_seconds ?? 60 }])
+    if (i === lifts[0] && e?.equipment.includes('barbell')) seconds += BUILD_UP_SECONDS
+  }
+  return seconds / 60
+}
+
+/**
+ * HIS MINUTES, FILLED AND NEVER PASSED (M10). Each lift takes its rest by the rules above; then, over his minutes, what a
+ * coach cuts first goes first (the finisher, a set off the trunk work, a set off the last strength moves down to 2, the
+ * last strength move while three remain); under them by more than a set's worth, a set is added to the strength moves
+ * (main first, up to 4) and then a move from the slots not yet used, so 45-60 minute asks fill toward their time.
+ */
+function fitStrength(w: DesignedWorkout, minutes: number, lvl: Level, extra: ((taken: Set<string>) => OwnWorkoutItemArg | null) | null, keepFinisher = false): DesignedWorkout {
+  const items = w.items.map(i => ({ ...i }))
+  const setRests = () => {
+    const strengthIdx = items.findIndex(i => !!i.exercise && !isFinisher(i))
+    items.forEach((i, k) => { if (i.exercise && !isFinisher(i)) i.rest_seconds = designedRestSeconds(getExerciseEntry(i.exercise), k === strengthIdx, String(i.reps ?? '')) })
+  }
+  setRests()
+  const notes = [...w.notes]
+  const strengthItems = () => items.filter(i => !!i.exercise && !isFinisher(i))
+  const coreName = (i: OwnWorkoutItemArg) => getExerciseEntry(i.exercise ?? '')?.movement_pattern
+  const isTrunk = (i: OwnWorkoutItemArg) => /core|anti|rotation/.test(coreName(i) ?? '') || ['Plank', 'Dead Bug', 'Side Plank', 'Bird Dog', 'Pallof Press', 'Dumbbell Woodchop'].includes(i.exercise ?? '')
+  // FILL: only with a real gap (more than about a set and a half), and never past his minutes.
+  const maxSets = lvl === 'beginner' ? 3 : 4
+  const tryAdd = (change: () => () => void): boolean => {
+    const undo = change()
+    if (priceStrength(items) <= minutes) return true
+    undo()
+    return false
+  }
+  if (!(lvl === 'beginner' && minutes <= 20)) {
+    for (let guard = 0; guard < 20 && priceStrength(items) < minutes - 3; guard++) {
+      const lifts = strengthItems().filter(i => !isTrunk(i))
+      const grow = lifts.find(i => (i.sets ?? 3) < maxSets)
+      if (grow && tryAdd(() => { grow.sets = (grow.sets ?? 3) + 1; return () => { grow.sets = (grow.sets ?? 3) - 1 } })) continue
+      const taken = new Set(items.map(i => i.exercise ?? ''))
+      const next = extra ? extra(taken) : null
+      if (next) {
+        const at = items.findIndex(i => isTrunk(i) || isFinisher(i))
+        const pos = at < 0 ? items.length : at
+        if (tryAdd(() => { items.splice(pos, 0, next); setRests(); return () => { items.splice(pos, 1) } })) continue
+      }
+      break
+    }
+  }
+  // TRIM: what a coach cuts first. The finisher first, unless it is the kit he brought (a rope he named is why he named
+  // it): then a set off the trunk work and the strength moves go before it.
+  const finisher = items.find(isFinisher)
+  const dropFinisher = () => {
+    if (!(finisher && items.includes(finisher) && priceStrength(items) > minutes)) return
+    items.splice(items.indexOf(finisher), 1)
+    for (let k = notes.length - 1; k >= 0; k--) if (notes[k].startsWith(`${finisher.exercise}:`)) notes.splice(k, 1)
+  }
+  if (!keepFinisher) dropFinisher()
+  for (const i of items.filter(isTrunk)) if (priceStrength(items) > minutes && (i.sets ?? 2) > 1) i.sets = 1
+  for (let k = items.length - 1; k > 0 && priceStrength(items) > minutes; k--) if (items[k].exercise && !isTrunk(items[k]) && !isFinisher(items[k]) && (items[k].sets ?? 3) > 2) items[k].sets = (items[k].sets ?? 3) - 1
+  for (let k = items.length - 1; k > 0 && priceStrength(items) > minutes; k--) if (items[k].exercise && !isTrunk(items[k]) && !isFinisher(items[k]) && (items[k].sets ?? 3) > 2) items[k].sets = 2
+  dropFinisher()
+  // The last strength move goes while three remain; then the trunk work.
+  while (priceStrength(items) > minutes && strengthItems().filter(i => !isTrunk(i)).length > 2) {
+    const last = [...items].reverse().find(i => !!i.exercise && !isTrunk(i) && !isFinisher(i))!
+    items.splice(items.indexOf(last), 1)
+  }
+  while (priceStrength(items) > minutes && items.some(isTrunk)) items.splice(items.findIndex(isTrunk), 1)
+  setRests()
+  const real = priceStrength(items)
+  return { ...w, items, notes: [...notes, ...(real > minutes ? [W.overTime(Math.ceil(real), minutes)] : [])], minutes: Math.ceil(real - 1e-9) }
 }
 
 function doseFor(e: ExerciseEntry, lvl: Level, kg: number | undefined): { reps: string; weight_kg?: number } {
@@ -224,8 +420,7 @@ function strength(input: DesignInput, minutes: number, allowed: (n: string) => E
     const e = pick(slot)
     if (!e) continue
     taken.add(e.name)
-    const piece = pieceOf(e)
-    items.push({ exercise: e.name, sets, ...doseFor(e, lvl, piece ? input.kg[piece] : undefined) })
+    items.push({ exercise: e.name, sets, ...doseFor(e, lvl, loadFor(e, input).kg) })
   }
   const core = pick('core')
   if (core) { taken.add(core.name); items.push({ exercise: core.name, sets: 2, ...doseFor(core, lvl, undefined) }) }
@@ -234,18 +429,22 @@ function strength(input: DesignInput, minutes: number, allowed: (n: string) => E
   const finisherName = minutes >= 25 && !input.caution ? [...input.pieces.map(p => MACHINE[p]).filter((n): n is string => !!n), ...BODY_CARDIO].find(n => !!allowed(n)) : undefined
   if (finisherName) {
     const f = lvl === 'beginner' ? { rounds: 3, on: 20, off: 40 } : lvl === 'advanced' ? { rounds: 5, on: 40, off: 20 } : { rounds: 4, on: 30, off: 30 }
-    items.push({ exercise: finisherName, sets: f.rounds, reps: `${f.on}s` })
+    items.push({ exercise: finisherName, sets: f.rounds, reps: `${f.on}s`, rest_seconds: f.off })
     notes.push(W.finisher(finisherName, f.on, f.off, f.rounds))
   }
-  if (priceStrength(items) > minutes && finisherName) { items.splice(items.findIndex(i => i.exercise === finisherName), 1); notes.length = 0 }
-  // Then a set off the trunk work, then the last strength move's sets (never under 2): what a coach cuts first.
-  const trunk = core ? items.find(i => i.exercise === core.name) : undefined
-  if (priceStrength(items) > minutes && trunk && (trunk.sets ?? 2) > 1) trunk.sets = 1
-  for (let k = items.length - 1; k > 0 && priceStrength(items) > minutes; k--) if (!items[k].cardio && (items[k].sets ?? 3) > 2) items[k].sets = 2
-  if (Object.values(input.kg).some(v => v != null)) notes.push(W.fixedWeight)
+  // MORE WORK FOR A LONGER ASK: the slots not yet used, in a coach's order (a second push, a second pull, the other leg
+  // pattern), one move each, never the same movement twice.
+  const extra = (have: Set<string>): OwnWorkoutItemArg | null => {
+    for (const slot of ['vpush', 'pull', 'hinge', 'squat', 'push'] as Slot[]) {
+      const e = KIT_MOVES[slot].map(allowed).find(x => !!x && !have.has(x.name) && !groups.has(x.substitution_group))
+      if (e) { groups.add(e.substitution_group); return { exercise: e.name, sets, ...doseFor(e, lvl, loadFor(e, input).kg) } }
+    }
+    return null
+  }
   const label = kitLabel(input.pieces)
   const focus = input.planned?.focus?.trim()
-  return { name: focus ? `${focus}, ${label}` : `${cap(label)} workout`, items, notes, minutes: Math.round(priceStrength(items)), format: 'strength', circuit: null, leftOut: [] }
+  const hisKit = !!finisherName && input.pieces.some(p => MACHINE[p] === finisherName)
+  return fitStrength({ name: focus ? `${focus}, ${label}` : `${cap(label)} workout`, items, notes, minutes, format: 'strength', circuit: null, leftOut: [] }, minutes, lvl, extra, hisKit)
 }
 
 function kitLabel(pieces: readonly KitPiece[]): string {
@@ -340,20 +539,23 @@ function circuit(input: DesignInput, minutes: number, allowed: (n: string) => Ex
     const e = getExerciseEntry(s)!
     if (e.mechanics_tier === 'cardio' && e.equipment.some(q => q !== 'bodyweight')) items.push({ cardio: s, minutes: Math.max(1, Math.round(rounds * workSeconds / 60)) })
     else {
-      const piece = pieceOf(e)
-      const kg = piece ? input.kg[piece] : undefined
+      const kg = loadFor(e, input).kg
       items.push({ exercise: s, sets: rounds, reps: `${workSeconds}s`, ...(kg != null ? { weight_kg: kg } : {}) })
     }
   }
+  // THE REAL TIME, NEVER CLAMPED (the lead's review, M4): the design is fitted to his minutes above; where even one round
+  // of two stations at the seconds he named is longer, the card says the real time instead of printing his.
+  const real = circuitMinutes(warmUp, c)
   const notes = [
     input.format === 'intervals' ? W.intervalsShape(rounds, workSeconds, restSeconds, stations.length) : W.circuitShape(stations.length, rounds, workSeconds, restSeconds),
     input.caution ? W.cautionEffort : W.circuitEffort,
+    W.warmUpFirst,
     ...(input.rounds != null && input.rounds > rounds ? [W.roundsFit(rounds, minutes)] : []),
-    ...(Object.values(input.kg).some(v => v != null) ? [W.fixedWeight] : []),
+    ...(real > minutes + 1e-9 ? [W.overTime(Math.ceil(real - 1e-9), minutes)] : []),
     ...leftOut,
   ]
   const name = input.format === 'intervals' ? `${minutes}-minute intervals` : `${minutes}-minute circuit`
-  return { name, items, notes, minutes: Math.min(minutes, Math.round(circuitMinutes(warmUp, c))), format: input.format, circuit: c, leftOut }
+  return { name, items, notes, minutes: Math.ceil(real - 1e-9), format: input.format, circuit: c, leftOut }
 }
 
 /**
@@ -365,22 +567,34 @@ function shortBlock(input: DesignInput, minutes: number, allowed: (n: string) =>
   const warmUp = 3
   const taken = new Set<string>()
   const pick = (names: readonly string[]) => { const e = names.map(allowed).find(x => !!x && !taken.has(x.name) && circuitSafe(x)); if (e) taken.add(e.name); return e ?? null }
+  // THE SHAPE HE NAMED HOLDS AT EVERY LENGTH (the lead's review, M4: "10-minute tabata, 20 on 10 off" came back 30 / 30):
+  // his seconds on and off, else 30 / 30.
+  const workSeconds = input.workSeconds ?? 30
+  const restSeconds = input.restSeconds ?? 30
   const want = minutes - warmUp >= 3 ? 3 : 2
-  const picks = [pick(KIT_MOVES.squat), pick(KIT_MOVES.push), pick([...input.pieces.map(p => MACHINE[p]).filter((n): n is string => !!n), ...BODY_CARDIO, ...KIT_MOVES.core])].filter((e): e is ExerciseEntry => !!e).slice(0, want)
+  const cardioFirst = input.format === 'intervals'
+  const cardioList = [...input.pieces.map(p => MACHINE[p]).filter((n): n is string => !!n), ...BODY_CARDIO]
+  const picks = (cardioFirst
+    ? [pick(cardioList), pick(KIT_MOVES.squat), pick([...cardioList, ...KIT_MOVES.push])]
+    : [pick(KIT_MOVES.squat), pick(KIT_MOVES.push), pick([...cardioList, ...KIT_MOVES.core])]).filter((e): e is ExerciseEntry => !!e).slice(0, want)
   const stations = picks.map(e => e.name)
-  const c: DesignedCircuit = { stations, rounds: 1, workSeconds: 30, restSeconds: 30, roundRestSeconds: 0 }
-  c.rounds = Math.max(1, Math.floor((minutes - warmUp) / (stations.length || 1)))
+  const perRound = (stations.length || 1) * (workSeconds + restSeconds)
+  const c: DesignedCircuit = { stations, rounds: 1, workSeconds, restSeconds, roundRestSeconds: 0 }
+  c.rounds = Math.max(1, Math.min(input.rounds ?? 99, Math.floor(((minutes - warmUp) * 60) / perRound)))
   const items: OwnWorkoutItemArg[] = [{ cardio: W.warmUp, minutes: warmUp }]
   for (const e of picks) {
-    const piece = pieceOf(e)
-    const kg = piece ? input.kg[piece] : undefined
-    if (e.mechanics_tier === 'cardio' && e.equipment.some(q => q !== 'bodyweight')) items.push({ cardio: e.name, minutes: Math.max(1, Math.round(c.rounds * 30 / 60)) })
-    else items.push({ exercise: e.name, sets: c.rounds, reps: '30s', ...(kg != null ? { weight_kg: kg } : {}) })
+    const kg = loadFor(e, input).kg
+    if (e.mechanics_tier === 'cardio' && e.equipment.some(q => q !== 'bodyweight')) items.push({ cardio: e.name, minutes: Math.max(1, Math.round(c.rounds * workSeconds / 60)) })
+    else items.push({ exercise: e.name, sets: c.rounds, reps: `${workSeconds}s`, ...(kg != null ? { weight_kg: kg } : {}) })
   }
-  const total = Math.round(circuitMinutes(warmUp, c))
+  const real = circuitMinutes(warmUp, c)
   return {
-    name: `${minutes}-minute workout`, items, minutes: total, format: 'circuit', circuit: c, leftOut: [],
-    notes: [W.shortBlock(stations.length, c.rounds), input.caution ? W.cautionEffort : W.circuitEffort],
+    name: input.format === 'intervals' ? `${minutes}-minute intervals` : `${minutes}-minute workout`, items, minutes: Math.ceil(real - 1e-9), format: input.format === 'intervals' ? 'intervals' : 'circuit', circuit: c, leftOut: [],
+    notes: [
+      W.shortBlock(stations.length, c.rounds, workSeconds, restSeconds), input.caution ? W.cautionEffort : W.circuitEffort, W.warmUpFirst,
+      ...(input.rounds != null && input.rounds > c.rounds ? [W.roundsFit(c.rounds, minutes)] : []),
+      ...(real > minutes + 1e-9 ? [W.overTime(Math.ceil(real - 1e-9), minutes)] : []),
+    ],
   }
 }
 

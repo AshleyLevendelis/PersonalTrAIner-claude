@@ -4693,12 +4693,14 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       if (name === "propose_own_workout") {
         // Proposal, not a write: the app resolves every name, checks the hard stops, lists it on the card and writes
         // it through the screen's own workout store on Apply.
+        // EVERY DECLARED ARGUMENT REACHES THE APP (the lead's review, 18 Dec 2026: format, stations, rounds, work, rest and
+        // weekdays were declared and dropped here, so a coach-only shape never reached the card).
         return new Response(
           JSON.stringify({
             reply: "",
             proposal: {
               kind: "propose_own_workout",
-              rawArgs: { mode: args.mode, name: args.name, date: args.date, items: args.items, design: args.design, minutes: args.minutes },
+              rawArgs: { mode: args.mode, name: args.name, date: args.date, items: args.items, design: args.design, minutes: args.minutes, format: args.format, stations: args.stations, rounds: args.rounds, work_seconds: args.work_seconds, rest_seconds: args.rest_seconds, weekdays: args.weekdays },
             },
           }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } }

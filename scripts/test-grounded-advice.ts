@@ -235,7 +235,9 @@ console.log('\n7. A no-kit session, designed by the app')
   check('a blocked finisher takes the next on its list, never the blocked one', !noJumps.items.some(i => /Burpees|Mountain/.test(i.exercise ?? '')) && noJumps.items.some(i => i.exercise === 'High Knees'), noJumps.items.map(i => i.exercise))
   const knee = designNoKitSession({ planned: { focus: 'Legs', exercises: ['Barbell Squats'] }, minutes: 30, level: 'intermediate', stop: e => getExerciseEntry(e.name)?.loads_joints?.includes('knee') ? 'knee' : null })
   check('a blocked move is never put in (a sore knee loses every knee-loading move)', knee.items.every(i => !i.exercise || !getExerciseEntry(i.exercise)?.loads_joints?.includes('knee')), knee.items.map(i => i.exercise))
-  const offerOf = planOwnWorkoutOffer({ mode: 'plan', name: push.name, items: push.items, today: '2026-09-15', dayName: d => d, resolve: (said: string) => { const r = resolveExerciseName(said, []); return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) ?? null : r.resolution === 'ambiguous' ? { ambiguous: r.candidates.map(c => c.name) } : null }, profile: {} as never, exclusions: [], newId: () => 'x', date: undefined })
+  // A PROFILE WHOSE INJURIES WERE READ (none): an unread list is read the cautious way since 18 Dec 2026 (no impact), and
+  // this check is about every designed name being found, so its person is one the design above was made for (no stops).
+  const offerOf = planOwnWorkoutOffer({ mode: 'plan', name: push.name, items: push.items, today: '2026-09-15', dayName: d => d, resolve: (said: string) => { const r = resolveExerciseName(said, []); return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) ?? null : r.resolution === 'ambiguous' ? { ambiguous: r.candidates.map(c => c.name) } : null }, profile: { injuries: [] } as never, exclusions: [], newId: () => 'x', date: undefined })
   check('the design goes through the card\'s own builder, every name found', offerOf.ok && offerOf.payload.items.length === push.items.length, offerOf)
 }
 

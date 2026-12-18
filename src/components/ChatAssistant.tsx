@@ -1,7 +1,7 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, type ReactNode } from 'react'
 import { lifterContextOf } from '@/lib/lifter-context'
 import { withoutCoachReason } from '@/lib/card-rationale'
-import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause, minutesSaid, noGymWorkout, saysNoGym, kitSaid, formatSaid, weekdaysSaid, designerWanted, itemsNamedByHim } from '@/lib/offer-rules'
+import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause, minutesSaid, noGymWorkout, saysNoGym, kitSaid, formatSaid, weekdaysSaid, saysRecurring, designAsked, itemsNamedByHim } from '@/lib/offer-rules'
 import { designForProfile, type DesignFormat } from '@/lib/workout-designer'
 import { DESIGNER_WORDS } from '@/lib/designer-words'
 import { repeatDates, weekdayList } from '@/lib/own-workout-repeat'
@@ -60,7 +60,7 @@ import { supabase } from '@/lib/supabase'
 import { isTestingWeekDate } from '@/lib/calibration-anchor'
 import { deleteSessionQuestion, deletedSessionLine, workingSetCount } from '@/lib/session-delete-words'
 import { sessionTitle } from '@/lib/exercise-history'
-import { getRecentLogsWithWarmups, formatLogsForAI, cardioHistoryForCoach, markSessionCompleted } from '@/lib/daily-tracking'
+import { getRecentLogsWithWarmups, formatLogsForAI, cardioHistoryForCoach, markSessionCompleted, clearSwapIfNamed } from '@/lib/daily-tracking'
 import { saveChatCache, loadChatCache, clearChatCache } from '@/lib/chat-cache'
 import { chatStarters } from '@/lib/chat-starters'
 import { preparePhoto, photoMessageText } from '@/lib/photo-prepare'
@@ -5654,16 +5654,37 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // workout-designer.ts): no gym where he is, kit he names, or a shape he names (a circuit, stations, intervals). The
     // app designs it from the plan session on that day, his minutes, his level as the app knows it, the kit he named
     // (this workout only) and the hard stops. The coach's own list is used only when HE named those exercises.
-    const wantsDesign = rawArgs.design === 'no_kit' || rawArgs.design === 'designed' || (designerWanted(said) && !itemsNamedByHim(rawArgs.items, said))
+    // HIS LIST WINS (the lead's review, M8): when his words name every exercise in the coach's list, it is his list, even
+    // when the coach also asked for a design.
+    const hisList = itemsNamedByHim(rawArgs.items, said)
+    const wantsDesign = !hisList && (rawArgs.design === 'no_kit' || rawArgs.design === 'designed' || designAsked(said))
     const when = workoutWhen(said ?? null, activeSession.date)
     const forDate = when && (when.kind === 'day' || when.kind === 'later') ? when.date
       : typeof rawArgs.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rawArgs.date) ? rawArgs.date : activeSession.date
+    // EVERY WEEK ON THE DAYS HE NAMED (the designer's recurrence, own-workout-repeat.ts): the dates are written out, so
+    // each one can be moved or taken off on its own; a day he has already trained is never given one. HIS words name the
+    // days; the coach's days only where his words ask for a repeat ("weekly", "every week"). And (the lead's review, H3)
+    // never on or after her due date, after the plan ends, or inside a running pause: each left off is said.
+    const weekdays = weekdaysSaid(said).length > 0 ? weekdaysSaid(said)
+      : saysRecurring(said) && Array.isArray(rawArgs.weekdays) ? (rawArgs.weekdays as unknown[]).filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6) : []
+    const planStart = planCreatedAt ?? profile.created_at
+    const planEndsBefore = planStart && mesocycle.length > 0 ? addDays(getLocalDateString(new Date(planStart)), 7 * mesocycle.length) : null
+    const repeat = weekdays.length > 0 ? repeatDates({
+      weekdays, from: activeSession.date, trained: d => d === activeSession.date && activeSession.logs.length > 0,
+      dueDate: isPregnant(poolProfile) ? poolProfile.due_date ?? null : null, planEndsBefore, pausedSince: planPausedSince(profile.id),
+    }) : null
+    if (repeat && repeat.dates.length === 0) {
+      const why = repeat.leftOff.pause > 0 ? 'pause' : repeat.leftOff.due > 0 ? 'due' : 'end'
+      return { ok: false, reason: why === 'pause' ? "Your plan is paused, so there are no days to put it on. Resume your plan first, or I can set it up for one day." : why === 'due' ? "Every one of those days is from your due date on, when your plan pauses for your postnatal check, so I won't put it on them." : repeat.skipped > 0 && repeat.leftOff.end === 0 ? "You've already trained on those days." : 'Your plan ends before any of those days, so there are none to put it on.' }
+    }
+    // THE DESIGN IS FOR ITS LATEST DAY (H3): the stops tighten as a pregnancy goes on, so the last date's rules hold for all.
+    const designDate = repeat ? repeat.dates[repeat.dates.length - 1] : forDate
     const plannedDay = wantsDesign ? sessionForDate({ date: forDate, plan: planForDate(forDate), moves: movesAround }).day : null
     const shape = formatSaid(said)
     const argFormat = rawArgs.format === 'circuit' || rawArgs.format === 'intervals' || rawArgs.format === 'strength' ? rawArgs.format as DesignFormat : null
     const argNum = (k: string) => typeof rawArgs[k] === 'number' && Number.isFinite(rawArgs[k] as number) ? Math.round(rawArgs[k] as number) : null
     const designed = wantsDesign ? designForProfile({
-      profile: poolProfile, exclusions: exerciseExclusions, date: forDate,
+      profile: poolProfile, exclusions: exerciseExclusions, date: designDate,
       planned: plannedDay && dayHasSession(plannedDay) ? { focus: plannedDay.focus, exercises: plannedDay.exercises.map(e => e.name) } : null,
       // THE MINUTES HE SAID ARE A CEILING (his live report, 18 Dec 2026): his own words first, then the coach's number,
       // then his usual session length (60 at most).
@@ -5677,12 +5698,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       workSeconds: shape.work ?? argNum('work_seconds'), restSeconds: shape.rest ?? argNum('rest_seconds'),
       ceilingKg: name => { const c = plannedWeightCeiling(name, poolProfile); return c.known ? c.kg : null },
     }) : null
-    // EVERY WEEK ON THE DAYS HE NAMED (the designer's recurrence, own-workout-repeat.ts): the dates are written out, so
-    // each one can be moved or taken off on its own; a day he has already trained is never given one.
-    const weekdays = weekdaysSaid(said).length > 0 ? weekdaysSaid(said) : Array.isArray(rawArgs.weekdays) ? (rawArgs.weekdays as unknown[]).filter((d): d is number => typeof d === 'number' && d >= 0 && d <= 6) : []
-    const repeat = weekdays.length > 0 ? repeatDates({ weekdays, from: activeSession.date, trained: d => d === activeSession.date && activeSession.logs.length > 0 }) : null
+    // A DESIGN ON A DAY HOLDING A PLAN SESSION ALWAYS ASKS INSTEAD OR AS WELL (his ruling 18 Dec 2026), "start" included:
+    // it goes on the day, with its Start there.
+    const todayHasSession = dayHasSession(sessionForDate({ date: activeSession.date, plan: planForDate(activeSession.date), moves: movesAround }).day)
     const offer = planOwnWorkoutOffer({
-      mode: repeat || (designed && rawArgs.date == null && rawArgs.mode !== 'start') ? 'plan' : rawArgs.mode, name: designed ? (typeof rawArgs.name === 'string' && rawArgs.name.trim() ? rawArgs.name : designed.name) : rawArgs.name, date: repeat ? repeat.dates[0] ?? null : rawArgs.date ?? (designed ? forDate : undefined), items: designed ? designed.items : rawArgs.items,
+      mode: repeat || (designed && (rawArgs.mode !== 'start' || todayHasSession)) ? 'plan' : rawArgs.mode, name: designed ? (typeof rawArgs.name === 'string' && rawArgs.name.trim() ? rawArgs.name : designed.name) : rawArgs.name, date: repeat ? repeat.dates[0] ?? null : rawArgs.date ?? (designed ? forDate : undefined), items: designed ? designed.items : rawArgs.items,
       today: activeSession.date,
       // A day more than six ahead is named with its date ("Monday 29 Nov"), so a wrong date shows on the card.
       dayName: d => daysBetween(activeSession.date, d) <= 6 ? dayNameOf(d)
@@ -5695,6 +5715,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       profile: poolProfile, exclusions: exerciseExclusions,
       newId: () => `own-chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       said,
+      ...(repeat ? { checkDates: repeat.dates } : {}),
+      designed: !!designed,
     })
     if (!offer.ok) return offer
     const p = offer.payload
@@ -5737,7 +5759,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           ...(designed ? [{ severity: 'info' as const, text: `About ${designed.minutes} minutes.` }] : []),
           ...(designed && replaces ? [{ severity: 'info' as const, text: SCOPE.today(replaces.dayName) }] : []),
           ...(todaySession ? [{ severity: 'info' as const, text: `It's a separate workout: today's ${todaySession} stays on your plan.` }] : []),
-          ...(repeat ? [{ severity: 'info' as const, text: DESIGNER_WORDS.repeat(weekdayList(weekdays), repeat.weeks) }, ...(repeat.skipped > 0 ? [{ severity: 'info' as const, text: DESIGNER_WORDS.repeatSkipped(repeat.skipped) }] : []), ...(replacesAll.length > 0 ? [{ severity: 'info' as const, text: DESIGNER_WORDS.repeatAsk(replacesAll.length) }] : [])] : []),
+          ...(repeat ? [{ severity: 'info' as const, text: DESIGNER_WORDS.repeat(weekdayList(weekdays), repeat.weeks) }, ...(repeat.skipped > 0 ? [{ severity: 'info' as const, text: DESIGNER_WORDS.repeatSkipped(repeat.skipped) }] : []),
+            ...(['due', 'end', 'pause'] as const).filter(k => repeat.leftOff[k] > 0).map(k => ({ severity: 'info' as const, text: DESIGNER_WORDS.repeatLeftOff(repeat.leftOff[k], k) })),
+            ...(replacesAll.length > 0 ? [{ severity: 'info' as const, text: DESIGNER_WORDS.repeatAsk(replacesAll.length) }] : [])] : []),
+          // AS WELL AS IT HAS A COST (his 28 Nov ruling, "Allow, with a warning"): said before the choice.
+          ...(replaces || replacesAll.length > 0 ? [{ severity: 'info' as const, text: DESIGNER_WORDS.alongsideCost }] : []),
           // WHAT IT DOES, NEVER HOW THE SCREEN WORKS (Builder E15: "sets in the boxes; nothing is logged until you tick").
           ...(replaces || repeat ? [] : [{ severity: 'info' as const, text: p.mode === 'start' ? 'It starts on Exercise now.' : p.date ? `It's on ${p.date === activeSession.date ? 'today' : dayNameOf(p.date)}, ready to start.` : 'It stays in your workouts, ready for any day.' }]),
         ],
@@ -10800,8 +10826,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     } else if (row.kind === 'propose_own_workout') {
       // THE SCREEN'S OWN WORKOUT STORE: started, it is on Exercise at once; saved, it is in his workouts.
       const payload = row.payload as unknown as OwnWorkoutPayload
-      // A card made before midnight and tapped after it would start a workout dated yesterday: it says so instead.
-      const stale = payload.mode === 'start' && payload.date !== activeSession.date
+      // A card made before midnight and tapped after it would start a workout dated yesterday, or put one on a day gone
+      // by: it says so instead (the lead's review, LOW: a saved one was never checked).
+      const stale = payload.mode === 'start' ? payload.date !== activeSession.date
+        : (!!payload.date && payload.date < activeSession.date) || (payload.repeatDates ?? []).some(d => d < activeSession.date)
       // THE HARD STOPS AGAIN AT APPLY (the lead's review): his injuries or the date may have changed while it sat.
       // The near-copy table first: a version he named is found by its name, never refused as unknown.
       await ensureNearCopies()
@@ -10828,10 +10856,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         if ((await executeSwapForActivity(profile, sw)).receipt.failed.length === 0) doneAll.push(sw)
         else { allSwapped = false; break }
       }
-      if (!allSwapped) for (const sw of doneAll) await undoSwapForActivity(profile.id, sw)
-      if (ok && (!swapped || !allSwapped)) undoOwnWorkout(profile.id, payload, getAppNow(profile.id).toISOString())
+      // THE ROLLBACK IS CHECKED (the lead's review, M9): "nothing was saved" only when every put-back went through; else
+      // the receipt says what is still there, so he can take it off himself.
+      const stillSwapped: string[] = []
+      if (!allSwapped) for (const sw of doneAll) if (!(await undoSwapForActivity(profile.id, sw))) stillSwapped.push(sw.dayName)
+      const workoutKept = ok && (!swapped || !allSwapped) ? !undoOwnWorkout(profile.id, payload, getAppNow(profile.id).toISOString()).ok : false
+      const leftOver = [...(workoutKept ? [`${payload.name} is still in your workouts`] : []), ...(stillSwapped.length > 0 ? [`${stillSwapped.join(' and ')} ${stillSwapped.length === 1 ? 'is' : 'are'} still swapped`] : [])]
       const circuit = payload.circuit && payload.date ? { name: payload.name, date: payload.date, ...payload.circuit } : null
-      receipt = ok && swapped && allSwapped ? { ...(swap ? { insteadOf: swap } : {}), ...(doneAll.length > 0 ? { insteadOfAll: doneAll } : {}), ...(circuit ? { circuit } : {}), landed: [payload.mode === 'start' ? `${payload.name}: started, on Exercise` : swap ? `${swap.dayName}: ${payload.name} instead of ${swap.sessionFocus}` : `${payload.name}: saved${payload.date ? `, on ${payload.date === activeSession.date ? 'today' : dayNameOf(payload.date)}` : ''}`], failed: [] } : { landed: [], failed: [{ op: 'propose_own_workout', error: stale ? 'that was set up for yesterday; ask me again for today' : stopNow ?? (ok ? `couldn't swap ${swap?.dayName ?? (swapsAll.find(sw => !doneAll.includes(sw))?.dayName ?? 'that day')}; nothing was saved` : "it didn't save on this phone") }] }
+      receipt = ok && swapped && allSwapped ? { ...(swap ? { insteadOf: swap } : {}), ...(doneAll.length > 0 ? { insteadOfAll: doneAll } : {}), ...(circuit ? { circuit } : {}), landed: [payload.mode === 'start' ? `${payload.name}: started, on Exercise` : swap ? `${swap.dayName}: ${payload.name} instead of ${swap.sessionFocus}` : `${payload.name}: saved${payload.date ? `, on ${payload.date === activeSession.date ? 'today' : dayNameOf(payload.date)}` : ''}`], failed: [] } : { landed: [], failed: [{ op: 'propose_own_workout', error: stale ? 'that was set up for yesterday; ask me again for today' : stopNow ?? (ok ? `couldn't swap ${swap?.dayName ?? (swapsAll.find(sw => !doneAll.includes(sw))?.dayName ?? 'that day')}; ${leftOver.length === 0 ? 'nothing was saved' : `and I couldn't take it all back: ${leftOver.join(', and ')}`}` : "it didn't save on this phone") }] }
       title = ok ? RECEIPTS['propose_own_workout'].done : RECEIPTS['propose_own_workout'].failed
       rows = ok ? receipt.landed.map(line => { const [label, ...rest] = line.split(': '); return { label, detail: rest.join(': ') } }) : []
       undoToken = ok ? row.id : undefined
@@ -11594,11 +11626,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         // ...and the plan's session goes back on its day when it was swapped out for it.
         const insteadOf = (row.result as { insteadOf?: SwapForActivityPayload } | null)?.insteadOf
         if (insteadOf && !(await undoSwapForActivity(profile.id, insteadOf))) return { refused: RECEIPTS_UNDONE.failed, keep: true }
-        // ...and every day a repeating one stood in for.
+        // ...and every day a repeating one stood in for, STILL AS IT LEFT THEM (the lead's review, M9): a day whose swap
+        // still names it is put back; a day taken off already had its session put back; one that will not save is named,
+        // never a refusal of the rest.
+        const couldNot: string[] = []
         for (const sw of ((row.result as { insteadOfAll?: SwapForActivityPayload[] } | null)?.insteadOfAll ?? [])) {
-          if (!(await undoSwapForActivity(profile.id, sw))) return { refused: RECEIPTS_UNDONE.failed, keep: true }
+          const r = await clearSwapIfNamed(profile.id, sw.date, sw.activityName)
+          if (r === 'failed') couldNot.push(sw.dayName)
         }
         onLogsUpdated?.()
+        if (couldNot.length > 0) return { doneNote: `Undone, except ${couldNot.join(' and ')}: ${couldNot.length === 1 ? "that day's" : "those days'"} plan session didn't go back, so ${couldNot.length === 1 ? 'it still shows' : 'they still show'} ${(row.payload as unknown as OwnWorkoutPayload).name}.` }
       } else if (row.kind === 'propose_train_today') {
         // Back to a rest day, only while nothing has been logged on the borrowed session: logged sets stay where they are.
         const payload = row.payload as unknown as TrainTodayPayload

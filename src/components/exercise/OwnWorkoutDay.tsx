@@ -38,7 +38,7 @@ const synced = new Map<string, Promise<PlansSync>>()
  * time always, heart rate and calories from his watch or strap, steps and distance when it is on foot. It is drawn
  * here, on the day, until he ends and logs it. It used to live on Tools as a separate thing.
  */
-export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSession, equipmentAccess, profile, exclusions }: {
+export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSession, equipmentAccess, profile, exclusions, onDayChanged }: {
   profileId: string | undefined
   date: string
   today: string
@@ -48,6 +48,8 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
   equipmentAccess?: EquipmentAccess | null
   profile?: UserProfile | null
   exclusions?: string[]
+  /** A plan day changed under it (a swap it stood in for put back): the screen re-reads its week. */
+  onDayChanged?: () => void
 }) {
   const session = useActiveSession()
   const [done, setDone] = useState<OwnWorkout[]>([])
@@ -105,6 +107,20 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
       : takenPast.get(id) ?? []
     begin(workoutFromPlan(p, date, isToday ? 'live' : 'after', nowIso(), taken))
   }
+  // A DAY IT STOOD IN FOR GETS ITS PLAN SESSION BACK (the lead's review, 18 Dec 2026, M9): a weekly workout put on
+  // "instead of" the plan's sessions swapped each of its days under its own name; taking a day off, or deleting it,
+  // puts those days back (only a swap that names it: one made some other way is not its to undo). Days gone by stay.
+  const releaseSwaps = (p: OwnPlan, dates: readonly string[]) => {
+    if (!profileId) return
+    const ahead = dates.filter(d => d >= today)
+    if (ahead.length === 0) return
+    void import('@/lib/daily-tracking').then(async m => {
+      const results = await Promise.all(ahead.map(d => m.clearSwapIfNamed(profileId, d, p.name)))
+      if (results.includes('cleared')) onDayChanged?.()
+      if (results.includes('failed')) setPlanStop(`Couldn't put the plan's session back on ${results.filter(r => r === 'failed').length === 1 ? 'that day' : 'those days'}. Check your signal and take it off again.`)
+    }).catch(() => setPlanStop("Couldn't put the plan's session back. Check your signal and take it off again."))
+  }
+  const takeOff = (p: OwnPlan) => { setPlanOnDate(profileId!, p.id, date, false, nowIso()); releaseSwaps(p, [date]) }
   const reopen = (w: OwnWorkout) => setOpen(w.date !== today && w.mode === 'live' ? { ...w, mode: 'after' } : w)
   const pick = (p: OwnPlan) => {
     // THE DAY'S OWN STOPS, ASKED AGAIN (SHOULD D): today or a day ahead, never a past day (that is logging what he did).
@@ -152,7 +168,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
             <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-planned-summary">{planSummary(p)}</span>
           </span>
           {ahead ? (
-            <button type="button" data-testid="own-day-unplan" onClick={() => setPlanOnDate(profileId, p.id, date, false, nowIso())} className="min-h-11 shrink-0 px-2 text-[0.8125rem] text-muted-foreground">Take off</button>
+            <button type="button" data-testid="own-day-unplan" onClick={() => takeOff(p)} className="min-h-11 shrink-0 px-2 text-[0.8125rem] text-muted-foreground">Take off</button>
           ) : (
             <button type="button" data-testid="own-day-planned-start" onClick={() => void startPlan(p)}
               className="min-h-11 shrink-0 rounded-full px-4 text-[0.875rem] font-semibold"
@@ -262,6 +278,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
             // BUILT FROM A DAY AHEAD, IT GOES ON THAT DAY: that is why he opened it there.
             onSaved={p => { if (editing.isNew && ahead) setPlanOnDate(profileId, p.id, date, true, nowIso()); setEditing(null) }}
             onClose={() => setEditing(null)}
+            onDeleted={p => releaseSwaps(p, p.onDates)}
           />
         </Suspense>
       )}

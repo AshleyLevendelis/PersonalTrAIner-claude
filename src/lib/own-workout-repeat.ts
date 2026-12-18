@@ -12,18 +12,38 @@ import { addDays } from './session-move'
 
 const REPEAT_WEEKS = 8
 
-export function repeatDates(input: { weekdays: readonly number[]; from: string; trained: (date: string) => boolean; weeks?: number }): { dates: string[]; weeks: number; skipped: number } {
+/**
+ * The dates a weekly one goes on. Never a day he has trained, and (the lead's review, 18 Dec 2026, H3) never a day the
+ * plan's own rules have no session for: on or after her due date (the plan pauses there for her postnatal check), after
+ * the plan ends, or inside a pause that is running. Each left-off date is counted by its reason, so the card can say.
+ */
+export function repeatDates(input: {
+  weekdays: readonly number[]
+  from: string
+  trained: (date: string) => boolean
+  weeks?: number
+  /** Her due date (pregnant), or null. */
+  dueDate?: string | null
+  /** The first day after the plan's last week, or null when it cannot be read. */
+  planEndsBefore?: string | null
+  /** The day a running pause began, or null. */
+  pausedSince?: string | null
+}): { dates: string[]; weeks: number; skipped: number; leftOff: { due: number; end: number; pause: number } } {
   const weeks = input.weeks ?? REPEAT_WEEKS
   const want = new Set(input.weekdays.filter(d => Number.isInteger(d) && d >= 0 && d <= 6))
   const dates: string[] = []
   let skipped = 0
+  const leftOff = { due: 0, end: 0, pause: 0 }
   for (let k = 0; k < weeks * 7; k++) {
     const d = addDays(input.from, k)
     if (!want.has(new Date(`${d}T12:00:00`).getDay())) continue
     if (input.trained(d)) { skipped++; continue }
+    if (input.pausedSince && d >= input.pausedSince) { leftOff.pause++; continue }
+    if (input.dueDate && d >= input.dueDate) { leftOff.due++; continue }
+    if (input.planEndsBefore && d >= input.planEndsBefore) { leftOff.end++; continue }
     dates.push(d)
   }
-  return { dates, weeks, skipped }
+  return { dates, weeks, skipped, leftOff }
 }
 
 const NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
