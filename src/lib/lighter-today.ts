@@ -1,7 +1,8 @@
+import { canonical } from './canonical'
 import type { MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import { adjustDayVolumeAdvised } from './volume-adjust'
 import { lighterTypesDay } from './training-format'
-import { settleWeek } from './settle-week'
+import { settleWeek, settleWeekTypes } from './settle-week'
 import { dayLengthParts } from './session-duration'
 import { WORKOUT_TYPE_WORDS as W } from './coach-voice'
 
@@ -28,7 +29,14 @@ export interface LightenedFrom {
 
 /** The exercises and their sets: what "make it easier" changes, and what a later edit would change too. */
 export function dayFingerprint(day: WorkoutDay): string {
-  return day.exercises.map(e => `${e.name}:${e.sets ?? 0}`).join('|')
+  const lifts = day.exercises.map(e => `${e.name}:${e.sets ?? 0}`).join('|')
+  // HIS FORMATS TOO (P3f): on a class day the exercises are empty, so an ease-off ending that put his stations back left
+  // the print unchanged and Undo brought the ended ease-off's stand-in stations back. Keys sorted (canonical.ts), so it
+  // reads the same after a jsonb round trip; a day with no format prints as before.
+  const formats = day.recommendedCardio?.format || day.plannedActivity?.format
+    ? `#${canonical({ rc: day.recommendedCardio?.format ?? null, pa: day.plannedActivity?.format ?? null })}`
+    : ''
+  return lifts + formats
 }
 
 /** Undo's refusal when the day was changed after the lighter session landed (lighter-today and the readiness check-in). */
@@ -127,6 +135,12 @@ export function undoLighterToday(
   weekNumber: number,
   dayName: string,
   loggedSets: number,
+  /**
+   * HIS HARD STOPS AS THEY ARE NOW (P3g, the lead's review 3b): the restored day's formats and jump block are held to
+   * them (his kit, injuries, pregnancy, age and never-again list), so a station barred since the lighter session never
+   * comes back. Formats only: the lifts come back as stored, as before.
+   */
+  hold?: { profile: UserProfile; exclusions?: string[] },
 ): { ok: true; mesocycle: MesocycleWeek[] } | { ok: false; refusal: string } {
   const week = mesocycle.find(w => w.week_number === weekNumber)
   const day = week?.days.find(d => d.day === dayName)
@@ -134,6 +148,7 @@ export function undoLighterToday(
   if (!week || !day || !from) return { ok: false, refusal: "Today is the full session already, so there's nothing to put back." }
   if (loggedSets > 0) return { ok: false, refusal: `You've logged sets in today's session, so it stays lighter. ${dayName} is back to the full session next week.` }
   if (dayFingerprint(day) !== from.left) return { ok: false, refusal: CHANGED_SINCE }
-  const restored: MesocycleWeek = { ...week, days: week.days.map(d => (d.day === dayName ? from.planned : d)) }
+  const put: MesocycleWeek = { ...week, days: week.days.map(d => (d.day === dayName ? from.planned : d)) }
+  const restored = hold ? settleWeekTypes(put, hold.profile, hold.exclusions ?? [], d => d === dayName) : put
   return { ok: true, mesocycle: mesocycle.map(w => (w.week_number === weekNumber ? restored : w)) }
 }

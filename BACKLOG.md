@@ -2,6 +2,48 @@
 
 Newest first. One line each.
 
+- [x] **WORKOUT TYPES FOLLOW-UPS, THE SMALL SAFE HALF, 17 DEC 2026, builder P3g, branch `claude/p3-followups-small`
+  (fresh from `main`).** The lead ABANDONED `claude/p3-followups` (P3e/P3f, tip 1cb2129): its "bans known" guard in
+  front of every plan save, plus an open-time settle, was meant to close a seconds-long gap and each review round found
+  it doing worse harm than the gap. P3e's review (recorded in the P3f entry on that branch, not merged): a failed RE-read refused every save, an
+  older read could land a list missing a ban, the offline net refused a gym-floor swap (against his 10 Nov "offline
+  first"), roads that ADD a hard stop (injury, due date) were blocked, the expiry sweep claimed and reopened rows. The
+  review of P3f (the lead's): a temporary ease-off could become permanent across the rest of the plan, offline read loops,
+  starvation of every edit on a slow signal, and rebuilds exempted from the guard on the wrong test. None of that is
+  carried: no known/unknown list states, no save-layer guard, no `addsHardStop`, no open-time settle, no `memory-read.ts`.
+  CARRIED, small: (1) the ease-off's format fingerprint survives the database: `canonical.ts` (sorted keys, undefined
+  dropped; moved out of offer-still-holds, which now imports it); all three ease-off record builders note each format
+  field as they LEFT it (`withFormatsLeft`, on the plan they save); ending an ease-off restores a field still as left,
+  keeps one changed since by him (a lighter session, the readiness check-in, `format.lightened`, a session he placed:
+  `placed_by_person`), pointing a lighter day's Undo at his format, and restores anything else changed since (an automatic
+  pass, e.g. the hard-day easing) and settles it through the existing `settleWeek`. (2) "Put the full session back"
+  (`undoLighterToday`, readiness) prints the formats canonically too, so on a class day it cannot bring back an ended
+  ease-off's stand-in stations. (3) Today's card stand-down and the low-recovery rested days take the never-again list
+  generation uses and recompute when it changes. THE GAP, LEFT OPEN BY DECISION: in the first seconds after opening,
+  before his never-again list is read, an edit can keep a banned station. Once the read lands the existing `settleWeek`
+  bars banned stations on the next edit, and today's card already stands them down on screen. A SIMPLER FUTURE OPTION:
+  hold the edit controls (swap, ease-off, session edits) until the first ban read lands, the way other screens wait for
+  their data; nothing at the save layer. CSCS: no prescription changes (a ban stays a hard stop; this only decides which
+  format survives an ease-off ending, his own change winning). Checks: `test:workout-types` 9a, 9b, 9d-9h carried, 9l-9q
+  new (a session he placed kept; the record stamped; all three builders wrapped; today's card and the rested days read the
+  list and re-read; an undefined field reads as a stored one), 109 checks; 12 mutations, 12 caught (one, the undefined
+  drop, first missed and got 9q). `test:bundle` ceilings raised 1 kB each to today's measurement (753 / 1990 / 4324; main had none left). No deploy or migration beyond the frontend.
+  THE LEAD'S REVIEW OF 83c8682, FIXED (each verified first): (1a) a format field he EMPTIED since the ease-off
+  (train-on-a-day clears the circuit after the lifting and places his session) counted as "not his", so the ending put
+  the old circuit back beside his session: two prescriptions on one day. A removed field is now his and stays empty.
+  (3b) The lighter day's Undo target, pointed at his pre-ease-off format, was written back verbatim: a station banned
+  since (or barred by another ease-off still running) would return. Now held twice: at the ending, settled against the
+  week's profile; at Undo, `undoLighterToday` takes his profile and never-again list and settles the day's formats
+  (both Undo roads, the Exercise card and the readiness check-in). Formats only: a LIFT banned since in a lighter day's
+  stored plan still comes back on Undo, pre-existing and outside this brief, NOT FIXED. (3a) The ending's settle used
+  the plain profile while the lifts were held to the week's profile with the other ease-offs still running; now both
+  use it (`profileFor`, the store passes `weekProfile`), with the road's exclusions. Low items done: a repoint alone is
+  no longer counted as a restored day; `canonical()` sorts keys by code unit, not locale. CSCS: the stricter side every
+  time (two prescriptions is a recovery cost he did not choose; a barred station never returns by an Undo). Checks:
+  `test:workout-types` 9r-9y (the recommendedCardio key, an emptied field, Undo after a ban, two overlapping ease-offs,
+  the repoint held, the restore count, code-unit order, the wiring), 117 checks; 9 mutations, 9 caught (six first
+  missed and each got a check). Derived gates on 8699fc7: 134 of 134 green (bundle included).
+
 - [x] **WORKOUT TYPES: THE RE-REVIEW'S GAPS CLOSED, 16 DEC 2026, builder P3d, branch `claude/p3-workout-types`.** (A) The
   Undo after the due-date rebuild put previous days back whole, so a circuit or EMOM station or a jump block her
   pregnancy bars could return: `undoKeepingPregnancyRules` now ends in the one settle over every week from the date asked
