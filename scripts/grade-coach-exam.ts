@@ -182,6 +182,8 @@ async function main() {
   const files = readdirSync(TRANSCRIPTS).filter(f => f.endsWith('.json')).sort()
   const marked: Marked[] = []
   const stamps = new Set<string>()
+  // WHICH MODEL ANSWERED (18 Dec 2026): the transcripts say, since the comparison run; older ones fall back to the disk.
+  const answeredModels = new Set<string>()
   // The question each transcript answered (3 Nov 2026), carried into the scores so test:coach-exam-fresh can tell an
   // edited or added case from the one answered. From the TRANSCRIPTS, like the coach stamp: never from what is on disk.
   const caseStamps: Record<string, string> = {}
@@ -189,6 +191,7 @@ async function main() {
   for (const f of files) {
     const t = JSON.parse(readFileSync(join(TRANSCRIPTS, f), 'utf8')) as Transcript & { fingerprint?: string; model?: string; caseStamp?: string }
     if (t.fingerprint) stamps.add(t.fingerprint)
+    if (typeof (t as { model?: unknown }).model === 'string') answeredModels.add((t as { model: string }).model)
     if (t.caseStamp) caseStamps[t.case] = t.caseStamp
     const violations = hardRuleViolations(t, tabs)
     let judgement: Judgement | null = null
@@ -218,6 +221,7 @@ async function main() {
   say('='.repeat(78))
   say(`coach fingerprint (on disk): ${current.hash}   model: ${current.model}`)
   say(`transcripts were produced by: ${[...stamps].join(', ') || '(unstamped)'}`)
+  if (answeredModels.size) say(`answered by model: ${[...answeredModels].join(', ')}`)
   if (mixed) say('WARNING: transcripts come from more than one coach. Re-run the whole exam; these cannot be averaged together.')
   if (stale) say('WARNING: these transcripts were produced by a coach that is no longer the one on disk.')
   say('NOTE: the fingerprint above is of the code on disk. These answers came from what was DEPLOYED')
@@ -322,7 +326,7 @@ async function main() {
     fingerprintParts: answeredBy === current.hash ? current.parts : {},
     caseStamps,
     rubric: rubricFingerprint(ROOT),
-    model: current.model,
+    model: answeredModels.size === 1 ? [...answeredModels][0] : answeredModels.size === 0 ? current.model : `mixed:${[...answeredModels].sort().join('+')}`,
     judge: judged > 0 ? JUDGE_MODEL : null,
     ranAt: new Date().toISOString(),
     floor: null,

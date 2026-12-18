@@ -2,6 +2,18 @@
 
 Newest first. One line each.
 
+- [x] **COACH MODEL COMPARISON RUN, PREPARED, 18 DEC 2026, lead, branch `claude/coach-model-compare`.** He asked
+  about a two-tier chat (a lite model for quick replies, a stronger one for detail). My advice, his pick "exam first,
+  prepare the comparison run": measure before switching, never put safety or action turns on the cheapest model. BUILT:
+  on TEST only, secret `COACH_MODEL_OVERRIDE` makes the coach's main reply, its cache and its voice pass use another
+  Gemini model (`_shared/coach-model.ts`; production ignores it, a malformed name is ignored); `mode: "whoami"` says
+  which model answers; the exam runner asks it, refuses a mismatch, stamps transcripts and run.json with the model that
+  ANSWERED, and needs its own folder for any non-default model; the grader's scoreboard names the answering model;
+  `coach-exam:compare` prints the runs side by side and refuses to rank a partial, mixed, unmarked or transport-broken
+  run. Checks: `test:coach-model` (22, new), `test:coach-exam-runner` §5b (6, new); 16 mutations, 16 caught (4 first
+  read as short runs: the harness counted stdout only, the gate prints FAIL to stderr). NOT RUN: the exam itself (needs
+  his machine, the Gemini and Anthropic keys); his prompt is in `docs/handover/coach-model-compare.md`. NOT VERIFIED: that
+  the candidate "gemini-4-hydrogen" exists (step 3 of the prompt checks before spending). Production deploy not needed.
 - [x] **WORKOUT TYPES: THE RE-REVIEW'S GAPS CLOSED, 16 DEC 2026, builder P3d, branch `claude/p3-workout-types`.** (A) The
   Undo after the due-date rebuild put previous days back whole, so a circuit or EMOM station or a jump block her
   pregnancy bars could return: `undoKeepingPregnancyRules` now ends in the one settle over every week from the date asked

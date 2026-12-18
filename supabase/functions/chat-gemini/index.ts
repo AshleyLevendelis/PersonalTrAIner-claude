@@ -10,6 +10,7 @@ import { deliverReply, type ReplyPushDeps } from "./reply-push.ts";
 import { pushServer, sendPush } from "../_shared/push.ts";
 import type { NotificationSettings } from "../_shared/coach-moments.ts";
 import { GEMINI_MODEL, coachShortLine } from "../_shared/gemini.ts";
+import { coachModelFor } from "../_shared/coach-model.ts";
 import { appDecisionsFor } from "../_shared/app-decisions.ts";
 import { withoutPhotoAllergenClaims, PHOTO_MAX_BASE64, PHOTO_MIME } from "../_shared/photo-safety.ts";
 import { withinMedicalScopeResponse } from "./medical-scope.ts";
@@ -3476,6 +3477,12 @@ async function answerChatRequest(req: Request): Promise<Response> {
     // writes, app checks"). The app has already chosen what the opener is about
     // and sends its fixed opener; this only says it warmly, and every word is
     // checked (reminder-writer.ts). Null means "use the fixed one".
+    // WHICH MODEL WOULD ANSWER: the coach exam asks once before a run and stamps every transcript with it, so runs from
+    // two models can never be mixed up or mislabelled (Ashley's comparison run, 18 Dec 2026; _shared/coach-model.ts).
+    if (body?.mode === "whoami") {
+      const model = coachModelFor(GEMINI_MODEL, Deno.env.get("COACH_MODEL_OVERRIDE"), Deno.env.get("SUPABASE_URL"));
+      return new Response(JSON.stringify({ model }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
     if (body?.mode === "opener") {
       const o = (body.opener && typeof body.opener === "object" ? body.opener : {}) as Record<string, unknown>;
       const fixed = typeof o.fixed === "string" ? o.fixed.trim().slice(0, 400) : "";
@@ -3553,6 +3560,8 @@ Write the updated summary: at most 10 short lines, each starting "- ". Keep only
     }
 
     const geminiKey = Deno.env.get("GEMINI_KEY") || Deno.env.get("VITE_GEMINI_KEY");
+    // The model this coach answers with: the app's own, unless TEST is set to compare another (_shared/coach-model.ts).
+    const COACH_MODEL = coachModelFor(GEMINI_MODEL, Deno.env.get("COACH_MODEL_OVERRIDE"), Deno.env.get("SUPABASE_URL"));
     if (!geminiKey) {
       return new Response(
         JSON.stringify({ error: "Gemini API key not configured" }),
@@ -3762,9 +3771,9 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     // (T1, 6 Dec 2026: a detail turn asked with mode NONE cached 0 of 83,393 tokens, about $0.127).
     const callGemini = async (turns: unknown[], withTools = true, label = withTools ? "main" : "leg", forbidTools = false) => {
       const callStart = Date.now();
-      const cached = !forbidTools ? await explicitCacheFor({ model: GEMINI_MODEL, key: geminiKey, rules: COACH_RULES, tools: toolDeclarations }) : null;
+      const cached = !forbidTools ? await explicitCacheFor({ model: COACH_MODEL, key: geminiKey, rules: COACH_RULES, tools: toolDeclarations }) : null;
       const send = (cachedContent: string | null) => fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${geminiKey}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${COACH_MODEL}:generateContent?key=${geminiKey}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -6494,7 +6503,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
       const voiced = await voicePass(
         plain.reply,
         guardMessage,
-        (prompt) => coachShortLine(prompt, detailTurn ? 9000 : 6000, { maxTokens: detailTurn ? 1200 : 500, temperature: 0.6 }),
+        (prompt) => coachShortLine(prompt, detailTurn ? 9000 : 6000, { maxTokens: detailTurn ? 1200 : 500, temperature: 0.6, model: COACH_MODEL }),
         (t) => detectPlanClaim(t) ?? detectTodayClaim(t, todayFacts)?.sentence ?? planPromiseReason(t, guardMessage)?.sentence ?? weatherClaim(t, guardMessage) ?? unaskedMainLiftSwap(t, mainLifts, guardMessage, priorCoachReply ?? "") ?? kitHeLacks(t, fitList, guardMessage, kitKnown)[0]?.sentence ?? doneTodayMiss(t, doneToday) ?? null,
         detailTurn ? "detail" : "short",
       );
