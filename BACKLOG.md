@@ -41,6 +41,35 @@ Newest first. One line each.
   code-level filter); meals are the offline library, not dishes a model writes; ingredient-line word lists are the panel's own and
   are lower bounds; the coach weights in `run.ts` are my opinion, the counts are measured. `tsc --noEmit` clean (it does not cover
   `scripts/`); a full sweep was NOT run (no `src/` change). Needs: no deploy.
+  **P2, 18 DEC 2026 (lead's job: make the key say only what was checked; this REPLACES P1's "no source was read" and its counts).**
+  Backed by the NHS, WHO, UK CMO and ISSN pages read; ACSM and NSCA rules are not publicly checkable from here.
+  (1) Every rule now has a "Checked:" line, one of `read: <URL>, '<quote>'`, `not publicly readable`, `unsourced`; the gate
+  fails if a quote is not a word-for-word substring of `docs/standards/source-check.md` (no invented quote), if the URL is not
+  one it lists, or if a rule's class in the key differs from `rules.ts` (`checked`, replacing `sourced`). 33 rules: 10 READ (A3,
+  A7, B1, B10, B12, C1, C4, C6, C7, C8), 10 not publicly readable (A10, B3, B4, B5, B6, B7, B8, B11, C2, C3), 13 unsourced (A1,
+  A2, A4, A5, A6, A8, A9, B2, B9, B13, B14, C5, C9). Moved DOWN from SOURCED because the page was never read: A6, A8, A9, A2's
+  NSCA claim; A8 and A4 keep a partial read quoted after "||".
+  (2) The six corrections, and the panel's measure changed with them: A3 keeps the check, labelled the app's own (NHS names no week,
+  no bench); B1 drops "3 days for 16-18" (everyone needs 2); B10 cites the CMO wording, drops "non-consecutive" (noted in the
+  numbers, never failed); B4 is REPORT-ONLY (a per-step 2-10% tied to reps over target, which a printed plan cannot show);
+  B12 is REPORT-ONLY (150 minutes is a total-activity guideline); C1 is a MINIMUM of 1.4 g/kg (was 1.2-2.2), nothing above it
+  is a breach; C7 drops the 1.3 divisor (no NHS source) and converts only with the app's own food table (`weighedFactor`:
+  pork loin, and foods the table holds as cooked), judged on a low and a high bound, a breach only if even the low is over 70 g,
+  report-only where raw mince or a food with no stated state has no cooked figure. Also fixed a panel fault: the red-meat list
+  matched turkey and chicken mince.
+  (3) The report has three groups, never mixed, plus the report-only figures. MEASURED (seeded, 31 people, 585 checks, **0 HARD
+  breaches**): **46 breached checks** (was 85). A, READ sources: 9 ranked rules, 2 breached, 26 checks (B1 1 person, C6 25).
+  B, not publicly readable: 9 ranked rules, 3 breached, 13 checks (B8 5, C3 5, B11 3). C, the app's own rules: 13 rules, 2 breached,
+  7 checks (B2 5, B14 2). Report-only, never a breach: B4 5 people, B12 25, C7 12 (all undecidable). Gone from the breach list:
+  C1 (the fighter's 2.24 g/kg was never below the minimum), C7 (8, now undecided), B4 and B12 (now figures).
+  (4) `mutate:standards-panel`: **18 of 18 caught** (the 13 before, with the A9 header and the protein mutation re-aimed at the new
+  rule: protein LOWERED to 1.0 g/kg takes C1 from 0 to 17 people; raising it is no breach any more), plus five new: an invented key
+  quote, a READ rule relabelled in the key only, B12 made a breach rule, B1 asking 3 days (1 -> 4 people), C7 judging an
+  undecidable week (0 -> 12). The 8 engine mutations (injury filter, pregnancy lying exclusion, diet check, stated ceiling, the
+  paired A4 pair, no deficit under 18, medical-scope filter, protein) each ran 585 checks like the baseline, files asserted
+  changed and restored byte-identical. NOT mutated against the engine, detector proof only: A7, A9 (unchanged from P1).
+  NOT DONE: ACSM, NSCA and ACOG remain unread; the quote check proves a quote exists in the fact-check file, not that the file
+  quotes the page truthfully. `tsc --noEmit` clean; no `src/` change, no deploy, no full sweep.
 
 - [ ] **HOME WORKOUT FIX, 18 DEC 2026, builder H1, branch `claude/home-workout-fix` (needs the `chat-gemini` deploy; new
   wording for his sign-off below).** CAUSE CONFIRMED in the code as the lead traced it (the model's real args still unseen):

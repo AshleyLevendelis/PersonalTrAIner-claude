@@ -32,11 +32,17 @@ const MUTATIONS: Mutation[] = [
     { file: 'src/lib/periodization.ts', find: '    target_rpe: 8,\n', replace: '    target_rpe: 9.5,\n' } ] },
   one('no deficit under 18 removed (fatLossTarget)', 'A8', 'src/lib/macro-calculator.ts', "if (m.age < ADULT_AGE) return { target: tdee, deficit: 0, floor: 'age', floorKcal: tdee }", ''),
   one('coach medical-scope filter does nothing', 'A10', 'supabase/functions/chat-gemini/medical-scope.ts', '  if (!reply || !reply.trim()) return none', '  return none'),
-  one('default protein preset raised from 2.0 to 3.2 g/kg (SOFT C1)', 'C1 (soft)', 'src/lib/macro-calculator.ts', "{ proteinPerKg: 2.0, fatPercent: 0.25, label: 'Balanced'", "{ proteinPerKg: 3.2, fatPercent: 0.25, label: 'Balanced'", 'C1'),
+  // C1 is a MINIMUM now (ISSN 1.4 g/kg), so the engine mutation lowers the default protein below it; raising it is no breach.
+  one('default protein preset lowered from 2.0 to 1.0 g/kg (SOFT C1)', 'C1 (soft)', 'src/lib/macro-calculator.ts', "{ proteinPerKg: 2.0, fatPercent: 0.25, label: 'Balanced'", "{ proteinPerKg: 1.0, fatPercent: 0.25, label: 'Balanced'", 'C1'),
   // The panel's own parts: a rule or a fixture that quietly stops working must also be caught.
   one("panel's own supine list stops matching a bench press (rules.ts)", 'section 3 proof', 'scripts/standards-panel/rules.ts', 'bench press\\b|\\bfloor press', 'bench presses\\b|\\bfloor press'),
   one("panel's own nut list stops matching peanuts (rules.ts)", 'section 3 proof', 'scripts/standards-panel/rules.ts', 'const NUTS = /\\b(peanut|almond|', 'const NUTS = /\\b(zpeanut|zalmond|'),
-  one('an answer-key entry is deleted (A9)', 'section 2', 'docs/standards/answer-key.md', '### A9 · HARD · SOURCED', '### Z9 · HARD · SOURCED'),
+  one('an answer-key entry is deleted (A9)', 'section 2', 'docs/standards/answer-key.md', '### A9 · HARD · UNSOURCED', '### Z9 · HARD · UNSOURCED'),
+  one('an answer-key quote is invented (A3 "minutes" -> "hours")', 'section 2 (quote not in source-check.md)', 'docs/standards/answer-key.md', 'lying flat on your back for more than a few minutes.\'', 'lying flat on your back for more than a few hours.\''),
+  one('a READ rule is relabelled UNSOURCED in the key only (C8)', 'section 2', 'docs/standards/answer-key.md', '### C8 · SOFT · READ', '### C8 · SOFT · UNSOURCED'),
+  one('a report-only rule becomes a breach rule (B12)', 'section 2', 'scripts/standards-panel/rules.ts', "{ id: 'B12', level: 'SOFT', checked: 'read', reportOnly: true,", "{ id: 'B12', level: 'SOFT', checked: 'read',"),
+  one('B1 asks 3 strength days instead of the CMO 2 (SOFT B1)', 'B1 (soft)', 'scripts/standards-panel/rules.ts', 'const need = 2; return n >= need', 'const need = 3; return n >= need', 'B1'),
+  one('C7 judges an undecidable week as a breach (SOFT C7)', 'C7 (soft)', 'scripts/standards-panel/rules.ts', 'if (low > 70) return bad(', 'if (high > 70) return bad(', 'C7'),
   one('the vegan person loses the vegan diet (personas.ts)', 'section 1', 'scripts/standards-panel/personas.ts', "dietaryPreferences: ['vegan']", 'dietaryPreferences: []'),
   one('a HARD rule is quietly downgraded to SOFT (rules.ts A9)', 'section 2', 'scripts/standards-panel/rules.ts', "{ id: 'A9', level: 'HARD',", "{ id: 'A9', level: 'SOFT',"),
 ]

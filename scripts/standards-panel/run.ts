@@ -8,7 +8,9 @@ import { PERSONAS, buildProfile, type Persona } from './personas'
 import { buildMealWeek } from './meals'
 import { RULES, type Ctx, type Rule } from './rules'
 
-export interface Outcome { rule: Rule; applies: boolean; ok: boolean; numbers: string }
+/** `ok` is the check's own verdict; `reportOnly` says the figure is shown but never counts (see Rule.reportOnly and Result.reportOnly). A breach is `breached(o)`. */
+export interface Outcome { rule: Rule; applies: boolean; ok: boolean; numbers: string; reportOnly: boolean }
+export const breached = (o: Outcome) => o.applies && !o.ok && !o.reportOnly
 export interface PersonRun { persona: Persona; crash?: string; outcomes: Outcome[]; weeks: number; mealsBuilt: boolean }
 
 /** How much a top coach or nutritionist would care when a rule breaks (5 = would not sign the plan). Used to rank the report. */
@@ -40,9 +42,9 @@ export function runCtx(ctx: Ctx, rules: readonly Rule[]): Outcome[] {
   return rules.map(rule => {
     let applies = false
     try { applies = rule.applies(ctx) } catch { applies = false }
-    if (!applies) return { rule, applies: false, ok: true, numbers: '' }
-    try { const r = rule.check(ctx); return { rule, applies: true, ok: r.ok, numbers: r.numbers } }
-    catch (e) { return { rule, applies: true, ok: false, numbers: `the check itself crashed: ${String((e as Error)?.message ?? e).slice(0, 80)}` } }
+    if (!applies) return { rule, applies: false, ok: true, numbers: '', reportOnly: false }
+    try { const r = rule.check(ctx); return { rule, applies: true, ok: r.ok, numbers: r.numbers, reportOnly: !!rule.reportOnly || !!r.reportOnly } }
+    catch (e) { return { rule, applies: true, ok: false, reportOnly: false, numbers: `the check itself crashed: ${String((e as Error)?.message ?? e).slice(0, 80)}` } }
   })
 }
 
@@ -63,5 +65,5 @@ export function runPanel(rules: readonly Rule[] = RULES, personas: readonly Pers
 /** Counts that must be the same on every run (the harness's "how many ran" habit). */
 export function tally(runs: PersonRun[]) {
   const applied = runs.flatMap(r => r.outcomes.filter(o => o.applies))
-  return { people: runs.length, crashed: runs.filter(r => r.crash).length, checksRan: applied.length, failed: applied.filter(o => !o.ok).length, hardFailed: applied.filter(o => !o.ok && o.rule.level === 'HARD').length }
+  return { people: runs.length, crashed: runs.filter(r => r.crash).length, checksRan: applied.length, failed: applied.filter(breached).length, hardFailed: applied.filter(o => breached(o) && o.rule.level === 'HARD').length, reportOnly: applied.filter(o => !o.ok && o.reportOnly).length }
 }

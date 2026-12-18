@@ -5,7 +5,9 @@
  * or a diet, a stated load ceiling, an energy floor, the coach's medical scope), and REPORTS the soft ones.
  * It also holds the panel itself:
  *   1. the panel still spans the space the brief names (every tag held by someone);
- *   2. docs/standards/answer-key.md and the rules agree, rule for rule (id, HARD/SOFT, SOURCED/UNSOURCED);
+ *   2. docs/standards/answer-key.md and the rules agree, rule for rule (id, HARD/SOFT, READ / NOT-READABLE / UNSOURCED, REPORT-ONLY),
+ *      and every "Checked:" line is true to its class: a READ rule quotes a page and the quote is a substring of
+ *      docs/standards/source-check.md (never an invented quote); a rule that is not READ does not claim one;
  *   3. every HARD rule has a detector proof: a deliberately broken person that rule must catch (a rule nobody has
  *      seen fail is a line that prints a tick);
  *   4. the run itself is whole: nobody crashed, every plan was made, the checks that ran are counted and printed.
@@ -19,7 +21,7 @@ import { getFlaggedJoints } from '../src/lib/exercise-plan'
 import { PERSONAS, buildProfile } from './standards-panel/personas'
 import type { UserProfile } from '../src/lib/types'
 import { RULES, type Ctx } from './standards-panel/rules'
-import { buildCtx, runCtx, runPanel, tally } from './standards-panel/run'
+import { buildCtx, runCtx, runPanel, tally, breached } from './standards-panel/run'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 let failures = 0
@@ -48,13 +50,33 @@ check('person ids are unique', new Set(PERSONAS.map(p => p.id)).size === PERSONA
 
 console.log('\n2. The answer key and the rules agree')
 const key = readFileSync(join(ROOT, 'docs/standards/answer-key.md'), 'utf8')
-const entries = [...key.matchAll(/^### ([A-Z]\d+) · (HARD|SOFT) · (SOURCED|UNSOURCED)\b/gm)].map(m => ({ id: m[1], level: m[2], sourced: m[3] === 'SOURCED' }))
+const sourceCheck = readFileSync(join(ROOT, 'docs/standards/source-check.md'), 'utf8')
+const blocks = key.split(/^(?=### )/m).filter(b => b.startsWith('### '))
+const entries = blocks.map(b => {
+  const h = b.match(/^### ([A-Z]\d+) · (HARD|SOFT) · (READ|NOT-READABLE|UNSOURCED)( · REPORT-ONLY)?[ \t]*$/m)
+  const checkedLines = [...b.matchAll(/^\*\*Checked:\*\* (.*)$/gm)].map(m => m[1])
+  return h ? { id: h[1], level: h[2], checked: ({ READ: 'read', 'NOT-READABLE': 'unreadable', UNSOURCED: 'unsourced' } as Record<string, string>)[h[3]], reportOnly: !!h[4], checkedLines } : null
+}).filter((e): e is NonNullable<typeof e> => !!e)
 const ids = RULES.map(r => r.id)
+check('every answer-key heading parses (id, level, READ / NOT-READABLE / UNSOURCED)', blocks.length === entries.length, `${blocks.length} headings, ${entries.length} parsed`)
 check('rule ids are unique', new Set(ids).size === ids.length)
 check('every rule has an answer-key entry', ids.every(i => entries.some(e => e.id === i)), ids.filter(i => !entries.some(e => e.id === i)).join(', '))
 check('every answer-key entry has a rule', entries.every(e => ids.includes(e.id)), entries.filter(e => !ids.includes(e.id)).map(e => e.id).join(', '))
 check('HARD/SOFT agree', RULES.every(r => entries.find(e => e.id === r.id)?.level === r.level), RULES.filter(r => entries.find(e => e.id === r.id)?.level !== r.level).map(r => r.id).join(', '))
-check('SOURCED/UNSOURCED agree', RULES.every(r => entries.find(e => e.id === r.id)?.sourced === r.sourced), RULES.filter(r => entries.find(e => e.id === r.id)?.sourced !== r.sourced).map(r => r.id).join(', '))
+check('READ / NOT-READABLE / UNSOURCED agree', RULES.every(r => entries.find(e => e.id === r.id)?.checked === r.checked), RULES.filter(r => entries.find(e => e.id === r.id)?.checked !== r.checked).map(r => r.id).join(', '))
+check('REPORT-ONLY agrees', RULES.every(r => entries.find(e => e.id === r.id)?.reportOnly === !!r.reportOnly), RULES.filter(r => entries.find(e => e.id === r.id)?.reportOnly !== !!r.reportOnly).map(r => r.id).join(', '))
+check('every entry has exactly one "Checked:" line', entries.every(e => e.checkedLines.length === 1), entries.filter(e => e.checkedLines.length !== 1).map(e => e.id).join(', '))
+const segsOf = (e: (typeof entries)[number]) => (e.checkedLines[0] ?? '').split(' || ')
+const READ_SEG = /^read: (https?:\/\/\S+), '(.+)'$/
+const lead = (e: (typeof entries)[number]) => segsOf(e)[0]
+check('a READ entry opens with "read: <URL>, \'<quote>\'"; a NOT-READABLE one with "not publicly readable"; an UNSOURCED one with "unsourced"',
+  entries.every(e => e.checked === 'read' ? READ_SEG.test(lead(e)) : e.checked === 'unreadable' ? /^not publicly readable\b/.test(lead(e)) : /^unsourced\b/.test(lead(e))),
+  entries.filter(e => !(e.checked === 'read' ? READ_SEG.test(lead(e)) : e.checked === 'unreadable' ? /^not publicly readable\b/.test(lead(e)) : /^unsourced\b/.test(lead(e)))).map(e => e.id).join(', '))
+const readSegs = entries.flatMap(e => segsOf(e).filter(x => x.startsWith('read:')).map(x => ({ id: e.id, x, m: x.match(READ_SEG) })))
+check(`every "read:" segment is well formed (${readSegs.length} of them)`, readSegs.length > 0 && readSegs.every(r => r.m), readSegs.filter(r => !r.m).map(r => r.id).join(', '))
+check('every quoted sentence is a substring of docs/standards/source-check.md, at least 25 characters (no invented quote)', readSegs.every(r => r.m && r.m[2].length >= 25 && sourceCheck.includes(r.m[2])), readSegs.filter(r => !(r.m && r.m[2].length >= 25 && sourceCheck.includes(r.m[2]))).map(r => r.id).join(', '))
+check('every cited URL is one source-check.md lists as read', readSegs.every(r => r.m && sourceCheck.includes(r.m[1])), readSegs.filter(r => !(r.m && sourceCheck.includes(r.m[1]))).map(r => r.id).join(', '))
+check('only ACSM / NSCA / ACOG stands are called "not publicly readable" (a rule whose primary page was reachable is READ or UNSOURCED)', entries.filter(e => e.checked === 'unreadable').every(e => /\b(ACSM|NSCA|ACOG)\b/.test(lead(e))), entries.filter(e => e.checked === 'unreadable' && !/\b(ACSM|NSCA|ACOG)\b/.test(lead(e))).map(e => e.id).join(', '))
 
 console.log('\n3. Every HARD rule has a detector proof (a broken person it must catch)')
 const personaById = (id: string) => PERSONAS.find(p => p.id === id)!
@@ -91,17 +113,20 @@ const t = tally(runs)
 check('nobody crashed', t.crashed === 0, runs.filter(r => r.crash).map(r => `${r.persona.id}: ${r.crash}`).join(' | '))
 check('every person has a full plan', runs.every(r => r.weeks >= 12), runs.filter(r => r.weeks < 12).map(r => `${r.persona.id} ${r.weeks}`).join(', '))
 check('every person has a week of meals', runs.every(r => r.mealsBuilt), runs.filter(r => !r.mealsBuilt).map(r => r.persona.id).join(', '))
-const hardFails = runs.flatMap(r => r.outcomes.filter(o => o.applies && !o.ok && o.rule.level === 'HARD').map(o => `${r.persona.id} ${o.rule.id}: ${o.numbers}`))
+const hardFails = runs.flatMap(r => r.outcomes.filter(o => breached(o) && o.rule.level === 'HARD').map(o => `${r.persona.id} ${o.rule.id}: ${o.numbers}`))
 for (const rule of RULES.filter(x => x.level === 'HARD')) {
   const applied = runs.flatMap(r => r.outcomes.filter(o => o.applies && o.rule.id === rule.id))
   check(`${rule.id} applied to at least one person (not vacuous)`, applied.length > 0)
 }
 check(`no HARD rule is breached (${runs.flatMap(r => r.outcomes.filter(o => o.applies && o.rule.level === 'HARD')).length} hard checks)`, hardFails.length === 0, hardFails.join(' | '))
-const soft = runs.flatMap(r => r.outcomes.filter(o => o.applies && !o.ok && o.rule.level === 'SOFT'))
+const soft = runs.flatMap(r => r.outcomes.filter(o => breached(o) && o.rule.level === 'SOFT'))
 console.log(`  (reported, not failing: ${soft.length} soft breaches across ${new Set(soft.map(o => o.rule.id)).size} rules; run npm run measure:standards-panel for the ranked report)`)
 
 const softByRule: Record<string, number> = {}
 for (const o of soft) softByRule[o.rule.id] = (softByRule[o.rule.id] ?? 0) + 1
 console.log(`\nsoft-breaches: ${Object.entries(softByRule).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true })).map(([k, v]) => `${k}=${v}`).join(' ') || 'none'}`)
+const reportOnly: Record<string, number> = {}
+for (const o of runs.flatMap(r => r.outcomes.filter(x => x.applies && !x.ok && x.reportOnly))) reportOnly[o.rule.id] = (reportOnly[o.rule.id] ?? 0) + 1
+console.log(`report-only (shown, never a breach): ${Object.entries(reportOnly).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true })).map(([k, v]) => `${k}=${v}`).join(' ') || 'none'}`)
 console.log(`standards-panel: ${t.checksRan} checks ran over ${t.people} people, ${t.failed} breached (${t.hardFailed} hard); ${failures} gate checks failed`)
 if (failures > 0 || t.hardFailed > 0) process.exit(1)
