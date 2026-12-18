@@ -1825,7 +1825,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
 - **The chat designs any workout, for one day or every week, not only the plan's: his words 18 Dec 2026** ("people's days
   vary, things happen"). Kit and minutes he names are hard limits; circuits, stations, machines, skipping and bands too.
   **On a plan day it asks "Instead of <session>" or "As well as it", every time: his ruling the same day, "keep asking
-  instead or as well as each time"** (a recurring one asks once, at setup). NOT BUILT yet (H2).
+  instead or as well as each time"** (a recurring one asks once, at setup). BUILT (H2, 18 Dec 2026; CSCS the lead's):
+  one designer (`workout-designer.ts`), the coach sends constraints and the app picks every move (a model list only when
+  he named the moves); home, kit or circuit words leave every gym-session tool (kind, shorten, rebuild, train today);
+  under 15 minutes is designed, never rounded up; the designer's own stops (health caution RPE 7, "Other" or not-read
+  injuries no impact, no landing jumps from 65, the level as known); a circuit's Start runs the round timer tagged for a
+  one-tap log; "every Monday and Thursday" writes eight weeks of dates. `test:workout-designer`,
+  `verify:workout-designer`. Needs the `chat-gemini` deploy
 
 ### His ruling of 17 Dec 2026, weights that go up (`docs/plans/weekly-progression.md`)
 - **The weeks ahead follow his log on their own: his ruling 17 Dec 2026, "Update automatically"** (over "Offer it

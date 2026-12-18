@@ -2,6 +2,71 @@
 
 Newest first. One line each.
 
+- [ ] **WORKOUT DESIGNER BUILT, AND THE HOME-FIX REVIEW (JOB A), 18 DEC 2026, builder H2, branch `claude/workout-designer`
+  (needs the `chat-gemini` deploy; new wording for his sign-off below; no migration).** His request: "The chat should be able
+  to generate all kinds of workouts ... for just an individual day, or reoccurring. Shouldn't just be gym exercises." His
+  ruling: "keep asking instead or as well as each time". JOB A (the lead's review of the merged home fix), each confirmed
+  in the code first: (1) only the kind tool was rerouted; now `GYM_SESSION_TOOLS` is kind, shorten, rebuild and train-today
+  (`offer-rules.ts`, synced), and the route fires on no-gym words, kit he names or a shape he names (`designerWanted`);
+  "I'm at home, only got 30 mins" on the shorten now gets the designed workout at 30. A plain "short on time, a short
+  session" stays on the shorten (it keeps the progression). The backstop rule 'nogym' is on all four. (2) `saysNoGym` no
+  longer matches "working from home", "a hotel that has a gym" / "the hotel's gym", or a trip that is over ("I've been
+  travelling, back at the gym today"); kit he names is kept (`kitSaid`: "at home I have a barbell and rack", "10kg
+  dumbbells and bands", "no weights but I've got a skipping rope" keeps the rope); fixtures both ways. (3) The designer's
+  hard stops (`designerStop`): swapHardStop, plus from 65 no jump with a landing (`olderAdultExclusion`), an injury the app
+  cannot place ("Other") or an injuries list not read takes the cautious reading (no impact moves), and the health caution
+  (`healthCautionApplies`: a condition OR not read) means RPE 7 said on the card, no max-effort finisher, circuits at 30/30;
+  the level is `knownLevelOf` (not read = beginner tier), never `training_experience ?? 'novice'`. Tested with real stops
+  and real profiles (symbol marks set), not `stop: () => null`. (4) Under 15 minutes is designed to his minutes, never
+  rounded up: a 3-minute warm-up and a short block of two or three moves at 30/30 (`shortBlock`). JOB B, THE DESIGNER
+  (`workout-designer.ts`, one entry point; the no-kit home workout is its kit-is-nothing, strength case, unchanged):
+  stated kit is a hard filter for this workout only (never written to Profile); a stated weight is printed and never
+  exceeded, reps 10-15 then a 3-second lowering carry the progression, and a lift the weight is over the plan's ceiling
+  for is passed over; formats strength / circuit / intervals (a strength design takes a finisher from his own kit, so
+  "mixed" is that); circuits of stations (40/20 novice up, 30/30 beginner or caution, as many rounds as fit after a
+  5-minute warm-up, straight through so the card's clock is the round timer's), arranged so no two in a row load the same
+  area wherever that is possible, every named machine a station or said to be left out with the stop's reason; one of each
+  movement on a strength day (found on screen: a pull day gave a band pulldown and its kneeling twin and skipped his 10 kg
+  dumbbells). Catalogue: `Assault Bike` (shoulder contraindicated, low impact) and `Treadmill (Steady)` in
+  `DESIGNER_STATIONS`, resolved by name but outside `EXERCISE_DATABASE`, so the generator never sees them (grid unchanged by
+  construction). A circuit's applied receipt carries Start ("Start · 5 × 4 · 10s countdown"), which runs the round timer
+  with every station a round, tagged `planned: {name, date}` so its end logs in one tap under the workout's name (the
+  planned-round road), only on its own day and never over a running timer. Recurrence (`own-workout-repeat.ts`): "every
+  Monday and Thursday" (or the coach's `weekdays`) writes eight weeks of dates into the saved workout's existing `onDates`
+  (no migration; each date movable or removable alone with the screen's controls), skips a day already trained, and asks
+  instead-or-as-well ONCE over every day that holds a plan session; Instead swaps each (all or none) and Undo puts every
+  one back. Routing: the model sends constraints (`design: 'designed'`, format, stations, rounds, work/rest, weekdays; the
+  tool description and the own-workout line say so); the app uses a model list only when every item is in his own words
+  (`itemsNamedByHim`); a designed workout with no day named is for today (found on screen: it was saved with no day, so
+  never asked instead or as well). Why-sheet: five lines (kit, circuit, under 15, the designer's stops, every week). CSCS
+  REVIEW: (1) effect: a home or hotel day trains the day's patterns with what he has, at loads he can actually use, instead
+  of gym lifts he cannot do; a circuit alternates areas so the pace holds. (2) takes away: nothing from the plan (a design
+  stands in for a day only when he taps Instead); in a circuit, barbell lifts and pull-ups against the clock, and treadmill
+  sprints (stepping off a running belt every 40 seconds) are left out by design. (3) fundamentals: the day's pattern kept,
+  progression on a fixed weight by reps then tempo, the minutes he has respected, hard stops on every move. (4) no floor
+  redefined: the no-kit design's 15-60 clamp is unchanged; under 15 is a new, separate short block. (5) in scope: the
+  "Other" and not-read readings change only which moves go in, never a diagnosis. CHECKS: `test:workout-designer` (103 checks;
+  every level x six examples x every minute 5-60 priced from the items; every kit x format x level: every move fits the
+  kit) 38 mutations, all caught (5 only after a fixture where the rule binds was added: a past trip alone, "back at the gym"
+  alone, kit with no place, a beginner with a bar, a circuit at home); `verify:workout-designer` (46 checks: his six examples
+  and a weekly one, a fake coach that reaches for the shorten or the kind tool or writes its own list; Apply, Start opens the
+  round timer tagged for the one-tap log, the weekly one saved with every date) 5 mutations, 5 caught (my harness first read
+  only stdout, where the driver's failures do not go, and called all five missed: re-run reading both); `test:home-workout`
+  re-anchored on the new minutes expression (56). Seven exam cases `designer-*` (the exam is stale by design until re-run on
+  his machine). SWEEP: see the next line when it lands. NOT DONE: a saved circuit started from Exercise on a LATER day runs
+  as an ordinary own workout (its stations show "40" in the reps box; the round-timer Start lives on the chat receipt, today
+  only); editing every occurrence of a weekly one at once (each is changed alone); the backstop sentence still says
+  "no-kit workout" when he named kit (shown only if the route misses); the real model's choice is unproven until the exam
+  runs after the deploy. FOR ASHLEY'S SIGN-OFF (new wording, all in `coach-voice.ts DESIGNER_WORDS` plus two button labels):
+  "Your weights stay the same, so the reps do the work: when every set reaches the top of its range, slow the lowering to 3
+  seconds." / "Keep every move at a comfortable effort, about 3 reps or a few breaths short of your limit (RPE 7)." / "Go hard
+  but even: a pace you can keep for every round." / "5 stations, 4 rounds: 40 seconds on, 20 off, straight through." / "6
+  rounds of 30 seconds on, 30 off, taking the moves in turn." / "3 rounds fit your 20 minutes." / "A quick warm-up, then 3
+  moves, 30 seconds each with 30 off, 3 times through." / "Assault Bike is left out: <the stop's own reason>." / "<Move> has a
+  jump with a landing, which your plan leaves out from 65, so I won't put it in." / "<Move> is a jumping move, and with an
+  injury I can't place I leave those out, so I won't put it in." / "Every Monday and Thursday for the next 8 weeks. Each one
+  can be moved or taken off on its own." / "One day already trained is left as it is." / "2 of those days have a plan
+  session." / buttons "Instead of the plan's session on those days" and "As well as them" / "Start · 5 × 4 · 10s countdown".
 - [ ] **HOME WORKOUT FIX, 18 DEC 2026, builder H1, branch `claude/home-workout-fix` (needs the `chat-gemini` deploy; new
   wording for his sign-off below).** CAUSE CONFIRMED in the code as the lead traced it (the model's real args still unseen):
   the kind tool's description invited "I can't do weights today", nothing routed no-gym words to `no_kit`, the kind card is

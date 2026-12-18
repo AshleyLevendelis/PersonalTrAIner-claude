@@ -48,3 +48,8 @@ is set up.
 A test gate per input (kit filter, minutes ceiling, circuit timing, hard stops, recurrence placement). A verify driver
 types each of his six examples (with a fake coach) and reads the card. A coach exam case for each. Mutation-test every
 check. Needs the `chat-gemini` deploy, plus a migration only if recurrence cannot live in the existing own-workout record.
+
+## Status, 18 Dec 2026 (builder H2)
+Built on `claude/workout-designer`: everything above, with the BACKLOG entry of the same date listing what was decided,
+measured and left. Not built: a saved circuit's round-timer Start from Exercise on a later day (the chat receipt has it,
+today only), and editing every occurrence of a weekly workout at once.
