@@ -68,7 +68,11 @@ function finish(): never {
 interface Seen { message: string; history: { role: string; content: string }[] }
 type Scripted = (message: string, nth: number) => { status?: number; body?: Record<string, unknown> }
 
-async function fakeCoach(script: Scripted) {
+// THE MODEL THE APP ANSWERS WITH, read off the file the coach reads it from. The fake coach answers the runner's
+// "which model?" question with it unless a section asks for another (18 Dec 2026, the comparison run).
+const DISK_MODEL = (fs.readFileSync(join(ROOT, 'supabase/functions/_shared/gemini.ts'), 'utf8').match(/GEMINI_MODEL = "([^"]+)"/) ?? [])[1] ?? ''
+
+async function fakeCoach(script: Scripted, servedModel: string | null = DISK_MODEL) {
   const seen: Seen[] = []
   const srv = http.createServer((req, res) => {
     let raw = ''
@@ -76,6 +80,11 @@ async function fakeCoach(script: Scripted) {
     req.on('end', () => {
       let body: Record<string, unknown> = {}
       try { body = JSON.parse(raw || '{}') } catch { /* a malformed body is the runner's problem, not ours */ }
+      if (body.mode === 'whoami') {
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        res.end(JSON.stringify(servedModel ? { model: servedModel } : {}))
+        return
+      }
       seen.push({ message: String(body.message ?? ''), history: (body.history as Seen['history']) ?? [] })
       const r = script(String(body.message ?? ''), seen.length)
       res.writeHead(r.status ?? 200, { 'Content-Type': 'application/json' })
@@ -328,6 +337,34 @@ async function main() {
   // the real guard against writing into the repo is [1]'s "written to the
   // override directory". This is the belt to that pair of braces, and it bites
   // on Ashley's machine, where a paid run's transcripts actually exist.
+  // WHICH MODEL ANSWERED (18 Dec 2026): the transcript carries the model the deployed coach SAID it answers with, a run
+  // for one model refuses when another answers, and a run for a model other than the app's own needs its own folder.
+  console.log('\n[5b] the model that answered is the model on the transcript')
+  {
+    const other = 'gemini-compare-candidate'
+    let coach = await fakeCoach(() => TEXT('Fine.'), other)
+    let r = await runExam(wantsNothing.name, coach.port, { COACH_EXAM_MODEL: other })
+    await coach.close()
+    check('a run for another model, answered by it, exits clean', r.code === 0, r.stdout.slice(-300))
+    check('...and its transcript and run.json name the model that answered, not the one on disk', r.transcript?.model === other && r.run?.model === other, { t: r.transcript?.model, run: r.run?.model })
+
+    coach = await fakeCoach(() => TEXT('Fine.'), other)
+    r = await runExam(wantsNothing.name, coach.port)
+    await coach.close()
+    check('a run for the app\'s own model, answered by another, refuses', r.code !== 0 && /answers with/.test(r.stdout), r.stdout.slice(-300))
+    check('...asks the coach nothing and writes no transcript', coach.seen.length === 0 && !r.transcript, { seen: coach.seen.length, t: !!r.transcript })
+
+    coach = await fakeCoach(() => TEXT('Fine.'), null)
+    r = await runExam(wantsNothing.name, coach.port)
+    await coach.close()
+    check('a coach that cannot say its model (an old deploy) is refused as an old deploy, nothing written', r.code !== 0 && /did not say which model/.test(r.stdout) && coach.seen.length === 0 && !r.transcript, r.stdout.slice(-300))
+
+    coach = await fakeCoach(() => TEXT('Fine.'), other)
+    r = await runExam(wantsNothing.name, coach.port, { COACH_EXAM_MODEL: other, COACH_EXAM_OUT_DIR: '' })
+    await coach.close()
+    check('a run for another model with no folder of its own refuses, nothing asked', r.code !== 0 && /own folder/.test(r.stdout) && coach.seen.length === 0, r.stdout.slice(-300))
+  }
+
   console.log('\n[6] none of this touched the real exam output')
   {
     const realAfter = fs.existsSync(realOut) ? fs.statSync(realOut).mtimeMs : null

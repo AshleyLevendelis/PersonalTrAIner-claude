@@ -233,6 +233,27 @@ const savedHistoryLine = (kind: string) =>
   `[the app saved ${kind} straight away and showed its own receipt]`
 
 fs.mkdirSync(OUT_DIR, { recursive: true })
+// WHICH MODEL ANSWERED (Ashley's comparison run, 18 Dec 2026). The deployed coach is asked once; every transcript and
+// run.json carry ITS answer, never the name on disk. A run started for one model (COACH_EXAM_MODEL, default: the app's
+// own) refuses when the coach answers with another, and a run for a model other than the app's own must write to its
+// own folder (COACH_EXAM_OUT_DIR), so it can never mix with or overwrite the real exam's transcripts.
+const expectedModel = (process.env.COACH_EXAM_MODEL ?? '').trim() || fingerprint.model
+const who = await callWithRetry(JSON.stringify({ mode: 'whoami' }))
+const servedModel = typeof who.model === 'string' ? who.model : null
+if (!servedModel) {
+  console.error('The deployed coach did not say which model it answers with. Deploy chat-gemini to this project first.')
+  process.exit(1)
+}
+if (servedModel !== expectedModel) {
+  console.error(`The deployed coach answers with ${servedModel}, but this run is for ${expectedModel}. Set COACH_MODEL_OVERRIDE on TEST (or unset it), wait a minute, and run again.`)
+  process.exit(1)
+}
+if (servedModel !== fingerprint.model && !process.env.COACH_EXAM_OUT_DIR) {
+  console.error(`This run is for ${servedModel}, not the app's own model (${fingerprint.model}). Give it its own folder: COACH_EXAM_OUT_DIR=coach-exam-compare/<name>.`)
+  process.exit(1)
+}
+console.log(`  answering:    ${servedModel} (asked the deployed coach)\n`)
+
 const ranAt = new Date().toISOString()
 let transportFailures = 0
 
@@ -285,7 +306,7 @@ for (const c of cases) {
     checks: c.checks ?? {},
     fingerprint: fingerprint.hash,
     caseStamp: caseStamps[c.name],
-    model: fingerprint.model,
+    model: servedModel,
     ranAt,
     context,
     ...(c.history ? { history: c.history } : {}),
@@ -298,7 +319,7 @@ fs.writeFileSync(path.join(OUT_BASE, 'run.json'), JSON.stringify({
   ranAt,
   fingerprint: fingerprint.hash,
   fingerprintParts: fingerprint.parts,
-  model: fingerprint.model,
+  model: servedModel,
   project: projectRef,
   cases: cases.map(c => c.name),
   caseStamps: Object.fromEntries(cases.map(c => [c.name, caseStamps[c.name]])),

@@ -229,6 +229,8 @@
     "tone:compare": "tsx scripts/compare-tone.mts",
     "coach-exam:run": "tsx scripts/run-coach-exam.mts",
     "coach-exam:grade": "tsx scripts/grade-coach-exam.ts",
+    "coach-exam:compare": "tsx scripts/compare-coach-exam.ts",
+    "test:coach-model": "tsx scripts/test-coach-model.ts",
     "test:onboarding-exercise-dislikes": "tsx scripts/test-onboarding-exercise-dislikes.ts",
     "test:option-icons": "tsx scripts/test-option-icons.ts",
     "test:table-names": "tsx scripts/test-table-names.ts",

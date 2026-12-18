@@ -60,3 +60,6 @@ scratch-sim-users/
 # measure:personas shard output
 scratch-audit-personas/
 scratch-b4/
+
+# Coach model comparison runs (docs/handover/coach-model-compare.md): local, never committed
+coach-exam-compare/
