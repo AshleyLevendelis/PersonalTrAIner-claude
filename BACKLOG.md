@@ -65,7 +65,18 @@ Newest first. One line each.
   `verify:app-boot` 19 of 19. No new user-facing wording: the backstop and estimate sentences now also show on capped
   stated, carried and trunk rows, and a jump held for a health list not read gives the existing "not known" reason. FOR
   THE LEAD, A METRIC: `frozen_week` fired on 5,414 of 9,216 plans (58.7%) at 836d2ba because held weeks repeat exactly by
-  design; `frozen_week` counts before 18 Dec 2026 are not comparable (CLAUDE.md, weights section). Full sweep: see below.
+  design; `frozen_week` counts before 18 Dec 2026 are not comparable (CLAUDE.md, weights section). FULL SWEEP on e0130fb: 581 of
+  585 gates. `test:coach-exam-fresh` is environmental (the exam needs his machine). `test:calibration-search`'s "a second
+  sweep changes nothing" is intermittent: failed once alone on e0130fb, then 0 of 16 runs, passes on bcdeba1, and the test
+  notes it on 4077d0e too; cause NOT found. Two were real and fixed in 28b332c: `test:fixture-values` (a fixture used
+  fitness_goal 'strength', not a goal; now hypertrophy, whose Maximal Strength block ramps the floor press, the phase
+  mutation caught on both roads); `test:frozen-weeks` (a holding lifter at the estimate now repeats exactly, by the
+  ruling, and the row said nothing: it records `rep_bump: 'held'`, the labeller reads it as no lever left, and the gate
+  counts those repeats apart and requires the label; 4 in its sweep, both halves mutation-tested). `test:quality` on
+  28b332c: 0 of 9,216 below the 7.2 floor (9,072 at 11-12); since the committed report `frozen_week` 4,568 -> 5,533 (by
+  design, above), `recovery_volume_not_reduced` 726 -> 470, `push_pull_imbalance` 54 -> 36, `load_incoherent` 4 -> 0,
+  `conditioning_share_over_budget` 51 -> 58 (health not read now caps the dose at RPE 7, so the share moves),
+  `fat_loss_structure_reduced` 16 -> 17.
 - [ ] **WEIGHTS THAT GO UP, JOB 1: THE LEAD'S SECOND REVIEW (of d5bfacc) FIXED, 18 DEC 2026, builder, branch
   `claude/weekly-progression`.** Each finding confirmed in the code first; the CSCS calls are the lead's (his
   delegation). (1) SAFETY, stated lifts (skip the testing week, `known_*_kg`): weeks 2-3 stepped by the raw percentage
