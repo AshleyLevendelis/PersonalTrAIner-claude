@@ -27169,6 +27169,10 @@ none making the merge worse than main, so it went ahead and the gaps went to the
   arrival rounds to nearest; trunk work for a holding lifter has no rep progression.
 Decided by the lead (merge on net safety); Ashley not asked.
 
+### His approval of the home-workout coach line, 18 Dec 2026: "Approve the line"
+"I've left today's session as it is. I can build you a no-kit workout for where you are instead. How long have you got?"
+stands as written (H1's new line, his band: what the app says).
+
 ### His word on quality, 18 Dec 2026: no paid expert
 Asked how to make plans and advice reliably world class, he declined paying a coach. So the answer key is PUBLISHED
 STANDARDS (NSCA, ACSM, NHS, BDA), cited per check, marked by a different model from the one that built the work, with
