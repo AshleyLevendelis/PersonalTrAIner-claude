@@ -419,7 +419,16 @@ function main() {
       if ((i.rest_seconds ?? 0) < need) restBad.push({ said, m, n: i.exercise, rest: i.rest_seconds, need })
     })
   }
+  const finNoRest = LEVELS.flatMap(lvl => SAYS.map(said => design(base({ training_experience: lvl }), said, 40))).flatMap(w => w.items.filter(i => /^\d+s$/.test(String(i.reps)) && getExerciseEntry(i.exercise ?? '')?.mechanics_tier === 'cardio' && !w.circuit && i.rest_seconds == null))
+  check('every timed finisher carries its rest, so its time is on the card', finNoRest.length === 0, finNoRest.slice(0, 3))
   check('every designed set rests by the app\'s rules: a loaded main lift 2 minutes, a loaded compound 75 s, the rest 60 s', restBad.length === 0, restBad.slice(0, 4))
+  const setsBad: unknown[] = []
+  for (const lvl of LEVELS) for (const said of ['at home I have a barbell and rack', 'I only have 10kg dumbbells and bands', 'home workout, no weights']) for (const m of [45, 60]) {
+    const w = design(base({ training_experience: lvl }), said, m)
+    const lifts = w.items.filter(i => i.exercise && !/^\d+s$/.test(String(i.reps)))
+    lifts.forEach((i, k) => { if ((i.sets ?? 0) > (k === 0 && lvl !== 'beginner' ? 4 : 3)) setsBad.push({ lvl, said, m, n: i.exercise, sets: i.sets }) })
+  }
+  check('filling his minutes: the main lift 4 sets at most (3 for a beginner), an accessory 3, then another move', setsBad.length === 0, setsBad.slice(0, 4))
   const sixty = design(base(), 'at home I have dumbbells, a bench and bands', 60)
   check('a 60-minute ask fills toward its time (50 or more, never over)', priced(sixty) >= 50 && priced(sixty) <= 60, { p: priced(sixty), items: sixty.items })
   const fortyFive = design(base(), 'at home I have a barbell and rack', 45)

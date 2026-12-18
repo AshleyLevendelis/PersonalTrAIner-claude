@@ -5,7 +5,8 @@
 //   A. "short on time, a short session" stays the plan's own session, trimmed;
 //   B. a hotel and a skipping rope; C. a 30-minute circuit with 5 stations, Applied, and its Start on the round timer;
 //   D. 10 kg dumbbells and bands; E. elliptical, assault bike, treadmill and kettlebells; F. home, no weights;
-//   R. every Monday and Thursday, asked instead-or-as-well once, saved with every date.
+//   R. every Monday and Thursday, asked instead-or-as-well once, saved with every date;
+//   G. "40 seconds each, for Friday" is one Friday; H. a busy rack keeps the shorten; I. a tabata keeps his 20 / 10.
 // NOT PROVEN HERE: what the real model calls (the exam's workout-designer cases); the round timer's end and its one-tap log
 // (planned rounds, verify:planned-rounds); the coach's server route (test:workout-designer).
 // ---------------------------------------------------------------------------
@@ -80,6 +81,10 @@ const EX = {
   e: 'a circuit with the elliptical, assault bike, treadmill and kettlebells, 35 mins',
   f: 'home workout today, no weights',
   r: 'every Monday and Thursday give me a 20 minute circuit at home',
+  // The lead's review, 18 Dec 2026: words that are not a weekly ask, a busy rack at the gym, a tabata's own seconds.
+  g: 'a 5-station circuit, 40 seconds each, for Friday',
+  h: "Only 30 mins today, shorten it, the squat rack's busy",
+  i: '10-minute tabata at home, 20 on 10 off',
 }
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   window.__asked = []
@@ -98,6 +103,9 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
       if (/10kg dumbbells/i.test(said)) return out({ kind: 'propose_session_shorten', rawArgs: { minutes: 40 } })
       if (/assault bike/i.test(said)) return out({ kind: 'propose_session_kind_today', rawArgs: { kind: 'functional' } })
       if (/no weights/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'plan', design: 'no_kit', items: [] } })
+      if (/40 seconds each, for friday/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'plan', design: 'designed', format: 'circuit', items: [], weekdays: [5] } })
+      if (/rack's busy/i.test(said)) return out({ kind: 'propose_session_shorten', rawArgs: { minutes: 30 } })
+      if (/tabata/i.test(said)) return out({ kind: 'propose_session_shorten', rawArgs: { minutes: 10 } })
       if (/every monday/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'plan', design: 'designed', format: 'circuit', items: [], weekdays: [1, 4] } })
       return new Response(JSON.stringify({ reply: '' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
     }
@@ -149,6 +157,8 @@ check('C4. "About N minutes", 30 or under', minutesOn(ct) > 0 && minutesOn(ct) <
 check('C5. no barbell or pull-up to the clock', !/Barbell|Pull-Ups/.test(ct), ct)
 check('C6. today holds a plan session: instead of it, or as well', (c?.btns ?? []).some(x => /^Instead of today's /.test(x)) && (c?.btns ?? []).includes('As well as it'), c?.btns)
 await shoot('designer-c-circuit')
+check('C6b. "As well as it" says its recovery cost before the tap', /As well as it means two sessions that day: more to recover from before your next one\./.test(ct), ct)
+check('C6c. the warm-up comes before Start', /Do the warm-up before you tap Start: the timer runs the stations\./.test(ct), ct)
 check('C7. "As well as it" taps', await tapExpr(byText('As well as it')))
 const start = await until(`(() => { const b = document.querySelector('[data-testid="start-circuit"]'); return b ? b.innerText.replace(/\\s+/g, ' ').trim() : null })()`, 8000)
 check('C8. the receipt has a Start for the round timer: stations by rounds', /^Start · 5 × \d+/.test(start ?? ''), start)
@@ -162,7 +172,8 @@ const d = await ask('d', 'D')
 const dt = d?.text ?? ''
 check('D3. the app designed it from his kit: dumbbell and band moves, never one movement twice', /Dumbbell/.test(dt) && /Band/.test(dt) && !(/Band Lat Pulldown/.test(dt) && /Kneeling Band Lat Pulldown/.test(dt)), dt)
 check('D4. every weight on it is 10 kg, never more', (dt.match(/(\d+(?:\.\d+)?) kg/g) ?? []).length >= 1 && (dt.match(/(\d+(?:\.\d+)?) kg/g) ?? []).every(x => parseFloat(x) === 10), dt)
-check('D5. the fixed weight is said: the reps do the work', /weights stay the same/.test(dt), dt)
+check('D5. the fixed weight is said, plainly: add a rep or two (nothing slows a lift)', /Your weights are fixed, so add a rep or two when the sets feel easy\./.test(dt) && !/lowering|tempo/i.test(dt), dt)
+check('D5b. the kit he named is read back, so a misread shows before Apply', /I've read your kit as 10 kg dumbbells\./.test(dt), dt)
 check('D6. "About N minutes", 40 or under', minutesOn(dt) > 0 && minutesOn(dt) <= 40, dt)
 await shoot('designer-d-dumbbells')
 
@@ -190,6 +201,23 @@ const saved = await plans()
 const wd = ds => new Date(`${ds}T12:00:00`).getDay()
 check('R6. saved with every date written out: Mondays and Thursdays only', saved.length === 1 && saved[0].onDates.length >= 14 && saved[0].onDates.every(x => [1, 4].includes(wd(x))), saved[0]?.onDates)
 await shoot('designer-r-weekly')
+
+console.log('\n  G. "40 seconds each, for Friday": one Friday, never every Friday (the coach sent a weekday)')
+const g = await ask('g', 'G')
+check('G3. no weekly line, and it is for one day', !!g && !/Every Friday|next 8 weeks/.test(g.text) && /circuit/i.test(g.text), g?.text)
+await shoot('designer-g-one-friday')
+
+console.log('\n  H. "the squat rack\'s busy": a man at the gym, so the shorten card stays')
+const h = await ask('h', 'H')
+check('H3. the shorten card, never a designed workout', !!h && !/Warm-up: march|stations|no kit/i.test(h.text), h?.text)
+await shoot('designer-h-rack-busy')
+
+console.log('\n  I. A 10-minute tabata, 20 on, 10 off')
+const ii = await ask('i', 'I')
+const it = ii?.text ?? ''
+check('I3. his seconds: 20 on, 10 off, never 30 / 30', /20 seconds each with 10 off/.test(it) && !/30 seconds each with 30 off/.test(it), it)
+check('I4. "About N minutes", 10 or under', minutesOn(it) > 0 && minutesOn(it) <= 10, it)
+await shoot('designer-i-tabata')
 
 check('no uncaught error on the page', pageErrors.length === 0, pageErrors)
 console.log(`\n${ran} checks ran. ${failures === 0 ? 'Any workout, designed by the app.' : `${failures} check(s) FAILED.`}\n`)

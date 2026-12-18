@@ -203,7 +203,10 @@ export function designWorkout(input: DesignInput): DesignedWorkout {
     const s = designNoKitSession({ planned: input.planned, minutes, level: lvl, stop: e => (input.stop(e) || !kitFits(e, input.allows) ? 'out' : null) })
     // THE APP'S OWN CLOCK (M10): the no-kit design is re-priced on the same rest rules as every designed strength
     // workout and trimmed to his minutes the same way.
-    out = withCaution(fitStrength({ ...s, format: 'strength', circuit: null, leftOut: [] }, minutes, lvl, null), input.caution, minutes)
+    // Its finisher's rest is no-kit-session's own table (20 on 40 off for a beginner, 40 on 20 off advanced, else 30 / 30).
+    const offFor = lvl === 'beginner' ? 40 : lvl === 'advanced' ? 20 : 30
+    const items = s.items.map(i => (isFinisher(i) && i.rest_seconds == null ? { ...i, rest_seconds: offFor } : i))
+    out = withCaution(fitStrength({ ...s, items, format: 'strength', circuit: null, leftOut: [] }, minutes, lvl, null), input.caution, minutes)
   } else if (input.format === 'strength') out = withCaution(strength(input, minutes, allowed), input.caution, minutes)
   else out = circuit(input, minutes, allowed)
   return withKitWords(out, input, allowed)
@@ -330,7 +333,8 @@ function fitStrength(w: DesignedWorkout, minutes: number, lvl: Level, extra: ((t
   const coreName = (i: OwnWorkoutItemArg) => getExerciseEntry(i.exercise ?? '')?.movement_pattern
   const isTrunk = (i: OwnWorkoutItemArg) => /core|anti|rotation/.test(coreName(i) ?? '') || ['Plank', 'Dead Bug', 'Side Plank', 'Bird Dog', 'Pallof Press', 'Dumbbell Woodchop'].includes(i.exercise ?? '')
   // FILL: only with a real gap (more than about a set and a half), and never past his minutes.
-  const maxSets = lvl === 'beginner' ? 3 : 4
+  // CSCS (the lead's): the main lift up to 4 sets (3 for a beginner), an accessory up to 3; past that, another move.
+  const maxSets = (i: OwnWorkoutItemArg) => (lvl !== 'beginner' && i === strengthItems()[0] ? 4 : 3)
   const tryAdd = (change: () => () => void): boolean => {
     const undo = change()
     if (priceStrength(items) <= minutes) return true
@@ -340,7 +344,7 @@ function fitStrength(w: DesignedWorkout, minutes: number, lvl: Level, extra: ((t
   if (!(lvl === 'beginner' && minutes <= 20)) {
     for (let guard = 0; guard < 20 && priceStrength(items) < minutes - 3; guard++) {
       const lifts = strengthItems().filter(i => !isTrunk(i))
-      const grow = lifts.find(i => (i.sets ?? 3) < maxSets)
+      const grow = lifts.find(i => (i.sets ?? 3) < maxSets(i))
       if (grow && tryAdd(() => { grow.sets = (grow.sets ?? 3) + 1; return () => { grow.sets = (grow.sets ?? 3) - 1 } })) continue
       const taken = new Set(items.map(i => i.exercise ?? ''))
       const next = extra ? extra(taken) : null
@@ -435,7 +439,7 @@ function strength(input: DesignInput, minutes: number, allowed: (n: string) => E
   // MORE WORK FOR A LONGER ASK: the slots not yet used, in a coach's order (a second push, a second pull, the other leg
   // pattern), one move each, never the same movement twice.
   const extra = (have: Set<string>): OwnWorkoutItemArg | null => {
-    for (const slot of ['vpush', 'pull', 'hinge', 'squat', 'push'] as Slot[]) {
+    for (const slot of [...new Set<Slot>([...want, 'vpush', 'pull', 'hinge', 'squat', 'push'])]) {
       const e = KIT_MOVES[slot].map(allowed).find(x => !!x && !have.has(x.name) && !groups.has(x.substitution_group))
       if (e) { groups.add(e.substitution_group); return { exercise: e.name, sets, ...doseFor(e, lvl, loadFor(e, input).kg) } }
     }

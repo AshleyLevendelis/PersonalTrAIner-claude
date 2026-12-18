@@ -686,7 +686,9 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 18 Dec 2026 (the lead's review of weekly progression): MEASURED 1994, so 1995. AGAIN (its second review):
   // MEASURED 1997, so 1998.
   // RAISED 18 Dec 2026 by builder H2 (the workout designer's catalogue machines and shared readers): MEASURED 1999, so 2000.
-  const APP_CHUNK_BUDGET_KB = 2000
+  // RAISED 18 Dec 2026 by builder H3 (the review fixes: the clause-by-clause kit reader and weekday words, the swap
+  // put-back on the Exercise day): 1999 at 776c3e4 measured in a worktree, MEASURED 2000 here, so 2001.
+  const APP_CHUNK_BUDGET_KB = 2001
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1176,7 +1178,9 @@ console.log('\n3. Nothing has crept back up')
   // 4332 (over by under 1), so 4333.
   // RAISED 18 Dec 2026 by the lead's merge of both (weights follow-ups and the home fix together): MEASURED 4334, so 4335.
   // RAISED 18 Dec 2026 by builder H2 (the workout designer, its recurrence and its words, about 20 kB): MEASURED 4355, so 4356.
-  const TOTAL_BUDGET_KB = 4356
+  // RAISED 18 Dec 2026 by builder H3 (the designer review fixes: honest timing, kit read-back, every repeat date checked):
+  // 4355 at 776c3e4 measured in a worktree, MEASURED 4369 here, so 4370.
+  const TOTAL_BUDGET_KB = 4370
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
