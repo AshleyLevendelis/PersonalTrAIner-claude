@@ -75,7 +75,7 @@ Newest first. One line each.
   counts those repeats apart and requires the label; 4 in its sweep, both halves mutation-tested). `test:quality` on
   28b332c: 0 of 9,216 below the 7.2 floor (9,072 at 11-12); since the committed report `frozen_week` 4,568 -> 5,533 (by
   design, above), `recovery_volume_not_reduced` 726 -> 470, `push_pull_imbalance` 54 -> 36, `load_incoherent` 4 -> 0,
-  `conditioning_share_over_budget` 51 -> 58 (health not read now caps the dose at RPE 7, so the share moves),
+  `conditioning_share_over_budget` 51 -> 58 (NOT traced; a lead),
   `fat_loss_structure_reduced` 16 -> 17.
 - [ ] **WEIGHTS THAT GO UP, JOB 1: THE LEAD'S SECOND REVIEW (of d5bfacc) FIXED, 18 DEC 2026, builder, branch
   `claude/weekly-progression`.** Each finding confirmed in the code first; the CSCS calls are the lead's (his
