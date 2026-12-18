@@ -27153,6 +27153,28 @@ Newest first. One line each.
 
 
 
+
+## WEIGHTS FOLLOW-UPS AND THE HOME FIX MERGED, WITH THE REVIEW'S GAPS CARRIED FORWARD, 18 DEC 2026
+
+Merged together (PR 145) after a full sweep: every logic and screen check green apart from the four environmental
+reds. The bundle total moved 4333 -> 4335 kB (measured 4334). The lead's regression review of the pair found gaps,
+none making the merge worse than main, so it went ahead and the gaps went to the next builders:
+- Home (to H2, `docs/plans/workout-designer.md`): only the session-kind tool is rerouted (shorten, rebuild and
+  train-today can still give gym lifts at home); the no-gym reader over-matches ("working from home", "at home I have
+  a barbell", "a hotel that has a gym", past-tense travel, "no weights but a skipping rope"); the no-kit card skips
+  health caution, "Other" and unread injuries, the 65+ jump rule and reads the raw level; minutes are clamped UP to 15.
+- Weights (to W4): held weeks not pinned to the week before; the probe reads the raw level; the coach is sent no health
+  condition and not pregnant when neither was read, and the generator allows strength and power blocks when pregnancy
+  is unknown; a deload under the ceiling is not re-fractioned and the edit roads do not pass the phase; the ramp's
+  arrival rounds to nearest; trunk work for a holding lifter has no rep progression.
+Decided by the lead (merge on net safety); Ashley not asked.
+
+### His word on quality, 18 Dec 2026: no paid expert
+Asked how to make plans and advice reliably world class, he declined paying a coach. So the answer key is PUBLISHED
+STANDARDS (NSCA, ACSM, NHS, BDA), cited per check, marked by a different model from the one that built the work, with
+the beta testers' reports as the real-world check. Named limit: "backed by published standards", never "approved by a
+coach". First step: a fixed panel of about 30 test people whose plans are checked on every change.
+
 ## 4 Dec 2026 — Lead: round 17 merged (the coach knows his whole session)
 
 - **Merged:** claude/builder-e7b-review (0a74530, three review rounds): every coach turn carries "HIS SESSIONS, AS PLANNED AND AS DONE": today's session by the Exercise tab's own resolution (borrowed, moved, rested, swapped, paused days), each lift planned vs done with swaps, "more than planned", short, drops, added load and units; today's planned weight from the same card calls the screen makes (else "not read", and the coach never compares to the printed figure); his own workout on its own line; failed reads said as "couldn't read"; last session (incl. a Train-anyway borrowed day) and next; a whole-line length cap. His words 4 Dec: "any question relating to the user's session", not only ratings.
