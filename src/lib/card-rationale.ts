@@ -15,7 +15,7 @@ import type { ProposalDiff } from './pending-actions-store'
 const norm = (t: string) => t.replace(/\s+/g, ' ').trim().toLowerCase()
 
 /** The model's free-text arguments that describe him or the change in the coach's words. */
-export const COACH_REASON_ARGS = ['reason'] as const
+const COACH_REASON_ARGS = ['reason'] as const
 
 /** The card's diff with any rationale that came from the coach's own reason taken off. */
 export function withoutCoachReason(diff: ProposalDiff, rawArgs: Record<string, unknown> | null | undefined): ProposalDiff {

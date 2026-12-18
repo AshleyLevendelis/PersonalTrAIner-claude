@@ -1169,7 +1169,9 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 18 Dec 2026 by weekly progression merged on main: MEASURED 4326, so 4327.
   // RAISED 18 Dec 2026 (the lead's review of weekly progression): MEASURED 4329, so 4330. AGAIN (its second review):
   // MEASURED 4331, so 4332.
-  const TOTAL_BUDGET_KB = 4332
+  // RAISED 18 Dec 2026 by the home-workout fix (the no-gym route, the minutes ceiling, the card-reason rule): MEASURED
+  // 4332 (over by under 1), so 4333.
+  const TOTAL_BUDGET_KB = 4333
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
