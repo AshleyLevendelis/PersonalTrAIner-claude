@@ -32,7 +32,7 @@
 
 import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
 import { getExerciseEntry, EXERCISE_DATABASE } from '../src/lib/exercise-db'
-import { categorize, isExternallyLoaded, getLoadIncrementKg, smallestStepKg, smallLoadStepShare } from '../src/lib/load-prescription'
+import { categorize, isExternallyLoaded, getLoadIncrementKg, smallestStepKg, smallLoadStepShare, prescribeLoad } from '../src/lib/load-prescription'
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -776,21 +776,30 @@ console.log('\n8. A week that repeats itself SAYS so — Ashley\'s ruling, 5 Sep
   // across. The first version of this swept full_body/novice and found ZERO
   // ceiling-held repeats, which the sanity check below caught rather than
   // letting twelve green ticks sit on an empty loop.
+  let backstopRepeats = 0
+  const heldRows: string[] = []
   for (const equipment_access of EQUIP) {
-    const plan = meso(
-      buildProfile({
-        equipment_access, training_experience: 'beginner',
-        training_style: 'functional', session_duration_preference: '30-45',
-      }),
-      `frozen8:${equipment_access}`,
-    )
+    const sweepProfile = buildProfile({
+      equipment_access, training_experience: 'beginner',
+      training_style: 'functional', session_duration_preference: '30-45',
+    })
+    const plan = meso(sweepProfile, `frozen8:${equipment_access}`)
     for (const { exA, exB, weekA, weekB, day } of transitions(plan)) {
       const loadFrozen = exA.suggested_load_kg == null
         ? exB.suggested_load_kg == null
         : exA.suggested_load_kg === exB.suggested_load_kg
       if (!loadFrozen || exA.reps !== exB.reps) continue
       if (exB.load_hold !== 'ceiling' && exB.load_hold !== 'implement') continue
+      // AT THE BACKSTOP (18 Dec 2026, the lead's review): with no logged set a printed climb stops 10-20% over the
+      // estimate and holds there, saying so ("as far ahead as the plan goes without a logged set"). That repeat is by
+      // design and named; a repeat held by the estimate itself is still the defect.
+      // Read as a number, never the words (a row's guidance can be the effort cue): within one smallest step of the
+      // estimate plus the beginner's 20% (literal; this sweep is beginners).
+      const bEntry = getExerciseEntry(exB.name)
+      const bEst = bEntry ? prescribeLoad(bEntry, sweepProfile, { targetRpeLabel: exB.intensity, repRangeLabel: exB.reps, sets: exB.sets, isFirstBlock: false }).starting_weight_kg : null
+      if (exB.load_hold === 'ceiling' && bEntry && bEst != null && exB.suggested_load_kg != null && exB.suggested_load_kg >= bEst * 1.20 - smallestStepKg(bEntry)) { backstopRepeats++; continue }
       heldAndFrozen++
+      heldRows.push(`${exB.name} w${weekA}->w${weekB} ${exB.suggested_load_kg}x${exB.reps} hold=${exB.load_hold} src=${exB.load_source} :: ${(exB.load_guidance ?? '').slice(0, 70)}`)
       if (atPrescribedCeiling(exB)) labelled++
       else unlabelled.push(`${exB.name} ${day} w${weekA}->w${weekB} hold=${exB.load_hold} bump=${exB.rep_bump ?? '-'}/${exB.distance_bump ?? '-'}`)
     }
@@ -800,7 +809,8 @@ console.log('\n8. A week that repeats itself SAYS so — Ashley\'s ruling, 5 Sep
   // it. This sweep found 0 such repeats on the new engine and the old one's always-present ones (the sanity check that
   // stood here required them); a repeat held by a ceiling now is the defect coming back. The labeller is still held by
   // the unit checks above.
-  check(`the sweep contains NO repeated weeks held by a ceiling (${heldAndFrozen}) — the estimate is not a ceiling`, heldAndFrozen === 0, unlabelled.slice(0, 3).join(' | ') || String(heldAndFrozen))
+  console.log(`     repeats held at the backstop (a beginner's estimate + 20%, by design until a set is logged): ${backstopRepeats}`)
+  check(`the sweep contains NO repeated weeks held by a ceiling (${heldAndFrozen}) — the estimate is not a ceiling`, heldAndFrozen === 0, heldRows.slice(0, 4).join(' | ') || String(heldAndFrozen))
   check(`every one of them is labelled (${labelled}/${heldAndFrozen})`, unlabelled.length === 0, unlabelled.slice(0, 3).join(' | '))
 }
 

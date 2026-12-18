@@ -65,7 +65,13 @@ Newest first. One line each.
   stdout only (re-run with stderr: caught). Round 2, 16 tried: 14 caught; missed: the ban's same-week snapshot
   (equivalent on real plans: no generated plan holds a lift twice a week, checked on three splits; kept, correct by
   construction) and the card's pre-existing easyFloor (not this change). Deploys: frontend only, plus `chat-gemini` for
-  the why-sheet lines (`_shared/app-decisions.ts`). Not done here: step 2 and job 2 (another builder).
+  the why-sheet lines (`_shared/app-decisions.ts`). Not done here: step 2 and job 2 (another builder). FULL SWEEP on
+  ea62528 (every `test:` but the two database ones, plus the five kit/offer drivers): 585 passed, 5 failed; fixed since:
+  `test:fixture-values` (my fixture used a kit value that does not exist), `test:ramp-arrived` (pinned the old line),
+  `test:bundle` (+1-2 kB, budgets to today's measurement), `test:frozen-weeks` (4 beginner bench weeks held at the
+  backstop, now counted apart by number: estimate + 20%; a repeat held by the estimate itself is still zero); the fifth,
+  `test:coach-exam-fresh`, fails identically on 4077d0e (the exam needs a run on his machine). test:quality and test:audit
+  passed.
 - [ ] **WEIGHTS THAT GO UP WEEK BY WEEK, JOB 1 (steps 1, 4, 5, 7), 17-18 DEC 2026, builder, branch
   `claude/weekly-progression`.** `docs/plans/weekly-progression.md`. CSCS mine throughout, under the rulebook's Decision 1
   (his 11 Dec "yes, go ahead with all six changes": the estimate is a hypothesis, not a ceiling). BUILT: (1) the printed
