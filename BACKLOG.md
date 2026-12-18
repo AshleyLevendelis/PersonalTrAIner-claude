@@ -2,6 +2,15 @@
 
 Newest first. One line each.
 
+- [x] **WEIGHTS THAT GO UP: STEP 1 MERGED AND ITS WORDING APPROVED, 18 DEC 2026, lead.** PR 144 merged after a full
+  sweep on 836d2ba: test 584 pass, verify 304 pass; the only reds are the four environmental ones. His approval came the
+  same day, in his words: "approve all four wording lines". The four lines: "Still no logged number for this lift, so
+  this week goes up one step from last week, the way a coach plans a block. Log it and your sets set the weight from
+  then on."; "This is as far ahead as the plan goes without a logged set: it holds here until you log this lift. Log a
+  set and the number can start moving again."; "N weights come down to the most your kit now allows."; "When a planned
+  weight is above the heaviest weight you said your kit has, it comes down to that limit, never lower than it." The
+  follow-ups (two of them safety) and step 2, "Update automatically", went to builder W3 on branch
+  `claude/weekly-progression-3`. Needs the frontend deploy (on merge) and the `chat-gemini` deploy.
 - [ ] **WEIGHTS THAT GO UP, JOB 1: THE LEAD'S SECOND REVIEW (of d5bfacc) FIXED, 18 DEC 2026, builder, branch
   `claude/weekly-progression`.** Each finding confirmed in the code first; the CSCS calls are the lead's (his
   delegation). (1) SAFETY, stated lifts (skip the testing week, `known_*_kg`): weeks 2-3 stepped by the raw percentage
