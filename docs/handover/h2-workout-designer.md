@@ -15,7 +15,7 @@ REVIEW (JOB A)" is the full record; this note is where to pick up.
 - `src/components/ChatAssistant.tsx` `buildOwnWorkoutProposal` (design, card rows, recurrence ask), the
   `propose_own_workout` apply (multi-day Instead, all or none) and undo (`insteadOfAll`), and the `start-circuit` button
   after the receipt.
-- Wording: `coach-voice.ts` `DESIGNER_WORDS` (all listed for his sign-off in BACKLOG).
+- Wording: `designer-words.ts` `DESIGNER_WORDS` (all listed for his sign-off in BACKLOG).
 - Coach: `chat-gemini/index.ts` own-workout tool (design 'designed', format, stations, rounds, work/rest, weekdays).
 
 ## Checks

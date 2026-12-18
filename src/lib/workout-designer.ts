@@ -33,7 +33,7 @@ import { healthCautionApplies } from './health-conditions'
 import { injuriesKnown } from './injuries-known'
 import { partitionInjuries } from './onboarding-slots'
 import { knownLevelOf } from './training-level'
-import { DESIGNER_WORDS as W } from './coach-voice'
+import { DESIGNER_WORDS as W } from './designer-words'
 import type { UserProfile } from './types'
 
 export type DesignFormat = 'strength' | 'circuit' | 'intervals'

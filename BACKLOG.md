@@ -57,7 +57,7 @@ Newest first. One line each.
   as an ordinary own workout (its stations show "40" in the reps box; the round-timer Start lives on the chat receipt, today
   only); editing every occurrence of a weekly one at once (each is changed alone); the backstop sentence still says
   "no-kit workout" when he named kit (shown only if the route misses); the real model's choice is unproven until the exam
-  runs after the deploy. FOR ASHLEY'S SIGN-OFF (new wording, all in `coach-voice.ts DESIGNER_WORDS` plus two button labels):
+  runs after the deploy. FOR ASHLEY'S SIGN-OFF (new wording, all in `designer-words.ts DESIGNER_WORDS` plus two button labels):
   "Your weights stay the same, so the reps do the work: when every set reaches the top of its range, slow the lowering to 3
   seconds." / "Keep every move at a comfortable effort, about 3 reps or a few breaths short of your limit (RPE 7)." / "Go hard
   but even: a pace you can keep for every round." / "5 stations, 4 rounds: 40 seconds on, 20 off, straight through." / "6
