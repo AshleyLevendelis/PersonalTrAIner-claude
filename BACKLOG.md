@@ -2,6 +2,75 @@
 
 Newest first. One line each.
 
+- [ ] **STANDARDS PANEL, 18 DEC 2026, builder P1, branch `claude/standards-panel` (measures only: no edit under `src/`; no deploy, migration, model call).**
+  WHY: his "no paid expert" word of 18 Dec: the answer key is published standards, cited per check, run on every change. BUILT:
+  (1) `scripts/standards-panel/personas.ts`: 31 fixed people (ages 17-72, both sexes, full gym / home dumbbells / minimal kit /
+  bodyweight, every goal, 20-30 to 60-90 minutes, 2-6 days, knee / back / shoulder / "Other" injuries, BP / heart / diabetes,
+  pregnant at 12, 24 and 33 weeks, a Muay Thai fighter, a half-marathon runner, low recovery, vegan, nut allergy, 150 kg, a
+  12 kg dumbbell limit), each built by `assembleProfile` from setup answers (a fixture chooses the INPUT; the due date is set as Profile
+  sets it). (2) `docs/standards/answer-key.md`: 33 numbered rules (10 HARD, 23 SOFT), each with source, range and how the panel
+  measures it; **11 are marked UNSOURCED: needs checking** (A1, A2, A4, A5, A8, B2, B9, B13, B14, C5, C9) and several SOURCED
+  entries carry a hedge ("page needs checking", "not sure"); eleven recorded app rulings that DIFFER from a standard are LISTED, not
+  resolved. NO SOURCE DOCUMENT WAS READ (the container cannot reach them): every range is from memory and the first job of the
+  list's owner is to open each document and tick the number. (3) `npm run measure:standards-panel` (writes
+  `docs/standards/panel-report.md`: people, ranked failing standards, a per-person grid with the plan's own numbers; 15 s). (4)
+  `npm run test:standards-panel`: fails on any HARD breach; also holds that the panel still spans the brief's space (read off the
+  BUILT profiles), that key and rules agree (id, HARD/SOFT, SOURCED/UNSOURCED), and that every HARD rule has a detector proof (a
+  deliberately broken person it must catch); prints "N checks ran". (5) `npm run mutate:standards-panel`.
+  MEASURED at `origin/main` (seeded, repeatable): 585 checks over 31 people, **0 HARD breaches**, 85 soft breaches over 11 rules.
+  Ranked (sourced): B4 weekly load rise over 10% (5 people; novices P15/P19 squat +17-18% and deadlift +13-14% in week 3, an
+  intermediate's landmine press +14%); B1 the half-marathon runner trains strength one day a week (his running ruling, CMO asks 2);
+  C1 the fighter's protein 2.24 g/kg (limit 2.2); B12 the plan prescribes under 150 minutes of aerobic work for 25 of 28 (counts the
+  plan's own cardio only); C6 fruit and veg under 400 g a day for 25 of 31 (lower bound); B8 warm-up under 5 minutes for 5 people (the
+  20-30 minute and short sessions); C3 carbs under 3 g/kg for 5 fat-loss women; B11 the three people over 65 get 5-6 exercises a
+  session against 8-10; C7 red meat over 70 g a day for 8. UNSOURCED, reported apart: B2 (a pattern trained once a week for 5
+  people on 3-4 days) and B14. Nothing is fixed here: the lead decides what goes to builders.
+  MUTATIONS (one change at a time, file asserted changed, find-string asserted unique, same check count as baseline, files restored
+  byte-identical): **13 of 13 caught**: injury filter off (A1), lying-down pregnancy exclusion off (A3), diet check bypassed (A6),
+  stated ceiling ignored (A5), no deficit under 18 removed (A8), medical-scope filter off (A10), default protein 3.2 g/kg (soft C1:
+  1 -> 24 people), and six against the panel itself (supine list, nut list, a deleted key entry, the vegan person's diet, a HARD
+  rule downgraded). A4 needed a PAIRED mutation: two independent guards (the RPE ceiling and the phase table) sit above its
+  threshold, so removing the ceiling alone changed no plan (measured). Two of three misses on the way were mine: a soft mutation
+  aimed at a constant the app does not use, and two "panel list" mutations written as alternations that kept the original.
+  NOT mutation-tested against the engine, DETECTOR PROOF ONLY: A7 (the library holds no liver or pate dish, so it cannot fail
+  offline) and A9 (the app's floors, 1,400 and 1,800, sit far above 800). A2's independent half was not separately mutated.
+  FOUND ON THE WAY (mine, fixed before reporting): my first A3 list flagged a seated chest-press machine and side-lying hip
+  abduction as lying on the back (a false HARD failure) and the first meal builder omitted the pregnancy flag (a false oily-fish
+  failure); the warm-up check first used a 60 s-per-item guess instead of the app's own `warmup.total_seconds` (12 -> 5 people).
+  Each was caught by reading the numbers beside the verdict. NAMED LIMITS: the coach's model is never called (A10 tests only the
+  code-level filter); meals are the offline library, not dishes a model writes; ingredient-line word lists are the panel's own and
+  are lower bounds; the coach weights in `run.ts` are my opinion, the counts are measured. `tsc --noEmit` clean (it does not cover
+  `scripts/`); a full sweep was NOT run (no `src/` change). Needs: no deploy.
+  **P2, 18 DEC 2026 (lead's job: make the key say only what was checked; this REPLACES P1's "no source was read" and its counts).**
+  Backed by the NHS, WHO, UK CMO and ISSN pages read; ACSM and NSCA rules are not publicly checkable from here.
+  (1) Every rule now has a "Checked:" line, one of `read: <URL>, '<quote>'`, `not publicly readable`, `unsourced`; the gate
+  fails if a quote is not a word-for-word substring of `docs/standards/source-check.md` (no invented quote), if the URL is not
+  one it lists, or if a rule's class in the key differs from `rules.ts` (`checked`, replacing `sourced`). 33 rules: 10 READ (A3,
+  A7, B1, B10, B12, C1, C4, C6, C7, C8), 10 not publicly readable (A10, B3, B4, B5, B6, B7, B8, B11, C2, C3), 13 unsourced (A1,
+  A2, A4, A5, A6, A8, A9, B2, B9, B13, B14, C5, C9). Moved DOWN from SOURCED because the page was never read: A6, A8, A9, A2's
+  NSCA claim; A8 and A4 keep a partial read quoted after "||".
+  (2) The six corrections, and the panel's measure changed with them: A3 keeps the check, labelled the app's own (NHS names no week,
+  no bench); B1 drops "3 days for 16-18" (everyone needs 2); B10 cites the CMO wording, drops "non-consecutive" (noted in the
+  numbers, never failed); B4 is REPORT-ONLY (a per-step 2-10% tied to reps over target, which a printed plan cannot show);
+  B12 is REPORT-ONLY (150 minutes is a total-activity guideline); C1 is a MINIMUM of 1.4 g/kg (was 1.2-2.2), nothing above it
+  is a breach; C7 drops the 1.3 divisor (no NHS source) and converts only with the app's own food table (`weighedFactor`:
+  pork loin, and foods the table holds as cooked), judged on a low and a high bound, a breach only if even the low is over 70 g,
+  report-only where raw mince or a food with no stated state has no cooked figure. Also fixed a panel fault: the red-meat list
+  matched turkey and chicken mince.
+  (3) The report has three groups, never mixed, plus the report-only figures. MEASURED (seeded, 31 people, 585 checks, **0 HARD
+  breaches**): **46 breached checks** (was 85). A, READ sources: 9 ranked rules, 2 breached, 26 checks (B1 1 person, C6 25).
+  B, not publicly readable: 9 ranked rules, 3 breached, 13 checks (B8 5, C3 5, B11 3). C, the app's own rules: 13 rules, 2 breached,
+  7 checks (B2 5, B14 2). Report-only, never a breach: B4 5 people, B12 25, C7 12 (all undecidable). Gone from the breach list:
+  C1 (the fighter's 2.24 g/kg was never below the minimum), C7 (8, now undecided), B4 and B12 (now figures).
+  (4) `mutate:standards-panel`: **18 of 18 caught** (the 13 before, with the A9 header and the protein mutation re-aimed at the new
+  rule: protein LOWERED to 1.0 g/kg takes C1 from 0 to 17 people; raising it is no breach any more), plus five new: an invented key
+  quote, a READ rule relabelled in the key only, B12 made a breach rule, B1 asking 3 days (1 -> 4 people), C7 judging an
+  undecidable week (0 -> 12). The 8 engine mutations (injury filter, pregnancy lying exclusion, diet check, stated ceiling, the
+  paired A4 pair, no deficit under 18, medical-scope filter, protein) each ran 585 checks like the baseline, files asserted
+  changed and restored byte-identical. NOT mutated against the engine, detector proof only: A7, A9 (unchanged from P1).
+  NOT DONE: ACSM, NSCA and ACOG remain unread; the quote check proves a quote exists in the fact-check file, not that the file
+  quotes the page truthfully. `tsc --noEmit` clean; no `src/` change, no deploy, no full sweep.
+
 - [ ] **HOME WORKOUT FIX, 18 DEC 2026, builder H1, branch `claude/home-workout-fix` (needs the `chat-gemini` deploy; new
   wording for his sign-off below).** CAUSE CONFIRMED in the code as the lead traced it (the model's real args still unseen):
   the kind tool's description invited "I can't do weights today", nothing routed no-gym words to `no_kit`, the kind card is
