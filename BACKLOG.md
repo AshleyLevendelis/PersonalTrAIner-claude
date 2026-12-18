@@ -2,6 +2,78 @@
 
 Newest first. One line each.
 
+- [ ] **WORKOUT DESIGNER, THE LEAD'S REGRESSION REVIEW FIXED, 18 DEC 2026, builder H3, branch `claude/workout-designer`
+  (needs the `chat-gemini` deploy; no migration; new wording for his sign-off below).** Every finding has a case that gives
+  the wrong answer on 776c3e4 (run in a worktree at that commit) and the right one now. HIGH: (H1) `weekdaysSaid` took
+  any "every"/"each" plus any word starting mon/fri/sat ("40 seconds each, for Friday" = 8 Fridays; "every muscle ... month"
+  = Mondays; "wedding", "friends", "sat down"); now a whole weekday word (full or standard short) straight after every/each,
+  a full plural ("Mondays"), or beside "every week"/"weekly"; the coach's weekdays count only when HIS words ask for a
+  repeat (`saysRecurring`). (H2) `kitSaid` reads clause by clause (comma, full stop not between digits, "but", "just",
+  "only" ...): "I don't have any dumbbells", "no dumbbells or kettlebells, just bodyweight", "haven't got", "left my ... at
+  home" leave the piece out; "bench day", "band practice", "my circuit class", "train station" are not kit or a circuit;
+  "the rack is taken" is BUSY kit. The gym tools give way only to a place with no gym, a kit-only statement ("I only
+  have", "all I've got is") or a circuit/intervals ask; busy kit keeps the gym tool ("Only 30 mins, shorten it, the squat
+  rack's busy" stays the shorten). A workout of his own asked for with kit named is still designed (`designAsked`).
+  (H3) a weekly one is designed for its LATEST date and checked on EVERY date, at the card and at Apply (a pregnancy
+  crossing 28 weeks inside the eight weeks: the late move is refused); dates on or after her due date, after the plan's
+  end, or inside a running pause are left off and the card says how many and why; none left: a plain refusal. MEDIUM:
+  (M1) the kg is read as a whole number in its clause ("10 kg adjustable dumbbells" was 0, "12.5 kg adjustable" 5) and the
+  card reads his kit back. (M2) the piece he HAS is priced (a goblet squat with a 30 kg kettlebell over its ceiling is
+  passed over; with 10 kg dumbbells too, it is done with those at 10). (M3) named kit that goes unused is said, with why
+  (too heavy for the plan's ceilings, needs a barbell, his limits, his level, not needed), the name is the kit actually
+  used, and the fixed-weight line only where a weight is printed. (M4) a circuit and a short block print their REAL time
+  (a 15-minute ask at 180 on 180 off said 15 and took 17; now says 17 and why), and a short block keeps his seconds
+  ("10-minute tabata, 20 on 10 off" was 30/30); a tabata with no numbers is 20/10 x 8; "45 on 15 off" with no unit is read.
+  (M5) "slow the lowering to 3 seconds" GONE from the card, the why-sheet and the comments (it broke "nothing slows a lift
+  the plan does not"), and no promise the reps go up (own workouts do not progress): "Your weights are fixed, so add a rep
+  or two when the sets feel easy." (M6) the coach's server now forwards format, stations, rounds, work, rest and weekdays;
+  a check reads every declared argument against the courier. (M7) the designer has the beginner-from-60 safer list
+  (ages 60-64 fixtures). (M8) his list is his only when his words name every distinctive word of each exercise ("Plyo
+  Push-Ups" is not "push-ups"; "pullups" is Pull-Ups), and his list beats a coach design. (M9) Take off and Delete of a
+  weekly "Instead" put that day's plan session back (`clearSwapIfNamed`: only a swap naming it); Undo reads the weekly one
+  without its days, puts back every day still swapped under its name and names any it could not; Apply's rollback is
+  checked and never says "nothing was saved" when something stayed. (M10) designed strength is priced on the app's own
+  clock (`estimateSlotsSeconds`) with the app's rests (CSCS, the lead's, from REST_FLOOR_BY_TIER and the style tables: a
+  loaded compound main lift at 12 reps or fewer 2 min, a loaded compound 75 s, else 60 s; a barbell main lift's two
+  build-up sets 75 s each; per-side sets priced both sides), the no-kit design re-priced the same way, and 45-60 minute asks
+  filled toward their time (a set on the main lift to 4, accessories to 3, then another move from the day's own patterns
+  first), never over; the rope he brought is kept over sets. The test prices from the app's clock and asserts the rests
+  separately. LOW: minutes read as the total ("4 x 5 min rounds" is not 5; "1 min rest, 30 min total" is 30); a designed
+  "start" on a day with a plan session asks instead or as well; "As well as" says its recovery cost; a saved card for a
+  day gone by is stale after midnight; a circuit says to do the warm-up before Start. DEVIATION, FLAGGED: the lead asked
+  for `designerStop` on a list he named (M8); his 28 Nov ruling keeps the hard stops to four, so on HIS list the hard
+  stops (injuries, an injury the app cannot place read cautiously, ceilings, pregnancy, never-again) refuse and the
+  designer's age and beginner rules are a line on the card ("It's in because you asked for it"); a design still leaves
+  those moves out. CSCS REVIEW: (1) effect: honest time means the session he gets fits the time he has at real rests, so
+  the main lift is trained at a rest that keeps its reps reachable; (2) takes away: at 30-40 minutes a strength design is a
+  set or a move shorter than before (it was priced at 1.5 min a set), the cost of real rests; (3) fundamentals: pattern
+  coverage unchanged, the day's own patterns filled first; no progression claimed on a fixed weight; (4) no floor
+  redefined: the old 15-60 no-kit clamp and the under-15 block stand, the rest values are the plan's own tiers; (5) in
+  scope: no diagnosis; the cautious readings only choose moves. CHECKS: `test:workout-designer` 103 -> 187 (sections
+  10-21 new), 56 mutations, 56 caught (one MISSED first, "45 on" with no unit: the tabata fixture filled the same number by default; a non-tabata case added, then caught); `verify:workout-designer` 46 -> 62 (G one Friday, H rack busy, I tabata, the
+  read-back, the cost line, the warm-up line), 7 mutations, 7 caught; re-anchored on the new code, each to the property:
+  test:grounded-advice (an unread injuries list is now cautious, so its person is one with none), test:own-workout-offer
+  (stale, the forwarded arguments), the exam's refusal and day checks build the card as the phone does
+  (`appWorkoutArgs`). test:bundle: 1999 -> 2000 app chunk, 4355 -> 4369 total (measured at 776c3e4 in a worktree), budgets
+  2001 and 4370. SWEEP: SWEEP_RESULT. NOT DONE: Take off and Delete putting the session back are held by source checks
+  and the store-level Undo test, not yet driven on a screen (the harness fakes no workout_sessions row for a swap); a
+  renamed weekly workout no longer matches its swaps by name; the open items of H2 stand (a saved circuit's Start from
+  Exercise on a later day, editing every occurrence at once). FOR ASHLEY'S SIGN-OFF (new or changed wording, all in
+  `designer-words.ts`): "Your weights are fixed, so add a rep or two when the sets feel easy." / "I've read your kit as 10 kg
+  dumbbells. If that's wrong, tell me and I'll redo it." / "Your dumbbells aren't in it: at 40 kg they're heavier than your
+  plan allows for the moves they would be used for, so those moves are bodyweight." / "Your rack isn't in it: on its own
+  there's nothing it's used for; it needs a barbell to go with it." / "...: the moves it would be used for are ones your
+  injuries or other limits keep out." / "...: the moves they would be used for come once you've trained a while." /
+  "...: a workout this length didn't need it." / "This takes about 17 minutes, more than your 15: that's the shortest it can
+  be with what you asked for." / "Do the warm-up before you tap Start: the timer runs the stations." / "3 dates are left off:
+  they're from your due date on." / "...: your plan ends before then." / "...: your plan is paused then." / "As well as it
+  means two sessions that day: more to recover from before your next one." / "Barbell Squats is a barbell lift, which
+  cannot start lighter than the bar; dumbbells and machines first. It's in because you asked for it." / "Box Jumps has a
+  jump with a landing, which your plan leaves out from 65. It's in because you asked for it; land softly." / "A quick
+  warm-up, then 3 moves, 20 seconds each with 10 off, 6 times through." (his seconds now) / refusals: "Your plan is
+  paused, so there are no days to put it on. Resume your plan first, or I can set it up for one day." / "Every one of
+  those days is from your due date on, when your plan pauses for your postnatal check, so I won't put it on them." /
+  "Undone, except Monday: that day's plan session didn't go back, so it still shows <workout>."
 - [ ] **WORKOUT DESIGNER BUILT, AND THE HOME-FIX REVIEW (JOB A), 18 DEC 2026, builder H2, branch `claude/workout-designer`
   (needs the `chat-gemini` deploy; new wording for his sign-off below; no migration).** His request: "The chat should be able
   to generate all kinds of workouts ... for just an individual day, or reoccurring. Shouldn't just be gym exercises." His

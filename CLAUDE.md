@@ -1830,7 +1830,11 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   he named the moves); home, kit or circuit words leave every gym-session tool (kind, shorten, rebuild, train today);
   under 15 minutes is designed, never rounded up; the designer's own stops (health caution RPE 7, "Other" or not-read
   injuries no impact, no landing jumps from 65, the level as known); a circuit's Start runs the round timer tagged for a
-  one-tap log; "every Monday and Thursday" writes eight weeks of dates. `test:workout-designer`,
+  one-tap log; "every Monday and Thursday" writes eight weeks of dates. **The lead's review (H3, same day; CSCS the
+  lead's)**: a gym tool gives way only to a place with no gym, "I only have <kit>" or a circuit ask, never to busy kit
+  ("the rack's busy" stays on the gym tool); every week only on a whole weekday word tied to every/each, a plural or
+  "weekly"; a weekly one checked on every date, never past her due date, the plan's end or inside a pause; the card's
+  minutes are the design's real time on the app's own clock and rests; nothing slows a lift. `test:workout-designer`,
   `verify:workout-designer`. Needs the `chat-gemini` deploy
 
 ### His ruling of 17 Dec 2026, weights that go up (`docs/plans/weekly-progression.md`)
