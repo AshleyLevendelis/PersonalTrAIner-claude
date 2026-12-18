@@ -776,7 +776,8 @@ console.log('\n8. A week that repeats itself SAYS so — Ashley\'s ruling, 5 Sep
   // across. The first version of this swept full_body/novice and found ZERO
   // ceiling-held repeats, which the sanity check below caught rather than
   // letting twelve green ticks sit on an empty loop.
-  let backstopRepeats = 0
+  let backstopRepeats = 0, heldByDecision = 0
+  const unlabelledHeld: string[] = []
   const heldRows: string[] = []
   for (const equipment_access of EQUIP) {
     const sweepProfile = buildProfile({
@@ -798,6 +799,9 @@ console.log('\n8. A week that repeats itself SAYS so — Ashley\'s ruling, 5 Sep
       const bEntry = getExerciseEntry(exB.name)
       const bEst = bEntry ? prescribeLoad(bEntry, sweepProfile, { targetRpeLabel: exB.intensity, repRangeLabel: exB.reps, sets: exB.sets, isFirstBlock: false }).starting_weight_kg : null
       if (exB.load_hold === 'ceiling' && bEntry && bEst != null && exB.suggested_load_kg != null && exB.suggested_load_kg >= bEst * 1.20 - smallestStepKg(bEntry)) { backstopRepeats++; continue }
+      // HELD AT THE ESTIMATE for a lifter the app may not progress freely (not known, a flagged joint, pregnant...): the
+      // same ruling, the week repeats exactly, and the row says it is a hold ('held', so the labeller fires).
+      if (exB.rep_bump === 'held') { heldByDecision++; if (!atPrescribedCeiling(exB)) unlabelledHeld.push(`${exB.name} ${day} w${weekA}->w${weekB}`); continue }
       heldAndFrozen++
       heldRows.push(`${exB.name} w${weekA}->w${weekB} ${exB.suggested_load_kg}x${exB.reps} hold=${exB.load_hold} src=${exB.load_source} :: ${(exB.load_guidance ?? '').slice(0, 70)}`)
       if (atPrescribedCeiling(exB)) labelled++
@@ -812,6 +816,8 @@ console.log('\n8. A week that repeats itself SAYS so — Ashley\'s ruling, 5 Sep
   console.log(`     repeats held at the backstop (a beginner's estimate + 20%, by design until a set is logged): ${backstopRepeats}`)
   check(`the sweep contains NO repeated weeks held by a ceiling (${heldAndFrozen}) — the estimate is not a ceiling`, heldAndFrozen === 0, heldRows.slice(0, 4).join(' | ') || String(heldAndFrozen))
   check(`every one of them is labelled (${labelled}/${heldAndFrozen})`, unlabelled.length === 0, unlabelled.slice(0, 3).join(' | '))
+  console.log(`     repeats held at the estimate by decision (a lifter the plan may not progress freely): ${heldByDecision}`)
+  check(`a week held at the estimate by decision says so on the row (${heldByDecision - unlabelledHeld.length}/${heldByDecision})`, unlabelledHeld.length === 0, unlabelledHeld.slice(0, 3).join(' | '))
 }
 
 // ---------------------------------------------------------------------------

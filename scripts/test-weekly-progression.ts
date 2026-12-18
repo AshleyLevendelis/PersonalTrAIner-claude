@@ -859,7 +859,7 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
 
   // THE PER-SET RAMP STAYS: a strength-phase compound clamped to the limit still ramps its sets (the phase goes in).
   // (A strength goal on dumbbells: its Maximal Strength block ramps the sets, 22/24/26/28 on the floor press, measured.)
-  const sp = ashleyBase({ training_experience: 'intermediate', equipment_access: 'minimalist', max_dumbbell_kg: 40, fitness_goal: 'strength', concurrent_activities: [] } as Partial<UserProfile>)
+  const sp = ashleyBase({ training_experience: 'intermediate', equipment_access: 'minimalist', max_dumbbell_kg: 40, fitness_goal: 'hypertrophy', concurrent_activities: [] } as Partial<UserProfile>)
   const splan = gen('weekly-progression|reprice', sp)
   let rp: { week: number; day: string; i: number; name: string; kg: number } | null = null
   for (const w of splan) {

@@ -10481,6 +10481,8 @@ export function generateMesocycle(
               && dbEntry.prescription_type !== 'steady_state'
 
             const previousNaturalKg = previousWeekPreCoherenceKgByLift.get(dbEntry.name)
+            // Said on the row, so the repeat reads as the hold it is (the labeller's "no lever left").
+            if (heldAtEstimate && !isCarry && !isDeload && !isCalibrationWeek && naturalKg != null && naturalKg === previousNaturalKg) repBump = 'held'
             if (canBuyReps && naturalKg != null && previousNaturalKg != null && naturalKg === previousNaturalKg) {
               // Decided once per lift per week, then reused by any other slot
               // holding the same lift, so both slots show the same target.
