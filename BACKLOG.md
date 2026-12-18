@@ -2,6 +2,12 @@
 
 Newest first. One line each.
 
+- [ ] **WORKOUT DESIGNER: ANY WORKOUT FROM THE CHAT, ONE DAY OR EVERY WEEK, 18 DEC 2026, his request, lead (queued after
+  H1).** His words: "The chat should be able to generate all kinds of workouts ... for just an individual day, or
+  reoccurring." His ruling the same day: "keep asking instead or as well as each time". Traced: only the bodyweight no_kit
+  template and the plan trim exist. There is no kit-aware designer, no circuit, no recurrence and no assault bike entry.
+  Plan and CSCS calls: `docs/plans/workout-designer.md`. Builder H2 starts once H1 (the home-workout routing fix) is
+  merged, because both touch the coach's own-workout road.
 - [ ] **"30 MIN HOME WORKOUT" GOT A GYM SESSION, 18 DEC 2026, his live report, lead (traced, NOT FIXED).** He typed "I can't
   make it to the gym today. Can you give me a 30min home workout" and got "Want me to make today a bodybuilding session
   instead of Upper Pull & Core?", listing barbell squats at 82.5 kg and 36 kg dumbbells, "About 39 minutes", and a last line

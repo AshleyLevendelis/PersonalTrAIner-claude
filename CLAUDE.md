@@ -1821,6 +1821,12 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   the printed plan is unchanged. Past 20 the coach's answer is a harder variation, which has no card yet.
   `test:bodyweight-progression` 4f2-4f4, sim:users B2
 
+### His request of 18 Dec 2026, any workout from the chat (`docs/plans/workout-designer.md`)
+- **The chat designs any workout, for one day or every week, not only the plan's: his words 18 Dec 2026** ("people's days
+  vary, things happen"). Kit and minutes he names are hard limits; circuits, stations, machines, skipping and bands too.
+  **On a plan day it asks "Instead of <session>" or "As well as it", every time: his ruling the same day, "keep asking
+  instead or as well as each time"** (a recurring one asks once, at setup). NOT BUILT yet (H2).
+
 ### His ruling of 17 Dec 2026, weights that go up (`docs/plans/weekly-progression.md`)
 - **The weeks ahead follow his log on their own: his ruling 17 Dec 2026, "Update automatically"** (over "Offer it
   first"): after a logged session the printed weeks ahead are re-forecast from what he lifted, with one line saying so;
