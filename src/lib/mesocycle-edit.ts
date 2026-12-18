@@ -913,7 +913,8 @@ export function swapStepsLoad(entry: ExerciseEntry, profile: UserProfile, week: 
   if (takesMainLift && (entry.mechanics_tier === 'tier1_compound' || entry.mechanics_tier === 'tier2_compound')) return true
   const isCarry = entry.movement_pattern === 'carry'
   const policy = getGoalPolicy((profile.fitness_goal || 'hypertrophy') as Parameters<typeof getGoalPolicy>[0])
-  if (!(policy.progressionEmphasis === 'load' || isCarry || entry.mechanics_tier === 'tier1_compound')) return false
+  // A LOADED COMPOUND STEPS WHATEVER THE GOAL (17 Dec 2026), as generation's rampLoadCandidate does.
+  if (!(policy.progressionEmphasis === 'load' || isCarry || entry.mechanics_tier === 'tier1_compound' || entry.mechanics_tier === 'tier2_compound')) return false
   const at = (n: number) => repRangeForIncomingExercise(entry, profile, { phase_label: week.phase_label, week_in_block: n, is_deload: false }, intensity)
   return at(1) === at(3)
 }

@@ -1827,6 +1827,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   it REPLACES his 10 Oct "Offer it" for the block-start carry. With it (CSCS, mine): a loaded compound goes up a step a
   loading week with its reps held, a new block starts above the last (by estimated max), reps-first only for small
   loads, and the estimate is no longer a ceiling for any lift. Hard stops, deloads and "Too hard holds" unchanged.
+  **BUILT, job 1 (steps 1, 4, 5, 7; step 2's re-forecast NOT yet)**: a lift with its own history steps one real step a
+  loading week past the estimate (kept as a ceiling for a lift new to the slot, a carry, and pregnant / not known /
+  "Other" / flagged-joint lifts, `printedCeilingHolds`); a loaded compound climbs by load whatever the goal; one small-load
+  line, the smallest step over 8% (12% for a main lift, `smallLoadStepShare`); a block starts from the last block's
+  AVERAGE loading week as a max plus the level's gain (`carriedBlockMaxKg`); all Easy in the testing week sets week 2 at
+  the discount taken off. **`frozen_week`, block-transition and on-plan load figures before 18 Dec 2026 are not
+  comparable.** `test:weekly-progression`, `measure:printed-progression`
 
 ### His rulings of 15 Dec 2026, smarter blocks (`docs/plans/smart-blocks.md`; phase 1 of 3)
 - **"Smarter blocks first", and a block gone badly: "Offer, one tap"** (Repeat / Move on, nothing changes until he taps,

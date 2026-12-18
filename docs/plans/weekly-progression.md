@@ -111,3 +111,24 @@ Asked whether the weeks ahead should change on their own as he logs or be offere
 recommendation). The future weeks are re-forecast from his log after each logged session, with one plain line saying
 what moved; no offer, no tap. It REPLACES his 10 Oct "Offer it" for the block-start carry. The days already trained,
 the hard stops (injuries, bans, pregnancy, kit ceilings), deloads, the testing week and "Too hard holds" are untouched.
+
+## Built, job 1 (steps 1, 4, 5 and 7), 17-18 Dec 2026, branch `claude/weekly-progression`
+
+- **Step 1.** A lift with its own history in the printed plan goes up one real step every loading week, past the
+  estimate, its reps held: a main lift's percentage step (2.5 kg on a 90 kg bench, 5 kg on a squat), an accessory's
+  smallest real step. The estimate stays a ceiling only for a lift new to the slot, a carry (distance is its lever), and
+  a lifter the app may not progress freely (pregnant, level or injuries not known, "Other", a lift on a flagged joint).
+  A loaded compound climbs by load whatever the goal. ONE small-load line: the implement's smallest step over 8% of the
+  weight (the card's number), 12% for a main lift (2.5 kg on a 30 kg deadlift is a beginner's linear step). Each new
+  block starts from the last block's average loading week (as a max, not the testing week, not the best week) plus the
+  level's block gain (5 / 3.5 / 2 / 1%), at the new reps and effort; never from the table.
+- **Step 4.** All Easy in the testing week, on a lift priced at the testing discount: week 2 at the discount taken off,
+  at week 2's reps and effort. Not for a lifter barred from catch-up.
+- **Step 5.** No extra discount at a block change (the carry is the same %1RM relationship both ways); a main lift back
+  after its close variation's block carries the gain for every block since.
+- **Step 7.** Lifts that climb reps first carry their block forward the same way, never re-priced from the table.
+- **Measured** (`measure:printed-progression --grid=37`): see BACKLOG for before and after. Base profile bench:
+  90, 92.5, 95 / 100, 102.5, 105 / 92.5, 95, 97.5 (10-12) / 105, 107.5, 112.5 (it was flat at 90 / 97.5 and weeks 13-15
+  repeated weeks 5-7).
+- **Not done:** step 2 (re-forecast from his log, his ruling; retire the block-start offer), steps 3 and 6 (job 2). The
+  card's own small-load test (`stepsEarned`, `tooEasyMove`) still reads the percentage step: defect 1, job 2.

@@ -32,7 +32,7 @@
 
 import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
 import { getExerciseEntry, EXERCISE_DATABASE } from '../src/lib/exercise-db'
-import { categorize, isExternallyLoaded, getLoadIncrementKg } from '../src/lib/load-prescription'
+import { categorize, isExternallyLoaded, getLoadIncrementKg, smallestStepKg, smallLoadStepShare } from '../src/lib/load-prescription'
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
@@ -795,7 +795,12 @@ console.log('\n8. A week that repeats itself SAYS so — Ashley\'s ruling, 5 Sep
       else unlabelled.push(`${exB.name} ${day} w${weekA}->w${weekB} hold=${exB.load_hold} bump=${exB.rep_bump ?? '-'}/${exB.distance_bump ?? '-'}`)
     }
   }
-  check(`the sweep contains repeated weeks held by a ceiling (${heldAndFrozen}) — sanity check on this check`, heldAndFrozen > 0, String(heldAndFrozen))
+  // REVERSED 17 Dec 2026 (docs/plans/weekly-progression.md; the rulebook's Decision 1): the estimate is no longer a
+  // ceiling for a lifter who may progress freely, so the printed plan no longer repeats a week because a lift reached
+  // it. This sweep found 0 such repeats on the new engine and the old one's always-present ones (the sanity check that
+  // stood here required them); a repeat held by a ceiling now is the defect coming back. The labeller is still held by
+  // the unit checks above.
+  check(`the sweep contains NO repeated weeks held by a ceiling (${heldAndFrozen}) — the estimate is not a ceiling`, heldAndFrozen === 0, unlabelled.slice(0, 3).join(' | ') || String(heldAndFrozen))
   check(`every one of them is labelled (${labelled}/${heldAndFrozen})`, unlabelled.length === 0, unlabelled.slice(0, 3).join(' | '))
 }
 
@@ -891,8 +896,9 @@ console.log('\n9. ...including when the next dumbbell is simply too big — Ashl
         // this implement costs at this weight, and require it to be a big
         // share of it. An assertion against a copy of the 12% constant would
         // only ever agree with itself.
-        const share = getLoadIncrementKg(entry, categorize(entry), kg) / kg
-        if (share <= 0.12) { notchTooSmall++; offenders.push(`${e.name} ${kg}kg notch=${(100 * share).toFixed(1)}%`) }
+        // ONE REAL STEP AGAINST THE SHARED THRESHOLD (17 Dec 2026): the implement's smallest step over its small-load line (smallLoadStepShare).
+        const share = smallestStepKg(entry) / kg
+        if (share <= smallLoadStepShare(entry)) { notchTooSmall++; offenders.push(`${e.name} ${kg}kg notch=${(100 * share).toFixed(1)}%`) }
       }
     }
   }

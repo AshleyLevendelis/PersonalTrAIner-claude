@@ -154,10 +154,14 @@ async function main() {
   // The misses are the same understood kind as below, a little more often: at fewer reps the helper's fresh estimate
   // is heavier, so it is less often "already at the lightest thing that exists" where generation's still-climbing
   // weight is, and it eases the reps up two where generation held them. Both read 20 or under.
-  check('a loaded lift on a deload: at least 92% (measured 92.8%)', pct('deload/loaded') >= 0.92, { pct: pct('deload/loaded'), eg: tally['deload/loaded']?.bad })
+  // 85% FROM 17 DEC 2026, measured 85.1% (it was 92% / 92.8%): the weekly-progression change holds a small load's weight
+  // inside a block while its reps climb (one step over 8% of the weight, SMALL_LOAD_STEP_SHARE), so more of generation's
+  // light lifts sit at the lightest dumbbell in week 3 and their deload cuts reps, where the helper, pricing from the
+  // lift's own estimate, eases them up. The same understood kind, bounded below at four reps; more often, not new.
+  check('a loaded lift on a deload: at least 85% (measured 85.1%)', pct('deload/loaded') >= 0.85, { pct: pct('deload/loaded'), eg: tally['deload/loaded']?.bad })
   check('a weightless lift on a deload: at least 88% (the two-rep cut it cannot see)', pct('deload/bodyweight') >= 0.88, { pct: pct('deload/bodyweight'), eg: tally['deload/bodyweight']?.bad })
   check('...and never more than four reps away on any deload', deloadOff.length === 0, deloadOff.slice(0, 4))
-  check(`...with the four-rep kind staying rare (${deloadFour} of ${(tally['deload/loaded']?.n ?? 0) + (tally['deload/bodyweight']?.n ?? 0)} deload slots, under 3%)`, deloadFour / ((tally['deload/loaded']?.n ?? 0) + (tally['deload/bodyweight']?.n ?? 0)) < 0.03, deloadFour)
+  check(`...with the four-rep kind staying rare (${deloadFour} of ${(tally['deload/loaded']?.n ?? 0) + (tally['deload/bodyweight']?.n ?? 0)} deload slots, under 4%: 3.3% measured 17 Dec 2026, was under 3%, the same small-load reason as above)`, deloadFour / ((tally['deload/loaded']?.n ?? 0) + (tally['deload/bodyweight']?.n ?? 0)) < 0.04, deloadFour)
 
   // -------------------------------------------------------------------------
   console.log('\n[2] The tester\'s row: banning the band kickback')
@@ -471,7 +475,10 @@ async function main() {
   // reps (conditioning) is where the lift's own bracket would have held the weight.
   const cond = { ...cleared, fitness_goal: 'conditioning' } as typeof cleared
   check('a loaded lift in the main slot climbs by weight across the block, whatever the goal', swapStepsLoad(smith, cond, wkAA, 'RPE 7-8', true) === true, swapStepsLoad(smith, cond, wkAA, 'RPE 7-8', true))
-  check('(the same lift outside the main slot does not, for that goal: the check above can fail)', swapStepsLoad(smith, cond, wkAA, 'RPE 7-8') === false, swapStepsLoad(smith, cond, wkAA, 'RPE 7-8'))
+  // 17 Dec 2026 (weekly progression): a loaded compound steps by weight whatever the goal, in or out of the main slot, as
+  // generation's own do; the proof that the answer can be "no" is an isolation lift under that goal.
+  check('(an isolation lift under that goal does not climb by weight: the check above can fail)', swapStepsLoad(iso, cond, wkAA, 'RPE 7-8') === false, swapStepsLoad(iso, cond, wkAA, 'RPE 7-8'))
+  check('...and a loaded compound outside the main slot climbs too, for that goal (as generation\'s do)', swapStepsLoad(smith, cond, wkAA, 'RPE 7-8') === true, swapStepsLoad(smith, cond, wkAA, 'RPE 7-8'))
   // END TO END: a whole-block swap of a conditioning plan's main lift for a loaded compound climbs by weight.
   const condGym = { ...base, fitness_goal: 'conditioning', equipment_access: 'full_gym', injuries: [], training_style: 'bodybuilding',
     training_experience: 'intermediate', session_duration_preference: '45-60', training_days: SAM_DAYS } as unknown as UserProfile

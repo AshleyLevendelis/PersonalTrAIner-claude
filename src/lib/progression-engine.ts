@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 import { sessionDeclaresWarmups } from './session-derive'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
 import type { BodyweightAllowance } from './bodyweight-progression'
-import { categorize, getLoadIncrementKg, isExternallyLoaded, getLoadingCeilingKg, loadingMode, roundToPlate, labelModeForEntry, formatLoad, effectiveLoadingCeilingKg, getEquipmentFloorKg, DELOAD_LOAD_FRACTION } from './load-prescription'
+import { categorize, getLoadIncrementKg, isExternallyLoaded, getLoadingCeilingKg, loadingMode, roundToPlate, labelModeForEntry, formatLoad, effectiveLoadingCeilingKg, getEquipmentFloorKg, DELOAD_LOAD_FRACTION, SMALL_LOAD_STEP_SHARE } from './load-prescription'
 import { getLastSessionSets, getSetsForDate, isMalformedZeroWeight } from './set-log-store'
 import type { ExerciseTier, ExerciseSetLog, Exercise, UserProfile } from './types'
 import { effortFromRpe, type LiftEffort } from './lift-effort'
@@ -441,7 +441,6 @@ export function findWeightStartKg(lastWeightKg: number, exerciseName: string): n
 //     injuries list: one step at a time. (A first session back after a break never reaches here: the layoff rule holds.)
 // Pure, so the gates ask it rather than read it.
 // ---------------------------------------------------------------------------
-const SMALL_LOAD_STEP_SHARE = 0.08
 const CATCH_UP_EXPOSURES = 3
 const UNDERLOADED_SHARE = 0.15
 /** Reps left in the tank a loading week aims at (RPE 8). */

@@ -204,6 +204,15 @@ export interface LoadPrescriptionOptions {
    */
   unverifiedPreviousLoadingWeekKg?: number
   /**
+   * IS THE ESTIMATE A CEILING ON THAT STEP? (17 Dec 2026, docs/plans/weekly-progression.md; the rulebook's Decision 1, his
+   * 11 Dec "yes, go ahead with all six changes": the estimate is a hypothesis to test, not a ceiling.) Default true, the
+   * old rule, for a lift with no history of its own (a swap, a rotation, a lift new to the slot: the estimate is all the
+   * app knows about it). Generation passes false for a lift stepping from ITS OWN last loading week, for a lifter who may
+   * progress freely (printedCeilingHolds in exercise-plan.ts): the step is then one real step of the implement
+   * (getLoadIncrementKg), every loading week, past the estimate.
+   */
+  estimateCeiling?: boolean
+  /**
    * Verified working weights from onboarding ("I know my numbers"). When the
    * exercise's movement family has an entry here, it replaces the
    * standards-table estimate as the anchor — real, self-reported data, not
@@ -476,6 +485,23 @@ function parseRpeMidpoint(label: string | undefined): number {
   const single = label.match(/(\d+(?:\.\d+)?)/)
   if (single) return parseFloat(single[1])
   return 6
+}
+
+/**
+ * THE MAX A PRINTED WEEK STANDS FOR, AND THE WEIGHT A MAX STANDS FOR AT ANOTHER RANGE (17 Dec 2026, weekly progression).
+ * One relationship both ways, the one every price here uses (percentOf1RM: reps plus the reps left at the week's RPE), so
+ * a block's best week converts to the next block's reps with no extra discount (the plan's step 5). Null where the label
+ * is not a rep count (a carry's metres, a hold's seconds).
+ */
+export function impliedMaxKg(kg: number, repsLabel: string | undefined, rpeLabel: string | undefined): number | null {
+  const reps = parseRepsMidpoint(repsLabel)
+  if (reps == null || !(kg > 0)) return null
+  return kg / (percentOf1RM(reps, parseRpeMidpoint(rpeLabel)) / 100)
+}
+export function weightForMaxKg(maxKg: number, repsLabel: string | undefined, rpeLabel: string | undefined): number | null {
+  const reps = parseRepsMidpoint(repsLabel)
+  if (reps == null || !(maxKg > 0)) return null
+  return maxKg * percentOf1RM(reps, parseRpeMidpoint(rpeLabel)) / 100
 }
 
 /** Midpoint of a rep range like '9-13' or a bare '9' — null when it isn't a rep count (time/distance prescriptions). */
@@ -1330,6 +1356,24 @@ export function roundToPlate(kg: number, mode: LoadingMode): number {
 // real granularity comes from snapping to the loading mode's actual plate/
 // dumbbell/stack step below, not from this rate directly.
 const MAIN_LIFT_STEP_RATE = 0.035
+/**
+ * THE SMALL-LOAD THRESHOLD, ONE NUMBER FOR THE CARD AND THE PRINTED PLAN (17 Dec 2026; it was 8% on the card and 12% in
+ * generation). Where one real step of the implement is more than this share of the weight (a 2 kg dumbbell step on
+ * 20 kg), reps go first and the weight follows; at or under it (2.5 kg on a 90 kg bench) the weight goes up and the reps
+ * hold. CSCS: double progression is for small loads, a barbell lift progresses by load.
+ */
+export const SMALL_LOAD_STEP_SHARE = 0.08
+/**
+ * ...EXCEPT A MAIN LIFT IN THE PRINTED PLAN, which keeps generation's old 12% line (CSCS, mine, 17 Dec 2026): 2.5 kg on a
+ * 30 kg deadlift is 8.3% and is exactly the jump a coach gives a beginner's main lift every week (linear progression);
+ * putting it on reps first held 704 of 9,216 plans' main lifts flat for their first block (measured, test:quality's
+ * load_not_progressing). Only a main lift at the bare bar (2.5 kg on 20 kg, 12.5%) climbs reps first.
+ */
+const MAIN_LIFT_SMALL_LOAD_STEP_SHARE = 0.12
+/** The small-load line for this lift in the printed plan. */
+export function smallLoadStepShare(entry: ExerciseEntry): number {
+  return entry.mechanics_tier === 'tier1_compound' ? MAIN_LIFT_SMALL_LOAD_STEP_SHARE : SMALL_LOAD_STEP_SHARE
+}
 const ACCESSORY_STEP_RATE = 0.075
 
 // The real step size a loading mode actually offers, in TOTAL kg moved per
@@ -1352,6 +1396,18 @@ function realStepTotalKg(mode: LoadingMode, category: string | null): number {
     case 'stack':
       return category === 'leg_press' ? 5 : 2.5
   }
+}
+
+/**
+ * THE SMALLEST REAL STEP THIS IMPLEMENT OFFERS, in the units the weight is tracked in (per hand for a pair): 2.5 kg on a
+ * bar, 2 kg a hand on dumbbells, one pin on a stack. "Is one step a big jump at this weight?" is asked of THIS, never of
+ * the percentage-sized step (getLoadIncrementKg), which an accessory's 7.5% rounds up to a second plate: a 57.5 kg push
+ * press read 5 kg (8.7%) as its "step" and was held as a small load (17 Dec 2026, weekly progression).
+ */
+export function smallestStepKg(entry: ExerciseEntry): number {
+  const mode = loadingMode(entry)
+  const total = realStepTotalKg(mode, categorize(entry))
+  return mode === 'dumbbell' ? total / 2 : total
 }
 
 /**
@@ -2369,15 +2425,22 @@ export function prescribeLoad(
       // post per-side-halving so the previous value and the step are in the
       // same units (per-hand for dumbbells, total otherwise) as what's
       // actually stored and displayed.
-      const stepped = options.unverifiedPreviousLoadingWeekKg + unverifiedRampStepKg(entry)
+      const ceilingHolds = options.estimateCeiling !== false
+      // Past the estimate, one real step a week: the main lift's percentage step (2.5 kg on a 90 kg bench, 5 on a squat),
+      // an accessory's smallest real step (its 7.5% would be a second plate every week).
+      const stepped = options.unverifiedPreviousLoadingWeekKg + (ceilingHolds
+        ? unverifiedRampStepKg(entry)
+        : entry.mechanics_tier === 'tier1_compound'
+          ? getLoadIncrementKg(entry, category, options.unverifiedPreviousLoadingWeekKg)
+          : smallestStepKg(entry))
       // WHEN THE STEP OVERSHOOTS, THE RAMP HAS ARRIVED and this weight stops
       // moving for good — there is nothing left to move it toward. Recorded
       // rather than inferred later, because only here is both side of the
       // comparison in scope. See rampArrived's use in `basis` below: the
       // number is right either way, but the SENTENCE that ships with it was
       // claiming a step that no longer happens.
-      rampArrived = stepped >= estimate
-      estimate = Math.min(stepped, estimate)
+      rampArrived = ceilingHolds && stepped >= estimate
+      estimate = ceilingHolds ? Math.min(stepped, estimate) : stepped
     }
 
     // Recorded, not inferred later: only here is the pre-rounding estimate in
@@ -2405,7 +2468,10 @@ export function prescribeLoad(
   // message that exists to catch real arithmetic faults.
   const tableCeiling = getLoadingCeilingKg(entry, category)
   const loadingCeiling = effectiveLoadingCeilingKg(entry, category, profile)
-  if (rounded > tableCeiling) {
+  // A PRINTED WEEK CLIMBING PAST THE ESTIMATE (estimateCeiling false, 17 Dec 2026) reaches the implement's top by design:
+  // that is the weight arriving at the heaviest the kit goes, not an upstream fault, so it is held and said, not warned.
+  const climbingPastEstimate = options.unverifiedPreviousLoadingWeekKg != null && options.estimateCeiling === false
+  if (rounded > tableCeiling && !climbingPastEstimate) {
     console.warn(
       `[Load Prescription] "${entry.name}" computed ${rounded}kg, above the ${tableCeiling}kg realistic ` +
       `ceiling for its implement — clamping. This is a safety net, not a fix: something upstream produced ` +
@@ -2417,7 +2483,7 @@ export function prescribeLoad(
   // more than the implement's realistic ceiling, and the frozen week then said nothing. Recorded as 'implement' ("as heavy
   // as this gets"), never 'ceiling', whose words promise "log a set and it can move again", untrue at the implement's top.
   // His own stated limit keeps its own reason (statedHeld, below). The estimate path is unchanged.
-  const tableCeilingHeld = options.forceStartingWeightKg != null && rounded > tableCeiling && tableCeiling <= loadingCeiling
+  const tableCeilingHeld = (options.forceStartingWeightKg != null || climbingPastEstimate) && rounded > tableCeiling && tableCeiling <= loadingCeiling
   rounded = Math.min(rounded, loadingCeiling)
 
   // SAFETY ceiling — applied last, after both the estimate path and the

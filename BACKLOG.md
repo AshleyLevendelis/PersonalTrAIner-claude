@@ -2,6 +2,52 @@
 
 Newest first. One line each.
 
+- [ ] **WEIGHTS THAT GO UP WEEK BY WEEK, JOB 1 (steps 1, 4, 5, 7), 17-18 DEC 2026, builder, branch
+  `claude/weekly-progression`.** `docs/plans/weekly-progression.md`. CSCS mine throughout, under the rulebook's Decision 1
+  (his 11 Dec "yes, go ahead with all six changes": the estimate is a hypothesis, not a ceiling). BUILT: (1) the printed
+  plan steps a lift that has its own history one real step every loading week, past the estimate, its reps held
+  (`estimateCeiling: false`; a main lift's percentage step, 2.5 kg on a 90 kg bench, 5 kg on a squat; an accessory's
+  smallest real step, never a second plate); the estimate stays a ceiling for a lift new to the slot, a carry (its lever
+  is distance), and a lifter the app may not progress freely (`printedCeilingHolds`: pregnant at any stage, level or
+  injuries not known, "Other", a lift loading a flagged joint; a beginner and a novice's spinal lift DO progress here,
+  their week 1 is already the light testing price). A loaded compound climbs by load whatever the goal (the functional
+  goal's 'maintain' and conditioning's 'reps' now apply to isolation work only), in generation and in the swap road
+  (`swapStepsLoad`). (2) ONE small-load threshold: the implement's SMALLEST step against 8% (`SMALL_LOAD_STEP_SHARE`, now in
+  load-prescription, the card's number), 12% for a main lift (`MAIN_LIFT_SMALL_LOAD_STEP_SHARE`: 2.5 kg on a 30 kg
+  deadlift is a beginner's linear step, and the 8% line held 704 of 9,216 plans' main lifts flat, measured); it was the
+  percentage step against 12%, which read a 57.5 kg push press's 5 kg "step" as a small load. (3) Each new block starts
+  from the last (`blockCarryKg` / `carriedBlockMaxKg`): the block's AVERAGE loading week as a max (not the best week:
+  carrying the best compounded every block's climb, an intermediate's bench +34% as a max in 16 weeks; not the testing
+  week), plus a block's gain by level (`BLOCK_GAIN_BY_LEVEL` 5 / 3.5 / 2 / 1%, none not known or ceiling-held), converted to
+  the new reps and effort with no extra discount; never re-priced from the table; exempt from the 25% rotation band
+  (own history; it pulled a novice's block-4 bench back to the table); for a ceiling-held lifter capped at the fresh
+  estimate. (4) Step 5: a main lift back after its close variation's block (back squat after front squat) carries the
+  gain for every block since; a lift simply away carries one. (5) Step 7: lifts that don't ramp (small loads, reps-first)
+  carry the same way, so an accessory no longer prints the same weight every block. (6) Step 4: every testing-week set
+  Easy on a lift priced at the testing discount sets week 2 at the discount taken off (the plan's own number /
+  `testingWeekFactor`, at week 2's reps and effort), not one step over; not for a lifter barred from catch-up, a known
+  or ramp lift. (7) A printed week climbing into the implement's table ceiling is held as 'implement' and no longer warns.
+  MEASURED (`measure:printed-progression --grid=37`: the six Ashley-like profiles + 250 grid plans, seeded; before on
+  `6c0aba1`): loading-week to loading-week inside a block, UP 2,458 -> 5,034 of 19,547 (compounds 2,232 -> 4,609),
+  held 17,076 -> 14,502 (now almost all small loads climbing reps, and carries walking further); main lifts with a block
+  identical to an earlier one 81 -> 3 (all a power block repeating the strength block's weights at a LOWER effort, the
+  same max moved faster), compounds 463 -> 162; block on block by best max: rose 3,072 -> 3,756, fell 768 -> 241 (the
+  rest are coherence clamps and the measure's Epley reading ignoring effort). His bench, base profile: was 90, 90, 90 /
+  95, 97.5, 97.5 / 87.5, 87.5, 90 / 95, 97.5, 97.5 (weeks 13-15 = weeks 5-7); now 90, 92.5, 95 / 100, 102.5, 105 / 92.5,
+  95, 97.5 (10-12 reps) / 105, 107.5, 112.5. test:quality: floor held; frozen_week 4,568 -> 2,437 plans. CHECKS:
+  `test:weekly-progression` new (24 checks; 16 mutations, 15 caught; the 16th, averaging the testing week into the carry,
+  moves a main lift less than one plate's rounding: kept on reasoning and named). Re-anchored on the new rule, each
+  saying so: `test:frozen-weeks` (ceiling-held repeats must now be ZERO; the stamp uses the shared line),
+  `test:ramp-arrived`, `test:double-progression-print` (the rep cap is no longer reached), `test:calibration-search`
+  (the "can't move" fixture found by `stated_limit`), `test:calibration-ramp` (a ramp lift climbs unlogged now),
+  `test:block-swap-reach` (fixtures found by property), `test:replacement-prescription` (deload parity 92% -> 85%,
+  measured, same understood kind; the "can fail" proof is now an isolation lift), `test:session-length-change` (rebuild
+  draw 4), `test:bundle` (+1 to +3 kB, measured); the constraint audit's `block_transition_jump` now allows a block to
+  start at its carried max (best so far x level gain per block, literals) and still catches a runaway (a 10%-a-block
+  mutation: 19 failures). Why-sheet: three entries rewritten or added (FOR ASHLEY: his band). NOT DONE: step 2 (the
+  automatic re-forecast from his log, his 17 Dec ruling, and retiring the block-start offer), steps 3 and 6 (job 2).
+  FOR JOB 2: the card's own small-load test still reads the PERCENTAGE step against 8% (`stepsEarned`, `tooEasyMove`),
+  the plan's defect 1; it should read `smallestStepKg` / `smallLoadStepShare` like the printed plan now does.
 - [ ] **WEIGHTS THAT GO UP WEEK BY WEEK, 17 DEC 2026, lead, branch `claude/progression-plan`.** His report: "weights are
   staying and not moving up week by week". MEASURED (nothing changed): the printed plan held the weight on 382 of 591
   loading-week steps inside a block and raised it on 209; weeks 13-15 print the same as weeks 5-7 (the estimate is a

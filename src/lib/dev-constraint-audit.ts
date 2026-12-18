@@ -6,7 +6,7 @@ import type {
   WorkoutDay, ConstraintTrace, PlanResult, TrainingExperience, RecoveryCapacity, FitnessGoal,
 } from './types'
 import { getSkillDemand, isSkillAppropriate } from './experience-config'
-import { categorize, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, estimateEffectiveTotalKg, isExternallyLoaded, isPerSideLoad, prescribeLoad, getEquipmentFloorKg, getLoadingCeilingKg, loadingMode, unverifiedRampStepKg, plateStepKg, pairPriceFactor } from './load-prescription'
+import { categorize, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, estimateEffectiveTotalKg, isExternallyLoaded, isPerSideLoad, prescribeLoad, getEquipmentFloorKg, getLoadingCeilingKg, loadingMode, unverifiedRampStepKg, plateStepKg, pairPriceFactor, impliedMaxKg, weightForMaxKg } from './load-prescription'
 
 // A genuine outer-bound safety backstop — not a conservatism patch (the
 // capability-model round replaced the old CATEGORY_CAPS_KG, which existed to
@@ -1466,6 +1466,27 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
       for (let w = weekNum - 1; w >= 1; w--) { const v = ownByWeek.get(w)?.get(name); if (v != null) return v }
       return null
     }
+    // THE NEW BLOCK'S CEILING FOR A LIFT WITH ITS OWN HISTORY (17 Dec 2026, docs/plans/weekly-progression.md): a block now
+    // starts from the lift's carried max (exercise-plan.ts blockCarryKg) at the new block's reps and effort, so it may be
+    // more than one step from the last week's WEIGHT (8-10 reps to 4-6 is heavier by design). What it may never do is
+    // stand for more than the lift's best max so far plus the level's block gain for each block since (written here as
+    // literals, so a change to the engine's table cannot move both sides).
+    const gainLit = ({ beginner: 0.05, novice: 0.035, intermediate: 0.02, advanced: 0.01 } as Record<string, number>)[experience] ?? 0
+    // Read from every slot of the weeks BEFORE the one asked about: the best max so far and the latest block it was in.
+    const bestBefore = (name: string, weekNum: number): { maxKg: number; block: number } | null => {
+      let maxKg = 0, block = 0
+      for (const w of sortedWeeks) {
+        if (w.week_number >= weekNum || w.is_deload) continue
+        for (const d of w.days) for (const e of d.exercises) {
+          if (e.name !== name || e.suggested_load_kg == null) continue
+          const m = impliedMaxKg(e.suggested_load_kg, e.reps, e.intensity)
+          if (m == null) continue
+          maxKg = Math.max(maxKg, m)
+          block = Math.max(block, w.block_number ?? 0)
+        }
+      }
+      return maxKg > 0 ? { maxKg, block } : null
+    }
     const dayCount = sortedWeeks[0]?.days.length ?? 0
     for (let dayIdx = 0; dayIdx < dayCount; dayIdx++) {
       const exCount = sortedWeeks[0]?.days[dayIdx]?.exercises.length ?? 0
@@ -1506,12 +1527,16 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
               const converted = !lastEntry || isPerSideLoad(lastEntry) === isPerSideLoad(entry) ? lastLoadingWeekKg
                 : isPerSideLoad(entry) ? lastLoadingWeekKg / 2 * pairPriceFactor(entry) : lastLoadingWeekKg * 2 / pairPriceFactor(lastEntry)
               const reference = own ?? converted
-              const ceiling = reference + step + roundingTolerance
+              const best = bestBefore(ex.name, week.week_number)
+              const carriedKg = own != null && best != null
+                ? weightForMaxKg(best.maxKg * Math.pow(1 + gainLit, Math.max(1, (blockNum ?? 0) - best.block)), ex.reps, ex.intensity)
+                : null
+              const ceiling = Math.max(reference, carriedKg ?? 0) + step + roundingTolerance
               if (ex.suggested_load_kg > ceiling && ex.suggested_load_kg > floor) {
                 failures.push({
                   check: 'block_transition_jump',
                   combination: comboLabel,
-                  details: `"${ex.name}" week ${week.week_number} load ${ex.suggested_load_kg}kg jumps more than one step (${step}kg) from ${own != null ? 'its own last' : `week ${lastLoadingWeekNum}'s slot`} ${reference}kg — ceiling is ${ceiling.toFixed(1)}kg`,
+                  details: `"${ex.name}" week ${week.week_number} load ${ex.suggested_load_kg}kg jumps more than one step (${step}kg) from ${own != null ? `its own last ${reference}kg and its carried ${carriedKg?.toFixed(1) ?? '-'}kg` : `week ${lastLoadingWeekNum}'s slot ${reference}kg`} — ceiling is ${ceiling.toFixed(1)}kg`,
                   exercise: ex.name,
                 })
               }
@@ -1526,6 +1551,7 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
           lastLoadingWeekKg = ex.suggested_load_kg
           lastLoadingWeekName = ex.name
           lastLoadingWeekNum = week.week_number
+
         }
       }
     }
