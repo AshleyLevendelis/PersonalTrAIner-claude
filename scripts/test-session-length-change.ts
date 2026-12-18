@@ -229,11 +229,13 @@ console.log('\n5. The today-only path still does not touch the profile')
 
 console.log('\n6. The warm-up fit: the rebuild road only, filler first, never a rehab drill (g2 review, 14 Dec 2026)')
 {
-  // The fixture is pinned rebuild draw 1 of section 3's plan: its week 7 Tuesday is the day that ran over before the fix.
+  // The fixture is a pinned rebuild draw of section 3's plan holding a day that ran over before the fix.
   setRandomSource(seededRngFromKey('session-length-change'))
   const profile = base()
   const seededMeso = generateMesocycle(profile, generateExercisePlan(profile).plan)
-  setRandomSource(seededRngFromKey('rebuild-1'))
+  // Rebuild draw 4 since 17 Dec 2026: the weekly-progression change moved the weights, and with them the warm-ups (their
+  // build-up is priced by the work), so draw 1 no longer held a day that fits and runs over; draw 4 does (searched).
+  setRandomSource(seededRngFromKey('rebuild-4'))
   const meso = (await executeSessionLength({ ...profile, id: undefined } as unknown as UserProfile, seededMeso, [],
     { sessionDuration: '30-45', fromWeek: 3 }, GATE_CONTEXT)).mesocycle
   resetRandomSource()

@@ -4,11 +4,11 @@ import type {
   FatigueCost, MesocycleMovementPattern, EquipmentAccess, TrainingStyle,
   ConstraintTrace, ConstraintTraceEntry, PlanResult, TrainingExperience,
 } from './types'
-import { mainLiftForBlock, variationNote } from './main-lift-variation'
+import { mainLiftForBlock, variationNote, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
 import { withinHardDayBudget } from './hard-days'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { mainLiftSlots, rampExclusion, calibrationRampScheme, type CalibrationRampKind } from './calibration-ramp'
-import { lifterContextOf } from './lifter-context'
+import { lifterContextOf, printedCeilingHolds as printedCeilingHoldsFor } from './lifter-context'
 import { EXERCISE_DATABASE, INJURED_JOINTS, getMovementFamily, isGenuineDuplicate, getVolumeRole, muscleGroupsOf, meetsCapabilityRequirement, getExerciseId, contraindicatedJoints, isContraindicatedFor, isIndicatedFor, isRehabOnly, warmupSuitsDay, dayLiftPatterns, isPulseRaiser, isBandEquipped, isBallisticMovement, jointListDisplay, NEAREST_PATTERN_FALLBACK, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MovementPattern, type AngleVector, type VolumeRole, type MuscleGroup, getExerciseEntry } from './exercise-db'
 import {
   getExperienceConfig, getSkillDemand, isSkillAppropriate, applyRepFloor,
@@ -17,14 +17,14 @@ import {
 import { PREGNANCY_LATE_EXCLUDED, PREGNANCY_LATE_REPLACEMENTS, lateReplacementKind, PELVIC_FLOOR_WARMUP_ITEM, pregnancyExclusion as pregnancyExclusionLate } from './pregnancy-rules'
 import { isOlderBeginner, needsBeginnerSafeguards, beginnerSafeguardExclusion, olderAdultExclusion, OLDER_BEGINNER_REASON_TEXT, OLDER_BEGINNER_FOUNDATIONS } from './older-beginner'
 import { buildWarmup, getWarmupReserveSeconds, rebuildWarmup, resolveLoadFields, shortenRampsToFit, withBalanceWork, PRIMER_INTENSITY } from './warmup'
-import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor, shownLoadSource, testingWeekFactor } from './load-prescription'
+import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor, shownLoadSource, testingWeekFactor, impliedMaxKg, weightForMaxKg, smallestStepKg, smallLoadStepShare, printedClimbCapKg, printedWeeklyStepKg } from './load-prescription'
 import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
   shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase,
 } from './periodization'
 import { rebuildLoadForExercise, holdLatePregnancyWeek, planWeekIsLate } from './late-pregnancy-hold'
 import { snapPlanStart, planWeekStartDate } from './plan-week'
-import { hasHealthCondition, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
+import { hasHealthCondition, healthConditionsKnown, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
 import { pregnancyExclusion, pregnancyWarning } from './pregnancy-rules'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
 import { HEAVY_TRACKS, activityDays, reorderTracksForClassDays, effectiveRecoveryCapacity } from './concurrent-activity'
@@ -9111,14 +9111,15 @@ export function repRangeForIncomingExercise(
   const uncutPhaseReps = shiftReps(base, phaseConfig.rep_shift, repFloor)
 
   // IS ONE NOTCH OF THIS IMPLEMENT TOO BIG A JUMP? (generation's
-  // `loadStepUnaffordable`: more than 12% of the weight in one step.)
+  // `loadStepUnaffordable`: the smallest real step over smallLoadStepShare of the weight.)
   let loadStepUnaffordable = false
   const start = startingKg(uncutPhaseReps)
   if (start != null && start > 0 && category != null) {
-    loadStepUnaffordable = getLoadIncrementKg(entry, category, start) / start > 0.12
+    loadStepUnaffordable = smallestStepKg(entry) / start > smallLoadStepShare(entry)
   }
+  const isLoadedCompound = entry.mechanics_tier === 'tier1_compound' || entry.mechanics_tier === 'tier2_compound'
   const rampReps = isBodyweight || loadStepUnaffordable
-    || ((policy.progressionEmphasis === 'reps' || policy.progressionEmphasis === 'maintain') && !isMainCompound)
+    || ((policy.progressionEmphasis === 'reps' || policy.progressionEmphasis === 'maintain') && !isMainCompound && !isLoadedCompound)
   // Generation's rep ceiling for a loaded lift (loadedRepCeilingCut).
   const phaseReps = shiftReps(base, phaseConfig.rep_shift - ceilingCut(), repFloor)
   return shiftReps(phaseReps, rampReps ? w - 1 : 0, repFloor)
@@ -9179,6 +9180,32 @@ export function phaseSequenceFor(profile: UserProfile): TrainingPhase[] {
   // alternation could reintroduce AA mid-macrocycle.
   sequence = dedupeAdjacentPhases(sequence, effectiveAllowedPhases)
   return sequence
+}
+
+/**
+ * WHAT A BLOCK OF TRAINING EARNS, AS A SHARE OF A LIFT'S MAX (17 Dec 2026, CSCS, mine; docs/plans/weekly-progression.md).
+ * Added on top of the block's own best week when the next block is priced, so the new block starts above the last one.
+ * Conservative on purpose: the weekly step inside a block is the main lever, and his log re-forecasts the weeks ahead.
+ * Basis: novice lifters add strength in weeks, intermediates over a month or two, advanced over months (NSCA, Essentials
+ * of S&C, progression by training age); a four-week block is 5% / 3.5% / 2% / 1%. A level not known: none.
+ */
+const BLOCK_GAIN_BY_LEVEL: Partial<Record<TrainingExperience, number>> = {
+  beginner: 0.05,
+  novice: 0.035,
+  intermediate: 0.02,
+  advanced: 0.01,
+}
+
+/**
+ * THE MAX A NEW BLOCK IS PRICED FROM (blockCarryKg's arithmetic, pure so the gates ask it): the lift's basis max plus the
+ * level's block gain, once for a lift simply away from the plan, once per block since where a close main-lift variation
+ * was trained in between (step 5), and none where the estimate stays a ceiling or the level is not known.
+ */
+export function carriedBlockMaxKg(c: { basisKg: number; lastBlock: number; block: number; partnerTrained: boolean; level: string | null; ceilingHolds: boolean }): number {
+  const since = Math.max(1, c.block - c.lastBlock)
+  const blocksOfGain = c.ceilingHolds ? 0 : c.partnerTrained ? since : 1
+  const gain = BLOCK_GAIN_BY_LEVEL[(c.level ?? '') as TrainingExperience] ?? 0
+  return c.basisKg * Math.pow(1 + gain, blocksOfGain)
 }
 
 export function generateMesocycle(
@@ -9263,6 +9290,45 @@ export function generateMesocycle(
   const knownWorkingWeights = knownWorkingWeightsFor(profile)
   // THE CALIBRATION RAMP'S LIFTER (calibration-ramp.ts): who is lifting, read once, for the ramp's exclusions.
   const rampLifter = lifterContextOf(profile)
+  // EACH LIFT'S BEST WEEK, AS A MAX, AND THE BLOCK IT WAS IN (17 Dec 2026, docs/plans/weekly-progression.md steps 1, 5 and
+  // 7). Written after every loading week's passes from the weight he was SHOWN, read at the next block's first loading
+  // week: the new block starts from it, converted to its own reps and effort (no extra discount), plus the gain a block
+  // earns at his level. Never re-priced from the table, so no block repeats an earlier one.
+  const bestMaxByLift = new Map<string, { block: number; maxKg: number; sum: number; n: number; floor?: number }>()
+  /**
+   * DOES THE ESTIMATE STAY A CEILING FOR THIS LIFT? (17 Dec 2026, CSCS, mine.) For a lifter the app may not progress
+   * freely, the forecast does not run past what it estimates: pregnant at any stage, a level or injuries list not known
+   * (not known is never "fine"), an injury in his own words ("Other"), or a lift that loads a joint on his injuries list.
+   * The same people the card bars from catch-up (catchUpBarred), less the beginner and the novice's spinal lift: a
+   * beginner's printed week already starts at the testing week's light price and one step a week is how a beginner
+   * progresses. Their log, the deload, "Too hard holds" and every ceiling still apply.
+   */
+  // (lifter-context.ts printedCeilingHolds: one predicate with the edit roads; why it differs from catchUpBarred is there.)
+  const healthConditionHolds = hasHealthCondition(profile) || !healthConditionsKnown(profile)
+  const printedCeilingHolds = (entry: ExerciseEntry): boolean => printedCeilingHoldsFor(rampLifter, entry, healthConditionHolds)
+  /**
+   * THE NEW BLOCK'S FIRST LOADING WEEK FROM THE LAST BLOCK (17 Dec 2026; steps 1, 5 and 7 of the plan). The lift's best max
+   * so far (bestMaxByLift), plus a block's expected gain at his level (BLOCK_GAIN_BY_LEVEL) for each block since it was
+   * last trained, converted to this week's reps and effort with no extra discount. Where a close main-lift variation
+   * (MAIN_LIFT_VARIATIONS) was trained in between (back squat after a front-squat block), the pattern was trained, so the
+   * gain carries for every block; a lift simply away from the plan carries one block's gain. No gain for a lifter whose
+   * estimate stays a ceiling. Null with no history of its own: the old road (the slot's last week, capped at the estimate).
+   */
+  const blockCarryKg = (entry: ExerciseEntry | undefined, blockIndex: number, repsLabel: string, rpeLabel: string | undefined): number | null => {
+    if (!entry || entry.mechanics_tier === 'primer' || !isExternallyLoaded(entry)) return null
+    const rec = bestMaxByLift.get(entry.name)
+    if (!rec) return null
+    const partnerTrained = (MAIN_LIFT_VARIATIONS[entry.name] ?? []).some(v => (bestMaxByLift.get(v)?.block ?? 0) > rec.block)
+    // THE BLOCK'S AVERAGE LOADING WEEK, NOT ITS BEST: inside a block the weight climbs a step a week while the effort
+    // climbs with it, so the best week is the top of a ramp, not a new baseline. Carrying the best compounded every block's
+    // ramp into the next (measured: an intermediate's printed bench +34% as a max in 16 weeks). Never below the basis the
+    // block before was priced from, so a block that came in light does not pull the next one down.
+    const maxKg = carriedBlockMaxKg({
+      basisKg: Math.max(rec.sum / rec.n, rec.floor ?? 0), lastBlock: rec.block, block: blockIndex + 1, partnerTrained,
+      level: rampLifter?.experience ?? null, ceilingHolds: printedCeilingHolds(entry),
+    })
+    return weightForMaxKg(maxKg, repsLabel, rpeLabel)
+  }
 
   // Whether this trainee may skip the calibration week.
   //
@@ -9967,7 +10033,11 @@ export function generateMesocycle(
           // 4-6 as the "bumped" version of 6-8 and replace it.
           const repFloor = Math.max(repFloorFor(expConfig.min_reps, phaseConfig, isMainCompound, isPregnant(profile)),
             dbEntry?.movement_pattern === 'core' ? CORE_REP_FLOOR : 0)
-          const rampLoadCandidate = !isBodyweight && (policy.progressionEmphasis === 'load' || isCarry || isMainCompound)
+          // A LOADED COMPOUND PROGRESSES BY LOAD WHATEVER THE GOAL (17 Dec 2026, docs/plans/weekly-progression.md, CSCS,
+          // mine): a goal that climbs reps or holds steady ('reps', 'maintain') does so on its isolation work; a row or a
+          // press with a real step to take goes up a step a week, its reps held. Reps first only where the step is big.
+          const isLoadedCompound = !!dbEntry && (dbEntry.mechanics_tier === 'tier1_compound' || dbEntry.mechanics_tier === 'tier2_compound')
+          const rampLoadCandidate = !isBodyweight && (policy.progressionEmphasis === 'load' || isCarry || isMainCompound || isLoadedCompound)
 
           // A percentage-sized step snapped to the loading mode's real
           // granularity (see getLoadIncrementKg) can still be a large
@@ -9985,12 +10055,14 @@ export function generateMesocycle(
           if (rampLoadCandidate && !isCarry && dbEntry) {
             const affordabilityBaseline = baselineForSlot(dayIdx, exIdx, dbEntry.name)
             if (affordabilityBaseline != null && affordabilityBaseline > 0) {
-              const stepKg = getLoadIncrementKg(dbEntry, category, affordabilityBaseline)
-              loadStepUnaffordable = stepKg / affordabilityBaseline > 0.12
+              // ONE REAL STEP AGAINST THE SMALL-LOAD LINE (17 Dec 2026): the implement's smallest step against the card's 8%
+              // (12% for a main lift, smallLoadStepShare; it was the percentage step against 12%). Over it, reps first; at
+              // or under it, the weight goes up and the reps hold.
+              loadStepUnaffordable = smallestStepKg(dbEntry) / affordabilityBaseline > smallLoadStepShare(dbEntry)
             }
           }
           const rampLoad = rampLoadCandidate && !loadStepUnaffordable
-          const rampReps = (isBodyweight || loadStepUnaffordable || ((policy.progressionEmphasis === 'reps' || policy.progressionEmphasis === 'maintain') && !isMainCompound)) && !isCarry
+          const rampReps = (isBodyweight || loadStepUnaffordable || ((policy.progressionEmphasis === 'reps' || policy.progressionEmphasis === 'maintain') && !isMainCompound && !isLoadedCompound)) && !isCarry
           // A LOADED LIFT'S RANGE ENDS ITS BLOCK AT 20 REPS OR FEWER (loadedRepCeilingCut, above): the phase's range is
           // lowered before the ramp and before the weight is priced, and the lift keeps whichever lever it had. Forcing
           // a lowered lift to climb reps at one weight was built and measured too (60 plans): it changed nothing for the
@@ -10150,7 +10222,7 @@ export function generateMesocycle(
           // 1 was dated today and a woman 20 weeks pregnant had RPE 7-8 in weeks 13-15 of the plan, 32-35 weeks along.
           // weekCounter is the week of the plan, counted from today, as the date it will actually be trained.
           const lateWeek = planWeekIsLate(profile, planStart, weekCounter)
-          const intensity = isPrimer ? ex.intensity : resolveTargetRpe(phase, experience, w, isDeload, lateWeek ? LATE_PREGNANCY_SET_RPE_CEILING : hasHealthCondition(profile) ? HEALTH_SET_RPE_CEILING : undefined)
+          const intensity = isPrimer ? ex.intensity : resolveTargetRpe(phase, experience, w, isDeload, lateWeek ? LATE_PREGNANCY_SET_RPE_CEILING : (hasHealthCondition(profile) || !healthConditionsKnown(profile)) ? HEALTH_SET_RPE_CEILING : undefined)
 
           let load = null as ReturnType<typeof prescribeLoad> | null
           // Independent of the load branch below — an assistance exercise
@@ -10185,6 +10257,13 @@ export function generateMesocycle(
             // actually being lifted this week.
             let forceStartingWeightKg: number | undefined
             let unverifiedPreviousLoadingWeekKg: number | undefined
+            let estimateCeiling = true
+            // A NEW BLOCK STARTS FROM THE LAST ONE (blockCarryKg): its first loading week is the lift's best max so far
+            // plus a block's gain, at this week's reps and effort. A lift with no history of its own keeps the old road.
+            const carriedKg = w === 1 && blockIndex > 0 && !isCalibrationWeek && !isDeload && !isCarry
+              ? blockCarryKg(dbEntry, blockIndex, reps, intensity)
+              : null
+            if (carriedKg != null) forceStartingWeightKg = carriedKg
             // Still no verified working weight for this exercise: every
             // loading week after calibration steps from the last loading
             // week's ACTUAL resolved load (not just within block 1 — see
@@ -10195,7 +10274,7 @@ export function generateMesocycle(
             // intentionally holds flat at baseline is unaffected; its
             // progression lever is reps, not this.
             const unverifiedForCategory = !hasKnownWorkingWeight(category, knownWorkingWeights)
-            if (rampLoad && unverifiedForCategory && !isDeload && !isCalibrationWeek) {
+            if (carriedKg == null && rampLoad && unverifiedForCategory && !isDeload && !isCalibrationWeek) {
               const previousInSlot = lastUnverifiedLoadingWeekKg[dayIdx][exIdx]
               const previousForThisLift = dbEntry ? lastUnverifiedLoadingWeekKgByLift.get(dbEntry.name) : undefined
               // ITS OWN NUMBER FIRST, as the declaration of
@@ -10219,12 +10298,24 @@ export function generateMesocycle(
                 : previousInSlot * (slotPerSide ? 2 : 1) / pairPriceFactor(slotEntry) * pairPriceFactor(dbEntry) / (thisPerSide ? 2 : 1)
               const previous = previousForThisLift ?? inheritedInSlot
               if (previous != null) unverifiedPreviousLoadingWeekKg = previous
+              // THE ESTIMATE IS NO LONGER A CEILING on a lift stepping from its OWN last week (Decision 1): one real step
+              // every loading week. A lift inherited from the slot (new to him) and a lifter who may not progress freely
+              // keep it.
+              // A carry keeps it: its lever past the estimate is distance (the frozen-carry walk), never a heavier bag.
+              estimateCeiling = previousForThisLift == null || isCarry || printedCeilingHolds(dbEntry)
             }
-            if (unverifiedPreviousLoadingWeekKg == null && baselineKg != null) {
+            // A LIFT PRICED FROM A WEIGHT HE STATED AT SETUP (the lead's review, 18 Dec 2026; CSCS, the lead's): a stated set is
+            // a claim, not a logged set. The stated number is the estimate; weeks 2-3 step by the printed weekly step
+            // (printedWeeklyStepKg, never the raw percentage increment), capped by printedClimbCapKg below like every other
+            // road past the estimate.
+            const statedClimb = carriedKg == null && unverifiedPreviousLoadingWeekKg == null && baselineKg != null && rampLoad
+              && !unverifiedForCategory && (w === 2 || w === 3)
+            if (carriedKg == null && unverifiedPreviousLoadingWeekKg == null && baselineKg != null) {
+              const step = !unverifiedForCategory ? printedWeeklyStepKg(dbEntry, category, baselineKg) : increment
               if (w === 2) {
-                forceStartingWeightKg = rampLoad ? baselineKg + increment : baselineKg
+                forceStartingWeightKg = rampLoad ? baselineKg + step : baselineKg
               } else if (w === 3) {
-                forceStartingWeightKg = rampLoad ? baselineKg + 2 * increment : baselineKg
+                forceStartingWeightKg = rampLoad ? baselineKg + 2 * step : baselineKg
               }
             }
 
@@ -10248,8 +10339,22 @@ export function generateMesocycle(
                 targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase,
                 isCalibrationWeek, knownWorkingWeights, repRangeLabel: reps, loadIsProgressing: rampLoad,
               })
-              if (freshReference.starting_weight_kg != null && forceStartingWeightKg > freshReference.starting_weight_kg * 1.25) {
-                forceStartingWeightKg = freshReference.starting_weight_kg
+              // A BLOCK CARRY IS THE LIFT'S OWN HISTORY, not a stranger's number through a rotation, so the 25% band does not
+              // apply to it (it pulled a novice's bench back to the table in block 4, 55 kg to 45 kg). For a lifter whose
+              // estimate stays a ceiling, the fresh estimate is the ceiling on the carry too.
+              const fresh = freshReference.starting_weight_kg
+              if (carriedKg != null) {
+                // The carry is the lift's own (unlogged, at generation) history, so the printed backstop bounds it too:
+                // never more than printedBackstopShare above a fresh estimate at this week's reps and effort.
+                const cap = fresh == null ? null : printedClimbCapKg(fresh, printedCeilingHolds(dbEntry), profile)
+                if (cap != null && forceStartingWeightKg > cap) forceStartingWeightKg = cap
+              } else if (statedClimb) {
+                // A STATED LIFT'S CLIMB: the stated number is the estimate (fresh prices from it), so the same backstop
+                // over it, or the estimate itself for a lifter who may not progress freely.
+                const cap = fresh == null ? null : printedClimbCapKg(fresh, printedCeilingHolds(dbEntry), profile)
+                if (cap != null && forceStartingWeightKg > cap) forceStartingWeightKg = cap
+              } else if (fresh != null && forceStartingWeightKg > fresh * 1.25) {
+                forceStartingWeightKg = fresh
               }
             }
             if (isDeload) {
@@ -10308,6 +10413,7 @@ export function generateMesocycle(
               knownWorkingWeights,
               forceStartingWeightKg,
               unverifiedPreviousLoadingWeekKg,
+              estimateCeiling,
               repRangeLabel: reps,
               loadIsProgressing: rampLoad,
             })
@@ -10348,7 +10454,14 @@ export function generateMesocycle(
               thisWeekPreCoherenceKg.set(dbEntry.name, already == null ? naturalKg : Math.min(already, naturalKg))
             }
 
-            const canBuyReps = !isCarry && !isDeload && !isCalibrationWeek
+            // A WEEK HELD AT THE BACKSTOP OR THE ESTIMATE REPEATS THE WEEK BEFORE, WEIGHT AND REPS (the lead's review, 18 Dec
+            // 2026; CSCS, the lead's): "it holds here until you log this lift" means the same week again, not a rep more,
+            // which would also inflate the max the next block is carried from. The same for a lifter the app may not
+            // progress freely (printedCeilingHolds) sitting at the estimate. A small load whose step is too big still
+            // climbs by reps (reps first is its progression, not a hold).
+            const heldAtEstimate = load.hold === 'ceiling' || (printedCeilingHolds(dbEntry) && !loadStepUnaffordable && naturalKg != null
+              && naturalKg >= (prescribeLoad(dbEntry, profile, { targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase, knownWorkingWeights, repRangeLabel: reps, loadIsProgressing: rampLoad }).starting_weight_kg ?? Infinity))
+            const canBuyReps = !isCarry && !isDeload && !isCalibrationWeek && !heldAtEstimate
               && dbEntry.prescription_type !== 'intervals'
               && dbEntry.prescription_type !== 'steady_state'
 
@@ -10840,6 +10953,27 @@ export function generateMesocycle(
             blockWeek3Kg[dayIdx][exIdx] = ex.suggested_load_kg ?? null
             blockWeek3Name[dayIdx][exIdx] = ex.suggested_load_kg == null ? null : ex.name
           }
+        }
+      }
+
+      // EACH LIFT'S BEST WEEK SO FAR, as a max (bestMaxByLift), from the weight he was shown this week. Never lowered: a
+      // block that came in under the last one does not pull the next one down. Not the testing week: its price is a
+      // deliberately light probe (testingWeekFactor), and averaging it in started block 2 under block 1.
+      if (!isDeload && !isCalibrationWeek) {
+        for (const d of days) for (const ex of d.exercises) {
+          const kg = ex.suggested_load_kg
+          if (kg == null || !(kg > 0) || ex.tier === 'tier_0_primer') continue
+          const entry = getExerciseEntry(ex.name)
+          if (!entry || entry.mechanics_tier === 'primer' || entry.prescription_type === 'distance_load' || !isExternallyLoaded(entry)) continue
+          const max = impliedMaxKg(kg, ex.reps, ex.intensity)
+          if (max == null) continue
+          const was = bestMaxByLift.get(ex.name)
+          const block = blockIndex + 1
+          // A week of a NEW block starts the lift's running average afresh; the block's best is kept beside it.
+          const fresh = !was || was.block !== block
+          bestMaxByLift.set(ex.name, fresh
+            ? { block, maxKg: max, sum: max, n: 1, floor: was ? Math.max(was.floor ?? 0, was.sum / was.n) : 0 }
+            : { ...was, maxKg: Math.max(was.maxKg, max), sum: was.sum + max, n: was.n + 1 })
         }
       }
 

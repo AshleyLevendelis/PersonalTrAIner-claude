@@ -214,6 +214,14 @@ export function calibrationAnchorsFor(
     // one-session ceiling the card applies, and only from sets that reached the range's bottom.
     const allEasy = atLifted.length > 0 && atLifted.every(x => effortFromRpe(x.rpe) === 'easy' && (range == null || x.reps_completed >= range[0]))
     const easyFloor = allEasy ? findWeightStartKg(lifted, ex.name) : 0
+    // ALL EASY: NO SEPARATE "FULL ESTIMATE" ROUTE (17 Dec 2026 step 4, REMOVED 18 Dec 2026 on the lead's review; CSCS, the
+    // lead's). Job 1 set week 2 at the testing discount taken off the PRINTED weight, outside the one-session ceiling.
+    // The review held it to what he LIFTED and never past one session's move (sessionRaiseCeilingKg). Built that way and
+    // mutation-tested, the route was inert: easyFloor above already lifts an all-Easy lift to min(+10% or a step, one
+    // session's move), which is never below a discount-off figure capped at the same move. Measured by mutation: taking
+    // its "lifted" read, its estimate cap or its floor guard out changed nothing; only removing the session cap did. One
+    // mechanism, not two: week 2 after an all-Easy testing week is one session's move up (bench 70 -> 72.5, squat
+    // 100 -> 110), from what he lifted, never the discount taken off the printed number.
     const up = Math.min(Math.max(ev.provenKg, outgrown ?? 0, ev.supportedKg ?? 0, easyFloor), Math.max(ev.provenKg, sessionRaiseCeilingKg(lifted, step, shape)))
     // EVIDENCE IS USED ONCE (18 Nov 2026): a weight this slot was already anchored from does not anchor again.
     if (up > Math.max(ex.suggested_load_kg, ex.calibration_anchored_kg ?? 0)) {

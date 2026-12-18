@@ -319,7 +319,11 @@ const unramped = m.map(w => ({ ...w, days: w.days.map(d => ({ ...d, exercises: d
 const withRamp = rules(m), without = rules(unramped)
 check('the scorer reads a ramp lift as tested, not as a calibration week that is not conservative or a stalled load',
   !withRamp.has('calibration_not_conservative') && !withRamp.has('load_not_progressing'), [...withRamp])
-check('...and the exemption binds: the same plan with the ramp marks taken off trips both', without.has('calibration_not_conservative') && without.has('load_not_progressing'), [...without])
+// 17 Dec 2026 (weekly progression): a ramp lift no longer holds at the estimate unlogged; it climbs a step every loading
+// week like every other lift (two steps by week 3, more than the scorer's 3%), so with or without its mark neither rule
+// fires. The scorer's exemption stays for a ramp lift whose weeks cannot climb; this plan no longer holds one, and the
+// check that stood here (that taking the marks off trips both) is replaced by the property that replaced its cause.
+check('...and a ramp lift climbs on its own now: with the marks taken off, still neither rule', !without.has('load_not_progressing') && !without.has('calibration_not_conservative'), [...without])
 
 // ---------------------------------------------------------------------------
 console.log('\n4. The card: the ramp\'s words on its main lift, and the stand-down when an exclusion holds today')

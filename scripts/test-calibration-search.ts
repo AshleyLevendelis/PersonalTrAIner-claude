@@ -485,7 +485,9 @@ console.log('\n6. The sentence and the plan agree, when the person has said what
   let lDay = 'none', lIndex = -1, lName = 'none'
   for (const d of limitPlan[0].days) d.exercises.forEach((e, i) => {
     if (lIndex >= 0 || block.length < 2) return
-    if (block.every(w => { const x = w.days.find(dd => dd.day === d.day)?.exercises[i]; return x?.name === e.name && x.suggested_load_kg === limit })) { lDay = d.day; lIndex = i; lName = e.name }
+    // HELD THERE BY HIS LIMIT (17 Dec 2026): since the printed weeks climb past the estimate, a kettlebell lift can land on
+    // the same figure by arithmetic alone, and lifting more DOES move it. The case is a lift his own limit holds.
+    if (block.every(w => { const x = w.days.find(dd => dd.day === d.day)?.exercises[i]; return x?.name === e.name && x.suggested_load_kg === limit && x.load_hold === 'stated_limit' })) { lDay = d.day; lIndex = i; lName = e.name }
   })
   const lKg = (w: typeof week1) => w.days.find(d => d.day === lDay)?.exercises[lIndex]?.suggested_load_kg
   check(`the second fixture holds a lift whose later loading weeks already sit at his ${limit}kg limit (${lName})`, lIndex >= 0 && block.length >= 2 && block.every(w => lKg(w) === limit), block.map(w => lKg(w)))
@@ -624,7 +626,9 @@ console.log('\n9. The testing week counts however it was logged, and its evidenc
     { date: '2026-09-07', dayName: day.day, sets },
     { date: '2026-09-08', dayName: otherDay?.day ?? 'none', sets: otherSets },
   ])
-  check('a second sweep of the same days changes nothing', sweptAgain.changedWeeks.length === 0 && sweptAgain.applied.length === 0 && sweptAgain.next === swept.next)
+  // (Intermittent inside a full sweep, on 4077d0e too, never alone: the detail says what moved when it next fails.)
+  check('a second sweep of the same days changes nothing', sweptAgain.changedWeeks.length === 0 && sweptAgain.applied.length === 0 && sweptAgain.next === swept.next,
+    { changed: sweptAgain.changedWeeks.map(w => w.week_number), applied: sweptAgain.applied.map(a => `${a.exerciseName} ${a.plannedKg}->${a.liftedKg}`), sameObject: sweptAgain.next === swept.next })
 
   // WHICH DATES IT READS. A plan begun on Monday 7 Sep at 09:00; then one begun on a Thursday evening.
   const monday = '2026-09-07T09:00:00'

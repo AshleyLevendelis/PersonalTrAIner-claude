@@ -2,6 +2,7 @@ import { shortDateOf } from '@/lib/day-labels'
 import { WORKOUT_TYPE_WORDS } from '@/lib/coach-voice'
 import { LEVEL_NOT_READ } from '@/lib/training-level'
 import { INJURIES_NOT_READ } from '@/lib/injuries-known'
+import { HEALTH_NOT_READ } from '@/lib/health-conditions'
 import { REBUILD_READ_FAILED, REBUILD_SUPERSEDED, changedPlanDays, makeEaseOffReads, makeLatestWins, restoreClaimsScreen, forShownProfile, isShown } from '@/lib/rebuild-guards'
 import { startupStep } from '@/lib/startup-step'
 import { likeClash } from '@/lib/named-food-clash'
@@ -1541,6 +1542,7 @@ function App() {
     // came back without them.
     if (!profileRow.training_experience) (savedProfile as { [LEVEL_NOT_READ]?: boolean })[LEVEL_NOT_READ] = true
     if (!Array.isArray(profileRow.injuries)) (savedProfile as { [INJURIES_NOT_READ]?: boolean })[INJURIES_NOT_READ] = true
+    if (!Array.isArray(profileRow.health_conditions)) (savedProfile as { [HEALTH_NOT_READ]?: boolean })[HEALTH_NOT_READ] = true
 
     const restoredExclusions: string[] = profileRow.exercise_exclusions || []
     setExerciseExclusions(restoredExclusions)

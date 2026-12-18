@@ -14,7 +14,7 @@
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { getFlaggedJoints } from './exercise-plan'
 import { partitionInjuries } from './onboarding-slots'
-import { isPregnant, lateInPregnancy } from './health-conditions'
+import { isPregnant, lateInPregnancy, healthConditionsKnown } from './health-conditions'
 import { injuriesKnown } from './injuries-known'
 import { knownLevelOf } from './training-level'
 
@@ -26,6 +26,8 @@ export interface LifterContext {
   /** An injury in his own words the app cannot place on a joint ("Other"): no lift catches up. */
   otherInjury: boolean
   pregnant: boolean
+  /** The health-conditions list was read (healthConditionsKnown). False: not known, which holds (pregnancy lives there). */
+  healthKnown?: boolean
   /** From 28 weeks pregnant by the due date, today (lateInPregnancy): the weights hold, so "Too easy" holds too. */
   latePregnant: boolean
   /** His age, or null when not known (M3: the calibration ramp is light from 60 and when it is not known). Absent is not
@@ -48,7 +50,24 @@ export function lifterContextOf(profile: { id?: string; age?: number | null; tra
     flaggedJoints: known ? [...getFlaggedJoints(codes)] : null,
     otherInjury: unrecognised.length > 0,
     pregnant: isPregnant(profile),
+    healthKnown: healthConditionsKnown(profile),
     latePregnant: lateInPregnancy(profile, getLocalDateString(getAppNow(profile.id))),
     age: typeof profile.age === 'number' && Number.isFinite(profile.age) && profile.age > 0 ? profile.age : null,
   }
+}
+
+/**
+ * DOES THE ESTIMATE STAY A CEILING ON THE PRINTED PLAN FOR THIS LIFT? (17 Dec 2026; the lead's review, 18 Dec 2026, CSCS.)
+ * ONE predicate for generation and every edit road. True (held at the estimate) for a lifter the app may not progress
+ * freely: not known (no context, level or injuries list not read), "Other", pregnant at any stage, a health condition (its
+ * sets are capped at RPE 8; a forecast past the estimate without a logged set would ask for more), or a lift loading a
+ * flagged joint.
+ * WHY IT DIFFERS FROM catchUpBarred: that bars the CARD's fast moves (two steps, 10%) off evidence that may not be
+ * trustworthy. This decides whether a printed forecast may run linearly, one capped step a week, past the estimate. A
+ * beginner and a novice's spinal lift are barred from catch-up (they misjudge reps in reserve) but keep the linear climb:
+ * linear progression is the beginner method, and the backstop (printedBackstopShare) stops it before a set is logged.
+ */
+export function printedCeilingHolds(ctx: LifterContext | null, entry: { loads_joints?: readonly string[] }, healthCondition: boolean): boolean {
+  if (!ctx || ctx.experience == null || ctx.flaggedJoints == null || ctx.otherInjury || ctx.pregnant || healthCondition || ctx.healthKnown === false) return true
+  return (entry.loads_joints ?? []).some(j => (ctx.flaggedJoints ?? []).includes(j))
 }

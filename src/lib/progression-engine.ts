@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 import { sessionDeclaresWarmups } from './session-derive'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
 import type { BodyweightAllowance } from './bodyweight-progression'
-import { categorize, getLoadIncrementKg, isExternallyLoaded, getLoadingCeilingKg, loadingMode, roundToPlate, labelModeForEntry, formatLoad, effectiveLoadingCeilingKg, getEquipmentFloorKg, DELOAD_LOAD_FRACTION } from './load-prescription'
+import { categorize, getLoadIncrementKg, isExternallyLoaded, getLoadingCeilingKg, loadingMode, roundToPlate, labelModeForEntry, formatLoad, effectiveLoadingCeilingKg, getEquipmentFloorKg, DELOAD_LOAD_FRACTION, SMALL_LOAD_STEP_SHARE } from './load-prescription'
 import { getLastSessionSets, getSetsForDate, isMalformedZeroWeight } from './set-log-store'
 import type { ExerciseTier, ExerciseSetLog, Exercise, UserProfile } from './types'
 import { effortFromRpe, type LiftEffort } from './lift-effort'
@@ -157,6 +157,8 @@ export interface WorkingSetContext {
   flaggedJoints?: readonly string[] | null
   otherInjury?: boolean
   pregnant?: boolean
+  /** False when the health-conditions list was not read (lifter-context.ts): no catch-up, fails safe. */
+  healthKnown?: boolean
   /** From 28 weeks pregnant (lifterContextOf): the weights hold, and "Too easy" holds with them ('hold'). */
   latePregnant?: boolean
 }
@@ -441,7 +443,6 @@ export function findWeightStartKg(lastWeightKg: number, exerciseName: string): n
 //     injuries list: one step at a time. (A first session back after a break never reaches here: the layoff rule holds.)
 // Pure, so the gates ask it rather than read it.
 // ---------------------------------------------------------------------------
-const SMALL_LOAD_STEP_SHARE = 0.08
 const CATCH_UP_EXPOSURES = 3
 const UNDERLOADED_SHARE = 0.15
 /** Reps left in the tank a loading week aims at (RPE 8). */
@@ -505,12 +506,13 @@ function stepNote(a: StepAnswer, high: number, weightKg: number): string {
  * spinal lift, a joint on his injuries list, an injury he described that the app cannot place, pregnancy, and ANYTHING
  * NOT KNOWN (no level, no injuries list, no catalogue entry). One answer for the card, the swap and the summary.
  */
-export function catchUpBarred(exerciseName: string, ctx: Pick<WorkingSetContext, 'experience' | 'flaggedJoints' | 'otherInjury' | 'pregnant'>): boolean {
+export function catchUpBarred(exerciseName: string, ctx: Pick<WorkingSetContext, 'experience' | 'flaggedJoints' | 'otherInjury' | 'pregnant' | 'healthKnown'>): boolean {
   const entry = getExerciseEntry(exerciseName)
   if (!entry) return true
   const exp = ctx.experience
   if (exp == null || exp === '' || ctx.flaggedJoints == null) return true
-  if (ctx.otherInjury || ctx.pregnant) return true
+  // A health-conditions list not read is not known (pregnancy lives there): no catch-up (the lead's review, 18 Dec 2026).
+  if (ctx.otherInjury || ctx.pregnant || ctx.healthKnown === false) return true
   const spine = (entry.loads_joints ?? []).includes('lower_back_axial')
   const flagged = (entry.loads_joints ?? []).some(j => (ctx.flaggedJoints ?? []).includes(j))
   return exp === 'beginner' || (exp === 'novice' && spine) || flagged

@@ -140,11 +140,15 @@ console.log('\n3. From 28 weeks pregnant a whole-block swap holds its weight (B5
     const s3 = await quiet(() => swapExerciseInMesocycle({ mesocycle: nov, profile: p, currentWeekNumber: 1, dayName: c.day, exIndex: c.i, newExercise: c.to, scope: 'permanent', planCreatedAt: startToday() }))
     return [1, 2, 3, 4].map(n => slotOf(s3, n, c.day, c.i)?.suggested_load_kg ?? null)
   }
-  const sample = stepping.slice(0, 3)
+  // THE CASES THAT CLIMB FOR HER (17 Dec 2026): the small-load rule is one step against 8% now (SMALL_LOAD_STEP_SHARE), so
+  // a 20 kg bar lift for a pregnant novice climbs reps, not weight; the sample is the stepping swaps that climb for her
+  // in early pregnancy, found by that property, and the check that one exists is kept.
+  const earlyAll = await Promise.all(stepping.map(c => kgs(preg(24), c)))
+  const sample = stepping.filter((_, i) => earlyAll[i][2]! > earlyAll[i][0]!).slice(0, 3)
   const late = await Promise.all(sample.map(c => kgs(preg(6), c)))      // 34 weeks: every week of the block is late
   const early = await Promise.all(sample.map(c => kgs(preg(24), c)))    // 16 weeks: none is
   const crossing = await Promise.all(sample.map(c => kgs(preg(13), c))) // 27 weeks now: week 1 early, weeks 2-3 late
-  check('fixture: a swap that climbs for a pregnancy short of 28 weeks exists (the case binds)', early.some(k => k[2]! > k[0]!), early)
+  check('fixture: a swap that climbs for a pregnancy short of 28 weeks exists (the case binds)', sample.length > 0 && early.some(k => k[2]! > k[0]!), early)
   // Week 1 is this plan's testing week: its find-your-weight price is never the hold (the lead's third review, F3).
   check('from 28 weeks the loading weeks never rise: week 2 = week 3 (week 1, the testing week, is not the hold)', nov[0].isCalibrationWeek === true && late.every(k => k[1] != null && k[1] === k[2]), late)
   check('...crossing 28 weeks mid-block: week 2\'s weight holds into week 3, never a step above it', crossing.every(k => k[1] != null && k[2]! <= k[1]!), crossing)
@@ -276,7 +280,13 @@ console.log('\n4. From 28 weeks, WITH a log: every road that writes a replacemen
   // and holds there unlogged, so week 2 is not lighter and 5b2 could not bind. A novice's spinal lift never ramps (its
   // lifter is barred from catch-up), and a pregnant lifter's plan never has a ramp at all, so this is her real case.
   const rampFree = (d: { day: string }) => !nov.find(w => w.week_number === 1)!.days.find(x => x.day === d.day)?.exercises.some(e => e.calibration_ramp)
-  const rbDay = nov.find(w => w.week_number === 6)!.days.find(d => d.exercises.length > 3 && rampFree(d))!
+  // ...WHOSE MAIN LIFT CLIMBS BY WEIGHT from week 2 to week 3 (17 Dec 2026): a light stack main lift climbs reps first
+  // under the shared 8% rule, so week 2 is not lighter there either. Found by the property; 5b2 keeps its binding check.
+  const mainKg = (n: number, day: string) => { const d = nov.find(w => w.week_number === n)?.days.find(x => x.day === day); const e = d?.exercises.find(x => x.tier === 'tier_1_primary'); return e?.suggested_load_kg ?? null }
+  // A ramp lift climbs unlogged now too (it no longer holds at the estimate), so a ramp day can bind as well: ramp-free
+  // days are preferred, then any day whose main lift climbs.
+  const climbsDays = nov.find(w => w.week_number === 6)!.days.filter(d => d.exercises.length > 3 && (mainKg(2, d.day) ?? 0) < (mainKg(3, d.day) ?? 0))
+  const rbDay = climbsDays.find(rampFree) ?? climbsDays[0] ?? nov.find(w => w.week_number === 6)!.days.find(d => d.exercises.length > 3 && rampFree(d))!
   const mid30 = pregAt(10)
   const rb = await quiet(() => rebuildDayAroundMainLift({ mesocycle: nov, profile: mid30, weekNumber: 6, dayName: rbDay.day, exclusions: [], planCreatedAt: weeksAgo(5) }))
   const priced = (m: MesocycleWeek[], n: number) => J(m.find(w => w.week_number === n)?.days.map(d => [d.day, d.exercises.map(e => e.suggested_load_kg)]))
@@ -314,7 +324,9 @@ console.log('\n4. From 28 weeks, WITH a log: every road that writes a replacemen
   const calHeld = holdLatePregnancyWeeks(cal, late34, h(cal))
   check('5g. F3: week 2 is not held at the testing week\'s 20 (it stays 40), and week 3 is held at week 2\'s 40', kgAt(calHeld, 2) === 40 && kgAt(calHeld, 3) === 40, [1, 2, 3].map(n => kgAt(calHeld, n)))
   // ...and generation reads it the same way: at 34 weeks a plan with a testing week does not print week 2 at week 1's price.
-  const gen34 = build({ ...NOVICE, gender: 'female', health_conditions: ['pregnancy'], due_date: dueIn(6) } as unknown as UserProfile, 'block-swap-reach|novice')
+  // AN INTERMEDIATE (17 Dec 2026): a novice woman's lifts are all light enough that one step is over 8% of the weight
+  // (SMALL_LOAD_STEP_SHARE), so every week 2 climbs reps, not weight, and the case could not bind.
+  const gen34 = build({ ...NOVICE, training_experience: 'intermediate', gender: 'female', health_conditions: ['pregnancy'], due_date: dueIn(6) } as unknown as UserProfile, 'block-swap-reach|novice')
   const genPairs = gen34[0]?.isCalibrationWeek ? gen34[0].days.flatMap(d => d.exercises.map((e, i) => [e.suggested_load_kg, gen34[1]?.days.find(x => x.day === d.day)?.exercises[i]] as const))
     .filter(([w1, e2]) => typeof w1 === 'number' && e2?.name && typeof e2.suggested_load_kg === 'number' && getExerciseEntry(e2.name)?.mechanics_tier !== 'primer') : []
   check('5h. F3: generation at 34 weeks prices some week-2 lift above its testing-week price (never anchored on week 1)',

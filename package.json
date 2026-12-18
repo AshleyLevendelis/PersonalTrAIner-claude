@@ -974,7 +974,9 @@
     "test:hard-days": "tsx scripts/test-hard-days.ts",
     "test:workout-types": "tsx scripts/test-workout-types.ts",
     "verify:workout-types": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/workout-types.mjs",
-    "measure:ramp-carry": "tsx scripts/measure-ramp-carry.ts"
+    "measure:ramp-carry": "tsx scripts/measure-ramp-carry.ts",
+    "test:weekly-progression": "NODE_ENV=production tsx scripts/test-weekly-progression.ts",
+    "measure:printed-progression": "NODE_ENV=production tsx scripts/measure-printed-progression.ts"
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "8.3.0",

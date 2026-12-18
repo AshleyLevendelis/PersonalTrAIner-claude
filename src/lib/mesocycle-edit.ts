@@ -3,7 +3,7 @@ import type { MesocycleWeek, Exercise, UserProfile } from './types'
 import type { DayGuard } from './plan-guard'
 import { getSmartReplacements, NEAREST_PATTERN_FALLBACK, type ExerciseEntry, getExerciseEntry, dayLiftPatterns } from './exercise-db'
 import { getConstrainedPool, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS, withCompoundPlaced } from './exercise-plan'
-import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION } from './load-prescription'
+import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION, impliedMaxKg, weightForMaxKg, printedClimbCapKg } from './load-prescription'
 import { getGoalPolicy } from './goal-policies'
 import { resolveLoadFields, primerPrescription } from './warmup'
 import { PHASE_CONFIGS, getPhaseTempo, formatTempo, stepHoldSeconds } from './periodization'
@@ -367,7 +367,7 @@ export async function recomputeLoad(
    * calibration never discounted its unverified lifts, and neither does this. Ignored where a logged number exists.
    */
   planCalibrates = false,
-  /** See buildReplacementSlot's previousLoadingWeek: with no logged number, step up from it (never past the estimate) or hold it. */
+  /** See buildReplacementSlot's previousLoadingWeek: with no logged number, step up from it (past the estimate as generation does, to its backstop) or hold it. */
   previousLoadingWeek?: { kg: number; step: boolean },
   /**
    * FROM 28 WEEKS PREGNANT, NO NEW HEAVIER WEIGHT: a logged lift is priced at what she LIFTED (the card's anchor,
@@ -426,6 +426,12 @@ export async function recomputeLoad(
     // His setup lifts, as the plan itself was priced from them when he skipped the testing week (knownWorkingWeightsFor).
     knownWorkingWeights: knownWorkingWeightsFor(profile),
     unverifiedPreviousLoadingWeekKg: recommendation?.weightKg == null && !isCalibrationWeek && previousLoadingWeek?.step ? previousLoadingWeek.kg : undefined,
+    // GENERATION'S STEP AND CEILING RULE ON EVERY EDIT ROAD (the lead's review of weekly progression job 1, 18 Dec 2026):
+    // stepping from the lift's OWN last week (a swap's or a ban's earlier week), it climbs past the estimate one capped
+    // step a week up to the backstop, unless the lifter is one the app may not progress freely (printedCeilingHolds) or
+    // it is a carry (its lever is distance). A lift new to the slot (no previous week) keeps the estimate as its ceiling.
+    estimateCeiling: !(previousLoadingWeek?.step && entry.movement_pattern !== 'carry' && entry.prescription_type !== 'distance_load'
+      && !printedCeilingHolds(lifterContextOf(profile), entry, hasHealthCondition(profile))),
   })
   const priced = isMainLiftReset && recommendation?.weightKg == null
     ? { ...load, basis: `New lift — find your working weight this session, then let it ramp from here. ${load.basis}` }
@@ -790,7 +796,8 @@ export function applyReplacement(
 export { clearOrphanedSupersetLabels } from './settle-week'
 import { clearOrphanedSupersetLabels, settleWeek, settleWeekTypes } from './settle-week'
 import { equipmentTierFor } from './kit-list'
-import { lifterContextOf } from './lifter-context'
+import { lifterContextOf, printedCeilingHolds } from './lifter-context'
+import { hasHealthCondition } from './health-conditions'
 import { latePregnancyHold, weekIsLate, holdLatePregnancyWeeks, type LatePregnancyHold } from './late-pregnancy-hold'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { withWorkingLoadKg } from './progression-engine'
@@ -913,7 +920,8 @@ export function swapStepsLoad(entry: ExerciseEntry, profile: UserProfile, week: 
   if (takesMainLift && (entry.mechanics_tier === 'tier1_compound' || entry.mechanics_tier === 'tier2_compound')) return true
   const isCarry = entry.movement_pattern === 'carry'
   const policy = getGoalPolicy((profile.fitness_goal || 'hypertrophy') as Parameters<typeof getGoalPolicy>[0])
-  if (!(policy.progressionEmphasis === 'load' || isCarry || entry.mechanics_tier === 'tier1_compound')) return false
+  // A LOADED COMPOUND STEPS WHATEVER THE GOAL (17 Dec 2026), as generation's rampLoadCandidate does.
+  if (!(policy.progressionEmphasis === 'load' || isCarry || entry.mechanics_tier === 'tier1_compound' || entry.mechanics_tier === 'tier2_compound')) return false
   const at = (n: number) => repRangeForIncomingExercise(entry, profile, { phase_label: week.phase_label, week_in_block: n, is_deload: false }, intensity)
   return at(1) === at(3)
 }
@@ -950,7 +958,18 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
   const lowerBanned = bannedName.toLowerCase()
   const hold = latePregnancyHold(profile, mesocycle, planCreatedAt)
 
-  return holdLatePregnancyWeeks(await Promise.all(mesocycle.map(async week => {
+  // IN ORDER, as the swap is (the lead's review, 18 Dec 2026): each week's replacement steps from the weight it showed the
+  // loading week before, so a ban in block 4 climbs as generation's own weeks do instead of printing the estimate (or the
+  // testing week's price) flat in every week. Keyed by the replacement lift; a new block re-reads its reps through the max.
+  const previousByLift = new Map<string, { kg: number; reps: string; intensity: string; block: number; week: number }>()
+  const ordered = [...mesocycle].sort((a, b) => a.week_number - b.week_number)
+  const banned = new Map<number, MesocycleWeek>()
+  for (const week of ordered) banned.set(week.week_number, await banWeek(week))
+  return holdLatePregnancyWeeks(mesocycle.map(w => banned.get(w.week_number) ?? w), profile, hold, (weekNumber, day) => isProtected?.(weekNumber, day) ?? false)
+
+  async function banWeek(week: MesocycleWeek): Promise<MesocycleWeek> {
+    // Every day of a week steps from LAST week's figure, never from a day earlier in the same week.
+    const lastWeek = new Map(previousByLift)
     // WHICH DAYS THIS WEEK ACTUALLY CHANGED. A ban can land on several days of
     // one week, and the shared tail settles one day at a time, so the names are
     // collected rather than assumed to be a single day.
@@ -971,7 +990,26 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
       }
 
       const replacement = candidates[0].exercise
-      const replaced = await buildReplacementSlot(oldSlot, replacement, profile, week, isMainLiftSlot(oldSlot), calibrates(mesocycle), undefined, hold)
+      const was = lastWeek.get(replacement.name)
+      const sameBlock = was != null && was.block === (week.block_number ?? 1)
+      // Into a new block the weight carries through its max, under generation's own cap (printedClimbCapKg: the estimate
+      // plus the backstop, or the estimate for a lifter who may not progress freely), one function for both roads.
+      const carriedKg = was == null ? null : sameBlock ? was.kg
+        : (() => {
+            const m = impliedMaxKg(was.kg, was.reps, was.intensity)
+            const kg = m == null ? null : weightForMaxKg(m, oldSlot.reps, oldSlot.intensity)
+            const fresh = prescribeLoad(replacement, profile, { targetRpeLabel: oldSlot.intensity ?? '', repRangeLabel: oldSlot.reps, sets: oldSlot.sets, isFirstBlock: false, knownWorkingWeights: knownWorkingWeightsFor(profile) }).starting_weight_kg
+            return kg == null || fresh == null ? kg : Math.min(kg, printedClimbCapKg(fresh, printedCeilingHolds(lifterContextOf(profile), replacement, hasHealthCondition(profile)), profile))
+          })()
+      const previous = carriedKg == null || week.isCalibrationWeek ? undefined
+        : { kg: carriedKg, step: sameBlock && swapStepsLoad(replacement, profile, week, oldSlot.intensity, isMainLiftSlot(oldSlot)) }
+      const replaced = await buildReplacementSlot(oldSlot, replacement, profile, week, isMainLiftSlot(oldSlot), calibrates(mesocycle), previous, hold)
+      if (!week.is_deload && !week.isCalibrationWeek && typeof replaced.suggested_load_kg === 'number' && replaced.suggested_load_kg > 0) {
+        const prior = previousByLift.get(replacement.name)
+        // The lowest across this week's slots, as generation's per-lift record is.
+        if (!prior || prior.block !== (week.block_number ?? 1) || prior.kg > replaced.suggested_load_kg || prior.week !== week.week_number)
+          previousByLift.set(replacement.name, { kg: replaced.suggested_load_kg, reps: replaced.reps, intensity: replaced.intensity ?? '', block: week.block_number ?? 1, week: week.week_number })
+      }
       const exercises = withCompoundPlaced(clearOrphanedSupersetLabels(
         day.exercises.map((e, i) => (i === idx ? replaced : e))
       ), idx, oldSlot.name)
@@ -987,7 +1025,7 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
     // A BANNED STATION (P3b, the lead's review item 2): a format's stations are not exercises, so the search above never
     // finds one. Every untrained day of every week has its formats and jump blocks put inside the ban.
     return settleWeekTypes(settled, profile, exclusions, d => !isProtected?.(week.week_number, d))
-  })), profile, hold, (weekNumber, day) => isProtected?.(weekNumber, day) ?? false)
+  }
 }
 
 /** True if the banned name is truly gone from every week — used by the audit and as a sanity check after a ban completes. */

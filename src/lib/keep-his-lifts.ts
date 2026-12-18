@@ -29,7 +29,7 @@ import { lifterContextOf } from './lifter-context'
 import { constraintProfile } from './effective-constraints'
 import { planDayDate } from './plan-guard'
 import { PREGNANCY_LATE_EXCLUDED, pregnancyExclusion } from './pregnancy-rules'
-import { hasHealthCondition, isPregnant, lateExerciseSwapsApply } from './health-conditions'
+import { hasHealthCondition, isPregnant, lateExerciseSwapsApply, healthConditionsKnown } from './health-conditions'
 import { prescribeLoad, roundToPlate, loadingMode, plateStepKg } from './load-prescription'
 import type { PlanEditContext } from './plan-adaptations'
 
@@ -105,7 +105,8 @@ function sameSession(a: WorkoutDay, b: WorkoutDay): boolean {
  */
 export function loadRuleApplies(w: MesocycleWeek, profile: UserProfile, name: string, kg: number | null | undefined): boolean {
   if (w.is_deload || w.isCalibrationWeek) return true
-  if (hasHealthCondition(profile) || isPregnant(profile)) return true
+  // A list not read is not known: no earned weight is carried (fails safe; the lead's review, 18 Dec 2026).
+  if (hasHealthCondition(profile) || isPregnant(profile) || !healthConditionsKnown(profile)) return true
   const entry = getExerciseEntry(name)
   if (!entry) return true
   const flagged = getFlaggedJoints(profile.injuries ?? [])

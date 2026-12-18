@@ -36,7 +36,10 @@ for (const c of generateAllCombinations().filter((_, i) => i % 47 === 0)) {
   }
 }
 console.log(`  ${plans} plans, ${held} held week-pairs at the estimate, ${capped} at the rep cap`)
-check('the sample holds lifts at their estimate and at the rep cap (the case binds)', held >= 50 && capped >= 20, { held, capped })
+// 17 Dec 2026 (weekly progression): a new block now starts from the last block's lifting (blockCarryKg), which resets a
+// held lift's rep streak, so the rep cap is no longer reached in a printed plan (0 in this sample; it was 20 or more).
+// The held case still binds; the capped wording below is still held wherever the cap is reached.
+check('the sample holds lifts at their estimate (the case binds)', held >= 50, { held, capped })
 check('a held lift at the rep cap never steps its weight past the estimate', rose.length === 0, rose.slice(0, 4))
 check('a lift held at the cap says "Log a set and the number can start moving again"', silent.length === 0, silent.slice(0, 4))
 
