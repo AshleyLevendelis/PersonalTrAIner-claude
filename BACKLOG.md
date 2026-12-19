@@ -56,6 +56,11 @@ Newest first. One line each.
   which tool the real model calls is the exam's (needs the deploy and a run on his machine; `test:coach-exam-fresh` is red
   for that reason at 7c1ecca too); an exercise name in his words still reads as kit ("barbell rows" names a barbell);
   the swap marks live on the phone that applied them (another phone does not recheck them); H3's open items stand.
+  **FULL SWEEP at 26d21c1** (in worktrees, the tree untouched while it ran): 586 of 587 `test:` gates pass; the one red
+  is `test:coach-exam-fresh`, red at 7c1ecca too (the exam needs a run on his machine after the deploy); `test:quality`
+  passes, 11.71 / 12, 0 of 9,216 below the floor (its "rules moved" list is the earlier engine work against a stale
+  committed report: this change touches no plan generation); 306 of 306 `verify:` drivers pass in three chunks
+  (`verify:rls` left out, environmental). `test:meal-quality` and `test:schema-parity` not run (environmental).
 - [ ] **STANDARDS PANEL, 18 DEC 2026, builder P1, branch `claude/standards-panel` (measures only: no edit under `src/`; no deploy, migration, model call).**
   WHY: his "no paid expert" word of 18 Dec: the answer key is published standards, cited per check, run on every change. BUILT:
   (1) `scripts/standards-panel/personas.ts`: 31 fixed people (ages 17-72, both sexes, full gym / home dumbbells / minimal kit /
