@@ -56,6 +56,8 @@ export interface WatchRow {
   perSide?: boolean
   /** The answer the phone HOLDS for it (the last working set's effort), so the watch can say when its own has not landed. */
   felt?: 'easy' | 'right' | 'hard' | null
+  /** WHOSE ROW (WA1): a workout of his own beside the plan's session ("as well as"), named on the watch's lift screen. */
+  part?: string
 }
 
 /** The planned weight as a number for the watch's − / + ("~100kg" is 100), or null when there is none to change (BW). */
@@ -75,7 +77,7 @@ export function watchLoadText(row: Pick<WatchRow, 'suggestedLoad' | 'addedLoadKg
 }
 
 /** A day ahead, as the strip holds it: its date, its session's name and its rows at the plan's own weights. */
-export interface WatchDay { date: string; title: string; rows: WatchRow[]; cardio?: WatchCardio | null }
+export interface WatchDay { date: string; title: string; rows: WatchRow[]; cardio?: WatchCardio | null; circuit?: import('./watch-own').WatchCircuit | null }
 
 /** The cardio as the watch reads it, with whether it is on foot (steps and distance, the phone's own rule). */
 const watchCardio = (c: WatchCardio | null | undefined) => (c ? { ...c, onFoot: tracksSteps(c.activity) } : undefined)
@@ -101,6 +103,7 @@ const watchExercise = (r: WatchRow, done: number, warmDone: number) => ({
   step: r.stepKg ?? 2.5,
   ...(r.askEffort ? { askEffort: true } : {}),
   ...(r.felt ? { felt: r.felt } : {}),
+  ...(r.part ? { part: r.part } : {}),
   // No number in the plan ("Choose by feel") on kit that takes one: the watch still lets him set the weight.
   ...(watchKg(r) == null && takesAWeight(r) ? { weighable: true } : {}),
   // THE BUILD-UP, before Set 1 (his gym report 1 Dec 2026: "deadlifts went straight to my working sets on the watch").
@@ -153,9 +156,11 @@ export function watchTodayPayload(p: { date: string; title: string
   rest?: { endsAt: number; totalMs: number; name: string } | null
   /** TODAY'S SESSION RUNNING ON THE PHONE, its start on this phone's clock (his report 13 Dec 2026): the watch starts its
    *  weights workout as of that moment. Null or absent when not running. */
-  started?: number | null }): string | null {
-  const ahead = (p.days ?? []).filter(d => d.date > p.date && (d.rows.length > 0 || !!d.cardio))
-  if (p.rows.length === 0 && !p.cardio && ahead.length === 0) return null
+  started?: number | null
+  /** A DESIGNED CIRCUIT OF HIS TODAY (WA1, watch-own.ts): the watch's Start starts the phone's round timer by `key`. */
+  circuit?: import('./watch-own').WatchCircuit | null }): string | null {
+  const ahead = (p.days ?? []).filter(d => d.date > p.date && (d.rows.length > 0 || !!d.cardio || !!d.circuit))
+  if (p.rows.length === 0 && !p.cardio && !p.circuit && ahead.length === 0) return null
   return JSON.stringify({
     v: 1,
     date: p.date,
@@ -172,7 +177,8 @@ export function watchTodayPayload(p: { date: string; title: string
     ...(p.started != null && Number.isFinite(p.started) && p.started > 0 && !p.finished ? { started: p.started } : {}),
     // A PLANNED CARDIO SESSION (27 Nov 2026): the watch runs its rounds or minutes and logs it under this exact name.
     ...(p.cardio ? { cardio: watchCardio(p.cardio) } : {}),
-    ...(ahead.length ? { days: ahead.map(d => ({ date: d.date, title: d.title, exercises: d.rows.map(r => watchExercise(r, 0, 0)), ...(d.cardio ? { cardio: watchCardio(d.cardio) } : {}) })) } : {}),
+    ...(p.circuit ? { circuit: p.circuit } : {}),
+    ...(ahead.length ? { days: ahead.map(d => ({ date: d.date, title: d.title, exercises: d.rows.map(r => watchExercise(r, 0, 0)), ...(d.cardio ? { cardio: watchCardio(d.cardio) } : {}), ...(d.circuit ? { circuit: d.circuit } : {}) })) } : {}),
   })
 }
 

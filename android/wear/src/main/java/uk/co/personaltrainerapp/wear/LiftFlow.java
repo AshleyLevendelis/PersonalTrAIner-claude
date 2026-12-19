@@ -533,9 +533,19 @@ final class LiftFlow {
 
     /** "EXERCISE 1 OF 6": where this exercise sits in the plan's order. */
     static String exerciseOf(List<TodayStore.Exercise> all, TodayStore.Exercise x) {
-        int i = 0;
-        for (int k = 0; k < all.size(); k++) if (all.get(k).id.equals(x.id)) i = k;
-        return "EXERCISE " + (i + 1) + " OF " + all.size();
+        // A WORKOUT OF HIS OWN BESIDE THE PLAN'S (WA1, 19 Dec 2026): its lifts are counted among themselves, under its
+        // name ("HOTEL WORKOUT · 1 OF 4"), so he can see which workout he is in.
+        String part = x.part == null ? "" : x.part.trim();
+        int i = 0, n = 0;
+        for (TodayStore.Exercise e : all) {
+            if (!part.equals(e.part == null ? "" : e.part.trim())) continue;
+            if (e.id.equals(x.id)) i = n;
+            n++;
+        }
+        boolean mixed = false;
+        for (TodayStore.Exercise e : all) if (!part.equals(e.part == null ? "" : e.part.trim())) mixed = true;
+        if (!part.isEmpty() && mixed) return part.toUpperCase(java.util.Locale.UK) + " · " + (i + 1) + " OF " + n;
+        return "EXERCISE " + (i + 1) + " OF " + n;
     }
 
     /** "3 sets × 9 reps", "3 sets × 8-12 reps", a hold "2 sets × 40-55 s" ("each side" where the plan holds each side). */

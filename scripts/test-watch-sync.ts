@@ -286,6 +286,11 @@ public final class SyncCheck {
   check('P8. a start from the watch is as of its moment, never later than now; the Start button (an event, not a string) starts now',
     /const at = typeof atIso === 'string' \? Date\.parse\(atIso\) : NaN\s*const now = new Date\(Number\.isFinite\(at\) && at < appNow \? at : appNow\)\.toISOString\(\)/.test(sess) && /startSession: \(\) => startSession\(\),/.test(sess))
 
+  // WA1: his own workout's sets are said back to the watch the same way, and its start begins HIS workout.
+  check('P9 (WA1). a set from the watch saved into his own workout is said to the watch as saved (the same ack), and the watch\'s start begins his workout when it is today\'s, never the plan\'s session',
+    /if \(done\.length\) \{ noteWatchSaved\(today, done\); setSavedTick\(n => n \+ 1\); dropWatchSets\(done\) \}/.test(link2)
+    && /if \(instead && own\?\.ref && profileId\) \{[\s\S]{0,700}ownWorkoutStartedOnWatch\(own\.ref, s\.startedAt,[\s\S]{0,300}return\s*\}\s*const step = watchStartStep\(s, today, status, rows\.length > 0\)/.test(link2))
+
   // The gate's detector, proven: a check that reads a Java pin fails on a copy with the pin removed.
   check('the gate can fail: the id pin rejects the old fresh-id-every-send line', !/if \(!event\.has\("id"\)\) event\.put\("id", UUID\.randomUUID\(\)\.toString\(\)\);/.test('event.put("id", UUID.randomUUID().toString());'))
 

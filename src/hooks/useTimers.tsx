@@ -650,20 +650,29 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
   // Commands run in the order they came, each against the record the one before it wrote (recordRef, W3).
   const valueRef = useRef(value)
   valueRef.current = value
+  const profileRef = useRef(profileId)
+  profileRef.current = profileId
   useEffect(() => {
+    // ONE AT A TIME, IN ORDER (W3): a circuit start reads his workout first (WA1), so each command waits for the last.
+    let queue: Promise<void> = Promise.resolve()
     const on = (ev: Event) => {
       const cmd = (ev as CustomEvent).detail
-      void import('@/lib/watch-timer-control').then(m => {
+      queue = queue.then(() => Promise.all([
+        import('@/lib/watch-timer-control'),
+        // His own circuit today (WA1): read from this phone's own record of it at the moment the command lands.
+        typeof cmd?.key === 'string' && cmd.key.startsWith('circuit:') && profileRef.current
+          ? import('@/lib/watch-own-read').then(r => r.circuitRoundOnPhone(profileRef.current!, cmd.key)).catch(() => null) : Promise.resolve(null),
+      ])).then(([m, own]) => {
         const v = valueRef.current
         const openLog = () => { askWatchRoundLog(); requestOpen('tools') }
         const at = typeof cmd?.at === 'number' && Number.isFinite(cmd.at) ? Math.min(cmd.at, Date.now()) : null
         let out: { did: string; say?: string }
         commandAnchor = at
-        try { out = m.applyWatchTimerCommand(cmd, { ...v, record: recordRef.current, leadInSeconds: v.timerPrefs.countdownSeconds, openLog }) }
+        try { out = m.applyWatchTimerCommand(cmd, { ...v, record: recordRef.current, leadInSeconds: v.timerPrefs.countdownSeconds, openLog, circuitFor: () => own }) }
         finally { commandAnchor = null }
         // Anything the watch must be told (a start too late, a changed timer, one already running) goes back to it.
         if (out.say) globalThis.dispatchEvent?.(new CustomEvent(WATCH_TIMER_SAID, { detail: out.say }))
-      })
+      }).catch(() => {})
     }
     globalThis.addEventListener?.(WATCH_TIMER_COMMAND, on)
     return () => globalThis.removeEventListener?.(WATCH_TIMER_COMMAND, on)

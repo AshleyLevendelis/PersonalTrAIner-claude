@@ -281,6 +281,8 @@ function asPlan(p: OwnWorkoutPayload, nowIso: string): OwnPlan {
       : { ...newPlanLift(i.name), sets: i.sets, reps: i.reps, weight: i.weight, ...(i.rest != null ? { restSeconds: i.rest } : {}) }),
     onDates: p.mode === 'plan' && p.repeatDates && p.repeatDates.length > 0 ? [...p.repeatDates] : p.mode === 'plan' && p.date ? [p.date] : [],
     updatedAt: nowIso,
+    // THE WATCH STARTS THE PHONE'S ROUND TIMER AT THESE NUMBERS (WA1): the shape the card's Start runs.
+    ...(p.circuit ? { circuit: { ...p.circuit } } : {}),
   }
 }
 

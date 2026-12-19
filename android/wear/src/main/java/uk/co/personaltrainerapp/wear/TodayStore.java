@@ -61,6 +61,8 @@ final class TodayStore {
         int warmRest;
         /** Set 1's weight as he has said it on the phone (typed or logged), else NaN (the lead's review M1). */
         double set1Kg = Double.NaN;
+        /** WHOSE ROW (WA1, 19 Dec 2026): a workout of his own beside the plan's session, named on its lift screen; "" for the plan's. */
+        String part = "";
     }
 
     /** The day's planned cardio session, run on the wrist (IntervalFlow) and logged under `activity`, the plan's name. */
@@ -83,6 +85,14 @@ final class TodayStore {
         final List<Exercise> exercises = new ArrayList<>();
         Cardio cardio;    // null: no cardio planned
         String nowId;     // the exercise the phone is on, or null
+        /**
+         * A DESIGNED CIRCUIT OF HIS (WA1, 19 Dec 2026): Start sends `circuitKey` and the PHONE starts its round timer at
+         * the design's own numbers, named for the workout (watch-own.ts). Null key: none today.
+         */
+        String circuitKey;
+        String circuitName = "";
+        String circuitLine = "";
+        String circuitWarmUp = "";
     }
 
     static String today() { return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()); }
@@ -229,6 +239,13 @@ final class TodayStore {
                 if (!k.activity.isEmpty()) s.cardio = k;
             }
             // Only today's own entry carries it: a day out of the week ahead has no "now".
+            JSONObject cc = o.optJSONObject("circuit");
+            if (cc != null && !cc.optString("key").isEmpty()) {
+                s.circuitKey = cc.optString("key");
+                s.circuitName = cc.optString("name", "Circuit");
+                s.circuitLine = cc.optString("line", "");
+                s.circuitWarmUp = cc.optString("warmUp", "");
+            }
             JSONObject now = o == sent ? o.optJSONObject("now") : null;
             if (now != null && !now.optString("id").isEmpty()) s.nowId = now.optString("id");
             JSONArray arr = o.optJSONArray("exercises");
@@ -249,6 +266,7 @@ final class TodayStore {
                 x.felt = e.optString("felt", "");
                 if (x.kg < 0 && e.optBoolean("weighable", false)) { x.byFeel = true; x.feel = x.load; x.load = ""; x.kg = 0; }
                 x.perSide = e.optBoolean("perSide", false);
+                x.part = e.optString("part", "");
                 x.planOnly = prefs(c).getBoolean(planKey(x.id), false);
                 JSONArray wu = e.optJSONArray("warmups");
                 if (wu != null && wu.length() > 0) {
