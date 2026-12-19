@@ -135,7 +135,8 @@ export function guardReason(text: string, mustContain: string[] = [], forbid: Re
 export interface ReplyCheck {
   test: (text: string) => string | null;
   nudge: (why: string) => string;
-  floor: string;
+  /** Absent: the reply's own last resort stands (a check that adds no sentence of the app's). */
+  floor?: string;
 }
 
 function firstCheckRefusal(text: string, checks: ReplyCheck[]): { why: string; check: ReplyCheck } | null {
@@ -198,7 +199,7 @@ export async function resolveToolReply(opts: ToolReplyOptions): Promise<ToolRepl
     log("tool-reply: round trip refused by guard", { tool: outcome.name, why: why ?? checked?.why });
     // A FACT CHECK GETS ONE RETRY THAT SAYS THE FACTS; the template guards above do not (their floor is right).
     if (checked && attempt === 0) {
-      checkFloor = checked.check.floor;
+      checkFloor = checked.check.floor ?? null;
       turns.push({ role: "model", parts: [{ text }] }, { role: "user", parts: [{ text: checked.check.nudge(checked.why) }] });
       continue;
     }
