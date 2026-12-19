@@ -2,6 +2,58 @@
 
 Newest first. One line each.
 
+- [ ] **TWENTY-SIX NEW THEMES BUILT, 19 DEC 2026, builder T1, branch `claude/palette-themes` (frontend only; no deploy, no migration).**
+  WHY: his ruling 19 Dec 2026, "All 20, light and dark", then six more dark palettes (26 in all); it REVERSES his 27 Nov
+  removal of the light themes. BUILT: (1) `scripts/gen-palette-themes.ts` is the design, written down: each palette (six
+  colours, darkest to lightest) mapped onto the theme tokens. Dark: canvas = darkest, cards a step toward the third colour,
+  words = lightest, accent = the fourth (brightest mid tone). Light: canvas = lightest, cards white, words = darkest, accent =
+  the more saturated of the 2nd/3rd. Then LIGHTNESS ONLY is moved (OKLCH L, hue kept) until every floor holds on EVERY
+  panel words sit on (canvas, card, secondary, sunken well, raised tint, an accent-tinted chip, a faint wash). It writes the
+  generated block in `src/index.css` and `src/lib/palette-themes.ts`; `test:palette-themes` fails when either is stale (3/3
+  mutations caught). Every adjustment is listed in `PALETTE_ADJUSTMENTS` (lead's names Forest Sage, Mocha Rose, Merlot,
+  Midnight Slate, Dusk Violet stand; his to change). (2) Light canvases are back on ONE flag (`data-canvas="light"`, set by
+  the store for exactly the eleven light themes): the 27 Nov removal's rules restored from history and re-measured (text
+  halos off, the CTA's drop shadow, the unread pulse and ring, delete and warning words, the AI label, the ramp label),
+  glow clamped to subtle on paper, `color-scheme: light`, and "Match system" back (Nightshift on a dark phone, Teal Mint on
+  a light one). (3) Profile → Appearance groups the 31 under Dark (20) and Light (11), each card with a swatch (its card
+  and its accent). (4) The rings: calories is the accent, and Sapphire's accent WAS the water blue (0.00 apart), Glacier's
+  and Electric Cyan's nearly so, Royal Violet's the protein violet, Peach's and Desert's the carbs amber, and on paper the
+  fat ring (the dark tertiary words) sat on every dark accent. Each theme now takes the first same-family alternate clear
+  of the others by 0.12 in OKLab at 3:1 on canvas and card (`RINGS`; Nightshift's fat ring moves #C2BCE8 -> #C9C4D6,
+  Sapphire's water #6FB7FF -> #5A86FF). Fat reads its own token, `--ring-fat`.
+  DECIDED HERE (design, mine): (a) **on paper the action colour is ONE colour for fill and words**, not Daylight's split:
+  measured on the real screens, screens print words in the fill colour and put accent words on accent-tinted chips, and a
+  separate lighter fill read at 2.7:1 there. So paper accents are deeper than the posters (Gold #F4B400 -> #8E5400, Teal
+  Mint #14B8A6 -> #006D62, Emerald Green #34D399 -> #00704A); white ink on every one. The eight accent overrides take the
+  same treatment on paper (one step each, white ink). (b) **Dark canvases darken until every one of the eight overrides
+  reads on every panel** (and his accent, down to a floor of OKLab L 0.17, past which his accent lightens instead): Peach
+  Sorbet's #7A2E1E is #290000, Lavender's #4B2E83 is #1E0045, Pistachio's #1B3B1A is #001E01. The cost: the posters' warmer
+  canvases read darker; the cards keep his third colour. (c) A theme's raised tint is its border colour at 28% (as
+  Nightshift's is), never the vivid third colour (Ruby Red's red at 28% painted a red panel). (d) Every border holds 1.35:1
+  off canvas and card (your chat bubble's outline fell to 1.13 on Emerald Green). (e) **The watch keeps Nightshift**: it is
+  its own app with tokens pinned to Nightshift by `test:watch-app`; following the phone would need the theme sent to the
+  watch. (f) The three September light themes open on paper again from a phone that still holds them (Daylight -> Teal
+  Mint, Linen -> Amber Sunset, Frost -> Nordic Blue).
+  CHECKS: `test:appearance` (379 checks: 31 themes, 279 theme x accent pairs, words on every surface, ink on the fill and the
+  middle of the button's gradient, paper fills found at 3:1, rings told apart, worst pair printed each run: words 4.51:1,
+  ink 5.16:1, rings 0.120 apart) 11/12 mutations caught, the 12th (a theme dropped) caught with a shorter run because the
+  per-theme checks loop over the order; NEW `verify:theme-screens` (whole app, every visible text on Home, Exercise,
+  Nutrition and the chat measured against the colour behind it; all 31 themes with THEMES=all: 186 checks, worst 4.53:1)
+  3/3 mutations caught; `verify:appearance-themes` (16 checks: 31 cards in order, Dark 20 / Light 11, swatches, paper flag
+  and glow clamp, Match system on a dark and a light phone) mutations in this entry's commit; `verify:chat-bubbles` (279
+  pairs, light themes flagged from the stylesheet's own color-scheme rule). Re-anchored on the property: `test:coach-opener`
+  (the paper pulse is back), `test:nutrition-3a` (31 themes, first block only), `test:qa-wording` (exactly the light themes
+  say light). The harness's whole-app page now wears the saved theme from the first frame, as main.tsx does.
+  Screenshots: `docs/design/themes-2026-12-19/` (Glacier Blue, Peach Sorbet, Teal Mint, Gold x Home, Exercise, Nutrition,
+  chat). NOT DONE: an accent override on a light theme can still sit near a ring colour (sky on Teal Mint beside water):
+  the override is his pick and the rings carry labels; measured per theme only.
+  FULL SWEEP, 19 Dec 2026, on the finished tree: test lanes 585 passed, 5 failed, none from this work: `test:meal-quality`
+  and `test:schema-parity` (no database here), `test:coach-exam-fresh` (the coach changed since the last exam; fails on
+  `main` too), `test:calibration-search` (FLAKY, pre-existing: one check, "a second sweep changes nothing", failed 1 run
+  in 2 on `main` and 1 in 4 here; not traced, worth its own look), `test:quality` (timed out at the sweep's 30 min; run
+  alone it PASSED in 38 min; its rule moves since the committed report, e.g. frozen_week 4568 -> 5533, come from
+  engine work already on `main`, which this branch does not touch). Browser drivers: 306 of 307 passed; `verify:rls`
+  failed (no database).
 - [ ] **STANDARDS PANEL, 18 DEC 2026, builder P1, branch `claude/standards-panel` (measures only: no edit under `src/`; no deploy, migration, model call).**
   WHY: his "no paid expert" word of 18 Dec: the answer key is published standards, cited per check, run on every change. BUILT:
   (1) `scripts/standards-panel/personas.ts`: 31 fixed people (ages 17-72, both sexes, full gym / home dumbbells / minimal kit /
@@ -27252,8 +27304,7 @@ too easy" goes into the weights fix round (W6).
 He sent 20 colour palettes (9 dark with glow, 11 light) to add as themes. Asked which, from four options (the 9 dark
 ones, recommended; all 20; replace the current 5; a shortlist), he chose all 20. It REVERSES his 27 Nov ruling that
 removed every light theme; the existing five stay. Every text and control must pass contrast in every theme, with the
-coach-bubble and "never amber" rulings kept. Queued as builder T1 (brief in the lead's notes) for when a builder slot
-frees.
+coach-bubble and "never amber" rulings kept. BUILT by builder T1 the same day: see the top of this file.
 
 ## HIS RULING ON THE WORKOUT DESIGNER'S ROUTING, 19 DEC 2026: "B", KEEP AUTOMATIC DETECTION
 

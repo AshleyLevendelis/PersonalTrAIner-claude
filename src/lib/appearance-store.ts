@@ -16,11 +16,14 @@
 // theme on every cold load. Precedent: `fitplan_dev_mode` in dev-clock.ts.
 // ---------------------------------------------------------------------------
 
+import { PALETTE_THEME_IDS, PALETTE_LIGHT_IDS, type PaletteThemeName } from './palette-theme-ids'
+
 const KEY = 'fitplan_appearance_v2'
 const LEGACY_KEY = 'fitplan_appearance_v1'
 
 export type GlowLevel = 'off' | 'subtle' | 'full'
-export type ThemeName = 'nightshift' | 'ruby' | 'amethyst' | 'sapphire' | 'emerald'
+/** The five violet themes (27 Nov 2026) and his twenty-six palettes (19 Dec 2026, generated). */
+export type ThemeName = 'nightshift' | 'ruby' | 'amethyst' | 'sapphire' | 'emerald' | PaletteThemeName
 /** 'theme' means "use the active theme's own default accent" — not an override. */
 export type AccentOverride =
   | 'theme' | 'mint' | 'coral' | 'violet' | 'sky' | 'lime' | 'amber' | 'rose' | 'gold'
@@ -35,7 +38,30 @@ export interface AppearanceRecord {
 export const DEFAULT_APPEARANCE: AppearanceRecord = { glow: 'full', theme: 'nightshift', accent: 'theme' }
 
 const GLOW_VALUES: GlowLevel[] = ['off', 'subtle', 'full']
-const THEME_VALUES: ThemeName[] = ['nightshift', 'ruby', 'amethyst', 'sapphire', 'emerald']
+const THEME_VALUES: ThemeName[] = ['nightshift', 'ruby', 'amethyst', 'sapphire', 'emerald', ...PALETTE_THEME_IDS]
+
+/**
+ * Themes that paint on paper. A SET, not a name check, because four rules key off it: the accent's fill step, its
+ * words step, its ink, and the glow clamp. Light themes came back 19 Dec 2026 (his "All 20, light and dark").
+ */
+const LIGHT_THEMES: ReadonlySet<ThemeName> = new Set<ThemeName>(PALETTE_LIGHT_IDS)
+
+export function isLightTheme(theme: ThemeName): boolean {
+  return LIGHT_THEMES.has(theme)
+}
+
+/**
+ * The glow actually applied, which is not always the glow stored. A halo on paper is a grey smudge, so a light theme
+ * caps glow at 'subtle'. Resolved here, never written back: Full comes back the moment a dark theme is picked.
+ */
+export function resolveGlow(record: AppearanceRecord): GlowLevel {
+  if (isLightTheme(record.theme) && record.glow === 'full') return 'subtle'
+  return record.glow
+}
+
+/** What "Match system" picks: the default of each kind. Teal Mint keeps the app's mint on paper. */
+export const SYSTEM_DARK_THEME: ThemeName = 'nightshift'
+export const SYSTEM_LIGHT_THEME: ThemeName = 'teal'
 
 /**
  * THE EIGHT THEMES THAT WENT, and where each lands. Ashley, 27 Nov 2026: keep Nightshift, replace the rest with
@@ -44,11 +70,14 @@ const THEME_VALUES: ThemeName[] = ['nightshift', 'ruby', 'amethyst', 'sapphire',
  * default, and the other two light ones go to their accent's family.
  */
 const THEME_MIGRATIONS: Record<string, ThemeName> = {
-  ember: 'ruby', rosewood: 'ruby', linen: 'ruby',
+  ember: 'ruby', rosewood: 'ruby',
   graphite: 'amethyst',
-  midnight: 'sapphire', frost: 'sapphire',
+  midnight: 'sapphire',
   field: 'emerald',
-  daylight: 'nightshift',
+  // The three light themes of September go back to paper now there is paper again (19 Dec 2026): Daylight (mint) to
+  // Teal Mint, Linen (warm) to Amber Sunset, Frost (cobalt) to Nordic Blue. A phone that never re-saved still holds
+  // the old name, so it opens light again.
+  daylight: 'teal', linen: 'sunset', frost: 'nordic',
 }
 
 function readTheme(raw: unknown): ThemeName {
@@ -154,7 +183,14 @@ export function saveAppearance(record: AppearanceRecord): void {
 export function applyAppearance(record: AppearanceRecord): void {
   if (typeof document === 'undefined') return
   const el = document.documentElement
-  el.setAttribute('data-glow', record.glow)
+  el.setAttribute('data-glow', resolveGlow(record))
   el.setAttribute('data-theme', record.theme)
   el.setAttribute('data-accent', record.accent)
+  // One flag, not a theme name, so index.css resolves every accent to its paper step with one rule pair.
+  if (isLightTheme(record.theme)) el.setAttribute('data-canvas', 'light')
+  else el.removeAttribute('data-canvas')
+  // The phone's own bar and the installed app's frame follow the canvas, so a light theme is not framed in violet.
+  const canvas = typeof getComputedStyle === 'function' ? getComputedStyle(el).getPropertyValue('--background').trim() : ''
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (meta && canvas) meta.setAttribute('content', canvas)
 }

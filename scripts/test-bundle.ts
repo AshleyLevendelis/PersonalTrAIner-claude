@@ -294,8 +294,9 @@ console.log('\n1. The libraries are cached separately from the app')
   // MEASURED 596, so 597. RAISED 18 Dec 2026 (the lead's review of weekly progression: backstop, capped step, edit
   // roads' shared rule): MEASURED 597, so 598. AGAIN the same day (the lead's second review: stated lifts, health not
   // read): MEASURED 598, so 599.
-  headroom('a deploy re-downloads', appGzip, 599, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 599`, appGzip < 599, appGzip)
+  // RAISED 19 Dec 2026 by the lead's light-theme fixes (the bar colour follows the canvas): MEASURED 599, so 600.
+  headroom('a deploy re-downloads', appGzip, 600, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 600`, appGzip < 600, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -683,7 +684,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 18 Dec 2026 by weekly progression merged on main: MEASURED 1992, so 1993.
   // RAISED 18 Dec 2026 (the lead's review of weekly progression): MEASURED 1994, so 1995. AGAIN (its second review):
   // MEASURED 1997, so 1998.
-  const APP_CHUNK_BUDGET_KB = 1998
+  // RAISED 19 Dec 2026 (the lead's light-theme fixes): MEASURED 1998, so 1999.
+  const APP_CHUNK_BUDGET_KB = 1999
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1172,7 +1174,10 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 18 Dec 2026 by the home-workout fix (the no-gym route, the minutes ceiling, the card-reason rule): MEASURED
   // 4332 (over by under 1), so 4333.
   // RAISED 18 Dec 2026 by the lead's merge of both (weights follow-ups and the home fix together): MEASURED 4334, so 4335.
-  const TOTAL_BUDGET_KB = 4335
+  // RAISED 19 Dec 2026 by his 26 palette themes (builder T1): MEASURED 4346 (main 4334 the same day, so +12 kB, the 26
+  // themes' CSS and their colour data in Profile's chunk; the main download is unchanged at 598), so 4347.
+  // RAISED 19 Dec 2026 (the lead's light-theme fixes): MEASURED 4347, so 4348.
+  const TOTAL_BUDGET_KB = 4348
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

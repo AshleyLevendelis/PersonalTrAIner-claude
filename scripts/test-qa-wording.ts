@@ -11,6 +11,7 @@ import { readFileSync } from 'fs'
 import { kitchenLine } from '../src/lib/portion-scaler'
 import { resolveGroceryTarget } from '../src/lib/grocery-store'
 import { THEME_ORDER } from '../src/lib/appearance-palette'
+import { isLightTheme } from '../src/lib/appearance-store'
 
 let ran = 0, failures = 0
 function check(label: string, ok: boolean, extra?: unknown) {
@@ -52,8 +53,12 @@ check('...while plantain chips, cereal, rice and pasta stay dry goods', dry.ever
 console.log('\n5. The browser\'s own controls (the date picker) follow the theme')
 const css = readFileSync('src/index.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 check('the page is a dark scheme by default', /:root\s*\{\s*color-scheme:\s*dark;?\s*\}/.test(css))
-// Every theme is dark since 27 Nov 2026 (the three light themes went), so no theme may switch the scheme to light.
-check('...and no theme switches it to light', THEME_ORDER.length > 0 && !/color-scheme:\s*light/.test(css))
+// Light themes are back since 19 Dec 2026 (his "All 20, light and dark"): exactly they switch the scheme to light, so
+// the date picker on paper is a light one, and no dark theme does.
+{
+  const said = [...css.matchAll(/((?:\[data-theme="[a-z]+"\],?\s*)+)\{\s*color-scheme:\s*light/g)].flatMap(m => [...m[1].matchAll(/"([a-z]+)"/g)].map(x => x[1]))
+  check('...and exactly the light themes switch it to light', said.length === 11 && THEME_ORDER.every(t => said.includes(t) === isLightTheme(t)), said)
+}
 
 console.log('\n6. Profile\'s small controls have a 44 px tap area (the reply-speed and Appearance chips were 38 px)')
 const small: string[] = []
