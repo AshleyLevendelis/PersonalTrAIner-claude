@@ -43,7 +43,10 @@ Newest first. One line each.
   Exercise notice, screenshot read; D, E, I now a coach that chose the designer; 3 driver mutations caught). **NEW
   WORDING FOR HIS SIGN-OFF**: the Exercise line above. NOT PROVEN: what the real model chooses (the exam after the
   deploy); swap marks still live on the phone that applied them; recall 0.75 means a quarter of plain away-today messages
-  rely on the coach.
+  rely on the coach. FULL SWEEP at 732a8ff: 587 of 588 test gates (`test:coach-exam-fresh` red as expected until the exam
+  runs after the deploy), `test:quality` pass, every `verify:` driver pass in three chunks (306 of 306; `verify:rls`,
+  `test:meal-quality`, `test:schema-parity` environmental, not run). Two more driver mutations caught after the notice
+  went lazy (never mounted; event ignored).
 - [ ] **WORKOUT DESIGNER ROUTING, THE LEAD'S SECOND REVIEW FIXED, 19 DEC 2026, builder H4, branch `claude/workout-designer`
   (needs the `chat-gemini` deploy; no migration; new wording for his sign-off below).** The review: `main` reroutes only the
   session-kind tool and only on no-gym words; this branch rerouted shorten, rebuild and train-today through readers that
