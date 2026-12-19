@@ -2,6 +2,34 @@
 
 Newest first. One line each.
 
+- [ ] **WORKOUT DESIGNER ROUTING H7: THE APP NEVER OVERRIDES THE COACH ON SHORTEN, REBUILD OR TRAIN TODAY, 19 DEC 2026,
+  branch `claude/workout-designer`. Needs the `chat-gemini` deploy and an exam run; no migration.** WHY: the lead's
+  fourth review hand-traced 55 fresh gym-day messages and H6's `awayFromGymToday` overrode about 25 ("Can't make it to
+  the gym this morning, I'll go tonight", "I'm home right now, session's at half seven", "Main gym's closed, I'm at
+  PureGym instead", "Gym closed? No it's open", "Forgot my kit so I'm home now", "I'm home tonight, can you shorten
+  Thursday's session"). **THE LEAD'S DECISION, after four review rounds**: an app-side reader of his words cannot be made
+  precise, so detection is the COACH's (his ruling "B", automatic, kept) and the app never overrides its choice of
+  shorten, rebuild or train today. BUILT: (1) `awayFromGymToday` deleted; `GYM_SESSION_TOOLS` is the kind card only; the
+  three tools carry the today rule only, as on main; the kind card moves on `noGymForKindCard`, main's reader word for
+  word (main's `saysNoGym` since H1; the designer's own `saysNoGym` still shapes a workout the coach chose). Its
+  destination is the designer (`designOf`), which with no kit named is main's 'no_kit'. (2) `WHERE_TODAY` says the app
+  never changes the tool, "at home when they train at a gym" is away, someone whose kit is at home training at home is a
+  normal plan day, a gym they thought was shut is a gym day; the kind tool's `kind` wording sends a HIIT, circuit or
+  no-weights workout asked for AS ITS OWN to `propose_own_workout`; the own-workout description no longer quotes four
+  designer exam cases (described generally). (3) Minutes: a bare number after "to", "cut" or "shorten" is minutes
+  ("cut it to 30"), never one with its own unit, a clock time, or outside 5-240; the designer reads his minutes with a
+  unit, then the coach's number, then his bare number, then his usual length. (4) A home-gym, minimalist or bodyweight
+  trainee "at home" designs from his Profile kit (`homeKitHolds`), never bodyweight only; a hotel still is; kit he did
+  not name is never said as unused. (5) Swaps by id: Apply's free-day test reads this phone's marks (a same-named design
+  of another workout is kept, never written over); `clearSwapIfNamed` takes the workout id and leaves a day marked for
+  another workout; the notice names every workout cleared; the recheck runs only once both weeks' moves are read. (6)
+  Seven new exam cases (`where-gym-*`): a home-gym trainee at home, and six of the review's messages, each made a clear
+  ask that keeps the gym tool; 12 earlier `where-*` cases kept. VERIFIED: `test:designer-routing` 122 checks (every
+  corpus message, 558 with their no-punctuation twins, never moves the three tools on the app route, the server route or
+  the checkpoint; the kind card agrees with main's frozen reader on all 558); 23 mutations, 23 caught;
+  `verify:workout-designer` 89 checks (M: "I'm at home today, 30 mins" on the shorten stays a shorten, screenshot read).
+  The full sweep is in the line below once run. NOT KNOWN: what the deployed coach does (the exam, his machine); the
+  held-out recall of H6 no longer applies (nothing is overridden). Swap marks still live on the phone that applied them.
 - [ ] **WORKOUT DESIGNER ROUTING H6: THE COACH DECIDES, THE APP OVERRIDES ONLY A PLAIN "AWAY FROM A GYM TODAY", 19 DEC
   2026, branch `claude/workout-designer`; H5's three commits after 688c735 reverted on the lead's word ("ignore and
   replace it"). Needs the `chat-gemini` deploy and an exam run; no migration.** WHY: the lead's third review hand-traced 41

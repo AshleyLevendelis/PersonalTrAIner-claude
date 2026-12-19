@@ -432,11 +432,28 @@ export async function setSwappedForActivity(
  * deleting it, puts that day's plan session back. A swap made some other way names something else and is left alone.
  * 'cleared', 'not-ours' (nothing of this workout's there) or 'failed' (the read or the write did not go through).
  */
-export async function clearSwapIfNamed(profileId: string, date: string, activity: string): Promise<'cleared' | 'not-ours' | 'failed'> {
+export async function clearSwapIfNamed(profileId: string, date: string, activity: string, workoutId?: string): Promise<'cleared' | 'not-ours' | 'failed'> {
+  // BY ITS ID (H7, 19 Dec 2026): with a workout id, a day this phone marked for ANOTHER workout is not ours, whatever
+  // name it carries (two workouts of one name never clear each other's day).
+  if (workoutId != null && markedForAnother(profileId, date, workoutId)) return 'not-ours'
   const { data, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', profileId).eq('date', date).maybeSingle()
   if (error) return 'failed'
   if ((data as { swapped_for_activity?: string | null } | null)?.swapped_for_activity !== activity) return 'not-ours'
   return (await setSwappedForActivity(profileId, date, null)) ? 'cleared' : 'failed'
+}
+
+/**
+ * This phone kept a mark on the date for a DIFFERENT workout (designer-swaps.ts's store, read here directly so the day
+ * tracker, on first paint, does not pull the coach's modules in with it).
+ */
+function markedForAnother(profileId: string, date: string, workoutId: string): boolean {
+  try {
+    const marks = JSON.parse(localStorage.getItem(`fitplan_designer_swaps_v1:${profileId}`) ?? '[]') as { date?: unknown; workoutId?: unknown }[]
+    const m = Array.isArray(marks) ? marks.find(x => !!x && x.date === date) : undefined
+    return !!m && typeof m.workoutId === 'string' && m.workoutId !== workoutId
+  } catch {
+    return false
+  }
 }
 
 /**

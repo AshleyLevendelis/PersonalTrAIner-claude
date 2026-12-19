@@ -51,9 +51,9 @@ screen counterpart are in `docs/coach-screen-parity.md`.
 | `propose_session_kind_today` | yes | a card (`propose_session_kind_today`) | never when asked "from now on"; never when he says he has no gym (home, a hotel, no kit): the no-kit workout instead |
 | `propose_session_length` | yes | a card (`propose_session_length`) | never off one occasion |
 | `propose_session_move` | yes | a card (`propose_session_move`) | never when asked "from now on" |
-| `propose_session_rebuild` | yes | a card (`propose_session_rebuild`) | never when asked "from now on"; never when he says he has no gym (home, a hotel, no kit): the no-kit workout instead |
-| `propose_session_shorten` | yes | a card (`propose_session_shorten`) | never when asked "from now on"; never when he says he has no gym (home, a hotel, no kit): the no-kit workout instead |
-| `propose_train_today` | yes | a card (`propose_train_today`) | never when asked "from now on"; never when he says he has no gym (home, a hotel, no kit): the no-kit workout instead |
+| `propose_session_rebuild` | yes | a card (`propose_session_rebuild`) | never when asked "from now on" |
+| `propose_session_shorten` | yes | a card (`propose_session_shorten`) | never when asked "from now on" |
+| `propose_train_today` | yes | a card (`propose_train_today`) | never when asked "from now on" |
 
 ## The whole plan (18)
 

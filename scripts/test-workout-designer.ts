@@ -114,12 +114,16 @@ function main() {
   check("the model's own list for his circuit is not his", !itemsNamedByHim([{ exercise: 'Burpees' }, { exercise: 'Goblet Squat' }], 'give me a 30 minute circuit with 5 stations'))
 
   console.log('\n2. The route, every gym-session tool')
-  check('the gym-session tools are the four the review named', ['propose_session_kind_today', 'propose_session_shorten', 'propose_session_rebuild', 'propose_train_today'].every(t => GYM_SESSION_TOOLS.includes(t)) && GYM_SESSION_TOOLS.length === 4)
+  // H7 (19 Dec 2026, the lead's decision): the app moves only the kind card, as on main; shorten, rebuild and train today
+  // follow the coach's choice for every message (test:designer-routing holds the corpus).
+  check('the gym-session tool the app moves is the kind card only (H7)', JSON.stringify(GYM_SESSION_TOOLS) === '["propose_session_kind_today"]', GYM_SESSION_TOOLS)
   const shortenAtHome = routeNoGym([{ functionCall: { name: 'propose_session_shorten', args: { minutes: 30 } } }], "I'm at home today, only got 30 mins", TODAY)
   const call = shortenAtHome.parts[0]?.functionCall
-  check('"I\'m at home today, only got 30 mins" on the shorten becomes the designed workout, 30 minutes', call?.name === 'propose_own_workout' && call.args?.minutes === 30 && call.args?.design === 'no_kit', shortenAtHome)
-  for (const tool of ['propose_session_rebuild', 'propose_train_today', 'propose_session_kind_today']) {
-    check(`${tool} on "no gym today, 10kg dumbbells and bands at home" becomes a 'designed' workout`, noGymWorkout(tool, 'no gym today, 10kg dumbbells and bands at home', TODAY)?.args.design === 'designed')
+  check('"I\'m at home today, only got 30 mins" on the shorten stays a shorten (H7: the coach decides)', call?.name === 'propose_session_shorten' && shortenAtHome.rerouted === null, shortenAtHome)
+  check('...the same words on the kind card become the designed workout, 30 minutes', routeNoGym([{ functionCall: { name: 'propose_session_kind_today', args: {} } }], "I'm at home today, only got 30 mins", TODAY).parts[0]?.functionCall?.args?.minutes === 30)
+  check(`propose_session_kind_today on "no gym today, 10kg dumbbells and bands at home" becomes a 'designed' workout`, noGymWorkout('propose_session_kind_today', 'no gym today, 10kg dumbbells and bands at home', TODAY)?.args.design === 'designed')
+  for (const tool of ['propose_session_rebuild', 'propose_train_today']) {
+    check(`${tool} on "no gym today, 10kg dumbbells and bands at home" stays where the coach put it (H7)`, noGymWorkout(tool, 'no gym today, 10kg dumbbells and bands at home', TODAY) === null)
   }
   check('kit alone, no place: "I\'ve only got 10kg dumbbells and bands today" stays where the coach put it (H6: the coach decides)', noGymWorkout('propose_session_shorten', "I've only got 10kg dumbbells and bands today", TODAY) === null)
   check('"short on time today, give me a short session" stays on the shorten', noGymWorkout('propose_session_shorten', 'short on time today, give me a short session', TODAY) === null && !designerWanted('short on time today, give me a short session'))
@@ -268,7 +272,7 @@ function main() {
   const startBlock = chat.slice(Math.max(0, startAt - 1400), startAt + 900)
   check('the circuit\'s Start runs the round timer, every station a round, tagged with its name and day (one-tap log)', startAt > 0 && /timers\.startRound\(\{ rounds: cc\.stations \* cc\.rounds, workSeconds: cc\.workSeconds, restSeconds: cc\.restSeconds, leadInSeconds: intervalLeadIn, planned: \{ activity: cc\.name, date: cc\.date \} \}\)/.test(startBlock))
   check('...only on its own day, and never over a running timer', /result\?\.circuit\?\.date === activeSession\.date/.test(startBlock) && /if \(liveTimer\) \{ openTimers\(\); return \}/.test(startBlock))
-  check('an Undo puts back every day a repeating one stood in for that still names it, and says the ones it could not', /insteadOfAll \?\? \[\]\)\) \{\s*const r = await clearSwapIfNamed\(profile\.id, sw\.date, sw\.activityName\)\s*if \(r === 'failed'\) couldNot\.push\(sw\.dayName\)/.test(chat) && /Undone, except \$\{couldNot\.join/.test(chat))
+  check('an Undo puts back every day a repeating one stood in for that still names it, and says the ones it could not', /insteadOfAll \?\? \[\]\)\) \{\s*const r = await clearSwapIfNamed\(profile\.id, sw\.date, sw\.activityName, \(row\.payload as unknown as OwnWorkoutPayload\)\.id\)\s*if \(r === 'failed'\) couldNot\.push\(sw\.dayName\)/.test(chat) && /Undone, except \$\{couldNot\.join/.test(chat))
   const fn = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
   check('the coach\'s tool takes the design, the shape and the weekdays', /design: \{ type: "string", enum: \["no_kit", "designed"\]/.test(fn) && /weekdays: \{ type: "array"/.test(fn) && /stations: \{ type: "number"/.test(fn))
   check('...and is told never to list exercises for a design', /the APP chooses every move from the kit they named \(this workout only\)/.test(fn))
@@ -405,7 +409,7 @@ function main() {
   const back = undoOwnWorkout(PID, wk, '2026-12-18T12:00:00Z')
   check('a day taken off with the screen\'s control does not stop the Undo of the rest', back.ok && !ownPlans(PID).some(p => p.id === 'wk1'), back)
   const od = strip(readFileSync('src/components/exercise/OwnWorkoutDay.tsx', 'utf8'))
-  check('Take off and Delete put back the plan session it stood in for (a swap naming it)', /const takeOff = \(p: OwnPlan\) => \{ setPlanOnDate\(profileId!, p\.id, date, false, nowIso\(\)\); releaseSwaps\(p, \[date\]\) \}/.test(od) && /onDeleted=\{p => releaseSwaps\(p, p\.onDates\)\}/.test(od) && /swapsToRelease\(ds\.readDesignerSwaps\(profileId\), p\.id, p\.name, ahead\)/.test(od) && /m\.clearSwapIfNamed\(profileId, r\.date, r\.activity\)/.test(od))
+  check('Take off and Delete put back the plan session it stood in for (a swap naming it)', /const takeOff = \(p: OwnPlan\) => \{ setPlanOnDate\(profileId!, p\.id, date, false, nowIso\(\)\); releaseSwaps\(p, \[date\]\) \}/.test(od) && /onDeleted=\{p => releaseSwaps\(p, p\.onDates\)\}/.test(od) && /swapsToRelease\(ds\.readDesignerSwaps\(profileId\), p\.id, p\.name, ahead\)/.test(od) && /m\.clearSwapIfNamed\(profileId, r\.date, r\.activity, p\.id\)/.test(od))
   const dt = strip(readFileSync('src/lib/daily-tracking.ts', 'utf8'))
   check('...only a swap that names it', /swapped_for_activity !== activity\) return 'not-ours'/.test(dt))
   check('Apply\'s rollback is checked: "nothing was saved" only when every put-back went through', /if \(!\(await undoSwapForActivity\(profile\.id, sw\)\)\) stillSwapped\.push\(sw\.dayName\)/.test(chatSrc) && /leftOver\.length === 0 \? 'nothing was saved'/.test(chatSrc))

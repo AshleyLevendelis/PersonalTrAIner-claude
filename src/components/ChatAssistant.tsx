@@ -1,11 +1,11 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, type ReactNode } from 'react'
 import { lifterContextOf } from '@/lib/lifter-context'
 import { withoutCoachReason } from '@/lib/card-rationale'
-import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause, minutesSaid, noGymWorkout, saysNoGym, kitSaid, formatSaid, weekdaysSaid, saysRecurring, designAsked, itemsNamedByHim } from '@/lib/offer-rules'
-import { designForProfile, kitAllowance, type DesignFormat } from '@/lib/workout-designer'
+import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause, minutesSaid, minutesStated, noGymWorkout, saysNoGym, kitSaid, formatSaid, weekdaysSaid, saysRecurring, designAsked, itemsNamedByHim } from '@/lib/offer-rules'
+import { designForProfile, kitAllowance, homeKitHolds, type DesignFormat } from '@/lib/workout-designer'
 import { DESIGNER_WORDS } from '@/lib/designer-words'
 import { repeatDates, weekdayList, repeatStillAllowed } from '@/lib/own-workout-repeat'
-import { recordDesignerSwaps, forgetDesignerSwaps, recheckDesignerSwaps } from '@/lib/designer-swaps'
+import { recordDesignerSwaps, forgetDesignerSwaps, recheckDesignerSwaps, readDesignerSwaps } from '@/lib/designer-swaps'
 import { allowedEquipmentFor } from '@/lib/exercise-plan'
 import { plannedWeightCeiling } from '@/lib/weight-ceiling'
 import { SYMPTOM_WORDS } from '@/lib/symptom-words'
@@ -1501,16 +1501,19 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   // change of training days), a future day it stood in for whose session has changed or gone gets its plan day back; his
   // workout stays on it as a workout of his own (designer-swaps.ts). Nothing happens for anyone without such a day.
   const planShape = useMemo(() => JSON.stringify(mesocycle.map(w => (w.days ?? []).map(d => [d.day, d.focus]))), [mesocycle])
+  // ONLY ONCE THE MOVES ARE READ (H7, 19 Dec 2026): a day a session was moved onto reads as its plain plan day until the
+  // week's moves arrive, so a recheck run before then would clear a valid mark on a moved day.
+  const movesRead = trainingWeek.readOk === true && aheadWeek.readOk === true
   useEffect(() => {
-    if (!profile.id || mesocycle.length === 0) return
+    if (!profile.id || mesocycle.length === 0 || !movesRead) return
     const id = profile.id
     void recheckDesignerSwaps(id, activeSession.date, d => {
       const r = sessionForDate({ date: d, plan: planForDate(d), moves: movesAround })
       return dayHasSession(r.day) ? r.day!.focus : null
-    }, (d, a) => clearSwapIfNamed(id, d, a), getAppNow(id)).then(cleared => { if (cleared.length > 0) onLogsUpdated?.() })
-    // planForDate and movesAround follow the plan; the plan's shape is what decides.
+    }, (d, a, w) => clearSwapIfNamed(id, d, a, w), getAppNow(id)).then(cleared => { if (cleared.length > 0) onLogsUpdated?.() })
+    // planForDate and movesAround follow the plan; the plan's shape (and the moves being read) is what decides.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planShape, profile.id])
+  }, [planShape, profile.id, movesRead])
 
   // THE SAME READ HOME MAKES, WITH THE SAME INPUTS (1 Nov 2026). This passed no `moves`, so a moved session
   // read differently here from Home; and it re-read only when the day, the logs or a write changed, so a plan
@@ -5676,7 +5679,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const placeKitAllowance = (said?: string): ((eq: string) => boolean) | null => {
     const k = kitSaid(said)
     if (k && (k.pieces.length > 0 || k.none)) return kitAllowance(k.pieces)
-    return saysNoGym(said) ? kitAllowance([]) : null
+    return saysNoGym(said) && !homeKitHolds(poolProfile, said) ? kitAllowance([]) : null
   }
   const buildOwnWorkoutProposal = (rawArgs: Record<string, unknown>, said?: string): {
     ok: true
@@ -5720,11 +5723,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const designed = wantsDesign ? designForProfile({
       profile: poolProfile, exclusions: exerciseExclusions, date: designDate,
       planned: plannedDay && dayHasSession(plannedDay) ? { focus: plannedDay.focus, exercises: plannedDay.exercises.map(e => e.name) } : null,
-      // THE MINUTES HE SAID ARE A CEILING (his live report, 18 Dec 2026): his own words first, then the coach's number,
-      // then his usual session length (60 at most).
-      minutes: minutesSaid(said) ?? argNum('minutes') ?? Math.min(60, Math.round(getDurationBudgetSeconds(poolProfile.session_duration_preference || '45-60') / 60)),
+      // THE MINUTES HE SAID ARE A CEILING (his live report, 18 Dec 2026): his own words with a unit first, then the coach's
+      // number, then a bare number of his ("cut it to 30", H7), and only then his usual session length (60 at most).
+      minutes: minutesStated(said) ?? argNum('minutes') ?? minutesSaid(said) ?? Math.min(60, Math.round(getDurationBudgetSeconds(poolProfile.session_duration_preference || '45-60') / 60)),
       kit: kitSaid(said),
-      noGym: rawArgs.design === 'no_kit' || saysNoGym(said),
+      // HIS KIT IS AT HOME (H7): a home-gym, minimalist or bodyweight trainee "at home" designs from his Profile kit.
+      noGym: (rawArgs.design === 'no_kit' || saysNoGym(said)) && !homeKitHolds(poolProfile, said),
+      homeKit: homeKitHolds(poolProfile, said),
       profileAllows: eq => { const a = allowedEquipmentFor(poolProfile); return !a || a.has(eq) },
       // HIS words decide the shape; the coach's only fill what he left unsaid.
       format: shape.format ?? argFormat ?? 'strength',
@@ -10890,10 +10895,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // A DAY ALREADY HOLDING A SWAP OF HIS IS SKIPPED AND SAID, never written over (the lead's second review, N9). A day
       // that cannot be read is a failed swap: nothing is half written.
       const keptSwaps: string[] = []
+      // BY ITS ID, NEVER ITS NAME (H7, 19 Dec 2026): a day already swapped is free only when this phone marked it for THIS
+      // workout, so two designs of one name never write over each other's day.
+      const marksNow = readDesignerSwaps(profile.id)
       const swapFree = async (date: string, dayName: string): Promise<boolean | 'failed'> => {
         const on = await readSwappedFor(profile.id ?? '', date)
         if (on === 'failed') return 'failed'
-        if (on && on !== payload.name) { keptSwaps.push(dayName); return false }
+        if (on && marksNow.find(m => m.date === date)?.workoutId !== payload.id) { keptSwaps.push(dayName); return false }
         return true
       }
       const oneFree = ok && editedScope === 'instead' && payload.replaces ? await swapFree(payload.replaces.date, payload.replaces.dayName) : false
@@ -11695,7 +11703,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         // Its kept marks go only where the day's swap was CLEARED (H6, 3a), and only this workout's (by its id).
         const clearedDates: string[] = insteadOf ? [insteadOf.date] : []
         for (const sw of ((row.result as { insteadOfAll?: SwapForActivityPayload[] } | null)?.insteadOfAll ?? [])) {
-          const r = await clearSwapIfNamed(profile.id, sw.date, sw.activityName)
+          const r = await clearSwapIfNamed(profile.id, sw.date, sw.activityName, (row.payload as unknown as OwnWorkoutPayload).id)
           if (r === 'failed') couldNot.push(sw.dayName)
           if (r === 'cleared') clearedDates.push(sw.date)
         }

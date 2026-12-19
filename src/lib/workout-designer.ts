@@ -25,7 +25,8 @@
 import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import type { OwnWorkoutItemArg } from './own-workout-offer'
 import { designNoKitSession, type Level, type NoKitSession } from './no-kit-session'
-import type { KitPiece, KitSaid } from './offer-rules'
+import { saysAtHome, type KitPiece, type KitSaid } from './offer-rules'
+import { equipmentTierFor, kitItemsFor, type KitItem } from './kit-list'
 import { estimateSlotsSeconds } from './session-duration'
 import { healthCautionApplies } from './health-conditions'
 import { knownLevelOf } from './training-level'
@@ -83,6 +84,8 @@ export interface DesignInput {
   stop: (entry: ExerciseEntry) => string | null
   /** The most the plan allows for a lift with his kit (plannedWeightCeiling), or null when it cannot be priced. */
   ceilingKg?: (name: string) => number | null
+  /** The pieces are his Profile kit at home (H7), not words of his: one the design does not use is never said. */
+  piecesFromProfile?: boolean
 }
 
 export interface DesignedCircuit {
@@ -181,7 +184,7 @@ function withKitWords(w: DesignedWorkout, input: DesignInput, allowed: (n: strin
   const used = (p: KitPiece) => w.items.some(i => { const e = getExerciseEntry(i.exercise ?? i.cardio ?? ''); return !!e && usesPiece(e, p) })
   const notes = w.notes.filter(n => n !== W.fixedWeight)
   const unused: string[] = []
-  for (const p of input.pieces) {
+  for (const p of input.piecesFromProfile ? [] : input.pieces) {
     if (MACHINE[p] && p !== 'rope') continue // a machine he named is a station, or already said to be left out
     if (used(p)) continue
     unused.push(W.kitUnused(PIECE_WORD[p], PIECE_PLURAL.has(p), unusedWhy(p, input, allowed)))
@@ -563,6 +566,22 @@ function shortBlock(input: DesignInput, minutes: number, allowed: (n: string) =>
 }
 
 /**
+ * HIS OWN KIT IS WHERE HE IS (H7, 19 Dec 2026): a trainee whose kit is at home (Profile: home gym, minimalist or
+ * bodyweight) who says he is training at home is on a normal plan day with his own kit, so the design uses his Profile
+ * kit, never bodyweight only. A hotel, travelling or a full-gym member at home still gets the no-gym allowance.
+ */
+export function homeKitHolds(profile: Parameters<typeof equipmentTierFor>[0], said: string | null | undefined): boolean {
+  const tier = equipmentTierFor(profile)
+  return (tier === 'home_gym' || tier === 'minimalist' || tier === 'bodyweight') && saysAtHome(said)
+}
+
+/** His Profile kit as the designer's pieces (a weighted bag has no piece; an incline bench is a bench). */
+const ITEM_PIECE: Partial<Record<KitItem, KitPiece>> = { dumbbells: 'dumbbells', bench: 'bench', incline_bench: 'bench', barbell: 'barbell', squat_rack: 'rack', kettlebell: 'kettlebell', bands: 'bands', pull_up_bar: 'pullup_bar' }
+function profilePieces(profile: UserProfile): KitPiece[] {
+  return [...new Set(kitItemsFor(profile).map(i => ITEM_PIECE[i]).filter((p): p is KitPiece => !!p))]
+}
+
+/**
  * THE DESIGN FOR HIS WORDS AND PROFILE (the chat's one call): his level as the app KNOWS it (not read is the beginner
  * tier), the caution, the stop, and his kit for this workout (named, else nothing where he said there is no gym, else his
  * Profile kit).
@@ -583,11 +602,17 @@ export function designForProfile(args: {
   workSeconds?: number | null
   restSeconds?: number | null
   ceilingKg?: (name: string) => number | null
+  /** He trains at home and said so (homeKitHolds): with no kit named, his Profile kit is this workout's kit. */
+  homeKit?: boolean
 }): DesignedWorkout {
   const level: Level = knownLevelOf(args.profile) ?? 'beginner'
-  const pieces = args.kit?.pieces ?? []
-  const allows = args.kit && (pieces.length > 0 || args.kit.none) ? kitAllowance(pieces) : args.noGym ? kitAllowance([]) : args.profileAllows
+  const named = args.kit?.pieces ?? []
+  const saidKit = !!args.kit && (named.length > 0 || args.kit.none)
+  const fromProfile = !saidKit && args.homeKit === true
+  const pieces = fromProfile ? profilePieces(args.profile) : named
+  const allows = saidKit ? kitAllowance(named) : fromProfile ? args.profileAllows : args.noGym ? kitAllowance([]) : args.profileAllows
   return designWorkout({
+    piecesFromProfile: fromProfile,
     planned: args.planned, minutes: args.minutes, level, allows, pieces, kg: args.kit?.kg ?? {}, format: args.format,
     stations: args.stations, rounds: args.rounds, workSeconds: args.workSeconds, restSeconds: args.restSeconds,
     caution: healthCautionApplies(args.profile), stop: designerStop(args.profile, args.exclusions, args.date), ceilingKg: args.ceilingKg,

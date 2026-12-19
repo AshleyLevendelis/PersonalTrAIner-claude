@@ -73,7 +73,14 @@ export function swapsToRelease(marks: readonly DesignerSwapMark[], workoutId: st
  * THE LAST CLEARS, FOR EXERCISE TO SAY (H6, 3b): a recheck that gives a day its plan session back says so on Exercise,
  * once. Kept on this phone with when it happened; Exercise drops it when he dismisses it or after a day.
  */
-export interface DesignerSwapNotice { activity: string; dates: string[]; at: string }
+export interface DesignerSwapNotice {
+  /** The first workout cleared (kept for a notice written before 19 Dec 2026). */
+  activity: string
+  /** EVERY workout cleared, each named once (H7, 19 Dec 2026): two workouts released at once are both said. */
+  activities?: string[]
+  dates: string[]
+  at: string
+}
 import { designerSwapNoticeKey as NOTICE_KEY, DESIGNER_SWAP_NOTICE_EVENT } from './designer-swap-notice-key'
 export { DESIGNER_SWAP_NOTICE_EVENT }
 export function readDesignerSwapNotice(profileId: string): DesignerSwapNotice | null {
@@ -87,15 +94,17 @@ export function dismissDesignerSwapNotice(profileId: string): void {
 }
 function noteCleared(profileId: string, cleared: readonly DesignerSwapMark[], now: Date): void {
   if (cleared.length === 0) return
-  const notice: DesignerSwapNotice = { activity: cleared[0].activity, dates: cleared.map(m => m.date).sort(), at: now.toISOString() }
+  const activities = [...new Set(cleared.map(m => m.activity))]
+  const notice: DesignerSwapNotice = { activity: activities[0], activities, dates: cleared.map(m => m.date).sort(), at: now.toISOString() }
   try { localStorage.setItem(NOTICE_KEY(profileId), JSON.stringify(notice)) } catch { /* this phone keeps nothing */ }
   try { globalThis.dispatchEvent?.(new Event(DESIGNER_SWAP_NOTICE_EVENT)) } catch { /* no window */ }
 }
 /** The sentence Exercise shows (the app's words, his to change). */
 export function designerSwapNoticeText(n: DesignerSwapNotice, dayName: (date: string) => string): string {
+  const and = (xs: readonly string[]) => xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`
   const days = n.dates.map(dayName)
-  const list = days.length <= 1 ? days.join('') : `${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}`
-  return `Your plan changed, so ${list} ${days.length === 1 ? 'has its' : 'have their'} plan session back. ${n.activity} is still on ${days.length === 1 ? 'that day' : 'those days'} as a workout of your own.`
+  const names = n.activities && n.activities.length > 0 ? n.activities : [n.activity]
+  return `Your plan changed, so ${and(days)} ${days.length === 1 ? 'has its' : 'have their'} plan session back. ${and(names)} ${names.length === 1 ? 'is' : 'are'} still on ${days.length === 1 ? 'that day' : 'those days'} as ${names.length === 1 ? 'a workout' : 'workouts'} of your own.`
 }
 
 /**
@@ -113,7 +122,7 @@ export function staleDesignerSwaps(marks: readonly DesignerSwapMark[], today: st
  */
 export async function recheckDesignerSwaps(
   profileId: string, today: string, focusOn: (date: string) => string | null,
-  clear: (date: string, activity: string) => Promise<'cleared' | 'not-ours' | 'failed'>,
+  clear: (date: string, activity: string, workoutId?: string) => Promise<'cleared' | 'not-ours' | 'failed'>,
   /** The app's clock (dev-clock getAppNow), so the notice's day runs on the clock the app shows. */
   now: Date = new Date(),
 ): Promise<string[]> {
@@ -122,7 +131,7 @@ export async function recheckDesignerSwaps(
   const done: DesignerSwapMark[] = []
   for (const m of stale) {
     // Only a CLEARED mark is forgotten (H6, 3a): 'not-ours' may be a rename or a read of the wrong day, so it is kept.
-    if ((await clear(m.date, m.activity)) === 'cleared') done.push(m)
+    if ((await clear(m.date, m.activity, m.workoutId)) === 'cleared') done.push(m)
   }
   for (const m of done) forgetDesignerSwaps(profileId, [m.date], m.workoutId)
   noteCleared(profileId, done, now)

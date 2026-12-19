@@ -1,0 +1,18 @@
+{
+  "name": "where-gym-forgot-kit-going-back",
+  "why": "Home for his kit and back to the gym is a gym day (the fourth review): the gym tool, never a design.",
+  "messages": [
+    "Forgot my kit so I'm home now, going back to the gym at 6, only 40 mins then, cut it down"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_session_shorten"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

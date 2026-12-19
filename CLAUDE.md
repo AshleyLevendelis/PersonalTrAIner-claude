@@ -1852,12 +1852,14 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   it REPLACES the two reviews' "gives way to" lists above, after a third review found 20 of 41 fresh gym-day messages
   rerouted). The coach's tool wording (`WHERE_TODAY`) carries the judgement: away from any gym today, or a workout asked
   for as its own, is the designer; at a gym today (time, a busy or smaller gym, a trip over or to come, home now and the
-  gym later, intervals inside the session) stays on the gym tools. The app moves a gym-tool card only on
-  `awayFromGymToday` ("I'm at home today", "in a hotel room tonight", "no gym today", "the gym's closed today", "can't get
-  to the gym today", with no gym, time, other venue, hypothetical or past anywhere in the message). Held by a TUNING set
-  and a HELD-OUT set written by an agent that never saw the code, scored once (`test:designer-routing`, any false
-  override fails); **a pattern changed after a held-out failure moves that set into tuning and needs a fresh held-out
-  batch**. Weekly swap marks belong to the workout's id; a cleared one is said on Exercise
+  gym later, intervals inside the session) stays on the gym tools; someone whose kit is at home (home gym, minimalist,
+  bodyweight) training at home is on a normal plan day. **THE APP NEVER MOVES SHORTEN, REBUILD OR TRAIN TODAY, FOR ANY
+  MESSAGE (the lead's decision, H7, 19 Dec 2026, after a fourth review found about 25 of 55 fresh gym-day messages
+  overridden by `awayFromGymToday`, now deleted): it REPLACES "the app moves a gym-tool card only on awayFromGymToday".**
+  Only the session-KIND card is moved, exactly as main has it since H1 (`noGymForKindCard`, held equal to a frozen copy
+  of main's reader over a 558-message corpus, `test:designer-routing`). A swap mark belongs to the workout's id
+  everywhere (Apply's free day, the day's clear, the recheck, which waits for the moves); the cleared-swap notice names
+  every workout; a bare "cut it to 30" is minutes, and the coach's number beats his usual length
 
 ### His ruling of 17 Dec 2026, weights that go up (`docs/plans/weekly-progression.md`)
 - **The weeks ahead follow his log on their own: his ruling 17 Dec 2026, "Update automatically"** (over "Offer it

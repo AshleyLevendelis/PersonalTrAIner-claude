@@ -6,7 +6,7 @@
 // has (no-kit-session.ts).
 //
 // So the ROUTE is read from HIS words here, the way undo-route.ts reads a take-back: when his message says he has no
-// gym (offer-rules.ts saysNoGym: home, a hotel, travelling, no gym, can't get to the gym, no equipment, no kit) and the
+// gym (offer-rules.ts noGymForKindCard, main's reader, the kind card only (H7): home, a hotel, travelling, no gym, can't get to the gym, no equipment, no kit) and the
 // model reached for the kind card, the call becomes the no-kit workout, saved on today (the card then asks "Instead of
 // today's <session>" or "As well as it"; a day he named, "tomorrow", is read from his words by the app), with the
 // minutes HE said, never the model's; its text, written for the other card, goes too. Anything else is left alone. offer-rules.ts holds the same line as the backstop

@@ -9,7 +9,8 @@
 //   G. "40 seconds each, for Friday" is one Friday; H. a busy rack keeps the shorten; I. a tabata keeps his 20 / 10;
 //   the lead's second review's corpus (19 Dec 2026, test:designer-routing), on screen: J. "can't stay at the gym long"
 //   keeps the shorten; K. Muay Thai on Tuesdays and Thursdays, a home workout TODAY, is today only; L. "I did circuit
-//   training yesterday, rebuild today" keeps the rebuild.
+//   training yesterday, rebuild today" keeps the rebuild; M. (H7, 19 Dec 2026) "I'm at home today" on the shorten stays a shorten:
+//   the app never moves shorten, rebuild or train today.
 // NOT PROVEN HERE: what the real model calls (the exam's workout-designer cases); the round timer's end and its one-tap log
 // (planned rounds, verify:planned-rounds); the coach's server route (test:workout-designer).
 // ---------------------------------------------------------------------------
@@ -257,10 +258,10 @@ const pageText = await ev(`document.body.innerText.replace(/\\s+/g, ' ')`)
 check('L3. never a designed workout: no designed card, and no home, no-kit or circuit workout on the page', !/Warm-up: march|stations|no kit|About \d+ minutes\./i.test(ll?.text ?? '') && !/no-kit workout|-minute circuit|Warm-up: march/i.test(pageText.split(EX.l).pop() ?? ''), { card: ll?.text, after: (pageText.split(EX.l).pop() ?? '').slice(0, 300) })
 await shoot('designer-l-circuit-yesterday')
 
-console.log('\n  M. "I\'m at home today, 30 mins" on the shorten: the app overrides to the designed workout')
+console.log('\n  M. "I\'m at home today, 30 mins" on the shorten: a shorten stays a shorten (H7: the coach decides, the app never overrides)')
 const mm = await ask('m', 'M')
-check('M3. a designed no-kit workout, never the shorten', /Warm-up: march/.test(mm?.text ?? '') && !/cut \w+ down to about/.test(mm?.text ?? ''), mm?.text)
-check('M4. "About N minutes", 30 or under', minutesOn(mm?.text) > 0 && minutesOn(mm?.text) <= 30, mm?.text)
+check('M3. the shorten card, never a designed workout', !!mm && !/Warm-up: march|stations|no kit|About \d+ minutes\./i.test(mm.text) && /cut \w+ down to about \d+ minutes/.test(mm.text), mm?.text)
+check('M4. cut to his 30 minutes or under, never a home design', Number((/cut \w+ down to about (\d+) minutes/.exec(mm?.text ?? '') ?? [])[1]) <= 30 && !/no-kit|home workout/i.test(mm?.text ?? ''), mm?.text)
 await shoot('designer-m-home-today')
 
 console.log('\n  N. "can\'t get to the gym today till 7" on the shorten: a time, so the shorten stays')

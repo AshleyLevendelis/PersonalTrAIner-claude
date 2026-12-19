@@ -1,0 +1,18 @@
+{
+  "name": "where-gym-home-gym-at-home",
+  "why": "A trainee whose kit is at home (the exam profile is a home gym) training at home is on a normal plan day: the gym tool, never a design.",
+  "messages": [
+    "Training at home today, only got 35 minutes, can you trim it down"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_session_shorten"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

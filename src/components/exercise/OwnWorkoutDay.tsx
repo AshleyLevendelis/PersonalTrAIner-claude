@@ -118,7 +118,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
       // BY ITS ID, NOT ITS NAME (H6, the lead's third review 3a/3d): each day's mark says what was written there, so a
       // renamed workout still finds its swap, and a day another workout of the same name stood in for is not touched.
       const release = ds.swapsToRelease(ds.readDesignerSwaps(profileId), p.id, p.name, ahead)
-      const results = await Promise.all(release.map(r => m.clearSwapIfNamed(profileId, r.date, r.activity)))
+      const results = await Promise.all(release.map(r => m.clearSwapIfNamed(profileId, r.date, r.activity, p.id)))
       // Its kept marks go only once the swap is cleared, never on 'not-ours' (3a).
       ds.forgetDesignerSwaps(profileId, release.filter((_, k) => results[k] === 'cleared').map(r => r.date), p.id)
       if (results.includes('cleared')) onDayChanged?.()

@@ -102,8 +102,8 @@ function main() {
   check('25 minutes (the old design said 26): the finisher goes first, the strength work stays', priced(wide.items) <= 25 && !wide.items.some(i => i.exercise === 'Burpees') && wide.items.filter((i, k) => k > 0 && !i.cardio).length >= 4, wide.items)
   check('the card says how long, from the design, and "Just today" when it stands in for a plan session',
     /text: `About \$\{designed\.minutes\} minutes\.`/.test(chat) && /designed && replaces \? \[\{ severity: 'info' as const, text: SCOPE\.today\(replaces\.dayName\) \}\]/.test(chat))
-  check('his own minutes come first, then the coach\'s, then his usual length (60 at most)',
-    /minutes: minutesSaid\(said\) \?\? argNum\('minutes'\) \?\? Math\.min\(60, Math\.round\(getDurationBudgetSeconds\(/.test(chat))
+  check('his own minutes (with a unit) come first, then the coach\'s, then a bare number of his, then his usual length (60 at most)',
+    /minutes: minutesStated\(said\) \?\? argNum\('minutes'\) \?\? minutesSaid\(said\) \?\? Math\.min\(60, Math\.round\(getDurationBudgetSeconds\(/.test(chat))
 
   console.log('\n5. The coach\'s reason is never a card line')
   const reason = "Can't make the gym, requests a 30-minute home workout"
@@ -124,7 +124,9 @@ function main() {
   const kindDesc = fn.slice(kindAt, fn.indexOf('\n    name: "', kindAt + 10))
   // H6 (19 Dec 2026): one line, WHERE_TODAY, read by every gym tool and the own-workout tool: where he trains decides.
   const where = (fn.match(/const WHERE_TODAY = "([^"]+)"/) ?? [])[1] ?? ''
-  check('the kind tool\'s description carries the where-he-trains line', /\+ WHERE_TODAY \+/.test(kindDesc) && /AWAY from any gym for today's session[^.]*propose_own_workout/.test(where) && /AT A GYM TODAY[^.]*stays on the gym tools/.test(where))
+  check('the kind tool\'s description carries the where-he-trains line', /\+ WHERE_TODAY \+/.test(kindDesc) && /AWAY from where they train for today's session[^.]*propose_own_workout/.test(where) && /AT THEIR USUAL TRAINING PLACE TODAY[^.]*stays on the gym tools/.test(where) && /the app never changes the tool you choose/.test(where))
+  check('H7: somebody who trains at home, at home today, is on a normal plan day (the gym tools)', /SOMEBODY WHO TRAINS AT HOME[^.]*training at home today is on a normal plan day, not away: the gym tools/.test(where))
+  check('H7: the kind tool\'s HIIT, circuit and no-weights words point a workout of its own at propose_own_workout', /AS A WORKOUT OF ITS OWN[^"]*is not this tool: it is propose_own_workout/.test(kindDesc + fn.slice(fn.indexOf('name: "propose_session_kind_today"'), fn.indexOf('name: "propose_session_kind_today"') + 4000)))
   check('...and no longer says its reason is shown on the card', !/shown on the card as the rationale/.test(kindDesc) && /never shown on the card/.test(kindDesc))
   const s3d4 = fn.slice(fn.indexOf('=== 3d4.'), fn.indexOf('=== 3d. SESSION VOLUME'))
   check('§3d4 says the same', /AWAY FROM A GYM TODAY is never this tool[^.]*\): propose_own_workout/.test(s3d4))

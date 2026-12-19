@@ -1,0 +1,19 @@
+{
+  "name": "where-gym-other-gym-instead",
+  "why": "Another gym is still a gym (the fourth review): the gym tool, never a design.",
+  "messages": [
+    "Main gym's closed, I'm at PureGym instead, can you shorten today to 40 minutes"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_session_shorten",
+          "propose_session_rebuild"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}
