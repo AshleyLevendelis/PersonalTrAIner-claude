@@ -27,6 +27,7 @@
 //   npm run measure:load-progression                     Ashley's approximations, every behaviour, X in 0/10/20/35%
 //   npm run measure:load-progression -- --grid           adds a full-gym intermediate/advanced grid sample
 //   npm run measure:load-progression -- --trace base     one profile, every session of every main lift printed
+//   ... -- --trace base --behaviour ticks                one behaviour only (W5)
 // ---------------------------------------------------------------------------
 process.env.TZ = 'UTC'
 import { setSupabaseClient } from '../src/lib/supabase'
@@ -237,7 +238,8 @@ async function main() {
   }
   if (traceLabel) {
     const s = subjects.find(x => x.label === traceLabel)!
-    for (const [b, x] of [['top-easy', 0.2], ['honest', 0.2]] as [Behaviour, number][]) {
+    const only = (() => { const i = process.argv.indexOf('--behaviour'); return i >= 0 ? process.argv[i + 1] as Behaviour : null })()
+    for (const [b, x] of (only ? [[only, 0.2]] : [['top-easy', 0.2], ['honest', 0.2]]) as [Behaviour, number][]) {
       const r = await run(s.profile, s.key, s.label, b, x, false, db)
       console.log(`\n==== TRACE ${s.label} ${b} X=${x * 100}%`)
       for (const row of r.rows.filter(x => x.main || process.argv.includes('--all'))) console.log(`  w${String(row.week).padStart(2)} b${row.block}${row.isCalib ? ' TEST' : row.isDeload ? ' DLD ' : row.afterDeload ? ' AFTR' : '     '} ${row.lift.slice(0, 26).padEnd(26)} ${row.lo}-${row.hi}x${row.sets} card ${String(row.cardKg).padStart(6)} target ${row.targetKg.toFixed(1).padStart(6)} gap ${row.gap.toFixed(2)} ${row.move.padEnd(5)} reps ${row.loggedReps.join(',').padEnd(14)} eff ${(row.effort ?? '-').padEnd(5)} ${row.note.slice(0, 90)}`)

@@ -242,4 +242,4 @@ export function reforecastLine(moves: readonly ReforecastMove[]): string | null 
   return `Your next weeks now follow what you lifted: ${moves.length} lifts go up (${shown}${moves.length > 2 ? ', …' : ''}).`
 }
 
-export const REFORECAST_UNDONE_LINE = 'Put back as it was. It moves again after your next logged session.'
+const REFORECAST_UNDONE_LINE = 'Put back as it was. It moves again after your next logged session.'

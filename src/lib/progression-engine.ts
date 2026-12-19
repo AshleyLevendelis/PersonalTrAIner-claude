@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 import { sessionDeclaresWarmups } from './session-derive'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
 import type { BodyweightAllowance } from './bodyweight-progression'
-import { categorize, getLoadIncrementKg, isExternallyLoaded, getLoadingCeilingKg, loadingMode, roundToPlate, labelModeForEntry, formatLoad, effectiveLoadingCeilingKg, getEquipmentFloorKg, DELOAD_LOAD_FRACTION, SMALL_LOAD_STEP_SHARE } from './load-prescription'
+import { categorize, getLoadIncrementKg, isExternallyLoaded, getLoadingCeilingKg, loadingMode, roundToPlate, labelModeForEntry, formatLoad, effectiveLoadingCeilingKg, getEquipmentFloorKg, DELOAD_LOAD_FRACTION, SMALL_LOAD_STEP_SHARE, smallestStepKg } from './load-prescription'
 import { getLastSessionSets, getSetsForDate, isMalformedZeroWeight } from './set-log-store'
 import type { ExerciseTier, ExerciseSetLog, Exercise, UserProfile } from './types'
 import { effortFromRpe, type LiftEffort } from './lift-effort'
@@ -397,7 +397,9 @@ export function tooEasyMove(lastWeightKg: number, exerciseName: string, ctx: Pic
   if (ctx.latePregnant) return 'hold'
   if (!catchUpBarred(exerciseName, ctx)) return 'search'
   const entry = getExerciseEntry(exerciseName)
-  const step = entry && isExternallyLoaded(entry) ? getLoadIncrementKg(entry, categorize(entry), lastWeightKg) : calculateIncrement(lastWeightKg)
+  // THE IMPLEMENT'S SMALLEST REAL STEP decides "small load" (step 6, defect 1, W5): the percentage step snapped up put a
+  // 50-62 kg stack (7.5% rounds to 5 kg) on reps first while 45 kg stepped. The printed plan reads it the same way.
+  const step = entry && isExternallyLoaded(entry) ? smallestStepKg(entry) : calculateIncrement(lastWeightKg)
   return lastWeightKg > 0 && step / lastWeightKg > SMALL_LOAD_STEP_SHARE ? 'reps_first' : 'step'
 }
 
@@ -437,8 +439,12 @@ export function findWeightStartKg(lastWeightKg: number, exerciseName: string): n
 //   - CATCH-UP: two steps for a lift's first three logged sessions (the plan's number is a guess about a stranger), or
 //     when the sets say the weight is more than 15% under what he can do for today's top with 2 in reserve;
 //   - the PER-SESSION CAP: no more than 10% for a lower-body compound and 5% for anything else, never below one step;
-//   - the SMALL-LOAD RULE: where one step is more than 8% of the weight (a 2 kg dumbbell step on 20 kg), reps first:
-//     two past the top on every set, then the step;
+//   - the SMALL-LOAD RULE: where the implement's smallest real step is more than 8% of the weight (a 2 kg dumbbell step
+//     on 20 kg), reps first: two past the top on every set, then the step (W5: the smallest step, not the percentage step
+//     snapped up, which put a 50-62 kg stack on reps first);
+//   - TWO SILENT SESSIONS AT THE TOP (weekly progression step 3, W5): every prescribed set at the top of its own range
+//     two sessions running with no effort answer either time, the last no lighter than the one before: two steps
+//     ("ticked at the top every set, every session is a signal to push faster"), inside the per-session cap;
 //   - NO CATCH-UP for a beginner, a beginner's or novice's lift that loads the spine, or a lift on a joint on his
 //     injuries list: one step at a time. (A first session back after a break never reaches here: the layoff rule holds.)
 // Pure, so the gates ask it rather than read it.
@@ -463,13 +469,17 @@ export interface StepContext {
   exposures: number
   lowerBodyCompound: boolean
   noCatchUp: boolean
+  /** The implement's smallest real step (the small-load test); `stepKg` when absent. */
+  smallestStepKg?: number
+  /** The session before the last was also every prescribed set at the top of ITS range, no effort answer, no heavier. */
+  toppedTwiceSilent?: boolean
 }
-export type StepWhy = 'top' | 'past_top' | 'catch_up' | 'under' | 'reps_first'
+export type StepWhy = 'top' | 'past_top' | 'catch_up' | 'under' | 'reps_first' | 'top_twice'
 export interface StepAnswer { steps: number; why: StepWhy }
 
 export function stepsEarned(c: StepContext): StepAnswer {
   if (!(c.lastWeightKg > 0) || !(c.stepKg > 0) || c.reps.length === 0) return { steps: 1, why: 'top' }
-  if (c.stepKg / c.lastWeightKg > SMALL_LOAD_STEP_SHARE) {
+  if ((c.smallestStepKg ?? c.stepKg) / c.lastWeightKg > SMALL_LOAD_STEP_SHARE) {
     return c.reps.every(r => r >= c.high + 2) ? { steps: 1, why: 'top' } : { steps: 0, why: 'reps_first' }
   }
   let steps = 1
@@ -477,7 +487,10 @@ export function stepsEarned(c: StepContext): StepAnswer {
   if (c.reps.some(r => r >= c.high + 2)) { steps = 2; why = 'past_top' }
   if (c.noCatchUp) return { steps: 1, why: 'top' }
   if (c.exposures <= CATCH_UP_EXPOSURES && steps < 2) { steps = 2; why = 'catch_up' }
-  const rir = c.effort === 'right' ? TARGET_RIR : 0
+  if (c.toppedTwiceSilent && c.effort == null && steps < 2) { steps = 2; why = 'top_twice' }
+  // NO ANSWER IS DONE AS PRESCRIBED (step 6, defect 4, W5; the lead's review: "an untyped tick is done as prescribed,
+  // never 0 in reserve"): the plan's loading weeks aim at 2 in reserve, so silence reads as that, like "About right".
+  const rir = c.effort == null || c.effort === 'right' ? TARGET_RIR : 0
   const e1 = Math.max(...c.reps.map(r => c.lastWeightKg * (1 + (r + rir) / 30)))
   const fits = e1 / (1 + (c.todayHigh + TARGET_RIR) / 30)
   if (fits > c.lastWeightKg * (1 + UNDERLOADED_SHARE) && steps < 2) { steps = 2; why = 'under' }
@@ -495,6 +508,7 @@ export function perSessionCap(exerciseName: string): number {
 function stepNote(a: StepAnswer, high: number, weightKg: number): string {
   switch (a.why) {
     case 'past_top': return `Past ${high} reps last time, so two steps: up to ${weightKg}kg. Reps reset toward the bottom of the range.`
+    case 'top_twice': return `Hit ${high} reps on every set two sessions running, so two steps: up to ${weightKg}kg. Reps reset toward the bottom of the range.`
     case 'catch_up': return `Hit ${high} reps on every set in one of your first sessions on this lift, so two steps: up to ${weightKg}kg while it finds your level.`
     case 'under': return `Your sets say this weight is well under what you can do, so two steps: up to ${weightKg}kg.`
     default: return `Hit ${high} reps on every set last time — up to ${weightKg}kg. Reps reset toward the bottom of the range.`
@@ -743,7 +757,16 @@ export async function getDoubleProgressionRecommendation(
       if (earlier.length === 0) break
       date = earlier[0]?.date
     }
-    const answer = stepsEarned({ lastWeightKg: lastWeight, stepKg: increment, reps, low: lastLow, high: lastHigh, todayHigh: prescribedRepRangeHigh, effort, exposures, ...shape })
+    // TWO SILENT SESSIONS AT THE TOP (step 3): the session before, read only when this one carried no answer.
+    let toppedTwiceSilent = false
+    if (effort == null && !shape.noCatchUp) {
+      const before = await sessionBefore()
+      const range = rangeFor(before)
+      toppedTwiceSilent = before.length > 0 && range != null && sessionEffort(before) == null && maxWorkingWeight(before) <= lastWeight
+        && prescribedOnly(before).every(s => s.reps_completed >= range[1] && !repsLookImpossible(s.reps_completed, range[1]))
+    }
+    const smallest = entry && isExternallyLoaded(entry) ? smallestStepKg(entry) : increment
+    const answer = stepsEarned({ lastWeightKg: lastWeight, stepKg: increment, smallestStepKg: smallest, reps, low: lastLow, high: lastHigh, todayHigh: prescribedRepRangeHigh, effort, exposures, toppedTwiceSilent, ...shape })
     if (answer.why === 'reps_first') {
       return { ...said, weightKg: lastWeight, lastWeightKg: lastWeight, didProgress: false, repsTarget: lastHigh + 2,
         note: `Same ${lastWeight}kg: one step (${increment}kg) is a big jump at this weight, so reps first. ${lastHigh + 2} on every set, then up.` }
@@ -848,7 +871,8 @@ export function resumeAfterDeloadKg(b: NonNullable<PlanWeekContext['beforeDeload
   // ONE SESSION'S CEILING (S2, S6): never more than one session may move the lift, one step when he may not catch up.
   const ceiling = sessionRaiseCeilingKg(achieved, stepKg, move)
   if (sameRange) return done ? Math.min(achieved + stepKg, ceiling) : achieved
-  const rir = b.effort === 'right' ? TARGET_RIR : b.effort === 'easy' ? 4 : 0
+  // No answer is done as prescribed, 2 in reserve (W5, defect 4); only "Too hard" reads nothing left.
+  const rir = b.effort === 'easy' ? 4 : b.effort === 'hard' ? 0 : TARGET_RIR
   const e1 = Math.max(...sets.map(x => x.kg * (1 + (x.reps + rir) / 30)))
   const carried = plate(e1 / (1 + (todayRange[1] + TARGET_RIR) / 30))
   // A new range never takes an unfinished session up, and never past the ceiling (a +22% jump for fewer reps was the
@@ -945,7 +969,11 @@ export function cardLoadFor(rec: DoubleProgressionRecommendation, plan: PlanWeek
   // REPS FIRST WINS (the lead's second review, R5b): where one step is a big jump at this weight, Too easy keeps the weight
   // and aims the reps past the top (tooEasyBarredStep). The plan's next number one step up is exactly that jump, so it
   // never replaces a reps-first answer: the weight held and the reps target carry through, as the line promises.
-  if (keptUp && plan.printedKg > rec.weightKg && rec.repsTarget == null) {
+  // ...BUT EVERY SET AT THE TOP NEVER GIVES LESS THAN ONE REP SHORT (step 6, defect 2, W5): a session at the top whose
+  // next step was too big (reps first, no "Too easy") takes the plan's own higher number, exactly as a session one rep
+  // short of it does; the plan has already scheduled that step. "Too easy" for a lifter barred from catching up keeps
+  // R5b's reps first (its sentence promises the weight holds).
+  if (keptUp && plan.printedKg > rec.weightKg && (rec.repsTarget == null || rec.effort !== 'easy')) {
     // A too-easy session is a find-your-weight day: it starts at the plan's number when that is already higher, and
     // still says why (it had read "done as planned" over a search the card was running).
     if (rec.findWeight) return { weightKg: plan.printedKg, note: rec.note.replace(`starts at ${rec.weightKg}kg`, `starts at ${plan.printedKg}kg`), didProgress: true, findWeight: true }

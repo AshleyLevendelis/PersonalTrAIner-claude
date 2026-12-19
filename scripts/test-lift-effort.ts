@@ -311,8 +311,12 @@ console.log('\n[outgrown] Far past the top of the range moves more than one step
   rows = session('2026-09-23', [[100, 20], [100, 20], [100, 20]], null, squat)
   const sq = await getDoubleProgressionRecommendation('p1', squat.name, TODAY, 10, CTX)
   check('O6b. ...and the 10% cap for a lower-body compound (110)', sq?.weightKg === 110 && /Well past 10 reps/.test(sq?.note ?? ''), sq)
-  const plain = await ask(session('2026-09-02', topped(100)), session('2026-09-09', topped(100)), session('2026-09-16', topped(100)), session('2026-09-23', topped(100)))
-  check('O7. hitting just the top, past a lift\'s first three sessions, is still one step', plain?.weightKg === 102.5, plain)
+  // RE-ANCHORED 19 Dec 2026 (W5, weekly progression step 3): four silent sessions at the top is now "two running", two
+  // steps (test:ticker-steps). One step is the top reached ONCE: the session before fell a rep short.
+  const plain = await ask(session('2026-09-02', topped(100)), session('2026-09-09', topped(100)), session('2026-09-16', [[100, 10], [100, 10], [100, 9]]), session('2026-09-23', topped(100)))
+  check('O7. hitting just the top once, past a lift\'s first three sessions, is still one step', plain?.weightKg === 102.5, plain)
+  const twice = await ask(session('2026-09-02', topped(100)), session('2026-09-09', topped(100)), session('2026-09-16', topped(100)), session('2026-09-23', topped(100)))
+  check('O7c. ...and at the top two sessions running with no answer, two steps (step 3)', twice?.weightKg === 105, twice)
   const early = await ask(session('2026-09-23', topped(100)))
   check('O7b. ...and two in its first three (catch-up)', early?.weightKg === 105 && /first sessions on this lift/.test(early?.note ?? ''), early)
   const wild = await ask(session('2026-09-23', [[100, 40], [100, 40], [100, 40]]))

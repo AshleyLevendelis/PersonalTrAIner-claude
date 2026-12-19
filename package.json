@@ -983,6 +983,7 @@
     "measure:ramp-carry": "tsx scripts/measure-ramp-carry.ts",
     "test:weekly-progression": "NODE_ENV=production tsx scripts/test-weekly-progression.ts",
     "test:reforecast": "NODE_ENV=production tsx scripts/test-reforecast.ts",
+    "test:ticker-steps": "NODE_ENV=production tsx scripts/test-ticker-steps.ts",
     "measure:printed-progression": "NODE_ENV=production tsx scripts/measure-printed-progression.ts"
   },
   "dependencies": {
