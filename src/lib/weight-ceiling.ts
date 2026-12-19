@@ -54,3 +54,22 @@ export function deloadUnderCeilingKg(weeks: readonly MesocycleWeek[], deloadWeek
   }
   return ceilingKg * DELOAD_LOAD_FRACTION
 }
+
+/**
+ * A DELOAD ROW UNDER THE LIMIT WHOSE LOADING WEEK WAS OVER IT (the lead's review of W3, item 9, 19 Dec 2026; CSCS, the
+ * lead's): the loading week comes down to the limit, so a deload row that was already under the limit (70 kg under an
+ * 80 kg limit, after a 100 kg week) would sit at 87% of its clamped week, barely a recovery week. It keeps its fraction of
+ * the CLAMPED loading weight too (deloadUnderCeilingKg). The target when the lift's last loading week before the deload
+ * is over the limit and the row stands above its share; null otherwise (nothing to change).
+ */
+export function deloadPulledByCeilingKg(weeks: readonly MesocycleWeek[], deloadWeekNumber: number, name: string, deloadKg: number, ceilingKg: number): number | null {
+  const before = [...weeks].filter(w => w.week_number < deloadWeekNumber && !w.is_deload && !w.isCalibrationWeek).sort((a, b) => b.week_number - a.week_number)
+  for (const w of before) {
+    const rows = w.days.flatMap(d => d.exercises).filter(e => e.name === name && typeof e.suggested_load_kg === 'number' && e.suggested_load_kg > 0)
+    if (rows.length === 0) continue
+    if (Math.max(...rows.map(e => e.suggested_load_kg!)) <= ceilingKg + 1e-9) return null
+    const kg = deloadUnderCeilingKg(weeks, deloadWeekNumber, name, deloadKg, ceilingKg)
+    return kg < deloadKg - 1e-9 ? kg : null
+  }
+  return null
+}

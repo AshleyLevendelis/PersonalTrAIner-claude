@@ -30,7 +30,7 @@
 
 import { statedCeilingKg, prescribeLoad } from './load-prescription'
 import { getExerciseEntry } from './exercise-db'
-import { deloadUnderCeilingKg } from './weight-ceiling'
+import { deloadUnderCeilingKg, deloadPulledByCeilingKg } from './weight-ceiling'
 import { phaseOfLabel } from './periodization'
 import { rebuildAgainstProfile, type PlanEditContext } from './plan-adaptations'
 import { saveMesocycleWeek } from './mesocycle-persistence'
@@ -172,16 +172,26 @@ export async function repriceOverCeiling(
   // From 28 weeks pregnant the weights hold: weeks dated from the plan start, the pass at the end (late-pregnancy-hold.ts).
   const hold = latePregnancyHold(profile, weeks, planCreatedAt)
   const out: MesocycleWeek[] = []
+  // A DELOAD WEEK THE ROAD MAY CHANGE is read whole: a row under the limit still comes down to its share of a clamped
+  // loading week (deloadPulledByCeilingKg, the lead's review of W3, item 9).
+  const deloadInReach = (week: MesocycleWeek, day: { day: string }) => !!week.is_deload && week.week_number >= fromWeek && mayChange(week.week_number, day.day)
   for (const week of weeks) {
-    if (!over.some(v => v.weekNumber === week.week_number)) { out.push(week); continue }
+    if (!over.some(v => v.weekNumber === week.week_number) && !week.days.some(d => deloadInReach(week, d))) { out.push(week); continue }
     const days = []
     for (const day of week.days) {
-      if (!over.some(v => v.weekNumber === week.week_number && v.day === day.day)) { days.push(day); continue }
+      if (!over.some(v => v.weekNumber === week.week_number && v.day === day.day) && !deloadInReach(week, day)) { days.push(day); continue }
       const exercises = []
       for (const ex of day.exercises) {
         const entry = getExerciseEntry(ex.name)
         const ceiling = entry ? statedCeilingKg(entry, profile) : null
         const isOver = entry && ceiling != null && ex.suggested_load_kg != null && ex.suggested_load_kg > ceiling
+        const pulled = !isOver && entry && ceiling != null && ex.suggested_load_kg != null && deloadInReach(week, day)
+          ? deloadPulledByCeilingKg(weeks, week.week_number, ex.name, ex.suggested_load_kg, ceiling) : null
+        if (pulled != null) {
+          const load = prescribeLoad(entry!, profile, { forceStartingWeightKg: pulled, targetRpeLabel: ex.intensity ?? '', repRangeLabel: ex.reps, sets: ex.sets, phase: phaseOfLabel(week.phase_label) ?? undefined })
+          exercises.push({ ...ex, suggested_load: load.display, suggested_load_kg: load.starting_weight_kg, per_set_load: load.per_set, load_guidance: load.basis })
+          continue
+        }
         // A ROW OUTSIDE THE TESTING WEEK IS CLAMPED TO THE LIMIT (the lead's review, 18 Dec 2026; CSCS, the lead's): re-priced
         // through the replacement road it took the testing week's find-your-weight price and could print below the week
         // before. Clamped through prescribeLoad (rounding, units, per-set rows and every other clamp), its four fields

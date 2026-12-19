@@ -844,6 +844,18 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
     const near = (kg: number) => kg < limit && Math.abs(kg - want) <= 1 + 1e-9
     check(`the open-time sweep: a deload row over the limit keeps its fraction of the clamped loading weight (${pd.name} w${pd.deloadWeek} ${pd.dKg} of ${pd.lKg}, limit ${limit}: ${deloadOf(swept)}, ~${want.toFixed(1)}), never the limit`, near(deloadOf(swept)), deloadOf(swept))
     check(`the kit change: the same deload row keeps its fraction (${deloadOf(kit)}, ~${want.toFixed(1)})`, near(deloadOf(kit)), deloadOf(kit))
+    // (W4, the lead's review of W3 item 9) THE DELOAD ROW UNDER THE LIMIT, its loading week over it: the loading week comes
+    // down to the limit, and the deload keeps its share of THAT, never left at nearly the clamped week's weight.
+    const limitU = pd.dKg + 2
+    const wantU = limitU * (pd.dKg / pd.lKg)
+    const loweredU = { ...mp, max_dumbbell_kg: limitU } as UserProfile
+    console.log = () => {}; console.warn = () => {}
+    let sweptU: MesocycleWeek[] = mplan
+    try { sweptU = await repriceOverCeiling(mplan, loweredU, 1, () => true, null) } finally { console.log = realLog; console.warn = realWarn }
+    const kitU = repriceForCorrectedProfile(mplan, mp, loweredU, mplan.map(w => w.week_number)).mesocycle
+    const nearU = (kg: number) => kg < pd.dKg && Math.abs(kg - wantU) <= 1 + 1e-9
+    check(`the open-time sweep: a deload row UNDER the limit after a loading week over it keeps its share of the clamped week (${pd.dKg} of ${pd.lKg}, limit ${limitU}: ${deloadOf(sweptU)}, ~${wantU.toFixed(1)})`, nearU(deloadOf(sweptU)), deloadOf(sweptU))
+    check(`the kit change: the same row never stands above its share of the clamped week (${deloadOf(kitU)}, ~${wantU.toFixed(1)})`, deloadOf(kitU) <= wantU + 1 + 1e-9 && deloadOf(kitU) < pd.dKg, deloadOf(kitU))
   } else check('a dumbbell deload row with a heavier loading week exists', false)
 
   // THE KIT ROAD WHERE THE ESTIMATE DOES NOT MOVE (so the ratio is 1 and only the ceiling rule lowers the row). No
@@ -863,6 +875,16 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
     const got = Math.max(...kit.find(w => w.week_number === pd.deloadWeek)!.days.flatMap(d => d.exercises).filter(e => e.name === pd.name).map(e => e.suggested_load_kg ?? 0))
     const want = limit * (dKg / lKg)
     check(`the kit change, estimate unmoved: a stored deload row over the new limit keeps its fraction (${pd.name} w${pd.deloadWeek} ${dKg} of ${lKg}, est ${est}, limit ${limit}: ${got}, ~${want.toFixed(1)})`, est <= limit && got < limit && Math.abs(got - want) <= 1 + 1e-9, got)
+    // (W4, item 9) ...and a stored deload row UNDER the new limit, its loading week over it (estimate unmoved, so only the
+    // ceiling rule can move it): loading at the estimate + 8, deload + 4, the limit + 6.
+    const heavyU = JSON.parse(JSON.stringify(mplan)) as MesocycleWeek[]
+    const dU = est + 4, lU = est + 8, limU = est + 6
+    for (const e of heavyU.find(w => w.week_number === pd.deloadWeek)!.days.flatMap(d => d.exercises).filter(e => e.name === pd.name)) { e.suggested_load_kg = dU; e.per_set_load = e.per_set_load?.map(x => ({ ...x, load_kg: dU })) }
+    for (const e of heavyU.find(w => w.week_number === pd.deloadWeek - 1)!.days.flatMap(d => d.exercises).filter(e => e.name === pd.name)) { e.suggested_load_kg = lU; e.per_set_load = e.per_set_load?.map(x => ({ ...x, load_kg: lU })) }
+    const kitHU = repriceForCorrectedProfile(heavyU, mp, { ...mp, max_dumbbell_kg: limU } as UserProfile, heavyU.map(w => w.week_number)).mesocycle
+    const gotHU = Math.max(...kitHU.find(w => w.week_number === pd.deloadWeek)!.days.flatMap(d => d.exercises).filter(e => e.name === pd.name).map(e => e.suggested_load_kg ?? 0))
+    const wantHU = limU * (dU / lU)
+    check(`the kit change, estimate unmoved: a stored deload row UNDER the new limit after a loading week over it keeps its share (${dU} of ${lU}, limit ${limU}: ${gotHU}, ~${wantHU.toFixed(1)})`, gotHU < dU && Math.abs(gotHU - wantHU) <= 1 + 1e-9, gotHU)
   }
 
   // THE PER-SET RAMP STAYS: a strength-phase compound clamped to the limit still ramps its sets (the phase goes in).
@@ -887,6 +909,15 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
     const ramps = (e: Exercise) => new Set((e.per_set_load ?? []).map(x => x.load_kg)).size > 1
     check(`a ramping ${r0.name} clamped to a lower limit keeps its per-set ramp, on the sweep (${row.suggested_load_kg} kg, ${(row.per_set_load ?? []).map(x => x.load_kg).join('/')})`, row.suggested_load_kg! <= r0.kg - 4 && ramps(row), row.per_set_load)
     check(`...and on the kit change (${kitRow.suggested_load_kg} kg, ${(kitRow.per_set_load ?? []).map(x => x.load_kg).join('/')})`, kitRow.suggested_load_kg! <= r0.kg - 4 && ramps(kitRow), kitRow.per_set_load)
+    // (W4, the lead's review of W3 item 9) THE EDIT ROADS PASS THE PHASE: the same lift rebuilt through the swap / ban road
+    // in that strength week ramps its sets as generation's row does.
+    const { buildReplacementSlot, calibrates } = await import('../src/lib/mesocycle-edit')
+    const wk = splan.find(w => w.week_number === r0.week)!
+    const orig = wk.days.find(d => d.day === r0.day)!.exercises[r0.i]
+    console.log = () => {}; console.warn = () => {}
+    let edited: Exercise = orig
+    try { edited = await buildReplacementSlot(orig, getExerciseEntry(r0.name)!, sp, wk, false, calibrates(splan), undefined, null) } finally { console.log = realLog; console.warn = realWarn }
+    check(`the swap / ban road in a strength week ramps its sets as generation does (${(edited.per_set_load ?? []).map(x => x.load_kg).join('/')})`, ramps(edited), edited.per_set_load)
   } else check('a ramping dumbbell floor press row exists', false)
 }
 
