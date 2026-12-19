@@ -9161,11 +9161,13 @@ export function phaseSequenceFor(profile: UserProfile): TrainingPhase[] {
   // this function exists to solve). Bodyweight metabolic/conditioning
   // circuits are a legitimate, common variation regardless of the
   // trainee's primary goal.
-  const effectiveAllowedPhases = equipmentTierFor(profile) === 'bodyweight' || isPregnant(profile)
+  // PREGNANT, OR A HEALTH LIST NOT READ (pregnancy lives there; the lead's review of W3, item 8, 19 Dec 2026, CSCS: not
+  // known is cautious): the same list, no strength or power block (pregnancy-rules.ts PREGNANCY_REP_FLOOR says why).
+  const pregnancyNotRuledOut = isPregnant(profile) || !healthConditionsKnown(profile)
+  const effectiveAllowedPhases = equipmentTierFor(profile) === 'bodyweight' || pregnancyNotRuledOut
     ? BODYWEIGHT_ALLOWED_PHASES
     : policy.allowedPhases
-  // PREGNANT: the same list, no strength or power block (pregnancy-rules.ts PREGNANCY_REP_FLOOR says why).
-  if (equipmentTierFor(profile) === 'bodyweight' || isPregnant(profile)) {
+  if (equipmentTierFor(profile) === 'bodyweight' || pregnancyNotRuledOut) {
     sequence = restrictPhaseSequence(sequence, BODYWEIGHT_ALLOWED_PHASES)
   }
   // Any of the restrictions above (experience, goal, equipment) can each

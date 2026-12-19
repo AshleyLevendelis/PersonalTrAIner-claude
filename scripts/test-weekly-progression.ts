@@ -981,6 +981,33 @@ console.log('\n10. The lead\'s review of W3')
     [pinHeldWeek(100, true, 100), pinHeldWeek(102.5, true, 100), pinHeldWeek(97.5, true, 100)])
 }
 
+// 10b. (W4, item 8) A HEALTH LIST NOT READ REACHES THE COACH AS "not known", and the coach reads it as cautious.
+{
+  const { readFileSync } = await import('node:fs')
+  const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
+  const server = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
+  const { HEALTH_LIST_NOT_KNOWN: clientWords } = await import('../src/lib/health-conditions')
+  const nk = await import('../supabase/functions/chat-gemini/health-not-known.ts')
+  check('the chat sends "not known" for the conditions AND pregnancy when the list was not read, never none / false',
+    /health_conditions:\s*healthConditionsKnown\(profile\)\s*\?[^\n]*:\s*HEALTH_LIST_NOT_KNOWN/.test(chat) && /pregnant:\s*healthConditionsKnown\(profile\)\s*\?[^\n]*:\s*HEALTH_LIST_NOT_KNOWN/.test(chat))
+  check('...in the same words the coach\'s server listens for', clientWords === nk.HEALTH_LIST_NOT_KNOWN && nk.healthListNotKnown({ health_conditions: clientWords }) && nk.healthListNotKnown({ pregnant: clientWords }) && !nk.healthListNotKnown({ health_conditions: '', pregnant: false }))
+  check('the server: "not known" never reads as PREGNANT (a strict true), and gets the cautious line in place of "none"',
+    /\$\{context\.pregnant === true \? `- THEY ARE PREGNANT/.test(server) && /\$\{healthListNotKnown\(context\) \? `- \$\{HEALTH_NOT_KNOWN_LINE\}` : `- What a doctor has said to watch/.test(server)
+      && /no harder than 7 out of 10/.test(nk.HEALTH_NOT_KNOWN_LINE) && /sprint, jump or impact/.test(nk.HEALTH_NOT_KNOWN_LINE))
+  check('the rulebook\'s RPE 7 / no sprints or jumps line covers a list NOT KNOWN', /A HEALTH CONDITION OR A PREGNANCY CHANGES LINE 2 AND 3:[^\n]*health list is NOT KNOWN[^\n]*no harder than 7 out of 10[^\n]*sprint, jump/.test(server))
+}
+
+// 10c. (W4, item 8) PREGNANCY NOT KNOWN: no strength or power block, as pregnant (the plain profile keeps one).
+{
+  const { phaseSequenceFor } = await import('../src/lib/exercise-plan')
+  const { HEALTH_NOT_READ } = await import('../src/lib/health-conditions')
+  const plainP = ashleyBase({ training_experience: 'intermediate', fitness_goal: 'hypertrophy' } as Partial<UserProfile>)
+  const nrP = { ...plainP } as UserProfile; (nrP as unknown as Record<symbol, boolean>)[HEALTH_NOT_READ] = true
+  const heavy = (q: UserProfile) => phaseSequenceFor(q).filter(x => x === 'strength' || x === 'power')
+  check('a health list not read: no strength or power block (the plain profile has one)', heavy(plainP).length > 0 && heavy(nrP).length === 0, [phaseSequenceFor(plainP), phaseSequenceFor(nrP)])
+}
+
 function hasFamily(entry: NonNullable<ReturnType<typeof getExerciseEntry>>): boolean {
   return ['squat', 'goblet_squat', 'bench', 'deadlift'].includes(categorize(entry) ?? '')
 }

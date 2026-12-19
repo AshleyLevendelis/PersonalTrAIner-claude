@@ -8,7 +8,7 @@ import { dayArgInHisWords, liftMissingToday } from '@/lib/said-day'
 import { bestFor } from '@/lib/hold-best'
 import { sportToOffer, sportIsOtherTraining, alreadyNoted } from '@/lib/sport-offer'
 import { dueDateAsked, dueDateSaid, DUE_DATE_REBUILD_WORDS } from '@/lib/due-date-ask'
-import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS, pregnancyWeeksOn, isHealthCondition, zonesBarred } from '@/lib/health-conditions'
+import { healthConditionsOf, healthConditionsKnown, HEALTH_LIST_NOT_KNOWN, healthConditionsInWords, mealRestrictionsOf, noteForProfile, isPregnant, saidPregnant, PREGNANCY_TICK_WORDS, pregnancyWeeksOn, isHealthCondition, zonesBarred } from '@/lib/health-conditions'
 import { conditionsSaid, conditionOfferName, HEALTH_CONDITION_OFFER_WORDS } from '@/lib/condition-offer'
 import { plainTyped } from '@/lib/typed-text'
 import { isRunningGoal, runningGoalLabel, raceDateWords, weeksBetween, reachableByRace, chooseRunningDays, raceDateMissing, RACE_DATE_QUESTION } from '@/lib/running'
@@ -2745,8 +2745,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // cardio, so the coach offers it, once, on their yes a card.
       offer_running_goal: profile.conditioning_preference === 'love' && !isRunningGoal(profile.running_goal),
       // WHAT A DOCTOR HAS SAID TO WATCH (health-conditions.ts, his 14 Nov 2026 ruling), in the app's own words.
-      health_conditions: healthConditionsInWords(healthConditionsOf(profile)),
-      pregnant: healthConditionsOf(profile).includes('pregnancy'),
+      // A LIST THE APP COULD NOT READ IS "not known", never "none" and "not pregnant" (the lead's review of W3, item 8): the
+      // coach treats it as cautious.
+      health_conditions: healthConditionsKnown(profile) ? healthConditionsInWords(healthConditionsOf(profile)) : HEALTH_LIST_NOT_KNOWN,
+      pregnant: healthConditionsKnown(profile) ? healthConditionsOf(profile).includes('pregnancy') : HEALTH_LIST_NOT_KNOWN,
       // HER WEEK, ON ITS OWN LINE (AI testers, 4 Dec 2026: the coach said "because you are at 28 weeks" to a woman of about
       // 25). It also rides in setup_answers, whose 1,500-character cut can drop it; null with no due date.
       pregnancy_week: isPregnant(profile) ? pregnancyWeeksOn(profile.due_date ?? null, todayStr) : null,
