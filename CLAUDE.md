@@ -2235,7 +2235,7 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   countdown and sound are the phone's settings, shown only. `test:watch-flow` §11, `test:watch-app` §12,
   `verify:watch-sets` 10v-10y. Needs a phone and watch rebuild
 - **Twenty more themes, light and dark: his ruling 19 Dec 2026, "All 20, light and dark"** (over the 9 dark ones only,
-  replacing the five, and a shortlist): his 20 palettes become themes beside Nightshift, Ruby, Amethyst, Sapphire and
+  replacing the five, and a shortlist): his 26 palettes (20, then 6 more dark ones the same day) become themes beside Nightshift, Ruby, Amethyst, Sapphire and
   Emerald. It REVERSES the 27 Nov removal of light themes below. Every text passes contrast in every theme. NOT BUILT yet.
 - **The watch's heart-rate zones are one short word: his rulings 29 Nov 2026** (one word, to fit the round screen's
   curved pill; then "go with Base · Tempo · Threshold · Peak" over Warm-Up / Fat Burn / Aerobic): Recovery, Base, Tempo,

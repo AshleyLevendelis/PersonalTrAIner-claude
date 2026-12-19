@@ -27225,7 +27225,7 @@ Newest first. One line each.
 
 
 
-## TWENTY NEW THEMES: HIS RULING 19 DEC 2026, "ALL 20, LIGHT AND DARK"
+## TWENTY-SIX NEW THEMES: HIS RULING 19 DEC 2026, "ALL 20, LIGHT AND DARK", THEN 6 MORE
 
 He sent 20 colour palettes (9 dark with glow, 11 light) to add as themes. Asked which, from four options (the 9 dark
 ones, recommended; all 20; replace the current 5; a shortlist), he chose all 20. It REVERSES his 27 Nov ruling that
