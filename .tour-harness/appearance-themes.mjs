@@ -8,7 +8,7 @@
 import { startDriver } from './driver-kit.mjs'
 
 const d = await startDriver({ port: 9991, page: 'app-boot.html', name: 'appearance-themes' })
-const { ev, check, until, wait, go, clickAt, shoot, finish } = d
+const { ev, check, until, wait, go, clickAt, shoot, finish, send } = d
 const btnText = re => `[...document.querySelectorAll('button,[role=menuitem]')].find(b => ${re}.test((b.getAttribute('aria-label') || '').trim()) || ${re}.test(b.textContent.trim()))`
 const CANVAS = `getComputedStyle(document.body).backgroundColor`
 
@@ -74,11 +74,19 @@ await shoot('appearance-themes-teal')
 await clickAt(`${CARDS}.find(b => b.textContent.startsWith('Glacier Blue'))`); await wait(600)
 const glacier = await ev(`({ canvas: ${CANVAS}, flag: document.documentElement.getAttribute('data-canvas'), glow: document.documentElement.getAttribute('data-glow') })`)
 check('9. ...and Glacier Blue takes the flag off and the full glow back', glacier.flag === null && glacier.glow === 'full' && glacier.canvas !== teal.canvas, glacier)
-const sys = await ev(`(${btnText('/^Match system/')})?.textContent ?? ''`)
-await clickAt(btnText('/^Match system/')); await wait(600)
-const after = await ev(`${CARDS}.find(b => b.getAttribute('aria-pressed') === 'true')?.textContent ?? ''`)
-// The harness phone is dark (headless Chromium reports no light preference), so the default dark theme.
-check('10. Match system says what it will pick and picks it (Nightshift on this dark phone)', /Nightshift/.test(sys) && after.startsWith('Nightshift'), { sys, after })
+// The phone's kind is set, not assumed (headless Chromium reports light): each kind's default, said and then picked.
+const matchSystem = async scheme => {
+  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] })
+  await go(''); await openAppearance()
+  const said = await ev(`(${btnText('/^Match system/')})?.textContent ?? ''`)
+  await clickAt(btnText('/^Match system/')); await wait(600)
+  return { said, picked: await ev(`${CARDS}.find(b => b.getAttribute('aria-pressed') === 'true')?.textContent ?? ''`), flag: await ev(`document.documentElement.getAttribute('data-canvas')`) }
+}
+const onDark = await matchSystem('dark'), onLight = await matchSystem('light')
+check('10. Match system says and picks Nightshift on a dark phone, and Teal Mint (on paper) on a light one',
+  /Nightshift/.test(onDark.said) && onDark.picked.startsWith('Nightshift') && onDark.flag === null
+  && /Teal Mint/.test(onLight.said) && onLight.picked.startsWith('Teal Mint') && onLight.flag === 'light', { onDark, onLight })
+await send('Emulation.setEmulatedMedia', { features: [] })
 
 await ev(`localStorage.removeItem('fitplan_appearance_v2')`)
 await finish('verify:appearance-themes PASSED')

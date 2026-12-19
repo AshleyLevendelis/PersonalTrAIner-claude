@@ -462,10 +462,10 @@ for (const [theme, accent] of THEMES) {
 console.log('      ' + contrasts.map(c => `${c.theme}: you ${c.user}:1, coach ${c.coach}:1`).join('\n      '))
 // YOURS IS PLAIN since 28 Sep 2026, so the accent no longer touches it and the
 // six named shortfalls below are the COACH's alone (its fill is the accent).
-check('your bubbles read at 4.5:1 or better in every sample', contrasts.length === 5 && contrasts.every(c => c.user >= 4.5), contrasts)
+check('your bubbles read at 4.5:1 or better in every sample', contrasts.length === THEMES.length && THEMES.length >= 7 && contrasts.every(c => c.user >= 4.5), contrasts)
 // Since the soft tint (16 Oct 2026) the coach's text is the card's own ink on a card-like fill, so the six
 // named shortfalls of the bright mint (coral and rose on light themes) are gone: no exceptions.
-check('the COACH\'s text reads at 4.5:1 or better in every sample too — no named exceptions any more', contrasts.length === 5 && contrasts.every(c => c.coach >= 4.5), contrasts)
+check('the COACH\'s text reads at 4.5:1 or better in every sample too — no named exceptions any more', contrasts.length === THEMES.length && THEMES.length >= 7 && contrasts.every(c => c.coach >= 4.5), contrasts)
 
 // THE COACH'S BUBBLE, READ IN EVERY THEME (27 Sep 2026). The reader measures
 // whatever the bubble actually draws: a flat fill is one colour, and a fade —

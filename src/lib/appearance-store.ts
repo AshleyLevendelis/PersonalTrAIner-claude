@@ -16,7 +16,7 @@
 // theme on every cold load. Precedent: `fitplan_dev_mode` in dev-clock.ts.
 // ---------------------------------------------------------------------------
 
-import { PALETTE_THEME_IDS, PALETTE_LIGHT_IDS, type PaletteThemeName } from './palette-themes'
+import { PALETTE_THEME_IDS, PALETTE_LIGHT_IDS, type PaletteThemeName } from './palette-theme-ids'
 
 const KEY = 'fitplan_appearance_v2'
 const LEGACY_KEY = 'fitplan_appearance_v1'
