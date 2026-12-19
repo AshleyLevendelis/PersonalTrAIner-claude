@@ -153,6 +153,9 @@ for (const a of ACCENT_ORDER.filter(x => x !== 'theme')) {
     new RegExp(`\\[data-canvas="light"\\]\\[data-accent="${a}"\\]\\s*\\{\\s*--accent-dark:\\s*${st.dark};\\s*--accent-text:\\s*${st.text};\\s*--accent-on:\\s*${st.on};`, 'i').test(css))
 }
 check('every light theme says color-scheme: light', LIGHT_THEME_ORDER.every(t => new RegExp(`\\[data-theme="${t}"\\][^{]*\\{\\s*color-scheme:\\s*light`).test(css) || new RegExp(`\\[data-theme="${t}"\\](,\\s*\\[data-theme="[a-z]+"\\])*\\s*\\{\\s*color-scheme:\\s*light`).test(css)))
+check('the dark color-scheme rule leaves a light canvas alone (it would outrank the theme\'s own: same specificity, later)',
+  /:root:not\(\[data-canvas="light"\]\)\s*\{\s*color-scheme:\s*dark/.test(css) && !/^\s*:root\s*\{\s*color-scheme:\s*dark/m.test(css))
+check('the phone\'s bar colour follows the canvas', /getPropertyValue\('--background'\)[\s\S]{0,200}meta\[name="theme-color"\][\s\S]{0,120}setAttribute\('content', canvas\)/.test(store))
 check('...and no dark one does', DARK_THEME_ORDER.every(t => !new RegExp(`\\[data-theme="${t}"\\][^{]{0,400}\\{\\s*color-scheme:\\s*light`).test(css)))
 check('on paper a halo is clamped to subtle, and only on paper',
   resolveGlow({ glow: 'full', theme: 'teal', accent: 'theme' }) === 'subtle' && resolveGlow({ glow: 'full', theme: 'glacier', accent: 'theme' }) === 'full'

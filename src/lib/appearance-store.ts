@@ -189,4 +189,8 @@ export function applyAppearance(record: AppearanceRecord): void {
   // One flag, not a theme name, so index.css resolves every accent to its paper step with one rule pair.
   if (isLightTheme(record.theme)) el.setAttribute('data-canvas', 'light')
   else el.removeAttribute('data-canvas')
+  // The phone's own bar and the installed app's frame follow the canvas, so a light theme is not framed in violet.
+  const canvas = typeof getComputedStyle === 'function' ? getComputedStyle(el).getPropertyValue('--background').trim() : ''
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (meta && canvas) meta.setAttribute('content', canvas)
 }
