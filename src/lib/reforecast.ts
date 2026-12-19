@@ -179,7 +179,9 @@ export async function applyReforecast(params: {
   const { profileId, profile, current, planCreatedAt, today, now } = params
   const mesocycle = current()
   if (mesocycle.length === 0 || !planCreatedAt) return null
-  const throughDate = params.todayFinished ? today : (() => { const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10) })()
+  const { addDays } = await import('./session-move')
+  // The day before, as a LOCAL calendar date (test:local-dates): today is the app's local date.
+  const throughDate = params.todayFinished ? today : addDays(today, -1)
   const { getActiveMesocycleWeek } = await import('./calculations')
   const { getExerciseHistory } = await import('./exercise-history')
   const { getExerciseId } = await import('./exercise-db')
