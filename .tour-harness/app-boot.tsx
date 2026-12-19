@@ -21,6 +21,7 @@ import { createRoot } from 'react-dom/client'
 import '@/index.css'
 import App from '@/App'
 import { AppearanceProvider } from '@/hooks/useAppearance'
+import { getAppearance, applyAppearance } from '@/lib/appearance-store'
 import { AppErrorBoundary } from '@/components/AppErrorBoundary'
 import { setSupabaseClient } from '@/lib/supabase'
 import './fake-health'
@@ -28,6 +29,9 @@ import './fake-strap'
 import { makeFakeSupabase, type Db } from './fake-supabase'
 import { setDevClockOverride } from '@/lib/dev-clock'
 import { generateMesocycle, setRandomSource } from '@/lib/exercise-plan'
+
+// main.tsx's first line, so a saved theme is worn from the first frame here as on the phone (19 Dec 2026, verify:theme-screens).
+applyAppearance(getAppearance())
 import { toRow } from '@/lib/mesocycle-shape'
 import { stampEngineVersion } from '@/lib/plan-version'
 import { seededRngFromKey } from '@/lib/seeded-random'

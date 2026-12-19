@@ -1,8 +1,8 @@
 // ---------------------------------------------------------------------------
 // The Appearance sheet.
 //
-// WHY IT IS SHAPED LIKE THIS. There are 5 themes x 6 accents x 3 glow levels
-// = 90 combinations, and they used to be chosen from inside a dialog that
+// WHY IT IS SHAPED LIKE THIS. There are 31 themes x 9 accents x 3 glow levels
+// (since 19 Dec 2026), and they used to be chosen from inside a dialog that
 // covers the app it is repainting. You picked blind and found out afterwards.
 // So the controls sit under a live preview of the real Home, painted from the
 // tokens the choice actually sets — a bad pairing is visible before it is
@@ -15,13 +15,22 @@
 // the first chip, and its swatch shows the CURRENT theme's accent, so it
 // changes as the theme does.
 // ---------------------------------------------------------------------------
-import { Check, RotateCcw, AlertTriangle } from 'lucide-react'
+import { Check, RotateCcw, AlertTriangle, Monitor } from 'lucide-react'
 import type { GlowLevel } from '@/lib/appearance-store'
-import { DEFAULT_APPEARANCE } from '@/lib/appearance-store'
+import { DEFAULT_APPEARANCE, isLightTheme, SYSTEM_DARK_THEME, SYSTEM_LIGHT_THEME } from '@/lib/appearance-store'
 import {
-  THEME_PREVIEWS, ACCENT_PREVIEWS, ACCENT_ORDER, THEME_ORDER, THEME_INKS,
-  resolveAccentColor, contrastRatio, CONTRAST_FLOOR,
+  THEME_PREVIEWS, ACCENT_PREVIEWS, ACCENT_ORDER, DARK_THEME_ORDER, LIGHT_THEME_ORDER,
+  resolveAccentColor, resolveInkOnAccent, contrastRatio, CONTRAST_FLOOR,
 } from '@/lib/appearance-palette'
+
+/**
+ * What "Match system" picks (back 19 Dec 2026 with the light themes). The phone says one bit, light or dark, and the
+ * honest answer to one bit is the default of each kind, said beside the button so nobody has to work out what it did.
+ */
+function systemTheme(): ThemeName {
+  if (typeof window === 'undefined' || !window.matchMedia) return SYSTEM_DARK_THEME
+  return window.matchMedia('(prefers-color-scheme: light)').matches ? SYSTEM_LIGHT_THEME : SYSTEM_DARK_THEME
+}
 import type { ThemeName } from '@/lib/appearance-store'
 import type { AppearanceController } from '@/hooks/useAppearance'
 
@@ -41,7 +50,8 @@ function HomePreview({ theme, accent, glow }: { theme: ThemeName; accent: typeof
   const t = THEME_PREVIEWS[theme]
   const a = resolveAccentColor(theme, accent)
   const strength = glow === 'off' ? 0 : glow === 'subtle' ? 0.5 : 1
-  const halo = strength === 0 ? undefined : `0 0 ${Math.round(18 * strength)}px ${a}${Math.round(strength * 90).toString(16).padStart(2, '0')}`
+  // On paper a halo is a smudge: the preview draws the app's drop shadow there, as the app does.
+  const halo = isLightTheme(theme) ? (strength === 0 ? undefined : `0 6px 16px ${a}40`) : strength === 0 ? undefined : `0 0 ${Math.round(18 * strength)}px ${a}${Math.round(strength * 90).toString(16).padStart(2, '0')}`
   return (
     <div
       className="overflow-hidden rounded-xl p-3"
@@ -64,7 +74,7 @@ function HomePreview({ theme, accent, glow }: { theme: ThemeName; accent: typeof
       <p className="mt-2.5 text-[0.9375rem] font-semibold" style={{ color: t.text }}>Full Body Power</p>
       <p className="text-[0.6875rem]" style={{ color: t.muted }}>6 exercises · ~52 min</p>
       <div className="mt-2 flex h-[30px] items-center justify-center rounded-[9px] text-[0.75rem] font-semibold"
-        style={{ background: a, color: THEME_INKS[theme].primaryForeground, boxShadow: halo }}>
+        style={{ background: a, color: resolveInkOnAccent(theme, accent), boxShadow: halo }}>
         Start session
       </div>
       <div className="mt-2.5 flex items-baseline gap-1.5">
@@ -91,12 +101,15 @@ function HomePreview({ theme, accent, glow }: { theme: ThemeName; accent: typeof
 export function AppearanceSection({ appearance }: { appearance: AppearanceController }) {
   const { theme, accent, glow } = appearance
   const t = THEME_PREVIEWS[theme]
-  // The colour a button, a link and the glow sample are painted in. Every theme is dark (27 Nov 2026), so the fill
-  // and the words are one colour again; the guard still measures it, and stays quiet on every shipped pair.
+  // TWO COLOURS on paper (19 Dec 2026, light themes back): `resolved` is the button and the glow sample, `ink` is what a
+  // link, a best and the active tab are printed in. The guard measures the INK, the job that fails first.
   const resolved = resolveAccentColor(theme, accent)
-  const ratio = contrastRatio(resolved, t.canvas)
+  const ink = resolveAccentColor(theme, accent, /* forText */ true)
+  const ratio = contrastRatio(ink, t.canvas)
   const lowContrast = ratio < CONTRAST_FLOOR
-  const effectiveGlow: GlowLevel = glow
+  const glowClamped = isLightTheme(theme) && glow === 'full'
+  // What the preview must show: the glow applied, not the glow stored.
+  const effectiveGlow: GlowLevel = glowClamped ? 'subtle' : glow
   const isDefault = theme === DEFAULT_APPEARANCE.theme && accent === DEFAULT_APPEARANCE.accent && glow === DEFAULT_APPEARANCE.glow
 
   return (
@@ -118,14 +131,32 @@ export function AppearanceSection({ appearance }: { appearance: AppearanceContro
           <p className="mt-0.5 text-xs text-muted-foreground">
             Sets canvas, surfaces and text. Complete stays green and attention stays amber in every theme, so status never depends on your pick.
           </p>
-          {/* FIVE CARDS, ONE ROW OF THREE AND ONE OF TWO: Nightshift and the four violet themes of 27 Nov 2026. */}
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            {THEME_ORDER.map(name => {
+          {/* MATCH SYSTEM, first: not a theme of its own, it picks the default of whichever kind the phone is in and says
+              which. Then Dark and Light, each in his order (19 Dec 2026). */}
+          <button
+            type="button"
+            onClick={() => appearance.setTheme(systemTheme())}
+            className="hit-slop-44 mt-3 inline-flex min-h-[38px] items-center gap-2 rounded-full px-3 text-[0.75rem]"
+            style={{ background: 'var(--surface-raised)' }}
+          >
+            <Monitor className="size-3.5" />
+            Match system
+            <span className="text-[color:var(--muted-foreground)]">· {THEME_PREVIEWS[systemTheme()].label}</span>
+          </button>
+          {[
+            { label: 'Dark', names: DARK_THEME_ORDER },
+            { label: 'Light', names: LIGHT_THEME_ORDER },
+          ].map(group => (
+          <div key={group.label}>
+          <p className="ds-label mt-3" data-theme-group={group.label}>{group.label}</p>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            {group.names.map(name => {
               const p = THEME_PREVIEWS[name]
               const active = theme === name
-              // Each card previews the theme WITH the accent currently chosen,
-              // so the pair is judged together rather than one at a time.
+              // Each card previews the theme WITH the accent currently chosen, so the pair is judged together. Its tick
+              // and bar are fills; its NAME is words, which on paper take the deeper step.
               const cardAccent = resolveAccentColor(name, accent)
+              const cardInk = resolveAccentColor(name, accent, /* forText */ true)
               return (
                 <button
                   key={name}
@@ -139,24 +170,26 @@ export function AppearanceSection({ appearance }: { appearance: AppearanceContro
                     boxShadow: active ? `0 0 0 1px ${cardAccent}` : undefined,
                   }}
                 >
-                  <span className="flex items-center justify-between">
-                    <span className="text-[0.75rem] font-semibold" style={{ color: active ? cardAccent : p.text }}>{p.label}</span>
+                  <span className="flex items-center justify-between gap-1">
+                    <span className="text-[0.75rem] font-semibold leading-tight" style={{ color: active ? cardInk : p.text }}>{p.label}</span>
                     {active && (
                       <span className="flex size-[14px] shrink-0 items-center justify-center rounded-full" style={{ background: cardAccent }}>
-                        <Check className="size-2" style={{ color: p.canvas }} />
+                        <Check className="size-2" style={{ color: resolveInkOnAccent(name, accent) }} />
                       </span>
                     )}
                   </span>
-                  <span className="mt-1.5 block h-[20px] rounded-md" style={{ background: p.surface }} />
-                  <span className="mt-1.5 flex items-center gap-1.5">
-                    <span className="h-[6px] flex-1 rounded-full" style={{ background: cardAccent }} />
-                    <span className="size-[12px] rounded-[4px]" style={{ background: p.surface }} />
+                  {/* THE SWATCH: the theme's card on its canvas, its accent beside it. */}
+                  <span className="mt-1.5 flex items-center gap-1.5" data-theme-swatch>
+                    <span className="block h-[14px] flex-1 rounded-md" style={{ background: p.card ?? p.surface, border: `1px solid ${p.hairline}` }} />
+                    <span className="size-[14px] shrink-0 rounded-[4px]" style={{ background: cardAccent }} />
                   </span>
                   <span className="mt-1.5 block text-[0.5625rem] leading-tight" style={{ color: p.muted }}>{p.subtitle}</span>
                 </button>
               )
             })}
           </div>
+          </div>
+          ))}
         </div>
 
         {/* ACTION COLOUR — names visible, not aria-label-only. A row of
@@ -174,7 +207,7 @@ export function AppearanceSection({ appearance }: { appearance: AppearanceContro
               // promise a brightness the words never have. 'theme' has no
               // colour of its own, so its swatch borrows the theme's and
               // moves when the theme does.
-              const swatch = resolveAccentColor(theme, value)
+              const swatch = resolveAccentColor(theme, value, /* forText */ true)
               const glowRgb = a.glowRgb ?? '255,255,255'
               return (
                 <button
@@ -214,6 +247,7 @@ export function AppearanceSection({ appearance }: { appearance: AppearanceContro
           <p className="text-sm font-medium">Glow</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
             Halos on the action button, active states and key numbers
+            {glowClamped && <span className="text-[color:var(--role-warn-text)]"> — clamped to subtle on {t.label}</span>}
           </p>
           <div className="mt-3 flex items-center gap-2">
             <div className="flex flex-1 gap-[3px] rounded-xl bg-background p-[3px]">

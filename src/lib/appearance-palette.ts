@@ -14,6 +14,8 @@
 // that lies about what you are choosing.
 // ---------------------------------------------------------------------------
 import type { ThemeName, AccentOverride } from './appearance-store'
+import { isLightTheme } from './appearance-store'
+import { PALETTE_PREVIEWS, PALETTE_INKS, PALETTE_DARK_IDS, PALETTE_LIGHT_IDS, LIGHT_ACCENT_STEPS } from './palette-themes'
 
 export interface ThemePreview {
   label: string
@@ -27,6 +29,11 @@ export interface ThemePreview {
   /** The theme's own accent: the fill of a button and the colour of its words. */
   accent: string
   accent2: string
+  /** The card and secondary surfaces, where the generator records them (the 26 palette themes). */
+  card?: string
+  secondary?: string
+  /** Paints on paper (data-canvas="light"). */
+  light?: boolean
 }
 
 export const THEME_PREVIEWS: Record<ThemeName, ThemePreview> = {
@@ -60,6 +67,8 @@ export const THEME_PREVIEWS: Record<ThemeName, ThemePreview> = {
     text: '#F0F5FA', muted: '#95A2C8', hairline: 'rgba(240,245,250,.11)',
     accent: '#5EE08A', accent2: '#34C46A',
   },
+  // His twenty-six palettes (19 Dec 2026), generated with their tokens by scripts/gen-palette-themes.ts.
+  ...PALETTE_PREVIEWS,
 }
 
 export interface AccentPreview {
@@ -82,16 +91,31 @@ export const ACCENT_PREVIEWS: Record<AccentOverride, AccentPreview> = {
   gold:   { label: 'Gold',   bright: '#FFD166', deep: '#E6B02E', glowRgb: '255,209,102' },
 }
 
-/** Nightshift first (the default), then the four of 27 Nov 2026 in his order: red, purple, blue, green. */
-export const THEME_ORDER: ThemeName[] = ['nightshift', 'ruby', 'amethyst', 'sapphire', 'emerald']
+/** Nightshift first (the default), then the four of 27 Nov 2026 in his order: red, purple, blue, green; then his
+ * dark palettes, then his light ones, each in the order he sent them (19 Dec 2026). */
+export const DARK_THEME_ORDER: ThemeName[] = ['nightshift', 'ruby', 'amethyst', 'sapphire', 'emerald', ...PALETTE_DARK_IDS]
+export const LIGHT_THEME_ORDER: ThemeName[] = [...PALETTE_LIGHT_IDS]
+export const THEME_ORDER: ThemeName[] = [...DARK_THEME_ORDER, ...LIGHT_THEME_ORDER]
 export const ACCENT_ORDER: AccentOverride[] = ['theme', 'mint', 'coral', 'violet', 'sky', 'lime', 'amber', 'rose', 'gold']
 
 /**
- * The colour a given theme+accent pair actually paints with: 'theme' has no colour of its own and borrows the
- * theme's; any other accent is its bright end. Every theme is dark, so a button and a word share one colour.
+ * The colour a given theme+accent pair actually paints with. On a dark canvas a button and a word share one colour
+ * ('theme' borrows the theme's, an override is its bright end). On paper they split: the FILL is the accent's paper
+ * step and the WORDS (`forText`) its deeper words step, or the theme's own --primary-text.
  */
-export function resolveAccentColor(theme: ThemeName, accent: AccentOverride): string {
+export function resolveAccentColor(theme: ThemeName, accent: AccentOverride, forText = false): string {
+  if (isLightTheme(theme)) {
+    if (accent === 'theme') return forText ? THEME_INKS[theme].primaryText! : THEME_PREVIEWS[theme].accent
+    const step = LIGHT_ACCENT_STEPS[accent]
+    return forText ? step.text : step.dark
+  }
   return ACCENT_PREVIEWS[accent].bright ?? THEME_PREVIEWS[theme].accent
+}
+
+/** The ink printed ON the pair's fill: the theme's own, or on paper an override's own. */
+export function resolveInkOnAccent(theme: ThemeName, accent: AccentOverride): string {
+  if (isLightTheme(theme) && accent !== 'theme') return LIGHT_ACCENT_STEPS[accent].on
+  return THEME_INKS[theme].primaryForeground
 }
 
 // --- WCAG contrast, for the guard ------------------------------------------
@@ -151,6 +175,8 @@ export interface ThemeInk {
   roleAiText: string
   /** The ink printed ON --primary. Per theme since 6 Sep 2026. */
   primaryForeground: string
+  /** --primary-text: the accent's WORDS colour (the accent itself on a dark canvas). */
+  primaryText?: string
 }
 
 export const THEME_INKS: Record<ThemeName, ThemeInk> = {
@@ -159,4 +185,5 @@ export const THEME_INKS: Record<ThemeName, ThemeInk> = {
   amethyst:   { textTertiary: '#C9BDF0', numHero: '#F1ECFF', roleAiText: '#E0D8FF', primaryForeground: '#1A0B45' },
   sapphire:   { textTertiary: '#C0C8EA', numHero: '#E6F1FF', roleAiText: '#DAD5FA', primaryForeground: '#04213F' },
   emerald:    { textTertiary: '#C0C9E2', numHero: '#E6FCEE', roleAiText: '#DAD5FA', primaryForeground: '#052A14' },
+  ...PALETTE_INKS,
 }
