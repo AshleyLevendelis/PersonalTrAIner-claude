@@ -140,8 +140,17 @@ function floorMainLift(w: MesocycleWeek, dayName: string, i: number, his: Exerci
   const floor = earned == null ? null : loadableAtLeast(slot.name, earned)
   if (floor == null || (slot.suggested_load_kg != null && slot.suggested_load_kg >= floor)) return w
   if (loadRuleApplies(w, profile, slot.name, floor)) return w
-  const r = patchBlockFromLiftedKg([w], profile, { blockNumber: w.block_number ?? 1, dayName, exIndex: i, exerciseName: slot.name, liftedKg: floor, fromWeekInBlock: w.week_in_block ?? 1 })
+  const r = patchBlockFromLiftedKg([w], profile, { blockNumber: w.block_number ?? 1, dayName, exIndex: i, exerciseName: slot.name, liftedKg: floor, fromWeekInBlock: w.week_in_block ?? 1, ...carriedMark(his) })
   return r.patched || r.unmarked ? r.next[0] : w
+}
+
+/**
+ * WHAT THE CARRIED WEIGHT WAS (the lead's re-review of W6, item 5): a rebuild carries his earned number, and a number the
+ * plan FORECAST from his log is carried as a forecast, never stamped as one he lifted (the coach would call a forecast
+ * "your own logged sets"). A row that held both marks keeps both. Anything else is carried as before.
+ */
+export function carriedMark(his: Pick<Exercise, 'load_source' | 'load_from_log'>): { as?: 'forecast'; liftedToo?: boolean } {
+  return his.load_source === 'log_forecast' ? { as: 'forecast', liftedToo: !!his.load_from_log } : {}
 }
 
 /** A lift the card names: new to this day, and what of his it stands in for when one of his could not stay. */
@@ -307,7 +316,7 @@ export async function keepHisLifts(
         // load rule (as the road carries one for a lift it kept by name).
         const carried = earnedMainKg(pick, replaced.reps)
         if (opts.loadCarries && carried != null && replaced.suggested_load_kg != null && carried > replaced.suggested_load_kg && !loadRuleApplies(w, profile, replaced.name, carried)) {
-          const r = patchBlockFromLiftedKg([w], profile, { blockNumber: w.block_number ?? 1, dayName: day.day, exIndex: i, exerciseName: replaced.name, liftedKg: carried, fromWeekInBlock: w.week_in_block ?? 1 })
+          const r = patchBlockFromLiftedKg([w], profile, { blockNumber: w.block_number ?? 1, dayName: day.day, exIndex: i, exerciseName: replaced.name, liftedKg: carried, fromWeekInBlock: w.week_in_block ?? 1, ...carriedMark(pick) })
           if (r.patched || r.unmarked) w = r.next[0]
         }
         if (main) w = floorMainLift(w, day.day, i, pick, profile, opts.loadCarries)

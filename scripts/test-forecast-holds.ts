@@ -154,6 +154,71 @@ console.log('\n4. The sweep itself (applyReforecast, the fake database): no fore
   localStorage.removeItem('red_flag_p1')
 }
 
+console.log('\n5. A rebuild carries a forecast AS a forecast (item 5); a forecast over a lifted row keeps the lifted mark (N3)')
+{
+  const { keepHisLifts } = await import('../src/lib/keep-his-lifts')
+  const { isMainLiftSlot } = await import('../src/lib/mesocycle-edit')
+  const { coachLoadSourceKey } = await import('../src/lib/coach-load-source')
+  const { loadSetByAnotherRoad } = await import('../src/lib/exercise-plan')
+  const W = B + 1
+  const week = plan.find(w => w.week_number === W)!
+  const day = week.days.find(d => d.exercises.some(e => isMainLiftSlot(e) && (e.suggested_load_kg ?? 0) > 0))!
+  const i = day.exercises.findIndex(e => isMainLiftSlot(e) && (e.suggested_load_kg ?? 0) > 0)
+  const main = day.exercises[i]
+  const raised = (main.suggested_load_kg ?? 0) + 10
+  const hisWeek = (mark: Partial<typeof main>) => ({ ...week, days: week.days.map(d => (d.day === day.day ? { ...d, exercises: d.exercises.map((e, j) => (j === i ? { ...e, suggested_load_kg: raised, ...mark } : e)) } : d)) })
+  // The fresh day is a DIFFERENT session (its last exercise gone), so the keep pass rebuilds it rather than handing his
+  // old day back whole (a day whose shape did not change keeps his rows, marks and all, and would prove nothing).
+  const freshWeek = { ...week, days: week.days.map(d => (d.day === day.day ? { ...d, exercises: d.exercises.slice(0, -1) } : d)) }
+  const rebuild = async (mark: Partial<typeof main>) => {
+    const out = await keepHisLifts([hisWeek(mark)], [freshWeek], (_w, n) => n === day.day, { liveWeek: B, exclusions: [], profileFor: () => p, loadCarries: true })
+    return out.weeks[0].days.find(d => d.day === day.day)!.exercises[i]
+  }
+  const realLog2 = console.log; console.log = () => {}
+  const fc = await rebuild({ load_source: 'log_forecast', load_from_log: undefined })
+  const lifted = await rebuild({ load_from_log: true, load_source: undefined })
+  const both = await rebuild({ load_source: 'log_forecast', load_from_log: true })
+  console.log = realLog2
+  check(`harness: the rebuild carries the earned ${main.name} weight (${main.suggested_load_kg} -> ${fc.suggested_load_kg}) into a rebuilt day (${day.exercises.length} -> ${freshWeek.days.find(d => d.day === day.day)!.exercises.length} exercises)`, (fc.suggested_load_kg ?? 0) > (main.suggested_load_kg ?? 0) && i < day.exercises.length - 1, fc.suggested_load_kg)
+  check('a carried FORECAST stays the plan\'s forecast: log_forecast, never stamped as lifted', fc.load_source === 'log_forecast' && !fc.load_from_log, { src: fc.load_source, log: fc.load_from_log })
+  check('...so the coach never calls it "your own logged sets"', coachLoadSourceKey(fc, false) === 'log_forecast')
+  check('a carried LIFTED weight is still his lifted weight', !!lifted.load_from_log && lifted.load_source !== 'log_forecast' && coachLoadSourceKey(lifted, false) === 'history', { src: lifted.load_source, log: lifted.load_from_log })
+  check('a row holding both marks keeps both', both.load_source === 'log_forecast' && !!both.load_from_log, { src: both.load_source, log: both.load_from_log })
+
+  // THE OTHER ROAD: his accessory brought back in place of a DIFFERENT fresh lift of the same movement (its weight
+  // converted to the fresh reps and carried, keep-his-lifts' replacement branch).
+  const { getConstrainedPool } = await import('../src/lib/exercise-plan')
+  const { isExternallyLoaded } = await import('../src/lib/load-prescription')
+  const { getExerciseEntry } = await import('../src/lib/exercise-db')
+  const pool = getConstrainedPool(p, [], { skipStyle: true })
+  const sameMove = (a: string, x: { name: string; movement_pattern?: string }) => x.name !== a && x.movement_pattern === getExerciseEntry(a)?.movement_pattern && isExternallyLoaded(x as never)
+  const k = day.exercises.findIndex((e, j) => j !== i && !isMainLiftSlot(e) && (e.suggested_load_kg ?? 0) > 0 && pool.some(x => sameMove(e.name, x)))
+  const acc = day.exercises[k]
+  const other = acc ? pool.find(x => sameMove(acc.name, x)) : undefined
+  check('harness: an accessory with another loaded lift of its movement', !!acc && !!other && !!getExerciseEntry(acc.name), acc?.name)
+  if (acc && other) {
+    // A different session again (its last exercise gone), with the fresh plan's own lift where his accessory was.
+    const freshDay = { ...week, days: week.days.map(d => (d.day === day.day ? { ...d, exercises: d.exercises.map((e, j) => (j === k ? { ...e, name: other.name } : e)).filter((_, j) => j !== d.exercises.length - 1 || j === k || j === i) } : d)) }
+    const accHis = { ...week, days: week.days.map(d => (d.day === day.day ? { ...d, exercises: d.exercises.map((e, j) => (j === k ? { ...e, suggested_load_kg: (e.suggested_load_kg ?? 0) * 1.5, load_source: 'log_forecast' as const, load_from_log: undefined } : e)) } : d)) }
+    console.log = () => {}
+    const out = await keepHisLifts([accHis], [freshDay], (_w, n) => n === day.day, { liveWeek: B, exclusions: [], profileFor: () => p, loadCarries: true })
+    console.log = realLog2
+    const back = out.weeks[0].days.find(d => d.day === day.day)!.exercises.find(e => e.name === acc.name)
+    check(`his ${acc.name} comes back in place of ${other.name}, its forecast weight carried and re-priced (${back?.suggested_load_kg}, never his row as it was: ${(acc.suggested_load_kg ?? 0) * 1.5})`, !!back && (back.suggested_load_kg ?? 0) > (acc.suggested_load_kg ?? 0) && back.suggested_load_kg !== (acc.suggested_load_kg ?? 0) * 1.5, back?.suggested_load_kg)
+    check('...still the plan\'s forecast, never stamped as lifted', back?.load_source === 'log_forecast' && !back?.load_from_log, { src: back?.load_source, log: back?.load_from_log })
+  } else { check('his accessory comes back', false); check('...as a forecast', false) }
+
+  // N3: the forecast written over a week whose row is already a weight he LIFTED keeps the lifted mark (the floor the
+  // settle passes never pull under), and the coach still calls the number the plan's forecast.
+  const liftedPlan = JSON.parse(JSON.stringify(plan)) as MesocycleWeek[]
+  for (const w of liftedPlan) if (w.week_number === B + 1) for (const d of w.days) for (const e of d.exercises) if (e.name === BENCH) e.load_from_log = true
+  const r = forecast(liftedPlan, histOf(DAY, [[KG, 10], [KG, 10], [KG, 9]]))
+  const row = r.next.find(w => w.week_number === B + 1)!.days.flatMap(d => d.exercises).find(e => e.name === BENCH)!
+  check(`harness: the forecast raised that lifted row (${P2} -> ${row.suggested_load_kg})`, (row.suggested_load_kg ?? 0) > P2)
+  check('N3: ...and kept the lifted mark (no settle pass may lower it), marked as the plan\'s forecast', !!row.load_from_log && loadSetByAnotherRoad(row) && row.load_source === 'log_forecast', { log: row.load_from_log, src: row.load_source })
+  check('N3: ...the coach calls it the plan\'s forecast', coachLoadSourceKey(row, false) === 'log_forecast')
+}
+
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.log(`${failures} forecast-hold check(s) FAILED`); process.exit(1) }
 console.log('All forecast-hold checks passed.')

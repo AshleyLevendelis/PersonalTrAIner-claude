@@ -50,6 +50,9 @@ export interface LiftedAnchor {
   /** 'forecast': a week AHEAD worked out from his log (reforecast.ts), marked as the plan's forecast (load_source
    *  'log_forecast'), never as a weight he lifted (no load_from_log: item 5). Absent: a weight he lifted. */
   as?: 'forecast'
+  /** With `as: 'forecast'`: the weight being carried was ALSO one he lifted (a rebuild carrying a row that held both marks;
+   *  the lead's re-review N3). The lifted mark is kept beside the forecast's. */
+  liftedToo?: boolean
 }
 
 /**
@@ -158,7 +161,12 @@ export function patchBlockFromLiftedKg(
       load_hold: load.hold ?? undefined,
       // Her own lifted weight, so the proportion clamps leave it standing (types.ts, load_from_log). A FORECAST is not one
       // (item 5): the plan's own number, inside the clamps, and the coach calls it the plan's forecast.
-      ...(anchor.as === 'forecast' ? { load_from_log: undefined, load_source: 'log_forecast' as const } : { load_from_log: true }),
+      // A FORECAST OVER A WEIGHT HE LIFTED KEEPS THE LIFTED MARK (the lead's re-review N3): the forecast only ever raises,
+      // and the mark is the floor the settle passes never pull under (loadSetByAnotherRoad); the coach still calls the
+      // number the plan's forecast (coachLoadSourceKey reads log_forecast first).
+      ...(anchor.as === 'forecast'
+        ? { load_from_log: target.load_from_log || anchor.liftedToo ? true : undefined, load_source: 'log_forecast' as const }
+        : { load_from_log: true }),
       // A weight she lifted is no longer the find-your-weight guess (B5e F2): the 28-week hold reads it again.
       find_weight_price: undefined,
     }

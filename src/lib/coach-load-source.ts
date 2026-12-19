@@ -80,8 +80,12 @@ export function coachLoadSourceKey(ex: Row, calibrationWeek: boolean, live: Live
   // be called his own history (the lead's review of round 7, M6).
   if (live.related?.has(ex.name)) return 'related_lift'
   if ((ex.load_source as string | undefined) === 'related_lift') return 'related_lift'
-  if (live.fromLog?.has(ex.name) || ex.load_from_log) return 'history'
   const stored = ex.load_source as string | undefined
+  // TODAY'S CARD priced from his log is his history; a week AHEAD the plan forecast is the plan's forecast, even over a
+  // row that also holds a weight he lifted (N3: the forecast only raises it, so the number is not one he has lifted).
+  if (live.fromLog?.has(ex.name)) return 'history'
+  if (stored === 'log_forecast') return 'log_forecast'
+  if (ex.load_from_log) return 'history'
   // A later block priced from the testing week's build-up is an ESTIMATE, never his history (M2).
   if (stored === 'ramp_estimate') return 'ramp_estimate'
   // A week ahead re-forecast from his log is the plan's forecast, never his history (item 5).
