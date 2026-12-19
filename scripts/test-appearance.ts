@@ -18,18 +18,27 @@
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { DEFAULT_APPEARANCE, getAppearance, type ThemeName } from '../src/lib/appearance-store'
+import { DEFAULT_APPEARANCE, getAppearance, isLightTheme, resolveGlow, SYSTEM_LIGHT_THEME, SYSTEM_DARK_THEME, type ThemeName } from '../src/lib/appearance-store'
 import {
-  THEME_PREVIEWS, ACCENT_PREVIEWS, THEME_ORDER, ACCENT_ORDER,
-  THEME_INKS, CONTRAST_FLOORS, resolveAccentColor,
+  THEME_PREVIEWS, ACCENT_PREVIEWS, THEME_ORDER, ACCENT_ORDER, DARK_THEME_ORDER, LIGHT_THEME_ORDER,
+  THEME_INKS, CONTRAST_FLOORS, resolveAccentColor, resolveInkOnAccent,
   contrastRatio, luminance, CONTRAST_FLOOR,
 } from '../src/lib/appearance-palette'
+import { LIGHT_ACCENT_STEPS, PALETTE_THEME_IDS } from '../src/lib/palette-themes'
+import { mix as oklabMix } from './gen-palette-themes'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const css = readFileSync(join(ROOT, 'src/index.css'), 'utf8')
 const store = readFileSync(join(ROOT, 'src/lib/appearance-store.ts'), 'utf8')
 const sheet = readFileSync(join(ROOT, 'src/components/AppearanceSection.tsx'), 'utf8')
 const profile = readFileSync(join(ROOT, 'src/components/ProfileScreen.tsx'), 'utf8')
+
+/** sRGB mix, for the colour behind a button's words (the middle of its gradient). */
+function mixHex(a: string, b: string, t: number): string {
+  const p = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))
+  const [x, y] = [p(a), p(b)]
+  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('')
+}
 
 let failures = 0
 const check = (label: string, ok: boolean, extra?: unknown) => {
@@ -44,14 +53,19 @@ check('...and it is the shipped default', DEFAULT_APPEARANCE.accent === 'theme')
 check('every accent the type allows has a chip', ACCENT_ORDER.length === Object.keys(ACCENT_PREVIEWS).length,
   { order: ACCENT_ORDER.length, previews: Object.keys(ACCENT_PREVIEWS).length })
 check('every theme the type allows has a card', THEME_ORDER.length === Object.keys(THEME_PREVIEWS).length)
-// FIVE themes since 27 Nov 2026 (Ashley: keep Nightshift, replace the other eight with violet-backed themes in red,
-// purple, blue and green), nine accent chips (8 hues + "Match theme"). Pinned so the number is a decision.
-check('...and there are five themes and nine accent chips (sanity check on this check)',
-  THEME_ORDER.length === 5 && ACCENT_ORDER.length === 9, { themes: THEME_ORDER.length, accents: ACCENT_ORDER.length })
+// THIRTY-ONE themes since 19 Dec 2026: the five violet ones of 27 Nov and his twenty-six palettes (fifteen dark,
+// eleven light), nine accent chips (8 hues + "Match theme"). Pinned so the number is a decision.
+check('...and there are 31 themes (20 dark, 11 light) and nine accent chips (sanity check on this check)',
+  THEME_ORDER.length === 31 && DARK_THEME_ORDER.length === 20 && LIGHT_THEME_ORDER.length === 11 && ACCENT_ORDER.length === 9,
+  { themes: THEME_ORDER.length, dark: DARK_THEME_ORDER.length, light: LIGHT_THEME_ORDER.length, accents: ACCENT_ORDER.length })
+check('...his 26 palettes are all there, none twice', PALETTE_THEME_IDS.length === 26 && new Set(THEME_ORDER).size === 31)
 check('...of which eight accents are hues and one is "Match theme"',
   ACCENT_ORDER.filter(a => a !== 'theme').length === 8)
-check('...Nightshift first, then red, purple, blue, green in his order',
-  THEME_ORDER.join(',') === 'nightshift,ruby,amethyst,sapphire,emerald', THEME_ORDER)
+check('...Nightshift first, then red, purple, blue, green in his order, then his dark palettes in the order he sent them',
+  DARK_THEME_ORDER.join(',') === 'nightshift,ruby,amethyst,sapphire,emerald,glacier,pistachio,lavender,aqua,rubyred,desert,cyan,olive,peach,cherry,forest,mocha,merlot,slate,dusk', DARK_THEME_ORDER)
+check('...and his light palettes in the order he sent them',
+  LIGHT_THEME_ORDER.join(',') === 'blush,crimson,teal,sunset,nordic,royal,neutral,golden,emeraldgreen,azure,coralblush', LIGHT_THEME_ORDER)
+check('every light theme is marked light, and only those', THEME_ORDER.every(t => isLightTheme(t) === LIGHT_THEME_ORDER.includes(t) && !!THEME_PREVIEWS[t].light === isLightTheme(t)))
 
 console.log('\n2. Retired accent values migrate rather than vanishing\n')
 // Read the map out of the source: importing it would need it exported purely
@@ -73,9 +87,10 @@ check('the retired names are gone from the live set',
     clear: () => mem.clear(), key: () => null, get length() { return mem.size },
   } as Storage
   const readAs = (theme: string) => { mem.clear(); mem.set('fitplan_appearance_v2', JSON.stringify({ glow: 'full', theme, accent: 'theme' })); return getAppearance().theme }
+  // The three light themes of September open on paper again (19 Dec 2026): their nearest new light theme.
   for (const [from, to] of [
-    ['ember', 'ruby'], ['rosewood', 'ruby'], ['linen', 'ruby'], ['graphite', 'amethyst'],
-    ['midnight', 'sapphire'], ['frost', 'sapphire'], ['field', 'emerald'], ['daylight', 'nightshift'],
+    ['ember', 'ruby'], ['rosewood', 'ruby'], ['linen', 'sunset'], ['graphite', 'amethyst'],
+    ['midnight', 'sapphire'], ['frost', 'nordic'], ['field', 'emerald'], ['daylight', 'teal'],
   ] as const) check(`a saved ${from} opens as ${to}`, readAs(from) === to, readAs(from))
   check('a current theme reads back as itself', readAs('sapphire') === 'sapphire')
   check('an unknown theme falls back to Nightshift', readAs('neon') === 'nightshift')
@@ -96,8 +111,11 @@ for (const name of THEME_ORDER) {
   // whose entire job is showing you what you are choosing.
   check(`  ...and its --theme-primary matches the preview (${p.accent})`,
     new RegExp(`\\[data-theme="${name}"\\][\\s\\S]{0,1400}?--theme-primary:\\s*${p.accent};`, 'i').test(css), p.accent)
-  check(`  ...and its --primary-text is its accent`,
-    new RegExp(`\\[data-theme="${name}"\\][\\s\\S]{0,1600}?--primary-text:\\s*var\\(--theme-primary\\);`, 'i').test(css))
+  // A dark theme's words are its accent; on paper the words are their own deeper step (THEME_INKS.primaryText).
+  check(`  ...and its --primary-text is ${isLightTheme(name) ? 'its words step' : 'its accent'}`,
+    isLightTheme(name)
+      ? new RegExp(`\\[data-theme="${name}"\\][\\s\\S]{0,1600}?--primary-text:\\s*${THEME_INKS[name].primaryText};`, 'i').test(css)
+      : new RegExp(`\\[data-theme="${name}"\\][\\s\\S]{0,1600}?--primary-text:\\s*var\\(--theme-primary\\);`, 'i').test(css))
   check(`  ...and it defines --num-hero, --primary-foreground and the three role-ai tints`,
     ['--num-hero', '--primary-foreground', '--role-ai-bg', '--role-ai-border', '--role-ai-text'].every(tok =>
       new RegExp(`\\[data-theme="${name}"\\][\\s\\S]{0,1800}?${tok}:`, 'i').test(css)))
@@ -124,13 +142,27 @@ for (const a of ACCENT_ORDER) {
     new RegExp(`\\[data-accent="${a}"\\][^}]*--accent-bright:\\s*${bright};`, 'i').test(css))
 }
 
-console.log('\n4. Every theme is dark, and the paper rules went with the light ones\n')
-check('no light-canvas rule is left in the stylesheet', !/data-canvas/.test(css))
-check('...nor a light colour scheme', !/color-scheme:\s*light/.test(css))
-check('...and the store never sets the flag', !/data-canvas/.test(store))
-check('an accent override resolves to its bright end', resolveAccentColor('ruby', 'lime') === ACCENT_PREVIEWS.lime.bright)
+console.log('\n4. Light canvases are back, keyed off one flag\n')
+check('the store sets data-canvas="light" for a light theme and removes it otherwise',
+  /if \(isLightTheme\(record\.theme\)\) el\.setAttribute\('data-canvas', 'light'\)/.test(store) && /else el\.removeAttribute\('data-canvas'\)/.test(store))
+check('the paper override rule swaps every accent to its fill, words and ink steps',
+  /\[data-canvas="light"\]\[data-accent\]:not\(\[data-accent="theme"\]\)\s*\{[^}]*--theme-primary:\s*var\(--accent-dark\)[^}]*--primary-text:\s*var\(--accent-text\)[^}]*--primary-foreground:\s*var\(--accent-on\)/.test(css))
+for (const a of ACCENT_ORDER.filter(x => x !== 'theme')) {
+  const st = LIGHT_ACCENT_STEPS[a]
+  check(`${a} has its paper steps in index.css (${st.dark} / ${st.text} / ${st.on})`,
+    new RegExp(`\\[data-canvas="light"\\]\\[data-accent="${a}"\\]\\s*\\{\\s*--accent-dark:\\s*${st.dark};\\s*--accent-text:\\s*${st.text};\\s*--accent-on:\\s*${st.on};`, 'i').test(css))
+}
+check('every light theme says color-scheme: light', LIGHT_THEME_ORDER.every(t => new RegExp(`\\[data-theme="${t}"\\][^{]*\\{\\s*color-scheme:\\s*light`).test(css) || new RegExp(`\\[data-theme="${t}"\\](,\\s*\\[data-theme="[a-z]+"\\])*\\s*\\{\\s*color-scheme:\\s*light`).test(css)))
+check('...and no dark one does', DARK_THEME_ORDER.every(t => !new RegExp(`\\[data-theme="${t}"\\][^{]{0,400}\\{\\s*color-scheme:\\s*light`).test(css)))
+check('on paper a halo is clamped to subtle, and only on paper',
+  resolveGlow({ glow: 'full', theme: 'teal', accent: 'theme' }) === 'subtle' && resolveGlow({ glow: 'full', theme: 'glacier', accent: 'theme' }) === 'full'
+  && resolveGlow({ glow: 'off', theme: 'teal', accent: 'theme' }) === 'off')
+check('...and the clamp is what the store applies', /setAttribute\('data-glow', resolveGlow\(record\)\)/.test(store))
+check('"Match system" picks the default of each kind', SYSTEM_DARK_THEME === 'nightshift' && isLightTheme(SYSTEM_LIGHT_THEME) && /Match system/.test(sheet) && /setTheme\(systemTheme\(\)\)/.test(sheet))
+check('the sheet groups the themes under Dark and Light', /label: 'Dark', names: DARK_THEME_ORDER/.test(sheet) && /label: 'Light', names: LIGHT_THEME_ORDER/.test(sheet))
+check('an accent override resolves to its bright end on a dark canvas', resolveAccentColor('ruby', 'lime') === ACCENT_PREVIEWS.lime.bright)
+check('...and to its paper steps on a light one', resolveAccentColor('teal', 'lime') === LIGHT_ACCENT_STEPS.lime.dark && resolveAccentColor('teal', 'lime', true) === LIGHT_ACCENT_STEPS.lime.text)
 check('"Match theme" borrows the theme', THEME_ORDER.every(t => resolveAccentColor(t, 'theme') === THEME_PREVIEWS[t].accent))
-check('the stored glow is the glow applied (no clamp left to apply)', /setAttribute\('data-glow', record\.glow\)/.test(store))
 
 console.log('\n5. The contrast guard measures rather than asserts\n')
 check('black on white is 21:1', Math.round(contrastRatio('#000000', '#FFFFFF')) === 21)
@@ -142,7 +174,7 @@ check('luminance is ordered', luminance('#FFFFFF') > luminance('#808080') && lum
 const under: string[] = []
 for (const th of THEME_ORDER) {
   for (const ac of ACCENT_ORDER) {
-    const r = contrastRatio(resolveAccentColor(th, ac), THEME_PREVIEWS[th].canvas)
+    const r = contrastRatio(resolveAccentColor(th, ac, true), THEME_PREVIEWS[th].canvas)
     if (r < CONTRAST_FLOOR) under.push(`${th}+${ac} ${r.toFixed(2)}:1`)
   }
 }
@@ -160,8 +192,8 @@ check('the guard still fires on a colour that genuinely fails',
 
 check('the guard exists and is a warning, not a block',
   /CONTRAST_FLOOR/.test(sheet) && !/disabled=\{lowContrast/.test(sheet))
-check('the in-app guard measures the accent the app paints against the canvas',
-  /const resolved = resolveAccentColor\(theme, accent\)/.test(sheet) && /contrastRatio\(resolved, t\.canvas\)/.test(sheet))
+check('the in-app guard measures the accent WORDS against the canvas (the job that fails first on paper)',
+  /const ink = resolveAccentColor\(theme, accent, \/\* forText \*\/ true\)/.test(sheet) && /contrastRatio\(ink, t\.canvas\)/.test(sheet))
 
 console.log('\n7. The sheet is wired, and chat settings left it\n')
 check('ProfileScreen renders the section', /<AppearanceSection appearance=\{appearance\} \/>/.test(profile))
@@ -207,7 +239,7 @@ console.log('\n9. The seven contrast floors, measured for every theme\n')
     ['foreground', CONTRAST_FLOORS.foreground, (t: ThemeName) => [THEME_PREVIEWS[t].text, THEME_PREVIEWS[t].canvas]],
     ['tertiary', CONTRAST_FLOORS.textTertiary, (t: ThemeName) => [THEME_INKS[t].textTertiary, THEME_PREVIEWS[t].canvas]],
     ['muted', CONTRAST_FLOORS.mutedForeground, (t: ThemeName) => [THEME_PREVIEWS[t].muted, THEME_PREVIEWS[t].canvas]],
-    ['prim-text', CONTRAST_FLOORS.primaryText, (t: ThemeName) => [THEME_PREVIEWS[t].accent, THEME_PREVIEWS[t].canvas]],
+    ['prim-text', CONTRAST_FLOORS.primaryText, (t: ThemeName) => [THEME_INKS[t].primaryText ?? THEME_PREVIEWS[t].accent, THEME_PREVIEWS[t].canvas]],
     ['num-hero', CONTRAST_FLOORS.numHero, (t: ThemeName) => [THEME_INKS[t].numHero, THEME_PREVIEWS[t].canvas]],
     ['ai-text', CONTRAST_FLOORS.roleAiText, (t: ThemeName) => [THEME_INKS[t].roleAiText, THEME_PREVIEWS[t].canvas]],
     ['on-fill', CONTRAST_FLOORS.primaryForeground, (t: ThemeName) => [THEME_INKS[t].primaryForeground, THEME_PREVIEWS[t].accent]],
@@ -225,25 +257,62 @@ console.log('\n9. The seven contrast floors, measured for every theme\n')
     console.log(`     ${t.padEnd(11)}${cells.join('')}`)
   }
   check(`all ${THEME_ORDER.length} themes clear all ${COLS.length} floors`, below.length === 0, below)
-}
 
-console.log('\n10. ...and every theme x accent pair, on the two the accent moves\n')
-// An accent override replaces the fill and its words; the theme's own ink stays on the fill. Both floors hold for all
-// 45 pairs, with NO named exceptions: the six light-canvas shortfalls went with the light themes.
-{
-  const textBelow: string[] = []
-  const inkBelow: string[] = []
+  // ...AND ON EVERY SURFACE, not only the canvas (19 Dec 2026): words sit on cards and on the secondary panel too. The
+  // palette themes record both; the five violet ones are held by the canvas table above as before.
+  const surfBelow: string[] = []
   for (const t of THEME_ORDER) {
-    for (const a of ACCENT_ORDER) {
-      const rText = contrastRatio(resolveAccentColor(t, a), THEME_PREVIEWS[t].canvas)
-      if (rText < CONTRAST_FLOORS.primaryText) textBelow.push(`${t}+${a} ${rText.toFixed(2)}`)
-      const rInk = contrastRatio(THEME_INKS[t].primaryForeground, resolveAccentColor(t, a))
-      if (rInk < CONTRAST_FLOORS.primaryForeground) inkBelow.push(`${t}+${a} ${rInk.toFixed(2)}`)
+    const p = THEME_PREVIEWS[t]
+    for (const surf of [p.card, p.secondary].filter(Boolean) as string[]) {
+      for (const [name, floor, pair] of COLS) {
+        if (name === 'on-fill') continue
+        const fg = pair(t)[0]
+        const r = contrastRatio(fg, surf)
+        if (r < (name === 'foreground' ? 7 : 4.5)) surfBelow.push(`${t}.${name} on ${surf} ${r.toFixed(2)}`)
+      }
     }
   }
+  check('every word token reads at 4.5:1 (words at 7:1) on each palette theme\'s card and secondary panel too', surfBelow.length === 0, surfBelow)
+}
+
+console.log('\n10. ...and every theme x accent pair, on every surface, with the worst pair printed\n')
+// An accent override replaces the fill and its words; on paper it also carries its own ink. Three jobs per pair:
+// WORDS on the canvas, card and secondary (4.5:1); the INK on the fill and on the gradient's far side (4.5:1); and on
+// paper the FILL found against canvas and card (3:1, a control). No named exceptions.
+{
+  const textBelow: string[] = [], inkBelow: string[] = [], fillBelow: string[] = []
+  const worst = { text: { r: 99, at: '' }, ink: { r: 99, at: '' }, fill: { r: 99, at: '' } }
+  const note = (k: keyof typeof worst, r: number, at: string) => { if (r < worst[k].r) worst[k] = { r, at } }
+  for (const t of THEME_ORDER) {
+    const p = THEME_PREVIEWS[t]
+    const surfaces = [p.canvas, p.card, p.secondary].filter(Boolean) as string[]
+    for (const a of ACCENT_ORDER) {
+      const words = resolveAccentColor(t, a, true), fill = resolveAccentColor(t, a), ink = resolveInkOnAccent(t, a)
+      for (const sf of surfaces) {
+        const r = contrastRatio(words, sf); note('text', r, `${t}+${a} words ${words} on ${sf}`)
+        if (r < CONTRAST_FLOORS.primaryText) textBelow.push(`${t}+${a} ${r.toFixed(2)} on ${sf}`)
+      }
+      // A button is a gradient from the fill (lifted 16% toward white) to the deep end, and its words sit in the
+      // MIDDLE, so the ink is measured on the fill and on the gradient's midpoint (the colour behind the words).
+      const fill2 = a === 'theme' ? p.accent2 : isLightTheme(t) ? fill : ACCENT_PREVIEWS[a].deep!
+      const mid = mixHex(oklabMix(fill, '#FFFFFF', 0.16), fill2, 0.5)
+      for (const f of [fill, mid]) {
+        const r = contrastRatio(ink, f); note('ink', r, `${t}+${a} ink ${ink} on ${f}`)
+        if (r < CONTRAST_FLOORS.primaryForeground) inkBelow.push(`${t}+${a} ${r.toFixed(2)} on ${f}`)
+      }
+      if (isLightTheme(t)) for (const sf of [p.canvas, p.card ?? '#FFFFFF']) {
+        const r = contrastRatio(fill, sf); note('fill', r, `${t}+${a} fill ${fill} on ${sf}`)
+        if (r < 3) fillBelow.push(`${t}+${a} ${r.toFixed(2)} on ${sf}`)
+      }
+    }
+  }
+  for (const [k, w] of Object.entries(worst)) console.log(`     worst ${k}: ${w.r.toFixed(2)}:1 — ${w.at}`)
   const pairs = THEME_ORDER.length * ACCENT_ORDER.length
-  check(`all ${pairs} pairs clear primary-text / canvas >= ${CONTRAST_FLOORS.primaryText}`, textBelow.length === 0, textBelow)
-  check(`all ${pairs} pairs clear primary-foreground / primary >= ${CONTRAST_FLOORS.primaryForeground}`, inkBelow.length === 0, inkBelow)
+  check(`all ${pairs} pairs clear accent words >= ${CONTRAST_FLOORS.primaryText} on every surface`, textBelow.length === 0, textBelow)
+  check(`all ${pairs} pairs clear the ink on both ends of the fill >= ${CONTRAST_FLOORS.primaryForeground}`, inkBelow.length === 0, inkBelow)
+  check(`every light pair's fill is found at 3:1 against canvas and card`, fillBelow.length === 0, fillBelow)
+  // The detector, proven on a pair that must fail: the bright mint as words on a white card.
+  check('the pair check still fires on a pair that genuinely fails (bright mint words on white)', contrastRatio('#5BE9C2', '#FFFFFF') < CONTRAST_FLOORS.primaryText)
 }
 
 console.log('\n11. The ink table agrees with index.css\n')
@@ -255,6 +324,7 @@ for (const t of THEME_ORDER) {
   for (const [tok, want] of [
     ['--text-tertiary', ink.textTertiary], ['--num-hero', ink.numHero],
     ['--role-ai-text', ink.roleAiText], ['--primary-foreground', ink.primaryForeground],
+    ...(isLightTheme(t) ? [['--primary-text', ink.primaryText!] as const] : []),
   ] as const) {
     check(`${t} ${tok} is ${want}`,
       new RegExp(`\\[data-theme="${t}"\\][\\s\\S]{0,1800}?${tok}:\\s*${want};`, 'i').test(css), want)
