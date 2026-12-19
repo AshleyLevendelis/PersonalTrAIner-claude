@@ -405,6 +405,17 @@ await wait(1500)
 await wait(300)
 await shoot('chat-bubbles-reply')
 
+// THE LIGHT THEMES (19 Dec 2026, his "All 20, light and dark"): the app flags paper with data-canvas="light" beside the
+// theme, and the accent's paper steps hang off that flag. Which themes are paper is READ off the stylesheet (the rule
+// that gives them color-scheme: light), never listed here, so the driver sets the flag exactly where the store would.
+await call(() => {
+  window.__lightThemes = [...document.styleSheets].flatMap(sh => { try { return [...sh.cssRules] } catch { return [] } })
+    .filter(r => r.style && r.style.colorScheme === 'light')
+    .flatMap(r => (r.selectorText || '').split(',').map(x => x.trim().match(/^\[data-theme="([a-z]+)"\]$/)?.[1]).filter(Boolean))
+})
+const lightThemes = await call(() => window.__lightThemes)
+console.log(`      light themes read off the stylesheet: ${lightThemes.length} (${lightThemes.join(', ')})`)
+check('the eleven light themes are found in the stylesheet (sanity check on the flag below)', lightThemes.length === 11, lightThemes)
 console.log('\n[8] Readable in every kind of theme — the ink is the theme\'s own, never a fixed white')
 // The request said white text on the main colour. Every theme and accent
 // already names the ink that reads on its own main colour (--primary-
@@ -419,12 +430,14 @@ console.log('\n[8] Readable in every kind of theme — the ink is the theme\'s o
 // so it cannot quietly get worse. GONE 16 Oct 2026 with the soft tint: the coach's text is the card's ink now.
 // Every theme is dark since 27 Nov 2026 (Ashley: Nightshift plus four violet themes). One sample a theme, three with an
 // accent that is not their own.
-const THEMES = [['nightshift', 'theme'], ['ruby', 'theme'], ['sapphire', 'sky'], ['emerald', 'rose'], ['amethyst', 'gold']]
+// Since 19 Dec 2026 two of his light palettes too, one on its own colours and one with an override.
+const THEMES = [['nightshift', 'theme'], ['ruby', 'theme'], ['sapphire', 'sky'], ['emerald', 'rose'], ['amethyst', 'gold'], ['teal', 'theme'], ['golden', 'coral']]
 const contrasts = []
 for (const [theme, accent] of THEMES) {
   const c = await call((theme, accent) => {
     const el = document.documentElement
     el.setAttribute('data-theme', theme); el.setAttribute('data-accent', accent)
+    if ((window.__lightThemes || []).includes(theme)) el.setAttribute('data-canvas', 'light'); else el.removeAttribute('data-canvas')
     // THROUGH A CANVAS (16 Oct 2026): a colour-mix computes to an oklab() string, and reading its digits as
     // 0-255 numbers called the soft tint near-black (1.2:1). The canvas gives sRGB whatever the browser reports.
     const toRGB = css => { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.fillStyle = css; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3) }
@@ -476,6 +489,7 @@ const accentNames = await call(() => [...new Set(['theme', ...[...document.style
 function readCoachInk(theme, accent) {
   const el = document.documentElement
   el.setAttribute('data-theme', theme); el.setAttribute('data-accent', accent)
+  if ((window.__lightThemes || []).includes(theme)) el.setAttribute('data-canvas', 'light'); else el.removeAttribute('data-canvas')
   const toRGB = css => { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.fillStyle = css; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3) }
   const probe = css => { const d = document.createElement('div'); d.style.backgroundColor = css; document.body.appendChild(d); const v = getComputedStyle(d).backgroundColor; d.remove(); return toRGB(v) }
   const lum = rgb => rgb.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0)
@@ -527,7 +541,7 @@ check('the colour reader turns rgb, oklab and a colour-mix into the right sRGB (
 const ownAccent = []
 for (const theme of themeNames) ownAccent.push(await call(readCoachInk, theme, 'theme'))
 console.log('      coach text on its bubble, each theme on its own colours: ' + ownAccent.map(x => `${x.theme} ${Math.min(x.top, x.bottom)}:1`).join(', '))
-check('every theme there is was measured (5 in the stylesheet today)', ownAccent.length >= 5, ownAccent.map(x => x.theme))
+check('every theme there is was measured (31 in the stylesheet since 19 Dec 2026)', ownAccent.length >= 31, ownAccent.map(x => x.theme))
 check('in every theme the coach bubble is one flat colour, and NOT the same as yours', ownAccent.length >= 5 && ownAccent.every(x => x.flat && !x.sameAsYours), ownAccent.map(x => [x.theme, x.flat, x.sameAsYours]))
 console.log('      yours, each theme: ' + ownAccent.map(x => `${x.theme} text ${x.mine}:1, apart from the coach ${x.apart}:1, outline ${x.edge}:1, panel ${x.panel}:1 against the page`).join('\n        '))
 check('the coach\'s text reads at 4.5:1 or better in EVERY theme on its own colours — no named exceptions', ownAccent.length >= 5 && ownAccent.every(x => Math.min(x.top, x.bottom) >= 4.5), ownAccent.map(x => [x.theme, Math.min(x.top, x.bottom)]))
@@ -544,7 +558,7 @@ const everyPair = []
 for (const theme of themeNames) for (const accent of accentNames) everyPair.push(await call(readCoachInk, theme, accent))
 const pairsOk = everyPair.filter(x => Math.min(x.top, x.bottom) >= 4.5).length
 console.log(`      every theme x accent: ${pairsOk} of ${everyPair.length} reach 4.5:1; lowest ${Math.min(...everyPair.map(x => Math.min(x.top, x.bottom)))}:1`)
-check('every theme with every accent was tried (45 pairs today)', everyPair.length >= 45 && accentNames.length >= 9, [everyPair.length, accentNames])
+check('every theme with every accent was tried (279 pairs since 19 Dec 2026)', everyPair.length >= 279 && accentNames.length >= 9, [everyPair.length, accentNames])
 check('...and in every one of them the coach bubble is flat and NOT the same as yours', everyPair.length >= 45 && everyPair.every(x => x.flat && !x.sameAsYours), everyPair.filter(x => !(x.flat && !x.sameAsYours)).map(x => `${x.theme}/${x.accent}`))
 console.log(`      coach hairline across all ${everyPair.length} pairs: against the page lowest ${Math.min(...everyPair.map(x => x.coachEdge))}:1, against your hairline lowest ${Math.min(...everyPair.map(x => x.edgesApart))}:1 (${everyPair.slice().sort((a, b) => a.edgesApart - b.edgesApart).slice(0, 3).map(x => `${x.theme}/${x.accent} ${x.edgesApart}`).join(', ')})`)
 console.log(`      yours across all ${everyPair.length} pairs: text lowest ${Math.min(...everyPair.map(x => x.mine))}:1; apart from the coach lowest ${Math.min(...everyPair.map(x => x.apart))}:1 (${everyPair.slice().sort((a, b) => a.apart - b.apart).slice(0, 3).map(x => `${x.theme}/${x.accent} ${x.apart}`).join(', ')})`)

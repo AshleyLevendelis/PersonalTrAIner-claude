@@ -110,6 +110,8 @@ function nudge(hex: string, dir: 1 | -1, ok: (c: string) => boolean): string {
 }
 
 // --- the floors (the house's seven, from appearance-palette.ts) ------------------------------------------------
+/** The strongest accent tint a chip or pill is painted in (color-mix of the accent into a surface). */
+const TINT = 0.18
 const F = { foreground: 12, tertiary: 7, muted: 4.5, primaryText: 4.5, numHero: 7, aiText: 4.5, ink: 4.5, fill: 3 }
 
 export interface Theme {
@@ -126,19 +128,32 @@ function darkTheme(s: Source): Theme {
   // The canvas darkens until the lightest colour reads at 12:1 on a card and every one of the eight action-colour
   // overrides reads as words at 4.5:1 on a card. His own accent lightens instead (below), so a muted palette keeps its
   // canvas and gets a brighter mid tone.
-  const surfaces = (bg: string) => ({ bg, card: mix(bg, p2, 0.12), secondary: mix(bg, p2, 0.2) })
+  const surfaces = (bg: string) => {
+    const card = mix(bg, p2, 0.12), secondary = mix(bg, p2, 0.2), border = mix(bg, p2, 0.42)
+    // EVERY panel words sit on: canvas, card, secondary, the sunken well, and the raised tint, which is the BORDER
+    // colour at 28% as Nightshift's is (its border #453C8E at .28). A vivid third colour at 28% (Ruby Red's #E11D3A)
+    // painted a red panel.
+    return { card, secondary, border, panels: [bg, card, secondary, mix(bg, p2, 0.06), srgbMix(bg, border, 0.28), srgbMix(card, border, 0.28),
+      srgbMix(secondary, border, 0.28), srgbMix(bg, p5, 0.07), srgbMix(card, p5, 0.07)] }
+  }
+  const accentReads = (c: string, panels: string[], card: string) => panels.every(x => contrast(c, x) >= F.primaryText) && contrast(c, mix(card, c, TINT)) >= F.primaryText
+  // The canvas darkens until the lightest colour reads at 12:1 and every one of the eight overrides reads as words on
+  // every panel; and, to keep HIS accent as sent, until his accent reads too, but never darker than CANVAS_FLOOR (a
+  // canvas past that is black, not his colour). Past the floor his accent lightens instead (below).
+  const CANVAS_FLOOR = 0.17
   const bg = nudge(p0, -1, c => {
-    const { card, secondary } = surfaces(c)
-    return contrast(p5, card) >= F.foreground
-      && Object.values(ACCENTS).every(([b]) => contrast(b, card) >= F.primaryText && contrast(b, secondary) >= F.primaryText)
+    const { panels, card } = surfaces(c)
+    return panels.every(x => contrast(p5, x) >= F.foreground || lightness(c) <= CANVAS_FLOOR)
+      && Object.values(ACCENTS).every(([b]) => panels.every(x => contrast(b, x) >= F.primaryText))
+      && (accentReads(p3, panels, card) || lightness(c) <= CANVAS_FLOOR)
   })
   note(adj, 'canvas (darkest)', p0, bg)
-  const { card, secondary } = surfaces(bg)
-  const onAll = (floor: number) => (c: string) => contrast(c, bg) >= floor && contrast(c, card) >= floor
+  const { card, secondary, border, panels } = surfaces(bg)
+  const onAll = (floor: number) => (c: string) => panels.every(x => contrast(c, x) >= floor)
   const fg = nudge(p5, 1, onAll(F.foreground)); note(adj, 'words (lightest)', p5, fg)
   const tertiary = nudge(mix(p5, p4, 0.5), 1, onAll(F.tertiary))
   const muted = nudge(mix(p4, p3, 0.5), 1, c => onAll(F.muted)(c) && contrast(c, secondary) >= F.muted)
-  const accent = nudge(p3, 1, c => onAll(F.primaryText)(c) && contrast(c, secondary) >= F.primaryText); note(adj, 'accent', p3, accent)
+  const accent = nudge(p3, 1, c => accentReads(c, panels, card)); note(adj, 'accent', p3, accent)
   // The ink printed on every fill this theme can wear: its own accent and both ends of every override.
   const fills = [accent, ...Object.values(ACCENTS).flat()]
   const accent2Raw = mix(p3, p2, 0.5)
@@ -152,9 +167,9 @@ function darkTheme(s: Source): Theme {
     tokens: {
       '--background': bg, '--foreground': fg, '--card': card, '--card-foreground': fg, '--popover': card, '--popover-foreground': fg,
       '--secondary': secondary, '--secondary-foreground': fg, '--muted': card, '--muted-foreground': muted,
-      '--accent': secondary, '--accent-foreground': fg, '--border': mix(bg, p2, 0.42), '--input': card,
-      '--text-tertiary': tertiary, '--text-dim': mix(bg, p2, 0.42), '--surface-deep': mix(bg, p2, 0.06),
-      '--surface-raised': rgba(p2, 0.28), '--line-emphasis': mix(bg, p2, 0.52), '--hairline': rgba(fg, 0.11),
+      '--accent': secondary, '--accent-foreground': fg, '--border': border, '--input': card,
+      '--text-tertiary': tertiary, '--text-dim': border, '--surface-deep': mix(bg, p2, 0.06),
+      '--surface-raised': rgba(border, 0.28), '--line-emphasis': mix(bg, p2, 0.52), '--hairline': rgba(fg, 0.11),
       '--grain-rgb': rgbList(fg), '--theme-primary': accent, '--theme-primary-2': accent2, '--theme-glow-rgb': rgbList(accent),
       '--primary-text': 'var(--theme-primary)', '--primary-foreground': ink, '--num-hero': numHero,
       '--role-ai-bg': 'rgba(139, 123, 255, .10)', '--role-ai-border': 'rgba(139, 123, 255, .25)', '--role-ai-text': aiText,
@@ -170,12 +185,22 @@ function lightTheme(s: Source): Theme {
   const [p0, p1, p2, p3, p4, p5] = s.colours
   const adj: string[] = []
   const bg = p5, card = '#FFFFFF', secondary = mix(p5, p4, 0.55)
-  const onAll = (floor: number) => (c: string) => [bg, card, secondary].every(x => contrast(c, x) >= floor)
+  // EVERY panel words can sit on: canvas, card, the secondary and muted panels, the sunken well, and the raised tint
+  // (rgba of the second colour at 8%) over canvas and card. Measured on the screens: muted words on the raised tint
+  // were the next to fail (Gold, 4.2:1) once the canvas and card passed.
+  // And two the screens showed (verify:theme-screens, Gold): the raised tint over the secondary panel, and a faint
+  // wash of the darkest colour (a hover or pressed row).
+  const panels = [bg, card, secondary, mix(p5, p4, 0.35), mix(p5, p4, 0.45), srgbMix(bg, p1, 0.08), srgbMix(card, p1, 0.08),
+    srgbMix(secondary, p1, 0.08), srgbMix(bg, p0, 0.07), srgbMix(card, p0, 0.07)]
+  const onAll = (floor: number) => (c: string) => panels.every(x => contrast(c, x) >= floor)
   const fg = nudge(p0, -1, onAll(F.foreground)); note(adj, 'words (darkest)', p0, fg)
   const tertiary = nudge(mix(p0, p1, 0.35), -1, onAll(F.tertiary))
   const muted = nudge(mix(p1, p2, 0.25), -1, onAll(F.muted))
-  // The fill: the more saturated of the two mid tones, taken down until it is found on paper (3:1) and carries an
-  // ink at 4.5:1 (white first, else the darkest colour taken down).
+  // THE ACTION COLOUR: the more saturated of the two mid tones, taken down until it READS AS WORDS (4.5:1) on the
+  // canvas, a card, the secondary panel and an accent-tinted chip, and carries its ink (4.5:1, white first). Measured
+  // on the real screens (verify:theme-screens, 19 Dec 2026): screens print words in the fill colour (text-primary) and
+  // put accent words on accent-tinted chips, so a separate, lighter fill step failed on paper at 2.7:1. One colour
+  // for both jobs, as on a dark canvas.
   const chroma = (h: string) => { const [, a, b] = toOklab(h); return Math.hypot(a, b) }
   const start = chroma(p2) > chroma(p1) ? p2 : p1
   const darkInk = withL(p0, 0.22)
@@ -183,12 +208,13 @@ function lightTheme(s: Source): Theme {
     const behind = [f, buttonMid(f, withL(f, Math.max(0.05, lightness(f) - 0.05)))]
     return behind.every(b => contrast('#FFFFFF', b) >= F.ink) ? '#FFFFFF' : behind.every(b => contrast(darkInk, b) >= F.ink) ? darkInk : null
   }
-  const accent = nudge(start, -1, c => contrast(c, bg) >= F.fill && contrast(c, card) >= F.fill && inkFor(c) !== null)
-  note(adj, 'accent fill', start, accent)
+  const wordSurfaces = (c: string) => [...panels, mix(card, c, TINT), mix(bg, c, TINT)]
+  const accent = nudge(start, -1, c => wordSurfaces(c).every(x => contrast(c, x) >= F.primaryText) && inkFor(c) !== null)
+  note(adj, 'accent', start, accent)
   const ink = inkFor(accent)!
-  const accent2 = nudge(withL(accent, Math.max(0.05, lightness(accent) - 0.05)), -1, c => contrast(ink, c) >= F.ink || ink !== '#FFFFFF')
+  const accent2 = withL(accent, Math.max(0.05, lightness(accent) - 0.05))
   const accent2Final = contrast(ink, accent2) >= F.ink ? accent2 : accent
-  const primaryText = nudge(accent, -1, onAll(F.primaryText)); note(adj, 'accent words', accent, primaryText)
+  const primaryText = accent
   const numHero = nudge(mix(p0, primaryText, 0.3), -1, onAll(F.numHero))
   const aiText = nudge('#3F2E8C', -1, onAll(F.aiText))
   return {
@@ -214,13 +240,56 @@ export const THEMES: Theme[] = SOURCES.map(s => (s.kind === 'dark' ? darkTheme(s
   const lights = THEMES.filter(t => t.kind === 'light')
   const surfaces = lights.flatMap(t => [t.tokens['--background'], t.tokens['--card'], t.tokens['--secondary']])
   for (const [name, [bright]] of Object.entries(ACCENTS)) {
-    // On paper an override's deep end IS its fill (the override rule), so the words sit on buttonMid(fill, fill).
+    // On paper an override's deep end IS its fill (the override rule), so the words sit on buttonMid(fill, fill). One
+    // colour for fill and words, as for the themes' own accents (see lightTheme).
     const inkFor = (f: string) => [f, buttonMid(f, f)].every(b => contrast('#FFFFFF', b) >= F.ink) ? '#FFFFFF' : [f, buttonMid(f, f)].every(b => contrast('#08281F', b) >= F.ink) ? '#08281F' : null
-    const dark = nudge(bright, -1, c => surfaces.every(s => contrast(c, s) >= F.fill) && inkFor(c) !== null)
-    const text = nudge(dark, -1, c => surfaces.every(s => contrast(c, s) >= F.primaryText))
+    const tinted = (c: string) => lights.flatMap(t => [t.tokens['--background'], t.tokens['--card']]).map(x => mix(x, c, TINT))
+    const dark = nudge(bright, -1, c => [...surfaces, ...tinted(c)].every(s => contrast(c, s) >= F.primaryText) && inkFor(c) !== null)
+    const text = dark
     LIGHT_ACCENT_STEPS[name] = { dark, text, on: inkFor(dark)! }
   }
 }
+
+// --- THE RING COLOURS, told apart in every theme (brief point 3) -----------------------------------------------
+// Nutrition's rings and their swatches are calories (the theme's accent), protein, carbs, fat and water, and on a
+// meal row they are the only cue besides the legend. Measured with the defaults (19 Dec 2026): Sapphire's accent IS
+// the water blue (0.00 apart), Glacier's and Electric Cyan's nearly so, Royal Violet's the protein violet, Peach and
+// Desert the carbs amber, and on paper the fat ring (the dark tertiary words colour) sat on every dark accent. So per
+// theme, each ring keeps its default where it is clear of the others (RING_GAP apart in OKLab) and otherwise takes the
+// first of its same-family alternates that is: water stays a blue or cyan, protein a violet, carbs an amber, fat a
+// neutral. Every ring colour is held at 3:1 against canvas and card (graphics). The rest day's violet (--role-ai) is
+// not a ring and keeps its words on every card that uses it.
+export const RING_GAP = 0.12
+const RING_CANDIDATES: Record<'protein' | 'carbs' | 'water' | 'fat', { dark: string[]; light: string[] }> = {
+  water: { dark: ['#6FB7FF', '#4FD8E8', '#9DB4FF', '#3FA0FF', '#5A86FF', '#3FE6D8', '#2E7CFF'], light: ['#2D7FD3', '#00849E', '#4F6FD8', '#1A5FA8', '#007A8A'] },
+  protein: { dark: ['#8B7BFF', '#C08BFF', '#7F8CFF', '#E08BFF', '#6F6BFF', '#9A6BFF', '#D98BFF'], light: ['#6A58E8', '#9A3FD0', '#4F55D8', '#B03FB0', '#7A3FE0'] },
+  carbs: { dark: ['#FFB454', '#FFD166', '#FF9F5A', '#E6C84F', '#FFC93C'], light: ['#B06E00', '#8F7A00', '#C25A00', '#9A6A00', '#C06000', '#7F7000', '#A08600', '#B34A00', '#8A8A00'] },
+  fat: { dark: ['', '#C9C4D6', '#B8C2B0', '#D6C2B8'], light: ['#7A7F87', '#8A7F76', '#6F8088', '#8C8C8C'] },
+}
+/** The five violet themes of 27 Nov 2026, for the ring pass only (their tokens are hand-written in index.css). */
+const HAND_THEMES = [
+  { id: 'nightshift', canvas: '#1A1636', card: '#241E4E', accent: '#5BE9C2', tertiary: '#C2BCE8' },
+  { id: 'ruby', canvas: '#1E1430', card: '#2A1C40', accent: '#FF5C7A', tertiary: '#D6C4DE' },
+  { id: 'amethyst', canvas: '#1B1240', card: '#261A55', accent: '#B49BFF', tertiary: '#C9BDF0' },
+  { id: 'sapphire', canvas: '#141838', card: '#1D234C', accent: '#6FB7FF', tertiary: '#C0C8EA' },
+  { id: 'emerald', canvas: '#151B34', card: '#1D2546', accent: '#5EE08A', tertiary: '#C0C9E2' },
+]
+export interface Rings { calories: string; protein: string; carbs: string; fat: string; water: string }
+function chooseRings(light: boolean, canvas: string, card: string, accent: string, tertiary: string): Rings {
+  const chosen: Record<string, string> = { calories: accent }
+  for (const role of ['water', 'protein', 'carbs', 'fat'] as const) {
+    const list = RING_CANDIDATES[role][light ? 'light' : 'dark'].map(c => c || tertiary)
+    const ok = (c: string) => contrast(c, canvas) >= 3 && contrast(c, card) >= 3
+    const gap = (c: string) => Math.min(...Object.values(chosen).map(x => deltaE(c, x)))
+    const pick = list.find(c => ok(c) && gap(c) >= RING_GAP) ?? list.filter(ok).sort((a, b) => gap(b) - gap(a))[0] ?? list[0]
+    chosen[role] = pick
+  }
+  return chosen as unknown as Rings
+}
+export const RINGS: Record<string, Rings> = Object.fromEntries([
+  ...HAND_THEMES.map(h => [h.id, chooseRings(false, h.canvas, h.card, h.accent, h.tertiary)]),
+  ...THEMES.map(t => [t.id, chooseRings(t.kind === 'light', t.tokens['--background'], t.tokens['--card'], t.tokens['--theme-primary'], t.tokens['--text-tertiary'])]),
+])
 
 /** The tokens every light canvas overrides, theme-independent (the old Daylight values, re-measured). */
 export const LIGHT_CANVAS_TOKENS: Record<string, string> = {
@@ -250,6 +319,8 @@ function cssBlock(): string {
   }
   out.push('/* The eight action colours on paper: a fill step (found at 3:1, its ink at 4.5:1) and a words step (4.5:1). */')
   for (const [name, s] of Object.entries(LIGHT_ACCENT_STEPS)) out.push(`[data-canvas="light"][data-accent="${name}"] { --accent-dark: ${s.dark}; --accent-text: ${s.text}; --accent-on: ${s.on}; }`)
+  out.push('/* The rings, told apart in every theme (see RINGS in the generator): protein, carbs, water, fat. */')
+  for (const [id, r] of Object.entries(RINGS)) out.push(`[data-theme="${id}"] { --chart-2: ${r.protein}; --chart-4: ${r.carbs}; --chart-3: ${r.water}; --chart-5: ${r.water}; --ring-fat: ${r.fat}; }`)
   out.push(`[data-theme="${THEMES.filter(t => t.kind === 'light').map(t => t.id).join('"], [data-theme="')}"] { color-scheme: light; }`)
   out.push(END)
   return out.join('\n')
@@ -281,6 +352,9 @@ ${inks.join('\n')}
 
 /** The light accent steps (fill, words, ink on the fill), as index.css carries them. */
 export const LIGHT_ACCENT_STEPS: Record<string, { dark: string; text: string; on: string }> = ${JSON.stringify(LIGHT_ACCENT_STEPS)}
+
+/** Each theme's ring colours as index.css carries them (calories is the accent). */
+export const RINGS: Record<string, { calories: string; protein: string; carbs: string; fat: string; water: string }> = ${JSON.stringify(RINGS)}
 
 /** Where a palette colour moved to pass, per theme (lightness only, hue kept). */
 export const PALETTE_ADJUSTMENTS: Record<string, string[]> = ${JSON.stringify(Object.fromEntries(THEMES.map(t => [t.id, t.adjustments])), null, 2)}

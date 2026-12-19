@@ -24,8 +24,8 @@ import {
   THEME_INKS, CONTRAST_FLOORS, resolveAccentColor, resolveInkOnAccent,
   contrastRatio, luminance, CONTRAST_FLOOR,
 } from '../src/lib/appearance-palette'
-import { LIGHT_ACCENT_STEPS, PALETTE_THEME_IDS } from '../src/lib/palette-themes'
-import { mix as oklabMix } from './gen-palette-themes'
+import { LIGHT_ACCENT_STEPS, PALETTE_THEME_IDS, RINGS } from '../src/lib/palette-themes'
+import { mix as oklabMix, deltaE, RING_GAP } from './gen-palette-themes'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const css = readFileSync(join(ROOT, 'src/index.css'), 'utf8')
@@ -330,6 +330,37 @@ for (const t of THEME_ORDER) {
       new RegExp(`\\[data-theme="${t}"\\][\\s\\S]{0,1800}?${tok}:\\s*${want};`, 'i').test(css), want)
   }
 }
+
+console.log('\n12. The rings are told apart in every theme, and the flag is the only light switch\n')
+// Nutrition's five rings (and their swatches on every meal row): calories is the theme's accent, the other four are
+// per theme in index.css. Each pair at least RING_GAP apart in OKLab, each at 3:1 on canvas and card (graphics).
+{
+  const rings = readFileSync(join(ROOT, 'src/components/nutrition/NutritionRings.tsx'), 'utf8')
+  check('the fat ring reads its own token, not the words colour', /fat: 'var\(--ring-fat\)'/.test(rings))
+  check('water, protein and carbs read the chart tokens the themes set', /water: 'var\(--chart-3\)'/.test(rings) && /protein: 'var\(--chart-2\)'/.test(rings) && /carbs: 'var\(--chart-4\)'/.test(rings))
+  const close: string[] = [], faint: string[] = [], drift: string[] = []
+  let worst = { d: 9, at: '' }
+  for (const t of THEME_ORDER) {
+    const r = RINGS[t]
+    if (!r) { drift.push(`${t}: no rings`); continue }
+    if (r.calories !== THEME_PREVIEWS[t].accent) drift.push(`${t}: calories ${r.calories} is not its accent`)
+    if (!new RegExp(`\\[data-theme="${t}"\\]\\s*\\{\\s*--chart-2:\\s*${r.protein};\\s*--chart-4:\\s*${r.carbs};\\s*--chart-3:\\s*${r.water};\\s*--chart-5:\\s*${r.water};\\s*--ring-fat:\\s*${r.fat};`, 'i').test(css)) drift.push(`${t}: index.css disagrees`)
+    const e = Object.entries(r)
+    for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) {
+      const d = deltaE(e[i][1], e[j][1])
+      if (d < worst.d) worst = { d, at: `${t} ${e[i][0]}/${e[j][0]}` }
+      if (d < RING_GAP) close.push(`${t} ${e[i][0]}/${e[j][0]} ${d.toFixed(3)}`)
+    }
+    const p = THEME_PREVIEWS[t]
+    for (const [k, v] of e) for (const sf of [p.canvas, p.card].filter(Boolean) as string[]) if (contrastRatio(v, sf) < 3) faint.push(`${t} ${k} ${contrastRatio(v, sf).toFixed(2)} on ${sf}`)
+  }
+  console.log(`     closest pair of rings anywhere: ${worst.d.toFixed(3)} apart — ${worst.at}`)
+  check('every theme has its rings, calories is its accent, and index.css carries the same four', drift.length === 0, drift)
+  check(`in every theme each pair of rings is at least ${RING_GAP} apart`, close.length === 0, close)
+  check('every ring colour reads at 3:1 on canvas and card', faint.length === 0, faint)
+  check('the gap check still fires on two colours that are one (Sapphire\'s accent and the old water blue)', deltaE('#6FB7FF', '#6FB7FF') < RING_GAP)
+}
+check('the paper rule no longer sets the ring colours (the theme does, after it)', !/\[data-canvas="light"\]\s*\{[^}]*--chart-/.test(css))
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed\n`); process.exit(1) }
 console.log('\nAppearance: every value reachable, every preview honest.\n')

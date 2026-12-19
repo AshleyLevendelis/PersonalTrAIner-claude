@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// THE FIVE THEMES (27 Nov 2026). Ashley: "keep the Nightshift theme, replace the other themes with the purplish
+// THIRTY-ONE THEMES since 19 Dec 2026 (checks 1-2, 8-10 below); first written for THE FIVE THEMES (27 Nov 2026). Ashley: "keep the Nightshift theme, replace the other themes with the purplish
 // background with red, purple, blue or green accents", and from two mock-ups, "B: each leans". Whole app
 // (app-boot.html), real taps: Profile, Appearance shows exactly Nightshift, Ruby, Amethyst, Sapphire and Emerald, with
 // no Dark/Light split and no "Match system" (every theme is dark); tapping a card repaints the APP, not only the card,
@@ -28,12 +28,16 @@ const CARDS = `[...document.querySelectorAll('[data-profile-sheet] button[aria-p
 await go('')
 await openAppearance()
 const cards = await ev(`${CARDS}.map(b => b.querySelector('span span')?.textContent.trim())`)
-check('1. Appearance shows exactly the five themes, Nightshift first, then red, purple, blue, green',
-  JSON.stringify(cards) === JSON.stringify(['Nightshift', 'Ruby', 'Amethyst', 'Sapphire', 'Emerald']), cards)
+// THIRTY-ONE since 19 Dec 2026 (his "All 20, light and dark", then six more): the five violet themes, then his fifteen
+// dark palettes, then his eleven light ones, in the order he sent them.
+const WANT = ['Nightshift', 'Ruby', 'Amethyst', 'Sapphire', 'Emerald', 'Glacier Blue', 'Pistachio', 'Lavender', 'Tropical Aqua', 'Ruby Red', 'Desert Sand', 'Electric Cyan', 'Olive Luxe', 'Peach Sorbet', 'Cherry Cola', 'Forest Sage', 'Mocha Rose', 'Merlot', 'Midnight Slate', 'Dusk Violet',
+  'Blush Pink', 'Crimson Rose', 'Teal Mint', 'Amber Sunset', 'Nordic Blue', 'Royal Violet', 'Modern Neutral', 'Gold', 'Emerald Green', 'Azure Blue', 'Coral Blush']
+check('1. Appearance shows all 31 themes, Nightshift first, his palettes in his order', JSON.stringify(cards) === JSON.stringify(WANT), cards)
 // Element by element: the sheet's whole text runs words together ("LightNightshift"), which a word match cannot see.
-const labels = await ev(`[...document.querySelectorAll('[data-profile-sheet] *')].map(n => n.textContent.trim()).filter(t => /^(Dark|Light)$|Match system/.test(t))`)
-check('2. ...with no "Match system" and no Dark / Light rows (every theme is dark)', Array.isArray(labels) && labels.length === 0, labels)
-check('3. Nightshift is the one chosen by default', (await ev(`${CARDS}.find(b => b.getAttribute('aria-pressed') === 'true')?.textContent`) ?? '').startsWith('Nightshift'))
+const groups = await ev(`[...document.querySelectorAll('[data-profile-sheet] [data-theme-group]')].map(n => [n.textContent.trim(), [...n.nextElementSibling.querySelectorAll('button[aria-pressed]')].length])`)
+check('2. ...under Dark (20) and Light (11), with "Match system" back above them',
+  JSON.stringify(groups) === JSON.stringify([['Dark', 20], ['Light', 11]]) && !!(await ev(`!!(${btnText('/^Match system/')})`)), groups)
+check('2b. ...each card with its swatch (the card and the accent)', (await ev(`${CARDS}.every(b => b.querySelector('[data-theme-swatch]')?.children.length === 2)`)) === true)
 const before = await ev(CANVAS)
 await ev(`${CARDS}[0].scrollIntoView({ block: 'center' })`); await wait(300)
 await shoot('appearance-themes-nightshift')
@@ -56,6 +60,25 @@ check('6. the choice survives a reload (Emerald is still the one chosen)', (awai
 await ev(`localStorage.setItem('fitplan_appearance_v2', JSON.stringify({ glow: 'full', theme: 'midnight', accent: 'theme' }))`)
 const moved = await pressedAfterReload()
 check('7. a phone that saved the retired Midnight opens on Sapphire', moved.startsWith('Sapphire'), moved)
+
+
+// 8-10. PAPER. Tapping a light theme repaints the app on paper AND flags it, so the accent's paper steps apply; a dark
+// one takes the flag off again. And Match system picks the default of the phone's kind and says which.
+await go(''); await openAppearance()
+await clickAt(`${CARDS}.find(b => b.textContent.startsWith('Teal Mint'))`); await wait(600)
+const teal = await ev(`({ canvas: ${CANVAS}, flag: document.documentElement.getAttribute('data-canvas'), glow: document.documentElement.getAttribute('data-glow') })`)
+check('8. tapping Teal Mint paints the app on paper (#F0FDFA), flagged light, its glow held to subtle',
+  teal.canvas === 'rgb(240, 253, 250)' && teal.flag === 'light' && teal.glow === 'subtle', teal)
+await ev(`${CARDS}.find(b => b.textContent.startsWith('Teal Mint')).scrollIntoView({ block: 'center' })`); await wait(300)
+await shoot('appearance-themes-teal')
+await clickAt(`${CARDS}.find(b => b.textContent.startsWith('Glacier Blue'))`); await wait(600)
+const glacier = await ev(`({ canvas: ${CANVAS}, flag: document.documentElement.getAttribute('data-canvas'), glow: document.documentElement.getAttribute('data-glow') })`)
+check('9. ...and Glacier Blue takes the flag off and the full glow back', glacier.flag === null && glacier.glow === 'full' && glacier.canvas !== teal.canvas, glacier)
+const sys = await ev(`(${btnText('/^Match system/')})?.textContent ?? ''`)
+await clickAt(btnText('/^Match system/')); await wait(600)
+const after = await ev(`${CARDS}.find(b => b.getAttribute('aria-pressed') === 'true')?.textContent ?? ''`)
+// The harness phone is dark (headless Chromium reports no light preference), so the default dark theme.
+check('10. Match system says what it will pick and picks it (Nightshift on this dark phone)', /Nightshift/.test(sys) && after.startsWith('Nightshift'), { sys, after })
 
 await ev(`localStorage.removeItem('fitplan_appearance_v2')`)
 await finish('verify:appearance-themes PASSED')

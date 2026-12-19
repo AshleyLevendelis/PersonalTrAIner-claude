@@ -6,32 +6,32 @@ export const PALETTE_DARK_IDS: PaletteThemeName[] = ["glacier","pistachio","lave
 export const PALETTE_LIGHT_IDS: PaletteThemeName[] = ["blush","crimson","teal","sunset","nordic","royal","neutral","golden","emeraldgreen","azure","coralblush"]
 
 export const PALETTE_PREVIEWS = {
-  glacier: { label: "Glacier Blue", subtitle: "dark · glow", canvas: '#0A1F44', surface: 'rgba(21, 121, 230, 0.28)', text: '#EAF6FF', muted: '#8CC7FD', hairline: 'rgba(234, 246, 255, 0.11)', accent: '#5BAFF9', accent2: '#3B94F0', card: '#0C2955', secondary: '#0E2F61', light: false },
-  pistachio: { label: "Pistachio", subtitle: "dark · glow", canvas: '#0E2E0D', surface: 'rgba(91, 143, 67, 0.28)', text: '#F3FBE6', muted: '#ABDC88', hairline: 'rgba(243, 251, 230, 0.11)', accent: '#8FCF6A', accent2: '#75AE56', card: '#173913', secondary: '#1D4017', light: false },
-  lavender: { label: "Lavender", subtitle: "dark · glow", canvas: '#310C63', surface: 'rgba(150, 113, 246, 0.28)', text: '#F5F2FF', muted: '#CCBBFF', hairline: 'rgba(245, 242, 255, 0.11)', accent: '#BCA6FF', accent2: '#A88CFB', card: '#3C1973', secondary: '#43217F', light: false },
-  aqua: { label: "Tropical Aqua", subtitle: "dark · glow", canvas: '#002728', surface: 'rgba(0, 179, 166, 0.28)', text: '#E8FFFB', muted: '#78E8D8', hairline: 'rgba(232, 255, 251, 0.11)', accent: '#34DCC7', accent2: '#20C7B6', card: '#003635', secondary: '#00403F', light: false },
-  rubyred: { label: "Ruby Red", subtitle: "dark · glow", canvas: '#4F000A', surface: 'rgba(225, 29, 58, 0.28)', text: '#FFE8EB', muted: '#FF7A83', hairline: 'rgba(255, 232, 235, 0.11)', accent: '#FF666D', accent2: '#F03449', card: '#5F010F', secondary: '#6A0313', light: false },
-  desert: { label: "Desert Sand", subtitle: "dark · glow", canvas: '#39251A', surface: 'rgba(160, 103, 58, 0.28)', text: '#FFF6E8', muted: '#E7C093', hairline: 'rgba(255, 246, 232, 0.11)', accent: '#D9A870', accent2: '#BC8755', card: '#442C1E', secondary: '#4C3120', light: false },
-  cyan: { label: "Electric Cyan", subtitle: "dark · glow", canvas: '#001F2E', surface: 'rgba(0, 126, 167, 0.28)', text: '#E6FCFF', muted: '#51D9FF', hairline: 'rgba(230, 252, 255, 0.11)', accent: '#00C2FF', accent2: '#009FD2', card: '#00293B', secondary: '#003044', light: false },
-  olive: { label: "Olive Luxe", subtitle: "dark · glow", canvas: '#1B2900', surface: 'rgba(122, 159, 42, 0.28)', text: '#F5FAE6', muted: '#C6E17B', hairline: 'rgba(245, 250, 230, 0.11)', accent: '#B4D658', accent2: '#97BA41', card: '#253602', secondary: '#2C3E04', light: false },
-  peach: { label: "Peach Sorbet", subtitle: "dark · glow", canvas: '#4E0100', surface: 'rgba(255, 122, 89, 0.28)', text: '#FFF4EF', muted: '#FFC0A6', hairline: 'rgba(255, 244, 239, 0.11)', accent: '#FFA98A', accent2: '#FF9272', card: '#611007', secondary: '#6F1A0E', light: false },
-  cherry: { label: "Cherry Cola", subtitle: "dark · glow", canvas: '#2B010B', surface: 'rgba(143, 0, 26, 0.28)', text: '#FFE7EA', muted: '#EA495B', hairline: 'rgba(255, 231, 234, 0.11)', accent: '#EF3D52', accent2: '#D53B47', card: '#36010D', secondary: '#3D010F', light: false },
-  forest: { label: "Forest Sage", subtitle: "dark · glow", canvas: '#16241E', surface: 'rgba(101, 116, 90, 0.28)', text: '#F1EBDD', muted: '#BEB489', hairline: 'rgba(241, 235, 221, 0.11)', accent: '#A6A078', accent2: '#858A69', card: '#1F2D25', secondary: '#253329', light: false },
-  mocha: { label: "Mocha Rose", subtitle: "dark · glow", canvas: '#1C1615', surface: 'rgba(96, 67, 61, 0.28)', text: '#E8D8CE', muted: '#A9857A', hairline: 'rgba(232, 216, 206, 0.11)', accent: '#A78074', accent2: '#906E64', card: '#231B19', secondary: '#291E1D', light: false },
-  merlot: { label: "Merlot", subtitle: "dark · glow", canvas: '#1D1015', surface: 'rgba(112, 43, 64, 0.28)', text: '#F1DDE0', muted: '#BE6D7C', hairline: 'rgba(241, 221, 224, 0.11)', accent: '#C6687C', accent2: '#AF5B6F', card: '#26131A', secondary: '#2C161D', light: false },
-  slate: { label: "Midnight Slate", subtitle: "dark · glow", canvas: '#111522', surface: 'rgba(48, 61, 89, 0.28)', text: '#DCE3EF', muted: '#7587A4', hairline: 'rgba(220, 227, 239, 0.11)', accent: '#7185A4', accent2: '#657695', card: '#141928', secondary: '#171C2C', light: false },
-  dusk: { label: "Dusk Violet", subtitle: "dark · glow", canvas: '#0D0B14', surface: 'rgba(53, 46, 70, 0.28)', text: '#F4F2FA', muted: '#9186A7', hairline: 'rgba(244, 242, 250, 0.11)', accent: '#84789E', accent2: '#797090', card: '#110F19', secondary: '#14111D', light: false },
-  blush: { label: "Blush Pink", subtitle: "light · paper", canvas: '#FFF1F6', surface: 'rgba(219, 39, 119, 0.08)', text: '#540023', muted: '#C41A6D', hairline: 'rgba(84, 0, 35, 0.14)', accent: '#DB2777', accent2: '#C90369', card: '#FFFFFF', secondary: '#FDDEEE', light: true },
-  crimson: { label: "Crimson Rose", subtitle: "light · paper", canvas: '#FFF5F5', surface: 'rgba(220, 38, 38, 0.08)', text: '#600006', muted: '#CF272A', hairline: 'rgba(96, 0, 6, 0.14)', accent: '#DC2626', accent2: '#CA0012', card: '#FFFFFF', secondary: '#FFEBEB', light: true },
-  teal: { label: "Teal Mint", subtitle: "light · paper", canvas: '#F0FDFA', surface: 'rgba(17, 94, 89, 0.08)', text: '#023635', muted: '#13736B', hairline: 'rgba(2, 54, 53, 0.14)', accent: '#00A392', accent2: '#00A392', card: '#FFFFFF', secondary: '#DEFBFC', light: true },
-  sunset: { label: "Amber Sunset", subtitle: "light · paper", canvas: '#FFFDF4', surface: 'rgba(234, 88, 12, 0.08)', text: '#631400', muted: '#C74700', hairline: 'rgba(99, 20, 0, 0.14)', accent: '#EA580C', accent2: '#EA580C', card: '#FFFFFF', secondary: '#FEF8DC', light: true },
-  nordic: { label: "Nordic Blue", subtitle: "light · paper", canvas: '#F8FAFF', surface: 'rgba(29, 78, 216, 0.08)', text: '#0F172A', muted: '#235CE0', hairline: 'rgba(15, 23, 42, 0.14)', accent: '#1D4ED8', accent2: '#103DC7', card: '#FFFFFF', secondary: '#E8F1FF', light: true },
-  royal: { label: "Royal Violet", subtitle: "light · paper", canvas: '#FAF5FF', surface: 'rgba(124, 58, 237, 0.08)', text: '#3D0082', muted: '#7F49E8', hairline: 'rgba(61, 0, 130, 0.14)', accent: '#7C3AED', accent2: '#6F24DB', card: '#FFFFFF', secondary: '#F3EEFE', light: true },
+  glacier: { label: "Glacier Blue", subtitle: "dark · glow", canvas: '#03163A', surface: 'rgba(9, 61, 125, 0.28)', text: '#EAF6FF', muted: '#8CC7FD', hairline: 'rgba(234, 246, 255, 0.11)', accent: '#5BAFF9', accent2: '#3B94F0', card: '#04204C', secondary: '#062859', light: false },
+  pistachio: { label: "Pistachio", subtitle: "dark · glow", canvas: '#001E01', surface: 'rgba(35, 74, 24, 0.28)', text: '#F3FBE6', muted: '#ABDC88', hairline: 'rgba(243, 251, 230, 0.11)', accent: '#8FCF6A', accent2: '#75AE56', card: '#072A05', secondary: '#0F320A', light: false },
+  lavender: { label: "Lavender", subtitle: "dark · glow", canvas: '#1E0045', surface: 'rgba(76, 46, 139, 0.28)', text: '#F5F2FF', muted: '#CCBBFF', hairline: 'rgba(245, 242, 255, 0.11)', accent: '#BCA6FF', accent2: '#A88CFB', card: '#2A0C58', secondary: '#331565', light: false },
+  aqua: { label: "Tropical Aqua", subtitle: "dark · glow", canvas: '#001617', surface: 'rgba(0, 82, 78, 0.28)', text: '#E8FFFB', muted: '#78E8D8', hairline: 'rgba(232, 255, 251, 0.11)', accent: '#34DCC7', accent2: '#20C7B6', card: '#002626', secondary: '#003130', light: false },
+  rubyred: { label: "Ruby Red", subtitle: "dark · glow", canvas: '#260002', surface: 'rgba(110, 6, 21, 0.28)', text: '#FFE8EB', muted: '#FF7A83', hairline: 'rgba(255, 232, 235, 0.11)', accent: '#FF5661', accent2: '#F03449', card: '#390105', secondary: '#470209', light: false },
+  desert: { label: "Desert Sand", subtitle: "dark · glow", canvas: '#27140A', surface: 'rgba(86, 52, 29, 0.28)', text: '#FFF6E8', muted: '#E7C093', hairline: 'rgba(255, 246, 232, 0.11)', accent: '#D9A870', accent2: '#BC8755', card: '#341D0F', secondary: '#3D2313', light: false },
+  cyan: { label: "Electric Cyan", subtitle: "dark · glow", canvas: '#001D2B', surface: 'rgba(0, 67, 92, 0.28)', text: '#E6FCFF', muted: '#51D9FF', hairline: 'rgba(230, 252, 255, 0.11)', accent: '#00C2FF', accent2: '#009FD2', card: '#002738', secondary: '#002F41', light: false },
+  olive: { label: "Olive Luxe", subtitle: "dark · glow", canvas: '#0B1700', surface: 'rgba(53, 75, 11, 0.28)', text: '#F5FAE6', muted: '#C6E17B', hairline: 'rgba(245, 250, 230, 0.11)', accent: '#B4D658', accent2: '#97BA41', card: '#162501', secondary: '#1E2F03', light: false },
+  peach: { label: "Peach Sorbet", subtitle: "dark · glow", canvas: '#290000', surface: 'rgba(123, 45, 30, 0.28)', text: '#FFF4EF', muted: '#FFC0A6', hairline: 'rgba(255, 244, 239, 0.11)', accent: '#FFA98A', accent2: '#FF9272', card: '#3F0904', secondary: '#4F1209', light: false },
+  cherry: { label: "Cherry Cola", subtitle: "dark · glow", canvas: '#250007', surface: 'rgba(79, 0, 15, 0.28)', text: '#FFE7EA', muted: '#EE4D5E', hairline: 'rgba(255, 231, 234, 0.11)', accent: '#FC4A5C', accent2: '#D53B47', card: '#300009', secondary: '#38000B', light: false },
+  forest: { label: "Forest Sage", subtitle: "dark · glow", canvas: '#07150F', surface: 'rgba(43, 58, 44, 0.28)', text: '#F1EBDD', muted: '#BEB489', hairline: 'rgba(241, 235, 221, 0.11)', accent: '#A6A078', accent2: '#858A69', card: '#111F17', secondary: '#18261C', light: false },
+  mocha: { label: "Mocha Rose", subtitle: "dark · glow", canvas: '#130E0D', surface: 'rgba(49, 35, 32, 0.28)', text: '#EFDFD4', muted: '#A9857A', hairline: 'rgba(239, 223, 212, 0.11)', accent: '#AD867A', accent2: '#906E64', card: '#1B1412', secondary: '#211816', light: false },
+  merlot: { label: "Merlot", subtitle: "dark · glow", canvas: '#170B0F', surface: 'rgba(58, 24, 34, 0.28)', text: '#F1DDE0', muted: '#C37281', hairline: 'rgba(241, 221, 224, 0.11)', accent: '#D07185', accent2: '#AF5B6F', card: '#210F14', secondary: '#271118', light: false },
+  slate: { label: "Midnight Slate", subtitle: "dark · glow", canvas: '#0B0E1B', surface: 'rgba(26, 33, 52, 0.28)', text: '#DCE3EF', muted: '#788AA7', hairline: 'rgba(220, 227, 239, 0.11)', accent: '#7A8EAE', accent2: '#657695', card: '#0F1322', secondary: '#121726', light: false },
+  dusk: { label: "Dusk Violet", subtitle: "dark · glow", canvas: '#0D0B14', surface: 'rgba(29, 25, 40, 0.28)', text: '#F4F2FA', muted: '#9186A7', hairline: 'rgba(244, 242, 250, 0.11)', accent: '#9185AC', accent2: '#797090', card: '#110F19', secondary: '#14111D', light: false },
+  blush: { label: "Blush Pink", subtitle: "light · paper", canvas: '#FFF1F6', surface: 'rgba(219, 39, 119, 0.08)', text: '#43001B', muted: '#BB0866', hairline: 'rgba(67, 0, 27, 0.14)', accent: '#B9005F', accent2: '#A20052', card: '#FFFFFF', secondary: '#FDDEEE', light: true },
+  crimson: { label: "Crimson Rose", subtitle: "light · paper", canvas: '#FFF5F5', surface: 'rgba(220, 38, 38, 0.08)', text: '#510004', muted: '#C61B22', hairline: 'rgba(81, 0, 4, 0.14)', accent: '#C1000D', accent2: '#A90006', card: '#FFFFFF', secondary: '#FFEBEB', light: true },
+  teal: { label: "Teal Mint", subtitle: "light · paper", canvas: '#F0FDFA', surface: 'rgba(17, 94, 89, 0.08)', text: '#002D2C', muted: '#13736B', hairline: 'rgba(0, 45, 44, 0.14)', accent: '#006D62', accent2: '#005E54', card: '#FFFFFF', secondary: '#DEFBFC', light: true },
+  sunset: { label: "Amber Sunset", subtitle: "light · paper", canvas: '#FFFDF4', surface: 'rgba(234, 88, 12, 0.08)', text: '#590900', muted: '#BF3F00', hairline: 'rgba(89, 9, 0, 0.14)', accent: '#BC2900', accent2: '#AA1000', card: '#FFFFFF', secondary: '#FEF8DC', light: true },
+  nordic: { label: "Nordic Blue", subtitle: "light · paper", canvas: '#F8FAFF', surface: 'rgba(29, 78, 216, 0.08)', text: '#0F172A', muted: '#225ADE', hairline: 'rgba(15, 23, 42, 0.14)', accent: '#1D4ED8', accent2: '#103DC7', card: '#FFFFFF', secondary: '#E8F1FF', light: true },
+  royal: { label: "Royal Violet", subtitle: "light · paper", canvas: '#FAF5FF', surface: 'rgba(124, 58, 237, 0.08)', text: '#32006D', muted: '#7841E0', hairline: 'rgba(50, 0, 109, 0.14)', accent: '#7530E4', accent2: '#6816D2', card: '#FFFFFF', secondary: '#F3EEFE', light: true },
   neutral: { label: "Modern Neutral", subtitle: "light · paper", canvas: '#F9FAFB', surface: 'rgba(55, 65, 81, 0.08)', text: '#111827', muted: '#434D5C', hairline: 'rgba(17, 24, 39, 0.14)', accent: '#374151', accent2: '#2A3443', card: '#FFFFFF', secondary: '#EEF0F2', light: true },
-  golden: { label: "Gold", subtitle: "light · paper", canvas: '#FFFBE6', surface: 'rgba(183, 121, 31, 0.08)', text: '#452A00', muted: '#9F6300', hairline: 'rgba(69, 42, 0, 0.14)', accent: '#C28400', accent2: '#C28400', card: '#FFFFFF', secondary: '#FFF6D2', light: true },
-  emeraldgreen: { label: "Emerald Green", subtitle: "light · paper", canvas: '#F0FDF4', surface: 'rgba(16, 185, 129, 0.08)', text: '#003727', muted: '#007F55', hairline: 'rgba(0, 55, 39, 0.14)', accent: '#00A471', accent2: '#00A471', card: '#FFFFFF', secondary: '#DFFBEC', light: true },
-  azure: { label: "Azure Blue", subtitle: "light · paper", canvas: '#F8FAFF', surface: 'rgba(19, 78, 124, 0.08)', text: '#0B2545', muted: '#1D5B99', hairline: 'rgba(11, 37, 69, 0.14)', accent: '#3B82F6', accent2: '#3B82F6', card: '#FFFFFF', secondary: '#E8F1FF', light: true },
-  coralblush: { label: "Coral Blush", subtitle: "light · paper", canvas: '#FFF7ED', surface: 'rgba(190, 24, 93, 0.08)', text: '#580024', muted: '#C9215D', hairline: 'rgba(88, 0, 36, 0.14)', accent: '#F43F5E', accent2: '#F43F5E', card: '#FFFFFF', secondary: '#FFE6C8', light: true },
+  golden: { label: "Gold", subtitle: "light · paper", canvas: '#FFFBE6', surface: 'rgba(183, 121, 31, 0.08)', text: '#3F2500', muted: '#995D00', hairline: 'rgba(63, 37, 0, 0.14)', accent: '#8E5400', accent2: '#7E4600', card: '#FFFFFF', secondary: '#FFF6D2', light: true },
+  emeraldgreen: { label: "Emerald Green", subtitle: "light · paper", canvas: '#F0FDF4', surface: 'rgba(16, 185, 129, 0.08)', text: '#003223', muted: '#007A51', hairline: 'rgba(0, 50, 35, 0.14)', accent: '#00704A', accent2: '#00613D', card: '#FFFFFF', secondary: '#DFFBEC', light: true },
+  azure: { label: "Azure Blue", subtitle: "light · paper", canvas: '#F8FAFF', surface: 'rgba(19, 78, 124, 0.08)', text: '#0A2444', muted: '#1D5B99', hairline: 'rgba(10, 36, 68, 0.14)', accent: '#105ACB', accent2: '#004ABA', card: '#FFFFFF', secondary: '#E8F1FF', light: true },
+  coralblush: { label: "Coral Blush", subtitle: "light · paper", canvas: '#FFF7ED', surface: 'rgba(190, 24, 93, 0.08)', text: '#47001C', muted: '#BE0E54', hairline: 'rgba(71, 0, 28, 0.14)', accent: '#C0003A', accent2: '#A80030', card: '#FFFFFF', secondary: '#FFE6C8', light: true },
 } as const
 
 export const PALETTE_INKS = {
@@ -39,115 +39,125 @@ export const PALETTE_INKS = {
   pistachio: { textTertiary: '#DDF2C6', numHero: '#E7F6D8', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#8FCF6A' },
   lavender: { textTertiary: '#E9E1FF', numHero: '#EEE9FF', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#BCA6FF' },
   aqua: { textTertiary: '#C8FAF2', numHero: '#D7FBF5', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#34DCC7' },
-  rubyred: { textTertiary: '#FFC6CC', numHero: '#FFD7D9', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#FF666D' },
+  rubyred: { textTertiary: '#FFC6CC', numHero: '#FFD7D9', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#FF5661' },
   desert: { textTertiary: '#FAE8CF', numHero: '#FBEDDA', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#D9A870' },
   cyan: { textTertiary: '#B6F6FF', numHero: '#D3F5FF', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#00C2FF' },
   olive: { textTertiary: '#E7F3C1', numHero: '#EDF6D7', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#B4D658' },
   peach: { textTertiary: '#FFE5D8', numHero: '#FFEBE3', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#FFA98A' },
-  cherry: { textTertiary: '#FFACB1', numHero: '#FDD2D4', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#EF3D52' },
+  cherry: { textTertiary: '#FFACB1', numHero: '#FDD2D4', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#FC4A5C' },
   forest: { textTertiary: '#E3DABC', numHero: '#E8E2D1', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#A6A078' },
-  mocha: { textTertiary: '#D5BCB1', numHero: '#DDCAC0', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#A78074' },
-  merlot: { textTertiary: '#E3B4BA', numHero: '#E9CBD0', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#C6687C' },
-  slate: { textTertiary: '#B9C6D9', numHero: '#CAD3E2', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#7185A4' },
-  dusk: { textTertiary: '#D6D0E3', numHero: '#E2DFEB', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#84789E' },
-  blush: { textTertiary: '#960047', numHero: '#950046', roleAiText: '#3F2E8C', primaryForeground: '#FFFFFF', primaryText: '#C90369' },
-  crimson: { textTertiary: '#9B1D1E', numHero: '#981E1E', roleAiText: '#3F2E8C', primaryForeground: '#FFFFFF', primaryText: '#D51B1F' },
-  teal: { textTertiary: '#0D4845', numHero: '#0B504B', roleAiText: '#3F2E8C', primaryForeground: '#002120', primaryText: '#007F71' },
-  sunset: { textTertiary: '#973304', numHero: '#943210', roleAiText: '#3F2E8C', primaryForeground: '#3C0000', primaryText: '#CF3E00' },
+  mocha: { textTertiary: '#D5BCB1', numHero: '#DDCAC0', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#AD867A' },
+  merlot: { textTertiary: '#E3B4BA', numHero: '#E9CBD0', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#D07185' },
+  slate: { textTertiary: '#B9C6D9', numHero: '#CAD3E2', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#7A8EAE' },
+  dusk: { textTertiary: '#D6D0E3', numHero: '#E2DFEB', roleAiText: '#DAD5FA', primaryForeground: '#000000', primaryText: '#9185AC' },
+  blush: { textTertiary: '#8A0041', numHero: '#880040', roleAiText: '#3F2E8C', primaryForeground: '#FFFFFF', primaryText: '#B9005F' },
+  crimson: { textTertiary: '#921116', numHero: '#8F1618', roleAiText: '#3F2E8C', primaryForeground: '#FFFFFF', primaryText: '#C1000D' },
+  teal: { textTertiary: '#0D4845', numHero: '#0A4B46', roleAiText: '#3F2E8C', primaryForeground: '#FFFFFF', primaryText: '#006D62' },
+  sunset: { textTertiary: '#902C00', numHero: '#8F2D0F', roleAiText: '#3F2E8C', primaryForeground: '#FFFFFF', primaryText: '#BC2900' },
   nordic: { textTertiary: '#152B62', numHero: '#142859', roleAiText: '#3F2E8C', primaryForeground: '#FFFFFF', primaryText: '#1D4ED8' },
-  royal: { textTertiary: '#5C27B3', numHero: '#5A25AF', roleAiText: '#3F2E8C', primaryForeground: '#FFFFFF', primaryText: '#7C3AED' },
+  royal: { textTertiary: '#5B25B1', numHero: '#5823AC', roleAiText: '#3F2E8C', primaryForeground: '#FFFFFF', primaryText: '#7530E4' },
   neutral: { textTertiary: '#1E2635', numHero: '#1C2433', roleAiText: '#3F2E8C', primaryForeground: '#FFFFFF', primaryText: '#374151' },
-  golden: { textTertiary: '#704A08', numHero: '#654000', roleAiText: '#3F2E8C', primaryForeground: '#2D1400', primaryText: '#9F6300' },
-  emeraldgreen: { textTertiary: '#005F41', numHero: '#055C43', roleAiText: '#3F2E8C', primaryForeground: '#002216', primaryText: '#007F55' },
-  azure: { textTertiary: '#0E3358', numHero: '#11386F', roleAiText: '#3F2E8C', primaryForeground: '#021A39', primaryText: '#2169DA' },
-  coralblush: { textTertiary: '#921946', numHero: '#94183E', roleAiText: '#3F2E8C', primaryForeground: '#3A0015', primaryText: '#D10D43' },
+  golden: { textTertiary: '#6C4601', numHero: '#603C00', roleAiText: '#3F2E8C', primaryForeground: '#FFFFFF', primaryText: '#8E5400' },
+  emeraldgreen: { textTertiary: '#005A3E', numHero: '#055840', roleAiText: '#3F2E8C', primaryForeground: '#FFFFFF', primaryText: '#00704A' },
+  azure: { textTertiary: '#0E3358', numHero: '#0D346B', roleAiText: '#3F2E8C', primaryForeground: '#FFFFFF', primaryText: '#105ACB' },
+  coralblush: { textTertiary: '#890D40', numHero: '#8A0E37', roleAiText: '#3F2E8C', primaryForeground: '#FFFFFF', primaryText: '#C0003A' },
 } as const
 
 /** The light accent steps (fill, words, ink on the fill), as index.css carries them. */
-export const LIGHT_ACCENT_STEPS: Record<string, { dark: string; text: string; on: string }> = {"mint":{"dark":"#00795F","text":"#00765C","on":"#FFFFFF"},"coral":{"dark":"#BE3F34","text":"#B93A30","on":"#FFFFFF"},"violet":{"dark":"#755BB8","text":"#7157B3","on":"#FFFFFF"},"sky":{"dark":"#246EB1","text":"#1E6AAC","on":"#FFFFFF"},"lime":{"dark":"#557500","text":"#517100","on":"#FFFFFF"},"amber":{"dark":"#B84900","text":"#B34400","on":"#FFFFFF"},"rose":{"dark":"#B0485F","text":"#AB435B","on":"#FFFFFF"},"gold":{"dark":"#8E6400","text":"#896000","on":"#FFFFFF"}}
+export const LIGHT_ACCENT_STEPS: Record<string, { dark: string; text: string; on: string }> = {"mint":{"dark":"#006B53","text":"#006B53","on":"#FFFFFF"},"coral":{"dark":"#AE2F27","text":"#AE2F27","on":"#FFFFFF"},"violet":{"dark":"#694DAA","text":"#694DAA","on":"#FFFFFF"},"sky":{"dark":"#1160A2","text":"#1160A2","on":"#FFFFFF"},"lime":{"dark":"#486800","text":"#486800","on":"#FFFFFF"},"amber":{"dark":"#A73900","text":"#A73900","on":"#FFFFFF"},"rose":{"dark":"#A13B52","text":"#A13B52","on":"#FFFFFF"},"gold":{"dark":"#7F5500","text":"#7F5500","on":"#FFFFFF"}}
+
+/** Each theme's ring colours as index.css carries them (calories is the accent). */
+export const RINGS: Record<string, { calories: string; protein: string; carbs: string; fat: string; water: string }> = {"nightshift":{"calories":"#5BE9C2","water":"#6FB7FF","protein":"#8B7BFF","carbs":"#FFB454","fat":"#C9C4D6"},"ruby":{"calories":"#FF5C7A","water":"#6FB7FF","protein":"#8B7BFF","carbs":"#FFB454","fat":"#D6C4DE"},"amethyst":{"calories":"#B49BFF","water":"#4FD8E8","protein":"#6F6BFF","carbs":"#FFB454","fat":"#C9C4D6"},"sapphire":{"calories":"#6FB7FF","water":"#5A86FF","protein":"#C08BFF","carbs":"#FFB454","fat":"#C9C4D6"},"emerald":{"calories":"#5EE08A","water":"#6FB7FF","protein":"#8B7BFF","carbs":"#FFB454","fat":"#C0C9E2"},"glacier":{"calories":"#5BAFF9","water":"#4FD8E8","protein":"#8B7BFF","carbs":"#FFB454","fat":"#D2EAFF"},"pistachio":{"calories":"#8FCF6A","water":"#6FB7FF","protein":"#8B7BFF","carbs":"#FFB454","fat":"#DDF2C6"},"lavender":{"calories":"#BCA6FF","water":"#4FD8E8","protein":"#8B7BFF","carbs":"#FFB454","fat":"#E9E1FF"},"aqua":{"calories":"#34DCC7","water":"#6FB7FF","protein":"#8B7BFF","carbs":"#FFB454","fat":"#C8FAF2"},"rubyred":{"calories":"#FF5661","water":"#6FB7FF","protein":"#8B7BFF","carbs":"#FFB454","fat":"#FFC6CC"},"desert":{"calories":"#D9A870","water":"#6FB7FF","protein":"#8B7BFF","carbs":"#FFD166","fat":"#C9C4D6"},"cyan":{"calories":"#00C2FF","water":"#5A86FF","protein":"#C08BFF","carbs":"#FFB454","fat":"#B6F6FF"},"olive":{"calories":"#B4D658","water":"#6FB7FF","protein":"#8B7BFF","carbs":"#FFB454","fat":"#E7F3C1"},"peach":{"calories":"#FFA98A","water":"#6FB7FF","protein":"#8B7BFF","carbs":"#E6C84F","fat":"#FFE5D8"},"cherry":{"calories":"#FC4A5C","water":"#6FB7FF","protein":"#8B7BFF","carbs":"#FFB454","fat":"#C9C4D6"},"forest":{"calories":"#A6A078","water":"#6FB7FF","protein":"#8B7BFF","carbs":"#FFB454","fat":"#E3DABC"},"mocha":{"calories":"#AD867A","water":"#6FB7FF","protein":"#8B7BFF","carbs":"#FFB454","fat":"#C9C4D6"},"merlot":{"calories":"#D07185","water":"#6FB7FF","protein":"#8B7BFF","carbs":"#FFB454","fat":"#E3B4BA"},"slate":{"calories":"#7A8EAE","water":"#6FB7FF","protein":"#8B7BFF","carbs":"#FFB454","fat":"#C9C4D6"},"dusk":{"calories":"#9185AC","water":"#6FB7FF","protein":"#8B7BFF","carbs":"#FFB454","fat":"#D6D0E3"},"blush":{"calories":"#B9005F","water":"#2D7FD3","protein":"#9A3FD0","carbs":"#B06E00","fat":"#7A7F87"},"crimson":{"calories":"#C1000D","water":"#2D7FD3","protein":"#9A3FD0","carbs":"#B06E00","fat":"#7A7F87"},"teal":{"calories":"#006D62","water":"#2D7FD3","protein":"#9A3FD0","carbs":"#B06E00","fat":"#7A7F87"},"sunset":{"calories":"#BC2900","water":"#2D7FD3","protein":"#9A3FD0","carbs":"#B06E00","fat":"#7A7F87"},"nordic":{"calories":"#1D4ED8","water":"#2D7FD3","protein":"#9A3FD0","carbs":"#B06E00","fat":"#7A7F87"},"royal":{"calories":"#7530E4","water":"#2D7FD3","protein":"#B03FB0","carbs":"#B06E00","fat":"#7A7F87"},"neutral":{"calories":"#374151","water":"#2D7FD3","protein":"#9A3FD0","carbs":"#B06E00","fat":"#7A7F87"},"golden":{"calories":"#8E5400","water":"#2D7FD3","protein":"#9A3FD0","carbs":"#A08600","fat":"#7A7F87"},"emeraldgreen":{"calories":"#00704A","water":"#2D7FD3","protein":"#9A3FD0","carbs":"#B06E00","fat":"#7A7F87"},"azure":{"calories":"#105ACB","water":"#00849E","protein":"#9A3FD0","carbs":"#B06E00","fat":"#8C8C8C"},"coralblush":{"calories":"#C0003A","water":"#2D7FD3","protein":"#9A3FD0","carbs":"#B06E00","fat":"#7A7F87"}}
 
 /** Where a palette colour moved to pass, per theme (lightness only, hue kept). */
 export const PALETTE_ADJUSTMENTS: Record<string, string[]> = {
-  "glacier": [],
+  "glacier": [
+    "canvas (darkest) #0A1F44 -> #03163A"
+  ],
   "pistachio": [
-    "canvas (darkest) #1B3B1A -> #0E2E0D"
+    "canvas (darkest) #1B3B1A -> #001E01"
   ],
   "lavender": [
-    "canvas (darkest) #4B2E83 -> #310C63"
+    "canvas (darkest) #4B2E83 -> #1E0045"
   ],
   "aqua": [
-    "canvas (darkest) #004D4D -> #002728"
+    "canvas (darkest) #004D4D -> #001617"
   ],
   "rubyred": [
-    "canvas (darkest) #5B0A14 -> #4F000A",
-    "accent #FF4757 -> #FF666D"
+    "canvas (darkest) #5B0A14 -> #260002",
+    "accent #FF4757 -> #FF5661"
   ],
   "desert": [
-    "canvas (darkest) #3E2A1F -> #39251A"
+    "canvas (darkest) #3E2A1F -> #27140A"
   ],
-  "cyan": [],
+  "cyan": [
+    "canvas (darkest) #001F2E -> #001D2B"
+  ],
   "olive": [
-    "canvas (darkest) #2B3A0A -> #1B2900"
+    "canvas (darkest) #2B3A0A -> #0B1700"
   ],
   "peach": [
-    "canvas (darkest) #7A2E1E -> #4E0100"
+    "canvas (darkest) #7A2E1E -> #290000"
   ],
   "cherry": [
-    "accent #D4193C -> #EF3D52"
+    "canvas (darkest) #2B010B -> #250007",
+    "accent #D4193C -> #FC4A5C"
   ],
   "forest": [
-    "canvas (darkest) #17251F -> #16241E"
+    "canvas (darkest) #17251F -> #07150F"
   ],
   "mocha": [
-    "canvas (darkest) #211B1A -> #1C1615",
-    "accent #916B60 -> #A78074"
+    "canvas (darkest) #211B1A -> #130E0D",
+    "words (lightest) #E8D8CE -> #EFDFD4",
+    "accent #916B60 -> #AD867A"
   ],
   "merlot": [
-    "accent #A64C61 -> #C6687C"
+    "canvas (darkest) #1D1015 -> #170B0F",
+    "accent #A64C61 -> #D07185"
   ],
   "slate": [
-    "accent #536684 -> #7185A4"
+    "canvas (darkest) #111522 -> #0B0E1B",
+    "accent #536684 -> #7A8EAE"
   ],
   "dusk": [
-    "accent #6B5F84 -> #84789E"
+    "accent #6B5F84 -> #9185AC"
   ],
   "blush": [
-    "words (darkest) #9D174D -> #540023",
-    "accent words #DB2777 -> #C90369"
+    "words (darkest) #9D174D -> #43001B",
+    "accent #DB2777 -> #B9005F"
   ],
   "crimson": [
-    "words (darkest) #7F1D1D -> #600006",
-    "accent words #DC2626 -> #D51B1F"
+    "words (darkest) #7F1D1D -> #510004",
+    "accent #DC2626 -> #C1000D"
   ],
   "teal": [
-    "words (darkest) #0B3D3B -> #023635",
-    "accent fill #14B8A6 -> #00A392",
-    "accent words #00A392 -> #007F71"
+    "words (darkest) #0B3D3B -> #002D2C",
+    "accent #14B8A6 -> #006D62"
   ],
   "sunset": [
-    "words (darkest) #7C2D12 -> #631400",
-    "accent words #EA580C -> #CF3E00"
+    "words (darkest) #7C2D12 -> #590900",
+    "accent #EA580C -> #BC2900"
   ],
   "nordic": [],
   "royal": [
-    "words (darkest) #4C1D95 -> #3D0082"
+    "words (darkest) #4C1D95 -> #32006D",
+    "accent #7C3AED -> #7530E4"
   ],
   "neutral": [],
   "golden": [
-    "words (darkest) #4D3200 -> #452A00",
-    "accent fill #F4B400 -> #C28400",
-    "accent words #C28400 -> #9F6300"
+    "words (darkest) #4D3200 -> #3F2500",
+    "accent #F4B400 -> #8E5400"
   ],
   "emeraldgreen": [
-    "words (darkest) #064E3B -> #003727",
-    "accent fill #34D399 -> #00A471",
-    "accent words #00A471 -> #007F55"
+    "words (darkest) #064E3B -> #003223",
+    "accent #34D399 -> #00704A"
   ],
   "azure": [
-    "accent words #3B82F6 -> #2169DA"
+    "words (darkest) #0B2545 -> #0A2444",
+    "accent #3B82F6 -> #105ACB"
   ],
   "coralblush": [
-    "words (darkest) #7F1D3F -> #580024",
-    "accent words #F43F5E -> #D10D43"
+    "words (darkest) #7F1D3F -> #47001C",
+    "accent #F43F5E -> #C0003A"
   ]
 }
