@@ -52,7 +52,17 @@ Newest first. One line each.
   today's weight", and the not-known eating retry note.
   `test:standards-panel` identical to W6's head (585 checks, 46 soft breaches, 0 hard). DEPLOYS: frontend on merge;
   `chat-gemini` (item 4, the why-sheet line). No migration. NOT DONE: the coach still has no card for the question
-  (words only, as W6 named).
+  (words only, as W6 named); a rebuild carrying an earned number that was neither lifted nor forecast (the plan's own
+  estimate) still stamps it as lifted, as before (named, not changed here).
+  FULL SWEEP (separate worktrees, never an edited tree; 110 `test:` at 64210cf, the other 482 and `test:quality` at
+  3855871, whose only code change since is two helpers un-exported): `test:` 585 of 592 in lanes. Environmental: 
+  `test:meal-quality`, `test:schema-parity` (no database), `test:coach-exam-fresh` (the coach changed: re-run the exam on
+  his machine). `test:onboarding-reachable` needs a build first, passed after one. Fixed in response and re-run green:
+  `test:bundle` (re-download 601, so 602; total 4367, so 4368) and `test:no-dead-code` (two helpers un-exported).
+  `test:qa-wording` FAILS IDENTICALLY ON `main` ("the page is a dark scheme by default", from the themes work): not this
+  branch's, left for its owner. `test:quality` PASSED, 0 of 9,216 under 7.2. `verify:` 305 of 309 in a 3-wide lane:
+  `verify:rls` environmental; `verify:meal-refit`, `verify:meal-food-edit`, `verify:coach-hello` each PASSED run alone
+  (load collisions, as in W6's sweep).
 - [ ] **WEIGHTS THAT GO UP, W6 (19 DEC 2026, builder W6, branch `claude/weekly-progression-4`): THE LEAD'S REVIEW OF W4+W5
   (ITEMS 1-11, ALL FIXED) AND HIS PLAYBOOK'S "THAT LOOKED EASY" QUESTION.** Main merged in first (docs/PLAYBOOK.md read).
   CSCS calls mine unless marked, basis here. Each item has a check that FAILS on the old behaviour (mutation-proven:
