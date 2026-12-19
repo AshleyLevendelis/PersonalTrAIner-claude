@@ -27225,6 +27225,16 @@ Newest first. One line each.
 
 
 
+
+## THE PLAYBOOK, 19 DEC 2026 (his answers to four rounds of questions)
+
+He asked to be quizzed "so we can create a playbook". Sixteen answers, in docs/PLAYBOOK.md, with a pointer in CLAUDE.md.
+Two change earlier rulings, both recorded there:
+- weights: automatic normal steps, but ASK when a lift looks clearly too easy;
+- a bad food day: one kind line plus a tip.
+"Ask one quick question when unsure" applies to the workout designer's unclear cases (H6/next builder). The "ask when
+too easy" goes into the weights fix round (W6).
+
 ## TWENTY-SIX NEW THEMES: HIS RULING 19 DEC 2026, "ALL 20, LIGHT AND DARK", THEN 6 MORE
 
 He sent 20 colour palettes (9 dark with glow, 11 light) to add as themes. Asked which, from four options (the 9 dark

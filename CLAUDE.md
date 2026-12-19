@@ -5,6 +5,14 @@ These apply to every session in this repo. They exist so they stop being restate
 **Ashley is a man: he / him / his.** Earlier notes here and in BACKLOG called him "she"; that was wrong (his correction,
 8 Nov 2026). This file is corrected; older BACKLOG entries and code comments still say "she" and are not to be copied.
 
+## The playbook
+
+- **How the app behaves when no specific ruling covers a choice: [docs/PLAYBOOK.md](docs/PLAYBOOK.md)**, from Ashley's
+  answers of 19 Dec 2026. Every builder reads it before designing anything a user sees or the coach says. A specific
+  ruling below still wins. It CHANGES two earlier rulings: weights move automatically by normal steps but ASK when a lift
+  looks clearly too easy (reconciling 17 Dec "update automatically"); and a bad food day gets one kind line and one tip
+  for tomorrow (it was silent, 11 Dec).
+
 ## Product vision
 
 - Full product vision, standards, and shipping bar: see [VISION.md](VISION.md). Safety-adjacent and architecture-level decisions should be checked against it.
