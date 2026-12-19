@@ -28,14 +28,15 @@ import { formatSaid, designAsked } from '../src/lib/offer-rules'
 import { designWorkout, kitAllowance, type DesignInput } from '../src/lib/workout-designer'
 import { getExerciseEntry } from '../src/lib/exercise-db'
 import {
-  roundStyleOf, roundHeadline, roundSubline, scoredClockMs, scoredLogSummary, blockShape, roundDoneLabel, computeRoundState, type RoundConfig,
+  roundStyleOf, protocolNameOf, roundHeadline, roundSubline, scoredClockMs, scoredLogSummary, blockShape, roundDoneLabel, computeRoundState, type RoundConfig,
 } from '../src/lib/timer-engine'
 import {
-  scoreLine, compareLine, lastScoreFor, scoreIsValid, sameWorkoutKey, isCircuitSet, putCircuitScore, circuitScores, removeCircuitScore,
-  progressionSets, circuitRoundConfig, circuitFormatOf, scoreFromTimer, stationEntriesFor, planCircuitSets, scoreSaid,
+  scoreLine, compareLine, lastScoreFor, scoreIsValid, sameWorkoutKey, putCircuitScore, circuitScores, removeCircuitScore,
+  circuitRoundConfig, circuitFormatOf, scoreFromTimer, stationEntriesFor, planCircuitSets, scoreSaid,
   type CircuitScoreRecord, type CircuitScore,
 } from '../src/lib/circuit-score'
 import { pregnancyExclusion } from '../src/lib/pregnancy-rules'
+import { isCircuitSet, progressionSets } from '../src/lib/circuit-sets'
 
 let ran = 0
 let failures = 0
@@ -116,10 +117,15 @@ async function main() {
   for (const [level, caution, share] of [['intermediate', false, 0.8], ['beginner', false, 0.7], ['intermediate', true, 0.7]] as const) {
     const f = designWorkout(base({ format: 'fortime', level, caution }))
     const c = f.circuit!
-    const round = c.scored!.targets.reduce((t, x, k) => t + (seconds(x, c.stations[k]) ?? 30) + 10, 0)
-    check(`For Time (${level}${caution ? ', caution' : ''}): ALWAYS a cap, and the rounds sized to finish inside ${share * 100}% of it`,
-      c.scored!.format === 'fortime' && c.workSeconds === c.scored!.blockMinutes * 60 && c.workSeconds > 0 && c.rounds >= 1 && c.rounds * round <= c.workSeconds * share + 1, { rounds: c.rounds, round, cap: c.workSeconds })
+    // Each station is sized to its seconds of work (30, or 25 gentle) and 10 s to move on: the round the design prices.
+    const round = c.stations.length * ((level === 'beginner' || caution ? 25 : 30) + 10)
+    check(`For Time (${level}${caution ? ', caution' : ''}): ALWAYS a cap, and as many rounds as finish inside ${share * 100}% of it`,
+      c.scored!.format === 'fortime' && c.workSeconds === c.scored!.blockMinutes * 60 && c.workSeconds > 0 && c.rounds === Math.max(1, Math.min(10, Math.floor(c.workSeconds * share / round))), { rounds: c.rounds, round, cap: c.workSeconds })
   }
+  // WHERE THE SHARE BINDS: a beginner's round is 140 s, so a 15-minute cap holds 4 at 70% and would hold 5 at 80%.
+  check('a gentle For Time aims at 70% of the cap: 4 rounds at 15 minutes, where 80% would give 5',
+    designWorkout(base({ format: 'fortime', level: 'beginner', minutes: 20 })).circuit!.rounds === 4,
+    [designWorkout(base({ format: 'fortime', level: 'beginner', minutes: 20 })).circuit!.rounds, designWorkout(base({ format: 'fortime', minutes: 20 })).circuit!.rounds])
   check('For Time with his rounds keeps them where they fit the cap, and says when they do not',
     designWorkout(base({ format: 'fortime', rounds: 3 })).circuit!.rounds === 3 && designWorkout(base({ format: 'fortime', rounds: 10, blockMinutes: 6, minutes: 11 })).notes.some(n => /rounds? fits? inside the 6-minute cap/.test(n)))
   check('every scored design caps effort at RPE 7 under the health caution, never "go hard"', ['amrap', 'emom', 'fortime'].every(fm => { const n = designWorkout(base({ format: fm as 'amrap', caution: true })).notes; return n.some(x => /RPE 7/.test(x)) && !n.some(x => /Go hard/.test(x)) }))
@@ -149,6 +155,7 @@ async function main() {
   check('the headline names the format, never "Round 1 of 1"', roundHeadline(amrapCfg, 1) === 'AMRAP' && roundHeadline(forTimeCfg, 1) === 'For time')
   check('an AMRAP says to tap +1 round, a For Time names its cap and Done', /\+1 round/.test(roundSubline(amrapCfg, 'work', 1)) && /Cap 15:00/.test(roundSubline(forTimeCfg, 'work', 1)) && /Done/.test(roundSubline(forTimeCfg, 'work', 1)))
   check('an EMOM names each minute\'s station in turn, with its target', /Minute 1 of 12: Goblet Squats, 10 reps/.test(roundSubline(emomCfg, 'work', 1)) && /Minute 5 of 12: Push-Ups, 12 reps/.test(roundSubline(emomCfg, 'work', 5)) && /Minute 6 of 12: Plank, 40 s/.test(roundSubline(emomCfg, 'work', 6)))
+  check('the corner names the shape, never "Custom"', protocolNameOf(amrapCfg) === 'AMRAP' && protocolNameOf(forTimeCfg) === 'For time' && protocolNameOf(emomCfg) === 'EMOM' && protocolNameOf({ rounds: 7, workSeconds: 33, restSeconds: 11 }) === 'Custom')
   check('the end and the log name the format', roundDoneLabel(amrapCfg) === "Time's up" && roundDoneLabel(forTimeCfg) === 'Time cap reached' && blockShape(amrapCfg) === 'AMRAP 20 min' && blockShape(forTimeCfg) === 'For time, 15 min cap')
   check('a scored log carries the time run and the tally', (() => { const s = scoredLogSummary(forTimeCfg, { elapsedSeconds: 754, tally: 0 }); return s.scored?.elapsedSeconds === 754 && s.durationMinutes === 13 && s.activityName === 'For time' })())
 
@@ -241,7 +248,7 @@ async function main() {
   const said: [string, Parameters<typeof scoreSaid>[1], string | null][] = [
     ['did the circuit, 6 rounds plus 3', 'amrap', '6 + 3'], ['got 6 rounds and 3 reps', 'amrap', '6 + 3'], ['6+3', 'amrap', '6 + 3'], ['seven rounds', 'amrap', '7 rounds'],
     ['finished in 14:32', 'fortime', '14:32'], ['took me 14 minutes 32', 'fortime', '14:32'], ['hit the cap, 4 rounds done', 'fortime', 'capped at 20:00, 4 rounds'],
-    ['got all 12 minutes', 'emom', '12 of 12 rounds'], ['8 of 10', 'rounds', '8 of 10 rounds'], ['managed 9 rounds', 'rounds', '9 of 10 rounds'],
+    ['finished the emom', 'emom', '12 of 12 rounds'], ['got all of them done, every minute', 'emom', '12 of 12 rounds'], ['8 of 10', 'rounds', '8 of 10 rounds'], ['managed 9 rounds', 'rounds', '9 of 10 rounds'],
     ['that was hard', 'amrap', null], ['loved it', 'fortime', null],
   ]
   for (const [m, f, want] of said) {

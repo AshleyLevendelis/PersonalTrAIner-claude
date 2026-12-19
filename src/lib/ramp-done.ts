@@ -17,7 +17,7 @@ import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile } from './typ
 import { getAllAdaptationsChecked, type PlanAdaptationRow } from './plan-adaptations-store'
 import { constraintProfile, effectiveConstraints, type ActiveAdaptationLike } from './effective-constraints'
 import { getLastWorkingSessionDate, getSetsForDates } from './set-log-store'
-import { progressionSetsByDate } from './circuit-score'
+import { progressionSetsByDate } from './circuit-sets'
 import { layoffStatus, easesWeights, liftLayoff, slotLastDate } from './layoff'
 import { MAIN_LIFT_VARIATIONS } from './main-lift-variation'
 import { getExerciseId } from './exercise-db'

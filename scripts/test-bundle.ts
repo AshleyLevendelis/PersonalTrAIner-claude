@@ -297,8 +297,11 @@ console.log('\n1. The libraries are cached separately from the app')
   // RAISED 18 Dec 2026 by builder H2 (the workout designer: two machines in the catalogue, the kit and shape readers the
   // coach's server shares): MEASURED 599, so 600.
   // RAISED 19 Dec 2026 by builder H4 (the lead's second designer review: the high-precision routing readers the coach's server shares, the one own-workout stop on the screen, the weekly swap marks): 7c1ecca measured in a worktree at 599, MEASURED 600 here, so 601.
-  headroom('a deploy re-downloads', appGzip, 601, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 601`, appGzip < 601, appGzip)
+  // RAISED 19 Dec 2026 by builder C1 (circuit scoring: the AMRAP, EMOM and For Time words, the timer's tally and count-up,
+  // the circuit-set reader every progression reader asks): the base (claude/workout-designer at 7de1787) measured 600 in a
+  // worktree, MEASURED 602 here, so 603.
+  headroom('a deploy re-downloads', appGzip, 603, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 603`, appGzip < 603, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -455,9 +458,10 @@ console.log('\n2b. The coach is not on the path to first paint')
   // RAISED 18 Dec 2026 by weekly progression merged on main: MEASURED 753, so 754. AGAIN the same day (the lead's second
   // review: the health-not-read mark and the shared cap on the start-up path): MEASURED 755, so 756.
   // RAISED 19 Dec 2026 by builder H4 (the lead's second designer review: the high-precision routing readers, the one own-workout stop on the screen, the weekly swap marks): at 7c1ecca measured in a worktree 755, MEASURED 756 here, so 757.
-  headroom('first paint fetches', firstLoadGzip, 757, 'kB gzipped')
+  // RAISED 19 Dec 2026 by builder C1 (as the re-download above): the base measured 756 in a worktree, MEASURED 758 here, so 759.
+  headroom('first paint fetches', firstLoadGzip, 759, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 757, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 759, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -694,7 +698,9 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 19 Dec 2026 by builder H6 (the coach decides the designer: awayFromGymToday, the class-tied repeat, exercise
   // names that are not kit, swap marks by id): the Exercise notice loads lazily, only when there is one. MEASURED 2003
   // at H4's 2003 budget (the H6 readers in, the notice out of first paint), so 2004.
-  const APP_CHUNK_BUDGET_KB = 2004
+  // RAISED 19 Dec 2026 by builder C1 (circuit scoring, as above): the base measured 2003 in a worktree, MEASURED 2008 here,
+  // so 2009.
+  const APP_CHUNK_BUDGET_KB = 2009
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1188,7 +1194,9 @@ console.log('\n3. Nothing has crept back up')
   // 4355 at 776c3e4 measured in a worktree, MEASURED 4369 here, so 4370.
   // RAISED 19 Dec 2026 by builder H4 (the lead's second designer review: the high-precision routing readers, the one own-workout stop on the screen, the weekly swap marks): at 7c1ecca measured in a worktree 4369, MEASURED 4378 here, so 4379.
   // RAISED 19 Dec 2026 by builder H6 (as the app chunk above, plus the notice's own small chunk): MEASURED 4385, so 4386.
-  const TOTAL_BUDGET_KB = 4386
+  // RAISED 19 Dec 2026 by builder C1 (circuit scoring: the above, the score sheet's own chunk, the coach's score card and
+  // the scored designs in the chat's chunk): the base measured 4385 in a worktree, MEASURED 4416 here, so 4417.
+  const TOTAL_BUDGET_KB = 4417
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

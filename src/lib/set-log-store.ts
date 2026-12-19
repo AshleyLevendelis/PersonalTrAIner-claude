@@ -4,7 +4,7 @@ import { getAppNow, getLocalDateString } from './dev-clock'
 import type { ExerciseSetLog } from './types'
 import { isLoggableSetWeight, MAX_LOGGABLE_SET_KG } from './set-plausibility'
 import { isMissingColumnError } from './missing-column'
-import { isCircuitSet } from './circuit-score'
+import { isCircuitSet } from './circuit-sets'
 import { isConnectionFailure } from './connection-error'
 import { endBudget, END_PATH_LIMIT_MS, type Within } from './time-limit'
 

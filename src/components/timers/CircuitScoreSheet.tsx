@@ -83,7 +83,7 @@ export function CircuitScoreSheet({ open, onOpenChange, profileId, config, summa
           <DialogDescription>{W.ask(format)}</DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-3">
           {score.kind === 'amrap' && (<>
             {stepper(W.rounds, score.rounds, n => setScore({ ...score, rounds: n }), 'score-rounds')}
             {stepper(W.extraReps, score.reps, n => setScore({ ...score, reps: n }), 'score-reps', 0, 500)}

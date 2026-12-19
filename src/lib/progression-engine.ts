@@ -1,6 +1,6 @@
 import { repsLookImpossible } from './set-plausibility'
 import { supabase } from './supabase'
-import { isCircuitSet } from './circuit-score'
+import { isCircuitSet } from './circuit-sets'
 import { sessionDeclaresWarmups } from './session-derive'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
 import type { BodyweightAllowance } from './bodyweight-progression'

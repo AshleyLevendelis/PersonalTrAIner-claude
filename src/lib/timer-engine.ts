@@ -361,7 +361,9 @@ export function presetForConfig(config: RoundConfig): RoundPreset | null {
  * given an invented name.
  */
 export function protocolNameOf(config: RoundConfig): string {
-  return presetForConfig(config)?.label ?? 'Custom'
+  // A NAMED SHAPE IS NOT "CUSTOM" (circuit scoring, 19 Dec 2026): an AMRAP, For Time or any-length EMOM says what it is.
+  const style = roundStyleOf(config)
+  return presetForConfig(config)?.label ?? (style === 'amrap' ? 'AMRAP' : style === 'fortime' ? 'For time' : style === 'emom' ? 'EMOM' : 'Custom')
 }
 
 /**
