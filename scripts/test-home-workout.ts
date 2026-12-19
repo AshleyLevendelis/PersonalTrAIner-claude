@@ -3,9 +3,10 @@
 // minutes", and a last line in the coach's words, "Can't make the gym, requests a 30-minute home workout".
 // Holds:
 //   1. his words are read: no gym (whole words), and the minutes he said;
-//   2. the route: a gym-kit card on those words becomes the app's no-kit workout with HIS minutes, on the coach's
-//      server (before its checkpoint) and in the app (before its own); anything else is left alone;
-//   3. the backstop: the offer checkpoint refuses the gym-kit card on those words (rule 'nogym');
+//   2. the route: the different-session card on his words (a clear ask for a home workout) becomes the app's no-kit
+//      workout with HIS minutes, on the coach's server (before its checkpoint) and in the app (before its own); anything
+//      else is left alone (H5: shorten, rebuild and train-today never; test:designer-routing holds the corpus);
+//   3. no backstop refusal any more (H5): a gym-session card is never refused for no-gym words, it offers the designer;
 //   4. the minutes are a ceiling: every level, every length 15-60, the design's own time is at or under it, recomputed
 //      here from the items, never read off the design's own number; and the card says it, with "Just today";
 //   5. the coach's own "reason" is never a card line, for every kind (one place, before the card is stored);
@@ -13,7 +14,7 @@
 // The card on a real screen is verify:home-workout. Whether the real model calls the right tool is the exam's
 // (home-workout-30-min). Run with: npm run test:home-workout
 import { readFileSync } from 'node:fs'
-import { saysNoGym, minutesSaid, noGymWorkout, offerWordsProblem, NO_GYM_SAY } from '../src/lib/offer-rules'
+import { saysNoGym, minutesSaid, noGymWorkout, offerWordsProblem } from '../src/lib/offer-rules'
 import { routeNoGym } from '../supabase/functions/chat-gemini/home-route'
 import { designNoKitSession } from '../src/lib/no-kit-session'
 import { withoutCoachReason } from '../src/lib/card-rationale'
@@ -56,7 +57,7 @@ function main() {
   check('a kind request with no no-gym words is left alone', kept.rerouted === null && kept.parts[1].functionCall?.name === 'propose_session_kind_today')
   const other = routeNoGym([{ functionCall: { name: 'propose_rest_day', args: {} } }], HIS, TODAY)
   check('another tool on the same words is left alone', other.rerouted === null && other.parts[0].functionCall?.name === 'propose_rest_day')
-  check('no minutes said: none passed (the app uses his usual length)', !('minutes' in (noGymWorkout('propose_session_kind_today', "I'm at home today, can I have a workout", TODAY)?.args ?? { minutes: 1 })))
+  check('no minutes said: none passed (the app uses his usual length)', !('minutes' in (noGymWorkout('propose_session_kind_today', 'can I have a home workout today', TODAY)?.args ?? { minutes: 1 })))
   check('no date known: started now', noGymWorkout('propose_session_kind_today', HIS, null)?.args.mode === 'start')
   const fn = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
   const atRoute = fn.search(/\n\s*const noGym = routeNoGym\(parts, message,/)
@@ -70,12 +71,12 @@ function main() {
   const atAppCheck = chat.indexOf('offerWordsProblem(result.proposal.kind, userSaid')
   check('the app does the same before its own checkpoint, and builds from the routed proposal', atApp > 0 && atAppUse > atApp && atAppUse < atAppCheck, { atApp, atAppUse, atAppCheck })
 
-  console.log('\n3. The backstop')
-  const refused = offerWordsProblem('propose_session_kind_today', HIS, { hedged: false })
-  check('the kind card on his words is refused, by its own rule', refused?.rule === 'nogym' && refused.say === NO_GYM_SAY, refused)
-  check('...and offers the no-kit workout in the app\'s words', /no-kit workout/.test(NO_GYM_SAY) && /how long/i.test(NO_GYM_SAY))
+  console.log('\n3. No backstop refusal (H5)')
+  for (const tool of ['propose_session_kind_today', 'propose_session_shorten', 'propose_session_rebuild', 'propose_train_today']) {
+    check(`${tool} on his words is never refused for "no gym" (its card offers the designer instead)`, offerWordsProblem(tool, HIS, { hedged: false }) === null, offerWordsProblem(tool, HIS, { hedged: false }))
+  }
   check('a kind request with no no-gym words still passes', offerWordsProblem('propose_session_kind_today', 'can I do a bodybuilding session today instead', { hedged: false }) === null)
-  check('the coach\'s server holds the same rule (synced copy)', /propose_session_kind_today: \{[^}]*rule: \{ words: \['today', 'nogym'\] \}/.test(readFileSync('supabase/functions/_shared/offer-rules.ts', 'utf8')))
+  check('the coach\'s server holds the same rule (synced copy): the kind card is today-only', /propose_session_kind_today: \{[^}]*rule: T \}/.test(readFileSync('supabase/functions/_shared/offer-rules.ts', 'utf8')) && !/'nogym'/.test(readFileSync('supabase/functions/_shared/offer-rules.ts', 'utf8')))
 
   console.log('\n4. The minutes are a ceiling')
   // The design's own pricing, recomputed here: the warm-up's minutes, 1.5 a set with its rest, a finisher a minute a round.

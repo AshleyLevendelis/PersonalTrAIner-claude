@@ -10,6 +10,10 @@
 //   the lead's second review's corpus (19 Dec 2026, test:designer-routing), on screen: J. "can't stay at the gym long"
 //   keeps the shorten; K. Muay Thai on Tuesdays and Thursdays, a home workout TODAY, is today only; L. "I did circuit
 //   training yesterday, rebuild today" keeps the rebuild.
+// H5 (the lead's decision, 19 Dec 2026): NO SILENT REROUTE of shorten, rebuild or train-today. D and I: the coach's
+//   shorten card stays and carries "Not at the gym? Get a workout for where you are"; tapping it builds the designed card
+//   from HIS words. N: "I'm at home now, heading to the gym in 20, shorten it to 45" keeps the shorten, with the button.
+//   E is now an explicit ask ("build me a circuit ..."), the one road the different-session card takes to the designer.
 // NOT PROVEN HERE: what the real model calls (the exam's workout-designer cases); the round timer's end and its one-tap log
 // (planned rounds, verify:planned-rounds); the coach's server route (test:workout-designer).
 // ---------------------------------------------------------------------------
@@ -81,7 +85,7 @@ const EX = {
   b: "I'm in a hotel with just a skipping rope, give me 30 minutes",
   c: 'give me a 30 minute circuit with 5 stations',
   d: 'I only have 10kg dumbbells and bands today, 40 minutes',
-  e: 'a circuit with the elliptical, assault bike, treadmill and kettlebells, 35 mins',
+  e: 'build me a circuit with the elliptical, assault bike, treadmill and kettlebells, 35 mins',
   f: 'home workout today, no weights',
   r: 'every Monday and Thursday give me a 20 minute circuit at home',
   // The lead's review, 18 Dec 2026: words that are not a weekly ask, a busy rack at the gym, a tabata's own seconds.
@@ -92,6 +96,9 @@ const EX = {
   j: "I can't stay at the gym long today, shorten it to 30",
   k: "I've got Muay Thai on Tuesdays and Thursdays, can I have a 20-min home workout today?",
   l: 'I did circuit training yesterday, rebuild today',
+  // H5: the lead's third review's own example.
+  n: "I'm at home now, heading to the gym in 20, shorten it to 45",
+  o: "give me a HIIT workout, I've only got 20 minutes",
 }
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   window.__asked = []
@@ -105,6 +112,8 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
       const out = p => new Response(JSON.stringify({ reply: '', proposal: p }), { status: 200, headers: { 'Content-Type': 'application/json' } })
       // A FAKE COACH, wrong in the ways a model can be: a gym tool for kit words, its own exercise list for a design.
       if (/stay at the gym long/i.test(said)) return out({ kind: 'propose_session_shorten', rawArgs: { minutes: 30 } })
+      if (/HIIT workout, I've only got 20/i.test(said)) return out({ kind: 'propose_session_shorten', rawArgs: { minutes: 20 } })
+      if (/heading to the gym in 20/i.test(said)) return out({ kind: 'propose_session_shorten', rawArgs: { minutes: 45 } })
       if (/muay thai/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'plan', design: 'no_kit', items: [], weekdays: [2, 4], minutes: 20 } })
       if (/circuit training yesterday/i.test(said)) return out({ kind: 'propose_session_rebuild', rawArgs: { reason: 'tired' } })
       if (/short on time/i.test(said)) return out({ kind: 'propose_session_shorten', rawArgs: { minutes: 30 } })
@@ -137,6 +146,17 @@ const loadChat = async () => {
 const offer = () => ev(`(() => { const c = [...document.querySelectorAll('[data-testid="proposal-card"]')].pop(); if (!c) return null;
   return { status: c.getAttribute('data-card-status'), text: c.innerText.replace(/\\s+/g, ' '), btns: [...c.querySelectorAll('[data-testid="offer-buttons"] button')].map(b => (b.textContent || '').trim()) } })()`)
 const pendingOffer = () => until(`(() => { const c = [...document.querySelectorAll('[data-testid="proposal-card"]')].pop(); return !!c && c.getAttribute('data-card-status') === 'pending' })()`, 15000)
+const HINT = 'Not at the gym? Get a workout for where you are'
+const hintOn = () => ev(`(() => { const c = [...document.querySelectorAll('[data-testid="proposal-card"]')].pop(); if (!c) return null; const b = [...c.querySelectorAll('[data-testid="offer-alternatives"] button')].find(x => (x.textContent || '').replace(/\\s+/g, ' ').trim() === ${JSON.stringify(HINT)}); if (!b) return null; const r = b.getBoundingClientRect(), v = c.getBoundingClientRect(); return { inCard: r.left >= v.left - 1 && r.right <= v.right + 1, h: Math.round(r.height), lead: (c.querySelector('[data-testid="offer-alternatives"]')?.innerText || '').split('\\n')[0] } })()`)
+const cards = () => ev(`document.querySelectorAll('[data-testid="proposal-card"]').length`)
+/** Taps the card's designer button and waits for the designed card the app builds from his words. */
+const tapHint = async () => {
+  const before = await cards()
+  const asked = await ev('window.__asked.length')
+  const ok = await tapExpr(`[...[...document.querySelectorAll('[data-testid="proposal-card"]')].pop()?.querySelectorAll('[data-testid="offer-alternatives"] button') ?? []].find(x => (x.textContent || '').replace(/\\s+/g, ' ').trim() === ${JSON.stringify(HINT)})`)
+  const came = ok && await until(`document.querySelectorAll('[data-testid="proposal-card"]').length > ${before} && [...document.querySelectorAll('[data-testid="proposal-card"]')].pop().getAttribute('data-card-status') === 'pending'`, 15000)
+  return { ok, came: !!came, coachAsked: (await ev('window.__asked.length')) - asked, card: came ? await offer() : null }
+}
 const minutesOn = t => Number((/About (\d+) minutes\./.exec(t ?? '') ?? [])[1])
 const ask = async (key, label) => {
   check(`${label}0. a fresh chat`, !!(await loadChat()))
@@ -150,6 +170,7 @@ console.log('\nANY WORKOUT FROM THE CHAT: his six examples, with a fake coach th
 console.log('  A. "Short on time, a short session": the plan\'s own session, trimmed (the progression kept)')
 const a = await ask('a', 'A')
 check('A3. it is the shorten card, never a designed workout', !!a && !/Warm-up: march/.test(a.text) && !/no kit|circuit/i.test(a.text), a?.text)
+check('A4. no designer button on plain time pressure', (await hintOn()) === null)
 await shoot('designer-a-short')
 
 console.log('\n  B. A hotel and a skipping rope')
@@ -177,14 +198,21 @@ const round = await ev(`(() => { for (const k of Object.keys(localStorage)) { co
 check('C10. the round is tagged with the workout\'s name and today, so its end logs it in one tap', !!round && /minute circuit/.test(round) && round.includes('2026-09-16'), round?.slice(0, 300))
 await shoot('designer-c-start')
 
-console.log('\n  D. 10 kg dumbbells and bands (the coach reached for the shorten)')
-const d = await ask('d', 'D')
-const dt = d?.text ?? ''
-check('D3. the app designed it from his kit: dumbbell and band moves, never one movement twice', /Dumbbell/.test(dt) && /Band/.test(dt) && !(/Band Lat Pulldown/.test(dt) && /Kneeling Band Lat Pulldown/.test(dt)), dt)
+console.log('\n  D. 10 kg dumbbells and bands (the coach reached for the shorten): the shorten stays, the button designs')
+const d0 = await ask('d', 'D')
+check('D3. the shorten card stays (H5: never a silent reroute)', !!d0 && !/Warm-up: march|stations|no kit|About \d+ minutes\./i.test(d0.text), d0?.text)
+const dh = await hintOn()
+check('D3b. kit-only words: the card carries "Not at the gym? Get a workout for where you are" under its answers, inside the card, tappable', !!dh && dh.inCard && dh.h >= 36 && /^Or instead/.test(dh.lead), dh)
+await shoot('designer-d-shorten-with-button')
+const dtap = await tapHint()
+check('D3c. tapping it brings the designed card, built by the app (the coach was not asked again)', dtap.came && dtap.coachAsked === 0, dtap)
+const dt = dtap.card?.text ?? ''
+check('D3d. the app designed it from his kit: dumbbell and band moves, never one movement twice', /Dumbbell/.test(dt) && /Band/.test(dt) && !(/Band Lat Pulldown/.test(dt) && /Kneeling Band Lat Pulldown/.test(dt)), dt)
 check('D4. every weight on it is 10 kg, never more', (dt.match(/(\d+(?:\.\d+)?) kg/g) ?? []).length >= 1 && (dt.match(/(\d+(?:\.\d+)?) kg/g) ?? []).every(x => parseFloat(x) === 10), dt)
 check('D5. the fixed weight is said, plainly: add a rep or two (nothing slows a lift)', /Your weights are fixed, so add a rep or two when the sets feel easy\./.test(dt) && !/lowering|tempo/i.test(dt), dt)
 check('D5b. the kit he named is read back, so a misread shows before Apply', /I've read your kit as 10 kg dumbbells\./.test(dt), dt)
-check('D6. "About N minutes", 40 or under', minutesOn(dt) > 0 && minutesOn(dt) <= 40, dt)
+check('D6. "About N minutes", 40 or under (his minutes, from the turn the card answered)', minutesOn(dt) > 0 && minutesOn(dt) <= 40, dt)
+check('D6b. today holds a plan session: the designed card asks instead of it, or as well', (dtap.card?.btns ?? []).some(x => /^Instead of today's /.test(x)) && (dtap.card?.btns ?? []).includes('As well as it'), dtap.card?.btns)
 await shoot('designer-d-dumbbells')
 
 console.log('\n  E. Elliptical, assault bike, treadmill and kettlebells (the coach reached for a session kind)')
@@ -220,11 +248,14 @@ await shoot('designer-g-one-friday')
 console.log('\n  H. "the squat rack\'s busy": a man at the gym, so the shorten card stays')
 const h = await ask('h', 'H')
 check('H3. the shorten card, never a designed workout', !!h && !/Warm-up: march|stations|no kit/i.test(h.text), h?.text)
+check('H4. a man at the gym: no designer button', (await hintOn()) === null)
 await shoot('designer-h-rack-busy')
 
-console.log('\n  I. A 10-minute tabata, 20 on, 10 off')
-const ii = await ask('i', 'I')
-const it = ii?.text ?? ''
+console.log('\n  I. A 10-minute tabata at home, 20 on, 10 off (the coach reached for the shorten): the button designs it')
+const i0 = await ask('i', 'I')
+check('I2b. the shorten card stays, carrying the button (home)', !!i0 && !/Warm-up: march/.test(i0.text) && !!(await hintOn()), i0?.text)
+const itap = await tapHint()
+const it = itap.card?.text ?? ''
 check('I3. his seconds: 20 on, 10 off, never 30 / 30', /20 seconds each with 10 off/.test(it) && !/30 seconds each with 30 off/.test(it), it)
 check('I4. "About N minutes", 10 or under', minutesOn(it) > 0 && minutesOn(it) <= 10, it)
 await shoot('designer-i-tabata')
@@ -232,6 +263,7 @@ await shoot('designer-i-tabata')
 console.log('\n  J. "I can\'t stay at the gym long today, shorten it to 30": time at the gym, so the shorten card stays')
 const jj = await ask('j', 'J')
 check('J3. the shorten card, never a designed workout', !!jj && !/Warm-up: march|stations|no kit|About \d+ minutes\./i.test(jj.text) && /cut \w+ down to about \d+ minutes/.test(jj.text), jj?.text)
+check('J4. no place words: no designer button', (await hintOn()) === null)
 await shoot('designer-j-gym-long')
 
 console.log('\n  K. Muay Thai on Tuesdays and Thursdays, a 20-minute home workout TODAY: today only (the coach sent weekdays)')
@@ -250,6 +282,16 @@ const ll = await offer()
 const pageText = await ev(`document.body.innerText.replace(/\\s+/g, ' ')`)
 check('L3. never a designed workout: no designed card, and no home, no-kit or circuit workout on the page', !/Warm-up: march|stations|no kit|About \d+ minutes\./i.test(ll?.text ?? '') && !/no-kit workout|-minute circuit|Warm-up: march/i.test(pageText.split(EX.l).pop() ?? ''), { card: ll?.text, after: (pageText.split(EX.l).pop() ?? '').slice(0, 300) })
 await shoot('designer-l-circuit-yesterday')
+
+console.log('\n  N. "I\'m at home now, heading to the gym in 20, shorten it to 45": the shorten stays, the button is only offered')
+const nn = await ask('n', 'N')
+check('N3. the shorten card to about 45 minutes, never a designed workout', !!nn && /cut \w+ down to about 45 minutes/.test(nn.text) && !/Warm-up: march|stations|no kit|About \d+ minutes\./i.test(nn.text), nn?.text)
+check('N4. "at home now": the button is offered, and nothing has changed until he taps', !!(await hintOn()) && (await cards()) === 1 && (await own()).length === 0 && (await plans()).length === 0)
+await shoot('designer-n-heading-to-gym')
+
+console.log('\n  O. A clear ask for a HIIT workout that the coach answered with the shorten: the app never reroutes the shorten')
+const oo = await ask('o', 'O')
+check('O3. the shorten card stays (it fits his 20 minutes) (the coach choosing the designer is the road, never the app on a shorten)', !!oo && /cut \w+ down to about \d+ minutes\? To fit 20 minutes/.test(oo.text) && !/Warm-up: march|stations|About \d+ minutes\./i.test(oo.text), oo?.text)
 
 check('no uncaught error on the page', pageErrors.length === 0, pageErrors)
 console.log(`\n${ran} checks ran. ${failures === 0 ? 'Any workout, designed by the app.' : `${failures} check(s) FAILED.`}\n`)

@@ -84,6 +84,11 @@ export interface OwnWorkoutPayload {
   replacesAll?: { date: string; dayName: string; focus: string }[]
   /** The app chose the moves (workout-designer.ts): every designer stop holds at Apply too. */
   designed?: boolean
+  /**
+   * THE MOVES HIS WORDS DID NOT NAME (N7, the lead's third review): the card held each to every designer stop, so Apply
+   * holds the same ones to the same test. Names as they are in `items`.
+   */
+  strictItems?: string[]
 }
 
 export type OwnWorkoutOffer =
@@ -198,12 +203,14 @@ export function planOwnWorkoutOffer(input: {
     if ('ambiguous' in found) return { ok: false, reason: `Which "${said}" do you mean: ${found.ambiguous.join(', ')}?` }
     return found
   }
+  const strictItems: string[] = []
   for (const r of raw) {
     const cardio = typeof r.cardio === 'string' ? r.cardio.trim() : ''
     const said = typeof r.exercise === 'string' ? r.exercise.trim() : ''
     // A MOVE THE COACH CHOSE meets the designer's stops (N7); his own keeps "it's in because you asked for it".
     const strict = (name: string) => designed || (!!input.namedByHim && !input.namedByHim(name))
     if (cardio) {
+      if (!designed && strict(cardio)) strictItems.push(cardio.replace(/^\w/, c => c.toUpperCase()))
       // Cardio is his words, but a known conditioning move (box jumps, burpees) is held to the same stops.
       const known = input.resolve(cardio)
       if (known && !('ambiguous' in known)) {
@@ -226,6 +233,7 @@ export function planOwnWorkoutOffer(input: {
     if ('ok' in entry) return entry
     const { stop, advice } = stopsOn(entry, input.profile, input.exclusions, days, strict(said))
     if (stop) return { ok: false, reason: words(stop) }
+    if (!designed && strict(said)) strictItems.push(entry.name)
     if (input.placeAllows && !kitFits(entry, input.placeAllows)) return { ok: false, reason: DESIGNER_WORDS.placeKit(entry.name, entry.equipment.find(q => !input.placeAllows!(q)) ?? 'kit') }
     if (advice) warnings.push(words(advice))
     // A NEAR-COPY GOES IN, WITH A NOTE (his ruling 28 Nov 2026, "Yes, with a note"): a version of a plan lift, which
@@ -257,7 +265,7 @@ export function planOwnWorkoutOffer(input: {
     ? `start **${name}** now`
     : when && (when.kind === 'day' || when.kind === 'later') && date === when.date ? `set up **${name}** for ${whenWords(when)}`
       : on ? `save **${name}** to your workouts and put it on ${on}` : `save **${name}** to your workouts`
-  return { ok: true, payload: { id: input.newId(), mode, date: mode === 'start' ? input.today : date, name, items, ...(designed ? { designed: true } : {}) }, lines: items.map(ownItemLine), warnings, notes, lead }
+  return { ok: true, payload: { id: input.newId(), mode, date: mode === 'start' ? input.today : date, name, items, ...(designed ? { designed: true } : {}), ...(strictItems.length > 0 ? { strictItems } : {}) }, lines: items.map(ownItemLine), warnings, notes, lead }
 }
 
 // ---------------------------------------------------------------------------
@@ -295,7 +303,8 @@ export function ownWorkoutStopAtApply(p: OwnWorkoutPayload, profile: UserProfile
     // A LIFT THE APP CANNOT FIND NOW FAILS CLOSED (the lead's review, 28 Nov 2026): its stops and ceiling cannot be read,
     // so nothing is written and he is told why. Cardio that is not a catalogue move (a run) has no stops to read.
     if (!e && i.kind === 'lift') return `I can't find ${i.name} in the exercise list right now, so I can't check it against your injuries and kit. Nothing was saved; try again in a moment.`
-    const stop = e ? stopsOn(e, profile, exclusions, days, !!p.designed).stop : null
+    // THE SAME "NAMED BY HIM" TEST THE CARD USED (N7): a move the card held to the designer's stops is held to them here.
+    const stop = e ? stopsOn(e, profile, exclusions, days, !!p.designed || (p.strictItems ?? []).includes(i.kind === 'lift' ? i.name : i.activity)).stop : null
     if (stop) return words(stop)
     const numbers = e && i.kind === 'lift' ? ownLiftNumbersStop(e, i, profile) : null
     if (numbers) return numbers

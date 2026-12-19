@@ -1,11 +1,11 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, type ReactNode } from 'react'
 import { lifterContextOf } from '@/lib/lifter-context'
 import { withoutCoachReason } from '@/lib/card-rationale'
-import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause, minutesSaid, noGymWorkout, saysNoGym, kitSaid, formatSaid, weekdaysSaid, saysRecurring, designAsked, itemsNamedByHim } from '@/lib/offer-rules'
+import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause, minutesSaid, noGymWorkout, saysNoGym, kitSaid, formatSaid, weekdaysSaid, saysRecurring, designAsked, itemsNamedByHim, GYM_SESSION_TOOLS, designerHintWanted, designedWorkoutArgs, placeWordsOnly } from '@/lib/offer-rules'
 import { designForProfile, kitAllowance, type DesignFormat } from '@/lib/workout-designer'
 import { DESIGNER_WORDS } from '@/lib/designer-words'
 import { repeatDates, weekdayList, repeatStillAllowed } from '@/lib/own-workout-repeat'
-import { recordDesignerSwaps, forgetDesignerSwaps, recheckDesignerSwaps } from '@/lib/designer-swaps'
+import { recordDesignerSwaps, forgetDesignerSwaps, recheckDesignerSwaps, designerSwapOn } from '@/lib/designer-swaps'
 import { allowedEquipmentFor } from '@/lib/exercise-plan'
 import { plannedWeightCeiling } from '@/lib/weight-ceiling'
 import { SYMPTOM_WORDS } from '@/lib/symptom-words'
@@ -5674,7 +5674,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   }
   /** The kit of the place he said he is, for his own list (N6): what he named, else bodyweight with no gym; else none. */
   const placeKitAllowance = (said?: string): ((eq: string) => boolean) | null => {
-    const k = kitSaid(said)
+    // The place's kit from the place words only (N6): "barbell rows" in his list never says there is a barbell there.
+    const k = kitSaid(placeWordsOnly(said))
     if (k && (k.pieces.length > 0 || k.none)) return kitAllowance(k.pieces)
     return saysNoGym(said) ? kitAllowance([]) : null
   }
@@ -8201,9 +8202,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // ...AND "I'M NOT A FAN OF X" IS ASKED "just this meal, or never?". Both decisions are one function since 19 Nov
     // 2026 (app-asks-first.ts), so the coach exam marks the turn he would actually see. The race date is the third,
     // asked where the running offer is built below.
-    // NO GYM TODAY REACHES THE NO-KIT WORKOUT (his live report, 18 Dec 2026; offer-rules.ts noGymWorkout): the coach's
-    // server already sends a gym-kit card on "home / hotel / can't get to the gym" words to the app-designed no-kit
-    // workout; the phone does the same, so a coach not yet redeployed lands the same card.
+    // A CLEAR ASK FOR A DESIGNED WORKOUT REACHES THE DESIGNER (his live report, 18 Dec 2026; H5, offer-rules.ts
+    // noGymWorkout): only the different-session card, only when he clearly asked; the coach's server does the same, so a
+    // coach not yet redeployed lands the same card. Shorten, rebuild and train-today are never rerouted: their card offers
+    // the designer as a button (withDesignerHint below).
     const noGym = result.proposal && profile.id ? noGymWorkout(result.proposal.kind, userSaid, getLocalDateString(getAppNow(profile.id))) : null
     if (noGym && result.proposal) result = { ...result, reply: '', proposal: { ...result.proposal, kind: noGym.tool, rawArgs: noGym.args } }
     const asksFirst = result.proposal ? appAsksFirst(result.proposal.kind, result.proposal.rawArgs, userSaid) : null
@@ -9070,6 +9072,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         built = { ...built, diff: applyTradeoff(built.diff, downgradeToCard(advice.verdict)) }
       }
 
+      // "NOT AT THE GYM?" IS OFFERED, NEVER ASSUMED (the lead's decision, H5): a gym-session card whose turn mentions a
+      // place away from the gym or kit-only words carries the designer as one extra button under its Apply.
+      if (GYM_SESSION_TOOLS.includes(kindOverride ?? result.proposal.kind) && designerHintWanted(userSaid)) {
+        built = { ...built, diff: { ...built.diff, alternativesLead: built.diff.alternativesLead ?? DESIGNER_WORDS.hintLead, alternatives: [...(built.diff.alternatives ?? []), { label: DESIGNER_WORDS.hintButton, note: '', prompt: DESIGNER_WORDS.hintPrompt }] } }
+      }
       // THE COACH'S OWN "REASON" IS NEVER A LINE ON THE CARD (his live report, 18 Dec 2026; card-rationale.ts): every kind.
       built = { ...built, diff: withoutCoachReason(built.diff, result.proposal.rawArgs) }
 
@@ -9500,8 +9507,17 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const lastChips = lastCoach ? [...(lastCoach.quickReplies ?? []), ...extractQuickReplies(lastCoach.content)] : []
     const conditioningAdd = !!lastCoach && lastChips.some(isConditioningAdd)
       && ((isConditioningAdd(userText) && lastChips.includes(userText)) || (!reply && classifyConfirmationReply(userText, lastCoach.content) === 'confirm'))
+    // "NOT AT THE GYM? GET A WORKOUT FOR WHERE YOU ARE" (the lead's decision, H5): the button under a gym-session card is
+    // his tap, so the app builds the designed workout's card itself, from HIS words on the turn that card answered (his
+    // place, kit, minutes, day), never the coach's guess. Only a button a card on screen carries.
+    const hintCardAt = userText === DESIGNER_WORDS.hintPrompt
+      ? messages.reduce((at, m, k) => m.role === 'assistant' && (m.pendingAction?.diff.alternatives ?? []).some(a => a.prompt === DESIGNER_WORDS.hintPrompt) ? k : at, -1)
+      : -1
+    const hintFrom = hintCardAt >= 0 ? [...messages.slice(0, hintCardAt)].reverse().find(m => m.role === 'user' && !!m.content?.trim())?.content ?? null : null
     try {
-      const result: ChatApiResponse = cardioChip !== null
+      const result: ChatApiResponse = hintFrom != null
+        ? { reply: '', proposal: { kind: 'propose_own_workout', rawArgs: designedWorkoutArgs(hintFrom, activeSession.date) } } as ChatApiResponse
+        : cardioChip !== null
         ? { reply: '', proposal: { kind: 'propose_cardio_days', rawArgs: { days: cardioChip } } } as ChatApiResponse
         : conditioningAdd ? { reply: '', proposal: { kind: CONDITIONING_WEEK_KIND, rawArgs: {} } } as ChatApiResponse
         : await callGemini(userText, placeholderId, turnFacts, reply)
@@ -9510,7 +9526,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       const dislikeFact = (kind: unknown, a: Record<string, unknown> | undefined) => kind === 'record_fact' && a?.kind === 'food_preference' && a?.polarity !== 'like'
       coachSavedAFoodDislike = dislikeFact(result.memoryIntent?.tool, result.memoryIntent?.rawArgs)
         || dislikeFact(result.proposal?.kind, result.proposal?.rawArgs as Record<string, unknown> | undefined)
-      const processed = await processResponse(result, userText)
+      const processed = await processResponse(result, hintFrom ?? userText)
       responseText = processed.text
       // A COACH REPLY WEARING THE APP'S "Opened ..." LINE IS MADE TRUE (his live test, 16 Nov): the coach copied the line
       // from the chat above and nothing opened. The screen opens now, at the weight he named.
@@ -10894,6 +10910,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         const on = await readSwappedFor(profile.id ?? '', date)
         if (on === 'failed') return 'failed'
         if (on && on !== payload.name) { keptSwaps.push(dayName); return false }
+        // ONE NAME, TWO WORKOUTS (3d): a day another workout of the same name already holds stays its.
+        const holder = on ? designerSwapOn(profile.id ?? '', date) : null
+        if (holder?.workoutId && holder.workoutId !== payload.id) { keptSwaps.push(dayName); return false }
         return true
       }
       const oneFree = ok && editedScope === 'instead' && payload.replaces ? await swapFree(payload.replaces.date, payload.replaces.dayName) : false
@@ -10915,7 +10934,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         else { allSwapped = false; break }
       }
       // EACH MARK IS KEPT WITH THE SESSION IT STOOD IN FOR, so a later rebuild that moves the plan clears it (designer-swaps.ts).
-      if (allSwapped && swapped) recordDesignerSwaps(profile.id, [...(swap ? [swap] : []), ...doneAll].map(sw => ({ date: sw.date, activity: sw.activityName, focus: sw.sessionFocus ?? '' })))
+      if (allSwapped && swapped) recordDesignerSwaps(profile.id, [...(swap ? [swap] : []), ...doneAll].map(sw => ({ date: sw.date, activity: sw.activityName, focus: sw.sessionFocus ?? '', workoutId: payload.id })))
       // THE ROLLBACK IS CHECKED (the lead's review, M9): "nothing was saved" only when every put-back went through; else
       // the receipt says what is still there, so he can take it off himself.
       const stillSwapped: string[] = []
@@ -11692,11 +11711,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         // still names it is put back; a day taken off already had its session put back; one that will not save is named,
         // never a refusal of the rest.
         const couldNot: string[] = []
+        const putBack: string[] = insteadOf ? [insteadOf.date] : []
         for (const sw of ((row.result as { insteadOfAll?: SwapForActivityPayload[] } | null)?.insteadOfAll ?? [])) {
           const r = await clearSwapIfNamed(profile.id, sw.date, sw.activityName)
           if (r === 'failed') couldNot.push(sw.dayName)
+          if (r === 'cleared') putBack.push(sw.date)
         }
-        if (insteadOf || (row.result as { insteadOfAll?: unknown[] } | null)?.insteadOfAll) forgetDesignerSwaps(profile.id, [...(insteadOf ? [insteadOf.date] : []), ...((row.result as { insteadOfAll?: SwapForActivityPayload[] } | null)?.insteadOfAll ?? []).map(sw => sw.date)])
+        // Only the days put back lose their mark; a day that now names something else keeps it (the lead's third review).
+        if (putBack.length > 0) forgetDesignerSwaps(profile.id, putBack, (row.payload as unknown as OwnWorkoutPayload).id)
         onLogsUpdated?.()
         if (couldNot.length > 0) return { doneNote: `Undone, except ${couldNot.join(' and ')}: ${couldNot.length === 1 ? "that day's" : "those days'"} plan session didn't go back, so ${couldNot.length === 1 ? 'it still shows' : 'they still show'} ${(row.payload as unknown as OwnWorkoutPayload).name}.` }
       } else if (row.kind === 'propose_train_today') {

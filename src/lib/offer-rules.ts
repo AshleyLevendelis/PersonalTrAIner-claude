@@ -19,10 +19,6 @@
 //             4 Dec 2026: "my knee is aching on the step downs" went straight to an ease-off card.
 //   trained   a rest day. Not offered for TODAY once he has logged working sets today (AI testers, 4 Dec 2026: "I can't
 //             train today" got a rest-day card with 16 of 16 sets done, and with 9 of 17). Another date is untouched.
-//   nogym     a session built from his usual gym kit. Not offered when his words say he has no gym today: home, a hotel,
-//             travelling, no gym, can't get or make it to the gym, no equipment or no kit (his live report, 18 Dec 2026:
-//             "I can't make it to the gym today. Can you give me a 30min home workout" got a bodybuilding session with
-//             barbell squats). The coach's server sends that call to the no-kit workout instead (home-route.ts).
 //   none      no words rule, with the reason: what checks it instead.
 // A rule can be several. When one fails nothing is built: the coach answers what he said in its own words (his ruling
 // 17 Nov 2026, "Coach answers"), the app's sentence below being the fallback.
@@ -31,7 +27,7 @@
 // definite-mention.ts (also synced); the caller passes its answer in.
 // ---------------------------------------------------------------------------
 
-export type WordsRule = 'standing' | 'today' | 'definite' | 'kit' | 'elsewhere' | 'triaged' | 'trained' | 'nogym'
+export type WordsRule = 'standing' | 'today' | 'definite' | 'kit' | 'elsewhere' | 'triaged' | 'trained'
 export type OfferRule = { words: readonly WordsRule[] } | { none: string }
 
 const S: OfferRule = { words: ['standing'] }
@@ -71,9 +67,9 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   propose_volume_change: { family: 'plan', screen: 'screen', card: 'propose_volume_change', rule: S },
   propose_kit_change: { family: 'plan', screen: 'screen', card: 'propose_kit_change', rule: S },
   ban_exercise: { family: 'exercise', screen: 'screen', card: 'propose_exercise_ban', rule: S },
-  propose_session_shorten: { family: 'day', screen: 'screen', card: 'propose_session_shorten', rule: { words: ['today', 'nogym'] } },
-  propose_session_kind_today: { family: 'day', screen: 'screen', card: 'propose_session_kind_today', rule: { words: ['today', 'nogym'] } },
-  propose_session_rebuild: { family: 'day', screen: 'screen', card: 'propose_session_rebuild', rule: { words: ['today', 'nogym'] } },
+  propose_session_shorten: { family: 'day', screen: 'screen', card: 'propose_session_shorten', rule: T },
+  propose_session_kind_today: { family: 'day', screen: 'screen', card: 'propose_session_kind_today', rule: T },
+  propose_session_rebuild: { family: 'day', screen: 'screen', card: 'propose_session_rebuild', rule: T },
   propose_rest_day: { family: 'day', screen: 'screen', card: 'propose_rest_day', rule: { words: ['today', 'trained'] } },
   propose_session_move: { family: 'day', screen: 'screen', card: 'propose_session_move', rule: T },
   propose_session_activity_swap: { family: 'day', screen: 'screen', card: 'propose_session_activity_swap', rule: { words: ['today', 'definite'] } },
@@ -127,7 +123,7 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   // A SESSION ON A REST DAY, TODAY ONLY (28 Nov 2026, his "Add a weight session just for today" and his ruling "the
   // app should be able to do whatever I ask it but give reasons or advise around it"): the rest day card's "Train
   // anyway", reached from the chat. Never off "from now on": a regular extra day is a change of training days.
-  propose_train_today: { family: 'day', screen: 'screen', card: 'propose_train_today', rule: { words: ['today', 'nogym'] } },
+  propose_train_today: { family: 'day', screen: 'screen', card: 'propose_train_today', rule: T },
   // HOW A LIFT FELT, TOLD IN THE CHAT (Builder D's route, wired 28 Nov 2026): the screen's Too easy / About right / Too
   // hard, on today's lift. Never off a maybe: a guess at how it felt is not his answer.
   propose_lift_effort: { family: 'logging', screen: 'screen', card: 'propose_lift_effort', rule: { words: ['definite'] } },
@@ -412,6 +408,17 @@ export function kitSaid(message: string | null | undefined): KitSaid | null {
 }
 
 /**
+ * HIS WORDS WITH THE EXERCISE NAMES' KIT WORDS TAKEN OUT (N6, the lead's third review): "barbell rows and goblet squats
+ * in my hotel room" names two exercises, not a barbell. The place check reads the place's kit from what is left, so an
+ * exercise in his own list never adds kit to where he is. The exercise word stays ("rows").
+ */
+const EXERCISE_WORD = String.raw`(?:rows?|press(?:es)?|curls?|squats?|deadlifts?|lunges?|raises?|fl(?:y|ies)|swings?|snatch(?:es)?|cleans?|thrusters?|rdls?|extensions?|pullovers?|shrugs?|kickbacks?|pull-?aparts?|walks?|carr(?:y|ies)|bench(?:\s+press)?|hip\s+thrusts?|step-?ups?|good\s*mornings?|pull-?downs?|push-?downs?|crunch(?:es)?|twists?|hold)`
+const EXERCISE_KIT = new RegExp(String.raw`\b(?:barbells?|dumb-?bells?|dbs?|kettle-?bells?|kbs?|bands?|banded|cables?|machines?|smith)\s+((?:[a-z-]+\s+)?${EXERCISE_WORD})\b`, 'g')
+export function placeWordsOnly(message: string | null | undefined): string {
+  return String(message ?? '').toLowerCase().replace(EXERCISE_KIT, '$1')
+}
+
+/**
  * HE SAYS THIS IS ALL HE HAS ("I only have 10kg dumbbells", "all I've got is a kettlebell", "just a skipping rope"):
  * one of the three ways his words ask the app to design. The kit word is TIED to "only / just / all I've got" (the lead's
  * second review, 19 Dec 2026): "I only have time for bench and rows" and "only 30 mins" are time, never kit, and a bench
@@ -488,7 +495,14 @@ const DAY = String.raw`(?:sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:s|nesday)
 const DAY_LIST = String.raw`${DAY}s?(?:\s*(?:,|&|\/|\band\b|\bor\b|\bplus\b)\s*${DAY}s?)*`
 const DAY_FULL = String.raw`(?:sun|mon|tues|wednes|thurs|fri|satur)days?`
 const DAY_FULL_LIST = String.raw`${DAY_FULL}(?:\s*(?:,|&|\/|\band\b|\bplus\b)\s*${DAY_FULL})*`
-const FOR_TODAY = /\b(?:today|tonight|this\s+(?:morning|afternoon|evening))\b/
+const FOR_TODAY = /\b(?:today|tonight|tomorrow|tmrw|tmr|this\s+(?:morning|afternoon|evening))\b/
+/**
+ * "EVERY TUESDAY" ABOUT SOMETHING ELSE (3c, the lead's third review): his class, his football, his shift. A repeat counts
+ * only in a clause about the workout or its request; a clause naming another activity, or "I have / I've got / I do / I
+ * go / I play" that is not about "it / this / one", is about that activity.
+ */
+const OTHER_ACTIVITY = /\b(?:class(?:es)?|club|practice|training|match|matches|game|games|league|football|soccer|rugby|tennis|squash|padel|golf|netball|hockey|cricket|swim(?:s|ming)?|run(?:s|ning)?|park\s*run|yoga|pilates|boxing|muay\s*thai|thai\s*boxing|kickboxing|bjj|jiu[\s-]*jitsu|karate|judo|mma|wrestling|spin|cycling|climbing|dance|dancing|zumba|crossfit|lessons?|shifts?|work|office|kids|childcare)\b|\bi\s+(?:have|'ve\s+got|got|do|go|play|attend|teach|coach)\b(?!\s+(?:it|this|that|one|them)\b)/
+const repeatClauses = (t: string): string[] => t.replace(new RegExp(String.raw`\b(${DAY}s?)\s*,\s*(?=(?:and\s+|&\s*)?${DAY}s?\b)`, 'g'), '$1 & ').split(/[,.;!?]|\s[-–—]\s|\b(?:so|but|because|cos|as|and\s+then|then)\b/).filter(c => !OTHER_ACTIVITY.test(c))
 const WEEKLY = /\bevery\s+(?:single\s+)?week\b|\beach\s+week\b|\bweekly\b|\b(?:once|twice|\d|two|three)\s+(?:times\s+)?a\s+week\b/
 export function weekdaysSaid(message: string | null | undefined): number[] {
   const t = clean(message)
@@ -499,15 +513,21 @@ export function weekdaysSaid(message: string | null | undefined): number[] {
     let m: RegExpExecArray | null
     while ((m = re.exec(list))) { const d = index(m[1]); if (d >= 0 && !out.includes(d)) out.push(d) }
   }
-  for (const m of t.matchAll(new RegExp(String.raw`\b(?:every|each)\s+(?:single\s+)?(${DAY_LIST})\b`, 'g'))) add(m[1], new RegExp(String.raw`\b(${DAY})s?\b`, 'g'))
-  if (WEEKLY.test(t)) for (const m of t.matchAll(new RegExp(String.raw`\b(${DAY_FULL_LIST})\b`, 'g'))) add(m[1], new RegExp(String.raw`\b(${DAY_FULL})\b`, 'g'))
+  const clauses = repeatClauses(t)
+  // "Monday, every week": the weekly words and the day can sit in neighbouring clauses, as long as neither is about
+  // another activity.
+  const weekly = clauses.some(c => WEEKLY.test(c))
+  for (const c of clauses) {
+    for (const m of c.matchAll(new RegExp(String.raw`\b(?:every|each)\s+(?:single\s+)?(${DAY_LIST})\b`, 'g'))) add(m[1], new RegExp(String.raw`\b(${DAY})s?\b`, 'g'))
+    if (weekly) for (const m of c.matchAll(new RegExp(String.raw`\b(${DAY_FULL_LIST})\b`, 'g'))) add(m[1], new RegExp(String.raw`\b(${DAY_FULL})\b`, 'g'))
+  }
   return out.sort((a, b) => a - b)
 }
 /** His words ask for it to repeat ("weekly", "every week", "recurring"), with or without the days; never for today. */
 export function saysRecurring(message: string | null | undefined): boolean {
   const t = clean(message)
   if (FOR_TODAY.test(t)) return false
-  return weekdaysSaid(t).length > 0 || WEEKLY.test(t) || /\brecurring\b|\breoccurring\b|\bon\s+repeat\b/.test(t)
+  return weekdaysSaid(t).length > 0 || repeatClauses(t).some(c => WEEKLY.test(c) || /\brecurring\b|\breoccurring\b|\bon\s+repeat\b/.test(c))
 }
 
 /**
@@ -537,30 +557,80 @@ export function designAsked(message: string | null | undefined): boolean {
 }
 
 /**
- * Tools that build a session from his usual gym kit and plan: sent to the designed workout when his words ask for one
- * (the lead's review of the merged fix, 18 Dec 2026: "I'm at home, only got 30 mins" reached the shorten tool and got
- * gym lifts). A plain "short on time" stays on the shorten.
+ * Tools that build a session from his usual gym kit and plan. NONE OF THEM IS EVER SILENTLY SENT TO THE DESIGNER (the
+ * lead's decision, H5, 19 Dec 2026): three review rounds showed his words cannot be read precisely enough to throw away
+ * his gym session on a guess (the third hand-traced 41 fresh gym-day messages and 20 rerouted: "I'm at home now, heading
+ * to the gym in 20, shorten it to 45"). Their card keeps its own behaviour and, when his words mention a place away from
+ * the gym or kit-only words, OFFERS the designer as one extra button under its Apply (designerHintWanted). A wrong
+ * guess costs one ignorable button, never a lost session.
  */
 export const GYM_SESSION_TOOLS: readonly string[] = ['propose_session_kind_today', 'propose_session_shorten', 'propose_session_rebuild', 'propose_train_today']
 
 /**
- * THE WORKOUT HIS WORDS ASK FOR, in place of a gym-kit card (his live report, 18 Dec 2026), or null when the tool is
- * not one of those or his words do not ask for a designed workout. One function for the coach's server (home-route.ts,
- * on the model's call) and the app (before its own checkpoint, so a coach not yet redeployed lands the same card).
- * Saved on today (the card asks "Instead of today's <session>" or "As well as it"; a day he named is read from his words
- * by the app), with the minutes HE said and never the model's; with none said, the app uses his usual length. The
- * model's exercises never travel: the app designs from his kit, minutes and shape (designer.ts). With no kit and no
- * shape named it is the bodybuilt no-kit design ('no_kit'); otherwise 'designed', carrying what he said.
+ * A PLACE AWAY FROM THE GYM, OR KIT-ONLY WORDS, MENTIONED (a HINT, never a router; H5): home, a hotel, travelling, a trip
+ * or holiday, a named room (living room, bedroom, garage, garden, park, office, flat), no gym, the gym closed, no kit or
+ * equipment, "I only have a kettlebell". Wide on purpose: a false hint is a button he ignores. Read by the card's extra
+ * button only.
  */
-export function noGymWorkout(tool: string, message: string | null | undefined, today: string | null | undefined): { tool: 'propose_own_workout'; args: Record<string, unknown> } | null {
-  if (!GYM_SESSION_TOOLS.includes(tool) || !designerWanted(message)) return null
+const PLACE_MENTION = /\b(?:home|house|hotel|travel(?:l)?(?:ing|ed)?|trip|holiday|vacation|airbnb|living\s*room|lounge|bedroom|garage|garden|back\s*yard|yard|park|office|apartment|flat(?!\s+bench)|room)\b|\baway\s+(?:for|on|this|next|from|with)\b/
+/** A place word that is not where he is now: on the way home or from it, a gym at the place, home as a thing. */
+const NOT_A_PLACE_HERE = /\b(?:from|leaving|left|leave|get(?:ting)?|got|head(?:ing)?|go(?:ing)?|back|drive|walk)\s+home\b|\bhome\s+(?:from|after|is|gym)\b|\b(?:hotel|office|apartment|building)'?s?\s+gym\b|\b(?:at|from)\s+home\s+(?:on|last|this\s+morning)\b/g
+export function designerHintWanted(message: string | null | undefined): boolean {
+  const t = clean(message)
+  if (!t) return false
+  const k = kitSaid(t)
+  if (CANT_GO.test(t) || saysKitOnly(t) || (!!k && k.none)) return true
+  // A place in a clause about now: never one about the past ("I did a home workout yesterday") or a place he is not at.
+  return t.split(/[,.;!?]|\s[-–—]\s|\b(?:so|but|then)\b/).some(c => !PAST_CLAUSE.test(c) && PLACE_MENTION.test(c.replace(NOT_A_PLACE_HERE, ' ')))
+}
+
+/**
+ * HE CLEARLY ASKS FOR A DESIGNED WORKOUT (H5): the only words that send the different-session card straight to the
+ * designer. An ask ("give me / gimme / build me / make me / design / write me / plan me / put together / create / can I
+ * have / can I get / can you give, make, build, design, write, plan") for a workout, circuit, HIIT, tabata or intervals,
+ * in a clause that is not about the past, with nothing between them that drops or adds to his session ("without",
+ * "skip", "finisher", "with", "session", "then"). A circuit, HIIT, tabata or intervals is the shape itself; a plain
+ * "workout" counts only beside a place away from the gym, kit he named or a shape ("give me a 30 min home workout"), so
+ * "can I have an easier workout today" stays his gym session.
+ */
+const DESIGN_ASK = String.raw`(?:give\s+me|gimme|build(?:\s+me)?|make\s+me|design(?:\s+me)?|write\s+me|plan\s+me|put\s+together|create|(?:can|could|may)\s+i\s+(?:have|get)|(?:can|could|would|will)\s+you\s+(?:give|make|build|design|write|put\s+together|create|plan)(?:\s+me)?)`
+const DESIGN_BETWEEN = String.raw`(?:\s+(?!(?:skip|skipping|drop|dropping|remove|cut|without|with|after|before|than|instead|did|done|had|class|session|finisher|finish|then|plus|and|lifting|lifts?)\b)[\w'-]+){0,6}?`
+const DESIGN_ASKED = new RegExp(String.raw`\b${DESIGN_ASK}\b${DESIGN_BETWEEN}\s+(work-?outs?|circuits?|hiit|tabatas?|intervals?)\b(?!\s+(?:class(?:es)?|finisher)\b)`)
+export function designExplicitlyAsked(message: string | null | undefined): boolean {
+  const t = clean(message)
+  for (const c of t.split(/[,.;!?]|\s[-–—]\s/)) {
+    if (PAST_CLAUSE.test(c)) continue
+    const m = DESIGN_ASKED.exec(c)
+    if (!m) continue
+    if (!/^work-?outs?$/.test(m[1])) return true
+    const k = kitSaid(c)
+    if (designerHintWanted(c) || (!!k && (k.pieces.length > 0 || k.none))) return true
+  }
+  return false
+}
+
+/**
+ * THE DESIGNED WORKOUT HIS WORDS DESCRIBE: saved on today (the card asks "Instead of today's <session>" or "As well as
+ * it"; a day he named is read from his words by the app), with the minutes HE said and never the model's; with none
+ * said, the app uses his usual length. The model's exercises never travel: the app designs from his kit, minutes and
+ * shape. With no kit and no shape named it is the no-kit design ('no_kit'); otherwise 'designed'. Used by the card's
+ * extra button (his tap) and by noGymWorkout below.
+ */
+export function designedWorkoutArgs(message: string | null | undefined, today: string | null | undefined): Record<string, unknown> {
   const said = String(message ?? '').trim()
   const minutes = minutesSaid(said)
   const date = typeof today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(today) ? today : null
-  return {
-    tool: 'propose_own_workout',
-    args: { mode: date ? 'plan' : 'start', ...(date ? { date } : {}), design: designOf(said), items: [], ...(minutes != null ? { minutes } : {}), origin_verbatim_quote: said.slice(0, 300) },
-  }
+  return { mode: date ? 'plan' : 'start', ...(date ? { date } : {}), design: designOf(said), items: [], ...(minutes != null ? { minutes } : {}), origin_verbatim_quote: said.slice(0, 300) }
+}
+
+/**
+ * THE ONE ROAD STRAIGHT TO THE DESIGNER FROM A GYM TOOL (H5): the different-session card, only when he clearly asked for
+ * a designed workout (designExplicitlyAsked). Shorten, rebuild and train-today are never sent: null for them, whatever
+ * he said. One function for the coach's server (home-route.ts) and the app (a coach not yet redeployed lands the same).
+ */
+export function noGymWorkout(tool: string, message: string | null | undefined, today: string | null | undefined): { tool: 'propose_own_workout'; args: Record<string, unknown> } | null {
+  if (tool !== 'propose_session_kind_today' || !designExplicitlyAsked(message)) return null
+  return { tool: 'propose_own_workout', args: designedWorkoutArgs(message, today) }
 }
 
 /**
@@ -674,8 +744,6 @@ export function exchangeUserTurns(turns: readonly { role: string; content: strin
   return turns.slice(from).filter((u, k) => u.role === 'user' && (u.recent || from + k > lastAsk && lastAsk !== -1)).map(u => u.content)
 }
 
-const NO_GYM_WHY = "they said they have no gym today (home, a hotel, travelling, no kit), and that card builds a session from their usual gym kit and length; offer a no-kit workout instead (propose_own_workout, design 'no_kit', with the minutes they named), and never list gym exercises"
-export const NO_GYM_SAY = "I've left today's session as it is. I can build you a no-kit workout for where you are instead. How long have you got?"
 const ELSEWHERE_WHY = 'nothing they said names somebody else cooking it, so it is a meal of their own, not a meal cooked for them; ask how much of each food they have in ONE question, then offer it as their own meal'
 // THE ONE-OFF ESTIMATE REFUSED (the lead's re-check): a dish with no place in this message may be the meal out he
 // mentioned before, or his own cooking. One question settles which, never a guess either way.
@@ -839,9 +907,6 @@ export function offerWordsProblem(tool: string, message: string | null | undefin
       const t = painTriage(message, opts.priorCoach, opts.recentUser ?? [], opts.symptom === true)
       if (t === 'red_flag') return { rule: w, why: RED_FLAG_WHY, say: redFlagSay(opts) }
       if (t === 'untriaged') return { rule: w, why: TRIAGE_WHY, say: TRIAGE_ASK }
-    }
-    if (w === 'nogym' && saysNoGym(message)) {
-      return { rule: w, why: NO_GYM_WHY, say: NO_GYM_SAY }
     }
     if (w === 'definite' && opts.hedged) {
       return { rule: w, why: 'they only said they might, so nothing goes on their plan until they decide',

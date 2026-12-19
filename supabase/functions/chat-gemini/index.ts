@@ -3983,8 +3983,8 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     const takeBack = routeTakeBack(parts, message);
     if (takeBack.rerouted) console.log(`take-back rerouted ${takeBack.rerouted}`);
     parts = takeBack.parts;
-    // NO GYM TODAY REACHES THE NO-KIT WORKOUT (his live report, 18 Dec 2026; home-route.ts): a kind card built from his
-    // gym kit, on words that say he has no gym, becomes the app-designed no-kit workout with the minutes HE said.
+    // A CLEAR ASK FOR A DESIGNED WORKOUT REACHES THE DESIGNER (his live report, 18 Dec 2026; H5; home-route.ts): only the
+    // different-session card, only on an explicit ask; shorten, rebuild and train-today are never rerouted.
     const noGym = routeNoGym(parts, message, typeof context?.current_local_date === "string" ? context.current_local_date : null);
     if (noGym.rerouted) console.log(`no-gym rerouted ${noGym.rerouted}`);
     parts = noGym.parts;
