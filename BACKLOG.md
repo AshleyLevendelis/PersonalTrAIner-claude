@@ -2,6 +2,57 @@
 
 Newest first. One line each.
 
+- [ ] **WEIGHTS THAT GO UP, W7 (19 DEC 2026, builder W7, branch `claude/weekly-progression-4`): THE LEAD'S RE-REVIEW OF
+  W6 (N1-N3, ITEMS 2, 4, 5, 7, THREE FIXTURES), ALL FIXED.** Main merged in first (the 26 themes; total bundle budget
+  re-measured 4364, so 4365). CSCS calls mine unless marked. Every fix has a check that FAILS on the old code, proven by
+  putting the old code back (37 mutations, 37 caught, listed per item).
+  (N1) THE FORECAST RAISED AFTER A SESSION THE CARD HOLDS. ONE definition now, `sessionHoldReason` (progression-engine):
+  red flag, cut short of its sets, Too hard, a prescribed set short of the range ITS date prescribed; the card's hold and
+  the forecast both read it. No forecast while a red flag's 48-hour quiet holds, and the session on the red flag's day never
+  raises a week afterwards (CSCS: a red flag changes nothing in the plan; one bad session is no evidence of more). The
+  session is judged on ITS OWN DAY's row (reps and set count), never the first row in its week. His example pinned: 100 x
+  10, 6, 4 on a 6-8 marked Hard: the card holds at 100, the forecast does not move. NEW `test:forecast-holds` (32 checks;
+  9 of 9 caught, the sweep's red-flag reads driven through `applyReforecast` on the fake database). FOUND ON THE WAY:
+  `test:reforecast`'s fixtures were all CUT-SHORT sessions (2-3 sets of a 4-set lift), which the card would hold; padded
+  to whole sessions. The why-sheet's re-forecast line adds "or a session that earned no step (too hard, short, or stopped
+  for a symptom)" (kept under 400 characters).
+  (N2) THE COACH DID NOT SEE HIS "THAT LOOKED EASY" PICK. Today's rows for the coach (`todaysCardRows`) apply his pick with
+  the card's own rule (`withEasySteps`, read with `readEasySteps`, one reader for the card and the chat), and once he has
+  picked the coach is told the pick ("He picked 55 kg today...") instead of "the card asks him". `test:session-review`
+  6t-6y (6 of 6 caught). FOUND: my mutation harness read stdout only and this gate prints its failures to stderr, so the
+  first round read 0 of 6; fixed (stdout and stderr), re-run 6 of 6.
+  (Item 5 + N3) A REBUILD STAMPED A FORECAST AS LIFTED. `carriedMark` (keep-his-lifts): a carried forecast stays
+  `log_forecast` with no `load_from_log`, on both carry roads (his main lift's floor, and his lift brought back in place
+  of a fresh one); a row holding both marks keeps both. A forecast written over a row already LIFTED keeps the lifted mark
+  (the floor no settle pass may lower: CSCS, the forecast only raises, so the floor is right) and the coach calls the
+  number the plan's forecast (`coachLoadSourceKey` reads `log_forecast` before `load_from_log`, today's card still wins).
+  `test:forecast-holds` §5 (5 of 5 caught; the first fixture handed back an unchanged day whole and proved nothing, made a
+  genuinely rebuilt day).
+  (Item 7) THE SAVE-BACK of weeks the screen changed during the sweep goes through `saveAllOrNothing` (`settleAdopted`,
+  the one function App calls), and its failure line rides on `said`, never overwritten by the success line (the Undo goes
+  with it: the phone and the store no longer agree). `test:reforecast` item 7 (3 of 3 caught). No new wording: the existing
+  part-saved line.
+  (Item 4) PREGNANCY "NOT KNOWN" gets the eat-less check, the ADVICE half only (`pregnancyEatingCheck`): a reply telling
+  them to eat less is refused and retried; no professional is demanded and no sentence of the app's is added (the check has
+  no floor, so the turn's own last resort stands; referral wording is his band). The model-facing retry note says
+  pregnancy is not known, names no professional. `test:pregnancy-eating` §2b (5 of 5 caught). Needs `chat-gemini`.
+  (Item 2) THE BUTTONS NAME THE WEIGHT THE ROW WILL SHOW. Both answers go through the row's own weight function
+  (`withWorkingLoadKg`: his kit, a stated heaviest, the table) where the card's notes are made, so the card, its buttons,
+  his pick and the coach all see the clamped pair; both landing on one weight is no question, and the line says the
+  weight instead. A dumbbell lift says "a hand" on the question, the buttons and that line. `test:ticker-steps` 2s-2y (7 of
+  7 caught); `verify:easy-ask` 11/11, screenshot read.
+  (Fixtures) `test:reforecast` §3's tick check now binds (the weeks ahead at 3-5 against a 6-8 session: an Epley read of a
+  tick goes past it there; "tick always false" caught) and §5's barred lifters bind (a 100 kg bench, where a free lifter's
+  one session is two steps and a barred lifter's one; asserted the free lifter moves more; removing `catchUpBarred` from
+  `progressionShape` caught). `repsOn` is gone: the own-day row (N1) is held by `test:forecast-holds` §3.
+  NEW WORDING FOR HIS SIGN-OFF: "That looked easy last time. Go up 2 kg or 4 kg a hand today?"; buttons "+4 kg (24 kg a
+  hand)"; the line when the kit leaves one answer: "Every set at 10 reps two sessions running: up to 24 kg a hand today,
+  the heaviest you have." (or "...: held at 24 kg a hand, the heaviest you have. The reps go up instead."); the why-sheet's
+  re-forecast line (above). Coach-facing only: "He picked 55 kg today on the card's "That looked easy" question: that is
+  today's weight", and the not-known eating retry note.
+  `test:standards-panel` identical to W6's head (585 checks, 46 soft breaches, 0 hard). DEPLOYS: frontend on merge;
+  `chat-gemini` (item 4, the why-sheet line). No migration. NOT DONE: the coach still has no card for the question
+  (words only, as W6 named).
 - [ ] **WEIGHTS THAT GO UP, W6 (19 DEC 2026, builder W6, branch `claude/weekly-progression-4`): THE LEAD'S REVIEW OF W4+W5
   (ITEMS 1-11, ALL FIXED) AND HIS PLAYBOOK'S "THAT LOOKED EASY" QUESTION.** Main merged in first (docs/PLAYBOOK.md read).
   CSCS calls mine unless marked, basis here. Each item has a check that FAILS on the old behaviour (mutation-proven:

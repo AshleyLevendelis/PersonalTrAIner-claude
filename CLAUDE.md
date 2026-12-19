@@ -1867,7 +1867,11 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   (`statedClimbKg`), the 28-week pass at its end, nothing on a health list not read or from before a 10-day break, a
   lighter own workout read past; forecast rows are `load_source: 'log_forecast'` (never `load_from_log`); Undo is kept on
   the plan rows by session (`forecast_undone`); every save all or nothing. `test:reforecast`, `test:ticker-steps`,
-  `verify:easy-ask`, `docs/handover/weekly-progression-w6.md`
+  `verify:easy-ask`, `docs/handover/weekly-progression-w6.md`. **And (W7, the lead's re-review): ONE "did this session earn a
+  raise" (`sessionHoldReason`: a red flag, cut short, Too hard, a prescribed set short of ITS day's range) for the card and
+  the forecast, so the plan never climbs after a session the card holds, nor while a red flag's quiet holds; the coach
+  sees his pick; the two answers are the weights the row will show (both on one weight: no question), "a hand" on a
+  dumbbell lift; a rebuild carries a forecast as a forecast.** `test:forecast-holds`, `docs/handover/weekly-progression-w7.md`
 - **A WEEK HELD AT THE CAP REPEATS EXACTLY, so `frozen_week` counts high by design (the lead's rulings, 18 Dec 2026):** a
   week held at the backstop or the estimate, and a forced or stated week the cap (`printedClimbCapKg`) binds, repeats the
   week before, weight AND reps, and a cap that binds rounds DOWN to the plate (`capToPlateKg`, the one place). The scorer's
