@@ -294,9 +294,10 @@ console.log('\n1. The libraries are cached separately from the app')
   // MEASURED 596, so 597. RAISED 18 Dec 2026 (the lead's review of weekly progression: backstop, capped step, edit
   // roads' shared rule): MEASURED 597, so 598. AGAIN the same day (the lead's second review: stated lifts, health not
   // read): MEASURED 598, so 599. RAISED 19 Dec 2026 by W4 (the lead's review of W3, and the weeks ahead following his log:
-  // reforecast.ts, its sweep and line): MEASURED 600, so 601.
-  headroom('a deploy re-downloads', appGzip, 601, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 601`, appGzip < 601, appGzip)
+  // reforecast.ts, its sweep and line): MEASURED 600, so 601. RAISED 19 Dec 2026 by W7 (the lead's re-review of W6: the
+  // coach's pick reader, the clamped answers; main's themes merged): MEASURED 601, so 602.
+  headroom('a deploy re-downloads', appGzip, 602, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 602`, appGzip < 602, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -1180,7 +1181,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 19 Dec 2026 by W6 (the lead's review of W4+W5, eleven fixes, and the "That looked easy" question; the
   // re-forecast now loads on demand, so first paint did not grow): MEASURED 4352, so 4353.
   // RAISED 19 Dec 2026 on merging main (his 26 palette themes and the light-theme fixes) into W6: MEASURED 4364, so 4365.
-  const TOTAL_BUDGET_KB = 4365
+  // RAISED 19 Dec 2026 by W7 (the re-review's fixes: one hold rule, the coach's pick, the clamped answers): MEASURED 4367, so 4368.
+  const TOTAL_BUDGET_KB = 4368
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
