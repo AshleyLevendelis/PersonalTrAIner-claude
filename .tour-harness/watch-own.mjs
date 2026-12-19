@@ -116,7 +116,9 @@ await openExercise()
 const f = await until(lastSent, v => !!v?.circuit, 40)
 check('F1. his circuit is sent with the key the phone starts it by, its shape and the warm-up before Start', f?.circuit?.key === 'circuit:plan-circ' && f.circuit.line === '4 moves × 3 · 40s on, 20s off' && f.circuit.warmUp === 'Warm up first, 5 min', f?.circuit)
 check('F2. ...never as lifts', (f?.exercises ?? []).length === 0, f?.exercises)
-await fromWatch([{ id: 'tc1', type: 'timer-cmd', cmd: 'start', kind: 'round', key: 'circuit:plan-circ', at: Date.now(), arrivedAt: Date.now() }])
+// The command's tap and arrival, on the real clock the phone's timer reads (as verify:watch-sets stamps them).
+const tapped = Date.now()
+await fromWatch([{ id: 'tc1', type: 'timer-cmd', cmd: 'start', kind: 'round', key: 'circuit:plan-circ', at: tapped, arrivedAt: tapped }])
 const t = await until(() => ev(`(() => { const p = window.__watchTimers || []; return p.length ? JSON.parse(p[p.length - 1]) : null })()`), v => v?.kind === 'round' && v.running, 40)
 check('F3. Start on the watch runs the PHONE\'s round timer at the design\'s numbers, named for the workout', t?.kind === 'round' && t.round?.rounds === 12 && t.round.workSeconds === 40 && t.round.restSeconds === 20 && t.name === '20-minute circuit', t)
 
