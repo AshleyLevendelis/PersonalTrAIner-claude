@@ -11,10 +11,15 @@
 
 export interface DesignerSwapMark {
   date: string
-  /** The workout's name, which the day's swap carries. */
+  /** The name written on the day's swap when it was applied (a later rename does not change what the day holds). */
   activity: string
   /** The plan session it stood in for. */
   focus: string
+  /**
+   * The workout's own id (H6, the lead's third review 3a/3d): a renamed workout still releases its days, and two workouts
+   * with one name never clear each other's. Absent on a mark kept before 19 Dec 2026.
+   */
+  workoutId?: string
 }
 
 const KEY = (profileId: string) => `fitplan_designer_swaps_v1:${profileId}`
@@ -39,10 +44,58 @@ export function recordDesignerSwaps(profileId: string, marks: readonly DesignerS
   write(profileId, [...byDate.values()])
 }
 
-/** Dropped when its mark is cleared (Undo, Take off, Delete, or the recheck below). */
-export function forgetDesignerSwaps(profileId: string, dates: readonly string[]): void {
+/**
+ * Dropped once its swap is CLEARED (Undo, Take off, Delete, or the recheck below), never on 'not-ours' (H6, 3a): with a
+ * workout id, only that workout's marks on those dates.
+ */
+export function forgetDesignerSwaps(profileId: string, dates: readonly string[], workoutId?: string): void {
   const gone = new Set(dates)
-  write(profileId, readDesignerSwaps(profileId).filter(m => !gone.has(m.date)))
+  write(profileId, readDesignerSwaps(profileId).filter(m => !(gone.has(m.date) && (workoutId == null || m.workoutId == null || m.workoutId === workoutId))))
+}
+
+/**
+ * WHAT TO CLEAR WHEN A WORKOUT LEAVES ITS DAYS (pure; H6, the lead's third review 3a/3d): for each date, the name its
+ * mark wrote on the day (so a renamed workout still finds its swap), or its current name where this phone kept no mark.
+ * A date whose mark belongs to ANOTHER workout (same name or not) is left alone.
+ */
+export function swapsToRelease(marks: readonly DesignerSwapMark[], workoutId: string, name: string, dates: readonly string[]): { date: string; activity: string }[] {
+  const out: { date: string; activity: string }[] = []
+  for (const date of dates) {
+    const m = marks.find(x => x.date === date)
+    if (!m) out.push({ date, activity: name })
+    else if (m.workoutId === workoutId) out.push({ date, activity: m.activity })
+    else if (m.workoutId == null && m.activity === name) out.push({ date, activity: name })
+  }
+  return out
+}
+
+/**
+ * THE LAST CLEARS, FOR EXERCISE TO SAY (H6, 3b): a recheck that gives a day its plan session back says so on Exercise,
+ * once. Kept on this phone with when it happened; Exercise drops it when he dismisses it or after a day.
+ */
+export interface DesignerSwapNotice { activity: string; dates: string[]; at: string }
+const NOTICE_KEY = (profileId: string) => `fitplan_designer_swap_notice_v1:${profileId}`
+export const DESIGNER_SWAP_NOTICE_EVENT = 'fitplan-designer-swaps-cleared'
+export function readDesignerSwapNotice(profileId: string): DesignerSwapNotice | null {
+  try {
+    const n = JSON.parse(localStorage.getItem(NOTICE_KEY(profileId)) ?? 'null')
+    return n && typeof n.activity === 'string' && Array.isArray(n.dates) && typeof n.at === 'string' ? n as DesignerSwapNotice : null
+  } catch { return null }
+}
+export function dismissDesignerSwapNotice(profileId: string): void {
+  try { localStorage.removeItem(NOTICE_KEY(profileId)) } catch { /* nothing kept */ }
+}
+function noteCleared(profileId: string, cleared: readonly DesignerSwapMark[]): void {
+  if (cleared.length === 0) return
+  const notice: DesignerSwapNotice = { activity: cleared[0].activity, dates: cleared.map(m => m.date).sort(), at: new Date().toISOString() }
+  try { localStorage.setItem(NOTICE_KEY(profileId), JSON.stringify(notice)) } catch { /* this phone keeps nothing */ }
+  try { globalThis.dispatchEvent?.(new Event(DESIGNER_SWAP_NOTICE_EVENT)) } catch { /* no window */ }
+}
+/** The sentence Exercise shows (the app's words, his to change). */
+export function designerSwapNoticeText(n: DesignerSwapNotice, dayName: (date: string) => string): string {
+  const days = n.dates.map(dayName)
+  const list = days.length <= 1 ? days.join('') : `${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}`
+  return `Your plan changed, so ${list} ${days.length === 1 ? 'has its' : 'have their'} plan session back. ${n.activity} is still on ${days.length === 1 ? 'that day' : 'those days'} as a workout of your own.`
 }
 
 /**
@@ -55,7 +108,8 @@ export function staleDesignerSwaps(marks: readonly DesignerSwapMark[], today: st
 
 /**
  * Clears the stale marks (only where the day's swap still names this workout) and forgets them; a mark that could not be
- * cleared (no signal) is kept, to be tried again the next time the plan is read. Returns the dates cleared.
+ * cleared (no signal, or not ours) is kept, to be tried again the next time the plan is read. Returns the dates cleared,
+ * and leaves Exercise a notice saying so (3b).
  */
 export async function recheckDesignerSwaps(
   profileId: string, today: string, focusOn: (date: string) => string | null,
@@ -63,13 +117,12 @@ export async function recheckDesignerSwaps(
 ): Promise<string[]> {
   const stale = staleDesignerSwaps(readDesignerSwaps(profileId), today, focusOn)
   if (stale.length === 0) return []
-  const done: string[] = []
-  const settled: string[] = []
+  const done: DesignerSwapMark[] = []
   for (const m of stale) {
-    const r = await clear(m.date, m.activity)
-    if (r === 'cleared') done.push(m.date)
-    if (r !== 'failed') settled.push(m.date)
+    // Only a CLEARED mark is forgotten (H6, 3a): 'not-ours' may be a rename or a read of the wrong day, so it is kept.
+    if ((await clear(m.date, m.activity)) === 'cleared') done.push(m)
   }
-  forgetDesignerSwaps(profileId, settled)
-  return done
+  for (const m of done) forgetDesignerSwaps(profileId, [m.date], m.workoutId)
+  noteCleared(profileId, done)
+  return done.map(m => m.date)
 }

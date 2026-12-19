@@ -84,6 +84,11 @@ export interface OwnWorkoutPayload {
   replacesAll?: { date: string; dayName: string; focus: string }[]
   /** The app chose the moves (workout-designer.ts): every designer stop holds at Apply too. */
   designed?: boolean
+  /**
+   * THE MOVES HIS WORDS DID NOT NAME (H6, the lead's third review N7): the card held them to the designer's stops, so
+   * Apply does too, by the same "named by him" test, never only by `designed`.
+   */
+  notHis?: string[]
 }
 
 export type OwnWorkoutOffer =
@@ -198,6 +203,7 @@ export function planOwnWorkoutOffer(input: {
     if ('ambiguous' in found) return { ok: false, reason: `Which "${said}" do you mean: ${found.ambiguous.join(', ')}?` }
     return found
   }
+  const notHis: string[] = []
   for (const r of raw) {
     const cardio = typeof r.cardio === 'string' ? r.cardio.trim() : ''
     const said = typeof r.exercise === 'string' ? r.exercise.trim() : ''
@@ -219,6 +225,7 @@ export function planOwnWorkoutOffer(input: {
       const m = r.minutes == null ? null : Number(r.minutes)
       if (m != null && (!Number.isFinite(m) || m <= 0 || m > 600)) return { ok: false, reason: `How many minutes of ${cardio}?` }
       items.push({ kind: 'cardio', activity: cardio.replace(/^\w/, c => c.toUpperCase()), minutes: m == null ? '' : String(Math.round(m)) })
+      if (strict(cardio) && !designed) notHis.push(cardio.replace(/^\w/, c => c.toUpperCase()))
       continue
     }
     if (!said) return { ok: false, reason: "I couldn't tell what one of those was. Which exercises do you want in it?" }
@@ -249,6 +256,7 @@ export function planOwnWorkoutOffer(input: {
     if (numbersStop) return { ok: false, reason: numbersStop }
     const rest = typeof r.rest_seconds === 'number' && r.rest_seconds >= 0 && r.rest_seconds <= 600 ? Math.round(r.rest_seconds) : undefined
     items.push({ kind: 'lift', name: entry.name, sets: setsN, reps, weight, ...(rest != null ? { rest } : {}) })
+    if (strict(said) && !designed) notHis.push(entry.name)
   }
   if (items.length === 0) return { ok: false, reason: 'What do you want in it? Name the exercises and I\'ll set it up.' }
   const name = typeof input.name === 'string' && input.name.trim() ? input.name.trim().slice(0, 60) : DEFAULT_NAME
@@ -257,7 +265,7 @@ export function planOwnWorkoutOffer(input: {
     ? `start **${name}** now`
     : when && (when.kind === 'day' || when.kind === 'later') && date === when.date ? `set up **${name}** for ${whenWords(when)}`
       : on ? `save **${name}** to your workouts and put it on ${on}` : `save **${name}** to your workouts`
-  return { ok: true, payload: { id: input.newId(), mode, date: mode === 'start' ? input.today : date, name, items, ...(designed ? { designed: true } : {}) }, lines: items.map(ownItemLine), warnings, notes, lead }
+  return { ok: true, payload: { id: input.newId(), mode, date: mode === 'start' ? input.today : date, name, items, ...(designed ? { designed: true } : {}), ...(notHis.length > 0 ? { notHis } : {}) }, lines: items.map(ownItemLine), warnings, notes, lead }
 }
 
 // ---------------------------------------------------------------------------
@@ -295,7 +303,8 @@ export function ownWorkoutStopAtApply(p: OwnWorkoutPayload, profile: UserProfile
     // A LIFT THE APP CANNOT FIND NOW FAILS CLOSED (the lead's review, 28 Nov 2026): its stops and ceiling cannot be read,
     // so nothing is written and he is told why. Cardio that is not a catalogue move (a run) has no stops to read.
     if (!e && i.kind === 'lift') return `I can't find ${i.name} in the exercise list right now, so I can't check it against your injuries and kit. Nothing was saved; try again in a moment.`
-    const stop = e ? stopsOn(e, profile, exclusions, days, !!p.designed).stop : null
+    // The card's own "named by him" test (N7): a move he did not name meets the designer's stops here as on the card.
+    const stop = e ? stopsOn(e, profile, exclusions, days, !!p.designed || (p.notHis ?? []).includes(i.kind === 'lift' ? i.name : i.activity)).stop : null
     if (stop) return words(stop)
     const numbers = e && i.kind === 'lift' ? ownLiftNumbersStop(e, i, profile) : null
     if (numbers) return numbers

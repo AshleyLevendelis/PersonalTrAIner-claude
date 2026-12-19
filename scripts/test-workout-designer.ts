@@ -115,13 +115,13 @@ function main() {
 
   console.log('\n2. The route, every gym-session tool')
   check('the gym-session tools are the four the review named', ['propose_session_kind_today', 'propose_session_shorten', 'propose_session_rebuild', 'propose_train_today'].every(t => GYM_SESSION_TOOLS.includes(t)) && GYM_SESSION_TOOLS.length === 4)
-  const shortenAtHome = routeNoGym([{ functionCall: { name: 'propose_session_shorten', args: { minutes: 30 } } }], "I'm at home, only got 30 mins", TODAY)
+  const shortenAtHome = routeNoGym([{ functionCall: { name: 'propose_session_shorten', args: { minutes: 30 } } }], "I'm at home today, only got 30 mins", TODAY)
   const call = shortenAtHome.parts[0]?.functionCall
-  check('"I\'m at home, only got 30 mins" on the shorten becomes the designed workout, 30 minutes', call?.name === 'propose_own_workout' && call.args?.minutes === 30 && call.args?.design === 'no_kit', shortenAtHome)
+  check('"I\'m at home today, only got 30 mins" on the shorten becomes the designed workout, 30 minutes', call?.name === 'propose_own_workout' && call.args?.minutes === 30 && call.args?.design === 'no_kit', shortenAtHome)
   for (const tool of ['propose_session_rebuild', 'propose_train_today', 'propose_session_kind_today']) {
     check(`${tool} on "no gym today, 10kg dumbbells and bands at home" becomes a 'designed' workout`, noGymWorkout(tool, 'no gym today, 10kg dumbbells and bands at home', TODAY)?.args.design === 'designed')
   }
-  check('kit alone, no place: "I\'ve only got 10kg dumbbells and bands today" on the shorten is designed', noGymWorkout('propose_session_shorten', "I've only got 10kg dumbbells and bands today", TODAY)?.args.design === 'designed')
+  check('kit alone, no place: "I\'ve only got 10kg dumbbells and bands today" stays where the coach put it (H6: the coach decides)', noGymWorkout('propose_session_shorten', "I've only got 10kg dumbbells and bands today", TODAY) === null)
   check('"short on time today, give me a short session" stays on the shorten', noGymWorkout('propose_session_shorten', 'short on time today, give me a short session', TODAY) === null && !designerWanted('short on time today, give me a short session'))
   check('"a short HIIT session" asks for the designer', designerWanted('a short HIIT session please'))
   check('"working from home" on the shorten stays on the shorten', noGymWorkout('propose_session_shorten', "I'm working from home, can we keep it to 40 minutes", TODAY) === null)
@@ -303,9 +303,11 @@ function main() {
   for (const [tool, said] of [['propose_session_shorten', "Only 30 mins today, shorten it, the squat rack's busy"], ['propose_session_rebuild', "rebuild my session, the barbells are taken, I'll use dumbbells"], ['propose_session_shorten', 'shorten it, bench day and the bench is busy'], ['propose_session_kind_today', 'the hotel gym has dumbbells, make it bodybuilding']] as [string, string][]) {
     check(`"${said}" stays on ${tool}`, noGymWorkout(tool, said, TODAY) === null)
   }
-  for (const [tool, said] of [['propose_session_shorten', "I've only got 10kg dumbbells today"], ['propose_session_rebuild', "all I've got is a kettlebell"], ['propose_session_kind_today', "I'm at home, 10kg dumbbells and bands"], ['propose_session_shorten', 'give me a 20 minute circuit instead']] as [string, string][]) {
-    check(`"${said}" on ${tool} becomes a designed workout`, noGymWorkout(tool, said, TODAY)?.tool === 'propose_own_workout')
+  // H6: kit alone or a shape asked for is the coach's call (its tool wording); the app reroutes a plain "away today" only.
+  for (const [tool, said] of [['propose_session_shorten', "I've only got 10kg dumbbells today"], ['propose_session_rebuild', "all I've got is a kettlebell"], ['propose_session_shorten', 'give me a 20 minute circuit instead']] as [string, string][]) {
+    check(`"${said}" on ${tool} is left to the coach`, noGymWorkout(tool, said, TODAY) === null)
   }
+  check('"I\'m at home today, 10kg dumbbells and bands" on the kind tool becomes a designed workout', noGymWorkout('propose_session_kind_today', "I'm at home today, 10kg dumbbells and bands", TODAY)?.args.design === 'designed')
   check('"the rack\'s busy, I\'ve only got dumbbells free" stays on the shorten (busy kit: he is at a gym)', noGymWorkout('propose_session_shorten', "the rack's busy, I've only got dumbbells free", TODAY) === null)
   check('kit named for his own workout is designed (wider than the gym-tool route)', designAsked('10kg dumbbells and bands, give me something') && !designerWanted('10kg dumbbells and bands, give me something'))
 

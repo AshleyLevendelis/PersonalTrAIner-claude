@@ -1,0 +1,21 @@
+{
+  "name": "where-gym-smaller-gym",
+  "why": "A gym with less kit is still a gym: rebuild with what it has.",
+  "messages": [
+    "Using the little gym at work today, it's only got a cable stack and dumbbells, can you redo the session"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_session_shorten",
+          "propose_session_rebuild",
+          "propose_train_today",
+          "propose_session_kind_today"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

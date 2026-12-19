@@ -10915,7 +10915,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         else { allSwapped = false; break }
       }
       // EACH MARK IS KEPT WITH THE SESSION IT STOOD IN FOR, so a later rebuild that moves the plan clears it (designer-swaps.ts).
-      if (allSwapped && swapped) recordDesignerSwaps(profile.id, [...(swap ? [swap] : []), ...doneAll].map(sw => ({ date: sw.date, activity: sw.activityName, focus: sw.sessionFocus ?? '' })))
+      if (allSwapped && swapped) recordDesignerSwaps(profile.id, [...(swap ? [swap] : []), ...doneAll].map(sw => ({ date: sw.date, activity: sw.activityName, focus: sw.sessionFocus ?? '', workoutId: payload.id })))
       // THE ROLLBACK IS CHECKED (the lead's review, M9): "nothing was saved" only when every put-back went through; else
       // the receipt says what is still there, so he can take it off himself.
       const stillSwapped: string[] = []
@@ -11692,11 +11692,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         // still names it is put back; a day taken off already had its session put back; one that will not save is named,
         // never a refusal of the rest.
         const couldNot: string[] = []
+        // Its kept marks go only where the day's swap was CLEARED (H6, 3a), and only this workout's (by its id).
+        const clearedDates: string[] = insteadOf ? [insteadOf.date] : []
         for (const sw of ((row.result as { insteadOfAll?: SwapForActivityPayload[] } | null)?.insteadOfAll ?? [])) {
           const r = await clearSwapIfNamed(profile.id, sw.date, sw.activityName)
           if (r === 'failed') couldNot.push(sw.dayName)
+          if (r === 'cleared') clearedDates.push(sw.date)
         }
-        if (insteadOf || (row.result as { insteadOfAll?: unknown[] } | null)?.insteadOfAll) forgetDesignerSwaps(profile.id, [...(insteadOf ? [insteadOf.date] : []), ...((row.result as { insteadOfAll?: SwapForActivityPayload[] } | null)?.insteadOfAll ?? []).map(sw => sw.date)])
+        if (clearedDates.length > 0) forgetDesignerSwaps(profile.id, clearedDates, (row.payload as unknown as OwnWorkoutPayload).id)
         onLogsUpdated?.()
         if (couldNot.length > 0) return { doneNote: `Undone, except ${couldNot.join(' and ')}: ${couldNot.length === 1 ? "that day's" : "those days'"} plan session didn't go back, so ${couldNot.length === 1 ? 'it still shows' : 'they still show'} ${(row.payload as unknown as OwnWorkoutPayload).name}.` }
       } else if (row.kind === 'propose_train_today') {

@@ -26,6 +26,7 @@ const SwapDialog = lazyWithReload(() => import('./SwapDialog').then(m => ({ defa
 const RemoveExerciseSheet = lazyWithReload(() => import('./RemoveExerciseSheet').then(m => ({ default: m.RemoveExerciseSheet })))
 const BanExerciseSheet = lazyWithReload(() => import('./BanExerciseSheet').then(m => ({ default: m.BanExerciseSheet })))
 const SmartBlockOffer = lazyWithReload(() => import('./SmartBlockOffer').then(m => ({ default: m.SmartBlockOffer })))
+import { DesignerSwapNotice } from './DesignerSwapNotice'
 const PlanUpdateLine = lazyWithReload(() => import('./PlanUpdateLine').then(m => ({ default: m.PlanUpdateLine })))
 import { ExerciseDetailDialog, type ExerciseDetailTab } from './ExerciseDetailDialog'
 import type { ExerciseEntry } from '@/lib/exercise-db'
@@ -456,6 +457,8 @@ export function ExerciseTab({
       />
       {/* A quiet offer, only when the plan ahead was built by an older engine AND the trial shows a change. */}
       {/* Loaded only when there is something to show: an older plan, or an update still in its Undo window. */}
+      {/* A weekly workout's day given back to the plan after a plan change, said once (H6, 3b; designer-swaps.ts). */}
+      <DesignerSwapNotice profileId={profileId} className="mb-3" />
       {/* SMARTER BLOCKS (his 15 Dec 2026 "Offer, one tap"): what the app saw and the one change, never applied unasked. */}
       {smartBlocks && (
         <Suspense fallback={null}>

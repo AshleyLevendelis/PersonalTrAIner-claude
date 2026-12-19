@@ -92,6 +92,10 @@ const EX = {
   j: "I can't stay at the gym long today, shorten it to 30",
   k: "I've got Muay Thai on Tuesdays and Thursdays, can I have a 20-min home workout today?",
   l: 'I did circuit training yesterday, rebuild today',
+  // H6: only a plain "away from a gym today" overrides the coach.
+  m: "I'm at home today, 30 mins",
+  n: "I can't get to the gym today till 7, shorten it",
+  o: 'I only have a kettlebell, cut it to 30',
 }
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   window.__asked = []
@@ -110,12 +114,14 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
       if (/short on time/i.test(said)) return out({ kind: 'propose_session_shorten', rawArgs: { minutes: 30 } })
       if (/skipping rope/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'start', items: [{ exercise: 'Burpees' }, { exercise: 'Box Jumps' }] } })
       if (/5 stations/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'plan', design: 'designed', items: [], minutes: 30 } })
-      if (/10kg dumbbells/i.test(said)) return out({ kind: 'propose_session_shorten', rawArgs: { minutes: 40 } })
-      if (/assault bike/i.test(said)) return out({ kind: 'propose_session_kind_today', rawArgs: { kind: 'functional' } })
+      // H6: kit or a shape is the COACH's call; this coach makes it rightly, and the app designs it.
+      if (/10kg dumbbells/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'start', design: 'designed', items: [], minutes: 40 } })
+      if (/assault bike/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'start', design: 'designed', format: 'circuit', items: [], minutes: 35 } })
+      if (/at home today, 30 mins|till 7|only have a kettlebell/i.test(said)) return out({ kind: 'propose_session_shorten', rawArgs: { minutes: 30 } })
       if (/no weights/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'plan', design: 'no_kit', items: [] } })
       if (/40 seconds each, for friday/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'plan', design: 'designed', format: 'circuit', items: [], weekdays: [5] } })
       if (/rack's busy/i.test(said)) return out({ kind: 'propose_session_shorten', rawArgs: { minutes: 30 } })
-      if (/tabata/i.test(said)) return out({ kind: 'propose_session_shorten', rawArgs: { minutes: 10 } })
+      if (/tabata/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'start', design: 'designed', format: 'intervals', items: [], minutes: 10 } })
       if (/every monday/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'plan', design: 'designed', format: 'circuit', items: [], weekdays: [1, 4] } })
       return new Response(JSON.stringify({ reply: '' }), { status: 200, headers: { 'Content-Type': 'application/json' } })
     }
@@ -177,7 +183,7 @@ const round = await ev(`(() => { for (const k of Object.keys(localStorage)) { co
 check('C10. the round is tagged with the workout\'s name and today, so its end logs it in one tap', !!round && /minute circuit/.test(round) && round.includes('2026-09-16'), round?.slice(0, 300))
 await shoot('designer-c-start')
 
-console.log('\n  D. 10 kg dumbbells and bands (the coach reached for the shorten)')
+console.log('\n  D. 10 kg dumbbells and bands (the coach chose the designer)')
 const d = await ask('d', 'D')
 const dt = d?.text ?? ''
 check('D3. the app designed it from his kit: dumbbell and band moves, never one movement twice', /Dumbbell/.test(dt) && /Band/.test(dt) && !(/Band Lat Pulldown/.test(dt) && /Kneeling Band Lat Pulldown/.test(dt)), dt)
@@ -187,7 +193,7 @@ check('D5b. the kit he named is read back, so a misread shows before Apply', /I'
 check('D6. "About N minutes", 40 or under', minutesOn(dt) > 0 && minutesOn(dt) <= 40, dt)
 await shoot('designer-d-dumbbells')
 
-console.log('\n  E. Elliptical, assault bike, treadmill and kettlebells (the coach reached for a session kind)')
+console.log('\n  E. Elliptical, assault bike, treadmill and kettlebells (the coach chose the designer)')
 const e = await ask('e', 'E')
 const et = e?.text ?? ''
 check('E3. a circuit holding all three machines and kettlebell work', /Elliptical/.test(et) && /Assault Bike/.test(et) && /Treadmill/.test(et) && /Goblet|Kettlebell/.test(et) && /stations/.test(et), et)
@@ -250,6 +256,31 @@ const ll = await offer()
 const pageText = await ev(`document.body.innerText.replace(/\\s+/g, ' ')`)
 check('L3. never a designed workout: no designed card, and no home, no-kit or circuit workout on the page', !/Warm-up: march|stations|no kit|About \d+ minutes\./i.test(ll?.text ?? '') && !/no-kit workout|-minute circuit|Warm-up: march/i.test(pageText.split(EX.l).pop() ?? ''), { card: ll?.text, after: (pageText.split(EX.l).pop() ?? '').slice(0, 300) })
 await shoot('designer-l-circuit-yesterday')
+
+console.log('\n  M. "I\'m at home today, 30 mins" on the shorten: the app overrides to the designed workout')
+const mm = await ask('m', 'M')
+check('M3. a designed no-kit workout, never the shorten', /Warm-up: march/.test(mm?.text ?? '') && !/cut \w+ down to about/.test(mm?.text ?? ''), mm?.text)
+check('M4. "About N minutes", 30 or under', minutesOn(mm?.text) > 0 && minutesOn(mm?.text) <= 30, mm?.text)
+await shoot('designer-m-home-today')
+
+console.log('\n  N. "can\'t get to the gym today till 7" on the shorten: a time, so the shorten stays')
+const nn = await ask('n', 'N')
+check('N3. the shorten card, never a designed workout', !!nn && !/Warm-up: march|stations|no kit|About \d+ minutes\./i.test(nn.text) && /cut \w+ down to about \d+ minutes/.test(nn.text), nn?.text)
+await shoot('designer-n-till-seven')
+
+console.log('\n  O. "I only have a kettlebell" on the shorten: the coach\'s choice stands')
+const oo = await ask('o', 'O')
+check('O3. the shorten card, never a designed workout', !!oo && !/Warm-up: march|stations|no kit|About \d+ minutes\./i.test(oo.text) && /cut \w+ down to about \d+ minutes/.test(oo.text), oo?.text)
+await shoot('designer-o-kettlebell-coach-choice')
+
+console.log('\n  S. A weekly workout\'s day given back to the plan is said on Exercise (3b)')
+await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&n=${++loads}#/tab/exercise` })
+await until(`!!document.querySelector('[data-testid="exercise-tab"], main')`, 15000)
+await ev(`(() => { const id = '00000000-0000-4000-8000-000000000001'; localStorage.setItem('fitplan_designer_swap_notice_v1:' + id, JSON.stringify({ activity: 'Hotel circuit', dates: ['2026-09-21'], at: new Date().toISOString() })); window.dispatchEvent(new Event('fitplan-designer-swaps-cleared')) })()`)
+const note = await until(`(() => { const n = document.querySelector('[data-testid="designer-swap-notice"]'); if (!n) return null; const r = n.getBoundingClientRect(); return { text: n.innerText.replace(/\\s+/g, ' '), visible: r.height > 0 && r.top < innerHeight } })()`, 8000)
+check('S1. the line names the day and the workout, on screen', !!note && note.visible && /Your plan changed, so Monday 21 Sept? has its plan session back\. Hotel circuit is still on that day as a workout of your own\./.test(note.text), note)
+await shoot('designer-s-swap-notice')
+check('S2. OK dismisses it, and it stays gone on a reload', await tapExpr(`[...document.querySelectorAll('[data-testid="designer-swap-notice"] button')][0]`) && !(await ev(`!!document.querySelector('[data-testid="designer-swap-notice"]')`)) && (await ev(`Object.keys(localStorage).some(k => k.startsWith('fitplan_designer_swap_notice_v1:'))`)) === false)
 
 check('no uncaught error on the page', pageErrors.length === 0, pageErrors)
 console.log(`\n${ran} checks ran. ${failures === 0 ? 'Any workout, designed by the app.' : `${failures} check(s) FAILED.`}\n`)

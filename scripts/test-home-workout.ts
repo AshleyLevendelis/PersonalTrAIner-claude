@@ -122,11 +122,17 @@ function main() {
   console.log('\n6. The coach is told')
   const kindAt = fn.indexOf('name: "propose_session_kind_today"')
   const kindDesc = fn.slice(kindAt, fn.indexOf('\n    name: "', kindAt + 10))
-  check('the kind tool\'s description sends no-gym words to no_kit', /NOT for home, a hotel, travelling, no gym, can't get to the gym, no equipment or no kit: that is propose_own_workout design 'no_kit'/.test(kindDesc))
+  // H6 (19 Dec 2026): one line, WHERE_TODAY, read by every gym tool and the own-workout tool: where he trains decides.
+  const where = (fn.match(/const WHERE_TODAY = "([^"]+)"/) ?? [])[1] ?? ''
+  check('the kind tool\'s description carries the where-he-trains line', /\+ WHERE_TODAY \+/.test(kindDesc) && /AWAY from any gym for today's session[^.]*propose_own_workout/.test(where) && /AT A GYM TODAY[^.]*stays on the gym tools/.test(where))
   check('...and no longer says its reason is shown on the card', !/shown on the card as the rationale/.test(kindDesc) && /never shown on the card/.test(kindDesc))
   const s3d4 = fn.slice(fn.indexOf('=== 3d4.'), fn.indexOf('=== 3d. SESSION VOLUME'))
-  check('§3d4 says the same', /NO GYM \(home, hotel, travelling, can't get to the gym, no equipment or kit\) is never this tool/.test(s3d4))
-  check('the own-workout line says the same', /a home, hotel-room or no-kit one, or any 'can't get to the gym', is design 'no_kit' with the minutes they said/.test(fn))
+  check('§3d4 says the same', /AWAY FROM A GYM TODAY is never this tool[^.]*\): propose_own_workout/.test(s3d4))
+  check('the own-workout line says the same, and keeps a gym day on the gym tools', /away from any gym today with nothing named is design 'no_kit' with the minutes they said/.test(fn) && /AT A GYM TODAY they stay on the gym tools/.test(fn))
+  for (const tool of ['propose_session_shorten', 'propose_session_rebuild', 'propose_train_today', 'propose_own_workout']) {
+    const at = fn.indexOf(`name: "${tool}"`)
+    check(`${tool}'s description carries the where-he-trains line`, at > 0 && /WHERE_TODAY/.test(fn.slice(at, fn.indexOf('parameters:', at))))
+  }
 
   console.log(`\n${ran} checks ran.`)
   if (failures > 0) { console.log(`${failures} FAILED.`); process.exit(1) }

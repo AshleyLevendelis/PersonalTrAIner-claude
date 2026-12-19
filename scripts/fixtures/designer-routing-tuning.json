@@ -1,0 +1,646 @@
+[
+ {
+  "said": "I can't make it to the gym today until after work, shorten it to 40",
+  "label": "keep"
+ },
+ {
+  "said": "I can't get to the gym today till 7, shorten it",
+  "label": "keep"
+ },
+ {
+  "said": "Can't get to my gym today, going to the one near work instead, shorten to 40",
+  "label": "keep"
+ },
+ {
+  "said": "I've got no time to go to the gym and do the full session, can you cut it to 40",
+  "label": "keep"
+ },
+ {
+  "said": "The gym is closed from 8 tonight so can we shorten to 45?",
+  "label": "keep"
+ },
+ {
+  "said": "There was no gym yesterday because of the snow, can I train today?",
+  "label": "keep"
+ },
+ {
+  "said": "Gym's packed, no equipment free, can you rebuild with whatever's left",
+  "label": "keep"
+ },
+ {
+  "said": "I've got no kit with me, came straight from work, quick 30 at the gym",
+  "label": "keep"
+ },
+ {
+  "said": "I'm at home now, heading to the gym in 20, shorten it to 45",
+  "label": "keep"
+ },
+ {
+  "said": "I'll be at home with the kids till 6 then the gym, 40 mins max",
+  "label": "keep"
+ },
+ {
+  "said": "I'm working at home this morning, gym at lunch, shorten it to 40",
+  "label": "keep"
+ },
+ {
+  "said": "I'm travelling Thursday so let's shorten today",
+  "label": "keep"
+ },
+ {
+  "said": "I'm travelling for work on Thursday, can I train today instead?",
+  "label": "keep"
+ },
+ {
+  "said": "I'll be in a hotel next week, can you shorten today's session",
+  "label": "keep"
+ },
+ {
+  "said": "Just back from a week in a hotel, normal session today please",
+  "label": "keep"
+ },
+ {
+  "said": "I'm meeting a client at a hotel then going to the gym, shorten to 40",
+  "label": "keep"
+ },
+ {
+  "said": "Can you shorten today, make it 30 mins with no HIIT finisher",
+  "label": "keep"
+ },
+ {
+  "said": "I want to finish with intervals on the rower today, shorten the lifting to 30",
+  "label": "keep"
+ },
+ {
+  "said": "Do I need to do the intervals at the end or can I skip them?",
+  "label": "keep"
+ },
+ {
+  "said": "Some HIIT this morning has wrecked me, can we shorten today's session",
+  "label": "keep"
+ },
+ {
+  "said": "My gym only has dumbbells up to 30kg, rebuild today",
+  "label": "keep"
+ },
+ {
+  "said": "Sick of home workouts, can I do my normal session today?",
+  "label": "keep"
+ },
+ {
+  "said": "Doing it at home tonight",
+  "label": "keep"
+ },
+ {
+  "said": "I'm at home today but I'll pop to the gym after the school run, shorten it",
+  "label": "keep"
+ },
+ {
+  "said": "home today then gym at 6, can you cut it to 40",
+  "label": "keep"
+ },
+ {
+  "said": "No gym today at work, I'll go to the one in town tonight, rebuild it",
+  "label": "keep"
+ },
+ {
+  "said": "The gym's closed today so I'm going to the council one instead",
+  "label": "keep"
+ },
+ {
+  "said": "Gym's closed for Christmas next week, will today's session still be on?",
+  "label": "keep"
+ },
+ {
+  "said": "The gym was closed yesterday for a water leak, today's session still ok?",
+  "label": "keep"
+ },
+ {
+  "said": "I was at home yesterday and missed the session, can I do it today",
+  "label": "keep"
+ },
+ {
+  "said": "If I'm at home tomorrow can you give me a no-gym workout?",
+  "label": "keep"
+ },
+ {
+  "said": "What would you do if I was in a hotel with no gym?",
+  "label": "keep"
+ },
+ {
+  "said": "I'm in a hotel tonight but the hotel has a gym, shorten it to 35",
+  "label": "keep"
+ },
+ {
+  "said": "I'm in a hotel next Tuesday, can you plan a hotel room workout then",
+  "label": "keep"
+ },
+ {
+  "said": "Hotel gym tonight, 30 mins, rebuild it for dumbbells only",
+  "label": "keep"
+ },
+ {
+  "said": "I'm in a hotel today, going to the gym at 6 though, make it 40",
+  "label": "keep"
+ },
+ {
+  "said": "Can't get to the gym today before 5, can you shorten it to 45",
+  "label": "keep"
+ },
+ {
+  "said": "Not going to the gym today until later, shorten the session",
+  "label": "keep"
+ },
+ {
+  "said": "No gym today if the weather's bad, otherwise I'm going, shorten to 40",
+  "label": "keep"
+ },
+ {
+  "said": "I'm at home today, will be at the gym by 12, 45 mins",
+  "label": "keep"
+ },
+ {
+  "said": "I'm at home this evening then going to the gym at 8, shorten it",
+  "label": "keep"
+ },
+ {
+  "said": "Only got 30 mins at the gym today, can you cut it",
+  "label": "keep"
+ },
+ {
+  "said": "I've got 25 mins before the gym closes, shorten today",
+  "label": "keep"
+ },
+ {
+  "said": "The gym's closed tomorrow so I want to train today, whole session please",
+  "label": "keep"
+ },
+ {
+  "said": "gym closed all of next week, can you front-load today",
+  "label": "keep"
+ },
+ {
+  "said": "No gym last week because I was ill, should I repeat week 1?",
+  "label": "keep"
+ },
+ {
+  "said": "Gym's rammed today, benches all taken, can you rebuild around dumbbells",
+  "label": "keep"
+ },
+ {
+  "said": "No squat rack free at the gym, rebuild today",
+  "label": "keep"
+ },
+ {
+  "said": "I'm not going to the gym today at 6 like usual, going at 9 instead, shorten it",
+  "label": "keep"
+ },
+ {
+  "said": "I'm at home on Friday and in a hotel Saturday, today's a normal gym day though",
+  "label": "keep"
+ },
+ {
+  "said": "Home gym today, got a rack and barbell in the garage, shorten to 40",
+  "label": "keep"
+ },
+ {
+  "said": "I'm at my home gym today, 45 mins please",
+  "label": "keep"
+ },
+ {
+  "said": "going home after the gym today, can you shorten to 35",
+  "label": "keep"
+ },
+ {
+  "said": "Can I train at home or at the gym today?",
+  "label": "keep"
+ },
+ {
+  "said": "I'll be in a hotel with a gym on Thursday, today's session as normal",
+  "label": "keep"
+ },
+ {
+  "said": "I was in a hotel last night so skipped, can I train today",
+  "label": "keep"
+ },
+ {
+  "said": "had a rubbish night's sleep in a hotel, shorten today's session to 40",
+  "label": "keep"
+ },
+ {
+  "said": "Can't get to the gym today as early as normal, shorten it",
+  "label": "keep"
+ },
+ {
+  "said": "No gym time today, 30 mins max, make it count",
+  "label": "keep"
+ },
+ {
+  "said": "I'm at the gym today but short on time, shorten to 30",
+  "label": "keep"
+ },
+ {
+  "said": "Travelling for work tomorrow so train hard today, rebuild it",
+  "label": "keep"
+ },
+ {
+  "said": "I'm off to a hotel after work then the gym in the morning, normal today",
+  "label": "keep"
+ },
+ {
+  "said": "Is it ok to do a home workout instead of the gym when I'm travelling next month?",
+  "label": "keep"
+ },
+ {
+  "said": "I did a home workout yesterday, what's on today?",
+  "label": "keep"
+ },
+ {
+  "said": "No equipment at the gym for pull ups today, rebuild",
+  "label": "keep"
+ },
+ {
+  "said": "No kit today, forgot my trainers, shorten to 30 at the gym",
+  "label": "keep"
+ },
+ {
+  "said": "Home from work now, heading to the gym shortly, make it 40 mins",
+  "label": "keep"
+ },
+ {
+  "said": "I'm at home today waiting for a delivery 9-12, then gym, shorten to 45",
+  "label": "keep"
+ },
+ {
+  "said": "Gym's closed Christmas Day, I'll do today's session as normal",
+  "label": "keep"
+ },
+ {
+  "said": "the gym's closed today but I'm going to my mates garage gym, rebuild with a barbell only",
+  "label": "keep"
+ },
+ {
+  "said": "I could train at home today if the gym is busy, what do you think?",
+  "label": "keep"
+ },
+ {
+  "said": "Hotel tonight and gym tomorrow morning at 7, shorten tomorrow's session",
+  "label": "keep"
+ },
+ {
+  "said": "Finish with a home workout later today after my gym session, shorten the gym bit",
+  "label": "keep"
+ },
+ {
+  "said": "I'm in a hotel for the weekend, gym session Monday as normal",
+  "label": "keep"
+ },
+ {
+  "said": "Not going to the gym today, going to the pool then the gym at 7",
+  "label": "keep"
+ },
+ {
+  "said": "Gym's closed for Christmas, give me something at home",
+  "label": "override"
+ },
+ {
+  "said": "Home today, 30 mins",
+  "label": "override"
+ },
+ {
+  "said": "Not going to the gym today",
+  "label": "override"
+ },
+ {
+  "said": "I'm in a hotel room tonight, 20 mins",
+  "label": "override"
+ },
+ {
+  "said": "I'm at home today, can you give me a workout",
+  "label": "override"
+ },
+ {
+  "said": "im at home tonight, only got a pair of dumbbells, 30 mins",
+  "label": "override"
+ },
+ {
+  "said": "I'm at home now, no gym today, what can I do",
+  "label": "override"
+ },
+ {
+  "said": "Home today, got a resistance band and a mat, 25 mins",
+  "label": "override"
+ },
+ {
+  "said": "I'm in a hotel today, give me something in the room",
+  "label": "override"
+ },
+ {
+  "said": "in a hotel tonight, no gym here, 20 mins bodyweight",
+  "label": "override"
+ },
+ {
+  "said": "No gym today, can you sort me a quick one",
+  "label": "override"
+ },
+ {
+  "said": "no gym today, only 20 mins",
+  "label": "override"
+ },
+ {
+  "said": "The gym's closed today, can you give me a home workout",
+  "label": "override"
+ },
+ {
+  "said": "gyms shut today, got some dumbbells at home",
+  "label": "override"
+ },
+ {
+  "said": "Gym is closed for the bank holiday, need something at home",
+  "label": "override"
+ },
+ {
+  "said": "gym's closed for new year, what can I do at home?",
+  "label": "override"
+ },
+ {
+  "said": "Can't get to the gym today, give me a home session",
+  "label": "override"
+ },
+ {
+  "said": "cant get to the gym today, snow. 30 min at home pls",
+  "label": "override"
+ },
+ {
+  "said": "I'm not going to the gym today, can you do me a home workout",
+  "label": "override"
+ },
+ {
+  "said": "Not going to the gym today, kids are off school",
+  "label": "override"
+ },
+ {
+  "said": "I'm at home today with a kettlebell, 40 mins",
+  "label": "override"
+ },
+ {
+  "said": "I'm at home today, what can I do with no equipment?",
+  "label": "override"
+ },
+ {
+  "said": "Staying in a hotel tonight, can you do a bodyweight session",
+  "label": "override"
+ },
+ {
+  "said": "I'm in a hotel room today, got a 20 min window",
+  "label": "override"
+ },
+ {
+  "said": "Hotel room tonight, no kit just bodyweight, 25 mins",
+  "label": "override"
+ },
+ {
+  "said": "No gym today, i'm at my mums",
+  "label": "override"
+ },
+ {
+  "said": "Home today. Got bands and a bench, 45 mins",
+  "label": "override"
+ },
+ {
+  "said": "I'm at home now, gym's shut today, something quick please",
+  "label": "override"
+ },
+ {
+  "said": "Can't get to the gym today so I'm training at home, 35 mins",
+  "label": "override"
+ },
+ {
+  "said": "Gym's closed today, home workout please",
+  "label": "override"
+ },
+ {
+  "said": "I'm at home tonight, can you give me a session",
+  "label": "override"
+ },
+ {
+  "said": "no gym today sadly, give me a 30 min home workout",
+  "label": "override"
+ },
+ {
+  "said": "Not going to the gym today, I'll do something in the living room",
+  "label": "override"
+ },
+ {
+  "said": "Home today, knackered, make it a gentle 20 mins",
+  "label": "override"
+ },
+ {
+  "said": "I'm in a hotel tonight with nothing but a towel, give me a workout",
+  "label": "override"
+ },
+ {
+  "said": "im at home today. what should i do instead of the gym session?",
+  "label": "override"
+ },
+ {
+  "said": "Gym's closed today for the staff do, give me something I can do in the flat",
+  "label": "override"
+ },
+ {
+  "said": "I'm at home now, can't get to the gym today, 30 mins max",
+  "label": "override"
+ },
+ {
+  "said": "No gym today, got a pull up bar and dumbbells at home",
+  "label": "override"
+ },
+ {
+  "said": "I'm at home today and the gym's closed, any ideas",
+  "label": "override"
+ },
+ {
+  "said": "Hotel room today, 15 mins, no equipment",
+  "label": "override"
+ },
+ {
+  "said": "can't get to the gym today, car's dead. need a home session",
+  "label": "override"
+ },
+ {
+  "said": "gym's closed today, im stuck at home, give me 30 mins",
+  "label": "override"
+ },
+ {
+  "said": "I'm at home tonight, what's a good workout with just a skipping rope?",
+  "label": "override"
+ },
+ {
+  "said": "No gym today, got a cold-ish head but fine to train, give me something light",
+  "label": "override"
+ },
+ {
+  "said": "stuck at my mums for the day, no gym near her. got a pair of 10kg dumbbells here, what can i do? I'm at home today",
+  "label": "override"
+ },
+ {
+  "said": "im in a hotel tonight, no gym today obv, 25 mins max please",
+  "label": "override"
+ },
+ {
+  "said": "home today, kids off school so its chaos. need a quick sesh with no kit",
+  "label": "override"
+ },
+ {
+  "said": "gym's shut today, boiler engineer/water leak or something. I'm at home, what should i do instead",
+  "label": "override"
+ },
+ {
+  "said": "cant get to the gym today, car's in the garage. got a resistance band and a mat at home tho",
+  "label": "override"
+ },
+ {
+  "said": "no gym today as I'm working from home, can u sort me a 40 min workout",
+  "label": "override"
+ },
+ {
+  "said": "im in a hotel room in Leeds today, only got trainers and a towel lol",
+  "label": "override"
+ },
+ {
+  "said": "the gym is closed today for refurb so i'm at home. what now?",
+  "label": "override"
+ },
+ {
+  "said": "not going to the gym today, knackered and just wanna do something at home for 20 mins",
+  "label": "override"
+ },
+ {
+  "said": "Home today sorry, flooded road. Kettlebell in the garage, 45 mins",
+  "label": "override"
+ },
+ {
+  "said": "im at home now, gyms closed today bank holiday stuff, any ideas for my session",
+  "label": "override"
+ },
+ {
+  "said": "in a travelodge tonight, no gym today, give me a legs workout i can do in the room",
+  "label": "override"
+ },
+ {
+  "said": "cant get to the gym today, snowed in. at home with bodyweight only",
+  "label": "override"
+ },
+ {
+  "said": "no gym today mate, im round my sisters. 30 mins garden workout?",
+  "label": "override"
+ },
+ {
+  "said": "I'm at home today, back's a bit stiff but ok to train, whats my session without the gym",
+  "label": "override"
+ },
+ {
+  "said": "gym closed today (power cut). Im at home, swap my session pls",
+  "label": "override"
+ },
+ {
+  "said": "home today but im popping to the gym at 6 so keep my normal session",
+  "label": "keep"
+ },
+ {
+  "said": "if im in a hotel next week can you do me a room workout?",
+  "label": "keep"
+ },
+ {
+  "said": "gym's closed today but the other gym on the high street is open so im going there",
+  "label": "keep"
+ },
+ {
+  "said": "i was at home yesterday so skipped, shorten today's sesh to 30 mins at the gym",
+  "label": "keep"
+ },
+ {
+  "said": "no gym today?? thought my plan had legs, did i miss something",
+  "label": "keep"
+ },
+ {
+  "said": "can't get to the gym today until after work, about 7pm, make it quick",
+  "label": "keep"
+ },
+ {
+  "said": "im in a hotel in Manchester thursday and friday, nothing today though, gym as normal",
+  "label": "keep"
+ },
+ {
+  "said": "gym is rammed tonight, all the racks are taken. rebuild my session around dumbbells",
+  "label": "keep"
+ },
+ {
+  "said": "home tomorrow so can you plan a no kit session for then",
+  "label": "keep"
+ },
+ {
+  "said": "the gym's closed on christmas day so ill be at home then",
+  "label": "keep"
+ },
+ {
+  "said": "hotel gym today is tiny, just a bench and some dumbbells. im going down there now",
+  "label": "keep"
+ },
+ {
+  "said": "what if the gym was closed today, would you move my session?",
+  "label": "keep"
+ },
+ {
+  "said": "not going to the gym today at lunch but ill go after 5, train today pls",
+  "label": "keep"
+ },
+ {
+  "said": "home today then gym tmrw, so push the legs session to tomorrow",
+  "label": "keep"
+ },
+ {
+  "said": "i was in a hotel last night, no gym, so i missed it. back at the gym now, shorten it",
+  "label": "keep"
+ },
+ {
+  "said": "no kit today, forgot my trainers and gym clothes. i'm at the gym already though",
+  "label": "keep"
+ },
+ {
+  "said": "gym's closing early today at 8 so i've only got 35 mins. cut the session",
+  "label": "keep"
+ },
+ {
+  "said": "can't get to the gym today ill be late, probably there for 9pm",
+  "label": "keep"
+ },
+ {
+  "said": "im at home in the morning then gym this afternoon, same session pls",
+  "label": "keep"
+ },
+ {
+  "said": "I'm at my other gym today, a pure gym in Bristol, no barbells tho. change my session",
+  "label": "keep"
+ },
+ {
+  "said": "might be at home today if the trains are cancelled, not sure yet",
+  "label": "keep"
+ },
+ {
+  "said": "hiit at the gym today? im not at home, want intervals instead of lifting",
+  "label": "keep"
+ },
+ {
+  "said": "gym closed today so ill do my session at the leisure centre instead",
+  "label": "keep"
+ },
+ {
+  "said": "no gym today for the rest of the week actually, just kidding its fine, shorten it to 40 mins",
+  "label": "keep"
+ },
+ {
+  "said": "in a hotel on monday so no gym then, but today im at the gym, train today thanks",
+  "label": "keep"
+ }
+]

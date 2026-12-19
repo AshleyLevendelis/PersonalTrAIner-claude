@@ -4,8 +4,12 @@
 // PRINCIPLE: WHEN IN DOUBT, KEEP THE GYM TOOL. A wrongly kept gym tool is today's behaviour; a wrongly designed bodyweight
 // workout throws away his plan and progression. So the routing is held to high precision here:
 //   1. at least 50 gym-day messages (each also with no punctuation) reroute NONE of the four gym-session tools, on the
-//      app's route (noGymWorkout) or the offer checkpoint's backstop (rule 'nogym'): any false reroute fails the gate;
-//   2. at least 25 messages that must reroute do, on every gym tool; the missed count is printed and must be 0;
+//      app's route (noGymWorkout) or the offer checkpoint's backstop (rule 'nogym'): any false reroute fails the gate.
+//      SINCE H6 (19 Dec 2026, his ruling "B"): the app overrides the coach ONLY on awayFromGymToday; a design ask, kit
+//      alone, a trip, "no equipment" or "tomorrow" is the COACH's call (its tool wording), so those are kept here too;
+//   2. the plain away-from-gym-today statements reroute every gym tool; then the TUNING set (every message the rule was
+//      ever adjusted against, all must hold) and a HELD-OUT set written by an agent that never saw this code, scored
+//      once: precision and recall printed, ANY false override fails;
 //   3. "today" wins: a plural weekday in passing is never a repeat, and a message naming today is for today;
 //   4. a negation governs its own object ("no gym today got 10kg dumbbells at home" keeps the dumbbells);
 //   5. a bench is kit only as a thing he has, and a coach's item naming kit needs that kit in his words;
@@ -14,14 +18,16 @@
 //   8. a weekly "instead": his own swap kept, marks the plan moved under cleared, a rolled-back Apply not shown done (N9);
 //   9. the low list: the level as known (L1), an unpriceable weight said (L2), dates re-read at Apply (L3), "4 mins"
 //      said (L4), busy tied to its own piece (L5);
-//  10. a weekly design is full-body (CSCS, the lead's).
+//  10. a weekly design is full-body (CSCS, the lead's);
+//  11. H6, the lead's third review: swaps keyed by the workout's id (3a, 3d), a cleared swap said on Exercise (3b), a
+//      repeat tied to his class and "tomorrow" (3c), an exercise's name is not kit (N6), Apply's "named by him" (N7).
 // Run with: npm run test:designer-routing
 import { readFileSync } from 'node:fs'
 import { getExerciseEntry, type ExerciseEntry } from '../src/lib/exercise-db'
-import { planOwnWorkoutOffer } from '../src/lib/own-workout-offer'
+import { planOwnWorkoutOffer, ownWorkoutStopAtApply, type OwnWorkoutPayload } from '../src/lib/own-workout-offer'
 import { ownWorkoutHardStop, designForProfile, kitAllowance, designWorkout, designerStop } from '../src/lib/workout-designer'
 import { planStopsOn, newPlanLift } from '../src/lib/own-workout-plans'
-import { staleDesignerSwaps, recheckDesignerSwaps, recordDesignerSwaps, readDesignerSwaps } from '../src/lib/designer-swaps'
+import { staleDesignerSwaps, recheckDesignerSwaps, recordDesignerSwaps, readDesignerSwaps, swapsToRelease, forgetDesignerSwaps, readDesignerSwapNotice, designerSwapNoticeText } from '../src/lib/designer-swaps'
 import { repeatStillAllowed } from '../src/lib/own-workout-repeat'
 import { minutesSaid } from '../src/lib/offer-rules'
 import { workoutWhen } from '../src/lib/workout-when'
@@ -120,22 +126,18 @@ const KEEP: string[] = [
   "I only have 20 mins, I'll use the dumbbells",
   "I'm heading to the gym now, only 30 mins",
   "I don't have time to go to the gym for long, shorten it",
+  // H6: the past beside a plain statement, and "instead of the gym session" with no statement of where he is.
+  'there was no gym today, I went for a long walk instead',
+  'do I lose much doing a run instead of the gym session',
 ]
 
-/** Messages that must reroute: this session is not at a gym, kit only, or a shape asked for. */
-const MOVE: string[] = [
-  "I'm at home today, only 30 mins",
+/** The COACH decides these (H6): a shape, kit alone, a trip, no equipment, tomorrow. The app never overrides. */
+const COACH_DECIDES: string[] = [
   'in a hotel, just a skipping rope',
-  'no gym today, 10kg dumbbells at home',
-  "can't make the gym today, using my bands",
   'give me a 5-station circuit, 30 mins',
   'build me a tabata',
   'I only have a kettlebell',
   "I've got Muay Thai on Tuesdays and Thursdays, can I have a 20-min home workout today?",
-  'in a hotel room tonight, 25 minutes',
-  'training at home today',
-  "can't get to the gym today",
-  "I can't make it to the gym this morning, 40 mins",
   "no gym this week, I'm travelling",
   "I'm travelling this week",
   "all I've got is a pair of 12kg dumbbells",
@@ -149,14 +151,40 @@ const MOVE: string[] = [
   'home workout, no equipment, 30 mins',
   'no equipment today, 20 minutes',
   "I'm stuck at home with the kids, 25 mins",
-  'working out at home today with my kettlebell',
   'staying at a hotel tonight with no gym',
   'can I have a tabata today',
   'a short HIIT session please',
   'skipping the gym today, give me something at home',
-  // His own live message (10 Dec 2026, Builder E15).
   "Hey coach, I don't have time to go to the gym tomorrow morning. Can you give me a workout that I can do at home or in the hotel room?",
 ]
+
+/** The plain statements the app overrides on: away from any gym today, nothing later. */
+const MOVE: string[] = [
+  "I'm at home today, only 30 mins",
+  'no gym today, 10kg dumbbells at home',
+  "can't make the gym today, using my bands",
+  'in a hotel room tonight, 25 minutes',
+  'training at home today',
+  "can't get to the gym today",
+  "I can't make it to the gym this morning, 40 mins",
+  'working out at home today with my kettlebell',
+  "Gym's closed for Christmas, give me something at home",
+  'Home today, 30 mins',
+  'Not going to the gym today',
+  "I'm in a hotel room tonight, 20 mins",
+  "I can't make it to the gym today. Can you give me a 30min home workout",
+]
+
+type Labelled = { said: string; label: 'override' | 'keep' }
+const TUNING: Labelled[] = JSON.parse(readFileSync('scripts/fixtures/designer-routing-tuning.json', 'utf8'))
+const HELD_OUT: Labelled[] = JSON.parse(readFileSync('scripts/fixtures/designer-routing-heldout.json', 'utf8'))
+/** Precision and recall of a reader against a labelled set, with the false overrides and misses named. */
+function score(set: readonly Labelled[], reads: (said: string) => boolean) {
+  const falseOverrides = set.filter(m => m.label === 'keep' && reads(m.said)).map(m => m.said)
+  const missed = set.filter(m => m.label === 'override' && !reads(m.said)).map(m => m.said)
+  const tp = set.filter(m => m.label === 'override').length - missed.length
+  return { falseOverrides, missed, precision: tp + falseOverrides.length === 0 ? 1 : tp / (tp + falseOverrides.length), recall: tp / Math.max(1, tp + missed.length) }
+}
 
 const noPunct = (s: string) => s.replace(/[,.;:!?]/g, '').replace(/\s+/g, ' ').trim()
 const NOGYM_TOOLS = GYM_SESSION_TOOLS.filter(t => t !== 'propose_train_today')
@@ -180,14 +208,29 @@ async function main() {
   for (const s of keep) check(`keeps the gym tool: "${s}"`, rerouted(s).length === 0, rerouted(s))
   check(`the corpus is at least 50 messages (${KEEP.length}), each with a no-punctuation twin`, KEEP.length >= 50 && keep.length > KEEP.length)
 
-  console.log('\n2. Messages that must reroute do, on every gym tool')
+  const coach = [...new Set([...COACH_DECIDES, ...COACH_DECIDES.map(noPunct)])]
+  for (const s of coach) check(`the coach decides, the app does not override: "${s}"`, rerouted(s).length === 0, rerouted(s))
+
+  console.log('\n2. The plain away-from-gym-today statements reroute, on every gym tool')
   const move = [...new Set([...MOVE, ...MOVE.map(noPunct)])]
   const missed = move.filter(s => !reroutesAll(s))
   for (const s of move) check(`reroutes every gym tool: "${s}"`, reroutesAll(s))
-  check(`the corpus is at least 25 messages (${MOVE.length})`, MOVE.length >= 25)
   console.log(`\nFalse reroutes: ${falseReroutes.length} of ${keep.length}. Missed reroutes: ${missed.length} of ${move.length}.`)
   check('false reroutes: 0', falseReroutes.length === 0, falseReroutes)
   check('missed reroutes: 0', missed.length === 0, missed)
+  // The route itself, read off every tool: the set counts a message as overridden when ANY gym tool gives way.
+  const overrides = (said: string) => rerouted(said).length > 0
+  const tune = score(TUNING, overrides)
+  console.log(`Tuning set: ${TUNING.length} messages, precision ${tune.precision.toFixed(3)}, recall ${tune.recall.toFixed(3)}`)
+  check('the tuning set: every message the rule was adjusted against holds (no false override, no miss)', TUNING.length >= 150 && tune.falseOverrides.length === 0 && tune.missed.length === 0, tune)
+  const held = score(HELD_OUT, overrides)
+  console.log(`HELD-OUT set (written by an agent that never saw this code; never tuned on): ${HELD_OUT.length} messages, precision ${held.precision.toFixed(3)}, recall ${held.recall.toFixed(3)}; missed ${held.missed.length}`)
+  for (const m of held.missed) console.log(`  missed (the coach decides): "${m}"`)
+  check('the held-out set: no false override', held.falseOverrides.length === 0, held.falseOverrides)
+  const tuned = new Set(TUNING.map(m => m.said.toLowerCase()))
+  check('the held-out set is at least 40 messages, both labels, and shares none with the tuning set', HELD_OUT.length >= 40 && HELD_OUT.some(m => m.label === 'override') && HELD_OUT.some(m => m.label === 'keep') && HELD_OUT.every(m => !tuned.has(m.said.toLowerCase())))
+  // The scorer can fail: a reader that overrides everything has false overrides on both sets.
+  check('the scorer counts a false override (a reader saying yes to everything)', score(TUNING, () => true).falseOverrides.length > 0 && score(HELD_OUT, () => true).falseOverrides.length > 0)
 
   console.log('\n3. "Today" wins, and a weekday counts only tied to the repeat')
   const thai = "I've got Muay Thai on Tuesdays and Thursdays, can I have a 20-min home workout today?"
@@ -270,12 +313,52 @@ async function main() {
   recordDesignerSwaps('p', marks)
   const cleared: string[] = []
   const done = recheckDesignerSwaps('p', TODAY, d => focus[d] ?? null, async d => { cleared.push(d); return 'cleared' })
-  void done.then(out => {
+  await done.then(out => {
     check('the recheck clears only the stale mark and forgets it', JSON.stringify(out) === '["2026-12-24"]' && JSON.stringify(cleared) === '["2026-12-24"]' && readDesignerSwaps('p').length === 2, { out, cleared, left: readDesignerSwaps('p') })
   })
   check('Apply reads a day\'s swap first and skips one of his (never written over), and says so', /readSwappedFor\(/.test(src) && /if \(on && on !== payload\.name\) \{ keptSwaps\.push\(dayName\); return false \}/.test(src) && /DESIGNER_WORDS\.repeatSwapKept\(keptSwaps\)/.test(src))
   check('a rolled-back Apply shows neither done nor Undo', /title = landedAll \?/.test(src) && /undoToken = landedAll \? row\.id/.test(src))
   check('the chat rechecks the marks when the plan\'s shape changes', /recheckDesignerSwaps\(id, activeSession\.date/.test(src) && /\}, \[planShape, profile\.id\]\)/.test(src))
+
+  console.log('\n11. H6: swaps by id, the notice, his class, an exercise name, Apply\'s named-by-him test')
+  {
+    const m3 = [
+      { date: '2026-12-22', activity: 'Old name', focus: 'Push', workoutId: 'w1' },
+      { date: '2026-12-23', activity: 'Home', focus: 'Legs', workoutId: 'w2' },
+      { date: '2026-12-24', activity: 'Home', focus: 'Pull' },
+    ]
+    check('3a: a renamed workout releases its day under the name written there', JSON.stringify(swapsToRelease(m3, 'w1', 'New name', ['2026-12-22'])) === JSON.stringify([{ date: '2026-12-22', activity: 'Old name' }]))
+    check('3d: a same-named workout never releases another\'s day', swapsToRelease(m3, 'w3', 'Home', ['2026-12-23']).length === 0)
+    check('...an old mark with no id is released only under its own name; no mark falls back to the name', swapsToRelease(m3, 'w3', 'Home', ['2026-12-24']).length === 1 && swapsToRelease(m3, 'w3', 'Other', ['2026-12-24']).length === 0 && JSON.stringify(swapsToRelease(m3, 'w3', 'Home', ['2026-12-29'])) === JSON.stringify([{ date: '2026-12-29', activity: 'Home' }]))
+    store.clear()
+    recordDesignerSwaps('q', m3)
+    forgetDesignerSwaps('q', ['2026-12-23'], 'w9')
+    check('forgetting by id leaves another workout\'s mark on that date', readDesignerSwaps('q').some(m => m.date === '2026-12-23'))
+    const rq = await recheckDesignerSwaps('q', TODAY, () => 'Changed', async d => d === '2026-12-22' ? 'cleared' : d === '2026-12-23' ? 'not-ours' : 'failed')
+    const left = readDesignerSwaps('q').map(m => m.date).sort()
+    check('3a: the recheck forgets only a CLEARED mark ("not-ours" and "failed" are kept)', JSON.stringify(rq) === '["2026-12-22"]' && JSON.stringify(left) === '["2026-12-23","2026-12-24"]', { rq, left })
+    const notice = readDesignerSwapNotice('q')
+    check('3b: a cleared day leaves Exercise a notice naming the day and the workout', !!notice && JSON.stringify(notice.dates) === '["2026-12-22"]' && /Tuesday has its plan session back\. Old name is still on that day as a workout of your own\./.test(designerSwapNoticeText(notice, () => 'Tuesday')), notice)
+    store.clear()
+    recordDesignerSwaps('q', m3)
+    let quiet = false
+    try { await recheckDesignerSwaps('q', TODAY, () => 'Changed', async () => 'failed'); quiet = readDesignerSwapNotice('q') === null } catch { quiet = false }
+    check('...and no notice when nothing was cleared (every clear failed)', quiet)
+    const ex = strip(readFileSync('src/components/exercise/ExerciseTab.tsx', 'utf8'))
+    check('3b: Exercise draws the notice', /<DesignerSwapNotice profileId=\{profileId\}/.test(ex))
+    check('3a: Apply keeps the workout\'s id on each mark; Undo forgets only cleared days, by that id', /workoutId: payload\.id \}\)\)\)/.test(src) && /if \(r === 'cleared'\) clearedDates\.push\(sw\.date\)/.test(src) && /forgetDesignerSwaps\(profile\.id, clearedDates, \(row\.payload as unknown as OwnWorkoutPayload\)\.id\)/.test(src))
+    const od = strip(readFileSync('src/components/exercise/OwnWorkoutDay.tsx', 'utf8'))
+    check('3a/3d: Take off and Delete release by the workout\'s id, and forget only cleared days', /swapsToRelease\(ds\.readDesignerSwaps\(profileId\), p\.id, p\.name, ahead\)/.test(od) && /results\[k\] === 'cleared'/.test(od))
+    check('3c: his class every Tuesday is no repeat; "set me up a circuit every Tuesday" is', weekdaysSaid('I have boxing every Tuesday, give me a home workout').length === 0 && !saysRecurring('I play football weekly, can you design a 20 min circuit') && JSON.stringify(weekdaysSaid('set me up a circuit every Tuesday and Thursday')) === '[2,4]' && saysRecurring('a 20 min circuit, weekly') && JSON.stringify(weekdaysSaid('give me a 20 min run workout every Tuesday')) === '[2]')
+    check('3c: "tomorrow" is one day, like "today"', weekdaysSaid('give me a home workout tomorrow, every Tuesday').length === 0 && !saysRecurring('tomorrow, weekly'))
+    check('N6: an exercise\'s name is not kit ("barbell rows", "kettlebell swings", "dumbbell bench press")', kitSaid("I'm at home today, give me barbell rows, push-ups and squats") === null && kitSaid('dumbbell bench press and kettlebell swings please') === null && JSON.stringify(kitSaid('i have a kettlebell, do kettlebell swings')?.pieces) === '["kettlebell"]')
+    const coachPick = offer([{ exercise: 'Barbell Squats', sets: 3, reps: '8' }, { exercise: 'Push-Ups' }], { profile: base(), namedByHim: n => itemsNamedByHim([{ exercise: n }], 'push-ups and something for legs') })
+    check('N7: the card names the moves his words did not', coachPick.ok && JSON.stringify((coachPick.payload as OwnWorkoutPayload).notHis) === '["Barbell Squats"]', coachPick)
+    if (coachPick.ok) {
+      const p = coachPick.payload as OwnWorkoutPayload
+      check('N7: at Apply, a move he did not name meets the designer\'s stops (a 62-year-old beginner by then)', !!ownWorkoutStopAtApply(p, older, [], TODAY) && !ownWorkoutStopAtApply({ ...p, notHis: [] }, older, [], TODAY))
+    } else check('N7: at Apply, a move he did not name meets the designer\'s stops (a 62-year-old beginner by then)', false)
+  }
 
   console.log('\n9. The low list')
   const notRead = base({ training_experience: 'intermediate', age: 63 }); (notRead as unknown as Record<symbol, boolean>)[LEVEL_NOT_READ] = true
