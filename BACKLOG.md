@@ -47,6 +47,13 @@ Newest first. One line each.
   Screenshots: `docs/design/themes-2026-12-19/` (Glacier Blue, Peach Sorbet, Teal Mint, Gold x Home, Exercise, Nutrition,
   chat). NOT DONE: an accent override on a light theme can still sit near a ring colour (sky on Teal Mint beside water):
   the override is his pick and the rings carry labels; measured per theme only.
+  FULL SWEEP, 19 Dec 2026, on the finished tree: test lanes 585 passed, 5 failed, none from this work: `test:meal-quality`
+  and `test:schema-parity` (no database here), `test:coach-exam-fresh` (the coach changed since the last exam; fails on
+  `main` too), `test:calibration-search` (FLAKY, pre-existing: one check, "a second sweep changes nothing", failed 1 run
+  in 2 on `main` and 1 in 4 here; not traced, worth its own look), `test:quality` (timed out at the sweep's 30 min; run
+  alone it PASSED in 38 min; its rule moves since the committed report, e.g. frozen_week 4568 -> 5533, come from
+  engine work already on `main`, which this branch does not touch). Browser drivers: 306 of 307 passed; `verify:rls`
+  failed (no database).
 - [ ] **STANDARDS PANEL, 18 DEC 2026, builder P1, branch `claude/standards-panel` (measures only: no edit under `src/`; no deploy, migration, model call).**
   WHY: his "no paid expert" word of 18 Dec: the answer key is published standards, cited per check, run on every change. BUILT:
   (1) `scripts/standards-panel/personas.ts`: 31 fixed people (ages 17-72, both sexes, full gym / home dumbbells / minimal kit /
