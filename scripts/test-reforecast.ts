@@ -68,9 +68,16 @@ function freeDate(plan: MesocycleWeek[], week: number, name: string): string {
   throw new Error('no free day')
 }
 let sid = 0
-/** A logged session from real sets: [kg, reps, rpe?]. */
-const session = (date: string, sets: [number, number, number?][]): ExerciseHistorySession => {
+/**
+ * A logged session from real sets: [kg, reps, rpe?], made WHOLE: the plan prescribes up to 4 sets of these lifts, and a
+ * session with fewer working sets than prescribed is cut short, which the card holds and the forecast now reads past
+ * (N1, test:forecast-holds). So a session is padded to 4 sets with copies of its first set, in front (the last set,
+ * where an answer sits, stays last). A set past the prescribed count is read past by both.
+ */
+const PAD = 4
+const session = (date: string, given: [number, number, number?][]): ExerciseHistorySession => {
   sid++
+  const sets = [...Array(Math.max(0, PAD - given.length)).fill(given[0]), ...given] as [number, number, number?][]
   return groupSetsBySession(sets.map(([kg, reps, rpe], i) => ({ session_id: `s${sid}`, date, set_number: i + 1, weight_kg: kg, reps_completed: reps, rpe: rpe ?? null, is_bodyweight: false })))[0]
 }
 const rowOf = (plan: MesocycleWeek[], week: number, name: string) => {
@@ -154,7 +161,7 @@ console.log('\n3. Outliers (item 1): impossible reps, a confirmed outlier and an
   const ty2 = kgOf(planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(typed) }).next, B + 1, BENCH)!
   check(`...while typed reps past the top are read through Epley, under one session's move (${ty2} >= ${t2})`, ty2 >= t2, [ty2, t2])
   // 1.1x the heaviest lifted: a typed set at RPE 6 (4 in reserve) is answered and nothing Hard: the 1.2x cap.
-  const rpe = session(day, [[P2, 5, 6], [P2, 5, 6]])
+  const rpe = session(day, [[P2, 6, 6], [P2, 6, 6]])
   const rr = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(rpe) })
   check(`no week ahead past 1.2x the heaviest when answered with nothing Hard (${(P2 * 1.2).toFixed(1)})`, rr.next.filter(w => w.week_number > B && w.block_number === 2).every(w => (kgOf(rr.next, w.week_number, BENCH) ?? 0) <= Math.max(P2 * 1.2, kgOf(plan, w.week_number, BENCH) ?? 0) + 1e-9))
 }

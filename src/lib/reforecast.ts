@@ -30,7 +30,7 @@ import { printedCeilingHolds, lifterContextOf } from './lifter-context'
 import { isPregnant, lateInPregnancy, hasHealthCondition, healthConditionsKnown } from './health-conditions'
 import { readTestedSets, type TestedSets } from './calibration-ramp'
 import { sessionRaiseCeilingKg } from './outgrown'
-import { progressionShape } from './progression-engine'
+import { progressionShape, sessionHoldReason } from './progression-engine'
 import { layoffStatus } from './layoff'
 import { holdLatePregnancyWeeks } from './late-pregnancy-hold'
 
@@ -98,11 +98,22 @@ function forecastSession(sessions: readonly ExerciseHistorySession[], name: stri
   return newest[i]
 }
 
-/** The reps the session was prescribed on its own date (the lift's row in that week), else `fallback`. */
-function repsOn(mesocycle: readonly MesocycleWeek[], planCreatedAt: string, date: string, name: string, fallback: string | undefined): string | undefined {
+/**
+ * The lift's row on the session's OWN DAY (the plan day of that date: its reps and its set count), else null (his own
+ * workout on a day the plan does not hold the lift). Never the first row in the week: a lift trained twice a week at two
+ * ranges was read against the other day's range (the lead's re-review, 19 Dec 2026).
+ */
+function rowOnDay(mesocycle: readonly MesocycleWeek[], planCreatedAt: string, date: string, name: string): { reps: string; sets: number } | null {
   const w = weekOfDate(mesocycle, planCreatedAt, date)
-  const row = w?.days.flatMap(d => d.exercises).find(e => e.name === name && e.reps)
-  return row?.reps ?? fallback
+  const day = w?.days.find(d => d.day === WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()])
+  const row = day?.exercises.find(e => e.name === name && e.reps)
+  return row ? { reps: row.reps, sets: row.sets } : null
+}
+
+/** A rep range ("6-8", "10") as [low, high], or null. */
+const rangeOf = (label: string | undefined | null): [number, number] | null => {
+  const n = (label ?? '').match(/\d+/g)?.map(Number).filter(x => x > 0) ?? []
+  return n.length ? [Math.min(...n), Math.max(...n)] : null
 }
 
 const topOf = (label: string | undefined | null): number | null => {
@@ -144,6 +155,8 @@ export function planReforecast(params: {
   historyFor: (name: string) => readonly ExerciseHistorySession[]
   /** A lift another road owns this block (the block's build-up re-anchors it from its session): left alone. */
   skip?: (name: string) => boolean
+  /** Local dates a red flag was raised on: a session on one of them was ended by it and changes nothing in the plan. */
+  redFlagDates?: readonly string[]
 }): ReforecastPlan {
   const { mesocycle, profile, planCreatedAt, liveWeek, today, historyFor } = params
   const through = params.throughDate ?? today
@@ -182,8 +195,13 @@ export function planReforecast(params: {
     const rowsAhead = mesocycle.filter(w => w.week_number > liveWeek).flatMap(w => w.days.flatMap(d => d.exercises)).filter(e => e.name === name)
     if (rowsAhead.some(e => e.forecast_undone === latest.sessionId)) continue
     const firstReps = loadingAhead.flatMap(w => w.days.flatMap(d => d.exercises)).find(e => e.name === name)?.reps
-    const sessionReps = repsOn(mesocycle, planCreatedAt, latest.date, name, firstReps)
-    const tested = readTestedSets(setsOfSession(latest), sessionReps)
+    const ownRow = rowOnDay(mesocycle, planCreatedAt, latest.date, name)
+    const sessionReps = ownRow?.reps ?? firstReps
+    const loggedSets = setsOfSession(latest)
+    // A SESSION THE CARD HOLDS RAISES NOTHING (the lead's re-review N1): Hard, a prescribed set short of its range, cut
+    // short of its sets, or ended by a red flag. ONE definition, the card's own (sessionHoldReason).
+    if (sessionHoldReason(loggedSets, { range: rangeOf(sessionReps), prescribedSets: ownRow?.sets ?? null, redFlagEnded: params.redFlagDates?.includes(latest.date) ?? false })) continue
+    const tested = readTestedSets(loggedSets, sessionReps)
     if (!tested) continue
     const sessionTop = topOf(sessionReps)
     const holds = printedCeilingHolds(lifter, entry, hasHealthCondition(profile))
@@ -328,6 +346,13 @@ export async function applyReforecast(params: {
   const { profileId, profile, current, planCreatedAt, today, now } = params
   const mesocycle = current()
   if (mesocycle.length === 0 || !planCreatedAt) return null
+  // AFTER A RED FLAG THE PLAN STAYS AS IT IS (the standing rule: sharp, one-sided or worsening names a professional and
+  // changes nothing): no forecast while its quiet holds, and the session it ended never raises a week afterwards.
+  const { readRedFlag } = await import('./red-flag')
+  const { getLocalDateString } = await import('./dev-clock')
+  const flag = readRedFlag(profileId)
+  if (flag && Date.now() < flag.until) return null
+  const redFlagDates = flag ? [getLocalDateString(new Date(flag.at))] : []
   const { addDays } = await import('./session-move')
   // The day before, as a LOCAL calendar date (test:local-dates): today is the app's local date.
   const throughDate = params.todayFinished ? today : addDays(today, -1)
@@ -353,7 +378,7 @@ export async function applyReforecast(params: {
       if (ex.calibration_ramp === 'block' && await blockRampTakesOffersPlace(reads, profile, ex, day.day, rampDays, today)) owned.add(ex.name)
     }
   }
-  const plan = planReforecast({ mesocycle, profile, planCreatedAt, liveWeek, today, throughDate, historyFor: n => histories.get(n) ?? [], skip: n => owned.has(n) })
+  const plan = planReforecast({ mesocycle, profile, planCreatedAt, liveWeek, today, throughDate, historyFor: n => histories.get(n) ?? [], skip: n => owned.has(n), redFlagDates })
   const line = reforecastLine(plan.moves)
   if (!line || plan.changedWeeks.length === 0) return null
   // The plan as read is the plan written over: an edit landed while the log was read is never overwritten.

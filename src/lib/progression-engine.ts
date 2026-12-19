@@ -370,6 +370,32 @@ export { easyAskQuestion, type EasyAsk } from './easy-ask'
 //           sessions running: down one step, to get the reps back.
 // ---------------------------------------------------------------------------
 
+/**
+ * WHY A SESSION EARNED NO RAISE, or null when it did (the lead's re-review N1, 19 Dec 2026): ONE definition, read by the
+ * card (recommendNextLoad's hold) and by the weeks-ahead forecast (reforecast.ts), so the plan never climbs after a session
+ * the card holds. In order:
+ *   - 'red_flag': the session was ended by a red flag (a symptom referred to a professional): it changes nothing in the plan;
+ *   - 'cut_short': fewer working sets than prescribed (L8: the sets not done are not evidence of more);
+ *   - 'hard': his answer was Too hard (or an effort of 9+ on the lift's answering set);
+ *   - 'short': a PRESCRIBED set under the bottom of the range that session prescribed (a set added after Finish is volume,
+ *     never the evidence: 4 Dec 2026, P9).
+ * `working` is the session's working sets (no warm-ups, no drops). `range` is the range ITS OWN date prescribed.
+ */
+export type SessionHoldReason = 'red_flag' | 'cut_short' | 'hard' | 'short'
+export function sessionHoldReason(working: readonly ExerciseSetLog[], opts: { range: readonly [number, number] | null; prescribedSets?: number | null; redFlagEnded?: boolean }): SessionHoldReason | null {
+  if (opts.redFlagEnded) return 'red_flag'
+  if (opts.prescribedSets != null && working.length < opts.prescribedSets) return 'cut_short'
+  if (sessionEffort([...working]) === 'hard') return 'hard'
+  if (fellShortOfRange(working, opts.range, opts.prescribedSets)) return 'short'
+  return null
+}
+/** A prescribed set under the bottom of `range` (sets past the prescribed count are read past). The card's "short of the range". */
+export function fellShortOfRange(working: readonly ExerciseSetLog[], range: readonly [number, number] | null, prescribedSets?: number | null): boolean {
+  if (range == null) return false
+  const counted = prescribedSets != null && working.length > prescribedSets ? [...working].sort((a, b) => a.set_number - b.set_number).slice(0, prescribedSets) : working
+  return counted.some(s => s.reps_completed < range[0])
+}
+
 /** How the lift felt: the effort on its LAST working set, where the question is asked and where fatigue shows. */
 export function sessionEffort(working: ExerciseSetLog[]): LiftEffort | null {
   // THE LIFT'S ANSWER, WHEREVER IT SITS (the lead, 4 Dec 2026, the simulator's F7: 326 of 449 people with the habit):
@@ -716,7 +742,7 @@ export async function getDoubleProgressionRecommendation(
     if (own) return own
     return ctx.repRangeLow != null ? [ctx.repRangeLow, prescribedRepRangeHigh] : null
   }
-  const fellShortOf = (sets: ExerciseSetLog[]) => { const r = rangeFor(sets); return r != null && prescribedOnly(sets).some(s => s.reps_completed < r[0]) }
+  const fellShortOf = (sets: ExerciseSetLog[]) => fellShortOfRange(sets, rangeFor(sets), ctx.prescribedSets)
   const effort = sessionEffort(working)
   const fellShort = fellShortOf(working)
   const said = { effort, fellShort, lastDate }
@@ -731,8 +757,10 @@ export async function getDoubleProgressionRecommendation(
     return ctx.prescribedSets != null && before.length < ctx.prescribedSets ? [] : before
   }
 
-  // HARD, OR SHORT OF THE RANGE: hold, and never add. Two such sessions running come down one step.
-  if (effort === 'hard' || fellShort) {
+  // HARD, OR SHORT OF THE RANGE: hold, and never add. Two such sessions running come down one step. (The ONE definition,
+  // sessionHoldReason, the forecast reads too: a cut-short session was answered above.)
+  const hold = sessionHoldReason(working, { range: rangeFor(working), prescribedSets: ctx.prescribedSets })
+  if (hold === 'hard' || hold === 'short') {
     const before = await sessionBefore()
     const hardBefore = before.length > 0 && maxWorkingWeight(before) >= lastWeight && (sessionEffort(before) === 'hard' || fellShortOf(before))
     if (hardBefore) {
