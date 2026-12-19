@@ -5,6 +5,14 @@ These apply to every session in this repo. They exist so they stop being restate
 **Ashley is a man: he / him / his.** Earlier notes here and in BACKLOG called him "she"; that was wrong (his correction,
 8 Nov 2026). This file is corrected; older BACKLOG entries and code comments still say "she" and are not to be copied.
 
+## The playbook
+
+- **How the app behaves when no specific ruling covers a choice: [docs/PLAYBOOK.md](docs/PLAYBOOK.md)**, from Ashley's
+  answers of 19 Dec 2026. Every builder reads it before designing anything a user sees or the coach says. A specific
+  ruling below still wins. It CHANGES two earlier rulings: weights move automatically by normal steps but ASK when a lift
+  looks clearly too easy (reconciling 17 Dec "update automatically"); and a bad food day gets one kind line and one tip
+  for tomorrow (it was silent, 11 Dec).
+
 ## Product vision
 
 - Full product vision, standards, and shipping bar: see [VISION.md](VISION.md). Safety-adjacent and architecture-level decisions should be checked against it.
@@ -2244,6 +2252,9 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   preview bar, one summary line, a curved START that runs the phone's own round timer; it opens on the phone's last round;
   countdown and sound are the phone's settings, shown only. `test:watch-flow` §11, `test:watch-app` §12,
   `verify:watch-sets` 10v-10y. Needs a phone and watch rebuild
+- **Twenty more themes, light and dark: his ruling 19 Dec 2026, "All 20, light and dark"** (over the 9 dark ones only,
+  replacing the five, and a shortlist): his 26 palettes (20, then 6 more dark ones the same day) become themes beside Nightshift, Ruby, Amethyst, Sapphire and
+  Emerald. It REVERSES the 27 Nov removal of light themes below. Every text passes contrast in every theme. NOT BUILT yet.
 - **The watch's heart-rate zones are one short word: his rulings 29 Nov 2026** (one word, to fit the round screen's
   curved pill; then "go with Base · Tempo · Threshold · Peak" over Warm-Up / Fat Burn / Aerobic): Recovery, Base, Tempo,
   Threshold, Peak (zone 1 from the recommendation he took). The phone keeps its effort words. `test:watch-flow`,
