@@ -439,6 +439,17 @@ export async function clearSwapIfNamed(profileId: string, date: string, activity
   return (await setSwappedForActivity(profileId, date, null)) ? 'cleared' : 'failed'
 }
 
+/**
+ * WHAT A DAY IS SWAPPED FOR, if anything (the lead's second review, 19 Dec 2026, N9): a weekly workout put on "instead"
+ * skips a date already holding a swap of his, never writing over it. The activity's name, null when the day holds no
+ * swap, or 'failed' when it could not be read (then nothing is written: Apply is all or none).
+ */
+export async function readSwappedFor(profileId: string, date: string): Promise<string | null | 'failed'> {
+  const { data, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', profileId).eq('date', date).maybeSingle()
+  if (error) return 'failed'
+  return (data as { swapped_for_activity?: string | null } | null)?.swapped_for_activity ?? null
+}
+
 export interface WeeklyDashboardDay {
   date: string
   metric: DailyMetric | null

@@ -52,3 +52,20 @@ export function weekdayList(weekdays: readonly number[]): string {
   const days = [...new Set(weekdays)].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => NAMES[d])
   return days.length <= 1 ? (days[0] ?? '') : `${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}`
 }
+
+/**
+ * THE DATES STILL ALLOWED AT APPLY (the lead's second review, 19 Dec 2026, L3): a card can sit while her due date is set,
+ * the plan is rebuilt shorter or a pause starts, so Apply asks the same three limits again and leaves off what they now
+ * rule out, counted by reason (the card's own words then say so).
+ */
+export function repeatStillAllowed(dates: readonly string[], limits: { dueDate?: string | null; planEndsBefore?: string | null; pausedSince?: string | null }): { dates: string[]; leftOff: { due: number; end: number; pause: number } } {
+  const leftOff = { due: 0, end: 0, pause: 0 }
+  const kept: string[] = []
+  for (const d of dates) {
+    if (limits.pausedSince && d >= limits.pausedSince) { leftOff.pause++; continue }
+    if (limits.dueDate && d >= limits.dueDate) { leftOff.due++; continue }
+    if (limits.planEndsBefore && d >= limits.planEndsBefore) { leftOff.end++; continue }
+    kept.push(d)
+  }
+  return { dates: kept, leftOff }
+}

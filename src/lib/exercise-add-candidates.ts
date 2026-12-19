@@ -370,7 +370,10 @@ export type AdditionResolution = { entry: ExerciseEntry; warnings: string[] } | 
  * it can't be picked. `latestDate` is the last day the change could reach (the from-28-weeks list binds there).
  */
 export function screenHardStop(entry: ExerciseEntry, profile: UserProfile, exclusions: readonly string[], latestDate: string): string | null {
-  const said = swapHardStop(entry, profile, exclusions, latestDate)
+  return screenStopWords(swapHardStop(entry, profile, exclusions, latestDate))
+}
+/** A hard stop's sentence in the screen's voice: its first clause, then that it can't be picked. */
+export function screenStopWords(said: string | null): string | null {
   return said ? `${said.split(/,? so /)[0].replace(/[.,]$/, '')}, so it can't be picked.` : null
 }
 

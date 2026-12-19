@@ -81,7 +81,8 @@ function main() {
   console.log('1. His words, both ways')
   for (const [said, want] of [
     ['working from home today, can I train later?', false], ["I'm working from home, any tips?", false],
-    ['at home I have a barbell and rack', true], ['10kg dumbbells and bands at home', true],
+    // "at home" attached to a thing is not where he is (the lead's second review, 19 Dec 2026: when in doubt, the gym tool).
+    ['at home I have a barbell and rack', false], ['10kg dumbbells and bands at home', false], ['no gym today, 10kg dumbbells and bands at home', true],
     ["I'm in a hotel that has a gym", false], ['staying at a hotel with a gym this week', false], ["the hotel's gym is decent", false],
     ["I've been travelling, back at the gym today", false], ['I was travelling all week, back in the gym now', false],
     ["no weights but I've got a skipping rope", true], ["I'm travelling this week", true],
@@ -107,9 +108,9 @@ function main() {
   check('"20 minutes of intervals" is intervals', formatSaid('20 minutes of intervals').format === 'intervals')
   check('no shape said: none', formatSaid('give me a short session').format === null)
   check('"every Monday and Thursday" is Monday and Thursday', JSON.stringify(weekdaysSaid('set it up every Monday and Thursday')) === '[1,4]')
-  check('"on Tuesdays" is Tuesday', JSON.stringify(weekdaysSaid('can I do this on Tuesdays')) === '[2]')
+  check('"every Tuesday" is Tuesday, and a plural in passing ("on Tuesdays") is no repeat', JSON.stringify(weekdaysSaid('can I do this every Tuesday')) === '[2]' && weekdaysSaid('can I do this on Tuesdays').length === 0)
   check('one day named, not every week: none', weekdaysSaid('do it on Monday').length === 0)
-  check('a list he named is his', itemsNamedByHim([{ exercise: 'Bench Press' }, { exercise: 'Squats' }, { exercise: 'Barbell Rows' }], 'set me up bench, squats and rows for Saturday'))
+  check('a list he named is his (a kit word the coach adds is not: "Barbell Rows" is not his "rows")', itemsNamedByHim([{ exercise: 'Bench Press' }, { exercise: 'Squats' }, { exercise: 'Rows' }], 'set me up bench, squats and rows for Saturday') && !itemsNamedByHim([{ exercise: 'Bench Press' }, { exercise: 'Squats' }, { exercise: 'Barbell Rows' }], 'set me up bench, squats and rows for Saturday'))
   check("the model's own list for his circuit is not his", !itemsNamedByHim([{ exercise: 'Burpees' }, { exercise: 'Goblet Squat' }], 'give me a 30 minute circuit with 5 stations'))
 
   console.log('\n2. The route, every gym-session tool')
@@ -118,7 +119,7 @@ function main() {
   const call = shortenAtHome.parts[0]?.functionCall
   check('"I\'m at home, only got 30 mins" on the shorten becomes the designed workout, 30 minutes', call?.name === 'propose_own_workout' && call.args?.minutes === 30 && call.args?.design === 'no_kit', shortenAtHome)
   for (const tool of ['propose_session_rebuild', 'propose_train_today', 'propose_session_kind_today']) {
-    check(`${tool} on "10kg dumbbells and bands at home" becomes a 'designed' workout`, noGymWorkout(tool, '10kg dumbbells and bands at home', TODAY)?.args.design === 'designed')
+    check(`${tool} on "no gym today, 10kg dumbbells and bands at home" becomes a 'designed' workout`, noGymWorkout(tool, 'no gym today, 10kg dumbbells and bands at home', TODAY)?.args.design === 'designed')
   }
   check('kit alone, no place: "I\'ve only got 10kg dumbbells and bands today" on the shorten is designed', noGymWorkout('propose_session_shorten', "I've only got 10kg dumbbells and bands today", TODAY)?.args.design === 'designed')
   check('"short on time today, give me a short session" stays on the shorten', noGymWorkout('propose_session_shorten', 'short on time today, give me a short session', TODAY) === null && !designerWanted('short on time today, give me a short session'))
@@ -281,7 +282,7 @@ function main() {
   for (const said of ['a 5-station circuit, 40 seconds each, for Friday', 'every station 40s, Saturday', 'every muscle group, this month', 'every time I go to a wedding I skip it', 'every week I see friends on the weekend', 'each session I sat down between sets', 'do it on Monday']) {
     check(`"${said}": not every week`, weekdaysSaid(said).length === 0, weekdaysSaid(said))
   }
-  for (const [said, want] of [['every Monday and Thursday', [1, 4]], ['each Tue and Thu', [2, 4]], ['Mondays and Thursdays every week', [1, 4]], ['can I do this on Tuesdays', [2]], ['every Mon, Wed & Fri', [1, 3, 5]], ['Monday and Thursday, every week', [1, 4]], ['weekly on Saturday', [6]]] as [string, number[]][]) {
+  for (const [said, want] of [['every Monday and Thursday', [1, 4]], ['each Tue and Thu', [2, 4]], ['Mondays and Thursdays every week', [1, 4]], ['can I do this on Tuesdays', []], ['weekly on Tuesdays', [2]], ['every Mon, Wed & Fri', [1, 3, 5]], ['Monday and Thursday, every week', [1, 4]], ['weekly on Saturday', [6]]] as [string, number[]][]) {
     check(`"${said}": ${JSON.stringify(want)}`, JSON.stringify(weekdaysSaid(said)) === JSON.stringify(want), weekdaysSaid(said))
   }
   const chatSrc = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))

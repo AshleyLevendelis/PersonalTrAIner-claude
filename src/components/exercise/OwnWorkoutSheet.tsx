@@ -1,4 +1,5 @@
-import { screenHardStop } from '@/lib/exercise-add-candidates'
+import { screenStopWords } from '@/lib/exercise-add-candidates'
+import { ownWorkoutHardStop } from '@/lib/workout-designer'
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBackCloses } from '@/lib/back-closes'
@@ -429,8 +430,9 @@ export function ExercisePicker({ profile, exclusions, latestDate, onPick, onCanc
   const found = useMemo(() => (q.trim().length < 2 ? [] : searchExercisesToLog(q.trim(), 8)), [q, ready])
   const exact = found.some(e => e.name.toLowerCase() === q.trim().toLowerCase())
   // THE PLAN'S HARD STOPS HOLD HERE TOO (Builder B's parity note, 28 Nov 2026; his rulings "Stop it on the screen too"
-  // and "Greyed out, can't pick"): one rule with the plan's own searches and the coach (screenHardStop).
-  const stopOf = (e: (typeof found)[number]) => (profile && latestDate ? screenHardStop(e, profile, exclusions ?? [], latestDate) : null)
+  // and "Greyed out, can't pick"): ONE rule with the coach's own-workout card (ownWorkoutHardStop, the lead's second
+  // review N8), so impact with an injury the app cannot place, or a pregnant beginner's balance list, is the same here.
+  const stopOf = (e: (typeof found)[number]) => (profile && latestDate ? screenStopWords(ownWorkoutHardStop(e, profile, exclusions ?? [], latestDate)) : null)
   const input = useRef<HTMLInputElement>(null)
   return (
     <div className="mt-3 rounded-2xl bg-[color:var(--surface-deep)] p-3" data-testid="own-picker">

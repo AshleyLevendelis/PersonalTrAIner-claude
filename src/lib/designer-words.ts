@@ -38,5 +38,11 @@ export const DESIGNER_WORDS = {
   olderJumpKept: (name: string) => `${name} has a jump with a landing, which your plan leaves out from 65. It's in because you asked for it; land softly.`,
   warmUpFirst: 'Do the warm-up before you tap Start: the timer runs the stations.',
   repeatLeftOff: (n: number, why: 'due' | 'end' | 'pause') => `${n === 1 ? 'One date is' : `${n} dates are`} left off: ${why === 'due' ? "it's from your due date on" : why === 'end' ? 'your plan ends before then' : 'your plan is paused then'}.`.replace("it's from", n === 1 ? "it's from" : "they're from"),
+  // The lead's second review, 19 Dec 2026 (N6, N9, L2, L4 and the weekly full-body call). Each for his sign-off.
+  placeKit: (name: string, need: string) => `${name} needs ${/s$/i.test(need) ? need : `${/^[aeiou]/i.test(need) ? 'an' : 'a'} ${need}`}, which isn't in the kit you said you have there. Have you got ${/s$/i.test(need) ? 'them' : 'it'} with you? If not, tell me and I'll pick a move you can do with what you have.`,
+  unpricedWeight: (name: string, kg: string) => `${name}: I can't check ${kg} kg against your plan for this one, so it goes in without a weight. Pick one on the day that leaves 2 or 3 reps in the tank.`,
+  shortestIsFive: (asked: number) => `Five minutes is the shortest I design, so this is 5, not ${asked}: a quick warm-up and one short block.`,
+  weeklyFullBody: "It repeats every week, so it's full-body: a squat or hinge, a push, a pull and trunk work, so nothing your plan trains goes missing on those days.",
+  repeatSwapKept: (days: readonly string[]) => `${days.length === 1 ? days[0] : `${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}`} already ${days.length === 1 ? 'has' : 'have'} a swap of yours, so I've left ${days.length === 1 ? 'it' : 'them'} as ${days.length === 1 ? 'it is' : 'they are'}.`,
   alongsideCost: 'As well as it means two sessions that day: more to recover from before your next one.',
 }

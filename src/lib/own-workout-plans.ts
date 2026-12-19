@@ -15,7 +15,8 @@
 import { supabase } from './supabase'
 import { getExerciseId, getExerciseEntry } from './exercise-db'
 import { plannedWeightCeiling, plannedWeightStop } from './weight-ceiling'
-import { screenHardStop } from './exercise-add-candidates'
+import { screenStopWords } from './exercise-add-candidates'
+import { ownWorkoutHardStop } from './workout-designer'
 import { isPregnant } from './health-conditions'
 import { PREGNANCY_REP_FLOOR } from './pregnancy-rules'
 import type { UserProfile } from './types'
@@ -143,7 +144,8 @@ export function planStopsOn(p: Pick<OwnPlan, 'name' | 'items'>, profile: UserPro
   for (const item of p.items) {
     if (item.kind !== 'lift') continue
     const entry = getExerciseEntry(item.name)
-    const stop = entry ? screenHardStop(entry, profile, exclusions, date) : null
+    // ONE STOP with the chat's own-workout card and the screen's picker (ownWorkoutHardStop, the lead's second review N8).
+    const stop = entry ? screenStopWords(ownWorkoutHardStop(entry, profile, exclusions, date)) : null
     if (stop) return stop
   }
   return ownPlanHardStop(p.items, profile)

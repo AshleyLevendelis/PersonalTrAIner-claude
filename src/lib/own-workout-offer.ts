@@ -22,13 +22,14 @@
 import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import type { UserProfile } from './types'
 import { swapHardStop, swapFitWarnings } from './swap-advice'
-import { plannedWeightCeiling, plannedWeightStop } from './weight-ceiling'
+import { plannedWeightCeiling } from './weight-ceiling'
 import { isPregnant } from './health-conditions'
 import { PREGNANCY_REP_FLOOR } from './pregnancy-rules'
 import { saveOwnPlan, deleteOwnPlan, ownPlans, workoutFromPlan, newPlanLift, newPlanCardio, type OwnPlan } from './own-workout-plans'
 import { saveOwnWorkout, removeOwnWorkout, loadOwnWorkouts } from './own-workout'
 import { workoutWhen, whenWords } from './workout-when'
-import { designerStopParts } from './workout-designer'
+import { designerStopParts, kitFits } from './workout-designer'
+import { DESIGNER_WORDS } from './designer-words'
 
 /**
  * THE STOPS ON EVERY DAY IT GOES ON (the lead's review, 18 Dec 2026, H3: a weekly one was checked on its first date
@@ -106,8 +107,9 @@ function ownLiftNumbersStop(entry: ExerciseEntry, lift: Pick<OwnWorkoutOfferLift
   const kg = lift.weight ? Number(lift.weight) : null
   if (kg != null && Number.isFinite(kg) && kg > 0) {
     const c = plannedWeightCeiling(entry.name, profile)
-    // An exercise the app cannot price has no weight it can check (A's re-review: never a guessed maximum).
-    if (!c.known) return plannedWeightStop(entry.name, kg, c)
+    // An exercise the app cannot price has no weight it can check (A's re-review: never a guessed maximum). The card
+    // takes it without the weight and says so (the lead's second review, L2), never refused whole: see unpricedWeight.
+    if (!c.known) return null
     if (kg > c.kg) return `${entry.name} at ${kg} kg is over the ${c.kg} kg your plan allows for it with your kit, so I won't put it in. Tell me a weight up to ${c.kg} kg.`
   }
   const lowest = /^(\d{1,3})(?:-\d{1,3})?$/.exec(lift.reps.trim())
@@ -115,6 +117,15 @@ function ownLiftNumbersStop(entry: ExerciseEntry, lift: Pick<OwnWorkoutOfferLift
     return `While you're pregnant your plan keeps every set at ${PREGNANCY_REP_FLOOR} reps or more, so I won't put ${entry.name} in at ${lift.reps}. Want it at ${PREGNANCY_REP_FLOOR}?`
   }
   return null
+}
+
+/**
+ * A WEIGHT THE APP CANNOT PRICE (the lead's second review, 19 Dec 2026, L2): the lift goes in without it, and the card
+ * says so, never a whole-card refusal and never a guessed maximum (A's re-review). True when the weight is dropped.
+ */
+function unpricedWeight(entry: ExerciseEntry, weight: string, profile: UserProfile): boolean {
+  const kg = weight ? Number(weight) : null
+  return kg != null && Number.isFinite(kg) && kg > 0 && !plannedWeightCeiling(entry.name, profile).known
 }
 
 /** "Bench Press · 3 × 8 at 60 kg", "Run · 20 min". */
@@ -143,6 +154,17 @@ export function planOwnWorkoutOffer(input: {
   checkDates?: readonly string[]
   /** The app designed it: the designer's stops refuse, never only advise. */
   designed?: boolean
+  /**
+   * HIS WORDS NAMED THIS EXERCISE (the lead's second review, 19 Dec 2026, N7): "It's in because you asked for it" only
+   * then. A move the coach chose (his words did not name it) meets every designer stop, as a design does. Not given: every
+   * move is his (the screen's own list).
+   */
+  namedByHim?: (exercise: string) => boolean
+  /**
+   * THE KIT OF THE PLACE HE SAID HE IS (N6): a hotel, home, or the kit he named. Applied to his own list too: a move that
+   * needs something he did not say he has there is asked about, never put in.
+   */
+  placeAllows?: ((eq: string) => boolean) | null
 }): OwnWorkoutOffer {
   const raw = Array.isArray(input.items) ? (input.items as OwnWorkoutItemArg[]) : []
   if (raw.length === 0) return { ok: false, reason: 'What do you want in it? Name the exercises (and sets and reps if you have them) and I\'ll set it up.' }
@@ -179,11 +201,14 @@ export function planOwnWorkoutOffer(input: {
   for (const r of raw) {
     const cardio = typeof r.cardio === 'string' ? r.cardio.trim() : ''
     const said = typeof r.exercise === 'string' ? r.exercise.trim() : ''
+    // A MOVE THE COACH CHOSE meets the designer's stops (N7); his own keeps "it's in because you asked for it".
+    const strict = (name: string) => designed || (!!input.namedByHim && !input.namedByHim(name))
     if (cardio) {
       // Cardio is his words, but a known conditioning move (box jumps, burpees) is held to the same stops.
       const known = input.resolve(cardio)
       if (known && !('ambiguous' in known)) {
-        const { stop, advice } = stopsOn(known, input.profile, input.exclusions, days, designed)
+        const { stop, advice } = stopsOn(known, input.profile, input.exclusions, days, strict(cardio))
+        if (!stop && input.placeAllows && !kitFits(known, input.placeAllows)) return { ok: false, reason: DESIGNER_WORDS.placeKit(known.name, known.equipment.find(q => !input.placeAllows!(q)) ?? 'kit') }
         if (stop) return { ok: false, reason: words(stop) }
         if (advice) warnings.push(words(advice))
       } else if (known && 'ambiguous' in known) {
@@ -199,8 +224,9 @@ export function planOwnWorkoutOffer(input: {
     if (!said) return { ok: false, reason: "I couldn't tell what one of those was. Which exercises do you want in it?" }
     const entry = lookUp(said)
     if ('ok' in entry) return entry
-    const { stop, advice } = stopsOn(entry, input.profile, input.exclusions, days, designed)
+    const { stop, advice } = stopsOn(entry, input.profile, input.exclusions, days, strict(said))
     if (stop) return { ok: false, reason: words(stop) }
+    if (input.placeAllows && !kitFits(entry, input.placeAllows)) return { ok: false, reason: DESIGNER_WORDS.placeKit(entry.name, entry.equipment.find(q => !input.placeAllows!(q)) ?? 'kit') }
     if (advice) warnings.push(words(advice))
     // A NEAR-COPY GOES IN, WITH A NOTE (his ruling 28 Nov 2026, "Yes, with a note"): a version of a plan lift, which
     // the plan itself would not pick.
@@ -215,7 +241,10 @@ export function planOwnWorkoutOffer(input: {
     const reps = repsRaw || '8-10'
     const kg = r.weight_kg == null ? null : Number(r.weight_kg)
     if (kg != null && (!Number.isFinite(kg) || kg <= 0 || kg > 500)) return { ok: false, reason: `What weight for ${entry.name}, in kg?` }
-    const weight = kg == null ? '' : String(Math.round(kg * 4) / 4)
+    const typed = kg == null ? '' : String(Math.round(kg * 4) / 4)
+    const unpriced = unpricedWeight(entry, typed, input.profile)
+    if (unpriced) notes.push(DESIGNER_WORDS.unpricedWeight(entry.name, typed))
+    const weight = unpriced ? '' : typed
     const numbersStop = ownLiftNumbersStop(entry, { reps, weight }, input.profile)
     if (numbersStop) return { ok: false, reason: numbersStop }
     const rest = typeof r.rest_seconds === 'number' && r.rest_seconds >= 0 && r.rest_seconds <= 600 ? Math.round(r.rest_seconds) : undefined
