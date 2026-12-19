@@ -1839,7 +1839,17 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   review, 19 Dec 2026)**: a gym tool gives way only to a statement that this session is not at a gym, an ASK for a
   circuit, intervals or a tabata (never a mention), or "only/just" tied to a kit noun away from a gym; a weekday repeats
   only tied to every/each or weekly, and "today" in his words always wins. Held by a corpus, `test:designer-routing`
-  (0 false reroutes is the bar): a new routing word gets corpus lines both ways
+  (0 false reroutes is the bar): a new routing word gets corpus lines both ways. **THE COACH DECIDES; THE APP OVERRIDES
+  ONLY A PLAIN "AWAY FROM A GYM TODAY": his ruling 19 Dec 2026, "B"** (keep automatic detection, over an offer button;
+  it REPLACES the two reviews' "gives way to" lists above, after a third review found 20 of 41 fresh gym-day messages
+  rerouted). The coach's tool wording (`WHERE_TODAY`) carries the judgement: away from any gym today, or a workout asked
+  for as its own, is the designer; at a gym today (time, a busy or smaller gym, a trip over or to come, home now and the
+  gym later, intervals inside the session) stays on the gym tools. The app moves a gym-tool card only on
+  `awayFromGymToday` ("I'm at home today", "in a hotel room tonight", "no gym today", "the gym's closed today", "can't get
+  to the gym today", with no gym, time, other venue, hypothetical or past anywhere in the message). Held by a TUNING set
+  and a HELD-OUT set written by an agent that never saw the code, scored once (`test:designer-routing`, any false
+  override fails); **a pattern changed after a held-out failure moves that set into tuning and needs a fresh held-out
+  batch**. Weekly swap marks belong to the workout's id; a cleared one is said on Exercise
 
 ### His ruling of 17 Dec 2026, weights that go up (`docs/plans/weekly-progression.md`)
 - **The weeks ahead follow his log on their own: his ruling 17 Dec 2026, "Update automatically"** (over "Offer it

@@ -2,6 +2,48 @@
 
 Newest first. One line each.
 
+- [ ] **WORKOUT DESIGNER ROUTING H6: THE COACH DECIDES, THE APP OVERRIDES ONLY A PLAIN "AWAY FROM A GYM TODAY", 19 DEC
+  2026, branch `claude/workout-designer`; H5's three commits after 688c735 reverted on the lead's word ("ignore and
+  replace it"). Needs the `chat-gemini` deploy and an exam run; no migration.** WHY: the lead's third review hand-traced 41
+  fresh gym-day messages outside the 148-message corpus and 20 rerouted ("I can't make it to the gym today until after
+  work, shorten it to 40", "I'm at home now, heading to the gym in 20", "I'll be in a hotel next week, can you shorten
+  today's session"): the corpus was overfit to the regexes. **HIS RULING, 19 Dec 2026, "B"**: keep AUTOMATIC detection
+  (over an offer button). The lead's design, built: (1) THE COACH DECIDES. One line, `WHERE_TODAY`, in the four gym tools'
+  descriptions and the own-workout tool's, and §3d4 and the own-workout trigger reworded: away from any gym for today's
+  session, or a workout asked for as its own, is `propose_own_workout`; at a gym today (short on time, a late or early
+  slot, a packed or smaller gym, a trip over or to come, home now and the gym later, intervals or a finisher inside the
+  session) stays on shorten / rebuild / train today / kind today; unsure, one question. 12 exam cases, both directions
+  (`where-*`), none quoted in the prompt; the prompt prefix stays within budget. (2) THE APP OVERRIDES ONLY
+  `awayFromGymToday` (`offer-rules.ts`, synced): "I'm at home today / now / tonight", "home today", "(I'm) in a hotel
+  (room) today / tonight", "no gym today", "the gym's closed today" (or for Christmas, or closed and nothing more),
+  "can't get to / make the gym today", "not going to the gym today"; never with any other gym word, a time (till, until,
+  after, then, later, lunch, early, late, next, tomorrow, "at 7", "7pm"), another venue ("the one near work", a leisure
+  centre), heading or going to somewhere, a hypothetical (if, unless, in case) anywhere, the past beside it, a joke ("just
+  kidding"), or busy kit. The route (`noGymWorkout`, app and server) and the checkpoint's 'nogym' backstop both read it;
+  `designerWanted` and `saysNoGym` no longer move a gym card (they still shape a workout the coach chose). (3) THE
+  HELD-OUT TEST, never written by me: agent one wrote 120 labelled messages (the 22 review lines and the 5 design lines
+  included): 4 false overrides, 10 misses, so the rule changed and all 120 became TUNING; agent two's fresh 40 had 2 false
+  overrides ("no gym today?? thought my plan had legs", "no gym today ... just kidding its fine"), fixed, moved to tuning
+  (161 in tuning, all must hold); agent three's fresh 41 is the FINAL HELD-OUT SET, scored once and untouched:
+  **precision 1.000 (0 false overrides), recall 0.750 (12 of 16)**. Its 4 misses ("stuck at my mums house today", "in a
+  Premier Inn today", "stuck in a hotel today for work", "tonight im in a hotel in Leeds, hotel gym is a joke") fall to
+  the coach's choice, which is the design. `test:designer-routing` fails on any held-out false override and prints both
+  figures. (4) THE REVIEW'S OTHER FIXES: 3a/3d each weekly "instead" mark keeps the workout's id and the name written on
+  the day; Take off, Delete and Undo release by the id (a renamed workout still releases; a same-named one never clears
+  another's); a mark is forgotten only once its swap is CLEARED, never on 'not-ours'. 3b a recheck that gives a day back
+  says so on Exercise ("Your plan changed, so Monday 21 Sept has its plan session back. Hotel circuit is still on that day
+  as a workout of your own.", OK dismisses, gone after a day; `DesignerSwapNotice`). 3c "every <day>" or "weekly" in a
+  clause about his class, sport or work, with no ask for a workout in it, is no repeat; "tomorrow" is one day like
+  "today". N6 an exercise's name is not kit ("barbell rows", "kettlebell swings", "dumbbell bench press"): the place's kit
+  comes from the place words. N7 the card records the moves his words did not name (`notHis`) and Apply holds them to the
+  designer's stops, the card's own test. CHECKS: `test:designer-routing` 243 (28 mutations on the reader, route,
+  backstop, swaps, notice, class repeats, exercise names, Apply and the prompt line, all caught; four only after a binding
+  case was added), `test:workout-designer` 189, `test:home-workout` 60, `verify:workout-designer` 91 (new M: "I'm at home
+  today" on the shorten is designed; N: "till 7" keeps the shorten; O: kit alone keeps the coach's shorten; S: the
+  Exercise notice, screenshot read; D, E, I now a coach that chose the designer; 3 driver mutations caught). **NEW
+  WORDING FOR HIS SIGN-OFF**: the Exercise line above. NOT PROVEN: what the real model chooses (the exam after the
+  deploy); swap marks still live on the phone that applied them; recall 0.75 means a quarter of plain away-today messages
+  rely on the coach.
 - [ ] **WORKOUT DESIGNER ROUTING, THE LEAD'S SECOND REVIEW FIXED, 19 DEC 2026, builder H4, branch `claude/workout-designer`
   (needs the `chat-gemini` deploy; no migration; new wording for his sign-off below).** The review: `main` reroutes only the
   session-kind tool and only on no-gym words; this branch rerouted shorten, rebuild and train-today through readers that
