@@ -452,10 +452,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // RAISED 16 Dec 2026 by the workout-types review fixes: MEASURED 750, so 751. Again by the re-review's (P3d): MEASURED 751, so 752. Again by P3g (the ease-off format fingerprint): MEASURED 752, so 753.
   // RAISED 18 Dec 2026 by weekly progression merged on main: MEASURED 753, so 754. AGAIN the same day (the lead's second
   // review: the health-not-read mark and the shared cap on the start-up path): MEASURED 755, so 756.
-  // (RAISED 19 Dec 2026 by W4, the re-forecast sweep in the app shell: MEASURED 756, so 757.)
-  headroom('first paint fetches', firstLoadGzip, 757, 'kB gzipped')
+  // (RAISED 19 Dec 2026 by W4, the re-forecast sweep in the app shell: MEASURED 756, so 757. AGAIN by W5, the ticker
+  // rule and the small-load step in the progression engine: MEASURED 757, so 758.)
+  headroom('first paint fetches', firstLoadGzip, 758, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 757, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 758, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -685,7 +686,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 18 Dec 2026 by weekly progression merged on main: MEASURED 1992, so 1993.
   // RAISED 18 Dec 2026 (the lead's review of weekly progression): MEASURED 1994, so 1995. AGAIN (its second review):
   // MEASURED 1997, so 1998. RAISED 19 Dec 2026 by W4 (the review of W3 and the re-forecast): MEASURED 2003, so 2004.
-  const APP_CHUNK_BUDGET_KB = 2004
+  // AGAIN by W5 (the ticker rule, the small-load step): MEASURED 2004, so 2005.
+  const APP_CHUNK_BUDGET_KB = 2005
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
