@@ -406,6 +406,29 @@ export function adoptOnto(current: MesocycleWeek[], applied: AppliedReforecast):
   return { next, resave, applied: { ...applied, next, after: taken, before: applied.before.filter(b => numbers.has(b.week_number)) } }
 }
 
+/**
+ * WHAT THE SWEEP LEAVES ON SCREEN once its save landed (item 7, the lead's re-review): the weeks the screen still holds as
+ * read take the forecast; a week the screen changed meanwhile keeps the screen's version, saved back ALL OR NOTHING
+ * (saveAllOrNothing, put back to the forecast as stored if any save fails). A save-back that fails is SAID, and the line
+ * that says it is never overwritten by the success line: `said` carries it (the Undo goes with it, since the phone and the
+ * stored plan no longer agree). `next` null: nothing to draw.
+ */
+export async function settleAdopted(profileId: string, applied: AppliedReforecast, current: MesocycleWeek[], unchanged: boolean,
+  saveMesocycleWeek?: (profileId: string, week: MesocycleWeek) => Promise<void>): Promise<{ next: MesocycleWeek[] | null; applied: AppliedReforecast | null; said: string | null }> {
+  const adopted = unchanged ? { next: applied.next, applied, resave: [] as MesocycleWeek[] } : adoptOnto(current, applied)
+  let said: string | null = null
+  if (adopted.resave.length > 0) {
+    const stored = applied.after.filter(a => adopted.resave.some(w => w.week_number === a.week_number))
+    const saved = await saveAllOrNothing(profileId, adopted.resave, stored, saveMesocycleWeek)
+      .catch(() => ({ ok: false as const, stuck: [] as number[] }))
+    if (!saved.ok) {
+      console.error('[reforecast] saving the screen\'s weeks back failed')
+      said = reforecastPartLine(adopted.resave.map(w => w.week_number))
+    }
+  }
+  return { next: adopted.applied ? adopted.next : null, applied: adopted.applied, said }
+}
+
 /** Every row of each undone lift after `liveWeek` marked with the session it was read from (item 6). */
 function markUndone(weeks: readonly MesocycleWeek[], sources: readonly string[], liveWeek: number): MesocycleWeek[] {
   const bySession = new Map(sources.map(s => { const i = s.lastIndexOf('|'); return [s.slice(0, i), s.slice(i + 1)] as [string, string] }))

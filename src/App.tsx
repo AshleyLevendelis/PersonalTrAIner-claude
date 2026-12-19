@@ -3117,7 +3117,7 @@ function App() {
     const sweepProfile = poolProfile ?? profile
     // LOADED ON DEMAND (test:bundle): the re-forecast pulls the progression engine and the testing week's reader, which
     // the first paint never needs.
-    void import('@/lib/reforecast').then(({ applyReforecast, adoptOnto, isFailedReforecast, reforecastPartLine }) => applyReforecast({
+    void import('@/lib/reforecast').then(({ applyReforecast, settleAdopted, isFailedReforecast }) => applyReforecast({
       profileId: pid,
       profile: sweepProfile,
       current: () => mesocycleNow.current,
@@ -3132,16 +3132,14 @@ function App() {
       // THE SCREEN MOVED WHILE IT SAVED: the weeks the screen still holds as read take the forecast; a week the screen
       // changed keeps the screen's version, saved back so the phone and the stored plan agree (adoptOnto). Never saved
       // and unsaid: whatever stands is drawn with its line and Undo.
-      const adopted = mesocycleNow.current === basis ? { next: r.next, applied: r, resave: [] } : adoptOnto(mesocycleNow.current, r)
-      if (adopted.resave.length > 0) {
-        await Promise.all(adopted.resave.map(w => saveMesocycleWeek(pid, w))).catch(err => {
-          console.error('[reforecast] saving the screen\'s weeks back failed:', err)
-          setReforecast({ applied: null, line: '', undoUntil: 0, said: reforecastPartLine(adopted.resave.map(w => w.week_number)) })
-        })
+      // A save-back that fails is said, and never overwritten by the success line (settleAdopted's `said`).
+      const settled = await settleAdopted(pid, r, mesocycleNow.current, mesocycleNow.current === basis)
+      if (!settled.applied || !settled.next) {
+        if (settled.said) setReforecast({ applied: null, line: '', undoUntil: 0, said: settled.said })
+        return
       }
-      if (!adopted.applied) return
-      setMesocycle(adopted.next)
-      setReforecast({ applied: adopted.applied, line: adopted.applied.line, undoUntil: Date.now() + 10 * 60 * 1000 })
+      setMesocycle(settled.next)
+      setReforecast({ applied: settled.applied, line: settled.applied.line, undoUntil: Date.now() + 10 * 60 * 1000, ...(settled.said ? { said: settled.said } : {}) })
     })).catch(err => console.error('[reforecast] the sweep failed:', err))
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps

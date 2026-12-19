@@ -25,7 +25,7 @@ import { getExerciseEntry } from '../src/lib/exercise-db'
 import { DELOAD_LOAD_FRACTION, smallestStepKg, getLoadIncrementKg, categorize } from '../src/lib/load-prescription'
 import { getWeekDateRange } from '../src/lib/block-review'
 import { groupSetsBySession, type ExerciseHistorySession } from '../src/lib/exercise-history'
-import { planReforecast, reforecastLine, adoptOnto, saveAllOrNothing, undoReforecast, type AppliedReforecast } from '../src/lib/reforecast'
+import { planReforecast, reforecastLine, adoptOnto, saveAllOrNothing, undoReforecast, reforecastPartLine, type AppliedReforecast } from '../src/lib/reforecast'
 import { sessionRaiseCeilingKg } from '../src/lib/outgrown'
 import { cardLoadFor, catchUpBarred, progressionShape } from '../src/lib/progression-engine'
 import { coachLoadSourceKey } from '../src/lib/coach-load-source'
@@ -346,6 +346,34 @@ console.log('\n9. Undo and every write all or nothing (items 6, 7)')
   const ad = adoptOnto(screen, applied)
   check('a week the screen changed meanwhile keeps the screen\'s version and is saved back', ad.next.find(w => w.week_number === changedWeek) === screen.find(w => w.week_number === changedWeek) && ad.resave.some(w => w.week_number === changedWeek))
   check('...the rest take the forecast, and the Undo covers only those', applied.after.length === 1 ? ad.applied == null : (ad.applied != null && !ad.applied.after.some(w => w.week_number === changedWeek) && ad.applied.after.length === applied.after.length - 1))
+
+  // ITEM 7 (the lead's re-review): the save-back goes through saveAllOrNothing, and its failure is SAID, never overwritten
+  // by the success line. settleAdopted is the one function App calls.
+  const { settleAdopted } = await import('../src/lib/reforecast')
+  const backWrites: number[] = []
+  const okSave = await settleAdopted('p', applied, screen, false, async (_p, w) => { backWrites.push(w.week_number) })
+  check('item 7: the screen\'s week is saved back, and nothing is said', okSave.said == null && backWrites.includes(changedWeek))
+  const err = console.error; console.error = () => {}
+  const failed = await settleAdopted('p', applied, screen, false, async (_p, w) => { if ((w as { theme?: string }).theme === 'edited') throw new Error('net') })
+  console.error = err
+  check(`item 7: a save-back that fails is said (${failed.said})`, failed.said === reforecastPartLine([changedWeek]))
+  // A second screen-changed week whose save LANDS while the first fails: put back to the forecast as stored (all or nothing).
+  if (applied.after.length > 1) {
+    const second = applied.after[1].week_number
+    const screen2 = screen.map(w => (w.week_number === second ? { ...w, theme: 'edited2' } as MesocycleWeek : w))
+    const writes2: { n: number; theme?: string }[] = []
+    console.error = () => {}
+    const half2 = await settleAdopted('p', applied, screen2, false, async (_p, w) => { if ((w as { theme?: string }).theme === 'edited') throw new Error('net'); writes2.push({ n: w.week_number, theme: (w as { theme?: string }).theme }) })
+    console.error = err
+    const last = writes2.filter(x => x.n === second).pop()
+    check('item 7: ...and a save-back that landed beside it is put back to the forecast as stored (all or nothing)', !!half2.said && last != null && last.theme !== 'edited2', writes2)
+  } else check('item 7: (fixture) two forecast weeks to save back', false, applied.after.length)
+  const plain = await settleAdopted('p', applied, plan, true, async () => { throw new Error('never called') })
+  check('item 7: with the screen unchanged nothing is saved back and the forecast stands', plain.said == null && plain.next === applied.next)
+  const app = readFileSync('src/App.tsx', 'utf8')
+  const sweep = app.slice(app.indexOf("import('@/lib/reforecast').then(({ applyReforecast"), app.indexOf('const handleReforecastUndo'))
+  check('item 7: App settles through settleAdopted, and its success line carries what it said (never overwrites it)',
+    /await settleAdopted\(pid, r, mesocycleNow\.current, mesocycleNow\.current === basis\)/.test(sweep) && /\.\.\.\(settled\.said \? \{ said: settled\.said \} : \{\}\)/.test(sweep) && !/saveMesocycleWeek\(/.test(sweep))
 }
 
 console.log('\n10. The card (item 2): the kept-up path never jumps past one session\'s move; a health condition is barred (item 11)')
