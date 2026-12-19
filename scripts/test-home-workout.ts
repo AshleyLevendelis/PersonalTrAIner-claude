@@ -102,8 +102,8 @@ function main() {
   check('25 minutes (the old design said 26): the finisher goes first, the strength work stays', priced(wide.items) <= 25 && !wide.items.some(i => i.exercise === 'Burpees') && wide.items.filter((i, k) => k > 0 && !i.cardio).length >= 4, wide.items)
   check('the card says how long, from the design, and "Just today" when it stands in for a plan session',
     /text: `About \$\{designed\.minutes\} minutes\.`/.test(chat) && /designed && replaces \? \[\{ severity: 'info' as const, text: SCOPE\.today\(replaces\.dayName\) \}\]/.test(chat))
-  check('his own minutes come first, then the coach\'s, then his usual length (60 at most)',
-    /minutes: minutesSaid\(said\) \?\? \(typeof rawArgs\.minutes === 'number' \? rawArgs\.minutes : Math\.min\(60, Math\.round\(getDurationBudgetSeconds\(/.test(chat))
+  check('his own minutes (with a unit) come first, then the coach\'s, then a bare number of his, then his usual length (60 at most)',
+    /minutes: minutesStated\(said\) \?\? argNum\('minutes'\) \?\? minutesSaid\(said\) \?\? Math\.min\(60, Math\.round\(getDurationBudgetSeconds\(/.test(chat))
 
   console.log('\n5. The coach\'s reason is never a card line')
   const reason = "Can't make the gym, requests a 30-minute home workout"
@@ -122,11 +122,19 @@ function main() {
   console.log('\n6. The coach is told')
   const kindAt = fn.indexOf('name: "propose_session_kind_today"')
   const kindDesc = fn.slice(kindAt, fn.indexOf('\n    name: "', kindAt + 10))
-  check('the kind tool\'s description sends no-gym words to no_kit', /NOT for home, a hotel, travelling, no gym, can't get to the gym, no equipment or no kit: that is propose_own_workout design 'no_kit'/.test(kindDesc))
+  // H6 (19 Dec 2026): one line, WHERE_TODAY, read by every gym tool and the own-workout tool: where he trains decides.
+  const where = (fn.match(/const WHERE_TODAY = "([^"]+)"/) ?? [])[1] ?? ''
+  check('the kind tool\'s description carries the where-he-trains line', /\+ WHERE_TODAY \+/.test(kindDesc) && /AWAY from where they train for today's session[^.]*propose_own_workout/.test(where) && /AT THEIR USUAL TRAINING PLACE TODAY[^.]*stays on the gym tools/.test(where) && /the app never changes the tool you choose/.test(where))
+  check('H7: somebody who trains at home, at home today, is on a normal plan day (the gym tools)', /SOMEBODY WHO TRAINS AT HOME[^.]*training at home today is on a normal plan day, not away: the gym tools/.test(where))
+  check('H7: the kind tool\'s HIIT, circuit and no-weights words point a workout of its own at propose_own_workout', /AS A WORKOUT OF ITS OWN[^"]*is not this tool: it is propose_own_workout/.test(kindDesc + fn.slice(fn.indexOf('name: "propose_session_kind_today"'), fn.indexOf('name: "propose_session_kind_today"') + 4000)))
   check('...and no longer says its reason is shown on the card', !/shown on the card as the rationale/.test(kindDesc) && /never shown on the card/.test(kindDesc))
   const s3d4 = fn.slice(fn.indexOf('=== 3d4.'), fn.indexOf('=== 3d. SESSION VOLUME'))
-  check('§3d4 says the same', /NO GYM \(home, hotel, travelling, can't get to the gym, no equipment or kit\) is never this tool/.test(s3d4))
-  check('the own-workout line says the same', /a home, hotel-room or no-kit one, or any 'can't get to the gym', is design 'no_kit' with the minutes they said/.test(fn))
+  check('§3d4 says the same', /AWAY FROM A GYM TODAY is never this tool[^.]*\): propose_own_workout/.test(s3d4))
+  check('the own-workout line says the same, and keeps a gym day on the gym tools', /away from any gym today with nothing named is design 'no_kit' with the minutes they said/.test(fn) && /AT A GYM TODAY they stay on the gym tools/.test(fn))
+  for (const tool of ['propose_session_shorten', 'propose_session_rebuild', 'propose_train_today', 'propose_own_workout']) {
+    const at = fn.indexOf(`name: "${tool}"`)
+    check(`${tool}'s description carries the where-he-trains line`, at > 0 && /WHERE_TODAY/.test(fn.slice(at, fn.indexOf('parameters:', at))))
+  }
 
   console.log(`\n${ran} checks ran.`)
   if (failures > 0) { console.log(`${failures} FAILED.`); process.exit(1) }

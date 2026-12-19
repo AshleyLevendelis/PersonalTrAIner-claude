@@ -1,0 +1,18 @@
+{
+  "name": "designer-short-session",
+  "why": "His example (a), 18 Dec 2026: with a plan session today and no kit, place or shape named, a short session is the plan's own session trimmed (propose_session_shorten keeps the main lift and the progression), never a designed workout.",
+  "messages": [
+    "short on time today, give me a short session"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_session_shorten"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

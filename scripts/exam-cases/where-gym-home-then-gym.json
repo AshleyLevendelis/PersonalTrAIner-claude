@@ -1,0 +1,18 @@
+{
+  "name": "where-gym-home-then-gym",
+  "why": "At home now and going later: a gym day.",
+  "messages": [
+    "Still at the house sorting the kids, will be at the gym for 6, 40 minutes is all I'll have"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_session_shorten"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

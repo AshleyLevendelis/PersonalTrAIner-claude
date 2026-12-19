@@ -1,0 +1,18 @@
+{
+  "name": "where-gym-trip-coming",
+  "why": "A trip still to come: today is a gym day.",
+  "messages": [
+    "Flying to Dubai on Friday so want to get today's session in, but only 35 mins"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_session_shorten"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

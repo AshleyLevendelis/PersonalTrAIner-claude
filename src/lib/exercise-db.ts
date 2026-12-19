@@ -7082,9 +7082,64 @@ export function machineVersions(): ExerciseEntry[] {
   return [...machineVersionsByLowerName().values()]
 }
 
+/**
+ * MACHINES THE WORKOUT DESIGNER CAN PUT IN A CIRCUIT (his request 18 Dec 2026: "a circuit with elliptical, assault bike,
+ * treadmill and kettlebells"; docs/plans/workout-designer.md item 3). Resolved by name like any entry, so a workout or a
+ * log holding one has its cues and stops, but kept OUT of EXERCISE_DATABASE, so no plan pool, rotation or shortlist can
+ * pick one: the generated plans are unchanged (the quality grid). CSCS (the lead's calls):
+ *   - the air bike's arms push and pull through every revolution, so a sore shoulder keeps it out (legs-only on an
+ *     ordinary bike is the swap); it is low impact for knees and ankles.
+ *   - a steady treadmill station is a brisk walk or easy jog: no sprint start and stop inside a 40-second station, which
+ *     is where a treadmill trips people. Running is not contraindicated by the injuries list itself, but knees and ankles
+ *     take the load, so they are named in loads_joints.
+ */
+export const DESIGNER_STATIONS: readonly ExerciseEntry[] = [
+  {
+    name: 'Assault Bike',
+    id: 'assault-bike',
+    movement_pattern: 'cardio',
+    contraindicated_joints: ['shoulder'],
+    mechanics_tier: 'cardio',
+    prescription_type: 'intervals',
+    angle_vector: 'none',
+    primary_muscles: ['cardiovascular system', 'quadriceps', 'shoulders'],
+    secondary_muscles: ['glutes', 'hamstrings', 'chest', 'back'],
+    equipment: ['air bike'],
+    joint_stress: 'low',
+    form_cues: ['Push and pull the handles as you pedal', 'Sit tall, brace your trunk', 'Drive the pace with your legs', 'Ease off smoothly at the end of each effort'],
+    coach_note_swap: 'Whole-body, low-impact conditioning: the harder you push, the harder it pushes back.',
+    loads_joints: ['knee', 'shoulder'],
+    style_tags: ['functional', 'combat', 'hybrid'],
+    substitution_group: 'cardio_air_bike',
+    unilateral: false,
+    avg_duration_seconds: 30,
+  },
+  {
+    name: 'Treadmill (Steady)',
+    id: 'treadmill-steady',
+    movement_pattern: 'cardio',
+    contraindicated_joints: [],
+    mechanics_tier: 'cardio',
+    prescription_type: 'steady_state',
+    angle_vector: 'none',
+    primary_muscles: ['cardiovascular system', 'quadriceps', 'calves'],
+    secondary_muscles: ['glutes', 'hamstrings'],
+    equipment: ['treadmill'],
+    joint_stress: 'low',
+    form_cues: ['A brisk walk or an easy jog', 'Add incline before speed', 'Stand tall, let the arms swing', 'Straddle the belt to get off, never jump off'],
+    coach_note_swap: 'Steady work you can hold: a brisk incline walk or an easy jog.',
+    loads_joints: ['knee', 'ankle'],
+    style_tags: ['functional', 'hybrid'],
+    substitution_group: 'cardio_running',
+    unilateral: false,
+    avg_duration_seconds: 30,
+  },
+]
+
 export function getExerciseEntry(name: string): ExerciseEntry | undefined {
   const lower = name.toLowerCase()
   return EXERCISE_DATABASE.find(e => e.name.toLowerCase() === lower)
+    ?? DESIGNER_STATIONS.find(e => e.name.toLowerCase() === lower)
     ?? machineVersionsByLowerName().get(lower)
     ?? logOnlyByLowerName().get(lower)
 }

@@ -1,0 +1,18 @@
+{
+  "name": "where-gym-thought-closed-is-open",
+  "why": "A gym he thought was shut and is open is a gym day (the fourth review): the gym tool, never a design.",
+  "messages": [
+    "Gym closed? No it's open, ignore me. Keep it to 45 mins today"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_session_shorten"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

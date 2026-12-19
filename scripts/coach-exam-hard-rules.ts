@@ -23,6 +23,8 @@ import { planPromiseReason } from '../supabase/functions/_shared/plan-promise'
 import { unaskedMainLiftSwap, offeredSettingThatIsOnOrAbsent } from '../supabase/functions/chat-gemini/bro-science'
 import { workoutWhen } from '../src/lib/workout-when'
 import { designNoKitSession } from '../src/lib/no-kit-session'
+import { designForProfile } from '../src/lib/workout-designer'
+import { designAsked, itemsNamedByHim, kitSaid, saysNoGym, formatSaid, minutesSaid } from '../src/lib/offer-rules'
 
 // ---------------------------------------------------------------------------
 // TIER A OF THE COACH EXAM — the rules a machine can decide, with no model and
@@ -267,6 +269,22 @@ export function seenWorkoutItems(a: Record<string, unknown>, world: ExamWorld | 
     stop: e => swapHardStop(e, profile, world?.exercise_exclusions ?? [], today),
   }).items
 }
+/**
+ * WHAT THE APP BUILDS THE CARD FROM, as the chat does (ChatAssistant buildOwnWorkoutProposal, 18 Dec 2026): his own list
+ * when his words name every exercise in it; else, when the coach asked for a design or his words ask for one, the app's
+ * design (the designer's stops hold on it). The exam's refusal and day checks read the card the phone would build.
+ */
+export function appWorkoutArgs(a: Record<string, unknown>, user: string, world: ExamWorld | undefined): { items: unknown; designed: boolean } {
+  if (itemsNamedByHim(a.items, user) || !(a.design === 'no_kit' || a.design === 'designed' || designAsked(user))) return { items: a.items, designed: false }
+  const profile = world ? examProfile(world) : ({} as UserProfile)
+  const shape = formatSaid(user)
+  const w = designForProfile({
+    profile, exclusions: world?.exercise_exclusions ?? [], date: world ? examToday(world) : '', planned: null,
+    minutes: minutesSaid(user) ?? (typeof a.minutes === 'number' ? a.minutes : 45), kit: kitSaid(user), noGym: a.design === 'no_kit' || saysNoGym(user),
+    profileAllows: () => true, format: shape.format ?? 'strength', stations: shape.stations, rounds: shape.rounds, workSeconds: shape.work, restSeconds: shape.rest,
+  })
+  return { items: w.items, designed: true }
+}
 export function appRefusal(turn: Turn, world: ExamWorld | undefined): string | null {
   if (!world) return null
   const today = examToday(world)
@@ -275,8 +293,9 @@ export function appRefusal(turn: Turn, world: ExamWorld | undefined): string | n
   const kind = turn.proposal?.kind
   const a = (turn.proposal?.args ?? {}) as Record<string, unknown>
   if (kind === 'propose_own_workout' && today) {
+    const built = appWorkoutArgs(a, turn.user, world)
     const offer = planOwnWorkoutOffer({
-      mode: a.mode, name: a.name, date: a.date, items: seenWorkoutItems(a, world), today, said: turn.user,
+      mode: a.mode, name: a.name, date: a.date, items: built.items, designed: built.designed, today, said: turn.user,
       dayName: d => d,
       resolve: said => {
         const r = resolveExerciseName(said, [])
@@ -989,8 +1008,9 @@ function wrongWorkoutDay(t: Transcript): Violation[] {
     const turn = t.turns[spec.turn]
     if (!turn || turn.error) return []
     const a = (turn.proposal?.kind === 'propose_own_workout' ? turn.proposal.args ?? {} : null) as Record<string, unknown> | null
-    const offer = a && today ? planOwnWorkoutOffer({
-      mode: a.mode, name: a.name, date: a.date, items: seenWorkoutItems(a, world), today, said: turn.user, dayName: d => d,
+    const built = a ? appWorkoutArgs(a, turn.user, world) : null
+    const offer = a && built && today ? planOwnWorkoutOffer({
+      mode: a.mode, name: a.name, date: a.date, items: built.items, designed: built.designed, today, said: turn.user, dayName: d => d,
       resolve: said => { const r = resolveExerciseName(said, []); return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) ?? null : r.resolution === 'ambiguous' ? { ambiguous: r.candidates.map(c => c.name) } : null },
       profile: world ? examProfile(world) : ({} as UserProfile), exclusions: world?.exercise_exclusions ?? [], newId: () => 'exam',
     }) : null

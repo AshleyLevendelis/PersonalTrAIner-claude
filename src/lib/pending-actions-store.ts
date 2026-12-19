@@ -85,6 +85,10 @@ export interface PendingActionRow {
 
 export interface PendingActionReceipt {
   landed: string[]
+  /** A designed circuit (workout-designer.ts): what the receipt's Start sets the round timer to, and the name it logs under. */
+  circuit?: { name: string; date: string; stations: number; rounds: number; workSeconds: number; restSeconds: number }
+  /** A repeating workout put in place of the plan's session on several days: each swap, so Undo puts every one back. */
+  insteadOfAll?: unknown[]
   failed: { op: string; error: string }[]
   /** The scope the card was APPLIED with — the tapped button, which may differ from the offer's own (29 Oct 2026). */
   scope?: string

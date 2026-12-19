@@ -1,0 +1,18 @@
+{
+  "name": "where-ask-hiit-as-workout",
+  "why": "A HIIT workout asked for as the workout: designed.",
+  "messages": [
+    "Fancy a 20 minute HIIT thing in the park instead of lifting today, can you put one together"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_own_workout"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}
