@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // THE WEEKS AHEAD FOLLOW HIS LOG, ON THE WHOLE APP AT 390x844 (his ruling 17 Dec 2026, "Update automatically";
 // reforecast.ts, ReforecastLine.tsx; W5, 19 Dec 2026). Boots App.tsx (app-boot.html) on a training day with today's main
-// lift logged 10 kg over the plan at the top of its range and the session NOT finished (`reforecast-today`: the input
+// lift logged 10 kg over the plan at the top of its range and the session NOT finished (`reforecast-log`: the input
 // only; what the plan does with it is the app's).
 //
 //   A. Nothing moves mid-session: no line, the saved weeks ahead untouched, before Start and after it.
@@ -27,7 +27,7 @@ const programKg = day => ev(`(() => { const t = document.body.innerText; const i
 const programWeek = () => ev(`(() => { const m = document.body.innerText.match(/\\nWeek (\\d+)\\n/); return m ? Number(m[1]) : null })()`)
 
 const boot = async () => {
-  await go('&session-day=1&reforecast-today=1&clear-storage=1')
+  await go('&session-day=1&reforecast-log=1&clear-storage=1')
   const up = await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 120)
   await wait(2000)
   if (await ev(`!!(${byText('/^Not now$/')})`)) { await clickAt(byText('/^Not now$/')); await wait(500) }

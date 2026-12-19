@@ -283,7 +283,7 @@ const seenLoadedSets = (() => {
 // THE WEEKS AHEAD FOLLOW HIS LOG (verify:reforecast-line, 19 Dec 2026): today's main lift logged 10 kg over the plan at
 // the top of its range, three sets, the session NOT finished. Chosen as INPUT (what he lifted, today); what the plan does
 // with it is the app's. Today must be a training day (session-day).
-const REFORECAST_TODAY = new URLSearchParams(location.search).has('reforecast-today')
+const REFORECAST_TODAY = new URLSearchParams(location.search).has('reforecast-log')
 const reforecastLift = (() => {
   if (!REFORECAST_TODAY) return null
   const now = new Date(anchorNowMs())

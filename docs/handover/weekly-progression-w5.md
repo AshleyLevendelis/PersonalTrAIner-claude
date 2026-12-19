@@ -8,7 +8,7 @@ handover (`weekly-progression-w4.md`) is the one before.
 1. **`verify:reforecast-line`** (27 checks, 8 of 8 mutations caught): the weeks-ahead line on the whole app at 390x844 —
    nothing moves mid-session, Finish draws the line, saved and drawn weights move for next week only, Undo puts back,
    the next morning does not re-forecast the same log, and Undo after a plan change says there is nothing to put back.
-   `app-boot.html?reforecast-today` is the fixture (input only).
+   `app-boot.html?reforecast-log` is the fixture (input only).
 2. **Step 3, the ticker** (`stepsEarned` 'top_twice'): two silent sessions at the top earn two steps, inside the caps and
    never for a barred lifter. `test:ticker-steps`.
 3. **Step 6, the four small defects**, each re-measured on the old code: 1, 2 and 4 fixed; 3 is not a defect as stated

@@ -4,7 +4,7 @@ Newest first. One line each.
 
 - [ ] **WEIGHTS THAT GO UP, W5 (19 DEC 2026, builder W5, branch `claude/weekly-progression-4`): THE BROWSER DRIVER FOR
   THE WEEKS-AHEAD LINE, STEP 3 (THE TICKER) AND STEP 6 (THE FOUR SMALL DEFECTS) BUILT; the full sweep below.** CSCS calls
-  mine, basis here. (1) `verify:reforecast-line` NEW, the whole app (App.tsx) at 390x844, `app-boot.html?reforecast-today`
+  mine, basis here. (1) `verify:reforecast-line` NEW, the whole app (App.tsx) at 390x844, `app-boot.html?reforecast-log`
   (today's main lift logged 10 kg over the plan at the top of its range, session NOT finished: input only): no line and
   next week's saved weight untouched before Start and while running; Finish draws one line naming the lift and its from →
   to (from = next week's printed number); next week's SAVED and DRAWN (Full Program, Next week) weight is the new one, this
