@@ -52,7 +52,7 @@ check('...while plantain chips, cereal, rice and pasta stay dry goods', dry.ever
 
 console.log('\n5. The browser\'s own controls (the date picker) follow the theme')
 const css = readFileSync('src/index.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-check('the page is a dark scheme by default', /:root\s*\{\s*color-scheme:\s*dark;?\s*\}/.test(css))
+check('the page is a dark scheme by default (every canvas but a light one)', /:root:not\(\[data-canvas="light"\]\)\s*\{\s*color-scheme:\s*dark;?\s*\}/.test(css))
 // Light themes are back since 19 Dec 2026 (his "All 20, light and dark"): exactly they switch the scheme to light, so
 // the date picker on paper is a light one, and no dark theme does.
 {
