@@ -1,5 +1,5 @@
 import { screenStopWords } from '@/lib/exercise-add-candidates'
-import { ownWorkoutHardStop } from '@/lib/workout-designer'
+import { ownWorkoutHardStop } from '@/lib/designer-stops'
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBackCloses } from '@/lib/back-closes'

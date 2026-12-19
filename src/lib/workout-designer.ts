@@ -26,13 +26,8 @@ import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import type { OwnWorkoutItemArg } from './own-workout-offer'
 import { designNoKitSession, type Level, type NoKitSession } from './no-kit-session'
 import type { KitPiece, KitSaid } from './offer-rules'
-import { swapHardStop } from './swap-advice'
-import { olderAdultExclusion, beginnerSafeguardExclusion, OLDER_BEGINNER_REASON_TEXT } from './older-beginner'
 import { estimateSlotsSeconds } from './session-duration'
-import { pregnancyExclusion } from './pregnancy-rules'
 import { healthCautionApplies } from './health-conditions'
-import { injuriesKnown } from './injuries-known'
-import { partitionInjuries } from './onboarding-slots'
 import { knownLevelOf } from './training-level'
 import { DESIGNER_WORDS as W } from './designer-words'
 import type { UserProfile } from './types'
@@ -63,60 +58,8 @@ export function kitFits(entry: ExerciseEntry, allows: (eq: string) => boolean): 
 
 const LEVEL_RANK: Record<Level, number> = { beginner: 0, novice: 1, intermediate: 2, advanced: 3 }
 
-/**
- * THE DESIGNER'S HARD STOPS, one function (the lead's review of the merged home fix, 18 Dec 2026: swapHardStop alone let
- * a 68-year-old's design hold burpees and read an injury the app could not place as none). A sentence, or null.
- */
-export function designerStop(profile: UserProfile, exclusions: readonly string[], date: string): (entry: ExerciseEntry) => string | null {
-  const parts = designerStopParts(profile, exclusions, date)
-  return entry => parts.hard(entry) ?? parts.advice(entry)?.left ?? null
-}
-
-/**
- * THE STOPS IN TWO KINDS, for a list HE named (the lead's review, 18 Dec 2026, M8, read against his 28 Nov ruling "keep
- * the hard stops": the only refusals are pain triaged as a red flag, a move his injuries list excludes, the load ceilings
- * and the pregnancy rules, with his never-again list). `hard` refuses: swapHardStop, and an injury the app cannot place
- * (or a list it could not read) read the cautious way, no impact, which is the injuries stop when the injury cannot be
- * placed. `advice` is what a DESIGN leaves out by choice and HIS list keeps with a line saying why (advise, then allow):
- * from 65 no jump with a landing, and a beginner from 60's safer list (no technique, barbell, hanging or jumping lift).
- * A design treats both as stops (designerStop).
- */
-export function designerStopParts(profile: UserProfile, exclusions: readonly string[], date: string): { hard: (entry: ExerciseEntry) => string | null; advice: (entry: ExerciseEntry) => { left: string; kept: string } | null } {
-  const known = injuriesKnown(profile)
-  const unplaced = !known || partitionInjuries([...(profile.injuries ?? [])]).unrecognised.length > 0
-  // THE LEVEL AS THE APP KNOWS IT (the lead's second review, L1): a level not read is the beginner tier, here as in the
-  // design, so the safer list cannot be skipped by a level the app never read.
-  const asKnown = { ...profile, training_experience: knownLevelOf(profile) ?? 'beginner' } as UserProfile
-  return {
-    hard: entry => {
-      const hard = swapHardStop(entry, profile, exclusions, date)
-      if (hard) return hard
-      // An injury it cannot place, or a list it could not read: no impact (the jump gates' own cautious reading).
-      if (unplaced && pregnancyExclusion(entry) === 'impact') return W.unplacedImpact(entry.name)
-      // A PREGNANT BEGINNER'S BALANCE LIST IS A HARD STOP (the lead's second review, N8: pregnancy rules are hard stops
-      // under his 28 Nov ruling), on his own list as on a design.
-      if (beginnerSafeguardExclusion(asKnown, entry) === 'balance') return W.beginnerSafer(entry.name, OLDER_BEGINNER_REASON_TEXT.balance)
-      return null
-    },
-    advice: entry => {
-      if (olderAdultExclusion(profile, entry)) return { left: W.olderJump(entry.name), kept: W.olderJumpKept(entry.name) }
-      // A BEGINNER FROM 60 (or a pregnant beginner) GETS THE SAFER LIST (21 Nov 2026, older-beginner.ts; the lead's
-      // review M7: the designer had no such stop, so a 62-year-old beginner's design could hold a barbell or a hang).
-      const why = beginnerSafeguardExclusion(asKnown, entry)
-      if (why) return { left: W.beginnerSafer(entry.name, OLDER_BEGINNER_REASON_TEXT[why]), kept: W.beginnerSaferKept(entry.name, OLDER_BEGINNER_REASON_TEXT[why]) }
-      return null
-    },
-  }
-}
-
-/**
- * ONE HARD STOP FOR A WORKOUT OF HIS OWN, on the screen's picker and in the chat (the lead's second review, N8): the
- * same request gets the same answer on both surfaces, so impact is refused with an injury the app cannot place ("Other")
- * or an injuries list it could not read, on both. A sentence, or null. The screen words it as "can't be picked".
- */
-export function ownWorkoutHardStop(entry: ExerciseEntry, profile: UserProfile, exclusions: readonly string[], date: string): string | null {
-  return designerStopParts(profile, exclusions, date).hard(entry)
-}
+export { designerStop, designerStopParts, ownWorkoutHardStop } from './designer-stops'
+import { designerStop } from './designer-stops'
 
 /** The design's inputs, as the caller resolves them from his words and profile. */
 export interface DesignInput {

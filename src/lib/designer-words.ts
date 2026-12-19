@@ -3,7 +3,10 @@
 // can carry, in one place, listed for Ashley's sign-off in BACKLOG (his band: what the app says). Its own file, not
 // coach-voice.ts, because that one loads on first paint and these only ever reach the coach's chunk.
 // ---------------------------------------------------------------------------
+import { STOP_WORDS } from './designer-stops'
+
 export const DESIGNER_WORDS = {
+  ...STOP_WORDS,
   warmUp: 'Warm-up: march, arm circles, leg swings',
   finisher: (name: string, on: number, off: number, rounds: number) => `${name}: ${on} seconds on, ${off} off, ${rounds} rounds, to finish. Skip it if you're short on time.`,
   // NOTHING SLOWS A LIFT THE PLAN DOES NOT (4 Dec 2026), and a workout of his own does not progress on its own, so the
@@ -16,8 +19,6 @@ export const DESIGNER_WORDS = {
   roundsFit: (rounds: number, minutes: number) => `${rounds} ${rounds === 1 ? 'round fits' : 'rounds fit'} your ${minutes} minutes.`,
   shortBlock: (stations: number, rounds: number, on = 30, off = 30) => `A quick warm-up, then ${stations} moves, ${on} seconds each with ${off} off, ${rounds} ${rounds === 1 ? 'time' : 'times'} through.`,
   leftOut: (name: string, why: string | null) => why ? `${name} is left out: ${why.replace(/,? so I won't (?:swap|put) it in\.?.*$/, '.').replace(/\.\.$/, '.')}` : `${name} is left out: I can't find it in the exercise list.`,
-  olderJump: (name: string) => `${name} has a jump with a landing, which your plan leaves out from 65, so I won't put it in.`,
-  unplacedImpact: (name: string) => `${name} is a jumping move, and with an injury I can't place I leave those out, so I won't put it in.`,
   repeat: (days: string, weeks: number) => `Every ${days} for the next ${weeks} weeks. Each one can be moved or taken off on its own.`,
   repeatSkipped: (n: number) => `${n === 1 ? 'One day already trained is' : `${n} days already trained are`} left as they are.`,
   repeatAsk: (n: number) => `${n === 1 ? 'One of those days has' : `${n} of those days have`} a plan session.`,
@@ -32,10 +33,7 @@ export const DESIGNER_WORDS = {
   unusedLevel: (plural: boolean) => `the moves ${plural ? 'they' : 'it'} would be used for come once you've trained a while.`,
   unusedNotNeeded: (plural: boolean) => `a workout this length didn't need ${plural ? 'them' : 'it'}.`,
   overTime: (real: number, asked: number) => `This takes about ${real} minutes, more than your ${asked}: that's the shortest it can be with what you asked for.`,
-  beginnerSafer: (name: string, why: string) => `${name} is ${why}, so I won't put it in yet.`,
   // HIS OWN LIST KEEPS IT, with the reason (advise, then allow: his 28 Nov ruling).
-  beginnerSaferKept: (name: string, why: string) => `${name} is ${why}. It's in because you asked for it.`,
-  olderJumpKept: (name: string) => `${name} has a jump with a landing, which your plan leaves out from 65. It's in because you asked for it; land softly.`,
   warmUpFirst: 'Do the warm-up before you tap Start: the timer runs the stations.',
   repeatLeftOff: (n: number, why: 'due' | 'end' | 'pause') => `${n === 1 ? 'One date is' : `${n} dates are`} left off: ${why === 'due' ? "it's from your due date on" : why === 'end' ? 'your plan ends before then' : 'your plan is paused then'}.`.replace("it's from", n === 1 ? "it's from" : "they're from"),
   // The lead's second review, 19 Dec 2026 (N6, N9, L2, L4 and the weekly full-body call). Each for his sign-off.

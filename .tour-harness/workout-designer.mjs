@@ -6,7 +6,10 @@
 //   B. a hotel and a skipping rope; C. a 30-minute circuit with 5 stations, Applied, and its Start on the round timer;
 //   D. 10 kg dumbbells and bands; E. elliptical, assault bike, treadmill and kettlebells; F. home, no weights;
 //   R. every Monday and Thursday, asked instead-or-as-well once, saved with every date;
-//   G. "40 seconds each, for Friday" is one Friday; H. a busy rack keeps the shorten; I. a tabata keeps his 20 / 10.
+//   G. "40 seconds each, for Friday" is one Friday; H. a busy rack keeps the shorten; I. a tabata keeps his 20 / 10;
+//   the lead's second review's corpus (19 Dec 2026, test:designer-routing), on screen: J. "can't stay at the gym long"
+//   keeps the shorten; K. Muay Thai on Tuesdays and Thursdays, a home workout TODAY, is today only; L. "I did circuit
+//   training yesterday, rebuild today" keeps the rebuild.
 // NOT PROVEN HERE: what the real model calls (the exam's workout-designer cases); the round timer's end and its one-tap log
 // (planned rounds, verify:planned-rounds); the coach's server route (test:workout-designer).
 // ---------------------------------------------------------------------------
@@ -85,6 +88,10 @@ const EX = {
   g: 'a 5-station circuit, 40 seconds each, for Friday',
   h: "Only 30 mins today, shorten it, the squat rack's busy",
   i: '10-minute tabata at home, 20 on 10 off',
+  // The lead's second review, 19 Dec 2026: when in doubt, the gym tool stays.
+  j: "I can't stay at the gym long today, shorten it to 30",
+  k: "I've got Muay Thai on Tuesdays and Thursdays, can I have a 20-min home workout today?",
+  l: 'I did circuit training yesterday, rebuild today',
 }
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   window.__asked = []
@@ -97,6 +104,9 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
       window.__asked.push(said)
       const out = p => new Response(JSON.stringify({ reply: '', proposal: p }), { status: 200, headers: { 'Content-Type': 'application/json' } })
       // A FAKE COACH, wrong in the ways a model can be: a gym tool for kit words, its own exercise list for a design.
+      if (/stay at the gym long/i.test(said)) return out({ kind: 'propose_session_shorten', rawArgs: { minutes: 30 } })
+      if (/muay thai/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'plan', design: 'no_kit', items: [], weekdays: [2, 4], minutes: 20 } })
+      if (/circuit training yesterday/i.test(said)) return out({ kind: 'propose_session_rebuild', rawArgs: { reason: 'tired' } })
       if (/short on time/i.test(said)) return out({ kind: 'propose_session_shorten', rawArgs: { minutes: 30 } })
       if (/skipping rope/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'start', items: [{ exercise: 'Burpees' }, { exercise: 'Box Jumps' }] } })
       if (/5 stations/i.test(said)) return out({ kind: 'propose_own_workout', rawArgs: { mode: 'plan', design: 'designed', items: [], minutes: 30 } })
@@ -218,6 +228,28 @@ const it = ii?.text ?? ''
 check('I3. his seconds: 20 on, 10 off, never 30 / 30', /20 seconds each with 10 off/.test(it) && !/30 seconds each with 30 off/.test(it), it)
 check('I4. "About N minutes", 10 or under', minutesOn(it) > 0 && minutesOn(it) <= 10, it)
 await shoot('designer-i-tabata')
+
+console.log('\n  J. "I can\'t stay at the gym long today, shorten it to 30": time at the gym, so the shorten card stays')
+const jj = await ask('j', 'J')
+check('J3. the shorten card, never a designed workout', !!jj && !/Warm-up: march|stations|no kit|About \d+ minutes\./i.test(jj.text) && /cut \w+ down to about \d+ minutes/.test(jj.text), jj?.text)
+await shoot('designer-j-gym-long')
+
+console.log('\n  K. Muay Thai on Tuesdays and Thursdays, a 20-minute home workout TODAY: today only (the coach sent weekdays)')
+const kk = await ask('k', 'K')
+const kt = kk?.text ?? ''
+check('K3. a designed home workout, for today, never on a Tuesday or every Tuesday and Thursday', /Warm-up: march/.test(kt) && !/tuesday|thursday|next 8 weeks/i.test(kt), kt)
+check('K4. "About N minutes", 20 or under', minutesOn(kt) > 0 && minutesOn(kt) <= 20, kt)
+await shoot('designer-k-muay-thai-today')
+
+console.log('\n  L. "I did circuit training yesterday, rebuild today": a past circuit, so the rebuild card stays')
+// The rebuild's own card may refuse on this harness's plan; what matters is that the designer never answers it.
+check('L0. a fresh chat', !!(await loadChat()))
+check('L1. he types it', await say(EX.l))
+await until(`window.__asked.length > 0`, 8000); await wait(3000)
+const ll = await offer()
+const pageText = await ev(`document.body.innerText.replace(/\\s+/g, ' ')`)
+check('L3. never a designed workout: no designed card, and no home, no-kit or circuit workout on the page', !/Warm-up: march|stations|no kit|About \d+ minutes\./i.test(ll?.text ?? '') && !/no-kit workout|-minute circuit|Warm-up: march/i.test(pageText.split(EX.l).pop() ?? ''), { card: ll?.text, after: (pageText.split(EX.l).pop() ?? '').slice(0, 300) })
+await shoot('designer-l-circuit-yesterday')
 
 check('no uncaught error on the page', pageErrors.length === 0, pageErrors)
 console.log(`\n${ran} checks ran. ${failures === 0 ? 'Any workout, designed by the app.' : `${failures} check(s) FAILED.`}\n`)

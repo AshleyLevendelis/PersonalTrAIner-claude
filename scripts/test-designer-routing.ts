@@ -20,10 +20,11 @@ import { readFileSync } from 'node:fs'
 import { getExerciseEntry, type ExerciseEntry } from '../src/lib/exercise-db'
 import { planOwnWorkoutOffer } from '../src/lib/own-workout-offer'
 import { ownWorkoutHardStop, designForProfile, kitAllowance, designWorkout, designerStop } from '../src/lib/workout-designer'
-import { planStopsOn } from '../src/lib/own-workout-plans'
+import { planStopsOn, newPlanLift } from '../src/lib/own-workout-plans'
 import { staleDesignerSwaps, recheckDesignerSwaps, recordDesignerSwaps, readDesignerSwaps } from '../src/lib/designer-swaps'
 import { repeatStillAllowed } from '../src/lib/own-workout-repeat'
 import { minutesSaid } from '../src/lib/offer-rules'
+import { workoutWhen } from '../src/lib/workout-when'
 import { LEVEL_NOT_READ } from '../src/lib/training-level'
 import { INJURIES_NOT_READ } from '../src/lib/injuries-known'
 import type { UserProfile } from '../src/lib/types'
@@ -111,6 +112,14 @@ const KEEP: string[] = [
   'train today even though it is a rest day',
   'can we do upper body today instead of legs',
   'I want to do conditioning today instead',
+  // Busy kit beside words that would otherwise read as a design, and a past or skipped shape.
+  "the rack's taken so I've only got dumbbells and a bench to use",
+  'the barbells are all taken so no equipment left for me, rebuild it',
+  'I want to skip the HIIT finisher today',
+  'a HIIT session yesterday wrecked me, shorten today',
+  "I only have 20 mins, I'll use the dumbbells",
+  "I'm heading to the gym now, only 30 mins",
+  "I don't have time to go to the gym for long, shorten it",
 ]
 
 /** Messages that must reroute: this session is not at a gym, kit only, or a shape asked for. */
@@ -145,6 +154,8 @@ const MOVE: string[] = [
   'can I have a tabata today',
   'a short HIIT session please',
   'skipping the gym today, give me something at home',
+  // His own live message (10 Dec 2026, Builder E15).
+  "Hey coach, I don't have time to go to the gym tomorrow morning. Can you give me a workout that I can do at home or in the hotel room?",
 ]
 
 const noPunct = (s: string) => s.replace(/[,.;:!?]/g, '').replace(/\s+/g, ' ').trim()
@@ -187,6 +198,11 @@ async function main() {
     ['I have Muay Thai on Tuesdays', []], ['Mondays are my rest days', []], ['every Tuesday, but today give me a home workout', []],
     ['I sat on the bench every week', []], ['the sun is out every week', []], ['on Fridays I play five-a-side', []],
   ] as [string, number[]][]) check(`"${said}": ${JSON.stringify(want)}`, JSON.stringify(weekdaysSaid(said)) === JSON.stringify(want), weekdaysSaid(said))
+  const when = workoutWhen(thai, TODAY)
+  check('...and its DAY is today, never the Tuesday its plural names', !when || when.kind === 'now' || (when.kind === 'later' && when.date === TODAY), when)
+  check('"today" wins over a single weekday too', workoutWhen("I've got Muay Thai on Tuesday, can I have a home workout today?", TODAY)?.kind !== 'day')
+  check('a plural weekday in passing is no day', workoutWhen('home workout please, I do Muay Thai on Tuesdays', TODAY)?.kind !== 'day')
+  check('a weekday he names for it is still that day ("on Tuesday")', workoutWhen('give me a home workout on Tuesday', TODAY)?.kind === 'day')
   check('"regularly" and "every time" are no repeat', !saysRecurring('I regularly do this') && !saysRecurring('every time I train my knee aches'))
   check('"weekly" with no day is a repeat; "today" overrules it', saysRecurring('make it weekly') && !saysRecurring('make it weekly, starting today'))
 
@@ -236,7 +252,7 @@ async function main() {
   const jump = getExerciseEntry('Jump Rope')!
   for (const [who, p] of [['"Other"', other], ['injuries not read', injNotRead]] as [string, UserProfile][]) {
     const chat = offer([{ exercise: 'Jump Rope', sets: 3, reps: '30s' }], { profile: p, namedByHim: () => true })
-    const screen = planStopsOn({ name: 'Mine', items: [{ kind: 'lift', name: 'Jump Rope' } as never] }, p, [], TODAY)
+    const screen = planStopsOn({ name: 'Mine', items: [newPlanLift('Jump Rope')] }, p, [], TODAY)
     check(`${who}: impact refused in the chat AND on the screen`, !chat.ok && !!screen && /can't be picked/.test(screen), { chat, screen })
   }
   check('the screen\'s picker reads the one function', /screenStopWords\(ownWorkoutHardStop\(/.test(strip(readFileSync('src/components/exercise/OwnWorkoutSheet.tsx', 'utf8'))))
