@@ -1179,7 +1179,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 19 Dec 2026 by W4 (the review of W3 and the re-forecast): MEASURED 4341, so 4342.
   // RAISED 19 Dec 2026 by W6 (the lead's review of W4+W5, eleven fixes, and the "That looked easy" question; the
   // re-forecast now loads on demand, so first paint did not grow): MEASURED 4352, so 4353.
-  const TOTAL_BUDGET_KB = 4353
+  // RAISED 19 Dec 2026 on merging main (his 26 palette themes and the light-theme fixes) into W6: MEASURED 4364, so 4365.
+  const TOTAL_BUDGET_KB = 4365
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

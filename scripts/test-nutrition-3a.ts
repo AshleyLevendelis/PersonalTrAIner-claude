@@ -123,7 +123,9 @@ check('one list in the day\'s order, each row\'s state from the same mealSection
   check('a later meal\'s name is drawn in a theme colour of its own, not the full ink', !!softInk && !!full && softInk !== full, { softInk, full })
   check('...and no opacity is tied to it', !/soft[^\n]{0,160}opacity|opacity[^\n]{0,160}soft/.test(meals))
   const themes: Record<string, Record<string, string>> = {}
-  for (const m of css.matchAll(/\[data-theme="([\w-]+)"\]\s*\{([\s\S]*?)\n\}/g)) {
+  // A theme's FIRST block is its token block; the one-line ring rule later in the file (19 Dec 2026) is not.
+  for (const m of css.matchAll(/\[data-theme="([\w-]+)"\]\s*\{\n([\s\S]*?)\n\}/g)) {
+    if (themes[m[1]]) continue
     const vars: Record<string, string> = {}
     for (const v of m[2].matchAll(/--([\w-]+):\s*(#[0-9a-fA-F]{6})\s*;/g)) vars[v[1]] = v[2]
     themes[m[1]] = vars
@@ -134,7 +136,8 @@ check('one list in the day\'s order, each row\'s state from the same mealSection
   }
   const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05) }
   const names = Object.keys(themes)
-  check('the theme file has its five themes (sanity check on the contrast check below)', names.length === 5, names)
+  // 31 since 19 Dec 2026: the five violet themes and his 26 palettes.
+  check('the theme file has its 31 themes (sanity check on the contrast check below)', names.length === 31, names)
   const below = names.flatMap(t => {
     const ink = softInk ? themes[t][softInk] : undefined
     return (['background', 'surface-deep'] as const)

@@ -2264,7 +2264,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   `verify:watch-sets` 10v-10y. Needs a phone and watch rebuild
 - **Twenty more themes, light and dark: his ruling 19 Dec 2026, "All 20, light and dark"** (over the 9 dark ones only,
   replacing the five, and a shortlist): his 26 palettes (20, then 6 more dark ones the same day) become themes beside Nightshift, Ruby, Amethyst, Sapphire and
-  Emerald. It REVERSES the 27 Nov removal of light themes below. Every text passes contrast in every theme. NOT BUILT yet.
+  Emerald. It REVERSES the 27 Nov removal of light themes below. BUILT 19 Dec 2026 (builder T1): the palettes are mapped by
+  `scripts/gen-palette-themes.ts` (lightness only moved, every move listed; edit there, never the generated block); light
+  themes ride ONE flag (`data-canvas="light"`), "Match system" and the Dark / Light groups are back; **on paper the action
+  colour is one colour for fill and words** (screens print words in it); the rings are told apart per theme (`--ring-fat`);
+  the watch keeps Nightshift. `test:appearance`, `test:palette-themes`, `verify:theme-screens` (every visible text on four
+  screens, THEMES=all for 31), `verify:appearance-themes`, `verify:chat-bubbles`. A NEW THEME OR PALETTE goes through the
+  generator, and the "45 pairs" figures below are now 279.
 - **The watch's heart-rate zones are one short word: his rulings 29 Nov 2026** (one word, to fit the round screen's
   curved pill; then "go with Base · Tempo · Threshold · Peak" over Warm-Up / Fat Burn / Aerobic): Recovery, Base, Tempo,
   Threshold, Peak (zone 1 from the recommendation he took). The phone keeps its effort words. `test:watch-flow`,

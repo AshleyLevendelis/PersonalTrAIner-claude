@@ -539,8 +539,12 @@ console.log('\n9. The ring and the pulse vanish at glow Off and stop under reduc
   check('...leaving a static ring behind, which still scales with glow',
     /border:\s*1\.5px solid rgba\(var\(--glow-rgb\), calc\([.\d]+ \* var\(--glow-strength\)\)\)/.test(block('.chat-unread-ring')))
 
-  // The light-canvas versions of the pulse and the ring went with the light themes (27 Nov 2026): every theme is dark.
-  check('no light-canvas pulse is left behind', !/chatUnread(Pulse|Ring)Light|data-canvas/.test(css))
+  // The light-canvas versions of the pulse and the ring went with the light themes (27 Nov 2026) and came BACK with
+  // them (19 Dec 2026, his "All 20, light and dark"): on paper the pulse breathes a drop shadow, never a halo, and
+  // the ring does its job with its border. Keyed off the paper flag, never a theme name.
+  check('on paper the pulse and the ring have their own versions, keyed off the paper flag',
+    /\[data-canvas="light"\] \.chat-unread \{\s*animation-name: chatUnreadPulseLight;/.test(css)
+    && /\[data-canvas="light"\] \.chat-unread-ring \{\s*animation-name: chatUnreadRingLight;/.test(css))
 
   // ...and the button actually wears them, only when something is waiting.
   check('the button wears the pulse only while something is waiting',

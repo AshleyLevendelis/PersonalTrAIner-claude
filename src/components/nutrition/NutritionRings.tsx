@@ -16,7 +16,7 @@ export const RING_COLOR: Record<RingKey, string> = {
   calories: 'var(--primary)',
   protein: 'var(--chart-2)',
   carbs: 'var(--chart-4)',
-  fat: 'var(--text-tertiary)',
+  fat: 'var(--ring-fat)',
 }
 
 /**
