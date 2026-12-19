@@ -30,7 +30,7 @@ Newest first. One line each.
   `verify:workout-designer` 89 checks (M: "I'm at home today, 30 mins" on the shorten stays a shorten, screenshot read).
   FULL SWEEP at 4d9e666: tests 587 of 591 (`test:meal-quality`, `test:schema-parity` environmental; `test:coach-exam-fresh`
   stale by design until the exam runs on his machine; `test:quality` timed out in its lane and passed alone, its rule moves
-  against the committed report from earlier branch work, H7 touches no generation code); browser drivers 301 of 304
+  against the committed report from earlier branch work, H7 touches no generation code); browser drivers 301 of 303
   (`verify:rls` environmental; `verify:coach-week-move` missed its first check once in the sweep and passed 8 of 8 alone). NOT KNOWN: what the deployed coach does (the exam, his machine); the
   held-out recall of H6 no longer applies (nothing is overridden). Swap marks still live on the phone that applied them.
 - [ ] **WORKOUT DESIGNER ROUTING H6: THE COACH DECIDES, THE APP OVERRIDES ONLY A PLAIN "AWAY FROM A GYM TODAY", 19 DEC
