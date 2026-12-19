@@ -27223,6 +27223,19 @@ Newest first. One line each.
 
 
 
+
+## HIS RULING ON THE WORKOUT DESIGNER'S ROUTING, 19 DEC 2026: "B", KEEP AUTOMATIC DETECTION
+
+Three review rounds found the app's word patterns rerouting ordinary gym-day messages (shorten, rebuild, train
+today) to a designed bodyweight workout: 20 of 41 fresh messages on the third round. Asked to choose between A (the
+card offers a one-tap "Not at the gym? Get a workout for where you are" and never switches on its own, the lead's
+recommendation) and B (keep detecting automatically), he chose B. The lead said once that patterns had missed about
+half of fresh messages, then built B differently: the coach model decides by meaning (tool descriptions plus exam
+cases both ways); the app overrides it only on high-precision present-tense statements about today ("I'm at home
+today", "no gym today", "the gym's closed today") with no gym visit in the same message; and the routing tests are a
+HELD-OUT set written by a subagent that never saw the patterns, with precision reported and any false override
+failing the gate. Builder H6. H5's button work (57d8128) is replaced.
+
 ## WEIGHTS FOLLOW-UPS AND THE HOME FIX MERGED, WITH THE REVIEW'S GAPS CARRIED FORWARD, 18 DEC 2026
 
 Merged together (PR 145) after a full sweep: every logic and screen check green apart from the four environmental
