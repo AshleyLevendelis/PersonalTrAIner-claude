@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { weekdayLong, dayAndMonth } from '@/lib/day-labels'
+import { getAppNow } from '@/lib/dev-clock'
 import { DESIGNER_SWAP_NOTICE_EVENT, designerSwapNoticeText, dismissDesignerSwapNotice, readDesignerSwapNotice, type DesignerSwapNotice as Notice } from '@/lib/designer-swaps'
 
 // ---------------------------------------------------------------------------
@@ -9,13 +11,13 @@ import { DESIGNER_SWAP_NOTICE_EVENT, designerSwapNoticeText, dismissDesignerSwap
 // ---------------------------------------------------------------------------
 
 const DAY_MS = 24 * 60 * 60 * 1000
-const dayName = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' })
+const dayName = (date: string) => `${weekdayLong(date)} ${dayAndMonth(date)}`
 
 export function DesignerSwapNotice({ profileId, className }: { profileId?: string; className?: string }) {
   const read = () => {
     if (!profileId) return null
     const n = readDesignerSwapNotice(profileId)
-    return n && Date.now() - new Date(n.at).getTime() < DAY_MS ? n : null
+    return n && getAppNow(profileId).getTime() - new Date(n.at).getTime() < DAY_MS ? n : null
   }
   const [notice, setNotice] = useState<Notice | null>(read)
   useEffect(() => {

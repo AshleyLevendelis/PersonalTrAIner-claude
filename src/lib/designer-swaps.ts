@@ -74,8 +74,8 @@ export function swapsToRelease(marks: readonly DesignerSwapMark[], workoutId: st
  * once. Kept on this phone with when it happened; Exercise drops it when he dismisses it or after a day.
  */
 export interface DesignerSwapNotice { activity: string; dates: string[]; at: string }
-const NOTICE_KEY = (profileId: string) => `fitplan_designer_swap_notice_v1:${profileId}`
-export const DESIGNER_SWAP_NOTICE_EVENT = 'fitplan-designer-swaps-cleared'
+import { designerSwapNoticeKey as NOTICE_KEY, DESIGNER_SWAP_NOTICE_EVENT } from './designer-swap-notice-key'
+export { DESIGNER_SWAP_NOTICE_EVENT }
 export function readDesignerSwapNotice(profileId: string): DesignerSwapNotice | null {
   try {
     const n = JSON.parse(localStorage.getItem(NOTICE_KEY(profileId)) ?? 'null')
@@ -85,9 +85,9 @@ export function readDesignerSwapNotice(profileId: string): DesignerSwapNotice | 
 export function dismissDesignerSwapNotice(profileId: string): void {
   try { localStorage.removeItem(NOTICE_KEY(profileId)) } catch { /* nothing kept */ }
 }
-function noteCleared(profileId: string, cleared: readonly DesignerSwapMark[]): void {
+function noteCleared(profileId: string, cleared: readonly DesignerSwapMark[], now: Date): void {
   if (cleared.length === 0) return
-  const notice: DesignerSwapNotice = { activity: cleared[0].activity, dates: cleared.map(m => m.date).sort(), at: new Date().toISOString() }
+  const notice: DesignerSwapNotice = { activity: cleared[0].activity, dates: cleared.map(m => m.date).sort(), at: now.toISOString() }
   try { localStorage.setItem(NOTICE_KEY(profileId), JSON.stringify(notice)) } catch { /* this phone keeps nothing */ }
   try { globalThis.dispatchEvent?.(new Event(DESIGNER_SWAP_NOTICE_EVENT)) } catch { /* no window */ }
 }
@@ -114,6 +114,8 @@ export function staleDesignerSwaps(marks: readonly DesignerSwapMark[], today: st
 export async function recheckDesignerSwaps(
   profileId: string, today: string, focusOn: (date: string) => string | null,
   clear: (date: string, activity: string) => Promise<'cleared' | 'not-ours' | 'failed'>,
+  /** The app's clock (dev-clock getAppNow), so the notice's day runs on the clock the app shows. */
+  now: Date = new Date(),
 ): Promise<string[]> {
   const stale = staleDesignerSwaps(readDesignerSwaps(profileId), today, focusOn)
   if (stale.length === 0) return []
@@ -123,6 +125,6 @@ export async function recheckDesignerSwaps(
     if ((await clear(m.date, m.activity)) === 'cleared') done.push(m)
   }
   for (const m of done) forgetDesignerSwaps(profileId, [m.date], m.workoutId)
-  noteCleared(profileId, done)
+  noteCleared(profileId, done, now)
   return done.map(m => m.date)
 }

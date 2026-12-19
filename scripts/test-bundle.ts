@@ -691,7 +691,10 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 18 Dec 2026 by builder H3 (the review fixes: the clause-by-clause kit reader and weekday words, the swap
   // put-back on the Exercise day): 1999 at 776c3e4 measured in a worktree, MEASURED 2000 here, so 2001.
   // RAISED 19 Dec 2026 by builder H4 (the lead's second designer review: the high-precision routing readers, the one own-workout stop on the screen, the weekly swap marks): at 7c1ecca measured in a worktree 2000, MEASURED 2002 here, so 2003.
-  const APP_CHUNK_BUDGET_KB = 2003
+  // RAISED 19 Dec 2026 by builder H6 (the coach decides the designer: awayFromGymToday, the class-tied repeat, exercise
+  // names that are not kit, swap marks by id): the Exercise notice loads lazily, only when there is one. MEASURED 2003
+  // at H4's 2003 budget (the H6 readers in, the notice out of first paint), so 2004.
+  const APP_CHUNK_BUDGET_KB = 2004
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1184,7 +1187,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 18 Dec 2026 by builder H3 (the designer review fixes: honest timing, kit read-back, every repeat date checked):
   // 4355 at 776c3e4 measured in a worktree, MEASURED 4369 here, so 4370.
   // RAISED 19 Dec 2026 by builder H4 (the lead's second designer review: the high-precision routing readers, the one own-workout stop on the screen, the weekly swap marks): at 7c1ecca measured in a worktree 4369, MEASURED 4378 here, so 4379.
-  const TOTAL_BUDGET_KB = 4379
+  // RAISED 19 Dec 2026 by builder H6 (as the app chunk above, plus the notice's own small chunk): MEASURED 4385, so 4386.
+  const TOTAL_BUDGET_KB = 4386
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

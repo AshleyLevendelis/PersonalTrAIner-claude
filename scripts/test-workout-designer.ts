@@ -405,7 +405,7 @@ function main() {
   const back = undoOwnWorkout(PID, wk, '2026-12-18T12:00:00Z')
   check('a day taken off with the screen\'s control does not stop the Undo of the rest', back.ok && !ownPlans(PID).some(p => p.id === 'wk1'), back)
   const od = strip(readFileSync('src/components/exercise/OwnWorkoutDay.tsx', 'utf8'))
-  check('Take off and Delete put back the plan session it stood in for (a swap naming it)', /const takeOff = \(p: OwnPlan\) => \{ setPlanOnDate\(profileId!, p\.id, date, false, nowIso\(\)\); releaseSwaps\(p, \[date\]\) \}/.test(od) && /onDeleted=\{p => releaseSwaps\(p, p\.onDates\)\}/.test(od) && /clearSwapIfNamed\(profileId, d, p\.name\)/.test(od))
+  check('Take off and Delete put back the plan session it stood in for (a swap naming it)', /const takeOff = \(p: OwnPlan\) => \{ setPlanOnDate\(profileId!, p\.id, date, false, nowIso\(\)\); releaseSwaps\(p, \[date\]\) \}/.test(od) && /onDeleted=\{p => releaseSwaps\(p, p\.onDates\)\}/.test(od) && /swapsToRelease\(ds\.readDesignerSwaps\(profileId\), p\.id, p\.name, ahead\)/.test(od) && /m\.clearSwapIfNamed\(profileId, r\.date, r\.activity\)/.test(od))
   const dt = strip(readFileSync('src/lib/daily-tracking.ts', 'utf8'))
   check('...only a swap that names it', /swapped_for_activity !== activity\) return 'not-ours'/.test(dt))
   check('Apply\'s rollback is checked: "nothing was saved" only when every put-back went through', /if \(!\(await undoSwapForActivity\(profile\.id, sw\)\)\) stillSwapped\.push\(sw\.dayName\)/.test(chatSrc) && /leftOver\.length === 0 \? 'nothing was saved'/.test(chatSrc))

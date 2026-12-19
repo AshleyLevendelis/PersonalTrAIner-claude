@@ -1507,7 +1507,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     void recheckDesignerSwaps(id, activeSession.date, d => {
       const r = sessionForDate({ date: d, plan: planForDate(d), moves: movesAround })
       return dayHasSession(r.day) ? r.day!.focus : null
-    }, (d, a) => clearSwapIfNamed(id, d, a)).then(cleared => { if (cleared.length > 0) onLogsUpdated?.() })
+    }, (d, a) => clearSwapIfNamed(id, d, a), getAppNow(id)).then(cleared => { if (cleared.length > 0) onLogsUpdated?.() })
     // planForDate and movesAround follow the plan; the plan's shape is what decides.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [planShape, profile.id])
