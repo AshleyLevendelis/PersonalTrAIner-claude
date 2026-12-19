@@ -9709,6 +9709,13 @@ export function generateMesocycle(
       blockBaselineName[dayIdx][exIdx] === name ? blockBaselineKg[dayIdx][exIdx] : null
     const week3ForSlot = (dayIdx: number, exIdx: number, name: string): number | null =>
       blockWeek3Name[dayIdx][exIdx] === name ? blockWeek3Kg[dayIdx][exIdx] : null
+    // THE SLOT'S LAST LOADING WEEK IN THIS BLOCK, AS PRINTED (pinHeldWeek; the lead's review of W3, item 6, 19 Dec 2026):
+    // a stated week the cap holds repeats the week before exactly.
+    const blockPrevWeek: ({ name: string; kg: number } | null)[][] = blockDays.map(day => day.exercises.map(() => null))
+    const prevWeekKgForSlot = (dayIdx: number, exIdx: number, name: string): number | null => {
+      const p = blockPrevWeek[dayIdx]?.[exIdx]
+      return p && p.name === name ? p.kg : null
+    }
 
     // Rotation tier per (day, exercise) — fixed for the whole block; only an
     // accessory's specific variation moves within it (see fortnightOffset).
@@ -10351,7 +10358,7 @@ export function generateMesocycle(
                 // under the cap over a fresh estimate; a week the cap binds is a hold, rounded down to the plate.
                 const holds = printedCeilingHolds(dbEntry)
                 if (fresh != null) {
-                  const climbed = statedClimbKg(dbEntry, category, baselineKg!, w - 1, fresh, holds, profile)
+                  const climbed = statedClimbKg(dbEntry, category, baselineKg!, w - 1, fresh, holds, profile, prevWeekKgForSlot(dayIdx, exIdx, dbEntry.name))
                   forceStartingWeightKg = climbed.kg
                   if (climbed.bound) forcedCapHeld = holds ? 'estimate' : 'backstop'
                 }
@@ -10962,6 +10969,16 @@ export function generateMesocycle(
       // 144- and 432-plan functional grids. It is kept because 70% of a number
       // the trainee never saw is wrong even where it does not show, and the
       // plan-level diff records what it does change.
+      if (!isDeload && !isCalibrationWeek) {
+        for (let dayIdx = 0; dayIdx < days.length; dayIdx++) {
+          const dayExercises = days[dayIdx].exercises
+          for (let exIdx = 0; exIdx < dayExercises.length; exIdx++) {
+            const ex = dayExercises[exIdx]
+            if (blockPrevWeek[dayIdx]) blockPrevWeek[dayIdx][exIdx] = ex.suggested_load_kg == null ? null
+              : { name: ex.name, kg: ex.suggested_load_kg }
+          }
+        }
+      }
       if (w === 3) {
         for (let dayIdx = 0; dayIdx < days.length; dayIdx++) {
           const dayExercises = days[dayIdx].exercises

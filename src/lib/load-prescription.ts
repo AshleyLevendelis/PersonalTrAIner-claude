@@ -1510,9 +1510,25 @@ export function printedClimbCapKg(freshKg: number, holds: boolean, profile: { tr
  * Where the cap binds the weight rounds DOWN to the plate and the week is a hold (`bound`). Generation's weeks 2-3 and
  * every edit road (a swap's or a ban's week stepping from the lift's own last week) call this.
  */
-export function statedClimbKg(entry: ExerciseEntry, category: string | null, fromKg: number, steps: number, freshKg: number, holds: boolean, profile: { training_experience?: string | null }): { kg: number; bound: boolean } {
+export function statedClimbKg(entry: ExerciseEntry, category: string | null, fromKg: number, steps: number, freshKg: number, holds: boolean, profile: { training_experience?: string | null }, previousKg?: number | null): { kg: number; bound: boolean } {
   const stepped = fromKg + steps * printedWeeklyStepKg(entry, category, fromKg)
-  return capToPlateKg(stepped, Math.max(printedClimbCapKg(freshKg, holds, profile), fromKg), loadingMode(entry))
+  const capped = capToPlateKg(stepped, Math.max(printedClimbCapKg(freshKg, holds, profile), fromKg, previousKg ?? 0), loadingMode(entry))
+  return pinHeldWeek(capped.kg, capped.bound, previousKg)
+}
+
+/**
+ * A HELD WEEK EQUALS THE WEEK BEFORE, EXACTLY (the lead's review of W3, item 6, 19 Dec 2026; CSCS, the lead's). Every cap
+ * past the estimate is re-derived from THIS week's fresh estimate, which moves with the week's effort, so a "held" week
+ * could print a plate more than the one before. ONE rule for every road that caps a printed climb, given the slot's last
+ * loading week in the block (`previousKg`, as printed):
+ *   - the cap brings the week BELOW the week before (an estimate that is a ceiling): it comes down, as before;
+ *   - the cap binds and leaves nothing above the week before: held, at the week before's number exactly;
+ *   - the cap binds but still lets the weight rise: that is a climb (the weight moved), never called a hold.
+ * A hold is never carried forward on its own: a lift held only because it was new to the slot climbs from the next week.
+ */
+export function pinHeldWeek(kg: number, bound: boolean, previousKg: number | null | undefined): { kg: number; bound: boolean } {
+  if (previousKg == null || !bound || kg < previousKg - 1e-9) return { kg, bound }
+  return kg > previousKg + 1e-9 ? { kg, bound: false } : { kg: previousKg, bound: true }
 }
 
 /**
@@ -2539,7 +2555,7 @@ export function prescribeLoad(
       // A STATED LIFT STEPPING FROM ITS OWN LAST WEEK on an edit road (a swap or a ban, the lead's third review): the
       // stated number is the estimate, and the climb is generation's own (statedClimbKg), never the flat estimate.
       const climbHolds = options.estimateCeiling !== false
-      const climbed = statedClimbKg(entry, category, options.unverifiedPreviousLoadingWeekKg, 1, estimate, climbHolds, profile)
+      const climbed = statedClimbKg(entry, category, options.unverifiedPreviousLoadingWeekKg, 1, estimate, climbHolds, profile, options.unverifiedPreviousLoadingWeekKg)
       rampArrived = climbed.bound && climbHolds
       backstopHeld = climbed.bound && !climbHolds
       estimate = climbed.kg
@@ -2582,6 +2598,14 @@ export function prescribeLoad(
     floorHeld = estimate < LOADING_FLOOR_KG[mode]
     // HELD AT THE BACKSTOP, ROUNDED DOWN (the lead's third review): the nearest plate could stand past the backstop.
     rounded = backstopBinds ? roundDownToPlate(estimate, mode) : roundToPlate(estimate, mode)
+    // A HELD WEEK EQUALS THE WEEK BEFORE (pinHeldWeek, the lead's review of W3, item 6): a cap that still lets the weight
+    // rise is a climb, never a hold; a cap at or under the week before holds there, at its number.
+    if (options.unverifiedPreviousLoadingWeekKg != null) {
+      const capHeld = rampArrived || backstopHeld
+      // (Only the mark moves here: the weight is already the cap's, never above the week before's own plate.)
+      const pinned = pinHeldWeek(rounded, capHeld, roundToPlate(options.unverifiedPreviousLoadingWeekKg, mode))
+      if (!pinned.bound) { rampArrived = false; backstopHeld = false }
+    }
   }
 
   // SAFETY ceiling — general per-implement cap, checked before the

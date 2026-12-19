@@ -16,7 +16,7 @@
 import { generateMesocycle, setRandomSource, resetRandomSource, carriedBlockMaxKg } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
-import { prescribeLoad, impliedMaxKg, weightForMaxKg, testingWeekFactor, smallestStepKg, smallLoadStepShare, printedWeeklyStepKg, isExternallyLoaded, getLoadIncrementKg, categorize } from '../src/lib/load-prescription'
+import { pinHeldWeek, prescribeLoad, impliedMaxKg, weightForMaxKg, testingWeekFactor, smallestStepKg, smallLoadStepShare, printedWeeklyStepKg, isExternallyLoaded, getLoadIncrementKg, categorize } from '../src/lib/load-prescription'
 import { planCalibrationAnchors, calibrationAnchorsFor } from '../src/lib/calibration-anchor'
 import { lifterContextOf } from '../src/lib/lifter-context'
 import { roundToPlate, loadingMode, getEquipmentFloorKg } from '../src/lib/load-prescription'
@@ -693,7 +693,7 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
   ]) {
     const plan = gen(`weekly-progression|light-stated|${label}`, p)
     let capped = 0, rowsN = 0
-    const over: string[] = [], bumped: string[] = []
+    const over: string[] = [], bumped: string[] = [], heldMoved: string[] = []
     for (const [name, rows] of rowsByLift(plan)) {
       if (!bars.has(name)) continue
       const entry = getExerciseEntry(name)!
@@ -709,8 +709,11 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
         const a = rows[i - 1]
         if (a.block !== b.block || b.week !== a.week + 1 || b.ex.load_hold !== 'ceiling') continue
         if (b.ex.suggested_load_kg === a.ex.suggested_load_kg && b.ex.reps !== a.ex.reps) bumped.push(`${name} w${a.week} ${a.ex.suggested_load_kg}x${a.ex.reps} -> ${b.ex.reps}`)
+        // (W4, the lead's review of W3 item 6) A held week prints the week before's weight exactly.
+        if (b.ex.suggested_load_kg !== a.ex.suggested_load_kg) heldMoved.push(`${name} w${a.week} ${a.ex.suggested_load_kg} -> ${b.ex.suggested_load_kg} held`)
       }
     }
+    check(`...a held stated week prints the week before's weight, never a plate more (${label})`, heldMoved.length === 0, heldMoved.slice(0, 4))
     check(`light stated lifts, ${label}: the cap binds (${capped} held rows of ${rowsN})`, capped >= 2, { capped, rowsN })
     check(`...never a kilo past the cap, rounded DOWN (${label})`, over.length === 0, over.slice(0, 4))
     check(`...and a capped week repeats the week before, reps too (${label})`, bumped.length === 0, bumped.slice(0, 4))
@@ -939,6 +942,38 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
     }
   }
   check(`a holding lifter at the estimate buys no rep (${atEst} rows at it)`, atEst >= 5 && bought.length === 0, bought.slice(0, 4))
+}
+
+// 10. THE LEAD'S REVIEW OF W3 (19 Dec 2026), item 6: A HELD WEEK EQUALS THE WEEK BEFORE, EXACTLY, on every road. Every
+// 73rd grid profile, each slot's consecutive loading weeks in one block: a week marked held ('ceiling') prints the week
+// before's weight. Measured before the fix (every 37th): 493 of 2,221 held weeks differed, all a plate or two up.
+console.log('\n10. The lead\'s review of W3')
+{
+  const combos = generateAllCombinations().filter((_, i) => i % 73 === 0)
+  let held = 0
+  const differ: string[] = []
+  for (const c of combos) {
+    const plan = gen(comboKey(c), buildProfile(c))
+    const last = new Map<string, { w: number; b: number; kg: number }>()
+    for (const w of plan) {
+      if (w.is_deload || w.isCalibrationWeek) continue
+      for (const d of w.days) for (const e of d.exercises) {
+        if (e.suggested_load_kg == null) continue
+        const k = `${d.day}|${e.name}`, a = last.get(k)
+        if (a && a.b === (w.block_number ?? 1) && a.w === w.week_number - 1 && e.load_hold === 'ceiling') {
+          held++
+          if (e.suggested_load_kg !== a.kg) differ.push(`${comboKey(c)} ${e.name} w${a.w} ${a.kg} -> ${e.suggested_load_kg}`)
+        }
+        last.set(k, { w: w.week_number, b: w.block_number ?? 1, kg: e.suggested_load_kg })
+      }
+    }
+  }
+  check(`every held week prints the week before's weight (${held} held pairs over ${combos.length} profiles)`, held >= 100 && differ.length === 0, differ.slice(0, 4))
+  // The rule itself, as literals: held at the week before; a cap that still lets it rise is a climb; a ceiling brings it down.
+  check('pinHeldWeek: a cap at or under last week holds AT last week; a cap that lets it rise is a climb; a lower ceiling comes down',
+    JSON.stringify(pinHeldWeek(100, true, 100)) === '{"kg":100,"bound":true}' && JSON.stringify(pinHeldWeek(102.5, true, 100)) === '{"kg":102.5,"bound":false}'
+      && JSON.stringify(pinHeldWeek(97.5, true, 100)) === '{"kg":97.5,"bound":true}' && JSON.stringify(pinHeldWeek(105, false, 100)) === '{"kg":105,"bound":false}',
+    [pinHeldWeek(100, true, 100), pinHeldWeek(102.5, true, 100), pinHeldWeek(97.5, true, 100)])
 }
 
 function hasFamily(entry: NonNullable<ReturnType<typeof getExerciseEntry>>): boolean {
