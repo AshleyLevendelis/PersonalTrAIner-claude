@@ -1858,6 +1858,16 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   test reads the kit's smallest step; the top on every set never gets less than one rep short; no effort answer reads 2 in
   reserve. `test:ticker-steps`, `verify:reforecast-line`. The plan's ticker target (within 10% by week 7) is NOT met
   (main lifts: one session a week and the 5% cap; BACKLOG W5)
+  **AND A LIFT THAT LOOKED CLEARLY TOO EASY ASKS (W6, 19 Dec 2026, his playbook §4; it REPLACES W5's silent two steps):**
+  3+ reps over the top on the last set, or every set at the top two sessions running with nothing said, puts "That looked
+  easy last time. Go up X kg or Y kg today?" on the card (one step or two, both inside one session's cap; only when they
+  differ; never for a barred lifter, who gets one step; a known health condition is now barred, item 11); the coach is
+  told the same question. **The re-forecast (W6, the lead's review items 1-10)**: reads SETS through `readTestedSets`
+  (outliers and untyped ticks never raise it, 1.1x / 1.2x the heaviest), one session's move a week, one week at a time
+  (`statedClimbKg`), the 28-week pass at its end, nothing on a health list not read or from before a 10-day break, a
+  lighter own workout read past; forecast rows are `load_source: 'log_forecast'` (never `load_from_log`); Undo is kept on
+  the plan rows by session (`forecast_undone`); every save all or nothing. `test:reforecast`, `test:ticker-steps`,
+  `verify:easy-ask`, `docs/handover/weekly-progression-w6.md`
 - **A WEEK HELD AT THE CAP REPEATS EXACTLY, so `frozen_week` counts high by design (the lead's rulings, 18 Dec 2026):** a
   week held at the backstop or the estimate, and a forced or stated week the cap (`printedClimbCapKg`) binds, repeats the
   week before, weight AND reps, and a cap that binds rounds DOWN to the plate (`capToPlateKg`, the one place). The scorer's

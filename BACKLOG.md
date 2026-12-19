@@ -2,6 +2,74 @@
 
 Newest first. One line each.
 
+- [ ] **WEIGHTS THAT GO UP, W6 (19 DEC 2026, builder W6, branch `claude/weekly-progression-4`): THE LEAD'S REVIEW OF W4+W5
+  (ITEMS 1-11, ALL FIXED) AND HIS PLAYBOOK'S "THAT LOOKED EASY" QUESTION.** Main merged in first (docs/PLAYBOOK.md read).
+  CSCS calls mine unless marked, basis here. Each item has a check that FAILS on the old behaviour (mutation-proven:
+  `test:reforecast` 64 checks, 24 of 25 mutations caught, the 25th a duplicate cap now deleted; `test:ticker-steps` 42
+  checks, 10 of 11, the 11th an equivalent mutant: a barred lifter's one-step ceiling makes the two answers equal, so the
+  question cannot appear with or without the explicit guard; `verify:easy-ask` NEW, 11 checks, 7 of 7).
+  (1) OUTLIERS: the re-forecast reads the session's SETS through the testing week's reader (`readTestedSets`): impossible
+  and confirmed-outlier reps out, an untyped tick supports its own weight (said in more reps it comes down, never up), and
+  no week ahead past 1.1x the heaviest lifted (1.2x answered with nothing Hard). The fixtures are built from real sets
+  through `groupSetsBySession` (a 212-rep set makes the app's own stored max absurd: the old forecast read that).
+  (2) ONE SESSION'S MOVE: the card's kept-up path takes the plan's number only up to `sessionRaiseCeilingKg` from what he
+  lifted (one step for a barred lifter; no lifter shape given reads as barred); the re-forecast writes at most one
+  session's move a week (first week from the heaviest lifted, then from the week before as printed). Card line where it
+  stops short: "Last session done as planned — X kg today, on the way to this week's Y kg." (new wording).
+  `measure:load-progression` before/after: accessories and honest lifters unchanged within a step; the never-answering
+  ticker's main lifts caught up 2/5 -> 1/5 by week 15 (the silent two-step became the question; wk15 gap 0.95 -> 0.93).
+  (3) LATE PREGNANCY: the forecast ends with `holdLatePregnancyWeeks` over the weeks it wrote; a forecast crossing 28 weeks
+  never rises in a 28+ week (fixture: the late week at lower reps, which early in pregnancy climbs).
+  (4) NOT KNOWN: a health list not read stops the re-forecast (`healthConditionsKnown`); in `chat-gemini` the fat-loss
+  mark, the fat-loss silence and the More-detail gate ask `cautiousHealth` (not known reads as pregnant and with a
+  condition). DELIBERATELY NOT the red-flag sentence (`offerWordsProblem`): its pregnant words send someone to a midwife,
+  its ordinary words (999, NHS 111 or GP) reach everyone, pregnant included, so for "not known" the ordinary ones are the
+  safe ones; no new medical wording (Ashley's band).
+  (5) FORECAST MARKER: forecast rows carry `load_source: 'log_forecast'`, never `load_from_log`, so the coherence clamps,
+  the one-weight pass and the ramp pricer treat them as printed plan; the screen shows an estimate; the coach is told
+  "the plan's forecast from your own logged sets: about a step a week from what you lifted, a target until you lift it"
+  (new wording). Grep of `load_from_log` readers: exercise-plan loadSetByAnotherRoad / clamps, calibration-anchor,
+  coach-load-source: all now see a forecast as plan.
+  (6) UNDO: remembered ON THE PLAN, keyed on the logged SESSION: every row of each lift after the live week, in every block,
+  carries `forecast_undone: <session id>`; that session never re-forecasts the lift again (next day, a new block's carry,
+  another phone); a newer session does. The phone's localStorage key is gone. NAMED LIMIT: a rebuild that regenerates rows
+  drops the mark (the next re-forecast of that same session could then apply once more).
+  (7) WRITES: saves are ALL OR NOTHING (`saveAllOrNothing`: a failure puts back what landed; a put-back that fails is named
+  by week on the line). A plan that changed on screen while the save ran: weeks the screen still holds as read take the
+  forecast (line + Undo cover only those); a week changed meanwhile keeps the screen's version, saved back (`adoptOnto`).
+  New lines: "Your next weeks couldn't be updated from your log just now, so they're as they were. It tries again after
+  your next session." and "Only part of that saved: weeks N, M changed and the rest didn't. Reopen the app to see your
+  plan as stored." Undo's save is all or nothing too.
+  (8) ONE WEEK AT A TIME, THE SHARED WAY: each loading week is written alone (`throughWeekInBlock`), climbing by
+  `statedClimbKg` (its own cap, a bound week pinned to the week before by `pinHeldWeek`); a week he set himself is left;
+  the deload is its fraction of the LAST loading week as finally printed. Found on the way: the step was taken from an
+  unrounded target (82 not 82.5), which made every later week a plate short; the climb now steps from the week as printed.
+  (9) OWN WORKOUTS: the card's `planSessionSets` rule: a session on a date whose plan day does not hold the lift is read
+  past when lighter than the one before (at least as heavy it counts, as on the card).
+  (10) BREAKS: no raise when his last session of the lift of ANY kind (a deload week's included) is 10+ days before today
+  (the layoff bands' first threshold); the card eases the first session back instead.
+  (11) A KNOWN HEALTH CONDITION is barred from catch-up (`catchUpBarred`, `lifterContextOf().healthCondition`). Knock-on,
+  accepted: such a lifter's testing-week main lift gets the LIGHT ramp (it already never priced later blocks off a full
+  ramp; fails safe).
+  THE PLAYBOOK (his 19 Dec answers, section 4): "automatic for normal steps; ASKS when a lift looks clearly too easy".
+  Clearly too easy (the lead's definition): 3+ reps over the range's top on the LAST prescribed set, or every set at the
+  top two sessions running with no effort answer. The card then asks (new wording, his words said on the day): "That
+  looked easy last time. Go up 2.5 kg or 5 kg today?" with "+2.5 kg (92.5 kg)" / "+5 kg (95 kg)" buttons (44px), one
+  normal step or two, the larger inside one session's cap (10% lower-body compound, 5% else) and the question only when
+  the two differ; the line above it: "Well past 6 reps on your last set last time: pick your step below." / "Every set at
+  10 reps two sessions running: pick your step below." (it names no weight: the screenshot caught a first version saying
+  "95kg for now" after he had picked 92.5). Shown before an answer: what the rules earn without the question (two steps
+  where his 11 Dec "2 past the top" already gives them, else one). His pick is kept for that date on that phone (as the
+  bodyweight offer is) and the question goes once a working set is logged. Barred lifters: one step, no question. The
+  coach is told the card's question in each lift's dose line and to offer the same two steps, never a third number (the
+  dose lines are built on the phone and sent with each turn, so this needs only the frontend; the why-sheet line needs the
+  `chat-gemini` deploy). It REPLACES W5's silent two-step ('top_twice' is gone from `stepsEarned`) and the
+  outgrown jump where it would have been more than two steps (CSCS cost, named: a lift far past the range now climbs at
+  most two steps a session unless he answers; the question is the lever). Why-sheet's progression and re-forecast lines
+  rewritten. NOT built: the coach's own card for the question (the coach offers it in words); a phone-independent record
+  of his pick.
+  VERIFIED: tsc clean; `test:reforecast`, `test:ticker-steps`, `verify:easy-ask` (screenshots read), `verify:reforecast-
+  line` 27/27; `test:standards-panel` identical to W5's head. Full sweep: see the line below this entry.
 - [ ] **WEIGHTS THAT GO UP, W5 (19 DEC 2026, builder W5, branch `claude/weekly-progression-4`): THE BROWSER DRIVER FOR
   THE WEEKS-AHEAD LINE, STEP 3 (THE TICKER) AND STEP 6 (THE FOUR SMALL DEFECTS) BUILT; the full sweep below.** CSCS calls
   mine, basis here. (1) `verify:reforecast-line` NEW, the whole app (App.tsx) at 390x844, `app-boot.html?reforecast-log`
