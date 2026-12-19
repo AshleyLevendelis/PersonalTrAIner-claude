@@ -296,8 +296,9 @@ console.log('\n1. The libraries are cached separately from the app')
   // read): MEASURED 598, so 599.
   // RAISED 18 Dec 2026 by builder H2 (the workout designer: two machines in the catalogue, the kit and shape readers the
   // coach's server shares): MEASURED 599, so 600.
-  headroom('a deploy re-downloads', appGzip, 600, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 600`, appGzip < 600, appGzip)
+  // RAISED 19 Dec 2026 by builder H4 (the lead's second designer review: the high-precision routing readers the coach's server shares, the one own-workout stop on the screen, the weekly swap marks): 7c1ecca measured in a worktree at 599, MEASURED 600 here, so 601.
+  headroom('a deploy re-downloads', appGzip, 601, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 601`, appGzip < 601, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -453,9 +454,10 @@ console.log('\n2b. The coach is not on the path to first paint')
   // RAISED 16 Dec 2026 by the workout-types review fixes: MEASURED 750, so 751. Again by the re-review's (P3d): MEASURED 751, so 752. Again by P3g (the ease-off format fingerprint): MEASURED 752, so 753.
   // RAISED 18 Dec 2026 by weekly progression merged on main: MEASURED 753, so 754. AGAIN the same day (the lead's second
   // review: the health-not-read mark and the shared cap on the start-up path): MEASURED 755, so 756.
-  headroom('first paint fetches', firstLoadGzip, 756, 'kB gzipped')
+  // RAISED 19 Dec 2026 by builder H4 (the lead's second designer review: the high-precision routing readers, the one own-workout stop on the screen, the weekly swap marks): at 7c1ecca measured in a worktree 755, MEASURED 756 here, so 757.
+  headroom('first paint fetches', firstLoadGzip, 757, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 756, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 757, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -688,7 +690,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 18 Dec 2026 by builder H2 (the workout designer's catalogue machines and shared readers): MEASURED 1999, so 2000.
   // RAISED 18 Dec 2026 by builder H3 (the review fixes: the clause-by-clause kit reader and weekday words, the swap
   // put-back on the Exercise day): 1999 at 776c3e4 measured in a worktree, MEASURED 2000 here, so 2001.
-  const APP_CHUNK_BUDGET_KB = 2001
+  // RAISED 19 Dec 2026 by builder H4 (the lead's second designer review: the high-precision routing readers, the one own-workout stop on the screen, the weekly swap marks): at 7c1ecca measured in a worktree 2000, MEASURED 2002 here, so 2003.
+  const APP_CHUNK_BUDGET_KB = 2003
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1180,7 +1183,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 18 Dec 2026 by builder H2 (the workout designer, its recurrence and its words, about 20 kB): MEASURED 4355, so 4356.
   // RAISED 18 Dec 2026 by builder H3 (the designer review fixes: honest timing, kit read-back, every repeat date checked):
   // 4355 at 776c3e4 measured in a worktree, MEASURED 4369 here, so 4370.
-  const TOTAL_BUDGET_KB = 4370
+  // RAISED 19 Dec 2026 by builder H4 (the lead's second designer review: the high-precision routing readers, the one own-workout stop on the screen, the weekly swap marks): at 7c1ecca measured in a worktree 4369, MEASURED 4378 here, so 4379.
+  const TOTAL_BUDGET_KB = 4379
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

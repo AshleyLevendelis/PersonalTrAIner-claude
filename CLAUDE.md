@@ -1835,7 +1835,11 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   ("the rack's busy" stays on the gym tool); every week only on a whole weekday word tied to every/each, a plural or
   "weekly"; a weekly one checked on every date, never past her due date, the plan's end or inside a pause; the card's
   minutes are the design's real time on the app's own clock and rests; nothing slows a lift. `test:workout-designer`,
-  `verify:workout-designer`. Needs the `chat-gemini` deploy
+  `verify:workout-designer`. Needs the `chat-gemini` deploy. **WHEN IN DOUBT, THE GYM TOOL STAYS (the lead's second
+  review, 19 Dec 2026)**: a gym tool gives way only to a statement that this session is not at a gym, an ASK for a
+  circuit, intervals or a tabata (never a mention), or "only/just" tied to a kit noun away from a gym; a weekday repeats
+  only tied to every/each or weekly, and "today" in his words always wins. Held by a corpus, `test:designer-routing`
+  (0 false reroutes is the bar): a new routing word gets corpus lines both ways
 
 ### His ruling of 17 Dec 2026, weights that go up (`docs/plans/weekly-progression.md`)
 - **The weeks ahead follow his log on their own: his ruling 17 Dec 2026, "Update automatically"** (over "Offer it

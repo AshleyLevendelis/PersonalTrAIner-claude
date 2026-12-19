@@ -2,6 +2,60 @@
 
 Newest first. One line each.
 
+- [ ] **WORKOUT DESIGNER ROUTING, THE LEAD'S SECOND REVIEW FIXED, 19 DEC 2026, builder H4, branch `claude/workout-designer`
+  (needs the `chat-gemini` deploy; no migration; new wording for his sign-off below).** The review: `main` reroutes only the
+  session-kind tool and only on no-gym words; this branch rerouted shorten, rebuild and train-today through readers that
+  fired on ordinary gym talk. **The lead's principle: when in doubt, keep the gym tool** (a wrongly kept gym tool is
+  today's behaviour; a wrongly designed bodyweight workout throws away his plan and progression). BUILT FIRST, a corpus
+  gate, `test:designer-routing`: 61 gym-day messages (each with a no-punctuation twin, 103 in all) must reroute NONE of the
+  four gym tools on the app's route or the checkpoint's 'nogym' backstop, and 31 (45 with twins) must reroute all four;
+  it prints both counts: **0 false reroutes of 103, 0 missed of 45.** FIXES: (N1) `saysNoGym` is a statement that THIS
+  session is not at a gym (I'm / training / stuck at home, in a hotel or hotel room, a home workout he asks for, no gym,
+  can't get to / make the gym, skipping the gym, no time to go to the gym, no equipment or kit), busy kit checked first;
+  never "can't stay at the gym long", "won't be at the gym till 7", "not going to the gym for long", "at the gym",
+  "back at the gym", a hotel or home gym, "left my belt at home", "dumbbells at home", "working from home", a trip over
+  or to come. (N2) `formatSaid` counts only an ASK (give me / build / make / design / can I have / let's do ..., or the
+  request itself, "a 30-minute circuit", "circuit with the elliptical ..."), never a mention ("skip the intervals",
+  "my HIIT class", "I did circuit training yesterday"); numbers only from an ask and only as the shape's own. (N3)
+  `saysKitOnly` ties only / just / all I've got to a kit noun; "only have time for bench" is time; a bench is kit only as
+  a thing he has ("a bench", "the bench is taken"). Kit-only at a gym ("I'm at the gym, only have dumbbells free") keeps
+  the gym tool. (N4) a weekday repeats only tied to every/each or beside weekly; a plural in passing never; "today" or
+  "tonight" in his message always wins; sat/sun only after every/each; "regularly" and "every time" dropped. (N5) a
+  negation governs its own object ("no gym today got 10kg dumbbells" keeps them; "no dumbbells or kettlebells" carries
+  along its list). (N6) a kit word in the coach's item must be his ("Barbell Squats" is not his "squats"); the place's kit
+  holds on his own list (a barbell move at a hotel with a rope is asked about). (N7) "It's in because you asked for it"
+  only for a move HIS words named; a coach-chosen move meets every designer stop. (N8) a pregnant beginner's balance list
+  is a hard stop; the screen's own-workout picker and saved-workout check read the chat's one stop
+  (`designer-stops.ts ownWorkoutHardStop`), so "Other" or an unread injuries list refuses impact on both. (N9) weekly
+  "Instead": a day already holding a swap of his is skipped and said, never overwritten; each mark is kept on the phone
+  with the session it stood in for, and when the plan's shape changes (a rebuild, a change of days) a future mark whose
+  session changed or went is cleared (`designer-swaps.ts`, the chat's effect); a rolled-back Apply shows no done title and
+  no Undo. LOW: (L1) the safer list reads the level as known (not read = beginner); (L2) a weight the app cannot price
+  goes in without a weight and says so; (L3) Apply re-reads due date, plan end (from the snapped start) and pause, and
+  says what it left off; (L4) "4 mins" is read as 4, designed as 5 and said; (L5) busy is tied to its own piece.
+  **CSCS (the lead's): a weekly design is full-body** (squat or hinge, push, pull, trunk), so no pattern disappears from
+  those days; a one-off keeps the day's focus. Found on the way, both by evidence not reading: **his own live message of
+  10 Dec ("I don't have time to go to the gym tomorrow morning ... at home or in the hotel room") stopped rerouting** under
+  the first draft (`test:grounded-advice` went red; "to the gym" had been read as being at one), now in the corpus; and
+  **a screenshot showed the Muay Thai card "for tuesdays"**, the day reader (`workout-when.ts`) taking a plural over
+  "today", while the driver's check passed because it only looked for "Every Tuesday". Both fixed and pinned. CHECKS:
+  `test:designer-routing` 213 checks, **35 mutations, 35 caught** (two first-draft mutations were dropped: one made a
+  regex that cannot compile, one was inert alone because a second guard covers the same case, so the two were mutated
+  together); `verify:workout-designer` gains J (gym time keeps the shorten), K (Muay Thai today is today only) and L (a
+  past circuit keeps the rebuild): 74 checks, **3 mutations, 3 caught** (the first round read 0 of 3 because the harness
+  read only stdout and the driver prints its crosses to stderr: fixed, re-run). `test:bundle` budgets raised by measure
+  (each at 7c1ecca in a worktree, then here): deploy 600, first paint 756, app chunk 2002, total 4378, each +1. WORDING FOR
+  HIS SIGN-OFF (designer-words.ts): "Barbell Rows needs a barbell, which isn't in the kit you said you have there. Have you
+  got it with you? If not, tell me and I'll pick a move you can do with what you have." / "<lift>: I can't check 40 kg
+  against your plan for this one, so it goes in without a weight. Pick one on the day that leaves 2 or 3 reps in the
+  tank." / "Five minutes is the shortest I design, so this is 5, not 4: a quick warm-up and one short block." / "It
+  repeats every week, so it's full-body: a squat or hinge, a push, a pull and trunk work, so nothing your plan trains goes
+  missing on those days." / receipt "Kept: Thursday already has a swap of yours, so I've left it as it is." / the screen's
+  picker now also greys "<move> is a jumping move, and with an injury I can't place I leave those out, so it can't be
+  picked." and "<move> is a balance-heavy move, kept out while you are pregnant, so it can't be picked." NOT DONE, named:
+  which tool the real model calls is the exam's (needs the deploy and a run on his machine; `test:coach-exam-fresh` is red
+  for that reason at 7c1ecca too); an exercise name in his words still reads as kit ("barbell rows" names a barbell);
+  the swap marks live on the phone that applied them (another phone does not recheck them); H3's open items stand.
 - [ ] **STANDARDS PANEL, 18 DEC 2026, builder P1, branch `claude/standards-panel` (measures only: no edit under `src/`; no deploy, migration, model call).**
   WHY: his "no paid expert" word of 18 Dec: the answer key is published standards, cited per check, run on every change. BUILT:
   (1) `scripts/standards-panel/personas.ts`: 31 fixed people (ages 17-72, both sexes, full gym / home dumbbells / minimal kit /
