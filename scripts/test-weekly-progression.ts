@@ -16,7 +16,7 @@
 import { generateMesocycle, setRandomSource, resetRandomSource, carriedBlockMaxKg } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
-import { pinHeldWeek, prescribeLoad, impliedMaxKg, weightForMaxKg, testingWeekFactor, smallestStepKg, smallLoadStepShare, printedWeeklyStepKg, isExternallyLoaded, getLoadIncrementKg, categorize } from '../src/lib/load-prescription'
+import { pinHeldWeek, probeNextKg, prescribeLoad, impliedMaxKg, weightForMaxKg, testingWeekFactor, smallestStepKg, smallLoadStepShare, printedWeeklyStepKg, isExternallyLoaded, getLoadIncrementKg, categorize } from '../src/lib/load-prescription'
 import { planCalibrationAnchors, calibrationAnchorsFor } from '../src/lib/calibration-anchor'
 import { lifterContextOf } from '../src/lib/lifter-context'
 import { roundToPlate, loadingMode, getEquipmentFloorKg } from '../src/lib/load-prescription'
@@ -757,6 +757,11 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
   const nov = ashleyBase({ training_experience: 'novice' } as Partial<UserProfile>)
   const nr = { ...nov } as UserProfile; (nr as unknown as Record<symbol, boolean>)[LEVEL_NOT_READ] = true
   check('the improvised-load strap limit: a level not read is the beginner\'s (8 kg), a novice read is 12', improvisedStrapLimitKg(nr) === 8 && improvisedStrapLimitKg(nov) === 12, [improvisedStrapLimitKg(nr), improvisedStrapLimitKg(nov)])
+  // (W4, the lead's review of W3 item 7) "Too easy" on the card reads the same limit: a level not read never steps a
+  // backpack past the beginner's 8 kg; the novice read may reach 12.
+  const bagE = getExerciseEntry('Backpack Overhead Press')!
+  check('"Too easy" on a backpack: a level not read stops at 8 kg, a novice read climbs past it', probeNextKg(8, 'easy', bagE, nr) === 8 && probeNextKg(8, 'easy', bagE, nov) > 8,
+    [probeNextKg(8, 'easy', bagE, nr), probeNextKg(8, 'easy', bagE, nov)])
   const bag = getExerciseEntry('Backpack Overhead Press')
   if (bag) {
     const got = prescribeLoad(bag, nr, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '8-10', sets: 3, forceStartingWeightKg: 30 }).starting_weight_kg
