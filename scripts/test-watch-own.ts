@@ -184,7 +184,7 @@ console.log('\n5. The Exercise tab sends it')
   const panel = strip(read('src/components/exercise/TodayPanel.tsx'))
   const link = strip(read('src/components/exercise/WatchLink.tsx'))
   check('a day swapped away sends the plan\'s session only once he trains it anyway', /const planOnWatchToday = showsTodaysSession && !!workout && \(!\(swappedToday \|\| todayCell\?\.swappedForActivity\) \|\| status !== 'idle'\)/.test(panel))
-  check('his workout today and the days ahead are worked out from the phone\'s record of them', /watchOwnToday\(\{ today, planShown:/.test(panel) && /watchOwnDay\(d\.date, watchOwnPlans\)/.test(panel))
+  check('his workout today and the days ahead are worked out from the phone\'s record of them', /ownMod\.watchOwnToday\(\{ today, planShown:/.test(panel) && /ownMod\.watchOwnDay\(d\.date, watchOwnPlans\)/.test(panel) && /import\('@\/lib\/watch-own'\)/.test(panel))
   check('...and handed to the watch even on a day with nothing of the plan\'s', /\(watchOwn\?\.mode \?\? 'none'\) !== 'none'/.test(panel) && (panel.match(/own=\{watchOwn\}/g) ?? []).length === 2)
   check('the list\'s ticks never take one of his sets; his own tick does', /sets\.filter\(x => x\.date === today && !isOwnWatchSet\(x\)\)/.test(link) && /ownWatchSetStep\(w, \{/.test(link))
   check('instead: his rows alone, his name, his start; alongside: the plan\'s first',

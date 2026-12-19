@@ -27,7 +27,7 @@ import type { OwnPlan, PlanLift } from './own-workout-plans'
 import type { RoundConfig } from './timer-engine'
 import type { WatchRow } from './watch-session'
 
-export const OWN_ROW_PREFIX = 'own:'
+const OWN_ROW_PREFIX = 'own:'
 const CIRCUIT_KEY_PREFIX = 'circuit:'
 
 /** A designed circuit, for the watch: what its Start sends (`key`), its name and its two lines. */
@@ -48,7 +48,7 @@ export interface WatchOwnToday {
 const NONE: WatchOwnToday = { mode: 'none', ref: null, name: '', rows: [], circuit: null, started: null, finished: false }
 
 /** The notch the watch's − / + moves a weight by: the phone's own rule (TodayPanel's plan rows). */
-export function watchStepKg(name: string): number | undefined {
+function watchStepKg(name: string): number | undefined {
   const entry = getExerciseEntry(name)
   if (!entry) return undefined
   const mode = loadingMode(entry)

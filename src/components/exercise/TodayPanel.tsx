@@ -140,7 +140,6 @@ import type { LoadSource } from './LoadChip'
 import { isPhoneApp } from '@/lib/steps-store'
 import { watchCardioOf, withTodayChange, readTodayChange, subscribeTodayChange } from '@/lib/planned-rounds'
 import { pendingWatchFinish, noteWatchFinish, watchFinishStep, waitingWatchSets, subscribeWatchSets, type WatchRow, type WatchDay } from '@/lib/watch-session'
-import { watchOwnToday, watchOwnDay } from '@/lib/watch-own'
 import { loadOwnWorkouts, subscribeOwnWorkouts } from '@/lib/own-workout'
 import { ownPlans, subscribeOwnPlans } from '@/lib/own-workout-plans'
 import { getActiveSessionRecord } from '@/lib/active-session-store'
@@ -1799,12 +1798,15 @@ export function TodayPanel({
     : null
 
   // HIS OWN WORKOUTS FOR THE WATCH (WA1, watch-own.ts): read off this phone's own record of them, kept live.
+  // Its own download, the phone app only (off the first paint, test:bundle).
+  const [ownMod, setOwnMod] = useState<typeof import('@/lib/watch-own') | null>(null)
+  useEffect(() => { if (isPhoneApp()) void import('@/lib/watch-own').then(m => setOwnMod(() => m)).catch(() => {}) }, [])
   const [ownSeen, setOwnSeen] = useState(0)
   useEffect(() => { const a = subscribeOwnWorkouts(() => setOwnSeen(n => n + 1)); const b = subscribeOwnPlans(() => setOwnSeen(n => n + 1)); return () => { a(); b() } }, [])
   void ownSeen
   const watchOwnPlans = isPhoneApp() && profileId ? ownPlans(profileId) : []
-  const watchOwn = isPhoneApp() && profileId && !peekDay
-    ? watchOwnToday({ today, planShown: planOnWatchToday && !!workout && (workout.exercises.length > 0 || !!workout.plannedActivity) && !isMovedAway, workouts: loadOwnWorkouts(profileId), plans: watchOwnPlans })
+  const watchOwn = ownMod && isPhoneApp() && profileId && !peekDay
+    ? ownMod.watchOwnToday({ today, planShown: planOnWatchToday && !!workout && (workout.exercises.length > 0 || !!workout.plannedActivity) && !isMovedAway, workouts: loadOwnWorkouts(profileId), plans: watchOwnPlans })
     : null
   watchOwnInsteadRef.current = watchOwn?.mode === 'instead'
 
@@ -1839,7 +1841,7 @@ export function TodayPanel({
     const merged: WatchDay[] = []
     for (const d of stripWeek.days.filter(x => x.date > today)) {
       const plan = days.find(x => x.date === d.date)
-      const own = watchOwnDay(d.date, watchOwnPlans)
+      const own = ownMod ? ownMod.watchOwnDay(d.date, watchOwnPlans) : []
       if (!plan && own.length === 0) continue
       merged.push({
         date: d.date, title: plan?.title ?? own[0].name, cardio: plan?.cardio ?? null,

@@ -43,7 +43,7 @@ async function main() {
   for (const f of ['WatchSync.java', 'PhoneTimer.java', 'IntervalFlow.java', 'LiftFlow.java']) copyFileSync(`${W}${f}`, join(src, f))
   writeFileSync(join(src, 'TodayStore.java'), `package uk.co.personaltrainerapp.wear;
 final class TodayStore {
-    static final class Exercise { String id; String name; int sets; String reps; String load; int restSeconds; boolean perSide; int nextReps = -1; boolean planOnly; int[] warmReps = new int[0]; double[] warmKg = new double[0]; int[] warmN; boolean[] warmSaved; int warmRest; boolean byFeel; double kg = -1; }
+    static final class Exercise { String id; String name; int sets; String reps; String load; int restSeconds; boolean perSide; int nextReps = -1; boolean planOnly; int[] warmReps = new int[0]; double[] warmKg = new double[0]; int[] warmN; boolean[] warmSaved; int warmRest; boolean byFeel; double kg = -1; String part = ""; }
 }
 `)
   writeFileSync(join(src, 'LiveCheck.java'), `package uk.co.personaltrainerapp.wear;
@@ -202,8 +202,9 @@ public final class LiveCheck {
   check('the gate can fail: W1b rejects the three-argument call that flickered', !fourArgs('setExerciseLive(keepExerciseLive(true, seen, Date.now()))'))
   check('W2. "in reach" is the phone link\'s own connected answer, false on any failure', /export async function watchConnected\(\): Promise<boolean> \{[\s\S]{0,120}try \{ return \(await a\.status\(\)\)\.connected === true \} catch \{ return false \}/.test(bridgeT))
   check('W3. the list sends its session\'s start with today\'s note, none while the watch\'s End waits here, and that End reads to the watch as finished',
-    /started: phoneStartForWatch\(status, startedAtIso, endedOnWatch\)/.test(linkT) && /startedAtIso, restEndsAt/.test(linkT)
-    && /finished: finished \|\| endedOnWatch,/.test(linkT) && /setEndedOnWatch\(pendingWatchFinish\(\)\?\.date === today\); f\(\); return subscribeWatchSets\(f\)/.test(linkT))
+    /started: instead \? \(endedOnWatch \? null : own!\.started\) : phoneStartForWatch\(status, startedAtIso, endedOnWatch\)/.test(linkT) && /startedAtIso, restEndsAt/.test(linkT)
+    // WA1: his own workout today ends as its own (instead); the plan's session as before.
+    && /finished: instead \? own!\.finished \|\| endedOnWatch : finished \|\| endedOnWatch,/.test(linkT) && /started: instead \? \(endedOnWatch \? null : own!\.started\)/.test(linkT) && /setEndedOnWatch\(pendingWatchFinish\(\)\?\.date === today\); f\(\); return subscribeWatchSets\(f\)/.test(linkT))
   const lis = strip(read(`${W}TodayListenerService.java`)), act = strip(read(`${W}MainActivity.java`)), svc = strip(read(`${W}WorkoutService.java`)), store = strip(read(`${W}TodayStore.java`))
   check('W4. the watch notes a phone start already part of its workout, and otherwise wakes once per start only for a FRESH one, by the same rule, never over a running or unsaved workout, never without heart permission',
     /if \(phoneStart > 0 && WorkoutService\.LIVE\.running && "lift"\.equals\(WorkoutService\.LIVE\.kind\)\) TodayStore\.followedStart\(this, phoneStart\);/.test(lis)
