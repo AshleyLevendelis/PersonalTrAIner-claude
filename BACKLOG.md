@@ -46,8 +46,17 @@ Newest first. One line each.
   paint MEASURED 757, so 758; app chunk 2004, so 2005). `REFORECAST_UNDONE_LINE` un-exported (`test:no-dead-code` was 41
   of 40 at W4's head). Main: nothing to merge (origin/main 3ff77eb is this branch's base; the standards panel is in it).
   NEW WORDING for his sign-off: "Hit 10 reps on every set two sessions running, so two steps: up to 105kg. Reps reset
-  toward the bottom of the range." and the why-sheet line; W4's lines above still await it. SWEEP: see the line after this
-  entry is updated.
+  toward the bottom of the range." and the why-sheet line; W4's lines above still await it. FULL SWEEP at bd15e97, in
+  separate worktrees: `test:` 585 of 591 passed (`test:quality` included: floor held); `verify:` 306 of 307 (the harness
+  built once, each driver run as written, four slices of about 80). Environmental, each said in its own words:
+  `test:meal-quality` (no Supabase variables), `test:schema-parity` (could not link TEST), `verify:rls` ("No database to
+  read"), `test:coach-exam-fresh` (the coach changed since the exam: his machine). REAL, three, all fixed after the sweep
+  (aa94456, then the next commit) and their gates re-run green: `test:harness-clock` (my driver's flag `reforecast-today=1`
+  read as a typed date: renamed `?reforecast-log`), and two in W4's `reforecast.ts`, which came after W4's last sweep:
+  `test:local-dates` (the "day before" was a UTC `toISOString` date: now `session-move` addDays, local) and
+  `test:plan-update` (every plan saver needs a reason: the re-forecast's added). `verify:reforecast-line` re-run 27 of 27
+  after both. `test:standards-panel` against main (3ff77eb): identical (0 hard; soft B1=1 B2=5 B8=5 B11=3 B14=2 C3=5
+  C6=25) except report-only B4 (a printed week-to-week step outside 2-10%) 5 -> 4.
 - [ ] **WEIGHTS THAT GO UP, W4 (19 DEC 2026, builder W4, branch `claude/weekly-progression-4`): THE LEAD'S REVIEW OF W3
   FIXED, AND STEP 2 "UPDATE AUTOMATICALLY" BUILT; steps 3 and 6, the browser driver and the full sweep handed over
   (`docs/handover/weekly-progression-w4.md`).** CSCS calls on items 6-10 are the lead's; the rest mine, basis below.

@@ -13,7 +13,9 @@ handover (`weekly-progression-w4.md`) is the one before.
    never for a barred lifter. `test:ticker-steps`.
 3. **Step 6, the four small defects**, each re-measured on the old code: 1, 2 and 4 fixed; 3 is not a defect as stated
    (pinned). `test:ticker-steps` §3-6.
-4. Main: nothing to merge (3ff77eb is the base). Full sweep: results in the BACKLOG entry's last line and below.
+4. Main: nothing to merge (3ff77eb is the base). Full sweep at bd15e97: `test:` 585/591, `verify:` 306/307; the four
+   environmental (meal-quality, schema-parity, rls, coach-exam-fresh) and three real ones, all fixed and re-run green
+   (harness-clock, local-dates, plan-update). `test:standards-panel`: same as main except report-only B4 5 -> 4.
 
 ## What the lead should decide
 
