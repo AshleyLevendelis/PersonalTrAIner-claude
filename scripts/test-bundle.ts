@@ -1177,7 +1177,9 @@ console.log('\n3. Nothing has crept back up')
   // 4332 (over by under 1), so 4333.
   // RAISED 18 Dec 2026 by the lead's merge of both (weights follow-ups and the home fix together): MEASURED 4334, so 4335.
   // RAISED 19 Dec 2026 by W4 (the review of W3 and the re-forecast): MEASURED 4341, so 4342.
-  const TOTAL_BUDGET_KB = 4342
+  // RAISED 19 Dec 2026 by W6 (the lead's review of W4+W5, eleven fixes, and the "That looked easy" question; the
+  // re-forecast now loads on demand, so first paint did not grow): MEASURED 4352, so 4353.
+  const TOTAL_BUDGET_KB = 4353
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

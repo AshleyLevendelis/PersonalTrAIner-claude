@@ -207,7 +207,9 @@ console.log('\n[8] Today\'s weight against the plan\'s own week')
   const plan = (over: Record<string, unknown>) => ({ printedKg: 45, printedThenKg: 40, todayIsDeload: false, lastWasDeload: false, ...over })
 
   const followed = cardLoadFor(rec({}), plan({}), BENCH)
-  check('8a. a session done as written follows the plan: held at 40 by the log, the plan says 45, the card says 45', followed.weightKg === 45 && followed.didProgress === true, followed)
+  // RE-ANCHORED 19 Dec 2026 (W6, the lead's review of W4+W5, item 2): the plan's number is taken only up to one session's
+  // move from what he lifted (sessionRaiseCeilingKg; no lifter shape given reads as barred: one step). 40 -> 45 is 12.5%.
+  check('8a. a session done as written follows the plan, one session\'s move at a time: held at 40 by the log, the plan says 45, the card says 42.5', followed.weightKg === 42.5 && followed.didProgress === true && /on the way to this week's 45kg/.test(followed.note), followed)
   check('8b. ...and says why', /done as planned/.test(followed.note) && /45kg/.test(followed.note), followed.note)
   const under = cardLoadFor(rec({ weightKg: 35, lastWeightKg: 35 }), plan({}), BENCH)
   check('8c. a session lifted UNDER the plan stays on the log (her 14 Sep one-number ruling): 35, not 45', under.weightKg === 35, under)
@@ -225,8 +227,13 @@ console.log('\n[8] Today\'s weight against the plan\'s own week')
   // starts at the plan's number and the card still says why; it had said "done as planned" over a search it was running.
   const easyNote = 'Too easy last time, so today starts at 44kg. Go up again if it\'s still easy: your heaviest good set becomes your weight.'
   const easyBelowPlan = cardLoadFor(rec({ weightKg: 44, findWeight: true, effort: 'easy', didProgress: true, note: easyNote }), plan({ printedKg: 47.5 }), BENCH)
-  check('8h2. too easy below the plan\'s next number: the search starts at the plan\'s 47.5, and still says it was too easy',
-    easyBelowPlan.weightKg === 47.5 && easyBelowPlan.findWeight === true && /^Too easy last time, so today starts at 47\.5kg\./.test(easyBelowPlan.note) && !/done as planned/.test(easyBelowPlan.note), easyBelowPlan)
+  // RE-ANCHORED 19 Dec 2026 (W6, item 2): the plan's 47.5 is more than one session's move from the 40 he lifted, so the
+  // search starts at its own 44 (still a find-your-weight session, still saying why); a plan within reach still wins (8h3).
+  check('8h2. too easy below the plan\'s next number, the plan out of one session\'s reach: the search starts at its own 44, and says it was too easy',
+    easyBelowPlan.weightKg === 44 && easyBelowPlan.findWeight === true && /^Too easy last time, so today starts at 44kg\./.test(easyBelowPlan.note) && !/done as planned/.test(easyBelowPlan.note), easyBelowPlan)
+  const easyNearPlan = cardLoadFor(rec({ weightKg: 41, findWeight: true, effort: 'easy', didProgress: true, note: easyNote.replace('44kg', '41kg') }), plan({ printedKg: 42.5 }), BENCH)
+  check('8h3. ...the plan\'s number within one session\'s move (42.5) starts the search there, and still says it was too easy',
+    easyNearPlan.weightKg === 42.5 && easyNearPlan.findWeight === true && /^Too easy last time, so today starts at 42\.5kg\./.test(easyNearPlan.note), easyNearPlan)
 
   // DELOAD WEEKS. The old card took the log's number whatever the week was.
   const deloadFollowed = cardLoadFor(rec({ weightKg: 102.5, lastWeightKg: 100, didProgress: true }), plan({ printedKg: 70, printedThenKg: 100, todayIsDeload: true }), BENCH)
@@ -310,13 +317,16 @@ console.log('\n[outgrown] Far past the top of the range moves more than one step
   const squat = { id: getExerciseId('Barbell Squats'), name: 'Barbell Squats' }
   rows = session('2026-09-23', [[100, 20], [100, 20], [100, 20]], null, squat)
   const sq = await getDoubleProgressionRecommendation('p1', squat.name, TODAY, 10, CTX)
-  check('O6b. ...and the 10% cap for a lower-body compound (110)', sq?.weightKg === 110 && /Well past 10 reps/.test(sq?.note ?? ''), sq)
+  // RE-ANCHORED 19 Dec 2026 (W6, his playbook: clearly too easy ASKS): the squat's 10% would allow 110, but the question's
+  // larger answer is two steps (105), shown here because his 11 Dec "2 past the top" already earns two.
+  check('O6b. ...a lower-body compound far past the top is ASKED (one step or two), never more than two unasked (105)', sq?.weightKg === 105 && sq.easyAsk?.largeKg === 105 && /Well past 10 reps/.test(sq?.note ?? ''), sq)
   // RE-ANCHORED 19 Dec 2026 (W5, weekly progression step 3): four silent sessions at the top is now "two running", two
   // steps (test:ticker-steps). One step is the top reached ONCE: the session before fell a rep short.
   const plain = await ask(session('2026-09-02', topped(100)), session('2026-09-09', topped(100)), session('2026-09-16', [[100, 10], [100, 10], [100, 9]]), session('2026-09-23', topped(100)))
   check('O7. hitting just the top once, past a lift\'s first three sessions, is still one step', plain?.weightKg === 102.5, plain)
   const twice = await ask(session('2026-09-02', topped(100)), session('2026-09-09', topped(100)), session('2026-09-16', topped(100)), session('2026-09-23', topped(100)))
-  check('O7c. ...and at the top two sessions running with no answer, two steps (step 3)', twice?.weightKg === 105, twice)
+  // RE-ANCHORED 19 Dec 2026 (W6, his playbook): two silent tops ASK, one step shown until he answers.
+  check('O7c. ...and at the top two sessions running with no answer, the card asks (102.5 or 105), one step shown', twice?.weightKg === 102.5 && twice.easyAsk?.largeKg === 105, twice)
   const early = await ask(session('2026-09-23', topped(100)))
   check('O7b. ...and two in its first three (catch-up)', early?.weightKg === 105 && /first sessions on this lift/.test(early?.note ?? ''), early)
   const wild = await ask(session('2026-09-23', [[100, 40], [100, 40], [100, 40]]))

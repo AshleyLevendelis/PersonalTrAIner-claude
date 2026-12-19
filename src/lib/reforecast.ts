@@ -63,7 +63,7 @@ function loadingSessionsInBlock(sessions: readonly ExerciseHistorySession[], mes
 }
 
 /** A session's logged sets in the one reader's shape (readTestedSets). Warm-ups and drops never reach the history read. */
-export function setsOfSession(s: ExerciseHistorySession): ExerciseSetLog[] {
+function setsOfSession(s: ExerciseHistorySession): ExerciseSetLog[] {
   return s.sets.map(r => ({
     user_id: '', date: s.date, exercise_name: '', set_number: r.setNumber, weight_kg: r.weightKg, reps_completed: r.repsCompleted,
     is_bodyweight: r.isBodyweight, rpe: r.rpe, is_warmup: false, drop_index: 0,
@@ -80,7 +80,7 @@ const heaviestOf = (s: ExerciseHistorySession) => s.sets.reduce((m, r) => (!r.is
  *   - A SESSION FROM BEFORE A BREAK RAISES NOTHING: one whose date is a layoff band away from today (10+ days,
  *     layoff.ts) is not evidence about the weeks ahead; the card eases the first session back instead.
  */
-export function forecastSession(sessions: readonly ExerciseHistorySession[], name: string, mesocycle: readonly MesocycleWeek[], planCreatedAt: string, today: string, everySession: readonly ExerciseHistorySession[] = sessions): ExerciseHistorySession | null {
+function forecastSession(sessions: readonly ExerciseHistorySession[], name: string, mesocycle: readonly MesocycleWeek[], planCreatedAt: string, today: string, everySession: readonly ExerciseHistorySession[] = sessions): ExerciseHistorySession | null {
   const newest = [...sessions].sort((a, b) => b.date.localeCompare(a.date))
   if (newest.length === 0) return null
   const offPlan = (date: string) => {
@@ -117,7 +117,7 @@ const topOf = (label: string | undefined | null): number | null => {
  * down, in fewer it never goes past the tick). The reader's cap (1.1x the heaviest lifted, 1.2x answered with nothing
  * Hard) is the planner's, applied once beside one session's move.
  */
-export function logSupportsKg(t: TestedSets, sessionTop: number | null, weekReps: string | undefined): number | null {
+function logSupportsKg(t: TestedSets, sessionTop: number | null, weekReps: string | undefined): number | null {
   let best: number | null = null
   if (t.e1rmKg != null) best = carriedForRepRange(t.e1rmKg, weekReps)
   if (t.tickKg > 0 && sessionTop != null) {
@@ -418,7 +418,7 @@ export function reforecastLine(moves: readonly ReforecastMove[]): string | null 
 
 const REFORECAST_UNDONE_LINE = 'Put back as it was. It moves again after your next logged session.'
 /** (Item 7, new wording for his sign-off) The forecast could not be saved, and nothing changed. */
-export const REFORECAST_NOT_SAVED_LINE = "Your next weeks couldn't be updated from your log just now, so they're as they were. It tries again after your next session."
+const REFORECAST_NOT_SAVED_LINE = "Your next weeks couldn't be updated from your log just now, so they're as they were. It tries again after your next session."
 /** (Item 7) A save that half landed and could not be put back: the weeks it left changed are named. */
 export function reforecastPartLine(weeks: readonly number[]): string {
   return `Only part of that saved: week${weeks.length > 1 ? 's' : ''} ${weeks.join(', ')} changed and the rest didn't. Reopen the app to see your plan as stored.`

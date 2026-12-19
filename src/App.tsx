@@ -88,7 +88,7 @@ import { checkForConsistencyHold } from '@/lib/block-consistency'
 import { checkForLoadSuggestions, confirmLoadSuggestion, declineLoadSuggestion } from '@/lib/load-suggestions'
 import { checkForWeightBasisOffer, confirmWeightBasisOffer, declineWeightBasisOffer, planHasAssumedBodyLoads } from '@/lib/weight-basis-offer'
 import { applyCalibrationAnchors, calibrationAnchorMessage, sweepCalibrationWeek, type RampFinishFacts } from '@/lib/calibration-anchor'
-import { applyReforecast, undoReforecast, adoptOnto, isFailedReforecast, reforecastPartLine, type AppliedReforecast } from '@/lib/reforecast'
+import type { AppliedReforecast } from '@/lib/reforecast'
 import { getRevealSpeed, saveRevealSpeed, DEFAULT_REVEAL_SPEED, type RevealSpeed } from '@/lib/reveal-speed-store'
 import { readBootSnapshot, saveBootSnapshot, clearBootSnapshot, type BootSnapshot } from '@/lib/boot-cache'
 import { clearKeptWeeks } from '@/lib/week-read-cache'
@@ -3113,9 +3113,13 @@ function App() {
     if (!profile?.id || !planReady || !sweepToday || !adaptationsKnown) return
     let live = true
     const basis = mesocycleNow.current
-    applyReforecast({
-      profileId: profile.id,
-      profile: poolProfile ?? profile,
+    const pid = profile.id
+    const sweepProfile = poolProfile ?? profile
+    // LOADED ON DEMAND (test:bundle): the re-forecast pulls the progression engine and the testing week's reader, which
+    // the first paint never needs.
+    void import('@/lib/reforecast').then(({ applyReforecast, adoptOnto, isFailedReforecast, reforecastPartLine }) => applyReforecast({
+      profileId: pid,
+      profile: sweepProfile,
       current: () => mesocycleNow.current,
       planCreatedAt: mesocycleCreatedAt ?? profile.created_at ?? "",
       today: sweepToday,
@@ -3128,7 +3132,6 @@ function App() {
       // THE SCREEN MOVED WHILE IT SAVED: the weeks the screen still holds as read take the forecast; a week the screen
       // changed keeps the screen's version, saved back so the phone and the stored plan agree (adoptOnto). Never saved
       // and unsaid: whatever stands is drawn with its line and Undo.
-      const pid = profile.id as string
       const adopted = mesocycleNow.current === basis ? { next: r.next, applied: r, resave: [] } : adoptOnto(mesocycleNow.current, r)
       if (adopted.resave.length > 0) {
         await Promise.all(adopted.resave.map(w => saveMesocycleWeek(pid, w))).catch(err => {
@@ -3139,12 +3142,13 @@ function App() {
       if (!adopted.applied) return
       setMesocycle(adopted.next)
       setReforecast({ applied: adopted.applied, line: adopted.applied.line, undoUntil: Date.now() + 10 * 60 * 1000 })
-    }).catch(err => console.error('[reforecast] the sweep failed:', err))
+    })).catch(err => console.error('[reforecast] the sweep failed:', err))
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id, planReady, mesocycleCreatedAt, sweepToday, logsVersion, coachDataVersion, adaptationsKnown, finishedOn])
   const handleReforecastUndo = async (): Promise<{ ok: boolean; text: string }> => {
     if (!profile?.id || !reforecast?.applied) return { ok: false, text: 'Nothing to put back.' }
+    const { undoReforecast } = await import('@/lib/reforecast')
     const r = await undoReforecast(profile.id, reforecast.applied, mesocycleNow.current)
     if (r.ok) setMesocycle(r.next)
     setReforecast(prev => (prev ? { ...prev, said: r.text } : prev))
