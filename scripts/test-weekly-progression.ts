@@ -978,6 +978,24 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
     }
   }
   check(`a holding lifter at the estimate buys no rep (${atEst} rows at it)`, atEst >= 5 && bought.length === 0, bought.slice(0, 4))
+  // (W4, the lead's CSCS decision on W3's note) A HELD TRUNK OR ISOLATION MOVE CLIMBS REPS, THEN HOLDS: never frozen with no
+  // lever ('held'), and its reps are bought only where the weight still fits the estimate at them (3 bought here, measured).
+  let isoHeld = 0, isoBought = 0
+  const isoOver: string[] = []
+  for (const w of plan) {
+    if (w.is_deload || w.isCalibrationWeek) continue
+    for (const d of w.days) for (const ex of d.exercises) {
+      const entry = getExerciseEntry(ex.name)
+      if (!entry || entry.mechanics_tier !== 'tier3_isolation' || ex.suggested_load_kg == null) continue
+      if (ex.rep_bump === 'held') isoHeld++
+      if (ex.rep_bump !== 'bought') continue
+      isoBought++
+      const est = prescribeLoad(entry, hp, { targetRpeLabel: ex.intensity, repRangeLabel: ex.reps, sets: ex.sets, isFirstBlock: (w.block_number ?? 1) === 1 }).starting_weight_kg
+      if (est != null && ex.suggested_load_kg > est + 1e-9) isoOver.push(`w${w.week_number} ${ex.name} ${ex.suggested_load_kg}x${ex.reps} > est ${est}`)
+    }
+  }
+  check(`a held isolation move climbs reps rather than freezing (${isoBought} reps bought, ${isoHeld} frozen)`, isoBought >= 2 && isoHeld === 0, { isoBought, isoHeld })
+  check('...and never past its estimate at the reps it buys (a holding lifter)', isoOver.length === 0, isoOver.slice(0, 4))
 }
 
 // 10. THE LEAD'S REVIEW OF W3 (19 Dec 2026), item 6: A HELD WEEK EQUALS THE WEEK BEFORE, EXACTLY, on every road. Every
