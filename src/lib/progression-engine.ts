@@ -390,7 +390,7 @@ export function sessionHoldReason(working: readonly ExerciseSetLog[], opts: { ra
   return null
 }
 /** A prescribed set under the bottom of `range` (sets past the prescribed count are read past). The card's "short of the range". */
-export function fellShortOfRange(working: readonly ExerciseSetLog[], range: readonly [number, number] | null, prescribedSets?: number | null): boolean {
+function fellShortOfRange(working: readonly ExerciseSetLog[], range: readonly [number, number] | null, prescribedSets?: number | null): boolean {
   if (range == null) return false
   const counted = prescribedSets != null && working.length > prescribedSets ? [...working].sort((a, b) => a.set_number - b.set_number).slice(0, prescribedSets) : working
   return counted.some(s => s.reps_completed < range[0])

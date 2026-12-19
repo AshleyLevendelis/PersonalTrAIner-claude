@@ -149,7 +149,7 @@ function floorMainLift(w: MesocycleWeek, dayName: string, i: number, his: Exerci
  * plan FORECAST from his log is carried as a forecast, never stamped as one he lifted (the coach would call a forecast
  * "your own logged sets"). A row that held both marks keeps both. Anything else is carried as before.
  */
-export function carriedMark(his: Pick<Exercise, 'load_source' | 'load_from_log'>): { as?: 'forecast'; liftedToo?: boolean } {
+function carriedMark(his: Pick<Exercise, 'load_source' | 'load_from_log'>): { as?: 'forecast'; liftedToo?: boolean } {
   return his.load_source === 'log_forecast' ? { as: 'forecast', liftedToo: !!his.load_from_log } : {}
 }
 
