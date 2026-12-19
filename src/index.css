@@ -1924,5 +1924,6 @@ html body[data-scroll-locked] {
 }
 
 /* THE BROWSER'S OWN CONTROLS FOLLOW THE THEME (QA walk, 10 Nov 2026): on the dark themes the date picker's calendar
-   icon was black on near-black. Every theme is dark (27 Nov 2026), so one dark scheme. */
-:root { color-scheme: dark; }
+   icon was black on near-black. Dark themes get the dark scheme; a light canvas keeps its own light one (the light
+   themes are back, 19 Dec 2026), so this rule must not apply there or it outranks the theme's own (same specificity, later). */
+:root:not([data-canvas="light"]) { color-scheme: dark; }
