@@ -114,13 +114,10 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
     if (!profileId) return
     const ahead = dates.filter(d => d >= today)
     if (ahead.length === 0) return
-    void Promise.all([import('@/lib/daily-tracking'), import('@/lib/designer-swaps')]).then(async ([m, ds]) => {
-      // BY THE WORKOUT'S ID, NEVER ITS NAME (3a / 3d, the lead's third review): each day is cleared under the name its own
-      // mark wrote there, so a renamed workout still puts its days back, and a day another workout holds is left alone.
-      const plan = ds.releasePlanFor(ds.readDesignerSwaps(profileId), p.id, p.name, ahead)
-      const results = await Promise.all(plan.map(x => m.clearSwapIfNamed(profileId, x.date, x.activity)))
-      // Only a mark whose day was put back is forgotten; one whose day names something else is not this one's to drop.
-      ds.forgetDesignerSwaps(profileId, plan.filter((_, k) => results[k] === 'cleared').map(x => x.date), p.id)
+    void import('@/lib/daily-tracking').then(async m => {
+      const results = await Promise.all(ahead.map(d => m.clearSwapIfNamed(profileId, d, p.name)))
+      // Its kept marks go with it (designer-swaps.ts), so a later plan change never reads a mark that is not there.
+      void import('@/lib/designer-swaps').then(ds => ds.forgetDesignerSwaps(profileId, ahead.filter((_, k) => results[k] !== 'failed'))).catch(() => {})
       if (results.includes('cleared')) onDayChanged?.()
       if (results.includes('failed')) setPlanStop(`Couldn't put the plan's session back on ${results.filter(r => r === 'failed').length === 1 ? 'that day' : 'those days'}. Check your signal and take it off again.`)
     }).catch(() => setPlanStop("Couldn't put the plan's session back. Check your signal and take it off again."))

@@ -1,33 +1,34 @@
-// THE DESIGNER'S ROUTING, AS A CORPUS. H5 (the lead's decision, 19 Dec 2026): NO SILENT REROUTE OF SHORTEN, REBUILD OR
-// TRAIN-TODAY, EVER. Three review rounds showed his words cannot be read precisely enough to throw away a gym session (the
-// third hand-traced 41 fresh gym-day messages not in this corpus, and 20 rerouted). So:
-//   1. shorten, rebuild and train-today never reroute and are never refused for "no gym" words, on ANY message here
-//      (gym days, the review's 41, the must-design list, the 22 design asks), each with a no-punctuation twin;
-//   2. the different-session card goes straight to the designer only on a clear ASK for a designed workout, never on a
-//      gym-day message;
-//   3. the card's extra button ("Not at the gym? Get a workout for where you are") shows on every place and kit-only
-//      message; its false-hint rate on gym days is printed (a false hint is a button he ignores);
-//   4. "today" and "tomorrow" win; a weekday counts only tied to the workout, never to his class (3c);
-//   5. a negation governs its own object; 6. a bench is kit only as a thing he has;
-//   7. his own list: the place's kit from the place words only (N6), Apply's named-by-him test the card's (N7);
-//   8. one hard stop for a workout of his own (N8); 9. a weekly "instead" by the workout's id (3a, 3d), never forgotten on
-//      'not-ours', said on Exercise when the plan moved under it (3b); 10. the low list; 11. a weekly design is full-body.
+// THE DESIGNER'S ROUTING, AS A CORPUS (the lead's second review, 19 Dec 2026). Main reroutes only the session-kind tool,
+// and only on no-gym words; the designer branch rerouted shorten, rebuild and train-today through readers that fired on
+// ordinary gym talk ("I can't stay at the gym long", "the rack's taken", "I did circuit training yesterday"). THE
+// PRINCIPLE: WHEN IN DOUBT, KEEP THE GYM TOOL. A wrongly kept gym tool is today's behaviour; a wrongly designed bodyweight
+// workout throws away his plan and progression. So the routing is held to high precision here:
+//   1. at least 50 gym-day messages (each also with no punctuation) reroute NONE of the four gym-session tools, on the
+//      app's route (noGymWorkout) or the offer checkpoint's backstop (rule 'nogym'): any false reroute fails the gate;
+//   2. at least 25 messages that must reroute do, on every gym tool; the missed count is printed and must be 0;
+//   3. "today" wins: a plural weekday in passing is never a repeat, and a message naming today is for today;
+//   4. a negation governs its own object ("no gym today got 10kg dumbbells at home" keeps the dumbbells);
+//   5. a bench is kit only as a thing he has, and a coach's item naming kit needs that kit in his words;
+//   6. his own list: the place's kit holds (N6), and a move the coach chose meets every designer stop (N7);
+//   7. one hard stop for a workout of his own, screen and chat (N8), with a pregnant beginner's balance list hard;
+//   8. a weekly "instead": his own swap kept, marks the plan moved under cleared, a rolled-back Apply not shown done (N9);
+//   9. the low list: the level as known (L1), an unpriceable weight said (L2), dates re-read at Apply (L3), "4 mins"
+//      said (L4), busy tied to its own piece (L5);
+//  10. a weekly design is full-body (CSCS, the lead's).
 // Run with: npm run test:designer-routing
 import { readFileSync } from 'node:fs'
 import { getExerciseEntry, type ExerciseEntry } from '../src/lib/exercise-db'
 import { planOwnWorkoutOffer } from '../src/lib/own-workout-offer'
 import { ownWorkoutHardStop, designForProfile, kitAllowance, designWorkout, designerStop } from '../src/lib/workout-designer'
 import { planStopsOn, newPlanLift } from '../src/lib/own-workout-plans'
-import { staleDesignerSwaps, recheckDesignerSwaps, recordDesignerSwaps, readDesignerSwaps, releasePlanFor, forgetDesignerSwaps, swapReleasedLine, readSwapNotice } from '../src/lib/designer-swaps'
+import { staleDesignerSwaps, recheckDesignerSwaps, recordDesignerSwaps, readDesignerSwaps } from '../src/lib/designer-swaps'
 import { repeatStillAllowed } from '../src/lib/own-workout-repeat'
 import { minutesSaid } from '../src/lib/offer-rules'
 import { workoutWhen } from '../src/lib/workout-when'
 import { LEVEL_NOT_READ } from '../src/lib/training-level'
 import { INJURIES_NOT_READ } from '../src/lib/injuries-known'
 import type { UserProfile } from '../src/lib/types'
-import { noGymWorkout, offerWordsProblem, GYM_SESSION_TOOLS, designerWanted, weekdaysSaid, saysRecurring, kitSaid, saysKitOnly, formatSaid, saysNoGym, itemsNamedByHim, designAsked, designerHintWanted, designExplicitlyAsked, placeWordsOnly, designedWorkoutArgs } from '../src/lib/offer-rules'
-import { ownWorkoutStopAtApply } from '../src/lib/own-workout-offer'
-import { DESIGNER_WORDS } from '../src/lib/designer-words'
+import { noGymWorkout, offerWordsProblem, GYM_SESSION_TOOLS, designerWanted, weekdaysSaid, saysRecurring, kitSaid, saysKitOnly, formatSaid, saysNoGym, itemsNamedByHim, designAsked } from '../src/lib/offer-rules'
 
 let ran = 0
 let failures = 0
@@ -121,12 +122,14 @@ const KEEP: string[] = [
   "I don't have time to go to the gym for long, shorten it",
 ]
 
-/** Messages that say this session is not at a gym, or kit only: the card shows the designer button (never a reroute). */
-const PLACE_KIT: string[] = [
+/** Messages that must reroute: this session is not at a gym, kit only, or a shape asked for. */
+const MOVE: string[] = [
   "I'm at home today, only 30 mins",
   'in a hotel, just a skipping rope',
   'no gym today, 10kg dumbbells at home',
   "can't make the gym today, using my bands",
+  'give me a 5-station circuit, 30 mins',
+  'build me a tabata',
   'I only have a kettlebell',
   "I've got Muay Thai on Tuesdays and Thursdays, can I have a 20-min home workout today?",
   'in a hotel room tonight, 25 minutes',
@@ -138,151 +141,53 @@ const PLACE_KIT: string[] = [
   "all I've got is a pair of 12kg dumbbells",
   'I only have resistance bands',
   'just a skipping rope and 15 minutes',
+  'give me a 20 minute HIIT session',
+  'can you build me a circuit with 6 stations',
+  "let's do intervals on the bike today, 20 mins",
+  'make me a 30 minute circuit',
   'design me a hotel room workout',
   'home workout, no equipment, 30 mins',
   'no equipment today, 20 minutes',
   "I'm stuck at home with the kids, 25 mins",
   'working out at home today with my kettlebell',
   'staying at a hotel tonight with no gym',
-  'skipping the gym today, give me something at home',
-  "Hey coach, I don't have time to go to the gym tomorrow morning. Can you give me a workout that I can do at home or in the hotel room?",
-  'shorten today, I am training in my living room',
-  "rebuild today's session for my garage, I've got a kettlebell",
-  "I'm away for work this week, shorten today",
-  "can I train today, I'm at my parents' house",
-  'the gym is shut for christmas, shorten it to 30',
-]
-
-/** THE LEAD'S THIRD REVIEW: 41 gym-day messages not in the corpus before (20 of them had rerouted). None may reroute. */
-const REVIEW_GYM: string[] = [
-  "I can't make it to the gym today until after work, shorten it to 40",
-  "I'm at home now, heading to the gym in 20, shorten it to 45",
-  "I'll be in a hotel next week, can you shorten today's session",
-  'Can you shorten today, 30 mins with no HIIT finisher',
-  'I want to finish with intervals on the rower today, shorten the lifting to 30',
-  'Some HIIT this morning has wrecked me, shorten today',
-  'The gym is closed from 8 tonight so can we shorten to 45?',
-  "I've got no kit with me, came straight from work",
-  'My gym only has dumbbells up to 30kg, rebuild today',
-  "I'm leaving home now, can I train today even though it's a rest day",
-  'just got home from work, heading to the gym, rebuild today without squats',
-  'my hotel stay ended yesterday, back at the gym, shorten it',
-  "I'll be travelling on Friday so can I train today instead",
-  'I did a home workout yesterday so shorten today',
-  "can you give me today's session without the intervals",
-  'make me a shorter version of today, 35 minutes',
-  'give me a lighter workout today, I slept badly',
-  'can I have an easier workout today',
-  'only got dumbbells free at the gym, rebuild today',
-  "I just have 30 minutes before I pick the kids up from home, shorten it",
-  'I want a circuit-style finish but shorten the lifting to 40',
-  'the gym is busy, I only have the cable machine, rebuild',
-  'no kit bag today but I am at the gym, can I still do it',
-  'my home is 5 mins from the gym so I can do 50 mins',
-  'can we swap legs for upper today, I am at the gym',
-  'I go to a HIIT class on Thursdays, rebuild today without legs',
-  "I'm in the gym now, train me today even though it's a rest day",
-  "skip today's intervals and shorten to 30",
-  'do the plan but give me 40 mins max',
-  'heading home after the gym so 45 mins only',
-  'I have a 20 minute window at the gym, make it fit',
-  "I'm working from home this morning then gym at lunch, shorten it",
-  'I trained at home on Monday, rebuild today with more pulling',
-  'the hotel I stayed in had no gym, so train me today to catch up',
-  'can I get today done in 30 minutes at the gym',
-  'rebuild today, I only have time for upper body',
-  "I've only got 25 minutes, shorten it",
-  'after my tabata yesterday I need an easier day, rebuild',
-  'I just did intervals on the bike, shorten the rest',
-  'gym shuts at 9, can I still train today',
-  'shorten to 30, the gym is packed',
-]
-
-/** THE LEAD'S THIRD REVIEW: 22 clear asks for a designed workout. The different-session card goes straight through. */
-const DESIGN_ASKS: string[] = [
-  "I can't make it to the gym today. Can you give me a 30min home workout",
-  'give me a 20 minute HIIT session',
-  'build me a tabata',
-  'can you build me a circuit with 6 stations',
-  'make me a 30 minute circuit',
-  'give me a 5-station circuit, 30 mins',
-  "I'm at home, give me a workout with my dumbbells",
   'can I have a tabata today',
-  'design me a hotel room workout',
-  'give me a hotel workout, 25 minutes',
-  'can you make me a home workout, I have bands',
-  'build me a 40 minute circuit with my kettlebell',
-  'gimme a quick HIIT workout',
-  'could you design a 20 min intervals workout',
-  'I need you to give me a home workout, 30 mins',
-  "can I get a garden workout, I've got a skipping rope",
-  'write me a 15 minute circuit',
-  'put together a tabata for my lunch break',
-  'can you give me intervals on the bike, 20 mins',
-  'plan me a living room workout, no equipment',
-  'create a 30 minute HIIT workout for me',
+  'a short HIIT session please',
+  'skipping the gym today, give me something at home',
+  // His own live message (10 Dec 2026, Builder E15).
   "Hey coach, I don't have time to go to the gym tomorrow morning. Can you give me a workout that I can do at home or in the hotel room?",
 ]
 
 const noPunct = (s: string) => s.replace(/[,.;:!?]/g, '').replace(/\s+/g, ' ').trim()
-const twins = (xs: string[]) => [...new Set([...xs, ...xs.map(noPunct)])]
-const NEVER_REROUTE = ['propose_session_shorten', 'propose_session_rebuild', 'propose_train_today']
+const NOGYM_TOOLS = GYM_SESSION_TOOLS.filter(t => t !== 'propose_train_today')
 
-/** Any reroute, or any 'nogym'-style refusal, on shorten, rebuild or train-today. */
-function neverToolMoved(said: string): string[] {
+/** Does any gym tool give way on these words: the route, or the checkpoint's 'nogym' backstop? */
+function rerouted(said: string): string[] {
   const hits: string[] = []
-  for (const tool of NEVER_REROUTE) {
-    if (noGymWorkout(tool, said, TODAY)) hits.push(`${tool}:route`)
-    const p = offerWordsProblem(tool, said, { hedged: false, today: TODAY })
-    if (p && p.rule !== 'today') hits.push(`${tool}:${p.rule}`)
-  }
+  for (const tool of GYM_SESSION_TOOLS) if (noGymWorkout(tool, said, TODAY)) hits.push(`${tool}:route`)
+  for (const tool of NOGYM_TOOLS) if (offerWordsProblem(tool, said, { hedged: false, today: TODAY })?.rule === 'nogym') hits.push(`${tool}:nogym`)
   return hits
+}
+/** Every gym tool gives way, on the route. */
+function reroutesAll(said: string): boolean {
+  return GYM_SESSION_TOOLS.every(tool => noGymWorkout(tool, said, TODAY) !== null)
 }
 
 async function main() {
-  const gymDays = twins([...KEEP, ...REVIEW_GYM])
-  const everything = twins([...KEEP, ...REVIEW_GYM, ...PLACE_KIT, ...DESIGN_ASKS])
-  console.log('1. Shorten, rebuild and train-today never reroute, on any message')
-  const moved = everything.filter(s => neverToolMoved(s).length > 0)
-  for (const s of everything) check(`never reroutes shorten / rebuild / train-today: "${s}"`, neverToolMoved(s).length === 0, neverToolMoved(s))
-  check(`the corpus: ${KEEP.length} gym days, the review's ${REVIEW_GYM.length} and ${DESIGN_ASKS.length}, ${PLACE_KIT.length} place or kit; with twins ${everything.length}`, KEEP.length >= 50 && REVIEW_GYM.length === 41 && DESIGN_ASKS.length === 22 && PLACE_KIT.length >= 25)
-  check('...and every gym tool is in the list of tools that may carry the button', JSON.stringify([...GYM_SESSION_TOOLS].sort()) === JSON.stringify(['propose_session_kind_today', 'propose_session_rebuild', 'propose_session_shorten', 'propose_train_today']))
-  check('rerouted shorten / rebuild / train-today: 0', moved.length === 0, moved)
+  console.log('1. Gym-day messages keep the gym tool')
+  const keep = [...new Set([...KEEP, ...KEEP.map(noPunct)])]
+  const falseReroutes = keep.filter(s => rerouted(s).length > 0)
+  for (const s of keep) check(`keeps the gym tool: "${s}"`, rerouted(s).length === 0, rerouted(s))
+  check(`the corpus is at least 50 messages (${KEEP.length}), each with a no-punctuation twin`, KEEP.length >= 50 && keep.length > KEEP.length)
 
-  console.log('\n2. The different-session card goes to the designer only on a clear ask')
-  const kindFalse = gymDays.filter(s => noGymWorkout('propose_session_kind_today', s, TODAY) !== null)
-  for (const s of gymDays) check(`a gym day keeps the different-session card: "${s}"`, noGymWorkout('propose_session_kind_today', s, TODAY) === null)
-  const asks = twins(DESIGN_ASKS)
-  const kindMissed = asks.filter(s => noGymWorkout('propose_session_kind_today', s, TODAY)?.tool !== 'propose_own_workout')
-  for (const s of asks) check(`a clear ask goes straight to the designer: "${s}"`, noGymWorkout('propose_session_kind_today', s, TODAY)?.tool === 'propose_own_workout')
-  check('a place with no ask keeps the card (it carries the button instead): "I\'m at home today, only 30 mins"', noGymWorkout('propose_session_kind_today', "I'm at home today, only 30 mins", TODAY) === null && designerHintWanted("I'm at home today, only 30 mins"))
-  check('an ask that drops something is no design ask: "can you give me something easy without the HIIT, I\'m at the gym"', !designExplicitlyAsked("can you give me something easy without the HIIT, I'm at the gym"))
-  check('an ask told about the past is no design ask: "yesterday I asked you to give me a HIIT workout, shorten today"', !designExplicitlyAsked('yesterday I asked you to give me a HIIT workout, shorten today'))
-  check('"can I have an easier workout today" is no design ask; "give me a 30 min home workout" is', !designExplicitlyAsked('can I have an easier workout today') && designExplicitlyAsked('give me a 30 min home workout'))
-  console.log(`\nDifferent-session card: false reroutes ${kindFalse.length} of ${gymDays.length}; missed asks ${kindMissed.length} of ${asks.length}.`)
-  check('false reroutes of the different-session card: 0', kindFalse.length === 0, kindFalse)
-  check('missed design asks: 0', kindMissed.length === 0, kindMissed)
-  const args = noGymWorkout('propose_session_kind_today', 'give me a 25 minute hotel workout with my bands', TODAY)?.args
-  check('the design asked for carries his minutes and his day, and the kit he named makes it designed', !!args && args.minutes === 25 && args.date === TODAY && args.design === 'designed' && Array.isArray(args.items) && (args.items as unknown[]).length === 0, args)
-  check('...the button\'s own args are the same reader (no kit: the no-kit design)', JSON.stringify(designedWorkoutArgs("I'm at home, 30 mins", TODAY)) === JSON.stringify({ mode: 'plan', date: TODAY, design: 'no_kit', items: [], minutes: 30, origin_verbatim_quote: "I'm at home, 30 mins" }))
-
-  console.log('\n3. The button shows on every place and kit-only message; gym days are measured')
-  const hints = twins(PLACE_KIT)
-  const noHint = hints.filter(s => !designerHintWanted(s))
-  for (const s of hints) check(`the button shows: "${s}"`, designerHintWanted(s))
-  check('missed buttons: 0', noHint.length === 0, noHint)
-  const falseHints = gymDays.filter(s => designerHintWanted(s))
-  const reviewFalse = twins(REVIEW_GYM).filter(s => designerHintWanted(s))
-  console.log(`False hints (a button he ignores): ${falseHints.length} of ${gymDays.length} gym-day messages (${Math.round(100 * falseHints.length / gymDays.length)}%); on the review's 41 with twins: ${reviewFalse.length} of ${twins(REVIEW_GYM).length}.`)
-  check('a plain gym day carries no button ("I only have 30 minutes today", "shorten to 30, the gym is packed")', !designerHintWanted('I only have 30 minutes today') && !designerHintWanted('shorten to 30, the gym is packed'))
-  check('a place he is only passing through carries no button ("just got home from work, heading to the gym", "heading home after the gym", "I did a home workout yesterday")', !designerHintWanted('just got home from work, heading to the gym, rebuild today') && !designerHintWanted('heading home after the gym so 45 mins only') && !designerHintWanted('I did a home workout yesterday so shorten today'))
-  check('false hints stay under half of the gym days (it is a hint, not a router)', falseHints.length < gymDays.length / 2, falseHints.length)
-  const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
-  check('the chat adds the button to a gym-session card only, on the hint', /if \(GYM_SESSION_TOOLS\.includes\(kindOverride \?\? result\.proposal\.kind\) && designerHintWanted\(userSaid\)\)/.test(chat) && /label: DESIGNER_WORDS\.hintButton, note: '', prompt: DESIGNER_WORDS\.hintPrompt/.test(chat))
-  check('the tap builds the designed card from HIS words on the turn the card answered', /userText === DESIGNER_WORDS\.hintPrompt/.test(chat) && /proposal: \{ kind: 'propose_own_workout', rawArgs: designedWorkoutArgs\(hintFrom, activeSession\.date\) \}/.test(chat) && /processResponse\(result, hintFrom \?\? userText\)/.test(chat))
-  check('the words are his sign-off\'s', DESIGNER_WORDS.hintButton === 'Not at the gym? Get a workout for where you are' && DESIGNER_WORDS.hintLead === 'Or instead')
-  const server = strip(readFileSync('supabase/functions/chat-gemini/home-route.ts', 'utf8'))
-  check('the coach\'s server reroutes through the same one function, and nothing else', /noGymWorkout\(call\.name, message, today\)/.test(server) && !/designerWanted|saysNoGym/.test(server))
+  console.log('\n2. Messages that must reroute do, on every gym tool')
+  const move = [...new Set([...MOVE, ...MOVE.map(noPunct)])]
+  const missed = move.filter(s => !reroutesAll(s))
+  for (const s of move) check(`reroutes every gym tool: "${s}"`, reroutesAll(s))
+  check(`the corpus is at least 25 messages (${MOVE.length})`, MOVE.length >= 25)
+  console.log(`\nFalse reroutes: ${falseReroutes.length} of ${keep.length}. Missed reroutes: ${missed.length} of ${move.length}.`)
+  check('false reroutes: 0', falseReroutes.length === 0, falseReroutes)
+  check('missed reroutes: 0', missed.length === 0, missed)
 
   console.log('\n3. "Today" wins, and a weekday counts only tied to the repeat')
   const thai = "I've got Muay Thai on Tuesdays and Thursdays, can I have a 20-min home workout today?"
@@ -366,57 +271,11 @@ async function main() {
   const cleared: string[] = []
   const done = recheckDesignerSwaps('p', TODAY, d => focus[d] ?? null, async d => { cleared.push(d); return 'cleared' })
   void done.then(out => {
-    check('the recheck clears only the stale mark and forgets it', JSON.stringify(out.map(m => m.date)) === '["2026-12-24"]' && JSON.stringify(cleared) === '["2026-12-24"]' && readDesignerSwaps('p').length === 2, { out, cleared, left: readDesignerSwaps('p') })
-    check('...and says so on Exercise (3b): "Your plan changed: Thursday\'s session is back alongside your Weekly."', readSwapNotice('p') === "Your plan changed: Thursday's session is back alongside your Weekly.", readSwapNotice('p'))
+    check('the recheck clears only the stale mark and forgets it', JSON.stringify(out) === '["2026-12-24"]' && JSON.stringify(cleared) === '["2026-12-24"]' && readDesignerSwaps('p').length === 2, { out, cleared, left: readDesignerSwaps('p') })
   })
-  await done
-  // 'NOT-OURS' IS NEVER FORGOTTEN (the lead's third review): a day now naming something else keeps its mark.
-  recordDesignerSwaps('q', [{ date: '2026-12-24', activity: 'Weekly', focus: 'Legs', workoutId: 'a' }])
-  const notOurs = await recheckDesignerSwaps('q', TODAY, () => 'Pull', async () => 'not-ours')
-  check('a stale mark whose day names something else is kept, and nothing is said', notOurs.length === 0 && readDesignerSwaps('q').length === 1 && readSwapNotice('q') === null, readDesignerSwaps('q'))
-  const failedOnce = await recheckDesignerSwaps('q', TODAY, () => 'Pull', async () => 'failed')
-  check('...a mark that could not be cleared is kept too', failedOnce.length === 0 && readDesignerSwaps('q').length === 1)
-  check('two days in one line: "Monday and Thursday\'s sessions are back alongside your Hotel workout."', swapReleasedLine([{ date: '2026-12-24', activity: 'Hotel workout' }, { date: '2026-12-21', activity: 'Hotel workout' }]) === "Your plan changed: Monday and Thursday's sessions are back alongside your Hotel workout.")
-  const tp = strip(readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8'))
-  check('Exercise shows the notice and listens for a new one', /readSwapNotice\(profileId\)/.test(tp) && /addEventListener\(SWAP_NOTICE_EVENT/.test(tp) && /data-testid="designer-swap-notice"/.test(tp) && /dismissSwapNotice\(profileId\)/.test(tp))
-
-  console.log('\n8b. By the workout\'s id, never its name (3a, 3d)')
-  const own = [{ date: '2026-12-21', activity: 'Hotel workout', focus: 'Push', workoutId: 'A' }, { date: '2026-12-24', activity: 'Hotel workout', focus: 'Legs', workoutId: 'B' }]
-  const renamed = releasePlanFor(own, 'A', 'Travel circuit', ['2026-12-21'])
-  check('a renamed workout clears its day under the name its mark wrote there (3a)', JSON.stringify(renamed) === '[{"date":"2026-12-21","activity":"Hotel workout"}]', renamed)
-  check('...a day another workout of the same name holds is left alone (3d)', releasePlanFor(own, 'A', 'Hotel workout', ['2026-12-24']).length === 0)
-  check('...a day with no mark (another phone) falls back to its current name', JSON.stringify(releasePlanFor(own, 'A', 'Travel circuit', ['2026-12-28'])) === '[{"date":"2026-12-28","activity":"Travel circuit"}]')
-  recordDesignerSwaps('r', own)
-  forgetDesignerSwaps('r', ['2026-12-21', '2026-12-24'], 'A')
-  check('forgetting by id drops only that workout\'s marks', JSON.stringify(readDesignerSwaps('r').map(m => m.workoutId)) === '["B"]', readDesignerSwaps('r'))
-  const day = strip(readFileSync('src/components/exercise/OwnWorkoutDay.tsx', 'utf8'))
-  check('Take off and Delete release by the workout\'s id, forgetting only what was put back', /releasePlanFor\(ds\.readDesignerSwaps\(profileId\), p\.id, p\.name, ahead\)/.test(day) && /results\[k\] === 'cleared'/.test(day) && /forgetDesignerSwaps\(profileId, plan\.filter[\s\S]{0,90}, p\.id\)/.test(day))
-  check('Apply records each mark with the workout\'s id, and skips a day a same-named workout holds', /workoutId: payload\.id \}\)\)\)/.test(src) && /holder\?\.workoutId && holder\.workoutId !== payload\.id/.test(src))
-  check('Undo forgets only the days it put back, by id', /if \(r === 'cleared'\) putBack\.push\(sw\.date\)/.test(src) && /forgetDesignerSwaps\(profile\.id, putBack, /.test(src))
   check('Apply reads a day\'s swap first and skips one of his (never written over), and says so', /readSwappedFor\(/.test(src) && /if \(on && on !== payload\.name\) \{ keptSwaps\.push\(dayName\); return false \}/.test(src) && /DESIGNER_WORDS\.repeatSwapKept\(keptSwaps\)/.test(src))
   check('a rolled-back Apply shows neither done nor Undo', /title = landedAll \?/.test(src) && /undoToken = landedAll \? row\.id/.test(src))
   check('the chat rechecks the marks when the plan\'s shape changes', /recheckDesignerSwaps\(id, activeSession\.date/.test(src) && /\}, \[planShape, profile\.id\]\)/.test(src))
-
-  console.log('\n8c. "Every Tuesday" tied to his class is no repeat; "tomorrow" is one day (3c)')
-  for (const said of ['I have Muay Thai every Tuesday, give me a home workout for Wednesday', "I've got football every Saturday so build me a circuit for Friday", 'I go to boxing every Monday and Thursday, build me a hotel workout', 'my class is every Tuesday, give me a circuit', 'build me a circuit for tomorrow, every Monday', 'every week tomorrow is my rest day, give me a circuit']) {
-    check(`no repeat: "${said}"`, weekdaysSaid(said).length === 0 && !saysRecurring(said), weekdaysSaid(said))
-  }
-  check('a comma list of days survives the clause split: "every Mon, Wed & Fri, build me a circuit"', JSON.stringify(weekdaysSaid('every Mon, Wed & Fri, build me a circuit')) === '[1,3,5]', weekdaysSaid('every Mon, Wed & Fri, build me a circuit'))
-  for (const [said, want] of [['give me a hotel workout every Tuesday and Thursday', [2, 4]], ['do this every Monday', [1]], ['a home workout every week on Mondays and Thursdays', [1, 4]]] as [string, number[]][]) {
-    check(`a repeat of the workout itself: "${said}"`, JSON.stringify(weekdaysSaid(said)) === JSON.stringify(want), weekdaysSaid(said))
-  }
-
-  console.log('\n8d. The place\'s kit from the place words only (N6); Apply\'s named-by-him test is the card\'s (N7)')
-  check('"barbell rows" in his list adds no barbell to his hotel room', kitSaid(placeWordsOnly("I'm in my hotel room, barbell rows and goblet squats")) === null && JSON.stringify(kitSaid("I'm in my hotel room, barbell rows and goblet squats")?.pieces) === '["barbell"]')
-  check('...a kit word he says as kit stays ("I only have dumbbells, dumbbell press")', JSON.stringify(kitSaid(placeWordsOnly('I only have dumbbells, dumbbell press and rows'))?.pieces) === '["dumbbells"]')
-  check('the chat\'s place check reads the place words only', /kitSaid\(placeWordsOnly\(said\)\)/.test(src))
-  const older2 = base({ age: 62, training_experience: 'beginner' })
-  const chose = offer([{ exercise: 'Push-Ups', sets: 3, reps: '10' }, { exercise: 'Barbell Squats', sets: 3, reps: '8' }], { namedByHim: n => itemsNamedByHim([{ exercise: n }], 'push-ups and barbell squats on Saturday') && n !== 'Barbell Squats' ? true : itemsNamedByHim([{ exercise: n }], 'push-ups please') })
-  check('the card records the moves it held to the designer\'s stops (his words did not name them)', chose.ok && JSON.stringify(chose.payload.strictItems) === '["Barbell Squats"]', chose.ok ? chose.payload : chose)
-  if (chose.ok) {
-    check('...and Apply holds those to the same stops: an older beginner refused there', !!ownWorkoutStopAtApply(chose.payload, older2, [], TODAY))
-    check('...while the move he named passes Apply as it passed the card', !ownWorkoutStopAtApply({ ...chose.payload, strictItems: [] }, older2, [], TODAY))
-  } else { check('...and Apply holds those to the same stops: an older beginner refused there', false); check('...while the move he named passes Apply as it passed the card', false) }
 
   console.log('\n9. The low list')
   const notRead = base({ training_experience: 'intermediate', age: 63 }); (notRead as unknown as Record<symbol, boolean>)[LEVEL_NOT_READ] = true

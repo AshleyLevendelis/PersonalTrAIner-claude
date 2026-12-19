@@ -7,10 +7,6 @@ import { STOP_WORDS } from './designer-stops'
 
 export const DESIGNER_WORDS = {
   ...STOP_WORDS,
-  // THE DESIGNER, OFFERED UNDER A GYM-SESSION CARD (the lead's decision, H5, 19 Dec 2026): his sign-off.
-  hintLead: 'Or instead',
-  hintButton: 'Not at the gym? Get a workout for where you are',
-  hintPrompt: "I'm not at the gym. Get me a workout for where I am.",
   warmUp: 'Warm-up: march, arm circles, leg swings',
   finisher: (name: string, on: number, off: number, rounds: number) => `${name}: ${on} seconds on, ${off} off, ${rounds} rounds, to finish. Skip it if you're short on time.`,
   // NOTHING SLOWS A LIFT THE PLAN DOES NOT (4 Dec 2026), and a workout of his own does not progress on its own, so the

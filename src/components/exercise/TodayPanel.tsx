@@ -89,7 +89,6 @@ import { isScheduledDay, dayDetail, prescriptionLine } from '@/lib/activity-day'
 import { AdditionalWorkSection } from './AdditionalWorkSection'
 import { AddUnplannedWork } from './AddUnplannedWork'
 import { ActiveCardio, OwnWorkoutDay } from './OwnWorkoutDay'
-import { readSwapNotice, dismissSwapNotice, SWAP_NOTICE_EVENT } from '@/lib/designer-swaps'
 import { RestDayCard, ActiveRecoveryCard, MovedDayCard, PeekRecoveryDay } from './RestDayCard'
 import type { WhatHappenedTarget } from './WhatHappenedSheet'
 import type { RemoveTarget } from './RemoveExerciseSheet'
@@ -329,16 +328,6 @@ export function TodayPanel({
   // THE CARD SURVIVES LEAVING THE TAB (2a): read back for the day, so "View
   // summary" works after a trip to Home or a reload, and a new day starts clean.
   useEffect(() => { setSummaryData(readSessionSummary(profileId, today)) }, [profileId, today])
-  // THE PLAN CHANGED UNDER A WEEKLY WORKOUT OF HIS (3b, the lead's third review): a day it stood in for got its plan session
-  // back, so it is said here, once, until he dismisses it (designer-swaps.ts).
-  const [swapNotice, setSwapNotice] = useState<string | null>(() => profileId ? readSwapNotice(profileId) : null)
-  useEffect(() => {
-    if (!profileId) return
-    setSwapNotice(readSwapNotice(profileId))
-    const on = (e: Event) => setSwapNotice(typeof (e as CustomEvent).detail === 'string' ? (e as CustomEvent).detail : readSwapNotice(profileId))
-    window.addEventListener(SWAP_NOTICE_EVENT, on)
-    return () => window.removeEventListener(SWAP_NOTICE_EVENT, on)
-  }, [profileId])
   const [summaryNothingLogged, setSummaryNothingLogged] = useState(false)
   const [summaryCloseFailed, setSummaryCloseFailed] = useState(false)
   // The finish reached the server after all (the signal came back): the summary stops saying it has not.
@@ -2611,12 +2600,6 @@ export function TodayPanel({
 
       {/* YOUR OWN WORKOUT (his request 25 Nov 2026): under whichever day is showing, every workout of his own on it and
           the way to start one (today) or log one (a past day). A separate workout, never sets added to the plan's. */}
-      {!weekOpen && swapNotice && (
-        <div data-testid="designer-swap-notice" role="status" className="mx-4 mt-3 flex items-start gap-2 rounded-xl px-3 py-2 text-sm" style={{ background: 'var(--surface-raised)' }}>
-          <span className="flex-1">{swapNotice}</span>
-          <button type="button" className="min-h-11 min-w-11 text-xs font-medium text-muted-foreground" onClick={() => { if (profileId) dismissSwapNotice(profileId); setSwapNotice(null) }}>OK</button>
-        </div>
-      )}
       {!weekOpen && (!peekDay || peekDate) && (
         <OwnWorkoutDay
           profileId={profileId}

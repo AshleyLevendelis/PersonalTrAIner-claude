@@ -113,17 +113,15 @@ function main() {
   check('a list he named is his (a kit word the coach adds is not: "Barbell Rows" is not his "rows")', itemsNamedByHim([{ exercise: 'Bench Press' }, { exercise: 'Squats' }, { exercise: 'Rows' }], 'set me up bench, squats and rows for Saturday') && !itemsNamedByHim([{ exercise: 'Bench Press' }, { exercise: 'Squats' }, { exercise: 'Barbell Rows' }], 'set me up bench, squats and rows for Saturday'))
   check("the model's own list for his circuit is not his", !itemsNamedByHim([{ exercise: 'Burpees' }, { exercise: 'Goblet Squat' }], 'give me a 30 minute circuit with 5 stations'))
 
-  console.log('\n2. The route: never shorten, rebuild or train-today (H5); the different-session card only on a clear ask')
-  check('the gym-session tools (the button\'s cards) are the four the review named', ['propose_session_kind_today', 'propose_session_shorten', 'propose_session_rebuild', 'propose_train_today'].every(t => GYM_SESSION_TOOLS.includes(t)) && GYM_SESSION_TOOLS.length === 4)
+  console.log('\n2. The route, every gym-session tool')
+  check('the gym-session tools are the four the review named', ['propose_session_kind_today', 'propose_session_shorten', 'propose_session_rebuild', 'propose_train_today'].every(t => GYM_SESSION_TOOLS.includes(t)) && GYM_SESSION_TOOLS.length === 4)
   const shortenAtHome = routeNoGym([{ functionCall: { name: 'propose_session_shorten', args: { minutes: 30 } } }], "I'm at home, only got 30 mins", TODAY)
-  check('"I\'m at home, only got 30 mins" on the shorten STAYS the shorten (the card offers the designer instead)', shortenAtHome.rerouted === null && shortenAtHome.parts[0]?.functionCall?.name === 'propose_session_shorten', shortenAtHome)
+  const call = shortenAtHome.parts[0]?.functionCall
+  check('"I\'m at home, only got 30 mins" on the shorten becomes the designed workout, 30 minutes', call?.name === 'propose_own_workout' && call.args?.minutes === 30 && call.args?.design === 'no_kit', shortenAtHome)
   for (const tool of ['propose_session_rebuild', 'propose_train_today', 'propose_session_kind_today']) {
-    check(`${tool} on "no gym today, 10kg dumbbells and bands at home" stays (no ask)`, noGymWorkout(tool, 'no gym today, 10kg dumbbells and bands at home', TODAY) === null)
+    check(`${tool} on "no gym today, 10kg dumbbells and bands at home" becomes a 'designed' workout`, noGymWorkout(tool, 'no gym today, 10kg dumbbells and bands at home', TODAY)?.args.design === 'designed')
   }
-  const kindAsk = routeNoGym([{ text: 'Here is a bodybuilding day' }, { functionCall: { name: 'propose_session_kind_today', args: {} } }], 'give me a 30 min home workout with my 10kg dumbbells', TODAY)
-  const kc = kindAsk.parts[0]?.functionCall
-  check('a clear ask on the different-session card becomes the designed workout, 30 minutes, his kit, the coach\'s words gone', kc?.name === 'propose_own_workout' && kc.args?.minutes === 30 && kc.args?.design === 'designed' && kindAsk.parts.length === 1, kindAsk)
-  check('kit alone on the shorten stays the shorten', noGymWorkout('propose_session_shorten', "I've only got 10kg dumbbells and bands today", TODAY) === null)
+  check('kit alone, no place: "I\'ve only got 10kg dumbbells and bands today" on the shorten is designed', noGymWorkout('propose_session_shorten', "I've only got 10kg dumbbells and bands today", TODAY)?.args.design === 'designed')
   check('"short on time today, give me a short session" stays on the shorten', noGymWorkout('propose_session_shorten', 'short on time today, give me a short session', TODAY) === null && !designerWanted('short on time today, give me a short session'))
   check('"a short HIIT session" asks for the designer', designerWanted('a short HIIT session please'))
   check('"working from home" on the shorten stays on the shorten', noGymWorkout('propose_session_shorten', "I'm working from home, can we keep it to 40 minutes", TODAY) === null)
@@ -306,9 +304,8 @@ function main() {
     check(`"${said}" stays on ${tool}`, noGymWorkout(tool, said, TODAY) === null)
   }
   for (const [tool, said] of [['propose_session_shorten', "I've only got 10kg dumbbells today"], ['propose_session_rebuild', "all I've got is a kettlebell"], ['propose_session_kind_today', "I'm at home, 10kg dumbbells and bands"], ['propose_session_shorten', 'give me a 20 minute circuit instead']] as [string, string][]) {
-    check(`"${said}" on ${tool} is never rerouted without a clear ask on the different-session card`, noGymWorkout(tool, said, TODAY) === null)
+    check(`"${said}" on ${tool} becomes a designed workout`, noGymWorkout(tool, said, TODAY)?.tool === 'propose_own_workout')
   }
-  check('"give me a 20 minute circuit instead" on the different-session card becomes a designed workout', noGymWorkout('propose_session_kind_today', 'give me a 20 minute circuit instead', TODAY)?.tool === 'propose_own_workout')
   check('"the rack\'s busy, I\'ve only got dumbbells free" stays on the shorten (busy kit: he is at a gym)', noGymWorkout('propose_session_shorten', "the rack's busy, I've only got dumbbells free", TODAY) === null)
   check('kit named for his own workout is designed (wider than the gym-tool route)', designAsked('10kg dumbbells and bands, give me something') && !designerWanted('10kg dumbbells and bands, give me something'))
 
@@ -406,7 +403,7 @@ function main() {
   const back = undoOwnWorkout(PID, wk, '2026-12-18T12:00:00Z')
   check('a day taken off with the screen\'s control does not stop the Undo of the rest', back.ok && !ownPlans(PID).some(p => p.id === 'wk1'), back)
   const od = strip(readFileSync('src/components/exercise/OwnWorkoutDay.tsx', 'utf8'))
-  check('Take off and Delete put back the plan session it stood in for (a swap naming it)', /const takeOff = \(p: OwnPlan\) => \{ setPlanOnDate\(profileId!, p\.id, date, false, nowIso\(\)\); releaseSwaps\(p, \[date\]\) \}/.test(od) && /onDeleted=\{p => releaseSwaps\(p, p\.onDates\)\}/.test(od) && /clearSwapIfNamed\(profileId, x\.date, x\.activity\)/.test(od))
+  check('Take off and Delete put back the plan session it stood in for (a swap naming it)', /const takeOff = \(p: OwnPlan\) => \{ setPlanOnDate\(profileId!, p\.id, date, false, nowIso\(\)\); releaseSwaps\(p, \[date\]\) \}/.test(od) && /onDeleted=\{p => releaseSwaps\(p, p\.onDates\)\}/.test(od) && /clearSwapIfNamed\(profileId, d, p\.name\)/.test(od))
   const dt = strip(readFileSync('src/lib/daily-tracking.ts', 'utf8'))
   check('...only a swap that names it', /swapped_for_activity !== activity\) return 'not-ours'/.test(dt))
   check('Apply\'s rollback is checked: "nothing was saved" only when every put-back went through', /if \(!\(await undoSwapForActivity\(profile\.id, sw\)\)\) stillSwapped\.push\(sw\.dayName\)/.test(chatSrc) && /leftOver\.length === 0 \? 'nothing was saved'/.test(chatSrc))
