@@ -3397,9 +3397,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const todayDay = todayMovedFrom ? todayMovedFrom.dayName : activeSession.dayName
     const row = liveWeekDays.find(d => d.day === todayDay)
     if (!profile.id || !row) return null
-    const { todaysCardWeights } = await import('@/lib/todays-card-weights')
+    const { todaysCardWeights, readEasySteps } = await import('@/lib/todays-card-weights')
     const w = await todaysCardWeights({ profileId: profile.id, today: activeSession.date, liveWeek: openerWeek, workout: row, liveWeekPlan: liveWeekDays, mesocycle, planCreatedAt: planCreatedAt ?? profile.created_at, currentWeek: mesocycle.find(m => m.week_number === openerWeek), profile: poolProfile, layoff: breakStatus })
-    return liveLoadFactsFromCard(w, easesWeights(breakStatus))
+    return liveLoadFactsFromCard(w, easesWeights(breakStatus), readEasySteps(profile.id, activeSession.date))
   }
   // READ IN THE BACKGROUND, kept for the next message: when the chat opens, when today or the break status changes,
   // and again after each reply (the card may have moved: a set logged, a weight changed). A read that never answers

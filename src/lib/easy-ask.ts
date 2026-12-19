@@ -11,3 +11,9 @@ export interface EasyAsk { smallKg: number; largeKg: number; smallStepKg: number
 export function easyAskQuestion(a: Pick<EasyAsk, 'smallStepKg' | 'largeStepKg'>): string {
   return `That looked easy last time. Go up ${a.smallStepKg} kg or ${a.largeStepKg} kg today?`
 }
+
+/** His answer to today's question for one lift: the step he picked, only while the card still asks and only one of its two. */
+export function pickedEasyStep(ask: Pick<EasyAsk, 'smallKg' | 'largeKg'> | undefined, picked: number | undefined): number | null {
+  if (!ask || picked == null) return null
+  return Math.abs(picked - ask.smallKg) < 1e-9 || Math.abs(picked - ask.largeKg) < 1e-9 ? picked : null
+}

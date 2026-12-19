@@ -16,7 +16,7 @@
 // then his own log, then the plan's stored source.
 // ---------------------------------------------------------------------------
 import type { Exercise, WorkoutDay } from './types'
-import { easyAskQuestion, type EasyAsk } from './easy-ask'
+import { easyAskQuestion, pickedEasyStep, type EasyAsk } from './easy-ask'
 
 export type CoachLoadSourceKey =
   | 'eased_break' | 'eased_lift' | 'set_by_you' | 'history' | 'related_lift'
@@ -36,6 +36,8 @@ export interface LiveLoadFacts {
   bodyweightNext?: ReadonlyMap<string, string>
   /** Today's lifts the card is asking about ("That looked easy last time..."), by name, with the question (playbook). */
   easyAsk?: ReadonlyMap<string, string>
+  /** Today's lifts where he has ANSWERED that question on the card, by name, with the weight he picked (N2). */
+  easyPicked?: ReadonlyMap<string, number>
 }
 
 /**
@@ -46,14 +48,21 @@ export interface LiveLoadFacts {
 export function liveLoadFactsFromCard(
   card: { loads: Record<string, number>; notes: Record<string, { note?: string; staleEased?: boolean; related?: string; bodyweight?: unknown; easyAsk?: EasyAsk }> },
   breakEases: boolean,
+  /** The steps he picked today on the card (todays-card-weights readEasySteps): an answered question is no longer asked. */
+  picked: Record<string, number> = {},
 ): LiveLoadFacts {
+  const answered = new Map(Object.entries(card.notes).flatMap(([name, n]) => {
+    const kg = pickedEasyStep(n.easyAsk, picked[name])
+    return kg == null ? [] : [[name, kg] as [string, number]]
+  }))
   return {
     breakEases,
     fromLog: new Set(Object.keys(card.loads).filter(name => !card.notes[name]?.related)),
     staleEased: new Set(Object.entries(card.notes).filter(([, n]) => n.staleEased).map(([name]) => name)),
     related: new Map(Object.entries(card.notes).flatMap(([name, n]) => n.related ? [[name, n.related] as [string, string]] : [])),
     bodyweightNext: new Map(Object.entries(card.notes).flatMap(([name, n]) => n.bodyweight && n.note ? [[name, n.note] as [string, string]] : [])),
-    easyAsk: new Map(Object.entries(card.notes).flatMap(([name, n]) => n.easyAsk ? [[name, easyAskQuestion(n.easyAsk)] as [string, string]] : [])),
+    easyAsk: new Map(Object.entries(card.notes).flatMap(([name, n]) => n.easyAsk && !answered.has(name) ? [[name, easyAskQuestion(n.easyAsk)] as [string, string]] : [])),
+    easyPicked: answered,
   }
 }
 
@@ -174,7 +183,9 @@ export function buildCoachLiftDoses(input: {
         kg: isToday ? todaysKg(ex, input.todayRows) : ex.suggested_load_kg ?? null, source: key,
         source_words: coachLoadSourceWords(key, from ? { ...ex, load_source_from: from } : ex)
           // THE CARD IS ASKING (his playbook): the coach offers the same choice in the same words, never a third number.
-          + (live.easyAsk?.get(ex.name) ? `. Today the card asks him: "${live.easyAsk.get(ex.name)}" He picks on the card; if he asks about this weight, offer the same two steps, never another number` : ''),
+          + (live.easyAsk?.get(ex.name) ? `. Today the card asks him: "${live.easyAsk.get(ex.name)}" He picks on the card; if he asks about this weight, offer the same two steps, never another number` : '')
+          // HE ANSWERED IT (N2): the card shows the step he picked, and so does this row's kg; never ask again.
+          + (live.easyPicked?.has(ex.name) ? `. He picked ${live.easyPicked.get(ex.name)} kg today on the card's "That looked easy" question: that is today's weight` : ''),
       })
     }
   }

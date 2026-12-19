@@ -6,6 +6,7 @@
 // liveRowExercise, which puts those numbers on the row (and eases a printed weight after a break).
 // ---------------------------------------------------------------------------
 
+import { pickedEasyStep } from './easy-ask'
 import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, resumeAfterDeloadFor, perSessionCap, catchUpBarred, progressionShape, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanWeekContext, type EasyAsk } from './progression-engine'
 import { lifterContextOf, knownTrainingLevel } from './lifter-context'
 import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
@@ -757,12 +758,19 @@ export const easyStepKey = (profileId: string, date: string) => `fitplan_easy_st
 export function withEasySteps(loads: Record<string, number>, notes: Record<string, CardNote>, picked: Record<string, number>): Record<string, number> {
   let out = loads
   for (const [name, kg] of Object.entries(picked)) {
-    const ask = notes[name]?.easyAsk
-    if (!ask || (Math.abs(kg - ask.smallKg) > 1e-9 && Math.abs(kg - ask.largeKg) > 1e-9) || loads[name] === kg) continue
+    if (pickedEasyStep(notes[name]?.easyAsk, kg) == null || loads[name] === kg) continue
     if (out === loads) out = { ...loads }
     out[name] = kg
   }
   return out
+}
+/** The steps he picked today on the card's "That looked easy" question, as kept on this phone (TodayPanel writes them). */
+export function readEasySteps(profileId: string | null | undefined, date: string): Record<string, number> {
+  if (!profileId) return {}
+  try {
+    const v = JSON.parse(localStorage.getItem(easyStepKey(profileId, date)) ?? '{}')
+    return v && typeof v === 'object' ? v as Record<string, number> : {}
+  } catch { return {} }
 }
 function readTakenOffers(profileId: string | null | undefined, date: string): Record<string, number> {
   if (!profileId) return {}
@@ -789,8 +797,11 @@ export async function todaysCardRows(
   const workout = input.workout
   if (!workout || !input.profileId) return null
   const taken = readTakenOffers(input.profileId, input.today)
+  // THE STEP HE PICKED on the card's question is today's weight for the coach too (the lead's re-review N2): the card's
+  // own rule, withEasySteps, so the coach quotes the weight he chose, never the one shown before he answered.
+  const easy = readEasySteps(input.profileId, input.today)
   const work = todaysCardWeights(input, opts.reads ?? REAL_READS)
-    .then(w => workout.exercises.map(ex => liveRowExercise(ex, { progressedLoads: w.loads, progressedAddedLoads: { ...w.added, ...taken }, layoff: input.layoff, profile: input.profile ?? undefined, notes: w.notes,
+    .then(w => workout.exercises.map(ex => liveRowExercise(ex, { progressedLoads: withEasySteps(w.loads, w.notes, easy), progressedAddedLoads: { ...w.added, ...taken }, layoff: input.layoff, profile: input.profile ?? undefined, notes: w.notes,
       ramp: rampTodayOf(w.rampEased, !!opts.known?.layoff, input.profile, !!opts.known?.adaptations) }).rowEx))
     .catch(() => null)
   let timer: ReturnType<typeof setTimeout> | undefined

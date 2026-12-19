@@ -22,7 +22,7 @@ import { useDeadlineTick } from '@/hooks/useDeadlineTick'
 import { exerciseCoachLine } from '@/lib/exercise-coach-line'
 import { carriedWeightFor } from '@/lib/set-row'
 import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode, shownLoadSource } from '@/lib/load-prescription'
-import { todaysCardWeights, liveRowExercise, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, easyStepKey, withEasySteps, nextSessionLines, type CardNote } from '@/lib/todays-card-weights'
+import { todaysCardWeights, liveRowExercise, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, easyStepKey, withEasySteps, readEasySteps, nextSessionLines, type CardNote } from '@/lib/todays-card-weights'
 import { planCalibrationAnchors, type RampFinishFacts } from '@/lib/calibration-anchor'
 import { rampTodayOf, RAMP_NOT_KNOWN_TODAY, keepCardAnswer, keptCardAnswerFor, type RampToday, type KeptCardAnswer } from '@/lib/ramp-today'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
@@ -1177,10 +1177,8 @@ export function TodayPanel({
   const easyKey = profileId ? easyStepKey(profileId, today) : null
   const [easySteps, setEasySteps] = useState<Record<string, number>>({})
   useEffect(() => {
-    let kept: Record<string, number> = {}
-    try { kept = easyKey ? JSON.parse(localStorage.getItem(easyKey) ?? '{}') ?? {} : {} } catch { kept = {} }
-    setEasySteps(kept)
-  }, [easyKey])
+    setEasySteps(easyKey ? readEasySteps(profileId, today) : {})
+  }, [easyKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const pickEasyStep = (name: string, kg: number) => {
     setEasySteps(prev => {
       const next = { ...prev, [name]: kg }
