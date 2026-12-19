@@ -2,6 +2,62 @@
 
 Newest first. One line each.
 
+- [ ] **WEIGHTS THAT GO UP, W4 (19 DEC 2026, builder W4, branch `claude/weekly-progression-4`): THE LEAD'S REVIEW OF W3
+  FIXED, AND STEP 2 "UPDATE AUTOMATICALLY" BUILT; steps 3 and 6, the browser driver and the full sweep handed over
+  (`docs/handover/weekly-progression-w4.md`).** CSCS calls on items 6-10 are the lead's; the rest mine, basis below.
+  JOB A. (6) CONFIRMED, measured: a week marked held ('ceiling') printed a different weight from the week before on 493 of
+  2,221 held pairs (250-profile sample, all a plate or two UP), because every cap past the estimate is re-derived from that
+  week's fresh estimate, which rises with the week's effort. ONE rule, `pinHeldWeek` (load-prescription): a cap at or under
+  last week holds AT last week's number; a cap that still lets the weight rise is a CLIMB, never called a hold; a ceiling
+  that brings a week down (a lift new to the slot, a health condition) still comes down. On the stated climb (generation's
+  weeks 2-3 now step from the slot's PRINTED week before, `prevWeekKgForSlot`) and prescribeLoad's ramp. Now 0 of 1,728.
+  A FIRST VERSION ALSO KEPT A LIFT HELD FOR THE REST OF THE BLOCK ONCE HELD; reverted the same hour: it froze lifts held
+  only because they were new to the slot (Front Squat 77.5 x3 where it had climbed 80, 82.5). (7) "Too easy" read the raw
+  level for the backpack strap limit: now `improvisedStrapLimitKg` (not read = beginner, 8 kg). (8) SAFETY: the chat sent
+  the coach health_conditions '' and pregnant false when the list was not read; it now sends "not known"
+  (`HEALTH_LIST_NOT_KNOWN`, the same words on the server, `health-not-known.ts`), the safety record says so in a cautious line
+  (RPE 7, no all-out, sprint, jump or impact; GP or midwife), the rulebook's condition/pregnancy line covers "NOT KNOWN",
+  and the server reads pregnant strictly (`=== true`, "not known" was truthy and would have rendered THEY ARE PREGNANT).
+  `phaseSequenceFor`: pregnancy not known means no strength or power block. NEW WORDING (his band, for sign-off): the
+  coach's safety-record line `HEALTH_NOT_KNOWN_LINE`. (9) A lowered kit limit clamped the loading week and left a deload
+  row already under the limit at ~87% of it: `deloadPulledByCeilingKg` (weight-ceiling) on the open-time sweep and the
+  kit change keeps its share of the CLAMPED week. The swap/ban roads (`recomputeLoad`, the deload road, `priceAddedLift`)
+  pass the week's phase key as generation does, so a strength week ramps per set (measured 24/24/24/24 -> 20/22/22/24).
+  (10) Where the estimate is the cap and the step reaches it, it rounds DOWN, except the rounding alone never drops a week
+  below the week before; the "held at the estimate" rep test reads within one real step of the estimate's printed figure.
+  TRUNK (the lead's decision on W3's note): an isolation-tier move held at its cap buys reps up to the frozen-load limit,
+  then holds, ONLY while the held weight still fits its cap at the new reps (a first version broke a holding lifter's
+  estimate on calf raises, 72.5 > 67.5; caught by the gate). 500-plan sample: isolation rows frozen with no lever 9,476 ->
+  0, reps bought 8,488 -> 12,063. Checks: `test:weekly-progression` 99 -> 117 (sections 10-10d + fixtures), 23 mutations,
+  all caught (one dead line removed; one fixture added after a MISSED).
+  JOB B, STEP 2 (his "Update automatically", 17 Dec). `reforecast.ts`: after a FINISHED session (Finish taps; before that
+  the sweep reads up to yesterday, so a half-done workout never moves the plan), each loaded lift's weeks AFTER the current
+  plan week are re-forecast from his latest loading session in the block (last block's, in a block's first week: the old
+  block-start carry). CSCS (mine): the session's best set said in each week's reps (`carriedForRepRange`, to the TOP of the
+  range), each later loading week one `printedWeeklyStepKg`, never past `printedClimbCapKg` over the log (the backstop share
+  for a free lifter, the log itself for `printedCeilingHolds`), rounded down where it binds, written by
+  `patchBlockFromLiftedKg` (kit limits, the deload's fraction). ONLY EVER RAISES (one bad day never drags the forecast;
+  holding back stays "Too hard" and block-review's); NEVER the current week or earlier (no trained or running day); never
+  from 28 weeks pregnant or pregnant with no due date; never a lift block-review held; a block build-up lift whose ramp
+  takes its place is left to the ramp (`blockRampTakesOffersPlace`, as the offer did). App sweep beside the calibration
+  sweep; saved weeks; ONE Exercise line (`ReforecastLine`) with Undo for ten minutes while the weeks are as it left them;
+  an undone log is remembered on the phone and not re-forecast until a new session. `checkForBeatTargetOffer`, its
+  confirm/decline, the App chain step and the Home nudge are RETIRED; the writer and `lowerBlockFromKg` stay. Why-sheet:
+  two lines (the re-forecast; the kit-limit deload). Simulator and `measure:load-progression` apply the re-forecast where
+  they took the offer. NEW WORDING for his sign-off: "Your next weeks now follow what you lifted: Barbell Bench Press 85 →
+  90 kg." / "...: 3 lifts go up (A 1 → 2 kg, B 3 → 4 kg, …)." / Undo / "Putting back…" / "Put back as it was. It moves
+  again after your next logged session." / "Your plan has changed since, so there is nothing to put back." / "That didn't
+  save. Try Undo again." and the two why-sheet lines. `test:reforecast` (20 checks, 9 of 9 mutations caught after two
+  were tightened); `test:beat-target` rewritten (the writer, and the retirement held). NOT DONE: a `verify:` driver for the
+  line, steps 3 and 6, the full sweep with `test:quality` and the browser drivers (handover note). FOUND AND FIXED ON THE
+  WAY: my item-7 commit (`commit -a`) deleted four repo probe scripts; restored. Job A's `test:` sweep (on 68ae983) found
+  four real failures, all fixed: `test:health-conditions` and `test:ramp-arrived` (re-anchored on the new rules),
+  `test:bundle` (measured: app chunk 2003, deploy 600 gz, first paint 756 gz, total 4341; each budget +1 over),
+  `test:deploy-path` (the deleted probes). STANDARDS PANEL before and after: 585 checks, 46 soft breaches by the same 7
+  rules, 0 hard; report-only B4 5 -> 4. METRIC NOTES: held-row counts and `frozen_week` move (partial climbs are no longer
+  holds; isolation moves climb reps), so `frozen_week` counts before 19 Dec 2026 are not comparable. Deploys: frontend (on
+  merge) and `chat-gemini` (the not-known safety line and the rulebook line; the coach exam goes stale on the rulebook
+  change, re-run on his machine).
 - [ ] **STANDARDS PANEL, 18 DEC 2026, builder P1, branch `claude/standards-panel` (measures only: no edit under `src/`; no deploy, migration, model call).**
   WHY: his "no paid expert" word of 18 Dec: the answer key is published standards, cited per check, run on every change. BUILT:
   (1) `scripts/standards-panel/personas.ts`: 31 fixed people (ages 17-72, both sexes, full gym / home dumbbells / minimal kit /

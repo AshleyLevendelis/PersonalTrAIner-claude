@@ -1839,7 +1839,12 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   line, the smallest step over 8% (12% for a main lift, `smallLoadStepShare`); a block starts from the last block's
   AVERAGE loading week as a max plus the level's gain (`carriedBlockMaxKg`); all Easy in the testing week sets week 2 at
   the discount taken off. **`frozen_week`, block-transition and on-plan load figures before 18 Dec 2026 are not
-  comparable.** `test:weekly-progression`, `measure:printed-progression`
+  comparable.** `test:weekly-progression`, `measure:printed-progression`. **STEP 2 BUILT (W4, 19 Dec 2026)**: after a finished
+  session the weeks AFTER this one re-forecast from his log (`reforecast.ts`: his best set in each week's reps, a printed
+  step a week, under the cap over the log, raise only, never a trained or running day, never late pregnancy or a held lift),
+  one Exercise line with Undo; the block-start offer is retired. `test:reforecast`. **And a held week prints the week
+  before's weight exactly (`pinHeldWeek`; a cap that still lets it rise is a climb, not a hold); a held isolation move
+  climbs reps while it fits its cap, then holds.** `frozen_week` counts before 19 Dec 2026 are not comparable
 - **A WEEK HELD AT THE CAP REPEATS EXACTLY, so `frozen_week` counts high by design (the lead's rulings, 18 Dec 2026):** a
   week held at the backstop or the estimate, and a forced or stated week the cap (`printedClimbCapKg`) binds, repeats the
   week before, weight AND reps, and a cap that binds rounds DOWN to the plate (`capToPlateKg`, the one place). The scorer's
