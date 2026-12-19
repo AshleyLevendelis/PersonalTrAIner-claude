@@ -10484,7 +10484,9 @@ export function generateMesocycle(
             // progress freely (printedCeilingHolds) sitting at the estimate. A small load whose step is too big still
             // climbs by reps (reps first is its progression, not a hold).
             const heldAtEstimate = load.hold === 'ceiling' || (printedCeilingHolds(dbEntry) && !loadStepUnaffordable && naturalKg != null
-              && naturalKg >= (prescribeLoad(dbEntry, profile, { targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase, knownWorkingWeights, repRangeLabel: reps, loadIsProgressing: rampLoad }).starting_weight_kg ?? Infinity))
+              // (Within one real step under it: a cap that binds rounds DOWN to the plate (the lead's review of W3, item 10), so
+              // a lift held at its estimate can sit a plate under the estimate's nearest-plate figure.)
+              && naturalKg + smallestStepKg(dbEntry) >= (prescribeLoad(dbEntry, profile, { targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase, knownWorkingWeights, repRangeLabel: reps, loadIsProgressing: rampLoad }).starting_weight_kg ?? Infinity) - 1e-9)
             const canBuyReps = !isCarry && !isDeload && !isCalibrationWeek && !heldAtEstimate
               && dbEntry.prescription_type !== 'intervals'
               && dbEntry.prescription_type !== 'steady_state'

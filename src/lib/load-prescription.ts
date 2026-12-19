@@ -2598,7 +2598,15 @@ export function prescribeLoad(
     // the equipment, not by anything about the trainee.
     floorHeld = estimate < LOADING_FLOOR_KG[mode]
     // HELD AT THE BACKSTOP, ROUNDED DOWN (the lead's third review): the nearest plate could stand past the backstop.
-    rounded = backstopBinds ? roundDownToPlate(estimate, mode) : roundToPlate(estimate, mode)
+    // ...AND HELD AT THE ESTIMATE, ROUNDED DOWN too (the lead's review of W3, item 10): where the estimate is the cap and the
+    // step reached it (rampArrived), the nearest plate could stand past it.
+    // Never BELOW the week before for the rounding alone: where the nearest plate to the estimate is the week before's,
+    // that week holds (a real drop of the estimate, a plate or more, still comes down).
+    const prevPlate = options.unverifiedPreviousLoadingWeekKg != null ? roundToPlate(options.unverifiedPreviousLoadingWeekKg, mode) : null
+    const arrivedDown = roundDownToPlate(estimate, mode)
+    rounded = backstopBinds ? roundDownToPlate(estimate, mode)
+      : rampArrived ? (prevPlate != null && arrivedDown < prevPlate && roundToPlate(estimate, mode) >= prevPlate ? prevPlate : arrivedDown)
+      : roundToPlate(estimate, mode)
     // A HELD WEEK EQUALS THE WEEK BEFORE (pinHeldWeek, the lead's review of W3, item 6): a cap that still lets the weight
     // rise is a climb, never a hold; a cap at or under the week before holds there, at its number.
     if (options.unverifiedPreviousLoadingWeekKg != null) {

@@ -1039,6 +1039,20 @@ console.log('\n10. The lead\'s review of W3')
   check('a health list not read: no strength or power block (the plain profile has one)', heavy(plainP).length > 0 && heavy(nrP).length === 0, [phaseSequenceFor(plainP), phaseSequenceFor(nrP)])
 }
 
+// 10d. (W4, item 10) WHERE THE ESTIMATE IS THE CAP AND THE STEP REACHES IT, IT ROUNDS DOWN. A grid beginner with a health
+// condition (a holding lifter), bench at 8-10, RPE 6-7: the estimate prints as 30 (its nearest plate, measured 19 Dec
+// 2026: the raw figure sits under 30), so a week stepping from 27.5 holds at 27.5, never the 30 past the cap.
+{
+  const hp = { ...buildProfile(generateAllCombinations().find(c => comboKey(c) === 'full_gym|none|30-45|functional|beginner|hypertrophy|low|love')!), health_conditions: ['high_blood_pressure'] } as UserProfile
+  const bench = getExerciseEntry('Barbell Bench Press')!
+  const est = prescribeLoad(bench, hp, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '8-10', sets: 3, isFirstBlock: false }).starting_weight_kg
+  const stepped = prescribeLoad(bench, hp, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '8-10', sets: 3, isFirstBlock: false, unverifiedPreviousLoadingWeekKg: 27.5 })
+  check('a holding lifter stepping into an estimate that rounds UP holds a plate under it (27.5, never 30)', est === 30 && stepped.starting_weight_kg === 27.5 && stepped.hold === 'ceiling', [est, stepped.starting_weight_kg, stepped.hold])
+  // ...and the rounding alone never drops a week below the one before: from 30 (at the nearest plate) it holds at 30.
+  const fromAt = prescribeLoad(bench, hp, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '8-10', sets: 3, isFirstBlock: false, unverifiedPreviousLoadingWeekKg: 30 })
+  check('...and a week already at the estimate\'s nearest plate holds there, never a plate down for the rounding', fromAt.starting_weight_kg === 30, fromAt.starting_weight_kg)
+}
+
 function hasFamily(entry: NonNullable<ReturnType<typeof getExerciseEntry>>): boolean {
   return ['squat', 'goblet_squat', 'bench', 'deadlift'].includes(categorize(entry) ?? '')
 }
