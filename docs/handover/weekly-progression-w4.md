@@ -35,8 +35,10 @@ context, as the brief asked.
    tree being edited). A script that does it: `sweep.sh` in W4's scratchpad is gone with the session; it ran each
    `npm run -s <script>` with `timeout 1200` and wrote PASS/FAIL lines to its own timestamped log.
    Known environmental: `test:meal-quality`, `test:schema-parity`, `verify:rls`, `test:coach-exam-fresh`.
-   W4's `test:` sweep of job A (68ae983) found 4 real failures, all fixed in 2629109; it had not finished the remaining
-   ~340 gates when W4 handed over, and job B's changes came after it. **Re-derive, do not trust this list.**
+   W4's `test:` sweep of job A (68ae983) FINISHED: 579 passed. Real failures: health-conditions, ramp-arrived, bundle,
+   deploy-path, app-decisions (fixed in 2629109) and pregnancy-rules (re-anchored on the strict-true and "not known"
+   reads, 2/2 mutations, fixed after). Environmental: meal-quality, schema-parity, coach-exam-fresh (stale by the rulebook
+   line). Job B came AFTER that sweep and no browser driver has run: **sweep the final head, `test:` and `verify:`.**
 5. **Report to the lead**: the CSCS review below, the wording for Ashley's sign-off (BACKLOG entry lists it), the deploys.
 
 ## Decisions W4 made (CSCS), for the next builder to keep or challenge

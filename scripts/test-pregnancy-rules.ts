@@ -144,8 +144,8 @@ console.log('\n4. The rebuild offer says it')
 console.log('\n5. The coach')
 {
   const coach = fs.readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
-  check('the coach is told the plan leaves these out, never to suggest one, and that the pregnancy itself is the midwife\'s', /\$\{context\.pregnant \? `- THEY ARE PREGNANT\. Their plan leaves out every jumping or impact move and every move lying flat/.test(coach) && /midwife or GP/.test(coach))
-  check('...and the chat tells it', /pregnant: healthConditionsOf\(profile\)\.includes\('pregnancy'\),/.test(fs.readFileSync('src/components/ChatAssistant.tsx', 'utf8')))
+  check('the coach is told the plan leaves these out, never to suggest one, and that the pregnancy itself is the midwife\'s', /\$\{context\.pregnant === true \? `- THEY ARE PREGNANT\. Their plan leaves out every jumping or impact move and every move lying flat/.test(coach) && /midwife or GP/.test(coach))
+  check('...and the chat tells it (strictly true; "not known" when the list was not read, W4 item 8)', /pregnant: healthConditionsKnown\(profile\) \? healthConditionsOf\(profile\)\.includes\('pregnancy'\) : HEALTH_LIST_NOT_KNOWN,/.test(fs.readFileSync('src/components/ChatAssistant.tsx', 'utf8')))
 }
 
 // ---------------------------------------------------------------------------
