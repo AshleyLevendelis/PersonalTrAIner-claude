@@ -2,6 +2,52 @@
 
 Newest first. One line each.
 
+- [ ] **WORKOUT DESIGNER: NO SILENT REROUTE, THE DESIGNER OFFERED ON THE CARD, 19 DEC 2026, builder H5, branch
+  `claude/workout-designer` (needs the `chat-gemini` deploy; no migration; new wording for his sign-off below).**
+  WHY: three review rounds showed that reading his words with patterns to SILENTLY send shorten, rebuild and train-today to
+  a designed workout cannot be made precise. The third review hand-traced 41 fresh gym-day messages not in H4's corpus and
+  20 rerouted ("I'm at home now, heading to the gym in 20, shorten it to 45", "I've got no kit with me, came straight from
+  work"): the corpus had been fitted to the regexes. **THE LEAD'S DECISION (decided by the lead, not asked of Ashley):
+  NO SILENT REROUTE OF SHORTEN, REBUILD OR TRAIN-TODAY, EVER; OFFER INSTEAD.** BUILT: (1) shorten, rebuild and train-today
+  behave as on `main` (rule `today` only; the `nogym` refusal is gone from every tool); (2) their card, and the
+  different-session card, carry ONE extra button under Apply when his words mention a place away from the gym (home, a
+  hotel, travelling, a trip, a named room) or kit-only words ("Or instead" · "Not at the gym? Get a workout for where you
+  are"); the tap builds the designed card from HIS words on the turn that card answered (place, kit, minutes, day), the
+  coach not asked again (`offer-rules.ts designerHintWanted`, `designedWorkoutArgs`; `ChatAssistant` adds it once, before
+  the card is stored, and builds the tap's card itself); (3) the different-session card goes straight to the designer only
+  on a clear ASK (`designExplicitlyAsked`: give me / gimme / build me / make me / design / write me / plan me / put
+  together / create / can I have or get / can you give, make, build ... a circuit, HIIT, tabata or intervals, or a workout
+  beside a place, kit or shape; never in a past clause or across "without / skip / with / session / finisher"); the coach
+  choosing `propose_own_workout` stays the main road (its tool descriptions unchanged). (3a/3d) weekly swap marks carry the
+  saved workout's ID: Take off and Delete clear each day under the name its own mark wrote there (a rename never strands a
+  day), a day another workout of the same name holds is left alone (Apply skips it, said as kept), and a mark is forgotten
+  only when its day was put back, never on 'not-ours' (`designer-swaps.ts releasePlanFor`, `forgetDesignerSwaps(..., id)`).
+  (3b) when a plan change clears a mark, Exercise says so until dismissed: "Your plan changed: Thursday's session is back
+  alongside your <workout>." (3c) "every Tuesday" in a clause about his class, sport, shift or "I have / I go" is no repeat;
+  "tomorrow" is a one-day word like "today"; a comma list of days still reads ("every Mon, Wed & Fri"). (N6) the place's
+  kit is read from the place words only: "barbell rows" in his list names no barbell (`placeWordsOnly`). (N7) the card
+  records the moves it held to the designer's stops (`strictItems`), and Apply holds the same moves to them.
+  MEASURED (`test:designer-routing`, printed every run): shorten / rebuild / train-today rerouted on **0** of 349 messages
+  (H4's 61 gym days, the review's 41, 28 place or kit messages, the review's 22 design asks, each with a no-punctuation
+  twin); the different-session card: 0 false reroutes of 175 gym-day messages, 0 missed of 32 design asks; the button:
+  0 missed on the place and kit list; **false hints 35 of 175 gym-day messages (20%), 19 of 72 on the review's 41 with
+  twins** (a hint, never a router: a false one is a button he ignores; places he is only passing through, "just got home",
+  "heading home after the gym", and past clauses carry none). CSCS read (mine): no prescription changes; a gym day is
+  never swapped for a bodyweight design on a guess, so the main lift, its progression and pattern coverage survive every
+  shorten, rebuild and train-today; nothing is taken away, no floor redefined, in scope. CHECKS: `test:designer-routing`
+  213 -> 610 checks, **29 of 29 mutations caught** (three caught only after their case was added: an ask across
+  "without", an ask in a past clause, a comma day list); `verify:workout-designer` 87 -> 91 (D and I: the shorten stays,
+  the button is inside the card, the tap brings the designed card from his words, the coach not asked again; N: "at home
+  now, heading to the gym" keeps the shorten with the button and nothing written; O: a clear HIIT ask the coach answered
+  with the shorten stays the shorten; A, H, J: no button), **4 of 4 mutations caught** (O added after the reroute mutation
+  was MISSED by the driver); `test:workout-designer` and `test:home-workout` re-aimed. Bundle budgets raised by measure
+  (re-download 602, first paint 758, app 2006, total 4384, each 1 kB over today's). FOR HIS SIGN-OFF (`designer-words.ts`,
+  `designer-swaps.ts`): "Or instead" · "Not at the gym? Get a workout for where you are"; his message on the tap "I'm not at
+  the gym. Get me a workout for where I am."; on Exercise "Your plan changed: Thursday's session is back alongside your
+  <workout>." (several days: "Monday and Thursday's sessions are back ...") with an OK. NOT DONE, named: the shorten card
+  stays live beside the designed one after the tap (he picks one; both Apply); which tool the real model calls is the
+  exam's (needs the deploy and a run on his machine); the swap marks still live on the phone that applied them.
+  SWEEP: see the line below.
 - [ ] **WORKOUT DESIGNER ROUTING, THE LEAD'S SECOND REVIEW FIXED, 19 DEC 2026, builder H4, branch `claude/workout-designer`
   (needs the `chat-gemini` deploy; no migration; new wording for his sign-off below).** The review: `main` reroutes only the
   session-kind tool and only on no-gym words; this branch rerouted shorten, rebuild and train-today through readers that

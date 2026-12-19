@@ -1835,11 +1835,17 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   ("the rack's busy" stays on the gym tool); every week only on a whole weekday word tied to every/each, a plural or
   "weekly"; a weekly one checked on every date, never past her due date, the plan's end or inside a pause; the card's
   minutes are the design's real time on the app's own clock and rests; nothing slows a lift. `test:workout-designer`,
-  `verify:workout-designer`. Needs the `chat-gemini` deploy. **WHEN IN DOUBT, THE GYM TOOL STAYS (the lead's second
-  review, 19 Dec 2026)**: a gym tool gives way only to a statement that this session is not at a gym, an ASK for a
-  circuit, intervals or a tabata (never a mention), or "only/just" tied to a kit noun away from a gym; a weekday repeats
-  only tied to every/each or weekly, and "today" in his words always wins. Held by a corpus, `test:designer-routing`
-  (0 false reroutes is the bar): a new routing word gets corpus lines both ways
+  `verify:workout-designer`. Needs the `chat-gemini` deploy. **NO SILENT REROUTE OF A GYM SESSION, EVER (the lead's decision, H5,
+  19 Dec 2026; it REPLACES the second review's "a gym tool gives way only to ...")**: three review rounds showed his words
+  cannot be read precisely enough (the third: 41 fresh gym-day messages, 20 rerouted). Shorten, rebuild and train-today
+  behave as on main; their card, and the different-session card, OFFER the designer as one button under Apply ("Not at
+  the gym? Get a workout for where you are", his sign-off) when his words mention a place away from the gym or kit-only
+  words (a hint, never a router: a false one is a button he ignores, measured and printed); the tap designs from his words
+  on that turn. Only the different-session card goes straight to the designer, and only on a clear ASK ("give me / build
+  me / can I have a ... circuit / HIIT / tabata", or a workout beside a place or kit); the coach choosing
+  `propose_own_workout` is the main road. "Every Tuesday" tied to his class is no repeat; "today" and "tomorrow" win; weekly
+  swap marks belong to the workout's id, not its name. Held by `test:designer-routing` (shorten, rebuild and train-today
+  reroute on 0 messages is the bar): a new routing word gets corpus lines both ways
 
 ### His ruling of 17 Dec 2026, weights that go up (`docs/plans/weekly-progression.md`)
 - **The weeks ahead follow his log on their own: his ruling 17 Dec 2026, "Update automatically"** (over "Offer it
