@@ -44,6 +44,12 @@ export interface LiftedAnchor {
    * just trained, because the calibration week itself is already logged.
    */
   fromWeekInBlock?: number
+  /** The last week-in-block to touch (absent: to the end of the block). The re-forecast writes one week at a time, each
+   *  at its own number, rather than spreading one week's figure over the weeks after it (the lead's review, item 8). */
+  throughWeekInBlock?: number
+  /** 'forecast': a week AHEAD worked out from his log (reforecast.ts), marked as the plan's forecast (load_source
+   *  'log_forecast'), never as a weight he lifted (no load_from_log: item 5). Absent: a weight he lifted. */
+  as?: 'forecast'
 }
 
 /**
@@ -90,6 +96,7 @@ export function patchBlockFromLiftedKg(
   const next = mesocycle.map(week => {
     if (week.block_number !== anchor.blockNumber) return week
     if ((week.week_in_block ?? 1) < fromWeek) return week
+    if (anchor.throughWeekInBlock != null && (week.week_in_block ?? 1) > anchor.throughWeekInBlock) return week
     // THE LIFT, WHEREVER THE WEEK PUT IT (3 Nov 2026). The anchored slot when it still holds the lift; otherwise the
     // slot the week-to-week rotation moved it to. Found when the one-leg dumbbell RDL joined the catalogue: week 3 of
     // a block traded Saturday's Romanian Deadlifts for Thursday's one-leg RDL, and a 30 kg calibration set reached
@@ -149,8 +156,9 @@ export function patchBlockFromLiftedKg(
       // re-anchored to the person's own dumbbell limit carried no reason for
       // stopping there at all.
       load_hold: load.hold ?? undefined,
-      // Her own lifted weight, so the proportion clamps leave it standing (types.ts, load_from_log).
-      load_from_log: true,
+      // Her own lifted weight, so the proportion clamps leave it standing (types.ts, load_from_log). A FORECAST is not one
+      // (item 5): the plan's own number, inside the clamps, and the coach calls it the plan's forecast.
+      ...(anchor.as === 'forecast' ? { load_from_log: undefined, load_source: 'log_forecast' as const } : { load_from_log: true }),
       // A weight she lifted is no longer the find-your-weight guess (B5e F2): the 28-week hold reads it again.
       find_weight_price: undefined,
     }

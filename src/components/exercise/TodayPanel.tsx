@@ -22,7 +22,7 @@ import { useDeadlineTick } from '@/hooks/useDeadlineTick'
 import { exerciseCoachLine } from '@/lib/exercise-coach-line'
 import { carriedWeightFor } from '@/lib/set-row'
 import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode, shownLoadSource } from '@/lib/load-prescription'
-import { todaysCardWeights, liveRowExercise, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, nextSessionLines, type CardNote } from '@/lib/todays-card-weights'
+import { todaysCardWeights, liveRowExercise, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, easyStepKey, withEasySteps, nextSessionLines, type CardNote } from '@/lib/todays-card-weights'
 import { planCalibrationAnchors, type RampFinishFacts } from '@/lib/calibration-anchor'
 import { rampTodayOf, RAMP_NOT_KNOWN_TODAY, keepCardAnswer, keptCardAnswerFor, type RampToday, type KeptCardAnswer } from '@/lib/ramp-today'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
@@ -1150,7 +1150,7 @@ export function TodayPanel({
   // Week 2+ double progression — computed for the LIVE workout only, never
   // passed to the peek or program browse (§2.2/§7.4: those show
   // plan-derived loads and honest provenance only).
-  const [progressedLoads, setProgressedLoads] = useState<Record<string, number>>({})
+  const [progressedLoadsFromLog, setProgressedLoads] = useState<Record<string, number>>({})
   // Its own map, never merged with progressedLoads: one is the weight of the
   // bar and the other is what you hang off yourself.
   const [progressedAddedLoads, setProgressedAddedLoads] = useState<Record<string, number>>({})
@@ -1172,6 +1172,23 @@ export function TodayPanel({
     })
   }
   const addedForRows = useMemo(() => ({ ...progressedAddedLoads, ...takenOffers }), [progressedAddedLoads, takenOffers])
+  // THE STEP HE PICKED where the card asked "That looked easy last time. Go up X or Y today?" (his playbook, 19 Dec 2026):
+  // kept for this date on this phone, like the added-load offer; the row, the boxes and the tick read the picked weight.
+  const easyKey = profileId ? easyStepKey(profileId, today) : null
+  const [easySteps, setEasySteps] = useState<Record<string, number>>({})
+  useEffect(() => {
+    let kept: Record<string, number> = {}
+    try { kept = easyKey ? JSON.parse(localStorage.getItem(easyKey) ?? '{}') ?? {} : {} } catch { kept = {} }
+    setEasySteps(kept)
+  }, [easyKey])
+  const pickEasyStep = (name: string, kg: number) => {
+    setEasySteps(prev => {
+      const next = { ...prev, [name]: kg }
+      try { if (easyKey) localStorage.setItem(easyKey, JSON.stringify(next)) } catch { /* storage blocked: today's screen only */ }
+      return next
+    })
+  }
+  const progressedLoads = useMemo(() => withEasySteps(progressedLoadsFromLog, progressionNotes, easySteps), [progressedLoadsFromLog, progressionNotes, easySteps])
   // Answered or dismissed THIS session. The durable record is on the profile;
   // this only stops the card lingering after a tap, since `profile` is a prop
   // and does not refetch mid-session.
@@ -2524,6 +2541,8 @@ export function TodayPanel({
             mesocycle={mesocycle}
             takenOffers={takenOffers}
             onAcceptAddedOffer={takeAddedOffer}
+            easySteps={easySteps}
+            onPickEasyStep={pickEasyStep}
             layoff={layoff}
             ramp={rampToday}
             profile={profile}
@@ -2701,6 +2720,8 @@ function ExerciseList({
   mesocycle,
   takenOffers = {},
   onAcceptAddedOffer,
+  easySteps = {},
+  onPickEasyStep,
   layoff,
   ramp,
   profile,
@@ -2730,6 +2751,8 @@ function ExerciseList({
   /** Added loads taken today, by lift. */
   takenOffers?: Record<string, number>
   onAcceptAddedOffer?: (name: string, kg: number) => void
+  easySteps?: Record<string, number>
+  onPickEasyStep?: (name: string, kg: number) => void
   /** From 28 weeks pregnant: no weight goes up by itself today. */
   lateInPregnancyToday?: boolean
   /** The first session back after a break (layoff.ts): eases every number on the row. */
@@ -2874,6 +2897,10 @@ function ExerciseList({
       } : null,
       onAcceptAddedOffer: onAcceptAddedOffer ? (kg: number) => onAcceptAddedOffer(ex.name, kg) : undefined,
       addedOfferTaken: takenOffers[ex.name] != null,
+      // THE QUESTION, while weights are not eased after a break and his sets of it have not started (playbook).
+      easyAsk: !easesWeights(layoff) ? progressionNotes[ex.name]?.easyAsk : undefined,
+      easyStepPicked: easySteps[ex.name],
+      onPickEasyStep: onPickEasyStep ? (kg: number) => onPickEasyStep(ex.name, kg) : undefined,
       onOpenPlateCalc,
       onOpenHistory,
       onOpenDetail,

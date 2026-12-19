@@ -14,7 +14,7 @@
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { getFlaggedJoints } from './exercise-plan'
 import { partitionInjuries } from './onboarding-slots'
-import { isPregnant, lateInPregnancy, healthConditionsKnown } from './health-conditions'
+import { isPregnant, lateInPregnancy, healthConditionsKnown, hasHealthCondition } from './health-conditions'
 import { injuriesKnown } from './injuries-known'
 import { knownLevelOf } from './training-level'
 
@@ -28,6 +28,8 @@ export interface LifterContext {
   pregnant: boolean
   /** The health-conditions list was read (healthConditionsKnown). False: not known, which holds (pregnancy lives there). */
   healthKnown?: boolean
+  /** A condition under "What a doctor has said to watch" (item 11): no catch-up (catchUpBarred), one step at a time. */
+  healthCondition?: boolean
   /** From 28 weeks pregnant by the due date, today (lateInPregnancy): the weights hold, so "Too easy" holds too. */
   latePregnant: boolean
   /** His age, or null when not known (M3: the calibration ramp is light from 60 and when it is not known). Absent is not
@@ -51,6 +53,7 @@ export function lifterContextOf(profile: { id?: string; age?: number | null; tra
     otherInjury: unrecognised.length > 0,
     pregnant: isPregnant(profile),
     healthKnown: healthConditionsKnown(profile),
+    healthCondition: hasHealthCondition(profile),
     latePregnant: lateInPregnancy(profile, getLocalDateString(getAppNow(profile.id))),
     age: typeof profile.age === 'number' && Number.isFinite(profile.age) && profile.age > 0 ? profile.age : null,
   }

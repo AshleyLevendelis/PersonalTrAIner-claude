@@ -16,10 +16,11 @@
 // then his own log, then the plan's stored source.
 // ---------------------------------------------------------------------------
 import type { Exercise, WorkoutDay } from './types'
+import { easyAskQuestion, type EasyAsk } from './easy-ask'
 
 export type CoachLoadSourceKey =
   | 'eased_break' | 'eased_lift' | 'set_by_you' | 'history' | 'related_lift'
-  | 'told' | 'starting_light' | 'testing_week' | 'estimate' | 'bodyweight' | 'ramp_estimate'
+  | 'told' | 'starting_light' | 'testing_week' | 'estimate' | 'bodyweight' | 'ramp_estimate' | 'log_forecast'
 
 /** What the card knows about today's row that the stored plan does not. */
 export interface LiveLoadFacts {
@@ -33,6 +34,8 @@ export interface LiveLoadFacts {
   related?: ReadonlyMap<string, string>
   /** Today's bodyweight lifts with a next step from his log, by name, with the card's own line (4 Dec 2026). */
   bodyweightNext?: ReadonlyMap<string, string>
+  /** Today's lifts the card is asking about ("That looked easy last time..."), by name, with the question (playbook). */
+  easyAsk?: ReadonlyMap<string, string>
 }
 
 /**
@@ -41,7 +44,7 @@ export interface LiveLoadFacts {
  * history (the lead's review of round 7, M6: a never-logged bench reached the coach as "from your own logged sets").
  */
 export function liveLoadFactsFromCard(
-  card: { loads: Record<string, number>; notes: Record<string, { note?: string; staleEased?: boolean; related?: string; bodyweight?: unknown }> },
+  card: { loads: Record<string, number>; notes: Record<string, { note?: string; staleEased?: boolean; related?: string; bodyweight?: unknown; easyAsk?: EasyAsk }> },
   breakEases: boolean,
 ): LiveLoadFacts {
   return {
@@ -50,6 +53,7 @@ export function liveLoadFactsFromCard(
     staleEased: new Set(Object.entries(card.notes).filter(([, n]) => n.staleEased).map(([name]) => name)),
     related: new Map(Object.entries(card.notes).flatMap(([name, n]) => n.related ? [[name, n.related] as [string, string]] : [])),
     bodyweightNext: new Map(Object.entries(card.notes).flatMap(([name, n]) => n.bodyweight && n.note ? [[name, n.note] as [string, string]] : [])),
+    easyAsk: new Map(Object.entries(card.notes).flatMap(([name, n]) => n.easyAsk ? [[name, easyAskQuestion(n.easyAsk)] as [string, string]] : [])),
   }
 }
 
@@ -71,6 +75,8 @@ export function coachLoadSourceKey(ex: Row, calibrationWeek: boolean, live: Live
   const stored = ex.load_source as string | undefined
   // A later block priced from the testing week's build-up is an ESTIMATE, never his history (M2).
   if (stored === 'ramp_estimate') return 'ramp_estimate'
+  // A week ahead re-forecast from his log is the plan's forecast, never his history (item 5).
+  if (stored === 'log_forecast') return 'log_forecast'
   if (stored === 'known_weight') return 'told'
   if (stored === 'assumed_body') return 'starting_light'
   return calibrationWeek ? 'testing_week' : 'estimate'
@@ -89,6 +95,7 @@ export function coachLoadSourceWords(key: CoachLoadSourceKey, ex: Row): string {
     case 'told': return 'from the working weight you gave the app at setup'
     case 'starting_light': return 'starting light on purpose: some body details are missing, so it is a low floor, not a target'
     case 'ramp_estimate': return 'estimated from your testing week: worked out from the sets you built up to, an estimate until you lift it'
+    case 'log_forecast': return "the plan's forecast from your own logged sets: about a step a week from what you lifted, a target until you lift it"
     case 'testing_week': return 'a testing-week starting weight: an estimate to work up from, the week finds your real number'
     case 'estimate': return 'an estimate from your body weight, age and experience: there are no logged sets of this lift to go on yet'
     case 'bodyweight': return 'bodyweight, no weight to explain'
@@ -164,7 +171,10 @@ export function buildCoachLiftDoses(input: {
       const from = live.related?.get(ex.name)
       out.push({
         name: ex.name, day: d.day, sets: ex.sets, reps: String(ex.reps), rest_s: restSeconds(ex.rest),
-        kg: isToday ? todaysKg(ex, input.todayRows) : ex.suggested_load_kg ?? null, source: key, source_words: coachLoadSourceWords(key, from ? { ...ex, load_source_from: from } : ex),
+        kg: isToday ? todaysKg(ex, input.todayRows) : ex.suggested_load_kg ?? null, source: key,
+        source_words: coachLoadSourceWords(key, from ? { ...ex, load_source_from: from } : ex)
+          // THE CARD IS ASKING (his playbook): the coach offers the same choice in the same words, never a third number.
+          + (live.easyAsk?.get(ex.name) ? `. Today the card asks him: "${live.easyAsk.get(ex.name)}" He picks on the card; if he asks about this weight, offer the same two steps, never another number` : ''),
       })
     }
   }

@@ -2,10 +2,13 @@
 // THE TICKER AND THE FOUR SMALL DEFECTS (weekly progression steps 3 and 6, docs/plans/weekly-progression.md; W5,
 // 19 Dec 2026; CSCS, the builder's, the basis in BACKLOG "WEIGHTS THAT GO UP, W5").
 //
-// Step 3: two sessions running with every prescribed set at the top of its own range and NO effort answer earn two
-//   steps, not one ("ticked at the top every set, every session is a signal to push faster"), inside one session's cap
-//   (10% a lower-body compound, 5% anything else, never below one step) and never for a lifter barred from catching up
-//   (a beginner, a novice's spinal lift, a flagged joint, "Other", pregnancy, a level or injuries list not known).
+// Step 3, REVISED BY HIS PLAYBOOK OF 19 DEC 2026 (W6): a lift that looked CLEARLY too easy (every prescribed set at the
+//   top two sessions running with no effort answer, or 3+ reps over the top on the last set) no longer jumps two steps
+//   unasked: the card ASKS "That looked easy last time. Go up X kg or Y kg today?" (one normal step or two, both inside
+//   one session's cap: 10% a lower-body compound, 5% anything else) and shows one step until he answers (two where his
+//   11 Dec "2 steps past the top +2" already earned them). Never for a lifter barred from catching up (a beginner, a
+//   novice's spinal lift, a flagged joint, "Other", pregnancy, a health condition, a level, injuries or health list not
+//   known): one step, no question.
 // Step 6, each re-measured here first (the "before" each check names is what the old code gave):
 //   1. the card's small-load test reads the implement's SMALLEST real step (as the printed plan does), not the
 //      percentage step snapped up: a 50-62 kg stack whose 7.5% step rounds to 5 kg no longer sits on reps first;
@@ -32,21 +35,17 @@ const db = new FakeDb()
 setSupabaseClient(db.client() as never)
 installMemoryStorage()
 
-const { stepsEarned, resumeAfterDeloadKg, cardLoadFor, getDoubleProgressionRecommendation, tooEasyMove } = await import('../src/lib/progression-engine')
+const { stepsEarned, resumeAfterDeloadKg, cardLoadFor, getDoubleProgressionRecommendation, tooEasyMove, easyAskQuestion } = await import('../src/lib/progression-engine')
 const { getExerciseId, getExerciseEntry } = await import('../src/lib/exercise-db')
 const { getLoadIncrementKg, categorize, smallestStepKg } = await import('../src/lib/load-prescription')
 const { EFFORT_RPE } = await import('../src/lib/lift-effort')
 
-const base = { lastWeightKg: 100, stepKg: 2.5, reps: [10, 10, 10], low: 8, high: 10, todayHigh: 10, effort: null, exposures: 5, lowerBodyCompound: false, noCatchUp: false, toppedTwiceSilent: false } as const
+const base = { lastWeightKg: 100, stepKg: 2.5, reps: [10, 10, 10], low: 8, high: 10, todayHigh: 10, effort: null, exposures: 5, lowerBodyCompound: false, noCatchUp: false } as const
 
-console.log('\n[1] Step 3, the rule (stepsEarned)')
-const twice = stepsEarned({ ...base, toppedTwiceSilent: true })
-check('1a. every set at the top two sessions running, no effort answer, past the catch-up window: TWO steps', twice.steps === 2 && twice.why === 'top_twice', twice)
-check('1b. ...once is still one step', stepsEarned({ ...base }).steps === 1)
-check('1c. ...an effort answer given ("About right") is not silence: one step', stepsEarned({ ...base, effort: 'right', toppedTwiceSilent: true }).steps === 1)
-check('1d. ...barred from catching up (noCatchUp): one step', stepsEarned({ ...base, toppedTwiceSilent: true, noCatchUp: true }).steps === 1)
-check('1e. ...inside one session\'s cap: a 4 kg step on 60 kg (6.7%, over 5%) stays one step', stepsEarned({ ...base, lastWeightKg: 60, stepKg: 4, toppedTwiceSilent: true }).steps === 1)
-check('1f. ...and a small load still goes reps first (2 kg on 20 kg)', stepsEarned({ ...base, lastWeightKg: 20, stepKg: 2, smallestStepKg: 2, toppedTwiceSilent: true }).why === 'reps_first')
+console.log('\n[1] The rule (stepsEarned): no silent two steps for the ticker any more (the card asks instead)')
+check('1a. every set at the top, no answer, past the catch-up window: one step from the rule itself', stepsEarned({ ...base }).steps === 1)
+check('1b. ...barred from catching up (noCatchUp): one step', stepsEarned({ ...base, noCatchUp: true }).steps === 1)
+check('1c. ...and a small load still goes reps first (2 kg on 20 kg)', stepsEarned({ ...base, lastWeightKg: 20, stepKg: 2, smallestStepKg: 2 }).why === 'reps_first')
 
 console.log('\n[2] Step 3, through the engine (two silent sessions at the top, the session\'s own range)')
 const BENCH = 'Barbell Bench Press'
@@ -70,17 +69,18 @@ const history = (prior: [number, number][], priorFelt?: 'right') => {
 }
 history([[97.5, 10], [97.5, 10], [97.5, 10]])
 const silent = await ask()
-check('2a. 97.5 x 10,10,10 then 100 x 10,10,10 on an 8-10, no answers: two steps, 105 (was one: 102.5)', silent?.weightKg === 105 && silent.didProgress, silent)
-check('2b. ...and the card says why, in the app\'s words', silent?.note === 'Hit 10 reps on every set two sessions running, so two steps: up to 105kg. Reps reset toward the bottom of the range.', silent?.note)
+check('2a. 97.5 x 10,10,10 then 100 x 10,10,10 on an 8-10, no answers: the card ASKS, one step shown (102.5; W5 jumped to 105 unasked)', silent?.weightKg === 102.5 && silent.didProgress && silent.easyAsk?.smallKg === 102.5 && silent.easyAsk?.largeKg === 105 && silent.easyAsk?.why === 'top_twice', silent)
+check('2b. ...the question and the line, in the app\'s words', easyAskQuestion(silent?.easyAsk ?? { smallStepKg: 0, largeStepKg: 0 }) === 'That looked easy last time. Go up 2.5 kg or 5 kg today?' && silent?.note === 'Every set at 10 reps two sessions running: pick your step below.', [silent?.note, silent?.easyAsk && easyAskQuestion(silent.easyAsk)])
 history([[97.5, 10], [97.5, 10], [97.5, 9]])
-check('2c. the session before one rep short: one step (102.5)', (await ask())?.weightKg === 102.5)
+const shortBefore = await ask()
+check('2c. the session before one rep short: one step (102.5), no question', shortBefore?.weightKg === 102.5 && shortBefore.easyAsk == null, shortBefore)
 history([[97.5, 10], [97.5, 10], [97.5, 10]], 'right')
-check('2d. the session before answered "About right": one step (an answer is not silence)', (await ask())?.weightKg === 102.5)
+check('2d. the session before answered "About right": one step, no question (an answer is not silence)', (await ask())?.easyAsk == null && (await ask())?.weightKg === 102.5)
 history([[102.5, 10], [102.5, 10], [102.5, 10]])
-check('2e. the session before was HEAVIER than the last: one step (not two running at the top of the climb)', (await ask())?.weightKg === 102.5)
+check('2e. the session before was HEAVIER than the last: one step, no question', (await ask())?.easyAsk == null && (await ask())?.weightKg === 102.5)
 history([[97.5, 8], [97.5, 8], [97.5, 8]])
 ranges['2026-10-12'] = [6, 8]
-check('2f. the session before at the top of ITS OWN range (8 on a 6-8): two steps', (await ask())?.weightKg === 105)
+check('2f. the session before at the top of ITS OWN range (8 on a 6-8): the question', (await ask())?.easyAsk?.largeKg === 105)
 delete ranges['2026-10-12']
 history([[97.5, 10], [97.5, 10], [97.5, 10]])
 const barred: [string, Record<string, unknown>][] = [
@@ -91,8 +91,9 @@ const barred: [string, Record<string, unknown>][] = [
   ['a level not known', { ...advanced, experience: null }],
   ['an injuries list not known', { ...advanced, flaggedJoints: undefined }],
   ['a health list not read', { ...advanced, healthKnown: false }],
+  ['a health condition (item 11)', { ...advanced, healthCondition: true }],
 ]
-for (const [who, ctx] of barred) check(`2g. ...one step for ${who}`, (await ask(ctx))?.weightKg === 102.5, (await ask(ctx))?.weightKg)
+for (const [who, ctx] of barred) { const r = await ask(ctx); check(`2g. ...one step, no question, for ${who}`, r?.weightKg === 102.5 && r.easyAsk == null, r) }
 // A novice's spinal lift: the deadlift, 140 -> 145 one step.
 const DL = 'Deadlifts'
 rows.length = 0
@@ -102,7 +103,81 @@ rows.push(...log(DL, '2026-10-16', [[140, 10], [140, 10], [140, 10]]))
 const dlStep = getLoadIncrementKg(getExerciseEntry(DL)!, categorize(getExerciseEntry(DL)!), 140)
 const dlNovice = await ask({ ...advanced, experience: 'novice' }, DL)
 const dlInter = await ask({ ...advanced, experience: 'intermediate' }, DL)
-check('2h. a novice\'s deadlift (spinal): one step; an intermediate\'s: two, inside 10%', dlNovice?.weightKg === 140 + dlStep && dlInter?.weightKg === 140 + 2 * dlStep && 2 * dlStep <= 14, { dlStep, novice: dlNovice?.weightKg, inter: dlInter?.weightKg })
+check('2h. a novice\'s deadlift (spinal): one step, no question; an intermediate\'s: asked one step or two, the two inside 10%', dlNovice?.weightKg === 140 + dlStep && dlNovice.easyAsk == null && dlInter?.easyAsk?.smallKg === 140 + dlStep && dlInter.easyAsk.largeKg === 140 + 2 * dlStep && 2 * dlStep <= 14, { dlStep, novice: dlNovice, inter: dlInter?.easyAsk })
+
+console.log('\n[2b] The question, playbook (W6): 3+ over the top on the last set; across 3+ sessions; a lower-body lift against its cap')
+// 3+ over the top on the LAST set (the lead's definition): 100 x 10, 10, 13 on 8-10.
+rows.length = 0
+for (const d of ['2026-09-21', '2026-09-28', '2026-10-01', '2026-10-05']) rows.push(...log(BENCH, d, [[90, 9], [90, 9], [90, 8]]))
+rows.push(...log(BENCH, '2026-10-16', [[100, 10], [100, 10], [100, 13]]))
+const plus3 = await ask()
+check('2i. 3 over the top on the last set: asked, shown at the two steps his 11 Dec "2 past the top" already earns (105)', plus3?.easyAsk?.why === 'past_top' && plus3.weightKg === 105 && plus3.easyAsk.smallKg === 102.5 && plus3.easyAsk.largeKg === 105, plus3)
+rows.length = 0
+for (const d of ['2026-09-21', '2026-09-28', '2026-10-01', '2026-10-05']) rows.push(...log(BENCH, d, [[90, 9], [90, 9], [90, 8]]))
+rows.push(...log(BENCH, '2026-10-16', [[100, 12], [100, 10], [100, 10]]))
+const firstSet = await ask()
+check('2j. 2 over on the first set only (not the last, not 3+): no question (two steps automatic, his 11 Dec ruling)', firstSet?.easyAsk == null && firstSet?.weightKg === 105, firstSet)
+// Exactly 2 over on the LAST set (not 3): his 11 Dec two steps, automatic, no question.
+rows.length = 0
+for (const d of ['2026-09-21', '2026-09-28', '2026-10-01', '2026-10-05']) rows.push(...log(BENCH, d, [[90, 9], [90, 9], [90, 8]]))
+rows.push(...log(BENCH, '2026-10-16', [[100, 10], [100, 10], [100, 12]]))
+const plus2 = await ask()
+check('2j2. exactly 2 over on the last set: two steps automatic (105), no question', plus2?.easyAsk == null && plus2?.weightKg === 105, plus2)
+// 3 over on the FIRST set, the last at the top: the lead's definition reads the LAST set, so no question.
+rows.length = 0
+for (const d of ['2026-09-21', '2026-09-28', '2026-10-01', '2026-10-05']) rows.push(...log(BENCH, d, [[90, 9], [90, 9], [90, 8]]))
+rows.push(...log(BENCH, '2026-10-16', [[100, 13], [100, 10], [100, 10]]))
+const first3 = await ask()
+check('2j3. 3 over on the first set only, the last at the top: no question (the last set decides)', first3?.easyAsk == null, first3)
+// Far past the top on every set (outgrown) is clearly too easy too: the question replaces the silent bigger jump.
+rows.length = 0
+for (const d of ['2026-09-21', '2026-09-28', '2026-10-01', '2026-10-05']) rows.push(...log(BENCH, d, [[90, 9], [90, 9], [90, 8]]))
+rows.push(...log(BENCH, '2026-10-16', [[100, 16], [100, 16], [100, 16]]))
+const outgrown = await ask()
+check('2k. 16, 16, 16 on an 8-10: asked, never more than two steps unasked (the outgrown jump is now his to choose)', outgrown?.easyAsk != null && outgrown.weightKg <= 105 && outgrown.easyAsk.largeKg <= 105, outgrown)
+// Across three sessions: each silent top-twice session asks again from where he is (a coach asks every time it looks easy).
+rows.length = 0
+for (const d of ['2026-09-21', '2026-09-28', '2026-10-01']) rows.push(...log(BENCH, d, [[90, 9], [90, 9], [90, 8]]))
+rows.push(...log(BENCH, '2026-10-05', [[95, 10], [95, 10], [95, 10]]))
+rows.push(...log(BENCH, '2026-10-12', [[97.5, 10], [97.5, 10], [97.5, 10]]))
+rows.push(...log(BENCH, '2026-10-16', [[100, 10], [100, 10], [100, 10]]))
+const third = await ask()
+check('2l. three silent tops running (95, 97.5, 100): still asked from the last weight, one step shown', third?.easyAsk?.smallKg === 102.5 && third.easyAsk.largeKg === 105 && third.weightKg === 102.5, third)
+// A lower-body lift: the squat's step against its 10% cap (two steps of a 5 kg increment on 60 kg is 16%: capped).
+const SQ = 'Barbell Squats'
+const sqEntry = getExerciseEntry(SQ)!
+rows.length = 0
+for (const d of ['2026-09-21', '2026-09-28', '2026-10-01', '2026-10-05']) rows.push(...log(SQ, d, [[55, 9], [55, 9], [55, 8]]))
+rows.push(...log(SQ, '2026-10-12', [[57.5, 10], [57.5, 10], [57.5, 10]]))
+rows.push(...log(SQ, '2026-10-16', [[60, 10], [60, 10], [60, 10]]))
+const sqInc = getLoadIncrementKg(sqEntry, categorize(sqEntry), 60)
+const sq = await ask(advanced, SQ)
+check(`2m. a squat at 60 (increment ${sqInc}): asked 62.5 or 65, both inside its 10% (66)`, sqInc === 2.5 && sq?.easyAsk?.smallKg === 62.5 && sq.easyAsk.largeKg === 65 && sq.weightKg === 62.5, { sqInc, sq })
+// Where two steps would pass the 10% cap (a leg press at 100 moves in 10s: 120 is 20%), there is no second option: one step.
+const LP = 'Leg Press'
+rows.length = 0
+for (const d of ['2026-09-21', '2026-09-28', '2026-10-01', '2026-10-05']) rows.push(...log(LP, d, [[90, 9], [90, 9], [90, 8]]))
+rows.push(...log(LP, '2026-10-12', [[95, 10], [95, 10], [95, 10]]))
+rows.push(...log(LP, '2026-10-16', [[100, 10], [100, 10], [100, 10]]))
+const lp = await ask(advanced, LP)
+check('2m2. a leg press at 100 (10 kg steps, 10% is 10): one step (110), no question, never 120', lp?.weightKg === 110 && lp.easyAsk == null, lp)
+rows.length = 0
+for (const d of ['2026-09-21', '2026-09-28', '2026-10-01', '2026-10-05']) rows.push(...log(SQ, d, [[110, 9], [110, 9], [110, 8]]))
+rows.push(...log(SQ, '2026-10-12', [[117.5, 10], [117.5, 10], [117.5, 10]]))
+rows.push(...log(SQ, '2026-10-16', [[120, 10], [120, 10], [120, 10]]))
+const sqInc120 = getLoadIncrementKg(sqEntry, categorize(sqEntry), 120)
+const sq120 = await ask(advanced, SQ)
+check(`2n. a squat at 120 (increment ${sqInc120}): asked one step or two, the larger inside 10% (132)`, sq120?.easyAsk?.smallKg === 120 + sqInc120 && sq120.easyAsk.largeKg === 120 + 2 * sqInc120 && sq120.easyAsk.largeKg <= 132, sq120)
+// His answer on the card: one of the two, only while the card still asks.
+const { withEasySteps } = await import('../src/lib/todays-card-weights')
+const notes = { [BENCH]: { note: '', didProgress: true, easyAsk: silent?.easyAsk ?? { smallKg: 102.5, largeKg: 105, smallStepKg: 2.5, largeStepKg: 5, why: 'top_twice' as const } } }
+check('2o. his pick becomes today\'s weight (105 picked)', withEasySteps({ [BENCH]: 102.5 }, notes, { [BENCH]: 105 })[BENCH] === 105)
+check('2p. ...a pick that is neither answer, or for a lift the card no longer asks about, is ignored', withEasySteps({ [BENCH]: 102.5 }, notes, { [BENCH]: 110 })[BENCH] === 102.5 && withEasySteps({ [BENCH]: 102.5 }, {}, { [BENCH]: 105 })[BENCH] === 102.5)
+// The card keeps the question through the plan's number unless that number already reaches the larger step.
+const keep = cardLoadFor({ weightKg: 102.5, lastWeightKg: 100, didProgress: true, effort: null, fellShort: false, note: '', easyAsk: { smallKg: 102.5, largeKg: 105, smallStepKg: 2.5, largeStepKg: 5, why: 'top_twice' } }, { printedKg: 104, printedThenKg: 100, todayIsDeload: false, lastWasDeload: false, move: { lowerBodyCompound: false, noCatchUp: false } }, BENCH)
+check('2q. the card carries the question when the plan\'s own number (104) is under the larger step', keep.easyAsk?.largeKg === 105 && keep.weightKg === 104, keep)
+const reach = cardLoadFor({ weightKg: 102.5, lastWeightKg: 100, didProgress: true, effort: null, fellShort: false, note: '', easyAsk: { smallKg: 102.5, largeKg: 105, smallStepKg: 2.5, largeStepKg: 5, why: 'top_twice' } }, { printedKg: 105, printedThenKg: 100, todayIsDeload: false, lastWasDeload: false, move: { lowerBodyCompound: false, noCatchUp: false } }, BENCH)
+check('2r. ...and drops it where the plan\'s number already reaches the larger step (105: nothing left to ask)', reach.easyAsk == null && reach.weightKg === 105, reach)
 
 console.log('\n[3] Defect 1: a 50-62 kg stack reads the smallest real step, not the 5 kg its percentage rounds to')
 const ROW = 'Seated Cable Row'

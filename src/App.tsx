@@ -88,7 +88,7 @@ import { checkForConsistencyHold } from '@/lib/block-consistency'
 import { checkForLoadSuggestions, confirmLoadSuggestion, declineLoadSuggestion } from '@/lib/load-suggestions'
 import { checkForWeightBasisOffer, confirmWeightBasisOffer, declineWeightBasisOffer, planHasAssumedBodyLoads } from '@/lib/weight-basis-offer'
 import { applyCalibrationAnchors, calibrationAnchorMessage, sweepCalibrationWeek, type RampFinishFacts } from '@/lib/calibration-anchor'
-import { applyReforecast, undoReforecast, type AppliedReforecast } from '@/lib/reforecast'
+import { applyReforecast, undoReforecast, adoptOnto, isFailedReforecast, reforecastPartLine, type AppliedReforecast } from '@/lib/reforecast'
 import { getRevealSpeed, saveRevealSpeed, DEFAULT_REVEAL_SPEED, type RevealSpeed } from '@/lib/reveal-speed-store'
 import { readBootSnapshot, saveBootSnapshot, clearBootSnapshot, type BootSnapshot } from '@/lib/boot-cache'
 import { clearKeptWeeks } from '@/lib/week-read-cache'
@@ -3106,7 +3106,7 @@ function App() {
   // THE WEEKS AHEAD FOLLOW HIS LOG, ON THEIR OWN (reforecast.ts; his ruling 17 Dec 2026, "Update automatically"): after a
   // log lands, the day turns or the plan is read, each lift's weeks after this one are re-forecast from what he lifted,
   // saved, and said in one Exercise line with an Undo for ten minutes. Never a trained or running day; never downward.
-  const [reforecast, setReforecast] = useState<{ applied: AppliedReforecast; undoUntil: number; said?: string } | null>(null)
+  const [reforecast, setReforecast] = useState<{ applied: AppliedReforecast | null; line: string; undoUntil: number; said?: string } | null>(null)
   /** The date a session was last finished on this phone: today's sets count for the re-forecast once Finish is tapped. */
   const [finishedOn, setFinishedOn] = useState<string | null>(null)
   useEffect(() => {
@@ -3121,17 +3121,30 @@ function App() {
       today: sweepToday,
       todayFinished: finishedOn === sweepToday,
       now: getAppNow(profile.id),
-    }).then(r => {
-      // Saved either way; drawn only while the screen still holds the plan it was worked out from.
-      if (!live || !r || mesocycleNow.current !== basis) return
-      setMesocycle(r.next)
-      setReforecast({ applied: r, undoUntil: Date.now() + 10 * 60 * 1000 })
+    }).then(async r => {
+      if (!r) return
+      // EVERY WRITE SUCCEEDS OR SAYS IT DID NOT (the lead's review, item 7): a save that failed is said on the line.
+      if (isFailedReforecast(r)) { if (live) setReforecast({ applied: null, line: r.text, undoUntil: 0, said: r.text }); return }
+      // THE SCREEN MOVED WHILE IT SAVED: the weeks the screen still holds as read take the forecast; a week the screen
+      // changed keeps the screen's version, saved back so the phone and the stored plan agree (adoptOnto). Never saved
+      // and unsaid: whatever stands is drawn with its line and Undo.
+      const pid = profile.id as string
+      const adopted = mesocycleNow.current === basis ? { next: r.next, applied: r, resave: [] } : adoptOnto(mesocycleNow.current, r)
+      if (adopted.resave.length > 0) {
+        await Promise.all(adopted.resave.map(w => saveMesocycleWeek(pid, w))).catch(err => {
+          console.error('[reforecast] saving the screen\'s weeks back failed:', err)
+          setReforecast({ applied: null, line: '', undoUntil: 0, said: reforecastPartLine(adopted.resave.map(w => w.week_number)) })
+        })
+      }
+      if (!adopted.applied) return
+      setMesocycle(adopted.next)
+      setReforecast({ applied: adopted.applied, line: adopted.applied.line, undoUntil: Date.now() + 10 * 60 * 1000 })
     }).catch(err => console.error('[reforecast] the sweep failed:', err))
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id, planReady, mesocycleCreatedAt, sweepToday, logsVersion, coachDataVersion, adaptationsKnown, finishedOn])
   const handleReforecastUndo = async (): Promise<{ ok: boolean; text: string }> => {
-    if (!profile?.id || !reforecast) return { ok: false, text: 'Nothing to put back.' }
+    if (!profile?.id || !reforecast?.applied) return { ok: false, text: 'Nothing to put back.' }
     const r = await undoReforecast(profile.id, reforecast.applied, mesocycleNow.current)
     if (r.ok) setMesocycle(r.next)
     setReforecast(prev => (prev ? { ...prev, said: r.text } : prev))
@@ -4406,7 +4419,7 @@ function App() {
               onFirstSessionLifts={handleFirstSessionLifts}
               kitController={kitController}
               planUpdate={planUpdate}
-              reforecastLine={reforecast ? { text: reforecast.applied.line, undoUntil: reforecast.undoUntil, said: reforecast.said } : null}
+              reforecastLine={reforecast ? { text: reforecast.line, undoUntil: reforecast.undoUntil, said: reforecast.said } : null}
               onReforecastUndo={handleReforecastUndo}
               smartBlocks={smartBlocks}
               readiness={readiness}

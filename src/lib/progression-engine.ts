@@ -159,6 +159,9 @@ export interface WorkingSetContext {
   pregnant?: boolean
   /** False when the health-conditions list was not read (lifter-context.ts): no catch-up, fails safe. */
   healthKnown?: boolean
+  /** A condition under "What a doctor has said to watch" (the lead's review of W4+W5, item 11): its sets stop at RPE 8,
+   *  so the card's fast moves (two steps, 10%) off evidence of more are barred; one step at a time. */
+  healthCondition?: boolean
   /** From 28 weeks pregnant (lifterContextOf): the weights hold, and "Too easy" holds with them ('hold'). */
   latePregnant?: boolean
 }
@@ -328,7 +331,13 @@ export interface DoubleProgressionRecommendation {
   incomplete?: boolean
   /** Reps first (L3's small-load rule): today's rep target past the range's top, before the weight moves. */
   repsTarget?: number
+  /** THE LIFT LOOKED CLEARLY TOO EASY (his playbook of 19 Dec 2026): the card ASKS which of two steps to take today.
+   *  `weightKg` is the one shown until he answers. Absent for a lifter barred from catching up (one step, no question). */
+  easyAsk?: EasyAsk
 }
+
+import type { EasyAsk } from './easy-ask'
+export { easyAskQuestion, type EasyAsk } from './easy-ask'
 
 // ---------------------------------------------------------------------------
 // HOW A LIFT FELT, AND WHAT THAT DOES TO THE NEXT WEIGHT
@@ -442,9 +451,8 @@ export function findWeightStartKg(lastWeightKg: number, exerciseName: string): n
 //   - the SMALL-LOAD RULE: where the implement's smallest real step is more than 8% of the weight (a 2 kg dumbbell step
 //     on 20 kg), reps first: two past the top on every set, then the step (W5: the smallest step, not the percentage step
 //     snapped up, which put a 50-62 kg stack on reps first);
-//   - TWO SILENT SESSIONS AT THE TOP (weekly progression step 3, W5): every prescribed set at the top of its own range
-//     two sessions running with no effort answer either time, the last no lighter than the one before: two steps
-//     ("ticked at the top every set, every session is a signal to push faster"), inside the per-session cap;
+//   - TWO SILENT SESSIONS AT THE TOP (weekly progression step 3, W5), and 3+ over the top on the last set: CLEARLY TOO
+//     EASY, which ASKS on the card (his playbook of 19 Dec 2026, easy-ask.ts) rather than jumping two steps unasked;
 //   - NO CATCH-UP for a beginner, a beginner's or novice's lift that loads the spine, or a lift on a joint on his
 //     injuries list: one step at a time. (A first session back after a break never reaches here: the layoff rule holds.)
 // Pure, so the gates ask it rather than read it.
@@ -471,10 +479,9 @@ export interface StepContext {
   noCatchUp: boolean
   /** The implement's smallest real step (the small-load test); `stepKg` when absent. */
   smallestStepKg?: number
-  /** The session before the last was also every prescribed set at the top of ITS range, no effort answer, no heavier. */
-  toppedTwiceSilent?: boolean
 }
-export type StepWhy = 'top' | 'past_top' | 'catch_up' | 'under' | 'reps_first' | 'top_twice'
+// ('top_twice', W5's silent two steps, is gone: two silent sessions at the top now ASK, his playbook of 19 Dec 2026.)
+export type StepWhy = 'top' | 'past_top' | 'catch_up' | 'under' | 'reps_first'
 export interface StepAnswer { steps: number; why: StepWhy }
 
 export function stepsEarned(c: StepContext): StepAnswer {
@@ -487,7 +494,6 @@ export function stepsEarned(c: StepContext): StepAnswer {
   if (c.reps.some(r => r >= c.high + 2)) { steps = 2; why = 'past_top' }
   if (c.noCatchUp) return { steps: 1, why: 'top' }
   if (c.exposures <= CATCH_UP_EXPOSURES && steps < 2) { steps = 2; why = 'catch_up' }
-  if (c.toppedTwiceSilent && c.effort == null && steps < 2) { steps = 2; why = 'top_twice' }
   // NO ANSWER IS DONE AS PRESCRIBED (step 6, defect 4, W5; the lead's review: "an untyped tick is done as prescribed,
   // never 0 in reserve"): the plan's loading weeks aim at 2 in reserve, so silence reads as that, like "About right".
   const rir = c.effort == null || c.effort === 'right' ? TARGET_RIR : 0
@@ -504,11 +510,18 @@ export function perSessionCap(exerciseName: string): number {
   return progressionShape(exerciseName, {}).lowerBodyCompound ? PER_SESSION_CAP_LOWER_COMPOUND : PER_SESSION_CAP_OTHER
 }
 
+/** The line under a lift the card is asking about (new wording, for his sign-off). */
+function easyAskNote(why: EasyAsk['why'], high: number): string {
+  // Never names a weight: his tap changes the weight, and a line saying the old one would then be wrong (verify:easy-ask).
+  return why === 'past_top'
+    ? `Well past ${high} reps on your last set last time: pick your step below.`
+    : `Every set at ${high} reps two sessions running: pick your step below.`
+}
+
 /** The one-line reason a step was taken, for the card. */
 function stepNote(a: StepAnswer, high: number, weightKg: number): string {
   switch (a.why) {
     case 'past_top': return `Past ${high} reps last time, so two steps: up to ${weightKg}kg. Reps reset toward the bottom of the range.`
-    case 'top_twice': return `Hit ${high} reps on every set two sessions running, so two steps: up to ${weightKg}kg. Reps reset toward the bottom of the range.`
     case 'catch_up': return `Hit ${high} reps on every set in one of your first sessions on this lift, so two steps: up to ${weightKg}kg while it finds your level.`
     case 'under': return `Your sets say this weight is well under what you can do, so two steps: up to ${weightKg}kg.`
     default: return `Hit ${high} reps on every set last time — up to ${weightKg}kg. Reps reset toward the bottom of the range.`
@@ -520,13 +533,13 @@ function stepNote(a: StepAnswer, high: number, weightKg: number): string {
  * spinal lift, a joint on his injuries list, an injury he described that the app cannot place, pregnancy, and ANYTHING
  * NOT KNOWN (no level, no injuries list, no catalogue entry). One answer for the card, the swap and the summary.
  */
-export function catchUpBarred(exerciseName: string, ctx: Pick<WorkingSetContext, 'experience' | 'flaggedJoints' | 'otherInjury' | 'pregnant' | 'healthKnown'>): boolean {
+export function catchUpBarred(exerciseName: string, ctx: Pick<WorkingSetContext, 'experience' | 'flaggedJoints' | 'otherInjury' | 'pregnant' | 'healthKnown' | 'healthCondition'>): boolean {
   const entry = getExerciseEntry(exerciseName)
   if (!entry) return true
   const exp = ctx.experience
   if (exp == null || exp === '' || ctx.flaggedJoints == null) return true
   // A health-conditions list not read is not known (pregnancy lives there): no catch-up (the lead's review, 18 Dec 2026).
-  if (ctx.otherInjury || ctx.pregnant || ctx.healthKnown === false) return true
+  if (ctx.otherInjury || ctx.pregnant || ctx.healthKnown === false || ctx.healthCondition === true) return true
   const spine = (entry.loads_joints ?? []).includes('lower_back_axial')
   const flagged = (entry.loads_joints ?? []).some(j => (ctx.flaggedJoints ?? []).includes(j))
   return exp === 'beginner' || (exp === 'novice' && spine) || flagged
@@ -766,12 +779,31 @@ export async function getDoubleProgressionRecommendation(
         && prescribedOnly(before).every(s => s.reps_completed >= range[1] && !repsLookImpossible(s.reps_completed, range[1]))
     }
     const smallest = entry && isExternallyLoaded(entry) ? smallestStepKg(entry) : increment
-    const answer = stepsEarned({ lastWeightKg: lastWeight, stepKg: increment, smallestStepKg: smallest, reps, low: lastLow, high: lastHigh, todayHigh: prescribedRepRangeHigh, effort, exposures, toppedTwiceSilent, ...shape })
+    // CLEARLY TOO EASY ASKS, IT IS NEVER A SILENT JUMP (his playbook of 19 Dec 2026: "automatic for normal steps; it ASKS
+    // when a lift looks clearly too easy"; the lead's definition, CSCS): 3+ reps over the range's top on the last
+    // prescribed set, or every set at the top two sessions running with no effort answer. It REPLACES W5's silent two
+    // steps for the ticker: two silent sessions at the top now earn the question, one step until he answers.
+    const lastSetReps = [...prescribedOnly(working)].sort((a, b) => a.set_number - b.set_number).pop()?.reps_completed ?? 0
+    const clearlyEasy: EasyAsk['why'] | null = lastSetReps >= lastHigh + 3 ? 'past_top' : toppedTwiceSilent ? 'top_twice' : null
+    const answer = stepsEarned({ lastWeightKg: lastWeight, stepKg: increment, smallestStepKg: smallest, reps, low: lastLow, high: lastHigh, todayHigh: prescribedRepRangeHigh, effort, exposures, ...shape })
     if (answer.why === 'reps_first') {
       return { ...said, weightKg: lastWeight, lastWeightKg: lastWeight, didProgress: false, repsTarget: lastHigh + 2,
         note: `Same ${lastWeight}kg: one step (${increment}kg) is a big jump at this weight, so reps first. ${lastHigh + 2} on every set, then up.` }
     }
     const byStep = Math.round((lastWeight + answer.steps * increment) * 100) / 100
+    // THE QUESTION (playbook): one normal step or two, both inside one session's cap (sessionRaiseCeilingKg) and never for
+    // a lifter barred from catching up (he gets one step, no question). Shown until answered: what the rules earn without
+    // the question (two steps past the top by 2+, his 11 Dec ruling; one step for the ticker), never past the larger.
+    if (clearlyEasy && !shape.noCatchUp) {
+      const small = Math.round((lastWeight + increment) * 100) / 100
+      const large = Math.min(Math.round((lastWeight + 2 * increment) * 100) / 100, sessionRaiseCeilingKg(lastWeight, increment, shape))
+      if (large > small + 1e-9) {
+        const shown = Math.min(Math.max(byStep, small), large)
+        return { ...said, weightKg: shown, lastWeightKg: lastWeight, didProgress: true,
+          easyAsk: { smallKg: small, largeKg: large, smallStepKg: increment, largeStepKg: Math.round((large - lastWeight) * 100) / 100, why: clearlyEasy },
+          note: easyAskNote(clearlyEasy, lastHigh) }
+      }
+    }
     // CLEARLY OUTGROWN (18 Nov 2026, outgrown.ts): far past the top on every set, worked from the weakest set, inside the
     // one per-session ceiling (sessionRaiseCeilingKg: one step when he may not catch up), never below the steps above.
     const big = outgrownWeightKg(lastWeight, reps, lastLow, lastHigh, increment, shape)
@@ -899,6 +931,8 @@ export interface CardLoad {
   weightKg: number
   note: string
   didProgress: boolean
+  /** The question the card asks (playbook): carried from the log's answer while its larger step is still above the card. */
+  easyAsk?: EasyAsk
   /** Today this lift runs the find-your-weight search. */
   findWeight: boolean
   /** Reps first: today's rep target past the range's top (the row's range is widened to it). */
@@ -973,13 +1007,21 @@ export function cardLoadFor(rec: DoubleProgressionRecommendation, plan: PlanWeek
   // next step was too big (reps first, no "Too easy") takes the plan's own higher number, exactly as a session one rep
   // short of it does; the plan has already scheduled that step. "Too easy" for a lifter barred from catching up keeps
   // R5b's reps first (its sentence promises the weight holds).
-  if (keptUp && plan.printedKg > rec.weightKg && (rec.repsTarget == null || rec.effort !== 'easy')) {
+  // ...NEVER PAST ONE SESSION'S MOVE (the lead's review of W4+W5, item 2): the plan's number is taken only up to what one
+  // session may move the lift from what he lifted (sessionRaiseCeilingKg: one step for a lifter barred from catching up,
+  // catchUpBarred), as the deload resume does. A re-forecast week that ran ahead of him is reached over sessions.
+  const keptUpStep = loaded ? getLoadIncrementKg(entry!, categorize(entry!), last) : calculateIncrement(last)
+  const keptUpMove = plan.move ?? { lowerBodyCompound: progressionShape(exerciseName, {}).lowerBodyCompound, noCatchUp: true }
+  const printedReach = last > 0 ? Math.min(plan.printedKg, sessionRaiseCeilingKg(last, keptUpStep, keptUpMove)) : plan.printedKg
+  if (keptUp && printedReach > rec.weightKg && (rec.repsTarget == null || rec.effort !== 'easy')) {
     // A too-easy session is a find-your-weight day: it starts at the plan's number when that is already higher, and
     // still says why (it had read "done as planned" over a search the card was running).
-    if (rec.findWeight) return { weightKg: plan.printedKg, note: rec.note.replace(`starts at ${rec.weightKg}kg`, `starts at ${plan.printedKg}kg`), didProgress: true, findWeight: true }
-    return { weightKg: plan.printedKg, note: `Last session done as planned — this week's ${plan.printedKg}kg.`, didProgress: plan.printedKg > last, findWeight: false }
+    if (rec.findWeight) return { weightKg: printedReach, note: rec.note.replace(`starts at ${rec.weightKg}kg`, `starts at ${printedReach}kg`), didProgress: true, findWeight: true }
+    // The question still stands while its larger step is above the plan's number (he may still take two steps).
+    const ask = rec.easyAsk && rec.easyAsk.largeKg > printedReach + 1e-9 ? { easyAsk: rec.easyAsk } : {}
+    return { weightKg: printedReach, note: printedReach === plan.printedKg ? `Last session done as planned — this week's ${plan.printedKg}kg.` : `Last session done as planned — ${printedReach}kg today, on the way to this week's ${plan.printedKg}kg.`, didProgress: printedReach > last, findWeight: false, ...ask }
   }
-  return { weightKg: rec.weightKg, note: rec.note, didProgress: rec.didProgress, findWeight: !!rec.findWeight, ...(rec.repsTarget != null ? { repsTarget: rec.repsTarget } : {}) }
+  return { weightKg: rec.weightKg, note: rec.note, didProgress: rec.didProgress, findWeight: !!rec.findWeight, ...(rec.repsTarget != null ? { repsTarget: rec.repsTarget } : {}), ...(rec.easyAsk ? { easyAsk: rec.easyAsk } : {}) }
 }
 
 /**

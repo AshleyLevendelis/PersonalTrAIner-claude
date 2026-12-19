@@ -34,7 +34,7 @@ import { readDoneToday, doneTodayMiss, doneTodayNudge, doneTodayFloor } from "./
 import { pregnancyEatingCheck, pregnancyLastResort } from "./pregnancy-eating.ts";
 import { planPromiseReason, planPromiseNudge, planPromiseFloor, PLAN_SCHEME_FLOOR, type PlanPromiseKind } from "../_shared/plan-promise.ts";
 import { unaskedMainLiftSwap, MAIN_LIFT_SWAP_NUDGE } from "./bro-science.ts";
-import { healthListNotKnown, HEALTH_NOT_KNOWN_LINE } from "./health-not-known.ts";
+import { healthListNotKnown, HEALTH_NOT_KNOWN_LINE, cautiousHealth } from "./health-not-known.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
 import { doseNoNumberLine, liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
 import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from "../_shared/dose-ask.ts";
@@ -2633,7 +2633,9 @@ async function withFatLossQuiet(res: Response, request: unknown, asked: unknown)
   const body = await res.clone().json().catch(() => null) as Record<string, unknown> | null;
   if (!body || typeof body !== "object") return res;
   const ctx = (request as { context?: { pregnant?: unknown; health_conditions?: unknown } } | null)?.context ?? {};
-  const marked = markFatLossQuiet(body, asked, { pregnant: ctx.pregnant === true, healthConditions: typeof ctx.health_conditions === "string" ? ctx.health_conditions : null });
+  // A HEALTH LIST NOT READ IS CAUTIOUS IN CODE, not only in the prompt (the lead's review of W4+W5, item 4): read as
+  // pregnant and with a condition for the gates (cautiousHealth), never as "none".
+  const marked = markFatLossQuiet(body, asked, cautiousHealth(ctx));
   if (marked === body) return res;
   return new Response(JSON.stringify(marked), { status: res.status, headers: res.headers });
 }
@@ -3634,7 +3636,7 @@ ${context.dietary_preferences && context.dietary_preferences.length > 0 ? `- Die
 
     // THE FAT-LOSS TREND IS NOT FOR A HEALTH OR EATING-VERY-LITTLE TURN (fat-loss-silence.ts): no reading, no card.
     // ...and for 48 hours after one (fat_loss_quiet, the phone's record of an earlier silenced turn).
-    const fatLossSilenced = fatLossSilencedOn(message, { pregnant: context.pregnant === true, healthConditions: typeof context.health_conditions === "string" ? context.health_conditions : null }) || fatLossQuietOn({ fat_loss_quiet: context.fat_loss_quiet });
+    const fatLossSilenced = fatLossSilencedOn(message, cautiousHealth(context)) || fatLossQuietOn({ fat_loss_quiet: context.fat_loss_quiet });
     const turnFacts = `USER PROFILE:
 ${userName ? `- Name: ${userName}\n` : ''}${knownFactLines([["Age", context.profile.age, " years"], ["Gender", context.profile.gender], ["Height", context.profile.height_cm, " cm"], ["Weight", context.profile.weight_kg, " kg"], ["Activity Level", context.profile.activity_level], ["Fitness Goal", context.profile.fitness_goal]])}- Equipment Access: ${context.profile.equipment_access_described || context.profile.equipment_access || 'not recorded'}
 - Their kit: ${context.profile.kit_said || 'nothing beyond the choice above'}
@@ -3724,7 +3726,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     // detail", gets the fuller answer: thinking on, a bigger output cap, no tool, the voice pass at three to six points.
     // Never on a symptom or safety turn: that one gets the ordinary reply.
     const priorCoachReply: string | null = Array.isArray(history) ? ([...history].reverse().find((t: { role?: string; content?: unknown }) => t && t.role === "assistant" && typeof t.content === "string" && t.content.trim() !== "")?.content as string | undefined) ?? null : null;
-    const detailTurn = isMoreDetailAsk(message, body?.detail === true) && detailAllowed(message, previousUserMessage, priorCoachReply, { pregnant: context.pregnant === true, healthConditions: typeof context.health_conditions === "string" ? context.health_conditions : null });
+    const detailTurn = isMoreDetailAsk(message, body?.detail === true) && detailAllowed(message, previousUserMessage, priorCoachReply, cautiousHealth(context));
     if (detailTurn) console.log("more-detail turn");
     // A PAIN QUESTION STILL OPEN IS ANSWERED BEFORE ANY DETAIL (T1's live run, 6 Dec 2026: the coach asked sharp, worse
     // or a niggle; his typed "more detail" was then read as the answer, "That sounds like a manageable niggle"). The app

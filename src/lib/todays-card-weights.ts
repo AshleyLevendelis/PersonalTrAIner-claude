@@ -6,7 +6,7 @@
 // liveRowExercise, which puts those numbers on the row (and eases a printed weight after a break).
 // ---------------------------------------------------------------------------
 
-import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, resumeAfterDeloadFor, perSessionCap, catchUpBarred, progressionShape, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanWeekContext } from './progression-engine'
+import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, resumeAfterDeloadFor, perSessionCap, catchUpBarred, progressionShape, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanWeekContext, type EasyAsk } from './progression-engine'
 import { lifterContextOf, knownTrainingLevel } from './lifter-context'
 import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
@@ -54,6 +54,8 @@ export interface CardNote {
   /** A bodyweight lift's next step from his log (bodyweight-progression.ts): its kind, and an added load OFFERED (the
    *  total for today, and what the row carries before he taps). */
   bodyweight?: { kind: BodyweightStepKind; offerKg?: number; fromKg?: number }
+  /** The lift looked clearly too easy (his playbook, 19 Dec 2026): the card asks which step to take today. */
+  easyAsk?: EasyAsk
 }
 export interface CardWeights {
   /** The working weight the row shows, by exercise name, where the log decides it. */
@@ -351,7 +353,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         nextNotes[name] = { note: say(last, eased), didProgress: false, staleEased: !!lay.perLift && eased < last }
         continue
       }
-      if (printed == null) { nextLoads[name] = load.weightKg; nextNotes[name] = { note: load.note, didProgress: load.didProgress }; continue }
+      if (printed == null) { nextLoads[name] = load.weightKg; nextNotes[name] = { note: load.note, didProgress: load.didProgress, ...(load.easyAsk ? { easyAsk: load.easyAsk } : {}) }; continue }
       const card = cardLoadFor(load, {
         printedKg: printed,
         printedThenKg: thenSlot?.suggested_load_kg ?? undefined,
@@ -363,7 +365,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         move: progressionShape(name, ctxFor(todayEx)),
       }, name)
       nextLoads[name] = card.weightKg
-      nextNotes[name] = { note: card.note, didProgress: card.didProgress, findWeight: card.findWeight, ...(card.repsTarget != null ? { repsTarget: card.repsTarget } : {}) }
+      nextNotes[name] = { note: card.note, didProgress: card.didProgress, findWeight: card.findWeight, ...(card.repsTarget != null ? { repsTarget: card.repsTarget } : {}), ...(card.easyAsk ? { easyAsk: card.easyAsk } : {}) }
     }
     // FROM 28 WEEKS PREGNANT, NO NEW HEAVIER WEIGHTS (his ruling 15 Nov 2026, "Ask due date"): a weight that would
     // go up stays at last time's, and the note says why. Lower or the same is untouched.
@@ -744,6 +746,24 @@ export const RELATED_PRICE_BUDGET_MS = 1500
  * Read here too so the coach's rows carry the same offers the card's rows do.
  */
 export const addedOfferKey = (profileId: string, date: string) => `fitplan_added_offer_${profileId}_${date}`
+/** The step he picked today for a lift the card asked about (easyAsk), kept on this phone for this date only. */
+export const easyStepKey = (profileId: string, date: string) => `fitplan_easy_step_${profileId}_${date}`
+
+/**
+ * TODAY'S WEIGHTS WITH HIS ANSWERS IN (his playbook, 19 Dec 2026): a lift the card asked about takes the step he picked,
+ * only while the card still asks and only one of its two answers (an answer from another day's question, or for a weight
+ * the card no longer offers, is not his answer to today's).
+ */
+export function withEasySteps(loads: Record<string, number>, notes: Record<string, CardNote>, picked: Record<string, number>): Record<string, number> {
+  let out = loads
+  for (const [name, kg] of Object.entries(picked)) {
+    const ask = notes[name]?.easyAsk
+    if (!ask || (Math.abs(kg - ask.smallKg) > 1e-9 && Math.abs(kg - ask.largeKg) > 1e-9) || loads[name] === kg) continue
+    if (out === loads) out = { ...loads }
+    out[name] = kg
+  }
+  return out
+}
 function readTakenOffers(profileId: string | null | undefined, date: string): Record<string, number> {
   if (!profileId) return {}
   try {
