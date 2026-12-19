@@ -69,7 +69,17 @@ Newest first. One line each.
   rewritten. NOT built: the coach's own card for the question (the coach offers it in words); a phone-independent record
   of his pick.
   VERIFIED: tsc clean; `test:reforecast`, `test:ticker-steps`, `verify:easy-ask` (screenshots read), `verify:reforecast-
-  line` 27/27; `test:standards-panel` identical to W5's head. Full sweep: see the line below this entry.
+  line` 27/27; `test:standards-panel` identical to W5's head.
+  FULL SWEEP at ec8c7d0 (separate worktrees, never an edited tree): `test:` 587 passed of 590, the 3 environmental
+  (`test:meal-quality`, `test:schema-parity`: no database here; `test:coach-exam-fresh`: the coach changed, the exam
+  must be re-run on his machine); `test:quality` PASSED (run at 68e71cd: the later fixes touched no generation code);
+  `verify:` 304 of 308 in a 3-wide lane, `verify:rls` environmental, and `verify:meal-refit`, `verify:meal-food-edit`,
+  `verify:chat-one-off-sport` each PASSED run alone (load collisions in the parallel lane, nothing of this change). The
+  first sweep (68e71cd) found 4 real failures, all fixed and re-run green: `test:bundle` (the re-forecast's new imports
+  had entered the first-paint bundle, 483 -> 759 kB; App now loads it on demand, first paint 756 of 758; total measured
+  4352, budget 4353), `test:no-dead-code` (four helpers un-exported), `test:lift-effort` (four checks pinned the
+  behaviour items 2 and the playbook changed: re-anchored with the reason) and `test:app-decisions` (the two rewritten
+  lines over 400 characters).
 - [ ] **WEIGHTS THAT GO UP, W5 (19 DEC 2026, builder W5, branch `claude/weekly-progression-4`): THE BROWSER DRIVER FOR
   THE WEEKS-AHEAD LINE, STEP 3 (THE TICKER) AND STEP 6 (THE FOUR SMALL DEFECTS) BUILT; the full sweep below.** CSCS calls
   mine, basis here. (1) `verify:reforecast-line` NEW, the whole app (App.tsx) at 390x844, `app-boot.html?reforecast-log`
