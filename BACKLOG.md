@@ -2,6 +2,43 @@
 
 Newest first. One line each.
 
+- [ ] **WATCH SUPPORT FOR HOME AND HOTEL WORKOUTS (WA1), 19 DEC 2026, branch `claude/watch-own-workouts` (from
+  `claude/workout-designer`). His request: "build watch support for home and hotel workouts". Needs a phone and watch
+  rebuild; no migration, no edge function.** FOUND FIRST (read, then driven): the watch was sent only the Exercise tab's
+  PLAN rows (TodayPanel `watchRows`), and on a day swapped "instead" for a designed workout those rows were STILL sent,
+  so the wrist showed the plan's session; a workout of his own (started, put on today, or designed) was never sent, a
+  designed circuit's shape was kept only on the chat's receipt, and an own workout's tick lived inside its sheet.
+  BUILT (the lead's design; CSCS: nothing new is prescribed, every row is what the phone holds): (1) `watch-own.ts`
+  decides today: a RUNNING own workout alone; one put on today alone when the plan's session is not today's (swapped,
+  moved, rest), after the plan's when it is ("as well as", each lift carries `part`, the watch's kicker reads "HOTEL
+  WORKOUT · 2 OF 3"); a finished one stays shown on a swapped day. Rows are the workout's own sets, reps, weights and
+  rests; bodyweight "BW" (no kg), a band move "Band" (the plan's own `unloadedLoadLabel`). Row ids `own:<workout>:<item>`
+  stay the same when a saved workout is started. (2) A watch set for such a row is saved by `own-workout-tick.ts`, which
+  the sheet's tick now also calls (one road: the same reading, `logOwnSet`, the set number after the day's), into THAT
+  workout, once; the first set starts a saved workout as its Start does; Undo deletes it; acked to the watch as the
+  plan's are; the watch's start begins his workout and its End finishes it (day marked trained only where the sheet's
+  Finish would). (3) Numbers CHANGED on the watch meet `ownPlanHardStop` (kit ceiling, pregnancy 8-rep floor); refused
+  sets are said on Exercise with the reason and Dismiss. (4) A designed circuit: `OwnPlan.circuit` / `OwnWorkout.circuit`
+  kept (asPlan, workoutFromPlan; a merge with the table keeps this phone's), sent as `circuit {key, name, line, warmUp}`;
+  the watch draws its own start screen (warm-up line above Start) and Start sends the existing round-timer command with
+  key `circuit:<id>`; the phone reads the numbers from ITS record (`watch-own-read.ts`, the chat's config: stations ×
+  rounds, planned name and day), so its end logs in one tap under the workout's name. Watch commands now run through a
+  queue so order is kept. (5) The week ahead carries his saved workouts on their dates (weekly repeats included),
+  alone on a day swapped away. (6) A day swapped away no longer sends the plan's session unless he trains it anyway; read
+  off the swap's own flag, because a day holding his sets reads "done" (found by the browser driver: after Finish the
+  wrist fell back to the plan's session). GATES: `test:watch-own` NEW (49 checks, 29/29 mutations); `verify:watch-own`
+  NEW (26 checks, 8 mutations, 6 caught: "saved twice" is invisible on screen because the store keeps one row per set,
+  and "no link on a day with nothing ahead" cannot be built by the fixture, which always has days ahead; both held by
+  `test:watch-own`); `test:watch-flow` +1 (Java, 3/3), `test:watch-app` §16 +3 (4/4) and 4 re-anchored checks (new
+  shapes, same property), `test:watch-sync` P9 (2/2); offline javac with `-XDshould-stop.ifError=FLOW`: only the usual
+  missing-Android-library errors, none new in kind. NOT DONE, named: the watch's − / + is not capped at the kit ceiling
+  (the phone refuses over it, after the watch has ticked it); his own workout's rest runs on the watch only (the sheet
+  starts a rest only when tapped); cardio items in his own workout are not sent (the watch's own Cardio start remains);
+  the circuit's shape lives on the phone that made it (another phone shows its stations as lifts); "How did that feel?"
+  is not asked for his own lifts (the phone does not ask either). Watch wording for his sign-off: "YOUR CIRCUIT",
+  "Start circuit", "<name> ›", "Warm up first, N min", "4 moves × 3 · 40s on, 20s off", "HOTEL WORKOUT · 2 OF 3"; phone:
+  "From your watch: <the plan's stop sentence>", "From your watch: set N of X isn't on today's workout.", "From your
+  watch: couldn't keep it on this phone. Tap its tick in your workout." Handover: `docs/handover/wa1-watch-own.md`.
 - [ ] **WORKOUT DESIGNER ROUTING H7: THE APP NEVER OVERRIDES THE COACH ON SHORTEN, REBUILD OR TRAIN TODAY, 19 DEC 2026,
   branch `claude/workout-designer`. Needs the `chat-gemini` deploy and an exam run; no migration.** WHY: the lead's
   fourth review hand-traced 55 fresh gym-day messages and H6's `awayFromGymToday` overrode about 25 ("Can't make it to
