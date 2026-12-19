@@ -47,7 +47,15 @@ Newest first. One line each.
   <workout>." (several days: "Monday and Thursday's sessions are back ...") with an OK. NOT DONE, named: the shorten card
   stays live beside the designed one after the tap (he picks one; both Apply); which tool the real model calls is the
   exam's (needs the deploy and a run on his machine); the swap marks still live on the phone that applied them.
-  SWEEP: see the line below.
+  **FULL SWEEP at d3a37d5** (four worktrees, the tree untouched while they ran): 588 of 591 `test:` gates pass; the three red
+  are environmental or known: `test:meal-quality` (no database keys), `test:schema-parity` (cannot link to TEST),
+  `test:coach-exam-fresh` (the coach changed since the exam last ran: it needs the deploy and a run on his machine, red
+  before this work too). `test:quality` passes, 11.71 / 12 (no plan generation touched). `verify:` 306 drivers
+  (`verify:rls` left out, environmental) in three lanes: 303 green; `verify:home-workout` was red and is the sweep's own
+  finding (it expected the old reroute on "I'm in a hotel today and only got 15 minutes"): re-aimed at 4f4628e (the card
+  stays with the button, the tap designs it at 15 or under), 27 of 27 green, 2 of 2 mutations caught; `verify:meal-costed`
+  and `verify:chat-dislike-redflag` failed only under the sweep's load (a timeout and an empty screen) and pass alone
+  (15 of 15, 15 of 15).
 - [ ] **WORKOUT DESIGNER ROUTING, THE LEAD'S SECOND REVIEW FIXED, 19 DEC 2026, builder H4, branch `claude/workout-designer`
   (needs the `chat-gemini` deploy; no migration; new wording for his sign-off below).** The review: `main` reroutes only the
   session-kind tool and only on no-gym words; this branch rerouted shorten, rebuild and train-today through readers that
