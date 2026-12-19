@@ -27279,6 +27279,16 @@ Newest first. One line each.
 
 
 
+
+## HIS APPROVAL OF THE WEIGHTS WORDING, 19 DEC 2026: "approve the weights wording"
+
+Approved as listed to him that day: "That looked easy last time. Go up 2.5 kg or 5 kg today?" with "+2.5 kg (92.5 kg)"
+style buttons; "Well past N reps on your last set last time: pick your step below." / "Every set at N reps two sessions
+running: pick your step below."; "Last session done as planned — X kg today, on the way to this week's Y kg."; "Your
+next weeks now follow what you lifted: <lift> A → B kg." (and the several-lifts form) with Undo; "Put back as it was.
+It moves again after your next logged session."; "Your plan has changed since, so there is nothing to put back.";
+"That didn't save. Try Undo again." Any line W7 adds or changes (e.g. "a hand" on dumbbell buttons) comes back to him.
+
 ## HIS APPROVAL OF THE WORKOUT DESIGNER'S WORDING, 19 DEC 2026: "approve the designer wording"
 
 Approved as listed to him that day from src/lib/designer-words.ts (the claude/workout-designer branch): the workout
