@@ -720,7 +720,7 @@ export const APP_DECISIONS: AppDecision[] = [
   { area: 'Training', anchor: { file: 'src/lib/workout-designer.ts', token: 'scoredCircuit' }, also: ['amrap', 'emom', 'for time', 'as many rounds', 'every minute', 'time cap', 'score'],
     rule: 'An AMRAP is as many rounds as you can of 4 stations (5 from 20 minutes); an EMOM is one station a minute in turn, its reps sized to about 40 seconds of work (30 for a beginner or with a health condition) so the rest of the minute is rest; a For Time always has a cap, with the rounds sized to finish well inside it.',
     why: 'Each station sized to a length of work keeps the pace even from the first round to the last, the rest left in each EMOM minute is what lets the work stay good, and a cap stops a race against the clock turning into a grind.' },
-  { area: 'Progression', anchor: { file: 'src/lib/circuit-score.ts', token: 'isCircuitSet' }, also: ['circuit', 'station', 'amrap', 'emom', 'for time', 'score', 'personal best', 'history'],
+  { area: 'Progression', anchor: { file: 'src/lib/circuit-score.ts', token: 'planCircuitSets' }, also: ['circuit', 'station', 'amrap', 'emom', 'for time', 'score', 'personal best', 'history'],
     rule: "A weighted station of a circuit goes into that lift's history and counts for personal bests, but it never sets the weight for your next plan session.",
     why: 'A station done against the clock and tired is not a test of strength, so it says nothing reliable about what your plan\'s sets can carry.' },
   { area: 'Training', anchor: { file: 'src/lib/workout-designer.ts', token: 'shortBlock' }, also: ['10 minutes', '5 minutes', 'quick', 'short', 'only got', 'minutes'],

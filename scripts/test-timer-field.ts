@@ -146,7 +146,7 @@ console.log('\n5. It says what it is doing, out loud and truthfully')
     /aria-label': `\$\{roundLabel\}/.test(field) && /\$\{phaseWord/.test(field)
     && /formatRemaining\(remainingMs\)\} remaining/.test(field))
   check('...and an EMOM announces no phase, because it has none',
-    /roundStyleOf\(config\) === 'emom' \? ''/.test(field))
+    /roundStyleOf\(config\) === 'emom'(?: \|\| scored)? \? ''/.test(field))
   check('the countdown is announced as a control, not just a colour',
     /role: 'button'/.test(field) && /Activate to start now/.test(field))
   check('...and is operable from a keyboard, not only a tap',
