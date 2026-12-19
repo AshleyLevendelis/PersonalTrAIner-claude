@@ -77,6 +77,8 @@ export const EXPORTED_TABLES: { table: string; column: string }[] = [
   { table: 'workout_routes', column: 'user_id' },
   // His saved workouts ("My workouts", 25 Nov 2026): built ahead, his, and downloaded with everything else.
   { table: 'own_workouts', column: 'user_id' },
+  // A circuit's score (circuit scoring, 19 Dec 2026): his, so it goes with his data.
+  { table: 'circuit_scores', column: 'user_id' },
 ]
 
 export interface DataExport {

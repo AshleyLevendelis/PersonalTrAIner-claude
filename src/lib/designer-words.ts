@@ -42,5 +42,15 @@ export const DESIGNER_WORDS = {
   shortestIsFive: (asked: number) => `Five minutes is the shortest I design, so this is 5, not ${asked}: a quick warm-up and one short block.`,
   weeklyFullBody: "It repeats every week, so it's full-body: a squat or hinge, a push, a pull and trunk work, so nothing your plan trains goes missing on those days.",
   repeatSwapKept: (days: readonly string[]) => `${days.length === 1 ? days[0] : `${days.slice(0, -1).join(', ')} and ${days[days.length - 1]}`} already ${days.length === 1 ? 'has' : 'have'} a swap of yours, so I've left ${days.length === 1 ? 'it' : 'them'} as ${days.length === 1 ? 'it is' : 'they are'}.`,
+  // CIRCUIT SCORING (19 Dec 2026, Builder C1). Each for his sign-off.
+  amrapShape: (stations: number, minutes: number) => `${minutes} minutes, as many rounds as you can of ${stations} stations. Tap +1 round on the timer as you finish each one.`,
+  amrapRest: 'Rest 30 seconds after each round.',
+  emomShape: (stations: number, minutes: number, work: number) => `${minutes} minutes: at the start of every minute, the next station's reps (about ${work} seconds of work), then rest for what's left of the minute. ${stations} stations in turn.`,
+  forTimeShape: (rounds: number, stations: number, cap: number) => `${rounds} ${rounds === 1 ? 'round' : 'rounds'} of ${stations} stations, as fast as you can, with a ${cap}-minute cap.`,
+  roundsFitCap: (rounds: number, cap: number) => `${rounds} ${rounds === 1 ? 'round fits' : 'rounds fit'} inside the ${cap}-minute cap.`,
+  forTimePace: "It's a pace, not a race: keep every rep clean and stop at the cap.",
+  warmUpFirstScored: 'Do the warm-up before you tap Start.',
+  scoreAtEnd: 'When it ends, put in your score so next time shows it beside this one.',
+  startScored: (format: 'amrap' | 'emom' | 'fortime', minutes: number) => `Start · ${format === 'amrap' ? `AMRAP ${minutes} min` : format === 'emom' ? `EMOM ${minutes} min` : `${minutes} min cap`}`,
   alongsideCost: 'As well as it means two sessions that day: more to recover from before your next one.',
 }

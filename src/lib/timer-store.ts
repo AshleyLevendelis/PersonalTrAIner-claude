@@ -64,6 +64,11 @@ export interface TimerRecord {
    * that session. Dropped by every reset, like the round's own tag.
    */
   countdownPlanned?: { activity: string; date: string }
+  /**
+   * AN AMRAP'S ROUNDS TALLY (circuit scoring, 19 Dec 2026): +1 each time he finishes a round, read into the score at the
+   * end. Optional and read as `?? 0`; every new round and every reset starts it again.
+   */
+  roundTally?: number
   /** When the record last changed, and when a finished run really ended (its anchor plus its length, even when noticed
    *  late): the watch judges "today's" and "just finished" from these, never from when the note was sent (3 Dec 2026). */
   changedAtIso?: string | null

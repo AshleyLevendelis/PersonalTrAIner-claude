@@ -808,6 +808,24 @@ export function logPlannedTimed(args: { profileId: string; date: string; planned
   return !!view
 }
 
+/**
+ * A DESIGNED CIRCUIT, LOGGED AT ITS END WITH ITS SCORE (circuit scoring, 19 Dec 2026): under the workout's own name so
+ * the day reads done, the time it ran, the score and shape as the note, at the effort he tapped, else as the design
+ * prescribed it (RPE 7: "go hard but even", and the caution's cap), the rule a plan logged as prescribed keeps.
+ */
+export function logCircuitWorkout(args: { profileId: string; date: string; name: string; minutes: number; note: string; effort: EffortKey | null }): CardioLogView | null {
+  return saveCardioLog({
+    userId: args.profileId,
+    date: args.date,
+    activityName: args.name,
+    durationMinutes: Math.max(1, Math.round(args.minutes)),
+    intensityRpe: args.effort ? rpeToStore(args.effort, CIRCUIT_PRESCRIBED_RPE) : CIRCUIT_PRESCRIBED_RPE,
+    notes: args.note,
+  })
+}
+/** A designed circuit's prescribed effort: hard but even (RPE 7), which is also the health caution's cap. */
+export const CIRCUIT_PRESCRIBED_RPE = 7
+
 export function logPlannedRound(args: { profileId: string; date: string; planned: { activity: string; targetRpe?: number }; config: RoundConfig; effort: EffortKey; summary?: RoundLogSummary }): boolean {
   // Ended early: what was done ("4 of 5 rounds · ..." in the note, the minutes actually run), else the whole round.
   const summary = args.summary ?? roundLogSummary(args.config)

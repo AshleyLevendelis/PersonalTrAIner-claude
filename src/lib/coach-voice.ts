@@ -1571,6 +1571,7 @@ export const RECEIPTS: Record<string, ReceiptTitles> = {
   propose_meal_rebalance: { done: 'Moved', failed: "I couldn't move those calories" },
   propose_eating_out: { done: 'Eating out added', failed: "I couldn't mark that meal as out" },
   propose_circuit_log: { done: 'Logged', failed: "I couldn't log that workout" },
+  propose_circuit_score: { done: 'Score saved', failed: "I couldn't save that score" },
   propose_cardio_log: { done: 'Logged', failed: "I couldn't log that" },
 }
 

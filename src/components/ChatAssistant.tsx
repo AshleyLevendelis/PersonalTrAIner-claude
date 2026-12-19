@@ -18,9 +18,12 @@ import { healthConditionsOf, healthConditionsInWords, mealRestrictionsOf, noteFo
 import { conditionsSaid, conditionOfferName, HEALTH_CONDITION_OFFER_WORDS } from '@/lib/condition-offer'
 import { plainTyped } from '@/lib/typed-text'
 import { isRunningGoal, runningGoalLabel, raceDateWords, weeksBetween, reachableByRace, chooseRunningDays, raceDateMissing, RACE_DATE_QUESTION } from '@/lib/running'
-import { blockShape } from '@/lib/timer-engine'
+import { blockShape, type RoundConfig } from '@/lib/timer-engine'
 import { cardioSessionRounds, sessionMinutesFor, PLANNED_ROUNDS_WORDS } from '@/lib/planned-rounds'
 import { circuitName, couldReplaceASession } from '@/lib/circuit'
+import { circuitRoundConfig, circuitFormatOf, scoreSaid, scoreIsValid, lastScoreFor, circuitScores, sameWorkoutKey, scoreLine, compareLine, type CircuitScore } from '@/lib/circuit-score'
+import { CIRCUIT_SCORE_WORDS } from '@/lib/circuit-score-words'
+import { saveCircuitScore, undoCircuitScore } from '@/components/timers/circuit-score-save'
 import { textBesideSave, contextNoteText } from '@/lib/save-reply'
 import { goalAsk, goalAmount, goalLabel } from '@/lib/goal-ask'
 import { rpeToStore, effortLabel, cardioReadback, type EffortKey } from '@/lib/cardio-effort'
@@ -3636,6 +3639,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     if (pendingAction.kind === 'propose_missed_session') return 'Want me to mark that session as missed?'
     if (pendingAction.kind === 'propose_session_activity_swap') return 'Want me to swap that day over?'
     if (pendingAction.kind === 'propose_circuit_log') return 'Want me to log this workout?'
+    if (pendingAction.kind === 'propose_circuit_score') return 'Want me to save this score?'
     if (pendingAction.kind === 'propose_cardio_log') return 'Want me to log that?'
     if (pendingAction.kind === 'propose_eating_out') return 'Want me to mark that meal as eating out?'
     if (pendingAction.kind === 'propose_fat_loss_change') return 'Want me to make that change?'
@@ -5718,14 +5722,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // movement pattern may go missing on those days; a one-off keeps the day's own focus.
     const plannedDay = wantsDesign && !repeat ? sessionForDate({ date: forDate, plan: planForDate(forDate), moves: movesAround }).day : null
     const shape = formatSaid(said)
-    const argFormat = rawArgs.format === 'circuit' || rawArgs.format === 'intervals' || rawArgs.format === 'strength' ? rawArgs.format as DesignFormat : null
+    const argFormat = ['circuit', 'intervals', 'strength', 'amrap', 'emom', 'fortime'].includes(String(rawArgs.format)) ? rawArgs.format as DesignFormat : null
     const argNum = (k: string) => typeof rawArgs[k] === 'number' && Number.isFinite(rawArgs[k] as number) ? Math.round(rawArgs[k] as number) : null
     const designed = wantsDesign ? designForProfile({
       profile: poolProfile, exclusions: exerciseExclusions, date: designDate,
       planned: plannedDay && dayHasSession(plannedDay) ? { focus: plannedDay.focus, exercises: plannedDay.exercises.map(e => e.name) } : null,
       // THE MINUTES HE SAID ARE A CEILING (his live report, 18 Dec 2026): his own words with a unit first, then the coach's
       // number, then a bare number of his ("cut it to 30", H7), and only then his usual session length (60 at most).
-      minutes: minutesStated(said) ?? argNum('minutes') ?? minutesSaid(said) ?? Math.min(60, Math.round(getDurationBudgetSeconds(poolProfile.session_duration_preference || '45-60') / 60)),
+      // AN AMRAP'S OR EMOM'S MINUTES SAID WITH IT ("a 20-minute AMRAP") are the block, the warm-up on top (circuit scoring).
+      minutes: (shape.blockMinutes ? shape.blockMinutes + 5 : null) ?? minutesStated(said) ?? argNum('minutes') ?? minutesSaid(said) ?? Math.min(60, Math.round(getDurationBudgetSeconds(poolProfile.session_duration_preference || '45-60') / 60)),
       kit: kitSaid(said),
       // HIS KIT IS AT HOME (H7): a home-gym, minimalist or bodyweight trainee "at home" designs from his Profile kit.
       noGym: (rawArgs.design === 'no_kit' || saysNoGym(said)) && !homeKitHolds(poolProfile, said),
@@ -5735,6 +5740,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       format: shape.format ?? argFormat ?? 'strength',
       stations: shape.stations ?? argNum('stations'), rounds: shape.rounds ?? argNum('rounds'),
       workSeconds: shape.work ?? argNum('work_seconds'), restSeconds: shape.rest ?? argNum('rest_seconds'),
+      blockMinutes: shape.blockMinutes ?? null,
       ceilingKg: name => { const c = plannedWeightCeiling(name, poolProfile); return c.known ? c.kg : null },
     }) : null
     // A DESIGN ON A DAY HOLDING A PLAN SESSION ALWAYS ASKS INSTEAD OR AS WELL (his ruling 18 Dec 2026), "start" included:
@@ -5783,13 +5789,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // A CIRCUIT'S ROWS ARE ITS STATIONS, each with its time (and a weight he named), in the order they are done.
     const circuitRows = c ? [
       { field: p.items[0]?.kind === 'cardio' ? p.items[0].activity : 'Warm-up', before: '', after: `${designed!.items[0]?.minutes ?? 5} min` },
-      ...c.stations.map(st => { const k = kgOf(st); return { field: st, before: '', after: `${c.workSeconds} s${k && k.kind === 'lift' ? ` at ${k.weight} kg` : ''}` } }),
+      // A SCORED ONE'S ROWS ARE EACH STATION'S TARGET ("12 reps", "10 kcal"), not seconds (circuit scoring).
+      ...c.stations.map((st, k0) => { const k = kgOf(st); return { field: st, before: '', after: `${c.scored ? c.scored.targets[k0] : `${c.workSeconds} s`}${k && k.kind === 'lift' ? ` at ${k.weight} kg` : ''}` } }),
     ] : null
     return {
       ok: true,
       scopeKey: `${profile.id}:propose_own_workout:${p.mode}:${p.date ?? 'list'}:${p.name}`,
       preconditions: { mode: p.mode, date: p.date },
-      payload: { ...p, ...(replaces ? { replaces } : {}), ...(c ? { circuit: { stations: c.stations.length, rounds: c.rounds, workSeconds: c.workSeconds, restSeconds: c.restSeconds } } : {}), ...(repeat ? { repeatDates: repeat.dates, ...(replacesAll.length > 0 ? { replacesAll } : {}) } : {}) },
+      payload: { ...p, ...(replaces ? { replaces } : {}), ...(c ? { circuit: { stations: c.stations.length, rounds: c.rounds, workSeconds: c.workSeconds, restSeconds: c.restSeconds, names: c.stations, kg: c.stations.map(st => { const k = kgOf(st); return k && k.kind === 'lift' && k.weight ? Number(k.weight) || null : null }), ...(c.scored ? { scored: { format: c.scored.format, names: c.stations, targets: c.scored.targets, blockMinutes: c.scored.blockMinutes } } : {}) } } : {}), ...(repeat ? { repeatDates: repeat.dates, ...(replacesAll.length > 0 ? { replacesAll } : {}) } : {}) },
       diff: {
         lead: ask(offer.lead),
         rows: circuitRows ?? offer.lines.map(line => { const [field, ...rest] = line.split(' · '); return { field, before: '', after: rest.join(' · ') } }),
@@ -6055,6 +6062,40 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           ? { editable: [{ field: 'scope', options: ['extra', 'instead'], labels: { extra: 'Log it', instead: `Count it as ${dayWord === 'today' ? "today's" : `${dayName}'s`} workout` } }] }
           : {}),
         reversible: true,
+      },
+    }
+  }
+
+  /**
+   * Builds propose_circuit_score's card (circuit scoring, 19 Dec 2026): the score of TODAY's designed circuit, read by the
+   * app from his words (scoreSaid), never the model's numbers. The circuit is the round the timer holds for today, else the
+   * newest designed circuit applied in this chat for today. Its stations are never logged from here: only weights he
+   * writes on the sheet go to history.
+   */
+  const buildCircuitScoreProposal = (said: string | null):
+    | { ok: true; scopeKey: string; preconditions: Record<string, unknown>; payload: Record<string, unknown>; diff: import('@/lib/pending-actions-store').ProposalDiff }
+    | { ok: false; refusal: string } => {
+    const today: string = activeSession.date ?? ''
+    const live = timers.roundConfig?.planned?.date === today ? timers.roundConfig : null
+    const fromChat = [...messages].reverse().map(m => m.receipt?.kind === 'propose_own_workout' && m.status !== 'failed' ? m.receipt.result?.circuit : null)
+      .find(cc => !!cc && cc.date === today) ?? null
+    const config = live ?? (fromChat ? circuitRoundConfig(fromChat, 0) : null)
+    if (!config?.planned) return { ok: false, refusal: CIRCUIT_SCORE_WORDS.coachNone }
+    const format = circuitFormatOf(config)
+    const roundsOf = format === 'emom' ? config.rounds : format === 'rounds' ? Math.round(config.rounds / Math.max(1, config.stations?.length ?? 1)) : null
+    const score = scoreSaid(said, format, roundsOf, format === 'fortime' ? config.workSeconds : null)
+    if (!score || !scoreIsValid(score)) return { ok: false, refusal: CIRCUIT_SCORE_WORDS.coachUnread(format) }
+    const last = lastScoreFor(circuitScores(profile.id ?? ""), sameWorkoutKey(format, config.stations ?? []), today)
+    const name = config.planned.activity
+    return {
+      ok: true,
+      scopeKey: `${profile.id}:propose_circuit_score:${today}:${name}`,
+      preconditions: { date: today },
+      payload: { date: today, name, config, score, minutes: Math.max(1, Math.round(score.kind === 'fortime' && !score.capped ? score.seconds / 60 : config.workSeconds * config.rounds / 60)) },
+      diff: {
+        lead: ask(CIRCUIT_SCORE_WORDS.coachLead(name)),
+        rows: [{ field: 'Score', before: '', after: scoreLine(score) }],
+        implications: [{ severity: 'info' as const, text: compareLine(last?.score ?? null, score) }],
       },
     }
   }
@@ -8720,6 +8761,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         const cardio = buildCardioLogProposal(result.proposal.rawArgs ?? {})
         if (cardio.ok) built = { scopeKey: cardio.scopeKey, preconditions: cardio.preconditions, payload: cardio.payload as unknown as Record<string, unknown>, diff: cardio.diff }
         else refusal = cardio.refusal
+      } else if (result.proposal.kind === 'propose_circuit_score') {
+        const sc = buildCircuitScoreProposal(userSaid)
+        if (sc.ok) built = { scopeKey: sc.scopeKey, preconditions: sc.preconditions, payload: sc.payload, diff: sc.diff }
+        else refusal = sc.refusal
       } else if (result.proposal.kind === 'propose_circuit_log') {
         const circuit = buildCircuitLogProposal(result.proposal.rawArgs ?? {})
         if (circuit.ok) built = { scopeKey: circuit.scopeKey, preconditions: circuit.preconditions, payload: circuit.payload as unknown as Record<string, unknown>, diff: circuit.diff }
@@ -10297,6 +10342,19 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         const q = easeOffQuestion(payload.activityName, activeAdaptations.filter(a => (planStartDate(a.starts_at) ?? '') <= payload.date), getAppNow(profile.id))
         if (q) followUp = { text: q.text, chips: [q.fine, q.hurtMessage] }
       }
+    } else if (row.kind === 'propose_circuit_score') {
+      // THE SHEET'S OWN SAVE (saveCircuitScore): one function for both surfaces. No stations from here.
+      const p = row.payload as unknown as { date: string; name: string; config: RoundConfig; score: CircuitScore; minutes: number }
+      const saved = p.date === activeSession.date ? saveCircuitScore({
+        profileId: profile.id, date: p.date, name: p.name, config: p.config, score: p.score, entries: [], effort: null, minutes: p.minutes,
+        liveWeek: activeSession.liveWeek ?? null, logs: activeSession.logs, logSet: activeSession.logSet, nowIso: new Date().toISOString(),
+      }) : null
+      receipt = saved ? { landed: [`${p.name}: ${saved.line}`], failed: [], scoreSaved: { id: saved.id, cardio: saved.cardio } } : { landed: [], failed: [{ op: 'propose_circuit_score', error: p.date === activeSession.date ? "it didn't save on this phone" : 'that was for another day' }] }
+      const ok = !!saved
+      title = ok ? RECEIPTS['propose_circuit_score'].done : RECEIPTS['propose_circuit_score'].failed
+      rows = ok ? receipt.landed.map(line => { const [label, ...rest] = line.split(': '); return { label, detail: rest.join(': ') } }) : []
+      undoToken = ok ? row.id : undefined
+      onLogsUpdated?.()
     } else if (row.kind === 'propose_circuit_log') {
       const result = await executeCircuitLog(profile, row.payload as unknown as CircuitLogPayload)
       receipt = result.receipt
@@ -11738,6 +11796,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         const undone = await undoCardioLog(profile.id, row.payload as unknown as CardioLogPayload)
         onLogsUpdated?.()
         if (!undone) return { refused: RECEIPTS_UNDONE.failed, keep: true }
+      } else if (row.kind === 'propose_circuit_score') {
+        // AN UNDO IS A WRITE: the score and the workout's cardio row off, or it says so and keeps its button.
+        const saved = (row.result as { scoreSaved?: { id: string; cardio: CardioLogView | null } } | null)?.scoreSaved
+        const undone = saved ? await undoCircuitScore(profile.id, saved, new Date().toISOString()) : false
+        onLogsUpdated?.()
+        if (!undone) return { refused: RECEIPTS_UNDONE.failed, keep: true }
       } else if (row.kind === 'propose_circuit_log') {
         // AN UNDO IS A WRITE (27 Oct 2026): one that did not save says so and keeps its button, never "undone".
         const undone = await undoCircuitLog(profile.id, row.payload as unknown as CircuitLogPayload)
@@ -12592,14 +12656,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                                     data-testid="start-circuit"
                                     onClick={() => {
                                       if (liveTimer) { openTimers(); return }
-                                      timers.startRound({ rounds: cc.stations * cc.rounds, workSeconds: cc.workSeconds, restSeconds: cc.restSeconds, leadInSeconds: intervalLeadIn, planned: { activity: cc.name, date: cc.date } })
+                                      // EACH FORMAT RUN HONESTLY (circuit scoring): an AMRAP counts down with a tally, an EMOM a minute a
+                                      // station, a For Time counts up to its cap (circuitRoundConfig).
+                                      timers.startRound(circuitRoundConfig(cc, intervalLeadIn))
                                       timers.setRoundFullScreen(true)
                                       window.location.hash = tabHash('tools')
                                     }}
                                     className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary/60 px-3.5 text-[0.8125rem] font-medium text-primary-text"
                                   >
                                     <Timer className="size-4" aria-hidden />
-                                    {liveTimer ? timerRunningLine(liveTimer) : `${DESIGNER_WORDS.start(cc.stations, cc.rounds)} · ${startLabel(intervalLeadIn)}`}
+                                    {liveTimer ? timerRunningLine(liveTimer) : `${cc.scored ? DESIGNER_WORDS.startScored(cc.scored.format, cc.scored.blockMinutes) : DESIGNER_WORDS.start(cc.stations, cc.rounds)} · ${startLabel(intervalLeadIn)}`}
                                   </button>
                                 )
                               })()}
