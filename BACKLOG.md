@@ -27226,6 +27226,18 @@ Newest first. One line each.
 
 
 
+
+## HIS APPROVAL OF THE WORKOUT DESIGNER'S WORDING, 19 DEC 2026: "approve the designer wording"
+
+Approved as listed to him that day from src/lib/designer-words.ts (the claude/workout-designer branch): the workout
+shape lines (warm-up, stations and rounds, "rounds fit your N minutes", the finisher, "Do the warm-up before you tap
+Start", "Start · S × R"), the kit lines ("I've read your kit as…", "Your weights are fixed, so add a rep or two when the
+sets feel easy.", the unused-kit reasons, the over-time and five-minute lines), the safety lines (RPE 7, "… is left
+out: …"), the weekly lines (every-day repeat, full-body, "N of those days have a plan session", "Instead of the plan's
+session on those days" / "As well as them", the recovery-cost line, the left-off dates) and the Exercise line "Your
+plan changed, so <day> has its plan session back. <workout> is still on that day as a workout of your own." Any line H7
+adds or changes comes back to him.
+
 ## THE PLAYBOOK, 19 DEC 2026 (his answers to four rounds of questions)
 
 He asked to be quizzed "so we can create a playbook". Sixteen answers, in docs/PLAYBOOK.md, with a pointer in CLAUDE.md.
