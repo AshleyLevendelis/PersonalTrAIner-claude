@@ -55,7 +55,7 @@ Newest first. One line each.
   test:grounded-advice (an unread injuries list is now cautious, so its person is one with none), test:own-workout-offer
   (stale, the forwarded arguments), the exam's refusal and day checks build the card as the phone does
   (`appWorkoutArgs`). test:bundle: 1999 -> 2000 app chunk, 4355 -> 4369 total (measured at 776c3e4 in a worktree), budgets
-  2001 and 4370. SWEEP: SWEEP_RESULT. NOT DONE: Take off and Delete putting the session back are held by source checks
+  2001 and 4370. SWEEP on ce7533d (in a worktree; resumed across two container restarts from its own log): 695 run, 692 passed (every test: gate including test:quality and test:audit, and the 107 drivers naming the proposal card, the own-workout day or the app's start); 3 red, all expected: meal-quality and schema-parity (no database here), coach-exam-fresh (the coach changed; the exam re-runs after the deploy). NOT DONE: Take off and Delete putting the session back are held by source checks
   and the store-level Undo test, not yet driven on a screen (the harness fakes no workout_sessions row for a swap); a
   renamed weekly workout no longer matches its swaps by name; the open items of H2 stand (a saved circuit's Start from
   Exercise on a later day, editing every occurrence at once). FOR ASHLEY'S SIGN-OFF (new or changed wording, all in
