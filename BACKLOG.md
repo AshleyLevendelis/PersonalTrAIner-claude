@@ -27224,6 +27224,15 @@ Newest first. One line each.
 
 
 
+
+## TWENTY NEW THEMES: HIS RULING 19 DEC 2026, "ALL 20, LIGHT AND DARK"
+
+He sent 20 colour palettes (9 dark with glow, 11 light) to add as themes. Asked which, from four options (the 9 dark
+ones, recommended; all 20; replace the current 5; a shortlist), he chose all 20. It REVERSES his 27 Nov ruling that
+removed every light theme; the existing five stay. Every text and control must pass contrast in every theme, with the
+coach-bubble and "never amber" rulings kept. Queued as builder T1 (brief in the lead's notes) for when a builder slot
+frees.
+
 ## HIS RULING ON THE WORKOUT DESIGNER'S ROUTING, 19 DEC 2026: "B", KEEP AUTOMATIC DETECTION
 
 Three review rounds found the app's word patterns rerouting ordinary gym-day messages (shorten, rebuild, train
