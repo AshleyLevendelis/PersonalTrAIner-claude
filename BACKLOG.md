@@ -27281,6 +27281,15 @@ Newest first. One line each.
 
 
 
+
+## CIRCUIT SCORING: HIS REQUEST 19 DEC 2026, "build the circuit scoring after the current work"
+
+From Gemini's survey of circuit loggers (SugarWOD, Hevy and others), weighed by the lead against what the designer
+already does (one block, one round timer, one-tap log). To build after the weights and watch work: AMRAP, EMOM and For
+Time formats; a one-tap score compared with last time; each station in its own unit (optional); weighted stations
+recorded to history and personal bests. The lead's CSCS call, told to him: circuit sets NEVER drive strength
+progression (a timed station under fatigue is not a strength test). Builder C1, queued.
+
 ## WATCH SUPPORT FOR HOME AND HOTEL WORKOUTS: HIS REQUEST 19 DEC 2026
 
 Asked how designed workouts work on the watch, then "build watch support for home and hotel workouts" (from A build
