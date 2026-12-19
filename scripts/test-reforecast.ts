@@ -156,6 +156,16 @@ console.log('\n3. Outliers (item 1): impossible reps, a confirmed outlier and an
   const tr = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(ticks) })
   const t2 = kgOf(tr.next, B + 1, BENCH)!
   check(`ticks at ${tickKg} x ${top}: week 2 never past the tick's own weight (${t2})`, t2 <= tickKg + 1e-9, [t2, tickKg])
+  // BINDING (the lead's re-review): at the SAME reps an Epley read of a tick lands on the tick's own weight, so the check
+  // above could not see a tick read through Epley. The weeks ahead at FEWER reps (3-5) than the session (6-8): Epley
+  // would say heavier than the tick; the tick supports its own weight and never more.
+  const fewer = JSON.parse(JSON.stringify(plan)) as MesocycleWeek[]
+  for (const w of fewer) if (w.week_number > B && w.block_number === 2) for (const d of w.days) for (const e of d.exercises) if (e.name === BENCH) e.reps = '3-5'
+  const tf = planReforecast({ mesocycle: fewer, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(ticks) })
+  const tf2 = kgOf(tf.next, B + 1, BENCH)!
+  check(`ticks at ${tickKg} x ${top}, the week ahead at 3-5: still never past the tick's own weight (${tf2})`, tf2 <= tickKg + 1e-9, [tf2, tickKg])
+  const typedFewer = kgOf(planReforecast({ mesocycle: fewer, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(session(day, [[tickKg, top - 1], [tickKg, top - 1], [tickKg, top - 1]])) }).next, B + 1, BENCH)!
+  check(`harness: the same weight TYPED at ${top - 1} reps (counted, read through Epley) does go past it at 3-5 (${typedFewer})`, typedFewer > tickKg, [typedFewer, tickKg])
   // The same weight TYPED one rep under the top would have been read through Epley; a tick at the top must not read higher.
   const typed = session(day, [[tickKg, top + 2], [tickKg, top + 2], [tickKg, top + 2]])
   const ty2 = kgOf(planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(typed) }).next, B + 1, BENCH)!
@@ -189,6 +199,17 @@ console.log('\n4. Late pregnancy (item 3): a forecast crossing 28 weeks never ri
 
 console.log('\n5. Lifters who may not climb freely: held at the log, one step a week; a list not read moves nothing')
 {
+  // BINDING (the lead's re-review): a bench of 100 kg, where one session's move for a free lifter (5%) is two steps and a
+  // barred lifter's is one, so the two can only agree if the bar is not applied. (At ~80 kg both are one plate step.)
+  const H100 = Math.max(100, Math.ceil(P2 * 1.3 / 2.5) * 2.5)
+  const strong100 = session(liftDate(plan, B, BENCH), [[H100, 10], [H100, 10], [H100, 9]])
+  const step100 = getLoadIncrementKg(bench, categorize(bench), H100)
+  const freeWeek = kgOf(planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(strong100) }).next, B + 1, BENCH)!
+  check(`harness: a free lifter at ${H100} moves the week ahead MORE than one step (${freeWeek} > ${H100 + step100})`, freeWeek > H100 + step100 + 1e-9, [freeWeek, H100, step100])
+  for (const [label, over] of [['a beginner', { training_experience: 'beginner' }], ['a flagged shoulder', { injuries: ['shoulder_pain'] }], ['a health condition', { health_conditions: ['high_blood_pressure'] }]] as [string, Partial<UserProfile>][]) {
+    const wk = kgOf(planReforecast({ mesocycle: plan, profile: { ...p, ...over } as UserProfile, planCreatedAt: START, ...LIVE, historyFor: hist(strong100) }).next, B + 1, BENCH)!
+    check(`${label} at ${H100}: one step at most (${wk} <= ${H100 + step100})`, wk <= H100 + step100 + 1e-9, [wk, H100 + step100])
+  }
   const who: [string, Partial<UserProfile>][] = [
     ['a beginner', { training_experience: 'beginner' }],
     ['a flagged shoulder', { injuries: ['shoulder_pain'] }],
