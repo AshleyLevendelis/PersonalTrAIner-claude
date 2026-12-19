@@ -179,6 +179,42 @@ check('2q. the card carries the question when the plan\'s own number (104) is un
 const reach = cardLoadFor({ weightKg: 102.5, lastWeightKg: 100, didProgress: true, effort: null, fellShort: false, note: '', easyAsk: { smallKg: 102.5, largeKg: 105, smallStepKg: 2.5, largeStepKg: 5, why: 'top_twice' } }, { printedKg: 105, printedThenKg: 100, todayIsDeload: false, lastWasDeload: false, move: { lowerBodyCompound: false, noCatchUp: false } }, BENCH)
 check('2r. ...and drops it where the plan\'s number already reaches the larger step (105: nothing left to ask)', reach.easyAsk == null && reach.weightKg === 105, reach)
 
+console.log('\n[2s] The two answers as the row will show them (the lead\'s re-review of W6, item 2): the kit ceiling, "a hand"')
+{
+  const { todaysCardWeights } = await import('../src/lib/todays-card-weights')
+  const { easyAskButton } = await import('../src/lib/easy-ask')
+  const DB = 'Dumbbell Bench Press'
+  // A minimalist home trainee whose heaviest dumbbell is 24 kg (his kit, stated).
+  const home = { id: 'p1', age: 34, gender: 'male', height_cm: 180, weight_kg: 82, activity_level: 'moderate', fitness_goal: 'hypertrophy',
+    bmr: 1800, tdee: 2500, equipment_access: 'minimalist', injuries: [], health_conditions: [], training_style: 'bodybuilding', training_experience: 'intermediate',
+    session_duration_preference: '45-60', workout_split_preference: 'ai_recommendation', max_dumbbell_kg: 24, training_days: ['Monday', 'Wednesday', 'Friday'] } as never
+  const dayOf = (name: string, kg: number) => ({ day: 'Monday', focus: 'Push', exercises: [{ id: getExerciseId(name), name, sets: 3, reps: '8-10', rest: '90s', substitution: '', suggested_load_kg: kg, suggested_load: `~${kg}kg` }] }) as never
+  const askFrom = (name: string, last: number, small: number, large: number) => ({
+    lastSessionSets: async () => [],
+    recommendation: async (_u: string, n: string) => (n === name ? { weightKg: small, lastWeightKg: last, didProgress: true, effort: null, fellShort: false, note: 'Every set at 10 reps two sessions running: pick your step below.', lastDate: '2026-10-12', easyAsk: { smallKg: small, largeKg: large, smallStepKg: Math.round((small - last) * 100) / 100, largeStepKg: Math.round((large - last) * 100) / 100, why: 'top_twice' } } : null),
+  }) as never
+  const cardOf = (name: string, kg: number, last: number, small: number, large: number, profile = home) => todaysCardWeights({ profileId: 'p1', today: '2026-10-19', liveWeek: 3, workout: dayOf(name, kg), liveWeekPlan: [dayOf(name, kg)], mesocycle: null, planCreatedAt: null, currentWeek: { week_number: 3, days: [] } as never, profile, layoff: { band: 'none' } as never }, askFrom(name, last, small, large))
+  // 20 a hand last time; 22 or 24: both inside his 24, asked as they are, "a hand".
+  const a = await cardOf(DB, 20, 20, 22, 24)
+  const askA = a.notes[DB]?.easyAsk
+  check('2s. both answers under his 24 kg dumbbells: asked as worked out, 22 or 24', askA?.smallKg === 22 && askA.largeKg === 24, askA)
+  check('2t. ...a dumbbell lift\'s question and buttons say "a hand"', !!askA && easyAskQuestion(askA) === 'That looked easy last time. Go up 2 kg or 4 kg a hand today?' && easyAskButton(askA.largeStepKg, askA.largeKg, askA.perHand) === '+4 kg (24 kg a hand)', askA && [easyAskQuestion(askA), easyAskButton(askA.largeStepKg, askA.largeKg, askA.perHand)])
+  // 22 last time; 24 or 26: 26 is past his 24, so the larger button would name a weight the row clamps.
+  const b = await cardOf(DB, 22, 20, 22, 26)
+  const askB = b.notes[DB]?.easyAsk
+  check('2u. 22 or 26 with a 24 kg limit: the larger answer names the 24 the row will show (+4 kg)', askB?.smallKg === 22 && askB.largeKg === 24 && askB.largeStepKg === 4, askB)
+  // 22 last time; 24 or 26 with the 24 limit: 24 and 24, no choice, so no question; the line says the weight.
+  const c = await cardOf(DB, 22, 22, 24, 26)
+  check('2v. 24 or 26 with a 24 kg limit: both land on 24, so no question', c.notes[DB]?.easyAsk == null && c.loads[DB] === 24, { note: c.notes[DB], load: c.loads[DB] })
+  check('2w. ...and the line names the weight, never "pick your step"', c.notes[DB]?.note === 'Every set at 10 reps two sessions running: up to 24 kg a hand today, the heaviest you have.', c.notes[DB]?.note)
+  // A barbell lift has no "a hand".
+  const bar = await cardOf(BENCH, 100, 100, 102.5, 105, { ...(home as object), equipment_access: 'full_gym', max_dumbbell_kg: null } as never)
+  const askBar = bar.notes[BENCH]?.easyAsk
+  const rowSrc = (await import('node:fs')).readFileSync('src/components/exercise/ExerciseRow.tsx', 'utf8')
+  check('2y. the card\'s buttons are drawn by the same label (easyAskButton, with "a hand"), never their own text', /\{easyAskButton\(o\.step, o\.kg, easyAsk\.perHand\)\}/.test(rowSrc) && !/\+\{o\.step\} kg/.test(rowSrc))
+  check('2x. a barbell lift is asked without "a hand"', !!askBar && !askBar.perHand && easyAskQuestion(askBar) === 'That looked easy last time. Go up 2.5 kg or 5 kg today?', askBar)
+}
+
 console.log('\n[3] Defect 1: a 50-62 kg stack reads the smallest real step, not the 5 kg its percentage rounds to')
 const ROW = 'Seated Cable Row'
 const rowEntry = getExerciseEntry(ROW)!

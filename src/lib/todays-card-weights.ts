@@ -6,7 +6,7 @@
 // liveRowExercise, which puts those numbers on the row (and eases a printed weight after a break).
 // ---------------------------------------------------------------------------
 
-import { pickedEasyStep } from './easy-ask'
+import { pickedEasyStep, easyAskAsShown, easyAskClampedNote } from './easy-ask'
 import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, resumeAfterDeloadFor, perSessionCap, catchUpBarred, progressionShape, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanWeekContext, type EasyAsk } from './progression-engine'
 import { lifterContextOf, knownTrainingLevel } from './lifter-context'
 import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
@@ -372,6 +372,24 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     // go up stays at last time's, and the note says why. Lower or the same is untouched.
     // A FIRST EXPOSURE OR A RELATED LIFT'S PRICE HAS NO "LAST TIME" (the lead's review H2): it is held at the plan's own
     // printed number, which from 28 weeks never rises either.
+    // THE QUESTION'S TWO ANSWERS AS THE ROW WILL SHOW THEM (the lead's re-review of W6, item 2): through the row's own
+    // weight function (withWorkingLoadKg: his kit, a stated heaviest, the table), so a button never names a weight the row
+    // then clamps; both landing on one weight is no choice, so no question, and the line says the weight it is.
+    for (const [name, n] of Object.entries(nextNotes)) {
+      const ask = n.easyAsk
+      const ex = workout.exercises.find(e => e.name === name)
+      if (!ask || !ex) continue
+      const entry = getExerciseEntry(name)
+      const perHand = !!entry && loadingMode(entry) === 'dumbbell'
+      const lastKg = Math.round((ask.smallKg - ask.smallStepKg) * 100) / 100
+      const shown = easyAskAsShown(ask, lastKg, kg => withWorkingLoadKg(ex, kg, profile ?? undefined).suggested_load_kg, perHand)
+      if (shown) { nextNotes[name] = { ...n, easyAsk: shown }; continue }
+      const only = withWorkingLoadKg(ex, ask.smallKg, profile ?? undefined).suggested_load_kg ?? ask.smallKg
+      const { easyAsk: _dropped, ...rest } = n
+      void _dropped
+      nextLoads[name] = only
+      nextNotes[name] = { ...rest, note: easyAskClampedNote(n.note, only, lastKg, perHand) }
+    }
     if (lateInPregnancy(profile, today)) holdForLatePregnancy(results, workout.exercises, nextLoads, nextNotes, holdAnchors)
   // A PER-LIFT READ THAT FAILED OR TIMED OUT IS NOT KNOWN (the lead's third review of bc08e61, B; his review of 158d55b,
   // item 1): every read above reports a failure (failedIds), and a ramp slot any of whose reads failed stands down, even

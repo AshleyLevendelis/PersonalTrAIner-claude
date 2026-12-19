@@ -18,6 +18,7 @@ import { LoadBadgeView, SetBar } from './ExerciseBar'
 import { exerciseLoadBadge } from '@/lib/exercise-week'
 import { liftFastCue } from '@/lib/older-beginner'
 import { easyAskQuestion, type EasyAsk } from '@/lib/progression-engine'
+import { easyAskButton } from '@/lib/easy-ask'
 import { isExternallyLoaded, isUnverifiedLoadSource, splitLoadDisplay, unloadedLoadLabel } from '@/lib/load-prescription'
 import { AssistanceChip } from './AssistanceChip'
 import { AddedLoadChip } from './AddedLoadChip'
@@ -437,7 +438,7 @@ export function ExerciseRow({
                     onClick={() => onPickEasyStep(o.kg)}
                     className={`min-h-11 rounded-full border px-3 text-[0.75rem] font-medium ${chosen ? 'border-primary bg-primary/15 text-primary-text' : 'border-border text-foreground'}`}
                   >
-                    +{o.step} kg ({o.kg} kg)
+                    {easyAskButton(o.step, o.kg, easyAsk.perHand)}
                   </button>
                 )
               })}
