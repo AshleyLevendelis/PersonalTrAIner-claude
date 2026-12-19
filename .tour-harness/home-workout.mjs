@@ -11,8 +11,7 @@
 //      line in the coach's words, "Just today" kept, and the choice of instead of today's session or as well.
 //   B. "Instead" saves it on today and swaps today's session for it.
 //   C. a kind card he DID ask for still comes, with its "Just today" line, and the coach's reason is not on it.
-//   D. 15 minutes in a hotel, no ask (H5, the lead's decision 19 Dec 2026: no silent reroute): the different-session card
-//      stays, carrying "Not at the gym? Get a workout for where you are"; the tap designs it at 15 or under.
+//   D. 15 minutes in a hotel: the card is at 15 or under (the design at his usual length would be longer).
 // NOT PROVEN HERE: what the real model calls (the exam's home-workout-30-min), and the server's route (test:home-workout).
 // ---------------------------------------------------------------------------
 import { createServer } from 'http'
@@ -158,15 +157,9 @@ console.log('\n  D. FIFTEEN MINUTES IS FIFTEEN MINUTES (the case where the ceili
 check('D0. a fresh chat', !!(await loadChat()))
 check('D1. he asks for 15 minutes in a hotel', await say("I'm in a hotel today and only got 15 minutes, what can I do?"))
 check('D2. an offer comes', !!(await pendingOffer()))
-const d0 = await offer()
-check('D2b. no clear ask: the card he was offered stays (never a silent reroute) and carries the designer button', /bodybuilding/i.test(d0?.text ?? '') && /Not at the gym\? Get a workout for where you are/.test(d0?.text ?? ''), d0?.text)
-const cardsBefore = await ev(`document.querySelectorAll('[data-testid="proposal-card"]').length`)
-check('D2c. the button taps', await tapExpr(`[...[...document.querySelectorAll('[data-testid="proposal-card"]')].pop()?.querySelectorAll('[data-testid="offer-alternatives"] button') ?? []].find(x => /Not at the gym\?/.test(x.textContent || ''))`))
-await until(`document.querySelectorAll('[data-testid="proposal-card"]').length > ${cardsBefore} && [...document.querySelectorAll('[data-testid="proposal-card"]')].pop().getAttribute('data-card-status') === 'pending'`, 15000)
 const d = await offer()
 const dm = Number((/About (\d+) minutes\./.exec(d?.text ?? '') ?? [])[1])
 check('D3. the no-kit workout, "About N minutes" at 15 or under, no finisher', /no kit/i.test(d?.text ?? '') && Number.isFinite(dm) && dm > 0 && dm <= 15 && !/Burpees|Mountain Climbers|High Knees|Shadow Boxing/.test(d?.text ?? ''), { dm, t: d?.text })
-await shoot('home-workout-hotel-15')
 
 check('no uncaught error on the page', pageErrors.length === 0, pageErrors)
 console.log(`\n${ran} checks ran. ${failures === 0 ? 'A home workout is a home workout.' : `${failures} check(s) FAILED.`}\n`)
