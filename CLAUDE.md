@@ -1845,6 +1845,11 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   one Exercise line with Undo; the block-start offer is retired. `test:reforecast`. **And a held week prints the week
   before's weight exactly (`pinHeldWeek`; a cap that still lets it rise is a climb, not a hold); a held isolation move
   climbs reps while it fits its cap, then holds.** `frozen_week` counts before 19 Dec 2026 are not comparable
+  **STEPS 3 AND 6 BUILT (W5, 19 Dec 2026)**: every set at the top of its own range two sessions running with no effort
+  answer earns two steps, inside the per-session cap and never for a lifter barred from catching up; the card's small-load
+  test reads the kit's smallest step; the top on every set never gets less than one rep short; no effort answer reads 2 in
+  reserve. `test:ticker-steps`, `verify:reforecast-line`. The plan's ticker target (within 10% by week 7) is NOT met
+  (main lifts: one session a week and the 5% cap; BACKLOG W5)
 - **A WEEK HELD AT THE CAP REPEATS EXACTLY, so `frozen_week` counts high by design (the lead's rulings, 18 Dec 2026):** a
   week held at the backstop or the estimate, and a forced or stated week the cap (`printedClimbCapKg`) binds, repeats the
   week before, weight AND reps, and a cap that binds rounds DOWN to the plate (`capToPlateKg`, the one place). The scorer's

@@ -2,6 +2,52 @@
 
 Newest first. One line each.
 
+- [ ] **WEIGHTS THAT GO UP, W5 (19 DEC 2026, builder W5, branch `claude/weekly-progression-4`): THE BROWSER DRIVER FOR
+  THE WEEKS-AHEAD LINE, STEP 3 (THE TICKER) AND STEP 6 (THE FOUR SMALL DEFECTS) BUILT; the full sweep below.** CSCS calls
+  mine, basis here. (1) `verify:reforecast-line` NEW, the whole app (App.tsx) at 390x844, `app-boot.html?reforecast-today`
+  (today's main lift logged 10 kg over the plan at the top of its range, session NOT finished: input only): no line and
+  next week's saved weight untouched before Start and while running; Finish draws one line naming the lift and its from →
+  to (from = next week's printed number); next week's SAVED and DRAWN (Full Program, Next week) weight is the new one, this
+  week's is not; Undo puts it back (saved and drawn), says so, and the next morning (he comes back to the app) reads the
+  same log and does NOT move it again; a fresh run, Finish, a "Whole block" removal on Thursday, then Undo says "Your plan
+  has changed since, so there is nothing to put back." and the weeks stay. 27 checks; 8 mutations, 8 caught (line not
+  drawn, Undo saves nothing, mid-session counted, Undo not remembered, Undo ignores a plan change, wrong "from", Undo not
+  redrawn, Finish not counted). FOUND ON THE WAY: my first fixture logged "today's" sets at 23:03 YESTERDAY (the harness's
+  anchor is local midnight), which looked exactly like the app moving the plan mid-session; it does not (the fixture now
+  logs at 09:0x). (2) STEP 3: every prescribed set at the top of its OWN range two sessions running, no effort answer
+  either time, the last no lighter than the one before: TWO steps (`stepsEarned` 'top_twice'), inside one session's cap
+  (10% lower-body compound, 5% else, never below one step), never for a lifter barred from catching up (beginner, novice
+  spinal lift, flagged joint, "Other", pregnancy, level / injuries / health list not known). CSCS basis: the plan's own
+  "ticked at the top every set, every session is a signal to push faster"; two sessions is the 2-for-2 rule's evidence
+  bar; the per-session cap is the lead's S6 and is not loosened. MEASURED (`measure:load-progression`, X=20%, ticks, no
+  offers): accessories caught up 15/183 → 32/183, sessions under 0.90 84% → 78%; MAIN lifts 5/30 → 5/30, end-of-plan
+  quartile gap 0.85 → 0.87. THE PLAN'S TARGET (a ticker 20% strong within 10% by week 7) IS NOT MET and cannot be under the
+  current rules: traced (`--trace base --behaviour ticks`), a main lift gets ONE session a week and three loading weeks a
+  block, a deload breaks the chain, and the 5% cap holds an upper-body lift under 100 kg to ONE 2.5 kg step whatever it
+  earns (bench 77.5 → 97.5 over 16 weeks against a true 121). For the lead: what would move it is (a) the chain carried
+  across a deload into the resume (two silent tops before it → two steps after), (b) a wider upper-body cap, or (c) asking
+  "How was it?" of a ticker more visibly (his band). I did not take (a) or (b): a coach with no effort reading would not
+  jump an upper-body lift more than ~5% a session. (3) STEP 6, each RE-MEASURED on the old code first (the gate's checks
+  fail there, 10 of 31): DEFECT 1 confirmed: a 50-62 kg stack's 7.5% step snaps to 5 kg (10% of 50) and tripped reps first
+  while 45 kg stepped; the card (`stepsEarned`, `tooEasyMove`) now reads the implement's SMALLEST real step, as the printed
+  plan does; the step taken is unchanged. DEFECT 2 confirmed: top on every set on a 20 kg dumbbell press held at 20 (reps
+  first) while one rep short took the plan's 22; a reps-first session that kept up now takes the plan's higher number
+  (`cardLoadFor`); "Too easy" for a barred lifter keeps the lead's R5b reps first (its sentence promises the hold). DEFECT
+  3 NOT A DEFECT as stated: a pre-11 Dec bottom-of-range tick already follows the plan's next number (`cardLoadFor` keptUp);
+  it holds only where the plan itself holds; reading it as the top would credit reps nobody logged. Pinned, no change.
+  DEFECT 4 confirmed, both places: no effort answer read as 0 in reserve in the under-loading reading (`stepsEarned`) and
+  the resume after a deload into a new range (`resumeAfterDeloadKg`: 100 x 10 x 3, no answer, into 10-12 gave 90 where
+  "About right" gave 95); silence now reads 2 in reserve, "Too hard" still 0 (the lead's "an untyped tick is done as
+  prescribed, never 0 in reserve"). CHECKS: `test:ticker-steps` NEW (31 checks; 15 mutations, 14 caught; the 15th, the
+  engine's barred-lifter guard, is an equivalent mutant: `stepsEarned` returns one step for them anyway, the guard only
+  saves a read). `test:lift-effort` O7 RE-ANCHORED (it pinned four silent tops = one step, exactly what step 3 changes;
+  now one top after a short session = one step, O7c two silent tops = two). `measure:load-progression` gains `--behaviour`
+  for its trace. Why-sheet: the `stepsEarned` line rewritten (the ticker; the kit's smallest step). Bundle +1 kB (first
+  paint MEASURED 757, so 758; app chunk 2004, so 2005). `REFORECAST_UNDONE_LINE` un-exported (`test:no-dead-code` was 41
+  of 40 at W4's head). Main: nothing to merge (origin/main 3ff77eb is this branch's base; the standards panel is in it).
+  NEW WORDING for his sign-off: "Hit 10 reps on every set two sessions running, so two steps: up to 105kg. Reps reset
+  toward the bottom of the range." and the why-sheet line; W4's lines above still await it. SWEEP: see the line after this
+  entry is updated.
 - [ ] **WEIGHTS THAT GO UP, W4 (19 DEC 2026, builder W4, branch `claude/weekly-progression-4`): THE LEAD'S REVIEW OF W3
   FIXED, AND STEP 2 "UPDATE AUTOMATICALLY" BUILT; steps 3 and 6, the browser driver and the full sweep handed over
   (`docs/handover/weekly-progression-w4.md`).** CSCS calls on items 6-10 are the lead's; the rest mine, basis below.
