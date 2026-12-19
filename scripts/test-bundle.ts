@@ -293,9 +293,10 @@ console.log('\n1. The libraries are cached separately from the app')
   // RAISED 17 Dec 2026 by weekly progression (the plan engine's block carry and step, the testing week's full estimate):
   // MEASURED 596, so 597. RAISED 18 Dec 2026 (the lead's review of weekly progression: backstop, capped step, edit
   // roads' shared rule): MEASURED 597, so 598. AGAIN the same day (the lead's second review: stated lifts, health not
-  // read): MEASURED 598, so 599.
-  headroom('a deploy re-downloads', appGzip, 599, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 599`, appGzip < 599, appGzip)
+  // read): MEASURED 598, so 599. RAISED 19 Dec 2026 by W4 (the lead's review of W3, and the weeks ahead following his log:
+  // reforecast.ts, its sweep and line): MEASURED 600, so 601.
+  headroom('a deploy re-downloads', appGzip, 601, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 601`, appGzip < 601, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -451,9 +452,10 @@ console.log('\n2b. The coach is not on the path to first paint')
   // RAISED 16 Dec 2026 by the workout-types review fixes: MEASURED 750, so 751. Again by the re-review's (P3d): MEASURED 751, so 752. Again by P3g (the ease-off format fingerprint): MEASURED 752, so 753.
   // RAISED 18 Dec 2026 by weekly progression merged on main: MEASURED 753, so 754. AGAIN the same day (the lead's second
   // review: the health-not-read mark and the shared cap on the start-up path): MEASURED 755, so 756.
-  headroom('first paint fetches', firstLoadGzip, 756, 'kB gzipped')
+  // (RAISED 19 Dec 2026 by W4, the re-forecast sweep in the app shell: MEASURED 756, so 757.)
+  headroom('first paint fetches', firstLoadGzip, 757, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 756, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 757, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -682,8 +684,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 16 Dec 2026 by the workout-types review fixes: MEASURED 1985, so 1986. Again by the re-review's (P3d): MEASURED 1988, so 1989. Again by P3g: MEASURED 1989, so 1990.
   // RAISED 18 Dec 2026 by weekly progression merged on main: MEASURED 1992, so 1993.
   // RAISED 18 Dec 2026 (the lead's review of weekly progression): MEASURED 1994, so 1995. AGAIN (its second review):
-  // MEASURED 1997, so 1998.
-  const APP_CHUNK_BUDGET_KB = 1998
+  // MEASURED 1997, so 1998. RAISED 19 Dec 2026 by W4 (the review of W3 and the re-forecast): MEASURED 2003, so 2004.
+  const APP_CHUNK_BUDGET_KB = 2004
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1172,7 +1174,8 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 18 Dec 2026 by the home-workout fix (the no-gym route, the minutes ceiling, the card-reason rule): MEASURED
   // 4332 (over by under 1), so 4333.
   // RAISED 18 Dec 2026 by the lead's merge of both (weights follow-ups and the home fix together): MEASURED 4334, so 4335.
-  const TOTAL_BUDGET_KB = 4335
+  // RAISED 19 Dec 2026 by W4 (the review of W3 and the re-forecast): MEASURED 4341, so 4342.
+  const TOTAL_BUDGET_KB = 4342
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

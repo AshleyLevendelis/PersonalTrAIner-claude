@@ -24,7 +24,6 @@ installMemoryStorage()
 const { stepsEarned, resumeAfterDeloadKg, cardLoadFor, getDoubleProgressionRecommendation } = await import('../src/lib/progression-engine')
 const { tickedRepsFor } = await import('../src/lib/set-row')
 const { withRepsTarget } = await import('../src/lib/todays-card-weights')
-const { checkForBeatTargetOffer } = await import('../src/lib/beat-target-offer')
 const { getExerciseId } = await import('../src/lib/exercise-db')
 const { EFFORT_RPE } = await import('../src/lib/lift-effort')
 import type { MesocycleWeek } from '../src/lib/types'
@@ -143,28 +142,9 @@ const topFlagged = await ask('2026-10-14', [7, 9], { experience: 'advanced', fla
 check('5d2. ...ONE step (102.5) for a beginner, a flagged shoulder, or a lifter whose level is not known (S1)',
   topBeginner?.weightKg === 102.5 && topUnknown?.weightKg === 102.5 && topFlagged?.weightKg === 102.5, { b: topBeginner?.weightKg, u: topUnknown?.weightKg, f: topFlagged?.weightKg })
 
-console.log('\n[6] The block offer reads the last block\'s LOADING sessions (L6)')
-{
-  rows.length = 0
-  db.table('pending_actions').length = 0
-  const planCreatedAt = '2026-09-07T08:00:00Z'
-  const slot = (kg: number) => ({ id, name: BENCH, sets: 3, reps: '8-10', rest: '120s', tier: 'tier_1_primary', suggested_load_kg: kg })
-  const wk = (n: number, block: number, wib: number, deload: boolean, kg: number) => ({ week_number: n, block_number: block, week_in_block: wib, is_deload: deload, phase_label: 'Hypertrophy', days: [{ day: 'Monday', focus: 'Push', exercises: [slot(kg)] }] })
-  const meso = [wk(1, 1, 1, false, 80), wk(2, 1, 2, false, 82.5), wk(3, 1, 3, false, 85), wk(4, 1, 4, true, 60), wk(5, 2, 1, false, 85), wk(6, 2, 2, false, 87.5), wk(7, 2, 3, false, 90), wk(8, 2, 4, true, 62.5)] as never
-  rows.push(...log('2026-09-07', [[90, 10], [90, 10], [90, 10]]), ...log('2026-09-14', [[92.5, 10], [92.5, 10], [92.5, 10]]),
-    ...log('2026-09-21', [[95, 10], [95, 10], [95, 10]]), ...log('2026-09-28', [[65, 10], [65, 10]]))
-  const offer = await checkForBeatTargetOffer({ profileId: 'p1', mesocycle: meso, planCreatedAt, now: new Date('2026-10-05T12:00:00Z'), profile: { health_conditions: [] } as never })
-  check('6a. block 2 opens with the offer: the last loading session (95 x 10), never the deload\'s 65', offer != null && offer.payload.liftedKg >= 95 && offer.payload.plannedKg === 85, offer?.payload)
-  // H3 (the lead's review): from 28 weeks pregnant the block holds its weights, so nothing offers to raise it; the same
-  // offer at 20 weeks still comes. And no profile to read is not known: no offer.
-  db.table('pending_actions').length = 0
-  const late = await checkForBeatTargetOffer({ profileId: 'p1', mesocycle: meso, planCreatedAt, now: new Date('2026-10-05T12:00:00Z'), profile: { health_conditions: ['pregnancy'], due_date: '2026-11-30' } as never })
-  db.table('pending_actions').length = 0
-  const early = await checkForBeatTargetOffer({ profileId: 'p1', mesocycle: meso, planCreatedAt, now: new Date('2026-10-05T12:00:00Z'), profile: { health_conditions: ['pregnancy'], due_date: '2027-02-20' } as never })
-  db.table('pending_actions').length = 0
-  const unknown = await checkForBeatTargetOffer({ profileId: 'p1', mesocycle: meso, planCreatedAt, now: new Date('2026-10-05T12:00:00Z'), profile: null })
-  check('6b. from 28 weeks pregnant: no raise offer (32 weeks), at 20 weeks it still comes, and with no profile none', late === null && early != null && unknown === null, { late: !!late, early: !!early, unknown: !!unknown })
-}
+// [6] (the block-start offer, L6 and H3) is RETIRED with the offer (his ruling 17 Dec 2026, "Update automatically"): its
+// rules (the last block's LOADING sessions, never the deload's; nothing raised from 28 weeks pregnant) are held on the
+// re-forecast that replaced it, test:reforecast.
 
 console.log('\n[7] Never above the range, and a bodyweight lift outgrown before a deload moves on (his Chin-Ups report, 11 Dec)')
 {
@@ -283,9 +263,7 @@ console.log('\n[9] Every caller hands the engine who is lifting (S1): the summar
   const card = strip('src/lib/todays-card-weights.ts')
   check('9c. the card\'s own context comes from the same builder, with who is lifting spread in',
     /const ctxFor = cardCtxReader\(/.test(card) && /\.\.\.\(lifter \?\? \{\}\) \}\)/.test(card))
-  const offer = strip('src/lib/beat-target-offer.ts')
-  check('9d. a block-start offer raised before 28 weeks and tapped after it writes nothing (H3)',
-    /lateInPregnancy\(profile, getLocalDateString\(getAppNow\(profileId\)\)\)/.test(offer.slice(offer.indexOf('export async function confirmBeatTargetOffer'), offer.indexOf('patchBlockFromLiftedKg(mesocycle, profile'))))
+  // (9d, the block-start offer tapped after 28 weeks, is retired with the offer: test:reforecast §4 holds the hold.)
 }
 
 console.log('\n[10] The finish card says what the next session\'s card will say (the lead\'s QA walker, 11 Dec 2026)')
