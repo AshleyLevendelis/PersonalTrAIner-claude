@@ -22,11 +22,19 @@ import { watchRampFor, type WatchRampHeld } from '@/lib/watch-ramp'
 import type { ExerciseSetLog } from '@/lib/types'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { armWatchPress, noteWatchSaved, noteWatchStart, pendingWatchStart, phoneRestForWatch, phoneStartForWatch, watchSavedIds, watchStartStep, WATCH_START } from '@/lib/watch-sync'
+import type { WatchOwnToday } from '@/lib/watch-own'
+import { isOwnWatchSet, ownWatchSetStep, ownWorkoutStartedOnWatch } from '@/lib/watch-own-sets'
+import { loadOwnWorkouts, saveOwnWorkout } from '@/lib/own-workout'
+import { ownPlans } from '@/lib/own-workout-plans'
+import { getExerciseId } from '@/lib/exercise-db'
+import { getAppNow } from '@/lib/dev-clock'
+import { noteWatchFinish } from '@/lib/watch-session'
+import type { UserProfile } from '@/lib/types'
 
 /** The phone's own words for the three answers (coach-voice effortLabel). */
 const EFFORT_WORDS = { easy: 'Too easy', right: 'About right', hard: 'Too hard' } as const
 
-type NeedYou = { set: WatchSet; why: 'typed' | 'missing' | 'refused' | 'undo' | 'effort' }
+type NeedYou = { set: WatchSet; why: 'typed' | 'missing' | 'refused' | 'undo' | 'effort'; say?: string }
 
 /** Types a value into one of the list's boxes as a person would, so the row's own state takes it. */
 function typeInto(id: string | undefined, value: string): boolean {
@@ -38,7 +46,7 @@ function typeInto(id: string | undefined, value: string): boolean {
   return true
 }
 
-export default function WatchLink({ rows, cardio, days, listEl, today, logs, title, profileId, zoneFallback, noZones, finished = false }: {
+export default function WatchLink({ rows, cardio, days, listEl, today, logs, title, profileId, zoneFallback, noZones, finished = false, own, profile, weekNumber = null, ownMarksDay = false }: {
   rows: WatchRow[]
   /** Today's planned cardio session, for the watch to run (rounds or minutes). */
   cardio?: WatchCardio | null
@@ -57,7 +65,19 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   noZones: boolean
   /** Today's session is finished on the phone: the watch ends its weights workout. */
   finished?: boolean
+  /**
+   * HIS OWN WORKOUT TODAY (WA1, watch-own.ts): 'instead' sends it alone (the plan's rows above are not today's),
+   * 'alongside' sends it after the plan's session. Its sets are saved by its own tick, never by this list's.
+   */
+  own?: WatchOwnToday | null
+  /** For the hard stops on numbers changed on the watch (ownPlanHardStop). */
+  profile?: UserProfile | null
+  weekNumber?: number | null
+  /** Finishing his workout marks the day trained (a day with no session of the plan's: OwnWorkoutDay's own rule). */
+  ownMarksDay?: boolean
 }) {
+  const ownMode = own?.mode ?? 'none'
+  const instead = ownMode === 'instead' && !!own
   // THE PHONE'S NEXT SET, read off the list's own Log set facts and kept as text so a redraw that changes nothing sends
   // nothing (his gym report 27 Nov 2026: the watch and phone named different lifts and numbers).
   // NEVER A SCALE THE PHONE HAS NOT READ (the lead's review 1b): while reading, or a failed read with nothing in memory,
@@ -78,12 +98,23 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
     globalThis.addEventListener?.(WATCH_START, on)
     return () => globalThis.removeEventListener?.(WATCH_START, on)
   }, [])
+  const session = useActiveSession()
   useEffect(() => {
     const s = pendingWatchStart()
+    // HIS OWN WORKOUT IS TODAY'S (WA1): the watch's start begins it, as of the watch's moment, by its own Start's road.
+    if (instead && own?.ref && profileId) {
+      const ownStep = watchStartStep(s, today, own.started ? 'running' : own.finished ? 'finished' : 'idle', true)
+      if (ownStep === 'start' && s) {
+        const w = ownWorkoutStartedOnWatch(own.ref, s.startedAt, { today, workouts: loadOwnWorkouts(profileId), plans: ownPlans(profileId), taken: takenToday })
+        noteWatchStart(null)
+        if (w) saveOwnWorkout(profileId, w)
+      } else if (ownStep === 'drop') noteWatchStart(null)
+      return
+    }
     const step = watchStartStep(s, today, status, rows.length > 0)
     if (step === 'start' && s) { noteWatchStart(null); startSessionAt(new Date(s.startedAt).toISOString()) }
     else if (step === 'drop') noteWatchStart(null)
-  }, [today, status, rows.length, startTick, startSessionAt])
+  }, [today, status, rows.length, startTick, startSessionAt, instead, own?.ref, own?.started, own?.finished, profileId])
   // What the phone has saved of the watch's sets, re-read whenever the list saves one.
   const [savedTick, setSavedTick] = useState(0)
   useEffect(() => {
@@ -111,10 +142,15 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   // waits for Exercise to be open: never a start for the watch to follow again.
   const [endedOnWatch, setEndedOnWatch] = useState(() => pendingWatchFinish()?.date === today)
   useEffect(() => { const f = () => setEndedOnWatch(pendingWatchFinish()?.date === today); f(); return subscribeWatchSets(f) }, [today])
-  const payload = watchTodayPayload({ date: today, title, estimatedMax: zoneScale === undefined ? undefined : zoneScale?.maxBpm ?? null, restingBpm: zoneScale?.restingBpm ?? null,
-    rows: rows.map(r => withFelt(withRamp(r, todayLogs, { draft: setDraft, extras: extraSetsFor }), todayLogs)), cardio, days: days?.map(d => ({ ...d, rows: d.rows.map(r => withRamp(r, [])) })), now, finished: finished || endedOnWatch,
+  const planRows = rows.map(r => withFelt(withRamp(r, todayLogs, { draft: setDraft, extras: extraSetsFor }), todayLogs))
+  const payload = watchTodayPayload({ date: today, title: instead ? own!.name : title, estimatedMax: zoneScale === undefined ? undefined : zoneScale?.maxBpm ?? null, restingBpm: zoneScale?.restingBpm ?? null,
+    // HIS OWN WORKOUT (WA1): alone when it is today's, after the plan's session when it is as well as.
+    rows: instead ? own!.rows : ownMode === 'alongside' ? [...planRows, ...own!.rows] : planRows,
+    cardio: instead ? null : cardio, circuit: own?.circuit ?? null,
+    days: days?.map(d => ({ ...d, rows: d.rows.map(r => withRamp(r, [])) })), now: instead ? null : now,
+    finished: instead ? own!.finished || endedOnWatch : finished || endedOnWatch,
     acked: savedTick >= 0 ? watchSavedIds(today) : [], rest: phoneRestForWatch(restEndsAt, restTotalMs, restLabel),
-    started: phoneStartForWatch(status, startedAtIso, endedOnWatch) })
+    started: instead ? (endedOnWatch ? null : own!.started) : phoneStartForWatch(status, startedAtIso, endedOnWatch) })
   useEffect(() => {
     if (payload) void import('@/lib/watch-bridge').then(m => m.publishToday(payload)).catch(() => {})
   }, [payload])
@@ -137,7 +173,8 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
       const waiting: NeedYou[] = []
       const done: string[] = []
       let acted = false
-      const todays = sets.filter(x => x.date === today)
+      // HIS OWN WORKOUT'S SETS are saved by its own tick (the effect below), never by this list's.
+      const todays = sets.filter(x => x.date === today && !isOwnWatchSet(x))
       for (const w of todays) {
         // "HOW DID THAT FEEL?" FROM THE WATCH (W-C 6): that lift's own answer button, pressed once (saved where the
         // phone's tap is). It waits until the lift's last set is saved and the question is drawn; done once it reads pressed.
@@ -225,7 +262,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
         // THE REST THIS TICK STARTS IS THE WATCH'S (10 Dec 2026): it ends where the watch's does (watch-sync.ts).
         if (!acted) { pressed.current.add(w.id); if (!w.warmup) armWatchPress(w.name); found.tick.click(); acted = true; setTimeout(() => setRecheck(n => n + 1), 1500) }
       }
-      for (const w of sets) if (w.effort && w.date < today) waiting.push({ set: w, why: 'effort' })
+      for (const w of sets) if (w.effort && w.date < today && !isOwnWatchSet(w)) waiting.push({ set: w, why: 'effort' })
       // SAVED HERE, SAID TO THE WATCH (10 Dec 2026): the ids ride with today's session; the watch stops waiting on them.
       const savedToday = done.filter(id => sets.some(x => x.id === id && x.date === today))
       if (savedToday.length) { noteWatchSaved(today, savedToday); setSavedTick(n => n + 1) }
@@ -235,17 +272,67 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
     return () => clearTimeout(t)
   }, [listEl, sets, today, logs, recheck])
 
-  if (needYou.length === 0) return null
+  // A SET FROM THE WATCH FOR HIS OWN WORKOUT (WA1, watch-own-sets.ts): its own tick, into that workout, once each. A
+  // set that cannot be saved (a stop, a missing weight) waits here with the reason, never guessed.
+  const [ownNeed, setOwnNeed] = useState<NeedYou[]>([])
+  const takenToday = (exerciseId: string) => session.logs.filter(l => (l.exercise_id ?? getExerciseId(l.exercise_name)) === exerciseId).map(l => l.set_number)
+  const ownSets = sets.filter(x => x.date === today && isOwnWatchSet(x))
+  const ownKey = ownSets.map(x => x.id).join(',')
+  useEffect(() => {
+    // A set of his own from an earlier day is past saving from here (as the list's own rule for the plan's sets).
+    dropWatchSets(sets.filter(x => x.date < today && isOwnWatchSet(x)).map(x => x.id))
+    if (!profileId || ownSets.length === 0) { setOwnNeed([]); return }
+    const waiting: NeedYou[] = []
+    const done: string[] = []
+    let saved = false
+    for (const w of ownSets) {
+      const step = ownWatchSetStep(w, {
+        profileId, today, nowIso: getAppNow(profileId).toISOString(), workouts: loadOwnWorkouts(profileId), plans: ownPlans(profileId),
+        profile, weekNumber, day: new Date(`${today}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long' }),
+        logOwnSet: session.logOwnSet, deleteSet: session.deleteSet, taken: takenToday,
+      })
+      if (step.done) {
+        if (step.workout && !saveOwnWorkout(profileId, step.workout)) { waiting.push({ set: w, why: 'refused', say: "From your watch: couldn't keep it on this phone. Tap its tick in your workout." }); continue }
+        if (step.workout) saved = true
+        done.push(w.id)
+      } else waiting.push({ set: w, why: step.why, say: step.say })
+    }
+    if (saved) session.refresh()
+    if (done.length) { noteWatchSaved(today, done); setSavedTick(n => n + 1); dropWatchSets(done) }
+    setOwnNeed(waiting)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileId, today, ownKey])
+
+  // ENDED ON THE WATCH WHILE HIS OWN WORKOUT IS TODAY'S (WA1): his workout finishes at the watch's time, once every set
+  // the watch sent for it is saved, by its own Finish's road (the finish time, and the day marked trained on a day with
+  // no session of the plan's). The plan's session is not touched.
+  useEffect(() => {
+    if (!instead || !own?.ref || !profileId) return
+    const f = pendingWatchFinish()
+    if (!f || f.date !== today || ownSets.some(x => !x.effort && !x.warmup)) return
+    const w = loadOwnWorkouts(profileId).find(x => x.date === today && (x.planId ?? x.id) === own.ref)
+    noteWatchFinish(null)
+    if (!w || w.finishedAtIso) return
+    const endedIso = new Date(Math.min(f.endedAt, Date.now())).toISOString()
+    saveOwnWorkout(profileId, { ...w, finishedAtIso: endedIso })
+    if (ownMarksDay) void Promise.all([import('@/lib/set-log-store'), import('@/lib/daily-tracking')])
+      .then(async ([a, b]) => b.markSessionCompleted(await a.ensureSessionSynced(profileId, today), new Date(endedIso))).catch(() => {})
+    session.refresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [instead, own?.ref, profileId, today, ownKey, endedOnWatch])
+
+  const shown = [...needYou, ...ownNeed]
+  if (shown.length === 0) return null
   // A FINISH WAITING ON THESE (the lead's review S6): the watch ended the workout, and it finishes here once each is
   // saved or dismissed.
-  const finishWaits = pendingWatchFinish()?.date === today && needYou.some(n => n.why !== 'effort' && n.set.date === today)
+  const finishWaits = pendingWatchFinish()?.date === today && shown.some(n => n.why !== 'effort' && n.set.date === today)
   return (
     <div className="space-y-1 rounded-xl px-3 py-2 text-[0.8125rem] text-muted-foreground bg-[color:var(--surface-raised)]" data-testid="watch-sets-waiting" role="status">
       {finishWaits && <p data-testid="watch-finish-waits">Your watch ended the workout. It finishes here once these are saved or dismissed.</p>}
-      {needYou.map(({ set, why }) => (
+      {shown.map(({ set, why, say }) => (
         <div key={set.id} className="flex min-h-11 items-center justify-between gap-2" data-watch-set={`${set.name}:${set.setNumber}`}>
           <span className="min-w-0">
-            {why === 'effort'
+            {say ? say : why === 'effort'
               ? <>Your watch&rsquo;s &lsquo;{EFFORT_WORDS[set.effort ?? 'right']}&rsquo; for {set.name}{set.date < today ? ' (an earlier day)' : ''} didn&rsquo;t save.{set.date < today ? '' : ' Tap it under the lift.'}</>
               : why === 'undo'
               ? <>Undone on your watch: {set.warmup ? 'warm-up' : 'set'} {set.setNumber} of {set.name}. Delete it here.</>

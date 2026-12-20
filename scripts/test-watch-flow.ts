@@ -36,7 +36,7 @@ copyFileSync(`android/wear/src/main/java/${PKG}/Protocol.java`, join(src, 'Proto
 // The watch's exercise record, fields only (the real TodayStore reads Android's storage, which a JDK does not have).
 writeFileSync(join(src, 'TodayStore.java'), `package uk.co.personaltrainerapp.wear;
 final class TodayStore {
-    static final class Exercise { String id; String name; int sets; String reps; String load; int restSeconds; boolean perSide; int nextReps = -1; boolean planOnly; int[] warmReps = new int[0]; double[] warmKg = new double[0]; int[] warmN; boolean[] warmSaved; int warmRest; boolean byFeel; double kg = -1; }
+    static final class Exercise { String id; String name; int sets; String reps; String load; int restSeconds; boolean perSide; int nextReps = -1; boolean planOnly; int[] warmReps = new int[0]; double[] warmKg = new double[0]; int[] warmN; boolean[] warmSaved; int warmRest; boolean byFeel; double kg = -1; String part = ""; }
 }
 `)
 // Plays a session: Bench 3 x 10 @ 100 kg (rest 2:00), Row 3 x 10 @ 60 kg (rest 1:30), Curl 2 x 12, no rest.
@@ -325,6 +325,11 @@ public final class FlowCheck {
         out("ui.sets", LiftFlow.setsLine(squat) + "/" + LiftFlow.setsLine(plank));
         out("ui.session", LiftFlow.sessionLine(java.util.Arrays.asList(squat, plank)));
         out("ui.of", LiftFlow.exerciseOf(java.util.Arrays.asList(squat, plank), plank) + "/" + LiftFlow.setOf(2, 3));
+        // WA1: his own workout's lifts beside the plan's are counted among themselves, under its name.
+        TodayStore.Exercise ownPu = ex("own:h:1", "Push-Ups", 3, "10", "BW", 60); ownPu.part = "Hotel workout";
+        TodayStore.Exercise ownPa = ex("own:h:2", "Band Pull-Aparts", 2, "15", "Band", 45); ownPa.part = "Hotel workout";
+        out("ui.ofPart", LiftFlow.exerciseOf(java.util.Arrays.asList(squat, plank, ownPu, ownPa), ownPa) + "/" + LiftFlow.exerciseOf(java.util.Arrays.asList(squat, plank, ownPu, ownPa), plank)
+            + "/" + LiftFlow.exerciseOf(java.util.Arrays.asList(ownPu, ownPa), ownPu));
         out("ui.previous", LiftFlow.previousLine(2, 52.5, 8, true, "9") + "/" + LiftFlow.previousLine(1, 52.5, 8, true, "9") + "/" + LiftFlow.previousLine(2, 0, 30, false, "30s"));
         out("ui.rest", LiftFlow.restNext(squat, 2, true) + "/" + LiftFlow.restNext(plank, 1, false) + "/" + LiftFlow.LAST_REST_LINE);
         StringBuilder z = new StringBuilder();
@@ -738,6 +743,8 @@ check('a name is two lines, split before "&" or at the last space', is('ui.title
 check('"3 sets × 9 reps", and a hold in seconds ("30 s")', is('ui.sets', '3 sets × 9 reps/1 set × 30 s'), got['ui.sets'])
 check('the start screen\'s length is about each set\'s work and rest', is('ui.session', '~9 min · 2 exercises'), got['ui.session'])
 check('"EXERCISE 2 OF 2" and "SET 2 OF 3"', is('ui.of', 'EXERCISE 2 OF 2/SET 2 OF 3'))
+check('WA1: his workout beside the plan\'s session is named and counted on its own ("HOTEL WORKOUT · 2 OF 2"), the plan\'s lifts among the plan\'s; his workout alone reads as any session',
+  is('ui.ofPart', 'HOTEL WORKOUT · 2 OF 2/EXERCISE 2 OF 2/EXERCISE 1 OF 2'))
 check('the set before is shown from set 2 on, a hold in seconds and no weight', is('ui.previous', 'Set 1: 52.5 kg × 8//Set 1: × 30s'), got['ui.previous'])
 check('the rest says the next set, the next exercise, or that it was the last', is('ui.rest', 'Next: set 2 of 3/Next: Plank/That was your last set'), got['ui.rest'])
 check('the five zones are named his way (29 Nov 2026: one short word each, for the curved pill), and none without a zone', is('ui.zones', ';Recovery;Base;Tempo;Threshold;Peak;'), got['ui.zones'])
