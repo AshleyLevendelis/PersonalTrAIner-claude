@@ -6,7 +6,8 @@
 // liveRowExercise, which puts those numbers on the row (and eases a printed weight after a break).
 // ---------------------------------------------------------------------------
 
-import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, resumeAfterDeloadFor, perSessionCap, catchUpBarred, progressionShape, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanWeekContext } from './progression-engine'
+import { pickedEasyStep, easyAskAsShown, easyAskClampedNote } from './easy-ask'
+import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, resumeAfterDeloadFor, perSessionCap, catchUpBarred, progressionShape, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanWeekContext, type EasyAsk } from './progression-engine'
 import { lifterContextOf, knownTrainingLevel } from './lifter-context'
 import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
@@ -54,6 +55,8 @@ export interface CardNote {
   /** A bodyweight lift's next step from his log (bodyweight-progression.ts): its kind, and an added load OFFERED (the
    *  total for today, and what the row carries before he taps). */
   bodyweight?: { kind: BodyweightStepKind; offerKg?: number; fromKg?: number }
+  /** The lift looked clearly too easy (his playbook, 19 Dec 2026): the card asks which step to take today. */
+  easyAsk?: EasyAsk
 }
 export interface CardWeights {
   /** The working weight the row shows, by exercise name, where the log decides it. */
@@ -351,7 +354,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         nextNotes[name] = { note: say(last, eased), didProgress: false, staleEased: !!lay.perLift && eased < last }
         continue
       }
-      if (printed == null) { nextLoads[name] = load.weightKg; nextNotes[name] = { note: load.note, didProgress: load.didProgress }; continue }
+      if (printed == null) { nextLoads[name] = load.weightKg; nextNotes[name] = { note: load.note, didProgress: load.didProgress, ...(load.easyAsk ? { easyAsk: load.easyAsk } : {}) }; continue }
       const card = cardLoadFor(load, {
         printedKg: printed,
         printedThenKg: thenSlot?.suggested_load_kg ?? undefined,
@@ -363,12 +366,30 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         move: progressionShape(name, ctxFor(todayEx)),
       }, name)
       nextLoads[name] = card.weightKg
-      nextNotes[name] = { note: card.note, didProgress: card.didProgress, findWeight: card.findWeight, ...(card.repsTarget != null ? { repsTarget: card.repsTarget } : {}) }
+      nextNotes[name] = { note: card.note, didProgress: card.didProgress, findWeight: card.findWeight, ...(card.repsTarget != null ? { repsTarget: card.repsTarget } : {}), ...(card.easyAsk ? { easyAsk: card.easyAsk } : {}) }
     }
     // FROM 28 WEEKS PREGNANT, NO NEW HEAVIER WEIGHTS (his ruling 15 Nov 2026, "Ask due date"): a weight that would
     // go up stays at last time's, and the note says why. Lower or the same is untouched.
     // A FIRST EXPOSURE OR A RELATED LIFT'S PRICE HAS NO "LAST TIME" (the lead's review H2): it is held at the plan's own
     // printed number, which from 28 weeks never rises either.
+    // THE QUESTION'S TWO ANSWERS AS THE ROW WILL SHOW THEM (the lead's re-review of W6, item 2): through the row's own
+    // weight function (withWorkingLoadKg: his kit, a stated heaviest, the table), so a button never names a weight the row
+    // then clamps; both landing on one weight is no choice, so no question, and the line says the weight it is.
+    for (const [name, n] of Object.entries(nextNotes)) {
+      const ask = n.easyAsk
+      const ex = workout.exercises.find(e => e.name === name)
+      if (!ask || !ex) continue
+      const entry = getExerciseEntry(name)
+      const perHand = !!entry && loadingMode(entry) === 'dumbbell'
+      const lastKg = Math.round((ask.smallKg - ask.smallStepKg) * 100) / 100
+      const shown = easyAskAsShown(ask, lastKg, kg => withWorkingLoadKg(ex, kg, profile ?? undefined).suggested_load_kg, perHand)
+      if (shown) { nextNotes[name] = { ...n, easyAsk: shown }; continue }
+      const only = withWorkingLoadKg(ex, ask.smallKg, profile ?? undefined).suggested_load_kg ?? ask.smallKg
+      const { easyAsk: _dropped, ...rest } = n
+      void _dropped
+      nextLoads[name] = only
+      nextNotes[name] = { ...rest, note: easyAskClampedNote(n.note, only, lastKg, perHand) }
+    }
     if (lateInPregnancy(profile, today)) holdForLatePregnancy(results, workout.exercises, nextLoads, nextNotes, holdAnchors)
   // A PER-LIFT READ THAT FAILED OR TIMED OUT IS NOT KNOWN (the lead's third review of bc08e61, B; his review of 158d55b,
   // item 1): every read above reports a failure (failedIds), and a ramp slot any of whose reads failed stands down, even
@@ -744,6 +765,31 @@ export const RELATED_PRICE_BUDGET_MS = 1500
  * Read here too so the coach's rows carry the same offers the card's rows do.
  */
 export const addedOfferKey = (profileId: string, date: string) => `fitplan_added_offer_${profileId}_${date}`
+/** The step he picked today for a lift the card asked about (easyAsk), kept on this phone for this date only. */
+export const easyStepKey = (profileId: string, date: string) => `fitplan_easy_step_${profileId}_${date}`
+
+/**
+ * TODAY'S WEIGHTS WITH HIS ANSWERS IN (his playbook, 19 Dec 2026): a lift the card asked about takes the step he picked,
+ * only while the card still asks and only one of its two answers (an answer from another day's question, or for a weight
+ * the card no longer offers, is not his answer to today's).
+ */
+export function withEasySteps(loads: Record<string, number>, notes: Record<string, CardNote>, picked: Record<string, number>): Record<string, number> {
+  let out = loads
+  for (const [name, kg] of Object.entries(picked)) {
+    if (pickedEasyStep(notes[name]?.easyAsk, kg) == null || loads[name] === kg) continue
+    if (out === loads) out = { ...loads }
+    out[name] = kg
+  }
+  return out
+}
+/** The steps he picked today on the card's "That looked easy" question, as kept on this phone (TodayPanel writes them). */
+export function readEasySteps(profileId: string | null | undefined, date: string): Record<string, number> {
+  if (!profileId) return {}
+  try {
+    const v = JSON.parse(localStorage.getItem(easyStepKey(profileId, date)) ?? '{}')
+    return v && typeof v === 'object' ? v as Record<string, number> : {}
+  } catch { return {} }
+}
 function readTakenOffers(profileId: string | null | undefined, date: string): Record<string, number> {
   if (!profileId) return {}
   try {
@@ -769,8 +815,11 @@ export async function todaysCardRows(
   const workout = input.workout
   if (!workout || !input.profileId) return null
   const taken = readTakenOffers(input.profileId, input.today)
+  // THE STEP HE PICKED on the card's question is today's weight for the coach too (the lead's re-review N2): the card's
+  // own rule, withEasySteps, so the coach quotes the weight he chose, never the one shown before he answered.
+  const easy = readEasySteps(input.profileId, input.today)
   const work = todaysCardWeights(input, opts.reads ?? REAL_READS)
-    .then(w => workout.exercises.map(ex => liveRowExercise(ex, { progressedLoads: w.loads, progressedAddedLoads: { ...w.added, ...taken }, layoff: input.layoff, profile: input.profile ?? undefined, notes: w.notes,
+    .then(w => workout.exercises.map(ex => liveRowExercise(ex, { progressedLoads: withEasySteps(w.loads, w.notes, easy), progressedAddedLoads: { ...w.added, ...taken }, layoff: input.layoff, profile: input.profile ?? undefined, notes: w.notes,
       ramp: rampTodayOf(w.rampEased, !!opts.known?.layoff, input.profile, !!opts.known?.adaptations) }).rowEx))
     .catch(() => null)
   let timer: ReturnType<typeof setTimeout> | undefined

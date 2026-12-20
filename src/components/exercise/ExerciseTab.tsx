@@ -29,6 +29,7 @@ const SmartBlockOffer = lazyWithReload(() => import('./SmartBlockOffer').then(m 
 const DesignerSwapNotice = lazyWithReload(() => import('./DesignerSwapNotice').then(m => ({ default: m.DesignerSwapNotice })))
 import { hasDesignerSwapNotice, DESIGNER_SWAP_NOTICE_EVENT } from '@/lib/designer-swap-notice-key'
 const PlanUpdateLine = lazyWithReload(() => import('./PlanUpdateLine').then(m => ({ default: m.PlanUpdateLine })))
+const ReforecastLine = lazyWithReload(() => import('./ReforecastLine').then(m => ({ default: m.ReforecastLine })))
 import { ExerciseDetailDialog, type ExerciseDetailTab } from './ExerciseDetailDialog'
 import type { ExerciseEntry } from '@/lib/exercise-db'
 import { swapExerciseInMesocycle, type SwapScope } from '@/lib/mesocycle-edit'
@@ -107,6 +108,9 @@ interface ExerciseTabProps {
   kitController?: import('@/lib/kit-change').KitController | null
   /** "Update my plan to the latest version" (plan-update.ts): App's one controller, shared with Profile and the coach. */
   planUpdate?: import('@/lib/plan-version').PlanUpdateController | null
+  /** The weeks ahead re-forecast from his log (reforecast.ts): its one line, and its Undo. */
+  reforecastLine?: import('./ReforecastLine').ReforecastLineState | null
+  onReforecastUndo?: () => Promise<{ ok: boolean; text: string }>
   /** Smarter blocks (smart-blocks-controller.ts): the one offer, if any; the same controller the coach is given. */
   smartBlocks?: import('@/lib/smart-blocks-controller').SmartBlockController | null
   /** The readiness check-in (readiness-controller.ts): the same controller the coach is given. */
@@ -146,6 +150,8 @@ export function ExerciseTab({
   onFirstSessionLifts,
   kitController = null,
   planUpdate = null,
+  reforecastLine = null,
+  onReforecastUndo,
   smartBlocks = null,
   readiness = null,
 }: ExerciseTabProps) {
@@ -476,6 +482,11 @@ export function ExerciseTab({
       {smartBlocks && (
         <Suspense fallback={null}>
           <SmartBlockOffer smartBlocks={smartBlocks} mesocycle={mesocycle} className="mb-3" />
+        </Suspense>
+      )}
+      {reforecastLine && onReforecastUndo && (
+        <Suspense fallback={null}>
+          <ReforecastLine line={reforecastLine} onUndo={onReforecastUndo} className="mb-3" />
         </Suspense>
       )}
       {planUpdate && (planUpdate.outdated || planUpdate.canUndo()) && (

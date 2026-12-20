@@ -6,7 +6,7 @@ import { getConstrainedPool, getFlaggedJoints, daysOwnPatterns, mapMovementPatte
 import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION, impliedMaxKg, weightForMaxKg, printedClimbCapKg, capToPlateKg, loadingMode } from './load-prescription'
 import { getGoalPolicy } from './goal-policies'
 import { resolveLoadFields, primerPrescription } from './warmup'
-import { PHASE_CONFIGS, getPhaseTempo, formatTempo, stepHoldSeconds } from './periodization'
+import { PHASE_CONFIGS, getPhaseTempo, formatTempo, stepHoldSeconds, phaseOfLabel } from './periodization'
 // Dynamically imported inside recomputeLoad(), not statically here — importing
 // progression-engine.ts pulls in supabase.ts, which reads import.meta.env at
 // module-evaluation time. That's fine in the real (Vite) app, but it means
@@ -376,6 +376,11 @@ export async function recomputeLoad(
    * pass's (holdLatePregnancyWeeks).
    */
   holdAtLifted: LatePregnancyHold | null = null,
+  /**
+   * THE WEEK'S PHASE KEY (phaseOfLabel of its label; the lead's review of W3, item 9, 19 Dec 2026): passed as generation
+   * passes it, so a strength or power week's per-set ramp prints on a swapped or banned-in lift too.
+   */
+  phase?: string,
 ): Promise<LoadPrescription & { findWeightPrice?: true }> {
   // A WARM-UP MOVE IS PRICED FROM THE PERSON, as generation prices it (24 Nov 2026, warmup.ts primerPrescription):
   // never the testing week's discount, never its own halved weight read back as last week's.
@@ -416,6 +421,7 @@ export async function recomputeLoad(
     isFirstBlock: false,
     sets,
     repRangeLabel: reps,
+    phase,
     // A logged number wins; else a held weight holds; else (below) a stepping one steps from last week's.
     forceStartingWeightKg: (recommendation?.weightKg != null
       // After a deload the progression read the deload's session, so the price is the card's own road (F4): its resume
@@ -568,7 +574,7 @@ export async function priceAddedLift(
   entry: ExerciseEntry,
   profile: UserProfile,
   programming: { intensity: string; sets: number; reps: string },
-  week: Pick<MesocycleWeek, 'isCalibrationWeek' | 'is_deload' | 'week_number'> | undefined,
+  week: Pick<MesocycleWeek, 'isCalibrationWeek' | 'is_deload' | 'week_number' | 'phase_label'> | undefined,
   mesocycle: readonly Pick<MesocycleWeek, 'isCalibrationWeek'>[],
   /**
    * FROM 28 WEEKS PREGNANT AN ADDITION HOLDS AS THE CARD DOES (the lead's R4, 12 Dec 2026: the add card quoted 22.5 kg
@@ -578,7 +584,7 @@ export async function priceAddedLift(
   hold: LatePregnancyHold | null,
 ): Promise<LoadPrescription> {
   const late = !!week && !week.is_deload && weekIsLate(profile, hold, week.week_number)
-  return recomputeLoad(entry, profile, programming.intensity, programming.sets, programming.reps, false, week?.isCalibrationWeek === true, calibrates(mesocycle), undefined, late ? hold : null)
+  return recomputeLoad(entry, profile, programming.intensity, programming.sets, programming.reps, false, week?.isCalibrationWeek === true, calibrates(mesocycle), undefined, late ? hold : null, phaseOfLabel(week?.phase_label) ?? undefined)
 }
 
 export async function buildReplacementSlot(
@@ -609,7 +615,7 @@ export async function buildReplacementSlot(
   // week never rises above the loading week before it, and a deload stays 70% of it, is the pass every road ends with
   // (holdLatePregnancyWeeks), not this slot's: one week alone cannot see the weeks around it.
   const late = !week.is_deload && weekIsLate(profile, hold, week.week_number)
-  const fresh = await recomputeLoad(entry, profile, slot.intensity || '', programming.sets, programming.reps, isMainLiftReset, week.isCalibrationWeek === true, planCalibrates, week.is_deload ? undefined : previousLoadingWeek, late ? hold : null)
+  const fresh = await recomputeLoad(entry, profile, slot.intensity || '', programming.sets, programming.reps, isMainLiftReset, week.isCalibrationWeek === true, planCalibrates, week.is_deload ? undefined : previousLoadingWeek, late ? hold : null, phaseOfLabel(week.phase_label) ?? undefined)
   // A DELOAD STAYS A DELOAD. recomputeLoad prices a lift at its full working
   // weight whatever the week, so a swap made "for the rest of the block" used
   // to write the recovery week at the same weight as the weeks before it —
@@ -626,6 +632,7 @@ export async function buildReplacementSlot(
         isFirstBlock: false,
         sets: programming.sets,
         repRangeLabel: programming.reps,
+        phase: phaseOfLabel(week.phase_label) ?? undefined,
         // Off the LAST LOADING WEEK where this swap wrote one, as generation backs a deload off its week 3; off the
         // fresh estimate otherwise (a one-off edit of a deload week).
         forceStartingWeightKg: (previousLoadingWeek?.kg ?? fresh.starting_weight_kg) * DELOAD_LOAD_FRACTION,

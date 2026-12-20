@@ -58,6 +58,13 @@ export function healthConditionsKnown(profile: { health_conditions?: readonly st
 }
 
 /**
+ * WHAT THE COACH IS TOLD WHEN THE LIST WAS NOT READ (the lead's review of W3, item 8, 19 Dec 2026; CSCS, fails safe): the
+ * chat sends this in place of "none" and "not pregnant", and the coach's safety record reads it as cautious (hard work at
+ * 7 out of 10 at most, no sprints, jumps or impact). The coach's server spells the same words (chat-gemini index.ts).
+ */
+export const HEALTH_LIST_NOT_KNOWN = 'not known'
+
+/**
  * THE HEALTH CAUTION APPLIES (the lead's third review, 18 Dec 2026; CSCS, the lead's): a condition ticked, OR a list the
  * app could not read (HEALTH_NOT_READ: pregnancy lives there). Not read is cautious, the same as a condition, wherever
  * the list decides intensity or load: RPE 7 conditioning, no max-effort formats, the capped cardio dose, no jumps.

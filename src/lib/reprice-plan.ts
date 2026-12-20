@@ -56,7 +56,7 @@
 // ---------------------------------------------------------------------------
 import { prescribeLoad } from './load-prescription'
 import { getExerciseEntry } from './exercise-db'
-import { plannedWeightCeiling, deloadUnderCeilingKg } from './weight-ceiling'
+import { plannedWeightCeiling, deloadUnderCeilingKg, deloadPulledByCeilingKg } from './weight-ceiling'
 import { phaseOfLabel } from './periodization'
 import type { MesocycleWeek, UserProfile, Exercise } from './types'
 
@@ -231,13 +231,17 @@ export function repriceForCorrectedProfile(
         // ceiling holds on every stored loading week from the change week on.
         const most = plannedWeightCeiling(ex.name, corrected)
         const overCeiling = most.known && ex.suggested_load_kg > most.kg
-        if (!estimatesMoved && !overCeiling) return ex
+        // A DELOAD ROW UNDER THE LIMIT after a loading week over it keeps its share of the clamped week (the lead's review
+        // of W3, item 9): read against the plan as it stood, before this re-price.
+        const deloadPulled = !overCeiling && most.known && week.is_deload ? deloadPulledByCeilingKg(mesocycle, week.week_number, ex.name, ex.suggested_load_kg, most.kg) : null
+        if (!estimatesMoved && !overCeiling && deloadPulled == null) return ex
 
         const ratio = estimatesMoved ? after.starting_weight_kg! / before.starting_weight_kg! : 1
         // A DELOAD ROW OVER THE NEW CEILING keeps its fraction of the clamped loading weight (deloadUnderCeilingKg; the
         // lead's third review), never the ceiling itself, which made the recovery week as heavy as the week before it.
         const target = overCeiling && week.is_deload
           ? Math.min(ex.suggested_load_kg * ratio, deloadUnderCeilingKg(mesocycle, week.week_number, ex.name, ex.suggested_load_kg, most.kg))
+          : deloadPulled != null ? Math.min(ex.suggested_load_kg * ratio, deloadPulled)
           : ex.suggested_load_kg * ratio
         // prescribeLoad's own clamp takes the forced weight down to the corrected ceiling (the same clamps
         // plannedWeightCeiling reads), so the over-ceiling row lands on it with its four fields together.

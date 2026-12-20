@@ -236,7 +236,9 @@ const THURSDAY = new URLSearchParams(location.search).get('thursday') === '1'
 const EFFORT = new URLSearchParams(location.search).get('effort')
 //   top    - (11 Dec 2026, verify:load-session) the 'kept' week, every set at the TOP of the range, no answer: today
 //            must step up, and the card's line says why (progression-engine.ts stepsEarned).
-const EFFORT_PLAN_AGE = EFFORT === 'deload' ? 79 : EFFORT === 'back' ? 30 : (EFFORT === 'kept' || EFFORT === 'top') ? 72 : 0
+//   easyask - (19 Dec 2026, verify:easy-ask, his playbook) the 'top' session with its LAST set 3 reps past the top:
+//            clearly too easy, so the card asks which step to take today.
+const EFFORT_PLAN_AGE = EFFORT === 'deload' ? 79 : EFFORT === 'back' ? 30 : (EFFORT === 'kept' || EFFORT === 'top' || EFFORT === 'easyask') ? 72 : 0
 // ?away=N — COMING BACK AFTER N DAYS AWAY (8 Oct 2026, layoff.ts). The last working
 // session is N days before today, on a loaded lift of today's own session, logged at the
 // plan's weight with EVERY set at the top of the range — so without the break the card
@@ -713,7 +715,10 @@ const effortTarget = (() => {
   // A loaded lift on today's card that the week before also held, and (where there is one) whose number MOVED
   // between the two weeks: without a difference "follows this week's plan" could not be told from "held".
   const loaded = day.exercises.filter(e => (e.suggested_load_kg ?? 0) > 10 && before(e.name) != null)
-  const ex = loaded.find(e => before(e.name) !== e.suggested_load_kg) ?? loaded[0]
+  // easyask: a lower-body compound where the day holds one (10% a session leaves room for two steps; a light upper-body
+  // lift's 5% often holds one, and then there is nothing to ask). INPUT only: the catalogue's own pattern names it.
+  const lowerCompound = (n: string) => { const c = getExerciseEntry(n); return !!c && (c.mechanics_tier === 'tier1_compound' || c.mechanics_tier === 'tier2_compound') && ['hip_hinge', 'knee_dominant', 'single_leg'].includes(c.movement_pattern) }
+  const ex = (EFFORT === 'easyask' ? loaded.find(e => lowerCompound(e.name)) : undefined) ?? loaded.find(e => before(e.name) !== e.suggested_load_kg) ?? loaded[0]
   // 'back' since 16 Nov 2026: a new block's accessories are new, so on this day no lift ran through the deload. The
   // driver reads the weeks and the card; nothing is seeded.
   if (!ex && EFFORT === 'back') return { kind: EFFORT, name: '', sets: 0, repsLow: 0, liveWeek: liveWeekNo, isDeload: !!nowWeek.is_deload, lastWasDeload: !!thenWeek?.is_deload, printedNowKg: 0, printedThenKg: 0, lastKg: 0, seeded: false, todayLoaded: day.exercises.filter(e => (e.suggested_load_kg ?? 0) > 0).map(e => e.name) }
@@ -730,7 +735,7 @@ const effortTarget = (() => {
     // The plan's own number for each set this week (a lift can step up across its sets), else the one number.
     printedNowPerSetKg: Array.from({ length: ex.sets }, (_, i) => ex.per_set_load?.find(s => s.set_number === i + 1)?.load_kg ?? (ex.suggested_load_kg as number)),
     // 'top' is 5 kg over the plan, so this week's printed number cannot be the higher one and the step is the log's.
-    lastKg: EFFORT === 'deload' || EFFORT === 'top' ? printedThenKg + 5 : printedThenKg,
+    lastKg: EFFORT === 'deload' || EFFORT === 'top' || EFFORT === 'easyask' ? printedThenKg + 5 : printedThenKg,
     seeded: EFFORT !== 'ask',
   }
 })()
@@ -1308,7 +1313,8 @@ const db: Db = {
           return {
             id: `eff${i}`, user_id: PROFILE_ID, session_id: 'sess-effort',
             exercise_id: getExerciseId(effortTarget.name), exercise_name: effortTarget.name,
-            set_number: i + 1, weight_kg: effortTarget.lastKg, reps_completed: effortTarget.kind === 'top' ? (effortTarget as { repsHigh: number }).repsHigh : effortTarget.repsLow,
+            set_number: i + 1, weight_kg: effortTarget.lastKg, reps_completed: effortTarget.kind === 'top' ? (effortTarget as { repsHigh: number }).repsHigh
+              : effortTarget.kind === 'easyask' ? (effortTarget as { repsHigh: number }).repsHigh + (i === ((effortTarget as { loggedSets?: number }).loggedSets ?? effortTarget.sets) - 1 ? 3 : 0) : effortTarget.repsLow,
             is_bodyweight: false, is_warmup: false, drop_index: 0,
             rpe: effortTarget.kind === 'easy' && i === ((effortTarget as { loggedSets?: number }).loggedSets ?? effortTarget.sets) - 1 ? 5 : null,
             completed_at: at.toISOString(), date: isoOf(at),

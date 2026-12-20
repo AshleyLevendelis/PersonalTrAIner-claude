@@ -6,7 +6,7 @@
 // OWN pipeline, the one sim:users drives (scripts/sim-users/sim.ts): generateMesocycle (seeded), todaysCardWeights +
 // liveRowExercise (today's card), setNudgeFor (the set-to-set nudge), the effort answer stored on the last set as
 // SetGrid stores it (EFFORT_RPE / PROBE_RPE), planCalibrationAnchors (the testing week's rewrite of the plan), and
-// checkForBeatTargetOffer + patchBlockFromLiftedKg (the block-start offer, taken in one variant).
+// planReforecast (the weeks ahead follow his log, his 17 Dec "Update automatically"; applied in the 'offers' variant).
 //
 // THE LIFTER'S TRUTH IS DEFINED AGAINST THE APP'S OWN ESTIMATE, on purpose: for each lift, the app's estimate is the
 // weight the GENERATED plan prints in that lift's first loading week (not a testing week, not a deload), read as the
@@ -27,6 +27,7 @@
 //   npm run measure:load-progression                     Ashley's approximations, every behaviour, X in 0/10/20/35%
 //   npm run measure:load-progression -- --grid           adds a full-gym intermediate/advanced grid sample
 //   npm run measure:load-progression -- --trace base     one profile, every session of every main lift printed
+//   ... -- --trace base --behaviour ticks                one behaviour only (W5)
 // ---------------------------------------------------------------------------
 process.env.TZ = 'UTC'
 import { setSupabaseClient } from '../src/lib/supabase'
@@ -42,7 +43,8 @@ import { setNudgeFor, repRange } from '../src/lib/set-nudge'
 import { tickedRepsFor } from '../src/lib/set-row'
 import { EFFORT_RPE, PROBE_RPE, type LiftEffort } from '../src/lib/lift-effort'
 import { planCalibrationAnchors } from '../src/lib/calibration-anchor'
-import { checkForBeatTargetOffer, patchBlockFromLiftedKg } from '../src/lib/beat-target-offer'
+import { planReforecast, liftsAhead } from '../src/lib/reforecast'
+import { getExerciseHistory } from '../src/lib/exercise-history'
 import { setDevClockOverride } from '../src/lib/dev-clock'
 import type { MesocycleWeek, UserProfile, ExerciseSetLog } from '../src/lib/types'
 import { WEEKLY_GAIN } from './sim-users/truth'
@@ -96,7 +98,6 @@ export async function run(profile: UserProfile, key: string, label: string, beha
   const planCreatedAt = `${SIM_START}T12:00:00`
   const result: RunResult = { label, behaviour, x, offers: takeOffers, rows: [], offersTaken: 0 }
   const lastKg = new Map<string, number>()
-  const offered = new Set<number>()
   let minute = 0
   let prevWeekDeload = false
   for (const w0 of plan) {
@@ -110,14 +111,12 @@ export async function run(profile: UserProfile, key: string, label: string, beha
       const day = weekNow.days.find(d => d.day === dayName)
       if (!day || !day.exercises.length) continue
       setDevClockOverride(pid, date)
-      if (takeOffers && (weekNow.block_number ?? 1) > 1 && weekNow.week_in_block === 1 && !offered.has(weekNow.block_number!)) {
-        offered.add(weekNow.block_number!)
-        const offer = await quiet(() => checkForBeatTargetOffer({ profileId: pid, mesocycle: plan, planCreatedAt, now: new Date(`${date}T12:00:00`), profile }))
-        if (offer) {
-          const p = offer.payload
-          const r = await quiet(() => patchBlockFromLiftedKg(plan, profile, { blockNumber: p.blockNumber, dayName: p.dayName, exIndex: p.exIndex, exerciseName: p.exerciseName, liftedKg: p.liftedKg }))
-          if (r.patched) { plan = r.next; result.offersTaken++ }
-        }
+      if (takeOffers) {
+        const yesterday = (() => { const x = new Date(`${date}T12:00:00Z`); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10) })()
+        const hist = new Map<string, Awaited<ReturnType<typeof getExerciseHistory>>>()
+        for (const n of liftsAhead(plan, w)) hist.set(n, await quiet(() => getExerciseHistory(pid, getExerciseId(n), 60)))
+        const rf = planReforecast({ mesocycle: plan, profile, planCreatedAt, liveWeek: w, today: date, throughDate: yesterday, historyFor: n => hist.get(n) ?? [] })
+        if (rf.changedWeeks.length) { plan = rf.next; result.offersTaken += rf.moves.length }
       }
       const wk = plan.find(x => x.week_number === w)!
       const dd = wk.days.find(d => d.day === dayName)!
@@ -239,7 +238,8 @@ async function main() {
   }
   if (traceLabel) {
     const s = subjects.find(x => x.label === traceLabel)!
-    for (const [b, x] of [['top-easy', 0.2], ['honest', 0.2]] as [Behaviour, number][]) {
+    const only = (() => { const i = process.argv.indexOf('--behaviour'); return i >= 0 ? process.argv[i + 1] as Behaviour : null })()
+    for (const [b, x] of (only ? [[only, 0.2]] : [['top-easy', 0.2], ['honest', 0.2]]) as [Behaviour, number][]) {
       const r = await run(s.profile, s.key, s.label, b, x, false, db)
       console.log(`\n==== TRACE ${s.label} ${b} X=${x * 100}%`)
       for (const row of r.rows.filter(x => x.main || process.argv.includes('--all'))) console.log(`  w${String(row.week).padStart(2)} b${row.block}${row.isCalib ? ' TEST' : row.isDeload ? ' DLD ' : row.afterDeload ? ' AFTR' : '     '} ${row.lift.slice(0, 26).padEnd(26)} ${row.lo}-${row.hi}x${row.sets} card ${String(row.cardKg).padStart(6)} target ${row.targetKg.toFixed(1).padStart(6)} gap ${row.gap.toFixed(2)} ${row.move.padEnd(5)} reps ${row.loggedReps.join(',').padEnd(14)} eff ${(row.effort ?? '-').padEnd(5)} ${row.note.slice(0, 90)}`)

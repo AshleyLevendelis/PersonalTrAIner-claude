@@ -213,7 +213,7 @@ check('4d. ONE resolution of today\'s workout and ONE summary-rows rule: the Exe
 const cardLib = strip(readFileSync(join(ROOT, 'src/lib/todays-card-weights.ts'), 'utf8'))
 const rowsFn = cardLib.slice(cardLib.indexOf('export async function todaysCardRows'), cardLib.indexOf('export async function todaysCardRows') + 1200)
 check('4e. S1: the coach\'s rows are the card\'s own two calls (todaysCardWeights, then liveRowExercise with the offers he took), within a budget; nothing published by the card',
-  rowsFn.length > 400 && /todaysCardWeights\(input, /.test(rowsFn) && /liveRowExercise\(ex, \{ progressedLoads: w\.loads, progressedAddedLoads: \{ \.\.\.w\.added, \.\.\.taken \}, layoff: input\.layoff/.test(rowsFn)
+  rowsFn.length > 400 && /todaysCardWeights\(input, /.test(rowsFn) && /liveRowExercise\(ex, \{ progressedLoads: withEasySteps\(w\.loads, w\.notes, easy\), progressedAddedLoads: \{ \.\.\.w\.added, \.\.\.taken \}, layoff: input\.layoff/.test(rowsFn)
   && /const taken = readTakenOffers\(input\.profileId, input\.today\)/.test(rowsFn) && /Promise\.race\(\[work, budget\]\)/.test(rowsFn)
   && /addedOfferKey\(profileId, today\)/.test(panel) && !/todays-card-shown|setTodaysCardShown/.test(panel + chat))
 const reader = chat.slice(chat.indexOf('const readSessionReview = async'), chat.indexOf('const readAwareness = async'))
@@ -299,6 +299,35 @@ check('6i. S8: one live-week definition (the card\'s liveWeekPlanOf), and its wa
   const throws = { lastSessionSets: () => Promise.reject(new Error('offline')), recommendation: () => Promise.reject(new Error('offline')) } as never
   check('6m. S1: a read that fails is "not read" (null), never the printed plan', (await todaysCardRows({ ...input, liveWeek: 3 }, { budgetMs: 500, reads: throws })) === null)
   check('6n. S1: no person or no session: nothing read', (await todaysCardRows({ ...input, profileId: null })) === null && (await todaysCardRows({ ...input, workout: null })) === null)
+  // N2 (the lead's re-review of W6): the card asks "That looked easy" about the low row (52.5 or 55); once he picked 55
+  // on the card, the coach's rows carry 25 and the coach is told he picked, never asked again.
+  const FP = 'Iso-Lateral Low Row Machine'
+  const ask = { smallKg: 52.5, largeKg: 55, smallStepKg: 2.5, largeStepKg: 5, why: 'top_twice' as const }
+  const asking = {
+    lastSessionSets: async (_u: string, id: string) => (id === idOf(FP) ? LOGS.filter(l => l.exercise_name === FP).map(l => ({ ...l, date: '2026-11-27' })) : []),
+    recommendation: async (_u: string, name: string) => (name === FP ? { weightKg: 52.5, lastWeightKg: 50, didProgress: true, effort: null, fellShort: false, note: 'Every set at 10 reps two sessions running: pick your step below.', lastDate: '2026-11-27', easyAsk: ask } : null),
+  } as never
+  const { easyStepKey, todaysCardWeights } = await import('../src/lib/todays-card-weights')
+  const { liveLoadFactsFromCard, buildCoachLiftDoses } = await import('../src/lib/coach-load-source')
+  store.delete(easyStepKey('u', DATE))
+  const wk3 = { ...input, liveWeek: 3 }
+  const unpicked = (await todaysCardRows(wk3, { reads: asking }))?.find(e => e.name === FP)
+  const cardW = await todaysCardWeights(wk3, asking)
+  check('6t. N2 harness: the card asks about the low row today, shown at the smaller step (52.5)', cardW.notes[FP]?.easyAsk?.largeKg === 55 && unpicked?.suggested_load_kg === 52.5, { note: cardW.notes[FP], kg: unpicked?.suggested_load_kg })
+  store.set(easyStepKey('u', DATE), JSON.stringify({ [FP]: 55 }))
+  const picked = (await todaysCardRows(wk3, { reads: asking }))?.find(e => e.name === FP)
+  check('6u. N2: he picked 55 on the card: the coach\'s rows carry 55, as the card does', picked?.suggested_load_kg === 55, picked?.suggested_load_kg)
+  const factsAsked = liveLoadFactsFromCard(cardW, false)
+  const factsPicked = liveLoadFactsFromCard(cardW, false, { [FP]: 55 })
+  check('6v. N2: before he picks the coach is told the card asks; once he picked, it is told the pick and never the question',
+    factsAsked.easyAsk?.has(FP) === true && factsPicked.easyAsk?.has(FP) === false && factsPicked.easyPicked?.get(FP) === 55, { asked: [...(factsAsked.easyAsk ?? [])], picked: [...(factsPicked.easyPicked ?? [])] })
+  const dose = buildCoachLiftDoses({ days: [SESSION], todayDayName: 'Friday', calibrationWeek: false, live: factsPicked, todayRows: [picked!] }).find(d => d.name === FP)
+  check('6w. N2: the coach\'s line quotes 55 kg and no longer says "the card asks him"', dose?.kg === 55 && /He picked 55 kg today/.test(dose.source_words) && !/card asks him/.test(dose.source_words), dose)
+  check('6x. N2: a pick that is neither answer is not his answer (the question stays)', liveLoadFactsFromCard(cardW, false, { [FP]: 60 }).easyAsk?.has(FP) === true)
+  store.delete(easyStepKey('u', DATE))
+  // The chat's background read hands the card's facts his picks (source only: the behaviour is 6v-6w above).
+  const liveRead = chat.slice(chat.indexOf('const readLiveLoads = async'), chat.indexOf('const readLiveLoads = async') + 900)
+  check('6y. N2: the chat\'s live facts are read with his picks for today (readEasySteps on the session\'s date)', /liveLoadFactsFromCard\(w, easesWeights\(breakStatus\), readEasySteps\(profile\.id, activeSession\.date\)\)/.test(liveRead))
 }
 // S2: the exercise summary's today row: the card's figures, or no weight when unread; other days untouched.
 {

@@ -19,7 +19,8 @@ import { EFFORT_RPE, PROBE_RPE, type LiftEffort } from '../../src/lib/lift-effor
 import { planCalibrationAnchors } from '../../src/lib/calibration-anchor'
 import { getReplacementCandidates, swapExerciseInMesocycle } from '../../src/lib/mesocycle-edit'
 import { sessionForDate, dayNameOf, type SessionMove } from '../../src/lib/session-move'
-import { checkForBeatTargetOffer, patchBlockFromLiftedKg } from '../../src/lib/beat-target-offer'
+import { planReforecast, liftsAhead } from '../../src/lib/reforecast'
+import { getExerciseHistory } from '../../src/lib/exercise-history'
 import type { MesocycleWeek, UserProfile, ExerciseSetLog, Exercise } from '../../src/lib/types'
 import { FakeDb, installMemoryStorage } from './fake-db'
 import { setDevClockOverride } from '../../src/lib/dev-clock'
@@ -152,7 +153,6 @@ export async function simulate(person: SimPerson, db: FakeDb): Promise<SimRecord
   const habits = new Set(person.habits)
   const hrng = seededRngFromKey(`${key}|habits-run`)
   const moves: SessionMove[] = []
-  const offeredBlocks = new Set<number>()
   const nextMinute = () => String(minute++ % 60).padStart(2, '0')
 
   for (let w = 1; w <= rec.weeks; w++) {
@@ -196,17 +196,16 @@ export async function simulate(person: SimPerson, db: FakeDb): Promise<SimRecord
         }
       }
       setDevClockOverride(pid, date)
-      // THE NEW BLOCK'S OFFER (his 10 Oct "Offer it"): asked by the app's own check at a block's first session; he says
-      // yes, and the plan is patched by the same function the confirm runs after its claim.
-      const blockNow = plan.find(x => x.week_number === w)!
-      if (habits.has('takes_offers') && (blockNow.block_number ?? 1) > 1 && blockNow.week_in_block === 1 && !offeredBlocks.has(blockNow.block_number!)) {
-        offeredBlocks.add(blockNow.block_number!)
-        const offer = await quiet(() => checkForBeatTargetOffer({ profileId: pid, mesocycle: plan, planCreatedAt, now: new Date(`${date}T12:00:00`), profile: profile as UserProfile }))
-        if (offer) {
-          const p = offer.payload
-          const r = await quiet(() => patchBlockFromLiftedKg(plan, profile as UserProfile, { blockNumber: p.blockNumber, dayName: p.dayName, exIndex: p.exIndex, exerciseName: p.exerciseName, liftedKg: p.liftedKg }))
-          if (r.patched) plan = r.next
-          rec.offers.push({ week: w, lift: p.exerciseName, plannedKg: p.plannedKg, liftedKg: p.liftedKg, applied: r.patched })
+      // THE WEEKS AHEAD FOLLOW HIS LOG (his 17 Dec "Update automatically", reforecast.ts): before each session the app's
+      // re-forecast runs on what he has finished so far (through yesterday), as the app's sweep does on open.
+      {
+        const yesterday = (() => { const x = new Date(`${date}T12:00:00Z`); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10) })()
+        const hist = new Map<string, Awaited<ReturnType<typeof getExerciseHistory>>>()
+        for (const n of liftsAhead(plan, w)) hist.set(n, await quiet(() => getExerciseHistory(pid, getExerciseId(n), 60)))
+        const rf = planReforecast({ mesocycle: plan, profile: profile as UserProfile, planCreatedAt, liveWeek: w, today: date, throughDate: yesterday, historyFor: n => hist.get(n) ?? [] })
+        if (rf.changedWeeks.length) {
+          plan = rf.next
+          for (const m of rf.moves) rec.offers.push({ week: m.weekNumber, lift: m.name, plannedKg: m.fromKg, liftedKg: m.toKg, applied: true })
         }
       }
       const weekNow = plan.find(x => x.week_number === w)!

@@ -87,8 +87,8 @@ import { checkForBlockReview } from '@/lib/block-review'
 import { checkForConsistencyHold } from '@/lib/block-consistency'
 import { checkForLoadSuggestions, confirmLoadSuggestion, declineLoadSuggestion } from '@/lib/load-suggestions'
 import { checkForWeightBasisOffer, confirmWeightBasisOffer, declineWeightBasisOffer, planHasAssumedBodyLoads } from '@/lib/weight-basis-offer'
-import { checkForBeatTargetOffer, confirmBeatTargetOffer, declineBeatTargetOffer } from '@/lib/beat-target-offer'
 import { applyCalibrationAnchors, calibrationAnchorMessage, sweepCalibrationWeek, type RampFinishFacts } from '@/lib/calibration-anchor'
+import type { AppliedReforecast } from '@/lib/reforecast'
 import { getRevealSpeed, saveRevealSpeed, DEFAULT_REVEAL_SPEED, type RevealSpeed } from '@/lib/reveal-speed-store'
 import { readBootSnapshot, saveBootSnapshot, clearBootSnapshot, type BootSnapshot } from '@/lib/boot-cache'
 import { clearKeptWeeks } from '@/lib/week-read-cache'
@@ -357,7 +357,7 @@ function App() {
   // may be dismissed — a dismiss that didn't record an answer would silently
   // re-ask forever, or (worse, for the weight-basis offer) look answered
   // while nothing had been decided.
-  const [adaptationMessages, setAdaptationMessages] = useState<{ text: string; goalId?: string; loadSuggestionId?: string; weightBasisOfferId?: string; loadCatchupId?: string }[]>([])
+  const [adaptationMessages, setAdaptationMessages] = useState<{ text: string; goalId?: string; loadSuggestionId?: string; weightBasisOfferId?: string }[]>([])
   /**
    * "That didn't save" — the one place a tap-driven mutation on this screen
    * reports a write that failed.
@@ -1939,22 +1939,8 @@ function App() {
           if (weightBasisOffer && chainShown()) {
             setAdaptationMessages(prev => [...prev, { text: weightBasisOffer.text, weightBasisOfferId: weightBasisOffer.id }])
           }
-          // The accelerator, last in the block-boundary chain: the two holds
-          // above may both have patched the plan, and this must read the plan
-          // as they left it rather than as it was on load. See
-          // beat-target-offer.ts for why this one asks and they do not.
-          return startupStep('testing-week catch-up', () => checkForBeatTargetOffer({
-            profileId: restoredProfile.id!,
-            mesocycle: workingMesocycle,
-            planCreatedAt: blockCheckPlanCreatedAt,
-            now: blockCheckNow,
-            profile: restoredProfile,
-          }), null)
-        })
-        .then(catchup => {
-          if (catchup && chainShown()) {
-            setAdaptationMessages(prev => [...prev, { text: catchup.text, loadCatchupId: catchup.id }])
-          }
+          // (The block-start offer that ended this chain is retired: the weeks ahead follow his log on their own,
+          // the re-forecast sweep below; his ruling 17 Dec 2026, "Update automatically".)
         })
         .catch(console.error)
     }
@@ -3006,34 +2992,6 @@ function App() {
     }
   }
 
-  const handleLoadCatchupConfirm = async (id: string) => {
-    if (!profile?.id) return
-    setLoadSuggestionBusy(id)
-    try {
-      const patched = await confirmBeatTargetOffer({ offerId: id, mesocycle, profile, profileId: profile.id })
-      // null means it did NOT patch — already answered elsewhere, or the plan
-      // moved under the offer and the precondition refused it. Same rule as
-      // the weight-basis path: never post a success receipt for a write that
-      // did not happen. The card goes either way, because a stale offer that
-      // stays on screen is one the user can only tap fruitlessly.
-      if (patched) {
-        setMesocycle(patched)
-      }
-      setAdaptationMessages(prev => prev.filter(m => m.loadCatchupId !== id))
-    } finally {
-      setLoadSuggestionBusy(null)
-    }
-  }
-
-  const handleLoadCatchupDecline = async (id: string) => {
-    setLoadSuggestionBusy(id)
-    try {
-      await declineBeatTargetOffer(id)
-      setAdaptationMessages(prev => prev.filter(m => m.loadCatchupId !== id))
-    } finally {
-      setLoadSuggestionBusy(null)
-    }
-  }
 
   const handleWeightBasisDecline = async (id: string) => {
     setLoadSuggestionBusy(id)
@@ -3049,8 +3007,8 @@ function App() {
   // 10 Sep 2026: from a calibration week the heaviest logged set re-anchors
   // the rest of the block AUTOMATICALLY, once — the printed number was an
   // admitted guess and the cue promised "your heaviest set becomes next
-  // week's weight". Weeks after calibration keep the 1 Sep offer-first rule
-  // (the accelerator below). Outside a calibration week this is a no-op.
+  // week's weight". Weeks after calibration follow his log on their own too, from 17 Dec 2026 (the re-forecast
+  // sweep below, his "Update automatically"). Outside a calibration week this is a no-op.
   // START THE PLAN AGAIN FROM WEEK 1, after a very long break (plan-restart.ts; her
   // ruling 8 Oct 2026: OFFER it, one tap, never automatic). The new plan is born TODAY
   // on the app's clock, so week 1 starts today.
@@ -3082,6 +3040,8 @@ function App() {
   }
 
   const handleCalibrationSessionFinished = async ({ date, dayName, day }: { date: string; dayName: string; day: RampFinishFacts }) => {
+    // Every Finish, testing week or not: today's session now counts for the weeks ahead (the re-forecast sweep).
+    setFinishedOn(date)
     if (!profile?.id || mesocycle.length === 0) return
     try {
       // FINISH SEES WHAT THE CARD SAW (the lead's review of 3d32785, M1): the card's profile (ease-offs laid over) and its
@@ -3142,6 +3102,56 @@ function App() {
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id, planReady, mesocycleCreatedAt, sweepToday, logsVersion, coachDataVersion, adaptationsKnown])
+
+  // THE WEEKS AHEAD FOLLOW HIS LOG, ON THEIR OWN (reforecast.ts; his ruling 17 Dec 2026, "Update automatically"): after a
+  // log lands, the day turns or the plan is read, each lift's weeks after this one are re-forecast from what he lifted,
+  // saved, and said in one Exercise line with an Undo for ten minutes. Never a trained or running day; never downward.
+  const [reforecast, setReforecast] = useState<{ applied: AppliedReforecast | null; line: string; undoUntil: number; said?: string } | null>(null)
+  /** The date a session was last finished on this phone: today's sets count for the re-forecast once Finish is tapped. */
+  const [finishedOn, setFinishedOn] = useState<string | null>(null)
+  useEffect(() => {
+    if (!profile?.id || !planReady || !sweepToday || !adaptationsKnown) return
+    let live = true
+    const basis = mesocycleNow.current
+    const pid = profile.id
+    const sweepProfile = poolProfile ?? profile
+    // LOADED ON DEMAND (test:bundle): the re-forecast pulls the progression engine and the testing week's reader, which
+    // the first paint never needs.
+    void import('@/lib/reforecast').then(({ applyReforecast, settleAdopted, isFailedReforecast }) => applyReforecast({
+      profileId: pid,
+      profile: sweepProfile,
+      current: () => mesocycleNow.current,
+      planCreatedAt: mesocycleCreatedAt ?? profile.created_at ?? "",
+      today: sweepToday,
+      todayFinished: finishedOn === sweepToday,
+      now: getAppNow(profile.id),
+    }).then(async r => {
+      if (!r) return
+      // EVERY WRITE SUCCEEDS OR SAYS IT DID NOT (the lead's review, item 7): a save that failed is said on the line.
+      if (isFailedReforecast(r)) { if (live) setReforecast({ applied: null, line: r.text, undoUntil: 0, said: r.text }); return }
+      // THE SCREEN MOVED WHILE IT SAVED: the weeks the screen still holds as read take the forecast; a week the screen
+      // changed keeps the screen's version, saved back so the phone and the stored plan agree (adoptOnto). Never saved
+      // and unsaid: whatever stands is drawn with its line and Undo.
+      // A save-back that fails is said, and never overwritten by the success line (settleAdopted's `said`).
+      const settled = await settleAdopted(pid, r, mesocycleNow.current, mesocycleNow.current === basis)
+      if (!settled.applied || !settled.next) {
+        if (settled.said) setReforecast({ applied: null, line: '', undoUntil: 0, said: settled.said })
+        return
+      }
+      setMesocycle(settled.next)
+      setReforecast({ applied: settled.applied, line: settled.applied.line, undoUntil: Date.now() + 10 * 60 * 1000, ...(settled.said ? { said: settled.said } : {}) })
+    })).catch(err => console.error('[reforecast] the sweep failed:', err))
+    return () => { live = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id, planReady, mesocycleCreatedAt, sweepToday, logsVersion, coachDataVersion, adaptationsKnown, finishedOn])
+  const handleReforecastUndo = async (): Promise<{ ok: boolean; text: string }> => {
+    if (!profile?.id || !reforecast?.applied) return { ok: false, text: 'Nothing to put back.' }
+    const { undoReforecast } = await import('@/lib/reforecast')
+    const r = await undoReforecast(profile.id, reforecast.applied, mesocycleNow.current)
+    if (r.ok) setMesocycle(r.next)
+    setReforecast(prev => (prev ? { ...prev, said: r.text } : prev))
+    return r
+  }
 
   // A SAVED PLAN TAKES THE CURRENT WARM-UP PRICE AND PUTS ITS COMPOUNDS WITH THE COMPOUNDS — ONE PASS, ONE SAVE (the
   // lead's review of b1575ff). primer-repair.ts: a warm-up weight written by an older rule (his 8 kg swing) is repriced.
@@ -3611,17 +3621,6 @@ function App() {
       return { text: msg.text, actions: [
         { label: busy ? 'Applying…' : 'Start heavier', onClick: () => void handleLoadSuggestionConfirm(id), disabled: busy },
         { label: 'Keep as is', onClick: () => void handleLoadSuggestionDecline(id), disabled: busy, secondary: true },
-      ] }
-    }
-    if (msg.loadCatchupId) {
-      const id = msg.loadCatchupId
-      const busy = loadSuggestionBusy === id
-      // "Keep the plan" rather than "Dismiss": declining is a real answer
-      // that is remembered for this block, and the label has to say which
-      // way it goes.
-      return { text: msg.text, actions: [
-        { label: busy ? 'Updating…' : 'Yes, use my weights', onClick: () => void handleLoadCatchupConfirm(id), disabled: busy },
-        { label: 'Keep the plan', onClick: () => void handleLoadCatchupDecline(id), disabled: busy, secondary: true },
       ] }
     }
     if (msg.weightBasisOfferId) {
@@ -4422,6 +4421,8 @@ function App() {
               onFirstSessionLifts={handleFirstSessionLifts}
               kitController={kitController}
               planUpdate={planUpdate}
+              reforecastLine={reforecast ? { text: reforecast.line, undoUntil: reforecast.undoUntil, said: reforecast.said } : null}
+              onReforecastUndo={handleReforecastUndo}
               smartBlocks={smartBlocks}
               readiness={readiness}
             />

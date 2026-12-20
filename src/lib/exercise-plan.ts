@@ -9161,11 +9161,13 @@ export function phaseSequenceFor(profile: UserProfile): TrainingPhase[] {
   // this function exists to solve). Bodyweight metabolic/conditioning
   // circuits are a legitimate, common variation regardless of the
   // trainee's primary goal.
-  const effectiveAllowedPhases = equipmentTierFor(profile) === 'bodyweight' || isPregnant(profile)
+  // PREGNANT, OR A HEALTH LIST NOT READ (pregnancy lives there; the lead's review of W3, item 8, 19 Dec 2026, CSCS: not
+  // known is cautious): the same list, no strength or power block (pregnancy-rules.ts PREGNANCY_REP_FLOOR says why).
+  const pregnancyNotRuledOut = isPregnant(profile) || !healthConditionsKnown(profile)
+  const effectiveAllowedPhases = equipmentTierFor(profile) === 'bodyweight' || pregnancyNotRuledOut
     ? BODYWEIGHT_ALLOWED_PHASES
     : policy.allowedPhases
-  // PREGNANT: the same list, no strength or power block (pregnancy-rules.ts PREGNANCY_REP_FLOOR says why).
-  if (equipmentTierFor(profile) === 'bodyweight' || isPregnant(profile)) {
+  if (equipmentTierFor(profile) === 'bodyweight' || pregnancyNotRuledOut) {
     sequence = restrictPhaseSequence(sequence, BODYWEIGHT_ALLOWED_PHASES)
   }
   // Any of the restrictions above (experience, goal, equipment) can each
@@ -9709,6 +9711,13 @@ export function generateMesocycle(
       blockBaselineName[dayIdx][exIdx] === name ? blockBaselineKg[dayIdx][exIdx] : null
     const week3ForSlot = (dayIdx: number, exIdx: number, name: string): number | null =>
       blockWeek3Name[dayIdx][exIdx] === name ? blockWeek3Kg[dayIdx][exIdx] : null
+    // THE SLOT'S LAST LOADING WEEK IN THIS BLOCK, AS PRINTED (pinHeldWeek; the lead's review of W3, item 6, 19 Dec 2026):
+    // a stated week the cap holds repeats the week before exactly.
+    const blockPrevWeek: ({ name: string; kg: number } | null)[][] = blockDays.map(day => day.exercises.map(() => null))
+    const prevWeekKgForSlot = (dayIdx: number, exIdx: number, name: string): number | null => {
+      const p = blockPrevWeek[dayIdx]?.[exIdx]
+      return p && p.name === name ? p.kg : null
+    }
 
     // Rotation tier per (day, exercise) — fixed for the whole block; only an
     // accessory's specific variation moves within it (see fortnightOffset).
@@ -10351,7 +10360,7 @@ export function generateMesocycle(
                 // under the cap over a fresh estimate; a week the cap binds is a hold, rounded down to the plate.
                 const holds = printedCeilingHolds(dbEntry)
                 if (fresh != null) {
-                  const climbed = statedClimbKg(dbEntry, category, baselineKg!, w - 1, fresh, holds, profile)
+                  const climbed = statedClimbKg(dbEntry, category, baselineKg!, w - 1, fresh, holds, profile, prevWeekKgForSlot(dayIdx, exIdx, dbEntry.name))
                   forceStartingWeightKg = climbed.kg
                   if (climbed.bound) forcedCapHeld = holds ? 'estimate' : 'backstop'
                 }
@@ -10475,14 +10484,21 @@ export function generateMesocycle(
             // progress freely (printedCeilingHolds) sitting at the estimate. A small load whose step is too big still
             // climbs by reps (reps first is its progression, not a hold).
             const heldAtEstimate = load.hold === 'ceiling' || (printedCeilingHolds(dbEntry) && !loadStepUnaffordable && naturalKg != null
-              && naturalKg >= (prescribeLoad(dbEntry, profile, { targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase, knownWorkingWeights, repRangeLabel: reps, loadIsProgressing: rampLoad }).starting_weight_kg ?? Infinity))
-            const canBuyReps = !isCarry && !isDeload && !isCalibrationWeek && !heldAtEstimate
+              // (Within one real step under it: a cap that binds rounds DOWN to the plate (the lead's review of W3, item 10), so
+              // a lift held at its estimate can sit a plate under the estimate's nearest-plate figure.)
+              && naturalKg + smallestStepKg(dbEntry) >= (prescribeLoad(dbEntry, profile, { targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase, knownWorkingWeights, repRangeLabel: reps, loadIsProgressing: rampLoad }).starting_weight_kg ?? Infinity) - 1e-9)
+            // A HELD TRUNK OR ISOLATION MOVE CLIMBS REPS, THEN HOLDS (the lead's CSCS decision on W3's note, 19 Dec 2026):
+            // Cable Woodchops at 10 kg or a Russian Twist at 4 kg held at the cap froze with no lever at all. A small move's
+            // progression is reps first, so it buys reps up to the frozen-load cap (MAX_FROZEN_LOAD_REP_BUMP: three above the
+            // phase's range) and holds from there. A compound held at its cap still repeats the week (no inflated carry).
+            const repsFirstWhenHeld = dbEntry.mechanics_tier === 'tier3_isolation'
+            const canBuyReps = !isCarry && !isDeload && !isCalibrationWeek && (!heldAtEstimate || repsFirstWhenHeld)
               && dbEntry.prescription_type !== 'intervals'
               && dbEntry.prescription_type !== 'steady_state'
 
             const previousNaturalKg = previousWeekPreCoherenceKgByLift.get(dbEntry.name)
             // Said on the row, so the repeat reads as the hold it is (the labeller's "no lever left").
-            if (heldAtEstimate && !isCarry && !isDeload && !isCalibrationWeek && naturalKg != null && naturalKg === previousNaturalKg) repBump = 'held'
+            if (heldAtEstimate && !repsFirstWhenHeld && !isCarry && !isDeload && !isCalibrationWeek && naturalKg != null && naturalKg === previousNaturalKg) repBump = 'held'
             if (canBuyReps && naturalKg != null && previousNaturalKg != null && naturalKg === previousNaturalKg) {
               // Decided once per lift per week, then reused by any other slot
               // holding the same lift, so both slots show the same target.
@@ -10546,7 +10562,11 @@ export function generateMesocycle(
                 targetRpeLabel: intensity, isFirstBlock: blockIndex === 0, sets, phase,
                 isCalibrationWeek, knownWorkingWeights, repRangeLabel: bumpedReps, loadIsProgressing: rampLoad,
               })
-              const pinWithinBand = alreadyBought || (pinnedReference != null
+              // A HELD MOVE'S REPS CLIMB ONLY WHILE THE HELD WEIGHT STILL FITS ITS CAP AT THE NEW REPS (printedClimbCapKg over
+              // the estimate there): more reps at the same weight is more effort, and a lifter held at the estimate is held at it.
+              const heldRepsFit = !heldAtEstimate || (pinnedReference?.starting_weight_kg != null
+                && previousNaturalKg <= roundToPlate(printedClimbCapKg(pinnedReference.starting_weight_kg, printedCeilingHolds(dbEntry), profile), loadingMode(dbEntry)) + 1e-9)
+              const pinWithinBand = alreadyBought || (pinnedReference != null && heldRepsFit
                 && (pinnedReference.starting_weight_kg == null
                   || previousNaturalKg <= pinnedReference.starting_weight_kg * 1.25))
               // Three ways to leave this block without a new rep, and they are
@@ -10962,6 +10982,16 @@ export function generateMesocycle(
       // 144- and 432-plan functional grids. It is kept because 70% of a number
       // the trainee never saw is wrong even where it does not show, and the
       // plan-level diff records what it does change.
+      if (!isDeload && !isCalibrationWeek) {
+        for (let dayIdx = 0; dayIdx < days.length; dayIdx++) {
+          const dayExercises = days[dayIdx].exercises
+          for (let exIdx = 0; exIdx < dayExercises.length; exIdx++) {
+            const ex = dayExercises[exIdx]
+            if (blockPrevWeek[dayIdx]) blockPrevWeek[dayIdx][exIdx] = ex.suggested_load_kg == null ? null
+              : { name: ex.name, kg: ex.suggested_load_kg }
+          }
+        }
+      }
       if (w === 3) {
         for (let dayIdx = 0; dayIdx < days.length; dayIdx++) {
           const dayExercises = days[dayIdx].exercises
