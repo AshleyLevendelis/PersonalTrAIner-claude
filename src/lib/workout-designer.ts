@@ -25,7 +25,7 @@
 import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import type { OwnWorkoutItemArg } from './own-workout-offer'
 import { designNoKitSession, type Level, type NoKitSession } from './no-kit-session'
-import { saysAtHome, type KitPiece, type KitSaid } from './offer-rules'
+import { saysAtHome, saysNoGym, type KitPiece, type KitSaid } from './offer-rules'
 import { equipmentTierFor, kitItemsFor, type KitItem } from './kit-list'
 import { estimateSlotsSeconds } from './session-duration'
 import { healthCautionApplies } from './health-conditions'
@@ -688,6 +688,15 @@ function shortBlock(input: DesignInput, minutes: number, allowed: (n: string) =>
 export function homeKitHolds(profile: Parameters<typeof equipmentTierFor>[0], said: string | null | undefined): boolean {
   const tier = equipmentTierFor(profile)
   return (tier === 'home_gym' || tier === 'minimalist' || tier === 'bodyweight') && saysAtHome(said)
+}
+
+/**
+ * NO GYM FOR THIS DESIGN (the chat's one reader for designForProfile's noGym): the no-kit design asked for, his words
+ * saying there is no gym, or "at home" (Builder C2, 20 Dec 2026: "give me a circuit at home" on a full-gym profile was
+ * designed from his gym kit). A trainee whose own kit is at home keeps it (homeKitHolds).
+ */
+export function designHasNoGym(design: unknown, profile: Parameters<typeof equipmentTierFor>[0], said: string | null | undefined): boolean {
+  return (design === 'no_kit' || saysNoGym(said) || saysAtHome(said)) && !homeKitHolds(profile, said)
 }
 
 /** His Profile kit as the designer's pieces (a weighted bag has no piece; an incline bench is a bench). */

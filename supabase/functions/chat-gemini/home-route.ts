@@ -14,7 +14,7 @@
 //
 // Read by test:home-workout.
 // ---------------------------------------------------------------------------
-import { noGymWorkout } from "../_shared/offer-rules.ts";
+import { designAskWorkout, noGymWorkout } from "../_shared/offer-rules.ts";
 
 type Part = { text?: string; functionCall?: { name: string; args?: Record<string, unknown> } } & Record<string, unknown>
 
@@ -25,4 +25,18 @@ export function routeNoGym(parts: readonly Part[], message: string | null | unde
   if (!call || !to) return { parts: out, rerouted: null };
   // The model's own words were about the card it chose (a bodybuilding session), so they go with it: the card speaks.
   return { parts: [{ functionCall: { name: to.tool, args: to.args } }], rerouted: `${call.name}->${to.tool}` };
+}
+
+// A DESIGN HE ASKED FOR GETS THE CARD EVEN WHEN THE COACH ANSWERED IN WORDS (his live report, 20 Dec 2026: "Can you give
+// me a quick 15min circuit for today?" was answered "What do you want in it? Name the exercises", then with dumbbells he
+// did not have). When the model calls NO tool and his words ask the app to design (offer-rules.ts designAskWorkout: a
+// circuit or intervals asked for, no gym today or kit-only; never when he names the moves, describes pain, or is weighing
+// it up), the turn becomes the propose_own_workout call the tool would have made, so it runs the same road (the server's
+// checkpoint, the courier, the app's designer and card). The model's words go: they asked him to do the app's job.
+export function routeDesignAsk(parts: readonly Part[], message: string | null | undefined, today: string | null | undefined): { parts: Part[]; rerouted: string | null } {
+  const out = parts.map(p => ({ ...p }));
+  if (out.some(p => p.functionCall)) return { parts: out, rerouted: null };
+  const to = designAskWorkout(message, today);
+  if (!to) return { parts: out, rerouted: null };
+  return { parts: [{ functionCall: { name: to.tool, args: to.args } }], rerouted: `text->${to.tool}` };
 }
