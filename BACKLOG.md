@@ -27827,6 +27827,13 @@ workout probably does not (the watch reads today's plan session). Builder WA1 (o
 workout he will actually do (instead / as well as), log sets to that workout, start a circuit from the wrist, and
 carry the week's own workouts. Needs a phone and watch rebuild once merged.
 
+## HIS APPROVAL OF THE W7 DUMBBELL WORDING, 20 DEC 2026: "approve the weights wording"
+
+Approved as listed to him: "That looked easy last time. Go up 2 kg or 4 kg a hand today?" with "+4 kg (24 kg a hand)"
+style buttons; "…: up to 24 kg a hand today, the heaviest you have." / "…: held at 24 kg a hand, the heaviest you have.
+The reps go up instead."; and the why-sheet line W7 added. Closes the "comes back to him" note below; weights can merge
+once its sweep passes.
+
 ## HIS APPROVAL OF THE WEIGHTS WORDING, 19 DEC 2026: "approve the weights wording"
 
 Approved as listed to him that day: "That looked easy last time. Go up 2.5 kg or 5 kg today?" with "+2.5 kg (92.5 kg)"
