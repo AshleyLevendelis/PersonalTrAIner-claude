@@ -54,6 +54,141 @@ Newest first. One line each.
   alone it PASSED in 38 min; its rule moves since the committed report, e.g. frozen_week 4568 -> 5533, come from
   engine work already on `main`, which this branch does not touch). Browser drivers: 306 of 307 passed; `verify:rls`
   failed (no database).
+- [ ] **WORKOUT DESIGNER ROUTING H7: THE APP NEVER OVERRIDES THE COACH ON SHORTEN, REBUILD OR TRAIN TODAY, 19 DEC 2026,
+  branch `claude/workout-designer`. Needs the `chat-gemini` deploy and an exam run; no migration.** WHY: the lead's
+  fourth review hand-traced 55 fresh gym-day messages and H6's `awayFromGymToday` overrode about 25 ("Can't make it to
+  the gym this morning, I'll go tonight", "I'm home right now, session's at half seven", "Main gym's closed, I'm at
+  PureGym instead", "Gym closed? No it's open", "Forgot my kit so I'm home now", "I'm home tonight, can you shorten
+  Thursday's session"). **THE LEAD'S DECISION, after four review rounds**: an app-side reader of his words cannot be made
+  precise, so detection is the COACH's (his ruling "B", automatic, kept) and the app never overrides its choice of
+  shorten, rebuild or train today. BUILT: (1) `awayFromGymToday` deleted; `GYM_SESSION_TOOLS` is the kind card only; the
+  three tools carry the today rule only, as on main; the kind card moves on `noGymForKindCard`, main's reader word for
+  word (main's `saysNoGym` since H1; the designer's own `saysNoGym` still shapes a workout the coach chose). Its
+  destination is the designer (`designOf`), which with no kit named is main's 'no_kit'. (2) `WHERE_TODAY` says the app
+  never changes the tool, "at home when they train at a gym" is away, someone whose kit is at home training at home is a
+  normal plan day, a gym they thought was shut is a gym day; the kind tool's `kind` wording sends a HIIT, circuit or
+  no-weights workout asked for AS ITS OWN to `propose_own_workout`; the own-workout description no longer quotes four
+  designer exam cases (described generally). (3) Minutes: a bare number after "to", "cut" or "shorten" is minutes
+  ("cut it to 30"), never one with its own unit, a clock time, or outside 5-240; the designer reads his minutes with a
+  unit, then the coach's number, then his bare number, then his usual length. (4) A home-gym, minimalist or bodyweight
+  trainee "at home" designs from his Profile kit (`homeKitHolds`), never bodyweight only; a hotel still is; kit he did
+  not name is never said as unused. (5) Swaps by id: Apply's free-day test reads this phone's marks (a same-named design
+  of another workout is kept, never written over); `clearSwapIfNamed` takes the workout id and leaves a day marked for
+  another workout; the notice names every workout cleared; the recheck runs only once both weeks' moves are read. (6)
+  Seven new exam cases (`where-gym-*`): a home-gym trainee at home, and six of the review's messages, each made a clear
+  ask that keeps the gym tool; 12 earlier `where-*` cases kept. VERIFIED: `test:designer-routing` 122 checks (every
+  corpus message, 558 with their no-punctuation twins, never moves the three tools on the app route, the server route or
+  the checkpoint; the kind card agrees with main's frozen reader on all 558); 23 mutations, 23 caught;
+  `verify:workout-designer` 89 checks (M: "I'm at home today, 30 mins" on the shorten stays a shorten, screenshot read).
+  FULL SWEEP at 4d9e666: tests 587 of 591 (`test:meal-quality`, `test:schema-parity` environmental; `test:coach-exam-fresh`
+  stale by design until the exam runs on his machine; `test:quality` timed out in its lane and passed alone, its rule moves
+  against the committed report from earlier branch work, H7 touches no generation code); browser drivers 301 of 303
+  (`verify:rls` environmental; `verify:coach-week-move` missed its first check once in the sweep and passed 8 of 8 alone). NOT KNOWN: what the deployed coach does (the exam, his machine); the
+  held-out recall of H6 no longer applies (nothing is overridden). Swap marks still live on the phone that applied them.
+- [ ] **WORKOUT DESIGNER ROUTING H6: THE COACH DECIDES, THE APP OVERRIDES ONLY A PLAIN "AWAY FROM A GYM TODAY", 19 DEC
+  2026, branch `claude/workout-designer`; H5's three commits after 688c735 reverted on the lead's word ("ignore and
+  replace it"). Needs the `chat-gemini` deploy and an exam run; no migration.** WHY: the lead's third review hand-traced 41
+  fresh gym-day messages outside the 148-message corpus and 20 rerouted ("I can't make it to the gym today until after
+  work, shorten it to 40", "I'm at home now, heading to the gym in 20", "I'll be in a hotel next week, can you shorten
+  today's session"): the corpus was overfit to the regexes. **HIS RULING, 19 Dec 2026, "B"**: keep AUTOMATIC detection
+  (over an offer button). The lead's design, built: (1) THE COACH DECIDES. One line, `WHERE_TODAY`, in the four gym tools'
+  descriptions and the own-workout tool's, and §3d4 and the own-workout trigger reworded: away from any gym for today's
+  session, or a workout asked for as its own, is `propose_own_workout`; at a gym today (short on time, a late or early
+  slot, a packed or smaller gym, a trip over or to come, home now and the gym later, intervals or a finisher inside the
+  session) stays on shorten / rebuild / train today / kind today; unsure, one question. 12 exam cases, both directions
+  (`where-*`), none quoted in the prompt; the prompt prefix stays within budget. (2) THE APP OVERRIDES ONLY
+  `awayFromGymToday` (`offer-rules.ts`, synced): "I'm at home today / now / tonight", "home today", "(I'm) in a hotel
+  (room) today / tonight", "no gym today", "the gym's closed today" (or for Christmas, or closed and nothing more),
+  "can't get to / make the gym today", "not going to the gym today"; never with any other gym word, a time (till, until,
+  after, then, later, lunch, early, late, next, tomorrow, "at 7", "7pm"), another venue ("the one near work", a leisure
+  centre), heading or going to somewhere, a hypothetical (if, unless, in case) anywhere, the past beside it, a joke ("just
+  kidding"), or busy kit. The route (`noGymWorkout`, app and server) and the checkpoint's 'nogym' backstop both read it;
+  `designerWanted` and `saysNoGym` no longer move a gym card (they still shape a workout the coach chose). (3) THE
+  HELD-OUT TEST, never written by me: agent one wrote 120 labelled messages (the 22 review lines and the 5 design lines
+  included): 4 false overrides, 10 misses, so the rule changed and all 120 became TUNING; agent two's fresh 40 had 2 false
+  overrides ("no gym today?? thought my plan had legs", "no gym today ... just kidding its fine"), fixed, moved to tuning
+  (161 in tuning, all must hold); agent three's fresh 41 is the FINAL HELD-OUT SET, scored once and untouched:
+  **precision 1.000 (0 false overrides), recall 0.750 (12 of 16)**. Its 4 misses ("stuck at my mums house today", "in a
+  Premier Inn today", "stuck in a hotel today for work", "tonight im in a hotel in Leeds, hotel gym is a joke") fall to
+  the coach's choice, which is the design. `test:designer-routing` fails on any held-out false override and prints both
+  figures. (4) THE REVIEW'S OTHER FIXES: 3a/3d each weekly "instead" mark keeps the workout's id and the name written on
+  the day; Take off, Delete and Undo release by the id (a renamed workout still releases; a same-named one never clears
+  another's); a mark is forgotten only once its swap is CLEARED, never on 'not-ours'. 3b a recheck that gives a day back
+  says so on Exercise ("Your plan changed, so Monday 21 Sept has its plan session back. Hotel circuit is still on that day
+  as a workout of your own.", OK dismisses, gone after a day; `DesignerSwapNotice`). 3c "every <day>" or "weekly" in a
+  clause about his class, sport or work, with no ask for a workout in it, is no repeat; "tomorrow" is one day like
+  "today". N6 an exercise's name is not kit ("barbell rows", "kettlebell swings", "dumbbell bench press"): the place's kit
+  comes from the place words. N7 the card records the moves his words did not name (`notHis`) and Apply holds them to the
+  designer's stops, the card's own test. CHECKS: `test:designer-routing` 243 (28 mutations on the reader, route,
+  backstop, swaps, notice, class repeats, exercise names, Apply and the prompt line, all caught; four only after a binding
+  case was added), `test:workout-designer` 189, `test:home-workout` 60, `verify:workout-designer` 91 (new M: "I'm at home
+  today" on the shorten is designed; N: "till 7" keeps the shorten; O: kit alone keeps the coach's shorten; S: the
+  Exercise notice, screenshot read; D, E, I now a coach that chose the designer; 3 driver mutations caught). **NEW
+  WORDING FOR HIS SIGN-OFF**: the Exercise line above. NOT PROVEN: what the real model chooses (the exam after the
+  deploy); swap marks still live on the phone that applied them; recall 0.75 means a quarter of plain away-today messages
+  rely on the coach. FULL SWEEP at 732a8ff: 587 of 588 test gates (`test:coach-exam-fresh` red as expected until the exam
+  runs after the deploy), `test:quality` pass, every `verify:` driver pass in three chunks (306 of 306; `verify:rls`,
+  `test:meal-quality`, `test:schema-parity` environmental, not run). Two more driver mutations caught after the notice
+  went lazy (never mounted; event ignored).
+- [ ] **WORKOUT DESIGNER ROUTING, THE LEAD'S SECOND REVIEW FIXED, 19 DEC 2026, builder H4, branch `claude/workout-designer`
+  (needs the `chat-gemini` deploy; no migration; new wording for his sign-off below).** The review: `main` reroutes only the
+  session-kind tool and only on no-gym words; this branch rerouted shorten, rebuild and train-today through readers that
+  fired on ordinary gym talk. **The lead's principle: when in doubt, keep the gym tool** (a wrongly kept gym tool is
+  today's behaviour; a wrongly designed bodyweight workout throws away his plan and progression). BUILT FIRST, a corpus
+  gate, `test:designer-routing`: 61 gym-day messages (each with a no-punctuation twin, 103 in all) must reroute NONE of the
+  four gym tools on the app's route or the checkpoint's 'nogym' backstop, and 31 (45 with twins) must reroute all four;
+  it prints both counts: **0 false reroutes of 103, 0 missed of 45.** FIXES: (N1) `saysNoGym` is a statement that THIS
+  session is not at a gym (I'm / training / stuck at home, in a hotel or hotel room, a home workout he asks for, no gym,
+  can't get to / make the gym, skipping the gym, no time to go to the gym, no equipment or kit), busy kit checked first;
+  never "can't stay at the gym long", "won't be at the gym till 7", "not going to the gym for long", "at the gym",
+  "back at the gym", a hotel or home gym, "left my belt at home", "dumbbells at home", "working from home", a trip over
+  or to come. (N2) `formatSaid` counts only an ASK (give me / build / make / design / can I have / let's do ..., or the
+  request itself, "a 30-minute circuit", "circuit with the elliptical ..."), never a mention ("skip the intervals",
+  "my HIIT class", "I did circuit training yesterday"); numbers only from an ask and only as the shape's own. (N3)
+  `saysKitOnly` ties only / just / all I've got to a kit noun; "only have time for bench" is time; a bench is kit only as
+  a thing he has ("a bench", "the bench is taken"). Kit-only at a gym ("I'm at the gym, only have dumbbells free") keeps
+  the gym tool. (N4) a weekday repeats only tied to every/each or beside weekly; a plural in passing never; "today" or
+  "tonight" in his message always wins; sat/sun only after every/each; "regularly" and "every time" dropped. (N5) a
+  negation governs its own object ("no gym today got 10kg dumbbells" keeps them; "no dumbbells or kettlebells" carries
+  along its list). (N6) a kit word in the coach's item must be his ("Barbell Squats" is not his "squats"); the place's kit
+  holds on his own list (a barbell move at a hotel with a rope is asked about). (N7) "It's in because you asked for it"
+  only for a move HIS words named; a coach-chosen move meets every designer stop. (N8) a pregnant beginner's balance list
+  is a hard stop; the screen's own-workout picker and saved-workout check read the chat's one stop
+  (`designer-stops.ts ownWorkoutHardStop`), so "Other" or an unread injuries list refuses impact on both. (N9) weekly
+  "Instead": a day already holding a swap of his is skipped and said, never overwritten; each mark is kept on the phone
+  with the session it stood in for, and when the plan's shape changes (a rebuild, a change of days) a future mark whose
+  session changed or went is cleared (`designer-swaps.ts`, the chat's effect); a rolled-back Apply shows no done title and
+  no Undo. LOW: (L1) the safer list reads the level as known (not read = beginner); (L2) a weight the app cannot price
+  goes in without a weight and says so; (L3) Apply re-reads due date, plan end (from the snapped start) and pause, and
+  says what it left off; (L4) "4 mins" is read as 4, designed as 5 and said; (L5) busy is tied to its own piece.
+  **CSCS (the lead's): a weekly design is full-body** (squat or hinge, push, pull, trunk), so no pattern disappears from
+  those days; a one-off keeps the day's focus. Found on the way, both by evidence not reading: **his own live message of
+  10 Dec ("I don't have time to go to the gym tomorrow morning ... at home or in the hotel room") stopped rerouting** under
+  the first draft (`test:grounded-advice` went red; "to the gym" had been read as being at one), now in the corpus; and
+  **a screenshot showed the Muay Thai card "for tuesdays"**, the day reader (`workout-when.ts`) taking a plural over
+  "today", while the driver's check passed because it only looked for "Every Tuesday". Both fixed and pinned. CHECKS:
+  `test:designer-routing` 213 checks, **35 mutations, 35 caught** (two first-draft mutations were dropped: one made a
+  regex that cannot compile, one was inert alone because a second guard covers the same case, so the two were mutated
+  together); `verify:workout-designer` gains J (gym time keeps the shorten), K (Muay Thai today is today only) and L (a
+  past circuit keeps the rebuild): 74 checks, **3 mutations, 3 caught** (the first round read 0 of 3 because the harness
+  read only stdout and the driver prints its crosses to stderr: fixed, re-run). `test:bundle` budgets raised by measure
+  (each at 7c1ecca in a worktree, then here): deploy 600, first paint 756, app chunk 2002, total 4378, each +1. WORDING FOR
+  HIS SIGN-OFF (designer-words.ts): "Barbell Rows needs a barbell, which isn't in the kit you said you have there. Have you
+  got it with you? If not, tell me and I'll pick a move you can do with what you have." / "<lift>: I can't check 40 kg
+  against your plan for this one, so it goes in without a weight. Pick one on the day that leaves 2 or 3 reps in the
+  tank." / "Five minutes is the shortest I design, so this is 5, not 4: a quick warm-up and one short block." / "It
+  repeats every week, so it's full-body: a squat or hinge, a push, a pull and trunk work, so nothing your plan trains goes
+  missing on those days." / receipt "Kept: Thursday already has a swap of yours, so I've left it as it is." / the screen's
+  picker now also greys "<move> is a jumping move, and with an injury I can't place I leave those out, so it can't be
+  picked." and "<move> is a balance-heavy move, kept out while you are pregnant, so it can't be picked." NOT DONE, named:
+  which tool the real model calls is the exam's (needs the deploy and a run on his machine; `test:coach-exam-fresh` is red
+  for that reason at 7c1ecca too); an exercise name in his words still reads as kit ("barbell rows" names a barbell);
+  the swap marks live on the phone that applied them (another phone does not recheck them); H3's open items stand.
+  **FULL SWEEP at 26d21c1** (in worktrees, the tree untouched while it ran): 586 of 587 `test:` gates pass; the one red
+  is `test:coach-exam-fresh`, red at 7c1ecca too (the exam needs a run on his machine after the deploy); `test:quality`
+  passes, 11.71 / 12, 0 of 9,216 below the floor (its "rules moved" list is the earlier engine work against a stale
+  committed report: this change touches no plan generation); 306 of 306 `verify:` drivers pass in three chunks
+  (`verify:rls` left out, environmental). `test:meal-quality` and `test:schema-parity` not run (environmental).
 - [ ] **STANDARDS PANEL, 18 DEC 2026, builder P1, branch `claude/standards-panel` (measures only: no edit under `src/`; no deploy, migration, model call).**
   WHY: his "no paid expert" word of 18 Dec: the answer key is published standards, cited per check, run on every change. BUILT:
   (1) `scripts/standards-panel/personas.ts`: 31 fixed people (ages 17-72, both sexes, full gym / home dumbbells / minimal kit /
@@ -123,6 +258,150 @@ Newest first. One line each.
   NOT DONE: ACSM, NSCA and ACOG remain unread; the quote check proves a quote exists in the fact-check file, not that the file
   quotes the page truthfully. `tsc --noEmit` clean; no `src/` change, no deploy, no full sweep.
 
+- [ ] **WORKOUT DESIGNER, THE LEAD'S REGRESSION REVIEW FIXED, 18 DEC 2026, builder H3, branch `claude/workout-designer`
+  (needs the `chat-gemini` deploy; no migration; new wording for his sign-off below).** Every finding has a case that gives
+  the wrong answer on 776c3e4 (run in a worktree at that commit) and the right one now. HIGH: (H1) `weekdaysSaid` took
+  any "every"/"each" plus any word starting mon/fri/sat ("40 seconds each, for Friday" = 8 Fridays; "every muscle ... month"
+  = Mondays; "wedding", "friends", "sat down"); now a whole weekday word (full or standard short) straight after every/each,
+  a full plural ("Mondays"), or beside "every week"/"weekly"; the coach's weekdays count only when HIS words ask for a
+  repeat (`saysRecurring`). (H2) `kitSaid` reads clause by clause (comma, full stop not between digits, "but", "just",
+  "only" ...): "I don't have any dumbbells", "no dumbbells or kettlebells, just bodyweight", "haven't got", "left my ... at
+  home" leave the piece out; "bench day", "band practice", "my circuit class", "train station" are not kit or a circuit;
+  "the rack is taken" is BUSY kit. The gym tools give way only to a place with no gym, a kit-only statement ("I only
+  have", "all I've got is") or a circuit/intervals ask; busy kit keeps the gym tool ("Only 30 mins, shorten it, the squat
+  rack's busy" stays the shorten). A workout of his own asked for with kit named is still designed (`designAsked`).
+  (H3) a weekly one is designed for its LATEST date and checked on EVERY date, at the card and at Apply (a pregnancy
+  crossing 28 weeks inside the eight weeks: the late move is refused); dates on or after her due date, after the plan's
+  end, or inside a running pause are left off and the card says how many and why; none left: a plain refusal. MEDIUM:
+  (M1) the kg is read as a whole number in its clause ("10 kg adjustable dumbbells" was 0, "12.5 kg adjustable" 5) and the
+  card reads his kit back. (M2) the piece he HAS is priced (a goblet squat with a 30 kg kettlebell over its ceiling is
+  passed over; with 10 kg dumbbells too, it is done with those at 10). (M3) named kit that goes unused is said, with why
+  (too heavy for the plan's ceilings, needs a barbell, his limits, his level, not needed), the name is the kit actually
+  used, and the fixed-weight line only where a weight is printed. (M4) a circuit and a short block print their REAL time
+  (a 15-minute ask at 180 on 180 off said 15 and took 17; now says 17 and why), and a short block keeps his seconds
+  ("10-minute tabata, 20 on 10 off" was 30/30); a tabata with no numbers is 20/10 x 8; "45 on 15 off" with no unit is read.
+  (M5) "slow the lowering to 3 seconds" GONE from the card, the why-sheet and the comments (it broke "nothing slows a lift
+  the plan does not"), and no promise the reps go up (own workouts do not progress): "Your weights are fixed, so add a rep
+  or two when the sets feel easy." (M6) the coach's server now forwards format, stations, rounds, work, rest and weekdays;
+  a check reads every declared argument against the courier. (M7) the designer has the beginner-from-60 safer list
+  (ages 60-64 fixtures). (M8) his list is his only when his words name every distinctive word of each exercise ("Plyo
+  Push-Ups" is not "push-ups"; "pullups" is Pull-Ups), and his list beats a coach design. (M9) Take off and Delete of a
+  weekly "Instead" put that day's plan session back (`clearSwapIfNamed`: only a swap naming it); Undo reads the weekly one
+  without its days, puts back every day still swapped under its name and names any it could not; Apply's rollback is
+  checked and never says "nothing was saved" when something stayed. (M10) designed strength is priced on the app's own
+  clock (`estimateSlotsSeconds`) with the app's rests (CSCS, the lead's, from REST_FLOOR_BY_TIER and the style tables: a
+  loaded compound main lift at 12 reps or fewer 2 min, a loaded compound 75 s, else 60 s; a barbell main lift's two
+  build-up sets 75 s each; per-side sets priced both sides), the no-kit design re-priced the same way, and 45-60 minute asks
+  filled toward their time (a set on the main lift to 4, accessories to 3, then another move from the day's own patterns
+  first), never over; the rope he brought is kept over sets. The test prices from the app's clock and asserts the rests
+  separately. LOW: minutes read as the total ("4 x 5 min rounds" is not 5; "1 min rest, 30 min total" is 30); a designed
+  "start" on a day with a plan session asks instead or as well; "As well as" says its recovery cost; a saved card for a
+  day gone by is stale after midnight; a circuit says to do the warm-up before Start. DEVIATION, FLAGGED: the lead asked
+  for `designerStop` on a list he named (M8); his 28 Nov ruling keeps the hard stops to four, so on HIS list the hard
+  stops (injuries, an injury the app cannot place read cautiously, ceilings, pregnancy, never-again) refuse and the
+  designer's age and beginner rules are a line on the card ("It's in because you asked for it"); a design still leaves
+  those moves out. CSCS REVIEW: (1) effect: honest time means the session he gets fits the time he has at real rests, so
+  the main lift is trained at a rest that keeps its reps reachable; (2) takes away: at 30-40 minutes a strength design is a
+  set or a move shorter than before (it was priced at 1.5 min a set), the cost of real rests; (3) fundamentals: pattern
+  coverage unchanged, the day's own patterns filled first; no progression claimed on a fixed weight; (4) no floor
+  redefined: the old 15-60 no-kit clamp and the under-15 block stand, the rest values are the plan's own tiers; (5) in
+  scope: no diagnosis; the cautious readings only choose moves. CHECKS: `test:workout-designer` 103 -> 187 (sections
+  10-21 new), 56 mutations, 56 caught (one MISSED first, "45 on" with no unit: the tabata fixture filled the same number by default; a non-tabata case added, then caught); `verify:workout-designer` 46 -> 62 (G one Friday, H rack busy, I tabata, the
+  read-back, the cost line, the warm-up line), 7 mutations, 7 caught; re-anchored on the new code, each to the property:
+  test:grounded-advice (an unread injuries list is now cautious, so its person is one with none), test:own-workout-offer
+  (stale, the forwarded arguments), the exam's refusal and day checks build the card as the phone does
+  (`appWorkoutArgs`). test:bundle: 1999 -> 2000 app chunk, 4355 -> 4369 total (measured at 776c3e4 in a worktree), budgets
+  2001 and 4370. SWEEP on ce7533d (in a worktree; resumed across two container restarts from its own log): 695 run, 692 passed (every test: gate including test:quality and test:audit, and the 107 drivers naming the proposal card, the own-workout day or the app's start); 3 red, all expected: meal-quality and schema-parity (no database here), coach-exam-fresh (the coach changed; the exam re-runs after the deploy). NOT DONE: Take off and Delete putting the session back are held by source checks
+  and the store-level Undo test, not yet driven on a screen (the harness fakes no workout_sessions row for a swap); a
+  renamed weekly workout no longer matches its swaps by name; the open items of H2 stand (a saved circuit's Start from
+  Exercise on a later day, editing every occurrence at once). FOR ASHLEY'S SIGN-OFF (new or changed wording, all in
+  `designer-words.ts`): "Your weights are fixed, so add a rep or two when the sets feel easy." / "I've read your kit as 10 kg
+  dumbbells. If that's wrong, tell me and I'll redo it." / "Your dumbbells aren't in it: at 40 kg they're heavier than your
+  plan allows for the moves they would be used for, so those moves are bodyweight." / "Your rack isn't in it: on its own
+  there's nothing it's used for; it needs a barbell to go with it." / "...: the moves it would be used for are ones your
+  injuries or other limits keep out." / "...: the moves they would be used for come once you've trained a while." /
+  "...: a workout this length didn't need it." / "This takes about 17 minutes, more than your 15: that's the shortest it can
+  be with what you asked for." / "Do the warm-up before you tap Start: the timer runs the stations." / "3 dates are left off:
+  they're from your due date on." / "...: your plan ends before then." / "...: your plan is paused then." / "As well as it
+  means two sessions that day: more to recover from before your next one." / "Barbell Squats is a barbell lift, which
+  cannot start lighter than the bar; dumbbells and machines first. It's in because you asked for it." / "Box Jumps has a
+  jump with a landing, which your plan leaves out from 65. It's in because you asked for it; land softly." / "A quick
+  warm-up, then 3 moves, 20 seconds each with 10 off, 6 times through." (his seconds now) / refusals: "Your plan is
+  paused, so there are no days to put it on. Resume your plan first, or I can set it up for one day." / "Every one of
+  those days is from your due date on, when your plan pauses for your postnatal check, so I won't put it on them." /
+  "Undone, except Monday: that day's plan session didn't go back, so it still shows <workout>."
+- [ ] **WORKOUT DESIGNER BUILT, AND THE HOME-FIX REVIEW (JOB A), 18 DEC 2026, builder H2, branch `claude/workout-designer`
+  (needs the `chat-gemini` deploy; new wording for his sign-off below; no migration).** His request: "The chat should be able
+  to generate all kinds of workouts ... for just an individual day, or reoccurring. Shouldn't just be gym exercises." His
+  ruling: "keep asking instead or as well as each time". JOB A (the lead's review of the merged home fix), each confirmed
+  in the code first: (1) only the kind tool was rerouted; now `GYM_SESSION_TOOLS` is kind, shorten, rebuild and train-today
+  (`offer-rules.ts`, synced), and the route fires on no-gym words, kit he names or a shape he names (`designerWanted`);
+  "I'm at home, only got 30 mins" on the shorten now gets the designed workout at 30. A plain "short on time, a short
+  session" stays on the shorten (it keeps the progression). The backstop rule 'nogym' is on all four. (2) `saysNoGym` no
+  longer matches "working from home", "a hotel that has a gym" / "the hotel's gym", or a trip that is over ("I've been
+  travelling, back at the gym today"); kit he names is kept (`kitSaid`: "at home I have a barbell and rack", "10kg
+  dumbbells and bands", "no weights but I've got a skipping rope" keeps the rope); fixtures both ways. (3) The designer's
+  hard stops (`designerStop`): swapHardStop, plus from 65 no jump with a landing (`olderAdultExclusion`), an injury the app
+  cannot place ("Other") or an injuries list not read takes the cautious reading (no impact moves), and the health caution
+  (`healthCautionApplies`: a condition OR not read) means RPE 7 said on the card, no max-effort finisher, circuits at 30/30;
+  the level is `knownLevelOf` (not read = beginner tier), never `training_experience ?? 'novice'`. Tested with real stops
+  and real profiles (symbol marks set), not `stop: () => null`. (4) Under 15 minutes is designed to his minutes, never
+  rounded up: a 3-minute warm-up and a short block of two or three moves at 30/30 (`shortBlock`). JOB B, THE DESIGNER
+  (`workout-designer.ts`, one entry point; the no-kit home workout is its kit-is-nothing, strength case, unchanged):
+  stated kit is a hard filter for this workout only (never written to Profile); a stated weight is printed and never
+  exceeded (CORRECTED by H3, below: the "3-second lowering" line broke the standing "nothing slows a lift" rule and is gone), and a lift the weight is over the plan's ceiling
+  for is passed over; formats strength / circuit / intervals (a strength design takes a finisher from his own kit, so
+  "mixed" is that); circuits of stations (40/20 novice up, 30/30 beginner or caution, as many rounds as fit after a
+  5-minute warm-up, straight through so the card's clock is the round timer's), arranged so no two in a row load the same
+  area wherever that is possible, every named machine a station or said to be left out with the stop's reason; one of each
+  movement on a strength day (found on screen: a pull day gave a band pulldown and its kneeling twin and skipped his 10 kg
+  dumbbells). Catalogue: `Assault Bike` (shoulder contraindicated, low impact) and `Treadmill (Steady)` in
+  `DESIGNER_STATIONS`, resolved by name but outside `EXERCISE_DATABASE`, so the generator never sees them (grid unchanged by
+  construction). A circuit's applied receipt carries Start ("Start · 5 × 4 · 10s countdown"), which runs the round timer
+  with every station a round, tagged `planned: {name, date}` so its end logs in one tap under the workout's name (the
+  planned-round road), only on its own day and never over a running timer. Recurrence (`own-workout-repeat.ts`): "every
+  Monday and Thursday" (or the coach's `weekdays`) writes eight weeks of dates into the saved workout's existing `onDates`
+  (no migration; each date movable or removable alone with the screen's controls), skips a day already trained, and asks
+  instead-or-as-well ONCE over every day that holds a plan session; Instead swaps each (all or none) and Undo puts every
+  one back. Routing: the model sends constraints (`design: 'designed'`, format, stations, rounds, work/rest, weekdays; the
+  tool description and the own-workout line say so); the app uses a model list only when every item is in his own words
+  (`itemsNamedByHim`); a designed workout with no day named is for today (found on screen: it was saved with no day, so
+  never asked instead or as well). Why-sheet: five lines (kit, circuit, under 15, the designer's stops, every week). CSCS
+  REVIEW: (1) effect: a home or hotel day trains the day's patterns with what he has, at loads he can actually use, instead
+  of gym lifts he cannot do; a circuit alternates areas so the pace holds. (2) takes away: nothing from the plan (a design
+  stands in for a day only when he taps Instead); in a circuit, barbell lifts and pull-ups against the clock, and treadmill
+  sprints (stepping off a running belt every 40 seconds) are left out by design. (3) fundamentals: the day's pattern kept,
+  a fixed weight (CORRECTED by H3: no tempo, and no promise of progression the app cannot keep), the minutes he has respected, hard stops on every move. (4) no floor
+  redefined: the no-kit design's 15-60 clamp is unchanged; under 15 is a new, separate short block. (5) in scope: the
+  "Other" and not-read readings change only which moves go in, never a diagnosis. CHECKS: `test:workout-designer` (103 checks;
+  every level x six examples x every minute 5-60 priced from the items; every kit x format x level: every move fits the
+  kit) 38 mutations, all caught (5 only after a fixture where the rule binds was added: a past trip alone, "back at the gym"
+  alone, kit with no place, a beginner with a bar, a circuit at home); `verify:workout-designer` (46 checks: his six examples
+  and a weekly one, a fake coach that reaches for the shorten or the kind tool or writes its own list; Apply, Start opens the
+  round timer tagged for the one-tap log, the weekly one saved with every date) 5 mutations, 5 caught (my harness first read
+  only stdout, where the driver's failures do not go, and called all five missed: re-run reading both); `test:home-workout`
+  re-anchored on the new minutes expression (56). Seven exam cases `designer-*` (the exam is stale by design until re-run on
+  his machine). SWEEP on 519c7d2: 631 of 638 (tests then the 49 drivers naming the proposal card); test:quality passed, 0 of
+  9,216 below the 7.2 floor, average 11.71, and 401 grid plans hash identically on `main` and this branch (the new machines
+  move no generated plan). Reds: meal-quality and schema-parity (environmental), coach-exam-fresh (stale by design, seven
+  new cases); FIXED after it and re-run green: test:bundle (the designer's words had gone into the first-paint phrasebook,
+  moved to `designer-words.ts`; app chunk, re-download and total raised to today's measurement: 1999 -> 2000, 599 -> 600,
+  4355 -> 4356), test:coach-promises (an exam question was word for word an example in the coach's tool description:
+  reworded), test:grounded-advice (pinned the old `designNoKitSession` call in the chat: re-anchored on the one designer,
+  1 mutation caught), verify:own-workout-chat B5 (its fixture had the coach invent goblet squats for "a hotel workout" he
+  never named, which the designer now replaces: he names them, 36 of 36). NOT DONE: a saved circuit started from Exercise on a LATER day runs
+  as an ordinary own workout (its stations show "40" in the reps box; the round-timer Start lives on the chat receipt, today
+  only); editing every occurrence of a weekly one at once (each is changed alone); the backstop sentence still says
+  "no-kit workout" when he named kit (shown only if the route misses); the real model's choice is unproven until the exam
+  runs after the deploy. FOR ASHLEY'S SIGN-OFF (new wording, all in `designer-words.ts DESIGNER_WORDS` plus two button labels):
+  [REPLACED by H3: "Your weights are fixed, so add a rep or two when the sets feel easy."] / "Keep every move at a comfortable effort, about 3 reps or a few breaths short of your limit (RPE 7)." / "Go hard
+  but even: a pace you can keep for every round." / "5 stations, 4 rounds: 40 seconds on, 20 off, straight through." / "6
+  rounds of 30 seconds on, 30 off, taking the moves in turn." / "3 rounds fit your 20 minutes." / "A quick warm-up, then 3
+  moves, 30 seconds each with 30 off, 3 times through." / "Assault Bike is left out: <the stop's own reason>." / "<Move> has a
+  jump with a landing, which your plan leaves out from 65, so I won't put it in." / "<Move> is a jumping move, and with an
+  injury I can't place I leave those out, so I won't put it in." / "Every Monday and Thursday for the next 8 weeks. Each one
+  can be moved or taken off on its own." / "One day already trained is left as it is." / "2 of those days have a plan
+  session." / buttons "Instead of the plan's session on those days" and "As well as them" / "Start · 5 × 4 · 10s countdown".
 - [ ] **HOME WORKOUT FIX, 18 DEC 2026, builder H1, branch `claude/home-workout-fix` (needs the `chat-gemini` deploy; new
   wording for his sign-off below).** CAUSE CONFIRMED in the code as the lead traced it (the model's real args still unseen):
   the kind tool's description invited "I can't do weights today", nothing routed no-gym words to `no_kit`, the kind card is

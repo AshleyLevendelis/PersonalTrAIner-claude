@@ -235,7 +235,9 @@ console.log('\n7. A no-kit session, designed by the app')
   check('a blocked finisher takes the next on its list, never the blocked one', !noJumps.items.some(i => /Burpees|Mountain/.test(i.exercise ?? '')) && noJumps.items.some(i => i.exercise === 'High Knees'), noJumps.items.map(i => i.exercise))
   const knee = designNoKitSession({ planned: { focus: 'Legs', exercises: ['Barbell Squats'] }, minutes: 30, level: 'intermediate', stop: e => getExerciseEntry(e.name)?.loads_joints?.includes('knee') ? 'knee' : null })
   check('a blocked move is never put in (a sore knee loses every knee-loading move)', knee.items.every(i => !i.exercise || !getExerciseEntry(i.exercise)?.loads_joints?.includes('knee')), knee.items.map(i => i.exercise))
-  const offerOf = planOwnWorkoutOffer({ mode: 'plan', name: push.name, items: push.items, today: '2026-09-15', dayName: d => d, resolve: (said: string) => { const r = resolveExerciseName(said, []); return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) ?? null : r.resolution === 'ambiguous' ? { ambiguous: r.candidates.map(c => c.name) } : null }, profile: {} as never, exclusions: [], newId: () => 'x', date: undefined })
+  // A PROFILE WHOSE INJURIES WERE READ (none): an unread list is read the cautious way since 18 Dec 2026 (no impact), and
+  // this check is about every designed name being found, so its person is one the design above was made for (no stops).
+  const offerOf = planOwnWorkoutOffer({ mode: 'plan', name: push.name, items: push.items, today: '2026-09-15', dayName: d => d, resolve: (said: string) => { const r = resolveExerciseName(said, []); return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) ?? null : r.resolution === 'ambiguous' ? { ambiguous: r.candidates.map(c => c.name) } : null }, profile: { injuries: [] } as never, exclusions: [], newId: () => 'x', date: undefined })
   check('the design goes through the card\'s own builder, every name found', offerOf.ok && offerOf.payload.items.length === push.items.length, offerOf)
 }
 
@@ -255,7 +257,9 @@ console.log('\n8. The card never narrates the screen; an expired offer is one ta
   check('an expired offer shows "Offer it again" when the chat can send his request again', /status === 'expired' && onOfferAgain/.test(card) && /Offer it again/.test(card))
   check('...which sends his own request again, so it is rebuilt against today', /onOfferAgain=\{offerAgainFor\(i\)\}/.test(chat) && /const asked = \[\.\.\.messages\.slice\(0, i\)\]\.reverse\(\)\.find\(m => m\.role === 'user'/.test(chat) && /handleQuickReply\(asked\)/.test(chat))
   check('the coach\'s tool reads design and minutes, and names the time rule', /design: args\.design, minutes: args\.minutes/.test(strip('supabase/functions/chat-gemini/index.ts')) && /A TIME THEY NAME IS THE TIME IT IS FOR/.test(read('supabase/functions/chat-gemini/index.ts')))
-  check('the chat\'s card passes his words and the no-kit design', /buildOwnWorkoutProposal\(result\.proposal\.rawArgs \?\? \{\}, userSaid\)/.test(chat) && /designNoKitSession\(\{/.test(chat))
+  // RE-ANCHORED 18 Dec 2026 (builder H2): the chat designs through the one designer, whose no-kit case is this design.
+  const designer = readFileSync('src/lib/workout-designer.ts', 'utf8')
+  check('the chat\'s card passes his words and the no-kit design', /buildOwnWorkoutProposal\(result\.proposal\.rawArgs \?\? \{\}, userSaid\)/.test(chat) && /designForProfile\(\{/.test(chat) && /designNoKitSession\(\{/.test(designer))
   check('"Instead of tomorrow\'s <session>" swaps the day through the day-swap road, and its Undo puts it back', /executeSwapForActivity\(profile, swap\)/.test(chat) && /undoSwapForActivity\(profile\.id, insteadOf\)/.test(chat) && /options: \['instead', 'alongside'\]/.test(chat))
 }
 

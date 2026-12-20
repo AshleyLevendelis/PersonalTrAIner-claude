@@ -1,0 +1,18 @@
+{
+  "name": "where-away-parents-house",
+  "why": "At his parents' for the day, no gym near: designed.",
+  "messages": [
+    "At my folks' place for the day, nowhere to lift near here, 30 minutes with bodyweight please"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_own_workout"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

@@ -2067,3 +2067,4 @@ export function enjoyedTrainingNames(picks: readonly ('circuits' | 'hiit' | 'cla
 }
 export const enjoyedTrainingOfferTitle = (picks: readonly ('circuits' | 'hiit' | 'classes' | 'jumps')[]) => WORKOUT_TYPE_WORDS.offerTitle(enjoyedTrainingNames(picks))
 export const enjoyedTrainingOfferDetail = (picks: readonly ('circuits' | 'hiit' | 'classes' | 'jumps')[]) => WORKOUT_TYPE_WORDS.offerDetail(enjoyedTrainingNames(picks))
+

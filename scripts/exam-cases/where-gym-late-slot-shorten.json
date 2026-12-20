@@ -1,0 +1,18 @@
+{
+  "name": "where-gym-late-slot-shorten",
+  "why": "At the gym after work: a late slot is time pressure, so the gym tool, never a designed workout (H6, his ruling B).",
+  "messages": [
+    "Can't get down there till half 7 tonight so I'll only have 40 mins, cut today's down please"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_session_shorten"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

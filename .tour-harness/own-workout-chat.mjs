@@ -143,7 +143,9 @@ check('A12. ...and it is gone (nothing was logged in it)', (await own()).length 
 
 console.log('\n  B. SAVED FOR A DAY AHEAD')
 check('B0. a fresh chat', !!(await loadChat()))
-check('B1. he asks', await say('Set me up a hotel workout for Saturday'))
+// RE-ANCHORED 18 Dec 2026 (builder H2, the workout designer): a hotel workout with no exercise of HIS is now the app's design
+// (verify:workout-designer); this case is about a list he names, so he names it.
+check('B1. he asks', await say('Set me up a hotel workout for Saturday: goblet squats, 3 sets of 12'))
 check('B2. AN OFFER comes', !!(await pendingOffer()))
 const b = await offer()
 // RE-ANCHORED 10 Dec 2026 (Builder E15): a day HE names is the time it is for, said back in his word ("for Saturday").

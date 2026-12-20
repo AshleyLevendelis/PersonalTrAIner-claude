@@ -22,12 +22,33 @@
 import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import type { UserProfile } from './types'
 import { swapHardStop, swapFitWarnings } from './swap-advice'
-import { plannedWeightCeiling, plannedWeightStop } from './weight-ceiling'
+import { plannedWeightCeiling } from './weight-ceiling'
 import { isPregnant } from './health-conditions'
 import { PREGNANCY_REP_FLOOR } from './pregnancy-rules'
 import { saveOwnPlan, deleteOwnPlan, ownPlans, workoutFromPlan, newPlanLift, newPlanCardio, type OwnPlan } from './own-workout-plans'
 import { saveOwnWorkout, removeOwnWorkout, loadOwnWorkouts } from './own-workout'
 import { workoutWhen, whenWords } from './workout-when'
+import { designerStopParts, kitFits } from './workout-designer'
+import { DESIGNER_WORDS } from './designer-words'
+
+/**
+ * THE STOPS ON EVERY DAY IT GOES ON (the lead's review, 18 Dec 2026, H3: a weekly one was checked on its first date
+ * only, so a pregnancy crossing 28 weeks inside its eight weeks kept moves the later weeks rule out). A design (the app
+ * chose the moves) meets every stop the designer has; his own list meets the hard stops, and the designer's choices
+ * (from 65 no landing jump, a beginner from 60's safer list) are said beside it (advise, then allow: his 28 Nov ruling).
+ */
+function stopsOn(entry: ExerciseEntry, profile: UserProfile, exclusions: readonly string[], dates: readonly string[], designed: boolean): { stop: string | null; advice: string | null } {
+  let advice: string | null = null
+  for (const d of dates) {
+    const parts = designerStopParts(profile, exclusions, d)
+    const hard = parts.hard(entry)
+    if (hard) return { stop: hard, advice: null }
+    const a = parts.advice(entry)
+    if (a && designed) return { stop: a.left, advice: null }
+    advice = advice ?? a?.kept ?? null
+  }
+  return { stop: null, advice }
+}
 
 /** One thing he named, as the coach passes it. */
 export interface OwnWorkoutItemArg {
@@ -37,9 +58,11 @@ export interface OwnWorkoutItemArg {
   weight_kg?: number
   cardio?: string
   minutes?: number
+  /** A designed lift's rest, by the app's rules (workout-designer.ts designedRestSeconds); his own list leaves it out. */
+  rest_seconds?: number
 }
 
-export interface OwnWorkoutOfferLift { kind: 'lift'; name: string; sets: number; reps: string; weight: string }
+export interface OwnWorkoutOfferLift { kind: 'lift'; name: string; sets: number; reps: string; weight: string; rest?: number }
 export interface OwnWorkoutOfferCardio { kind: 'cardio'; activity: string; minutes: string }
 export type OwnWorkoutOfferItem = OwnWorkoutOfferLift | OwnWorkoutOfferCardio
 
@@ -53,6 +76,19 @@ export interface OwnWorkoutPayload {
   items: OwnWorkoutOfferItem[]
   /** The plan session on its day, when it holds one: "Instead of tomorrow's <focus>" swaps it out (Builder E15). */
   replaces?: { date: string; dayName: string; focus: string }
+  /** A designed circuit (workout-designer.ts): what the round timer runs, station by station. */
+  circuit?: { stations: number; rounds: number; workSeconds: number; restSeconds: number }
+  /** Every week on the days he named (own-workout-repeat.ts): every date it goes on, written out. */
+  repeatDates?: string[]
+  /** The plan sessions on those days, swapped out for it when he taps "Instead" (asked once, at setup). */
+  replacesAll?: { date: string; dayName: string; focus: string }[]
+  /** The app chose the moves (workout-designer.ts): every designer stop holds at Apply too. */
+  designed?: boolean
+  /**
+   * THE MOVES HIS WORDS DID NOT NAME (H6, the lead's third review N7): the card held them to the designer's stops, so
+   * Apply does too, by the same "named by him" test, never only by `designed`.
+   */
+  notHis?: string[]
 }
 
 export type OwnWorkoutOffer =
@@ -76,8 +112,9 @@ function ownLiftNumbersStop(entry: ExerciseEntry, lift: Pick<OwnWorkoutOfferLift
   const kg = lift.weight ? Number(lift.weight) : null
   if (kg != null && Number.isFinite(kg) && kg > 0) {
     const c = plannedWeightCeiling(entry.name, profile)
-    // An exercise the app cannot price has no weight it can check (A's re-review: never a guessed maximum).
-    if (!c.known) return plannedWeightStop(entry.name, kg, c)
+    // An exercise the app cannot price has no weight it can check (A's re-review: never a guessed maximum). The card
+    // takes it without the weight and says so (the lead's second review, L2), never refused whole: see unpricedWeight.
+    if (!c.known) return null
     if (kg > c.kg) return `${entry.name} at ${kg} kg is over the ${c.kg} kg your plan allows for it with your kit, so I won't put it in. Tell me a weight up to ${c.kg} kg.`
   }
   const lowest = /^(\d{1,3})(?:-\d{1,3})?$/.exec(lift.reps.trim())
@@ -85,6 +122,15 @@ function ownLiftNumbersStop(entry: ExerciseEntry, lift: Pick<OwnWorkoutOfferLift
     return `While you're pregnant your plan keeps every set at ${PREGNANCY_REP_FLOOR} reps or more, so I won't put ${entry.name} in at ${lift.reps}. Want it at ${PREGNANCY_REP_FLOOR}?`
   }
   return null
+}
+
+/**
+ * A WEIGHT THE APP CANNOT PRICE (the lead's second review, 19 Dec 2026, L2): the lift goes in without it, and the card
+ * says so, never a whole-card refusal and never a guessed maximum (A's re-review). True when the weight is dropped.
+ */
+function unpricedWeight(entry: ExerciseEntry, weight: string, profile: UserProfile): boolean {
+  const kg = weight ? Number(weight) : null
+  return kg != null && Number.isFinite(kg) && kg > 0 && !plannedWeightCeiling(entry.name, profile).known
 }
 
 /** "Bench Press · 3 × 8 at 60 kg", "Run · 20 min". */
@@ -109,6 +155,21 @@ export function planOwnWorkoutOffer(input: {
   newId: () => string
   /** HIS message this turn: a time he names there is the time the workout is for (workout-when.ts). */
   said?: string | null
+  /** Every day it goes on (a weekly one's dates), each checked against the stops; none, its own day. */
+  checkDates?: readonly string[]
+  /** The app designed it: the designer's stops refuse, never only advise. */
+  designed?: boolean
+  /**
+   * HIS WORDS NAMED THIS EXERCISE (the lead's second review, 19 Dec 2026, N7): "It's in because you asked for it" only
+   * then. A move the coach chose (his words did not name it) meets every designer stop, as a design does. Not given: every
+   * move is his (the screen's own list).
+   */
+  namedByHim?: (exercise: string) => boolean
+  /**
+   * THE KIT OF THE PLACE HE SAID HE IS (N6): a hotel, home, or the kit he named. Applied to his own list too: a move that
+   * needs something he did not say he has there is asked about, never put in.
+   */
+  placeAllows?: ((eq: string) => boolean) | null
 }): OwnWorkoutOffer {
   const raw = Array.isArray(input.items) ? (input.items as OwnWorkoutItemArg[]) : []
   if (raw.length === 0) return { ok: false, reason: 'What do you want in it? Name the exercises (and sets and reps if you have them) and I\'ll set it up.' }
@@ -131,6 +192,8 @@ export function planOwnWorkoutOffer(input: {
 
   // The hard stops are read on the day it is FOR (a workout saved for a day past 28 weeks pregnant meets those rules).
   const onDay = date ?? input.today
+  const days = input.checkDates && input.checkDates.length > 0 ? input.checkDates : [onDay]
+  const designed = !!input.designed
   const items: OwnWorkoutOfferItem[] = []
   const warnings: string[] = []
   const notes: string[] = []
@@ -140,30 +203,38 @@ export function planOwnWorkoutOffer(input: {
     if ('ambiguous' in found) return { ok: false, reason: `Which "${said}" do you mean: ${found.ambiguous.join(', ')}?` }
     return found
   }
+  const notHis: string[] = []
   for (const r of raw) {
     const cardio = typeof r.cardio === 'string' ? r.cardio.trim() : ''
     const said = typeof r.exercise === 'string' ? r.exercise.trim() : ''
+    // A MOVE THE COACH CHOSE meets the designer's stops (N7); his own keeps "it's in because you asked for it".
+    const strict = (name: string) => designed || (!!input.namedByHim && !input.namedByHim(name))
     if (cardio) {
       // Cardio is his words, but a known conditioning move (box jumps, burpees) is held to the same stops.
       const known = input.resolve(cardio)
       if (known && !('ambiguous' in known)) {
-        const stop = swapHardStop(known, input.profile, input.exclusions, onDay)
+        const { stop, advice } = stopsOn(known, input.profile, input.exclusions, days, strict(cardio))
+        if (!stop && input.placeAllows && !kitFits(known, input.placeAllows)) return { ok: false, reason: DESIGNER_WORDS.placeKit(known.name, known.equipment.find(q => !input.placeAllows!(q)) ?? 'kit') }
         if (stop) return { ok: false, reason: words(stop) }
+        if (advice) warnings.push(words(advice))
       } else if (known && 'ambiguous' in known) {
         // "Jumps" could be several moves; if any of them is one he may not do, it is asked about, as a lift is.
-        const blocked = known.ambiguous.some(n => { const e = getExerciseEntry(n); return !!e && !!swapHardStop(e, input.profile, input.exclusions, onDay) })
+        const blocked = known.ambiguous.some(n => { const e = getExerciseEntry(n); return !!e && !!stopsOn(e, input.profile, input.exclusions, days, designed).stop })
         if (blocked) return { ok: false, reason: `Which "${cardio}" do you mean: ${known.ambiguous.join(', ')}?` }
       }
       const m = r.minutes == null ? null : Number(r.minutes)
       if (m != null && (!Number.isFinite(m) || m <= 0 || m > 600)) return { ok: false, reason: `How many minutes of ${cardio}?` }
       items.push({ kind: 'cardio', activity: cardio.replace(/^\w/, c => c.toUpperCase()), minutes: m == null ? '' : String(Math.round(m)) })
+      if (strict(cardio) && !designed) notHis.push(cardio.replace(/^\w/, c => c.toUpperCase()))
       continue
     }
     if (!said) return { ok: false, reason: "I couldn't tell what one of those was. Which exercises do you want in it?" }
     const entry = lookUp(said)
     if ('ok' in entry) return entry
-    const stop = swapHardStop(entry, input.profile, input.exclusions, onDay)
+    const { stop, advice } = stopsOn(entry, input.profile, input.exclusions, days, strict(said))
     if (stop) return { ok: false, reason: words(stop) }
+    if (input.placeAllows && !kitFits(entry, input.placeAllows)) return { ok: false, reason: DESIGNER_WORDS.placeKit(entry.name, entry.equipment.find(q => !input.placeAllows!(q)) ?? 'kit') }
+    if (advice) warnings.push(words(advice))
     // A NEAR-COPY GOES IN, WITH A NOTE (his ruling 28 Nov 2026, "Yes, with a note"): a version of a plan lift, which
     // the plan itself would not pick.
     if (entry.log_only) notes.push(`${entry.name}: a version of ${entry.parent ?? 'a plan lift'}; your plan's own pick is ${entry.parent ?? 'that lift'}.`)
@@ -177,10 +248,15 @@ export function planOwnWorkoutOffer(input: {
     const reps = repsRaw || '8-10'
     const kg = r.weight_kg == null ? null : Number(r.weight_kg)
     if (kg != null && (!Number.isFinite(kg) || kg <= 0 || kg > 500)) return { ok: false, reason: `What weight for ${entry.name}, in kg?` }
-    const weight = kg == null ? '' : String(Math.round(kg * 4) / 4)
+    const typed = kg == null ? '' : String(Math.round(kg * 4) / 4)
+    const unpriced = unpricedWeight(entry, typed, input.profile)
+    if (unpriced) notes.push(DESIGNER_WORDS.unpricedWeight(entry.name, typed))
+    const weight = unpriced ? '' : typed
     const numbersStop = ownLiftNumbersStop(entry, { reps, weight }, input.profile)
     if (numbersStop) return { ok: false, reason: numbersStop }
-    items.push({ kind: 'lift', name: entry.name, sets: setsN, reps, weight })
+    const rest = typeof r.rest_seconds === 'number' && r.rest_seconds >= 0 && r.rest_seconds <= 600 ? Math.round(r.rest_seconds) : undefined
+    items.push({ kind: 'lift', name: entry.name, sets: setsN, reps, weight, ...(rest != null ? { rest } : {}) })
+    if (strict(said) && !designed) notHis.push(entry.name)
   }
   if (items.length === 0) return { ok: false, reason: 'What do you want in it? Name the exercises and I\'ll set it up.' }
   const name = typeof input.name === 'string' && input.name.trim() ? input.name.trim().slice(0, 60) : DEFAULT_NAME
@@ -189,7 +265,7 @@ export function planOwnWorkoutOffer(input: {
     ? `start **${name}** now`
     : when && (when.kind === 'day' || when.kind === 'later') && date === when.date ? `set up **${name}** for ${whenWords(when)}`
       : on ? `save **${name}** to your workouts and put it on ${on}` : `save **${name}** to your workouts`
-  return { ok: true, payload: { id: input.newId(), mode, date: mode === 'start' ? input.today : date, name, items }, lines: items.map(ownItemLine), warnings, notes, lead }
+  return { ok: true, payload: { id: input.newId(), mode, date: mode === 'start' ? input.today : date, name, items, ...(designed ? { designed: true } : {}), ...(notHis.length > 0 ? { notHis } : {}) }, lines: items.map(ownItemLine), warnings, notes, lead }
 }
 
 // ---------------------------------------------------------------------------
@@ -202,27 +278,33 @@ function asPlan(p: OwnWorkoutPayload, nowIso: string): OwnPlan {
     name: p.name,
     items: p.items.map(i => i.kind === 'cardio'
       ? newPlanCardio(i.activity, i.minutes)
-      : { ...newPlanLift(i.name), sets: i.sets, reps: i.reps, weight: i.weight }),
-    onDates: p.mode === 'plan' && p.date ? [p.date] : [],
+      : { ...newPlanLift(i.name), sets: i.sets, reps: i.reps, weight: i.weight, ...(i.rest != null ? { restSeconds: i.rest } : {}) }),
+    onDates: p.mode === 'plan' && p.repeatDates && p.repeatDates.length > 0 ? [...p.repeatDates] : p.mode === 'plan' && p.date ? [p.date] : [],
     updatedAt: nowIso,
   }
 }
 
-/** What a saved workout holds, for "is it still as the card left it". */
-function planFingerprint(p: OwnPlan): string {
-  return JSON.stringify([p.name, [...p.onDates].sort(), p.items.map(i => i.kind === 'cardio' ? ['c', i.activity, i.minutes] : ['l', i.name, i.sets, i.reps, i.weight])])
+/**
+ * What a saved workout holds, for "is it still as the card left it". A weekly one is read without its days (the lead's
+ * review, M9): a day taken off or moved is his, done with the screen's own control (which puts that day's plan session
+ * back), and is no reason to refuse the Undo of the rest.
+ */
+function planFingerprint(p: OwnPlan, withDates = true): string {
+  return JSON.stringify([p.name, withDates ? [...p.onDates].sort() : [], p.items.map(i => i.kind === 'cardio' ? ['c', i.activity, i.minutes] : ['l', i.name, i.sets, i.reps, i.weight])])
 }
 
 /** Writes it. `taken` gives the set numbers already used today for an exercise, so his never write over the plan's. */
 /** The hard stops again at Apply (the card may have sat while his injuries or the date changed): a sentence, or null. */
 export function ownWorkoutStopAtApply(p: OwnWorkoutPayload, profile: UserProfile, exclusions: readonly string[], today: string): string | null {
-  const onDay = p.date ?? today
+  // EVERY DAY IT GOES ON, by the same rule the card used (the lead's review, H3): a weekly one's every date.
+  const days = p.repeatDates && p.repeatDates.length > 0 ? p.repeatDates : [p.date ?? today]
   for (const i of p.items) {
     const e = getExerciseEntry(i.kind === 'lift' ? i.name : i.activity)
     // A LIFT THE APP CANNOT FIND NOW FAILS CLOSED (the lead's review, 28 Nov 2026): its stops and ceiling cannot be read,
     // so nothing is written and he is told why. Cardio that is not a catalogue move (a run) has no stops to read.
     if (!e && i.kind === 'lift') return `I can't find ${i.name} in the exercise list right now, so I can't check it against your injuries and kit. Nothing was saved; try again in a moment.`
-    const stop = e ? swapHardStop(e, profile, exclusions, onDay) : null
+    // The card's own "named by him" test (N7): a move he did not name meets the designer's stops here as on the card.
+    const stop = e ? stopsOn(e, profile, exclusions, days, !!p.designed || (p.notHis ?? []).includes(i.kind === 'lift' ? i.name : i.activity)).stop : null
     if (stop) return words(stop)
     const numbers = e && i.kind === 'lift' ? ownLiftNumbersStop(e, i, profile) : null
     if (numbers) return numbers
@@ -252,7 +334,8 @@ export function undoOwnWorkout(profileId: string, p: OwnWorkoutPayload, nowIso: 
     // ONLY WHILE IT IS AS THE CARD LEFT IT (his 29 Oct rule for every Undo): changed since, it is his, and stays.
     const saved = ownPlans(profileId).find(x => x.id === p.id)
     if (!saved) return { ok: true }
-    if (planFingerprint(saved) !== planFingerprint(asPlan(p, nowIso))) return { ok: false, kept: "You've changed it since, so it stays in your workouts." }
+    const weekly = !!p.repeatDates && p.repeatDates.length > 0
+    if (planFingerprint(saved, !weekly) !== planFingerprint(asPlan(p, nowIso), !weekly)) return { ok: false, kept: "You've changed it since, so it stays in your workouts." }
     deleteOwnPlan(profileId, p.id, nowIso)
     return ownPlans(profileId).some(x => x.id === p.id) ? { ok: false, kept: '' } : { ok: true }
   }

@@ -1,0 +1,18 @@
+{
+  "name": "where-gym-home-now-session-later",
+  "why": "Home now with the session later is a gym day (the fourth review): the gym tool, never a design.",
+  "messages": [
+    "I'm home right now, session's at half seven, can you knock it down to 45 mins"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_session_shorten"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

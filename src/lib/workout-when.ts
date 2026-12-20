@@ -45,7 +45,11 @@ export function workoutWhen(said: string | null | undefined, today: string): Wor
     const next = /^next/.test(m[0]) ? toSat + 7 : toSat
     return { kind: 'day', date: addDays(today, next), words: m[0] }
   }
-  m = /\b(?:on\s+|this\s+|next\s+|coming\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)s?\b/.exec(t)
+  // A WEEKDAY IS A DAY HE NAMES FOR IT, never a plural in passing ("Muay Thai on Tuesdays", a habit), and never over
+  // "today" or "tonight" in the same message (the lead's second review, 19 Dec 2026: "I've got Muay Thai on Tuesdays and
+  // Thursdays, can I have a home workout today?" was set up for Tuesday).
+  const forToday = /\b(?:today|tonight|this\s+(?:morning|afternoon|evening))\b/.test(t)
+  m = forToday ? null : /\b(?:on\s+|this\s+|next\s+|coming\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b(?!s\b)/.exec(t)
   if (m) {
     const want = WEEKDAYS.indexOf(m[1])
     const ahead = (want - todayDate.getDay() + 7) % 7

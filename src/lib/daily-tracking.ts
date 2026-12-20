@@ -426,6 +426,47 @@ export async function setSwappedForActivity(
   return !error
 }
 
+/**
+ * CLEARS A DAY'S SWAP ONLY WHEN IT NAMES THIS ACTIVITY (the lead's review, 18 Dec 2026, M9): a weekly workout of his,
+ * put on "instead of" the plan's session, swapped each of its days under its own name; taking one of its days off, or
+ * deleting it, puts that day's plan session back. A swap made some other way names something else and is left alone.
+ * 'cleared', 'not-ours' (nothing of this workout's there) or 'failed' (the read or the write did not go through).
+ */
+export async function clearSwapIfNamed(profileId: string, date: string, activity: string, workoutId?: string): Promise<'cleared' | 'not-ours' | 'failed'> {
+  // BY ITS ID (H7, 19 Dec 2026): with a workout id, a day this phone marked for ANOTHER workout is not ours, whatever
+  // name it carries (two workouts of one name never clear each other's day).
+  if (workoutId != null && markedForAnother(profileId, date, workoutId)) return 'not-ours'
+  const { data, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', profileId).eq('date', date).maybeSingle()
+  if (error) return 'failed'
+  if ((data as { swapped_for_activity?: string | null } | null)?.swapped_for_activity !== activity) return 'not-ours'
+  return (await setSwappedForActivity(profileId, date, null)) ? 'cleared' : 'failed'
+}
+
+/**
+ * This phone kept a mark on the date for a DIFFERENT workout (designer-swaps.ts's store, read here directly so the day
+ * tracker, on first paint, does not pull the coach's modules in with it).
+ */
+function markedForAnother(profileId: string, date: string, workoutId: string): boolean {
+  try {
+    const marks = JSON.parse(localStorage.getItem(`fitplan_designer_swaps_v1:${profileId}`) ?? '[]') as { date?: unknown; workoutId?: unknown }[]
+    const m = Array.isArray(marks) ? marks.find(x => !!x && x.date === date) : undefined
+    return !!m && typeof m.workoutId === 'string' && m.workoutId !== workoutId
+  } catch {
+    return false
+  }
+}
+
+/**
+ * WHAT A DAY IS SWAPPED FOR, if anything (the lead's second review, 19 Dec 2026, N9): a weekly workout put on "instead"
+ * skips a date already holding a swap of his, never writing over it. The activity's name, null when the day holds no
+ * swap, or 'failed' when it could not be read (then nothing is written: Apply is all or none).
+ */
+export async function readSwappedFor(profileId: string, date: string): Promise<string | null | 'failed'> {
+  const { data, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', profileId).eq('date', date).maybeSingle()
+  if (error) return 'failed'
+  return (data as { swapped_for_activity?: string | null } | null)?.swapped_for_activity ?? null
+}
+
 export interface WeeklyDashboardDay {
   date: string
   metric: DailyMetric | null

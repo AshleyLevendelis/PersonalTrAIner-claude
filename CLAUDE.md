@@ -1833,7 +1833,33 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
 - **The chat designs any workout, for one day or every week, not only the plan's: his words 18 Dec 2026** ("people's days
   vary, things happen"). Kit and minutes he names are hard limits; circuits, stations, machines, skipping and bands too.
   **On a plan day it asks "Instead of <session>" or "As well as it", every time: his ruling the same day, "keep asking
-  instead or as well as each time"** (a recurring one asks once, at setup). NOT BUILT yet (H2).
+  instead or as well as each time"** (a recurring one asks once, at setup). BUILT (H2, 18 Dec 2026; CSCS the lead's):
+  one designer (`workout-designer.ts`), the coach sends constraints and the app picks every move (a model list only when
+  he named the moves); home, kit or circuit words leave every gym-session tool (kind, shorten, rebuild, train today);
+  under 15 minutes is designed, never rounded up; the designer's own stops (health caution RPE 7, "Other" or not-read
+  injuries no impact, no landing jumps from 65, the level as known); a circuit's Start runs the round timer tagged for a
+  one-tap log; "every Monday and Thursday" writes eight weeks of dates. **The lead's review (H3, same day; CSCS the
+  lead's)**: a gym tool gives way only to a place with no gym, "I only have <kit>" or a circuit ask, never to busy kit
+  ("the rack's busy" stays on the gym tool); every week only on a whole weekday word tied to every/each, a plural or
+  "weekly"; a weekly one checked on every date, never past her due date, the plan's end or inside a pause; the card's
+  minutes are the design's real time on the app's own clock and rests; nothing slows a lift. `test:workout-designer`,
+  `verify:workout-designer`. Needs the `chat-gemini` deploy. **WHEN IN DOUBT, THE GYM TOOL STAYS (the lead's second
+  review, 19 Dec 2026)**: a gym tool gives way only to a statement that this session is not at a gym, an ASK for a
+  circuit, intervals or a tabata (never a mention), or "only/just" tied to a kit noun away from a gym; a weekday repeats
+  only tied to every/each or weekly, and "today" in his words always wins. Held by a corpus, `test:designer-routing`
+  (0 false reroutes is the bar): a new routing word gets corpus lines both ways. **THE COACH DECIDES; THE APP OVERRIDES
+  ONLY A PLAIN "AWAY FROM A GYM TODAY": his ruling 19 Dec 2026, "B"** (keep automatic detection, over an offer button;
+  it REPLACES the two reviews' "gives way to" lists above, after a third review found 20 of 41 fresh gym-day messages
+  rerouted). The coach's tool wording (`WHERE_TODAY`) carries the judgement: away from any gym today, or a workout asked
+  for as its own, is the designer; at a gym today (time, a busy or smaller gym, a trip over or to come, home now and the
+  gym later, intervals inside the session) stays on the gym tools; someone whose kit is at home (home gym, minimalist,
+  bodyweight) training at home is on a normal plan day. **THE APP NEVER MOVES SHORTEN, REBUILD OR TRAIN TODAY, FOR ANY
+  MESSAGE (the lead's decision, H7, 19 Dec 2026, after a fourth review found about 25 of 55 fresh gym-day messages
+  overridden by `awayFromGymToday`, now deleted): it REPLACES "the app moves a gym-tool card only on awayFromGymToday".**
+  Only the session-KIND card is moved, exactly as main has it since H1 (`noGymForKindCard`, held equal to a frozen copy
+  of main's reader over a 558-message corpus, `test:designer-routing`). A swap mark belongs to the workout's id
+  everywhere (Apply's free day, the day's clear, the recheck, which waits for the moves); the cleared-swap notice names
+  every workout; a bare "cut it to 30" is minutes, and the coach's number beats his usual length
 
 ### His ruling of 17 Dec 2026, weights that go up (`docs/plans/weekly-progression.md`)
 - **The weeks ahead follow his log on their own: his ruling 17 Dec 2026, "Update automatically"** (over "Offer it
