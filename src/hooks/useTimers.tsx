@@ -117,6 +117,16 @@ export interface TimersValue {
    * the log lands, as Log session's is.
    */
   endRoundEarly: () => RoundLogSummary | null
+  /** An AMRAP's rounds tally so far (0 with none). */
+  roundTally: number
+  /** +1 (or -1 to undo a mis-tap) on the AMRAP tally; never below 0. */
+  addRoundTally: (delta: 1 | -1) => void
+  /**
+   * DONE ON A FOR TIME, OR AN AMRAP ENDED (circuit scoring, 19 Dec 2026): pauses the round and hands back the seconds
+   * run since round 1 began (the countdown and pauses left out) and the tally, for the score. Nothing is reset: the
+   * round is released only after the score lands, as Log session's is.
+   */
+  stopScoredRound: () => { elapsedSeconds: number; tally: number } | null
   /** True once any timer (any mode) has running/accumulated state worth showing in the dock. */
   isActive: boolean
   /** Set by BottomDock's timer chip (a different subtree from wherever the Timers screen's Dialog lives) to ask it to open — mirrors useActiveSession's requestedSetFocus channel. */
@@ -492,6 +502,24 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId, persist])
 
+  const addRoundTally = useCallback((delta: 1 | -1) => {
+    const r = recordRef.current
+    if (!profileId || r.mode !== 'round' || !r.roundConfig) return
+    persist({ ...r, roundTally: Math.max(0, (r.roundTally ?? 0) + delta) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileId, persist])
+
+  const stopScoredRound = useCallback((): { elapsedSeconds: number; tally: number } | null => {
+    const r = recordRef.current
+    if (!profileId || r.mode !== 'round' || !r.roundConfig) return null
+    const elapsed = Math.max(0, r.running && r.startedAtIso ? nowMs() - new Date(r.startedAtIso).getTime() : r.accumulatedMs)
+    const blockMs = r.roundConfig.workSeconds * 1000 * r.roundConfig.rounds
+    const run = Math.min(blockMs, Math.max(0, elapsed - leadInMsOf(r.roundConfig)))
+    if (r.running && r.startedAtIso) persist({ ...r, running: false, accumulatedMs: elapsed, startedAtIso: null })
+    return { elapsedSeconds: Math.round(run / 1000), tally: r.roundTally ?? 0 }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileId, persist])
+
   // Cues only — round/phase are pure derivations of the start anchor, so
   // nothing needs persisting per transition (the old per-transition persist
   // advanced round/phase without re-anchoring the stored deadline, which is
@@ -620,6 +648,9 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
     isRoundComplete: roundState?.isComplete ?? false,
     roundElapsedMs,
     endRoundEarly,
+    roundTally: record.mode === 'round' ? (record.roundTally ?? 0) : 0,
+    addRoundTally,
+    stopScoredRound,
     isActive,
     screenOpenRequested,
     requestScreenOpen,

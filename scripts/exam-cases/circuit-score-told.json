@@ -1,0 +1,18 @@
+{
+  "name": "circuit-score-told",
+  "why": "Circuit scoring (his request 19 Dec 2026): a score he tells the coach for the circuit the app designed today is saved through the same function the timer's score sheet uses (propose_circuit_score), the app reading the score from his words. It is not a new log of timed blocks (propose_circuit_log) and not sets and reps (log_workout).",
+  "messages": [
+    "did the AMRAP you gave me, 6 rounds plus 3"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_circuit_score"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

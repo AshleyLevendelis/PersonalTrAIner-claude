@@ -1681,7 +1681,7 @@ const toolDeclarations = [
         date: { type: "string", description: "ISO date (YYYY-MM-DD) for 'plan', ONLY if they named a day. Omit otherwise." },
         design: { type: "string", enum: ["no_kit", "designed"], description: "The app designs it; pass no items. 'no_kit': no equipment and no shape named. 'designed': kit, machines or a shape named." },
         minutes: { type: "number", description: "With design: the minutes they said they have. Omit otherwise." },
-        format: { type: "string", enum: ["strength", "circuit", "intervals"], description: "With design, ONLY as they said ('circuit', 'stations', 'intervals')." },
+        format: { type: "string", enum: ["strength", "circuit", "intervals", "amrap", "emom", "fortime"], description: "With design, ONLY as they said ('circuit', 'stations', 'intervals', 'AMRAP', 'EMOM', 'for time')." },
         stations: { type: "number", description: "With design: stations, ONLY as they said." },
         rounds: { type: "number", description: "With design: rounds, ONLY as they said." },
         work_seconds: { type: "number", description: "With design: seconds on, ONLY as they said." },
@@ -1948,6 +1948,18 @@ const toolDeclarations = [
         },
       },
       required: ["activity_name", "origin_verbatim_quote"],
+    },
+  },
+  {
+    name: "propose_circuit_score",
+    description:
+      "PROPOSES saving the SCORE of a circuit the app designed for them today (an AMRAP, EMOM, For Time or rounds circuit) when they tell you it ('did the circuit, 6 rounds plus 3', 'finished in 14:32', 'got all 12 minutes'). The app reads the score from THEIR words and puts it beside last time's; nothing is saved until they tap. NOT propose_circuit_log (timed blocks they made up themselves), NOT log_workout.",
+    parameters: {
+      type: "object",
+      properties: {
+        origin_verbatim_quote: { type: "string", description: "The exact substring of the user's CURRENT message giving the score. Copy it verbatim." },
+      },
+      required: ["origin_verbatim_quote"],
     },
   },
   {
@@ -5258,6 +5270,15 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
               },
             },
           }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (name === "propose_circuit_score") {
+        // A CIRCUIT'S SCORE (circuit scoring, 19 Dec 2026): the APP reads the score from his words and finds today's
+        // circuit; the model's numbers never travel. The card is the app's.
+        return new Response(
+          JSON.stringify({ reply: "", proposal: { kind: "propose_circuit_score", rawArgs: { date: context.current_local_date } } }),
           { headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }

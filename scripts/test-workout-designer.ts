@@ -18,6 +18,7 @@
 import { readFileSync } from 'node:fs'
 import { saysNoGym, kitSaid, formatSaid, weekdaysSaid, designerWanted, designAsked, designOf, itemsNamedByHim, noGymWorkout, minutesSaid, saysRecurring, GYM_SESSION_TOOLS, type KitPiece } from '../src/lib/offer-rules'
 import { DESIGNER_WORDS } from '../src/lib/designer-words'
+import { circuitRoundConfig } from '../src/lib/circuit-score'
 import { estimateSlotsSeconds } from '../src/lib/session-duration'
 import { beginnerSafeguardExclusion } from '../src/lib/older-beginner'
 import { PREGNANCY_LATE_EXCLUDED, pregnancyExclusion } from '../src/lib/pregnancy-rules'
@@ -270,7 +271,13 @@ function main() {
   check('a repeating one is written out and asks instead-or-as-well once, over every day it lands on a session', /repeatDates\(\{\s*weekdays, from: activeSession\.date/.test(build) && /replacesAll\.length > 0 \? \{ editable: \[\{ field: 'scope', options: \['instead', 'alongside'\]/.test(build))
   const startAt = chat.indexOf('data-testid="start-circuit"')
   const startBlock = chat.slice(Math.max(0, startAt - 1400), startAt + 900)
-  check('the circuit\'s Start runs the round timer, every station a round, tagged with its name and day (one-tap log)', startAt > 0 && /timers\.startRound\(\{ rounds: cc\.stations \* cc\.rounds, workSeconds: cc\.workSeconds, restSeconds: cc\.restSeconds, leadInSeconds: intervalLeadIn, planned: \{ activity: cc\.name, date: cc\.date \} \}\)/.test(startBlock))
+  // THE PROPERTY, NOT THE LINE (circuit scoring, 19 Dec 2026, re-anchored): Start hands the receipt's circuit to the one
+  // config builder, and that builder runs a rounds circuit as every station a round, tagged with its name and day.
+  {
+    const cfg = circuitRoundConfig({ name: '30-minute circuit', date: '2026-09-16', stations: 5, rounds: 4, workSeconds: 40, restSeconds: 20 }, 10)
+    check('the circuit\'s Start runs the round timer, every station a round, tagged with its name and day (one-tap log)', startAt > 0 && /timers\.startRound\(circuitRoundConfig\(cc, intervalLeadIn\)\)/.test(startBlock)
+      && cfg.rounds === 20 && cfg.workSeconds === 40 && cfg.restSeconds === 20 && cfg.leadInSeconds === 10 && cfg.planned?.activity === '30-minute circuit' && cfg.planned?.date === '2026-09-16' && !cfg.style, cfg)
+  }
   check('...only on its own day, and never over a running timer', /result\?\.circuit\?\.date === activeSession\.date/.test(startBlock) && /if \(liveTimer\) \{ openTimers\(\); return \}/.test(startBlock))
   check('an Undo puts back every day a repeating one stood in for that still names it, and says the ones it could not', /insteadOfAll \?\? \[\]\)\) \{\s*const r = await clearSwapIfNamed\(profile\.id, sw\.date, sw\.activityName, \(row\.payload as unknown as OwnWorkoutPayload\)\.id\)\s*if \(r === 'failed'\) couldNot\.push\(sw\.dayName\)/.test(chat) && /Undone, except \$\{couldNot\.join/.test(chat))
   const fn = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))

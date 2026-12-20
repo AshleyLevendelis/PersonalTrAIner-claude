@@ -4,6 +4,7 @@ import { getAppNow, getLocalDateString } from './dev-clock'
 import type { ExerciseSetLog } from './types'
 import { isLoggableSetWeight, MAX_LOGGABLE_SET_KG } from './set-plausibility'
 import { isMissingColumnError } from './missing-column'
+import { isCircuitSet } from './circuit-sets'
 import { isConnectionFailure } from './connection-error'
 import { endBudget, END_PATH_LIMIT_MS, type Within } from './time-limit'
 
@@ -76,6 +77,8 @@ export interface SaveSetInput {
   dropIndex?: number
   /** Weight added to bodyweight (dip belt, backpack) — see ExerciseSetLog.added_load_kg. Absent on every ordinary set. */
   addedLoadKg?: number | null
+  /** A weighted station of a designed circuit (ExerciseSetLog.circuit). Absent on every other set. */
+  circuit?: boolean
 }
 
 interface PendingSet {
@@ -95,6 +98,8 @@ interface PendingSet {
   isWarmup: boolean
   dropIndex: number
   addedLoadKg: number | null
+  /** Optional: absent on every queued set that is not a circuit set (and on those queued before 19 Dec 2026). */
+  circuit?: boolean
   completedAt: string
   attempts: number
   /**
@@ -408,6 +413,7 @@ function toView(set: PendingSet): ExerciseSetLog {
     unit: set.unit,
     rpe: set.rpe,
     added_load_kg: set.addedLoadKg,
+    ...(set.circuit ? { circuit: true } : {}),
     completed_at: set.completedAt,
   }
 }
@@ -587,6 +593,7 @@ export function saveSet(input: SaveSetInput): ExerciseSetLog | null {
     isWarmup: input.isWarmup ?? false,
     dropIndex: input.dropIndex ?? 0,
     addedLoadKg: input.addedLoadKg ?? null,
+    ...(input.circuit ? { circuit: true } : {}),
     // Dev-clock aware (C0 fix #8) — a real wall-clock timestamp under a
     // simulated date would satisfy getLastSessionSets's strictly-before-
     // sessionDate filter for the CURRENT simulated session (its real
@@ -925,9 +932,18 @@ async function upsertSetRow(sessionId: string, set: PendingSet): Promise<void> {
   const attempt = async (row: Record<string, unknown>, onConflict: string) =>
     (await supabase.from('exercise_set_logs').upsert(row, { onConflict })).error
 
-  const full = { ...base, ...addedLoadPayload(set.addedLoadKg) }
+  const full = { ...base, ...addedLoadPayload(set.addedLoadKg), ...(set.circuit ? { circuit: true } : {}) }
   let error = await attempt(full, CONFLICT_WITH_DROP)
   if (!error) return
+
+  // A DATABASE WITHOUT THE CIRCUIT MIGRATION (20261219120000): the set lands without its mark, never lost; the score's own
+  // record of its circuit sets marks it on this phone (isCircuitSet), until db:push-both runs.
+  if (set.circuit && isMissingColumnError(error, 'circuit')) {
+    const { circuit: _c, ...without } = full
+    void _c
+    error = await attempt(without, CONFLICT_WITH_DROP)
+    if (!error) return
+  }
 
   // A DATABASE WITHOUT THE DROP MIGRATION. An ordinary set falls back to the
   // old target and is written exactly as it always was. A DROP DOES NOT: the
@@ -1126,6 +1142,8 @@ interface ServerSetRow {
   drop_index?: number | null
   /** Optional: absent from a database that has not run the added_load_kg migration yet. */
   added_load_kg?: number | string | null
+  /** Optional: absent from a database that has not run the circuit migration yet. */
+  circuit?: boolean | null
   completed_at: string
 }
 
@@ -1161,6 +1179,7 @@ function serverRowToView(row: ServerSetRow, date: string): ExerciseSetLog {
     unit: row.unit,
     rpe: row.rpe,
     added_load_kg: row.added_load_kg == null ? null : Number(row.added_load_kg),
+    ...(row.circuit === true ? { circuit: true } : {}),
     completed_at: row.completed_at,
   }
 }
@@ -1467,8 +1486,10 @@ export async function getLastSessionSets(
     // the dedupe below keys on set number alone — so last week's 3·1 would
     // win the key from last week's 3 and offer the DROP's weight as this
     // week's suggestion, ratcheting the lift down every session it is used.
+    // AND NEVER A CIRCUIT SET (circuit scoring, 19 Dec 2026): a timed station under fatigue is not a strength test, so it
+    // is never "last time" for the card's next weight (isCircuitSet, the one reader).
     serverRows = ((data || []) as ServerSetRow[])
-      .filter(r => !isMalformedZeroWeight(r) && (r.drop_index ?? 0) === 0)
+      .filter(r => !isMalformedZeroWeight(r) && (r.drop_index ?? 0) === 0 && !isCircuitSet({ ...r, date: r.completed_at.slice(0, 10) }, userId))
   } catch (e) {
     if (opts.throwOnFail) throw e
     opts.onFail?.()
@@ -1479,6 +1500,7 @@ export async function getLastSessionSets(
     .filter((op): op is { kind: 'upsert'; set: PendingSet } => op.kind === 'upsert')
     .map(op => op.set)
     .filter(s => s.userId === userId && s.exerciseId === exerciseId && !s.isWarmup && s.dropIndex === 0)
+    .filter(s => !isCircuitSet({ circuit: s.circuit, date: s.date, exercise_id: s.exerciseId, set_number: s.setNumber }, userId))
     .filter(s => s.completedAt < beforeDate)
     .filter(s => !isMalformedZeroWeight({ weight_kg: s.weightKg, is_bodyweight: s.isBodyweight }))
 

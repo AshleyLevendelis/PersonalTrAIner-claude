@@ -2,7 +2,7 @@ import type React from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useTimers } from '@/hooks/useTimers'
 import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
-import { roundSubline, roundHeadline, roundDoneLabel, roundStyleOf, roundLogSummary, roundEndedEarlySummary, intervalNoun, sessionRoundNumber, sessionTotalRounds, type RoundConfig, type RoundLogSummary } from '@/lib/timer-engine'
+import { isScoredBlock, scoredClockMs, scoredLogSummary, roundSubline, roundHeadline, roundDoneLabel, roundStyleOf, roundLogSummary, roundEndedEarlySummary, intervalNoun, sessionRoundNumber, sessionTotalRounds, type RoundConfig, type RoundLogSummary } from '@/lib/timer-engine'
 
 // ---------------------------------------------------------------------------
 // THE ROUND TIMER AS A FIELD — design handoff "Timer colour states", 2a.
@@ -78,7 +78,10 @@ export function RoundField({ onLogSession }: {
   // rest phases keep the clock they have always had.
   const clock = phase === 'ready'
     ? String(Math.max(0, Math.ceil(remainingMs / 1000)))
-    : formatRemaining(remainingMs)
+    : formatRemaining(scoredClockMs(config, phase, remainingMs))
+  const scored = isScoredBlock(config)
+  const isForTime = roundStyleOf(config) === 'fortime'
+  const tally = timers.roundTally
   // Elapsed fraction OF THE CURRENT PHASE — the bar fills across each phase
   // and sits full when the session ends. The pips carry overall progress;
   // one graphic, one meaning.
@@ -89,7 +92,7 @@ export function RoundField({ onLogSession }: {
   const roundLabel = phase === 'done'
     ? roundDoneLabel(config)
     : phase === 'ready' ? 'Get ready'
-    : roundHeadline(config, timers.currentRound)
+    : `${roundHeadline(config, timers.currentRound)}${roundStyleOf(config) === 'amrap' ? ` · ${tally} ${tally === 1 ? 'round' : 'rounds'}` : ''}`
 
   // NO PHASE WORD FOR AN EMOM. "Work" beside the clock implies a Rest it
   // alternates with, and an EMOM has none — the interval is the whole of it.
@@ -99,14 +102,19 @@ export function RoundField({ onLogSession }: {
   const phaseWord = phase === 'done'
     ? 'Session complete'
     : phase === 'ready' ? 'Starting'
-    : roundStyleOf(config) === 'emom' ? ''
+    : roundStyleOf(config) === 'emom' || scored ? ''
     : phase === 'work' ? 'Work' : 'Rest'
 
   // "Done" when nothing can record it — a button must not offer what the
   // screen it is on cannot do.
+  const forTimeDone = isForTime && !!onLogSession && phase === 'work'
   const primaryLabel = phase === 'done'
     ? (onLogSession ? 'Log session' : 'Done')
-    : timers.running ? 'Pause' : 'Resume'
+    : forTimeDone ? 'Done' : timers.running ? 'Pause' : 'Resume'
+  const logScored = () => {
+    const s = timers.stopScoredRound()
+    if (s && onLogSession) onLogSession(scoredLogSummary(config, s))
+  }
   const onPrimary = () => {
     if (phase === 'done') {
       // IT NOW LOGS. Ashley, 12 Sep 2026: "I logged it but it doesn't show
@@ -127,17 +135,19 @@ export function RoundField({ onLogSession }: {
       // "Done" to match. A button that neither logs nor clears would be the
       // same lie in a quieter voice.
       if (!onLogSession) { timers.reset(); return }
-      onLogSession(roundLogSummary(config))
+      onLogSession(scored ? scoredLogSummary(config, { elapsedSeconds: config.workSeconds, tally }) : roundLogSummary(config))
       return
     }
+    if (forTimeDone) { logScored(); return }
     if (timers.running) timers.pauseRound()
     else timers.resumeRound()
   }
 
   // END AND LOG (his report 11 Dec 2026, a full-screen round paused after round 4 of 5): the card's rule, the card's road.
   const canEndEarly = !!onLogSession && (phase === 'work' || phase === 'rest')
-    && !!roundEndedEarlySummary(config, timers.roundElapsedMs)
+    && (scored ? !isForTime : !!roundEndedEarlySummary(config, timers.roundElapsedMs))
   const onEndEarly = () => {
+    if (scored) { logScored(); return }
     const summary = timers.endRoundEarly()
     if (summary && onLogSession) onLogSession(summary)
   }
@@ -255,6 +265,29 @@ export function RoundField({ onLogSession }: {
       >
         <ChevronDown className="size-5" aria-hidden />
       </button>
+
+      {roundStyleOf(config) === 'amrap' && phase === 'work' && (
+        <div className="relative flex gap-2.5" style={{ marginTop: '1.375rem' }}>
+          <button
+            data-round-tally
+            onClick={e => { e.stopPropagation(); timers.addRoundTally(1) }}
+            className="flex-1 font-bold"
+            style={{ height: 72, borderRadius: 16, border: `2px solid ${ink}`, background: 'transparent', color: ink, fontSize: '1.25rem' }}
+          >
+            +1 round
+          </button>
+          <button
+            data-round-tally-undo
+            aria-label="Take one round off"
+            disabled={tally === 0}
+            onClick={e => { e.stopPropagation(); timers.addRoundTally(-1) }}
+            className="shrink-0 font-bold"
+            style={{ height: 72, minWidth: 72, borderRadius: 16, border: `2px solid ${line}`, background: 'transparent', color: ink, fontSize: '1.25rem' }}
+          >
+            −1
+          </button>
+        </div>
+      )}
 
       <div className="relative flex gap-2.5" style={{ marginTop: '1.375rem' }}>
         <button

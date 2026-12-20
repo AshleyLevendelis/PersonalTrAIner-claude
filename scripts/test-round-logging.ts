@@ -70,7 +70,7 @@ console.log('\n3. The button hands the round over instead of discarding it')
 {
   const field = strip(readFileSync('src/components/timers/RoundField.tsx', 'utf8'))
   check('the finished button calls out to something that can write',
-    /onLogSession\(roundLogSummary\(config\)\)/.test(field), null)
+    /onLogSession\((?:scored \? scoredLogSummary\([^)]*\) : )?roundLogSummary\(config\)\)/.test(field), null)
   // THE ORIGINAL DEFECT, pinned so it cannot come back: reset-then-navigate.
   check('...and no longer resets and changes tab instead of logging',
     !/timers\.reset\(\)\s*\n\s*window\.location\.hash/.test(field), null)
