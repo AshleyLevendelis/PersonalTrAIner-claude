@@ -23,6 +23,7 @@ import { dayNameOf } from './session-move'
 import { setVolumeKg, honestSessionMinutes } from './session-derive'
 import { prMetricFor, calculateE1RM, type PRMetric } from './pr-engine'
 import { workingSetCount } from './session-delete-words'
+import { isCircuitSet } from './circuit-sets'
 
 export interface ExerciseHistorySetRow {
   setNumber: number
@@ -136,7 +137,7 @@ export async function getExerciseHistory(
    * lifts went down" must never be judged off an empty answer). LOCAL DATES: each session dated on HIS calendar, not the
    * UTC slice (LOW 8: a 23:30 set in Sydney is the day he trained). Both off by default: every other caller unchanged.
    */
-  opts: { strict?: boolean; localDates?: boolean } = {},
+  opts: { strict?: boolean; localDates?: boolean; progression?: boolean } = {},
 ): Promise<ExerciseHistorySession[]> {
   const { data, error } = await supabase
     .from('exercise_set_logs')
@@ -151,7 +152,15 @@ export async function getExerciseHistory(
     return []
   }
 
-  const rows: RawHistoryRow[] = data
+  return groupSetsBySession(historyRows(data, userId, opts))
+}
+
+/**
+ * The rows a lift's history is grouped from, pure (exported for its gate): drops and malformed rows out; with
+ * `progression`, circuit sets out too (isCircuitSet, the one reader).
+ */
+export function historyRows(data: readonly Record<string, unknown>[], userId: string, opts: { localDates?: boolean; progression?: boolean } = {}): RawHistoryRow[] {
+  return (data as never[])
     // THE EIGHTH PLACE A DROP HAD TO BE EXCLUDED, and the one with teeth.
     // Ashley's 19 Sep ruling keeps drops out of personal bests and
     // progression, and this function feeds both: groupSetsBySession derives
@@ -168,6 +177,11 @@ export async function getExerciseHistory(
     // history with no error shown.
     .filter((r: { drop_index?: number | null }) => (r.drop_index ?? 0) === 0)
     .filter((r: { weight_kg: number; is_bodyweight: boolean }) => !isMalformedZeroWeight(r))
+    // PROGRESSION: A CIRCUIT SET NEVER DRIVES IT (circuit scoring, 19 Dec 2026; isCircuitSet, the one reader). The
+    // forecast of the weeks ahead read this history with circuit stations in it (his live report, 20 Dec 2026, traced):
+    // a station under fatigue is not a strength test. History and bests still show them (progression off by default).
+    .filter((r: { circuit?: boolean | null; completed_at: string; exercise_id?: string | null; set_number?: number | null }) =>
+      !opts.progression || !isCircuitSet({ circuit: r.circuit, date: r.completed_at.slice(0, 10), exercise_id: r.exercise_id, set_number: r.set_number }, userId))
     .map((r: { session_id: string; completed_at: string; set_number: number; weight_kg: number; reps_completed: number; rpe: number | null; is_bodyweight: boolean }) => ({
       session_id: r.session_id,
       date: opts.localDates ? getLocalDateString(new Date(r.completed_at)) : r.completed_at.slice(0, 10),
@@ -177,8 +191,6 @@ export async function getExerciseHistory(
       rpe: r.rpe,
       is_bodyweight: r.is_bodyweight,
     }))
-
-  return groupSetsBySession(rows)
 }
 
 export interface TrendPoint {

@@ -15,6 +15,7 @@
 //   9. wired on screen.
 // The screen itself is verify:circuit-scoring.
 // ---------------------------------------------------------------------------
+import { historyRows } from '../src/lib/exercise-history'
 import { readFileSync } from 'node:fs'
 
 const store = new Map<string, string>()
@@ -233,7 +234,10 @@ async function main() {
   check('...and so does the block build-up\'s', /getSetsForDates\(profileId, dates, \{ throwOnFail: true \}\)\.then\(m => progressionSetsByDate\(m, profileId\)\)/.test(ramp))
   const pr = strip(readFileSync('src/lib/pr-engine.ts', 'utf8'))
   const hist = strip(readFileSync('src/lib/exercise-history.ts', 'utf8'))
-  check('personal bests and history never ask isCircuitSet: a circuit set counts there', !/isCircuitSet|progressionSets/.test(pr) && !/isCircuitSet|progressionSets/.test(hist))
+  // RE-ANCHORED 20 Dec 2026 on the PROPERTY (the forecast now reads history with `progression`, which asks isCircuitSet):
+  // history and bests, read as they are by default, still count a circuit set.
+  const circuitRow = { session_id: 's1', completed_at: '2026-12-14T10:00:00Z', exercise_id: 'x', set_number: 2, weight_kg: 60, reps_completed: 10, rpe: null, is_bodyweight: false, drop_index: 0, circuit: true }
+  check('personal bests and history never ask isCircuitSet: a circuit set counts there', !/isCircuitSet|progressionSets/.test(pr) && historyRows([circuitRow], 'u1').length === 1 && /!opts\.progression \|\| !isCircuitSet\(/.test(hist))
 
   console.log('\n8. Both sides of the migration')
   const sql = readFileSync('supabase/migrations/20261219120000_circuit_scoring.sql', 'utf8')
@@ -276,7 +280,7 @@ async function main() {
   const card = strip(readFileSync('src/components/timers/RoundCard.tsx', 'utf8'))
   const field = strip(readFileSync('src/components/timers/RoundField.tsx', 'utf8'))
   check('the card and the full screen both carry the AMRAP\'s +1 round and the For Time\'s Done', [card, field].every(t => /data-round-tally/.test(t) && /timers\.addRoundTally\(1\)/.test(t) && /forTimeDone \? 'Done'/.test(t) && /if \(forTimeDone\) \{ logScored\(\); return \}/.test(t)))
-  check('the receipt\'s Start runs each format through circuitRoundConfig, its label naming the format', /timers\.startRound\(circuitRoundConfig\(cc, intervalLeadIn\)\)/.test(chat) && /cc\.scored \? DESIGNER_WORDS\.startScored\(cc\.scored\.format, cc\.scored\.blockMinutes\)/.test(chat))
+  check('the receipt\'s Start runs each format through circuitRoundConfig, its label naming the format (circuitPillShape: AMRAP / EMOM / For time, test:live-report-dec20)', /timers\.startRound\(circuitRoundConfig\(cc, intervalLeadIn\)\)/.test(chat) && /`\$\{circuitPillShape\(cc\)\} · \$\{startLabel\(intervalLeadIn\)\}`/.test(chat))
 
   console.log(`\n${ran} checks ran.`)
   if (failures > 0) { console.log(`${failures} FAILED.`); process.exit(1) }

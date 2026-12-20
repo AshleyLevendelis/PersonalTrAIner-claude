@@ -727,7 +727,9 @@ console.log('\n3. Nothing has crept back up')
   // MERGED 20 Dec 2026 (watch own workouts WA1 and circuit scoring C1 onto main): measured on the merge 605 / 761 / 2017 / 4460, so +1 each.
   // RAISED 20 Dec 2026 by builder P1 (the week note read off the weights, week-progress-truth.ts, in the plan engine): main measured in a worktree 759 / 2010 / 4418 (1 left each), MEASURED 760 / 2012 / 4420, so +1 each.
   // MERGED 20 Dec 2026 (plan-pack fixes P1 onto main): measured on the merge 606 / 762 / 2019 / 4462, so +1 each.
-  const APP_CHUNK_BUDGET_KB = 2020
+  // RAISED 20 Dec 2026 by builder L1 (his live report: his own workout going on now drawn at the top of Exercise,
+  // OwnWorkoutNow): main measured 2019 / 4462 (stash), MEASURED 2021 / 4467 here, so +1 each.
+  const APP_CHUNK_BUDGET_KB = 2022
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1238,7 +1240,9 @@ console.log('\n3. Nothing has crept back up')
   // MERGED 20 Dec 2026 (watch own workouts WA1 and circuit scoring C1 onto main): measured on the merge 605 / 761 / 2017 / 4460, so +1 each.
   // RAISED 20 Dec 2026 by builder P1 (the week note read off the weights, week-progress-truth.ts, in the plan engine): main measured in a worktree 759 / 2010 / 4418 (1 left each), MEASURED 760 / 2012 / 4420, so +1 each.
   // MERGED 20 Dec 2026 (plan-pack fixes P1 onto main): measured on the merge 606 / 762 / 2019 / 4462, so +1 each.
-  const TOTAL_BUDGET_KB = 4463
+  // RAISED 20 Dec 2026 by builder L1 (as the app chunk above, plus the plan update card's Details and the pill words in
+  // the chat's chunk): MEASURED 4467, so 4468.
+  const TOTAL_BUDGET_KB = 4468
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

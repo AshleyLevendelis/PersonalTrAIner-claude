@@ -2,6 +2,45 @@
 
 Newest first. One line each.
 
+- [ ] **HIS LIVE REPORT OF 20 DEC 2026 (a Sunday rest day, week 5 of 16; builder L1, branch `claude/live-report-dec20`, NOT merged).**
+  (1) "I ASKED FOR A HOTEL WORKOUT BUT IT WASN'T ADDED TO MY EXERCISES." TRACED, reproduced in the harness: the chat's apply
+  wrote it (own workouts are kept on the phone, `own-workout.ts`, no migration needed), and Exercise drew it, under the whole
+  rest-day card, about 1,350 px down an 844 px screen. The receipt "started, on Exercise" was true and useless. FIX (mine, UX):
+  a workout of his started today and not finished (`isOwnWorkoutNow`) is drawn at the TOP of Exercise whatever day is showing,
+  as a cardio recording already is (`OwnWorkoutNow`), with Continue; the day's own list leaves it out. NOT DONE, named: a
+  designed workout SAVED for today (the "As well as it" road: "saved, on today") is still a "Planned · your workout" row under
+  the day's card; a training day with a separate workout started now shows it above the plan's own hero.
+  THE TIMER PILL said "Start · 5 × 2 · Start · 10s countdown". It now says what the timer runs, read off the config the round
+  timer is handed (`circuitPillShape`): "5 moves × 2 rounds · 40s on, 20s off · Start · 10s countdown"; AMRAP / EMOM / For
+  time by format and minutes. NEW WORDING for his sign-off (`designer-words.ts pillRounds`, `pillScored`).
+  (2) THE PLAN UPDATE CARD WAS A WALL OF TEXT. His 17 Nov "One line, numbers on tap", applied: the card says one summary line
+  ("Your sessions ahead go from 5 to 6 exercises, about 36 to 43 min, on average.", medians of the lifting days that change)
+  and the counts ("12 sessions change · 3 stay the same · 2 new exercises"); the why and the day by day sit behind Details.
+  The coach's card carries the same two lines first. A cardio change is said by its NAME (`cardioShortName`: the name before
+  the dash, no bracket, never "Zone N" or "% max HR"): "cardio becomes Easy Aerobic Base, 39 min", or its minutes when only
+  they moved. NEW WORDING for his sign-off (`PLAN_UPDATE_WORDS.summary`, `counts`). CHECKED, NOT CHANGED: the generator has
+  written no zone or heart-rate words since the lead's 5 Dec ruling; his plan carries "Zone 2 ... ~60-70% max HR" because it
+  was saved before then ("plans saved before keep their old names"), and applying the update replaces them.
+  (3) "SHOULDER PRESS MACHINE 45 → 100 KG": TRACED, NOT A DEFECT IN THE RULE, AND NOT PROVEN EITHER WAY. The forecast moves the
+  printed weeks to what his LOG supports, capped at one session's move from what he LIFTED and 1.1x his heaviest set
+  (`planReforecast`, `sessionRaiseCeilingKg`): the lead's "one session's move everywhere" is measured from the lifted weight,
+  never the printed one, so a printed 45 under a lifted ~95 becomes ~100 in one go, by design (17 Dec "update automatically").
+  The machine's ceiling IS applied (`patchBlockFromLiftedKg` asks `prescribeLoad`): this machine's table ceiling is exactly
+  100 kg, so any logged set from about 91 kg up, or a heavier typo, reads as 100. MEASURED with the real planner (a 6-8 row
+  printed at 45, every set at the top unless said): 70 -> 70, 95 -> 95, 100 -> 100, 45 -> 47.5, and ONE set of 100
+  among three at 45 -> 100. That last is the open question for the lead: one set 2.2x the rest of its session, same reps, is almost
+  certainly a typo, and nothing asks (the set check only asks past 1.5x the implement's ceiling, 150 kg here). PROPOSED, NOT
+  BUILT (load prescription, plan before building): the forecast reads a session's typical working weight when one set is far
+  above the others, or the tick asks once as it does for impossible reps. His log could not be read from here (production).
+  FOUND ON THE WAY AND FIXED: the forecast read circuit stations as strength sets (`getExerciseHistory` never asked
+  `isCircuitSet`), against the 19 Dec rule "a circuit set never drives progression". It now reads history with `progression`
+  (`historyRows`); history and bests still show circuit sets.
+  CSCS REVIEW: (1) and (2) change no prescription. The circuit-set exclusion: the training effect is unchanged for strength
+  sets; it takes away only evidence a coach would not use (a station under fatigue); no floor or ceiling redefined.
+  VERIFIED: `test:live-report-dec20` (29 checks, 19 mutations, all caught; one first MISSED because the mutation kept the tag
+  name, redone), `verify:live-report-dec20` (9 checks, 3 mutations caught), `verify:plan-update` (31, 2 mutations caught);
+  re-anchored on the property: `test:circuit-scoring` (history counts a circuit set), `verify:workout-designer` C8 (the pill).
+  252 derived `test:` gates green (bundle budgets re-measured, +1); 13 drivers green. Frontend only: no deploy, no migration.
 - [ ] **HEAVY LIFTING ON CLASS DAYS: HIS RULING 20 DEC 2026, "Heavy on class days"** (over keeping his 6 Sep ruling and over asking each user), asked by the lead after builder P1 found a Muay Thai persona (classes Tue/Thu, lifting 4 days) with four hard days in back-to-back pairs (Mon legs then Tue class, Thu class then Fri deadlifts), which the hard-day rule cannot ease because it never moves lifting. CSCS basis ("hard days hard, easy days easy", the high-low model): heavy lower body shares the class day (lift earlier, class later), so the days either side are light or rest, 2-3 hard days a week. It REVERSES his 6 Sep "lighter sessions on class days" for heavy sport classes. NOT BUILT: queued for the next builder.
 - [ ] **THE COACH'S PACK, TWO DEFECTS (20 DEC 2026, builder P1, branch `claude/plan-pack-fixes`).** Found by the lead
   rendering six standards-panel personas for a real coach. CSCS calls mine.

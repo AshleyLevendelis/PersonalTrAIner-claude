@@ -319,6 +319,8 @@
     "test:circuit-scoring": "tsx scripts/test-circuit-scoring.ts",
     "test:designer-routing": "tsx scripts/test-designer-routing.ts",
     "verify:home-workout": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/home-workout.mjs",
+    "test:live-report-dec20": "tsx scripts/test-live-report-dec20.ts",
+    "verify:live-report-dec20": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/live-report-dec20.mjs",
     "verify:workout-designer": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/workout-designer.mjs",
     "verify:circuit-scoring": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/circuit-scoring.mjs",
     "test:coach-exam-grader": "tsx scripts/test-coach-exam-grader.ts",

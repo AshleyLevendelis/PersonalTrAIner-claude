@@ -178,7 +178,9 @@ check('C6b. "As well as it" says its recovery cost before the tap', /As well as 
 check('C6c. the warm-up comes before Start', /Do the warm-up before you tap Start: the timer runs the stations\./.test(ct), ct)
 check('C7. "As well as it" taps', await tapExpr(byText('As well as it')))
 const start = await until(`(() => { const b = document.querySelector('[data-testid="start-circuit"]'); return b ? b.innerText.replace(/\\s+/g, ' ').trim() : null })()`, 8000)
-check('C8. the receipt has a Start for the round timer: stations by rounds', /^Start · 5 × \d+/.test(start ?? ''), start)
+// RE-ANCHORED 20 Dec 2026 (his live report: "Start · 5 × 2 · Start · 10s countdown"): the pill says what the timer runs.
+check('C8. the receipt has a Start for the round timer: moves by rounds, seconds on and off, "Start" once', /^5 moves × \d+ rounds · 40s on, 20s off · Start · \d+s countdown$/.test(start ?? '') && (start ?? '').split('Start').length === 2, start)
+await centreOf(q('[data-testid="start-circuit"]')); await wait(300); await shoot('designer-c-pill')
 check('C9. Start opens the round timer on Tools', await tapExpr(q('[data-testid="start-circuit"]')) && /tools/.test(await ev('location.hash')), await ev('location.hash'))
 const round = await ev(`(() => { for (const k of Object.keys(localStorage)) { const v = localStorage.getItem(k) || ''; if (/roundConfig|"rounds"/.test(v) && /planned/.test(v)) return v } return null })()`)
 check('C10. the round is tagged with the workout\'s name and today, so its end logs it in one tap', !!round && /minute circuit/.test(round) && round.includes('2026-09-16'), round?.slice(0, 300))

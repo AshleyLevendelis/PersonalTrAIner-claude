@@ -21,7 +21,7 @@ import { isRunningGoal, runningGoalLabel, raceDateWords, weeksBetween, reachable
 import { blockShape, type RoundConfig } from '@/lib/timer-engine'
 import { cardioSessionRounds, sessionMinutesFor, PLANNED_ROUNDS_WORDS } from '@/lib/planned-rounds'
 import { circuitName, couldReplaceASession } from '@/lib/circuit'
-import { circuitRoundConfig, circuitFormatOf, scoreSaid, scoreIsValid, lastScoreFor, circuitScores, sameWorkoutKey, scoreLine, compareLine, type CircuitScore } from '@/lib/circuit-score'
+import { circuitRoundConfig, circuitPillShape, circuitFormatOf, scoreSaid, scoreIsValid, lastScoreFor, circuitScores, sameWorkoutKey, scoreLine, compareLine, type CircuitScore } from '@/lib/circuit-score'
 import { CIRCUIT_SCORE_WORDS } from '@/lib/circuit-score-words'
 import { saveCircuitScore, undoCircuitScore } from '@/components/timers/circuit-score-save'
 import { textBesideSave, contextNoteText } from '@/lib/save-reply'
@@ -6993,7 +6993,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         lead: ask('update your plan to the latest version'),
         rows: [{ field: 'Plan', before: 'Built with an older version', after: 'The latest version, from today' }],
         unchanged: [t.position, t.stays],
-        implications: [{ severity: 'info', text: t.why }, ...t.lines.map(text => ({ severity: 'info' as const, text }))],
+        implications: [{ severity: 'info', text: t.summary }, { severity: 'info', text: t.counts }, { severity: 'info', text: t.why }, ...t.lines.map(text => ({ severity: 'info' as const, text }))],
         rationale: typeof rawArgs.origin_verbatim_quote === 'string' ? rawArgs.origin_verbatim_quote : undefined,
         reversible: true,
       },
@@ -12667,7 +12667,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                                     className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary/60 px-3.5 text-[0.8125rem] font-medium text-primary-text"
                                   >
                                     <Timer className="size-4" aria-hidden />
-                                    {liveTimer ? timerRunningLine(liveTimer) : `${cc.scored ? DESIGNER_WORDS.startScored(cc.scored.format, cc.scored.blockMinutes) : DESIGNER_WORDS.start(cc.stations, cc.rounds)} · ${startLabel(intervalLeadIn)}`}
+                                    {liveTimer ? timerRunningLine(liveTimer) : `${circuitPillShape(cc)} · ${startLabel(intervalLeadIn)}`}
                                   </button>
                                 )
                               })()}

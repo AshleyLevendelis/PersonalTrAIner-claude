@@ -22,7 +22,11 @@ export const DESIGNER_WORDS = {
   repeat: (days: string, weeks: number) => `Every ${days} for the next ${weeks} weeks. Each one can be moved or taken off on its own.`,
   repeatSkipped: (n: number) => `${n === 1 ? 'One day already trained is' : `${n} days already trained are`} left as they are.`,
   repeatAsk: (n: number) => `${n === 1 ? 'One of those days has' : `${n} of those days have`} a plan session.`,
-  start: (stations: number, rounds: number) => `Start · ${stations} × ${rounds}`,
+  // THE TIMER PILL SAYS WHAT IT RUNS (his live report, 20 Dec 2026: "Start · 5 × 2 · Start · 10s countdown" said "Start"
+  // twice and "5 × 2" meant nothing). The shape only; the countdown's own "Start · 10s countdown" follows it, as on every
+  // round-timer pill. Read off the config the timer runs (circuit-score.ts circuitPillShape), never the card's numbers.
+  pillRounds: (stations: number, rounds: number, work: number, rest: number) => `${stations} ${stations === 1 ? 'move' : 'moves'} × ${rounds} ${rounds === 1 ? 'round' : 'rounds'} · ${work}s on${rest > 0 ? `, ${rest}s off` : ''}`,
+  pillScored: (format: 'amrap' | 'emom' | 'fortime', minutes: number) => format === 'amrap' ? `AMRAP ${minutes} min` : format === 'emom' ? `EMOM ${minutes} min` : `For time · ${minutes} min cap`,
   repeatInstead: "Instead of the plan's session on those days",
   // The lead's review, 18 Dec 2026 (H3, M1, M3, M4, M7 and the LOW list). Each for his sign-off.
   kitRead: (pieces: readonly string[]) => `I've read your kit as ${pieces.length <= 1 ? pieces[0] : `${pieces.slice(0, -1).join(', ')} and ${pieces[pieces.length - 1]}`}. If that's wrong, tell me and I'll redo it.`,
@@ -51,6 +55,5 @@ export const DESIGNER_WORDS = {
   forTimePace: "It's a pace, not a race: keep every rep clean and stop at the cap.",
   warmUpFirstScored: 'Do the warm-up before you tap Start.',
   scoreAtEnd: 'When it ends, put in your score so next time shows it beside this one.',
-  startScored: (format: 'amrap' | 'emom' | 'fortime', minutes: number) => `Start · ${format === 'amrap' ? `AMRAP ${minutes} min` : format === 'emom' ? `EMOM ${minutes} min` : `${minutes} min cap`}`,
   alongsideCost: 'As well as it means two sessions that day: more to recover from before your next one.',
 }

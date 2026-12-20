@@ -88,7 +88,7 @@ import { coolDownFor } from '@/lib/cool-down'
 import { isScheduledDay, dayDetail, prescriptionLine } from '@/lib/activity-day'
 import { AdditionalWorkSection } from './AdditionalWorkSection'
 import { AddUnplannedWork } from './AddUnplannedWork'
-import { ActiveCardio, OwnWorkoutDay } from './OwnWorkoutDay'
+import { ActiveCardio, OwnWorkoutDay, OwnWorkoutNow } from './OwnWorkoutDay'
 import { RestDayCard, ActiveRecoveryCard, MovedDayCard, PeekRecoveryDay } from './RestDayCard'
 import type { WhatHappenedTarget } from './WhatHappenedSheet'
 import type { RemoveTarget } from './RemoveExerciseSheet'
@@ -1945,6 +1945,16 @@ export function TodayPanel({
       />
       {/* A CARDIO WORKOUT OPEN NOW (27 Nov 2026): at the top, whatever day is showing. Started from the day's Start. */}
       <ActiveCardio profileId={profileId} today={today} profile={profile} />
+      {/* HIS OWN WORKOUT GOING ON NOW (his live report, 20 Dec 2026): at the top too, above a rest day's card. */}
+      <OwnWorkoutNow
+        profileId={profileId}
+        today={today}
+        weekNumber={liveWeek}
+        planHasSession={!!workout && (workout.exercises.length > 0 || !!workout.plannedActivity) && !(isMovedAway && movedAwayTo)}
+        equipmentAccess={profile?.equipment_access}
+        profile={profile}
+        exclusions={exclusions}
+      />
       <Suspense fallback={null}>
       <WhatHappenedSheet
         // THE TOUR'S STOP OPENS IT (22 Nov 2026): on today, or on the practice session's day when today has nothing.
