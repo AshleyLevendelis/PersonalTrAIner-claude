@@ -1140,7 +1140,9 @@ function scoreSelection(profile: UserProfile, mesocycle: MesocycleWeek[], exclus
     // carry days on a muscle or fat-loss goal went unflagged). Counts of this rule before 12 Dec are not comparable for
     // combat plans.
     const allowedCarryDays = profile.training_style === 'combat' ? COMBAT_CARRY_DAYS : 1
-    if (profile.fitness_goal !== 'conditioning' && profile.fitness_goal !== 'functional' && carryDays > allowedCarryDays) {
+    // ...and a fighter's two days hold on EVERY goal (P1, 20 Dec 2026): counts of this rule for combat conditioning and
+    // functional plans before 20 Dec are not comparable (they were exempt).
+    if ((profile.training_style === 'combat' || (profile.fitness_goal !== 'conditioning' && profile.fitness_goal !== 'functional')) && carryDays > allowedCarryDays) {
       violatedRules.add('carries_more_than_goal_needs')
       deductions.push({ rule: 'carries_more_than_goal_needs', weekNumber: 1, detail: `Carries on ${carryDays} days of a ${String(profile.fitness_goal).replace('_', ' ')} week (at most ${allowedCarryDays === 1 ? 'one' : allowedCarryDays})` })
     }

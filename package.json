@@ -842,6 +842,8 @@
     "measure:personas": "tsx scripts/audit-personas.ts",
     "measure:standards-panel": "tsx scripts/measure-standards-panel.ts",
     "test:standards-panel": "tsx scripts/test-standards-panel.ts",
+    "test:plan-pack-fixes": "tsx scripts/test-plan-pack-fixes.ts",
+    "measure:week-note-truth": "tsx scripts/measure-week-note-truth.ts",
     "mutate:standards-panel": "tsx scripts/standards-panel/mutate.ts",
     "test:persona-audit-fixes": "tsx scripts/test-persona-audit-fixes.ts",
     "measure:pathway-personas": "tsx scripts/measure-pathway-personas.ts",

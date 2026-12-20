@@ -1861,6 +1861,9 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   everywhere (Apply's free day, the day's clear, the recheck, which waits for the moves); the cleared-swap notice names
   every workout; a bare "cut it to 30" is minutes, and the coach's number beats his usual length
 
+### His ruling of 20 Dec 2026, sport classes
+- **Heavy lifting goes ON a hard class day: his ruling 20 Dec 2026, "Heavy on class days"** (over keeping his 6 Sep ruling and over asking each user): "hard days hard, easy days easy"; heavy lower body shares the class day (lift earlier, class later) so the days either side are light or rest. It REVERSES his 6 Sep "lighter sessions on class days" for hard sport classes. NOT BUILT yet (BACKLOG).
+
 ### His request of 19 Dec 2026, circuit scoring (`docs/plans/circuit-scoring.md`)
 - **AMRAP, EMOM and For Time, and a score at the end: his words 19 Dec 2026, "build the circuit scoring after the current
   work"** (the lead's design; CSCS the lead's). His words "AMRAP", "EMOM", "for time" and "as many rounds" are a design
