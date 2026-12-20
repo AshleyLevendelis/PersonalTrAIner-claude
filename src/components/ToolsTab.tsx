@@ -22,6 +22,8 @@ import { getRecordsBeaten, refreshPRCacheFromDB } from '@/lib/pr-engine'
 import { getAllItems, subscribeGroceryStore } from '@/lib/grocery-store'
 import { programHash, groceryHash } from '@/lib/app-route'
 // THE FULL-SCREEN ROUND FIELD, fetched only when a round fills the screen (3 Dec 2026: off the first paint).
+// THE SCORE AT A DESIGNED CIRCUIT'S END (circuit scoring, 19 Dec 2026): loaded only when one ends.
+const CircuitScoreSheet = lazyWithReload(() => import('@/components/timers/CircuitScoreSheet').then(m => ({ default: m.CircuitScoreSheet })))
 const RoundField = lazyWithReload(() => import('@/components/timers/RoundField').then(m => ({ default: m.RoundField })))
 import { RoundCard } from '@/components/timers/RoundCard'
 import { useTimers } from '@/hooks/useTimers'
@@ -287,7 +289,24 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
     : null
   const countdownSession = [todaysSession?.plannedActivity, todaysSession?.recommendedCardio]
     .find(p => !!p && !!timers.countdownPlanned && timers.countdownPlanned.activity === p.activity && timers.countdownPlanned.date === todayDate) ?? null
-  const logSheet = plannedRound ? (
+  // A DESIGNED CIRCUIT FROM THE CHAT (circuit scoring): its round carries the workout's name and today, and no plan
+  // session of today's matches it, so its end opens the score, never "What was this block?".
+  const designedRound = !plannedRound && timers.roundConfig?.planned && timers.roundConfig.planned.date === todayDate ? timers.roundConfig : null
+  const logSheet = designedRound ? (
+    roundToLog ? (
+      <Suspense fallback={null}>
+        <CircuitScoreSheet
+          open
+          onOpenChange={o => { if (!o) setRoundToLog(null) }}
+          profileId={profileId ?? ''}
+          config={designedRound}
+          summary={roundToLog}
+          liveWeek={liveWeek ?? null}
+          onSaved={line => { setLoggedNote(line); setRoundToLog(null) }}
+        />
+      </Suspense>
+    ) : null
+  ) : plannedRound ? (
     <Dialog open={!!roundToLog} onOpenChange={o => { if (!o) setRoundToLog(null) }}>
       <DialogContent data-testid="planned-round-log">
         {/* ENDED EARLY, THE TITLE SAYS WHAT WAS DONE ("4 of 5 rounds"), and the log's note the shape beside it. */}

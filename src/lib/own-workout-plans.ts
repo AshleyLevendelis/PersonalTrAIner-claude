@@ -52,6 +52,12 @@ export interface OwnPlan {
   onDates: string[]
   updatedAt: string
   deleted?: boolean
+  /**
+   * A DESIGNED CIRCUIT'S SHAPE (builder WA1, 19 Dec 2026): what the round timer runs, kept so the watch can start the
+   * phone's round timer at the design's numbers. On this phone only (the table has no column for it, and a migration
+   * is not worth it): a merge with the table keeps it, and another phone shows the stations one at a time instead.
+   */
+  circuit?: { stations: number; rounds: number; workSeconds: number; restSeconds: number }
 }
 
 const PLAN_SETS_MIN = 1
@@ -240,6 +246,9 @@ export function mergePlans(local: OwnPlan[], remote: OwnPlan[]): { merged: OwnPl
     if (!r || l.updatedAt > r.updatedAt) {
       byId.set(l.id, l)
       toSend.push(l)
+    } else if (l.circuit && !r.circuit) {
+      // The table never holds a circuit's shape: the newer copy from it keeps this phone's (WA1).
+      byId.set(l.id, { ...r, circuit: l.circuit })
     }
   }
   return { merged: [...byId.values()], toSend }
@@ -288,5 +297,5 @@ export function workoutFromPlan(plan: OwnPlan, date: string, mode: OwnWorkout['m
     }
     return lift
   })
-  return { ...base, name: plan.name, planId: plan.id, items }
+  return { ...base, name: plan.name, planId: plan.id, items, ...(plan.circuit ? { circuit: { ...plan.circuit } } : {}) }
 }

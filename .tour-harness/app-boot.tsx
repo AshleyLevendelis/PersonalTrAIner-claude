@@ -161,6 +161,26 @@ try {
   localStorage.setItem(`fitplan_tour_v1:${PROFILE_ID}`, 'done')
   localStorage.setItem('fitplan_last_tab', 'dashboard')
 } catch { /* a page without storage boots as a new phone, which a driver will see */ }
+// ?own-hotel / ?own-circuit: a saved workout of his put on today, as the chat's Apply writes it (INPUTS, WA1;
+// verify:watch-own): the hotel workout's moves, or a designed circuit with its shape.
+{
+  const q = new URLSearchParams(location.search)
+  const day = isoOf(new Date(anchorNowMs()))
+  const plans = [
+    ...(q.has('own-hotel') ? [{ id: 'plan-hotel', name: 'Hotel workout', onDates: [day], updatedAt: ANCHOR_ISO, items: [
+      { kind: 'cardio', key: 'c0', activity: 'Warm-up: march, arm circles, leg swings', minutes: '4' },
+      { kind: 'lift', key: 'l1', name: 'Push-Ups', exerciseId: getExerciseId('Push-Ups'), sets: 3, reps: '10-12', weight: '', restSeconds: 60 },
+      { kind: 'lift', key: 'l2', name: 'Dumbbell Bench Press', exerciseId: getExerciseId('Dumbbell Bench Press'), sets: 3, reps: '8', weight: '20', restSeconds: 90 },
+      { kind: 'lift', key: 'l3', name: 'Band Pull-Aparts', exerciseId: getExerciseId('Band Pull-Aparts'), sets: 2, reps: '15', weight: '', restSeconds: 45 },
+    ] }] : []),
+    ...(q.has('own-circuit') ? [{ id: 'plan-circ', name: '20-minute circuit', onDates: [day], updatedAt: ANCHOR_ISO,
+      circuit: { stations: 4, rounds: 3, workSeconds: 40, restSeconds: 20 }, items: [
+        { kind: 'cardio', key: 'c0', activity: 'Warm-up: march, arm circles, leg swings', minutes: '5' },
+        { kind: 'lift', key: 'l1', name: 'Push-Ups', exerciseId: getExerciseId('Push-Ups'), sets: 3, reps: '40s', weight: '', restSeconds: 20 },
+      ] }] : []),
+  ]
+  if (plans.length) try { localStorage.setItem(`fitplan_own_plans_v1:${PROFILE_ID}`, JSON.stringify(plans)) } catch { /* none */ }
+}
 
 // THE QA WALKER'S PEOPLE (11 Dec 2026): setup answers only, each a person a real coach would meet.
 const PERSONA = new URLSearchParams(location.search).get('persona')
@@ -400,6 +420,9 @@ const db: Db = {
     // ?today-missed / ?today-rest: today already marked missed, or made a rest day, as the day menu writes it (an INPUT;
     // verify:chat-session-buttons asks the chat to start it and expects Home's answer, never a started session).
     ...(new URLSearchParams(location.search).has('today-missed') ? [{ id: 'ws-today-missed', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs())), is_completed: false, felt: null, marked_missed: true }] : []),
+    // ?today-swapped: today's plan session swapped "instead" for his Hotel workout, as the chat's Apply writes it (an
+    // INPUT, WA1; verify:watch-own).
+    ...(new URLSearchParams(location.search).has('today-swapped') ? [{ id: 'ws-today-swapped', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs())), is_completed: false, felt: null, swapped_for_activity: 'Hotel workout' }] : []),
     ...(new URLSearchParams(location.search).has('today-rest') ? [{ id: 'ws-today-rest', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs())), is_completed: false, felt: null, deliberate_rest: true }] : []),
     ...(testingSets.length ? [{ id: 'ws-testing', profile_id: PROFILE_ID, date: testingThursday, is_completed: false, felt: null }] : []),
     ...(weekDoneDay ? [{ id: 'ws-weekdone', profile_id: PROFILE_ID, date: weekDoneDay.date, is_completed: true, felt: null, split_type: 'training', duration_minutes: 40 }] : []),

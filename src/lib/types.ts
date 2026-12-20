@@ -1245,6 +1245,12 @@ export interface ExerciseSetLog {
    * added_load_kg 15.
    */
   added_load_kg?: number | null
+  /**
+   * A CIRCUIT SET (circuit scoring, 19 Dec 2026): a weighted station of a designed circuit. It is in the lift's history and
+   * counts for personal bests, and NEVER drives progression (isCircuitSet, circuit-score.ts). Absent on every other set,
+   * and on a database that has not run the circuit migration.
+   */
+  circuit?: boolean
 }
 
 export interface CardioLog {

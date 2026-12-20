@@ -147,6 +147,7 @@ export const COACH_ACTIONS: Record<string, CoachAction> = {
   propose_set_delete: { family: 'logging', screen: 'screen', card: 'propose_set_delete', rule: none('a log already made; the set is read from his words and today\'s log, and named on the card before Apply') },
   propose_cardio_remove: { family: 'logging', screen: 'screen', card: 'propose_cardio_remove', rule: none('a log already made; the card names the log before Apply') },
   propose_circuit_log: { family: 'logging', screen: 'screen', card: 'propose_circuit_log', rule: none('built only from rounds, times and effort in his words (message-evidence)') },
+  propose_circuit_score: { family: 'logging', screen: 'screen', card: 'propose_circuit_score', rule: none('the score is read by the app from his words (scoreSaid); only on a circuit the app designed for today') },
   propose_cardio_log: { family: 'logging', screen: 'screen', card: 'propose_cardio_log', rule: none('past-tense cardio in his words (message-evidence)') },
   log_workout_session: { family: 'logging', screen: 'screen', rule: none('a session he says he did; written with an Undo') },
   log_workout: { family: 'logging', screen: 'screen', rule: none('sets in his words; the exercise must be named or on today\'s log') },
@@ -491,21 +492,31 @@ export function saysKitOnly(message: string | null | undefined): boolean {
 }
 
 /** The SHAPE he asked for: a circuit with stations, intervals, or none said. */
-export interface FormatSaid { format: 'circuit' | 'intervals' | null; stations: number | null; rounds: number | null; work: number | null; rest: number | null }
+export interface FormatSaid {
+  format: 'circuit' | 'intervals' | 'amrap' | 'emom' | 'fortime' | null
+  stations: number | null; rounds: number | null; work: number | null; rest: number | null
+  /** AN AMRAP'S OR EMOM'S MINUTES, OR A FOR TIME CAP, said with the format ("20-minute AMRAP", "EMOM 12", "20-minute
+   *  cap"): the block itself, the warm-up on top (circuit scoring, 19 Dec 2026). Absent: his minutes are the ceiling. */
+  blockMinutes?: number | null
+}
 const NUMBER_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 }
 const NUM = String.raw`(?:\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)`
-const FORMAT_WORD = String.raw`(?:circuits?|intervals?|hiit|tabatas?|${NUM}[\s-]*stations?(?:\s+circuit)?)(?!\s+(?:class(?:es)?|training\s+class(?:es)?|session\s+at\s+the\s+gym)\b)`
+/** THE SCORED SHAPES (circuit scoring, 19 Dec 2026): AMRAP, EMOM, "for time" (only as a workout's shape, never "pressed for time"). */
+const SCORED_WORD = String.raw`(?:amraps?|e2?moms?|every\s+minute\s+on\s+the\s+minute|as\s+many\s+rounds(?:\s+as\s+(?:possible|you\s+can|i\s+can))?|${NUM}\s+rounds?\s+for[\s-]+time|for[\s-]+time\s+(?:workout|circuit|session|wod))`
+const FORMAT_WORD = String.raw`(?:circuits?|intervals?|hiit|tabatas?|${SCORED_WORD}|${NUM}[\s-]*stations?(?:\s+circuit)?)(?!\s+(?:class(?:es)?|training\s+class(?:es)?|session\s+at\s+the\s+gym)\b)`
 /** Words that ask: a request, never a mention ("skip the intervals", "I did circuit training", "my HIIT class"). */
 const ASK = String.raw`(?:give\s+me|gimme|build(?:\s+me)?|make(?:\s+me)?|design(?:\s+me)?|write(?:\s+me)?|plan\s+me|set\s+me\s+up(?:\s+with)?|put\s+together|create|do\s+me|(?:can|could|may)\s+(?:i|we)\s+(?:have|do|get|try)|(?:can|could|would|will)\s+you\s+(?:give|make|build|design|set|write|do|put|create|plan)(?:\s+me|\s+up)?|let'?s\s+do|let\s+me\s+do|i'?ll\s+do|shall\s+we\s+do|i\s+(?:want|need|fancy)(?:\s+to\s+do)?|i'?d\s+(?:like|love)(?:\s+to\s+do)?|how\s+about|what\s+about|up\s+for)`
 const BETWEEN = String.raw`(?:\s+(?!(?:skip|skipping|drop|dropping|remove|cut|without|after|before|than|instead|did|done|had|class)\b)[\w'-]+){0,6}?`
 const ASKED = new RegExp(String.raw`\b${ASK}\b${BETWEEN}\s+${FORMAT_WORD}`)
 const NOUN_ASK = new RegExp(String.raw`^\s*(?:ok(?:ay)?\s+|right\s+|so\s+|actually\s+)?(?:(?:a|an|some)\s+(?:[\w'-]+\s+){0,4}?|\d{1,3}\s*-?\s*(?:minutes?|mins?)\s+(?:of\s+)?(?:[\w'-]+\s+){0,2}?)${FORMAT_WORD}`)
 /** He ASKS for a circuit, stations, intervals, HIIT or a tabata, in this clause; never a mention. */
-const OPENS_WITH = new RegExp(String.raw`^\s*${FORMAT_WORD}\s+(?:with|of|for|using|please|at\s+home|in\b)`)
+const OPENS_WITH = new RegExp(String.raw`^\s*${FORMAT_WORD}(?:\s+\d{1,2}(?:\s*(?:mins?|minutes?))?)?\s+(?:with|of|for|using|please|at\s+home|in\b)`)
+/** The message is the format alone, maybe with its minutes ("AMRAP 20", "emom 12 please"). */
+const SCORED_ALONE = /^\s*(?:amraps?|e2?moms?)\s*(?:\d{1,2}\s*(?:mins?|minutes?)?)?\s*(?:please|pls)?\s*$/
 function formatAsked(t: string): boolean {
   const clauses = t.split(/[,.;!?]|\s[-–—]\s/)
   // The message itself is the request when it opens with the shape ("circuit with the elliptical, ...").
-  if (!PAST_CLAUSE.test(clauses[0] ?? '') && OPENS_WITH.test(clauses[0] ?? '')) return true
+  if (!PAST_CLAUSE.test(clauses[0] ?? '') && (OPENS_WITH.test(clauses[0] ?? '') || SCORED_ALONE.test(clauses[0] ?? ''))) return true
   return clauses.some(c => !PAST_CLAUSE.test(c) && (ASKED.test(c) || NOUN_ASK.test(c)))
 }
 /**
@@ -528,12 +539,25 @@ export function formatSaid(message: string | null | undefined): FormatSaid {
   const restMin = /\b(\d)\s*(?:mins?|minutes?)\s*(?:off|rest)\b/.exec(t)
   const rest = restSec ?? (restMin ? Number(restMin[1]) * 60 : null)
   const tabata = /\btabatas?\b/.test(t)
-  const format = /\bcircuits?\b|\bstations?\b/.test(t) ? 'circuit' : 'intervals'
+  // THE SCORED SHAPES FIRST (circuit scoring): "an AMRAP circuit" is an AMRAP.
+  const scored = /\bamraps?\b|\bas\s+many\s+rounds\b/.test(t) ? 'amrap' as const
+    : /\be2?moms?\b|\bevery\s+minute\s+on\s+the\s+minute\b/.test(t) ? 'emom' as const
+      : /\bfor[\s-]+time\b/.test(t) ? 'fortime' as const : null
+  const format = scored ?? (/\bcircuits?\b|\bstations?\b/.test(t) ? 'circuit' : 'intervals')
   const clean2 = {
     stations: stations && stations >= 2 && stations <= 10 ? stations : null,
     rounds: rounds && rounds >= 1 && rounds <= 10 ? rounds : null,
     work: work && work >= 10 && work <= 180 ? work : null,
     rest: rest != null && rest <= 180 ? rest : null,
+  }
+  if (scored) {
+    // ITS MINUTES, SAID WITH IT: "20-minute AMRAP", "AMRAP 20", "AMRAP for 20 minutes", "EMOM 12", "a 15-minute cap".
+    const M = String.raw`(\d{1,2})\s*-?\s*(?:mins?|minutes?)`
+    const word = String.raw`(?:amraps?|e2?moms?|every\s+minute\s+on\s+the\s+minute)`
+    const m = new RegExp(String.raw`\b${M}\s+(?:of\s+)?${word}\b`).exec(t) ?? new RegExp(String.raw`\b${word}\s+(?:for\s+)?(\d{1,2})(?:\s*-?\s*(?:mins?|minutes?))?\b`).exec(t)
+      ?? new RegExp(String.raw`\b${M}\s+(?:time\s+)?cap\b|\bcap\s+(?:of\s+)?(\d{1,2})\b`).exec(t)
+    const n = m ? Number(m[1] ?? m[2]) : null
+    return { format: scored, stations: clean2.stations, rounds: scored === 'fortime' ? clean2.rounds : null, work: null, rest: null, blockMinutes: n != null && n >= 4 && n <= 30 ? n : null }
   }
   // TABATA IS ITS OWN SHAPE: 20 on, 10 off, 8 rounds, unless he said other numbers.
   if (tabata) return { format, stations: clean2.stations, rounds: clean2.rounds ?? 8, work: clean2.work ?? 20, rest: clean2.rest ?? 10 }

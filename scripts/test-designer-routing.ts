@@ -402,7 +402,7 @@ async function main() {
       check(`minutes in "${said}": ${want}`, minutesSaid(said) === want, minutesSaid(said))
     }
     check('a bare number is not "stated" (the coach\'s own number comes first)', minutesStated('cut it to 30') === null && minutesStated('30 mins') === 30)
-    check('the designer\'s minutes: his with a unit, the coach\'s, his bare number, then his usual', /minutes: minutesStated\(said\) \?\? argNum\('minutes'\) \?\? minutesSaid\(said\) \?\? Math\.min\(60,/.test(src))
+    check('the designer\'s minutes: his with a unit, the coach\'s, his bare number, then his usual', /minutes: (?:\(shape\.blockMinutes \? shape\.blockMinutes \+ 5 : null\) \?\? )?minutesStated\(said\) \?\? argNum\('minutes'\) \?\? minutesSaid\(said\) \?\? Math\.min\(60,/.test(src))
 
     const home = base({ equipment_access: 'home_gym' })
     check('a home-gym trainee "training at home today" has his own kit', homeKitHolds(home, 'training at home today, 30 mins') && homeKitHolds(base({ equipment_access: 'minimalist' }), 'home workout please') && homeKitHolds(base({ equipment_access: 'bodyweight' }), 'at home today'))

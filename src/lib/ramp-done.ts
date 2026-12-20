@@ -17,6 +17,7 @@ import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile } from './typ
 import { getAllAdaptationsChecked, type PlanAdaptationRow } from './plan-adaptations-store'
 import { constraintProfile, effectiveConstraints, type ActiveAdaptationLike } from './effective-constraints'
 import { getLastWorkingSessionDate, getSetsForDates } from './set-log-store'
+import { progressionSetsByDate } from './circuit-sets'
 import { layoffStatus, easesWeights, liftLayoff, slotLastDate } from './layoff'
 import { MAIN_LIFT_VARIATIONS } from './main-lift-variation'
 import { getExerciseId } from './exercise-db'
@@ -157,7 +158,8 @@ export async function readBlockRampDays(
   try {
     const [moves, setsByDate] = await Promise.all([
       getSessionMovesInRangeChecked(profileId, dates[0], dates[dates.length - 1]),
-      getSetsForDates(profileId, dates, { throwOnFail: true }),
+      // A CIRCUIT SET IS NO BUILD-UP TO A WEIGHT (circuit scoring; isCircuitSet).
+      getSetsForDates(profileId, dates, { throwOnFail: true }).then(m => progressionSetsByDate(m, profileId)),
     ])
     if (moves.failed) return null
     const sessions = dates.flatMap(date => {

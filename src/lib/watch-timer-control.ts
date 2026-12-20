@@ -94,6 +94,11 @@ export interface WatchTimerApi {
   lap(): void
   /** Opens the phone's own Log session for the finished round (Tools' sheet). */
   openLog(): void
+  /**
+   * A DESIGNED CIRCUIT OF HIS TODAY (WA1, watch-own.ts circuitRoundFor): the round for a `circuit:` key, read from what
+   * this phone holds for that workout, with its name and day; null when the key names nothing on today.
+   */
+  circuitFor?(key: string): RoundConfig | null
 }
 
 /**
@@ -169,15 +174,17 @@ export function applyWatchTimerCommand(c: WatchTimerCommand, api: WatchTimerApi,
   if (c.cmd === 'start') {
     if (c.kind === 'round') {
       const preset = ROUND_PRESETS.find(p => p.key === c.key)
+      // His own circuit today (WA1): the phone's own numbers for it, never the watch's.
+      const circuit = c.key.startsWith('circuit:') ? api.circuitFor?.(c.key) ?? null : null
       // The setup screen's own numbers (4 Dec 2026), else a tile's preset or his saved round.
-      const config = c.key === 'setup' ? c.config : c.key === 'custom' ? api.record.customRoundConfig : preset?.config
+      const config = circuit ?? (c.key === 'setup' ? c.config : c.key === 'custom' ? api.record.customRoundConfig : preset?.config)
       if (!config) return { did: 'no such round', say: WATCH_NO_SUCH_ROUND }
       // A SECOND TAP ON A TILE (the lead's review W4) never restarts the round running on it.
-      if (round && r.running && sameRound(r.roundConfig, config)) return { did: 'already running', say: `${preset?.label ?? 'Your round'} is already running on your phone.` }
+      if (round && r.running && sameRound(r.roundConfig, config)) return { did: 'already running', say: `${circuit?.planned?.activity ?? preset?.label ?? 'Your round'} is already running on your phone.` }
       // ...and on that round PAUSED part-way, carries it on rather than throwing the rounds away (the lead's review S4).
       if (round && !r.running && r.roundConfig && sameRound(r.roundConfig, config) && r.accumulatedMs > 0 && r.accumulatedMs < totalRoundSeconds(r.roundConfig) * 1000) {
         api.resumeRound()
-        return { did: 'resumed', say: `${preset?.label ?? 'Your round'} was paused on your phone, so it carried on from there.` }
+        return { did: 'resumed', say: `${circuit?.planned?.activity ?? preset?.label ?? 'Your round'} was paused on your phone, so it carried on from there.` }
       }
       if (over(totalRoundSeconds({ ...config, leadInSeconds: api.leadInSeconds }) * 1000)) return { did: 'too late', say: WATCH_START_OVER }
       // The countdown he chose, written onto the run as the phone's own Start does (RoundTimerSheet).

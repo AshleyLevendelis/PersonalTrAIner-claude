@@ -34,6 +34,7 @@ import { outgrownWeightKg, sessionRaiseCeilingKg } from './outgrown'
 import { progressionShape, findWeightStartKg } from './progression-engine'
 import { lifterContextOf, type LifterContext } from './lifter-context'
 import { getSetsForDate, getSetsForDates } from './set-log-store'
+import { progressionSets, progressionSetsByDate } from './circuit-sets'
 import { saveMesocycleWeek } from './mesocycle-persistence'
 import { patchBlockFromLiftedKg, lowerBlockFromKg, type LiftedAnchor } from './beat-target-offer'
 import { effortFromRpe } from './lift-effort'
@@ -709,7 +710,8 @@ export async function sweepCalibrationWeek(params: {
   const { weekNumber, dates } = scope
   const [moves, setsByDate] = await Promise.all([
     getSessionMovesInRange(profileId, dates[0], dates[dates.length - 1]).catch(() => [] as SessionMove[]),
-    getSetsForDates(profileId, dates),
+    // A CIRCUIT SET NEVER ANCHORS THE PRINTED PLAN (circuit scoring, 19 Dec 2026; isCircuitSet).
+    getSetsForDates(profileId, dates).then(m => progressionSetsByDate(m, profileId)),
   ])
   const mesocycle = current()
   const week = mesocycle.find(w => w.week_number === weekNumber)
@@ -768,7 +770,7 @@ export async function applyCalibrationAnchors(params: {
 }): Promise<CalibrationAnchorPlan> {
   const { profileId, profile, mesocycle, planCreatedAt, sessionDate, dayName, day } = params
   const weekNumber = getActiveMesocycleWeek(planCreatedAt, new Date(`${sessionDate}T12:00:00`), mesocycle.length || 4)
-  const sets = await getSetsForDate(profileId, sessionDate)
+  const sets = progressionSets(await getSetsForDate(profileId, sessionDate), profileId)
   const plan = planCalibrationAnchors(mesocycle, profile, weekNumber, dayName, sets, day)
   await Promise.all(plan.changedWeeks.map(w => saveMesocycleWeek(profileId, w)))
   return plan

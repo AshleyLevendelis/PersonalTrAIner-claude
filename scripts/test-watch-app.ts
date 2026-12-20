@@ -201,9 +201,9 @@ async function main() {
   check('the Exercise tab hands the watch the row it draws, today\'s and the days ahead\'s, and the watch link works out the build-up (today\'s warm-up logs counted, none for a day ahead)',
     (panelWu.match(/rampFrom: rowEx,/g) ?? []).length === 2 && !/watchRampFor/.test(panelWu)
     && /\.\.\.watchRampFor\(r\.rampFrom, dayLogs, r\.id, r\.restSeconds, held\)/.test(linkWu)
-    && /rows: rows\.map\(r => withFelt\(withRamp\(r, todayLogs, \{ draft: setDraft, extras: extraSetsFor \}\), todayLogs\)\)/.test(linkWu) && /d\.rows\.map\(r => withRamp\(r, \[\]\)\)/.test(linkWu))
+    && /planRows = rows\.map\(r => withFelt\(withRamp\(r, todayLogs, \{ draft: setDraft, extras: extraSetsFor \}\), todayLogs\)\)/.test(linkWu) && /d\.rows\.map\(r => withRamp\(r, \[\]\)\)/.test(linkWu))
   check('every exercise on the day goes to the watch, a movement-prep move (Kettlebell Swings) included: no filter on the list',
-    /const watchRows: WatchRow\[\] \| null = showsTodaysSession && workout && isPhoneApp\(\)\s*\? workout\.exercises\.map\(ex =>/.test(panelWu))
+    /const watchRows: WatchRow\[\] \| null = planOnWatchToday && workout && isPhoneApp\(\)\s*\? workout\.exercises\.map\(ex =>/.test(panelWu))
   const tsWu = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayStore.java'))
   check('the watch reads the same keys', /e\.optJSONArray\("warmups"\)/.test(tsWu) && /e\.optInt\("warmupsDone", 0\)/.test(tsWu) && /e\.optInt\("warmupRest", 0\)/.test(tsWu))
   const mainWu = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java'))
@@ -813,11 +813,11 @@ async function main() {
     check('...the watch\'s controls send a command to the phone and keep no clock of their own',
       /for \(String c : PhoneTimer\.controls\(t, PhoneTimer\.at\(t, PhoneLink\.phoneNow\(this\)\)\)\) small\(timerControls, c, v -> \{\s*sendTimer\(PhoneTimer\.commandOf\(c\), null, null, 0, aim\);/.test(m)
       && /e\.put\("type", "timer-cmd"\);/.test(m) && /PhoneLink\.send\(this, e\);[\s\S]{0,120}if \(!"start"\.equals\(cmd\)\) return;/.test(m))
-    check('...the Timers list offers the phone\'s round setups, its countdown lengths, the stopwatch and the lap timer, each starting the PHONE\'s timer; the bezel scrolls it; Home and the cardio start open it',
+    check('...the Timers list offers the phone\'s round setups, its countdown lengths, the stopwatch and the lap timer, each starting the PHONE\'s timer; the bezel scrolls it; Home, the cardio start and his circuit\'s start (WA1) open it',
       /for \(String\[\] r : TodayStore\.timerRounds\(this\)\) tile\(r\[1\], r\[2\], false, v -> sendTimer\("start", "round", r\[0\], 0\)\);/.test(m)
       && /for \(int m : TodayStore\.timerMinutes\(this\)\) tile\(PhoneTimer\.minutesLabel\(m\), "Countdown", false, v -> sendTimer\("start", "countdown", null, m \* 60\)\);/.test(m)
       && /sendTimer\("start", "stopwatch"/.test(m) && /sendTimer\("start", "lap"/.test(m)
-      && /\(screen == Screen\.LIST \|\| screen == Screen\.TIMERS\) && scroll != null/.test(m) && (m.match(/timers\.setOnClickListener\(v -> showTimers\(\)\);/g) ?? []).length === 2)
+      && /\(screen == Screen\.LIST \|\| screen == Screen\.TIMERS\) && scroll != null/.test(m) && (m.match(/timers\.setOnClickListener\(v -> showTimers\(\)\);/g) ?? []).length === 3)
     {
       const ts2 = read(`${W}TodayStore.java`)
       check('N2/N5: the watch shows a timer only for the account it holds and only from today (a timer finished yesterday is never read back)',
@@ -963,7 +963,7 @@ async function main() {
       const bridgeT = strip(read('src/lib/watch-bridge.ts')), provT = strip(read('src/hooks/useTimers.tsx'))
       check('...sent with every timer note, and a watch command is handed to the phone\'s timer store, which runs it with its own functions (loaded only when one comes)',
         /presets: watchTimerPresets\(rec\?\.customRoundConfig, rec\?\.selectedRoundConfig, getTimerPrefs\(ctx\.profileId\)\)/.test(bridgeT) && /e\.type === 'timer-cmd'[\s\S]{0,200}watchTimerCommand\(e, Date\.now\(\)\)[\s\S]{0,120}new CustomEvent\(WATCH_TIMER_COMMAND, \{ detail: cmd \}\)/.test(bridgeT)
-        && /addEventListener\?\.\(WATCH_TIMER_COMMAND, on\)/.test(provT) && /import\('@\/lib\/watch-timer-control'\)[\s\S]{0,600}applyWatchTimerCommand\(cmd, \{ \.\.\.v, record: recordRef\.current, leadInSeconds: v\.timerPrefs\.countdownSeconds, openLog \}\)/.test(provT)
+        && /addEventListener\?\.\(WATCH_TIMER_COMMAND, on\)/.test(provT) && /import\('@\/lib\/watch-timer-control'\)[\s\S]{0,1200}applyWatchTimerCommand\(cmd, \{ \.\.\.v, record: recordRef\.current, leadInSeconds: v\.timerPrefs\.countdownSeconds, openLog, circuitFor: \(\) => own \}\)/.test(provT)
         && /if \(out\.say\) globalThis\.dispatchEvent\?\.\(new CustomEvent\(WATCH_TIMER_SAID, \{ detail: out\.say \}\)\)/.test(provT))
       // W3: every action reads the record as last WRITTEN, so two commands in one batch act in order.
       const acts = ['start', 'startClock', 'startCountdown', 'stop', 'reset', 'lap', 'pauseRound', 'resumeRound', 'startRound']
@@ -1224,6 +1224,22 @@ async function main() {
     check('15k the app is portrait, never sensor-driven, and never asks for or sets a rotation',
       /android:name="\.MainActivity"[^>]*android:screenOrientation="portrait"/.test(man) && !/sensor|fullUser|unspecified/i.test((man.match(/screenOrientation="[^"]*"/g) ?? []).join(' '))
       && !/setRequestedOrientation|Settings\.System|ACCELEROMETER_ROTATION|USER_ROTATION/.test(allJava) && !/WRITE_SETTINGS/.test(man))
+  }
+
+  console.log('\n16. His own workouts on the watch (WA1, 19 Dec 2026: "build watch support for home and hotel workouts")')
+  {
+    const own = JSON.parse(watchTodayPayload({ date: '2026-12-19', title: 'Hotel workout', estimatedMax: null,
+      rows: [{ id: 'own:p:1', name: 'Push-Ups', sets: 3, reps: '10', suggestedLoad: 'BW', restSeconds: 60, done: 0, part: 'Hotel workout' }],
+      circuit: { key: 'circuit:p2', name: '20-minute circuit', line: '4 moves × 3 · 40s on, 20s off', warmUp: 'Warm up first, 5 min' } }) ?? '{}')
+    const ts16 = read(`${W}TodayStore.java`)
+    const keysSent = [...Object.keys(own.circuit ?? {}).map(k => `cc.optString("${k}"`), ...(own.exercises?.[0]?.part ? ['e.optString("part"'] : [])]
+    check('16a every key the phone sends for his workout (each lift\'s "part", the circuit\'s key, name, line and warm-up) is one the watch reads',
+      keysSent.length === 5 && keysSent.every(k => ts16.includes(k)), keysSent)
+    const main16 = strip(read(`${W}MainActivity.java`))
+    check('16b with nothing to lift and his circuit today, the watch opens on the circuit, before the cardio start; the warm-up line shows above Start',
+      /if \(s != null && s\.exercises\.isEmpty\(\) && s\.circuitKey != null && !WorkoutService\.LIVE\.running\) \{ showCircuit\(s\); return; \}\s*if \(\(s == null \|\| s\.exercises\.isEmpty\(\)\) && !WorkoutService\.LIVE\.running\) \{ cardioIndex = 0; showCardioStart\(\); return; \}/.test(main16)
+      && /private void showCircuit\([\s\S]{0,1400}s\.circuitWarmUp[\s\S]{0,900}mint\("Start circuit"/.test(main16))
+    check('16c his lifts\' screen is the plan\'s own (exerciseOf names his workout beside the plan\'s): no second flow', /line\(28\)\.add\(LiftFlow\.exerciseOf\(s\.exercises, x\)/.test(main16) && !/OwnFlow|ownFlow/.test(main16))
   }
 
   console.log(`\n${ran} checks ran`)

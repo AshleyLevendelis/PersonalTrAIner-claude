@@ -1,0 +1,62 @@
+// ---------------------------------------------------------------------------
+// THE CIRCUIT-SET READER (circuit scoring, 19 Dec 2026; circuit-score.ts holds the rest). Its own small file because the
+// set log and every progression reader load it on first paint, and the score's sheet, parser and store do not need to.
+//
+// One mark, two sources: the set row's own `circuit` column (after migration 20261219120000), or the phone's record of
+// the circuit sets its scores logged (before it, and on the phone that saved them). Personal bests and history never ask:
+// a circuit set counts there. Every progression reader asks and skips what it marks.
+// ---------------------------------------------------------------------------
+/** The phone's circuit scores (circuit-score.ts writes them; only their circuit-set marks are read here). */
+export const CIRCUIT_SCORES_KEY = (userId: string) => `fitplan_circuit_scores_v1:${userId}`
+
+const markKey = (date: string, exerciseId: string, setNumber: number) => `${date}|${exerciseId}|${setNumber}`
+
+interface MarksOnly { deleted?: boolean; circuitSets?: { date: string; exerciseId: string; setNumber: number }[] }
+
+/** The marks every score holds, as a set to ask. */
+function circuitMarksOf(records: readonly MarksOnly[]): Set<string> {
+  const out = new Set<string>()
+  for (const r of records) if (!r.deleted) for (const m of r.circuitSets ?? []) out.add(markKey(m.date, m.exerciseId, m.setNumber))
+  return out
+}
+
+function readMarks(userId: string): MarksOnly[] {
+  try {
+    const parsed = JSON.parse(globalThis.localStorage?.getItem(CIRCUIT_SCORES_KEY(userId)) ?? '[]')
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+/** A set row as the readers see it (server row or phone view). */
+export interface SetRowLike { circuit?: boolean | null; date?: string | null; completed_at?: string | null; exercise_id?: string | null; set_number?: number | null }
+
+/** IS THIS A CIRCUIT SET (pure): its own mark, else the scores' record of it. */
+function isCircuitSetIn(row: SetRowLike, marks: ReadonlySet<string>): boolean {
+  if (row.circuit === true) return true
+  const date = row.date ?? row.completed_at?.slice(0, 10) ?? null
+  if (!date || !row.exercise_id || row.set_number == null) return false
+  return marks.has(markKey(date, row.exercise_id, row.set_number))
+}
+
+/**
+ * IS THIS A CIRCUIT SET: the one reader every progression reader asks (the card's next weight, last time's numbers, the
+ * testing week's and the block build-up's sweeps). A timed station under fatigue is not a strength test.
+ */
+export function isCircuitSet(row: SetRowLike, userId: string | null | undefined): boolean {
+  if (row.circuit === true) return true
+  if (!userId) return false
+  return isCircuitSetIn(row, circuitMarksOf(readMarks(userId)))
+}
+
+/** The sets a progression reader may use: every row that is not a circuit set (one rule, isCircuitSet). */
+export function progressionSets<R extends SetRowLike>(rows: readonly R[], userId: string | null | undefined): R[] {
+  const marks = userId ? circuitMarksOf(readMarks(userId)) : new Set<string>()
+  return rows.filter(r => !isCircuitSetIn(r, marks))
+}
+
+/** A day's sets by date, circuit sets taken out (the testing week's and the block build-up's sweeps). */
+export function progressionSetsByDate<R extends SetRowLike>(byDate: ReadonlyMap<string, readonly R[]>, userId: string | null | undefined): Map<string, R[]> {
+  return new Map([...byDate].map(([d, rows]) => [d, progressionSets(rows, userId)]))
+}
