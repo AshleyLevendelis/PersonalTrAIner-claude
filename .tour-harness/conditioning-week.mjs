@@ -28,7 +28,11 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     return realFetch(url, init)
   }
 ` })
-await go('&sport=Tuesday,Thursday')
+// MONDAY AND WEDNESDAY (20 Dec 2026, builder S1): the harness lifts Wed/Fri/Sun/Mon. With the classes on Tuesday and
+// Thursday he lifts only BETWEEN them, and since his ruling "Heavy on class days" the best spread puts a heavy leg day on
+// Sunday, so Saturday (the day before it) is no longer a free day and the week has none. This section needs a week with
+// free days: classes on two lifting days take the leg sessions there, leaving Thursday and Saturday free.
+await go('&sport=Monday,Wednesday')
 check('0. the chat is up', (await until(() => ev(`!!document.querySelector('textarea')`), v => v === true, 40)) === true)
 const say = async t => {
   await ev(`(() => { const x = document.querySelector('textarea'); const s = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; s.call(x, ${JSON.stringify(t)}); x.dispatchEvent(new Event('input', { bubbles: true })) })()`)
@@ -45,7 +49,7 @@ console.log('\n1. His question gets the app\'s week, naming his days\n')
 const Q = 'What would you add to my training to improve my muay thai cardio and on which days?'
 check('1a. he asks', await say(Q))
 const reply = await until(() => after(Q), t => /Want me to add/.test(t), 60)
-check('1b. the answer names his classes and the easy days, at talk-test pace', /Muay Thai on Tuesday and Thursday/.test(reply) && /Easy: \w+day/.test(reply) && /talk through/.test(reply), reply.slice(0, 500))
+check('1b. the answer names his classes and the easy days, at talk-test pace', /Muay Thai on Monday and Wednesday/.test(reply) && /Easy: \w+day/.test(reply) && /talk through/.test(reply), reply.slice(0, 500))
 check('1c. two classes: nothing hard added', /nothing hard gets added/.test(reply) && !/Hard, \w+day/.test(reply), reply.slice(0, 500))
 check('1d. no zone, no flush, no grappling', !/\bzones?\b|\bflush|\bgrappl/i.test(reply))
 // THE ADD BUTTON MATCHES THE QUESTION'S COUNT (6 Dec 2026): "add it" over "Add it to my plan", "add these" over "Add these".
@@ -58,7 +62,7 @@ console.log('\n2. "Show me the full week" is the app\'s\n')
 const c0 = await calls()
 check('2a. he taps it', await tap('Show me the full week'))
 const week = await until(() => after('Show me the full week'), t => /Sunday:/.test(t), 40)
-check('2b. seven days, his class days as his hard sessions, the guardrail', ['Monday:', 'Tuesday:', 'Wednesday:', 'Thursday:', 'Friday:', 'Saturday:', 'Sunday:'].every(x => week.includes(x)) && /Tuesday: Muay Thai \(your hard session\)/.test(week) && /slow down/.test(week), week.slice(0, 600))
+check('2b. seven days, his class days as his hard sessions, the guardrail', ['Monday:', 'Tuesday:', 'Wednesday:', 'Thursday:', 'Friday:', 'Saturday:', 'Sunday:'].every(x => week.includes(x)) && /Monday: Muay Thai \(your hard session\)/.test(week) && /slow down/.test(week), week.slice(0, 600))
 check('2c. ...without a call to the coach', (await calls()) === c0, { before: c0, after: await calls() })
 await shoot('conditioning-week-full')
 

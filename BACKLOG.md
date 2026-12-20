@@ -48,8 +48,22 @@ Newest first. One line each.
   - NOT BUILT: a running goal's run days are taken out before the split and are not seen by the placement (a leg day can
     still land next to a quality run; the hard-day budget does not move lifting); a session he moves onto a class day by
     hand gets the line, one moved off loses it (derived, by design).
-  - VERIFIED: test:class-day-heavy (41 checks; mutations in the report), verify:class-day-heavy, the gates reading the
-    changed files, test:quality, test:standards-panel, test:bundle (budgets +1 each, measured). Needs the `chat-gemini`
+  - A KNOCK-ON, FOUND BY A DRIVER: when he lifts only BETWEEN his classes (the chat harness: lifting Wed/Fri/Sun/Mon,
+    classes Tue/Thu), the best spread now puts a leg day on Sunday, so Saturday stops being a free day and the coach's
+    conditioning week (conditioning-week.ts: an easy base never the day before a class or heavy legs) finds none and says
+    so honestly. The week itself is better (one back-to-back pair, not more); `verify:conditioning-week` was re-pointed at
+    classes on two lifting days (Mon/Wed), the property it needs being a week with free days. OPEN for the lead (CSCS): an
+    easy talk-pace session the day before heavy legs costs little, so that conditioning-week rule may be stricter than it
+    needs to be; not changed here.
+  - VERIFIED: test:class-day-heavy (43 checks; 21 mutations, 20 caught, 1 equivalent: scoring "on a class day" ahead of
+    "back-to-back pairs" changes nothing, because a leg day on a class day never adds a hard day, so the two never
+    disagree), verify:class-day-heavy (6 checks, read on screen at 390px; 3 mutations, 3 caught). Five gates that pinned
+    the 6 Sep rule re-pointed (test:concurrent-activity, test:setup-sports, test:coach-proactive, test:readiness and the
+    app-decisions length limit), each with the easy-class case kept beside it. 382 test/verify gates that read the changed
+    files run green (two drivers failed only when run three at a time and pass alone), test:standards-panel identical to
+    the base (46 soft, 0 hard), test:quality (its grid holds no sport, so unchanged by construction), test:bundle (budgets
+    +1 each, measured; the base was already 1 over on two). The commit message's "24 mutations, 23 caught" was wrong: it
+    is 21 and 20, as here. Needs the `chat-gemini`
     and `coach-reach-out` deploys for the coach's half (prompt, clash rule on the server copy); the plan and the screen
     are frontend.
 - [x] **HIS APPROVAL OF THE WATCH (WA1) AND CIRCUIT SCORING (C1) WORDING, 20 DEC 2026: "Yes"**, asked "Do you approve both sets of wording?" with examples shown: the watch's "YOUR CIRCUIT", "Start circuit", "Warm up first, N min", "4 moves x 3 · 40s on, 20s off", "HOTEL WORKOUT · 2 OF 3" and the phone's "From your watch: …"; and every C1 line listed in the C1 entry below (the scored shapes, the score sheet, the timer, the coach's score card, the receipts, two why-sheet lines). Merged by the lead after a full sweep on the combined branch.
