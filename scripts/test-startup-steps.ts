@@ -47,7 +47,7 @@ async function main() {
   const app = strip(readFileSync('src/App.tsx', 'utf8'))
   const chain = app.slice(app.indexOf("startupStep('adaptation sweep'"), app.indexOf('.catch(console.error)', app.indexOf("startupStep('adaptation sweep'")))
   check('the chain starts from the adaptation sweep, inside its own step', chain.length > 0 && /startupStep\('adaptation sweep', \(\) => adaptationSweep \?\? null, null\)/.test(chain))
-  for (const name of ['checkForBlockReview', 'checkForConsistencyHold', 'reconcileToStatedCeilings', 'checkForLoadSuggestions', 'checkForWeightBasisOffer', 'checkForBeatTargetOffer']) {
+  for (const name of ['checkForBlockReview', 'checkForConsistencyHold', 'reconcileToStatedCeilings', 'checkForLoadSuggestions', 'checkForWeightBasisOffer']) {
     const at = chain.indexOf(`${name}(`)
     const before = at < 0 ? '' : chain.slice(Math.max(0, at - 400), at)
     const step = before.lastIndexOf('startupStep(')

@@ -112,6 +112,18 @@ async function main() {
   check('...and a turn with no check is never rewritten to her sentence', pregnancyLastResort({ reply: PLAN_PROMISE_FLOOR, source: 'floor' }, null, PLAIN_FLOOR).reply === PLAN_PROMISE_FLOOR)
 
   console.log('\n4. Wired into the coach\'s plain turn')
+  // PREGNANCY NOT KNOWN (the lead's re-review of W6, item 4; fails safe): the advice half only, no new app sentence.
+  console.log('\n2b. Pregnancy not known: an eat-less reply is refused; no referral is demanded and no sentence of the app\'s added')
+  const nk = pregnancyEatingCheck('not known', EXAM)
+  check('a check exists for a list not known, on the same eating turn', nk !== null)
+  check('...and none on a symptom turn or a training turn', pregnancyEatingCheck('not known', 'I feel faint, should I eat more?') === null && pregnancyEatingCheck('not known', 'how hard should my sets be?') === null)
+  const cut = "Trim your portions a little and you'll drop a kilo a month."
+  check('...a reply advising eating less is refused', !!nk && nk.test(cut) !== null, nk?.test(cut))
+  check('...a reply naming nobody but advising nothing of the kind stands (no referral demanded)', !!nk && nk.test("Keep your meals as they are and keep training.") === null)
+  check('...it adds no sentence of the app\'s: no floor, so the turn\'s own last resort stands', !!nk && nk.floor === undefined
+    && pregnancyLastResort({ reply: 'the claim floor', source: 'floor' }, nk, 'silent').reply === 'the claim floor')
+  check('...its retry says pregnancy is not known (never "she is pregnant") and names no professional', !!nk && /not known/.test(nk.nudge()) && !/she is pregnant/i.test(nk.nudge()) && !/midwife|GP\b|doctor/i.test(nk.nudge()))
+  check('...a pregnancy known to be false still has no check', pregnancyEatingCheck(false, EXAM) === null && pregnancyEatingCheck(undefined, EXAM) === null)
   const code = index.replace(/^\s*\/\/.*$/gm, '')
   const plain = code.slice(code.indexOf('const claimFloor = planClaimFloorText();'), code.indexOf('return new Response(\n        JSON.stringify({ reply: finalReply })'))
   // 6 Dec 2026 (the lead's safety review): her message as every check reads it, the question being expanded on a "more

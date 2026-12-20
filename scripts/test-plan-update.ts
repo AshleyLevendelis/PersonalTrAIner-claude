@@ -181,6 +181,7 @@ async function main() {
       'src/lib/kit-change.ts': 'rebuildAgainstProfile and slot substitution (driven above)',
       'src/lib/load-suggestions.ts': 'patches weights in weeks of the plan',
       'src/lib/pending-action-executor.ts': 'the coach: rebuildFromCurrentWeek, swaps, adds, an emptyRestRow (driven above)',
+      'src/lib/reforecast.ts': 're-prices weights in weeks of the plan it read (through the beat-target writer); its Undo puts back weeks as they were',
       'src/lib/plan-adaptations-store.ts': 'substitution and rebuild for an injury (driven above)',
       'src/lib/screen-ban.ts': 'banExerciseFromMesocycle (driven above)',
       'src/lib/screen-edit-undo.ts': 'puts back weeks of the plan as they were',

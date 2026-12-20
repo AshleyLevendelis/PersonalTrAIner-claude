@@ -2,6 +2,256 @@
 
 Newest first. One line each.
 
+- [ ] **WEIGHTS THAT GO UP, W7 (19 DEC 2026, builder W7, branch `claude/weekly-progression-4`): THE LEAD'S RE-REVIEW OF
+  W6 (N1-N3, ITEMS 2, 4, 5, 7, THREE FIXTURES), ALL FIXED.** Main merged in first (the 26 themes; total bundle budget
+  re-measured 4364, so 4365). CSCS calls mine unless marked. Every fix has a check that FAILS on the old code, proven by
+  putting the old code back (37 mutations, 37 caught, listed per item).
+  (N1) THE FORECAST RAISED AFTER A SESSION THE CARD HOLDS. ONE definition now, `sessionHoldReason` (progression-engine):
+  red flag, cut short of its sets, Too hard, a prescribed set short of the range ITS date prescribed; the card's hold and
+  the forecast both read it. No forecast while a red flag's 48-hour quiet holds, and the session on the red flag's day never
+  raises a week afterwards (CSCS: a red flag changes nothing in the plan; one bad session is no evidence of more). The
+  session is judged on ITS OWN DAY's row (reps and set count), never the first row in its week. His example pinned: 100 x
+  10, 6, 4 on a 6-8 marked Hard: the card holds at 100, the forecast does not move. NEW `test:forecast-holds` (32 checks;
+  9 of 9 caught, the sweep's red-flag reads driven through `applyReforecast` on the fake database). FOUND ON THE WAY:
+  `test:reforecast`'s fixtures were all CUT-SHORT sessions (2-3 sets of a 4-set lift), which the card would hold; padded
+  to whole sessions. The why-sheet's re-forecast line adds "or a session that earned no step (too hard, short, or stopped
+  for a symptom)" (kept under 400 characters).
+  (N2) THE COACH DID NOT SEE HIS "THAT LOOKED EASY" PICK. Today's rows for the coach (`todaysCardRows`) apply his pick with
+  the card's own rule (`withEasySteps`, read with `readEasySteps`, one reader for the card and the chat), and once he has
+  picked the coach is told the pick ("He picked 55 kg today...") instead of "the card asks him". `test:session-review`
+  6t-6y (6 of 6 caught). FOUND: my mutation harness read stdout only and this gate prints its failures to stderr, so the
+  first round read 0 of 6; fixed (stdout and stderr), re-run 6 of 6.
+  (Item 5 + N3) A REBUILD STAMPED A FORECAST AS LIFTED. `carriedMark` (keep-his-lifts): a carried forecast stays
+  `log_forecast` with no `load_from_log`, on both carry roads (his main lift's floor, and his lift brought back in place
+  of a fresh one); a row holding both marks keeps both. A forecast written over a row already LIFTED keeps the lifted mark
+  (the floor no settle pass may lower: CSCS, the forecast only raises, so the floor is right) and the coach calls the
+  number the plan's forecast (`coachLoadSourceKey` reads `log_forecast` before `load_from_log`, today's card still wins).
+  `test:forecast-holds` §5 (5 of 5 caught; the first fixture handed back an unchanged day whole and proved nothing, made a
+  genuinely rebuilt day).
+  (Item 7) THE SAVE-BACK of weeks the screen changed during the sweep goes through `saveAllOrNothing` (`settleAdopted`,
+  the one function App calls), and its failure line rides on `said`, never overwritten by the success line (the Undo goes
+  with it: the phone and the store no longer agree). `test:reforecast` item 7 (3 of 3 caught). No new wording: the existing
+  part-saved line.
+  (Item 4) PREGNANCY "NOT KNOWN" gets the eat-less check, the ADVICE half only (`pregnancyEatingCheck`): a reply telling
+  them to eat less is refused and retried; no professional is demanded and no sentence of the app's is added (the check has
+  no floor, so the turn's own last resort stands; referral wording is his band). The model-facing retry note says
+  pregnancy is not known, names no professional. `test:pregnancy-eating` §2b (5 of 5 caught). Needs `chat-gemini`.
+  (Item 2) THE BUTTONS NAME THE WEIGHT THE ROW WILL SHOW. Both answers go through the row's own weight function
+  (`withWorkingLoadKg`: his kit, a stated heaviest, the table) where the card's notes are made, so the card, its buttons,
+  his pick and the coach all see the clamped pair; both landing on one weight is no question, and the line says the
+  weight instead. A dumbbell lift says "a hand" on the question, the buttons and that line. `test:ticker-steps` 2s-2y (7 of
+  7 caught); `verify:easy-ask` 11/11, screenshot read.
+  (Fixtures) `test:reforecast` §3's tick check now binds (the weeks ahead at 3-5 against a 6-8 session: an Epley read of a
+  tick goes past it there; "tick always false" caught) and §5's barred lifters bind (a 100 kg bench, where a free lifter's
+  one session is two steps and a barred lifter's one; asserted the free lifter moves more; removing `catchUpBarred` from
+  `progressionShape` caught). `repsOn` is gone: the own-day row (N1) is held by `test:forecast-holds` §3.
+  NEW WORDING FOR HIS SIGN-OFF: "That looked easy last time. Go up 2 kg or 4 kg a hand today?"; buttons "+4 kg (24 kg a
+  hand)"; the line when the kit leaves one answer: "Every set at 10 reps two sessions running: up to 24 kg a hand today,
+  the heaviest you have." (or "...: held at 24 kg a hand, the heaviest you have. The reps go up instead."); the why-sheet's
+  re-forecast line (above). Coach-facing only: "He picked 55 kg today on the card's "That looked easy" question: that is
+  today's weight", and the not-known eating retry note.
+  `test:standards-panel` identical to W6's head (585 checks, 46 soft breaches, 0 hard). DEPLOYS: frontend on merge;
+  `chat-gemini` (item 4, the why-sheet line). No migration. NOT DONE: the coach still has no card for the question
+  (words only, as W6 named); a rebuild carrying an earned number that was neither lifted nor forecast (the plan's own
+  estimate) still stamps it as lifted, as before (named, not changed here).
+  FULL SWEEP (separate worktrees, never an edited tree; 110 `test:` at 64210cf, the other 482 and `test:quality` at
+  3855871, whose only code change since is two helpers un-exported): `test:` 585 of 592 in lanes. Environmental: 
+  `test:meal-quality`, `test:schema-parity` (no database), `test:coach-exam-fresh` (the coach changed: re-run the exam on
+  his machine). `test:onboarding-reachable` needs a build first, passed after one. Fixed in response and re-run green:
+  `test:bundle` (re-download 601, so 602; total 4367, so 4368) and `test:no-dead-code` (two helpers un-exported).
+  `test:qa-wording` FAILS IDENTICALLY ON `main` ("the page is a dark scheme by default", from the themes work): not this
+  branch's, left for its owner. `test:quality` PASSED, 0 of 9,216 under 7.2. `verify:` 305 of 309 in a 3-wide lane:
+  `verify:rls` environmental; `verify:meal-refit`, `verify:meal-food-edit`, `verify:coach-hello` each PASSED run alone
+  (load collisions, as in W6's sweep).
+- [ ] **WEIGHTS THAT GO UP, W6 (19 DEC 2026, builder W6, branch `claude/weekly-progression-4`): THE LEAD'S REVIEW OF W4+W5
+  (ITEMS 1-11, ALL FIXED) AND HIS PLAYBOOK'S "THAT LOOKED EASY" QUESTION.** Main merged in first (docs/PLAYBOOK.md read).
+  CSCS calls mine unless marked, basis here. Each item has a check that FAILS on the old behaviour (mutation-proven:
+  `test:reforecast` 64 checks, 24 of 25 mutations caught, the 25th a duplicate cap now deleted; `test:ticker-steps` 42
+  checks, 10 of 11, the 11th an equivalent mutant: a barred lifter's one-step ceiling makes the two answers equal, so the
+  question cannot appear with or without the explicit guard; `verify:easy-ask` NEW, 11 checks, 7 of 7).
+  (1) OUTLIERS: the re-forecast reads the session's SETS through the testing week's reader (`readTestedSets`): impossible
+  and confirmed-outlier reps out, an untyped tick supports its own weight (said in more reps it comes down, never up), and
+  no week ahead past 1.1x the heaviest lifted (1.2x answered with nothing Hard). The fixtures are built from real sets
+  through `groupSetsBySession` (a 212-rep set makes the app's own stored max absurd: the old forecast read that).
+  (2) ONE SESSION'S MOVE: the card's kept-up path takes the plan's number only up to `sessionRaiseCeilingKg` from what he
+  lifted (one step for a barred lifter; no lifter shape given reads as barred); the re-forecast writes at most one
+  session's move a week (first week from the heaviest lifted, then from the week before as printed). Card line where it
+  stops short: "Last session done as planned — X kg today, on the way to this week's Y kg." (new wording).
+  `measure:load-progression` before/after: accessories and honest lifters unchanged within a step; the never-answering
+  ticker's main lifts caught up 2/5 -> 1/5 by week 15 (the silent two-step became the question; wk15 gap 0.95 -> 0.93).
+  (3) LATE PREGNANCY: the forecast ends with `holdLatePregnancyWeeks` over the weeks it wrote; a forecast crossing 28 weeks
+  never rises in a 28+ week (fixture: the late week at lower reps, which early in pregnancy climbs).
+  (4) NOT KNOWN: a health list not read stops the re-forecast (`healthConditionsKnown`); in `chat-gemini` the fat-loss
+  mark, the fat-loss silence and the More-detail gate ask `cautiousHealth` (not known reads as pregnant and with a
+  condition). DELIBERATELY NOT the red-flag sentence (`offerWordsProblem`): its pregnant words send someone to a midwife,
+  its ordinary words (999, NHS 111 or GP) reach everyone, pregnant included, so for "not known" the ordinary ones are the
+  safe ones; no new medical wording (Ashley's band).
+  (5) FORECAST MARKER: forecast rows carry `load_source: 'log_forecast'`, never `load_from_log`, so the coherence clamps,
+  the one-weight pass and the ramp pricer treat them as printed plan; the screen shows an estimate; the coach is told
+  "the plan's forecast from your own logged sets: about a step a week from what you lifted, a target until you lift it"
+  (new wording). Grep of `load_from_log` readers: exercise-plan loadSetByAnotherRoad / clamps, calibration-anchor,
+  coach-load-source: all now see a forecast as plan.
+  (6) UNDO: remembered ON THE PLAN, keyed on the logged SESSION: every row of each lift after the live week, in every block,
+  carries `forecast_undone: <session id>`; that session never re-forecasts the lift again (next day, a new block's carry,
+  another phone); a newer session does. The phone's localStorage key is gone. NAMED LIMIT: a rebuild that regenerates rows
+  drops the mark (the next re-forecast of that same session could then apply once more).
+  (7) WRITES: saves are ALL OR NOTHING (`saveAllOrNothing`: a failure puts back what landed; a put-back that fails is named
+  by week on the line). A plan that changed on screen while the save ran: weeks the screen still holds as read take the
+  forecast (line + Undo cover only those); a week changed meanwhile keeps the screen's version, saved back (`adoptOnto`).
+  New lines: "Your next weeks couldn't be updated from your log just now, so they're as they were. It tries again after
+  your next session." and "Only part of that saved: weeks N, M changed and the rest didn't. Reopen the app to see your
+  plan as stored." Undo's save is all or nothing too.
+  (8) ONE WEEK AT A TIME, THE SHARED WAY: each loading week is written alone (`throughWeekInBlock`), climbing by
+  `statedClimbKg` (its own cap, a bound week pinned to the week before by `pinHeldWeek`); a week he set himself is left;
+  the deload is its fraction of the LAST loading week as finally printed. Found on the way: the step was taken from an
+  unrounded target (82 not 82.5), which made every later week a plate short; the climb now steps from the week as printed.
+  (9) OWN WORKOUTS: the card's `planSessionSets` rule: a session on a date whose plan day does not hold the lift is read
+  past when lighter than the one before (at least as heavy it counts, as on the card).
+  (10) BREAKS: no raise when his last session of the lift of ANY kind (a deload week's included) is 10+ days before today
+  (the layoff bands' first threshold); the card eases the first session back instead.
+  (11) A KNOWN HEALTH CONDITION is barred from catch-up (`catchUpBarred`, `lifterContextOf().healthCondition`). Knock-on,
+  accepted: such a lifter's testing-week main lift gets the LIGHT ramp (it already never priced later blocks off a full
+  ramp; fails safe).
+  THE PLAYBOOK (his 19 Dec answers, section 4): "automatic for normal steps; ASKS when a lift looks clearly too easy".
+  Clearly too easy (the lead's definition): 3+ reps over the range's top on the LAST prescribed set, or every set at the
+  top two sessions running with no effort answer. The card then asks (new wording, his words said on the day): "That
+  looked easy last time. Go up 2.5 kg or 5 kg today?" with "+2.5 kg (92.5 kg)" / "+5 kg (95 kg)" buttons (44px), one
+  normal step or two, the larger inside one session's cap (10% lower-body compound, 5% else) and the question only when
+  the two differ; the line above it: "Well past 6 reps on your last set last time: pick your step below." / "Every set at
+  10 reps two sessions running: pick your step below." (it names no weight: the screenshot caught a first version saying
+  "95kg for now" after he had picked 92.5). Shown before an answer: what the rules earn without the question (two steps
+  where his 11 Dec "2 past the top" already gives them, else one). His pick is kept for that date on that phone (as the
+  bodyweight offer is) and the question goes once a working set is logged. Barred lifters: one step, no question. The
+  coach is told the card's question in each lift's dose line and to offer the same two steps, never a third number (the
+  dose lines are built on the phone and sent with each turn, so this needs only the frontend; the why-sheet line needs the
+  `chat-gemini` deploy). It REPLACES W5's silent two-step ('top_twice' is gone from `stepsEarned`) and the
+  outgrown jump where it would have been more than two steps (CSCS cost, named: a lift far past the range now climbs at
+  most two steps a session unless he answers; the question is the lever). Why-sheet's progression and re-forecast lines
+  rewritten. NOT built: the coach's own card for the question (the coach offers it in words); a phone-independent record
+  of his pick.
+  VERIFIED: tsc clean; `test:reforecast`, `test:ticker-steps`, `verify:easy-ask` (screenshots read), `verify:reforecast-
+  line` 27/27; `test:standards-panel` identical to W5's head.
+  FULL SWEEP at ec8c7d0 (separate worktrees, never an edited tree): `test:` 587 passed of 590, the 3 environmental
+  (`test:meal-quality`, `test:schema-parity`: no database here; `test:coach-exam-fresh`: the coach changed, the exam
+  must be re-run on his machine); `test:quality` PASSED (run at 68e71cd: the later fixes touched no generation code);
+  `verify:` 304 of 308 in a 3-wide lane, `verify:rls` environmental, and `verify:meal-refit`, `verify:meal-food-edit`,
+  `verify:chat-one-off-sport` each PASSED run alone (load collisions in the parallel lane, nothing of this change). The
+  first sweep (68e71cd) found 4 real failures, all fixed and re-run green: `test:bundle` (the re-forecast's new imports
+  had entered the first-paint bundle, 483 -> 759 kB; App now loads it on demand, first paint 756 of 758; total measured
+  4352, budget 4353), `test:no-dead-code` (four helpers un-exported), `test:lift-effort` (four checks pinned the
+  behaviour items 2 and the playbook changed: re-anchored with the reason) and `test:app-decisions` (the two rewritten
+  lines over 400 characters).
+- [ ] **WEIGHTS THAT GO UP, W5 (19 DEC 2026, builder W5, branch `claude/weekly-progression-4`): THE BROWSER DRIVER FOR
+  THE WEEKS-AHEAD LINE, STEP 3 (THE TICKER) AND STEP 6 (THE FOUR SMALL DEFECTS) BUILT; the full sweep below.** CSCS calls
+  mine, basis here. (1) `verify:reforecast-line` NEW, the whole app (App.tsx) at 390x844, `app-boot.html?reforecast-log`
+  (today's main lift logged 10 kg over the plan at the top of its range, session NOT finished: input only): no line and
+  next week's saved weight untouched before Start and while running; Finish draws one line naming the lift and its from →
+  to (from = next week's printed number); next week's SAVED and DRAWN (Full Program, Next week) weight is the new one, this
+  week's is not; Undo puts it back (saved and drawn), says so, and the next morning (he comes back to the app) reads the
+  same log and does NOT move it again; a fresh run, Finish, a "Whole block" removal on Thursday, then Undo says "Your plan
+  has changed since, so there is nothing to put back." and the weeks stay. 27 checks; 8 mutations, 8 caught (line not
+  drawn, Undo saves nothing, mid-session counted, Undo not remembered, Undo ignores a plan change, wrong "from", Undo not
+  redrawn, Finish not counted). FOUND ON THE WAY: my first fixture logged "today's" sets at 23:03 YESTERDAY (the harness's
+  anchor is local midnight), which looked exactly like the app moving the plan mid-session; it does not (the fixture now
+  logs at 09:0x). (2) STEP 3: every prescribed set at the top of its OWN range two sessions running, no effort answer
+  either time, the last no lighter than the one before: TWO steps (`stepsEarned` 'top_twice'), inside one session's cap
+  (10% lower-body compound, 5% else, never below one step), never for a lifter barred from catching up (beginner, novice
+  spinal lift, flagged joint, "Other", pregnancy, level / injuries / health list not known). CSCS basis: the plan's own
+  "ticked at the top every set, every session is a signal to push faster"; two sessions is the 2-for-2 rule's evidence
+  bar; the per-session cap is the lead's S6 and is not loosened. MEASURED (`measure:load-progression`, X=20%, ticks, no
+  offers): accessories caught up 15/183 → 32/183, sessions under 0.90 84% → 78%; MAIN lifts 5/30 → 5/30, end-of-plan
+  quartile gap 0.85 → 0.87. THE PLAN'S TARGET (a ticker 20% strong within 10% by week 7) IS NOT MET and cannot be under the
+  current rules: traced (`--trace base --behaviour ticks`), a main lift gets ONE session a week and three loading weeks a
+  block, a deload breaks the chain, and the 5% cap holds an upper-body lift under 100 kg to ONE 2.5 kg step whatever it
+  earns (bench 77.5 → 97.5 over 16 weeks against a true 121). For the lead: what would move it is (a) the chain carried
+  across a deload into the resume (two silent tops before it → two steps after), (b) a wider upper-body cap, or (c) asking
+  "How was it?" of a ticker more visibly (his band). I did not take (a) or (b): a coach with no effort reading would not
+  jump an upper-body lift more than ~5% a session. (3) STEP 6, each RE-MEASURED on the old code first (the gate's checks
+  fail there, 10 of 31): DEFECT 1 confirmed: a 50-62 kg stack's 7.5% step snaps to 5 kg (10% of 50) and tripped reps first
+  while 45 kg stepped; the card (`stepsEarned`, `tooEasyMove`) now reads the implement's SMALLEST real step, as the printed
+  plan does; the step taken is unchanged. DEFECT 2 confirmed: top on every set on a 20 kg dumbbell press held at 20 (reps
+  first) while one rep short took the plan's 22; a reps-first session that kept up now takes the plan's higher number
+  (`cardLoadFor`); "Too easy" for a barred lifter keeps the lead's R5b reps first (its sentence promises the hold). DEFECT
+  3 NOT A DEFECT as stated: a pre-11 Dec bottom-of-range tick already follows the plan's next number (`cardLoadFor` keptUp);
+  it holds only where the plan itself holds; reading it as the top would credit reps nobody logged. Pinned, no change.
+  DEFECT 4 confirmed, both places: no effort answer read as 0 in reserve in the under-loading reading (`stepsEarned`) and
+  the resume after a deload into a new range (`resumeAfterDeloadKg`: 100 x 10 x 3, no answer, into 10-12 gave 90 where
+  "About right" gave 95); silence now reads 2 in reserve, "Too hard" still 0 (the lead's "an untyped tick is done as
+  prescribed, never 0 in reserve"). CHECKS: `test:ticker-steps` NEW (31 checks; 15 mutations, 14 caught; the 15th, the
+  engine's barred-lifter guard, is an equivalent mutant: `stepsEarned` returns one step for them anyway, the guard only
+  saves a read). `test:lift-effort` O7 RE-ANCHORED (it pinned four silent tops = one step, exactly what step 3 changes;
+  now one top after a short session = one step, O7c two silent tops = two). `measure:load-progression` gains `--behaviour`
+  for its trace. Why-sheet: the `stepsEarned` line rewritten (the ticker; the kit's smallest step). Bundle +1 kB (first
+  paint MEASURED 757, so 758; app chunk 2004, so 2005). `REFORECAST_UNDONE_LINE` un-exported (`test:no-dead-code` was 41
+  of 40 at W4's head). Main: nothing to merge (origin/main 3ff77eb is this branch's base; the standards panel is in it).
+  NEW WORDING for his sign-off: "Hit 10 reps on every set two sessions running, so two steps: up to 105kg. Reps reset
+  toward the bottom of the range." and the why-sheet line; W4's lines above still await it. FULL SWEEP at bd15e97, in
+  separate worktrees: `test:` 585 of 591 passed (`test:quality` included: floor held); `verify:` 306 of 307 (the harness
+  built once, each driver run as written, four slices of about 80). Environmental, each said in its own words:
+  `test:meal-quality` (no Supabase variables), `test:schema-parity` (could not link TEST), `verify:rls` ("No database to
+  read"), `test:coach-exam-fresh` (the coach changed since the exam: his machine). REAL, three, all fixed after the sweep
+  (aa94456, then the next commit) and their gates re-run green: `test:harness-clock` (my driver's flag `reforecast-today=1`
+  read as a typed date: renamed `?reforecast-log`), and two in W4's `reforecast.ts`, which came after W4's last sweep:
+  `test:local-dates` (the "day before" was a UTC `toISOString` date: now `session-move` addDays, local) and
+  `test:plan-update` (every plan saver needs a reason: the re-forecast's added). `verify:reforecast-line` re-run 27 of 27
+  after both. `test:standards-panel` against main (3ff77eb): identical (0 hard; soft B1=1 B2=5 B8=5 B11=3 B14=2 C3=5
+  C6=25) except report-only B4 (a printed week-to-week step outside 2-10%) 5 -> 4.
+- [ ] **WEIGHTS THAT GO UP, W4 (19 DEC 2026, builder W4, branch `claude/weekly-progression-4`): THE LEAD'S REVIEW OF W3
+  FIXED, AND STEP 2 "UPDATE AUTOMATICALLY" BUILT; steps 3 and 6, the browser driver and the full sweep handed over
+  (`docs/handover/weekly-progression-w4.md`).** CSCS calls on items 6-10 are the lead's; the rest mine, basis below.
+  JOB A. (6) CONFIRMED, measured: a week marked held ('ceiling') printed a different weight from the week before on 493 of
+  2,221 held pairs (250-profile sample, all a plate or two UP), because every cap past the estimate is re-derived from that
+  week's fresh estimate, which rises with the week's effort. ONE rule, `pinHeldWeek` (load-prescription): a cap at or under
+  last week holds AT last week's number; a cap that still lets the weight rise is a CLIMB, never called a hold; a ceiling
+  that brings a week down (a lift new to the slot, a health condition) still comes down. On the stated climb (generation's
+  weeks 2-3 now step from the slot's PRINTED week before, `prevWeekKgForSlot`) and prescribeLoad's ramp. Now 0 of 1,728.
+  A FIRST VERSION ALSO KEPT A LIFT HELD FOR THE REST OF THE BLOCK ONCE HELD; reverted the same hour: it froze lifts held
+  only because they were new to the slot (Front Squat 77.5 x3 where it had climbed 80, 82.5). (7) "Too easy" read the raw
+  level for the backpack strap limit: now `improvisedStrapLimitKg` (not read = beginner, 8 kg). (8) SAFETY: the chat sent
+  the coach health_conditions '' and pregnant false when the list was not read; it now sends "not known"
+  (`HEALTH_LIST_NOT_KNOWN`, the same words on the server, `health-not-known.ts`), the safety record says so in a cautious line
+  (RPE 7, no all-out, sprint, jump or impact; GP or midwife), the rulebook's condition/pregnancy line covers "NOT KNOWN",
+  and the server reads pregnant strictly (`=== true`, "not known" was truthy and would have rendered THEY ARE PREGNANT).
+  `phaseSequenceFor`: pregnancy not known means no strength or power block. NEW WORDING (his band, for sign-off): the
+  coach's safety-record line `HEALTH_NOT_KNOWN_LINE`. (9) A lowered kit limit clamped the loading week and left a deload
+  row already under the limit at ~87% of it: `deloadPulledByCeilingKg` (weight-ceiling) on the open-time sweep and the
+  kit change keeps its share of the CLAMPED week. The swap/ban roads (`recomputeLoad`, the deload road, `priceAddedLift`)
+  pass the week's phase key as generation does, so a strength week ramps per set (measured 24/24/24/24 -> 20/22/22/24).
+  (10) Where the estimate is the cap and the step reaches it, it rounds DOWN, except the rounding alone never drops a week
+  below the week before; the "held at the estimate" rep test reads within one real step of the estimate's printed figure.
+  TRUNK (the lead's decision on W3's note): an isolation-tier move held at its cap buys reps up to the frozen-load limit,
+  then holds, ONLY while the held weight still fits its cap at the new reps (a first version broke a holding lifter's
+  estimate on calf raises, 72.5 > 67.5; caught by the gate). 500-plan sample: isolation rows frozen with no lever 9,476 ->
+  0, reps bought 8,488 -> 12,063. Checks: `test:weekly-progression` 99 -> 117 (sections 10-10d + fixtures), 23 mutations,
+  all caught (one dead line removed; one fixture added after a MISSED).
+  JOB B, STEP 2 (his "Update automatically", 17 Dec). `reforecast.ts`: after a FINISHED session (Finish taps; before that
+  the sweep reads up to yesterday, so a half-done workout never moves the plan), each loaded lift's weeks AFTER the current
+  plan week are re-forecast from his latest loading session in the block (last block's, in a block's first week: the old
+  block-start carry). CSCS (mine): the session's best set said in each week's reps (`carriedForRepRange`, to the TOP of the
+  range), each later loading week one `printedWeeklyStepKg`, never past `printedClimbCapKg` over the log (the backstop share
+  for a free lifter, the log itself for `printedCeilingHolds`), rounded down where it binds, written by
+  `patchBlockFromLiftedKg` (kit limits, the deload's fraction). ONLY EVER RAISES (one bad day never drags the forecast;
+  holding back stays "Too hard" and block-review's); NEVER the current week or earlier (no trained or running day); never
+  from 28 weeks pregnant or pregnant with no due date; never a lift block-review held; a block build-up lift whose ramp
+  takes its place is left to the ramp (`blockRampTakesOffersPlace`, as the offer did). App sweep beside the calibration
+  sweep; saved weeks; ONE Exercise line (`ReforecastLine`) with Undo for ten minutes while the weeks are as it left them;
+  an undone log is remembered on the phone and not re-forecast until a new session. `checkForBeatTargetOffer`, its
+  confirm/decline, the App chain step and the Home nudge are RETIRED; the writer and `lowerBlockFromKg` stay. Why-sheet:
+  two lines (the re-forecast; the kit-limit deload). Simulator and `measure:load-progression` apply the re-forecast where
+  they took the offer. NEW WORDING for his sign-off: "Your next weeks now follow what you lifted: Barbell Bench Press 85 →
+  90 kg." / "...: 3 lifts go up (A 1 → 2 kg, B 3 → 4 kg, …)." / Undo / "Putting back…" / "Put back as it was. It moves
+  again after your next logged session." / "Your plan has changed since, so there is nothing to put back." / "That didn't
+  save. Try Undo again." and the two why-sheet lines. `test:reforecast` (20 checks, 9 of 9 mutations caught after two
+  were tightened); `test:beat-target` rewritten (the writer, and the retirement held). NOT DONE: a `verify:` driver for the
+  line, steps 3 and 6, the full sweep with `test:quality` and the browser drivers (handover note). FOUND AND FIXED ON THE
+  WAY: my item-7 commit (`commit -a`) deleted four repo probe scripts; restored. Job A's `test:` sweep (on 68ae983) found
+  four real failures, all fixed: `test:health-conditions` and `test:ramp-arrived` (re-anchored on the new rules),
+  `test:bundle` (measured: app chunk 2003, deploy 600 gz, first paint 756 gz, total 4341; each budget +1 over),
+  `test:deploy-path` (the deleted probes). STANDARDS PANEL before and after: 585 checks, 46 soft breaches by the same 7
+  rules, 0 hard; report-only B4 5 -> 4. METRIC NOTES: held-row counts and `frozen_week` move (partial climbs are no longer
+  holds; isolation moves climb reps), so `frozen_week` counts before 19 Dec 2026 are not comparable. Deploys: frontend (on
+  merge) and `chat-gemini` (the not-known safety line and the rulebook line; the coach exam goes stale on the rulebook
+  change, re-run on his machine).
 - [ ] **TWENTY-SIX NEW THEMES BUILT, 19 DEC 2026, builder T1, branch `claude/palette-themes` (frontend only; no deploy, no migration).**
   WHY: his ruling 19 Dec 2026, "All 20, light and dark", then six more dark palettes (26 in all); it REVERSES his 27 Nov
   removal of the light themes. BUILT: (1) `scripts/gen-palette-themes.ts` is the design, written down: each palette (six

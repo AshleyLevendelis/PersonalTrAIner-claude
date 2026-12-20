@@ -410,7 +410,13 @@ export interface Exercise {
   // 'ramp_estimate' (the lead's review of 3d32785, M2): a later block's number priced from a calibration ramp's sets
   // (calibration-anchor.ts priceLaterBlocksFromMax): AN ESTIMATE from what he built up to, never his history. It stays
   // inside the coherence clamps (load_from_log is never set on it) and the coach calls it an estimate.
-  load_source?: 'estimate' | 'known_weight' | 'assumed_body' | 'related_lift' | 'ramp_estimate'
+  // 'log_forecast' (the lead's review of W4+W5, item 5, 19 Dec 2026): a week AHEAD re-forecast from his log
+  // (reforecast.ts). A forecast, never his history: no load_from_log, so the coherence clamps, the one-weight pass and the
+  // ramp pricer still treat it as printed plan, and the coach calls it the plan's forecast.
+  load_source?: 'estimate' | 'known_weight' | 'assumed_body' | 'related_lift' | 'ramp_estimate' | 'log_forecast'
+  /** (Item 6) The logged session (its id) whose re-forecast of this lift he UNDID: that same log never re-forecasts this
+   *  lift again, on any phone, across a week or a block; a newer session does. Written on every row of the lift ahead. */
+  forecast_undone?: string
   /** (B5e F2) This week's number is the testing week's FIND-YOUR-WEIGHT price, for a lift never logged in an ordinary week
    *  of a plan that tests (mesocycle-edit.ts recomputeLoad): a starting guess, which the 28-week hold never records. */
   find_weight_price?: boolean

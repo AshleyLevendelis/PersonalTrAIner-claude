@@ -17,6 +17,8 @@ import { ExerciseLine } from './ExerciseLine'
 import { LoadBadgeView, SetBar } from './ExerciseBar'
 import { exerciseLoadBadge } from '@/lib/exercise-week'
 import { liftFastCue } from '@/lib/older-beginner'
+import { easyAskQuestion, type EasyAsk } from '@/lib/progression-engine'
+import { easyAskButton } from '@/lib/easy-ask'
 import { isExternallyLoaded, isUnverifiedLoadSource, splitLoadDisplay, unloadedLoadLabel } from '@/lib/load-prescription'
 import { AssistanceChip } from './AssistanceChip'
 import { AddedLoadChip } from './AddedLoadChip'
@@ -52,6 +54,11 @@ export interface ExerciseRowProps {
   onAcceptAddedOffer?: (kg: number) => void
   /** The offer was taken today: the line says so instead of offering again. */
   addedOfferTaken?: boolean
+  /** THE LIFT LOOKED CLEARLY TOO EASY (his playbook, 19 Dec 2026): the card asks which of two steps to take today. */
+  easyAsk?: EasyAsk
+  /** The step he picked today, if any (its weight). */
+  easyStepPicked?: number
+  onPickEasyStep?: (kg: number) => void
   showCalibrationCue?: boolean
   /**
    * Week 1 with nothing verified yet.
@@ -112,6 +119,9 @@ export function ExerciseRow({
   supersetLabel,
   loadSource,
   progressionNote,
+  easyAsk,
+  easyStepPicked,
+  onPickEasyStep,
   bodyweightLift = null,
   onAcceptAddedOffer,
   addedOfferTaken = false,
@@ -408,6 +418,31 @@ export function ExerciseRow({
                 Add {progressionNote.bodyweight.offerKg - (progressionNote.bodyweight.fromKg ?? 0)} kg today
               </button>
             )}
+          </div>
+        )}
+        {/* THE QUESTION (his playbook, 19 Dec 2026): a lift that looked clearly too easy asks which step to take today,
+            one normal step or two, both inside one session's cap. Gone once a working set is logged. */}
+        {easyAsk && onPickEasyStep && rampProgress.workingDone === 0 && (
+          <div className="flex flex-col gap-1" data-testid="easy-ask">
+            <span className="text-[0.75rem] text-foreground" data-testid="easy-ask-question">{easyAskQuestion(easyAsk)}</span>
+            <div className="flex gap-2">
+              {[{ kg: easyAsk.smallKg, step: easyAsk.smallStepKg }, { kg: easyAsk.largeKg, step: easyAsk.largeStepKg }].map(o => {
+                const chosen = easyStepPicked != null ? Math.abs(easyStepPicked - o.kg) < 1e-9 : Math.abs((ex.suggested_load_kg ?? 0) - o.kg) < 1e-9
+                return (
+                  <button
+                    key={o.kg}
+                    type="button"
+                    data-testid="easy-ask-option"
+                    data-kg={o.kg}
+                    aria-pressed={chosen}
+                    onClick={() => onPickEasyStep(o.kg)}
+                    className={`min-h-11 rounded-full border px-3 text-[0.75rem] font-medium ${chosen ? 'border-primary bg-primary/15 text-primary-text' : 'border-border text-foreground'}`}
+                  >
+                    {easyAskButton(o.step, o.kg, easyAsk.perHand)}
+                  </button>
+                )
+              })}
+            </div>
           </div>
         )}
         {/* THE CALIBRATION RAMP'S CUE (calibration-ramp.ts) on its main lift until set 1 is in; else the testing week's. */}

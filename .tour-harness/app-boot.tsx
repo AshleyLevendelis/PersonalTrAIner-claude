@@ -284,6 +284,27 @@ const seenLoadedSets = (() => {
     completed_at: `${isoOf(when)}T10:0${n}:00.000Z`, date: isoOf(when),
   })))
 })()
+// THE WEEKS AHEAD FOLLOW HIS LOG (verify:reforecast-line, 19 Dec 2026): today's main lift logged 10 kg over the plan at
+// the top of its range, three sets, the session NOT finished. Chosen as INPUT (what he lifted, today); what the plan does
+// with it is the app's. Today must be a training day (session-day).
+const REFORECAST_TODAY = new URLSearchParams(location.search).has('reforecast-log')
+const reforecastLift = (() => {
+  if (!REFORECAST_TODAY) return null
+  const now = new Date(anchorNowMs())
+  const weekNo = Math.floor((now.getTime() - new Date(created).getTime()) / (7 * 86400000)) + 1
+  const row = weeks.find(w => w.week_number === weekNo)?.days.find(x => x.day === DAYS[now.getDay()])
+  const ex = row?.exercises.find(e => e.tier !== 'tier_0_primer' && (e.suggested_load_kg ?? 0) > 0 && !!getExerciseEntry(e.name) && isExternallyLoaded(getExerciseEntry(e.name)!))
+  if (!row || !ex) return null
+  const top = Math.max(...(String(ex.reps).match(/\d+/g)?.map(Number) ?? [8]))
+  const next = weeks.find(w => w.week_number === weekNo + 1)?.days.find(x => x.day === row.day)?.exercises.find(e => e.name === ex.name)
+  return { name: ex.name, day: row.day, weekNumber: weekNo, printedKg: ex.suggested_load_kg as number, liftedKg: (ex.suggested_load_kg as number) + 10, reps: top, nextWeekKg: next?.suggested_load_kg ?? null }
+})()
+;(window as unknown as Record<string, unknown>).__reforecastLift = reforecastLift
+const reforecastSets = reforecastLift ? [1, 2, 3].map(n => ({
+  id: `rf${n}`, user_id: PROFILE_ID, session_id: 'ws-reforecast', exercise_id: getExerciseId(reforecastLift.name), exercise_name: reforecastLift.name,
+  set_number: n, weight_kg: reforecastLift.liftedKg, reps_completed: reforecastLift.reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
+  completed_at: new Date(`${isoOf(new Date(anchorNowMs()))}T09:0${n}:00`).toISOString(), date: isoOf(new Date(anchorNowMs())),
+})) : []
 const testingSets = UNFINISHED_TESTING && testingLift ? [1, 2, 3].map(n => ({
   id: `tw${n}`, user_id: PROFILE_ID, session_id: 'ws-testing', exercise_id: getExerciseId(testingLift.name), exercise_name: testingLift.name,
   set_number: n, weight_kg: testingLift.printedKg + 20, reps_completed: testingLift.reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
@@ -371,9 +392,10 @@ const db: Db = {
     { id: 'm1', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 86400000)), weight_kg: WEIGH },
     { id: 'm2', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 5 * 86400000)), weight_kg: 80.4 },
   ],
-  daily_steps: [], water_logs: [], exercise_set_logs: [...seenLoadedSets, ...testingSets, ...weekDoneSets, ...blockHalfSets, ...runDownSets],
+  daily_steps: [], water_logs: [], exercise_set_logs: [...reforecastSets, ...seenLoadedSets, ...testingSets, ...weekDoneSets, ...blockHalfSets, ...runDownSets],
   workout_sessions: [
     ...blockHalfSessions,
+    ...(reforecastSets.length ? [{ id: 'ws-reforecast', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs())), is_completed: false, felt: null }] : []),
     ...runDownSessions,
     // ?today-missed / ?today-rest: today already marked missed, or made a rest day, as the day menu writes it (an INPUT;
     // verify:chat-session-buttons asks the chat to start it and expects Home's answer, never a started session).

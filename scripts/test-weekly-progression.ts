@@ -16,7 +16,7 @@
 import { generateMesocycle, setRandomSource, resetRandomSource, carriedBlockMaxKg } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
-import { prescribeLoad, impliedMaxKg, weightForMaxKg, testingWeekFactor, smallestStepKg, smallLoadStepShare, printedWeeklyStepKg, isExternallyLoaded, getLoadIncrementKg, categorize } from '../src/lib/load-prescription'
+import { pinHeldWeek, probeNextKg, prescribeLoad, impliedMaxKg, weightForMaxKg, testingWeekFactor, smallestStepKg, smallLoadStepShare, printedWeeklyStepKg, isExternallyLoaded, getLoadIncrementKg, categorize } from '../src/lib/load-prescription'
 import { planCalibrationAnchors, calibrationAnchorsFor } from '../src/lib/calibration-anchor'
 import { lifterContextOf } from '../src/lib/lifter-context'
 import { roundToPlate, loadingMode, getEquipmentFloorKg } from '../src/lib/load-prescription'
@@ -693,7 +693,7 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
   ]) {
     const plan = gen(`weekly-progression|light-stated|${label}`, p)
     let capped = 0, rowsN = 0
-    const over: string[] = [], bumped: string[] = []
+    const over: string[] = [], bumped: string[] = [], heldMoved: string[] = []
     for (const [name, rows] of rowsByLift(plan)) {
       if (!bars.has(name)) continue
       const entry = getExerciseEntry(name)!
@@ -709,8 +709,11 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
         const a = rows[i - 1]
         if (a.block !== b.block || b.week !== a.week + 1 || b.ex.load_hold !== 'ceiling') continue
         if (b.ex.suggested_load_kg === a.ex.suggested_load_kg && b.ex.reps !== a.ex.reps) bumped.push(`${name} w${a.week} ${a.ex.suggested_load_kg}x${a.ex.reps} -> ${b.ex.reps}`)
+        // (W4, the lead's review of W3 item 6) A held week prints the week before's weight exactly.
+        if (b.ex.suggested_load_kg !== a.ex.suggested_load_kg) heldMoved.push(`${name} w${a.week} ${a.ex.suggested_load_kg} -> ${b.ex.suggested_load_kg} held`)
       }
     }
+    check(`...a held stated week prints the week before's weight, never a plate more (${label})`, heldMoved.length === 0, heldMoved.slice(0, 4))
     check(`light stated lifts, ${label}: the cap binds (${capped} held rows of ${rowsN})`, capped >= 2, { capped, rowsN })
     check(`...never a kilo past the cap, rounded DOWN (${label})`, over.length === 0, over.slice(0, 4))
     check(`...and a capped week repeats the week before, reps too (${label})`, bumped.length === 0, bumped.slice(0, 4))
@@ -754,6 +757,11 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
   const nov = ashleyBase({ training_experience: 'novice' } as Partial<UserProfile>)
   const nr = { ...nov } as UserProfile; (nr as unknown as Record<symbol, boolean>)[LEVEL_NOT_READ] = true
   check('the improvised-load strap limit: a level not read is the beginner\'s (8 kg), a novice read is 12', improvisedStrapLimitKg(nr) === 8 && improvisedStrapLimitKg(nov) === 12, [improvisedStrapLimitKg(nr), improvisedStrapLimitKg(nov)])
+  // (W4, the lead's review of W3 item 7) "Too easy" on the card reads the same limit: a level not read never steps a
+  // backpack past the beginner's 8 kg; the novice read may reach 12.
+  const bagE = getExerciseEntry('Backpack Overhead Press')!
+  check('"Too easy" on a backpack: a level not read stops at 8 kg, a novice read climbs past it', probeNextKg(8, 'easy', bagE, nr) === 8 && probeNextKg(8, 'easy', bagE, nov) > 8,
+    [probeNextKg(8, 'easy', bagE, nr), probeNextKg(8, 'easy', bagE, nov)])
   const bag = getExerciseEntry('Backpack Overhead Press')
   if (bag) {
     const got = prescribeLoad(bag, nr, { targetRpeLabel: 'RPE 7-8', repRangeLabel: '8-10', sets: 3, forceStartingWeightKg: 30 }).starting_weight_kg
@@ -836,6 +844,18 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
     const near = (kg: number) => kg < limit && Math.abs(kg - want) <= 1 + 1e-9
     check(`the open-time sweep: a deload row over the limit keeps its fraction of the clamped loading weight (${pd.name} w${pd.deloadWeek} ${pd.dKg} of ${pd.lKg}, limit ${limit}: ${deloadOf(swept)}, ~${want.toFixed(1)}), never the limit`, near(deloadOf(swept)), deloadOf(swept))
     check(`the kit change: the same deload row keeps its fraction (${deloadOf(kit)}, ~${want.toFixed(1)})`, near(deloadOf(kit)), deloadOf(kit))
+    // (W4, the lead's review of W3 item 9) THE DELOAD ROW UNDER THE LIMIT, its loading week over it: the loading week comes
+    // down to the limit, and the deload keeps its share of THAT, never left at nearly the clamped week's weight.
+    const limitU = pd.dKg + 2
+    const wantU = limitU * (pd.dKg / pd.lKg)
+    const loweredU = { ...mp, max_dumbbell_kg: limitU } as UserProfile
+    console.log = () => {}; console.warn = () => {}
+    let sweptU: MesocycleWeek[] = mplan
+    try { sweptU = await repriceOverCeiling(mplan, loweredU, 1, () => true, null) } finally { console.log = realLog; console.warn = realWarn }
+    const kitU = repriceForCorrectedProfile(mplan, mp, loweredU, mplan.map(w => w.week_number)).mesocycle
+    const nearU = (kg: number) => kg < pd.dKg && Math.abs(kg - wantU) <= 1 + 1e-9
+    check(`the open-time sweep: a deload row UNDER the limit after a loading week over it keeps its share of the clamped week (${pd.dKg} of ${pd.lKg}, limit ${limitU}: ${deloadOf(sweptU)}, ~${wantU.toFixed(1)})`, nearU(deloadOf(sweptU)), deloadOf(sweptU))
+    check(`the kit change: the same row never stands above its share of the clamped week (${deloadOf(kitU)}, ~${wantU.toFixed(1)})`, deloadOf(kitU) <= wantU + 1 + 1e-9 && deloadOf(kitU) < pd.dKg, deloadOf(kitU))
   } else check('a dumbbell deload row with a heavier loading week exists', false)
 
   // THE KIT ROAD WHERE THE ESTIMATE DOES NOT MOVE (so the ratio is 1 and only the ceiling rule lowers the row). No
@@ -855,6 +875,16 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
     const got = Math.max(...kit.find(w => w.week_number === pd.deloadWeek)!.days.flatMap(d => d.exercises).filter(e => e.name === pd.name).map(e => e.suggested_load_kg ?? 0))
     const want = limit * (dKg / lKg)
     check(`the kit change, estimate unmoved: a stored deload row over the new limit keeps its fraction (${pd.name} w${pd.deloadWeek} ${dKg} of ${lKg}, est ${est}, limit ${limit}: ${got}, ~${want.toFixed(1)})`, est <= limit && got < limit && Math.abs(got - want) <= 1 + 1e-9, got)
+    // (W4, item 9) ...and a stored deload row UNDER the new limit, its loading week over it (estimate unmoved, so only the
+    // ceiling rule can move it): loading at the estimate + 8, deload + 4, the limit + 6.
+    const heavyU = JSON.parse(JSON.stringify(mplan)) as MesocycleWeek[]
+    const dU = est + 4, lU = est + 8, limU = est + 6
+    for (const e of heavyU.find(w => w.week_number === pd.deloadWeek)!.days.flatMap(d => d.exercises).filter(e => e.name === pd.name)) { e.suggested_load_kg = dU; e.per_set_load = e.per_set_load?.map(x => ({ ...x, load_kg: dU })) }
+    for (const e of heavyU.find(w => w.week_number === pd.deloadWeek - 1)!.days.flatMap(d => d.exercises).filter(e => e.name === pd.name)) { e.suggested_load_kg = lU; e.per_set_load = e.per_set_load?.map(x => ({ ...x, load_kg: lU })) }
+    const kitHU = repriceForCorrectedProfile(heavyU, mp, { ...mp, max_dumbbell_kg: limU } as UserProfile, heavyU.map(w => w.week_number)).mesocycle
+    const gotHU = Math.max(...kitHU.find(w => w.week_number === pd.deloadWeek)!.days.flatMap(d => d.exercises).filter(e => e.name === pd.name).map(e => e.suggested_load_kg ?? 0))
+    const wantHU = limU * (dU / lU)
+    check(`the kit change, estimate unmoved: a stored deload row UNDER the new limit after a loading week over it keeps its share (${dU} of ${lU}, limit ${limU}: ${gotHU}, ~${wantHU.toFixed(1)})`, gotHU < dU && Math.abs(gotHU - wantHU) <= 1 + 1e-9, gotHU)
   }
 
   // THE PER-SET RAMP STAYS: a strength-phase compound clamped to the limit still ramps its sets (the phase goes in).
@@ -879,6 +909,15 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
     const ramps = (e: Exercise) => new Set((e.per_set_load ?? []).map(x => x.load_kg)).size > 1
     check(`a ramping ${r0.name} clamped to a lower limit keeps its per-set ramp, on the sweep (${row.suggested_load_kg} kg, ${(row.per_set_load ?? []).map(x => x.load_kg).join('/')})`, row.suggested_load_kg! <= r0.kg - 4 && ramps(row), row.per_set_load)
     check(`...and on the kit change (${kitRow.suggested_load_kg} kg, ${(kitRow.per_set_load ?? []).map(x => x.load_kg).join('/')})`, kitRow.suggested_load_kg! <= r0.kg - 4 && ramps(kitRow), kitRow.per_set_load)
+    // (W4, the lead's review of W3 item 9) THE EDIT ROADS PASS THE PHASE: the same lift rebuilt through the swap / ban road
+    // in that strength week ramps its sets as generation's row does.
+    const { buildReplacementSlot, calibrates } = await import('../src/lib/mesocycle-edit')
+    const wk = splan.find(w => w.week_number === r0.week)!
+    const orig = wk.days.find(d => d.day === r0.day)!.exercises[r0.i]
+    console.log = () => {}; console.warn = () => {}
+    let edited: Exercise = orig
+    try { edited = await buildReplacementSlot(orig, getExerciseEntry(r0.name)!, sp, wk, false, calibrates(splan), undefined, null) } finally { console.log = realLog; console.warn = realWarn }
+    check(`the swap / ban road in a strength week ramps its sets as generation does (${(edited.per_set_load ?? []).map(x => x.load_kg).join('/')})`, ramps(edited), edited.per_set_load)
   } else check('a ramping dumbbell floor press row exists', false)
 }
 
@@ -939,6 +978,97 @@ console.log('\n9. The lead\'s third review: a capped stated or carried week hold
     }
   }
   check(`a holding lifter at the estimate buys no rep (${atEst} rows at it)`, atEst >= 5 && bought.length === 0, bought.slice(0, 4))
+  // (W4, the lead's CSCS decision on W3's note) A HELD TRUNK OR ISOLATION MOVE CLIMBS REPS, THEN HOLDS: never frozen with no
+  // lever ('held'), and its reps are bought only where the weight still fits the estimate at them (3 bought here, measured).
+  let isoHeld = 0, isoBought = 0
+  const isoOver: string[] = []
+  for (const w of plan) {
+    if (w.is_deload || w.isCalibrationWeek) continue
+    for (const d of w.days) for (const ex of d.exercises) {
+      const entry = getExerciseEntry(ex.name)
+      if (!entry || entry.mechanics_tier !== 'tier3_isolation' || ex.suggested_load_kg == null) continue
+      if (ex.rep_bump === 'held') isoHeld++
+      if (ex.rep_bump !== 'bought') continue
+      isoBought++
+      const est = prescribeLoad(entry, hp, { targetRpeLabel: ex.intensity, repRangeLabel: ex.reps, sets: ex.sets, isFirstBlock: (w.block_number ?? 1) === 1 }).starting_weight_kg
+      if (est != null && ex.suggested_load_kg > est + 1e-9) isoOver.push(`w${w.week_number} ${ex.name} ${ex.suggested_load_kg}x${ex.reps} > est ${est}`)
+    }
+  }
+  check(`a held isolation move climbs reps rather than freezing (${isoBought} reps bought, ${isoHeld} frozen)`, isoBought >= 2 && isoHeld === 0, { isoBought, isoHeld })
+  check('...and never past its estimate at the reps it buys (a holding lifter)', isoOver.length === 0, isoOver.slice(0, 4))
+}
+
+// 10. THE LEAD'S REVIEW OF W3 (19 Dec 2026), item 6: A HELD WEEK EQUALS THE WEEK BEFORE, EXACTLY, on every road. Every
+// 73rd grid profile, each slot's consecutive loading weeks in one block: a week marked held ('ceiling') prints the week
+// before's weight. Measured before the fix (every 37th): 493 of 2,221 held weeks differed, all a plate or two up.
+console.log('\n10. The lead\'s review of W3')
+{
+  const combos = generateAllCombinations().filter((_, i) => i % 73 === 0)
+  let held = 0
+  const differ: string[] = []
+  for (const c of combos) {
+    const plan = gen(comboKey(c), buildProfile(c))
+    const last = new Map<string, { w: number; b: number; kg: number }>()
+    for (const w of plan) {
+      if (w.is_deload || w.isCalibrationWeek) continue
+      for (const d of w.days) for (const e of d.exercises) {
+        if (e.suggested_load_kg == null) continue
+        const k = `${d.day}|${e.name}`, a = last.get(k)
+        if (a && a.b === (w.block_number ?? 1) && a.w === w.week_number - 1 && e.load_hold === 'ceiling') {
+          held++
+          if (e.suggested_load_kg !== a.kg) differ.push(`${comboKey(c)} ${e.name} w${a.w} ${a.kg} -> ${e.suggested_load_kg}`)
+        }
+        last.set(k, { w: w.week_number, b: w.block_number ?? 1, kg: e.suggested_load_kg })
+      }
+    }
+  }
+  check(`every held week prints the week before's weight (${held} held pairs over ${combos.length} profiles)`, held >= 100 && differ.length === 0, differ.slice(0, 4))
+  // The rule itself, as literals: held at the week before; a cap that still lets it rise is a climb; a ceiling brings it down.
+  check('pinHeldWeek: a cap at or under last week holds AT last week; a cap that lets it rise is a climb; a lower ceiling comes down',
+    JSON.stringify(pinHeldWeek(100, true, 100)) === '{"kg":100,"bound":true}' && JSON.stringify(pinHeldWeek(102.5, true, 100)) === '{"kg":102.5,"bound":false}'
+      && JSON.stringify(pinHeldWeek(97.5, true, 100)) === '{"kg":97.5,"bound":true}' && JSON.stringify(pinHeldWeek(105, false, 100)) === '{"kg":105,"bound":false}',
+    [pinHeldWeek(100, true, 100), pinHeldWeek(102.5, true, 100), pinHeldWeek(97.5, true, 100)])
+}
+
+// 10b. (W4, item 8) A HEALTH LIST NOT READ REACHES THE COACH AS "not known", and the coach reads it as cautious.
+{
+  const { readFileSync } = await import('node:fs')
+  const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+  const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
+  const server = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
+  const { HEALTH_LIST_NOT_KNOWN: clientWords } = await import('../src/lib/health-conditions')
+  const nk = await import('../supabase/functions/chat-gemini/health-not-known.ts')
+  check('the chat sends "not known" for the conditions AND pregnancy when the list was not read, never none / false',
+    /health_conditions:\s*healthConditionsKnown\(profile\)\s*\?[^\n]*:\s*HEALTH_LIST_NOT_KNOWN/.test(chat) && /pregnant:\s*healthConditionsKnown\(profile\)\s*\?[^\n]*:\s*HEALTH_LIST_NOT_KNOWN/.test(chat))
+  check('...in the same words the coach\'s server listens for', clientWords === nk.HEALTH_LIST_NOT_KNOWN && nk.healthListNotKnown({ health_conditions: clientWords }) && nk.healthListNotKnown({ pregnant: clientWords }) && !nk.healthListNotKnown({ health_conditions: '', pregnant: false }))
+  check('the server: "not known" never reads as PREGNANT (a strict true), and gets the cautious line in place of "none"',
+    /\$\{context\.pregnant === true \? `- THEY ARE PREGNANT/.test(server) && /\$\{healthListNotKnown\(context\) \? `- \$\{HEALTH_NOT_KNOWN_LINE\}` : `- What a doctor has said to watch/.test(server)
+      && /no harder than 7 out of 10/.test(nk.HEALTH_NOT_KNOWN_LINE) && /sprint, jump or impact/.test(nk.HEALTH_NOT_KNOWN_LINE))
+  check('the rulebook\'s RPE 7 / no sprints or jumps line covers a list NOT KNOWN', /A HEALTH CONDITION OR A PREGNANCY CHANGES LINE 2 AND 3:[^\n]*health list is NOT KNOWN[^\n]*no harder than 7 out of 10[^\n]*sprint, jump/.test(server))
+}
+
+// 10c. (W4, item 8) PREGNANCY NOT KNOWN: no strength or power block, as pregnant (the plain profile keeps one).
+{
+  const { phaseSequenceFor } = await import('../src/lib/exercise-plan')
+  const { HEALTH_NOT_READ } = await import('../src/lib/health-conditions')
+  const plainP = ashleyBase({ training_experience: 'intermediate', fitness_goal: 'hypertrophy' } as Partial<UserProfile>)
+  const nrP = { ...plainP } as UserProfile; (nrP as unknown as Record<symbol, boolean>)[HEALTH_NOT_READ] = true
+  const heavy = (q: UserProfile) => phaseSequenceFor(q).filter(x => x === 'strength' || x === 'power')
+  check('a health list not read: no strength or power block (the plain profile has one)', heavy(plainP).length > 0 && heavy(nrP).length === 0, [phaseSequenceFor(plainP), phaseSequenceFor(nrP)])
+}
+
+// 10d. (W4, item 10) WHERE THE ESTIMATE IS THE CAP AND THE STEP REACHES IT, IT ROUNDS DOWN. A grid beginner with a health
+// condition (a holding lifter), bench at 8-10, RPE 6-7: the estimate prints as 30 (its nearest plate, measured 19 Dec
+// 2026: the raw figure sits under 30), so a week stepping from 27.5 holds at 27.5, never the 30 past the cap.
+{
+  const hp = { ...buildProfile(generateAllCombinations().find(c => comboKey(c) === 'full_gym|none|30-45|functional|beginner|hypertrophy|low|love')!), health_conditions: ['high_blood_pressure'] } as UserProfile
+  const bench = getExerciseEntry('Barbell Bench Press')!
+  const est = prescribeLoad(bench, hp, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '8-10', sets: 3, isFirstBlock: false }).starting_weight_kg
+  const stepped = prescribeLoad(bench, hp, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '8-10', sets: 3, isFirstBlock: false, unverifiedPreviousLoadingWeekKg: 27.5 })
+  check('a holding lifter stepping into an estimate that rounds UP holds a plate under it (27.5, never 30)', est === 30 && stepped.starting_weight_kg === 27.5 && stepped.hold === 'ceiling', [est, stepped.starting_weight_kg, stepped.hold])
+  // ...and the rounding alone never drops a week below the one before: from 30 (at the nearest plate) it holds at 30.
+  const fromAt = prescribeLoad(bench, hp, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '8-10', sets: 3, isFirstBlock: false, unverifiedPreviousLoadingWeekKg: 30 })
+  check('...and a week already at the estimate\'s nearest plate holds there, never a plate down for the rounding', fromAt.starting_weight_kg === 30, fromAt.starting_weight_kg)
 }
 
 function hasFamily(entry: NonNullable<ReturnType<typeof getExerciseEntry>>): boolean {

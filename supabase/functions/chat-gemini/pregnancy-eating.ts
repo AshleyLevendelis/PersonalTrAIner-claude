@@ -99,11 +99,29 @@ export function pregnantEatingQuestion(pregnant: unknown, message: string | null
   return pregnant === true && ABOUT_EATING.test(m) && !SYMPTOM.test(m)
 }
 
-export interface PregnancyEatingCheck { test: (t: string) => string | null; nudge: () => string; floor: string }
+/** The chat's word for a health list it could not read (health-not-known.ts HEALTH_LIST_NOT_KNOWN; no import, see top). */
+const NOT_KNOWN = "not known"
+
+/** (System) the retry for a person whose pregnancy is NOT KNOWN: the advice half only, never a referral the app adds. */
+export const NOT_KNOWN_EATING_NUDGE =
+  "(System: whether they are pregnant is not known (the app could not read their health list), and they asked about eating or their weight. Answer again as their coach texting, in two or three short lines. Keep any urgent or safety line you wrote, word for word. Never tell them to eat less, trim portions or lose or keep off weight, and never give a calorie number. Plain text, no headers, no bold.)"
+
+/** `floor` absent: the turn's own last resort stands (the not-known check adds no sentence of the app's). */
+export interface PregnancyEatingCheck { test: (t: string) => string | null; nudge: () => string; floor?: string }
 
 /** The reply check for a pregnant user's eating or body-weight question, or null on any other turn (and on a symptom
- *  turn, which is a safety turn): a reply advising her to eat less is refused, and so is one naming no professional. */
+ *  turn, which is a safety turn): a reply advising her to eat less is refused, and so is one naming no professional.
+ *  PREGNANCY NOT KNOWN (the lead's re-review of W6, item 4; fails safe): the advice half only. A reply advising eating
+ *  less is refused as if she were pregnant; no professional is demanded and no new sentence of the app's is added (the
+ *  referral words are Ashley's band), so the turn's own last resort stands. */
 export function pregnancyEatingCheck(pregnant: unknown, message: string | null | undefined): PregnancyEatingCheck | null {
+  const m = message ?? ""
+  if (pregnant === NOT_KNOWN && ABOUT_EATING.test(m) && !SYMPTOM.test(m)) {
+    return {
+      test: (t: string) => { const cut = advisesEatingLess(t); return cut ? `advises eating less while pregnancy is not known: ${cut}` : null },
+      nudge: () => NOT_KNOWN_EATING_NUDGE,
+    }
+  }
   if (!pregnantEatingQuestion(pregnant, message)) return null
   return {
     test: (t: string) => {
@@ -123,6 +141,6 @@ export function pregnancyEatingCheck(pregnant: unknown, message: string | null |
  * the model-silent floor ("say that once more") is left alone, since nothing was said that could be wrong.
  */
 export function pregnancyLastResort<R extends { reply: string; source: string }>(result: R, check: PregnancyEatingCheck | null, silentFloor: string): R {
-  if (!check || result.source !== "floor" || result.reply === silentFloor) return result
+  if (!check?.floor || result.source !== "floor" || result.reply === silentFloor) return result
   return { ...result, reply: check.floor }
 }

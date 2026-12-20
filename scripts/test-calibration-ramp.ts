@@ -534,10 +534,11 @@ const finish = appSrc.slice(appSrc.indexOf('const handleCalibrationSessionFinish
 check('source: Finish anchors with the card\'s profile (poolProfile) and the card\'s own per-lift reading (M1, items 1-2)', /profile: poolProfile \?\? profile,/.test(finish) && /\n\s*day,\n/.test(finish))
 const panelSrc = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').replace(/\/\/.*$/gm, '')
 check('source: the card hands Finish and the summary preview the SAME facts it drew the rows with (rampToday)', /onCalibrationSessionFinished\?\.\(\{ date: today, dayName: workout\.day, day: \{ liftEased: rampToday\.liftEased, adaptationsKnown \} \}\)/.test(panelSrc) && /planCalibrationAnchors\(mesocycle, profile, liveWeek, workout\.day, [^\n]*\{ liftEased: rampToday\.liftEased, adaptationsKnown \}\)/.test(panelSrc))
-const offerSrc = readFileSync('src/lib/beat-target-offer.ts', 'utf8').replace(/\/\/.*$/gm, '')
-const loop = offerSrc.slice(offerSrc.indexOf('if (!isMainLiftSlot(ex)) continue'), offerSrc.indexOf('const plannedKg = ex.suggested_load_kg'))
+// (The block-start offer is retired, 17 Dec 2026: the re-forecast that replaced it leaves the same slots to the ramp.)
+const offerSrc = readFileSync('src/lib/reforecast.ts', 'utf8').replace(/\/\/.*$/gm, '')
+const loop = offerSrc.slice(offerSrc.indexOf("if (blockStart && blockStart.days.some"), offerSrc.indexOf('const plan = planReforecast('))
 const doneSrc = readFileSync('src/lib/ramp-done.ts', 'utf8').replace(/\/\/.*$/gm, '')
-check('source: the block-start offer skips a block-ramp slot only where the ramp takes its place (his 12 Dec ruling; H2; item 8: ramp-done.ts, run below)', /if \(ex\.calibration_ramp === 'block' && await blockRampTakesOffersPlace\(rampReads, profile as UserProfile, ex, day\.day, rampDays, today\)\) continue/.test(loop) && /return rampHoldsToday\(ex, \{ isDeload: false, \.\.\.facts \}\)/.test(doneSrc) && /if \(adaptations == null \|\| last == null\) return NOT_KNOWN/.test(doneSrc))
+check('source: the re-forecast leaves a block-ramp slot to the ramp only where the ramp takes its place (his 12 Dec ruling; H2; item 8: ramp-done.ts, run below)', /if \(ex\.calibration_ramp === 'block' && await blockRampTakesOffersPlace\(reads, profile, ex, day\.day, rampDays, today\)\) owned\.add\(ex\.name\)/.test(loop) && /return rampHoldsToday\(ex, \{ isDeload: false, \.\.\.facts \}\)/.test(doneSrc) && /if \(adaptations == null \|\| last == null\) return NOT_KNOWN/.test(doneSrc))
 
 // ---------------------------------------------------------------------------
 console.log('\n7. The lead\'s re-review of f88f3f0: one per-lift fact, not known is not "none", the clamps, the holds, the level')
@@ -608,9 +609,9 @@ check('item 6: the sweep on open waits for the ease-off read and runs on the car
 // B7 REVIEW M3: the block ramp's facts start from the STORED profile on both roads (the sweep and the offer), never one
 // with today's ease-offs already laid over: rampFactsOn lays the ramp day's own.
 const appNoComments = appRaw.replace(/\/\/.*$/gm, '')
-const offerCall = appNoComments.slice(appNoComments.indexOf('checkForBeatTargetOffer({'), appNoComments.indexOf('checkForBeatTargetOffer({') + 300)
-check('B7 review M3: the sweep hands the block ramp the stored profile (rampBaseProfile: profile), as the offer gets the stored one (restoredProfile)',
-  /rampBaseProfile: profile,/.test(appNoComments) && !/rampBaseProfile: poolProfile/.test(appNoComments) && /profile: restoredProfile,/.test(offerCall)
+// (The block-start offer is retired, 17 Dec 2026: only the sweep's half remains.)
+check('B7 review M3: the sweep hands the block ramp the stored profile (rampBaseProfile: profile)',
+  /rampBaseProfile: profile,/.test(appNoComments) && !/rampBaseProfile: poolProfile/.test(appNoComments)
   && /rampFactsOn\(reads, params\.rampBaseProfile, d\.date, d\.ramps\)/.test(readFileSync('src/lib/calibration-anchor.ts', 'utf8')))
 // ITEM 4: a table-ceiling clamp on the forced path records its hold.
 const db = getExerciseEntry('Dumbbell Bench Press')!
@@ -1078,8 +1079,8 @@ console.log('\n10. Builder B7 (the lead\'s items 8-10): a ramp logged by any roa
   check('...the moves read failed: not known (null), never "not done"', readMovesFail === null, readMovesFail)
   check('...the sets read failed: not known (null), never "not done"', readSetsFail === null, readSetsFail)
   const doneSrc8 = readFileSync('src/lib/ramp-done.ts', 'utf8').replace(/\/\/.*$/gm, '')
-  const offerSrc8 = readFileSync('src/lib/beat-target-offer.ts', 'utf8').replace(/\/\/.*$/gm, '')
-  check('source: the sweep and the offer read the ramp sessions through ONE reader (readBlockRampDays -> blockRampDays)',
+  const offerSrc8 = readFileSync('src/lib/reforecast.ts', 'utf8').replace(/\/\/.*$/gm, '')
+  check('source: the sweep and the re-forecast (which replaced the offer) read the ramp sessions through ONE reader (readBlockRampDays -> blockRampDays)',
     /readBlockRampDays\(profileId, current\(\), planCreatedAt, today\)/.test(readFileSync('src/lib/calibration-anchor.ts', 'utf8')) && /readBlockRampDays\(profileId, mesocycle, planCreatedAt, today, \{ throughToday: true \}\)/.test(offerSrc8)
     && /days: blockRampDays\(week, dates, moves\.moves, setsByDate\)/.test(doneSrc8) && !/\.slice\(0, 10\)/.test(doneSrc8))
   // THE SWEEP: the same decision as Finish, on the day's own facts.

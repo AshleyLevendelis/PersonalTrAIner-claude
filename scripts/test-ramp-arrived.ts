@@ -95,8 +95,10 @@ console.log('\n2. Once it arrives, it says so — and asks for the one thing tha
     repRangeLabel: '8-10',
     unverifiedPreviousLoadingWeekKg: ceiling + step * 2,
   })
+  // (Comes down to the estimate ROUNDED DOWN, the lead's review of W3 item 10: a cap that binds never takes the plate above
+  // it, so it is the estimate's nearest plate or the one below.)
   check('a previous week already above the estimate is treated the same',
-    ARRIVED.test(past.basis) && past.starting_weight_kg === ceiling,
+    ARRIVED.test(past.basis) && past.starting_weight_kg! <= ceiling && past.starting_weight_kg! >= ceiling - step,
     { basis: past.basis, load: past.starting_weight_kg })
 }
 

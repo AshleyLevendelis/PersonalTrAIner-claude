@@ -147,7 +147,7 @@ console.log('\n5. The wiring: insert, restore, Profile, the rebuild offer, the c
   check('a change offers the rebuild (nothing changes until yes)', offer?.field === 'health_conditions', offer)
   check('...and no change offers nothing', detectPlanInvalidation({ health_conditions: ['pregnancy'] } as unknown as UserProfile, { health_conditions: ['pregnancy'] }) === null)
   const chat = strip(fs.readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
-  check('the coach is sent them in words', /health_conditions: healthConditionsInWords\(healthConditionsOf\(profile\)\)/.test(chat))
+  check('the coach is sent them in words (and "not known" when the list was not read, W4 item 8)', /health_conditions: healthConditionsKnown\(profile\) \? healthConditionsInWords\(healthConditionsOf\(profile\)\) : HEALTH_LIST_NOT_KNOWN/.test(chat))
   const fn = fs.readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
   check('the coach\'s prompt lists them', /What a doctor has said to watch: \$\{context\.health_conditions \|\| 'none'\}/.test(fn))
   check('...with the rule: never advise on the condition, send it to the GP, effort words not heart rate',
