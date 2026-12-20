@@ -435,7 +435,7 @@ const EXERCISE_AFTER = /^\s+(?:(?:bench|chest|shoulder|overhead|floor|single[- ]
  */
 export function kitSaid(message: string | null | undefined): KitSaid | null {
   const t = String(message ?? '').toLowerCase().replace(/[‘’]/g, "'")
-  const none = /\b(?:no|without(?:\s+any)?)\s+(?:equipment|kit|weights)\b|\bnothing\s+(?:at\s+all|here|with\s+me)\b|\bbody\s?weight\s+only\b|\bonly\s+(?:my\s+)?body\s?weight\b|\bjust\s+(?:my\s+)?body\s?weight\b|\b(?:don'?t|do\s+not|haven'?t)\s+(?:have|got)\s+any\s+(?:equipment|kit|weights)\b/.test(t)
+  const none = /\b(?:no|without(?:\s+any)?)\s+(?:equipment|kit|weights)\b|\bnothing\s+(?:at\s+all|here|with\s+me)\b|\bbody\s?weight\s+only\b|\bonly\s+(?:my\s+)?body\s?weight\b|\bjust\s+(?:my\s+)?body\s?weight\b|\b(?:a\s+|an\s+)?body\s?weight\s+(?:only\s+)?(?:circuits?|workouts?|sessions?|hiit|intervals?|tabatas?|routines?|amraps?|e2?moms?)\b|\bno[\s-]+equipment\s+(?:circuits?|workouts?|sessions?)\b|\b(?:don'?t|do\s+not|haven'?t)\s+(?:have|got)\s+any\s+(?:equipment|kit|weights)\b/.test(t)
   const pieces: KitPiece[] = []
   const busy: KitPiece[] = []
   const kg: KitSaid['kg'] = {}
@@ -508,7 +508,7 @@ const FORMAT_WORD = String.raw`(?:circuits?|intervals?|hiit|tabatas?|${SCORED_WO
 const ASK = String.raw`(?:give\s+me|gimme|build(?:\s+me)?|make(?:\s+me)?|design(?:\s+me)?|write(?:\s+me)?|plan\s+me|set\s+me\s+up(?:\s+with)?|put\s+together|create|do\s+me|(?:can|could|may)\s+(?:i|we)\s+(?:have|do|get|try)|(?:can|could|would|will)\s+you\s+(?:give|make|build|design|set|write|do|put|create|plan)(?:\s+me|\s+up)?|let'?s\s+do|let\s+me\s+do|i'?ll\s+do|shall\s+we\s+do|i\s+(?:want|need|fancy)(?:\s+to\s+do)?|i'?d\s+(?:like|love)(?:\s+to\s+do)?|how\s+about|what\s+about|up\s+for)`
 const BETWEEN = String.raw`(?:\s+(?!(?:skip|skipping|drop|dropping|remove|cut|without|after|before|than|instead|did|done|had|class)\b)[\w'-]+){0,6}?`
 const ASKED = new RegExp(String.raw`\b${ASK}\b${BETWEEN}\s+${FORMAT_WORD}`)
-const NOUN_ASK = new RegExp(String.raw`^\s*(?:ok(?:ay)?\s+|right\s+|so\s+|actually\s+)?(?:(?:a|an|some)\s+(?:[\w'-]+\s+){0,4}?|\d{1,3}\s*-?\s*(?:minutes?|mins?)\s+(?:of\s+)?(?:[\w'-]+\s+){0,2}?)${FORMAT_WORD}`)
+const NOUN_ASK = new RegExp(String.raw`^\s*(?:ok(?:ay)?\s+|right\s+|so\s+|actually\s+)?(?:(?:a|an|some|quick)\s+(?:[\w'-]+\s+){0,4}?|\d{1,3}\s*-?\s*(?:minutes?|mins?)\s+(?:of\s+)?(?:[\w'-]+\s+){0,2}?)${FORMAT_WORD}`)
 /** He ASKS for a circuit, stations, intervals, HIIT or a tabata, in this clause; never a mention. */
 const OPENS_WITH = new RegExp(String.raw`^\s*${FORMAT_WORD}(?:\s+\d{1,2}(?:\s*(?:mins?|minutes?))?)?\s+(?:with|of|for|using|please|at\s+home|in\b)`)
 /** The message is the format alone, maybe with its minutes ("AMRAP 20", "emom 12 please"). */
@@ -660,6 +660,40 @@ export const GYM_SESSION_TOOLS: readonly string[] = ['propose_session_kind_today
  */
 export function noGymWorkout(tool: string, message: string | null | undefined, today: string | null | undefined): { tool: 'propose_own_workout'; args: Record<string, unknown> } | null {
   if (!GYM_SESSION_TOOLS.includes(tool) || !noGymForKindCard(message)) return null
+  return ownWorkoutArgs(message, today)
+}
+
+/**
+ * A DESIGN HE ASKED FOR, WHEN THE COACH ANSWERED IN WORDS (his live report, 20 Dec 2026: "Can you give me a quick 15min
+ * circuit for today?" got "What do you want in it? Name the exercises", then dumbbells he does not have). When his words
+ * ASK FOR A SHAPE (formatSaid: a circuit, stations, intervals, HIIT, a tabata, an AMRAP, EMOM or For Time, asked for and
+ * never mentioned) and the model called no tool, the app raises the designed-workout card itself, the args noGymWorkout
+ * gives: today, his minutes, his shape read again by the app from his words. ONLY THE SHAPE, never "no gym" or kit-only
+ * alone: those read true on most gym-day messages ("can't get to the gym till 7, shorten it", "what if I was in a hotel?")
+ * and where he trains is the coach's call (H7, 19 Dec 2026); measured on the routing corpus, 125 of 161 tuning lines.
+ * Null when:
+ *   - his words NAME MOVES (a squat, push-ups, burpees...): his rule is that a list he names is his list, which only the
+ *     coach can carry (itemsNamedByHim), so the coach's own reply stands;
+ *   - he describes pain, an injury or a symptom: the coach's words on that turn stand, never a card over them;
+ *   - he is weighing it up ("a circuit or a run?", "should I"): advice, the coach answers;
+ *   - it is about his plan's session ("finish with intervals, shorten the lifting", "do I need to do the intervals at the
+ *     end?", "no HIIT finisher"): the gym tools', which the coach chooses;
+ *   - he asks what one IS, or it is in the past (formatSaid reads asks only, never a mention).
+ */
+const MOVE_WORDS = /\b(?:squats?|lunges?|push[\s-]?ups?|press[\s-]?ups?|burpees?|planks?|sit[\s-]?ups?|crunch(?:es)?|rows?|presses|curls?|deadlifts?|swings?|jumping\s+jacks?|star\s+jumps?|mountain\s+climbers?|pull[\s-]?ups?|chin[\s-]?ups?|dips?|bridges?|thrusts?|thrusters?|step[\s-]?ups?|skipping|snatch(?:es)?|cleans?|jacks?|kicks?|hollow|v[\s-]?ups?)\b/
+const HURT_WORDS = /\b(?:pain|painful|hurts?|hurting|hurt|injur\w*|sore|aches?|aching|tweak\w*|pulled|strain\w*|sprain\w*|dizzy|faint\w*|chest|breath\w*|pregnan\w*|doctor|physio)\b/
+/** Weighing one thing against another ("a circuit or a run?", "should I do intervals"): advice, the coach answers. */
+/** About his plan's session (a finisher, the intervals at its end, cutting or skipping): the gym tools', never a design. */
+const PLAN_SESSION_TALK = /\b(?:shorten|rebuild|lifting|finisher|at\s+the\s+end|skip(?:ping)?|cut\s+(?:it|the|my)|(?:today'?s|my|the)\s+session|do\s+i\s+(?:need|have)\s+to|wrecked|this\s+morning|earlier)\b/
+const WEIGHING_UP = /\bshould\s+i\b|\bwhich\b|\bbetter\b|\bor\s+(?:a|an|should|go|do|just|my|the)\b|\bvs\.?\b|\bversus\b|\bworth\s+it\b/
+export function designAskWorkout(message: string | null | undefined, today: string | null | undefined): { tool: 'propose_own_workout'; args: Record<string, unknown> } | null {
+  const t = clean(message)
+  if (formatSaid(t).format == null || !designerWanted(t) || MOVE_WORDS.test(t) || HURT_WORDS.test(t) || WEIGHING_UP.test(t) || PLAN_SESSION_TALK.test(t)) return null
+  return ownWorkoutArgs(message, today)
+}
+
+/** The designed-workout call his words give: saved on today (the card asks instead or as well), his minutes, his shape. */
+function ownWorkoutArgs(message: string | null | undefined, today: string | null | undefined): { tool: 'propose_own_workout'; args: Record<string, unknown> } {
   const said = String(message ?? '').trim()
   const minutes = minutesSaid(said)
   const date = typeof today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(today) ? today : null

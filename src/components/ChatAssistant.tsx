@@ -2,7 +2,7 @@ import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, us
 import { lifterContextOf } from '@/lib/lifter-context'
 import { withoutCoachReason } from '@/lib/card-rationale'
 import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause, minutesSaid, minutesStated, noGymWorkout, saysNoGym, kitSaid, formatSaid, weekdaysSaid, saysRecurring, designAsked, itemsNamedByHim } from '@/lib/offer-rules'
-import { designForProfile, kitAllowance, homeKitHolds, type DesignFormat } from '@/lib/workout-designer'
+import { designForProfile, kitAllowance, homeKitHolds, designHasNoGym, type DesignFormat } from '@/lib/workout-designer'
 import { DESIGNER_WORDS } from '@/lib/designer-words'
 import { repeatDates, weekdayList, repeatStillAllowed } from '@/lib/own-workout-repeat'
 import { recordDesignerSwaps, forgetDesignerSwaps, recheckDesignerSwaps, readDesignerSwaps } from '@/lib/designer-swaps'
@@ -5735,7 +5735,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       minutes: (shape.blockMinutes ? shape.blockMinutes + 5 : null) ?? minutesStated(said) ?? argNum('minutes') ?? minutesSaid(said) ?? Math.min(60, Math.round(getDurationBudgetSeconds(poolProfile.session_duration_preference || '45-60') / 60)),
       kit: kitSaid(said),
       // HIS KIT IS AT HOME (H7): a home-gym, minimalist or bodyweight trainee "at home" designs from his Profile kit.
-      noGym: (rawArgs.design === 'no_kit' || saysNoGym(said)) && !homeKitHolds(poolProfile, said),
+      noGym: designHasNoGym(rawArgs.design, poolProfile, said),
       homeKit: homeKitHolds(poolProfile, said),
       profileAllows: eq => { const a = allowedEquipmentFor(poolProfile); return !a || a.has(eq) },
       // HIS words decide the shape; the coach's only fill what he left unsaid.

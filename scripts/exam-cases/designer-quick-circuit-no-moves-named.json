@@ -1,0 +1,18 @@
+{
+  "name": "designer-quick-circuit-no-moves-named",
+  "why": "His live report, 20 Dec 2026: 'Can you give me a quick 15min circuit for today?' was answered 'What do you want in it? Name the exercises', then dumbbell moves he did not have. A circuit asked for with no moves named is the app's to design, on the first turn; the coach never asks him to name the moves (the server backstop raises the card if the coach answers in words, so this marks whether the COACH chose the tool).",
+  "messages": [
+    "Can you give me a quick 15min circuit for today?"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_own_workout"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}
