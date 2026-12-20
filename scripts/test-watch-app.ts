@@ -146,7 +146,7 @@ async function main() {
   check('the screen sends the watch today\'s cardio WITH today\'s change, and listens for a new one', /watchCardioOf\(withTodayChange\(plannedToday, readTodayChange\(profileId \?\? 'anon', today, plannedToday\.activity\)\)\)/.test(panelSrc) && /subscribeTodayChange\(/.test(panelSrc))
   check('...and the card writes through the same store', /writeTodayChange\(who, date, activity, c\)/.test(strip(read('src/components/exercise/PlannedSessionHero.tsx'))))
   const tsSrc = strip(read("android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayStore.java"))
-  check('the watch reads the planned cardio, and a day with only cardio is a session', /JSONObject cj = o\.optJSONObject\("cardio"\)/.test(tsSrc) && /if \(\(arr == null \|\| arr\.length\(\) == 0\) && s\.cardio == null\) return null;/.test(tsSrc))
+  check('the watch reads the planned cardio, and a day with only cardio is a session', /JSONObject cj = o\.optJSONObject\("cardio"\)/.test(tsSrc) && /if \(\(arr == null \|\| arr\.length\(\) == 0\) && s\.cardio == null(?: && s\.circuitKey == null)?\) return null;/.test(tsSrc))
   check('nothing to send with no rows', watchTodayPayload({ date: 'd', title: 't', estimatedMax: null, rows: [] }) === null)
 
   // THE BUILD-UP (his gym report, 1 Dec 2026: "the watch doesn't show warm up sets ... deadlifts went straight to my

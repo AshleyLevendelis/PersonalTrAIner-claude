@@ -112,6 +112,18 @@ console.log('\n2. A designed circuit: Start runs the phone\'s round timer')
   check('the watch reads the circuit and starts it by its key (the phone reads the numbers)',
     /JSONObject cc = o\.optJSONObject\("circuit"\);/.test(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayStore.java'))
     && /mint\("Start circuit", [^;]*sendTimer\("start", "round", key, 0\)\);/.test(strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java'))))
+  {
+    // His live test, 20 Dec 2026: a circuit-only day reached the watch and Home showed the cardio list, because read()
+    // returned null on "no exercises, no cardio" before the circuit counted. Every early "nothing today" return in
+    // read() must spare a circuit; the circuit must be parsed before any such return.
+    const ts = strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayStore.java'))
+    const body = ts.slice(ts.indexOf('static Session read('), ts.indexOf('static Session read(') + 6000)
+    const parsedAt = body.indexOf('s.circuitKey = cc.optString("key")')
+    const emptyReturns = [...body.matchAll(/if \(\(\w+ == null \|\| \w+\.length\(\) == 0\)[^\n]*return null;/g)]
+    check('a circuit-only day is still today on the watch (read() never drops it as "nothing")',
+      parsedAt > 0 && emptyReturns.length > 0 && emptyReturns.every(m => (m.index ?? 0) > parsedAt && /s\.circuitKey == null/.test(m[0])),
+      emptyReturns.map(m => m[0]))
+  }
   check('...and the phone reads it at the moment the start lands, for a circuit: key only',
     /cmd\.key\.startsWith\('circuit:'\)[\s\S]{0,200}circuitRoundOnPhone\(profileRef\.current!, cmd\.key\)/.test(strip(read('src/hooks/useTimers.tsx'))))
 }

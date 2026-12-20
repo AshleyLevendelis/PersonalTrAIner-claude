@@ -249,7 +249,8 @@ final class TodayStore {
             JSONObject now = o == sent ? o.optJSONObject("now") : null;
             if (now != null && !now.optString("id").isEmpty()) s.nowId = now.optString("id");
             JSONArray arr = o.optJSONArray("exercises");
-            if ((arr == null || arr.length() == 0) && s.cardio == null) return null;
+            // A circuit-only day (WA1) has no exercises and no cardio, and is still today's workout: Home opens its start.
+            if ((arr == null || arr.length() == 0) && s.cardio == null && s.circuitKey == null) return null;
             if (arr != null) for (int i = 0; i < arr.length(); i++) {
                 JSONObject e = arr.getJSONObject(i);
                 Exercise x = new Exercise();
