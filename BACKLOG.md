@@ -2,6 +2,7 @@
 
 Newest first. One line each.
 
+- [x] **HIS APPROVAL OF THE WATCH (WA1) AND CIRCUIT SCORING (C1) WORDING, 20 DEC 2026: "Yes"**, asked "Do you approve both sets of wording?" with examples shown: the watch's "YOUR CIRCUIT", "Start circuit", "Warm up first, N min", "4 moves x 3 · 40s on, 20s off", "HOTEL WORKOUT · 2 OF 3" and the phone's "From your watch: …"; and every C1 line listed in the C1 entry below (the scored shapes, the score sheet, the timer, the coach's score card, the receipts, two why-sheet lines). Merged by the lead after a full sweep on the combined branch.
 - [ ] **CIRCUIT SCORING (Builder C1), 19 DEC 2026, branch `claude/circuit-scoring` (from `claude/workout-designer`). His
   request the same day, "build the circuit scoring after the current work" (from Gemini's research on circuit loggers); the
   lead's design. Needs the `chat-gemini` deploy (the coach's `propose_circuit_score`, the own-workout tool's three new
