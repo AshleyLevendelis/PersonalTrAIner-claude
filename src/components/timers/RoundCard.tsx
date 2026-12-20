@@ -7,7 +7,7 @@ import { FIELD, roundPhaseOf, formatRemaining } from '@/components/timers/round-
 import {
   roundSubline, roundHeadline, roundDoneLabel, roundStyleOf, roundLogSummary, roundEndedEarlySummary,
   describeRoundPreset, protocolNameOf, presetForConfig, secondsPhrase,
-  totalRoundSeconds, leadInMsOf, sessionRoundNumber, sessionTotalRounds,
+  totalRoundSeconds, leadInMsOf, sessionRoundNumber, sessionTotalRounds, isScoredBlock, scoredClockMs, scoredLogSummary,
   type RoundConfig, type RoundLogSummary,
 } from '@/lib/timer-engine'
 
@@ -93,9 +93,13 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
     ? formatRemaining(idleSeconds * 1000)
     : phase === 'ready'
       ? String(Math.max(0, Math.ceil(remainingMs / 1000)))
-      : formatRemaining(remainingMs)
+      // A FOR TIME COUNTS UP (circuit scoring): its time is the score.
+      : formatRemaining(scoredClockMs(config, phase, remainingMs))
 
-  const phaseWord = roundStyleOf(config) === 'emom' ? '' : phase === 'rest' ? ' · rest' : ' · work'
+  const scored = isScoredBlock(config)
+  const isForTime = roundStyleOf(config) === 'fortime'
+  const tally = timers.roundTally
+  const phaseWord = roundStyleOf(config) === 'emom' || scored ? '' : phase === 'rest' ? ' · rest' : ' · work'
   const totalRounds = sessionTotalRounds(config)
   const noun = roundStyleOf(config) === 'emom' ? 'intervals' : 'rounds'
   const eyebrow = phase === 'idle'
@@ -103,20 +107,27 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
     : phase === 'done'
       ? roundDoneLabel(config)
       : phase === 'ready' ? 'Get ready'
-        : `${roundHeadline(config, timers.currentRound)}${phaseWord}`
+        : `${roundHeadline(config, timers.currentRound)}${phaseWord}${roundStyleOf(config) === 'amrap' ? ` · ${tally} ${tally === 1 ? 'round' : 'rounds'}` : ''}`
 
   const preset = presetForConfig(config)
 
+  // DONE ON A FOR TIME (circuit scoring): the time stops and goes to the score.
+  const forTimeDone = isForTime && !!onLogSession && phase === 'work'
   const primaryLabel = phase === 'done'
     ? (onLogSession ? 'Log session' : 'Done')
-    : timers.running ? 'Pause' : 'Resume'
+    : forTimeDone ? 'Done' : timers.running ? 'Pause' : 'Resume'
+  const logScored = () => {
+    const s = timers.stopScoredRound()
+    if (s && onLogSession) onLogSession(scoredLogSummary(config, s))
+  }
 
   // END AND LOG (his report 11 Dec 2026): once a round counts, a round paused or running can be ended and logged as
   // what was done ("4 of 5 rounds"), down the same road Log session takes. Never before a round counts, never offered
   // where nothing can log it.
   const canEndEarly = !!onLogSession && (phase === 'work' || phase === 'rest')
-    && !!roundEndedEarlySummary(config, timers.roundElapsedMs)
+    && (scored ? !isForTime : !!roundEndedEarlySummary(config, timers.roundElapsedMs))
   const onEndEarly = () => {
+    if (scored) { logScored(); return }
     const summary = timers.endRoundEarly()
     if (summary && onLogSession) onLogSession(summary)
   }
@@ -127,9 +138,10 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
       // fixed there: no reset until the write lands, and no offer to log at
       // all when nothing can record it.
       if (!onLogSession) { timers.reset(); return }
-      onLogSession(roundLogSummary(config))
+      onLogSession(scored ? scoredLogSummary(config, { elapsedSeconds: config.workSeconds, tally }) : roundLogSummary(config))
       return
     }
+    if (forTimeDone) { logScored(); return }
     if (timers.running) timers.pauseRound()
     else timers.resumeRound()
   }
@@ -256,6 +268,33 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
           )
         })}
       </div>
+
+      {/* +1 ROUND ON AN AMRAP (circuit scoring): the tally the score is pre-filled from, with a way back from a mis-tap. */}
+      {roundStyleOf(config) === 'amrap' && (phase === 'work' || phase === 'done') && (
+        <div className="mt-3 flex gap-2">
+          <button
+            type="button"
+            data-round-tally
+            disabled={phase === 'done'}
+            onClick={() => timers.addRoundTally(1)}
+            className="flex-1 font-semibold"
+            style={{ height: 52, borderRadius: 12, border: `1px solid ${phaseColour}`, background: 'transparent', color: 'var(--foreground)', fontSize: '1rem' }}
+          >
+            +1 round
+          </button>
+          <button
+            type="button"
+            data-round-tally-undo
+            aria-label="Take one round off"
+            disabled={tally === 0}
+            onClick={() => timers.addRoundTally(-1)}
+            className="shrink-0 font-semibold"
+            style={{ height: 52, minWidth: 52, borderRadius: 12, border: '1px solid var(--hairline)', background: 'transparent', color: 'var(--text-tertiary)', fontSize: '1.125rem' }}
+          >
+            −1
+          </button>
+        </div>
+      )}
 
       {queued && (
         <div

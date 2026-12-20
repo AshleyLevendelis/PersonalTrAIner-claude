@@ -1,0 +1,18 @@
+{
+  "name": "designer-amrap-kettlebell",
+  "why": "Circuit scoring (his request 19 Dec 2026): an AMRAP is a shape the app designs (format amrap, his minutes the AMRAP's own), with a +1 round tally on the timer and a score at the end. The coach sends the shape and his kit; it never writes the stations itself.",
+  "messages": [
+    "Give me a 20-minute AMRAP with my 16kg kettlebell"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_own_workout"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

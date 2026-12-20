@@ -2,6 +2,114 @@
 
 Newest first. One line each.
 
+- [x] **HIS APPROVAL OF THE WATCH (WA1) AND CIRCUIT SCORING (C1) WORDING, 20 DEC 2026: "Yes"**, asked "Do you approve both sets of wording?" with examples shown: the watch's "YOUR CIRCUIT", "Start circuit", "Warm up first, N min", "4 moves x 3 · 40s on, 20s off", "HOTEL WORKOUT · 2 OF 3" and the phone's "From your watch: …"; and every C1 line listed in the C1 entry below (the scored shapes, the score sheet, the timer, the coach's score card, the receipts, two why-sheet lines). Merged by the lead after a full sweep on the combined branch.
+- [ ] **CIRCUIT SCORING (Builder C1), 19 DEC 2026, branch `claude/circuit-scoring` (from `claude/workout-designer`). His
+  request the same day, "build the circuit scoring after the current work" (from Gemini's research on circuit loggers); the
+  lead's design. Needs the `chat-gemini` deploy (the coach's `propose_circuit_score`, the own-workout tool's three new
+  formats), migration 20261219120000 (written, NOT applied: `exercise_set_logs.circuit`, table `circuit_scores`), frontend
+  on merge, and an exam run (two new cases).** `docs/plans/circuit-scoring.md`.
+  FOUND FIRST, traced: a designed circuit's round end was NOT logged under its name, as the designer's record said it was.
+  The receipt's Start tags the round `planned: {name, today}`, but Tools only matches the PLAN's planned session, so the
+  end fell through to the generic "What was this block?" sheet. It now opens the score. And own-workout sets are read
+  past by progression only when the plan day does not hold the lift (`planSessionSets`), so a circuit station on a plan
+  day holding the same lift would have counted: circuit sets needed their own mark.
+  BUILT: (1) **Formats**: `amrap`, `emom`, `fortime` beside strength, circuit and intervals. His words "AMRAP", "EMOM",
+  "every minute on the minute", "N rounds for time", "for time workout" and "as many rounds" are a design ask
+  (`formatSaid`, never a mention: "I did an AMRAP yesterday", "pressed for time", "my EMOM class"); minutes said WITH the
+  format ("20-minute AMRAP", "AMRAP 20", "EMOM 12", "a 20 minute cap") are the block, the 5-minute warm-up on top (CrossFit
+  usage; his general "minutes are a ceiling" still holds for "I've got 20 minutes, give me an AMRAP"). The coach's tool
+  takes the three formats. (2) **The round timer runs each honestly** (one block on the engine, the EMOM lesson of 12 Sep
+  2026: no new arithmetic): an AMRAP counts down with a big "+1 round" and a "−1" for a mis-tap, the tally in the timer's
+  own record; an EMOM beeps each minute as before and now names the minute's station and its target; a For Time counts UP
+  to its cap and its button is Done; "Custom" no longer names them. (3) **The score**, one tap, pre-filled from the timer
+  (the AMRAP's tally, the For Time's clock or "capped" with rounds, the rounds or minutes done), saved phone first then
+  `circuit_scores`, and read back beside last time's for the SAME workout (its format and stations in order): "Last time 2
+  + 5 · today 3 + 2". No judgement word; a first time reads "Today 6:16". Effort optional; untapped, the workout is logged
+  at RPE 7 as prescribed ("hard but even", also the caution's cap), under its own name so the day reads done.
+  (4) **Stations, optional, after the score**, folded away, each in its unit (kg × reps, reps, seconds, kcal, metres),
+  pre-filled from the design; logged only when he opened them (a number he never saw is the design's, not his).
+  (5) **Circuit sets**: a kg × reps station logs one set a whole round (at most 10), numbered after that lift's sets that
+  day, marked `circuit`. They are in the lift's history and personal bests (pr-engine and exercise-history never ask the
+  reader); `isCircuitSet` is the ONE reader and every progression reader skips what it marks: the card's last time
+  (`getLastSessionSets`, server and phone queue), the weight anchor (`getLastLoggedWeight`), the testing week's sweep and
+  finish anchor, the block build-up's days. The forecast (weekly progression step 2) is not built; when it is, it reads
+  through `getLastSessionSets`/`progressionSets`. (6) **The coach**: `propose_circuit_score`; the server hands the app the
+  date only; the app reads the score from HIS words (`scoreSaid`: "6 rounds plus 3", "6+3", "finished in 14:32", "hit the
+  cap, 4 rounds", "8 of 10", "finished the emom"), asks when they hold none, finds today's circuit (the timer's, else the
+  newest applied in the chat), and saves through the sheet's own `saveCircuitScore` with no stations; Undo takes the score
+  and the workout's log off. (7) **Watch**: WA1 (`claude/watch-own-workouts`) has not merged: the score tap on the watch is
+  a FOLLOW-UP.
+  **CSCS REVIEW (the lead's calls).** 1. Training effect: an AMRAP and a For Time are density work; sizing each station to
+  about 30 s (25 gentle) keeps the pace even, so the stimulus is conditioning with a quality floor, not a grind. An EMOM's
+  work is sized to about 40 s (30 for a beginner or the health caution) so 20-30 s of every minute is rest: the format's
+  point. 2. What it takes away: nothing from the plan; a circuit set no longer moves a lift's next weight, the intended
+  cost. 3. Fundamentals: stations alternate areas (the designer's `arrangeStations`); every move passes the designer's hard
+  stops (injuries, pregnancy, never-again, from 65 no landing jumps, "Other" no impact); no barbell or pull-up to the
+  clock. 4. No floor redefined: the progression readers gained a filter, no number changed; the For Time cap is new and
+  always present (rounds sized to 80% of it, 70% gentle). 5. Scope: no diagnosis or rehab.
+  **NEW WORDING FOR HIS SIGN-OFF** (his band): designer-words.ts `amrapShape` ("20 minutes, as many rounds as you can of 5
+  stations. Tap +1 round on the timer as you finish each one."), `amrapRest` ("Rest 30 seconds after each round."),
+  `emomShape` ("12 minutes: at the start of every minute, the next station's reps (about 40 seconds of work), then rest
+  for what's left of the minute. 3 stations in turn."), `forTimeShape` ("5 rounds of 4 stations, as fast as you can, with
+  a 15-minute cap."), `roundsFitCap`, `forTimePace` ("It's a pace, not a race: keep every rep clean and stop at the
+  cap."), `warmUpFirstScored`, `scoreAtEnd` ("When it ends, put in your score so next time shows it beside this one."),
+  `startScored` ("Start · AMRAP 20 min"); circuit-score-words.ts (the sheet: "your score", the four asks, "Rounds", "Extra
+  reps", "Time", "You hit the 15:00 cap.", "Rounds finished", "Rounds done", "How hard was it? (optional)", "Each station
+  (optional)", "Per round. Leave any blank. A weight here goes into that lift's history.", "Save score", "Saved", "That
+  didn't save on this phone. Try again."; the coach: "Save this score for X?", "I couldn't find a circuit of yours from
+  today to put that score on. Start one from the chat and its score goes on at the end.", and its three questions); the
+  timer: "As many rounds as you can: tap +1 round as you finish each.", "Cap 15:00: tap Done when you finish.", "Time's
+  up", "Time cap reached", "Write down your rounds and reps.", "+1 round"; receipts "Score saved" / "I couldn't save that
+  score"; two why-sheet lines (the scored shapes; circuit sets and progression).
+  VERIFIED: `test:circuit-scoring` 102 checks; 44 mutations of the app, all caught (two first NOT APPLIED by my own
+  escaping and rewritten; two first MISSED because the check's case did not bind, the EMOM "all" phrase and the For Time
+  70% share at a cap where 70% and 80% round alike, and fixed by a case where they differ). `verify:circuit-scoring` 27
+  checks at 390x844 (AMRAP tally, the sheet, last time, stations, the save and its marked sets, For Time counting up and
+  Done, EMOM's station a minute, an untagged round still asks what the block was); 12 driver mutations, all caught. Screenshots read: the
+  sheet overflowed sideways at phone width (found by eye, a check added, fixed with one `min-w-0`).
+  Existing gates re-anchored on the property, not the line: `test:workout-designer` §9 (Start calls `circuitRoundConfig`,
+  which is asked), `test:designer-routing` (the minutes order with the block first). FULL SWEEP at b2c98ce (+ the re-anchors): tests 583 of 590 at the sweep, the four reds mine and fixed (three older checks pinned the exact line this extended, re-anchored on their property with 3 of 3 mutations caught; the why-sheet anchor moved with the reader), leaving `test:meal-quality` and `test:schema-parity` (environmental) and `test:coach-exam-fresh` (stale by design until the exam runs on his machine); `test:quality` 0 of 9,216 below the floor, average 11.71 (its rule moves are against the committed report from earlier branch work; nothing here touches plan generation); browser drivers 307 of 308 (`verify:rls` environmental). `test:standards-panel` identical to the base (585 checks, 46 soft, 0 hard). `test:bundle` budgets raised to the measured sizes after measuring the base in a clean worktree (app chunk 2003 -> 2008, total 4385 -> 4416, first paint 756 -> 758 gz).
+  NOT DONE / NAMED: the watch's score tap (WA1); the set nudge and "N sets done · 1 extra" read today's log, so circuit
+  sets logged on a plan day for a lift also on today's card could read as extra sets there (not progression; named);
+  the coach's score card needs a circuit from today (the timer's or the chat's receipt) and cannot score yesterday's;
+  "each side" stations show "reps" on the sheet (per side).
+- [ ] **WATCH SUPPORT FOR HOME AND HOTEL WORKOUTS (WA1), 19 DEC 2026, branch `claude/watch-own-workouts` (from
+  `claude/workout-designer`). His request: "build watch support for home and hotel workouts". Needs a phone and watch
+  rebuild; no migration, no edge function.** FOUND FIRST (read, then driven): the watch was sent only the Exercise tab's
+  PLAN rows (TodayPanel `watchRows`), and on a day swapped "instead" for a designed workout those rows were STILL sent,
+  so the wrist showed the plan's session; a workout of his own (started, put on today, or designed) was never sent, a
+  designed circuit's shape was kept only on the chat's receipt, and an own workout's tick lived inside its sheet.
+  BUILT (the lead's design; CSCS: nothing new is prescribed, every row is what the phone holds): (1) `watch-own.ts`
+  decides today: a RUNNING own workout alone; one put on today alone when the plan's session is not today's (swapped,
+  moved, rest), after the plan's when it is ("as well as", each lift carries `part`, the watch's kicker reads "HOTEL
+  WORKOUT · 2 OF 3"); a finished one stays shown on a swapped day. Rows are the workout's own sets, reps, weights and
+  rests; bodyweight "BW" (no kg), a band move "Band" (the plan's own `unloadedLoadLabel`). Row ids `own:<workout>:<item>`
+  stay the same when a saved workout is started. (2) A watch set for such a row is saved by `own-workout-tick.ts`, which
+  the sheet's tick now also calls (one road: the same reading, `logOwnSet`, the set number after the day's), into THAT
+  workout, once; the first set starts a saved workout as its Start does; Undo deletes it; acked to the watch as the
+  plan's are; the watch's start begins his workout and its End finishes it (day marked trained only where the sheet's
+  Finish would). (3) Numbers CHANGED on the watch meet `ownPlanHardStop` (kit ceiling, pregnancy 8-rep floor); refused
+  sets are said on Exercise with the reason and Dismiss. (4) A designed circuit: `OwnPlan.circuit` / `OwnWorkout.circuit`
+  kept (asPlan, workoutFromPlan; a merge with the table keeps this phone's), sent as `circuit {key, name, line, warmUp}`;
+  the watch draws its own start screen (warm-up line above Start) and Start sends the existing round-timer command with
+  key `circuit:<id>`; the phone reads the numbers from ITS record (`watch-own-read.ts`, the chat's config: stations ×
+  rounds, planned name and day), so its end logs in one tap under the workout's name. Watch commands now run through a
+  queue so order is kept. (5) The week ahead carries his saved workouts on their dates (weekly repeats included),
+  alone on a day swapped away. (6) A day swapped away no longer sends the plan's session unless he trains it anyway; read
+  off the swap's own flag, because a day holding his sets reads "done" (found by the browser driver: after Finish the
+  wrist fell back to the plan's session). GATES: `test:watch-own` NEW (49 checks, 29/29 mutations); `verify:watch-own`
+  NEW (26 checks, 8 mutations, 6 caught: "saved twice" is invisible on screen because the store keeps one row per set,
+  and "no link on a day with nothing ahead" cannot be built by the fixture, which always has days ahead; both held by
+  `test:watch-own`); `test:watch-flow` +1 (Java, 3/3), `test:watch-app` §16 +3 (4/4) and 4 re-anchored checks (new
+  shapes, same property), `test:watch-sync` P9 (2/2); offline javac with `-XDshould-stop.ifError=FLOW`: only the usual
+  missing-Android-library errors, none new in kind. NOT DONE, named: the watch's − / + is not capped at the kit ceiling
+  (the phone refuses over it, after the watch has ticked it); his own workout's rest runs on the watch only (the sheet
+  starts a rest only when tapped); cardio items in his own workout are not sent (the watch's own Cardio start remains);
+  the circuit's shape lives on the phone that made it (another phone shows its stations as lifts); "How did that feel?"
+  is not asked for his own lifts (the phone does not ask either). Watch wording for his sign-off: "YOUR CIRCUIT",
+  "Start circuit", "<name> ›", "Warm up first, N min", "4 moves × 3 · 40s on, 20s off", "HOTEL WORKOUT · 2 OF 3"; phone:
+  "From your watch: <the plan's stop sentence>", "From your watch: set N of X isn't on today's workout.", "From your
+  watch: couldn't keep it on this phone. Tap its tick in your workout." FULL SWEEP (at 81673f0 + f1f9dbf, in a separate worktree): 590 `test:` gates, 4 red (`test:meal-quality` and `test:schema-parity`, no database here; `test:coach-exam-fresh`, red on `claude/workout-designer` until its `chat-gemini` deploy; `test:harness-clock`, my new driver's timer stamp, fixed in f1f9dbf and re-run green); `test:quality` passes; 308 `verify:` drivers, 307 green, `verify:rls` red (no database). Bundle budgets raised by the measured amounts (the designer branch had 1 kB left in each), the new logic loaded off first paint. Handover: `docs/handover/wa1-watch-own.md`.
 - [ ] **WEIGHTS THAT GO UP, W7 (19 DEC 2026, builder W7, branch `claude/weekly-progression-4`): THE LEAD'S RE-REVIEW OF
   W6 (N1-N3, ITEMS 2, 4, 5, 7, THREE FIXTURES), ALL FIXED.** Main merged in first (the 26 themes; total bundle budget
   re-measured 4364, so 4365). CSCS calls mine unless marked. Every fix has a check that FAILS on the old code, proven by

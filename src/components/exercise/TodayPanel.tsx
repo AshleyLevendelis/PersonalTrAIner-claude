@@ -140,6 +140,8 @@ import type { LoadSource } from './LoadChip'
 import { isPhoneApp } from '@/lib/steps-store'
 import { watchCardioOf, withTodayChange, readTodayChange, subscribeTodayChange } from '@/lib/planned-rounds'
 import { pendingWatchFinish, noteWatchFinish, watchFinishStep, waitingWatchSets, subscribeWatchSets, type WatchRow, type WatchDay } from '@/lib/watch-session'
+import { loadOwnWorkouts, subscribeOwnWorkouts } from '@/lib/own-workout'
+import { ownPlans, subscribeOwnPlans } from '@/lib/own-workout-plans'
 import { getActiveSessionRecord } from '@/lib/active-session-store'
 // THE WATCH'S PART OF THIS TAB, downloaded only in the phone app (watch-session.ts says what it does).
 // Ambient: nobody tapped for it, so a missing file draws nothing (and reloads onto a new version, as every part does).
@@ -372,10 +374,13 @@ export function TodayPanel({
   // (S1). Answered once: if he keeps training on the phone, that is his call.
   const requestFinishRef = useRef(requestFinish)
   requestFinishRef.current = requestFinish
+  const watchOwnInsteadRef = useRef(false)
   useEffect(() => {
     if (!profileId) return
     const step = () => {
       const f = pendingWatchFinish()
+      // HIS OWN WORKOUT IS TODAY'S ON THE WATCH (WA1): its End is his workout's, finished by WatchLink, never this one.
+      if (watchOwnInsteadRef.current && f?.date === today) return
       const what = watchFinishStep(f, today, (f && getActiveSessionRecord(profileId, f.date)?.status) || 'idle', waitingWatchSets())
       if (what === 'drop') noteWatchFinish(null)
       if (what !== 'finish' || !f) return
@@ -1775,7 +1780,12 @@ export function TodayPanel({
   // from watch, start next set"; docs/plans/watch-app.md W3). The watch is sent the rows this tab draws, today's
   // weights and all, never the plan's own; WatchLink (phone app only) sends them and saves the watch's sets with this
   // list's own ticks.
-  const watchRows: WatchRow[] | null = showsTodaysSession && workout && isPhoneApp()
+  // A DAY SWAPPED FOR SOMETHING ELSE IS NOT THE PLAN'S SESSION ON THE WATCH (WA1: "the watch shows the plan's session")
+  // until he trains it anyway (the session then runs).
+  // The swap's own flag, never the day's state: a day he has logged his own workout on reads "done", and his workout must
+  // stay the watch's after he finishes it (found by verify:watch-own).
+  const planOnWatchToday = showsTodaysSession && !!workout && (!(swappedToday || todayCell?.swappedForActivity) || status !== 'idle')
+  const watchRows: WatchRow[] | null = planOnWatchToday && workout && isPhoneApp()
     ? workout.exercises.map(ex => {
         const { rowEx } = liveRowExercise(ex, { progressedLoads, progressedAddedLoads: addedForRows, layoff, profile, notes: progressionNotes, ramp: rampToday })
         const id = ex.id ?? getExerciseId(ex.name)
@@ -1801,6 +1811,19 @@ export function TodayPanel({
         }
       })
     : null
+
+  // HIS OWN WORKOUTS FOR THE WATCH (WA1, watch-own.ts): read off this phone's own record of them, kept live.
+  // Its own download, the phone app only (off the first paint, test:bundle).
+  const [ownMod, setOwnMod] = useState<typeof import('@/lib/watch-own') | null>(null)
+  useEffect(() => { if (isPhoneApp()) void import('@/lib/watch-own').then(m => setOwnMod(() => m)).catch(() => {}) }, [])
+  const [ownSeen, setOwnSeen] = useState(0)
+  useEffect(() => { const a = subscribeOwnWorkouts(() => setOwnSeen(n => n + 1)); const b = subscribeOwnPlans(() => setOwnSeen(n => n + 1)); return () => { a(); b() } }, [])
+  void ownSeen
+  const watchOwnPlans = isPhoneApp() && profileId ? ownPlans(profileId) : []
+  const watchOwn = ownMod && isPhoneApp() && profileId && !peekDay
+    ? ownMod.watchOwnToday({ today, planShown: planOnWatchToday && !!workout && (workout.exercises.length > 0 || !!workout.plannedActivity) && !isMovedAway, workouts: loadOwnWorkouts(profileId), plans: watchOwnPlans })
+    : null
+  watchOwnInsteadRef.current = watchOwn?.mode === 'instead'
 
   // THE WEEK AHEAD FOR THE WATCH (27 Nov 2026, the gym-floor review): the strip's next six days with a session, at the
   // plan's own weights, so the watch has tomorrow's session with the phone in the locker. Read off the strip only
@@ -1828,8 +1851,21 @@ export function TodayPanel({
           }
         }),
       }))
-    watchAheadKept.current = days
-    return days
+    // HIS OWN WORKOUTS PUT ON THE DAYS AHEAD (WA1), a weekly one's every date: after the plan's session on its day,
+    // alone on a day the plan's is swapped away.
+    const merged: WatchDay[] = []
+    for (const d of stripWeek.days.filter(x => x.date > today)) {
+      const plan = days.find(x => x.date === d.date)
+      const own = ownMod ? ownMod.watchOwnDay(d.date, watchOwnPlans) : []
+      if (!plan && own.length === 0) continue
+      merged.push({
+        date: d.date, title: plan?.title ?? own[0].name, cardio: plan?.cardio ?? null,
+        rows: [...(plan?.rows ?? []), ...own.flatMap(o => o.rows)],
+        circuit: own.find(o => o.circuit)?.circuit ?? null,
+      })
+    }
+    watchAheadKept.current = merged
+    return merged
   })()
 
   // TODAY'S PLANNED CARDIO FOR THE WATCH (27 Nov 2026): the session the card shows, its rounds or minutes. Not on a day
@@ -2523,7 +2559,8 @@ export function TodayPanel({
             <Suspense fallback={null}>
               <WatchLink rows={watchRows} cardio={watchTodayCardio} days={watchAhead} listEl={listEl} today={today} logs={logs}
                 title={workout!.focus?.trim() || 'Today\'s session'} profileId={profileId} zoneFallback={profile}
-                noZones={zonesBarred(profile?.health_conditions)} finished={status === 'finished'} />
+                noZones={zonesBarred(profile?.health_conditions)} finished={status === 'finished'}
+                own={watchOwn} profile={profile} weekNumber={liveWeek} ownMarksDay={false} />
             </Suspense>
           )}
           <div ref={setListEl} data-today-exercises>
@@ -2690,10 +2727,12 @@ export function TodayPanel({
 
       {/* A DAY WITH NO SESSION OF ITS OWN STILL SENDS THE WATCH THE WEEK AHEAD (27 Nov 2026): a rest day is when he
           is most likely to have the phone in his hand and not open Exercise tomorrow. */}
-      {!watchRows && isPhoneApp() && (watchAhead.length > 0 || !!watchTodayCardio) && !peekDay && (
+      {!watchRows && isPhoneApp() && (watchAhead.length > 0 || !!watchTodayCardio || (watchOwn?.mode ?? 'none') !== 'none') && !peekDay && (
         <Suspense fallback={null}>
           <WatchLink rows={[]} cardio={watchTodayCardio} days={watchAhead} listEl={null} today={today} logs={logs}
-            title={workout?.focus?.trim() || 'Cardio'} profileId={profileId} zoneFallback={profile} noZones={zonesBarred(profile?.health_conditions)} />
+            title={workout?.focus?.trim() || 'Cardio'} profileId={profileId} zoneFallback={profile} noZones={zonesBarred(profile?.health_conditions)}
+            own={watchOwn} profile={profile} weekNumber={liveWeek}
+            ownMarksDay={!(!!workout && (workout.exercises.length > 0 || !!workout.plannedActivity) && !(isMovedAway && movedAwayTo))} />
         </Suspense>
       )}
 

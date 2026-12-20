@@ -378,6 +378,9 @@ public class MainActivity extends ComponentActivity {
 
     private void showHome() {
         TodayStore.Session s = TodayStore.read(this);
+        // A CIRCUIT OF HIS TODAY AND NOTHING TO LIFT (WA1, 19 Dec 2026): its own start screen; Start runs the phone's
+        // round timer at the design's numbers, named for the workout, so its end logs it there in one tap.
+        if (s != null && s.exercises.isEmpty() && s.circuitKey != null && !WorkoutService.LIVE.running) { showCircuit(s); return; }
         // NOTHING TO LIFT (a cardio day, or nothing from the phone yet): straight to cardio, with no words about the
         // phone (his "we dont need it. Clean it up", 28 Nov 2026).
         if ((s == null || s.exercises.isEmpty()) && !WorkoutService.LIVE.running) { cardioIndex = 0; showCardioStart(); return; }
@@ -399,6 +402,12 @@ public class MainActivity extends ComponentActivity {
         Line cardio = new Line(this, unit, 64).add("Cardio ›", LABEL, 26, semibold());
         cardio.setOnClickListener(v -> showCardioStart());
         stage.addView(cardio, wide());
+        // HIS CIRCUIT AS WELL AS THE PLAN'S SESSION (WA1): one tap to its start screen.
+        if (s.circuitKey != null) {
+            Line circ = new Line(this, unit, 56).add(s.circuitName + " ›", LABEL, 26, semibold());
+            circ.setOnClickListener(v -> showCircuit(TodayStore.read(this)));
+            stage.addView(circ, wide());
+        }
         // TIMERS FROM THE WATCH (his words, 3 Dec 2026): the phone's own presets, started on the phone's own clock.
         Line timers = new Line(this, unit, 56).add("Timers ›", LABEL, 26, semibold());
         timers.setOnClickListener(v -> showTimers());
@@ -406,6 +415,35 @@ public class MainActivity extends ComponentActivity {
         grow();
         if (done < total) mint(onPhone ? "Follow it here" : done > 0 ? "Continue" : "Start workout", 300, 92, 38, false, 0, v -> startLift());
         else outline("Summary", 300, 92, 34, v -> showSummary());
+        space(52);
+    }
+
+    /**
+     * HIS CIRCUIT'S START (WA1, 19 Dec 2026): its name, the design's shape, the warm-up line before Start (the timer runs
+     * the stations, not the warm-up), and Start, which asks the PHONE to start its round timer for this workout (the
+     * phone reads the numbers from its own record, never from the watch). Cardio and Timers stay one tap away.
+     */
+    private void showCircuit(TodayStore.Session s) {
+        if (s == null || s.circuitKey == null) { showHome(); return; }
+        begin(Screen.HOME);
+        space(56);
+        line(28).add("YOUR CIRCUIT", LABEL, 22, semibold()).spacing(0.18f);
+        space(14);
+        String[] name = LiftFlow.titleLines(s.circuitName);
+        if (!name[0].isEmpty()) line(54).add(name[0], FG, 50, bold()).max(380);
+        line(54).add(name[1], MINT, 50, bold()).max(400);
+        space(10);
+        if (!s.circuitLine.isEmpty()) line(36).add(s.circuitLine, TERTIARY, 28, semibold()).max(400);
+        if (!s.circuitWarmUp.isEmpty()) line(36).add(s.circuitWarmUp, LABEL, 28, semibold()).max(400);
+        Line cardio = new Line(this, unit, 56).add("Cardio ›", LABEL, 26, semibold());
+        cardio.setOnClickListener(v -> showCardioStart());
+        stage.addView(cardio, wide());
+        Line timers = new Line(this, unit, 56).add("Timers ›", LABEL, 26, semibold());
+        timers.setOnClickListener(v -> showTimers());
+        stage.addView(timers, wide());
+        grow();
+        final String key = s.circuitKey;
+        mint("Start circuit", 300, 92, 36, false, 0, v -> sendTimer("start", "round", key, 0));
         space(52);
     }
 

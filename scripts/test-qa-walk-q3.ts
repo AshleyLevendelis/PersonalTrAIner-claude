@@ -105,7 +105,8 @@ check('Side Plank: seconds', ownSetUnit('Side Plank').unit === 'seconds', ownSet
 check('Barbell Squats and a name the catalogue does not know: reps', ownSetUnit('Barbell Squats').unit === 'reps' && ownSetUnit('My odd lift').unit === 'reps')
 const own = src('src/components/exercise/OwnWorkoutSheet.tsx')
 check('the box asks for the lift\'s own amount', own.includes('aria-label={`${lift.name} set ${i + 1} ${amount.word}`}') && own.includes('placeholder={amount.placeholder}'))
-check('a set logged now saves the unit', /logOwnSet\(\{[\s\S]{0,300}unit:\s*ownSetUnit\(lift\.name\)\.unit/.test(own))
+// The live tick moved to own-workout-tick.ts (WA1: one road with a set from the watch); the sheet saves through it.
+check('a set logged now saves the unit', /logOwnSet\(\{[\s\S]{0,300}unit:\s*ownSetUnit\(lift\.name\)\.unit/.test(src('src/lib/own-workout-tick.ts')) && /tickOwnSet\(w, /.test(own))
 check('a workout saved for a past day saves the unit', /writeHistoricalSession\(\{[\s\S]{0,400}unit:\s*ownSetUnit\(l\.name\)\.unit/.test(own))
 
 // ---------------------------------------------------------------------------

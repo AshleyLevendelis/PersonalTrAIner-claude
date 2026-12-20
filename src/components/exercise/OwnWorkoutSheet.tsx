@@ -17,6 +17,7 @@ import { effortForRpe, effortLabel } from '@/lib/cardio-effort'
 import { cardioPresetsFor } from '@/lib/cardio-presets'
 import type { EquipmentAccess, UserProfile } from '@/lib/types'
 import { UnplannedCardioEntry, type CardioPick } from './CardioSetRow'
+import { tickOwnSet } from '@/lib/own-workout-tick'
 import {
   type OwnWorkout, type OwnLift, type OwnCardio, type OwnItem,
   saveOwnWorkout, removeOwnWorkout, newOwnLift, withAnotherSet, newOwnCardio, setIsSavable,
@@ -97,17 +98,12 @@ export default function OwnWorkoutSheet({
       updateItem(lift.key, it => ({ ...(it as OwnLift), sets: (it as OwnLift).sets.map((x, j) => (j === i ? { ...x, done: false } : x)) }))
       return
     }
-    const weight = readWeight(s.weight)
-    const reps = readReps(s.reps)
-    if (weight == null || reps == null) { setNote(reps == null ? `Type the ${ownSetUnit(lift.name).word} first.` : "That weight doesn't read as a number."); return }
-    const saved = session.logOwnSet({
-      userId: profileId, date: w.date, weekNumber, day: dayName, exerciseId: lift.exerciseId, exerciseName: lift.name,
-      setNumber: s.setNumber, weightKg: weight, repsCompleted: reps, isBodyweight: weight === 0, unit: ownSetUnit(lift.name).unit,
-    })
-    if (!saved) { setNote("That weight is more than anyone lifts, so it wasn't saved."); return }
+    // ONE ROAD WITH THE WATCH (own-workout-tick.ts): the same reading, the same save, the same refusals.
+    const out = tickOwnSet(w, w.items.findIndex(it => it.key === lift.key), i, { logOwnSet: session.logOwnSet, taken }, { userId: profileId, weekNumber, day: dayName })
+    if (!out.ok) { setNote(out.say); return }
     setNote(null)
     session.refresh()
-    updateItem(lift.key, it => ({ ...(it as OwnLift), sets: (it as OwnLift).sets.map((x, j) => (j === i ? { ...x, done: true } : x)) }))
+    update(out.workout)
   }
 
   // ---- one cardio: logged by the app's one shared cardio row (his 24 Sep ruling), on this workout's day ----

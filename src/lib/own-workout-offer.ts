@@ -77,7 +77,7 @@ export interface OwnWorkoutPayload {
   /** The plan session on its day, when it holds one: "Instead of tomorrow's <focus>" swaps it out (Builder E15). */
   replaces?: { date: string; dayName: string; focus: string }
   /** A designed circuit (workout-designer.ts): what the round timer runs, station by station. */
-  circuit?: { stations: number; rounds: number; workSeconds: number; restSeconds: number }
+  circuit?: { stations: number; rounds: number; workSeconds: number; restSeconds: number; scored?: { format: 'amrap' | 'emom' | 'fortime'; names: string[]; targets: string[]; blockMinutes: number }; names?: string[]; kg?: (number | null)[] }
   /** Every week on the days he named (own-workout-repeat.ts): every date it goes on, written out. */
   repeatDates?: string[]
   /** The plan sessions on those days, swapped out for it when he taps "Instead" (asked once, at setup). */
@@ -281,6 +281,8 @@ function asPlan(p: OwnWorkoutPayload, nowIso: string): OwnPlan {
       : { ...newPlanLift(i.name), sets: i.sets, reps: i.reps, weight: i.weight, ...(i.rest != null ? { restSeconds: i.rest } : {}) }),
     onDates: p.mode === 'plan' && p.repeatDates && p.repeatDates.length > 0 ? [...p.repeatDates] : p.mode === 'plan' && p.date ? [p.date] : [],
     updatedAt: nowIso,
+    // THE WATCH STARTS THE PHONE'S ROUND TIMER AT THESE NUMBERS (WA1): the shape the card's Start runs.
+    ...(p.circuit ? { circuit: { ...p.circuit } } : {}),
   }
 }
 

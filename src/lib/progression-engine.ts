@@ -1,5 +1,6 @@
 import { repsLookImpossible } from './set-plausibility'
 import { supabase } from './supabase'
+import { isCircuitSet } from './circuit-sets'
 import { sessionDeclaresWarmups } from './session-derive'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
 import type { BodyweightAllowance } from './bodyweight-progression'
@@ -1151,6 +1152,8 @@ export async function getLastLoggedWeight(
   // 19 Sep 2026.
   const row = (data ?? [])
     .filter(r => (((r as unknown) as { drop_index?: number | null }).drop_index ?? 0) === 0)
+    // A CIRCUIT SET NEVER RE-ANCHORS NEXT WEEK either (circuit scoring, 19 Dec 2026; isCircuitSet).
+    .filter(r => !isCircuitSet({ ...(r as { circuit?: boolean | null; exercise_id?: string; set_number?: number }), completed_at: (r as { completed_at?: string }).completed_at }, userId))
     .find(r => !isMalformedZeroWeight({ weight_kg: Number(r.weight_kg), is_bodyweight: r.is_bodyweight }))
   if (!row) return null
   return { weight_kg: Number(row.weight_kg), reps_completed: row.reps_completed }

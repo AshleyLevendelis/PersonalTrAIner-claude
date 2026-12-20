@@ -78,7 +78,17 @@ export interface RoundConfig {
    * leadInSeconds is: a round already in flight from a persisted record has
    * no such field and must keep behaving exactly as it started.
    */
-  style?: 'intervals' | 'emom'
+  style?: 'intervals' | 'emom' | 'amrap' | 'fortime'
+  /**
+   * A DESIGNED CIRCUIT'S STATIONS (circuit scoring, 19 Dec 2026; circuit-score.ts), in the order they are done, and each
+   * one's target ("12 reps", "10 kcal"). WORDS ONLY, like `style`: an EMOM names the minute's station, an AMRAP or For
+   * Time lists the round. Optional and absent on every other round.
+   */
+  stations?: string[]
+  targets?: string[]
+  /** Each station's fixed weight from the design (null for none), and a For Time's rounds: both pre-fill the score. */
+  stationKg?: (number | null)[]
+  roundsTarget?: number
   /**
    * WHAT THIS SESSION ALREADY DID before this block — see CarriedRounds. Set
    * only by a mid-round protocol switch, and read only by the words a person
@@ -351,7 +361,9 @@ export function presetForConfig(config: RoundConfig): RoundPreset | null {
  * given an invented name.
  */
 export function protocolNameOf(config: RoundConfig): string {
-  return presetForConfig(config)?.label ?? 'Custom'
+  // A NAMED SHAPE IS NOT "CUSTOM" (circuit scoring, 19 Dec 2026): an AMRAP, For Time or any-length EMOM says what it is.
+  const style = roundStyleOf(config)
+  return presetForConfig(config)?.label ?? (style === 'amrap' ? 'AMRAP' : style === 'fortime' ? 'For time' : style === 'emom' ? 'EMOM' : 'Custom')
 }
 
 /**
@@ -363,6 +375,8 @@ export function protocolNameOf(config: RoundConfig): string {
  */
 export function secondsPhrase(config: RoundConfig): string {
   const unit = (s: number) => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : `${s}s`)
+  if (roundStyleOf(config) === 'amrap') return `${unit(config.workSeconds)}, as many rounds as you can`
+  if (roundStyleOf(config) === 'fortime') return `as fast as you can, ${unit(config.workSeconds)} cap`
   return roundStyleOf(config) === 'emom'
     ? `every ${unit(config.workSeconds)}`
     : `${unit(config.workSeconds)} work · ${unit(config.restSeconds)} rest`
@@ -436,8 +450,33 @@ export function describeRoundPreset(p: RoundPreset): string {
 // ---------------------------------------------------------------------------
 
 /** The `?? 'intervals'` rule, in one place. */
-export function roundStyleOf(config: RoundConfig): 'intervals' | 'emom' {
-  return config.style === 'emom' ? 'emom' : 'intervals'
+export function roundStyleOf(config: RoundConfig): 'intervals' | 'emom' | 'amrap' | 'fortime' {
+  return config.style === 'emom' || config.style === 'amrap' || config.style === 'fortime' ? config.style : 'intervals'
+}
+
+/**
+ * AMRAP AND FOR TIME ARE ONE BLOCK ON THE CLOCK (circuit scoring, 19 Dec 2026): rounds 1, work = the AMRAP's minutes or
+ * the For Time cap, rest 0. The engine's arithmetic needs nothing new (the EMOM lesson of 12 Sep 2026); only the words
+ * and the clock's direction differ: an AMRAP counts down with a rounds tally, a For Time counts UP to its cap.
+ */
+export function isScoredBlock(config: RoundConfig): boolean {
+  const s = roundStyleOf(config)
+  return s === 'amrap' || s === 'fortime'
+}
+
+/** The station of an EMOM minute (1-based), each in turn, with its target; null when the round names none. */
+function emomStationAt(config: RoundConfig, minute: number): string | null {
+  const st = config.stations ?? []
+  if (st.length === 0 || minute < 1) return null
+  const k = (minute - 1) % st.length
+  const target = config.targets?.[k]
+  return target ? `${st[k]}, ${target}` : st[k]
+}
+
+/** "m:ss" of a count of seconds (For Time's clock and score). */
+function clockOf(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
 /**
@@ -452,12 +491,16 @@ export function intervalNoun(config: RoundConfig): 'minute' | 'interval' | 'roun
 
 /** "Round 3 of 10" / "Minute 3 of 10" — the headline over the clock. */
 export function roundHeadline(config: RoundConfig, currentRound: number): string {
+  if (roundStyleOf(config) === 'amrap') return 'AMRAP'
+  if (roundStyleOf(config) === 'fortime') return 'For time'
   const noun = intervalNoun(config)
   return `${noun[0].toUpperCase()}${noun.slice(1)} ${sessionRoundNumber(config, currentRound)} of ${sessionTotalRounds(config)}`
 }
 
 /** "10 of 10 minutes done" — the same noun, at the end. */
 export function roundDoneLabel(config: RoundConfig): string {
+  if (roundStyleOf(config) === 'amrap') return "Time's up"
+  if (roundStyleOf(config) === 'fortime') return 'Time cap reached'
   const total = sessionTotalRounds(config)
   return `${total} of ${total} ${intervalNoun(config)}s done`
 }
@@ -475,6 +518,18 @@ export function roundSubline(config: RoundConfig, phase: 'ready' | 'work' | 'res
   // that they are on round 1 of 5 is the exact defect the carry exists for.
   const total = sessionTotalRounds(config)
   const here = sessionRoundNumber(config, round)
+  // AMRAP and For Time say what to do, not a round count (circuit scoring, 19 Dec 2026).
+  if (roundStyleOf(config) === 'amrap') {
+    if (phase === 'ready') return 'As many rounds as you can. Tap anywhere to start now.'
+    if (phase === 'done') return 'Write down your rounds and reps.'
+    return 'As many rounds as you can: tap +1 round as you finish each.'
+  }
+  if (roundStyleOf(config) === 'fortime') {
+    if (phase === 'ready') return `Cap ${clockOf(config.workSeconds)}. Tap anywhere to start now.`
+    if (phase === 'done') return 'Write down how many rounds you finished.'
+    return `Cap ${clockOf(config.workSeconds)}: tap Done when you finish.`
+  }
+  if (phase === 'work' && roundStyleOf(config) === 'emom' && emomStationAt(config, here)) return `${Noun} ${here} of ${total}: ${emomStationAt(config, here)}.`
   if (phase === 'ready') return `${Noun} ${sessionRoundNumber(config, 1)} of ${total} starts in a moment. Tap anywhere to start now.`
   if (phase === 'done') return total === 1 ? `${Noun} done — nice.` : `All ${total} ${noun}s done — nice.`
   if (phase === 'work') {
@@ -531,6 +586,8 @@ export function roundSubline(config: RoundConfig, phase: 'ready' | 'work' | 'res
 export function blockShape(config: RoundConfig): string {
   const unit = (s: number) => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : `${s}s`)
   if (roundStyleOf(config) === 'emom') return `${config.rounds} × every ${unit(config.workSeconds)}`
+  if (roundStyleOf(config) === 'amrap') return `AMRAP ${unit(config.workSeconds)}`
+  if (roundStyleOf(config) === 'fortime') return `For time, ${unit(config.workSeconds)} cap`
   // NO REST NAMED FOR ONE ROUND (whole-app QA walk, 7 Nov 2026): rest only ever runs BETWEEN rounds (the totals above),
   // so "1 × 10s, 10s rest" described a rest that never happens.
   return `${config.rounds} × ${unit(config.workSeconds)}${config.restSeconds > 0 && config.rounds > 1 ? `, ${unit(config.restSeconds)} rest` : ''}`
@@ -545,6 +602,8 @@ export interface RoundLogSummary {
   detail: string
   /** Set only when the round was ended before its last round: the rounds counted, of the session's total. */
   endedEarly?: { done: number; of: number }
+  /** AN AMRAP OR A FOR TIME (circuit scoring): the seconds run and the rounds tally, read into the score at the end. */
+  scored?: { elapsedSeconds: number; tally: number }
 }
 
 // ---------------------------------------------------------------------------
@@ -614,7 +673,7 @@ export function roundLogSummary(config: RoundConfig): RoundLogSummary {
   const workedSeconds = (carried?.seconds ?? 0) + blockSeconds
   const detail = blockShape(config)
   return {
-    activityName: emom ? 'EMOM' : 'Intervals',
+    activityName: emom ? 'EMOM' : roundStyleOf(config) === 'amrap' ? 'AMRAP' : roundStyleOf(config) === 'fortime' ? 'For time' : 'Intervals',
     // Rounded, never floored to zero: a 40-second round is still a thing that
     // happened, and a log reading "0 min" would be the app disbelieving her.
     durationMinutes: Math.max(1, Math.round(workedSeconds / 60)),
@@ -666,4 +725,21 @@ export function parseTimerSuggestion(text: string | null | undefined): TimerSugg
   if (/\blap[- ]?timer\b|\btime (?:each|every|your) (?:lap|length|split)s?\b/i.test(text)) return { kind: 'lap' }
   if (/\bstop[- ]?watch\b|\btime (?:how long|yourself)\b|\bfor time\b/i.test(text)) return { kind: 'stopwatch' }
   return null
+}
+
+/**
+ * THE CLOCK OF A SCORED BLOCK (circuit scoring, 19 Dec 2026): a For Time counts UP from 0:00 to its cap (the time IS the
+ * score), every other round counts down. `remainingMs` is the phase's time left, as the engine derives it.
+ */
+export function scoredClockMs(config: RoundConfig, phase: 'idle' | 'ready' | 'work' | 'rest' | 'done', remainingMs: number): number {
+  if (roundStyleOf(config) !== 'fortime' || phase === 'ready') return remainingMs
+  const cap = config.workSeconds * 1000
+  if (phase === 'idle') return 0
+  if (phase === 'done') return cap
+  return Math.max(0, Math.min(cap, cap - remainingMs))
+}
+
+/** What an AMRAP or a For Time hands to the log: the round's own summary with the time run and the tally. */
+export function scoredLogSummary(config: RoundConfig, s: { elapsedSeconds: number; tally: number }): RoundLogSummary {
+  return { ...roundLogSummary(config), durationMinutes: Math.max(1, Math.round(s.elapsedSeconds / 60)), scored: s }
 }

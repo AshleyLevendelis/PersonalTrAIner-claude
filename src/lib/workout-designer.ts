@@ -33,7 +33,11 @@ import { knownLevelOf } from './training-level'
 import { DESIGNER_WORDS as W } from './designer-words'
 import type { UserProfile } from './types'
 
-export type DesignFormat = 'strength' | 'circuit' | 'intervals'
+export type DesignFormat = 'strength' | 'circuit' | 'intervals' | 'amrap' | 'emom' | 'fortime'
+/** The three scored shapes (circuit scoring, 19 Dec 2026): each ends on a score (circuit-score.ts). */
+const SCORED_FORMATS = ['amrap', 'emom', 'fortime'] as const
+export type ScoredFormat = typeof SCORED_FORMATS[number]
+const isScoredFormat = (f: string | null | undefined): f is ScoredFormat => (SCORED_FORMATS as readonly string[]).includes(f ?? '')
 
 /** The equipment strings each piece he names allows (the catalogue's own words). */
 const PIECE_KIT: Record<KitPiece, string[]> = {
@@ -86,6 +90,8 @@ export interface DesignInput {
   ceilingKg?: (name: string) => number | null
   /** The pieces are his Profile kit at home (H7), not words of his: one the design does not use is never said. */
   piecesFromProfile?: boolean
+  /** An AMRAP's or EMOM's minutes, or a For Time cap, as he said them with the format (the block; the warm-up on top). */
+  blockMinutes?: number | null
 }
 
 export interface DesignedCircuit {
@@ -95,6 +101,9 @@ export interface DesignedCircuit {
   restSeconds: number
   /** Between rounds. */
   roundRestSeconds: number
+  /** AN AMRAP, EMOM OR FOR TIME (circuit scoring): its format, each station's target ("12 reps", "10 kcal"), and its
+   *  length: the AMRAP's or EMOM's minutes, or the For Time cap. Absent on a rounds circuit or intervals. */
+  scored?: { format: ScoredFormat; targets: string[]; blockMinutes: number }
 }
 
 export interface DesignedWorkout extends NoKitSession {
@@ -159,7 +168,8 @@ export function designWorkout(input: DesignInput): DesignedWorkout {
   }
   const noKit = input.pieces.length === 0
   let out: DesignedWorkout
-  if (minutes < 15) out = shortBlock(input, minutes, allowed)
+  if (isScoredFormat(input.format)) out = scoredCircuit(input, minutes, allowed, input.format)
+  else if (minutes < 15) out = shortBlock(input, minutes, allowed)
   else if (input.format === 'strength' && noKit) {
     const s = designNoKitSession({ planned: input.planned, minutes, level: lvl, stop: e => (input.stop(e) || !kitFits(e, input.allows) ? 'out' : null) })
     // THE APP'S OWN CLOCK (M10): the no-kit design is re-priced on the same rest rules as every designed strength
@@ -453,15 +463,11 @@ export function circuitMinutes(warmUp: number, c: Pick<DesignedCircuit, 'station
   return warmUp + (c.rounds * perRound + Math.max(0, c.rounds - 1) * c.roundRestSeconds) / 60
 }
 
-function circuit(input: DesignInput, minutes: number, allowed: (n: string) => ExerciseEntry | null): DesignedWorkout {
-  const lvl = input.level
-  const gentle = lvl === 'beginner' || input.caution
-  const workSeconds = input.workSeconds ?? (input.format === 'intervals' ? (gentle ? 20 : lvl === 'advanced' ? 40 : 30) : gentle ? 30 : 40)
-  const restSeconds = input.restSeconds ?? (input.format === 'intervals' ? (gentle ? 40 : lvl === 'advanced' ? 20 : 30) : gentle ? 30 : 20)
-  // ONE CLOCK FOR THE CARD AND THE ROUND TIMER: the timer runs every station as work and rest, so no extra rest between
-  // rounds is promised that the timer would not give (the 20-30 s between stations is the transition).
-  const roundRestSeconds = 0
-  const warmUp = 5
+/**
+ * THE STATIONS OF A CIRCUIT (shared by rounds, intervals, AMRAP, EMOM and For Time): the machines (and a rope) he named,
+ * each held to the stops, then moves from his kit in a coach's order, quick to set up and safe to the clock.
+ */
+function stationList(input: DesignInput, allowed: (n: string) => ExerciseEntry | null, minutes: number, count?: number): { list: { name: string; area: Area }[]; leftOut: string[] } {
   const leftOut: string[] = []
   const taken = new Set<string>()
   // THE MACHINES (and a rope) HE NAMED ARE STATIONS, each held to the stops; one his body rules out is said, never hidden.
@@ -478,8 +484,8 @@ function circuit(input: DesignInput, minutes: number, allowed: (n: string) => Ex
     if (!e || why) { leftOut.push(W.leftOut(choice, why)); continue }
     if (!taken.has(e.name)) { taken.add(e.name); cardio.push({ name: e.name, area: 'cardio' }) }
   }
-  let stationCount = input.stations ?? (input.format === 'intervals' ? Math.max(1, Math.min(2, cardio.length || 2)) : minutes >= 40 ? 6 : 5)
-  if (input.format !== 'intervals' && !input.stations && cardio.length > Math.ceil(stationCount / 2)) stationCount = Math.min(10, 2 * cardio.length - 1)
+  let stationCount = count ?? input.stations ?? (input.format === 'intervals' ? Math.max(1, Math.min(2, cardio.length || 2)) : minutes >= 40 ? 6 : 5)
+  if (input.format !== 'intervals' && count == null && !input.stations && cardio.length > Math.ceil(stationCount / 2)) stationCount = Math.min(10, 2 * cardio.length - 1)
   const list: { name: string; area: Area }[] = cardio.slice(0, stationCount)
   if (input.format === 'intervals') {
     for (const n of BODY_CARDIO) { if (list.length >= stationCount) break; const e = allowed(n); if (e && !taken.has(e.name)) { taken.add(e.name); list.push({ name: e.name, area: 'cardio' }) } }
@@ -493,6 +499,19 @@ function circuit(input: DesignInput, minutes: number, allowed: (n: string) => Ex
       if (e) { taken.add(e.name); list.push({ name: e.name, area: AREA[slot] }) }
     }
   }
+  return { list, leftOut }
+}
+
+function circuit(input: DesignInput, minutes: number, allowed: (n: string) => ExerciseEntry | null): DesignedWorkout {
+  const lvl = input.level
+  const gentle = lvl === 'beginner' || input.caution
+  const workSeconds = input.workSeconds ?? (input.format === 'intervals' ? (gentle ? 20 : lvl === 'advanced' ? 40 : 30) : gentle ? 30 : 40)
+  const restSeconds = input.restSeconds ?? (input.format === 'intervals' ? (gentle ? 40 : lvl === 'advanced' ? 20 : 30) : gentle ? 30 : 20)
+  // ONE CLOCK FOR THE CARD AND THE ROUND TIMER: the timer runs every station as work and rest, so no extra rest between
+  // rounds is promised that the timer would not give (the 20-30 s between stations is the transition).
+  const roundRestSeconds = 0
+  const warmUp = 5
+  const { list, leftOut } = stationList(input, allowed, minutes)
   let stations = arrangeStations(list).map(s => s.name)
   // AS MANY ROUNDS AS FIT HIS MINUTES; with a count he named, never more than fit (the minutes win).
   const fit = (n: number) => circuitMinutes(warmUp, { stations: stations.slice(0, n), rounds: 1, workSeconds, restSeconds, roundRestSeconds })
@@ -523,6 +542,102 @@ function circuit(input: DesignInput, minutes: number, allowed: (n: string) => Ex
   ]
   const name = input.format === 'intervals' ? `${minutes}-minute intervals` : `${minutes}-minute circuit`
   return { name, items, notes, minutes: Math.ceil(real - 1e-9), format: input.format, circuit: c, leftOut }
+}
+
+/**
+ * A STATION'S TARGET IN AN AMRAP, EMOM OR FOR TIME (circuit scoring, 19 Dec 2026; CSCS, the lead's). Each station is sized
+ * to a length of work: about 30 seconds in an AMRAP or For Time round (25 for a beginner or under the health caution), and
+ * in an EMOM about 40 seconds (30), so the rest of the minute is rest. Reps from a working pace: 3 s a rep with a weight,
+ * 2.5 s bodyweight, 1.5 s for a bodyweight cardio move; a timed hold is its seconds; a machine is calories or metres in an
+ * AMRAP or For Time and its seconds in an EMOM. One-sided moves are each side. Reps stay 5-20 (10-40 for a cardio move).
+ */
+const MACHINE_TARGET: Record<string, { unit: 'kcal' | 'm' | 'skips'; full: number; gentle: number }> = {
+  'Assault Bike': { unit: 'kcal', full: 10, gentle: 6 }, 'Cycling Intervals': { unit: 'kcal', full: 10, gentle: 6 },
+  Elliptical: { unit: 'kcal', full: 10, gentle: 6 }, 'Rowing Machine': { unit: 'm', full: 250, gentle: 150 },
+  'Treadmill (Steady)': { unit: 'm', full: 300, gentle: 200 }, 'Treadmill Intervals': { unit: 'm', full: 300, gentle: 200 },
+  'Jump Rope': { unit: 'skips', full: 50, gentle: 30 },
+}
+function stationTarget(e: ExerciseEntry, format: ScoredFormat, gentle: boolean): { target: string; seconds: number } {
+  const seconds = format === 'emom' ? (gentle ? 30 : 40) : gentle ? 25 : 30
+  const machine = MACHINE_TARGET[e.name]
+  const isMachine = e.mechanics_tier === 'cardio' && e.equipment.some(q => q !== 'bodyweight')
+  if (isMachine || machine) {
+    if (format === 'emom' || !machine) return { target: `${seconds} s`, seconds }
+    const n = gentle ? machine.gentle : machine.full
+    return { target: machine.unit === 'm' ? `${n} m` : `${n} ${machine.unit}`, seconds: machine.unit === 'm' ? Math.round(n / 5) : seconds }
+  }
+  if (e.prescription_type === 'time') return { target: `${seconds} s`, seconds }
+  const cardioMove = e.mechanics_tier === 'cardio'
+  const loaded = e.equipment.some(q => q !== 'bodyweight')
+  const pace = cardioMove ? 1.5 : loaded ? 3 : 2.5
+  let reps = Math.round(seconds / pace)
+  reps = cardioMove ? Math.max(10, Math.min(40, reps)) : Math.max(5, Math.min(20, reps))
+  if (e.unilateral) return { target: `${Math.max(4, Math.round(reps / 2))} each side`, seconds }
+  return { target: `${reps} reps`, seconds }
+}
+
+/** The time a scored round takes at the targets: each station's seconds and 10 s to move to the next. */
+const ROUND_MOVE_SECONDS = 10
+
+/**
+ * AN AMRAP, EMOM OR FOR TIME (circuit scoring, 19 Dec 2026; CSCS, the lead's):
+ *   - AMRAP N minutes: 4 stations (5 from 20 minutes), as many rounds as he can; a beginner or the health caution rests
+ *     30 seconds after each round.
+ *   - EMOM N minutes: one station a minute in turn (3 stations, 4 from 12 minutes), its reps sized to about 40 seconds
+ *     (30 gentle), the minutes a whole number of turns.
+ *   - For Time: N rounds as fast as he can, ALWAYS with a cap (his minutes less the warm-up); the rounds sized so the
+ *     expected time is about 80% of the cap (70% gentle), or his rounds where they fit.
+ * The warm-up is 5 minutes (3 under 15); the block is 4-30 minutes. Every move passes the designer's stops.
+ */
+function scoredCircuit(input: DesignInput, minutes: number, allowed: (n: string) => ExerciseEntry | null, format: ScoredFormat): DesignedWorkout {
+  const lvl = input.level
+  const gentle = lvl === 'beginner' || input.caution
+  const warmUp = minutes < 15 ? 3 : 5
+  const room = Math.max(4, Math.min(30, input.blockMinutes ?? Math.floor(minutes - warmUp)))
+  const defaultCount = format === 'emom' ? (room >= 12 ? 4 : 3) : format === 'amrap' && room >= 20 ? 5 : 4
+  const count = Math.max(2, Math.min(input.stations ?? defaultCount, format === 'emom' ? 5 : 8))
+  const { list, leftOut } = stationList({ ...input, format: 'circuit' }, allowed, minutes, count)
+  const stations = arrangeStations(list).map(st => st.name).slice(0, count)
+  const sized = stations.map(n => stationTarget(getExerciseEntry(n)!, format, gentle))
+  const targets = sized.map(x => x.target)
+  const roundSeconds = sized.reduce((t, x) => t + x.seconds + ROUND_MOVE_SECONDS, 0)
+  let blockMinutes = room
+  let rounds = 1
+  const notes: string[] = []
+  if (format === 'emom') {
+    blockMinutes = Math.max(stations.length, Math.floor(room / Math.max(1, stations.length)) * Math.max(1, stations.length))
+    rounds = blockMinutes
+    notes.push(W.emomShape(stations.length, blockMinutes, sized[0]?.seconds ?? 40))
+  } else if (format === 'amrap') {
+    notes.push(W.amrapShape(stations.length, blockMinutes))
+    if (gentle) notes.push(W.amrapRest)
+  } else {
+    const aim = blockMinutes * 60 * (gentle ? 0.7 : 0.8)
+    const fit = Math.max(1, Math.min(10, Math.floor(aim / Math.max(1, roundSeconds))))
+    rounds = input.rounds != null ? Math.max(1, Math.min(input.rounds, Math.max(1, Math.floor((blockMinutes * 60) / Math.max(1, roundSeconds))), 10)) : fit
+    notes.push(W.forTimeShape(rounds, stations.length, blockMinutes))
+    if (input.rounds != null && input.rounds > rounds) notes.push(W.roundsFitCap(rounds, blockMinutes))
+    if (gentle) notes.push(W.forTimePace)
+  }
+  // A BEGINNER'S FOR TIME IS A PACE, NOT A RACE: its pace line stands in for "go hard".
+  const effort = input.caution ? [W.cautionEffort] : gentle && format === 'fortime' ? [] : [W.circuitEffort]
+  notes.push(...effort, W.warmUpFirstScored, W.scoreAtEnd, ...leftOut)
+  const items: OwnWorkoutItemArg[] = [{ cardio: W.warmUp, minutes: warmUp }]
+  stations.forEach((n, k) => {
+    const e = getExerciseEntry(n)!
+    const sets = format === 'fortime' ? rounds : format === 'emom' ? Math.max(1, Math.round(blockMinutes / stations.length)) : 1
+    if (e.mechanics_tier === 'cardio' && e.equipment.some(q => q !== 'bodyweight')) items.push({ cardio: n, minutes: Math.max(1, Math.round((sets * sized[k].seconds) / 60)) })
+    else {
+      const kg = loadFor(e, input).kg
+      items.push({ exercise: n, sets, reps: targets[k].replace(/ reps$/, ''), ...(kg != null ? { weight_kg: kg } : {}) })
+    }
+  })
+  const c: DesignedCircuit = {
+    stations, rounds, workSeconds: format === 'emom' ? 60 : blockMinutes * 60, restSeconds: 0, roundRestSeconds: 0,
+    scored: { format, targets, blockMinutes },
+  }
+  const name = format === 'amrap' ? `${blockMinutes}-minute AMRAP` : format === 'emom' ? `${blockMinutes}-minute EMOM` : `${rounds} ${rounds === 1 ? 'round' : 'rounds'} for time`
+  return { name, items, notes, minutes: warmUp + blockMinutes, format, circuit: c, leftOut }
 }
 
 /**
@@ -602,6 +717,7 @@ export function designForProfile(args: {
   workSeconds?: number | null
   restSeconds?: number | null
   ceilingKg?: (name: string) => number | null
+  blockMinutes?: number | null
   /** He trains at home and said so (homeKitHolds): with no kit named, his Profile kit is this workout's kit. */
   homeKit?: boolean
 }): DesignedWorkout {
@@ -616,5 +732,6 @@ export function designForProfile(args: {
     planned: args.planned, minutes: args.minutes, level, allows, pieces, kg: args.kit?.kg ?? {}, format: args.format,
     stations: args.stations, rounds: args.rounds, workSeconds: args.workSeconds, restSeconds: args.restSeconds,
     caution: healthCautionApplies(args.profile), stop: designerStop(args.profile, args.exclusions, args.date), ceilingKg: args.ceilingKg,
+    blockMinutes: args.blockMinutes,
   })
 }

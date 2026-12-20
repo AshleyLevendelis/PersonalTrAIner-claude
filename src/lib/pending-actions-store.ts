@@ -86,7 +86,7 @@ export interface PendingActionRow {
 export interface PendingActionReceipt {
   landed: string[]
   /** A designed circuit (workout-designer.ts): what the receipt's Start sets the round timer to, and the name it logs under. */
-  circuit?: { name: string; date: string; stations: number; rounds: number; workSeconds: number; restSeconds: number }
+  circuit?: { name: string; date: string; stations: number; rounds: number; workSeconds: number; restSeconds: number; scored?: { format: 'amrap' | 'emom' | 'fortime'; names: string[]; targets: string[]; blockMinutes: number }; names?: string[]; kg?: (number | null)[] }
   /** A repeating workout put in place of the plan's session on several days: each swap, so Undo puts every one back. */
   insteadOfAll?: unknown[]
   failed: { op: string; error: string }[]
@@ -100,6 +100,8 @@ export interface PendingActionReceipt {
   deletedSession?: unknown
   /** A meal marked as eating out: the dish it showed before, so Undo puts THAT back (eating-out.ts). */
   previousMeal?: string | null
+  /** A circuit score the coach's card saved (circuit scoring): its id and the workout's cardio row, for the Undo. */
+  scoreSaved?: { id: string; cardio: import('./cardio-log-store').CardioLogView | null }
   /** A meal logged from the chat: the event it wrote, so its receipt's Undo voids exactly that one (Batch 2 item 1). */
   mealEventId?: string
   /** A move between two meals of a day: each meal's pick before it (null: none, the day's own choice), for Undo. */

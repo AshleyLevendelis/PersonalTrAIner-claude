@@ -117,6 +117,16 @@ export interface TimersValue {
    * the log lands, as Log session's is.
    */
   endRoundEarly: () => RoundLogSummary | null
+  /** An AMRAP's rounds tally so far (0 with none). */
+  roundTally: number
+  /** +1 (or -1 to undo a mis-tap) on the AMRAP tally; never below 0. */
+  addRoundTally: (delta: 1 | -1) => void
+  /**
+   * DONE ON A FOR TIME, OR AN AMRAP ENDED (circuit scoring, 19 Dec 2026): pauses the round and hands back the seconds
+   * run since round 1 began (the countdown and pauses left out) and the tally, for the score. Nothing is reset: the
+   * round is released only after the score lands, as Log session's is.
+   */
+  stopScoredRound: () => { elapsedSeconds: number; tally: number } | null
   /** True once any timer (any mode) has running/accumulated state worth showing in the dock. */
   isActive: boolean
   /** Set by BottomDock's timer chip (a different subtree from wherever the Timers screen's Dialog lives) to ask it to open — mirrors useActiveSession's requestedSetFocus channel. */
@@ -492,6 +502,24 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId, persist])
 
+  const addRoundTally = useCallback((delta: 1 | -1) => {
+    const r = recordRef.current
+    if (!profileId || r.mode !== 'round' || !r.roundConfig) return
+    persist({ ...r, roundTally: Math.max(0, (r.roundTally ?? 0) + delta) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileId, persist])
+
+  const stopScoredRound = useCallback((): { elapsedSeconds: number; tally: number } | null => {
+    const r = recordRef.current
+    if (!profileId || r.mode !== 'round' || !r.roundConfig) return null
+    const elapsed = Math.max(0, r.running && r.startedAtIso ? nowMs() - new Date(r.startedAtIso).getTime() : r.accumulatedMs)
+    const blockMs = r.roundConfig.workSeconds * 1000 * r.roundConfig.rounds
+    const run = Math.min(blockMs, Math.max(0, elapsed - leadInMsOf(r.roundConfig)))
+    if (r.running && r.startedAtIso) persist({ ...r, running: false, accumulatedMs: elapsed, startedAtIso: null })
+    return { elapsedSeconds: Math.round(run / 1000), tally: r.roundTally ?? 0 }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileId, persist])
+
   // Cues only — round/phase are pure derivations of the start anchor, so
   // nothing needs persisting per transition (the old per-transition persist
   // advanced round/phase without re-anchoring the stored deadline, which is
@@ -620,6 +648,9 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
     isRoundComplete: roundState?.isComplete ?? false,
     roundElapsedMs,
     endRoundEarly,
+    roundTally: record.mode === 'round' ? (record.roundTally ?? 0) : 0,
+    addRoundTally,
+    stopScoredRound,
     isActive,
     screenOpenRequested,
     requestScreenOpen,
@@ -650,20 +681,29 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
   // Commands run in the order they came, each against the record the one before it wrote (recordRef, W3).
   const valueRef = useRef(value)
   valueRef.current = value
+  const profileRef = useRef(profileId)
+  profileRef.current = profileId
   useEffect(() => {
+    // ONE AT A TIME, IN ORDER (W3): a circuit start reads his workout first (WA1), so each command waits for the last.
+    let queue: Promise<void> = Promise.resolve()
     const on = (ev: Event) => {
       const cmd = (ev as CustomEvent).detail
-      void import('@/lib/watch-timer-control').then(m => {
+      queue = queue.then(() => Promise.all([
+        import('@/lib/watch-timer-control'),
+        // His own circuit today (WA1): read from this phone's own record of it at the moment the command lands.
+        typeof cmd?.key === 'string' && cmd.key.startsWith('circuit:') && profileRef.current
+          ? import('@/lib/watch-own-read').then(r => r.circuitRoundOnPhone(profileRef.current!, cmd.key)).catch(() => null) : Promise.resolve(null),
+      ])).then(([m, own]) => {
         const v = valueRef.current
         const openLog = () => { askWatchRoundLog(); requestOpen('tools') }
         const at = typeof cmd?.at === 'number' && Number.isFinite(cmd.at) ? Math.min(cmd.at, Date.now()) : null
         let out: { did: string; say?: string }
         commandAnchor = at
-        try { out = m.applyWatchTimerCommand(cmd, { ...v, record: recordRef.current, leadInSeconds: v.timerPrefs.countdownSeconds, openLog }) }
+        try { out = m.applyWatchTimerCommand(cmd, { ...v, record: recordRef.current, leadInSeconds: v.timerPrefs.countdownSeconds, openLog, circuitFor: () => own }) }
         finally { commandAnchor = null }
         // Anything the watch must be told (a start too late, a changed timer, one already running) goes back to it.
         if (out.say) globalThis.dispatchEvent?.(new CustomEvent(WATCH_TIMER_SAID, { detail: out.say }))
-      })
+      }).catch(() => {})
     }
     globalThis.addEventListener?.(WATCH_TIMER_COMMAND, on)
     return () => globalThis.removeEventListener?.(WATCH_TIMER_COMMAND, on)
