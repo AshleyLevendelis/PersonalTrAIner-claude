@@ -2,6 +2,7 @@
 
 Newest first. One line each.
 
+- [ ] **HEAVY LIFTING ON CLASS DAYS: HIS RULING 20 DEC 2026, "Heavy on class days"** (over keeping his 6 Sep ruling and over asking each user), asked by the lead after builder P1 found a Muay Thai persona (classes Tue/Thu, lifting 4 days) with four hard days in back-to-back pairs (Mon legs then Tue class, Thu class then Fri deadlifts), which the hard-day rule cannot ease because it never moves lifting. CSCS basis ("hard days hard, easy days easy", the high-low model): heavy lower body shares the class day (lift earlier, class later), so the days either side are light or rest, 2-3 hard days a week. It REVERSES his 6 Sep "lighter sessions on class days" for heavy sport classes. NOT BUILT: queued for the next builder.
 - [ ] **THE COACH'S PACK, TWO DEFECTS (20 DEC 2026, builder P1, branch `claude/plan-pack-fixes`).** Found by the lead
   rendering six standards-panel personas for a real coach. CSCS calls mine.
   (1) A WEEK NOTE SAID "LOAD GOES UP THIS WEEK ON THE MAIN LIFTS" OVER UNCHANGED WEIGHTS. Traced: `buildProgressionNote`
