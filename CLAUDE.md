@@ -1861,6 +1861,18 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   everywhere (Apply's free day, the day's clear, the recheck, which waits for the moves); the cleared-swap notice names
   every workout; a bare "cut it to 30" is minutes, and the coach's number beats his usual length
 
+### His request of 19 Dec 2026, circuit scoring (`docs/plans/circuit-scoring.md`)
+- **AMRAP, EMOM and For Time, and a score at the end: his words 19 Dec 2026, "build the circuit scoring after the current
+  work"** (the lead's design; CSCS the lead's). His words "AMRAP", "EMOM", "for time" and "as many rounds" are a design
+  ask; minutes said WITH the format are the block, the warm-up on top. The round timer runs each honestly (AMRAP counts
+  down with +1 round, EMOM names the minute's station, For Time counts up to its ALWAYS-present cap). One tap saves a score
+  pre-filled from the timer, beside last time's for the same workout (format and stations), never a judgement word, a
+  first time silent about last time; stations optional, in their units. **A CIRCUIT SET NEVER DRIVES PROGRESSION**: a
+  weighted station goes to the lift's history and personal bests, and every progression reader skips it through ONE reader
+  (`isCircuitSet`, `circuit-sets.ts`); a new reader of "last time" or the forecast asks it. The coach's
+  `propose_circuit_score` reads the score from HIS words and saves through the sheet's own function. `test:circuit-scoring`,
+  `verify:circuit-scoring`. Needs migration 20261219120000 and the `chat-gemini` deploy; the watch's score tap waits on WA1
+
 ### His ruling of 17 Dec 2026, weights that go up (`docs/plans/weekly-progression.md`)
 - **The weeks ahead follow his log on their own: his ruling 17 Dec 2026, "Update automatically"** (over "Offer it
   first"): after a logged session the printed weeks ahead are re-forecast from what he lifted, with one line saying so;
