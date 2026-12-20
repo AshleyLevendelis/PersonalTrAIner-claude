@@ -38,7 +38,7 @@ Newest first. One line each.
   is not asked for his own lifts (the phone does not ask either). Watch wording for his sign-off: "YOUR CIRCUIT",
   "Start circuit", "<name> ›", "Warm up first, N min", "4 moves × 3 · 40s on, 20s off", "HOTEL WORKOUT · 2 OF 3"; phone:
   "From your watch: <the plan's stop sentence>", "From your watch: set N of X isn't on today's workout.", "From your
-  watch: couldn't keep it on this phone. Tap its tick in your workout." Handover: `docs/handover/wa1-watch-own.md`.
+  watch: couldn't keep it on this phone. Tap its tick in your workout." FULL SWEEP (at 81673f0 + f1f9dbf, in a separate worktree): 590 `test:` gates, 4 red (`test:meal-quality` and `test:schema-parity`, no database here; `test:coach-exam-fresh`, red on `claude/workout-designer` until its `chat-gemini` deploy; `test:harness-clock`, my new driver's timer stamp, fixed in f1f9dbf and re-run green); `test:quality` passes; 308 `verify:` drivers, 307 green, `verify:rls` red (no database). Bundle budgets raised by the measured amounts (the designer branch had 1 kB left in each), the new logic loaded off first paint. Handover: `docs/handover/wa1-watch-own.md`.
 - [ ] **WORKOUT DESIGNER ROUTING H7: THE APP NEVER OVERRIDES THE COACH ON SHORTEN, REBUILD OR TRAIN TODAY, 19 DEC 2026,
   branch `claude/workout-designer`. Needs the `chat-gemini` deploy and an exam run; no migration.** WHY: the lead's
   fourth review hand-traced 55 fresh gym-day messages and H6's `awayFromGymToday` overrode about 25 ("Can't make it to
