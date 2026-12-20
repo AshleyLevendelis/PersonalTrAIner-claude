@@ -30,6 +30,7 @@ interface Read {
   heavyLegs: boolean
   hard: boolean
   legClasses: string[]
+  hardClasses: string[]
   classes: string[]
 }
 
@@ -44,7 +45,7 @@ function readDay(d: DayAround, activities: readonly ConcurrentActivity[]): Read 
   const parts: string[] = []
   if (session) parts.push(`${session.focus || 'session'}${main ? ` (${main}${heavyLegs ? ', heavy legs' : ''})` : heavyLegs ? ' (heavy legs)' : ''}${d.deload ? ', a lighter week' : ''}`)
   for (const c of on) parts.push(`${c.name.trim()}${hardClasses.includes(c.name.trim()) ? ' (hard)' : ''}`)
-  return { label: parts.length > 0 ? parts.join(' + ') : 'rest', heavyLegs, hard, legClasses, classes: on.map(a => a.name.trim()) }
+  return { label: parts.length > 0 ? parts.join(' + ') : 'rest', heavyLegs, hard, legClasses, hardClasses, classes: on.map(a => a.name.trim()) }
 }
 
 /** The coach's line, or '' when the window holds no session and no class (nothing to look ahead at). */
@@ -56,7 +57,10 @@ export function buildDaysAround(days: readonly DayAround[], activities: readonly
   const clashes: string[] = []
   for (let i = 0; i < reads.length; i++) {
     const r = reads[i]
-    if (r.heavyLegs && r.legClasses.length > 0) clashes.push(`${r.legClasses.join(' and ')} on the same day as heavy legs (${short(i)})`)
+    // A HARD class the same day is the plan (his ruling 20 Dec 2026, "Heavy on class days": lift earlier, class later), so
+    // only a leg-taxing class that does not count as hard is still a same-day clash.
+    const sameDay = r.legClasses.filter(c => !r.hardClasses.includes(c))
+    if (r.heavyLegs && sameDay.length > 0) clashes.push(`${sameDay.join(' and ')} on the same day as heavy legs (${short(i)})`)
     if (i + 1 < reads.length && reads[i + 1].heavyLegs && r.legClasses.length > 0) clashes.push(`${r.legClasses.join(' and ')} ${short(i)} is the day before heavy legs (${short(i + 1)})`)
     if (i + 1 < reads.length && r.hard && reads[i + 1].hard) clashes.push(`two hard days back to back (${short(i)} and ${short(i + 1)})`)
   }

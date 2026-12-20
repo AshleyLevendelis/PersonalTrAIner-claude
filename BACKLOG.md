@@ -2,6 +2,56 @@
 
 Newest first. One line each.
 
+- [ ] **HEAVY ON CLASS DAYS (Builder S1), 20 DEC 2026, branch `claude/class-day-heavy` (from `claude/plan-pack-fixes`, main
+  merged in). HIS RULING, 20 Dec 2026, "Heavy on class days"** (chosen over keeping his 6 Sep "lighter sessions on class days"
+  and over asking each user). It REVERSES the 6 Sep rule for a HARD sport (the plan's one definition, activityCountsAsLoad:
+  stated effort 0.7+, or combat more than twice a week); an easy class keeps the lighter session. Found by builder P1 on the
+  standards panel's P22 (Muay Thai Tue/Thu, lifting Mon/Tue/Thu/Fri, conditioning): squats Monday then class Tuesday, class
+  Thursday then deadlifts Friday, four hard days in two back-to-back pairs, which `hard-days.ts` could not fix because it
+  never moved lifting.
+  - WHAT CHANGED: before any day is filled, the week's leg tracks (a main lift that is a squat, hinge or single-leg compound)
+    are placed on his training days by `hard-days.ts placeLegDaysForHardSport`: every placement scored, lowest first: hard
+    days over three, back-to-back hard pairs (the week read round), leg days not on a class day, then how far they moved (a
+    week already right is untouched). Leg tracks keep their own order (squat before hinge), every other track its order in
+    the days left. His days never move or get added. The 6 Sep reorder now runs for EASY classes only. A heavy leg day on
+    a hard class day shows one line on today's card and in the Full Program (derived, never stored, so a moved session
+    stops saying it). The coach: a hard class the same day as heavy legs is no longer a clash (the morning "trim today's
+    session" message, the next-days CLASHES line and the prompt), the day after one still is, and an easy leg-taxing class
+    the same day still is. The sport card says the heavy leg sessions land on the class days and drops its "heavy one on a
+    class night" warning for a hard sport. Why-sheet: a new line (placement) and the leg-taxing line narrowed.
+  - CSCS REVIEW (mine): (1) training effect: the same sessions, the same work, on different weekdays; the hard days get
+    harder (legs and class together) so the days between are truly easy, the high-low model. (2) what it takes away: the
+    6 Sep protection of the class itself from leg fatigue; the session line asks him to lift earlier and leave a gap,
+    which is the standard answer. (3) fundamentals: a permutation of the same tracks, so pattern coverage, the squat/hinge
+    alternation (decided after the order, as before), volume, low recovery, pregnancy and injuries are untouched; P1's carry
+    cap still keeps style carries off class days (test:plan-pack-fixes B1). (4) no floor redefined; the hard-day budget is
+    the same three and never-two-in-a-row, now reached by placing lifting rather than only easing the app's cardio.
+    (5) inside scope.
+  - MEASURED (`measure:class-day-heavy`: every 97th grid combination, 96 profiles, x 8 week shapes, 1,152 loading weeks
+    each; the quality grid holds no sport, so it cannot see this at all). Before -> after:
+    A Mon/Tue/Thu/Fri lifting, Muay Thai Tue/Thu: hard days a week 3.38 -> 2.33; weeks over three 42.7% -> 2.1%;
+    back-to-back pairs a week 1.38 -> 0.33 (weeks with one 94.8% -> 31.2%); heavy legs the day before or after a class
+    1.38 -> 0.33 a week. C Mon-Fri: 3.46 -> 2.65, 45.8% -> 10.4%, 2.15 -> 0.76, 1.46 -> 0.65. D (three classes): 3.75 ->
+    3.15, 75% -> 14.6%, 0.75 -> 0.15. E (football Saturday): 2.84 -> 2.20, b2b 0.95 -> 0.03. F (six days, BJJ Mon/Wed):
+    4.08 -> 3.16, 74% -> 36.5%, 1.75 -> 0.68. G (lifts only on class days plus Saturday): 2.86 -> 2.48, no b2b either side.
+    B (lifts only BETWEEN his classes, Mon/Wed/Fri): 4.02 hard days unchanged, b2b 2.74 -> 2.51: impossible by
+    construction, best spread kept, nothing new said. The easy-class control (yoga) is byte-identical (fingerprint
+    426f5283cfc705a4 before and after). P22: four hard days in two pairs -> two (Tue, Thu), none in a row. What remains on A
+    and C is a split holding three leg days over two class days, so one must sit next to a class.
+  - NOT COMPARABLE: no scorer rule changes meaning (the scorer reads no sport). Hard-day, back-to-back and "heavy legs next to
+    a class" counts for hard-sport plans before 20 Dec 2026 are not comparable with after.
+  - FOR HIS SIGN-OFF (the words are his band): the session line "Muay Thai today too: lift earlier in the day and go to class
+    later, so your legs are fresh for the bar." (a morning class: "Muay Thai today too: leave a few hours between class and
+    this session."); the sport card's "...so your heavy leg sessions land on Tuesday and Thursday where your gym days allow
+    (lift earlier, class later), keeping the days either side lighter, and no extra cardio is prescribed there."; and that
+    the morning "trim today's session" message no longer fires for a hard class on the same day (the day after still does).
+  - NOT BUILT: a running goal's run days are taken out before the split and are not seen by the placement (a leg day can
+    still land next to a quality run; the hard-day budget does not move lifting); a session he moves onto a class day by
+    hand gets the line, one moved off loses it (derived, by design).
+  - VERIFIED: test:class-day-heavy (41 checks; mutations in the report), verify:class-day-heavy, the gates reading the
+    changed files, test:quality, test:standards-panel, test:bundle (budgets +1 each, measured). Needs the `chat-gemini`
+    and `coach-reach-out` deploys for the coach's half (prompt, clash rule on the server copy); the plan and the screen
+    are frontend.
 - [x] **HIS APPROVAL OF THE WATCH (WA1) AND CIRCUIT SCORING (C1) WORDING, 20 DEC 2026: "Yes"**, asked "Do you approve both sets of wording?" with examples shown: the watch's "YOUR CIRCUIT", "Start circuit", "Warm up first, N min", "4 moves x 3 · 40s on, 20s off", "HOTEL WORKOUT · 2 OF 3" and the phone's "From your watch: …"; and every C1 line listed in the C1 entry below (the scored shapes, the score sheet, the timer, the coach's score card, the receipts, two why-sheet lines). Merged by the lead after a full sweep on the combined branch.
 - [ ] **CIRCUIT SCORING (Builder C1), 19 DEC 2026, branch `claude/circuit-scoring` (from `claude/workout-designer`). His
   request the same day, "build the circuit scoring after the current work" (from Gemini's research on circuit loggers); the

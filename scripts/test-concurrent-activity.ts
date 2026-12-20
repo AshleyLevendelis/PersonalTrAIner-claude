@@ -18,6 +18,7 @@
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
+import { isLegMainTrack } from '../src/lib/exercise-plan'
 import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource, OPTIONAL_CARDIO_FOCUS } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { reorderTracksForClassDays, activityDays, HEAVY_TRACKS, describeActivity, MOVEMENT_DEMANDS, TIMES_OF_DAY, activityCountsAsLoad, countsAsTrainingLoad, effectiveRecoveryCapacity, volumeNotice, countWorkingSets, HARD_ACTIVITY_INTENSITY } from '../src/lib/concurrent-activity'
@@ -98,8 +99,16 @@ console.log("\n2. The generator honours it — Ashley's sentence, end to end\n")
   const focusOf = (day: string) => withMuay.find(d => d.day === day)?.focus ?? ''
   const gymDays = withMuay.filter(d => d.exercises.length > 0)
   check('four gym days survive — the classes did not cost a session', gymDays.length === 4, gymDays.map(d => d.day))
-  check('a class day carries the lighter session',
-    !HEAVY_TRACKS.has(focusOf('Tuesday')) || !HEAVY_TRACKS.has(focusOf('Thursday')), { Tue: focusOf('Tuesday'), Thu: focusOf('Thursday') })
+  // REVERSED FOR A HARD CLASS, 20 Dec 2026 (his "Heavy on class days"): this Muay Thai is hard (effort 0.7), so its days
+  // now carry the heavy leg sessions and the days either side the lighter ones. test:class-day-heavy holds the rule; the
+  // easy class keeps the lighter session (below and there, 2g).
+  check('a HARD class day carries the heavy leg session, the days either side do not (20 Dec reversal)',
+    isLegMainTrack(focusOf('Tuesday')) && isLegMainTrack(focusOf('Thursday')) && !isLegMainTrack(focusOf('Monday')) && !isLegMainTrack(focusOf('Friday')),
+    { Mon: focusOf('Monday'), Tue: focusOf('Tuesday'), Thu: focusOf('Thursday'), Fri: focusOf('Friday') })
+  const withYoga = quiet('cat', () => generateExercisePlan(profileFor({ concurrent_activities: [{ ...MUAY, name: 'Yoga', intensity: 0.3, movement_demands: [] }] })).plan)
+  const yogaFocus = (day: string) => withYoga.find(d => d.day === day)?.focus ?? ''
+  check('an EASY class day still carries the lighter session (the 6 Sep rule)',
+    !HEAVY_TRACKS.has(yogaFocus('Tuesday')) || !HEAVY_TRACKS.has(yogaFocus('Thursday')), { Tue: yogaFocus('Tuesday'), Thu: yogaFocus('Thursday') })
   check('no prescribed cardio on either class day',
     !withMuay.some(d => ['Tuesday', 'Thursday'].includes(d.day) && d.recommendedCardio && !(d.recommendedCardio as { is_filler?: boolean }).is_filler),
     withMuay.filter(d => ['Tuesday', 'Thursday'].includes(d.day)).map(d => [d.day, d.recommendedCardio?.activity]))
@@ -145,7 +154,9 @@ console.log('\n4. The field is read, written, shown, and undoable\n')
 {
   const gen = read('src/lib/exercise-plan.ts')
   check('the generator reads concurrent_activities (it did not, for two months)',
-    /reorderTracksForClassDays\(availableDays, baseSplit, activityDays\(profile\.concurrent_activities\)\)/.test(gen))
+    /activityDays\(\(profile\.concurrent_activities \?\? \[\]\)\.filter\(a => !activityCountsAsLoad\(a\)\)\)/.test(gen)
+    && /reorderTracksForClassDays\(availableDays, baseSplit, easyClassDays\)/.test(gen)
+    && /placeLegDaysForHardSport\(availableDays\.map\(d => d\.day\), easyPlaced, profile\.concurrent_activities/.test(gen))
   check('...and keeps rest-day cardio off class days', /!trainingDayNames\.has\(d\) && !classDays\.has\(d\)/.test(gen))
   check('...and post-session cardio too', /&& !classDays\.has\(d\.day\)/.test(gen))
   const exec = read('src/lib/pending-action-executor.ts')

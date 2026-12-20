@@ -190,7 +190,11 @@ const todayIdx = anchorDate().getDay()
 // fixture chooses the week's shape and the app does the rest. Off by default,
 // so every existing run of this harness is unchanged.
 const FREE_TODAY = new URLSearchParams(location.search).get('freetoday') === '1'
-const availableIdx = new Set(FREE_TODAY
+// ?classlift=1 — THE PANEL'S MUAY THAI WEEK (verify:class-day-heavy, his 20 Dec 2026 "Heavy on class days"): lifting on
+// Monday, Tuesday, Thursday and Friday, so with ?muay=1 two lifting days carry a class. The fixture chooses the days; the
+// app chooses which carries the heavy legs.
+const CLASS_LIFT = new URLSearchParams(location.search).get('classlift') === '1'
+const availableIdx = new Set(CLASS_LIFT ? [1, 2, 4, 5] : FREE_TODAY
   ? [(todayIdx + 6) % 7, (todayIdx + 2) % 7, (todayIdx + 4) % 7, (todayIdx + 5) % 7]
   : [todayIdx, (todayIdx + 2) % 7, (todayIdx + 4) % 7, (todayIdx + 5) % 7])
 

@@ -1,3 +1,4 @@
+import { classDayLiftLine } from '@/lib/hard-days'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { lazyWithReload } from '@/lib/chunk-reload'
 import { ChevronDown, ChevronLeft, ChevronRight, Check } from 'lucide-react'
@@ -736,6 +737,11 @@ export function ProgramBrowse({
                   {(() => {
                     const gap = describeDayGap(workout, poolProfile ?? { injuries: injuries ?? [] }, injuries ?? [])
                     return gap ? <p className="text-xs text-muted-foreground" data-testid="day-gap-note">{gap}</p> : null
+                  })()}
+                  {(() => {
+                    // HEAVY LEGS ON A HARD CLASS DAY (his ruling 20 Dec 2026): read off the day it is listed under.
+                    const line = classDayLiftLine({ day: dayName, exercises: (drawn ?? workout).exercises }, poolProfile?.concurrent_activities, weekObj?.is_deload === true)
+                    return line ? <p className="text-xs text-muted-foreground" data-testid="class-day-lift-note">{line}</p> : null
                   })()}
                   {workout.block_size_note && (
                     <p className="text-xs text-muted-foreground">{workout.block_size_note}</p>
