@@ -2,6 +2,59 @@
 
 Newest first. One line each.
 
+- [ ] **THE COACH'S PACK, TWO DEFECTS (20 DEC 2026, builder P1, branch `claude/plan-pack-fixes`).** Found by the lead
+  rendering six standards-panel personas for a real coach. CSCS calls mine.
+  (1) A WEEK NOTE SAID "LOAD GOES UP THIS WEEK ON THE MAIN LIFTS" OVER UNCHANGED WEIGHTS. Traced: `buildProgressionNote`
+  (exercise-plan) picked the sentence from the week's number and the goal's emphasis alone, never the weights. P01 (beginner,
+  fat loss) holds its main lifts on the empty bar (20 kg) for all of block 1 while only reps climb, and weeks 2-3 said load
+  goes up. The opposite note was false too: "Weight holds flat by design" sat over main lifts that climbed, because a loaded
+  compound climbs by load whatever the goal since 17 Dec. MEASURED on every 37th grid plan (250 plans, 3,750 weeks after
+  week 1, `measure:week-note-truth`): before, 388 of 748 "load goes up" weeks false (60 of 250 plans) and 329 of 744 "holds
+  flat" weeks false; after, 0 and 0 (874 and 233 weeks). FIX: `week-progress-truth.ts` reads what the main lifts did against
+  the week before (the day's tier-1 lifts by the load on the body: the printed weight, else a belt, else less assistance,
+  else bodyweight; a week whose injuries left no tier-1 lift reads its working lifts, 114 such weeks in the sample) and the
+  sentence follows: heavier is "Load goes up" (its "same rep target" clause dropped: not always true), reps only is "Weight
+  holds on the main lifts this week — reps climb instead..." (a reps goal keeps its own "by design" words, true there),
+  nothing moved is "The main lifts repeat last week's weight and reps...". Asked once, of the finished weeks, after every
+  pass that moves a weight; deload, testing week and a block's first week keep their own sentences. NOT DONE, named: the
+  week-1 "every later week adds load on top" line still promises load to a block that may not climb; a stored plan keeps
+  its old notes until rebuilt (week-note.ts reads the stored text); the re-forecast raising a week later does not rewrite
+  its note (it only raises, so a "holds" week can later climb).
+  (2) THE MUAY THAI PERSONA (P22: conditioning goal, combat style, classes Tue/Thu evening, lifting Mon/Tue/Thu/Fri)
+  CARRIED ON ALL FOUR DAYS. Traced: `COMBAT_CARRY_DAYS` (2) applied only to muscle and fat-loss goals by B5's decision
+  ("conditioning and functional keep the style's daily carry"), so a conditioning fighter got the combat style's carry on
+  every day, both class days included. CSCS DECISION, narrowing B5: a fighter carries on two days a week on EVERY goal, and
+  on the days without a class while those can hold both. Basis: the classes themselves load grip and trunk hard (clinch,
+  pads, holding the bag); a carry's value for a fighter (grip endurance, a braced trunk) is met at 1-2 sessions a week in
+  standard combat S&C practice, past which it adds grip fatigue, not fitness; a conditioning goal is served by the
+  conditioning work and the classes, not a fourth carry; and a carry the day of a class tires the grip the clinch needs that
+  evening (worse technique, more risk). Where only one day has no class, the second carry still goes on a class day (never
+  fewer than the goal's two). The freed slot goes to the day's other work (P22's Thursday took a triceps accessory). The
+  scorer's `carries_more_than_goal_needs` now holds combat to two on every goal: **counts of that rule for combat
+  conditioning and functional plans before 20 Dec 2026 are not comparable** (they were exempt).
+  WHY LIFTING LANDS ON HIS CLASS DAYS, NOT CHANGED: he chose four lifting days, two of them his class days, and Ashley's
+  6 Sep ruling puts the LIGHTER sessions on class days (`reorderTracksForClassDays`): Tuesday is Conditioning & Core,
+  Thursday an upper day, the squat and deadlift days are Monday and Friday. That is working. What remains is a ruling
+  collision for the lead/Ashley: the week has 4 hard days with two back-to-back pairs (Mon squat -> Tue class, Thu class ->
+  Fri deadlift), which the hard-day rule (C6, max 3, never two in a row) cannot ease because it never touches his lifting.
+  The textbook alternative (stack the heavy legs on the class days, morning lift and evening class, leaving Mon/Fri easy:
+  2 hard days, none in a row) contradicts the 6 Sep ruling. Also seen, not changed: Tuesday's session holds Shadow Boxing
+  and (block 2) Skater Bounds on a kicking-class day.
+  GATES: NEW `test:plan-pack-fixes` (27 checks; 12 mutations, 12 caught: the final pass off, reps kept, same-as-reps, no
+  fallback, belt ignored, assistance sign, reps never climb, by-design dropped, accessories as main, cap goal-gated, class
+  days not avoided, class days always avoided). `test:lower-mains-alternate` 5h-5j changed to the new rule (5h: combat
+  conditioning flagged at three, hybrid conditioning not; 5i: two at most on every goal; 5j: a combat conditioning week
+  still carries on two). `test:quality` PASSED (9,216 plans); its moves against the committed report (11 Dec: frozen_week
+  4568 -> 5612, recovery_volume_not_reduced 726 -> 462, push_pull_imbalance 54 -> 35, conditioning_share 51 -> 58, ...) are
+  main's since then, NOT this branch: a quarter of the combat grid (576 plans) scored on main and on this branch in
+  worktrees is identical (11.650, same rule counts; the grid has no other sport, so the class-day half never binds there,
+  and no grid combat plan carried on three or more days once capped). `test:standards-panel` PASSED, soft breaches identical
+  to main (46: B1=1 B2=5 B8=5 B11=3 B14=2 C3=5 C6=25), 0 hard. `test:bundle` budgets re-measured: main had 1 kB left on
+  each, this adds about 2 kB raw (the reader runs in the plan engine): 760 / 2012 / 4420 measured, so +1 each. Derived
+  gates (every `test:` reading exercise-plan, quality-score or the week note, or naming a carry or coach_note): 283 run,
+  281 passed; the two were `test:bundle` (fixed above) and `test:coach-exam-fresh` (fails identically on main: the exam
+  needs his run). No browser driver shows the week note's progression sentence; none was run.
+
 - [ ] **WEIGHTS THAT GO UP, W7 (19 DEC 2026, builder W7, branch `claude/weekly-progression-4`): THE LEAD'S RE-REVIEW OF
   W6 (N1-N3, ITEMS 2, 4, 5, 7, THREE FIXTURES), ALL FIXED.** Main merged in first (the 26 themes; total bundle budget
   re-measured 4364, so 4365). CSCS calls mine unless marked. Every fix has a check that FAILS on the old code, proven by

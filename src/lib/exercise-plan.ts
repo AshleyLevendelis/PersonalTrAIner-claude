@@ -4,6 +4,7 @@ import type {
   FatigueCost, MesocycleMovementPattern, EquipmentAccess, TrainingStyle,
   ConstraintTrace, ConstraintTraceEntry, PlanResult, TrainingExperience,
 } from './types'
+import { truthfulCoachNote, mainLiftWeekChange, LOAD_UP_FIRST, LOAD_UP_AGAIN } from './week-progress-truth'
 import { mainLiftForBlock, variationNote, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
 import { withinHardDayBudget } from './hard-days'
 import { getAppNow, getLocalDateString } from './dev-clock'
@@ -7137,16 +7138,28 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   // programs it once or twice a week. Past two days it takes a place the goal needs (chest, back, legs for muscle;
   // more work for fat loss). A conditioning or functional goal keeps the style's carry every day. Counted in day order.
   // The goal as the policy reads it (getGoalPolicy above: none set is hypertrophy), never the raw field (the lead's review 3d).
-  const carryGoal = profile.fitness_goal || 'hypertrophy'
-  const carryCap = trainingStyle === 'combat' && (carryGoal === 'hypertrophy' || carryGoal === 'fat_loss') ? COMBAT_CARRY_DAYS : Infinity
+  //
+  // AND ON EVERY GOAL, OFF THE CLASS DAYS FIRST (P1, 20 Dec 2026; CSCS, mine, narrowing B5's "a conditioning or
+  // functional goal keeps the style's carry every day"). The Muay Thai panel persona (conditioning, Tue/Thu classes,
+  // lifting Mon/Tue/Thu/Fri) carried on all four days, both class days included. A fighter's classes already load grip
+  // and trunk hard (the clinch, pad work), and a conditioning goal is served by the conditioning work and the classes
+  // themselves, not by a fourth carry: past two days a carry adds grip fatigue, not fitness. And a carry the day of a
+  // class tires the grip the clinch needs that evening, so the two carry days go to the days without a class while
+  // enough of them exist. Basis in BACKLOG (P1).
+  const carryCap = trainingStyle === 'combat' ? COMBAT_CARRY_DAYS : Infinity
   // A day whose own track requires a carry (a fat-loss week's one "Squat & Carry") spends one of the two first.
   const carriesByTrack = (focus: TrackFocus) => !!TRACKS[focus]?.slots.some(sl => sl.required && sl.patterns.includes('carry'))
   const styleCarryAllowance = carryCap - resolvedTracks.filter(carriesByTrack).length
+  const carryClassDays = trainingStyle === 'combat' ? activityDays(profile.concurrent_activities) : new Set<string>()
+  // The class days give way only when the days without a class can hold every carry the week allows.
+  const carryOffClassDays = carryClassDays.size > 0
+    && availableDays.filter((d, i) => !carryClassDays.has(d.day) && !carriesByTrack(resolvedTracks[i])).length >= styleCarryAllowance
   let styleCarryDays = 0
   const days: WorkoutDay[] = availableDays.map((day, index) => {
     const trackFocus = resolvedTracks[index]
     const track = trackFocus === 'Squat & Legs' ? squatAndLegsFor(resolvedTracks) : TRACKS[trackFocus]
-    const dayRequiredPatterns = !carriesByTrack(trackFocus) && styleCarryDays >= styleCarryAllowance ? feasiblePatterns.filter(p => p !== 'carry') : feasiblePatterns
+    const noStyleCarry = !carriesByTrack(trackFocus) && (styleCarryDays >= styleCarryAllowance || (carryOffClassDays && carryClassDays.has(day.day)))
+    const dayRequiredPatterns = noStyleCarry ? feasiblePatterns.filter(p => p !== 'carry') : feasiblePatterns
     const legDaysElsewhere = resolvedTracks.filter((focus, i) => i !== index && isLegTrack(focus)).length
     const laterFixed = resolvedTracks.slice(index + 1).map(focus => fixedLowerMainPattern(TRACKS[focus]))
     const lowerMainsLater = { squat: laterFixed.filter(p => p === 'knee_dominant').length, hinge: laterFixed.filter(p => p === 'hip_hinge').length }
@@ -7378,8 +7391,8 @@ function buildProgressionNote(
   }
   if (rampsLoad) {
     return weekInBlock === 2
-      ? 'Load goes up this week on the main lifts — same rep target, more weight than last week.'
-      : 'Load goes up again this week — the heaviest working sets of the block before the deload.'
+      ? LOAD_UP_FIRST
+      : LOAD_UP_AGAIN
   }
   if (loadless) {
     return weekInBlock === 2
@@ -11667,6 +11680,17 @@ export function generateMesocycle(
   // Monday keeps "the day you started"), the weeks are dated again from the finished week's start, so every date this
   // plan was built on is the one App saves. Only a pregnancy reads a week's date while generating (planWeekIsLate and
   // the block's late swaps), so only then is the plan built again; nothing else here depends on the start.
+  // THE WEEK NOTE SAYS WHAT THE WEIGHTS DO (P1, 20 Dec 2026). The progression sentence was chosen from the week's number
+  // and the goal, so "Load goes up this week on the main lifts" sat over main lifts held on the empty bar, and "Weight
+  // holds flat by design" over main lifts that climbed (a loaded compound climbs by load whatever the goal, 17 Dec).
+  // Measured on every 37th grid plan: 388 of 748 "load goes up" weeks and 329 of 744 "holds flat" weeks were false. Asked
+  // here, of the weeks as they ship, after every pass that moves a weight; a deload, a testing week and a block's first
+  // week keep their own sentences.
+  for (let i = 1; i < weeks.length; i++) {
+    const wk = weeks[i]
+    if (wk.is_deload || wk.isCalibrationWeek || (wk.week_in_block ?? 0) < 2 || !wk.coach_note) continue
+    wk.coach_note = truthfulCoachNote(wk.coach_note, wk.week_in_block === 2 || !!weeks[i - 1].isCalibrationWeek, mainLiftWeekChange(weeks[i - 1], wk))
+  }
   if (!planStartAt && isPregnant(profile)) {
     const finished = snapPlanStart(nowIso, weeks[0]?.days)
     if (finished !== planStart) {
