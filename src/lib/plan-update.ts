@@ -67,8 +67,6 @@ export const PLAN_UPDATE_WORDS = {
   apply: 'Apply',
   notNow: 'Not now',
   applied: 'Your plan is updated to the latest version.',
-  // A SAFETY FIX APPLIED ON ITS OWN (his ruling 21 Dec 2026, "Apply safety fixes silently"): one plain line, with Undo.
-  safetyApplied: 'Your plan ahead was updated with a safety fix.',
   undone: 'Your plan is back as it was before the update.',
   failed: "Your plan couldn't be updated just now, so nothing has changed. Try again in a moment.",
   trainedSince: "You've trained on the updated plan since, so it stays as it is.",
@@ -460,17 +458,19 @@ export function makePlanUpdateController(live: PlanUpdateLive): PlanUpdateContro
         await live.save(carried.weeks)
         rememberSafetyChecked(live.profile.id, v, live.planCreatedAt)
         live.memory.trial = undefined
+        // THE LINE NAMES THE FIX (his ruling 21 Dec 2026, "Name the fix"): each version's own sentence.
+        const text = reach.map(r => r.line).join(' ')
         live.memory.landing = {
           previous: live.mesocycle,
           after: fingerprintWeeks(carried.weeks),
           weeks: carried.weeks.filter(w => w.week_number >= live.liveWeek).map(w => w.week_number),
           changedDays: carried.changed,
-          text: PLAN_UPDATE_WORDS.safetyApplied,
+          text,
           at: now(),
           safety: v,
         }
         live.show(carried.weeks)
-        return { ok: true, text: PLAN_UPDATE_WORDS.safetyApplied }
+        return { ok: true, text }
       } catch (err) {
         console.error('Applying a safety fix to the plan failed (asked again on the next open):', err)
         return null

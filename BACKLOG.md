@@ -5,8 +5,8 @@ Newest first. One line each.
 - [ ] **ONBOARDING WAVE ONE, HIS HAND-OFF OF 21 DEC 2026** (`docs/plans/onboarding-wave-one.md`): audit + Prompts 1-2 report first, 3-6 held for his go; circuits after the wave. His answer the same day, "Own branch, never main": each job pushes to its own branch (over commit-only, which a cloud session loses). And his wording ruling for a silent safety update, "Name the fix" (his first pick, the builder's generic line, withdrawn as a mis-tap): D1's line reads "Your first-session weights were made lighter to keep you safe." with Undo.
 
 - [ ] **A SILENT SAFETY FIX CHANGES THE PRESCRIPTION ONLY (the lead's decision, 21 Dec 2026, CSCS and his "nothing changes
-  silently"; his wording ruling the same day, "Builder's wording": the line reads exactly "Your plan ahead was updated with
-  a safety fix." with Undo), BUILT on `claude/one-phone-safety-updates`. Frontend only, on merge; no deploy, no migration.
+  silently"; his wording ruling the same day, "Name the fix": the line reads exactly
+  "Your first-session weights were made lighter to keep you safe." with Undo), BUILT on `claude/one-phone-safety-updates`. Frontend only, on merge; no deploy, no migration.
   NOT merged.** WAS: the silent fix ran the whole "Update my plan" rebuild, so it also re-drew warm-up drills and could add
   an exercise. NOW: a trial of the same road, under the same guards, and onto HIS plan goes only the weight
   (`suggested_load_kg`, `suggested_load`, `per_set_load`, belt and assistance kg) of a slot whose exercise is the same in
@@ -60,8 +60,8 @@ Newest first. One line each.
   always-apply), BUILT on `claude/one-phone-safety-updates`. Frontend only, on merge; no deploy, no migration. NOT
   merged.** A version listed in `SAFETY_FIX_VERSIONS` (plan-version.ts) is applied to the plan ahead with NO TAP, down
   the one "Update my plan" road (plan-update.ts `applySafetyFix`: the same seeded build and guards as Apply), and said
-  after on Exercise with the ten-minute Undo: "Your plan ahead was updated with a safety fix." (NEW WORDING, HIS TO
-  APPROVE). 6 (D1's first-session weights, merged today) is marked, so a plan built before it picks up the lighter
+  after on Exercise with the ten-minute Undo: "Your first-session weights were made lighter to keep you safe." (his ruling the same day,
+  "Name the fix"; each safety version carries its own sentence in SAFETY_FIX_REACH, his to approve). 6 (D1's first-session weights, merged today) is marked, so a plan built before it picks up the lighter
   testing-week weights on its own. Every other version stays an offer, unchanged. DECIDED HERE (mine, CSCS / the lead's
   to overturn): (1) applied IN THE TESTING WEEK TOO, where the offer still waits, because 6's fix lives only there
   (measured on his D1 profile: Tuesday and Thursday re-priced to today's prices, Monday trained and untouched, the

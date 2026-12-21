@@ -51,14 +51,16 @@ export const SAFETY_FIX_VERSIONS: readonly number[] = [6]
  *   setsAndReps: true carries sets and reps too, for a fix that needs them; otherwise the weight alone.
  * Never a different exercise, an added or removed slot, a new order or a changed warm-up drill, never a heavier weight:
  * those stay the "Update my plan" offer's. EVERY SAFETY VERSION NEEDS A LINE HERE.
+ *   line: what he is told after, NAMING THE FIX (his ruling 21 Dec 2026, "Name the fix"; his first pick, a generic line,
+ *     was a mis-tap he withdrew). A new version's sentence is his to approve.
  *   6: the testing week alone, weight alone. Measured on his kind of plan (scripts/fixtures/safety-fix-pre-d1-plan.json,
  *     built by the engine before D1): the rebuild keeps the later loading weeks at the old prices (weights the plan had
  *     moved up to carry on a rebuild) and re-prices the deloads, so carrying every week put a deload at 44% of the week
  *     before it. The later weeks are provisional until the testing week is logged, which re-prices them from what he
  *     lifted; the unverified first-session weight is the part that could hurt him.
  */
-export const SAFETY_FIX_REACH: Readonly<Record<number, { weeks: 'testing_week' | 'all'; setsAndReps: boolean }>> = {
-  6: { weeks: 'testing_week', setsAndReps: false },
+export const SAFETY_FIX_REACH: Readonly<Record<number, { weeks: 'testing_week' | 'all'; setsAndReps: boolean; line: string }>> = {
+  6: { weeks: 'testing_week', setsAndReps: false, line: 'Your first-session weights were made lighter to keep you safe.' },
 }
 
 /** The versions treated as safety fixes: SAFETY_FIX_VERSIONS, or a browser driver's own list (its offer section needs none). */

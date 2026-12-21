@@ -2,7 +2,7 @@
  * test:safety-fix — HIS RULING OF 21 DEC 2026, "Apply safety fixes silently" (over offer-only and over always-apply).
  *
  * A plan-engine version marked as a SAFETY FIX is applied to the plan ahead on its own and he is told after, with Undo
- * ("Your plan ahead was updated with a safety fix.", HIS wording, 21 Dec 2026). Every other version stays an offer.
+ * ("Your first-session weights were made lighter to keep you safe.", HIS wording, 21 Dec 2026). Every other version stays an offer.
  * THE LEAD'S DECISION THE SAME DAY: a silent fix changes the PRESCRIPTION only. It takes a trial of the "Update my plan"
  * road and carries onto his plan the weight of each slot whose exercise is the same in both, in the weeks the fix lives
  * in, never heavier; every exercise, its order and every warm-up drill stay as they are. 6 (Builder D1: the testing
@@ -26,7 +26,7 @@ import { seededRngFromKey } from '../src/lib/seeded-random'
 import { buildDayGuard, type PlanCalendar } from '../src/lib/plan-guard'
 import { NO_ACTIVE_ADAPTATIONS } from '../src/lib/effective-constraints'
 import type { PlanEditContext } from '../src/lib/plan-adaptations'
-import { makePlanUpdateController, PLAN_UPDATE_WORDS, carryPrescription } from '../src/lib/plan-update'
+import { makePlanUpdateController, carryPrescription } from '../src/lib/plan-update'
 import {
   PLAN_ENGINE_VERSION, SAFETY_FIX_VERSIONS, SAFETY_FIX_REACH, pendingSafetyFix, stampEngineVersion, makeLazyPlanUpdateController,
   planIsOlder, type PlanUpdateMemory,
@@ -114,8 +114,8 @@ async function main() {
   reset()
   const out = await silently(() => makePlanUpdateController(liveOf(old)).applySafetyFix())
   const after = saves[0]
-  check('it applies with no tap: one save, shown, and the line says so', out?.ok === true && saves.length === 1 && shown === 1 && out.text === PLAN_UPDATE_WORDS.safetyApplied, { out, saves: saves.length, shown })
-  check('the line is HIS wording, word for word ("Builder\'s wording", 21 Dec 2026)', PLAN_UPDATE_WORDS.safetyApplied === 'Your plan ahead was updated with a safety fix.', PLAN_UPDATE_WORDS.safetyApplied)
+  check('it applies with no tap: one save, shown, and the line says so', out?.ok === true && saves.length === 1 && shown === 1 && out.text === SAFETY_FIX_REACH[6].line, { out, saves: saves.length, shown })
+  check('the line NAMES THE FIX, his wording word for word ("Name the fix", 21 Dec 2026)', out?.text === 'Your first-session weights were made lighter to keep you safe.', out?.text)
   check('THE FIX REACHES HIM: Thursday\'s deadlift 152.5 to 102.5 kg, Friday\'s squat 122.5 to 77.5, Tuesday\'s bench 90 to 52.5 (D1\'s numbers)',
     kg(old, 1, 'Thursday', 'Deadlifts') === 152.5 && kg(after, 1, 'Thursday', 'Deadlifts') === 102.5 && kg(old, 1, 'Friday', 'Barbell Squats') === 122.5 && kg(after, 1, 'Friday', 'Barbell Squats') === 77.5
     && kg(old, 1, 'Tuesday', 'Barbell Bench Press') === 90 && kg(after, 1, 'Tuesday', 'Barbell Bench Press') === 52.5,
@@ -143,7 +143,7 @@ async function main() {
     !!after && planIsOlder(after, ahead) && JSON.stringify(after.map(w => w.days.map(d => d.engine_version))) === JSON.stringify(old.map(w => w.days.map(d => d.engine_version)))
     && makeLazyPlanUpdateController({ ...liveOf(after), liveWeek: 2, today: '2026-12-29' }).outdated)
   check('...and it is not applied again on this phone (the fix is done for this plan)', !!after && makeLazyPlanUpdateController(liveOf(after)).safetyFix === null)
-  check('...the line lasts with its Undo (the controller\'s, read by every surface)', memory.landing?.text === PLAN_UPDATE_WORDS.safetyApplied && makeLazyPlanUpdateController(liveOf(after ?? old)).canUndo()
+  check('...the line lasts with its Undo (the controller\'s, read by every surface)', memory.landing?.text === SAFETY_FIX_REACH[6].line && makeLazyPlanUpdateController(liveOf(after ?? old)).canUndo()
     && JSON.stringify(memory.landing?.changedDays) === JSON.stringify(untrained.map(dayName => ({ weekNumber: 1, dayName }))), memory.landing?.changedDays)
 
   reset()

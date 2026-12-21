@@ -1022,8 +1022,8 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
 - **A safety fix is applied on its own: his ruling 21 Dec 2026, "Apply safety fixes silently"** (over offer-only and over
   always-apply): a version listed in `SAFETY_FIX_VERSIONS` (plan-version.ts) is applied to the plan ahead with no tap,
   once the server's plan is in, in the testing week too (the offer waits for it to end), never while paused; one line
-  after, **"Your plan ahead was updated with a safety fix."** (his ruling the same day, "Builder's wording", from
-  options), with the ten-minute Undo; a fix he undid is never applied on its own again on that phone (it stays an offer).
+  after, **which names the fix** (his ruling the same day, "Name the fix", from options; his first pick, a generic line, was a
+  mis-tap he withdrew): 6 says "Your first-session weights were made lighter to keep you safe.", with the ten-minute Undo; a fix he undid is never applied on its own again on that phone (it stays an offer).
   Every other version stays an offer. **A SILENT FIX CHANGES THE PRESCRIPTION ONLY (the lead's decision, 21 Dec 2026,
   CSCS and "nothing changes silently")**: from a trial of the update road, only the weight (sets and reps only for a
   version that needs them) of a slot whose exercise is the same in both is carried, in the weeks the fix lives in, never
