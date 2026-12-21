@@ -7069,6 +7069,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
    * "I also do Muay Thai twice a week" — builds propose_concurrent_activity's
    * card. Ashley's ruling, 6 Sep 2026: the lighter gym sessions go on the
    * class days and prescribed cardio stays off them; volume is untouched.
+   * REVERSED for a HARD sport by his 20 Dec 2026 "Heavy on class days": the
+   * heavy leg sessions go ON its class days, the days either side lighter.
    *
    * Validates every field against the app's own vocabularies rather than
    * trusting the model's spelling — unknown days are dropped, and if none
@@ -7129,7 +7131,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // actually have after this card.
     const futureDays = (profile.training_days ?? []).map(d => ({ ...d, available: daysChange ? wantedDays.includes(d.day) : d.available })).filter(d => d.available)
     const split = getSplitForDays(futureDays.length, profile.fitness_goal, profile.workout_split_preference || 'ai_recommendation', profile.training_style || 'hybrid')
-    const { unavoidable } = reorderTracksForClassDays(futureDays, split, new Set(days))
+    // A HARD sport takes the heavy leg sessions ON its class days (his ruling 20 Dec 2026, "Heavy on class days";
+    // hard-days.ts placeLegDaysForHardSport), so "a heavy session on a class night" is the plan, not a warning: only an
+    // easy class keeps the lighter-session rule and its honest "unavoidable" line.
+    const hardSport = activityCountsAsLoad(activity)
+    const { unavoidable } = hardSport ? { unavoidable: [] as string[] } : reorderTracksForClassDays(futureDays, split, new Set(days))
     const lightCount = futureDays.map((_, i) => split[i % split.length]).filter(t => !HEAVY_TRACKS.has(t)).length
 
     const rows = [{ field: 'Other training', before: existing ? describeActivity(existing) : 'none', after: describeActivity(activity) }]
@@ -7165,7 +7171,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       return `The lifting also comes down one recovery notch while ${name} is on — two hard sessions a week are training too: about ${withoutNotch} → ${withNotch} working sets a week. Revert to full volume any time from the workout card.`
     })()
     const implications: { severity: 'info' | 'warn'; text: string }[] = [
-      { severity: 'info', text: `Rebuilds ${weeksAhead} week${weeksAhead === 1 ? '' : 's'} from week ${startWeek} on so the lighter gym sessions land on ${days.join(' and ')} and no extra cardio is prescribed there. ${volumeSentence} ${SCOPE.historyKept}` },
+      { severity: 'info', text: `Rebuilds ${weeksAhead} week${weeksAhead === 1 ? '' : 's'} from week ${startWeek} on so ${hardSport ? `your heavy leg sessions land on ${days.join(' and ')} where your gym days allow (lift earlier, class later), keeping the days either side lighter,` : `the lighter gym sessions land on ${days.join(' and ')}`} and no extra cardio is prescribed there. ${volumeSentence} ${SCOPE.historyKept}` },
     ]
     if (unavoidable.length > 0) {
       implications.push({

@@ -1884,6 +1884,16 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   carries his workouts; a day swapped away never sends the plan's session (read off the swap's own flag).
   `test:watch-own`, `verify:watch-own`, `docs/handover/wa1-watch-own.md`. Needs a phone and watch rebuild
 
+### His ruling of 20 Dec 2026, sport classes
+- **Heavy on class days: his ruling 20 Dec 2026, "Heavy on class days"** (over keeping his 6 Sep "lighter sessions on class
+  days" and over asking each user). It REVERSES the 6 Sep rule for a HARD sport (stated effort 0.7+, or combat more than
+  twice a week); an easy class keeps the lighter session. Hard days hard, easy days easy: the week's heavy leg sessions go
+  ON the hard class days where his training days allow (lift earlier, class later), the days either side light; his days
+  never move. One placement (`hard-days.ts placeLegDaysForHardSport`) before any day is filled; a hard class the same day
+  as heavy legs is no clash to the coach (the day after still is). Measured (`measure:class-day-heavy`): the panel's week
+  3.38 -> 2.33 hard days, weeks over three 42.7% -> 2.1%, back-to-back pairs 1.38 -> 0.33 a week. `test:class-day-heavy`,
+  `verify:class-day-heavy`. Needs the `chat-gemini` and `coach-reach-out` deploys for the coach's half
+
 ### His ruling of 17 Dec 2026, weights that go up (`docs/plans/weekly-progression.md`)
 - **The weeks ahead follow his log on their own: his ruling 17 Dec 2026, "Update automatically"** (over "Offer it
   first"): after a logged session the printed weeks ahead are re-forecast from what he lifted, with one line saying so;

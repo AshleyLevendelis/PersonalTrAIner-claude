@@ -6,7 +6,7 @@ import type {
 } from './types'
 import { truthfulCoachNote, mainLiftWeekChange, LOAD_UP_FIRST, LOAD_UP_AGAIN } from './week-progress-truth'
 import { mainLiftForBlock, variationNote, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
-import { withinHardDayBudget } from './hard-days'
+import { withinHardDayBudget, placeLegDaysForHardSport } from './hard-days'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { mainLiftSlots, rampExclusion, calibrationRampScheme, type CalibrationRampKind } from './calibration-ramp'
 import { lifterContextOf, printedCeilingHolds as printedCeilingHoldsFor } from './lifter-context'
@@ -28,7 +28,7 @@ import { snapPlanStart, planWeekStartDate } from './plan-week'
 import { hasHealthCondition, healthCautionApplies, healthConditionsKnown, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
 import { pregnancyExclusion, pregnancyWarning } from './pregnancy-rules'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
-import { HEAVY_TRACKS, activityDays, reorderTracksForClassDays, effectiveRecoveryCapacity } from './concurrent-activity'
+import { HEAVY_TRACKS, activityDays, activityCountsAsLoad, reorderTracksForClassDays, effectiveRecoveryCapacity } from './concurrent-activity'
 import { dayAnchorExercise, anchorScore, canAnchor } from './session-derive'
 import { seededRngFromKey } from './seeded-random'
 import { isStartingOut, applyStartingOut, startingOutActivity } from './starting-out'
@@ -538,6 +538,13 @@ function fixedLowerMainPattern(track: TrackDefinition): 'knee_dominant' | 'hip_h
   if (!slot) return null
   const squat = slot.patterns.includes('knee_dominant'), hinge = slot.patterns.includes('hip_hinge')
   return squat && !hinge ? 'knee_dominant' : hinge && !squat ? 'hip_hinge' : null
+}
+
+/** A track whose main lift is a lower-body compound (its tier-1 slot may be a squat, a hinge or single-leg work): a heavy leg
+ *  day as hard-days.ts reads one, asked of the track before any day is filled (his 20 Dec 2026 "Heavy on class days"). */
+export function isLegMainTrack(focus: string): boolean {
+  const slot = TRACKS[focus as TrackFocus]?.slots.find(s => s.tier === 'tier1_compound')
+  return !!slot && slot.patterns.some(p => p === 'knee_dominant' || p === 'hip_hinge' || p === 'single_leg')
 }
 
 /** The same question asked of the track itself, for code that holds the definition rather than its name. */
@@ -7116,7 +7123,13 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   // returns the split untouched, which is what keeps every other plan on the
   // grid byte-identical (proven by scripts/fingerprint-plans.ts, before and
   // after). Ashley's ruling, 6 Sep 2026, over also cutting volume.
-  const { tracks: split } = reorderTracksForClassDays(availableDays, baseSplit, activityDays(profile.concurrent_activities))
+  //
+  // REVERSED FOR A HARD SPORT, 20 Dec 2026 (his ruling "Heavy on class days"; hard-days.ts placeLegDaysForHardSport): the
+  // reorder above now sees only the EASY classes, and the week's heavy leg sessions are then placed ON the hard class days
+  // (hard days hard, easy days easy), the days either side kept light. Both are permutations of the same tracks.
+  const easyClassDays = activityDays((profile.concurrent_activities ?? []).filter(a => !activityCountsAsLoad(a)))
+  const { tracks: easyPlaced } = reorderTracksForClassDays(availableDays, baseSplit, easyClassDays)
+  const split = placeLegDaysForHardSport(availableDays.map(d => d.day), easyPlaced, profile.concurrent_activities, isLegMainTrack)
 
 
   const weeklyUsed = new Set<string>()

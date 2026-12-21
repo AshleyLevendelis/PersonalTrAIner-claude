@@ -423,7 +423,11 @@ async function run() {
   ], [muay])
   check('a deload week is never heavy legs, so no clash', /CLASHES: none found/.test(deloadAround), deloadAround)
   const sameDay = buildDaysAround([{ date: '2026-10-06', weekday: 'Tuesday', day: legDay, deload: false }], [muay])
-  check('a hard class on the day of heavy legs is a clash', /same day as heavy legs/.test(sameDay), sameDay)
+  // REVERSED 20 Dec 2026 (his "Heavy on class days"): the plan puts heavy legs on a hard class day on purpose.
+  check('a hard class on the day of heavy legs is NOT a clash (the plan put the legs there)', /CLASHES: none found/.test(sameDay) && /Muay Thai \(hard\)/.test(sameDay), sameDay)
+  const easyBoxing = { name: 'Boxing', days: ['Tuesday'], intensity: 0.4, movement_demands: ['striking'] }
+  const easySame = buildDaysAround([{ date: '2026-10-06', weekday: 'Tuesday', day: legDay, deload: false }], [easyBoxing] as never)
+  check('...an easy leg-taxing class on the day of heavy legs still is', /Boxing on the same day as heavy legs/.test(easySame), easySame)
   const backToBack = buildDaysAround([
     { date: '2026-10-05', weekday: 'Monday', day: legDay, deload: false },
     { date: '2026-10-06', weekday: 'Tuesday', day: legDay, deload: false },

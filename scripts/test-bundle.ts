@@ -309,6 +309,8 @@ console.log('\n1. The libraries are cached separately from the app')
   // the circuit-set reader every progression reader asks): the base (claude/workout-designer at 7de1787) measured 600 in a
   // worktree, MEASURED 602 here, so 603.
   // MERGED 20 Dec 2026 (watch own workouts WA1 and circuit scoring C1 onto main): measured on the merge 605 / 761 / 2017 / 4460, so +1 each.
+  // MERGED 20 Dec 2026 (main onto P1's plan-pack-fixes, builder S1's base): measured on the merge 606 / 762 / 2019 / 4462 (over by 0 / 0 / 1 / 1).
+  // RAISED 20 Dec 2026 by builder S1 (heavy legs on hard class days: the placement and the session line in the plan engine and two screens): MEASURED 606 / 763 / 2021 / 4465, so +1 each.
   // MERGED 20 Dec 2026 (plan-pack fixes P1 onto main): measured on the merge 606 / 762 / 2019 / 4462, so +1 each.
   // MERGED 21 Dec 2026 (main onto the live report L1, for builder U1): measured on the merge in a worktree 606 / 763 / 2022 / 4467.
   // RAISED 21 Dec 2026 by builder U1 (his hotel circuit drawn as one circuit: the circuit's one-line reader on the Exercise
@@ -479,6 +481,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // RAISED 19 Dec 2026 by builder C1 (as the re-download above): the base measured 756 in a worktree, MEASURED 758 here, so 759.
   // MERGED 20 Dec 2026 (watch own workouts WA1 and circuit scoring C1 onto main): measured on the merge 605 / 761 / 2017 / 4460, so +1 each.
   // RAISED 20 Dec 2026 by builder P1 (the week note read off the weights, week-progress-truth.ts, in the plan engine): main measured in a worktree 759 / 2010 / 4418 (1 left each), MEASURED 760 / 2012 / 4420, so +1 each.
+  // MERGED 20 Dec 2026 (main onto P1's plan-pack-fixes, builder S1's base): measured on the merge 606 / 762 / 2019 / 4462 (over by 0 / 0 / 1 / 1).
+  // RAISED 20 Dec 2026 by builder S1 (heavy legs on hard class days: the placement and the session line in the plan engine and two screens): MEASURED 606 / 763 / 2021 / 4465, so +1 each.
+  headroom('first paint fetches', firstLoadGzip, 764, 'kB gzipped')
+  check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
+    firstLoadGzip < 764, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   // MERGED 20 Dec 2026 (plan-pack fixes P1 onto main): measured on the merge 606 / 762 / 2019 / 4462, so +1 each.
   // MERGED 21 Dec 2026 (main onto the live report L1, for builder U1): measured on the merge in a worktree 606 / 763 / 2022 / 4467.
   // RAISED 21 Dec 2026 by builder U1 (his hotel circuit drawn as one circuit: the circuit's one-line reader on the Exercise
@@ -738,6 +745,8 @@ console.log('\n3. Nothing has crept back up')
   // so 2009.
   // MERGED 20 Dec 2026 (watch own workouts WA1 and circuit scoring C1 onto main): measured on the merge 605 / 761 / 2017 / 4460, so +1 each.
   // RAISED 20 Dec 2026 by builder P1 (the week note read off the weights, week-progress-truth.ts, in the plan engine): main measured in a worktree 759 / 2010 / 4418 (1 left each), MEASURED 760 / 2012 / 4420, so +1 each.
+  // MERGED 20 Dec 2026 (main onto P1's plan-pack-fixes, builder S1's base): measured on the merge 606 / 762 / 2019 / 4462 (over by 0 / 0 / 1 / 1).
+  // RAISED 20 Dec 2026 by builder S1 (heavy legs on hard class days: the placement and the session line in the plan engine and two screens): MEASURED 606 / 763 / 2021 / 4465, so +1 each.
   // MERGED 20 Dec 2026 (plan-pack fixes P1 onto main): measured on the merge 606 / 762 / 2019 / 4462, so +1 each.
   // RAISED 20 Dec 2026 by builder L1 (his live report: his own workout going on now drawn at the top of Exercise,
   // OwnWorkoutNow): main measured 2019 / 4462 (stash), MEASURED 2021 / 4467 here, so +1 each.
@@ -1258,6 +1267,8 @@ console.log('\n3. Nothing has crept back up')
   // the scored designs in the chat's chunk): the base measured 4385 in a worktree, MEASURED 4416 here, so 4417.
   // MERGED 20 Dec 2026 (watch own workouts WA1 and circuit scoring C1 onto main): measured on the merge 605 / 761 / 2017 / 4460, so +1 each.
   // RAISED 20 Dec 2026 by builder P1 (the week note read off the weights, week-progress-truth.ts, in the plan engine): main measured in a worktree 759 / 2010 / 4418 (1 left each), MEASURED 760 / 2012 / 4420, so +1 each.
+  // MERGED 20 Dec 2026 (main onto P1's plan-pack-fixes, builder S1's base): measured on the merge 606 / 762 / 2019 / 4462 (over by 0 / 0 / 1 / 1).
+  // RAISED 20 Dec 2026 by builder S1 (heavy legs on hard class days: the placement and the session line in the plan engine and two screens): MEASURED 606 / 763 / 2021 / 4465, so +1 each.
   // MERGED 20 Dec 2026 (plan-pack fixes P1 onto main): measured on the merge 606 / 762 / 2019 / 4462, so +1 each.
   // RAISED 20 Dec 2026 by builder L1 (as the app chunk above, plus the plan update card's Details and the pill words in
   // the chat's chunk): MEASURED 4467, so 4468.

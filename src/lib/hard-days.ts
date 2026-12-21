@@ -14,10 +14,10 @@
 //     rowing intervals, a run's quality session);
 //   - a HEAVY LEG DAY: the day's main lift is a lower-body compound (squat, hinge or single-leg pattern), outside a deload.
 //
-// WHAT THE APP MAY CHANGE: only the hard work it ADDED (its cardio days and its goal conditioning). Lifting days and sport
-// days are his; a heavy leg day next to a hard class is left as he chose. An added session ON a heavy leg day adds no
-// hard day and is kept (hard work together); one on a hard sport day never is (the class-day reorder already moves heavy days
-// off class days where it can). An added hard session that would make a fourth hard day, or sit next to another hard
+// WHAT THE APP MAY CHANGE: the hard work it ADDED (its cardio days and its goal conditioning), and WHICH of his lifting
+// days carries the heavy leg session (placeLegDaysForHardSport below, his 20 Dec 2026 ruling). His days themselves and his
+// sport days are his and never move. An added session ON a heavy leg day adds no hard day and is kept (hard work
+// together); one on a hard sport day never is (the class is that day's conditioning). An added hard session that would make a fourth hard day, or sit next to another hard
 // day, is eased to an easy aerobic session of the same length, said in its own line. A run is running.ts's (a running
 // goal's quality session is counted, never eased here).
 // ---------------------------------------------------------------------------
@@ -25,6 +25,7 @@ import type { ConcurrentActivity, PlannedActivity, RecommendedCardio, WorkoutDay
 import { activityCountsAsLoad, activityDays } from './concurrent-activity'
 import { getExerciseEntry } from './exercise-db'
 import { easedFormat, formatActivity, formatHow, formatRounds, formatStations } from './training-format'
+import { CLASS_DAY_LIFT_WORDS } from './coach-voice'
 // A run's activity names (running.ts RUN_ACTIVITY and its walk-run), read here by name because running.ts imports
 // cardio-days.ts, which imports this file (test:hard-days holds the two equal).
 export const RUN_NAMES: readonly string[] = ['Run', 'Walk-run']
@@ -164,4 +165,93 @@ export function plansWithinHardDayBudget<W extends { week_number: number; is_del
     const days = withinHardDayBudget(w.days, activities, !!w.is_deload, d => mayChange(w.week_number, d))
     return days.every((d, i) => d === w.days[i]) ? w : { ...w, days }
   })
+}
+
+// ---------------------------------------------------------------------------
+// HEAVY ON CLASS DAYS (his ruling 20 Dec 2026, "Heavy on class days", chosen over keeping his 6 Sep "lighter sessions on
+// class days" and over asking each user; Builder S1). It REVERSES the 6 Sep rule for a HARD sport (activityCountsAsLoad:
+// stated hard, or combat more than twice a week); an easy class keeps the lighter session (concurrent-activity.ts
+// reorderTracksForClassDays, which now sees only the easy classes).
+//
+// THE BASIS (CSCS; the high-low model, "hard days hard, easy days easy"): the hard work of a week is stacked on as few
+// days as possible so the days between are truly easy. A hard class is hard whatever the plan does, so the heavy lower-
+// body lift goes ON the class day (lift earlier, class later) and the days either side carry upper body, accessories,
+// conditioning or rest. Measured on the panel's Muay Thai persona (P22, classes Tue/Thu, lifting Mon/Tue/Thu/Fri): squats
+// Monday then class Tuesday, class Thursday then deadlifts Friday, four hard days in two back-to-back pairs; placed here,
+// two hard days, none in a row.
+//
+// HOW (a permutation of the week's tracks before any day is filled, like the 6 Sep reorder, so the week's work is the same
+// multiset): every way of putting the leg tracks on his training days is scored, the leg tracks keeping their own order
+// (squat before hinge as the split wrote them) and every other track keeping its order in the days left. Lowest first:
+// hard days over three, back-to-back hard pairs (the week read round), leg days NOT on a class day, then how far the leg
+// tracks moved (so a week already right is left exactly as it was). His chosen days are never moved or added; where they
+// make it impossible (he lifts only between his classes) the best spread wins and nothing new is said.
+// ---------------------------------------------------------------------------
+
+/** Every k-subset of 0..n-1, in lexicographic order. */
+function subsets(n: number, k: number): number[][] {
+  const out: number[][] = []
+  const rec = (start: number, acc: number[]) => {
+    if (acc.length === k) { out.push([...acc]); return }
+    for (let i = start; i < n; i++) { acc.push(i); rec(i + 1, acc); acc.pop() }
+  }
+  rec(0, [])
+  return out
+}
+
+/** a < b, compared element by element. */
+const lexLess = (a: readonly number[], b: readonly number[]) => { for (let j = 0; j < a.length; j++) if (a[j] !== b[j]) return a[j] < b[j]; return false }
+
+/** The score of a week's hard days, lowest best: [days over three, back-to-back pairs]. */
+function hardWeekCost(hard: ReadonlySet<number>): [number, number] {
+  const f = hardDayFaults(hard)
+  return [Math.max(0, hard.size - HARD_DAYS_A_WEEK), f.backToBack.length]
+}
+
+/**
+ * The week's tracks with the leg sessions placed for his hard sport. `dayNames[i]` carries `tracks[i]`; returns a
+ * permutation of `tracks` (the same tracks, other days' order kept). With no hard sport, or no leg track, or nothing
+ * better available, the tracks come back exactly as given.
+ */
+export function placeLegDaysForHardSport<T extends string>(
+  dayNames: readonly string[],
+  tracks: readonly T[],
+  activities: readonly ConcurrentActivity[] | null | undefined,
+  isLegTrack: (track: T) => boolean,
+): T[] {
+  const sport = hardSportDays(activities)
+  const legAt = tracks.map((t, i) => (isLegTrack(t) ? i : -1)).filter(i => i >= 0)
+  const weekday = dayNames.map(dayIndex)
+  if (sport.size === 0 || legAt.length === 0 || legAt.length === tracks.length || weekday.some(w => w < 0)) return [...tracks]
+  const legs = legAt.map(i => tracks[i])
+  const others = tracks.filter((_, i) => !legAt.includes(i))
+  let best: { at: number[]; key: number[] } | null = null
+  for (const at of subsets(tracks.length, legAt.length)) {
+    const hard = new Set(sport)
+    for (const p of at) hard.add(weekday[p])
+    const [over, b2b] = hardWeekCost(hard)
+    const offClass = at.filter(p => !sport.has(weekday[p])).length
+    const moved = at.reduce((s, p, j) => s + Math.abs(p - legAt[j]), 0)
+    const key = [over, b2b, offClass, moved]
+    if (!best || lexLess(key, best.key)) best = { at, key }
+  }
+  const out: T[] = []
+  let l = 0, o = 0
+  for (let i = 0; i < tracks.length; i++) out.push(best!.at.includes(i) ? legs[l++] : others[o++])
+  return out
+}
+
+/**
+ * The session note's line for a heavy leg day that shares its day with a hard class (his ruling's how-to): lift earlier,
+ * class later; a morning class asks for a gap. Read from the day as drawn, never stored, so a session moved off the class
+ * day stops saying it. Null on any other day, and in a deload (no heavy legs).
+ */
+export function classDayLiftLine(day: Pick<WorkoutDay, 'day' | 'exercises'> | null | undefined, activities: readonly ConcurrentActivity[] | null | undefined, isDeload = false): string | null {
+  if (!day || !isHeavyLegDay(day, isDeload)) return null
+  const i = dayIndex(day.day)
+  if (i < 0) return null
+  const sport = (activities ?? []).find(a => activityCountsAsLoad(a) && [...activityDays([a])].some(d => dayIndex(d) === i))
+  if (!sport) return null
+  const name = sport.name.trim() || 'Class'
+  return sport.timeOfDay === 'morning' ? CLASS_DAY_LIFT_WORDS.morningClass(name) : CLASS_DAY_LIFT_WORDS.later(name)
 }

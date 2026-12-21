@@ -16,6 +16,11 @@
 // cardio off those nights — the classes are the cardio. It changes WHICH day
 // gets a session, never how much work a session holds, which is what lets it
 // ship without a volume argument.
+//
+// REVERSED FOR A HARD SPORT, 20 Dec 2026 (his ruling "Heavy on class days", over keeping this rule and over asking each
+// user): a class that counts as training load (activityCountsAsLoad) takes the week's heavy leg sessions ON its days,
+// hard days hard and easy days easy (hard-days.ts placeLegDaysForHardSport). reorderTracksForClassDays below now runs for
+// the EASY classes only; the generator hands it those days alone.
 // ---------------------------------------------------------------------------
 
 import type { ConcurrentActivity, TrainingDay, RecoveryCapacity, UserProfile } from './types'

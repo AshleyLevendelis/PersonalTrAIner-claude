@@ -322,6 +322,71 @@ Newest first. One line each.
   281 passed; the two were `test:bundle` (fixed above) and `test:coach-exam-fresh` (fails identically on main: the exam
   needs his run). No browser driver shows the week note's progression sentence; none was run.
 
+
+- [ ] **HEAVY ON CLASS DAYS (Builder S1), 20 DEC 2026, branch `claude/class-day-heavy` (from `claude/plan-pack-fixes`, main
+  merged in). HIS RULING, 20 Dec 2026, "Heavy on class days"** (chosen over keeping his 6 Sep "lighter sessions on class days"
+  and over asking each user). It REVERSES the 6 Sep rule for a HARD sport (the plan's one definition, activityCountsAsLoad:
+  stated effort 0.7+, or combat more than twice a week); an easy class keeps the lighter session. Found by builder P1 on the
+  standards panel's P22 (Muay Thai Tue/Thu, lifting Mon/Tue/Thu/Fri, conditioning): squats Monday then class Tuesday, class
+  Thursday then deadlifts Friday, four hard days in two back-to-back pairs, which `hard-days.ts` could not fix because it
+  never moved lifting.
+  - WHAT CHANGED: before any day is filled, the week's leg tracks (a main lift that is a squat, hinge or single-leg compound)
+    are placed on his training days by `hard-days.ts placeLegDaysForHardSport`: every placement scored, lowest first: hard
+    days over three, back-to-back hard pairs (the week read round), leg days not on a class day, then how far they moved (a
+    week already right is untouched). Leg tracks keep their own order (squat before hinge), every other track its order in
+    the days left. His days never move or get added. The 6 Sep reorder now runs for EASY classes only. A heavy leg day on
+    a hard class day shows one line on today's card and in the Full Program (derived, never stored, so a moved session
+    stops saying it). The coach: a hard class the same day as heavy legs is no longer a clash (the morning "trim today's
+    session" message, the next-days CLASHES line and the prompt), the day after one still is, and an easy leg-taxing class
+    the same day still is. The sport card says the heavy leg sessions land on the class days and drops its "heavy one on a
+    class night" warning for a hard sport. Why-sheet: a new line (placement) and the leg-taxing line narrowed.
+  - CSCS REVIEW (mine): (1) training effect: the same sessions, the same work, on different weekdays; the hard days get
+    harder (legs and class together) so the days between are truly easy, the high-low model. (2) what it takes away: the
+    6 Sep protection of the class itself from leg fatigue; the session line asks him to lift earlier and leave a gap,
+    which is the standard answer. (3) fundamentals: a permutation of the same tracks, so pattern coverage, the squat/hinge
+    alternation (decided after the order, as before), volume, low recovery, pregnancy and injuries are untouched; P1's carry
+    cap still keeps style carries off class days (test:plan-pack-fixes B1). (4) no floor redefined; the hard-day budget is
+    the same three and never-two-in-a-row, now reached by placing lifting rather than only easing the app's cardio.
+    (5) inside scope.
+  - MEASURED (`measure:class-day-heavy`: every 97th grid combination, 96 profiles, x 8 week shapes, 1,152 loading weeks
+    each; the quality grid holds no sport, so it cannot see this at all). Before -> after:
+    A Mon/Tue/Thu/Fri lifting, Muay Thai Tue/Thu: hard days a week 3.38 -> 2.33; weeks over three 42.7% -> 2.1%;
+    back-to-back pairs a week 1.38 -> 0.33 (weeks with one 94.8% -> 31.2%); heavy legs the day before or after a class
+    1.38 -> 0.33 a week. C Mon-Fri: 3.46 -> 2.65, 45.8% -> 10.4%, 2.15 -> 0.76, 1.46 -> 0.65. D (three classes): 3.75 ->
+    3.15, 75% -> 14.6%, 0.75 -> 0.15. E (football Saturday): 2.84 -> 2.20, b2b 0.95 -> 0.03. F (six days, BJJ Mon/Wed):
+    4.08 -> 3.16, 74% -> 36.5%, 1.75 -> 0.68. G (lifts only on class days plus Saturday): 2.86 -> 2.48, no b2b either side.
+    B (lifts only BETWEEN his classes, Mon/Wed/Fri): 4.02 hard days unchanged, b2b 2.74 -> 2.51: impossible by
+    construction, best spread kept, nothing new said. The easy-class control (yoga) is byte-identical (fingerprint
+    426f5283cfc705a4 before and after). P22: four hard days in two pairs -> two (Tue, Thu), none in a row. What remains on A
+    and C is a split holding three leg days over two class days, so one must sit next to a class.
+  - NOT COMPARABLE: no scorer rule changes meaning (the scorer reads no sport). Hard-day, back-to-back and "heavy legs next to
+    a class" counts for hard-sport plans before 20 Dec 2026 are not comparable with after.
+  - FOR HIS SIGN-OFF (the words are his band): the session line "Muay Thai today too: lift earlier in the day and go to class
+    later, so your legs are fresh for the bar." (a morning class: "Muay Thai today too: leave a few hours between class and
+    this session."); the sport card's "...so your heavy leg sessions land on Tuesday and Thursday where your gym days allow
+    (lift earlier, class later), keeping the days either side lighter, and no extra cardio is prescribed there."; and that
+    the morning "trim today's session" message no longer fires for a hard class on the same day (the day after still does).
+  - NOT BUILT: a running goal's run days are taken out before the split and are not seen by the placement (a leg day can
+    still land next to a quality run; the hard-day budget does not move lifting); a session he moves onto a class day by
+    hand gets the line, one moved off loses it (derived, by design).
+  - A KNOCK-ON, FOUND BY A DRIVER: when he lifts only BETWEEN his classes (the chat harness: lifting Wed/Fri/Sun/Mon,
+    classes Tue/Thu), the best spread now puts a leg day on Sunday, so Saturday stops being a free day and the coach's
+    conditioning week (conditioning-week.ts: an easy base never the day before a class or heavy legs) finds none and says
+    so honestly. The week itself is better (one back-to-back pair, not more); `verify:conditioning-week` was re-pointed at
+    classes on two lifting days (Mon/Wed), the property it needs being a week with free days. OPEN for the lead (CSCS): an
+    easy talk-pace session the day before heavy legs costs little, so that conditioning-week rule may be stricter than it
+    needs to be; not changed here.
+  - VERIFIED: test:class-day-heavy (43 checks; 21 mutations, 20 caught, 1 equivalent: scoring "on a class day" ahead of
+    "back-to-back pairs" changes nothing, because a leg day on a class day never adds a hard day, so the two never
+    disagree), verify:class-day-heavy (6 checks, read on screen at 390px; 3 mutations, 3 caught). Five gates that pinned
+    the 6 Sep rule re-pointed (test:concurrent-activity, test:setup-sports, test:coach-proactive, test:readiness and the
+    app-decisions length limit), each with the easy-class case kept beside it. 382 test/verify gates that read the changed
+    files run green (two drivers failed only when run three at a time and pass alone), test:standards-panel identical to
+    the base (46 soft, 0 hard), test:quality (its grid holds no sport, so unchanged by construction), test:bundle (budgets
+    +1 each, measured; the base was already 1 over on two). The commit message's "24 mutations, 23 caught" was wrong: it
+    is 21 and 20, as here. Needs the `chat-gemini`
+    and `coach-reach-out` deploys for the coach's half (prompt, clash rule on the server copy); the plan and the screen
+    are frontend.
 - [x] **HIS APPROVAL OF THE WATCH (WA1) AND CIRCUIT SCORING (C1) WORDING, 20 DEC 2026: "Yes"**, asked "Do you approve both sets of wording?" with examples shown: the watch's "YOUR CIRCUIT", "Start circuit", "Warm up first, N min", "4 moves x 3 · 40s on, 20s off", "HOTEL WORKOUT · 2 OF 3" and the phone's "From your watch: …"; and every C1 line listed in the C1 entry below (the scored shapes, the score sheet, the timer, the coach's score card, the receipts, two why-sheet lines). Merged by the lead after a full sweep on the combined branch.
 - [ ] **CIRCUIT SCORING (Builder C1), 19 DEC 2026, branch `claude/circuit-scoring` (from `claude/workout-designer`). His
   request the same day, "build the circuit scoring after the current work" (from Gemini's research on circuit loggers); the
@@ -430,6 +495,60 @@ Newest first. One line each.
   "Start circuit", "<name> ›", "Warm up first, N min", "4 moves × 3 · 40s on, 20s off", "HOTEL WORKOUT · 2 OF 3"; phone:
   "From your watch: <the plan's stop sentence>", "From your watch: set N of X isn't on today's workout.", "From your
   watch: couldn't keep it on this phone. Tap its tick in your workout." FULL SWEEP (at 81673f0 + f1f9dbf, in a separate worktree): 590 `test:` gates, 4 red (`test:meal-quality` and `test:schema-parity`, no database here; `test:coach-exam-fresh`, red on `claude/workout-designer` until its `chat-gemini` deploy; `test:harness-clock`, my new driver's timer stamp, fixed in f1f9dbf and re-run green); `test:quality` passes; 308 `verify:` drivers, 307 green, `verify:rls` red (no database). Bundle budgets raised by the measured amounts (the designer branch had 1 kB left in each), the new logic loaded off first paint. Handover: `docs/handover/wa1-watch-own.md`.
+
+- [ ] **THE COACH'S PACK, TWO DEFECTS (20 DEC 2026, builder P1, branch `claude/plan-pack-fixes`).** Found by the lead
+  rendering six standards-panel personas for a real coach. CSCS calls mine.
+  (1) A WEEK NOTE SAID "LOAD GOES UP THIS WEEK ON THE MAIN LIFTS" OVER UNCHANGED WEIGHTS. Traced: `buildProgressionNote`
+  (exercise-plan) picked the sentence from the week's number and the goal's emphasis alone, never the weights. P01 (beginner,
+  fat loss) holds its main lifts on the empty bar (20 kg) for all of block 1 while only reps climb, and weeks 2-3 said load
+  goes up. The opposite note was false too: "Weight holds flat by design" sat over main lifts that climbed, because a loaded
+  compound climbs by load whatever the goal since 17 Dec. MEASURED on every 37th grid plan (250 plans, 3,750 weeks after
+  week 1, `measure:week-note-truth`): before, 388 of 748 "load goes up" weeks false (60 of 250 plans) and 329 of 744 "holds
+  flat" weeks false; after, 0 and 0 (874 and 233 weeks). FIX: `week-progress-truth.ts` reads what the main lifts did against
+  the week before (the day's tier-1 lifts by the load on the body: the printed weight, else a belt, else less assistance,
+  else bodyweight; a week whose injuries left no tier-1 lift reads its working lifts, 114 such weeks in the sample) and the
+  sentence follows: heavier is "Load goes up" (its "same rep target" clause dropped: not always true), reps only is "Weight
+  holds on the main lifts this week — reps climb instead..." (a reps goal keeps its own "by design" words, true there),
+  nothing moved is "The main lifts repeat last week's weight and reps...". Asked once, of the finished weeks, after every
+  pass that moves a weight; deload, testing week and a block's first week keep their own sentences. NOT DONE, named: the
+  week-1 "every later week adds load on top" line still promises load to a block that may not climb; a stored plan keeps
+  its old notes until rebuilt (week-note.ts reads the stored text); the re-forecast raising a week later does not rewrite
+  its note (it only raises, so a "holds" week can later climb).
+  (2) THE MUAY THAI PERSONA (P22: conditioning goal, combat style, classes Tue/Thu evening, lifting Mon/Tue/Thu/Fri)
+  CARRIED ON ALL FOUR DAYS. Traced: `COMBAT_CARRY_DAYS` (2) applied only to muscle and fat-loss goals by B5's decision
+  ("conditioning and functional keep the style's daily carry"), so a conditioning fighter got the combat style's carry on
+  every day, both class days included. CSCS DECISION, narrowing B5: a fighter carries on two days a week on EVERY goal, and
+  on the days without a class while those can hold both. Basis: the classes themselves load grip and trunk hard (clinch,
+  pads, holding the bag); a carry's value for a fighter (grip endurance, a braced trunk) is met at 1-2 sessions a week in
+  standard combat S&C practice, past which it adds grip fatigue, not fitness; a conditioning goal is served by the
+  conditioning work and the classes, not a fourth carry; and a carry the day of a class tires the grip the clinch needs that
+  evening (worse technique, more risk). Where only one day has no class, the second carry still goes on a class day (never
+  fewer than the goal's two). The freed slot goes to the day's other work (P22's Thursday took a triceps accessory). The
+  scorer's `carries_more_than_goal_needs` now holds combat to two on every goal: **counts of that rule for combat
+  conditioning and functional plans before 20 Dec 2026 are not comparable** (they were exempt).
+  WHY LIFTING LANDS ON HIS CLASS DAYS, NOT CHANGED: he chose four lifting days, two of them his class days, and Ashley's
+  6 Sep ruling puts the LIGHTER sessions on class days (`reorderTracksForClassDays`): Tuesday is Conditioning & Core,
+  Thursday an upper day, the squat and deadlift days are Monday and Friday. That is working. What remains is a ruling
+  collision for the lead/Ashley: the week has 4 hard days with two back-to-back pairs (Mon squat -> Tue class, Thu class ->
+  Fri deadlift), which the hard-day rule (C6, max 3, never two in a row) cannot ease because it never touches his lifting.
+  The textbook alternative (stack the heavy legs on the class days, morning lift and evening class, leaving Mon/Fri easy:
+  2 hard days, none in a row) contradicts the 6 Sep ruling. Also seen, not changed: Tuesday's session holds Shadow Boxing
+  and (block 2) Skater Bounds on a kicking-class day.
+  GATES: NEW `test:plan-pack-fixes` (27 checks; 12 mutations, 12 caught: the final pass off, reps kept, same-as-reps, no
+  fallback, belt ignored, assistance sign, reps never climb, by-design dropped, accessories as main, cap goal-gated, class
+  days not avoided, class days always avoided). `test:lower-mains-alternate` 5h-5j changed to the new rule (5h: combat
+  conditioning flagged at three, hybrid conditioning not; 5i: two at most on every goal; 5j: a combat conditioning week
+  still carries on two). `test:quality` PASSED (9,216 plans); its moves against the committed report (11 Dec: frozen_week
+  4568 -> 5612, recovery_volume_not_reduced 726 -> 462, push_pull_imbalance 54 -> 35, conditioning_share 51 -> 58, ...) are
+  main's since then, NOT this branch: a quarter of the combat grid (576 plans) scored on main and on this branch in
+  worktrees is identical (11.650, same rule counts; the grid has no other sport, so the class-day half never binds there,
+  and no grid combat plan carried on three or more days once capped). `test:standards-panel` PASSED, soft breaches identical
+  to main (46: B1=1 B2=5 B8=5 B11=3 B14=2 C3=5 C6=25), 0 hard. `test:bundle` budgets re-measured: main had 1 kB left on
+  each, this adds about 2 kB raw (the reader runs in the plan engine): 760 / 2012 / 4420 measured, so +1 each. Derived
+  gates (every `test:` reading exercise-plan, quality-score or the week note, or naming a carry or coach_note): 283 run,
+  281 passed; the two were `test:bundle` (fixed above) and `test:coach-exam-fresh` (fails identically on main: the exam
+  needs his run). No browser driver shows the week note's progression sentence; none was run.
+
 - [ ] **WEIGHTS THAT GO UP, W7 (19 DEC 2026, builder W7, branch `claude/weekly-progression-4`): THE LEAD'S RE-REVIEW OF
   W6 (N1-N3, ITEMS 2, 4, 5, 7, THREE FIXTURES), ALL FIXED.** Main merged in first (the 26 themes; total bundle budget
   re-measured 4364, so 4365). CSCS calls mine unless marked. Every fix has a check that FAILS on the old code, proven by

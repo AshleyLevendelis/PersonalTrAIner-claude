@@ -1,3 +1,4 @@
+import { classDayLiftLine } from '@/lib/hard-days'
 import { latePregnancyHold } from '@/lib/late-pregnancy-hold'
 import { onSessionFinishRequest, takeSessionFinishRequest } from '@/lib/session-finish-channel'
 import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
@@ -2517,6 +2518,12 @@ export function TodayPanel({
                 )}
               </p>
             )
+          })()}
+          {(() => {
+            // HEAVY LEGS ON A HARD CLASS DAY (his ruling 20 Dec 2026, "Heavy on class days"): how to do both, read off
+            // today's own weekday and the day as it stands, never stored.
+            const line = classDayLiftLine({ day: todayName, exercises: workout!.exercises }, (storedProfile ?? profile)?.concurrent_activities, currentMesoWeekObj?.is_deload === true)
+            return line ? <p className="text-xs text-muted-foreground" data-testid="class-day-lift-note">{line}</p> : null
           })()}
           {workout!.block_size_note && (
             <div className="flex items-start gap-2">
