@@ -47,6 +47,7 @@ async function main() {
   copyFileSync(`${W}WatchSync.java`, join(src, 'WatchSync.java'))
   copyFileSync(`${W}PhoneTimer.java`, join(src, 'PhoneTimer.java'))
   copyFileSync(`${W}IntervalFlow.java`, join(src, 'IntervalFlow.java'))
+  copyFileSync(`${W}Protocol.java`, join(src, 'Protocol.java'))
   const setA = `{"type":"set","date":"2026-12-21","exerciseId":"deadlift","setNumber":2,"account":"${ta}","id":"s1"}`
   const setB = `{"type":"set","date":"2026-12-21","exerciseId":"deadlift","setNumber":2,"account":"${tb}","id":"s2"}`
   const todayB = `{"v":1,"account":"${tb}","date":"2026-12-21","title":"Full Body Strength","exercises":[]}`
@@ -87,15 +88,31 @@ public final class ProfileCheck {
         // SAID on the watch: waiting for the other profile, not just "open the app".
         out("line.other", WatchSync.pendingLine(sent, "2026-12-21", 1000 + WatchSync.RESEND_AFTER_MS, ta));
         out("line.same", WatchSync.pendingLine(sent, "2026-12-21", 1000 + WatchSync.RESEND_AFTER_MS, tb));
+        // ONE PERSON PER PHONE (his ruling 21 Dec 2026): the login a note names, and an event's.
+        String l1 = "00000000000000a1", l2 = "00000000000000b2";
+        out("owner.note", Protocol.owner(${j(`{"signedIn":true,"account":"${ta}","owner":"00000000000000a1","at":5}`)}));
+        out("owner.old", Protocol.owner(${j(`{"signedIn":true,"account":"${ta}","at":5}`)}));
+        out("owner.out", Protocol.owner(${j('{"signedOut":true,"owner":"00000000000000a1","at":5}')}));
+        out("owner.ev", WatchSync.ownerOf(${j('{"type":"set","owner":"00000000000000b2"}')}));
+        // A new event takes the told login; a resend keeps its own; one from before this build is never given one.
+        out("ownerFor.new", WatchSync.ownerFor(null, true, l2));
+        out("ownerFor.resend", WatchSync.ownerFor(l1, false, l2));
+        out("ownerFor.oldResend", WatchSync.ownerFor(null, false, l2));
+        out("ownerFor.newEmpty", WatchSync.ownerFor("", true, l2));
+        // Another login's is thrown away; the same login's, or one naming none, is not; nobody told: nothing judged.
+        out("another.other", WatchSync.anotherLogin(l1, l2));
+        out("another.same", WatchSync.anotherLogin(l2, l2));
+        out("another.none", WatchSync.anotherLogin(null, l2));
+        out("another.untold", WatchSync.anotherLogin(l1, null));
     }
 }
 `)
   let lines: string[] = []
   try {
-    execFileSync('javac', ['-encoding', 'UTF-8', '-d', join(dir, 'out'), ...['WatchSync.java', 'PhoneTimer.java', 'IntervalFlow.java', 'ProfileCheck.java'].map(f => join(src, f))], { stdio: 'pipe' })
+    execFileSync('javac', ['-encoding', 'UTF-8', '-d', join(dir, 'out'), ...['WatchSync.java', 'PhoneTimer.java', 'IntervalFlow.java', 'Protocol.java', 'ProfileCheck.java'].map(f => join(src, f))], { stdio: 'pipe' })
     lines = execFileSync('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', join(dir, 'out'), 'uk.co.personaltrainerapp.wear.ProfileCheck'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim().split(/\r?\n/)
   } catch (e) {
-    check('the watch\'s rules compile and run with the JDK', false, String((e as { stderr?: Buffer }).stderr ?? e).slice(0, 600))
+    check('the watch\'s rules compile and run with the JDK', false, String((e as { stderr?: Buffer }).stderr ?? e).replace(/Picked up[^\n]*\n/g, "").slice(0, 600))
   }
   const v: Record<string, string> = Object.fromEntries(lines.map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]))
   check('W1. the watch reads the profile a today is stamped with, and none from an older phone\'s', v['stamp.today'] === tb && v['stamp.none'] === 'null', v)
@@ -110,6 +127,13 @@ public final class ProfileCheck {
     v['confirm.other'] === '1' && v['confirm.same'] === '0' && v['confirm.id'] === '0' && v['confirm.oldPhone'] === '0', v)
   check('W7. the watch says a set waits for the other profile, in its own words; the same profile\'s keeps "open the app"',
     v['line.other'] === '1 set waiting · open that profile on your phone' && v['line.same'] === '1 set waiting · open the app on your phone', v)
+
+  check('W8. ONE PERSON PER PHONE: the watch reads the login a signed-in note names (none from an older phone or a sign-out), and an event\'s',
+    v['owner.note'] === '00000000000000a1' && v['owner.old'] === 'null' && v['owner.out'] === 'null' && v['owner.ev'] === '00000000000000b2', v)
+  check('W9. a new event takes the login the phone named; a resend keeps its own; one first sent before this build is never given one',
+    v['ownerFor.new'] === '00000000000000b2' && v['ownerFor.resend'] === '00000000000000a1' && v['ownerFor.oldResend'] === 'null' && v['ownerFor.newEmpty'] === '00000000000000b2', v)
+  check('W10. an event naming ANOTHER login is thrown away; the same login\'s, one naming none, or with no login told, is not',
+    v['another.other'] === 'true' && v['another.same'] === 'false' && v['another.none'] === 'false' && v['another.untold'] === 'false', v)
 
   // ------------------------------------------------------------------------------------------ the phone's rules, run
   const wb = await import('../src/lib/watch-bridge')
@@ -169,6 +193,43 @@ public final class ProfileCheck {
   await wb.clearWatchOnSignOut(now)
   check('P6. a sign-out, switch or new plan keeps the sets stamped with a profile; heart rate and unstamped events go', box.map(e => e.id).join() === 'k1', box.map(e => e.id))
   check('P7. ...and the watch is still told to let go of the old profile (today and account roads)', published.filter(p => p.includes('"signedOut":true')).length === 2, published.slice(-2))
+
+  // ONE PERSON PER PHONE (his ruling 21 Dec 2026). Login L1 owns profiles A and B; login L2 owns C. The phone is signed
+  // in as L1 on profile A. B's sets (L1) wait for B as W9 said; C's (L2) are another person's: thrown away, never saved.
+  const L1 = 'aaaa0000-0000-4000-8000-000000000001', L2 = 'bbbb0000-0000-4000-8000-000000000002'
+  const o1 = wb.ownerTag(L1), o2 = wb.ownerTag(L2)
+  const C = '33333333-0000-4000-8000-00000000000c', tc = watchAccountTag(C)
+  check('P14. a login\'s tag is its own (never a profile\'s tag, never the login itself), and differs between logins',
+    o1 !== o2 && o1 !== watchAccountTag(L1) && /^[0-9a-f]{16}$/.test(o1) && !o1.includes(L1.slice(0, 8)))
+  check('P15. held: the same login\'s other profile (and one from before this build, naming no login); NOT another login\'s, whatever profile it names',
+    wb.heldForAnotherProfile(ev({ id: 'x', account: tb, owner: o1 }), ta, now, o1) && wb.heldForAnotherProfile(ev({ id: 'x', account: tb }), ta, now, o1)
+    && !wb.heldForAnotherProfile(ev({ id: 'x', account: tc, owner: o2 }), ta, now, o1) && !wb.heldForAnotherProfile(ev({ id: 'x', account: tb, owner: o2 }), ta, now, o1))
+  check('P16. another login\'s event is never applied, even stamped with the profile open now',
+    wb.forThisAccount([ev({ id: 'x', account: ta, owner: o2 }), ev({ id: 'y', account: ta, owner: o1 }), ev({ id: 'z', account: ta })], A, o1).map(e => (e as Ev).id).join() === 'y,z')
+  box = []; seen.clear(); published.length = 0
+  mem.delete('fitplan_watch_sets')
+  ;[ev({ id: 'l1b', account: tb, owner: o1 }) as Ev, ev({ id: 'l2c', account: tc, owner: o2 }) as Ev, ev({ id: 'l2c2', account: tc, owner: o2, type: 'lift-effort' }) as Ev,
+    ev({ id: 'l1a', exerciseId: 'press', name: 'Floor Press', account: ta, owner: o1 }) as Ev].forEach(inboxAdd)
+  const stop3 = wb.startWatchBridge(() => ({ profileId: A, ownerId: L1, body: { weightKg: 80, age: 40, gender: 'male' } }))
+  await sleep(50)
+  check('P17. HIS RULING: signed in as another login, the last login\'s sets are taken off the phone\'s inbox and saved nowhere; the same login\'s other profile still waits; this profile\'s saves',
+    queued() === 'l1a' && box.map(e => e.id).join() === 'l1b' && wb.watchSetsHeldElsewhere() === 1, { queued: queued(), box: box.map(e => e.id) })
+  check('P18. the watch is told the login with the profile, so it throws away what another login left there too',
+    published.some(p => p.startsWith('account:') && JSON.parse(p.slice(8)).owner === o1 && JSON.parse(p.slice(8)).account === ta), published)
+  stop3()
+  // A switch to another login: the new login is signed in when the phone lets go, so the old login's sets go at once.
+  const sb = await import('../src/lib/supabase')
+  sb.setSupabaseClient({ auth: { getSession: async () => ({ data: { session: { user: { id: L2 } } }, error: null }) } } as never)
+  box = []; seen.clear()
+  ;[ev({ id: 'm1', account: tb, owner: o1 }) as Ev, ev({ id: 'm2', account: tc, owner: o2 }) as Ev, ev({ id: 'm3', account: tb }) as Ev].forEach(inboxAdd)
+  await wb.clearWatchOnSignOut(now)
+  check('P19. a switch to another login throws the old login\'s sets away at once; the new login\'s and one naming no login stay for their own profile',
+    box.map(e => e.id).join() === 'm2,m3', box.map(e => e.id))
+  sb.setSupabaseClient({ auth: { getSession: async () => ({ data: { session: null }, error: null }) } } as never)
+  box = []; seen.clear()
+  ;[ev({ id: 'n1', account: tb, owner: o1 }) as Ev, ev({ id: 'n2', account: tc, owner: o2 }) as Ev].forEach(inboxAdd)
+  await wb.clearWatchOnSignOut(now)
+  check('P20. a plain sign-out (nobody signed in yet) keeps every login\'s stamped sets: the next sign-in decides (P17)', box.map(e => e.id).join() === 'n1,n2', box.map(e => e.id))
   delete (globalThis as { __watchBridgeForTest?: unknown }).__watchBridgeForTest
 
   // Today's session carries the profile it is for, and the Exercise screen stamps it.
@@ -189,6 +250,18 @@ public final class ProfileCheck {
   check('P13. the watch\'s send stamps through stampFor, its sign-out keep through keepAfterSignOut, its confirm with today\'s profile, its line with the told one',
     /event\.put\("account", WatchSync\.stampFor\(/.test(linkJ) && (linkJ.match(/event\.put\("account",/g) ?? []).length === 1 && /WatchSync\.keepAfterSignOut\(/.test(linkJ)
     && /WatchSync\.confirm\(readSent\(app\), acked, done, warm, date, WatchSync\.stampOf\(todayJson\)\)/.test(linkJ) && /WatchSync\.pendingLine\(readSent\(app\), today, System\.currentTimeMillis\(\), told\)/.test(linkJ))
+  // ONE PERSON PER PHONE on the watch: a new event is stamped with the told login through ownerFor (new = never sent);
+  // a signed-in note naming a login drops the other logins' waiting AND sent sets; the listener calls it and lets go of
+  // a today drawn for another login's profile.
+  const sendBody = linkJ.slice(linkJ.indexOf('static boolean send(Context c, JSONObject event)'), linkJ.indexOf('synchronized (LOCK)', linkJ.indexOf('static boolean send(Context c, JSONObject event)')))
+  const dropBody = linkJ.slice(linkJ.indexOf('private static void dropOtherLogins'), linkJ.indexOf('private static void dropOtherLogins') + 800)
+  const listen = strip(read(`${W}TodayListenerService.java`))
+  check('P21. the watch stamps a NEW event with the login (never a resend), and a signed-in note drops another login\'s waiting and sent events',
+    /boolean isNew = !event\.has\("sentFrom"\);/.test(sendBody) && /WatchSync\.ownerFor\(event\.optString\("owner", null\), isNew, owner\(app\)\)/.test(sendBody)
+    && sendBody.indexOf('isNew = ') < sendBody.indexOf('event.put("sentFrom"')
+    && /if \(owner != null\) dropOtherLogins\(app, owner\);/.test(linkJ) && /WatchSync\.anotherLogin\(WatchSync\.ownerOf\(raw\), owner\)/.test(dropBody)
+    && /WatchSync\.anotherLogin\(WatchSync\.ownerOf\(s\.json\), owner\)/.test(dropBody) && /writeSent\(app, left\)/.test(dropBody)
+    && /if \(PhoneLink\.onSignedInNote\(this, json\)\)/.test(listen) && /TodayStore\.clearAll\(this\)/.test(listen.slice(listen.indexOf('onSignedInNote'))), { sendBody: sendBody.slice(0, 300) })
 
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.log(`${failures} failure(s)`); process.exit(1) }

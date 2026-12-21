@@ -830,7 +830,7 @@ async function main() {
         /long since = PhoneTimer\.elapsed\(t, now\);/.test(strip(read(`${W}TimerService.java`))) && !/offsetMs|clockOffset|timerAt/.test(ts2 + m + strip(read(`${W}PhoneTimer.java`))))
       const ls = strip(read(`${W}TodayListenerService.java`)), pl = strip(read(`${W}PhoneLink.java`))
       check('N5: the watch asks for the phone\'s timer on start-up and when an account note comes with no timer kept; the phone always answers, bypassing its "same as last time"',
-        /askPermissions\(\);\s*PhoneLink\.askTimer\(this\);/.test(m) && /PhoneLink\.onAccountNote\(this, json\);\s*if \(!TodayStore\.hasTimer\(this\)\) PhoneLink\.askTimer\(this\);/.test(ls)
+        /askPermissions\(\);\s*PhoneLink\.askTimer\(this\);/.test(m) && /PhoneLink\.onSignedInNote\(this, json\)[\s\S]{0,400}if \(!TodayStore\.hasTimer\(this\)\) PhoneLink\.askTimer\(this\);/.test(ls)
         && /e\.put\("type", "timer-ask"\);[\s\S]{0,120}return send\(c, e\);/.test(pl)
         && /e\.type === 'timer-ask'\)[\s\S]{0,200}resendTimer\?\.\(\)/.test(strip(read('src/lib/watch-bridge.ts'))) && /resendTimer = \(said\?: string\) => \{ lastTimer = null; sendTimer\(said\) \}/.test(strip(read('src/lib/watch-bridge.ts'))))
       check('W1: each control is aimed at the timer on screen (its target), and W2: a start says "Sending", then "Open the app" if the phone has not answered within the wait; what the phone says back is shown once',
@@ -842,7 +842,7 @@ async function main() {
         /if \(LiftFlow\.warmupByFeel\(x, n\)\) \{ TodayStore\.waitWarm\(this, x, n\); toast\(LiftFlow\.TYPE_WEIGHT_ON_PHONE\); \}\s*else TodayStore\.tickWarm\(this, x, n\);/.test(m))
       const br = strip(read('src/lib/watch-bridge.ts'))
       check('N5: the phone stamps the timer note with the account, and forgets the last note sent on sign-out so the next account\'s is sent afresh',
-        /account: watchAccountTag\(ctx\.profileId\), \.\.\.\(said \?/.test(br) && /export async function clearWatchOnSignOut[\s\S]{0,400}lastTimer = null/.test(br))
+        /account: watchAccountTag\(ctx\.profileId\), \.\.\.\(said \?/.test(br) && /export async function clearWatchOnSignOut[\s\S]{0,900}lastTimer = null/.test(br))
     }
     const tsT = read(`${W}TodayStore.java`)
     check('...the watch reads the presets the phone sends with its timer note', /optJSONObject\("presets"\)[\s\S]{0,80}optJSONArray\("rounds"\)/.test(tsT) && /optJSONArray\("countdownMinutes"\)/.test(tsT))

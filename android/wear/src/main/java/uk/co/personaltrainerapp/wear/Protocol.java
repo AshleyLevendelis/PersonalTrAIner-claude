@@ -48,6 +48,18 @@ final class Protocol {
         return m.find() ? m.group(1) : null;
     }
 
+    private static final java.util.regex.Pattern OWNER = java.util.regex.Pattern.compile("\"owner\"\\s*:\\s*\"([0-9a-f]{1,64})\"");
+
+    /**
+     * The LOGIN a signed-in note names (one person per phone, his ruling 21 Dec 2026), or null (signed out, or an older
+     * phone). A profile ("account") is one plan; one login can hold several.
+     */
+    static String owner(String json) {
+        if (json == null || signedOut(json) || !json.replace(" ", "").contains("\"signedIn\":true")) return null;
+        java.util.regex.Matcher m = OWNER.matcher(json);
+        return m.find() ? m.group(1) : null;
+    }
+
     /** When the phone wrote a note, ms; 0 when it says nothing. */
     static long at(String json) {
         java.util.regex.Matcher m = AT.matcher(json == null ? "" : json);

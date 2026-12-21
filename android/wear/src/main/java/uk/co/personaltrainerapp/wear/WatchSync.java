@@ -148,6 +148,36 @@ final class WatchSync {
         return "set".equals(type) || "set-undo".equals(type) || "lift-effort".equals(type);
     }
 
+    // ------------------------------------------------------- 2a2. one person per phone (his ruling 21 Dec 2026)
+
+    private static final java.util.regex.Pattern OWNER = java.util.regex.Pattern.compile("\"owner\"\\s*:\\s*\"([0-9a-f]{1,64})\"");
+
+    /** The login an event is stamped with, or null (an event from before this build). */
+    static String ownerOf(String json) {
+        if (json == null) return null;
+        java.util.regex.Matcher m = OWNER.matcher(json);
+        return m.find() ? m.group(1) : null;
+    }
+
+    /**
+     * THE LOGIN AN EVENT GOES OUT STAMPED WITH. A new event takes the login the phone told; one sent again keeps the
+     * login it first went with, and an event first sent before this build (it names none) is never given one, so a
+     * resend after a switch can never make another login's set look like this one's.
+     */
+    static String ownerFor(String existing, boolean isNew, String told) {
+        if (existing != null && !existing.isEmpty()) return existing;
+        return isNew ? told : null;
+    }
+
+    /**
+     * ANOTHER PERSON'S (his ruling 21 Dec 2026, "One person per phone"): an event stamped with a login other than the
+     * one signed in on the phone now is thrown away, never sent, never kept for a later sign-in. One naming no login (from
+     * before this build) cannot be said to be anyone else's, and keeps W9's rule: its own profile only.
+     */
+    static boolean anotherLogin(String eventOwner, String nowOwner) {
+        return nowOwner != null && eventOwner != null && !eventOwner.isEmpty() && !eventOwner.equals(nowOwner);
+    }
+
     /**
      * After the phone's today: every set it names as saved, and every working set its count of that day's sets already
      * covers, is confirmed. `phoneDone` maps an exercise id to the sets done on the phone (only for `phoneDate`); a

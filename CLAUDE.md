@@ -1887,7 +1887,16 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   "Remove this circuit", "Muay Thai today too: lift earlier in the day and go to class later, so your legs are fresh for
   the bar.", "3 sets waiting · open that profile on your phone", and the setup coach's "One setup question a turn".
 - **Watch sets from a signed-out profile: "Keep 3 days"**: unsaved watch sets for another profile wait on the phone up
-  to 3 days and only ever save to their own profile, never the one signed in. `test:watch-profiles`
+  to 3 days and only ever save to their own profile, never the one signed in. `test:watch-profiles`. **NARROWED the same
+  day by "One person per phone" (next line): it holds for another profile of the SAME login only.**
+- **One person per phone: his ruling 21 Dec 2026** (over switchable profiles): a login (the account he signs in with)
+  can hold several profiles ("Start a new plan" keeps the old one), and one phone and watch belong to one login at a
+  time. Every watch event carries its login's tag (`owner`, a hash of the login, never the login) beside its profile's
+  (`account`); signing in as ANOTHER login throws away, on the phone and the watch, every set the last login left
+  waiting (queued or sent), and a today drawn for its profiles; never saved anywhere. The same login keeps its other
+  profiles' sets (the line above). A set from before this build names no login and keeps the 3-day rule (its own profile
+  only). The phone's local caches already go on a sign-out or switch (`clearThisPhone`). `test:watch-profiles` P14-P21
+  W8-W10, `verify:watch-sets` 3e7-3e9. Needs a phone and watch rebuild
 - **Setup asks male or female BEFORE injuries: "Yes, ask it first"**, so the Pregnant tick never shows to a man. NOT
   BUILT yet (BACKLOG).
 

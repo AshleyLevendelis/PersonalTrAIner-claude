@@ -211,7 +211,7 @@ async function main() {
     const kept = wb.forThisAccount(mixed, A)
     check('the phone takes only events stamped with the account signed in now (another\'s, and an unstamped one, are dropped)', kept.length === 1 && (kept[0] as { account: string }).account === ta, kept)
     const bridge = strip(read('src/lib/watch-bridge.ts'))
-    check('...and the drain goes through that filter, after the watch is told who is signed in', /await tellWatchSignedIn\(ctx\.profileId\)[\s\S]{0,700}const events = forThisAccount\(raw, ctx\.profileId\)/.test(bridge) && /raw = await a\.peek\(\)[\s\S]{0,80}raw = await a\.drain\(\)/.test(bridge))
+    check('...and the drain goes through that filter, after the watch is told who is signed in', /await tellWatchSignedIn\(ctx\.profileId[,)][\s\S]{0,700}const events = forThisAccount\(raw, ctx\.profileId[,)]/.test(bridge) && /raw = await a\.peek\(\)[\s\S]{0,80}raw = await a\.drain\(\)/.test(bridge))
     ;(globalThis as { __watchBridgeForTest?: unknown }).__watchBridgeForTest = null
     check('in a browser (no watch link) it does nothing and says so', (await wb.clearWatchOnSignOut()) === false && (await wb.tellWatchSignedIn(B)) === false)
     delete (globalThis as { __watchBridgeForTest?: unknown }).__watchBridgeForTest
@@ -236,7 +236,7 @@ async function main() {
     const branch = listener.slice(wipe, save)
     check('...a sign-out wipes the plan, and ends a running workout only when nobody is signed in after it',
       /boolean nobody = PhoneLink\.onAccountNote\(this, json\);/.test(branch) && /if \(nobody && WorkoutService\.LIVE\.running\) WorkoutService\.end\(this\);/.test(branch) && /TodayStore\.clearAll\(this\);(?:\s*TimerService\.resync\(\);)?\s*continue;/.test(branch), branch)
-    check('...a sign-in note on the account road is taken, never saved as a plan', /if \(!today\) \{\s*PhoneLink\.onAccountNote\(this, json\);[^}]*continue;\s*\}/.test(listener) && !/if \(!today\) \{[^}]*TodayStore\.save\(/.test(listener))
+    check('...a sign-in note on the account road is taken, never saved as a plan', (() => { const b = listener.slice(listener.indexOf('if (!today) {'), listener.indexOf('TodayStore.save(this, json);')); return /PhoneLink\.onSignedInNote\(this, json\)/.test(b) && /continue;\s*\}\s*$/.test(b) && !/TodayStore\.save\(/.test(b) })())
     check('...and a plan alone no longer means someone is signed in', !/PhoneLink\.signedIn\(this\);\s*TodayStore\.save/.test(listener))
     const store = strip(read(W + 'TodayStore.java'))
     check('wiping the plan clears everything the watch kept for him, at once', /static void clearAll\(Context c\) \{ prefs\(c\)\.edit\(\)\.clear\(\)\.commit\(\); \}/.test(store))

@@ -57,17 +57,51 @@ final class PhoneLink {
      * is stamped with whoever is signed in now: it must never reach the next person. Returns true when nobody is
      * signed in after it.
      */
-    static boolean onAccountNote(Context c, String json) {
+    static boolean onAccountNote(Context c, String json) { return applyNote(c, json)[0]; }
+
+    /**
+     * A SIGNED-IN note (ONE PERSON PER PHONE, his ruling 21 Dec 2026): when it names a login, everything waiting that
+     * another login left (queued, or sent and not yet saved) is thrown away, on the watch as on the phone. Returns true
+     * when the login is not the one the watch was told before: the caller lets go of the old login's today too.
+     */
+    static boolean onSignedInNote(Context c, String json) { return applyNote(c, json)[1]; }
+
+    /** The login the phone last named; kept through a sign-out, so the next sign-in can tell if it is another person. */
+    static String owner(Context c) {
+        return c.getApplicationContext().getSharedPreferences(ACCOUNT_PREFS, Context.MODE_PRIVATE).getString("owner", null);
+    }
+
+    /** {nobody signed in after it, another login than before}. */
+    private static boolean[] applyNote(Context c, String json) {
         Context app = c.getApplicationContext();
         synchronized (LOCK) {
-            Protocol.Account next = Protocol.afterNote(account(app), json);
+            Protocol.Account before = account(app);
+            Protocol.Account next = Protocol.afterNote(before, json);
             SharedPreferences.Editor e = app.getSharedPreferences(ACCOUNT_PREFS, Context.MODE_PRIVATE).edit()
                     .putLong("inAt", next.inAt).putLong("outAt", next.outAt);
             if (next.tag == null) e.remove("tag"); else e.putString("tag", next.tag);
+            // Only a note the watch TOOK (the newer one wins) names the login: an older note never changes who it is.
+            String owner = next != before && next.tag != null ? Protocol.owner(json) : null;
+            String was = owner(app);
+            if (owner != null) e.putString("owner", owner);
             e.commit();
             if (Protocol.signedOut(json)) keepOnly(app, next.tag);
-            return next.tag == null;
+            if (owner != null) dropOtherLogins(app, owner);
+            return new boolean[] { next.tag == null, owner != null && was != null && !was.equals(owner) };
         }
+    }
+
+    /** Everything waiting, and every set sent and not yet saved, that names a login other than `owner`: thrown away. */
+    private static void dropOtherLogins(Context app, String owner) {
+        JSONArray box = read(app), kept = new JSONArray();
+        for (int i = 0; i < box.length(); i++) {
+            String raw = box.optString(i);
+            if (!WatchSync.anotherLogin(WatchSync.ownerOf(raw), owner)) kept.put(raw);
+        }
+        if (kept.length() != box.length()) write(app, kept);
+        java.util.List<WatchSync.Sent> sent = readSent(app), left = new java.util.ArrayList<>();
+        for (WatchSync.Sent s : sent) if (!WatchSync.anotherLogin(WatchSync.ownerOf(s.json), owner)) left.add(s);
+        if (left.size() != sent.size()) writeSent(app, left);
     }
 
     /** The waiting events stamped with `tag`; none when it is null. */
@@ -111,6 +145,11 @@ final class PhoneLink {
             // A STABLE ID (10 Dec 2026, his sync report): a set is sent again under the id it first went with, so the
             // phone, which keeps every id it has taken, never applies it twice.
             if (!event.has("id")) event.put("id", UUID.randomUUID().toString());
+            // WHOSE LOGIN (one person per phone, 21 Dec 2026): a new event takes the login the phone named; one sent again
+            // keeps its own, and one from before this build gets none (WatchSync.ownerFor).
+            boolean isNew = !event.has("sentFrom");
+            String owner = WatchSync.ownerFor(event.optString("owner", null), isNew, owner(app));
+            if (owner != null) event.put("owner", owner); else event.remove("owner");
             event.put("sentFrom", "watch");
             // WHOSE IT IS (W9, his report 21 Dec 2026): a set keeps the profile it was first sent for, and a session event
             // takes the profile of the session it was logged against, never just whoever the phone has open now.

@@ -125,22 +125,55 @@ export function signedOutJson(now = Date.now()): string {
 /** A short, stable tag for an account (FNV-1a, 64 bits, in hex): watch-account.ts, shared with the Exercise screen. */
 export { watchAccountTag }
 
-/** SIGNED IN on this phone: the note the watch reads (android/wear Protocol.account). */
-export function signedInJson(tag: string, now = Date.now()): string {
-  return JSON.stringify({ signedIn: true, account: tag, at: now })
+/** SIGNED IN on this phone: the note the watch reads (android/wear Protocol.account). `owner`: the login's tag (ownerTag). */
+export function signedInJson(tag: string, now = Date.now(), owner: string | null = null): string {
+  return JSON.stringify({ signedIn: true, account: tag, ...(owner ? { owner } : {}), at: now })
+}
+
+// ---------------------------------------------------------------------------
+// ONE PERSON PER PHONE (his ruling 21 Dec 2026, over switchable profiles). A PROFILE is one plan; an ACCOUNT (the
+// login) can hold several ("Start a new plan" keeps the old one under the same login). W9 kept another PROFILE's
+// watch sets for three days; that is now read as the SAME LOGIN only. Every event the watch sends carries the login it
+// was logged under ("owner", a tag of the login, never the login itself) beside the profile ("account"); a set from
+// ANOTHER login is thrown away here and on the watch, never saved anywhere. A set from before this build names no login,
+// so nobody can say whose it is: it keeps W9's rule (its own profile only, three days at most).
+// ---------------------------------------------------------------------------
+/** The tag of a login (its auth user id), in its own namespace so it can never equal a profile's tag. */
+export function ownerTag(userId: string): string {
+  return watchAccountTag(`owner:${userId}`)
+}
+
+/** The tag of the login signed in on this phone now, read from the phone's own sign-in (no network); null if none. */
+async function ownerTagNow(ctx: WatchContext): Promise<string | null> {
+  if (ctx.ownerId !== undefined) return ctx.ownerId ? ownerTag(ctx.ownerId) : null
+  try {
+    const { supabase } = await import('./supabase')
+    const { data } = await supabase.auth.getSession()
+    const id = data?.session?.user?.id
+    return id ? ownerTag(id) : null
+  } catch { return null }
+}
+
+/** True when an event names a login and it is not `owner` (the login signed in now): another person's, never kept. */
+function fromAnotherLogin(e: unknown, owner: string | null): boolean {
+  if (!owner || !e || typeof e !== 'object') return false
+  const o = (e as { owner?: unknown }).owner
+  return typeof o === 'string' && o !== '' && o !== owner
 }
 
 let toldAccount: string | null = null
 /**
  * Tells the watch who is signed in, once per account a launch (on every sign-in: the app starts afresh after one).
  * A watch told no account keeps nothing and says "Not saved: sign in on your phone". Phone app only; never throws.
+ * The note names the login too, so the watch throws away what another login left waiting (one person per phone).
  */
-export async function tellWatchSignedIn(profileId: string, now = Date.now()): Promise<boolean> {
+export async function tellWatchSignedIn(profileId: string, now = Date.now(), owner: string | null = null): Promise<boolean> {
   const tag = watchAccountTag(profileId)
-  if (tag === toldAccount) return false
+  const key = `${tag}:${owner ?? ''}`
+  if (key === toldAccount) return false
   const a = await watchBridgeAdapter()
   if (!a) return false
-  try { await a.publishAccount(signedInJson(tag, now)); toldAccount = tag; return true } catch { return false }
+  try { await a.publishAccount(signedInJson(tag, now, owner)); toldAccount = key; return true } catch { return false }
 }
 
 /**
@@ -153,10 +186,11 @@ export async function watchConnected(): Promise<boolean> {
   try { return (await a.status()).connected === true } catch { return false }
 }
 
-/** Only the events stamped with this account: anything else was recorded for someone else, and is never applied here. */
-export function forThisAccount(events: readonly unknown[], profileId: string): unknown[] {
+/** Only the events stamped with this account: anything else was recorded for someone else, and is never applied here.
+ *  `owner` (the login signed in now): an event naming another login is never applied, whatever profile it names. */
+export function forThisAccount(events: readonly unknown[], profileId: string, owner: string | null = null): unknown[] {
   const tag = watchAccountTag(profileId)
-  return events.filter(e => !!e && typeof e === 'object' && (e as { account?: unknown }).account === tag)
+  return events.filter(e => !!e && typeof e === 'object' && (e as { account?: unknown }).account === tag && !fromAnotherLogin(e, owner))
 }
 
 // ---------------------------------------------------------------------------
@@ -171,9 +205,11 @@ export const HELD_FOR_MS = 3 * 24 * 3600_000
 const HELD_TYPES = new Set(['set', 'set-undo', 'lift-effort'])
 
 /** True for an event kept for the profile it was logged for: one of his sets (or its undo or effort), stamped with
- *  a profile other than `tag`, under three days old by its own time. `tag` null: any stamped profile (signed out). */
-export function heldForAnotherProfile(e: unknown, tag: string | null, now: number): boolean {
+ *  a profile other than `tag`, under three days old by its own time. `tag` null: any stamped profile (signed out).
+ *  `owner` (the login signed in now, ONE PERSON PER PHONE): never one that names another login. */
+export function heldForAnotherProfile(e: unknown, tag: string | null, now: number, owner: string | null = null): boolean {
   if (!e || typeof e !== 'object') return false
+  if (fromAnotherLogin(e, owner)) return false
   const ev = e as { type?: unknown; account?: unknown; id?: unknown; at?: unknown }
   if (typeof ev.type !== 'string' || !HELD_TYPES.has(ev.type)) return false
   if (typeof ev.account !== 'string' || !ev.account || ev.account === tag) return false
@@ -183,18 +219,18 @@ export function heldForAnotherProfile(e: unknown, tag: string | null, now: numbe
 }
 
 /** The ids to take off the phone's inbox after a pass: everything read, except what is kept for another profile. */
-export function idsToConfirm(raw: readonly unknown[], tag: string | null, now: number): string[] {
+export function idsToConfirm(raw: readonly unknown[], tag: string | null, now: number, owner: string | null = null): string[] {
   const out: string[] = []
   for (const e of raw) {
     const id = e && typeof e === 'object' && typeof (e as { id?: unknown }).id === 'string' ? (e as { id: string }).id : ''
-    if (id && !heldForAnotherProfile(e, tag, now)) out.push(id)
+    if (id && !heldForAnotherProfile(e, tag, now, owner)) out.push(id)
   }
   return out
 }
 
 /** How many of the watch's SETS wait on this phone for another profile (what the Exercise screen says). */
-function setsHeldForAnotherProfile(raw: readonly unknown[], tag: string | null, now: number): number {
-  return raw.filter(e => heldForAnotherProfile(e, tag, now) && (e as { type: string }).type === 'set').length
+function setsHeldForAnotherProfile(raw: readonly unknown[], tag: string | null, now: number, owner: string | null): number {
+  return raw.filter(e => heldForAnotherProfile(e, tag, now, owner) && (e as { type: string }).type === 'set').length
 }
 
 const WATCH_HELD_CHANGED = 'fitplan-watch-held'
@@ -218,9 +254,12 @@ export async function clearWatchOnSignOut(now = Date.now()): Promise<boolean> {
   if (!a) return false
   // THROWN AWAY, EXCEPT HIS SETS (W9): a set stamped with a profile is kept for that profile alone (heldForAnotherProfile,
   // tag null: whoever signs in next, it is not theirs), so a sign-out, a switch or a new plan never loses sets the watch
-  // logged. Everything else waiting (heart rate, a walk) is thrown away as before.
+  // logged. Everything else waiting (heart rate, a walk) is thrown away as before. ONE PERSON PER PHONE: on a switch the
+  // new login is already signed in here, so another login's sets go now; after a sign-out nobody is, and they go at the
+  // next sign-in's first pass if it is another login (startWatchBridge).
   try {
-    if (a.peek && a.ack) { const raw = await a.peek(); await a.ack(idsToConfirm(raw, null, now)) }
+    const owner = await ownerTagNow({ profileId: '', body: { weightKg: null, age: null, gender: null } })
+    if (a.peek && a.ack) { const raw = await a.peek(); await a.ack(idsToConfirm(raw, null, now, owner)) }
     else await a.drain()
   } catch { /* nothing waiting */ }
   noteHeld(0)
@@ -239,6 +278,8 @@ export async function clearWatchOnSignOut(now = Date.now()): Promise<boolean> {
 export interface WatchContext {
   profileId: string
   body: BodyForEstimate
+  /** The login signed in (auth user id). Left out, the bridge reads the phone's own sign-in; null: none known. */
+  ownerId?: string | null
 }
 
 type Ev = Record<string, unknown> & { type?: string; id?: string }
@@ -502,7 +543,8 @@ export function startWatchBridge(context: () => WatchContext | null): () => void
         const ctx = context()
         const a = await watchBridgeAdapter()
         if (!a || !ctx) return
-        await tellWatchSignedIn(ctx.profileId)
+        const owner = await ownerTagNow(ctx)
+        await tellWatchSignedIn(ctx.profileId, Date.now(), owner)
         // READ, APPLIED ONCE, THEN CONFIRMED (10 Dec 2026, his sync report): the inbox keeps each event until the app says
         // it applied it, and an id applied before is never applied again (a re-read after the app closed half-way).
         let raw: unknown[]
@@ -510,12 +552,13 @@ export function startWatchBridge(context: () => WatchContext | null): () => void
         if (a.peek && a.ack) { try { raw = await a.peek(); confirm = true } catch { raw = await a.drain() } }
         else raw = await a.drain()
         const idOf = (e: unknown) => (e && typeof e === 'object' && typeof (e as { id?: unknown }).id === 'string' ? (e as { id: string }).id : '')
-        const events = forThisAccount(raw, ctx.profileId).filter(e => !alreadyApplied(idOf(e)))
+        const events = forThisAccount(raw, ctx.profileId, owner).filter(e => !alreadyApplied(idOf(e)))
         if (events.length) { noteWatchSeen(); await applyWatchEvents(events, ctx) }
         noteApplied(events.map(idOf).filter(Boolean))
         // ANOTHER PROFILE'S SETS STAY WAITING (W9), never confirmed away: they save when that profile is open here.
+        // ANOTHER LOGIN'S are confirmed away, so thrown away: one person per phone (his ruling 21 Dec 2026).
         const tag = watchAccountTag(ctx.profileId), at = Date.now()
-        if (confirm) { await a.ack!(idsToConfirm(raw, tag, at)); noteHeld(setsHeldForAnotherProfile(raw, tag, at)) }
+        if (confirm) { await a.ack!(idsToConfirm(raw, tag, at, owner)); noteHeld(setsHeldForAnotherProfile(raw, tag, at, owner)) }
         await retryWaitingFills(ctx)
       } while (again && !stopped)
     } catch { /* tried again on the next signal */ } finally { running = false }

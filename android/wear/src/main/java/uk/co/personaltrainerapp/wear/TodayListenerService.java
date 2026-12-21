@@ -47,7 +47,13 @@ public class TodayListenerService extends WearableListenerService {
                 continue;
             }
             if (!today) {
-                PhoneLink.onAccountNote(this, json);
+                // ANOTHER LOGIN THAN BEFORE (one person per phone, his ruling 21 Dec 2026): what the last one left waiting
+                // is gone (onSignedInNote), and so is a today drawn for one of their profiles; the new login's own today,
+                // if it already came, is kept.
+                if (PhoneLink.onSignedInNote(this, json)) {
+                    String kept = TodayStore.rawToday(this);
+                    if (kept != null && !Protocol.account(json).equals(WatchSync.stampOf(kept))) { TodayStore.clearAll(this); TimerService.resync(); }
+                }
                 // Signed in, with no timer note kept (a wipe or a fresh install): ask for the phone's (the lead's N5).
                 if (!TodayStore.hasTimer(this)) PhoneLink.askTimer(this);
                 continue;
