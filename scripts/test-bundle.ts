@@ -494,9 +494,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // RAISED 21 Dec 2026 by builder W9 (a watch set reaches only its own profile, and is said when it waits or arrives late):
   // main measured in a worktree 606 / 762 / 2020 / 4463 (0-1 left each), MEASURED 606 / 763 / 2021 / 4466, so +1 each.
   // MERGED 21 Dec 2026 (L1, U1, D1, O1, W9 and S1 onto main together): measured on the merge 608 / 764 / 2027 / 4488, so +1 each.
-  headroom('first paint fetches', firstLoadGzip, 765, 'kB gzipped')
+  // RAISED 21 Dec 2026 by the one-person-per-phone and silent-safety-fix builder (the login on every watch event; a safety
+  // fix applied on its own, with its Undo): main measured on its merge 608 / 764 / 2027 / 4488, MEASURED 608 / 765 / 2028 / 4490 here, so +1 each.
+  headroom('first paint fetches', firstLoadGzip, 766, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 765, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 766, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -757,7 +759,9 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 21 Dec 2026 by builder O1 (his fresh setup: the reply cleaner, one question a sentence, the steps reader, the
   // Pregnant tick, the kept number boxes): main measured in a worktree 762 / 2020 / 4463 (0 left), MEASURED 763 / 2021 / 4468, so +1 each.
   // MERGED 21 Dec 2026 (L1, U1, D1, O1, W9 and S1 onto main together): measured on the merge 608 / 764 / 2027 / 4488, so +1 each.
-  const APP_CHUNK_BUDGET_KB = 2028
+  // RAISED 21 Dec 2026 by the one-person-per-phone and silent-safety-fix builder (the login on every watch event; a safety
+  // fix applied on its own, with its Undo): main measured on its merge 608 / 764 / 2027 / 4488, MEASURED 608 / 765 / 2028 / 4490 here, so +1 each.
+  const APP_CHUNK_BUDGET_KB = 2029
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1280,7 +1284,9 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 21 Dec 2026 by builder O1 (his fresh setup: the reply cleaner, one question a sentence, the steps reader, the
   // Pregnant tick, the kept number boxes): main measured in a worktree 762 / 2020 / 4463 (0 left), MEASURED 763 / 2021 / 4468, so +1 each.
   // MERGED 21 Dec 2026 (L1, U1, D1, O1, W9 and S1 onto main together): measured on the merge 608 / 764 / 2027 / 4488, so +1 each.
-  const TOTAL_BUDGET_KB = 4489
+  // RAISED 21 Dec 2026 by the one-person-per-phone and silent-safety-fix builder (the login on every watch event; a safety
+  // fix applied on its own, with its Undo): main measured on its merge 608 / 764 / 2027 / 4488, MEASURED 608 / 765 / 2028 / 4490 here, so +1 each.
+  const TOTAL_BUDGET_KB = 4491
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

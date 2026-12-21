@@ -92,6 +92,9 @@ async function main() {
     pendingSafetyFix(behind, ahead) === null && pendingSafetyFix(old, ahead, () => false) === null)
   check('the lazy controller (App\'s) says a fix is pending in the testing week, where the OFFER is held back',
     makeLazyPlanUpdateController(liveOf(old)).safetyFix === 6 && !makeLazyPlanUpdateController(liveOf(old)).outdated && makeLazyPlanUpdateController(liveOf(current)).safetyFix === null)
+  const week2 = { ...liveOf(old), liveWeek: 2, today: '2026-12-29' }
+  check('past the testing week a pending fix is applied, never offered as well (the offer line waits for a version that is not a fix)',
+    makeLazyPlanUpdateController(week2).safetyFix === 6 && !makeLazyPlanUpdateController(week2).outdated && !makePlanUpdateController(week2).outdated)
 
   console.log('\n2. Applied on its own, in the testing week too')
   reset()
@@ -131,17 +134,19 @@ async function main() {
   check('...for this profile and this version only', makeLazyPlanUpdateController(liveOf(old)).safetyFix === 6)
 
   console.log('\n5. Nothing he would see changes')
+  // The plan the fix itself produced, its stamps put back to 5: the same rebuild gives the same days.
+  const same: MesocycleWeek[] = (after ?? current).map(w => ({ ...w, days: w.days.map(d => ({ ...d, engine_version: 5 })) }))
   reset()
-  const same: MesocycleWeek[] = current.map(w => ({ ...w, days: w.days.map(d => ({ ...d, engine_version: 5 })) }))
   live = same
   const q = await silently(() => makePlanUpdateController(liveOf(same)).applySafetyFix())
   check('marked current quietly (saved, stamped), and nothing is said', q === null && saves.length === 1 && pendingSafetyFix(saves[0], ahead) === null && memory.landing === null, { q, saves: saves.length })
 
   console.log('\n6. The wiring')
   const app = code('src/App.tsx')
-  const effect = app.slice(app.indexOf('planUpdate?.safetyFix'), app.indexOf('planUpdate?.safetyFix') + 700)
+  const effect = app.slice(app.indexOf('const safetyFixDue'), app.indexOf('const safetyFixDue') + 500)
   check('App applies a pending safety fix itself, only once the server\'s plan is in, once per fix an open',
-    /planFromServer/.test(effect) && /applySafetyFix\(\)/.test(effect) && /safetyTried\.current === key/.test(effect), effect.slice(0, 400))
+    /const safetyFixDue = planFromServer && profile\?\.id \? planUpdate\?\.safetyFix \?\? null : null/.test(effect) && /if \(safetyFixDue == null/.test(effect)
+    && /void planUpdate\.applySafetyFix\(\)/.test(effect) && /if \(safetyTried\.current === key\) return/.test(effect), effect.slice(0, 400))
   const line = code('src/components/exercise/PlanUpdateLine.tsx')
   check('the Exercise line says what was applied, with its Undo (the controller\'s lastApplied, never its own copy)',
     /const applied = planUpdate\.lastApplied\(\)/.test(line) && /\{applied && planUpdate\.canUndo\(\) &&/.test(line))

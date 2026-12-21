@@ -1019,6 +1019,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   session shape generation produces changes**, or nobody is offered it. One controller for the Exercise line, Profile's
   row (pending B4) and the coach's `propose_plan_update`. `test:plan-update`, `verify:plan-update`. Needs the
   `chat-gemini` deploy for the coach's half
+- **A safety fix is applied on its own: his ruling 21 Dec 2026, "Apply safety fixes silently"** (over offer-only and over
+  always-apply): a version listed in `SAFETY_FIX_VERSIONS` (plan-version.ts) is applied to the plan ahead with no tap,
+  down the same update road and guards, once the server's plan is in, in the testing week too (the offer waits for it to
+  end), never while paused; one line after, "Your plan ahead was updated with a safety fix.", with the ten-minute Undo;
+  a fix he undid is never applied on its own again on that phone (it stays an offer). Every other version stays an
+  offer. **MARK A VERSION THERE IN THE SAME CHANGE THAT BUMPS `PLAN_ENGINE_VERSION` FOR A SAFETY FIX.** 6 (D1's lighter
+  first-session weights) is the first. `test:safety-fix`, `verify:plan-update` G
 - Days, equipment, injuries (add / lasting / recovered), style, volume,
   other sports — both surfaces, proposed and confirmed — `rebuild-offer`,
   `profile-restore`, `coach-volume-schedule`, `injury-rebuild`,

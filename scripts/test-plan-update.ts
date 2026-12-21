@@ -37,6 +37,10 @@ import { makeLazyPlanUpdateController, planStamp, type PlanUpdateMemory } from '
 import type { MesocycleWeek, UserProfile, WorkoutDay } from '../src/lib/types'
 
 const ROOT = join(import.meta.dirname, '..')
+// THE OFFER (his 11 Dec ruling) needs an older plan whose missing versions are not safety fixes. Today every older plan is
+// missing 6, a safety fix applied on its own (his ruling 21 Dec 2026; test:safety-fix holds that road), so this gate runs
+// the offer with no safety versions, as verify:plan-update's offer sections do.
+;(globalThis as { __safetyFixVersionsForTest?: number[] }).__safetyFixVersionsForTest = []
 let failures = 0
 let checks = 0
 function check(label: string, condition: boolean, extra?: unknown) {

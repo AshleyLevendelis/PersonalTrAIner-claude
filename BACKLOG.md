@@ -2,6 +2,39 @@
 
 Newest first. One line each.
 
+- [ ] **SAFETY FIXES APPLY SILENTLY (his ruling 21 Dec 2026, "Apply safety fixes silently", over offer-only and over
+  always-apply), BUILT on `claude/one-phone-safety-updates`. Frontend only, on merge; no deploy, no migration. NOT
+  merged.** A version listed in `SAFETY_FIX_VERSIONS` (plan-version.ts) is applied to the plan ahead with NO TAP, down
+  the one "Update my plan" road (plan-update.ts `applySafetyFix`: the same seeded build and guards as Apply), and said
+  after on Exercise with the ten-minute Undo: "Your plan ahead was updated with a safety fix." (NEW WORDING, HIS TO
+  APPROVE). 6 (D1's first-session weights, merged today) is marked, so a plan built before it picks up the lighter
+  testing-week weights on its own. Every other version stays an offer, unchanged. DECIDED HERE (mine, CSCS / the lead's
+  to overturn): (1) applied IN THE TESTING WEEK TOO, where the offer still waits, because 6's fix lives only there
+  (measured on his D1 profile: Tuesday and Thursday re-priced to today's prices, Monday trained and untouched, the
+  testing week still the testing week); (2) only once the SERVER's plan is in (App `planFromServer`), once per fix an
+  open, never while paused, nothing written on a failed read or save (asked again next open); (3) a plan whose days ahead
+  would not change is stamped current quietly, nothing said; (4) a fix he UNDID is remembered on that phone per profile
+  and version and never applied on its own again (it stays an ordinary offer), so Undo cannot loop; (5) while a fix is
+  pending the offer line is not drawn beside it. CSCS REVIEW: (1) effect: the testing week's untrained days start at a
+  weight most people giving his answers can land (his 86 kg Advanced deadlift target 152.5 to 102.5 kg, D1's numbers);
+  later weeks were already priced from his log; (2) WHAT IT TAKES AWAY, MEASURED, AND THE LEAD SHOULD KNOW: the update
+  road re-picks the warm-up drill on each rebuilt day and may add an accessory where none of his fits, so a silent
+  safety update changes more than the safety part: on the D1 profile, a plan already built by today's engine restamped
+  5 had 30 days ahead change, nearly all the movement-prep drill, one with a Cossack Squat added. Trained days, a session
+  in progress, a moved session still owed and his placed sessions are never touched; bans, swaps and earned weights
+  carried (the road's own rules); (3) patterns, progression, the testing week and deloads survive (the same road); (4)
+  no floor or ceiling redefined; (5) in scope. NOT BUILT: the coach gets no sentence saying a safety update happened (it
+  reads the updated plan; a line would need a new `chat-gemini` field and deploy); narrowing the silent update to the
+  safety part alone (the engine has no "only the fix" rebuild). TODAY EVERY OLDER PLAN IS MISSING 6, so the ordinary
+  OFFER path is reachable again only after a later non-safety bump; `verify:plan-update` A-D and F run with an empty
+  safety list (`__safetyFixVersionsForTest`, the harness's seam), G with the real one. VERIFIED: `test:safety-fix` 23
+  checks (13 mutations, 12 caught; the 13th, removing the failed-read guard, is EQUIVALENT: the rebuild road refuses a
+  failed read itself), `verify:plan-update` 36 checks (G1-G5 new; 3 mutations, 2 caught; the third, the offer drawn
+  beside a pending fix, cannot show on screen because the fix lands first and the plan is then current, and
+  `test:safety-fix` catches it; screenshot read), `test:plan-update` 96 checks green (it now runs the OFFER with no
+  safety versions, as the driver's offer sections do), the 115 gates reading the changed files green, `verify:app-boot`
+  green, `test:bundle` raised +1 on three budgets (measured 765 / 2028 / 4490). Never on his real plan.
+
 - [ ] **ONE PERSON PER PHONE (his ruling 21 Dec 2026, over switchable profiles), BUILT on `claude/one-phone-safety-updates`.
   Needs a phone AND watch rebuild; frontend on merge. NOT merged.** W9 (merged the same day) kept another PROFILE's unsaved
   watch sets for 3 days, keyed on the profile's tag. A login can hold several profiles ("Start a new plan" keeps the old

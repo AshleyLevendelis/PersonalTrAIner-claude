@@ -989,6 +989,21 @@ function App() {
       memory: planUpdateMemory.current,
     })
   })() : null
+  /**
+   * A SAFETY FIX REACHES HIS PLAN ON ITS OWN (his ruling 21 Dec 2026, "Apply safety fixes silently"; plan-version.ts
+   * SAFETY_FIX_VERSIONS). Only once the SERVER's plan is in (a plan saved from the phone's kept copy could go over a
+   * newer one), and once per fix an open: a failed read or save is asked again on the next open. The Exercise line
+   * (PlanUpdateLine) says it with its Undo, read from the controller, as after a tapped Apply.
+   */
+  const safetyTried = useRef('')
+  const safetyFixDue = planFromServer && profile?.id ? planUpdate?.safetyFix ?? null : null
+  useEffect(() => {
+    if (safetyFixDue == null || !planUpdate || !profile?.id) return
+    const key = `${profile.id}:${safetyFixDue}`
+    if (safetyTried.current === key) return
+    safetyTried.current = key
+    void planUpdate.applySafetyFix()
+  }, [safetyFixDue, profile?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const smartBlocks: SmartBlockController | null = profile?.id && mesocycle.length > 0 && smartBlockMemory.current ? (() => {
     const createdAt = mesocycleCreatedAt ?? profile.created_at
     const now = getAppNow(profile.id)

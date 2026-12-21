@@ -28,8 +28,8 @@ import { buildOwedGuard, planDayDate, shortDate, weekdayIndex } from './plan-gua
 import { fingerprintWeeks, undoStillFits } from './offer-still-holds'
 import { keepHisLifts, shapeOf, earnedMainKg, profileForWeeks } from './keep-his-lifts'
 import {
-  PLAN_ENGINE_VERSION, inTestingWeek, landingStillUndoable, planIsOlder, stampEngineVersion,
-  type PlanAhead, type PlanUpdateController, type PlanUpdateLive,
+  PLAN_ENGINE_VERSION, inTestingWeek, landingStillUndoable, planIsOlder, stampEngineVersion, pendingSafetyFix, safetyFixToApply,
+  rememberSafetyUndone, type PlanAhead, type PlanUpdateController, type PlanUpdateLive,
 } from './plan-version'
 
 export { PLAN_ENGINE_VERSION, PLAN_UPDATE_UNDO_MS, dayEngineVersion, stampEngineVersion, planIsOlder, type PlanUpdateLanding, type PlanUpdateController } from './plan-version'
@@ -67,6 +67,8 @@ export const PLAN_UPDATE_WORDS = {
   apply: 'Apply',
   notNow: 'Not now',
   applied: 'Your plan is updated to the latest version.',
+  // A SAFETY FIX APPLIED ON ITS OWN (his ruling 21 Dec 2026, "Apply safety fixes silently"): one plain line, with Undo.
+  safetyApplied: 'Your plan ahead was updated with a safety fix.',
   undone: 'Your plan is back as it was before the update.',
   failed: "Your plan couldn't be updated just now, so nothing has changed. Try again in a moment.",
   trainedSince: "You've trained on the updated plan since, so it stays as it is.",
@@ -348,7 +350,42 @@ export function makePlanUpdateController(live: PlanUpdateLive): PlanUpdateContro
   }
 
   return {
-    outdated: gate() === null,
+    outdated: gate() === null && safetyFixToApply(live) == null,
+    safetyFix: safetyFixToApply(live),
+    /**
+     * A SAFETY FIX, APPLIED ON ITS OWN (his ruling 21 Dec 2026): the same build and the same guards as Apply, in the
+     * testing week too, never while paused or undone here. Nothing written on a failed read or save (asked again on the
+     * next open); a plan whose days ahead would not change is marked current quietly, and nothing is said.
+     */
+    async applySafetyFix() {
+      if (safetyFixToApply(live) == null) return null
+      try {
+        const context = await live.loadContext()
+        if (context.readFailed) return null
+        const v = pendingSafetyFix(live.mesocycle, ahead, changeable(context))
+        if (v == null) return null
+        const seedKey = seedFor(live.profile.id, live.today)
+        const built = await build(live, context, seedKey)
+        if ('error' in built) return null
+        await live.save(built.next)
+        live.memory.trial = undefined
+        if (built.lines.length === 0) { live.show(built.next); return null }
+        live.memory.landing = {
+          previous: live.mesocycle,
+          after: fingerprintWeeks(built.next),
+          weeks: built.next.filter(w => w.week_number >= live.liveWeek).map(w => w.week_number),
+          changedDays: built.changed,
+          text: PLAN_UPDATE_WORDS.safetyApplied,
+          at: now(),
+          safety: v,
+        }
+        live.show(built.next)
+        return { ok: true, text: PLAN_UPDATE_WORDS.safetyApplied }
+      } catch (err) {
+        console.error('Applying a safety fix to the plan failed (asked again on the next open):', err)
+        return null
+      }
+    },
     async plan() {
       const blocked = gate()
       if (blocked) return blocked
@@ -441,6 +478,8 @@ export function makePlanUpdateController(live: PlanUpdateLive): PlanUpdateContro
       }
       live.memory.landing = null
       live.memory.trial = undefined
+      // A SAFETY FIX HE UNDID is not applied again on its own; it stays an update he can ask for.
+      if (l.safety != null) rememberSafetyUndone(live.profile.id, l.safety)
       live.show(l.previous)
       return { ok: true, text: PLAN_UPDATE_WORDS.undone }
     },

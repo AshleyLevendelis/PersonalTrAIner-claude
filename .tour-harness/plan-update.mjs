@@ -33,6 +33,9 @@ await send('Page.enable'); await send('Runtime.enable')
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
 // He has answered the "add an email" prompt already (an INPUT: what the phone remembers), so it does not cover the screen.
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('fitplan_email_prompt_dismissed_until', '9000000000000000') } catch {}` })
+// THE OFFER SECTIONS (A-D, F) need an older plan whose missing versions are not safety fixes; today every older plan is
+// missing 6, a safety fix (his ruling 21 Dec 2026), so they run with no safety versions. Section G opens with &safety=1.
+await send('Page.addScriptToEvaluateOnNewDocument', { source: `if (!/[?&]safety=1/.test(location.search)) window.__safetyFixVersionsForTest = []` })
 
 let failures = 0
 let ran = 0
@@ -159,6 +162,32 @@ await tap('[data-testid="plan-update-row"] [data-testid="plan-update-open"]')
 await until(() => has('[data-testid="plan-update-row"] [data-testid="plan-update-apply"]'), 15000)
 check('F4. on an older plan the row opens the same card, with Apply', await has('[data-testid="plan-update-row"] [data-testid="plan-update-apply"]') && /You stay in week \d+ of \d+/.test(await text('[data-testid="plan-update-row"] [data-testid="plan-update-card"]')))
 await shoot('plan-update-profile-card')
+
+console.log('\nG. A safety fix is applied on its own, and said, with Undo (his ruling 21 Dec 2026)')
+await ev(`(() => { try { localStorage.clear() } catch {} })()`)
+await open('&plan-older')
+const beforeG = await saved()
+await ev(`(() => { try { localStorage.clear() } catch {} })()`)
+await open('&plan-older&safety=1')
+const saidG = await until(async () => /updated with a safety fix/.test(await text('[data-testid="plan-update-result"]')), 20000)
+const lineG = await text('[data-testid="plan-update-result"]')
+check('G1. with no tap, one line says the plan ahead was updated with a safety fix, with an Undo', saidG && /^Your plan ahead was updated with a safety fix\./.test(lineG) && (await has('[data-testid="plan-update-undo"]')), lineG)
+check('G2. ...and nothing is offered beside it', !(await has('[data-testid="plan-update-line"] [data-testid="plan-update-open"]')))
+const afterG = await saved()
+const firstG = afterG.find(w => w.days.some(d => d.v !== null))?.w
+check('G3. saved down the update\'s road: the same weeks and start date, the plan ahead stamped, weeks behind untouched',
+  beforeG.length > 0 && afterG.length === beforeG.length && afterG.every((w, i) => w.w === beforeG[i].w && w.at === beforeG[i].at) && firstG != null
+  && afterG.filter(w => w.w < firstG).every((w, i) => JSON.stringify(w) === JSON.stringify(beforeG[i])) && afterG.filter(w => w.w > firstG).every(w => w.days.every(d => d.v === 6)), { firstG })
+await rectOf('[data-testid="plan-update-result"]'); await wait(300)
+await shoot('plan-update-safety-applied')
+await tap('[data-testid="plan-update-undo"]')
+await until(async () => /back as it was/.test(await text('[data-testid="plan-update-result"]')), 15000)
+check('G4. Undo puts back exactly the plan before', JSON.stringify(await saved()) === JSON.stringify(beforeG))
+// Opened again: the fix he undid is not applied again on its own (this load's fixture is the older plan afresh).
+await open('&plan-older&safety=1')
+await wait(2500)
+check('G5. opened again, a fix he undid is never applied on its own; it is an ordinary offer',
+  !/safety fix/.test(await text('[data-testid="plan-update-result"]')) && (await until(() => has('[data-testid="plan-update-line"] [data-testid="plan-update-open"]'), 15000)) && JSON.stringify(await saved()) === JSON.stringify(beforeG))
 
 check('E. no page errors', pageErrors.length === 0, pageErrors.slice(0, 3))
 console.log(`\n${ran} checks ran.`)
