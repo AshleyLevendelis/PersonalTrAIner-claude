@@ -18,6 +18,9 @@ import { cardioPresetsFor } from '@/lib/cardio-presets'
 import type { EquipmentAccess, UserProfile } from '@/lib/types'
 import { UnplannedCardioEntry, type CardioPick } from './CardioSetRow'
 import { tickOwnSet } from '@/lib/own-workout-tick'
+import { ownCircuitView, ownCircuitScore } from '@/lib/own-circuit'
+import { circuitScores, scoreLine } from '@/lib/circuit-score'
+import { OwnCircuitBlock } from './OwnCircuitBlock'
 import {
   type OwnWorkout, type OwnLift, type OwnCardio, type OwnItem,
   saveOwnWorkout, removeOwnWorkout, newOwnLift, withAnotherSet, newOwnCardio, setIsSavable,
@@ -52,6 +55,11 @@ export default function OwnWorkoutSheet({
   const [note, setNote] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [done, setDone] = useState<string | null>(null)
+  // A DESIGNED CIRCUIT IS ONE BLOCK (own-circuit.ts): its stations are never drawn as a card of sets each.
+  const circuit = useMemo(() => ownCircuitView(w), [w])
+  const [circuitTick, setCircuitTick] = useState(0)
+  const circuitScore = useMemo(() => (circuit ? ownCircuitScore(circuitScores(profileId), circuit) : null), [circuit, profileId, circuitTick])
+  const savedAnything = hasAnythingSaved(w) || !!circuitScore
   // THE SET NUMBERS ALREADY USED ON THAT DATE, by exercise: today from the session's own logs, a past day read once.
   const [pastTaken, setPastTaken] = useState<Map<string, number[]> | null>(null)
   useEffect(() => {
@@ -81,8 +89,9 @@ export default function OwnWorkoutSheet({
   const removeItem = (key: string) => update({ ...w, items: w.items.filter(i => i.key !== key) })
 
   const close = () => {
-    // NOTHING SAVED, NOTHING KEPT: an opened-and-closed workout leaves no empty card on the day.
-    if (!hasAnythingSaved(w) && !w.finishedAtIso) removeOwnWorkout(profileId, w.id)
+    // NOTHING SAVED, NOTHING KEPT: an opened-and-closed workout leaves no empty card on the day. A circuit he asked the
+    // coach for is kept (he may open it only to read it before he starts); its own Remove takes it off.
+    if (!savedAnything && !w.finishedAtIso && !circuit) removeOwnWorkout(profileId, w.id)
     onClose()
   }
   // The phone's Back closes the workout as its X does (nothing is lost: every change is already kept).
@@ -134,7 +143,7 @@ export default function OwnWorkoutSheet({
 
   // ---- live: finish ----
   const finish = async () => {
-    if (!hasAnythingSaved(w)) { setNote('Tick a set or a cardio first, or close it.'); return }
+    if (!savedAnything) { setNote(circuit ? 'Run the circuit or log it first, or close it.' : 'Tick a set or a cardio first, or close it.'); return }
     setSaving(true)
     const now = getAppNow(profileId)
     const marked = await markDay(now)
@@ -142,7 +151,8 @@ export default function OwnWorkoutSheet({
     update(next)
     session.refresh()
     setSaving(false)
-    setDone(marked ? `Saved · ${ownWorkoutSummary(next)}` : `Saved · ${ownWorkoutSummary(next)}. The day couldn't be marked trained yet; it will once you have signal.`)
+    const what = circuitScore ? `${next.name} · ${scoreLine(circuitScore.score)}` : ownWorkoutSummary(next)
+    setDone(marked ? `Saved · ${what}` : `Saved · ${what}. The day couldn't be marked trained yet; it will once you have signal.`)
   }
 
   // ---- after the fact: save everything typed ----
@@ -218,6 +228,13 @@ export default function OwnWorkoutSheet({
       />
       {!live && <p className="text-[0.8125rem] text-muted-foreground" data-testid="own-after-line">Type what you did. Save writes it to {dayLabel}.</p>}
 
+      {circuit ? (
+        <div className="mt-4">
+          <OwnCircuitBlock profileId={profileId} view={circuit} live={live} weekNumber={weekNumber} onLeave={onClose}
+            onLogged={() => { setNote(null); setCircuitTick(n => n + 1) }}
+            onRemove={savedAnything ? undefined : () => { removeOwnWorkout(profileId, w.id); onClose() }} />
+        </div>
+      ) : (<>
       <div className="mt-4 flex flex-col gap-3">
         {w.items.map(item => item.kind === 'lift'
           ? <LiftCard key={item.key} lift={item} live={live} restOn={session.restLabel === restKey(w, item)} restRemainingMs={session.restRemainingMs}
@@ -228,7 +245,7 @@ export default function OwnWorkoutSheet({
               onStartRest={() => session.startRest(restKey(w, item), item.restSeconds)}
               onRestAdjust={d => session.adjustRest(d)}
               onRestDone={() => session.dismissRest()} />
-          : <OwnCardioBlock key={item.key} cardio={item} live={live} date={w.date} presets={cardioPresetsFor(equipmentAccess)}
+          : <OwnCardioBlock key={item.key} cardio={item} live={live} date={w.date} presets={cardioPresetsFor(w.noGym ? null : equipmentAccess)}
               onLogged={view => cardioLogged(item, view)} onUndo={() => undoCardio(item)}
               onRemove={item.done ? undefined : () => removeItem(item.key)} />)}
       </div>
@@ -248,6 +265,7 @@ export default function OwnWorkoutSheet({
           </button>
         </div>
       )}
+      </>)}
 
       {note && <p className="mt-3 text-[0.8125rem] text-foreground" role="status" data-testid="own-note">{note}</p>}
 

@@ -2,7 +2,7 @@ import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, us
 import { lifterContextOf } from '@/lib/lifter-context'
 import { withoutCoachReason } from '@/lib/card-rationale'
 import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause, minutesSaid, minutesStated, noGymWorkout, saysNoGym, kitSaid, formatSaid, weekdaysSaid, saysRecurring, designAsked, itemsNamedByHim } from '@/lib/offer-rules'
-import { designForProfile, kitAllowance, homeKitHolds, designHasNoGym, type DesignFormat } from '@/lib/workout-designer'
+import { designForProfile, kitAllowance, homeKitHolds, designHasNoGym, asksForJumps, designedName, type DesignFormat } from '@/lib/workout-designer'
 import { DESIGNER_WORDS } from '@/lib/designer-words'
 import { repeatDates, weekdayList, repeatStillAllowed } from '@/lib/own-workout-repeat'
 import { recordDesignerSwaps, forgetDesignerSwaps, recheckDesignerSwaps, readDesignerSwaps } from '@/lib/designer-swaps'
@@ -5737,6 +5737,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // HIS KIT IS AT HOME (H7): a home-gym, minimalist or bodyweight trainee "at home" designs from his Profile kit.
       noGym: designHasNoGym(rawArgs.design, poolProfile, said),
       homeKit: homeKitHolds(poolProfile, said),
+      jumpsAsked: asksForJumps(said),
       profileAllows: eq => { const a = allowedEquipmentFor(poolProfile); return !a || a.has(eq) },
       // HIS words decide the shape; the coach's only fill what he left unsaid.
       format: shape.format ?? argFormat ?? 'strength',
@@ -5749,7 +5750,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // it goes on the day, with its Start there.
     const todayHasSession = dayHasSession(sessionForDate({ date: activeSession.date, plan: planForDate(activeSession.date), moves: movesAround }).day)
     const offer = planOwnWorkoutOffer({
-      mode: repeat || (designed && (rawArgs.mode !== 'start' || todayHasSession)) ? 'plan' : rawArgs.mode, name: designed ? (typeof rawArgs.name === 'string' && rawArgs.name.trim() ? rawArgs.name : designed.name) : rawArgs.name, date: repeat ? repeat.dates[0] ?? null : rawArgs.date ?? (designed ? forDate : undefined), items: designed ? designed.items : rawArgs.items,
+      mode: repeat || (designed && (rawArgs.mode !== 'start' || todayHasSession)) ? 'plan' : rawArgs.mode, name: designed ? designedName(rawArgs.name, designed) : rawArgs.name, date: repeat ? repeat.dates[0] ?? null : rawArgs.date ?? (designed ? forDate : undefined), items: designed ? designed.items : rawArgs.items,
       today: activeSession.date,
       // A day more than six ahead is named with its date ("Monday 29 Nov"), so a wrong date shows on the card.
       dayName: d => daysBetween(activeSession.date, d) <= 6 ? dayNameOf(d)
@@ -5798,7 +5799,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       ok: true,
       scopeKey: `${profile.id}:propose_own_workout:${p.mode}:${p.date ?? 'list'}:${p.name}`,
       preconditions: { mode: p.mode, date: p.date },
-      payload: { ...p, ...(replaces ? { replaces } : {}), ...(c ? { circuit: { stations: c.stations.length, rounds: c.rounds, workSeconds: c.workSeconds, restSeconds: c.restSeconds, names: c.stations, kg: c.stations.map(st => { const k = kgOf(st); return k && k.kind === 'lift' && k.weight ? Number(k.weight) || null : null }), ...(c.scored ? { scored: { format: c.scored.format, names: c.stations, targets: c.scored.targets, blockMinutes: c.scored.blockMinutes } } : {}) } } : {}), ...(repeat ? { repeatDates: repeat.dates, ...(replacesAll.length > 0 ? { replacesAll } : {}) } : {}) },
+      payload: { ...p, ...(replaces ? { replaces } : {}), ...(designed && designHasNoGym(rawArgs.design, poolProfile, said) ? { noGym: true } : {}), ...(c ? { circuit: { stations: c.stations.length, rounds: c.rounds, workSeconds: c.workSeconds, restSeconds: c.restSeconds, names: c.stations, kg: c.stations.map(st => { const k = kgOf(st); return k && k.kind === 'lift' && k.weight ? Number(k.weight) || null : null }), ...(c.scored ? { scored: { format: c.scored.format, names: c.stations, targets: c.scored.targets, blockMinutes: c.scored.blockMinutes } } : {}) } } : {}), ...(repeat ? { repeatDates: repeat.dates, ...(replacesAll.length > 0 ? { replacesAll } : {}) } : {}) },
       diff: {
         lead: ask(offer.lead),
         rows: circuitRows ?? offer.lines.map(line => { const [field, ...rest] = line.split(' · '); return { field, before: '', after: rest.join(' · ') } }),
