@@ -476,9 +476,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MERGED 20 Dec 2026 (watch own workouts WA1 and circuit scoring C1 onto main): measured on the merge 605 / 761 / 2017 / 4460, so +1 each.
   // RAISED 20 Dec 2026 by builder P1 (the week note read off the weights, week-progress-truth.ts, in the plan engine): main measured in a worktree 759 / 2010 / 4418 (1 left each), MEASURED 760 / 2012 / 4420, so +1 each.
   // MERGED 20 Dec 2026 (plan-pack fixes P1 onto main): measured on the merge 606 / 762 / 2019 / 4462, so +1 each.
-  headroom('first paint fetches', firstLoadGzip, 763, 'kB gzipped')
+  // RAISED 21 Dec 2026 by builder W9 (a watch set reaches only its own profile, and is said when it waits or arrives late):
+  // main measured in a worktree 606 / 762 / 2020 / 4463 (0-1 left each), MEASURED 606 / 763 / 2021 / 4466, so +1 each.
+  headroom('first paint fetches', firstLoadGzip, 764, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 763, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 764, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -727,7 +729,7 @@ console.log('\n3. Nothing has crept back up')
   // MERGED 20 Dec 2026 (watch own workouts WA1 and circuit scoring C1 onto main): measured on the merge 605 / 761 / 2017 / 4460, so +1 each.
   // RAISED 20 Dec 2026 by builder P1 (the week note read off the weights, week-progress-truth.ts, in the plan engine): main measured in a worktree 759 / 2010 / 4418 (1 left each), MEASURED 760 / 2012 / 4420, so +1 each.
   // MERGED 20 Dec 2026 (plan-pack fixes P1 onto main): measured on the merge 606 / 762 / 2019 / 4462, so +1 each.
-  const APP_CHUNK_BUDGET_KB = 2020
+  const APP_CHUNK_BUDGET_KB = 2022 // W9, 21 Dec 2026: main 2020 (0 left), MEASURED 2021
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1238,7 +1240,7 @@ console.log('\n3. Nothing has crept back up')
   // MERGED 20 Dec 2026 (watch own workouts WA1 and circuit scoring C1 onto main): measured on the merge 605 / 761 / 2017 / 4460, so +1 each.
   // RAISED 20 Dec 2026 by builder P1 (the week note read off the weights, week-progress-truth.ts, in the plan engine): main measured in a worktree 759 / 2010 / 4418 (1 left each), MEASURED 760 / 2012 / 4420, so +1 each.
   // MERGED 20 Dec 2026 (plan-pack fixes P1 onto main): measured on the merge 606 / 762 / 2019 / 4462, so +1 each.
-  const TOTAL_BUDGET_KB = 4463
+  const TOTAL_BUDGET_KB = 4467 // W9, 21 Dec 2026: main 4463 (0 left), MEASURED 4466
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)

@@ -3705,6 +3705,10 @@ function App() {
       localStorage.removeItem('fitplan_watch_start')
       localStorage.removeItem('fitplan_watch_rest')
       localStorage.removeItem('fitplan_watch_saved')
+      // THE WATCH LETS GO OF THE OLD PROFILE (W9, his report 21 Dec 2026): its today, week ahead and timer go, so nothing
+      // is logged against the old plan's session; its sets still waiting stay stamped for the old profile alone, and the
+      // new profile is told to the watch the moment it exists (startWatchBridge). Not awaited: the reset never waits.
+      if (isPhoneApp()) void import('@/lib/watch-bridge').then(m => m.clearWatchOnSignOut()).catch(() => {})
       // The OLD person's recent foods on Nutrition's + sheet (batch 1): never offered to the next one.
       localStorage.removeItem('fitplan_recent_foods_v1')
       // ...nor the count of their ease-off endings that failed (B6 review, 1c).

@@ -108,16 +108,67 @@ final class WatchSync {
     static final long RESEND_AFTER_MS = 60_000L;
     static final int MAX_TRIES = 20;
 
+    // ------------------------------------------------------------------- 2a. whose session a set is (W9, 21 Dec 2026)
+
+    private static final java.util.regex.Pattern STAMP = java.util.regex.Pattern.compile("\"account\"\\s*:\\s*\"([0-9a-f]{1,64})\"");
+
+    /** The profile a message is stamped with (a today's, or an event's), or null when it names none (an older phone). */
+    static String stampOf(String json) {
+        if (json == null) return null;
+        java.util.regex.Matcher m = STAMP.matcher(json);
+        return m.find() ? m.group(1) : null;
+    }
+
+    /** The events that belong to today's session: stamped with the session's profile, never with whoever is told now. */
+    static boolean sessionEvent(String type) {
+        return "set".equals(type) || "set-undo".equals(type) || "lift-effort".equals(type)
+                || "lift-start".equals(type) || "lift-end".equals(type) || "rest".equals(type);
+    }
+
+    /**
+     * THE PROFILE AN EVENT GOES OUT STAMPED WITH (his report 21 Dec 2026). An event already stamped keeps its stamp, so a
+     * set sent again after the phone switched profile still names the profile it was logged for (it was re-stamped
+     * with the new one, and could land on that profile's same lift). A session event takes the profile of the session
+     * it was logged against when today's names one for its day; anything else takes the profile the phone told.
+     */
+    static String stampFor(String existing, String type, String eventDate, String todayStamp, String todayDate, String told) {
+        if (existing != null && !existing.isEmpty()) return existing;
+        if (sessionEvent(type) && todayStamp != null && eventDate != null && eventDate.equals(todayDate)) return todayStamp;
+        return told;
+    }
+
+    /**
+     * AFTER A SIGN-OUT, A SWITCH OR A NEW PLAN ON THE PHONE (W9): what waits to be sent is thrown away (the lead's review
+     * of 29 Nov), EXCEPT his sets, undos and lift answers stamped with a profile: they reach that profile alone, so
+     * keeping them can never put them on another, and throwing them away lost a morning's training.
+     */
+    static boolean keepAfterSignOut(String type, String stamp, String nowTag) {
+        if (stamp == null || stamp.isEmpty()) return false;
+        if (stamp.equals(nowTag)) return true;
+        return "set".equals(type) || "set-undo".equals(type) || "lift-effort".equals(type);
+    }
+
     /**
      * After the phone's today: every set it names as saved, and every working set its count of that day's sets already
      * covers, is confirmed. `phoneDone` maps an exercise id to the sets done on the phone (only for `phoneDate`); a
      * warm-up is confirmed only by its id or by `warmSaved` (exercise id + ":" + its number).
      */
     static List<Sent> confirm(List<Sent> sent, Collection<String> acked, Map<String, Integer> phoneDone, Collection<String> warmSaved, String phoneDate) {
+        return confirm(sent, acked, phoneDone, warmSaved, phoneDate, null);
+    }
+
+    /**
+     * ...and a count confirms only a set of the SAME profile as the phone's today (W9): another profile's session with the
+     * same lift and as many sets done never makes the watch think its set was saved. A saved id always confirms (ids are
+     * the watch's own, never repeated). Either side naming no profile (an older build) counts as before.
+     */
+    static List<Sent> confirm(List<Sent> sent, Collection<String> acked, Map<String, Integer> phoneDone, Collection<String> warmSaved, String phoneDate, String phoneStamp) {
         List<Sent> out = new ArrayList<>();
         for (Sent s : sent) {
             if (acked.contains(s.id)) continue;
-            if (s.date.equals(phoneDate)) {
+            String mine = stampOf(s.json);
+            boolean sameProfile = phoneStamp == null || mine == null || phoneStamp.equals(mine);
+            if (sameProfile && s.date.equals(phoneDate)) {
                 if (s.warmup) { if (warmSaved.contains(s.exerciseId + ":" + s.setNumber)) continue; }
                 else { Integer d = phoneDone.get(s.exerciseId); if (d != null && d >= s.setNumber) continue; }
             }
@@ -151,9 +202,18 @@ final class WatchSync {
     }
 
     /** What the watch says while sets wait: "Saving 1 set on your phone", then, once one has waited a while, to open it. */
-    static String pendingLine(List<Sent> sent, String today, long now) {
+    static String pendingLine(List<Sent> sent, String today, long now) { return pendingLine(sent, today, now, null); }
+
+    /**
+     * ...and sets logged for another profile than the one open on the phone now (`told`) are said as such (W9): they save
+     * only when that profile is open there, so "open the app" alone would send him to look in the wrong place.
+     */
+    static String pendingLine(List<Sent> sent, String today, long now, String told) {
         int n = pending(sent, today);
         if (n == 0) return "";
+        int other = 0;
+        if (told != null) for (Sent s : sent) { String st = stampOf(s.json); if (s.date.equals(today) && st != null && !st.equals(told)) other++; }
+        if (other > 0) return (n == 1 ? "1 set" : n + " sets") + " waiting · open " + (other == n ? "that" : "the other") + " profile on your phone";
         long oldest = Long.MAX_VALUE;
         for (Sent s : sent) if (s.date.equals(today)) oldest = Math.min(oldest, firstAt(s));
         String sets = n == 1 ? "1 set" : n + " sets";

@@ -75,7 +75,12 @@ final class PhoneLink {
         JSONArray box = read(app), kept = new JSONArray();
         for (int i = 0; i < box.length(); i++) {
             String raw = box.optString(i);
-            try { if (tag != null && tag.equals(new JSONObject(raw).optString("account", null))) kept.put(raw); }
+            try {
+                // HIS SETS STAMPED WITH A PROFILE STAY (W9): they reach that profile alone. The rest goes, unless it is
+                // stamped with whoever is signed in now.
+                JSONObject o = new JSONObject(raw);
+                if (WatchSync.keepAfterSignOut(o.optString("type"), o.optString("account", null), tag)) kept.put(raw);
+            }
             catch (Exception ignored) { /* unreadable: dropped */ }
         }
         write(app, kept);
@@ -107,7 +112,11 @@ final class PhoneLink {
             // phone, which keeps every id it has taken, never applies it twice.
             if (!event.has("id")) event.put("id", UUID.randomUUID().toString());
             event.put("sentFrom", "watch");
-            event.put("account", tag);
+            // WHOSE IT IS (W9, his report 21 Dec 2026): a set keeps the profile it was first sent for, and a session event
+            // takes the profile of the session it was logged against, never just whoever the phone has open now.
+            String today = TodayStore.rawToday(app);
+            event.put("account", WatchSync.stampFor(event.optString("account", null), event.optString("type"), event.optString("date", null),
+                    WatchSync.stampOf(today), TodayStore.dateOf(today), tag));
             // THE CLOCK DIFFERENCE, as measured (WatchSync): the phone reads every watch time onto its own clock with it.
             WatchSync.Sample best = clockBest(app);
             if (best != null) { event.put("skew", best.offset); event.put("skewErr", best.rtt / 2); }
@@ -346,7 +355,7 @@ final class PhoneLink {
             }
             java.util.List<WatchSync.Sent> again;
             synchronized (LOCK) {
-                java.util.List<WatchSync.Sent> left = WatchSync.confirm(readSent(app), acked, done, warm, date);
+                java.util.List<WatchSync.Sent> left = WatchSync.confirm(readSent(app), acked, done, warm, date, WatchSync.stampOf(todayJson));
                 again = WatchSync.due(left, date, System.currentTimeMillis());
                 writeSent(app, left);
             }
@@ -357,7 +366,8 @@ final class PhoneLink {
     /** "Saving 2 sets on your phone", or after a while to open the app; "" when nothing waits. */
     static String pendingLine(Context c, String today) {
         Context app = c.getApplicationContext();
-        synchronized (LOCK) { return WatchSync.pendingLine(readSent(app), today, System.currentTimeMillis()); }
+        String told = account(app).tag;
+        synchronized (LOCK) { return WatchSync.pendingLine(readSent(app), today, System.currentTimeMillis(), told); }
     }
 
     /** When a timer command was last dropped as too old (M1), for the screen to say so once; 0 if never. */
