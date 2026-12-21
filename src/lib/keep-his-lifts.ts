@@ -284,8 +284,13 @@ export async function keepHisLifts(
           if (lower(want.name) === lower(slot.name) && want !== mine[0]) { used.add(lower(mine[0].name)); continue }
           if (want !== mine[0]) used.add(lower(mine[0].name))
         }
+        // ONE OF HIS THE FRESH DAY ALREADY HOLDS IN ANOTHER SLOT is left for that slot, never put in this one as well
+        // (21 Dec 2026: his kickback went into the fresh day's other triceps slot while the fresh day's own kickback
+        // stayed, so a Tuesday ahead held two Dumbbell Tricep Kickbacks).
+        const elsewhere = (e: Exercise) => current.exercises.some((x, j) => j !== i && lower(x.name) === lower(e.name))
+        const spare = mine.filter(e => !elsewhere(e))
         const pick = (main ? want : undefined) ?? already
-          ?? (main ? mine[0] : mine.find(e => roleOf(e).movement_pattern && roleOf(e).movement_pattern === slot.movement_pattern) ?? mine.find(e => roleOf(e).tier && roleOf(e).tier === slot.tier))
+          ?? (main ? mine[0] : spare.find(e => roleOf(e).movement_pattern && roleOf(e).movement_pattern === slot.movement_pattern) ?? spare.find(e => roleOf(e).tier && roleOf(e).tier === slot.tier))
         if (!pick) { if (!main && !his.exercises.some(e => lower(e.name) === lower(slot.name))) arrived.push({ week: week.week_number, day: day.day, name: slot.name }); continue }
         used.add(lower(pick.name))
         if (lower(pick.name) === lower(slot.name)) {

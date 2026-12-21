@@ -2,6 +2,121 @@
 
 Newest first. One line each.
 
+- [ ] **ONBOARDING WAVE ONE, HIS HAND-OFF OF 21 DEC 2026** (`docs/plans/onboarding-wave-one.md`): audit + Prompts 1-2 report first, 3-6 held for his go; circuits after the wave. His answer the same day, "Own branch, never main": each job pushes to its own branch (over commit-only, which a cloud session loses). And his wording ruling for a silent safety update, "Name the fix" (his first pick, the builder's generic line, withdrawn as a mis-tap): D1's line reads "Your first-session weights were made lighter to keep you safe." with Undo.
+
+- [ ] **A SILENT SAFETY FIX CHANGES THE PRESCRIPTION ONLY (the lead's decision, 21 Dec 2026, CSCS and his "nothing changes
+  silently"; his wording ruling the same day, "Name the fix": the line reads exactly
+  "Your first-session weights were made lighter to keep you safe." with Undo), BUILT on `claude/one-phone-safety-updates`. Frontend only, on merge; no deploy, no migration.
+  NOT merged.** WAS: the silent fix ran the whole "Update my plan" rebuild, so it also re-drew warm-up drills and could add
+  an exercise. NOW: a trial of the same road, under the same guards, and onto HIS plan goes only the weight
+  (`suggested_load_kg`, `suggested_load`, `per_set_load`, belt and assistance kg) of a slot whose exercise is the same in
+  both (by name, the n-th of that name on the day), never heavier (no heavier weight or belt, no less assistance), never a
+  weight he set or lifted (`weight_set_by_user`, `load_from_log`, a log forecast), never a session he placed, never a day
+  before today, trained, running or owed. Exercises, order, warm-up drills, words, build-up and version stamps stay, so the
+  plan still reads older and the ordinary offer comes back once the testing week is done. Each safety version says where
+  it lives and what it carries (`SAFETY_FIX_REACH`, plan-version.ts); 6 is the testing week alone, weight alone. Nothing
+  to carry (or the testing week behind him): no write, no line, no rebuild, and not tried again for that plan on that
+  phone (a phone-side note, never a write to his plan). MEASURED ON HIS KIND OF PLAN, a real one built by the engine
+  before D1 (e293631~1, his answers: 86 kg Advanced fat-loss functional, 4 days, full gym, 30-45 min; kept as
+  `scripts/fixtures/safety-fix-pre-d1-plan.json`), today Tuesday of the testing week, Monday trained: Thursday's
+  deadlift 152.5 to 102.5 kg, Friday's squat 122.5 to 77.5, Tuesday's bench 90 to 52.5, and every slot of those three days
+  is now byte-for-byte what today's engine prints for him; Monday and every later week exactly as they were. DECIDED HERE
+  (CSCS, mine, the lead's to overturn): (1) TESTING WEEK ONLY for 6: carrying every week put a deload at 44% of the
+  loading week before it, because the rebuild keeps the later loading weeks at the old prices (weights a plan "had moved
+  up to" carry on a rebuild) and re-prices the deloads; the later weeks are provisional until the testing week is logged,
+  which re-prices them from what he lifted, so the unverified first-session weight is the part that could hurt him; (2)
+  WEIGHT NUMBERS ONLY, never the rebuild's words or build-up: the rebuild returns a kept main lift as "New lift — find your
+  working weight this session" with its build-up dropped, while D1 itself moved exactly three fields of a slot (measured);
+  (3) a silent fix never makes a slot harder (a raise is an offer). CSCS REVIEW: (1) effect: his first session is at a
+  weight most people giving his answers can land, the testing week still finds his real numbers; (2) takes away: nothing
+  but the too-heavy guess (no exercise, drill, set or rep moved); (3) patterns, progression, the testing week and deloads
+  untouched; (4) no floor or ceiling redefined; (5) in scope. WHY THE FULL REBUILD IS NOT A NO-OP ON A CURRENT PLAN,
+  TRACED: the seed. The rebuild draws with `plan-update:<profile>:v<version>:<day>`, the plan was drawn with another
+  seed, so every random choice is drawn again: the movement-prep drill (a slot keep-his-lifts deliberately leaves to the
+  fresh plan), and where the new draw sizes a day with a spare slot, a new accessory "where none of his fits" (the Cossack
+  Squat, a Dumbbell Reverse Lunge on Mondays). Proven: generate his plan with the rebuild's own seed and the update finds
+  nothing to change ("up to date"). NOT FIXED (not small: the plan does not store the seed it was drawn with; storing it,
+  or keeping his movement-prep drill on the update road, is a design choice for the update offer, not this fix). FOUND ON
+  THE WAY AND FIXED (small, clearly right, every rebuild road): keep-his-lifts put one of his lifts into a fresh slot while
+  the fresh day already held the same lift in another, so Tuesdays in weeks 13-16 came back from Update my plan with TWO
+  Dumbbell Tricep Kickbacks; one of his the fresh day holds elsewhere is now left for that slot. VERIFIED: `test:safety-fix`
+  39 checks (17 mutations, 15 caught; 2 equivalent: carrying a day before today is already refused by the road's guard,
+  which counts every earlier date as trained; the early stop past the testing week only saves a rebuild);
+  `verify:plan-update` 38 checks, section G rewritten on a harness plan in its testing week priced half again heavier
+  (`?testing-heavy`, an input): G1 his sentence with Undo, G3 only weights moved (exercises, order, warm-up, stamps the
+  same), G3b testing week only and lighter, G4 Undo, G5 not re-applied, G6 past the testing week nothing applied and the
+  offer drawn (4 mutations, 3 caught, the 4th the same equivalent early stop); screenshot read. `test:rebuild-keeps-lifts`'
+  shoulder check RESTATED, not loosened: it read "fewer than half a fresh draw" and passed at 112 only because 15 Mondays
+  ahead held one of his lifts twice, each counted as kept; now 131 of 240, every one in a place the shoulder emptied (it
+  rules out 142 of his lifts ahead), so the check is "no more new lifts than the shoulder forces, and no session holds a
+  lift twice" (3 mutations, 2 caught, the 3rd equivalent: a slot already holding his lift keeps it first). The why sheet
+  has the rule (`_shared/app-decisions.ts`, under plan-version.ts SAFETY_FIX_REACH). DERIVED SWEEP: 494 `test:` gates
+  reading the changed files (transitively 446 modules, so nearly all; test:quality and test:audit left out, as generation
+  does not call the update road), 492 green, the 2 reds above fixed and re-run with their readers; `verify:app-boot` green;
+  `test:bundle` total raised 4491 to 4494 (measured 4493); `tsc` clean. No deploy needed beyond the frontend: the why
+  sheet's new line reaches the coach on the next `chat-gemini` deploy. Never on his real plan.
+
+- [ ] **SAFETY FIXES APPLY SILENTLY (his ruling 21 Dec 2026, "Apply safety fixes silently", over offer-only and over
+  always-apply), BUILT on `claude/one-phone-safety-updates`. Frontend only, on merge; no deploy, no migration. NOT
+  merged.** A version listed in `SAFETY_FIX_VERSIONS` (plan-version.ts) is applied to the plan ahead with NO TAP, down
+  the one "Update my plan" road (plan-update.ts `applySafetyFix`: the same seeded build and guards as Apply), and said
+  after on Exercise with the ten-minute Undo: "Your first-session weights were made lighter to keep you safe." (his ruling the same day,
+  "Name the fix"; each safety version carries its own sentence in SAFETY_FIX_REACH, his to approve). 6 (D1's first-session weights, merged today) is marked, so a plan built before it picks up the lighter
+  testing-week weights on its own. Every other version stays an offer, unchanged. DECIDED HERE (mine, CSCS / the lead's
+  to overturn): (1) applied IN THE TESTING WEEK TOO, where the offer still waits, because 6's fix lives only there
+  (measured on his D1 profile: Tuesday and Thursday re-priced to today's prices, Monday trained and untouched, the
+  testing week still the testing week); (2) only once the SERVER's plan is in (App `planFromServer`), once per fix an
+  open, never while paused, nothing written on a failed read or save (asked again next open); (3) a plan whose days ahead
+  would not change is stamped current quietly, nothing said; (4) a fix he UNDID is remembered on that phone per profile
+  and version and never applied on its own again (it stays an ordinary offer), so Undo cannot loop; (5) while a fix is
+  pending the offer line is not drawn beside it. CSCS REVIEW: (1) effect: the testing week's untrained days start at a
+  weight most people giving his answers can land (his 86 kg Advanced deadlift target 152.5 to 102.5 kg, D1's numbers);
+  later weeks were already priced from his log; (2) WHAT IT TAKES AWAY, MEASURED, AND THE LEAD SHOULD KNOW: the update
+  road re-picks the warm-up drill on each rebuilt day and may add an accessory where none of his fits, so a silent
+  safety update changes more than the safety part: on the D1 profile, a plan already built by today's engine restamped
+  5 had 30 days ahead change, nearly all the movement-prep drill, one with a Cossack Squat added. Trained days, a session
+  in progress, a moved session still owed and his placed sessions are never touched; bans, swaps and earned weights
+  carried (the road's own rules); (3) patterns, progression, the testing week and deloads survive (the same road); (4)
+  no floor or ceiling redefined; (5) in scope. NOT BUILT: the coach gets no sentence saying a safety update happened (it
+  reads the updated plan; a line would need a new `chat-gemini` field and deploy); narrowing the silent update to the
+  safety part alone (the engine has no "only the fix" rebuild). TODAY EVERY OLDER PLAN IS MISSING 6, so the ordinary
+  OFFER path is reachable again only after a later non-safety bump; `verify:plan-update` A-D and F run with an empty
+  safety list (`__safetyFixVersionsForTest`, the harness's seam), G with the real one. VERIFIED: `test:safety-fix` 23
+  checks (13 mutations, 12 caught; the 13th, removing the failed-read guard, is EQUIVALENT: the rebuild road refuses a
+  failed read itself), `verify:plan-update` 36 checks (G1-G5 new; 3 mutations, 2 caught; the third, the offer drawn
+  beside a pending fix, cannot show on screen because the fix lands first and the plan is then current, and
+  `test:safety-fix` catches it; screenshot read), `test:plan-update` 96 checks green (it now runs the OFFER with no
+  safety versions, as the driver's offer sections do), the 115 gates reading the changed files green, `verify:app-boot`
+  green, `test:bundle` raised +1 on three budgets (measured 765 / 2028 / 4490). Never on his real plan.
+
+- [ ] **ONE PERSON PER PHONE (his ruling 21 Dec 2026, over switchable profiles), BUILT on `claude/one-phone-safety-updates`.
+  Needs a phone AND watch rebuild; frontend on merge. NOT merged.** W9 (merged the same day) kept another PROFILE's unsaved
+  watch sets for 3 days, keyed on the profile's tag. A login can hold several profiles ("Start a new plan" keeps the old
+  one), so W9 could hold another PERSON's sets on the phone after a sign-in as someone else (never applied, but kept).
+  IDENTITY USED, AND WHY: the LOGIN (the auth user id), as `owner` = a 64-bit tag of `owner:<user id>` (never the id;
+  its own namespace so it can never equal a profile's tag), carried BESIDE the profile tag (`account`), because the
+  ruling is about people and W9's guarantee (a set lands only on its own profile) is about plans; both hold. The phone
+  reads the login from its own sign-in (no network). BUILT: the account note to the watch names the login; the watch
+  stamps every NEW event with it (`WatchSync.ownerFor`: a resend keeps its own, a pre-build event is never given one) and,
+  on a note naming a login, throws away every waiting and sent-not-saved event of another login and a today drawn for
+  another login's profile (`PhoneLink.onSignedInNote`, `dropOtherLogins`); the phone never applies, never holds and
+  confirms away (so deletes) an event of another login (`fromAnotherLogin` in `forThisAccount`, `heldForAnotherProfile`),
+  at the first pass after a sign-in, and at once on a switch from Profile (the new login is already signed in then). A
+  plain sign-out keeps every login's stamped sets until the next sign-in decides. The same login's other profile keeps
+  W9's 3 days and its words ("3 sets waiting · open that profile on your phone" and the Exercise line stay true, so
+  unchanged). NO NEW WORDING: another login's sets go silently. The phone's own copies of the last person
+  (`clearThisPhone`) already went on a sign-out or switch. NOT BUILT, named: (1) a set from before this build names no
+  login, so nobody can say whose it is: it keeps W9's rule (its own profile only, 3 days); (2) a watch workout RUNNING
+  when another login's note arrives without a sign-out note first (only a phone app reinstalled or wiped mid-workout) is
+  not ended, so its end would go stamped with the new login; (3) sets already taken off the watch into the phone's
+  Exercise queue (`fitplan_watch_sets`) are wiped by a sign-out even for the SAME login (pre-existing; the sign-out
+  guard counts only unsent server sets). VERIFIED: `test:watch-profiles` 31 checks (W8-W10, P14-P21 new; 15 mutations,
+  all caught), `verify:watch-sets` 123 checks (3e7-3e9 new; 3 mutations, all caught, after my mutation harness was found
+  reading only stdout while drivers print failures to stderr, which had read the first catch as a miss), five older
+  source pins moved to the new lines (`test:native-shell`, `test:watch-app`, `test:watch-sync`; 2 mutations, caught),
+  the gates that read the changed files green, watch Java compiled offline with `-XDshould-stop.ifError=FLOW` (no error
+  beyond Android's missing classes, same set as main). Never on a real phone and watch.
+
 - [ ] **SETUP REWORK, HIS FOUR RULINGS OF 21 DEC 2026, after the lead's read-only trace (report: the lead session's onboarding-report-2026-12-21), NOT BUILT, one build with the same-day setup redesign entry below**: (1) **Allergies: "Write the Allergy card + honest line"** (over chips plus a line only, and over removing thin chips): setup's allergy part fills the SAME Allergy card as Profile (the 14 allergens, the adrenaline pen, peanuts separate from tree nuts, traces, coeliac); diets stay diet chips; a thin filter (celery 6 foods, sesame ~12, mustard ~14, sulphites 12, lupin 1) carries an honest line in the sense of "filters the foods we've tagged; check labels" (exact words to his sign-off, allergen band); Mediterranean becomes a preference, not a restriction (it excludes nothing and today turns on fail-closed). (2) **Question order: "The app"**: the app always picks the next question from a fixed order; the coach writes one short reaction and the wording (his "one short line at most"). Root cause it removes: the model chose the order. (3) **Early answers: "App ticks it and skips it later"**: the app reads what it can be sure of (a weight or height with its unit, a birthday, a step count, kit words) and ticks it on the summary, never asked again; no per-answer confirm. (4) **Essentials: "Core + activity + recovery"**: goal, kit (+ ticks at home), sex (before injuries, his same-day ruling), injuries and health, days and length, experience, body card, diet and allergies, daily activity, sleep/stress; style, cardio feeling, liked training, meals a day and usual meals go to the coach in week 1. FOUND BY THE TRACE, fix in the same build: the activity loop was the app's own guard (a level word required; O1 adds step counts only, "I'm a nurse" still loops); a `section` field on each slot for the label (pair with (2)); a missing sex prices weights from the FEMALE strength table and produces no calorie targets (cannot be missing once sex is essential, but the default is wrong and should not be female); a missing equipment answer defaults to FULL GYM; four stale comments (lupin, "seven -free tags", "16 values", the coach's "only ten foods"); UNVERIFIED: whether the health_conditions and date_of_birth migrations are applied in production (if not, pregnancy and conditions are dropped at signup, App.tsx insert retry): check with a select-only query first.
 - [ ] **SETUP REDESIGN: HIS RULINGS OF 21 DEC 2026 (worked through with Gemini's review, the lead pushing back), NOT BUILT. Build AFTER builder O1 (`claude/onboarding-live-dec21`) merges, together with the same-day "Essentials, then the coach" (about 7 steps; usual meals to the coach in week 1) and "sex asked before injuries"**. His three answers, each from options: (1) **"Small 'or type it' link"**: on a screen with tap options the text/mic box shrinks to one small "or type it" line under the options (one tap opens it), over hiding it (it is how "13k steps" was understood) and over keeping the full box. (2) **"One short line at most"**: after a tapped answer the coach says one short line or nothing before the next question, so the question sits at the top (over nothing at all and over today's sentence or two). (3) **"Keep it on the main button only"**: the green glow stays on the screen's one main action; headings and other surfaces flat. AND THE LEAD'S CALLS (UX, his to overturn): Sign in moves to the top right of step 1; diets and allergies are two labelled groups (Diet / Allergies) with the rarer ones behind "More", no search; a Continue button only on typed forms and multi-pick screens (his 11 Oct "Move straight on" stays for single choice); the review screen STAYS before the plan is built (one tap, catches a wrong weight or a missed injury), never merged into the build button; unasked rows read "Not set"; setup resumes at the same step if the app closes mid-way; the step count reads "Step X of 7" from the state machine. Needs the `onboarding-chat` deploy for the coach's one-line rule. Gemini's points already fixed by O1: sanitizer, one question a turn, labels from the slot, deduplicated memories, Pregnant hidden for men.
 - [ ] **HIS RULINGS OF 21 DEC 2026, FROM THE LEAD'S QUIZ (asked with options; NOT BUILT, for the next lead to queue)**: (1) **Setup: "Essentials, then the coach"** (over keeping all 15 steps and over essentials plus an optional 'more'): about 7 setup steps (goal, level, days and time, kit, injuries and health, body incl. sex, diet and allergies); training style, cardio feelings, liked training and usual meals are asked by the coach over the first week. It narrows his 14 Nov "Light trim" and his 11 Nov "usual meals stay in setup" (RAISED the same day: his answer "Coach asks in week 1", so it REVERSES his 11 Nov "usual meals stay in setup"; setup is about 7 steps and the first week's meals are all new until he tells the coach his own). (2) **Away from the usual place: "Both"**: a one-tap "Where today?" switch on Exercise (Gym / Home / Hotel / No kit) rebuilds TODAY's session for that place, plan untouched, AND the coach does the same from "I'm in a hotel"; one controller for both. (3) **Plan engine updates: "Apply safety fixes silently"** (over offer-only and over always-apply): a version bump marked as a safety fix (e.g. the too-heavy first-session weight) applies to the plan ahead on its own and tells him after, with Undo; every other update stays an offer. Needs a 'safety' flag on PLAN_ENGINE_VERSION bumps. (4) **One person per phone** (over switchable profiles): signing in as a DIFFERENT account wipes the phone's and the watch's copy of the last account; signing back into the SAME account keeps its unsaved watch sets (his same-day "Keep 3 days" for W9 is read as same-account only). W9's branch keeps another account's sets for 3 days: narrow it to the same account before or after merging.

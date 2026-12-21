@@ -87,6 +87,9 @@ export const APP_DECISIONS: AppDecision[] = [
   { area: 'Load', anchor: { file: 'src/lib/calibration-anchor.ts', token: 'priceLaterBlocksFromMax' }, also: ['next block', 'program', 'above the estimate'],
     rule: 'When a main lift is built up to and logged, every later block is priced from those sets at each week\'s reps and effort: one session\'s step a week at most, never over a tenth above your heaviest set (a fifth if you said how it felt), within your equipment. A set ticked with nothing typed counts as done as prescribed; drop sets do not count.',
     why: 'What you lifted is better evidence than the first guess.' },
+  { area: 'Load', anchor: { file: 'src/lib/plan-version.ts', token: 'SAFETY_FIX_REACH' }, also: ['safety fix', 'updated', 'plan changed', 'weights changed', 'lighter', 'why did my weight', 'update my plan'],
+    rule: 'When the app corrects something in its programming that could hurt you, such as a first-session weight set too heavy, the correction reaches the sessions ahead of you on its own: only the weights of the exercises you already have, never heavier, never a weight you set or lifted, never a day you trained. Your exercises, their order and your warm-up stay, you are told, and you can undo it.',
+    why: 'A starting weight that is too heavy should not wait for a tap, but nothing else of your plan should change without you; anything bigger stays an update you choose.' },
   { area: 'Progression', anchor: { file: 'src/lib/calibration-ramp.ts', token: 'BLOCK_RAMP' }, also: ['block start', 'build up', 'first session of the block'],
     rule: 'A new block\'s first session builds its main lift up in two steps (about 50% and 75%) to set 1 at the carried weight, and how set 1 feels re-sets that block, up or down, in place of the offer to start it from last block\'s weights.',
     why: 'Testing the carried weight in the session beats a yes or no on a number; a close variation starting the block is found the same way.' },
@@ -793,6 +796,7 @@ export const APP_DECISIONS: AppDecision[] = [
 
 /** Files that mention a coaching decision but make none of their own; each with the reason. */
 export const APP_DECISIONS_EXEMPT: Record<string, string> = {
+  'src/lib/plan-update.ts': 'the update road and the silent safety fix\'s carry; the rule it applies is on the sheet under plan-version.ts SAFETY_FIX_REACH',
   'src/lib/bodyweight-next-step.ts': 'the bodyweight next-step rule, split out of bodyweight-progression.ts only to load on demand; its entry and its CSCS basis are there',
   'src/lib/set-parse.ts': 'parses typed workouts; its one CSCS note points at the alias table, which has its own entry',
   'src/lib/types.ts': 'type definitions; the macro default it mentions is decided in macro-calculator.ts',

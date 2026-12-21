@@ -225,6 +225,24 @@ check('3e5. today\'s session sent to the watch names this profile (the watch sta
 await shoot('watch-sets-held-elsewhere')
 await ev(`(() => { window.__watchInbox = []; window.__watchWake && window.__watchWake() })()`)
 check('3e6. once nothing waits for another profile, the line goes', (await until(() => ev(`!document.querySelector('[data-testid="watch-held-elsewhere"]')`), v => v === true, 20)) === true)
+// ONE PERSON PER PHONE (his ruling 21 Dec 2026): the note names the login too; a set from ANOTHER LOGIN is taken off
+// the inbox and saved nowhere, never waits, never said; the SAME login's other profile still waits, as 3e3-3e4.
+check('3e7. the note to the watch names the login too: its own tag, never the profile\'s, never the login itself', /^[0-9a-f]{16}$/.test(note?.owner ?? '') && note.owner !== note.account, note)
+const beforeLogin = await heroSets()
+await ev(`(() => { window.__watchAcked = []; window.__watchInbox = ${JSON.stringify([
+  { id: 'wl2', type: 'set', date: sent?.date, exerciseId: target?.id, name: target?.name, setNumber: 3, reps: 9, at: now + 6, account: 'ffffffffffffffff', owner: 'eeeeeeeeeeeeeeee' },
+])}; window.__watchWake && window.__watchWake() })()`)
+const goneL2 = await until(() => ev(`(window.__watchAcked || []).includes('wl2')`), v => v === true, 20)
+check('3e8. HIS RULING: another login\'s set is taken off the inbox, never saved, never said as waiting',
+  goneL2 === true && (await heroSets()) === beforeLogin && (await ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`)) === 0
+  && (await ev(`!document.querySelector('[data-testid="watch-held-elsewhere"]')`)) === true,
+  await ev(`JSON.stringify({ inbox: window.__watchInbox.map(x => x && x.id), acked: window.__watchAcked || [] })`))
+await ev(`(() => { window.__watchInbox = [${JSON.stringify({ id: 'wl1', type: 'set', date: sent?.date, exerciseId: target?.id, name: target?.name, setNumber: 3, reps: 9, at: now + 7, account: 'ffffffffffffffff' })}].map(x => ({ ...x, owner: ${JSON.stringify(note?.owner ?? '')} })); window.__watchWake && window.__watchWake() })()`)
+const sameLogin = await until(() => ev(`document.querySelector('[data-testid="watch-held-elsewhere"]')?.innerText ?? ''`), v => !!v, 20)
+check('3e9. ...the same login\'s other profile still waits and is said (W9 kept for the same login)',
+  /Your watch has 1 set from another profile/.test(sameLogin ?? '') && (await ev(`!(window.__watchAcked || []).includes('wl1')`)) === true, sameLogin)
+await ev(`(() => { window.__watchInbox = []; window.__watchWake && window.__watchWake() })()`)
+await until(() => ev(`!document.querySelector('[data-testid="watch-held-elsewhere"]')`), v => v === true, 20)
 // A SET THAT REACHED THE PHONE AFTER ITS DAY (W9): said, with where to add it; never dropped unsaid.
 const yday = (() => { const t = new Date(`${sent?.date}T12:00:00`); t.setDate(t.getDate() - 1); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` })()
 await ev(`(() => { window.__watchInbox = ${JSON.stringify([{ id: 'wlate', type: 'set', date: '__Y__', exerciseId: 'x', name: 'Late Lift', setNumber: 2, at: 1 }]).replace('__Y__', yday)}; window.__watchWake && window.__watchWake() })()`)

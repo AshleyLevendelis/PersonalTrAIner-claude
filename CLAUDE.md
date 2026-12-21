@@ -1019,6 +1019,19 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   session shape generation produces changes**, or nobody is offered it. One controller for the Exercise line, Profile's
   row (pending B4) and the coach's `propose_plan_update`. `test:plan-update`, `verify:plan-update`. Needs the
   `chat-gemini` deploy for the coach's half
+- **A safety fix is applied on its own: his ruling 21 Dec 2026, "Apply safety fixes silently"** (over offer-only and over
+  always-apply): a version listed in `SAFETY_FIX_VERSIONS` (plan-version.ts) is applied to the plan ahead with no tap,
+  once the server's plan is in, in the testing week too (the offer waits for it to end), never while paused; one line
+  after, **which names the fix** (his ruling the same day, "Name the fix", from options; his first pick, a generic line, was a
+  mis-tap he withdrew): 6 says "Your first-session weights were made lighter to keep you safe.", with the ten-minute Undo; a fix he undid is never applied on its own again on that phone (it stays an offer).
+  Every other version stays an offer. **A SILENT FIX CHANGES THE PRESCRIPTION ONLY (the lead's decision, 21 Dec 2026,
+  CSCS and "nothing changes silently")**: from a trial of the update road, only the weight (sets and reps only for a
+  version that needs them) of a slot whose exercise is the same in both is carried, in the weeks the fix lives in, never
+  heavier, never a weight he set or lifted; every exercise, its order and every warm-up drill stay, the version stamps
+  stay, and the rest of the new version is the "Update my plan" offer's. Nothing to carry: nothing written, nothing said.
+  **MARK A VERSION THERE, WITH ITS LINE IN `SAFETY_FIX_REACH`, IN THE SAME CHANGE THAT BUMPS `PLAN_ENGINE_VERSION` FOR A
+  SAFETY FIX.** 6 (D1's lighter first-session weights: the testing week alone, weight alone) is the first.
+  `test:safety-fix`, `verify:plan-update` G
 - Days, equipment, injuries (add / lasting / recovered), style, volume,
   other sports — both surfaces, proposed and confirmed — `rebuild-offer`,
   `profile-restore`, `coach-volume-schedule`, `injury-rebuild`,
@@ -1887,7 +1900,16 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   "Remove this circuit", "Muay Thai today too: lift earlier in the day and go to class later, so your legs are fresh for
   the bar.", "3 sets waiting · open that profile on your phone", and the setup coach's "One setup question a turn".
 - **Watch sets from a signed-out profile: "Keep 3 days"**: unsaved watch sets for another profile wait on the phone up
-  to 3 days and only ever save to their own profile, never the one signed in. `test:watch-profiles`
+  to 3 days and only ever save to their own profile, never the one signed in. `test:watch-profiles`. **NARROWED the same
+  day by "One person per phone" (next line): it holds for another profile of the SAME login only.**
+- **One person per phone: his ruling 21 Dec 2026** (over switchable profiles): a login (the account he signs in with)
+  can hold several profiles ("Start a new plan" keeps the old one), and one phone and watch belong to one login at a
+  time. Every watch event carries its login's tag (`owner`, a hash of the login, never the login) beside its profile's
+  (`account`); signing in as ANOTHER login throws away, on the phone and the watch, every set the last login left
+  waiting (queued or sent), and a today drawn for its profiles; never saved anywhere. The same login keeps its other
+  profiles' sets (the line above). A set from before this build names no login and keeps the 3-day rule (its own profile
+  only). The phone's local caches already go on a sign-out or switch (`clearThisPhone`). `test:watch-profiles` P14-P21
+  W8-W10, `verify:watch-sets` 3e7-3e9. Needs a phone and watch rebuild
 - **Setup asks male or female BEFORE injuries: "Yes, ask it first"**, so the Pregnant tick never shows to a man. NOT
   BUILT yet (BACKLOG).
 

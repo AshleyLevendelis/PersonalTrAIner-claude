@@ -270,7 +270,7 @@ public final class SyncCheck {
     && /if \(id\.isEmpty\(\) \|\| ids\.contains\(id\)\) gone\+\+; else kept\.put\(raw\);/.test(inbox) && /public void peek\(PluginCall call\)/.test(plug) && /public void ack\(PluginCall call\)/.test(plug))
   const bridgeT = strip(read('src/lib/watch-bridge.ts'))
   check('P3. the app reads with peek, applies only ids it has not applied, notes them, and only then acks', /if \(a\.peek && a\.ack\) \{ try \{ raw = await a\.peek\(\); confirm = true \}/.test(bridgeT)
-    && /\.filter\(e => !alreadyApplied\(idOf\(e\)\)\)/.test(bridgeT) && /await applyWatchEvents\(events, ctx\) \}\s*noteApplied\(events\.map\(idOf\)\.filter\(Boolean\)\)[\s\S]{0,200}if \(confirm\) \{ await a\.ack!\(idsToConfirm\(raw, tag, at\)\)/.test(bridgeT))
+    && /\.filter\(e => !alreadyApplied\(idOf\(e\)\)\)/.test(bridgeT) && /await applyWatchEvents\(events, ctx\) \}\s*noteApplied\(events\.map\(idOf\)\.filter\(Boolean\)\)[\s\S]{0,300}if \(confirm\) \{ await a\.ack!\(idsToConfirm\(raw, tag, at(, owner)?\)\)/.test(bridgeT))
   const appT = strip(read('src/App.tsx')), tick = strip(read('src/hooks/useDeadlineTick.ts')), sess = strip(read('src/hooks/useActiveSession.tsx')), link2 = strip(read('src/components/exercise/WatchLink.tsx')), timers = strip(read('src/hooks/useTimers.tsx'))
   check('P4. the Exercise tab is kept drawn (hidden) on every tab while a watch is in use, in the phone app', /<TabsContent value="exercise" \{\.\.\.\(exerciseLive \? \{ forceMount: true as const, className: 'data-\[state=inactive\]:hidden' \} : \{\}\)\}>/.test(appT)
     && /useState\(\(\) => keepExerciseLive\(isPhoneApp\(\), watchLastSeen\(\), Date\.now\(\)\)\)/.test(appT) && /addEventListener\?\.\(WATCH_SEEN, check\)/.test(appT))

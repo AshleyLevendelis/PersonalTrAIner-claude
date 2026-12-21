@@ -30,6 +30,45 @@ import { planDayDate } from './plan-guard'
  */
 export const PLAN_ENGINE_VERSION = 6
 
+/**
+ * SAFETY FIXES (his ruling 21 Dec 2026, "Apply safety fixes silently", over offer-only and over always-apply). A version
+ * listed here fixed something that could hurt him (a weight too heavy to start at). A plan ahead built before it is
+ * worked out again ON ITS OWN, on a trial of the one update road (plan-update.ts: the same rebuild, the same guards), and
+ * ONLY THE PRESCRIPTION of a slot whose exercise is the same in both is carried onto his plan (the lead's decision, 21 Dec
+ * 2026: never an exercise, a slot, the order or a warm-up drill; never a weight he set or lifted); he is told after, with
+ * Undo. The rest of the new version stays the "Update my plan" offer. Every other version stays an offer.
+ * Applied in the testing week too (the offer waits for it to end), because 6's fix lives in the testing week.
+ * MARK A VERSION HERE IN THE SAME CHANGE THAT BUMPS PLAN_ENGINE_VERSION FOR A SAFETY FIX.
+ *   6 (21 Dec 2026, Builder D1): the testing week's first-session weights (a self-reported Advanced priced as
+ *     Intermediate; the ramp's target the testing week's price), after his live report of an implied max of 2.5x body weight.
+ */
+export const SAFETY_FIX_VERSIONS: readonly number[] = [6]
+
+/**
+ * WHAT A SILENT SAFETY FIX MAY CARRY (the lead's decision, 21 Dec 2026, CSCS and his "nothing changes silently"): only the
+ * PRESCRIPTION of a slot whose exercise is the same in his plan and in the rebuild, and only where the fix lives:
+ *   weeks: 'testing_week' carries into the testing week alone; 'all' into every week ahead.
+ *   setsAndReps: true carries sets and reps too, for a fix that needs them; otherwise the weight alone.
+ * Never a different exercise, an added or removed slot, a new order or a changed warm-up drill, never a heavier weight:
+ * those stay the "Update my plan" offer's. EVERY SAFETY VERSION NEEDS A LINE HERE.
+ *   line: what he is told after, NAMING THE FIX (his ruling 21 Dec 2026, "Name the fix"; his first pick, a generic line,
+ *     was a mis-tap he withdrew). A new version's sentence is his to approve.
+ *   6: the testing week alone, weight alone. Measured on his kind of plan (scripts/fixtures/safety-fix-pre-d1-plan.json,
+ *     built by the engine before D1): the rebuild keeps the later loading weeks at the old prices (weights the plan had
+ *     moved up to carry on a rebuild) and re-prices the deloads, so carrying every week put a deload at 44% of the week
+ *     before it. The later weeks are provisional until the testing week is logged, which re-prices them from what he
+ *     lifted; the unverified first-session weight is the part that could hurt him.
+ */
+export const SAFETY_FIX_REACH: Readonly<Record<number, { weeks: 'testing_week' | 'all'; setsAndReps: boolean; line: string }>> = {
+  6: { weeks: 'testing_week', setsAndReps: false, line: 'Your first-session weights were made lighter to keep you safe.' },
+}
+
+/** The versions treated as safety fixes: SAFETY_FIX_VERSIONS, or a browser driver's own list (its offer section needs none). */
+function safetyFixVersions(): readonly number[] {
+  const t = (globalThis as { __safetyFixVersionsForTest?: unknown }).__safetyFixVersionsForTest
+  return Array.isArray(t) ? t.filter((v): v is number => typeof v === 'number') : SAFETY_FIX_VERSIONS
+}
+
 const stampOf = (day: Pick<WorkoutDay, 'engine_version'>): number | null =>
   typeof day.engine_version === 'number' && Number.isFinite(day.engine_version) ? day.engine_version : null
 
@@ -91,6 +130,46 @@ export function planIsOlder(weeks: readonly MesocycleWeek[], at: PlanAhead, mayC
     && (!mayChange || mayChange(w.week_number, d.day)) && dayEngineVersion(d, max) < PLAN_ENGINE_VERSION))
 }
 
+/**
+ * THE NEWEST SAFETY FIX THE PLAN AHEAD IS MISSING, or null: a session from today on (and one the update may change,
+ * when `mayChange` is given) whose version is below a safety version. Days behind him are history and never count.
+ */
+export function pendingSafetyFix(
+  weeks: readonly MesocycleWeek[], at: PlanAhead, mayChange?: (weekNumber: number, dayName: string) => boolean,
+  fixes: readonly number[] = safetyFixVersions(),
+): number | null {
+  const max = planStamp(weeks)
+  let lowest = Infinity
+  for (const w of weeks) for (const d of w.days) {
+    if (isSessionDay(d) && isAhead(at, w.week_number, d.day) && (!mayChange || mayChange(w.week_number, d.day))) lowest = Math.min(lowest, dayEngineVersion(d, max))
+  }
+  const missing = fixes.filter(v => v <= PLAN_ENGINE_VERSION && v > lowest)
+  return missing.length > 0 ? Math.max(...missing) : null
+}
+
+/** A safety fix he undid is never applied again on its own on this phone (it stays an update he can ask for). */
+const safetyUndoneKey = (profileId: string | undefined) => `fitplan_safety_fix_undone:${profileId ?? 'anon'}`
+function safetyFixUndone(profileId: string | undefined, version: number): boolean {
+  try { return localStorage.getItem(safetyUndoneKey(profileId)) === String(version) } catch { return false }
+}
+export function rememberSafetyUndone(profileId: string | undefined, version: number): void {
+  try { localStorage.setItem(safetyUndoneKey(profileId), String(version)) } catch { /* this phone keeps nothing: asked again next open */ }
+}
+
+/**
+ * A SAFETY FIX ALREADY CARRIED (or found with nothing to carry) for this plan, on this phone: not tried again on every
+ * open. The plan is named by its start; a new plan is built at today's version and never misses a fix. Bookkeeping on
+ * the phone, never a write to his plan (the lead: if nothing changes, nothing is written). Another phone tries once and
+ * finds the same answer, because a silent fix carries only what the rebuild would price differently.
+ */
+const safetyCheckedKey = (profileId: string | undefined) => `fitplan_safety_fix_checked:${profileId ?? 'anon'}`
+function safetyFixChecked(profileId: string | undefined, version: number, planCreatedAt: string | undefined): boolean {
+  try { return localStorage.getItem(safetyCheckedKey(profileId)) === `${version}|${planCreatedAt ?? ''}` } catch { return false }
+}
+export function rememberSafetyChecked(profileId: string | undefined, version: number, planCreatedAt: string | undefined): void {
+  try { localStorage.setItem(safetyCheckedKey(profileId), `${version}|${planCreatedAt ?? ''}`) } catch { /* tried again next open */ }
+}
+
 /** What an Apply left, so its Undo can put back exactly the plan before it, and only while the plan is as it left it. */
 export interface PlanUpdateLanding {
   previous: MesocycleWeek[]
@@ -101,6 +180,8 @@ export interface PlanUpdateLanding {
   /** The line said after Apply, shown again wherever the update is drawn while its Undo lasts. */
   text: string
   at: number
+  /** Set when it was a safety fix applied on its own: its Undo is remembered, so it is not applied again. */
+  safety?: number
 }
 
 export const PLAN_UPDATE_UNDO_MS = 10 * 60 * 1000
@@ -114,6 +195,10 @@ export interface PlanUpdateMemory {
 export interface PlanUpdateController {
   /** The plan ahead may be older: no pause, no testing week, a session ahead below today's version. The trial decides. */
   outdated: boolean
+  /** A safety fix the plan ahead is missing (not paused, not undone here): App applies it on its own. Null: none. */
+  safetyFix: number | null
+  /** Applies the pending safety fix down the update's road; its line and Undo are lastApplied's. Null: nothing said. */
+  applySafetyFix(): Promise<PlanUpdateOutcome | null>
   plan(): Promise<PlanUpdateTrial>
   confirm(seedKey: string): Promise<PlanUpdateOutcome>
   /** True while an Apply from the last ten minutes could still be put back. */
@@ -156,6 +241,13 @@ function mayOfferUpdate(live: Pick<PlanUpdateLive, 'mesocycle' | 'liveWeek' | 'p
     && planIsOlder(live.mesocycle, { liveWeek: live.liveWeek, planCreatedAt: live.planCreatedAt, today: live.today })
 }
 
+/** A safety fix to apply on its own: running, not undone on this phone, missing from the plan ahead (testing week or not). */
+export function safetyFixToApply(live: Pick<PlanUpdateLive, 'mesocycle' | 'liveWeek' | 'planCreatedAt' | 'today' | 'paused' | 'profile'>): number | null {
+  if (live.mesocycle.length === 0 || live.paused) return null
+  const v = pendingSafetyFix(live.mesocycle, { liveWeek: live.liveWeek, planCreatedAt: live.planCreatedAt, today: live.today })
+  return v != null && !safetyFixUndone(live.profile.id, v) && !safetyFixChecked(live.profile.id, v, live.planCreatedAt) ? v : null
+}
+
 export function landingStillUndoable(memory: PlanUpdateMemory, now: number): boolean {
   return !!memory.landing && now - memory.landing.at <= PLAN_UPDATE_UNDO_MS
 }
@@ -168,7 +260,10 @@ export function makeLazyPlanUpdateController(live: PlanUpdateLive): PlanUpdateCo
   const now = live.now ?? (() => Date.now())
   const real = () => import('./plan-update').then(m => m.makePlanUpdateController(live))
   return {
-    outdated: mayOfferUpdate(live),
+    // A SAFETY FIX ABOUT TO BE APPLIED ON ITS OWN is not offered as well (App applies it once the server's plan is in).
+    outdated: safetyFixToApply(live) == null && mayOfferUpdate(live),
+    safetyFix: safetyFixToApply(live),
+    applySafetyFix: async () => (await real()).applySafetyFix(),
     plan: async () => (await real()).plan(),
     confirm: async seedKey => (await real()).confirm(seedKey),
     canUndo: () => landingStillUndoable(live.memory, now()),

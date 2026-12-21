@@ -343,9 +343,18 @@ const meal = (slot: string, idx: number, name: string, ingredients: { name: stri
 // left them: a longer session's shape, no version stamp), for verify:plan-update. Every other stored plan here is one
 // saved by today's version (an INPUT too: the stamp the rows carry), so no other driver is offered the update.
 const PLAN_OLDER = new URLSearchParams(location.search).has('plan-older')
+// ?testing-heavy (with ?plan-older): the older engine priced the TESTING WEEK half again heavier (an INPUT: the weights
+// the rows carry, as a plan saved before the first-session fix printed them), for verify:plan-update's safety fix.
+const TESTING_HEAVY = new URLSearchParams(location.search).has('testing-heavy')
+const heavier = (e: { suggested_load_kg?: number | null; suggested_load?: string; per_set_load?: { set_number: number; load_kg: number; display: string }[] | null }) => {
+  if (e.suggested_load_kg == null || e.suggested_load_kg <= 0) return e
+  const kg = Math.round((e.suggested_load_kg * 1.5) / 2.5) * 2.5
+  return { ...e, suggested_load_kg: kg, suggested_load: `~${kg}kg`, per_set_load: e.per_set_load ? e.per_set_load.map(p => ({ ...p, load_kg: kg, display: `~${kg}kg` })) : e.per_set_load }
+}
 const storedWeeks = PLAN_OLDER ? (() => {
   setRandomSource(seededRngFromKey('app-boot:older'))
-  return generateMesocycle({ ...profileRow, session_duration_preference: '90+' } as unknown as UserProfile)
+  const older = generateMesocycle({ ...profileRow, session_duration_preference: '90+' } as unknown as UserProfile)
+  return TESTING_HEAVY ? older.map(w => (w.isCalibrationWeek ? { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(heavier) })) } : w)) : older
 })() : stampEngineVersion(weeks, { liveWeek: 1 })
 
 // ?block-half: five sessions trained in the plan's first four weeks (an INPUT: the days he trained), on its first five
