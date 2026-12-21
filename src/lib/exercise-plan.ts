@@ -4673,7 +4673,9 @@ function clampForCoherence(ex: Exercise, entry: ExerciseEntry, targetKg: number)
   if (loadSetByAnotherRoad(ex)) return
   const before = ex.suggested_load_kg
   rebuildLoadForExercise(ex, entry, targetKg)
-  if (before != null && ex.suggested_load_kg != null && ex.suggested_load_kg < before && !ex.load_hold) ex.load_hold = 'coherence'
+  // A STEP TOO BIG TO TAKE explains a weight that does not move, never one moved DOWN (Builder D1, 21 Dec 2026): a lowering
+  // over 'unaffordable_step' is this pass's, so it says 'coherence' (calibration-anchor.ts reads a settle the same way).
+  if (before != null && ex.suggested_load_kg != null && ex.suggested_load_kg < before && (!ex.load_hold || ex.load_hold === 'unaffordable_step')) ex.load_hold = 'coherence'
 }
 
 export function enforceLoadCoherence(days: WorkoutDay[]): void {
@@ -9770,7 +9772,7 @@ export function generateMesocycle(
       const isCalibrationWeek = weekCounter === 1 && !canSkipCalibration
 
       // THE CALIBRATION RAMP (calibration-ramp.ts, Builder B5g, 12 Dec 2026; the rulebook's T8): on the testing week each
-      // day's main lift (one per pattern) builds up in the session to a target set priced at the estimate itself, and at
+      // day's main lift (one per pattern) builds up in the session to a target set at the testing week's price (D1, 21 Dec), and at
       // every later block start to a short ramp from the carried estimate (his 12 Dec "Go with the build-up in the
       // session"). The exclusions are calibration-ramp.ts's, decided once; an excluded lift keeps the testing week.
       const rampKind: CalibrationRampKind | null = isCalibrationWeek ? 'first' : w === 1 && blockIndex > 0 ? 'block' : null
@@ -9853,7 +9855,7 @@ export function generateMesocycle(
         // within-tier (an accessory is only ever replaced by an accessory),
         // so the RANK the anchor is chosen on cannot change — only the name.
         const promotedAnchor = dayAnchorExercise(day.exercises)
-        // The testing week's ramp lifts on this day, priced at the estimate below (no discount).
+        // The testing week's ramp lifts on this day (their price is the testing week's, D1; the set names their rows).
         const firstRampSlots = rampKind === 'first'
           ? new Set(rampMainSlots(day.exercises).filter(i => rampLevelFor(getExerciseEntry(day.exercises[i].name)) === 'full'))
           : null
@@ -10435,7 +10437,8 @@ export function generateMesocycle(
             }
 
 
-            // A RAMP LIFT IS PRICED AT THE ESTIMATE: the ramp in the session tests it (calibration-ramp.ts).
+            // A RAMP LIFT IS PRICED AT THE TESTING WEEK'S DISCOUNT, like every other testing-week lift (Builder D1, 21 Dec
+            // 2026; it was the undiscounted estimate): the build-up in the session and set 1's answer take it up from there.
             const rampPriced = !!firstRampSlots?.has(exIdx)
             if (rampPriced) rampPricedByDay.set(day.day, (rampPricedByDay.get(day.day) ?? new Set()).add(dbEntry.name))
             load = prescribeLoad(dbEntry, profile, {
@@ -10443,7 +10446,7 @@ export function generateMesocycle(
               isFirstBlock: blockIndex === 0,
               sets,
               phase,
-              isCalibrationWeek: isCalibrationWeek && !rampPriced,
+              isCalibrationWeek,
               ...(rampPriced ? { calibrationRamp: true } : {}),
               knownWorkingWeights,
               forceStartingWeightKg,

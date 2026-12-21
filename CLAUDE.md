@@ -1978,8 +1978,9 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   `test:exercise-consistency`, `test:advanced-lifter`
 - **The first-session calibration ramp (B5g, the rulebook's T8 and Decision 1's printed-plan half; CSCS, mine;
   `calibration-ramp.ts`, `docs/plans/b5-batch2.md` D)**: in the testing week each day's main lift (the first tier-1 lift
-  of each pattern) builds up in the session (40% x 8, 60% x 5, 80% x 3) to set 1, priced at the estimate itself (no
-  testing-week discount) and shown as "Build up to about X for N reps, 2 or 3 left in the tank"; accessories keep the
+  of each pattern) builds up in the session (40% x 8, 60% x 5, 80% x 3) to set 1, priced at the TESTING WEEK'S PRICE
+  (CHANGED 21 Dec 2026, Builder D1, CSCS: it was "the estimate itself, no testing-week discount"; see the D1 line below)
+  and shown as "Build up to about X for N reps, 2 or 3 left in the tank"; accessories keep the
   testing week; a 20-30 minute session adds no rungs (set 1 is the test). The max is read from the log, never stored
   (`setEstimatedMaxKg`, one function with the testing week's read), and every LATER block prices a ramp lift from it at
   its own reps and effort, one session's move a week, under the kit, the deload its fraction (`priceLaterBlocksFromMax`).
@@ -1995,6 +1996,14 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   **`calibration_not_conservative` and `load_not_progressing` counts before 12 Dec 2026 are not comparable** (a ramp
   lift is printed at the estimate and holds there unlogged while its reps climb). `test:calibration-ramp`,
   `verify:calibration-ramp`
+- **An unverified first-session target is one most people giving his answers can land (Builder D1, 21 Dec 2026; CSCS,
+  mine; his live report: Advanced, 86 kg, Deadlifts "build up to about 152.5 kg for 8-10", an implied max of 2.5x body
+  weight)**: the TESTING WEEK reads a self-reported Advanced as Intermediate (`pricedLevel`), and the full ramp's target
+  is the testing week's own price (0.85 intermediate/advanced, 0.70 novice), so his deadlift is 102.5, squat 77.5, bench
+  52.5. Outside the testing week the advanced row stands (his 32 kg swing); a stated or logged number is never capped;
+  the card's stand-down never discounts twice. **`calibration_load_ceiling` now holds full-ramp lifts too, and on-plan
+  load figures for testing-week ramp lifts before 21 Dec 2026 are not comparable.** `test:first-session-estimate`,
+  `measure:first-session-targets`, `test:calibration-ramp`, `verify:calibration-ramp`
 - **A new block's main lift is built up to in its first session, in place of the block-start offer: HIS RULING 12 Dec
   2026, "Go with the build-up in the session"** (relayed by the lead). It REVERSES his 10 Oct "Offer it" for MAIN lifts
   only (a two-rung ramp, 50% and 75%, to set 1 at the carried weight; its answer re-anchors the rest of the block, up or

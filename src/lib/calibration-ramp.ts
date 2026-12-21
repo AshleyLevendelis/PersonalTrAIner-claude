@@ -6,8 +6,16 @@
 // "How was set N?" answer climb from there: one week at a discount, not a test. For each day's MAIN lift (one per
 // movement pattern), the build-up before the working sets is now a calibration ramp: 8 light reps, then about 20-25%
 // steps with the reps falling, to a TARGET set of the day's reps with 2 or 3 left in the tank. Set 1 of the working sets
-// IS the target set (the existing "How was set 1?" is asked there); the printed weight beside it is the estimate itself,
-// shown as "aim for about X". Accessories keep the testing week as it was: a ramp per accessory would cost the session.
+// IS the target set (the existing "How was set 1?" is asked there); the printed weight beside it is shown as "aim for about
+// X". Accessories keep the testing week as it was: a ramp per accessory would cost the session.
+//
+// THE TARGET IS THE TESTING WEEK'S PRICE, NOT THE ESTIMATE (Builder D1, 21 Dec 2026; CSCS, mine; it REPLACES "priced at
+// the estimate itself, no testing-week discount"). His live report: an 86 kg man who ticked Advanced was asked to build up
+// to Deadlifts 152.5 kg x 8-10 with 2-3 in reserve (an implied max of 2.5x body weight) in a session the app had never
+// seen him lift. An unverified target set is aimed where most people giving his answers can land it, not at the middle
+// of the table: the testing week's discount (0.85 intermediate/advanced, 0.70 novice) on an estimate that reads Advanced
+// as Intermediate (load-prescription.ts pricedLevel). The build-up and set 1's answer take it up from there in the same
+// session, and the later blocks are priced from what he lifts (item 4, unchanged).
 //
 // AT EACH BLOCK START (and so on a new close variation, which only ever starts at a block start: main-lift-variation.ts)
 // the main lift's first session is a SHORT ramp (two rungs) to the target set from the carried estimate, and its answer

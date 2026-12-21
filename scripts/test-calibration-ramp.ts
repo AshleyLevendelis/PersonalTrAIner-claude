@@ -158,7 +158,8 @@ check('the warm-up\'s minutes count the ramp\'s sets (75 s each, as every build-
 check('the day\'s warm-up block lists the same ladder for it', week1.days.every(d => d.exercises.filter(e => e.calibration_ramp).every(e => d.warmup == null || d.warmup.ramp_ups.some(r => r.exercise === e.name && r.sets.map(s => `${s.load_percent}x${s.reps}`).join(',') === FIRST))))
 const priced = (ex: Exercise, calibration: boolean) => prescribeLoad(getExerciseEntry(ex.name)!, p, { targetRpeLabel: ex.intensity || '', isFirstBlock: true, sets: ex.sets, repRangeLabel: ex.reps, phase: week1.phase_label?.toLowerCase(), isCalibrationWeek: calibration, ...(calibration ? {} : { calibrationRamp: true }) }).starting_weight_kg
 const rampPrices = ramped1.map(e => ({ n: e.name, kg: e.suggested_load_kg, est: priced(e, false), disc: priced(e, true) }))
-check('a ramp lift is printed at the estimate, above the testing week\'s discounted price', rampPrices.every(r => r.kg != null && r.disc != null && r.kg > r.disc && r.kg >= (r.est ?? 0) * 0.95), rampPrices)
+// D1 (21 Dec 2026): it WAS printed at the estimate; an unverified target set is now the testing week's own price.
+check('a ramp lift is printed at the testing week\'s discounted price, below the estimate (D1)', rampPrices.length > 0 && rampPrices.every(r => r.kg != null && r.disc != null && r.kg === r.disc && r.kg < (r.est ?? 0)), rampPrices)
 const acc1 = week1.days.flatMap(d => d.exercises.filter(e => !e.calibration_ramp && e.suggested_load_kg != null && e.tier !== 'tier_0_primer'))
 const accPrices = acc1.map(e => ({ n: e.name, kg: e.suggested_load_kg, disc: priced(e, true), est: priced(e, false) }))
 check('fixture: week 1 has loaded accessories whose estimate is over their discount', accPrices.some(a => (a.est ?? 0) > (a.disc ?? 0)), accPrices)
@@ -338,12 +339,14 @@ check('a short session\'s cue makes set 1 the test', /^Set 1 finds your weight: 
 check('no ramp, no cue; a weight held at his stated limit keeps the testing week\'s own cue',
   rampCueFor({ ...benchW1, calibration_ramp: undefined }) === null && rampCueFor({ ...benchW1, load_hold: 'stated_limit' }) === null)
 const down = withRampStoodDown(benchW1, EASED(p), p)
-const wantKg = prescribeLoad(bench, p, { forceStartingWeightKg: (benchW1.suggested_load_kg ?? 0) * testingWeekFactor(p) }).starting_weight_kg
-check('first session back after a break: the ramp stands down (no ramp, the usual build-up, the testing week\'s discount)',
-  down.calibration_ramp == null && scheme(down) !== FIRST && down.suggested_load_kg === wantKg && (down.suggested_load_kg ?? 0) < (benchW1.suggested_load_kg ?? 0), { kg: down.suggested_load_kg, wantKg, s: scheme(down) })
+// D1: the printed weight IS the testing week's price now, so standing down keeps it for a lifter whose factor reads the same.
+const wantKg = benchW1.suggested_load_kg
+check('first session back after a break: the ramp stands down (no ramp, the usual build-up, the printed testing-week weight kept: D1)',
+  down.calibration_ramp == null && scheme(down) !== FIRST && down.suggested_load_kg === wantKg && wantKg != null, { kg: down.suggested_load_kg, wantKg, s: scheme(down) })
 const knee = withRampStoodDown(ramped1.find(e => (getExerciseEntry(e.name)?.loads_joints ?? []).includes('knee')) ?? benchW1, KNOWN({ ...p, injuries: ['knee', 'shoulder', 'lower_back'] } as UserProfile), { ...p, injuries: ['knee', 'shoulder', 'lower_back'] } as UserProfile)
 check('a joint flagged since (a temporary ease-off on the profile the card is given): stood down', knee.calibration_ramp == null)
-const kgAt = (f: number) => prescribeLoad(bench, p, { forceStartingWeightKg: (benchW1.suggested_load_kg ?? 0) * f }).starting_weight_kg
+// D1: the printed weight is at the most generous testing-week factor (0.85), so a stand-down to factor f is printed x f / 0.85.
+const kgAt = (f: number) => prescribeLoad(bench, p, { forceStartingWeightKg: (benchW1.suggested_load_kg ?? 0) * Math.min(1, f / 0.85) }).starting_weight_kg
 const noProf = withRampStoodDown(benchW1, KNOWN(undefined), undefined)
 check('no profile read: stood down (not known)', noProf.calibration_ramp == null)
 check('...and the WEIGHT is the smallest testing-week discount (0.55), never the estimate (H3)', noProf.suggested_load_kg === kgAt(0.55) && (noProf.suggested_load_kg ?? 0) < (benchW1.suggested_load_kg ?? 0), [noProf.suggested_load_kg, kgAt(0.55)])
@@ -1136,7 +1139,8 @@ console.log('\n10. Builder B7 (the lead\'s items 8-10): a ramp logged by any roa
 
   // ITEM 10: the coach quotes the card's own weight for today's ramp.
   const firstRow = day1.exercises.find(e => e.calibration_ramp === 'first')!
-  const stoodDown = withRampStoodDown(firstRow, RAMP_NOT_KNOWN_TODAY, p)
+  // D1: with the profile read, a stand-down keeps the printed (testing-week) weight; with it NOT read it comes down (H3).
+  const stoodDown = withRampStoodDown(firstRow, RAMP_NOT_KNOWN_TODAY, undefined)
   check('fixture: the card stands today\'s first ramp down to a lighter weight', stoodDown.suggested_load_kg != null && stoodDown.suggested_load_kg < (firstRow.suggested_load_kg ?? 0), [firstRow.suggested_load_kg, stoodDown.suggested_load_kg])
   const doses = (todayRows: Exercise[] | null | undefined) => buildCoachLiftDoses({ days: [day1], todayDayName: day1.day, calibrationWeek: true, todayRows })
   const dose = (todayRows: Exercise[] | null | undefined, name: string) => doses(todayRows).find(d => d.name === name)

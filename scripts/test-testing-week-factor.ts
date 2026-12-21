@@ -8,7 +8,7 @@
 // implement. In the testing week an "Easy" set past the range moves the next set by what it showed (at most 20%), and
 // a warm-up swing is two thirds of its easy estimate, rounded down to a real bell.
 // ---------------------------------------------------------------------------
-import { prescribeLoad, probeNextKg } from '../src/lib/load-prescription'
+import { prescribeLoad, probeNextKg, pricedLevel } from '../src/lib/load-prescription'
 import { ballisticPrimerKg, primerPrescription, resolveLoadFields, PRIMER_INTENSITY, KETTLEBELL_SIZES_KG } from '../src/lib/warmup'
 import { getExerciseEntry } from '../src/lib/exercise-db'
 import { generateMesocycle, setRandomSource, resetRandomSource } from '../src/lib/exercise-plan'
@@ -26,7 +26,9 @@ const LIFTS: [string, string][] = [['Barbell Squats', '11-13'], ['Barbell Bench 
 console.log('\n1. Intermediate and advanced start near the estimate on every implement; a beginner as before')
 for (const exp of ['intermediate', 'advanced']) {
   const p = person('male', 85, exp)
-  const rows = LIFTS.map(([n, r]) => ({ n, t: price(n, p, r, true), full: price(n, p, r, false) }))
+  // D1 (21 Dec 2026): the testing week reads an unproven Advanced as Intermediate, so "the estimate" is at that level.
+  const asTested = person('male', 85, pricedLevel(exp))
+  const rows = LIFTS.map(([n, r]) => ({ n, t: price(n, p, r, true), full: price(n, asTested, r, false) }))
   // 0.85 of the estimate, within one rounding step either way (2.5 kg on a bar, 2 kg on a dumbbell).
   check(`85 kg man, ${exp}: every testing-week price is about 0.85 of the estimate`, rows.every(x => x.full > 0 && x.t >= x.full * 0.85 - 2.5 && x.t <= x.full * 0.85 + 2.5), rows)
 }
@@ -71,7 +73,7 @@ for (const exp of ['intermediate', 'advanced']) {
 {
   // FROM 60, AT MOST 0.70 (MUST 4): an intermediate or advanced lifter of 62 tests at the novice's margin; a beginner
   // keeps 0.55; a 59-year-old keeps 0.85.
-  const at = (age: number, exp: string) => { const p = person('male', 85, exp, { age }); return { t: price('Deadlifts', p, '11-13', true), full: price('Deadlifts', p, '11-13', false) } }
+  const at = (age: number, exp: string) => { const p = person('male', 85, exp, { age }); return { t: price('Deadlifts', p, '11-13', true), full: price('Deadlifts', person('male', 85, pricedLevel(exp), { age }), '11-13', false) } }
   const old = at(62, 'advanced'), young = at(59, 'advanced'), oldBeg = at(62, 'beginner')
   check(`62, advanced: testing deadlift about 0.70 of the estimate (${old.t} of ${old.full})`, old.t <= old.full * 0.70 + 2.5 && old.t >= old.full * 0.70 - 2.5, old)
   check(`59, advanced: still about 0.85 (${young.t} of ${young.full})`, young.t >= young.full * 0.85 - 2.5, young)
