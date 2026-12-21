@@ -26,7 +26,7 @@ import { checkSpendCap, CHAT_CAP } from "../_shared/spend-cap.ts";
 import { resolvePlainReply, resolveToolReply, SAVE_NUDGE, ANNOUNCES_THE_SAVE, ADVICE_NUDGE, EVALUATION_NUDGE, NUMBERS_NUDGE, type ReplyCheck, type ToolReplyOptions } from "./tool-reply.ts";
 import { detectPlanClaim, planClaimFloorText } from "../_shared/plan-claim.ts";
 import { routeTakeBack } from "./undo-route.ts";
-import { routeNoGym } from "./home-route.ts";
+import { routeDesignAsk, routeNoGym } from "./home-route.ts";
 import { kitHeLacks, kitNudge, kitFloor, type KitMiss } from "./kit-check.ts";
 import { weatherClaim, WEATHER_NUDGE, weatherFloor } from "./weather-check.ts";
 import { namedDayToAdd, namedDayNudge } from "./named-day-add.ts";
@@ -3241,7 +3241,7 @@ FUNCTION CALL RULES (CRITICAL):
 - Trigger propose_lift_effort when they tell you how one of today's lifts felt ('that bench felt easy'): the app records it as the Exercise screen's own question does, and the next weight follows it.
 - Trigger propose_meals_elsewhere when a meal is cooked for them on set weekdays ('lunch at work Monday to Friday'); propose_freestyle_day when they want ONE day to eat what they like; propose_cardio_days when they want a number of cardio days a week; propose_macro_split for one of the four split presets. Each is a card; never off a maybe or one occasion.
 - Trigger propose_exercise_dose when they ask for different sets, reps or weight on ONE exercise ('make bench 5 sets', 'put my squat at 100'): send only the numbers they gave. 'Heavier' or 'more weight' on ONE lift is this tool, never the day's volume change; with no number, answer the question and ask what weight they have in mind. The app says what it costs and lets them do it; only a weight over their kit's limit or the pregnancy rules are refused, and the card says why.
-- Trigger propose_own_workout when they want a workout of THEIR OWN rather than the plan's: started now ('let's do my own session today: bench, rows, curls') or saved for later ('set me up push-ups, squats and lunges for Saturday'). With no exercises named, ask what they want; away from any gym today with nothing named is design 'no_kit' with the minutes they said (the app builds it); kit they name, machines, a circuit or intervals asked for as the workout is design 'designed'. AT A GYM TODAY they stay on the gym tools, however short, busy or kit-poor the gym is. A time they name ('tomorrow morning') is the day it is for, never mode 'start'; on a day holding a plan session the app asks whether it goes instead of it or as well (say the recovery cost in one line if both). Pass only what they named. Never describe how the app's screens work.
+- Trigger propose_own_workout when they want a workout of THEIR OWN rather than the plan's: started now ('let's do my own session today: bench, rows, curls') or saved for later ('set me up push-ups, squats and lunges for Saturday'). A circuit, intervals or a quick workout asked for with no exercises named is the app's to design ('you decide' is that too): never ask them to name the moves for it. Any other workout with no exercises named, ask what they want; away from any gym today with nothing named is design 'no_kit' with the minutes they said (the app builds it); kit they name, machines, a circuit or intervals asked for as the workout is design 'designed'. AT A GYM TODAY they stay on the gym tools, however short, busy or kit-poor the gym is. A time they name ('tomorrow morning') is the day it is for, never mode 'start'; on a day holding a plan session the app asks whether it goes instead of it or as well (say the recovery cost in one line if both). Pass only what they named. Never describe how the app's screens work.
 - Trigger propose_train_today when today is a rest day and they ASK to train today ("add a weight session just for today", "give me a session today"). Never answer that with "there's no session to swap": a rest day has nothing to swap, and that is not an answer to a request to train.
 - ASKED FOR SOMETHING THE PLAN ADVISES AGAINST, OFFER IT WITH THE REASON. Training on a rest day, an extra session, heavy legs the day before a hard run: say in one or two lines what it costs and the better option if there is one, then offer it. Only something unsafe is refused (a red-flag symptom, an allergen, a load the app will not prescribe). "I can't" and "there's nothing to change" are never the whole reply to a request; say what you CAN do instead.
 - Answer exercise form/technique questions ("How do I do X?", "What muscles does X work?") directly in your text response, in the how-to shape §1 gives: the one to three cues that matter most for this person as short numbered lines, then the "Full form guide" offer. Target muscles, common mistakes and further tips belong in the full guide, when they ask for it — never all in the first answer.
@@ -4006,6 +4006,13 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
     const noGym = routeNoGym(parts, message, typeof context?.current_local_date === "string" ? context.current_local_date : null);
     if (noGym.rerouted) console.log(`no-gym rerouted ${noGym.rerouted}`);
     parts = noGym.parts;
+    // A DESIGN HE ASKED FOR, ANSWERED IN WORDS (his live report, 20 Dec 2026; home-route.ts routeDesignAsk): no tool
+    // called on a message asking the app to design (a circuit, intervals, no gym today) becomes the designed-workout card.
+    if (!detailTurn) {
+      const designAsk = routeDesignAsk(parts, message, typeof context?.current_local_date === "string" ? context.current_local_date : null);
+      if (designAsk.rerouted) console.log(`design-ask rerouted ${designAsk.rerouted}`);
+      parts = designAsk.parts;
+    }
 
     const functionCallPart = parts.find((p: { functionCall?: unknown }) => p.functionCall);
 

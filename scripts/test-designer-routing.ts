@@ -32,15 +32,15 @@ import { planStopsOn, newPlanLift } from '../src/lib/own-workout-plans'
 import { staleDesignerSwaps, recheckDesignerSwaps, recordDesignerSwaps, readDesignerSwaps, swapsToRelease, forgetDesignerSwaps, readDesignerSwapNotice, designerSwapNoticeText } from '../src/lib/designer-swaps'
 import { repeatStillAllowed } from '../src/lib/own-workout-repeat'
 import { minutesSaid, minutesStated, noGymForKindCard, OFFER_RULES } from '../src/lib/offer-rules'
-import { routeNoGym } from '../supabase/functions/chat-gemini/home-route'
-import { homeKitHolds } from '../src/lib/workout-designer'
+import { routeNoGym, routeDesignAsk } from '../supabase/functions/chat-gemini/home-route'
+import { homeKitHolds, designHasNoGym } from '../src/lib/workout-designer'
 import { clearSwapIfNamed } from '../src/lib/daily-tracking'
 import { setSupabaseClient } from '../src/lib/supabase'
 import { workoutWhen } from '../src/lib/workout-when'
 import { LEVEL_NOT_READ } from '../src/lib/training-level'
 import { INJURIES_NOT_READ } from '../src/lib/injuries-known'
 import type { UserProfile } from '../src/lib/types'
-import { noGymWorkout, offerWordsProblem, GYM_SESSION_TOOLS, designerWanted, saysAtHome, weekdaysSaid, saysRecurring, kitSaid, saysKitOnly, formatSaid, saysNoGym, itemsNamedByHim, designAsked } from '../src/lib/offer-rules'
+import { noGymWorkout, offerWordsProblem, GYM_SESSION_TOOLS, designerWanted, saysAtHome, weekdaysSaid, saysRecurring, kitSaid, saysKitOnly, formatSaid, saysNoGym, itemsNamedByHim, designAsked, designAskWorkout } from '../src/lib/offer-rules'
 
 let ran = 0
 let failures = 0
@@ -411,7 +411,7 @@ async function main() {
     const homeDesign = designForProfile({ profile: home, exclusions: [], date: TODAY, planned: null, minutes: 30, kit: null, noGym: !homeKitHolds(home, 'training at home today'), homeKit: homeKitHolds(home, 'training at home today'), profileAllows: eq => ['dumbbells', 'dumbbell', 'bench', 'bodyweight'].includes(eq), format: 'strength' })
     const awayDesign = designForProfile({ profile: home, exclusions: [], date: TODAY, planned: null, minutes: 30, kit: null, noGym: !homeKitHolds(home, 'in a hotel today'), homeKit: homeKitHolds(home, 'in a hotel today'), profileAllows: eq => ['dumbbells', 'dumbbell', 'bench', 'bodyweight'].includes(eq), format: 'strength' })
     check('...so his design uses his own dumbbells, and says nothing of kit he did not name; in a hotel it is bodyweight', homeDesign.items.some(i => /Dumbbell/.test(i.exercise ?? '')) && !homeDesign.notes.some(n => /(?:isn't|aren't) in it/.test(n)) && !awayDesign.items.some(i => /Dumbbell/.test(i.exercise ?? '')), [homeDesign.items.map(i => i.exercise), awayDesign.items.map(i => i.exercise)])
-    check('the chat reads it for the design and for his own list', /noGym: \(rawArgs\.design === 'no_kit' \|\| saysNoGym\(said\)\) && !homeKitHolds\(poolProfile, said\),\s*homeKit: homeKitHolds\(poolProfile, said\)/.test(src) && /return saysNoGym\(said\) && !homeKitHolds\(poolProfile, said\) \? kitAllowance\(\[\]\) : null/.test(src))
+    check('the chat reads it for the design and for his own list', /noGym: designHasNoGym\(rawArgs\.design, poolProfile, said\),\s*homeKit: homeKitHolds\(poolProfile, said\)/.test(src) && /return saysNoGym\(said\) && !homeKitHolds\(poolProfile, said\) \? kitAllowance\(\[\]\) : null/.test(src))
   }
 
   console.log('\n9. The low list')
@@ -433,6 +433,41 @@ async function main() {
   const pats = weekly.items.map(i => getExerciseEntry(i.exercise ?? '')?.movement_pattern ?? '')
   check('with no day\'s focus: a squat or hinge, a push, a pull and trunk work', pats.some(p => /knee_dominant|hip_hinge|single_leg/.test(p)) && pats.some(p => /push/.test(p)) && pats.some(p => /pull/.test(p)) && weekly.items.some(i => ['Plank', 'Dead Bug', 'Side Plank', 'Bird Dog', 'Pallof Press', 'Dumbbell Woodchop'].includes(i.exercise ?? '')), pats)
   check('the chat designs a weekly one with no day\'s focus, and says it is full-body', /wantsDesign && !repeat \? sessionForDate/.test(src) && /designed && repeat && designed\.format === 'strength' \? \[\{ severity: 'info' as const, text: DESIGNER_WORDS\.weeklyFullBody \}\]/.test(src))
+
+  console.log('\n13. A circuit he asked for gets the card even when the coach answers in words (his live report, 20 Dec 2026)')
+  const ASKS = ['Can you give me a quick 15min circuit for today?', 'can you give me a quick 15 min circuit', 'quick 15 min circuit please', 'give me a 15 minute circuit', 'can I have a quick circuit today?', 'make me a 20 minute HIIT circuit', 'give me a bodyweight circuit', 'build me a tabata']
+  for (const a of ASKS) {
+    const w = designAskWorkout(a, TODAY)
+    check(`"${a}" becomes the designed workout, today, no moves of the model's`, !!w && w.tool === 'propose_own_workout' && w.args.date === TODAY && w.args.design === 'designed' && Array.isArray(w.args.items) && (w.args.items as unknown[]).length === 0, w)
+  }
+  check('...with HIS minutes (15), never the model\'s', designAskWorkout(ASKS[0], TODAY)?.args.minutes === 15 && designAskWorkout(ASKS[3], TODAY)?.args.minutes === 15)
+  const textOnly = [{ text: 'What do you want in it? Name the exercises and I\'ll set it up.' }]
+  const routed = routeDesignAsk(textOnly, ASKS[0], TODAY)
+  check('the server turns a words-only reply into the propose_own_workout call, and drops the words', routed.rerouted === 'text->propose_own_workout' && routed.parts.length === 1 && routed.parts[0].functionCall?.name === 'propose_own_workout' && !routed.parts.some(p => p.text), routed)
+  const called = routeDesignAsk([{ text: 'Here you go' }, { functionCall: { name: 'propose_own_workout', args: { design: 'designed', items: [] } } }], ASKS[0], TODAY)
+  check('...a turn that already called a tool is left exactly as it is', called.rerouted === null && called.parts.length === 2 && called.parts[1].functionCall?.args?.design === 'designed')
+  const NOT_ASKS = ["I did a circuit yesterday", "what's a circuit?", "what is a circuit", "I've got a circuit class tonight", "I did a 15 min circuit this morning, felt great",
+    'give me a circuit of burpees, squats and push-ups', 'can you give me a circuit, my knee hurts a bit', 'a circuit or a run today?', 'should I do a circuit today', 'Do I need to do the intervals at the end or can I skip them?',
+    'Can you shorten today, make it 30 mins with no HIIT finisher', "I can't make it to the gym today", 'I only have a kettlebell', "I'm in a hotel tonight, 20 mins"]
+  for (const n of NOT_ASKS) check(`no card on "${n}" (a mention, a question, his own moves, pain, or the coach's call on place)`, designAskWorkout(n, TODAY) === null && routeDesignAsk(textOnly, n, TODAY).rerouted === null)
+  const gymDay = [...KEEP, ...MOVE, ...FOURTH_REVIEW, ...TUNING.map(m => m.said), ...HELD_OUT.map(m => m.said)]
+  const fired = gymDay.filter(m => designAskWorkout(m, TODAY))
+  check(`never on the routing corpus's gym-day and no-gym lines (${gymDay.length}): where he trains is the coach's call`, gymDay.length > 250 && fired.length === 0, fired.slice(0, 5))
+  const server = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
+  const atNoGym = server.indexOf('routeNoGym(parts, message'), atDesign = server.indexOf('routeDesignAsk(parts, message'), atCall = server.indexOf('const functionCallPart = parts.find(')
+  check('the coach\'s server runs it after the no-gym route, before the tool dispatch, never on a More detail turn', atNoGym > 0 && atDesign > atNoGym && atCall > atDesign && /if \(!detailTurn\) \{\s*const designAsk = routeDesignAsk\([^;]*\);[\s\S]{0,160}?\bparts = designAsk\.parts;/.test(server), { atNoGym, atDesign, atCall })
+  check('the coach is told a circuit asked for is the app\'s to design, never to ask for the moves', /A circuit, intervals or a quick workout asked for with no exercises named is the app's to design/.test(server))
+
+  console.log('\n14. "Bodyweight" and "at home" on a gym profile design bodyweight moves')
+  const gymAllows = () => true
+  for (const said of ['give me a bodyweight circuit', 'give me a circuit at home', 'can you give me a 15 min circuit at home', 'No, just bodyweight circuit']) {
+    const d = designForProfile({ profile: base(), exclusions: [], date: TODAY, planned: null, minutes: 15, kit: kitSaid(said), noGym: designHasNoGym('designed', base(), said), homeKit: homeKitHolds(base(), said), profileAllows: gymAllows, format: 'circuit' })
+    const kitted = d.items.filter(i => { const e = getExerciseEntry(i.exercise ?? i.cardio ?? ''); return !!e && e.equipment.some(q => q !== 'bodyweight') })
+    check(`full gym, "${said}": every move is bodyweight`, d.items.filter(i => getExerciseEntry(i.exercise ?? i.cardio ?? '')).length >= 3 && kitted.length === 0, kitted.map(i => i.exercise ?? i.cardio))
+  }
+  const plain = designForProfile({ profile: base(), exclusions: [], date: TODAY, planned: null, minutes: 20, kit: kitSaid('give me a circuit'), noGym: designHasNoGym('designed', base(), 'give me a circuit'), homeKit: false, profileAllows: gymAllows, format: 'circuit' })
+  check('...while "give me a circuit" at the gym may use his gym kit (the contrast)', plain.items.some(i => { const e = getExerciseEntry(i.exercise ?? i.cardio ?? ''); return !!e && e.equipment.some(q => q !== 'bodyweight') }), plain.items.map(i => i.exercise ?? i.cardio))
+  check('"bodyweight circuit" is no kit; a home-gym trainee "at home" keeps his own kit', !!kitSaid('give me a bodyweight circuit')?.none && !designHasNoGym('designed', base({ equipment_access: 'home_gym' }), 'give me a circuit at home') && designHasNoGym('designed', base(), 'give me a circuit at home'))
 
   await done
   console.log(`\n${ran} checks ran.`)

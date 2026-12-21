@@ -2,6 +2,95 @@
 
 Newest first. One line each.
 
+- [ ] **THE COACH'S CIRCUIT GAPS (Builder C2), 20 DEC 2026, branch `claude/coach-circuit-gaps` (from main). His live report
+  that day, from the OLD deployed coach: "Can you give me a quick 15min circuit for today?" was answered "Name the exercises",
+  then dumbbell moves, then "Squats, Push-ups, Reverse Lunges, and Planks for 45 seconds each. 3 rounds total with 60 seconds
+  rest" with a "3 × 45s, 1 min rest" Start button under it. Needs the `chat-gemini` deploy and frontend on merge; an exam
+  run for the new case. NOT merged.** Four changes:
+  (1) THE TIMER BUTTON NO LONGER MISREADS A LIST OF MOVES (`round-reader.ts namesSeveralMoves`, server copy synced): moves
+  sharing one work time ("45 seconds each", "45s per exercise", "each move for 30s", "rest between moves", "4 exercises")
+  get NO button. Checked first: the round timer has ONE rest for every interval and its stations are words only, so it
+  cannot run moves back to back with a longer rest between rounds; 12 × 45/0 drops the round rest, 3 × 45/60 is a quarter of
+  the work. CSCS (mine): the prescribed work and rest ARE the session, a timer that runs a different one is worse than none,
+  and a circuit the APP designs has its own Start. "Each side/leg/round" still reads as one interval. NOT caught: a bare
+  list with no "each" ("squats, push-ups and lunges: 3 rounds of 45s on, 15s off") still draws a 3-round button; named.
+  (2) A SERVER BACKSTOP (`offer-rules.ts designAskWorkout`, `home-route.ts routeDesignAsk`, after `routeNoGym`, never on
+  a More detail turn): a turn where the model calls NO tool on a message that ASKS FOR A SHAPE (formatSaid: circuit,
+  stations, intervals, HIIT, tabata, AMRAP, EMOM, For Time) becomes the `propose_own_workout` call (design, today, his
+  minutes), so it runs the tool's road and the client card is unchanged. DEVIATION FROM THE BRIEF, flagged: it keys on the
+  SHAPE only, not the whole designerWanted/designAsked reading. Measured on the routing corpus, designerWanted (its
+  no-gym and kit-only halves) fires on 125 of 161 tuning lines, mostly gym-day messages ("can't get to the gym till 7,
+  shorten it", "what if I was in a hotel?"), and where he trains is the coach's call (H7). The shape-only version fires on 0
+  of 286 gym-day and no-gym corpus lines. Also never when his words name moves (his "a list he names is his list" rule, which
+  only the coach can carry), describe pain or a symptom, weigh options ("a circuit or a run?"), or talk about his plan's
+  session ("finish with intervals, shorten the lifting", "do I need to do the intervals at the end?"). The prompt line that
+  told the coach "with no exercises named, ask what they want" now says a circuit asked for is the app's to design.
+  "quick 15 min circuit please" is now read as an ask (NOUN_ASK takes "quick").
+  (3) "BODYWEIGHT CIRCUIT" AND "AT HOME" ON A GYM PROFILE ARE BODYWEIGHT (found while checking): "give me a bodyweight
+  circuit" read no kit at all and "a circuit at home" was not no-gym, so a full-gym member got gym kit. `kitSaid` now reads
+  "bodyweight circuit/workout/session" as no kit, and the chat's one reader (`workout-designer.ts designHasNoGym`) counts "at
+  home"; a home-kit trainee keeps his kit (homeKitHolds).
+  (4) Exam case `designer-quick-circuit-no-moves-named` (marks whether the COACH picks the tool; the backstop hides a miss).
+  VERIFIED: `test:coach-intervals` (59, +13 new), `test:designer-routing` (156, +24 new: §13-14), 17 mutations, 17 caught
+  (two re-run after their strings failed to apply, one after a source check was tightened). 251 gates reading the changed
+  files green; tsc clean; test:bundle passes at 0-1 kB margin. Drivers: workout-designer, home-workout, own-workout-chat,
+  circuit-scoring, tradeoff green. NOT proven: the deployed coach (deploy pending), the exam (`test:coach-exam-fresh` was
+  already stale on main, 146 cases unrun).
+- [ ] **HEAVY LIFTING ON CLASS DAYS: HIS RULING 20 DEC 2026, "Heavy on class days"** (over keeping his 6 Sep ruling and over asking each user), asked by the lead after builder P1 found a Muay Thai persona (classes Tue/Thu, lifting 4 days) with four hard days in back-to-back pairs (Mon legs then Tue class, Thu class then Fri deadlifts), which the hard-day rule cannot ease because it never moves lifting. CSCS basis ("hard days hard, easy days easy", the high-low model): heavy lower body shares the class day (lift earlier, class later), so the days either side are light or rest, 2-3 hard days a week. It REVERSES his 6 Sep "lighter sessions on class days" for heavy sport classes. NOT BUILT: queued for the next builder.
+- [ ] **THE COACH'S PACK, TWO DEFECTS (20 DEC 2026, builder P1, branch `claude/plan-pack-fixes`).** Found by the lead
+  rendering six standards-panel personas for a real coach. CSCS calls mine.
+  (1) A WEEK NOTE SAID "LOAD GOES UP THIS WEEK ON THE MAIN LIFTS" OVER UNCHANGED WEIGHTS. Traced: `buildProgressionNote`
+  (exercise-plan) picked the sentence from the week's number and the goal's emphasis alone, never the weights. P01 (beginner,
+  fat loss) holds its main lifts on the empty bar (20 kg) for all of block 1 while only reps climb, and weeks 2-3 said load
+  goes up. The opposite note was false too: "Weight holds flat by design" sat over main lifts that climbed, because a loaded
+  compound climbs by load whatever the goal since 17 Dec. MEASURED on every 37th grid plan (250 plans, 3,750 weeks after
+  week 1, `measure:week-note-truth`): before, 388 of 748 "load goes up" weeks false (60 of 250 plans) and 329 of 744 "holds
+  flat" weeks false; after, 0 and 0 (874 and 233 weeks). FIX: `week-progress-truth.ts` reads what the main lifts did against
+  the week before (the day's tier-1 lifts by the load on the body: the printed weight, else a belt, else less assistance,
+  else bodyweight; a week whose injuries left no tier-1 lift reads its working lifts, 114 such weeks in the sample) and the
+  sentence follows: heavier is "Load goes up" (its "same rep target" clause dropped: not always true), reps only is "Weight
+  holds on the main lifts this week — reps climb instead..." (a reps goal keeps its own "by design" words, true there),
+  nothing moved is "The main lifts repeat last week's weight and reps...". Asked once, of the finished weeks, after every
+  pass that moves a weight; deload, testing week and a block's first week keep their own sentences. NOT DONE, named: the
+  week-1 "every later week adds load on top" line still promises load to a block that may not climb; a stored plan keeps
+  its old notes until rebuilt (week-note.ts reads the stored text); the re-forecast raising a week later does not rewrite
+  its note (it only raises, so a "holds" week can later climb).
+  (2) THE MUAY THAI PERSONA (P22: conditioning goal, combat style, classes Tue/Thu evening, lifting Mon/Tue/Thu/Fri)
+  CARRIED ON ALL FOUR DAYS. Traced: `COMBAT_CARRY_DAYS` (2) applied only to muscle and fat-loss goals by B5's decision
+  ("conditioning and functional keep the style's daily carry"), so a conditioning fighter got the combat style's carry on
+  every day, both class days included. CSCS DECISION, narrowing B5: a fighter carries on two days a week on EVERY goal, and
+  on the days without a class while those can hold both. Basis: the classes themselves load grip and trunk hard (clinch,
+  pads, holding the bag); a carry's value for a fighter (grip endurance, a braced trunk) is met at 1-2 sessions a week in
+  standard combat S&C practice, past which it adds grip fatigue, not fitness; a conditioning goal is served by the
+  conditioning work and the classes, not a fourth carry; and a carry the day of a class tires the grip the clinch needs that
+  evening (worse technique, more risk). Where only one day has no class, the second carry still goes on a class day (never
+  fewer than the goal's two). The freed slot goes to the day's other work (P22's Thursday took a triceps accessory). The
+  scorer's `carries_more_than_goal_needs` now holds combat to two on every goal: **counts of that rule for combat
+  conditioning and functional plans before 20 Dec 2026 are not comparable** (they were exempt).
+  WHY LIFTING LANDS ON HIS CLASS DAYS, NOT CHANGED: he chose four lifting days, two of them his class days, and Ashley's
+  6 Sep ruling puts the LIGHTER sessions on class days (`reorderTracksForClassDays`): Tuesday is Conditioning & Core,
+  Thursday an upper day, the squat and deadlift days are Monday and Friday. That is working. What remains is a ruling
+  collision for the lead/Ashley: the week has 4 hard days with two back-to-back pairs (Mon squat -> Tue class, Thu class ->
+  Fri deadlift), which the hard-day rule (C6, max 3, never two in a row) cannot ease because it never touches his lifting.
+  The textbook alternative (stack the heavy legs on the class days, morning lift and evening class, leaving Mon/Fri easy:
+  2 hard days, none in a row) contradicts the 6 Sep ruling. Also seen, not changed: Tuesday's session holds Shadow Boxing
+  and (block 2) Skater Bounds on a kicking-class day.
+  GATES: NEW `test:plan-pack-fixes` (27 checks; 12 mutations, 12 caught: the final pass off, reps kept, same-as-reps, no
+  fallback, belt ignored, assistance sign, reps never climb, by-design dropped, accessories as main, cap goal-gated, class
+  days not avoided, class days always avoided). `test:lower-mains-alternate` 5h-5j changed to the new rule (5h: combat
+  conditioning flagged at three, hybrid conditioning not; 5i: two at most on every goal; 5j: a combat conditioning week
+  still carries on two). `test:quality` PASSED (9,216 plans); its moves against the committed report (11 Dec: frozen_week
+  4568 -> 5612, recovery_volume_not_reduced 726 -> 462, push_pull_imbalance 54 -> 35, conditioning_share 51 -> 58, ...) are
+  main's since then, NOT this branch: a quarter of the combat grid (576 plans) scored on main and on this branch in
+  worktrees is identical (11.650, same rule counts; the grid has no other sport, so the class-day half never binds there,
+  and no grid combat plan carried on three or more days once capped). `test:standards-panel` PASSED, soft breaches identical
+  to main (46: B1=1 B2=5 B8=5 B11=3 B14=2 C3=5 C6=25), 0 hard. `test:bundle` budgets re-measured: main had 1 kB left on
+  each, this adds about 2 kB raw (the reader runs in the plan engine): 760 / 2012 / 4420 measured, so +1 each. Derived
+  gates (every `test:` reading exercise-plan, quality-score or the week note, or naming a carry or coach_note): 283 run,
+  281 passed; the two were `test:bundle` (fixed above) and `test:coach-exam-fresh` (fails identically on main: the exam
+  needs his run). No browser driver shows the week note's progression sentence; none was run.
+
+
 - [ ] **HEAVY ON CLASS DAYS (Builder S1), 20 DEC 2026, branch `claude/class-day-heavy` (from `claude/plan-pack-fixes`, main
   merged in). HIS RULING, 20 Dec 2026, "Heavy on class days"** (chosen over keeping his 6 Sep "lighter sessions on class days"
   and over asking each user). It REVERSES the 6 Sep rule for a HARD sport (the plan's one definition, activityCountsAsLoad:
@@ -174,6 +263,7 @@ Newest first. One line each.
   "Start circuit", "<name> ›", "Warm up first, N min", "4 moves × 3 · 40s on, 20s off", "HOTEL WORKOUT · 2 OF 3"; phone:
   "From your watch: <the plan's stop sentence>", "From your watch: set N of X isn't on today's workout.", "From your
   watch: couldn't keep it on this phone. Tap its tick in your workout." FULL SWEEP (at 81673f0 + f1f9dbf, in a separate worktree): 590 `test:` gates, 4 red (`test:meal-quality` and `test:schema-parity`, no database here; `test:coach-exam-fresh`, red on `claude/workout-designer` until its `chat-gemini` deploy; `test:harness-clock`, my new driver's timer stamp, fixed in f1f9dbf and re-run green); `test:quality` passes; 308 `verify:` drivers, 307 green, `verify:rls` red (no database). Bundle budgets raised by the measured amounts (the designer branch had 1 kB left in each), the new logic loaded off first paint. Handover: `docs/handover/wa1-watch-own.md`.
+
 - [ ] **THE COACH'S PACK, TWO DEFECTS (20 DEC 2026, builder P1, branch `claude/plan-pack-fixes`).** Found by the lead
   rendering six standards-panel personas for a real coach. CSCS calls mine.
   (1) A WEEK NOTE SAID "LOAD GOES UP THIS WEEK ON THE MAIN LIFTS" OVER UNCHANGED WEIGHTS. Traced: `buildProgressionNote`
