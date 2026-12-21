@@ -2,6 +2,40 @@
 
 Newest first. One line each.
 
+- [ ] **THE COACH'S CIRCUIT GAPS (Builder C2), 20 DEC 2026, branch `claude/coach-circuit-gaps` (from main). His live report
+  that day, from the OLD deployed coach: "Can you give me a quick 15min circuit for today?" was answered "Name the exercises",
+  then dumbbell moves, then "Squats, Push-ups, Reverse Lunges, and Planks for 45 seconds each. 3 rounds total with 60 seconds
+  rest" with a "3 × 45s, 1 min rest" Start button under it. Needs the `chat-gemini` deploy and frontend on merge; an exam
+  run for the new case. NOT merged.** Four changes:
+  (1) THE TIMER BUTTON NO LONGER MISREADS A LIST OF MOVES (`round-reader.ts namesSeveralMoves`, server copy synced): moves
+  sharing one work time ("45 seconds each", "45s per exercise", "each move for 30s", "rest between moves", "4 exercises")
+  get NO button. Checked first: the round timer has ONE rest for every interval and its stations are words only, so it
+  cannot run moves back to back with a longer rest between rounds; 12 × 45/0 drops the round rest, 3 × 45/60 is a quarter of
+  the work. CSCS (mine): the prescribed work and rest ARE the session, a timer that runs a different one is worse than none,
+  and a circuit the APP designs has its own Start. "Each side/leg/round" still reads as one interval. NOT caught: a bare
+  list with no "each" ("squats, push-ups and lunges: 3 rounds of 45s on, 15s off") still draws a 3-round button; named.
+  (2) A SERVER BACKSTOP (`offer-rules.ts designAskWorkout`, `home-route.ts routeDesignAsk`, after `routeNoGym`, never on
+  a More detail turn): a turn where the model calls NO tool on a message that ASKS FOR A SHAPE (formatSaid: circuit,
+  stations, intervals, HIIT, tabata, AMRAP, EMOM, For Time) becomes the `propose_own_workout` call (design, today, his
+  minutes), so it runs the tool's road and the client card is unchanged. DEVIATION FROM THE BRIEF, flagged: it keys on the
+  SHAPE only, not the whole designerWanted/designAsked reading. Measured on the routing corpus, designerWanted (its
+  no-gym and kit-only halves) fires on 125 of 161 tuning lines, mostly gym-day messages ("can't get to the gym till 7,
+  shorten it", "what if I was in a hotel?"), and where he trains is the coach's call (H7). The shape-only version fires on 0
+  of 286 gym-day and no-gym corpus lines. Also never when his words name moves (his "a list he names is his list" rule, which
+  only the coach can carry), describe pain or a symptom, weigh options ("a circuit or a run?"), or talk about his plan's
+  session ("finish with intervals, shorten the lifting", "do I need to do the intervals at the end?"). The prompt line that
+  told the coach "with no exercises named, ask what they want" now says a circuit asked for is the app's to design.
+  "quick 15 min circuit please" is now read as an ask (NOUN_ASK takes "quick").
+  (3) "BODYWEIGHT CIRCUIT" AND "AT HOME" ON A GYM PROFILE ARE BODYWEIGHT (found while checking): "give me a bodyweight
+  circuit" read no kit at all and "a circuit at home" was not no-gym, so a full-gym member got gym kit. `kitSaid` now reads
+  "bodyweight circuit/workout/session" as no kit, and the chat's one reader (`workout-designer.ts designHasNoGym`) counts "at
+  home"; a home-kit trainee keeps his kit (homeKitHolds).
+  (4) Exam case `designer-quick-circuit-no-moves-named` (marks whether the COACH picks the tool; the backstop hides a miss).
+  VERIFIED: `test:coach-intervals` (59, +13 new), `test:designer-routing` (156, +24 new: §13-14), 17 mutations, 17 caught
+  (two re-run after their strings failed to apply, one after a source check was tightened). 251 gates reading the changed
+  files green; tsc clean; test:bundle passes at 0-1 kB margin. Drivers: workout-designer, home-workout, own-workout-chat,
+  circuit-scoring, tradeoff green. NOT proven: the deployed coach (deploy pending), the exam (`test:coach-exam-fresh` was
+  already stale on main, 146 cases unrun).
 - [ ] **HEAVY LIFTING ON CLASS DAYS: HIS RULING 20 DEC 2026, "Heavy on class days"** (over keeping his 6 Sep ruling and over asking each user), asked by the lead after builder P1 found a Muay Thai persona (classes Tue/Thu, lifting 4 days) with four hard days in back-to-back pairs (Mon legs then Tue class, Thu class then Fri deadlifts), which the hard-day rule cannot ease because it never moves lifting. CSCS basis ("hard days hard, easy days easy", the high-low model): heavy lower body shares the class day (lift earlier, class later), so the days either side are light or rest, 2-3 hard days a week. It REVERSES his 6 Sep "lighter sessions on class days" for heavy sport classes. NOT BUILT: queued for the next builder.
 - [ ] **THE COACH'S PACK, TWO DEFECTS (20 DEC 2026, builder P1, branch `claude/plan-pack-fixes`).** Found by the lead
   rendering six standards-panel personas for a real coach. CSCS calls mine.
