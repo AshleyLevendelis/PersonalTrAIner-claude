@@ -188,7 +188,8 @@ if (kt) {
   check('14. fixture: without the ease-off that lift carries the ramp\'s words and three rungs', !!plain && plain.cues.some(c => /^Build up to about /.test(c)) && plain.warm.filter(x => x != null).length === 3, plain)
   check('15. with the knee eased, no ramp words on it (stood down, H2: the card\'s own question)', !!eased && !eased.cues.some(c => /Build up to|New block: build up/.test(c)), eased)
   const pk = Number((plain?.number ?? '').match(/[\d.]+/)?.[0]), ek = Number((eased?.number ?? '').match(/[\d.]+/)?.[0])
-  check('16. its weight is the testing week\'s discount, under the printed estimate (never the estimate without its ramp)', pk > 0 && ek > 0 && ek < pk, { pk, ek })
+  // D1 (21 Dec 2026): the ramp is PRINTED at the testing week's price now, so standing down keeps it (it never goes above).
+  check('16. its weight is the testing week\'s price the ramp was printed at, never above it (D1: no second discount)', pk > 0 && ek > 0 && ek <= pk, { pk, ek })
   const ew = (eased?.warm ?? []).filter(x => x != null)
   check('17. its build-up is the usual one, every row under the weight it now shows', ew.every(k => k < ek) && ew.join() !== (plain?.warm ?? []).join(), { ew, ek })
   const mins = b => Number((b ?? '').match(/~(\d+) min/)?.[1])
@@ -225,7 +226,7 @@ const unknownRow = await readOpen(target.exercise)
 check('20. fixture: with the read landed the ramp lift carries the ramp\'s words', !!knownRow && knownRow.cues.some(c => /^Build up to about /.test(c)), knownRow)
 check('21. the ease-off read FAILED: not known, so no ramp words anywhere on the day (item 2)', !!unknownRow && unknownRow.words === 0 && !unknownRow.cues.some(c => /Build up to about |New block: build up/.test(c)), unknownRow)
 const kn = Number((knownRow?.number ?? '').match(/[\d.]+/)?.[0]), un = Number((unknownRow?.number ?? '').match(/[\d.]+/)?.[0])
-check('22. ...and its weight is the testing week\'s discount, under the ramp\'s estimate', kn > 0 && un > 0 && un < kn, { kn, un })
+check('22. ...and its weight is the testing week\'s price, never above the ramp\'s printed weight (D1)', kn > 0 && un > 0 && un <= kn, { kn, un })
 await shoot('calibration-ramp-read-failed')
 
 // Item 1: A LIFT AWAY ON ITS OWN. The block-2 ramp lift last trained in week 1 (four weeks), while another lift was trained

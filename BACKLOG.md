@@ -2,6 +2,64 @@
 
 Newest first. One line each.
 
+- [ ] **AN UNVERIFIED FIRST-SESSION TARGET (Builder D1), 21 DEC 2026, branch `claude/first-session-estimate` (from main).
+  NOT merged. Needs the frontend on merge only (no edge function, no migration).** His live report: a fresh plan (male, 37,
+  178 cm, 86 kg, fat loss, ADVANCED, full gym, 4 days, 30-45 min, functional) opened day 1 with Deadlifts "~152.5 kg, 3 x
+  8-10" and "Build up to about 152.5kg for 8-10 reps, 2 or 3 left in the tank": an implied max of about 2.5x body weight,
+  the top row of the standards table, for someone the app had never seen lift.
+  TRACED: `STRENGTH_STANDARDS_1RM_PER_BW.deadlift.male.advanced` 2.5 x 86 kg = 215 kg max; x the 8-10 @ RPE 7-8 share =
+  152.5. The fat-loss goal plays no part. The calibration ramp (B5g) priced its target "at the estimate itself, no
+  testing-week discount", so the self-reported level went straight onto the bar. The same profile at intermediate got
+  122.5 (2.0x), novice a light ramp at 62.5 (trap bar), beginner 30. Squat 122.5 and bench 90 had the same shape (2.0x and
+  1.5x implied). Every sumo, trap-bar and conventional deadlift prices off the one deadlift row.
+  DECIDED (CSCS, mine, on his delegation), two rules:
+  (1) THE TESTING WEEK READS A SELF-REPORTED ADVANCED AS INTERMEDIATE (`load-prescription.ts pricedLevel`), for every
+  lift priced in it (ramp, accessories, a swap priced at the testing week). Basis: self-reported training level is the
+  least reliable setup answer, and the advanced row is where an overclaim costs most (a near-maximal set on a spinal lift in
+  an unknown lifter's first session). An advanced lifter loses at most one session: the build-up, "How was set 1?" and the
+  re-forecast take him up from his own sets. Outside the testing week the advanced row STANDS, because his own chosen
+  numbers live there (the 32 kg swing for an advanced 85 kg man, test:categorize-precedence) and a cap everywhere would
+  have overruled them without asking; the printed weeks after it climb from the testing number a step at a time.
+  (2) THE FULL RAMP'S TARGET IS THE TESTING WEEK'S PRICE (0.85 intermediate/advanced, 0.70 novice), not the bare
+  estimate. Basis: the estimate is the MIDDLE of the table for that level, so about half of the people who give that
+  answer cannot do it for the reps with 2-3 in reserve; a calibration target should be one most of them can land, with
+  the ramp's words ("tell us how it felt and we'll set the rest") doing the climbing. Cost, named: for an accurate
+  intermediate, set 1 sits further from failure, so its reps-in-reserve read is a little less precise; set 2 and the
+  next week correct it. The light ramp already aimed here, so full and light now differ only in rungs and later-block
+  pricing.
+  OPTIONS WEIGHED, not taken: a body-weight-multiple ceiling (the two rules already put every target under 1.25x BW for a
+  deadlift at 8-10, so it would never bind); capping the level everywhere (overrules his swing numbers, see above).
+  MEASURED (`measure:first-session-targets`, 4 male and 3 female body weights x 4 levels): HIS deadlift 152.5 -> 102.5 kg,
+  squat 122.5 -> 77.5, bench 90 -> 52.5 (implied max 2.51x -> 1.69x, 2.02x -> 1.28x, 1.48x -> 0.86x BW). Intermediate men
+  2.0 / 1.5 / 1.0x -> 1.7 / 1.3 / 0.85x; advanced now equals intermediate; novice full-ramp bench 0.76 -> 0.51x (it was the
+  one novice lift priced undiscounted); beginners and novices' light ramps unchanged. Same shape for women.
+  THE CARD'S STAND-DOWN no longer discounts twice: it multiplies the printed weight by today's testing-week factor over
+  0.85 (never above 1), so the weight a stood-down ramp shows is the same absolute number as before this change.
+  A LABEL FIX found on the way (pre-existing, exposed by the new numbers): the coherence pass lowered a weight already
+  marked "the step is too big to take" and left that reason on it, so the card explained a LOWERED weight as a step not
+  taken; it now says 'coherence', as calibration-anchor.ts already does (test:weekly-progression's small-load check).
+  SCORER / AUDIT MEANING: `calibration_load_ceiling` (the audit) now holds full-ramp lifts instead of exempting them;
+  **on-plan load figures for testing-week ramp lifts before 21 Dec 2026 are not comparable.** The quality scorer's
+  "ramped" exemptions are left as they were (they now exempt a lift that no longer needs it; harmless).
+  CHECKS: new `test:first-session-estimate` (13 checks; 7 mutations, 7 caught: no cap, cap on every level, the ramp back
+  at the estimate, the stand-down's two old shapes, the cap everywhere, the cap nowhere); `test:calibration-ramp` (316),
+  `test:testing-week-factor` and `verify:calibration-ramp` re-anchored to the new rule (each old check asserted the ramp
+  was printed above the testing week's price); `test:weekly-progression`'s held-week fixture now walks every level (its
+  held weeks WERE the ramp lifts at the estimate); `test:bundle` +1 kB each (main measured 2020 / 4463 passing, just under).
+  NOT GUARDED: the isolation path takes the cap through the same profile, but no mutation of it alone was run; trunk
+  starting loads (their own table, trunkStartKg) are not capped. NOT DONE: a strength estimate for a heavy body is
+  still linear in body weight (130 kg intermediate man: deadlift target 155 x 8-10); a reference weight for strength like
+  the protein one is a CSCS lead, not built.
+  SWEEP: 206 gates derived from the changed files (every reader of exercise-plan, load-prescription, the card's weights,
+  the ramp and the audit), test:audit and test:standards-panel all pass; test:calibration-search failed once inside the
+  sweep on its own named-intermittent check and passes alone. test:quality: 0 of 9,216 below the 7.2 floor, average
+  11.77 (the committed report is from 11 Dec, so its rule moves are ten days of main, not this change; not separated).
+  HIS PLAN: an existing plan keeps its printed numbers. `PLAN_ENGINE_VERSION` 5 -> 6, so "Update my plan to the latest
+  version" is offered; a new plan also gets the new numbers.
+  NOTED FOR O1 (setup), not touched: his usual meals were kept as just "Chicken"; the summary reads "Snacks: Snacks too
+  (not asked, tap to change)" (the short label and the option label both say Snacks); the same memory saved twice
+  ("averages around 13k steps a day" / "...13,000 steps a day").
+
 - [ ] **HIS LIVE REPORT OF 21 DEC 2026, 06:21: A HOTEL CIRCUIT DRAWN AS THIRTY SET ROWS (builder U1, branch
   `claude/circuit-as-circuit`, cut from `claude/live-report-dec20` with `main` merged in; NOT merged).** He asked the
   coach for a hotel circuit; it built and started "a 37-minute circuit", and the workout screen drew a Cardio card with

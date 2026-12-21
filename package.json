@@ -381,6 +381,8 @@
     "test:chips-match-sets": "tsx scripts/test-chips-match-sets.ts",
     "test:single-implement": "tsx scripts/test-single-implement.ts",
     "test:calibration-ramp": "tsx scripts/test-calibration-ramp.ts",
+    "test:first-session-estimate": "tsx scripts/test-first-session-estimate.ts",
+    "measure:first-session-targets": "tsx scripts/measure-first-session-targets.ts",
     "test:calibration-search": "tsx scripts/test-calibration-search.ts",
     "test:warmup-rules": "tsx scripts/test-warmup-rules.ts",
     "test:what-happened": "tsx scripts/test-what-happened.ts",

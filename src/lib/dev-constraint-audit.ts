@@ -1368,11 +1368,8 @@ async function runMesocycleBehaviorChecks(): Promise<AuditTestCase[]> {
           // safety mechanism for this equipment class; this check doesn't
           // apply to it.
           if (isImprovisedLoadImplement(entry)) continue
-          // A FULL CALIBRATION RAMP'S MAIN LIFT IS PRINTED AT THE ESTIMATE ON PURPOSE (calibration-ramp.ts, Builder B5g;
-          // B5h, 12 Dec 2026): the build-up in the session tests it, and its answer sets the rest. Exempt only where the
-          // MARK is on the slot, so a lift at the estimate WITHOUT its ramp still fails here (the lead's L1). The light
-          // ramp (beginners, novices' spinal lifts, from 60, age not known) stays at the testing week's discount and is held.
-          if (ex.calibration_ramp === 'first') continue
+          // A FULL CALIBRATION RAMP'S MAIN LIFT IS HELD HERE TOO since 21 Dec 2026 (Builder D1): it is printed at the testing
+          // week's discount like every other testing-week lift (it was exempt while it was printed at the estimate).
 
           // Same exercise, same week's own reps/RPE, WITHOUT calibration
           // dampening — the reference the ceiling is measured against.
