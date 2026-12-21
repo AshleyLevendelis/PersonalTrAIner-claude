@@ -49,6 +49,26 @@ export function namesARangeOfRounds(text: string): boolean {
     || new RegExp(String.raw`${N}\s*(?:-|–|—|to|or)\s*\d+\s*x\s*\d`, 'i').test(t)
 }
 
+/**
+ * SEVERAL MOVES SHARING ONE WORK TIME ARE A CIRCUIT, NOT ONE INTERVAL (his live report, 20 Dec 2026: "Squats, Push-ups,
+ * Reverse Lunges, and Planks for 45 seconds each. 3 rounds total with 60 seconds rest between them" drew "3 × 45s, 1
+ * min rest", three intervals for twelve). The round timer has ONE rest for every interval (its stations are words), so it
+ * cannot run moves back to back with a longer rest between rounds; any button would start a timer the reply did not
+ * describe, and a circuit the APP designs has its own Start. So no button (CSCS, Builder C2's, 20 Dec 2026: the work
+ * and rest the coach prescribed are the session; a quarter of the work, or the round rest gone, is a different one).
+ * Read: "45 seconds each" (never "each side", "each leg"), "each move/exercise for 45s", "45s per move", "rest between
+ * moves/exercises/stations" or "between each", "4 moves/exercises/stations".
+ */
+const MOVE_NOUN = String.raw`(?:moves?|movements?|exercises?|stations?)`
+export function namesSeveralMoves(text: string): boolean {
+  const t = text.toLowerCase()
+  return new RegExp(String.raw`${DURATION}\s+(?:of\s+(?:work|effort)\s+)?(?:on\s+)?each\b(?!\s+(?:side|leg|arm|hand|way|direction|round|set|interval))`, 'i').test(t)
+    || new RegExp(String.raw`\beach\s+(?:one|${MOVE_NOUN})\s+(?:for\s+)?\d`, 'i').test(t)
+    || new RegExp(String.raw`${DURATION}\s+(?:per|a|for\s+each)\s+${MOVE_NOUN}`, 'i').test(t)
+    || new RegExp(String.raw`\bbetween\s+(?:each\b|${MOVE_NOUN}|(?:the\s+)?(?:\w+\s+)?${MOVE_NOUN})`, 'i').test(t)
+    || new RegExp(String.raw`\b(?:[2-9]|two|three|four|five|six|seven|eight|nine)\s+(?:different\s+)?${MOVE_NOUN}\b`, 'i').test(t)
+}
+
 /** First of the three round-count shapes whose number is not "how often" ("2 times a week"). */
 function roundsIn(t: string): string | undefined {
   for (const m of t.matchAll(new RegExp(String.raw`(\d+)\s*${COUNT_WORD}`, 'gi'))) {
@@ -86,6 +106,7 @@ function readRounds(text: string): RoundSuggestion | null {
  */
 export function readRoundSuggestion(text: string | null | undefined): RoundSuggestion | null {
   if (!text) return null
+  if (namesSeveralMoves(text)) return null
   const lines = text.split(/\n+/)
   if (lines.length > 1) for (const line of lines) { const c = readRounds(line); if (c) return c }
   return readRounds(text)

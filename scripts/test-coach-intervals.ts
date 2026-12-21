@@ -3,7 +3,8 @@
 // Holds the reader that turns the coach's words into a round: work, rest and rounds all named, or no button.
 import { readFileSync } from 'node:fs'
 import { blockShape, parseIntervalSuggestion, parseTimerSuggestion } from '../src/lib/timer-engine'
-import { namesARangeOfRounds, readRoundSuggestion } from '../src/lib/round-reader'
+import { namesARangeOfRounds, namesSeveralMoves, readRoundSuggestion } from '../src/lib/round-reader'
+import { readRoundSuggestion as serverReadRoundSuggestion } from '../supabase/functions/_shared/round-reader'
 
 let ran = 0
 let failures = 0
@@ -95,6 +96,27 @@ check('...every rounds example it recommends is ONE count the app can start; eve
 check('...and it has the easy base, the week, the classes counted and the offer', /EASY BASE/.test(sport) && /WHERE IT GOES/.test(sport) && /COUNT THEIR CLASSES OR MATCHES AS CONDITIONING/.test(sport) && /THE OFFER/.test(sport))
 check('the coach is never told to say "zone 2" (effort in words only)', !/zone 2/i.test(coach))
 check('a health condition or a pregnancy takes all-out and impact work out of the sport answer', /HEALTH CONDITION OR A PREGNANCY/.test(sport) && /no all-out effort, sprint, jump or impact/.test(sport) && /no harder than 7 out of 10/.test(sport))
+
+// §C2 SEVERAL MOVES SHARING ONE WORK TIME ARE A CIRCUIT, NOT ONE INTERVAL (his live report, 20 Dec 2026): the round timer
+// has one rest for every interval, so a circuit of moves with a longer rest between rounds gets no button at all.
+const HIS_REPLY = 'Squats, Push-ups, Reverse Lunges, and Planks for 45 seconds each. 3 rounds total with 60 seconds rest between them'
+check('his reply ("4 moves for 45 seconds each, 3 rounds, 60s rest") gets no round', shape(HIS_REPLY) === 'null', shape(HIS_REPLY))
+check('...and no timer of any kind (no "3 × 45s" button)', parseTimerSuggestion(HIS_REPLY)?.kind !== 'round', JSON.stringify(parseTimerSuggestion(HIS_REPLY)))
+check('...and the coach\'s server copy reads it the same (voice-pass)', serverReadRoundSuggestion(HIS_REPLY) === null)
+const circuits = [
+  'Burpees, squats and jumping jacks for 40 seconds each, 20s rest, 4 rounds.',
+  'Do 4 rounds: 45s per exercise, 15s rest.',
+  'Run through 4 exercises: 3 rounds of 40s work, 20s rest.',
+  '3 rounds of 45s work, 15s rest between moves.',
+  '5 rounds, each move for 30 seconds with 30 seconds rest.',
+]
+for (const t of circuits) check(`a circuit of moves gets no round: "${t.slice(0, 44)}…"`, shape(t) === 'null' && namesSeveralMoves(t), shape(t))
+const stillOne = [
+  ['5 rounds of 3 min on the bag, 1 min rest. Hold the plank 30 seconds each side.', '5/180/60'],
+  ['8 rounds of 20s on, 10s off, each round as hard as you can', '8/20/10'],
+  ['6 rounds of 30s sprint, 90s easy walk', '6/30/90'],
+] as const
+for (const [t, want] of stillOne) check(`one interval still reads: "${t.slice(0, 40)}…" as ${want}`, shape(t) === want && !namesSeveralMoves(t), shape(t))
 
 console.log(`${ran} checks ran, ${failures} failed`)
 if (failures > 0) process.exit(1)
