@@ -305,6 +305,8 @@ export function heldElsewhereLine(n: number): string {
 /** A watch set that reached this phone after its own day (W9): where he can still add it. */
 export function lateWords(date: string): string {
   const d = new Date(`${date}T12:00:00`)
-  const day = Number.isNaN(d.getTime()) ? date : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+  // Written out, never the browser's short month ("Sept" in newer browsers; test:qa-walk-q2).
+  const day = Number.isNaN(d.getTime()) ? date
+    : `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()]} ${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]}`
   return `from ${day} reached this phone after its day, so it wasn’t saved. Add it on that day under What happened?`
 }
