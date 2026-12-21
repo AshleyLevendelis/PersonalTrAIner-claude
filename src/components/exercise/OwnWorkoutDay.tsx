@@ -14,6 +14,7 @@ import {
   planStopsOn,
 } from '@/lib/own-workout-plans'
 import { useRecording } from '@/lib/recording-store'
+import { circuitCardLine } from '@/lib/own-circuit-line'
 import { cardioKindsFor, customCardioName } from '@/lib/cardio-kinds'
 import { zonesBarred } from '@/lib/health-conditions'
 
@@ -160,7 +161,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
               {w.finishedAtIso || !isToday ? 'Your workout' : 'Your workout · in progress'}
             </span>
             <span className="mt-0.5 block truncate text-[1rem] font-semibold">{w.name || 'My workout'}</span>
-            <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-summary">{ownWorkoutSummary(w)}</span>
+            <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-summary">{circuitCardLine(w) ?? ownWorkoutSummary(w)}</span>
           </span>
           <span className="shrink-0 text-[0.8125rem] font-semibold text-primary-text">{w.finishedAtIso || !isToday ? 'Open' : 'Continue'}</span>
           <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -173,7 +174,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
           <span className="min-w-0 flex-1">
             <span className="block text-[0.65625rem] font-semibold uppercase tracking-[.18em] text-[color:var(--role-ai-text)]">Planned · your workout</span>
             <span className="mt-0.5 block truncate text-[1rem] font-semibold">{p.name}</span>
-            <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-planned-summary">{planSummary(p)}</span>
+            <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-planned-summary">{circuitCardLine(p) ?? planSummary(p)}</span>
           </span>
           {ahead ? (
             <button type="button" data-testid="own-day-unplan" onClick={() => takeOff(p)} className="min-h-11 shrink-0 px-2 text-[0.8125rem] text-muted-foreground">Take off</button>
@@ -233,7 +234,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
               <div key={p.id} className="flex min-h-[52px] items-center gap-2 rounded-xl bg-card pl-3.5" data-testid="own-choose-plan" data-name={p.name}>
                 <button type="button" data-testid="own-choose-plan-go" onClick={() => pick(p)} className="flex min-h-[52px] flex-1 flex-col justify-center text-left">
                   <span className="text-[0.9375rem] font-semibold">{p.name}</span>
-                  <span className="text-[0.75rem] text-muted-foreground">{planSummary(p)}</span>
+                  <span className="text-[0.75rem] text-muted-foreground">{circuitCardLine(p) ?? planSummary(p)}</span>
                 </button>
                 <button type="button" aria-label={`Edit ${p.name}`} data-testid="own-choose-plan-edit" onClick={() => setEditing({ plan: p, isNew: false })} className="flex size-11 shrink-0 items-center justify-center text-muted-foreground">
                   <Pencil className="size-4" aria-hidden />
@@ -327,7 +328,7 @@ export function OwnWorkoutNow({ profileId, today, weekNumber, planHasSession, eq
           <span className="min-w-0 flex-1">
             <span className="block text-[0.65625rem] font-semibold uppercase tracking-[.18em] text-primary-text">Your workout · in progress</span>
             <span className="mt-0.5 block truncate text-[1rem] font-semibold">{w.name || 'My workout'}</span>
-            <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-summary">{ownWorkoutSummary(w)}</span>
+            <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-summary">{circuitCardLine(w) ?? ownWorkoutSummary(w)}</span>
           </span>
           <span className="shrink-0 rounded-full px-4 py-2 text-[0.875rem] font-semibold" style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}>Continue</span>
         </button>

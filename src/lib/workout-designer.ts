@@ -92,6 +92,8 @@ export interface DesignInput {
   piecesFromProfile?: boolean
   /** An AMRAP's or EMOM's minutes, or a For Time cap, as he said them with the format (the block; the warm-up on top). */
   blockMinutes?: number | null
+  /** AWAY FROM A GYM AND NO JUMPING ASKED FOR (QUIET_CARDIO): the no-kit cardio stations lead with the ones that never land. */
+  quiet?: boolean
 }
 
 export interface DesignedCircuit {
@@ -128,6 +130,21 @@ const KIT_MOVES: Record<Slot, string[]> = {
 }
 /** Cardio stations with no kit: the low-impact ones close the list, so the impact stops (pregnancy, 65, "Other") leave one. */
 const BODY_CARDIO = ['High Knees', 'Mountain Climbers', 'Shadow Boxing', 'Lateral Step Touches', 'Bodyweight Squat Marches', 'Step-Ups (Bodyweight)']
+/**
+ * THE SAME STATIONS, QUIET FIRST (his live report, 21 Dec 2026, a hotel circuit with High Knees; CSCS, mine). Away from a
+ * gym (a hotel room, a flat: someone below, a thin floor over concrete) a no-kit circuit's cardio leads with moves that
+ * never leave the floor: shadow boxing, then mountain climbers (no landing; the wrist stop takes them out where it must),
+ * step touches and squat marches. The heart rate a 40-second station reaches is set by effort, not by the jump, so the
+ * conditioning is the same; what changes is the noise and the landing force on an unknown floor. High Knees and step-ups
+ * stay last, for when nothing quieter passes his stops. Jumping he asked for ("jumping", "plyo", "burpees") keeps the order.
+ */
+const QUIET_CARDIO = ['Shadow Boxing', 'Mountain Climbers', 'Lateral Step Touches', 'Bodyweight Squat Marches', 'High Knees', 'Step-Ups (Bodyweight)']
+const bodyCardio = (input: Pick<DesignInput, 'quiet'>) => (input.quiet ? QUIET_CARDIO : BODY_CARDIO)
+
+/** He asked for jumping in his own words: the quiet order does not apply. */
+export function asksForJumps(said: string | null | undefined): boolean {
+  return /\b(?:jump\w*|plyo\w*|burpees?|skipping|high knees|star jumps?)\b/i.test(String(said ?? ''))
+}
 
 /**
  * THE WEIGHT HE HAS FOR THIS MOVE (the lead's review, M2: a goblet squat takes a dumbbell or a kettlebell, and the old
@@ -171,7 +188,7 @@ export function designWorkout(input: DesignInput): DesignedWorkout {
   if (isScoredFormat(input.format)) out = scoredCircuit(input, minutes, allowed, input.format)
   else if (minutes < 15) out = shortBlock(input, minutes, allowed)
   else if (input.format === 'strength' && noKit) {
-    const s = designNoKitSession({ planned: input.planned, minutes, level: lvl, stop: e => (input.stop(e) || !kitFits(e, input.allows) ? 'out' : null) })
+    const s = designNoKitSession({ planned: input.planned, minutes, level: lvl, quiet: !!input.quiet, stop: e => (input.stop(e) || !kitFits(e, input.allows) ? 'out' : null) })
     // THE APP'S OWN CLOCK (M10): the no-kit design is re-priced on the same rest rules as every designed strength
     // workout and trimmed to his minutes the same way.
     // Its finisher's rest is no-kit-session's own table (20 on 40 off for a beginner, 40 on 20 off advanced, else 30 / 30).
@@ -403,7 +420,7 @@ function strength(input: DesignInput, minutes: number, allowed: (n: string) => E
   if (core) { taken.add(core.name); items.push({ exercise: core.name, sets: 2, ...doseFor(core, lvl, undefined) }) }
   const notes: string[] = []
   // A FINISHER FROM HIS OWN KIT (a rope or a machine he named), as intervals, only with room and never under the caution.
-  const finisherName = minutes >= 25 && !input.caution ? [...input.pieces.map(p => MACHINE[p]).filter((n): n is string => !!n), ...BODY_CARDIO].find(n => !!allowed(n)) : undefined
+  const finisherName = minutes >= 25 && !input.caution ? [...input.pieces.map(p => MACHINE[p]).filter((n): n is string => !!n), ...bodyCardio(input)].find(n => !!allowed(n)) : undefined
   if (finisherName) {
     const f = lvl === 'beginner' ? { rounds: 3, on: 20, off: 40 } : lvl === 'advanced' ? { rounds: 5, on: 40, off: 20 } : { rounds: 4, on: 30, off: 30 }
     items.push({ exercise: finisherName, sets: f.rounds, reps: `${f.on}s`, rest_seconds: f.off })
@@ -464,6 +481,32 @@ export function circuitMinutes(warmUp: number, c: Pick<DesignedCircuit, 'station
 }
 
 /**
+ * A TIMED CIRCUIT'S TITLE IS THE TIME IT TAKES (his live report, 21 Dec 2026: "37-minute circuit", a raw sum of his usual
+ * session length, on a circuit that runs 35). The design's real minutes, warm-up included, which never pass his: his own
+ * round figure when the design fills it (within 2 minutes, so a 30-minute ask that runs 29 still reads "30-minute"), else
+ * the real one rounded down to a whole 5 ("35-minute circuit" for a 35-minute design in 37: an odd figure like 37 is a
+ * budget, never a time anyone asked for). Over his minutes (one round of
+ * his seconds is longer) it is the real time, never his.
+ */
+export function circuitTitle(kind: 'circuit' | 'intervals' | 'workout', asked: number, real: number): string {
+  const realUp = Math.ceil(real - 1e-9)
+  const m = realUp > asked ? realUp : asked % 5 === 0 && asked - real <= 2 ? asked : Math.max(5, Math.floor(real / 5) * 5)
+  return `${m}-minute ${kind}`
+}
+
+/**
+ * THE NAME ON THE CARD: the coach's when it gave one, unless it states minutes the design does not take ("37-minute
+ * circuit" over a 35-minute design); then the design's own, which reads its real time.
+ */
+export function designedName(coachName: unknown, design: Pick<DesignedWorkout, 'name' | 'minutes'>): string {
+  const n = typeof coachName === 'string' ? coachName.trim() : ''
+  if (!n) return design.name
+  const m = /(\d+)\s*-?\s*(?:min\b|mins\b|minutes?\b|minute\b)/i.exec(n)
+  const own = /^(\d+)-minute/.exec(design.name)
+  return m && Number(m[1]) !== (own ? Number(own[1]) : design.minutes) ? design.name : n
+}
+
+/**
  * THE STATIONS OF A CIRCUIT (shared by rounds, intervals, AMRAP, EMOM and For Time): the machines (and a rope) he named,
  * each held to the stops, then moves from his kit in a coach's order, quick to set up and safe to the clock.
  */
@@ -488,11 +531,11 @@ function stationList(input: DesignInput, allowed: (n: string) => ExerciseEntry |
   if (input.format !== 'intervals' && count == null && !input.stations && cardio.length > Math.ceil(stationCount / 2)) stationCount = Math.min(10, 2 * cardio.length - 1)
   const list: { name: string; area: Area }[] = cardio.slice(0, stationCount)
   if (input.format === 'intervals') {
-    for (const n of BODY_CARDIO) { if (list.length >= stationCount) break; const e = allowed(n); if (e && !taken.has(e.name)) { taken.add(e.name); list.push({ name: e.name, area: 'cardio' }) } }
+    for (const n of bodyCardio(input)) { if (list.length >= stationCount) break; const e = allowed(n); if (e && !taken.has(e.name)) { taken.add(e.name); list.push({ name: e.name, area: 'cardio' }) } }
   } else {
     const order: Slot[] = ['squat', 'push', 'core', 'pull', 'hinge', 'vpush']
     // One body-only cardio station in a circuit of five or more when he named no machine (the circuit's conditioning).
-    if (cardio.length === 0 && stationCount >= 5) { const c = BODY_CARDIO.map(allowed).find(e => !!e); if (c) { taken.add(c.name); list.push({ name: c.name, area: 'cardio' }) } }
+    if (cardio.length === 0 && stationCount >= 5) { const c = bodyCardio(input).map(allowed).find(e => !!e); if (c) { taken.add(c.name); list.push({ name: c.name, area: 'cardio' }) } }
     for (let k = 0; list.length < stationCount && k < order.length * 2; k++) {
       const slot = order[k % order.length]
       const e = KIT_MOVES[slot].map(allowed).find(x => !!x && !taken.has(x.name) && circuitSafe(x))
@@ -540,7 +583,7 @@ function circuit(input: DesignInput, minutes: number, allowed: (n: string) => Ex
     ...(real > minutes + 1e-9 ? [W.overTime(Math.ceil(real - 1e-9), minutes)] : []),
     ...leftOut,
   ]
-  const name = input.format === 'intervals' ? `${minutes}-minute intervals` : `${minutes}-minute circuit`
+  const name = circuitTitle(input.format === 'intervals' ? 'intervals' : 'circuit', minutes, real)
   return { name, items, notes, minutes: Math.ceil(real - 1e-9), format: input.format, circuit: c, leftOut }
 }
 
@@ -655,7 +698,7 @@ function shortBlock(input: DesignInput, minutes: number, allowed: (n: string) =>
   const restSeconds = input.restSeconds ?? 30
   const want = minutes - warmUp >= 3 ? 3 : 2
   const cardioFirst = input.format === 'intervals'
-  const cardioList = [...input.pieces.map(p => MACHINE[p]).filter((n): n is string => !!n), ...BODY_CARDIO]
+  const cardioList = [...input.pieces.map(p => MACHINE[p]).filter((n): n is string => !!n), ...bodyCardio(input)]
   const picks = (cardioFirst
     ? [pick(cardioList), pick(KIT_MOVES.squat), pick([...cardioList, ...KIT_MOVES.push])]
     : [pick(KIT_MOVES.squat), pick(KIT_MOVES.push), pick([...cardioList, ...KIT_MOVES.core])]).filter((e): e is ExerciseEntry => !!e).slice(0, want)
@@ -671,7 +714,7 @@ function shortBlock(input: DesignInput, minutes: number, allowed: (n: string) =>
   }
   const real = circuitMinutes(warmUp, c)
   return {
-    name: input.format === 'intervals' ? `${minutes}-minute intervals` : `${minutes}-minute workout`, items, minutes: Math.ceil(real - 1e-9), format: input.format === 'intervals' ? 'intervals' : 'circuit', circuit: c, leftOut: [],
+    name: circuitTitle(input.format === 'intervals' ? 'intervals' : 'workout', minutes, real), items, minutes: Math.ceil(real - 1e-9), format: input.format === 'intervals' ? 'intervals' : 'circuit', circuit: c, leftOut: [],
     notes: [
       W.shortBlock(stations.length, c.rounds, workSeconds, restSeconds), input.caution ? W.cautionEffort : W.circuitEffort, W.warmUpFirst,
       ...(input.rounds != null && input.rounds > c.rounds ? [W.roundsFit(c.rounds, minutes)] : []),
@@ -729,6 +772,8 @@ export function designForProfile(args: {
   blockMinutes?: number | null
   /** He trains at home and said so (homeKitHolds): with no kit named, his Profile kit is this workout's kit. */
   homeKit?: boolean
+  /** He asked for jumping (asksForJumps): away from a gym the cardio stations keep their usual order. */
+  jumpsAsked?: boolean
 }): DesignedWorkout {
   const level: Level = knownLevelOf(args.profile) ?? 'beginner'
   const named = args.kit?.pieces ?? []
@@ -742,5 +787,7 @@ export function designForProfile(args: {
     stations: args.stations, rounds: args.rounds, workSeconds: args.workSeconds, restSeconds: args.restSeconds,
     caution: healthCautionApplies(args.profile), stop: designerStop(args.profile, args.exclusions, args.date), ceilingKg: args.ceilingKg,
     blockMinutes: args.blockMinutes,
+    // QUIET AWAY FROM A GYM (QUIET_CARDIO): where he said there is no gym and his own home kit is not the kit.
+    quiet: args.noGym && !fromProfile && !args.jumpsAsked,
   })
 }

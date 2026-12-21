@@ -999,7 +999,9 @@
     "test:reforecast": "NODE_ENV=production tsx scripts/test-reforecast.ts",
     "test:forecast-holds": "tsx scripts/test-forecast-holds.ts",
     "test:ticker-steps": "NODE_ENV=production tsx scripts/test-ticker-steps.ts",
-    "measure:printed-progression": "NODE_ENV=production tsx scripts/measure-printed-progression.ts"
+    "measure:printed-progression": "NODE_ENV=production tsx scripts/measure-printed-progression.ts",
+    "verify:circuit-as-circuit": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/circuit-as-circuit.mjs",
+    "test:circuit-as-circuit": "tsx scripts/test-circuit-as-circuit.ts"
   },
   "dependencies": {
     "@capacitor-community/bluetooth-le": "8.3.0",

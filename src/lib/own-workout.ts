@@ -62,7 +62,25 @@ export interface OwnWorkout {
   /** The saved workout it was started from ("My workouts"), when it was. */
   planId?: string
   /** A designed circuit's shape, from the saved workout it was started from (own-workout-plans.ts OwnPlan.circuit). */
-  circuit?: { stations: number; rounds: number; workSeconds: number; restSeconds: number }
+  circuit?: OwnCircuitShape
+  /** Designed for a place with no gym (a hotel room, home with no kit): its cardio picks are the no-kit ones. */
+  noGym?: boolean
+}
+
+/**
+ * A DESIGNED CIRCUIT'S SHAPE (workout-designer.ts DesignedCircuit, as the chat's card hands it on): what the round timer
+ * runs, and, where the phone that made it kept them, the stations by name, a weight per station and an AMRAP, EMOM or
+ * For Time's targets. The names may be missing on a copy read back from the table (another phone); the logger then reads
+ * them off the workout's own items, which are the stations in order after the warm-up.
+ */
+export interface OwnCircuitShape {
+  stations: number
+  rounds: number
+  workSeconds: number
+  restSeconds: number
+  names?: string[]
+  kg?: (number | null)[]
+  scored?: { format: 'amrap' | 'emom' | 'fortime'; names: string[]; targets: string[]; blockMinutes: number }
 }
 
 /** The rests a lifter actually picks, 30 s to 5 min. CSCS, mine: 90 s is the default, a middle rest for most lifts. */

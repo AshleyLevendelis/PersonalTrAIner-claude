@@ -20,7 +20,7 @@ import { ownWorkoutHardStop } from './designer-stops'
 import { isPregnant } from './health-conditions'
 import { PREGNANCY_REP_FLOOR } from './pregnancy-rules'
 import type { UserProfile } from './types'
-import { type OwnWorkout, type OwnItem, type OwnLift, newOwnWorkout, nextOwnSetNumber } from './own-workout'
+import { type OwnWorkout, type OwnCircuitShape, type OwnItem, type OwnLift, newOwnWorkout, nextOwnSetNumber } from './own-workout'
 
 export interface PlanLift {
   kind: 'lift'
@@ -57,7 +57,9 @@ export interface OwnPlan {
    * phone's round timer at the design's numbers. On this phone only (the table has no column for it, and a migration
    * is not worth it): a merge with the table keeps it, and another phone shows the stations one at a time instead.
    */
-  circuit?: { stations: number; rounds: number; workSeconds: number; restSeconds: number }
+  circuit?: OwnCircuitShape
+  /** Designed for a place with no gym: its cardio picks are the no-kit ones (own-workout.ts OwnWorkout.noGym). */
+  noGym?: boolean
 }
 
 const PLAN_SETS_MIN = 1
@@ -248,7 +250,7 @@ export function mergePlans(local: OwnPlan[], remote: OwnPlan[]): { merged: OwnPl
       toSend.push(l)
     } else if (l.circuit && !r.circuit) {
       // The table never holds a circuit's shape: the newer copy from it keeps this phone's (WA1).
-      byId.set(l.id, { ...r, circuit: l.circuit })
+      byId.set(l.id, { ...r, circuit: l.circuit, ...(l.noGym ? { noGym: true } : {}) })
     }
   }
   return { merged: [...byId.values()], toSend }
@@ -297,5 +299,5 @@ export function workoutFromPlan(plan: OwnPlan, date: string, mode: OwnWorkout['m
     }
     return lift
   })
-  return { ...base, name: plan.name, planId: plan.id, items, ...(plan.circuit ? { circuit: { ...plan.circuit } } : {}) }
+  return { ...base, name: plan.name, planId: plan.id, items, ...(plan.circuit ? { circuit: { ...plan.circuit } } : {}), ...(plan.noGym ? { noGym: true } : {}) }
 }

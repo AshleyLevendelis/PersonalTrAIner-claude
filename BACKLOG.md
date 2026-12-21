@@ -2,6 +2,48 @@
 
 Newest first. One line each.
 
+- [ ] **HIS LIVE REPORT OF 21 DEC 2026, 06:21: A HOTEL CIRCUIT DRAWN AS THIRTY SET ROWS (builder U1, branch
+  `claude/circuit-as-circuit`, cut from `claude/live-report-dec20` with `main` merged in; NOT merged).** He asked the
+  coach for a hotel circuit; it built and started "a 37-minute circuit", and the workout screen drew a Cardio card with
+  GYM pills (Incline walk, Heavy bag, HIIT bike), then five exercise cards (Push-Ups, High Knees, Split Squat, Plank,
+  Towel Row) of six "[ kg ] x 40" rows each: 30 ticks, a kg box on bodyweight moves, the 40 work SECONDS reading as 40
+  reps, and a screen saying "six sets of push-ups, then move on".
+  TRACED: the shape was never lost. The chat's card hands it on (stations, rounds, seconds, names, a weight per station,
+  scored targets), the started workout keeps it (`OwnWorkout.circuit`, WA1), the watch already reads it as one Start
+  (`watch-own.ts`). Only the phone's workout screen never asked; it drew `items` as it does for any workout. The gym pills
+  came from the PROFILE's kit (full gym), not from where he was. "37" was the coach's (or his usual length's) raw figure,
+  used as the name; the design itself ran 35.
+  FIXED: (1) a designed circuit opened on Exercise is ONE block (`own-circuit.ts`, `OwnCircuitBlock.tsx`): the shape in
+  one line ("6 rounds · 5 moves · 40s on, 20s off"; AMRAP / EMOM / For Time their own), "Warm up first · 5 min: ...", the
+  stations in order with their time or target (a kg only where a station carries one), ONE Start that runs the round
+  timer at the design's numbers through `circuitRoundConfig` (the chat's and the watch's Start, tagged with its name and
+  day), a round counter while it runs ("Round 2 of 6"; EMOM minutes, AMRAP tally), the score once saved ("Logged · 6 of 6
+  rounds"), and "Log it without the timer", which opens the timer's own score sheet (`CircuitScoreSheet`, now with
+  `releaseTimer` so it never resets another timer). Finish then names the circuit and its score. The Exercise card says
+  the shape, never "5 exercises · 30 sets". A copy from another phone (no names in the table) reads the stations off its
+  items. A circuit opened and closed is no longer thrown away (its own Remove does that, while nothing is logged).
+  (2) A workout designed where he has no gym carries `noGym` (chat card -> saved -> started), and its cardio picks are the
+  no-kit list (Brisk walk, Run, Circuit, Aerobic base), whatever his Profile kit. (3) The title is the time it takes
+  (`circuitTitle`): his round figure when the design fills it (within 2 min), else the real time rounded down to 5 ("35-
+  minute circuit"); over his minutes, the real time. A coach name stating other minutes gives way (`designedName`).
+  CSCS, MINE (basis): AWAY FROM A GYM, NO-KIT CARDIO STATIONS ARE QUIET unless he asks to jump (`QUIET_CARDIO`,
+  `asksForJumps`): Shadow Boxing, Mountain Climbers, Lateral Step Touches, Squat Marches first; High Knees and step-ups
+  last. A hotel room or flat has someone below and an unknown floor (often carpet on concrete); a 40-second station's
+  heart rate is set by effort, not by leaving the floor, so the conditioning is equal while noise and landing force drop.
+  Mountain climbers keep their wrist stop. The same for a no-kit session's finisher (Shadow Boxing or Mountain Climbers,
+  never Burpees) and the kit-strength finisher. Not applied at a gym or with his own home kit. The five review answers:
+  training effect unchanged (same work:rest, same effort, same patterns); nothing taken away but the landing; patterns,
+  overload and recovery as before; no floor or ceiling redefined; inside scope.
+  WORDING FOR HIS SIGN-OFF: the shape lines, "Warm up first", "Start circuit · 10s countdown" / "Start circuit now",
+  "Open the timer", "Log it without the timer" (a past day: "Log it"), "Round N of M" / "Minute N of M" / "N rounds so
+  far" / "N of N rounds done", "Logged · <score>", "Run the circuit or log it first, or close it.", "Remove this circuit".
+  VERIFIED: `test:circuit-as-circuit` (46 checks, 18 of 18 mutations caught), `verify:circuit-as-circuit` (44 checks at
+  390x844, chat to Exercise to Start / log / Finish, screenshots read; 9 of 9 mutations caught). Bundle budgets raised
+  by the measured +1 kB app chunk / +9 kB total (the merged base was already at 0 left, first paint over by 0). NOT PROVEN: the round timer's own
+  end on Tools then back to the block (the score sheet there is `verify:circuit-scoring`'s); a real phone. NOT DONE: a no-
+  kit STRENGTH workout still shows an empty kg box on bodyweight moves ("blank is bodyweight"); the watch's circuit line
+  keeps its own wording. Frontend only; no deploy, no migration.
+
 - [ ] **HIS LIVE REPORT OF 20 DEC 2026 (a Sunday rest day, week 5 of 16; builder L1, branch `claude/live-report-dec20`, NOT merged).**
   (1) "I ASKED FOR A HOTEL WORKOUT BUT IT WASN'T ADDED TO MY EXERCISES." TRACED, reproduced in the harness: the chat's apply
   wrote it (own workouts are kept on the phone, `own-workout.ts`, no migration needed), and Exercise drew it, under the whole
@@ -41,6 +83,7 @@ Newest first. One line each.
   name, redone), `verify:live-report-dec20` (9 checks, 3 mutations caught), `verify:plan-update` (31, 2 mutations caught);
   re-anchored on the property: `test:circuit-scoring` (history counts a circuit set), `verify:workout-designer` C8 (the pill).
   252 derived `test:` gates green (bundle budgets re-measured, +1); 13 drivers green. Frontend only: no deploy, no migration.
+
 
 - [ ] **THE COACH'S CIRCUIT GAPS (Builder C2), 20 DEC 2026, branch `claude/coach-circuit-gaps` (from main). His live report
   that day, from the OLD deployed coach: "Can you give me a quick 15min circuit for today?" was answered "Name the exercises",

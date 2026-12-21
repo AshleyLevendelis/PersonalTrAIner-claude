@@ -23,7 +23,7 @@ import { CIRCUIT_SCORE_WORDS as W } from '@/lib/circuit-score-words'
 // after that lands, as every Log session's is.
 // ---------------------------------------------------------------------------
 
-export function CircuitScoreSheet({ open, onOpenChange, profileId, config, summary, liveWeek, onSaved }: {
+export function CircuitScoreSheet({ open, onOpenChange, profileId, config, summary, liveWeek, onSaved, releaseTimer = true }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   profileId: string
@@ -31,6 +31,8 @@ export function CircuitScoreSheet({ open, onOpenChange, profileId, config, summa
   summary: RoundLogSummary | null
   liveWeek: number | null
   onSaved: (line: string) => void
+  /** Logged without the timer (the workout screen's own road): whatever timer is running is not his circuit, so it stays. */
+  releaseTimer?: boolean
 }) {
   const timers = useTimers()
   const session = useActiveSession()
@@ -58,7 +60,7 @@ export function CircuitScoreSheet({ open, onOpenChange, profileId, config, summa
       logs: session.logs, logSet: session.logSet, nowIso: new Date().toISOString(),
     })
     if (!saved) { setFailed(true); return }
-    timers.reset()
+    if (releaseTimer) timers.reset()
     onSaved(`${W.saved} · ${name} · ${saved.line}`)
   }
 
