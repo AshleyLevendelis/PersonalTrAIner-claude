@@ -2,6 +2,16 @@
 
 Newest first. One line each.
 
+- [ ] **COMBINED MERGE AND HIS RULINGS, 21 DEC 2026 (the lead).** L1, U1, D1, O1, W9 and S1 merged together onto main
+  after one full sweep. His decisions today: "Approve all" (every new sentence from L1, U1, S1, W9 and O1's "One setup
+  question a turn"); "Keep 3 days" (W9's waiting watch sets); "Yes, ask it first" (setup asks male or female before
+  injuries, so Pregnant never shows to a man: NOT BUILT, next job); he confirmed 95 kg total on the Shoulder Press
+  Machine, so 100 kg next is right; his 152.5 kg deadlift came from picking "Advanced" in a test setup (D1 fixes it).
+  The sweep found three reds the branches had each missed alone, all fixed: verify:class-day-heavy stood on a typed date
+  (the harness page now publishes its Monday and Tuesday), test:reset-clears-draft could not see the setup number-box
+  draft cleared inside the draft clearer (it reads the clearer now; one mutation, caught), and O1's steps rule had no
+  line on the why sheet. The bundle check had been doubled by a merge; one copy removed, budgets at measured+1.
+  CLAUDE.md carried the class-day ruling twice; the stale "not built" copy is gone.
 - [ ] **WATCH SETS AND MORE THAN ONE PROFILE (Builder W9), 21 DEC 2026, branch `claude/watch-sets-dec21` (from main). His
   live report: weights logged on the Galaxy Watch for the plan's "Full Body Strength" (a profile set up fresh at 06:00) never
   reached the phone; no Wi-Fi; he uses MORE THAN ONE PROFILE on the phone (a hotel circuit was on another). Needs a phone

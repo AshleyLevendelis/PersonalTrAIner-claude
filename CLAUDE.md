@@ -1861,9 +1861,6 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   everywhere (Apply's free day, the day's clear, the recheck, which waits for the moves); the cleared-swap notice names
   every workout; a bare "cut it to 30" is minutes, and the coach's number beats his usual length
 
-### His ruling of 20 Dec 2026, sport classes
-- **Heavy lifting goes ON a hard class day: his ruling 20 Dec 2026, "Heavy on class days"** (over keeping his 6 Sep ruling and over asking each user): "hard days hard, easy days easy"; heavy lower body shares the class day (lift earlier, class later) so the days either side are light or rest. It REVERSES his 6 Sep "lighter sessions on class days" for hard sport classes. NOT BUILT yet (BACKLOG).
-
 ### His request of 19 Dec 2026, circuit scoring (`docs/plans/circuit-scoring.md`)
 - **AMRAP, EMOM and For Time, and a score at the end: his words 19 Dec 2026, "build the circuit scoring after the current
   work"** (the lead's design; CSCS the lead's). His words "AMRAP", "EMOM", "for time" and "as many rounds" are a design
@@ -1883,6 +1880,16 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   is a Start that runs the PHONE's round timer at the design's numbers (`watch-own.ts`, `circuit:<id>`); the week ahead
   carries his workouts; a day swapped away never sends the plan's session (read off the swap's own flag).
   `test:watch-own`, `verify:watch-own`, `docs/handover/wa1-watch-own.md`. Needs a phone and watch rebuild
+
+### His rulings of 21 Dec 2026
+- **"Approve all"**: the new wording of the live-report, circuit, class-day and watch builds stands as written, e.g. "6
+  rounds · 5 moves · 40s on, 20s off", "Start circuit · 10s countdown", "Round 2 of 6", "Log it without the timer",
+  "Remove this circuit", "Muay Thai today too: lift earlier in the day and go to class later, so your legs are fresh for
+  the bar.", "3 sets waiting · open that profile on your phone", and the setup coach's "One setup question a turn".
+- **Watch sets from a signed-out profile: "Keep 3 days"**: unsaved watch sets for another profile wait on the phone up
+  to 3 days and only ever save to their own profile, never the one signed in. `test:watch-profiles`
+- **Setup asks male or female BEFORE injuries: "Yes, ask it first"**, so the Pregnant tick never shows to a man. NOT
+  BUILT yet (BACKLOG).
 
 ### His ruling of 20 Dec 2026, sport classes
 - **Heavy on class days: his ruling 20 Dec 2026, "Heavy on class days"** (over keeping his 6 Sep "lighter sessions on class
