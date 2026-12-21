@@ -34,6 +34,7 @@ function rememberNotNow(profileId: string | undefined): void {
 export function PlanUpdateLine({ planUpdate, mesocycle, profileId, variant = 'line', className }: PlanUpdateLineProps) {
   const [trial, setTrial] = useState<PlanUpdateTrial | null>(null)
   const [open, setOpen] = useState(false)
+  const [details, setDetails] = useState(false)
   const [dismissed, setDismissed] = useState(() => variant === 'line' && dismissedForThisVersion(profileId))
   const [busy, setBusy] = useState<null | 'plan' | 'apply' | 'undo'>(null)
   const [said, setSaid] = useState<{ ok: boolean; text: string } | null>(null)
@@ -104,13 +105,23 @@ export function PlanUpdateLine({ planUpdate, mesocycle, profileId, variant = 'li
             </>
           ) : (
             <>
+              {/* ONE LINE, NUMBERS ON TAP (his 17 Nov ruling, asked again by his live report of 20 Dec 2026): what changes
+                  overall and the counts; the why and every day's detail behind Details. */}
               <p className="font-medium text-foreground">{trial.lead}</p>
-              <p className="text-muted-foreground">{trial.why}</p>
-              <p className="text-foreground" data-testid="plan-update-position">{trial.position}</p>
-              <ul className="list-disc space-y-1 pl-5 text-foreground" data-testid="plan-update-changes">
-                {trial.lines.map(l => <li key={l}>{l}</li>)}
-              </ul>
-              <p className="text-foreground" data-testid="plan-update-stays">{trial.stays}</p>
+              <p className="text-foreground" data-testid="plan-update-summary">{trial.summary}</p>
+              <p className="text-muted-foreground" data-testid="plan-update-counts">{trial.counts}</p>
+              <p className="text-muted-foreground" data-testid="plan-update-position">{trial.position} {trial.stays}</p>
+              <button type="button" className="min-h-11 px-0 font-medium text-primary" aria-expanded={details} data-testid="plan-update-details" onClick={() => setDetails(d => !d)}>
+                {details ? PLAN_UPDATE_WORDS.hideDetails : PLAN_UPDATE_WORDS.details}
+              </button>
+              {details && (
+                <div className="space-y-2" data-testid="plan-update-detail-list">
+                  <p className="text-muted-foreground">{trial.why}</p>
+                  <ul className="list-disc space-y-1 pl-5 text-foreground" data-testid="plan-update-changes">
+                    {trial.lines.map(l => <li key={l}>{l}</li>)}
+                  </ul>
+                </div>
+              )}
               <div className="flex gap-2 pt-1">
                 <button type="button" className="min-h-11 rounded-full border border-primary px-4 font-medium text-primary disabled:opacity-50" data-testid="plan-update-apply" disabled={!!busy} onClick={() => void apply(trial.seedKey)}>
                   {busy === 'apply' ? 'Updating…' : PLAN_UPDATE_WORDS.apply}

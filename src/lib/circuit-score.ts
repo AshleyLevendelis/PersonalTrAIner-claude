@@ -19,6 +19,7 @@
 // ---------------------------------------------------------------------------
 import { supabase } from './supabase'
 import { CIRCUIT_SCORES_KEY as KEY } from './circuit-sets'
+import { DESIGNER_WORDS } from './designer-words'
 
 export type CircuitFormat = 'rounds' | 'amrap' | 'emom' | 'fortime'
 
@@ -260,6 +261,20 @@ export function circuitRoundConfig(c: CircuitOnDay, leadInSeconds: number): impo
   if (s?.format === 'fortime') return { rounds: 1, workSeconds: s.blockMinutes * 60, restSeconds: 0, style: 'fortime', stations: s.names, targets: s.targets, leadInSeconds, planned, roundsTarget: c.rounds, ...stationKg }
   if (s?.format === 'emom') return { rounds: s.blockMinutes, workSeconds: 60, restSeconds: 0, style: 'emom', stations: s.names, targets: s.targets, leadInSeconds, planned, ...stationKg }
   return { rounds: c.stations * c.rounds, workSeconds: c.workSeconds, restSeconds: c.restSeconds, leadInSeconds, planned, ...(c.names ? { stations: c.names } : {}), ...stationKg }
+}
+
+/**
+ * WHAT THE CIRCUIT'S START PILL SAYS, read off the config the timer will run (his live report, 20 Dec 2026): a rounds
+ * circuit as moves by rounds with its on and off seconds; an AMRAP, EMOM or For Time by its format and minutes. The
+ * rounds are the timer's intervals divided by the moves, so the pill can never promise a shape the timer does not run.
+ */
+export function circuitPillShape(c: CircuitOnDay): string {
+  const config = circuitRoundConfig(c, 0)
+  const format = circuitFormatOf(config)
+  if (format === 'emom') return DESIGNER_WORDS.pillScored('emom', config.rounds)
+  if (format !== 'rounds') return DESIGNER_WORDS.pillScored(format, Math.round(config.workSeconds / 60))
+  const moves = Math.max(1, config.stations?.length ?? c.stations)
+  return DESIGNER_WORDS.pillRounds(moves, Math.max(1, Math.round(config.rounds / moves)), config.workSeconds, config.restSeconds)
 }
 
 /** The format a round config is, for its score. */

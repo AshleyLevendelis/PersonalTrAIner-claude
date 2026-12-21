@@ -104,6 +104,15 @@ export function ownWorkoutsOn(profileId: string, date: string): OwnWorkout[] {
   return readAll(profileId).filter(w => w.date === date)
 }
 
+/**
+ * A WORKOUT OF HIS GOING ON NOW (his live report, 20 Dec 2026): started today and not finished. It is drawn at the TOP of
+ * Exercise whatever day is showing, the way a cardio recording is, because the chat tells him "started, on Exercise" and
+ * on a rest day the day's own list sat under the whole rest-day card, off the screen.
+ */
+export function isOwnWorkoutNow(w: OwnWorkout, today: string): boolean {
+  return w.date === today && w.mode === 'live' && !w.finishedAtIso
+}
+
 /** Saves (adds or replaces by id). Returns false when the phone would not keep it, so the screen can say so. */
 export function saveOwnWorkout(profileId: string, workout: OwnWorkout): boolean {
   const rest = readAll(profileId).filter(w => w.id !== workout.id)
