@@ -24,9 +24,11 @@ import { planDayDate } from './plan-guard'
  * is offered the update. 4 (12 Dec 2026, Builder B5g): the first-session calibration ramp (a testing-week main lift built
  * up to in the session, priced at the estimate; a short ramp at each later block start). Every plan saved before
  * versions existed reads as 1. 5 (15 Dec 2026, phase 3): the training he enjoys (workout-types.ts): his circuit, HIIT and
- * class formats, a class-style day and jump blocks; a format eased by the hard-day budget keeps its stations.
+ * class formats, a class-style day and jump blocks; a format eased by the hard-day budget keeps its stations. 6 (21 Dec
+ * 2026, Builder D1): the testing week reads a self-reported Advanced as Intermediate, and the ramp's target is the
+ * testing week's price, never the bare estimate.
  */
-export const PLAN_ENGINE_VERSION = 5
+export const PLAN_ENGINE_VERSION = 6
 
 const stampOf = (day: Pick<WorkoutDay, 'engine_version'>): number | null =>
   typeof day.engine_version === 'number' && Number.isFinite(day.engine_version) ? day.engine_version : null

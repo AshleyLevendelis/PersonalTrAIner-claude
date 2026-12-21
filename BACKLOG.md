@@ -5,6 +5,255 @@ Newest first. One line each.
 - [ ] **SETUP REWORK, HIS FOUR RULINGS OF 21 DEC 2026, after the lead's read-only trace (report: the lead session's onboarding-report-2026-12-21), NOT BUILT, one build with the same-day setup redesign entry below**: (1) **Allergies: "Write the Allergy card + honest line"** (over chips plus a line only, and over removing thin chips): setup's allergy part fills the SAME Allergy card as Profile (the 14 allergens, the adrenaline pen, peanuts separate from tree nuts, traces, coeliac); diets stay diet chips; a thin filter (celery 6 foods, sesame ~12, mustard ~14, sulphites 12, lupin 1) carries an honest line in the sense of "filters the foods we've tagged; check labels" (exact words to his sign-off, allergen band); Mediterranean becomes a preference, not a restriction (it excludes nothing and today turns on fail-closed). (2) **Question order: "The app"**: the app always picks the next question from a fixed order; the coach writes one short reaction and the wording (his "one short line at most"). Root cause it removes: the model chose the order. (3) **Early answers: "App ticks it and skips it later"**: the app reads what it can be sure of (a weight or height with its unit, a birthday, a step count, kit words) and ticks it on the summary, never asked again; no per-answer confirm. (4) **Essentials: "Core + activity + recovery"**: goal, kit (+ ticks at home), sex (before injuries, his same-day ruling), injuries and health, days and length, experience, body card, diet and allergies, daily activity, sleep/stress; style, cardio feeling, liked training, meals a day and usual meals go to the coach in week 1. FOUND BY THE TRACE, fix in the same build: the activity loop was the app's own guard (a level word required; O1 adds step counts only, "I'm a nurse" still loops); a `section` field on each slot for the label (pair with (2)); a missing sex prices weights from the FEMALE strength table and produces no calorie targets (cannot be missing once sex is essential, but the default is wrong and should not be female); a missing equipment answer defaults to FULL GYM; four stale comments (lupin, "seven -free tags", "16 values", the coach's "only ten foods"); UNVERIFIED: whether the health_conditions and date_of_birth migrations are applied in production (if not, pregnancy and conditions are dropped at signup, App.tsx insert retry): check with a select-only query first.
 - [ ] **SETUP REDESIGN: HIS RULINGS OF 21 DEC 2026 (worked through with Gemini's review, the lead pushing back), NOT BUILT. Build AFTER builder O1 (`claude/onboarding-live-dec21`) merges, together with the same-day "Essentials, then the coach" (about 7 steps; usual meals to the coach in week 1) and "sex asked before injuries"**. His three answers, each from options: (1) **"Small 'or type it' link"**: on a screen with tap options the text/mic box shrinks to one small "or type it" line under the options (one tap opens it), over hiding it (it is how "13k steps" was understood) and over keeping the full box. (2) **"One short line at most"**: after a tapped answer the coach says one short line or nothing before the next question, so the question sits at the top (over nothing at all and over today's sentence or two). (3) **"Keep it on the main button only"**: the green glow stays on the screen's one main action; headings and other surfaces flat. AND THE LEAD'S CALLS (UX, his to overturn): Sign in moves to the top right of step 1; diets and allergies are two labelled groups (Diet / Allergies) with the rarer ones behind "More", no search; a Continue button only on typed forms and multi-pick screens (his 11 Oct "Move straight on" stays for single choice); the review screen STAYS before the plan is built (one tap, catches a wrong weight or a missed injury), never merged into the build button; unasked rows read "Not set"; setup resumes at the same step if the app closes mid-way; the step count reads "Step X of 7" from the state machine. Needs the `onboarding-chat` deploy for the coach's one-line rule. Gemini's points already fixed by O1: sanitizer, one question a turn, labels from the slot, deduplicated memories, Pregnant hidden for men.
 - [ ] **HIS RULINGS OF 21 DEC 2026, FROM THE LEAD'S QUIZ (asked with options; NOT BUILT, for the next lead to queue)**: (1) **Setup: "Essentials, then the coach"** (over keeping all 15 steps and over essentials plus an optional 'more'): about 7 setup steps (goal, level, days and time, kit, injuries and health, body incl. sex, diet and allergies); training style, cardio feelings, liked training and usual meals are asked by the coach over the first week. It narrows his 14 Nov "Light trim" and his 11 Nov "usual meals stay in setup" (RAISED the same day: his answer "Coach asks in week 1", so it REVERSES his 11 Nov "usual meals stay in setup"; setup is about 7 steps and the first week's meals are all new until he tells the coach his own). (2) **Away from the usual place: "Both"**: a one-tap "Where today?" switch on Exercise (Gym / Home / Hotel / No kit) rebuilds TODAY's session for that place, plan untouched, AND the coach does the same from "I'm in a hotel"; one controller for both. (3) **Plan engine updates: "Apply safety fixes silently"** (over offer-only and over always-apply): a version bump marked as a safety fix (e.g. the too-heavy first-session weight) applies to the plan ahead on its own and tells him after, with Undo; every other update stays an offer. Needs a 'safety' flag on PLAN_ENGINE_VERSION bumps. (4) **One person per phone** (over switchable profiles): signing in as a DIFFERENT account wipes the phone's and the watch's copy of the last account; signing back into the SAME account keeps its unsaved watch sets (his same-day "Keep 3 days" for W9 is read as same-account only). W9's branch keeps another account's sets for 3 days: narrow it to the same account before or after merging.
+
+- [ ] **COMBINED MERGE AND HIS RULINGS, 21 DEC 2026 (the lead).** L1, U1, D1, O1, W9 and S1 merged together onto main
+  after one full sweep. His decisions today: "Approve all" (every new sentence from L1, U1, S1, W9 and O1's "One setup
+  question a turn"); "Keep 3 days" (W9's waiting watch sets); "Yes, ask it first" (setup asks male or female before
+  injuries, so Pregnant never shows to a man: NOT BUILT, next job); he confirmed 95 kg total on the Shoulder Press
+  Machine, so 100 kg next is right; his 152.5 kg deadlift came from picking "Advanced" in a test setup (D1 fixes it).
+  The sweep found three reds the branches had each missed alone, all fixed: verify:class-day-heavy stood on a typed date
+  (the harness page now publishes its Monday and Tuesday), test:reset-clears-draft could not see the setup number-box
+  draft cleared inside the draft clearer (it reads the clearer now; one mutation, caught), and O1's steps rule had no
+  line on the why sheet. The bundle check had been doubled by a merge; one copy removed, budgets at measured+1.
+  CLAUDE.md carried the class-day ruling twice; the stale "not built" copy is gone.
+  Also fixed in the sweep: an impossible activity value in D1's test profile, the round-timer check taught the circuit's
+  own Start (1 mutation, caught), and the late watch-set line's month written out (test:qa-walk-q2). Plan quality: 0 of
+  9,216 below the floor; frozen_week 4,568 -> 4,100 and recovery_volume_not_reduced 726 -> 462 plans, but
+  conditioning_share_over_budget ROSE 51 -> 58 (likely S1's class-day placement; open, to look at). Screen lanes run
+  side by side in ONE worktree overwrite each other's harness build: 46 screen reds, all green run alone. Run screen
+  checks in one lane, or one worktree per lane.
+- [ ] **WATCH SETS AND MORE THAN ONE PROFILE (Builder W9), 21 DEC 2026, branch `claude/watch-sets-dec21` (from main). His
+  live report: weights logged on the Galaxy Watch for the plan's "Full Body Strength" (a profile set up fresh at 06:00) never
+  reached the phone; no Wi-Fi; he uses MORE THAN ONE PROFILE on the phone (a hotel circuit was on another). Needs a phone
+  AND watch rebuild; frontend on merge. NOT merged.** TRACED, five ways a set was lost or could land on the wrong profile:
+  (1) THE PHONE DELETED ANOTHER PROFILE'S SETS: the bridge filtered events to the open profile and then confirmed EVERY id it
+  read, so a set stamped for the other profile was taken off the inbox, and the inbox (`WatchInbox`, which ignores an id
+  seen once) then ignored every resend: lost for good. (2) A SIGN-OUT, SWITCH OR NEW PLAN threw away whatever waited on both
+  ends (phone `drain`, watch `keepOnly`). (3) A SET SENT AGAIN WAS RE-STAMPED with whoever the phone had open NOW
+  (`PhoneLink.send` overwrote "account"), so after a switch a pending set could land on the NEW profile's same lift: the
+  safety half. (4) THE WATCH COUNTED A SET SAVED off another profile's today with the same lift and as many sets done.
+  (5) A NEW PLAN never told the watch, which kept the old plan's session and week; and a set reaching the phone after its
+  day was dropped unsaid. FIXED (rules mine, the safety line his standing one): today's session carries its profile's tag;
+  every session event (set, undo, lift answer, start, end, rest) is stamped with the profile of the SESSION it was logged
+  against and keeps that stamp for ever (`WatchSync.stampFor`); the phone confirms only what it applied or cannot ever
+  apply, and keeps another profile's sets, undos and answers waiting (`heldForAnotherProfile`, 3 days) until that profile is
+  open here; a sign-out, switch or new plan still throws away heart rate and unstamped events but keeps stamped sets for
+  their own profile (both ends, `keepAfterSignOut`, `idsToConfirm(raw, null)`); a count confirms only on the same profile's
+  today; a new plan tells the watch to let go of the old profile; and it is SAID: Exercise "Your watch has N sets from
+  another profile's session on this phone, so they weren't saved to this one. Open that profile today to save them.", the
+  watch "N sets waiting · open that profile on your phone", and a late set "from Sun 20 Dec reached this phone after its
+  day, so it wasn't saved. Add it on that day under What happened?" with Dismiss. DECIDED HERE (his to overturn): another
+  profile's unsent SETS survive a sign-out on his own phone and watch, stamped, never applied to anyone else (the 29 Nov
+  wipe was about the week ahead; heart rate still goes). NOT BUILT: saving a late set to its own past day automatically.
+  HIS MORNING'S SETS: if the phone app was opened on another profile while they waited, (1) deleted them and they are gone
+  (re-enter them under What happened?); if not, they still wait on the watch until midnight and save when the rebuilt apps
+  open on that profile today. VERIFIED: `test:watch-profiles` (20 checks, 15 mutations, all caught, one after strengthening
+  P13), `verify:watch-sets` 120 checks (3e3-3e6, 3f1-3f2 new; 3 mutations, all caught; screenshots read), watch Java compiled offline with
+  `-XDshould-stop.ifError=FLOW` (no new error beyond Android's own missing classes); four older source pins moved to the new
+  lines. `test:bundle` raised +1 each (measured). Never on a real phone and watch.
+
+- [ ] **HIS FRESH SETUP ON THE LIVE APP (Builder O1), 21 DEC 2026, branch `claude/onboarding-live-dec21` (from main). Needs
+  the `onboarding-chat` deploy (the server half and the prompt) and frontend on merge (the screen half works on its own,
+  before the deploy). NOT merged.** What he saw at 06:00 UK with the newly deployed `onboarding-chat`, and what changed:
+  (1) A NOTE THE MODEL WROTE TO ITSELF WAS SHOWN ("...male or female formula? STILL UNKNOWN: mealsPerDay, ...
+  (Wait, let me present gender)."). Cause: the prompt's `STILL UNKNOWN — <slot names>` line, echoed. NEW
+  `src/lib/setup-reply-clean.ts` (shared to `_shared/` by `sync:shared`; used by the server's reply chain on EVERY leg and
+  by the screen when a reply arrives): takes out ALL-CAPS labels with a colon or dash, a bracket the model wrote to itself
+  or naming a slot, loose camelCase slot names, a leading bullet, and every question after the first. FAIL SAFE: a reply
+  that was mostly debris is not trusted: the server goes straight to its floor (the app's own question for the slot it
+  presented, no further model call) and the screen uses the slot's own question. The prompt line now says the label and
+  the names are for the coach only. Clean replies pass byte for byte (8 fixtures).
+  (2) TWO QUESTIONS IN ONE TURN. Cause, found in the prompt: "GROUP WHAT BELONGS TOGETHER ... 'which days, and how long have
+  you got'" and "when you group two asks in a turn, at most ONE gets chips" directly told the coach to do what his 13 Nov
+  ruling forbids. Both replaced with "one setup question a turn; the body card is the one grouped ask". The existing guard
+  (`onboarding-one-question.ts`) only stopped the APP adding a second question; nothing cut the COACH's. Now: the cleaner
+  keeps the first question sentence; `oneSetupQuestion` cuts a single sentence asking two open setup questions ("how many
+  meals a day ..., and do you have any dietary preferences or allergies?") to the part asking the question the coach put
+  options under, else the first, else the app's own wording. NAMED LIMIT: a rhetorical first question ("Who doesn't love
+  a lie-in? Which days ...?") would keep the rhetorical one; not seen live.
+  (3) THE HEADLINE DID NOT MATCH THE OPTIONS, with a bullet. Cause, driven on the real screen: an older card still open
+  holds the screen (by design, for his own questions mid-setup) and a newer card was drawn under it, so TWO sets of options
+  were on screen; the large headline was the newest line whatever card sat under it. Now: only the newest open card is
+  drawn; the headline is that card's line when the newest line does not ask it; every other coach line on screen is drawn
+  without its question. The older question is not recorded, so it comes round again. No bullet: the headline reader
+  strips one too. AND "13k steps a day" is now an activity answer (`activityFromSteps`, CSCS, mine, basis: Tudor-Locke's
+  step bands mapped conservatively because a stated average runs high and sets the calorie target: under 5,000 Sedentary,
+  to 7,499 Lightly active, to 12,499 Moderately active, 12,500+ Very active; never a weekly figure or a goal), so an
+  answered activity question is not asked again.
+  (4) THE SECTION LABEL AND THE COUNT. A question asked in words with no card took the section of the LAST card ("male or
+  female" read Training). It now reads the slot the headline asks. The count never goes back within a session (the
+  highest step shown is kept; a requiredIf flip could lower the answered count).
+  (5) THE BODY FORM BACK EMPTY. Driven: Save records date of birth, height and weight and the card goes. NOT reproduced:
+  what emptied his boxes was the card being drawn afresh before Save (the boxes lived only inside the card; the likeliest
+  cause on a phone is the app reloading or remounting around the native date picker). Unconfirmed, so fixed by shape: the
+  boxes are kept on the phone per question until Save (`fitplan_onboarding_numeric_draft`), a fresh card starts from them,
+  Save clears them, and clearing the setup draft clears them (a new plan starts from nothing).
+  (6) "PREGNANT" OFFERED TO A MAN. Built: the tick is hidden once he has SAID male (`pregnancyTickHidden`); with sex not
+  known it stays (pregnancy is a safety rule); a tick already made is never hidden. NOT built, his call: asking sex on the
+  body card. Injuries is deliberately asked early (the 5th-or-earlier ruling in `test:onboarding-order`), before the body
+  questions, so in practice sex is still unknown when the injuries card shows; moving sex up next to injuries, or onto the
+  body card, changes the order he sees.
+  ALSO: a note said twice ("13k" / "13,000") is kept once (`sameContextNote`: numbers written one way, hedges left out;
+  never matched on his words alone, since one sentence can hold two notes). NOT CHANGED: "Review and build my plan" and
+  "Generate My Plan" are never on screen together (the first opens the summary that holds the second), so not a duplicate.
+  FOUND ON THE WAY, and fixed: when the coach answered a side question and asked nothing, the app's dead-end rescue added
+  a NEW question while the earlier card was still waiting, so main already put two questions on screen there (hidden by
+  the one-card rule, it showed as a missing card in `verify:onboarding-turns` §5). A card from the coach turn he was
+  replying to, still waiting, now counts as the turn's question (only that turn's: an older card left open is no reason
+  to leave him without the next question, `verify:onboarding-one-question` 4d). An answer being CHANGED from the summary keeps the other open card beside it (his own tap).
+  Date of birth, height and weight are one card, so one question to the cutter.
+  VERIFIED: `test:onboarding-live-dec21` (59 checks; 25 mutations, all caught, one only after its fixture was made to
+  bind: "70k steps a week" was over the 60k cap anyway, so "50k a week" was added), `verify:onboarding-live-dec21` (31
+  checks at 390x844 with his replies word for word, screenshots read; 16 mutations across it and the existing drivers,
+  all caught, two only after their fixtures were rewritten to reach the code: a count that really falls, a question with
+  no card), all 14 setup drivers (`verify:onboarding-turns` 180 of 180, as main),
+  every `test:onboarding-*` and the 61 gates that read a changed file, `test:functions-parse`, `test:shared-code-sync`.
+  RE-ANCHORED, mechanism-pinned: `test:setup-follow-ups` (the dead-end condition, and the "STILL UNKNOWN — " line, whose
+  new "for you only" sentence now sits after the follow-up line). `test:bundle` RAISED: main 762 / 2020 / 4463 with 0
+  left, MEASURED 763 / 2021 / 4468, so +1 each. NOT proven: the deployed model with the new prompt (needs the deploy and
+  a real setup); the cause of his empty body boxes (fixed by shape, see 5).
+
+- [ ] **AN UNVERIFIED FIRST-SESSION TARGET (Builder D1), 21 DEC 2026, branch `claude/first-session-estimate` (from main).
+  NOT merged. Needs the frontend on merge only (no edge function, no migration).** His live report: a fresh plan (male, 37,
+  178 cm, 86 kg, fat loss, ADVANCED, full gym, 4 days, 30-45 min, functional) opened day 1 with Deadlifts "~152.5 kg, 3 x
+  8-10" and "Build up to about 152.5kg for 8-10 reps, 2 or 3 left in the tank": an implied max of about 2.5x body weight,
+  the top row of the standards table, for someone the app had never seen lift.
+  TRACED: `STRENGTH_STANDARDS_1RM_PER_BW.deadlift.male.advanced` 2.5 x 86 kg = 215 kg max; x the 8-10 @ RPE 7-8 share =
+  152.5. The fat-loss goal plays no part. The calibration ramp (B5g) priced its target "at the estimate itself, no
+  testing-week discount", so the self-reported level went straight onto the bar. The same profile at intermediate got
+  122.5 (2.0x), novice a light ramp at 62.5 (trap bar), beginner 30. Squat 122.5 and bench 90 had the same shape (2.0x and
+  1.5x implied). Every sumo, trap-bar and conventional deadlift prices off the one deadlift row.
+  DECIDED (CSCS, mine, on his delegation), two rules:
+  (1) THE TESTING WEEK READS A SELF-REPORTED ADVANCED AS INTERMEDIATE (`load-prescription.ts pricedLevel`), for every
+  lift priced in it (ramp, accessories, a swap priced at the testing week). Basis: self-reported training level is the
+  least reliable setup answer, and the advanced row is where an overclaim costs most (a near-maximal set on a spinal lift in
+  an unknown lifter's first session). An advanced lifter loses at most one session: the build-up, "How was set 1?" and the
+  re-forecast take him up from his own sets. Outside the testing week the advanced row STANDS, because his own chosen
+  numbers live there (the 32 kg swing for an advanced 85 kg man, test:categorize-precedence) and a cap everywhere would
+  have overruled them without asking; the printed weeks after it climb from the testing number a step at a time.
+  (2) THE FULL RAMP'S TARGET IS THE TESTING WEEK'S PRICE (0.85 intermediate/advanced, 0.70 novice), not the bare
+  estimate. Basis: the estimate is the MIDDLE of the table for that level, so about half of the people who give that
+  answer cannot do it for the reps with 2-3 in reserve; a calibration target should be one most of them can land, with
+  the ramp's words ("tell us how it felt and we'll set the rest") doing the climbing. Cost, named: for an accurate
+  intermediate, set 1 sits further from failure, so its reps-in-reserve read is a little less precise; set 2 and the
+  next week correct it. The light ramp already aimed here, so full and light now differ only in rungs and later-block
+  pricing.
+  OPTIONS WEIGHED, not taken: a body-weight-multiple ceiling (the two rules already put every target under 1.25x BW for a
+  deadlift at 8-10, so it would never bind); capping the level everywhere (overrules his swing numbers, see above).
+  MEASURED (`measure:first-session-targets`, 4 male and 3 female body weights x 4 levels): HIS deadlift 152.5 -> 102.5 kg,
+  squat 122.5 -> 77.5, bench 90 -> 52.5 (implied max 2.51x -> 1.69x, 2.02x -> 1.28x, 1.48x -> 0.86x BW). Intermediate men
+  2.0 / 1.5 / 1.0x -> 1.7 / 1.3 / 0.85x; advanced now equals intermediate; novice full-ramp bench 0.76 -> 0.51x (it was the
+  one novice lift priced undiscounted); beginners and novices' light ramps unchanged. Same shape for women.
+  THE CARD'S STAND-DOWN no longer discounts twice: it multiplies the printed weight by today's testing-week factor over
+  0.85 (never above 1), so the weight a stood-down ramp shows is the same absolute number as before this change.
+  A LABEL FIX found on the way (pre-existing, exposed by the new numbers): the coherence pass lowered a weight already
+  marked "the step is too big to take" and left that reason on it, so the card explained a LOWERED weight as a step not
+  taken; it now says 'coherence', as calibration-anchor.ts already does (test:weekly-progression's small-load check).
+  SCORER / AUDIT MEANING: `calibration_load_ceiling` (the audit) now holds full-ramp lifts instead of exempting them;
+  **on-plan load figures for testing-week ramp lifts before 21 Dec 2026 are not comparable.** The quality scorer's
+  "ramped" exemptions are left as they were (they now exempt a lift that no longer needs it; harmless).
+  CHECKS: new `test:first-session-estimate` (13 checks; 7 mutations, 7 caught: no cap, cap on every level, the ramp back
+  at the estimate, the stand-down's two old shapes, the cap everywhere, the cap nowhere); `test:calibration-ramp` (316),
+  `test:testing-week-factor` and `verify:calibration-ramp` re-anchored to the new rule (each old check asserted the ramp
+  was printed above the testing week's price); `test:weekly-progression`'s held-week fixture now walks every level (its
+  held weeks WERE the ramp lifts at the estimate); `test:bundle` +1 kB each (main measured 2020 / 4463 passing, just under).
+  NOT GUARDED: the isolation path takes the cap through the same profile, but no mutation of it alone was run; trunk
+  starting loads (their own table, trunkStartKg) are not capped. NOT DONE: a strength estimate for a heavy body is
+  still linear in body weight (130 kg intermediate man: deadlift target 155 x 8-10); a reference weight for strength like
+  the protein one is a CSCS lead, not built.
+  SWEEP: 206 gates derived from the changed files (every reader of exercise-plan, load-prescription, the card's weights,
+  the ramp and the audit), test:audit and test:standards-panel all pass; test:calibration-search failed once inside the
+  sweep on its own named-intermittent check and passes alone. test:quality: 0 of 9,216 below the 7.2 floor, average
+  11.77 (the committed report is from 11 Dec, so its rule moves are ten days of main, not this change; not separated).
+  HIS PLAN: an existing plan keeps its printed numbers. `PLAN_ENGINE_VERSION` 5 -> 6, so "Update my plan to the latest
+  version" is offered; a new plan also gets the new numbers.
+  NOTED FOR O1 (setup), not touched: his usual meals were kept as just "Chicken"; the summary reads "Snacks: Snacks too
+  (not asked, tap to change)" (the short label and the option label both say Snacks); the same memory saved twice
+  ("averages around 13k steps a day" / "...13,000 steps a day").
+
+- [ ] **HIS LIVE REPORT OF 21 DEC 2026, 06:21: A HOTEL CIRCUIT DRAWN AS THIRTY SET ROWS (builder U1, branch
+  `claude/circuit-as-circuit`, cut from `claude/live-report-dec20` with `main` merged in; NOT merged).** He asked the
+  coach for a hotel circuit; it built and started "a 37-minute circuit", and the workout screen drew a Cardio card with
+  GYM pills (Incline walk, Heavy bag, HIIT bike), then five exercise cards (Push-Ups, High Knees, Split Squat, Plank,
+  Towel Row) of six "[ kg ] x 40" rows each: 30 ticks, a kg box on bodyweight moves, the 40 work SECONDS reading as 40
+  reps, and a screen saying "six sets of push-ups, then move on".
+  TRACED: the shape was never lost. The chat's card hands it on (stations, rounds, seconds, names, a weight per station,
+  scored targets), the started workout keeps it (`OwnWorkout.circuit`, WA1), the watch already reads it as one Start
+  (`watch-own.ts`). Only the phone's workout screen never asked; it drew `items` as it does for any workout. The gym pills
+  came from the PROFILE's kit (full gym), not from where he was. "37" was the coach's (or his usual length's) raw figure,
+  used as the name; the design itself ran 35.
+  FIXED: (1) a designed circuit opened on Exercise is ONE block (`own-circuit.ts`, `OwnCircuitBlock.tsx`): the shape in
+  one line ("6 rounds · 5 moves · 40s on, 20s off"; AMRAP / EMOM / For Time their own), "Warm up first · 5 min: ...", the
+  stations in order with their time or target (a kg only where a station carries one), ONE Start that runs the round
+  timer at the design's numbers through `circuitRoundConfig` (the chat's and the watch's Start, tagged with its name and
+  day), a round counter while it runs ("Round 2 of 6"; EMOM minutes, AMRAP tally), the score once saved ("Logged · 6 of 6
+  rounds"), and "Log it without the timer", which opens the timer's own score sheet (`CircuitScoreSheet`, now with
+  `releaseTimer` so it never resets another timer). Finish then names the circuit and its score. The Exercise card says
+  the shape, never "5 exercises · 30 sets". A copy from another phone (no names in the table) reads the stations off its
+  items. A circuit opened and closed is no longer thrown away (its own Remove does that, while nothing is logged).
+  (2) A workout designed where he has no gym carries `noGym` (chat card -> saved -> started), and its cardio picks are the
+  no-kit list (Brisk walk, Run, Circuit, Aerobic base), whatever his Profile kit. (3) The title is the time it takes
+  (`circuitTitle`): his round figure when the design fills it (within 2 min), else the real time rounded down to 5 ("35-
+  minute circuit"); over his minutes, the real time. A coach name stating other minutes gives way (`designedName`).
+  CSCS, MINE (basis): AWAY FROM A GYM, NO-KIT CARDIO STATIONS ARE QUIET unless he asks to jump (`QUIET_CARDIO`,
+  `asksForJumps`): Shadow Boxing, Mountain Climbers, Lateral Step Touches, Squat Marches first; High Knees and step-ups
+  last. A hotel room or flat has someone below and an unknown floor (often carpet on concrete); a 40-second station's
+  heart rate is set by effort, not by leaving the floor, so the conditioning is equal while noise and landing force drop.
+  Mountain climbers keep their wrist stop. The same for a no-kit session's finisher (Shadow Boxing or Mountain Climbers,
+  never Burpees) and the kit-strength finisher. Not applied at a gym or with his own home kit. The five review answers:
+  training effect unchanged (same work:rest, same effort, same patterns); nothing taken away but the landing; patterns,
+  overload and recovery as before; no floor or ceiling redefined; inside scope.
+  WORDING FOR HIS SIGN-OFF: the shape lines, "Warm up first", "Start circuit · 10s countdown" / "Start circuit now",
+  "Open the timer", "Log it without the timer" (a past day: "Log it"), "Round N of M" / "Minute N of M" / "N rounds so
+  far" / "N of N rounds done", "Logged · <score>", "Run the circuit or log it first, or close it.", "Remove this circuit".
+  VERIFIED: `test:circuit-as-circuit` (46 checks, 18 of 18 mutations caught), `verify:circuit-as-circuit` (44 checks at
+  390x844, chat to Exercise to Start / log / Finish, screenshots read; 9 of 9 mutations caught). Bundle budgets raised
+  by the measured +1 kB app chunk / +9 kB total (the merged base was already at 0 left, first paint over by 0). NOT PROVEN: the round timer's own
+  end on Tools then back to the block (the score sheet there is `verify:circuit-scoring`'s); a real phone. NOT DONE: a no-
+  kit STRENGTH workout still shows an empty kg box on bodyweight moves ("blank is bodyweight"); the watch's circuit line
+  keeps its own wording. Frontend only; no deploy, no migration.
+
+- [ ] **HIS LIVE REPORT OF 20 DEC 2026 (a Sunday rest day, week 5 of 16; builder L1, branch `claude/live-report-dec20`, NOT merged).**
+  (1) "I ASKED FOR A HOTEL WORKOUT BUT IT WASN'T ADDED TO MY EXERCISES." TRACED, reproduced in the harness: the chat's apply
+  wrote it (own workouts are kept on the phone, `own-workout.ts`, no migration needed), and Exercise drew it, under the whole
+  rest-day card, about 1,350 px down an 844 px screen. The receipt "started, on Exercise" was true and useless. FIX (mine, UX):
+  a workout of his started today and not finished (`isOwnWorkoutNow`) is drawn at the TOP of Exercise whatever day is showing,
+  as a cardio recording already is (`OwnWorkoutNow`), with Continue; the day's own list leaves it out. NOT DONE, named: a
+  designed workout SAVED for today (the "As well as it" road: "saved, on today") is still a "Planned · your workout" row under
+  the day's card; a training day with a separate workout started now shows it above the plan's own hero.
+  THE TIMER PILL said "Start · 5 × 2 · Start · 10s countdown". It now says what the timer runs, read off the config the round
+  timer is handed (`circuitPillShape`): "5 moves × 2 rounds · 40s on, 20s off · Start · 10s countdown"; AMRAP / EMOM / For
+  time by format and minutes. NEW WORDING for his sign-off (`designer-words.ts pillRounds`, `pillScored`).
+  (2) THE PLAN UPDATE CARD WAS A WALL OF TEXT. His 17 Nov "One line, numbers on tap", applied: the card says one summary line
+  ("Your sessions ahead go from 5 to 6 exercises, about 36 to 43 min, on average.", medians of the lifting days that change)
+  and the counts ("12 sessions change · 3 stay the same · 2 new exercises"); the why and the day by day sit behind Details.
+  The coach's card carries the same two lines first. A cardio change is said by its NAME (`cardioShortName`: the name before
+  the dash, no bracket, never "Zone N" or "% max HR"): "cardio becomes Easy Aerobic Base, 39 min", or its minutes when only
+  they moved. NEW WORDING for his sign-off (`PLAN_UPDATE_WORDS.summary`, `counts`). CHECKED, NOT CHANGED: the generator has
+  written no zone or heart-rate words since the lead's 5 Dec ruling; his plan carries "Zone 2 ... ~60-70% max HR" because it
+  was saved before then ("plans saved before keep their old names"), and applying the update replaces them.
+  (3) "SHOULDER PRESS MACHINE 45 → 100 KG": TRACED, NOT A DEFECT IN THE RULE, AND NOT PROVEN EITHER WAY. The forecast moves the
+  printed weeks to what his LOG supports, capped at one session's move from what he LIFTED and 1.1x his heaviest set
+  (`planReforecast`, `sessionRaiseCeilingKg`): the lead's "one session's move everywhere" is measured from the lifted weight,
+  never the printed one, so a printed 45 under a lifted ~95 becomes ~100 in one go, by design (17 Dec "update automatically").
+  The machine's ceiling IS applied (`patchBlockFromLiftedKg` asks `prescribeLoad`): this machine's table ceiling is exactly
+  100 kg, so any logged set from about 91 kg up, or a heavier typo, reads as 100. MEASURED with the real planner (a 6-8 row
+  printed at 45, every set at the top unless said): 70 -> 70, 95 -> 95, 100 -> 100, 45 -> 47.5, and ONE set of 100
+  among three at 45 -> 100. That last is the open question for the lead: one set 2.2x the rest of its session, same reps, is almost
+  certainly a typo, and nothing asks (the set check only asks past 1.5x the implement's ceiling, 150 kg here). PROPOSED, NOT
+  BUILT (load prescription, plan before building): the forecast reads a session's typical working weight when one set is far
+  above the others, or the tick asks once as it does for impossible reps. His log could not be read from here (production).
+  FOUND ON THE WAY AND FIXED: the forecast read circuit stations as strength sets (`getExerciseHistory` never asked
+  `isCircuitSet`), against the 19 Dec rule "a circuit set never drives progression". It now reads history with `progression`
+  (`historyRows`); history and bests still show circuit sets.
+  CSCS REVIEW: (1) and (2) change no prescription. The circuit-set exclusion: the training effect is unchanged for strength
+  sets; it takes away only evidence a coach would not use (a station under fatigue); no floor or ceiling redefined.
+  VERIFIED: `test:live-report-dec20` (29 checks, 19 mutations, all caught; one first MISSED because the mutation kept the tag
+  name, redone), `verify:live-report-dec20` (9 checks, 3 mutations caught), `verify:plan-update` (31, 2 mutations caught);
+  re-anchored on the property: `test:circuit-scoring` (history counts a circuit set), `verify:workout-designer` C8 (the pill).
+  252 derived `test:` gates green (bundle budgets re-measured, +1); 13 drivers green. Frontend only: no deploy, no migration.
+
+
 - [ ] **THE COACH'S CIRCUIT GAPS (Builder C2), 20 DEC 2026, branch `claude/coach-circuit-gaps` (from main). His live report
   that day, from the OLD deployed coach: "Can you give me a quick 15min circuit for today?" was answered "Name the exercises",
   then dumbbell moves, then "Squats, Push-ups, Reverse Lunges, and Planks for 45 seconds each. 3 rounds total with 60 seconds
@@ -93,6 +342,71 @@ Newest first. One line each.
   281 passed; the two were `test:bundle` (fixed above) and `test:coach-exam-fresh` (fails identically on main: the exam
   needs his run). No browser driver shows the week note's progression sentence; none was run.
 
+
+- [ ] **HEAVY ON CLASS DAYS (Builder S1), 20 DEC 2026, branch `claude/class-day-heavy` (from `claude/plan-pack-fixes`, main
+  merged in). HIS RULING, 20 Dec 2026, "Heavy on class days"** (chosen over keeping his 6 Sep "lighter sessions on class days"
+  and over asking each user). It REVERSES the 6 Sep rule for a HARD sport (the plan's one definition, activityCountsAsLoad:
+  stated effort 0.7+, or combat more than twice a week); an easy class keeps the lighter session. Found by builder P1 on the
+  standards panel's P22 (Muay Thai Tue/Thu, lifting Mon/Tue/Thu/Fri, conditioning): squats Monday then class Tuesday, class
+  Thursday then deadlifts Friday, four hard days in two back-to-back pairs, which `hard-days.ts` could not fix because it
+  never moved lifting.
+  - WHAT CHANGED: before any day is filled, the week's leg tracks (a main lift that is a squat, hinge or single-leg compound)
+    are placed on his training days by `hard-days.ts placeLegDaysForHardSport`: every placement scored, lowest first: hard
+    days over three, back-to-back hard pairs (the week read round), leg days not on a class day, then how far they moved (a
+    week already right is untouched). Leg tracks keep their own order (squat before hinge), every other track its order in
+    the days left. His days never move or get added. The 6 Sep reorder now runs for EASY classes only. A heavy leg day on
+    a hard class day shows one line on today's card and in the Full Program (derived, never stored, so a moved session
+    stops saying it). The coach: a hard class the same day as heavy legs is no longer a clash (the morning "trim today's
+    session" message, the next-days CLASHES line and the prompt), the day after one still is, and an easy leg-taxing class
+    the same day still is. The sport card says the heavy leg sessions land on the class days and drops its "heavy one on a
+    class night" warning for a hard sport. Why-sheet: a new line (placement) and the leg-taxing line narrowed.
+  - CSCS REVIEW (mine): (1) training effect: the same sessions, the same work, on different weekdays; the hard days get
+    harder (legs and class together) so the days between are truly easy, the high-low model. (2) what it takes away: the
+    6 Sep protection of the class itself from leg fatigue; the session line asks him to lift earlier and leave a gap,
+    which is the standard answer. (3) fundamentals: a permutation of the same tracks, so pattern coverage, the squat/hinge
+    alternation (decided after the order, as before), volume, low recovery, pregnancy and injuries are untouched; P1's carry
+    cap still keeps style carries off class days (test:plan-pack-fixes B1). (4) no floor redefined; the hard-day budget is
+    the same three and never-two-in-a-row, now reached by placing lifting rather than only easing the app's cardio.
+    (5) inside scope.
+  - MEASURED (`measure:class-day-heavy`: every 97th grid combination, 96 profiles, x 8 week shapes, 1,152 loading weeks
+    each; the quality grid holds no sport, so it cannot see this at all). Before -> after:
+    A Mon/Tue/Thu/Fri lifting, Muay Thai Tue/Thu: hard days a week 3.38 -> 2.33; weeks over three 42.7% -> 2.1%;
+    back-to-back pairs a week 1.38 -> 0.33 (weeks with one 94.8% -> 31.2%); heavy legs the day before or after a class
+    1.38 -> 0.33 a week. C Mon-Fri: 3.46 -> 2.65, 45.8% -> 10.4%, 2.15 -> 0.76, 1.46 -> 0.65. D (three classes): 3.75 ->
+    3.15, 75% -> 14.6%, 0.75 -> 0.15. E (football Saturday): 2.84 -> 2.20, b2b 0.95 -> 0.03. F (six days, BJJ Mon/Wed):
+    4.08 -> 3.16, 74% -> 36.5%, 1.75 -> 0.68. G (lifts only on class days plus Saturday): 2.86 -> 2.48, no b2b either side.
+    B (lifts only BETWEEN his classes, Mon/Wed/Fri): 4.02 hard days unchanged, b2b 2.74 -> 2.51: impossible by
+    construction, best spread kept, nothing new said. The easy-class control (yoga) is byte-identical (fingerprint
+    426f5283cfc705a4 before and after). P22: four hard days in two pairs -> two (Tue, Thu), none in a row. What remains on A
+    and C is a split holding three leg days over two class days, so one must sit next to a class.
+  - NOT COMPARABLE: no scorer rule changes meaning (the scorer reads no sport). Hard-day, back-to-back and "heavy legs next to
+    a class" counts for hard-sport plans before 20 Dec 2026 are not comparable with after.
+  - FOR HIS SIGN-OFF (the words are his band): the session line "Muay Thai today too: lift earlier in the day and go to class
+    later, so your legs are fresh for the bar." (a morning class: "Muay Thai today too: leave a few hours between class and
+    this session."); the sport card's "...so your heavy leg sessions land on Tuesday and Thursday where your gym days allow
+    (lift earlier, class later), keeping the days either side lighter, and no extra cardio is prescribed there."; and that
+    the morning "trim today's session" message no longer fires for a hard class on the same day (the day after still does).
+  - NOT BUILT: a running goal's run days are taken out before the split and are not seen by the placement (a leg day can
+    still land next to a quality run; the hard-day budget does not move lifting); a session he moves onto a class day by
+    hand gets the line, one moved off loses it (derived, by design).
+  - A KNOCK-ON, FOUND BY A DRIVER: when he lifts only BETWEEN his classes (the chat harness: lifting Wed/Fri/Sun/Mon,
+    classes Tue/Thu), the best spread now puts a leg day on Sunday, so Saturday stops being a free day and the coach's
+    conditioning week (conditioning-week.ts: an easy base never the day before a class or heavy legs) finds none and says
+    so honestly. The week itself is better (one back-to-back pair, not more); `verify:conditioning-week` was re-pointed at
+    classes on two lifting days (Mon/Wed), the property it needs being a week with free days. OPEN for the lead (CSCS): an
+    easy talk-pace session the day before heavy legs costs little, so that conditioning-week rule may be stricter than it
+    needs to be; not changed here.
+  - VERIFIED: test:class-day-heavy (43 checks; 21 mutations, 20 caught, 1 equivalent: scoring "on a class day" ahead of
+    "back-to-back pairs" changes nothing, because a leg day on a class day never adds a hard day, so the two never
+    disagree), verify:class-day-heavy (6 checks, read on screen at 390px; 3 mutations, 3 caught). Five gates that pinned
+    the 6 Sep rule re-pointed (test:concurrent-activity, test:setup-sports, test:coach-proactive, test:readiness and the
+    app-decisions length limit), each with the easy-class case kept beside it. 382 test/verify gates that read the changed
+    files run green (two drivers failed only when run three at a time and pass alone), test:standards-panel identical to
+    the base (46 soft, 0 hard), test:quality (its grid holds no sport, so unchanged by construction), test:bundle (budgets
+    +1 each, measured; the base was already 1 over on two). The commit message's "24 mutations, 23 caught" was wrong: it
+    is 21 and 20, as here. Needs the `chat-gemini`
+    and `coach-reach-out` deploys for the coach's half (prompt, clash rule on the server copy); the plan and the screen
+    are frontend.
 - [x] **HIS APPROVAL OF THE WATCH (WA1) AND CIRCUIT SCORING (C1) WORDING, 20 DEC 2026: "Yes"**, asked "Do you approve both sets of wording?" with examples shown: the watch's "YOUR CIRCUIT", "Start circuit", "Warm up first, N min", "4 moves x 3 · 40s on, 20s off", "HOTEL WORKOUT · 2 OF 3" and the phone's "From your watch: …"; and every C1 line listed in the C1 entry below (the scored shapes, the score sheet, the timer, the coach's score card, the receipts, two why-sheet lines). Merged by the lead after a full sweep on the combined branch.
 - [ ] **CIRCUIT SCORING (Builder C1), 19 DEC 2026, branch `claude/circuit-scoring` (from `claude/workout-designer`). His
   request the same day, "build the circuit scoring after the current work" (from Gemini's research on circuit loggers); the
@@ -201,6 +515,60 @@ Newest first. One line each.
   "Start circuit", "<name> ›", "Warm up first, N min", "4 moves × 3 · 40s on, 20s off", "HOTEL WORKOUT · 2 OF 3"; phone:
   "From your watch: <the plan's stop sentence>", "From your watch: set N of X isn't on today's workout.", "From your
   watch: couldn't keep it on this phone. Tap its tick in your workout." FULL SWEEP (at 81673f0 + f1f9dbf, in a separate worktree): 590 `test:` gates, 4 red (`test:meal-quality` and `test:schema-parity`, no database here; `test:coach-exam-fresh`, red on `claude/workout-designer` until its `chat-gemini` deploy; `test:harness-clock`, my new driver's timer stamp, fixed in f1f9dbf and re-run green); `test:quality` passes; 308 `verify:` drivers, 307 green, `verify:rls` red (no database). Bundle budgets raised by the measured amounts (the designer branch had 1 kB left in each), the new logic loaded off first paint. Handover: `docs/handover/wa1-watch-own.md`.
+
+- [ ] **THE COACH'S PACK, TWO DEFECTS (20 DEC 2026, builder P1, branch `claude/plan-pack-fixes`).** Found by the lead
+  rendering six standards-panel personas for a real coach. CSCS calls mine.
+  (1) A WEEK NOTE SAID "LOAD GOES UP THIS WEEK ON THE MAIN LIFTS" OVER UNCHANGED WEIGHTS. Traced: `buildProgressionNote`
+  (exercise-plan) picked the sentence from the week's number and the goal's emphasis alone, never the weights. P01 (beginner,
+  fat loss) holds its main lifts on the empty bar (20 kg) for all of block 1 while only reps climb, and weeks 2-3 said load
+  goes up. The opposite note was false too: "Weight holds flat by design" sat over main lifts that climbed, because a loaded
+  compound climbs by load whatever the goal since 17 Dec. MEASURED on every 37th grid plan (250 plans, 3,750 weeks after
+  week 1, `measure:week-note-truth`): before, 388 of 748 "load goes up" weeks false (60 of 250 plans) and 329 of 744 "holds
+  flat" weeks false; after, 0 and 0 (874 and 233 weeks). FIX: `week-progress-truth.ts` reads what the main lifts did against
+  the week before (the day's tier-1 lifts by the load on the body: the printed weight, else a belt, else less assistance,
+  else bodyweight; a week whose injuries left no tier-1 lift reads its working lifts, 114 such weeks in the sample) and the
+  sentence follows: heavier is "Load goes up" (its "same rep target" clause dropped: not always true), reps only is "Weight
+  holds on the main lifts this week — reps climb instead..." (a reps goal keeps its own "by design" words, true there),
+  nothing moved is "The main lifts repeat last week's weight and reps...". Asked once, of the finished weeks, after every
+  pass that moves a weight; deload, testing week and a block's first week keep their own sentences. NOT DONE, named: the
+  week-1 "every later week adds load on top" line still promises load to a block that may not climb; a stored plan keeps
+  its old notes until rebuilt (week-note.ts reads the stored text); the re-forecast raising a week later does not rewrite
+  its note (it only raises, so a "holds" week can later climb).
+  (2) THE MUAY THAI PERSONA (P22: conditioning goal, combat style, classes Tue/Thu evening, lifting Mon/Tue/Thu/Fri)
+  CARRIED ON ALL FOUR DAYS. Traced: `COMBAT_CARRY_DAYS` (2) applied only to muscle and fat-loss goals by B5's decision
+  ("conditioning and functional keep the style's daily carry"), so a conditioning fighter got the combat style's carry on
+  every day, both class days included. CSCS DECISION, narrowing B5: a fighter carries on two days a week on EVERY goal, and
+  on the days without a class while those can hold both. Basis: the classes themselves load grip and trunk hard (clinch,
+  pads, holding the bag); a carry's value for a fighter (grip endurance, a braced trunk) is met at 1-2 sessions a week in
+  standard combat S&C practice, past which it adds grip fatigue, not fitness; a conditioning goal is served by the
+  conditioning work and the classes, not a fourth carry; and a carry the day of a class tires the grip the clinch needs that
+  evening (worse technique, more risk). Where only one day has no class, the second carry still goes on a class day (never
+  fewer than the goal's two). The freed slot goes to the day's other work (P22's Thursday took a triceps accessory). The
+  scorer's `carries_more_than_goal_needs` now holds combat to two on every goal: **counts of that rule for combat
+  conditioning and functional plans before 20 Dec 2026 are not comparable** (they were exempt).
+  WHY LIFTING LANDS ON HIS CLASS DAYS, NOT CHANGED: he chose four lifting days, two of them his class days, and Ashley's
+  6 Sep ruling puts the LIGHTER sessions on class days (`reorderTracksForClassDays`): Tuesday is Conditioning & Core,
+  Thursday an upper day, the squat and deadlift days are Monday and Friday. That is working. What remains is a ruling
+  collision for the lead/Ashley: the week has 4 hard days with two back-to-back pairs (Mon squat -> Tue class, Thu class ->
+  Fri deadlift), which the hard-day rule (C6, max 3, never two in a row) cannot ease because it never touches his lifting.
+  The textbook alternative (stack the heavy legs on the class days, morning lift and evening class, leaving Mon/Fri easy:
+  2 hard days, none in a row) contradicts the 6 Sep ruling. Also seen, not changed: Tuesday's session holds Shadow Boxing
+  and (block 2) Skater Bounds on a kicking-class day.
+  GATES: NEW `test:plan-pack-fixes` (27 checks; 12 mutations, 12 caught: the final pass off, reps kept, same-as-reps, no
+  fallback, belt ignored, assistance sign, reps never climb, by-design dropped, accessories as main, cap goal-gated, class
+  days not avoided, class days always avoided). `test:lower-mains-alternate` 5h-5j changed to the new rule (5h: combat
+  conditioning flagged at three, hybrid conditioning not; 5i: two at most on every goal; 5j: a combat conditioning week
+  still carries on two). `test:quality` PASSED (9,216 plans); its moves against the committed report (11 Dec: frozen_week
+  4568 -> 5612, recovery_volume_not_reduced 726 -> 462, push_pull_imbalance 54 -> 35, conditioning_share 51 -> 58, ...) are
+  main's since then, NOT this branch: a quarter of the combat grid (576 plans) scored on main and on this branch in
+  worktrees is identical (11.650, same rule counts; the grid has no other sport, so the class-day half never binds there,
+  and no grid combat plan carried on three or more days once capped). `test:standards-panel` PASSED, soft breaches identical
+  to main (46: B1=1 B2=5 B8=5 B11=3 B14=2 C3=5 C6=25), 0 hard. `test:bundle` budgets re-measured: main had 1 kB left on
+  each, this adds about 2 kB raw (the reader runs in the plan engine): 760 / 2012 / 4420 measured, so +1 each. Derived
+  gates (every `test:` reading exercise-plan, quality-score or the week note, or naming a carry or coach_note): 283 run,
+  281 passed; the two were `test:bundle` (fixed above) and `test:coach-exam-fresh` (fails identically on main: the exam
+  needs his run). No browser driver shows the week note's progression sentence; none was run.
+
 - [ ] **WEIGHTS THAT GO UP, W7 (19 DEC 2026, builder W7, branch `claude/weekly-progression-4`): THE LEAD'S RE-REVIEW OF
   W6 (N1-N3, ITEMS 2, 4, 5, 7, THREE FIXTURES), ALL FIXED.** Main merged in first (the 26 themes; total bundle budget
   re-measured 4364, so 4365). CSCS calls mine unless marked. Every fix has a check that FAILS on the old code, proven by

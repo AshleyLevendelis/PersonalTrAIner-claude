@@ -8,12 +8,13 @@ import { useActiveSession } from '@/hooks/useActiveSession'
 import { getSetsForDates } from '@/lib/set-log-store'
 import { getExerciseId } from '@/lib/exercise-db'
 import type { EquipmentAccess, UserProfile } from '@/lib/types'
-import { type OwnWorkout, ownWorkoutsOn, subscribeOwnWorkouts, newOwnWorkout, ownWorkoutSummary, saveOwnWorkout } from '@/lib/own-workout'
+import { type OwnWorkout, ownWorkoutsOn, subscribeOwnWorkouts, newOwnWorkout, ownWorkoutSummary, saveOwnWorkout, isOwnWorkoutNow } from '@/lib/own-workout'
 import {
   type OwnPlan, type PlansSync, ownPlans, subscribeOwnPlans, newOwnPlan, planSummary, setPlanOnDate, syncOwnPlans, workoutFromPlan,
   planStopsOn,
 } from '@/lib/own-workout-plans'
 import { useRecording } from '@/lib/recording-store'
+import { circuitCardLine } from '@/lib/own-circuit-line'
 import { cardioKindsFor, customCardioName } from '@/lib/cardio-kinds'
 import { zonesBarred } from '@/lib/health-conditions'
 
@@ -147,9 +148,12 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
 
   const startLabel = ahead ? 'Plan a workout' : !isToday ? 'Log a workout you did' : planHasSession ? 'Start a separate workout' : 'Start a workout'
 
+  // TODAY'S WORKOUT GOING ON NOW IS AT THE TOP OF EXERCISE (OwnWorkoutNow, below), so it is not listed here twice.
+  const listed = done.filter(w => !isOwnWorkoutNow(w, today))
+
   return (
     <div className="mt-3 flex flex-col gap-2" data-testid="own-day">
-      {done.map(w => (
+      {listed.map(w => (
         <button key={w.id} type="button" data-testid="own-day-workout" data-finished={w.finishedAtIso ? 'true' : 'false'} onClick={() => reopen(w)}
           className="flex min-h-[60px] items-center gap-3 rounded-2xl bg-card px-4 py-3 text-left">
           <span className="min-w-0 flex-1">
@@ -157,7 +161,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
               {w.finishedAtIso || !isToday ? 'Your workout' : 'Your workout · in progress'}
             </span>
             <span className="mt-0.5 block truncate text-[1rem] font-semibold">{w.name || 'My workout'}</span>
-            <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-summary">{ownWorkoutSummary(w)}</span>
+            <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-summary">{circuitCardLine(w) ?? ownWorkoutSummary(w)}</span>
           </span>
           <span className="shrink-0 text-[0.8125rem] font-semibold text-primary-text">{w.finishedAtIso || !isToday ? 'Open' : 'Continue'}</span>
           <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -170,7 +174,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
           <span className="min-w-0 flex-1">
             <span className="block text-[0.65625rem] font-semibold uppercase tracking-[.18em] text-[color:var(--role-ai-text)]">Planned · your workout</span>
             <span className="mt-0.5 block truncate text-[1rem] font-semibold">{p.name}</span>
-            <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-planned-summary">{planSummary(p)}</span>
+            <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-planned-summary">{circuitCardLine(p) ?? planSummary(p)}</span>
           </span>
           {ahead ? (
             <button type="button" data-testid="own-day-unplan" onClick={() => takeOff(p)} className="min-h-11 shrink-0 px-2 text-[0.8125rem] text-muted-foreground">Take off</button>
@@ -230,7 +234,7 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
               <div key={p.id} className="flex min-h-[52px] items-center gap-2 rounded-xl bg-card pl-3.5" data-testid="own-choose-plan" data-name={p.name}>
                 <button type="button" data-testid="own-choose-plan-go" onClick={() => pick(p)} className="flex min-h-[52px] flex-1 flex-col justify-center text-left">
                   <span className="text-[0.9375rem] font-semibold">{p.name}</span>
-                  <span className="text-[0.75rem] text-muted-foreground">{planSummary(p)}</span>
+                  <span className="text-[0.75rem] text-muted-foreground">{circuitCardLine(p) ?? planSummary(p)}</span>
                 </button>
                 <button type="button" aria-label={`Edit ${p.name}`} data-testid="own-choose-plan-edit" onClick={() => setEditing({ plan: p, isNew: false })} className="flex size-11 shrink-0 items-center justify-center text-muted-foreground">
                   <Pencil className="size-4" aria-hidden />
@@ -284,6 +288,64 @@ export function OwnWorkoutDay({ profileId, date, today, weekNumber, planHasSessi
             onSaved={p => { if (editing.isNew && ahead) setPlanOnDate(profileId, p.id, date, true, nowIso()); setEditing(null) }}
             onClose={() => setEditing(null)}
             onDeleted={p => releaseSwaps(p, p.onDates)}
+          />
+        </Suspense>
+      )}
+    </div>
+  )
+}
+
+/**
+ * HIS OWN WORKOUT GOING ON NOW, AT THE TOP OF EXERCISE (his live report, 20 Dec 2026: "I asked for a hotel workout but it
+ * wasn't added to my exercises"). The chat said "started, on Exercise", and it was: under the whole rest-day card, about
+ * 1,350 px down a 844 px screen. Started today and not finished, it is drawn here, above the day's card, whatever day is
+ * showing, as the cardio recording is; the day's own list leaves it out. Nothing when there is none.
+ */
+export function OwnWorkoutNow({ profileId, today, weekNumber, planHasSession, equipmentAccess, profile, exclusions }: {
+  profileId: string | undefined
+  today: string
+  weekNumber: number | null
+  planHasSession: boolean
+  equipmentAccess?: EquipmentAccess | null
+  profile?: UserProfile | null
+  exclusions?: string[]
+}) {
+  const [now, setNow] = useState<OwnWorkout[]>([])
+  const [open, setOpen] = useState<OwnWorkout | null>(null)
+  useEffect(() => {
+    if (!profileId) return
+    const read = () => setNow(ownWorkoutsOn(profileId, today).filter(w => isOwnWorkoutNow(w, today)))
+    read()
+    return subscribeOwnWorkouts(read)
+  }, [profileId, today])
+  if (!profileId || (now.length === 0 && !open)) return null
+  return (
+    <div className="flex flex-col gap-2" data-testid="own-now">
+      {now.map(w => (
+        <button key={w.id} type="button" data-testid="own-day-workout" data-finished="false" onClick={() => setOpen(w)}
+          className="flex min-h-[68px] items-center gap-3 rounded-2xl bg-card px-4 py-3 text-left"
+          style={{ border: '1px solid rgba(var(--glow-rgb), .45)' }}>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[0.65625rem] font-semibold uppercase tracking-[.18em] text-primary-text">Your workout · in progress</span>
+            <span className="mt-0.5 block truncate text-[1rem] font-semibold">{w.name || 'My workout'}</span>
+            <span className="block text-[0.8125rem] text-muted-foreground" data-testid="own-day-summary">{circuitCardLine(w) ?? ownWorkoutSummary(w)}</span>
+          </span>
+          <span className="shrink-0 rounded-full px-4 py-2 text-[0.875rem] font-semibold" style={{ background: 'var(--primary)', color: 'var(--primary-foreground)' }}>Continue</span>
+        </button>
+      ))}
+      {open && (
+        <Suspense fallback={null}>
+          <OwnWorkoutSheet
+            profileId={profileId}
+            workout={open}
+            dayLabel={dayLabelFor(today, true)}
+            weekNumber={weekNumber}
+            dayName={weekdayOf(today)}
+            markDayDone={!planHasSession}
+            equipmentAccess={equipmentAccess}
+            profile={profile}
+            exclusions={exclusions}
+            onClose={() => setOpen(null)}
           />
         </Suspense>
       )}

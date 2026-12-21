@@ -6,7 +6,7 @@ import type {
 } from './types'
 import { truthfulCoachNote, mainLiftWeekChange, LOAD_UP_FIRST, LOAD_UP_AGAIN } from './week-progress-truth'
 import { mainLiftForBlock, variationNote, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
-import { withinHardDayBudget } from './hard-days'
+import { withinHardDayBudget, placeLegDaysForHardSport } from './hard-days'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { mainLiftSlots, rampExclusion, calibrationRampScheme, type CalibrationRampKind } from './calibration-ramp'
 import { lifterContextOf, printedCeilingHolds as printedCeilingHoldsFor } from './lifter-context'
@@ -28,7 +28,7 @@ import { snapPlanStart, planWeekStartDate } from './plan-week'
 import { hasHealthCondition, healthCautionApplies, healthConditionsKnown, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
 import { pregnancyExclusion, pregnancyWarning } from './pregnancy-rules'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
-import { HEAVY_TRACKS, activityDays, reorderTracksForClassDays, effectiveRecoveryCapacity } from './concurrent-activity'
+import { HEAVY_TRACKS, activityDays, activityCountsAsLoad, reorderTracksForClassDays, effectiveRecoveryCapacity } from './concurrent-activity'
 import { dayAnchorExercise, anchorScore, canAnchor } from './session-derive'
 import { seededRngFromKey } from './seeded-random'
 import { isStartingOut, applyStartingOut, startingOutActivity } from './starting-out'
@@ -538,6 +538,13 @@ function fixedLowerMainPattern(track: TrackDefinition): 'knee_dominant' | 'hip_h
   if (!slot) return null
   const squat = slot.patterns.includes('knee_dominant'), hinge = slot.patterns.includes('hip_hinge')
   return squat && !hinge ? 'knee_dominant' : hinge && !squat ? 'hip_hinge' : null
+}
+
+/** A track whose main lift is a lower-body compound (its tier-1 slot may be a squat, a hinge or single-leg work): a heavy leg
+ *  day as hard-days.ts reads one, asked of the track before any day is filled (his 20 Dec 2026 "Heavy on class days"). */
+export function isLegMainTrack(focus: string): boolean {
+  const slot = TRACKS[focus as TrackFocus]?.slots.find(s => s.tier === 'tier1_compound')
+  return !!slot && slot.patterns.some(p => p === 'knee_dominant' || p === 'hip_hinge' || p === 'single_leg')
 }
 
 /** The same question asked of the track itself, for code that holds the definition rather than its name. */
@@ -4673,7 +4680,9 @@ function clampForCoherence(ex: Exercise, entry: ExerciseEntry, targetKg: number)
   if (loadSetByAnotherRoad(ex)) return
   const before = ex.suggested_load_kg
   rebuildLoadForExercise(ex, entry, targetKg)
-  if (before != null && ex.suggested_load_kg != null && ex.suggested_load_kg < before && !ex.load_hold) ex.load_hold = 'coherence'
+  // A STEP TOO BIG TO TAKE explains a weight that does not move, never one moved DOWN (Builder D1, 21 Dec 2026): a lowering
+  // over 'unaffordable_step' is this pass's, so it says 'coherence' (calibration-anchor.ts reads a settle the same way).
+  if (before != null && ex.suggested_load_kg != null && ex.suggested_load_kg < before && (!ex.load_hold || ex.load_hold === 'unaffordable_step')) ex.load_hold = 'coherence'
 }
 
 export function enforceLoadCoherence(days: WorkoutDay[]): void {
@@ -7114,7 +7123,13 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   // returns the split untouched, which is what keeps every other plan on the
   // grid byte-identical (proven by scripts/fingerprint-plans.ts, before and
   // after). Ashley's ruling, 6 Sep 2026, over also cutting volume.
-  const { tracks: split } = reorderTracksForClassDays(availableDays, baseSplit, activityDays(profile.concurrent_activities))
+  //
+  // REVERSED FOR A HARD SPORT, 20 Dec 2026 (his ruling "Heavy on class days"; hard-days.ts placeLegDaysForHardSport): the
+  // reorder above now sees only the EASY classes, and the week's heavy leg sessions are then placed ON the hard class days
+  // (hard days hard, easy days easy), the days either side kept light. Both are permutations of the same tracks.
+  const easyClassDays = activityDays((profile.concurrent_activities ?? []).filter(a => !activityCountsAsLoad(a)))
+  const { tracks: easyPlaced } = reorderTracksForClassDays(availableDays, baseSplit, easyClassDays)
+  const split = placeLegDaysForHardSport(availableDays.map(d => d.day), easyPlaced, profile.concurrent_activities, isLegMainTrack)
 
 
   const weeklyUsed = new Set<string>()
@@ -9770,7 +9785,7 @@ export function generateMesocycle(
       const isCalibrationWeek = weekCounter === 1 && !canSkipCalibration
 
       // THE CALIBRATION RAMP (calibration-ramp.ts, Builder B5g, 12 Dec 2026; the rulebook's T8): on the testing week each
-      // day's main lift (one per pattern) builds up in the session to a target set priced at the estimate itself, and at
+      // day's main lift (one per pattern) builds up in the session to a target set at the testing week's price (D1, 21 Dec), and at
       // every later block start to a short ramp from the carried estimate (his 12 Dec "Go with the build-up in the
       // session"). The exclusions are calibration-ramp.ts's, decided once; an excluded lift keeps the testing week.
       const rampKind: CalibrationRampKind | null = isCalibrationWeek ? 'first' : w === 1 && blockIndex > 0 ? 'block' : null
@@ -9853,7 +9868,7 @@ export function generateMesocycle(
         // within-tier (an accessory is only ever replaced by an accessory),
         // so the RANK the anchor is chosen on cannot change — only the name.
         const promotedAnchor = dayAnchorExercise(day.exercises)
-        // The testing week's ramp lifts on this day, priced at the estimate below (no discount).
+        // The testing week's ramp lifts on this day (their price is the testing week's, D1; the set names their rows).
         const firstRampSlots = rampKind === 'first'
           ? new Set(rampMainSlots(day.exercises).filter(i => rampLevelFor(getExerciseEntry(day.exercises[i].name)) === 'full'))
           : null
@@ -10435,7 +10450,8 @@ export function generateMesocycle(
             }
 
 
-            // A RAMP LIFT IS PRICED AT THE ESTIMATE: the ramp in the session tests it (calibration-ramp.ts).
+            // A RAMP LIFT IS PRICED AT THE TESTING WEEK'S DISCOUNT, like every other testing-week lift (Builder D1, 21 Dec
+            // 2026; it was the undiscounted estimate): the build-up in the session and set 1's answer take it up from there.
             const rampPriced = !!firstRampSlots?.has(exIdx)
             if (rampPriced) rampPricedByDay.set(day.day, (rampPricedByDay.get(day.day) ?? new Set()).add(dbEntry.name))
             load = prescribeLoad(dbEntry, profile, {
@@ -10443,7 +10459,7 @@ export function generateMesocycle(
               isFirstBlock: blockIndex === 0,
               sets,
               phase,
-              isCalibrationWeek: isCalibrationWeek && !rampPriced,
+              isCalibrationWeek,
               ...(rampPriced ? { calibrationRamp: true } : {}),
               knownWorkingWeights,
               forceStartingWeightKg,

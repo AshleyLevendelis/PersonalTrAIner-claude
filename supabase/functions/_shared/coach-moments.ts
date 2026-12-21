@@ -120,7 +120,8 @@ function count(v: unknown): number | null {
 /**
  * THE DAYS HOME SENT AHEAD, read for one local date (days-ahead.ts writes them). Every field is checked, because the
  * server reads what a phone wrote: anything malformed is simply absent. The clash rule is mine (CSCS, basis in
- * BACKLOG): a session built around a heavy lower-body lift, with a hard leg-taxing class the same day or the day before.
+ * BACKLOG): a session built around a heavy lower-body lift, with a hard leg-taxing class the same day or the day before;
+ * the same day is no clash where the plan put the legs there on purpose (his 20 Dec 2026 ruling, withHeavyLegsByDesign).
  * A pattern is trusted for two days after Home worked it out.
  */
 export function aheadFacts(ahead: unknown, localToday: string): Pick<MomentFacts, 'todaySession' | 'clash' | 'pattern' | 'weekBests'> {
@@ -138,6 +139,7 @@ export function aheadFacts(ahead: unknown, localToday: string): Pick<MomentFacts
       weight: text(r.weight, 30),
       heavyLegs: r.heavyLegs === true,
       hard: Array.isArray(r.hardActivities) ? r.hardActivities.map(x => text(x, 40)).filter((x): x is string => !!x) : [],
+      byDesign: Array.isArray(r.withHeavyLegsByDesign) ? r.withHeavyLegsByDesign.map(x => text(x, 40)).filter((x): x is string => !!x) : [],
       // EVERY EXERCISE ON TODAY'S CARD (3 Dec 2026), each checked: a name, and its pattern, muscles and kit as words.
       exercises: Array.isArray(r.exercises)
         ? r.exercises.slice(0, 20).map(x => {
@@ -153,7 +155,11 @@ export function aheadFacts(ahead: unknown, localToday: string): Pick<MomentFacts
   if (today?.session) {
     out.todaySession = { name: today.session, lift: today.lift, weight: today.lift ? today.weight : null, ...(today.exercises ? { exercises: today.exercises } : {}) }
     if (today.heavyLegs) {
-      if (today.hard[0]) out.clash = { activity: today.hard[0], when: 'today', lift: today.lift }
+      // A HARD CLASS THE SAME DAY IS THE PLAN (his ruling 20 Dec 2026, "Heavy on class days"): the plan put the heavy legs
+      // there on purpose, and the session note says lift earlier, class later. Only a class the plan did not choose
+      // (an easy one it could not keep the legs off) is still a clash on the day.
+      const sameDay = today.hard.filter(h => !today.byDesign.includes(h))
+      if (sameDay[0]) out.clash = { activity: sameDay[0], when: 'today', lift: today.lift }
       else if (yesterday?.hard[0]) out.clash = { activity: yesterday.hard[0], when: 'yesterday', lift: today.lift }
     }
   }

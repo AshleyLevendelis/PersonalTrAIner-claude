@@ -581,7 +581,10 @@ console.log('\n8. The lead\'s second review: stated lifts, held weeks, not-read 
   // A HELD WEEK REPEATS: a week at the backstop is the week before, weight AND reps (no rep bump).
   let heldPairs = 0
   const bumped: string[] = []
-  for (const { p, key } of [{ p: ashleyBase({ training_experience: 'intermediate', concurrent_activities: [] } as Partial<UserProfile>), key: 'weekly-progression|held' }]) {
+  // THE SUBJECT IS FOUND BY THE PROPERTY (D1, 21 Dec 2026): the intermediate fixture's held weeks were its testing-week ramp
+  // lifts printed AT the estimate; since the ramp is priced at the testing week, they climb instead. Every level is walked
+  // and the check needs a held pair somewhere, so it cannot go vacuous.
+  for (const { p, key } of (['intermediate', 'advanced', 'novice', 'beginner'] as const).map(level => ({ p: ashleyBase({ training_experience: level, concurrent_activities: [] } as Partial<UserProfile>), key: 'weekly-progression|held' }))) {
     for (const [name, rows] of rowsByLift(gen(key, p))) {
       const entry = getExerciseEntry(name)
       // (A carry walks further at a held weight: distance is its lever, not a rep bump.)

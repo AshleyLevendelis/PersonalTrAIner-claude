@@ -229,3 +229,47 @@ export function mergePendingGoal(existing: readonly PendingGoal[], incoming: Pen
   next[twin] = incoming
   return next
 }
+
+// ---------------------------------------------------------------------------
+// DAILY STEPS ANSWER "HOW ACTIVE ARE YOUR DAYS?" (his fresh setup, 21 Dec 2026): he typed "I do roughly 13k steps a
+// day", the coach saved it as a note, and the activity question was asked again, options and all. A step count is a
+// better answer than any of the four words, so the app reads it.
+//
+// CSCS, mine, basis: Tudor-Locke's step bands (under 5,000 sedentary; 5,000-7,499 low; 7,500-9,999 somewhat active;
+// 10,000-12,499 active; 12,500+ highly active), mapped onto the app's four levels, conservatively, because a stated
+// daily count is an average that usually runs high and the level sets the calorie target: under 5,000 Sedentary,
+// 5,000-7,499 Lightly active, 7,500-12,499 Moderately active, 12,500+ Very active. Only a count that is plainly steps
+// a day (1,000 to 60,000, with the word "steps"); a weekly figure or a goal ("I want to hit 10k steps") is not read.
+// ---------------------------------------------------------------------------
+export function activityFromSteps(text: string): 'sedentary' | 'light' | 'moderate' | 'active' | undefined {
+  const t = text.toLowerCase()
+  if (/\b(?:a|per|each|every)\s+week\b|\bweekly\b|\b(?:want|aim|aiming|goal|target|hope|trying)\b/.test(t)) return undefined
+  const m = t.match(/(\d{1,3}(?:[,.]\d{3})+|\d+(?:\.\d+)?)\s*(k|thousand|000)?\s*(?:steps?)\b/)
+  if (!m) return undefined
+  let n = Number(m[1].replace(/,/g, '').replace(/\.(?=\d{3}\b)/, ''))
+  if (m[2] === 'k' || m[2] === 'thousand') n *= 1000
+  else if (m[2] === '000') n = n * 1000
+  if (!Number.isFinite(n) || n < 1000 || n > 60000) return undefined
+  if (n < 5000) return 'sedentary'
+  if (n < 7500) return 'light'
+  if (n < 12500) return 'moderate'
+  return 'active'
+}
+
+// ---------------------------------------------------------------------------
+// ONE NOTE, SAID TWICE, IS KEPT ONCE (his fresh setup, 21 Dec 2026): "averages around 13k steps a day" and "averages
+// around 13,000 steps a day" were both kept. Two notes are the same when they read the same with numbers written one
+// way ("13k", "13,000" and "13 thousand" are 13000) and the hedges ("about", "around", "roughly") left out. Never by
+// the words he said alone: one sentence can hold two different notes ("I work nights and have two kids").
+// ---------------------------------------------------------------------------
+function noteKey(text: string): string {
+  return text.toLowerCase()
+    .replace(/(\d)[,](?=\d{3}\b)/g, '$1')
+    .replace(/(\d+(?:\.\d+)?)\s*(?:k|thousand)\b/g, (_m, n: string) => String(Math.round(Number(n) * 1000)))
+    .replace(/\b(?:about|around|roughly|approximately|approx|some|averages?|averaging|usually|typically|normally|on average)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+export function sameContextNote(a: { displayText: string }, b: { displayText: string }): boolean {
+  return noteKey(a.displayText) === noteKey(b.displayText)
+}

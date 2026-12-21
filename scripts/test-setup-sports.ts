@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { sportsIn, parseSportsSlot, formatSportsSlot, mergeSports } from '../src/lib/setup-sports'
 import { assembleProfile, initialSlotValues, getSlotDef, displaySlotValue, buildSlotCatalog, NEVER_BLOCKING_SLOTS, APP_ONLY_SLOTS, openSlotsInOrder } from '../src/lib/onboarding-slots'
 import { activityCountsAsLoad, effectiveRecoveryCapacity, HEAVY_TRACKS, countWorkingSets } from '../src/lib/concurrent-activity'
-import { generateExercisePlan, generateMesocycle } from '../src/lib/exercise-plan'
+import { generateExercisePlan, generateMesocycle, isLegMainTrack } from '../src/lib/exercise-plan'
 
 let ran = 0, failures = 0
 const check = (label: string, ok: boolean, extra?: unknown) => {
@@ -86,8 +86,10 @@ const planWithout = quiet(() => generateExercisePlan(without).plan)
 const focus = (p: typeof plan, day: string) => p.find(d => d.day === day)?.focus ?? ''
 const gym = plan.filter(d => d.exercises.length > 0).map(d => d.day)
 check('her four gym days are kept', JSON.stringify(gym) === JSON.stringify(['Monday', 'Tuesday', 'Thursday', 'Friday']), gym)
-check('a class day carries the lighter session', !HEAVY_TRACKS.has(focus(plan, 'Tuesday')) || !HEAVY_TRACKS.has(focus(plan, 'Thursday')),
-  { Tue: focus(plan, 'Tuesday'), Thu: focus(plan, 'Thursday') })
+// REVERSED 20 Dec 2026 (his "Heavy on class days"): her Muay Thai is hard, so its days carry the heavy leg sessions and the
+// days either side the lighter ones (test:class-day-heavy holds the rule, and an easy class's lighter session).
+check('a hard class day carries the heavy leg session, the days either side do not', isLegMainTrack(focus(plan, 'Tuesday')) && isLegMainTrack(focus(plan, 'Thursday')) && !isLegMainTrack(focus(plan, 'Monday')) && !isLegMainTrack(focus(plan, 'Friday')),
+  { Mon: focus(plan, 'Monday'), Tue: focus(plan, 'Tuesday'), Thu: focus(plan, 'Thursday'), Fri: focus(plan, 'Friday') })
 check('no prescribed cardio on either class day',
   !plan.some(d => ['Tuesday', 'Thursday'].includes(d.day) && d.recommendedCardio && !(d.recommendedCardio as { is_filler?: boolean }).is_filler),
   plan.filter(d => ['Tuesday', 'Thursday'].includes(d.day)).map(d => [d.day, d.recommendedCardio?.activity]))

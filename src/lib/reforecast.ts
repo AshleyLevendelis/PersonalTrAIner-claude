@@ -362,7 +362,7 @@ export async function applyReforecast(params: {
   const liveWeek = getActiveMesocycleWeek(planCreatedAt, now, mesocycle.length)
   const histories = new Map<string, ExerciseHistorySession[]>()
   for (const name of liftsAhead(mesocycle, liveWeek)) {
-    histories.set(name, await getExerciseHistory(profileId, getExerciseId(name), 60, { strict: true, localDates: true }))
+    histories.set(name, await getExerciseHistory(profileId, getExerciseId(name), 60, { strict: true, localDates: true, progression: true }))
   }
   // A MAIN LIFT WITH THE BLOCK'S BUILD-UP IS RE-ANCHORED BY ITS OWN SESSION (his 12 Dec "Go with the build-up in the
   // session"; calibration-ramp.ts), so it is left to that road, read as the block-start offer read it (ramp-done.ts): a

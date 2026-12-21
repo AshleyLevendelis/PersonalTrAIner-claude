@@ -216,6 +216,23 @@ await ev(`(() => { window.__watchInbox = ${JSON.stringify([
 ])}; window.__watchWake && window.__watchWake() })()`)
 await wait(3500)
 check('3e2. a set stamped for another account is never saved here', beforeOther != null && (await heroSets()) === beforeOther && (await ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`)) === 0, { beforeOther, now: await heroSets() })
+// HIS REPORT 21 DEC 2026 (W9): another profile's set is KEPT for that profile (never confirmed away), and said here.
+check('3e3. ...it stays waiting on the phone for its own profile, never taken off the inbox', (await ev(`window.__watchInbox.some(x => x && x.id === 'wx') && !(window.__watchAcked || []).includes('wx')`)) === true,
+  await ev(`JSON.stringify({ inbox: window.__watchInbox.map(x => x && x.id), acked: window.__watchAcked || [] })`))
+const heldSaid = await until(() => ev(`document.querySelector('[data-testid="watch-held-elsewhere"]')?.innerText ?? ''`), v => !!v, 20)
+check('3e4. ...and Exercise says so: how many, whose, what to do', /Your watch has 1 set from another profile.s session on this phone, so it wasn.t saved to this one\. Open that profile today to save it\./.test(heldSaid ?? ''), heldSaid)
+check('3e5. today\'s session sent to the watch names this profile (the watch stamps its sets with it)', (await lastSent())?.account === note?.account, { sent: (await lastSent())?.account, told: note?.account })
+await shoot('watch-sets-held-elsewhere')
+await ev(`(() => { window.__watchInbox = []; window.__watchWake && window.__watchWake() })()`)
+check('3e6. once nothing waits for another profile, the line goes', (await until(() => ev(`!document.querySelector('[data-testid="watch-held-elsewhere"]')`), v => v === true, 20)) === true)
+// A SET THAT REACHED THE PHONE AFTER ITS DAY (W9): said, with where to add it; never dropped unsaid.
+const yday = (() => { const t = new Date(`${sent?.date}T12:00:00`); t.setDate(t.getDate() - 1); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` })()
+await ev(`(() => { window.__watchInbox = ${JSON.stringify([{ id: 'wlate', type: 'set', date: '__Y__', exerciseId: 'x', name: 'Late Lift', setNumber: 2, at: 1 }]).replace('__Y__', yday)}; window.__watchWake && window.__watchWake() })()`)
+const lateSaid = await until(() => ev(`document.querySelector('[data-testid="watch-sets-waiting"]')?.innerText ?? ''`), v => /Late Lift/.test(v ?? ''), 20)
+check('3f1. a set from an earlier day is said, with where to add it, never dropped unsaid', /From your watch: set 2 of Late Lift from \w{3} \d{1,2} \w{3,4} reached this phone after its day, so it wasn.t saved\. Add it on that day under What happened\?/.test(lateSaid ?? ''), lateSaid)
+await shoot('watch-sets-late')
+await clickAt(`[...document.querySelectorAll('[data-testid="watch-sets-waiting"] button')].find(b => /Dismiss/.test(b.textContent))`)
+check('3f2. ...and Dismiss takes it away', (await until(() => ev(`!document.querySelector('[data-testid="watch-sets-waiting"]')`), v => v === true, 20)) === true)
 
 console.log('\n  4. A SET DONE DIFFERENTLY ON THE WATCH (his "Adjust reps and weight")')
 // A quarter-kilo figure (his report 3 Dec 2026: 91.25 could not be logged): the phone must save it exactly, unrounded.

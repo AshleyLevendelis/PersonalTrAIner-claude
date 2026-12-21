@@ -1049,7 +1049,7 @@ async function main() {
         /String status = LiftFlow\.effortStatus\(said, was\.felt\);/.test(m10) && /felt: r\.felt/.test(strip(read('src/lib/watch-session.ts')))
         && /PhoneLink\.timerDroppedStart\(this\) \? "Your phone was out of reach, so that timer didn't start" : "That didn't reach your phone in time, so nothing changed"/.test(m10)
         && /long in = PhoneTimer\.endBuzzStillDue\(t, endAt, now\);/.test(ts10)
-        && /if \(tries >= 3\) \{ waiting\.push\(\{ set: w, why: 'effort' \}\); continue \}/.test(wl10) && /dropWatchSets\(sets\.filter\(x => x\.date < today && !x\.effort\)/.test(wl10))
+        && /if \(tries >= 3\) \{ waiting\.push\(\{ set: w, why: 'effort' \}\); continue \}/.test(wl10) && /const past = sets\.filter\(x => x\.date < today && !x\.effort && !isOwnWatchSet\(x\)\)/.test(wl10))
     }
     check('W-C 5: a timer note the phone just sent, with the watch app closed, posts a notification that opens the app on the timer (full-screen where Android allows); the permission is declared',
       /if \(!WorkoutService\.appVisible && PhoneTimer\.wake\(t, PhoneLink\.phoneNow\(this\), TodayStore\.timerSeen\(this\)\)\) TimerService\.wake\(this, t\);/.test(strip(read(`${W}TodayListenerService.java`)))

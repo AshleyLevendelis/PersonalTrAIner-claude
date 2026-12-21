@@ -46,6 +46,8 @@ const MOVES: Record<Slot, { beginner: string[]; rest: string[]; advanced?: strin
 }
 const CORE = { beginner: ['Dead Bug', 'Plank', 'Bird Dog'], rest: ['Plank', 'Dead Bug', 'Side Plank'], advanced: ['Hollow Body Hold', 'Plank', 'Side Plank'] }
 const FINISHERS = ['Burpees', 'Mountain Climbers', 'High Knees', 'Shadow Boxing']
+/** Away from a gym with no jumping asked for (workout-designer.ts QUIET_CARDIO): the finisher never lands. */
+const QUIET_FINISHERS = ['Shadow Boxing', 'Mountain Climbers']
 const EACH_SIDE = new Set(['Split Squat (Bodyweight)', 'Reverse Lunge (Bodyweight)', 'Single-Leg RDL (Bodyweight)', 'Single-Leg Glute Bridge', 'Pistol Squat Progression', 'Archer Push-Ups'])
 
 export interface NoKitSession {
@@ -65,6 +67,8 @@ export function designNoKitSession(input: {
   level: Level
   /** The swap route's hard stop for a move (swapHardStop), or null when it may go in. */
   stop: (entry: ExerciseEntry) => string | null
+  /** Away from a gym, no jumping asked for: a finisher that never leaves the floor. */
+  quiet?: boolean
 }): NoKitSession {
   const minutes = Math.max(15, Math.min(60, Math.round(input.minutes ?? 30)))
   const lvl = input.level === 'beginner' ? 'beginner' : input.level === 'advanced' ? 'advanced' : 'rest'
@@ -105,7 +109,7 @@ export function designNoKitSession(input: {
 
   const notes: string[] = []
   // THE FINISHER LAST, AS INTERVALS, and only with room for it.
-  const finisher = minutes >= 25 ? FINISHERS.find(allowed) : undefined
+  const finisher = minutes >= 25 ? (input.quiet ? QUIET_FINISHERS : FINISHERS).find(allowed) : undefined
   if (finisher) {
     const f = lvl === 'beginner' ? { rounds: 3, on: 20, off: 40 } : lvl === 'advanced' ? { rounds: 5, on: 40, off: 20 } : { rounds: 4, on: 30, off: 30 }
     items.push({ exercise: finisher, sets: f.rounds, reps: `${f.on}s` })

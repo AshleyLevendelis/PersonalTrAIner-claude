@@ -28,6 +28,7 @@ import { sameWorkout, watchKcal, watchMetres, watchSteps } from './watch-cardio-
 import { getTimerPrefs, getTimerRecord, TIMER_CHANGED, WATCH_TIMER_COMMAND, WATCH_TIMER_SAID } from './timer-store'
 import { watchTimerFrom } from './watch-timer'
 import { watchTimerPresets, watchTimerCommand } from './watch-timer-control'
+import { watchAccountTag } from './watch-account'
 import { alreadyApplied, noteApplied, noteWatchRest, noteWatchStart, phoneTimeOf, WATCH_REST } from './watch-sync'
 
 export interface WatchBridgeAdapter {
@@ -121,12 +122,8 @@ export function signedOutJson(now = Date.now()): string {
 // was told, and the phone takes only events stamped with the account signed in now, so a walk recorded for one person
 // never lands on whoever signs in next. The tag is a hash of the account id, never the id itself.
 // ---------------------------------------------------------------------------
-/** A short, stable tag for an account (FNV-1a, 64 bits, in hex). */
-export function watchAccountTag(profileId: string): string {
-  let h = 0xcbf29ce484222325n
-  for (const ch of new TextEncoder().encode(profileId)) { h ^= BigInt(ch); h = (h * 0x100000001b3n) & 0xffffffffffffffffn }
-  return h.toString(16).padStart(16, '0')
-}
+/** A short, stable tag for an account (FNV-1a, 64 bits, in hex): watch-account.ts, shared with the Exercise screen. */
+export { watchAccountTag }
 
 /** SIGNED IN on this phone: the note the watch reads (android/wear Protocol.account). */
 export function signedInJson(tag: string, now = Date.now()): string {
@@ -156,10 +153,58 @@ export async function watchConnected(): Promise<boolean> {
   try { return (await a.status()).connected === true } catch { return false }
 }
 
-/** Only the events stamped with this account: anything else was recorded for someone else, and is dropped. */
+/** Only the events stamped with this account: anything else was recorded for someone else, and is never applied here. */
 export function forThisAccount(events: readonly unknown[], profileId: string): unknown[] {
   const tag = watchAccountTag(profileId)
   return events.filter(e => !!e && typeof e === 'object' && (e as { account?: unknown }).account === tag)
+}
+
+// ---------------------------------------------------------------------------
+// ANOTHER PROFILE'S SETS ARE KEPT, NEVER THROWN AWAY (his report 21 Dec 2026, W9: sets logged on the watch for one
+// profile's session were not on the phone, which was open on another). They were acknowledged with everything else and
+// deleted, and the phone's inbox then ignored every resend under the same id, so they could never come through. Now a
+// set, an undo or a lift's effort stamped with ANOTHER profile stays waiting on this phone, is never applied here, and is
+// taken when that profile is open on this phone (forThisAccount). Kept three days at most: a set is pressed only onto its
+// own day's list, so an older one could never save.
+// ---------------------------------------------------------------------------
+export const HELD_FOR_MS = 3 * 24 * 3600_000
+const HELD_TYPES = new Set(['set', 'set-undo', 'lift-effort'])
+
+/** True for an event kept for the profile it was logged for: one of his sets (or its undo or effort), stamped with
+ *  a profile other than `tag`, under three days old by its own time. `tag` null: any stamped profile (signed out). */
+export function heldForAnotherProfile(e: unknown, tag: string | null, now: number): boolean {
+  if (!e || typeof e !== 'object') return false
+  const ev = e as { type?: unknown; account?: unknown; id?: unknown; at?: unknown }
+  if (typeof ev.type !== 'string' || !HELD_TYPES.has(ev.type)) return false
+  if (typeof ev.account !== 'string' || !ev.account || ev.account === tag) return false
+  if (typeof ev.id !== 'string' || !ev.id) return false
+  const at = typeof ev.at === 'number' && Number.isFinite(ev.at) ? ev.at : null
+  return at == null || now - at < HELD_FOR_MS
+}
+
+/** The ids to take off the phone's inbox after a pass: everything read, except what is kept for another profile. */
+export function idsToConfirm(raw: readonly unknown[], tag: string | null, now: number): string[] {
+  const out: string[] = []
+  for (const e of raw) {
+    const id = e && typeof e === 'object' && typeof (e as { id?: unknown }).id === 'string' ? (e as { id: string }).id : ''
+    if (id && !heldForAnotherProfile(e, tag, now)) out.push(id)
+  }
+  return out
+}
+
+/** How many of the watch's SETS wait on this phone for another profile (what the Exercise screen says). */
+function setsHeldForAnotherProfile(raw: readonly unknown[], tag: string | null, now: number): number {
+  return raw.filter(e => heldForAnotherProfile(e, tag, now) && (e as { type: string }).type === 'set').length
+}
+
+const WATCH_HELD_CHANGED = 'fitplan-watch-held'
+let heldCount = 0
+/** The count the last pass of the bridge found (0 before any pass, and on the website). */
+export function watchSetsHeldElsewhere(): number { return heldCount }
+function noteHeld(n: number): void {
+  if (n === heldCount) return
+  heldCount = n
+  globalThis.dispatchEvent?.(new CustomEvent(WATCH_HELD_CHANGED, { detail: n }))
 }
 
 /**
@@ -171,7 +216,14 @@ export function forThisAccount(events: readonly unknown[], profileId: string): u
 export async function clearWatchOnSignOut(now = Date.now()): Promise<boolean> {
   const a = await watchBridgeAdapter()
   if (!a) return false
-  try { await a.drain() } catch { /* nothing waiting */ }
+  // THROWN AWAY, EXCEPT HIS SETS (W9): a set stamped with a profile is kept for that profile alone (heldForAnotherProfile,
+  // tag null: whoever signs in next, it is not theirs), so a sign-out, a switch or a new plan never loses sets the watch
+  // logged. Everything else waiting (heart rate, a walk) is thrown away as before.
+  try {
+    if (a.peek && a.ack) { const raw = await a.peek(); await a.ack(idsToConfirm(raw, null, now)) }
+    else await a.drain()
+  } catch { /* nothing waiting */ }
+  noteHeld(0)
   toldAccount = null
   // The next account's timer is sent afresh, never held back as "the same as last time" (the lead's review N5).
   lastTimer = null
@@ -461,7 +513,9 @@ export function startWatchBridge(context: () => WatchContext | null): () => void
         const events = forThisAccount(raw, ctx.profileId).filter(e => !alreadyApplied(idOf(e)))
         if (events.length) { noteWatchSeen(); await applyWatchEvents(events, ctx) }
         noteApplied(events.map(idOf).filter(Boolean))
-        if (confirm) await a.ack!(raw.map(idOf).filter(Boolean))
+        // ANOTHER PROFILE'S SETS STAY WAITING (W9), never confirmed away: they save when that profile is open here.
+        const tag = watchAccountTag(ctx.profileId), at = Date.now()
+        if (confirm) { await a.ack!(idsToConfirm(raw, tag, at)); noteHeld(setsHeldForAnotherProfile(raw, tag, at)) }
         await retryWaitingFills(ctx)
       } while (again && !stopped)
     } catch { /* tried again on the next signal */ } finally { running = false }

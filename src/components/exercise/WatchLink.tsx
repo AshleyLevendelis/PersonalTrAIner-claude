@@ -28,13 +28,14 @@ import { loadOwnWorkouts, saveOwnWorkout } from '@/lib/own-workout'
 import { ownPlans } from '@/lib/own-workout-plans'
 import { getExerciseId } from '@/lib/exercise-db'
 import { getAppNow } from '@/lib/dev-clock'
-import { noteWatchFinish } from '@/lib/watch-session'
+import { noteWatchFinish, heldElsewhereLine, lateWords } from '@/lib/watch-session'
+import { watchAccountTag } from '@/lib/watch-account'
 import type { UserProfile } from '@/lib/types'
 
 /** The phone's own words for the three answers (coach-voice effortLabel). */
 const EFFORT_WORDS = { easy: 'Too easy', right: 'About right', hard: 'Too hard' } as const
 
-type NeedYou = { set: WatchSet; why: 'typed' | 'missing' | 'refused' | 'undo' | 'effort'; say?: string }
+type NeedYou = { set: WatchSet; why: 'typed' | 'missing' | 'refused' | 'undo' | 'effort' | 'late'; say?: string }
 
 /** Types a value into one of the list's boxes as a person would, so the row's own state takes it. */
 function typeInto(id: string | undefined, value: string): boolean {
@@ -150,11 +151,22 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
     days: days?.map(d => ({ ...d, rows: d.rows.map(r => withRamp(r, [])) })), now: instead ? null : now,
     finished: instead ? own!.finished || endedOnWatch : finished || endedOnWatch,
     acked: savedTick >= 0 ? watchSavedIds(today) : [], rest: phoneRestForWatch(restEndsAt, restTotalMs, restLabel),
-    started: instead ? (endedOnWatch ? null : own!.started) : phoneStartForWatch(status, startedAtIso, endedOnWatch) })
+    started: instead ? (endedOnWatch ? null : own!.started) : phoneStartForWatch(status, startedAtIso, endedOnWatch),
+    // WHOSE SESSION THIS IS (W9): the watch stamps the sets logged against it with this profile, never another.
+    ...(profileId ? { account: watchAccountTag(profileId) } : {}) })
   useEffect(() => {
     if (payload) void import('@/lib/watch-bridge').then(m => m.publishToday(payload)).catch(() => {})
   }, [payload])
 
+  // THE WATCH'S SETS FOR ANOTHER PROFILE ON THIS PHONE (W9): kept, never saved here, and said.
+  const [held, setHeld] = useState(0)
+  useEffect(() => {
+    let gone = false
+    const read = () => { void import('@/lib/watch-bridge').then(m => { if (!gone) setHeld(m.watchSetsHeldElsewhere()) }).catch(() => {}) }
+    read()
+    globalThis.addEventListener?.('fitplan-watch-held', read)
+    return () => { gone = true; globalThis.removeEventListener?.('fitplan-watch-held', read) }
+  }, [])
   const [sets, setSets] = useState<WatchSet[]>(() => waitingWatchSets())
   useEffect(() => subscribeWatchSets(() => setSets(waitingWatchSets())), [])
   const pressed = useRef(new Set<string>())
@@ -168,9 +180,20 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   useEffect(() => {
     if (!listEl || sets.length === 0) { setNeedYou([]); return }
     // An answer from an earlier day that never landed stays until he dismisses it (the lead's M5): never dropped silently.
-    dropWatchSets(sets.filter(x => x.date < today && !x.effort).map(x => x.id))
+    // NOR A SET (W9, his report 21 Dec 2026): one that reached this phone after its day cannot be pressed onto today's
+    // list, so it is SAID, with where to add it, until he dismisses it. Only a set and its own undo, both from that day,
+    // go together unsaid (nothing to add).
+    const past = sets.filter(x => x.date < today && !x.effort && !isOwnWatchSet(x))
+    const pastPairs = new Set<string>()
+    for (const u of past) if (u.undo) {
+      pastPairs.add(u.id)
+      const set = past.find(x => !x.undo && x.date === u.date && x.exerciseId === u.exerciseId && x.setNumber === u.setNumber && !!x.warmup === !!u.warmup && x.at <= u.at)
+      if (set) pastPairs.add(set.id)
+    }
+    if (pastPairs.size) dropWatchSets([...pastPairs])
+    const late = past.filter(x => !pastPairs.has(x.id))
     const t = setTimeout(() => {
-      const waiting: NeedYou[] = []
+      const waiting: NeedYou[] = late.map(set => ({ set, why: 'late' as const }))
       const done: string[] = []
       let acted = false
       // HIS OWN WORKOUT'S SETS are saved by its own tick (the effect below), never by this list's.
@@ -278,11 +301,16 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   const takenToday = (exerciseId: string) => session.logs.filter(l => (l.exercise_id ?? getExerciseId(l.exercise_name)) === exerciseId).map(l => l.set_number)
   const ownSets = sets.filter(x => x.date === today && isOwnWatchSet(x))
   const ownKey = ownSets.map(x => x.id).join(',')
+  const ownLateKey = sets.filter(x => x.date < today && isOwnWatchSet(x)).map(x => x.id).join(',')
   useEffect(() => {
-    // A set of his own from an earlier day is past saving from here (as the list's own rule for the plan's sets).
-    dropWatchSets(sets.filter(x => x.date < today && isOwnWatchSet(x)).map(x => x.id))
-    if (!profileId || ownSets.length === 0) { setOwnNeed([]); return }
-    const waiting: NeedYou[] = []
+    // A set of his own from an earlier day is past saving from here, so it is SAID with where to add it (W9), as the
+    // list's own rule for the plan's sets; an undo from that day goes unsaid (nothing to add).
+    const ownLate = sets.filter(x => x.date < today && isOwnWatchSet(x) && !x.effort)
+    const ownLateUndos = ownLate.filter(x => x.undo)
+    if (ownLateUndos.length) dropWatchSets(ownLateUndos.map(x => x.id))
+    const lateOwn: NeedYou[] = ownLate.filter(x => !x.undo).map(set => ({ set, why: 'late' as const }))
+    if (!profileId || ownSets.length === 0) { setOwnNeed(lateOwn); return }
+    const waiting: NeedYou[] = [...lateOwn]
     const done: string[] = []
     let saved = false
     for (const w of ownSets) {
@@ -301,7 +329,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
     if (done.length) { noteWatchSaved(today, done); setSavedTick(n => n + 1); dropWatchSets(done) }
     setOwnNeed(waiting)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profileId, today, ownKey])
+  }, [profileId, today, ownKey, ownLateKey])
 
   // ENDED ON THE WATCH WHILE HIS OWN WORKOUT IS TODAY'S (WA1): his workout finishes at the watch's time, once every set
   // the watch sent for it is saved, by its own Finish's road (the finish time, and the day marked trained on a day with
@@ -322,12 +350,13 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   }, [instead, own?.ref, profileId, today, ownKey, endedOnWatch])
 
   const shown = [...needYou, ...ownNeed]
-  if (shown.length === 0) return null
+  if (shown.length === 0 && held === 0) return null
   // A FINISH WAITING ON THESE (the lead's review S6): the watch ended the workout, and it finishes here once each is
   // saved or dismissed.
   const finishWaits = pendingWatchFinish()?.date === today && shown.some(n => n.why !== 'effort' && n.set.date === today)
   return (
     <div className="space-y-1 rounded-xl px-3 py-2 text-[0.8125rem] text-muted-foreground bg-[color:var(--surface-raised)]" data-testid="watch-sets-waiting" role="status">
+      {held > 0 && <p data-testid="watch-held-elsewhere">{heldElsewhereLine(held)}</p>}
       {finishWaits && <p data-testid="watch-finish-waits">Your watch ended the workout. It finishes here once these are saved or dismissed.</p>}
       {shown.map(({ set, why, say }) => (
         <div key={set.id} className="flex min-h-11 items-center justify-between gap-2" data-watch-set={`${set.name}:${set.setNumber}`}>
@@ -337,7 +366,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
               : why === 'undo'
               ? <>Undone on your watch: {set.warmup ? 'warm-up' : 'set'} {set.setNumber} of {set.name}. Delete it here.</>
               : <>From your watch: {set.warmup ? 'warm-up' : 'set'} {set.setNumber} of {set.name}{' '}
-                {why === 'typed' ? 'needs its weight typed here.' : why === 'missing' ? 'isn’t on today’s list.' : 'didn’t save. Tap its tick to save it.'}</>}
+                {why === 'late' ? lateWords(set.date) : why === 'typed' ? 'needs its weight typed here.' : why === 'missing' ? 'isn’t on today’s list.' : 'didn’t save. Tap its tick to save it.'}</>}
           </span>
           <button type="button" className="shrink-0 min-h-11 px-2 text-xs font-semibold text-primary-text" onClick={() => dropWatchSets([set.id])}>Dismiss</button>
         </div>

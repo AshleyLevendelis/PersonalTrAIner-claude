@@ -187,9 +187,10 @@ export interface LoadPrescriptionOptions {
    */
   isCalibrationWeek?: boolean
   /**
-   * A testing-week MAIN lift carrying the calibration ramp (calibration-ramp.ts, Builder B5g, 12 Dec 2026): priced at the
-   * estimate itself, no testing-week discount, because the ramp in the session finds the weight and set 1 is the target
-   * set. Only ever passed with isCalibrationWeek false; it changes the "Why this weight" line, never the number.
+   * A testing-week MAIN lift carrying the calibration ramp (calibration-ramp.ts, Builder B5g, 12 Dec 2026). SINCE 21 DEC
+   * 2026 (Builder D1) it is priced like every other testing-week lift, AT the testing week's discount (passed WITH
+   * isCalibrationWeek): an unverified target set is aimed where most people who give his answers can land it, and the
+   * build-up and set 1's answer take it up from there. It changes the "Why this weight" line, never the number.
    */
   calibrationRamp?: boolean
   /**
@@ -1769,6 +1770,8 @@ const CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE: Record<TrainingExperience, nu
 
 /** The smallest testing-week factor (a beginner's): what a lift whose lifter is not known is discounted by (H3). */
 export const SMALLEST_TESTING_WEEK_FACTOR = Math.min(...Object.values(CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE))
+/** The largest testing-week factor (an intermediate's or advanced lifter's): the most generous a first ramp is ever printed at. */
+export const LARGEST_TESTING_WEEK_FACTOR = Math.max(...Object.values(CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE))
 /** The testing week's factor for this person: by experience, at most 0.70 from 60 or with the age not known. The constraint audit's
  *  calibration_load_ceiling writes the same rule as literal numbers, so a defect here cannot move both sides. */
 export function testingWeekFactor(profile: Pick<UserProfile, 'training_experience' | 'age'>): number {
@@ -2214,8 +2217,26 @@ function buildAssumedBodyBasis(profile: UserProfile, isCalibrationWeek: boolean)
     : `${opener} Log what you actually lift and the plan rebuilds from it — or add ${gap === 'your weight' ? 'it' : 'them'} in Profile.`
 }
 
+/**
+ * AN UNPROVEN "ADVANCED" IS TESTED AS INTERMEDIATE (Builder D1, 21 Dec 2026; CSCS, mine; BACKLOG has the basis). His live
+ * report: a fresh plan for an 86 kg man who ticked Advanced printed Deadlifts at 152.5 kg x 8-10 with 2-3 in reserve, an
+ * implied max of 2.5x body weight, the top row of the standards table, for someone the app had never seen lift. The level
+ * is self-reported and is the least reliable answer setup gets; the advanced row is the one where an overclaim costs the
+ * most. So the TESTING WEEK's price (every lift in it, the calibration ramp's target included, and a swap priced at it)
+ * reads Advanced as Intermediate. Outside the testing week the advanced row stands (his own chosen numbers, e.g. the 32 kg
+ * swing, are set there), and the printed weeks after it climb from the testing week's number one step at a time until his
+ * log re-forecasts them. A stated weight is never capped. Every other use of his level (volume, variations, catch-up) is
+ * untouched.
+ */
+const UNPROVEN_LEVEL_CEILING: TrainingExperience = 'intermediate'
+/** The level a strength table is read at for an ESTIMATE: his own, with Advanced read as Intermediate (above). */
+export function pricedLevel(raw: string | null | undefined): TrainingExperience {
+  const experience = (raw || 'novice') as TrainingExperience
+  return experience === 'advanced' ? UNPROVEN_LEVEL_CEILING : experience
+}
+
 function resolveParentOneRepMaxKg(lift: LiftFamily, profile: UserProfile): number {
-  const experience = profile.training_experience || 'novice'
+  const experience = (profile.training_experience || 'novice') as TrainingExperience
   const body = resolveBodyBasis(profile)
   return body.weightKg * STRENGTH_STANDARDS_1RM_PER_BW[lift][body.gender][experience] * ageAdjustment(body.ageYears)
 }
@@ -2495,11 +2516,13 @@ export function prescribeLoad(
       const targetPercent = percentOf1RM(repsMidpoint, rpeMidpoint)
       estimate = knownAnchor! * (targetPercent / baselinePercent) * knownWeightScale(category, knownFamily!)
     } else {
-      const oneRepMax = resolveCompoundOneRepMaxKg(category, profile)
+      // The testing week reads an unproven Advanced as Intermediate (pricedLevel, D1).
+      const tableProfile = options.isCalibrationWeek ? { ...profile, training_experience: pricedLevel(profile.training_experience) } : profile
+      const oneRepMax = resolveCompoundOneRepMaxKg(category, tableProfile)
       if (oneRepMax != null) {
         estimate = (oneRepMax * percentOf1RM(repsMidpoint, rpeMidpoint)) / 100
       } else {
-        const referenceKg = resolveIsolationReferenceKg(category, profile)
+        const referenceKg = resolveIsolationReferenceKg(category, tableProfile)
         const referencePercent = percentOf1RM(KNOWN_WEIGHT_REFERENCE_REPS, KNOWN_WEIGHT_REFERENCE_RPE)
         const targetPercent = percentOf1RM(repsMidpoint, rpeMidpoint)
         estimate = referenceKg != null

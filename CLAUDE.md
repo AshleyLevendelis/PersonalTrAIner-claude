@@ -1861,9 +1861,6 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   everywhere (Apply's free day, the day's clear, the recheck, which waits for the moves); the cleared-swap notice names
   every workout; a bare "cut it to 30" is minutes, and the coach's number beats his usual length
 
-### His ruling of 20 Dec 2026, sport classes
-- **Heavy lifting goes ON a hard class day: his ruling 20 Dec 2026, "Heavy on class days"** (over keeping his 6 Sep ruling and over asking each user): "hard days hard, easy days easy"; heavy lower body shares the class day (lift earlier, class later) so the days either side are light or rest. It REVERSES his 6 Sep "lighter sessions on class days" for hard sport classes. NOT BUILT yet (BACKLOG).
-
 ### His request of 19 Dec 2026, circuit scoring (`docs/plans/circuit-scoring.md`)
 - **AMRAP, EMOM and For Time, and a score at the end: his words 19 Dec 2026, "build the circuit scoring after the current
   work"** (the lead's design; CSCS the lead's). His words "AMRAP", "EMOM", "for time" and "as many rounds" are a design
@@ -1883,6 +1880,26 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   is a Start that runs the PHONE's round timer at the design's numbers (`watch-own.ts`, `circuit:<id>`); the week ahead
   carries his workouts; a day swapped away never sends the plan's session (read off the swap's own flag).
   `test:watch-own`, `verify:watch-own`, `docs/handover/wa1-watch-own.md`. Needs a phone and watch rebuild
+
+### His rulings of 21 Dec 2026
+- **"Approve all"**: the new wording of the live-report, circuit, class-day and watch builds stands as written, e.g. "6
+  rounds · 5 moves · 40s on, 20s off", "Start circuit · 10s countdown", "Round 2 of 6", "Log it without the timer",
+  "Remove this circuit", "Muay Thai today too: lift earlier in the day and go to class later, so your legs are fresh for
+  the bar.", "3 sets waiting · open that profile on your phone", and the setup coach's "One setup question a turn".
+- **Watch sets from a signed-out profile: "Keep 3 days"**: unsaved watch sets for another profile wait on the phone up
+  to 3 days and only ever save to their own profile, never the one signed in. `test:watch-profiles`
+- **Setup asks male or female BEFORE injuries: "Yes, ask it first"**, so the Pregnant tick never shows to a man. NOT
+  BUILT yet (BACKLOG).
+
+### His ruling of 20 Dec 2026, sport classes
+- **Heavy on class days: his ruling 20 Dec 2026, "Heavy on class days"** (over keeping his 6 Sep "lighter sessions on class
+  days" and over asking each user). It REVERSES the 6 Sep rule for a HARD sport (stated effort 0.7+, or combat more than
+  twice a week); an easy class keeps the lighter session. Hard days hard, easy days easy: the week's heavy leg sessions go
+  ON the hard class days where his training days allow (lift earlier, class later), the days either side light; his days
+  never move. One placement (`hard-days.ts placeLegDaysForHardSport`) before any day is filled; a hard class the same day
+  as heavy legs is no clash to the coach (the day after still is). Measured (`measure:class-day-heavy`): the panel's week
+  3.38 -> 2.33 hard days, weeks over three 42.7% -> 2.1%, back-to-back pairs 1.38 -> 0.33 a week. `test:class-day-heavy`,
+  `verify:class-day-heavy`. Needs the `chat-gemini` and `coach-reach-out` deploys for the coach's half
 
 ### His ruling of 17 Dec 2026, weights that go up (`docs/plans/weekly-progression.md`)
 - **The weeks ahead follow his log on their own: his ruling 17 Dec 2026, "Update automatically"** (over "Offer it
@@ -1978,8 +1995,9 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   `test:exercise-consistency`, `test:advanced-lifter`
 - **The first-session calibration ramp (B5g, the rulebook's T8 and Decision 1's printed-plan half; CSCS, mine;
   `calibration-ramp.ts`, `docs/plans/b5-batch2.md` D)**: in the testing week each day's main lift (the first tier-1 lift
-  of each pattern) builds up in the session (40% x 8, 60% x 5, 80% x 3) to set 1, priced at the estimate itself (no
-  testing-week discount) and shown as "Build up to about X for N reps, 2 or 3 left in the tank"; accessories keep the
+  of each pattern) builds up in the session (40% x 8, 60% x 5, 80% x 3) to set 1, priced at the TESTING WEEK'S PRICE
+  (CHANGED 21 Dec 2026, Builder D1, CSCS: it was "the estimate itself, no testing-week discount"; see the D1 line below)
+  and shown as "Build up to about X for N reps, 2 or 3 left in the tank"; accessories keep the
   testing week; a 20-30 minute session adds no rungs (set 1 is the test). The max is read from the log, never stored
   (`setEstimatedMaxKg`, one function with the testing week's read), and every LATER block prices a ramp lift from it at
   its own reps and effort, one session's move a week, under the kit, the deload its fraction (`priceLaterBlocksFromMax`).
@@ -1995,6 +2013,14 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   **`calibration_not_conservative` and `load_not_progressing` counts before 12 Dec 2026 are not comparable** (a ramp
   lift is printed at the estimate and holds there unlogged while its reps climb). `test:calibration-ramp`,
   `verify:calibration-ramp`
+- **An unverified first-session target is one most people giving his answers can land (Builder D1, 21 Dec 2026; CSCS,
+  mine; his live report: Advanced, 86 kg, Deadlifts "build up to about 152.5 kg for 8-10", an implied max of 2.5x body
+  weight)**: the TESTING WEEK reads a self-reported Advanced as Intermediate (`pricedLevel`), and the full ramp's target
+  is the testing week's own price (0.85 intermediate/advanced, 0.70 novice), so his deadlift is 102.5, squat 77.5, bench
+  52.5. Outside the testing week the advanced row stands (his 32 kg swing); a stated or logged number is never capped;
+  the card's stand-down never discounts twice. **`calibration_load_ceiling` now holds full-ramp lifts too, and on-plan
+  load figures for testing-week ramp lifts before 21 Dec 2026 are not comparable.** `test:first-session-estimate`,
+  `measure:first-session-targets`, `test:calibration-ramp`, `verify:calibration-ramp`
 - **A new block's main lift is built up to in its first session, in place of the block-start offer: HIS RULING 12 Dec
   2026, "Go with the build-up in the session"** (relayed by the lead). It REVERSES his 10 Oct "Offer it" for MAIN lifts
   only (a two-rung ramp, 50% and 75%, to set 1 at the carried weight; its answer re-anchors the rest of the block, up or

@@ -10,9 +10,10 @@
  * kit list works.
  *
  * The plan already knows what to do with one (concurrent-activity.ts, her
- * rulings of 5-6 Sep 2026): lighter sessions on the class days, no prescribed
- * cardio on those nights, and one recovery notch down for a HARD sport (his
- * 11 Dec 2026 "only if hard"). This module only gets the sentence there: which sport, which days,
+ * rulings of 5-6 Sep 2026): lighter sessions on an easy class's days (a HARD
+ * sport's days take the heavy leg sessions instead, his 20 Dec 2026 "Heavy on
+ * class days", hard-days.ts), no prescribed cardio on those nights, and one
+ * recovery notch down for a HARD sport (his 11 Dec 2026 "only if hard"). This module only gets the sentence there: which sport, which days,
  * what time of day, read in code, and only when certain.
  *
  * What a sport asks of the body is the coach's estimate when it is said in

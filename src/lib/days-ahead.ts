@@ -38,6 +38,12 @@ export interface DayBrief {
   /** Hard, leg-taxing classes or sport on this day, in the person's own words ("Muay Thai"). */
   hardActivities: string[]
   /**
+   * Those of them the plan put this day's heavy leg session WITH on purpose (his ruling 20 Dec 2026, "Heavy on class
+   * days": a class that counts as training load, hard-days.ts). The same day is the plan, not a clash, so the morning's
+   * clash message is never sent for it; the day AFTER such a class still is one. Absent on a day without heavy legs.
+   */
+  withHeavyLegsByDesign?: string[]
+  /**
    * EVERY EXERCISE ON THE CARD (3 Dec 2026, "heavy squats" on a pull day): its name, movement pattern, primary muscles
    * and kit, so a reminder naming an exercise, a body part or a session type is checked against the whole card.
    */
@@ -101,12 +107,14 @@ export function dayBriefOf(day: WorkoutDay | null | undefined, weekday: string, 
   const heavyLegs = main
     ? !!entry && isLowerBodyMovement(entry)
     : /\b(?:leg|legs|lower)\b/i.test(day.focus ?? '')
+  const byDesign = heavyLegs ? (activities ?? []).filter(a => activityDays([a]).has(weekday) && isLegTaxing(a) && activityCountsAsLoad(a)).map(a => a.name.trim()).filter(Boolean) : []
   return {
     session: day.focus || null,
     lift: main?.name ?? null,
     weight: main && entry ? formatLoad(Number(main.suggested_load_kg), labelModeForEntry(entry)).replace(/^~/, '') : null,
     heavyLegs,
     hardActivities,
+    ...(byDesign.length > 0 ? { withHeavyLegsByDesign: byDesign } : {}),
     exercises: cardExercisesOf(day),
   }
 }

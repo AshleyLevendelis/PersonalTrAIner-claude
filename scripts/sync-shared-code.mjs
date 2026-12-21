@@ -47,6 +47,7 @@ export const SHARED_FILES = [
   { source: 'src/lib/stall-words.ts', copy: 'supabase/functions/_shared/stall-words.ts' },
   { source: 'src/lib/allergen-free-claims.ts', copy: 'supabase/functions/_shared/allergen-free-claims.ts' },
   { source: 'src/lib/pregnancy-rules.ts', copy: 'supabase/functions/_shared/pregnancy-rules.ts' },
+  { source: 'src/lib/setup-reply-clean.ts', copy: 'supabase/functions/_shared/setup-reply-clean.ts' },
 ]
 
 const header = (source) => `// ===========================================================================

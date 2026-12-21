@@ -72,7 +72,12 @@ for (const [label, mod] of [['app', browser], ['server', server]] as const) {
   check(`${label}: a hard class yesterday against heavy legs today is a clash`, f.clash?.when === 'yesterday' && f.clash.activity === 'Muay Thai', f.clash)
 }
 const sameDay = browser.aheadFacts({ asOf: TODAY, days: { [TODAY]: dayBriefOf(legDay, 'Tuesday', [muayThai]) } }, TODAY)
-check('a hard class the same day is a same-day clash', sameDay.clash?.when === 'today', sameDay.clash)
+// REVERSED 20 Dec 2026 (his "Heavy on class days"): the plan puts heavy legs on a HARD class day on purpose, so it is no
+// clash; an easy class that still taxes the legs (combat under three a week, effort under 0.7) still is.
+check('a hard class the same day is NOT a clash (the plan put the legs there)', sameDay.clash === null, sameDay.clash)
+const easyBoxing: ConcurrentActivity = { name: 'Boxing', intensity: 0.4, days: ['Tuesday'], movement_demands: ['striking'] }
+const easySame = browser.aheadFacts({ asOf: TODAY, days: { [TODAY]: dayBriefOf(legDay, 'Tuesday', [easyBoxing]) } }, TODAY)
+check('...an easy leg-taxing class the same day still is a same-day clash', easySame.clash?.when === 'today' && easySame.clash.activity === 'Boxing', easySame.clash)
 const noLegs = browser.aheadFacts({ asOf: '2026-11-25', days: { '2026-11-24': dayBriefOf(null, 'Tuesday', [muayThai]), '2026-11-25': dayBriefOf(pushDay, 'Wednesday', [muayThai]) } }, '2026-11-25')
 check('no clash on a day not built around heavy legs', noLegs.clash === null && noLegs.todaySession?.name === 'Upper Push', noLegs)
 check('a tomorrow-only brief says nothing about today', browser.aheadFacts({ asOf: '2026-11-23', days: { '2026-11-25': dayBriefOf(legDay, 'Wednesday', [muayThai]) } }, TODAY).todaySession === null)

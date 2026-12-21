@@ -23,6 +23,7 @@
 import type { MesocycleWeek, WorkoutDay } from './types'
 import { rebuildFromCurrentWeek } from './plan-invalidation'
 import { describeRebuild } from './rebuild-card'
+import { cardioLabel } from './why-cardio'
 import { buildOwedGuard, planDayDate, shortDate, weekdayIndex } from './plan-guard'
 import { fingerprintWeeks, undoStillFits } from './offer-still-holds'
 import { keepHisLifts, shapeOf, earnedMainKg, profileForWeeks } from './keep-his-lifts'
@@ -46,6 +47,17 @@ export const PLAN_UPDATE_WORDS = {
   why: "Your plan was built with an older version of the app's programming. This rebuilds the rest of it with the latest version.",
   position: (week: number, total: number) => `You stay in week ${week} of ${total}, on the same start date: no restart and no new testing week.`,
   stays: "Your logged sets, weights and swaps stay. Days you've trained aren't touched.",
+  // THE CARD IN TWO LINES (his live report, 20 Dec 2026: the day-by-day list was a wall of text on a phone). His 17 Nov
+  // "One line, numbers on tap": what changes overall and the counts on the card, every day's detail behind Details.
+  summary: (exercises: [number, number] | null, minutes: [number, number] | null) => {
+    const ex = exercises && exercises[0] !== exercises[1] ? `${exercises[0]} to ${exercises[1]} exercises` : null
+    const min = minutes && minutes[0] !== minutes[1] ? `about ${minutes[0]} to ${minutes[1]} min` : null
+    return ex || min ? `Your sessions ahead go from ${[ex, min].filter(Boolean).join(', ')}, on average.` : 'Your sessions ahead get the latest session shape.'
+  },
+  counts: (changed: number, kept: number, added: number) =>
+    [`${changed} ${changed === 1 ? 'session changes' : 'sessions change'}`, `${kept} ${kept === 1 ? 'stays' : 'stay'} the same`, ...(added > 0 ? [`${added} new ${added === 1 ? 'exercise' : 'exercises'}`] : [])].join(' · '),
+  details: 'Details',
+  hideDetails: 'Hide details',
   sameLifts: 'Your main lifts and your other exercises stay as your plan has them, block by block, wherever the new sessions have room for them.',
   upToDate: 'Your plan is already up to date.',
   paused: "Your plan is paused, so there's nothing to update until it's running again.",
@@ -75,7 +87,11 @@ export type PlanUpdateTrial =
       lead: string
       why: string
       position: string
-      /** What changes, read off the trial. */
+      /** What changes overall, in one sentence, read off the trial. */
+      summary: string
+      /** "12 sessions change · 3 stay the same · 2 new exercises", read off the trial. */
+      counts: string
+      /** What changes, day by day: behind Details on the screen, behind the card's details in the chat. */
       lines: string[]
       stays: string
     }
@@ -106,14 +122,30 @@ function setsPhrase(sets: number[]): string {
   return lo === hi ? `${plural(lo, 'set')} each` : `${lo}-${hi} sets each`
 }
 
-const activityOf = (d: WorkoutDay | undefined): string | null => {
-  if (!d) return null
-  if (d.plannedActivity) return `${d.plannedActivity.activity}, ${d.plannedActivity.duration} min`
-  return null
+/**
+ * A CARDIO SESSION BY ITS NAME (his live report, 20 Dec 2026): "cardio Zone 2 Aerobic Base (walking, cycling, swimming) —
+ * conversational pace, ~60-70% max HR, 39 min to Easy Aerobic Base (...) — conversational pace: you can talk in full
+ * sentences, 39 min". The name before the dash, no bracket, and never a zone or heart-rate word (nothing is prescribed by
+ * heart rate: plans saved before 5 Dec 2026 still carry them).
+ */
+export function cardioShortName(activity: string): string {
+  const name = cardioLabel(activity).replace(/\s*\([^)]*\)/g, '').replace(/\bzone\s*\d\b\s*/gi, '').replace(/\s+/g, ' ').trim()
+  return name ? name.charAt(0).toUpperCase() + name.slice(1) : activity.trim()
 }
-const cardioOf = (d: WorkoutDay | undefined): string | null => {
+type Cardio = { name: string; min: number }
+const said = (c: Cardio) => `${c.name}, ${c.min} min`
+const activityOf = (d: WorkoutDay | undefined): Cardio | null =>
+  d?.plannedActivity ? { name: cardioShortName(d.plannedActivity.activity), min: d.plannedActivity.duration } : null
+const cardioOf = (d: WorkoutDay | undefined): Cardio | null => {
   const c = d?.recommendedCardio
-  return c && !c.is_filler ? `${c.activity}, ${c.duration} min` : null
+  return c && !c.is_filler ? { name: cardioShortName(c.activity), min: c.duration } : null
+}
+const sameCardio = (a: Cardio | null, b: Cardio | null) => (a && b ? a.name === b.name && a.min === b.min : a === b)
+/** One cardio change, by name: a new name says the new name; the same name says the minutes. */
+function cardioChange(b: Cardio, a: Cardio): string | null {
+  if (a.name !== b.name) return `cardio becomes ${said(a)}`
+  if (a.min !== b.min) return `${a.name} ${b.min} to ${a.min} min`
+  return null
 }
 
 /**
@@ -140,8 +172,10 @@ export function describeShapeChanges(before: MesocycleWeek[], after: MesocycleWe
     const parts: string[] = []
     const bAct = activityOf(bDay)
     const aAct = activityOf(aDay)
-    if (!a && aAct && (b || bAct !== aAct)) parts.push(`becomes a cardio day (${aAct})${bAct ? `, was ${bAct}` : ''}`)
-    else if (!a && !aAct && (b || bAct)) parts.push(`becomes a rest day${bAct ? ` (the ${bAct} session is removed)` : ''}`)
+    if (!a && aAct && b) parts.push(`becomes a cardio day (${said(aAct)})`)
+    else if (!a && aAct && !bAct) parts.push(`becomes a cardio day (${said(aAct)})`)
+    else if (!a && aAct && bAct && !sameCardio(aAct, bAct)) { const c = cardioChange(bAct, aAct); if (c) parts.push(c) }
+    else if (!a && !aAct && (b || bAct)) parts.push(`becomes a rest day${bAct ? ` (the ${bAct.name} session is removed)` : ''}`)
     else if (a && !b) parts.push(`a new session, ${plural(a.exercises, 'exercise')}, ${setsPhrase(a.sets)}`)
     else if (a && b) {
       parts.push(a.exercises === b.exercises ? `${plural(a.exercises, 'exercise')}, ${setsPhrase(a.sets)}` : `${plural(b.exercises, 'exercise')} to ${a.exercises}, ${setsPhrase(a.sets)}`)
@@ -150,10 +184,10 @@ export function describeShapeChanges(before: MesocycleWeek[], after: MesocycleWe
     }
     const bC = cardioOf(bDay)
     const aC = cardioOf(aDay)
-    if (bC && !aC) parts.push(`the cardio (${bC}) is removed`)
-    else if (aC && !bC) parts.push(`adds cardio (${aC})`)
-    else if (aC && bC && aC !== bC) parts.push(`cardio ${bC} to ${aC}`)
-    if (parts.length === 0) parts.push('new exercises')
+    if (bC && !aC) parts.push(`the cardio (${bC.name}) is removed`)
+    else if (aC && !bC) parts.push(`adds cardio (${said(aC)})`)
+    else if (aC && bC && !sameCardio(aC, bC)) { const c = cardioChange(bC, aC); if (c) parts.push(c) }
+    if (parts.length === 0) parts.push(a || b ? 'new exercises' : 'the cardio is reworded')
     lines.push(`${when}: ${parts.join('; ')}`)
   }
   return lines.length > 0 ? [`Week ${first.week_number}, day by day: ${lines.join('. ')}.`] : []
@@ -185,6 +219,39 @@ interface Built {
   next: MesocycleWeek[]
   changed: { weekNumber: number; dayName: string }[]
   lines: string[]
+  summary: string
+  counts: string
+}
+
+const median = (xs: number[]): number => { const s = [...xs].sort((a, b) => a - b); return s.length === 0 ? 0 : s.length % 2 ? s[(s.length - 1) / 2] : Math.round((s[s.length / 2 - 1] + s[s.length / 2]) / 2) }
+
+/**
+ * THE CARD'S TWO LINES, read off the same trial as its details: the typical session ahead before and after (the median
+ * of the lifting days that change), and how many sessions ahead change, stay as they are, and how many new exercises
+ * come in. A session ahead is a day from today with lifting or a cardio session on it.
+ */
+export function summariseUpdate(before: MesocycleWeek[], after: MesocycleWeek[], ahead: { liveWeek: number; today: string; planCreatedAt: string | undefined }, newExercises: number): { summary: string; counts: string } {
+  const exB: number[] = [], exA: number[] = [], minB: number[] = [], minA: number[] = []
+  let changed = 0, kept = 0
+  for (const w of after) {
+    if (w.week_number < ahead.liveWeek) continue
+    const was = before.find(x => x.week_number === w.week_number)
+    for (const d of w.days) {
+      const date = planDayDate(ahead.planCreatedAt, w.week_number, d.day)
+      if (date && date < ahead.today) continue
+      const a = shapeOf(d)
+      if (!a && !activityOf(d)) continue
+      const bDay = was?.days.find(x => x.day === d.day)
+      if (seen(bDay) === seen(d)) { kept++; continue }
+      changed++
+      const b = shapeOf(bDay)
+      if (a && b) { exB.push(b.exercises); exA.push(a.exercises); minB.push(b.minutes); minA.push(a.minutes) }
+    }
+  }
+  return {
+    summary: PLAN_UPDATE_WORDS.summary(exB.length ? [median(exB), median(exA)] : null, minB.length ? [median(minB), median(minA)] : null),
+    counts: PLAN_UPDATE_WORDS.counts(changed, kept, newExercises),
+  }
 }
 
 async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdateLive['loadContext']>>, seedKey: string): Promise<Built | { error: 'no_weeks' | 'failed' }> {
@@ -245,7 +312,8 @@ async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdat
     ...(firstArrivals.length > 0 ? [`New, where none of yours fits: ${firstArrivals.slice(0, 4).map(a => `${a.name} on ${a.day.slice(0, 3)}${a.replaces ? ` (${a.replaces} no longer suits you)` : ''}`).join('; ')}${firstArrivals.length > 4 ? ` and ${firstArrivals.length - 4} more` : ''}.`] : []),
     ...general.slice(1).filter(l => !/^Week \d+: /.test(l) && !/^New in your plan: /.test(l) && !/^Leaves your plan: /.test(l)),
   ]
-  return { next, changed, lines: changed.length > 0 ? lines : [] }
+  const { summary, counts } = summariseUpdate(plan, next, { liveWeek: live.liveWeek, today: live.today, planCreatedAt: live.planCreatedAt }, new Set(arrived.map(a => a.name)).size)
+  return { next, changed, lines: changed.length > 0 ? lines : [], summary, counts }
 }
 
 // ---------------------------------------------------------------------------
@@ -310,6 +378,8 @@ export function makePlanUpdateController(live: PlanUpdateLive): PlanUpdateContro
           kind: 'offer', seedKey, fromWeek: live.liveWeek, fromDate: live.today,
           lead: PLAN_UPDATE_WORDS.lead, why: PLAN_UPDATE_WORDS.why,
           position: PLAN_UPDATE_WORDS.position(live.liveWeek, live.mesocycle.length),
+          summary: built.summary,
+          counts: built.counts,
           lines: built.lines,
           stays: PLAN_UPDATE_WORDS.stays,
         }

@@ -2,7 +2,7 @@ import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, us
 import { lifterContextOf } from '@/lib/lifter-context'
 import { withoutCoachReason } from '@/lib/card-rationale'
 import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause, minutesSaid, minutesStated, noGymWorkout, saysNoGym, kitSaid, formatSaid, weekdaysSaid, saysRecurring, designAsked, itemsNamedByHim } from '@/lib/offer-rules'
-import { designForProfile, kitAllowance, homeKitHolds, designHasNoGym, type DesignFormat } from '@/lib/workout-designer'
+import { designForProfile, kitAllowance, homeKitHolds, designHasNoGym, asksForJumps, designedName, type DesignFormat } from '@/lib/workout-designer'
 import { DESIGNER_WORDS } from '@/lib/designer-words'
 import { repeatDates, weekdayList, repeatStillAllowed } from '@/lib/own-workout-repeat'
 import { recordDesignerSwaps, forgetDesignerSwaps, recheckDesignerSwaps, readDesignerSwaps } from '@/lib/designer-swaps'
@@ -21,7 +21,7 @@ import { isRunningGoal, runningGoalLabel, raceDateWords, weeksBetween, reachable
 import { blockShape, type RoundConfig } from '@/lib/timer-engine'
 import { cardioSessionRounds, sessionMinutesFor, PLANNED_ROUNDS_WORDS } from '@/lib/planned-rounds'
 import { circuitName, couldReplaceASession } from '@/lib/circuit'
-import { circuitRoundConfig, circuitFormatOf, scoreSaid, scoreIsValid, lastScoreFor, circuitScores, sameWorkoutKey, scoreLine, compareLine, type CircuitScore } from '@/lib/circuit-score'
+import { circuitRoundConfig, circuitPillShape, circuitFormatOf, scoreSaid, scoreIsValid, lastScoreFor, circuitScores, sameWorkoutKey, scoreLine, compareLine, type CircuitScore } from '@/lib/circuit-score'
 import { CIRCUIT_SCORE_WORDS } from '@/lib/circuit-score-words'
 import { saveCircuitScore, undoCircuitScore } from '@/components/timers/circuit-score-save'
 import { textBesideSave, contextNoteText } from '@/lib/save-reply'
@@ -5737,6 +5737,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // HIS KIT IS AT HOME (H7): a home-gym, minimalist or bodyweight trainee "at home" designs from his Profile kit.
       noGym: designHasNoGym(rawArgs.design, poolProfile, said),
       homeKit: homeKitHolds(poolProfile, said),
+      jumpsAsked: asksForJumps(said),
       profileAllows: eq => { const a = allowedEquipmentFor(poolProfile); return !a || a.has(eq) },
       // HIS words decide the shape; the coach's only fill what he left unsaid.
       format: shape.format ?? argFormat ?? 'strength',
@@ -5749,7 +5750,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // it goes on the day, with its Start there.
     const todayHasSession = dayHasSession(sessionForDate({ date: activeSession.date, plan: planForDate(activeSession.date), moves: movesAround }).day)
     const offer = planOwnWorkoutOffer({
-      mode: repeat || (designed && (rawArgs.mode !== 'start' || todayHasSession)) ? 'plan' : rawArgs.mode, name: designed ? (typeof rawArgs.name === 'string' && rawArgs.name.trim() ? rawArgs.name : designed.name) : rawArgs.name, date: repeat ? repeat.dates[0] ?? null : rawArgs.date ?? (designed ? forDate : undefined), items: designed ? designed.items : rawArgs.items,
+      mode: repeat || (designed && (rawArgs.mode !== 'start' || todayHasSession)) ? 'plan' : rawArgs.mode, name: designed ? designedName(rawArgs.name, designed) : rawArgs.name, date: repeat ? repeat.dates[0] ?? null : rawArgs.date ?? (designed ? forDate : undefined), items: designed ? designed.items : rawArgs.items,
       today: activeSession.date,
       // A day more than six ahead is named with its date ("Monday 29 Nov"), so a wrong date shows on the card.
       dayName: d => daysBetween(activeSession.date, d) <= 6 ? dayNameOf(d)
@@ -5798,7 +5799,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       ok: true,
       scopeKey: `${profile.id}:propose_own_workout:${p.mode}:${p.date ?? 'list'}:${p.name}`,
       preconditions: { mode: p.mode, date: p.date },
-      payload: { ...p, ...(replaces ? { replaces } : {}), ...(c ? { circuit: { stations: c.stations.length, rounds: c.rounds, workSeconds: c.workSeconds, restSeconds: c.restSeconds, names: c.stations, kg: c.stations.map(st => { const k = kgOf(st); return k && k.kind === 'lift' && k.weight ? Number(k.weight) || null : null }), ...(c.scored ? { scored: { format: c.scored.format, names: c.stations, targets: c.scored.targets, blockMinutes: c.scored.blockMinutes } } : {}) } } : {}), ...(repeat ? { repeatDates: repeat.dates, ...(replacesAll.length > 0 ? { replacesAll } : {}) } : {}) },
+      payload: { ...p, ...(replaces ? { replaces } : {}), ...(designed && designHasNoGym(rawArgs.design, poolProfile, said) ? { noGym: true } : {}), ...(c ? { circuit: { stations: c.stations.length, rounds: c.rounds, workSeconds: c.workSeconds, restSeconds: c.restSeconds, names: c.stations, kg: c.stations.map(st => { const k = kgOf(st); return k && k.kind === 'lift' && k.weight ? Number(k.weight) || null : null }), ...(c.scored ? { scored: { format: c.scored.format, names: c.stations, targets: c.scored.targets, blockMinutes: c.scored.blockMinutes } } : {}) } } : {}), ...(repeat ? { repeatDates: repeat.dates, ...(replacesAll.length > 0 ? { replacesAll } : {}) } : {}) },
       diff: {
         lead: ask(offer.lead),
         rows: circuitRows ?? offer.lines.map(line => { const [field, ...rest] = line.split(' · '); return { field, before: '', after: rest.join(' · ') } }),
@@ -6993,7 +6994,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         lead: ask('update your plan to the latest version'),
         rows: [{ field: 'Plan', before: 'Built with an older version', after: 'The latest version, from today' }],
         unchanged: [t.position, t.stays],
-        implications: [{ severity: 'info', text: t.why }, ...t.lines.map(text => ({ severity: 'info' as const, text }))],
+        implications: [{ severity: 'info', text: t.summary }, { severity: 'info', text: t.counts }, { severity: 'info', text: t.why }, ...t.lines.map(text => ({ severity: 'info' as const, text }))],
         rationale: typeof rawArgs.origin_verbatim_quote === 'string' ? rawArgs.origin_verbatim_quote : undefined,
         reversible: true,
       },
@@ -7068,6 +7069,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
    * "I also do Muay Thai twice a week" — builds propose_concurrent_activity's
    * card. Ashley's ruling, 6 Sep 2026: the lighter gym sessions go on the
    * class days and prescribed cardio stays off them; volume is untouched.
+   * REVERSED for a HARD sport by his 20 Dec 2026 "Heavy on class days": the
+   * heavy leg sessions go ON its class days, the days either side lighter.
    *
    * Validates every field against the app's own vocabularies rather than
    * trusting the model's spelling — unknown days are dropped, and if none
@@ -7128,7 +7131,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // actually have after this card.
     const futureDays = (profile.training_days ?? []).map(d => ({ ...d, available: daysChange ? wantedDays.includes(d.day) : d.available })).filter(d => d.available)
     const split = getSplitForDays(futureDays.length, profile.fitness_goal, profile.workout_split_preference || 'ai_recommendation', profile.training_style || 'hybrid')
-    const { unavoidable } = reorderTracksForClassDays(futureDays, split, new Set(days))
+    // A HARD sport takes the heavy leg sessions ON its class days (his ruling 20 Dec 2026, "Heavy on class days";
+    // hard-days.ts placeLegDaysForHardSport), so "a heavy session on a class night" is the plan, not a warning: only an
+    // easy class keeps the lighter-session rule and its honest "unavoidable" line.
+    const hardSport = activityCountsAsLoad(activity)
+    const { unavoidable } = hardSport ? { unavoidable: [] as string[] } : reorderTracksForClassDays(futureDays, split, new Set(days))
     const lightCount = futureDays.map((_, i) => split[i % split.length]).filter(t => !HEAVY_TRACKS.has(t)).length
 
     const rows = [{ field: 'Other training', before: existing ? describeActivity(existing) : 'none', after: describeActivity(activity) }]
@@ -7164,7 +7171,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       return `The lifting also comes down one recovery notch while ${name} is on — two hard sessions a week are training too: about ${withoutNotch} → ${withNotch} working sets a week. Revert to full volume any time from the workout card.`
     })()
     const implications: { severity: 'info' | 'warn'; text: string }[] = [
-      { severity: 'info', text: `Rebuilds ${weeksAhead} week${weeksAhead === 1 ? '' : 's'} from week ${startWeek} on so the lighter gym sessions land on ${days.join(' and ')} and no extra cardio is prescribed there. ${volumeSentence} ${SCOPE.historyKept}` },
+      { severity: 'info', text: `Rebuilds ${weeksAhead} week${weeksAhead === 1 ? '' : 's'} from week ${startWeek} on so ${hardSport ? `your heavy leg sessions land on ${days.join(' and ')} where your gym days allow (lift earlier, class later), keeping the days either side lighter,` : `the lighter gym sessions land on ${days.join(' and ')}`} and no extra cardio is prescribed there. ${volumeSentence} ${SCOPE.historyKept}` },
     ]
     if (unavoidable.length > 0) {
       implications.push({
@@ -12667,7 +12674,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                                     className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary/60 px-3.5 text-[0.8125rem] font-medium text-primary-text"
                                   >
                                     <Timer className="size-4" aria-hidden />
-                                    {liveTimer ? timerRunningLine(liveTimer) : `${cc.scored ? DESIGNER_WORDS.startScored(cc.scored.format, cc.scored.blockMinutes) : DESIGNER_WORDS.start(cc.stations, cc.rounds)} · ${startLabel(intervalLeadIn)}`}
+                                    {liveTimer ? timerRunningLine(liveTimer) : `${circuitPillShape(cc)} · ${startLabel(intervalLeadIn)}`}
                                   </button>
                                 )
                               })()}

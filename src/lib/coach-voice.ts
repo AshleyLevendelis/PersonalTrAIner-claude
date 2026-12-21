@@ -2069,3 +2069,12 @@ export function enjoyedTrainingNames(picks: readonly ('circuits' | 'hiit' | 'cla
 export const enjoyedTrainingOfferTitle = (picks: readonly ('circuits' | 'hiit' | 'classes' | 'jumps')[]) => WORKOUT_TYPE_WORDS.offerTitle(enjoyedTrainingNames(picks))
 export const enjoyedTrainingOfferDetail = (picks: readonly ('circuits' | 'hiit' | 'classes' | 'jumps')[]) => WORKOUT_TYPE_WORDS.offerDetail(enjoyedTrainingNames(picks))
 
+
+// HEAVY LEGS ON A HARD CLASS DAY (his ruling 20 Dec 2026, "Heavy on class days"; Builder S1). The plan now puts the
+// week's heavy lower-body session ON the day of a hard class (hard days hard, easy days easy), so the session note says
+// how to do both: lift earlier, class later. A class in the morning cannot come later, so its line asks for a gap
+// instead. FOR HIS SIGN-OFF (BACKLOG, Builder S1).
+export const CLASS_DAY_LIFT_WORDS = {
+  later: (sport: string) => `${sport} today too: lift earlier in the day and go to class later, so your legs are fresh for the bar.`,
+  morningClass: (sport: string) => `${sport} today too: leave a few hours between class and this session.`,
+}

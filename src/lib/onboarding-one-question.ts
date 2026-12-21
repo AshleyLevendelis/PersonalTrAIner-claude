@@ -1,5 +1,5 @@
 import { questionAsksSlot, questionPartOf } from './onboarding-chip-match'
-import { ONBOARDING_SLOTS, type SlotKey } from './onboarding-slots'
+import { ONBOARDING_SLOTS, numericGroupFor, type SlotKey } from './onboarding-slots'
 
 // ---------------------------------------------------------------------------
 // ONE QUESTION AT A TIME (his setup, 13 Nov 2026: "it started asking multiple questions at once which broke the
@@ -140,4 +140,44 @@ export function namedLiftSets(text: string): Partial<Record<'knownSquatKg' | 'kn
     out[lifts[0][1]] = `${m[1]} ${unit} x ${m[3]}`
   }
   return out
+}
+
+// ---------------------------------------------------------------------------
+// ONE QUESTION INSIDE ONE SENTENCE (his fresh setup, 21 Dec 2026): "how many meals a day works for you, and do you
+// have any dietary preferences or allergies?" is one sentence with two setup questions in it, so a rule counting
+// question marks (setup-reply-clean.ts) lets it through. Where a question sentence asks two or more setup questions
+// still open, the app keeps ONE: the part of the sentence asking the question the coach put a card under, else the
+// first part that asks one. Where the sentence cannot be cut cleanly, the app's own wording for that question replaces
+// it. The rest of the message (what the coach said before the question) stays.
+// ---------------------------------------------------------------------------
+
+/** Where a run-on question can be cut: ", and do you ...", " and are you ...", "; also ...". */
+const JOIN = /\s*(?:,|;)?\s+(?:and|also|plus|or)\s+(?=(?:do|does|did|are|is|any|anything|what|which|how|have|has|can|could|would|should|will|when|where)\b)|\s*;\s*/i
+
+export function oneSetupQuestion(
+  text: string,
+  open: ReadonlySet<string>,
+  preferred?: string,
+  canonical?: (key: SlotKey) => string,
+): { text: string; slot?: SlotKey; cut: boolean } {
+  const q = questionPartOf(text)
+  if (!q || !q.includes('?')) return { text, cut: false }
+  // Date of birth, height and weight are ONE card, so one question: a group counts once, by its first slot.
+  const groupOf = (k: SlotKey) => (numericGroupFor(k)[0] ?? k) as SlotKey
+  const asked = [...new Set(ONBOARDING_SLOTS.filter(s => open.has(s.key) && questionAsksSlot(s.key as SlotKey, q)).map(s => groupOf(s.key as SlotKey)))]
+  if (asked.length < 2) return { text, slot: asked[0], cut: false }
+  const want = preferred && asked.includes(groupOf(preferred as SlotKey)) ? groupOf(preferred as SlotKey) : undefined
+  const pieces = q.replace(/\?\s*$/, '').split(JOIN).map(p => p.trim()).filter(Boolean)
+  const asksIn = (p: string) => [...new Set(ONBOARDING_SLOTS.filter(s => open.has(s.key) && questionAsksSlot(s.key as SlotKey, `${p}?`)).map(s => groupOf(s.key as SlotKey)))]
+  const asking = (p: string) => asksIn(p)[0]
+  const pick = want ? pieces.find(p => { const ks = asksIn(p); return ks.length === 1 && ks[0] === want })
+    : pieces.find(p => asksIn(p).length === 1)
+  const before = text.slice(0, text.lastIndexOf(q)).trimEnd()
+  if (pick) {
+    const kept = `${pick.charAt(0).toUpperCase()}${pick.slice(1)}?`
+    return { text: [before, kept].filter(Boolean).join(' '), slot: asking(pick), cut: true }
+  }
+  const slot = want ?? asked[0]
+  const own = canonical ? canonical(slot) : (ONBOARDING_SLOTS.find(s => s.key === slot)?.question ?? q)
+  return { text: [before, own].filter(Boolean).join(' '), slot, cut: true }
 }

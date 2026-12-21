@@ -11,7 +11,7 @@ import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, wit
 import { lifterContextOf, knownTrainingLevel } from './lifter-context'
 import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
-import { testingWeekFactor, SMALLEST_TESTING_WEEK_FACTOR, isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad, loadingMode, roundToPlate, DELOAD_LOAD_FRACTION } from './load-prescription'
+import { testingWeekFactor, SMALLEST_TESTING_WEEK_FACTOR, LARGEST_TESTING_WEEK_FACTOR, isExternallyLoaded, addedLoadAllowance, statedImplementKg, prescribeLoad, loadingMode, roundToPlate, DELOAD_LOAD_FRACTION } from './load-prescription'
 import { getFlaggedJoints } from './exercise-plan'
 import { phaseOfLabel } from './periodization'
 import { repRange } from './set-nudge'
@@ -900,17 +900,23 @@ export function withRampStoodDown(ex: Exercise, ramp: RampToday | null | undefin
   const sets = rampSchemeFor(ex.reps, experience, false).map((r, k) => ({ set_number: k + 1, load_percent: r.load_percent, reps: r.reps, note: `${r.load_percent}% of today's working weight` }))
   const plain: Exercise = { ...ex, calibration_ramp: undefined, ramp_up: ex.ramp_up && sets.length ? { ...ex.ramp_up, sets } : undefined }
   if (ex.calibration_ramp !== 'first' || ex.suggested_load_kg == null || !entry) return plain
-  // NOT KNOWN KEEPS NO ESTIMATE (the lead's review of 3d32785, H3): a profile not read, or a level the app does not know,
-  // takes the SMALLEST testing-week factor, never the undiscounted estimate the ramp was printed at.
-  return withWorkingLoadKg(plain, roundToPlate(ex.suggested_load_kg * standDownFactor(profile), loadingMode(entry)), profile)
+  // SINCE 21 DEC 2026 (Builder D1) THE FIRST RAMP IS PRINTED AT THE TESTING WEEK'S OWN DISCOUNT, so standing down keeps
+  // the printed weight for a person whose level reads the same now. NOT KNOWN KEEPS NO ESTIMATE (the lead's review of
+  // 3d32785, H3): a profile not read, or a level the app does not know, comes down from the most generous factor a full
+  // ramp is ever printed at to the SMALLEST, never left at the printed number.
+  const factor = standDownFactor(profile)
+  return factor >= 1 ? plain : withWorkingLoadKg(plain, roundToPlate(ex.suggested_load_kg * factor, loadingMode(entry)), profile)
 }
 
-/** The testing week's discount for a stood-down first ramp: the person's own (testingWeekFactor, the same one the testing
- *  week prints with, so the card and the program agree), or the smallest (a beginner's) when the profile or the level is
- *  not known (H3, M6). */
+/** What a stood-down first ramp's printed weight is multiplied by: his testing-week factor today (testingWeekFactor, the
+ *  one generation prices with) over the most generous factor a full ramp is ever printed at, never more than 1. So an
+ *  intermediate or advanced lifter keeps the printed weight, and anything that reads lower today (a level not known, a
+ *  profile not read, from 60, a novice) comes down to its own factor's share: the conservative side, never above what was
+ *  printed (H3, M6). */
 function standDownFactor(profile: UserProfile | undefined): number {
   // testingWeekFactor reads a level not known as the smallest factor itself (item 5): one rule, never a second copy.
-  return profile ? testingWeekFactor(profile) : SMALLEST_TESTING_WEEK_FACTOR
+  const now = profile ? testingWeekFactor(profile) : SMALLEST_TESTING_WEEK_FACTOR
+  return Math.min(1, now / LARGEST_TESTING_WEEK_FACTOR)
 }
 
 /**

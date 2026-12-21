@@ -203,7 +203,11 @@ console.log('\n7. The ten-second countdown before round 1')
   const saysIt = (src: string) => {
     if (/\{ROUND_LEAD_IN_SECONDS\}s countdown/.test(src)) return true
     const label = src.match(/startLabel\(([\w.]+)\)/)
-    return !!label && new RegExp(`leadInSeconds: ${label[1].replace(/\./g, '\\.')}[ ,}]`).test(src)
+    if (label && new RegExp(`leadInSeconds: ${label[1].replace(/\./g, '\\.')}[ ,}]`).test(src)) return true
+    // A designed circuit (21 Dec 2026, U1): "Start circuit · 10s countdown" from startCircuitLabel(X), the round started
+    // by ownCircuitConfig(view, X), the SAME X, so again the words and the wait cannot come apart.
+    const circuit = src.match(/startCircuitLabel\(([\w.]+)\)/)
+    return !!circuit && new RegExp(`ownCircuitConfig\\([^,)]+, ${circuit[1].replace(/\./g, '\\.')}\\)`).test(src)
   }
   const silent = starters.filter(f => !saysIt(readFileSync(f, 'utf8')))
   check('...and the app says so before you press it, wherever it can be pressed',
