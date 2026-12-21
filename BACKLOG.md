@@ -2,6 +2,8 @@
 
 Newest first. One line each.
 
+- [ ] **ONBOARDING WAVE ONE, HIS HAND-OFF OF 21 DEC 2026** (`docs/plans/onboarding-wave-one.md`): audit + Prompts 1-2 report first, 3-6 held for his go; circuits after the wave. His answer the same day, "Own branch, never main": each job pushes to its own branch (over commit-only, which a cloud session loses). And his wording ruling for a silent safety update, "Name the fix" (his first pick, the builder's generic line, withdrawn as a mis-tap): D1's line reads "Your first-session weights were made lighter to keep you safe." with Undo.
+
 - [ ] **A SILENT SAFETY FIX CHANGES THE PRESCRIPTION ONLY (the lead's decision, 21 Dec 2026, CSCS and his "nothing changes
   silently"; his wording ruling the same day, "Builder's wording": the line reads exactly "Your plan ahead was updated with
   a safety fix." with Undo), BUILT on `claude/one-phone-safety-updates`. Frontend only, on merge; no deploy, no migration.
