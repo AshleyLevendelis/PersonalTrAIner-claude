@@ -12,6 +12,12 @@ Newest first. One line each.
   draft cleared inside the draft clearer (it reads the clearer now; one mutation, caught), and O1's steps rule had no
   line on the why sheet. The bundle check had been doubled by a merge; one copy removed, budgets at measured+1.
   CLAUDE.md carried the class-day ruling twice; the stale "not built" copy is gone.
+  Also fixed in the sweep: an impossible activity value in D1's test profile, the round-timer check taught the circuit's
+  own Start (1 mutation, caught), and the late watch-set line's month written out (test:qa-walk-q2). Plan quality: 0 of
+  9,216 below the floor; frozen_week 4,568 -> 4,100 and recovery_volume_not_reduced 726 -> 462 plans, but
+  conditioning_share_over_budget ROSE 51 -> 58 (likely S1's class-day placement; open, to look at). Screen lanes run
+  side by side in ONE worktree overwrite each other's harness build: 46 screen reds, all green run alone. Run screen
+  checks in one lane, or one worktree per lane.
 - [ ] **WATCH SETS AND MORE THAN ONE PROFILE (Builder W9), 21 DEC 2026, branch `claude/watch-sets-dec21` (from main). His
   live report: weights logged on the Galaxy Watch for the plan's "Full Body Strength" (a profile set up fresh at 06:00) never
   reached the phone; no Wi-Fi; he uses MORE THAN ONE PROFILE on the phone (a hotel circuit was on another). Needs a phone
