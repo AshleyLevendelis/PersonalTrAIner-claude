@@ -10,7 +10,8 @@
 
 /** [lead-in, question]. The two always join back into the whole message. */
 export function splitQuestion(text: string): [string, string] {
-  const trimmed = text.trim()
+  // NO BULLET IN FRONT OF A QUESTION (his fresh setup, 21 Dec 2026: "• How are your sleep and stress at the moment?").
+  const trimmed = text.trim().replace(/^(?:[•·▪◦‣*]|[-–](?=\s))\s*/, '')
   const m = /(?:^|[.!?\n])\s*([^.!?\n]*\?)\s*$/.exec(trimmed)
   if (!m || !m[1].trim()) return ['', trimmed]
   const ask = m[1].trim()

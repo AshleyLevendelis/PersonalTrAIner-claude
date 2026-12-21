@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactElement } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { WORKING_WEIGHT_LIFTS, liftAsStored, liftSetProblem } from '@/lib/coach-voice'
 import { LIFT_SET_MAX_REPS } from '@/lib/working-weight'
 import { Button } from '@/components/ui/button'
@@ -82,6 +82,25 @@ const PLACEHOLDER: Record<string, string> = {
   knownDeadliftKg: LIFT_PLACEHOLDER,
 }
 
+// WHAT HE TYPED SURVIVES A REDRAW (his fresh setup, 21 Dec 2026): date of birth, height and weight were filled in and
+// the same card came back EMPTY on the next screen, so he typed "age 37, height 178, weight 86" instead. A Save
+// records them (driven: verify:onboarding-live-dec21 §5), so what lost them was the card being drawn afresh before
+// Save (the app reloaded or remounted it on the phone; the boxes lived only in the card). The boxes are now kept on
+// the phone, per question, until Save, and a fresh card starts from them. Never on a change from the summary, which
+// starts from the recorded answer.
+const NUMERIC_DRAFT_KEY = 'fitplan_onboarding_numeric_draft'
+interface NumericDraft { draft?: Record<string, string>; dob?: string; weightUnit?: WeightUnit; heightUnit?: HeightUnit; weightBoxes?: [string, string]; heightBoxes?: [string, string]; liftBoxes?: Record<string, [string, string]> }
+function readNumericDraft(key: string): NumericDraft {
+  try { const all = JSON.parse(localStorage.getItem(NUMERIC_DRAFT_KEY) || '{}'); return (all && typeof all === 'object' && all[key]) || {} } catch { return {} }
+}
+function writeNumericDraft(key: string, d: NumericDraft | null) {
+  try {
+    const all = JSON.parse(localStorage.getItem(NUMERIC_DRAFT_KEY) || '{}') || {}
+    if (d) all[key] = d; else delete all[key]
+    if (Object.keys(all).length) localStorage.setItem(NUMERIC_DRAFT_KEY, JSON.stringify(all)); else localStorage.removeItem(NUMERIC_DRAFT_KEY)
+  } catch { /* the boxes still work; only the redraw loses them */ }
+}
+
 export function SlotNumericCard({
   slotKey,
   values,
@@ -110,13 +129,14 @@ export function SlotNumericCard({
 
   // CHANGING AN ANSWER STARTS FROM THE ANSWER (QA round 3, 8 Nov 2026): a row tapped on the summary opened an empty
   // box, while a single-choice change shows the current pick. The box holds what is recorded, ready to edit.
+  const kept = useRef<NumericDraft>(editing ? {} : readNumericDraft(slotKey))
   const [draft, setDraft] = useState<Record<string, string>>(() => editing
     ? Object.fromEntries(fields.map(d => [d.key, values[d.key] == null || values[d.key] === '' ? '' : String(values[d.key])]))
-    : {})
+    : (kept.current.draft ?? {}))
   const [showErrors, setShowErrors] = useState(false)
   // A LIFT IS A SET: a weight box and a reps box (his ruling, 11 Nov 2026, "Weight and reps"). The two are written
   // as the text the lift reader already takes ("100 x 5"), so the card, the coach's route and the receipt agree.
-  const [liftBoxes, setLiftBoxes] = useState<Record<string, [string, string]>>({})
+  const [liftBoxes, setLiftBoxes] = useState<Record<string, [string, string]>>(() => kept.current.liftBoxes ?? {})
   const liftBoxesOf = (k: SlotKey): [string, string] => liftBoxes[k] ?? ['', '']
 
   // AGE, HEIGHT AND WEIGHT HAVE THEIR OWN CONTROLS (Ashley, 9 Nov 2026): a date picker for the date of birth, and a
@@ -124,11 +144,18 @@ export function SlotNumericCard({
   // number stored, the receipt ("from 5'10\"") and the bounds are what typing it gave.
   const today = todayLocal()
   // Changing the answer from the summary starts from the date of birth already picked.
-  const [dob, setDob] = useState(() => (editing && typeof values.dateOfBirth === 'string' ? values.dateOfBirth : ''))
-  const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg')
-  const [heightUnit, setHeightUnit] = useState<HeightUnit>('cm')
-  const [weightBoxes, setWeightBoxes] = useState<[string, string]>(() => [draft.weightKg ?? '', ''])
-  const [heightBoxes, setHeightBoxes] = useState<[string, string]>(() => [draft.heightCm ?? '', ''])
+  const [dob, setDob] = useState(() => (editing && typeof values.dateOfBirth === 'string' ? values.dateOfBirth : (kept.current.dob ?? '')))
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>(() => kept.current.weightUnit ?? 'kg')
+  const [heightUnit, setHeightUnit] = useState<HeightUnit>(() => kept.current.heightUnit ?? 'cm')
+  const [weightBoxes, setWeightBoxes] = useState<[string, string]>(() => kept.current.weightBoxes ?? [draft.weightKg ?? '', ''])
+  const [heightBoxes, setHeightBoxes] = useState<[string, string]>(() => kept.current.heightBoxes ?? [draft.heightCm ?? '', ''])
+  // Kept as he types; cleared on Save, and once the card is answered.
+  useEffect(() => {
+    if (editing) return
+    if (resolved) { writeNumericDraft(slotKey, null); return }
+    const any = !!dob || weightBoxes.some(Boolean) || heightBoxes.some(Boolean) || Object.values(draft).some(Boolean) || Object.values(liftBoxes).some(b => b.some(Boolean))
+    writeNumericDraft(slotKey, any ? { draft, dob, weightUnit, heightUnit, weightBoxes, heightBoxes, liftBoxes } : null)
+  }, [editing, resolved, slotKey, draft, dob, weightUnit, heightUnit, weightBoxes, heightBoxes, liftBoxes])
   /**
    * Switching unit carries what is in the boxes across, converted, rather than emptying them. QA, 10 Nov 2026, two more
    * rules: (1) a box that does not read as a weight is NOT emptied by a switch (it was, silently); the unit stays and a
@@ -376,6 +403,7 @@ export function SlotNumericCard({
             .map(d => ({ key: d.key, raw: rawOf(d.key).trim() }))
           // THE BIRTHDAY GOES WITH THE AGE IT MADE (his 9 Nov option 1), so the age can go up on its own later.
           if (dob && answers.some(a => a.key === 'age')) answers.push({ key: 'dateOfBirth', raw: dob })
+          if (!editing) writeNumericDraft(slotKey, null)
           onResolve(answers)
         }}
       >

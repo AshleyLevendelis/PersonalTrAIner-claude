@@ -1292,8 +1292,18 @@ function ceilingFor(key: 'maxDumbbellKg' | 'maxSingleImplementKg' | 'maxImprovis
  * One value is hidden today: the combat training style. See
  * STYLES_NOT_OFFERED for the ruling and for what is deliberately left alone.
  */
-export function offeredOptionsFor(def: SlotDef): readonly SlotOption[] | undefined {
-  return def.key === 'trainingStyle' ? OFFERED_STYLE_OPTIONS : def.options
+export function offeredOptionsFor(def: SlotDef, values?: { gender?: unknown; injuries?: unknown }): readonly SlotOption[] | undefined {
+  if (def.key === 'trainingStyle') return OFFERED_STYLE_OPTIONS
+  // "PREGNANT" IS NOT OFFERED TO A MAN (his fresh setup, 21 Dec 2026: the tick sat on the injuries card of a man). Only
+  // once he has SAID male: with sex not known the tick stays, because pregnancy is a safety rule and a missed tick
+  // costs more than a stray one. A tick already made is never hidden (it can still be taken off).
+  if (def.key === 'injuries' && values && pregnancyTickHidden(values)) return def.options?.filter(o => o.value !== 'pregnancy')
+  return def.options
+}
+
+/** True when the injuries card leaves out "Pregnant": he said male, and has not ticked it. */
+export function pregnancyTickHidden(values: { gender?: unknown; injuries?: unknown }): boolean {
+  return values.gender === 'male' && !(Array.isArray(values.injuries) && values.injuries.includes('pregnancy'))
 }
 
 /**

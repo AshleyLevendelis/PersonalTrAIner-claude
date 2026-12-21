@@ -484,6 +484,8 @@ console.log('\n2b. The coach is not on the path to first paint')
   // RAISED 21 Dec 2026 by builder U1 (his hotel circuit drawn as one circuit: the circuit's one-line reader on the Exercise
   // card, the quiet stations and the title in the plan engine; the block itself is in the workout screen's own chunk):
   // MEASURED 607 / 763 / 2023 / 4476 here, so +1 each.
+  // RAISED 21 Dec 2026 by builder O1 (his fresh setup: the reply cleaner, one question a sentence, the steps reader, the
+  // Pregnant tick, the kept number boxes): main measured in a worktree 762 / 2020 / 4463 (0 left), MEASURED 763 / 2021 / 4468, so +1 each.
   headroom('first paint fetches', firstLoadGzip, 764, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
     firstLoadGzip < 764, { firstLoadGzip, files: firstLoad.map(c => c.name) })
@@ -742,6 +744,8 @@ console.log('\n3. Nothing has crept back up')
   // card, the quiet stations and the title in the plan engine; the block itself is in the workout screen's own chunk):
   // MEASURED 607 / 763 / 2023 / 4476 here, so +1 each.
   // RAISED 21 Dec 2026 by builder D1 (the first session's estimate: the testing week reads an unproven Advanced as Intermediate, the ramp at the testing week's price): main measured in a worktree 2020 / 4463 (passing, just under each line), MEASURED just over here, so +1 each.
+  // RAISED 21 Dec 2026 by builder O1 (his fresh setup: the reply cleaner, one question a sentence, the steps reader, the
+  // Pregnant tick, the kept number boxes): main measured in a worktree 762 / 2020 / 4463 (0 left), MEASURED 763 / 2021 / 4468, so +1 each.
   const APP_CHUNK_BUDGET_KB = 2024
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
@@ -1260,6 +1264,8 @@ console.log('\n3. Nothing has crept back up')
   // card, the quiet stations and the title in the plan engine; the block itself is in the workout screen's own chunk):
   // MEASURED 607 / 763 / 2023 / 4476 here, so +1 each.
   // RAISED 21 Dec 2026 by builder D1 (the first session's estimate: the testing week reads an unproven Advanced as Intermediate, the ramp at the testing week's price): main measured in a worktree 2020 / 4463 (passing, just under each line), MEASURED just over here, so +1 each.
+  // RAISED 21 Dec 2026 by builder O1 (his fresh setup: the reply cleaner, one question a sentence, the steps reader, the
+  // Pregnant tick, the kept number boxes): main measured in a worktree 762 / 2020 / 4463 (0 left), MEASURED 763 / 2021 / 4468, so +1 each.
   const TOTAL_BUDGET_KB = 4477
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.

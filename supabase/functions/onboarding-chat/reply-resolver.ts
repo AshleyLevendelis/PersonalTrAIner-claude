@@ -29,6 +29,7 @@ export {
   type GeminiLegResult,
   type GeminiPart,
 } from "../_shared/gemini-parts.ts";
+import { cleanSetupReply } from "../_shared/setup-reply-clean.ts";
 import {
   callsOf,
   sanitizeReply,
@@ -194,11 +195,28 @@ export async function resolveReply(opts: {
 }): Promise<{ reply: string; actions: ClientAction[] }> {
   const { firstParts, contents, callGemini, catalog, remaining, variantSeed = 0 } = opts;
   const log = opts.log ?? (() => {});
+  // WHAT THE MODEL WROTE TO ITSELF NEVER REACHES HIM (his fresh setup, 21 Dec 2026: "STILL UNKNOWN: mealsPerDay, ...
+  // (Wait, let me present gender)" on screen). Every leg's text is cleaned (setup-reply-clean.ts: internal labels and
+  // names, stage directions, bullets, and every question after the first). A leg whose text was MOSTLY debris is not
+  // trusted at all: the turn goes straight to the floor, which asks the app's own question for the slot.
+  const slotKeys = catalog.map((c) => c.key);
+  let debrisSeen = false;
+  const sanitizeLeg = (raw: string): string => {
+    const first = sanitizeReply(raw);
+    if (!first) return "";
+    const cleaned = cleanSetupReply(first, slotKeys);
+    if (cleaned.mostlyDebris) {
+      debrisSeen = true;
+      log("onboarding-chat: reply was mostly internal notes; using the app's question", JSON.stringify(first).slice(0, 300));
+      return "";
+    }
+    return cleaned.text;
+  };
 
   // Unlike chat-gemini's per-tool dispatch, every functionCall here is a
   // pure instruction for the client (which owns validation and all writes)
   // — so the whole set passes through in order, alongside any text.
-  let reply = sanitizeReply(textOf(firstParts));
+  let reply = sanitizeLeg(textOf(firstParts));
   const firstCalls = callsOf(firstParts);
   // One leg wrote the words and made the calls: nothing to reconcile.
   if (reply) return { reply, actions: firstCalls.map((c) => ({ name: c.name, args: c.args ?? {} })) };
@@ -268,24 +286,24 @@ export async function resolveReply(opts: {
     { role: "user", parts: [{ text: nudge }] },
   ];
 
-  if (firstCalls.length > 0) {
+  if (firstCalls.length > 0 && !debrisSeen) {
     const followUp = await callGemini(withNudge(RECORDED_NUDGE), true);
     if (followUp.ok) {
-      reply = sanitizeReply(textOf(followUp.parts));
+      reply = sanitizeLeg(textOf(followUp.parts));
       mergeCalls(followUp.parts, !!reply);
     } else {
       log("onboarding-chat: follow-up leg failed", followUp.status, followUp.errorText);
     }
   }
 
-  if (!reply) {
+  if (!reply && !debrisSeen) {
     const forcedTurns = withNudge(
       firstCalls.length > 0 ? TEXT_ONLY_RECORDED_NUDGE : TEXT_ONLY_EMPTY_NUDGE,
     );
     for (let attempt = 0; attempt < 2; attempt++) {
       const forced = await callGemini(forcedTurns, false);
       if (forced.ok) {
-        reply = sanitizeReply(textOf(forced.parts));
+        reply = sanitizeLeg(textOf(forced.parts));
         break; // ok-but-empty is a model choice, not a fault — no retry.
       }
       log("onboarding-chat: text-only leg failed", forced.status, forced.errorText);

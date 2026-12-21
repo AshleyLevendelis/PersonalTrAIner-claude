@@ -50,13 +50,14 @@ import { measureParserFor, liftSetInUserWords, ageOn, todayLocal } from '@/lib/b
 import { detectFoodExclusions, mergeFoodsToAvoid, isFoodToAvoid } from '@/lib/food-exclusions'
 import { splitFoodList, isPlainNone, isPlainSkip, readFoodList, unreadFoodLine } from '@/lib/food-list'
 import { allergenFilterReceipt, beginnerLiftsSetAside, setupHealthQuestionLine, liftSetsAsk, liftNeedsASet, liftWhichOne } from '@/lib/coach-voice'
-import { bareLiftWeight, coachAskedSetupQuestion, dropCoachQuestions, namedLiftSets, withoutQuestions } from '@/lib/onboarding-one-question'
+import { bareLiftWeight, coachAskedSetupQuestion, dropCoachQuestions, namedLiftSets, oneSetupQuestion, withoutQuestions } from '@/lib/onboarding-one-question'
 import { implausibleLifts } from '@/lib/lift-plausibility'
 import { ceilingIsInUserWords, isCeilingSlot } from '@/lib/onboarding-ceiling-capture'
 import { parseKitSlot, kitStatementInUserWords } from '@/lib/kit-list'
 import { closeOutOpenQuestions, closeOutTrailingQuestions, COMPLETE_MESSAGE } from '@/lib/onboarding-completion'
 import { chooseCard, questionAsksSlot, questionPartOf } from '@/lib/onboarding-chip-match'
-import { mealCountIn, mergePendingGoal, sessionLengthNote, snackAnswerIn, trainingDaysIn } from '@/lib/onboarding-capture'
+import { activityFromSteps, mealCountIn, sameContextNote, mergePendingGoal, sessionLengthNote, snackAnswerIn, trainingDaysIn } from '@/lib/onboarding-capture'
+import { cleanSetupReply } from '@/lib/setup-reply-clean'
 import { sportsIn, mergeSports, parseSportsSlot, formatSportsSlot } from '@/lib/setup-sports'
 import { contextNoteText } from '@/lib/save-reply'
 import { healthSafetyQuestion } from '@/lib/setup-health-question'
@@ -783,6 +784,8 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
   }, [busy])
   const contentRef = useRef<HTMLDivElement>(null)
   const isNearBottomRef = useRef(true)
+  // THE COUNT NEVER GOES BACKWARDS (his fresh setup, 21 Dec 2026: "11 of 15" then "10 of 15"): the highest step shown.
+  const highestStepRef = useRef(1)
   // Read here rather than down in the render block: BOTH the composer offset
   // and the auto-scroll below depend on it. See the composer's comment.
   const { insetPx, isKeyboardOpen } = useViewportInset()
@@ -1156,7 +1159,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
         // A clinical or judging label is replaced by her own words, as the chat's
         // notes are (save-reply.ts): these are now shown on the summary (7 Nov 2026).
         const displayText = rawPhrase ? contextNoteText(String(action.args.display_text ?? '').trim(), rawPhrase) : ''
-        if (displayText && rawPhrase && !ws.pendingContextFacts.some(f => f.displayText === displayText)) {
+        if (displayText && rawPhrase && !ws.pendingContextFacts.some(f => sameContextNote(f, { displayText }))) {
           ws.pendingContextFacts = [...ws.pendingContextFacts, { rawPhrase, displayText }]
         }
       } else if (action.name === 'record_goal') {
@@ -1437,6 +1440,15 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
       immediateCommit = true
     }
 
+    // DAILY STEPS ARE AN ACTIVITY ANSWER (his fresh setup, 21 Dec 2026): "I do roughly 13k steps a day" was kept as a
+    // note and "how active are your days?" was asked again, options and all. Read here, only while the activity
+    // question is open, and ticked like any answer (onboarding-capture.ts activityFromSteps has the bands).
+    const stepsLevel = preRecorded || ws.confirmed.has('activityLevel') ? undefined : activityFromSteps(trimmed)
+    if (stepsLevel && applySlot(ws, 'activityLevel', stepsLevel, ws.values)) {
+      answeredThisTurn = true
+      immediateCommit = true
+    }
+
     // ANOTHER SPORT, SAID IN PASSING (her 7 Nov ruling, "Remember it when they
     // say it"). "...and do muay thai tue and thu evenings" was acknowledged by
     // the coach and kept nowhere, so the first plan never knew. Read here, with
@@ -1510,13 +1522,27 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
         corrected: new Set(),
         supersedeCards: new Set(),
       }
+      // WHAT THE COACH SAID, CLEANED (his fresh setup, 21 Dec 2026): a note the model wrote to itself ("STILL UNKNOWN:
+      // mealsPerDay, ...", "(Wait, let me present gender)"), a bullet, or a second question never reaches the screen;
+      // a sentence asking two setup questions keeps one (oneSetupQuestion). The server does the same once deployed;
+      // this half holds before that. A reply that was mostly debris is replaced by the app's own question.
+      const coachActions = Array.isArray(result.actions) ? result.actions : []
       if (result.reply && result.reply.trim()) {
-        responseWs.newMessages.push({ role: 'assistant', content: result.reply.trim() })
+        const cleaned = cleanSetupReply(result.reply, ONBOARDING_SLOTS.map(d => d.key))
+        const presented = coachActions.find(a => a.name === 'present_slot')?.args?.slot_key as SlotKey | undefined
+        const openNow = new Set(openSlotsInOrder(responseWs.confirmed, responseWs.values))
+        if (cleaned.mostlyDebris) {
+          const ask = (presented && openNow.has(presented) ? presented : undefined) ?? openSlotsInOrder(responseWs.confirmed, responseWs.values)[0]
+          if (ask) responseWs.newMessages.push({ role: 'assistant', content: cardQuestion(ask as SlotKey, responseWs.values, responseWs.confirmed) })
+        } else {
+          const one = oneSetupQuestion(cleaned.text, openNow, presented, k => getSlotDef(k)?.question ?? '')
+          if (one.text.trim()) responseWs.newMessages.push({ role: 'assistant', content: one.text.trim() })
+        }
       }
       // Always, even with no actions: which card sits under the coach's
       // words is decided in there, and a re-asked question brings its card
       // along whether or not the model asked for one.
-      executeActions(responseWs, Array.isArray(result.actions) ? result.actions : [], trimmed)
+      executeActions(responseWs, coachActions, trimmed)
       // A SAFETY QUESTION ABOUT A CONDITION IS NEVER PARKED (his ruling 14 Nov 2026, "A"; setup-health-question.ts).
       // When the coach parked one anyway, the app takes the park back, says the GP line instead of "later", notes it
       // in his own words, and keeps whatever question the coach went back to.
@@ -1737,7 +1763,13 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
           // still needs) is never given a second one: that is what put male/female under recovery and cardio under
           // training style, every turn, once the counter had tripped.
           const coachAskedSetup = coachAskedSetupQuestion(responseWs.newMessages, responseWs.confirmed)
-          if ((stuck || !coachAsked) && !askedThisTurn && !coachAskedSetup) {
+          // A CARD STILL WAITING IS THE QUESTION (21 Dec 2026): a detour answered with nothing asked is not a dead end
+          // while the card he was just asked is open; adding a question there put two on screen at once. Only the card
+          // of the coach turn he was replying to: an older one left open is no reason to leave him without the next.
+          let lastUserAt = -1
+          for (let j = priorMessages.length - 1; j >= 0; j--) if (priorMessages[j].role === 'user') { lastUserAt = j; break }
+          const cardWaiting = priorMessages.slice(lastUserAt + 1).some(m => isLiveCard(m) && !!m.slotCard && !responseWs.resolveCards.has(m.slotCard as SlotKey) && !responseWs.confirmed.has(m.slotCard) && !responseWs.supersedeCards.has(m.slotCard as SlotKey))
+          if ((stuck || (!coachAsked && !cardWaiting)) && !askedThisTurn && !coachAskedSetup) {
             // Which question to force is a choice, not just "the first one
             // still missing". Hammering one slot the user plainly can't or
             // won't answer produced the same question three times over with
@@ -2229,9 +2261,21 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
     if (m.role === 'assistant' && !m.isReceipt) { questionIdx = i; break }
   }
   let cardOnScreen: SlotKey | null = null
+  let cardHostIdx = -1
   for (let i = messages.length - 1; i >= turnStart; i--) {
-    if (liveCard(messages[i])) { cardOnScreen = messages[i].slotCard as SlotKey; break }
+    if (liveCard(messages[i])) { cardOnScreen = messages[i].slotCard as SlotKey; cardHostIdx = i; break }
   }
+  // THE HEADLINE IS THE QUESTION THE OPTIONS ANSWER (his fresh setup, 21 Dec 2026): the activity options sat under
+  // "How are your sleep and stress at the moment?", because the newest line was set large while the options came from
+  // an older card still open. When the newest line does not ask the card's question, the card's own line is the
+  // headline, and the lines after it are drawn with their questions taken out (one question on screen).
+  const newestAsksCard = questionIdx >= 0 && !!cardOnScreen
+    && (messages[questionIdx].slotCard === cardOnScreen || questionAsksSlot(cardOnScreen, questionPartOf(messages[questionIdx].content)))
+  if (cardOnScreen && cardHostIdx >= 0 && cardHostIdx !== questionIdx && !newestAsksCard) questionIdx = cardHostIdx
+  // ONE SET OF OPTIONS ON SCREEN: an older card still open is not drawn under a newer one. Its question is not lost:
+  // nothing is recorded for it, so it comes round again.
+  // (An answer being CHANGED from the summary is his own tap, not a question: the card still open stays beside it.)
+  const cardDrawn = (i: number) => !liveCard(messages[i]) || i === cardHostIdx || (cardHostIdx >= 0 && !!messages[cardHostIdx].slotCardEditing)
   // SKIP, EXACTLY WHERE "PREFER NOT TO SAY" WAS: a single-choice or number
   // question the plan does not need. Never a multi-select — injuries and diet
   // record "none" through their own Next, and a skip there would assemble
@@ -2262,12 +2306,21 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
     }
     return null
   })()
+  // ...and a question asked in the coach's own words is read for the question it asks (his fresh setup, 21 Dec 2026:
+  // "male or female formula?" read "Training", the section of the recovery question before it).
+  const headlineAsks = (() => {
+    if (questionIdx < 0) return undefined
+    const q = questionPartOf(messages[questionIdx].content)
+    return ONBOARDING_SLOTS.find(d => !confirmed.has(d.key) && isSlotApplicable(d, values) && questionAsksSlot(d.key as SlotKey, q))?.key
+  })()
   const sectionKey = cardOnScreen
     ?? (questionIdx >= 0 ? messages[questionIdx].asksSlot : undefined)
+    ?? headlineAsks
     ?? lastNamedSlot
     ?? (!confirmed.has('displayName') ? 'displayName' : openSlotsInOrder(confirmed, values)[0] ?? null)
   const sectionLabel = setupSectionOf(sectionKey)
-  const stepNow = Math.max(1, Math.min(requiredCount, answeredCount + 1))
+  const stepNow = Math.min(requiredCount, Math.max(highestStepRef.current, 1, Math.min(requiredCount, answeredCount + 1)))
+  highestStepRef.current = Math.max(highestStepRef.current, stepNow)
 
   // THE APP IS FOR 16 AND OVER (his ruling 26 Nov 2026): an age under 16, however it was given (the card, typed, or set
   // by the coach), replaces the conversation with the stop screen, and no profile is ever made from it. The one way
@@ -2412,10 +2465,12 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
                       {why && <p className="ob-message-in mt-2 text-[0.8125rem]/[1.45] text-muted-foreground" data-setup-why>{why}</p>}
                     </div>
                   )
-                })() : (
-                  <div className="ob-message-in text-[0.875rem]/[1.5] text-muted-foreground [text-wrap:pretty]">{msg.content}</div>
-                )}
-                {msg.slotCard && !msg.slotCardSuperseded && getSlotDef(msg.slotCard)?.control === 'numeric' && (
+                })() : (() => {
+                  // Every other coach line keeps what it said and loses its question: one question on screen.
+                  const said = questionIdx >= 0 && msg.role === 'assistant' && msg.content.includes('?') ? withoutQuestions(msg.content) : msg.content
+                  return said ? <div className="ob-message-in text-[0.875rem]/[1.5] text-muted-foreground [text-wrap:pretty]">{said}</div> : null
+                })()}
+                {msg.slotCard && !msg.slotCardSuperseded && cardDrawn(i) && getSlotDef(msg.slotCard)?.control === 'numeric' && (
                   <SlotNumericCard
                     slotKey={msg.slotCard}
                     values={values}
@@ -2426,7 +2481,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
                     onResolve={handleResolveNumeric}
                   />
                 )}
-                {msg.slotCard && !msg.slotCardSuperseded && (
+                {msg.slotCard && !msg.slotCardSuperseded && cardDrawn(i) && (
                   <SlotChipsCard
                     slotKey={msg.slotCard}
                     values={values}

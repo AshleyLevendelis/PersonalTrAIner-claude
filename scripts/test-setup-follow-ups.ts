@@ -72,7 +72,9 @@ check('...a typed answer and a tap count the same: follow-ups 1-3 under the limi
   [1, 2, 3, 4].map(k => count(before(tangent(typed, k)))).join() === '1,2,3,4' && [1, 2, 3, 4].map(k => count(before(tangent(tapped, k)))).join() === '1,2,3,4',
   [[1, 2, 3, 4].map(k => count(before(tangent(typed, k)))), [1, 2, 3, 4].map(k => count(before(tangent(tapped, k))))])
 check('a reply that asks nothing, with something still needed, gets the next question from the app',
-  /const coachAsked = responseWs\.newMessages\.some\(m => m\.role === 'assistant' && !m\.isReceipt && \(!!m\.slotCard \|\| m\.content\.includes\('\?'\)\)\)/.test(co) && /if \(\(stuck \|\| !coachAsked\) && !askedThisTurn(?: && !coachAskedSetup)?\) \{/.test(co))
+  /const coachAsked = responseWs\.newMessages\.some\(m => m\.role === 'assistant' && !m\.isReceipt && \(!!m\.slotCard \|\| m\.content\.includes\('\?'\)\)\)/.test(co) && /if \(\(stuck \|\| (?:!coachAsked|\(!coachAsked && !cardWaiting\))\) && !askedThisTurn(?: && !coachAskedSetup)?\) \{/.test(co))
+// RE-ANCHORED 21 Dec 2026 (his fresh setup, builder O1): a card still waiting on screen IS the question, so a detour
+// answered with nothing asked no longer gets a second one (verify:onboarding-live-dec21 3e4).
 // RE-ANCHORED 13 Nov 2026 (his setup: two questions at once): the step-in also stands aside when the coach's turn
 // already asks a setup question (verify:onboarding-one-question). A reply that asks NOTHING still gets the question.
 check('...plainly, with no "let\'s lock this in" lead (that is for a stuck conversation)', /const lead = stuck \? forcedAskLead\(timesSteppedIn, target !== canonicalNext[^)]*\) : ''/.test(co))

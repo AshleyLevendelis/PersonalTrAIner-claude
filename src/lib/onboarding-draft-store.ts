@@ -155,6 +155,8 @@ export function saveOnboardingDraft(draft: OnboardingDraft): void {
 export function clearOnboardingDraft(): void {
   try {
     localStorage.removeItem(DRAFT_KEY)
+    // ...and the number boxes typed but not yet saved (SlotNumericCard), so a new setup starts from nothing.
+    localStorage.removeItem('fitplan_onboarding_numeric_draft')
   } catch {
     // ignore
   }
