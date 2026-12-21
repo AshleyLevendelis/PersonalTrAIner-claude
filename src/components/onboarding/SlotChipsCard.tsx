@@ -61,7 +61,7 @@ export function SlotChipsCard({
   const def = getSlotDef(slotKey)
   // Via offeredOptionsFor so any future "hidden until the engine can honour
   // it" filtering applies here automatically.
-  const options = def ? offeredOptionsFor(def) : undefined
+  const options = def ? offeredOptionsFor(def, values) : undefined
   // THE SECOND QUESTION ON THIS SCREEN (his "Light trim", 14 Nov 2026): session length under the days, "anything else
   // to leave out" under the diet. Held here until Next, which answers both. (Before any early return: a hook.)
   const companionKey = def ? companionSlotFor(def.key) : null

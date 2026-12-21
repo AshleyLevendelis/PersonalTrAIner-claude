@@ -2,6 +2,66 @@
 
 Newest first. One line each.
 
+- [ ] **HIS FRESH SETUP ON THE LIVE APP (Builder O1), 21 DEC 2026, branch `claude/onboarding-live-dec21` (from main). Needs
+  the `onboarding-chat` deploy (the server half and the prompt) and frontend on merge (the screen half works on its own,
+  before the deploy). NOT merged.** What he saw at 06:00 UK with the newly deployed `onboarding-chat`, and what changed:
+  (1) A NOTE THE MODEL WROTE TO ITSELF WAS SHOWN ("...male or female formula? STILL UNKNOWN: mealsPerDay, ...
+  (Wait, let me present gender)."). Cause: the prompt's `STILL UNKNOWN — <slot names>` line, echoed. NEW
+  `src/lib/setup-reply-clean.ts` (shared to `_shared/` by `sync:shared`; used by the server's reply chain on EVERY leg and
+  by the screen when a reply arrives): takes out ALL-CAPS labels with a colon or dash, a bracket the model wrote to itself
+  or naming a slot, loose camelCase slot names, a leading bullet, and every question after the first. FAIL SAFE: a reply
+  that was mostly debris is not trusted: the server goes straight to its floor (the app's own question for the slot it
+  presented, no further model call) and the screen uses the slot's own question. The prompt line now says the label and
+  the names are for the coach only. Clean replies pass byte for byte (8 fixtures).
+  (2) TWO QUESTIONS IN ONE TURN. Cause, found in the prompt: "GROUP WHAT BELONGS TOGETHER ... 'which days, and how long have
+  you got'" and "when you group two asks in a turn, at most ONE gets chips" directly told the coach to do what his 13 Nov
+  ruling forbids. Both replaced with "one setup question a turn; the body card is the one grouped ask". The existing guard
+  (`onboarding-one-question.ts`) only stopped the APP adding a second question; nothing cut the COACH's. Now: the cleaner
+  keeps the first question sentence; `oneSetupQuestion` cuts a single sentence asking two open setup questions ("how many
+  meals a day ..., and do you have any dietary preferences or allergies?") to the part asking the question the coach put
+  options under, else the first, else the app's own wording. NAMED LIMIT: a rhetorical first question ("Who doesn't love
+  a lie-in? Which days ...?") would keep the rhetorical one; not seen live.
+  (3) THE HEADLINE DID NOT MATCH THE OPTIONS, with a bullet. Cause, driven on the real screen: an older card still open
+  holds the screen (by design, for his own questions mid-setup) and a newer card was drawn under it, so TWO sets of options
+  were on screen; the large headline was the newest line whatever card sat under it. Now: only the newest open card is
+  drawn; the headline is that card's line when the newest line does not ask it; every other coach line on screen is drawn
+  without its question. The older question is not recorded, so it comes round again. No bullet: the headline reader
+  strips one too. AND "13k steps a day" is now an activity answer (`activityFromSteps`, CSCS, mine, basis: Tudor-Locke's
+  step bands mapped conservatively because a stated average runs high and sets the calorie target: under 5,000 Sedentary,
+  to 7,499 Lightly active, to 12,499 Moderately active, 12,500+ Very active; never a weekly figure or a goal), so an
+  answered activity question is not asked again.
+  (4) THE SECTION LABEL AND THE COUNT. A question asked in words with no card took the section of the LAST card ("male or
+  female" read Training). It now reads the slot the headline asks. The count never goes back within a session (the
+  highest step shown is kept; a requiredIf flip could lower the answered count).
+  (5) THE BODY FORM BACK EMPTY. Driven: Save records date of birth, height and weight and the card goes. NOT reproduced:
+  what emptied his boxes was the card being drawn afresh before Save (the boxes lived only inside the card; the likeliest
+  cause on a phone is the app reloading or remounting around the native date picker). Unconfirmed, so fixed by shape: the
+  boxes are kept on the phone per question until Save (`fitplan_onboarding_numeric_draft`), a fresh card starts from them,
+  Save clears them, and clearing the setup draft clears them (a new plan starts from nothing).
+  (6) "PREGNANT" OFFERED TO A MAN. Built: the tick is hidden once he has SAID male (`pregnancyTickHidden`); with sex not
+  known it stays (pregnancy is a safety rule); a tick already made is never hidden. NOT built, his call: asking sex on the
+  body card. Injuries is deliberately asked early (the 5th-or-earlier ruling in `test:onboarding-order`), before the body
+  questions, so in practice sex is still unknown when the injuries card shows; moving sex up next to injuries, or onto the
+  body card, changes the order he sees.
+  ALSO: a note said twice ("13k" / "13,000") is kept once (`sameContextNote`: numbers written one way, hedges left out;
+  never matched on his words alone, since one sentence can hold two notes). NOT CHANGED: "Review and build my plan" and
+  "Generate My Plan" are never on screen together (the first opens the summary that holds the second), so not a duplicate.
+  FOUND ON THE WAY, and fixed: when the coach answered a side question and asked nothing, the app's dead-end rescue added
+  a NEW question while the earlier card was still waiting, so main already put two questions on screen there (hidden by
+  the one-card rule, it showed as a missing card in `verify:onboarding-turns` §5). A card from the coach turn he was
+  replying to, still waiting, now counts as the turn's question (only that turn's: an older card left open is no reason
+  to leave him without the next question, `verify:onboarding-one-question` 4d). An answer being CHANGED from the summary keeps the other open card beside it (his own tap).
+  Date of birth, height and weight are one card, so one question to the cutter.
+  VERIFIED: `test:onboarding-live-dec21` (59 checks; 25 mutations, all caught, one only after its fixture was made to
+  bind: "70k steps a week" was over the 60k cap anyway, so "50k a week" was added), `verify:onboarding-live-dec21` (31
+  checks at 390x844 with his replies word for word, screenshots read; 16 mutations across it and the existing drivers,
+  all caught, two only after their fixtures were rewritten to reach the code: a count that really falls, a question with
+  no card), all 14 setup drivers (`verify:onboarding-turns` 180 of 180, as main),
+  every `test:onboarding-*` and the 61 gates that read a changed file, `test:functions-parse`, `test:shared-code-sync`.
+  RE-ANCHORED, mechanism-pinned: `test:setup-follow-ups` (the dead-end condition, and the "STILL UNKNOWN — " line, whose
+  new "for you only" sentence now sits after the follow-up line). `test:bundle` RAISED: main 762 / 2020 / 4463 with 0
+  left, MEASURED 763 / 2021 / 4468, so +1 each. NOT proven: the deployed model with the new prompt (needs the deploy and
+  a real setup); the cause of his empty body boxes (fixed by shape, see 5).
 - [ ] **THE COACH'S CIRCUIT GAPS (Builder C2), 20 DEC 2026, branch `claude/coach-circuit-gaps` (from main). His live report
   that day, from the OLD deployed coach: "Can you give me a quick 15min circuit for today?" was answered "Name the exercises",
   then dumbbell moves, then "Squats, Push-ups, Reverse Lunges, and Planks for 45 seconds each. 3 rounds total with 60 seconds
