@@ -984,6 +984,7 @@
     "test:watch-sync": "tsx scripts/test-watch-sync.ts",
     "test:watch-own": "tsx scripts/test-watch-own.ts",
     "test:watch-live-sync": "tsx scripts/test-watch-live-sync.ts",
+    "test:watch-profiles": "tsx scripts/test-watch-profiles.ts",
     "test:watch-app": "tsx scripts/test-watch-app.ts",
     "verify:watch-sets": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/watch-sets.mjs",
     "verify:watch-own": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/watch-own.mjs",

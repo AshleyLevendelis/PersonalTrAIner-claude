@@ -486,6 +486,8 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MEASURED 607 / 763 / 2023 / 4476 here, so +1 each.
   // RAISED 21 Dec 2026 by builder O1 (his fresh setup: the reply cleaner, one question a sentence, the steps reader, the
   // Pregnant tick, the kept number boxes): main measured in a worktree 762 / 2020 / 4463 (0 left), MEASURED 763 / 2021 / 4468, so +1 each.
+  // RAISED 21 Dec 2026 by builder W9 (a watch set reaches only its own profile, and is said when it waits or arrives late):
+  // main measured in a worktree 606 / 762 / 2020 / 4463 (0-1 left each), MEASURED 606 / 763 / 2021 / 4466, so +1 each.
   headroom('first paint fetches', firstLoadGzip, 764, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
     firstLoadGzip < 764, { firstLoadGzip, files: firstLoad.map(c => c.name) })

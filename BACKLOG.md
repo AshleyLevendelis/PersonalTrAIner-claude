@@ -2,6 +2,36 @@
 
 Newest first. One line each.
 
+- [ ] **WATCH SETS AND MORE THAN ONE PROFILE (Builder W9), 21 DEC 2026, branch `claude/watch-sets-dec21` (from main). His
+  live report: weights logged on the Galaxy Watch for the plan's "Full Body Strength" (a profile set up fresh at 06:00) never
+  reached the phone; no Wi-Fi; he uses MORE THAN ONE PROFILE on the phone (a hotel circuit was on another). Needs a phone
+  AND watch rebuild; frontend on merge. NOT merged.** TRACED, five ways a set was lost or could land on the wrong profile:
+  (1) THE PHONE DELETED ANOTHER PROFILE'S SETS: the bridge filtered events to the open profile and then confirmed EVERY id it
+  read, so a set stamped for the other profile was taken off the inbox, and the inbox (`WatchInbox`, which ignores an id
+  seen once) then ignored every resend: lost for good. (2) A SIGN-OUT, SWITCH OR NEW PLAN threw away whatever waited on both
+  ends (phone `drain`, watch `keepOnly`). (3) A SET SENT AGAIN WAS RE-STAMPED with whoever the phone had open NOW
+  (`PhoneLink.send` overwrote "account"), so after a switch a pending set could land on the NEW profile's same lift: the
+  safety half. (4) THE WATCH COUNTED A SET SAVED off another profile's today with the same lift and as many sets done.
+  (5) A NEW PLAN never told the watch, which kept the old plan's session and week; and a set reaching the phone after its
+  day was dropped unsaid. FIXED (rules mine, the safety line his standing one): today's session carries its profile's tag;
+  every session event (set, undo, lift answer, start, end, rest) is stamped with the profile of the SESSION it was logged
+  against and keeps that stamp for ever (`WatchSync.stampFor`); the phone confirms only what it applied or cannot ever
+  apply, and keeps another profile's sets, undos and answers waiting (`heldForAnotherProfile`, 3 days) until that profile is
+  open here; a sign-out, switch or new plan still throws away heart rate and unstamped events but keeps stamped sets for
+  their own profile (both ends, `keepAfterSignOut`, `idsToConfirm(raw, null)`); a count confirms only on the same profile's
+  today; a new plan tells the watch to let go of the old profile; and it is SAID: Exercise "Your watch has N sets from
+  another profile's session on this phone, so they weren't saved to this one. Open that profile today to save them.", the
+  watch "N sets waiting · open that profile on your phone", and a late set "from Sun 20 Dec reached this phone after its
+  day, so it wasn't saved. Add it on that day under What happened?" with Dismiss. DECIDED HERE (his to overturn): another
+  profile's unsent SETS survive a sign-out on his own phone and watch, stamped, never applied to anyone else (the 29 Nov
+  wipe was about the week ahead; heart rate still goes). NOT BUILT: saving a late set to its own past day automatically.
+  HIS MORNING'S SETS: if the phone app was opened on another profile while they waited, (1) deleted them and they are gone
+  (re-enter them under What happened?); if not, they still wait on the watch until midnight and save when the rebuilt apps
+  open on that profile today. VERIFIED: `test:watch-profiles` (20 checks, 15 mutations, all caught, one after strengthening
+  P13), `verify:watch-sets` 120 checks (3e3-3e6, 3f1-3f2 new; 3 mutations, all caught; screenshots read), watch Java compiled offline with
+  `-XDshould-stop.ifError=FLOW` (no new error beyond Android's own missing classes); four older source pins moved to the new
+  lines. `test:bundle` raised +1 each (measured). Never on a real phone and watch.
+
 - [ ] **HIS FRESH SETUP ON THE LIVE APP (Builder O1), 21 DEC 2026, branch `claude/onboarding-live-dec21` (from main). Needs
   the `onboarding-chat` deploy (the server half and the prompt) and frontend on merge (the screen half works on its own,
   before the deploy). NOT merged.** What he saw at 06:00 UK with the newly deployed `onboarding-chat`, and what changed:

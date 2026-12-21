@@ -158,11 +158,15 @@ export function watchTodayPayload(p: { date: string; title: string
    *  weights workout as of that moment. Null or absent when not running. */
   started?: number | null
   /** A DESIGNED CIRCUIT OF HIS TODAY (WA1, watch-own.ts): the watch's Start starts the phone's round timer by `key`. */
-  circuit?: import('./watch-own').WatchCircuit | null }): string | null {
+  circuit?: import('./watch-own').WatchCircuit | null
+  /** THE PROFILE THIS SESSION IS FOR (W9, watch-account.ts): the watch stamps every set logged against it with this tag,
+   *  so a set reaches only the profile whose session it was, whichever profile the phone has open when it arrives. */
+  account?: string }): string | null {
   const ahead = (p.days ?? []).filter(d => d.date > p.date && (d.rows.length > 0 || !!d.cardio || !!d.circuit))
   if (p.rows.length === 0 && !p.cardio && !p.circuit && ahead.length === 0) return null
   return JSON.stringify({
     v: 1,
+    ...(p.account ? { account: p.account } : {}),
     date: p.date,
     title: p.title,
     ...(p.estimatedMax === undefined ? {} : { estimatedMax: p.estimatedMax ?? 0 }),
@@ -292,3 +296,15 @@ export function subscribeWatchSets(l: () => void): () => void {
   return () => listeners.delete(l)
 }
 
+/** WHY A WATCH SET IS NOT HERE: it was logged for another profile's session (W9). Said plainly, never a silent drop. */
+export function heldElsewhereLine(n: number): string {
+  const sets = n === 1 ? '1 set' : `${n} sets`
+  return `Your watch has ${sets} from another profile's session on this phone, so ${n === 1 ? "it wasn't" : "they weren't"} saved to this one. Open that profile today to save ${n === 1 ? 'it' : 'them'}.`
+}
+
+/** A watch set that reached this phone after its own day (W9): where he can still add it. */
+export function lateWords(date: string): string {
+  const d = new Date(`${date}T12:00:00`)
+  const day = Number.isNaN(d.getTime()) ? date : d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })
+  return `from ${day} reached this phone after its day, so it wasn’t saved. Add it on that day under What happened?`
+}

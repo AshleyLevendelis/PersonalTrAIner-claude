@@ -255,7 +255,7 @@ public final class SyncCheck {
     && /e\.put\("restEndsAt", PhoneLink\.phoneNow\(this\) \+ x\.restSeconds \* 1000L\);/.test(setDone))
   check('W3. the phone\'s today confirms sets and is followed for its rest, after it is kept; the clock answer is read', /TodayStore\.save\(this, json\);[\s\S]{0,900}?PhoneLink\.afterToday\(this, json\);[\s\S]{0,300}WorkoutService\.followPhoneRest\(/.test(lis) && lis.indexOf('TodayStore.save(this, json);') < lis.indexOf('PhoneLink.afterToday(this, json);')
     && /if \(PhoneLink\.CLOCK_PONG_PATH\.equals\(event\.getPath\(\)\)\) PhoneLink\.onPong\(/.test(lis) && /android:path="\/pt\/clock-pong"/.test(wman) && /CLOCK_PONG_PATH = "\/pt\/clock-pong"/.test(link))
-  check('W4. sets confirmed by today\'s ids and counts, those still waiting sent again under their own id', /WatchSync\.confirm\(readSent\(app\), acked, done, warm, date\)/.test(link) && /for \(WatchSync\.Sent s : again\) send\(app, new JSONObject\(s\.json\)\);/.test(link))
+  check('W4. sets confirmed by today\'s ids and counts, those still waiting sent again under their own id', /WatchSync\.confirm\(readSent\(app\), acked, done, warm, date, WatchSync\.stampOf\(todayJson\)\)/.test(link) && /for \(WatchSync\.Sent s : again\) send\(app, new JSONObject\(s\.json\)\);/.test(link))
   check('W5. every phone timer on the watch is read on the phone\'s clock: no PhoneTimer reading takes the watch\'s own', !/PhoneTimer\.\w+\(t, System\.currentTimeMillis\(\)/.test(act + tsvc + lis) && /PhoneTimer\.at\(t, PhoneLink\.phoneNow\(this\)\)/.test(act))
   check('W6. the timer screen and the rest redraw on their own second (WatchSync.nextRedrawMs), never a 250 or 500 ms ticker',
     /main\.postDelayed\(this, PhoneTimer\.live\(t\) \? WatchSync\.nextRedrawMs\(PhoneTimer\.elapsed\(t, PhoneLink\.phoneNow\(MainActivity\.this\)\)\) : 250\);/.test(act)
@@ -270,7 +270,7 @@ public final class SyncCheck {
     && /if \(id\.isEmpty\(\) \|\| ids\.contains\(id\)\) gone\+\+; else kept\.put\(raw\);/.test(inbox) && /public void peek\(PluginCall call\)/.test(plug) && /public void ack\(PluginCall call\)/.test(plug))
   const bridgeT = strip(read('src/lib/watch-bridge.ts'))
   check('P3. the app reads with peek, applies only ids it has not applied, notes them, and only then acks', /if \(a\.peek && a\.ack\) \{ try \{ raw = await a\.peek\(\); confirm = true \}/.test(bridgeT)
-    && /\.filter\(e => !alreadyApplied\(idOf\(e\)\)\)/.test(bridgeT) && /await applyWatchEvents\(events, ctx\) \}\s*noteApplied\(events\.map\(idOf\)\.filter\(Boolean\)\)\s*if \(confirm\) await a\.ack!\(/.test(bridgeT))
+    && /\.filter\(e => !alreadyApplied\(idOf\(e\)\)\)/.test(bridgeT) && /await applyWatchEvents\(events, ctx\) \}\s*noteApplied\(events\.map\(idOf\)\.filter\(Boolean\)\)[\s\S]{0,200}if \(confirm\) \{ await a\.ack!\(idsToConfirm\(raw, tag, at\)\)/.test(bridgeT))
   const appT = strip(read('src/App.tsx')), tick = strip(read('src/hooks/useDeadlineTick.ts')), sess = strip(read('src/hooks/useActiveSession.tsx')), link2 = strip(read('src/components/exercise/WatchLink.tsx')), timers = strip(read('src/hooks/useTimers.tsx'))
   check('P4. the Exercise tab is kept drawn (hidden) on every tab while a watch is in use, in the phone app', /<TabsContent value="exercise" \{\.\.\.\(exerciseLive \? \{ forceMount: true as const, className: 'data-\[state=inactive\]:hidden' \} : \{\}\)\}>/.test(appT)
     && /useState\(\(\) => keepExerciseLive\(isPhoneApp\(\), watchLastSeen\(\), Date\.now\(\)\)\)/.test(appT) && /addEventListener\?\.\(WATCH_SEEN, check\)/.test(appT))
