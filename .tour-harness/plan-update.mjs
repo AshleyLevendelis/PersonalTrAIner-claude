@@ -163,31 +163,46 @@ await until(() => has('[data-testid="plan-update-row"] [data-testid="plan-update
 check('F4. on an older plan the row opens the same card, with Apply', await has('[data-testid="plan-update-row"] [data-testid="plan-update-apply"]') && /You stay in week \d+ of \d+/.test(await text('[data-testid="plan-update-row"] [data-testid="plan-update-card"]')))
 await shoot('plan-update-profile-card')
 
-console.log('\nG. A safety fix is applied on its own, and said, with Undo (his ruling 21 Dec 2026)')
+console.log('\nG. A safety fix is applied on its own, weights only, and said, with Undo (his ruling and the lead\'s, 21 Dec 2026)')
+// The plan began yesterday, so today is in its testing week, and the older engine priced that week heavier (INPUTS).
+const G = '&plan-older&testing-heavy&plan-days-ago=1'
 await ev(`(() => { try { localStorage.clear() } catch {} })()`)
-await open('&plan-older')
+await open(G)
 const beforeG = await saved()
 await ev(`(() => { try { localStorage.clear() } catch {} })()`)
-await open('&plan-older&safety=1')
+await open(`${G}&safety=1`)
 const saidG = await until(async () => /updated with a safety fix/.test(await text('[data-testid="plan-update-result"]')), 20000)
 const lineG = await text('[data-testid="plan-update-result"]')
-check('G1. with no tap, one line says the plan ahead was updated with a safety fix, with an Undo', saidG && /^Your plan ahead was updated with a safety fix\./.test(lineG) && (await has('[data-testid="plan-update-undo"]')), lineG)
+check('G1. with no tap, one line says, in his words, "Your plan ahead was updated with a safety fix." with an Undo', saidG && /^Your plan ahead was updated with a safety fix\./.test(lineG) && (await has('[data-testid="plan-update-undo"]')), lineG)
 check('G2. ...and nothing is offered beside it', !(await has('[data-testid="plan-update-line"] [data-testid="plan-update-open"]')))
 const afterG = await saved()
-const firstG = afterG.find(w => w.days.some(d => d.v !== null))?.w
-check('G3. saved down the update\'s road: the same weeks and start date, the plan ahead stamped, weeks behind untouched',
-  beforeG.length > 0 && afterG.length === beforeG.length && afterG.every((w, i) => w.w === beforeG[i].w && w.at === beforeG[i].at) && firstG != null
-  && afterG.filter(w => w.w < firstG).every((w, i) => JSON.stringify(w) === JSON.stringify(beforeG[i])) && afterG.filter(w => w.w > firstG).every(w => w.days.every(d => d.v === 6)), { firstG })
+const parse = j => JSON.parse(j)
+const loadsOf = d => parse(d.j).exercises.map(e => e.suggested_load_kg ?? 0)
+const restOf = d => { const x = parse(d.j); return JSON.stringify({ ...x, exercises: x.exercises.map(e => { const { suggested_load_kg, suggested_load, per_set_load, ...rest } = e; return rest }) }) }
+const changedG = afterG.flatMap((w, i) => w.days.filter((d, k) => d.j !== beforeG[i]?.days[k]?.j).map(d => ({ w: w.w, day: d.day })))
+check('G3. ONLY WEIGHTS MOVED: the same weeks and start date; on every day the same exercises, order, warm-up and stamps',
+  beforeG.length > 0 && afterG.length === beforeG.length && afterG.every((w, i) => w.w === beforeG[i].w && w.at === beforeG[i].at && w.days.length === beforeG[i].days.length
+    && w.days.every((d, k) => d.v === beforeG[i].days[k].v && restOf(d) === restOf(beforeG[i].days[k]))), changedG)
+check('G3b. ...in the testing week only, days ahead of today only, each lighter, none heavier',
+  changedG.length > 0 && changedG.every(c => c.w === 1) && afterG.every((w, i) => w.days.every((d, k) => loadsOf(d).every((kg, n) => kg <= loadsOf(beforeG[i].days[k])[n])))
+  && changedG.every(c => { const i = afterG.findIndex(w => w.w === c.w); const k = afterG[i].days.findIndex(d => d.day === c.day); return loadsOf(afterG[i].days[k]).some((kg, n) => kg < loadsOf(beforeG[i].days[k])[n]) }), changedG)
 await rectOf('[data-testid="plan-update-result"]'); await wait(300)
 await shoot('plan-update-safety-applied')
 await tap('[data-testid="plan-update-undo"]')
 await until(async () => /back as it was/.test(await text('[data-testid="plan-update-result"]')), 15000)
 check('G4. Undo puts back exactly the plan before', JSON.stringify(await saved()) === JSON.stringify(beforeG))
 // Opened again: the fix he undid is not applied again on its own (this load's fixture is the older plan afresh).
-await open('&plan-older&safety=1')
+await open(`${G}&safety=1`)
 await wait(2500)
-check('G5. opened again, a fix he undid is never applied on its own; it is an ordinary offer',
-  !/safety fix/.test(await text('[data-testid="plan-update-result"]')) && (await until(() => has('[data-testid="plan-update-line"] [data-testid="plan-update-open"]'), 15000)) && JSON.stringify(await saved()) === JSON.stringify(beforeG))
+check('G5. opened again, a fix he undid is never applied on its own', !/safety fix/.test(await text('[data-testid="plan-update-result"]')) && JSON.stringify(await saved()) === JSON.stringify(beforeG))
+// Past the testing week the fix has nothing to carry: nothing written, nothing said, and the ordinary offer is drawn.
+await ev(`(() => { try { localStorage.clear() } catch {} })()`)
+await open('&plan-older&testing-heavy')
+const beforeH = await saved()
+await ev(`(() => { try { localStorage.clear() } catch {} })()`)
+await open('&plan-older&testing-heavy&safety=1')
+check('G6. past the testing week: nothing applied on its own or said, and the ordinary offer is drawn',
+  !/safety fix/.test(await text('[data-testid="plan-update-result"]')) && (await until(() => has('[data-testid="plan-update-line"] [data-testid="plan-update-open"]'), 15000)) && JSON.stringify(await saved()) === JSON.stringify(beforeH))
 
 check('E. no page errors', pageErrors.length === 0, pageErrors.slice(0, 3))
 console.log(`\n${ran} checks ran.`)

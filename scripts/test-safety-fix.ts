@@ -1,17 +1,22 @@
 /**
  * test:safety-fix — HIS RULING OF 21 DEC 2026, "Apply safety fixes silently" (over offer-only and over always-apply).
  *
- * A plan-engine version marked as a SAFETY FIX is applied to the plan ahead on its own, through the one "Update my plan"
- * road (plan-update.ts: the same rebuild, the same guards), and he is told after, with Undo. Every other version stays an
- * offer. The current bump (6, Builder D1: the testing week's lighter first-session weights) is a safety fix, so a plan
- * still in its testing week picks up the lighter weights on its own.
+ * A plan-engine version marked as a SAFETY FIX is applied to the plan ahead on its own and he is told after, with Undo
+ * ("Your plan ahead was updated with a safety fix.", HIS wording, 21 Dec 2026). Every other version stays an offer.
+ * THE LEAD'S DECISION THE SAME DAY: a silent fix changes the PRESCRIPTION only. It takes a trial of the "Update my plan"
+ * road and carries onto his plan the weight of each slot whose exercise is the same in both, in the weeks the fix lives
+ * in, never heavier; every exercise, its order and every warm-up drill stay as they are. 6 (Builder D1: the testing
+ * week's lighter first-session weights) is the first, read on a REAL plan built by the engine before D1
+ * (scripts/fixtures/safety-fix-pre-d1-plan.json: his answers, 86 kg Advanced, Deadlifts 152.5 kg in the testing week).
  *
- *   1  which versions are safety fixes, and when one is pending
- *   2  applied on its own, in the testing week too: the untrained days re-priced, a trained day untouched, he is told
+ *   1  which versions are safety fixes, where each lives, and when one is pending
+ *   2  applied on its own to his kind of plan: the untrained testing-week days at today's prices, nothing else moved
  *   3  nothing applied when it cannot be done safely: paused, a failed read, a failed save
  *   4  Undo puts the plan back, and a fix he undid is never applied again on its own (the offer stays)
- *   5  nothing he would see changes: marked current quietly, nothing said
- *   6  the wiring: App applies it once the server's plan is in; the line says it with Undo
+ *   5  nothing to carry: nothing written, nothing said, not tried again (and no rebuild once the testing week is behind)
+ *   6  the carry itself: same exercise only, never heavier, never his own weight, nothing added or removed
+ *   7  the full update keeps one of each exercise on a day (the duplicate found tracing it, keep-his-lifts.ts)
+ *   8  the wiring: App applies it once the server's plan is in; the line says it with Undo
  * Every check runs every time; one exit.
  */
 import { readFileSync } from 'node:fs'
@@ -21,12 +26,12 @@ import { seededRngFromKey } from '../src/lib/seeded-random'
 import { buildDayGuard, type PlanCalendar } from '../src/lib/plan-guard'
 import { NO_ACTIVE_ADAPTATIONS } from '../src/lib/effective-constraints'
 import type { PlanEditContext } from '../src/lib/plan-adaptations'
-import { makePlanUpdateController, PLAN_UPDATE_WORDS } from '../src/lib/plan-update'
+import { makePlanUpdateController, PLAN_UPDATE_WORDS, carryPrescription } from '../src/lib/plan-update'
 import {
-  PLAN_ENGINE_VERSION, SAFETY_FIX_VERSIONS, pendingSafetyFix, stampEngineVersion, makeLazyPlanUpdateController, planStamp,
-  type PlanUpdateMemory,
+  PLAN_ENGINE_VERSION, SAFETY_FIX_VERSIONS, SAFETY_FIX_REACH, pendingSafetyFix, stampEngineVersion, makeLazyPlanUpdateController,
+  planIsOlder, type PlanUpdateMemory,
 } from '../src/lib/plan-version'
-import type { MesocycleWeek, UserProfile } from '../src/lib/types'
+import type { Exercise, MesocycleWeek, UserProfile } from '../src/lib/types'
 
 const ROOT = join(import.meta.dirname, '..')
 let ran = 0, failures = 0
@@ -57,9 +62,9 @@ async function main() {
   setRandomSource(seededRngFromKey('safety-fix:today'))
   const current: MesocycleWeek[] = stampEngineVersion(await silently(() => generateMesocycle(ashley, generateExercisePlan(ashley, []).plan)), { liveWeek: 1 })
   resetRandomSource()
-  // THE OLDER PLAN (version 5): the same plan, its testing week priced half again heavier (his live report: an implied
-  // max of 2.5x body weight on the deadlift), every day stamped 5.
-  const old: MesocycleWeek[] = current.map((w, i) => ({ ...w, days: w.days.map(d => ({ ...d, engine_version: 5, exercises: d.exercises.map(e => (i === 0 && e.suggested_load_kg ? { ...e, suggested_load_kg: Math.round(e.suggested_load_kg * 1.5) } : e)) })) }))
+  // THE OLDER PLAN (version 5): HIS ANSWERS through the engine as it was before D1 (generated at e293631~1, same seed,
+  // every day stamped 5). Its testing week asks for Deadlifts 152.5 kg (his live report: an implied max of 2.5x body weight).
+  const old: MesocycleWeek[] = JSON.parse(readFileSync(join(ROOT, 'scripts/fixtures/safety-fix-pre-d1-plan.json'), 'utf8'))
   const cal = (): PlanCalendar => ({ planCreatedAt: CREATED, today: TODAY, moves: [] })
   let readFails = false, saveFails = false
   const ctxOf = (plan: MesocycleWeek[]): PlanEditContext & { readFailed?: boolean } => ({
@@ -96,20 +101,56 @@ async function main() {
   check('past the testing week a pending fix is applied, never offered as well (the offer line waits for a version that is not a fix)',
     makeLazyPlanUpdateController(week2).safetyFix === 6 && !makeLazyPlanUpdateController(week2).outdated && !makePlanUpdateController(week2).outdated)
 
-  console.log('\n2. Applied on its own, in the testing week too')
+  check('EVERY SAFETY VERSION SAYS WHERE IT LIVES AND WHAT IT CARRIES; 6 is the testing week alone, weight alone',
+    SAFETY_FIX_VERSIONS.every(v => !!SAFETY_FIX_REACH[v]) && SAFETY_FIX_REACH[6]?.weeks === 'testing_week' && SAFETY_FIX_REACH[6]?.setsAndReps === false, SAFETY_FIX_REACH)
+
+  const W = (plan: MesocycleWeek[] | undefined, n: number) => plan?.find(w => w.week_number === n)
+  const dayOf = (plan: MesocycleWeek[] | undefined, n: number, day: string) => W(plan, n)?.days.find(d => d.day === day)
+  const kg = (plan: MesocycleWeek[] | undefined, n: number, day: string, name: string) => dayOf(plan, n, day)?.exercises.find(e => e.name === name)?.suggested_load_kg
+  const WEIGHT_KEYS = ['suggested_load_kg', 'suggested_load', 'per_set_load', 'suggested_added_load_kg', 'suggested_assistance_kg']
+  const strip = (e: Exercise) => { const r: Record<string, unknown> = { ...e }; for (const k of WEIGHT_KEYS) delete r[k]; return JSON.stringify(r) }
+
+  console.log('\n2. Applied on its own to his kind of plan (built before D1), in the testing week')
   reset()
   const out = await silently(() => makePlanUpdateController(liveOf(old)).applySafetyFix())
   const after = saves[0]
   check('it applies with no tap: one save, shown, and the line says so', out?.ok === true && saves.length === 1 && shown === 1 && out.text === PLAN_UPDATE_WORDS.safetyApplied, { out, saves: saves.length, shown })
-  check('the line is one short plain sentence', /^[A-Z][^.!?]{10,90}\.$/.test(PLAN_UPDATE_WORDS.safetyApplied), PLAN_UPDATE_WORDS.safetyApplied)
-  check('THE FIX REACHES HIM: the testing week\'s untrained days are back at today\'s prices (Tuesday and Thursday)',
-    !!after && heaviest(after[0], 'Thursday') > 0 && heaviest(after[0], 'Thursday') <= heaviest(current[0], 'Thursday') && heaviest(after[0], 'Thursday') < heaviest(old[0], 'Thursday')
-    && heaviest(after[0], 'Tuesday') < heaviest(old[0], 'Tuesday'),
-    { before: loads(old[0], 'Thursday'), after: loads(after?.[0], 'Thursday'), engine: loads(current[0], 'Thursday') })
-  check('...a day he trained (Monday) is exactly as it was', !!after && JSON.stringify(after[0].days.find(d => d.day === 'Monday')) === JSON.stringify(old[0].days.find(d => d.day === 'Monday')))
-  check('...his place is kept: the testing week is still the testing week, same weeks', !!after && after.length === old.length && after.every((w, i) => !!w.isCalibrationWeek === !!old[i].isCalibrationWeek && !!w.is_deload === !!old[i].is_deload))
-  check('...the plan ahead now reads current, so it is not applied again', !!after && pendingSafetyFix(after, ahead) === null && planStamp(after) === PLAN_ENGINE_VERSION)
-  check('...the line lasts with its Undo (the controller\'s, read by every surface)', memory.landing?.text === PLAN_UPDATE_WORDS.safetyApplied && makeLazyPlanUpdateController(liveOf(after ?? old)).canUndo())
+  check('the line is HIS wording, word for word ("Builder\'s wording", 21 Dec 2026)', PLAN_UPDATE_WORDS.safetyApplied === 'Your plan ahead was updated with a safety fix.', PLAN_UPDATE_WORDS.safetyApplied)
+  check('THE FIX REACHES HIM: Thursday\'s deadlift 152.5 to 102.5 kg, Friday\'s squat 122.5 to 77.5, Tuesday\'s bench 90 to 52.5 (D1\'s numbers)',
+    kg(old, 1, 'Thursday', 'Deadlifts') === 152.5 && kg(after, 1, 'Thursday', 'Deadlifts') === 102.5 && kg(old, 1, 'Friday', 'Barbell Squats') === 122.5 && kg(after, 1, 'Friday', 'Barbell Squats') === 77.5
+    && kg(old, 1, 'Tuesday', 'Barbell Bench Press') === 90 && kg(after, 1, 'Tuesday', 'Barbell Bench Press') === 52.5,
+    { dl: kg(after, 1, 'Thursday', 'Deadlifts'), sq: kg(after, 1, 'Friday', 'Barbell Squats'), bp: kg(after, 1, 'Tuesday', 'Barbell Bench Press') })
+  const untrained = ['Tuesday', 'Thursday', 'Friday']
+  // Today's engine, on the same answers and seed, prints the same exercises on these days: each slot of his is now exactly
+  // the slot today's engine prints (D1 moved only the weight), its build-up and its words included.
+  const slotsMatchEngine = untrained.every(day => {
+    const mine = dayOf(after, 1, day)?.exercises ?? [], fresh = dayOf(current, 1, day)?.exercises ?? []
+    return mine.length > 0 && mine.length === fresh.length && mine.every((e, i) => JSON.stringify(e) === JSON.stringify(fresh[i]))
+  })
+  check('...every untrained testing-week slot is now exactly what today\'s engine prints for him', slotsMatchEngine)
+  check('...EVERY EXERCISE, ITS ORDER AND EVERY WARM-UP DRILL STAY: on every day, only the weight fields moved',
+    !!after && after.every(w => w.days.every(d => {
+      const b = dayOf(old, w.week_number, d.day)
+      return !!b && JSON.stringify(b.warmup) === JSON.stringify(d.warmup) && b.exercises.length === d.exercises.length
+        && b.exercises.every((e, i) => e.name === d.exercises[i].name && strip(e) === strip(d.exercises[i]))
+        && JSON.stringify({ ...b, exercises: null }) === JSON.stringify({ ...d, exercises: null })
+    })) && after.length === old.length)
+  check('...only the testing week moved: every week after it is exactly as it was (re-priced from his log once he tests)',
+    !!after && after.filter(w => !w.isCalibrationWeek).every(w => JSON.stringify(w) === JSON.stringify(W(old, w.week_number))) && untrained.every(d => JSON.stringify(dayOf(after, 1, d)) !== JSON.stringify(dayOf(old, 1, d))))
+  check('...a day he trained (Monday) is exactly as it was', !!after && JSON.stringify(dayOf(after, 1, 'Monday')) === JSON.stringify(dayOf(old, 1, 'Monday')))
+  check('...nothing heavier anywhere', !!after && after.every(w => w.days.every(d => d.exercises.every((e, i) => (e.suggested_load_kg ?? 0) <= (dayOf(old, w.week_number, d.day)?.exercises[i]?.suggested_load_kg ?? 0)))))
+  check('...THE REST OF THE NEW VERSION STAYS AN OFFER: no stamp moved, the plan still reads older, and the offer comes back past the testing week',
+    !!after && planIsOlder(after, ahead) && JSON.stringify(after.map(w => w.days.map(d => d.engine_version))) === JSON.stringify(old.map(w => w.days.map(d => d.engine_version)))
+    && makeLazyPlanUpdateController({ ...liveOf(after), liveWeek: 2, today: '2026-12-29' }).outdated)
+  check('...and it is not applied again on this phone (the fix is done for this plan)', !!after && makeLazyPlanUpdateController(liveOf(after)).safetyFix === null)
+  check('...the line lasts with its Undo (the controller\'s, read by every surface)', memory.landing?.text === PLAN_UPDATE_WORDS.safetyApplied && makeLazyPlanUpdateController(liveOf(after ?? old)).canUndo()
+    && JSON.stringify(memory.landing?.changedDays) === JSON.stringify(untrained.map(dayName => ({ weekNumber: 1, dayName }))), memory.landing?.changedDays)
+
+  reset()
+  const missedMonday = { ...liveOf(old), loadContext: async () => ({ ...ctxOf(old), isProtected: buildDayGuard(old, { ...cal(), loggedDates: [], closedDates: [] }) }) }
+  await silently(() => makePlanUpdateController(missedMonday).applySafetyFix())
+  check('A DAY BEFORE TODAY IS HISTORY: Monday, missed and never logged, keeps its weights (today and after are re-priced)',
+    saves.length === 1 && JSON.stringify(dayOf(saves[0], 1, 'Monday')) === JSON.stringify(dayOf(old, 1, 'Monday')) && kg(saves[0], 1, 'Thursday', 'Deadlifts') === 102.5)
 
   console.log('\n3. Nothing applied when it cannot be done safely')
   reset(); paused = true
@@ -117,10 +158,10 @@ async function main() {
   check('a paused plan is left alone (applied when it runs again)', p === null && saves.length === 0 && makeLazyPlanUpdateController(liveOf(old)).safetyFix === null)
   reset(); readFails = true
   const r = await silently(() => makePlanUpdateController(liveOf(old)).applySafetyFix())
-  check('a failed read of what is trained: nothing written, nothing said (tried again on the next open)', r === null && saves.length === 0 && shown === 0 && memory.landing === null)
+  check('a failed read of what is trained: nothing written, nothing said, tried again on the next open', r === null && saves.length === 0 && shown === 0 && memory.landing === null && makeLazyPlanUpdateController(liveOf(old)).safetyFix === 6)
   reset(); saveFails = true
   const s = await silently(() => makePlanUpdateController(liveOf(old)).applySafetyFix())
-  check('a save that fails: nothing shown, nothing said as done', s === null && shown === 0 && memory.landing === null)
+  check('a save that fails: nothing shown, nothing said as done, tried again on the next open', s === null && shown === 0 && memory.landing === null && makeLazyPlanUpdateController(liveOf(old)).safetyFix === 6)
 
   console.log('\n4. Undo, and a fix he undid')
   reset()
@@ -133,15 +174,51 @@ async function main() {
   mem.clear()
   check('...for this profile and this version only', makeLazyPlanUpdateController(liveOf(old)).safetyFix === 6)
 
-  console.log('\n5. Nothing he would see changes')
-  // The plan the fix itself produced, its stamps put back to 5: the same rebuild gives the same days.
-  const same: MesocycleWeek[] = (after ?? current).map(w => ({ ...w, days: w.days.map(d => ({ ...d, engine_version: 5 })) }))
+  console.log('\n5. Nothing to carry')
   reset()
-  live = same
-  const q = await silently(() => makePlanUpdateController(liveOf(same)).applySafetyFix())
-  check('marked current quietly (saved, stamped), and nothing is said', q === null && saves.length === 1 && pendingSafetyFix(saves[0], ahead) === null && memory.landing === null, { q, saves: saves.length })
+  const again = await silently(() => makePlanUpdateController(liveOf(after ?? old)).applySafetyFix())
+  check('A PLAN ALREADY CARRIED: nothing written, nothing said, and not tried again on this phone',
+    again === null && saves.length === 0 && shown === 0 && memory.landing === null && makeLazyPlanUpdateController(liveOf(after ?? old)).safetyFix === null, { again, saves: saves.length })
+  reset()
+  let built = 0
+  const pastTesting = { ...liveOf(old), liveWeek: 2, today: '2026-12-29', loadContext: async () => { built++; return ctxOf(old) } }
+  const later = await silently(() => makePlanUpdateController(pastTesting).applySafetyFix())
+  check('THE TESTING WEEK BEHIND HIM: nothing written, nothing said, not tried again, and the offer is drawn instead',
+    later === null && saves.length === 0 && memory.landing === null && makeLazyPlanUpdateController(pastTesting).safetyFix === null && makeLazyPlanUpdateController(pastTesting).outdated, { later, saves: saves.length })
 
-  console.log('\n6. The wiring')
+  console.log('\n6. The carry itself')
+  const ex = (name: string, kgv: number | null, more: Partial<Exercise> = {}) => ({ name, sets: 3, reps: '8-10', rest: '90s', substitution: '', suggested_load_kg: kgv, ...more }) as Exercise
+  const wk = (exs: Exercise[], warm = 'drill') => [{ week_number: 1, label: 'W1', isCalibrationWeek: true, days: [{ day: 'Tuesday', focus: 'Push', exercises: exs, warmup: { note: warm } as unknown as Exercise['ramp_up'] }] }] as unknown as MesocycleWeek[]
+  const hisW = wk([ex('Drill', null), ex('Bench', 90), ex('Kickback', 6), ex('Kickback', 8), ex('Curl', 10, { weight_set_by_user: true }), ex('Row', 40, { load_from_log: true }), ex('Fly', 12)])
+  const fresh = wk([ex('Other Drill', null), ex('Bench', 52.5, { sets: 4, reps: '5-6', load_guidance: 'lighter' }), ex('Kickback', 4), ex('Kickback', 10), ex('Curl', 6), ex('Row', 30), ex('Lunge', 20), ex('Fly', 14)], 'other')
+  const c1 = carryPrescription(hisW, fresh, () => true, false)
+  const d1 = c1.weeks[0].days[0]
+  check('the same exercise takes the weight, never the rebuild\'s words; sets and reps stay (6 is a weight fix)', d1.exercises[1].suggested_load_kg === 52.5 && d1.exercises[1].load_guidance === undefined && d1.exercises[1].sets === 3 && d1.exercises[1].reps === '8-10', d1.exercises[1])
+  check('a different exercise, an added one and a removed one: none of it (his 7 slots, his names, his order, his drill, his warm-up)',
+    d1.exercises.map(e => e.name).join() === 'Drill,Bench,Kickback,Kickback,Curl,Row,Fly' && JSON.stringify(d1.warmup) === JSON.stringify(hisW[0].days[0].warmup))
+  check('two of one name are matched in order, and NEVER HEAVIER (the second kickback 8 stays, not 10; the fly 12 stays, not 14)',
+    d1.exercises[2].suggested_load_kg === 4 && d1.exercises[3].suggested_load_kg === 8 && d1.exercises[6].suggested_load_kg === 12)
+  check('a weight he set or lifted is his: never moved by a fix', d1.exercises[4].suggested_load_kg === 10 && d1.exercises[5].suggested_load_kg === 40)
+  check('sets and reps come too only for a fix that needs them', carryPrescription(hisW, fresh, () => true, true).weeks[0].days[0].exercises[1].sets === 4)
+  check('a day it may not touch is left alone, and nothing is listed as changed', carryPrescription(hisW, fresh, () => false, false).changed.length === 0 && carryPrescription(hisW, fresh, () => false, false).weeks[0] === hisW[0])
+  const placed = [{ ...hisW[0], days: [{ ...hisW[0].days[0], added_session: { prior: null } }] }] as unknown as MesocycleWeek[]
+  check('a session he placed on a day is his: never touched', carryPrescription(placed, fresh, () => true, false).changed.length === 0)
+  check('the changed days are listed, once', JSON.stringify(c1.changed) === JSON.stringify([{ weekNumber: 1, dayName: 'Tuesday' }]))
+
+  console.log('\n7. The full update keeps one of each exercise on a day')
+  // Outside the testing week, the whole update on a plan built by today's engine (stamped 5): before the fix in
+  // keep-his-lifts.ts, Tuesdays in weeks 13-16 came back with two Dumbbell Tricep Kickbacks.
+  reset()
+  const old5 = current.map(w => ({ ...w, days: w.days.map(d => ({ ...d, engine_version: 5 })) }))
+  const offerLive = { ...liveOf(old5), liveWeek: 2, today: '2026-12-29', loadContext: async () => ctxOf(old5) }
+  ;(globalThis as { __safetyFixVersionsForTest?: unknown }).__safetyFixVersionsForTest = []
+  const trial = await silently(() => makePlanUpdateController(offerLive).plan())
+  const ok = trial.kind === 'offer' && (await silently(() => makePlanUpdateController(offerLive).confirm(trial.seedKey))).ok
+  delete (globalThis as { __safetyFixVersionsForTest?: unknown }).__safetyFixVersionsForTest
+  const dupes = (saves[0] ?? []).flatMap(w => w.days.filter(d => new Set(d.exercises.map(e => e.name)).size !== d.exercises.length).map(d => `W${w.week_number} ${d.day}`))
+  check('no day ahead holds the same exercise twice after Update my plan', ok && saves.length === 1 && dupes.length === 0, { ok, dupes })
+
+  console.log('\n8. The wiring')
   const app = code('src/App.tsx')
   const effect = app.slice(app.indexOf('const safetyFixDue'), app.indexOf('const safetyFixDue') + 500)
   check('App applies a pending safety fix itself, only once the server\'s plan is in, once per fix an open',
@@ -151,10 +228,10 @@ async function main() {
   check('the Exercise line says what was applied, with its Undo (the controller\'s lastApplied, never its own copy)',
     /const applied = planUpdate\.lastApplied\(\)/.test(line) && /\{applied && planUpdate\.canUndo\(\) &&/.test(line))
   const upd = code('src/lib/plan-update.ts')
-  const fix = upd.slice(upd.indexOf('async applySafetyFix()'), upd.indexOf('async applySafetyFix()') + 1800)
-  check('the fix goes down the update\'s own road (build, the same guards), and its Undo is remembered',
-    /await build\(live, context, seedKey\)/.test(fix) && /changeable\(context\)/.test(fix) && /safety: v/.test(fix) && /rememberSafetyUndone\(/.test(upd))
-
+  const fix = upd.slice(upd.indexOf('async applySafetyFix()'), upd.indexOf('async plan()'))
+  check('the fix is a trial of the update\'s own road under its guards, and only the CARRY reaches his plan',
+    /await build\(live, context, /.test(fix) && /changeable\(context\)/.test(fix) && /carryPrescription\(live\.mesocycle, built\.next/.test(fix)
+    && /live\.save\(carried\.weeks\)/.test(fix) && !/live\.save\(built\.next\)/.test(fix) && /safety: v/.test(fix) && /rememberSafetyUndone\(/.test(upd))
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.log(`${failures} failure(s)`); process.exit(1) }
   console.log('A safety fix reaches his plan on its own, and he is told, with Undo.')

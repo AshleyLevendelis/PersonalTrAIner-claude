@@ -20,7 +20,7 @@
 // or eased off means no offer and no write. "Up to date" is decided by VERSION (plan-version.ts), never by a diff.
 // ---------------------------------------------------------------------------
 
-import type { MesocycleWeek, WorkoutDay } from './types'
+import type { Exercise, MesocycleWeek, WorkoutDay } from './types'
 import { rebuildFromCurrentWeek } from './plan-invalidation'
 import { describeRebuild } from './rebuild-card'
 import { cardioLabel } from './why-cardio'
@@ -29,7 +29,7 @@ import { fingerprintWeeks, undoStillFits } from './offer-still-holds'
 import { keepHisLifts, shapeOf, earnedMainKg, profileForWeeks } from './keep-his-lifts'
 import {
   PLAN_ENGINE_VERSION, inTestingWeek, landingStillUndoable, planIsOlder, stampEngineVersion, pendingSafetyFix, safetyFixToApply,
-  rememberSafetyUndone, type PlanAhead, type PlanUpdateController, type PlanUpdateLive,
+  rememberSafetyUndone, rememberSafetyChecked, SAFETY_FIX_REACH, type PlanAhead, type PlanUpdateController, type PlanUpdateLive,
 } from './plan-version'
 
 export { PLAN_ENGINE_VERSION, PLAN_UPDATE_UNDO_MS, dayEngineVersion, stampEngineVersion, planIsOlder, type PlanUpdateLanding, type PlanUpdateController } from './plan-version'
@@ -319,6 +319,75 @@ async function build(live: PlanUpdateLive, context: Awaited<ReturnType<PlanUpdat
 }
 
 // ---------------------------------------------------------------------------
+// A SILENT SAFETY FIX CARRIES THE PRESCRIPTION ONLY (the lead's decision, 21 Dec 2026, CSCS and his "nothing changes
+// silently"). The update road rebuilds the whole session shape and re-draws what its seed decides (the warm-up drill, a
+// spare accessory slot), so applying it silently changed far more than the safety part. A silent fix takes the road's
+// TRIAL and carries onto HIS plan only the weight (and sets and reps, for a version that needs them) of a slot whose
+// exercise is the same in both, in the weeks the fix lives in, never heavier; every exercise, its order and every warm-up
+// drill stay exactly as his plan has them.
+// ---------------------------------------------------------------------------
+
+/**
+ * The weight of a slot, as numbers and as the card prints them. NOTHING ELSE: the rebuild prices a lift by its own road
+ * (a kept main lift can come back as "New lift — find your working weight" with no build-up), so its words, its build-up
+ * and how it was priced are the rebuild's, not the fix's. Measured on his kind of plan: D1 moved exactly these three
+ * (suggested_load_kg, suggested_load, per_set_load) and nothing else of a slot.
+ */
+const WEIGHT_FIELDS = ['suggested_load_kg', 'suggested_load', 'per_set_load', 'suggested_added_load_kg', 'suggested_assistance_kg'] as const satisfies readonly (keyof Exercise)[]
+const VOLUME_FIELDS = ['sets', 'reps'] as const satisfies readonly (keyof Exercise)[]
+
+/** A weight that is HIS, never the app's guess: one he set, or one read from what he lifted. A safety fix leaves it. */
+const weightIsHis = (e: Exercise): boolean => !!e.weight_set_by_user || !!e.load_from_log || e.load_source === 'log_forecast'
+/** A SILENT FIX NEVER MAKES A SLOT HARDER: no heavier weight, no heavier belt, no less assistance (a raise is an offer). */
+const harder = (from: Exercise, to: Exercise): boolean =>
+  (to.suggested_load_kg ?? 0) > (from.suggested_load_kg ?? 0)
+  || (to.suggested_added_load_kg ?? 0) > (from.suggested_added_load_kg ?? 0)
+  || (from.suggested_assistance_kg != null && (to.suggested_assistance_kg ?? 0) < from.suggested_assistance_kg)
+
+/**
+ * His plan, with the prescription of each slot carried from the rebuilt plan where the exercise is the same (by name,
+ * the n-th of that name on the day), on the days `mayCarry` allows. Nothing else of his plan moves. The days whose
+ * prescription changed are listed (an Undo and the "trained since" check read them).
+ */
+export function carryPrescription(
+  his: MesocycleWeek[], rebuilt: MesocycleWeek[], mayCarry: (weekNumber: number, dayName: string) => boolean, withVolume: boolean,
+): { weeks: MesocycleWeek[]; changed: { weekNumber: number; dayName: string }[] } {
+  const fields: readonly (keyof Exercise)[] = withVolume ? [...WEIGHT_FIELDS, ...VOLUME_FIELDS] : WEIGHT_FIELDS
+  const changed: { weekNumber: number; dayName: string }[] = []
+  const weeks = his.map(w => {
+    const r = rebuilt.find(x => x.week_number === w.week_number)
+    if (!r) return w
+    let weekTouched = false
+    const days = w.days.map(d => {
+      if (!mayCarry(w.week_number, d.day) || placedByHim(d)) return d
+      const rd = r.days.find(x => x.day === d.day)
+      if (!rd) return d
+      let dayTouched = false
+      const seenCount = new Map<string, number>()
+      const exercises = d.exercises.map(e => {
+        const key = e.name.trim().toLowerCase()
+        const n = seenCount.get(key) ?? 0
+        seenCount.set(key, n + 1)
+        const twin = rd.exercises.filter(x => x.name.trim().toLowerCase() === key)[n]
+        if (!twin || weightIsHis(e) || harder(e, twin)) return e
+        const next: Exercise = { ...e }
+        // A field the rebuild leaves unset is not a change (its road drops some it does not use): his stays.
+        for (const f of fields) if (twin[f] !== undefined) (next as unknown as Record<string, unknown>)[f] = twin[f]
+        if (JSON.stringify(next) === JSON.stringify(e)) return e
+        dayTouched = true
+        return next
+      })
+      if (!dayTouched) return d
+      changed.push({ weekNumber: w.week_number, dayName: d.day })
+      weekTouched = true
+      return { ...d, exercises }
+    })
+    return weekTouched ? { ...w, days } : w
+  })
+  return { weeks, changed }
+}
+
+// ---------------------------------------------------------------------------
 // THE CONTROLLER: one trial, one confirm, one undo, for every surface.
 // ---------------------------------------------------------------------------
 
@@ -353,33 +422,54 @@ export function makePlanUpdateController(live: PlanUpdateLive): PlanUpdateContro
     outdated: gate() === null && safetyFixToApply(live) == null,
     safetyFix: safetyFixToApply(live),
     /**
-     * A SAFETY FIX, APPLIED ON ITS OWN (his ruling 21 Dec 2026): the same build and the same guards as Apply, in the
-     * testing week too, never while paused or undone here. Nothing written on a failed read or save (asked again on the
-     * next open); a plan whose days ahead would not change is marked current quietly, and nothing is said.
+     * A SAFETY FIX, APPLIED ON ITS OWN (his ruling 21 Dec 2026), CARRYING THE PRESCRIPTION ONLY (the lead's decision, the
+     * same day): a trial of the update road, under the same guards, in the testing week too, never while paused or
+     * undone here; onto his plan goes only the weight (sets and reps where the version needs them) of a slot whose
+     * exercise is the same in both. Nothing written on a failed read or save (asked again on the next open). Nothing to
+     * carry: nothing written, nothing said, and not tried again for this plan on this phone. The version stamps stay as
+     * they were: the rest of the new version is still the "Update my plan" offer's.
      */
     async applySafetyFix() {
       if (safetyFixToApply(live) == null) return null
       try {
         const context = await live.loadContext()
         if (context.readFailed) return null
-        const v = pendingSafetyFix(live.mesocycle, ahead, changeable(context))
+        const mayChange = changeable(context)
+        const v = pendingSafetyFix(live.mesocycle, ahead, mayChange)
         if (v == null) return null
-        const seedKey = seedFor(live.profile.id, live.today)
-        const built = await build(live, context, seedKey)
+        // WHERE THE FIX LIVES, AND WHAT IT CARRIES (plan-version.ts SAFETY_FIX_REACH): every version the plan is missing.
+        const missing = Object.keys(SAFETY_FIX_REACH).map(Number).filter(x => x <= v && pendingSafetyFix(live.mesocycle, ahead, mayChange, [x]) === x)
+        const reach = missing.map(x => SAFETY_FIX_REACH[x])
+        const withVolume = reach.some(r => r.setsAndReps)
+        const everyWeek = reach.some(r => r.weeks === 'all')
+        const dayAhead = (weekNumber: number, dayName: string) => {
+          if (weekNumber < live.liveWeek) return false
+          if (!everyWeek && !live.mesocycle.find(w => w.week_number === weekNumber)?.isCalibrationWeek) return false
+          const date = planDayDate(live.planCreatedAt, weekNumber, dayName)
+          return (date == null || date >= live.today) && mayChange(weekNumber, dayName)
+        }
+        // NOWHERE LEFT FOR IT (the testing week trained or behind him): no rebuild, nothing written, not tried again.
+        if (!live.mesocycle.some(w => w.days.some(d => (d.exercises.length > 0) && dayAhead(w.week_number, d.day)))) {
+          rememberSafetyChecked(live.profile.id, v, live.planCreatedAt)
+          return null
+        }
+        const built = await build(live, context, seedFor(live.profile.id, live.today))
         if ('error' in built) return null
-        await live.save(built.next)
+        const carried = carryPrescription(live.mesocycle, built.next, dayAhead, withVolume)
+        if (carried.changed.length === 0) { rememberSafetyChecked(live.profile.id, v, live.planCreatedAt); return null }
+        await live.save(carried.weeks)
+        rememberSafetyChecked(live.profile.id, v, live.planCreatedAt)
         live.memory.trial = undefined
-        if (built.lines.length === 0) { live.show(built.next); return null }
         live.memory.landing = {
           previous: live.mesocycle,
-          after: fingerprintWeeks(built.next),
-          weeks: built.next.filter(w => w.week_number >= live.liveWeek).map(w => w.week_number),
-          changedDays: built.changed,
+          after: fingerprintWeeks(carried.weeks),
+          weeks: carried.weeks.filter(w => w.week_number >= live.liveWeek).map(w => w.week_number),
+          changedDays: carried.changed,
           text: PLAN_UPDATE_WORDS.safetyApplied,
           at: now(),
           safety: v,
         }
-        live.show(built.next)
+        live.show(carried.weeks)
         return { ok: true, text: PLAN_UPDATE_WORDS.safetyApplied }
       } catch (err) {
         console.error('Applying a safety fix to the plan failed (asked again on the next open):', err)

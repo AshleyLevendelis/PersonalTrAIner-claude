@@ -124,7 +124,14 @@ async function main() {
     const now = newLifts(plan, kept)
     console.log(`     new lifts ahead: re-picked ${was.length}, kept ${now.length}`)
     check('the fixture binds: his plan holds lifts a shoulder rules out', plan.some(w => w.week_number >= LIVE && w.days.some(d => lifts(d).some(e => !pool.has(lower(e.name))))))
-    check('kept: far fewer new lifts than a fresh draw', now.length < was.length / 2, { was: was.length, now: now.length })
+    // NEW LIFTS ONLY WHERE THE SHOULDER TOOK ONE OF HIS OUT (restated 21 Dec 2026). This read "fewer than half a fresh
+    // draw" and passed at 112 because every Monday ahead held one of his lifts TWICE (15 days), each duplicate counted as
+    // kept. With one of each a day it is 131 of 240, all in places a shoulder emptied: it rules out 142 of his lifts ahead.
+    const forced = plan.filter(w => w.week_number >= LIVE).flatMap(w => w.days.flatMap(d => lifts(d).filter(e => !pool.has(lower(e.name))))).length
+    check('kept: new lifts only where the shoulder took one of his out, and far fewer than a fresh draw',
+      now.length <= forced && forced < was.length, { was: was.length, now: now.length, forced })
+    const twice = kept.filter(w => w.week_number >= LIVE).flatMap(w => w.days.filter(d => new Set(d.exercises.map(e => lower(e.name))).size !== d.exercises.length).map(d => `${w.week_number} ${d.day}`))
+    check('...and no session ahead holds the same lift twice', twice.length === 0, twice.slice(0, 6))
     const ruledOut = kept.filter(w => w.week_number >= LIVE).flatMap(w => w.days.flatMap(d => lifts(d).filter(e => !pool.has(lower(e.name))).map(e => e.name)))
     check('...no lift ahead is one a shoulder rules out', ruledOut.length === 0, ruledOut.slice(0, 6))
     // Every lift that changed was one the shoulder ruled out: a lift his plan held that still suits him stays.

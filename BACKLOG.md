@@ -2,6 +2,58 @@
 
 Newest first. One line each.
 
+- [ ] **A SILENT SAFETY FIX CHANGES THE PRESCRIPTION ONLY (the lead's decision, 21 Dec 2026, CSCS and his "nothing changes
+  silently"; his wording ruling the same day, "Builder's wording": the line reads exactly "Your plan ahead was updated with
+  a safety fix." with Undo), BUILT on `claude/one-phone-safety-updates`. Frontend only, on merge; no deploy, no migration.
+  NOT merged.** WAS: the silent fix ran the whole "Update my plan" rebuild, so it also re-drew warm-up drills and could add
+  an exercise. NOW: a trial of the same road, under the same guards, and onto HIS plan goes only the weight
+  (`suggested_load_kg`, `suggested_load`, `per_set_load`, belt and assistance kg) of a slot whose exercise is the same in
+  both (by name, the n-th of that name on the day), never heavier (no heavier weight or belt, no less assistance), never a
+  weight he set or lifted (`weight_set_by_user`, `load_from_log`, a log forecast), never a session he placed, never a day
+  before today, trained, running or owed. Exercises, order, warm-up drills, words, build-up and version stamps stay, so the
+  plan still reads older and the ordinary offer comes back once the testing week is done. Each safety version says where
+  it lives and what it carries (`SAFETY_FIX_REACH`, plan-version.ts); 6 is the testing week alone, weight alone. Nothing
+  to carry (or the testing week behind him): no write, no line, no rebuild, and not tried again for that plan on that
+  phone (a phone-side note, never a write to his plan). MEASURED ON HIS KIND OF PLAN, a real one built by the engine
+  before D1 (e293631~1, his answers: 86 kg Advanced fat-loss functional, 4 days, full gym, 30-45 min; kept as
+  `scripts/fixtures/safety-fix-pre-d1-plan.json`), today Tuesday of the testing week, Monday trained: Thursday's
+  deadlift 152.5 to 102.5 kg, Friday's squat 122.5 to 77.5, Tuesday's bench 90 to 52.5, and every slot of those three days
+  is now byte-for-byte what today's engine prints for him; Monday and every later week exactly as they were. DECIDED HERE
+  (CSCS, mine, the lead's to overturn): (1) TESTING WEEK ONLY for 6: carrying every week put a deload at 44% of the
+  loading week before it, because the rebuild keeps the later loading weeks at the old prices (weights a plan "had moved
+  up to" carry on a rebuild) and re-prices the deloads; the later weeks are provisional until the testing week is logged,
+  which re-prices them from what he lifted, so the unverified first-session weight is the part that could hurt him; (2)
+  WEIGHT NUMBERS ONLY, never the rebuild's words or build-up: the rebuild returns a kept main lift as "New lift — find your
+  working weight this session" with its build-up dropped, while D1 itself moved exactly three fields of a slot (measured);
+  (3) a silent fix never makes a slot harder (a raise is an offer). CSCS REVIEW: (1) effect: his first session is at a
+  weight most people giving his answers can land, the testing week still finds his real numbers; (2) takes away: nothing
+  but the too-heavy guess (no exercise, drill, set or rep moved); (3) patterns, progression, the testing week and deloads
+  untouched; (4) no floor or ceiling redefined; (5) in scope. WHY THE FULL REBUILD IS NOT A NO-OP ON A CURRENT PLAN,
+  TRACED: the seed. The rebuild draws with `plan-update:<profile>:v<version>:<day>`, the plan was drawn with another
+  seed, so every random choice is drawn again: the movement-prep drill (a slot keep-his-lifts deliberately leaves to the
+  fresh plan), and where the new draw sizes a day with a spare slot, a new accessory "where none of his fits" (the Cossack
+  Squat, a Dumbbell Reverse Lunge on Mondays). Proven: generate his plan with the rebuild's own seed and the update finds
+  nothing to change ("up to date"). NOT FIXED (not small: the plan does not store the seed it was drawn with; storing it,
+  or keeping his movement-prep drill on the update road, is a design choice for the update offer, not this fix). FOUND ON
+  THE WAY AND FIXED (small, clearly right, every rebuild road): keep-his-lifts put one of his lifts into a fresh slot while
+  the fresh day already held the same lift in another, so Tuesdays in weeks 13-16 came back from Update my plan with TWO
+  Dumbbell Tricep Kickbacks; one of his the fresh day holds elsewhere is now left for that slot. VERIFIED: `test:safety-fix`
+  39 checks (17 mutations, 15 caught; 2 equivalent: carrying a day before today is already refused by the road's guard,
+  which counts every earlier date as trained; the early stop past the testing week only saves a rebuild);
+  `verify:plan-update` 38 checks, section G rewritten on a harness plan in its testing week priced half again heavier
+  (`?testing-heavy`, an input): G1 his sentence with Undo, G3 only weights moved (exercises, order, warm-up, stamps the
+  same), G3b testing week only and lighter, G4 Undo, G5 not re-applied, G6 past the testing week nothing applied and the
+  offer drawn (4 mutations, 3 caught, the 4th the same equivalent early stop); screenshot read. `test:rebuild-keeps-lifts`'
+  shoulder check RESTATED, not loosened: it read "fewer than half a fresh draw" and passed at 112 only because 15 Mondays
+  ahead held one of his lifts twice, each counted as kept; now 131 of 240, every one in a place the shoulder emptied (it
+  rules out 142 of his lifts ahead), so the check is "no more new lifts than the shoulder forces, and no session holds a
+  lift twice" (3 mutations, 2 caught, the 3rd equivalent: a slot already holding his lift keeps it first). The why sheet
+  has the rule (`_shared/app-decisions.ts`, under plan-version.ts SAFETY_FIX_REACH). DERIVED SWEEP: 494 `test:` gates
+  reading the changed files (transitively 446 modules, so nearly all; test:quality and test:audit left out, as generation
+  does not call the update road), 492 green, the 2 reds above fixed and re-run with their readers; `verify:app-boot` green;
+  `test:bundle` total raised 4491 to 4494 (measured 4493); `tsc` clean. No deploy needed beyond the frontend: the why
+  sheet's new line reaches the coach on the next `chat-gemini` deploy. Never on his real plan.
+
 - [ ] **SAFETY FIXES APPLY SILENTLY (his ruling 21 Dec 2026, "Apply safety fixes silently", over offer-only and over
   always-apply), BUILT on `claude/one-phone-safety-updates`. Frontend only, on merge; no deploy, no migration. NOT
   merged.** A version listed in `SAFETY_FIX_VERSIONS` (plan-version.ts) is applied to the plan ahead with NO TAP, down

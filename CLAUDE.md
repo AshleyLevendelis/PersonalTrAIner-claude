@@ -1021,11 +1021,17 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   `chat-gemini` deploy for the coach's half
 - **A safety fix is applied on its own: his ruling 21 Dec 2026, "Apply safety fixes silently"** (over offer-only and over
   always-apply): a version listed in `SAFETY_FIX_VERSIONS` (plan-version.ts) is applied to the plan ahead with no tap,
-  down the same update road and guards, once the server's plan is in, in the testing week too (the offer waits for it to
-  end), never while paused; one line after, "Your plan ahead was updated with a safety fix.", with the ten-minute Undo;
-  a fix he undid is never applied on its own again on that phone (it stays an offer). Every other version stays an
-  offer. **MARK A VERSION THERE IN THE SAME CHANGE THAT BUMPS `PLAN_ENGINE_VERSION` FOR A SAFETY FIX.** 6 (D1's lighter
-  first-session weights) is the first. `test:safety-fix`, `verify:plan-update` G
+  once the server's plan is in, in the testing week too (the offer waits for it to end), never while paused; one line
+  after, **"Your plan ahead was updated with a safety fix."** (his ruling the same day, "Builder's wording", from
+  options), with the ten-minute Undo; a fix he undid is never applied on its own again on that phone (it stays an offer).
+  Every other version stays an offer. **A SILENT FIX CHANGES THE PRESCRIPTION ONLY (the lead's decision, 21 Dec 2026,
+  CSCS and "nothing changes silently")**: from a trial of the update road, only the weight (sets and reps only for a
+  version that needs them) of a slot whose exercise is the same in both is carried, in the weeks the fix lives in, never
+  heavier, never a weight he set or lifted; every exercise, its order and every warm-up drill stay, the version stamps
+  stay, and the rest of the new version is the "Update my plan" offer's. Nothing to carry: nothing written, nothing said.
+  **MARK A VERSION THERE, WITH ITS LINE IN `SAFETY_FIX_REACH`, IN THE SAME CHANGE THAT BUMPS `PLAN_ENGINE_VERSION` FOR A
+  SAFETY FIX.** 6 (D1's lighter first-session weights: the testing week alone, weight alone) is the first.
+  `test:safety-fix`, `verify:plan-update` G
 - Days, equipment, injuries (add / lasting / recovered), style, volume,
   other sports — both surfaces, proposed and confirmed — `rebuild-offer`,
   `profile-restore`, `coach-volume-schedule`, `injury-rebuild`,
