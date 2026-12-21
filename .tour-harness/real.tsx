@@ -194,6 +194,11 @@ const FREE_TODAY = new URLSearchParams(location.search).get('freetoday') === '1'
 // Monday, Tuesday, Thursday and Friday, so with ?muay=1 two lifting days carry a class. The fixture chooses the days; the
 // app chooses which carries the heavy legs.
 const CLASS_LIFT = new URLSearchParams(location.search).get('classlift') === '1'
+// The next Monday and Tuesday after the anchor, published so the class-day driver stands on days the page worked out.
+;(window as unknown as { __classLiftDays: unknown }).__classLiftDays = (() => {
+  const next = (dow: number) => { const d = anchorDate(); d.setDate(d.getDate() + ((dow - d.getDay() + 7) % 7 || 7)); return isoOf(d) }
+  return { monday: next(1), tuesday: next(2) }
+})()
 const availableIdx = new Set(CLASS_LIFT ? [1, 2, 4, 5] : FREE_TODAY
   ? [(todayIdx + 6) % 7, (todayIdx + 2) % 7, (todayIdx + 4) % 7, (todayIdx + 5) % 7]
   : [todayIdx, (todayIdx + 2) % 7, (todayIdx + 4) % 7, (todayIdx + 5) % 7])

@@ -38,6 +38,7 @@ const KEYS: Record<string, { clear: boolean; why: string }> = {
   user_profile_cache: { clear: true, why: "the old profile" },
   mesocycle_cache: { clear: true, why: "the old profile's mesocycle" },
   fitplan_onboarding_draft: { clear: true, why: 'THE INCIDENT — a kept draft restores every answer and arms Generate' },
+  fitplan_onboarding_numeric_draft: { clear: true, why: 'number boxes typed in setup but not yet saved (21 Dec 2026, O1); a new setup starts from nothing' },
   fitplan_last_tab: { clear: true, why: 'found by this gate: the old profile\'s last tab would greet the new one' },
   // Added 9 Oct 2026, and this gate is what asked the question: a question
   // the setup coach parked is handed to the FIRST chat after that setup. Left
@@ -211,7 +212,14 @@ console.log('\n2. handleReset clears exactly the keys marked clear:true')
     .map(a => /^['"]([^'"]+)['"]$/.exec(a)?.[1] ?? appConsts.get(a) ?? a)
   // The draft has its own module-level clearer rather than a removeItem call.
   const cleared = new Set(clearedLiterals)
-  if (/\bclearOnboardingDraft\(\)/.test(body)) cleared.add('fitplan_onboarding_draft')
+  if (/\bclearOnboardingDraft\(\)/.test(body)) {
+    cleared.add('fitplan_onboarding_draft')
+    // ...and every literal key that clearer itself removes (21 Dec 2026: the setup number boxes, O1), read off its body.
+    const store = readFileSync(join(ROOT, 'src/lib/onboarding-draft-store.ts'), 'utf8')
+    const at = store.indexOf('export function clearOnboardingDraft')
+    const fn = at >= 0 ? store.slice(at, store.indexOf('\n}', at)) : ''
+    for (const m of fn.matchAll(/localStorage\.removeItem\(\s*['"]([^'"]+)['"]\s*\)/g)) cleared.add(m[1])
+  }
   // And the kept copy for a fast open has its own (boot-cache.ts, 31 Oct 2026).
   if (/\bclearBootSnapshot\(\)/.test(body)) cleared.add('fitplan_boot_v1')
   if (/\bclearKeptWeeks\(\)/.test(body)) cleared.add('week-read-cache:v1')
