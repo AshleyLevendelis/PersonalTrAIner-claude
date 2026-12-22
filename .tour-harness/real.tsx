@@ -710,7 +710,7 @@ const loggedTarget = (() => {
   // Clearly below the plan's figure and clearly loadable: two plate pairs
   // down, which no rounding can land back on the plan's number.
   const liftedKg = Math.max(5, (ex.suggested_load_kg as number) - 5)
-  return { name: ex.name, planKg: ex.suggested_load_kg as number, liftedKg, sets: ex.sets }
+  return { name: ex.name, planKg: ex.suggested_load_kg as number, liftedKg, sets: ex.sets, reps: Math.min(...(ex.reps.match(/\d+/g) ?? ['1']).map(Number)) }
 })()
 ;(window as unknown as { __loggedTarget: unknown }).__loggedTarget = loggedTarget
 const effortTarget = (() => {
@@ -1335,9 +1335,9 @@ const db: Db = {
           id: `lg${i}`, user_id: PROFILE_ID, session_id: 'sess-logged',
           exercise_id: getExerciseId(loggedTarget.name), exercise_name: loggedTarget.name,
           set_number: i + 1, weight_kg: loggedTarget.liftedKg,
-          // ONE rep, so "hit the top of the range on every set" cannot be true
-          // whatever the range is — the hold branch, deterministically.
-          reps_completed: 1, is_bodyweight: false, is_warmup: false,
+          // The BOTTOM of the range on every set: a whole session, short of the top, so the hold branch whatever the range is.
+          // (It was one rep, which since 22 Dec 2026 is far short of any range and a step down.)
+          reps_completed: loggedTarget.reps, is_bodyweight: false, is_warmup: false,
           completed_at: new Date(anchorNowMs() - 2 * 86400000).toISOString(),
           date: isoOf(new Date(anchorNowMs() - 2 * 86400000)),
         }))

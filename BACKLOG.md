@@ -89,7 +89,10 @@ Newest first. One line each.
   already was; (5) in scope: pain, injuries, ceilings, pregnancy and who is barred are untouched.
   GATES THAT MISSED IT, corrected: `measure:load-progression` had a ticker that never pressed what the box held (**its ticker
   figures before 22 Dec 2026 are not comparable**); nine gates pinned the old sentence, the old box or the climbing range.
-  VERIFIED: @@VERIFIED@@
+  VERIFIED: `test:weights-that-rise` (108 checks; 38 mutations, 38 caught), `verify:rep-target` (8), `test:week-note` (2 more
+  mutations, both caught), every gate that reads these files (394, green), and 31 screen drivers around the card. Two of those
+  (`verify:what-a-pr-is`, `verify:past-day-log`) fail one check each, on the branch before this work too: another job's.
+  `verify:one-number`'s made-up session was one rep of a 10-13 and had pinned the box to it; it now does the bottom of the range.
   LEFT, named: (a) the weeks ahead still print climbing reps, so the plan view and the card can differ on reps (their
   weights are read by the card's own function); (b) a lift the plan rotates out for five to ten weeks
   still comes back at 90% or 80%, by the recorded rule; (c) a session answered "Too easy" with
@@ -150,8 +153,9 @@ Newest first. One line each.
   the next block now carries what he earned; (4) "raise only" for the weeks ahead changed, said in CLAUDE.md; no rep, load
   or set ceiling moved; (5) in scope: no pain, pregnancy or health wording touched; one stop made firmer, the help
   above.
-  VERIFIED: `test:weights-truth` (new, 70), `verify:weights-truth` (new, on the whole app at 390 and 360), and
-  `verify:chat-log-weight` (new, 12, the real function in Deno). MUTATIONS_LINE
+  VERIFIED: `test:weights-truth` (new, 117), `verify:weights-truth` (new, 28, on the whole app at 390 and 360), and
+  `verify:chat-log-weight` (new, 21, the real function in Deno). Mutations, all caught: 66 on the first, 14 on the function, 11 on the
+  screen driver. Eleven across the two gates were missed at first and their checks written again on a case where the thing binds.
   Gates that had missed or pinned the faults, corrected: `test:reforecast` (it held the next block still), `test:tools-2a`,
   `test:logged-reanchor`, `test:coach-promises` (source pins), `test:smart-blocks`, `test:what-a-pr-is`,
   `test:session-review` (units), and `test:logging-roundtrip`'s hand-written mirror of the server's weight order, which
