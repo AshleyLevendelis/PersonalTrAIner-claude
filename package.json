@@ -555,6 +555,8 @@
     "verify:chat-first-answer": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/chat-first-answer.mjs",
     "verify:profile-back": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/profile-back.mjs",
     "verify:profile-fixes": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/profile-fixes.mjs",
+    "verify:everyday-screens": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/everyday-screens.mjs",
+    "verify:setup-looks": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/setup-looks.mjs",
     "verify:home-tiles": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/home-tiles.mjs",
     "verify:past-day-log": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/past-day-log.mjs",
     "verify:memory-add": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/memory-add.mjs",

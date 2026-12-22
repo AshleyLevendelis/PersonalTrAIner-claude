@@ -233,7 +233,8 @@ const REVIEW = `(() => {
   const generate = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Generate My Plan')
   return {
     open: !!card, rows,
-    prompts: prompts.map(p => ({ text: p.textContent.trim(), inView: inView(p) })),
+    // The question on screen is drawn in up to three lines (lead-in, question, what follows it): read them together.
+    prompts: prompts.map(p => ({ text: (p.parentElement.querySelector(':scope > [data-onboarding-question]') ? [...p.parentElement.children].map(c => c.textContent.trim()).join(' ') : p.textContent).trim(), inView: inView(p) })),
     generate: generate ? { disabled: generate.disabled } : null,
     requests: window.__onbRequests.length,
     placeholder: document.querySelector('.ob-composer-fade input').placeholder,
@@ -929,6 +930,8 @@ await section(27, 'Up to 3, then back: a tangent gets three follow-ups before th
   check('the summary lists what the coach will remember', JSON.stringify(notes) === JSON.stringify(['Three years of Muay Thai, spars most weeks Forget', 'Works two night shifts a week Forget']), notes)
   check('...and says a note does not change the plan by itself', /don.t change your plan by themselves/.test(await ev(`document.querySelector('[data-testid="onboarding-notes"]')?.innerText ?? ''`)))
   await shot('summary-notes')
+  // The summary opens at its top (22 Dec 2026), so this row is a scroll down, as it is for him.
+  await ev(`document.querySelector('[aria-label="Forget: Works two night shifts a week"]')?.scrollIntoView({ block: 'center' })`); await wait(300)
   await tapEl(`document.querySelector('[aria-label="Forget: Works two night shifts a week"]')`, 'the Forget button')
   await wait(300)
   const after = (await evj(`__draft()`))?.pendingContextFacts?.map(f => f.displayText) ?? []

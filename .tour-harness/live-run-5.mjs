@@ -23,12 +23,14 @@
 // PORT 9771.
 // ---------------------------------------------------------------------------
 import { boot } from './session-driver-lib.mjs'
+import { OPEN_REST_FOLD_SCRIPT } from './driver-kit.mjs'
 
 const busy = await fetch('http://127.0.0.1:9771/json/version').then(() => true, () => false)
 if (busy) { console.error('    ✗ port 9771 already has a browser on it — another run of this driver is still alive'); process.exit(1) }
 
 const b = await boot({ debugPort: 9771, passed: 'Run 5: the greeting, the shopping card, Train anyway, a trained rest day and a past day all say what is true.' })
 const { ev, check, finish, tapExpr, q, byText, until, wait, load, tick, exerciseNames, shoot, beforeLoad } = b
+await beforeLoad(OPEN_REST_FOLD_SCRIPT)
 
 // The seed reads its mode off the address, so one registered script serves
 // every load. `run5` picks the rows; `trainedon` names a date to mark trained.

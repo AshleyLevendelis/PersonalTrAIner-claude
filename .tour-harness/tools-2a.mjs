@@ -156,7 +156,7 @@ check('6b. ...and a progress bar', await ev(`!!document.querySelector('[data-tes
 const history = await text('[data-testid="history-row"]')
 check('6c. "Session history" counts sessions and PRs', /Session history (\d+ sessions? logged \d+ PRs?|Everything you have logged)/.test(history ?? ''), history)
 const grocery = await text('[data-testid="grocery-row"]')
-check('6d. "Grocery list" counts items', /Grocery list (\d+ items? · \d+ checked|This week’s shopping)/.test(grocery ?? ''), grocery)
+check('6d. "Shopping list" counts items', /Shopping list (\d+ items? · \d+ checked|This week’s shopping)/.test(grocery ?? ''), grocery)
 const rowH = await ev(`[...document.querySelectorAll('[data-testid$="-row"]')].map(b => Math.round(b.getBoundingClientRect().height))`)
 check('6e. the rows are 64px', rowH.length === 3 && rowH.every(h => h >= 64), rowH)
 await tapExpr(q('[data-testid="grocery-row"]'))

@@ -21,6 +21,7 @@ import { createServer } from 'http'
 import { readFileSync, existsSync, writeFileSync } from 'fs'
 import { join, extname } from 'path'
 import { spawn } from 'child_process'
+import { OPEN_REST_FOLD_SCRIPT } from './driver-kit.mjs'
 
 const DIST = new URL('./dist/', import.meta.url).pathname
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
@@ -53,6 +54,7 @@ const check = (name, ok, detail) => {
 }
 
 await send('Page.enable'); await send('Runtime.enable')
+await send('Page.addScriptToEvaluateOnNewDocument', { source: OPEN_REST_FOLD_SCRIPT })
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
 
 

@@ -151,7 +151,7 @@ await until(`!!document.querySelector('[data-exercise-strip]')`, 12000); await w
 // RE-ANCHORED 12 Nov 2026 (Exercise Week X1): the week is the header and the strip, no card; a rest day has no Today card.
 const restHero = await ev(`(() => ({ strip: document.querySelectorAll('[data-exercise-strip] [data-strip-day]').length, weekPill: !!document.querySelector('[data-testid="week-pill"]'), card: !!document.querySelector('[data-exercise-hero]'), start: !!document.querySelector('[data-testid="hero-start"]') }))()`)
 check('C1. a rest day keeps the week — the strip and the Week pill — and offers no Start', restHero.strip === 7 && restHero.weekPill && !restHero.card && !restHero.start, restHero)
-check('C2. ...with its own day card under it (the week track, the quick log)', await ev(`!!document.querySelector('[data-testid="week-track"]') && !!document.querySelector('[data-testid="activity-quick-log"]')`))
+check('C2. ...with its own day card under it (the week track, and one tap to everything else)', await ev(`!!document.querySelector('[data-testid="week-track"]') && (!!document.querySelector('[data-testid="activity-quick-log"]') || !!document.querySelector('[data-testid="something-else-toggle"]'))`))
 await shoot('exercise-2a-rest-day')
 
 finish()
