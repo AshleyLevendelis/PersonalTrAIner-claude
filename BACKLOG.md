@@ -96,7 +96,7 @@ Newest first. One line each.
   already was; (5) in scope: pain, injuries, ceilings, pregnancy and who is barred are untouched.
   GATES THAT MISSED IT, corrected: `measure:load-progression` had a ticker that never pressed what the box held (**its ticker
   figures before 22 Dec 2026 are not comparable**); nine gates pinned the old sentence, the old box or the climbing range.
-  VERIFIED: `test:weights-that-rise` (129 checks; 55 mutations, 55 caught), `test:bodyweight-progression` (4 more, 4 caught), `verify:rep-target` (8), `test:week-note` (2 more
+  VERIFIED: `test:weights-that-rise` (129 checks; 54 mutations, 54 caught), `test:bodyweight-progression` (4 more, 4 caught), `verify:rep-target` (8), `test:week-note` (2 more
   mutations, both caught), every gate that reaches these files (@@G@@), and 31 screen drivers around the card. Two of those
   (`verify:what-a-pr-is`, `verify:past-day-log`) fail one check each, on the branch before this work too: another job's.
   `verify:one-number`'s made-up session was one rep of a 10-13 and had pinned the box to it; it now does the bottom of the range.
