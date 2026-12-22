@@ -417,6 +417,12 @@ export interface Exercise {
   /** (Item 6) The logged session (its id) whose re-forecast of this lift he UNDID: that same log never re-forecasts this
    *  lift again, on any phone, across a week or a block; a newer session does. Written on every row of the lift ahead. */
   forecast_undone?: string
+  /**
+   * WHAT THIS ROW SAID BEFORE THE RE-FORECAST WROTE IT, and the session it was written from (reforecast.ts, 22 Dec 2026):
+   * the plan's own number, which a corrected or deleted log goes back to and a lift the card held climbs back to. `read` is
+   * the sets as they stood then, so a set edited since is seen. Set and cleared only where a forecast is written.
+   */
+  forecast_base?: { kg: number; source?: Exercise['load_source']; log?: true; hold?: Exercise['load_hold']; session: string; date: string; read: string }
   /** (B5e F2) This week's number is the testing week's FIND-YOUR-WEIGHT price, for a lift never logged in an ordinary week
    *  of a plan that tests (mesocycle-edit.ts recomputeLoad): a starting guess, which the 28-week hold never records. */
   find_weight_price?: boolean

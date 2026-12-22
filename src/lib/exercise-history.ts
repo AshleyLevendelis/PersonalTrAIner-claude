@@ -182,7 +182,7 @@ export function historyRows(data: readonly Record<string, unknown>[], userId: st
     // a station under fatigue is not a strength test. History and bests still show them (progression off by default).
     .filter((r: { circuit?: boolean | null; completed_at: string; exercise_id?: string | null; set_number?: number | null }) =>
       !opts.progression || !isCircuitSet({ circuit: r.circuit, date: r.completed_at.slice(0, 10), exercise_id: r.exercise_id, set_number: r.set_number }, userId))
-    .map((r: { session_id: string; completed_at: string; set_number: number; weight_kg: number; reps_completed: number; rpe: number | null; is_bodyweight: boolean }) => ({
+    .map((r: { session_id: string; completed_at: string; set_number: number; weight_kg: number; reps_completed: number; rpe: number | null; is_bodyweight: boolean; added_load_kg?: number | null }) => ({
       session_id: r.session_id,
       date: opts.localDates ? getLocalDateString(new Date(r.completed_at)) : r.completed_at.slice(0, 10),
       set_number: r.set_number,
@@ -190,6 +190,9 @@ export function historyRows(data: readonly Record<string, unknown>[], userId: st
       reps_completed: r.reps_completed,
       rpe: r.rpe,
       is_bodyweight: r.is_bodyweight,
+      // THE BELT (22 Dec 2026): dropped here, so his added weight never reached the graph, the records or the list,
+      // against his 16 Sep ruling that added weight is the record once a belt goes on.
+      added_load_kg: r.added_load_kg == null ? null : Number(r.added_load_kg),
     }))
 }
 

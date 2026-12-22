@@ -10,6 +10,8 @@ export interface CarrySet {
   set_number: number
   weight_kg: number
   is_bodyweight?: boolean | null
+  /** What hung from the belt. A belted set is stored as weight 0, bodyweight, with this number beside it. */
+  added_load_kg?: number | null
 }
 
 export interface CarriedWeight {
@@ -48,6 +50,10 @@ export function carriedWeightFor(
   const plannedAbove = perSetLoadKg?.[above.set_number - 1]
   const plannedHere = perSetLoadKg?.[setNumber - 1]
   if (plannedAbove != null && plannedHere != null && plannedAbove !== plannedHere) return null
+  // A BELTED SET CARRIES ITS BELT (22 Dec 2026): it is stored as weight 0, bodyweight, with the added kilos beside it, so
+  // reading the weight alone turned +2.5 kg on set 1 into 0 in every box below it, and a tick saved that 0.
+  const added = Number(above.added_load_kg ?? 0)
+  if (added > 0) return { kg: added, isBodyweight: false, fromSet: above.set_number }
   const kg = Number(above.weight_kg)
   if (above.is_bodyweight || !(kg > 0)) return { kg: 0, isBodyweight: true, fromSet: above.set_number }
   return { kg, isBodyweight: false, fromSet: above.set_number }

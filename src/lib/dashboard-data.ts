@@ -19,10 +19,11 @@ import { sessionSetCount } from './session-count'
 import { getWeighInPicture, getEarliestWeightKg } from './nutrition-targets'
 import { getTotalForDate as getWaterTotalForDate } from './water-store'
 import { getPRCache, getRecordsBeaten, refreshPRCacheFromDB, type PRMetric, type RecordBeaten } from './pr-engine'
-import { formatLoad, labelModeForEntry, isPerSideLoad, type LoadLabelMode } from './load-prescription'
+import { formatLoad, labelModeForEntry, loadUnitWords, isPerSideLoad, type LoadLabelMode } from './load-prescription'
 import { getExerciseEntry } from './exercise-db'
 import { isTimedHold } from './hold-best'
 import { isMainLiftSlot } from './mesocycle-edit'
+import { todaysCardRows } from './todays-card-weights'
 import { breakDayKg, layoffStatus, NO_LAYOFF, type LayoffStatus } from './layoff'
 import { getLastWorkingSessionDate } from './set-log-store'
 import { getDoubleProgressionRecommendation } from './progression-engine'
@@ -217,6 +218,8 @@ export interface RecentPR {
   setReps?: number
   /** A timed hold (the catalogue prescribes it by time): `value` is seconds (device test, 29 Nov 2026, B10). */
   hold?: true
+  /** How its kilos are counted (" per hand"), when not a whole load: the unit travels with the number (22 Dec 2026). */
+  unit?: string
   date: string
 }
 
@@ -247,7 +250,7 @@ export function pickRecentPRs(beaten: RecordBeaten[], todayStr: string): RecentP
       Number(b.metric !== 'reps') - Number(a.metric !== 'reps')
       || gain(b) - gain(a)
       || b.date.localeCompare(a.date))
-    .map(r => ({ exerciseName: r.exerciseName, metric: r.metric, value: r.value, ...(r.setReps ? { setReps: r.setReps } : {}), ...(r.metric === 'reps' && isTimedHold(r.exerciseName) ? { hold: true as const } : {}), date: r.date }))
+    .map(r => ({ exerciseName: r.exerciseName, metric: r.metric, value: r.value, ...(r.setReps ? { setReps: r.setReps } : {}), ...(r.metric === 'reps' && isTimedHold(r.exerciseName) ? { hold: true as const } : {}), ...(r.metric === 'load' && loadUnitWords(r.exerciseName) ? { unit: loadUnitWords(r.exerciseName) } : {}), date: r.date }))
 }
 
 export interface WeightSeriesPoint {
@@ -346,6 +349,10 @@ function daysAgo(dateStr: string, todayStr: string): number {
 
 export interface LoadDashboardDataInput {
   profile: UserProfile
+  /** The profile the exercise card is given (running ease-offs laid over it), and whether that read landed: Home's lift
+   *  line reads today's weight as the card does (22 Dec 2026). Absent: `profile`, and a calibration ramp stands down. */
+  cardProfile?: UserProfile
+  adaptationsKnown?: boolean
   /**
    * Null when the trainee declined a body metric, so no calorie/protein
    * target can be computed. NOT a reason to withhold the whole dashboard —
@@ -404,6 +411,15 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
   const goalsP = early(getActiveGoals(profileId))
   const prRefreshP = refreshPRCacheFromDB(profileId).catch(() => {})
   const recentP = early(Promise.all([getRecentLogs(profileId, 35, todayStr), getRecentCardioLogs(profileId, 35, todayStr)]))
+  const loadedToday = (todayWorkoutDay?.exercises ?? []).filter(e => typeof e.suggested_load_kg === 'number' && (e.suggested_load_kg ?? 0) > 0)
+  // TODAY'S ROWS AS TODAY'S CARD SHOWS THEM (22 Dec 2026; todays-card-weights.ts, the card's own reader): Home said "Squat
+  // from ~72.5kg" over a card that said 70, because the line read the printed plan. Null when not read in time.
+  const breakP: Promise<LayoffStatus | null> = loadedToday.length === 0 ? Promise.resolve(null)
+    : getLastWorkingSessionDate(profileId, todayStr).then(last => layoffStatus(last, todayStr)).catch(() => null)
+  const cardRowsP = breakP.then(status => loadedToday.length === 0 ? null : todaysCardRows({
+    profileId, today: todayStr, liveWeek, workout: todayWorkoutDay, liveWeekPlan: activeWeekDays, mesocycle, planCreatedAt,
+    currentWeek: liveWeekData, profile: input.cardProfile ?? profile, layoff: status ?? NO_LAYOFF,
+  }, { known: { layoff: status != null, adaptations: input.adaptationsKnown ?? false } })).catch(() => null)
   const notesP = early(Promise.resolve(supabase
     .from('workout_sessions')
     .select('*')
@@ -498,10 +514,10 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
   // 27.5. The same break status the card reads (the last working session before today), and the same easing
   // (breakDayKg): from last time's weight where the lift has one (week 2 on, as the card asks), else from the printed
   // figure. A failed read eases nothing, as on the card.
-  const loadedToday = (todayWorkoutDay?.exercises ?? []).filter(e => typeof e.suggested_load_kg === 'number' && (e.suggested_load_kg ?? 0) > 0)
-  const breakStatus: LayoffStatus = loadedToday.length === 0
-    ? NO_LAYOFF
-    : await getLastWorkingSessionDate(profileId, todayStr).then(last => layoffStatus(last, todayStr)).catch(() => NO_LAYOFF)
+  // ...AND EVERY OTHER DAY THE CARD'S WEIGHT TOO (22 Dec 2026): the rows are the card's own (cardRowsP above). The easing
+  // below is only for a day whose card could not be read in time.
+  const cardRows = await cardRowsP
+  const breakStatus: LayoffStatus = cardRows ? NO_LAYOFF : await breakP ?? NO_LAYOFF
   const lastLogged = new Map<string, number>()
   if (breakStatus.band !== 'none' && liveWeek > 1) {
     await Promise.all(loadedToday.map(async e => {
@@ -513,7 +529,8 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
     .map(e => {
       const entry = getExerciseEntry(e.name)
       // A WEIGHT HE SET HIMSELF (item 12) is the card's as he set it, never eased (the review, 28 Nov 2026).
-      const kg = e.weight_set_by_user ? e.suggested_load_kg as number : breakDayKg(e.suggested_load_kg as number, lastLogged.get(e.name) ?? null, breakStatus, entry)
+      const shown = cardRows?.find(r => r.name === e.name)?.suggested_load_kg
+      const kg = shown != null ? shown : e.weight_set_by_user ? e.suggested_load_kg as number : breakDayKg(e.suggested_load_kg as number, lastLogged.get(e.name) ?? null, breakStatus, entry)
       const logged = nonWarmupToday
         .filter(l => l.exercise_name === e.name && !l.is_bodyweight && (l.drop_index ?? 0) === 0 && Number(l.weight_kg) > 0)
         .map(l => Number(l.weight_kg))
@@ -827,7 +844,8 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
         asOf: todayStr,
         days: {
           [yesterdayStr]: dayBriefOf(null, dayNameOf(yesterdayStr), activities),
-          [todayStr]: dayBriefOf(todayWorkoutDay, dayNameOf(todayStr), activities),
+          // Today's lift at the weight his card shows, as Home's own line (cardRowsP).
+          [todayStr]: dayBriefOf(todayWorkoutDay && cardRows ? { ...todayWorkoutDay, exercises: cardRows } : todayWorkoutDay, dayNameOf(todayStr), activities),
           [tomorrowStr]: dayBriefOf(tomorrowWorkoutDay, tomorrowName, activities),
         },
         pattern: patternAheadOf({

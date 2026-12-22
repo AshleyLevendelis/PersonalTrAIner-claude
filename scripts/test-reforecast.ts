@@ -115,8 +115,16 @@ console.log('\n1. A logged session raises the weeks ahead, one session\'s move a
   check(`every week ahead at most 1.1x his heaviest (${(HEAVY * 1.1).toFixed(1)})`, [B + 1, B + 2].every(k => (kgOf(r.next, k, BENCH) ?? 0) <= HEAVY * 1.1 + 1e-9))
   const d = kgOf(r.next, DLW, BENCH)
   check(`the deload keeps its fraction of the new last loading week (${d}, ~${(n3 * DELOAD_LOAD_FRACTION).toFixed(1)})`, d != null && Math.abs(d - n3 * DELOAD_LOAD_FRACTION) <= smallestStepKg(bench) + 1e-9, d)
-  const untouched = [1, 2, B, DLW + 1].every(k => JSON.stringify(plan.find(w => w.week_number === k)) === JSON.stringify(r.next.find(w => w.week_number === k)))
-  check('the current week, earlier weeks and the next block are untouched', untouched)
+  const untouched = [1, 2, B].every(k => JSON.stringify(plan.find(w => w.week_number === k)) === JSON.stringify(r.next.find(w => w.week_number === k)))
+  check('the current week and earlier weeks are untouched', untouched)
+  // THE NEXT BLOCK FOLLOWS HIS LOG TOO (22 Dec 2026, test:weights-truth 4 has the numbers): only ever up from a session like
+  // this one, only the lift he trained, and never more than one session's move past this block's last loading week.
+  const others = (w: MesocycleWeek) => JSON.stringify(w.days.map(d => d.exercises.map(e => (e.name === BENCH ? e.name : e))))
+  const blockAfter = plan.filter(w => w.block_number === 3)
+  const n3reach = sessionRaiseCeilingKg(n3, getLoadIncrementKg(bench, categorize(bench), n3), shape)
+  check(`the next block opens on his log (${kgOf(plan, DLW + 1, BENCH)} -> ${kgOf(r.next, DLW + 1, BENCH)}, at most ${n3reach}), and no other lift in it moves`,
+    blockAfter.length > 0 && blockAfter.every(w => (kgOf(r.next, w.week_number, BENCH) ?? 0) >= (kgOf(plan, w.week_number, BENCH) ?? 0) && others(w) === others(r.next.find(x => x.week_number === w.week_number)!))
+    && (kgOf(plan, DLW + 1, BENCH) == null || kgOf(r.next, DLW + 1, BENCH)! <= Math.max(n3reach, kgOf(plan, DLW + 1, BENCH)!) + 1e-9), [kgOf(plan, DLW + 1, BENCH), kgOf(r.next, DLW + 1, BENCH), n3reach])
   check(`it says what moved, once (${r.moves.map(m => `${m.name} w${m.weekNumber} ${m.fromKg}->${m.toKg}`).join('; ')})`, r.moves.length === 1 && r.moves[0].weekNumber === B + 1 && r.moves[0].toKg === n2 && r.sources[0] === `${BENCH}|${strong.sessionId}`, [r.moves, r.sources])
   // ITEM 5: a forecast week is the plan's forecast, never his history.
   const fw = rowOf(r.next, B + 1, BENCH)!

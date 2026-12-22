@@ -23,7 +23,8 @@ import { formatLoad, isLowerBodyMovement, labelModeForEntry } from './load-presc
 import { activityDays, activityCountsAsLoad } from './concurrent-activity'
 import type { stuckLifts, lowProtein } from './coach-patterns'
 import { bestOption, type OptionKey, type ProgressionRead } from './progression-options'
-import { personalBest, type BestReading } from './coach-voice'
+import type { BestReading } from './coach-voice'
+import { bestFor } from './hold-best'
 import type { PRMetric } from './pr-engine'
 
 export interface DayBrief {
@@ -166,6 +167,6 @@ export function weekBestsOf(prs: readonly { exerciseName: string; metric: PRMetr
   const bests = prs
     .filter(r => r.date >= monday && r.date <= today && r.value > 0)
     .slice(0, 2)
-    .map(r => ({ lift: r.exerciseName, best: personalBest(readingOf(r)) }))
+    .map(r => ({ lift: r.exerciseName, best: bestFor(r.exerciseName, readingOf(r)) }))
   return { monday, bests }
 }

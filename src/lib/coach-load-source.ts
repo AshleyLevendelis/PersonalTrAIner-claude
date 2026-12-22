@@ -16,6 +16,9 @@
 // then his own log, then the plan's stored source.
 // ---------------------------------------------------------------------------
 import type { Exercise, WorkoutDay } from './types'
+import { getExerciseEntry, getExerciseId } from './exercise-db'
+import { carriedWeightFor, type CarrySet } from './set-row'
+import type { CardWeight } from '../../supabase/functions/_shared/today-card-weight'
 import { easyAskQuestion, pickedEasyStep, type EasyAsk } from './easy-ask'
 
 export type CoachLoadSourceKey =
@@ -46,7 +49,7 @@ export interface LiveLoadFacts {
  * history (the lead's review of round 7, M6: a never-logged bench reached the coach as "from your own logged sets").
  */
 export function liveLoadFactsFromCard(
-  card: { loads: Record<string, number>; notes: Record<string, { note?: string; staleEased?: boolean; related?: string; bodyweight?: unknown; easyAsk?: EasyAsk }> },
+  card: { loads: Record<string, number>; notes: Record<string, { note?: string; staleEased?: boolean; related?: string; firstTime?: boolean; bodyweight?: unknown; easyAsk?: EasyAsk }> },
   breakEases: boolean,
   /** The steps he picked today on the card (todays-card-weights readEasySteps): an answered question is no longer asked. */
   picked: Record<string, number> = {},
@@ -57,7 +60,7 @@ export function liveLoadFactsFromCard(
   }))
   return {
     breakEases,
-    fromLog: new Set(Object.keys(card.loads).filter(name => !card.notes[name]?.related)),
+    fromLog: new Set(Object.keys(card.loads).filter(name => !card.notes[name]?.related && !card.notes[name]?.firstTime)),
     staleEased: new Set(Object.entries(card.notes).filter(([, n]) => n.staleEased).map(([name]) => name)),
     related: new Map(Object.entries(card.notes).flatMap(([name, n]) => n.related ? [[name, n.related] as [string, string]] : [])),
     bodyweightNext: new Map(Object.entries(card.notes).flatMap(([name, n]) => n.bodyweight && n.note ? [[name, n.note] as [string, string]] : [])),
@@ -194,4 +197,20 @@ export function buildCoachLiftDoses(input: {
     }
   }
   return out
+}
+
+/**
+ * WHAT TODAY'S CARD HOLDS FOR EACH LIFT, for a set he tells the coach without a weight (22 Dec 2026; the server reads it
+ * through _shared/today-card-weight.ts): the set he just logged where there is one, as the card's next box carries it, else
+ * the row's own weight. Null rows (not read in time) send none, and the server falls back as before.
+ */
+export function cardWeightsForChat(rows: readonly Exercise[] | null | undefined, setsFor: (exerciseId: string, name: string) => readonly CarrySet[]): CardWeight[] {
+  return (rows ?? []).map(ex => {
+    const logged = setsFor(ex.id ?? getExerciseId(ex.name), ex.name)
+    const next = Math.max(0, ...logged.map(s => s.set_number)) + 1
+    const carry = carriedWeightFor(next, logged, ex.per_set_load?.map(s => s.load_kg))
+    const belt = getExerciseEntry(ex.name)?.accepts_added_load === true
+    const kg = carry ? (carry.kg > 0 ? carry.kg : null) : ex.per_set_load?.[next - 1]?.load_kg ?? ex.suggested_load_kg ?? null
+    return belt ? { name: ex.name, kg: null, added_kg: carry ? kg : ex.suggested_added_load_kg ?? null, belt: true } : { name: ex.name, kg }
+  })
 }

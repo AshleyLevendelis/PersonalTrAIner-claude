@@ -272,7 +272,11 @@ export function makeSmartBlockController(live: SmartBlockLive): SmartBlockContro
       // HOME'S COUNT over the ended block's dates (tallySessions): a session trained on another day is a session done.
       const block = tallySessions(facts.days, from, live.today)
       const lifts: Record<string, LiftSessionPoint[]> = {}
-      for (const [name, pts] of Object.entries(facts.lifts)) lifts[name] = pts.filter(p => p.date >= from && p.date < live.today)
+      // "HIS LIFTS WENT DOWN" IS READ OFF THE LOADING WEEKS (22 Dec 2026): the block ends on its deload, so its lighter
+      // weight, always last, read as every lift falling. A testing week is a search. His local dates, as every date here.
+      const light = endedWeeks.filter(w => w.is_deload || w.isCalibrationWeek).map(w => weekStart(live, w.week_number)).filter((d): d is string => !!d)
+      const inLightWeek = (date: string) => light.some(start => date >= start && date < addDays(start, 7))
+      for (const [name, pts] of Object.entries(facts.lifts)) lifts[name] = pts.filter(p => p.date >= from && p.date < live.today && !inLightWeek(p.date))
       blockEnd = readBlockEnd({ scheduled: block.due, done: block.done, mainLifts: lifts })
     }
 

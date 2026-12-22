@@ -35,7 +35,8 @@ import { blockShape, parseConditioningInterval, ROUND_PRESETS, roundLogAt } from
 import { roundsOfLine } from '@/lib/rounds-of'
 import { takeWatchRoundLog, WATCH_TIMER_LOG } from '@/lib/timer-store'
 import { splitActivity } from '@/lib/cardio-lines'
-import type { WorkoutDay, MesocycleWeek, EquipmentAccess } from '@/lib/types'
+import type { WorkoutDay, MesocycleWeek, EquipmentAccess, UserProfile } from '@/lib/types'
+import { useTodaysCardRows } from '@/hooks/useTodaysCardRows'
 import type { RoundLogSummary } from '@/lib/timer-engine'
 import { AddUnplannedWork } from '@/components/exercise/AddUnplannedWork'
 import { CircuitOffer } from '@/components/exercise/CircuitOffer'
@@ -121,6 +122,10 @@ export interface ToolsTabProps {
   liveWeek?: number
   /** The kit tier, so the cardio quick picks on the "log this round" sheet are ones the person can do. */
   equipmentAccess?: EquipmentAccess
+  /** What the exercise card is given (running ease-offs laid over), and whether that read landed: the plate card reads
+   *  today's weight as the exercise card does. */
+  cardProfile?: UserProfile
+  adaptationsKnown?: boolean
   /** When the plan began, so "is today's session still due" is the same answer Today gives. */
   planCreatedAt?: string
   /** App's logsVersion: bumped by a day write made elsewhere (the coach moving a session), so Tools re-reads today. */
@@ -132,7 +137,7 @@ export interface ToolsTabProps {
 /** Stable identity, so a missing plan does not hand the week hook a fresh array each render. */
 const EMPTY_PLAN: WorkoutDay[] = []
 
-export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipmentAccess, planCreatedAt, logsVersion, onLogsUpdated }: ToolsTabProps) {
+export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipmentAccess, planCreatedAt, logsVersion, onLogsUpdated, cardProfile, adaptationsKnown }: ToolsTabProps) {
   const timers = useTimers()
   // The session facade already owns "which day is it" (frozen at session
   // start, dev-clock aware). Deriving it again here from a fresh Date would
@@ -351,9 +356,16 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
   // do, else the next one this week, else next week's plan. A HOOK, so it sits
   // ABOVE the full-screen early return: below it, going full screen changed
   // the hook count and the whole tab crashed (found by verify:tools-timer).
+  // TODAY'S AT THE WEIGHT TODAY'S CARD SHOWS (22 Dec 2026; the card's own reader): it read the printed plan, so it loaded
+  // 92.5 kg under a card that said 85. A day ahead has no card yet and keeps the plan's number.
+  const todayAsCard = useTodaysCardRows({
+    profileId, today: todayDate, liveWeek: liveWeek ?? 1, workout: todaysSession, liveWeekPlan: liveDays, mesocycle, planCreatedAt,
+    profile: cardProfile, adaptationsKnown, refreshToken: logsVersion,
+  })
   const nextLift = useMemo(() => nextBarbellLift(
-    week.days, todayDate, mesocycle?.find(w => w.week_number === (liveWeek ?? 1) + 1)?.days,
-  ), [week.days, todayDate, mesocycle, liveWeek])
+    todayAsCard ? week.days.map(d => (d.date === todayDate ? { ...d, session: todayAsCard } : d)) : week.days,
+    todayDate, mesocycle?.find(w => w.week_number === (liveWeek ?? 1) + 1)?.days,
+  ), [week.days, todayAsCard, todayDate, mesocycle, liveWeek])
 
   if (roundLive && timers.roundFullScreen) {
     // NO `relative` AND NO minHeight HERE. Both used to be, and together they

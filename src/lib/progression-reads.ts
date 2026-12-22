@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 import { getExerciseEntry } from './exercise-db'
 import { categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg } from './load-prescription'
-import { stuckLifts, type PatternSet, type PrescribedFor } from './coach-patterns'
+import { stuckLifts, patternSets, type PatternSet, type PrescribedFor } from './coach-patterns'
 import { readProgression, type LiftSession, type ProgressionRead, type WeekKind } from './progression-options'
 import { tooEasyMove } from './progression-engine'
 import type { LifterContext } from './lifter-context'
@@ -17,7 +17,7 @@ import type { LifterContext } from './lifter-context'
 /** A lift's sessions, oldest first, working sets only (the same filter coach-patterns uses). */
 function liftSessionsOf(sets: readonly (PatternSet & { rpe?: number | null; set_number?: number })[], name: string): LiftSession[] {
   const byDate = new Map<string, LiftSession>()
-  const rows = sets
+  const rows = patternSets(sets)
     .filter(s => s.exercise_name === name && !s.is_warmup && !((Number(s.drop_index) || 0) > 0) && Number(s.weight_kg) > 0 && Number(s.reps_completed) > 0 && (!s.unit || s.unit === 'reps'))
     .sort((a, b) => a.date.localeCompare(b.date) || (a.set_number ?? 0) - (b.set_number ?? 0))
   for (const s of rows) {

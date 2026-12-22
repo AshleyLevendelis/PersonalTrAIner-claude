@@ -25,6 +25,7 @@ import { getExerciseEntry, getExerciseId, isIndicatedFor, type ExerciseEntry } f
 import { getLastSessionSets } from './set-log-store'
 import { rampHoldsToday, rampTodayOf, type RampToday } from './ramp-today'
 import { rampSchemeFor } from './warmup'
+import { assistanceToday, type AssistedSession } from './assistance-hold'
 import type { TrainingExperience } from './types'
 import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import type { RelatedCardArgs, RelatedCardWeight } from './related-lift-price'
@@ -50,11 +51,16 @@ export async function mainSlotLastDate(
 /** `related`: the lift the number came from, when today's weight is a related lift's (related-lift-price.ts). */
 export interface CardNote {
   note: string; didProgress: boolean; findWeight?: boolean; staleEased?: boolean; related?: string
+  /** Never logged: the number is a start, not his history (22 Dec 2026: it read "from your last session" over "First time
+   *  on this lift"). */
+  firstTime?: boolean
   /** Reps first (progression-engine.ts stepsEarned): today's rep target past the plan's top, shown on the row. */
   repsTarget?: number
   /** A bodyweight lift's next step from his log (bodyweight-progression.ts): its kind, and an added load OFFERED (the
    *  total for today, and what the row carries before he taps). */
   bodyweight?: { kind: BodyweightStepKind; offerKg?: number; fromKg?: number }
+  /** An assisted lift's help today, where his last session keeps it above the plan's (assistance-hold.ts). */
+  assistKg?: number
   /** The lift looked clearly too easy (his playbook, 19 Dec 2026): the card asks which step to take today. */
   easyAsk?: EasyAsk
 }
@@ -284,9 +290,26 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         return [ex.name, priced, 'first'] as const
       })
 )
+    // THE ASSISTED LIFTS, on their own road: their number is help, so it is held UP (assistance-hold.ts).
+    const helped = await Promise.all(workout.exercises.filter(ex => (ex.suggested_assistance_kg ?? 0) > 0 || ex.assistance_ready_to_graduate).map(async ex => {
+      const sessions: AssistedSession[] = []
+      let before = today
+      for (let i = 0; i < 5; i++) {
+        const rows = (await planLast(ex, ex.id ?? getExerciseId(ex.name), before)).filter(r => !r.is_warmup && (r.drop_index ?? 0) === 0)
+        const date = rows[0]?.date
+        if (!date) break
+        const slot = slotOn(ex.name, date)?.days.flatMap(d => d.exercises).find(e => e.name === ex.name)
+        // Before this plan held the lift there is no number to start from.
+        if (slot?.suggested_assistance_kg == null) break
+        sessions.unshift({ sets: rows, printedKg: slot.suggested_assistance_kg, range: repRange(slot.reps), prescribedSets: slot.sets })
+        before = date
+      }
+      return [ex.name, assistanceToday(ex.suggested_assistance_kg ?? 0, repRange(ex.reps)?.[0] ?? null, sessions)] as const
+    }))
     const nextLoads: Record<string, number> = {}
     const nextAdded: Record<string, number> = {}
     const nextNotes: Record<string, CardNote> = {}
+    for (const [name, help] of helped) if (help) nextNotes[name] = { note: help.note, didProgress: false, assistKg: help.kg }
     // THE 28-WEEK HOLD'S "LAST TIME" AFTER A DELOAD (B5, item 6): the last LOADING session's weight, never the deload's.
     const holdAnchors: Record<string, number> = {}
     for (const [name, rec, kind] of results) {
@@ -305,7 +328,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       if (kind === 'first') {
         const f = rec as { kg: number; note: string }
         nextLoads[name] = f.kg
-        nextNotes[name] = { note: f.note, didProgress: false, findWeight: true }
+        nextNotes[name] = { note: f.note, didProgress: false, findWeight: true, firstTime: true }
         continue
       }
       if (kind === 'related') {
@@ -556,6 +579,14 @@ export async function nextSessionLines(
   return names.flatMap(n => out.filter(([m]) => m === n))
 }
 
+/**
+ * THE LAST BLOCK'S HOLD, SAID ONLY WHILE IT IS TODAY'S WEIGHT (22 Dec 2026): "Held steady at 40kg" stood over a card that
+ * had moved on to 42.5 from his log. The printed number is the held one, so a card weight that differs has its own line.
+ */
+export function blockHoldNoteToday(ex: Pick<Exercise, 'block_hold_note' | 'suggested_load_kg'>, shownKg: number | null | undefined): string | null {
+  return ex.block_hold_note && (shownKg == null || shownKg === ex.suggested_load_kg) ? ex.block_hold_note : null
+}
+
 /** A card line read the day after: the card's "last time" is the session just finished, and its "today" is next time. */
 export function fromFinishCard(note: string): string {
   return note
@@ -790,7 +821,7 @@ export function readEasySteps(profileId: string | null | undefined, date: string
     return v && typeof v === 'object' ? v as Record<string, number> : {}
   } catch { return {} }
 }
-function readTakenOffers(profileId: string | null | undefined, date: string): Record<string, number> {
+export function readTakenOffers(profileId: string | null | undefined, date: string): Record<string, number> {
   if (!profileId) return {}
   try {
     const v = JSON.parse(localStorage.getItem(addedOfferKey(profileId, date)) ?? '{}')
@@ -869,15 +900,23 @@ export function liveRowExercise(
     ? ex.suggested_load_kg : null
   const progressedLoad = progressedLoads[ex.name]
     ?? (printedEasedFrom != null ? easeWeightKg(printedEasedFrom, layoff, getExerciseEntry(ex.name)) : undefined)
-  const loaded = progressedLoad != null
+  const priced = progressedLoad != null
     ? withWorkingLoadKg(withAdded, progressedLoad, profile)
     : withAdded
+  // A FIND-YOUR-WEIGHT ROW DOES NOT CLIMB (22 Dec 2026): set 1 IS the weight the card names, and each later box waits for
+  // how it felt. In a strength week the whole climbing set was scaled to it, so the card said "start at 85" and set 1's box
+  // held 70, which the tick logged.
+  const loaded = notes?.[ex.name]?.findWeight && priced.per_set_load && priced.suggested_load_kg != null && priced.suggested_load
+    ? { ...priced, per_set_load: priced.per_set_load.map(s => ({ ...s, load_kg: priced.suggested_load_kg!, display: priced.suggested_load! })) }
+    : priced
   // WHERE A RELATED LIFT PRICED IT (30 Nov 2026): said on the row itself, so every reader of today's row (the card,
   // the coach) can name the lift the number came from. Render-time only; never written to the plan.
   const relatedFrom = notes?.[ex.name]?.related
   const rowEx = relatedFrom && progressedLoad != null && printedEasedFrom == null
     ? { ...loaded, load_source: 'related_lift' as const, load_source_from: relatedFrom }
     : loaded
+  const assistKg = notes?.[ex.name]?.assistKg
+  if (assistKg != null) return { rowEx: { ...rowEx, suggested_assistance_kg: assistKg, assistance_ready_to_graduate: false }, printedEasedFrom, progressedLoad }
   return { rowEx: withRepsTarget(rowEx, notes?.[ex.name]?.repsTarget), printedEasedFrom, progressedLoad }
 }
 

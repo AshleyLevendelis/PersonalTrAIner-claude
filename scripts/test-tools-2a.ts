@@ -159,8 +159,8 @@ console.log('\n5. The tab is wired to them, and to its live sources\n')
   check('none of the mock\'s numbers are typed in',
     !/16 weeks|block 1 of 4|6\/14|14 items|3 PRs|5 sessions|72\.5|Deadlifts/.test(tools + card), (tools + card).match(/16 weeks|block 1 of 4|6\/14|14 items|3 PRs|5 sessions|72\.5|Deadlifts/g))
   // THE PLATE CARD.
-  check('the plate card starts on the next barbell lift, or the default with no name',
-    /nextBarbellLift\(\s*week\.days, todayDate/.test(tools) && /liftName=\{nextLift\?\.name \?\? null\}/.test(tools) && /startKg=\{nextLift\?\.kg \?\? PLATE_CARD_DEFAULT_KG\}/.test(tools))
+  check('the plate card starts on the next barbell lift (today as the card draws it), or the default with no name',
+    /nextBarbellLift\(\s*todayAsCard \? week\.days\.map\(d => \(d\.date === todayDate \? \{ \.\.\.d, session: todayAsCard \} : d\)\) : week\.days,\s*todayDate/.test(tools) && /liftName=\{nextLift\?\.name \?\? null\}/.test(tools) && /startKg=\{nextLift\?\.kg \?\? PLATE_CARD_DEFAULT_KG\}/.test(tools))
   check('...its chips are eachSidePlates of the weight shown, and the stepper is stepPlateKg',
     /const plates = eachSidePlates\(kg\)/.test(card) && /stepPlateKg\(k, -1\)/.test(card) && /stepPlateKg\(k, 1\)/.test(card))
   check('...and tapping it opens the full calculator on that weight',

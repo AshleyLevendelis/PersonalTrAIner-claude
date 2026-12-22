@@ -12,7 +12,7 @@
 import { getExerciseEntry } from './exercise-db'
 import { anchorDifficultyBump } from './movement-difficulty'
 import { isMalformedZeroWeight, SESSION_ROW_DEFAULT_MINUTES } from './set-log-store'
-import { loadingMode, roundToPlate, getEquipmentFloorKg, isUnverifiedLoadSource, labelModeForEntry, plateStepKg } from './load-prescription'
+import { loadingMode, roundToPlate, getEquipmentFloorKg, isUnverifiedLoadSource, labelModeForEntry, plateStepKg, kgWords } from './load-prescription'
 import type { Exercise, ExerciseSetLog, WorkoutDay } from './types'
 import type { WarmupItem } from './warmup'
 
@@ -764,23 +764,26 @@ export function computeOffPlanWork(
  * structurally shaped like the fields it reads, so a history-view row that
  * isn't a full ExerciseSetLog can still be formatted without a cast. */
 export function formatCompletedSummary(
-  sets: { set_number: number; weight_kg: number; reps_completed: number; is_bodyweight: boolean; unit?: 'reps' | 'seconds' | 'meters' | null }[],
+  sets: { set_number: number; weight_kg: number; reps_completed: number; is_bodyweight: boolean; unit?: 'reps' | 'seconds' | 'meters' | null; added_load_kg?: number | null; exercise_name?: string }[],
+  /** The lift, for its unit ("per hand"), where the rows do not name it themselves. */
+  exerciseName?: string,
 ): string {
   const ordered = [...sets].sort((a, b) => a.set_number - b.set_number)
   // A HOLD'S SECONDS AND A CARRY'S METRES CARRY THEIR UNIT (QA walk Q3, 11 Dec 2026): the set row stores both in the
   // reps box, and Session history read a 30-second Side Plank as "30, 30, 30" and a 40 m carry as "24kg×40". A number
   // never reaches a screen without its unit.
   const amount = (s: (typeof ordered)[number]) => s.unit === 'seconds' ? `${s.reps_completed}s` : s.unit === 'meters' ? `${s.reps_completed} m` : `${s.reps_completed}`
-  if (ordered.every(s => s.is_bodyweight)) {
-    return `Bodyweight × ${ordered.map(amount).join(', ')}`
-  }
-  const groups: { weight: number; amounts: string[] }[] = []
+  // THE BELT IS SAID (22 Dec 2026): a set at +10 kg read "Bodyweight × 9", so months of added weight looked like none.
+  const beltOf = (s: (typeof ordered)[number]) => (s.is_bodyweight && Number(s.added_load_kg ?? 0) > 0 ? Number(s.added_load_kg) : 0)
+  const loadOf = (s: (typeof ordered)[number]) => beltOf(s) > 0 ? `Bodyweight +${beltOf(s)}kg`
+    : s.is_bodyweight ? 'Bodyweight' : kgWords(s.exercise_name ?? exerciseName, s.weight_kg)
+  const groups: { load: string; amounts: string[] }[] = []
   for (const s of ordered) {
     const last = groups[groups.length - 1]
-    if (last && last.weight === s.weight_kg) last.amounts.push(amount(s))
-    else groups.push({ weight: s.weight_kg, amounts: [amount(s)] })
+    if (last && last.load === loadOf(s)) last.amounts.push(amount(s))
+    else groups.push({ load: loadOf(s), amounts: [amount(s)] })
   }
-  return groups.map(g => `${g.weight}kg × ${g.amounts.join(', ')}`).join(' · ')
+  return groups.map(g => `${g.load} × ${g.amounts.join(', ')}`).join(' · ')
 }
 
 /**

@@ -32,7 +32,7 @@ import type { PrescribedLoadSource } from '@/lib/load-prescription'
 // when estimate — this renders a real glyph for every state that has copy).
 // ---------------------------------------------------------------------------
 
-export type LoadSource = PrescribedLoadSource | 'logged' | 'related_lift' | 'eased' | 'eased_lift'
+export type LoadSource = PrescribedLoadSource | 'logged' | 'related_lift' | 'first_time' | 'eased' | 'eased_lift'
 
 const ESTIMATE_CHIP_CLASS = 'border-dashed border-muted-foreground/40 text-muted-foreground/70'
 // Fainter still than an estimate, and italic: the visual order on screen has
@@ -42,7 +42,7 @@ const CONFIDENT_CHIP_CLASS = 'border-foreground/25 bg-foreground/5 text-foregrou
 
 export function loadChipClass(source: LoadSource | undefined): string {
   if (source === 'assumed_body') return ASSUMED_CHIP_CLASS
-  return source === 'estimate' ? ESTIMATE_CHIP_CLASS : CONFIDENT_CHIP_CLASS
+  return source === 'estimate' || source === 'first_time' ? ESTIMATE_CHIP_CLASS : CONFIDENT_CHIP_CLASS
 }
 
 export function loadSourceLabel(source: LoadSource | undefined, calibration = false): string | null {
@@ -62,6 +62,8 @@ export function loadSourceLabel(source: LoadSource | undefined, calibration = fa
   // second names the number — and a number named as a point reads as a
   // target (Ashley, 10 Sep 2026, after a session that was too light).
   if (source === 'estimate' && calibration) return 'start here'
+  // NEVER LOGGED, OUTSIDE THE TESTING WEEK (todays-card-weights.ts firstExposure): the same words, for the same reason.
+  if (source === 'first_time') return 'start here'
   if (source === 'estimate') return 'suggested'
   if (source === 'known_weight') return 'you told us'
   if (source === 'logged') return 'from your last session'
@@ -149,6 +151,9 @@ function explainerFor(source: LoadSource | undefined, loadGuidance?: string, cal
   }
   if (source === 'logged') {
     return 'Calculated from your last session on this lift.' + (loadGuidance ? ` ${loadGuidance}` : '')
+  }
+  if (source === 'first_time') {
+    return 'You have not logged this lift yet, so this is where to begin. After each set, tap how it felt and the app sets the next weight.' + (loadGuidance ? ` ${loadGuidance}` : '')
   }
   if (source === 'related_lift') {
     return "Not logged yet, so it starts from the same lift on your other kit, on the light side. Log it and it follows your numbers." + (loadGuidance ? ` ${loadGuidance}` : '')
@@ -285,7 +290,7 @@ export function LoadChip({
           </>
         ) : ex.suggested_load && (
           <span className={`inline-flex items-center gap-0.5 rounded border px-1 py-0 text-[0.625rem] leading-4 ${loadChipClass(source)}`} data-testid={calibration ? 'probe-chip' : undefined}>
-            <Dumbbell className="size-2.5" />{calibration && source === 'estimate' ? `Set 1 · start at ${ex.suggested_load}` : ex.suggested_load}
+            <Dumbbell className="size-2.5" />{calibration && (source === 'estimate' || source === 'first_time') ? `Set 1 · start at ${ex.suggested_load}` : ex.suggested_load}
           </span>
         )}
         {label && <span className="text-[0.5625rem] italic text-muted-foreground/60">{label}</span>}

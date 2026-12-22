@@ -72,6 +72,9 @@ interface DashboardProps {
   exercisePlan: WorkoutDay[]
   mesocycle: MesocycleWeek[]
   planCreatedAt?: string
+  /** What the exercise card is given: the profile with running ease-offs, and whether that read landed (Home's lift line). */
+  cardProfile?: UserProfile
+  adaptationsKnown?: boolean
   /** Fired after a weigh-in is logged here so App.tsx recomputes living targets + latestWeightKg — same callback chat's log_weight already uses. */
   onWeightLogged?: () => void | Promise<void>
   /** App's logsVersion — bumped when the chat writes a rest day or a session, so the week strip re-reads instead of showing a stale glyph. */
@@ -176,7 +179,7 @@ function withMealSnapshot(d: DashboardData | null, profileId: string | undefined
   }
 }
 
-export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreatedAt, onWeightLogged, logsVersion, trainerNudge, stepsVersion, onStepsLogged, todaysMeals, mealPools }: DashboardProps) {
+export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreatedAt, cardProfile, adaptationsKnown, onWeightLogged, logsVersion, trainerNudge, stepsVersion, onStepsLogged, todaysMeals, mealPools }: DashboardProps) {
   const showNumbers = useShowNumbers()
   const stepsTarget = stepsTargetFor(profile)
   const activeSession = useActiveSession()
@@ -272,7 +275,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
     const stale = () => seq < drawnSeqRef.current || dayKeyRef.current !== forDay
     setLoading(true)
     loadDashboardData({
-      profile, macros, exercisePlan, mesocycle, planCreatedAt, moves: week.moves,
+      profile, cardProfile, adaptationsKnown, macros, exercisePlan, mesocycle, planCreatedAt, moves: week.moves,
       todayLogs: activeSession.logs, liveWeek: activeSession.liveWeek,
       dayName: activeSession.dayName, todayStr: activeSession.date,
       now: getAppNow(profile.id),
@@ -326,7 +329,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
     // the plan actually changes, not on every render.
   // activeSession.liveWeek too: when the live week changes after this read has run (a race showed Week 2 on Home beside
   // Week 1 on Exercise, 11 Dec 2026), the header re-reads it.
-  }, [activeSession.ready, activeSession.date, activeSession.liveWeek, activeSession.logs.length, profile.id, weighInVersion, macros, retryVersion, exercisePlan, mesocycle, planCreatedAt, movesKey])
+  }, [activeSession.ready, activeSession.date, activeSession.liveWeek, activeSession.logs.length, profile.id, weighInVersion, macros, retryVersion, exercisePlan, mesocycle, planCreatedAt, movesKey, cardProfile, adaptationsKnown])
 
   // THE CALORIE CELL FOLLOWS THE MEAL LIST ON THE OTHER TAB.
   //

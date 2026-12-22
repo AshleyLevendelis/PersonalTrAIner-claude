@@ -613,7 +613,7 @@ async function run() {
   process.env.TZ = tz
   check('a lift session is dated on HIS calendar with localDates (08:00 Sydney is his 5 Oct)', local[0]?.date === '2026-10-05' && utc[0]?.date === '2026-10-04', [local[0]?.date, utc[0]?.date, rowAt])
   const factsSrc = readFileSync('src/lib/smart-blocks-facts.ts', 'utf8').replace(/\/\/.*$/gm, '')
-  check('the facts reader asks for lift history strict and on local dates', /getExerciseHistory\([^\n]*?\{\s*strict:\s*true,\s*localDates:\s*true\s*\}\)/.test(factsSrc))
+  check('the facts reader asks for lift history strict, on local dates and without circuit sets', /getExerciseHistory\([^\n]*?\{\s*strict:\s*true,\s*localDates:\s*true,\s*progression:\s*true\s*\}\)/.test(factsSrc))
   check('the facts reader reads the last session strict', /getLastWorkingSessionDate\([^)]*\{\s*strict:\s*true\s*\}\)/.test(factsSrc))
   const dt = readFileSync('src/lib/daily-tracking.ts', 'utf8').replace(/\/\/.*$/gm, '')
   check("the week read throws on a failed set read (a trained day never reads missed)", /if \(logsResult\.error\) throw logsResult\.error/.test(dt))

@@ -31,6 +31,38 @@ export function carriedForRepRange(e1rmKg: number, repsLabel: string | undefined
   return Math.floor(kg * 2) / 2
 }
 
+/** The logged session a forecast is worked out from: which, when, and its sets as they stood. */
+export interface ForecastSource { session: string; date: string; read: string }
+
+/** What a row goes back to when its forecast is taken off: the plan's own number, kept from the FIRST forecast over it. */
+function forecastBaseOf(row: Exercise, from: ForecastSource): Exercise['forecast_base'] {
+  const was = row.load_source === 'log_forecast' ? row.forecast_base : undefined
+  if (was) return { ...was, ...from }
+  // A forecast from before the base was kept has none to go back to: it stays raise-only.
+  if (row.load_source === 'log_forecast' || row.suggested_load_kg == null) return undefined
+  return { kg: row.suggested_load_kg, ...(row.load_source ? { source: row.load_source } : {}), ...(row.load_from_log ? { log: true as const } : {}), ...(row.load_hold ? { hold: row.load_hold } : {}), ...from }
+}
+
+/**
+ * ONE ROW'S FORECAST SET EXACTLY, up or down (22 Dec 2026), for the two moves patchBlockFromLiftedKg never makes: a
+ * forecast taken back to the plan's own number when the log it was read from was corrected (`from` null), and a lift the
+ * card is holding, brought to the weight the card holds. Priced through prescribeLoad, so every clamp applies. Null when
+ * the row is not one to touch (his own weight for the week) or nothing changes.
+ */
+export function writeForecastKg(row: Exercise, profile: UserProfile, kg: number, from: ForecastSource | null): Exercise | null {
+  const entry = getExerciseEntry(row.name)
+  if (!entry || row.weight_set_by_user || row.suggested_load_kg == null || !(kg > 0)) return null
+  const base = from ? forecastBaseOf(row, from) : row.forecast_base
+  if (!base) return null
+  const load = prescribeLoad(entry, profile, { targetRpeLabel: row.intensity || '', isFirstBlock: false, sets: row.sets, repRangeLabel: row.reps, forceStartingWeightKg: kg })
+  if (load.starting_weight_kg == null) return null
+  const priced = { ...row, suggested_load: load.display, suggested_load_kg: load.starting_weight_kg, per_set_load: load.per_set, load_guidance: load.basis }
+  // Back at the plan's own number, the row is the plan's again: its source, its marks and its reason.
+  if (!from || load.starting_weight_kg === base.kg) return { ...priced, load_hold: base.hold, load_source: base.source, load_from_log: base.log, forecast_base: undefined }
+  if (load.starting_weight_kg === row.suggested_load_kg) return null
+  return { ...priced, load_hold: load.hold ?? undefined, load_source: 'log_forecast', load_from_log: base.log, forecast_base: base }
+}
+
 /** One lift's slot, and the weight actually lifted, to re-anchor a block from. */
 export interface LiftedAnchor {
   blockNumber: number
@@ -50,6 +82,8 @@ export interface LiftedAnchor {
   /** 'forecast': a week AHEAD worked out from his log (reforecast.ts), marked as the plan's forecast (load_source
    *  'log_forecast'), never as a weight he lifted (no load_from_log: item 5). Absent: a weight he lifted. */
   as?: 'forecast'
+  /** With `as: 'forecast'`: the session it is worked out from (types.ts forecast_base). */
+  from?: ForecastSource
   /** With `as: 'forecast'`: the weight being carried was ALSO one he lifted (a rebuild carrying a row that held both marks;
    *  the lead's re-review N3). The lifted mark is kept beside the forecast's. */
   liftedToo?: boolean
@@ -165,8 +199,11 @@ export function patchBlockFromLiftedKg(
       // and the mark is the floor the settle passes never pull under (loadSetByAnotherRoad); the coach still calls the
       // number the plan's forecast (coachLoadSourceKey reads log_forecast first).
       ...(anchor.as === 'forecast'
-        ? { load_from_log: target.load_from_log || anchor.liftedToo ? true : undefined, load_source: 'log_forecast' as const }
-        : { load_from_log: true }),
+        ? { load_from_log: target.load_from_log || anchor.liftedToo ? true : undefined, load_source: 'log_forecast' as const,
+            // What it said before, kept with the session it came from; and a hold from the last block has done its job once
+            // a session of this one moved it.
+            forecast_base: anchor.from ? forecastBaseOf(target, anchor.from) : target.forecast_base, block_hold_note: undefined }
+        : { load_from_log: true, forecast_base: undefined }),
       // A weight she lifted is no longer the find-your-weight guess (B5e F2): the 28-week hold reads it again.
       find_weight_price: undefined,
     }
@@ -231,6 +268,7 @@ export function lowerBlockFromKg(
       load_from_log: true,
       // A weight she lifted is no longer the find-your-weight guess (B5e F2): the 28-week hold reads it again.
       find_weight_price: undefined,
+      forecast_base: undefined,
     }
     patched = true
     return {

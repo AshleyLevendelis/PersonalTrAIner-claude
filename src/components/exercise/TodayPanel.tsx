@@ -23,7 +23,7 @@ import { useDeadlineTick } from '@/hooks/useDeadlineTick'
 import { exerciseCoachLine } from '@/lib/exercise-coach-line'
 import { carriedWeightFor } from '@/lib/set-row'
 import { isExternallyLoaded, splitLoadDisplay, plateStepKg, loadingMode, shownLoadSource } from '@/lib/load-prescription'
-import { todaysCardWeights, liveRowExercise, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, easyStepKey, withEasySteps, readEasySteps, nextSessionLines, type CardNote } from '@/lib/todays-card-weights'
+import { todaysCardWeights, liveRowExercise, isBodyweightRepLift, bodyweightAllowanceOf, addedOfferKey, easyStepKey, withEasySteps, readEasySteps, nextSessionLines, blockHoldNoteToday, type CardNote } from '@/lib/todays-card-weights'
 import { planCalibrationAnchors, type RampFinishFacts } from '@/lib/calibration-anchor'
 import { rampTodayOf, RAMP_NOT_KNOWN_TODAY, keepCardAnswer, keptCardAnswerFor, type RampToday, type KeptCardAnswer } from '@/lib/ramp-today'
 import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
@@ -1604,7 +1604,7 @@ export function TodayPanel({
     return sessionNudge({
       mainLiftName: mainLift?.name ?? null,
       progressionNote: mainLift
-        ? (mainLift.block_hold_note ?? progressionNotes[mainLift.name]?.note ?? null)
+        ? (blockHoldNoteToday(mainLift, progressedLoads[mainLift.name]) ?? progressionNotes[mainLift.name]?.note ?? null)
         : null,
       calibrationCue: mainRampCue ?? (cueIsOnMainLift
         ? calibrationCueText(mainLift!.suggested_load_kg != null, mainLift!.load_hold === 'stated_limit')
@@ -2848,6 +2848,8 @@ function ExerciseList({
 
   const loadSourceFor = (ex: WorkoutDay['exercises'][number]): LoadSource | undefined => {
     if (ex.suggested_load_kg == null) return undefined
+    // Never logged is never "from your last session" (22 Dec 2026), after a break or not.
+    if (progressionNotes[ex.name]?.firstTime) return 'first_time'
     // Eased after a break: whether the number came off the log or off the plan, it is
     // neither "from your last session" nor the plan's suggestion any more.
     if (easesWeights(layoff)) return 'eased'
@@ -2926,7 +2928,7 @@ function ExerciseList({
       // the block before, the break is about today.
       progressionNote: layoff.band !== 'none' && (progressionNotes[ex.name] || printedEasedFrom != null)
         ? (progressionNotes[ex.name] ?? { note: layoffLiftNote(layoff, printedEasedFrom!, progressedLoad!), didProgress: false })
-        : ex.block_hold_note ? { note: ex.block_hold_note, didProgress: false } : progressionNotes[ex.name],
+        : blockHoldNoteToday(ex, progressedLoad) ? { note: blockHoldNoteToday(ex, progressedLoad)!, didProgress: false } : progressionNotes[ex.name],
       // The faint "last time" numbers would offer (and a blank tick would log) the
       // weight from before the break, so they step aside while weights are eased.
       // ...and while a lift is finding its weight: last time's numbers are the ones that were too easy.

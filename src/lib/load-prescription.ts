@@ -53,7 +53,7 @@ export type PrescribedLoadSource = 'estimate' | 'known_weight' | 'assumed_body'
  */
 export function isUnverifiedLoadSource(source: string | undefined): boolean {
   // A later block priced from a ramp's sets is an estimate too (M2): never read as verified.
-  return source == null || source === 'estimate' || source === 'assumed_body' || source === 'ramp_estimate' || source === 'log_forecast'
+  return source == null || source === 'estimate' || source === 'assumed_body' || source === 'ramp_estimate' || source === 'log_forecast' || source === 'first_time'
 }
 
 /** THE SOURCE A SCREEN DRAWS (M2): a later block priced from a ramp's sets is an estimate on every chip and warm-up,
@@ -1990,6 +1990,22 @@ export function formatLoad(kg: number, labelMode: LoadLabelMode): string {
   }
 }
 
+/** " per hand", " per leg", " (single side)" or "": how this lift's number is counted, by its name. A name the catalogue
+ *  does not know says nothing. */
+export function loadUnitWords(exerciseName: string | null | undefined): string {
+  const entry = exerciseName ? getExerciseEntry(exerciseName) : undefined
+  return entry ? formatLoad(0, labelModeForEntry(entry)).replace('~0kg', '') : ''
+}
+
+/**
+ * A LIFT'S WEIGHT IN WORDS, WITH ITS UNIT: "24kg per hand", "50kg (single side)", "80kg" (22 Dec 2026). The card said
+ * "per hand" and the records, the history and the weeks-ahead line said a bare "24kg", which reads as a weaker lift. One
+ * function for all of them, the card's own label (labelModeForEntry).
+ */
+export function kgWords(exerciseName: string | null | undefined, kg: number): string {
+  return `${kg}kg${loadUnitWords(exerciseName)}`
+}
+
 /**
  * Split a formatLoad() string back into the parts a screen needs to lay out —
  * the number big, its unit small.
@@ -2906,7 +2922,7 @@ const ASSISTANCE_START_KG: Record<TrainingExperience, number> = {
 }
 
 /** Assistance removed per loading week (weeks 2 and 3 of a block) — same "two real steps per block" cadence prescribeLoad's own forceStartingWeightKg logic uses for load. */
-const ASSISTANCE_STEP_KG = 5
+export const ASSISTANCE_STEP_KG = 5
 
 export interface AssistancePrescription {
   assistance_kg: number
@@ -2934,10 +2950,13 @@ export function prescribeAssistance(
   profile: UserProfile,
   weekInBlock: number,
   isDeload: boolean,
+  /** Where the lift's last block ended: a new block starts THERE (22 Dec 2026). It went back to the level's first number
+   *  every block, 40, 35, 30, 30, then 40 again, for sixteen weeks, and never reached a real pull-up. */
+  blockStartKg?: number,
 ): AssistancePrescription | null {
   if (!entry.assistance) return null
   const experience = profile.training_experience || 'novice'
-  const startKg = ASSISTANCE_START_KG[experience] ?? ASSISTANCE_START_KG.novice
+  const startKg = blockStartKg ?? ASSISTANCE_START_KG[experience] ?? ASSISTANCE_START_KG.novice
   const effectiveWeek = isDeload ? 3 : Math.min(Math.max(1, weekInBlock), 3)
   const assistanceKg = Math.max(0, startKg - (effectiveWeek - 1) * ASSISTANCE_STEP_KG)
   const readyToGraduate = assistanceKg === 0

@@ -28,7 +28,7 @@
 import { computeSessionSummary, summaryAsItStands, honestSessionMinutes, filterLoggableSets, isDropRow, type SessionSummary } from './session-derive'
 import { isMovementPrepRow, isSeparateSession } from './session-duration'
 import { readingFor, type SessionPRHit } from './pr-engine'
-import { personalBest } from './coach-voice'
+import { bestFor } from './hold-best'
 import { effortWord } from './session-feel'
 import { exerciseLoadBadge, loadPhrase } from './exercise-week'
 import { cardioLine } from './cardio-lines'
@@ -165,7 +165,7 @@ function byExercise(logs: ExerciseSetLog[]): [string, ExerciseSetLog[]][] {
   return [...m.entries()]
 }
 const bestsLine = (label: string, prs: SessionPRHit[] | null | undefined) =>
-  prs == null ? `- ${label}: couldn't read` : `- ${label}: ${prs.length > 0 ? prs.map(p => `${p.exerciseName} ${personalBest(readingFor(p.result))}`).join('; ') : 'none'}`
+  prs == null ? `- ${label}: couldn't read` : `- ${label}: ${prs.length > 0 ? prs.map(p => `${p.exerciseName} ${bestFor(p.exerciseName, readingFor(p.result))}`).join('; ') : 'none'}`
 
 /** Why nothing is due that day, or null when there is a session to describe. */
 function closedDay(d: DayFacts): string | null {

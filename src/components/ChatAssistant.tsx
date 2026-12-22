@@ -141,7 +141,7 @@ import { whyCardioInPlan, whyConditioningExercise } from '@/lib/why-cardio'
 import { isStartingOut } from '@/lib/starting-out'
 import { ask, whichOne, didNotSave, EASE_OFF_HALF_SAVED, easeOffHalfSaved, STAND_INS_NOT_BACK, STAND_INS_PART_BACK, STAND_INS_PART_BACK_UNREAD, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES, READINESS_WORDS } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
-import { buildCoachLiftDoses, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
+import { buildCoachLiftDoses, cardWeightsForChat, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
 import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from '@/lib/dose-ask'
 import { restartStillOffered } from '@/lib/plan-restart'
 import { getLastWorkingSessionDate, getSetsForDates, readSetsForDate, ensureSessionSynced, writeHistoricalSession, type SaveSetInput } from '@/lib/set-log-store'
@@ -1527,7 +1527,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     if (!activeSession.ready || !profile.id || !macros) return
     let cancelled = false
     loadDashboardData({
-      profile, macros, exercisePlan, mesocycle, planCreatedAt, moves: trainingWeek.moves,
+      profile, cardProfile: poolProfile, adaptationsKnown, macros, exercisePlan, mesocycle, planCreatedAt, moves: trainingWeek.moves,
       todayLogs: activeSession.logs, liveWeek: activeSession.liveWeek,
       dayName: activeSession.dayName, todayStr: activeSession.date,
       now: getAppNow(profile.id),
@@ -2639,6 +2639,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
 
     return {
       lift_doses: liftDoses,
+      // What a set told without a weight is logged at (today-card-weight.ts), and the plan week the server falls back to.
+      today_card_weights: cardWeightsForChat(cardRows, activeSession.setsFor),
+      live_week: activeSession.liveWeek,
       /**
        * HER LOCAL TIME, IN WORDS, from the one place that decides what part of
        * the day it is. Added 17 Sep 2026: the prompt section literally headed
