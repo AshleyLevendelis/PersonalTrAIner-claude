@@ -116,7 +116,7 @@ const best = await ev(`(() => { const r = ${lift('Incline Dumbbell Press')}; con
 check('B3. a personal best shows its badge, touching no button', best?.hit === 0 && best.w > 15 && best.inCard, best)
 await shot('b-best')
 await tab('home'); await tab('exercise'); await openLift('Incline Dumbbell Press')
-const bestAgain = await ev(`(() => { const r = ${lift('Incline Dumbbell Press')}; const pr = [...(r?.querySelectorAll('*') ?? [])].filter(e => e.children.length === 0 && e.innerText?.trim() === 'PR' && $box(e)); return { n: pr.length, line: pr[0]?.closest('[data-testid="set-receipt"]')?.innerText ?? null } })()`)
+const bestAgain = await ev(`(() => { const lines = [...(${lift('Incline Dumbbell Press')}?.querySelectorAll('[data-testid="set-receipt"]') ?? [])].filter(e => /\\bPR\\b/.test(e.innerText)); return { n: lines.length, line: lines[0]?.innerText ?? null } })()`)
 check('B5. ...and it is still on that set when he comes back to the tab', bestAgain?.n === 1 && /^\s*Set 1:/.test(bestAgain.line ?? ''), bestAgain)
 const saidOf = name => ev(`(() => { const r = ${lift(name)}; if (!r) return null; const src = r.querySelector('[data-testid="load-source"]'), note = r.querySelector('[data-testid="load-note"]'); const words = r.innerText; return { source: src?.innerText ?? null, note: note?.innerText ?? null, from: (words.match(/last session|last time you|your last/gi) ?? []).length, small: [src, note].filter(Boolean).map(e => parseFloat(getComputedStyle(e).fontSize)), read: [src, note].filter(Boolean).map(e => $ratio($rgb('#000', getComputedStyle(document.body).backgroundColor, getComputedStyle(e).color), $rgb('#000', getComputedStyle(document.body).backgroundColor))) } })()`)
 await openLift('Barbell Squats')
@@ -125,7 +125,7 @@ check('B6. an open lift says where its weight came from once, in words he can re
 const notes = await ev(`$all('[data-testid="load-note"]').map(n => ({ said: n.innerText.trim(), times: document.body.innerText.split(n.innerText.trim()).length - 1 }))`)
 check('B8. ...and the trainer\'s line at the top does not say an open lift\'s sentence over again', notes?.length >= 1 && notes.every(n => n.said && n.times === 1), notes)
 // THE NEXT SET'S TICK HAS AN EDGE IN EVERY THEME: on light ones it had a glow and no line, so it looked switched off.
-const tickEdge = await ev(`(async () => { const b = ${row('Barbell Squats')}?.querySelector('button[aria-label^="Save set"]'); if (!b) return null; const was = document.documentElement.dataset.theme, out = []
+const tickEdge = await ev(`(async () => { const b = $all('button[data-next-set]').find(b => getComputedStyle(b).boxShadow !== 'none' && $box(b)); if (!b) return null; const was = document.documentElement.dataset.theme, out = []
   for (const t of ${JSON.stringify(THEMES)}) { document.documentElement.dataset.theme = t; await new Promise(r => setTimeout(r, 200)); const c = getComputedStyle(b), pg = $rgb('#000', getComputedStyle(document.body).backgroundColor); out.push({ t, w: parseFloat(c.borderTopWidth), r: $ratio($rgb('#000', getComputedStyle(document.body).backgroundColor, c.borderTopColor), pg) }) }
   document.documentElement.dataset.theme = was; return out })()`)
 check(`B7. the next set's tick has a line round it that stands off the page at 3:1 in all ${THEMES.length} themes`, tickEdge?.length === THEMES.length && tickEdge.every(e => e.w >= 1 && e.r >= 3), tickEdge?.filter(e => e.w < 1 || e.r < 3))
@@ -160,8 +160,8 @@ check('C7. the add sheet follows the same rules', !!add && add.h >= 44 && /Searc
 
 // A LIFT HE HAS DONE BEFORE (22 Dec 2026): the card reads his log, so an option read off the plan said 47.5 and the card 75.
 const cardKg = n => ev(`(${lift(n)}?.innerText.match(/([\\d.]+)\\s*kg/) ?? [])[1] ?? null`)
-for (const [from, to] of [['Dumbbell Lateral Lunge', 'Single-Leg Leg Press'], ['Incline Dumbbell Press', 'Dumbbell Bench Press']]) {
-  await open('session-day=1&seen-loaded=1'); await tab('exercise')
+for (const [from, to] of [['Dumbbell Lateral Lunge', 'Single-Leg Leg Press'], ['Incline Dumbbell Press', 'Neutral-Grip Dumbbell Press']]) {
+  await open('session-day=1&seen-loaded=1&pair-best=1'); await tab('exercise')
   await press(`${lift(from)}?.querySelector('button[aria-haspopup="menu"]')`); await wait(400)
   await tap(`$q('[data-testid="swap-exercise"]')`); await until(() => ev(`!!${D}`), v => v, 20); await wait(500)
   await tap(`${D}?.querySelector('[data-testid="reason-skip"]')`)
@@ -339,7 +339,7 @@ for (const [w, h, f] of [[390, 844, 20], [360, 740, 20], [390, 844, 24], [360, 7
 }
 for (const [w, h, f] of [[360, 740, 20], [390, 844, 20], [360, 740, 16]]) {
   await size(w, h, f); await openLift('Incline Dumbbell Press'); await wait(300)
-  const b = await ev(`(() => { const b = $q('[data-next-set-button]'), h = b?.querySelector('[data-next-set-head]'), t = b?.querySelector('[data-next-set-tail]'); return h ? { says: b.innerText.replace(/\s+/g, ' '), cut: $cut(h), out: [h, t].some(e => { const r = e.getBoundingClientRect(), o = b.getBoundingClientRect(); return r.left < o.left - 1 || r.right > o.right + 1 || r.top < o.top - 1 || r.bottom > o.bottom + 1 }) } : null })()`)
+  const b = await ev(`(() => { const b = $q('[data-next-set-button]'), h = b?.querySelector('[data-next-set-head]'), t = b?.querySelector('[data-next-set-tail]'); return h ? { says: b.innerText.replace(/\\s+/g, ' '), cut: $cut(h) || $cut(b), out: [h, t].some(e => { const r = e.getBoundingClientRect(), o = b.getBoundingClientRect(); return r.left < o.left - 1 || r.right > o.right + 1 || r.top < o.top - 1 || r.bottom > o.bottom + 1 }) } : null })()`)
   check(`J2. the big button names the lift in full, its weight and reps whole inside it (${f}px at ${w})`, !!b && b.cut === false && b.out === false, b)
   if (f === 20 && w === 360) await shot('j-button')
 }

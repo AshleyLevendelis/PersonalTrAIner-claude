@@ -64,6 +64,7 @@ export function NextSetButton({ root, bottom, workDone, onFinish, onFinishShown 
     tick.click()
   }
 
+  const { head, tail } = next ? nextSetParts(next) : { head: '', tail: '' }
   return (
     <div
       className="fixed inset-x-0 z-40 px-[22px] pb-3 pt-2.5"
@@ -72,13 +73,12 @@ export function NextSetButton({ root, bottom, workDone, onFinish, onFinishShown 
       {finish || !next ? (
         <Button className="h-[52px] w-full text-[0.9375rem] font-semibold" data-testid="finish-fixed" onClick={press}>Finish session</Button>
       ) : (
-      <Button className="h-[52px] w-full text-[0.9375rem] font-semibold" data-next-set-button aria-label={nextSetLabel(next)} onClick={press}>
-        {/* THE LIFT'S NAME IS READ FIRST (22 Dec 2026: "Log set 2 · I… 20 kg per hand × 15" with large text). What does not
-            fit beside it goes on a line of its own, whole: the weight keeps its unit, and only a name longer than the
-            button is ever cut. */}
-        <span className="flex min-w-0 max-w-full flex-wrap justify-center leading-[1.15]">
-          <span className="min-w-0 max-w-full truncate" data-next-set-head>{nextSetParts(next).head}</span>
-          <span className="shrink-0 whitespace-pre" data-next-set-tail>{nextSetParts(next).tail}</span>
+      <Button className="h-auto min-h-[52px] w-full py-1.5 text-[0.9375rem] font-semibold" data-next-set-button aria-label={nextSetLabel(next)} onClick={press}>
+        {/* THE LIFT'S NAME IS READ FIRST, AND NOTHING IS EVER CUT (22 Dec 2026: "Log set 2 · I… 20 kg per hand × 15" with
+            large text). What does not fit on a line goes on the next one, the weight, its unit and the reps together. */}
+        <span className="min-w-0 max-w-full whitespace-normal text-center leading-[1.2]">
+          <span data-next-set-head>{head}</span>{tail.startsWith(' ') && ' '}
+          <span className={tail.startsWith(' ') ? 'inline-block whitespace-nowrap' : undefined} data-next-set-tail>{tail.trimStart()}</span>
         </span>
       </Button>
       )}
