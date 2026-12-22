@@ -41,6 +41,9 @@ import {
 import { pregnancyExclusion } from '../src/lib/pregnancy-rules'
 import { isCircuitSet, progressionSets } from '../src/lib/circuit-sets'
 import { nextOwnSetNumber } from '../src/lib/own-workout'
+import { formatRoundConfig } from '../src/lib/training-format'
+import { circuitNote, readCircuitNote } from '../src/lib/circuit-note'
+import { readRoundsOf, roundsOfLine } from '../src/lib/rounds-of'
 
 let ran = 0
 let failures = 0
@@ -190,8 +193,19 @@ async function main() {
   check('AMRAP: the tally is the score\'s rounds, reps his to add', JSON.stringify(scoreFromTimer(ca, { scored: { elapsedSeconds: 1200, tally: 6 } })) === JSON.stringify({ kind: 'amrap', rounds: 6, reps: 0 }))
   check('For Time under the cap: the time', JSON.stringify(scoreFromTimer(cf, { scored: { elapsedSeconds: 754, tally: 0 } })) === JSON.stringify({ kind: 'fortime', seconds: 754 }))
   check('For Time at the cap: capped, the rounds his to add', (() => { const s = scoreFromTimer(cf, { scored: { elapsedSeconds: 900, tally: 0 } }); return s.kind === 'fortime' && s.capped === true && s.capSeconds === 900 && s.rounds === 0 })())
-  check('a rounds circuit ended early: whole rounds done of its rounds', JSON.stringify(scoreFromTimer(cr, { endedEarly: { done: 9, of: 12 } })) === JSON.stringify({ kind: 'rounds', rounds: 2, of: 3 }) && JSON.stringify(scoreFromTimer(cr, null)) === JSON.stringify({ kind: 'rounds', rounds: 3, of: 3 }))
-  check('an EMOM finished: all its minutes', JSON.stringify(scoreFromTimer(ce, null)) === JSON.stringify({ kind: 'rounds', rounds: 12, of: 12 }))
+  const early = (c: RoundConfig, done: number) => scoreFromTimer(c, { endedEarly: { done, of: c.rounds } })
+  // HIS RULING OF 11 DEC 2026: a round ended early is logged as what was done, under one whole round too (22 Dec 2026).
+  check('ENDED EARLY, WHAT WAS DONE CAN BE SAVED: 3 of 4 moves, then 2 of 3 rounds + 1 move', scoreLine(early(cr, 3)) === '3 of 4 moves' && scoreIsValid(early(cr, 3)) && scoreLine(early(cr, 9)) === '2 of 3 rounds + 1 move' && scoreLine(early(cr, 8)) === '2 of 3 rounds' && [1, 3, 5, 8, 9, 11].every(n => scoreIsValid(early(cr, n))), [1, 3, 5, 8, 9, 11].map(n => scoreLine(early(cr, n))))
+  check('...its minutes by hand are the moves it ran', circuitMinutes(cr, early(cr, 3), null) === Math.max(1, Math.round((3 * cr.workSeconds + 2 * cr.restSeconds) / 60)))
+  const klass = formatRoundConfig({ type: 'classes', kind: 'class', stations: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], minutes: 24, rounds: 24, workSeconds: 40, restSeconds: 20, blocks: 2 } as never)!
+  check('A CLASS IS COUNTED IN ITS OWN ORDER: half way is 12 of 24 moves, never "1 of 3 rounds"', scoreLine(early(klass, 12)) === '12 of 24 moves' && scoreIsValid(early(klass, 12)) && scoreLine(scoreFromTimer(klass, null)) === '3 of 3 rounds', scoreLine(early(klass, 12)))
+  check('...and its first moves are the ones done: A three times, E none', planCircuitSets({ config: klass, score: early(klass, 12), entries: klass.stations!.map(name => ({ name, unit: 'kg_reps' as const, value: 10, kg: 8 })), idOf: n => n, takenOn: () => [] }).map(s => s.exerciseId).join('') === 'AAABBBCCCDDD')
+  check('nothing done still saves nothing', !scoreIsValid(early(cr, 0)) && !scoreIsValid(early(klass, 0)) && !scoreIsValid({ kind: 'rounds', rounds: 3, of: 3, moves: { done: 2, of: 5 } }))
+  check('every score is read back out of its log', ([early(cr, 3), early(cr, 9), early(klass, 12), scoreFromTimer(ce, { endedEarly: { done: 9, of: 12 } })] as CircuitScore[]).every(s => readCircuitNote(circuitNote({ score: scoreLine(s), shape: 'x', effortSaid: false }))?.score === scoreLine(s)))
+  check('...and a day ended early says so in those words', (() => { const r = readRoundsOf('3 of 5 moves · x'); return r?.logged === 3 && r.planned === 5 && roundsOfLine(3, 5, r.noun) === '3 of 5 moves' })())
+  check('a rounds circuit not ended early is all of it', JSON.stringify(scoreFromTimer(cr, null)) === JSON.stringify({ kind: 'rounds', rounds: 3, of: 3 }))
+  check('an EMOM finished: all its minutes', JSON.stringify(scoreFromTimer(ce, null)) === JSON.stringify({ kind: 'rounds', rounds: 12, of: 12, minutes: true }))
+  check('AN EMOM IS MINUTES ALL THE WAY: on the timer, on its score, by hand and to the coach', roundHeadline(ce, 3) === 'Minute 3 of 12' && scoreLine(scoreFromTimer(ce, { endedEarly: { done: 2, of: 12 } })) === '2 of 12 minutes' && scoreLine(scoreSaid('9 rounds', 'emom', 12)!) === '9 of 12 minutes')
 
   console.log('\n5. The score, last time beside it, never a judgement')
   check('the lines read as written down', scoreLine({ kind: 'amrap', rounds: 6, reps: 3 }) === '6 + 3' && scoreLine({ kind: 'amrap', rounds: 6, reps: 0 }) === '6 rounds'
@@ -285,7 +299,7 @@ async function main() {
   const said: [string, Parameters<typeof scoreSaid>[1], string | null][] = [
     ['did the circuit, 6 rounds plus 3', 'amrap', '6 + 3'], ['got 6 rounds and 3 reps', 'amrap', '6 + 3'], ['6+3', 'amrap', '6 + 3'], ['seven rounds', 'amrap', '7 rounds'],
     ['finished in 14:32', 'fortime', '14:32'], ['took me 14 minutes 32', 'fortime', '14:32'], ['hit the cap, 4 rounds done', 'fortime', 'capped at 20:00, 4 rounds'],
-    ['finished the emom', 'emom', '12 of 12 rounds'], ['got all of them done, every minute', 'emom', '12 of 12 rounds'], ['8 of 10', 'rounds', '8 of 10 rounds'], ['managed 9 rounds', 'rounds', '9 of 10 rounds'],
+    ['finished the emom', 'emom', '12 of 12 minutes'], ['got all of them done, every minute', 'emom', '12 of 12 minutes'], ['only got through 3 of 5 moves', 'rounds', '3 of 5 moves'], ['8 of 10', 'rounds', '8 of 10 rounds'], ['managed 9 rounds', 'rounds', '9 of 10 rounds'],
     ['that was hard', 'amrap', null], ['loved it', 'fortime', null],
   ]
   for (const [m, f, want] of said) {

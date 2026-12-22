@@ -131,7 +131,7 @@ export function PlannedSessionHero({ dayName, focus, planned: asPlanned, optiona
   const done = logs.some(l => l.activity_name === planned.activity)
   // ENDED EARLY (his report 11 Dec 2026): "Done · 4 of 5 rounds", and the bar fills to the rounds done. The day's count.
   const roundCount = done ? sessionRoundCount({ plannedActivity: planned as PlannedActivity }, logs) : null
-  const short = roundCount && roundCount.logged < roundCount.planned ? roundsOfLine(roundCount.logged, roundCount.planned) : null
+  const short = roundCount && roundCount.logged < roundCount.planned ? roundsOfLine(roundCount.logged, roundCount.planned, roundCount.noun) : null
   const row = plannedSessionRow(planned)
   const rounds = plannedRoundsOf(planned)
   const minutes = sessionMinutesFor(planned.duration, rounds)

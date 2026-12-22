@@ -554,7 +554,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
                     <span data-last-round-name>{lastLine.name}</span>
                     <span className="tabular-mono text-xs text-text-tertiary"> · {lastLine.total}</span>
                   </div>
-                  <div data-last-round-numbers className="tabular-mono mt-px truncate whitespace-nowrap text-[0.6875rem] text-text-tertiary">{lastLine.numbers}</div>
+                  <div data-last-round-numbers className="tabular-mono mt-px text-[0.6875rem] text-text-tertiary">{lastLine.numbers}</div>
                 </div>
                 <button
                   type="button"

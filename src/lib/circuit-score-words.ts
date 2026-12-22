@@ -18,6 +18,10 @@ export const CIRCUIT_SCORE_WORDS = {
   capped: (capSeconds: number) => `You hit the ${mmss(capSeconds)} cap.`,
   roundsFinished: 'Rounds finished',
   roundsDone: 'Rounds done',
+  minutesDone: 'Minutes done',
+  /** A circuit ended inside a round (22 Dec 2026): the moves past his last whole one. A class counts only these. */
+  movesDone: 'Moves done',
+  movesInto: 'Moves into the next round',
   howHard: 'How hard was it? (optional)',
   stationsToggle: 'Each station (optional)',
   stationsHint: "Per round. Leave any blank. A weight here goes into that lift's history.",
@@ -46,5 +50,5 @@ export const CIRCUIT_SCORE_WORDS = {
   coachNone: "I couldn't find a circuit of yours from today to put that score on. Start one from the chat and its score goes on at the end.",
   coachUnread: (format: 'rounds' | 'amrap' | 'emom' | 'fortime') => format === 'amrap' ? 'How many rounds did you finish, and any reps into the next one?'
     : format === 'fortime' ? 'What was your time, or how many rounds did you finish before the cap?'
-      : 'How many rounds did you finish?',
+      : format === 'emom' ? 'How many minutes did you finish on time?' : 'How many rounds did you finish?',
 }

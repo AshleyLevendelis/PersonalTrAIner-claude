@@ -58,7 +58,7 @@ console.log('\n§3 The summary: "4 of 5 rounds" at the head of the note, the cou
 check('note opens "4 of 5 rounds"', s4?.detail.startsWith('4 of 5 rounds · ') === true, s4?.detail)
 check('note keeps the shape: "4 of 5 rounds · 5 × 3 min, 1 min rest"', s4?.detail === '4 of 5 rounds · 5 × 3 min, 1 min rest', s4?.detail)
 check('endedEarly carries the count', s4?.endedEarly?.done === 4 && s4?.endedEarly?.of === 5, s4?.endedEarly)
-check('the note reads back through the one reader', JSON.stringify(readRoundsOf(s4?.detail)) === JSON.stringify({ logged: 4, planned: 5 }), readRoundsOf(s4?.detail))
+check('the note reads back through the one reader', JSON.stringify(readRoundsOf(s4?.detail)) === JSON.stringify({ logged: 4, planned: 5, noun: 'rounds' }), readRoundsOf(s4?.detail))
 check('the words are the one line', roundsOfLine(4, 5) === '4 of 5 rounds')
 
 console.log('\n§4 Zero rounds: nothing to log (Reset only); a finished round logs whole')
@@ -78,7 +78,7 @@ const planned = { activity: 'Assault Bike Rounds', duration: 19, targetRpe: 8, r
 const day = { day: 'Wednesday', focus: 'Conditioning', exercises: [], plannedActivity: planned } as unknown as WorkoutDay
 const shortLog = { activity_name: 'Assault Bike Rounds', notes: s4!.detail, date: '2026-12-09', duration_minutes: 16, intensity_rpe: 8 } as unknown as CardioLog
 const fullLog = { ...shortLog, notes: '5 × 3 min, 1 min rest', duration_minutes: 19 } as unknown as CardioLog
-check('sessionRoundCount reads the planned session\'s own log', JSON.stringify(sessionRoundCount(day, [shortLog])) === JSON.stringify({ logged: 4, planned: 5 }))
+check('sessionRoundCount reads the planned session\'s own log', JSON.stringify(sessionRoundCount(day, [shortLog])) === JSON.stringify({ logged: 4, planned: 5, noun: 'rounds' }))
 check('another activity\'s log is not this session', sessionRoundCount(day, [{ ...shortLog, activity_name: 'Walk' } as CardioLog]) === null)
 check('dayShortOfPlan: "4 of 5 rounds"', dayShortOfPlan(day, [], [shortLog]) === '4 of 5 rounds', dayShortOfPlan(day, [], [shortLog]))
 check('dayShortOfPlan: a full session says nothing extra', dayShortOfPlan(day, [], [fullLog]) === null)

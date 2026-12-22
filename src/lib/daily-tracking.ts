@@ -843,7 +843,7 @@ export function formatCardioLogsForAI(logs: CardioLog[]): string {
       if (e.avg_heart_rate) s += ` (heart rate: average ${e.avg_heart_rate}${e.max_heart_rate ? `, highest ${e.max_heart_rate}` : ''})`
       // A ROUND SESSION ENDED EARLY (11 Dec 2026): the screens say "4 of 5 rounds", and so is the coach told.
       const r = readRoundsOf(e.notes)
-      if (!circuit && r && r.logged < r.planned) s += `, ended early at ${roundsOfLine(r.logged, r.planned)}`
+      if (!circuit && r && r.logged < r.planned) s += `, ended early at ${roundsOfLine(r.logged, r.planned, r.noun)}`
       return s
     })
     lines.push(`${date}: ${parts.join(' | ')}`)

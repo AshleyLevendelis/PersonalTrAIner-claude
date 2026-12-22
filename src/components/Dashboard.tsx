@@ -1157,7 +1157,7 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
   // A PLANNED ROUND SESSION ENDED EARLY (11 Dec 2026): "4 of 5 rounds", the day's one count, where Home says it is done.
   const todayCell = week.days.find(d => d.date === data.today)
   const roundCount = sessionRoundCount(todayCell?.session, todayCell?.cardioLogs)
-  const roundsShort = roundCount && roundCount.logged < roundCount.planned ? roundsOfLine(roundCount.logged, roundCount.planned) : null
+  const roundsShort = roundCount && roundCount.logged < roundCount.planned ? roundsOfLine(roundCount.logged, roundCount.planned, roundCount.noun) : null
   const ordinal = sessionOrdinal(week.days, data.today)
   const nextOrdinal = nextUp?.date ? sessionOrdinal(week.days, nextUp.date) : null
   const started = (status === 'in_progress' || done) && !nextUp

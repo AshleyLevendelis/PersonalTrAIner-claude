@@ -29,6 +29,7 @@ export function CircuitOffer({
   day,
   session,
   workingSetsToday,
+  shownBelow,
   onChanged,
 }: {
   profileId: string | undefined
@@ -38,6 +39,8 @@ export function CircuitOffer({
   /** What today holds once moves are taken into account. */
   session: WorkoutDay | undefined
   workingSetsToday: number
+  /** Workouts whose own card on this page already says they are done, by name: never listed twice. */
+  shownBelow?: readonly string[]
   onChanged: () => void
 }) {
   const logs = useCardioLogsToday()
@@ -51,6 +54,7 @@ export function CircuitOffer({
     sessionHasExercises: (session?.exercises.length ?? 0) > 0,
     workingSetsToday,
     logs,
+    shownBelow,
   }
   const offer = circuitOfferFor(input)
   // AN EASY WALK IS NOT ASKED ABOUT (his ruling 27 Nov 2026, "Only ask after real work"): it is kept as extra and the
@@ -60,11 +64,13 @@ export function CircuitOffer({
   if (extra && profileId) {
     return (
       <InsightBanner tone="ai" className="flex-col" data-testid="cardio-extra-note">
-        <span className="text-sm">Logged today:</span>
-        <ul className="mt-1 space-y-0.5 text-sm">
-          {extra.lines.map((line, i) => <li key={i} className="font-semibold">✓ {line}</li>)}
-        </ul>
-        <p className="mt-2 text-sm">{extra.sentence}</p>
+        {extra.lines.length > 0 && <>
+          <span className="text-sm">Logged today:</span>
+          <ul className="mb-2 mt-1 space-y-0.5 text-sm">
+            {extra.lines.map((line, i) => <li key={i} className="font-semibold">✓ {line}</li>)}
+          </ul>
+        </>}
+        <p className="text-sm">{extra.sentence}</p>
       </InsightBanner>
     )
   }

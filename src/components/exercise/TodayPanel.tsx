@@ -2341,6 +2341,7 @@ export function TodayPanel({
             day={weekTrain.days.find(d => d.date === today)}
             session={workout}
             workingSetsToday={logs.filter(l => !l.is_warmup && !l.circuit && (l.drop_index ?? 0) === 0).length}
+            shownBelow={profileId ? loadOwnWorkouts(profileId).filter(w => w.date === today && w.finishedAtIso && w.scoreLine).map(w => w.name) : undefined}
             onChanged={() => { refreshWeeks(); onLogsUpdated?.() }}
           />
           {pausedToday && (
