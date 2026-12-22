@@ -123,7 +123,8 @@ When nothing is learnt, no answer is stored and the first-run introduction is be
   `training_time_asked_at` when asked. That column is live JSON, **so no migration**. Read fresh, merge, write.
 - Morning reads as 07:00, lunchtime 12:30, evening 18:00, "it varies" as unknown. Three real sessions replace it.
 - The sport card's gym time writes the same answer. `preferred_time` keeps its value (the column cannot be null) and
-  **no code reads it**: `sessionCutoffHour` and its four callers go.
+  **nothing reads it**: `sessionCutoffHour` and its callers go, and the coach's own context
+  (`ChatAssistant.tsx:2721`) is sent the learnt or answered time, or "not known", in place of the false "morning".
 
 ### When each kind may go (his clock)
 
