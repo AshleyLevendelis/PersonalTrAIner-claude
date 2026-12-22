@@ -329,6 +329,13 @@ console.log('\n5. History says the belt')
   const line = (i: number) => formatCompletedSummary(h[i].sets.map(s => ({ set_number: s.setNumber, weight_kg: s.weightKg, reps_completed: s.repsCompleted, is_bodyweight: s.isBodyweight, added_load_kg: s.addedLoadKg })), PULL)
   check('a session at +10 reads "Bodyweight +10kg × 8, 8, 8"', line(0) === 'Bodyweight +10kg × 8, 8, 8', line(0))
   check('...and one at bodyweight "Bodyweight × 9, 9, 9"', line(2) === 'Bodyweight × 9, 9, 9', line(2))
+  const { getSessionHistory, sessionLoadWords } = await import('../src/lib/exercise-history')
+  const ses = db.table('workout_sessions'); ses.length = 0
+  for (const w of [6, 5]) ses.push({ id: `px|${dateOf(w, 'Tuesday')}`, profile_id: PID, date: dateOf(w, 'Tuesday'), split_type: 'Pull', is_completed: true, duration_minutes: 40 })
+  const listed = (await getSessionHistory(PID)).map(sessionLoadWords)
+  check('Session history\'s own line: pull-ups at +5 are "bodyweight +5kg", at bodyweight "bodyweight", never "0kg"', listed.join() === 'bodyweight +5kg,bodyweight', listed)
+  check('...and a session with a bar in it keeps its volume', sessionLoadWords({ totalVolumeKg: 1840, bodyweightOnly: false, topAddedKg: 5 }) === '1,840kg')
+  ses.length = 0
   const t = deriveStrengthTrend(h)
   check('the graph is the added weight, climbing 5 to 10', t.metric === 'added_load' && t.points.map(x => x.value).join() === '5,10', t)
   const prs = derivePRHistory(h).map(x => bestFor(PULL, readingForMoment(x)))

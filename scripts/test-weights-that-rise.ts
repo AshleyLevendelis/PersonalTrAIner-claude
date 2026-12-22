@@ -11,7 +11,7 @@ import { setSupabaseClient } from '../src/lib/supabase'
 import { FakeDb, installMemoryStorage } from './sim-users/fake-db'
 import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
 import { effectiveLoadingCeilingKg, categorize } from '../src/lib/load-prescription'
-import { todaysCardWeights, liveRowExercise, nextSessionLines } from '../src/lib/todays-card-weights'
+import { todaysCardWeights, liveRowExercise, nextSessionLines, cardGoalReps } from '../src/lib/todays-card-weights'
 import { layoffStatus } from '../src/lib/layoff'
 import { getLastWorkingSessionDate, getLastSessionSets, lastSessionReader } from '../src/lib/set-log-store'
 import { blankWeightFor, blankWorkingRepsFor, carriedWeightFor } from '../src/lib/set-row'
@@ -251,6 +251,22 @@ console.log('\n[3] "Too easy" never gives less than any other answer')
   check('3e. a stuck raise: the number the coach names is the number on the card', reads.length === 1 && Number.isFinite(onCard) && reads[0].repsTop === onCard, { coach: reads[0]?.repsTop, onCard })
 }
 
+{
+  // THE COACH IS GIVEN THE CARD'S NUMBER (E9), today's lift and one that comes up later in the week.
+  const PULL = 'Neutral-Grip Seated Cable Row'
+  const m = plan([{ day: 'Tuesday', name: RAISE, slot: w => ({ kg: 10, reps: w <= 4 ? '10-15' : `${12 + ((w - 1) % 4)}-${17 + ((w - 1) % 4)}` }) }, { day: 'Friday', name: PULL, slot: w => ({ kg: 60, reps: `${8 + ((w - 1) % 4)}-${10 + ((w - 1) % 4)}` }) }]).map(w => ({ ...w, is_deload: false }))
+  fresh(); for (const w of [4, 5, 6]) { log(dateOf(w, 'Tuesday'), RAISE, same(10, 14)); log(dateOf(w, 'Friday'), PULL, same(60, 9)) }
+  const fri = await card(m, 7, 'Friday', PULL), tue = await card(m, 7, 'Tuesday', RAISE)
+  const goals = await cardGoalReps(tue.input, [RAISE, PULL, 'Barbell Squats'])
+  const onFriday = Number(/(\d+) on every set moves the weight up/.exec(fri.note)?.[1])
+  check('3f. the numbers read for the coach are the ones on the two cards', goals.get(RAISE) === named(tue.note) && goals.get(PULL) === onFriday && onFriday > 0 && !goals.has('Barbell Squats'), { goals: [...goals], tue: tue.note, fri: fri.note })
+  const sets = [4, 5, 6].flatMap(w => [1, 2, 3].map(n => ({ date: dateOf(w, 'Tuesday'), exercise_name: RAISE, set_number: n, weight_kg: 10, reps_completed: 14, unit: 'reps' })))
+  const reads = stuckLiftReads({ sets, prescribed: () => ({ weightKg: 10, repsMin: 14, repsMax: 19 }), weekKind: 'loading', mainLift: () => false, today: dateOf(7, 'Tuesday'), lifter: null, cardGoal: n => goals.get(n) })
+  check('3g. ...and the coach says that one', reads.length === 1 && reads[0].repsTop === goals.get(RAISE), reads[0]?.repsTop)
+  const panel = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8')
+  check('3h. a lift held at a narrower row is not nudged up mid-session (source)', /noHeavierToday: [^\n]*progressionNotes\[ex\.name\]\?\.holding/.test(panel))
+}
+
 console.log('\n[4] The weight he proved, never a heavy try')
 {
   const BENCH = 'Barbell Bench Press'
@@ -379,7 +395,7 @@ console.log('\n[9b] A weight he cannot lift comes down, in the session and at th
   // Three or more reps short of the range, or half of it or fewer: always a real step down, however big a step it is.
   const stay: string[] = [], kept: string[] = []
   let asked = 0
-  const CASES: [string, number[], [number, number][]][] = [['Incline Dumbbell Curls', [4, 6, 10, 14], [[8, 10], [10, 15], [5, 7]]], [RAISE, [5, 7.5, 15], [[8, 10], [10, 15], [12, 15]]], ['Barbell Bench Press', [30, 60], [[6, 8], [8, 10]]], ['Leg Extensions', [10, 40], [[10, 12]]]]
+  const CASES: [string, number[], [number, number][]][] = [['Incline Dumbbell Curls', [4, 6, 10, 14], [[8, 10], [10, 15], [5, 7]]], [RAISE, [5, 7.5, 15], [[8, 10], [10, 15], [12, 15]]], ['Barbell Bench Press', [30, 60], [[6, 8], [8, 10], [3, 5]]], ['Leg Extensions', [10, 40], [[10, 12]]]]
   for (const [name, kgs, ranges] of CASES) for (const kg of kgs) for (const [lo, hi] of ranges) for (let reps = 1; reps < lo; reps++) {
     const far = reps <= lo - 3 || reps <= lo / 2
     const m = plan([{ day: 'Tuesday', name, slot: () => ({ kg, reps: `${lo}-${hi}` }) }]).map(w => ({ ...w, is_deload: false }))
@@ -429,6 +445,17 @@ console.log('\n[9c] After Too hard or a short session, the row asks for what he 
   check('9o. Too hard every week: the row never grows', rows.every(r => r === rows[0]) && rows[0] === '8-10', rows)
 }
 
+console.log('\n[9d] The line\'s number is kept over a deload, on an ordinary load too')
+{
+  const ROW = 'Neutral-Grip Seated Cable Row'
+  const m = plan([{ day: 'Tuesday', name: ROW, slot: w => (w % 4 === 0 ? { kg: 40, reps: '8-10', sets: 2 } : { kg: 60, reps: ['8-10', '10-12', '12-14'][(w - 1) % 4] }) }])
+  const back = async (did: [number, number][], effort: LiftEffort | null) => { fresh(); log(dateOf(6, 'Tuesday'), ROW, same(60, 9)); log(dateOf(7, 'Tuesday'), ROW, did, effort); log(dateOf(8, 'Tuesday'), ROW, same(40, 10, 2)); return card(m, 9, 'Tuesday', ROW) }
+  const up = await back(same(60, 10), null), stay = await back(same(60, 9), null), hard = await back([[60, 10], [60, 9], [60, 8]], 'hard')
+  check('9p. "10 on every set moves the weight up", tens in the last week, then a deload: up a step', up.kg > 60 && up.kg <= 65, up)
+  check('9q. ...nines: the 60 he had, no more and no less', stay.kg === 60, stay)
+  check('9r. ...10, 9 and 8, Too hard: 60, and the row asks for eight', hard.kg === 60 && hard.reps === '8', hard)
+}
+
 console.log('\n[10] A lift that comes back after weeks away')
 {
   const ROW = 'Neutral-Grip Seated Cable Row'
@@ -458,6 +485,11 @@ console.log('\n[11] The hard stops stand')
     if (c.kg > kg || (c.kg < kg && effort !== 'hard') || Number(c.reps.split('-').at(-1)) > open[1] || /then up|moves the weight up|before adding load|two steps|climbs again/.test(c.note)) wrong.push(`${name} did ${did} ${effort}: ${c.kg} x ${c.reps} "${c.note}"`)
   }
   check(`11a3. never a heavier weight, the range she did last time, and no line that says the weight will move (${asked} cases)`, asked === 27 && wrong.length === 0, wrong.slice(0, 3))
+  // A lift at bodyweight: no line that says it moves her on.
+  const UP = 'Pull-Ups', ups = plan([{ day: 'Tuesday', name: UP, slot: () => ({ kg: 0, reps: '8-10' }) }]).map(w => ({ ...w, is_deload: false, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => ({ ...e, suggested_load_kg: undefined, per_set_load: undefined })) })) })) as unknown as MesocycleWeek[]
+  const did = () => { fresh(); log(dateOf(6, 'Tuesday'), UP, same(0, 9)); for (const r of db.table('exercise_set_logs') as { is_bodyweight: boolean }[]) r.is_bodyweight = true }
+  did(); const hers = await card(ups, 7, 'Tuesday', UP, mum); did(); const other = await card(ups, 7, 'Tuesday', UP)
+  check('11a4. a pull-up at bodyweight says nothing moves her on, and does for everyone else', hers.note !== '' && !/moves you on/.test(hers.note) && /moves you on/.test(other.note), { hers: hers.note, other: other.note })
   fresh(); log(dateOf(5, 'Tuesday'), RAISE, same(10, 20)); log(dateOf(6, 'Tuesday'), RAISE, same(10, 20))
   const more: number[] = []
   for (const who of [{ training_experience: 'beginner' }, { injuries: ['shoulder_impingement'] as never }, {}]) more.push((await card(m, 7, 'Tuesday', RAISE, person(who as never))).kg)
