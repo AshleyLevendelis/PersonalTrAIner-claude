@@ -28493,6 +28493,31 @@ Newest first. One line each.
 
 
 
+## 22 Dec 2026: the setup clean-up could delete safety warnings, and "Got it." asked the question again
+
+**What was wrong (found by the wave-one integrity report, reproduced here).** The reply cleaner merged on 21 Dec read any
+all-caps label, any bracket starting "call" or "note", and everything after the first question as fair game. "IMPORTANT: if
+you get chest pain, stop and call 999", "(call your midwife before you train)" and "If it is sharp, see your GP first" were
+deleted; "250 mL" lost its unit. Made-up replies: not known to have happened to anybody. The screen half was live on the
+website from 21 Dec; the function half was never deployed. The lead reviewed and merged it without testing a warning.
+Second fault (found by the audit): a reply under eight letters ("Got it.") counted as debris, so the app put its own
+question instead, and picked it before the turn's answer was recorded: the question just answered came back.
+
+**What changed.** What may be removed is a closed list (the prompt's own labels, the slot keys and tool names handed in,
+notes to itself), and no rule touches a sentence with safety wording, the one-question cut included. A short clean reply is
+the coach's own words. The app's stand-in question skips anything the same turn answered (server floor and screen). The
+shared trailing-note clean-up in `gemini-parts.ts` had the same hole for the coach chat and has the same guard.
+
+**Decided.** Ashley: "Fix both setup faults", ahead of the wave. Mine: in doubt a stray odd line stays, because it costs a
+strange sentence and the other way costs a warning (the report's question 1, its recommended A; his to overturn).
+
+**Checked.** `test:onboarding-live-dec21` 84 checks (14 mutations, 14 caught), `verify:onboarding-live-dec21` 35 checks.
+Two screen mutations are not seen there: which of two open questions the stand-in picks, and the short-reply rule, whose
+effect the answered-question guard also prevents (the logic check catches it).
+
+**Not done.** Prompt 1's other gaps (reworded notes, the chat's own cleaner, counted strips, duplicate memories, Forget)
+wait for his "build it". Needs the `onboarding-chat` and `chat-gemini` deploys and a phone rebuild.
+
 ## CIRCUIT SCORING: HIS REQUEST 19 DEC 2026, "build the circuit scoring after the current work"
 
 From Gemini's survey of circuit loggers (SugarWOD, Hevy and others), weighed by the lead against what the designer

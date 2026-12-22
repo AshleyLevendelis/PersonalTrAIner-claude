@@ -85,6 +85,9 @@ const TEXT_ONLY_RECORDED_NUDGE =
 const TEXT_ONLY_EMPTY_NUDGE =
   "(System: your last turn came back empty — the user is looking at silence. Plain text only on this attempt: tool calls are unavailable and anything that looks like one will be discarded. Write your turn to them now — pick the conversation up and carry it forward. Two to four sentences, one paragraph, no lists.)";
 
+/** "session_duration" and "sessionDuration" are one question: the model writes both, and the screen accepts both. */
+const plainKey = (k: unknown) => String(k ?? "").replace(/_/g, "").toLowerCase();
+
 const FLOOR_LEADS = [
   "Right, next thing I need —",
   "Let's keep going —",
@@ -314,8 +317,11 @@ export async function resolveReply(opts: {
     // The floor pins its own question to the first chips already asked for
     // (see floorReply), so it is handed them here and only that one request
     // goes out — its sentence asks exactly that question.
-    const held = presentsInOrder();
-    const floor = floorReply(catalog, remaining, [...actions, ...held], variantSeed);
+    // NEVER A QUESTION THIS TURN JUST ANSWERED (22 Dec 2026): `remaining` was counted before the turn's own set_slot, so
+    // the floor asked "Where will you be training?" straight under the tick for "Full gym".
+    const settled = new Set(actions.filter((a) => a.name === "set_slot" || a.name === "decline_slot").map((a) => plainKey(a.args.slot_key)));
+    const held = presentsInOrder().filter((a) => !settled.has(plainKey(a.args.slot_key)));
+    const floor = floorReply(catalog, remaining.filter((k) => !settled.has(plainKey(k))), [...actions, ...held], variantSeed);
     reply = floor.reply;
     // ...unless the floor had to ask something else (the request named a slot
     // the catalog does not have), in which case it brings its own.

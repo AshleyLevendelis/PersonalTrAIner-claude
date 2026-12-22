@@ -1813,6 +1813,12 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   `test:running-ladder`, `verify:running-day`, `measure:running-personas`, `docs/plans/running.md`. Needs the
   `running_goal` migration, the `chat-gemini` deploy and an exam run
 
+### The coach's words are cleaned from a closed list, and a warning is never cleaned away (22 Dec 2026)
+- A cleaner over the model's words removes only named things (a prompt label, a slot key, a tool name, a note to itself)
+  and never a sentence with safety wording (`setup-reply-clean.ts hasSafetyWording`); in doubt the odd line stays. **Any
+  new cleaner is tested with warnings in it before it merges**: the 21 Dec one was tested only on the leaks it was written
+  for, and deleted "stop and call 999". `test:onboarding-live-dec21` §9-10, `verify:onboarding-live-dec21` §8
+
 ### His rulings of 11 Dec 2026, the coaching rulebook (`docs/research/coaching-rulebook-2026-12-10.md`)
 - **"yes, go ahead with all six changes"** (11 Dec 2026, in the lead's conversation), approving the rulebook's verdicts
   that CHANGE his earlier decisions. As they apply to the weights and the session (Builder B4):
