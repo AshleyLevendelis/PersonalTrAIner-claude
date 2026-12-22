@@ -46,7 +46,7 @@ Newest first. One line each.
   rest (Home's Start and Finish, the trophy's set, history's words, the button's units, the coach's map).
   LEFT, named: a real phone's own large-text setting and iOS (Chromium at 20px only); with large text the rest bar's own
   line cuts a long lift's name ("Rest · set 2 next · In..."), the big button above it says it whole; Tools' Plan rows still
-  wrap to three lines at 20px on a 360-wide phone; the unticked rows' tick edge is 2.5:1 in the darkest reds (the next
+  wrap to three lines at 20px on a 360-wide phone; the later rows' ticks have an edge of about 2.5:1 in some dark themes (the next
   set's is 3:1 or better in all 31).
 
 - [ ] **WEIGHTS THAT RISE WHEN HE EARNED IT, BUILT 22 Dec 2026 on `claude/weights-engine` (the audit of 22 Dec: prog-loaded-01
