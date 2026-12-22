@@ -23,7 +23,7 @@ import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
   shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase,
 } from './periodization'
-import { rebuildLoadForExercise, holdLatePregnancyWeek, planWeekIsLate } from './late-pregnancy-hold'
+import { rebuildLoadForExercise, holdLatePregnancyWeek, helpHolds, planWeekIsLate } from './late-pregnancy-hold'
 import { snapPlanStart, planWeekStartDate } from './plan-week'
 import { hasHealthCondition, healthCautionApplies, healthConditionsKnown, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
 import { pregnancyExclusion, pregnancyWarning } from './pregnancy-rules'
@@ -11529,7 +11529,7 @@ export function generateMesocycle(
         const weekLate = planWeekIsLate(profile, planStart, weekCounter)
         // ONE CORE for generation and every edit road (late-pregnancy-hold.ts): an easier week is lighter than the held week
         // before it, and from 28 weeks the reference only ever comes down.
-        holdLatePregnancyWeek(days, isDeload, weekLate, pregnancyHoldKgByLift, findEntry, isCalibrationWeek)
+        holdLatePregnancyWeek(days, isDeload, weekLate, pregnancyHoldKgByLift, findEntry, isCalibrationWeek, undefined, helpHolds(profile, planWeekStartDate(planStart, weekCounter)))
       }
       // THE RUNS, last of all, so no lifting pass sizes, trims or balances them (running.ts owns their minutes).
       if (runningGoalOf(profile) && !isStartingOut(profile)) {

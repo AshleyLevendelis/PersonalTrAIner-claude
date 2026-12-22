@@ -113,6 +113,8 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
     return { kind: 'hold', note: `Too hard last time: same ${range} today, no step up.` }
   }
   if (!movesOn(last, repHigh, prescribedSets)) {
+    // From 28 weeks nothing moves on, so the line does not say it will.
+    if (input.holdForPregnancy) return { kind: 'hold', note: `Last time ${reps.join(', ')}: from 28 weeks it stays as it is, and the effort stays comfortable.` }
     return { kind: 'chase', note: `Last time ${reps.join(', ')}: aim to beat one of those today, up to ${repHigh}. Every set at ${repHigh} moves you on.` }
   }
   const why = atTop(last, repHigh, prescribedSets) ? `Hit ${repHigh} on every set last time` : 'Too easy last time'

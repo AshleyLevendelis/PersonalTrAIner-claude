@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------------------
 
 import { pickedEasyStep, easyAskAsShown, easyAskClampedNote } from './easy-ask'
-import { getDoubleProgressionRecommendation, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, resumeAfterDeloadFor, perSessionCap, catchUpBarred, progressionShape, isSmallLoad, achievedKg, saidForRange, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanSlotOn, type PlanWeekContext, type EasyAsk } from './progression-engine'
+import { getDoubleProgressionRecommendation, heldBefore, sessionEffort, planSessionSets, withWorkingLoadKg, cardLoadFor, resumeAfterDeloadFor, perSessionCap, catchUpBarred, progressionShape, isSmallLoad, achievedKg, saidForRange, type DoubleProgressionRecommendation, type WorkingSetContext, type PlanSlotOn, type PlanWeekContext, type EasyAsk } from './progression-engine'
 import { lifterContextOf, knownTrainingLevel } from './lifter-context'
 import { addedLoadSourceFor, hangPhrase, BODYWEIGHT_REP_CEILING, type BodyweightStep, type BodyweightStepKind, type AddedLoadSource, type BodyweightAllowance, type BodyweightSession } from './bodyweight-progression'
 import { kitItemsFor } from './kit-list'
@@ -20,9 +20,10 @@ import { layoffLiftNote, staleLiftNote } from './coach-voice'
 import { planDaysForDate } from './plan-week'
 import { addDays as addDaysIso, daysBetween } from './session-move'
 import { lateInPregnancy, isPregnant, healthConditionsKnown, PREGNANCY_HOLD_NOTE, pregnancyHoldAfterDeloadNote } from './health-conditions'
+import { helpHolds } from './late-pregnancy-hold'
 import { prescribedRepsHigh } from './set-plausibility'
 import { getExerciseEntry, getExerciseId, isIndicatedFor, type ExerciseEntry } from './exercise-db'
-import { getLastSessionSets } from './set-log-store'
+import { getLastSessionSets, lastSessionReader } from './set-log-store'
 import { rampHoldsToday, rampTodayOf, type RampToday } from './ramp-today'
 import { rampSchemeFor } from './warmup'
 import { assistanceToday, type AssistedSession } from './assistance-hold'
@@ -30,7 +31,7 @@ import type { TrainingExperience } from './types'
 import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile, WorkoutDay } from './types'
 import type { RelatedCardArgs, RelatedCardWeight } from './related-lift-price'
 import { MAIN_LIFT_VARIATIONS, VARIATION_SHARE } from './main-lift-variation'
-import { kitCeilingRow } from './reps-first'
+import { kitCeilingRow, heldRow, lowerOf } from './reps-first'
 
 /** The last date the lift's SLOT was trained: the lift or one of its close variations (layoff.ts slotLastDate, F1). A
  *  failed read of a variation counts as nothing logged there (the lift's own date stands, so the easing can only be the
@@ -61,6 +62,11 @@ export interface CardNote {
   repsRow?: [number, number]
   /** Reps first: the reps on every set that move the weight (reps-first.ts), as the line names them. */
   promise?: number
+  /** Any loaded lift: the reps on every set that move its weight, small load or not. The coach is given this number. */
+  goalReps?: number
+  /** Too hard, short or cut short last time: the weight holds, the row asks for what he got, and the set nudge never moves
+   *  it up today. */
+  holding?: boolean
   /** A bodyweight lift's next step from his log (bodyweight-progression.ts): its kind, and an added load OFFERED (the
    *  total for today, and what the row carries before he taps). */
   bodyweight?: { kind: BodyweightStepKind; offerKg?: number; fromKg?: number }
@@ -131,9 +137,11 @@ export function workingCtx(ex: Exercise): WorkingSetContext {
 export interface CardWeightsReads {
   lastSessionSets: typeof getLastSessionSets
   recommendation: typeof getDoubleProgressionRecommendation
+  /** Session after session off one read, where a rule walks the whole plan (set-log-store.ts). Absent: one read each. */
+  sessionReader?: typeof lastSessionReader
 }
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const REAL_READS: CardWeightsReads = { lastSessionSets: getLastSessionSets, recommendation: getDoubleProgressionRecommendation }
+const REAL_READS: CardWeightsReads = { lastSessionSets: getLastSessionSets, recommendation: getDoubleProgressionRecommendation, sessionReader: lastSessionReader }
 
 export async function todaysCardWeights({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, layoff }: CardWeightsInput, given: CardWeightsReads = REAL_READS): Promise<CardWeights> {
   // EVERY HISTORY READ REPORTS A FAILURE (the lead's review of 158d55b, item 1): the reads below answer from the offline
@@ -332,30 +340,40 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
     // THE ASSISTED LIFTS, on their own road: their number is help, so it is held UP (assistance-hold.ts).
     const helped = await Promise.all(workout.exercises.filter(ex => (ex.suggested_assistance_kg ?? 0) > 0 || ex.assistance_ready_to_graduate).map(async ex => {
       const sessions: AssistedSession[] = []
+      const id = ex.id ?? getExerciseId(ex.name)
+      const read = given.sessionReader?.(profileId, id, { onFail: () => failedIds.add(id) }) ?? ((b: string) => reads.lastSessionSets(profileId, id, b))
+      const held = ctxFor(ex)
       let before = today
-      for (let i = 0; i < 5; i++) {
-        const rows = (await planLast(ex, ex.id ?? getExerciseId(ex.name), before)).filter(r => !r.is_warmup && (r.drop_index ?? 0) === 0)
+      // EVERY SESSION OF THE PLAN (22 Dec 2026): read five back, help held for six weeks came off under a line saying it had not.
+      for (let i = 0; i < 120; i++) {
+        const rows = (await planSessionSets(b => read(b).catch(() => []), before, offPlanFor(ex.name), parseRepsLow(ex.reps), { prescribedSets: ex.sets, name: ex.name })).filter(r => !r.is_warmup && (r.drop_index ?? 0) === 0)
         const date = rows[0]?.date
         if (!date) break
-        const slot = slotOn(ex.name, date)?.days.flatMap(d => d.exercises).find(e => e.name === ex.name)
+        const slot = slotOnDate(slotOn(ex.name, date)?.days, date, ex.name)
         // Before this plan held the lift there is no number to start from.
         if (slot?.suggested_assistance_kg == null) break
-        sessions.unshift({ sets: rows, printedKg: slot.suggested_assistance_kg, range: repRange(slot.reps), prescribedSets: slot.sets })
+        const at = held.planOn?.(date)
+        sessions.unshift({ date, sets: rows, printedKg: slot.suggested_assistance_kg, range: at?.range && at.opening ? lowerOf(at.range, at.opening) : at?.range ?? repRange(slot.reps), prescribedSets: slot.sets, deload: at?.kind === 'deload' })
         before = date
       }
-      return [ex.name, assistanceToday(ex.suggested_assistance_kg ?? 0, repRange(ex.reps)?.[0] ?? null, sessions)] as const
+      const own = repRange(ex.reps), opening = held.planToday?.opening
+      const row = own && opening && !currentWeek?.is_deload ? lowerOf(own, opening) : own
+      const help = assistanceToday(ex.suggested_assistance_kg ?? 0, { date: today, low: row?.[0] ?? null }, sessions, d => helpHolds(profile, d))
+      return [ex.name, help, help && row && !currentWeek?.is_deload ? (help.got != null ? heldRow(row, help.got) : row) : null] as const
     }))
     const nextLoads: Record<string, number> = {}
     const nextAdded: Record<string, number> = {}
     const nextNotes: Record<string, CardNote> = {}
-    for (const [name, help] of helped) if (help) nextNotes[name] = { note: help.note, didProgress: false, assistKg: help.kg }
+    for (const [name, help, row] of helped) if (help) nextNotes[name] = { note: help.note, didProgress: false, assistKg: help.kg, ...(row ? { repsRow: row } : {}), ...(help.got != null ? { holding: true } : {}) }
+    /** From 28 weeks her weights hold: no line promises the next one, and the row stays the range she did last time. */
+    const late = lateInPregnancy(profile, today)
     // THE 28-WEEK HOLD'S "LAST TIME" AFTER A DELOAD (B5, item 6): the last LOADING session's weight, never the deload's.
     const holdAnchors: Record<string, number> = {}
     for (const [name, rec, kind] of results) {
       if (!rec) continue
       if (kind === 'bodyweight') {
-        const step = rec as BodyweightStep
-        nextNotes[name] = { note: step.note, didProgress: step.kind === 'add_load' || step.kind === 'add_rep', bodyweight: { kind: step.kind, ...(step.offerKg != null ? { offerKg: step.offerKg, fromKg: step.fromKg ?? 0 } : {}) },
+        const { row, holding, ...step } = rec as BodyweightStep & { row?: [number, number]; holding?: boolean }
+        nextNotes[name] = { ...(row ? { repsRow: row } : {}), ...(holding ? { holding } : {}), note: step.note, didProgress: step.kind === 'add_load' || step.kind === 'add_rep', bodyweight: { kind: step.kind, ...(step.offerKg != null ? { offerKg: step.offerKg, fromKg: step.fromKg ?? 0 } : {}) },
           // MORE REPS ON THE ROW TOO (11 Dec 2026): "11 on every set today" widens the row's range to it, so the box's cap
           // (set-row.ts cappedAtPrescribedTop) never holds him under the target the line names.
           ...(step.kind === 'add_rep' && step.targetReps != null ? { repsTarget: step.targetReps } : {}) }
@@ -409,6 +427,14 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       // `continue` before it, so a 28-week lifter who deloaded at 65 and then missed ten days was eased from 65 and held
       // at 65 for the rest of the pregnancy. With no printed number the deload's own weight is the safe side.
       if (afterDeload) holdAnchors[name] = deloadHoldAnchorKg(log.lastWeightKg, beforeDeload, printed ?? log.lastWeightKg, getExerciseEntry(name))
+      // HER ROW FROM 28 WEEKS: the range she did last time (before a deload, not the deload's), what she got where it was hard.
+      const heldThen = afterDeload && beforeDeload ? heldBefore(beforeDeload) : !!log.holding
+      const reachedThen = afterDeload && beforeDeload ? lowestAt(beforeDeload.sets, achievedKg(beforeDeload)) : log.reached
+      const lateRow = (own: [number, number]): [number, number] => {
+        const did = afterDeload && beforeDeload ? beforeDeload.held ?? [beforeDeload.low, beforeDeload.high] as [number, number] : log.lastRange
+        const range = did && did[0] >= PREGNANT_REPS_FROM ? lowerOf(own, did) : own
+        return heldThen && reachedThen != null ? heldRow(range, reachedThen) : range
+      }
       // (liftedHoldAnchorKg below is this same reading for a lift priced OFF the card: a swap, ban, rebuild or addition.)
       // A PLANNED ROTATION TO ITS CLOSE VARIATION IS NOT A BREAK (F1): the gap is the main slot's, not the lift's own.
       const lay = liftLayoff(layoff, await mainSlotLastDate((id, before) => reads.lastSessionSets(profileId, id, before), name, log.lastTrainedDate ?? log.lastDate, today), today)
@@ -428,9 +454,9 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
           ? saidForRange(name, beforeDeload.sets.filter(x => x.kg <= last), beforeDeload.effort, todayRange) ?? undefined : load.saidTodayKg
         const eased = Math.min(last, layoffWeightFrom(inToday ?? last, lay, getExerciseEntry(name)))
         nextLoads[name] = eased
-        nextNotes[name] = { note: `${say(last, eased)}${load.earned && eased === last ? ' Get your reps and the step you earned comes next session.' : ''}`, didProgress: false, staleEased: !!lay.perLift && eased < last,
+        nextNotes[name] = { note: `${say(last, eased)}${load.earned && eased === last && !late ? ' Get your reps and the step you earned comes next session.' : ''}`, didProgress: false, ...(load.holding ? { holding: true } : {}), staleEased: !!lay.perLift && eased < last,
           // At his kit's heaviest the reps he got to stand (kitCeilingRow, below); else reps first keeps its row.
-          ...(eased === last && todayRange && load.reached != null && atKitCeiling(name, eased, profile) ? { repsRow: kitCeilingRow(todayRange, load.reached - 1) }
+          ...(late && todayRange ? { repsRow: lateRow(load.opening ?? todayRange) } : eased === last && todayRange && load.reached != null && atKitCeiling(name, eased, profile) ? { repsRow: kitCeilingRow(load.opening ?? todayRange, load.reached) }
             : load.repsRow && !load.earned && eased === last ? { repsRow: load.repsRow } : {}) }
         continue
       }
@@ -446,17 +472,20 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         move: progressionShape(name, ctxFor(todayEx)),
       }, name)
       nextLoads[name] = card.weightKg
-      nextNotes[name] = { note: card.note, didProgress: card.didProgress, findWeight: card.findWeight, ...(card.repsRow ? { repsRow: card.repsRow } : {}), ...(card.repsTarget != null && !card.didProgress ? { promise: card.repsTarget } : {}), ...(card.easyAsk ? { easyAsk: card.easyAsk } : {}) }
+      nextNotes[name] = { note: card.note, didProgress: card.didProgress, findWeight: card.findWeight, ...(card.repsRow ? { repsRow: card.repsRow } : {}), ...(card.repsTarget != null && !card.didProgress ? { promise: card.repsTarget } : {}), ...(!card.didProgress && !late && load.opening ? { goalReps: card.repsTarget ?? load.opening[1] } : {}), ...(card.holding ? { holding: true } : {}), ...(card.easyAsk ? { easyAsk: card.easyAsk } : {}) }
       // AT HIS KIT'S HEAVIEST THE REPS CARRY ON (22 Dec 2026): a new block's lower range on a weight that cannot rise is less
       // work than two months ago. From where he got to, up to 20 (reps-first.ts kitCeilingRow).
-      const reached = afterDeload && beforeDeload ? lowestAt(beforeDeload.sets, achievedKg(beforeDeload)) : log.reached
+      const reached = reachedThen
       const shownKg = withWorkingLoadKg(todayEx, card.weightKg, profile ?? undefined).suggested_load_kg ?? card.weightKg
       if (!currentWeek?.is_deload && todayRange && reached != null && shownKg <= (holdAnchors[name] ?? log.lastWeightKg) && atKitCeiling(name, shownKg, profile)) {
-        // Hard, or short of his range: the reps he got, held. Otherwise one more.
-        const hold = !!log.fellShort || log.effort === 'hard'
-        const row = kitCeilingRow(todayRange, hold ? reached - 1 : reached)
+        // Hard, or short of his range or his sets: the reps he got, held (her weeks from 28 the same). Otherwise one more.
+        // Read off the session before a deload, not the deload's own.
+        const hold = heldThen || late
+        const row = kitCeilingRow(log.opening ?? todayRange, hold ? reached : reached + 1)
         nextLoads[name] = shownKg
-        nextNotes[name] = { note: hold ? card.note : `${shownKg}kg is as heavy as this goes for you, so the reps climb: ${row[1]} on every set today.`, didProgress: false, repsRow: row }
+        nextNotes[name] = { note: hold ? card.note : `${shownKg}kg is as heavy as this goes for you, so the reps climb: ${row[1]} on every set today.`, didProgress: false, repsRow: row, ...(heldThen ? { holding: true } : {}) }
+      } else if (late && !currentWeek?.is_deload && todayRange) {
+        nextNotes[name] = { ...nextNotes[name], repsRow: lateRow(log.opening ?? todayRange) }
       }
     }
     // FROM 28 WEEKS PREGNANT, NO NEW HEAVIER WEIGHTS (his ruling 15 Nov 2026, "Ask due date"): a weight that would
@@ -481,7 +510,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       nextLoads[name] = only
       nextNotes[name] = { ...rest, note: easyAskClampedNote(n.note, only, lastKg, perHand) }
     }
-    if (lateInPregnancy(profile, today)) holdForLatePregnancy(results, workout.exercises, nextLoads, nextNotes, holdAnchors)
+    if (late) holdForLatePregnancy(results, workout.exercises, nextLoads, nextNotes, holdAnchors)
   // A PER-LIFT READ THAT FAILED OR TIMED OUT IS NOT KNOWN (the lead's third review of bc08e61, B; his review of 158d55b,
   // item 1): every read above reports a failure (failedIds), and a ramp slot any of whose reads failed stands down, even
   // when the read below answers. A slot the card's weight road did not read (logged, but no recommendation: a session
@@ -521,10 +550,20 @@ export function holdForLatePregnancy(
     const last = anchors[name] ?? (rec as { lastWeightKg?: number }).lastWeightKg ?? (kind === 'first' || kind === 'related' ? printedNow : undefined)
     if (last != null && loads[name] != null && loads[name] > last) {
       loads[name] = last
-      notes[name] = { note: anchors[name] != null ? pregnancyHoldAfterDeloadNote(last) : PREGNANCY_HOLD_NOTE, didProgress: false }
+      notes[name] = { note: anchors[name] != null ? pregnancyHoldAfterDeloadNote(last) : PREGNANCY_HOLD_NOTE, didProgress: false, ...(notes[name]?.repsRow ? { repsRow: notes[name].repsRow } : {}) }
+    }
+    // ...AND NO LINE PROMISES A WEIGHT THAT WILL NOT MOVE (22 Dec 2026): "20 on every set, then up".
+    if (notes[name] && kind === 'load' && PROMISES_WEIGHT.test(notes[name].note)) {
+      const { promise: _promise, goalReps: _goal, ...rest } = notes[name]
+      void _promise; void _goal
+      notes[name] = { ...rest, note: PREGNANCY_HOLD_NOTE }
     }
   }
 }
+
+const PROMISES_WEIGHT = /then up\b|moves the weight up|before adding load/
+/** The fewest reps a pregnant row starts at (the floor generation prints at): a range from before the tick never undercuts it. */
+const PREGNANT_REPS_FROM = 8
 
 /** Can this weight not rise: the next real step is past his kit's limit, or past the most this lift is loaded with. */
 function atKitCeiling(name: string, kg: number, profile: UserProfile | null | undefined): boolean {
@@ -548,6 +587,7 @@ function lastLoadingBeforeReader(ctx: LoadingReaderCtx, reads: CardWeightsReads)
   const { profileId, today, liveWeekPlan, mesocycle, planCreatedAt } = ctx
   const offPlanFor = offPlanReader({ today, liveWeekPlan, mesocycle, planCreatedAt })
   const slotOn = (_name: string, date: string) => planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
+  const planSlot = planSlotReader(ctx)
   const planLast = (ex: Exercise, id: string, before: string) =>
     planSessionSets(b => reads.lastSessionSets(profileId as string, id, b).catch(() => []), before, offPlanFor(ex.name), parseRepsLow(ex.reps), { prescribedSets: ex.sets, name: ex.name })
   return async (ex: Exercise, beforeDate: string): Promise<PlanWeekContext['beforeDeload'] | undefined> => {
@@ -566,12 +606,18 @@ function lastLoadingBeforeReader(ctx: LoadingReaderCtx, reads: CardWeightsReads)
       if (slot && mine && mine.reps !== slot.reps && i < 5 && (await planLast(ex, id, d)).length > 0) { date = d; continue }
       const range = (slot ? repRange(slot.reps) : null) ?? repRange(ex.reps)
       if (!range) return undefined
-      const sets = [...rows].sort((a, b) => a.set_number - b.set_number).slice(0, slot?.sets ?? rows.length)
-      return { sets: sets.map(r => ({ kg: Number(r.weight_kg), reps: Number(r.reps_completed) })), low: range[0], high: range[1], effort: sessionEffort(rows), printedThenKg: slot?.suggested_load_kg ?? undefined,
-        ...(slot?.sets != null ? { prescribedSets: slot.sets } : {}), date: d }
+      return { ...beforeDeloadOf(rows, slot, range, planSlot(ex.name, d)?.opening), date: d }
     }
     return undefined
   }
+}
+
+/** A loading session as the next block resumes from it (cardLoadFor's beforeDeload), one shape for the card and for the
+ *  weeks-ahead forecast (reforecast.ts): the plan's sets, its range that day, and the range the card held it to. */
+export function beforeDeloadOf(rows: readonly ExerciseSetLog[], slot: Pick<Exercise, 'sets' | 'suggested_load_kg'> | undefined, range: [number, number], opening: [number, number] | null | undefined): NonNullable<PlanWeekContext['beforeDeload']> {
+  const sets = [...rows].sort((a, b) => a.set_number - b.set_number).slice(0, slot?.sets ?? rows.length)
+  return { sets: sets.map(r => ({ kg: Number(r.weight_kg), reps: Number(r.reps_completed) })), low: range[0], high: range[1], effort: sessionEffort([...rows]), printedThenKg: slot?.suggested_load_kg ?? undefined,
+    ...(slot?.sets != null ? { prescribedSets: slot.sets } : {}), ...(slot ? { held: lowerOf(range, opening ?? range) } : {}) }
 }
 
 /**
@@ -687,6 +733,14 @@ export function fromFinishCard(note: string): string {
  */
 export function cardCtxReader({ today, liveWeekPlan, mesocycle, planCreatedAt, profile }: Pick<CardWeightsInput, 'today' | 'liveWeekPlan' | 'mesocycle' | 'planCreatedAt' | 'profile'>) {
   const offPlanFor = offPlanReader({ today, liveWeekPlan, mesocycle, planCreatedAt })
+  const slotOn = planSlotReader({ today, liveWeekPlan, mesocycle, planCreatedAt })
+  const rangeOnFor = (name: string) => (date: string): [number, number] | null => slotOn(name, date)?.range ?? null
+  const lifter = lifterContextOf(profile)
+  return (ex: Exercise): WorkingSetContext => ({ ...workingCtx(ex), offPlan: offPlanFor(ex.name), rangeOn: rangeOnFor(ex.name),
+    planOn: date => slotOn(ex.name, date), planToday: slotOn(ex.name, today, ex), ...(lifter ?? {}) })
+}
+
+function planSlotReader({ today, liveWeekPlan, mesocycle, planCreatedAt }: Pick<CardWeightsInput, 'today' | 'liveWeekPlan' | 'mesocycle' | 'planCreatedAt'>) {
   const on = (date: string) => planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
   const todayName = WEEKDAYS[new Date(`${today}T12:00:00Z`).getUTCDay()]
   // THE PLAN'S SLOT ON A DATE, for the rules that read across weeks (PlanSlotOn): its range, the range its block opened at
@@ -700,7 +754,7 @@ export function cardCtxReader({ today, liveWeekPlan, mesocycle, planCreatedAt, p
     return loading.flatMap(w => w.days.filter(d => d.day === day).map(held)).find(e => e != null) ?? loading.flatMap(w => w.days.map(held)).find(e => e != null)
   }
   const todayWeek = weekOn(on(today).week)
-  const slotOn = (name: string, date: string, own?: Exercise): PlanSlotOn | null => {
+  return (name: string, date: string, own?: Exercise): PlanSlotOn | null => {
     const then = on(date), week = weekOn(then.week)
     const slot = own ?? slotOnDate(then.days, date, name)
     if (!slot) return null
@@ -715,10 +769,6 @@ export function cardCtxReader({ today, liveWeekPlan, mesocycle, planCreatedAt, p
       otherDay: mine ? mine.reps !== slot.reps : !own && !!opens && !!todayOpens && week?.block_number === todayWeek?.block_number && opens.reps !== todayOpens.reps,
     }
   }
-  const rangeOnFor = (name: string) => (date: string): [number, number] | null => slotOn(name, date)?.range ?? null
-  const lifter = lifterContextOf(profile)
-  return (ex: Exercise): WorkingSetContext => ({ ...workingCtx(ex), offPlan: offPlanFor(ex.name), rangeOn: rangeOnFor(ex.name),
-    planOn: date => slotOn(ex.name, date), planToday: slotOn(ex.name, today, ex), ...(lifter ?? {}) })
 }
 
 /**
@@ -784,7 +834,7 @@ export function bodyweightAllowanceOf(ex: Exercise, ctx: { profile: UserProfile 
   if (isIndicatedFor(entry, getFlaggedJoints(profile.injuries ?? [])) && (currentWeek?.block_number ?? 1) <= 1) return null
   const phase = phaseOfWeek(currentWeek)
   if (!phase) return null
-  const gate = addedLoadAllowance(entry, profile, { repRangeLabel: ex.reps, phase, isDeload: !!currentWeek?.is_deload, isCalibrationWeek: !!currentWeek?.isCalibrationWeek })
+  const gate = addedLoadAllowance(entry, profile, { repRangeLabel: openingRepsOf(ex, ctx.mesocycle, currentWeek), phase, isDeload: !!currentWeek?.is_deload, isCalibrationWeek: !!currentWeek?.isCalibrationWeek })
   if (!gate) return null
   const source = addedLoadSourceOf(ex, profile, ctx.mesocycle)
   if (!source) return null
@@ -806,8 +856,11 @@ async function bodyweightCard(
   lastSessionSets: (exerciseId: string, before: string) => Promise<ExerciseSetLog[]>,
   { profileId, ex, today, profile, mesocycle, currentWeek, layoff, liveWeekPlan, planCreatedAt }: { profileId: string; ex: Exercise; today: string; profile: UserProfile | null | undefined; mesocycle: MesocycleWeek[] | null | undefined; currentWeek: MesocycleWeek | undefined; layoff: LayoffStatus; liveWeekPlan: CardWeightsInput['liveWeekPlan']; planCreatedAt: CardWeightsInput['planCreatedAt'] },
 ) {
-  const range = repRange(ex.reps)
-  if (!range || currentWeek?.is_deload || currentWeek?.isCalibrationWeek) return [ex.name, null, 'bodyweight'] as const
+  const printed = repRange(ex.reps)
+  if (!printed || currentWeek?.is_deload || currentWeek?.isCalibrationWeek) return [ex.name, null, 'bodyweight'] as const
+  // HELD TO THE RANGE ITS BLOCK OPENED AT, as a loaded lift is (22 Dec 2026): "every set at 9 moves you on" was followed, on
+  // nines, by "every set at 10", because the plan's week had climbed. The row, the reading and the promise use one range.
+  const range = repRange(openingRepsOf(ex, mesocycle, currentWeek)) ?? printed
   const id = ex.id ?? getExerciseId(ex.name)
   const last = await lastSessionSets(id, today)
   if (last.length === 0) return [ex.name, null, 'bodyweight'] as const
@@ -875,7 +928,24 @@ async function bodyweightCard(
     planAddedKg: ex.suggested_added_load_kg ?? null,
     carriedBeltKg: kind === 'older' && rows.length > 0 ? beltIn(rows) : null,
   })
-  return [ex.name, step, 'bodyweight'] as const
+  if (!step) return [ex.name, null, 'bodyweight'] as const
+  // After Too hard or a session under the range, the row asks for what he got (reps-first.ts heldRow).
+  const done = lastSession?.sets.slice(0, Math.max(1, Math.min(ex.sets, setsPrescribedOn(rows[0]?.date ?? null) ?? ex.sets))) ?? []
+  const holding = step.kind === 'hold' && done.length > 0 && (lastSession!.effort === 'hard' || done.some(x => x.reps < range[0])) && (step.rowAddedKg ?? 0) >= Math.max(0, ...done.map(x => x.addedKg ?? 0))
+  const row = holding ? heldRow(range, Math.min(...done.map(x => x.reps))) : [range[0], Math.max(range[1], step.kind === 'add_rep' ? step.targetReps ?? 0 : 0)] as [number, number]
+  return [ex.name, { ...step, holding, ...(row[0] !== printed[0] || row[1] !== printed[1] ? { row } : {}) }, 'bodyweight'] as const
+}
+
+/** The reps label a lift's block opened at, on today's day of it: its first loading week that holds the lift. The lower of
+ *  that and today's own. One reader for the bodyweight card and the belt's gate, so a belt open at 8-10 stays open. */
+function openingRepsOf(ex: Exercise, mesocycle: MesocycleWeek[] | null | undefined, currentWeek: MesocycleWeek | undefined): string {
+  if (!currentWeek || currentWeek.is_deload || currentWeek.isCalibrationWeek) return ex.reps
+  const day = (currentWeek.days ?? []).find(d => d.exercises.some(e => e.name === ex.name && e.reps === ex.reps))?.day
+  const loading = (mesocycle ?? []).filter(w => w.block_number === currentWeek.block_number && !w.is_deload && !w.isCalibrationWeek).sort((a, b) => a.week_number - b.week_number)
+  const held = (d: WorkoutDay) => d.exercises.find(e => e.name === ex.name)
+  const opens = loading.flatMap(w => w.days.filter(d => d.day === day).map(held)).find(e => e != null) ?? loading.flatMap(w => w.days.map(held)).find(e => e != null)
+  const own = repRange(ex.reps), at = opens ? repRange(opens.reps) : null
+  return own && at && at[0] < own[0] ? opens!.reps : ex.reps
 }
 
 /**
@@ -1027,8 +1097,11 @@ export function liveRowExercise(
     ? { ...loaded, load_source: 'related_lift' as const, load_source_from: relatedFrom }
     : loaded
   const assistKg = notes?.[ex.name]?.assistKg
-  if (assistKg != null) return { rowEx: { ...rowEx, suggested_assistance_kg: assistKg, assistance_ready_to_graduate: false }, printedEasedFrom, progressedLoad }
   const row = notes?.[ex.name]?.repsRow
+  if (assistKg != null) {
+    const helped = { ...rowEx, suggested_assistance_kg: assistKg, assistance_ready_to_graduate: assistKg === 0 }
+    return { rowEx: row ? withRepsRow(helped, row) : helped, printedEasedFrom, progressedLoad }
+  }
   return { rowEx: row ? withRepsRow(rowEx, row) : withRepsTarget(rowEx, notes?.[ex.name]?.repsTarget), printedEasedFrom, progressedLoad }
 }
 

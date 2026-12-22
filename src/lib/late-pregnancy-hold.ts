@@ -1,5 +1,5 @@
-import { DELOAD_LOAD_FRACTION, formatLoad, getEquipmentFloorKg, labelModeForEntry, loadingMode, roundToPlate } from './load-prescription'
-import { isPregnant, lateInPregnancy } from './health-conditions'
+import { assistanceGuidance, DELOAD_LOAD_FRACTION, formatLoad, getEquipmentFloorKg, labelModeForEntry, loadingMode, roundToPlate } from './load-prescription'
+import { isPregnant, lateExerciseSwapsApply, lateInPregnancy } from './health-conditions'
 import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import { getActiveMesocycleWeek } from './calculations'
 import { planWeekStartDate } from './plan-week'
@@ -55,7 +55,10 @@ export function holdLatePregnancyWeek(
   findEntry: (name: string) => ExerciseEntry | undefined = getExerciseEntry,
   isCalibration = false,
   writable: (day: WorkoutDay) => boolean = () => true,
+  /** Her help does not come off this week (helpHolds): from 28 weeks, or with no due date to count from. */
+  helpHeld: boolean = weekLate,
 ): void {
+  holdHelp(days, helpHeld, heldByLift, writable)
   if (isCalibration) return
   const heaviestThisWeek = new Map<string, number>()
   for (const d of days) {
@@ -84,6 +87,31 @@ export function holdLatePregnancyWeek(
     const held = heldByLift.get(name)
     heldByLift.set(name, weekLate && held != null ? Math.min(held, kg) : kg)
   }
+}
+
+/**
+ * LESS HELP ON AN ASSISTED LIFT IS MORE WEIGHT (22 Dec 2026, a hard stop): the plan took 5 kg of help off a week through
+ * week 28 and on to a full pull-up at 33. While her help holds it is never under the last week's that held the lift, testing
+ * week and deload included. One pass with the weights above, so generation, a new block and every edit road keep it.
+ */
+function holdHelp(days: WorkoutDay[], held: boolean, heldByLift: Map<string, number>, writable: (day: WorkoutDay) => boolean): void {
+  const thisWeek = new Map<string, number>()
+  for (const d of days) for (const ex of d.exercises) {
+    if (ex.suggested_assistance_kg == null) continue
+    const key = `help|${ex.name}`, was = heldByLift.get(key)
+    if (held && writable(d) && was != null && was > ex.suggested_assistance_kg) {
+      ex.suggested_assistance_kg = was
+      ex.assistance_ready_to_graduate = false
+      ex.load_guidance = assistanceGuidance({ assistance_kg: was, display: `${was}kg assist`, ready_to_graduate: false })
+    }
+    thisWeek.set(key, Math.max(thisWeek.get(key) ?? 0, ex.suggested_assistance_kg))
+  }
+  for (const [key, kg] of thisWeek) heldByLift.set(key, kg)
+}
+
+/** Does her help on an assisted lift hold on this date: pregnant, and from 28 weeks or with no due date to count from. */
+export function helpHolds(profile: Parameters<typeof lateExerciseSwapsApply>[0], date: string | null | undefined): boolean {
+  return date != null ? lateExerciseSwapsApply(profile, date) : isPregnant(profile)
 }
 
 /**
@@ -153,7 +181,7 @@ export function holdLatePregnancyWeeks(
     const before = JSON.stringify(days)
     const pastWeek = week.week_number < hold.liveWeek
     holdLatePregnancyWeek(days, week.is_deload === true, weekIsLate(profile, hold, week.week_number), heldByLift, getExerciseEntry,
-      week.isCalibrationWeek === true, d => !pastWeek && !isProtected(week.week_number, d.day))
+      week.isCalibrationWeek === true, d => !pastWeek && !isProtected(week.week_number, d.day), helpHolds(profile, planWeekStartDate(hold.planCreatedAt, week.week_number)))
     // HIS FORMATS AND JUMP BLOCKS (P3b, the lead's review item 2): no jump block while pregnant, and no station off the
     // pregnancy lists (late list included, from the start), on the days this pass may write.
     const typed = settleFormatsAndJumps(days, profile, { blockIndex: Math.max(0, (week.block_number ?? 1) - 1), isCalibrationWeek: week.isCalibrationWeek === true, isDeload: week.is_deload === true },

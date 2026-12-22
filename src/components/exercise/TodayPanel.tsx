@@ -2950,7 +2950,8 @@ function ExerciseList({
       // ...and while a lift is finding its weight: last time's numbers are the ones that were too easy.
       easedForBreak: easesWeights(layoff) || findsWeight(ex.name),
       // The set nudge never moves a weight UP: from 28 weeks pregnant, or a lift eased for being away (S4, 30 Nov 2026).
-      noHeavierToday: lateInPregnancyToday || !!progressionNotes[ex.name]?.staleEased,
+      // ...or a lift held after Too hard or a short session, whose row asks for the reps he got, not the range (22 Dec 2026).
+      noHeavierToday: lateInPregnancyToday || !!progressionNotes[ex.name]?.staleEased || !!progressionNotes[ex.name]?.holding,
       // A LIFT THAT WAS TOO EASY LAST TIME FINDS ITS WEIGHT TODAY (his ruling, 11 Nov 2026, "One tap per lift"): the
       // calibration week's own search, on that one row. Never while weights are eased after a break.
       showCalibrationCue: calibrationAnchorIndex === exIndex || findsWeight(ex.name),
