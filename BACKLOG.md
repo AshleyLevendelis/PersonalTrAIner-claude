@@ -33,7 +33,7 @@ Newest first. One line each.
   - **An open lift, the big button, large text.** Where a weight came from is said once, at 12 px; the PR badge is read off the
     log, so it stays; the next tick has a line round it in every theme. The big button names the lift in full, with metres
     and seconds said ("35 seconds"), and there is one Finish on the page. "Exercise" and its buttons, and "Plate calculator"
-    and its stepper, wrap before they meet.
+    and its stepper, "Last round" and its Start, and Home's top line, wrap before they meet.
   - **Edges, Profile, chat.** A box's edge is 3:1 or better in every theme (was 1.02-1.16). Injury, diet and day buttons are
     whole pills; Profile fits the screen at 360 and with large text; replies "Instant", not "Off"; Calories & macros says
     where the targets are. Offline, the badge sits in the chat's and the list's own bar.
@@ -218,7 +218,9 @@ Newest first. One line each.
      saves its score only. **A weighted station has numbers of its own, from 101**: it never ticks, counts toward or finishes a
      row of the plan's, and Home, Exercise, the finish check and the summary give one count. A real set is never deleted or
      replaced by a score: a set he deletes or logs again lets the circuit's mark go (`letGoOfMark`). A day that cannot be
-     read is refused in plain words, with nothing written.
+     read is refused in plain words, with nothing written. A circuit's set taken off in the chat and put back comes back as
+     the circuit's; "I logged the wrong exercise" leaves a circuit's sets where they are; sets told to the coach for an
+     earlier day follow his own there, never the circuit's 101 to 103.
   4. **Saved, and nothing else knew.** The workout stayed "Planned · Start", a weighted station opened a gym session ("Session
      running", "in progress", "not finished"), and the score rode in a note no screen read. Now a score by any road closes
      the workout, opens no session, and shows on Exercise, Home, Session history (with its moves and other times) and in the
@@ -259,7 +261,9 @@ Newest first. One line each.
   fault are not repaired (nothing marks them); (c) the plan's own format stations carry no weight, so none is offered; (d)
   scores saved 19 to 22 Dec kept no length, so "last time" says so rather than comparing; (e) a set logged into a circuit
   before the new numbers keeps its old number until he changes the score; (f) Session history's set total still counts a
-  circuit's weighted sets, which he did.
+  circuit's weighted sets, which he did; (g) as on `main`: a lift done in his own workout BEFORE the plan's session takes
+  that lift's plan set numbers, so Exercise ticks it while Home says Start (after Start both count it). It needs numbers of its
+  own, as the circuits' have, across the set grid, the watch, the chat and what sets the next weight: its own job.
 
 - [ ] **A FAILED READ IS NEVER "HE MISSED IT", AND "NOT NOW" IS ONE ANSWER ON BOTH SURFACES, BUILT 22 Dec 2026 on
   `claude/unread-sessions-fix`. Frontend only, on merge; no deploy, no migration. NOT merged.** Two leads from

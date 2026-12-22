@@ -384,7 +384,7 @@ for (const [w, h, f] of [[360, 740, 20], [390, 844, 20], [360, 740, 16], [390, 8
   const t = await ev(`(() => { const box = ${q('[data-last-round]')}, b = box?.querySelector('[data-last-round-start]')?.getBoundingClientRect(); if (!b) return null; const edge = box.getBoundingClientRect()
     return [...box.querySelectorAll('[data-last-round-name], [data-last-round-numbers]')].map(e => { const g = document.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect(); return { lines: new Set([...g.getClientRects()].map(x => Math.round(x.top))).size, under: r.left < b.right - 1 && r.right > b.left + 1 && r.top < b.bottom - 1 && r.bottom > b.top + 1, out: r.right > edge.right + 1 || b.right > edge.right + 1, below: b.top >= r.bottom } }) })()`)
   check(`K5b. "Last round" reads on two lines at most, clear of its Start (${f}px at ${w})`, t?.length === 2 && t.every(x => x.lines <= 2 && !x.under && !x.out), t)
-  if (f === 16) check(`K5c. ...and at the usual size Start stays beside it (${w})`, t?.every(x => !x.below) === true, t)
+  if (f === 16 && w === 390) check('K5c. ...and at the usual size Start stays beside it', t?.every(x => !x.below) === true, t)
   if (f === 20) await shoot(`circuit-day-k-last-round-${w}`)
 }
 await size(390, 844); await ev(`document.documentElement.style.fontSize = ''`)

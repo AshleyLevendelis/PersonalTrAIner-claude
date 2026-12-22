@@ -264,7 +264,7 @@ const homeEnd = await ev(`(() => { const c = document.querySelector('[data-home-
 check('I2c. Home says Finish session too, never "Continue" with minutes left', homeEnd?.button === 'Finish session' && /Every set logged/.test(homeEnd.words) && !/min left/.test(homeEnd.words), homeEnd)
 await shoot('rest-home-finish')
 await ev(`document.documentElement.style.fontSize = '20px'`); await wait(400)
-const line = await ev(`(() => { const e = document.querySelector('[data-home-top-line]'); return e ? [...e.querySelectorAll('span')].map(s => [s.innerText.trim(), s.scrollWidth > s.clientWidth + 1 && getComputedStyle(s).display !== 'inline', s.getBoundingClientRect().right > e.getBoundingClientRect().right + 1]) : null })()`)
+const line = await ev(`(() => { const e = document.querySelector('[data-home-top-line]'); return e ? [...e.querySelectorAll('span')].map(s => [s.innerText.trim(), s.scrollWidth > s.clientWidth + 1 && getComputedStyle(s).textOverflow === 'ellipsis', s.getBoundingClientRect().right > e.getBoundingClientRect().right + 1]) : null })()`)
 check('I2d. ...whole with the phone\'s text made large, never "Every …"', !!line?.some(x => /^Every set logged$/.test(x[0])) && line.every(x => !x[1] && !x[2]), line)
 await shoot('rest-home-finish-large'); await ev(`document.documentElement.style.fontSize = ''`)
 await tab('exercise'); await until(() => rect('[data-testid="finish-fixed"]'), v => !!v, 20)
