@@ -106,11 +106,15 @@ for (let i = 0; i < 16 && homeCell === null; i++) {
   homeCell = await ev(`(() => { const n = document.querySelector('[data-home-day][aria-label*=": swapped for "]'); return n ? { look: n.getAttribute('data-look'), label: n.getAttribute('aria-label') } : null })()`)
   if (homeCell === null) await wait(500)
 }
-// RE-ANCHORED 10 Oct 2026 (design handoff 2a): Home's week is seven lettered
-// circles with four looks. A swapped day was trained, so it is FILLED, not the
-// open "today, still to do" ring — and the spoken label keeps "swapped for".
-check('5. Home\'s strip marks today as swapped — filled, not the plain today ring', homeCell?.look === 'done', homeCell)
-check('5b. ...and says what for — "swapped for Muay Thai", not "another activity"', /: swapped for Muay Thai$/.test(homeCell?.label ?? ''), homeCell)
+// CHANGED 22 Dec 2026 (the lead's decision on the audit of circuits): a day swapped for something is still to do until
+// something is logged, so with nothing logged it keeps today's ring and its label says so; logged, it is filled.
+check('5. Swapped, nothing logged yet: Home does not tick today', homeCell?.look === 'today', homeCell)
+check('5b. ...and says what for, and that nothing is logged: "swapped for Muay Thai, nothing logged yet"', /: swapped for Muay Thai, nothing logged yet$/.test(homeCell?.label ?? ''), homeCell)
+await ev(`(() => { const s = window.__fakeDb.workout_sessions.find(r => r.swapped_for_activity); window.__fakeDb.cardio_logs.push({ id: 'mt-1', user_id: s.profile_id, date: s.date, activity_name: 'Muay Thai', duration_minutes: 60, intensity_rpe: 8, notes: null, created_at: s.date + 'T09:00:00Z' }); location.hash = '#/tab/exercise' })()`)
+await wait(1200); await ev(`location.hash = '#/tab/dashboard'`)
+let loggedCell = null
+for (let i = 0; i < 20 && loggedCell?.look !== 'done'; i++) { await wait(500); loggedCell = await ev(`(() => { const n = document.querySelector('[data-home-day][aria-label*=": swapped for "]'); return n ? { look: n.getAttribute('data-look'), label: n.getAttribute('aria-label') } : null })()`) }
+check('5c. once the class is logged, today is filled and the label says what and how long', loggedCell?.look === 'done' && /: swapped for Muay Thai · 60 min/.test(loggedCell?.label ?? ''), loggedCell)
 
 const err = await ev('window.__err ?? null')
 check('no uncaught error on the page', err === null, err)

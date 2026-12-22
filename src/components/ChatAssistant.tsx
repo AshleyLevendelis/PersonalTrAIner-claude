@@ -21,12 +21,14 @@ import { isRunningGoal, runningGoalLabel, raceDateWords, weeksBetween, reachable
 import { blockShape, type RoundConfig } from '@/lib/timer-engine'
 import { cardioSessionRounds, sessionMinutesFor, PLANNED_ROUNDS_WORDS } from '@/lib/planned-rounds'
 import { circuitName, couldReplaceASession } from '@/lib/circuit'
-import { circuitRoundConfig, circuitPillShape, circuitFormatOf, scoreSaid, scoreIsValid, lastScoreFor, circuitScores, sameWorkoutKey, scoreLine, compareLine, type CircuitScore } from '@/lib/circuit-score'
+import { circuitRoundConfig, circuitPillShape, circuitFormatOf, scoreSaid, scoreIsValid, lastScoreFor, circuitScores, sameWorkoutKey, scoreLine, compareLine, circuitLength, configOfRecord, runOf, scoreOnDay, type CircuitScore } from '@/lib/circuit-score'
 import { CIRCUIT_SCORE_WORDS } from '@/lib/circuit-score-words'
+import { ownCircuitView } from '@/lib/own-circuit'
 import { saveCircuitScore, undoCircuitScore } from '@/components/timers/circuit-score-save'
 import { textBesideSave, contextNoteText } from '@/lib/save-reply'
 import { goalAsk, goalAmount, goalLabel } from '@/lib/goal-ask'
 import { rpeToStore, effortLabel, cardioReadback, type EffortKey } from '@/lib/cardio-effort'
+import { cardioLineAs, splitActivity } from '@/lib/cardio-lines'
 import { easeOffQuestion } from '@/lib/cardio-ease-off'
 import ReactMarkdown from 'react-markdown'
 import { rebuildDayAroundMainLift } from '@/lib/session-rebuild'
@@ -210,7 +212,7 @@ import { normalizeWarmup } from '@/lib/session-derive'
 import { readWatchOffers } from '@/lib/watch-workouts'
 import { withWatchMention, readWatchMentioned, rememberWatchMention, carriesWatchMention, mayMentionToday } from '@/lib/watch-mention'
 import { loadOwnWorkouts, ownWorkoutsOn, ownWorkoutSummary } from '@/lib/own-workout'
-import { ownPlans } from '@/lib/own-workout-plans'
+import { ownPlans, workoutFromPlan } from '@/lib/own-workout-plans'
 import { planLiftEffort } from '@/lib/coach-routes/lift-effort'
 import { effortFromRpe as liftEffortFromRpe } from '@/lib/lift-effort'
 import { planOwnWorkoutOffer, applyOwnWorkout, undoOwnWorkout, ownWorkoutStopAtApply, type OwnWorkoutPayload } from '@/lib/own-workout-offer'
@@ -3354,7 +3356,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     return {
       lift_feel: or(buildCoachLiftFeel(recentLogsRef.current)),
       setup_answers: or(buildCoachSetupAnswers(profile, today)),
-      own_workouts: or(buildCoachOwnWorkouts({ workouts: loadOwnWorkouts(id), plans: ownPlans(id), today })),
+      own_workouts: or(buildCoachOwnWorkouts({ workouts: loadOwnWorkouts(id), plans: ownPlans(id), today, scores: circuitScores(id) })),
       watch_waiting: or(buildCoachWatchWaiting(offers, today)),
       // TODAY'S READINESS CHECK-IN (readiness-record.ts): his answers and what came of them, or nothing.
       readiness_today: or(readiness?.coachLine() ?? ''),
@@ -3364,7 +3366,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         const date = addDays(today, i)
         const own = planDaysForDate(date, activeSession.date, liveWeekDays, mesocycle, planCreatedAt ?? profile.created_at)
         const week = mesocycle.find(w => w.week_number === own.week)
-        return { date, weekday: dayNameOf(date), day: sessionForDate({ date, plan: own.days, moves: movesAround }).day, deload: !!week?.is_deload }
+        // A day swapped for something else holds that, not the session it replaced (22 Dec 2026).
+        const cell = trainingWeek.days.find(d => d.date === date && d.state === 'swapped')
+        return { date, weekday: dayNameOf(date), day: cell ? null : sessionForDate({ date, plan: own.days, moves: movesAround }).day, deload: !!week?.is_deload,
+          ...(cell ? { instead: `${cell.swappedLine ?? cell.swappedForActivity ?? 'something else'}${cell.swapLogged ? ', done' : ', still to do'} (in place of the plan's session)` } : {}) }
       }), profile.concurrent_activities)).catch(() => DAYS_AROUND_UNREAD)),
       tightness_today: or(buildCoachTightness(tight, tightnessWarmup(tight, profile.injuries ?? [], warmupNames, isPregnant(profile)))),
       // TODAY'S SESSION AS DONE (his live report 4 Dec 2026, "Rate todays completed workout"): planned against done, swaps,
@@ -4452,7 +4457,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     if (route === 'log') return { route }
     const options = [
       ...(day ? [isAddedSession(day) ? `the ${day.focus.replace(ADDED_SESSION_PREFIX, '')} session you added` : `something from today's ${day.focus}`] : []),
-      ...logs.map(l => cardioReadback({ activity: l.activity_name ?? 'Activity', minutes: l.duration_minutes, rpe: l.intensity_rpe, distanceKm: l.distance_km == null ? null : Number(l.distance_km) })),
+      ...logs.map(l => cardioLineAs(l, l.activity_name || 'Activity')),
     ]
     return { route, ask: options.length > 0 ? `Which one should come off today: ${options.join(', or ')}?` : "I can't see anything on today to take off." }
   }
@@ -6083,26 +6088,37 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     | { ok: true; scopeKey: string; preconditions: Record<string, unknown>; payload: Record<string, unknown>; diff: import('@/lib/pending-actions-store').ProposalDiff }
     | { ok: false; refusal: string } => {
     const today: string = activeSession.date ?? ''
+    const id = profile.id ?? ''
     const live = timers.roundConfig?.planned?.date === today ? timers.roundConfig : null
     const fromChat = [...messages].reverse().map(m => m.receipt?.kind === 'propose_own_workout' && m.status !== 'failed' ? m.receipt.result?.circuit : null)
       .find(cc => !!cc && cc.date === today) ?? null
-    const config = live ?? (fromChat ? circuitRoundConfig(fromChat, 0) : null)
+    // AND ONE HE SCORED ALREADY, OR HAS ON TODAY (22 Dec 2026): "it was 4 plus 6, not 4" an hour later named a circuit the
+    // timer had let go of and the chat no longer held.
+    const scored = circuitScores(id).find(r => r.date === today)
+    const onToday = [...loadOwnWorkouts(id).filter(w => w.date === today).reverse(), ...ownPlans(id).filter(p => p.onDates.includes(today)).map(p => workoutFromPlan(p, today, 'live', '', () => []))]
+      .map(w => ownCircuitView(w)).find(v => !!v)
+    const config = live ?? (fromChat ? circuitRoundConfig(fromChat, 0) : null) ?? (scored ? configOfRecord(scored) : null) ?? (onToday ? circuitRoundConfig(onToday.onDay, 0) : null)
     if (!config?.planned) return { ok: false, refusal: CIRCUIT_SCORE_WORDS.coachNone }
     const format = circuitFormatOf(config)
     const roundsOf = format === 'emom' ? config.rounds : format === 'rounds' ? Math.round(config.rounds / Math.max(1, config.stations?.length ?? 1)) : null
     const score = scoreSaid(said, format, roundsOf, format === 'fortime' ? config.workSeconds : null)
     if (!score || !scoreIsValid(score)) return { ok: false, refusal: CIRCUIT_SCORE_WORDS.coachUnread(format) }
-    const last = lastScoreFor(circuitScores(profile.id ?? ""), sameWorkoutKey(format, config.stations ?? []), today)
     const name = config.planned.activity
+    const shown = splitActivity(name).name
+    const key = sameWorkoutKey(format, config.stations ?? [])
+    const length = circuitLength(format, runOf(config, null, 0))
+    // ONE SCORE A DAY: a second one told to the coach changes today's, never logs the workout twice.
+    const before = scoreOnDay(circuitScores(id), name, today, key)
+    const last = lastScoreFor(circuitScores(id), key, today, length, before?.id)
     return {
       ok: true,
       scopeKey: `${profile.id}:propose_circuit_score:${today}:${name}`,
       preconditions: { date: today },
-      payload: { date: today, name, config, score, minutes: Math.max(1, Math.round(score.kind === 'fortime' && !score.capped ? score.seconds / 60 : config.workSeconds * config.rounds / 60)) },
+      payload: { date: today, name, config, score },
       diff: {
-        lead: ask(CIRCUIT_SCORE_WORDS.coachLead(name)),
-        rows: [{ field: 'Score', before: '', after: scoreLine(score) }],
-        implications: [{ severity: 'info' as const, text: compareLine(last?.score ?? null, score) }],
+        lead: ask(before ? CIRCUIT_SCORE_WORDS.coachChange(shown, scoreLine(before.score), scoreLine(score)) : CIRCUIT_SCORE_WORDS.coachLead(shown, scoreLine(score))),
+        rows: [{ field: 'Score', before: before ? scoreLine(before.score) : '', after: scoreLine(score) }],
+        implications: [{ severity: 'info' as const, text: compareLine(last, score, length) }],
       },
     }
   }
@@ -6261,7 +6277,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const said = String(rawArgs.activity ?? '').trim()
     let logs: CardioLogView[] = []
     try { if (profile.id) logs = await getCardioLogsForDateMerged(profile.id, date) } catch { /* said below */ }
-    const lineOf = (l: CardioLogView) => cardioReadback({ activity: l.activity_name ?? 'Activity', minutes: l.duration_minutes, rpe: l.intensity_rpe, distanceKm: l.distance_km == null ? null : Number(l.distance_km) })
+    const lineOf = (l: CardioLogView) => cardioLineAs(l, l.activity_name || 'Activity')
     // "I can't see", never "there's nothing": off the network the read falls back to the phone's copy, which keeps 60 days.
     if (logs.length === 0) return { ok: false, reason: `I can't see anything logged ${delta === 0 ? 'today' : `on ${dayWord}`} to take off.` }
     const hits = matchLoggedActivity(said, logs)
@@ -10357,15 +10373,17 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       }
     } else if (row.kind === 'propose_circuit_score') {
       // THE SHEET'S OWN SAVE (saveCircuitScore): one function for both surfaces. No stations from here.
-      const p = row.payload as unknown as { date: string; name: string; config: RoundConfig; score: CircuitScore; minutes: number }
-      const saved = p.date === activeSession.date ? saveCircuitScore({
-        profileId: profile.id, date: p.date, name: p.name, config: p.config, score: p.score, entries: [], effort: null, minutes: p.minutes,
-        liveWeek: activeSession.liveWeek ?? null, logs: activeSession.logs, logSet: activeSession.logSet, nowIso: new Date().toISOString(),
+      const p = row.payload as unknown as { date: string; name: string; config: RoundConfig; score: CircuitScore }
+      const out = p.date === activeSession.date ? await saveCircuitScore({
+        profileId: profile.id, date: p.date, name: p.name, config: p.config, score: p.score, entries: null, effort: undefined, timerMinutes: null,
+        liveWeek: activeSession.liveWeek ?? null, nowIso: new Date().toISOString(), logOwnSet: activeSession.logOwnSet,
+        taken: exId => activeSession.logs.filter(l => (l.exercise_id ?? getExerciseId(l.exercise_name)) === exId).map(l => l.set_number),
       }) : null
-      receipt = saved ? { landed: [`${p.name}: ${saved.line}`], failed: [], scoreSaved: { id: saved.id, cardio: saved.cardio } } : { landed: [], failed: [{ op: 'propose_circuit_score', error: p.date === activeSession.date ? "it didn't save on this phone" : 'that was for another day' }] }
+      const saved = out && typeof out !== 'string' ? out : null
+      receipt = saved ? { landed: [`${splitActivity(p.name).name}: ${saved.line}`], failed: [], scoreSaved: { id: saved.id, before: saved.before } } : { landed: [], failed: [{ op: 'propose_circuit_score', error: p.date === activeSession.date ? "it didn't save on this phone" : 'that was for another day' }] }
       const ok = !!saved
-      title = ok ? RECEIPTS['propose_circuit_score'].done : RECEIPTS['propose_circuit_score'].failed
-      rows = ok ? receipt.landed.map(line => { const [label, ...rest] = line.split(': '); return { label, detail: rest.join(': ') } }) : []
+      title = !ok ? RECEIPTS['propose_circuit_score'].failed : saved?.before ? CIRCUIT_SCORE_WORDS.scoreChanged : RECEIPTS['propose_circuit_score'].done
+      rows = saved ? [{ label: splitActivity(p.name).name, detail: saved.before ? scoreLine(p.score) : saved.line }] : []
       undoToken = ok ? row.id : undefined
       onLogsUpdated?.()
     } else if (row.kind === 'propose_circuit_log') {
@@ -11817,8 +11835,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         if (!undone) return { refused: RECEIPTS_UNDONE.failed, keep: true }
       } else if (row.kind === 'propose_circuit_score') {
         // AN UNDO IS A WRITE: the score and the workout's cardio row off, or it says so and keeps its button.
-        const saved = (row.result as { scoreSaved?: { id: string; cardio: CardioLogView | null } } | null)?.scoreSaved
-        const undone = saved ? await undoCircuitScore(profile.id, saved, new Date().toISOString()) : false
+        const saved = row.result?.scoreSaved
+        const undone = saved ? await undoCircuitScore(profile.id, saved, activeSession.logOwnSet, new Date().toISOString()) : false
         onLogsUpdated?.()
         if (!undone) return { refused: RECEIPTS_UNDONE.failed, keep: true }
       } else if (row.kind === 'propose_circuit_log') {
@@ -12387,7 +12405,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                               // exercise he named, never a URL the coach typed.
                               const videos = videoForReply(i)
                               // Only in the LAST coach message (the lead's second review): an old reply's numbers are not today's ask.
-                              const suggestion = msg.role === 'assistant' && i === messages.length - 1 ? parseTimerSuggestion(msg.content) : null
+                              // NEVER ON A WORKOUT THE APP IS OFFERING OR HAS SET UP (22 Dec 2026): "4 rounds for time" is its name, and it
+                              // drew "Start the stopwatch" under an offer whose own Start runs the right timer.
+                              const designed = msg.pendingAction?.kind === 'propose_own_workout' || msg.receipt?.kind === 'propose_own_workout'
+                              const suggestion = msg.role === 'assistant' && i === messages.length - 1 && !designed ? parseTimerSuggestion(msg.content) : null
                               const timerButton = suggestion && (
                                 <button
                                   type="button"

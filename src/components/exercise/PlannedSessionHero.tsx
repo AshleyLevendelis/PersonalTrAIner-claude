@@ -141,7 +141,10 @@ export function PlannedSessionHero({ dayName, focus, planned: asPlanned, optiona
   const title = (focus || name).trim().split(/\s+/)
   const work = rounds ? (rounds.workSeconds % 60 === 0 ? `× ${rounds.workSeconds / 60} min` : `× ${rounds.workSeconds}s`) : ''
   const canEdit = !done && !timerBusy && !notToday
-  const stepRounds = (field: 'rounds' | 'work' | 'rest', dir: 1 | -1) => rounds && setChange({ rounds: stepTodayRounds(rounds, field, dir) })
+  // A CLASS-STYLE CIRCUIT COUNTS WHOLE ROUNDS OF ITS MOVES, as its timer does: "3 rounds", never "24".
+  const moves = Math.max(1, rounds?.stations?.length ?? 1)
+  const wholeRounds = rounds ? Math.max(1, Math.round(rounds.rounds / moves)) : 0
+  const stepRounds = (field: 'rounds' | 'work' | 'rest', dir: 1 | -1) => rounds && setChange({ rounds: stepTodayRounds(rounds, field, dir, moves) })
   const stepMinutes = (dir: 1 | -1) => setChange({ minutes: stepTodayMinutes(planned.duration, dir) })
   // WHAT THE PLAN SAID, beside the change, so the change is never mistaken for the plan.
   const planWords = planRounds ? blockShape(planRounds) : `${asPlanned.duration} min`
@@ -165,14 +168,14 @@ export function PlannedSessionHero({ dayName, focus, planned: asPlanned, optiona
       <div className="rounded-[14px] bg-[color:var(--surface-raised)]" data-testid="cardio-prescription">
         <div className={`grid ${rounds ? 'grid-cols-3' : 'grid-cols-2'} divide-x divide-[color:var(--hairline)]`}>
           <Stat value={String(minutes)} unit="min" label="Time" color="var(--working-track-done)" testid="planned-stat-time" />
-          {rounds && <Stat value={String(rounds.rounds)} unit={work} label="Rounds" color="var(--working-track-done)" testid="planned-stat-rounds" />}
+          {rounds && <Stat value={String(wholeRounds)} unit={moves > 1 ? `of ${moves} moves` : work} label="Rounds" color="var(--working-track-done)" testid="planned-stat-rounds" />}
           <Stat value={key ? effortLabel(key) : '—'} label="Effort" color="var(--chart-3)" testid="planned-stat-effort" />
         </div>
         {/* HIS ZONES, WHEN HE SWITCHED THEM ON (10 Dec 2026, heart-zones.ts): the effort word, the zone, the talk test. */}
         <CardioZoneLine effort={key} activity={planned.activity} hasRounds={!!rounds} />
         {rounds && (
           <div className="px-3 pb-3">
-            <SetBar rampTotal={0} rampDone={0} workingTotal={rounds.rounds} workingDone={done ? (roundCount && roundCount.logged < roundCount.planned ? Math.min(rounds.rounds, roundCount.logged) : rounds.rounds) : 0} />
+            <SetBar rampTotal={0} rampDone={0} workingTotal={rounds.rounds} workingDone={done ? (roundCount && roundCount.logged < roundCount.planned ? Math.min(rounds.rounds, Math.round(roundCount.logged * rounds.rounds / roundCount.planned)) : rounds.rounds) : 0} />
             {/* WHAT THE SEGMENTS ARE, as an exercise row's legend says it. */}
             <span className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5" data-testid="planned-stat-legend">
               <span className="flex items-center gap-1.5 whitespace-nowrap">
@@ -196,7 +199,7 @@ export function PlannedSessionHero({ dayName, focus, planned: asPlanned, optiona
         <div className="space-y-2.5 rounded-[14px] border border-[color:var(--hairline)] px-3 py-3" data-testid="planned-adjust">
           {rounds ? (
             <>
-              <StepRow label="Rounds" value={String(rounds.rounds)} onMinus={() => stepRounds('rounds', -1)} onPlus={() => stepRounds('rounds', 1)} testid="rounds" />
+              <StepRow label="Rounds" value={String(wholeRounds)} onMinus={() => stepRounds('rounds', -1)} onPlus={() => stepRounds('rounds', 1)} testid="rounds" />
               <StepRow label="Work" value={clock(rounds.workSeconds)} onMinus={() => stepRounds('work', -1)} onPlus={() => stepRounds('work', 1)} testid="work" />
               <StepRow label="Rest" value={clock(rounds.restSeconds)} onMinus={() => stepRounds('rest', -1)} onPlus={() => stepRounds('rest', 1)} testid="rest" />
             </>

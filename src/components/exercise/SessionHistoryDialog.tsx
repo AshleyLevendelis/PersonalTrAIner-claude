@@ -4,7 +4,9 @@
 // WeekContextRow's "⋮" menu.
 // ---------------------------------------------------------------------------
 
-import { useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
+import { lazyWithReload } from '@/lib/chunk-reload'
+import { readCircuitNote } from '@/lib/circuit-note'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ChevronDown, MoreVertical, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -17,6 +19,31 @@ import { deleteSessionQuestion, deletedSessionLine } from '@/lib/session-delete-
 import type { DeletedSession } from '@/lib/session-delete'
 import type { ExerciseSetLog, MesocycleWeek } from '@/lib/types'
 import { isTestingWeekDate } from '@/lib/calibration-anchor'
+
+const CircuitHistoryDetail = lazyWithReload(() => import('@/components/timers/CircuitScoreOpener'))
+
+/** A day's cardio, one line each; a scored circuit's line opens on its moves, its score and the other times he did it. */
+function CardioLines({ entry, profileId, onChanged }: { entry: SessionHistoryEntry; profileId?: string; onChanged: (line: string) => void }) {
+  const [open, setOpen] = useState<number | null>(null)
+  return (
+    <>
+      {entry.cardio.map((line, i) => {
+        const log = entry.cardioLogs?.[i]
+        if (!log || !profileId || !readCircuitNote(log.notes)) return <p key={i} className="text-xs text-muted-foreground" data-testid="history-cardio-line">{line}</p>
+        return (
+          <div key={log.id ?? log.clientId ?? i}>
+            <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-xs text-muted-foreground" aria-expanded={open === i}
+              data-testid="history-circuit-line" onClick={() => setOpen(open === i ? null : i)}>
+              <span className="min-w-0">{line}</span>
+              <ChevronDown className={`size-4 shrink-0 transition-transform ${open === i ? 'rotate-180' : ''}`} aria-hidden />
+            </button>
+            {open === i && <Suspense fallback={null}><CircuitHistoryDetail profileId={profileId} log={log} onSaid={onChanged} /></Suspense>}
+          </div>
+        )
+      })}
+    </>
+  )
+}
 
 export function SessionHistoryDialog({
   open,
@@ -43,6 +70,8 @@ export function SessionHistoryDialog({
   const [working, setWorking] = useState(false)
   const [note, setNote] = useState<{ sessionId: string; text: string; undo: DeletedSession | null } | null>(null)
   const [reloads, setReloads] = useState(0)
+  // What a circuit's score just became ("Changed · ..."), under its day.
+  const [said, setSaid] = useState<{ date: string; line: string } | null>(null)
 
   useEffect(() => {
     if (!open || !profileId) return
@@ -60,7 +89,7 @@ export function SessionHistoryDialog({
   }, [open, profileId, reloads])
 
   useEffect(() => {
-    if (!open) { setExpandedSessionId(null); setExpandedSets([]); setConfirming(null); setNote(null) }
+    if (!open) { setExpandedSessionId(null); setExpandedSets([]); setConfirming(null); setNote(null); setSaid(null) }
   }, [open])
 
   const doDelete = async (entry: SessionHistoryEntry) => {
@@ -136,7 +165,8 @@ export function SessionHistoryDialog({
               // the whole of it. (H7: before 9 Oct 2026 it was in no list.)
               <div key={entry.sessionId} className="border-t pt-2 first:border-t-0 first:pt-0" style={{ borderColor: 'var(--hairline)' }} data-testid="history-cardio-day" data-date={entry.date}>
                 <p className="text-sm font-medium truncate">{sessionTitle(entry)}</p>
-                {entry.cardio.map((line, i) => <p key={i} className="text-xs text-muted-foreground">{line}</p>)}
+                <CardioLines entry={entry} profileId={profileId} onChanged={line => { setSaid({ date: entry.date, line }); setReloads(n => n + 1) }} />
+                {said?.date === entry.date && <p role="status" className="text-xs text-foreground" data-testid="circuit-history-said">{said.line}</p>}
               </div>
             ) : (
               <div key={entry.sessionId} className="border-t pt-2 first:border-t-0 first:pt-0" style={{ borderColor: 'var(--hairline)' }} data-testid="history-session" data-date={entry.date}>
@@ -156,7 +186,7 @@ export function SessionHistoryDialog({
                     {/* THE DAY'S CARDIO, AS ITS OWN LINES under the lifting's
                         figures, never added into them (H21). */}
                     {entry.heart && <p className="text-xs text-muted-foreground tabular-mono" data-testid="history-heart">{entry.heart}</p>}
-                    {entry.cardio.map((line, i) => <p key={i} className="text-xs text-muted-foreground" data-testid="history-cardio-line">{line}</p>)}
+                    {!entry.cardioLogs?.some(l => readCircuitNote(l.notes)) && entry.cardio.map((line, i) => <p key={i} className="text-xs text-muted-foreground" data-testid="history-cardio-line">{line}</p>)}
                   </div>
                   <ChevronDown className={`size-4 shrink-0 text-muted-foreground transition-transform ${expandedSessionId === entry.sessionId ? 'rotate-180' : ''}`} />
                 </button>
@@ -176,6 +206,11 @@ export function SessionHistoryDialog({
                   </DropdownMenu>
                 )}
                 </div>
+                {/* A SCORED CIRCUIT'S LINE OPENS, so it sits under the row's own button and not inside it. */}
+                {entry.cardioLogs?.some(l => readCircuitNote(l.notes)) && (
+                  <CardioLines entry={entry} profileId={profileId} onChanged={line => { setSaid({ date: entry.date, line }); setReloads(n => n + 1) }} />
+                )}
+                {said?.date === entry.date && <p role="status" className="text-xs text-foreground" data-testid="circuit-history-said">{said.line}</p>}
                 {confirming === entry.sessionId && (
                   <div className="mt-2 space-y-2 rounded-md p-2" style={{ background: 'var(--surface-2, transparent)' }} data-testid="session-delete-confirm">
                     <p className="text-xs">{deleteSessionQuestion(sessionTitle(entry), entry.totalSets, entry.cardio.length > 0, isTestingWeekDate(mesocycle, planCreatedAt, entry.date))}</p>

@@ -1893,8 +1893,11 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   first time silent about last time; stations optional, in their units. **A CIRCUIT SET NEVER DRIVES PROGRESSION**: a
   weighted station goes to the lift's history and personal bests, and every progression reader skips it through ONE reader
   (`isCircuitSet`, `circuit-sets.ts`); a new reader of "last time" or the forecast asks it. The coach's
-  `propose_circuit_score` reads the score from HIS words and saves through the sheet's own function. `test:circuit-scoring`,
-  `verify:circuit-scoring`. Needs migration 20261219120000 and the `chat-gemini` deploy; the watch's score tap waits on WA1
+  `propose_circuit_score` reads the score from HIS words and saves through the sheet's own function. **Since 22 Dec 2026 (the
+  lead's)**: last time compares only the same length and rounds; one score a workout a day, and score, log, sets and the
+  workout's "done" move together; an effort he left blank is never said; a day swapped for one is still to do until something
+  is logged; the plan's own EMOM, AMRAP, circuit and class run on the round timer and end on the sheet. `verify:circuit-day`.
+  `test:circuit-scoring`, `verify:circuit-scoring`. Needs migration 20261219120000 and the `chat-gemini` deploy; the watch's score tap waits on WA1
 - **Home and hotel workouts on the watch: his request 19 Dec 2026, "build watch support for home and hotel workouts"**
   (builder WA1; the lead's design, the watch the phone's remote): the watch gets today's workout as he will do it (a
   running own workout alone; one put on today alone when the plan's session is swapped away, after the plan's when "as

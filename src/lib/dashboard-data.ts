@@ -459,7 +459,8 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
       : 'Tomorrow: Rest'
 
   // ---- Today's session status --------------------------------------------
-  const nonWarmupToday = todayLogs.filter(l => !l.is_warmup)
+  // A circuit's weighted stations are its score's, never the plan's session (daily-tracking.ts workingLogs, the same rule).
+  const nonWarmupToday = todayLogs.filter(l => !l.is_warmup && !l.circuit)
   const setsPlanned = todayWorkoutDay?.exercises.reduce((s, ex) => s + ex.sets, 0) ?? 0
   // A day with no exercises but a PRESCRIBED ACTIVITY (the starting-out walk) is a session.
   const activityToday = planKnown && todayWorkoutDay && todayWorkoutDay.exercises.length === 0

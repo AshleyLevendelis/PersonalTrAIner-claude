@@ -149,7 +149,7 @@ async function main() {
       && !['done', 'rest', 'moved', 'unknown'].some(s => homeOffersStart(s, null)))
     check('...and never on a day she swapped for something else', !homeOffersStart('not_started', 'Muay Thai') && !homeOffersStart('in_progress', 'Muay Thai'))
   }
-  check('Home: the Start button starts or continues, and only then', /const showCta = homeOffersStart\(status, swappedFor\)/.test(home) && /\{showCta && \(/.test(home))
+  check('Home: the Start button starts or continues, and only then', /const showCta = homeOffersStart\(status, swappedFor\)/.test(home) && / : showCta && \(/.test(home))
   check('Nutrition: the targets sheet opens from the Targets row', /onClick=\{\(\) => setHowItsSetOpen\(true\)\}[\s\S]{0,200}data-targets-row/.test(nut))
   check('Nutrition: the resize and top-up offers still render', /data-testid="meal-refit-offer"/.test(nut) && /data-testid="meal-top-up-offer"/.test(nut))
   const row = read('src/components/exercise/WeekContextRow.tsx')
@@ -173,7 +173,7 @@ async function main() {
     // RE-ANCHORED 31 Oct 2026 (tab polish, design 2c, her "build, keep my rulings"): the session is one card and
     // the Start button is inside it, under the session's name and above the week; the next meal comes after.
     const heroAt = homeCode.indexOf('<SessionHero')
-    const ctaPropAt = homeCode.indexOf('cta={showCta && (')
+    const ctaPropAt = homeCode.indexOf('cta={')
     const ctaAt = homeCode.indexOf('data-home-cta')
     const mealAt = homeCode.indexOf('data-home-next-meal')
     const fnAt = homeCode.indexOf('function SessionHero(')

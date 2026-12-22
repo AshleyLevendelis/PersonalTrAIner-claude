@@ -20,6 +20,8 @@
 import { supabase } from './supabase'
 import { CIRCUIT_SCORES_KEY as KEY } from './circuit-sets'
 import { DESIGNER_WORDS } from './designer-words'
+import type { EffortKey } from './cardio-effort'
+import { readCircuitNote } from './circuit-note'
 
 export type CircuitFormat = 'rounds' | 'amrap' | 'emom' | 'fortime'
 
@@ -52,8 +54,29 @@ export interface CircuitScoreRecord {
   score: CircuitScore
   stations: StationEntry[]
   circuitSets: CircuitSetMark[]
+  /** What was run: the length and rounds (so last time compares like with like), the effort he gave and the minutes. In
+   *  the table it rides inside `score` (no column for it); absent on a score saved before 22 Dec 2026. */
+  run?: CircuitRun
   updatedAt: string
   deleted?: boolean
+}
+
+/** The round a score came from, enough to open it again and to say how long it was. */
+export interface CircuitRun {
+  names: string[]
+  intervals: number
+  workSeconds: number
+  restSeconds: number
+  roundsTarget?: number
+  targets?: string[]
+  stationKg?: (number | null)[]
+  stationOrder?: number[]
+  effort: EffortKey | null
+  minutes: number
+  /** The minutes are the timer's own, so a changed score keeps them. */
+  timed?: boolean
+  /** The plan's own effort for it, when it was the plan's finisher (RPE 7 otherwise). */
+  prescribedRpe?: number
 }
 
 /** THE SAME WORKOUT: its format and its stations in order. A weekly one and the same design asked again match. */
@@ -73,26 +96,102 @@ export function scoreLine(score: CircuitScore): string {
   return score.of != null ? `${score.rounds} of ${score.of} rounds` : `${score.rounds} ${score.rounds === 1 ? 'round' : 'rounds'}`
 }
 
-/**
- * TODAY BESIDE LAST TIME, never a judgement (no "better", "worse", "PB", "well done"): "Last time 5 + 12 · today 6 + 3".
- * A first time says nothing about last time: "Today 6 + 3".
- */
-export function compareLine(last: CircuitScore | null, today: CircuitScore): string {
-  return last ? `Last time ${scoreLine(last)} · today ${scoreLine(today)}` : `Today ${scoreLine(today)}`
+type Config = import('./timer-engine').RoundConfig
+
+/** What a score keeps of the round it came from. */
+export function runOf(config: Config, effort: EffortKey | null, minutes: number): CircuitRun {
+  return {
+    names: [...(config.stations ?? [])], intervals: config.rounds, workSeconds: config.workSeconds, restSeconds: config.restSeconds,
+    ...(config.roundsTarget ? { roundsTarget: config.roundsTarget } : {}), ...(config.targets ? { targets: [...config.targets] } : {}),
+    ...(config.stationKg ? { stationKg: [...config.stationKg] } : {}), ...(config.stationOrder ? { stationOrder: [...config.stationOrder] } : {}),
+    effort, minutes,
+  }
 }
 
-/** Last time's score for the same workout: the newest other record with its key, on or before the date. */
-export function lastScoreFor(records: readonly CircuitScoreRecord[], key: string, date: string, excludeId?: string): CircuitScoreRecord | null {
+/** The round a saved score came from, so it can be opened and changed on any screen; null when it kept none. */
+export function configOfRecord(r: CircuitScoreRecord): Config | null {
+  const run = r.run
+  if (!run) return null
+  return {
+    rounds: run.intervals, workSeconds: run.workSeconds, restSeconds: run.restSeconds, ...(r.format === 'rounds' ? {} : { style: r.format }),
+    stations: run.names, ...(run.targets ? { targets: run.targets } : {}), ...(run.stationKg ? { stationKg: run.stationKg } : {}),
+    ...(run.stationOrder ? { stationOrder: run.stationOrder } : {}), ...(run.roundsTarget ? { roundsTarget: run.roundsTarget } : {}),
+    planned: { activity: r.name, date: r.date },
+  }
+}
+
+const lengthWords = (seconds: number) => (seconds >= 60 && seconds % 60 === 0 ? `${seconds / 60} ${seconds === 60 ? 'minute' : 'minutes'}` : `${seconds}s`)
+
+/**
+ * HOW LONG IT WAS (the audit of 22 Dec 2026): two scores compare only at the same length and rounds. An AMRAP's and an
+ * EMOM's minutes, a For Time's rounds (its cap only decides where it stops), a circuit's rounds and its on and off
+ * seconds. Null when nothing was kept.
+ */
+export function circuitLength(format: CircuitFormat, run: Pick<CircuitRun, 'names' | 'intervals' | 'workSeconds' | 'restSeconds' | 'roundsTarget'> | null | undefined): string | null {
+  if (!run) return null
+  if (format === 'amrap') return lengthWords(run.workSeconds)
+  if (format === 'emom') return lengthWords(run.intervals * run.workSeconds)
+  const rounds = format === 'fortime' ? run.roundsTarget ?? null : Math.round(run.intervals / Math.max(1, run.names.length))
+  if (!rounds) return null
+  const word = `${rounds} ${rounds === 1 ? 'round' : 'rounds'}`
+  return format === 'fortime' ? word : `${word} of ${run.workSeconds}s on${run.restSeconds > 0 ? `, ${run.restSeconds}s off` : ''}`
+}
+
+/** Last time's score beside today's: comparable when both lengths are known and the same. */
+export interface LastScore { score: CircuitScore; length: string | null; same: boolean }
+
+/**
+ * TODAY BESIDE LAST TIME, never a judgement (no "better", "worse", "PB", "well done"): "Last time 5 + 12 · today 6 + 3".
+ * A first time says nothing about last time: "Today 6 + 3". A DIFFERENT LENGTH IS SAID PLAINLY, both ends: "Last time, 10
+ * minutes: 5 rounds · today, 18 minutes: 8 rounds"; one whose length was never kept says that.
+ */
+export function compareLine(last: LastScore | null, today: CircuitScore, todayLength: string | null = null): string {
+  if (!last) return `Today ${scoreLine(today)}`
+  if (last.same) return `Last time ${scoreLine(last.score)} · today ${scoreLine(today)}`
+  return `Last time${last.length ? `, ${last.length}` : ' (its length was not kept)'}: ${scoreLine(last.score)} · today${todayLength ? `, ${todayLength}` : ''}: ${scoreLine(today)}`
+}
+
+/**
+ * Last time's score for the same workout: the newest other record with its key, on or before the date. One of the SAME
+ * LENGTH wins over a newer one of another length, because only that one compares.
+ */
+export function lastScoreFor(records: readonly CircuitScoreRecord[], key: string, date: string, length: string | null, excludeId?: string): LastScore | null {
   const same = records.filter(r => !r.deleted && r.key === key && r.id !== excludeId && r.date <= date)
   same.sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt.localeCompare(a.updatedAt))
-  return same[0] ?? null
+  const of = (r: CircuitScoreRecord) => circuitLength(r.format, r.run)
+  const best = same.find(r => length != null && of(r) === length) ?? same[0]
+  return best ? { score: best.score, length: of(best), same: length != null && of(best) === length } : null
+}
+
+/** The score already saved for this workout on this day: it has one, so saving again changes it. */
+export function scoreOnDay(records: readonly CircuitScoreRecord[], name: string, date: string, key: string): CircuitScoreRecord | null {
+  return records.find(r => !r.deleted && r.date === date && r.name === name && r.key === key) ?? null
+}
+
+/** The score a day's log belongs to: its name and day, and its own score where two workouts that day share a name. */
+export function scoreForLog(records: readonly CircuitScoreRecord[], log: { date: string; activity_name: string; notes?: string | null }): CircuitScoreRecord | null {
+  const of = records.filter(r => r.date === log.date && r.name === log.activity_name)
+  const said = readCircuitNote(log.notes)?.score
+  return of.find(r => scoreLine(r.score) === said) ?? of[0] ?? null
+}
+
+/**
+ * THE MINUTES A SCORE LOGS: the timer's own when it ran; a For Time's are its time (or its cap); by hand, the timer's own
+ * rule, work and the rests between (15 on the timer was 10 by hand, the rests left out).
+ */
+export function circuitMinutes(config: Config, score: CircuitScore, timerMinutes: number | null): number {
+  if (score.kind === 'fortime') return Math.max(1, Math.round((score.capped ? score.capSeconds : score.seconds) / 60))
+  if (timerMinutes != null) return Math.max(1, timerMinutes)
+  const perRound = score.kind === 'rounds' && config.style !== 'emom' ? Math.max(1, config.stations?.length ?? 1) : 1
+  const intervals = score.kind === 'rounds' ? Math.min(config.rounds, score.rounds * perRound) : config.rounds
+  return Math.max(1, Math.round((intervals * config.workSeconds + Math.max(0, intervals - 1) * config.restSeconds) / 60))
 }
 
 /** A score that can be saved: whole, non-negative numbers, and something done. */
 export function scoreIsValid(score: CircuitScore): boolean {
   const whole = (n: number, max: number) => Number.isInteger(n) && n >= 0 && n <= max
   if (score.kind === 'amrap') return whole(score.rounds, 200) && whole(score.reps, 500) && score.rounds + score.reps > 0
-  if (score.kind === 'fortime') return score.capped ? whole(score.rounds, 50) && score.capSeconds > 0 : score.seconds > 0 && score.seconds <= 4 * 3600
+  if (score.kind === 'fortime') return score.capped ? whole(score.rounds, 50) && score.rounds > 0 && score.capSeconds > 0 : score.seconds > 0 && score.seconds <= 4 * 3600
   return whole(score.rounds, 200) && score.rounds > 0 && (score.of == null || score.rounds <= score.of)
 }
 
@@ -100,6 +199,11 @@ export function scoreIsValid(score: CircuitScore): boolean {
 // THE STORE: phone first, the table where phones meet.
 // ---------------------------------------------------------------------------
 const listeners = new Set<() => void>()
+/** Told whenever a score is saved, changed or taken off on this phone. */
+export function subscribeCircuitScores(fn: () => void): () => void {
+  listeners.add(fn)
+  return () => { listeners.delete(fn) }
+}
 
 function isRecord(x: unknown): x is CircuitScoreRecord {
   const r = x as CircuitScoreRecord
@@ -143,53 +247,62 @@ export function putCircuitScore(userId: string, record: CircuitScoreRecord): boo
 
 /** Takes a score off (a tombstone, so another phone does not copy it back). */
 export function removeCircuitScore(userId: string, id: string, nowIso: string): boolean {
-  const all = readLocal(userId)
-  const at = all.find(r => r.id === id)
-  if (!at) return false
-  const gone = { ...at, deleted: true, updatedAt: nowIso }
-  if (!writeLocal(userId, [...all.filter(r => r.id !== id), gone])) return false
-  void pushScore(userId, gone)
-  return true
+  const at = readLocal(userId).find(r => r.id === id)
+  return !!at && putCircuitScore(userId, { ...at, deleted: true, updatedAt: nowIso })
+}
+
+/** Scores taken off, newest first: putting a workout's log back brings its score back too. */
+export function removedCircuitScores(userId: string): CircuitScoreRecord[] {
+  return readLocal(userId).filter(r => r.deleted).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 }
 
 /** The table's row for a record. */
 function scoreRow(userId: string, r: CircuitScoreRecord): Record<string, unknown> {
   return {
     id: r.id, user_id: userId, workout_key: r.key, workout_name: r.name, date: r.date, format: r.format,
-    score: r.score, stations: r.stations, circuit_sets: r.circuitSets, deleted: !!r.deleted, updated_at: r.updatedAt,
+    score: r.run ? { ...r.score, run: r.run } : r.score, stations: r.stations, circuit_sets: r.circuitSets, deleted: !!r.deleted, updated_at: r.updatedAt,
   }
 }
 
 /** A table row back to a record (any shape the table may hold: read with select('*')). */
 function recordFromRow(row: Record<string, unknown>): CircuitScoreRecord | null {
-  const r = {
+  const { run, ...score } = (row.score ?? {}) as CircuitScore & { run?: CircuitRun }
+  const r: CircuitScoreRecord = {
     id: String(row.id ?? ''), key: String(row.workout_key ?? ''), name: String(row.workout_name ?? ''), date: String(row.date ?? '').slice(0, 10),
-    format: (row.format as CircuitFormat) ?? 'rounds', score: row.score as CircuitScore, stations: Array.isArray(row.stations) ? row.stations as StationEntry[] : [],
+    format: (row.format as CircuitFormat) ?? 'rounds', score: score as CircuitScore, ...(run ? { run } : {}), stations: Array.isArray(row.stations) ? row.stations as StationEntry[] : [],
     circuitSets: Array.isArray(row.circuit_sets) ? row.circuit_sets as CircuitSetMark[] : [], updatedAt: String(row.updated_at ?? ''), deleted: row.deleted === true,
   }
-  return r.id && r.key && r.date && r.score ? r : null
+  return r.id && r.key && r.date && r.score.kind ? r : null
 }
 
-async function pushScore(userId: string, r: CircuitScoreRecord): Promise<void> {
+async function pushScore(userId: string, r: CircuitScoreRecord): Promise<boolean> {
   try {
-    await supabase.from('circuit_scores').upsert(scoreRow(userId, r), { onConflict: 'id' })
-  } catch { /* no signal, or the table is not there yet: the phone holds it */ }
+    const { error } = await supabase.from('circuit_scores').upsert(scoreRow(userId, r), { onConflict: 'id' })
+    return !error
+  } catch {
+    return false // no signal, or the table is not there yet: the phone holds it, and syncCircuitScores sends it later
+  }
 }
 
-/** Merges the table into the phone by id, the newer edit winning; a missing table or no signal leaves the phone's copy. */
+/** Two stamps of one moment written differently ("...Z", "...+00:00") are the same moment. */
+const stamp = (iso: string) => { const t = Date.parse(iso); return Number.isFinite(t) ? t : 0 }
+
+/**
+ * THE PHONE AND THE TABLE MET, BOTH WAYS, by id, the newer edit winning. A score saved with no signal is SENT here (the
+ * audit of 22 Dec 2026: pushScore tried once and this only ever read, so it stayed on that phone for ever), whenever the
+ * app opens or the signal returns (useCircuitScoreSync). A missing table or no signal leaves the phone's copy.
+ */
 export async function syncCircuitScores(userId: string): Promise<void> {
   try {
     const { data, error } = await supabase.from('circuit_scores').select('*').eq('user_id', userId)
     if (error || !Array.isArray(data)) return
-    const mine = new Map(readLocal(userId).map(r => [r.id, r]))
-    let changed = false
-    for (const row of data as Record<string, unknown>[]) {
-      const r = recordFromRow(row)
-      if (!r) continue
-      const have = mine.get(r.id)
-      if (!have || r.updatedAt > have.updatedAt) { mine.set(r.id, r); changed = true }
-    }
-    if (changed) writeLocal(userId, [...mine.values()])
+    const there = new Map((data as Record<string, unknown>[]).flatMap(row => { const r = recordFromRow(row); return r ? [[r.id, r] as const] : [] }))
+    // Read AFTER the wait: a score saved meanwhile is in it.
+    const mine = readLocal(userId)
+    const have = new Map(mine.map(r => [r.id, r]))
+    const newer = [...there.values()].filter(r => { const h = have.get(r.id); return !h || stamp(r.updatedAt) > stamp(h.updatedAt) })
+    if (newer.length > 0) writeLocal(userId, [...mine.filter(r => !newer.some(n => n.id === r.id)), ...newer])
+    for (const r of mine) { const t = there.get(r.id); if (!t || stamp(r.updatedAt) > stamp(t.updatedAt)) await pushScore(userId, r) }
   } catch { /* the phone's copy stands */ }
 }
 
@@ -284,14 +397,17 @@ export function circuitFormatOf(config: { style?: string } | null | undefined): 
 
 /**
  * THE SCORE THE TIMER HANDS OVER, so one tap saves it (item 2): the AMRAP's tally (reps 0, his to add), the For Time's
- * time (or capped at its cap, rounds his to add), the EMOM's or circuit's rounds done. EMOM rounds are its minutes.
+ * time (or capped at its cap, with the rounds he tapped), the EMOM's or circuit's rounds done. EMOM rounds are its minutes.
+ * NO TIMER, NO GUESS (22 Dec 2026): a For Time logged by hand starts blank, 0:00, and the sheet asks "Finished in" or "Hit
+ * the cap" (it had said he hit the cap with 0 rounds); an AMRAP by hand starts at 0 rounds, which cannot be saved.
  */
 export function scoreFromTimer(config: import('./timer-engine').RoundConfig, summary: { scored?: { elapsedSeconds: number; tally: number }; endedEarly?: { done: number; of: number } } | null): CircuitScore {
   const format = circuitFormatOf(config)
   if (format === 'amrap') return { kind: 'amrap', rounds: summary?.scored?.tally ?? 0, reps: 0 }
   if (format === 'fortime') {
-    const secs = summary?.scored?.elapsedSeconds ?? config.workSeconds
-    return secs >= config.workSeconds ? { kind: 'fortime', capped: true, capSeconds: config.workSeconds, rounds: 0 } : { kind: 'fortime', seconds: secs }
+    if (!summary?.scored) return { kind: 'fortime', seconds: 0 }
+    const secs = summary.scored.elapsedSeconds
+    return secs >= config.workSeconds ? { kind: 'fortime', capped: true, capSeconds: config.workSeconds, rounds: summary.scored.tally } : { kind: 'fortime', seconds: secs }
   }
   const stationsPer = format === 'rounds' ? Math.max(1, config.stations?.length ?? 1) : 1
   const of = Math.round(config.rounds / stationsPer)

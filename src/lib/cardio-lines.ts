@@ -20,7 +20,11 @@
 // pulling the exercise screens into first paint.
 // ---------------------------------------------------------------------------
 import { cardioReadback, roundShapeOf } from './cardio-effort'
+import { readCircuitNote, rpeSaid } from './circuit-note'
 import type { CardioLog } from './types'
+
+/** The plan's own formats as they are written (training-format.ts formatActivity): "EMOM · 14 min: Kettlebell Swings, ...". */
+const FORMAT_LINE = /^(EMOM|AMRAP|Tabata|Circuit|Class-style circuit) · \d+ min: (.+)$/
 
 /**
  * "Rowing Intervals — 6 rounds of 20s hard / 40s easy" → the name and the
@@ -28,15 +32,29 @@ import type { CardioLog } from './types'
  * than one. (Moved here from CardioSetRow, which re-exports it.)
  */
 export function splitActivity(activity: string): { name: string; protocol: string | null } {
+  // A FORMAT IS ITS NAME, its stations the protocol (22 Dec 2026): the whole station list was read back as the name.
+  const f = FORMAT_LINE.exec(activity.trim())
+  if (f) return { name: f[1], protocol: f[2] }
   const m = /^(.*?)\s+[—–-]\s+(.+)$/.exec(activity.trim())
   return m ? { name: m[1], protocol: m[2] } : { name: activity.trim(), protocol: null }
 }
 
 type Loggish = Pick<CardioLog, 'activity_name' | 'duration_minutes' | 'intensity_rpe'> & Partial<Pick<CardioLog, 'distance_km' | 'notes'>>
 
-/** One log as its line. The short name: a protocol is an instruction for doing it, not a record of having done it. */
+/**
+ * One log as its line. The short name: a protocol is an instruction for doing it, not a record of having done it. A
+ * scored circuit says its score ("20-minute AMRAP · 4 rounds · 20 min"), and an effort he never gave is not said.
+ */
 export function cardioLine(log: Loggish): string {
-  return cardioReadback({ activity: splitActivity(log.activity_name).name, minutes: log.duration_minutes, rpe: log.intensity_rpe, distanceKm: log.distance_km == null ? null : Number(log.distance_km), shape: roundShapeOf(log.notes) })
+  return cardioLineAs(log, splitActivity(log.activity_name).name)
+}
+/** The same line under a name the caller has (a planned row's own short name, the chat's full one). */
+export function cardioLineAs(log: Loggish, name: string): string {
+  const circuit = readCircuitNote(log.notes)
+  return cardioReadback({
+    activity: circuit ? `${name} · ${circuit.score}` : name, minutes: log.duration_minutes, rpe: rpeSaid(log),
+    distanceKm: log.distance_km == null ? null : Number(log.distance_km), shape: circuit ? null : roundShapeOf(log.notes),
+  })
 }
 
 /**

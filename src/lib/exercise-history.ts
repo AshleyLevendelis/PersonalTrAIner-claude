@@ -16,7 +16,7 @@ import type { BestReading } from './coach-voice'
 import { supabase } from './supabase'
 import { getLocalDateString } from './dev-clock'
 import { isMalformedZeroWeight, getSetsForSession } from './set-log-store'
-import { readCardioLogs } from './cardio-log-store'
+import { readCardioLogs, type CardioLogView } from './cardio-log-store'
 import { cardioLine } from './cardio-lines'
 import { heartLine } from './cardio-effort'
 import { dayNameOf } from './session-move'
@@ -364,6 +364,8 @@ export interface SessionHistoryEntry {
    * and "one fact, one home" (types.ts) says it should not grow one.
    */
   cardio: string[]
+  /** The same lines' logs, in step with them, for a scored circuit's line to open (22 Dec 2026). */
+  cardioLogs?: CardioLogView[]
   /** A date with cardio and no session row at all. Listed so the work is not lost; flagged so a count of LIFTING sessions can leave it out. */
   cardioOnly?: boolean
 }
@@ -404,9 +406,11 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
   // finisher logged a moment ago is in the history it is opened from.
   const oldest = rows.length >= limit ? rows[rows.length - 1].date : undefined
   const cardioByDate = new Map<string, string[]>()
+  const logsByDate = new Map<string, CardioLogView[]>()
   for (const log of (await readCardioLogs(userId, oldest ? { from: oldest } : {})).rows) {
     // Its heart rate beside it when the phone found one (health-heart.ts, 24 Nov 2026).
     const heart = heartLine(log.avg_heart_rate, log.max_heart_rate)
+    logsByDate.set(log.date, [...(logsByDate.get(log.date) ?? []), log])
     cardioByDate.set(log.date, [...(cardioByDate.get(log.date) ?? []), heart ? `${cardioLine(log)} · ${heart}` : cardioLine(log)])
   }
 
@@ -421,6 +425,7 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
         isCompleted: row.is_completed,
         heart: heartLine(row.avg_heart_rate, row.max_heart_rate),
         cardio: cardioByDate.get(row.date) ?? [],
+        cardioLogs: logsByDate.get(row.date) ?? [],
       }
       // A failed sets query must render as "couldn't load", never as a
       // silent 0kg/0sets indistinguishable from a genuinely empty session —
@@ -440,7 +445,10 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
         )
         // SETS AS ONE COUNT (the lead's review, 29 Nov 2026): a drop is part of the set it follows, so "N sets" here is
         // the delete question's and the coach's number (workingSetCount). Volume still counts the drops' work.
-        return { ...base, totalVolumeKg, totalSets: workingSetCount(sets) }
+        // A CIRCUIT'S WEIGHTED STATIONS ALONE ARE NOT A SESSION LEFT OPEN (22 Dec 2026): the circuit is finished, its
+        // score says so, and there is no gym session to finish.
+        const circuitOnly = sets.length > 0 && sets.every(s => s.circuit === true)
+        return { ...base, isCompleted: base.isCompleted || circuitOnly, totalVolumeKg, totalSets: workingSetCount(sets) }
       } catch (setsError) {
         console.error(`getSessionHistory: sets query failed for session ${row.id}:`, setsError)
         return { ...base, totalVolumeKg: 0, totalSets: 0, loadError: true }
@@ -466,7 +474,7 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
     .filter(([date]) => !listed.has(date))
     .map(([date, cardio]) => ({
       sessionId: `cardio:${date}`, date, splitType: 'cardio', day: dayNameOf(date), durationMinutes: null,
-      isCompleted: true, totalVolumeKg: 0, totalSets: 0, cardio, cardioOnly: true,
+      isCompleted: true, totalVolumeKg: 0, totalSets: 0, cardio, cardioLogs: logsByDate.get(date) ?? [], cardioOnly: true,
     }))
   return [...sessionEntries, ...cardioEntries].sort((a, b) => b.date.localeCompare(a.date))
 }

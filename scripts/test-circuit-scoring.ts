@@ -12,7 +12,9 @@
 //      personal bests still do;
 //   7. both sides of the migration;
 //   8. the coach's half: the score from HIS words, one save for both surfaces;
-//   9. wired on screen.
+//   9. wired on screen;
+//  10. a score, its log, its sets and its workout together, sent when the signal returns (22 Dec 2026);
+//  11. the plan's own EMOM, AMRAP, circuit and class on the round timer.
 // The screen itself is verify:circuit-scoring.
 // ---------------------------------------------------------------------------
 import { historyRows } from '../src/lib/exercise-history'
@@ -29,12 +31,12 @@ import { formatSaid, designAsked } from '../src/lib/offer-rules'
 import { designWorkout, kitAllowance, type DesignInput } from '../src/lib/workout-designer'
 import { getExerciseEntry } from '../src/lib/exercise-db'
 import {
-  roundStyleOf, protocolNameOf, roundHeadline, roundSubline, scoredClockMs, scoredLogSummary, blockShape, roundDoneLabel, computeRoundState, type RoundConfig,
+  roundStyleOf, protocolNameOf, roundHeadline, roundSubline, scoredClockMs, scoredLogSummary, blockShape, roundDoneLabel, computeRoundState, roundNow, finishedLogSummary, roundLogAt, type RoundConfig,
 } from '../src/lib/timer-engine'
 import {
   scoreLine, compareLine, lastScoreFor, scoreIsValid, sameWorkoutKey, putCircuitScore, circuitScores, removeCircuitScore,
   circuitRoundConfig, circuitFormatOf, scoreFromTimer, stationEntriesFor, planCircuitSets, scoreSaid,
-  type CircuitScoreRecord, type CircuitScore,
+  circuitLength, circuitMinutes, runOf, configOfRecord, syncCircuitScores, type CircuitScoreRecord, type CircuitScore, type LastScore,
 } from '../src/lib/circuit-score'
 import { pregnancyExclusion } from '../src/lib/pregnancy-rules'
 import { isCircuitSet, progressionSets } from '../src/lib/circuit-sets'
@@ -155,7 +157,21 @@ async function main() {
   check('one block on the engine: an AMRAP of 20 minutes completes at 20:00, never before', !computeRoundState(amrapCfg, new Date(0).toISOString(), 1_199_000).isComplete && computeRoundState(amrapCfg, new Date(0).toISOString(), 1_200_000).isComplete)
   check('the headline names the format, never "Round 1 of 1"', roundHeadline(amrapCfg, 1) === 'AMRAP' && roundHeadline(forTimeCfg, 1) === 'For time')
   check('an AMRAP says to tap +1 round, a For Time names its cap and Done', /\+1 round/.test(roundSubline(amrapCfg, 'work', 1)) && /Cap 15:00/.test(roundSubline(forTimeCfg, 'work', 1)) && /Done/.test(roundSubline(forTimeCfg, 'work', 1)))
-  check('an EMOM names each minute\'s station in turn, with its target', /Minute 1 of 12: Goblet Squats, 10 reps/.test(roundSubline(emomCfg, 'work', 1)) && /Minute 5 of 12: Push-Ups, 12 reps/.test(roundSubline(emomCfg, 'work', 5)) && /Minute 6 of 12: Plank, 40 s/.test(roundSubline(emomCfg, 'work', 6)))
+{
+    // WHAT TO DO NOW (the audit of 22 Dec 2026: the running screen said "Round 1 of 15 · Work" and named no move).
+    const at = (c: RoundConfig, phase: 'ready' | 'work' | 'rest', n: number, tally = 0) => roundNow(c, phase, n, tally)
+    check("an EMOM names each minute's station in turn, with its target, and the one after", [1, 5, 6].map(n => { const x = at(emomCfg, 'work', n); return `${x.place}|${x.move?.name}, ${x.move?.target}|${x.next?.name}` }).join(' / ')
+      === 'Minute 1 of 12|Goblet Squats, 10 reps|Push-Ups / Minute 5 of 12|Push-Ups, 12 reps|Plank / Minute 6 of 12|Plank, 40 s|Goblet Squats', [1, 5, 6].map(n => at(emomCfg, 'work', n)))
+    check('...and nothing after its last minute', at(emomCfg, 'work', 12).next === null && at(emomCfg, 'work', 12).move?.name === 'Plank', at(emomCfg, 'work', 12))
+    const c15: RoundConfig = { rounds: 15, workSeconds: 40, restSeconds: 20, stations: ['A', 'B', 'C', 'D', 'E'] }
+    check('a circuit counts whole rounds and moves, never intervals', at(c15, 'work', 1).place === 'Round 1 of 3 · move 1 of 5' && at(c15, 'work', 7).place === 'Round 2 of 3 · move 2 of 5' && at(c15, 'work', 15).place === 'Round 3 of 3 · move 5 of 5', [1, 7, 15].map(n => at(c15, 'work', n).place))
+    check('...the move in work, the next one in its rest and in the get-ready count', at(c15, 'work', 7).move?.name === 'B' && at(c15, 'rest', 7).next?.name === 'C' && at(c15, 'rest', 7).move == null && at(c15, 'ready', 1).next?.name === 'A', [at(c15, 'work', 7), at(c15, 'rest', 7), at(c15, 'ready', 1)])
+    check("an AMRAP's count is his taps", at(amrapCfg, 'work', 1, 0).count === '0 rounds' && at(amrapCfg, 'work', 1, 1).count === '1 round' && at(amrapCfg, 'work', 1, 6).count === '6 rounds')
+    check("a For Time's count is of its rounds", at(forTimeCfg, 'work', 1, 0).count === '0 of 5 rounds' && at(forTimeCfg, 'work', 1, 2).count === '2 of 5 rounds')
+    check('plain intervals name no move and no place of their own', at({ rounds: 8, workSeconds: 20, restSeconds: 10 }, 'work', 3).move == null && at({ rounds: 8, workSeconds: 20, restSeconds: 10 }, 'work', 3).count == null)
+    check('a finished AMRAP hands over his taps, not 0 (its end read the block, not the tally)', finishedLogSummary(amrapCfg, 6).scored?.tally === 6)
+    check("a watch's log of an AMRAP carries them too", roundLogAt(amrapCfg, 1200, 6).scored?.tally === 6, roundLogAt(amrapCfg, 1200, 6))
+  }
   check('the corner names the shape, never "Custom"', protocolNameOf(amrapCfg) === 'AMRAP' && protocolNameOf(forTimeCfg) === 'For time' && protocolNameOf(emomCfg) === 'EMOM' && protocolNameOf({ rounds: 7, workSeconds: 33, restSeconds: 11 }) === 'Custom')
   check('the end and the log name the format', roundDoneLabel(amrapCfg) === "Time's up" && roundDoneLabel(forTimeCfg) === 'Time cap reached' && blockShape(amrapCfg) === 'AMRAP 20 min' && blockShape(forTimeCfg) === 'For time, 15 min cap')
   check('a scored log carries the time run and the tally', (() => { const s = scoredLogSummary(forTimeCfg, { elapsedSeconds: 754, tally: 0 }); return s.scored?.elapsedSeconds === 754 && s.durationMinutes === 13 && s.activityName === 'For time' })())
@@ -180,19 +196,33 @@ async function main() {
   check('the lines read as written down', scoreLine({ kind: 'amrap', rounds: 6, reps: 3 }) === '6 + 3' && scoreLine({ kind: 'amrap', rounds: 6, reps: 0 }) === '6 rounds'
     && scoreLine({ kind: 'fortime', seconds: 872 }) === '14:32' && scoreLine({ kind: 'fortime', capped: true, capSeconds: 1200, rounds: 4 }) === 'capped at 20:00, 4 rounds'
     && scoreLine({ kind: 'rounds', rounds: 8, of: 10 }) === '8 of 10 rounds')
-  check('"Last time 5 + 12 · today 6 + 3"', compareLine({ kind: 'amrap', rounds: 5, reps: 12 }, { kind: 'amrap', rounds: 6, reps: 3 }) === 'Last time 5 + 12 · today 6 + 3')
+  const lastOf = (score: CircuitScore, length: string | null = '20 minutes', same = true): LastScore => ({ score, length, same })
+  check('"Last time 5 + 12 · today 6 + 3"', compareLine(lastOf({ kind: 'amrap', rounds: 5, reps: 12 }), { kind: 'amrap', rounds: 6, reps: 3 }, '20 minutes') === 'Last time 5 + 12 · today 6 + 3')
   check('a first time says nothing about last time', compareLine(null, { kind: 'amrap', rounds: 6, reps: 3 }) === 'Today 6 + 3' && !/last/i.test(compareLine(null, { kind: 'amrap', rounds: 6, reps: 3 })))
+  check('ANOTHER LENGTH IS SAID, both ends, never compared as if the same', compareLine(lastOf({ kind: 'amrap', rounds: 5, reps: 0 }, '10 minutes', false), { kind: 'amrap', rounds: 8, reps: 0 }, '18 minutes') === 'Last time, 10 minutes: 5 rounds · today, 18 minutes: 8 rounds')
+  check('...and one whose length was never kept says so', /its length was not kept/.test(compareLine(lastOf({ kind: 'amrap', rounds: 5, reps: 0 }, null, false), { kind: 'amrap', rounds: 8, reps: 0 }, '18 minutes')))
   const judge = /better|worse|best|\bpb\b|well done|great|nice|improv|beat|down on|up on|slower|faster|!/i
   const samples: CircuitScore[] = [{ kind: 'amrap', rounds: 3, reps: 0 }, { kind: 'amrap', rounds: 9, reps: 14 }, { kind: 'fortime', seconds: 600 }, { kind: 'fortime', seconds: 1300 }, { kind: 'fortime', capped: true, capSeconds: 900, rounds: 2 }, { kind: 'rounds', rounds: 1, of: 12 }]
-  const lines = samples.flatMap(a => samples.map(b => compareLine(a, b)))
+  const lines = samples.flatMap(a => samples.flatMap(b => [compareLine(lastOf(a), b, '20 minutes'), compareLine(lastOf(a, '10 minutes', false), b, '20 minutes')]))
   const words = readFileSync('src/lib/circuit-score-words.ts', 'utf8')
   check('never a judgement word, in any pairing or anywhere in the score words', lines.every(l => !judge.test(l)) && !/better|worse|\bPB\b|well done|great job|nice work|improv/i.test(strip(words)), lines.find(l => judge.test(l)))
   const rec = (id: string, date: string, score: CircuitScore, key = sameWorkoutKey('amrap', ['A', 'B']), updatedAt = `${date}T10:00:00Z`): CircuitScoreRecord => ({ id, key, name: 'x', date, format: 'amrap', score, stations: [], circuitSets: [], updatedAt })
   const recs = [rec('1', '2026-09-01', { kind: 'amrap', rounds: 4, reps: 0 }), rec('2', '2026-09-08', { kind: 'amrap', rounds: 5, reps: 12 }), rec('3', '2026-09-10', { kind: 'amrap', rounds: 9, reps: 0 }, sameWorkoutKey('amrap', ['A', 'C'])), rec('4', '2026-09-20', { kind: 'amrap', rounds: 7, reps: 0 })]
-  check('last time is the newest score for the SAME workout (format and stations), never another workout\'s, never a later one', lastScoreFor(recs, sameWorkoutKey('amrap', ['A', 'B']), '2026-09-16')?.id === '2')
+  const lastRounds = (rs: CircuitScoreRecord[], length: string | null = null) => { const l = lastScoreFor(rs, sameWorkoutKey('amrap', ['A', 'B']), '2026-09-16', length); return l && l.score.kind === 'amrap' ? l.score.rounds : null }
+  check('last time is the newest score for the SAME workout (format and stations), never another workout\'s, never a later one', lastRounds(recs) === 5)
+  {
+    const run = (minutes: number) => runOf({ rounds: 1, workSeconds: minutes * 60, restSeconds: 0, style: 'amrap', stations: ['A', 'B'] }, null, minutes)
+    const two = [{ ...recs[0], run: run(20) }, { ...recs[1], run: run(10) }]
+    const l = lastScoreFor(two, sameWorkoutKey('amrap', ['A', 'B']), '2026-09-16', '20 minutes')
+    check('...the last one of the SAME LENGTH, over a newer one of another', l?.same === true && lastRounds(two, '20 minutes') === 4 && lastRounds(two, '10 minutes') === 5, l)
+    const none = lastScoreFor(two, sameWorkoutKey('amrap', ['A', 'B']), '2026-09-16', '15 minutes')
+    check('...and none of that length: the newest, marked as not the same', none?.same === false && none.length === '10 minutes', none)
+    check('a circuit\'s length is its rounds and its on and off, a For Time\'s its rounds, not its cap', circuitLength('rounds', { names: ['A', 'B', 'C', 'D', 'E'], intervals: 15, workSeconds: 40, restSeconds: 20 }) === '3 rounds of 40s on, 20s off'
+      && circuitLength('fortime', { names: ['A'], intervals: 1, workSeconds: 900, restSeconds: 0, roundsTarget: 4 }) === '4 rounds' && circuitLength('emom', { names: ['A'], intervals: 14, workSeconds: 60, restSeconds: 0 }) === '14 minutes')
+  }
   check('...the same stations in another format are another workout', sameWorkoutKey('amrap', ['A', 'B']) !== sameWorkoutKey('emom', ['A', 'B']) && sameWorkoutKey('amrap', ['A', 'B']) !== sameWorkoutKey('amrap', ['B', 'A']))
-  check('...and a removed score is never last time', lastScoreFor([...recs.slice(0, 2), { ...recs[1], id: '2b', date: '2026-09-15', deleted: true }], sameWorkoutKey('amrap', ['A', 'B']), '2026-09-16')?.id === '2')
-  check('a score must hold something done, in whole numbers', !scoreIsValid({ kind: 'amrap', rounds: 0, reps: 0 }) && scoreIsValid({ kind: 'amrap', rounds: 0, reps: 7 }) && !scoreIsValid({ kind: 'fortime', seconds: 0 }) && !scoreIsValid({ kind: 'rounds', rounds: 11, of: 10 }) && !scoreIsValid({ kind: 'amrap', rounds: 2.5, reps: 0 }))
+  check('...and a removed score is never last time', lastRounds([...recs.slice(0, 2), { ...recs[1], id: '2b', date: '2026-09-15', score: { kind: 'amrap', rounds: 8, reps: 0 }, deleted: true }]) === 5)
+  check('a score must hold something done, in whole numbers', !scoreIsValid({ kind: 'amrap', rounds: 0, reps: 0 }) && scoreIsValid({ kind: 'amrap', rounds: 0, reps: 7 }) && !scoreIsValid({ kind: 'fortime', seconds: 0 }) && !scoreIsValid({ kind: 'rounds', rounds: 11, of: 10 }) && !scoreIsValid({ kind: 'amrap', rounds: 2.5, reps: 0 }) && !scoreIsValid({ kind: 'fortime', capped: true, capSeconds: 900, rounds: 0 }) && !scoreIsValid({ kind: 'rounds', rounds: 0, of: 3 }))
 
   console.log('\n6. Circuit sets: what a score logs, and the one reader that marks them')
   const entries = stationEntriesFor({ rounds: 1, workSeconds: 1200, restSeconds: 0, style: 'amrap', stations: ['Goblet Squats', 'Push-Ups', 'Assault Bike', 'Rowing Machine', 'Plank'], targets: ['10 reps', '12 reps', '10 kcal', '250 m', '30 s'], stationKg: [16, null, null, null, null] })
@@ -268,19 +298,102 @@ async function main() {
   check('the app reads the score from his words (scoreSaid) and asks when they hold none', /const score = scoreSaid\(said, format,/.test(build) && /refusal: CIRCUIT_SCORE_WORDS\.coachUnread\(format\)/.test(build) && /buildCircuitScoreProposal\(userSaid\)/.test(chat))
   const confirmAt = chat.indexOf("row.kind === 'propose_circuit_score') {")
   const confirm = confirmAt < 0 ? '' : chat.slice(confirmAt, chat.indexOf("row.kind === 'propose_circuit_log') {", confirmAt))
-  check('the coach\'s Apply saves through the sheet\'s own function, with no stations (only his sheet logs weights)', /saveCircuitScore\(\{[\s\S]*entries: \[\][\s\S]*\}\)/.test(confirm))
+  check('the coach\'s Apply saves through the sheet\'s own function, and leaves the stations and the effort as his sheet wrote them', /saveCircuitScore\(\{[\s\S]*entries: null, effort: undefined[\s\S]*\}\)/.test(confirm))
   const sheet = strip(readFileSync('src/components/timers/CircuitScoreSheet.tsx', 'utf8'))
-  check('...and the sheet saves through it, the stations only when he opened them', /saveCircuitScore\(\{[\s\S]*entries: stationsOpen \? entries : \[\]/.test(sheet))
+  check('...and the sheet saves through it, the stations only when he opened them', /saveCircuitScore\(\{[\s\S]*entries: stationsOpen \? entries : /.test(sheet))
   const save = strip(readFileSync('src/components/timers/circuit-score-save.ts', 'utf8'))
-  check('the save writes the marks BEFORE the sets, and every set it logs is marked circuit', save.indexOf('putCircuitScore(') > 0 && save.indexOf('putCircuitScore(') < save.indexOf('args.logSet(') && /circuit: true/.test(save))
+  check('the save writes the marks BEFORE the sets, and every set it logs is marked circuit', save.indexOf('putCircuitScore(') > 0 && save.indexOf('putCircuitScore(') < save.indexOf('args.logOwnSet(') && /circuit: true/.test(save))
 
   console.log('\n10. Wired on screen')
   const tools = strip(readFileSync('src/components/ToolsTab.tsx', 'utf8'))
-  check('a designed circuit\'s round (tagged for today, no plan session matching) opens the score, never "What was this block?"', /const designedRound = !plannedRound && timers\.roundConfig\?\.planned && timers\.roundConfig\.planned\.date === todayDate/.test(tools) && /designedRound \? \(\s*roundToLog \? \(\s*<Suspense fallback=\{null\}>\s*<CircuitScoreSheet/.test(tools))
+  check('a designed circuit\'s round (tagged for today), and the plan\'s own EMOM, AMRAP, circuit or class, opens the score, never "What was this block?"', /const designedRound = plannedRound \? \(endsOnAScore\(plannedRound\.config\) \? plannedRound\.config : null\)\s*: timers\.roundConfig\?\.planned && timers\.roundConfig\.planned\.date === todayDate \? timers\.roundConfig : null/.test(tools) && /designedRound \? \(\s*roundToLog \? \(\s*<Suspense fallback=\{null\}>\s*<CircuitScoreSheet/.test(tools))
   const card = strip(readFileSync('src/components/timers/RoundCard.tsx', 'utf8'))
   const field = strip(readFileSync('src/components/timers/RoundField.tsx', 'utf8'))
   check('the card and the full screen both carry the AMRAP\'s +1 round and the For Time\'s Done', [card, field].every(t => /data-round-tally/.test(t) && /timers\.addRoundTally\(1\)/.test(t) && /forTimeDone \? 'Done'/.test(t) && /if \(forTimeDone\) \{ logScored\(\); return \}/.test(t)))
   check('the receipt\'s Start runs each format through circuitRoundConfig, its label naming the format (circuitPillShape: AMRAP / EMOM / For time, test:live-report-dec20)', /timers\.startRound\(circuitRoundConfig\(cc, intervalLeadIn\)\)/.test(chat) && /`\$\{circuitPillShape\(cc\)\} · \$\{startLabel\(intervalLeadIn\)\}`/.test(chat))
+
+  console.log('\n11. A score, its log, its sets and its workout move together (the audit of 22 Dec 2026)')
+  {
+    const { saveCircuitScore, undoCircuitScore } = await import('../src/components/timers/circuit-score-save')
+    const { readCardioLogsForDate, removeCardioLog, restoreCardioLog } = await import('../src/lib/cardio-log-store')
+    const { ownWorkoutsOn, saveOwnWorkout, newOwnWorkout } = await import('../src/lib/own-workout')
+    const { getLocalSetsForDate, saveSet } = await import('../src/lib/set-log-store')
+    const { deleteCircuitScore } = await import('../src/lib/circuit-day')
+    const { rpeSaid, readCircuitNote } = await import('../src/lib/circuit-note')
+    const { cardioLine } = await import('../src/lib/cardio-lines')
+    tables = {}
+    const P = 'person-22', D = '2026-09-16', NAME = '20-minute AMRAP'
+    const config: RoundConfig = { rounds: 1, workSeconds: 1200, restSeconds: 0, style: 'amrap', stations: ['Goblet Squats', 'Push-Ups'], targets: ['10 reps', '12 reps'], stationKg: [16, null], planned: { activity: NAME, date: D } }
+    const own = (input: Parameters<typeof saveSet>[0]) => saveSet(input)
+    const args = (rounds: number, over: Record<string, unknown> = {}) => ({ profileId: P, date: D, name: NAME, config, score: { kind: 'amrap' as const, rounds, reps: 0 }, entries: stationEntriesFor(config), effort: null, timerMinutes: 14, liveWeek: 2, taken: () => [1, 2, 3, ...setsNow()], logOwnSet: own, nowIso: `${D}T10:00:00Z`, ...over })
+    const logs = async () => (await readCardioLogsForDate(P, D)).rows
+    const setsNow = () => getLocalSetsForDate(P, D).rows.map(r => r.set_number).sort((a, b) => a - b)
+    const own1 = newOwnWorkout(D, 'live', `${D}T09:30:00Z`)
+    saveOwnWorkout(P, { ...own1, name: NAME })
+    const first = await saveCircuitScore(args(4))
+    check('one save: one log carrying the score, sets after his own 3, the workout finished with its score', typeof first !== 'string' && (await logs()).length === 1 && (await logs())[0].notes?.startsWith('4 rounds · ') === true && setsNow().join() === '4,5,6,7' && !!ownWorkoutsOn(P, D)[0].finishedAtIso && ownWorkoutsOn(P, D)[0].scoreLine === '4 rounds', { first, l: await logs(), s: setsNow(), w: ownWorkoutsOn(P, D) })
+    const said = (await logs())[0]
+    check('no effort given: kept as prescribed (RPE 7) for the sums, and no screen says one', said.intensity_rpe === 7 && rpeSaid(said) === null && !/Hard|Steady|Easy/.test(cardioLine(said)), { rpe: said.intensity_rpe, line: cardioLine(said) })
+    const second = await saveCircuitScore(args(5, { entries: null, effort: undefined, timerMinutes: null }))
+    check('told again, it CHANGES: one score, one log, the timer\'s own minutes kept (14, ended early), its sets written again', typeof second !== 'string' && second.before != null && circuitScores(P).length === 1 && (await logs()).length === 1 && (await logs())[0].notes?.startsWith('5 rounds · ') === true && (await logs())[0].duration_minutes === 14 && setsNow().join() === '4,5,6,7,8', { n: circuitScores(P).length, l: await logs(), s: setsNow() })
+    check("...and the receipt's Undo puts back what it said before", typeof second !== 'string' && await undoCircuitScore(P, second, own, `${D}T10:20:00Z`) && (await logs()).length === 1 && (await logs())[0].notes?.startsWith('4 rounds · ') === true && setsNow().join() === '4,5,6,7', { l: await logs(), s: setsNow() })
+    await saveCircuitScore(args(4, { effort: 'hard' }))
+    check('a tapped effort is said', rpeSaid((await logs())[0]) != null && /Hard/.test(cardioLine((await logs())[0])), cardioLine((await logs())[0]))
+    const log = (await logs())[0]
+    check('its log taken off takes the score, its sets and the "done" with it', await removeCardioLog(log) && circuitScores(P).length === 0 && setsNow().length === 0 && (await logs()).length === 0 && !ownWorkoutsOn(P, D)[0]?.finishedAtIso, { s: setsNow(), w: ownWorkoutsOn(P, D) })
+    restoreCardioLog(log)
+    await new Promise(r => setTimeout(r, 50)) // the score follows its log once its code is fetched
+    check('...and its Undo brings all four back', circuitScores(P).length === 1 && setsNow().join() === '4,5,6,7' && (await logs()).length === 1 && ownWorkoutsOn(P, D)[0]?.scoreLine === '4 rounds', { n: circuitScores(P).length, s: setsNow(), l: (await logs()).length, w: ownWorkoutsOn(P, D) })
+    check('deleting the score takes the log too', circuitScores(P).length === 1 && await deleteCircuitScore(P, circuitScores(P)[0]) && circuitScores(P).length === 0 && (await logs()).length === 0 && setsNow().length === 0)
+    check('A DAY THAT CANNOT BE READ takes no weighted set: nothing is saved at all', await saveCircuitScore(args(3, { taken: null })) === 'day_unread' && circuitScores(P).length === 0 && (await logs()).length === 0 && setsNow().length === 0)
+    check('...but a score with no weights still saves there', typeof await saveCircuitScore(args(3, { taken: null, entries: [] })) !== 'string' && (await logs()).length === 1)
+    check('0 rounds saves nothing', await saveCircuitScore(args(0)) === 'not_saved')
+    const cir: RoundConfig = { rounds: 15, workSeconds: 40, restSeconds: 20, stations: ['A', 'B', 'C', 'D', 'E'] }
+    check("by hand, the minutes are the timer's: 15 for 3 rounds of 5 at 40 on, 20 off (10 before: the rests left out)", circuitMinutes(cir, { kind: 'rounds', rounds: 3, of: 3 }, null) === 15 && circuitMinutes(cir, { kind: 'rounds', rounds: 1, of: 3 }, null) === 5, circuitMinutes(cir, { kind: 'rounds', rounds: 3, of: 3 }, null))
+    check("a For Time's minutes are his time, or the cap", circuitMinutes(forTimeCfg, { kind: 'fortime', seconds: 680 }, null) === 11 && circuitMinutes(forTimeCfg, { kind: 'fortime', capped: true, capSeconds: 900, rounds: 3 }, null) === 15)
+    check('a For Time by hand is blank, never "you hit the cap"', JSON.stringify(scoreFromTimer(cf, null)) === JSON.stringify({ kind: 'fortime', seconds: 0 }) && !scoreIsValid(scoreFromTimer(cf, null)))
+    const kept = configOfRecord({ ...rec('k', D, { kind: 'amrap', rounds: 4, reps: 0 }), run: runOf(ca, null, 20) })
+    check('a saved score opens again as the round it was', kept?.workSeconds === 1200 && kept.style === 'amrap' && kept.stations?.join() === 'A,B,C,D' && kept.stationKg?.[0] === 16 && configOfRecord(rec('k', D, { kind: 'amrap', rounds: 4, reps: 0 })) === null, kept)
+    check('a note of his own is never read as a score', readCircuitNote('felt good, 3 rounds') === null && readCircuitNote('10 rounds · 3 min on, 1 min off') === null)
+
+    // Offline: the phone keeps it, and it is SENT when the signal returns.
+    const Q = 'person-offline'
+    upsertError = () => ({ message: 'Failed to fetch' })
+    const sent = () => asked.filter(a => a.table === 'circuit_scores' && a.op === 'upsert' && (a.row as { user_id: string }).user_id === Q)
+    putCircuitScore(Q, { ...rec('q1', D, { kind: 'amrap', rounds: 4, reps: 0 }), run: runOf(ca, null, 20) })
+    await new Promise(r => setTimeout(r, 0))
+    const tried = sent().length
+    upsertError = null
+    tables = { circuit_scores: [] }
+    await syncCircuitScores(Q)
+    const out = sent()[tried]?.row as { id: string; score: { rounds: number; run?: { workSeconds: number } } } | undefined
+    check('a score saved offline is sent once there is signal, with its length', tried === 1 && out?.id === 'q1' && out.score.rounds === 4 && out.score.run?.workSeconds === 1200, { tried, out })
+    tables = { circuit_scores: [out as unknown as Record<string, unknown>] }
+    await syncCircuitScores(Q)
+    check('...and not again once it is there', sent().length === tried + 1, sent().length)
+    tables = { circuit_scores: [{ ...(out as unknown as Record<string, unknown>), score: { kind: 'amrap', rounds: 7, reps: 0 }, updated_at: '2026-09-17T10:00:00+00:00' }] }
+    await syncCircuitScores(Q)
+    const got = circuitScores(Q)[0]
+    check("a newer one from his other phone wins, and is not sent back", got?.score.kind === 'amrap' && got.score.rounds === 7 && sent().length === tried + 1, got)
+  }
+
+  console.log("\n12. The plan's own formats run as themselves (the audit of 22 Dec 2026: none reached the round timer)")
+  {
+    const { plannedRoundsOf, endsOnAScore } = await import('../src/lib/planned-rounds')
+    const { formatActivity } = await import('../src/lib/training-format')
+    const { splitActivity, cardioLine } = await import('../src/lib/cardio-lines')
+    const fmt = (over: Record<string, unknown>) => ({ type: 'hiit', kind: 'emom', stations: ['Kettlebell Swings', 'Goblet Squats'], minutes: 14, rounds: 14, workSeconds: 60, restSeconds: 0, reps: 10, ...over }) as never
+    const cfg = (over: Record<string, unknown>) => plannedRoundsOf({ activity: formatActivity(fmt(over)), format: fmt(over), duration: 14 } as never)
+    const e = cfg({}), a = cfg({ kind: 'amrap', rounds: 1, workSeconds: 840 }), c = cfg({ type: 'circuits', kind: 'circuit', stations: ['A', 'B', 'C', 'D'], rounds: 12, workSeconds: 40, restSeconds: 20, reps: undefined })
+    check('an EMOM of 14 minutes is a minute a round, each move with its reps', e?.style === 'emom' && e.rounds === 14 && e.workSeconds === 60 && roundNow(e, 'work', 2, 0).move?.name === 'Goblet Squats' && roundNow(e, 'work', 2, 0).move?.target === '10 reps', e)
+    check('an AMRAP is one count-down with his rounds', a?.style === 'amrap' && a.rounds === 1 && a.workSeconds === 840 && a.stations?.length === 2, a)
+    check('a circuit is its stations in turn, in whole rounds', !!c && !c.style && roundNow(c, 'work', 5, 0).place === 'Round 2 of 3 · move 1 of 4' && roundNow(c, 'work', 5, 0).move?.name === 'A', c)
+    const k = cfg({ type: 'classes', kind: 'class', stations: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'], blocks: 2, rounds: 16, workSeconds: 40, restSeconds: 20, reps: undefined })
+    check('a class works its first four moves over before the next four', !!k && [1, 5, 8, 9, 16].map(n => roundNow(k, 'work', n, 0).move?.name).join() === 'A,A,D,E,H', k)
+    check('every one of them ends on the score sheet; plain intervals do not', [e, a, c, k].every(x => endsOnAScore(x)) && !endsOnAScore({}))
+    check('an eased one keeps its easy pace: no EMOM or AMRAP against the clock', cfg({ kind: 'amrap', rounds: 6, workSeconds: 40, restSeconds: 20, eased: true })?.style == null)
+    check('its name is the format, never the whole station list', splitActivity(formatActivity(fmt({}))).name === 'EMOM' && cardioLine({ activity_name: formatActivity(fmt({})), duration_minutes: 14, intensity_rpe: 8, notes: '14 of 14 rounds · EMOM 14 min · circuit, effort not given' } as never) === 'EMOM · 14 of 14 rounds · 14 min')
+  }
 
   console.log(`\n${ran} checks ran.`)
   if (failures > 0) { console.log(`${failures} FAILED.`); process.exit(1) }

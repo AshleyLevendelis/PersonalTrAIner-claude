@@ -157,10 +157,13 @@ console.log('\n4. The collapsed row')
 
 console.log('\n5. The day strip\'s dots')
 {
-  const want: Record<string, string> = { done: 'done', swapped: 'done', partial: 'part', missed: 'missed', due: 'due', moved: 'away', rest: 'none', recovery: 'none' }
-  const got = Object.fromEntries(Object.keys(want).map(s => [s, stripDot(s as never)]))
-  check('done and swapped fill, partial half, missed warns, due is plain, moved is away, rest has none',
+  const want: Record<string, string> = { done: 'done', partial: 'part', missed: 'missed', due: 'due', moved: 'away', rest: 'none', recovery: 'none' }
+  const got = Object.fromEntries(Object.keys(want).map(s => [s, stripDot({ state: s as never })]))
+  check('done fills, partial half, missed warns, due is plain, moved is away, rest has none',
     Object.entries(want).every(([s, d]) => got[s] === d), got)
+  // 22 Dec 2026: today was ticked the moment he swapped it, with nothing done.
+  const sw = (swapLogged: boolean, past = false) => stripDot({ state: 'swapped', swapLogged }, past)
+  check('a swapped day fills once something is logged; before that it is due, and a past one is not a tick', sw(true) === 'done' && sw(true, true) === 'done' && sw(false) === 'due' && sw(false, true) === 'away', [sw(true), sw(false), sw(false, true)])
 }
 
 console.log(`\n${ran} checks ran.`)

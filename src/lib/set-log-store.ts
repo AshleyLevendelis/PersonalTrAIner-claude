@@ -79,6 +79,8 @@ export interface SaveSetInput {
   addedLoadKg?: number | null
   /** A weighted station of a designed circuit (ExerciseSetLog.circuit). Absent on every other set. */
   circuit?: boolean
+  /** When it was done, for a set told about a PAST day (noon of that day): stamped now, it read as today's. */
+  completedAtIso?: string
 }
 
 interface PendingSet {
@@ -600,7 +602,7 @@ export function saveSet(input: SaveSetInput): ExerciseSetLog | null {
     // completedAt always sorts "before" a later simulated date), making the
     // module read its own in-progress session as "the last one". Real users
     // are unaffected: getAppNow with no override is exactly `new Date()`.
-    completedAt: getAppNow(input.userId).toISOString(),
+    completedAt: input.completedAtIso ?? getAppNow(input.userId).toISOString(),
     attempts: 0,
   }
 
@@ -642,6 +644,10 @@ function supersedeRefused(key: string): void {
   const kept = dead.filter(i => opNaturalKey(i.op) !== key)
   if (kept.length !== dead.length) saveDeadLetter(kept)
 }
+
+/** A circuit's set put back with its log (circuit-day.ts, an Undo): a record only, so it never opens a gym session the way a
+ *  set logged by hand does (useActiveSession.logSet, the one path that may). */
+export function putBackCircuitSet(input: Omit<SaveSetInput, 'circuit'>): void { saveSet({ ...input, circuit: true }) }
 
 /** Alias for saveSet — the natural-key upsert makes update and save the same operation. */
 export function updateSet(input: SaveSetInput): ExerciseSetLog | null {
@@ -1179,7 +1185,8 @@ function serverRowToView(row: ServerSetRow, date: string): ExerciseSetLog {
     unit: row.unit,
     rpe: row.rpe,
     added_load_kg: row.added_load_kg == null ? null : Number(row.added_load_kg),
-    ...(row.circuit === true ? { circuit: true } : {}),
+    // Marked on the row, or by the phone's own record of what its scores logged (a database without the column yet).
+    ...(isCircuitSet({ ...row, date }, row.user_id) ? { circuit: true } : {}),
     completed_at: row.completed_at,
   }
 }

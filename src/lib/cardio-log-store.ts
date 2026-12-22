@@ -22,6 +22,7 @@ import { isConnectionFailure } from './connection-error'
 import type { CardioLog } from './types'
 import { isMissingColumnError } from './missing-column'
 import { withinTime } from './time-limit'
+import { readCircuitNote } from './circuit-note'
 
 const PENDING_KEY = 'fitplan_cardio_pending_v1'
 /** The server's cardio rows as this phone last saw them — see "THE PHONE'S OWN COPY" below. */
@@ -261,6 +262,7 @@ export async function deleteCardioLog(clientId: string): Promise<void> {
   const items = loadPending()
   const item = items.find(i => i.clientId === clientId)
   if (!item) return
+  const circuitToo = () => circuitFollows('off', pendingToView(item))
   if (item.status === 'pending') {
     // A sync for this exact entry may already be in flight (saveCardioLog
     // fires flushPending in the background) — tombstone it rather than
@@ -270,11 +272,13 @@ export async function deleteCardioLog(clientId: string): Promise<void> {
     item.pendingDelete = true
     savePending(items)
     notify()
+    await circuitToo()
     return
   }
   if (item.status === 'failed') {
     savePending(items.filter(i => i.clientId !== clientId))
     notify()
+    await circuitToo()
     return
   }
   if (item.id) {
@@ -284,7 +288,53 @@ export async function deleteCardioLog(clientId: string): Promise<void> {
   }
   savePending(loadPending().filter(i => i.clientId !== clientId))
   notify()
+  await circuitToo()
 }
+
+/**
+ * A CIRCUIT'S SCORE AND ITS LOG LIVE AND DIE TOGETHER (the audit of 22 Dec 2026: Undo took the log and left the score, so
+ * the circuit still read "Logged" and the score became next time's "Last time"). Every way a log goes or comes back is in
+ * this file, so the score follows from here. Nothing is fetched for a log that is not a scored circuit's.
+ */
+async function circuitFollows(way: 'off' | 'back', log: CardioLogView): Promise<void> {
+  if (!readCircuitNote(log.notes)) return
+  try {
+    const m = await import('./circuit-day')
+    if (way === 'off') m.circuitLogRemoved(log); else m.circuitLogRestored(log)
+  } catch (e) {
+    console.error('cardio-log-store: the circuit score did not follow its log', e)
+  }
+}
+
+/**
+ * A CIRCUIT'S SCORE CHANGED: its log is changed in place, on the phone at once and on the server when it can be (the
+ * queue's own late-update road, tried again until it lands), so a corrected score is never a second log. False when the
+ * log is neither on this phone nor known by its server id.
+ */
+export function amendCardioLog(log: CardioLogView, change: { notes: string; durationMinutes: number; intensityRpe: number }): boolean {
+  if (!isPlausibleCardioDuration(change.durationMinutes)) return false
+  const items = loadPending()
+  let item = items.find(i => (!!log.clientId && i.clientId === log.clientId) || (!!log.id && i.id === log.id))
+  if (item?.pendingDelete) return false
+  if (!item) {
+    if (!log.id) return false
+    item = {
+      clientId: generateClientId(), id: log.id, userId: log.user_id, date: log.date, activityName: log.activity_name, durationMinutes: log.duration_minutes,
+      intensityRpe: log.intensity_rpe, avgHeartRate: log.avg_heart_rate ?? null, maxHeartRate: log.max_heart_rate ?? null, notes: log.notes ?? null,
+      distanceKm: log.distance_km == null ? null : Number(log.distance_km), completedAt: log.completed_at ?? getAppNow(log.user_id).toISOString(),
+      // Saved long ago as far as Undo is concerned: its ten minutes have gone.
+      savedAtMs: 0, attempts: 0, status: 'synced',
+    }
+    items.push(item)
+  }
+  Object.assign(item, change)
+  if (item.status === 'synced') item.lateFigures = { ...item.lateFigures, ...amendedColumns(item) }
+  savePending(items)
+  notify()
+  void flushPending()
+  return true
+}
+const amendedColumns = (p: CardioLogInput) => ({ notes: p.notes ?? null, duration_minutes: p.durationMinutes, intensity_rpe: p.intensityRpe })
 
 /**
  * TAKE A LOGGED ACTIVITY OFF ITS DAY, at any time (27 Nov 2026, his report from the phone: "I accidentally added a walk
@@ -305,12 +355,13 @@ export async function removeCardioLog(log: CardioLogView): Promise<boolean> {
   recordSynced({ kind: 'delete', id })
   savePending(loadPending().filter(i => i.id !== id))
   notify()
+  await circuitFollows('off', log)
   return true
 }
 
 /** Puts a removed log back as it was (the Undo after removeCardioLog): the same day, name, minutes, effort and figures. */
 export function restoreCardioLog(log: CardioLogView): CardioLogView | null {
-  return saveCardioLog({
+  const back = saveCardioLog({
     userId: log.user_id,
     date: log.date,
     activityName: log.activity_name,
@@ -326,6 +377,8 @@ export function restoreCardioLog(log: CardioLogView): CardioLogView | null {
     activeKcal: log.active_kcal ?? null,
     kcalEstimated: log.kcal_estimated ?? null,
   })
+  if (back) void circuitFollows('back', back)
+  return back
 }
 
 /**
@@ -422,6 +475,9 @@ async function sendLateFigures(clientId: string): Promise<boolean> {
   const late = before.lateFigures
   const { error } = await supabase.from('cardio_logs').update(late).eq('id', before.id)
   if (error) return false
+  // Into the phone's copy, and replayed over a read that left before it landed.
+  const known = (loadLastKnown()[before.userId] ?? []).find(r => r.id === before.id)
+  if (known) recordSynced({ kind: 'insert', row: { ...known, ...late } as CardioLog })
   const after = loadPending()
   const entry = after.find(i => i.clientId === clientId)
   if (entry && entry.lateFigures === undefined) return true
@@ -489,8 +545,8 @@ async function syncPass(items: PendingCardioLog[]): Promise<void> {
         // they are kept on the entry and sent AFTER the queue is saved (sendLateFigures), never across an await that a
         // second write to the queue could land inside (the lead's second review, 28 Nov 2026).
         const late: Record<string, unknown> = {}
-        const sent = { ...recordedShape(item), distance_km: item.distanceKm ?? null, avg_heart_rate: item.avgHeartRate || null }
-        const now = { ...recordedShape(target), distance_km: target.distanceKm ?? null, avg_heart_rate: target.avgHeartRate || null } as Record<string, unknown>
+        const sent = { ...recordedShape(item), distance_km: item.distanceKm ?? null, avg_heart_rate: item.avgHeartRate || null, ...amendedColumns(item) }
+        const now = { ...recordedShape(target), distance_km: target.distanceKm ?? null, avg_heart_rate: target.avgHeartRate || null, ...amendedColumns(target) } as Record<string, unknown>
         for (const [k, v] of Object.entries(now)) if (v != null && (sent as Record<string, unknown>)[k] !== v) late[k] = v
         if (Object.keys(late).length) target.lateFigures = late
         // INTO THE PHONE'S COPY BEFORE IT STOPS BEING "PENDING", so there is
@@ -698,12 +754,14 @@ export async function readCardioLogs(userId: string, range: CardioRange): Promis
   // well inside the ten minutes the store promises.
   const clientIdByServerId = new Map(local.filter(i => i.status === 'synced' && i.id).map(i => [i.id!, i.clientId]))
   const tombstoned = new Set(local.filter(i => i.pendingDelete && i.id).map(i => i.id!))
+  // A change not sent yet is already what this phone shows (amendCardioLog).
+  const lateById = new Map(local.filter(i => i.id && i.lateFigures).map(i => [i.id!, i.lateFigures!]))
   return {
     rows: [
       ...pendingRows,
       ...base
         .filter(r => !(r.id && tombstoned.has(r.id)))
-        .map(r => ({ ...r, clientId: (r.id && clientIdByServerId.get(r.id)) || undefined, syncStatus: 'synced' as const })),
+        .map(r => ({ ...r, ...(r.id ? lateById.get(r.id) : undefined), clientId: (r.id && clientIdByServerId.get(r.id)) || undefined, syncStatus: 'synced' as const })),
     ],
     source: server ? 'server' : 'cache',
   }

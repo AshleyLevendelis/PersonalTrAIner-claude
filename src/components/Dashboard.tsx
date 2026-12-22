@@ -33,6 +33,8 @@ import { requestDayDelete, ADDED_SESSION_PREFIX } from '@/lib/day-delete-request
 import { Trophy, UtensilsCrossed, Activity, ChevronDown, Flame, Drumstick, Droplet, Footprints, CalendarDays, CalendarCheck, Play, MoreHorizontal, Trash2 } from 'lucide-react'
 import type { UserProfile, MacroTargets, WorkoutDay, MesocycleWeek } from '@/lib/types'
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
+import { useOwnInstead } from '@/hooks/useOwnInstead'
+import { requestOwnWorkout } from '@/lib/open-request'
 import { HomeWeekStrip, HomeWeekBoundaryNote, sessionOrdinal } from '@/components/HomeWeekStrip'
 import { PageRow, PRIMARY_CTA_STYLE } from '@/components/OnePage'
 import { ringShare, todaySoFarPercent, compactCount, homeOffersStart, todayStartBlockedBy } from '@/lib/one-page'
@@ -531,6 +533,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   }, [profile.id, activeSession.date])
 
 
+  const instead = useOwnInstead(profile.id, activeSession.date, week.days.find(d => d.date === activeSession.date && d.state === 'swapped')?.swappedForActivity)
+
   if (!loading && loadError && !data) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-xl bg-card py-12 text-center">
@@ -673,6 +677,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   // THE TITLE IS THE ACTIVITY'S NAME, NOT ITS WHOLE LINE (his screenshot 27 Nov 2026: "Swapped for Walk · 19 min · Easy
   // · 1.69 km" filled the card in big type, and the same line sat under the strip). The details stay on that line.
   const swappedFor = todayCell?.state === 'swapped' ? (todayCell.swappedForActivity || todayCell.swappedLine || 'something else') : null
+  // SWAPPED FOR A WORKOUT OF HIS OWN, IT IS STILL TO DO until something is logged, and Home starts it (22 Dec 2026).
+  const insteadTodo = !!instead && instead.state !== 'done' && !todayCell?.swapLogged
   // ...AND A DAY SHE SAID SHE MISSED, OR MADE A REST DAY (QA walk, 10 Nov 2026): Exercise said so with "Train it
   // anyway" while Home still showed the full session and its Start button. Said here too, and Start is not offered.
   const blockedBy = todayStartBlockedBy(todayCell)
@@ -728,6 +734,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
         setsPlanned={setsPlanned}
         prCount={prCount}
         swappedFor={swappedFor}
+        swapNote={insteadTodo ? 'Still to do' : instead?.state === 'done' ? `Done${instead.workout.scoreLine ? ` · ${instead.workout.scoreLine}` : ''}` : null}
         declaredToday={declaredToday}
         pausedForDueDate={pausedForDueDateOf(profile.id)}
         nextUp={nextUp}
@@ -739,7 +746,15 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
           : undefined}
         topPr={prCount > 0 && topPr ? `${topPrLift ?? ''} ${topPr}`.trim() : null}
         onSummary={card ? () => setSummaryOpen(true) : undefined}
-        cta={showCta && (
+        cta={insteadTodo ? (
+          <div className="mt-3.5" data-home-cta>
+            <Button size="cta" className="glow-bloom-once glow-mint-box h-[54px] w-full gap-2 rounded-[16px] text-base font-bold" style={PRIMARY_CTA_STYLE}
+              data-testid="home-start-own" onClick={() => requestOwnWorkout(instead!.name)}>
+              <Play aria-hidden className="size-4" fill="currentColor" strokeWidth={0} />
+              {`${instead!.state === 'open' ? 'Continue' : 'Start'} ${instead!.name}`}
+            </Button>
+          </div>
+        ) : showCta && (
           // THE START BUTTON: inside the card it starts. Gone on a rest day, a moved day, an unknown plan and once done.
           // IT STARTS (whole-app QA walk, 7 Nov 2026): it only opened Exercise, where she tapped Start a second time.
           // Now "Start" starts the session and opens it; "Continue" opens the one already running.
@@ -1104,7 +1119,7 @@ export function RingCell({ k, share, color, glow, icon, value, label, onClick, a
  * the week under a hairline. Every state the old row had is here: not yet planned, moved, rest, done (with its
  * time, PRs and the summary), and the session itself. data-tour and data-home-hero keep their names.
  */
-export function SessionHero({ status, data, week, sessionGlance, done, minutes, setsLogged, setsPlanned, prCount, topPr, onSummary, cta, footer, swappedFor = null, declaredToday = null, pausedForDueDate = false, nextUp = null, todayLift = null, onDelete }: {
+export function SessionHero({ status, data, week, sessionGlance, done, minutes, setsLogged, setsPlanned, prCount, topPr, onSummary, cta, footer, swappedFor = null, swapNote = null, declaredToday = null, pausedForDueDate = false, nextUp = null, todayLift = null, onDelete }: {
   status: DashboardData['session']['status']
   data: DashboardData
   week: ReturnType<typeof useTrainingWeek>
@@ -1120,6 +1135,8 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
   footer?: React.ReactNode
   /** What she swapped today's session for, when she did. */
   swappedFor?: string | null
+  /** Where the workout of his own standing in for it is: "Still to do", "Done · 3 of 3 rounds". */
+  swapNote?: string | null
   /** Today said missed, or made a rest day, on the day menu: Home says so, as Exercise does. */
   declaredToday?: 'missed' | 'rest_chosen' | 'paused' | null
   /** The pause is her due date arriving (his ruling 22 Nov 2026, "A"). */
@@ -1170,7 +1187,7 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
     right = weekCount
   } else if (swappedFor && !done) {
     title = `Swapped for ${swappedFor}`
-    sub = `${data.session.focus ?? "Today's session"} stays on the plan if you still want it`
+    sub = `${swapNote ? `${swapNote}. ` : ''}${data.session.focus ?? "Today's session"} stays on the plan if you still want it`
     right = weekCount
   } else {
     title = data.session.focus ?? "Today's session"

@@ -93,8 +93,8 @@ const KEY = 'amrap|goblet squats|push-ups|plank|single-arm kettlebell row'
 console.log('\nCIRCUIT SCORING: the score at the end of a designed circuit\n')
 await load('tools')
 await ev(`localStorage.removeItem('fitplan_circuit_scores_v1:${PID}')`)
-// LAST TIME, written as the app writes a score: a week ago, the same workout, 2 + 5.
-await ev(`localStorage.setItem('fitplan_circuit_scores_v1:${PID}', JSON.stringify([{ id: 'old-1', key: '${KEY}', name: '20-minute AMRAP', date: '2026-09-09', format: 'amrap', score: { kind: 'amrap', rounds: 2, reps: 5 }, stations: [], circuitSets: [], updatedAt: '2026-09-09T10:00:00Z' },
+// LAST TIME, written as the app writes a score: a week ago, the same workout and length, 2 + 5.
+await ev(`localStorage.setItem('fitplan_circuit_scores_v1:${PID}', JSON.stringify([{ id: 'old-1', key: '${KEY}', name: '20-minute AMRAP', date: '2026-09-09', format: 'amrap', score: { kind: 'amrap', rounds: 2, reps: 5 }, run: { names: ['Goblet Squats', 'Push-Ups', 'Plank', 'Single-Arm Kettlebell Row'], intervals: 1, workSeconds: 1200, restSeconds: 0, effort: null, minutes: 20 }, stations: [], circuitSets: [], updatedAt: '2026-09-09T10:00:00Z' },
   { id: 'other-1', key: 'amrap|burpees', name: 'Another AMRAP', date: '2026-09-12', format: 'amrap', score: { kind: 'amrap', rounds: 9, reps: 0 }, stations: [], circuitSets: [], updatedAt: '2026-09-12T10:00:00Z' }]))`)
 
 console.log('  A. An AMRAP counts down with a +1 round tally')
@@ -103,7 +103,7 @@ await load('tools')
 await until('!!' + q('[data-round-card]'))
 const eyebrowA = await textOf('[data-round-card]')
 check('A1. the card says AMRAP, 0 rounds, and counts down (about 19 minutes left)', /AMRAP · 0 rounds/i.test(eyebrowA ?? '') && /\b1[89]:\d\d\b/.test(eyebrowA ?? ''), eyebrowA)
-check('A2. it says to tap +1 round as each round is finished', /As many rounds as you can: tap \+1 round/.test(eyebrowA ?? ''), eyebrowA)
+check('A2. it says to tap +1 round as each round is finished', /Tap \+1 round as you finish each/.test(eyebrowA ?? ''), eyebrowA)
 const tallyBtn = await ev(`(() => { const b = document.querySelector('[data-round-tally]'); if (!b) return null; const r = b.getBoundingClientRect(); return { h: Math.round(r.height), w: Math.round(r.width) } })()`)
 check('A3. +1 round is a big target (at least 44px tall)', (tallyBtn?.h ?? 0) >= 44, tallyBtn)
 for (let i = 0; i < 4; i++) { await tap('[data-round-tally]'); await wait(250) }
@@ -140,7 +140,7 @@ await wait(1500)
 const savedA = (await scores()).filter(r => r.id !== 'old-1' && r.id !== 'other-1')
 check('B10. one tap saves the score, with the workout\'s key and today', savedA.length === 1 && savedA[0].key === KEY && savedA[0].date === TODAY && savedA[0].score.rounds === 3 && savedA[0].score.reps === 2, savedA)
 const logA = (await cardio()).find(c => c.a === '20-minute AMRAP')
-check('B11. the workout is logged under its own name, the score and shape as the note, at the effort prescribed (RPE 7)', !!logA && logA.notes === '3 + 2 · AMRAP 20 min' && logA.rpe === 7 && logA.m === 20, logA)
+check('B11. the workout is logged under its own name, the score and shape as the note, at the effort prescribed (RPE 7), marked as not his answer', !!logA && logA.notes === '3 + 2 · AMRAP 20 min · circuit, effort not given' && logA.rpe === 7 && logA.m === 20, logA)
 const sets = await circuitSets()
 check('B12. the kg × reps stations go to history as circuit sets: 3 rounds of Goblet Squats and of the row, at 16 kg, each marked', savedA[0]?.circuitSets?.length === 6 && savedA[0].circuitSets.filter(m => m.exerciseId === savedA[0].circuitSets[0].exerciseId).length === 3, { marks: savedA[0]?.circuitSets, sets })
 const line = await ev(`document.body.innerText.match(/Saved · 20-minute AMRAP · [^\\n]*/)?.[0] ?? null`)
@@ -165,7 +165,7 @@ const cmpC = await textOf('[data-testid="score-compare"]')
 check('C4. a first time says nothing about last time', /^Today 6:[1-5]\d$/.test(cmpC ?? '') && !/Last time/.test(cmpC ?? ''), cmpC)
 check('C5. the timer stopped when Done was tapped (paused, the time kept)', (await timerRecord())?.running === false)
 await tap('[data-testid="score-save"]'); await wait(1200)
-check('C6. saved, and the workout logged with its time', (await scores()).some(r => r.format === 'fortime' && r.score.seconds >= 370 && r.score.seconds < 400) && (await cardio()).some(c => c.a === '5 rounds for time' && /^6:\d\d · For time, 15 min cap$/.test(c.notes ?? '')), await cardio())
+check('C6. saved, and the workout logged with its time', (await scores()).some(r => r.format === 'fortime' && r.score.seconds >= 370 && r.score.seconds < 400) && (await cardio()).some(c => c.a === '5 rounds for time' && /^6:\d\d · For time, 15 min cap · circuit, effort not given$/.test(c.notes ?? '')), await cardio())
 
 console.log('\n  D. An EMOM names each minute\'s station')
 const EM = { rounds: 12, workSeconds: 60, restSeconds: 0, style: 'emom', leadInSeconds: 10, planned: { activity: '12-minute EMOM', date: TODAY }, stations: ['Goblet Squats', 'Push-Ups', 'Plank'], targets: ['13 reps', '16 reps', '40 s'] }
@@ -173,7 +173,7 @@ await seedRound(EM, 10 + 60 * 4 + 5)
 await load('tools')
 await until('!!' + q('[data-round-card]'))
 const cardD = await textOf('[data-round-card]')
-check('D1. minute 5 of 12 names its station in turn: Push-Ups, 16 reps', /Minute 5 of 12: Push-Ups, 16 reps/.test(cardD ?? ''), cardD)
+check('D1. minute 5 of 12 names its station in turn: Push-Ups, 16 reps', /Minute 5 of 12/i.test(cardD ?? '') && /Push-Ups · 16 reps/.test(cardD ?? '') && /Next: Plank/.test(cardD ?? ''), cardD)
 await shoot('circuit-scoring-emom')
 await ev(`localStorage.removeItem('fitplan_timers_v1:${PID}')`)
 

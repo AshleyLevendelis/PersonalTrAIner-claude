@@ -18,7 +18,7 @@ const aware = chat.slice(chat.indexOf('const readAwareness = async'), chat.index
 const fields: [string, RegExp][] = [
   ['lift_feel', /lift_feel: or\(buildCoachLiftFeel\(recentLogsRef\.current\)\)/],
   ['setup_answers', /setup_answers: or\(buildCoachSetupAnswers\(profile, today\)\)/],
-  ['own_workouts', /own_workouts: or\(buildCoachOwnWorkouts\(\{ workouts: loadOwnWorkouts\(id\), plans: ownPlans\(id\), today \}\)\)/],
+  ['own_workouts', /own_workouts: or\(buildCoachOwnWorkouts\(\{ workouts: loadOwnWorkouts\(id\), plans: ownPlans\(id\), today, scores: circuitScores\(id\) \}\)\)/],
   ['watch_waiting', /watch_waiting: or\(buildCoachWatchWaiting\(offers, today\)\)/],
   ['session_review', /session_review: or\(await readSessionReview\(id, today, await cardRows\)\.catch\(\(\) => SESSION_FACTS_UNREAD\)\)/],
   ['tightness_today', /tightness_today: or\(buildCoachTightness\(tight, tightnessWarmup\(tight, profile\.injuries \?\? \[\], warmupNames, isPregnant\(profile\)\)\)\)/],

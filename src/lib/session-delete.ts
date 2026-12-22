@@ -2,6 +2,7 @@ import { supabase } from './supabase'
 import { sessionRowsChanged } from './set-log-store'
 import { workingSetCount } from './session-delete-words'
 import { waitingWatchSets } from './watch-session'
+import type { CircuitSetMark } from './circuit-score'
 
 // ---------------------------------------------------------------------------
 // A WHOLE LOGGED SESSION CAN BE DELETED, WITH UNDO — his ruling 29 Nov 2026, "Delete, with Undo".
@@ -32,6 +33,8 @@ export interface DeletedSession {
   exercises: Row[]
   /** Working sets (no build-ups, no drops): the number the confirm and the line say. */
   working: number
+  /** Which of them a circuit's score had logged (circuit-day.ts): handed back with them. */
+  circuitMarks?: { id: string; marks: CircuitSetMark[] }[]
 }
 
 export type SessionDeleteResult =
@@ -80,8 +83,12 @@ export async function deleteLoggedSession(userId: string, sessionId: string): Pr
     return { ok: false, reason: HALF_DONE, partial: deleted }
   }
   sessionRowsChanged(userId, date, 'forget')
-  return { ok: true, deleted }
+  const m = await circuitDay()
+  return { ok: true, deleted: { ...deleted, ...(m ? { circuitMarks: m.releaseMarksOn(userId, date) } : {}) } }
 }
+
+/** Fetched on the delete itself: null when it cannot be (the marks then stay, which only ever holds a lift back). */
+const circuitDay = () => import('./circuit-day').catch(() => null)
 
 /**
  * Write back whichever of these rows the server no longer holds, by id, and check each write. Rows still there are
@@ -119,7 +126,10 @@ export async function restoreLoggedSession(d: DeletedSession): Promise<{ ok: tru
   if (error) return { ok: false, reason: "Couldn't reach the server. It's still deleted." }
   if (((now ?? []) as Row[]).some(r => r.id !== d.session.id)) return { ok: false, reason: "That day has a session again, so it can't be put back." }
   const ok = await putBackMissing(d, { sessionToo: true })
-  if (ok) sessionRowsChanged(d.userId, d.date, 'restore', d.sets)
+  if (ok) {
+    sessionRowsChanged(d.userId, d.date, 'restore', d.sets)
+    if (d.circuitMarks?.length) (await circuitDay())?.restoreMarks(d.userId, d.circuitMarks)
+  }
   return ok ? { ok: true } : { ok: false, reason: "Only part of it went back. Tap Undo again to finish." }
 }
 

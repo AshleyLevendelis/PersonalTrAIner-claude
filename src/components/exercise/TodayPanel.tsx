@@ -1630,6 +1630,20 @@ export function TodayPanel({
     return () => io.disconnect()
   }, [showsTodaysSession, status, weekOpen])
   const focusWords = workout?.focus?.trim().split(/\s+/) ?? []
+  // HIS OWN WORKOUT GOING ON NOW, or standing in for today's session (22 Dec 2026): then it is over the session's card,
+  // because it is what today is.
+  const ownNow = (
+    <OwnWorkoutNow
+      profileId={profileId}
+      today={today}
+      weekNumber={liveWeek}
+      planHasSession={!!workout && (workout.exercises.length > 0 || !!workout.plannedActivity) && !(isMovedAway && movedAwayTo)}
+      equipmentAccess={profile?.equipment_access}
+      profile={profile}
+      exclusions={exclusions}
+      swappedFor={swappedToday}
+    />
+  )
   const heroLeft = showsTodaysSession ? (
     <div>
       <div className="flex items-center justify-between gap-3">
@@ -1930,6 +1944,7 @@ export function TodayPanel({
         expanded={weekNotesOpen}
         onToggleExpanded={setWeekNotesOpen}
         hero={heroLeft}
+        aboveHero={swappedToday ? ownNow : undefined}
         weekOpen={weekOpen}
         onToggleWeek={() => { setWeekOpen(o => !o); setPeekDate(null) }}
         weekSummary={{
@@ -1948,15 +1963,7 @@ export function TodayPanel({
       {/* A CARDIO WORKOUT OPEN NOW (27 Nov 2026): at the top, whatever day is showing. Started from the day's Start. */}
       <ActiveCardio profileId={profileId} today={today} profile={profile} />
       {/* HIS OWN WORKOUT GOING ON NOW (his live report, 20 Dec 2026): at the top too, above a rest day's card. */}
-      <OwnWorkoutNow
-        profileId={profileId}
-        today={today}
-        weekNumber={liveWeek}
-        planHasSession={!!workout && (workout.exercises.length > 0 || !!workout.plannedActivity) && !(isMovedAway && movedAwayTo)}
-        equipmentAccess={profile?.equipment_access}
-        profile={profile}
-        exclusions={exclusions}
-      />
+      {!swappedToday && ownNow}
       <Suspense fallback={null}>
       <WhatHappenedSheet
         // THE TOUR'S STOP OPENS IT (22 Nov 2026): on today, or on the practice session's day when today has nothing.
@@ -2682,6 +2689,7 @@ export function TodayPanel({
           profile={profile}
           exclusions={exclusions}
           onDayChanged={() => { refreshWeeks(); onLogsUpdated?.() }}
+          swappedFor={swappedToday}
         />
       )}
 

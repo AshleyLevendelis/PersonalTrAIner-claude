@@ -104,7 +104,7 @@ async function main() {
   check('unknown: "Checking your plan…", no mint word, no Start button', /Checking your plan…/.test(text(unknown)) && !/text-primary-text"[^>]*>plan…/.test(unknown) && !/data-home-cta/.test(unknown))
   const home = strip(readFileSync('src/components/Dashboard.tsx', 'utf8'))
   // Since 7 Nov 2026 also never on a day she swapped for something else (whole-app QA walk).
-  check('the Start button is only handed in while it can start or continue (her showCta rule)', /cta=\{showCta && \(/.test(home) && /const showCta = homeOffersStart\(status, swappedFor\)/.test(home))
+  check('the Start button is only handed in while it can start or continue (her showCta rule)', /cta=\{insteadTodo \? \([\s\S]{0,900}?\) : showCta && \(/.test(home) && /const showCta = homeOffersStart\(status, swappedFor\)/.test(home))
 
   console.log('\n4. The coach line')
   // RE-KEYED 29 Nov 2026 (device test W13): "What changed?" is drawn under a note about something that moved, so the

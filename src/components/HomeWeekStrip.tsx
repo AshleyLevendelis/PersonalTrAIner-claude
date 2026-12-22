@@ -21,7 +21,8 @@ export type WeekCircleLook = 'done' | 'partial' | 'missed' | 'today' | 'due' | '
 /**
  * Which look a day wears. Exported so the gate asks the function rather than
  * reading a ternary.
- *  - done, and a day swapped for something she did → mint dot
+ *  - done, and a day swapped for something he did and logged → mint dot
+ *  - swapped with nothing logged yet → still to do: today's mark today, a plain dot ahead, a dash once it has gone
  *  - partly done → half-mint dot
  *  - missed → warn dot
  *  - today, still due → the small mint dot inside today's outline
@@ -29,9 +30,10 @@ export type WeekCircleLook = 'done' | 'partial' | 'missed' | 'today' | 'due' | '
  *  - rest, recovery, before the plan, rest chosen → a dash
  *  - moved away → a dash (the session is on the day it moved to)
  */
-export function weekCircleLook(d: Pick<TrainingWeekDay, 'state'>, isToday: boolean): WeekCircleLook {
+export function weekCircleLook(d: Pick<TrainingWeekDay, 'state' | 'swapLogged'>, isToday: boolean, past = false): WeekCircleLook {
   switch (d.state) {
-    case 'done': case 'swapped': return 'done'
+    case 'swapped': return d.swapLogged ? 'done' : isToday ? 'today' : past ? 'away' : 'due'
+    case 'done': return 'done'
     case 'partial': return 'partial'
     case 'missed': return 'missed'
     case 'due': return isToday ? 'today' : 'due'
@@ -61,12 +63,13 @@ export function HomeWeekStrip({ days, todayName, done, planned }: { days: Traini
   // plan's weeks run from the day it began, so most strips hold two of them; a hairline in the gap before the
   // first day of the new one says so, and HomeWeekBoundaryNote says it in words under the strip.
   const boundary = weekBoundaryIndex(days)
+  const todayIndex = days.findIndex(d => d.dayName === todayName)
   return (
     <div data-home-week role="group" aria-label={`${done} of ${planned} sessions done this week`}>
       <div className="grid grid-cols-7 gap-1">
         {days.map((d, i) => {
           const isToday = d.dayName === todayName
-          const look = weekCircleLook(d, isToday)
+          const look = weekCircleLook(d, isToday, i < todayIndex)
           const mark = CELL_MARK[look]
           return (
             // A DAY OPENS ON EXERCISE (tidy-up, his "Build as recommended", 4 Dec 2026): the cells looked tappable and did

@@ -63,6 +63,9 @@ export interface OwnWorkout {
   planId?: string
   /** A designed circuit's shape, from the saved workout it was started from (own-workout-plans.ts OwnPlan.circuit). */
   circuit?: OwnCircuitShape
+  /** A circuit's saved score ("3 of 3 rounds"), set when it is scored by any road and cleared when the score goes
+   *  (circuit-day.ts): what its row on the day says, with nothing of the scoring loaded to say it. */
+  scoreLine?: string
   /** Designed for a place with no gym (a hotel room, home with no kit): its cardio picks are the no-kit ones. */
   noGym?: boolean
 }

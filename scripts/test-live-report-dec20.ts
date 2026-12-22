@@ -38,7 +38,7 @@ console.log('\n1. His own workout going on now is at the top of Exercise')
   const restAt = panel.indexOf('<RestDayCard')
   check('Exercise draws it ABOVE the rest-day card (and every other day card)', nowAt > 0 && restAt > 0 && nowAt < restAt, { nowAt, restAt })
   const day = strip(readFileSync('src/components/exercise/OwnWorkoutDay.tsx', 'utf8'))
-  check('...and the day\'s own list leaves it out, so it is never listed twice', /const listed = done\.filter\(w => !isOwnWorkoutNow\(w, today\)\)/.test(day) && /\{listed\.map\(w =>/.test(day))
+  check('...and the day\'s own list leaves it out, so it is never listed twice', /const listed = done\.filter\(w => !isOwnWorkoutNow\(w, today\) && !atTop\(w\.name\)\)/.test(day) && /\{listed\.map\(w =>/.test(day))
 }
 
 console.log('\n2. The circuit\'s timer pill says what the timer runs')

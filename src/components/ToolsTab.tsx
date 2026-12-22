@@ -29,7 +29,7 @@ import { RoundCard } from '@/components/timers/RoundCard'
 import { useTimers } from '@/hooks/useTimers'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { PlannedRoundEffort, PlannedCountdownLog } from '@/components/exercise/PlannedRoundsStart'
-import { roundIsPlannedSession } from '@/lib/planned-rounds'
+import { endsOnAScore, roundIsPlannedSession } from '@/lib/planned-rounds'
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
 import { blockShape, parseConditioningInterval, ROUND_PRESETS, roundLogAt } from '@/lib/timer-engine'
 import { roundsOfLine } from '@/lib/rounds-of'
@@ -179,11 +179,11 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
   // LOG SESSION TAPPED ON THE WATCH (W-B): the same sheet as the phone's own Log session, for the finished round.
   useEffect(() => {
     // A round the watch ended early is logged as what was done (11 Dec 2026), the phone's own End and log.
-    const take = () => { if (takeWatchRoundLog() && timers.roundConfig) setRoundToLog(roundLogAt(timers.roundConfig, timers.roundElapsedMs)) }
+    const take = () => { if (takeWatchRoundLog() && timers.roundConfig) setRoundToLog(roundLogAt(timers.roundConfig, timers.roundElapsedMs, timers.roundTally)) }
     take()
     globalThis.addEventListener?.(WATCH_TIMER_LOG, take)
     return () => globalThis.removeEventListener?.(WATCH_TIMER_LOG, take)
-  }, [timers.roundConfig, timers.roundElapsedMs])
+  }, [timers.roundConfig, timers.roundElapsedMs, timers.roundTally])
 
   useEffect(() => {
     if (!profileId) return
@@ -296,7 +296,9 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
     .find(p => !!p && !!timers.countdownPlanned && timers.countdownPlanned.activity === p.activity && timers.countdownPlanned.date === todayDate) ?? null
   // A DESIGNED CIRCUIT FROM THE CHAT (circuit scoring): its round carries the workout's name and today, and no plan
   // session of today's matches it, so its end opens the score, never "What was this block?".
-  const designedRound = !plannedRound && timers.roundConfig?.planned && timers.roundConfig.planned.date === todayDate ? timers.roundConfig : null
+  // THE PLAN'S OWN CIRCUITS END ON IT TOO (22 Dec 2026): an EMOM, AMRAP, circuit or class of the plan's names its stations.
+  const designedRound = plannedRound ? (endsOnAScore(plannedRound.config) ? plannedRound.config : null)
+    : timers.roundConfig?.planned && timers.roundConfig.planned.date === todayDate ? timers.roundConfig : null
   const logSheet = designedRound ? (
     roundToLog ? (
       <Suspense fallback={null}>
@@ -307,6 +309,8 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
           config={designedRound}
           summary={roundToLog}
           liveWeek={liveWeek ?? null}
+          prescribedRpe={plannedRound?.planned.targetRpe}
+          title={plannedRound ? splitActivity(plannedRound.planned.activity).name : undefined}
           onSaved={line => { setLoggedNote(line); setRoundToLog(null) }}
         />
       </Suspense>

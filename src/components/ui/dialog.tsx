@@ -52,13 +52,16 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  overlayClassName,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
+  /** For a dialog opened from a full-screen page of its own (z-80): both halves must sit above it. */
+  overlayClassName?: string
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       {/*
         A SHELL THAT DOES NOT SCROLL, AND A BODY THAT DOES.
         Until 8 Sep 2026 the scroll was on this element and the close button

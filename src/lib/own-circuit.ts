@@ -12,7 +12,7 @@
 // time or target (a weight only where the station carries one), the same round config the chat's Start and the watch's
 // Start run (circuitRoundConfig), the round counter while it runs, and the score once it is saved. Pure.
 // ---------------------------------------------------------------------------
-import { circuitRoundConfig, circuitFormatOf, sameWorkoutKey, type CircuitOnDay, type CircuitScoreRecord } from './circuit-score'
+import { circuitRoundConfig, circuitFormatOf, sameWorkoutKey, scoreOnDay, type CircuitOnDay, type CircuitScoreRecord } from './circuit-score'
 import type { RoundConfig } from './timer-engine'
 import type { OwnWorkout } from './own-workout'
 import { isOwnCircuit, circuitShapeLine, plural } from './own-circuit-line'
@@ -81,14 +81,14 @@ export function roundIsThisCircuit(config: RoundConfig | null | undefined, view:
 
 /**
  * THE ROUND COUNTER while its timer runs: a rounds circuit counts whole rounds of every station (the timer's intervals
- * divided by the moves), an EMOM its minutes, an AMRAP the rounds he has tapped, a For Time the round he is on.
+ * divided by the moves), an EMOM its minutes, an AMRAP and a For Time the rounds he has tapped.
  */
 export function ownCircuitCounter(view: OwnCircuitView, t: { config: RoundConfig; currentRound: number; tally: number; complete: boolean }): string {
   const format = circuitFormatOf(t.config)
   const of = view.onDay.rounds
   if (format === 'amrap') return `${plural(t.tally, 'round')} so far`
   if (format === 'emom') return t.complete ? `${t.config.rounds} of ${t.config.rounds} minutes done` : `Minute ${t.currentRound} of ${t.config.rounds}`
-  if (format === 'fortime') return `Round ${Math.min(of, t.tally + 1)} of ${of}`
+  if (format === 'fortime') return `${Math.min(of, t.tally)} of ${plural(of, 'round')} done`
   if (t.complete) return `${of} of ${of} rounds done`
   const moves = Math.max(1, view.stations.length)
   return `Round ${Math.min(of, Math.ceil(Math.max(1, t.currentRound) / moves))} of ${of}`
@@ -97,7 +97,6 @@ export function ownCircuitCounter(view: OwnCircuitView, t: { config: RoundConfig
 /** The score saved for it today, from either road (the timer's Log session, or Log it without the timer). */
 export function ownCircuitScore(records: readonly CircuitScoreRecord[], view: OwnCircuitView): CircuitScoreRecord | null {
   const config = circuitRoundConfig(view.onDay, 0)
-  const key = sameWorkoutKey(circuitFormatOf(config), config.stations ?? [])
-  return records.find(r => !r.deleted && r.key === key && r.date === view.onDay.date && r.name === view.onDay.name) ?? null
+  return scoreOnDay(records, view.onDay.name, view.onDay.date, sameWorkoutKey(circuitFormatOf(config), config.stations ?? []))
 }
 
