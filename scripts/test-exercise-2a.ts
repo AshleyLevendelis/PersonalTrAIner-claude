@@ -144,7 +144,7 @@ console.log('\n4. The plate button sits in the box and opens at the row\'s weigh
   const grid = code('src/components/exercise/SetGrid.tsx')
   const at = grid.indexOf('data-testid="row-plate-calc"')
   const box = grid.lastIndexOf('id={`setgrid-weight-', at)
-  const wrap = grid.lastIndexOf('<div className="relative min-w-0">', at)
+  const wrap = grid.lastIndexOf('<div className={`relative min-w-0 ', at)
   check('it is drawn inside the weight box\'s own wrapper, after the box', at > 0 && box > 0 && wrap > 0 && wrap < box && box < at && !grid.slice(wrap, at).includes('</div>'), { at, box, wrap })
   check('it opens the calculator at what the row would LOG: typed, else the blank box\'s number', /onClick=\{\(\) => onOpenPlateCalc\(parseFloat\(input\.weight \|\| defaultWeightFor\(ref\)\) \|\| 0(, plateBarKg\(catalogEntry\))?\)\}/.test(grid))
   // (RE-ANCHORED 2 Nov 2026: the call also hands over the lift's own bar, test:plate-math. The weight is the property here.)

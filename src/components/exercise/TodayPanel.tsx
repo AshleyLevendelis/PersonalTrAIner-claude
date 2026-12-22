@@ -171,6 +171,7 @@ const PLAN_NOT_SAVED_LINE = "It was built, but it couldn't be saved, so this scr
 
 export function TodayPanel({
   readiness = null,
+  notices = null,
   plan,
   mesocycle,
   exclusions,
@@ -228,6 +229,8 @@ export function TodayPanel({
    * ExerciseTab.applyInjury.
    */
   onInjury?: (answer: Extract<ReasonAnswer, { type: 'injury' }>) => Promise<string | null>
+  /** What the app has to say about the plan (an offer, a change that landed, a log that did not send), under the title. */
+  notices?: React.ReactNode
   /** The readiness check-in (readiness-controller.ts; his 15 Dec 2026 "When signs look off"): App's one controller. */
   readiness?: import('@/lib/readiness-controller').ReadinessController | null
   /** "I haven't got the kit" — rebuild this week around a different tier. Same owner, same reason. */
@@ -1890,12 +1893,15 @@ export function TodayPanel({
   // itself is still one tap away. After every hook above, so the hook order never changes.
   if (!today) {
     return (
+      <div className="space-y-3">
       <div className="space-y-3 rounded-2xl border border-border bg-card p-4" role="status" data-testid="plan-not-saved">
         <p className="text-[0.9375rem] font-semibold">Your plan isn't saved yet</p>
         <p className="text-[0.8125rem] text-muted-foreground">{PLAN_NOT_SAVED_LINE}</p>
         {onOpenProgram && (
           <Button variant="outline" className="min-h-11" onClick={onOpenProgram} data-testid="plan-not-saved-program">See the plan<ChevronRight className="size-4" aria-hidden /></Button>
         )}
+      </div>
+      {notices}
       </div>
     )
   }
@@ -1944,6 +1950,7 @@ export function TodayPanel({
           ),
         }}
       />
+      {notices}
       {/* A CARDIO WORKOUT OPEN NOW (27 Nov 2026): at the top, whatever day is showing. Started from the day's Start. */}
       <ActiveCardio profileId={profileId} today={today} profile={profile} />
       {/* HIS OWN WORKOUT GOING ON NOW (his live report, 20 Dec 2026): at the top too, above a rest day's card. */}

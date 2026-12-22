@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react'
-import { calendarRowLabel, calendarShortLabel, type ProgramCalendarRow } from '@/lib/program-calendar'
+import { calendarDayKind, calendarRowLabel, calendarShortLabel, monthInCell, type ProgramCalendarRow } from '@/lib/program-calendar'
 import { shortPhaseLabel } from '@/lib/periodization'
 import type { TrainingWeekDay } from '@/hooks/useTrainingWeek'
 
@@ -11,6 +11,7 @@ import type { TrainingWeekDay } from '@/hooks/useTrainingWeek'
 // uses, so the two views cannot disagree about it; a logged day carries the list's own tick.
 // ---------------------------------------------------------------------------
 
+const OPTIONAL_FILL = 'color-mix(in srgb, var(--role-ai) 16%, transparent)'
 const HEAD = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
 interface ProgramCalendarProps {
@@ -83,10 +84,12 @@ export function ProgramCalendar({ rows, todayDate, liveCells, loggedDays, browse
                 // and one moved in is drawn where it landed.
                 const movedTo = live?.movedTo ?? null
                 const movedIn = live?.movedFrom ? live.session ?? null : null
-                const kind = movedTo ? 'rest' : movedIn ? (movedIn.exercises.length > 0 ? 'train' : 'activity') : cell.kind
+                const kind = movedTo ? 'rest' : movedIn ? calendarDayKind(movedIn) : cell.kind
                 const focus = movedIn ? movedIn.focus ?? cell.focus : cell.focus
                 const swapped = live?.state === 'swapped'
                 const done = cell.planWeek != null && loggedDays.has(`${cell.planWeek}|${cell.dayName}`)
+                const optional = kind === 'optional' && !swapped
+                const month = monthInCell(cell)
                 const trains = kind === 'train' || kind === 'activity'
                 const missed = !!live?.markedMissed
                 const rested = !!live?.deliberateRest
@@ -97,10 +100,11 @@ export function ProgramCalendar({ rows, todayDate, liveCells, loggedDays, browse
                     ? cell.deload
                       ? 'color-mix(in srgb, var(--role-warn) 16%, transparent)'
                       : 'color-mix(in srgb, var(--primary) 14%, transparent)'
-                    : 'color-mix(in srgb, var(--border) 40%, transparent)'
+                    // THE REST DAY'S VIOLET, never a session's colour (22 Dec 2026): a 4-day plan read as five.
+                    : optional ? OPTIONAL_FILL : 'color-mix(in srgb, var(--border) 40%, transparent)'
                 const describe = outside
                   ? `${cell.dayName} ${cell.dayOfMonth}, outside your plan`
-                  : `${cell.dayName} ${cell.dayOfMonth}, week ${cell.planWeek}: ${movedTo ? `moved to ${movedTo.dayName}` : swapped ? 'swapped' : missed ? `${focus ?? 'session'}, missed` : rested ? 'rest day you chose' : trains ? focus ?? 'session' : 'rest'}${done ? ', done' : ''}${isToday ? ', today' : ''}`
+                  : `${cell.dayName} ${cell.dayOfMonth}, week ${cell.planWeek}: ${movedTo ? `moved to ${movedTo.dayName}` : swapped ? 'swapped' : missed ? `${focus ?? 'session'}, missed` : rested ? 'rest day you chose' : trains ? focus ?? 'session' : optional ? 'rest, optional cardio' : 'rest'}${done ? ', done' : ''}${isToday ? ', today' : ''}`
                 return (
                   <button
                     key={cell.date}
@@ -119,8 +123,9 @@ export function ProgramCalendar({ rows, todayDate, liveCells, loggedDays, browse
                     }}
                   >
                     <span className={`text-[0.6875rem] tabular-nums leading-none ${isToday ? 'font-bold' : 'font-medium'} ${trains ? 'text-foreground' : 'text-muted-foreground'}`}>
-                      {cell.dayOfMonth}
+                      {cell.dayOfMonth}{month && <span data-calendar-cell-month> {month}</span>}
                     </span>
+                    {optional && <span aria-hidden data-calendar-optional className="mt-[7px] size-[5px] rounded-full" style={{ background: 'var(--role-ai-text)' }} />}
                     {label && (
                       <span className={`mt-1 w-full truncate text-center text-[0.59375rem] leading-tight ${trains ? 'font-semibold text-foreground' : 'text-muted-foreground'}`}>
                         {label}
@@ -140,6 +145,7 @@ export function ProgramCalendar({ rows, todayDate, liveCells, loggedDays, browse
         <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-[3px]" style={{ background: 'color-mix(in srgb, var(--primary) 34%, transparent)' }} />Session</span>
         <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-[3px]" style={{ background: 'color-mix(in srgb, var(--role-warn) 34%, transparent)' }} />Deload week</span>
         <span className="inline-flex items-center gap-1"><span className="inline-block size-2.5 rounded-[3px]" style={{ background: 'color-mix(in srgb, var(--border) 70%, transparent)' }} />Rest</span>
+        <span className="inline-flex items-center gap-1"><span className="inline-flex size-2.5 items-center justify-center rounded-[3px]" style={{ background: OPTIONAL_FILL }}><span className="size-[4px] rounded-full" style={{ background: 'var(--role-ai-text)' }} /></span>Rest, optional cardio</span>
         <span>Tap a day to open it.</span>
       </div>
     </div>

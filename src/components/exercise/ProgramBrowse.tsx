@@ -323,7 +323,7 @@ export function ProgramBrowse({
       <div className="flex items-center gap-2.5">
         <button
           onClick={() => { window.location.hash = tabHash('exercise') }}
-          className="text-xs text-muted-foreground bg-transparent border-0 p-0 cursor-pointer"
+          className="-my-3 -ml-1 flex min-h-11 min-w-11 items-center whitespace-nowrap px-1 text-xs text-muted-foreground bg-transparent border-0 cursor-pointer"
         >
           ‹ Today
         </button>
@@ -438,7 +438,9 @@ export function ProgramBrowse({
                 </div>
                 {blockCount > 1 && (
                   <span
-                    className={`mt-[7px] truncate text-center text-[0.625rem] uppercase tracking-[.1em] ${isCurrentBlock ? 'font-semibold' : 'text-muted-foreground'}`}
+                    // Not capitals: "HYPERTROPHY" was cut to "HYPERTROP…" in its quarter of the strip.
+                    data-phase-name
+                    className={`mt-[7px] truncate text-center text-[min(0.6875rem,3.2vw)] ${isCurrentBlock ? 'font-semibold' : 'text-muted-foreground'}`}
                     style={isCurrentBlock ? { color: 'var(--primary-text)' } : undefined}
                   >
                     {shortPhaseLabel(b.label)}

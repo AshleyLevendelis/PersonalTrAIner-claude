@@ -1103,9 +1103,17 @@ export function SetGrid({
   // said. Off the card (Additional Work) the older grid, with the implement's mark and the bodyweight switch beside it.
   const onCard = !!onToggleRamp
   const showColumnLabels = onCard || !!unitQualifier || logColumnLabel !== 'Reps'
+  // THE WEIGHT TAKES MORE OF THE ROW THAN THE REPS (22 Dec 2026): "102.5" read "102." on a 360-wide phone. The reps
+  // column is in rem, so it grows with the phone's text.
   const GRID = onCard
-    ? 'grid grid-cols-[28px_minmax(0,1fr)_88px_44px] gap-2 items-center'
+    ? 'grid grid-cols-[28px_minmax(0,1fr)_4.5rem_2.75rem] gap-x-1.5 gap-y-2 items-center'
     : 'grid grid-cols-[24px_minmax(80px,1fr)_28px_56px_auto] gap-1.5 items-center'
+  // THE PLATE BUTTON SITS IN THE BOX (2a): it works out the plates for
+  // whatever this row would log. Not on a cable — the pin is the weight
+  // (takesPlateCalculator) — and not where no handler is threaded.
+  const plateButton = !!onOpenPlateCalc && takesPlateCalculator(catalogEntry)
+  /** A lift done with or without a belt: the box holds the BW switch AND the plate button. */
+  const beltBox = plateButton && isBodyweightCapable
   const addWarmupButton = (
     <button
       type="button"
@@ -1166,9 +1174,13 @@ export function SetGrid({
       {showColumnLabels && (
         <div className={`${GRID} px-0.5 text-[0.625rem] ${onCard ? 'font-semibold uppercase tracking-[.12em]' : ''} text-muted-foreground`} data-testid="set-columns">
           <span>{onCard ? 'Set' : ''}</span>
-          <span>
+          {/* Where the box is too narrow for its "kg", the heading over it says it: same width, same rule. */}
+          <span className={onCard ? '@container text-base' : undefined}>
+            <span className={onCard ? 'block text-[0.625rem]' : undefined}>
             {loadIsEstimate ? 'Log weight' : 'Weight'}
+            {onCard && <span className={beltBox ? '' : '@min-[7.1em]:hidden'}> · kg</span>}
             {unitQualifier && <span className="text-muted-foreground/70"> · {unitQualifier}</span>}
+            </span>
           </span>
           {!onCard && <span />}
           <span>{logColumnLabel}</span>
@@ -1241,10 +1253,6 @@ export function SetGrid({
           // The rest before Set 1 sits under the last warm-up (warmup-rest.ts); an earlier warm-up's under its own row.
           ? (rowIndex === lastWarmupRowIndex ? restBelongsToSet(rest, exerciseName, 0) : restBelongsToSet(rest, warmupRestLabel(exerciseName), setNumber))
           : rowIndex === lastRowOfSet(setNumber) && restBelongsToSet(rest, exerciseName, setNumber)
-        // THE PLATE BUTTON SITS IN THE BOX (2a): it works out the plates for
-        // whatever this row would log. Not on a cable — the pin is the weight
-        // (takesPlateCalculator) — and not where no handler is threaded.
-        const plateButton = !!onOpenPlateCalc && takesPlateCalculator(catalogEntry)
         if (warm && !showWarm) return null
 
         return (
@@ -1378,7 +1386,9 @@ export function SetGrid({
             {bandOnly ? (
               <div className="flex h-11 items-center rounded-[8px] bg-[color:var(--surface-raised)] px-3 text-xs text-muted-foreground" data-testid="band-cell">Band</div>
             ) : (
-            <div className="relative min-w-0">
+            // A narrow box (a small phone, or large text) drops its "kg" first, never a digit; on a belt lift the BW
+            // switch steps aside once a weight is typed, and clearing the box brings it back.
+            <div className={`relative min-w-0 ${onCard ? '@container text-base' : ''}`}>
               <Input
                 id={`setgrid-weight-${exerciseId}-${k}`}
                 type="number"
@@ -1394,18 +1404,18 @@ export function SetGrid({
                 value={isBW ? '' : input.weight}
                 onChange={e => updateInput(ref, 'weight', e.target.value)}
                 onFocus={e => { e.currentTarget.select(); scrollRowIntoView(e) }}
-                className={`h-11 rounded-[8px] border-0 bg-[color:var(--surface-raised)] shadow-none ${!isBW && !/^[\d.]+$/.test(weightPlaceholderFor(ref)) ? 'placeholder:font-sans placeholder:text-xs placeholder:font-normal' : ''} ${onCard ? `font-mono text-[1.0625rem] font-bold ${plateButton && isBodyweightCapable ? 'pr-[5.5rem]' : plateButton || isBodyweightCapable ? 'pr-[3.75rem]' : 'pr-8'}` : `text-sm ${plateButton ? 'pr-10' : ''}`} ${isSaved ? 'text-foreground' : 'text-[color:var(--role-ai-text)]'} ${isBW ? 'text-muted-foreground' : ''} ${rowErrors[k] ? 'ring-1 ring-destructive' : rowWarnings[k] ? 'ring-1 ring-amber-500' : ''}`}
+                className={`h-11 rounded-[8px] border-0 bg-[color:var(--surface-raised)] shadow-none ${!isBW && !/^[\d.]+$/.test(weightPlaceholderFor(ref)) ? 'placeholder:font-sans placeholder:text-xs placeholder:font-normal' : ''} ${onCard ? `pl-2 font-mono text-[1.0625rem] font-bold ${beltBox ? 'peer pr-[70px] @max-[8.5em]:[&:not(:placeholder-shown)]:pr-[36px]' : plateButton || isBodyweightCapable ? 'pr-[calc(38px+0.95rem)] @max-[7.1em]:pr-[36px]' : 'pr-[1.6rem]'}` : `text-sm ${plateButton ? 'pr-10' : ''}`} ${isSaved ? 'text-foreground' : 'text-[color:var(--role-ai-text)]'} ${isBW ? 'text-muted-foreground' : ''} ${rowErrors[k] ? 'ring-1 ring-destructive' : rowWarnings[k] ? 'ring-1 ring-amber-500' : ''}`}
                 disabled={isBW}
               />
               {/* THE UNIT IN THE BOX (X1b): a number never reaches a screen without its unit. */}
-              {onCard && !isBW && (
-                <span aria-hidden className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-[0.6875rem] text-muted-foreground ${plateButton && isBodyweightCapable ? 'right-[4.75rem]' : plateButton || isBodyweightCapable ? 'right-[2.75rem]' : 'right-2.5'}`} data-unit="kg">kg</span>
+              {onCard && !isBW && !beltBox && (
+                <span aria-hidden className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-[0.6875rem] text-muted-foreground ${plateButton || isBodyweightCapable ? 'right-[38px] @max-[7.1em]:hidden' : 'right-2'}`} data-unit="kg">kg</span>
               )}
               {onCard && isBodyweightCapable && (
                 <Button
                   variant={isBW ? 'default' : 'outline'}
                   size="sm"
-                  className={`absolute top-1.5 h-8 w-8 px-0 text-[0.625rem] font-bold ${plateButton ? 'right-10' : 'right-1'}`}
+                  className={`absolute top-1.5 h-8 px-0 text-[0.625rem] font-bold w-[32px] ${beltBox ? 'right-[37px] @max-[8.5em]:peer-[:not(:placeholder-shown)]:hidden' : 'right-[3px]'}`}
                   onClick={() => toggleBodyweight(ref)}
                   aria-label="Toggle bodyweight"
                 >
@@ -1416,7 +1426,7 @@ export function SetGrid({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="absolute right-1 top-1 h-9 w-8 rounded-[8px] p-0 disabled:opacity-40"
+                  className="absolute right-[3px] top-1 h-9 w-[32px] rounded-[8px] p-0 disabled:opacity-40"
                   style={{ background: 'color-mix(in srgb, var(--role-ai) 12%, transparent)', color: 'var(--ramp-label)' }}
                   onClick={() => onOpenPlateCalc(parseFloat(input.weight || defaultWeightFor(ref)) || 0, plateBarKg(catalogEntry))}
                   disabled={isBW}
@@ -1457,15 +1467,15 @@ export function SetGrid({
               value={input.reps}
               onChange={e => updateInput(ref, 'reps', e.target.value)}
               onFocus={e => { e.currentTarget.select(); scrollRowIntoView(e) }}
-              className={`h-11 rounded-[8px] border-0 bg-[color:var(--surface-raised)] shadow-none ${onCard ? `font-mono text-[1.0625rem] font-bold ${logColumnLabel === 'Reps' ? 'pr-9' : ''}` : 'text-sm'} ${isSaved ? 'text-foreground' : 'text-[color:var(--role-ai-text)]'} ${rowErrors[k] ? 'ring-1 ring-destructive' : ''}`}
+              className={`h-11 rounded-[8px] border-0 bg-[color:var(--surface-raised)] shadow-none ${onCard ? `font-mono text-[1.0625rem] font-bold pl-2 ${logColumnLabel === 'Reps' ? 'pr-[2rem]' : 'pr-1'}` : 'text-sm'} ${isSaved ? 'text-foreground' : 'text-[color:var(--role-ai-text)]'} ${rowErrors[k] ? 'ring-1 ring-destructive' : ''}`}
             />
             {onCard && logColumnLabel === 'Reps' && (
-              <span aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[0.6875rem] text-muted-foreground" data-unit="reps">reps</span>
+              <span aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[0.6875rem] text-muted-foreground" data-unit="reps">reps</span>
             )}
             </div>
-            <div className={`flex items-center justify-end gap-1 ${onCard ? 'relative' : ''}`}>
-              {isPRSet && prBadgeSet?.result && (
-                <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[0.625rem] font-medium bg-primary/15 text-primary-text glow-mint whitespace-nowrap ${onCard ? 'absolute -top-2.5 right-0 z-10' : ''} ${animatingPr ? 'animate-pulse scale-110' : ''} transition-transform`}>
+            <div className="flex items-center justify-end gap-1">
+              {!onCard && isPRSet && prBadgeSet?.result && (
+                <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[0.625rem] font-medium bg-primary/15 text-primary-text glow-mint whitespace-nowrap ${animatingPr ? 'animate-pulse scale-110' : ''} transition-transform`}>
                   <Trophy className="size-2.5" />
                   PR
                 </span>
@@ -1561,6 +1571,13 @@ export function SetGrid({
                 <p className={`min-w-0 text-[0.625rem] ${state === 'failed' ? 'text-destructive' : state === 'waiting' ? 'text-[color:var(--role-warn-text)]' : 'text-primary-text'}`}>
                   {setLabelLong(ref)}: {reading}{state === 'failed' ? ` · ${SET_DID_NOT_SAVE}` : state === 'waiting' ? ` · ${SET_WAITING_TO_SEND}` : ' ✓'}
                 </p>
+                {/* THE BEST SITS ON ITS OWN SET'S LINE (22 Dec 2026): over the tick, half of it was mint on mint. */}
+                {onCard && isPRSet && prBadgeSet?.result && (
+                  <span data-testid="set-pr" className={`mr-auto inline-flex shrink-0 items-center gap-0.5 rounded-full border border-primary/50 px-1.5 py-0.5 text-[0.625rem] font-bold text-primary-text ${animatingPr ? 'animate-pulse' : ''}`}>
+                    <Trophy className="size-2.5" aria-hidden />
+                    PR
+                  </span>
+                )}
                 {state === 'failed' && profileId && (
                   <button
                     type="button"
