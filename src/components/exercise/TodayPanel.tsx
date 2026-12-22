@@ -109,6 +109,8 @@ import { rebuildDayAroundMainLift } from '@/lib/session-rebuild'
 import { describeKindToday, sessionKindsFor, kindTodayOf, type SessionKind } from '@/lib/session-kind-marker'
 import type { SessionKindOffer, SessionKindPlan } from '@/lib/session-kind'
 import { settleWeek } from '@/lib/settle-week'
+import { readsOnce, startsAtAfter } from '@/lib/start-weight'
+import type { CardWeightsReads } from '@/lib/todays-card-weights'
 import { sessionRefFromCell, sessionRefForPlanDay, editTarget, sayDayIn, type SessionRef } from '@/lib/session-ref'
 import { planLighterToday, undoLighterToday, type LighterPlan } from '@/lib/lighter-today'
 import { saveScopedEdit } from '@/lib/mesocycle-persistence'
@@ -1115,6 +1117,21 @@ export function TodayPanel({
     }
   }
 
+  /** The weight an added lift's row will show, by the addition itself, tried (start-weight.ts, as the swap sheet's). */
+  const addReads = useRef({ key: '', reads: undefined as CardWeightsReads | undefined })
+  const additionStartsAt = async (entry: ExerciseEntry): Promise<string | null> => {
+    const priced = profile && mesocycle ? await priceAddition(entry) : null
+    if (!priced || !profile || !mesocycle) return null
+    const after = addExerciseToSession({ mesocycle, profile, weekNumber: eref.weekNumber, dayName: priced.planDay, entry, load: priced.load, scope: 'today' })
+    if (!after.changed) return null
+    const key = `${eref.weekNumber}|${priced.planDay}`
+    if (addReads.current.key !== key) addReads.current = { key, reads: readsOnce() }
+    return startsAtAfter({
+      after: after.mesocycle, weekNumber: eref.weekNumber, dayName: priced.planDay, sayDay: eref.sayDay, exerciseName: entry.name, profileId, profile,
+      today, liveWeek, planCreatedAt, adaptationsKnown, reads: addReads.current.reads,
+    })
+  }
+
   /**
    * What dropping this one costs the week, and what the app will even out on
    * other days — both read off a TRIAL of the real edit, never a second
@@ -2019,6 +2036,7 @@ export function TodayPanel({
         latestDate={lastDayOfBlock(mesocycle ?? [], eref.weekNumber, planCreatedAt)}
         onConfirm={addExercise}
         impactFor={additionImpact}
+        startsAt={additionStartsAt}
       />
       </Suspense>
       <Suspense fallback={null}>

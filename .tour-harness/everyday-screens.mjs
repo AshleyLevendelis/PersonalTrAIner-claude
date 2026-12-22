@@ -144,6 +144,33 @@ await press(`$q('[data-testid="add-exercise"]')`); await wait(1000)
 const add = await ev(`(() => { const i = $q('#add-search'); const s = i?.closest('[role=dialog]'); if (!s) return null; const b = $box(s); return { h: $box(i)?.h, label: $q('label[for="add-search"]')?.innerText, tags: /\\b(compound|isolation)\\b/i.test(s.innerText), inset: b.l >= 12 && innerWidth - b.r >= 12 } })()`)
 check('C7. the add sheet follows the same rules', !!add && add.h >= 44 && /Search all exercises/.test(add.label ?? '') && !add.tags && add.inset, add)
 
+// A LIFT HE HAS DONE BEFORE (22 Dec 2026): the card reads his log, so an option read off the plan said 47.5 and the card 75.
+const cardKg = n => ev(`(${lift(n)}?.innerText.match(/([\\d.]+)\\s*kg/) ?? [])[1] ?? null`)
+for (const [from, to] of [['Dumbbell Lateral Lunge', 'Single-Leg Leg Press'], ['Incline Dumbbell Press', 'Dumbbell Bench Press']]) {
+  await open('session-day=1&seen-loaded=1'); await tab('exercise')
+  await press(`${lift(from)}?.querySelector('button[aria-haspopup="menu"]')`); await wait(400)
+  await tap(`$q('[data-testid="swap-exercise"]')`); await until(() => ev(`!!${D}`), v => v, 20); await wait(500)
+  await tap(`${D}?.querySelector('[data-testid="reason-skip"]')`)
+  const opt = `$all('[data-testid="swap-option"]').find(o => o.innerText.split('\\n')[0].trim() === '${to}')`
+  await until(() => ev(`${opt}?.querySelector('[data-testid="swap-starts-at"]')?.innerText ?? null`), v => v, 30)
+  const kgIn = e => ev(`(${e}?.innerText.match(/Start at\\s*([\\d.]+)/) ?? [])[1] ?? null`)
+  const listed = await kgIn(opt)
+  const done = await ev(`(window.__fakeDb.exercise_set_logs ?? []).filter(r => r.exercise_name === '${to}').map(r => Number(r.weight_kg))`)
+  await press(opt); await wait(900)
+  const confirm = await kgIn(D)
+  await tap(`[...${D}.querySelectorAll('button')].find(b => /^Just today/.test(b.innerText))`)
+  await until(() => ev(`!!${lift(to)}`), v => v, 20); await wait(3000)
+  const shown = await cardKg(to)
+  check(`C8. ${from} to ${to}, a lift he did last week: the list, the last step and the card say one weight`, done?.length > 0 && !!listed && listed === confirm && listed === shown, { listed, confirm, shown, done })
+}
+await open('session-day=1&seen-loaded=1'); await tab('exercise')
+await press(`$q('[data-testid="add-exercise"]')`); await until(() => ev(`!!$q('[data-testid="add-exercise-sheet"]')`), v => v, 20)
+await until(() => ev(`$all('[data-testid="add-exercise-sheet"] [data-testid="swap-starts-at"]').length`), n => n >= 1, 40); await wait(1500)
+const added = await ev(`(() => { const o = $all('[data-add-candidate]').find(e => /Start at/.test(e.innerText)); return o ? { name: o.dataset.addCandidate, kg: (o.innerText.match(/Start at\\s*([\\d.]+)/) ?? [])[1] } : null })()`)
+await press(`$q('[data-add-candidate="${added?.name}"]')`); await wait(900)
+await press(`$q('[data-testid="add-exercise-sheet"] [data-scope="today"]')`); await until(() => ev(`!!${lift(added?.name)}`), v => v, 20); await wait(3000)
+check('C9. the add sheet says the weight too, and the card then shows it', !!added?.kg && added.kg === (await cardKg(added.name)), { added, card: added && await cardKg(added.name) })
+
 // ---------------------------------------------------------------------------------------------------------------------
 console.log('\n  D. NUTRITION')
 await open(); await size(390, 844); await tab('nutrition')

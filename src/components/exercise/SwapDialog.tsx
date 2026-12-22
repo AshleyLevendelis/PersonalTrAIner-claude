@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useStartWeights } from './useStartWeights'
 import { shortDate } from '@/lib/day-labels'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
@@ -162,33 +163,9 @@ export function SwapDialog({
       )
     : []
 
-  // THE WEIGHT ON EACH OPTION IN VIEW, worked out one at a time once the list is open: nine names with no numbers did
-  // not say what he would be lifting (22 Dec 2026).
-  const [weights, setWeights] = useState<Record<string, string | null>>({})
-  const targetKey = target ? `${target.weekNumber ?? ''}|${target.dayName}|${target.exIndex}|${target.exerciseName}` : ''
-  useEffect(() => { setWeights({}) }, [targetKey])
+  // THE WEIGHT ON EACH OPTION IN VIEW (useStartWeights.tsx, the add sheet's too).
   const askWeightsFor = !target || (onReason && !asked) ? [] : pendingSwap ? [pendingSwap] : searchQuery.trim() ? searchResults : visibleReplacements.map(r => r.exercise)
-  const askKey = askWeightsFor.map(e => e.name).join('|')
-  const latestStartsAt = useRef(startsAt)
-  latestStartsAt.current = startsAt
-  useEffect(() => {
-    if (!askKey) return
-    let live = true
-    void (async () => {
-      for (const e of askWeightsFor) {
-        if (!live) return
-        if (weights[e.name] !== undefined) continue
-        const w = await latestStartsAt.current?.(e).catch(() => null) ?? null
-        if (!live) return
-        setWeights(prev => ({ ...prev, [e.name]: w }))
-      }
-    })()
-    return () => { live = false }
-    // Keyed on the names in view; a weight already known is not asked for again.
-  }, [askKey, targetKey])
-  const startLine = (name: string) => weights[name]
-    ? <span className="mt-0.5 block text-[0.8125rem] text-foreground" data-testid="swap-starts-at">Start at <span className="tabular-mono font-semibold">{weights[name]}</span></span>
-    : null
+  const startLine = useStartWeights(target ? `${target.weekNumber ?? ''}|${target.dayName}|${target.exIndex}|${target.exerciseName}` : '', askWeightsFor, startsAt)
 
   // THE TRIAL, ONCE A CANDIDATE IS CHOSEN. Cancelled on unmount and on a
   // change of candidate, so a slow trial for a swap the person backed out of
