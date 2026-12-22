@@ -38,7 +38,7 @@ await shoot('nutrition-3a-closed')
 
 console.log('\nB. The "Today\'s meals" row')
 const header = await ev(`(() => { const h = ${q('[data-meals-header]')}; const list = ${q('[data-testid="meal-list"]')}; if (!h || !list) return null; return { text: h.innerText.replace(/\\s+/g, ' '), above: h.getBoundingClientRect().bottom <= list.getBoundingClientRect().top + 1, pill: !!h.querySelector('[data-grocery-pill]'), plus: !!h.querySelector('[data-log-something-else]') } })()`)
-check('6. "Today\'s meals" sits above the list with the Grocery list pill and the round +', !!header && /today's meals/i.test(header.text) && /grocery list/i.test(header.text) && header.above && header.pill && header.plus, header)
+check('6. "Today\'s meals" sits above the list with the Shopping list pill and the round +', !!header && /today's meals/i.test(header.text) && /shopping list/i.test(header.text) && header.above && header.pill && header.plus, header)
 await tapExpr(q('[data-grocery-pill]'))
 check('7. the pill opens the grocery list', await ev(`/grocery/.test(location.hash)`), await ev('location.hash'))
 await load('', { tab: 'nutrition' })
@@ -123,7 +123,8 @@ await wait(500)
 const up = await ev(`(() => { const h = document.querySelector('[data-meals-header]'); return { header: h?.innerText.replace(/\\s+/g, ' '), plus: !!document.querySelector('[data-log-something-else]'), pill: !!h?.querySelector('[data-grocery-pill]'), add: !!document.querySelector('[data-testid="meal-day-grocery"]'), heading: document.querySelector('[data-testid="meal-day-heading"]')?.innerText, rows: [...document.querySelectorAll('[data-meal-row]')].map(r => r.querySelector('[data-meal-status]')?.dataset.mealStatus), hero: !!document.querySelector('[data-nutrition-hero]') } })()`)
 check('25. the day\'s own meals row: "<Day>\'s meals", the grocery pill, no + (nothing to log yet), and "Add … to the shopping list"',
   !!up.heading && new RegExp(`^${up.heading}'s meals`, 'i').test(up.header ?? '') && up.pill && !up.plus && up.add && !up.hero, up)
-check('26. every meal of that day is a plain row with a faint ring (nothing on it is eaten or next)', up.rows.length > 0 && up.rows.every(s => s === 'later'), up.rows)
+// RE-ANCHORED 22 Dec 2026: the ring looked like today's tickable circle and did nothing, so a day ahead draws none.
+check('26. every meal of that day is a plain row with no ring to tap (nothing on it is eaten or next)', up.rows.length > 0 && up.rows.every(s => !s), up.rows)
 await tapExpr(`document.querySelector('[data-meal-row] [data-meal-name]')`)
 const upSheet = await ev(`(() => { const s = document.querySelector('[data-meal-sheet]'); return s ? { log: !!s.querySelector('[data-meal-log]'), regen: !!s.querySelector('[data-meal-regenerate]'), heart: !!s.querySelector('[data-meal-favourite]') } : null })()`)
 check('27. its sheet offers no logging and no regenerate (each changes today, or the dish everywhere), but keeps the heart', !!upSheet && !upSheet.log && !upSheet.regen && upSheet.heart, upSheet)

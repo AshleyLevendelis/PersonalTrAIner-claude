@@ -347,8 +347,9 @@ for (const name of legDay || []) {
 // depends on it, so a fixture that stopped being short can never read as a pass.
 check('7b. some exercise here really does have a SHORT list, so 7c-7d mean something',
   !!shortList && shortList.options > 0 && shortList.options < 4, { shortOn, shortList })
-check('7c. the reason is rendered, and ABOVE the options rather than below them in the list\'s own scroller',
-  !!shortList && shortList.hasReason === true && shortList.aboveFirstOption === true && shortList.insideTheListScroller === false,
+// RE-ANCHORED 22 Dec 2026: the sheet scrolls as one, so there is no list scroller to hide it in; it is read in sight.
+check('7c. the reason is rendered, in sight, and ABOVE the options rather than below them',
+  !!shortList && shortList.hasReason === true && shortList.aboveFirstOption === true && shortList.withinDialogBox === true,
   { shortOn, shortList })
 // The list really does scroll — otherwise 7c passes for the wrong reason,
 // because a list that fits on screen can never hide anything below it.

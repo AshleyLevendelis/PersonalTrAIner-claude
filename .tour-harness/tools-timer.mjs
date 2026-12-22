@@ -126,7 +126,7 @@ check('1d. the six-tile grid is gone', !/Rest timer/.test(settled || ''), (settl
 check('1e. the tab carries every tool, timers included',
   /Timers/i.test(atRest || '') && /Plate calculator/.test(atRest || '') && /Session history/.test(atRest || '') && /Your program/.test(atRest || ''),
   (atRest || '').slice(0, 300))
-check('1f. ...and the grocery list is one of them again', /Grocery list/i.test(atRest || ''), (atRest || '').slice(0, 400))
+check('1f. ...and the shopping list is one of them again', /Shopping list/i.test(atRest || ''), (atRest || '').slice(0, 400))
 check('1g. there is no row to a second screen any more', !(await seen('[data-change-intervals]')))
 const chipTexts = await ev(`[...document.querySelectorAll('[data-protocol]')].map(b => b.innerText.trim())`)
 check('1h. the protocols are preset cards', Array.isArray(chipTexts) && chipTexts.length >= 7, chipTexts)
@@ -209,7 +209,7 @@ check('4a2. ...counting down from the 5s she set, not the old 10s', Number.isFin
 // takeover — the list is still under it. Re-anchored off the heading text,
 // which 4b renamed.
 // RE-ANCHORED (2a): the rest of the tab is still under it — the plate card and the rows.
-check('4b. ...and does NOT take the whole tab', await seen('[data-plate-card]') && /Grocery list/.test((await text()) || ''), (await text() || '').slice(0, 300))
+check('4b. ...and does NOT take the whole tab', await seen('[data-plate-card]') && /Shopping list/.test((await text()) || ''), (await text() || '').slice(0, 300))
 const readySample = await cardPrimary()
 check('4c. the card offers Pause while it runs', readySample?.label === 'Pause' || readySample?.label === 'Resume', readySample)
 // THE STOPWATCH IS BLOCKED WHILE A ROUND IS LIVE, and says why — switching

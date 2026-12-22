@@ -131,7 +131,7 @@ check('a 52px top bar: "Nutrition" back at the left, Share (40px) and the settin
 check('the hero, the chips and the first aisle\'s first row are all on screen without scrolling',
   !!R.hero && !!R.chips && !!R.firstRow && R.chips.bottom < R.addbar?.top && R.firstRow.bottom <= R.addbar.top && R.firstAisle === 'produce',
   { hero: R.hero?.bottom, chips: R.chips?.bottom, firstRow: R.firstRow?.bottom, addbar: R.addbar?.top, first: R.firstAisle })
-check('"Grocery" 28px bold; the ring 92px reading 3/15; 12 left at 46px', R.title?.text === 'Grocery' && R.title.size === 28 && Number(R.title.weight) >= 700 && near(R.ring?.width, 92) && R.ringCount === '3/15' && R.left?.text === '12' && R.left.size === 46 && /ITEMS LEFT/i.test(R.bodyText), { title: R.title, ring: R.ring?.width, count: R.ringCount, left: R.left })
+check('"Shopping list" 28px bold; the ring 92px reading 3/15; 12 left at 46px', R.title?.text === 'Shopping list' && R.title.size === 28 && Number(R.title.weight) >= 700 && near(R.ring?.width, 92) && R.ringCount === '3/15' && R.left?.text === '12' && R.left.size === 46 && /ITEMS LEFT/i.test(R.bodyText), { title: R.title, ring: R.ring?.width, count: R.ringCount, left: R.left })
 check('the compact title is hidden while the hero is on screen', R.compactOpacity === '0', R.compactOpacity)
 const chipAisles = (R.chipList || []).map(c => c.aisle).join()
 check('one chip per aisle with something left in it (Frozen\'s only item is in the trolley), each counting what is left',
@@ -168,7 +168,7 @@ const S = await page(`
     active: qa('[data-testid="grocery-chip"]').filter(c => c.getAttribute('aria-pressed') === 'true').map(c => c.dataset.aisle),
   }
 `)
-check('with the hero scrolled away, the compact title reads "Grocery · 12 left"', S?.compact?.opacity === '1' && /^Grocery · 12 left$/.test(S.compact.text), S?.compact)
+check('with the hero scrolled away, the compact title reads "Shopping list · 12 left"', S?.compact?.opacity === '1' && /^Shopping list · 12 left$/.test(S.compact.text), S?.compact)
 check('the chips stick straight under the top bar', !!S && near(S.chips.top, S.topbar.bottom), S && { chips: S.chips.top, topbar: S.topbar.bottom })
 check('the active chip follows the aisle at the top of the list (Meat & Fish)', S?.active?.join() === 'meat_fish', S?.active)
 // ONE CANDIDATE CANNOT TEST A CHOICE: the bottom rule below must pick the LAST
@@ -499,9 +499,10 @@ const icons = await page(`const nav = q('nav[aria-label="Primary"]'); return nav
 const iconOf = l => icons.find(i => i.label === l)?.icon
 // Her Tab Icons board, option 2a (4 Nov 2026): a layout grid, a knife and fork, a flame, a timer.
 // HER "Remove that" (4 Nov 2026): the active tab holds its icon and its label and nothing else (the 31 Oct mint bar
-// above the icon is gone), and it still reads as active: marked for a screen reader, in the main colour.
-const activeTab = await page(`const b = q('nav[aria-label="Primary"] button[aria-current="page"]'); return b ? { kids: [...b.children].map(c => c.tagName.toLowerCase()), color: getComputedStyle(b).color, other: getComputedStyle([...q('nav[aria-label="Primary"]').querySelectorAll('button')].find(x => x !== b && !x.getAttribute('aria-current') && x.textContent.trim()) ?? b).color } : null`)
-check('the active tab is the icon and the label, no bar above it, and still shown in its own colour', JSON.stringify(activeTab?.kids) === '["svg","span"]' && activeTab.color !== activeTab.other, activeTab)
+// above the icon is gone), and it still reads as active: marked for a screen reader, in the main colour. RE-ANCHORED
+// 22 Dec 2026: a soft pill sits BEHIND the icon; the property is that nothing is drawn above it.
+const activeTab = await page(`const b = q('nav[aria-label="Primary"] button[aria-current="page"]'); return b ? { kids: b.children.length, words: b.children[1]?.textContent.trim(), above: (() => { const i = b.querySelector('svg')?.getBoundingClientRect(); return i ? [...b.querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom <= i.top + 1 }).length : -1 })(), pill: (() => { const i = b.querySelector('svg').getBoundingClientRect(), r = b.children[0].getBoundingClientRect(); return r.top <= i.top && r.bottom >= i.bottom && r.height >= 24 })(), color: getComputedStyle(b).color, other: getComputedStyle([...q('nav[aria-label="Primary"]').querySelectorAll('button')].find(x => x !== b && !x.getAttribute('aria-current') && x.textContent.trim()) ?? b).color } : null`)
+check('the active tab is the icon and the label, no bar above it, and still shown in its own colour', activeTab?.kids === 2 && activeTab.words === 'Nutrition' && activeTab.above === 0 && activeTab.pill === true && activeTab.color !== activeTab.other, activeTab)
 check('Home is a layout grid, Nutrition a knife and fork, Exercise a flame, Tools a timer', iconOf('Home') === 'lucide-layout-dashboard' && iconOf('Nutrition') === 'lucide-utensils' && iconOf('Exercise') === 'lucide-flame' && iconOf('Tools') === 'lucide-timer', icons)
 
 console.log('\n[11] Empty, and a list this phone never built')

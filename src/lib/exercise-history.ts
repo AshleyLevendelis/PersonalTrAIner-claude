@@ -353,6 +353,8 @@ export interface SessionHistoryEntry {
   heart?: string | null
   totalVolumeKg: number
   totalSets: number
+  /** The lifts logged in it, in the order they were done (session-name.ts names the session by them). */
+  lifts?: string[]
   /** True when the sets query for this session failed — totalVolumeKg/totalSets are 0 as a placeholder, NOT a real "nothing logged" result. Callers must render this distinctly (e.g. "Couldn't load"), never as a genuine zero. */
   loadError?: boolean
   /**
@@ -383,6 +385,10 @@ export function sumVolumeAndSets(sets: { weightKg: number; repsCompleted: number
       : s.weightKg * s.repsCompleted), 0),
     totalSets: sets.length,
   }
+}
+
+function liftsInOrder(sets: { exercise_name: string; is_warmup?: boolean | null; completed_at?: string }[]): string[] {
+  return [...new Set(sets.filter(s => !s.is_warmup).sort((a, b) => (a.completed_at ?? '').localeCompare(b.completed_at ?? '')).map(s => s.exercise_name))]
 }
 
 /** Overall (not per-exercise) session list — date/name/duration/volume, newest first. */
@@ -448,7 +454,7 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
         // A CIRCUIT'S WEIGHTED STATIONS ALONE ARE NOT A SESSION LEFT OPEN (22 Dec 2026): the circuit is finished, its
         // score says so, and there is no gym session to finish.
         const circuitOnly = sets.length > 0 && sets.every(s => s.circuit === true)
-        return { ...base, isCompleted: base.isCompleted || circuitOnly, totalVolumeKg, totalSets: workingSetCount(sets) }
+        return { ...base, isCompleted: base.isCompleted || circuitOnly, totalVolumeKg, totalSets: workingSetCount(sets), lifts: liftsInOrder(sets) }
       } catch (setsError) {
         console.error(`getSessionHistory: sets query failed for session ${row.id}:`, setsError)
         return { ...base, totalVolumeKg: 0, totalSets: 0, loadError: true }

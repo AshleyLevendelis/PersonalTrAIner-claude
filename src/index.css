@@ -27,7 +27,9 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
-  --color-input: var(--input);
+  /* THE EDGE OF A BOX OR AN OUTLINE BUTTON (22 Dec 2026). --input is nearly the page's own colour (1.02-1.13:1), so the
+   * boxes on setup and Profile looked like empty space. This is each theme's quiet ink let down toward its page: 3:1. */
+  --color-input: color-mix(in oklab, var(--muted-foreground) 72%, var(--background));
   --color-ring: var(--ring);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
@@ -1538,7 +1540,7 @@ html body[data-scroll-locked] {
   }
   .ob-input {
     background: color-mix(in oklab, var(--input) 70%, transparent);
-    border: 1.5px solid var(--border);
+    border: 1.5px solid color-mix(in oklab, var(--muted-foreground) 72%, var(--background));
     transition: border-color .2s;
   }
   .ob-input:focus { border-color: var(--primary); }

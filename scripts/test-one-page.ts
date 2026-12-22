@@ -194,7 +194,7 @@ async function main() {
     check('...which says the weight and the PR state while closed', /lastWeighIn \? `\$\{lastWeighIn\.kg\.toFixed\(1\)\} kg`/.test(homeCode.slice(toggleAt, openAt)))
     const rings = [...homeCode.matchAll(/<RingCell k="(\w+)"/g)].map(m => m[1])
     // RE-ANCHORED 26 Nov 2026 (sleep option A is a row, not a ring): the property is "no sleep RING", not "no word sleep".
-    check('Home: the rings are one row of four (calories, protein, water, steps), and no sleep ring: sleep is a row, never a target', (/grid grid-cols-4[^"]*" data-home-today data-home-rings/.test(homeCode) || /grid \$\{showNumbers \? 'grid-cols-4' : 'grid-cols-2'\}[^`]*`\} data-home-today data-home-rings/.test(homeCode)) && rings.join(',') === 'calories,protein,water,steps' && !/<RingCell k="sleep/i.test(homeCode), rings)
+    check('Home: the rings are one row of four (calories, protein, water, steps), and no sleep ring: sleep is a row, never a target', /grid \$\{showNumbers \? '[^']*' : 'grid-cols-2'\}[^\n]*gridTemplateColumns: RING_COLUMNS[^\n]*data-home-today data-home-rings/.test(homeCode) && rings.join(',') === 'calories,protein,water,steps' && !/<RingCell k="sleep/i.test(homeCode), rings)
   }
   const nudge = read('src/components/TrainerNudge.tsx')
   {
@@ -207,7 +207,7 @@ async function main() {
     // RE-ANCHORED 31 Oct 2026 (tab polish): Home's note became the boxless coach line on both of its paths (2c), and
     // Exercise's the 2a coach line; Nutrition keeps the slim note.
     check('Nutrition uses the slim note, Exercise the coach line', /<TrainerNudge slim text=\{macroNudge\}/.test(nut) && /<TrainerNudge line text=\{coachLine\.text\}/.test(panel))
-    check('Home uses the coach line on both paths (an adaptation and the rotating tips), with its two chips', /<TrainerNudge \{\.\.\.trainerNudge\} line\b/.test(home) && /<TrainerNudge\s+line\b[\s\S]{0,80}prompts=\{(?:(restToday \? HOME_PROMPTS\.filter\([^)]*\) : )?HOME_PROMPTS|HOME_PROMPTS\.filter\([\s\S]{0,160}\))\}/.test(home)
+    check('Home uses the coach line on both paths (an adaptation and the rotating tips), with its two chips', /<TrainerNudge \{\.\.\.trainerNudge\} line\b/.test(home) && /<TrainerNudge\s+line\b[\s\S]{0,80}prompts=\{homePromptsFor\(tip, restToday\)\}/.test(home)
       && /label: 'What changed\?'/.test(home) && /label: 'Adjust today'/.test(home))
   }
   // RE-ANCHORED 31 Oct 2026 (design 3a): the legend of the top card, one row each, the rings still left out.

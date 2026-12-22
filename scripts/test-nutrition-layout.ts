@@ -215,7 +215,7 @@ check('what is EATEN of the target is on the Kcal row, and what is LEFT is in th
   /k="calories" eaten=\{eaten\.kcal\} target=\{macros\?\.calories\}[^>]*testids=\{\{ eaten: 'kcal-eaten', target: 'kcal-target' \}\}/.test(nutrition)
   && nutrition.indexOf('data-testid="kcal-left-number"') > -1 && nutrition.indexOf('data-testid="kcal-left-number"') < nutrition.indexOf('data-ring-key>'))
 check('the middle says left or over, from the phrasebook', /leftOrOverLabel\(macros\.calories, eaten\.kcal\)/.test(nutrition) && /data-testid="kcal-left">kcal \{kcalLeft!\.word\}/.test(nutrition)
-  && /kcalLeftOrOver\(target - value\)/.test(readFileSync(join(ROOT, 'src/lib/nutrition-week.ts'), 'utf8')))
+  && /kcalLeftOrOver\(Math\.round\(target\) - Math\.round\(value\)\)/.test(readFileSync(join(ROOT, 'src/lib/nutrition-week.ts'), 'utf8')))
 
 // ---------------------------------------------------------------------------
 console.log('\n4. The meal list points at the list it fills')
@@ -230,7 +230,7 @@ console.log('\n4. The meal list points at the list it fills')
   const rowAt = scroll.indexOf('data-meals-header')
   const rowEnd = rowAt < 0 ? -1 : scroll.indexOf('{upcomingDay ? (', rowAt)
   const row = rowAt < 0 || rowEnd < 0 ? '' : scroll.slice(rowAt, rowEnd)
-  check('the "Today\'s meals" row links to the grocery list, with a cart', /aria-label="Grocery list"\s*data-grocery-pill/.test(row) && /<ShoppingCart /.test(row) && /groceryHash\(\)/.test(row), { rowAt, rowEnd })
+  check('the "Today\'s meals" row links to the shopping list, with a cart', /aria-label="Shopping list"\s*data-grocery-pill/.test(row) && /<ShoppingCart /.test(row) && /groceryHash\(\)/.test(row), { rowAt, rowEnd })
   // Outside the today-only block (`{!upcomingDay && (<> … </>)}`) and not under a condition of its own.
   const todayOnlyEnd = scroll.indexOf('</>)}')
   check('...and is drawn on every day, not only today', rowAt > -1 && todayOnlyEnd > -1 && todayOnlyEnd < rowAt && !/\{[^{}]*&&\s*\(\s*<div[^>]*data-meals-header/.test(scroll), { todayOnlyEnd, rowAt })

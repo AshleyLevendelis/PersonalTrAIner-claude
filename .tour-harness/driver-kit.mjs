@@ -35,6 +35,12 @@ export const OPEN_OFFER_DETAILS_SCRIPT = `
     .observe(document, { childList: true, subtree: true })
 `
 
+/** Opens the rest day's "Do something else today" row as it appears (his tap, 22 Dec 2026), for drivers whose subject is inside it. */
+export const OPEN_REST_FOLD_SCRIPT = `
+  new MutationObserver(() => { const b = document.querySelector('[data-testid="something-else-toggle"][aria-expanded="false"]'); if (b && !b.dataset.autoOpened) { b.dataset.autoOpened = '1'; b.click() } })
+    .observe(document, { childList: true, subtree: true })
+`
+
 export async function startDriver(o) {
   const { port, page, name, width = 390, height = 844, mobile = true, timeoutMs = 240_000, openOfferDetails = false } = o
   // NO NETWORK AT ALL, for the page and for a service worker alike (10 Nov 2026, verify:gym-offline): while `down`,

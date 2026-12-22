@@ -188,6 +188,8 @@ interface MealPlanProps {
    * else leave"), and the Undo that keeps them at their planned sizes.
    */
   heldAround?: HeldAround
+  /** The offer to resize the saved meals is on this screen. */
+  resizeOffered?: boolean
   onKeepHeldSizes?: (date: string, keep: boolean) => void
   /**
    * "Regenerate all" is running (useMealPlanActions). It takes about twenty
@@ -218,7 +220,7 @@ export function MealPlan({
   unrecognisedDietaryRestrictions, onFixDietaryRestrictions, onOpenMyMeals, dietaryPreferences = [], avoidFoods = [],
   mealsPerDay, includeSnacks, skipBreakfast, onMealPickApplied,
   onSwapSlot, onUndoSwap, onRegenerateSlot, onMakeOneNew, onFindMoreOptions, onRegenerateAll, upcoming, dayMove, regeneratingAll = false,
-  heldAround, onKeepHeldSizes, eatingOut, freestyle,
+  heldAround, resizeOffered = false, onKeepHeldSizes, eatingOut, freestyle,
 }: MealPlanProps) {
   // "REGENERATE ALL" ASKS FIRST (15 Nov 2026, the coeliac nurse's test): one tap replaced every meal the app had made,
   // for every day, with no word. It now says what goes and what stays, and only "Make new meals" runs it.
@@ -669,7 +671,8 @@ export function MealPlan({
       {/* AN UPCOMING DAY'S PLANNED TOTALS AND VERDICT ARE ITS RINGS CARD NOW (W1, 11 Nov 2026), with its add-to-list. */}
       {/* Not while meals are still being built: a half-built day read as "kcal under" (the coeliac nurse, 15 Nov). */}
       {targets && !upcoming && !isGenerating && <TotalsHero totals={shown.totals} targets={targets} chosen={chosen} eaten={new Set((Object.keys(loggedBySlot) as MealSlotName[]).filter(sl => (loggedBySlot[sl] ?? []).length > 0))} />}
-      {aroundLine && (
+      {/* Not "too far to fix by changing portions" while the offer above says it can resize them (22 Dec 2026). */}
+      {aroundLine && !(resizeOffered && shown.aroundEaten.kind === 'too_far') && (
         <p className="flex items-start justify-between gap-3 text-[0.71875rem] text-muted-foreground" data-testid="around-eaten" data-kind={shown.aroundEaten.kind}>
           <span>{aroundLine}</span>
           {shown.aroundEaten.kind === 'resized' && (
@@ -1465,8 +1468,8 @@ function MealSlotRow({
       <div className="flex items-center gap-3">
       {/* THE CIRCLE IS "I ATE THIS" — his ruling 29 Nov 2026, "Tick = I ate this" (W12: it looked like a tick box and only
           opened the meal). One tap logs the meal as eaten, a tap on a ticked circle takes the log off, each with an Undo
-          line under the row; the rest of the row still opens the meal. Today's meals only (an upcoming day has nothing
-          to log), and a meal that clashes with a restriction cannot be ticked, as its sheet's button cannot. */}
+          line under the row; the rest of the row still opens the meal. Today's meals only: a day ahead draws no circle
+          at all (22 Dec 2026; it looked tappable and did nothing), and a meal that clashes with a restriction cannot be ticked, as its sheet's button cannot. */}
       {option && !upcoming ? (
         <button
           type="button"
@@ -1479,7 +1482,7 @@ function MealSlotRow({
         >
           <MealStatus variant={shownVariant} />
         </button>
-      ) : <MealStatus variant={upcoming ? 'later' : variant} />}
+      ) : upcoming ? null : <MealStatus variant={variant} />}
       <button
         type="button"
         onClick={onToggle}
@@ -2222,7 +2225,7 @@ function ElsewhereMealRow({ slot, variant, option, upcoming, expanded, onToggle,
   return (
     <div data-meal-row={slot} data-variant={variant} data-elsewhere={state} style={{ borderBottom: '1px solid var(--hairline)' }}>
       <button type="button" onClick={onToggle} aria-expanded={expanded} className="flex min-h-[62px] w-full items-center gap-3 py-2.5 text-left">
-        <MealStatus variant={upcoming ? 'later' : variant} />
+        {!upcoming && <MealStatus variant={variant} />}
         <span className="min-w-0 flex-1">
         <span className="flex items-start gap-2">
         <span className="min-w-0 flex-1">

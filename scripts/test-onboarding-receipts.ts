@@ -193,7 +193,7 @@ console.log('\nS6. An optional typed question can be skipped; "skip" typed is a 
   check('a skip is no usual meal; "skipjack tuna, rice" is two', splitUsualFoods('skip').length === 0 && splitUsualFoods('skipjack tuna, rice').length === 2, splitUsualFoods('skipjack tuna, rice'))
   const screen = readFileSync(new URL('../src/components/onboarding/ConversationalOnboarding.tsx', import.meta.url), 'utf8')
   check('the typed reply to that question reads a skip as nothing kept', /applySlot\(responseWs, 'usualFoods', isPlainNone\(trimmed\) \|\| isPlainSkip\(trimmed\) \? '' : trimmed/.test(screen))
-  check('the header asks the one function, only where no card is on screen', /if \(!def\) return typedSkipKeys\(textQuestionOnScreen\(messages, confirmed\), values\)/.test(screen))
+  check('the header asks the one function, only where no card is on screen', /if \(!def\) \{\s*const tagged = typedSkipKeys\(textQuestionOnScreen\(messages, confirmed\), values\)/.test(screen))
 }
 
 console.log('\nS3. The name question carries no step number (it is not a counted screen)')

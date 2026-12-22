@@ -59,7 +59,7 @@ const today = all?.find(c => c.date === TODAY)
 check('5. today is in the calendar, marked as today', !!today && /today/.test(today.label ?? ''), today)
 check('6. every day of the calendar is a real date, each once, Monday to Sunday in rows of seven', !!all && all.length % 7 === 0 && new Set(all.map(c => c.date)).size === all.length && all.length >= 28, all?.length)
 const train = all?.filter(c => c.kind === 'train') ?? []
-check('7. training days show a word of their session; rest days show none', train.length >= 8 && train.every(c => /^\d+ \S+/.test(c.text)) && (all ?? []).filter(c => c.kind === 'rest').every(c => /^\d+$/.test(c.text)), { train: train.slice(0, 3), rest: (all ?? []).filter(c => c.kind === 'rest').slice(0, 2) })
+check('7. training days show a word of their session; rest days show none', train.length >= 8 && train.every(c => /^\d+ \S+/.test(c.text)) && (all ?? []).filter(c => c.kind === 'rest').every(c => /^(\d+|1 [A-Z][a-z]{2})$/.test(c.text)), { train: train.slice(0, 3), rest: (all ?? []).filter(c => c.kind === 'rest').slice(0, 2) })
 check('8. every cell is a thumb-sized tap (at least 44px tall) and fits the phone', !!all && all.every(c => c.h >= 44 && c.w >= 40) && (await ev(`document.documentElement.scrollWidth <= window.innerWidth`)), (all ?? []).filter(c => c.h < 44 || c.w < 40).slice(0, 3))
 check('9. the plan\'s blocks are named where each begins, and months where they change', (await ev(`document.querySelectorAll('[data-calendar-block]').length`)) >= 2 && (await ev(`document.querySelectorAll('[data-calendar-month]').length`)) >= 2)
 await ev(`document.querySelector('[data-calendar-date="${TODAY}"]')?.scrollIntoView({ block: 'center' })`)

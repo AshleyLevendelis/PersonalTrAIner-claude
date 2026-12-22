@@ -39,7 +39,7 @@ const week = (states: DayGlyphState[], planWeeks?: number[]): TrainingWeekDay[] 
 
 async function main() {
   const { HomeWeekStrip, sessionOrdinal } = await import('../src/components/HomeWeekStrip')
-  const { SessionHero, RingCell, HomeCoachNote } = await import('../src/components/Dashboard')
+  const { SessionHero, RingCell, HomeCoachNote, homePromptsFor } = await import('../src/components/Dashboard')
 
   console.log('\n1. "Session N of M"')
   const w = week(['done', 'rest', 'due', 'rest', 'due', 'moved', 'swapped'])
@@ -114,7 +114,14 @@ async function main() {
   check('the tips draw as the boxless coach line', /data-nudge-line/.test(note) && !/data-nudge-slim/.test(note))
   check('...with the two chips the design draws', /data-nudge-prompt[^>]*>What changed\?</.test(note) && /data-nudge-prompt[^>]*>Adjust today</.test(note), note.match(/data-nudge-prompt[^>]*>[^<]*/g))
   const still = renderToStaticMarkup(React.createElement(HomeCoachNote, { tips: [{ key: 'whats_left', text: 'No meals logged yet.', tag: 'Today', prefill: 'q' }] }))
-  check('...and no "What changed?" under a note where nothing changed (W13)', !/>What changed\?</.test(still) && /data-nudge-prompt[^>]*>Adjust today</.test(still), still.match(/data-nudge-prompt[^>]*>[^<]*/g))
+  check('...and no "What changed?" under a note where nothing changed (W13)', !/>What changed\?</.test(still) && /data-nudge-prompt/.test(still), still.match(/data-nudge-prompt[^>]*>[^<]*/g))
+  // EACH CHIP ANSWERS ITS OWN NOTE (22 Dec 2026): "Adjust today" is about the session, so a note about food or water
+  // never carries it (it sat under "You're about 550ml behind on water").
+  const chips = (tip: { key: string; text: string }, none = false) => homePromptsFor(tip, none).map(p => p.label).join(',')
+  check('...a note about food or water offers the meals or the water, never "Adjust today"',
+    chips({ key: 'whats_left', text: 'No meals logged yet.' }) === 'Open meals' && chips({ key: 'water_pace', text: "You're about 550ml behind on water." }) === 'Add water', [chips({ key: 'whats_left', text: 'No meals logged yet.' }), chips({ key: 'water_pace', text: 'water' })])
+  check('...a note about the session offers it, and not once the session is done',
+    chips({ key: 'lift_progress', text: 'Your bench moved.' }).includes('Adjust today') && !chips({ key: 'lift_progress', text: 'Your bench moved.' }, true).includes('Adjust today'))
   check('...and still a rotation she can step through ("Tip 1 of 2")', /Tip 1 of 2/.test(note))
   check('an adaptation is the same coach line, shown alone (never one tip among the rotation)', /\{trainerNudge\s*\? <TrainerNudge \{\.\.\.trainerNudge\} line\b[^>]*\/>\s*: plainTips\.length > 0 && <HomeCoachNote tips=\{plainTips\}( restToday=\{[^}]*\})? \/>\}/.test(home))
   check('Home keeps its rotation rules: held while touched or focused, never under reduced motion', /onPointerDown=\{\(\) => setHeld\(true\)\}/.test(home) && /if \(count < 2 \|\| reduced \|\| held\) return/.test(home))
@@ -129,9 +136,9 @@ async function main() {
   const cells = [...home.matchAll(/<RingCell k="(\w+)"[\s\S]*?\/>\n/g)].map(m => ({ k: m[1], src: m[0] }))
   // RE-ANCHORED 26 Nov 2026: this said "the word sleep is absent from Home", true while the app recorded none. He picked
   // sleep option A that day (a ROW against his usual, never a target and never a score), so the property is the ring.
-  check('four rings in one row: calories, protein, water, steps (no sleep RING: sleep is a row against his usual, never a target)', cells.map(c => c.k).join(',') === 'calories,protein,water,steps' && !/<RingCell k="sleep/i.test(home) && !/sleep[^\n]{0,40}(score|target|%)/i.test(home.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')) && (/grid grid-cols-4[^"]*" data-home-today data-home-rings/.test(home)
-      // The starter tier (strategy slice 4, "Show numbers" off) draws only water and steps, in two columns.
-      || /grid \$\{showNumbers \? 'grid-cols-4' : 'grid-cols-2'\}[^`]*`\} data-home-today data-home-rings/.test(home)), cells.map(c => c.k))
+  check('four rings in one row: calories, protein, water, steps (no sleep RING: sleep is a row against his usual, never a target)', cells.map(c => c.k).join(',') === 'calories,protein,water,steps' && !/<RingCell k="sleep/i.test(home) && !/sleep[^\n]{0,40}(score|target|%)/i.test(home.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')) && // RE-ANCHORED 22 Dec 2026: four across while each number fits, two by two with large text; what is on screen is
+      // measured, verify:everyday-screens G3. The starter tier ("Show numbers" off) draws only water and steps, in two.
+      /RING_COLUMNS = '[^']*50% - 2px[^']*4 \* var\(--ring-min\)/.test(home) && /grid \$\{showNumbers \? '[^']*' : 'grid-cols-2'\}[^\n]*gridTemplateColumns: RING_COLUMNS[^\n]*data-home-today data-home-rings/.test(home), cells.map(c => c.k))
   check('steps opens the steps entry here; the other three open Nutrition (where water is logged)', /onClick=\{\(\) => setStepsOpen\(o => !o\)\}/.test(cells.find(c => c.k === 'steps')?.src ?? '') && cells.filter(c => c.k !== 'steps').every(c => /onClick=\{toNutrition\}/.test(c.src)))
   check('"N% of targets" is the mean of the four rings', /todaySoFarPercent\(\[calShare, proteinShare, waterShare, stepsShare\]\)/.test(home) && /data-testid="home-so-far">\{soFar == null \? '—' : `\$\{soFar\}%`\}/.test(home))
 

@@ -12,6 +12,8 @@ import { ChevronDown, MoreVertical, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { getSessionHistory, sessionTitle, type SessionHistoryEntry } from '@/lib/exercise-history'
+import { ownSessionMinutes, sessionName } from '@/lib/session-name'
+import { loadOwnWorkouts } from '@/lib/own-workout'
 import { getSetsForSession, prescriptionUnit } from '@/lib/set-log-store'
 import { getExerciseEntry } from '@/lib/exercise-db'
 import { formatCompletedSummary } from '@/lib/session-derive'
@@ -23,11 +25,13 @@ import { isTestingWeekDate } from '@/lib/calibration-anchor'
 const CircuitHistoryDetail = lazyWithReload(() => import('@/components/timers/CircuitScoreOpener'))
 
 /** A day's cardio, one line each; a scored circuit's line opens on its moves, its score and the other times he did it. */
-function CardioLines({ entry, profileId, onChanged }: { entry: SessionHistoryEntry; profileId?: string; onChanged: (line: string) => void }) {
+/** `headed`: the activity's name is the heading above, so a day's only line says the rest. */
+function CardioLines({ entry, profileId, onChanged, headed }: { entry: SessionHistoryEntry; profileId?: string; headed?: boolean; onChanged: (line: string) => void }) {
   const [open, setOpen] = useState<number | null>(null)
   return (
     <>
-      {entry.cardio.map((line, i) => {
+      {entry.cardio.map((whole, i) => {
+        const line = headed && entry.cardio.length === 1 ? whole.split(' · ').slice(1).join(' · ') : whole
         const log = entry.cardioLogs?.[i]
         if (!log || !profileId || !readCircuitNote(log.notes)) return <p key={i} className="text-xs text-muted-foreground" data-testid="history-cardio-line">{line}</p>
         return (
@@ -136,6 +140,18 @@ export function SessionHistoryDialog({
     })
   }
 
+  // WHICH WORKOUT IT WAS LEADS, the date beside it (22 Dec 2026).
+  const own = open && profileId ? loadOwnWorkouts(profileId) : []
+  const heading = (entry: SessionHistoryEntry) => {
+    const name = sessionName(entry, { mesocycle, planCreatedAt, own })
+    return name ? (
+      <p className="flex items-baseline justify-between gap-3">
+        <span className="min-w-0 text-sm font-medium" data-testid="history-name">{name}</span>
+        <span className="shrink-0 text-xs text-muted-foreground" data-testid="history-date">{sessionTitle(entry).replace(/^(\w{3})\w*/, '$1')}</span>
+      </p>
+    ) : <p className="text-sm font-medium" data-testid="history-date">{sessionTitle(entry)}</p>
+  }
+
   const byExercise = new Map<string, ExerciseSetLog[]>()
   for (const s of expandedSets) {
     if (s.is_warmup) continue
@@ -164,8 +180,8 @@ export function SessionHistoryDialog({
               // button: there are no sets behind it to open, and its lines are
               // the whole of it. (H7: before 9 Oct 2026 it was in no list.)
               <div key={entry.sessionId} className="border-t pt-2 first:border-t-0 first:pt-0" style={{ borderColor: 'var(--hairline)' }} data-testid="history-cardio-day" data-date={entry.date}>
-                <p className="text-sm font-medium truncate">{sessionTitle(entry)}</p>
-                <CardioLines entry={entry} profileId={profileId} onChanged={line => { setSaid({ date: entry.date, line }); setReloads(n => n + 1) }} />
+                {heading(entry)}
+                <CardioLines headed entry={entry} profileId={profileId} onChanged={line => { setSaid({ date: entry.date, line }); setReloads(n => n + 1) }} />
                 {said?.date === entry.date && <p role="status" className="text-xs text-foreground" data-testid="circuit-history-said">{said.line}</p>}
               </div>
             ) : (
@@ -174,14 +190,14 @@ export function SessionHistoryDialog({
                 <button
                   type="button"
                   onClick={() => toggleExpand(entry.sessionId)}
-                  className="min-w-0 flex-1 flex items-center justify-between gap-2 text-left"
+                  className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 text-left"
                 >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">{sessionTitle(entry)}</p>
+                  <div className="min-w-0 flex-1">
+                    {heading(entry)}
                     <p className="text-xs text-muted-foreground tabular-mono">
                       {entry.loadError
                         ? <span className="text-destructive">Couldn't load this session's sets</span>
-                        : <>{!entry.isCompleted ? 'not finished' : entry.durationMinutes != null ? `${entry.durationMinutes}m` : 'time not recorded'} · {Math.round(entry.totalVolumeKg).toLocaleString()}kg · {entry.totalSets} set{entry.totalSets === 1 ? '' : 's'}</>}
+                        : <>{!entry.isCompleted ? 'not finished' : (entry.durationMinutes ?? ownSessionMinutes(entry, own)) != null ? `${entry.durationMinutes ?? ownSessionMinutes(entry, own)}m` : 'time not recorded'} · {Math.round(entry.totalVolumeKg).toLocaleString()}kg · {entry.totalSets} set{entry.totalSets === 1 ? '' : 's'}</>}
                     </p>
                     {/* THE DAY'S CARDIO, AS ITS OWN LINES under the lifting's
                         figures, never added into them (H21). */}

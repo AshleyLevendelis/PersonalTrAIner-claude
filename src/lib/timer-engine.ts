@@ -584,12 +584,12 @@ export function roundSubline(config: RoundConfig, phase: 'ready' | 'work' | 'res
   // AMRAP and For Time say what to do, not a round count (circuit scoring, 19 Dec 2026).
   if (roundStyleOf(config) === 'amrap') {
     if (phase === 'ready') return 'As many rounds as you can. Tap anywhere to start now.'
-    if (phase === 'done') return 'Write down your rounds and reps.'
+    if (phase === 'done') return 'Log your rounds.'
     return 'Tap +1 round as you finish each.'
   }
   if (roundStyleOf(config) === 'fortime') {
     if (phase === 'ready') return `Cap ${clockOf(config.workSeconds)}. Tap anywhere to start now.`
-    if (phase === 'done') return 'Write down how many rounds you finished.'
+    if (phase === 'done') return 'Log your rounds.'
     return `Tap Done when you finish. Cap ${clockOf(config.workSeconds)}.`
   }
   // A CIRCUIT'S MOVES ARE NAMED BY roundNow, big; the line under the clock says only what the clock will do.

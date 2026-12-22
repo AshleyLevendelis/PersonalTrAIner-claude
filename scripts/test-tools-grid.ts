@@ -200,7 +200,7 @@ console.log('\n1. One timer surface, and every row goes somewhere\n')
   // row list for the two cards above it. The property was always "every tool
   // is reachable from Tools", so the three that are still rows are read here
   // and the other two are read off the cards that now carry them.
-  for (const want of ['Grocery list', 'Session history', 'Your program']) {
+  for (const want of ['Shopping list', 'Session history', 'Your program']) {
     check(`"${want}" is reachable`, labels.includes(want), labels)
   }
   const openTimerBody = bare.slice(bare.indexOf('const openTimer ='), bare.indexOf('const openTimer =') + 400)

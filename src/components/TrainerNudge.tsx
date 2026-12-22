@@ -86,9 +86,11 @@ export interface TrainerNudgeProps {
    * small outline chips under it. Rotation, Ask and actions behave exactly as in `slim`.
    */
   line?: boolean
-  /** Chips under a `line` note that send a prompt to the chat ("What changed?", "Adjust today"). */
-  prompts?: { label: string; prefill: string }[]
+  /** Chips under a `line` note: one that types a prompt into the chat, or one that opens a screen ("Add water"). */
+  prompts?: TrainerNudgePrompt[]
 }
+
+export type TrainerNudgePrompt = { label: string; prefill: string; onClick?: undefined } | { label: string; onClick: () => void; prefill?: undefined }
 
 /**
  * THE 2a NOTE (design handoff, 10 Oct 2026): a sparkle, "TRAINER · TAG",
@@ -140,7 +142,7 @@ export function TrainerNudge({ text, actions, openChat, onOpen, compact, clamp, 
                 </button>
               ))}
               {prompts?.map(p => (
-                <button key={p.label} type="button" onClick={() => send(p.prefill)}
+                <button key={p.label} type="button" onClick={() => { if (p.onClick) p.onClick(); else send(p.prefill) }}
                   className="min-h-[44px] rounded-full border border-[color:var(--hairline)] px-4 text-[0.8125rem] font-medium text-foreground" data-nudge-prompt>
                   {p.label}
                 </button>

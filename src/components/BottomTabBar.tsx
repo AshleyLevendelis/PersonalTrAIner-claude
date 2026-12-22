@@ -181,7 +181,15 @@ function SideTabButton({
     >
       {/* NO BAR ABOVE THE ACTIVE TAB: Ashley, 4 Nov 2026, "Remove that". The 31 Oct handoff's 18x3 mint bar is gone;
           the tab she is on reads by its mint, glowing icon and bold label alone. */}
-      <Icon className={`size-5 ${active ? 'glow-icon' : ''}`} />
+      {/* A SOFT PILL behind the icon he is on (22 Dec 2026): in Mocha, Dusk, Slate and Blush the two icon colours are the
+          same shade, so colour alone never said which tab this is. */}
+      <span
+        data-tab-pill={active ? '' : undefined}
+        className="flex h-7 w-14 items-center justify-center rounded-full"
+        style={active ? { background: 'color-mix(in oklab, var(--primary) 26%, transparent)' } : undefined}
+      >
+        <Icon className={`size-5 ${active ? 'glow-icon' : ''}`} />
+      </span>
       <span className={`text-[0.625rem] ${active ? 'font-bold' : 'font-medium'}`}>{label}</span>
     </button>
   )

@@ -1,14 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { shortDate } from '@/lib/day-labels'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
 import { Input } from '@/components/ui/input'
 import { EditReasonStep, type ReasonAnswer } from './EditReasonStep'
 import { isNothingToChangeMessage } from '@/lib/edit-reason'
-import { tierWords, blockSwapLine, machineVersionLine } from '@/lib/coach-voice'
-import { ArrowRightLeft, ShieldAlert, Zap, Ban } from 'lucide-react'
+import { blockSwapLine, machineVersionLine } from '@/lib/coach-voice'
+import { ChevronRight, ShieldAlert, Ban } from 'lucide-react'
 import { nearCopyNote, screenHardStop } from '@/lib/exercise-add-candidates'
 import { getExerciseEntry, searchExercisesToLog, type ExerciseEntry } from '@/lib/exercise-db'
 import { ensureNearCopies } from '@/lib/near-copies-loader'
@@ -56,6 +55,7 @@ export function SwapDialog({
   softExercisePreferences,
   onConfirm,
   impactFor,
+  startsAt,
   dayPatterns,
   onReason,
   onDislike,
@@ -85,6 +85,8 @@ export function SwapDialog({
    * render a list nobody has decided from yet.
    */
   impactFor?: (candidate: ExerciseEntry) => Promise<{ cost: string | null; balancing: string | null }>
+  /** The weight he would start at on this option ("20 kg per hand"), from the swap's own pricing; null where it has none. */
+  startsAt?: (candidate: ExerciseEntry) => Promise<string | null>
   /** The patterns of the day's own lifts (dayLiftPatterns): a warm-up is swapped for one that suits the day. */
   dayPatterns?: string[]
   /**
@@ -160,6 +162,34 @@ export function SwapDialog({
       )
     : []
 
+  // THE WEIGHT ON EACH OPTION IN VIEW, worked out one at a time once the list is open: nine names with no numbers did
+  // not say what he would be lifting (22 Dec 2026).
+  const [weights, setWeights] = useState<Record<string, string | null>>({})
+  const targetKey = target ? `${target.weekNumber ?? ''}|${target.dayName}|${target.exIndex}|${target.exerciseName}` : ''
+  useEffect(() => { setWeights({}) }, [targetKey])
+  const askWeightsFor = !target || (onReason && !asked) ? [] : pendingSwap ? [pendingSwap] : searchQuery.trim() ? searchResults : visibleReplacements.map(r => r.exercise)
+  const askKey = askWeightsFor.map(e => e.name).join('|')
+  const latestStartsAt = useRef(startsAt)
+  latestStartsAt.current = startsAt
+  useEffect(() => {
+    if (!askKey) return
+    let live = true
+    void (async () => {
+      for (const e of askWeightsFor) {
+        if (!live) return
+        if (weights[e.name] !== undefined) continue
+        const w = await latestStartsAt.current?.(e).catch(() => null) ?? null
+        if (!live) return
+        setWeights(prev => ({ ...prev, [e.name]: w }))
+      }
+    })()
+    return () => { live = false }
+    // Keyed on the names in view; a weight already known is not asked for again.
+  }, [askKey, targetKey])
+  const startLine = (name: string) => weights[name]
+    ? <span className="mt-0.5 block text-[0.8125rem] text-foreground" data-testid="swap-starts-at">Start at <span className="tabular-mono font-semibold">{weights[name]}</span></span>
+    : null
+
   // THE TRIAL, ONCE A CANDIDATE IS CHOSEN. Cancelled on unmount and on a
   // change of candidate, so a slow trial for a swap the person backed out of
   // can never land its sentence on a different one.
@@ -214,15 +244,14 @@ export function SwapDialog({
 
   return (
     <Dialog open={!!target} onOpenChange={(open) => { if (!open) handleClose() }}>
-      <DialogContent className="max-w-lg" data-testid="swap-dialog">
+      <DialogContent data-testid="swap-dialog">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <ArrowRightLeft className="size-4" />
-            {pendingSwap ? 'Apply this swap' : askingWhy ? `Swap ${target?.exerciseName}?` : 'Smart Exercise Swap'}
+          <DialogTitle className="pr-6 text-left">
+            {pendingSwap ? 'Apply this swap' : `Swap ${target?.exerciseName}${askingWhy ? '?' : ''}`}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-left">
             {pendingSwap ? (
-              <>Swap <span className="font-semibold text-foreground">{target?.exerciseName}</span> for <span className="font-semibold text-foreground">{pendingSwap.name}</span></>
+              <>Swap <span className="font-semibold text-foreground">{target?.exerciseName}</span> for <span className="font-semibold text-foreground">{pendingSwap.name}</span>{startLine(pendingSwap.name)}</>
             ) : askingWhy ? (
               // NOT "constraint-checked replacements" WHILE STILL ASKING WHY.
               // Two of the four answers never reach a replacement list at all,
@@ -230,7 +259,7 @@ export function SwapDialog({
               // something it may not be about to do.
               <>{target?.sayDay ?? target?.dayName}</>
             ) : (
-              <>Constraint-checked replacements for <span className="font-semibold text-foreground">{target?.exerciseName}</span></>
+              <>These fit your kit, your injuries and your level.</>
             )}
           </DialogDescription>
         </DialogHeader>
@@ -259,20 +288,8 @@ export function SwapDialog({
               : <p className="text-xs text-destructive" data-testid="swap-reason-error">{reasonError}</p>)}
           </>
         ) : (<>
-        {!pendingSwap && currentEntry && (
-          <div className="flex flex-wrap gap-1.5 pb-2">
-            <Badge variant="outline" className="text-xs">{currentEntry.movement_pattern.replace(/_/g, ' ')}</Badge>
-            <Badge variant="outline" className="text-xs">{tierWords(currentEntry.mechanics_tier)}</Badge>
-            <Badge variant={currentEntry.joint_stress === 'high' ? 'destructive' : 'secondary'} className="text-xs">
-              <ShieldAlert className="size-3 mr-1" />
-              {currentEntry.joint_stress} joint stress
-            </Badge>
-          </div>
-        )}
-
-        {!pendingSwap && <Separator />}
-
-        {!pendingSwap && (
+        {/* A SEARCH TAKES THE LIST'S PLACE: under four options its results opened below the edge of the sheet. */}
+        {!pendingSwap && !searchQuery.trim() && (
           replacements.length === 0 ? (
             <p className="text-sm text-muted-foreground py-4 text-center">
               No alternative exercises fit your equipment, injuries and skill level for this movement pattern. Search below to pick from all exercises instead.
@@ -308,7 +325,7 @@ export function SwapDialog({
                 equipment, injuries and skill level for this movement. Search below for any other exercise.
               </p>
             )}
-            <div className="space-y-2 max-h-80 overflow-y-auto">
+            <div className="space-y-2">
               {visibleReplacements.map(({ exercise, note, offStyle }) => {
                 // THE SUGGESTED LIST MEETS THE SAME STOP AS THE SEARCH (the review, 28 Nov 2026, SHOULD 8): greyed with
                 // the reason, never pickable, whatever produced the list.
@@ -322,16 +339,10 @@ export function SwapDialog({
                   className="w-full text-left rounded-md border p-3 hover:bg-accent hover:border-primary/30 transition-colors disabled:opacity-60 disabled:hover:bg-transparent"
                   onClick={() => setPendingSwap(exercise)}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
                       <p className="font-medium text-sm">{exercise.name}</p>
-                      <div className="flex flex-wrap gap-1">
-                        <Badge variant="secondary" className="text-xs">{tierWords(exercise.mechanics_tier)}</Badge>
-                        {exercise.joint_stress === 'low' && currentEntry?.joint_stress !== 'low' && (
-                          <Badge className="text-xs bg-primary/15 text-primary-text">
-                            lower stress
-                          </Badge>
-                        )}
+                      {startLine(exercise.name)}
                         {/* THE MARKER, ON THE ROW. Ashley's ruling, 18 Sep
                             2026: show the options her style used to hide, and
                             since weight outranks style in the ordering, they
@@ -342,27 +353,23 @@ export function SwapDialog({
                             The words come from the phrasebook with every other
                             sentence the app writes. */}
                         {offStyle && (
-                          <Badge variant="outline" className="text-xs font-normal text-muted-foreground" data-testid="swap-off-style-mark">
+                          <Badge variant="outline" className="mt-1 text-xs font-normal text-muted-foreground" data-testid="swap-off-style-mark">
                             {OUTSIDE_YOUR_STYLE}
                           </Badge>
                         )}
-                      </div>
                       {stop ? (
                         <p className="text-xs text-muted-foreground mt-1" data-testid="hard-stop-line">{stop}</p>
                       ) : note && (
-                        <p className="text-xs text-muted-foreground mt-1 flex items-start gap-1">
-                          <Zap className="size-3 mt-0.5 shrink-0 text-primary-text" />
-                          <span>{note}</span>
-                        </p>
+                        <p className="mt-1 text-xs text-muted-foreground" data-testid="swap-reason">{note}</p>
                       )}
                     </div>
-                    {!stop && <ArrowRightLeft className="size-4 shrink-0 text-muted-foreground mt-1" />}
+                    {!stop && <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
                   </div>
                 </button>
                 )
               })}
               {!showAllReplacements && replacements.length > INITIAL_SHOWN && (
-                <Button variant="ghost" size="sm" className="w-full text-xs" onClick={() => setShowAllReplacements(true)}>
+                <Button variant="ghost" size="sm" className="h-11 w-full text-xs" onClick={() => setShowAllReplacements(true)}>
                   Show {replacements.length - INITIAL_SHOWN} more
                 </Button>
               )}
@@ -373,19 +380,19 @@ export function SwapDialog({
 
         {!pendingSwap && (
           <div className="space-y-2 pt-1">
-            <Separator />
-            <p className="text-xs font-medium text-muted-foreground pt-1">Machine busy? Search all exercises</p>
+            <label className={`block text-xs ${searchQuery.trim() ? '' : 'border-t pt-3'} font-medium text-muted-foreground`} htmlFor="swap-search">Search all exercises</label>
             <Input
+              id="swap-search"
               placeholder="e.g. Smith Machine Squat"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="h-8 text-sm"
+              className="h-11 text-sm"
             />
             {searchQuery.trim() && (
               searchResults.length === 0 ? (
                 <p className="text-xs text-muted-foreground py-2 text-center">No matching exercise found.</p>
               ) : (
-                <div className="space-y-2 max-h-60 overflow-y-auto">
+                <div className="space-y-2">
                   {searchResults.map(exercise => {
                     const warnings = profile ? getExerciseCompatibilityWarnings(exercise, profile, exclusions) : []
                     // A HARD STOP IS SHOWN, NEVER PICKABLE (his ruling 28 Nov 2026, "Stop it on the screen too").
@@ -401,16 +408,12 @@ export function SwapDialog({
                         onClick={() => setPendingSwap(exercise)}
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="space-y-1">
+                          <div className="min-w-0 space-y-1">
                             <p className="font-medium text-sm">{exercise.name}</p>
-                            <div className="flex flex-wrap gap-1">
-                              <Badge variant="secondary" className="text-xs">{exercise.movement_pattern.replace(/_/g, ' ')}</Badge>
-                              <Badge variant="secondary" className="text-xs">{tierWords(exercise.mechanics_tier)}</Badge>
-                            </div>
+                            {!stop && startLine(exercise.name)}
                             {/* THE NOTE THE RANKED LIST HAS AND THIS ONE DID NOT.
                                 Searching the catalogue told you strictly less
-                                than browsing it: two taxonomy badges and no
-                                coaching sentence at all, on the surface where
+                                than browsing it: no coaching sentence at all, on the surface where
                                 you are least likely to know the movement. */}
                             {exercise.coach_note_swap && (
                               <p className="text-xs leading-[1.45] text-muted-foreground">{exercise.coach_note_swap}</p>
@@ -433,7 +436,7 @@ export function SwapDialog({
                               </p>
                             ))}
                           </div>
-                          {!stop && <ArrowRightLeft className="size-4 shrink-0 text-muted-foreground mt-1" />}
+                          {!stop && <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
                         </div>
                       </button>
                     )
@@ -498,7 +501,7 @@ export function SwapDialog({
                 Never give me {target.exerciseName} again
               </button>
             )}
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setPendingSwap(null)}>
+            <Button variant="ghost" size="sm" className="h-11" disabled={busy} onClick={() => setPendingSwap(null)}>
               {busy ? (
                 <span className="inline-flex items-center gap-2">
                   <span className="size-3 border-2 border-current border-t-transparent rounded-full animate-spin" />

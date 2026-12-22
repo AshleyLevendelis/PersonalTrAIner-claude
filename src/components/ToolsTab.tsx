@@ -462,7 +462,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
       // than a fixed label, so the row answers "is there anything to buy"
       // without opening it.
       group: 'Shop',
-      label: 'Grocery list',
+      label: 'Shopping list',
       sub: groceryCount ? `${groceryCount.total} item${groceryCount.total === 1 ? '' : 's'} · ${groceryCount.checked} checked` : 'This week’s shopping',
       icon: ShoppingCart,
       trail: groceryTrail,

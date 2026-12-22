@@ -2,6 +2,42 @@
 
 Newest first. One line each.
 
+- [ ] **THE EVERYDAY SCREENS LOOK AND WORK LIKE A FINISHED APP, BUILT 22 Dec 2026 on `claude/screens-polish`, his words
+  the same day, "Improve the app in every way you see fit. Improve the UI AND UX". Frontend only, on merge; no function
+  deploy, no migration. NOT merged.** From the 22 Dec audit (ui-core 3, 5-8, 11-15, 17 and Home's half of 16; ui-rest 8-10,
+  12-17), each reproduced on main's build first. The decisions are the lead's.
+  - **Tabs.** Each keeps its own place, a first visit opens at the top, tapping the tab you are on goes to its top, a link
+    to one day opens at the top (`useTabScroll.ts`; every tab shares the page's one scroll, so Exercise read half-way down
+    opened Nutrition half-way down). A soft pill sits behind the current icon, inside the bar (his 4 Nov "remove that" was
+    the line ABOVE it): in Mocha, Dusk, Slate and Blush the two icon colours were the same shade. All 31 themes measured.
+  - **The weight box** holds 102.5 and 127.5 at 360 wide and at 390 with 20px text (room was 28 px for a 51 px number):
+    the reps column gave up 16 px, and a narrow box drops its "kg" to the heading before it drops a digit. The PR badge
+    sits on its set's own line, not half over the tick.
+  - **Swap** is "Swap Barbell Squats": each option its name, "Start at 57.5 kg", one reason. The weight is the just-today
+    swap itself, tried and read back, so it is the number the card then shows. No catalogue tags; a 44px search; every
+    sheet inset alike. His order (loaded, style, its marker) untouched. The add sheet the same.
+  - **Rest day.** The optional session stays as it is; the walk log, "Train anyway", "Add an exercise" and "Make Wednesdays
+    a cardio day" sit behind "Do something else today", nothing removed, every one a 44px tap (one was 16px). The
+    missed-sessions card comes under the page's title. A rest day with no session keeps its walk log in sight.
+  - **Calendar.** A rest day's optional cardio is violet with a dot, so four training days read as four; a week sits under
+    its Monday's month and a 1st says its month in its cell; no phase name is cut.
+  - **Session history** leads with the workout's name (`session-name.ts`: the plan day he did, by its lifts, wherever it was
+    trained; else his own workout or saved circuit; else the main lift), the date beside it.
+  - **Nutrition.** No circles on a day ahead (his 29 Nov); one offer about the meals at a time, never listing the one
+    eaten; "left" worked out from the two numbers shown. "Shopping list" everywhere on screen. **Home.** A note offers what
+    it is about ("Add water", "Open meals"; "Adjust today" under training only); the rings go two by two with large text;
+    the weigh-in box comes above the weeks.
+  - **Edges, Profile, chat.** A box's edge is 3:1 or better in every theme (was 1.02-1.16). Injury, diet and day buttons are
+    whole pills; Profile fits the screen at 360 and with large text; replies "Instant", not "Off"; Calories & macros says
+    where the targets are. Offline, the badge sits in the chat's and the list's own bar.
+  - **Setup** (looks only): Save fills once the boxes are filled; "What do you usually eat?" has its Skip whoever worded it;
+    the explanation is the small line; no button half under the typing box; the summary opens at its top, Generate pinned.
+  CSCS REVIEW: nothing prescribed changes; the one training-facing number is the swap's own weight shown before the tap
+  instead of after it, and the incline press cues now read set up, lower, drive.
+  VERIFIED: `verify:everyday-screens` (65, new) and `verify:setup-looks` (30, new), both asking what is on screen;
+  @@MUT@@
+  LEFT, named: @@LEFT@@
+
 - [ ] **WEIGHTS THAT RISE WHEN HE EARNED IT, BUILT 22 Dec 2026 on `claude/weights-engine` (the audit of 22 Dec: prog-loaded-01
   to 04, 07 and 08 in part, prog-other-1, 2, 5, 11, 12, ui-core-1, ui-core-2; plan `docs/plans/weights-that-rise.md`).
   Frontend on merge, and the `chat-gemini` deploy for the coach's reasons. No migration, no phone or watch rebuild. NOT merged.**

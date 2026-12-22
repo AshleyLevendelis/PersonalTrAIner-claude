@@ -106,20 +106,16 @@ check('...while "Train anyway" is scoped to today alone',
 // ===========================================================================
 console.log('\n4. Who owns the cardio trigger')
 // ===========================================================================
-// The sheet kept its own dotted link for ActiveRecoveryCard, where the control
-// is an aside. RestDayCard took it over, because there it was one of three
-// identical links. Both halves are asserted: a regression either way is a
-// defect — a second trigger on the rest day, or none on active recovery.
-check('the sheet still offers its own trigger by default, for the sibling card',
-  /startOpen = false/.test(sheet) && /Make \{dayName\} a cardio day/.test(strip(sheet)))
-check('...and renders nothing rather than a stray link when its owner supplies one',
-  /if \(startOpen\) return null/.test(strip(sheet)))
+// RE-ANCHORED 22 Dec 2026: the sheet's own dotted link (16px tall, under a finger's width) went, and both cards draw
+// the one row. The property was always one trigger on each card, never two and never none.
+check('the sheet draws no link of its own', !/a cardio day\b[^\n]*<\/button>/.test(strip(sheet)) && !/startOpen/.test(strip(sheet)))
 const restBody = cardBare.slice(cardBare.indexOf('export function RestDayCard'), cardBare.indexOf('export function MovedDayCard'))
 const recoveryBody = cardBare.slice(cardBare.indexOf('export function ActiveRecoveryCard'))
-check('the rest day owns the trigger itself', /startOpen/.test(restBody))
-check('...and active recovery deliberately does not', !/startOpen/.test(recoveryBody))
+const owned = (body: string) => (body.match(/<MakeCardioDay\b/g) ?? []).length
+check('the rest day has the cardio row, once', owned(restBody) === 1, owned(restBody))
+check('...and so does the recovery day, once', owned(recoveryBody) === 1, owned(recoveryBody))
 check('the sheet is still lazily loaded on both, so its weight stays off first paint',
-  (cardBare.match(/<Suspense/g) ?? []).length >= 2 && /(?:lazy|lazyWithReload)\(\(\) => import\('\.\/AddCardioSessionSheet'\)/.test(cardBare))
+  /function MakeCardioDay[\s\S]{0,900}<Suspense/.test(cardBare) && /(?:lazy|lazyWithReload)\(\(\) => import\('\.\/AddCardioSessionSheet'\)/.test(cardBare))
 // The form itself is UNCHANGED — the handoff moved the trigger, not the form.
 check('the form still says what it reaches, before the tap',
   /rest of this block — not just today/.test(sheet))

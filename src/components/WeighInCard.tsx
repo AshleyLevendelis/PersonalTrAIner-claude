@@ -228,7 +228,7 @@ export function WeighInCard({ profileId, onWeightLogged }: { profileId: string; 
           step="0.1"
           min={25}
           max={350}
-          placeholder={day === today ? "Log today's weigh-in — kg" : `Weigh-in for ${dayWord(day, today) === 'Yesterday' ? 'yesterday' : dayWord(day, today)} — kg`}
+          placeholder={day === today ? "Today's weight, kg" : `${dayWord(day, today)}'s weight, kg`}
           ref={inputRef}
           value={input}
           // Retyping withdraws the question: it was about the old figure.

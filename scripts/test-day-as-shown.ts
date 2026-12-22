@@ -192,7 +192,7 @@ console.log('\n6. The screen asks this calculation')
   // leftOrOverLabel, which is the same phrasebook function with the number grouped. Still never clamped at 0.
   const nwk = readFileSync(join(ROOT, 'src/lib/nutrition-week.ts'), 'utf8')
   check('the ring says "over" past the target', /leftOrOverLabel\(macros\.calories, eaten\.kcal\)/.test(nd) && /kcal \{kcalLeft!\.word\}/.test(nd)
-    && /kcalLeftOrOver\(target - value\)\.split\(' '\)/.test(nwk) && !/Math\.max\(0, Math\.round\(macros\.calories - eaten\.kcal\)\)/.test(nd) && !/Math\.max\(0, [^)]*target - value/.test(nwk))
+    && /kcalLeftOrOver\(Math\.round\(target\) - Math\.round\(value\)\)\.split\(' '\)/.test(nwk) && !/Math\.max\(0, Math\.round\(macros\.calories - eaten\.kcal\)\)/.test(nd) && !/Math\.max\(0, [^)]*target - value/.test(nwk))
   check('no line promises a re-fit nothing checks', !/re-fitted around it/.test(mp))
 }
 

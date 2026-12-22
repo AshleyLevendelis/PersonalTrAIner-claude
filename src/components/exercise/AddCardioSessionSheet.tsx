@@ -37,50 +37,20 @@ import { EFFORTS } from '@/lib/cardio-effort'
 export function AddCardioSession({
   dayName,
   onAdd,
-  startOpen = false,
   onClose,
 }: {
   dayName: string
   onAdd: (a: string, m: number, rpe: number) => Promise<string | null>
-  /**
-   * WHO OWNS THE TRIGGER. Default false keeps the dotted-underline link this
-   * component has always rendered, which is still right for ActiveRecoveryCard
-   * — there the control is an aside on a day that already has a session.
-   *
-   * RestDayCard passes true because the rest-day rebuild (20 Sep 2026) moved
-   * that trigger into its "Change the plan" group, where it sits as a row with
-   * its scope in a subtitle. It had to move: as a bare link it was one of three
-   * identical dotted underlines, indistinguishable from "log a walk" — which
-   * writes one row for today, where this rewrites every one of these weekdays
-   * to the end of the block. The FORM is unchanged either way; only the thing
-   * that opens it moved.
-   */
-  startOpen?: boolean
-  /** Called when the form closes itself, so an owner rendering the trigger can drop back to it. */
+  /** Called when the form closes itself: the row that opened it (RestDayCard) comes back. */
   onClose?: () => void
 }) {
-  const [open, setOpen] = useState(startOpen)
   const [activity, setActivity] = useState('')
   const [minutes, setMinutes] = useState('')
   const [rpe, setRpe] = useState(EFFORTS[1].rpe)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const close = () => { setOpen(false); setError(null); onClose?.() }
-
-  if (!open) {
-    // Only reachable when this component owns its trigger — see startOpen.
-    if (startOpen) return null
-    return (
-      <button
-        type="button"
-        className="text-xs text-muted-foreground underline decoration-dotted underline-offset-2 hover:text-foreground"
-        onClick={() => setOpen(true)}
-      >
-        Make {dayName} a cardio day →
-      </button>
-    )
-  }
+  const close = () => { setError(null); onClose?.() }
 
   const mins = parseInt(minutes, 10)
   const ready = !!activity.trim() && Number.isFinite(mins) && mins > 0
@@ -108,10 +78,10 @@ export function AddCardioSession({
         This goes on {dayName} for the rest of this block — not just today.
       </p>
       <div className="flex items-center gap-2">
-        <Input placeholder="Run, Cycle, Swim…" value={activity} onChange={e => setActivity(e.target.value)} className="h-8 text-sm" autoFocus />
+        <Input placeholder="Run, Cycle, Swim…" value={activity} onChange={e => setActivity(e.target.value)} className="h-11 text-sm" autoFocus />
         <Input
           type="number" min="1" max={MAX_PLAUSIBLE_CARDIO_MINUTES} placeholder="Mins"
-          value={minutes} onChange={e => setMinutes(e.target.value)} className="h-8 text-sm w-20"
+          value={minutes} onChange={e => setMinutes(e.target.value)} className="h-11 text-sm w-20"
         />
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -120,7 +90,7 @@ export function AddCardioSession({
             key={e.rpe}
             variant={rpe === e.rpe ? 'default' : 'outline'}
             size="sm"
-            className="h-8 text-xs"
+            className="h-11 text-xs"
             onClick={() => setRpe(e.rpe)}
             title={e.note}
           >
@@ -129,10 +99,10 @@ export function AddCardioSession({
         ))}
       </div>
       <div className="flex items-center gap-2">
-        <Button size="sm" className="h-8" disabled={!ready || saving} onClick={handleSave}>
+        <Button size="sm" className="h-11" disabled={!ready || saving} onClick={handleSave}>
           {saving ? <Loader2 className="size-3 animate-spin" /> : 'Add it'}
         </Button>
-        <button type="button" className="text-xs text-muted-foreground underline" onClick={close}>
+        <button type="button" className="min-h-11 px-2 text-xs text-muted-foreground underline" onClick={close}>
           Cancel
         </button>
       </div>
