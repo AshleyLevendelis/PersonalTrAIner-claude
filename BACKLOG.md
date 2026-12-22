@@ -193,8 +193,8 @@ Newest first. One line each.
   rest after the session's last working set, which led to nothing; a warm-up drill skipped at the start earns no rest and
   does not hold Finish back once the work is done. (3) patterns, load, order, recovery between sets: untouched. (4) no
   floor or ceiling moved; the bar's step is 15 s, so a rest can be trimmed more finely, never past zero. (5) in scope.
-  PROVEN: `verify:rest-bar` (new, the whole app with a running clock, `?clock-runs`), `test:rest-bar` (new, 40 checks); the driver has 63.
-  Broken on purpose: 16 of 16 seen by the gate, 20 of 20 by the driver.
+  PROVEN: `verify:rest-bar` (new, the whole app with a running clock, `?clock-runs`), `test:rest-bar` (new, 40 checks); the driver has 64.
+  Broken on purpose: 16 of 16 seen by the gate, 21 of 21 by the driver.
   Bundle: main measured in a worktree 609 / 765 / 2029 / 4495, measured here 611 / 767 / 2035 / 4501, lines +1 each.
   NOT DONE / NOT PROVEN: iOS and a real keyboard (Chromium and a pretend one only); the chime and buzz are as they were;
   Home's rings and Exercise's title at large text are in the everyday-screens entry above.
@@ -248,8 +248,8 @@ Newest first. One line each.
   at them; (2) takes away: nothing, his real sets are kept where they were written over; (3) patterns, progression, deloads
   untouched, and a circuit set still never drives progression (today's working-set count, the finish count and history now ask
   the same `isCircuitSet`); (4) one count moved on purpose: a swapped day is a tick only once something is logged; (5) in scope.
-  VERIFIED: `verify:circuit-day` (new, the whole app booted, 80 checks), `test:circuit-scoring` 97 -> 159, `verify:theme-screens`
-  with the timer; broken on purpose, 70 of 70 were seen by the gates and 24 of 24 by the drivers. Older gates corrected, not loosened: the
+  VERIFIED: `verify:circuit-day` (new, the whole app booted, 89 checks), `test:circuit-scoring` 97 -> 163, `verify:theme-screens`
+  with the timer; broken on purpose, 76 of 76 were seen by the gates and 30 of 30 by the drivers. Older gates corrected, not loosened: the
   ones that pinned the old wording, a swap ticked at once, or a workout waiting for its Finish; `test:watch-own`'s circuit held
   one move of its four, which no plan does. SWEEP_LINE
   NEW WORDING FOR HIS SIGN-OFF: "Today · still to do", "Still to do. Squat & Legs stays on the plan if you still want it",
