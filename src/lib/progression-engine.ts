@@ -907,7 +907,7 @@ export async function getDoubleProgressionRecommendation(
       // CHECKED FOR SIZE, as a step up is: on a small load only when the reps he got fit the lighter weight better.
       if (weightKg < lastWeight && (!small || stepDownFits(lastWeight, increment, last.lowest, lastLow))) {
         return { ...said, repsRow: held, repsTarget: undefined, earned: undefined, weightKg, didProgress: false,
-          note: outOfReach ? `Well short of ${lastLow} reps last time, so down to ${weightKg}kg today to get the reps back.` : lostReps ? `Hard two sessions running, so down to ${weightKg}kg to get the reps back.` : `Too hard two sessions running, so down to ${weightKg}kg today. Every rep was there: it climbs again from here.` }
+          note: outOfReach ? `Well short of ${lastLow} reps last time, so down to ${weightKg}kg today to get the reps back.` : lostReps ? `Hard two sessions running, so down to ${weightKg}kg to get the reps back.` : `Too hard two sessions running, so down to ${weightKg}kg today.${ctx.latePregnant ? '' : ' Every rep was there: it climbs again from here.'}` }
       }
       if (weightKg < lastWeight) {
         return { ...said, ...asks, weightKg: lastWeight, didProgress: false,

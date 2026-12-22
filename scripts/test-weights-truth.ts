@@ -210,6 +210,117 @@ console.log('\n4. The weeks ahead follow the log: back when it is corrected, sti
   check('...weeks already behind him and this one are untouched', m.filter(w => w.week_number <= 7).every(w => ahead.next.find(x => x.week_number === w.week_number) === w))
 }
 
+console.log('\n4b. The page reads his log with the card\'s own function, and says it once')
+{
+  const { applyReforecast, undoReforecast } = await import('../src/lib/reforecast')
+  const mon = (w: number) => dateOf(w, 'Monday')
+  const kgs = (x: MesocycleWeek[]) => [6, 7, 8, 9, 10, 11].map(w => kgIn(x, w, BENCH)).join()
+  const four = (kg: number, r: number): S[] => Array(4).fill([kg, r])
+  let cur = m
+  const sessions = db.table('workout_sessions')
+  const open = async (date: string, finished: boolean) => {
+    setDevClockOverride(PID, date)
+    const r = await quiet(() => applyReforecast({ profileId: PID, profile: p, current: () => cur, planCreatedAt: PC, today: date, todayFinished: finished, now: new Date(`${date}T20:00:00Z`) }))
+    if (r && 'next' in r) { cur = r.next; return r.line }
+    return null
+  }
+  // REOPENED THE SAME EVENING, AND NEXT MORNING: what the finish decided stands, with no second line.
+  for (const [label, five, six] of [['short on every set', four(60, 8), four(60, 5)], ['Too hard at 62.5', four(60, 8), four(62.5, 5)], ['done in full', four(60, 5), four(62.5, 8)]] as [string, S[], S[]][]) {
+    clear(); sessions.length = 0; cur = m
+    log(mon(5), BENCH, five); await open(dateOf(5, 'Tuesday'), false)
+    log(mon(6), BENCH, six, label.startsWith('Too') ? { felt: 'hard' } : {})
+    sessions.push({ id: `px|${mon(6)}`, profile_id: PID, date: mon(6), is_completed: true, finished_at: `${mon(6)}T19:00:00Z` })
+    await open(mon(6), true); const decided = kgs(cur)
+    const lines = [await open(mon(6), false), await open(mon(6), false), await open(dateOf(6, 'Tuesday'), false)]
+    check(`week 6 ${label}: opened again that evening and the next day, the weeks ahead are as Finish left them (${decided})`, kgs(cur) === decided && lines.every(l => l == null), { decided, now: kgs(cur), lines })
+  }
+  // A session still running moves nothing, however it is going.
+  clear(); sessions.length = 0; cur = m; log(mon(6), BENCH, four(62.5, 4), { felt: 'hard' })
+  sessions.push({ id: `px|${mon(6)}`, profile_id: PID, date: mon(6), is_completed: false })
+  await open(mon(6), false)
+  check('a session not finished yet moves nothing', kgs(cur) === kgs(m), kgs(cur))
+  await open(mon(6), true)
+  check('control: finished, the same sets bring week 7 down', kgIn(cur, 7, BENCH)! < kgIn(m, 7, BENCH)!, kgs(cur))
+  sessions.length = 0
+
+  // DONE AS THE CARD ASKED, NO WEEK COMES DOWN: every loaded lift of the plan, two blocks, each set at the weight and the top
+  // of the range on that day's card. (Machine Shrug, 12s on a card that said 10-12: "22.5 -> 20".)
+  clear(); cur = m
+  const down: string[] = []
+  let done = 0
+  for (let w = 5; w <= 11; w++) for (const day of ['Monday', 'Tuesday', 'Thursday', 'Friday']) {
+    const date = dateOf(w, day), wk = cur.find(x => x.week_number === w)!, d = wk.days.find(x => x.day === day)
+    if (!d) continue
+    const input = await cardInput(cur, p, date), c = await quiet(() => todaysCardWeights(input))
+    for (const ex of d.exercises) {
+      const entry = getExerciseEntry(ex.name)
+      if (!entry || ex.suggested_load_kg == null || ex.tier === 'tier_0_primer' || !/^\d+(-\d+)?$/.test(ex.reps)) continue
+      const row = liveRowExercise(ex, { progressedLoads: c.loads, progressedAddedLoads: c.added, layoff: input.layoff, profile: p, notes: c.notes }).rowEx
+      log(date, ex.name, Array.from({ length: row.sets }, (_, i) => [row.per_set_load?.[i]?.load_kg ?? row.suggested_load_kg!, Number(row.reps.split('-').at(-1))] as S)); done++
+    }
+    const r = await sweep(cur, p, date)
+    for (const x of r.moves) if (x.toKg < x.fromKg) down.push(`w${w} ${day} ${x.name} ${x.fromKg} -> ${x.toKg} in week ${x.weekNumber}`)
+    cur = r.next
+  }
+  check(`every set done as the card asked, ${done} lifts over seven weeks: no line ever says a week comes down`, done >= 80 && down.length === 0, down.slice(0, 4))
+
+  // WHICH SETS SPEAK, the card's answer: the page's next week is never past the card's, and a single, or his own easy or
+  // heavy extra workout, changes nothing.
+  clear(); log(mon(5), BENCH, four(60, 8)); const plain = kgs((await sweep(m, p, dateOf(5, 'Tuesday'))).next)
+  for (const [label, extra, o, day] of [
+    ['a single at 90 added at the end', [[90, 1]], {}, null], ['his own Saturday 60 x 8, 8, Too hard', [[60, 8], [60, 8]], { own: 1, felt: 'hard' }, 'Saturday'],
+    ['his own Saturday triples at 70', [[70, 3], [70, 3], [70, 3]], { own: 1 }, 'Saturday'], ['his own Saturday, easy, at 50', [[50, 8], [50, 8], [50, 8]], { own: 1 }, 'Saturday'],
+  ] as [string, S[], { own?: 1; felt?: 'hard' }, string | null][]) {
+    clear()
+    if (day) { log(mon(5), BENCH, four(60, 8)); log(dateOf(5, day), BENCH, extra, o) } else log(mon(5), BENCH, [...four(60, 8), ...extra])
+    const r = await sweep(m, p, dateOf(5, 'Sunday'))
+    check(`60 x 8 done in full, and ${label}: the weeks ahead are the same as without it`, kgs(r.next) === plain, { with: kgs(r.next), without: plain })
+  }
+  clear(); log(mon(5), BENCH, [[70, 3], [50, 8], [50, 8], [50, 8]])
+  const tried = await sweep(m, p, dateOf(5, 'Tuesday')), said = await cardOf(tried.next, p, mon(6), BENCH)
+  check(`70 stopped at 3 and he did the rest at 50: weeks 6 and 7 stand at the card's ${said.row.suggested_load_kg}, never 62.5 over it`, said.row.suggested_load_kg === 50 && [6, 7].every(w => kgIn(tried.next, w, BENCH) === 50), kgs(tried.next))
+  clear(); log(mon(5), BENCH, four(60, 3), { felt: 'hard' })
+  const far = await sweep(m, p, dateOf(5, 'Tuesday')), farCard = await cardOf(far.next, p, mon(6), BENCH)
+  check(`three reps of 6-8: the card steps down to ${farCard.row.suggested_load_kg}, and so do the weeks ahead`, farCard.row.suggested_load_kg! < 60 && [6, 7].every(w => kgIn(far.next, w, BENCH) === farCard.row.suggested_load_kg), kgs(far.next))
+
+  // ON TWO DAYS AT TWO WEIGHTS, a hold touches the rows of the day it came from.
+  const two = m.map(w => rowIn(m, w.week_number, BENCH) == null || w.week_number < 5 || w.is_deload ? w : { ...w, days: w.days.map(d => d.day !== 'Friday' ? d : { ...d, exercises: [...d.exercises, { ...rowIn(m, w.week_number, BENCH)!, reps: '10-12', sets: 3, suggested_load_kg: 47.5, per_set_load: undefined }] }) }) as MesocycleWeek[]
+  const on = (x: MesocycleWeek[], w: number, day: string) => x.find(q => q.week_number === w)!.days.find(d => d.day === day)!.exercises.find(e => e.name === BENCH)?.suggested_load_kg
+  const friday = dateOf(5, 'Friday')
+  clear(); log(mon(5), BENCH, four(60, 8)); log(friday, BENCH, [[45, 9], [45, 9], [45, 8]])
+  const both = await sweep(two, p, addDays(friday, 1))
+  check(`Monday 60 x 8 done, Friday's 10-12 short at 45: Friday's rows come to 45, Monday's stay (${[6, 7].map(w => `${on(both.next, w, 'Monday')}/${on(both.next, w, 'Friday')}`).join(', ')})`, [6, 7].every(w => on(both.next, w, 'Friday') === 45 && on(both.next, w, 'Monday') === on(two, w, 'Monday')))
+  clear(); log(mon(5), BENCH, four(57.5, 5), { felt: 'hard' }); log(friday, BENCH, [[47.5, 12], [47.5, 12], [47.5, 12]])
+  const other = await sweep(two, p, addDays(friday, 1))
+  check('...and the other way round: Monday short, Friday done', [6, 7].every(w => on(other.next, w, 'Monday') === 57.5 && on(other.next, w, 'Friday')! >= 47.5), [6, 7].map(w => [on(other.next, w, 'Monday'), on(other.next, w, 'Friday')]))
+
+  // AN UNDO AFTER A DELETED SESSION HOLDS: the line took the typo back and read the week before, so both are remembered.
+  clear(); log(mon(5), BENCH, four(67.5, 8)); const w5 = await sweep(m, p, dateOf(5, 'Tuesday'))
+  log(mon(6), BENCH, [[67.5, 8], [67.5, 8], [87.5, 8], [67.5, 8]]); const w6 = await sweep(w5.next, p, dateOf(6, 'Tuesday'))
+  rows.splice(4)
+  const gone = await sweep(w6.next, p, dateOf(6, 'Tuesday'))
+  const pick = (from: MesocycleWeek[]) => from.filter(w => gone.changedWeeks.includes(w.week_number))
+  const undone = await quiet(() => undoReforecast(PID, { line: 'x', next: gone.next, before: pick(w6.next), after: pick(gone.next), liveWeek: 6, sources: gone.sources, signature: '' }, gone.next))
+  check('harness: the deleted session brought the weeks down, and Undo put them back', gone.changedWeeks.length > 0 && undone.ok && kgs((undone as { next: MesocycleWeek[] }).next) === kgs(w6.next), kgs(gone.next))
+  const later = undone.ok ? await sweep(undone.next, p, dateOf(6, 'Wednesday')) : gone
+  check('...and the next open, with nothing logged, moves nothing', later.changedWeeks.length === 0, reforecastLine(later.moves))
+
+  // A REBUILD CARRIES THE FORECAST AS ONE, with the fresh plan's number under it, so a typo put right later still goes.
+  const { rebuildAgainstProfile, untrainedPlanContext } = await import('../src/lib/plan-adaptations')
+  clear(); log(mon(6), BENCH, [[62.5, 8], [62.5, 8], [82.5, 8], [62.5, 8]])
+  const typo = (await sweep(m, p, mon(6))).next, tuesday = dateOf(6, 'Tuesday')
+  setDevClockOverride(PID, tuesday)
+  const p60 = { ...p, session_duration_preference: '45-60' } as UserProfile
+  const ctx = { ...untrainedPlanContext({ planCreatedAt: PC, today: tuesday, moves: [] } as never), loadCarries: true, fromDate: tuesday }
+  const built = await quiet(() => rebuildAgainstProfile(p60, [], typo, typo.map(w => w.week_number).filter(w => w >= 6), ctx as never, 'truth'))
+  const plainBuilt = await quiet(() => rebuildAgainstProfile(p60, [], m, m.map(w => w.week_number).filter(w => w >= 6), ctx as never, 'truth'))
+  check(`harness: 82.5 typed for 62.5 came through the rebuild (${kgIn(built, 7, BENCH)})`, kgIn(built, 7, BENCH) === 82.5 && kgIn(plainBuilt, 7, BENCH)! < 82.5)
+  check('...as the plan\'s forecast, never as a weight he lifted', rowIn(built, 7, BENCH)?.load_source === 'log_forecast' && !rowIn(built, 7, BENCH)?.load_from_log)
+  rows[2].weight_kg = 62.5
+  const fixed = (await sweep(built, p60, dateOf(6, 'Wednesday'))).next
+  check(`...and once it is put right, weeks 7 to 11 are the rebuilt plan's own (${[7, 9, 10, 11].map(w => kgIn(fixed, w, BENCH))})`, [7, 9, 10, 11].every(w => kgIn(fixed, w, BENCH) === kgIn(plainBuilt, w, BENCH)), [7, 9, 10, 11].map(w => [kgIn(fixed, w, BENCH), kgIn(plainBuilt, w, BENCH)]))
+}
+
 console.log('\n5. History says the belt')
 {
   clear()
@@ -266,6 +377,35 @@ console.log('\n6. The help on an assisted lift')
   const usedThen = rowIn(m, wk[0], ASSIST)!.suggested_assistance_kg!
   const soon = (await cardOf(m, p, dateOf(wk[1], dayOfA), ASSIST)).row.suggested_assistance_kg, late = await cardOf(m, p, dateOf(wk[2], dayOfA), ASSIST)
   check(`every rep at ${usedThen} kg of help: a week later ${soon}, but two weeks later the first session back keeps ${usedThen}`, soon! < usedThen && late.row.suggested_assistance_kg === usedThen && /Same \d+ kg of help as last time/.test(late.note?.note ?? ''), [soon, late.row.suggested_assistance_kg, late.note?.note])
+}
+
+console.log('\n6b. From 28 weeks pregnant, or with no due date, no help comes off (a hard stop)')
+{
+  const { holdLatePregnancyWeeks, latePregnancyHold } = await import('../src/lib/late-pregnancy-hold')
+  const dueAt = (weeksNow: number) => addDays(SIM_START, (40 - weeksNow) * 7)
+  const mum = (due_date: string | null) => ({ gender: 'female', height_cm: 166, weight_kg: 68, age: 31, training_experience: 'novice', health_conditions: ['pregnancy'], due_date } as unknown as Partial<UserProfile>)
+  for (const [label, due, from] of [['20 weeks at the start', dueAt(20), 9], ['27 weeks at the start', dueAt(27), 2], ['no due date', null, 1]] as [string, string | null, number][]) {
+    const { p: q, m: x } = await planFor(mum(due), ['Monday', 'Tuesday', 'Thursday', 'Friday'], 'a1')
+    const help = x.flatMap(w => { const e = rowIn(x, w.week_number, ASSIST); return e?.suggested_assistance_kg != null ? [{ w: w.week_number, kg: e.suggested_assistance_kg, day: w.days.find(d => d.exercises.some(y => y.name === ASSIST))!.day, sets: e.sets }] : [] })
+    const drops = help.filter((h, i) => i > 0 && h.w >= from && h.kg < help[i - 1].kg)
+    check(`${label}: the plan prints ${help.map(h => h.kg).join(', ')}, none less from week ${from}`, help.length >= 10 && drops.length === 0, drops)
+    // Every rep of it done, every week: the card takes nothing off either.
+    clear(); const seen: number[] = []
+    for (const h of help) { const date = dateOf(h.w, h.day), c = await cardOf(x, q, date, ASSIST); seen.push(c.row.suggested_assistance_kg!); log(date, ASSIST, Array(h.sets).fill([0, 16, { bw: 1 }]), { felt: 'right' }) }
+    check(`...and she does every rep: the card says ${seen.join(', ')}`, seen.every((kg, i) => i === 0 || help[i].w < from || kg >= seen[i - 1]), seen)
+    // A plan saved before this one, whose help comes off every week: the card holds it, and every edit's last pass does.
+    const old = x.map(w => ({ ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (e.name === ASSIST ? { ...e, suggested_assistance_kg: Math.max(0, 80 - 5 * (w.week_number - 1)), assistance_ready_to_graduate: false } : e)) })) })) as MesocycleWeek[]
+    const late = help.filter(h => h.w >= Math.max(from, 2) && h.w <= 12)
+    clear(); const first = late[0]; log(dateOf(first.w, first.day), ASSIST, Array(first.sets).fill([0, 16, { bw: 1 }]), { felt: 'easy' })
+    const c = await cardOf(old, q, dateOf(late[1].w, late[1].day), ASSIST), was = rowIn(old, first.w, ASSIST)!.suggested_assistance_kg!
+    check(`...an older plan that takes 5 kg off: ${was} kg stays ${c.row.suggested_assistance_kg}`, c.row.suggested_assistance_kg === was, [was, c.row.suggested_assistance_kg])
+    setDevClockOverride(PID, SIM_START)
+    const passed = holdLatePregnancyWeeks(old, q, latePregnancyHold(q, old, PC)), after = help.map(h => rowIn(passed, h.w, ASSIST)!.suggested_assistance_kg!)
+    check('...and the pass every edit ends with keeps it in the printed weeks', after.every((kg, i) => i === 0 || help[i].w < from || kg >= after[i - 1]) && after[1] > 0, after)
+  }
+  const { m: man } = await planFor({ training_experience: 'novice' }, ['Monday', 'Tuesday', 'Thursday', 'Friday'], 'a1')
+  const his = man.flatMap(w => rowIn(man, w.week_number, ASSIST)?.suggested_assistance_kg ?? [])
+  check(`control: not pregnant, the help does come off (${his.join(', ')})`, his.at(-1)! < his[0], his)
 }
 
 console.log('\n7. A number carries its unit')
