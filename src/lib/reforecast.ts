@@ -351,15 +351,13 @@ export async function planReforecast(params: {
         const target: number = capToPlateKg(asked, Math.max(Math.min(capKg, oneSession(previousTarget ?? moveFrom)), previousTarget ?? 0), mode).kg
         lastLoadingWeek = w.week_number
         const now = slot.e.suggested_load_kg!
-        // BELOW THE PLAN'S OWN NUMBER BECAUSE THE CARD HELD IT: it climbs back toward that number as the log supports it,
-        // never in one jump past what he has just lifted.
-        const planKg = slot.e.load_source === 'log_forecast' ? slot.e.forecast_base?.kg : undefined
-        const wanted = planKg != null && now < planKg - 1e-9 ? Math.min(planKg, target) : target
+        // (A week a hold brought down climbs back by the same number: what the log supports, inside one session's move. It had
+        // stopped at the plan's own number and gone past it on the next open, with a second line for one session.)
         // A week he set himself is his (weight_set_by_user); ONLY EVER RAISES here (a hold is above).
         // A block-review hold stands until a session of this block moves it; a later block's row another road set is its own.
         const theirs = blockNumber === block ? !fromThisBlock && !!slot.e.block_hold_note : loadSetByAnotherRoad(slot.e)
-        if (!slot.e.weight_set_by_user && wanted > now + 1e-9 && !theirs) {
-          if (rewrite(w.week_number, name, e => (e === slot.e ? forecastRow(w, slot, wanted) : null))) from_(name, latest.sessionId)
+        if (!slot.e.weight_set_by_user && target > now + 1e-9 && !theirs) {
+          if (rewrite(w.week_number, name, e => (e === slot.e ? forecastRow(w, slot, target) : null))) from_(name, latest.sessionId)
         }
         // The next week climbs from THIS week as printed (a real plate; never under a week left higher than the forecast).
         previousTarget = slotIn(w.week_number, name)?.e.suggested_load_kg ?? target
@@ -381,8 +379,7 @@ export async function planReforecast(params: {
       return r.patched ? r.next.find(x => x.week_number === w.week_number)?.days.find(d => d.day === slot.day)?.exercises[slot.i] ?? null : null
     }
 
-    // The weeks a hold brought down take the step the card gives, so the week view and that day's card agree (the plan's own
-    // number is still their ceiling, above). And on a small load still short of its number the weight waits here too.
+    // The weeks a hold brought down take the step the card gives, so the week view and that day's card agree. And on a small load still short of its number the weight waits here too.
     const heldDown = (e: Exercise) => e.load_source === 'log_forecast' && e.forecast_base != null && e.suggested_load_kg! < e.forecast_base.kg - 1e-9
     const waits = said.repsTarget != null && !said.earned && !said.didProgress
     if (!owned) raiseWeeks(inBlock, block, said.lastWeightKg, (slot, fromLog) => (waits ? Math.min(fromLog, said.weightKg) : said.didProgress && heldDown(slot) ? Math.max(fromLog, said.weightKg) : fromLog), tested.capKg)
