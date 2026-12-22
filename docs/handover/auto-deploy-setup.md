@@ -27,6 +27,12 @@ Safety built in:
 
 ## Things to know before switching it on
 
+0. **DO NOT MAKE THE REPOSITORY PRIVATE WHILE THIS IS HOW IT WORKS (found 22 Dec 2026).** On a personal account GitHub
+   offers required reviewers (his tap) for PUBLIC repositories only. Turned private on the free plan, the "production"
+   environment's rules and secrets are ignored, so the production database step fails. Turned private on the paid
+   personal plan, the secret still works and the tap does NOT, so a merge would change the production database without
+   asking him. If the repository is to be private, the approval has to be redesigned FIRST. Read from GitHub's docs
+   through a web search (the docs site itself is not reachable from a cloud session): re-check before relying on it.
 1. **Version numbers.** CI numbers the phone 100000 + run and the watch 200000 + run. After the first automatic upload,
    a bundle built by hand on the laptop (phone 2, watch 1001) is older and Play will not take it as an update. From then
    on, CI does the uploads.
