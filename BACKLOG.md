@@ -108,6 +108,48 @@ Newest first. One line each.
   builder's file); (c) only the next block that holds the lift is carried, not every later one; (d) assisted weeks ahead are
   not re-forecast on the page, the card holds them on the day; (e) a weight typed for an assisted lift still reads as a
   load, there is no column for help; (f) the coach's log road does not ask about an odd weight.
+- [ ] **THE REST TIMER LOOKS RIGHT FROM START TO FINISH, BUILT 22 Dec 2026 on `claude/rest-timer`** (his report: "fix how
+  rest timers show. Because some times when the rest timer has finished the message sits awkwardly in the middle of the
+  screen until I dismiss it"; with ui-rest-3, ui-core-4 and the rest half of ui-core-16). Frontend, on merge; the
+  `chat-gemini` deploy only so the coach can say why no rest follows the last set. No migration, no phone or watch rebuild.
+  NOT merged.
+  WHAT WAS WRONG, on the whole app: at zero the 66 px bar became a 118 px "Rest complete / Dismiss" card for five minutes on
+  every tab, floating 12 px up with the page showing under it; the Log set button rode on top of it, at y 586 to 638 of 844;
+  the chat composer was pushed up by it. The row under the set said "Go / Set 2" for as long over dead −15 / +15 / Skip.
+  With 20px text the clock was printed over the −15, and the row grew 60 px at zero. "Start next set" went nowhere: it
+  looked a box up by an id the grid had stopped using. After the session's last set a rest counted down to nothing and the
+  only Finish was 1,240 px up the page. His own workout's rest read "own:own-mxym3p..." and outlived Finish.
+  WHAT CHANGED:
+  1. **One box** (`RestBar.tsx`) for the bar, the row under the set and his own workout. The bar is full width, on the tab
+     bar, 72 px. At zero the counting content stays, hidden, and "Rest done · Set 3" is laid over it, so nothing can change
+     size. The whole box goes to that set; a small x closes it. −15 / +15 on every surface (the bar was ±30).
+  2. **It goes by itself**: `isRestOverrunExpired`, the one rule, takes how long it has been LOOKED AT: ten seconds with the
+     app on screen, or more than five minutes old. Never mid-tap or mid-scroll. At once when a set's box is tapped, a set
+     is logged, another rest starts, or he finishes. A rest that ended over five minutes ago no longer chimes either.
+  3. **Nothing moves under his thumb** when the row goes (`hold-place.ts`): the page is scrolled by exactly the height
+     lost, in the same frame; at the very top of a page the gap is kept until the next rest. Layout shift of the next set:
+     0 px at zero (was up to 60) and 0 px when it goes.
+  4. **What follows a set is one answer** (`session-next.ts`): the lift marked NOW, the words on the rest, whether a rest
+     starts. A superset names the partner's set; a lift's last set says "Next lift" and names it.
+  5. **After the last set** no rest starts and the fixed button is "Finish session", running the card's own Finish.
+  6. **His own workout's rest** carries the lift's name, opens the workout again when tapped, goes with Finish or Remove.
+  7. NOW and the Log button stay on the lift logged last once its rest has gone (it was read off the rest, which now
+     leaves after ten seconds rather than five minutes; found while building).
+  DECIDED (mine; look and training, no new claim): ten seconds; the words; the tap puts the focus on the set's tick and not
+  its weight box, because the numbers are filled in and the keyboard would cover the set; the running-session line stays
+  under the Log button while the row counts, so that button does not drop and come back; no rest for a set added after
+  Finish. The hero's Finish stays; both run one step (`test:exercise-today`, re-anchored on that).
+  CSCS (mine): (1) effect: rests are the same length; the end is seen, so the next set starts on time. (2) takes away: the
+  rest after the session's last working set, which led to nothing; a warm-up drill skipped at the start earns no rest and
+  does not hold Finish back once the work is done. (3) patterns, load, order, recovery between sets: untouched. (4) no
+  floor or ceiling moved; the bar's step is 15 s, so a rest can be trimmed more finely, never past zero. (5) in scope.
+  PROVEN: `verify:rest-bar` (new, the whole app with a running clock, `?clock-runs`), `test:rest-bar` (new, 40 checks).
+  @@MUT@@
+  Bundle: main measured in a worktree 609 / 765 / 2029 / 4495, measured here 611 / 767 / 2035 / 4501, lines +1 each.
+  NOT DONE / NOT PROVEN: iOS and a real keyboard (Chromium and a pretend one only); the chime and buzz are as they were;
+  the rest of ui-core-16 (Home's rings at large text) and Exercise's title under its pills at 20px text are not this job.
+  A LEAD, not mine: `test:calibration-search` failed once in seven runs ("a second sweep of the same days changes nothing");
+  its plan looks unseeded.
 
 - [ ] **A FAILED READ IS NEVER "HE MISSED IT", AND "NOT NOW" IS ONE ANSWER ON BOTH SURFACES, BUILT 22 Dec 2026 on
   `claude/unread-sessions-fix`. Frontend only, on merge; no deploy, no migration. NOT merged.** Two leads from

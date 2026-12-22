@@ -24,7 +24,7 @@ const sessionRows = () => ev(`(window.__fakeDb?.workout_sessions ?? []).map(r =>
 const dock = () => ev(`(() => { const n = ${q('[data-testid="session-running"]')}; return n ? { text: n.textContent.replace(/\\s+/g, ' ').trim(), startedAt: n.getAttribute('data-started-at') } : null })()`)
 // RE-ANCHORED 31 Oct 2026 (Exercise 2a): the one rest is shown under the set while that row is in view, and in the
 // dock otherwise — either Skip ends the same engine's rest.
-const REST_SKIP = `(document.querySelector('[data-testid="inline-rest-skip"]') ?? ${byText('Skip ▸')})`
+const REST_SKIP = `(document.querySelector('[data-testid="inline-rest-skip"]') ?? document.querySelector('[data-testid="rest-bar-skip"]'))`
 const skipRest = async () => { if (await ev(`!!${REST_SKIP}`)) { await tapExpr(REST_SKIP); await wait(400) } }
 
 console.log('\nSESSION START PARITY\n')
@@ -92,7 +92,7 @@ await wait(800)
 check('3d. after a reload the screen still offers Start workout, not Finish', (await ev(`!!${byText('Start session')} && !${byText('Finish session')}`)) === true)
 
 // ---- 4. The rest bar --------------------------------------------------------
-console.log('\n  4. "REST COMPLETE" READS WHOLE, AND GOES WHEN THE SESSION DOES')
+console.log('\n  4. "REST DONE" READS WHOLE, AND GOES WHEN THE SESSION DOES')
 check('4a. a set is ticked', (await tick(X, 0)) === true)
 // A rest that ran out half a minute ago, written where the app keeps it. The
 // harness clock is frozen, so no rest can run out by waiting.
@@ -106,18 +106,17 @@ await ev(`(() => {
   localStorage.setItem(k, JSON.stringify(m))
 })()`)
 await load('dock=1', { keep: true })
-await until(`!!${byText('Start next set ▸')}`, 12000)
-await wait(600)
+await until(`!!${q('[data-testid="rest-bar-go"]')}`, 12000)
+await wait(300)
 const bar = await ev(`(() => {
-  const next = ${byText('Start next set ▸')}
-  const card = next?.closest('.fixed')
+  const card = document.querySelector('[data-testid="rest-bar"]')
   if (!card) return null
-  const ps = [...card.querySelectorAll('p')].map(p => ({ text: p.textContent.trim(), clipped: p.scrollWidth > p.clientWidth + 1, right: Math.round(p.getBoundingClientRect().right) }))
+  const ps = [...card.querySelectorAll('[data-testid="rest-bar-go"] span')].map(p => ({ text: p.textContent.trim(), clipped: p.scrollWidth > p.clientWidth + 1, right: Math.round(p.getBoundingClientRect().right) }))
   const r = card.getBoundingClientRect()
   return { ps, said: ps.map(p => p.text).join(' '), right: Math.round(r.right), vw: innerWidth }
 })()`)
 check('4b. the bar is up', !!bar, bar)
-check('4c. IT SAYS WHICH SET, in full: "Rest complete" and "Ready for set 2?"', /Rest complete/.test(bar?.said ?? '') && /ready for set 2\?/i.test(bar?.said ?? ''), bar?.said)
+check('4c. IT SAYS WHICH SET, in full: "Rest done · Set 2"', /^Rest done · Set 2/.test(bar?.said ?? ''), bar?.said)
 check('4d. ...AND NONE OF IT IS CUT OFF ("Rest complete — re…")', (bar?.ps ?? []).length > 0 && (bar?.ps ?? []).every(p => !p.clipped), bar?.ps)
 check('4e. the bar fits the screen', !!bar && bar.right <= bar.vw, bar)
 await shoot('session-start-rest-bar')
@@ -136,7 +135,7 @@ const closed = await until(`[...document.querySelectorAll('[role="dialog"] h2')]
 check('4f2. the session is finished, with its summary', closed === true, await ev(`({ dialogs: [...document.querySelectorAll('[role="dialog"]')].map(d => d.innerText.slice(0, 160)), finish: !!${byText('Finish session')}, logged: [...document.querySelectorAll('[data-testid="working-row"][data-sync]')].length })`))
 await escape()
 await wait(500)
-check('4g. THE REST BAR IS GONE — it stayed up over a finished session', (await ev(`!${byText('Start next set ▸')} && !${byText('Skip ▸')} && !/Rest complete/.test(document.body.innerText)`)) === true)
+check('4g. THE REST BAR IS GONE — it stayed up over a finished session', (await ev(`!document.querySelector('[data-rest-state]') && !/Rest done/.test(document.body.innerText)`)) === true)
 const r4 = await record()
 check('4h. ...and is gone from storage, so a reload does not bring it back', !!r4 && r4.status === 'finished' && r4.restEndsAt == null, { status: r4?.status, restEndsAt: r4?.restEndsAt })
 

@@ -23,7 +23,7 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 // ---------------------------------------------------------------------------
 
 interface BottomDockHeightValue {
-  /** Measured dock height in px, including its own gap above the tab bar. 0 when hidden. */
+  /** Measured dock height in px, INCLUDING its own gap above the tab bar (the rest bar has none, a chip 12), so whatever rides above it adds nothing. 0 when hidden. */
   dockHeightPx: number
   /** Called by BottomDock only. */
   reportDockHeight: (px: number) => void

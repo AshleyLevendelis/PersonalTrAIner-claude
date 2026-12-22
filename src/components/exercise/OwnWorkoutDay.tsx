@@ -8,11 +8,12 @@ import { useActiveSession } from '@/hooks/useActiveSession'
 import { getSetsForDates } from '@/lib/set-log-store'
 import { getExerciseId } from '@/lib/exercise-db'
 import type { EquipmentAccess, UserProfile } from '@/lib/types'
-import { type OwnWorkout, ownWorkoutsOn, subscribeOwnWorkouts, newOwnWorkout, ownWorkoutSummary, saveOwnWorkout, isOwnWorkoutNow } from '@/lib/own-workout'
+import { type OwnWorkout, ownWorkoutsOn, subscribeOwnWorkouts, newOwnWorkout, ownWorkoutSummary, saveOwnWorkout, isOwnWorkoutNow, ownRestWorkoutId } from '@/lib/own-workout'
 import {
   type OwnPlan, type PlansSync, ownPlans, subscribeOwnPlans, newOwnPlan, planSummary, setPlanOnDate, syncOwnPlans, workoutFromPlan,
   planStopsOn,
 } from '@/lib/own-workout-plans'
+import { onOwnWorkoutOpen, takeOwnWorkoutOpen } from '@/lib/own-workout-open'
 import { useRecording } from '@/lib/recording-store'
 import { circuitCardLine } from '@/lib/own-circuit-line'
 import { cardioKindsFor, customCardioName } from '@/lib/cardio-kinds'
@@ -318,6 +319,19 @@ export function OwnWorkoutNow({ profileId, today, weekNumber, planHasSession, eq
     read()
     return subscribeOwnWorkouts(read)
   }, [profileId, today])
+  // ITS REST GOES WITH IT (22 Dec 2026: the bar ran on after Finish, on every tab): finished here or on the watch, removed,
+  // or closed with nothing saved.
+  const { restLabel, dismissRest } = useActiveSession()
+  useEffect(() => {
+    const of = ownRestWorkoutId(restLabel)
+    if (of && profileId && !ownWorkoutsOn(profileId, today).some(w => w.id === of && isOwnWorkoutNow(w, today))) dismissRest()
+  }, [now, restLabel, dismissRest, profileId, today])
+  // A tap on "Rest done" anywhere in the app comes back into the workout.
+  useEffect(() => {
+    const step = () => { if (now.length > 0 && takeOwnWorkoutOpen()) setOpen(o => o ?? now[now.length - 1]) }
+    step()
+    return onOwnWorkoutOpen(step)
+  }, [now])
   if (!profileId || (now.length === 0 && !open)) return null
   return (
     <div className="flex flex-col gap-2" data-testid="own-now">

@@ -103,21 +103,17 @@ console.log('\n2. One rest timer, under the set it follows')
   check('after the LAST set (it leads into nothing) no row is drawn', !restBelongsToSet(rest('Deadlifts', null), 'Deadlifts', 3))
   check('no rest running, no row', !restBelongsToSet(rest(null, null), 'Deadlifts', 1))
   const inline = code('src/components/exercise/InlineRest.tsx')
-  check('the row keeps no clock: it reads the engine\'s remaining time and total', /restRemainingMs, restTotalMs, restTargetSetNumber, adjustRest, dismissRest \} = useActiveSession\(\)/.test(inline) && !/setInterval|setTimeout|Date\.now|new Date\(/.test(inline))
-  check('...−15, +15 and Skip are the engine\'s own adjust and dismiss', /adjustRest\(-15\)/.test(inline) && /adjustRest\(15\)/.test(inline) && /onClick=\{dismissRest\}/.test(inline))
-  check('...at zero it says GO and the set', /over \? 'Go' : warmupOf \? 'Warm-up rest' : 'Rest'/.test(inline) && /over \? `\$\{warmupOf \? 'Warm-up' : 'Set'\} \$\{restTargetSetNumber/.test(inline))
-  // 19 Nov 2026, his "the rest timer isn't easy to see from a distance": the clock is the biggest thing on the row.
-  const inlineClockRem = Number(/font-mono text-\[([\d.]+)rem\][^"]*"\s+data-testid="inline-rest-clock"/.exec(inline)?.[1] ?? 0)
-  check('...the clock is big enough to read from a distance (at least 2.5rem)', inlineClockRem >= 2.5)
-  const inlineBarPx = Number(/mt-2\.5 h-(\d+) overflow-hidden/.exec(inline)?.[1] ?? 0)
-  check('...and its progress bar is thick enough to see at arm\'s length (at least 8px)', inlineBarPx * 4 >= 8)
+  // RE-ANCHORED 22 Dec 2026: the row is drawn by RestBar, the one box for every place a rest is read. Its clock size,
+  // 15 second steps, Skip and finished words are held by test:rest-bar, which renders it; here, that the row keeps no time.
+  const box = code('src/components/RestBar.tsx')
+  check('the row keeps no clock: it hands the engine\'s remaining time, total, adjust and dismiss to the one box', /leftMs=\{restRemainingMs \?\? 0\} totalMs=\{restTotalMs\}/.test(inline) && /onAdjust=\{adjustRest\} onEnd=\{dismissRest\}/.test(inline) && ![inline, box].some(f => /setInterval|setTimeout|Date\.now|new Date\(/.test(f)))
   const grid = code('src/components/exercise/SetGrid.tsx')
   // RE-ANCHORED 24 Nov 2026: a working set's rest still sits after its last row; the last warm-up now has its own rest
   // before Set 1 (warmup-rest.ts, test:warmup-rest), so the warm-up branch is no longer simply excluded.
   check('the grid draws it only where restBelongsToSet says, after the set\'s last row (its drops)', /const restHere = warm[\s\S]{0,200}: rowIndex === lastRowOfSet\(setNumber\) && restBelongsToSet\(rest, exerciseName, setNumber\)/.test(grid) && /\{restHere && <InlineRest warmupOf=\{[^}]*\} \/>\}/.test(grid))
   check('unticking (deleting) a working set cancels ITS rest', /deleteSet\(\{[^}]*\}\)\s*if \(!isWarm\(ref\) && !isDrop\(ref\) && restBelongsToSet\(rest, exerciseName, ref\.setNumber\)\) dismissRest\(\)/.test(grid))
   const dock = code('src/components/BottomDock.tsx')
-  check('the dock stands aside while the row is in view — one countdown on screen', /useSyncExternalStore\(subscribeInlineRest, inlineRestOnScreen/.test(dock) && /\(hasRest && !inlineRestShown\)/.test(dock))
+  check('the dock stands aside while the row is in view — one countdown on screen', /useSyncExternalStore\(subscribeInlineRest, inlineRestOnScreen/.test(dock) && /const restShown = hasRest && !inlineRestShown/.test(dock))
   check('...and the row reports being in view only while it is (an observer, cleared on unmount)', /new IntersectionObserver/.test(inline) && /setInlineRestVisible\(id, false\)/.test(inline))
 }
 

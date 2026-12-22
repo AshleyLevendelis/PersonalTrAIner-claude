@@ -125,6 +125,23 @@ if (new URLSearchParams(location.search).has('clear-storage')) { try { localStor
 // page before instead, the page still open could write it back on its way out (verify:app-boot, 3 runs in 14, 4 Dec 2026).
 if (new URLSearchParams(location.search).has('drop-boot')) { try { localStorage.removeItem('fitplan_boot_v1') } catch { /* none */ } }
 setDevClockOverride(PROFILE_ID, ANCHOR_ISO)
+// ?clock-runs (22 Dec 2026, verify:rest-bar): the anchor's noon, RUNNING, so a rest counts down and ends as it does on a
+// phone. The page's own Date is the anchor plus the time since it loaded; `__clockAhead(seconds)` moves it on.
+if (new URLSearchParams(location.search).has('clock-runs')) {
+  const RealDate = Date
+  const startedAt = Date.now()
+  const noon = new RealDate(`${ANCHOR_ISO}T12:00:00`).getTime()
+  // Kept with the phone, so a reload carries on from the same moment.
+  let ahead = Number(localStorage.getItem('harness_clock_ahead')) || 0
+  class RunningDate extends RealDate {
+    constructor(...args: unknown[]) { super(...((args.length ? args : [noon + (RealDate.now() - startedAt) + ahead]) as [number])) }
+    static now() { return noon + (RealDate.now() - startedAt) + ahead }
+  }
+  globalThis.Date = RunningDate as unknown as DateConstructor
+  setDevClockOverride(PROFILE_ID, null)
+  ;(window as unknown as { __clockAhead: (s: number) => void }).__clockAhead = (s: number) => { ahead += s * 1000 }
+  window.addEventListener('pagehide', () => localStorage.setItem('harness_clock_ahead', String(ahead + (RealDate.now() - startedAt))))
+}
 // THE PAGE OWNS THE CLOCK (test:harness-clock): a driver that must see the NEXT MORNING without a reload (the app
 // re-opened, verify:coach-reopen) asks the page to move it, and reads the day it stands on from the page.
 ;(window as unknown as { __harnessToday: string; __nextMorning: (time: string) => string }).__harnessToday = ANCHOR_ISO
