@@ -282,7 +282,8 @@ import { rowToMessage, addServerMessages } from '@/lib/chat-history-merge'
 import { historyWithReply, offerAnsweredBy, replyActionData, replyRefFor, findReplyTarget, type ReplyRef } from '@/lib/chat-reply'
 import { replyGestures } from '@/components/chat/reply-gestures'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { recordMomentSent, markMomentAnswered, type MomentLogRow } from '@/lib/moment-log'
+import { recordMomentSent, markMomentAnswered, type MomentLogRow, type MomentDetail } from '@/lib/moment-log'
+import { TAP_EVENT, noteTapped, takeTapped, takeTapFromAddress } from '@/lib/notification-tap'
 import {
   pickNudge, nudgeKeys, keysCoveredByOpener, loadNudgeStore, saveNudgeStore,
   rememberNudge, rememberWithoutSpeaking, pickUnprompted, keysSaidByMarkers, helloKey, openerSkips,
@@ -1837,6 +1838,19 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     loadSwitches(profile.id).then(r => { if (!cancelled) setReminderSettings(r.switches) }).catch(() => {})
     return () => { cancelled = true }
   }, [profile.id, clockTick])
+  // A TAPPED NOTIFICATION IS AN ANSWER (22 Dec 2026): from the service worker, the phone app or a cold start's address.
+  useEffect(() => {
+    if (!profile.id) return
+    const profileId = profile.id
+    const mark = () => {
+      const id = takeTapped()
+      if (id) void markMomentAnswered(profileId, 'tapped', id)
+    }
+    window.addEventListener(TAP_EVENT, mark)
+    takeTapFromAddress()
+    mark()
+    return () => window.removeEventListener(TAP_EVENT, mark)
+  }, [profile.id])
   // THE COACH TURNS ITSELF DOWN (his strategy, 13 Nov 2026, slice 2, docs/plans/coach-rhythm.md §2e): when the same
   // message has gone unanswered three times running, the daily limit drops a level and the coach says so, once. Read
   // from the moment log (slice 1), so before its migration there is nothing to read and nothing changes.
@@ -2039,10 +2053,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         // THE HELLO IN THE COACH'S OWN WORDS when its server passes them (her 6 Nov "Coach writes, app checks"),
         // else the app's fixed sentence. Events and moments keep their fixed words.
         let text = pick.text
+        // WHO WROTE IT (22 Dec 2026): events and moments are fixed by design; only the hello asks the coach.
+        let detail: MomentDetail = { by: 'fixed', why: 'by_design' }
         let watchMention: { ids: string[]; line: string } | null = null
         if (pick.fromOpener) {
           const chips = pick.chips.length > 0 ? pick.chips : null
-          text = (await askCoachOpener(pick.text, chips ? openerQuestion(pick.text) : null, !!chips)) ?? pick.text
+          const { text: coachText, ...written } = await askCoachOpener(pick.text, chips ? openerQuestion(pick.text) : null, !!chips)
+          text = coachText ?? pick.text
+          detail = written
         }
         // THE FIRST UNPROMPTED MESSAGE THE APP SAVES TODAY (the hello, an event standing in for it, or a moment; a row the
         // reminders' server wrote does not use it up, the lead's review MUST 1): a watch workout new to the coach is said
@@ -2053,7 +2071,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           watchMention = w.mention
         }
         // The chips ride on the row (25 Nov 2026), so the easy out is still there after a reload.
-        const marker = { source: 'reminder', moment: pick.moment, shortcut: pick.shortcut, ...(pick.chips.length > 0 ? { chips: pick.chips } : {}) }
+        const marker = { source: 'reminder', moment: pick.moment, shortcut: pick.shortcut, ...(pick.chips.length > 0 ? { chips: pick.chips } : {}), detail }
         const { data, error } = await supabase
           .from('chat_messages')
           .insert({ profile_id: profileId, role: 'assistant', content: text, status: 'complete', action_data: marker })
@@ -2071,7 +2089,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         }
         if (watchMention) { rememberWatchMention(profileId, watchMention.ids, watchMention.line, nudgeInputRef.current.today); setWatchMentionStore(readWatchMentioned(profileId)) }
         // MEASUREMENT (his strategy, 13 Nov 2026, slice 1): every unprompted message is kept apart from the chat.
-        void recordMomentSent(profileId, { moment: pick.moment, surface: 'chat', chatMessageId: data.id as string, sentAt: new Date().toISOString() })
+        void recordMomentSent(profileId, { moment: pick.moment, surface: 'chat', chatMessageId: data.id as string, sentAt: new Date().toISOString(), detail })
         let store = rememberNudge(nudgeStore(), pick.keys, now)
         if (pick.fromOpener && pick.openerKind) {
           // The hello IS the opener: advance its rotation and burn what it spoke for, as the first bubble does.
@@ -2170,7 +2188,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // is slow or its words fail a check. Buttons keep their question: the
       // coach must end on it word for word, or the fixed opener is used.
       const chips = opener.chips.length > 0 ? opener.chips : undefined
-      void askCoachOpener(content, chips ? openerQuestion(content) : null, !!chips).then(coach => {
+      void askCoachOpener(content, chips ? openerQuestion(content) : null, !!chips).then(({ text: coach }) => {
         // NO WATCH LINE HERE (the lead's review MUST 1): this bubble is never saved, so a mention in it would be lost on
         // reload while counted as made. The app's next saved unprompted message carries it.
         setMessages(prev => (prev.length === 1 && prev[0].role === 'assistant' && prev[0].content === seededGreetingRef.current
@@ -2341,7 +2359,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const onFocus = () => { void refreshRef.current() }
     const onHash = () => { if (window.location.hash === '#/tab/chat') void refreshRef.current() }
     // The service worker says a coach message just arrived (public/sw.js).
-    const onWorker = (e: MessageEvent) => { if (e.data && e.data.type === 'coach-message') void refreshRef.current(true) }
+    const onWorker = (e: MessageEvent) => {
+      if (!e.data || e.data.type !== 'coach-message') return
+      if (e.data.tapped) noteTapped(e.data.messageId)
+      void refreshRef.current(true)
+    }
     document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('focus', onFocus)
     window.addEventListener('hashchange', onHash)
@@ -3178,20 +3200,22 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     m.pendingAction ? outcomeOfCard(m.pendingAction.status, pendingWindowPassed(m.pendingAction.expiresAt)) : m.outcome ?? null
 
   /**
-   * THE OPENER IN THE COACH'S OWN WORDS, or null (use the fixed one). Never
+   * THE OPENER IN THE COACH'S OWN WORDS, or a null `text` (use the fixed one)
+   * with why, for the moment log (22 Dec 2026). Never
    * throws and never waits past OPENER_COACH_WAIT_MS. Sends only the fixed
    * opener and the two facts its check needs: her part of the day and whether
    * she has trained today.
    */
-  const askCoachOpener = async (fixed: string, question: string | null, needsQuestion: boolean): Promise<string | null> => {
-    if (needsQuestion && !question) return null
+  const askCoachOpener = async (fixed: string, question: string | null, needsQuestion: boolean): Promise<{ text: string | null } & MomentDetail> => {
+    const fixedBecause = (why: string) => ({ text: null, by: 'fixed' as const, why })
+    if (needsQuestion && !question) return fixedBecause('no question')
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
     // THE WAIT IS A HARD LIMIT, not a hope that the network obeys a cancel: an
     // answer that lands after it is dropped whatever the request does (a run
     // where the cancel was ignored put late words over the fixed opener).
-    const late = new Promise<null>(done => { timer = setTimeout(() => { controller.abort(); done(null) }, OPENER_COACH_WAIT_MS) })
-    const ask = (async (): Promise<string | null> => {
+    const late = new Promise<{ text: null } & MomentDetail>(done => { timer = setTimeout(() => { controller.abort(); done(fixedBecause('timeout')) }, OPENER_COACH_WAIT_MS) })
+    const ask = (async (): Promise<{ text: string | null } & MomentDetail> => {
       try {
         const now = getAppNow(profile.id)
         const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat-gemini`, {
@@ -3209,11 +3233,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           }),
           signal: controller.signal,
         })
-        if (!res.ok) return null
-        const data = await res.json().catch(() => null) as { opener?: unknown } | null
-        return typeof data?.opener === 'string' && data.opener.trim() ? data.opener.trim() : null
+        if (!res.ok) return fixedBecause(`http_${res.status}`)
+        const data = await res.json().catch(() => null) as { opener?: unknown; why?: unknown } | null
+        if (typeof data?.opener === 'string' && data.opener.trim()) return { text: data.opener.trim(), by: 'coach' as const }
+        // An older server sends no reason.
+        return fixedBecause(typeof data?.why === 'string' && data.why ? data.why : 'not given')
       } catch {
-        return null
+        return fixedBecause(controller.signal.aborted ? 'timeout' : 'error')
       }
     })()
     const words = await Promise.race([ask, late])

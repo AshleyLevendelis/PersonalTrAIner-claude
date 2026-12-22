@@ -85,6 +85,8 @@ const pushes = []
 let seq = 0
 // When true, the database refuses a reservation the way a unique rule does (409).
 let refuseReservations = false
+// The database before the `detail` migration: it refuses a moment row naming the column.
+let refusedDetail = 0
 let dbPort = 0
 const db = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x')
@@ -94,6 +96,10 @@ const db = createServer(async (req, res) => {
   if (req.method === 'GET') reads.push({ table, query: decodeURIComponent(url.search) })
   if (req.method !== 'GET') {
     if (refuseReservations && req.method === 'POST' && table === 'coach_notifications_sent') { res.writeHead(409); res.end(JSON.stringify({ code: '23505' })); return }
+    if (req.method === 'POST' && table === 'coach_moment_log' && body && 'detail' in JSON.parse(body)) {
+      refusedDetail++
+      res.writeHead(400); res.end(JSON.stringify({ code: 'PGRST204', message: "Could not find the 'detail' column of 'coach_moment_log' in the schema cache" })); return
+    }
     writes.push({ seq: ++seq, method: req.method, table, query: decodeURIComponent(url.search), body: body ? JSON.parse(body) : null })
     // THE CHAT ROW comes back with its id, as PostgREST does for Prefer: return=representation.
     if (req.method === 'POST' && table === 'chat_messages') {
@@ -220,6 +226,10 @@ try {
   const mealRead = reads.find(r => r.table === 'meal_events')?.query ?? ''
   check(`15. the meal log was read from a fortnight before THEIR today, voided rows left out`,
     mealRead.includes(`date=gte.${daysBefore(localToday, 14)}`) && mealRead.includes('voided_at=is.null'), mealRead)
+  const momentRow = writes.find(w => w.method === 'POST' && w.table === 'coach_moment_log')
+  check('20. before the `detail` migration the moment is still logged, without it, and the chat row keeps who wrote it',
+    refusedDetail === 1 && momentRow?.body?.moment === 'session_not_logged' && momentRow?.body?.user_id === USER && !('detail' in (momentRow?.body ?? {}))
+      && chatRow?.body?.action_data?.detail?.by === 'fixed' && chatRow?.body?.action_data?.detail?.why === 'no_key', { refusedDetail, momentRow: momentRow?.body, detail: chatRow?.body?.action_data?.detail })
   refuseReservations = true
   const pushesBefore = pushes.length
   const refusedRun = await fetch(base, { method: 'POST', headers: { 'x-reach-out-secret': 'shh' } })

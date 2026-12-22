@@ -1,0 +1,12 @@
+-- ---------------------------------------------------------------------------
+-- WHAT EACH UNPROMPTED MESSAGE SAID, AND WHO WROTE IT (22 Dec 2026, docs/plans/coach-messages-that-coach.md step 1).
+--
+-- detail: { point, state, finding, asks, for_date, by: 'coach'|'fixed', why }. The same object rides on
+-- chat_messages.action_data.detail, so the app and the server work before this column exists (writes retry without it,
+-- reads are select=*). The one loss until then: Clear chat forgets the points.
+--
+-- "How often, and why" is one question:
+--   select detail->>'by' as by, detail->>'why' as why, surface, count(*) from coach_moment_log
+--   where sent_at > now() - interval '30 days' and detail is not null group by 1,2,3 order by 4 desc;
+-- ---------------------------------------------------------------------------
+ALTER TABLE coach_moment_log ADD COLUMN IF NOT EXISTS detail jsonb NULL;

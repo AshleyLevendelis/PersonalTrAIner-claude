@@ -26,7 +26,7 @@ import {
   momentsToRaise, dailyCap, aheadFacts, MIN_HOURS_BETWEEN,
   type MomentFacts, type MomentKey, type NotificationSettings,
 } from './coach-moments.ts'
-import { writeReminder } from './reminder-writer.ts'
+import { writeReminder, writtenDetail, type WriterReply } from './reminder-writer.ts'
 
 export interface PushSubscriptionRow {
   id: string
@@ -100,6 +100,9 @@ export interface SentRecord {
   sent_at?: string | null
 }
 
+/** Who wrote a message and, when the fixed sentence went, why (kept on the chat row and in the moment log). */
+export type MessageDetail = ReturnType<typeof writtenDetail>
+
 /** What a notification carries to the phone. The service worker reads all of it (public/sw.js). */
 export interface PushPayload {
   title: string
@@ -134,14 +137,14 @@ export interface ReachOutDeps {
    * with a shortcut"): an assistant row, written BEFORE the push so a tap
    * always finds it. Returns its id.
    */
-  insertChatMessage(userId: string, message: { content: string; moment: MomentKey; shortcut: 'exercise' | 'nutrition' | null; chips?: string[] }): Promise<string>
+  insertChatMessage(userId: string, message: { content: string; moment: MomentKey; shortcut: 'exercise' | 'nutrition' | null; chips?: string[]; detail?: MessageDetail }): Promise<string>
   /** Takes the message back when no phone took the push: the chat never holds a message nobody was sent. */
   deleteChatMessage(userId: string, id: string): Promise<void>
   /**
    * MEASUREMENT (his strategy, 13 Nov 2026, slice 1): one row per reminder a phone took, kept apart from the chat
    * so Clear chat cannot take it; the app marks it answered. Optional and best-effort: a failure never stops a send.
    */
-  recordMoment?(userId: string, moment: MomentKey, chatMessageId: string): Promise<void>
+  recordMoment?(userId: string, moment: MomentKey, chatMessageId: string, detail?: MessageDetail): Promise<void>
   /**
    * RESERVES the notification BEFORE it is sent, and says whether the
    * reservation landed. False means the database refused it (two runs racing,
@@ -156,7 +159,7 @@ export interface ReachOutDeps {
    * the model's text for a brief, or null on any failure. Absent, or failing a
    * check in reminder-writer.ts, the fixed sentence goes.
    */
-  writeWithCoach?: (prompt: string) => Promise<string | null>
+  writeWithCoach?: (prompt: string) => Promise<WriterReply>
   /**
    * THE COACH'S UNPROMPTED MESSAGES ALREADY IN HER CHAT TODAY (her ruling 7 Nov 2026, "Hello + more moments"): the
    * app says hello and the same moments while she is in it, each a chat row with the reminder marker. They count
@@ -391,10 +394,11 @@ export async function runReachOut(deps: ReachOutDeps): Promise<ReachOutReport> {
       const written = await writeReminder(moment, facts, deps.writeWithCoach ?? null)
       if (written.by === 'fixed' && written.why !== 'no writer') console.log(`[reach-out] fixed sentence used: ${written.why}`)
       const text = written.text
+      const detail = writtenDetail(written)
 
       let messageId: string
       try {
-        messageId = await deps.insertChatMessage(userId, { content: text, moment: moment.key, shortcut: moment.shortcut, chips: moment.chips })
+        messageId = await deps.insertChatMessage(userId, { content: text, moment: moment.key, shortcut: moment.shortcut, chips: moment.chips, detail })
       } catch (err) {
         await deps.unrecordSent(userId, today, moment.key)
         throw err
@@ -412,7 +416,7 @@ export async function runReachOut(deps: ReachOutDeps): Promise<ReachOutReport> {
       if (delivered) {
         report.sent++
         if (deps.recordMoment) {
-          try { await deps.recordMoment(userId, moment.key, messageId) } catch (err) { console.warn('[reach-out] moment log not written (the table may not exist yet):', err) }
+          try { await deps.recordMoment(userId, moment.key, messageId, detail) } catch (err) { console.warn('[reach-out] moment log not written (the table may not exist yet):', err) }
         }
       }
       else {

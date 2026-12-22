@@ -140,13 +140,13 @@ async function main() {
   }
   const sent: { sub: string; body: string; moment: string; title: string; url: string; messageId?: string | null }[] = []
   // THE CHAT, as the server writes it: one row per message, in order, so a check can ask WHEN it was written.
-  const chat: { user: string; id: string; content: string; moment: string; shortcut: string | null; deleted?: boolean; seq: number }[] = []
+  const chat: { user: string; id: string; content: string; moment: string; shortcut: string | null; detail?: { by: string; why?: string }; deleted?: boolean; seq: number }[] = []
   let seq = 0
   const sentSeq: Record<string, number> = {}
   const recorded: Record<string, SentRecord[]> = {}
   const dropped: string[] = []
   // MEASUREMENT (13 Nov 2026, slice 1): one row per reminder a phone took. 'named' has no table yet: its write throws.
-  const momentLog: { user: string; moment: string; chatMessageId: string }[] = []
+  const momentLog: { user: string; moment: string; chatMessageId: string; detail?: { by: string; why?: string } }[] = []
   const deps = (at: Date): ReachOutDeps => ({
     now: at,
     listSubscriptions: async () => Object.values(people).flatMap(p => p.sub),
@@ -163,7 +163,7 @@ async function main() {
     insertChatMessage: async (u, m) => {
       if (people[u].chatFails) throw new Error('chat insert failed')
       const id = `msg-${u}-${chat.length}`
-      chat.push({ user: u, id, content: m.content, moment: m.moment, shortcut: m.shortcut, seq: ++seq })
+      chat.push({ user: u, id, content: m.content, moment: m.moment, shortcut: m.shortcut, detail: m.detail, seq: ++seq })
       return id
     },
     deleteChatMessage: async (u, id) => { const row = chat.find(r => r.id === id && r.user === u); if (row) row.deleted = true },
@@ -177,7 +177,7 @@ async function main() {
       if (recorded[u].length === 0) delete recorded[u]
     },
     dropSubscription: async id => { dropped.push(id) },
-    recordMoment: async (u, moment, chatMessageId) => { if (u === 'named') throw new Error('relation "coach_moment_log" does not exist'); momentLog.push({ user: u, moment, chatMessageId }) },
+    recordMoment: async (u, moment, chatMessageId, detail) => { if (u === 'named') throw new Error('relation "coach_moment_log" does not exist'); momentLog.push({ user: u, moment, chatMessageId, detail }) },
   })
   // A RUN THAT THROWS IS A FAILED CHECK, NOT A CRASHED GATE: the whole point of
   // one of these checks is that it must not throw, and a gate that dies there
@@ -192,6 +192,9 @@ async function main() {
   check('it looked at every person with a device', report.people === 10, report)
   check('a training day at 19:00 with nothing logged gets the evening nudge, in the phrasebook\'s words',
     to('s1').length === 1 && to('s1')[0].moment === 'session_not_logged' && to('s1')[0].body === appNotification('session_not_logged'), to('s1'))
+  check('...saying it was the fixed sentence and why, on the chat row and in the moment log alike',
+    chat.length > 0 && chat.every(r => r.detail?.by === 'fixed' && r.detail.why === 'no writer')
+      && momentLog.length > 0 && momentLog.every(m => m.detail?.by === 'fixed' && m.detail.why === 'no writer'), { chat: chat[0]?.detail, log: momentLog[0]?.detail })
   check('...and it is recorded, so it is not said again today', recorded.due?.length === 1 && recorded.due[0].sent_on === TODAY, recorded.due)
   check('06:00 in Auckland is quiet hours — nothing sent', to('s2').length === 0 && !recorded.asleep, to('s2'))
   check('a device that has gone is dropped, and the person\'s other device still gets it',
@@ -432,6 +435,9 @@ async function main() {
     const note = { close: () => {}, data: { url: '/#/tab/chat' } }
     await fire('notificationclick', { notification: note })
     check('a tap with the app shut opens it at the chat', opened.length === 1 && opened[0] === '/#/tab/chat', opened)
+    await fire('notificationclick', { notification: { close: () => {}, data: { url: '/#/tab/chat', messageId: 'm9' } } })
+    check('...carrying which message was tapped, on the address the app reads', opened[1] === '/?coach_tap=m9#/tab/chat', opened)
+    opened.pop()
     windows = [{ url: 'https://app.example/#/tab/dashboard', focus: async () => { focused.push('w') }, navigate: async (u: string) => { focused.push(u) } }]
     await fire('notificationclick', { notification: note })
     check('...and with it open, brings that window forward and takes it to the chat rather than opening a second',
@@ -455,6 +461,10 @@ async function main() {
     posted.length = 0
     await fire('notificationclick', { notification: { close: () => {}, data: { url: '/#/tab/chat', messageId: 'm2' } } })
     check('a tap on it brings the app forward AND tells it to read the chat again', posted.some(m => (m as { messageId?: string }).messageId === 'm2'), posted)
+    check('...and that it was TAPPED, which the app marks as an answer', posted.some(m => (m as { tapped?: boolean }).tapped === true), posted)
+    posted.length = 0
+    await fire('push', { data: { json: () => ({ title: 'Trainer', body: 'x', moment: 'workout_today', url: '/#/tab/chat', messageId: 'm4' }) } })
+    check('...which a message merely arriving never says', posted.length === 1 && (posted[0] as { tapped?: boolean }).tapped === undefined, posted)
   }
 
   console.log('\n8. The app\'s half: the facts it sends ahead, and when')

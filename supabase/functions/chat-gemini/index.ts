@@ -9,12 +9,12 @@ import { guardPastLifts } from "./past-performance.ts";
 import { deliverReply, type ReplyPushDeps } from "./reply-push.ts";
 import { pushServer, sendPush } from "../_shared/push.ts";
 import type { NotificationSettings } from "../_shared/coach-moments.ts";
-import { GEMINI_MODEL, coachShortLine } from "../_shared/gemini.ts";
+import { GEMINI_MODEL, coachShortLine, coachMessageLine } from "../_shared/gemini.ts";
 import { coachModelFor } from "../_shared/coach-model.ts";
 import { appDecisionsFor } from "../_shared/app-decisions.ts";
 import { withoutPhotoAllergenClaims, PHOTO_MAX_BASE64, PHOTO_MIME } from "../_shared/photo-safety.ts";
 import { withinMedicalScopeResponse } from "./medical-scope.ts";
-import { writeOpener } from "../_shared/reminder-writer.ts";
+import { writeOpener, writtenDetail } from "../_shared/reminder-writer.ts";
 import { voicePass } from "./voice-pass.ts";
 import { fatLossSilenced as fatLossSilencedOn, fatLossQuietOn, markFatLossQuiet, FAT_LOSS_SILENT_FLOOR } from "./fat-loss-silence.ts";
 import { answerFirst } from "./answer-first.ts";
@@ -3521,11 +3521,12 @@ async function answerChatRequest(req: Request): Promise<Response> {
           trainedToday: typeof context?.trained_today === "boolean" ? context.trained_today : null,
           training: readTrainingFacts(o.training),
           win: openerWin(fixed),
-        }, (prompt) => coachShortLine(prompt, 4000))
+        }, (prompt) => coachMessageLine(prompt, 4000))
         : null;
       if (written?.by === "fixed" && written.why && written.why !== "no writer") console.log(`[chat-gemini] opener: fixed one used: ${written.why}`);
       return new Response(
-        JSON.stringify({ opener: written?.by === "coach" ? written.text : null }),
+        // WHO WROTE IT AND WHY NOT rides back with it (22 Dec 2026), for the app's moment log.
+        JSON.stringify({ opener: written?.by === "coach" ? written.text : null, ...(written ? writtenDetail(written) : { by: "fixed", why: "no_fixed" }) }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }

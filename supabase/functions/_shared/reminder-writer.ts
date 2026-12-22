@@ -228,20 +228,44 @@ export interface WrittenReminder {
 }
 
 /**
+ * What a writer may answer: the text, null, or the text with why there is none
+ * (gemini.ts coachMessageLine). A bare null reads as "empty".
+ */
+export type WriterReply = string | null | { text: string | null; why?: string }
+
+async function ask(call: (prompt: string) => Promise<WriterReply>, prompt: string): Promise<{ text: string | null; why?: string }> {
+  try {
+    const r = await call(prompt)
+    return r !== null && typeof r === 'object' ? r : { text: r }
+  } catch {
+    return { text: null, why: 'error' }
+  }
+}
+
+/**
+ * WHAT IS KEPT ABOUT WHO WROTE IT (22 Dec 2026): by, and the reason with its
+ * particulars cut off, so the same reason counts as one ("a number it was not
+ * given (3)" and "(5)").
+ */
+export function writtenDetail(w: { by: 'coach' | 'fixed'; why?: string }): { by: 'coach' | 'fixed'; why?: string } {
+  const why = w.why?.replace(/\s*\(.*\)\s*$/, '')
+  return { by: w.by, ...(why ? { why } : {}) }
+}
+
+/**
  * THE MESSAGE TO SEND: the coach's own words when they pass, else the fixed
- * sentence. `call` returns the model's text, or null on any failure; it is
+ * sentence. `call` returns the model's text, or says why there is none; it is
  * never trusted further than checkReminder.
  */
 export async function writeReminder(
   moment: CoachMoment,
   f: MomentFacts,
-  call: ((prompt: string) => Promise<string | null>) | null,
+  call: ((prompt: string) => Promise<WriterReply>) | null,
 ): Promise<WrittenReminder> {
   if (!call) return { text: moment.text, by: 'fixed', why: 'no writer' }
-  let raw: string | null = null
-  try { raw = await call(reminderPrompt(moment, f)) } catch { raw = null }
-  const checked = checkReminder(raw, moment, f)
-  return checked.ok ? { text: checked.text, by: 'coach' } : { text: moment.text, by: 'fixed', why: checked.why }
+  const raw = await ask(call, reminderPrompt(moment, f))
+  const checked = checkReminder(raw.text, moment, f)
+  return checked.ok ? { text: checked.text, by: 'coach' } : { text: moment.text, by: 'fixed', why: raw.why ?? checked.why }
 }
 
 // ---------------------------------------------------------------------------
@@ -278,13 +302,12 @@ export function openerPrompt(a: OpenerAsk): string {
   ].join('\n')
 }
 
-export async function writeOpener(a: OpenerAsk, call: ((prompt: string) => Promise<string | null>) | null): Promise<WrittenReminder> {
+export async function writeOpener(a: OpenerAsk, call: ((prompt: string) => Promise<WriterReply>) | null): Promise<WrittenReminder> {
   if (!call) return { text: a.fixed, by: 'fixed', why: 'no writer' }
-  let raw: string | null = null
-  try { raw = await call(openerPrompt(a)) } catch { raw = null }
-  const checked = checkCoachLine(raw, {
+  const raw = await ask(call, openerPrompt(a))
+  const checked = checkCoachLine(raw.text, {
     fixed: a.fixed, partOfDay: a.partOfDay, trainedToday: a.trainedToday, mustOpenHey: false,
     mustEndWith: a.question, training: a.training ?? {}, win: a.win ?? null,
   })
-  return checked.ok ? { text: checked.text, by: 'coach' } : { text: a.fixed, by: 'fixed', why: checked.why }
+  return checked.ok ? { text: checked.text, by: 'coach' } : { text: a.fixed, by: 'fixed', why: raw.why ?? checked.why }
 }

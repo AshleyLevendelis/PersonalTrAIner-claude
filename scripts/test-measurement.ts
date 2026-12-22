@@ -77,7 +77,7 @@ async function main() {
   console.log('\n4. The wiring')
   const chat = src('src/components/ChatAssistant.tsx')
   const insertAt = chat.indexOf(".insert({ profile_id: profileId, role: 'assistant', content: text, status: 'complete', action_data: marker })")
-  const recordAt = chat.indexOf("recordMomentSent(profileId, { moment: pick.moment, surface: 'chat', chatMessageId: data.id as string, sentAt: new Date().toISOString() })")
+  const recordAt = chat.indexOf("recordMomentSent(profileId, { moment: pick.moment, surface: 'chat', chatMessageId: data.id as string, sentAt: new Date().toISOString(), detail })")
   check('the chat records each unprompted message, after its row exists, with that row\'s id', insertAt > 0 && recordAt > insertAt, { insertAt, recordAt })
   const persist = chat.slice(chat.indexOf('const persistUserMessage = '), chat.indexOf('const persistUserMessage = ') + 400)
   check('every message he sends answers the newest moment', /markMomentAnswered\(profile\.id, 'replied'\)/.test(persist))
@@ -85,14 +85,75 @@ async function main() {
   const ro = src('supabase/functions/_shared/reach-out.ts')
   const deliveredAt = ro.indexOf('if (delivered) {')
   check('the phone\'s reminder is recorded only once a phone took it, and a failure never stops the run',
-    deliveredAt > 0 && /if \(delivered\) \{\s*report\.sent\+\+\s*if \(deps\.recordMoment\) \{\s*try \{ await deps\.recordMoment\(userId, moment\.key, messageId\) \} catch/.test(ro))
+    deliveredAt > 0 && /if \(delivered\) \{\s*report\.sent\+\+\s*if \(deps\.recordMoment\) \{\s*try \{ await deps\.recordMoment\(userId, moment\.key, messageId, detail\) \} catch/.test(ro))
   const fn = src('supabase/functions/coach-reach-out/index.ts')
-  check('the server writes it as a phone moment, named to the person', /recordMoment: \(userId, moment, chatMessageId\) =>\s*restWrite\("POST", "coach_moment_log", \{ user_id: userId, moment, surface: "phone", chat_message_id: chatMessageId \}\)/.test(fn))
+  check('the server writes it as a phone moment, named to the person', /\{ user_id: userId, moment, surface: "phone", chat_message_id: chatMessageId \}, "detail", detail/.test(fn) && /restWrite\("POST", "coach_moment_log", row\)/.test(fn))
   const mig = readFileSync(join(ROOT, 'supabase/migrations/20261113120000_coach_moment_log.sql'), 'utf8')
   check('its own table, not a child of the chat: Clear chat cannot take it', /CREATE TABLE IF NOT EXISTS coach_moment_log/.test(mig) && !/REFERENCES chat_messages/.test(mig) && /REFERENCES fitness_profiles\(id\) ON DELETE CASCADE/.test(mig))
   check('the four owner policies', ['select', 'insert', 'update', 'delete'].every(op => new RegExp(`owner_${op}_coach_moment_log`).test(mig)))
   const clear = chat.slice(chat.indexOf("supabase.from('chat_messages').delete()") - 600, chat.indexOf("supabase.from('chat_messages').delete()") + 200)
   check('Clear chat deletes chat rows only', clear.length > 0 && !/coach_moment_log/.test(clear))
+
+  console.log('\n5. Written by the coach or fixed, and why (22 Dec 2026, before and after its migration)')
+  const { recordMomentSent } = await import('../src/lib/moment-log')
+  const { writeWithOptionalColumn } = await import('../src/lib/missing-column')
+  const { setSupabaseClient } = await import('../src/lib/supabase')
+  const inserts: Record<string, unknown>[] = []
+  let refusal: ((row: Record<string, unknown>) => { code?: string; message?: string } | null) = () => null
+  setSupabaseClient({ from: (table: string) => ({ insert: async (row: Record<string, unknown>) => { inserts.push({ table, ...row }); return { error: refusal(row) } } }) } as never)
+  const warn = console.warn
+  console.warn = () => {}
+  const entry = { moment: 'hello', surface: 'chat' as const, chatMessageId: 'c1', detail: { by: 'fixed' as const, why: 'timeout' } }
+  await recordMomentSent('p1', entry)
+  check('the ledger row carries who wrote it and why, named to the person', inserts.length === 1 && inserts[0].table === 'coach_moment_log' && inserts[0].user_id === 'p1' && JSON.stringify(inserts[0].detail) === JSON.stringify(entry.detail), inserts)
+  inserts.length = 0
+  refusal = row => ('detail' in row ? { code: 'PGRST204', message: "Could not find the 'detail' column of 'coach_moment_log' in the schema cache" } : null)
+  await recordMomentSent('p1', entry)
+  check('before the migration the row is still written, without it', inserts.length === 2 && !('detail' in inserts[1]) && inserts[1].moment === 'hello' && inserts[1].chat_message_id === 'c1', inserts)
+  inserts.length = 0
+  refusal = () => ({ code: '42501', message: 'new row violates row-level security policy' })
+  await recordMomentSent('p1', entry)
+  check('any other refusal is not retried without it', inserts.length === 1, inserts)
+  inserts.length = 0
+  refusal = () => null
+  await recordMomentSent('p1', { moment: 'hello', surface: 'chat', chatMessageId: 'c2' })
+  check('with nothing to say about it, the column is not named at all', inserts.length === 1 && !('detail' in inserts[0]), inserts)
+  console.warn = warn
+  const tries: object[] = []
+  const r = await writeWithOptionalColumn(async row => { tries.push(row); return { error: { message: 'boom' } } }, { a: 1 }, 'detail', { by: 'coach' })
+  check('the helper hands back the real error', tries.length === 1 && r.error?.message === 'boom', { tries, r })
+
+  const { writeReminder, writtenDetail } = await import('../supabase/functions/_shared/reminder-writer')
+  const facts = { localHour: 9, awaitingFeel: false, plannedToday: true, loggedToday: false, missedYesterday: false, daysSinceAnyLog: 1, blockJustEnded: false, beatTargetPending: false }
+  const moment = { key: 'workout_today' as const, text: 'Hey, today is a training day. Ready?', shortcut: null, chips: [] }
+  const why = async (reply: unknown) => writtenDetail(await writeReminder(moment, facts, reply === 'none' ? null : async () => reply as never))
+  const got = {
+    ok: await why('Morning, today is a training day. Ready?'), noWriter: await why('none'),
+    noKey: await why({ text: null, why: 'no_key' }), slow: await why({ text: null, why: 'timeout' }), http: await why({ text: null, why: 'http_503' }),
+    cut: await why({ text: null, why: 'cut_off' }), empty: await why(null), number: await why('Morning, 12 sets today. Ready?'), number2: await why('Morning, 40 sets today. Ready?'),
+  }
+  const threw = writtenDetail(await writeReminder(moment, facts, async () => { throw new Error('boom') }))
+  check('a writer that breaks is its own reason too', threw.by === 'fixed' && threw.why === 'error', threw)
+  check('a written one says coach, with no reason', got.ok.by === 'coach' && got.ok.why === undefined, got.ok)
+  check('each way of falling back is its own reason', [got.noKey, got.slow, got.http, got.cut, got.empty, got.noWriter].map(x => `${x.by}:${x.why}`).join() === 'fixed:no_key,fixed:timeout,fixed:http_503,fixed:cut_off,fixed:empty,fixed:no writer', got)
+  check('a check\'s reason is counted as one, whatever the particulars', got.number.why === 'a number it was not given' && got.number2.why === got.number.why, [got.number, got.number2])
+
+  const tap = await import('../src/lib/notification-tap')
+  const store = new Map<string, string>()
+  let href = 'https://app.example/?coach_tap=11111111-2222-4333-8444-555555555555#/tab/chat'
+  let heard = 0
+  const g = globalThis as unknown as Record<string, unknown>
+  g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v) }, removeItem: (k: string) => { store.delete(k) } }
+  g.window = { get location() { return { href } }, history: { state: null, replaceState: (_s: unknown, _t: string, u: string) => { href = `https://app.example${u}` } }, dispatchEvent: () => { heard++ } }
+  tap.takeTapFromAddress()
+  check('a cold start\'s address is read as a tap and tidied', heard === 1 && href === 'https://app.example/#/tab/chat', { href, heard })
+  check('...kept until the chat takes it, once', tap.takeTapped() === '11111111-2222-4333-8444-555555555555' && tap.takeTapped() === null)
+  tap.noteTapped('not-an-id')
+  tap.noteTapped(null)
+  check('...and nothing that is not a message id is kept', tap.takeTapped() === null && heard === 1, heard)
+  check('the chat marks a tapped notification as an answer to that message', /const id = takeTapped\(\)\s*if \(id\) void markMomentAnswered\(profileId, 'tapped', id\)/.test(chat) && /if \(e\.data\.tapped\) noteTapped\(e\.data\.messageId\)/.test(chat))
+  check('...from the phone app too', /a\.onTap\(data => \{\s*noteTapped\(data\?\.messageId\)/.test(src('src/lib/native-push.ts')))
+  check('the chat row carries the same detail as the ledger', /const marker = \{ source: 'reminder'[^\n]*, detail \}/.test(chat))
 
   console.log(`\n${ran} checks ran, ${failures} failed.`)
   if (failures > 0) process.exit(1)

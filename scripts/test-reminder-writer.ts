@@ -137,11 +137,43 @@ async function main() {
   const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
   const fn = strip(readFileSync('supabase/functions/coach-reach-out/index.ts', 'utf8'))
   const gem = strip(readFileSync('supabase/functions/_shared/gemini.ts', 'utf8'))
-  check('the deps hand runReachOut the writer, the shared short-line call', /writeWithCoach: \(prompt\) => coachShortLine\(prompt\),\n\s*\};/.test(fn) && /import \{ coachShortLine \} from "\.\.\/_shared\/gemini\.ts"/.test(fn))
-  check('...which reads the coach key from the environment and gives up without one', /export async function coachShortLine\(prompt: string, timeoutMs = 8000[^)]*\): Promise<string \| null>[\s\S]{0,200}Deno\.env\.get\("GEMINI_KEY"\)[\s\S]{0,80}if \(!key\) return null/.test(gem))
-  check('...stops waiting after a few seconds', /setTimeout\(\(\) => ctrl\.abort\(\), timeoutMs\)/.test(gem) && /signal: ctrl\.signal/.test(gem))
-  check('...with thinking off, so it cannot spend the small budget thinking', /coachShortLine[\s\S]*thinkingConfig: \{ thinkingBudget: 0 \}/.test(gem))
-  check('...and returns null, never throws, on any failure', /coachShortLine[\s\S]*if \(!res\.ok\) return null[\s\S]*catch \{\s*return null;/.test(gem))
+  check('the deps hand runReachOut the writer that says why there is no line', /writeWithCoach: \(prompt\) => coachMessageLine\(prompt\),/.test(fn) && /import \{ coachMessageLine \} from "\.\.\/_shared\/gemini\.ts"/.test(fn))
+  {
+    // THE REAL CALL, run with a fake Deno and a fake network: what it gives back, and that it never throws.
+    let key: string | undefined = 'k'
+    let body: Record<string, any> = {}
+    let answer: () => Promise<unknown> = async () => ({})
+    ;(globalThis as any).Deno = { env: { get: (n: string) => (n === 'GEMINI_KEY' ? key : undefined) } }
+    const realFetch = globalThis.fetch
+    const realLog = console.log
+    globalThis.fetch = (async (_u: string, init: { body: string; signal: AbortSignal }) => { body = JSON.parse(init.body); return await answer() }) as unknown as typeof fetch
+    const gemini = await import('../supabase/functions/_shared/gemini')
+    const quiet = async <T,>(f: () => Promise<T>): Promise<T> => { console.log = () => {}; try { return await f() } finally { console.log = realLog } }
+    const ok = (text: string, finishReason = 'STOP') => async () => ({ ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text }] }, finishReason }] }) })
+    answer = ok('Hey there.')
+    check('...a good answer is its words, with thinking off so it cannot spend the small budget thinking',
+      (await quiet(() => gemini.coachShortLine('p'))) === 'Hey there.' && body.generationConfig?.thinkingConfig?.thinkingBudget === 0, body.generationConfig)
+    key = undefined
+    check('...no key: null, and it says so', (await gemini.coachShortLine('p')) === null && (await gemini.coachLine('p')).why === 'no_key')
+    key = 'k'
+    answer = async () => ({ ok: false, status: 429 })
+    check('...a refused call gives null and its status', (await gemini.coachShortLine('p')) === null && (await gemini.coachLine('p')).why === 'http_429')
+    answer = () => new Promise(() => {})
+    globalThis.fetch = ((_u: string, init: { signal: AbortSignal }) => new Promise((_r, reject) => init.signal.addEventListener('abort', () => reject(new Error('aborted'))))) as unknown as typeof fetch
+    const began = Date.now()
+    const slow = await gemini.coachLine('p', 20)
+    check('...it stops waiting after the time it was given, and says it was slow', slow.why === 'timeout' && Date.now() - began < 5000, { slow, ms: Date.now() - began })
+    globalThis.fetch = (async () => { throw new Error('offline') }) as unknown as typeof fetch
+    check('...a network failure is never thrown', (await gemini.coachLine('p')).why === 'error' && (await gemini.coachShortLine('p')) === null)
+    globalThis.fetch = (async () => await answer()) as unknown as typeof fetch
+    answer = ok('')
+    check('...an answer with no words is empty', (await quiet(() => gemini.coachLine('p'))).why === 'empty')
+    answer = ok('Today is Push and you', 'MAX_TOKENS')
+    const cut = await quiet(() => gemini.coachMessageLine('p'))
+    check('...a message cut off is never sent half-said', cut.text === null && cut.why === 'cut_off', cut)
+    globalThis.fetch = realFetch
+    delete (globalThis as any).Deno
+  }
 
   console.log('\n6. The chat opener, in the coach\'s words, checked the same way')
   const fixedQ = "Evening Ashley — yesterday's Push didn't happen, no drama. Run it today, mark it missed, or was it a rest day?"
@@ -164,14 +196,14 @@ async function main() {
   console.log('\n7. The coach\'s server and the chat, wired')
   const chatFn = strip(readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8'))
   check('the coach\'s server answers an opener request with the checked words, or null',
-    /if \(body\?\.mode === "opener"\)/.test(chatFn) && /await writeOpener\(\{[\s\S]{0,500}\}, \(prompt\) => coachShortLine\(prompt, 4000\)\)/.test(chatFn)
-      && /JSON\.stringify\(\{ opener: written\?\.by === "coach" \? written\.text : null \}\)/.test(chatFn))
+    /if \(body\?\.mode === "opener"\)/.test(chatFn) && /await writeOpener\(\{[\s\S]{0,500}\}, \(prompt\) => coachMessageLine\(prompt, 4000\)\)/.test(chatFn)
+      && /JSON\.stringify\(\{ opener: written\?\.by === "coach" \? written\.text : null, \.\.\.\(written \? writtenDetail\(written\)/.test(chatFn))
   check('...after the spending cap, like every other request', chatFn.indexOf('const cap = await checkSpendCap(') > 0 && chatFn.indexOf('const cap = await checkSpendCap(') < chatFn.indexOf('if (body?.mode === "opener")'))
   const chatUi = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
   check('the chat asks with the fixed opener and the buttons\' question, and waits a few seconds at most',
     /askCoachOpener\(content, chips \? openerQuestion\(content\) : null, !!chips\)/.test(chatUi)
-      && /setTimeout\(\(\) => \{ controller\.abort\(\); done\(null\) \}, OPENER_COACH_WAIT_MS\)/.test(chatUi) && /await Promise\.race\(\[ask, late\]\)/.test(chatUi) && /const OPENER_COACH_WAIT_MS = 4500\b/.test(chatUi))
-  check('...an opener with buttons and no question is never handed to the coach', /if \(needsQuestion && !question\) return null/.test(chatUi))
+      && /setTimeout\(\(\) => \{ controller\.abort\(\); done\(fixedBecause\('timeout'\)\) \}, OPENER_COACH_WAIT_MS\)/.test(chatUi) && /await Promise\.race\(\[ask, late\]\)/.test(chatUi) && /const OPENER_COACH_WAIT_MS = 4500\b/.test(chatUi))
+  check('...an opener with buttons and no question is never handed to the coach', /if \(needsQuestion && !question\) return fixedBecause\(/.test(chatUi))
   check('...and it shows the coach\'s words only while the chat is untouched, else keeps what is there',
     /prev\.length === 1 && prev\[0\]\.role === 'assistant' && prev\[0\]\.content === seededGreetingRef\.current\s*\?\s*\[\{ role: 'assistant', content: coach \?\? content/.test(chatUi))
 

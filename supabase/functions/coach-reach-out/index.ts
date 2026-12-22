@@ -6,7 +6,8 @@ import {
 } from "../_shared/reach-out.ts";
 import type { NotificationSettings } from "../_shared/coach-moments.ts";
 import { pushServer, publicKey, sendPush } from "../_shared/push.ts";
-import { coachShortLine } from "../_shared/gemini.ts";
+import { coachMessageLine } from "../_shared/gemini.ts";
+import { writeWithOptionalColumn } from "../_shared/missing-column.ts";
 
 // ---------------------------------------------------------------------------
 // coach-reach-out — the coach, when the app is shut.
@@ -183,7 +184,7 @@ function realDeps(now: Date, appServer: webpush.ApplicationServer): ReachOutDeps
         },
         body: JSON.stringify({
           profile_id: userId, role: "assistant", content: message.content, status: "complete",
-          action_data: { source: "reminder", moment: message.moment, shortcut: message.shortcut, ...(message.chips && message.chips.length > 0 ? { chips: message.chips } : {}) },
+          action_data: { source: "reminder", moment: message.moment, shortcut: message.shortcut, ...(message.chips && message.chips.length > 0 ? { chips: message.chips } : {}), ...(message.detail ? { detail: message.detail } : {}) },
         }),
       });
       if (!res.ok) throw new Error(`POST chat_messages ${res.status}: ${await res.text()}`);
@@ -192,8 +193,14 @@ function realDeps(now: Date, appServer: webpush.ApplicationServer): ReachOutDeps
       return rows[0].id;
     },
     deleteChatMessage: (userId, id) => restWrite("DELETE", `chat_messages?id=eq.${id}&profile_id=eq.${userId}`),
-    recordMoment: (userId, moment, chatMessageId) =>
-      restWrite("POST", "coach_moment_log", { user_id: userId, moment, surface: "phone", chat_message_id: chatMessageId }),
+    // BEFORE THE `detail` MIGRATION the row is written without it (the chat row keeps it meanwhile).
+    recordMoment: async (userId, moment, chatMessageId, detail) => {
+      const { error } = await writeWithOptionalColumn(
+        (row) => restWrite("POST", "coach_moment_log", row).then(() => ({ error: null }), (e) => ({ error: { message: String(e) } })),
+        { user_id: userId, moment, surface: "phone", chat_message_id: chatMessageId }, "detail", detail,
+      );
+      if (error) throw new Error(error.message);
+    },
 
     // TODAY'S UNPROMPTED CHAT MESSAGES, the app's and this function's alike (the reminder marker), on her own
     // calendar. A day and a half back is enough to cover any timezone's today.
@@ -224,7 +231,7 @@ function realDeps(now: Date, appServer: webpush.ApplicationServer): ReachOutDeps
       restWrite("DELETE", `coach_notifications_sent?user_id=eq.${userId}&sent_on=eq.${date}&moment=eq.${moment}`),
     dropSubscription: (id) => restWrite("DELETE", `push_subscriptions?id=eq.${id}`),
     // THE COACH WRITES IT (her ruling 6 Nov 2026); reminder-writer.ts checks every word.
-    writeWithCoach: (prompt) => coachShortLine(prompt),
+    writeWithCoach: (prompt) => coachMessageLine(prompt),
   };
 }
 
