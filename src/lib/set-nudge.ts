@@ -9,14 +9,16 @@
 // range is about three reps further from failure than the set asked for, which is roughly 7-10% of load: the next
 // set goes up ONE step (about 5%, at least one plate step), deliberately the cautious half, because fatigue keeps
 // building through the session and the lift's own question moves next session. TWO OR MORE under the bottom is a
-// load the set cannot reach: the next set comes down about 5%. Never in the testing week (it has its own per-set
+// load the set cannot reach: the next set comes down about 5% (on a small load only when the lighter weight fits the reps
+// he got better than this one does). Never in the testing week (it has its own per-set
 // ask), a deload, the first session back from a break, a stepped (pyramid) prescription, a timed or distance set,
 // a warm-up, a drop or a bodyweight set; and never past a stated kit limit.
 // ---------------------------------------------------------------------------
 
-import { nextSetRungsKg, probeNextKg, plateStepKg, statedCeilingKg, loadingMode, effectiveLoadingCeilingKg, getLoadingCeilingKg, categorize } from './load-prescription'
+import { nextSetRungsKg, probeNextKg, plateStepKg, statedCeilingKg, loadingMode, effectiveLoadingCeilingKg, getLoadingCeilingKg, categorize, smallestStepKg } from './load-prescription'
 import { outgrownWeightKg, sessionRaiseCeilingKg, type MoveShape } from './outgrown'
-import { progressionShape } from './progression-engine'
+import { progressionShape, isSmallLoad } from './progression-engine'
+import { stepDownFits, repsFirstTarget } from './reps-first'
 import { lifterContextOf } from './lifter-context'
 import type { ExerciseEntry } from './exercise-db'
 import type { UserProfile } from './types'
@@ -85,6 +87,9 @@ export function setNudgeFor(input: {
   if (repsLookImpossible(reps, hi)) return null
   if (reps >= hi + NUDGE_UP_OVER_TOP) {
     if (input.noUp) return null
+    // ...AND A STEP UP IS CHECKED FOR SIZE THE SAME WAY (reps-first.ts): where one step is a big jump, the set has to reach
+    // the number that earns it. 18 reps on a 10-15 at 5 kg is not two reps at 7.5.
+    if (input.entry && isSmallLoad(carry.kg, input.entry.name) && reps < repsFirstTarget(carry.kg, smallestStepKg(input.entry), range)) return null
     const oneStep = nextSetRungsKg(carry.kg, input.entry, input.profile)[0]
     // ONE SESSION'S CEILING (S6; outgrown.ts): the same 10% / 5% and one step for a lifter barred from catching up, from
     // the weight the session started at, so set 2, 3 and 4 nudging in turn cannot pass what the card itself allows.
@@ -105,6 +110,9 @@ export function setNudgeFor(input: {
   }
   if (reps <= lo - NUDGE_DOWN_UNDER_BOTTOM) {
     const kg = probeNextKg(carry.kg, 'hard', input.entry, input.profile)
+    // A STEP DOWN IS CHECKED FOR SIZE ON A SMALL LOAD (22 Dec 2026, reps-first.ts stepDownFits): 12 reps on a 14-17 at 5 kg
+    // is not a reason to halve the weight. The next set stays, and does the reps it can.
+    if (input.entry && isSmallLoad(carry.kg, input.entry.name) && !stepDownFits(carry.kg, carry.kg - kg, reps, lo)) return null
     return kg < carry.kg ? { kg, direction: 'down', fromSet: carry.fromSet, reps } : null
   }
   return null

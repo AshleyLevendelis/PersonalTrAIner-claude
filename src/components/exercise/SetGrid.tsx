@@ -32,7 +32,7 @@ import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged, type PRResul
 import { getExerciseEntry, isBandEquipped } from '@/lib/exercise-db'
 import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, takesPlateCalculator, plateBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
 import { checkLoggedSetWeight, MAX_LOGGABLE_SET_KG, repsLookImpossible, prescribedRepsHigh } from '@/lib/set-plausibility'
-import { blankWeightFor, carriedRepsFor, carriedWeightFor, tickedRepsFor, cappedAtPrescribedTop, sameWeightRepsFor, type BlankWeight } from '@/lib/set-row'
+import { blankWeightFor, blankWorkingRepsFor, carriedWeightFor, tickedRepsFor, type BlankWeight } from '@/lib/set-row'
 import type { UserProfile } from '@/lib/types'
 import { EFFORT_RPE, PROBE_RPE, effortFromRpe, type LiftEffort } from '@/lib/lift-effort'
 import { restAfterWarmupSeconds, restBetweenWarmupsSeconds, warmupRestLabel } from '@/lib/warmup-rest'
@@ -147,6 +147,8 @@ export interface SetGridProps {
   ignoreLastTime?: boolean
   /** No weight goes UP by itself today: from 28 weeks pregnant, or a lift eased for being away (set-nudge noUp). */
   noHeavierToday?: boolean
+  /** The reps on every set the card says will move the weight (reps first on a small load), so the effort line agrees. */
+  repsPromise?: number
   /**
    * A BODYWEIGHT LIFT COUNTED IN REPS (bodyweight-progression.ts, 4 Dec 2026): the effort answer speaks of a harder
    * version, not a weight, and a set 3+ reps over the top makes the next set the harder option. `addedLoad` is what
@@ -214,6 +216,7 @@ export function SetGrid({
   askEffort = false,
   ignoreLastTime = false,
   noHeavierToday = false,
+  repsPromise,
   bodyweightLift = null,
   profile,
   onSetCompleted,
@@ -306,7 +309,8 @@ export function SetGrid({
   const felt = lastWorkingLog ? effortFromRpe(lastWorkingLog.rpe) : null
   // WHAT TOO EASY WILL DO FOR HIM ON THIS LIFT (the lead's review of batch 1, 3a): the weight rule's own answer, so the
   // line never promises a 10% search to a lifter held to one step (or reps first on a small weight).
-  const easyMove = tooEasyMove(Math.max(0, ...existingLogs.map(l => Number(l.weight_kg) || 0)), exerciseName, lifterContextOf(profile) ?? {})
+  const easyMove = tooEasyMove(Math.max(0, ...existingLogs.map(l => Number(l.weight_kg) || 0)), exerciseName, lifterContextOf(profile) ?? {},
+    { reps: existingLogs.map(l => Number(l.reps_completed)), target: repsPromise })
   const sayEffort = (effort: LiftEffort) => {
     if (!lastWorkingLog || !profileId) return
     logSet({
@@ -651,24 +655,17 @@ export function SetGrid({
    * beside this week's 24 kg and mark half a row as history.
    */
   /**
-   * What a blank reps box logs, ONE rule for the saved value, the faint number and the Log set button: last session's
-   * set where the row is last session's, else the set just done (his 27 Nov 2026 "Copy the last set",
-   * carriedRepsFor), else the top of the range (defaultRepsFor, his 11 Dec 2026 ruling).
+   * What a blank reps box logs, ONE rule for the saved value, the faint number, the Log set button and the watch: a
+   * working set's is blankWorkingRepsFor (set-row.ts): the top of today's range, a later set the set just done, never
+   * under the range. Last time's reps are the hint under the row, not the offer.
    */
   const blankRepsFor = (ref: SetRef): string => {
-    const ghost = drivingGhostFor(ref)
-    // Last time's reps, never above today's range (his Chin-Ups report, 11 Dec 2026; set-row.ts cappedAtPrescribedTop).
-    if (ghost) return isWarm(ref) || isDrop(ref) ? String(ghost.reps_completed) : cappedAtPrescribedTop(String(ghost.reps_completed), prescribedReps)
-    if (!isWarm(ref) && !isDrop(ref)) {
-      const blank = plainWorkingBlankFor(ref)
-      const carried = carriedRepsFor({ blank, nudged: blank.source === 'carried' && !!nudgeFor(ref), loggedWorkingSets: existingLogs, prescribedReps })
-      if (carried != null) return carried
-      // The same weight typed or filled (a testing week's "About right") copies the set just done (set-row.ts).
-      const typedKg = inputFor(ref).weight
-      const same = typedKg ? sameWeightRepsFor({ weightKg: Number(typedKg), setNumber: ref.setNumber, loggedWorkingSets: existingLogs, prescribedReps }) : null
-      if (same != null) return same
-    }
-    return defaultRepsFor(ref)
+    if (isWarm(ref) || isDrop(ref)) return defaultRepsFor(ref)
+    const typedKg = inputFor(ref).weight
+    const ghost = ghostFor(ref)
+    const blank = plainWorkingBlankFor(ref)
+    return blankWorkingRepsFor({ setNumber: ref.setNumber, blank, nudged: blank.source === 'carried' && !!nudgeFor(ref), typedKg: typedKg ? Number(typedKg) : null,
+      loggedWorkingSets: existingLogs, lastTimeReps: ghost ? Number(ghost.reps_completed) : null, prescribedReps })
   }
   const drivingGhostFor = (ref: SetRef) => {
     const g = ghostFor(ref)
@@ -761,8 +758,8 @@ export function SetGrid({
     const input = inputFor(ref)
     const ghost = drivingGhostFor(ref)
 
-    // Reps: typed -> ghost (repeat-last-week's tap-the-check convenience) ->
-    // the PRESCRIBED top of the range (11 Dec 2026) -> reject with a visible row error.
+    // Reps: typed -> what the empty box shows (blankRepsFor: the set just done, else the PRESCRIBED top of the
+    // range, 11 Dec 2026) -> reject with a visible row error.
     // Reps of 0 (or nothing to fall back on) is never a valid "completed"
     // signal, no matter what weight is present — closes the gap where a
     // weight-only tap silently committed "0 reps" as a done set (it fed the

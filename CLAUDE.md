@@ -1966,6 +1966,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   the forecast, so the plan never climbs after a session the card holds, nor while a red flag's quiet holds; the coach
   sees his pick; the two answers are the weights the row will show (both on one weight: no question), "a hand" on a
   dumbbell lift; a rebuild carries a forecast as a forecast.** `test:forecast-holds`, `docs/handover/weekly-progression-w7.md`
+- **A promise on the card is kept (the lead's decisions, CSCS, 22 Dec 2026; `docs/plans/weights-that-rise.md`)**: the box, the
+  tick, the Log set button and the watch offer the top of TODAY'S range on a first set, never last time's reps under it; "N
+  on every set, then up" is one number (up to 20) that stands through the week, the deload and a missed week; the card
+  holds a lift to its block's OPENING range; the weight comes from the prescribed sets that reached the range; "Too easy"
+  never gives less than another answer; a close variation is priced from its sister lift. It NARROWS "2 steps past the top +
+  2" and the 4 Dec "at the plan's weight it counts". **`measure:load-progression` ticker figures before 22 Dec 2026 are not
+  comparable.** `test:weights-that-rise`, `verify:rep-target`, `measure:weights-rise`
 - **A WEEK HELD AT THE CAP REPEATS EXACTLY, so `frozen_week` counts high by design (the lead's rulings, 18 Dec 2026):** a
   week held at the backstop or the estimate, and a forced or stated week the cap (`printedClimbCapKg`) binds, repeats the
   week before, weight AND reps, and a cap that binds rounds DOWN to the plate (`capToPlateKg`, the one place). The scorer's

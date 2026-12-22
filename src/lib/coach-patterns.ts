@@ -14,7 +14,7 @@
 //     own question, so the signal is his answer, not a guess from his numbers.
 // ---------------------------------------------------------------------------
 
-import { effortFromRpe } from './lift-effort'
+import { EFFORT_RPE } from './lift-effort'
 
 export interface PatternSet { exercise_name: string; date: string; weight_kg: number | null; reps_completed: number | null; is_warmup?: boolean; unit?: string; drop_index?: number | null; rpe?: number | null; set_number?: number }
 export interface EatenProteinDay { protein: number; meals: number }
@@ -109,12 +109,13 @@ export function lowProtein(byDate: Record<string, EatenProteinDay> | null, today
 /**
  * "Too hard" on a lift's effort question three or more times in the seven days to today. The answer is kept as the
  * effort on the lift's last working set (lift-effort.ts), so it is read back the same way: one lift on one day counts
- * once, however many of its sets carry it.
+ * once, however many of its sets carry it. THE TAP ITSELF (EFFORT_RPE.hard): the testing week's "How was set 1?" asks for
+ * sets near the limit, so its Hard (9.5) is the week working, not a lift marked too hard (22 Dec 2026).
  */
 export function tirednessBuilding(sets: readonly (PatternSet & { rpe?: number | null })[], today: string): number | null {
   const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() - 6)
   const from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  const hard = new Set(sets.filter(s => !s.is_warmup && s.date >= from && s.date <= today && effortFromRpe(s.rpe) === 'hard').map(s => `${s.exercise_name}|${s.date}`))
+  const hard = new Set(sets.filter(s => !s.is_warmup && s.date >= from && s.date <= today && Number(s.rpe) >= EFFORT_RPE.hard).map(s => `${s.exercise_name}|${s.date}`))
   return hard.size >= 3 ? hard.size : null
 }
 

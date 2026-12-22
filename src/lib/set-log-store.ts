@@ -1423,6 +1423,7 @@ export function retryFailedSet(params: {
 
 /** How long the last-session read may take before the phone answers from what it holds. */
 const LAST_SESSION_READ_MS = END_PATH_LIMIT_MS / 2 // one source for every limit (W8 review item 6)
+const LIFT_ROWS_PAGE = 60
 
 /**
  * The trainee's most recent session for an exercise strictly before
@@ -1460,7 +1461,32 @@ export async function getLastSessionSets(
    * 158d55b, item 1: a ramp slot whose gap came from such an answer is not known). */
   opts: { throwOnFail?: boolean; onFail?: () => void } = {},
 ): Promise<ExerciseSetLog[]> {
+  return latestSessionOf((await readLiftRows(userId, exerciseId, beforeDate, opts)).rows, userId, exerciseId, beforeDate)
+}
+
+/**
+ * THE SAME ANSWER, SESSION AFTER SESSION, OFF ONE READ (22 Dec 2026): the next weight looks back over several sessions of
+ * a lift, and a server read for each would keep a phone in a gym waiting. The rows of the first read answer the later
+ * dates; it reads again only past the end of a full page (its oldest session may be cut in half).
+ */
+export function lastSessionReader(userId: string, exerciseId: string, opts: { onFail?: () => void } = {}): (beforeDate: string) => Promise<ExerciseSetLog[]> {
+  let held: { rows: ServerSetRow[]; before: string; more: boolean } | null = null
+  return async beforeDate => {
+    if (held && beforeDate <= held.before) {
+      const sets = latestSessionOf(held.rows.filter(r => r.completed_at < beforeDate), userId, exerciseId, beforeDate)
+      const oldest = held.rows.reduce((m, r) => (r.completed_at < m ? r.completed_at : m), '9').slice(0, 10)
+      if (!held.more || (sets.length > 0 && sets[0].date > oldest)) return sets
+    }
+    const got = await readLiftRows(userId, exerciseId, beforeDate, opts)
+    held = { ...got, before: beforeDate }
+    return latestSessionOf(got.rows, userId, exerciseId, beforeDate)
+  }
+}
+
+/** One page of a lift's working sets before a date (malformed rows, drops and circuit sets out); `more`: the page was full. */
+async function readLiftRows(userId: string, exerciseId: string, beforeDate: string, opts: { throwOnFail?: boolean; onFail?: () => void }): Promise<{ rows: ServerSetRow[]; more: boolean }> {
   let serverRows: ServerSetRow[] = []
+  let more = false
   try {
     const read = supabase
       .from('exercise_set_logs')
@@ -1470,7 +1496,7 @@ export async function getLastSessionSets(
       .eq('is_warmup', false)
       .lt('completed_at', beforeDate)
       .order('completed_at', { ascending: false })
-      .limit(60)
+      .limit(LIFT_ROWS_PAGE)
     // NEVER WAIT ON A GYM'S SIGNAL (his report 27 Nov 2026: a swap sat on "Applying…" with no signal). The client
     // retries a read three times with no limit on each; past this the pending-only view below answers.
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -1478,6 +1504,7 @@ export async function getLastSessionSets(
     const answered = await Promise.race([read, late]).finally(() => clearTimeout(timer))
     const data = lastSessionRowsOrThrow(answered, opts.throwOnFail)
     if (answered.error) opts.onFail?.()
+    more = (data?.length ?? 0) >= LIFT_ROWS_PAGE
     // Malformed rows are filtered out BEFORE picking "the latest session" —
     // a session that's entirely malformed (e.g. an old chat-logged 0kg entry)
     // must be skipped in favor of the last session with real data, not
@@ -1495,7 +1522,11 @@ export async function getLastSessionSets(
     opts.onFail?.()
     // Offline — pending-only view below.
   }
+  return { rows: serverRows, more }
+}
 
+/** The latest session strictly before `beforeDate` in those rows and the phone's own unsent sets, merged. */
+function latestSessionOf(serverRows: readonly ServerSetRow[], userId: string, exerciseId: string, beforeDate: string): ExerciseSetLog[] {
   const pendingSets = loadPending()
     .filter((op): op is { kind: 'upsert'; set: PendingSet } => op.kind === 'upsert')
     .map(op => op.set)

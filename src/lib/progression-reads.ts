@@ -8,10 +8,11 @@
 // progression-engine moves the weight by.
 // ---------------------------------------------------------------------------
 import { getExerciseEntry } from './exercise-db'
-import { categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg } from './load-prescription'
+import { categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, smallestStepKg } from './load-prescription'
 import { stuckLifts, type PatternSet, type PrescribedFor } from './coach-patterns'
 import { readProgression, type LiftSession, type ProgressionRead, type WeekKind } from './progression-options'
-import { tooEasyMove } from './progression-engine'
+import { tooEasyMove, isSmallLoad } from './progression-engine'
+import { repsFirstTarget } from './reps-first'
 import type { LifterContext } from './lifter-context'
 
 /** A lift's sessions, oldest first, working sets only (the same filter coach-patterns uses). */
@@ -51,10 +52,15 @@ export function stuckLiftReads(input: {
   return stuckLifts(input.sets, 3, input.prescribed).map(s => {
     const sessions = liftSessionsOf(input.sets, s.name)
     const last = sessions[sessions.length - 1]
-    const p = last ? input.prescribed(s.name, last.date) ?? input.prescribed(s.name, input.today) : null
+    // THE NUMBER THE CARD NAMES (22 Dec 2026, reps-first.ts): the range the lift opened this weight at, not this week's
+    // climbed one, and on a small load the reps that earn its step. One lift, one number, in the chat and on the card.
+    const asked = sessions.filter(x => Math.max(...x.sets.map(y => y.w)) === s.weightKg).map(x => input.prescribed(s.name, x.date)).filter(x => x != null)
+    const p = asked.sort((a, b) => a.repsMin - b.repsMin)[0] ?? (last ? input.prescribed(s.name, input.today) : null)
+    const entry = getExerciseEntry(s.name)
+    const repsTop = p && entry && isExternallyLoaded(entry) && isSmallLoad(s.weightKg, s.name) ? repsFirstTarget(s.weightKg, smallestStepKg(entry), [p.repsMin, p.repsMax]) : p?.repsMax ?? null
     const { step, floor } = stepAndFloor(s.name, s.weightKg)
     return readProgression({
-      lift: s.name, sessions, repsMin: p?.repsMin ?? null, repsTop: p?.repsMax ?? null,
+      lift: s.name, sessions, repsMin: p?.repsMin ?? null, repsTop,
       weekKind: input.weekKind, mainLift: input.mainLift(s.name), stepKg: step, floorKg: floor,
       // WHAT TOO EASY WILL DO FOR HIM (the lead's review of batch 1, 2c/3a): the card's own answer, so no line promises 10%.
       easyMove: tooEasyMove(s.weightKg, s.name, input.lifter ?? {}),
