@@ -21,8 +21,7 @@ import { buildWarmup, getWarmupReserveSeconds, rebuildWarmup, resolveLoadFields,
 import { ESTIMATE_CEILING_BASIS, prescribeLoad, prescribeAddedLoad, categorize, getLoadIncrementKg, isExternallyLoaded, getEquipmentFloorKg, loadingMode, roundToPlate, formatLoad, labelModeForEntry, isPerSideLoad, hasKnownWorkingWeight, unverifiedRampStepKg, isolationTargetBelowFloor, resizePerSetLoads, resolveBodyBasis, prescribeAssistance, assistanceGuidance, isImprovisedLoadImplement, IMPROVISED_IMPLEMENT_CEILING_KG, type KnownWorkingWeights, DELOAD_LOAD_FRACTION, pairPriceFactor, shownLoadSource, testingWeekFactor, impliedMaxKg, weightForMaxKg, smallestStepKg, smallLoadStepShare, printedClimbCapKg, printedWeeklyStepKg, capToPlateKg, statedClimbKg } from './load-prescription'
 import {
   getPhaseSequence, getPhaseConfig, rotateVariation, resolveTargetRpe,
-  shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase,
-} from './periodization'
+  shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase, noteForEffort } from './periodization'
 import { rebuildLoadForExercise, holdLatePregnancyWeek, helpHolds, planWeekIsLate } from './late-pregnancy-hold'
 import { snapPlanStart, planWeekStartDate } from './plan-week'
 import { hasHealthCondition, healthCautionApplies, healthConditionsKnown, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
@@ -11601,7 +11600,8 @@ export function generateMesocycle(
           const phaseNote = loadless ? phaseConfig.coach_note_loadless : phaseConfig.coach_note
           // No dieting talk on a pregnant plan (15 Nov 2026): her calories are maintenance.
           const goalNote = noteForProfile(loadless ? policy.coachNoteLoadless : policy.coachNote, profile) ?? ''
-          return [
+          // ...and never a harder effort than the week's own sets (periodization.ts noteForEffort).
+          return noteForEffort([
             // A DELOAD SAYS IT ONCE. This used to open with its own "Deload
             // week — volume is deliberately cut so you arrive at the next
             // block recovered" and then append buildProgressionNote's
@@ -11627,7 +11627,7 @@ export function generateMesocycle(
                   ? `${phaseNote} ${goalNote}`
                   : phaseNote,
             buildProgressionNote(w, isDeload, isCalibrationWeek, policy, loadless, days.some(d => d.exercises.some(e => e.calibration_ramp === 'first'))),
-          ].filter(Boolean).join(' ')
+          ].filter(Boolean).join(' '), days.flatMap(d => d.exercises.filter(e => e.tier !== 'tier_0_primer').map(e => e.intensity)))
         })(), runNote].filter(Boolean).join(' '),
         label: isDeload
           ? `Week ${weekCounter} — ${phaseConfig.label}: Deload`

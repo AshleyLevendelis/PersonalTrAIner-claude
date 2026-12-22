@@ -711,6 +711,28 @@ export async function nextSessionLines(
 }
 
 /**
+ * THE NUMBER THE CARD NAMES FOR A LIFT ("17 on every set, then up", "10 on every set moves the weight up"), for the coach
+ * (22 Dec 2026): he was told 17 in the chat under a card that said 20, because the chat worked its own out. The card itself
+ * is asked, for the day each lift next comes up, today first. A lift with no such line, or a read that fails, has none.
+ */
+export async function cardGoalReps(input: CardWeightsInput, names: readonly string[], reads: CardWeightsReads = REAL_READS): Promise<Map<string, number>> {
+  const out = new Map<string, number>()
+  const left = new Set(names)
+  for (let i = 0; i <= 13 && left.size > 0; i++) {
+    const date = addDaysIso(input.today, i)
+    const at = i === 0 ? { week: input.liveWeek, days: input.liveWeekPlan } : planDaysForDate(date, input.today, input.liveWeekPlan, input.mesocycle ?? undefined, input.planCreatedAt ?? undefined)
+    const day = i === 0 && input.workout ? input.workout : at.days.find(d => d.day === WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()])
+    const here = day?.exercises.filter(e => left.has(e.name)) ?? []
+    if (!day || here.length === 0) continue
+    for (const e of here) left.delete(e.name)
+    const week = at.week != null ? input.mesocycle?.find(w => w.week_number === at.week) : undefined
+    const card = await todaysCardWeights({ ...input, today: date, liveWeek: at.week ?? input.liveWeek, workout: { ...day, exercises: here }, liveWeekPlan: at.days, currentWeek: week ?? input.currentWeek, layoff: i === 0 ? input.layoff : NO_LAYOFF_STATUS }, reads).catch(() => null)
+    for (const e of here) { const n = card?.notes[e.name]?.goalReps; if (n != null) out.set(e.name, n) }
+  }
+  return out
+}
+
+/**
  * THE LAST BLOCK'S HOLD, SAID ONLY WHILE IT IS TODAY'S WEIGHT (22 Dec 2026): "Held steady at 40kg" stood over a card that
  * had moved on to 42.5 from his log. The printed number is the held one, so a card weight that differs has its own line.
  */

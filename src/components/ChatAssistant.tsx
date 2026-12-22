@@ -143,7 +143,7 @@ import { whyCardioInPlan, whyConditioningExercise } from '@/lib/why-cardio'
 import { isStartingOut } from '@/lib/starting-out'
 import { ask, whichOne, didNotSave, EASE_OFF_HALF_SAVED, easeOffHalfSaved, STAND_INS_NOT_BACK, STAND_INS_PART_BACK, STAND_INS_PART_BACK_UNREAD, bestReadingOf, recordPhrase, weeksOnPlanSentence, turnedDownLine, whenSaid, NOT_LOADED_YET, WEEK_NOT_LOADED, RECEIPTS, RECEIPTS_UNDONE, SESSION_KIND_BLOCK_ADDED, sessionKindOtherDayDone, LOG_WORDS, OFFER_UNREACHABLE, SCOPE, MORE_MEALS, DAY_MOVE, REBALANCE, PLAN_RESTART, layoffCardLine, coachShortcutLabel, opensTodaysSession, READY_YES, READINESS_WORDS } from '@/lib/coach-voice'
 import { layoffStatus, NO_LAYOFF, easesWeights, type LayoffStatus } from '@/lib/layoff'
-import { buildCoachLiftDoses, cardWeightsForChat, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
+import { beltLiftNames, buildCoachLiftDoses, cardWeightsForChat, coachLoadSourceKey, coachLoadSourceWords, liveLoadFactsFromCard, type LiveLoadFacts } from '@/lib/coach-load-source'
 import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from '@/lib/dose-ask'
 import { restartStillOffered } from '@/lib/plan-restart'
 import { getLastWorkingSessionDate, getSetsForDates, readSetsForDate, ensureSessionSynced, writeHistoricalSession, type SaveSetInput } from '@/lib/set-log-store'
@@ -2645,6 +2645,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       lift_doses: liftDoses,
       // What a set told without a weight is logged at (today-card-weight.ts), and the plan week the server falls back to.
       today_card_weights: cardWeightsForChat(cardRows, activeSession.setsFor),
+      belt_lifts: beltLiftNames(),
       live_week: activeSession.liveWeek,
       /**
        * HER LOCAL TIME, IN WORDS, from the one place that decides what part of
@@ -3414,6 +3415,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       weekKind: weekKindOf(mesocycle.find(m => m.week_number === openerWeek)),
       mainLift: name => liveWeekDays.some(d => d.exercises.some(e => e.name === name && e.tier === 'tier_1_primary')),
       lifter: lifterContextOf(profile),
+      cardGoal: name => liveLoadsRef.current?.goals?.get(name),
     })
     const patterns = coachPatternLines({
       progression: stuckReads.map(progressionFactLine),
@@ -3433,9 +3435,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const todayDay = todayMovedFrom ? todayMovedFrom.dayName : activeSession.dayName
     const row = liveWeekDays.find(d => d.day === todayDay)
     if (!profile.id || !row) return null
-    const { todaysCardWeights, readEasySteps } = await import('@/lib/todays-card-weights')
-    const w = await todaysCardWeights({ profileId: profile.id, today: activeSession.date, liveWeek: openerWeek, workout: row, liveWeekPlan: liveWeekDays, mesocycle, planCreatedAt: planCreatedAt ?? profile.created_at, currentWeek: mesocycle.find(m => m.week_number === openerWeek), profile: poolProfile, layoff: breakStatus })
-    return liveLoadFactsFromCard(w, easesWeights(breakStatus), readEasySteps(profile.id, activeSession.date))
+    const { todaysCardWeights, readEasySteps, cardGoalReps } = await import('@/lib/todays-card-weights')
+    const cardInput = { profileId: profile.id, today: activeSession.date, liveWeek: openerWeek, workout: row, liveWeekPlan: liveWeekDays, mesocycle, planCreatedAt: planCreatedAt ?? profile.created_at, currentWeek: mesocycle.find(m => m.week_number === openerWeek), profile: poolProfile, layoff: breakStatus }
+    const w = await todaysCardWeights(cardInput)
+    // The number his card names for each stuck lift, so the coach never works out another.
+    const stuck = stuckLifts(recentLogsRef.current, 3, prescriptionLookup(planForDate)).map(s => s.name)
+    const goals = stuck.length > 0 ? await cardGoalReps(cardInput, stuck).catch(() => undefined) : undefined
+    return { ...liveLoadFactsFromCard(w, easesWeights(breakStatus), readEasySteps(profile.id, activeSession.date)), ...(goals ? { goals } : {}) }
   }
   // READ IN THE BACKGROUND, kept for the next message: when the chat opens, when today or the break status changes,
   // and again after each reply (the card may have moved: a set logged, a weight changed). A read that never answers

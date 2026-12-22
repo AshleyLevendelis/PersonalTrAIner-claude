@@ -86,8 +86,8 @@ async function main() {
   const reset = () => { memory = { landing: null }; live = old; saves = []; shown = 0; paused = false; readFails = false; saveFails = false; mem.clear() }
 
   console.log('\n1. Which versions are safety fixes, and when one is pending')
-  check('the current bump (D1, the testing week\'s first-session weights) is marked a safety fix; every marked version exists',
-    PLAN_ENGINE_VERSION === 6 && SAFETY_FIX_VERSIONS.includes(6) && SAFETY_FIX_VERSIONS.every(v => v >= 1 && v <= PLAN_ENGINE_VERSION), SAFETY_FIX_VERSIONS)
+  check('version 6 (D1, the testing week\'s first-session weights) is marked a safety fix, 7 (22 Dec) is an offer; every marked version exists',
+    PLAN_ENGINE_VERSION === 7 && SAFETY_FIX_VERSIONS.includes(6) && !SAFETY_FIX_VERSIONS.includes(7) && SAFETY_FIX_VERSIONS.every(v => v >= 1 && v <= PLAN_ENGINE_VERSION), SAFETY_FIX_VERSIONS)
   check('a plan ahead below a safety version has it pending; one at today\'s version has none',
     pendingSafetyFix(old, ahead) === 6 && pendingSafetyFix(current, ahead) === null, [pendingSafetyFix(old, ahead), pendingSafetyFix(current, ahead)])
   check('ANOTHER VERSION STAYS AN OFFER: with no safety version above the plan\'s, nothing is pending (the offer is unchanged)',

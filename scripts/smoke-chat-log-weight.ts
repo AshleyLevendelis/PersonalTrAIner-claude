@@ -60,6 +60,30 @@ check("...and is said as a belt, never 0kg", /\+?5/.test(r.reply ?? "") && !/@ 0
 await turn("did set 2 of pull-ups, 8 reps with 10kg", { name: "log_workout_set", args: { exercise_name: "Pull-Ups", set_number: 2, reps: 8, weight_kg: 10 } });
 check("a weight he gives on a belted lift is what he hung, never the weight of the lift", written[0]?.weight_kg === 0 && written[0]?.added_load_kg === 10, written);
 
+// A ROW THAT BUILDS UP is saved as it builds up, and a set by its own number (22 Dec 2026): squats 50 / 55 / 60 were saved at
+// 50 three times, so the next card said 52.5 where tapping the sets gives 62.5.
+const UP = { today_card_weights: [{ name: "Barbell Squats", kg: 50, per_set: [50, 55, 60] }] };
+r = await turn("did my squats, 3 sets of 9", { name: "log_workout_session", args: { logs: [{ exercise_name: "Barbell Squats", sets_completed: 3, reps_completed: 9 }] } }, UP);
+check("squats that build up 50 / 55 / 60, told as 3 sets of 9: saved at 50, 55 and 60", JSON.stringify(written.map(w => w.weight_kg)) === "[50,55,60]", written.map(w => w.weight_kg));
+check("...and the reply says the three weights", /50, 55, 60kg/.test(String(r.reply ?? "")), r.reply);
+await turn("did set 3 of squats, 9 reps", { name: "log_workout_set", args: { exercise_name: "Barbell Squats", set_number: 3, reps: 9 } }, UP);
+check("...set 3 on its own: 60", written[0]?.weight_kg === 60, written);
+await turn("did 5 sets of squats, 9 reps", { name: "log_workout_session", args: { logs: [{ exercise_name: "Barbell Squats", sets_completed: 5, reps_completed: 9 }] } }, UP);
+check("...two more than the row has: at its top", JSON.stringify(written.map(w => w.weight_kg)) === "[50,55,60,60,60]", written.map(w => w.weight_kg));
+await turn("3 sets of 9 at 45", { name: "log_workout_session", args: { logs: [{ exercise_name: "Barbell Squats", sets_completed: 3, reps_completed: 9, weight_kg: 45 }] } }, UP);
+check("...a weight he states is his, every set", JSON.stringify(written.map(w => w.weight_kg)) === "[45,45,45]", written.map(w => w.weight_kg));
+// A BELT IS A BELT ON ANY DAY: a rest day, his own workout, or a card not read in time holds no row for it.
+const belted = (extra: Record<string, unknown> = {}) => ({ name: "log_workout_session", args: { logs: [{ exercise_name: "Pull-Ups", sets_completed: 3, reps_completed: 8, weight_kg: 10, ...extra }] } });
+const REST = { today_card_weights: [], belt_lifts: ["Pull-Ups", "Chin-Ups", "Chest Dips"] };
+await turn("3x8 pull-ups with 10kg on the belt", belted(), REST);
+check("pull-ups with 10 kg on the belt, with no pull-ups on today's card: bodyweight and +10", written.length === 3 && written.every(w => w.weight_kg === 0 && w.is_bodyweight === true && w.added_load_kg === 10), written);
+await turn("3x8 pull-ups with 10kg on the belt", belted({ is_bodyweight: true }), REST);
+check("...and when the coach also marks it bodyweight, the 10 kg is kept", written.length === 3 && written.every(w => w.added_load_kg === 10), written);
+await turn("3x8 pullups with 10kg", { name: "log_workout_session", args: { logs: [{ exercise_name: "pull ups", sets_completed: 3, reps_completed: 8, weight_kg: 10 }] } }, REST);
+check("...however the lift is spelled", written.length === 3 && written.every(w => w.added_load_kg === 10), written);
+await turn("3x8 bench at 60", { name: "log_workout_session", args: { logs: [{ exercise_name: "Barbell Bench Press", sets_completed: 3, reps_completed: 8, weight_kg: 60 }] } }, REST);
+check("...and a lift that takes no belt keeps its weight", written.length === 3 && written.every(w => w.weight_kg === 60 && !w.added_load_kg), written);
+
 logs = [{ weight_kg: 20, drop_index: 0, circuit: true }, { weight_kg: 47.5, drop_index: 0 }];
 const pulldown = { name: "log_workout_set", args: { exercise_name: "Lat Pulldown", set_number: 1, reps: 10 } };
 await turn("did set 1 of lat pulldown, 10 reps", pulldown);

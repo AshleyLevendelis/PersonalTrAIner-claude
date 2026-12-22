@@ -16,7 +16,7 @@
 // then his own log, then the plan's stored source.
 // ---------------------------------------------------------------------------
 import type { Exercise, WorkoutDay } from './types'
-import { getExerciseEntry, getExerciseId } from './exercise-db'
+import { EXERCISE_DATABASE, getExerciseEntry, getExerciseId } from './exercise-db'
 import { carriedWeightFor, type CarrySet } from './set-row'
 import type { CardWeight } from '../../supabase/functions/_shared/today-card-weight'
 import { easyAskQuestion, pickedEasyStep, type EasyAsk } from './easy-ask'
@@ -39,6 +39,8 @@ export interface LiveLoadFacts {
   bodyweightNext?: ReadonlyMap<string, string>
   /** Today's lifts the card is asking about ("That looked easy last time..."), by name, with the question (playbook). */
   easyAsk?: ReadonlyMap<string, string>
+  /** For his stuck lifts, the number the card names (todays-card-weights.ts cardGoalReps), by name. */
+  goals?: ReadonlyMap<string, number>
   /** Today's lifts where he has ANSWERED that question on the card, by name, with the weight he picked (N2). */
   easyPicked?: ReadonlyMap<string, number>
 }
@@ -210,7 +212,16 @@ export function cardWeightsForChat(rows: readonly Exercise[] | null | undefined,
     const next = Math.max(0, ...logged.map(s => s.set_number)) + 1
     const carry = carriedWeightFor(next, logged, ex.per_set_load?.map(s => s.load_kg))
     const belt = getExerciseEntry(ex.name)?.accepts_added_load === true
-    const kg = carry ? (carry.kg > 0 ? carry.kg : null) : ex.per_set_load?.[next - 1]?.load_kg ?? ex.suggested_load_kg ?? null
-    return belt ? { name: ex.name, kg: null, added_kg: carry ? kg : ex.suggested_added_load_kg ?? null, belt: true } : { name: ex.name, kg }
+    const plan = ex.per_set_load?.map(s => s.load_kg)
+    const kg = carry ? (carry.kg > 0 ? carry.kg : null) : plan?.[next - 1] ?? ex.suggested_load_kg ?? null
+    if (belt) return { name: ex.name, kg: null, added_kg: carry ? kg : ex.suggested_added_load_kg ?? null, belt: true }
+    // SET BY SET WHERE THE ROW BUILDS UP (22 Dec 2026), each as its own box holds it, and the server takes the one for the set.
+    const each = plan && new Set(plan).size > 1 ? plan.map((own, i) => { const c = carriedWeightFor(i + 1, logged, plan); return c && c.kg > 0 ? c.kg : own }) : null
+    return { name: ex.name, kg, ...(each ? { per_set: each } : {}) }
   })
+}
+
+/** THE LIFTS THAT TAKE A BELT, by name, sent every turn: a rest day or a card not read in time has no rows to say so. */
+export function beltLiftNames(): string[] {
+  return EXERCISE_DATABASE.filter(e => e.accepts_added_load === true).map(e => e.name)
 }
