@@ -599,7 +599,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   const setsPlanned = shared?.planned ?? data.session.setsPlanned
   // EVERY SET LOGGED AND THE SESSION STILL OPEN (22 Dec 2026: "Continue session · ~0 min left"): what is left is Finish.
   const toFinish = activeSession.status === 'running' && setsPlanned > 0 && setsLogged >= setsPlanned && todayCell?.state !== 'swapped'
-  const status = toFinish ? 'in_progress' : data.session.status
+  // STARTED ON EXERCISE IS STARTED HERE TOO, before the first set: it said "Start" over a session already running.
+  const status = toFinish || (data.session.status === 'not_started' && activeSession.status === 'running') ? 'in_progress' : data.session.status
   const done = status === 'done'
   const card = done ? readSessionSummary(profile.id, data.today) : null
   // PRs: the finish card's own list when this phone has it (what she was told
