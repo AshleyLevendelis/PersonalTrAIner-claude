@@ -205,8 +205,8 @@ try {
 const PERSONA = new URLSearchParams(location.search).get('persona')
 const PERSONAS: Record<string, Record<string, unknown>> = {
   // Someone who said they enjoy HIIT, and circuits: the generator writes an EMOM and a circuit after lifting (verify:circuit-day).
-  'enjoys-hiit': { fitness_goal: 'conditioning', conditioning_preference: 'enjoy', enjoyed_training: ['hiit'] },
-  'enjoys-circuits': { fitness_goal: 'conditioning', conditioning_preference: 'enjoy', enjoyed_training: ['circuits'] },
+  'enjoys-hiit': { fitness_goal: 'conditioning', conditioning_preference: 'love', enjoyed_training: ['hiit'] },
+  'enjoys-circuits': { fitness_goal: 'conditioning', conditioning_preference: 'love', enjoyed_training: ['circuits'] },
   'home-beginner': { display_name: 'Jo', gender: 'female', age: 34, weight_kg: 68, height_cm: 165, training_experience: 'beginner',
     equipment_access: 'home_gym', training_style: 'hybrid', fitness_goal: 'fat_loss', session_duration_preference: '30-45' },
   'older-novice': { display_name: 'Pat', gender: 'male', age: 64, weight_kg: 84, height_cm: 175, training_experience: 'novice',
