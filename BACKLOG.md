@@ -284,7 +284,7 @@ Newest first. One line each.
   VERIFIED: `verify:circuit-day` (new, the whole app booted, 89 checks), `test:circuit-scoring` 97 -> 163, `verify:theme-screens`
   with the timer; broken on purpose, 76 of 76 were seen by the gates and 30 of 30 by the drivers. Older gates corrected, not loosened: the
   ones that pinned the old wording, a swap ticked at once, or a workout waiting for its Finish; `test:watch-own`'s circuit held
-  one move of its four, which no plan does. SWEEP_LINE
+  one move of its four, which no plan does.
   NEW WORDING FOR HIS SIGN-OFF: "Today · still to do", "Still to do. Squat & Legs stays on the plan if you still want it",
   "Finished in" / "Hit the cap", "You saved 4 rounds today. Saving changes it.", "Delete this score? Its log comes off that day
   too.", "Last time, 10 minutes: 5 rounds · today, 18 minutes: 8 rounds", "I couldn't read that day's sets, so nothing was

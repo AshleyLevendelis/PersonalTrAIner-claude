@@ -322,8 +322,11 @@ console.log('\n1. The libraries are cached separately from the app')
   // RAISED 22 Dec 2026 for the weights that rise (reps-first.ts, the card's read of what he proved, the close variation's
   // price; his next weight is on the first screen): main measured in a worktree 609 / 765 / 2029 / 4495 (0-1 left each),
   // MEASURED 612 / 769 / 2040 / 4506 here, so +1 each.
-  headroom('a deploy re-downloads', appGzip, 613, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 613`, appGzip < 613, appGzip)
+  // RAISED 22 Dec 2026 for the weights, rest timer, circuits and screens joined onto main (a held weight said on the card,
+  // the circuit's own score and sets, the rest bar, every swap option priced): the line above was main's, MEASURED
+  // 630 / 786 / 2088 / 4585 on the join, so +1 each.
+  headroom('a deploy re-downloads', appGzip, 631, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 631`, appGzip < 631, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -504,9 +507,12 @@ console.log('\n2b. The coach is not on the path to first paint')
   // RAISED 22 Dec 2026 for the weights that rise (reps-first.ts, the card's read of what he proved, the close variation's
   // price; his next weight is on the first screen): main measured in a worktree 609 / 765 / 2029 / 4495 (0-1 left each),
   // MEASURED 612 / 769 / 2040 / 4506 here, so +1 each.
-  headroom('first paint fetches', firstLoadGzip, 770, 'kB gzipped')
+  // RAISED 22 Dec 2026 for the weights, rest timer, circuits and screens joined onto main (a held weight said on the card,
+  // the circuit's own score and sets, the rest bar, every swap option priced): the line above was main's, MEASURED
+  // 630 / 786 / 2088 / 4585 on the join, so +1 each.
+  headroom('first paint fetches', firstLoadGzip, 787, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 770, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 787, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -772,7 +778,10 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 22 Dec 2026 for the weights that rise (reps-first.ts, the card's read of what he proved, the close variation's
   // price; his next weight is on the first screen): main measured in a worktree 609 / 765 / 2029 / 4495 (0-1 left each),
   // MEASURED 612 / 769 / 2040 / 4506 here, so +1 each.
-  const APP_CHUNK_BUDGET_KB = 2041
+  // RAISED 22 Dec 2026 for the weights, rest timer, circuits and screens joined onto main (a held weight said on the card,
+  // the circuit's own score and sets, the rest bar, every swap option priced): the line above was main's, MEASURED
+  // 630 / 786 / 2088 / 4585 on the join, so +1 each.
+  const APP_CHUNK_BUDGET_KB = 2089
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1304,7 +1313,10 @@ console.log('\n3. Nothing has crept back up')
   // RAISED 22 Dec 2026 for the weights that rise (reps-first.ts, the card's read of what he proved, the close variation's
   // price; his next weight is on the first screen): main measured in a worktree 609 / 765 / 2029 / 4495 (0-1 left each),
   // MEASURED 612 / 769 / 2040 / 4506 here, so +1 each.
-  const TOTAL_BUDGET_KB = 4507
+  // RAISED 22 Dec 2026 for the weights, rest timer, circuits and screens joined onto main (a held weight said on the card,
+  // the circuit's own score and sets, the rest bar, every swap option priced): the line above was main's, MEASURED
+  // 630 / 786 / 2088 / 4585 on the join, so +1 each.
+  const TOTAL_BUDGET_KB = 4586
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
