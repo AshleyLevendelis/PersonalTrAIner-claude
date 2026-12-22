@@ -106,6 +106,7 @@ const list = (xs: (string | number)[]) => (xs.length < 2 ? String(xs[0] ?? '') :
 const everySet = (n: number) => (n === 1 ? 'your set' : n === 2 ? 'both sets' : `all ${count(n)} sets`)
 const range = (low: number, high: number) => (low === high ? `${low}` : `${low} to ${high}`)
 const reps = (n: number) => `${n} ${n === 1 ? 'rep' : 'reps'}`
+const few = (n: number) => `${count(n)} ${n === 1 ? 'rep' : 'reps'}`
 
 function seconds(s: number): string {
   if (s >= 120 && s % 60 === 0) return `${s / 60} minutes`
@@ -113,6 +114,9 @@ function seconds(s: number): string {
   if (s === 60) return 'a minute'
   return `${s} seconds`
 }
+
+/** "2 minutes' rest", "90 seconds' rest". */
+const restWords = (s: number) => (s === 60 ? "minute's rest" : `${seconds(s)}' rest`)
 
 function dayAfter(date: string, n: number): string {
   const d = new Date(`${date}T00:00:00Z`)
@@ -170,10 +174,12 @@ const shortSet: Build<'short_set'> = d => {
     : `Your last ${d.lift.set} set came in at ${d.last}, ${count(d.short)} short of the ${d.low} you were after`
   if (d.rest) {
     if (!d.fell || !whole(d.rest.gap, 1, 600) || !whole(d.rest.want, 1, 600) || d.rest.gap >= d.rest.want) return null
-    return { noticed: `${noticed}.`, means: `It came about ${seconds(d.rest.gap)} after the one before.`, action: `Take the full ${seconds(d.rest.want)} before it next time.`, names, keys: ['rest', 'minute', 'second'], way: 'same' }
+    return { noticed: `${noticed}.`, means: `It came about ${seconds(d.rest.gap)} after the one before.`, action: `Take the full ${restWords(d.rest.want)} before it next time.`, names, keys: ['rest', 'minutes', "minutes'", 'seconds'], way: 'same' }
   }
   // No short rest in the log, so no cause is named: the next card's own answer is the thing to do.
-  if (!nextOk(d.next) || d.next.way === 'up' || d.next.lighterWeek || d.next.newBlock || d.next.choose) return null
+  if (!nextOk(d.next)) return null
+  if (d.next.lighterWeek) return { noticed: `${noticed}.`, action: `Next time is your lighter week${d.next.w.k === 'load' || d.next.w.k === 'belt' ? `, at ${d.next.w.words}` : ''}: keep that one easy and go again after it.`, names, keys: ['light', 'lighter', 'easy'], way: 'down' }
+  if (d.next.way === 'up' || d.next.newBlock || d.next.choose) return null
   const then = weightNext(d.next)
   const action = d.careful ? `${then}, and there's no need to push it.` : `${then}: aim for ${d.next.low} on every set.`
   return { noticed: `${noticed}.`, action, names, keys: weightKeys(d.next), way: d.next.way }
@@ -229,9 +235,8 @@ function lastTime(l: LastSaid, lift: LiftSaid): string | null {
   const when = l.when === 'testing' ? 'In your testing week' : l.when === 'before_deload' ? 'Before your lighter week' : l.when === 'these_reps' ? 'Last time at these reps' : 'Last time'
   if (l.top) return said(l.top.words, 40) && whole(l.top.reps) ? `${when} your top ${lift.set} set was ${l.top.words} for ${l.top.reps}.` : null
   const alike = l.reps.length > 1 && l.reps.every(r => r === l.reps[0])
-  const got = alike ? `${l.reps[0]} on ${everySet(l.reps.length)}` : list(l.reps)
-  const at = l.w.k === 'load' || l.w.k === 'belt' ? ` at ${l.w.words}` : l.w.k === 'help' ? ` with ${l.w.words}` : ''
-  return `${when} you got ${got}${at}${alike ? ' of ' : ' on '}${lift.on}.`
+  const at = l.w.k === 'load' || l.w.k === 'belt' ? ` at ${l.w.words}` : ''
+  return alike ? `${when} you got ${l.reps[0]} on ${everySet(l.reps.length).replace(/sets$/, `${lift.set} sets`)}${at}.` : `${when} you got ${list(l.reps)}${at} on ${lift.on}.`
 }
 
 const beforeSession: Build<'before_session'> = (d, f, ctx) => {
@@ -261,8 +266,9 @@ const beforeSession: Build<'before_session'> = (d, f, ctx) => {
   if (n.choose) return { noticed: `${head}.`, means: last, action: `That looked easy, so pick your step ${day}: ${n.choose[0]} or ${n.choose[1]}.`, names, keys: ['pick', 'choose', 'step'], way: 'up' }
   if (n.newBlock) return { noticed: `${head}, the first of a new block.`, means: last, action: weighed ? `This one starts at ${n.w.words}, ${range(n.low, n.high)} reps a set.` : `This one asks for ${range(n.low, n.high)} reps a set.`, names, keys: ['start', String(n.low), String(n.high)] }
   let action: string
-  if (n.way === 'same') action = n.promise ? `Get ${n.high} on ${everySet(d.sets)} ${day} and the weight goes up.` : `Aim for ${n.high} on ${everySet(d.sets)} ${day}.`
-  else if (n.way === 'up') action = n.w.k === 'body' ? `No help ${day}: go for ${range(n.low, n.high)} a set.` : n.w.k === 'help' ? `The help comes down to ${n.w.words.replace(/ of help$/, '')} ${day}: go for ${range(n.low, n.high)} a set.` : `It ${n.climbs ? 'builds' : 'goes'} up to ${n.w.words} ${day}: go for ${range(n.low, n.high)} a set.`
+  if (n.w.k === 'help') action = `It's ${n.w.words} ${day}: aim for ${n.high} on ${everySet(d.sets)}.`
+  else if (n.way === 'same') action = n.promise ? `Get ${n.high} on ${everySet(d.sets)} ${day} and the weight goes up.` : `Aim for ${n.high} on ${everySet(d.sets)} ${day}.`
+  else if (n.way === 'up') action = n.w.k === 'body' ? `No help ${day}: go for ${range(n.low, n.high)} a set.` : `It ${n.climbs ? 'builds' : 'goes'} up to ${n.w.words} ${day}: go for ${range(n.low, n.high)} a set.`
   else action = weighed ? `It's ${n.w.words} ${day}, a step down: aim for ${n.low} on every set.` : `Just bodyweight ${day}: aim for ${n.low} on every set.`
   return { noticed: `${head}.`, means: last, action, names, keys: ['aim', 'get', 'go', 'every', ...(all ? [String(all)] : [])], way: n.promise ? 'up' : n.way }
 }
@@ -300,7 +306,7 @@ const week: Build<'week'> = (d, f, ctx) => {
   if (d.act.k === 'near') {
     const { lift, reps: gap, goal } = d.act
     if (!liftOk(lift) || !whole(gap, 1, 20) || !whole(goal)) return null
-    return { noticed, means: `You're ${reps(gap)} off going up on ${lift.on}.`, action: `Get ${goal} on every set next time.`, names: [...liftNames(lift), 'week', 'session'], keys: [String(goal), 'rep'], way: 'up', win }
+    return { noticed, means: `You're ${few(gap)} off going up on ${lift.on}.`, action: `Get ${goal} on every set next time.`, names: [...liftNames(lift), 'week', 'session'], keys: [String(goal), 'rep'], way: 'up', win }
   }
   const s = d.act.stuck
   const parts = stuckOk(s) ? stuckLift(s, f, ctx) : null

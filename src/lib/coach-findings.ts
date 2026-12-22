@@ -63,6 +63,9 @@ const PLAN_AHEAD_DAYS = 7
 /** * A stuck lift not trained for this long is not what is happening now. */
 const STUCK_LIVE_DAYS = 14
 
+/** * Ranges starting this close ask for the same thing (a block climbs a rep a week on the printed plan). */
+const SAME_REPS = 2
+
 /** The plan and the person, as Exercise holds them, for every finding. */
 export interface PlanFacts extends Omit<CardWeightsInput, 'workout' | 'layoff'> {
   /** Every date with a working set logged, eight weeks back at least, today included. */
@@ -337,8 +340,18 @@ function shortRest(ex: Exercise, before: ExerciseSetLog, last: ExerciseSetLog): 
 
 // ---- a stuck lift --------------------------------------------------------------
 
-async function stuckSaid(p: PlanFacts, sets: readonly ExerciseSetLog[], given: CardWeightsReads): Promise<{ name: string; said: StuckSaid; state: string }[]> {
+async function stuckSaid(p: PlanFacts, all: readonly ExerciseSetLog[], given: CardWeightsReads): Promise<{ name: string; said: StuckSaid; state: string }[]> {
   const kind = weekKindOf(p.currentWeek)
+  // READ PAST THE DELOAD AND THE TESTING WEEK, as the card does (a lighter week between two flat ones is not progress), and
+  // only at the reps asked now: the same weight at a new block's lower reps is another job, not a stall.
+  const asked = new Map(p.liveWeekPlan.flatMap(d => d.exercises.map(e => [e.name, repRange(e.reps)?.[0]] as const)))
+  const sets = all.filter(s => {
+    const at = weekAt(p, s.date), now = asked.get(s.exercise_name)
+    if (now == null || weekKindOf(at.meso) !== 'loading') return false
+    const slot = at.days.find(d => d.day === dayNameOf(s.date))?.exercises.find(e => e.name === s.exercise_name) ?? at.days.flatMap(d => d.exercises).find(e => e.name === s.exercise_name)
+    const then = slot ? repRange(slot.reps)?.[0] : null
+    return then != null && Math.abs(then - now) <= SAME_REPS
+  })
   if (!p.profileId || kind !== 'loading' || sets.length === 0) return []
   const main = (name: string) => p.liveWeekPlan.some(d => d.exercises.some(e => e.name === name && isMainLiftSlot(e)))
   const input = { sets, today: p.today, weekKind: kind, mainLift: main, lifter: lifterContextOf(p.profile),
@@ -442,7 +455,9 @@ async function aimFor(p: PlanFacts, date: string, day: WorkoutDay, given: CardWe
   if (!row || card.layoff.band !== 'none') return null
   const last = await lastTimeAt(p, date, main, reads)
   if (failed() || !last || easesWeights(liftLayoff(NO_LAYOFF, last.date, date))) return null
-  const was = onSet(main.name, last.top, main.suggested_assistance_kg == null ? main : row)
+  // THE HELP AN ASSISTED LIFT HAD IS NOT ON THE LOG, so last time's is not named and today's is compared with nothing.
+  const helped = main.suggested_assistance_kg != null
+  const was = helped ? onRow(row) : onSet(main.name, last.top, main)
   if (!was) return null
   const note = card.notes[main.name]
   const next = nextSaid(row, note, card.week, was, last.block === (card.week?.block_number ?? null) || !!card.week?.is_deload)
@@ -451,7 +466,7 @@ async function aimFor(p: PlanFacts, date: string, day: WorkoutDay, given: CardWe
   const mixed = new Set(last.sets.map(s => onSet(main.name, s, row)?.n)).size > 1
   return finding('before_session', {
     kind: 'before', forDate: date, subject: slugOf(main.name), state: [next.w.words, reps.join('/'), next.high].join('|'),
-    data: { session: day.focus, lift: liftSaid(main.name), sets: row.sets, last: { when: last.when, w: was.w, reps, ...(mixed ? { top: { words: was.w.words, reps: last.top.reps_completed } } : {}) }, next, ...(isPregnant(p.profile) ? { gentle: true } : {}) },
+    data: { session: day.focus, lift: liftSaid(main.name), sets: row.sets, last: { when: last.when, w: helped ? BODY.w : was.w, reps, ...(mixed ? { top: { words: was.w.words, reps: last.top.reps_completed } } : {}) }, next, ...(isPregnant(p.profile) ? { gentle: true } : {}) },
   })
 }
 

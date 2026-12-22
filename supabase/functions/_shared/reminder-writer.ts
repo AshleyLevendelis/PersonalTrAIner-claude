@@ -38,6 +38,7 @@ import { strayTrainingWord, unfoundedPraise, type TrainingFacts } from './plan-n
 import { namesInventedCause } from './dose-claim.ts'
 import { stallBrief } from './stall-words.ts'
 import { planPromiseReason } from './plan-promise.ts'
+import { coachButtons, coachParts, coachSays, type FactData, type Parts, type SaidFinding } from './coach-says.ts'
 
 export const MAX_REMINDER_CHARS = 240
 
@@ -310,4 +311,123 @@ export async function writeOpener(a: OpenerAsk, call: ((prompt: string) => Promi
     mustEndWith: a.question, training: a.training ?? {}, win: a.win ?? null,
   })
   return checked.ok ? { text: checked.text, by: 'coach' } : { text: a.fixed, by: 'fixed', why: raw.why ?? checked.why }
+}
+
+// ---------------------------------------------------------------------------
+// A MESSAGE ABOUT A FACT (his brief of 22 Dec 2026, "Coach messages that actually coach"; docs/plans/coach-messages-that-
+// coach.md step 4). It will take the place of the reminders above on both surfaces: the coach writes from the finding's
+// three parts (coach-says.ts: what was noticed, what it means, the one thing to do), and the app's own sentence, which
+// carries the same fact, goes when a check fails. A finding with no sentence is not written about at all.
+//
+// CHECKED BEYOND THE REMINDERS' CHECKS, each a reason a line is refused:
+//   - it does not say what it is about, leaves out the fact's numbers, or leaves out the one thing to do;
+//   - a number with a decimal is read whole, a number in words counts, and kilos and reps are never swapped;
+//   - the weight goes the other way from the app's ("time to go up" over a weight that holds);
+//   - form or technique (the app cannot see a set), a method the app does not run, a cause the log does not show (rest,
+//     sleep, tiredness, food, unless the fact is that), an illness or a diagnosis, or anything that blames;
+//   - a question when nothing is asked, or more than one, or one the buttons do not answer.
+// A greeting is optional: "Hey" on every message is part of what read as preset.
+// ---------------------------------------------------------------------------
+
+export interface MomentAsk {
+  finding: SaidFinding
+  /** Their local date and part of the day. */
+  today: string
+  partOfDay: 'morning' | 'afternoon' | 'evening' | null
+  trainedToday: boolean | null
+  name?: string | null
+}
+
+/** Each a family of words, refused unless the app's own sentence uses the same word. */
+const NOT_ITS_OWN: { why: string; re: RegExp }[] = [
+  { why: 'comments on form', re: /\b(?:form|technique|posture|brac(?:e|ing)|elbows?|knees|depth|deeper|tempo|range of motion|lock(?:ed|ing)? ?out|bar path|full range|squeez(?:e|ing)|controlled|control the|chest up|back (?:flat|straight)|core tight|slow(?:er)? (?:reps?|on the way)|grip)\b/gi },
+  { why: 'names an illness', re: /\b(?:ill|illness|sick|sickness|infections?|virus|flu|overtrain(?:ed|ing)|over-trained|hormon(?:es?|al)|cortisol|testosterone|stress(?:ed)?|anxi(?:ety|ous)|depress(?:ed|ion)|insomnia|apnoea|burn(?:ed|t)?[ -]?out|run[ -]down|immune|inflammation|dehydrat(?:ed|ion)|injur(?:y|ed|ies)|strain(?:ed)?|doctor|medical|symptoms?|condition)\b/gi },
+  { why: 'blames', re: /\b(?:miss(?:ed|ing)?|skip(?:ped|ping)?|should(?:'ve| have|n't have)|only|just \d+|behind|fell off|falling off|let (?:me|us|yourself|the team|anyone) down|let ?down|excuses?|lazy|slack(?:ed|ing)?|fail(?:ed|ure|ing)?|disappoint(?:ed|ing)|poor|bad|weak(?:er)?|no good|guilt(?:y)?|slipp(?:ed|ing))\b/gi },
+  { why: 'gives a cause the log does not show', re: /\b(?:rest(?:s|ed|ing)?(?! of\b)|tired(?:ness)?|fatigued?|sle(?:ep|eping|pt)|recover(?:y|ed|ing)?|fuel(?:led|ling)?|hydrat(?:e|ed|ion)|eat(?:en|ing)?|ate|food|warm(?:ed|ing)?[ -]?up|rush(?:ed|ing)?|too fast|energy|because)\b/gi },
+  { why: 'offers a method the app does not run', re: /\b(?:drop ?sets?|super ?sets?|rest[ -]pause|paus(?:e|ed) reps?|back[ -]?off sets?|amrap|1 ?rm|one[ -]rep max|percent|negatives|eccentrics?|partials?|cluster|wave|cycle|programme|program|deload|to failure|spotter|chalk|belt up|straps?)\b|%/gi },
+]
+const UPWARD = /\b(?:go(?:es|ing)? up|mov(?:e|es|ing) up|step(?:s|ping)? up|heavier|increas(?:e|es|ing)|bump(?:s|ing)?|add(?:s|ing)? (?:some |more |a (?:little|bit) )?(?:weight|kilos?|kg|load|plates?))\b/i
+const DOWNWARD = /\b(?:go(?:es|ing)? down|com(?:e|es|ing) down|step(?:s|ping)? down|drop(?:s|ping)? (?:to|the weight|it|back)|lighter|lighten|back(?:ing)? off|reduc(?:e|es|ing)|less weight|take (?:some |a bit of )?weight off)\b/i
+const WORD_NUMBERS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twice: 2, couple: 2, dozen: 12 }
+
+/** Every number in a line, whole ("82.5"), words included; and those said of kilos or of reps and sets. */
+function numbersIn(t: string): { all: Set<number>; kg: Set<number>; reps: Set<number> } {
+  const plain = t.toLowerCase().replace(new RegExp(`\\b(${Object.keys(WORD_NUMBERS).join('|')})\\b`, 'g'), w => String(WORD_NUMBERS[w]))
+  const of = (re: RegExp) => new Set([...plain.matchAll(re)].map(m => Number(m[1])))
+  return { all: of(/(\d+(?:\.\d+)?)/g), kg: of(/(\d+(?:\.\d+)?) ?(?:kg|kilos?)\b/g), reps: of(/(\d+(?:\.\d+)?) (?:more |clean |good |solid )?(?:reps?|sets?)\b/g) }
+}
+const has = (text: string, words: readonly string[]) => words.some(w => new RegExp(`(?<![\\w.])${w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w]|\\.\\d)`, 'i').test(text))
+/** What the message is about, by any word it may be said with: the lift's own words, never just its kit. */
+const KIT_WORDS = /\b(?:barbell|dumbbell|machine|cable|smith|band|kettlebell|single|arm|leg|close|grip|seated|incline|the|and|of)\b/gi
+function aboutWords(p: Parts): string[] {
+  return [...new Set(p.names.flatMap(n => [n, ...n.replace(KIT_WORDS, ' ').split(/[^A-Za-z-]+/).filter(w => w.length > 2)]).flatMap(w => [w, w.replace(/s$/i, ''), `${w}s`]))].filter(w => w.length > 2)
+}
+
+/** The brief the coach writes from, or null when the finding has no sentence. */
+export function momentBrief(a: MomentAsk): string | null {
+  const parts = coachParts(a.finding, { today: a.today }), fixed = coachSays(a.finding, { today: a.today })
+  if (!parts || !fixed) return null
+  const { chips, asks } = coachButtons(a.finding, { today: a.today })
+  const name = (a.name ?? '').trim()
+  return [
+    COACH_PERSONA,
+    'Write ONE text message to them about something real in their training. Two or three short sentences, under 220 characters, UK English.',
+    `WHAT YOU NOTICED: ${parts.noticed}`,
+    parts.means ? `WHAT IT MEANS: ${parts.means}` : '',
+    `THE ONE THING TO DO: ${parts.action}`,
+    `Say all of it, in that order, the way you would text someone you know. It is ${a.partOfDay ?? 'daytime'} for them.${name ? ` You may use their name, ${name}, or not.` : ''} A greeting is optional; go straight in where you can.`,
+    asks ? `End on ONE short question that these buttons answer: ${chips.map(c => `"${c}"`).join(' / ')}.` : 'Ask nothing: no question at all.',
+    'Every number exactly as given, with its unit, and no other number. Add no other advice and no reason that is not above. Never comment on form or technique (you cannot see it), never name an illness, never name a food, never blame them or mention what they did not do. Praise only what is above, by name. No lists, no formatting, at most one emoji, never mention being an AI.',
+    `A plain version, for the facts: "${fixed}" Say it your own way.`,
+    'Reply with the message only.',
+  ].filter(Boolean).join('\n')
+}
+
+/** Is this coach-written message safe to send in place of the app's own sentence? */
+export function checkMoment(raw: string | null | undefined, a: MomentAsk): ReminderCheck {
+  const parts = coachParts(a.finding, { today: a.today }), fixed = coachSays(a.finding, { today: a.today })
+  if (!parts || !fixed) return { ok: false, why: 'no fact to say' }
+  const { asks } = coachButtons(a.finding, { today: a.today })
+  const lift = (a.finding.data as Partial<FactData['short_set']> | undefined)?.lift
+  const given = numbersIn(fixed)
+  // "Three" in the app's sentence allows "3" here; the check below reads every number whole.
+  const base = checkCoachLine(raw, {
+    fixed: `${fixed} ${[...given.all].join(' ')}`, partOfDay: a.partOfDay, trainedToday: a.trainedToday, mustOpenHey: false, mustEndQuestion: asks,
+    training: { extra: [fixed, ...parts.names, lift?.name] }, win: parts.win ?? null,
+  })
+  if (!base.ok) return base
+  const text = base.text
+
+  const said = numbersIn(text)
+  const stray = [...said.all].filter(n => !given.all.has(n))
+  if (stray.length > 0) return { ok: false, why: `a number it was not given (${stray.join(', ')})` }
+  if ([...said.kg].some(n => !given.kg.has(n)) || [...said.reps].some(n => given.kg.has(n) && !given.reps.has(n))) return { ok: false, why: 'a number said of the wrong thing' }
+  if (given.all.size > 0 && said.all.size === 0) return { ok: false, why: "leaves out the fact's number" }
+  if (!has(text, aboutWords(parts))) return { ok: false, why: 'does not say what it is about' }
+  if (!has(text, parts.keys)) return { ok: false, why: 'leaves out the one thing to do' }
+  const questions = (text.match(/\?/g) ?? []).length
+  if (questions > (asks ? 1 : 0)) return { ok: false, why: asks ? 'more than one question' : 'asks something with nothing to answer it' }
+
+  // A lift's own words are never the coach's comment ("close-grip bench", "band row").
+  const bare = [...parts.names].sort((x, y) => y.length - x.length).reduce((t, n) => t.split(n.toLowerCase()).join(' '), text.toLowerCase())
+  for (const { why, re } of NOT_ITS_OWN) {
+    const word = (bare.match(re) ?? []).find(w => !has(fixed, [w.trim()]))
+    if (word) return { ok: false, why: `${why} (${word.trim()})` }
+  }
+  if (parts.way !== 'up' && UPWARD.test(bare) && !UPWARD.test(fixed)) return { ok: false, why: 'sends the weight the wrong way' }
+  if (parts.way !== 'down' && DOWNWARD.test(bare) && !DOWNWARD.test(fixed)) return { ok: false, why: 'sends the weight the wrong way' }
+  return { ok: true, text }
+}
+
+/** THE MESSAGE TO SEND: the coach's words when they pass, else the app's sentence; null when the finding has none. */
+export async function writeMoment(a: MomentAsk, call: ((prompt: string) => Promise<WriterReply>) | null): Promise<WrittenReminder | null> {
+  const fixed = coachSays(a.finding, { today: a.today })
+  if (!fixed) return null
+  const brief = momentBrief(a)
+  // The lapse, birthday and time messages are the app's own words as they stand.
+  if (!brief) return { text: fixed, by: 'fixed', why: 'as written' }
+  if (!call) return { text: fixed, by: 'fixed', why: 'no writer' }
+  const raw = await ask(call, brief)
+  const checked = checkMoment(raw.text, a)
+  return checked.ok ? { text: checked.text, by: 'coach' } : { text: fixed, by: 'fixed', why: raw.why ?? checked.why }
 }
