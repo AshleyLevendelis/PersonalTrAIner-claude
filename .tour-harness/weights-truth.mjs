@@ -128,4 +128,16 @@ console.log('\n3. A belt taken for today is on every set he ticks, and in the li
   check('the lift\'s History says the belt', /Bodyweight \+2\.5kg × \d/.test(hist), hist.slice(0, 500))
   await shoot('weights-truth-history')
 }
+console.log('\n4. A best on a dumbbell pair says "per hand" in Home\'s half-width tile, whole')
+for (const [w, h] of [[390, 844], [360, 740]]) {
+  await size(w, h)
+  await go('&tour=off&pair-best&clear-storage', '#/tab/home'); await wait(2500)
+  await go('&tour=off&pair-best', '#/tab/home')
+  const tile = `document.querySelector('[data-home-latest-pr]')`
+  const said = await until(() => ev(`${tile}?.innerText.replace(/\\s+/g, ' ') ?? ''`), v => /24/.test(v ?? ''), 60)
+  await ev(`${tile}?.scrollIntoView({ block: 'center' })`); await wait(400)
+  const fits = await ev(`(() => { const t = ${tile}; if (!t) return null; const r = t.getBoundingClientRect(); const range = document.createRange(); range.selectNodeContents(t); return [...range.getClientRects()].every(x => x.left >= r.left && x.right <= r.right + 0.5) && document.documentElement.scrollWidth <= innerWidth })()`)
+  check(`${w}: the tile reads "24kg per hand" and nothing of it runs out of the tile`, /24kg per hand/.test(said ?? '') && fits === true, { said, fits })
+  await shoot(`weights-truth-pr-${w}`)
+}
 await finish('One weight, on every screen that names it.')

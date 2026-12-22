@@ -1966,6 +1966,13 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   the forecast, so the plan never climbs after a session the card holds, nor while a red flag's quiet holds; the coach
   sees his pick; the two answers are the weights the row will show (both on one weight: no question), "a hand" on a
   dumbbell lift; a rebuild carries a forecast as a forecast.** `test:forecast-holds`, `docs/handover/weekly-progression-w7.md`
+- **The weeks ahead come DOWN in two cases, and reach the next block (the lead's, 22 Dec 2026; CSCS mine; it CHANGES "raise
+  only" above)**: a set corrected or deleted takes its forecast back to the plan's own number and works it out again; a
+  session the card holds (Too hard, short) holds the rest of the block, its deload and the next block's start, and it
+  climbs back a step at a time. A stall and a held weight read loading weeks only, never a circuit; an odd typed weight is
+  asked about once; held help on an assisted lift stays; every reader of today's weight asks the card
+  (`todaysCardRows`) and says its unit (`kgWords`). `test:weights-truth`, `verify:weights-truth`, `verify:chat-log-weight`.
+  Needs the `chat-gemini` deploy
 - **A WEEK HELD AT THE CAP REPEATS EXACTLY, so `frozen_week` counts high by design (the lead's rulings, 18 Dec 2026):** a
   week held at the backstop or the estimate, and a forced or stated week the cap (`printedClimbCapKg`) binds, repeats the
   week before, weight AND reps, and a cap that binds rounds DOWN to the plate (`capToPlateKg`, the one place). The scorer's

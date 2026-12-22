@@ -627,6 +627,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
 
   // THE LATEST PR for the weight panel's footer — the newest, not the biggest.
   const latestPr = [...data.recentPRs].sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
+  // With its unit it can be "24kg per hand × 10" (22 Dec 2026), which wraps in a half-width tile; a short one stays large.
+  const latestPrSaid = latestPr ? bestFor(latestPr.exerciseName, bestReadingOf(latestPr.metric, latestPr.value, latestPr.setReps)) : ''
   const vol = data.volume ?? { thisWeek: 0, lastWeekSoFar: 0 }
   const volPct = vol.lastWeekSoFar > 0 ? Math.round(((vol.thisWeek - vol.lastWeekSoFar) / vol.lastWeekSoFar) * 100) : null
 
@@ -877,7 +879,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
             {latestPr ? (
               <span className="flex min-w-0 flex-col">
                 {/* The unit comes with the number, from the phrasebook — a bodyweight best is reps, never "0 kg". */}
-                <span className="tabular-mono glow-mint whitespace-nowrap text-[1.125rem] font-bold leading-none text-primary-text">{bestFor(latestPr.exerciseName, bestReadingOf(latestPr.metric, latestPr.value, latestPr.setReps))}</span>
+                <span className={`tabular-mono glow-mint font-bold text-primary-text ${latestPrSaid.length > 10 ? 'text-[0.9375rem] leading-tight' : 'whitespace-nowrap text-[1.125rem] leading-none'}`}>{latestPrSaid}</span>
                 <span className="mt-1 line-clamp-2 text-[0.6875rem] leading-[1.3] text-muted-foreground">{shortLiftName(latestPr.exerciseName)} · new PR · {prDay(latestPr.date, data.today)}</span>
               </span>
             ) : (

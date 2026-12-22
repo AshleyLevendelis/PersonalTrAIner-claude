@@ -328,6 +328,13 @@ const reforecastSets = reforecastLift ? [1, 2, 3].map(n => ({
   set_number: n, weight_kg: reforecastLift.liftedKg, reps_completed: reforecastLift.reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
   completed_at: new Date(`${isoOf(new Date(anchorNowMs()))}T09:0${n}:00`).toISOString(), date: isoOf(new Date(anchorNowMs())),
 })) : []
+// ?pair-best: a dumbbell pair pressed at 22 a hand last week and 24 yesterday (an INPUT: what he lifted), so Home has a best
+// that is a per-hand number, the longest its half-width tile holds. verify:weights-truth.
+const pairBestSets = new URLSearchParams(location.search).has('pair-best') ? [[8, 22], [1, 24]].flatMap(([ago, kg]) => [1, 2, 3].map(n => ({
+  id: `pb${ago}-${n}`, user_id: PROFILE_ID, session_id: `ws-pair-${ago}`, exercise_id: getExerciseId('Neutral-Grip Dumbbell Press'), exercise_name: 'Neutral-Grip Dumbbell Press',
+  set_number: n, weight_kg: kg, reps_completed: 10, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'reps', rpe: null,
+  completed_at: `${isoOf(new Date(anchorNowMs() - ago * 86400000))}T10:0${n}:00.000Z`, date: isoOf(new Date(anchorNowMs() - ago * 86400000)),
+}))) : []
 const lastWeekToday = isoOf(new Date(anchorNowMs() - 7 * 86400000))
 const assistedSets = new URLSearchParams(location.search).has('assisted-short') ? [3, 2, 1].map((reps, i) => ({
   id: `as${i}`, user_id: PROFILE_ID, session_id: 'ws-assisted', exercise_id: getExerciseId('Pull-Ups (Assisted)'), exercise_name: 'Pull-Ups (Assisted)',
@@ -430,7 +437,7 @@ const db: Db = {
     { id: 'm1', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 86400000)), weight_kg: WEIGH },
     { id: 'm2', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 5 * 86400000)), weight_kg: 80.4 },
   ],
-  daily_steps: [], water_logs: [], exercise_set_logs: [...assistedSets, ...reforecastSets, ...seenLoadedSets, ...testingSets, ...weekDoneSets, ...blockHalfSets, ...runDownSets],
+  daily_steps: [], water_logs: [], exercise_set_logs: [...pairBestSets, ...assistedSets, ...reforecastSets, ...seenLoadedSets, ...testingSets, ...weekDoneSets, ...blockHalfSets, ...runDownSets],
   workout_sessions: [
     ...blockHalfSessions,
     ...(reforecastSets.length ? [{ id: 'ws-reforecast', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs())), is_completed: false, felt: null }] : []),
