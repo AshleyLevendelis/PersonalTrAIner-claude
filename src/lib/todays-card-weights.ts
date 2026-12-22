@@ -358,7 +358,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       }
       const own = repRange(ex.reps), opening = held.planToday?.opening
       const row = own && opening && !currentWeek?.is_deload ? lowerOf(own, opening) : own
-      const help = assistanceToday(ex.suggested_assistance_kg ?? 0, { date: today, low: row?.[0] ?? null }, sessions, d => helpHolds(profile, d))
+      const help = assistanceToday(ex.suggested_assistance_kg ?? 0, { date: today, low: row?.[0] ?? null, sinceUnknown: isPregnant(profile) && !profile?.due_date }, sessions, d => helpHolds(profile, d))
       return [ex.name, help, help && row && !currentWeek?.is_deload ? (help.got != null ? heldRow(row, help.got) : row) : null] as const
     }))
     const nextLoads: Record<string, number> = {}
@@ -447,7 +447,8 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         const say = (from: number, to: number) => lay.perLift ? staleLiftNote(lay.daysAway, from, to, false) : layoffLiftNote(lay, from, to, false)
         // A BREAK STRAIGHT AFTER A DELOAD EASES FROM WHAT WAS LIFTED BEFORE IT (CSCS, the same review): the deload's
         // weight is light on purpose, so easing from it eased twice. Everyone, not only the 28-week hold.
-        const last = holdAnchors[name] ?? load.lastWeightKg
+        // ...and from the weight that session PROVED: 60 x 8 three times and a 70 he could do twice is 60 (achievedKg).
+        const last = afterDeload && beforeDeload && beforeDeload.sets.length > 0 ? achievedKg(beforeDeload) : holdAnchors[name] ?? load.lastWeightKg
         // ...SAID IN TODAY'S REPS (22 Dec 2026): a row done at 25 kg x 15 comes back for 8-10, and 80% of 25 was less weight
         // AND fewer reps than before. The easing is of the weight that set makes for today's reps, never above what he lifted.
         const inToday = kept && lay.factor === 1 ? undefined : beforeDeload && todayRange && !(beforeDeload.low === todayRange[0] && beforeDeload.high === todayRange[1])

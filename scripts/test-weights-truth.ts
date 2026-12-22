@@ -275,12 +275,15 @@ console.log('\n4b. The page reads his log with the card\'s own function, and say
   clear(); log(mon(5), BENCH, four(60, 8)); const plain = kgs((await sweep(m, p, dateOf(5, 'Tuesday'))).next)
   for (const [label, extra, o, day] of [
     ['a single at 90 added at the end', [[90, 1]], {}, null], ['his own Saturday 60 x 8, 8, Too hard', [[60, 8], [60, 8]], { own: 1, felt: 'hard' }, 'Saturday'],
-    ['his own Saturday triples at 70', [[70, 3], [70, 3], [70, 3]], { own: 1 }, 'Saturday'], ['his own Saturday, easy, at 50', [[50, 8], [50, 8], [50, 8]], { own: 1 }, 'Saturday'],
+    ['his own Saturday triples at 70', [[70, 3], [70, 3], [70, 3]], { own: 1 }, 'Saturday'],
+    ['his own Saturday, one set of 6 at 65', [[65, 6]], { own: 1 }, 'Saturday'], ['his own Saturday 62.5 x 8, 8', [[62.5, 8], [62.5, 8]], { own: 1 }, 'Saturday'], ['the same, Too hard', [[62.5, 8], [62.5, 8]], { own: 1, felt: 'hard' }, 'Saturday'],
+    ['his own Saturday 60 x 5, 5', [[60, 5], [60, 5]], { own: 1 }, 'Saturday'], ['his own Saturday 70 x 6 four times, Too hard', four(70, 6), { own: 1, felt: 'hard' }, 'Saturday'], ['his own Saturday, easy, at 50', [[50, 8], [50, 8], [50, 8]], { own: 1 }, 'Saturday'],
   ] as [string, S[], { own?: 1; felt?: 'hard' }, string | null][]) {
     clear()
     if (day) { log(mon(5), BENCH, four(60, 8)); log(dateOf(5, day), BENCH, extra, o) } else log(mon(5), BENCH, [...four(60, 8), ...extra])
     const r = await sweep(m, p, dateOf(5, 'Sunday'))
     check(`60 x 8 done in full, and ${label}: the weeks ahead are the same as without it`, kgs(r.next) === plain, { with: kgs(r.next), without: plain })
+    if (o.own && extra.length < 4) { const c = await cardOf(r.next, p, mon(6), BENCH); check(`...and Monday's card is still ${kgIn(r.next, 6, BENCH)}, never "stopped after"`, c.row.suggested_load_kg === kgIn(r.next, 6, BENCH) && !/stopped|short of/.test(c.note?.note ?? ''), [c.row.suggested_load_kg, c.note?.note]) }
   }
   // (A plan that stands still for two weeks is where a single could lift one.)
   const still = m.map(w => ![6, 7].includes(w.week_number) ? w : { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (e.name === BENCH ? { ...e, suggested_load_kg: 60 } : e)) })) }) as MesocycleWeek[]
@@ -415,6 +418,14 @@ console.log('\n6. The help on an assisted lift')
   const usedThen = rowIn(m, wk[0], ASSIST)!.suggested_assistance_kg!
   const soon = (await cardOf(m, p, dateOf(wk[1], dayOfA), ASSIST)).row.suggested_assistance_kg, late = await cardOf(m, p, dateOf(wk[2], dayOfA), ASSIST)
   check(`every rep at ${usedThen} kg of help: a week later ${soon}, but two weeks later the first session back keeps ${usedThen}`, soon! < usedThen && late.row.suggested_assistance_kg === usedThen && /Same \d+ kg of help as last time/.test(late.note?.note ?? ''), [soon, late.row.suggested_assistance_kg, late.note?.note])
+}
+
+{
+  // PREGNANT IS TICKED IN WEEK 3 WITH NO DUE DATE: the help is read back up to the plan's first number, which is not last time's.
+  const on = m.filter(w => rowIn(m, w.week_number, ASSIST)).map(w => w.week_number), at = (w: number) => dateOf(w, m.find(x => x.week_number === w)!.days.find(d => d.exercises.some(e => e.name === ASSIST))!.day)
+  clear(); for (const w of on.slice(0, 2)) log(at(w), ASSIST, Array(3).fill([0, 14, { bw: 1 }]))
+  const before = await cardOf(m, p, at(on[2]), ASSIST), c = await cardOf(m, { ...p, gender: 'female', health_conditions: ['pregnancy'], due_date: null } as unknown as UserProfile, at(on[2]), ASSIST)
+  check('Pregnant ticked part way, no due date: no less help than last time, and no line says it is the same', c.row.suggested_assistance_kg! >= rowIn(m, on[1], ASSIST)!.suggested_assistance_kg! && c.row.suggested_assistance_kg! > before.row.suggested_assistance_kg! && c.note?.note === `${c.row.suggested_assistance_kg} kg of help today.`, [c.row.suggested_assistance_kg, c.note?.note])
 }
 
 console.log('\n6b. From 28 weeks pregnant, or with no due date, no help comes off (a hard stop)')

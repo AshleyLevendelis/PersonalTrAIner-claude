@@ -36,9 +36,11 @@ export interface AssistanceToday {
 
 /**
  * `sessions` oldest first; `today` the range on today's row; `holds` whether her help holds on a date (from 28 weeks
- * pregnant, or pregnant with no due date: never less than last time's). Null when the plan's own row stands.
+ * pregnant, or pregnant with no due date: never less than last time's). `today.sinceUnknown`: pregnant with no due date, so
+ * the hold is read over sessions from before it was ticked too and the figure is not known to be last time's: the line then
+ * gives the figure alone. Null when the plan's own row stands.
  */
-export function assistanceToday(printedKg: number, today: { date: string; low: number | null }, sessions: readonly AssistedSession[], holds: (date: string) => boolean = () => false): AssistanceToday | null {
+export function assistanceToday(printedKg: number, today: { date: string; low: number | null; sinceUnknown?: boolean }, sessions: readonly AssistedSession[], holds: (date: string) => boolean = () => false): AssistanceToday | null {
   let used: number | null = null, lastDate: string | null = null
   let held = false, got: number | undefined
   const next = (planKg: number, date: string): number => {
@@ -57,7 +59,7 @@ export function assistanceToday(printedKg: number, today: { date: string; low: n
   const kg = next(printedKg, today.date)
   const asks = held && got != null ? { got } : {}
   if (kg <= printedKg && !held) return null
-  const same = `Same ${kg} kg of help as last time.`
+  const same = today.sinceUnknown ? `${kg} kg of help today.` : `Same ${kg} kg of help as last time.`
   if (held && kg === used) return { kg, ...asks, note: `${same}${today.low && !holds(today.date) ? ` ${today.low} or more on every set takes some off.` : ''}` }
   return { kg, ...asks, note: kg === used ? same : kg < used ? `${kg} kg of help today: it comes off ${ASSISTANCE_STEP_KG} kg at a time.` : `${kg} kg of help today.` }
 }

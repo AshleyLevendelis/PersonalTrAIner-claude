@@ -3,6 +3,7 @@
 // CSCS basis are documented at the top of bodyweight-progression.ts, which holds the small, synchronous pieces the
 // set rows draw (the allowance's hang phrase, the next-set line, the effort words).
 // ---------------------------------------------------------------------------
+import { farShort } from './reps-first'
 import { BODYWEIGHT_ADDED_OFFER_KG, type BodyweightSession, type BodyweightStep, type BodyweightStepInput } from './bodyweight-progression'
 
 const HOLD_SETS_UNDER = 2
@@ -78,11 +79,16 @@ export function bodyweightNextStep(input: BodyweightStepInput): BodyweightStep |
     }
     const capped = Math.min(belt, allowance.maxKg)
     const cap = capped < belt ? ` (+${kg(capped)}, the most for this lift)` : ''
-    if (last.effort === 'hard' && before?.effort === 'hard' && beltOf(before) != null) {
+    // FAR SHORT ON HALF HIS BELTED SETS OR MORE COMES DOWN AT ONCE, whatever he answered (22 Dec 2026, the loaded lifts'
+    // rule, reps-first.ts farShort): three single reps at +12.5 kg on a 6-8 had read "+12.5 again" for ever.
+    const belted = last.sets.slice(0, Math.max(1, prescribedSets)).filter(x => (x.addedKg ?? 0) >= belt)
+    const outOfReach = 2 * belted.filter(x => farShort(x.reps, repLow)).length >= Math.max(1, belted.length)
+    if (outOfReach || (last.effort === 'hard' && before?.effort === 'hard' && beltOf(before) != null)) {
       const down = Math.max(0, capped - BODYWEIGHT_ADDED_OFFER_KG)
+      const why = outOfReach ? `Well short of ${repLow} reps last time` : 'Too hard twice running'
       return down > 0
-        ? { kind: 'down', rowAddedKg: down, note: `Too hard twice running: down to +${kg(down)} today, same ${range}.` }
-        : { kind: 'down', rowAddedKg: noBelt, note: `Too hard twice running: bodyweight today, same ${range}.` }
+        ? { kind: 'down', rowAddedKg: down, note: `${why}: down to +${kg(down)} today, same ${range}.` }
+        : { kind: 'down', rowAddedKg: noBelt, note: `${why}: bodyweight today, same ${range}.` }
     }
     if (last.effort === 'hard') {
       return { kind: 'hold', rowAddedKg: capped, note: `Too hard last time: +${kg(capped)} again${cap}, same ${range}. Twice running and it comes down a step.` }
