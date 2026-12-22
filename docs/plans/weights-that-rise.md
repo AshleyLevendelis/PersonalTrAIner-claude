@@ -67,23 +67,28 @@ anything not known. One step a session at most. The 28-week hold, the ceilings a
 ## What is measured
 `npm run measure:weights-rise` (about a minute): ten people, eight behaviours, 15 weeks, through the real card, box, nudge,
 testing week and forecast. "Ticks" is the tester who only presses the tick; "honest" logs what he can do; "weak" is weaker
-than his plan thinks. Main on the left, this branch on the right.
+than his plan thinks. Main on the left; on the right, after the review's fixes (22 Dec 2026).
 
 | | ticks | honest | beats | weak | stalls | strong | easy | misses |
 |---|---|---|---|---|---|---|---|---|
-| "N, then up" kept in the block | 0/6, 162/162 | 8/55, 35/35 | 5/16, 58/58 | 6/47, 29/29 | 2/38, 12/12 | 6/68, 21/21 | 0/62, 20/20 | 8/38, 27/27 |
-| kept over a deload or missed week | 1/1, 19/19 | 8/16, 12/12 | 3/5, 6/6 | 2/11, 12/12 | 3/11, 6/6 | 6/15, 13/13 | 7/17, 4/4 | 7/11, 7/7 |
-| the number moved away | 69%, 0% | 84%, 0% | 66%, 0% | 77%, 0% | 83%, 0% | 72%, 1% | 75%, 0% | 85%, 0% |
-| accessories that never rose | 79%, 28% | 20%, 12% | 17%, 15% | 28%, 23% | 29%, 25% | 19%, 5% | 16%, 2% | 25%, 13% |
-| sessions short of the range | 21%, 5% | 27%, 11% | 25%, 6% | 38%, 24% | 34%, 21% | 17%, 9% | 19%, 16% | 24%, 11% |
+| "N, then up" kept in the block | 0/6, 163/163 | 8/55, 35/35 | 5/16, 59/59 | 6/47, 42/42 | 2/38, 20/20 | 6/68, 23/23 | 0/62, 25/25 | 8/38, 27/27 |
+| kept over a deload or missed week | 1/1, 20/20 | 8/16, 14/14 | 3/5, 6/6 | 2/11, 13/13 | 3/11, 9/9 | 6/15, 19/19 | 7/17, 5/5 | 7/11, 10/10 |
+| the number moved away | 69%, 0% | 84%, 0% | 66%, 0% | 77%, 0% | 83%, 0% | 72%, 0% | 75%, 0% | 85%, 0% |
+| accessories that never rose | 79%, 28% | 20%, 12% | 17%, 15% | 28%, 22% | 29%, 25% | 19%, 5% | 16%, 2% | 25%, 12% |
+| sessions short of the range | 21%, 5% | 27%, 12% | 25%, 7% | 38%, 24% | 34%, 21% | 17%, 9% | 19%, 14% | 24%, 11% |
 
 - Moves above one session's cap: 11, now 0. The box under today's range: 358 of 1,754 tapped sessions, now 0. A weight cut
   after a plain tick: 264, now 0. A close variation's first card: median 0.63 of what he can lift, now 0.80.
 - Rate a month, main then here. Ticks: main lower-body lifts 8.3% then 7.9%, other compounds 0.7% then 6.1%, isolation
-  -1.0% then 2.0%. Honest: 12.7 then 10.8, 8.6 then 7.9, 9.7 then 7.0. Strong, other compounds: 11.2 then 14.2.
-- The cost, named: someone who BEATS his reps on small loads climbs slower (more than 15% too light: 22% then 26% of
+  -1.0% then 3.7%. Honest: 12.7 then 10.8, 8.6 then 7.9, 9.7 then 7.1. Strong, other compounds: 11.2 then 14.0.
+- The cost, named: someone who BEATS his reps on small loads climbs slower (more than 15% too light: 22% then 25% of
   sessions), because the reps are now finished before the step. The kilos he keeps are ones he can lift: his sessions short
-  of the range fell from 25% to 6%.
+  of the range fell from 25% to 7%.
+- The review's own run (twelve people, eight behaviours, 17,176 pairs of sessions; before its fixes, then after): Too hard with
+  every rep done and the next box asking for more, 825 of 1,928 then 6 of 1,935; at the kit's heaviest a row asking two or more
+  over his lowest set, 190 of 574 then 0 of 584; from 28 weeks a line promising a step, 66 then 0; a rise after a set
+  short of the row outside the testing week, 5 then 0; weeks ahead brought down after a session the card counts as done, 41 of
+  84 sampled then 2 of 1,064, both the same lift on the week's other day.
 - `measure:load-progression` had its ticker press a tick that logged the wrong reps; it now logs what the box holds. Its
   accessories more than 10% too light: 44% then 39% of loading sessions.
 

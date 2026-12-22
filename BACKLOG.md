@@ -76,11 +76,11 @@ Newest first. One line each.
   easy" or not. From 28 weeks the row only comes down and no line promises a step. A week's note no longer says "close to
   failure" over sets at RPE 5 to 6.
   MEASURED (`measure:weights-rise`, new: ten people, eight behaviours, 15 weeks, the real card, box, nudge, testing week and
-  forecast; main, then here). Promises kept: honest 8/55, 35/35; ticks 0/6, 162/162; all eight behaviours now 100%.
+  forecast; main, then here). Promises kept: honest 8/55, 35/35; ticks 0/6, 163/163; all eight behaviours now 100%.
   Accessories that never rose: ticks 79%, 28%; honest 20%, 12%; stronger than his plan 19%, 5%. Moves above one session's
-  cap: 11, 0. Sessions short of the range: down in all eight (honest 27%, 11%; weaker than his plan 38%, 24%). Box under
+  cap: 11, 0. Sessions short of the range: down in all eight (honest 27%, 12%; weaker than his plan 38%, 24%). Box under
   today's range after a tap: 358 of 1,754, 0; weight cut after a plain tick: 264, 0. The full table is in the plan.
-  THE COST, NAMED: someone who beats his reps climbs slower on small loads (more than 15% too light in 26% of sessions, was
+  THE COST, NAMED: someone who beats his reps climbs slower on small loads (more than 15% too light in 25% of sessions, was
   22%), because the reps are finished before the step.
   CSCS REVIEW: (1) effect: reps carry a small load to a step he can do, and a weight rises when it was earned; (2) takes away:
   the card's weekly rep climb, mid-session jumps on small loads, and speed for people who beat their reps; (3) patterns,
