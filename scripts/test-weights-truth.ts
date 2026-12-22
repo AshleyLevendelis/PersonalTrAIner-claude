@@ -225,7 +225,7 @@ console.log('\n4b. The page reads his log with the card\'s own function, and say
     return null
   }
   // REOPENED THE SAME EVENING, AND NEXT MORNING: what the finish decided stands, with no second line.
-  for (const [label, five, six] of [['short on every set', four(60, 8), four(60, 5)], ['Too hard at 62.5', four(60, 8), four(62.5, 5)], ['done in full', four(60, 5), four(62.5, 8)]] as [string, S[], S[]][]) {
+  for (const [label, five, six] of [['short on every set', four(60, 8), four(60, 5)], ['Too hard at 62.5', four(60, 8), four(62.5, 5)], ['done in full', four(60, 5), four(62.5, 8)], ['at 65 x 8 after a held week', four(60, 5), four(65, 8)]] as [string, S[], S[]][]) {
     clear(); sessions.length = 0; cur = m
     log(mon(5), BENCH, five); await open(dateOf(5, 'Tuesday'), false)
     log(mon(6), BENCH, six, label.startsWith('Too') ? { felt: 'hard' } : {})
@@ -295,6 +295,11 @@ console.log('\n4b. The page reads his log with the card\'s own function, and say
   clear(); log(mon(5), BENCH, four(60, 3), { felt: 'hard' })
   const far = await sweep(m, p, dateOf(5, 'Tuesday')), farCard = await cardOf(far.next, p, mon(6), BENCH)
   check(`three reps of 6-8: the card steps down to ${farCard.row.suggested_load_kg}, and so do the weeks ahead`, farCard.row.suggested_load_kg! < 60 && [6, 7].every(w => kgIn(far.next, w, BENCH) === farCard.row.suggested_load_kg), kgs(far.next))
+
+  // HARD, A DELOAD, HARD AGAIN is not two running, on the card or on the page.
+  clear(); log(mon(7), BENCH, four(65, 8), { felt: 'hard' }); log(mon(8), BENCH, [[45, 8], [45, 8]]); log(mon(9), BENCH, four(65, 5), { felt: 'hard' })
+  const over = await sweep(m, p, dateOf(9, 'Tuesday')), overCard = await cardOf(over.next, p, mon(10), BENCH)
+  check(`Too hard, a deload, Too hard: the card holds 65 and so do weeks 10 and 11`, overCard.row.suggested_load_kg === 65 && [10, 11].every(w => kgIn(over.next, w, BENCH) === 65), [kgs(over.next), overCard.row.suggested_load_kg])
 
   // ON TWO DAYS AT TWO WEIGHTS, a hold touches the rows of the day it came from.
   const two = m.map(w => rowIn(m, w.week_number, BENCH) == null || w.week_number < 5 || w.is_deload ? w : { ...w, days: w.days.map(d => d.day !== 'Friday' ? d : { ...d, exercises: [...d.exercises, { ...rowIn(m, w.week_number, BENCH)!, reps: '10-12', sets: 3, suggested_load_kg: 47.5, per_set_load: undefined }] }) }) as MesocycleWeek[]

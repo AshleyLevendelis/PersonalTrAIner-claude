@@ -175,18 +175,9 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
   const slotOn = (name: string, date: string) => planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
   const lifter = lifterContextOf(profile)
   const ctxFor = cardCtxReader({ today, liveWeekPlan, mesocycle, planCreatedAt, profile })
-  const lastLoadingBefore = lastLoadingBeforeReader({ profileId, today, liveWeekPlan, mesocycle, planCreatedAt }, reads)
+  const lastLoadingBefore = lastLoadingBeforeReader({ profileId, today, liveWeekPlan, mesocycle, planCreatedAt, profile }, reads)
   const planLast = (ex: Exercise, id: string, before: string) =>
     planSessionSets(b => reads.lastSessionSets(profileId, id, b).catch(() => []), before, offPlanFor(ex.name), parseRepsLow(ex.reps), { prescribedSets: ex.sets, name: ex.name })
-  /** The ranges a lift opened at in each block since her weights began to hold, and in the block before. */
-  const lateOpenings = (ex: Exercise, ctx: WorkingSetContext): ([number, number] | null)[] => {
-    const out: ([number, number] | null)[] = []
-    for (const w of [...(mesocycle ?? [])].filter(x => x.week_number < liveWeek && !x.is_deload && !x.isCalibrationWeek).sort((a, b) => b.week_number - a.week_number)) {
-      out.push(ctx.planOn?.(addDaysIso(today, -7 * (liveWeek - w.week_number)))?.opening ?? null)
-      if (!planWeekIsLate(profile!, planCreatedAt, w.week_number)) break
-    }
-    return out
-  }
   // A LIFT'S FIRST SESSION IS A FIND-YOUR-WEIGHT SESSION (the lead, 4 Dec 2026, the simulator's F8: "says advanced, is
   // really novice" started at a median 1.37 x his true 10-rep weight). CSCS (the lead's): a first exposure to a loaded lift
   // with no log and no testing week must not exceed what a mis-rated lifter can do safely, so it opens at no more than
@@ -441,8 +432,7 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       const reachedThen = afterDeload && beforeDeload ? lowestAt(beforeDeload.sets, achievedKg(beforeDeload)) : log.reached
       const lateRow = (own: [number, number]): [number, number] => {
         const did = afterDeload && beforeDeload ? beforeDeload.held ?? [beforeDeload.low, beforeDeload.high] as [number, number] : log.lastRange
-        // Only ever down, like her weights: a new block that opens higher does not take the row up with it.
-        const range = [did, ...lateOpenings(todayEx, ctxFor(todayEx))].reduce<[number, number]>((r, x) => (x && x[0] >= PREGNANT_REPS_FROM ? lowerOf(r, x) : r), own)
+        const range = did && did[0] >= PREGNANT_REPS_FROM ? lowerOf(own, did) : own
         return heldThen && reachedThen != null ? heldRow(range, reachedThen) : range
       }
       // (liftedHoldAnchorKg below is this same reading for a lift priced OFF the card: a swap, ban, rebuild or addition.)
@@ -464,9 +454,9 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
           ? saidForRange(name, beforeDeload.sets.filter(x => x.kg <= last), beforeDeload.effort, todayRange) ?? undefined : load.saidTodayKg
         const eased = Math.min(last, layoffWeightFrom(inToday ?? last, lay, getExerciseEntry(name)))
         nextLoads[name] = eased
-        nextNotes[name] = { note: `${say(last, eased)}${load.earned && eased === last && !late ? ' Get your reps and the step you earned comes next session.' : ''}`, didProgress: false, ...(load.holding ? { holding: true } : {}), staleEased: !!lay.perLift && eased < last,
+        nextNotes[name] = { note: `${say(last, eased)}${load.earned && eased === last && !late && !atKitCeiling(name, eased, profile) ? ' Get your reps and the step you earned comes next session.' : ''}`, didProgress: false, ...(load.holding ? { holding: true } : {}), staleEased: !!lay.perLift && eased < last,
           // At his kit's heaviest the reps he got to stand (kitCeilingRow, below); else reps first keeps its row.
-          ...(late && todayRange ? { repsRow: lateRow(load.opening ?? todayRange) } : eased === last && todayRange && load.reached != null && atKitCeiling(name, eased, profile) ? { repsRow: kitCeilingRow(load.opening ?? todayRange, load.reached) }
+          ...(late && todayRange ? { repsRow: lateRow(load.opening ?? todayRange) } : eased === last && todayRange && reachedThen != null && atKitCeiling(name, eased, profile) ? { repsRow: kitCeilingRow(load.opening ?? todayRange, reachedThen) }
             : load.repsRow && !load.earned && eased === last ? { repsRow: load.repsRow } : {}) }
         continue
       }
@@ -589,7 +579,7 @@ function slotOnDate(days: readonly WorkoutDay[] | undefined, date: string | null
   return own ?? days?.flatMap(d => d.exercises).find(e => e.name === name)
 }
 
-type LoadingReaderCtx = Pick<CardWeightsInput, 'profileId' | 'today' | 'liveWeekPlan' | 'mesocycle' | 'planCreatedAt'>
+type LoadingReaderCtx = Pick<CardWeightsInput, 'profileId' | 'today' | 'liveWeekPlan' | 'mesocycle' | 'planCreatedAt'> & { profile?: UserProfile | null }
 
 /** THE LAST LOADING SESSION BEFORE A DELOAD (L1), reading past deload and testing weeks. One reader for the card and
  * for a lift priced off the card (liftedHoldAnchorKg). */
@@ -765,14 +755,14 @@ export function fromFinishCard(note: string): string {
  */
 export function cardCtxReader({ today, liveWeekPlan, mesocycle, planCreatedAt, profile }: Pick<CardWeightsInput, 'today' | 'liveWeekPlan' | 'mesocycle' | 'planCreatedAt' | 'profile'>) {
   const offPlanFor = offPlanReader({ today, liveWeekPlan, mesocycle, planCreatedAt })
-  const slotOn = planSlotReader({ today, liveWeekPlan, mesocycle, planCreatedAt })
+  const slotOn = planSlotReader({ today, liveWeekPlan, mesocycle, planCreatedAt, profile })
   const rangeOnFor = (name: string) => (date: string): [number, number] | null => slotOn(name, date)?.range ?? null
   const lifter = lifterContextOf(profile)
   return (ex: Exercise): WorkingSetContext => ({ ...workingCtx(ex), offPlan: offPlanFor(ex.name), rangeOn: rangeOnFor(ex.name),
     planOn: date => slotOn(ex.name, date), planToday: slotOn(ex.name, today, ex), ...(lifter ?? {}) })
 }
 
-function planSlotReader({ today, liveWeekPlan, mesocycle, planCreatedAt }: Pick<CardWeightsInput, 'today' | 'liveWeekPlan' | 'mesocycle' | 'planCreatedAt'>) {
+function planSlotReader({ today, liveWeekPlan, mesocycle, planCreatedAt, profile }: Pick<CardWeightsInput, 'today' | 'liveWeekPlan' | 'mesocycle' | 'planCreatedAt'> & { profile?: UserProfile | null }) {
   const on = (date: string) => planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
   const todayName = WEEKDAYS[new Date(`${today}T12:00:00Z`).getUTCDay()]
   // THE PLAN'S SLOT ON A DATE, for the rules that read across weeks (PlanSlotOn): its range, the range its block opened at
@@ -785,6 +775,19 @@ function planSlotReader({ today, liveWeekPlan, mesocycle, planCreatedAt }: Pick<
     const held = (d: WorkoutDay) => d.exercises.find(e => e.name === name)
     return loading.flatMap(w => w.days.filter(d => d.day === day).map(held)).find(e => e != null) ?? loading.flatMap(w => w.days.map(held)).find(e => e != null)
   }
+  // FROM 28 WEEKS HER ROW ONLY EVER COMES DOWN, like her weights: a new block that opens higher (or the weeks after the testing
+  // week) does not take it up, so the range is the lowest one since the last block before that which held the lift. Read here,
+  // so the row she sees and the row her session is judged on are one.
+  const herOpening = (opening: [number, number] | null, week: MesocycleWeek | undefined, day: string, name: string): [number, number] | null => {
+    if (opening == null || !week || !profile || !planWeekIsLate(profile, planCreatedAt, week.week_number)) return opening
+    for (const w of [...(mesocycle ?? [])].filter(x => x.week_number < week.week_number && !x.is_deload).sort((a, b) => b.week_number - a.week_number)) {
+      const row = w.isCalibrationWeek ? w.days.find(d => d.day === day)?.exercises.find(e => e.name === name) ?? w.days.flatMap(d => d.exercises).find(e => e.name === name) : opensAt(w, day, name)
+      const was = row ? repRange(row.reps) : null
+      if (was && was[0] >= PREGNANT_REPS_FROM) opening = lowerOf(opening, was)
+      if (was && !planWeekIsLate(profile, planCreatedAt, w.week_number)) break
+    }
+    return opening
+  }
   const todayWeek = weekOn(on(today).week)
   return (name: string, date: string, own?: Exercise): PlanSlotOn | null => {
     const then = on(date), week = weekOn(then.week)
@@ -795,7 +798,7 @@ function planSlotReader({ today, liveWeekPlan, mesocycle, planCreatedAt }: Pick<
     const mine = own ? undefined : then.days.find(d => d.day === todayName)?.exercises.find(e => e.name === name)
     return {
       kind: week?.is_deload ? 'deload' : week?.isCalibrationWeek ? 'testing' : 'loading', block: week?.block_number ?? null,
-      range: repRange(slot.reps), opening: opens ? repRange(opens.reps) : null, sets: slot.sets, perSetKg: slot.per_set_load?.map(x => x.load_kg),
+      range: repRange(slot.reps), opening: herOpening(opens ? repRange(opens.reps) : null, week, day, name), sets: slot.sets, perSetKg: slot.per_set_load?.map(x => x.load_kg),
       // Another weekday's slot at other reps: that week's own slot for today's weekday says so, or, where today's was added
       // since, the reps this block opened each at.
       otherDay: mine ? mine.reps !== slot.reps : !own && !!opens && !!todayOpens && week?.block_number === todayWeek?.block_number && opens.reps !== todayOpens.reps,

@@ -862,6 +862,8 @@ export async function getDoubleProgressionRecommendation(
   const climb = small || isSmallLoad(last.kg - stepAt(last.kg), exerciseName) ? await readClimb() : null
   const first = small ? climb : null
   const held = climb?.opening ?? aim
+  /** Short of the row that day's card showed, whatever lower range he came up to this weight from: it never earns a raise. */
+  const shortOfCard = last.short
   if (climb && last.range && climb.opening[0] < last.range[0]) {
     // He came up to this weight from a block with lower reps, so that range is the one he is held to.
     last = { ...last, range: small ? [climb.opening[0], last.range[1]] : climb.opening, short: last.judged.some(s => s.reps_completed < climb.opening[0]) }
@@ -922,7 +924,8 @@ export async function getDoubleProgressionRecommendation(
 
   // TOO EASY: today finds the weight, or, for a lifter held to one step, one step (or reps first, below). Said of a session
   // whose weight came down part way, it was said of the lighter sets, so it raises nothing by itself.
-  if (effort === 'easy' && last.whole && tooEasyMove(lastWeight, exerciseName, ctx) !== 'reps_first') {
+  const easyMove = effort === 'easy' && last.whole ? tooEasyMove(lastWeight, exerciseName, ctx) : null
+  if (easyMove != null && easyMove !== 'reps_first' && !(shortOfCard && easyMove !== 'hold')) {
     const barredStep = tooEasyBarredStep(lastWeight, exerciseName, ctx)
     if (barredStep) return { ...said, repsRow: held, repsTarget: undefined, ...barredStep }
     const weightKg = findWeightStartKg(lastWeight, exerciseName)
@@ -938,7 +941,7 @@ export async function getDoubleProgressionRecommendation(
         note: `${first.target} on every set at ${lastWeight}kg, so up a step to ${weightKg}kg. Reps start again at the bottom of the range.` }
     }
     return { ...said, weightKg: lastWeight, didProgress: false,
-      note: effort === 'easy' && last.whole ? tooEasyBarredStep(lastWeight, exerciseName, ctx, first.target)!.note
+      note: easyMove === 'reps_first' ? tooEasyBarredStep(lastWeight, exerciseName, ctx, first.target)!.note
         : `Same ${lastWeight}kg: one step (${increment}kg) is a big jump at this weight, so reps first. ${first.target} on every set, then up.` }
   }
 
