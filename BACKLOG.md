@@ -2,6 +2,16 @@
 
 Newest first. One line each.
 
+- [ ] **COACH MESSAGES THAT COACH, STEPS 1-2 OF 9, BUILT 22 Dec 2026 on `claude/coach-messages`
+  (`docs/plans/coach-messages-that-coach.md`). NOT merged. Nothing he sees changes.** Step 1: every unprompted message
+  records who wrote it and why not the coach (`detail` on the moment log and the chat row), and a tapped notification
+  counts as an answer. Step 2: the one decision (`src/lib/coach-decide.ts`, usual training time included), with NO live
+  caller until steps 5 and 7; its lines go on the why-sheet and CLAUDE.md with the change that makes it live. Question 1
+  to him is one constant, built as his rule is written (true). Mine: a welcome back holds anything else for 3 hours
+  while unanswered ("never stack a second"). Needs migration `20261222120000` (works before it), `coach-reach-out` and
+  `chat-gemini` deploys, and a phone rebuild for the app's tap. RED: `test:bundle` "everything together" 4496 of
+  4495 kB (main measured 4495, 113 bytes spare); the ceiling was not raised. `test:coach-decide`, `test:usual-time`,
+  `test:measurement`.
 - [ ] **A FAILED READ IS NEVER "HE MISSED IT", AND "NOT NOW" IS ONE ANSWER ON BOTH SURFACES, BUILT 22 Dec 2026 on
   `claude/unread-sessions-fix`. Frontend only, on merge; no deploy, no migration. NOT merged.** Two leads from
   `docs/plans/progression-events.md`, both CONFIRMED by running the real code first.
