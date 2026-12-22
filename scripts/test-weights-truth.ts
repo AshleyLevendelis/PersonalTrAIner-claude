@@ -241,6 +241,10 @@ console.log('\n4b. The page reads his log with the card\'s own function, and say
   check('a session not finished yet moves nothing', kgs(cur) === kgs(m), kgs(cur))
   await open(mon(6), true)
   check('control: finished, the same sets bring week 7 down', kgIn(cur, 7, BENCH)! < kgIn(m, 7, BENCH)!, kgs(cur))
+  // Finished, and the app closed before it could say so (or finished on another phone): the saved session is asked.
+  const byFinish = kgs(cur); cur = m; sessions[0].is_completed = true
+  await open(mon(6), false)
+  check('finished with the app closed on it: opened again that evening, the weeks ahead follow the session, not a day later', kgs(cur) === byFinish, { now: kgs(cur), byFinish })
   sessions.length = 0
 
   // DONE AS THE CARD ASKED, NO WEEK COMES DOWN: every loaded lift of the plan, two blocks, each set at the weight and the top
@@ -276,6 +280,15 @@ console.log('\n4b. The page reads his log with the card\'s own function, and say
     const r = await sweep(m, p, dateOf(5, 'Sunday'))
     check(`60 x 8 done in full, and ${label}: the weeks ahead are the same as without it`, kgs(r.next) === plain, { with: kgs(r.next), without: plain })
   }
+  // (A plan that stands still for two weeks is where a single could lift one.)
+  const still = m.map(w => ![6, 7].includes(w.week_number) ? w : { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (e.name === BENCH ? { ...e, suggested_load_kg: 60 } : e)) })) }) as MesocycleWeek[]
+  const flat = async (extra: S[]) => { clear(); log(mon(5), BENCH, [...four(60, 6), ...extra]); return kgs((await sweep(still, p, dateOf(5, 'Tuesday'))).next) }
+  const without = await flat([]), withOne = await flat([[80, 1]])
+  check('60 x 6 under a plan that prints 60, 60, 60, and a single at 80 at the end: the same weeks as without it', withOne === without, { withOne, without })
+  // HIS OWN HEAVY WEDNESDAY is not in the block the next one is worked out from.
+  const next3 = async (own: boolean) => { clear(); for (const w of [9, 10]) log(mon(w), BENCH, four(kgIn(m, w, BENCH)!, 6)); if (own) log(dateOf(9, 'Wednesday'), BENCH, [[85, 8], [85, 8], [85, 8]], { own: 1 }); return (await sweep(m, p, dateOf(10, 'Tuesday'))).next }
+  const alone = await next3(false), wed = await next3(true), last = (x: MesocycleWeek[]) => [13, 14, 15].map(w => kgIn(x, w, BENCH)).join()
+  check('his own Wednesday at 85 x 8 in week 9: weeks 13 to 15 are the same as without it', last(wed) === last(alone), [last(wed), last(alone)])
   clear(); log(mon(5), BENCH, [[70, 3], [50, 8], [50, 8], [50, 8]])
   const tried = await sweep(m, p, dateOf(5, 'Tuesday')), said = await cardOf(tried.next, p, mon(6), BENCH)
   check(`70 stopped at 3 and he did the rest at 50: weeks 6 and 7 stand at the card's ${said.row.suggested_load_kg}, never 62.5 over it`, said.row.suggested_load_kg === 50 && [6, 7].every(w => kgIn(tried.next, w, BENCH) === 50), kgs(tried.next))
@@ -304,6 +317,17 @@ console.log('\n4b. The page reads his log with the card\'s own function, and say
   check('harness: the deleted session brought the weeks down, and Undo put them back', gone.changedWeeks.length > 0 && undone.ok && kgs((undone as { next: MesocycleWeek[] }).next) === kgs(w6.next), kgs(gone.next))
   const later = undone.ok ? await sweep(undone.next, p, dateOf(6, 'Wednesday')) : gone
   check('...and the next open, with nothing logged, moves nothing', later.changedWeeks.length === 0, reforecastLine(later.moves))
+
+  // ...and the same where the deleted session was the one that brought the weeks down.
+  clear(); log(mon(5), BENCH, four(67.5, 8)); const h5 = await sweep(m, p, dateOf(5, 'Tuesday'))
+  log(mon(6), BENCH, four(60, 4), { felt: 'hard' }); const h6 = await sweep(h5.next, p, dateOf(6, 'Tuesday'))
+  rows.splice(4)
+  const up = await sweep(h6.next, p, dateOf(6, 'Tuesday')), again = await sweep(up.next, p, dateOf(6, 'Tuesday'))
+  check(`a hard session deleted: week 7 comes back up (${kgIn(h6.next, 7, BENCH)} -> ${kgIn(up.next, 7, BENCH)}), once`, kgIn(up.next, 7, BENCH)! > kgIn(h6.next, 7, BENCH)! && again.changedWeeks.length === 0, [kgs(up.next), kgs(again.next)])
+  const was = (from: MesocycleWeek[]) => from.filter(w => up.changedWeeks.includes(w.week_number))
+  const taken = await quiet(() => undoReforecast(PID, { line: 'x', next: up.next, before: was(h6.next), after: was(up.next), liveWeek: 6, sources: up.sources, signature: '' }, up.next))
+  const then = taken.ok ? await sweep(taken.next, p, dateOf(6, 'Wednesday')) : up
+  check('...and undone, the next open leaves it undone', taken.ok && then.changedWeeks.length === 0, reforecastLine(then.moves))
 
   // A REBUILD CARRIES THE FORECAST AS ONE, with the fresh plan's number under it, so a typo put right later still goes.
   const { rebuildAgainstProfile, untrainedPlanContext } = await import('../src/lib/plan-adaptations')
