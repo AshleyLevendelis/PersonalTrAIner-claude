@@ -2,6 +2,60 @@
 
 Newest first. One line each.
 
+- [ ] **A CIRCUIT IS SHOWN, RUN, LOGGED AND REMEMBERED PROPERLY, BUILT 22 Dec 2026 on `claude/circuits-fix`. Frontend on
+  merge; the watch's Start and one watch colour need a phone and watch rebuild. No edge function, no new migration
+  (`20261219120000` is still what carries a score to his other phone). NOT merged.** From the audit of 22 Dec (circuits-1 to
+  14, ui-rest-1, 2, 4, and the sceptic's stray stopwatch), each reproduced first on `main`.
+  1. **The timer names nothing.** WAS: "Round 1 of 15 · Work" and no move; an AMRAP and a For Time said "1 of 1" and +1
+     round changed nothing in sight; the plan's own EMOM, AMRAP, circuit and class had no round timer at all, or a plain
+     one. NOW one reader (`roundNow`, timer-engine.ts) for the card and the full screen: the move large in work with its
+     target, "Next: Shadow Boxing" in a rest and the get-ready count, "Round 1 of 3 · move 2 of 5", an AMRAP's and a For
+     Time's rounds counted large with their moves listed, all of it on a 360 x 740 screen. The plan's formats run from their
+     stored shape (`formatRoundConfig`; a class works its first four moves over before the next four) and end on the score sheet.
+  2. **The score sheet opened under the workout screen** (his tap did nothing) and is now the topmost thing, on today and a
+     past day. A For Time by hand said "You hit the cap" with 0 rounds: it asks "Finished in" or "Hit the cap", and 0 saves
+     nothing. By hand 3 rounds of 5 at 40/20 logged 10 minutes against the timer's 15: one rule now (15).
+  3. **A past-day circuit wrote 15 sets of "40 reps"** (its seconds) and numbered from 1, over that day's real sets. It now
+     saves its score only; a weighted station is numbered after that day's sets, and a day that cannot be read is refused
+     in plain words, with nothing written.
+  4. **Saved, and nothing else knew.** The workout stayed "Planned · Start", a weighted station opened a gym session ("Session
+     running", "in progress", "not finished"), and the score rode in a note no screen read. Now a score by any road closes
+     the workout, opens no session, and shows on Exercise, Home, Session history (with its moves and other times) and in the
+     coach's facts. It can be changed or deleted there; score, log, sets and "done" go and come back together
+     (`circuit-day.ts`). Told to the coach again ("actually 4 plus 6") it CHANGES today's (two 20-minute logs before).
+  5. **Last time** compared a 10-minute AMRAP with an 18-minute one. The last of the SAME length and rounds is beside it;
+     otherwise both lengths are said. What a score needs to be compared or opened again rides inside the row's `score` value.
+  6. **A day swapped for a circuit was ticked at once.** "Still to do" on Home and Exercise, with Start on both (the circuit
+     above the session it replaced), until something is logged. A past one with nothing logged is not a tick either.
+  7. **Offline**: a score was sent once and never again. It is sent when the app opens and when the signal returns.
+  8. **Light themes**: the timer's ink measured 1.4:1 (Modern Neutral). Work is printed in the theme's own text-on-main
+     colour, rest and done in white on paper; the running timer (card and full screen, four phases) joined
+     `verify:theme-screens`.
+  9. **An effort he left blank** is kept as prescribed (RPE 7) for the sums and SAID nowhere ("Hard" before); the log's note
+     says "effort not given", which is also how the coach is told.
+  10. "4 rounds for time" is a workout's name: no "Start the stopwatch" under its offer or receipt.
+  DECIDED (mine, CSCS and UX, on the lead's brief): a For Time's length is its rounds, not its cap (the cap only decides where
+  it stops); one score a workout a day; the timer's own minutes survive a later correction; an eased EMOM or AMRAP runs as
+  easy intervals, never against a clock; deleting asks first and takes the log too.
+  CSCS REVIEW: (1) nothing prescribed changed: the plan's formats already printed these moves, reps and minutes, and now run
+  at them; (2) takes away: nothing, his real sets are kept where they were written over; (3) patterns, progression, deloads
+  untouched, and a circuit set still never drives progression (today's working-set count, the finish count and history now ask
+  the same `isCircuitSet`); (4) one count moved on purpose: a swapped day is a tick only once something is logged; (5) in scope.
+  VERIFIED: `verify:circuit-day` (new, the whole app booted, 69 checks), `test:circuit-scoring` 97 -> 141, `verify:theme-screens`
+  with the timer; MUTATIONS_LINE Older gates corrected, not loosened: the
+  ones that pinned the old wording, a swap ticked at once, or a workout waiting for its Finish; `test:watch-own`'s circuit held
+  one move of its four, which no plan does. SWEEP_LINE
+  NEW WORDING FOR HIS SIGN-OFF: "Today · still to do", "Still to do. Squat & Legs stays on the plan if you still want it",
+  "Finished in" / "Hit the cap", "You saved 4 rounds today. Saving changes it.", "Delete this score? Its log comes off that day
+  too.", "Last time, 10 minutes: 5 rounds · today, 18 minutes: 8 rounds", "I couldn't read that day's sets, so nothing was
+  saved. Check your signal and try again.", the coach offering to "change your score for ... from ... to ...?".
+  LEFT, named: (a) the watch shows no move names: the timer message is sent only when the timer changes and has no room for a
+  move a round; and its own interval runner keeps an EMOM or AMRAP as minutes; (b) false sets already written by the past-day
+  fault are not repaired (nothing marks them); (c) the plan's own format stations carry no weight, so none is offered; (d) a
+  weighted station of a lift that is ALSO on today's plan and not yet logged takes that lift's first set numbers (his own
+  workouts do the same); (e) an EMOM's score is said in "rounds", its minutes; (f) scores saved 19 to 22 Dec kept no length,
+  so "last time" says so rather than comparing.
+
 - [ ] **A FAILED READ IS NEVER "HE MISSED IT", AND "NOT NOW" IS ONE ANSWER ON BOTH SURFACES, BUILT 22 Dec 2026 on
   `claude/unread-sessions-fix`. Frontend only, on merge; no deploy, no migration. NOT merged.** Two leads from
   `docs/plans/progression-events.md`, both CONFIRMED by running the real code first.
