@@ -716,6 +716,7 @@
     "verify:setup-weight-correction": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/setup-weight-correction.mjs",
     "verify:weigh-in-unread": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/weigh-in-unread.mjs",
     "verify:coach-hello-boot": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/coach-hello-boot.mjs",
+    "verify:weights-truth": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/weights-truth.mjs",
     "verify:app-boot": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/app-boot.mjs",
     "verify:meal-undo-options": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/meal-undo-options.mjs",
     "verify:meal-shape-rows": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/meal-shape-rows.mjs",

@@ -191,6 +191,9 @@ const PERSONAS: Record<string, Record<string, unknown>> = {
     equipment_access: 'full_gym', fitness_goal: 'functional', session_duration_preference: '45-60' },
   'pregnant': { display_name: 'Mia', gender: 'female', age: 31, weight_kg: 66, height_cm: 168, training_experience: 'intermediate',
     equipment_access: 'full_gym', fitness_goal: 'functional', health_conditions: ['pregnancy'], session_duration_preference: '45-60' },
+  // A novice whose third day (today, the anchor's Wednesday) holds an assisted pull-up. &assisted-short: last week he got
+  // 3, 2 and 1 reps on it and tapped Too hard (an INPUT; verify:weights-truth reads the help today's card then gives).
+  'assisted': { display_name: 'Ben', training_experience: 'novice', training_days: DAYS.map((day, i) => ({ day, available: [1, 2, 3, 5].includes(i) })) },
   'short': { display_name: 'Ravi', gender: 'male', age: 41, weight_kg: 77, height_cm: 180, training_experience: 'intermediate',
     equipment_access: 'full_gym', fitness_goal: 'hypertrophy', session_duration_preference: '20-30' },
 }
@@ -325,6 +328,12 @@ const reforecastSets = reforecastLift ? [1, 2, 3].map(n => ({
   set_number: n, weight_kg: reforecastLift.liftedKg, reps_completed: reforecastLift.reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
   completed_at: new Date(`${isoOf(new Date(anchorNowMs()))}T09:0${n}:00`).toISOString(), date: isoOf(new Date(anchorNowMs())),
 })) : []
+const lastWeekToday = isoOf(new Date(anchorNowMs() - 7 * 86400000))
+const assistedSets = new URLSearchParams(location.search).has('assisted-short') ? [3, 2, 1].map((reps, i) => ({
+  id: `as${i}`, user_id: PROFILE_ID, session_id: 'ws-assisted', exercise_id: getExerciseId('Pull-Ups (Assisted)'), exercise_name: 'Pull-Ups (Assisted)',
+  set_number: i + 1, weight_kg: 0, reps_completed: reps, is_bodyweight: true, is_warmup: false, drop_index: 0, unit: 'reps', rpe: i === 2 ? 10 : null,
+  completed_at: `${lastWeekToday}T10:0${i}:00.000Z`, date: lastWeekToday,
+})) : []
 const testingSets = UNFINISHED_TESTING && testingLift ? [1, 2, 3].map(n => ({
   id: `tw${n}`, user_id: PROFILE_ID, session_id: 'ws-testing', exercise_id: getExerciseId(testingLift.name), exercise_name: testingLift.name,
   set_number: n, weight_kg: testingLift.printedKg + 20, reps_completed: testingLift.reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
@@ -421,7 +430,7 @@ const db: Db = {
     { id: 'm1', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 86400000)), weight_kg: WEIGH },
     { id: 'm2', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 5 * 86400000)), weight_kg: 80.4 },
   ],
-  daily_steps: [], water_logs: [], exercise_set_logs: [...reforecastSets, ...seenLoadedSets, ...testingSets, ...weekDoneSets, ...blockHalfSets, ...runDownSets],
+  daily_steps: [], water_logs: [], exercise_set_logs: [...assistedSets, ...reforecastSets, ...seenLoadedSets, ...testingSets, ...weekDoneSets, ...blockHalfSets, ...runDownSets],
   workout_sessions: [
     ...blockHalfSessions,
     ...(reforecastSets.length ? [{ id: 'ws-reforecast', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs())), is_completed: false, felt: null }] : []),

@@ -405,7 +405,7 @@ export function ExerciseRow({
             rule), one tap, today only. */}
         {/* ...AND THE HELP HELD ON AN ASSISTED ONE (22 Dec 2026): the chip changes, so the line says why. */}
         {progressionNote?.assistKg != null && (
-          <span className="text-[0.625rem] italic text-muted-foreground/80" data-testid="assistance-note">{progressionNote.note}</span>
+          <p className="text-[0.6875rem] italic leading-snug text-muted-foreground" data-testid="assistance-note">{progressionNote.note}</p>
         )}
         {progressionNote && (progressionNote.bodyweight || ex.suggested_added_load_kg != null) && (
           <div className="flex flex-col gap-1" data-testid="bodyweight-next-step" data-kind={progressionNote.bodyweight?.kind ?? 'added'}>

@@ -178,6 +178,15 @@ console.log('\n4. The weeks ahead follow the log: back when it is corrected, sti
   const back = await sweep(held.next, p, dateOf(6, 'Tuesday'))
   const step = getLoadIncrementKg(getExerciseEntry(BENCH)!, categorize(getExerciseEntry(BENCH)!), 55)
   check(`every set done at 55 the week after: week 7 climbs back a step at a time (${kgIn(back.next, 7, BENCH)}), not in one jump to the plan's ${own[2]}`, kgIn(back.next, 7, BENCH)! > 55 && kgIn(back.next, 7, BENCH)! <= 55 + step + 1e-9, kgIn(back.next, 7, BENCH))
+  // A heavy lower-body lift may move 10% in a session; coming back from a hold it is still one step.
+  const LEG = m[5].days.flatMap(d => d.exercises.map(e => ({ day: d.day, e }))).find(x => x.e.name === 'Front Squat')!
+  const legKg = kgIn(m, 5, LEG.e.name)! - 15, legTop = Math.max(...LEG.e.reps.match(/\d+/g)!.map(Number)), legSets = LEG.e.sets
+  clear(); log(dateOf(5, LEG.day), LEG.e.name, Array(legSets).fill([legKg, 3]), { felt: 'hard' })
+  const legHeld = await sweep(m, p, addDays(dateOf(5, LEG.day), 1))
+  log(dateOf(6, LEG.day), LEG.e.name, Array(legSets).fill([legKg, legTop]))
+  const legBack = await sweep(legHeld.next, p, addDays(dateOf(6, LEG.day), 1))
+  const legStep = getLoadIncrementKg(getExerciseEntry(LEG.e.name)!, categorize(getExerciseEntry(LEG.e.name)!), legKg)
+  check(`${LEG.e.name} held at ${legKg}, then done in full: week 7 is ${kgIn(legBack.next, 7, LEG.e.name)}, one step up`, kgIn(legHeld.next, 7, LEG.e.name) === legKg && kgIn(legBack.next, 7, LEG.e.name) === legKg + legStep, [legKg, legStep, kgIn(legHeld.next, 7, LEG.e.name), kgIn(legBack.next, 7, LEG.e.name)])
   clear(); log(mon(5), BENCH, [[55, 7], [55, 6], [55, 5], [55, 4]], { felt: 'hard' })
   check('a session a red flag ended changes nothing, up or down', (await sweep(m, p, dateOf(5, 'Tuesday'), { redFlagDates: [mon(5)] })).changedWeeks.length === 0)
   clear(); log(mon(5), BENCH, [[50, 8], [50, 8], [50, 8], [50, 8]])
@@ -191,6 +200,11 @@ console.log('\n4. The weeks ahead follow the log: back when it is corrected, sti
   const onTheDay = await cardOf(ahead.next, p, mon(first), BENCH)
   check(`benched 65, 67.5, 70: week ${first} no longer reads the setup's guess (${kgIn(m, first, BENCH)} -> ${kgIn(ahead.next, first, BENCH)})`, kgIn(ahead.next, first, BENCH)! > kgIn(m, first, BENCH)!)
   check(`...and it is what the card says on the day (${onTheDay.row.suggested_load_kg})`, first > 9 || onTheDay.row.suggested_load_kg === kgIn(ahead.next, first, BENCH), [first, onTheDay.row.suggested_load_kg])
+  clear(); for (const [w, kg] of [[5, 60], [6, 60], [7, 77.5]]) log(mon(w), BENCH, Array(4).fill([kg, 8]))
+  const late = await sweep(m, p, dateOf(7, 'Tuesday'))
+  log(mon(8), BENCH, [[50, 10], [50, 10]])
+  const lateCard = await cardOf(late.next, p, mon(first), BENCH)
+  check(`...a block that only came good in its last week: still the card's own number on the day (${kgIn(late.next, first, BENCH)})`, kgIn(late.next, first, BENCH) === lateCard.row.suggested_load_kg, [kgIn(late.next, first, BENCH), lateCard.row.suggested_load_kg])
   check('...at most one session\'s move from what he lifted', kgIn(ahead.next, first, BENCH)! <= 70 * 1.05 + 2.5 && kgIn(ahead.next, first, BENCH)! >= 65)
   check('...its deload stays lighter than its loading weeks', (() => { const b = m.find(w => w.week_number === first)!.block_number; const d = ahead.next.find(w => w.block_number === b && w.is_deload)!.week_number; const kg = kgIn(ahead.next, d, BENCH); return kg == null || kg < kgIn(ahead.next, first, BENCH)! })())
   check('...weeks already behind him and this one are untouched', m.filter(w => w.week_number <= 7).every(w => ahead.next.find(x => x.week_number === w.week_number) === w))
