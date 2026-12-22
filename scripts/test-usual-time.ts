@@ -49,7 +49,11 @@ console.log('\n1. The median of at least three')
   check('only the newest eight and the last 56 days count', is(mon(usual(ten)), 18 * 60) && is(mon(usual(last('Monday', 10).map((d, i) => session(d, i < 4 ? '18:00' : '06:00')))), 12 * 60) === false, mon(usual(ten)))
   check('nothing older than 56 days', mon(usual([addDays(TODAY, -57), addDays(TODAY, -64), addDays(TODAY, -71)].map(d => session(d, '18:00')))) === null
     && is(mon(usual(last('Monday', 3, addDays(TODAY, -30)).map(d => session(d, '18:00')))), 18 * 60))
-  check('one sample a date: the first session of it', is(mon(usual(last('Monday', 3).flatMap(d => [session(d, '20:00'), session(d, '07:00')]))), 7 * 60))
+  check('one sample a date: the first session of it', is(mon(usual(last('Monday', 3).flatMap(d => [session(d, '20:00'), session(d, '07:00')]))), 7 * 60)
+    && is(mon(usual(last('Monday', 3).flatMap(d => [session(d, '07:00'), session(d, '20:00')]))), 7 * 60))
+  // A group can hold more than eight: Friday has none of its own, so the newest eight weekdays answer for it.
+  const fortnights = (['Monday', 'Tuesday', 'Wednesday', 'Thursday'] as const).flatMap(day => last(day, 6).map((d, i) => session(d, i < 2 ? '18:00' : '06:00')))
+  check('...in a group too: its newest eight, not all of them', is(usual(fortnights).usual.Friday, 18 * 60), usual(fortnights).usual.Friday)
 }
 
 console.log('\n2. Weekdays and weekends never answer for each other')
@@ -78,6 +82,7 @@ console.log('\n4. Typed in is not trained')
   const days = last('Monday', 3)
   const none = (sessions: UsualInput['sessions']) => mon(usual(sessions)) === null
   check('a past day typed in stamps noon UTC', none(days.map(d => ({ date: d, setStamps: [0, 6, 12].map(g => iso(Date.parse(`${d}T12:00:00.000Z`) + g * 60_000)) }))))
+  check('...which reads as 7am in New York and is still typed', usualTimes({ today: TODAY, zone: 'America/New_York', sessions: days.map(d => ({ date: d, setStamps: [0, 6, 12].map(g => iso(Date.parse(`${d}T12:00:00.000Z`) + g * 60_000)) })) }).usual.Monday === null)
   check('...or noon on their clock', (() => { const r = usualTimes({ today: TODAY, zone: 'America/New_York', sessions: days.map(d => ({ date: d, setStamps: [0, 6, 12].map(g => iso(stampAt(d, '12:00', 'America/New_York') + g * 60_000)) })) }); return r.usual.Monday === null })())
   check('...but 12:05 is a real lunchtime', is(mon(usual(days.map(d => session(d, '12:05')))), 725))
   check('one stamp for every set (told to the chat afterwards)', none(days.map(d => session(d, '21:00', 'Europe/London', [0, 0, 0]))))
