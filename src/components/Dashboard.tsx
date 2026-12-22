@@ -17,7 +17,7 @@ import { lazyWithReload } from '@/lib/chunk-reload'
 import { Button } from '@/components/ui/button'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { getAppNow } from '@/lib/dev-clock'
-import { tabHash, openExerciseOnDate } from '@/lib/app-route'
+import { tabHash, openExerciseOnDate, openNutritionAt } from '@/lib/app-route'
 import { loadDashboardData, leadLiftPhrase, homeGreeting, LIFT_SHORT_NAME, type DashboardData } from '@/lib/dashboard-data'
 import { changeSinceStart } from '@/lib/weight-trend'
 import { momentFactsFrom, sendFactsAhead } from '@/lib/moment-facts'
@@ -40,7 +40,7 @@ import { dayAsShown, eatenMacrosBySlot, aroundEatenKeptKey, readAroundEatenKept 
 import { mealSections } from '@/lib/meal-sections'
 import { SLOT_ORDER, SLOT_LABEL } from '@/components/MealPlan'
 import type { PoolOption } from '@/lib/meal-generation'
-import { TrainerNudge, type TrainerNudgeProps } from '@/components/TrainerNudge'
+import { TrainerNudge, type TrainerNudgeProps, type TrainerNudgePrompt } from '@/components/TrainerNudge'
 import { sessionRoundCount, sessionSetCount } from '@/lib/session-count'
 import { roundsOfLine } from '@/lib/rounds-of'
 import { readSessionSummary } from '@/lib/session-summary-store'
@@ -779,7 +779,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
       {/* 3. THE TRAINER'S LINE — one per screen, no box. An adaptation message is shown alone, never rotated away. */}
       {trainerNudge
         ? <TrainerNudge {...trainerNudge} line className="px-1" />
-        : plainTips.length > 0 && <HomeCoachNote tips={plainTips} restToday={data.session.status === 'rest' && !data.session.recoveryLine} />}
+        : plainTips.length > 0 && <HomeCoachNote tips={plainTips} restToday={(data.session.status === 'rest' && !data.session.recoveryLine) || done || !!declaredToday || !!swappedFor || status === 'moved' || status === 'unknown'} />}
 
       {/* 4. TODAY'S RINGS — calories, protein, water, steps (no sleep: the app records none). Steps opens the steps
           entry here (her "Tap the steps ring"); the other three open Nutrition, where water is logged. */}
@@ -791,14 +791,16 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
           </span>}
         </div>
         {/* THE STARTER TIER (slice 4b): water and steps only, no calories or protein. */}
-        <div className={`mt-3 grid ${showNumbers ? 'grid-cols-4' : 'grid-cols-2'} gap-1`} data-home-today data-home-rings>
+        {/* FOUR ACROSS WHILE EACH NUMBER FITS, TWO BY TWO WHEN THE TEXT IS LARGE (22 Dec 2026: "pr…", "0…"). The sum in
+            RING_COLUMNS is positive only when four will not fit, and then half the row wins. */}
+        <div className={`mt-3 grid ${showNumbers ? '[--ring-min:5.1rem] max-[380px]:[--ring-min:4.7rem]' : 'grid-cols-2'} gap-x-1 gap-y-2`} style={showNumbers ? { gridTemplateColumns: RING_COLUMNS } : undefined} data-home-today data-home-rings>
           {showNumbers && (<>
           <RingCell k="calories" share={calShare} color="var(--primary)" glow icon={<Flame />} value={Math.round(data.caloriesEaten).toLocaleString()} label="kcal"
             onClick={toNutrition} ariaLabel={`Calories: ${Math.round(data.caloriesEaten).toLocaleString()}${data.hasNutritionTargets ? ` of ${Math.round(data.caloriesTarget).toLocaleString()}` : ''}. Open Nutrition`} />
           <RingCell k="protein" share={proteinShare} color="var(--chart-2)" icon={<Drumstick />} value={`${Math.round(data.proteinEaten)}g`} label="protein"
             onClick={toNutrition} ariaLabel={`Protein: ${Math.round(data.proteinEaten)}${data.hasNutritionTargets ? ` of ${Math.round(data.proteinTarget)}` : ''} grams. Open Nutrition`} />
           </>)}
-          <RingCell k="water" share={waterShare} color="var(--chart-3)" icon={<Droplet />} value={`${litres(data.waterMl)} L`} label="water"
+          <RingCell k="water" share={waterShare} color="var(--chart-3)" icon={<Droplet />} value={`${litres(data.waterMl)}L`} label="water"
             onClick={toNutrition} ariaLabel={`Water: ${litres(data.waterMl)} of ${litres(data.waterTargetMl)} litres. Open Nutrition to log it`} />
           <RingCell k="steps" share={stepsShare} color="var(--chart-4)" icon={<Footprints />} value={compactCount(stepsToday)} label="steps"
             onClick={() => setStepsOpen(o => !o)} ariaLabel={`Steps: ${stepsToday.toLocaleString()} of ${stepsTarget.toLocaleString()}. Tap to log today's steps.`} />
@@ -906,7 +908,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
           className="flex min-h-[48px] w-full items-center gap-2 border-t border-[color:var(--hairline)] px-4 text-left"
           data-home-progress-toggle
         >
-          <span className="min-w-0 flex-1 truncate text-[0.78125rem] text-muted-foreground">
+          <span className="min-w-0 flex-1 py-2 text-[0.78125rem] leading-snug text-muted-foreground">
             <span className="font-semibold text-foreground">Progress</span> · {lastWeighIn ? `${lastWeighIn.kg.toFixed(1)} kg` : 'no weigh-in yet'} · {recentCount > 0 ? `${recentCount} PR${recentCount === 1 ? '' : 's'} this week` : 'no new PR this week'}
           </span>
           <span className="shrink-0 text-[0.6875rem] text-muted-foreground">{progressOpen ? 'Hide' : 'Show'}</span>
@@ -961,10 +963,11 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
           )}
           {weighInOpen && profile.id && (
             <div className="mt-3">
+              {/* TODAY'S BOX FIRST (22 Dec 2026): after three months it sat under fourteen rows of weeks. */}
+              <Suspense fallback={null}><WeighInCard profileId={profile.id} onWeightLogged={handleWeighInChanged} /></Suspense>
               <Suspense fallback={<p className="mt-3 text-xs text-muted-foreground">Loading your weigh-ins…</p>}>
                 <WeightHistory profileId={profile.id} today={data.today} goalKg={data.weightGoalKg} refreshKey={data.weightSeries.length + (lastWeighIn ? lastWeighIn.kg : 0)} />
               </Suspense>
-              <Suspense fallback={null}><WeighInCard profileId={profile.id} onWeightLogged={handleWeighInChanged} /></Suspense>
             </div>
           )}
         </div>
@@ -1063,6 +1066,8 @@ function HomeFilling({ dayName, greeting }: { dayName: string; greeting: string 
   )
 }
 
+const RING_COLUMNS = 'repeat(auto-fit, minmax(max(var(--ring-min), min(50% - 2px, (4 * var(--ring-min) + 12px - 100%) * 999)), 1fr))'
+
 /**
  * ONE RING OF THE ROW (design 2c's ring row): a 36px ring with its icon, the value and a small label beside it.
  * A ring with no target is an empty track, marked so (data-share="none"), never a full or empty verdict.
@@ -1074,9 +1079,9 @@ export function RingCell({ k, share, color, glow, icon, value, label, onClick, a
   const circ = 2 * Math.PI * r
   const s = share ?? 0
   return (
-    <button type="button" onClick={onClick} aria-label={ariaLabel} className="flex min-h-[44px] min-w-0 items-center gap-1.5 text-left" data-key-row={k}>
-      <span aria-hidden className="relative block size-9 shrink-0">
-        <svg viewBox="0 0 48 48" className="block size-9 -rotate-90">
+    <button type="button" onClick={onClick} aria-label={ariaLabel} className="flex min-h-[44px] min-w-0 items-center gap-1.5 text-left max-[380px]:gap-1" data-key-row={k}>
+      <span aria-hidden className="relative block size-9 shrink-0 max-[380px]:size-8">
+        <svg viewBox="0 0 48 48" className="block size-full -rotate-90">
           <circle cx="24" cy="24" r={r} fill="none" stroke="var(--hairline)" strokeWidth="5" />
           <circle cx="24" cy="24" r={r} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round"
             strokeDasharray={`${circ * s} ${circ}`} opacity={s > 0 ? 1 : 0} className={glow ? 'glow-icon' : undefined}
@@ -1161,8 +1166,8 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
     right = weekCount
   } else if (nextUp) {
     title = nextUp.focus
+    // No count on the right: the line above already says "Session 2 of 4", and the two did not fit.
     sub = nextSessionGlance(nextUp) || null
-    right = weekCount
   } else if (swappedFor && !done) {
     title = `Swapped for ${swappedFor}`
     sub = `${data.session.focus ?? "Today's session"} stays on the plan if you still want it`
@@ -1324,11 +1329,29 @@ function tipPrefill(key: string, text: string): string {
  */
 const CHANGE_TIP_KEYS = new Set(['lift_progress', 'weight_trend', 'protein_streak'])
 
-/** The coach line's two chips (design 2c): each types a question into the chat, never sends it for her. */
-const HOME_PROMPTS = [
+/** The coach line's chips (design 2c): the first two type a question into the chat, never send it for her. */
+const HOME_PROMPTS: TrainerNudgePrompt[] = [
   { label: 'What changed?', prefill: 'What has changed in my plan lately, and why?' },
   { label: 'Adjust today', prefill: "Can you adjust today's session for me?" },
+  { label: 'Add water', onClick: () => openNutritionAt('water') },
+  { label: 'Open meals', onClick: () => openNutritionAt('meals') },
 ]
+
+/**
+ * A CHIP BELONGS TO THE NOTE ABOVE IT (22 Dec 2026): "You're about 550ml behind on water" had "Adjust today" under it,
+ * and kept it after the session was finished. Training notes offer the session while it is still to do, a water note
+ * adds water, a note about meals opens the meals.
+ */
+export function homePromptsFor(tip: Pick<HomeTip, 'key' | 'text'>, noSessionToAdjust: boolean): TrainerNudgePrompt[] {
+  const training = tipTag(tip.key) === 'Training' && (tip.key !== 'whats_left' || /session/i.test(tip.text))
+  const show: Record<string, boolean> = {
+    'What changed?': CHANGE_TIP_KEYS.has(tip.key),
+    'Adjust today': training && !noSessionToAdjust,
+    'Add water': tip.key === 'water_pace',
+    'Open meals': tip.key === 'whats_left' && /\bmeals?\b/i.test(tip.text),
+  }
+  return HOME_PROMPTS.filter(p => show[p.label])
+}
 
 /**
  * THE ROTATING NOTE — 2a. Every 6s the next tip, with a quarter-second fade.
@@ -1339,7 +1362,7 @@ const HOME_PROMPTS = [
  * reduced motion, and it holds still while a finger or keyboard is on it.
  * One tip: no dots and no movement. None: the caller draws nothing.
  */
-export function HomeCoachNote({ tips, restToday = false }: { tips: HomeTip[]; /** No session today: "Adjust today" has nothing to adjust (2 Nov 2026). */ restToday?: boolean }) {
+export function HomeCoachNote({ tips, restToday = false }: { tips: HomeTip[]; /** No session still to do today (rest, done, moved, swapped): "Adjust today" has nothing to adjust. */ restToday?: boolean }) {
   const [index, setIndex] = useState(0)
   const [fading, setFading] = useState(false)
   const [held, setHeld] = useState(false)
@@ -1375,7 +1398,7 @@ export function HomeCoachNote({ tips, restToday = false }: { tips: HomeTip[]; /*
       <TrainerNudge
         line
         className="px-1"
-        prompts={HOME_PROMPTS.filter(p => !(restToday && p.label === 'Adjust today') && (p.label !== 'What changed?' || CHANGE_TIP_KEYS.has(tip.key)))}
+        prompts={homePromptsFor(tip, restToday)}
         text={tip.text}
         tag={tip.tag}
         openChat

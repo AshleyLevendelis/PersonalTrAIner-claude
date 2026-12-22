@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Loader2 } from 'lucide-react'
 import { ProfileMenu } from '@/components/ProfileMenu'
 import { BottomTabBar } from '@/components/BottomTabBar'
+import { useTabScroll, scrollTabToTop } from '@/hooks/useTabScroll'
 import { loadOnboardingDraft, clearOnboardingDraft } from '@/lib/onboarding-draft-store'
 import { NutritionDisplay } from '@/components/NutritionDisplay'
 import { ExerciseTab } from '@/components/exercise/ExerciseTab'
@@ -231,6 +232,7 @@ const PROFILE_NOT_SAVED_BANNER = "Couldn't save your profile. Check your connect
 
 function App() {
   const { hash, route } = useAppRoute()
+  useTabScroll(route)
   // `program`/`train` are sub-routes of the exercise tab (LAYOUT-DESIGN.md
   // §5.3) — only an unrecognised/empty hash falls back to nutrition.
   const activeTab: Tab =
@@ -4158,7 +4160,10 @@ function App() {
 
   const totalWeeks = mesocycle.length > 0 ? mesocycle.length : 4
   const handleTabChange = (tab: string) => {
-    if (isTab(tab)) window.location.hash = tabHash(tab)
+    if (!isTab(tab)) return
+    // The tab he is already on goes back to its top.
+    if (route.kind === 'tab' && route.tab === tab) scrollTabToTop()
+    else window.location.hash = tabHash(tab)
   }
 
   return (
@@ -4248,7 +4253,8 @@ function App() {
         className="fixed left-3 right-14 z-40 flex justify-start"
         style={{ top: 'calc(0.625rem + env(safe-area-inset-top))' }}
       >
-        <OfflineStatusIndicator />
+        {/* The chat and the shopping list fill this corner with their own bars, so there the badge sits in theirs. */}
+        {activeTab !== 'chat' && !groceryFullScreen && <OfflineStatusIndicator />}
       </div>
 
       <DockPaddedMain className="max-w-6xl mx-auto px-4 space-y-6">
@@ -4346,6 +4352,7 @@ function App() {
                 onClose={() => { window.location.hash = tabHash('nutrition') }}
                 mealShape={mealShape}
                 headerAction={<ProfileMenu onOpenProfile={() => { setProfileInfoSection(undefined); setProfileInfoOpen(true) }} onReplayTour={replayAppTour} />}
+                headerStatus={<OfflineStatusIndicator />}
               />
               </Suspense>
             ) : (
@@ -4534,6 +4541,7 @@ function App() {
               pendingLoadSuggestions={adaptationMessages.filter(m => m.loadSuggestionId).map(m => m.text)}
               onAttentionChange={setChatAttention}
               chatVisible={activeTab === 'chat'}
+              headerStatus={activeTab === 'chat' ? <OfflineStatusIndicator /> : null}
               headerAction={
                 <ProfileMenu
                   onOpenProfile={() => { setProfileInfoSection(undefined); setProfileInfoOpen(true) }}

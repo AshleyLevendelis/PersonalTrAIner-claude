@@ -143,7 +143,7 @@ async function main() {
     check('...and a link already written as one is left alone', linked.includes('[ok](https://x.com)') && !linked.includes('[[ok]'), linked)
     const chat = strip(fs.readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
     const vid = strip(fs.readFileSync('src/lib/exercise-video.ts', 'utf8'))
-    check('the chat draws the app\'s button from the reply and what he said', /videoForReply\(i\)/.test(chat) && /data-testid="form-video"/.test(chat) && /videosForMessage\(messages, index, todayPlan/.test(chat) && /formVideoFor\(asked\.content, msg\.content, earlier\)/.test(vid) && /sessionVideosFor\(asked\.content, todayExercises\)/.test(vid))
+    check('the chat draws the app\'s button from the reply and what he said', /videoForReply\(i\)/.test(chat) && /data-testid="form-video"/.test(chat) && /videosForMessage\(messages, index, todayPlan/.test(chat) && /formVideoFor\(asked\.content, msg\.content, earlier\b/.test(vid) && /sessionVideosFor\(asked\.content, todayExercises\)/.test(vid))
     // HIS SCREENSHOT, 16 Nov 2026: "Show me videos of today's exercises" got ONE button, Scapular Pull-Ups, which is not in
     // the session: "today's" leaves a lone "s", and the exercise search found a name starting with it.
     const ask = "Show me videos of today's exercises"
@@ -156,7 +156,7 @@ async function main() {
     // HIS SECOND SCREENSHOT, 16 Nov 2026: "Show me videos to todays workouts", and the coach's reply named the bench press.
     const ask2 = 'Show me videos to todays workouts'
     check('"todays workouts" (no apostrophe) is a request for the session too', sessionVideosFor(ask2, todays).length === todays.length, sessionVideosFor(ask2, todays).length)
-    check('...and the session list comes BEFORE a lone exercise the coach\'s reply happened to name', vid.indexOf('sessionVideosFor(asked.content, todayExercises)') > 0 && vid.indexOf('sessionVideosFor(asked.content, todayExercises)') < vid.indexOf('formVideoFor(asked.content, msg.content, earlier)'))
+    check('...and the session list comes BEFORE a lone exercise the coach\'s reply happened to name', vid.indexOf('sessionVideosFor(asked.content, todayExercises)') > 0 && vid.indexOf('sessionVideosFor(asked.content, todayExercises)') < vid.indexOf('formVideoFor(asked.content, msg.content, earlier'))
     check('...so with that reply a lone-exercise reading exists to be outranked', formVideoFor(ask2, 'guides for today\'s Push & Press session, like the Barbell Bench Press.')?.exercise === 'Barbell Bench Press')
     // HIS THIRD SCREENSHOT, 16 Nov 2026: "all" found "Bodyweight Hip Hinge to Wall", "lift" found Deadlifts.
     const ask3 = 'Actually, show me video for all todays lifts'
