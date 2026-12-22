@@ -903,16 +903,16 @@ async function carryHerChoices(
   hold: LatePregnancyHold | null,
 ): Promise<MesocycleWeek> {
   const { patchBlockFromLiftedKg } = await import('./beat-target-offer')
-  const { loadRuleApplies, earnedMainKg } = await import('./keep-his-lifts')
+  const { loadRuleApplies, earnedMainKg, carriedMark } = await import('./keep-his-lifts')
   const lower = (n: string) => n.toLowerCase()
   const swaps = new Map<string, string>()
-  const earned = new Map<string, { kg: number; reps: string }>()
+  const earned = new Map<string, { kg: number; reps: string; row: Exercise }>()
   for (const day of original.days) {
     for (const e of day.exercises) {
       if (e.swapped_for) swaps.set(lower(e.swapped_for), e.name)
       if (e.suggested_load_kg != null) {
         const was = earned.get(lower(e.name))
-        if (!was || e.suggested_load_kg > was.kg) earned.set(lower(e.name), { kg: e.suggested_load_kg, reps: e.reps })
+        if (!was || e.suggested_load_kg > was.kg) earned.set(lower(e.name), { kg: e.suggested_load_kg, reps: e.reps, row: e })
       }
     }
   }
@@ -945,7 +945,8 @@ async function carryHerChoices(
       if (loadCarries && was && kg != null && !week.is_deload && slot.suggested_load_kg != null && kg > slot.suggested_load_kg && !loadRuleApplies(week, profile, slot.name, kg)) {
         const r = patchBlockFromLiftedKg([week], profile, {
           blockNumber: week.block_number ?? 1, dayName: day.day, exIndex, exerciseName: slot.name,
-          liftedKg: kg, fromWeekInBlock: week.week_in_block ?? 1,
+          // A forecast from his log stays one, with the session it came from (carriedMark): never stamped as lifted.
+          liftedKg: kg, fromWeekInBlock: week.week_in_block ?? 1, ...carriedMark(was.row),
         })
         if (r.patched || r.unmarked) week = r.next[0]
         if (r.patched) touched.add(day.day)

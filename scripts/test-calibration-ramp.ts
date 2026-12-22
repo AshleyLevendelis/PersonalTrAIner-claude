@@ -539,7 +539,7 @@ const panelSrc = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').
 check('source: the card hands Finish and the summary preview the SAME facts it drew the rows with (rampToday)', /onCalibrationSessionFinished\?\.\(\{ date: today, dayName: workout\.day, day: \{ liftEased: rampToday\.liftEased, adaptationsKnown \} \}\)/.test(panelSrc) && /planCalibrationAnchors\(mesocycle, profile, liveWeek, workout\.day, [^\n]*\{ liftEased: rampToday\.liftEased, adaptationsKnown \}\)/.test(panelSrc))
 // (The block-start offer is retired, 17 Dec 2026: the re-forecast that replaced it leaves the same slots to the ramp.)
 const offerSrc = readFileSync('src/lib/reforecast.ts', 'utf8').replace(/\/\/.*$/gm, '')
-const loop = offerSrc.slice(offerSrc.indexOf("if (blockStart && blockStart.days.some"), offerSrc.indexOf('const plan = planReforecast('))
+const loop = offerSrc.slice(offerSrc.indexOf("if (blockStart && blockStart.days.some"), offerSrc.indexOf('const plan = await planReforecast('))
 const doneSrc = readFileSync('src/lib/ramp-done.ts', 'utf8').replace(/\/\/.*$/gm, '')
 check('source: the re-forecast leaves a block-ramp slot to the ramp only where the ramp takes its place (his 12 Dec ruling; H2; item 8: ramp-done.ts, run below)', /if \(ex\.calibration_ramp === 'block' && await blockRampTakesOffersPlace\(reads, profile, ex, day\.day, rampDays, today\)\) owned\.add\(ex\.name\)/.test(loop) && /return rampHoldsToday\(ex, \{ isDeload: false, \.\.\.facts \}\)/.test(doneSrc) && /if \(adaptations == null \|\| last == null\) return NOT_KNOWN/.test(doneSrc))
 
