@@ -177,6 +177,8 @@ try {
       circuit: { stations: 4, rounds: 3, workSeconds: 40, restSeconds: 20 }, items: [
         { kind: 'cardio', key: 'c0', activity: 'Warm-up: march, arm circles, leg swings', minutes: '5' },
         { kind: 'lift', key: 'l1', name: 'Push-Ups', exerciseId: getExerciseId('Push-Ups'), sets: 3, reps: '40s', weight: '', restSeconds: 20 },
+        // All four of its moves, as the designer saves them (22 Dec 2026: it held one of the four, which no plan does).
+        ...['Split Squat (Bodyweight)', 'Plank', 'Towel Row'].map((name, k) => ({ kind: 'lift', key: `l${k + 2}`, name, exerciseId: getExerciseId(name), sets: 3, reps: '40s', weight: '', restSeconds: 20 })),
       ] }] : []),
   ]
   if (plans.length) try { localStorage.setItem(`fitplan_own_plans_v1:${PROFILE_ID}`, JSON.stringify(plans)) } catch { /* none */ }

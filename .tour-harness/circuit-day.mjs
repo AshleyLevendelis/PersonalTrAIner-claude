@@ -84,6 +84,9 @@ const todayDot = () => ev(`document.querySelector('[data-exercise-strip] [data-s
 const todayLook = () => ev(`document.querySelector('[data-home-day="${TODAY}"]')?.getAttribute('data-look')`)
 const sessionBar = async () => /Session running/i.test(await body())
 
+// ONLY=AE, F, GH or I runs one part (the mutation runs use it); each starts from a fresh app.
+const on = part => !process.env.ONLY || process.env.ONLY === part
+if (on('AE')) {
 console.log('\nA. TODAY SWAPPED FOR A CIRCUIT, NOTHING DONE YET\n')
 check('A0. the app is up', await boot())
 await say("I'm in a hotel today, give me a 20 minute circuit")
@@ -183,7 +186,9 @@ await tap(tid('score-remove-yes')); await wait(1500)
 check('E11. the log goes with the score', (await logs()).length === 0 && (await scores()).length === 0, { l: await logs(), s: await scores() })
 await ev(`(() => { const b = ${q(tid('own-circuit-close'))} ?? ${q(tid('own-close'))}; b?.click() })()`); await wait(900)
 check('E12. and the circuit is his to do again, today not ticked', !!(await some(() => has(tid('own-today-start')))) && (await some(async () => (await todayDot()) === 'due')), await todayDot())
+}
 
+if (on('F')) {
 console.log('\nF. AN AMRAP AND A FOR TIME\n')
 await boot('&clean')
 await say("I'm in a hotel today, give me a 20 minute amrap")
@@ -220,7 +225,9 @@ await type(`${tid('score-time')} input[aria-label="Minutes"]`, 11); await type(`
 await shoot('circuit-day-f-time')
 await tap(tid('score-save')); await wait(1200)
 check('F9. his time saves, and the minutes are his', (await logs()).length === 1 && /^11:20 ·/.test((await logs())[0].notes ?? '') && (await logs())[0].duration_minutes === 11, await logs())
+}
 
+if (on('GH')) {
 console.log('\nG. A PAST DAY\n')
 const PLAN = [{ id: 'plan-db', name: 'Dumbbell circuit', onDates: ['2026-09-09', TODAY], updatedAt: '2026-09-08T10:00:00.000Z', items: [
   { kind: 'cardio', key: 'c0', activity: 'Warm-up: march, arm circles', minutes: '5' },
@@ -266,7 +273,9 @@ await tab('dashboard'); await wait(1500)
 check('H4. nor on Home', !/of \d+ sets|Continue session/.test((await textOf('[data-home-hero]')) ?? ''), await textOf('[data-home-hero]'))
 await tab('tools'); await tapText('/Session history/'); await some(() => has(tid('history-session')))
 check('H5. history does not call the day "not finished"', !/not finished/.test((await ev(`document.querySelector('[data-testid="history-session"][data-date="${TODAY}"]')?.innerText`)) ?? 'not finished'), await ev(`document.querySelector('[data-testid="history-session"][data-date="${TODAY}"]')?.innerText`))
+}
 
+if (on('I')) {
 console.log('\nI. THE PLAN\'S OWN EMOM AND CIRCUIT\n')
 for (const [who, name, place] of [['enjoys-hiit', 'EMOM', /^Minute 1 of \d+$/i], ['enjoys-circuits', 'Circuit', /^Round 1 of \d+ · move 1 of \d+$/i]]) {
   await boot(`&clean&persona=${who}&plan-days-ago=9`)
@@ -290,5 +299,6 @@ for (const [who, name, place] of [['enjoys-hiit', 'EMOM', /^Minute 1 of \d+$/i],
   await tab('exercise'); await some(async () => /✓|of \d+ rounds/.test((await textOf(tid('finisher-row'))) ?? ''))
   const said = await textOf(tid('finisher-row'))
   check(`${name}4. and the finisher reads done, with the score and no effort he never gave`, /\d+ of \d+ rounds · \d+ min/.test(said ?? '') && !/Hard/.test(((said ?? '').split(/\d+ of \d+ rounds/)[1]) ?? 'Hard') && !(await has(tid('planned-rounds-start'))), said)
+}
 }
 await finish('verify:circuit-day PASSED')
