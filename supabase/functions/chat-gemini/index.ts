@@ -36,7 +36,7 @@ import { planPromiseReason, planPromiseNudge, planPromiseFloor, PLAN_SCHEME_FLOO
 import { unaskedMainLiftSwap, MAIN_LIFT_SWAP_NUDGE } from "./bro-science.ts";
 import { healthListNotKnown, HEALTH_NOT_KNOWN_LINE, cautiousHealth } from "./health-not-known.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
-import { cardWeightFor, readCardWeights, weightSaid, type CardWeight } from "../_shared/today-card-weight.ts";
+import { cardKgForSet, cardWeightFor, readCardWeights, takesBelt, weightSaid, weightsSaid, type CardWeight } from "../_shared/today-card-weight.ts";
 import { doseNoNumberLine, liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
 import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from "../_shared/dose-ask.ts";
 import { openerWin, readTrainingFacts } from "../_shared/plan-names-claim.ts";
@@ -450,14 +450,17 @@ async function resolveWeight(
   allowInference: boolean = true,
   card: CardWeight[] = [],
   liveWeek: number | null = null,
+  /** The set it is for (a row that builds up has its own weight for each), and the lifts that take a belt, sent every turn. */
+  at: { setNumber?: number; beltLifts?: unknown } = {},
 ): Promise<ResolvedWeight | null> {
   const row = cardWeightFor(card, exerciseName);
-  if (typeof statedWeightKg === "number" && statedWeightKg > 0 && row?.belt) return { weightKg: 0, isBodyweight: true, addedLoadKg: statedWeightKg };
+  if (typeof statedWeightKg === "number" && statedWeightKg > 0 && (row?.belt || takesBelt(at.beltLifts, exerciseName))) return { weightKg: 0, isBodyweight: true, addedLoadKg: statedWeightKg };
   if (statedIsBodyweight) return { weightKg: 0, isBodyweight: true };
   if (typeof statedWeightKg === "number" && statedWeightKg > 0) return { weightKg: statedWeightKg, isBodyweight: false };
   if (!allowInference) return null;
-  if (row?.added_kg) return { weightKg: 0, isBodyweight: true, addedLoadKg: row.added_kg, inferredFrom: "card" };
-  if (row?.kg) return { weightKg: row.kg, isBodyweight: false, inferredFrom: "card" };
+  const rowKg = row ? cardKgForSet(row, at.setNumber ?? 1) : null;
+  if (row?.belt && rowKg) return { weightKg: 0, isBodyweight: true, addedLoadKg: rowKg, inferredFrom: "card" };
+  if (!row?.belt && rowKg) return { weightKg: rowKg, isBodyweight: false, inferredFrom: "card" };
 
   const slug = slugifyExerciseName(exerciseName);
   const lastLogged = await getLastLoggedWeight(supabaseUrl, serviceKey, profileId, slug);
@@ -4914,29 +4917,35 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
             const setCounterBySlug = new Map<string, number>();
 
             for (const log of logs) {
-              const resolved = await resolveWeight(supabaseUrl, serviceKey, profileId, log.exercise_name, log.weight_kg, log.is_bodyweight, true, cardWeights, liveWeek);
+              const resolved = await resolveWeight(supabaseUrl, serviceKey, profileId, log.exercise_name, log.weight_kg, log.is_bodyweight, true, cardWeights, liveWeek, { beltLifts: context.belt_lifts });
               if (!resolved) {
                 needsWeight.push(log.exercise_name);
                 continue;
               }
               const slug = slugifyExerciseName(log.exercise_name);
               let setNumber = setCounterBySlug.get(slug) ?? 0;
+              // A ROW THAT BUILDS UP (50 / 55 / 60) IS SAVED AS IT BUILDS UP, each set at its own weight.
+              const cardRow = resolved.inferredFrom === "card" ? cardWeightFor(cardWeights, log.exercise_name) : null;
+              const saved: ResolvedWeight[] = [];
               for (let i = 0; i < log.sets_completed; i++) {
                 setNumber += 1;
+                const own = cardRow ? cardKgForSet(cardRow, setNumber) : null;
+                const at: ResolvedWeight = !own ? resolved : resolved.addedLoadKg != null ? { ...resolved, addedLoadKg: own } : { ...resolved, weightKg: own };
+                saved.push(at);
                 rows.push({
                   exercise_name: log.exercise_name,
                   set_number: setNumber,
-                  weight_kg: resolved.weightKg,
+                  weight_kg: at.weightKg,
                   reps_completed: log.reps_completed,
-                  is_bodyweight: resolved.isBodyweight,
-                  added_load_kg: resolved.addedLoadKg ?? null,
+                  is_bodyweight: at.isBodyweight,
+                  added_load_kg: at.addedLoadKg ?? null,
                 });
               }
               setCounterBySlug.set(slug, setNumber);
               if (resolved.inferredFrom) {
-                inferredNotes.push(`${log.exercise_name} (used ${INFERRED_FROM[resolved.inferredFrom]} ${weightSaid(resolved)} — say the actual weight if that's off)`);
+                inferredNotes.push(`${log.exercise_name} (used ${INFERRED_FROM[resolved.inferredFrom]} ${weightsSaid(saved)} — say the actual weight if that's off)`);
               }
-              loggedSummaries.push(`**${log.exercise_name}**: ${log.sets_completed}x${log.reps_completed} @ ${weightSaid(resolved)}`);
+              loggedSummaries.push(`**${log.exercise_name}**: ${log.sets_completed}x${log.reps_completed} @ ${weightsSaid(saved)}`);
             }
 
             if (rows.length > 0) {
@@ -5775,7 +5784,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
           try {
             resolved = await resolveWeight(
               supabaseUrl, serviceKey, profileId, args.exercise_name, args.weight_kg, args.is_bodyweight,
-              !(isWarmup || isDrop), cardWeights, liveWeek,
+              !(isWarmup || isDrop), cardWeights, liveWeek, { setNumber: Number(args.set_number) || 1, beltLifts: context.belt_lifts },
             );
             if (resolved) {
               const todayDate = context.current_local_date;

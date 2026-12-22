@@ -15,7 +15,7 @@
 // a warm-up, a drop or a bodyweight set; and never past a stated kit limit.
 // ---------------------------------------------------------------------------
 
-import { nextSetRungsKg, probeNextKg, plateStepKg, statedCeilingKg, loadingMode, effectiveLoadingCeilingKg, getLoadingCeilingKg, categorize, smallestStepKg } from './load-prescription'
+import { nextSetRungsKg, probeNextKg, plateStepKg, statedCeilingKg, loadingMode, effectiveLoadingCeilingKg, getLoadingCeilingKg, categorize, smallestStepKg, lightestStepDownKg, isExternallyLoaded } from './load-prescription'
 import { outgrownWeightKg, sessionRaiseCeilingKg, type MoveShape } from './outgrown'
 import { progressionShape, isSmallLoad } from './progression-engine'
 import { stepDownFits, repsFirstTarget } from './reps-first'
@@ -109,7 +109,9 @@ export function setNudgeFor(input: {
     return kg != null && kg > carry.kg ? { kg, direction: 'up', fromSet: carry.fromSet, reps, ...(kg < wanted! ? { atCeiling: true } : {}) } : null
   }
   if (reps <= lo - NUDGE_DOWN_UNDER_BOTTOM) {
-    const kg = probeNextKg(carry.kg, 'hard', input.entry, input.profile)
+    const down = probeNextKg(carry.kg, 'hard', input.entry, input.profile)
+    // Never lighter than the implement goes: an empty bar has no 17.5.
+    const kg = input.entry && isExternallyLoaded(input.entry) ? Math.max(down, lightestStepDownKg(input.entry)) : down
     // A STEP DOWN IS CHECKED FOR SIZE ON A SMALL LOAD (22 Dec 2026, reps-first.ts stepDownFits): 12 reps on a 14-17 at 5 kg
     // is not a reason to halve the weight. The next set stays, and does the reps it can.
     if (input.entry && isSmallLoad(carry.kg, input.entry.name) && !stepDownFits(carry.kg, carry.kg - kg, reps, lo)) return null

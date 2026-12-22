@@ -202,7 +202,7 @@ export async function simulate(person: SimPerson, db: FakeDb): Promise<SimRecord
         const yesterday = (() => { const x = new Date(`${date}T12:00:00Z`); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10) })()
         const hist = new Map<string, Awaited<ReturnType<typeof getExerciseHistory>>>()
         for (const n of liftsAhead(plan, w)) hist.set(n, await quiet(() => getExerciseHistory(pid, getExerciseId(n), 60)))
-        const rf = planReforecast({ mesocycle: plan, profile: profile as UserProfile, planCreatedAt, liveWeek: w, today: date, throughDate: yesterday, historyFor: n => hist.get(n) ?? [] })
+        const rf = (await planReforecast({ mesocycle: plan, profile: profile as UserProfile, planCreatedAt, liveWeek: w, today: date, throughDate: yesterday, historyFor: n => hist.get(n) ?? [] }))
         if (rf.changedWeeks.length) {
           plan = rf.next
           for (const m of rf.moves) rec.offers.push({ week: m.weekNumber, lift: m.name, plannedKg: m.fromKg, liftedKg: m.toKg, applied: true })

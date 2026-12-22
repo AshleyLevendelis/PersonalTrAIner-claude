@@ -117,7 +117,7 @@ export async function run(profile: UserProfile, key: string, label: string, beha
         const yesterday = (() => { const x = new Date(`${date}T12:00:00Z`); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10) })()
         const hist = new Map<string, Awaited<ReturnType<typeof getExerciseHistory>>>()
         for (const n of liftsAhead(plan, w)) hist.set(n, await quiet(() => getExerciseHistory(pid, getExerciseId(n), 60)))
-        const rf = planReforecast({ mesocycle: plan, profile, planCreatedAt, liveWeek: w, today: date, throughDate: yesterday, historyFor: n => hist.get(n) ?? [] })
+        const rf = (await planReforecast({ mesocycle: plan, profile, planCreatedAt, liveWeek: w, today: date, throughDate: yesterday, historyFor: n => hist.get(n) ?? [] }))
         if (rf.changedWeeks.length) { plan = rf.next; result.offersTaken += rf.moves.length }
       }
       const wk = plan.find(x => x.week_number === w)!

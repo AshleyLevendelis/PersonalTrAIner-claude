@@ -96,7 +96,15 @@ check('1aa. F9: "1, 0, 0" of 3-5 marked Too easy: HOLDS (a set at 0 is a set und
 const oneOfThree = bodyweightNextStep({ last: s([5], 'easy'), prescribedSets: 3, repLow: 3, repHigh: 5, allowance: OPEN })
 check('1ab. ...and one set logged of 3 prescribed, Too easy: the two not done count as under, it holds', oneOfThree?.kind === 'hold', oneOfThree)
 const beltFailed = step(s([10, 0, 0], 'easy', 5), { allowance: OPEN })
-check('1ac. ...and on a belt: +5 held, no offer', beltFailed?.kind === 'hold' && beltFailed.rowAddedKg === 5 && beltFailed.offerKg == null, beltFailed)
+// RE-ANCHORED 22 Dec 2026 (the lead's E1: far short of the range is always a step down, a belt's as a bar's): it had held at +5.
+check('1ac. ...and on a belt: down a step, no offer', beltFailed?.kind === 'down' && beltFailed.rowAddedKg === 2.5 && beltFailed.offerKg == null, beltFailed)
+for (const effort of [null, 'right', 'easy', 'hard'] as const) {
+  const singles = step(s([1, 1, 1], effort, 12.5), { allowance: OPEN })
+  check(`1ad. three single reps at +12.5 of an 8-10, ${effort ?? 'no answer'}: +10 next time, and the line says why`, singles?.kind === 'down' && singles.rowAddedKg === 10 && /^Well short of 8 reps last time: down to \+10 kg/.test(singles.note), singles)
+}
+const beltNear = step(s([7, 7, 6], null, 12.5), { allowance: OPEN }), beltFade = step(s([9, 8, 4], null, 12.5), { allowance: OPEN }), beltLight = step(s([2, 2, 2], null, 2.5), { allowance: OPEN })
+check('1ae. a rep or two short, or one last set that fell away: +12.5 again', beltNear?.rowAddedKg === 12.5 && beltFade?.rowAddedKg === 12.5, { beltNear, beltFade })
+check('1af. from +2.5: bodyweight, no belt on the row', beltLight?.kind === 'down' && beltLight.rowAddedKg == null && /bodyweight today/.test(beltLight.note), beltLight)
 
 console.log('\n   The plan\'s own belt and a belt carried over')
 const planNoHistory = step(s([10, 10, 10]), { allowance: OPEN, planAddedKg: 10 })

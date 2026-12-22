@@ -19,7 +19,7 @@
 // (types.ts forecast_base), so nothing is lost either way:
 //   - the log it was worked out from was edited or deleted: the row goes back to the plan's own number and is worked out
 //     again, never under it;
-//   - the card is HOLDING the lift (sessionHoldReason): the weeks ahead stand where the card stands, and climb back as soon
+//   - the card is HOLDING the lift (its own reading, below): the weeks ahead stand where the card stands, and climb back as soon
 //     as a session earns it. A log that is merely lighter than the plan, done in full, still lowers nothing.
 // NEVER TOUCHES A TRAINED OR RUNNING DAY: only weeks AFTER the current plan week are re-priced. Never: from 28 weeks
 // pregnant or pregnant with no due date (the weights hold), a week he set himself, a bodyweight lift; a lift block-review
@@ -39,7 +39,9 @@ import { printedCeilingHolds, lifterContextOf } from './lifter-context'
 import { isPregnant, lateInPregnancy, hasHealthCondition, healthConditionsKnown } from './health-conditions'
 import { readTestedSets, type TestedSets } from './calibration-ramp'
 import { sessionRaiseCeilingKg } from './outgrown'
-import { progressionShape, sessionHoldReason, sessionEffort, resumeAfterDeloadFor } from './progression-engine'
+import { getDoubleProgressionRecommendation, progressionShape, readSessionOn, resumeAfterDeloadFor } from './progression-engine'
+import { beforeDeloadOf, cardCtxReader } from './todays-card-weights'
+import { addDays } from './session-move'
 import { layoffStatus } from './layoff'
 import { holdLatePregnancyWeeks } from './late-pregnancy-hold'
 
@@ -63,9 +65,10 @@ function weekOfDate(mesocycle: readonly MesocycleWeek[], planCreatedAt: string, 
   return null
 }
 
-/** The loading sessions of a lift in one block, by date (testing and deload weeks read past). */
-function loadingSessionsInBlock(sessions: readonly ExerciseHistorySession[], mesocycle: readonly MesocycleWeek[], planCreatedAt: string, blockNumber: number, throughDate: string): ExerciseHistorySession[] {
-  return onLoadingWeeks(sessions, mesocycle, planCreatedAt, blockNumber).filter(s => s.date <= throughDate && s.sets.length > 0)
+/** The loading sessions of a lift, by date (testing and deload weeks read past). */
+function loadingSessions(sessions: readonly ExerciseHistorySession[], mesocycle: readonly MesocycleWeek[], planCreatedAt: string, throughDate: string): ExerciseHistorySession[] {
+  const blocks = [...new Set(mesocycle.map(w => w.block_number).filter((b): b is number => b != null))]
+  return blocks.flatMap(b => onLoadingWeeks(sessions, mesocycle, planCreatedAt, b)).filter(s => s.date <= throughDate && s.sets.length > 0)
 }
 
 /** A session's logged sets in the one reader's shape (readTestedSets). Warm-ups and drops never reach the history read. */
@@ -76,55 +79,34 @@ function setsOfSession(s: ExerciseHistorySession): ExerciseSetLog[] {
   } as ExerciseSetLog))
 }
 
-const heaviestOf = (s: ExerciseHistorySession) => s.sets.reduce((m, r) => (!r.isBodyweight && r.weightKg > m ? r.weightKg : m), 0)
-
 /**
- * THE SESSION THE FORECAST READS (items 9 and 10): the newest of `sessions`, except that
- *   - HIS OWN WORKOUT DOES NOT DRIVE IT (the card's planSessionSets rule, one reading): a session on a date whose plan day
- *     does not hold the lift is read past, back to the one before, when it was LIGHTER than that one (at least as heavy,
- *     it is evidence, as on the card);
- *   - A SESSION FROM BEFORE A BREAK RAISES NOTHING: one whose date is a layoff band away from today (10+ days,
- *     layoff.ts) is not evidence about the weeks ahead; the card eases the first session back instead.
+ * HIS SESSIONS IN THE STORE'S SHAPE, newest first, for the card's own function (WorkingSetContext.readSets): the last
+ * session before a date, a day's sets together, as set-log-store.ts hands them to the card.
  */
-function forecastSession(sessions: readonly ExerciseHistorySession[], name: string, mesocycle: readonly MesocycleWeek[], planCreatedAt: string, today: string, everySession: readonly ExerciseHistorySession[] = sessions): ExerciseHistorySession | null {
-  const newest = [...sessions].sort((a, b) => b.date.localeCompare(a.date))
-  if (newest.length === 0) return null
-  const offPlan = (date: string) => {
-    const w = weekOfDate(mesocycle, planCreatedAt, date)
-    if (!w || w.days.length === 0) return false
-    const day = w.days.find(d => d.day === WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()])
-    return !day?.exercises.some(e => e.name === name)
-  }
-  let i = 0
-  while (i + 1 < newest.length && i < 8 && offPlan(newest[i].date) && heaviestOf(newest[i]) < heaviestOf(newest[i + 1])) i++
-  // THE BREAK is read off his last session of the lift of ANY kind before today (a deload week's included: training through
-  // a deload is no break), the way the card's layoff reads it.
-  const lastTrained = everySession.filter(s => s.date < today).reduce<string | null>((m, s) => (m == null || s.date > m ? s.date : m), null)
-  if (lastTrained != null && layoffStatus(lastTrained, today).band !== 'none') return null
-  return newest[i]
+function readerOf(sessions: readonly ExerciseHistorySession[]): (before: string) => Promise<ExerciseSetLog[]> {
+  const byDate = new Map<string, ExerciseSetLog[]>()
+  for (const s of sessions) byDate.set(s.date, [...(byDate.get(s.date) ?? []), ...setsOfSession(s)])
+  const dates = [...byDate.keys()].sort().reverse()
+  return async before => { const d = dates.find(x => x < before); return d ? [...byDate.get(d)!].sort((a, b) => a.set_number - b.set_number) : [] }
 }
 
-/**
- * The lift's row on the session's OWN DAY (the plan day of that date: its reps and its set count), else null (his own
- * workout on a day the plan does not hold the lift). Never the first row in the week: a lift trained twice a week at two
- * ranges was read against the other day's range (the lead's re-review, 19 Dec 2026).
- */
-function rowOnDay(mesocycle: readonly MesocycleWeek[], planCreatedAt: string, date: string, name: string): { reps: string; sets: number; kg: number | null } | null {
-  const w = weekOfDate(mesocycle, planCreatedAt, date)
-  const day = w?.days.find(d => d.day === WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()])
-  const row = day?.exercises.find(e => e.name === name && e.reps)
-  return row ? { reps: row.reps, sets: row.sets, kg: row.suggested_load_kg ?? null } : null
+/** Is he back from a break: his last session of the lift of ANY kind before today (a deload week's included: training
+ *  through a deload is no break) a layoff band away. Then the log raises and holds nothing; the card eases him in. */
+function awayFromIt(sessions: readonly ExerciseHistorySession[], today: string): boolean {
+  const last = sessions.filter(s => s.date < today).reduce<string | null>((m, s) => (m == null || s.date > m ? s.date : m), null)
+  return last != null && layoffStatus(last, today).band !== 'none'
 }
+
+/** The lift's row on a date's own plan day, else null (his own workout). */
+function rowOnDay(mesocycle: readonly MesocycleWeek[], planCreatedAt: string, date: string, name: string): Exercise | null {
+  return weekOfDate(mesocycle, planCreatedAt, date)?.days.find(d => d.day === weekdayOf(date))?.exercises.find(e => e.name === name && e.reps) ?? null
+}
+const weekdayOf = (date: string) => WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()]
 
 /** A rep range ("6-8", "10") as [low, high], or null. */
 const rangeOf = (label: string | undefined | null): [number, number] | null => {
   const n = (label ?? '').match(/\d+/g)?.map(Number).filter(x => x > 0) ?? []
   return n.length ? [Math.min(...n), Math.max(...n)] : null
-}
-
-const topOf = (label: string | undefined | null): number | null => {
-  const n = (label ?? '').match(/\d+/g)?.map(Number).filter(x => x > 0) ?? []
-  return n.length ? Math.max(...n) : null
 }
 
 /**
@@ -163,7 +145,7 @@ function logChangedSince(base: ForecastSource, all: readonly ExerciseHistorySess
  * The re-forecast for every loaded lift the plan holds in the weeks after `liveWeek`. `historyFor` returns a lift's
  * logged sessions (any order), WITH THEIR SETS (the reader reads sets, never a stored max). Pure: nothing is saved here.
  */
-export function planReforecast(params: {
+export async function planReforecast(params: {
   mesocycle: MesocycleWeek[]
   profile: UserProfile
   planCreatedAt: string
@@ -176,9 +158,8 @@ export function planReforecast(params: {
   skip?: (name: string) => boolean
   /** Local dates a red flag was raised on: a session on one of them was ended by it and changes nothing in the plan. */
   redFlagDates?: readonly string[]
-}): ReforecastPlan {
+}): Promise<ReforecastPlan> {
   const { mesocycle, profile, planCreatedAt, liveWeek, today, historyFor } = params
-  const through = params.throughDate ?? today
   const none: ReforecastPlan = { next: mesocycle, moves: [], changedWeeks: [], sources: [] }
   // The weights hold from 28 weeks pregnant, and pregnant with the date not known is read as that (fails safe). A HEALTH
   // LIST NOT READ is not known (pregnancy lives there): nothing moves until it is (item 4).
@@ -195,22 +176,24 @@ export function planReforecast(params: {
 
   const lifter = lifterContextOf(profile)
   let next = mesocycle
-  const sourceOf = new Map<string, string>()
+  /** The sessions each lift's weeks were worked out from this time: an Undo is remembered against every one of them. */
+  const sourceOf = new Map<string, Set<string>>()
+  const from_ = (name: string, session: string) => sourceOf.set(name, (sourceOf.get(name) ?? new Set()).add(session))
   const written = new Set<number>()
-  /** The lift's row in one week that the forecast speaks for: its heaviest, as the plan now stands. */
-  const slotIn = (weekNumber: number, name: string) => {
-    const at = (next.find(x => x.week_number === weekNumber)?.days ?? []).flatMap(d => d.exercises.map((e, i) => ({ day: d.day, i, e }))).filter(x => x.e.name === name && x.e.suggested_load_kg != null)
+  /** The lift's rows in one week on the days `on` speaks for; the forecast speaks through the heaviest, as the plan now stands. */
+  const slotOf = (weekNumber: number, name: string, on: DayTest) => {
+    const at = (next.find(x => x.week_number === weekNumber)?.days ?? []).flatMap(d => d.exercises.map((e, i) => ({ day: d.day, i, e }))).filter(x => x.e.name === name && x.e.suggested_load_kg != null && on(weekNumber, x.day))
     return at.length === 0 ? null : at.reduce((a, b) => ((b.e.suggested_load_kg ?? 0) > (a.e.suggested_load_kg ?? 0) ? b : a))
   }
-  /** Every row of the lift in one week rewritten by `f` (null: left as it is). */
-  const rewrite = (weekNumber: number, name: string, f: (e: Exercise) => Exercise | null): boolean => {
+  /** Every row of the lift in one week, on the days `on` speaks for, rewritten by `f` (null: left as it is). */
+  const rewriteOn = (weekNumber: number, name: string, on: DayTest, f: (e: Exercise) => Exercise | null): boolean => {
     let any = false
     next = next.map(w => {
       if (w.week_number !== weekNumber) return w
       let weekMoved = false
       const days = w.days.map(d => {
         let moved = false
-        const exercises = d.exercises.map(e => { const r = e.name === name ? f(e) : null; if (r) moved = true; return r ?? e })
+        const exercises = d.exercises.map(e => { const r = e.name === name && on(weekNumber, d.day) ? f(e) : null; if (r) moved = true; return r ?? e })
         if (moved) weekMoved = true
         return moved ? { ...d, exercises } : d
       })
@@ -232,45 +215,71 @@ export function planReforecast(params: {
     // gone, goes back to the plan's own number, and the forecast below is worked out again from the log as it now stands.
     let through = params.throughDate ?? today
     for (const w of ahead) {
-      rewrite(w.week_number, name, e => {
+      rewriteOn(w.week_number, name, everyDay, e => {
         const base = e.load_source === 'log_forecast' ? e.forecast_base : undefined
-        // (He undid this very change once: it stays as he left it.)
-        if (!base || e.forecast_undone === base.session || !logChangedSince(base, all)) return null
-        // Corrected today, after its Finish: today's session is still the one to read.
+        if (!base) return null
+        // A WEEK AHEAD ALREADY READ TODAY'S SESSION, so today's is the one to read, whatever this phone remembers: opened
+        // again the same evening, the app had read "through yesterday" and put back up what tonight's session brought down.
         if (base.date > through && base.date <= today) through = base.date
+        // (He undid this very change once: it stays as he left it.)
+        if (undoneFor(e, base.session) || !logChangedSince(base, all)) return null
         const back = writeForecastKg(e, profile, base.kg, null)
-        if (back) sourceOf.set(name, `${name}|${base.session}`)
+        if (back) from_(name, base.session)
         return back
       })
     }
+    const read = loadingSessions(all, mesocycle, planCreatedAt, through)
+    if (read.length === 0 || awayFromIt(all.filter(x => x.date <= through), today)) continue
+    // The session read is a loading one; the ones before it are all there, deloads too, as the card reads back over them.
+    const newest = read.reduce((m, s) => (s.date > m ? s.date : m), '')
+    const before = all.filter(s => s.date <= newest && s.sets.length > 0)
 
-    // This block's loading sessions; with none yet, the last block's (the block-start carry, once offered).
-    let sessions = loadingSessionsInBlock(all, mesocycle, planCreatedAt, block, through)
-    const fromThisBlock = sessions.length > 0
-    if (!fromThisBlock && block > 1 && (live.week_in_block ?? 1) === 1) sessions = loadingSessionsInBlock(all, mesocycle, planCreatedAt, block - 1, through)
-    const latest = forecastSession(sessions, name, mesocycle, planCreatedAt, today, all.filter(x => x.date <= through))
-    if (!latest) continue
-    // AN UNDO IS REMEMBERED AGAINST THE SESSION (item 6): the log he undid never re-forecasts this lift again.
-    const rowsAhead = ahead.flatMap(w => w.days.flatMap(d => d.exercises)).filter(e => e.name === name)
-    if (rowsAhead.some(e => e.forecast_undone === latest.sessionId)) continue
+    for (const on of tracksOf(ordered.filter(w => w.block_number === block && isLoading(w)), name)) {
+    const slotIn = (weekNumber: number, lift: string) => slotOf(weekNumber, lift, on)
+    const rewrite = (weekNumber: number, lift: string, f: (e: Exercise) => Exercise | null) => rewriteOn(weekNumber, lift, on, f)
+    // THE CARD'S OWN READING OF HIS LOG (22 Dec 2026, one reader): the function today's card asks
+    // (getDoubleProgressionRecommendation), on the row the plan holds next in this block (this session's own row once the
+    // block's loading is done). Which session speaks (his own workout or the plan's, this day of the lift or the other), the
+    // weight it proved (a single added at the end is a record, not a weight), the range the card held him to, and whether it
+    // held him, are all its answers. The page had its own, and told a man who had done what his card asked that his weeks
+    // came down.
     const inBlock = ahead.filter(w => w.block_number === block)
     const loadingAhead = inBlock.filter(isLoading)
-    const firstReps = loadingAhead.flatMap(w => w.days.flatMap(d => d.exercises)).find(e => e.name === name)?.reps
+    const nextWeek = loadingAhead.find(w => slotIn(w.week_number, name) != null) ?? [...ordered].reverse().find(w => w.block_number === block && w.week_number <= liveWeek && isLoading(w) && slotIn(w.week_number, name) != null)
+    const nextRow = nextWeek && slotIn(nextWeek.week_number, name)
+    if (!nextWeek || !nextRow) continue
+    const cardCtx = cardCtxReader({ today: dateOfDay(planCreatedAt, nextWeek.week_number, nextRow.day), liveWeekPlan: nextWeek.days, mesocycle, planCreatedAt, profile })(nextRow.e)
+    const readSets = readerOf(before)
+    const said = await getDoubleProgressionRecommendation('', name, addDays(through, 1), rangeOf(nextRow.e.reps)?.[1] ?? 0, { ...cardCtx, readSets })
+    if (!said?.lastDate) continue
+    const latest = [...all].filter(s => s.date === said.lastDate).sort((a, b) => b.sets.length - a.sets.length)[0]
+    if (!latest) continue
+    // This block's session, or, in a block's first week with nothing yet logged on it, the last block's (the block-start carry).
+    const ofBlock = weekOfDate(mesocycle, planCreatedAt, latest.date)?.block_number
+    const fromThisBlock = ofBlock === block
+    if (!fromThisBlock && !(ofBlock === block - 1 && (live.week_in_block ?? 1) === 1)) continue
+    // AN UNDO IS REMEMBERED AGAINST THE SESSION (item 6): the log he undid never re-forecasts this lift again.
+    const rowsAhead = ahead.flatMap(w => w.days.flatMap(d => (on(w.week_number, d.day) ? d.exercises : []))).filter(e => e.name === name)
+    if (rowsAhead.some(e => undoneFor(e, latest.sessionId))) continue
     const ownRow = rowOnDay(mesocycle, planCreatedAt, latest.date, name)
-    const sessionReps = ownRow?.reps ?? firstReps
-    const loggedSets = setsOfSession(latest)
+    // The range the card held that session to; its sets at the weight they proved.
+    const heldTo = said.lastRange ?? rangeOf(ownRow?.reps ?? nextRow.e.reps)
+    const sessionReps = heldTo ? `${heldTo[0]}-${heldTo[1]}` : ownRow?.reps ?? nextRow.e.reps
+    const loggedSets = await readSets(addDays(latest.date, 1))
     const from: ForecastSource = { session: latest.sessionId, date: latest.date, read: readOf(latest) }
     // ANOTHER ROAD OWNS THIS BLOCK'S WEEKS (the block's build-up re-anchored it): its own session is never read here, a
     // later one only for a hold and for the next block.
     const owned = !!params.skip?.(name)
     if (owned && weekOfDate(mesocycle, planCreatedAt, latest.date)?.week_in_block === 1) continue
 
-    // A SESSION THE CARD HOLDS RAISES NOTHING (the lead's re-review N1): Hard, a prescribed set short of its range, cut
-    // short of its sets, or ended by a red flag. ONE definition, the card's own (sessionHoldReason).
-    const held = sessionHoldReason(loggedSets, { range: rangeOf(sessionReps), prescribedSets: ownRow?.sets ?? null, redFlagEnded: params.redFlagDates?.includes(latest.date) ?? false })
     // A red flag's session changes nothing in the plan, either way.
-    if (held === 'red_flag') continue
-    const tested = readTestedSets(loggedSets, sessionReps)
+    if (params.redFlagDates?.includes(latest.date)) continue
+    // A SESSION THE CARD HOLDS RAISES NOTHING (the lead's re-review N1): Too hard, a prescribed set short of its range, cut
+    // short of its sets; or a weight above that he could not do, when what he could do is under the plan's number, or the plan's next number is
+    // the weight he failed.
+    const couldNot = said.failedKg != null && ownRow?.suggested_load_kg != null && (said.lastWeightKg < ownRow.suggested_load_kg || said.failedKg <= (nextRow.e.suggested_load_kg ?? 0))
+    const held = !!said.holding || said.effort === 'hard' || !!said.fellShort || couldNot
+    const tested = readTestedSets(said.judged ?? loggedSets, sessionReps)
     if (!tested) continue
     const mode = loadingMode(entry)
 
@@ -280,30 +289,33 @@ export function planReforecast(params: {
     const later = !fromThisBlock ? undefined : ahead.find(w => (w.block_number ?? 0) > block && isLoading(w) && slotIn(w.week_number, name) != null)?.block_number
     const laterWeeks = later == null ? [] : ordered.filter(w => w.block_number === later)
     /** WHAT THE CARD WOULD RESUME FROM after the deload, off this session, at another block's reps (the card's own function). */
+    const opening = cardCtx.planOn?.(latest.date)?.opening
     const resumesAt = (reps: string | undefined): number | null => {
-      const was = rangeOf(sessionReps)
-      return was == null ? null : resumeAfterDeloadFor(name, {
-        sets: loggedSets.map(s => ({ kg: Number(s.weight_kg), reps: s.reps_completed })), low: was[0], high: was[1], effort: sessionEffort(loggedSets),
-        ...(ownRow ? { prescribedSets: ownRow.sets } : {}),
-      }, rangeOf(reps) ?? undefined, shape)
+      // Reps first on a small load: the weight, and the step it earned, are read over the deload as if it had not come between.
+      if (said.repsTarget != null || said.earned) return said.weightKg
+      const was = rangeOf(ownRow?.reps ?? sessionReps)
+      return was == null ? null : resumeAfterDeloadFor(name, beforeDeloadOf(loggedSets, ownRow ?? undefined, was, opening), rangeOf(reps) ?? undefined, shape)
     }
 
-    if (held != null) {
+    if (held) {
       // ...AND A LIFT THE CARD IS HOLDING DOES NOT KEEP CLIMBING IN THE WEEKS AHEAD (22 Dec 2026): the card said 80 again
-      // while the week view read 90, 92.5, 95. The rest of the block stands at the weight the card holds (his heaviest
-      // that session), the deload at its fraction; the next block opens where the card would resume, a step a week from
+      // while the week view read 90, 92.5, 95. The rest of the block stands at the weight the card holds (a step down, where
+      // it steps him down), the deload at its fraction; the next block opens where the card would resume, a step a week from
       // there. Never up; and the plan's own numbers are kept on the rows (forecast_base), so the weeks climb back as soon
       // as a session earns it. CSCS: hold until the reps are there. Only off a session of this block: at a block's start
       // the card carries the last block's work, not a hold.
       if (!fromThisBlock) continue
+      // ONLY THE ROWS OF THE DAY IT CAME FROM (22 Dec 2026): Friday's 47.5 for 10-12 had cut Monday's 62.5 for 6-8.
+      if (ownRow != null && !on(weekOfDate(mesocycle, planCreatedAt, latest.date)!.week_number, weekdayOf(latest.date))) continue
+      const heldKg = Math.min(said.weightKg, said.lastWeightKg)
       const holdAt = (w: MesocycleWeek, kg: number) => {
         const lowered = rewrite(w.week_number, name, e => {
           const row = (e.suggested_load_kg ?? 0) > kg ? writeForecastKg(e, profile, kg, from) : null
           return row && row.suggested_load_kg! < e.suggested_load_kg! ? row : null
         })
-        if (lowered) sourceOf.set(name, `${name}|${latest.sessionId}`)
+        if (lowered) from_(name, latest.sessionId)
       }
-      if (!owned) for (const w of inBlock) holdAt(w, w.is_deload ? tested.heaviestKg * DELOAD_LOAD_FRACTION : tested.heaviestKg)
+      if (!owned) for (const w of inBlock) holdAt(w, w.is_deload ? heldKg * DELOAD_LOAD_FRACTION : heldKg)
       let kg: number | null = null
       for (const w of laterWeeks) {
         const slot = slotIn(w.week_number, name)
@@ -316,7 +328,7 @@ export function planReforecast(params: {
       continue
     }
 
-    const sessionTop = topOf(sessionReps)
+    const sessionTop = heldTo?.[1] ?? null
     const holds = printedCeilingHolds(lifter, entry, hasHealthCondition(profile))
     // ONE SESSION'S MOVE A WEEK (item 2; the ramp's later-block pricer): the first week ahead from what he LIFTED, each week
     // after from the week before, one step for a lifter barred from catching up (sessionRaiseCeilingKg).
@@ -340,15 +352,13 @@ export function planReforecast(params: {
         const target: number = capToPlateKg(asked, Math.max(Math.min(capKg, oneSession(previousTarget ?? moveFrom)), previousTarget ?? 0), mode).kg
         lastLoadingWeek = w.week_number
         const now = slot.e.suggested_load_kg!
-        // BELOW THE PLAN'S OWN NUMBER BECAUSE THE CARD HELD IT: it climbs back toward that number as the log supports it,
-        // never in one jump past what he has just lifted.
-        const planKg = slot.e.load_source === 'log_forecast' ? slot.e.forecast_base?.kg : undefined
-        const wanted = planKg != null && now < planKg - 1e-9 ? Math.min(planKg, target) : target
+        // (A week a hold brought down climbs back by the same number: what the log supports, inside one session's move. It had
+        // stopped at the plan's own number and gone past it on the next open, with a second line for one session.)
         // A week he set himself is his (weight_set_by_user); ONLY EVER RAISES here (a hold is above).
         // A block-review hold stands until a session of this block moves it; a later block's row another road set is its own.
         const theirs = blockNumber === block ? !fromThisBlock && !!slot.e.block_hold_note : loadSetByAnotherRoad(slot.e)
-        if (!slot.e.weight_set_by_user && wanted > now + 1e-9 && !theirs) {
-          if (rewrite(w.week_number, name, e => (e === slot.e ? forecastRow(w, slot, wanted) : null))) sourceOf.set(name, `${name}|${latest.sessionId}`)
+        if (!slot.e.weight_set_by_user && target > now + 1e-9 && !theirs) {
+          if (rewrite(w.week_number, name, e => (e === slot.e ? forecastRow(w, slot, target) : null))) from_(name, latest.sessionId)
         }
         // The next week climbs from THIS week as printed (a real plate; never under a week left higher than the forecast).
         previousTarget = slotIn(w.week_number, name)?.e.suggested_load_kg ?? target
@@ -370,12 +380,10 @@ export function planReforecast(params: {
       return r.patched ? r.next.find(x => x.week_number === w.week_number)?.days.find(d => d.day === slot.day)?.exercises[slot.i] ?? null : null
     }
 
-    // Every prescribed set at the top of its range earns the card one step. The weeks a hold brought down take the same
-    // step back, so the week view and that day's card agree (the plan's own number is still their ceiling, above).
-    const earnedAStep = sessionTop != null && loggedSets.length >= (ownRow?.sets ?? 1) && loggedSets.every(s => s.reps_completed >= sessionTop)
-    const oneStepUp = tested.heaviestKg + getLoadIncrementKg(entry, category, tested.heaviestKg)
+    // The weeks a hold brought down take the step the card gives, so the week view and that day's card agree. And on a small load still short of its number the weight waits here too.
     const heldDown = (e: Exercise) => e.load_source === 'log_forecast' && e.forecast_base != null && e.suggested_load_kg! < e.forecast_base.kg - 1e-9
-    if (!owned) raiseWeeks(inBlock, block, tested.heaviestKg, (slot, fromLog) => (earnedAStep && heldDown(slot) ? Math.max(fromLog, oneStepUp) : fromLog), tested.capKg)
+    const waits = said.repsTarget != null && !said.earned && !said.didProgress
+    if (!owned) raiseWeeks(inBlock, block, said.lastWeightKg, (slot, fromLog) => (waits ? Math.min(fromLog, said.weightKg) : said.didProgress && heldDown(slot) ? Math.max(fromLog, said.weightKg) : fromLog), tested.capKg)
 
     // THE NEXT BLOCK THAT HOLDS THE LIFT, BY GENERATION'S OWN RULE (22 Dec 2026): it ignored everything he lifted until its
     // first week was trained, so week 9 read 62.5 kg for 4-6 after 67.5 kg for 8. The block's AVERAGE loading week as a max
@@ -384,7 +392,13 @@ export function planReforecast(params: {
     // one session's move from this block's last loading week. With the block's loading done it is the card's own answer: what
     // it resumes from after the deload, or the plan's number where he kept up with the plan. Only from a session of this block.
     if (later == null) continue
-    const liftedIn = (w: MesocycleWeek) => { const r = getWeekDateRange(planCreatedAt, w.week_number); return sessions.filter(s => s.date >= r.start && s.date < r.end).reduce((m, s) => Math.max(m, heaviestOf(s)), 0) }
+    /** What he proved in one loading week, by the card's reading of each session (a single at the end, and his own workout
+     *  the card reads past, are not it). */
+    const liftedIn = (w: MesocycleWeek) => {
+      const r = getWeekDateRange(planCreatedAt, w.week_number)
+      const mine = read.filter(s => s.date >= r.start && s.date < r.end && (s.date === latest.date || on(w.week_number, weekdayOf(s.date)) && rowOnDay(mesocycle, planCreatedAt, s.date, name) != null))
+      return mine.reduce((m, s) => Math.max(m, readSessionOn(setsOfSession(s).filter(x => !x.is_bodyweight && Number(x.weight_kg) > 0), cardCtx).kg), 0)
+    }
     const weeksNow = ordered.filter(w => w.block_number === block && isLoading(w)).flatMap(w => {
       const e = slotIn(w.week_number, name)?.e
       const lifted = w.week_number <= liveWeek ? liftedIn(w) : 0
@@ -399,13 +413,14 @@ export function planReforecast(params: {
     const maxKg = carriedBlockMaxKg({ basisKg: maxes.reduce((a, b) => a + b, 0) / maxes.length, lastBlock: block, block: later, partnerTrained, level: lifter?.experience ?? null, ceilingHolds: holds })
     const loadingDone = !loadingAhead.some(w => slotIn(w.week_number, name))
     // Kept up with the plan (cardLoadFor's own test; this session is already not held): the plan's number may stand over it.
-    const keptUp = ownRow?.kg != null && tested.heaviestKg >= ownRow.kg
+    const keptUp = ownRow?.suggested_load_kg != null && said.lastWeightKg >= ownRow.suggested_load_kg
     raiseWeeks(laterWeeks, later, weeksNow[weeksNow.length - 1].kg, (slot, fromLog) => {
       const ruleKg = weightForMaxKg(maxKg, slot.reps, slot.intensity)
       const capped = ruleKg == null ? null : capToPlateKg(ruleKg, printedClimbCapKg(fromLog, holds, profile), mode).kg
       const resumes = loadingDone ? resumesAt(slot.reps) : null
       return resumes == null ? capped : keptUp ? Math.max(capped ?? 0, resumes) : resumes
     }, Infinity)
+    }
   }
 
   // THE 28-WEEK HOLD ENDS THE ROAD, as every other road ends (item 3): a week dated from 28 weeks pregnant never rises above
@@ -436,9 +451,40 @@ export function planReforecast(params: {
   }
   say(false); say(true)
   if (changed.size === 0) return none
-  const sources = [...sourceOf.entries()].filter(([n]) => movedSomewhere.has(n)).map(([, s]) => s).sort()
+  const sources = [...sourceOf.entries()].filter(([n]) => movedSomewhere.has(n)).flatMap(([n, ids]) => [...ids].map(id => `${n}|${id}`)).sort()
   return { next, moves, changedWeeks: [...changed].sort((a, b) => a - b), sources }
 }
+
+/** Which weekdays of a week a reading speaks for. */
+type DayTest = (weekNumber: number, day: string) => boolean
+const everyDay: DayTest = () => true
+
+/**
+ * THE LIFT'S DAYS THAT ARE READ APART: one, unless this block holds it on two days at different reps or weights (6-8 on
+ * Monday, 10-12 on Friday). Then each day has its own weight on the card, and so here. A week that holds it on one of
+ * neither's days (a new block that moved it) goes with the heavier.
+ */
+function tracksOf(weeks: readonly MesocycleWeek[], name: string): DayTest[] {
+  const rowsIn = (w: MesocycleWeek) => w.days.flatMap(d => d.exercises.filter(e => e.name === name && e.suggested_load_kg != null).map(e => ({ day: d.day, reps: e.reps, kg: (e.load_source === 'log_forecast' ? e.forecast_base?.kg : null) ?? e.suggested_load_kg! })))
+  // Told apart by the reps each day opened at, or by the plan's own weight: a forecast over one day does not make it two lifts.
+  const opens = weeks.map(rowsIn).find(r => new Set(r.map(x => x.day)).size > 1)
+  if (!opens) return [everyDay]
+  const groups = new Map<string, { days: Set<string>; kg: number }>()
+  for (const r of opens) { const k = `${r.reps}|${r.kg}`, g = groups.get(k) ?? { days: new Set<string>(), kg: r.kg }; g.days.add(r.day); groups.set(k, g) }
+  if (groups.size < 2) return [everyDay]
+  const all = [...groups.values()].sort((a, b) => b.kg - a.kg), known = new Set(all.flatMap(g => [...g.days]))
+  return all.map((g, i) => (_w, day) => g.days.has(day) || (i === 0 && !known.has(day)))
+}
+
+/** The date a plan week's day falls on. */
+function dateOfDay(planCreatedAt: string, weekNumber: number, day: string): string {
+  const start = getWeekDateRange(planCreatedAt, weekNumber).start
+  for (let i = 0; i < 7; i++) if (weekdayOf(addDays(start, i)) === day) return addDays(start, i)
+  return start
+}
+
+/** Did he undo a re-forecast worked out from this session (forecast_undone holds every session that one was read from). */
+const undoneFor = (e: Exercise, sessionId: string): boolean => (e.forecast_undone ?? '').split(' ').includes(sessionId)
 
 /** The loaded lifts whose log is read: the ones THIS block trains that a week after `liveWeek` still holds, in this block or
  *  a later one (the next block's weights follow his log too, 22 Dec 2026). */
@@ -494,7 +540,8 @@ export async function applyReforecast(params: {
   planCreatedAt: string
   today: string
   /** Today's session counts once it is finished (Finish tapped); before that, the sweep reads up to yesterday, so a
-   *  half-done session never moves the plan mid-workout. */
+   *  half-done session never moves the plan mid-workout. False only means this phone has not seen the Finish since it was
+   *  opened: the saved session is asked too (finishedToday). */
   todayFinished: boolean
   now: Date
 }): Promise<AppliedReforecast | FailedReforecast | null> {
@@ -508,9 +555,8 @@ export async function applyReforecast(params: {
   const flag = readRedFlag(profileId)
   if (flag && Date.now() < flag.until) return null
   const redFlagDates = flag ? [getLocalDateString(new Date(flag.at))] : []
-  const { addDays } = await import('./session-move')
   // The day before, as a LOCAL calendar date (test:local-dates): today is the app's local date.
-  const throughDate = params.todayFinished ? today : addDays(today, -1)
+  const throughDate = params.todayFinished || await finishedToday(profileId, today) ? today : addDays(today, -1)
   const { getActiveMesocycleWeek } = await import('./calculations')
   const { getExerciseHistory } = await import('./exercise-history')
   const { getExerciseId } = await import('./exercise-db')
@@ -533,7 +579,7 @@ export async function applyReforecast(params: {
       if (ex.calibration_ramp === 'block' && await blockRampTakesOffersPlace(reads, profile, ex, day.day, rampDays, today)) owned.add(ex.name)
     }
   }
-  const plan = planReforecast({ mesocycle, profile, planCreatedAt, liveWeek, today, throughDate, historyFor: n => histories.get(n) ?? [], skip: n => owned.has(n), redFlagDates })
+  const plan = await planReforecast({ mesocycle, profile, planCreatedAt, liveWeek, today, throughDate, historyFor: n => histories.get(n) ?? [], skip: n => owned.has(n), redFlagDates })
   const line = reforecastLine(plan.moves)
   if (!line || plan.changedWeeks.length === 0) return null
   // The plan as read is the plan written over: an edit landed while the log was read is never overwritten.
@@ -543,6 +589,22 @@ export async function applyReforecast(params: {
   const saved = await saveAllOrNothing(profileId, after, before)
   if (!saved.ok) return { failed: true, text: saved.stuck.length > 0 ? reforecastPartLine(saved.stuck) : REFORECAST_NOT_SAVED_LINE }
   return { line, next: plan.next, before, after, liveWeek, sources: plan.sources, signature: plan.sources.join('|') }
+}
+
+/**
+ * IS TODAY'S SESSION FINISHED, off the record and not off what this phone remembers (22 Dec 2026): opened again the same
+ * evening, the app read through yesterday and undid what tonight's Finish had decided, and did it again the other way
+ * next morning. The phone's own Finish first (no signal), then the saved session. A read that fails THROWS: nothing is
+ * written on a guess, and the next open asks again.
+ */
+async function finishedToday(profileId: string, today: string): Promise<boolean> {
+  const { getActiveSessionRecord } = await import('./active-session-store')
+  const here = getActiveSessionRecord(profileId, today)?.status
+  if (here === 'finished' || here === 'running') return here === 'finished'
+  const { supabase } = await import('./supabase')
+  const { data, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', profileId).eq('date', today)
+  if (error) throw error
+  return ((data ?? []) as { is_completed?: boolean | null }[]).some(s => s.is_completed === true)
 }
 
 /**
@@ -586,7 +648,10 @@ export async function settleAdopted(profileId: string, applied: AppliedReforecas
 
 /** Every row of each undone lift after `liveWeek` marked with the session it was read from (item 6). */
 function markUndone(weeks: readonly MesocycleWeek[], sources: readonly string[], liveWeek: number): MesocycleWeek[] {
-  const bySession = new Map(sources.map(s => { const i = s.lastIndexOf('|'); return [s.slice(0, i), s.slice(i + 1)] as [string, string] }))
+  // Every session of a lift's change, so an Undo stands when the next open reads the other one (a deleted session took the
+  // week back, and the session before it priced it again, in one line he undid once).
+  const bySession = new Map<string, string>()
+  for (const s of sources) { const i = s.indexOf('|'), n = s.slice(0, i); bySession.set(n, [...(bySession.get(n)?.split(' ') ?? []), s.slice(i + 1)].join(' ')) }
   return weeks.map(w => {
     if (w.week_number <= liveWeek || !w.days.some(d => d.exercises.some(e => bySession.has(e.name) && e.forecast_undone !== bySession.get(e.name)))) return w
     return { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (bySession.has(e.name) ? { ...e, forecast_undone: bySession.get(e.name) } : e)) })) }

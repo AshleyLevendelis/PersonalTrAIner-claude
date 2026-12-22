@@ -353,6 +353,9 @@ export interface SessionHistoryEntry {
   heart?: string | null
   totalVolumeKg: number
   totalSets: number
+  /** Every working set done at bodyweight , and the most he hung from a belt: such a session is not "0kg". */
+  bodyweightOnly?: boolean
+  topAddedKg?: number
   /** The lifts logged in it, in the order they were done (session-name.ts names the session by them). */
   lifts?: string[]
   /** True when the sets query for this session failed — totalVolumeKg/totalSets are 0 as a placeholder, NOT a real "nothing logged" result. Callers must render this distinctly (e.g. "Couldn't load"), never as a genuine zero. */
@@ -389,6 +392,13 @@ export function sumVolumeAndSets(sets: { weightKg: number; repsCompleted: number
 
 function liftsInOrder(sets: { exercise_name: string; is_warmup?: boolean | null; completed_at?: string }[]): string[] {
   return [...new Set(sets.filter(s => !s.is_warmup).sort((a, b) => (a.completed_at ?? '').localeCompare(b.completed_at ?? '')).map(s => s.exercise_name))]
+}
+
+/** A session's load on its line in the list: its volume, or, with no weight moved, how it was done. "0kg" stood over three
+ *  sets of pull-ups at +20 kg. */
+export function sessionLoadWords(entry: Pick<SessionHistoryEntry, 'totalVolumeKg' | 'bodyweightOnly' | 'topAddedKg'>): string {
+  if (entry.totalVolumeKg > 0 || !entry.bodyweightOnly) return `${Math.round(entry.totalVolumeKg).toLocaleString()}kg`
+  return entry.topAddedKg ? `bodyweight +${entry.topAddedKg}kg` : 'bodyweight'
 }
 
 /** Overall (not per-exercise) session list — date/name/duration/volume, newest first. */
@@ -454,7 +464,8 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
         // A CIRCUIT'S WEIGHTED STATIONS ALONE ARE NOT A SESSION LEFT OPEN (22 Dec 2026): the circuit is finished, its
         // score says so, and there is no gym session to finish.
         const circuitOnly = sets.length > 0 && sets.every(s => s.circuit === true)
-        return { ...base, isCompleted: base.isCompleted || circuitOnly, totalVolumeKg, totalSets: workingSetCount(sets), lifts: liftsInOrder(sets) }
+        const worked = sets.filter(s => !s.is_warmup)
+        return { ...base, isCompleted: base.isCompleted || circuitOnly, totalVolumeKg, totalSets: workingSetCount(sets), bodyweightOnly: worked.length > 0 && worked.every(s => !(Number(s.weight_kg) > 0)), topAddedKg: Math.max(0, ...worked.map(s => Number(s.added_load_kg ?? 0))), lifts: liftsInOrder(sets) }
       } catch (setsError) {
         console.error(`getSessionHistory: sets query failed for session ${row.id}:`, setsError)
         return { ...base, totalVolumeKg: 0, totalSets: 0, loadError: true }

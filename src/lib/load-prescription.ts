@@ -906,6 +906,12 @@ export function getEquipmentFloorKg(entry: ExerciseEntry): number {
   return LOADING_FLOOR_KG[loadingMode(entry)]
 }
 
+/** The lightest weight a step DOWN may reach: the implement's floor, or, on a stack, its lightest pin (a stack starts at
+ *  5 kg and is not stuck there: the set nudge already came down to 2.5). An empty bar is as light as a bar gets. */
+export function lightestStepDownKg(entry: ExerciseEntry): number {
+  return loadingMode(entry) === 'stack' ? Math.min(LOADING_FLOOR_KG.stack, smallestStepKg(entry)) : getEquipmentFloorKg(entry)
+}
+
 /**
  * The highest weight a given loading mode can realistically put in
  * someone's hands or on a machine — the ceiling counterpart to

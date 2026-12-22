@@ -363,6 +363,15 @@ const assistedSets = new URLSearchParams(location.search).has('assisted-short') 
   set_number: i + 1, weight_kg: 0, reps_completed: reps, is_bodyweight: true, is_warmup: false, drop_index: 0, unit: 'reps', rpe: i === 2 ? 10 : null,
   completed_at: `${lastWeekToday}T10:0${i}:00.000Z`, date: lastWeekToday,
 })) : []
+// ?past-logs=[{name, ago, sets: [[kg, reps], ...]}] (an INPUT, verify:weights-truth 5): what he lifted, days before today.
+const PAST_LOGS = JSON.parse(new URLSearchParams(location.search).get('past-logs') ?? '[]') as { name: string; ago: number; sets: [number, number][] }[]
+const pastOn = (ago: number) => isoOf(new Date(anchorNowMs() - ago * 86400000))
+const pastSets = PAST_LOGS.flatMap((p, k) => p.sets.map(([kg, reps], i) => ({
+  id: `past${k}-${i}`, user_id: PROFILE_ID, session_id: `ws-past${p.ago}`, exercise_id: getExerciseId(p.name), exercise_name: p.name,
+  set_number: i + 1, weight_kg: kg, reps_completed: reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'reps', rpe: null,
+  completed_at: `${pastOn(p.ago)}T10:0${i}:00.000Z`, date: pastOn(p.ago),
+})))
+const pastSessions = [...new Set(PAST_LOGS.map(p => p.ago))].map(ago => ({ id: `ws-past${ago}`, profile_id: PROFILE_ID, date: pastOn(ago), is_completed: true, felt: null, duration_minutes: 41 }))
 const testingSets = UNFINISHED_TESTING && testingLift ? [1, 2, 3].map(n => ({
   id: `tw${n}`, user_id: PROFILE_ID, session_id: 'ws-testing', exercise_id: getExerciseId(testingLift.name), exercise_name: testingLift.name,
   set_number: n, weight_kg: testingLift.printedKg + 20, reps_completed: testingLift.reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
@@ -459,8 +468,9 @@ const db: Db = {
     { id: 'm1', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 86400000)), weight_kg: WEIGH },
     { id: 'm2', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 5 * 86400000)), weight_kg: 80.4 },
   ],
-  daily_steps: [], water_logs: [], exercise_set_logs: [...pairBestSets, ...assistedSets, ...reforecastSets, ...seenLoadedSets, ...testingSets, ...weekDoneSets, ...blockHalfSets, ...runDownSets],
+  daily_steps: [], water_logs: [], exercise_set_logs: [...pastSets, ...pairBestSets, ...assistedSets, ...reforecastSets, ...seenLoadedSets, ...testingSets, ...weekDoneSets, ...blockHalfSets, ...runDownSets],
   workout_sessions: [
+    ...pastSessions,
     ...blockHalfSessions,
     ...(reforecastSets.length ? [{ id: 'ws-reforecast', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs())), is_completed: false, felt: null }] : []),
     ...runDownSessions,

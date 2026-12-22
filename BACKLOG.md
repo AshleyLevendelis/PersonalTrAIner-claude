@@ -41,6 +41,7 @@ Newest first. One line each.
 - [ ] **WEIGHTS THAT RISE WHEN HE EARNED IT, BUILT 22 Dec 2026 on `claude/weights-engine` (the audit of 22 Dec: prog-loaded-01
   to 04, 07 and 08 in part, prog-other-1, 2, 5, 11, 12, ui-core-1, ui-core-2; plan `docs/plans/weights-that-rise.md`).
   Frontend on merge, and the `chat-gemini` deploy for the coach's reasons. No migration, no phone or watch rebuild. NOT merged.**
+  Reviewed the same day and corrected on `claude/fix-weights-dec22`; this entry says what stands now.
   WAS, each reproduced with the real functions first: (1) THE BOX offered last time's reps when the weight had not changed,
   under today's range; a tick saved them, the next set was cut "for falling short", and the lift never rose. (2) "17 ON
   EVERY SET, THEN UP" named a number worked out again each week from a printed range that climbs two reps a week, so it
@@ -59,19 +60,34 @@ Newest first. One line each.
   more where the step is bigger, so that after the step he can still do within two reps of the bottom at the same effort;
   never past 20 (5 kg with a 2.5 kg pin goes to 20, a 20 kg dumbbell to 14). (b) The card holds EVERY lift to the range its
   block opened at, not only small loads: nobody gains two reps a week for three weeks, and 27% of an honest lifter's
-  sessions were "short" of a range he had no reason to reach. (c) An earned step stands for 14 days: strength holds two to
+  sessions were "short" of a range he had no reason to reach; belts and bodyweight lifts too. (c) An earned step stands for 14 days: strength holds two to
   three weeks. Longer, the first session back repeats the weight and the step follows it. (d) Shares: front squat 0.80 of
   back squat, back squat 1.10 of front, deadlift 0.90 of trap bar or sumo, sumo 0.90 of deadlift, trap bar 1.00: the low end
   of what lifters show, 2 in reserve, rounded down, still a find-your-weight session; barred lifters never above the plan.
-  (e) His own workout counts when it is heavier for reps in the range, a failure at the plan's weight, or a whole session at
-  least as good; it narrows the 4 Dec "at the plan's weight it counts". (f) After more than 14 days off a lift the easing
+  (e) His own workout counts only when it is a WHOLE session, as many sets as the plan asks, and then when it is heavier for
+  reps in the range, a failure at the plan's weight, or at least as good; less than that is read past by the card and the
+  weeks ahead. It narrows the 4 Dec "at the plan's weight it counts". (f) After more than 14 days off a lift the easing
   stays (18 Nov), but it is said in today's reps and is never above what he lifted.
+  THE REVIEW'S FAULTS, each reproduced, then fixed (rules the lead's, CSCS): the size check had refused every step down on a
+  small load, so 3 reps of a 10-15 stayed for good: three or more short, or half or fewer, is always a real step down, in the
+  session and at the next one where half his sets at the weight or more were that short (one last set that gave out is a
+  hard day and holds), stopped early or not, on a belt too, and over a deload; a stack goes below 5 kg to its lightest pin. After Too
+  hard or a short session the row asks for what he got (it asked for more in 825 of 1,928). At the kit's heaviest it asks one
+  more than he reached. A number named at a weight never rises there, on either of its days, over a try at the next weight
+  or a deload; the coach is given the card's number, not his own sum. Short of the row he was shown is never a raise, "Too
+  easy" or not. From 28 weeks the row only comes down and no line promises a step. A week's note no longer says "close to
+  failure" over sets at RPE 5 to 6.
+  THE RE-CHECK'S (the same day): a weight he had just failed came back on the next card, 20s at 4 kg having earned 6, under
+  "20 on every set at 4kg, so up a step" (114 times in 13,404 pairs of simulated sessions; now 1, a new block that asks for
+  fewer reps). A try at the next weight that falls short now spends the step the lighter one earned, and neither the plan's
+  next number nor the deload hands that weight back. Back from a deload and a break, the weight is the one he proved (it said
+  "Held at 70kg" over 62.5 after a failed 70).
   MEASURED (`measure:weights-rise`, new: ten people, eight behaviours, 15 weeks, the real card, box, nudge, testing week and
-  forecast; main, then here). Promises kept: honest 8/55, 35/35; ticks 0/6, 162/162; all eight behaviours now 100%.
+  forecast; main, then here). Promises kept: honest 8/55, 32/32; ticks 0/6, 163/163; all eight behaviours now 100%.
   Accessories that never rose: ticks 79%, 28%; honest 20%, 12%; stronger than his plan 19%, 5%. Moves above one session's
-  cap: 11, 0. Sessions short of the range: down in all eight (honest 27%, 11%; weaker than his plan 38%, 24%). Box under
+  cap: 11, 0. Sessions short of the range: down in all eight (honest 27%, 11%; weaker than his plan 38%, 22%). Box under
   today's range after a tap: 358 of 1,754, 0; weight cut after a plain tick: 264, 0. The full table is in the plan.
-  THE COST, NAMED: someone who beats his reps climbs slower on small loads (more than 15% too light in 26% of sessions, was
+  THE COST, NAMED: someone who beats his reps climbs slower on small loads (more than 15% too light in 25% of sessions, was
   22%), because the reps are finished before the step.
   CSCS REVIEW: (1) effect: reps carry a small load to a step he can do, and a weight rises when it was earned; (2) takes away:
   the card's weekly rep climb, mid-session jumps on small loads, and speed for people who beat their reps; (3) patterns,
@@ -80,11 +96,21 @@ Newest first. One line each.
   already was; (5) in scope: pain, injuries, ceilings, pregnancy and who is barred are untouched.
   GATES THAT MISSED IT, corrected: `measure:load-progression` had a ticker that never pressed what the box held (**its ticker
   figures before 22 Dec 2026 are not comparable**); nine gates pinned the old sentence, the old box or the climbing range.
-  VERIFIED: @@VERIFIED@@
-  LEFT, named: (a) the weeks ahead still print climbing reps and the forecast keeps its own reading of a held lift (another
-  builder's files), so the plan view and the card can differ on reps; (b) a lift the plan rotates out for five to ten weeks
-  still comes back at 90% or 80%, by the recorded rule; (c) at the kit's ceiling a ramped week, a Hard answer or a rotated
-  lift can still open a block lower; (d) `PLAN_ENGINE_VERSION` not bumped: what generation prints did not change.
+  VERIFIED: `test:weights-that-rise` (129 checks; 54 mutations, 54 caught), `test:bodyweight-progression` (4 more, 4 caught), `verify:rep-target` (8), `test:week-note` (2 more
+  mutations, both caught), every gate that reaches these files (492 run; one red, `test:fixture-values`, on two
+  lines of another job's harness page that `claude/fix-screens-dec22` corrects), and 31 screen drivers around the card. Two of those
+  (`verify:what-a-pr-is`, `verify:past-day-log`) fail one check each, on the branch before this work too: another job's.
+  `verify:one-number`'s made-up session was one rep of a 10-13 and had pinned the box to it; it now does the bottom of the range.
+  LEFT, named: (a) the weeks ahead still print climbing reps, so the plan view and the card can differ on reps (their
+  weights are read by the card's own function); (b) a lift the plan rotates out for five to ten weeks
+  still comes back at 90% or 80%, by the recorded rule; (c) a session answered "Too easy" with
+  every rep in range still opens a find-your-weight day up to 10% up (his 11 Nov ruling), the one move past a session's cap;
+  (d) `PLAN_ENGINE_VERSION` is 7: assisted lifts' help and a deload week's note print differently from main.
+  (e) Pregnant unticked part way, with the rebuild declined: the help she used while it was ticked is not on record, so the
+  card goes back to the plan's own number in one session.
+  WORDS FOR HIS SIGN-OFF: "Well short of 10 reps last time, so down to 8kg today to get the reps back."; on a belt "Well short
+  of 6 reps last time: down to +10 kg today, same 6-8."; "20 kg of help
+  today."; "bodyweight +20kg" in Session history's list.
 - [ ] **EVERY SCREEN TELLS THE SAME TRUTH ABOUT A WEIGHT, BUILT 22 Dec 2026 on `claude/weights-records`. Frontend on merge;
   the coach's half needs the `chat-gemini` deploy; no migration. NOT merged.** Thirteen findings of the 22 Dec audit
   (prog-loaded-05/09, prog-other-3/4/6/7/8/10/13/14, ui-rest-5/6/7), each reproduced on the app's own functions first.
@@ -101,19 +127,25 @@ Newest first. One line each.
      row now keeps the plan's own number and the session it came from (`forecast_base`, in the plan's JSON: no migration);
      sets edited or deleted, the row goes back and is worked out again, the same day too. Never under the plan's own
      number that way, never a trained day, never a week he set or a forecast he undid.
-  5. **A lift the card holds stops climbing on the page**: the rest of the block at what he lifted, its deload the usual
-     fraction, the next block from where the card would resume. It climbs back a step a session, up to the plan's number.
-     A red flag's session, or one done in full but lighter, lowers nothing.
+  5. **A lift the card holds stops climbing on the page**: the rest of the block at the weight the card shows, its deload the
+     usual fraction, the next block from where the card would resume. It climbs back a step a session, as his log supports.
+     A red flag's session, or one done in full but lighter, lowers nothing. **The page asks the card's own function** (the
+     review found a second reading of the same session): no week comes down when he did what the card asked, a single added
+     at the end raises none, his own extra workout cuts none, a hold touches only the day it came from, and the same session
+     read twice gives the same weeks, app closed or not (the saved Finish is asked). A forecast carries through a rebuild.
   6. **The next block follows his log** by generation's own rule (`carriedBlockMaxKg`, under `printedClimbCapKg` and one
      session's move), and says what the card says on the day.
   7. **History, its graph and its records say the belt** (his 16 Sep ruling); it was dropped in one row mapper.
-  8. **Assisted lifts**: a Too hard or short session keeps the same help, with a line; help comes off 5 kg a session at
-     most; a new block starts where the last ended (it went back to the first number every block). The help he used is
-     worked out from the plan, not stored.
+  8. **Assisted lifts**: a Too hard or short session keeps the same help, with a line, for as long as it goes on (read back
+     over the whole plan; it had been five sessions, so 35 kg ran down to 10 under someone short every week); help comes off
+     5 kg a session at most, none in the first session after ten days away; a new block starts where the last ended. **From
+     28 weeks pregnant, or pregnant with no due date, it never comes off**, printed or on the card (it had gone 35, 5); ticked part way
+     with no due date, the line gives the figure and does not say it is last time's.
   9. **Units travel** (`kgWords`, `loadUnitWords`): "24kg per hand" in records, History, the finish card, Home's best, the
      weeks-ahead line, the coach's day facts. Home's half-width tile wraps the long ones.
   10. **A set told to the coach without a weight** is saved at today's card's weight, then last logged (circuits read past),
-      then the LIVE week's plan (it read the first week's); a belt as a belt, never "0kg".
+      then the LIVE week's plan (it read the first week's); each set at that set's own weight where the sets
+      build up; a belt as a belt, never "0kg", whether or not the lift is on today's card.
   11. **A lift never logged** says "start here", never "from your last session", and set 1's box is the weight it names (85
       over a box of 70). **Home's lift line, the reminder's and the plate card** read today's rows through the card's own
       reader (92.5 against 85).
@@ -131,17 +163,18 @@ Newest first. One line each.
   CSCS REVIEW: (1) effect: the weight trained is the weight shown, and a missed session is repeated, not outrun; (2) takes
   away: the printed climb of a lift he could not do, given back a step at a time; (3) patterns, deloads and overload stand,
   the next block now carries what he earned; (4) "raise only" for the weeks ahead changed, said in CLAUDE.md; no rep, load
-  or set ceiling moved; (5) in scope: no pain, pregnancy or health wording or stop touched (28 weeks and pregnant with no
-  date still move nothing).
-  VERIFIED: `test:weights-truth` (new, 70), `verify:weights-truth` (new, on the whole app at 390 and 360), and
-  `verify:chat-log-weight` (new, 12, the real function in Deno). MUTATIONS_LINE
+  or set ceiling moved; (5) in scope: no pain, pregnancy or health wording touched; one stop made firmer, the help
+  above.
+  VERIFIED: `test:weights-truth` (new, 131), `verify:weights-truth` (new, 36, on the whole app at 390 and 360), and
+  `verify:chat-log-weight` (new, 21, the real function in Deno). Mutations, all caught: 70 on the first, 14 on the function, 12 on the
+  screen driver. Eleven across the two gates were missed at first and their checks written again on a case where the thing binds.
   Gates that had missed or pinned the faults, corrected: `test:reforecast` (it held the next block still), `test:tools-2a`,
   `test:logged-reanchor`, `test:coach-promises` (source pins), `test:smart-blocks`, `test:what-a-pr-is`,
   `test:session-review` (units), and `test:logging-roundtrip`'s hand-written mirror of the server's weight order, which
   agreed with itself while the server read last week's: removed for the smoke that runs the real one.
-  LEFT, named: (a) the plan version stamp is not bumped for the assisted lifts' block starts (once, at the merge, if the
-  lead wants saved plans offered it); (b) the card's own notes from the progression engine still say a bare "kg" (another
-  builder's file); (c) only the next block that holds the lift is carried, not every later one; (d) assisted weeks ahead are
+  LEFT, named: (a) the plan version is 7, once for both weights entries, so a saved plan is offered the update; not marked a
+  safety fix, because today's card holds the help on a saved plan too; (b) the card's own notes from the progression engine
+  still say a bare "kg"; (c) only the next block that holds the lift is carried, not every later one; (d) assisted weeks ahead are
   not re-forecast on the page, the card holds them on the day; (e) a weight typed for an assisted lift still reads as a
   load, there is no column for help; (f) the coach's log road does not ask about an odd weight.
 - [ ] **THE REST TIMER LOOKS RIGHT FROM START TO FINISH, BUILT 22 Dec 2026 on `claude/rest-timer`** (his report: "fix how

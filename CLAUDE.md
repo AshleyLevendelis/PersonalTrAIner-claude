@@ -1978,13 +1978,22 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   on every set, then up" is one number (up to 20) that stands through the week, the deload and a missed week; the card
   holds a lift to its block's OPENING range; the weight comes from the prescribed sets that reached the range; "Too easy"
   never gives less than another answer; a close variation is priced from its sister lift. It NARROWS "2 steps past the top +
-  2" and the 4 Dec "at the plan's weight it counts". **`measure:load-progression` ticker figures before 22 Dec 2026 are not
+  2" and the 4 Dec "at the plan's weight it counts". **And (the lead's, after its review, the same day)**: 3+ reps short of
+  the range, or half of it or fewer, is always a step down (next set, and next session where half his sets there or more
+  were, stopped early or not, on a belt, over a deload); **a heavier weight he tried and failed is never on the next card**
+  (it spends the step the lighter one earned); less than a whole session of his own is read past; after Too hard or a short
+  session the row asks for what he got, never more; at the kit's heaviest, one rep more than he reached; a
+  number once named at a weight never rises there, on either day; belts and bodyweight lifts the same; a set short of the
+  row he was shown is never a raise, "Too easy" or not; from 28 weeks the row only ever comes down (across blocks too) and
+  promises nothing. **`measure:load-progression` ticker figures before 22 Dec 2026 are not
   comparable.** `test:weights-that-rise`, `verify:rep-target`, `measure:weights-rise`
 - **The weeks ahead come DOWN in two cases, and reach the next block (the lead's, 22 Dec 2026; CSCS mine; it CHANGES "raise
   only" above)**: a set corrected or deleted takes its forecast back to the plan's own number and works it out again; a
   session the card holds (Too hard, short) holds the rest of the block, its deload and the next block's start, and it
-  climbs back a step at a time. A stall and a held weight read loading weeks only, never a circuit; an odd typed weight is
-  asked about once; held help on an assisted lift stays; every reader of today's weight asks the card
+  climbs back a step at a time. **THE PAGE READS A SESSION WITH THE CARD'S OWN FUNCTION** (`planReforecast` asks
+  `getDoubleProgressionRecommendation`), never its own; opened again the same day it changes nothing. A stall and a held weight read loading weeks only, never a circuit; an odd typed weight is
+  asked about once; held help on an assisted lift stays for as long as he is short, **and from 28 weeks pregnant, or with no
+  due date, help never comes off, printed or on the card (a hard stop)**; every reader of today's weight asks the card
   (`todaysCardRows`) and says its unit (`kgWords`). `test:weights-truth`, `verify:weights-truth`, `verify:chat-log-weight`.
   Needs the `chat-gemini` deploy
 - **A WEEK HELD AT THE CAP REPEATS EXACTLY, so `frozen_week` counts high by design (the lead's rulings, 18 Dec 2026):** a

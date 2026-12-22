@@ -326,7 +326,7 @@ check('6i. S8: one live-week definition (the card\'s liveWeekPlanOf), and its wa
   check('6x. N2: a pick that is neither answer is not his answer (the question stays)', liveLoadFactsFromCard(cardW, false, { [FP]: 60 }).easyAsk?.has(FP) === true)
   store.delete(easyStepKey('u', DATE))
   // The chat's background read hands the card's facts his picks (source only: the behaviour is 6v-6w above).
-  const liveRead = chat.slice(chat.indexOf('const readLiveLoads = async'), chat.indexOf('const readLiveLoads = async') + 900)
+  const liveRead = chat.slice(chat.indexOf('const readLiveLoads = async'), chat.indexOf('const liveLoadsRef = useRef'))
   check('6y. N2: the chat\'s live facts are read with his picks for today (readEasySteps on the session\'s date)', /liveLoadFactsFromCard\(w, easesWeights\(breakStatus\), readEasySteps\(profile\.id, activeSession\.date\)\)/.test(liveRead))
 }
 // S2: the exercise summary's today row: the card's figures, or no weight when unread; other days untouched.

@@ -900,3 +900,14 @@ export function phaseOfLabel(label: string | null | undefined): TrainingPhase | 
   if (!l) return null
   return Object.values(PHASE_CONFIGS).find(c => c.label === l)?.phase ?? null
 }
+
+/**
+ * A WEEK'S NOTE NEVER ASKS FOR MORE THAN ITS SETS DO (22 Dec 2026, his screen: "taken close to failure" over a week of
+ * RPE 5-6). "Close to failure" is about two reps left, so a week whose hardest working set is under RPE 8 loses those
+ * words, and the rest of the note stands. `efforts` are the week's own labels ("RPE 5-6"); with none to read, nothing is cut.
+ */
+export function noteForEffort(note: string, efforts: readonly (string | null | undefined)[]): string {
+  const tops = efforts.flatMap(e => { const n = /RPE/i.test(e ?? '') ? (e!.match(/\d+(?:\.\d+)?/g) ?? []).map(Number).filter(x => x > 0 && x <= 10) : []; return n.length ? [Math.max(...n)] : [] })
+  if (tops.length === 0 || Math.max(...tops) >= 8) return note
+  return note.replace(/ taken close to failure/g, '').replace(/Take most sets close to failure but keep form clean/g, 'Keep form clean')
+}

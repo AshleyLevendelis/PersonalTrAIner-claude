@@ -23,7 +23,7 @@ import { formatLoad, labelModeForEntry, loadUnitWords, isPerSideLoad, type LoadL
 import { getExerciseEntry } from './exercise-db'
 import { isTimedHold } from './hold-best'
 import { isMainLiftSlot } from './mesocycle-edit'
-import { todaysCardRows } from './todays-card-weights'
+import { todaysCardRows, cardGoalReps } from './todays-card-weights'
 import { breakDayKg, layoffStatus, NO_LAYOFF, type LayoffStatus } from './layoff'
 import { getLastWorkingSessionDate } from './set-log-store'
 import { getDoubleProgressionRecommendation } from './progression-engine'
@@ -378,6 +378,9 @@ export interface LoadDashboardDataInput {
   /** Real Date for "tomorrow" resolution — respects the dev clock via the caller (getAppNow). */
   now: Date
 }
+
+/** How long Home waits for the card's number on a stuck lift. */
+const CARD_GOAL_BUDGET_MS = 1500
 
 export async function loadDashboardData(input: LoadDashboardDataInput): Promise<DashboardData> {
   const { profile, macros, exercisePlan, mesocycle, moves = [], planCreatedAt, todayLogs, liveWeek, dayName, todayStr, now } = input
@@ -841,6 +844,12 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
       const activities = profile.concurrent_activities
       const eaten = await proteinP
       const byDate = eaten ? Object.fromEntries(Object.entries(eaten).map(([d, g]) => [d, { protein: Number(g) || 0, meals: Number(g) > 0 ? 1 : 0 }])) : null
+      const stuck = stuckLifts(workingLogs, 3, prescriptionLookup(date => planDaysForDate(date, todayStr, activeWeekDays, mesocycle, planCreatedAt).days))
+      // The number each stuck lift's own card names, so a reminder never says another. A slow read keeps Home from waiting.
+      const goals = stuck.length === 0 ? undefined : await Promise.race([
+        cardGoalReps({ profileId, today: todayStr, liveWeek, workout: todayWorkoutDay, liveWeekPlan: activeWeekDays, mesocycle, planCreatedAt, currentWeek: liveWeekData, profile: input.cardProfile ?? profile, layoff: breakStatus }, stuck.map(s => s.name)).catch(() => undefined),
+        new Promise<undefined>(resolve => setTimeout(() => resolve(undefined), CARD_GOAL_BUDGET_MS)),
+      ])
       ahead = {
         asOf: todayStr,
         days: {
@@ -850,12 +859,13 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
           [tomorrowStr]: dayBriefOf(tomorrowWorkoutDay, tomorrowName, activities),
         },
         pattern: patternAheadOf({
-          stuck: stuckLifts(workingLogs, 3, prescriptionLookup(date => planDaysForDate(date, todayStr, activeWeekDays, mesocycle, planCreatedAt).days)),
+          stuck,
           reads: stuckLiftReads({
             sets: workingLogs, today: todayStr, weekKind: weekKindOf(liveWeekData),
             prescribed: prescriptionLookup(date => planDaysForDate(date, todayStr, activeWeekDays, mesocycle, planCreatedAt).days),
             mainLift: name => activeWeekDays.some(d => d.exercises.some(e => e.name === name && e.tier === 'tier_1_primary')),
             lifter: lifterContextOf(profile),
+            cardGoal: name => goals?.get(name),
           }),
           tooHard: tirednessBuilding(workingLogs, todayStr),
           protein: proteinTarget > 0 ? lowProtein(byDate, todayStr, proteinTarget) : null,

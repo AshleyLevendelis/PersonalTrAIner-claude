@@ -34,10 +34,21 @@ export interface Climb {
   /** The best lowest set at this weight since the last session that was Hard or short: at the number, the step is earned. */
   best: number
 }
-const lowerOf = (a: [number, number], b: [number, number]): [number, number] => (b[0] < a[0] ? b : a)
+export const lowerOf = (a: [number, number], b: [number, number]): [number, number] => (b[0] < a[0] ? b : a)
 
-/** He comes to a weight whose block asks for `range`: the range he is held to there, and the number that leaves it. */
-export function openAt(was: Climb | null, kg: number, range: [number, number], stepKg: number): Climb {
+/**
+ * He comes to a weight whose block asks for `range`: the range he is held to there, and the number that leaves it.
+ * `named`: what this weight was given the last time he was on it (a try at the next weight that came back down, or the same
+ * lift on his other day). A number once named at a weight never rises there: 17 on every set, a try at 16 kg, and back at
+ * 14 kg it had said 20.
+ */
+export function openAt(was: Climb | null, kg: number, range: [number, number], stepKg: number, named?: Climb): Climb {
+  const at = freshAt(was, kg, range, stepKg)
+  if (!named) return at
+  const opening = lowerOf(at.opening, named.opening)
+  return { ...at, opening, target: Math.min(at.target, named.target) }
+}
+function freshAt(was: Climb | null, kg: number, range: [number, number], stepKg: number): Climb {
   if (was && was.kg === kg) {
     // The same weight in a new block: a lower range counts, a higher one never moves the number away.
     const opening = lowerOf(was.opening, range)
@@ -61,20 +72,45 @@ export function afterStepRow([low, high]: readonly [number, number]): [number, n
 }
 
 /**
- * AT THE HEAVIEST THE KIT HAS, the weight cannot answer more reps, so the reps never go backwards at a new block: the row
- * carries on from the lowest set he got last time, one more, up to 20 (or the plan's own top where that is higher).
+ * AFTER TOO HARD, OR A SESSION SHORT OF ITS RANGE OR ITS SETS, THE ROW ASKS FOR WHAT HE GOT: his lowest set, inside the
+ * range, never more. The number that moves the weight stands in the line as the goal; the box does not ask for it.
  */
-export function kitCeilingRow([low, high]: readonly [number, number], reached: number): [number, number] {
-  const top = Math.max(high, Math.min(REPS_FIRST_CEILING, reached + 1))
-  return [Math.max(low, top - (high - low)), top]
+export function heldRow([low, high]: readonly [number, number], reached: number): [number, number] {
+  return [low, Math.max(low, Math.min(high, reached))]
 }
 
 /**
- * IS ONE STEP DOWN THE RIGHT SIZE? The weight that fits the reps he got (his lowest set, said at the bottom of the range)
- * must be nearer the lighter weight than this one. 8 reps on a 10-15 at 5 kg fits 4.8 kg: half the weight is no answer.
+ * AT THE HEAVIEST THE KIT HAS, the weight cannot answer more reps, so the reps carry on from the lowest set he got last
+ * time, by one, from the range his block opened at, up to 20 (or the plan's own top where that is higher). `top` is that
+ * one more, or, after Too hard or a short session, what he got.
+ */
+export function kitCeilingRow([low, high]: readonly [number, number], top: number): [number, number] {
+  const to = Math.max(low, Math.min(Math.max(REPS_FIRST_CEILING, high), top))
+  return [Math.max(low, to - (high - low)), to]
+}
+
+/** FAR SHORT OF THE RANGE: three or more reps under its bottom, or half of it or fewer. The weight is not his today. */
+function farShort(reps: number, low: number): boolean {
+  return reps <= low - 3 || reps <= low / 2
+}
+
+/**
+ * A SESSION SAYS THE WEIGHT IS TOO HEAVY where half his sets at it or more were far short: 1 rep of an 8-10, or 8 and then
+ * three 3s of a 6-8. A last set that gave out after good ones is a hard day. One rule for a bar, a belt and the first
+ * session after a deload.
+ */
+export function outOfReach(reps: readonly number[], low: number): boolean {
+  return reps.length > 0 && 2 * reps.filter(r => farShort(r, low)).length >= reps.length
+}
+
+/**
+ * IS ONE STEP DOWN THE RIGHT SIZE? Far short of the range it always is, however big the step (4 kg curls for 8-10, done
+ * for one: 2 kg). A NEAR miss is checked: the weight that fits the reps he got (his lowest set, said at the bottom of the
+ * range) must be nearer the lighter weight than this one. 8 reps on a 10-15 at 5 kg fits 4.8 kg: half is no answer.
  */
 export function stepDownFits(kg: number, stepKg: number, lowestReps: number, low: number): boolean {
   if (!(kg > 0) || !(stepKg > 0)) return false
+  if (farShort(lowestReps, low)) return true
   const fits = (kg * (1 + lowestReps / 30)) / (1 + low / 30)
   return fits <= kg - stepKg / 2
 }

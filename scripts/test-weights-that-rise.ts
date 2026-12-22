@@ -11,7 +11,7 @@ import { setSupabaseClient } from '../src/lib/supabase'
 import { FakeDb, installMemoryStorage } from './sim-users/fake-db'
 import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
 import { effectiveLoadingCeilingKg, categorize } from '../src/lib/load-prescription'
-import { todaysCardWeights, liveRowExercise, nextSessionLines } from '../src/lib/todays-card-weights'
+import { todaysCardWeights, liveRowExercise, nextSessionLines, cardGoalReps } from '../src/lib/todays-card-weights'
 import { layoffStatus } from '../src/lib/layoff'
 import { getLastWorkingSessionDate, getLastSessionSets, lastSessionReader } from '../src/lib/set-log-store'
 import { blankWeightFor, blankWorkingRepsFor, carriedWeightFor } from '../src/lib/set-row'
@@ -169,6 +169,58 @@ console.log('\n[2] "N on every set, then up" names a number that stays, and is k
   check('2p. Too hard holds, whatever the reps', (await card(m, 3, 'Tuesday', RAISE)).kg === 10)
 }
 
+console.log('\n[2b] A number once named at a weight never rises there (E9)')
+{
+  const N = repsFirstTarget(10, 2.5, [10, 15]), HIGH = repsFirstTarget(10, 2.5, [13, 18])
+  const m = plan([{ day: 'Tuesday', name: RAISE, slot: w => ({ kg: 10, reps: w <= 8 ? '10-15' : '13-18' }) }]).map(w => ({ ...w, is_deload: false }))
+  fresh(); log(dateOf(6, 'Tuesday'), RAISE, same(10, N)); log(dateOf(7, 'Tuesday'), RAISE, same(12.5, 8), 'hard'); log(dateOf(8, 'Tuesday'), RAISE, same(12.5, 6), 'hard'); log(dateOf(9, 'Tuesday'), RAISE, same(10, 14))
+  const back = await card(m, 10, 'Tuesday', RAISE)
+  check(`2v. ${N} at 10 kg, two tries at 12.5, back at 10 in a block that opens higher: still ${N}, never ${HIGH}`, HIGH > N && back.kg === 10 && named(back.note) === N, back)
+  // The same lift on two days, opened at different reps: one weight, one number.
+  const two = plan([{ day: 'Tuesday', name: RAISE, slot: () => ({ kg: 10, reps: '8-10' }) }, { day: 'Friday', name: RAISE, slot: () => ({ kg: 10, reps: '12-15' }) }]).map(w => ({ ...w, is_deload: false }))
+  fresh(); log(dateOf(5, 'Tuesday'), RAISE, same(10, 9)); log(dateOf(5, 'Friday'), RAISE, same(10, 11)); log(dateOf(6, 'Tuesday'), RAISE, same(10, 10)); log(dateOf(6, 'Friday'), RAISE, same(10, 11))
+  const tue = named((await card(two, 7, 'Tuesday', RAISE)).note), fri = named((await card(two, 7, 'Friday', RAISE)).note)
+  check(`2w. the same 10 kg on Tuesday and on Friday: one number (${tue})`, tue === fri && tue === repsFirstTarget(10, 2.5, [8, 10]), { tue, fri })
+}
+
+{
+  // Three days a week for fourteen weeks: the number named in the first block is still the number.
+  const D3 = ['Tuesday', 'Friday', 'Sunday'], N = repsFirstTarget(10, 2.5, [10, 15])
+  const long = plan(D3.map(day => ({ day, name: RAISE, slot: (w: number) => ({ kg: 10, reps: w <= 4 ? '10-15' : '13-18' }) }))).map(w => ({ ...w, is_deload: false }))
+  fresh(); let sessions = 0
+  for (let w = 2; w <= 15; w++) for (const day of D3) { log(dateOf(w, day), RAISE, same(10, 14)); sessions++ }
+  const c = await card(long, 16, 'Tuesday', RAISE)
+  check(`2w2. ${sessions} sessions at 10 kg, the first block's number ${N}: still ${N}`, sessions > 40 && named(c.note) === N, c)
+}
+
+console.log('\n[2c] A belt, and a lift at bodyweight, keep their promise too (E8)')
+{
+  const DIPS = 'Chest Dips', UPS = 'Pull-Ups'
+  const strong = person({ training_experience: 'advanced', weight_kg: 90 })
+  const bw = (name: string, added: number | null) => plan([{ day: 'Tuesday', name, slot: w => ({ kg: 0, reps: ['6-8', '6-8', '7-9', '8-10'][(w - 1) % 4], sets: 3 }) }]).map(w => ({ ...w, is_deload: false, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => ({ ...e, suggested_load_kg: undefined, suggested_load: undefined, per_set_load: undefined, ...(added ? { suggested_added_load_kg: added } : {}) })) })) })) as unknown as MesocycleWeek[]
+  const logBw = (date: string, name: string, reps: number, added: number | null) => { log(date, name, same(0, reps)); for (const r of db.table('exercise_set_logs') as { completed_at: string; is_bodyweight: boolean; added_load_kg: number | null }[]) if (r.completed_at.startsWith(date)) { r.is_bodyweight = true; r.added_load_kg = added } }
+  const said = (note: string) => Number(/every set at (\d+)(?: with it)? moves you on/i.exec(note)?.[1] ?? NaN)
+  const belts = bw(DIPS, 12.5)
+  fresh(); logBw(dateOf(5, 'Tuesday'), DIPS, 7, 12.5)
+  const w6 = await card(belts, 6, 'Tuesday', DIPS, strong), n = said(w6.note)
+  check('2x. +12.5 kg dips: the line names a number, and it is on the row', n === 8 && w6.reps === '6-8', w6)
+  logBw(dateOf(6, 'Tuesday'), DIPS, 7, 12.5)
+  const w7 = await card(belts, 7, 'Tuesday', DIPS, strong)
+  check('2y. ...a week later, under a plan that climbed to 7-9: the same number, the same row', said(w7.note) === n && w7.reps === '6-8', w7)
+  logBw(dateOf(7, 'Tuesday'), DIPS, n, 12.5)
+  const w8 = await card(belts, 8, 'Tuesday', DIPS, strong)
+  check(`2z. ...${n} on every set moves him on: +15 kg offered`, /try \+15 kg/.test(w8.note), w8)
+  const ups = bw(UPS, null)
+  fresh(); logBw(dateOf(6, 'Tuesday'), UPS, 7, null)
+  const u7 = await card(ups, 7, 'Tuesday', UPS, strong), k = said(u7.note)
+  logBw(dateOf(7, 'Tuesday'), UPS, k, null)
+  const u8 = await card(ups, 8, 'Tuesday', UPS, strong)
+  check(`2za. pull-ups with no belt: "Every set at ${k} moves you on", and it does`, k === 8 && /last time: try \+2\.5 kg/.test(u8.note), { u7, u8 })
+  fresh(); logBw(dateOf(6, 'Tuesday'), UPS, 6, null); for (const r of db.table('exercise_set_logs') as { rpe: number | null; set_number: number }[]) if (r.set_number === 3) r.rpe = EFFORT_RPE.hard
+  const hard = await card(ups, 7, 'Tuesday', UPS, strong)
+  check('2zb. Too hard at six: six again, not eight', hard.reps === '6', hard)
+}
+
 console.log('\n[3] "Too easy" never gives less than any other answer')
 {
   const worse: string[] = []
@@ -209,6 +261,22 @@ console.log('\n[3] "Too easy" never gives less than any other answer')
   check('3e. a stuck raise: the number the coach names is the number on the card', reads.length === 1 && Number.isFinite(onCard) && reads[0].repsTop === onCard, { coach: reads[0]?.repsTop, onCard })
 }
 
+{
+  // THE COACH IS GIVEN THE CARD'S NUMBER (E9), today's lift and one that comes up later in the week.
+  const PULL = 'Neutral-Grip Seated Cable Row'
+  const m = plan([{ day: 'Tuesday', name: RAISE, slot: w => ({ kg: 10, reps: w <= 4 ? '10-15' : `${12 + ((w - 1) % 4)}-${17 + ((w - 1) % 4)}` }) }, { day: 'Friday', name: PULL, slot: w => ({ kg: 60, reps: `${8 + ((w - 1) % 4)}-${10 + ((w - 1) % 4)}` }) }]).map(w => ({ ...w, is_deload: false }))
+  fresh(); for (const w of [4, 5, 6]) { log(dateOf(w, 'Tuesday'), RAISE, same(10, 14)); log(dateOf(w, 'Friday'), PULL, same(60, 9)) }
+  const fri = await card(m, 7, 'Friday', PULL), tue = await card(m, 7, 'Tuesday', RAISE)
+  const goals = await cardGoalReps(tue.input, [RAISE, PULL, 'Barbell Squats'])
+  const onFriday = Number(/(\d+) on every set moves the weight up/.exec(fri.note)?.[1])
+  check('3f. the numbers read for the coach are the ones on the two cards', goals.get(RAISE) === named(tue.note) && goals.get(PULL) === onFriday && onFriday > 0 && !goals.has('Barbell Squats'), { goals: [...goals], tue: tue.note, fri: fri.note })
+  const sets = [4, 5, 6].flatMap(w => [1, 2, 3].map(n => ({ date: dateOf(w, 'Tuesday'), exercise_name: RAISE, set_number: n, weight_kg: 10, reps_completed: 14, unit: 'reps' })))
+  const reads = stuckLiftReads({ sets, prescribed: () => ({ weightKg: 10, repsMin: 14, repsMax: 19 }), weekKind: 'loading', mainLift: () => false, today: dateOf(7, 'Tuesday'), lifter: null, cardGoal: n => goals.get(n) })
+  check('3g. ...and the coach says that one', reads.length === 1 && reads[0].repsTop === goals.get(RAISE), reads[0]?.repsTop)
+  const panel = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8')
+  check('3h. a lift held at a narrower row is not nudged up mid-session (source)', /noHeavierToday: [^\n]*progressionNotes\[ex\.name\]\?\.holding/.test(panel))
+}
+
 console.log('\n[4] The weight he proved, never a heavy try')
 {
   const BENCH = 'Barbell Bench Press'
@@ -242,10 +310,16 @@ console.log('\n[5] A few easy sets of his own never take back a step')
   check('5b. two easy sets on Saturday: the step stands, and nothing says he stopped early', two.kg === earned && !/stopped after/.test(two.note), two)
   top(); log(dateOf(6, 'Saturday'), PULL, same(60, 8))
   check('5c. three easy sets on Saturday: the step stands', (await card(m, 7, 'Tuesday', PULL)).kg === earned)
-  top(); log(dateOf(6, 'Saturday'), PULL, same(60, 5))
+  top(); log(dateOf(6, 'Saturday'), PULL, same(60, 6))
   check('5d. a failed session at the plan\'s weight still counts: no step', (await card(m, 7, 'Tuesday', PULL)).kg === 60)
   top(); log(dateOf(6, 'Saturday'), PULL, same(70, 8))
   check('5e. heavier for reps in the range is evidence: at least that weight', (await card(m, 7, 'Tuesday', PULL)).kg >= 70)
+  // LESS THAN A WHOLE SESSION NEVER SPEAKS (the re-check, 22 Dec 2026): one heavy set read as Tuesday's three "stopped after 1".
+  for (const [label, sets, effort] of [['one set of 8 at 65', same(65, 8, 1), null], ['two sets of 10 at 62.5', same(62.5, 10, 2), null], ['...Too hard', same(62.5, 10, 2), 'hard'], ['two sets of 6 at 60', same(60, 6, 2), null], ['one rep at 60', same(60, 1, 1), 'hard']] as [string, [number, number][], LiftEffort | null][]) {
+    top(); log(dateOf(6, 'Saturday'), PULL, sets, effort)
+    const c = await card(m, 7, 'Tuesday', PULL)
+    check(`5g. his own Saturday, ${label}: Tuesday's card is as if he had not`, c.kg === earned && !/stopped after|short of|Hard/.test(c.note), c)
+  }
   top(); log(dateOf(6, 'Saturday'), PULL, same(100, 2))
   check('5f. three heavy doubles are not next week\'s weight', (await card(m, 7, 'Tuesday', PULL)).kg === earned)
 }
@@ -299,6 +373,22 @@ console.log('\n[8] At the heaviest his kit has')
   log(dateOf(5, 'Monday'), THRUST, same(cap, 20)); log(dateOf(6, 'Monday'), THRUST, same(cap, 20))
   const top = await card(m, 7, 'Monday', THRUST, kit)
   check('8b. ...and never past 20', top.reps.endsWith('-20'), top)
+  // BY ONE FROM WHAT HE REACHED, never by the plan's own weekly climb (E6): 12s had been answered with 17, 13s with 19.
+  const climbing = plan([{ day: 'Monday', name: THRUST, slot: w => ({ kg: cap, reps: ['8-12', '10-14', '12-16', '8-12'][(w - 1) % 4] }) }])
+  const after = async (did: number[], effort: LiftEffort | null, who = kit) => { fresh(); log(dateOf(6, 'Monday'), THRUST, did.map(r => [cap, r] as [number, number]), effort); return card(climbing, 7, 'Monday', THRUST, who) }
+  for (const did of [[8, 8, 8], [12, 12, 12], [13, 12, 12], [15, 14, 14]]) {
+    const low = Math.min(...did), good = await after(did, 'right'), hard = await after(did, 'hard')
+    check(`8c. ${did.join('/')} at ${cap} kg: ${low + 1} on every set next, and ${low} after Too hard`, good.kg === cap && Number(good.reps.split('-').at(-1)) === low + 1 && new RegExp(`${low + 1} on every set today`).test(good.note) && Number(hard.reps.split('-').at(-1)) === low && !/climb/.test(hard.note), { good, hard })
+  }
+  // ...and the same after five weeks off the lift with a deload in between, with no step promised that his kit does not have.
+  for (const top of [24, 40]) {
+    const has = person({ equipment_access: 'home_gym', max_dumbbell_kg: top } as never), heavy = effectiveLoadingCeilingKg(entry, categorize(entry), has), light = heavy === 24 ? 16 : 28
+    const gap = plan([{ day: 'Monday', name: THRUST, slot: w => (w <= 7 ? { kg: heavy, reps: '14-16' } : w === 8 ? { kg: light, reps: '14-16', sets: 2 } : w >= 13 ? { kg: heavy, reps: '12-14' } : null) }, { day: 'Monday', name: 'Lateral Raises', slot: () => ({ kg: 8, reps: '10-15' }) }])
+    fresh(); for (let w = 2; w <= 12; w++) log(dateOf(w, 'Monday'), 'Lateral Raises', same(8, 12))
+    log(dateOf(6, 'Monday'), THRUST, same(heavy, 18)); log(dateOf(7, 'Monday'), THRUST, same(heavy, 18), 'easy'); log(dateOf(8, 'Monday'), THRUST, same(light, 14, 2))
+    const away = await card(gap, 13, 'Monday', THRUST, has)
+    check(`8d. ${heavy} kg x 18, five weeks off it: the 18 stands, and no line says a step comes next`, away.kg === heavy && away.reps.endsWith('-18') && !/step you earned/.test(away.note), away)
+  }
 }
 
 console.log('\n[9] Coming down')
@@ -325,12 +415,163 @@ console.log('\n[9] Coming down')
   check('9h. 18 on a 10-15 at 5 kg does not add half again; 20 does', nudge(5, 18) === null && nudge(5, 20)?.kg === 7.5, nudge(5, 20))
 }
 
+console.log('\n[9b] A weight he cannot lift comes down, in the session and at the next one (E1)')
+{
+  // Three or more reps short of the range, or half of it or fewer: always a real step down, however big a step it is.
+  const stay: string[] = [], kept: string[] = []
+  let asked = 0
+  const CASES: [string, number[], [number, number][]][] = [['Incline Dumbbell Curls', [4, 6, 10, 14], [[8, 10], [10, 15], [5, 7]]], [RAISE, [5, 7.5, 15], [[8, 10], [10, 15], [12, 15]]], ['Barbell Bench Press', [30, 60], [[6, 8], [8, 10], [3, 5]]], ['Leg Extensions', [10, 40], [[10, 12]]]]
+  for (const [name, kgs, ranges] of CASES) for (const kg of kgs) for (const [lo, hi] of ranges) for (let reps = 1; reps < lo; reps++) {
+    const far = reps <= lo - 3 || reps <= lo / 2
+    const m = plan([{ day: 'Tuesday', name, slot: () => ({ kg, reps: `${lo}-${hi}` }) }]).map(w => ({ ...w, is_deload: false }))
+    fresh(); log(dateOf(5, 'Tuesday'), name, same(kg, hi - 1), 'right'); log(dateOf(6, 'Tuesday'), name, same(kg, reps), 'hard')
+    const next = await card(m, 7, 'Tuesday', name)
+    const n = setNudgeFor({ setNumber: 2, loggedWorkingSets: [{ set_number: 1, weight_kg: kg, reps_completed: reps, is_bodyweight: false }], prescribedReps: `${lo}-${hi}`, entry: getExerciseEntry(name), profile: person(), enabled: true })
+    asked++
+    if (far && !(next.kg < kg)) stay.push(`${name} ${kg} x ${reps} of ${lo}-${hi}: next session ${next.kg}`)
+    if (far && !(n && n.kg < kg)) stay.push(`${name} ${kg} x ${reps} of ${lo}-${hi}: next set ${n?.kg}`)
+    if (!far && next.kg !== kg) kept.push(`${name} ${kg} x ${reps} of ${lo}-${hi}: ${next.kg}`)
+  }
+  check(`9i. far short of the range: lighter on the next set and at the next session (${asked} cases)`, asked > 90 && stay.length === 0, stay.slice(0, 4))
+  check('9j. one or two reps short, once: the same weight again', kept.length === 0, kept.slice(0, 4))
+  const m = plan([{ day: 'Tuesday', name: 'Incline Dumbbell Curls', slot: () => ({ kg: 4, reps: '8-10' }) }])
+  fresh(); log(dateOf(6, 'Tuesday'), 'Incline Dumbbell Curls', same(4, 1), 'hard')
+  const down = await card(m, 7, 'Tuesday', 'Incline Dumbbell Curls')
+  check('9k. 4 kg curls for 8-10, done for one: 2 kg, and the line says why', down.kg === 2 && /Well short of 8 reps last time, so down to 2kg/.test(down.note), down)
+  fresh(); log(dateOf(6, 'Tuesday'), 'Incline Dumbbell Curls', [[4, 9], [4, 8], [4, 4]])
+  check('9l. one last set that fell away is a hard day, not the wrong weight: 4 kg again', (await card(m, 7, 'Tuesday', 'Incline Dumbbell Curls')).kg === 4)
+  const bar = setNudgeFor({ setNumber: 2, loggedWorkingSets: [{ set_number: 1, weight_kg: 20, reps_completed: 2, is_bodyweight: false }], prescribedReps: '8-10', entry: getExerciseEntry('Barbell Bench Press'), profile: person(), enabled: true })
+  check('9m. an empty bar goes no lighter', bar === null, bar)
+}
+
+console.log('\n[9b2] A weight he has just failed is not back on the next card')
+{
+  // 20 on every set at 4 kg earned 6 kg; one rep there and he went back to 4. "20 on every set at 4kg, so up a step to 6kg" came
+  // back at every session after it (57 times in the re-check's simulation).
+  const back: string[] = [], lost: string[] = []
+  let asked = 0
+  for (const [name, kg, lo, hi] of [['Incline Dumbbell Curls', 4, 8, 12], ['Incline Dumbbell Curls', 8, 8, 12], [RAISE, 5, 10, 15], [RAISE, 10, 10, 15], ['Front Raises', 6, 10, 15]] as [string, number, number, number][]) for (const tries of [1, 2]) for (const got of [1, 3, lo - 1]) {
+    const m = plan([{ day: 'Tuesday', name, slot: () => ({ kg, reps: `${lo}-${hi}` }) }]).map(w => ({ ...w, is_deload: false }))
+    fresh(); log(dateOf(2, 'Tuesday'), name, same(kg, 20))
+    const up = (await card(m, 3, 'Tuesday', name)).kg
+    if (!(up > kg)) lost.push(`${name} ${kg}: never earned`)
+    for (let w = 3; w <= 5; w++) {
+      log(dateOf(w, 'Tuesday'), name, [...same(up, got, tries), ...same(kg, hi, 3 - tries)])
+      const c = await card(m, w + 1, 'Tuesday', name)
+      asked++
+      if (c.kg !== kg || /so up a step/.test(c.note) || !new RegExp(`${up}kg stopped at ${got}`).test(c.note)) back.push(`${name} ${up} x ${got}, then ${kg} x ${hi}, week ${w}: ${c.kg} "${c.note}"`)
+    }
+    log(dateOf(6, 'Tuesday'), name, same(kg, 20))
+    if ((await card(m, 7, 'Tuesday', name)).kg !== up) lost.push(`${name} ${kg}: 20 on every set again did not earn it again`)
+  }
+  check(`9s. earned, tried and failed, back at the lighter weight: the card stays there and names the try (${asked} sessions)`, asked === 90 && back.length === 0, back.slice(0, 3))
+  check('9t. ...and the number on every set earns the step again', lost.length === 0, lost.slice(0, 3))
+  const m = plan([{ day: 'Tuesday', name: 'Incline Dumbbell Curls', slot: () => ({ kg: 4, reps: '8-12' }) }])
+  fresh(); log(dateOf(2, 'Tuesday'), 'Incline Dumbbell Curls', same(4, 20, 1)); log(dateOf(3, 'Tuesday'), 'Incline Dumbbell Curls', same(4, 15))
+  const one = await card(m, 5, 'Tuesday', 'Incline Dumbbell Curls')
+  check('9u. one set of 20 and he stopped, then 15s: not "20 on every set"', one.kg === 4 && !/so up a step/.test(one.note), one)
+}
+
+{
+  // THE SAME ON A BAR, WHERE THE PLAN'S OWN NEXT NUMBER IS THE WEIGHT HE FAILED, and over the deload.
+  const B = 'Barbell Bench Press'
+  const m = plan([{ day: 'Monday', name: B, tier: 'tier_1_primary', slot: w => (w === 8 ? { kg: 45, reps: '8-10', sets: 2 } : { kg: w <= 5 ? 60 : w < 8 ? 62.5 : 65, reps: w < 8 ? '6-8' : w < 12 ? '4-6' : '6-8', sets: 4 }) }])
+  const next = async (week: number, sets: [number, number][], name = m) => { fresh(); log(dateOf(week, 'Monday'), B, sets); if (week === 7) log(dateOf(8, 'Monday'), B, same(45, 10, 2)); return card(name, week === 7 ? 9 : week + 1, 'Monday', B) }
+  const bar = await next(5, [[62.5, 2], [60, 8], [60, 8], [60, 8]])
+  check('9u2. 62.5 x 2, then 60 x 8, and the plan prints 62.5 next: 60, naming the try', bar.kg === 60 && /62.5kg stopped at 2/.test(bar.note), bar)
+  const far = await next(5, [[60, 8], [60, 8], [60, 8], [70, 3]])
+  check('9u3. ...a try at 70 says nothing about 62.5: the plan\'s 62.5 stands', far.kg === 62.5, far)
+  const over = await next(7, [[65, 3], [62.5, 8], [62.5, 8], [62.5, 8]]), near = await next(7, [[65, 5], [62.5, 8], [62.5, 8], [62.5, 8]])
+  check('9u4. 65 x 3 in the last week, then a deload and a block of 4-6: 62.5, not the 65 he failed', over.kg === 62.5, over)
+  check('9u5. ...65 x 5 is no failure of 4-6: 65', near.kg === 65, near)
+}
+
+console.log('\n[9b3] Stopping early does not keep a weight he cannot lift')
+{
+  const B = 'Barbell Bench Press', m = plan([{ day: 'Monday', name: B, tier: 'tier_1_primary', slot: () => ({ kg: 60, reps: '6-8', sets: 4 }) }])
+  const after = async (...sessions: [number, number][][]) => { fresh(); sessions.forEach((s, i) => log(dateOf(5 + i, 'Monday'), B, s)); return card(m, 5 + sessions.length, 'Monday', B) }
+  for (const [label, s] of [['one rep and he stops', same(60, 1, 1)], ['two threes and he stops', same(60, 3, 2)], ['8 and then three 3s', [[60, 8], [60, 3], [60, 3], [60, 3]]]] as [string, [number, number][]][]) {
+    const c = await after(s)
+    check(`9v. ${label}: 57.5 next time, and the line says why`, c.kg === 57.5 && /Well short of 6 reps/.test(c.note), c)
+  }
+  const five = await after(same(60, 5, 1)), twice = await after(same(60, 5, 1), same(60, 5, 1))
+  check('9w. one five and he stops: held once, down the second time', five.kg === 60 && /stopped after 1 of 4/.test(five.note) && twice.kg === 57.5, { five, twice })
+  // OVER A DELOAD TOO: far short in the last week before it, and the block after it opened at the weight he could not lift.
+  const d = plan([{ day: 'Monday', name: B, tier: 'tier_1_primary', slot: w => (w === 8 ? { kg: 45, reps: '6-8', sets: 2 } : { kg: 60, reps: '6-8', sets: 4 }) }])
+  const across = async (sets: [number, number][]) => { fresh(); log(dateOf(7, 'Monday'), B, sets); log(dateOf(8, 'Monday'), B, same(45, 8, 2)); return card(d, 9, 'Monday', B) }
+  const heavy = await across(same(60, 2, 4)), nearly = await across(same(60, 5, 4))
+  check('9w2. 60 x 2 four times, then a deload: 57.5', heavy.kg === 57.5, heavy)
+  check('9w3. ...60 x 5: the same 60', nearly.kg === 60, nearly)
+  const good = await after(same(60, 8, 2), same(60, 8, 2))
+  check('9x. two good sets and he stops, twice: held, nothing to come down for', good.kg === 60 && /stopped after 2 of 4/.test(good.note), good)
+  const fade = await after([[60, 6], [60, 6], [60, 5], [60, 2]])
+  check('9y. 6, 6, 5 and a last set of 2: a hard day, held', fade.kg === 60, fade)
+}
+
+console.log('\n[9c] After Too hard or a short session, the row asks for what he got (E5)')
+{
+  const more: string[] = []
+  let asked = 0
+  for (const [name, kg, lo, hi] of [['Shoulder Press Machine', 5, 8, 10], [RAISE, 10, 10, 15], ['Barbell Bench Press', 60, 6, 8], ['Incline Dumbbell Press', 14, 8, 12], ['Neutral-Grip Seated Cable Row', 60, 8, 10]] as [string, number, number, number][])
+    for (const did of [[hi, hi, hi], [hi, hi - 1, lo], [lo, lo, lo], [lo, lo, lo - 1], [hi, lo]]) for (const effort of ['hard', null] as const) {
+      const short = did.length < 3 || did.some(r => r < lo)
+      if (effort == null && !short) continue
+      const m = plan([{ day: 'Tuesday', name, slot: w => ({ kg, reps: `${lo + ((w - 1) % 4)}-${hi + ((w - 1) % 4)}` }) }])
+      fresh(); log(dateOf(5, 'Tuesday'), name, same(kg, lo), 'right'); log(dateOf(6, 'Tuesday'), name, did.map(r => [kg, r] as [number, number]), effort)
+      const next = await card(m, 7, 'Tuesday', name)
+      const top = Number(next.reps.split('-').at(-1)), bottom = Number(next.reps.split('-')[0])
+      asked++
+      if (next.kg !== kg || top > Math.max(bottom, Math.min(...did))) more.push(`${name} ${kg} did ${did} ${effort ?? 'no answer'}: ${next.kg} x ${next.reps}`)
+    }
+  check(`9n. never a rep more than his lowest set (${asked} cases)`, asked >= 30 && more.length === 0, more.slice(0, 4))
+  // The 63-year-old on the shoulder press who said Too hard every week: 8-10, 8-12, 8-14 ... 8-20.
+  const m = plan([{ day: 'Tuesday', name: 'Shoulder Press Machine', slot: () => ({ kg: 5, reps: '8-10' }) }]).map(w => ({ ...w, is_deload: false }))
+  fresh(); const rows: string[] = []
+  for (let w = 2; w <= 8; w++) {
+    const c = await card(m, w, 'Tuesday', 'Shoulder Press Machine', person({ training_experience: 'beginner', age: 63 }))
+    rows.push(c.reps); log(dateOf(w, 'Tuesday'), 'Shoulder Press Machine', same(c.kg, Number(c.reps.split('-').at(-1))), 'hard')
+  }
+  check('9o. Too hard every week: the row never grows', rows.every(r => r === rows[0]) && rows[0] === '8-10', rows)
+  // SHORT OF THE ROW HE WAS SHOWN IS NEVER A RAISE, "Too easy" or not: 13, 12, 12 of a 13-18 had gone up to the next weight.
+  const RT = 'Russian Twist', twist = plan([{ day: 'Tuesday', name: RT, slot: w => ({ kg: 11, reps: w <= 4 ? '12-17' : '13-18' }) }])
+  const said12 = async (did: number[]) => { fresh(); log(dateOf(3, 'Tuesday'), RT, same(11, 13), 'right'); log(dateOf(5, 'Tuesday'), RT, did.map(r => [11, r] as [number, number]), 'easy'); return card(twist, 6, 'Tuesday', RT) }
+  const shortEasy = await said12([13, 12, 12]), whole = await said12([13, 13, 13])
+  check('9o2. 13, 12, 12 of 13-18, Too easy: the same 11 kg', shortEasy.kg === 11 && !shortEasy.find, shortEasy)
+  check('9o3. control: 13 on every set, Too easy, goes up', whole.kg > 11, whole)
+}
+
+{
+  // THE TESTING WEEK LEFT IT AT THE LIGHTEST DUMBBELL: Too hard at 11, 11, 10, and week 2 asked for 17.
+  const CURL = 'Dumbbell Curls', w2 = plan([{ day: 'Friday', name: CURL, slot: w => ({ kg: 2, reps: w === 1 ? '10-15' : '12-17' }) }])
+  const row = w2[1].days[4].exercises[0] as { calibration_anchored_kg?: number }; row.calibration_anchored_kg = 2
+  ;(w2[0].days[4].exercises[0] as { calibration_anchored_kg?: number }).calibration_anchored_kg = 2
+  fresh(); log(dateOf(1, 'Friday'), CURL, [[2, 11], [2, 11], [2, 10]], 'hard')
+  const c = await card(w2, 2, 'Friday', CURL)
+  check('9o4. a Hard testing week at the lightest weight: week 2 asks for the bottom of its row, not the top', c.kg === 2 && c.reps === '12', c)
+}
+
+console.log('\n[9d] The line\'s number is kept over a deload, on an ordinary load too')
+{
+  const ROW = 'Neutral-Grip Seated Cable Row'
+  const m = plan([{ day: 'Tuesday', name: ROW, slot: w => (w % 4 === 0 ? { kg: 40, reps: '8-10', sets: 2 } : { kg: 60, reps: ['8-10', '10-12', '12-14'][(w - 1) % 4] }) }])
+  const back = async (did: [number, number][], effort: LiftEffort | null) => { fresh(); log(dateOf(6, 'Tuesday'), ROW, same(60, 9)); log(dateOf(7, 'Tuesday'), ROW, did, effort); log(dateOf(8, 'Tuesday'), ROW, same(40, 10, 2)); return card(m, 9, 'Tuesday', ROW) }
+  const up = await back(same(60, 10), null), stay = await back(same(60, 9), null), hard = await back([[60, 10], [60, 9], [60, 8]], 'hard')
+  check('9p. "10 on every set moves the weight up", tens in the last week, then a deload: up a step', up.kg > 60 && up.kg <= 65, up)
+  check('9q. ...nines: the 60 he had, no more and no less', stay.kg === 60, stay)
+  check('9r. ...10, 9 and 8, Too hard: 60, and the row asks for eight', hard.kg === 60 && hard.reps === '8', hard)
+}
+
 console.log('\n[10] A lift that comes back after weeks away')
 {
   const ROW = 'Neutral-Grip Seated Cable Row'
   const m = plan([{ day: 'Monday', name: ROW, slot: w => (w <= 4 ? { kg: 50, reps: '13-15' } : w >= 13 ? { kg: 60, reps: '8-10' } : null) }, { day: 'Monday', name: 'Lateral Raises', slot: () => ({ kg: 8, reps: '10-15' }) }])
   fresh(); for (let w = 2; w <= 12; w++) log(dateOf(w, 'Monday'), 'Lateral Raises', same(8, 12)); for (const w of [2, 3]) log(dateOf(w, 'Monday'), ROW, same(50, 15))
   const back = await card(m, 13, 'Monday', ROW)
+  // BACK AFTER A DELOAD AND A BREAK, FROM THE WEIGHT HE PROVED: three eights at 60 and a 70 he did twice said "Held at 70kg" over 62.5.
+  const B = 'Barbell Bench Press', b = plan([{ day: 'Monday', name: B, tier: 'tier_1_primary', slot: w => (w === 8 ? { kg: 45, reps: '8-10', sets: 2 } : { kg: 60, reps: w < 8 ? '6-8' : '4-6', sets: 4 }) }])
+  fresh(); log(dateOf(7, 'Monday'), B, [[60, 8], [60, 8], [60, 8], [70, 2]]); log(dateOf(8, 'Monday'), B, same(45, 10, 2))
+  const from = await card(b, 10, 'Monday', B)
+  check('10b. 60 x 8 three times and a failed 70, a deload, two weeks: held at 60, and the line says 60', from.kg === 60 && /Held at 60kg/.test(from.note) && !/70/.test(from.note), from)
   check('10a. 50 kg x 15, ten weeks on, for 8-10: eased from what that set makes for 8-10, so over 80% of 50', back.kg > 40 && back.kg <= 50 && /Eased|Held/.test(back.note), back)
 }
 
@@ -343,6 +584,39 @@ console.log('\n[11] The hard stops stand')
   check('11a. from 28 weeks pregnant an earned step is not taken, "Too easy" or not: 10 kg', held.kg === 10, held)
   fresh(); log(dateOf(5, 'Tuesday'), RAISE, same(10, 20)); log(dateOf(6, 'Tuesday'), RAISE, same(10, 20))
   check('11a2. ...nor with no answer', (await card(m, 7, 'Tuesday', RAISE, mum)).kg === 10)
+  // HER ROW AND HER LINE FROM 28 WEEKS (E7): last session's range, and no promise of a weight that will not move.
+  const wrong: string[] = []
+  let asked = 0
+  for (const [name, kg, open] of [[RAISE, 10, [10, 15]], ['Barbell Bench Press', 40, [8, 10]], ['Leg Extensions', 40, [10, 12]]] as [string, number, [number, number]][]) for (const did of [open[0], open[1], open[1] + 6]) for (const effort of ['right', 'hard', null] as const) {
+    const p2 = plan([{ day: 'Tuesday', name, slot: w => { const up = 2 * ((w - 1) % 4); return { kg, reps: `${open[0] + up}-${open[1] + up}` } } }])
+    fresh(); log(dateOf(5, 'Tuesday'), name, same(kg, did), effort); log(dateOf(6, 'Tuesday'), name, same(kg, did), effort)
+    const c = await card(p2, 7, 'Tuesday', name, mum)
+    asked++
+    if (c.kg > kg || (c.kg < kg && effort !== 'hard') || Number(c.reps.split('-').at(-1)) > open[1] || /then up|moves the weight up|before adding load|two steps|climbs again/.test(c.note)) wrong.push(`${name} did ${did} ${effort}: ${c.kg} x ${c.reps} "${c.note}"`)
+  }
+  check(`11a3. never a heavier weight, the range she did last time, and no line that says the weight will move (${asked} cases)`, asked === 27 && wrong.length === 0, wrong.slice(0, 3))
+  // ...ACROSS BLOCKS TOO: the row a new block opens higher never takes hers up, nor does a lift that was rotated out for one.
+  const BENCH = 'Barbell Bench Press', from9 = person({ gender: 'female', health_conditions: ['pregnancy'] as never, due_date: addDays(dateOf(9, 'Monday'), 83) } as never)
+  const hers3 = async (reps: (w: number) => string | null, logged: [number, number][], weeks: number[]) => {
+    const p3 = plan([{ day: 'Tuesday', name: BENCH, slot: w => { const r = reps(w); return r ? { kg: 40, reps: r } : null } }, { day: 'Tuesday', name: 'Lateral Raises', slot: () => ({ kg: 8, reps: '10-15' }) }])
+    fresh(); for (let w = 2; w < weeks[0]; w++) log(dateOf(w, 'Tuesday'), 'Lateral Raises', same(8, 12)); for (const [w, r] of logged) log(dateOf(w, 'Tuesday'), BENCH, same(40, r))
+    const tops: number[] = []
+    for (const w of weeks) { const c = await card(p3, w, 'Tuesday', BENCH, from9); const top = Number(c.reps.split('-').at(-1)); tops.push(top); log(dateOf(w, 'Tuesday'), BENCH, same(c.kg, top)); log(dateOf(w, 'Tuesday'), 'Lateral Raises', same(8, 12)) }
+    return tops
+  }
+  const next2 = await hers3(w => (w <= 8 ? '8-10' : '10-12'), [[6, 10], [7, 10]], [9, 10, 11])
+  check('11a5. 8-10 before week 28, a block that opens 10-12: ten reps every week', next2.join() === '10,10,10', next2)
+  const rotated = await hers3(w => (w <= 4 ? '9-11' : w <= 8 ? null : '10-12'), [[2, 11], [3, 11]], [9, 10, 11])
+  check('11a6. ...and where the lift sat out the block between: eleven every week', rotated.join() === '11,11,11', rotated)
+  const all28 = person({ gender: 'female', health_conditions: ['pregnancy'] as never, due_date: addDays(START, 70) } as never)
+  const p4 = plan([{ day: 'Tuesday', name: BENCH, slot: w => ({ kg: 40, reps: w === 1 ? '8-10' : w === 2 ? '10-12' : '12-14' }) }])
+  fresh(); log(dateOf(1, 'Tuesday'), BENCH, same(40, 10)); const wk2 = await card(p4, 2, 'Tuesday', BENCH, all28); log(dateOf(2, 'Tuesday'), BENCH, same(40, 10)); const wk3 = await card(p4, 3, 'Tuesday', BENCH, all28)
+  check('11a7. past 28 weeks from the first day: the testing week\'s 8-10 is still her row in weeks 2 and 3', wk2.reps === '8-10' && wk3.reps === '8-10' && wk3.kg === 40, { wk2, wk3 })
+  // A lift at bodyweight: no line that says it moves her on.
+  const UP = 'Pull-Ups', ups = plan([{ day: 'Tuesday', name: UP, slot: () => ({ kg: 0, reps: '8-10' }) }]).map(w => ({ ...w, is_deload: false, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => ({ ...e, suggested_load_kg: undefined, per_set_load: undefined })) })) })) as unknown as MesocycleWeek[]
+  const did = () => { fresh(); log(dateOf(6, 'Tuesday'), UP, same(0, 9)); for (const r of db.table('exercise_set_logs') as { is_bodyweight: boolean }[]) r.is_bodyweight = true }
+  did(); const hers = await card(ups, 7, 'Tuesday', UP, mum); did(); const other = await card(ups, 7, 'Tuesday', UP)
+  check('11a4. a pull-up at bodyweight says nothing moves her on, and does for everyone else', hers.note !== '' && !/moves you on/.test(hers.note) && /moves you on/.test(other.note), { hers: hers.note, other: other.note })
   fresh(); log(dateOf(5, 'Tuesday'), RAISE, same(10, 20)); log(dateOf(6, 'Tuesday'), RAISE, same(10, 20))
   const more: number[] = []
   for (const who of [{ training_experience: 'beginner' }, { injuries: ['shoulder_impingement'] as never }, {}]) more.push((await card(m, 7, 'Tuesday', RAISE, person(who as never))).kg)

@@ -187,13 +187,17 @@ console.log('\n[5] The engine asks its questions of the working sets only')
   // heaviest set is the answer it went looking for. The property is unchanged for everything else: the ONLY way past
   // the guard is that the session before said "too easy", and every other exit is `return null`. The behaviour, both
   // ways round, is test:lift-effort 6a (the search sticks) and 6b (the same climb with no "too easy" is not judged).
-  const guardAt = src.indexOf('if (asked != null && working.length < asked) {')
+  // RE-ANCHORED 22 Dec 2026 (the lead's E1): the one exit that may move it is DOWN, for sets that were short or Too hard, judged
+  // as any session's are. Behaviour: test:weights-that-rise 9v-9x (one rep and he stops comes down; two good sets hold).
+  const guardAt = src.indexOf('if (asked != null && working.length < asked && ')
   const guard = guardAt > -1 ? src.slice(guardAt, src.indexOf('let last = readOf(working)', guardAt)) : ''
   // RE-ANCHORED 11 Dec 2026 (Builder B4, the audit's L8): a short session HOLDS (never a step, never the printed number
   // with no word), and still returns nothing where its rows were guessed to be build-up. Behaviour: test:sim-findings
   // F11b (holds) and test:lift-effort 6b (a guessed climb is not judged).
   const holdAt = guard.indexOf('const incomplete = ')
   const hold = holdAt > -1 ? guard.slice(holdAt, guard.indexOf('if (sessionSets.length < asked', holdAt)) : ''
+  check('...and the only session let past the guard is one whose sets were short or Too hard, which can never rise',
+    /^if \(asked != null && working\.length < asked && !\(stoppedOn && \(stoppedOn\.short \|\| stoppedOn\.effort === 'hard'\)\)\) \{/.test(guard), guard.slice(0, 160))
   check('a session short of its prescribed working sets never moves the weight: it holds, unless it is a search that followed a "too easy"',
     guard.length > 0
     && /if \(sessionSets\.length < asked \|\| !searchDate\) return incomplete\(\)/.test(guard)

@@ -26,9 +26,11 @@ import { planDayDate } from './plan-guard'
  * versions existed reads as 1. 5 (15 Dec 2026, phase 3): the training he enjoys (workout-types.ts): his circuit, HIIT and
  * class formats, a class-style day and jump blocks; a format eased by the hard-day budget keeps its stations. 6 (21 Dec
  * 2026, Builder D1): the testing week reads a self-reported Advanced as Intermediate, and the ramp's target is the
- * testing week's price, never the bare estimate.
+ * testing week's price, never the bare estimate. 7 (22 Dec 2026): an assisted lift's help carries on from block to block
+ * instead of starting again, and holds from 28 weeks pregnant or with no due date; a week's note asks for no harder an
+ * effort than its sets.
  */
-export const PLAN_ENGINE_VERSION = 6
+export const PLAN_ENGINE_VERSION = 7
 
 /**
  * SAFETY FIXES (his ruling 21 Dec 2026, "Apply safety fixes silently", over offer-only and over always-apply). A version
