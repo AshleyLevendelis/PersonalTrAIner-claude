@@ -160,8 +160,8 @@ check('C7. the add sheet follows the same rules', !!add && add.h >= 44 && /Searc
 
 // A LIFT HE HAS DONE BEFORE (22 Dec 2026): the card reads his log, so an option read off the plan said 47.5 and the card 75.
 const cardKg = n => ev(`(${lift(n)}?.innerText.match(/([\\d.]+)\\s*kg/) ?? [])[1] ?? null`)
-for (const [from, to] of [['Dumbbell Lateral Lunge', 'Single-Leg Leg Press'], ['Incline Dumbbell Press', 'Neutral-Grip Dumbbell Press']]) {
-  await open('session-day=1&seen-loaded=1&pair-best=1'); await tab('exercise')
+for (const [from, to] of [['Dumbbell Lateral Lunge', 'Single-Leg Leg Press'], ['Barbell Squats', 'Front Squat']]) {
+  await open('session-day=1&seen-loaded=1'); await tab('exercise')
   await press(`${lift(from)}?.querySelector('button[aria-haspopup="menu"]')`); await wait(400)
   await tap(`$q('[data-testid="swap-exercise"]')`); await until(() => ev(`!!${D}`), v => v, 20); await wait(500)
   await tap(`${D}?.querySelector('[data-testid="reason-skip"]')`)

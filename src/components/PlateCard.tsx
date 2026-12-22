@@ -80,7 +80,7 @@ export function PlateCard({ liftName, startKg, onOpen }: {
             <Minus className="size-[15px]" aria-hidden />
           </button>
           <span
-            className="flex h-11 min-w-[56px] items-baseline justify-center gap-[3px] px-1 leading-[44px]"
+            className="flex h-11 min-w-[56px] items-baseline justify-center gap-[3px] px-1 leading-[2.75rem]"
             style={{ borderLeft: '1px solid var(--hairline)', borderRight: '1px solid var(--hairline)' }}
           >
             <span data-plate-kg className="tabular-mono text-base font-bold">{fmtKg(kg)}</span>
