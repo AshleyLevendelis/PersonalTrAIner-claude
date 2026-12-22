@@ -20,7 +20,7 @@ import { layoffLiftNote, staleLiftNote } from './coach-voice'
 import { planDaysForDate } from './plan-week'
 import { addDays as addDaysIso, daysBetween } from './session-move'
 import { lateInPregnancy, isPregnant, healthConditionsKnown, PREGNANCY_HOLD_NOTE, pregnancyHoldAfterDeloadNote } from './health-conditions'
-import { helpHolds } from './late-pregnancy-hold'
+import { helpHolds, planWeekIsLate } from './late-pregnancy-hold'
 import { prescribedRepsHigh } from './set-plausibility'
 import { getExerciseEntry, getExerciseId, isIndicatedFor, type ExerciseEntry } from './exercise-db'
 import { getLastSessionSets, lastSessionReader } from './set-log-store'
@@ -178,6 +178,15 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
   const lastLoadingBefore = lastLoadingBeforeReader({ profileId, today, liveWeekPlan, mesocycle, planCreatedAt }, reads)
   const planLast = (ex: Exercise, id: string, before: string) =>
     planSessionSets(b => reads.lastSessionSets(profileId, id, b).catch(() => []), before, offPlanFor(ex.name), parseRepsLow(ex.reps), { prescribedSets: ex.sets, name: ex.name })
+  /** The ranges a lift opened at in each block since her weights began to hold, and in the block before. */
+  const lateOpenings = (ex: Exercise, ctx: WorkingSetContext): ([number, number] | null)[] => {
+    const out: ([number, number] | null)[] = []
+    for (const w of [...(mesocycle ?? [])].filter(x => x.week_number < liveWeek && !x.is_deload && !x.isCalibrationWeek).sort((a, b) => b.week_number - a.week_number)) {
+      out.push(ctx.planOn?.(addDaysIso(today, -7 * (liveWeek - w.week_number)))?.opening ?? null)
+      if (!planWeekIsLate(profile!, planCreatedAt, w.week_number)) break
+    }
+    return out
+  }
   // A LIFT'S FIRST SESSION IS A FIND-YOUR-WEIGHT SESSION (the lead, 4 Dec 2026, the simulator's F8: "says advanced, is
   // really novice" started at a median 1.37 x his true 10-rep weight). CSCS (the lead's): a first exposure to a loaded lift
   // with no log and no testing week must not exceed what a mis-rated lifter can do safely, so it opens at no more than
@@ -432,7 +441,8 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       const reachedThen = afterDeload && beforeDeload ? lowestAt(beforeDeload.sets, achievedKg(beforeDeload)) : log.reached
       const lateRow = (own: [number, number]): [number, number] => {
         const did = afterDeload && beforeDeload ? beforeDeload.held ?? [beforeDeload.low, beforeDeload.high] as [number, number] : log.lastRange
-        const range = did && did[0] >= PREGNANT_REPS_FROM ? lowerOf(own, did) : own
+        // Only ever down, like her weights: a new block that opens higher does not take the row up with it.
+        const range = [did, ...lateOpenings(todayEx, ctxFor(todayEx))].reduce<[number, number]>((r, x) => (x && x[0] >= PREGNANT_REPS_FROM ? lowerOf(r, x) : r), own)
         return heldThen && reachedThen != null ? heldRow(range, reachedThen) : range
       }
       // (liftedHoldAnchorKg below is this same reading for a lift priced OFF the card: a swap, ban, rebuild or addition.)
@@ -481,11 +491,11 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         // Hard, or short of his range or his sets: the reps he got, held (her weeks from 28 the same). Otherwise one more.
         // Read off the session before a deload, not the deload's own.
         const hold = heldThen || late
-        const row = kitCeilingRow(log.opening ?? todayRange, hold ? reached : reached + 1)
+        const row = kitCeilingRow(load.opening ?? todayRange, hold ? reached : reached + 1)
         nextLoads[name] = shownKg
         nextNotes[name] = { note: hold ? card.note : `${shownKg}kg is as heavy as this goes for you, so the reps climb: ${row[1]} on every set today.`, didProgress: false, repsRow: row, ...(heldThen ? { holding: true } : {}) }
       } else if (late && !currentWeek?.is_deload && todayRange) {
-        nextNotes[name] = { ...nextNotes[name], repsRow: lateRow(log.opening ?? todayRange) }
+        nextNotes[name] = { ...nextNotes[name], repsRow: lateRow(load.opening ?? todayRange) }
       }
     }
     // FROM 28 WEEKS PREGNANT, NO NEW HEAVIER WEIGHTS (his ruling 15 Nov 2026, "Ask due date"): a weight that would

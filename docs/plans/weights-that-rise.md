@@ -35,8 +35,10 @@ measurement at the foot.
     climb is not used against him: a set in the opening range is not "short".
 - **Too easy** is never less than any other answer. Barred lifters: one step where the step is ordinary, the reps-first rule
   where it is not. From 28 weeks pregnant the weights hold, unchanged.
-- **A step down** is checked for size as a step up is: on a small load it is taken only when the reps he got fit the lighter
-  weight better than this one. Two "Too hard" with the reps done still come down on an ordinary load (his 11 Nov ruling),
+- **A step down**: three or more reps short of the range, or half of it or fewer, is always one real step, in the session and,
+  where even his best set was that far short, at the next one. A NEAR miss is checked for size as a step up is: on a small
+  load it is taken only when the reps he got fit the lighter weight better than this one, and it takes two sessions running.
+  Two "Too hard" with the reps done still come down on an ordinary load (his 11 Nov ruling),
   and the line no longer says he lost reps. The between-sets nudge makes the same check, up and down. A testing-week set never counts as one of the two.
 - **A close variation he has never logged** (`MAIN_LIFT_VARIATIONS`) is priced from its sister's last loading session:
   estimated max times a cautious share (front squat 0.80 of back squat, back squat 1.10 of front squat, every deadlift 0.90
@@ -45,7 +47,13 @@ measurement at the foot.
 - **Two ranges for one lift**: the last session at today's range; if there is none, the other day's set said in today's reps
   through the estimated max, inside one session's cap. An easing after time away does the same, and never goes above what
   he last lifted.
-- **At the heaviest his kit has** the reps carry on from where he got to, up to 20; a new block does not lower them.
+- **After Too hard, or a session short of its range or its sets**, the row asks for his lowest set, inside the range, never
+  more. The number stays the goal; the box does not ask for it, and the set nudge does not move the weight up that day.
+- **At the heaviest his kit has** the reps carry on by one from the lowest set he got, from the block's opening range, up to
+  20 (the same reps after Too hard or a short session); a new block does not lower them.
+- **A number named at a weight never rises there**: not after a try at the next weight, not on the lift's other day.
+- **Belts and bodyweight lifts** are held to the block's opening range too, and the belt's own gate reads that range.
+- **From 28 weeks pregnant** the held card keeps last session's range and says nothing about a weight that will move.
 - **A few easy sets of his own** are read past. His own session counts when it is heavier for reps in the range, when he
   failed at the plan's weight, or when it is a whole session at least as good as the last.
 
@@ -77,7 +85,7 @@ than his plan thinks. Main on the left, this branch on the right.
   accessories more than 10% too light: 44% then 39% of loading sessions.
 
 ## Not covered
-- The weeks ahead still print climbing reps, and the forecast keeps its own reading of a held lift (another job's files).
+- The weeks ahead still print climbing reps (their weights are read as the card reads them).
 - A lift the plan rotates out for five to ten weeks still comes back eased to 90% or 80% (the recorded rule for a gap).
 - An unbarred "Too easy" on a small load still searches one step up at a time.
 - At the kit's ceiling a few lifts still open a block lower: a ramped week, a Hard answer, or a lift that was rotated out.

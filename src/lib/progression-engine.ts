@@ -1027,7 +1027,7 @@ export async function getDoubleProgressionRecommendation(
     const stepFor = (kg: number) => (loaded ? smallestStepKg(entry!) : calculateIncrement(kg))
     const past: { was: SessionRead; range: [number, number]; otherDay: boolean }[] = []
     let sets = working
-    for (let i = 0, after = sessionDate; i < 24 && sets.length > 0; i++) {
+    for (let i = 0, after = sessionDate; i < 60 && sets.length > 0; i++) {
       const date = sets[0].date, at = planOn(date)
       if (i > 0 && daysBetween(date, after) > 28) break
       after = date
@@ -1295,7 +1295,9 @@ export function cardLoadFor(rec: DoubleProgressionRecommendation, plan: PlanWeek
   // those very sets, up or down, with next week's reps and his answers in it. Reading them again here could only
   // disagree with it (it had held a weight he could not lift for the reps, and pushed a Hard one up a step).
   if (plan.testingWeekDecided) {
-    return { weightKg: plan.printedKg, note: `Set from your testing week — ${plan.printedKg}kg.`, didProgress: plan.printedKg > last, findWeight: false }
+    // Hard or short in it, and the weight is no lighter (already the lightest): the row asks for what he got (heldRow).
+    const row = rec.holding && rec.reached != null && plan.printedKg >= last && plan.todayRange ? { repsRow: heldRow(plan.todayRange, rec.reached), holding: true } : {}
+    return { weightKg: plan.printedKg, note: `Set from your testing week — ${plan.printedKg}kg.`, didProgress: plan.printedKg > last, findWeight: false, ...row }
   }
 
   // Did the last session keep up with the plan? Only then may the plan's own next number raise today's.

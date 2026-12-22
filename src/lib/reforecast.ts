@@ -230,6 +230,9 @@ export async function planReforecast(params: {
     }
     const read = loadingSessions(all, mesocycle, planCreatedAt, through)
     if (read.length === 0 || awayFromIt(all.filter(x => x.date <= through), today)) continue
+    // The session read is a loading one; the ones before it are all there, deloads too, as the card reads back over them.
+    const newest = read.reduce((m, s) => (s.date > m ? s.date : m), '')
+    const before = all.filter(s => s.date <= newest && s.sets.length > 0)
 
     for (const on of tracksOf(ordered.filter(w => w.block_number === block && isLoading(w)), name)) {
     const slotIn = (weekNumber: number, lift: string) => slotOf(weekNumber, lift, on)
@@ -246,7 +249,7 @@ export async function planReforecast(params: {
     const nextRow = nextWeek && slotIn(nextWeek.week_number, name)
     if (!nextWeek || !nextRow) continue
     const cardCtx = cardCtxReader({ today: dateOfDay(planCreatedAt, nextWeek.week_number, nextRow.day), liveWeekPlan: nextWeek.days, mesocycle, planCreatedAt, profile })(nextRow.e)
-    const readSets = readerOf(read)
+    const readSets = readerOf(before)
     const said = await getDoubleProgressionRecommendation('', name, addDays(through, 1), rangeOf(nextRow.e.reps)?.[1] ?? 0, { ...cardCtx, readSets })
     if (!said?.lastDate) continue
     const latest = [...all].filter(s => s.date === said.lastDate).sort((a, b) => b.sets.length - a.sets.length)[0]
