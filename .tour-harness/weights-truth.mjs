@@ -140,4 +140,25 @@ for (const [w, h] of [[390, 844], [360, 740]]) {
   check(`${w}: the tile reads "24kg per hand" and nothing of it runs out of the tile`, /24kg per hand/.test(said ?? '') && fits === true, { said, fits })
   await shoot(`weights-truth-pr-${w}`)
 }
+
+console.log('\n5. He earned the next weight, got one rep with it and went back: the card stays at the one he can do')
+for (const [w, h] of [[390, 844], [360, 740]]) {
+  await size(w, h)
+  const L = 'Dumbbell Reverse Lunge'
+  const past = q => `&tour=off&session-day&plan-days-ago=37&past-logs=${encodeURIComponent(J([{ name: L, ago: 14, sets: [[14, 20], [14, 20], [14, 20]] }, ...q]))}`
+  const read = async q => {
+    await go(`${past(q)}&clear-storage`, '#/tab/exercise'); await wait(2000)
+    await go(past(q), '#/tab/exercise')
+    await openCard(L); await wait(1200)
+    return { box: await until(() => box(L, 0), v => v != null, 20), said: await ev(`${card(L)}?.innerText.replace(/\\s+/g, ' ') ?? ''`) }
+  }
+  const earned = await read([])
+  check(`${w}: harness: 14 kg x 20 on every set earned 16`, Number(earned.box) === 16, earned)
+  const failed = await read([{ name: L, ago: 7, sets: [[16, 1], [14, 10], [14, 10]] }])
+  check(`${w}: one rep at 16, then 14s: the box and the header say 14, and nothing says "up a step to 16kg"`, Number(failed.box) === 14 && /~?14 ?kg/.test(failed.said) && !/up a step to 16/.test(failed.said), failed)
+  check(`${w}: ...and the line names the try`, /14kg today: 16kg stopped at 1 last time/.test(failed.said), failed.said.slice(0, 400))
+  await ev(`${row(L, 0)}?.scrollIntoView({ block: 'center' })`); await wait(300)
+  check(`${w}: ...the first set's tick is under his finger, in the width of the screen`, await onTop(tick(L, 0)) && await ev('document.documentElement.scrollWidth <= innerWidth'))
+  await shoot(`weights-truth-failed-${w}`)
+}
 await finish('One weight, on every screen that names it.')

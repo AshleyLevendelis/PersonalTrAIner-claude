@@ -475,7 +475,7 @@ console.log('\n[9b2] A weight he has just failed is not back on the next card')
 {
   // THE SAME ON A BAR, WHERE THE PLAN'S OWN NEXT NUMBER IS THE WEIGHT HE FAILED, and over the deload.
   const B = 'Barbell Bench Press'
-  const m = plan([{ day: 'Monday', name: B, tier: 'tier_1_primary', slot: w => (w === 8 ? { kg: 45, reps: '8-10', sets: 2 } : { kg: w <= 5 ? 60 : 62.5, reps: w < 8 ? '6-8' : w < 12 ? '4-6' : '6-8', sets: 4 }) }])
+  const m = plan([{ day: 'Monday', name: B, tier: 'tier_1_primary', slot: w => (w === 8 ? { kg: 45, reps: '8-10', sets: 2 } : { kg: w <= 5 ? 60 : w < 8 ? 62.5 : 65, reps: w < 8 ? '6-8' : w < 12 ? '4-6' : '6-8', sets: 4 }) }])
   const next = async (week: number, sets: [number, number][], name = m) => { fresh(); log(dateOf(week, 'Monday'), B, sets); if (week === 7) log(dateOf(8, 'Monday'), B, same(45, 10, 2)); return card(name, week === 7 ? 9 : week + 1, 'Monday', B) }
   const bar = await next(5, [[62.5, 2], [60, 8], [60, 8], [60, 8]])
   check('9u2. 62.5 x 2, then 60 x 8, and the plan prints 62.5 next: 60, naming the try', bar.kg === 60 && /62.5kg stopped at 2/.test(bar.note), bar)
