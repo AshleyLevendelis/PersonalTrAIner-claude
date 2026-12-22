@@ -41,21 +41,3 @@ export function isMissingColumnError(error: { code?: string; message?: string } 
   const msg = String(error.message ?? '')
   return error.code === 'PGRST204' || (msg.includes(column) && /column|schema cache/i.test(msg))
 }
-
-type WriteError = { code?: string; message?: string }
-
-/**
- * A WRITE CARRYING A COLUMN THE DATABASE MAY NOT HAVE YET: with it first, and
- * once more without it only when the answer is that the column is unknown.
- * `value` undefined writes the row as it stands.
- */
-export async function writeWithOptionalColumn<T extends object, E extends WriteError>(
-  write: (row: T) => PromiseLike<{ error: E | null }>,
-  row: T,
-  column: string,
-  value: unknown,
-): Promise<{ error: E | null }> {
-  if (value === undefined) return await write(row)
-  const first = await write({ ...row, [column]: value })
-  return isMissingColumnError(first.error, column) ? await write(row) : first
-}

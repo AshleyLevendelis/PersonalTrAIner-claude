@@ -5,7 +5,7 @@
 // is missing, and each call warns once and does nothing.
 // ---------------------------------------------------------------------------
 import { supabase } from './supabase'
-import { writeWithOptionalColumn } from './missing-column'
+import { isMissingColumnError } from './missing-column'
 import type { MomentDetail } from './coach-decide'
 
 export type { MomentDetail }
@@ -50,11 +50,10 @@ function warnOnce(what: string, error: unknown) {
 export async function recordMomentSent(profileId: string, entry: { moment: string; surface: MomentSurface; chatMessageId?: string | null; sentAt?: string; detail?: MomentDetail }): Promise<void> {
   if (!profileId) return
   try {
-    const { error } = await writeWithOptionalColumn(
-      row => supabase.from('coach_moment_log').insert(row),
-      { user_id: profileId, moment: entry.moment, surface: entry.surface, chat_message_id: entry.chatMessageId ?? null, ...(entry.sentAt ? { sent_at: entry.sentAt } : {}) },
-      'detail', entry.detail,
-    )
+    const row: Record<string, unknown> = { user_id: profileId, moment: entry.moment, surface: entry.surface, chat_message_id: entry.chatMessageId ?? null, ...(entry.sentAt ? { sent_at: entry.sentAt } : {}) }
+    let { error } = await supabase.from('coach_moment_log').insert(entry.detail ? { ...row, detail: entry.detail } : row)
+    // Before the `detail` migration the row is written without it (the chat row keeps it meanwhile).
+    if (entry.detail && isMissingColumnError(error, 'detail')) ({ error } = await supabase.from('coach_moment_log').insert(row))
     if (error) warnOnce('recording a sent moment', error)
   } catch (e) { warnOnce('recording a sent moment', e) }
 }

@@ -8,24 +8,21 @@
 
 export const TAP_EVENT = 'coach-tapped'
 const TAP_PARAM = 'coach_tap'
-const KEY = 'coach-tap-pending'
 const ID = /^[0-9a-f-]{36}$/i
 
-let memory: string | null = null
+let pending: string | null = null
 
 export function noteTapped(messageId: unknown): void {
   if (typeof messageId !== 'string' || !ID.test(messageId)) return
-  memory = messageId
-  try { localStorage.setItem(KEY, messageId) } catch { /* private window: kept in memory */ }
+  pending = messageId
   try { window.dispatchEvent(new CustomEvent(TAP_EVENT)) } catch { /* no window */ }
 }
 
 /** The tapped message waiting to be marked, once. */
 export function takeTapped(): string | null {
-  let id = memory
-  try { id = localStorage.getItem(KEY) ?? id; localStorage.removeItem(KEY) } catch { /* memory only */ }
-  memory = null
-  return id && ID.test(id) ? id : null
+  const id = pending
+  pending = null
+  return id
 }
 
 /** A cold start from a notification carries the message on the address; read it and tidy the address. */

@@ -87,7 +87,7 @@ async function main() {
   check('the phone\'s reminder is recorded only once a phone took it, and a failure never stops the run',
     deliveredAt > 0 && /if \(delivered\) \{\s*report\.sent\+\+\s*if \(deps\.recordMoment\) \{\s*try \{ await deps\.recordMoment\(userId, moment\.key, messageId, detail\) \} catch/.test(ro))
   const fn = src('supabase/functions/coach-reach-out/index.ts')
-  check('the server writes it as a phone moment, named to the person', /\{ user_id: userId, moment, surface: "phone", chat_message_id: chatMessageId \}, "detail", detail/.test(fn) && /restWrite\("POST", "coach_moment_log", row\)/.test(fn))
+  check('the server writes it as a phone moment, named to the person', /const row = \{ user_id: userId, moment, surface: "phone", chat_message_id: chatMessageId \};/.test(fn) && /restWrite\("POST", "coach_moment_log", detail \? \{ \.\.\.row, detail \} : row\)/.test(fn))
   const mig = readFileSync(join(ROOT, 'supabase/migrations/20261113120000_coach_moment_log.sql'), 'utf8')
   check('its own table, not a child of the chat: Clear chat cannot take it', /CREATE TABLE IF NOT EXISTS coach_moment_log/.test(mig) && !/REFERENCES chat_messages/.test(mig) && /REFERENCES fitness_profiles\(id\) ON DELETE CASCADE/.test(mig))
   check('the four owner policies', ['select', 'insert', 'update', 'delete'].every(op => new RegExp(`owner_${op}_coach_moment_log`).test(mig)))
@@ -96,7 +96,6 @@ async function main() {
 
   console.log('\n5. Written by the coach or fixed, and why (22 Dec 2026, before and after its migration)')
   const { recordMomentSent } = await import('../src/lib/moment-log')
-  const { writeWithOptionalColumn } = await import('../src/lib/missing-column')
   const { setSupabaseClient } = await import('../src/lib/supabase')
   const inserts: Record<string, unknown>[] = []
   let refusal: ((row: Record<string, unknown>) => { code?: string; message?: string } | null) = () => null
@@ -119,10 +118,6 @@ async function main() {
   await recordMomentSent('p1', { moment: 'hello', surface: 'chat', chatMessageId: 'c2' })
   check('with nothing to say about it, the column is not named at all', inserts.length === 1 && !('detail' in inserts[0]), inserts)
   console.warn = warn
-  const tries: object[] = []
-  const r = await writeWithOptionalColumn(async row => { tries.push(row); return { error: { message: 'boom' } } }, { a: 1 }, 'detail', { by: 'coach' })
-  check('the helper hands back the real error', tries.length === 1 && r.error?.message === 'boom', { tries, r })
-
   const { writeReminder, writtenDetail } = await import('../supabase/functions/_shared/reminder-writer')
   const facts = { localHour: 9, awaitingFeel: false, plannedToday: true, loggedToday: false, missedYesterday: false, daysSinceAnyLog: 1, blockJustEnded: false, beatTargetPending: false }
   const moment = { key: 'workout_today' as const, text: 'Hey, today is a training day. Ready?', shortcut: null, chips: [] }
@@ -139,11 +134,9 @@ async function main() {
   check('a check\'s reason is counted as one, whatever the particulars', got.number.why === 'a number it was not given' && got.number2.why === got.number.why, [got.number, got.number2])
 
   const tap = await import('../src/lib/notification-tap')
-  const store = new Map<string, string>()
   let href = 'https://app.example/?coach_tap=11111111-2222-4333-8444-555555555555#/tab/chat'
   let heard = 0
   const g = globalThis as unknown as Record<string, unknown>
-  g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, v) }, removeItem: (k: string) => { store.delete(k) } }
   g.window = { get location() { return { href } }, history: { state: null, replaceState: (_s: unknown, _t: string, u: string) => { href = `https://app.example${u}` } }, dispatchEvent: () => { heard++ } }
   tap.takeTapFromAddress()
   check('a cold start\'s address is read as a tap and tidied', heard === 1 && href === 'https://app.example/#/tab/chat', { href, heard })

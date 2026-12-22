@@ -224,6 +224,10 @@ console.log('\n6. Chat only: welcome back, birthday, the one question')
   check('welcome back after ten days, in the open app, even over an unanswered message', got(state('09:00', { ...gone, sent: [sent('comeback', '2026-12-09')] })) === 'welcome_back')
   check('...nine days is not ten, and never the phone', got(state('09:00', { lastActivityDate: '2026-12-06' })) === 'nothing' && got(state('09:00', { ...gone, surface: 'phone' })) === 'nothing')
   check('...once a lapse', got(state('09:00', { ...gone, sent: [sent('welcome_back', '2026-12-14')] })) === 'nothing')
+  const just = { findings: [before()], lastActivityDate: '2026-12-05', sent: [sent('welcome_back', TODAY, '13:01')] }
+  check('...and nothing is stacked on it straight away', got(state('16:00', just)) === 'too_soon'
+    && got(state('16:01', just)) === 'before_session'
+    && got(state('16:00', { ...just, activity: { lastUserMessageAt: at(TODAY, '13:05'), lastTrainedAt: null } })) === 'before_session')
   const bday = { birthdayToday: true }
   check('a birthday wish, chat only, once a year', got(state('09:00', bday)) === 'birthday' && got(state('09:00', { ...bday, surface: 'phone' })) === 'nothing'
     && got(state('09:00', { ...bday, sent: [sent('birthday', TODAY, '08:00', { answeredAt: 1 })] })) === 'nothing'

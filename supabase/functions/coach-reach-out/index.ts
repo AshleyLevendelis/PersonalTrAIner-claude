@@ -7,7 +7,7 @@ import {
 import type { NotificationSettings } from "../_shared/coach-moments.ts";
 import { pushServer, publicKey, sendPush } from "../_shared/push.ts";
 import { coachMessageLine } from "../_shared/gemini.ts";
-import { writeWithOptionalColumn } from "../_shared/missing-column.ts";
+import { isMissingColumnError } from "../_shared/missing-column.ts";
 
 // ---------------------------------------------------------------------------
 // coach-reach-out — the coach, when the app is shut.
@@ -195,11 +195,13 @@ function realDeps(now: Date, appServer: webpush.ApplicationServer): ReachOutDeps
     deleteChatMessage: (userId, id) => restWrite("DELETE", `chat_messages?id=eq.${id}&profile_id=eq.${userId}`),
     // BEFORE THE `detail` MIGRATION the row is written without it (the chat row keeps it meanwhile).
     recordMoment: async (userId, moment, chatMessageId, detail) => {
-      const { error } = await writeWithOptionalColumn(
-        (row) => restWrite("POST", "coach_moment_log", row).then(() => ({ error: null }), (e) => ({ error: { message: String(e) } })),
-        { user_id: userId, moment, surface: "phone", chat_message_id: chatMessageId }, "detail", detail,
-      );
-      if (error) throw new Error(error.message);
+      const row = { user_id: userId, moment, surface: "phone", chat_message_id: chatMessageId };
+      try {
+        await restWrite("POST", "coach_moment_log", detail ? { ...row, detail } : row);
+      } catch (e) {
+        if (!detail || !isMissingColumnError({ message: String(e) }, "detail")) throw e;
+        await restWrite("POST", "coach_moment_log", row);
+      }
     },
 
     // TODAY'S UNPROMPTED CHAT MESSAGES, the app's and this function's alike (the reminder marker), on her own

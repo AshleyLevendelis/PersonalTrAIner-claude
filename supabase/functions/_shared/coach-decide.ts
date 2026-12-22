@@ -74,7 +74,8 @@ export type Weekday = typeof WEEKDAYS[number]
 export function addDays(date: string, n: number): string {
   const d = new Date(`${date}T00:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)
-  return d.toISOString().slice(0, 10)
+  // Written from the parts: a date in, a date out, and no instant is ever read as anybody's day.
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`
 }
 
 /** Whole days from `a` to `b`. */
@@ -567,12 +568,16 @@ export function decide(state: DecideState, say: Say): Decision {
       .sort((a, b) => FACT_ORDER.indexOf(a.id as FactId) - FACT_ORDER.indexOf(b.id as FactId)))
   }
 
+  // THE WELCOME BACK IS NEVER FOLLOWED STRAIGHT AWAY: it is outside the block, but "never stack a second" holds.
+  const justWelcomed = s.sent.some(m => m.kind === 'welcome_back' && s.now - m.at < OTHER_GAP_HOURS * 3_600_000 && !isAnswered(m, s.activity))
+
   let why: Silent | null = null
   for (const f of candidates) {
     const e = eligible(f, s)
     const no: Silent | null = 'no' in e ? e.no
       : !inTime(f, s) ? 'not_time'
-        : (f.kind === 'other' ? otherHasRoom(s) : null)
+        : justWelcomed ? 'too_soon'
+          : (f.kind === 'other' ? otherHasRoom(s) : null)
           ?? (isBlocked(s.sent, s.activity, f.kind, s.afterNoteBlocks) ? 'unanswered' : null)
     if (!no && 'text' in e) return asMessage(f, e.text)
     why ??= no

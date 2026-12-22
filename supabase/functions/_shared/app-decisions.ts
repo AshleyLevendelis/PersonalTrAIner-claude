@@ -800,6 +800,7 @@ export const APP_DECISIONS_EXEMPT: Record<string, string> = {
   'src/lib/bodyweight-next-step.ts': 'the bodyweight next-step rule, split out of bodyweight-progression.ts only to load on demand; its entry and its CSCS basis are there',
   'src/lib/set-parse.ts': 'parses typed workouts; its one CSCS note points at the alias table, which has its own entry',
   'src/lib/types.ts': 'type definitions; the macro default it mentions is decided in macro-calculator.ts',
+  'src/lib/coach-decide.ts': 'the one decision about unprompted messages (22 Dec 2026); nothing calls it yet, the rules on the sheet are still the live ones, and its own lines go on with the change that makes it live',
   'src/lib/coach-nudge.ts': 'when the coach speaks unprompted; the one coaching rule it carries, the raised resting heart rate, is on the sheet under heart-trends.ts',
   'src/lib/coach-opener.ts': 'what the coach says first; the one coaching rule it carries, the raised resting heart rate, is on the sheet under heart-trends.ts',
   'src/lib/strap-live.ts': 'pairs and connects the strap and keeps its readings on the phone; it shows the number and prescribes nothing',
