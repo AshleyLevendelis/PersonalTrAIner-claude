@@ -103,7 +103,8 @@ function DockBar() {
   const inlineRestShown = useSyncExternalStore(subscribeInlineRest, inlineRestOnScreen, () => false)
   const restShown = hasRest && !inlineRestShown
   const hasStandaloneTimer = !restShown && timers.isActive && !roundFieldOnScreen
-  const hasSessionIndicator = !restShown && !timers.isActive && sessionStatus === 'running'
+  // NOT WHILE HE IS TYPING (22 Dec 2026): over the keyboard it sat on the set he was filling in, saying nothing he needs.
+  const hasSessionIndicator = !restShown && !timers.isActive && sessionStatus === 'running' && !isKeyboardOpen
   // Deadline-anchored count-UP, same tick source as the rest facade.
   useDeadlineTick(hasSessionIndicator)
   const dockVisible = restShown || hasStandaloneTimer || hasSessionIndicator

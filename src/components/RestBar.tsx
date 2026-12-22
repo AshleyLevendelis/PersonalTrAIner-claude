@@ -56,7 +56,6 @@ export interface RestBarProps {
   /** Ends the rest: Skip while it counts, the x once it is done. */
   onEnd: () => void
   onGo: () => void
-  skipWord?: string
   /** The small word above the row's clock. */
   title?: string
   boxRef?: RefObject<HTMLDivElement | null>
@@ -64,7 +63,7 @@ export interface RestBarProps {
   kind?: 'warmup' | 'working'
 }
 
-export function RestBar({ leftMs, totalMs, next, shape, onAdjust, onEnd, onGo, skipWord = 'Skip', title = 'Rest', boxRef, testId, kind }: RestBarProps) {
+export function RestBar({ leftMs, totalMs, next, shape, onAdjust, onEnd, onGo, title = 'Rest', boxRef, testId, kind }: RestBarProps) {
   const own = useRef<HTMLDivElement | null>(null)
   const ref = boxRef ?? own
   const inList = shape === 'row' || shape === 'card'
@@ -88,7 +87,7 @@ export function RestBar({ leftMs, totalMs, next, shape, onAdjust, onEnd, onGo, s
       {/* Not past zero on a tap that reads "a bit less". */}
       <button type="button" className={step} style={stepStyle} disabled={over || leftMs <= REST_STEP_SECONDS * 1000} onClick={() => onAdjust(-REST_STEP_SECONDS)} aria-label="Rest 15 seconds less">−15</button>
       <button type="button" className={step} style={stepStyle} disabled={over} onClick={() => onAdjust(REST_STEP_SECONDS)} aria-label="Rest 15 seconds more">+15</button>
-      <button type="button" className={`${step} text-primary-text`} disabled={over} onClick={onEnd} data-testid={`${testId}-skip`}>{skipWord}</button>
+      <button type="button" className={`${step} text-primary-text`} disabled={over} onClick={onEnd} data-testid={`${testId}-skip`}>Skip</button>
     </span>
   )
 

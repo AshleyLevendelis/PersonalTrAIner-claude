@@ -1531,6 +1531,7 @@ export function SetGrid({
                 data-next-weight-box={!isSaved && !drop ? `setgrid-weight-${exerciseId}-${rowKey(ref)}` : undefined}
                 data-next-reps-box={!isSaved && !drop ? `setgrid-reps-${exerciseId}-${rowKey(ref)}` : undefined}
                 data-next-reps={!isSaved && !drop ? (input.reps || blankRepsFor(ref)) : undefined}
+                data-next-counts={!isSaved && !drop && prescriptionUnit(prescriptionType) !== 'reps' ? prescriptionUnit(prescriptionType) : undefined}
                 // THE KIND IS IN THE SPOKEN LABEL TOO: warm-up 2 and working set
                 // 2 are two different ticks.
                 aria-label={!isSaved

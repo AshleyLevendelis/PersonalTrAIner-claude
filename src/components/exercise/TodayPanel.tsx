@@ -274,6 +274,8 @@ export function TodayPanel({
   const { dockHeightPx } = useBottomDockHeight()
   // The list the running button reads its next set from (NextSetButton).
   const [listEl, setListEl] = useState<HTMLDivElement | null>(null)
+  // The fixed button at the bottom says "Finish session" now (NextSetButton).
+  const [finishBelow, setFinishBelow] = useState(false)
   // The week's phase-focus / note disclosure. Lifted out of WeekContextRow
   // because the clamped nudge below it opens the same thing — a "Do…" that
   // ends in an ellipsis has to lead somewhere, and chat is not where the rest
@@ -1733,7 +1735,12 @@ export function TodayPanel({
           {notThisSession ? 'Train it anyway' : 'Start session'}
         </Button>
       )}
-      {status === 'running' && (
+      {/* ONE FINISH ON SCREEN (22 Dec 2026): with every set logged the fixed button is Finish, so the card says where he
+          is, in the same height, and nothing under it moves. */}
+      {status === 'running' && finishBelow && (
+        <p className="mt-3.5 flex h-12 items-center text-[0.875rem] font-semibold text-primary-text" data-testid="hero-all-logged">Every set is logged.</p>
+      )}
+      {status === 'running' && !finishBelow && (
         <>
           <button
             type="button"
@@ -2760,6 +2767,7 @@ export function TodayPanel({
           root={listEl}
           workDone={workIsDone(sessionRowsOf(workout.exercises, setsFor, extraSetsFor))}
           onFinish={() => requestFinish()}
+          onFinishShown={setFinishBelow}
           bottom={`calc(${TAB_BAR_HEIGHT_PX}px + env(safe-area-inset-bottom) + ${dockHeightPx}px)`}
         />
       )}

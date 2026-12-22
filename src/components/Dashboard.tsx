@@ -812,8 +812,9 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
         </div>
         {/* THE STARTER TIER (slice 4b): water and steps only, no calories or protein. */}
         {/* FOUR ACROSS WHILE EACH NUMBER FITS, TWO BY TWO WHEN THE TEXT IS LARGE (22 Dec 2026: "pr…", "0…"). The sum in
-            RING_COLUMNS is positive only when four will not fit, and then half the row wins. */}
-        <div className={`mt-3 grid ${showNumbers ? '[--ring-min:5.1rem] max-[380px]:[--ring-min:4.7rem]' : 'grid-cols-2'} gap-x-1 gap-y-2`} style={showNumbers ? { gridTemplateColumns: RING_COLUMNS } : undefined} data-home-today data-home-rings>
+            RING_COLUMNS is positive only when four will not fit, and then half the row wins. Its gap is 4px in both places: in
+            rem it grew with the text, two never fitted, and the four rings became one tall column. */}
+        <div className={`mt-3 grid ${showNumbers ? '[--ring-min:5.1rem] max-[380px]:[--ring-min:4.7rem]' : 'grid-cols-2'} gap-x-[4px] gap-y-2`} style={showNumbers ? { gridTemplateColumns: RING_COLUMNS } : undefined} data-home-today data-home-rings>
           {showNumbers && (<>
           <RingCell k="calories" share={calShare} color="var(--primary)" glow icon={<Flame />} value={Math.round(data.caloriesEaten).toLocaleString()} label="kcal"
             onClick={toNutrition} ariaLabel={`Calories: ${Math.round(data.caloriesEaten).toLocaleString()}${data.hasNutritionTargets ? ` of ${Math.round(data.caloriesTarget).toLocaleString()}` : ''}. Open Nutrition`} />
