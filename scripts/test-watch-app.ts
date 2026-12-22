@@ -942,7 +942,7 @@ async function main() {
       {
         const tools = strip(read('src/components/ToolsTab.tsx')), store = strip(read('src/lib/timer-store.ts'))
         check('...the phone runs it through Tools\' own Log session sheet (setRoundToLog with the round\'s summary), kept until Tools takes it, and Tools is opened',
-          /const take = \(\) => \{ if \(takeWatchRoundLog\(\) && timers\.roundConfig\) setRoundToLog\(roundLogAt\(timers\.roundConfig, timers\.roundElapsedMs\)\) \}\s*take\(\)\s*globalThis\.addEventListener\?\.\(WATCH_TIMER_LOG, take\)/.test(tools)
+          /const take = \(\) => \{ if \(takeWatchRoundLog\(\) && timers\.roundConfig\) setRoundToLog\(roundLogAt\(timers\.roundConfig, timers\.roundElapsedMs, timers\.roundTally\)\) \}\s*take\(\)\s*globalThis\.addEventListener\?\.\(WATCH_TIMER_LOG, take\)/.test(tools)
           && /export function askWatchRoundLog\(\): void \{ watchLogAsked = true;/.test(store) && /const openLog = \(\) => \{ askWatchRoundLog\(\); requestOpen\('tools'\) \}/.test(provT0))
       }
       check('NEAR THE LINE (10 Dec 2026): a start whose whole run would still be going runs as of its tap; one whose run would be over starts nothing AND the watch is told; a late pause still pauses; malformed is not read',
@@ -1060,7 +1060,14 @@ async function main() {
       && !/new long\[\] \{ 0, 600 \}/.test(strip(read(`${W}MainActivity.java`)) + strip(read(`${W}WorkoutService.java`))))
     const style = read(`${W}WatchStyle.java`)
     const jc = (n: string) => new RegExp(`${n} = Color\\.parseColor\\("(#[0-9A-Fa-f]{6})"\\)`).exec(style)?.[1]?.toUpperCase()
-    const tk = (n: string) => new RegExp(`--${n}:\\s*(#[0-9A-Fa-f]{6})`).exec(read('src/index.css'))?.[1]?.toUpperCase()
+    const tk = (n: string): string | undefined => {
+      const css = read('src/index.css')
+      const hex = new RegExp(`--${n}:\\s*(#[0-9A-Fa-f]{6})`).exec(css)?.[1]?.toUpperCase()
+      // A token that points at another (the work ink is the theme's own text-on-main-colour, 22 Dec 2026): Nightshift's, the
+      // watch's one theme, which is the first the stylesheet writes.
+      const at = new RegExp(`--${n}:\\s*var\\(--([\\w-]+)\\)`).exec(css)
+      return at && at.index < (css.search(new RegExp(`--${n}:\\s*#`)) >>> 0) ? tk(at[1]) : hex
+    }
     check('the phase colours are the phone\'s own tokens: get ready, rest amber, done red; work the mint',
       jc('PHASE_READY') === tk('phase-ready') && jc('WARN') === tk('role-warn') && jc('RED') === tk('destructive') && !!tk('role-warn')
       && ['ready', 'work', 'rest', 'done'].every(ph => jc(`INK_${ph.toUpperCase()}`) === tk(`phase-${ph}-ink`) && !!tk(`phase-${ph}-ink`))

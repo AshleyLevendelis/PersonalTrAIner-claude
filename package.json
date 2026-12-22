@@ -325,6 +325,7 @@
     "verify:live-report-dec20": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/live-report-dec20.mjs",
     "verify:workout-designer": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/workout-designer.mjs",
     "verify:circuit-scoring": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/circuit-scoring.mjs",
+    "verify:circuit-day": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/circuit-day.mjs",
     "test:coach-exam-grader": "tsx scripts/test-coach-exam-grader.ts",
     "test:coach-exam-runner": "tsx scripts/test-coach-exam-runner.ts",
     "test:coach-exam-judge": "tsx scripts/test-coach-exam-judge.ts",
