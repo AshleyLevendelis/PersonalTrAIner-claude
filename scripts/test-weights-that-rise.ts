@@ -472,6 +472,20 @@ console.log('\n[9b2] A weight he has just failed is not back on the next card')
   check('9u. one set of 20 and he stopped, then 15s: not "20 on every set"', one.kg === 4 && !/so up a step/.test(one.note), one)
 }
 
+{
+  // THE SAME ON A BAR, WHERE THE PLAN'S OWN NEXT NUMBER IS THE WEIGHT HE FAILED, and over the deload.
+  const B = 'Barbell Bench Press'
+  const m = plan([{ day: 'Monday', name: B, tier: 'tier_1_primary', slot: w => (w === 8 ? { kg: 45, reps: '8-10', sets: 2 } : { kg: w <= 5 ? 60 : 62.5, reps: w < 8 ? '6-8' : w < 12 ? '4-6' : '6-8', sets: 4 }) }])
+  const next = async (week: number, sets: [number, number][], name = m) => { fresh(); log(dateOf(week, 'Monday'), B, sets); if (week === 7) log(dateOf(8, 'Monday'), B, same(45, 10, 2)); return card(name, week === 7 ? 9 : week + 1, 'Monday', B) }
+  const bar = await next(5, [[62.5, 2], [60, 8], [60, 8], [60, 8]])
+  check('9u2. 62.5 x 2, then 60 x 8, and the plan prints 62.5 next: 60, naming the try', bar.kg === 60 && /62.5kg stopped at 2/.test(bar.note), bar)
+  const far = await next(5, [[60, 8], [60, 8], [60, 8], [70, 3]])
+  check('9u3. ...a try at 70 says nothing about 62.5: the plan\'s 62.5 stands', far.kg === 62.5, far)
+  const over = await next(7, [[65, 3], [62.5, 8], [62.5, 8], [62.5, 8]]), near = await next(7, [[65, 5], [62.5, 8], [62.5, 8], [62.5, 8]])
+  check('9u4. 65 x 3 in the last week, then a deload and a block of 4-6: 62.5, not the 65 he failed', over.kg === 62.5, over)
+  check('9u5. ...65 x 5 is no failure of 4-6: 65', near.kg === 65, near)
+}
+
 console.log('\n[9b3] Stopping early does not keep a weight he cannot lift')
 {
   const B = 'Barbell Bench Press', m = plan([{ day: 'Monday', name: B, tier: 'tier_1_primary', slot: () => ({ kg: 60, reps: '6-8', sets: 4 }) }])

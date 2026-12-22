@@ -408,6 +408,8 @@ export interface DoubleProgressionRecommendation {
   holding?: boolean
   /** He tried a heavier weight that session and fell short of the range with it; `lastWeightKg` is the one he could do. */
   triedKg?: number
+  /** The lightest weight he fell short with above `lastWeightKg`: no road gives it back, or more, until it is earned again. */
+  failedKg?: number
   /** Last time was at another rep range (another block's, another day's): that weight said in today's reps, 2 in reserve. */
   saidTodayKg?: number
   /** The last date he did this lift at all, his own sessions included: what a gap is measured from. */
@@ -887,7 +889,7 @@ export async function getDoubleProgressionRecommendation(
     && !(lastPlan.range[0] === todayRange[0] && lastPlan.range[1] === todayRange[1])
   const saidTodayKg = otherRange ? saidInReps(last.judged.map(s => ({ kg: Number(s.weight_kg), reps: s.reps_completed })), effort, todayRange[1], kg => (loaded ? roundToPlate(kg, loadingMode(entry!)) : kg)) : undefined
   const tried = last.sets.filter(s => Number(s.weight_kg) > lastWeight).sort((a, b) => Number(b.weight_kg) - Number(a.weight_kg))[0]
-  const said = { effort, fellShort: last.short, ...(tried ? { triedKg: Number(tried.weight_kg) } : {}), lastDate, lastTrainedDate, reached: last.lowest, lastWeightKg: lastWeight, judged: last.judged, opening: held, ...(last.range ? { lastRange: last.range } : {}),
+  const said = { effort, fellShort: last.short, ...(tried ? { triedKg: Number(tried.weight_kg), failedKg: failedAbove(last.sets.map(s => Number(s.weight_kg)), lastWeight)! } : {}), lastDate, lastTrainedDate, reached: last.lowest, lastWeightKg: lastWeight, judged: last.judged, opening: held, ...(last.range ? { lastRange: last.range } : {}),
     ...(saidTodayKg != null ? { saidTodayKg } : {}), ...(first ? { repsTarget: first.target, repsRow: first.row, earned: first.earned } : held[0] !== todayRange[0] || held[1] !== todayRange[1] ? { repsRow: held } : {}) }
 
   /** He tried a heavier weight and could not do it for the range: the weight today is the one he can. */
@@ -1065,13 +1067,20 @@ export async function getDoubleProgressionRecommendation(
       climb = at
       // ...AND A TRY AT THE NEXT WEIGHT THAT FELL SHORT SPENDS THE STEP THIS ONE EARNED: 20s at 4 kg, then 1 rep at 6 and back
       // to 4, said "20 on every set at 4kg, so up a step to 6kg" again every session. It is earned again at 4.
-      const failed = was.sets.some(s => Number(s.weight_kg) > was.kg) || was.effort === 'hard' || was.judged.some(s => s.reps_completed < climb!.opening[0]) || was.judged.some(s => repsLookImpossible(s.reps_completed, climb!.target))
+      const next = was.kg + stepAt(was.kg), tooMuch = failedAbove(was.sets.map(s => Number(s.weight_kg)), was.kg)
+      const failed = (tooMuch != null && tooMuch <= next + 1e-9) || was.effort === 'hard' || was.judged.some(s => s.reps_completed < climb!.opening[0]) || was.judged.some(s => repsLookImpossible(s.reps_completed, climb!.target))
       climb = { ...climb, best: failed ? 0 : was.whole && !cutShort ? Math.max(climb.best, was.lowest) : climb.best }
     }
     const now = openAt(climb, last.kg, aim, stepFor(last.kg), named.get(last.kg))
     return { target: now.target, opening: now.opening, earned: now.best >= now.target, row: repsFirstRow(now.opening, now.target, last.lowest),
       next: afterStepRow(openAt(now, Math.round((last.kg + stepAt(last.kg)) * 100) / 100, aim, stepFor(last.kg)).opening) }
   }
+}
+
+/** The lightest of a session's weights above the one it proved: every set above that one fell short of the range. */
+function failedAbove(kgs: readonly number[], provedKg: number): number | null {
+  const over = kgs.filter(k => k > provedKg)
+  return over.length ? Math.min(...over) : null
 }
 
 /** One logged session read for the next weight: the prescribed sets, the weight they proved, and how they went at it. */
@@ -1190,6 +1199,9 @@ export function achievedKg(b: NonNullable<PlanWeekContext['beforeDeload']>): num
   return provedWeightKg(b.sets.map(x => ({ weight_kg: x.kg, reps_completed: x.reps })), heldLow(b))
 }
 const heldLow = (b: NonNullable<PlanWeekContext['beforeDeload']>): number => Math.min(b.low, b.held?.[0] ?? b.low)
+/** The lightest weight above it that he could not do for the reps asked TODAY (55 x 9 fell short of 11-13 and is no failure of 8-10). */
+const failedBefore = (b: NonNullable<PlanWeekContext['beforeDeload']>, achieved: number, todayRange: [number, number] | undefined): number | null =>
+  failedAbove(b.sets.filter(x => x.reps > 0 && x.reps < (todayRange?.[0] ?? heldLow(b))).map(x => x.kg), achieved)
 /** Did that session hold the lift: Too hard, cut short, or a set at the weight it proved under the range. */
 export function heldBefore(b: NonNullable<PlanWeekContext['beforeDeload']>): boolean {
   const sets = b.sets.filter(x => x.kg > 0 && x.reps > 0), kg = achievedKg(b)
@@ -1213,8 +1225,10 @@ export function resumeAfterDeloadKg(b: NonNullable<PlanWeekContext['beforeDeload
   // A SESSION CUT SHORT HOLDS (L8, the lead's review S2): fewer sets than it prescribed is not a session done.
   const cutShort = b.prescribedSets != null && sets.length < b.prescribedSets
   const done = !cutShort && b.effort !== 'hard' && good.every(x => x.reps >= heldLow(b))
-  // ONE SESSION'S CEILING (S2, S6): never more than one session may move the lift, one step when he may not catch up.
-  const ceiling = sessionRaiseCeilingKg(achieved, stepKg, move)
+  // ONE SESSION'S CEILING (S2, S6): never more than one session may move the lift, one step when he may not catch up. And
+  // never back at a weight that session failed: 25 kg x 5 and 4, then 22.5 x 8, had come back from the deload at 25.
+  const tooMuch = failedBefore(b, achieved, todayRange)
+  const ceiling = tooMuch != null && tooMuch <= achieved + stepKg + 1e-9 ? achieved : sessionRaiseCeilingKg(achieved, stepKg, move)
   if (sameRange) return done ? Math.min(achieved + stepKg, ceiling) : achieved
   // THE RANGE THE CARD HELD HIM TO, OPENING AGAIN: its line named the top ("10 on every set moves the weight up"), so every
   // set there earns the step over the deload too, and short of it the weight is the one he had.
@@ -1295,7 +1309,8 @@ export function cardLoadFor(rec: DoubleProgressionRecommendation, plan: PlanWeek
     }
     const keptUp = b!.printedThenKg != null && achieved! >= b!.printedThenKg && !heldBefore(b!)
     // The plan's own number, when he kept up with it, still inside one session's ceiling from what he lifted (S2).
-    const printedHere = Math.min(plan.printedKg, sessionRaiseCeilingKg(achieved!, step, move))
+    const failed = failedBefore(b!, achieved!, plan.todayRange)
+    const printedHere = failed != null && failed <= plan.printedKg ? resumed : Math.min(plan.printedKg, sessionRaiseCeilingKg(achieved!, step, move))
     if (keptUp && printedHere > resumed) {
       return { weightKg: printedHere, note: printedHere === plan.printedKg ? `Back from your deload: this block's ${plan.printedKg}kg.` : `Back from your deload: ${achieved}kg before it, so ${printedHere}kg today.`, didProgress: printedHere > achieved!, findWeight: false }
     }
@@ -1322,7 +1337,9 @@ export function cardLoadFor(rec: DoubleProgressionRecommendation, plan: PlanWeek
   }
 
   // Did the last session keep up with the plan? Only then may the plan's own next number raise today's.
-  const keptUp = plan.printedThenKg != null && last >= plan.printedThenKg && !rec.fellShort && rec.effort !== 'hard'
+  // (A weight he has just failed is not the plan's next number to give him: 62.5 x 2, then 60 x 8, and the card said 62.5.)
+  const failedIt = rec.failedKg != null && rec.failedKg <= plan.printedKg
+  const keptUp = plan.printedThenKg != null && last >= plan.printedThenKg && !rec.fellShort && rec.effort !== 'hard' && !failedIt
   // REPS FIRST IS THE WHOLE RULE ON A SMALL LOAD (22 Dec 2026; it settles R5b and W5's defect 2 in one place): the card
   // named a number, so the weight moves when it is reached and not because the plan printed the next one. Every answer
   // gets the same reading, so "Too easy" and a session at the top never get less than one rep short does.

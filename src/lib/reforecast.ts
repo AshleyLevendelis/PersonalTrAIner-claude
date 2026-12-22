@@ -275,8 +275,9 @@ export async function planReforecast(params: {
     // A red flag's session changes nothing in the plan, either way.
     if (params.redFlagDates?.includes(latest.date)) continue
     // A SESSION THE CARD HOLDS RAISES NOTHING (the lead's re-review N1): Too hard, a prescribed set short of its range, cut
-    // short of its sets; or a weight above that he could not do, when what he could do is under the plan's number.
-    const couldNot = said.triedKg != null && ownRow?.suggested_load_kg != null && said.lastWeightKg < ownRow.suggested_load_kg
+    // short of its sets; or a weight above that he could not do, when what he could do is under the plan's number, or the plan's next number is
+    // the weight he failed.
+    const couldNot = said.failedKg != null && ownRow?.suggested_load_kg != null && (said.lastWeightKg < ownRow.suggested_load_kg || said.failedKg <= (nextRow.e.suggested_load_kg ?? 0))
     const held = !!said.holding || said.effort === 'hard' || !!said.fellShort || couldNot
     const tested = readTestedSets(said.judged ?? loggedSets, sessionReps)
     if (!tested) continue
