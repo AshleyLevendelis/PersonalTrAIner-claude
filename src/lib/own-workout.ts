@@ -131,6 +131,18 @@ export function isOwnWorkoutNow(w: OwnWorkout, today: string): boolean {
   return w.date === today && w.mode === 'live' && !w.finishedAtIso
 }
 
+/**
+ * THE REST'S KEY for one lift of his own workout. It is how a card knows the running rest is its own and is never shown:
+ * the words on a rest are the lift's name (RestNext), after "own:own-mxym3p..." reached every tab (22 Dec 2026).
+ */
+export function ownRestKey(workoutId: string, liftKey: string): string {
+  return `own:${workoutId}:${liftKey}`
+}
+/** The workout a rest belongs to, or null when it is the plan's. */
+export function ownRestWorkoutId(label: string | null | undefined): string | null {
+  return label?.startsWith('own:') ? label.split(':')[1] || null : null
+}
+
 /** Saves (adds or replaces by id). Returns false when the phone would not keep it, so the screen can say so. */
 export function saveOwnWorkout(profileId: string, workout: OwnWorkout): boolean {
   const rest = readAll(profileId).filter(w => w.id !== workout.id)

@@ -11,7 +11,7 @@ import { ArrowDown, ArrowRightLeft, ArrowUp, Ban, BookOpen, History, Info, MoreV
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { WrongExerciseSheet, type MoveUndo } from './WrongExerciseSheet'
 import { getExerciseEntry, getExerciseId } from '@/lib/exercise-db'
-import { formatRampSets, prescribedDose, formatCompletedSummary, setProgress } from '@/lib/session-derive'
+import { formatRampSets, prescribedDose, formatCompletedSummary, setProgress, rowKey } from '@/lib/session-derive'
 import { LoadChip, TempoChip, loadSourceLabel, type LoadSource } from './LoadChip'
 import { ExerciseLine } from './ExerciseLine'
 import { LoadBadgeView, SetBar } from './ExerciseBar'
@@ -190,19 +190,25 @@ export function ExerciseRow({
   const [explainedLoadChip, setExplainedLoadChip] = useState(false)
   const [explainedPick, setExplainedPick] = useState(false)
 
-  // BottomDock's "Start next set" action, from a different subtree, routes
-  // through this shared request rather than a prop — force-expand (the same
-  // way a manual toggle would) then focus the target set's weight input
-  // once it has painted.
+  // A TAP ON THE FINISHED REST ("Rest done · Set 3") comes from a different subtree, so it is asked for through the
+  // session: open this lift, bring that set to the middle of the screen, and put the focus on its tick. Not in the
+  // weight box: the numbers are already filled in, and the keyboard would cover the set he came for. (Until 22 Dec 2026
+  // it looked the box up by an id the grid had stopped using, so the tap opened the lift and went nowhere.)
   useEffect(() => {
     if (!requestedSetFocus || requestedSetFocus.exerciseName !== ex.name) return
     if (!expanded) {
       onToggleExpanded()
       return
     }
-    const id = `setgrid-weight-${exerciseId}-${requestedSetFocus.setNumber}`
     const raf = requestAnimationFrame(() => {
-      document.getElementById(id)?.focus()
+      const { setNumber, warmup } = requestedSetFocus
+      const key = setNumber == null ? null : rowKey({ kind: warmup ? 'warmup' : 'working', setNumber })
+      const card = document.querySelector<HTMLElement>(`[data-exercise-id="${CSS.escape(exerciseId)}"]`)
+      const tick = (key && document.getElementById(`setgrid-reps-${exerciseId}-${key}`)?.closest('[data-testid$="-row"]')?.querySelector<HTMLElement>('[data-set-tick]'))
+        || card?.querySelector<HTMLElement>('[data-next-set]')
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ;(tick ?? card)?.scrollIntoView({ block: 'center', behavior: still ? 'instant' : 'smooth' })
+      tick?.focus({ preventScroll: true })
       clearSetFocusRequest()
     })
     return () => cancelAnimationFrame(raf)

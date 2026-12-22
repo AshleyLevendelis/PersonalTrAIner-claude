@@ -20,7 +20,13 @@ import { readNextSet, nextSetTick, nextSetLabel, nextSetParts, needsWeight, need
  */
 const NEXT_SET_BOUNCE_MS = 1000
 
-export function NextSetButton({ root, bottom }: { root: HTMLElement | null; bottom: string }) {
+/**
+ * AFTER THE LAST SET IT IS THE WAY TO FINISH (22 Dec 2026; the button that had carried him through every set vanished and
+ * the only Finish was 1,240 px up the page). `workDone`: every working set of the session is logged. It opens the page's
+ * own Finish, the one the card's button runs, and never finishes silently. A warm-up he skipped does not keep it back; a
+ * working row he added by hand does, because he has just asked for that set.
+ */
+export function NextSetButton({ root, bottom, workDone, onFinish }: { root: HTMLElement | null; bottom: string; workDone: boolean; onFinish: () => void }) {
   const [next, setNext] = useState<NextSet | null>(null)
   const lastPress = useRef(0)
 
@@ -36,12 +42,15 @@ export function NextSetButton({ root, bottom }: { root: HTMLElement | null; bott
     return () => mo.disconnect()
   }, [root])
 
-  if (!next || !root) return null
+  const finish = workDone && !(next && next.working)
+  if (!root || (!next && !finish)) return null
 
   const press = () => {
     const now = Date.now()
     if (now - lastPress.current < NEXT_SET_BOUNCE_MS) return
     lastPress.current = now
+    // The bounce rule holds here too: a double tap on the last set must not open Finish.
+    if (finish || !next) { onFinish(); return }
     const tick = nextSetTick(root)
     if (!tick) return
     if (needsWeight(next) || needsReps(next)) {
@@ -58,6 +67,9 @@ export function NextSetButton({ root, bottom }: { root: HTMLElement | null; bott
       className="fixed inset-x-0 z-40 px-[22px] pb-3 pt-2.5"
       style={{ bottom, background: 'linear-gradient(to top, var(--background) 70%, transparent)' }}
     >
+      {finish || !next ? (
+        <Button className="h-[52px] w-full text-[0.9375rem] font-semibold" data-testid="finish-fixed" onClick={press}>Finish session</Button>
+      ) : (
       <Button className="h-[52px] w-full text-[0.9375rem] font-semibold" data-next-set-button aria-label={nextSetLabel(next)} onClick={press}>
         {/* The lift may be cut short; the weight and reps never are. */}
         <span className="flex min-w-0 max-w-full">
@@ -65,6 +77,7 @@ export function NextSetButton({ root, bottom }: { root: HTMLElement | null; bott
           <span className="shrink-0 whitespace-pre" data-next-set-tail>{nextSetParts(next).tail}</span>
         </span>
       </Button>
+      )}
     </div>
   )
 }

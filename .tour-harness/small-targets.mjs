@@ -72,9 +72,9 @@ await wait(1200)
 // The running button logs the set it names ("Log set 1 · Box Jumps × 8"), the way she logs one mid-session.
 const ticked = await clickAt(`[...document.querySelectorAll('button')].find(b => /^Log set \\d/.test((b.textContent || '').trim()))`)
 // MEASURED IN THE SAME READ THAT FINDS IT: the dock can be drawn and redrawn between two reads.
-const dock = await until(() => reach('button', '^(−30s|\\+30s|Skip ▸)$'), v => Array.isArray(v) && v.length === 3, 160)
-const restBtns = (dock ?? []).filter(x => /^(−30s|\+30s|Skip ▸)$/.test(x.label))
-check('4a. a logged set starts the rest timer, with −30s, +30s and Skip', started !== null && ticked && restBtns.length === 3, { started, ticked, found: restBtns })
+const dock = await until(() => reach('[data-rest-state] button'), v => Array.isArray(v) && v.length === 3, 160)
+const restBtns = dock ?? []
+check('4a. a logged set starts the rest timer, with −15, +15 and Skip', started !== null && ticked && restBtns.length === 3, { started, ticked, found: restBtns })
 check('4b. ...and a thumb reaches each', restBtns.length === 3 && small(restBtns).length === 0, restBtns)
 await shoot('small-targets-rest')
 

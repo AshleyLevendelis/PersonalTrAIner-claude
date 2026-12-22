@@ -1381,6 +1381,7 @@ export function SetGrid({
             <div className="relative min-w-0">
               <Input
                 id={`setgrid-weight-${exerciseId}-${k}`}
+                data-set-box=""
                 type="number"
                 min="0"
                 max={MAX_LOGGABLE_SET_KG}
@@ -1446,6 +1447,7 @@ export function SetGrid({
             <div className="relative min-w-0">
             <Input
               id={`setgrid-reps-${exerciseId}-${k}`}
+              data-set-box=""
               type="number"
               min="0"
               max={maxCountFor(prescriptionType)}

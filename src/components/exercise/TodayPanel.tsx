@@ -17,7 +17,7 @@ import { deleteSessionQuestion } from '@/lib/session-delete-words'
 import { takeDayDeleteRequest, subscribeDayDeleteRequest } from '@/lib/day-delete-request'
 import type { DeletedSession } from '@/lib/session-delete'
 import { useWakeLock } from '@/hooks/useWakeLock'
-import { useActiveSession, SESSION_CLOSE_SYNCED_EVENT } from '@/hooks/useActiveSession'
+import { useActiveSession, SESSION_CLOSE_SYNCED_EVENT, type ActiveSessionValue } from '@/hooks/useActiveSession'
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
 import { useDeadlineTick } from '@/hooks/useDeadlineTick'
 import { exerciseCoachLine } from '@/lib/exercise-coach-line'
@@ -30,7 +30,7 @@ import { liveWeekPlanOf, baseWeekLine } from '@/lib/plan-week'
 import { summaryRowsOf, resolveTodaysWorkout } from '@/lib/session-review'
 import { withTypesStoodDown, typesCtxOf } from '@/lib/workout-types'
 import { groupExercises, isConditioningDay, mainLiftGroupIndex, resolveCalibrationAnchorIndex, computeSessionSummary, summaryAsItStands, normalizeWarmup, plannedSetProgress, formatRampSets, warmupAsDrawn, type ExerciseGroup } from '@/lib/session-derive'
-import { supersetTurn, restAfterSupersetSet, type SupersetMember } from '@/lib/superset-turn'
+import { restAfterSupersetSet } from '@/lib/superset-turn'
 import { sessionNudge } from '@/lib/session-nudge'
 import { TrainerNudge } from '@/components/TrainerNudge'
 import { reconnectingLine } from '@/lib/coach-voice'
@@ -45,7 +45,8 @@ import { TOUR_PRACTICE_STOPS, TOUR_OPENS, setTourPracticeDay, useTourStage } fro
 import { computeSessionPRs } from '@/lib/pr-engine'
 import { getExerciseId, getExerciseEntry } from '@/lib/exercise-db'
 import { layoffStatus, easesWeights, NO_LAYOFF, type LayoffStatus } from '@/lib/layoff'
-import { restLiftName } from '@/lib/warmup-rest'
+import { isWarmupRestLabel, restLiftName } from '@/lib/warmup-rest'
+import { lastLiftLogged, liftNow, nextAfterSet, pairMembers, workIsDone, type RestNext, type SessionRow } from '@/lib/session-next'
 import { getLastWorkingSessionDate } from '@/lib/set-log-store'
 import { addDays, dayNameOf } from '@/lib/session-move'
 import { lastDayOfBlock } from '@/lib/block-swap-until'
@@ -254,7 +255,7 @@ export function TodayPanel({
   /** The kit, for good, from the remove sheet's "I haven't got the kit" (H34). */
   kit?: import('./EditReasonStep').EditReasonKit
 }) {
-  const { date: today, dayName: todayName, liveWeek, startRest, setsFor, logs, status, startSession, finishSession, tightAreas, setTightAreas, loadState, setsKnown, startedAtIso, restLabel } = useActiveSession()
+  const { date: today, dayName: todayName, liveWeek, startRest, setsFor, logs, status, startSession, finishSession, tightAreas, setTightAreas, loadState, setsKnown, startedAtIso, restLabel, extraSetsFor } = useActiveSession()
 
   // Audit §6.4 — hold the screen awake for as long as the session is
   // actually running, and no longer. Before this the phone dimmed and locked
@@ -1770,8 +1771,8 @@ export function TodayPanel({
       })),
       logged: exs.map(ex => setsFor(ex.id ?? getExerciseId(ex.name), ex.name)),
       probeIndex,
-      // The rest starts after every working set, so its label is the lift logged last.
-      recentIndex: restLabel ? exs.findIndex(ex => ex.name === restLiftName(restLabel)) : null,
+      // The lift logged last (recentLiftIndex, the list's own answer).
+      recentIndex: recentLiftIndex(exs, restLabel, logs),
       probeAtLimit: probeIndex != null && rows[probeIndex].load_hold === 'stated_limit',
       fallback: todayNudge?.text ?? null,
       carry: carriedWeightFor,
@@ -2608,12 +2609,9 @@ export function TodayPanel({
             onRemove={profileId && mesocycle ? (exIndex, name) => { if (removeVerbFor(planRowOf(todayRef), exIndex) === 'Delete this session') { void deleteDaySession(todayRef); return } setRemoveTarget({ dayName: todayRef.sayDay, exIndex, exerciseName: name }) } : undefined}
             onChangeDose={profileId && mesocycle ? exIndex => setDoseTarget({ ref: todayRef, exIndex }) : undefined}
             onMove={profileId && mesocycle ? moveExercise : undefined}
-            onSetCompleted={(exerciseName, setNumber, _weight, _reps, restStr, sets) => {
+            onRest={(label, restStr, next, targetSetNumber) => {
               const restSeconds = parseRestSeconds(restStr)
-              if (restSeconds > 0) {
-                const targetSetNumber = setNumber < sets ? setNumber + 1 : undefined
-                startRest(exerciseName, restSeconds, targetSetNumber)
-              }
+              if (restSeconds > 0) startRest(label, restSeconds, targetSetNumber, next)
             }}
           />
           </div>
@@ -2702,7 +2700,7 @@ export function TodayPanel({
         <div
           className="fixed inset-x-0 z-40 px-[22px] pb-3 pt-2.5"
           style={{
-            bottom: `calc(${TAB_BAR_HEIGHT_PX}px + env(safe-area-inset-bottom) + ${dockHeightPx > 0 ? dockHeightPx + 12 : 0}px)`,
+            bottom: `calc(${TAB_BAR_HEIGHT_PX}px + env(safe-area-inset-bottom) + ${dockHeightPx}px)`,
             background: 'linear-gradient(to top, var(--background) 70%, transparent)',
           }}
           data-testid="start-bar"
@@ -2725,7 +2723,9 @@ export function TodayPanel({
       {!weekOpen && !peekWorkout && !isRestDay && !isActiveRecovery && workout && status === 'running' && (
         <NextSetButton
           root={listEl}
-          bottom={`calc(${TAB_BAR_HEIGHT_PX}px + env(safe-area-inset-bottom) + ${dockHeightPx > 0 ? dockHeightPx + 12 : 0}px)`}
+          workDone={workIsDone(sessionRowsOf(workout.exercises, setsFor, extraSetsFor))}
+          onFinish={() => requestFinish()}
+          bottom={`calc(${TAB_BAR_HEIGHT_PX}px + env(safe-area-inset-bottom) + ${dockHeightPx}px)`}
         />
       )}
 
@@ -2737,7 +2737,7 @@ export function TodayPanel({
         onMesocycleUpdated={onMesocycleUpdated}
         onPutBack={() => { refreshWeeks(); onLogsUpdated?.() }}
         loggedToday={loggedWorkingToday}
-        bottom={`calc(${TAB_BAR_HEIGHT_PX}px + env(safe-area-inset-bottom) + ${dockHeightPx > 0 ? dockHeightPx + 12 : 0}px + ${
+        bottom={`calc(${TAB_BAR_HEIGHT_PX}px + env(safe-area-inset-bottom) + ${dockHeightPx}px + ${
           !peekWorkout && !isRestDay && !isActiveRecovery && workout && (status === 'running' || (status === 'idle' && !heroStartInView)) ? 96 : 12
         }px)`}
       />
@@ -2761,6 +2761,23 @@ export function TodayPanel({
           destination changed and the rule did not). */}
     </div>
   )
+}
+
+/**
+ * Today's exercises as session-next.ts reads them, IN THE ORDER THEY ARE DONE (a superset's members together): sets asked
+ * for, sets logged, rows added by hand, warm-up drills, pairs. `exIndex` is each one's place in the day's own list.
+ */
+function sessionRowsOf(exercises: WorkoutDay['exercises'], setsFor: ActiveSessionValue['setsFor'], extraSetsFor: ActiveSessionValue['extraSetsFor']): (SessionRow & { exIndex: number })[] {
+  return groupExercises(exercises).flatMap((g, n) => (g.kind === 'superset' ? g.members : [g]).map(({ ex, exIndex }) => {
+    const id = ex.id ?? getExerciseId(ex.name)
+    return { exIndex, name: ex.name, sets: ex.sets, logged: setsFor(id, ex.name).map(l => l.set_number), extra: extraSetsFor(id), prep: isMovementPrepRow(ex), pair: g.kind === 'superset' ? n : null }
+  }))
+}
+
+/** The lift he logged last: the running rest's, else the newest set's. Once a finished rest has gone, NOW must not jump back to a lift he left part-way. */
+function recentLiftIndex(exercises: WorkoutDay['exercises'], restLabel: string | null, logs: ActiveSessionValue['logs']): number {
+  const name = restLiftName(restLabel) ?? lastLiftLogged(logs)
+  return name ? exercises.findIndex(ex => ex.name === name) : -1
 }
 
 function ExerciseList({
@@ -2790,7 +2807,7 @@ function ExerciseList({
   onMove,
   banBusy,
   onBan,
-  onSetCompleted,
+  onRest,
 }: {
   workout: WorkoutDay
   /** The PLAN ROW this session lives in — the key a swap writes to. */
@@ -2828,12 +2845,13 @@ function ExerciseList({
   onMove?: (exIndex: number, direction: -1 | 1) => void
   banBusy: string | null
   onBan: (name: string) => void
-  onSetCompleted: (exerciseName: string, setNumber: number, weight: number, reps: number, rest: string, sets: number, prescribedReps: string, tier?: string) => void
+  /** Start the rest that follows a set: its key (the lift, or the lift's warm-up), how long, what it leads into, and the set it is drawn above. */
+  onRest: (label: string, rest: string, next: RestNext, targetSetNumber?: number) => void
   /** Each row's build-up rows as drawn, told to the panel (L3: the warm-up chip counts them). Stable. */
   onBuildUpDrawn?: (exerciseName: string, rows: number) => void
 }) {
   // `status` from the session, by name: a bare `status` here type-checks as the browser's own window.status.
-  const { setsFor, restLabel, status: sessionStatus, dismissRest } = useActiveSession()
+  const { setsFor, restLabel, status: sessionStatus, dismissRest, extraSetsFor, logs } = useActiveSession()
   // User overrides only — the default expanded state (which exercise is
   // "current") is recomputed fresh every render from live logs below, so a
   // completed exercise's row auto-advances to the next incomplete one
@@ -2859,57 +2877,40 @@ function ExerciseList({
     return shownLoadSource(ex.load_source) ?? 'estimate'
   }
 
-  const isExerciseComplete = (ex: WorkoutDay['exercises'][number]) => {
-    const exerciseId = ex.id ?? getExerciseId(ex.name)
-    return setsFor(exerciseId, ex.name).length >= ex.sets
-  }
-
-  // Flat, in-order list across singles and superset members — "first
-  // incomplete" spans the whole day, not just one group.
-  const flatExIndexes: number[] = []
-  for (const g of groups) {
-    if (g.kind === 'single') flatExIndexes.push(g.exIndex)
-    else for (const m of g.members) flatExIndexes.push(m.exIndex)
-  }
-  const flatComplete = new Map(groups.flatMap(g => g.kind === 'single' ? [[g.exIndex, isExerciseComplete(g.ex)] as const] : g.members.map(m => [m.exIndex, isExerciseComplete(m.ex)] as const)))
-  const firstIncompleteExIndex = flatExIndexes.find(i => !flatComplete.get(i))
+  // THE SESSION AS session-next.ts READS IT: one answer for the lift marked NOW, the words on the rest, and whether a rest
+  // starts at all.
+  const rows = sessionRowsOf(workout.exercises, setsFor, extraSetsFor)
+  const at = (exIndex: number) => rows.findIndex(r => r.exIndex === exIndex)
+  const firstIncompleteExIndex = rows.find(r => r.logged.length < r.sets)?.exIndex
   // THE LIFT SHE IS ON ("· now", 2a): the one logged last while it has sets
-  // to do (the rest engine's label), else any part-way through, else the
-  // first with sets to do — the coach line's own rule (exercise-coach-line.ts).
-  const partway = (i: number) => {
-    const ex = workout.exercises[i]
-    const n = setsFor(ex.id ?? getExerciseId(ex.name), ex.name).length
-    return n > 0 && n < ex.sets
-  }
-  const recentExIndex = restLabel ? workout.exercises.findIndex(ex => ex.name === restLiftName(restLabel)) : -1
+  // to do, else any part-way through, else the
+  // first with sets to do — the coach line's own rule (exercise-coach-line.ts);
+  // in a superset, whoever's turn it is (superset-turn.ts, 28 Nov 2026).
   // A FINISHED SESSION HAS NO "NOW" (1 Nov 2026, whole-app test #6): finished short, the main lift still wore the
   // NOW marker as if she were mid-set.
-  const lastOrNow = sessionStatus === 'finished' ? -1
-    : recentExIndex >= 0 && partway(recentExIndex)
-      ? recentExIndex
-      : flatExIndexes.find(partway) ?? firstIncompleteExIndex
-  // A SUPERSET GOES IN ROUNDS (gym dry run, 28 Nov 2026): inside a pair the "now" is whoever has done the fewest sets,
-  // so the button goes A1, A2, A1, A2 as the card's "alternate" says (superset-turn.ts).
-  const supersetMembersOf = (exIndex: number): SupersetMember[] | null => {
-    const g = groups.find(x => x.kind === 'superset' && x.members.some(m => m.exIndex === exIndex))
-    if (!g || g.kind !== 'superset') return null
-    return g.members.map(m => ({ exIndex: m.exIndex, sets: m.ex.sets, logged: setsFor(m.ex.id ?? getExerciseId(m.ex.name), m.ex.name).length }))
-  }
-  const currentExIndex = lastOrNow == null || lastOrNow < 0 ? lastOrNow
-    : (() => { const members = supersetMembersOf(lastOrNow); return members ? supersetTurn(members) ?? lastOrNow : lastOrNow })()
-  // ...and its rest comes after the round, never between the two: a set that leaves a partner still owing this
-  // round's set stops any rest that was running, so he goes straight across.
-  const onSetCompletedInRounds: typeof onSetCompleted = (exerciseName, setNumber, ...rest) => {
-    const exIndex = workout.exercises.findIndex(ex => ex.name === exerciseName)
-    const members = setNumber > 0 && exIndex >= 0 ? supersetMembersOf(exIndex) : null
-    if (members && !restAfterSupersetSet(members, exIndex, setNumber)) { dismissRest(); return }
-    onSetCompleted(exerciseName, setNumber, ...rest)
+  const nowAt = sessionStatus === 'finished' ? undefined : liftNow(rows, at(recentLiftIndex(workout.exercises, restLabel, logs)))
+  const currentExIndex = nowAt === undefined ? -1 : rows[nowAt].exIndex
+  // THE REST AFTER A SET, AND WHAT IT LEADS INTO. In a superset the rest comes after the round, never between the two: a
+  // set that leaves a partner still owing this round's set stops any rest that was running, so he goes straight across.
+  // AFTER THE SESSION'S LAST SET THERE IS NONE (22 Dec 2026: "Rest, Pallof Press 0:45" for a set that did not exist, over
+  // a session with nothing left but Finish), nor for a set added to a session he has already finished.
+  const restAfterSet = (label: string, setNumber: number, _weight: number, _reps: number, restStr: string, sets: number) => {
+    const lift = restLiftName(label) ?? label
+    if (isWarmupRestLabel(label)) { onRest(label, restStr, { kind: 'warmup', name: lift, set: setNumber + 1 }, setNumber + 1); return }
+    if (setNumber === 0) { onRest(label, restStr, { kind: 'set', name: lift, set: 1 }, 1); return }
+    const row = rows.findIndex(r => r.name === lift)
+    const members = pairMembers(rows, row)
+    const next = row >= 0 ? nextAfterSet(rows, row, setNumber) : null
+    if (!next || sessionStatus === 'finished' || (members && !restAfterSupersetSet(members, row, setNumber))) { dismissRest(); return }
+    // Drawn under this set where this lift has another to do (restBelongsToSet).
+    const target = setNumber < sets || (next.kind === 'set' && next.name === lift && next.set === setNumber + 1) ? setNumber + 1 : undefined
+    onRest(label, restStr, next, target)
   }
 
   const findsWeight = (name: string) => !easesWeights(layoff) && !!progressionNotes[name]?.findWeight
   const rowProps = (ex: WorkoutDay['exercises'][number], exIndex: number) => {
     // The member whose turn it is is open too, so its tick is there for the button to press.
-    const defaultExpanded = exIndex === firstIncompleteExIndex || (exIndex === currentExIndex && supersetMembersOf(exIndex) != null)
+    const defaultExpanded = exIndex === firstIncompleteExIndex || (exIndex === currentExIndex && rows.some(r => r.exIndex === exIndex && r.pair != null))
     // THE TOUR'S ANCHOR (22 Nov 2026): the main lift, opened for the effort stop so its question is on screen.
     const tourAnchor = exIndex === tourAnchorIndex
     const expanded = (exIndex in expandOverrides ? expandOverrides[exIndex] : defaultExpanded) || (tourAnchor && tourStage === TOUR_OPENS.effort)
@@ -2969,12 +2970,12 @@ function ExerciseList({
       canMoveUp: exIndex > 0,
       canMoveDown: exIndex < workout.exercises.length - 1,
       banBusy: banBusy === ex.name,
-      onSetCompleted: onSetCompletedInRounds,
+      onSetCompleted: restAfterSet,
       onBuildUpDrawn,
       expanded,
       onToggleExpanded: () => setExpandOverrides(prev => ({ ...prev, [exIndex]: !expanded })),
       // "01", "02" in the order the session is done, supersets included.
-      index: flatExIndexes.indexOf(exIndex) + 1,
+      index: at(exIndex) + 1,
       // The first exercise with sets still to do: "· now" on its card (2a).
       isCurrent: exIndex === currentExIndex,
       tourAnchor,

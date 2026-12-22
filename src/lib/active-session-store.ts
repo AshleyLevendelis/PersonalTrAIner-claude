@@ -14,6 +14,7 @@
 // ---------------------------------------------------------------------------
 
 import type { PRRecord } from './pr-engine'
+import type { RestNext } from './session-next'
 
 const KEY_PREFIX = 'fitplan_active_session_v1:'
 const MAX_ENTRIES = 2
@@ -58,8 +59,10 @@ export interface ActiveSessionRecord {
   restLabel?: string
   /** The set number to jump to once this rest completes — see useActiveSession.tsx's RestState doc comment. */
   restTargetSetNumber?: number
-  /** The rest's original/total duration in ms — a fill-bar's denominator. Captured by startRest, kept in sync by adjustRest's ±30s taps. Absent when no rest is running. */
+  /** The rest's original/total duration in ms — a fill-bar's denominator. Captured by startRest, kept in sync by adjustRest's ±15s taps. Absent when no rest is running. */
   restTotalMs?: number
+  /** What the rest leads into, for the words on it and where a tap goes (session-next.ts). */
+  restNext?: RestNext
   /** User-typed off-plan exercise names for today (P2) — the DETECTED half of offPlanWork is computed from logs + the day's plan, not stored here. */
   declaredOffPlan?: string[]
   /** Every lift's record from BEFORE this session's day, stamped when the

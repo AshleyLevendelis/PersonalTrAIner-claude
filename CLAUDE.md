@@ -735,6 +735,10 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   any day; a warm-up slot never falls through to a lift or cross-training; a rehab drill swaps only for one for the same
   joint. **`load_incoherent` and primer-fit counts before 4 Dec 2026 are not comparable** (pairs compared at their bar
   figure; Ankle Alphabet rehab-only). `test:warmup-fits-day`, `measure:warmup-fit`, `test:pair-prices`
+- **A finished rest clears itself: his report 22 Dec 2026** ("until I dismiss it"): one box on the tab bar (or the row under
+  the set) that counts, says "Rest done · Set 3" in the same place and size, and goes after about ten seconds of being
+  looked at, or at once when he gets on with it; ±15 s everywhere; no rest after the session's last set, whose fixed
+  button is Finish session. One rule each: `isRestOverrunExpired`, `session-next.ts`. `test:rest-bar`, `verify:rest-bar`
 - **The faint numbers in the boxes say whose they are** — `screen only`, since
   18 Sep 2026. Ashley, reading his own dumbbell rows: *"Last sets prescribed
   were sets of 11 reps. Is thay correct at the end of a exercise?"* Nothing had

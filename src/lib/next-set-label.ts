@@ -30,6 +30,8 @@ export interface NextSet {
   weightBox: string
   /** The id of the reps box, for when the reps have to be typed. */
   repsBox: string
+  /** A working set of the session's work: not a build-up row, not a warm-up drill. */
+  working: boolean
 }
 
 /**
@@ -71,6 +73,7 @@ export function readNextSet(root: ParentNode): NextSet | null {
     reps: tick.dataset.nextReps ?? '',
     weightBox: tick.dataset.nextWeightBox ?? '',
     repsBox: tick.dataset.nextRepsBox ?? '',
+    working: /^set/i.test(tick.dataset.nextSet ?? '') && !tick.closest('[data-movement-prep]'),
   }
 }
 

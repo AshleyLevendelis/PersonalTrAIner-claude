@@ -12153,9 +12153,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   // its last row. So the one thing positioned is the screen's own BOTTOM:
   //   - keyboard shut: on the tab bar;
   //   - keyboard open: on the keyboard (the tab bar hides itself then);
-  //   - a rest timer or session dock showing: on top of the dock, which sits
-  //     12px above the tab bar (16px above the keyboard) — so the dock never
-  //     covers the input, the defect reported from a real gym session.
+  //   - a rest timer or session dock showing: on top of the dock (its height
+  //     includes any gap under it) — so the dock never covers the input, the
+  //     defect reported from a real gym session.
   // The old measured "clearance" padding is gone with the overlay it paid
   // for: a composer in the flow cannot sit on the thread.
   // The composer's main button (design 2b): the mic while the field is empty and the phone can listen, else send.
@@ -12163,7 +12163,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   // the mic while the box is empty, send as soon as there is text. It stays the
   // mic while she is dictating (as "stop"), even as her words fill the box.
   const showMic = speech.isSupported && (speech.isListening || (!input.trim() && !photo))
-  const dockOffsetPx = dockHeightPx > 0 ? dockHeightPx + (composerKeyboardOpen ? 16 : 12) : 0
+  const dockOffsetPx = dockHeightPx
   const chatScreenBottom = composerKeyboardOpen
     ? `${composerInsetPx + dockOffsetPx}px`
     : `calc(${TAB_BAR_HEIGHT_PX}px + env(safe-area-inset-bottom) + ${dockOffsetPx}px)`

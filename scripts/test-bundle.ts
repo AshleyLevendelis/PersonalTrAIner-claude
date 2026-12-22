@@ -319,8 +319,10 @@ console.log('\n1. The libraries are cached separately from the app')
   // MERGED 21 Dec 2026 (L1, U1, D1, O1, W9 and S1 onto main together): measured on the merge 608 / 764 / 2027 / 4488, so +1 each.
   // THE BUDGET MOVED, 22 Dec 2026: 609 -> 610, for the unread-sessions fix (a failed read is never "missed"; a "Not now"
   // heard on both surfaces): main measured in a worktree the same day 608 (1 left), MEASURED 609 with it, so 610.
-  headroom('a deploy re-downloads', appGzip, 610, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 610`, appGzip < 610, appGzip)
+  // RAISED 22 Dec 2026 by the rest-timer builder (one rest box for the bar, the row and his own workout; what follows a set;
+  // holding the place of a row that goes): main measured in a worktree 609 / 765 / 2029 / 4495, MEASURED 611 / 767 / 2035 / 4501, so +1 each.
+  headroom('a deploy re-downloads', appGzip, 612, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 612`, appGzip < 612, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')
@@ -498,9 +500,11 @@ console.log('\n2b. The coach is not on the path to first paint')
   // MERGED 21 Dec 2026 (L1, U1, D1, O1, W9 and S1 onto main together): measured on the merge 608 / 764 / 2027 / 4488, so +1 each.
   // RAISED 21 Dec 2026 by the one-person-per-phone and silent-safety-fix builder (the login on every watch event; a safety
   // fix applied on its own, with its Undo): main measured on its merge 608 / 764 / 2027 / 4488, MEASURED 608 / 765 / 2028 / 4490 here, so +1 each.
-  headroom('first paint fetches', firstLoadGzip, 766, 'kB gzipped')
+  // RAISED 22 Dec 2026 by the rest-timer builder (one rest box for the bar, the row and his own workout; what follows a set;
+  // holding the place of a row that goes): main measured in a worktree 609 / 765 / 2029 / 4495, MEASURED 611 / 767 / 2035 / 4501, so +1 each.
+  headroom('first paint fetches', firstLoadGzip, 768, 'kB gzipped')
   check(`first paint fetches ${firstLoadGzip} kB gzipped, was 483 before the coach came out`,
-    firstLoadGzip < 766, { firstLoadGzip, files: firstLoad.map(c => c.name) })
+    firstLoadGzip < 768, { firstLoadGzip, files: firstLoad.map(c => c.name) })
   check('...and neither the coach nor the markdown renderer is among those files',
     !firstLoad.some(c => c.name.startsWith('ChatAssistant') || c.name.startsWith('vendor-markdown')),
     firstLoad.map(c => c.name))
@@ -763,7 +767,9 @@ console.log('\n3. Nothing has crept back up')
   // MERGED 21 Dec 2026 (L1, U1, D1, O1, W9 and S1 onto main together): measured on the merge 608 / 764 / 2027 / 4488, so +1 each.
   // RAISED 21 Dec 2026 by the one-person-per-phone and silent-safety-fix builder (the login on every watch event; a safety
   // fix applied on its own, with its Undo): main measured on its merge 608 / 764 / 2027 / 4488, MEASURED 608 / 765 / 2028 / 4490 here, so +1 each.
-  const APP_CHUNK_BUDGET_KB = 2029
+  // RAISED 22 Dec 2026 by the rest-timer builder (one rest box for the bar, the row and his own workout; what follows a set;
+  // holding the place of a row that goes): main measured in a worktree 609 / 765 / 2029 / 4495, MEASURED 611 / 767 / 2035 / 4501, so +1 each.
+  const APP_CHUNK_BUDGET_KB = 2036
   // 23 Nov 2026, main merged on top: MEASURED 1635, under the line, so it did not move.
   const app = find('index-')
   headroom('the app chunk', app ? kb(app.raw) : 0, APP_CHUNK_BUDGET_KB, 'kB raw')
@@ -1292,7 +1298,9 @@ console.log('\n3. Nothing has crept back up')
   // reach in the plan update's chunk; one of each lift a day in the rebuild): the line above at 4491, MEASURED 4493, so 4494.
   // RAISED 22 Dec 2026 by the setup-warning fix (the closed list of what the setup cleaner may remove, and the safety
   // words it may never touch): main measured in a worktree 4493 (1 left), MEASURED 4494, so 4495.
-  const TOTAL_BUDGET_KB = 4495
+  // RAISED 22 Dec 2026 by the rest-timer builder (one rest box for the bar, the row and his own workout; what follows a set;
+  // holding the place of a row that goes): main measured in a worktree 609 / 765 / 2029 / 4495, MEASURED 611 / 767 / 2035 / 4501, so +1 each.
+  const TOTAL_BUDGET_KB = 4502
   // 23 Nov 2026, main merged on top: MEASURED 3311, under the line, so it did not move.
   // 22 Nov 2026, the tour and swipe-to-reply merged on top: MEASURED 3278, under the line, so it did not move.
   const total = chunks.reduce((s, c) => s + c.raw, 0)
