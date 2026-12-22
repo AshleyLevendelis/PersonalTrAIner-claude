@@ -115,7 +115,9 @@ const READ = `(() => {
     .map(v => parseFloat(String(v).replace(/[^\\d.]/g, '')))
     .filter(n => Number.isFinite(n) && n > 0)
   const note = (/(?:Held at|Same)\\s*([\\d.]+)\\s*kg/i.exec(text) || [])[1]
-  const label = /from your last session/i.test(text)
+  // THE REASON IS SAID ONCE (22 Dec 2026): the chip's "from your last session" gives way where the note names last time's
+  // reps, so either one says where the number came from. Neither is the defect.
+  const label = /from your last session/i.test(text) || /Last time:\\s*\\d/i.test(text)
   return { found: true, headline, chips, prefills, note: note ? parseFloat(note) : null, label, text: text.replace(/\\s+/g, ' ').slice(0, 400) }
 })()`
 

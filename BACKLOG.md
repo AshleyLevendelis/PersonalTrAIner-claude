@@ -2,6 +2,17 @@
 
 Newest first. One line each.
 
+- [x] **THE WEIGHTS, REST TIMER, CIRCUITS AND SCREENS BATCH JOINED AND CHECKED, 22 Dec 2026** (the four entries below).
+  Four reviews of the join found faults (a failed weight coming back every session, an unfinished workout of his own
+  cutting the weeks ahead, a circuit's score able to delete real sets, a swap's weight unlike the card's); each was fixed
+  and re-checked by someone else. Full sweep on the join: 924 of 930 pass; four need a live database or the coach exam
+  (`test:meal-quality`, `test:schema-parity`, `verify:rls`, `test:coach-exam-fresh`); `verify:six` and `verify:one-number`
+  pinned words this batch changed on purpose, re-anchored and green. `test:quality`: 0 of 9,216 under the floor; plans with
+  a frozen week 4,568 -> 4,100, low recovery not reduced 726 -> 462, conditioning share over budget 51 -> 58 (named, not
+  fixed). NEEDS the `chat-gemini` deploy, and a phone and watch rebuild for the watch's half. LEFT: his own workout's sets
+  take the plan's set numbers on Exercise (circuits LEFT (g)); unticking Pregnant with the rebuild declined; the full-screen
+  timer's "Work"/"Rest" cut at 360 px with 20 px text.
+
 - [ ] **THE EVERYDAY SCREENS LOOK AND WORK LIKE A FINISHED APP, BUILT 22 Dec 2026 on `claude/screens-polish`, his words
   the same day, "Improve the app in every way you see fit. Improve the UI AND UX". Frontend, on merge; the `chat-gemini`
   deploy only so the coach calls the shopping list and a circuit's score by the names on screen. No migration. NOT
