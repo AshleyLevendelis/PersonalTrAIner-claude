@@ -44,7 +44,7 @@ export interface ExerciseRowProps {
   dayName: string
   supersetLabel?: string
   loadSource: LoadSource | undefined
-  progressionNote?: { note: string; didProgress: boolean; bodyweight?: { kind: string; offerKg?: number; fromKg?: number } }
+  progressionNote?: { note: string; didProgress: boolean; /** Reps first: the reps on every set that move the weight. */ promise?: number; bodyweight?: { kind: string; offerKg?: number; fromKg?: number } }
   /**
    * A BODYWEIGHT LIFT COUNTED IN REPS (bodyweight-progression.ts, 4 Dec 2026): what opens added weight to him, for the
    * effort words and the next-set line. Null or absent on every other row.
@@ -494,6 +494,7 @@ export function ExerciseRow({
           tourEffortPreview={tourAnchor && tourStage === TOUR_OPENS.effort}
           ignoreLastTime={easedForBreak}
           noHeavierToday={noHeavierToday}
+          repsPromise={progressionNote?.promise}
           profile={profile}
           // THE PLATE BUTTON LIVES IN EACH WEIGHT BOX (2a), and only on a
           // movement with plates: the "Plate calculator" link left the footer.

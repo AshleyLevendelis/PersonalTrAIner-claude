@@ -10,7 +10,7 @@ import { daysBetween } from './session-move'
 import type { ExerciseTier, ExerciseSetLog, Exercise, UserProfile } from './types'
 import { effortFromRpe, type LiftEffort } from './lift-effort'
 import { outgrownWeightKg, sessionRaiseCeilingKg, PER_SESSION_CAP_LOWER_COMPOUND, PER_SESSION_CAP_OTHER, type MoveShape } from './outgrown'
-import { repsFirstTarget, repsFirstRow, afterStepRow, stepDownFits } from './reps-first'
+import { repsFirstTarget, repsFirstRow, afterStepRow, stepDownFits, openAt, type Climb } from './reps-first'
 
 // ---------------------------------------------------------------------------
 // All progression reads run against the unified store (exercise_set_logs via
@@ -75,11 +75,13 @@ function maxWorkingWeight(sets: ExerciseSetLog[]): number {
  * THE WEIGHT A SESSION PROVED (22 Dec 2026, docs/plans/weights-that-rise.md; the lead's decision): the heaviest he did for at
  * least the bottom of the range. A heavy single added at the end, or a last set he took up and fell short on, is history
  * and a record, never next week's weight (60 x 7 four times and one single at 80 had printed 80 for every set). With no
- * set at the bottom of the range it is the heaviest he worked at: that is the weight he fell short with.
+ * set at the bottom of the range it is the weight that came nearest: the one he fell short with, or the lighter one he took
+ * after it.
  */
-export function provedWeightKg(sets: readonly { weight_kg: number; reps_completed: number }[], low: number | null | undefined): number {
-  const good = low == null ? sets : sets.filter(s => s.reps_completed >= low)
-  return (good.length > 0 ? good : sets).reduce((max, s) => Math.max(max, Number(s.weight_kg)), 0)
+function provedWeightKg(sets: readonly { weight_kg: number; reps_completed: number }[], low: number | null | undefined): number {
+  const best = low == null ? -Infinity : Math.max(...sets.map(s => s.reps_completed))
+  const good = sets.filter(s => s.reps_completed >= Math.min(low ?? -Infinity, best))
+  return good.reduce((max, s) => Math.max(max, Number(s.weight_kg)), 0)
 }
 
 // ---------------------------------------------------------------------------
@@ -583,7 +585,7 @@ export interface StepAnswer { steps: number; why: StepWhy }
 
 export function stepsEarned(c: StepContext): StepAnswer {
   if (!(c.lastWeightKg > 0) || !(c.stepKg > 0) || c.reps.length === 0) return { steps: 1, why: 'top' }
-  // (A SMALL LOAD never reaches here: reps first, its own number and its own step, readRepsFirst below.)
+  // (A SMALL LOAD never reaches here: reps first, its own number and its own step, readClimb below.)
   let steps = 1
   let why: StepWhy = 'top'
   if (c.reps.some(r => r >= c.high + 2)) { steps = 2; why = 'past_top' }
@@ -779,13 +781,17 @@ export async function getDoubleProgressionRecommendation(
   /** The sets its own day prescribed: the evidence. Today's fewer (a deload's two) never throw one of them away. */
   const prescribedOn = (date: string | undefined) => planOn(date)?.sets ?? ctx.prescribedSets ?? null
   const asked = setsAskedOn(lastDate)
-  // EACH SESSION AGAINST ITS OWN RANGE (L5): the range its own date prescribed, else today's. On a small load the bottom is
-  // the one the lift opened the block at: the plan's weekly rep climb is the way to the number, never a new bar to miss.
+  // THE RANGE A LIFT IS HELD TO IS THE ONE ITS BLOCK OPENED AT (22 Dec 2026). The printed plan climbs a rep or two a week
+  // where it holds the weight, and the card read that climb as a new bar: "15 on every set moves the weight up" became 17,
+  // then 19, and 54-73% of those sessions fell short of a range nobody gains in a week. Reps climb inside the range; when
+  // its top is reached the weight goes up and they start again at its bottom.
+  const opened = (own: [number, number] | null, at: [number, number] | null | undefined) => (own && at && at[0] < own[0] ? at : own)
+  const aim = opened(todayRange, ctx.planToday?.opening)!
+  // EACH SESSION AGAINST ITS OWN BLOCK (L5). On a small load today's bottom counts too, where a new block's is lower.
   const rangeFor = (sets: ExerciseSetLog[]): [number, number] | null => {
     const at = planOn(sets[0]?.date)
-    const own = at?.range ?? (sets[0]?.date && ctx.rangeOn ? ctx.rangeOn(sets[0].date) : null) ?? (low != null ? todayRange : null)
-    if (!own || !isSmallLoad(maxWorkingWeight(sets), exerciseName)) return own
-    return [Math.min(own[0], at?.opening?.[0] ?? own[0], ctx.planToday?.opening?.[0] ?? own[0]), own[1]]
+    const own = opened(at?.range ?? (sets[0]?.date && ctx.rangeOn ? ctx.rangeOn(sets[0].date) : null) ?? (low != null ? todayRange : null), at?.opening)
+    return own && aim[0] < own[0] && isSmallLoad(maxWorkingWeight(sets), exerciseName) ? [aim[0], own[1]] : own
   }
   // A SESSION THAT WAS ONLY WARMED UP IS NOT EVIDENCE OF ANYTHING, and saying
   // so out loud is the other half of the fix. Filtering alone is not enough:
@@ -809,7 +815,7 @@ export async function getDoubleProgressionRecommendation(
       // climb was read by weight): an abandoned climb would hold at a build-up row (the old guard above).
       if (working.length === 0 || !searchDate || working.length < sessionSets.length) return null
       const kg = provedWeightKg(working, rangeFor(working)?.[0])
-      return { weightKg: kg, lastWeightKg: kg, didProgress: false, incomplete: true, effort: sessionEffort(working), fellShort: false, lastDate: searchDate, lastTrainedDate,
+      return { weightKg: kg, lastWeightKg: kg, didProgress: false, incomplete: true, effort: sessionEffort(working), fellShort: false, lastDate: searchDate, lastTrainedDate, ...(aim !== todayRange ? { repsRow: aim } : {}),
         note: `Held at ${kg}kg — last time stopped after ${working.length} of ${asked} sets.` }
     }
     if (sessionSets.length < asked || !searchDate) return incomplete()
@@ -818,7 +824,7 @@ export async function getDoubleProgressionRecommendation(
     const found = provedWeightKg(sessionSets, rangeFor(sessionSets)?.[0])
     const feltAfter = sessionEffort(sessionSets)
     if (feltAfter === 'easy') {
-      const barredStep = tooEasyBarredStep(found, exerciseName, ctx, openingTarget(found, exerciseName, todayRange))
+      const barredStep = tooEasyBarredStep(found, exerciseName, ctx, openingTarget(found, exerciseName, aim))
       if (barredStep) return { ...barredStep, lastWeightKg: found, effort: feltAfter, fellShort: false, lastDate: searchDate, lastTrainedDate }
       const weightKg = findWeightStartKg(found, exerciseName)
       return { weightKg, lastWeightKg: found, didProgress: true, findWeight: true, effort: feltAfter, fellShort: false, lastDate: searchDate, lastTrainedDate,
@@ -836,19 +842,19 @@ export async function getDoubleProgressionRecommendation(
   let last = readOf(working)
   const effort = last.effort
   const stepAt = (kg: number) => (loaded ? getLoadIncrementKg(entry!, categorize(entry!), kg) : calculateIncrement(kg))
-  // REPS FIRST ON A SMALL LOAD: the number, the row and whether the step is earned, over every session at this weight.
+  // REPS FIRST ON A SMALL LOAD: the number, the row and whether the step is earned, over every session at this weight. The
+  // first weight past a small load is read the same way for its range: he may have come up to it from a lower one.
   const small = isSmallLoad(last.kg, exerciseName)
-  let first = small ? await readRepsFirst() : null
-  if (first && first.opening[0] < (last.range?.[0] ?? 0)) {
-    // He came up to this weight from a block with lower reps, so that range's bottom is the one he is held to.
-    const again = readOf(working, first.opening[0])
-    const moved = again.kg !== last.kg
-    last = again
-    if (moved) first = await readRepsFirst()
+  const climb = small || isSmallLoad(last.kg - stepAt(last.kg), exerciseName) ? await readClimb() : null
+  const first = small ? climb : null
+  const held = climb?.opening ?? aim
+  if (climb && last.range && climb.opening[0] < last.range[0]) {
+    // He came up to this weight from a block with lower reps, so that range is the one he is held to.
+    last = { ...last, range: small ? [climb.opening[0], last.range[1]] : climb.opening, short: last.judged.some(s => s.reps_completed < climb.opening[0]) }
   }
   const lastWeight = last.kg
   const increment = stepAt(lastWeight)
-  const [lastLow, lastHigh] = last.range ?? todayRange
+  const [lastLow, lastHigh] = last.range ?? aim
   const reps = last.judged.map(s => s.reps_completed)
   // THAT WEIGHT IN TODAY'S REPS, where last time was another block's or another day's range: his best set there, with the
   // reps he had left, taken to today's top with 2 in reserve (the reading a deload resume uses).
@@ -856,7 +862,7 @@ export async function getDoubleProgressionRecommendation(
     && !(lastPlan.range[0] === todayRange[0] && lastPlan.range[1] === todayRange[1])
   const saidTodayKg = otherRange ? saidInReps(last.judged.map(s => ({ kg: Number(s.weight_kg), reps: s.reps_completed })), effort, todayRange[1], kg => (loaded ? roundToPlate(kg, loadingMode(entry!)) : kg)) : undefined
   const said = { effort, fellShort: last.short, lastDate, lastTrainedDate, reached: last.lowest, lastWeightKg: lastWeight,
-    ...(saidTodayKg != null ? { saidTodayKg } : {}), ...(first ? { repsTarget: first.target, repsRow: first.row, earned: first.earned } : {}) }
+    ...(saidTodayKg != null ? { saidTodayKg } : {}), ...(first ? { repsTarget: first.target, repsRow: first.row, earned: first.earned } : held[0] !== todayRange[0] || held[1] !== todayRange[1] ? { repsRow: held } : {}) }
 
   /** The session before the last one, read only where a rule needs two running. */
   const sessionBefore = async (): Promise<ExerciseSetLog[]> => {
@@ -873,14 +879,14 @@ export async function getDoubleProgressionRecommendation(
   // forecast's reading, is the same rule; here a try above the plan's weight does not make the plan's weight short.)
   if (effort === 'hard' || last.short) {
     const before = lastPlan?.kind === 'testing' ? [] : await sessionBefore()
-    const was = before.length > 0 ? readOf(before, first?.opening[0]) : null
+    const was = before.length > 0 ? readOf(before, held[0]) : null
     if (was && was.kg >= lastWeight && (was.effort === 'hard' || was.short)) {
       const floor = loaded ? getEquipmentFloorKg(entry!) : 0
       const weightKg = Math.max(floor, lastWeight - increment)
       const lostReps = last.short || was.short
       // CHECKED FOR SIZE, as a step up is: on a small load only when the reps he got fit the lighter weight better.
       if (weightKg < lastWeight && (!small || stepDownFits(lastWeight, increment, last.lowest, lastLow))) {
-        return { ...said, repsRow: undefined, repsTarget: undefined, weightKg, didProgress: false,
+        return { ...said, repsRow: held, repsTarget: undefined, earned: undefined, weightKg, didProgress: false,
           note: lostReps ? `Hard two sessions running, so down to ${weightKg}kg to get the reps back.` : `Too hard two sessions running, so down to ${weightKg}kg today. Every rep was there: it climbs again from here.` }
       }
       if (weightKg < lastWeight) {
@@ -898,9 +904,9 @@ export async function getDoubleProgressionRecommendation(
   // whose weight came down part way, it was said of the lighter sets, so it raises nothing by itself.
   if (effort === 'easy' && last.whole && tooEasyMove(lastWeight, exerciseName, ctx) !== 'reps_first') {
     const barredStep = tooEasyBarredStep(lastWeight, exerciseName, ctx)
-    if (barredStep) return { ...said, repsRow: undefined, repsTarget: undefined, ...barredStep }
+    if (barredStep) return { ...said, repsRow: held, repsTarget: undefined, ...barredStep }
     const weightKg = findWeightStartKg(lastWeight, exerciseName)
-    return { ...said, repsRow: undefined, repsTarget: undefined, weightKg, didProgress: true, findWeight: true,
+    return { ...said, repsRow: held, repsTarget: undefined, weightKg, didProgress: true, findWeight: true,
       note: `Too easy last time, so today starts at ${weightKg}kg. Go up again if it's still easy: your heaviest good set becomes your weight.` }
   }
 
@@ -908,7 +914,7 @@ export async function getDoubleProgressionRecommendation(
   if (first) {
     if (first.earned) {
       const weightKg = Math.round((lastWeight + increment) * 100) / 100
-      return { ...said, repsRow: afterStepRow(first.opening), weightKg, didProgress: true,
+      return { ...said, repsRow: first.next, weightKg, didProgress: true,
         note: `${first.target} on every set at ${lastWeight}kg, so up a step to ${weightKg}kg. Reps start again at the bottom of the range.` }
     }
     return { ...said, weightKg: lastWeight, didProgress: false,
@@ -919,7 +925,7 @@ export async function getDoubleProgressionRecommendation(
   // ANOTHER RANGE, AND NONE OF ITS OWN TO READ: that set in today's reps, never past one session's move.
   if (saidTodayKg != null && lastPlan!.otherDay) {
     const weightKg = Math.min(saidTodayKg, sessionRaiseCeilingKg(lastWeight, increment, progressionShape(exerciseName, ctx)))
-    return { ...said, weightKg, didProgress: false,
+    return { ...said, repsRow: aim !== todayRange ? aim : undefined, weightKg, didProgress: false,
       note: `From your ${lastWeight}kg × ${Math.max(...reps)} on your other day: ${weightKg}kg for ${todayRange[0]}-${todayRange[1]} reps.` }
   }
 
@@ -947,7 +953,7 @@ export async function getDoubleProgressionRecommendation(
     // steps for the ticker: two silent sessions at the top now earn the question, one step until he answers.
     const lastSetReps = last.judged[last.judged.length - 1]?.reps_completed ?? 0
     const clearlyEasy: EasyAsk['why'] | null = lastSetReps >= lastHigh + 3 ? 'past_top' : toppedTwiceSilent ? 'top_twice' : null
-    const answer = stepsEarned({ lastWeightKg: lastWeight, stepKg: increment, reps, low: lastLow, high: lastHigh, todayHigh: prescribedRepRangeHigh, effort, exposures, ...shape })
+    const answer = stepsEarned({ lastWeightKg: lastWeight, stepKg: increment, reps, low: lastLow, high: lastHigh, todayHigh: held[1], effort, exposures, ...shape })
     const byStep = Math.round((lastWeight + answer.steps * increment) * 100) / 100
     // THE QUESTION (playbook): one normal step or two, both inside one session's cap (sessionRaiseCeilingKg) and never for
     // a lifter barred from catching up (he gets one step, no question). Shown until answered: what the rules earn without
@@ -990,41 +996,35 @@ export async function getDoubleProgressionRecommendation(
   const tried = last.sets.filter(s => Number(s.weight_kg) > lastWeight).sort((a, b) => Number(b.weight_kg) - Number(a.weight_kg))[0]
   return { ...said, weightKg: lastWeight, didProgress: false,
     note: tried
-      ? `${lastWeight}kg today: ${Number(tried.weight_kg)}kg stopped at ${tried.reps_completed} last time. ${prescribedRepRangeHigh} on every set at ${lastWeight}kg moves the weight up.`
-      : `Same ${lastWeight}kg today. Last time: ${reps.join(', ')} reps. ${prescribedRepRangeHigh} on every set moves the weight up.` }
+      ? `${lastWeight}kg today: ${Number(tried.weight_kg)}kg stopped at ${tried.reps_completed} last time. ${held[1]} on every set at ${lastWeight}kg moves the weight up.`
+      : `Same ${lastWeight}kg today. Last time: ${reps.join(', ')} reps. ${held[1]} on every set moves the weight up.` }
 
-  /** Every session at this weight, newest first: the opening range, the number, today's row, and whether it was reached. */
-  async function readRepsFirst(): Promise<{ target: number; row: [number, number]; opening: [number, number]; earned: boolean }> {
-    const step = loaded ? smallestStepKg(entry!) : calculateIncrement(last.kg)
-    let opening: [number, number] = todayPlan?.opening ?? todayRange
-    let target = repsFirstTarget(last.kg, step, opening)
-    const run: SessionRead[] = []
+  /**
+   * The lift's sessions read in order (reps-first.ts Climb), so today's answer is the one last week's card gave: the range he
+   * is held to at this weight, the number, and whether it was reached and not yet answered. Deloads, the testing week and the
+   * lift's other day are read past; a month without the lift starts it again.
+   */
+  async function readClimb(): Promise<{ target: number; row: [number, number]; opening: [number, number]; next: [number, number]; earned: boolean }> {
+    const stepFor = (kg: number) => (loaded ? smallestStepKg(entry!) : calculateIncrement(kg))
+    const past: { was: SessionRead; range: [number, number] }[] = []
     let sets = working
-    for (let i = 0, after = sessionDate; i < 10 && sets.length > 0; i++) {
-      const at = planOn(sets[0].date)
-      // A month without the lift ends the run: what he had earned before it is not evidence about now.
-      if (i > 0 && daysBetween(sets[0].date, after) > 28) break
-      after = sets[0].date
-      if (at?.kind !== 'deload' && !at?.otherDay && !(at?.kind === 'testing' && i > 0)) {
-        const was = readOf(sets)
-        // The session under this weight: he came up from it, so its range is the one the promise was made in.
-        if (was.kg > last.kg) break
-        const range = at?.opening ?? was.range
-        if (range) {
-          target = Math.min(target, repsFirstTarget(last.kg, step, range))
-          if (range[0] < opening[0]) opening = range
-        }
-        if (was.kg < last.kg) break
-        run.push(was)
-      }
-      sets = workingSetsOf(await planRead(sets[0].date), ctx)
+    for (let i = 0, after = sessionDate; i < 16 && sets.length > 0; i++) {
+      const date = sets[0].date, at = planOn(date)
+      if (i > 0 && daysBetween(date, after) > 28) break
+      after = date
+      const was = readOf(sets)
+      if (i === 0 || !(at?.kind === 'deload' || at?.kind === 'testing' || at?.otherDay)) past.unshift({ was, range: at?.opening ?? was.range ?? aim })
+      sets = workingSetsOf(await planRead(date), ctx)
     }
-    let earned = false
-    for (const was of run) {
-      if (was.effort === 'hard' || was.judged.some(s => s.reps_completed < opening[0])) break
-      if (was.whole && was.judged.every(s => s.reps_completed >= target && !repsLookImpossible(s.reps_completed, target))) { earned = true; break }
+    let climb: Climb | null = null
+    for (const { was, range } of past) {
+      climb = openAt(climb, was.kg, range, stepFor(was.kg))
+      const failed = was.effort === 'hard' || was.judged.some(s => s.reps_completed < climb!.opening[0]) || was.judged.some(s => repsLookImpossible(s.reps_completed, climb!.target))
+      climb = { ...climb, best: failed ? 0 : was.whole ? Math.max(climb.best, was.lowest) : climb.best }
     }
-    return { target, opening, earned, row: repsFirstRow(opening, target, last.lowest) }
+    const now = openAt(climb, last.kg, aim, stepFor(last.kg))
+    return { target: now.target, opening: now.opening, earned: now.best >= now.target, row: repsFirstRow(now.opening, now.target, last.lowest),
+      next: afterStepRow(openAt(now, Math.round((last.kg + stepAt(last.kg)) * 100) / 100, aim, stepFor(last.kg)).opening) }
   }
 }
 
@@ -1046,10 +1046,13 @@ interface SessionRead {
 function readSession(working: ExerciseSetLog[], range: [number, number] | null, asked: number | null, perSetLoadKg?: readonly number[]): SessionRead {
   const ordered = [...working].sort((a, b) => a.set_number - b.set_number)
   const sets = asked != null && ordered.length > asked ? ordered.slice(0, asked) : ordered
-  const kg = provedWeightKg(sets, range?.[0])
+  const ramped = (perSetLoadKg?.length ?? 0) > 1 && Math.min(...perSetLoadKg!) < Math.max(...perSetLoadKg!)
+  // A RAMPED SESSION IS WORKED UP TO ITS TOP SET, so the lighter sets before it are not what he proved: the top set is the
+  // weight unless it was a long way short of the range.
+  const top = Math.max(...sets.map(s => Number(s.weight_kg)))
+  const kg = ramped && range != null && sets.some(s => Number(s.weight_kg) === top && s.reps_completed >= range[0] - 2) ? top : provedWeightKg(sets, range?.[0])
   const judged = sets.filter(s => Number(s.weight_kg) <= kg)
   const short = range != null && judged.some(s => s.reps_completed < range[0])
-  const ramped = (perSetLoadKg?.length ?? 0) > 1 && Math.min(...perSetLoadKg!) < Math.max(...perSetLoadKg!)
   const from = sets.findIndex(s => Number(s.weight_kg) >= kg)
   const whole = judged.length === sets.length && (ramped || !sets.slice(from).some(s => Number(s.weight_kg) < kg))
   return { sets, range, kg, judged, lowest: Math.min(...judged.map(s => s.reps_completed)), short, whole, effort: sessionEffort(working) }
@@ -1237,7 +1240,7 @@ export function cardLoadFor(rec: DoubleProgressionRecommendation, plan: PlanWeek
   // AN UNFINISHED LAST SESSION (L8): the lower of what he lifted and the plan, with the engine's line saying why.
   if (rec.incomplete) {
     const weightKg = Math.min(rec.weightKg, plan.printedKg)
-    return { weightKg, note: weightKg === rec.weightKg ? rec.note : `Last time stopped short of its sets, so this week's ${plan.printedKg}kg, no step.`, didProgress: false, findWeight: false }
+    return { weightKg, note: weightKg === rec.weightKg ? rec.note : `Last time stopped short of its sets, so this week's ${plan.printedKg}kg, no step.`, didProgress: false, findWeight: false, ...(rec.repsRow ? { repsRow: rec.repsRow } : {}) }
   }
 
   // THE WEEK AFTER THE TESTING WEEK (24 Nov 2026, docs/plans/testing-week-both-ways.md): the plan was rewritten from
@@ -1258,15 +1261,16 @@ export function cardLoadFor(rec: DoubleProgressionRecommendation, plan: PlanWeek
   const keptUpStep = loaded ? getLoadIncrementKg(entry!, categorize(entry!), last) : calculateIncrement(last)
   const keptUpMove = plan.move ?? { lowerBodyCompound: progressionShape(exerciseName, {}).lowerBodyCompound, noCatchUp: true }
   const printedReach = last > 0 ? Math.min(plan.printedKg, sessionRaiseCeilingKg(last, keptUpStep, keptUpMove)) : plan.printedKg
+  const row = rec.repsRow ? { repsRow: rec.repsRow } : {}
   if (keptUp && printedReach > rec.weightKg && rec.repsTarget == null) {
     // A too-easy session is a find-your-weight day: it starts at the plan's number when that is already higher, and
     // still says why (it had read "done as planned" over a search the card was running).
-    if (rec.findWeight) return { weightKg: printedReach, note: rec.note.replace(`starts at ${rec.weightKg}kg`, `starts at ${printedReach}kg`), didProgress: true, findWeight: true }
+    if (rec.findWeight) return { weightKg: printedReach, note: rec.note.replace(`starts at ${rec.weightKg}kg`, `starts at ${printedReach}kg`), didProgress: true, findWeight: true, ...row }
     // The question still stands while its larger step is above the plan's number (he may still take two steps).
     const ask = rec.easyAsk && rec.easyAsk.largeKg > printedReach + 1e-9 ? { easyAsk: rec.easyAsk } : {}
-    return { weightKg: printedReach, note: printedReach === plan.printedKg ? `Last session done as planned — this week's ${plan.printedKg}kg.` : `Last session done as planned — ${printedReach}kg today, on the way to this week's ${plan.printedKg}kg.`, didProgress: printedReach > last, findWeight: false, ...ask }
+    return { weightKg: printedReach, note: printedReach === plan.printedKg ? `Last session done as planned — this week's ${plan.printedKg}kg.` : `Last session done as planned — ${printedReach}kg today, on the way to this week's ${plan.printedKg}kg.`, didProgress: printedReach > last, findWeight: false, ...ask, ...row }
   }
-  return { weightKg: rec.weightKg, note: rec.note, didProgress: rec.didProgress, findWeight: !!rec.findWeight, ...(rec.repsTarget != null ? { repsTarget: rec.repsTarget } : {}), ...(rec.repsRow ? { repsRow: rec.repsRow } : {}), ...(rec.easyAsk ? { easyAsk: rec.easyAsk } : {}) }
+  return { weightKg: rec.weightKg, note: rec.note, didProgress: rec.didProgress, findWeight: !!rec.findWeight, ...(rec.repsTarget != null ? { repsTarget: rec.repsTarget } : {}), ...row, ...(rec.easyAsk ? { easyAsk: rec.easyAsk } : {}) }
 }
 
 /**

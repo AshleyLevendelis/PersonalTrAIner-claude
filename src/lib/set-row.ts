@@ -137,7 +137,7 @@ export function carriedRepsFor(input: {
  * last set" is about the weight staying the same, not about which code wrote it. Capped at the range's top, as above;
  * null when the weight differs or the set before carries no reps.
  */
-export function sameWeightRepsFor(input: {
+function sameWeightRepsFor(input: {
   weightKg: number | null
   setNumber: number
   loggedWorkingSets: readonly { set_number: number; weight_kg?: number | null; reps_completed?: number | null }[]

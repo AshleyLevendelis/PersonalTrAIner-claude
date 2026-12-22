@@ -158,8 +158,12 @@ console.log('\n[5] About right: a step after two sessions running, so ticking al
   check('5c. ...not when the two sessions were at different weights', other?.weightKg === 40, other)
   const noAnswerBefore = await ask(session('2026-09-16', ticked(40)), session('2026-09-23', ticked(40), 'right'))
   check('5d. ...and not when the session before had no answer', noAnswerBefore?.weightKg === 40, noAnswerBefore)
-  const asksBefore = asked.filter(a => a.lt.completed_at === '2026-09-23').length
-  check('5e. the session before is asked for by its date (the fake honours the filter, so this binds)', asksBefore >= 1, asked.slice(-3))
+  // RE-ANCHORED 22 Dec 2026: several sessions are read off ONE query (set-log-store lastSessionReader), so the property is
+  // the answer, not a second query: with a session before it that was not "right", the same day earns nothing (5d), and
+  // reading back costs no more than the one read.
+  const reads = asked.length
+  await ask(session('2026-09-16', ticked(40), 'right'), session('2026-09-23', ticked(40), 'right'))
+  check('5e. looking back over sessions asks the database once', asked.length - reads === 1, asked.length - reads)
   check('5f. every read names the person and the lift', asked.every(a => a.eq.user_id === 'p1' && a.eq.exercise_id === 'barbell-bench-press' && a.eq.is_warmup === false), asked.slice(-2))
 }
 
@@ -283,7 +287,7 @@ console.log('\n[10] The screen (source; the driver reads the pixels)')
   const effect = panel.slice(panel.indexOf('const card = cardLoadFor('), panel.indexOf('setProgressedLoads(nextLoads)'))
   check('10a. today\'s weight goes through cardLoadFor, called, with the plan\'s week', /cardLoadFor\(load, \{/.test(panel) && /todayIsDeload: !!(?:currentMesoWeekObj|currentWeek)\?\.is_deload/.test(effect) && /lastWasDeload: !!thenWeek\?\.is_deload/.test(effect))
   check('10b. ...and the card takes ITS answer, not the log\'s raw one', /nextLoads\[name\] = card\.weightKg/.test(effect) && /findWeight: card\.findWeight/.test(effect))
-  check('10c. the plan\'s number for the last session\'s week is looked up by that session\'s date', /planDaysForDate\(load\.lastDate, today, liveWeekPlan, mesocycle(?: \?\? undefined)?, planCreatedAt(?: \?\? undefined)?\)/.test(panel))
+  check('10c. the plan\'s number for the last session\'s week is looked up by that session\'s date', /planDaysForDate\(log\.lastDate, today, liveWeekPlan, mesocycle(?: \?\? undefined)?, planCreatedAt(?: \?\? undefined)?\)/.test(panel))
   check('10d. a lift that finds its weight runs the calibration search on its own row',
     /isCalibrationWeek: !!currentMesoWeekObj\?\.isCalibrationWeek \|\| findsWeight\(ex\.name\)/.test(panel) && /showCalibrationCue: calibrationAnchorIndex === exIndex \|\| findsWeight\(ex\.name\)/.test(panel))
   check('10e. ...never while weights are eased after a break', /const findsWeight = \(name: string\) => !easesWeights\(layoff\) && !!progressionNotes\[name\]\?\.findWeight/.test(panel))
@@ -339,10 +343,10 @@ console.log('\n[R] The held note names the range it judges (his summary, 19 Nov 
   rows = session('2026-09-23', ticked(40))
   const held = await getDoubleProgressionRecommendation('p1', BENCH, TODAY, 10, CTX)
   check('R1. held at the same weight', held?.weightKg === 40 && held?.didProgress === false, held)
-  check('R2. ...and the note credits the bottom he reached and names the top as the next target', /every set got its 8\+ reps/.test(held?.note ?? '') && /10 on every set moves the weight up/.test(held?.note ?? ''), held?.note)
+  check('R2. ...and the note says what he did and names the top as the next target (22 Dec 2026: it had credited TODAY\'s bottom)', /Last time: 8, 8, 8 reps\./.test(held?.note ?? '') && /10 on every set moves the weight up/.test(held?.note ?? ''), held?.note)
   check('R2b. ...and never calls the work asked a shortfall (his report, 20 Nov 2026)', !/not every set|short of|didn't hit/i.test(held?.note ?? ''), held?.note)
   const noLow = await getDoubleProgressionRecommendation('p1', BENCH, TODAY, 10, { prescribedSets: 3 })
-  check('R3. with no bottom to quote, the old sentence stands', /didn't hit 10 reps on every set/.test(noLow?.note ?? ''), noLow?.note)
+  check('R3. with no bottom known, the same two facts and no claim about a range', noLow?.weightKg === 40 && /Last time: 8, 8, 8 reps\. 10 on every set/.test(noLow?.note ?? ''), noLow?.note)
   const fsMod = await import('fs')
   const panel = fsMod.readFileSync(new URL('../src/components/exercise/TodayPanel.tsx', import.meta.url), 'utf8') + fsMod.readFileSync(new URL('../src/lib/todays-card-weights.ts', import.meta.url), 'utf8')
   const site = /\.filter\(ex => (!ex\.weight_set_by_user && )?\(ex\.suggested_load_kg != null \|\| ex\.suggested_added_load_kg != null(?: \|\| isBodyweightRepLift\(ex\))?\) && prescribedRepsHigh\(ex\.reps\) != null\b/g
@@ -385,15 +389,15 @@ console.log('\n[B5b] Too easy, barred, on a small weight: reps first, and every 
     && tooEasyMove(6, LAT, { experience: 'beginner', flaggedJoints: [] }) === 'reps_first' && tooEasyMove(6, LAT, {}) === 'reps_first')
   rows = session('2026-09-23', [[6, 12], [6, 12], [6, 12]], 'easy', lat)
   const rec = await getDoubleProgressionRecommendation('p1', LAT, TODAY, 12, { repRangeLow: 10, prescribedSets: 3, experience: 'beginner', flaggedJoints: [] } as never)
-  check('B5g. a beginner\'s Too easy on a 6 kg raise: the weight stays, two more reps on every set (never a +33% jump)',
-    rec?.weightKg === 6 && rec.didProgress === false && rec.repsTarget === 14 && /reps first/.test(rec.note) && !/up a step/.test(rec.note), rec)
+  check('B5g. a beginner\'s Too easy on a 6 kg raise: the weight stays and the reps go to 20 before a +33% jump (was 14, 22 Dec 2026)',
+    rec?.weightKg === 6 && rec.didProgress === false && rec.repsTarget === 20 && /reps first/.test(rec.note) && !/up a step/.test(rec.note), rec)
   const card = cardLoadFor(rec!, { printedKg: 6, printedThenKg: 6, todayIsDeload: false, lastWasDeload: false }, LAT)
-  check('B5h. through the card: 6 kg, the row widened to 14', card.weightKg === 6 && card.repsTarget === 14, card)
+  check('B5h. through the card: 6 kg, the row aims two past last time\'s 12 on the way to 20', card.weightKg === 6 && card.repsTarget === 20 && card.repsRow?.join() === '10,14', card)
   // R5b (the lead's second review): the plan's next number one step up is the kept-up branch's raise; reps first wins.
   const stepUp = 6 + stepAt6
   const cardUp = cardLoadFor(rec!, { printedKg: stepUp, printedThenKg: 6, todayIsDeload: false, lastWasDeload: false }, LAT)
-  check('B5r. R5b: with the plan printing one step up and the last session kept up, reps first still wins: 6 kg, 14 reps (the kept-up branch binds)',
-    cardUp.weightKg === 6 && cardUp.repsTarget === 14, { stepUp, cardUp })
+  check('B5r. R5b: with the plan printing one step up and the last session kept up, reps first still wins: 6 kg, 20 reps (the kept-up branch binds)',
+    cardUp.weightKg === 6 && cardUp.repsTarget === 20, { stepUp, cardUp })
   // R5a: from 28 weeks pregnant, Too easy holds, and every sentence says so.
   const late = { experience: 'intermediate', flaggedJoints: [], otherInjury: false, pregnant: true, latePregnant: true }
   const heldStep = tooEasyBarredStep(100, BENCH, late as never, 10)

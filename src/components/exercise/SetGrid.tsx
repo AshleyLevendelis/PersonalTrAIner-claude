@@ -147,6 +147,8 @@ export interface SetGridProps {
   ignoreLastTime?: boolean
   /** No weight goes UP by itself today: from 28 weeks pregnant, or a lift eased for being away (set-nudge noUp). */
   noHeavierToday?: boolean
+  /** The reps on every set the card says will move the weight (reps first on a small load), so the effort line agrees. */
+  repsPromise?: number
   /**
    * A BODYWEIGHT LIFT COUNTED IN REPS (bodyweight-progression.ts, 4 Dec 2026): the effort answer speaks of a harder
    * version, not a weight, and a set 3+ reps over the top makes the next set the harder option. `addedLoad` is what
@@ -214,6 +216,7 @@ export function SetGrid({
   askEffort = false,
   ignoreLastTime = false,
   noHeavierToday = false,
+  repsPromise,
   bodyweightLift = null,
   profile,
   onSetCompleted,
@@ -306,7 +309,8 @@ export function SetGrid({
   const felt = lastWorkingLog ? effortFromRpe(lastWorkingLog.rpe) : null
   // WHAT TOO EASY WILL DO FOR HIM ON THIS LIFT (the lead's review of batch 1, 3a): the weight rule's own answer, so the
   // line never promises a 10% search to a lifter held to one step (or reps first on a small weight).
-  const easyMove = tooEasyMove(Math.max(0, ...existingLogs.map(l => Number(l.weight_kg) || 0)), exerciseName, lifterContextOf(profile) ?? {})
+  const easyMove = tooEasyMove(Math.max(0, ...existingLogs.map(l => Number(l.weight_kg) || 0)), exerciseName, lifterContextOf(profile) ?? {},
+    { reps: existingLogs.map(l => Number(l.reps_completed)), target: repsPromise })
   const sayEffort = (effort: LiftEffort) => {
     if (!lastWorkingLog || !profileId) return
     logSet({

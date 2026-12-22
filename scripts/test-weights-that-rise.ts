@@ -1,0 +1,349 @@
+// ---------------------------------------------------------------------------
+// THE WEIGHT GOES UP WHEN HE EARNED IT, AND NEVER FOR THE WRONG REASON (22 Dec 2026; docs/plans/weights-that-rise.md).
+// Every check asks what he sees or gets: the reps in the box, the weight and the range on the next card, the line under it.
+// The log is a fake database; the card is the app's own (todaysCardWeights, then liveRowExercise). A fixture chooses the
+// plan's weeks and what he logged, never what the card should make of them.
+//
+//   npm run test:weights-that-rise
+// ---------------------------------------------------------------------------
+process.env.TZ = 'UTC'
+import { setSupabaseClient } from '../src/lib/supabase'
+import { FakeDb, installMemoryStorage } from './sim-users/fake-db'
+import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
+import { effectiveLoadingCeilingKg, categorize } from '../src/lib/load-prescription'
+import { todaysCardWeights, liveRowExercise, nextSessionLines } from '../src/lib/todays-card-weights'
+import { layoffStatus } from '../src/lib/layoff'
+import { getLastWorkingSessionDate, getLastSessionSets, lastSessionReader } from '../src/lib/set-log-store'
+import { blankWeightFor, blankWorkingRepsFor, carriedWeightFor } from '../src/lib/set-row'
+import { setNudgeFor } from '../src/lib/set-nudge'
+import { repsFirstTarget } from '../src/lib/reps-first'
+import { tooEasyMove } from '../src/lib/progression-engine'
+import { stuckLiftReads } from '../src/lib/progression-reads'
+import { readFileSync } from 'node:fs'
+import { tirednessBuilding } from '../src/lib/coach-patterns'
+import { MAIN_LIFT_VARIATIONS, VARIATION_SHARE } from '../src/lib/main-lift-variation'
+import { EFFORT_RPE, PROBE_RPE, type LiftEffort } from '../src/lib/lift-effort'
+import { setDevClockOverride } from '../src/lib/dev-clock'
+import type { Exercise, MesocycleWeek, UserProfile } from '../src/lib/types'
+
+let ran = 0, failures = 0
+const check = (label: string, ok: boolean, detail?: unknown) => { ran++; if (!ok) failures++; console.log(`  ${ok ? 'ok' : 'FAIL'}: ${label}${ok || detail === undefined ? '' : ` — ${JSON.stringify(detail).slice(0, 420)}`}`) }
+
+installMemoryStorage()
+const db = new FakeDb(); setSupabaseClient(db.client() as never)
+const START = '2026-10-05' // a Monday
+const addDays = (d: string, n: number) => { const x = new Date(`${d}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10) }
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+const dateOf = (week: number, day: string) => addDays(START, (week - 1) * 7 + DAYS.indexOf(day))
+const person = (o: Partial<UserProfile> = {}): UserProfile => ({ id: 'p', age: 32, gender: 'male', height_cm: 178, weight_kg: 82, activity_level: 'moderate', fitness_goal: 'hypertrophy', equipment_access: 'full_gym',
+  injuries: [], health_conditions: [], training_style: 'hybrid', training_experience: 'intermediate', session_duration_preference: '45-60', recovery_capacity: 'moderate', ...o } as unknown as UserProfile)
+
+type Slot = { kg: number; reps: string; sets?: number }
+/** A plan of eight weeks (week 1 the testing week, 4 and 8 deloads), one lift a day; `slot` says what each week prints. */
+const plan = (lifts: { day: string; name: string; tier?: string; slot: (week: number) => Slot | null }[]): MesocycleWeek[] => Array.from({ length: 16 }, (_, i) => {
+  const w = i + 1
+  return { week_number: w, block_number: Math.ceil(w / 4), week_in_block: ((w - 1) % 4) + 1, is_deload: w % 4 === 0, isCalibrationWeek: w === 1, phase_label: 'Hypertrophy',
+    days: DAYS.map(day => ({ day, title: day, exercises: lifts.filter(l => l.day === day).flatMap(l => { const s = l.slot(w); return s ? [{ id: getExerciseId(l.name), name: l.name, sets: s.sets ?? 3, reps: s.reps, rest: '90s',
+      tier: l.tier ?? 'tier_3_accessory', intensity: 'RPE 8', suggested_load_kg: s.kg, suggested_load: `${s.kg}kg`, per_set_load: Array.from({ length: s.sets ?? 3 }, (_, k) => ({ set_number: k + 1, load_kg: s.kg, display: `${s.kg}kg` })) } as unknown as Exercise] : [] }) })) } as unknown as MesocycleWeek
+})
+let minute = 0
+const log = (date: string, name: string, sets: [number, number][], effort?: LiftEffort | null, rpes?: (number | null)[]) => {
+  const sid = `s|${date}`
+  if (!db.table('workout_sessions').some((r: { id?: unknown }) => r.id === sid)) db.table('workout_sessions').push({ id: sid, profile_id: 'p', date })
+  sets.forEach(([kg, reps], i) => db.table('exercise_set_logs').push({ session_id: sid, user_id: 'p', exercise_id: getExerciseId(name), exercise_name: name, set_number: i + 1, weight_kg: kg, reps_completed: reps,
+    rpe: rpes ? rpes[i] : i === sets.length - 1 && effort ? EFFORT_RPE[effort] : null, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'reps', added_load_kg: null, completed_at: `${date}T18:${String(minute++ % 60).padStart(2, '0')}:00Z` }))
+}
+const fresh = () => { db.reset(); localStorage.clear() }
+const same = (kg: number, reps: number, n = 3): [number, number][] => Array.from({ length: n }, () => [kg, reps])
+/** The row he sees for a lift on a date: the weight, the range, the line. */
+async function card(m: MesocycleWeek[], week: number, day: string, name: string, profile = person()) {
+  const date = dateOf(week, day)
+  setDevClockOverride('p', date)
+  const wk = m.find(w => w.week_number === week)!, workout = wk.days.find(d => d.day === day)!
+  const layoff = layoffStatus(await getLastWorkingSessionDate('p', date), date)
+  const input = { profileId: 'p', today: date, liveWeek: week, workout, liveWeekPlan: wk.days, mesocycle: m, planCreatedAt: `${START}T08:00:00`, currentWeek: wk, profile, layoff }
+  const w = await todaysCardWeights(input)
+  const row = liveRowExercise(workout.exercises.find(e => e.name === name)!, { progressedLoads: w.loads, progressedAddedLoads: w.added, layoff, profile, notes: w.notes }).rowEx
+  return { kg: row.suggested_load_kg!, reps: row.reps, note: w.notes[name]?.note ?? '', find: !!w.notes[name]?.findWeight, input }
+}
+const named = (note: string) => Number(/(\d+) on every set, then up/.exec(note)?.[1] ?? NaN)
+
+console.log('\n[1] What the empty reps box holds')
+{
+  const box = (o: { set?: number; range: string; last?: number; logged?: [number, number][]; typed?: number; nudged?: boolean; plan?: number }) => {
+    const logged = (o.logged ?? []).map(([kg, reps], i) => ({ set_number: i + 1, weight_kg: kg, reps_completed: reps, is_bodyweight: false }))
+    const set = o.set ?? 1
+    return blankWorkingRepsFor({ setNumber: set, blank: blankWeightFor({ carry: carriedWeightFor(set, logged), planKg: o.plan ?? 14, lastTimeKg: o.last != null ? 14 : null, fallback: '' }), nudged: !!o.nudged, typedKg: o.typed ?? null, loggedWorkingSets: logged, lastTimeReps: o.last ?? null, prescribedReps: o.range })
+  }
+  check('1a. 15-17 today, last time 14 kg x 15: the first set offers 17, today\'s top (the audit\'s lateral lunge)', box({ range: '15-17', last: 15 }) === '17', box({ range: '15-17', last: 15 }))
+  check('1b. 12-14 today, last time x 10: 14, never the 10 under the range', box({ range: '12-14', last: 10 }) === '14')
+  check('1c. a later set copies the set just done', box({ set: 2, range: '12-14', logged: [[14, 13]] }) === '13')
+  check('1d. ...never under the bottom of today\'s range', box({ set: 2, range: '12-14', logged: [[14, 10]] }) === '12')
+  check('1e. ...never past the top', box({ set: 2, range: '12-14', logged: [[14, 18]] }) === '14')
+  check('1f. the same weight filled in by the testing week copies too, held to the range', box({ set: 2, range: '8-10', logged: [[14, 9]], typed: 14 }) === '9' && box({ set: 2, range: '8-10', logged: [[14, 5]], typed: 14 }) === '8')
+  check('1g. a hold keeps last time\'s seconds (no rep range to aim at)', box({ range: '30-45s', last: 40 }) === '40')
+  // AN UNTYPED TICK NEVER CUTS A WEIGHT: whatever he did last time, tick set 1 as offered and set 2 as offered.
+  const cut: string[] = []
+  let asked = 0
+  for (const range of ['6-8', '8-10', '10-15', '13-15', '15-17']) for (let last = 1; last <= 20; last++) for (const kg of [6, 14, 22, 60]) {
+    const one = Number(box({ range, last, plan: 14 }))
+    const entry = getExerciseEntry(kg > 30 ? 'Barbell Bench Press' : 'Incline Dumbbell Press')
+    const logged = [{ set_number: 1, weight_kg: kg, reps_completed: one, is_bodyweight: false }]
+    const n = setNudgeFor({ setNumber: 2, loggedWorkingSets: logged, prescribedReps: range, entry, profile: person(), enabled: true })
+    asked++
+    if (n) cut.push(`${range} last ${last} at ${kg}: ${n.direction} ${n.kg}`)
+  }
+  check(`1h. a tap on what the box holds never moves the next set (${asked} cases)`, asked === 400 && cut.length === 0, cut.slice(0, 4))
+}
+
+const RAISE = 'Cable Lateral Raises'
+// The printed plan climbs the reps each week and drops the weight for the deload, as generation does.
+const raises = (kg: number, open = [10, 13]) => plan([{ day: 'Tuesday', name: RAISE, slot: w => {
+  const block = Math.ceil(w / 4) - 1, wk = (w - 1) % 4, lo = open[block % open.length]
+  return w % 4 === 0 ? { kg: Math.max(2.5, kg - 2.5), reps: `${lo}-${lo + 5}`, sets: 2 } : { kg, reps: `${lo + 2 * Math.max(0, wk - (block === 0 ? 1 : 0))}-${lo + 5 + 2 * Math.max(0, wk - (block === 0 ? 1 : 0))}` }
+} }])
+
+console.log('\n[2] "N on every set, then up" names a number that stays, and is kept')
+{
+  const m = raises(10)
+  check('2a. the plan under test does climb its reps (the fixture binds)', m[1].days[1].exercises[0].reps === '10-15' && m[2].days[1].exercises[0].reps === '12-17' && m[5].days[1].exercises[0].reps === '15-20')
+  const N = repsFirstTarget(10, 2.5, [10, 15])
+  fresh(); log(dateOf(2, 'Tuesday'), RAISE, same(10, 13))
+  const w3 = await card(m, 3, 'Tuesday', RAISE)
+  check(`2b. week 3: the same weight, and one number (${N})`, w3.kg === 10 && named(w3.note) === N, w3)
+  check('2c. ...the row starts at the block\'s own bottom, not the plan\'s climbed 12', w3.reps.startsWith('10-'), w3.reps)
+  log(dateOf(3, 'Tuesday'), RAISE, same(10, 14)); log(dateOf(4, 'Tuesday'), RAISE, same(7.5, 15, 2))
+  const w5 = await card(m, 5, 'Tuesday', RAISE)
+  check('2d. over the deload, into a block that asks for more reps: the same weight, the same number', w5.kg === 10 && named(w5.note) === N, w5)
+  log(dateOf(5, 'Tuesday'), RAISE, same(10, 15))
+  const w6 = await card(m, 6, 'Tuesday', RAISE)
+  check('2e. ...and the week after', w6.kg === 10 && named(w6.note) === N, w6)
+  check('2f. a set inside the range it opened at is never "short", though the plan\'s week printed 13 and up', !/short/i.test(w6.note), w6.note)
+  log(dateOf(6, 'Tuesday'), RAISE, same(10, N))
+  const w7 = await card(m, 7, 'Tuesday', RAISE)
+  check('2g. reached on every set: one real step, 12.5 kg', w7.kg === 12.5, w7)
+  check('2h. ...with the reps back at a bottom he can do, not the plan\'s climbed 17', Number(w7.reps.split('-')[0]) <= 13, w7.reps)
+  fresh(); log(dateOf(2, 'Tuesday'), RAISE, same(10, 14)); log(dateOf(3, 'Tuesday'), RAISE, [[10, N], [10, N], [10, N - 1]])
+  log(dateOf(4, 'Tuesday'), RAISE, same(7.5, 15, 2))
+  check('2i. one set short of the number: the weight waits', (await card(m, 5, 'Tuesday', RAISE)).kg === 10)
+  fresh(); log(dateOf(2, 'Tuesday'), RAISE, same(10, 15)); log(dateOf(3, 'Tuesday'), RAISE, same(10, N)); log(dateOf(4, 'Tuesday'), RAISE, same(7.5, 15, 2))
+  const after = await card(m, 5, 'Tuesday', RAISE)
+  check('2j. reached in the last week before a deload: the step is there after it', after.kg === 12.5 && /deload/i.test(after.note), after)
+  fresh(); log(dateOf(5, 'Tuesday'), RAISE, same(10, 20))
+  const missed = await card(m, 7, 'Tuesday', RAISE)
+  check('2k. ...and after a missed week (14 days since the lift)', missed.kg === 12.5, missed)
+  const long = plan([{ day: 'Tuesday', name: RAISE, slot: w => ({ kg: 10, reps: w % 4 === 0 ? '10-15' : '10-15' }) }])
+  fresh(); log(dateOf(3, 'Tuesday'), RAISE, same(10, N))
+  const back = await card(long, 6, 'Tuesday', RAISE)
+  check('2l. three weeks away: not a step (the easing after a break stands)', back.kg <= 10, back)
+  fresh(); log(addDays(dateOf(5, 'Tuesday'), -2), RAISE, same(10, N))
+  const hold = await card(long, 7, 'Tuesday', RAISE)
+  check('2m. 16 days away: the weight repeats, and the line says the step comes next', hold.kg === 10 && /step you earned comes next session/.test(hold.note), hold)
+  log(dateOf(7, 'Tuesday'), RAISE, same(10, 12))
+  const next = await card(plan([{ day: 'Tuesday', name: RAISE, slot: () => ({ kg: 10, reps: '10-15' }) }]).map(w => ({ ...w, is_deload: false })), 8, 'Tuesday', RAISE)
+  check('2n. ...and it does', next.kg === 12.5, next)
+  fresh(); log(dateOf(2, 'Tuesday'), RAISE, same(5, 12))
+  const light = await card(raises(5), 3, 'Tuesday', RAISE)
+  check('2o. a 5 kg raise, where the pin is half the weight: 20, said from the start', light.kg === 5 && named(light.note) === 20, light)
+  fresh(); log(dateOf(2, 'Tuesday'), RAISE, same(10, N), 'hard')
+  check('2p. Too hard holds, whatever the reps', (await card(m, 3, 'Tuesday', RAISE)).kg === 10)
+}
+
+console.log('\n[3] "Too easy" never gives less than any other answer')
+{
+  const worse: string[] = []
+  let asked = 0
+  const LIFTS: [string, number[], [number, number]][] = [['Deadlifts', [27.5, 40, 60], [8, 10]], ['Barbell Bench Press', [20, 30, 60], [8, 10]], ['Lateral Raises', [4, 8, 12], [10, 15]], ['Incline Dumbbell Press', [6, 14, 26], [8, 12]], [RAISE, [5, 10, 20], [10, 15]]]
+  const WHO: Partial<UserProfile>[] = [{ training_experience: 'beginner' }, { training_experience: 'novice' }, {}, { injuries: ['shoulder_impingement'] as never }, { training_experience: undefined as never }]
+  for (const who of WHO) for (const [name, kgs, [lo, hi]] of LIFTS) for (const kg of kgs) for (const reps of [lo, hi, hi + 2, hi + 4, 25]) {
+    const m = plan([{ day: 'Tuesday', name, slot: w => ({ kg, reps: `${lo + ((w - 1) % 4)}-${hi + ((w - 1) % 4)}` }) }])
+    const got: Record<string, number> = {}
+    for (const effort of ['easy', 'right', null] as const) {
+      fresh(); log(dateOf(2, 'Tuesday'), name, same(kg, reps), effort); log(dateOf(3, 'Tuesday'), name, same(kg, reps), effort)
+      got[String(effort)] = (await card(m.map(w => ({ ...w, is_deload: false })), 4, 'Tuesday', name, person(who))).kg
+    }
+    asked++
+    if (got.easy < got.right || got.easy < got.null) worse.push(`${JSON.stringify(who)} ${name} ${kg}x${reps}: ${JSON.stringify(got)}`)
+  }
+  check(`3a. ${asked} cases over five lifters, five lifts, three weights and five rep counts`, asked === 375 && worse.length === 0, worse.slice(0, 3))
+  const dl = plan([{ day: 'Monday', name: 'Deadlifts', tier: 'tier_1_primary', slot: () => ({ kg: 27.5, reps: '8-10' }) }])
+  fresh(); log(dateOf(2, 'Monday'), 'Deadlifts', same(27.5, 14), 'easy')
+  const beg = await card(dl, 3, 'Monday', 'Deadlifts', person({ training_experience: 'beginner' }))
+  check('3b. a beginner\'s 27.5 kg deadlift, 14s and Too easy: 30 kg (it had stayed at 27.5 for good)', beg.kg === 30, beg)
+}
+
+{
+  // THE LINE UNDER THE ANSWER AND THE COACH SAY THE SAME THING AS THE CARD.
+  const BEGINNER = { experience: 'beginner', flaggedJoints: [] } as const
+  check('3c. short of the number, Too easy says reps first; at it, one step', tooEasyMove(10, RAISE, BEGINNER, { reps: [18, 17, 18], target: 18 }) === 'reps_first' && tooEasyMove(10, RAISE, BEGINNER, { reps: [18, 18, 18], target: 18 }) === 'step')
+  const row = readFileSync('src/components/exercise/ExerciseRow.tsx', 'utf8'), grid = readFileSync('src/components/exercise/SetGrid.tsx', 'utf8')
+  check('3d. the card hands its number to the row that asks (source)', /repsPromise=\{progressionNote\?\.promise\}/.test(row) && /target: repsPromise \}/.test(grid))
+  const m = raises(10)
+  fresh(); for (const w of [5, 6]) log(dateOf(w, 'Tuesday'), RAISE, same(10, 14)); log(dateOf(7, 'Tuesday'), RAISE, same(10, 14))
+  const onCard = named((await card(m.map(w => ({ ...w, is_deload: false })), 8, 'Tuesday', RAISE)).note)
+  const sets = [5, 6, 7].flatMap(w => [1, 2, 3].map(n => ({ date: dateOf(w, 'Tuesday'), exercise_name: RAISE, set_number: n, weight_kg: 10, reps_completed: 14, unit: 'reps' })))
+  const lift = m[4].days[1].exercises[0]
+  const reads = stuckLiftReads({ sets, prescribed: (_n, date) => { const w = [5, 6, 7].find(x => dateOf(x, 'Tuesday') === date); const e = w ? m[w - 1].days[1].exercises[0] : lift; const [lo, hi] = e.reps.split('-').map(Number); return { weightKg: 10, repsMin: lo, repsMax: hi } }, weekKind: 'loading', mainLift: () => false, today: dateOf(8, 'Tuesday'), lifter: null })
+  check('3e. a stuck raise: the number the coach names is the number on the card', reads.length === 1 && Number.isFinite(onCard) && reads[0].repsTop === onCard, { coach: reads[0]?.repsTop, onCard })
+}
+
+console.log('\n[4] The weight he proved, never a heavy try')
+{
+  const BENCH = 'Barbell Bench Press'
+  const m = plan([{ day: 'Monday', name: BENCH, tier: 'tier_1_primary', slot: () => ({ kg: 60, reps: '6-8', sets: 4 }) }])
+  fresh(); log(dateOf(5, 'Monday'), BENCH, [...same(60, 7, 4), [80, 1]])
+  const single = await card(m, 6, 'Monday', BENCH)
+  check('4a. 60 x 7 four times, then a single at 80: next week 60, not 80', single.kg === 60, single)
+  fresh(); log(dateOf(5, 'Monday'), BENCH, [[60, 8], [60, 8], [60, 8], [70, 3]])
+  const last = await card(m, 6, 'Monday', BENCH)
+  check('4b. the last planned set taken up to 70 x 3: 60, and he is not told he fell short', last.kg === 60 && !/short/i.test(last.note) && /70kg stopped at 3/.test(last.note), last)
+  fresh(); log(dateOf(5, 'Monday'), BENCH, [...same(60, 8, 4), [40, 15]])
+  check('4c. a lighter set added at the end takes nothing back: 62.5', (await card(m, 6, 'Monday', BENCH)).kg === 62.5)
+  fresh(); log(dateOf(5, 'Monday'), BENCH, [[65, 4], [60, 8], [60, 8], [60, 7]])
+  check('4d. 65 was too much and 60 was right: 60', (await card(m, 6, 'Monday', BENCH)).kg === 60)
+  fresh(); log(dateOf(5, 'Monday'), BENCH, same(60, 5, 4))
+  check('4e. short on every set: the same weight again', (await card(m, 6, 'Monday', BENCH)).kg === 60)
+  fresh(); log(dateOf(5, 'Monday'), BENCH, [[60, 8], [60, 7], [60, 7], [60, 6]])
+  const said = await card(m, 6, 'Monday', BENCH)
+  check('4f. the line says what he did and today\'s target, never a rep count he did not reach', /Last time: 8, 7, 7, 6 reps\. 8 on every set moves the weight up/.test(said.note) && !/every set got|next time/.test(said.note), said.note)
+}
+
+console.log('\n[5] A few easy sets of his own never take back a step')
+{
+  const PULL = 'Close-Grip Lat Pulldown'
+  const m = plan([{ day: 'Tuesday', name: PULL, slot: () => ({ kg: 60, reps: '8-10' }) }])
+  const top = () => { fresh(); log(dateOf(5, 'Tuesday'), PULL, same(60, 8)); log(dateOf(6, 'Tuesday'), PULL, same(60, 10)) }
+  top(); const earned = (await card(m, 7, 'Tuesday', PULL)).kg
+  check('5a. the step is earned on the plan\'s day (the fixture binds)', earned > 60, earned)
+  top(); log(dateOf(6, 'Saturday'), PULL, same(60, 10, 2))
+  const two = await card(m, 7, 'Tuesday', PULL)
+  check('5b. two easy sets on Saturday: the step stands, and nothing says he stopped early', two.kg === earned && !/stopped after/.test(two.note), two)
+  top(); log(dateOf(6, 'Saturday'), PULL, same(60, 8))
+  check('5c. three easy sets on Saturday: the step stands', (await card(m, 7, 'Tuesday', PULL)).kg === earned)
+  top(); log(dateOf(6, 'Saturday'), PULL, same(60, 5))
+  check('5d. a failed session at the plan\'s weight still counts: no step', (await card(m, 7, 'Tuesday', PULL)).kg === 60)
+  top(); log(dateOf(6, 'Saturday'), PULL, same(70, 8))
+  check('5e. heavier for reps in the range is evidence: at least that weight', (await card(m, 7, 'Tuesday', PULL)).kg >= 70)
+  top(); log(dateOf(6, 'Saturday'), PULL, same(100, 2))
+  check('5f. three heavy doubles are not next week\'s weight', (await card(m, 7, 'Tuesday', PULL)).kg === earned)
+}
+
+console.log('\n[6] The same lift on two days at two rep ranges')
+{
+  const PULL = 'Close-Grip Lat Pulldown'
+  const m = plan([{ day: 'Tuesday', name: PULL, slot: () => ({ kg: 60, reps: '8-10' }) }, { day: 'Friday', name: PULL, slot: w => (w >= 6 ? { kg: 50, reps: '11-13' } : null) }])
+  fresh(); log(dateOf(5, 'Tuesday'), PULL, same(60, 9)); log(dateOf(6, 'Tuesday'), PULL, same(60, 9))
+  const fri = await card(m, 6, 'Friday', PULL)
+  check('6a. the first Friday at 11-13 is priced from Tuesday\'s set in today\'s reps, not a step past it', fri.kg < 60 && fri.kg >= 50, fri)
+  log(dateOf(6, 'Friday'), PULL, same(50, 12))
+  const tue = await card(m, 7, 'Tuesday', PULL)
+  check('6b. next Tuesday reads last Tuesday: 60, not Friday\'s 50', tue.kg === 60, tue)
+  log(dateOf(7, 'Tuesday'), PULL, same(60, 9))
+  const fri2 = await card(m, 7, 'Friday', PULL)
+  check('6c. ...and Friday reads last Friday: 50', fri2.kg === 50, fri2)
+}
+
+console.log('\n[7] A main lift handed to its close variation')
+{
+  const m = plan([{ day: 'Monday', name: 'Trap Bar Deadlift', tier: 'tier_1_primary', slot: w => (w <= 8 ? { kg: 90, reps: '8-10' } : null) }, { day: 'Monday', name: 'Deadlifts', tier: 'tier_1_primary', slot: w => (w > 8 ? { kg: 90, reps: '8-10' } : null) }])
+  const done = (kg: number, reps: number, effort: LiftEffort | null) => { fresh(); for (const w of [6, 7]) log(dateOf(w, 'Monday'), 'Trap Bar Deadlift', same(kg, reps), effort); log(dateOf(8, 'Monday'), 'Trap Bar Deadlift', same(65, 10, 2)) }
+  done(110, 10, 'right')
+  const open = await card(m, 9, 'Monday', 'Deadlifts')
+  check('7a. 110 kg x 10 on the trap bar opens the deadlift near 100, not from nothing', open.kg >= 95 && open.kg < 110, open)
+  check('7b. ...as a find-your-weight session that names where it came from', open.find && /trap bar deadlift/.test(open.note), open.note)
+  const barred = await card(m, 9, 'Monday', 'Deadlifts', person({ training_experience: 'beginner' }))
+  check('7c. a lifter barred from catching up never opens above the printed 90', barred.kg === 90, barred)
+  done(60, 8, 'hard')
+  const weak = await card(m, 9, 'Monday', 'Deadlifts')
+  check('7d. his own set says less than the plan: less it is', weak.kg < 60, weak)
+  fresh(); log('2026-08-01', 'Trap Bar Deadlift', same(110, 10))
+  const old = await card(m, 9, 'Monday', 'Deadlifts')
+  check('7e. a set from four months ago prices nothing', !/trap bar/.test(old.note) && old.kg <= 90, old)
+  const loaded = Object.keys(MAIN_LIFT_VARIATIONS).filter(n => !/-Ups/.test(n))
+  check('7f. every scheduled variation of a loaded lift has a share, and none is generous', loaded.length === 5 && loaded.every(n => MAIN_LIFT_VARIATIONS[n].every(v => { const s = VARIATION_SHARE[n]?.[v]; return s > 0.7 && s <= 1.1 })))
+}
+
+console.log('\n[8] At the heaviest his kit has')
+{
+  const THRUST = 'Dumbbell Hip Thrust'
+  const kit = person({ equipment_access: 'home_gym', max_dumbbell_kg: 24 } as never)
+  const entry = getExerciseEntry(THRUST)!
+  const cap = effectiveLoadingCeilingKg(entry, categorize(entry), kit)
+  const m = plan([{ day: 'Monday', name: THRUST, slot: w => ({ kg: cap, reps: ['12-15', '10-12', '8-10', '6-8'][Math.ceil(w / 4) - 1] }) }])
+  fresh(); for (const w of [2, 3]) log(dateOf(w, 'Monday'), THRUST, same(cap, 15)); log(dateOf(4, 'Monday'), THRUST, same(16, 12, 2))
+  const b2 = await card(m, 5, 'Monday', THRUST, kit)
+  check(`8a. ${cap} kg x 15, then a block printing 10-12: 16 on every set, not 12`, b2.kg === cap && b2.reps.endsWith('-16') && !/then up/.test(b2.note), b2)
+  log(dateOf(5, 'Monday'), THRUST, same(cap, 20)); log(dateOf(6, 'Monday'), THRUST, same(cap, 20))
+  const top = await card(m, 7, 'Monday', THRUST, kit)
+  check('8b. ...and never past 20', top.reps.endsWith('-20'), top)
+}
+
+console.log('\n[9] Coming down')
+{
+  const PRESS = 'Incline Dumbbell Press'
+  const m = plan([{ day: 'Monday', name: PRESS, slot: () => ({ kg: 10, reps: '10-12' }) }])
+  fresh(); log(dateOf(5, 'Monday'), PRESS, same(10, 9), 'hard'); log(dateOf(6, 'Monday'), PRESS, same(10, 9), 'hard')
+  const held = await card(m, 7, 'Monday', PRESS)
+  check('9a. a rep short twice at 10 kg, where a step down is a fifth of the weight: it stays', held.kg === 10, held)
+  fresh(); log(dateOf(5, 'Monday'), PRESS, same(10, 5), 'hard'); log(dateOf(6, 'Monday'), PRESS, same(10, 5), 'hard')
+  check('9b. half the reps twice: down to 8', (await card(m, 7, 'Monday', PRESS)).kg === 8)
+  const b = plan([{ day: 'Monday', name: 'Barbell Bench Press', tier: 'tier_1_primary', slot: () => ({ kg: 60, reps: '6-8' }) }])
+  fresh(); log(dateOf(5, 'Monday'), 'Barbell Bench Press', same(60, 10), 'hard'); log(dateOf(6, 'Monday'), 'Barbell Bench Press', same(60, 10), 'hard')
+  const down = await card(b, 7, 'Monday', 'Barbell Bench Press')
+  check('9c. Too hard twice with every rep done still comes down a step (his 11 Nov ruling), and does not say he lost reps', down.kg === 57.5 && !/get the reps back/.test(down.note), down)
+  fresh(); log(dateOf(1, 'Monday'), 'Barbell Bench Press', same(60, 8), null, [PROBE_RPE.hard, PROBE_RPE.hard, PROBE_RPE.hard]); log(dateOf(2, 'Monday'), 'Barbell Bench Press', same(60, 7), 'hard')
+  check('9d. Hard in the testing week and Hard in week 2 is one hard session: held, not cut', (await card(b, 3, 'Monday', 'Barbell Bench Press')).kg === 60)
+  const probes = ['Deadlifts', 'Barbell Squats', 'Barbell Bench Press', RAISE].map(n => ({ date: '2026-10-05', exercise_name: n, weight_kg: 50, reps_completed: 8, rpe: PROBE_RPE.hard }))
+  check('9e. four "Hard" answers to the testing week\'s "How was set 1?" are not four lifts marked Too hard', tirednessBuilding(probes as never, '2026-10-07') === null && tirednessBuilding(probes.map(p => ({ ...p, rpe: EFFORT_RPE.hard })) as never, '2026-10-07') === 4)
+  const cable = getExerciseEntry(RAISE)!, sets = (kg: number, reps: number) => [{ set_number: 1, weight_kg: kg, reps_completed: reps, is_bodyweight: false }]
+  const nudge = (kg: number, reps: number, range = '10-15') => setNudgeFor({ setNumber: 2, loggedWorkingSets: sets(kg, reps), prescribedReps: range, entry: cable, profile: person(), enabled: true })
+  check('9f. 12 reps on a 14-17 at 5 kg does not halve the next set', nudge(5, 12, '14-17') === null, nudge(5, 12, '14-17'))
+  check('9g. ...three reps does', nudge(5, 3, '14-17')?.kg === 2.5)
+  check('9h. 18 on a 10-15 at 5 kg does not add half again; 20 does', nudge(5, 18) === null && nudge(5, 20)?.kg === 7.5, nudge(5, 20))
+}
+
+console.log('\n[10] A lift that comes back after weeks away')
+{
+  const ROW = 'Neutral-Grip Seated Cable Row'
+  const m = plan([{ day: 'Monday', name: ROW, slot: w => (w <= 4 ? { kg: 50, reps: '13-15' } : w >= 13 ? { kg: 60, reps: '8-10' } : null) }, { day: 'Monday', name: 'Lateral Raises', slot: () => ({ kg: 8, reps: '10-15' }) }])
+  fresh(); for (let w = 2; w <= 12; w++) log(dateOf(w, 'Monday'), 'Lateral Raises', same(8, 12)); for (const w of [2, 3]) log(dateOf(w, 'Monday'), ROW, same(50, 15))
+  const back = await card(m, 13, 'Monday', ROW)
+  check('10a. 50 kg x 15, ten weeks on, for 8-10: eased from what that set makes for 8-10, so over 80% of 50', back.kg > 40 && back.kg <= 50 && /Eased|Held/.test(back.note), back)
+}
+
+console.log('\n[11] The hard stops stand')
+{
+  const m = raises(10)
+  const mum = person({ gender: 'female', health_conditions: ['pregnancy'] as never, due_date: addDays(dateOf(7, 'Tuesday'), 60) } as never)
+  fresh(); log(dateOf(5, 'Tuesday'), RAISE, same(10, 20)); log(dateOf(6, 'Tuesday'), RAISE, same(10, 20), 'easy')
+  const held = await card(m, 7, 'Tuesday', RAISE, mum)
+  check('11a. from 28 weeks pregnant an earned step is not taken, "Too easy" or not: 10 kg', held.kg === 10, held)
+  fresh(); log(dateOf(5, 'Tuesday'), RAISE, same(10, 20)); log(dateOf(6, 'Tuesday'), RAISE, same(10, 20))
+  check('11a2. ...nor with no answer', (await card(m, 7, 'Tuesday', RAISE, mum)).kg === 10)
+  fresh(); log(dateOf(5, 'Tuesday'), RAISE, same(10, 20)); log(dateOf(6, 'Tuesday'), RAISE, same(10, 20))
+  const more: number[] = []
+  for (const who of [{ training_experience: 'beginner' }, { injuries: ['shoulder_impingement'] as never }, {}]) more.push((await card(m, 7, 'Tuesday', RAISE, person(who as never))).kg)
+  check('11b. an earned step is one step for anyone', more.every(kg => kg === 12.5), more)
+}
+
+console.log('\n[12] One answer everywhere, off one read')
+{
+  const m = raises(10)
+  for (const [reps, kg] of [[repsFirstTarget(10, 2.5, [13, 18]), 12.5], [15, 10]]) {
+    fresh(); log(dateOf(5, 'Tuesday'), RAISE, same(10, 15)); log(dateOf(6, 'Tuesday'), RAISE, same(10, reps))
+    const today = await card(m, 6, 'Tuesday', RAISE)
+    const lines = await nextSessionLines({ ...today.input, doneToday: new Set([RAISE]) })
+    const next = await card(m, 7, 'Tuesday', RAISE)
+    check(`12a. after ${reps} reps the finish card and the next card both say ${kg} kg`, next.kg === kg && lines.length === 1 && lines[0][1].note.includes(`${kg}kg`) && !/last time/i.test(lines[0][1].note), { note: lines[0]?.[1].note, next: next.kg })
+  }
+  // The reader the next weight looks back with gives what a fresh read for each date gives.
+  fresh(); for (let i = 0; i < 25; i++) log(addDays(START, i * 3), RAISE, same(10, 10 + (i % 5), 3))
+  const read = lastSessionReader('p', getExerciseId(RAISE)); const off: string[] = []
+  let before = addDays(START, 100), n = 0
+  for (;;) { const a = await read(before), b = await getLastSessionSets('p', getExerciseId(RAISE), before); if (JSON.stringify(a) !== JSON.stringify(b)) off.push(before); if (b.length === 0) break; n++; before = b[0].date }
+  check('12b. twenty-five sessions read back one by one, past the page\'s end: the same sessions', n === 25 && off.length === 0, { n, off })
+}
+
+console.log(`\n${ran} checks ran`)
+if (failures > 0) { console.log(`${failures} FAILED`); process.exit(1) }
+console.log('All weights-that-rise checks passed.')

@@ -22,6 +22,7 @@
 // restating it.
 // ---------------------------------------------------------------------------
 
+import { blankWeightFor, blankWorkingRepsFor } from '../src/lib/set-row'
 import { readFileSync, readdirSync, statSync } from 'fs'
 import { join, dirname, extname, sep } from 'path'
 import { existsSync as fileExists } from 'fs'
@@ -338,8 +339,9 @@ console.log('\nTHE SET STOP\'S PROMISE HAS TO BE KEEPABLE')
     // range. The tour's promise is unchanged — a blank box logs the number the
     // app asked for — so the check follows the promise, not the signature.
     check('...and reps has a prescribed fallback to make that true',
-      /const defaultRepsFor = \(\w+: SetRef\)/.test(grid) &&
-      /input\.reps \|\| blankRepsFor\((\w+)\)/.test(grid) && /return defaultRepsFor\(ref\)\s*\}/.test(grid))
+      // RE-ANCHORED 22 Dec 2026: the working set's blank is one function (set-row.ts), so it is asked, not read.
+      blankWorkingRepsFor({ setNumber: 1, blank: blankWeightFor({ carry: null, planKg: 20, lastTimeKg: null, fallback: '' }), nudged: false, loggedWorkingSets: [], prescribedReps: '8-10' }) === '10'
+      && /input\.reps \|\| blankRepsFor\((\w+)\)/.test(grid) && /return blankWorkingRepsFor\(/.test(grid))
     check('...and the reps box no longer suggests the value the save refuses',
       !/placeholder=\{ghost \? String\(ghost\.reps_completed\) : '0'\}/.test(grid))
   }

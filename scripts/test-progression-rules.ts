@@ -46,11 +46,11 @@ check('1i. the per-session cap: 5% on a 100 kg upper-body lift is two 2.5 kg ste
 check('1j. ...a 4 kg step on 60 kg (6.7%) is one step whatever the reps (5% cap, never below one)', stepsEarned({ ...base, lastWeightKg: 60, stepKg: 4, reps: [14, 14, 14], exposures: 1 }).steps === 1)
 check('1k. ...and a lower-body compound may take 10%', stepsEarned({ ...base, lastWeightKg: 100, stepKg: 5, reps: [13, 13, 13], exposures: 1, lowerBodyCompound: true }).steps === 2
   && stepsEarned({ ...base, lastWeightKg: 100, stepKg: 5, reps: [13, 13, 13], exposures: 1, lowerBodyCompound: false }).steps === 1)
-const small = stepsEarned({ ...base, lastWeightKg: 20, stepKg: 2, reps: [10, 10, 10] })
-check('1l. the small-load rule: a 2 kg step on 20 kg (10%) is reps first, no step', small.steps === 0 && small.why === 'reps_first', small)
-check('1m. ...until two past the top on every set, then one step', stepsEarned({ ...base, lastWeightKg: 20, stepKg: 2, reps: [12, 12, 12] }).steps === 1
-  && stepsEarned({ ...base, lastWeightKg: 20, stepKg: 2, reps: [12, 12, 11] }).steps === 0)
-check('1n. 8% exactly is not a small load', stepsEarned({ ...base, lastWeightKg: 25, stepKg: 2, reps: [10, 10, 10] }).why !== 'reps_first')
+// THE SMALL-LOAD RULE has its own reader since 22 Dec 2026 (reps-first.ts, isSmallLoad; held by test:weights-that-rise).
+const { isSmallLoad } = await import('../src/lib/progression-engine')
+check('1l. a 2 kg step on a 20 kg dumbbell (10%) is a small load; on 25 kg (8% exactly) it is not', isSmallLoad(20, 'Dumbbell Rows') && !isSmallLoad(25, 'Dumbbell Rows'))
+check('1m. a main lift\'s line is 12%, the printed plan\'s own: 2.5 kg on a 27.5 kg deadlift is an ordinary step, on the empty bar it is not',
+  !isSmallLoad(27.5, 'Deadlifts') && isSmallLoad(20, 'Barbell Bench Press'))
 
 console.log('\n[2] Back from a deload: from what he lifted before it (L1)')
 const plate = (kg: number) => Math.round(kg / 2.5) * 2.5
@@ -154,7 +154,10 @@ console.log('\n[7] Never above the range, and a bodyweight lift outgrown before 
   const { readFileSync } = await import('node:fs')
   const grid = readFileSync('src/components/exercise/SetGrid.tsx', 'utf8')
   const blank = grid.slice(grid.indexOf('const blankRepsFor = '), grid.indexOf('const drivingGhostFor = '))
-  check('7c. the box, its tick, the Log set button and the watch read ONE capped rule (blankRepsFor caps last time)', /cappedAtPrescribedTop\(String\(ghost\.reps_completed\), prescribedReps\)/.test(blank) && /data-next-reps=\{[^}]*blankRepsFor\(ref\)/.test(grid))
+  const { blankWorkingRepsFor, blankWeightFor } = await import('../src/lib/set-row')
+  check('7c. the box, its tick, the Log set button and the watch read ONE rule (blankWorkingRepsFor), which offers 8 where last time was 10 on a 6-8',
+    blankWorkingRepsFor({ setNumber: 1, blank: blankWeightFor({ carry: null, planKg: 20, lastTimeKg: 20, fallback: '' }), nudged: false, loggedWorkingSets: [], lastTimeReps: 10, prescribedReps: '6-8' }) === '8'
+    && /return blankWorkingRepsFor\(/.test(blank) && /data-next-reps=\{[^}]*blankRepsFor\(ref\)/.test(grid))
   // THE CARD, through the real function: Chin-Ups 6-8 every week; 10, 10 in block 1's last loading week; the deload; today
   // block 2's first week. Today must move on (a belt offered or more reps), never "aim for 8" again.
   const { todaysCardWeights } = await import('../src/lib/todays-card-weights')

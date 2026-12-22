@@ -201,7 +201,7 @@ async function main() {
   for (const b of behaviours) {
     const mine = [...lifts.values()].filter(rs => rs[0].b === b)
     const c = { inBlock: [0, 0], deload: [0, 0], away: [0, 0], broken: [] as string[] }
-    let never = 0, multi = 0, under = 0, cutAfterTap = 0, tappedSessions = 0, short = 0, light = 0, heavy = 0, load = 0, moves = 0, over = 0, ceilingDrop = 0, ceilingPairs = 0
+    let never = 0, multi = 0, under = 0, cutAfterTap = 0, tappedSessions = 0, short = 0, light = 0, heavy = 0, load = 0, moves = 0, over = 0, ceilingDrop = 0, ceilingPairs = 0, held = 0, away = 0
     for (const rs of mine) {
       const ld = loading(rs)
       ld.forEach((r, i) => {
@@ -213,14 +213,18 @@ async function main() {
         if (r.tapped.every(Boolean) && b === 'ticks') { tappedSessions++; if (r.box.some(x => x < r.lo)) under++; if (r.kg.some((kg, s) => s > 0 && kg < r.kg[s - 1])) cutAfterTap++ }
         if (n) {
           const p = promisedReps(r.note)
+          // THE NUMBER THAT MOVES AWAY: the same weight next time, and a higher number named for it.
+          const q = promisedReps(n.note)
+          if (p != null && q != null && Math.abs(n.card - r.card) < 0.01) { held++; if (q > p) away++ }
           if (p != null && r.did.every(x => x >= p) && r.effort !== 'hard' && !r.atCeiling) {
             const slot = daysApart(r.date, n.date) > 20 ? c.away : n.block === r.block ? c.inBlock : c.deload
             slot[0]++
             if (n.card > r.card + 0.01) slot[1]++
             else c.broken.push(`${r.who} ${r.lift} w${r.week} ${r.card}kg "${p}" did ${r.did.join('/')} -> w${n.week} ${n.card}kg x${n.reps}: ${n.note}`)
           }
-          // ONE SESSION'S MOVE: the card against the heaviest he did for the bottom of the range last time.
-          const good = r.kg.filter((_, s) => r.did[s] >= r.lo)
+          // ONE SESSION'S MOVE: the card against the heaviest he did last time for the bottom of the range, or within two reps
+          // of it (a top set one rep short is the weight he is on; a single at 80 is not).
+          const good = r.kg.filter((_, s) => r.did[s] >= r.lo - 2)
           const base = Math.max(...(good.length ? good : r.kg))
           if (n.card > base + 0.01 && !n.first && !n.find) {
             moves++
@@ -231,9 +235,9 @@ async function main() {
           if (r.atCeiling && n.atCeiling && n.card >= r.card) { ceilingPairs++; if (n.hi < r.hi) ceilingDrop++ }
         }
       })
-      if (!rs[0].main && ld.length >= 4) { multi++; if (Math.max(...ld.map(r => r.card)) <= ld[0].card + 0.01 && !ld[0].atCeiling) never++ }
+      if (!rs[0].main && ld.length >= 4) { multi++; if (Math.max(...ld.map(r => r.card)) <= ld[0].card + 0.01 && !ld[0].atCeiling) { never++; if (process.argv.includes('--never')) console.log(`      never rose: ${rs[0].who}/${b} ${rs[0].lift} ${ld.map(r => `w${r.week}:${r.card}x${r.reps}[${r.did.join('/')}]${r.gap.toFixed(2)}`).join(' ')}`) } }
     }
-    console.log(`  ${b.padEnd(7)} in the block ${pct(c.inBlock[1], c.inBlock[0])}, over a deload or a missed week ${pct(c.deload[1], c.deload[0])}, after 3+ weeks off the lift ${pct(c.away[1], c.away[0])} | accessories (4+ loading sessions) that never rose ${pct(never, multi)} | sessions short of the card's range ${pct(short, load)} | over 15% light ${pct(light, load)} | 2+ reps under the range even fresh ${pct(heavy, load)} | moves up ${moves}, above the cap ${over} | at the kit's ceiling, reps fell ${pct(ceilingDrop, ceilingPairs)}${b === 'ticks' ? ` | tapped as offered ${tappedSessions}: box under the range ${under}, weight cut after a tap ${cutAfterTap}` : ''}`)
+    console.log(`  ${b.padEnd(7)} in the block ${pct(c.inBlock[1], c.inBlock[0])}, over a deload or a missed week ${pct(c.deload[1], c.deload[0])}, after 3+ weeks off the lift ${pct(c.away[1], c.away[0])} | the number rose while the weight held ${pct(away, held)} | accessories (4+ loading sessions) that never rose ${pct(never, multi)} | sessions short of the card's range ${pct(short, load)} | over 15% light ${pct(light, load)} | 2+ reps under the range even fresh ${pct(heavy, load)} | moves up ${moves}, above the cap ${over} | at the kit's ceiling, reps fell ${pct(ceilingDrop, ceilingPairs)}${b === 'ticks' ? ` | tapped as offered ${tappedSessions}: box under the range ${under}, weight cut after a tap ${cutAfterTap}` : ''}`)
     if (process.argv.includes('--broken')) console.log(c.broken.slice(0, 12).map(x => `      ${x}`).join('\n'))
   }
   if (above.length) { console.log(`\nMOVES ABOVE THE CAP (${above.length}; first 15)`); console.log(above.slice(0, 15).map(x => `  ${x}`).join('\n')) }

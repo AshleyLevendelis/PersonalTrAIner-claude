@@ -288,8 +288,14 @@ async function main() {
     : 2.5
   const rec = await getDoubleProgressionRecommendation(userId, bench, W2, 12)
   check('recommendation exists for week 2', rec != null)
-  check('all-sets-at-top -> didProgress', rec?.didProgress === true, rec ?? undefined)
-  check(`progressed weight = max(62.5) + equipment increment (${expectedIncrement})`, rec?.weightKg === expectedBase + expectedIncrement, rec?.weightKg)
+  // RE-ANCHORED 22 Dec 2026 (docs/plans/weights-that-rise.md): set 3 went back to 60 after set 2's 62.5, so 62.5 is the
+  // weight for next week and not yet a step past it. Done at 62.5 on that set too, the step is earned.
+  check('one set at 62.5 and back to 60 after it: next week is 62.5 on every set', rec?.didProgress === false && rec.weightKg === expectedBase, rec ?? undefined)
+  saveSet({ userId, date: W1, weekNumber: 1, day, exerciseId: benchId, exerciseName: bench, setNumber: 3, weightKg: 62.5, repsCompleted: 12 })
+  await flushPending()
+  const recUp = await getDoubleProgressionRecommendation(userId, bench, W2, 12)
+  check('all-sets-at-top -> didProgress', recUp?.didProgress === true, recUp ?? undefined)
+  check(`progressed weight = max(62.5) + equipment increment (${expectedIncrement})`, recUp?.weightKg === expectedBase + expectedIncrement, recUp?.weightKg)
 
   // Not-all-at-top -> hold at last weight
   const rows2 = 'Cable Rows'

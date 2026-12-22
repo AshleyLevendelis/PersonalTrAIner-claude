@@ -1834,7 +1834,7 @@ export function effortLine(effort: 'easy' | 'right' | 'hard',
   if (effort === 'easy') {
     if (easyMove === 'hold') return 'From 28 weeks your weights hold, so it stays at this weight.'
     if (easyMove === 'step') return 'Next time goes up one step.'
-    if (easyMove === 'reps_first') return 'Next time keeps this weight and adds reps first: one step is a big jump here.'
+    if (easyMove === 'reps_first') return 'Next time: reps first, then the weight. One step is a big jump here.'
     return 'Next time starts heavier and finds your weight.'
   }
   if (effort === 'right') return 'Good. Keep this up and the weight goes up.'

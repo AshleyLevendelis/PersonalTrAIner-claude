@@ -401,12 +401,14 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
         const last = holdAnchors[name] ?? load.lastWeightKg
         // ...SAID IN TODAY'S REPS (22 Dec 2026): a row done at 25 kg x 15 comes back for 8-10, and 80% of 25 was less weight
         // AND fewer reps than before. The easing is of the weight that set makes for today's reps, never above what he lifted.
-        const inToday = kept ? undefined : beforeDeload && todayRange && !(beforeDeload.low === todayRange[0] && beforeDeload.high === todayRange[1])
+        const inToday = kept && lay.factor === 1 ? undefined : beforeDeload && todayRange && !(beforeDeload.low === todayRange[0] && beforeDeload.high === todayRange[1])
           ? saidForRange(name, beforeDeload.sets.filter(x => x.kg <= last), beforeDeload.effort, todayRange) ?? undefined : load.saidTodayKg
         const eased = Math.min(last, layoffWeightFrom(inToday ?? last, lay, getExerciseEntry(name)))
         nextLoads[name] = eased
         nextNotes[name] = { note: `${say(last, eased)}${load.earned && eased === last ? ' Get your reps and the step you earned comes next session.' : ''}`, didProgress: false, staleEased: !!lay.perLift && eased < last,
-          ...(load.repsRow && !load.earned && eased === last ? { repsRow: load.repsRow } : {}) }
+          // At his kit's heaviest the reps he got to stand (kitCeilingRow, below); else reps first keeps its row.
+          ...(eased === last && todayRange && load.reached != null && atKitCeiling(name, eased, profile) ? { repsRow: kitCeilingRow(todayRange, load.reached - 1) }
+            : load.repsRow && !load.earned && eased === last ? { repsRow: load.repsRow } : {}) }
         continue
       }
       if (printed == null) { nextLoads[name] = load.weightKg; nextNotes[name] = { note: load.note, didProgress: load.didProgress, ...(load.easyAsk ? { easyAsk: load.easyAsk } : {}) }; continue }
@@ -425,9 +427,13 @@ export async function todaysCardWeights({ profileId, today, liveWeek, workout, l
       // AT HIS KIT'S HEAVIEST THE REPS CARRY ON (22 Dec 2026): a new block's lower range on a weight that cannot rise is less
       // work than two months ago. From where he got to, up to 20 (reps-first.ts kitCeilingRow).
       const reached = afterDeload && beforeDeload ? lowestAt(beforeDeload.sets, achievedKg(beforeDeload)) : log.reached
-      if (!currentWeek?.is_deload && todayRange && reached != null && !log.fellShort && log.effort !== 'hard' && atKitCeiling(name, card.weightKg, profile)) {
-        const row = kitCeilingRow(todayRange, reached)
-        nextNotes[name] = { note: `${card.weightKg}kg is as heavy as this goes for you, so the reps climb: ${row[1]} on every set today.`, didProgress: false, repsRow: row }
+      const shownKg = withWorkingLoadKg(todayEx, card.weightKg, profile ?? undefined).suggested_load_kg ?? card.weightKg
+      if (!currentWeek?.is_deload && todayRange && reached != null && shownKg <= (holdAnchors[name] ?? log.lastWeightKg) && atKitCeiling(name, shownKg, profile)) {
+        // Hard, or short of his range: the reps he got, held. Otherwise one more.
+        const hold = !!log.fellShort || log.effort === 'hard'
+        const row = kitCeilingRow(todayRange, hold ? reached - 1 : reached)
+        nextLoads[name] = shownKg
+        nextNotes[name] = { note: hold ? card.note : `${shownKg}kg is as heavy as this goes for you, so the reps climb: ${row[1]} on every set today.`, didProgress: false, repsRow: row }
       }
     }
     // FROM 28 WEEKS PREGNANT, NO NEW HEAVIER WEIGHTS (his ruling 15 Nov 2026, "Ask due date"): a weight that would
@@ -652,22 +658,30 @@ export function cardCtxReader({ today, liveWeekPlan, mesocycle, planCreatedAt, p
   const offPlanFor = offPlanReader({ today, liveWeekPlan, mesocycle, planCreatedAt })
   const on = (date: string) => planDaysForDate(date, today, liveWeekPlan, mesocycle ?? undefined, planCreatedAt ?? undefined)
   const todayName = WEEKDAYS[new Date(`${today}T12:00:00Z`).getUTCDay()]
-  const inWeek = (w: MesocycleWeek | undefined, day: string, name: string) => w?.days.find(d => d.day === day)?.exercises.find(e => e.name === name)
-    ?? w?.days.flatMap(d => d.exercises).find(e => e.name === name)
   // THE PLAN'S SLOT ON A DATE, for the rules that read across weeks (PlanSlotOn): its range, the range its block opened at
   // (the first loading week, before the weekly rep climb), and whether it is another day's slot at other reps.
+  const weekOn = (week: number | undefined) => (week != null ? mesocycle?.find(w => w.week_number === week) : undefined)
+  // The block's first loading week that holds the lift on this weekday (one he added on Friday opened when he added it), else
+  // on any day of it.
+  const opensAt = (week: MesocycleWeek | undefined, day: string, name: string): Exercise | undefined => {
+    const loading = week ? (mesocycle ?? []).filter(w => w.block_number === week.block_number && !w.is_deload && !w.isCalibrationWeek).sort((a, b) => a.week_number - b.week_number) : []
+    const held = (d: WorkoutDay) => d.exercises.find(e => e.name === name)
+    return loading.flatMap(w => w.days.filter(d => d.day === day).map(held)).find(e => e != null) ?? loading.flatMap(w => w.days.map(held)).find(e => e != null)
+  }
+  const todayWeek = weekOn(on(today).week)
   const slotOn = (name: string, date: string, own?: Exercise): PlanSlotOn | null => {
-    const then = on(date)
-    const week = then.week != null ? mesocycle?.find(w => w.week_number === then.week) : undefined
+    const then = on(date), week = weekOn(then.week)
     const slot = own ?? slotOnDate(then.days, date, name)
     if (!slot) return null
     const day = own ? todayName : WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()]
-    const opens = week ? (mesocycle ?? []).filter(w => w.block_number === week.block_number && !w.is_deload && !w.isCalibrationWeek).sort((a, b) => a.week_number - b.week_number)
-      .map(w => inWeek(w, day, name)).find(e => e != null) : undefined
+    const opens = opensAt(week, day, name), todayOpens = own ? undefined : opensAt(todayWeek, todayName, name)
     const mine = own ? undefined : then.days.find(d => d.day === todayName)?.exercises.find(e => e.name === name)
     return {
       kind: week?.is_deload ? 'deload' : week?.isCalibrationWeek ? 'testing' : 'loading', block: week?.block_number ?? null,
-      range: repRange(slot.reps), opening: opens ? repRange(opens.reps) : null, sets: slot.sets, perSetKg: slot.per_set_load?.map(x => x.load_kg), otherDay: !!mine && mine.reps !== slot.reps,
+      range: repRange(slot.reps), opening: opens ? repRange(opens.reps) : null, sets: slot.sets, perSetKg: slot.per_set_load?.map(x => x.load_kg),
+      // Another weekday's slot at other reps: that week's own slot for today's weekday says so, or, where today's was added
+      // since, the reps this block opened each at.
+      otherDay: mine ? mine.reps !== slot.reps : !own && !!opens && !!todayOpens && week?.block_number === todayWeek?.block_number && opens.reps !== todayOpens.reps,
     }
   }
   const rangeOnFor = (name: string) => (date: string): [number, number] | null => slotOn(name, date)?.range ?? null

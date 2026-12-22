@@ -25,6 +25,31 @@ export function repsFirstTarget(kg: number, stepKg: number, [low, high]: readonl
   return Math.min(Math.max(REPS_FIRST_CEILING, high), Math.max(usual, forTheStep))
 }
 
+/** What the sessions on a lift come to, read in order: the weight, the range it is held to there, and the number. */
+export interface Climb {
+  kg: number
+  /** The range the lift opened this weight at. */
+  opening: [number, number]
+  target: number
+  /** The best lowest set at this weight since the last session that was Hard or short: at the number, the step is earned. */
+  best: number
+}
+const lowerOf = (a: [number, number], b: [number, number]): [number, number] => (b[0] < a[0] ? b : a)
+
+/** He comes to a weight whose block asks for `range`: the range he is held to there, and the number that leaves it. */
+export function openAt(was: Climb | null, kg: number, range: [number, number], stepKg: number): Climb {
+  if (was && was.kg === kg) {
+    // The same weight in a new block: a lower range counts, a higher one never moves the number away.
+    const opening = lowerOf(was.opening, range)
+    return { ...was, opening, target: Math.min(was.target, repsFirstTarget(kg, stepKg, range)) }
+  }
+  // Up a step: the block's own range where he can still manage near its bottom, else the range he came from (a step earned
+  // at 12 reps cannot open a block that asks for 15).
+  const manages = was && was.kg < kg ? 30 * (((1 + was.target / 30) * was.kg) / kg - 1) : Infinity
+  const opening = was && range[0] > manages + AFTER_STEP_SLACK ? lowerOf(was.opening, range) : range
+  return { kg, opening, target: repsFirstTarget(kg, stepKg, opening), best: 0 }
+}
+
 /** The row's range while the weight holds: the opening bottom, up to today's aim. */
 export function repsFirstRow([low, high]: readonly [number, number], target: number, reached: number): [number, number] {
   return [low, Math.max(low, Math.min(target, Math.max(high, reached + AIM_AHEAD)))]
