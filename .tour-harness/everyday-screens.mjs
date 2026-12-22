@@ -122,13 +122,17 @@ const saidOf = name => ev(`(() => { const r = ${lift(name)}; if (!r) return null
 await openLift('Barbell Squats')
 const said = [await saidOf('Barbell Squats'), await saidOf('Incline Dumbbell Press')]
 check('B6. an open lift says where its weight came from once, in words he can read (12px, 4.5:1)', said.every(s => s && (s.source || s.note) && s.from <= 1 && s.small.every(n => n >= 12) && s.read.every(n => n >= 4.5)), said)
-const notes = await ev(`$all('[data-testid="load-note"]').map(n => ({ said: n.innerText.trim(), times: document.body.innerText.split(n.innerText.trim()).length - 1 }))`)
-check('B8. ...and the trainer\'s line at the top does not say an open lift\'s sentence over again', notes?.length >= 1 && notes.every(n => n.said && n.times === 1), notes)
 // THE NEXT SET'S TICK HAS AN EDGE IN EVERY THEME: on light ones it had a glow and no line, so it looked switched off.
 const tickEdge = await ev(`(async () => { const b = $all('button[data-next-set]').find(b => getComputedStyle(b).boxShadow !== 'none' && $box(b)); if (!b) return null; const was = document.documentElement.dataset.theme, out = []
   for (const t of ${JSON.stringify(THEMES)}) { document.documentElement.dataset.theme = t; await new Promise(r => setTimeout(r, 200)); const c = getComputedStyle(b), pg = $rgb('#000', getComputedStyle(document.body).backgroundColor); out.push({ t, w: parseFloat(c.borderTopWidth), r: $ratio($rgb('#000', getComputedStyle(document.body).backgroundColor, c.borderTopColor), pg) }) }
   document.documentElement.dataset.theme = was; return out })()`)
 check(`B7. the next set's tick has a line round it that stands off the page at 3:1 in all ${THEMES.length} themes`, tickEdge?.length === THEMES.length && tickEdge.every(e => e.w >= 1 && e.r >= 3), tickEdge?.filter(e => e.w < 1 || e.r < 3))
+
+// Nothing logged yet, so the trainer's line at the top is about the main lift: the case where it said the card's sentence again.
+await open('session-day=1&seen-loaded=1'); await size(390, 844); await tab('exercise')
+const saysIt = () => ev(`document.body.innerText.split('Last session done as planned').length - 1`)
+const closedSays = await until(saysIt, n => n === 1, 20); await openLift('Barbell Squats'); await wait(600)
+check('B8. the trainer\'s line does not say an open lift\'s sentence over again', closedSays === 1 && (await saysIt()) === 1 && (await ev(`!!${lift('Barbell Squats')}?.querySelector('[data-testid="load-note"]')`)), { closedSays, open: await saysIt() })
 
 // ---------------------------------------------------------------------------------------------------------------------
 console.log('\n  C. THE SWAP SHEET NAMES THE LIFT AND WHAT HE WOULD START AT')
@@ -179,11 +183,12 @@ for (const [from, to] of [['Dumbbell Lateral Lunge', 'Single-Leg Leg Press'], ['
 }
 await open('session-day=1&seen-loaded=1'); await tab('exercise')
 await press(`$q('[data-testid="add-exercise"]')`); await until(() => ev(`!!$q('[data-testid="add-exercise-sheet"]')`), v => v, 20)
-await until(() => ev(`$all('[data-testid="add-exercise-sheet"] [data-testid="swap-starts-at"]').length`), n => n >= 1, 40); await wait(1500)
-const added = await ev(`(() => { const o = $all('[data-add-candidate]').find(e => /Start at/.test(e.innerText)); return o ? { name: o.dataset.addCandidate, kg: (o.innerText.match(/Start at\\s*([\\d.]+)/) ?? [])[1] } : null })()`)
+// One he has done before (75 a leg last week, 47.5 printed), found by its name.
+await type(`$q('[data-testid="add-exercise-sheet"] input')`, 'Single-Leg Leg Press'); await until(() => ev(`!!$has('[data-add-candidate="Single-Leg Leg Press"]', /Start at/)`), v => v, 40); await wait(400)
+const added = await ev(`(() => { const o = $has('[data-add-candidate="Single-Leg Leg Press"]', /Start at/); return o ? { name: o.dataset.addCandidate, kg: (o.innerText.match(/Start at\\s*([\\d.]+)/) ?? [])[1] } : null })()`)
 await press(`$q('[data-add-candidate="${added?.name}"]')`); await wait(900)
 await press(`$q('[data-testid="add-exercise-sheet"] [data-scope="today"]')`); await until(() => ev(`!!${lift(added?.name)}`), v => v, 20); await wait(3000)
-check('C9. the add sheet says the weight too, and the card then shows it', !!added?.kg && added.kg === (await cardKg(added.name)), { added, card: added && await cardKg(added.name) })
+check('C9. the add sheet says the weight too, from his log, and the card then shows it', added?.kg === '75' && added.kg === (await cardKg(added.name)), { added, card: added && await cardKg(added.name) })
 
 // ---------------------------------------------------------------------------------------------------------------------
 console.log('\n  D. NUTRITION')
