@@ -156,7 +156,8 @@ export function splitDayLogs(d: Pick<DayFacts, 'logs' | 'own'>): { plan: Exercis
   const isOwn = (l: ExerciseSetLog) => own.has(`${l.exercise_id ?? ''}#${l.set_number}`)
   return { plan: d.logs.filter(l => !isOwn(l)), own: d.logs.filter(isOwn) }
 }
-const planLogsOf = (d: Pick<DayFacts, 'logs' | 'own'>) => splitDayLogs(d).plan
+// A circuit's sets are its score's (filterLoggableSets's rule): the workout and its score are listed on their own line.
+const planLogsOf = (d: Pick<DayFacts, 'logs' | 'own'>) => splitDayLogs(d).plan.filter(l => !l.circuit)
 const isWorking = (l: ExerciseSetLog) => !l.is_warmup && !isDropRow(l)
 /** Working sets by exercise, in the order first logged. */
 function byExercise(logs: ExerciseSetLog[]): [string, ExerciseSetLog[]][] {
@@ -182,7 +183,7 @@ function dayLines(d: DayFacts, today: boolean): string[] {
   const session = d.session && d.session.exercises.length > 0 ? d.session : null
   const logs = planLogsOf(d)
   const working = logs.filter(isWorking)
-  const ownWorking = d.logs.filter(isWorking).length - working.length
+  const ownWorking = d.logs.filter(l => isWorking(l) && !l.circuit).length - working.length
   const closed = closedDay(d)
   const from = d.borrowedFrom ? ` (TRAIN ANYWAY: ${d.borrowedFrom}'s session)` : d.cell?.movedFrom ? ` (moved here from ${d.cell.movedFrom.dayName})` : ''
   const title = today ? `TODAY (${d.when})` : `LAST SESSION HE TRAINED (${d.when})`

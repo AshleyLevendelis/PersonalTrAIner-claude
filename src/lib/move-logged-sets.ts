@@ -1,5 +1,6 @@
 import type { ExerciseSetLog } from './types'
 import type { SaveSetInput } from './set-log-store'
+import { isCircuitNumber } from './circuit-sets'
 
 // ---------------------------------------------------------------------------
 // SETS LOGGED UNDER THE WRONG EXERCISE MOVE TO THE ONE HE DID (24 Nov 2026; docs/plans/move-logged-sets.md).
@@ -60,7 +61,7 @@ export function planMoveLoggedSets(
   const rows = [...fromRows].sort(order)
   // NUMBERED AFTER WHAT IS THERE, kind by kind: a build-up row and a working set share numbers in the store and are
   // told apart by is_warmup, so each kind keeps its own count. A drop keeps the number of the set it hangs off.
-  const nextOf = { warm: Math.max(0, ...toRows.filter(r => r.is_warmup).map(r => r.set_number)), work: Math.max(0, ...toRows.filter(r => !r.is_warmup).map(r => r.set_number)) }
+  const nextOf = { warm: Math.max(0, ...toRows.filter(r => r.is_warmup).map(r => r.set_number)), work: Math.max(0, ...toRows.filter(r => !r.is_warmup && !isCircuitNumber(r.set_number)).map(r => r.set_number)) }
   const renumber = new Map<string, number>()
   const writes: SaveSetInput[] = []
   for (const l of rows) {

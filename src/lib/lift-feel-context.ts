@@ -18,13 +18,13 @@ const WORDS: Record<LiftEffort, string> = { easy: 'too easy', right: 'about righ
 export const LIFT_FEEL_MAX_LIFTS = 6
 export const LIFT_FEEL_MAX_ANSWERS = 3
 
-type FeelLog = Pick<ExerciseSetLog, 'date' | 'exercise_name' | 'set_number' | 'rpe' | 'is_warmup' | 'drop_index'>
+type FeelLog = Pick<ExerciseSetLog, 'date' | 'exercise_name' | 'set_number' | 'rpe' | 'is_warmup' | 'circuit' | 'drop_index'>
 
 /** One answer per lift per day: the effort on that day's last working set (never a build-up row, never a drop). */
 export function liftFeelAnswers(logs: readonly FeelLog[]): { lift: string; date: string; feel: LiftEffort }[] {
   const last = new Map<string, FeelLog>()
   for (const l of logs) {
-    if (l.is_warmup || (l.drop_index ?? 0) > 0) continue
+    if (l.is_warmup || l.circuit || (l.drop_index ?? 0) > 0) continue
     const key = `${l.date}\u0000${l.exercise_name}`
     const held = last.get(key)
     if (!held || l.set_number > held.set_number) last.set(key, l)

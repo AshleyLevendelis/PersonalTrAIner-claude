@@ -40,6 +40,7 @@ import {
 } from '../src/lib/circuit-score'
 import { pregnancyExclusion } from '../src/lib/pregnancy-rules'
 import { isCircuitSet, progressionSets } from '../src/lib/circuit-sets'
+import { nextOwnSetNumber } from '../src/lib/own-workout'
 
 let ran = 0
 let failures = 0
@@ -228,7 +229,9 @@ async function main() {
   const entries = stationEntriesFor({ rounds: 1, workSeconds: 1200, restSeconds: 0, style: 'amrap', stations: ['Goblet Squats', 'Push-Ups', 'Assault Bike', 'Rowing Machine', 'Plank'], targets: ['10 reps', '12 reps', '10 kcal', '250 m', '30 s'], stationKg: [16, null, null, null, null] })
   check('each station in its own unit, pre-filled from the design', entries.map(e => `${e.unit}:${e.value}${e.kg != null ? `@${e.kg}` : ''}`).join(',') === 'kg_reps:10@16,reps:12,kcal:10,metres:250,seconds:30', entries)
   const sets = planCircuitSets({ config: ca, score: { kind: 'amrap', rounds: 4, reps: 5 }, entries, idOf: n => getExerciseEntry(n) ? n.toLowerCase().replace(/ /g, '-') : null, takenOn: id => id === 'goblet-squats' ? [1, 2, 3] : [] })
-  check('a kg × reps station logs one set a whole round, numbered after the sets that lift already has that day', sets.length === 4 && sets.every(s => s.exerciseId === 'goblet-squats' && s.weightKg === 16 && s.reps === 10) && sets.map(s => s.setNumber).join() === '4,5,6,7', sets)
+  check('a kg × reps station logs one set a whole round, numbered clear of the plan\'s sets of that lift, done or still to do', sets.length === 4 && sets.every(s => s.exerciseId === 'goblet-squats' && s.weightKg === 16 && s.reps === 10) && sets.map(s => s.setNumber).join() === '101,102,103,104', sets)
+  check('...and after another circuit of it that day', planCircuitSets({ config: ca, score: { kind: 'amrap', rounds: 2, reps: 0 }, entries, idOf: n => n, takenOn: () => [1, 2, 101, 102] }).map(s => s.setNumber).join() === '103,104')
+  check('his own workout numbers its sets past the plan, never past a circuit', nextOwnSetNumber([1, 2, 3, 101, 102], { sets: [] }) === 4 && nextOwnSetNumber([101], { sets: [] }) === 1)
   check('...nothing for a station with no weight, or one left blank', planCircuitSets({ config: ca, score: { kind: 'amrap', rounds: 4, reps: 0 }, entries: entries.map(e => e.unit === 'kg_reps' ? { ...e, value: null } : e), idOf: n => n, takenOn: () => [] }).length === 0)
   check('...and never more than 10 sets a station', planCircuitSets({ config: ca, score: { kind: 'amrap', rounds: 30, reps: 0 }, entries, idOf: n => n, takenOn: () => [] }).length === 10)
   check('an EMOM station logs the minutes it had', planCircuitSets({ config: { ...ce, stations: ['Goblet Squats', 'B', 'C', 'D'] }, score: { kind: 'rounds', rounds: 10, of: 12 }, entries: [entries[0], entries[1], entries[1], entries[1]], idOf: n => n, takenOn: () => [] }).length === 3)
@@ -273,7 +276,7 @@ async function main() {
   const sql = readFileSync('supabase/migrations/20261219120000_circuit_scoring.sql', 'utf8')
   check('the migration adds the mark (default false) and the scores table with its owner rules', /ALTER TABLE exercise_set_logs ADD COLUMN IF NOT EXISTS circuit boolean NOT NULL DEFAULT false/.test(sql) && /CREATE TABLE IF NOT EXISTS circuit_scores/.test(sql) && (sql.match(/ON circuit_scores FOR (SELECT|INSERT|UPDATE|DELETE)/g) ?? []).length === 4 && /ENABLE ROW LEVEL SECURITY/.test(sql))
   const store2 = strip(readFileSync('src/lib/set-log-store.ts', 'utf8'))
-  check('a set write naming `circuit` retries without it on a missing column, never losing the set', /if \(set\.circuit && isMissingColumnError\(error, 'circuit'\)\) \{[\s\S]{0,120}const \{ circuit: _c, \.\.\.without \} = full[\s\S]{0,80}error = await attempt\(without, CONFLICT_WITH_DROP\)/.test(store2))
+  check('a set write naming `circuit` retries without it on a missing column, never losing the set', /if \(set\.circuit != null && isMissingColumnError\(error, 'circuit'\)\) \{[\s\S]{0,120}const \{ circuit: _c, \.\.\.without \} = full[\s\S]{0,80}error = await attempt\(without, CONFLICT_WITH_DROP\)/.test(store2))
   check('...and an ordinary set never names it', /\.\.\.\(set\.circuit \? \{ circuit: true \} : \{\}\)/.test(store2))
   const cs = strip(readFileSync('src/lib/circuit-score.ts', 'utf8'))
   check('the scores are read with select(\'*\'), and a missing table leaves the phone\'s copy', /from\('circuit_scores'\)\.select\('\*'\)/.test(cs) && /if \(error \|\| !Array\.isArray\(data\)\) return/.test(cs))
@@ -317,8 +320,8 @@ async function main() {
     const { saveCircuitScore, undoCircuitScore } = await import('../src/components/timers/circuit-score-save')
     const { readCardioLogsForDate, removeCardioLog, restoreCardioLog } = await import('../src/lib/cardio-log-store')
     const { ownWorkoutsOn, saveOwnWorkout, newOwnWorkout } = await import('../src/lib/own-workout')
-    const { getLocalSetsForDate, saveSet } = await import('../src/lib/set-log-store')
-    const { deleteCircuitScore } = await import('../src/lib/circuit-day')
+    const { getLocalSetsForDate, saveSet, deleteSet, putBackCircuitSet } = await import('../src/lib/set-log-store')
+    const { deleteCircuitScore, circuitLogRestored } = await import('../src/lib/circuit-day')
     const { rpeSaid, readCircuitNote } = await import('../src/lib/circuit-note')
     const { cardioLine } = await import('../src/lib/cardio-lines')
     tables = {}
@@ -331,20 +334,49 @@ async function main() {
     const own1 = newOwnWorkout(D, 'live', `${D}T09:30:00Z`)
     saveOwnWorkout(P, { ...own1, name: NAME })
     const first = await saveCircuitScore(args(4))
-    check('one save: one log carrying the score, sets after his own 3, the workout finished with its score', typeof first !== 'string' && (await logs()).length === 1 && (await logs())[0].notes?.startsWith('4 rounds · ') === true && setsNow().join() === '4,5,6,7' && !!ownWorkoutsOn(P, D)[0].finishedAtIso && ownWorkoutsOn(P, D)[0].scoreLine === '4 rounds', { first, l: await logs(), s: setsNow(), w: ownWorkoutsOn(P, D) })
+    check('one save: one log carrying the score, sets clear of his own 3, the workout finished with its score', typeof first !== 'string' && (await logs()).length === 1 && (await logs())[0].notes?.startsWith('4 rounds · ') === true && setsNow().join() === '101,102,103,104' && !!ownWorkoutsOn(P, D)[0].finishedAtIso && ownWorkoutsOn(P, D)[0].scoreLine === '4 rounds', { first, l: await logs(), s: setsNow(), w: ownWorkoutsOn(P, D) })
     const said = (await logs())[0]
     check('no effort given: kept as prescribed (RPE 7) for the sums, and no screen says one', said.intensity_rpe === 7 && rpeSaid(said) === null && !/Hard|Steady|Easy/.test(cardioLine(said)), { rpe: said.intensity_rpe, line: cardioLine(said) })
     const second = await saveCircuitScore(args(5, { entries: null, effort: undefined, timerMinutes: null }))
-    check('told again, it CHANGES: one score, one log, the timer\'s own minutes kept (14, ended early), its sets written again', typeof second !== 'string' && second.before != null && circuitScores(P).length === 1 && (await logs()).length === 1 && (await logs())[0].notes?.startsWith('5 rounds · ') === true && (await logs())[0].duration_minutes === 14 && setsNow().join() === '4,5,6,7,8', { n: circuitScores(P).length, l: await logs(), s: setsNow() })
-    check("...and the receipt's Undo puts back what it said before", typeof second !== 'string' && await undoCircuitScore(P, second, own, `${D}T10:20:00Z`) && (await logs()).length === 1 && (await logs())[0].notes?.startsWith('4 rounds · ') === true && setsNow().join() === '4,5,6,7', { l: await logs(), s: setsNow() })
+    check('told again, it CHANGES: one score, one log, the timer\'s own minutes kept (14, ended early), its sets written again', typeof second !== 'string' && second.before != null && circuitScores(P).length === 1 && (await logs()).length === 1 && (await logs())[0].notes?.startsWith('5 rounds · ') === true && (await logs())[0].duration_minutes === 14 && setsNow().join() === '101,102,103,104,105', { n: circuitScores(P).length, l: await logs(), s: setsNow() })
+    check("...and the receipt's Undo puts back what it said before", typeof second !== 'string' && await undoCircuitScore(P, second, own, `${D}T10:20:00Z`) && (await logs()).length === 1 && (await logs())[0].notes?.startsWith('4 rounds · ') === true && setsNow().join() === '101,102,103,104', { l: await logs(), s: setsNow() })
     await saveCircuitScore(args(4, { effort: 'hard' }))
     check('a tapped effort is said', rpeSaid((await logs())[0]) != null && /Hard/.test(cardioLine((await logs())[0])), cardioLine((await logs())[0]))
     const log = (await logs())[0]
     check('its log taken off takes the score, its sets and the "done" with it', await removeCardioLog(log) && circuitScores(P).length === 0 && setsNow().length === 0 && (await logs()).length === 0 && !ownWorkoutsOn(P, D)[0]?.finishedAtIso, { s: setsNow(), w: ownWorkoutsOn(P, D) })
     restoreCardioLog(log)
     await new Promise(r => setTimeout(r, 50)) // the score follows its log once its code is fetched
-    check('...and its Undo brings all four back', circuitScores(P).length === 1 && setsNow().join() === '4,5,6,7' && (await logs()).length === 1 && ownWorkoutsOn(P, D)[0]?.scoreLine === '4 rounds', { n: circuitScores(P).length, s: setsNow(), l: (await logs()).length, w: ownWorkoutsOn(P, D) })
+    check('...and its Undo brings all four back', circuitScores(P).length === 1 && setsNow().join() === '101,102,103,104' && (await logs()).length === 1 && ownWorkoutsOn(P, D)[0]?.scoreLine === '4 rounds', { n: circuitScores(P).length, s: setsNow(), l: (await logs()).length, w: ownWorkoutsOn(P, D) })
     check('deleting the score takes the log too', circuitScores(P).length === 1 && await deleteCircuitScore(P, circuitScores(P)[0]) && circuitScores(P).length === 0 && (await logs()).length === 0 && setsNow().length === 0)
+
+    // A REAL SET IS NEVER THE SCORE'S (22 Dec 2026). Marks saved 19 to 22 Dec sit on the plan's own numbers, so that is the
+    // case that binds: he clears the circuit's rows off his press and logs his three real sets.
+    const real = (n: number, extra: Record<string, unknown> = {}) => saveSet({ userId: P, date: D, weekNumber: 1, day: 'Wednesday', exerciseId: 'goblet-squats', exerciseName: 'Goblet Squats', setNumber: n, weightKg: 24, repsCompleted: 12, ...extra })
+    const press = () => getLocalSetsForDate(P, D).rows.filter(r => r.exercise_id === 'goblet-squats').map(r => `${r.set_number}:${r.weight_kg}${r.circuit ? 'c' : ''}`).sort().join()
+    const oldScore = (numbers: number[]) => {
+      for (const n of numbers) putBackCircuitSet({ userId: P, date: D, weekNumber: 1, day: 'Wednesday', exerciseId: 'goblet-squats', exerciseName: 'Goblet Squats', setNumber: n, weightKg: 16, repsCompleted: 10 })
+      const r = { ...rec('old', D, { kind: 'amrap', rounds: 3, reps: 0 }), name: NAME, stations: [{ name: 'Goblet Squats', unit: 'kg_reps' as const, value: 10, kg: 16 }], circuitSets: numbers.map(n => ({ date: D, exerciseId: 'goblet-squats', setNumber: n })), run: runOf(ca, null, 20) }
+      putCircuitScore(P, r)
+      return r
+    }
+    oldScore([1, 2, 3])
+    check('(the case that binds: three circuit sets on the plan\'s own numbers)', press() === '1:16c,2:16c,3:16c', press())
+    for (const n of [1, 2]) deleteSet({ userId: P, date: D, exerciseId: 'goblet-squats', setNumber: n, isWarmup: false, dropIndex: 0 })
+    check('a set he deletes is let go of by its score', circuitScores(P)[0].circuitSets.map(m => m.setNumber).join() === '3', circuitScores(P)[0].circuitSets)
+    for (const n of [1, 2, 3]) real(n)
+    check('a real set saved where a circuit\'s was, is a real set: read by progression, and no longer the score\'s', press() === '1:24,2:24,3:24' && circuitScores(P)[0].circuitSets.length === 0 && [1, 2, 3].every(n => !isCircuitSet({ date: D, exercise_id: 'goblet-squats', set_number: n }, P)), { p: press(), m: circuitScores(P)[0].circuitSets })
+    await deleteCircuitScore(P, circuitScores(P)[0])
+    check('DELETING THE SCORE LEAVES HIS REAL SETS', circuitScores(P).length === 0 && press() === '1:24,2:24,3:24', press())
+    // ...and the Undo of a score already taken off never writes over a set he has logged since.
+    for (const n of [1, 2, 3]) deleteSet({ userId: P, date: D, exerciseId: 'goblet-squats', setNumber: n, isWarmup: false, dropIndex: 0 })
+    const gone = oldScore([1, 2, 3])
+    await deleteCircuitScore(P, circuitScores(P)[0])
+    real(1)
+    circuitLogRestored({ user_id: P, date: D, activity_name: NAME, notes: `${scoreLine(gone.score)} · AMRAP 20 min` } as never)
+    check('...nor does the Undo of a score write over one', press() === '1:24,2:16c,3:16c', press())
+    await deleteCircuitScore(P, circuitScores(P)[0])
+    check('...and taking it off once more leaves his real one', press() === '1:24', press())
+    deleteSet({ userId: P, date: D, exerciseId: 'goblet-squats', setNumber: 1, isWarmup: false, dropIndex: 0 })
     check('A DAY THAT CANNOT BE READ takes no weighted set: nothing is saved at all', await saveCircuitScore(args(3, { taken: null })) === 'day_unread' && circuitScores(P).length === 0 && (await logs()).length === 0 && setsNow().length === 0)
     check('...but a score with no weights still saves there', typeof await saveCircuitScore(args(3, { taken: null, entries: [] })) !== 'string' && (await logs()).length === 1)
     check('0 rounds saves nothing', await saveCircuitScore(args(0)) === 'not_saved')

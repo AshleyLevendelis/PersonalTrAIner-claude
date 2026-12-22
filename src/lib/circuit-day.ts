@@ -42,7 +42,7 @@ function reopenWorkout(profileId: string, name: string, date: string): void {
 }
 
 export function deleteMarkedSets(profileId: string, marks: readonly CircuitSetMark[]): void {
-  for (const m of marks) deleteSet({ userId: profileId, date: m.date, exerciseId: m.exerciseId, setNumber: m.setNumber, isWarmup: false, dropIndex: 0 })
+  for (const m of marks) deleteSet({ userId: profileId, date: m.date, exerciseId: m.exerciseId, setNumber: m.setNumber, isWarmup: false, dropIndex: 0, byItsScore: true })
 }
 
 /** The day's log for a score, or null when it has none (taken off on another phone, or never sent). */

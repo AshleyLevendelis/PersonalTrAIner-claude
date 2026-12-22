@@ -682,7 +682,8 @@ export function ActiveSessionProvider({
     // END_PATH_LIMIT_MS, never a limit each (about half a minute on a dead connection).
     const within = endBudget()
     const allSets = await getSetsForDate(identity.profileId, identity.date, { within })
-    const workingSets = allSets.filter(s => !s.is_warmup)
+    // A circuit's sets are its score's: a gym session opened and left with only those is not a session trained.
+    const workingSets = allSets.filter(s => !s.is_warmup && !s.circuit)
     // THE REST GOES WITH THE SESSION (L16). "Rest complete — ready for set 3?"
     // stayed on every tab after Finish, for up to five minutes: nothing here
     // cleared it, and the dock does not ask whether a session is open. Cleared
@@ -778,7 +779,7 @@ export function ActiveSessionProvider({
     // abandoned with nothing logged is closed locally and never marked
     // completed on the server.
     const staleSets = await getSetsForDate(profileId, record.date)
-    const hadWork = staleSets.some(s => !s.is_warmup)
+    const hadWork = staleSets.some(s => !s.is_warmup && !s.circuit)
     if (hadWork) {
       try {
         const sessionId = await ensureSessionSynced(profileId, record.date, 'training')

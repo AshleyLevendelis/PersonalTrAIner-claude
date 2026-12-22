@@ -4489,7 +4489,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const date = on.ref.date
     // LOGGED OR NOT, IT CAN GO (his ruling 5 Dec 2026, "You should be able to delete. Even if it has been logged.
     // Rather than undo."): with sets logged the card asks once, naming the count, and Apply deletes them with the session.
-    const logged = date === activeSession.date ? activeSession.logs.filter(l => !l.is_warmup).length : (dayCells.find(c => c.date === date)?.workingLogs?.length ?? 0)
+    const logged = date === activeSession.date ? activeSession.logs.filter(l => !l.is_warmup && !l.circuit).length : (dayCells.find(c => c.date === date)?.workingLogs?.length ?? 0)
     const trial = removeAddedSession({ mesocycle, weekNumber: on.weekNumber, dayName: day.day, scope: 'today' })
     if (!trial.changed) return { ok: false, reason: on.say(trial.refusal ?? "I couldn't take that session off.") }
     const name = day.focus.startsWith(ADDED_SESSION_PREFIX) ? day.focus.slice(ADDED_SESSION_PREFIX.length) : day.exercises.map(e => e.name).join(', ')
@@ -5363,7 +5363,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const moves = Array.isArray(rawArgs.moves) ? rawArgs.moves.map(m => String(m)).filter(Boolean) : []
     const plan = await planSessionKindToday({
       mesocycle, profile: poolProfile, weekNumber: on.weekNumber, dayName: on.day.day, kind, moves,
-      exclusions: exerciseExclusions, loggedSets: activeSession.logs.filter(l => !l.is_warmup).length, planCreatedAt: planCreatedAt ?? profile.created_at,
+      exclusions: exerciseExclusions, loggedSets: activeSession.logs.filter(l => !l.is_warmup && !l.circuit).length, planCreatedAt: planCreatedAt ?? profile.created_at,
     })
     if (!plan.ok) return { refusal: on.say(plan.refusal) }
     const words = buildSessionKindTodayProposal(plan.offer, 'today')
@@ -10731,7 +10731,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       const payload = row.payload as unknown as SessionKindTodayPayload
       // Sets logged TODAY decide a started session; a later day's card has none (fix 8 (5)).
       const forToday = !payload.date || payload.date === activeSession.date
-      const result = await executeSessionKindToday(poolProfile, mesocycle, payload, forToday ? activeSession.logs.filter(l => !l.is_warmup).length : 0)
+      const result = await executeSessionKindToday(poolProfile, mesocycle, payload, forToday ? activeSession.logs.filter(l => !l.is_warmup && !l.circuit).length : 0)
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
@@ -11639,7 +11639,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         // logged against the new session.
         const payload = row.payload as unknown as SessionKindTodayPayload
         // Today's logged sets hold today's session; a later day's has none logged (fix 8 (5)).
-        const working = !payload.date || payload.date === activeSession.date ? activeSession.logs.filter(l => !l.is_warmup) : []
+        const working = !payload.date || payload.date === activeSession.date ? activeSession.logs.filter(l => !l.is_warmup && !l.circuit) : []
         const back = await undoSessionKindTodayWrite(profile.id, mesocycle, payload.weekNumber, payload.dayName, working.length, [...new Set(working.map(l => l.exercise_name))], row.pre_image as MesocycleWeek[] | null)
         if (!back.ok) return { refused: back.refusal, keep: false }
         onMesocycleUpdated(back.mesocycle)

@@ -359,7 +359,7 @@ export function TodayPanel({
     // Working sets only, as every count on the app reads them: movement prep is a warm-up (isMovementPrepRow).
     const plannedExercises = workout.exercises.filter(ex => !isMovementPrepRow(ex)).map(ex => ({ id: ex.id, name: ex.name, sets: ex.sets }))
     const progress = plannedSetProgress(logs, plannedExercises)
-    const anyLogged = logs.some(l => !l.is_warmup)
+    const anyLogged = logs.some(l => !l.is_warmup && !l.circuit)
     if (progress.remaining > 0 && anyLogged) {
       setFinishCheck({
         done: progress.done,
@@ -444,9 +444,9 @@ export function TodayPanel({
     // "NEXT SESSION" IS THE NEXT SESSION'S CARD (the lead's QA walker, 11 Dec 2026): asked of the card's own reader on the
     // date each lift next comes up, against the plan as the testing week has just rewritten it (the same pure decision
     // the Finish's anchor saves), and only for lifts with a working set logged today.
-    const doneToday = new Set(logs.filter(l => !l.is_warmup && (l.drop_index ?? 0) === 0 && l.date === today).map(l => l.exercise_name))
+    const doneToday = new Set(logs.filter(l => !l.is_warmup && !l.circuit && (l.drop_index ?? 0) === 0 && l.date === today).map(l => l.exercise_name))
     const planNow = hasMesocycle && (currentMesoWeekObj?.isCalibrationWeek || workout.exercises.some(e => e.calibration_ramp === 'block')) && profile
-      ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, logs.filter(l => l.date === today), { liftEased: rampToday.liftEased, adaptationsKnown }).next
+      ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, logs.filter(l => l.date === today && !l.circuit), { liftEased: rampToday.liftEased, adaptationsKnown }).next
       : mesocycle
     const progressions = await nextSessionLines({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle: planNow, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff, doneToday }).catch(() => [])
     // TODAY'S CARDIO, READ AT THE MOMENT OF FINISHING through the one reader
@@ -700,7 +700,7 @@ export function TodayPanel({
   const planRowOf = (ref: SessionRef): WorkoutDay | undefined =>
     mesocycle?.find(w => w.week_number === ref.weekNumber)?.days.find(d => d.day === ref.planDayName)
   /** Working sets logged on a date (warm-ups out), the count a delete names. */
-  const workingOn = (date: string): number => (date === today ? logs.filter(l => !l.is_warmup).length : (weekTrain.days.find(d => d.date === date)?.workingLogs?.length ?? 0))
+  const workingOn = (date: string): number => (date === today ? logs.filter(l => !l.is_warmup && !l.circuit).length : (weekTrain.days.find(d => d.date === date)?.workingLogs?.length ?? 0))
 
   /**
    * DELETE THIS SESSION, ON THE DAY ITSELF — his live report and his ruling of 5 Dec 2026: "You should be able to
@@ -906,9 +906,9 @@ export function TodayPanel({
    * back next time it is due. The SAME three functions the coach's card uses
    * (session-kind.ts): the trial, the write, the put-back. Scope 'today'.
    */
-  const loggedWorkingToday = logs.filter(l => !l.is_warmup).length
+  const loggedWorkingToday = logs.filter(l => !l.is_warmup && !l.circuit).length
   /** The names with working sets logged today: an added block comes off while none of IT is logged (fix 8). */
-  const loggedNamesToday = [...new Set(logs.filter(l => !l.is_warmup).map(l => l.exercise_name))]
+  const loggedNamesToday = [...new Set(logs.filter(l => !l.is_warmup && !l.circuit).map(l => l.exercise_name))]
   /**
    * THE DAY THE MENU WAS OPENED FOR (advise, then allow, fix 8): today, or a later day this week from its peek. A
    * later day's reference is read off its own week-strip cell, in its own plan week, so the edit lands in its row.
@@ -2330,7 +2330,7 @@ export function TodayPanel({
             profileId={profileId}
             today={today}
             week={currentMesoWeekObj}
-            workingSetsToday={logs.filter(l => !l.is_warmup && (l.drop_index ?? 0) === 0).length}
+            workingSetsToday={logs.filter(l => !l.is_warmup && !l.circuit && (l.drop_index ?? 0) === 0).length}
             onSave={onFirstSessionLifts}
           />
           {/* THE BLOCKS SHE LOGGED OFF THE TIMER, COUNTED AS TODAY'S WORKOUT in one tap (her ruling A,
@@ -2340,7 +2340,7 @@ export function TodayPanel({
             date={today}
             day={weekTrain.days.find(d => d.date === today)}
             session={workout}
-            workingSetsToday={logs.filter(l => !l.is_warmup && (l.drop_index ?? 0) === 0).length}
+            workingSetsToday={logs.filter(l => !l.is_warmup && !l.circuit && (l.drop_index ?? 0) === 0).length}
             onChanged={() => { refreshWeeks(); onLogsUpdated?.() }}
           />
           {pausedToday && (

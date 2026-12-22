@@ -16,6 +16,7 @@
  */
 import type { EffortKey } from './cardio-effort'
 import { getExerciseEntry } from './exercise-db'
+import { isCircuitNumber } from './circuit-sets'
 
 export interface OwnSet {
   setNumber: number
@@ -182,7 +183,7 @@ export function newOwnWorkout(date: string, mode: OwnWorkout['mode'], nowIso: st
  * this one. Sets are keyed by date, exercise and number, so starting again at 1 would write over the plan's set 1.
  */
 export function nextOwnSetNumber(takenOnDate: readonly number[], lift: Pick<OwnLift, 'sets'>): number {
-  const all = [...takenOnDate, ...lift.sets.map(s => s.setNumber)]
+  const all = [...takenOnDate.filter(n => !isCircuitNumber(n)), ...lift.sets.map(s => s.setNumber)]
   return (all.length > 0 ? Math.max(...all) : 0) + 1
 }
 

@@ -191,7 +191,7 @@ check('4a. the day\'s menu opens', await tapExpr(q('button[aria-label="More opti
 await until(`!!${byText('Session history', '[role="menuitem"]')}`, 3000)
 await ev(`${byText('Session history', '[role="menuitem"]')}?.click()`)
 await until(`document.querySelectorAll('[data-testid="history-session"], [data-testid="history-cardio-day"]').length > 0`, 6000)
-const hist = await ev(`[...document.querySelectorAll('[data-testid="history-session"], [data-testid="history-cardio-day"]')].map(n => ({ kind: n.getAttribute('data-testid'), date: n.getAttribute('data-date'), title: n.querySelector('p')?.textContent ?? '', text: n.innerText.replace(/\\s+/g, ' ').trim(), cardio: [...n.querySelectorAll('[data-testid="history-cardio-line"]')].map(p => p.textContent.trim()) }))`)
+const hist = await ev(`[...document.querySelectorAll('[data-testid="history-session"], [data-testid="history-cardio-day"]')].map(n => ({ kind: n.getAttribute('data-testid'), date: n.getAttribute('data-date'), title: n.querySelector('[data-testid="history-heading"]')?.textContent ?? '', text: n.innerText.replace(/\\s+/g, ' ').trim(), cardio: [...n.querySelectorAll('[data-testid="history-cardio-line"]')].map(p => p.textContent.trim()) }))`)
 // BY ITS DATE (re-anchored 29 Nov 2026): the title is words now, "Wednesday 16 Sep" (W15), so the row's own date.
 const todays = (hist ?? []).find(h => h.date === target.date)
 check('4b. today\'s session is in the list', !!todays && todays.kind === 'history-session', hist)
@@ -319,8 +319,10 @@ await tapExpr(q('button[aria-label="More options"]'))
 await until(`!!${byText('Session history', '[role="menuitem"]')}`, 3000)
 await ev(`${byText('Session history', '[role="menuitem"]')}?.click()`)
 await until(`document.querySelectorAll('[data-testid="history-session"], [data-testid="history-cardio-day"]').length > 0`, 6000)
-const hist2 = await ev(`[...document.querySelectorAll('[data-testid="history-session"], [data-testid="history-cardio-day"]')].map(n => ({ date: n.getAttribute('data-date'), title: n.querySelector('p')?.textContent ?? '', lines: [...n.querySelectorAll('p')].slice(1).map(p => p.textContent.trim()) }))`)
-check('8j. session history has the football on that date', (hist2 ?? []).some(h => h.date === swapped.date && h.lines.includes(FOOTBALL)), hist2)
+const hist2 = await ev(`[...document.querySelectorAll('[data-testid="history-session"], [data-testid="history-cardio-day"]')].map(n => ({ date: n.getAttribute('data-date'), title: n.querySelector('[data-testid="history-heading"]')?.textContent ?? '', lines: [...n.querySelectorAll('p')].map(p => p.textContent.trim()) }))`)
+// RE-ANCHORED 22 Dec 2026: the activity's name is the row's heading now, the rest its line; read aloud they are two words.
+const [ballName, ...ballRest] = FOOTBALL.split(' · ')
+check('8j. session history has the football on that date', (hist2 ?? []).some(h => h.date === swapped.date && h.title.startsWith(`${ballName}, `) && h.lines.includes(ballRest.join(' · '))), hist2)
 
 check('9. no uncaught error on any page', pageErrors.length === 0, pageErrors)
 finish()

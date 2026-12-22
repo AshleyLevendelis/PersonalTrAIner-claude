@@ -9,6 +9,14 @@
 /** The phone's circuit scores (circuit-score.ts writes them; only their circuit-set marks are read here). */
 export const CIRCUIT_SCORES_KEY = (userId: string) => `fitplan_circuit_scores_v1:${userId}`
 
+/**
+ * CIRCUIT SETS ARE NUMBERED FROM HERE (22 Dec 2026): a station of a lift that is ALSO on the plan took that lift's own set
+ * numbers, so a light circuit ticked the plan's rows and a score could delete a real set. Clear of any number a card gives.
+ */
+export const CIRCUIT_SET_FROM = 101
+/** Is this one of the circuit band's own numbers (never a plan's, an added set's or his own workout's). */
+export const isCircuitNumber = (setNumber: number): boolean => setNumber >= CIRCUIT_SET_FROM
+
 const markKey = (date: string, exerciseId: string, setNumber: number) => `${date}|${exerciseId}|${setNumber}`
 
 interface MarksOnly { deleted?: boolean; circuitSets?: { date: string; exerciseId: string; setNumber: number }[] }
@@ -65,4 +73,23 @@ export function progressionSets<R extends SetRowLike>(rows: readonly R[], userId
 /** A day's sets by date, circuit sets taken out (the testing week's and the block build-up's sweeps). */
 export function progressionSetsByDate<R extends SetRowLike>(byDate: ReadonlyMap<string, readonly R[]>, userId: string | null | undefined): Map<string, R[]> {
   return new Map([...byDate].map(([d, rows]) => [d, progressionSets(rows, userId)]))
+}
+
+/**
+ * THE MARK FOLLOWS THE ROW (22 Dec 2026): a set saved that is not a circuit's, or a set deleted, under a marked number
+ * takes that number off its score (one taken off too, whose Undo writes its sets back), so a score can never delete,
+ * replace or hide a real set. True when a mark was let go.
+ */
+export function letGoOfMark(userId: string, date: string, exerciseId: string, setNumber: number): boolean {
+  const isIt = (m: { date: string; exerciseId: string; setNumber: number }) => m.date === date && m.exerciseId === exerciseId && m.setNumber === setNumber
+  try {
+    const all = JSON.parse(globalThis.localStorage?.getItem(CIRCUIT_SCORES_KEY(userId)) ?? '[]') as (MarksOnly & { updatedAt?: string })[]
+    if (!Array.isArray(all) || !all.some(r => r.circuitSets?.some(isIt))) return false
+    const updatedAt = new Date().toISOString()
+    globalThis.localStorage?.setItem(CIRCUIT_SCORES_KEY(userId), JSON.stringify(
+      all.map(r => (r.circuitSets?.some(isIt) ? { ...r, circuitSets: r.circuitSets.filter(m => !isIt(m)), updatedAt } : r))))
+    return true
+  } catch {
+    return false
+  }
 }
