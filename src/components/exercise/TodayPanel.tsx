@@ -274,7 +274,7 @@ export function TodayPanel({
   const { dockHeightPx } = useBottomDockHeight()
   // The list the running button reads its next set from (NextSetButton).
   const [listEl, setListEl] = useState<HTMLDivElement | null>(null)
-  // The fixed button at the bottom says "Finish session" now (NextSetButton).
+  // The fixed button at the bottom is Finish now (NextSetButton).
   const [finishBelow, setFinishBelow] = useState(false)
   // The week's phase-focus / note disclosure. Lifted out of WeekContextRow
   // because the clamped nudge below it opens the same thing — a "Do…" that

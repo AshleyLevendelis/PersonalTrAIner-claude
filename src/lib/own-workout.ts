@@ -238,6 +238,11 @@ export function cardioIsSavable(c: OwnCardio): boolean {
   return c.activity.trim().length > 0 && Number.isFinite(m) && m > 0 && m <= 600 && c.effort != null
 }
 
+/** The sets his own workouts logged on a date, as "exercise#number" (a set's own key that day): never the plan's session. */
+export function ownSetsOn(profileId: string, date: string): Set<string> {
+  return new Set(ownWorkoutsOn(profileId, date).flatMap(w => w.items.flatMap(i => i.kind === 'lift' ? i.sets.filter(s => s.done).map(s => `${i.exerciseId}#${s.setNumber}`) : [])))
+}
+
 export function hasAnythingSaved(w: OwnWorkout): boolean {
   return w.items.some(i => (i.kind === 'lift' ? i.sets.some(s => s.done) : i.done))
 }

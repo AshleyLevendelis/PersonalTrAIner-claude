@@ -30,7 +30,7 @@ import { getStepsForDate, logStepsManual, restoreStepsForDate, isPlausibleStepCo
 import { getLedgerSnapshot, subscribeMealStore, loggedEventsBySlot, type MealSlotName } from '@/lib/meal-store'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { requestDayDelete, ADDED_SESSION_PREFIX } from '@/lib/day-delete-request'
-import { Trophy, UtensilsCrossed, Activity, ChevronDown, Flame, Drumstick, Droplet, Footprints, CalendarDays, CalendarCheck, Play, MoreHorizontal, Trash2 } from 'lucide-react'
+import { Trophy, UtensilsCrossed, Activity, ChevronDown, Flame, Drumstick, Droplet, Footprints, CalendarDays, CalendarCheck, Check, Play, MoreHorizontal, Trash2 } from 'lucide-react'
 import type { UserProfile, MacroTargets, WorkoutDay, MesocycleWeek } from '@/lib/types'
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
 import { useOwnInstead } from '@/hooks/useOwnInstead'
@@ -66,6 +66,7 @@ import { bestFor } from '@/lib/hold-best'
 import { bestReadingOf, weeksOnPlanPill, weeksOnPlanSentence } from '@/lib/coach-voice'
 import { useCardioLogsToday } from '@/components/exercise/CardioSetRow'
 import { cardioLine } from '@/lib/cardio-lines'
+import { requestSessionFinish } from '@/lib/session-finish-channel'
 import { zonesBarred } from '@/lib/health-conditions'
 
 interface DashboardProps {
@@ -596,7 +597,9 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   const shared = sessionSetCount(todayCell?.session, todayCell?.workingLogs)
   const setsLogged = shared?.logged ?? data.session.setsLogged
   const setsPlanned = shared?.planned ?? data.session.setsPlanned
-  const status = data.session.status
+  // EVERY SET LOGGED AND THE SESSION STILL OPEN (22 Dec 2026: "Continue session · ~0 min left"): what is left is Finish.
+  const toFinish = activeSession.status === 'running' && setsPlanned > 0 && setsLogged >= setsPlanned && todayCell?.state !== 'swapped'
+  const status = toFinish ? 'in_progress' : data.session.status
   const done = status === 'done'
   const card = done ? readSessionSummary(profile.id, data.today) : null
   // PRs: the finish card's own list when this phone has it (what she was told
@@ -765,11 +768,12 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
               style={PRIMARY_CTA_STYLE}
               onClick={() => {
                 if (status === 'not_started' && activeSession.status === 'idle') activeSession.startSession()
+                if (toFinish) requestSessionFinish()
                 window.location.hash = tabHash('exercise')
               }}
             >
-              <Play aria-hidden className="size-4" fill="currentColor" strokeWidth={0} />
-              {status === 'not_started' ? (data.session.focus ? `Start ${data.session.focus}` : 'Start session') : 'Continue session'}
+              {toFinish ? <Check aria-hidden className="size-4" /> : <Play aria-hidden className="size-4" fill="currentColor" strokeWidth={0} />}
+              {toFinish ? 'Finish session' : status === 'not_started' ? (data.session.focus ? `Start ${data.session.focus}` : 'Start session') : 'Continue session'}
             </Button>
           </div>
         )}
@@ -1208,7 +1212,7 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
       ? <span className="font-semibold text-primary-text" data-testid="home-session-done">{roundsShort ? `Done ✓ · ${roundsShort}` : 'Done ✓'}</span>
       : status === 'not_started'
         ? data.session.sessionLength && <span data-testid="home-session-length">{data.session.sessionLength}</span>
-        : data.session.minutesLeft != null && `~${data.session.minutesLeft} min left`
+        : setsPlanned > 0 && setsLogged >= setsPlanned ? 'Every set logged' : data.session.minutesLeft != null && `~${data.session.minutesLeft} min left`
   }
   // The name with its last word in glowing mint, as drawn.
   const cut = title.lastIndexOf(' ')
