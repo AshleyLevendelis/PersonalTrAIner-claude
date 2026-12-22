@@ -234,6 +234,8 @@ console.log('\n4b. The page reads his log with the card\'s own function, and say
     const lines = [await open(mon(6), false), await open(mon(6), false), await open(dateOf(6, 'Tuesday'), false)]
     check(`week 6 ${label}: opened again that evening and the next day, the weeks ahead are as Finish left them (${decided})`, kgs(cur) === decided && lines.every(l => l == null), { decided, now: kgs(cur), lines })
   }
+  const strongDay = await cardOf(cur, p, mon(7), BENCH)
+  check(`...and week 7 is what that day's card says (${strongDay.row.suggested_load_kg}), a held week or not`, kgIn(cur, 7, BENCH) === strongDay.row.suggested_load_kg && strongDay.row.suggested_load_kg === 67.5, [kgs(cur), strongDay.row.suggested_load_kg])
   // A session still running moves nothing, however it is going.
   clear(); sessions.length = 0; cur = m; log(mon(6), BENCH, four(62.5, 4), { felt: 'hard' })
   sessions.push({ id: `px|${mon(6)}`, profile_id: PID, date: mon(6), is_completed: false })

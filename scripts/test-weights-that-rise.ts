@@ -375,11 +375,14 @@ console.log('\n[8] At the heaviest his kit has')
     check(`8c. ${did.join('/')} at ${cap} kg: ${low + 1} on every set next, and ${low} after Too hard`, good.kg === cap && Number(good.reps.split('-').at(-1)) === low + 1 && new RegExp(`${low + 1} on every set today`).test(good.note) && Number(hard.reps.split('-').at(-1)) === low && !/climb/.test(hard.note), { good, hard })
   }
   // ...and the same after five weeks off the lift with a deload in between, with no step promised that his kit does not have.
-  const gap = plan([{ day: 'Monday', name: THRUST, slot: w => (w <= 7 ? { kg: cap, reps: '14-16' } : w === 8 ? { kg: 16, reps: '14-16', sets: 2 } : w >= 13 ? { kg: cap, reps: '12-14' } : null) }, { day: 'Monday', name: 'Lateral Raises', slot: () => ({ kg: 8, reps: '10-15' }) }])
-  fresh(); for (let w = 2; w <= 12; w++) log(dateOf(w, 'Monday'), 'Lateral Raises', same(8, 12))
-  log(dateOf(6, 'Monday'), THRUST, same(cap, 18)); log(dateOf(7, 'Monday'), THRUST, same(cap, 18), 'easy'); log(dateOf(8, 'Monday'), THRUST, same(16, 16, 2))
-  const away = await card(gap, 13, 'Monday', THRUST, kit)
-  check(`8d. ${cap} kg x 18, five weeks off it: the 18 stands, and no line says a step comes next`, away.kg === cap && away.reps.endsWith('-18') && !/step you earned/.test(away.note), away)
+  for (const top of [24, 40]) {
+    const has = person({ equipment_access: 'home_gym', max_dumbbell_kg: top } as never), heavy = effectiveLoadingCeilingKg(entry, categorize(entry), has), light = heavy === 24 ? 16 : 28
+    const gap = plan([{ day: 'Monday', name: THRUST, slot: w => (w <= 7 ? { kg: heavy, reps: '14-16' } : w === 8 ? { kg: light, reps: '14-16', sets: 2 } : w >= 13 ? { kg: heavy, reps: '12-14' } : null) }, { day: 'Monday', name: 'Lateral Raises', slot: () => ({ kg: 8, reps: '10-15' }) }])
+    fresh(); for (let w = 2; w <= 12; w++) log(dateOf(w, 'Monday'), 'Lateral Raises', same(8, 12))
+    log(dateOf(6, 'Monday'), THRUST, same(heavy, 18)); log(dateOf(7, 'Monday'), THRUST, same(heavy, 18), 'easy'); log(dateOf(8, 'Monday'), THRUST, same(light, 14, 2))
+    const away = await card(gap, 13, 'Monday', THRUST, has)
+    check(`8d. ${heavy} kg x 18, five weeks off it: the 18 stands, and no line says a step comes next`, away.kg === heavy && away.reps.endsWith('-18') && !/step you earned/.test(away.note), away)
+  }
 }
 
 console.log('\n[9] Coming down')
