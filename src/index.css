@@ -141,18 +141,24 @@
    * PHASE INKS — text and controls printed ON a flooded phase field.
    *
    * The round timer's field floods with the phase colour (mint work, amber
-   * rest, red finished). All three are LIGHT, so --foreground on top of them
-   * fails contrast badly — hence a dark, same-hue counterpart per phase.
+   * rest, red finished). On a dark theme all three are LIGHT, so --foreground
+   * on top of them fails contrast badly — hence a dark, same-hue counterpart
+   * per phase. On a light theme they are DEEP and the inks turn over
+   * ([data-canvas="light"] below; 22 Dec 2026, measured 1.4 to 2.4:1 before).
+   * WORK IS PRINTED ON --primary, so its ink is the theme's own
+   * text-on-main-colour, which every theme and accent already keeps at 4.5:1.
    *
    * Deliberately theme-independent, for the same reason the phase colours
    * are: what the timer is doing must not depend on which theme somebody
    * picked. --primary DOES follow the accent axis, so "work" renders lime on
-   * the Lime accent — that is intended (work is "the app is go"), and the
-   * work ink stays dark enough for any accent step.
+   * the Lime accent — that is intended (work is "the app is go").
    * ------------------------------------------------------------------- */
-  --phase-work-ink: #053026;
+  --phase-work-ink: var(--primary-foreground);
   --phase-rest-ink: #3A2205;
   --phase-done-ink: #4A0716;
+  /* The same phases as WORDS on the timer's card, which is not flooded. */
+  --phase-rest-clock: color-mix(in srgb, var(--role-warn) 22%, white);
+  --phase-done-clock: color-mix(in srgb, var(--destructive) 22%, white);
 
   /* GET READY — the fourth phase, added 11 Sep 2026 with the ten-second
    * countdown before round 1. Ashley chose it having its OWN colour over
@@ -1343,6 +1349,12 @@
   --role-warn-text: #8A3A08;
   --role-warn-bg: rgba(168, 95, 0, .08);
   --role-warn-border: rgba(168, 95, 0, .3);
+  /* The timer's phase colours are deep on paper, so what is printed on them is white; the card's own phase words are
+   * the colours that already read there. */
+  --phase-rest-ink: #FFFFFF;
+  --phase-done-ink: #FFFFFF;
+  --phase-rest-clock: var(--role-warn-text);
+  --phase-done-clock: color-mix(in srgb, var(--destructive) 80%, black);
   --role-ai-accent: #6A58E8;
   --role-ai-label: #5644C9;
   --ramp-label: color-mix(in srgb, var(--role-ai) 72%, black);

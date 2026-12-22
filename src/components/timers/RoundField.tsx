@@ -2,7 +2,7 @@ import type React from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useTimers } from '@/hooks/useTimers'
 import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
-import { isScoredBlock, scoredClockMs, scoredLogSummary, roundSubline, roundHeadline, roundDoneLabel, roundStyleOf, roundLogSummary, roundEndedEarlySummary, intervalNoun, sessionRoundNumber, sessionTotalRounds, type RoundConfig, type RoundLogSummary } from '@/lib/timer-engine'
+import { isScoredBlock, scoredClockMs, scoredLogSummary, finishedLogSummary, roundNow, roundMoves, roundSubline, roundHeadline, roundDoneLabel, roundStyleOf, roundEndedEarlySummary, intervalNoun, sessionRoundNumber, sessionTotalRounds, type RoundConfig, type RoundLogSummary } from '@/lib/timer-engine'
 
 // ---------------------------------------------------------------------------
 // THE ROUND TIMER AS A FIELD — design handoff "Timer colour states", 2a.
@@ -15,9 +15,10 @@ import { isScoredBlock, scoredClockMs, scoredLogSummary, roundSubline, roundHead
 //
 //   work → --primary        rest → --role-warn      finished → --destructive
 //
-// All three are LIGHT, so text and controls on top switch to a dark
-// same-hue ink (--phase-*-ink). Nothing here is hardcoded: every colour is a
-// token, so the field survives a theme change.
+// Text and controls on top take the phase's own ink (--phase-*-ink): dark on
+// a dark theme's bright phase colours, light on a light theme's deep ones
+// (22 Dec 2026: dark ink on Modern Neutral's own colour measured 1.4:1).
+// Every word is the full ink, never a faded one: it is read from the floor.
 //
 // PHASE IS DERIVED, NEVER STORED. useTimers already computes round, phase and
 // remaining from one anchor; adding a phase variable here would create a
@@ -64,7 +65,6 @@ export function RoundField({ onLogSession }: {
 
   const phase: Phase = roundPhaseOf(timers)
   const { bg, ink } = FIELD[phase]
-  const inkSoft = `color-mix(in srgb, ${ink} 72%, transparent)`
   const line = `color-mix(in srgb, ${ink} 16%, transparent)`
   const pipDim = `color-mix(in srgb, ${ink} 22%, transparent)`
 
@@ -82,6 +82,11 @@ export function RoundField({ onLogSession }: {
   const scored = isScoredBlock(config)
   const isForTime = roundStyleOf(config) === 'fortime'
   const tally = timers.roundTally
+  // WHAT TO DO NOW, read once for the card and this screen (timer-engine.ts roundNow).
+  const now = roundNow(config, phase, timers.currentRound, tally)
+  const moves = scored ? roundMoves(config) : []
+  const [countBig, countOf] = now.count ? [now.count.split(' ')[0], now.count.split(' ').slice(1).join(' ')] : ['', '']
+  const spokenMove = now.move ? ` ${now.move.name}${now.move.target ? `, ${now.move.target}` : ''}.` : now.next && phase !== 'done' ? ` Next: ${now.next.name}.` : ''
   // Elapsed fraction OF THE CURRENT PHASE — the bar fills across each phase
   // and sits full when the session ends. The pips carry overall progress;
   // one graphic, one meaning.
@@ -92,7 +97,7 @@ export function RoundField({ onLogSession }: {
   const roundLabel = phase === 'done'
     ? roundDoneLabel(config)
     : phase === 'ready' ? 'Get ready'
-    : `${roundHeadline(config, timers.currentRound)}${roundStyleOf(config) === 'amrap' ? ` · ${tally} ${tally === 1 ? 'round' : 'rounds'}` : ''}`
+    : now.place ?? `${roundHeadline(config, timers.currentRound)}${now.count ? ` · ${now.count}` : ''}`
 
   // NO PHASE WORD FOR AN EMOM. "Work" beside the clock implies a Rest it
   // alternates with, and an EMOM has none — the interval is the whole of it.
@@ -135,7 +140,7 @@ export function RoundField({ onLogSession }: {
       // "Done" to match. A button that neither logs nor clears would be the
       // same lie in a quieter voice.
       if (!onLogSession) { timers.reset(); return }
-      onLogSession(scored ? scoredLogSummary(config, { elapsedSeconds: config.workSeconds, tally }) : roundLogSummary(config))
+      onLogSession(finishedLogSummary(config, tally))
       return
     }
     if (forTimeDone) { logScored(); return }
@@ -163,7 +168,7 @@ export function RoundField({ onLogSession }: {
         ? {
             role: 'button' as const,
             tabIndex: 0,
-            'aria-label': `Get ready. Round 1 starts in ${Math.max(0, Math.ceil(remainingMs / 1000))} seconds. Activate to start now.`,
+            'aria-label': `Get ready. Round 1 starts in ${Math.max(0, Math.ceil(remainingMs / 1000))} seconds.${spokenMove} Activate to start now.`,
             onClick: timers.skipLeadIn,
             onKeyDown: (e: React.KeyboardEvent) => {
               if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); timers.skipLeadIn() }
@@ -173,7 +178,7 @@ export function RoundField({ onLogSession }: {
             // The colour IS the status here, so it has to reach a screen reader too.
             role: 'status' as const,
             'aria-live': 'polite' as const,
-            'aria-label': `${roundLabel}.${phaseWord ? ` ${phaseWord}.` : ''} ${formatRemaining(remainingMs)} remaining.`,
+            'aria-label': `${roundLabel}.${phaseWord ? ` ${phaseWord}.` : ''}${spokenMove} ${formatRemaining(remainingMs)} remaining.`,
           })}
       // FIXED, NOT ABSOLUTE, and that is the whole difference between the
       // design and what shipped. An absolutely-positioned element sizes to its
@@ -187,7 +192,7 @@ export function RoundField({ onLogSession }: {
       // field's own top-right "leave full screen", so tapping it opened Profile. Navigation is unaffected: the field
       // stops at TAB_BAR_HEIGHT_PX, so the tab bar is never under it, whatever the order.
       className="fixed left-0 right-0 top-0 z-[41] flex flex-col overflow-hidden"
-      style={{ bottom: TAB_BAR_HEIGHT_PX, background: bg, padding: '3.5rem 1.5rem 1.625rem' }}
+      style={{ bottom: TAB_BAR_HEIGHT_PX, background: bg, padding: `${moves.length ? '1.75rem' : '3.5rem'} 1.5rem 1.625rem` }}
     >
       {/* Purely graphic, and hidden from assistive tech for that reason. */}
       <div
@@ -198,42 +203,73 @@ export function RoundField({ onLogSession }: {
 
       {/* THE ROUND, READABLE FROM THE FLOOR (his report 20 Nov 2026: "the rounds need to be more easily visible from a
           distance when the phone is down"). It was a 12px label; while a round runs the number is now as big as the
-          clock, with the total beside it, so "8 / 10" reads from a mat's length away. The label stays for the
-          countdown and the end, which have no number to show. */}
-      {phase === 'work' || phase === 'rest' ? (
-        <div className="relative m-0" data-round-big>
-          <p className="m-0 font-semibold uppercase" style={{ fontSize: '0.875rem', letterSpacing: '.2em', color: inkSoft }}>
-            {intervalNoun(config)}
+          clock, with the total beside it, so "8 / 10" reads from a mat's length away. The label stays for the end,
+          which has no number to show. */}
+      {/* AND THE MOVE, BIG (22 Dec 2026): a circuit names what to do now in work, and what is next in a rest and the
+          get-ready count; an AMRAP and a For Time count his rounds and list their moves. */}
+      <div className="relative min-h-0 overflow-y-auto pb-2" style={{ color: ink }}>
+        {now.count || phase === 'work' || phase === 'rest' || now.next ? (
+          <div className="m-0" data-round-big>
+            <p className="m-0 font-semibold uppercase" data-round-place style={{ fontSize: '0.875rem', letterSpacing: '.12em', paddingRight: 52 }}>
+              {scored ? (phase === 'ready' ? 'Get ready' : roundHeadline(config, 1)) : phase === 'ready' ? 'Get ready' : now.place ?? intervalNoun(config)}
+            </p>
+            {now.count ? (
+              <p className="m-0 mt-1.5 flex flex-wrap items-baseline gap-x-3" data-round-count>
+                <span className="tabular-mono" data-round-now style={{ fontSize: '5.5rem', fontWeight: 800, letterSpacing: '-.04em', lineHeight: .9 }}>{countBig}</span>
+                <span style={{ fontSize: '2rem', fontWeight: 700, lineHeight: 1 }}>{countOf}</span>
+              </p>
+            ) : now.move ? (
+              <p className="m-0 mt-2" data-round-move style={{ fontSize: '2.75rem', fontWeight: 800, letterSpacing: '-.03em', lineHeight: 1.02 }}>
+                {now.move.name}
+                {now.move.target && <span className="tabular-mono block" style={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: 0, marginTop: 6 }}>{now.move.target}</span>}
+              </p>
+            ) : now.next ? (
+              <p className="m-0 mt-2" data-round-next style={{ fontSize: '2.5rem', fontWeight: 800, letterSpacing: '-.03em', lineHeight: 1.05 }}>
+                <span className="block" style={{ fontSize: '1.25rem', fontWeight: 700, letterSpacing: 0 }}>Next:</span>
+                {now.next.name}
+                {now.next.target && <span className="tabular-mono block" style={{ fontSize: '1.5rem', fontWeight: 700, letterSpacing: 0, marginTop: 6 }}>{now.next.target}</span>}
+              </p>
+            ) : (
+              <p className="m-0 flex items-baseline gap-3">
+                <span className="tabular-mono" data-round-now style={{ fontSize: '5.5rem', fontWeight: 800, letterSpacing: '-.04em', lineHeight: .9 }}>
+                  {sessionRoundNumber(config, timers.currentRound)}
+                </span>
+                <span className="tabular-mono" style={{ fontSize: '2.25rem', fontWeight: 700, lineHeight: 1 }}>
+                  of {sessionTotalRounds(config)}
+                </span>
+              </p>
+            )}
+            {now.move && now.next && <p className="m-0 mt-2.5" data-round-next style={{ fontSize: '1.0625rem', fontWeight: 600 }}>Next: {now.next.name}</p>}
+            {moves.length > 0 && (
+              <ol className="m-0 mt-3 list-none p-0" data-round-moves>
+                {moves.map((m, k) => (
+                  <li key={`${m.name}-${k}`} className="flex items-baseline justify-between gap-3 py-[3px]" style={{ fontSize: '1.125rem', fontWeight: 600, lineHeight: 1.25 }}>
+                    <span className="min-w-0">{m.name}</span>
+                    {m.target && <span className="tabular-mono shrink-0" style={{ fontWeight: 700 }}>{m.target}</span>}
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        ) : (
+          <p className="m-0 font-semibold uppercase" style={{ fontSize: '0.75rem', letterSpacing: '.2em' }}>
+            {roundLabel}
           </p>
-          <p className="m-0 flex items-baseline gap-3" style={{ color: ink }}>
-            <span className="tabular-mono" data-round-now style={{ fontSize: '5.5rem', fontWeight: 800, letterSpacing: '-.04em', lineHeight: .9 }}>
-              {sessionRoundNumber(config, timers.currentRound)}
-            </span>
-            <span className="tabular-mono" style={{ fontSize: '2.25rem', fontWeight: 700, lineHeight: 1, color: inkSoft }}>
-              of {sessionTotalRounds(config)}
-            </span>
-          </p>
-        </div>
-      ) : (
-        <p
-          className="relative m-0 font-semibold uppercase"
-          style={{ fontSize: '0.75rem', letterSpacing: '.2em', color: inkSoft }}
-        >
-          {roundLabel}
-        </p>
-      )}
+        )}
+      </div>
 
-      <div className="relative mt-auto flex flex-col gap-1.5">
+      <div className="relative mt-auto flex shrink-0 flex-col gap-1.5 pt-3">
         <div className="flex items-baseline gap-3">
           <span
             className="tabular-mono"
-            style={{ fontSize: '6.5rem', fontWeight: 700, letterSpacing: '-.05em', lineHeight: .86, color: ink }}
+            // Smaller beside a list of moves, so six moves fit a short phone without scrolling.
+            style={{ fontSize: moves.length ? '4.75rem' : '6.5rem', fontWeight: 700, letterSpacing: '-.05em', lineHeight: .86, color: ink }}
           >
             {clock}
           </span>
           <span
             className="font-semibold"
-            style={{ fontSize: '0.9375rem', lineHeight: 1.2, color: inkSoft, maxWidth: '6ch' }}
+            style={{ fontSize: '0.9375rem', lineHeight: 1.2, color: ink, maxWidth: '6ch' }}
           >
             {phaseWord}
           </span>
@@ -266,13 +302,14 @@ export function RoundField({ onLogSession }: {
         <ChevronDown className="size-5" aria-hidden />
       </button>
 
-      {roundStyleOf(config) === 'amrap' && phase === 'work' && (
+      {scored && now.count && (phase === 'work' || phase === 'done') && (
         <div className="relative flex gap-2.5" style={{ marginTop: '1.375rem' }}>
           <button
             data-round-tally
+            disabled={isForTime && !!config.roundsTarget && tally >= config.roundsTarget}
             onClick={e => { e.stopPropagation(); timers.addRoundTally(1) }}
             className="flex-1 font-bold"
-            style={{ height: 72, borderRadius: 16, border: `2px solid ${ink}`, background: 'transparent', color: ink, fontSize: '1.25rem' }}
+            style={{ height: 64, borderRadius: 16, border: `2px solid ${ink}`, background: 'transparent', color: ink, fontSize: '1.25rem' }}
           >
             +1 round
           </button>
@@ -282,7 +319,7 @@ export function RoundField({ onLogSession }: {
             disabled={tally === 0}
             onClick={e => { e.stopPropagation(); timers.addRoundTally(-1) }}
             className="shrink-0 font-bold"
-            style={{ height: 72, minWidth: 72, borderRadius: 16, border: `2px solid ${line}`, background: 'transparent', color: ink, fontSize: '1.25rem' }}
+            style={{ height: 64, minWidth: 64, borderRadius: 16, border: `2px solid ${line}`, background: 'transparent', color: ink, fontSize: '1.25rem' }}
           >
             −1
           </button>
@@ -317,7 +354,8 @@ export function RoundField({ onLogSession }: {
         </button>
       </div>
 
-      <div aria-hidden className="relative flex gap-[5px]" style={{ marginTop: '1.125rem' }}>
+      {/* A SCORED BLOCK IS ONE LONG INTERVAL: a single pip says nothing, so it draws none. */}
+      {!scored && <div aria-hidden className="relative flex gap-[5px]" style={{ marginTop: '1.125rem' }}>
         {Array.from({ length: config.rounds }, (_, i) => (
           <span
             key={i}
@@ -325,7 +363,7 @@ export function RoundField({ onLogSession }: {
             style={{ height: 4, background: phase !== 'ready' && (phase === 'done' || i < timers.currentRound) ? ink : pipDim }}
           />
         ))}
-      </div>
+      </div>}
     </div>
   )
 }
