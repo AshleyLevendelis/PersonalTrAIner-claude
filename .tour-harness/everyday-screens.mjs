@@ -115,6 +115,18 @@ await press(`${row('Incline Dumbbell Press')}?.querySelector('button[aria-label^
 const best = await ev(`(() => { const r = ${lift('Incline Dumbbell Press')}; const pr = [...(r?.querySelectorAll('*') ?? [])].filter(e => e.innerText?.trim() === 'PR' && $box(e)).map($box)[0]; if (!pr) return null; const hit = [...r.querySelectorAll('button')].map($box).filter(t => t && t.l < pr.r && t.r > pr.l && t.t < pr.b && t.b > pr.t).length; return { hit, w: Math.round(pr.w), inCard: pr.r <= $box(r).r } })()`)
 check('B3. a personal best shows its badge, touching no button', best?.hit === 0 && best.w > 15 && best.inCard, best)
 await shot('b-best')
+await tab('home'); await tab('exercise'); await openLift('Incline Dumbbell Press')
+const bestAgain = await ev(`(() => { const r = ${lift('Incline Dumbbell Press')}; const pr = [...(r?.querySelectorAll('*') ?? [])].filter(e => e.children.length === 0 && e.innerText?.trim() === 'PR' && $box(e)); return { n: pr.length, line: pr[0]?.closest('[data-testid="set-receipt"]')?.innerText ?? null } })()`)
+check('B5. ...and it is still on that set when he comes back to the tab', bestAgain?.n === 1 && /^\s*Set 1:/.test(bestAgain.line ?? ''), bestAgain)
+const saidOf = name => ev(`(() => { const r = ${lift(name)}; if (!r) return null; const src = r.querySelector('[data-testid="load-source"]'), note = r.querySelector('[data-testid="load-note"]'); const words = r.innerText; return { source: src?.innerText ?? null, note: note?.innerText ?? null, from: (words.match(/last session|last time you|your last/gi) ?? []).length, small: [src, note].filter(Boolean).map(e => parseFloat(getComputedStyle(e).fontSize)), read: [src, note].filter(Boolean).map(e => $ratio($rgb('#000', getComputedStyle(document.body).backgroundColor, getComputedStyle(e).color), $rgb('#000', getComputedStyle(document.body).backgroundColor))) } })()`)
+await openLift('Barbell Squats')
+const said = [await saidOf('Barbell Squats'), await saidOf('Incline Dumbbell Press')]
+check('B6. an open lift says where its weight came from once, in words he can read (12px, 4.5:1)', said.every(s => s && (s.source || s.note) && s.from <= 1 && s.small.every(n => n >= 12) && s.read.every(n => n >= 4.5)), said)
+// THE NEXT SET'S TICK HAS AN EDGE IN EVERY THEME: on light ones it had a glow and no line, so it looked switched off.
+const tickEdge = await ev(`(async () => { const b = ${row('Barbell Squats')}?.querySelector('button[aria-label^="Save set"]'); if (!b) return null; const was = document.documentElement.dataset.theme, out = []
+  for (const t of ${JSON.stringify(THEMES)}) { document.documentElement.dataset.theme = t; await new Promise(r => setTimeout(r, 200)); const c = getComputedStyle(b), pg = $rgb('#000', getComputedStyle(document.body).backgroundColor); out.push({ t, w: parseFloat(c.borderTopWidth), r: $ratio($rgb('#000', getComputedStyle(document.body).backgroundColor, c.borderTopColor), pg) }) }
+  document.documentElement.dataset.theme = was; return out })()`)
+check(`B7. the next set's tick has a line round it that stands off the page at 3:1 in all ${THEMES.length} themes`, tickEdge?.length === THEMES.length && tickEdge.every(e => e.w >= 1 && e.r >= 3), tickEdge?.filter(e => e.w < 1 || e.r < 3))
 
 // ---------------------------------------------------------------------------------------------------------------------
 console.log('\n  C. THE SWAP SHEET NAMES THE LIFT AND WHAT HE WOULD START AT')
@@ -311,5 +323,30 @@ await shot('i-offline')
 await ev(`location.hash = '#/nutrition/grocery'`); await wait(1300); await goOffline()
 const inList = await badge(['Nutrition', 'Shopping list'])
 check('I2. ...and on the shopping list the way back and the title', inList?.badges >= 1 && inList.found === 2 && inList.over === 0, inList)
+
+// ---------------------------------------------------------------------------------------------------------------------
+console.log('\n  J. WITH THE PHONE\'S TEXT MADE LARGE')
+/** The words themselves, not their box: do any two of these lie over each other, or leave the screen? */
+const over = (a, b) => ev(`(() => { const ink = e => { if (!e) return null; const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect() }; const a = ink(${a}); const bs = (${b}).filter(e => $box(e)).map(e => [e.innerText || e.getAttribute('aria-label'), e.getBoundingClientRect()]); return a ? { n: bs.length, over: bs.filter(([, r]) => r.left < a.right - 1 && r.right > a.left + 1 && r.top < a.bottom - 1 && r.bottom > a.top + 1).map(x => x[0]), out: [a, ...bs.map(x => x[1])].filter(r => r.right > innerWidth + 1 || r.left < -1).length } : null })()`)
+await open('session-day=1')
+for (const [w, h, f] of [[390, 844, 20], [360, 740, 20], [390, 844, 24], [360, 740, 16]]) {
+  await size(w, h, f); await tab('exercise'); await scrollTo(0)
+  const t = await over(`$q('[data-exercise-title]')`, `[...$q('[data-exercise-title]').parentElement.parentElement.querySelectorAll('button')]`)
+  check(`J1. "Exercise" and its buttons never lie over each other (${f}px at ${w})`, t?.n >= 2 && t.over.length === 0 && t.out === 0, t)
+  if (f === 20 && w === 360) await shot('j-title')
+}
+for (const [w, h, f] of [[360, 740, 20], [390, 844, 20], [360, 740, 16]]) {
+  await size(w, h, f); await openLift('Incline Dumbbell Press'); await wait(300)
+  const b = await ev(`(() => { const b = $q('[data-next-set-button]'), h = b?.querySelector('[data-next-set-head]'), t = b?.querySelector('[data-next-set-tail]'); return h ? { says: b.innerText.replace(/\s+/g, ' '), cut: $cut(h), out: [h, t].some(e => { const r = e.getBoundingClientRect(), o = b.getBoundingClientRect(); return r.left < o.left - 1 || r.right > o.right + 1 || r.top < o.top - 1 || r.bottom > o.bottom + 1 }) } : null })()`)
+  check(`J2. the big button names the lift in full, its weight and reps whole inside it (${f}px at ${w})`, !!b && b.cut === false && b.out === false, b)
+  if (f === 20 && w === 360) await shot('j-button')
+}
+await tab('tools')
+for (const [w, h, f] of [[390, 844, 20], [360, 740, 20], [360, 740, 16], [390, 844, 16]]) {
+  await size(w, h, f); await show(`$q('[data-plate-card]')`)
+  const p = await ev(`(() => { const o = $q('[data-plate-open="title"]'), s = $q('[data-plate-stepper]'), l = $q('[data-plate-lift]'); if (!o || !s || !l) return null; const g = document.createRange(); g.selectNodeContents(o); const a = g.getBoundingClientRect(), b = s.getBoundingClientRect(), c = $box($q('[data-plate-card]')); return { over: a.left < b.right && a.right > b.left + 1 && a.top < b.bottom && a.bottom > b.top, lines: Math.round(l.getBoundingClientRect().height / parseFloat(getComputedStyle(l).lineHeight)), out: b.right > c.r || a.right > c.r, beside: Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 14 } })()`)
+  check(`J3. "Plate calculator" is clear of its buttons and its lift takes two lines at most (${f}px at ${w})`, !!p && !p.over && !p.out && p.lines <= 2, p)
+  if (f === 20) await shot(`j-plates-${w}`)
+}
 
 await finish('The everyday screens read as they should.')

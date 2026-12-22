@@ -234,6 +234,16 @@ await ev(`(() => { const e = document.activeElement.getBoundingClientRect(); scr
 const h3 = await bar(); const h3row = await rect('[data-testid="inline-rest"]')
 check('H3. with the row hidden behind the keys, the rest is still on screen, on the keys', !!h3row && h3row.bottom > 844 - 320 + 20 && !!h3 && Math.abs(h3.bottom - (844 - 320)) <= 1 && h3.h <= 48, { h3, h3row })
 await ev(`(() => { document.activeElement.blur(); __kb(0) })()`)
+// With no rest and no timer the dock says how long the session has run. While he types it has nothing to say to him, and
+// it sat on the row he was filling in (22 Dec 2026).
+const sessionLine = () => rect('[data-testid="session-running"]')
+await open(); await top()
+const h4was = await sessionLine()
+await ev(`${cardOf(X)}?.querySelector('[role="button"]')?.click()`); await wait(700)
+await ev(`${cardOf(X)}.querySelectorAll('[data-testid="working-row"]')[0].querySelector('input[data-set-box]').focus()`); await ev(`__kb(320)`); await wait(900)
+const h4typing = await sessionLine()
+await ev(`(() => { document.activeElement.blur(); __kb(0) })()`); await wait(700)
+check('H4. the running session\'s line stands down while he types, and comes back after', !!h4was && !h4typing && !!(await sessionLine()), { h4was, h4typing, after: await sessionLine() })
 
 }
 
@@ -247,6 +257,13 @@ check('I1. NO REST STARTS after the session\'s last set', !(await has('[data-res
 const fin = await rect('[data-testid="finish-fixed"]')
 check('I2. the same fixed button is now "Finish session", on screen and pressable', !!fin && fin.bottom <= nav.top && await onTop('[data-testid="finish-fixed"]') && (await ev(`document.querySelector('[data-testid="finish-fixed"]').textContent.trim()`)) === 'Finish session', fin)
 await shoot('rest-finish-button')
+const finishes = () => ev(`[...document.querySelectorAll('button')].filter(b => /Finish session/.test(b.textContent) && b.getBoundingClientRect().width > 0).length`)
+check('I2b. ONE Finish on the whole page; the card says every set is logged', (await finishes()) === 1 && (await ev(`document.querySelector('[data-testid="hero-all-logged"]')?.textContent.trim() ?? null`)) === 'Every set is logged.', { finishes: await finishes() })
+await tab('home'); await top()
+const homeEnd = await ev(`(() => { const c = document.querySelector('[data-home-hero]'); return c ? { button: c.querySelector('[data-home-cta] button')?.textContent.trim() ?? null, words: c.innerText } : null })()`)
+check('I2c. Home says Finish session too, never "Continue" with minutes left', homeEnd?.button === 'Finish session' && /Every set logged/.test(homeEnd.words) && !/min left/.test(homeEnd.words), homeEnd)
+await shoot('rest-home-finish')
+await tab('exercise'); await until(() => rect('[data-testid="finish-fixed"]'), v => !!v, 20)
 check('I3. nothing has been finished for him', (await record())?.status === 'running')
 await wait(600); await tapOn('[data-testid="finish-fixed"]')
 check('I4. it opens the app\'s own finish step', (await until(() => ev(`[...document.querySelectorAll('[role="dialog"]')].some(x => /Session (complete|saved)|sets left/i.test(x.innerText))`), v => v === true, 30)) === true)
@@ -273,6 +290,8 @@ check('J1b. his next set ticked there clears it at once', !(await has('[data-res
 await tapOn('[data-testid="own-add-set"]'); await wait(300)
 await tapOn('[data-testid="own-rest-start"]'); await wait(300); await tapOn('[data-testid="own-close"]'); await wait(700); await tab('dashboard')
 const j2 = await ev(`document.querySelector('[data-testid="rest-bar"]')?.innerText ?? ''`)
+const homeOwn = await ev(`(() => { const c = document.querySelector('[data-home-hero]'); return c ? { button: c.querySelector('[data-home-cta] button')?.textContent.trim() ?? null, words: c.innerText } : null })()`)
+check('J1c. two sets of his own workout leave the plan\'s session one to START, on Home', /^Start/.test(homeOwn?.button ?? '') && !/Continue|[1-9]\d* of \d+ sets/.test(homeOwn?.words ?? 'Continue'), homeOwn)
 check('J2. on every tab the bar says the lift, never a code', j2.includes(lift) && /set 3 next/.test(j2) && !(await ev(`/own:|own-m/.test(document.body.innerText)`)), j2)
 await runOut(); await tapOn('[data-testid="rest-bar-go"]'); await wait(2500)
 check('J3. a tap on "Rest done" opens his workout again', await has('[data-testid="own-lift"]'))
