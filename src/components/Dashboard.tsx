@@ -1232,7 +1232,8 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
       data-tour="hero"
       data-home-hero={nextUp ? 'next' : done ? 'done' : status}
     >
-      <div className="flex items-center justify-between gap-3">
+      {/* With large text the right half goes under the left, whole: it was cut to "Every …" (22 Dec 2026). */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3" data-home-top-line>
         <span className="whitespace-nowrap text-[0.625rem] font-semibold uppercase tracking-[.12em] text-primary-text" data-home-eyebrow>
           {nextUp
             ? `${nextUp.when}${nextOrdinal ? ` · Session ${nextOrdinal.n} of ${nextOrdinal.of}` : ''}`

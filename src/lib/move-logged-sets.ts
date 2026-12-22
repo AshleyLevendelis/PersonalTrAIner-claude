@@ -53,12 +53,14 @@ export function planMoveLoggedSets(
   to: { exerciseId: string; exerciseName: string },
   ctx: { userId: string; date: string; weekNumber: number | null; day: string },
 ): MoveLoggedSetsPlan | null {
-  if (fromRows.length === 0) return null
-  const fromId = fromRows[0].exercise_id ?? ''
+  // A CIRCUIT'S SETS ARE ITS SCORE'S (22 Dec 2026): moved, they became ordinary sets of the other lift.
+  const own = fromRows.filter(r => !r.circuit)
+  if (own.length === 0) return null
+  const fromId = own[0].exercise_id ?? ''
   if (fromId === to.exerciseId) return null
   const order = (a: ExerciseSetLog, b: ExerciseSetLog) =>
     Number(!a.is_warmup) - Number(!b.is_warmup) || a.set_number - b.set_number || (a.drop_index ?? 0) - (b.drop_index ?? 0)
-  const rows = [...fromRows].sort(order)
+  const rows = [...own].sort(order)
   // NUMBERED AFTER WHAT IS THERE, kind by kind: a build-up row and a working set share numbers in the store and are
   // told apart by is_warmup, so each kind keeps its own count. A drop keeps the number of the set it hangs off.
   const nextOf = { warm: Math.max(0, ...toRows.filter(r => r.is_warmup).map(r => r.set_number)), work: Math.max(0, ...toRows.filter(r => !r.is_warmup && !isCircuitNumber(r.set_number)).map(r => r.set_number)) }

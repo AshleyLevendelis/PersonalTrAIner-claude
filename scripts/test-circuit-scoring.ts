@@ -394,6 +394,19 @@ async function main() {
     await deleteCircuitScore(P, circuitScores(P)[0])
     check('...and taking it off once more leaves his real one', press() === '1:24', press())
     deleteSet({ userId: P, date: D, exerciseId: 'goblet-squats', setNumber: 1, isWarmup: false, dropIndex: 0 })
+    // ONE CIRCUIT SET DELETED, THEN PUT BACK (the re-check of 22 Dec 2026).
+    const { scoreHolding, putBackSetOfScore } = await import('../src/lib/circuit-day')
+    const set3 = { exerciseId: 'goblet-squats', setNumber: 103 }
+    const asWas = { userId: P, date: D, weekNumber: 1, day: 'Wednesday', exerciseId: 'goblet-squats', exerciseName: 'Goblet Squats', setNumber: 103, weightKg: 16, repsCompleted: 10 }
+    oldScore([101, 102, 103])
+    const holder = scoreHolding(P, D, set3)
+    check('the score holding a set is known, and none holds a number it did not log', holder === 'old' && scoreHolding(P, D, { ...set3, setNumber: 104 }) === null && scoreHolding(P, '2026-09-15', set3) === null, holder)
+    deleteSet({ userId: P, date: D, ...set3, isWarmup: false, dropIndex: 0 })
+    check('(deleted: off his log, and off the score)', press() === '101:16c,102:16c' && scoreHolding(P, D, set3) === null)
+    check('PUT BACK IT IS THE CIRCUIT\'S AGAIN, on its score: before the migration too, when only the score can say so', putBackSetOfScore(P, holder, asWas) && press() === '101:16c,102:16c,103:16c' && isCircuitSet({ date: D, exercise_id: 'goblet-squats', set_number: 103 }, P), press())
+    deleteSet({ userId: P, date: D, ...set3, isWarmup: false, dropIndex: 0 })
+    await deleteCircuitScore(P, circuitScores(P)[0])
+    check('...and with its score deleted since, nothing comes back on its own', putBackSetOfScore(P, holder, asWas) === false && press() === '', press())
     check('A DAY THAT CANNOT BE READ takes no weighted set: nothing is saved at all', await saveCircuitScore(args(3, { taken: null })) === 'day_unread' && circuitScores(P).length === 0 && (await logs()).length === 0 && setsNow().length === 0)
     check('...but a score with no weights still saves there', typeof await saveCircuitScore(args(3, { taken: null, entries: [] })) !== 'string' && (await logs()).length === 1)
     check('0 rounds saves nothing', await saveCircuitScore(args(0)) === 'not_saved')

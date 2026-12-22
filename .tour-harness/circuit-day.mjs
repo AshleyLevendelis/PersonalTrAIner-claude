@@ -30,8 +30,11 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     if (!String(url && url.url ? url.url : url).includes('chat-gemini')) return realFetch(url, init)
     const body = JSON.parse((init && init.body) || '{}'); window.__sent.push(body)
     const said = String(body.message || '')
+    const did = /^did (.+?) (\\d+x\\d+ at [\\d.]+ ?kg) on (\\S+)$/.exec(said)
     const own = format => ({ reply: '', proposal: { kind: 'propose_own_workout', rawArgs: { mode: 'start', design: 'no_kit', format, items: [], minutes: 20 } } })
     const out = /for time/i.test(said) ? own('fortime') : /amrap/i.test(said) ? own('amrap') : /circuit/i.test(said) && /give me/i.test(said) ? own('circuit')
+      : did ? { reply: '', logWorkout: { date: did[3], corrects_previous: false, entries: [{ raw_text: said, exercise_phrase: did[1], sets_phrase: did[2] }] } }
+      : /^delete my last/i.test(said) ? { reply: '', proposal: { kind: 'propose_set_delete', rawArgs: { exercise: said.replace(/^delete my last | set$/g, ''), origin_verbatim_quote: said } } }
       : /round/i.test(said) ? { reply: '', proposal: { kind: 'propose_circuit_score', rawArgs: {} } } : { reply: 'ok' }
     return new Response(JSON.stringify(out), { status: 200, headers: { 'Content-Type': 'application/json' } })
   })(window.fetch)
@@ -69,14 +72,14 @@ const boot = async (extra = '', hash = '') => {
 const onTop = sel => ev(`(() => { const s = ${q(sel)}; if (!s) return 'no sheet'; const r = s.getBoundingClientRect(); const save = s.querySelector('[data-testid="score-save"]')?.getBoundingClientRect();
   const pts = [[r.x + r.width / 2, r.y + r.height / 2], ...(save && save.bottom < innerHeight ? [[save.x + save.width / 2, save.y + save.height / 2]] : [])];
   const bad = pts.map(([x, y]) => document.elementFromPoint(x, y)).filter(e => !e || !s.contains(e)); return bad.length === 0 && r.top >= 0 && r.bottom <= innerHeight ? 'top' : 'covered by ' + (bad[0]?.outerHTML.slice(0, 80) ?? 'the edge') })()`)
-const say = async text => {
+const say = async (text, card = true) => {
   await tab('chat')
   await some(() => has('textarea'))
   await ev(`(() => { const t = document.querySelector('textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ${J(text)}); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   await wait(300)
   const n = await ev(`document.querySelectorAll('[data-testid="proposal-card"]').length`)
   await ev(`(() => { const b = [...document.querySelectorAll('button')].find(x => /send/i.test(x.getAttribute('aria-label') || '') && !x.disabled); b?.click() })()`)
-  await some(() => ev(`document.querySelectorAll('[data-testid="proposal-card"]').length > ${n} && !!document.querySelector('[data-testid="offer-buttons"] button')`), 60)
+  if (card) await some(() => ev(`document.querySelectorAll('[data-testid="proposal-card"]').length > ${n} && !!document.querySelector('[data-testid="offer-buttons"] button')`), 60)
   await wait(500)
 }
 const card = () => ev(`[...document.querySelectorAll('[data-testid="proposal-card"]')].pop()?.innerText?.replace(/\\s+/g, ' ') ?? null`)
@@ -258,6 +261,12 @@ check('G4. no seconds written as reps, no sets he did not write down', invented.
 check('G5. they are that day\'s sets, not today\'s', (await db('exercise_set_logs')).filter(r => r.circuit).every(r => String(r.completed_at).startsWith('2026-09-09')), (await db('exercise_set_logs')).filter(r => r.circuit).map(r => r.completed_at))
 check('G6. one log on that day', (await logs('2026-09-09')).length === 1 && (await logs()).length === 0)
 await tap(tid('own-done-close'))
+// TOLD TO THE COACH ABOUT THAT DAY: his sets follow his own three, never the circuit's 101 to 103.
+await say('did Dumbbell Curls 2x10 at 8 kg on 2026-09-09', false)
+await some(async () => (await curls()).length > now.length)
+const told = await curls()
+check('G7. two more told to the coach for that day are sets 4 and 5, never "104"', JSON.stringify(told.filter(x => !now.some(n => n[0] === x[0]))) === JSON.stringify([[4, 8, false], [5, 8, false]]), told)
+await tab('exercise'); await wait(600)
 
 console.log('\nH. A WEIGHT WRITTEN DOWN OPENS NO GYM SESSION\n')
 await tapAt(`document.querySelector('button[aria-label="Show the next 7 days"], button[aria-label*="Today"]')`); await wait(500)
@@ -324,6 +333,15 @@ check('J2. EXERCISE COUNTS NONE OF THEM', /^0 of \d+ sets$/.test((await count())
 await tab('dashboard'); await wait(1200)
 const homeCount = async () => /(\d+) of (\d+) sets/.exec((await textOf('[data-home-hero]')) ?? '')?.[0] ?? null
 check('J3. and Home says the same', (await homeCount()) === (await (async () => { await tab('exercise'); await wait(600); return count() })()) , { home: await homeCount(), ex: await count() })
+// ONE OF ITS SETS TAKEN OFF IN THE CHAT, THEN PUT BACK (the re-check, 22 Dec 2026): it came back as a set of the plan's press.
+const marks = async () => (await scores())[0]?.circuitSets.map(m => m.setNumber).sort().join()
+await say(`delete my last ${PRESS} set`); await tapText('/^Apply$/'); await some(async () => (await press()) === '101:10c,102:10c')
+check('J3b. one circuit set comes off from the chat, off its score too', (await press()) === '101:10c,102:10c' && (await marks()) === '101,102', { p: await press(), m: await marks() })
+await tapText('/^Undo$/'); await some(async () => (await press()).split(',').length === 3)
+check('J3c. UNDO BRINGS IT BACK AS THE CIRCUIT\'S, on its score', (await press()) === '101:10c,102:10c,103:10c' && (await marks()) === '101,102,103', { p: await press(), m: await marks() })
+await tab('dashboard'); await wait(1200)
+const homeBack = await homeCount(); await tab('exercise'); await wait(900)
+check('J3d. ...and still counts nowhere in the plan\'s session', /^0 of/.test((await count()) ?? '') && homeBack === (await count()), { ex: await count(), home: homeBack })
 // His own press set, logged on its own row.
 await tapAt(`[...document.querySelectorAll('*')].filter(e => e.children.length === 0 && e.textContent.trim() === ${J(PRESS)} && e.getBoundingClientRect().width > 0).pop()`); await wait(1000)
 await type('#setgrid-weight-incline-dumbbell-press-s1', 20); await type('#setgrid-reps-incline-dumbbell-press-s1', 15)
@@ -359,6 +377,17 @@ const notes = await textOf(tid('cardio-extra-note'))
 check('K4. Tools says it once, in plain words: no shorthand', /15-minute circuit · 3 of 5 moves · \d+ min/.test(notes ?? '') && !/40s on|effort not given/.test(await body()), notes)
 await shoot('circuit-day-k-tools')
 check('K5. the last round is said in rounds and moves', /3 rounds of 5 moves/.test((await textOf('[data-last-round-numbers]')) ?? ''), await textOf('[data-last-round-numbers]'))
+// THE PHONE'S TEXT MADE LARGE: the words had been a column of single words, "rounds" under the Start button.
+for (const [w, h, f] of [[360, 740, 20], [390, 844, 20], [360, 740, 16], [390, 844, 16]]) {
+  await size(w, h); await ev(`document.documentElement.style.fontSize = '${f}px'`); await wait(300)
+  await ev(`${q('[data-last-round]')}?.scrollIntoView({ block: 'center' })`); await wait(200)
+  const t = await ev(`(() => { const box = ${q('[data-last-round]')}, b = box?.querySelector('[data-last-round-start]')?.getBoundingClientRect(); if (!b) return null; const edge = box.getBoundingClientRect()
+    return [...box.querySelectorAll('[data-last-round-name], [data-last-round-numbers]')].map(e => { const g = document.createRange(); g.selectNodeContents(e); const r = g.getBoundingClientRect(); return { lines: new Set([...g.getClientRects()].map(x => Math.round(x.top))).size, under: r.left < b.right - 1 && r.right > b.left + 1 && r.top < b.bottom - 1 && r.bottom > b.top + 1, out: r.right > edge.right + 1 || b.right > edge.right + 1, below: b.top >= r.bottom } }) })()`)
+  check(`K5b. "Last round" reads on two lines at most, clear of its Start (${f}px at ${w})`, t?.length === 2 && t.every(x => x.lines <= 2 && !x.under && !x.out), t)
+  if (f === 16) check(`K5c. ...and at the usual size Start stays beside it (${w})`, t?.every(x => !x.below) === true, t)
+  if (f === 20) await shoot(`circuit-day-k-last-round-${w}`)
+}
+await size(390, 844); await ev(`document.documentElement.style.fontSize = ''`)
 await tab('exercise'); await wait(900)
 const page = await body()
 check('K6. Exercise says the score once and keeps the session on', (page.match(/3 of 5 moves/g) ?? []).length === 1 && /is still on for today/.test(page) && !/40s on|effort not given/.test(page), { n: (page.match(/3 of 5 moves/g) ?? []).length, note: await textOf(tid('cardio-extra-note')) })

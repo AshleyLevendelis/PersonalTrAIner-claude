@@ -368,7 +368,7 @@ export function ExerciseRow({
           <SetBar rampTotal={rampProgress.rampTotal} rampDone={rampProgress.rampDone} workingTotal={ex.sets} workingDone={rampProgress.workingDone} />
           <span className="sr-only">
             {rampProgress.rampTotal > 0 && <span data-testid="ramp-counter">Warm-up {rampProgress.rampDone}/{rampProgress.rampTotal} </span>}
-            <span data-testid="working-counter">{extraSetsLine(rampProgress.workingDone, ex.sets) ? `Working: ${extraSetsLine(rampProgress.workingDone, ex.sets)}` : `Working ${rampProgress.workingDone}/${rampProgress.workingTotal}`}</span>
+            <span data-testid="working-counter">{extraSetsLine(rampProgress.workingDone, ex.sets) ? `Working: ${extraSetsLine(rampProgress.workingDone, ex.sets)}` : `${isMovementPrepRow(ex) ? 'Sets' : 'Working'} ${rampProgress.workingDone}/${rampProgress.workingTotal}`}</span>
           </span>
         </div>
       )}

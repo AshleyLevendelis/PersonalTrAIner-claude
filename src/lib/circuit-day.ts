@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------------------
 import { getExerciseId } from './exercise-db'
 import { getAppNow, getLocalDateString } from './dev-clock'
-import { deleteSet, putBackCircuitSet } from './set-log-store'
+import { deleteSet, putBackCircuitSet, type SaveSetInput } from './set-log-store'
 import { readCardioLogsForDate, removeCardioLog, type CardioLogView } from './cardio-log-store'
 import { hasAnythingSaved, ownWorkoutsOn, removeOwnWorkout, saveOwnWorkout } from './own-workout'
 import { ownPlansOn, workoutFromPlan } from './own-workout-plans'
@@ -58,6 +58,25 @@ export function circuitLogRemoved(log: CardioLogView): void {
   removeCircuitScore(log.user_id, r.id, now())
   deleteMarkedSets(log.user_id, r.circuitSets)
   reopenWorkout(log.user_id, r.name, r.date)
+}
+
+/** The score that holds a set, asked BEFORE the set is deleted (the delete lets its mark go), for that delete's Undo. */
+export function scoreHolding(profileId: string, date: string, set: Pick<CircuitSetMark, 'exerciseId' | 'setNumber'>): string | null {
+  return circuitScores(profileId).find(r => r.circuitSets.some(m => m.date === date && m.exerciseId === set.exerciseId && m.setNumber === set.setNumber))?.id ?? null
+}
+
+/**
+ * ONE SET OF A CIRCUIT, DELETED AND THEN PUT BACK: its mark goes back on its score and the set back as that circuit's, so
+ * it still counts for nothing but the circuit. False when its score has gone since: there is nothing left to put it back on.
+ */
+export function putBackSetOfScore(profileId: string, scoreId: string | null, set: Omit<SaveSetInput, 'circuit'>): boolean {
+  if (scoreId) {
+    const r = circuitScores(profileId).find(x => x.id === scoreId)
+    if (!r) return false
+    putCircuitScore(profileId, { ...r, circuitSets: [...r.circuitSets, { date: set.date, exerciseId: set.exerciseId, setNumber: set.setNumber }], updatedAt: now() })
+  }
+  putBackCircuitSet(set)
+  return true
 }
 
 /** Its log was put back: the score as it was, the same sets under the same numbers, and the workout done again. */

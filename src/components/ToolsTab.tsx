@@ -547,8 +547,10 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
               ))}
             </div>
             {lastRound && lastLine && (
-              <div data-last-round className="mt-3.5 flex items-center gap-3 pt-3" style={{ borderTop: '1px solid var(--hairline)' }}>
-                <div className="min-w-0 flex-1">
+              <div data-last-round className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-2 pt-3" style={{ borderTop: '1px solid var(--hairline)' }}>
+                {/* LARGE TEXT (22 Dec 2026): Start goes under the words when they have no room beside it, as the plate card's
+                    stepper does. They had been a column of single words. The width asked for is in text sizes. */}
+                <div className="min-w-0 flex-[1_1_6.5rem]">
                   <div className="text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">Last round</div>
                   <div className="mt-[3px] text-sm font-medium">
                     <span data-last-round-name>{lastLine.name}</span>
