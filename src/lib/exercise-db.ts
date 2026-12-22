@@ -557,7 +557,7 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     primary_muscles: ['upper chest', 'anterior deltoid', 'triceps'],
     equipment: ['dumbbells', 'incline bench'],
     joint_stress: 'low',
-    form_cues: ['Set bench to 30-45 degrees', 'Drive through palms', 'Keep chest up', 'Lower to upper chest level'],
+    form_cues: ['Set bench to 30-45 degrees', 'Keep chest up', 'Lower to upper chest level', 'Drive through palms'],
     coach_note_swap: 'Targets the clavicular head of the pec for upper chest development.',
     loads_joints: ['shoulder'],
     style_tags: ['bodybuilding', 'functional', 'combat', 'hybrid'],

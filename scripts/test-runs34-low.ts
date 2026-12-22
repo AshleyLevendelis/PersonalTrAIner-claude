@@ -13,8 +13,6 @@
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { tierWords } from '../src/lib/coach-voice'
-import { EXERCISE_DATABASE } from '../src/lib/exercise-db'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8')
@@ -30,20 +28,14 @@ const check = (label: string, ok: boolean, extra?: unknown) => {
 }
 
 // ---------------------------------------------------------------------------
-console.log('\n1. An exercise\'s kind is said in words, on every sheet that shows it')
+console.log('\n1. The swap and add sheets speak in words, never catalogue tags')
 // ---------------------------------------------------------------------------
 {
-  const tiers = [...new Set(EXERCISE_DATABASE.map(e => e.mechanics_tier))]
-  const said = tiers.map(t => [t, tierWords(t)] as const)
-  check('the catalogue has several kinds (sanity check on the next one)', tiers.length >= 3, tiers)
-  check('no kind is said with a tier number or an underscore', said.every(([, w]) => w.length > 0 && !/tier|_|\d/i.test(w)), said)
-  check('the three lifting kinds read as a coach would say them',
-    tierWords('tier1_compound') === 'main compound' && tierWords('tier2_compound') === 'compound' && tierWords('tier3_isolation') === 'isolation')
-  check('a kind nobody named yet still loses its number', tierWords('tier4_whatever') === 'whatever' && tierWords(null) === 'exercise')
+  // RE-ANCHORED 22 Dec 2026 (ui-core-11): the sheets no longer show a kind at all ("compound" on every row said nothing),
+  // so the property is that no catalogue value reaches either of them, raw or reworded.
   for (const f of ['src/components/exercise/SwapDialog.tsx', 'src/components/exercise/AddExerciseSheet.tsx']) {
     const c = code(f)
-    check(`${f.split('/').pop()} renders the kind through tierWords(`, /tierWords\(\w+\??\.mechanics_tier\)/.test(c))
-    check('...and never the raw value', !/mechanics_tier\.replace\(/.test(c))
+    check(`${f.split('/').pop()} prints no catalogue tag (kind, movement pattern, joint stress)`, !/\{[^{}]*\.(?:mechanics_tier|movement_pattern|joint_stress)(?:\.replace\([^)]*\))?\s*\}/.test(c) && !/<Badge[^>]*>\s*\{?[^<]*(?:mechanics_tier|movement_pattern|joint_stress)/.test(c))
   }
   const swap = code('src/components/exercise/SwapDialog.tsx')
   check('the swap sheet never says "catalog" to the person', !/catalog\b/i.test(swap.replace(/searchExerciseCatalogByWords|catalogEntry\w*/g, '')))

@@ -27,6 +27,21 @@ export const MAIN_LIFT_VARIATIONS: Readonly<Record<string, readonly string[]>> =
   'Chin-Ups': ['Pull-Ups'],
 }
 
+/**
+ * THE SHARE OF ONE LIFT'S MAX HIS FIRST SESSION ON ITS CLOSE VARIATION IS PRICED AT (22 Dec 2026, docs/plans/weights-that-
+ * rise.md; the lead's decision, the shares CSCS, mine). It had opened at the testing week's light price, a median 0.63 of
+ * what he could do, with weeks of his own log on the sister lift unread. The low end of what lifters show: a front squat is
+ * usually 80-85% of the back squat; a trap bar deadlift is as heavy as the straight bar or a little heavier; sumo and
+ * conventional trade 5-10% either way until the stance is practised. Keyed new lift, then the lift he has logged.
+ */
+export const VARIATION_SHARE: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+  'Front Squat': { 'Barbell Squats': 0.8 },
+  'Barbell Squats': { 'Front Squat': 1.1 },
+  'Trap Bar Deadlift': { 'Deadlifts': 1 },
+  'Sumo Deadlift': { 'Deadlifts': 0.9 },
+  'Deadlifts': { 'Trap Bar Deadlift': 0.9, 'Sumo Deadlift': 0.9 },
+}
+
 /** Does this block (0-based) take the main lift's variation, for this level? */
 export function blockTakesVariation(experience: TrainingExperience | string | null | undefined, blockIndex: number): boolean {
   if (experience === 'novice') return blockIndex >= 2

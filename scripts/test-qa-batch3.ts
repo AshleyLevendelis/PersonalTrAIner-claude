@@ -63,7 +63,10 @@ console.log('\n3. The reps box')
 {
   const grid = read('src/components/exercise/SetGrid.tsx')
   check('both boxes select what is in them on focus, so typing replaces it', (grid.match(/onFocus=\{e => \{ e\.currentTarget\.select\(\); scrollRowIntoView\(e\) \}\}/g) ?? []).length === 2 && !/onFocus=\{scrollRowIntoView\}/.test(grid))
-  check('the reps column is wide enough for three digits beside "reps"', /grid-cols-\[28px_minmax\(0,1fr\)_88px_44px\]/.test(grid))
+  // RE-ANCHORED 22 Dec 2026: the weight box took room from this one ("102.5" was cut), and the column is in rem so it
+  // grows with the phone's text. That "100" still reads beside "reps" is measured on screen, verify:everyday-screens B4.
+  const reps = Number(/grid-cols-\[28px_minmax\(0,1fr\)_([\d.]+)rem_[\d.]+rem\]/.exec(grid)?.[1] ?? 0)
+  check('the reps column is wide enough for three digits beside "reps", and grows with the text', reps >= 4.5, reps)
 }
 
 console.log('\n4. Home counts a borrowed day as Exercise does')

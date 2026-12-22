@@ -117,6 +117,23 @@ console.log('\n2b. The goal\'s framing moves to the week after the testing week 
     calibAt >= 0 && !!next && /Volume drives growth/.test(next.coach_note ?? '') && !/Volume drives growth/.test(hyp[calibAt].coach_note ?? ''), next?.coach_note)
 }
 
+console.log('\n2c. The note never asks for a harder effort than the week\'s own sets (22 Dec 2026)')
+{
+  const topRpe = (w: MesocycleWeek) => Math.max(...w.days.flatMap(d => d.exercises.filter(e => e.tier !== 'tier_0_primer').flatMap(e => (/RPE/.test(e.intensity ?? '') ? (e.intensity!.match(/\d+/g) ?? []).map(Number) : []))))
+  const hard = /close to failure/i
+  // His own plan (a novice on muscle gain), and a pregnant one, whose sets stop at RPE 7 in every phase from 28 weeks.
+  const more: [string, MesocycleWeek[]][] = [...PLANS,
+    ['novice hypertrophy', planFor({ fitness_goal: 'hypertrophy', training_experience: 'novice' }, 'week-note-novice')],
+    ['beginner bodyweight hypertrophy', planFor({ fitness_goal: 'hypertrophy', training_experience: 'beginner', equipment_access: 'bodyweight' }, 'week-note-bw')],
+    ['30 weeks pregnant, hypertrophy', planFor({ fitness_goal: 'hypertrophy', gender: 'female', health_conditions: ['pregnancy'], due_date: new Date(Date.now() + 70 * 864e5).toISOString().slice(0, 10) } as Partial<UserProfile>, 'week-note-preg')]]
+  const weeksAll = more.flatMap(([l, ws]) => ws.map(w => ({ l, w })))
+  const easy = weeksAll.filter(x => topRpe(x.w) < 8), wrong = easy.filter(x => hard.test(x.w.coach_note ?? ''))
+  check(`no week whose sets stay under RPE 8 says "close to failure" (${easy.length} such weeks of ${weeksAll.length})`, easy.length >= 10 && wrong.length === 0, wrong.map(x => `${x.l} W${x.w.week_number} RPE ${topRpe(x.w)}: ${x.w.coach_note}`).slice(0, 2))
+  check('...and a week whose sets do go there still says so', weeksAll.some(x => topRpe(x.w) >= 8 && hard.test(x.w.coach_note ?? '')))
+  const after = more.find(([l]) => l === 'novice hypertrophy')![1].find(w => w.week_number === 2)!
+  check('the week after his testing week keeps the rest of the goal\'s line, readable', /working sets, with load climbing/.test(after.coach_note ?? '') && topRpe(after) < 8, after.coach_note)
+}
+
 console.log('\n3. The safety-relevant sentences still survive the trim')
 {
   for (const [label, weeks] of PLANS) {

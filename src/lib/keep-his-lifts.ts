@@ -23,7 +23,7 @@ import { MAIN_LIFT_VARIATIONS, scheduledBaseOf, variationNote } from './main-lif
 import { getExerciseEntry, isRehabOnly, dayLiftPatterns, isContraindicatedFor } from './exercise-db'
 import { settleWeek, settlePlanTypes } from './settle-week'
 import { ensureNearCopies } from './near-copies-loader'
-import { patchBlockFromLiftedKg } from './beat-target-offer'
+import { patchBlockFromLiftedKg, type LiftedAnchor } from './beat-target-offer'
 import { priceLaterBlocksFromMax } from './calibration-anchor'
 import { lifterContextOf } from './lifter-context'
 import { constraintProfile } from './effective-constraints'
@@ -148,9 +148,13 @@ function floorMainLift(w: MesocycleWeek, dayName: string, i: number, his: Exerci
  * WHAT THE CARRIED WEIGHT WAS (the lead's re-review of W6, item 5): a rebuild carries his earned number, and a number the
  * plan FORECAST from his log is carried as a forecast, never stamped as one he lifted (the coach would call a forecast
  * "your own logged sets"). A row that held both marks keeps both. Anything else is carried as before.
+ * ...AND THE SESSION IT CAME FROM COMES WITH IT (22 Dec 2026), so the fresh plan's own number is kept under it
+ * (forecast_base): without it a typed 82.5 carried over a rebuild stood for good after the set was put right.
  */
-function carriedMark(his: Pick<Exercise, 'load_source' | 'load_from_log'>): { as?: 'forecast'; liftedToo?: boolean } {
-  return his.load_source === 'log_forecast' ? { as: 'forecast', liftedToo: !!his.load_from_log } : {}
+export function carriedMark(his: Pick<Exercise, 'load_source' | 'load_from_log' | 'forecast_base'>): Pick<LiftedAnchor, 'as' | 'liftedToo' | 'from'> {
+  if (his.load_source !== 'log_forecast') return {}
+  const b = his.forecast_base
+  return { as: 'forecast', liftedToo: !!his.load_from_log, ...(b ? { from: { session: b.session, date: b.date, read: b.read } } : {}) }
 }
 
 /** A lift the card names: new to this day, and what of his it stands in for when one of his could not stay. */

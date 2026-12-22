@@ -871,11 +871,13 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
   // NEVER PAST THE QUESTION (beta prep, 1 Dec 2026): a card taller than the screen (the diet ticks) scrolled to its
   // foot and opened with its own question cut off under the header. The view stops with the question at the top; the
   // rest is a scroll down, in reading order. With the keyboard up the box being typed in wins, as before.
-  // ...and on the summary the summary is the screen: it opens under the last question, so it is scrolled to as before.
+  // ...and on the summary the summary is the screen: it opens at ITS top (22 Dec 2026), where the goal, injuries and
+  // kit he is about to confirm are; it opened at its foot, with only Generate in view.
   const keyboardOpenRef = useRef(false)
   keyboardOpenRef.current = isKeyboardOpen
   const reviewOpenRef = useRef(false)
   reviewOpenRef.current = reviewOpen
+  const composerRef = useRef<HTMLDivElement>(null)
   const scrollToBottom = useCallback((force = false) => {
     if (!force && !isNearBottomRef.current) return
     // rAF so the scroll runs after layout, not against a height React has
@@ -884,9 +886,20 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
       const el = scrollRef.current
       if (!el) return
       const bottom = el.scrollHeight - el.clientHeight
-      const q = keyboardOpenRef.current || reviewOpenRef.current ? null : el.querySelector('[data-onboarding-question]')
+      const q = keyboardOpenRef.current ? null : el.querySelector(reviewOpenRef.current ? '[data-testid="onboarding-review"]' : '[data-onboarding-question]')
       const qTop = q ? q.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 12 : Infinity
-      el.scrollTo({ top: Math.max(0, Math.min(bottom, qTop)), behavior: 'instant' as ScrollBehavior })
+      let top = Math.max(0, Math.min(bottom, qTop))
+      // A CARD'S BUTTON IS IN VIEW OR CLEARLY BELOW, never half under the typing box (22 Dec 2026: "None, next" on the
+      // diet screen, where a tap on its middle opened the keyboard). The view eases back until the button has gone.
+      const next = [...el.querySelectorAll('[data-slot-next], [data-slot-save]')].pop()?.getBoundingClientRect()
+      const box = composerRef.current?.querySelector('input')?.getBoundingClientRect()
+      if (next && box && !keyboardOpenRef.current) {
+        const edge = box.top + 6
+        const nextTop = next.top + el.scrollTop - top
+        const under = edge - nextTop
+        if (under > 0 && nextTop + next.height > box.top - 10) top = Math.max(0, top - under)
+      }
+      el.scrollTo({ top, behavior: 'instant' as ScrollBehavior })
     })
   }, [])
 
@@ -2279,6 +2292,13 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
   // nothing is recorded for it, so it comes round again.
   // (An answer being CHANGED from the summary is his own tap, not a question: the card still open stays beside it.)
   const cardDrawn = (i: number) => !liveCard(messages[i]) || i === cardHostIdx || (cardHostIdx >= 0 && !!messages[cardHostIdx].slotCardEditing)
+  // ...and a question asked in the coach's own words is read for the question it asks (his fresh setup, 21 Dec 2026:
+  // "male or female formula?" read "Training", the section of the recovery question before it).
+  const headlineAsks = (() => {
+    if (questionIdx < 0) return undefined
+    const q = questionPartOf(messages[questionIdx].content)
+    return ONBOARDING_SLOTS.find(d => !confirmed.has(d.key) && isSlotApplicable(d, values) && questionAsksSlot(d.key as SlotKey, q))?.key
+  })()
   // SKIP, EXACTLY WHERE "PREFER NOT TO SAY" WAS: a single-choice or number
   // question the plan does not need. Never a multi-select — injuries and diet
   // record "none" through their own Next, and a skip there would assemble
@@ -2286,8 +2306,14 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
   const skipKeys: SlotKey[] = (() => {
     const def = cardOnScreen ? getSlotDef(cardOnScreen) : undefined
     // AN OPTIONAL TYPED QUESTION HAS ITS SKIP TOO (the setup walk, 18 Nov 2026: "What do you usually eat?" had no way
-    // past it but typing something). Only a question the app asked by name, never the name itself.
-    if (!def) return typedSkipKeys(textQuestionOnScreen(messages, confirmed), values)
+    // past it but typing something). Never the name itself. WHOEVER WORDED IT (22 Dec 2026): asked in the coach's own
+    // words it carries no tag, so it is read for what it asks, else taken as the next open question.
+    if (!def) {
+      const tagged = typedSkipKeys(textQuestionOnScreen(messages, confirmed), values)
+      const asks = questionIdx >= 0 && messages[questionIdx].content.includes('?')
+      return tagged.length > 0 || !asks || reviewOpen ? tagged : typedSkipKeys(headlineAsks ?? openSlotsInOrder(confirmed, values)[0], values)
+    }
+    if (def.control === 'text') return typedSkipKeys(def.key, values)
     if (def.control !== 'single' && def.control !== 'numeric') return []
     // A number being CHANGED from the summary can be taken back to "Not given" (QA round 3: once a weight was
     // given, nothing could undo it). A first ask offers the group's unanswered ones, as before.
@@ -2308,13 +2334,6 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
       if (k) return k
     }
     return null
-  })()
-  // ...and a question asked in the coach's own words is read for the question it asks (his fresh setup, 21 Dec 2026:
-  // "male or female formula?" read "Training", the section of the recovery question before it).
-  const headlineAsks = (() => {
-    if (questionIdx < 0) return undefined
-    const q = questionPartOf(messages[questionIdx].content)
-    return ONBOARDING_SLOTS.find(d => !confirmed.has(d.key) && isSlotApplicable(d, values) && questionAsksSlot(d.key as SlotKey, q))?.key
   })()
   const sectionKey = cardOnScreen
     ?? (questionIdx >= 0 ? messages[questionIdx].asksSlot : undefined)
@@ -2416,7 +2435,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
            `flex-1 overflow-y-auto` alone grows the box instead of scrolling
            inside it, which is exactly what was measured. */
         className="flex-1 min-h-0 overflow-y-auto px-[22px] pb-28"
-        style={isKeyboardOpen ? { paddingBottom: insetPx + 112 } : undefined}
+        style={isKeyboardOpen ? { paddingBottom: insetPx + 112 } : reviewOpen ? { paddingBottom: 184 } : undefined}
       >
         <div ref={contentRef} className="max-w-md w-full mx-auto flex flex-col gap-4 pt-6">
           {/* ONE QUESTION PER SCREEN (2e). What she said last, as a bubble on
@@ -2447,7 +2466,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
                   // opens with a sentence or two ("Nice — four days works.")
                   // before it; those read as the lead-in, small, and only the
                   // question itself is set large.
-                  const [lead, ask] = splitQuestion(msg.content)
+                  const [lead, ask, after] = splitQuestion(msg.content)
                   // WHY I'M ASKING, and the line between the halves (his "build it", 22 Nov 2026): only on the question
                   // on screen, so the transcript above stays a conversation.
                   const askedKey = (msg.slotCard ?? msg.asksSlot) as SlotKey | undefined
@@ -2465,6 +2484,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
                       >
                         {ask}
                       </div>
+                      {after && <p className="ob-message-in mt-2 text-[0.875rem]/[1.5] text-muted-foreground [text-wrap:pretty]" data-question-after>{after}</p>}
                       {why && <p className="ob-message-in mt-2 text-[0.8125rem]/[1.45] text-muted-foreground" data-setup-why>{why}</p>}
                     </div>
                   )
@@ -2538,6 +2558,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
           {reviewOpen && (
             <Card data-testid="onboarding-review" className="bg-muted/50 border-dashed">
               <CardContent className="pt-4 text-sm space-y-1.5">
+                <h2 className="pb-1 text-[1.125rem] font-bold tracking-[-.02em] text-foreground">Check this is right</h2>
                 {ONBOARDING_SLOTS
                   // Only what actually applies to this person: a "don't know
                   // my lifts" answer shouldn't leave three blank weight rows
@@ -2674,9 +2695,6 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
                       .join(' · ')}
                   </p>
                 )}
-                <Button onClick={handleGenerate} disabled={!readyToGenerate} className="w-full mt-3 h-12 text-base font-semibold">
-                  Generate My Plan
-                </Button>
               </CardContent>
             </Card>
           )}
@@ -2684,6 +2702,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
       </div>
 
       <div
+        ref={composerRef}
         className="ob-composer-fade fixed left-0 right-0 z-40 px-4 pt-6 pb-3"
         style={composerBottomStyle}
       >
@@ -2702,6 +2721,12 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
           >
             Already have an account? Sign in
           </button>
+        )}
+        {/* PINNED while the summary is read (22 Dec 2026): it opens at its top, so its button stays in reach. */}
+        {reviewOpen && !isKeyboardOpen && (
+          <Button onClick={handleGenerate} disabled={!readyToGenerate} className="h-12 w-full text-base font-semibold" data-setup-generate>
+            Generate My Plan
+          </Button>
         )}
         <div className="flex items-center gap-2.5">
           <Input

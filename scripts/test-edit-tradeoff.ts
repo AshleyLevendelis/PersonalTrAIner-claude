@@ -512,8 +512,8 @@ console.log('\n10. More sets is a cost the card can state, not a ceiling it can 
 // hamstrings grows from the work you do for it".
 {
   const { GOAL_TERMS, groupVerb } = await import('../src/lib/coach-voice')
-  check('hamstrings go, and grow', groupVerb('hamstrings', 'goes', 'go') === 'go' && /^hamstrings grow from/.test(GOAL_TERMS.hypertrophy.whyVolume('hamstrings')), GOAL_TERMS.hypertrophy.whyVolume('hamstrings'))
-  check('...the chest goes, and grows', groupVerb('chest', 'goes', 'go') === 'goes' && /^chest grows from/.test(GOAL_TERMS.hypertrophy.whyVolume('chest')))
+  check('hamstrings go, and grow', groupVerb('hamstrings', 'goes', 'go') === 'go' && /^hamstrings grow from the work you do for them$/.test(GOAL_TERMS.hypertrophy.whyVolume('hamstrings')), GOAL_TERMS.hypertrophy.whyVolume('hamstrings'))
+  check('...the chest goes, and grows', groupVerb('chest', 'goes', 'go') === 'goes' && /^chest grows from the work you do for it$/.test(GOAL_TERMS.hypertrophy.whyVolume('chest')))
   check('...and every goal\'s sentence agrees for a plural group', (Object.keys(GOAL_TERMS) as (keyof typeof GOAL_TERMS)[]).every(g => !/\bhamstrings (grows|carries|does|goes)\b/.test(GOAL_TERMS[g].whyVolume('hamstrings'))), (Object.keys(GOAL_TERMS) as (keyof typeof GOAL_TERMS)[]).map(g => GOAL_TERMS[g].whyVolume('hamstrings')))
   const src = readFileSync(new URL('../src/lib/edit-tradeoff.ts', import.meta.url), 'utf8')
   check('...and the card\'s own "goes from" agrees too', !/Your \$\{g\} goes from/.test(src) && /Your \$\{g\} \$\{groupVerb\(g, 'goes', 'go'\)\} from/.test(src))

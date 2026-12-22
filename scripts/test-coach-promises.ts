@@ -922,7 +922,8 @@ console.log('\nThe coach speaks after a tool runs, and the server reads the mess
 
   // The two other handlers that author English go through the same pass.
   check('a weigh-in reply must quote her number (and, since 15 Nov 2026, any reading it replaced)', /mustContain: replaced != null && replaced !== weightKg \? \[`\$\{weightKg\}`, `\$\{replaced\}`\] : \[`\$\{weightKg\}`\]/.test(code))
-  check('a logged set must quote the weight it wrote', /mustContain: \[`\$\{resolved\.weightKg\}`\]/.test(code))
+  // (A belt is what he hung, never the 0 it is stored beside; what the reply then says is run by verify:chat-log-weight.)
+  check('a logged set must quote the weight it wrote, or the belt', /mustContain: resolved\.addedLoadKg \? \[`\$\{resolved\.addedLoadKg\}`\] : resolved\.isBodyweight \? \[\] : \[`\$\{resolved\.weightKg\}`\]/.test(code))
 }
 
 if (failures > 0) {

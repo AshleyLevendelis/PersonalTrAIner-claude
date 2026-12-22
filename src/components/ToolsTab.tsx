@@ -29,13 +29,14 @@ import { RoundCard } from '@/components/timers/RoundCard'
 import { useTimers } from '@/hooks/useTimers'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { PlannedRoundEffort, PlannedCountdownLog } from '@/components/exercise/PlannedRoundsStart'
-import { roundIsPlannedSession } from '@/lib/planned-rounds'
+import { endsOnAScore, roundIsPlannedSession } from '@/lib/planned-rounds'
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
 import { blockShape, parseConditioningInterval, ROUND_PRESETS, roundLogAt } from '@/lib/timer-engine'
 import { roundsOfLine } from '@/lib/rounds-of'
 import { takeWatchRoundLog, WATCH_TIMER_LOG } from '@/lib/timer-store'
 import { splitActivity } from '@/lib/cardio-lines'
-import type { WorkoutDay, MesocycleWeek, EquipmentAccess } from '@/lib/types'
+import type { WorkoutDay, MesocycleWeek, EquipmentAccess, UserProfile } from '@/lib/types'
+import { useTodaysCardRows } from '@/hooks/useTodaysCardRows'
 import type { RoundLogSummary } from '@/lib/timer-engine'
 import { AddUnplannedWork } from '@/components/exercise/AddUnplannedWork'
 import { CircuitOffer } from '@/components/exercise/CircuitOffer'
@@ -121,6 +122,10 @@ export interface ToolsTabProps {
   liveWeek?: number
   /** The kit tier, so the cardio quick picks on the "log this round" sheet are ones the person can do. */
   equipmentAccess?: EquipmentAccess
+  /** What the exercise card is given (running ease-offs laid over), and whether that read landed: the plate card reads
+   *  today's weight as the exercise card does. */
+  cardProfile?: UserProfile
+  adaptationsKnown?: boolean
   /** When the plan began, so "is today's session still due" is the same answer Today gives. */
   planCreatedAt?: string
   /** App's logsVersion: bumped by a day write made elsewhere (the coach moving a session), so Tools re-reads today. */
@@ -132,7 +137,7 @@ export interface ToolsTabProps {
 /** Stable identity, so a missing plan does not hand the week hook a fresh array each render. */
 const EMPTY_PLAN: WorkoutDay[] = []
 
-export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipmentAccess, planCreatedAt, logsVersion, onLogsUpdated }: ToolsTabProps) {
+export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipmentAccess, planCreatedAt, logsVersion, onLogsUpdated, cardProfile, adaptationsKnown }: ToolsTabProps) {
   const timers = useTimers()
   // The session facade already owns "which day is it" (frozen at session
   // start, dev-clock aware). Deriving it again here from a fresh Date would
@@ -174,11 +179,11 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
   // LOG SESSION TAPPED ON THE WATCH (W-B): the same sheet as the phone's own Log session, for the finished round.
   useEffect(() => {
     // A round the watch ended early is logged as what was done (11 Dec 2026), the phone's own End and log.
-    const take = () => { if (takeWatchRoundLog() && timers.roundConfig) setRoundToLog(roundLogAt(timers.roundConfig, timers.roundElapsedMs)) }
+    const take = () => { if (takeWatchRoundLog() && timers.roundConfig) setRoundToLog(roundLogAt(timers.roundConfig, timers.roundElapsedMs, timers.roundTally)) }
     take()
     globalThis.addEventListener?.(WATCH_TIMER_LOG, take)
     return () => globalThis.removeEventListener?.(WATCH_TIMER_LOG, take)
-  }, [timers.roundConfig, timers.roundElapsedMs])
+  }, [timers.roundConfig, timers.roundElapsedMs, timers.roundTally])
 
   useEffect(() => {
     if (!profileId) return
@@ -291,7 +296,9 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
     .find(p => !!p && !!timers.countdownPlanned && timers.countdownPlanned.activity === p.activity && timers.countdownPlanned.date === todayDate) ?? null
   // A DESIGNED CIRCUIT FROM THE CHAT (circuit scoring): its round carries the workout's name and today, and no plan
   // session of today's matches it, so its end opens the score, never "What was this block?".
-  const designedRound = !plannedRound && timers.roundConfig?.planned && timers.roundConfig.planned.date === todayDate ? timers.roundConfig : null
+  // THE PLAN'S OWN CIRCUITS END ON IT TOO (22 Dec 2026): an EMOM, AMRAP, circuit or class of the plan's names its stations.
+  const designedRound = plannedRound ? (endsOnAScore(plannedRound.config) ? plannedRound.config : null)
+    : timers.roundConfig?.planned && timers.roundConfig.planned.date === todayDate ? timers.roundConfig : null
   const logSheet = designedRound ? (
     roundToLog ? (
       <Suspense fallback={null}>
@@ -302,6 +309,8 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
           config={designedRound}
           summary={roundToLog}
           liveWeek={liveWeek ?? null}
+          prescribedRpe={plannedRound?.planned.targetRpe}
+          title={plannedRound ? splitActivity(plannedRound.planned.activity).name : undefined}
           onSaved={line => { setLoggedNote(line); setRoundToLog(null) }}
         />
       </Suspense>
@@ -351,9 +360,16 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
   // do, else the next one this week, else next week's plan. A HOOK, so it sits
   // ABOVE the full-screen early return: below it, going full screen changed
   // the hook count and the whole tab crashed (found by verify:tools-timer).
+  // TODAY'S AT THE WEIGHT TODAY'S CARD SHOWS (22 Dec 2026; the card's own reader): it read the printed plan, so it loaded
+  // 92.5 kg under a card that said 85. A day ahead has no card yet and keeps the plan's number.
+  const todayAsCard = useTodaysCardRows({
+    profileId, today: todayDate, liveWeek: liveWeek ?? 1, workout: todaysSession, liveWeekPlan: liveDays, mesocycle, planCreatedAt,
+    profile: cardProfile, adaptationsKnown, refreshToken: logsVersion,
+  })
   const nextLift = useMemo(() => nextBarbellLift(
-    week.days, todayDate, mesocycle?.find(w => w.week_number === (liveWeek ?? 1) + 1)?.days,
-  ), [week.days, todayDate, mesocycle, liveWeek])
+    todayAsCard ? week.days.map(d => (d.date === todayDate ? { ...d, session: todayAsCard } : d)) : week.days,
+    todayDate, mesocycle?.find(w => w.week_number === (liveWeek ?? 1) + 1)?.days,
+  ), [week.days, todayAsCard, todayDate, mesocycle, liveWeek])
 
   if (roundLive && timers.roundFullScreen) {
     // NO `relative` AND NO minHeight HERE. Both used to be, and together they
@@ -446,7 +462,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
       // than a fixed label, so the row answers "is there anything to buy"
       // without opening it.
       group: 'Shop',
-      label: 'Grocery list',
+      label: 'Shopping list',
       sub: groceryCount ? `${groceryCount.total} item${groceryCount.total === 1 ? '' : 's'} · ${groceryCount.checked} checked` : 'This week’s shopping',
       icon: ShoppingCart,
       trail: groceryTrail,
@@ -483,7 +499,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
           date={todayDate}
           day={week.days.find(d => d.date === todayDate)}
           session={todaysSession}
-          workingSetsToday={setLogs.filter(l => !l.is_warmup && (l.drop_index ?? 0) === 0).length}
+          workingSetsToday={setLogs.filter(l => !l.is_warmup && !l.circuit && (l.drop_index ?? 0) === 0).length}
           onChanged={() => { week.refresh(); onLogsUpdated?.() }}
         />
       )}
@@ -531,14 +547,16 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
               ))}
             </div>
             {lastRound && lastLine && (
-              <div data-last-round className="mt-3.5 flex items-center gap-3 pt-3" style={{ borderTop: '1px solid var(--hairline)' }}>
-                <div className="min-w-0 flex-1">
+              <div data-last-round className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-2 pt-3" style={{ borderTop: '1px solid var(--hairline)' }}>
+                {/* LARGE TEXT (22 Dec 2026): Start goes under the words when they have no room beside it, as the plate card's
+                    stepper does. They had been a column of single words. The width asked for is in text sizes. */}
+                <div className="min-w-0 flex-[1_1_6.5rem]">
                   <div className="text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">Last round</div>
                   <div className="mt-[3px] text-sm font-medium">
                     <span data-last-round-name>{lastLine.name}</span>
                     <span className="tabular-mono text-xs text-text-tertiary"> · {lastLine.total}</span>
                   </div>
-                  <div data-last-round-numbers className="tabular-mono mt-px truncate whitespace-nowrap text-[0.6875rem] text-text-tertiary">{lastLine.numbers}</div>
+                  <div data-last-round-numbers className="tabular-mono mt-px text-[0.6875rem] text-text-tertiary">{lastLine.numbers}</div>
                 </div>
                 <button
                   type="button"

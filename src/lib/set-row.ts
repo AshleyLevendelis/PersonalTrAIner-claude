@@ -10,6 +10,8 @@ export interface CarrySet {
   set_number: number
   weight_kg: number
   is_bodyweight?: boolean | null
+  /** What hung from the belt. A belted set is stored as weight 0, bodyweight, with this number beside it. */
+  added_load_kg?: number | null
 }
 
 export interface CarriedWeight {
@@ -48,6 +50,10 @@ export function carriedWeightFor(
   const plannedAbove = perSetLoadKg?.[above.set_number - 1]
   const plannedHere = perSetLoadKg?.[setNumber - 1]
   if (plannedAbove != null && plannedHere != null && plannedAbove !== plannedHere) return null
+  // A BELTED SET CARRIES ITS BELT (22 Dec 2026): it is stored as weight 0, bodyweight, with the added kilos beside it, so
+  // reading the weight alone turned +2.5 kg on set 1 into 0 in every box below it, and a tick saved that 0.
+  const added = Number(above.added_load_kg ?? 0)
+  if (added > 0) return { kg: added, isBodyweight: false, fromSet: above.set_number }
   const kg = Number(above.weight_kg)
   if (above.is_bodyweight || !(kg > 0)) return { kg: 0, isBodyweight: true, fromSet: above.set_number }
   return { kg, isBodyweight: false, fromSet: above.set_number }
@@ -137,7 +143,7 @@ export function carriedRepsFor(input: {
  * last set" is about the weight staying the same, not about which code wrote it. Capped at the range's top, as above;
  * null when the weight differs or the set before carries no reps.
  */
-export function sameWeightRepsFor(input: {
+function sameWeightRepsFor(input: {
   weightKg: number | null
   setNumber: number
   loggedWorkingSets: readonly { set_number: number; weight_kg?: number | null; reps_completed?: number | null }[]
@@ -177,4 +183,32 @@ export function cappedAtPrescribedTop(reps: string, prescribedReps: string | nul
   const top = range ? Number(range[2]) : /^\d+$/.test((prescribedReps ?? '').trim()) ? Number(prescribedReps) : null
   const n = Number(reps)
   return top != null && Number.isFinite(n) && n > top ? String(top) : reps
+}
+
+/**
+ * WHAT A WORKING SET'S EMPTY REPS BOX HOLDS, ONE RULE (22 Dec 2026, docs/plans/weights-that-rise.md) for the box, its tick,
+ * the Log set button, the watch (they read the row) and the measuring script. The first set offers the TOP of today's
+ * range (his 11 Dec "a ticked set counts as the prescribed reps"); a later set at the same weight copies the set just done
+ * (his 27 Nov "Copy the last set"), never past the top and NEVER UNDER THE BOTTOM of today's range. Last time's reps are the
+ * hint under the row, not the offer: at the same weight as last week they were under this week's range (187 sessions in
+ * the audit's simulation), the tick saved them and the next set was cut for being short. A time or a distance has no range
+ * to aim at, so it keeps last time's own.
+ */
+export function blankWorkingRepsFor(input: {
+  setNumber: number
+  blank: BlankWeight
+  /** The set nudge moved this row's weight. */
+  nudged: boolean
+  /** A weight typed or filled on this row. */
+  typedKg?: number | null
+  loggedWorkingSets: readonly { set_number: number; weight_kg?: number | null; reps_completed?: number | null }[]
+  lastTimeReps?: number | null
+  prescribedReps: string | null | undefined
+}): string {
+  const range = /^(\d+)(?:\s*-\s*(\d+))?$/.exec((input.prescribedReps ?? '').trim())
+  if (!range && input.blank.source === 'last_time' && Number(input.lastTimeReps) > 0) return String(input.lastTimeReps)
+  const copied = carriedRepsFor(input)
+    ?? (input.typedKg != null ? sameWeightRepsFor({ weightKg: input.typedKg, setNumber: input.setNumber, loggedWorkingSets: input.loggedWorkingSets, prescribedReps: input.prescribedReps }) : null)
+  if (copied == null) return tickedRepsFor(input.prescribedReps)
+  return range && Number(copied) < Number(range[1]) ? range[1] : copied
 }

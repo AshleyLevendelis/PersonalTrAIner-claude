@@ -428,8 +428,12 @@ async function main() {
     // the adaptation line carries its End now, and it comes first.
     {
       const lineAt = tab.search(/<ActiveAdaptationLines[\s\S]{0,260}onEnd=\{onEndAdaptation\}/)
-      const panelAt = tab.indexOf('<TodayPanel')
-      check('the Exercise tab shows the same line above today\'s session', lineAt >= 0 && panelAt >= 0 && lineAt < panelAt, { lineAt, panelAt })
+      // RE-ANCHORED 22 Dec 2026: the notices sit under the page's title, handed to the panel, which draws them before
+      // any of the day's cards.
+      const from = tab.indexOf('notices={('), to = tab.indexOf('\n        )}', from)
+      const panel = strip(readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8'))
+      const drawn = panel.lastIndexOf('{notices}'), day = panel.indexOf('<RestDayCard')
+      check('the Exercise tab shows the same line above today\'s session', from >= 0 && lineAt > from && lineAt < to && drawn > panel.indexOf('<WeekContextRow') && drawn < day, { lineAt, from, to, drawn, day })
     }
     check('"End now" is wired to endAdaptationEarly', /const handleEndAdaptation = async[\s\S]{0,500}endAdaptationEarly\(profile\.id, adaptationId, \{/.test(app))
     check('the coach\'s "recovered" card ends a running adaptation through the same handler', /payload\.endAdaptationId\)[\s\S]{0,400}onEndAdaptation\(payload\.endAdaptationId\)/.test(chat))

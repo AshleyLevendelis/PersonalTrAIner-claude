@@ -28,7 +28,7 @@
 import { computeSessionSummary, summaryAsItStands, honestSessionMinutes, filterLoggableSets, isDropRow, type SessionSummary } from './session-derive'
 import { isMovementPrepRow, isSeparateSession } from './session-duration'
 import { readingFor, type SessionPRHit } from './pr-engine'
-import { personalBest } from './coach-voice'
+import { bestFor } from './hold-best'
 import { effortWord } from './session-feel'
 import { exerciseLoadBadge, loadPhrase } from './exercise-week'
 import { cardioLine } from './cardio-lines'
@@ -71,7 +71,7 @@ export interface DayFacts {
   /** The session as the Exercise tab resolves it (or the strip's cell on a past day). Null when none. */
   session: WorkoutDay | null
   /** What the strip says of the day, when it says more than its session. */
-  cell?: Pick<TrainingWeekDay, 'state' | 'swappedLine' | 'movedTo' | 'movedFrom' | 'markedMissed'> | null
+  cell?: Pick<TrainingWeekDay, 'state' | 'swappedLine' | 'swapLogged' | 'movedTo' | 'movedFrom' | 'markedMissed'> | null
   /** "Train anyway": the weekday whose session today borrowed. */
   borrowedFrom?: string | null
   /** Every set row on that date. */
@@ -156,7 +156,8 @@ export function splitDayLogs(d: Pick<DayFacts, 'logs' | 'own'>): { plan: Exercis
   const isOwn = (l: ExerciseSetLog) => own.has(`${l.exercise_id ?? ''}#${l.set_number}`)
   return { plan: d.logs.filter(l => !isOwn(l)), own: d.logs.filter(isOwn) }
 }
-const planLogsOf = (d: Pick<DayFacts, 'logs' | 'own'>) => splitDayLogs(d).plan
+// A circuit's sets are its score's (filterLoggableSets's rule): the workout and its score are listed on their own line.
+const planLogsOf = (d: Pick<DayFacts, 'logs' | 'own'>) => splitDayLogs(d).plan.filter(l => !l.circuit)
 const isWorking = (l: ExerciseSetLog) => !l.is_warmup && !isDropRow(l)
 /** Working sets by exercise, in the order first logged. */
 function byExercise(logs: ExerciseSetLog[]): [string, ExerciseSetLog[]][] {
@@ -165,7 +166,7 @@ function byExercise(logs: ExerciseSetLog[]): [string, ExerciseSetLog[]][] {
   return [...m.entries()]
 }
 const bestsLine = (label: string, prs: SessionPRHit[] | null | undefined) =>
-  prs == null ? `- ${label}: couldn't read` : `- ${label}: ${prs.length > 0 ? prs.map(p => `${p.exerciseName} ${personalBest(readingFor(p.result))}`).join('; ') : 'none'}`
+  prs == null ? `- ${label}: couldn't read` : `- ${label}: ${prs.length > 0 ? prs.map(p => `${p.exerciseName} ${bestFor(p.exerciseName, readingFor(p.result))}`).join('; ') : 'none'}`
 
 /** Why nothing is due that day, or null when there is a session to describe. */
 function closedDay(d: DayFacts): string | null {
@@ -173,7 +174,7 @@ function closedDay(d: DayFacts): string | null {
   if (c?.state === 'paused') return '- his plan is PAUSED: nothing is due'
   if (c?.movedTo) return `- its session was MOVED to ${c.movedTo.dayName}: nothing is due here`
   if (c?.state === 'rest_chosen') return '- he chose to REST: nothing is due'
-  if (c?.state === 'swapped') return `- SWAPPED for ${c.swappedLine ?? 'another activity'}: nothing else is due`
+  if (c?.state === 'swapped') return `- SWAPPED for ${c.swappedLine ?? 'another activity'}${c.swapLogged !== false ? '' : ', still to do: nothing logged for it yet'}: nothing else is due`
   return null
 }
 
@@ -182,7 +183,7 @@ function dayLines(d: DayFacts, today: boolean): string[] {
   const session = d.session && d.session.exercises.length > 0 ? d.session : null
   const logs = planLogsOf(d)
   const working = logs.filter(isWorking)
-  const ownWorking = d.logs.filter(isWorking).length - working.length
+  const ownWorking = d.logs.filter(l => isWorking(l) && !l.circuit).length - working.length
   const closed = closedDay(d)
   const from = d.borrowedFrom ? ` (TRAIN ANYWAY: ${d.borrowedFrom}'s session)` : d.cell?.movedFrom ? ` (moved here from ${d.cell.movedFrom.dayName})` : ''
   const title = today ? `TODAY (${d.when})` : `LAST SESSION HE TRAINED (${d.when})`

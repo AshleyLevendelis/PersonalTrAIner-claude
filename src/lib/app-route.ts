@@ -67,7 +67,27 @@ export function takeRequestedGroceryDays(): number | null {
 let requestedExerciseDate: string | null = null
 export function openExerciseOnDate(date: string): void {
   requestedExerciseDate = date
+  openAt = 'top'
   window.location.hash = tabHash('exercise')
+}
+/** A link to one thing opens its tab at the top, or at that section, whatever place the tab was left at (useTabScroll). */
+let openAt: 'top' | 'meals' | null = null
+export function takeOpenAt(): 'top' | 'meals' | null {
+  const v = openAt
+  openAt = null
+  return v
+}
+/** Home's "Add water" (the quick-add, open) and "Open meals" (at the meal list). The water request is read once. */
+let waterRequested = false
+export function openNutritionAt(what: 'water' | 'meals'): void {
+  waterRequested = what === 'water'
+  openAt = what === 'water' ? 'top' : 'meals'
+  window.location.hash = tabHash('nutrition')
+}
+export function takeWaterRequest(): boolean {
+  const v = waterRequested
+  waterRequested = false
+  return v
 }
 /** The request, once: the second read is null. */
 export function takeRequestedExerciseDate(): string | null {

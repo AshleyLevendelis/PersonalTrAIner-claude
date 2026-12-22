@@ -34,7 +34,9 @@ import { dayLabel, weekBoundaryIndex, weekBoundaryNote } from '@/lib/week-glyphs
  * training is done, warn when it was missed, none on a rest day. The brief
  * names three; the week has ten states, and each maps to the nearest — the
  * full state is still SPOKEN through dayLabel. Exported so the gate asks it.
- *   done, swapped (did something else instead) → done
+ *   done, swapped (did something else instead, and it is logged) → done
+ *   swapped with nothing logged yet → due today or ahead, away once the day has gone (22 Dec 2026: "Instead" ticked
+ *     the day off before he had done anything)
  *   partial → part (a half-strength accent)
  *   missed → missed
  *   due (a training day not yet trained) → due (a dim dot, so it does not
@@ -43,9 +45,10 @@ import { dayLabel, weekBoundaryIndex, weekBoundaryNote } from '@/lib/week-glyphs
  *   rest, recovery, rest_chosen, before_plan → none
  */
 export type StripDot = 'done' | 'part' | 'missed' | 'due' | 'away' | 'none'
-export function stripDot(state: TrainingWeekDay['state']): StripDot {
-  switch (state) {
-    case 'done': case 'swapped': return 'done'
+export function stripDot(d: Pick<TrainingWeekDay, 'state' | 'swapLogged'>, past = false): StripDot {
+  switch (d.state) {
+    case 'swapped': return d.swapLogged ? 'done' : past ? 'away' : 'due'
+    case 'done': return 'done'
     case 'partial': return 'part'
     case 'missed': return 'missed'
     case 'due': return 'due'
@@ -91,6 +94,7 @@ export function WeekContextRow({
   expanded,
   onToggleExpanded,
   hero,
+  aboveHero,
   weekOpen = false,
   onToggleWeek,
   weekSummary,
@@ -139,6 +143,8 @@ export function WeekContextRow({
    * says what the week has done, and the day's own card below says the rest.
    */
   hero?: React.ReactNode
+  /** Drawn between the strip and the day's card: a workout of his own that stands in for today's session. */
+  aboveHero?: React.ReactNode
   /** XW3 (his 12 Nov 2026 handoff): the week view is open. The strip, the notes and the card step aside for it. */
   weekOpen?: boolean
   /** The "Week ▾" pill. Absent, no pill is drawn. */
@@ -187,9 +193,11 @@ export function WeekContextRow({
       {/* THE PAGE'S HEADER (2a; Exercise Week X1, 12 Nov 2026): where he is in the plan over "Exercise", and two pills,
           "Program ›" and "Week ▾", beside the day menu. In the week view the kicker is the week's dates and the pill
           reads "Week ▴" and closes it. The week line still opens the programme too, and its chevron the week's notes. */}
-      <div className="flex items-end justify-between gap-2">
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex min-w-0 items-center gap-1">
+      {/* THE TITLE AND THE PILLS NEVER SHARE A SPACE (22 Dec 2026: with large text "Exercise" was printed under "Program"):
+          the title's own width is what the first half needs, and where the pills do not fit beside it they go under. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1.5">
+        <div className="flex min-w-min grow basis-[min-content] flex-col gap-1">
+          <div className="flex w-0 min-w-full items-center gap-1">
             {weekOpen && weekSummary ? (
               <span className="block truncate text-[0.625rem] font-semibold uppercase tracking-[.12em] text-muted-foreground" data-testid="week-view-range">{weekSummary.range}</span>
             ) : (
@@ -216,9 +224,9 @@ export function WeekContextRow({
               </button>
             )}
           </div>
-          <h2 className="text-[1.75rem] font-bold leading-[1.1] tracking-[-.03em]">Exercise</h2>
+          <h2 className="text-[1.75rem] font-bold leading-[1.1] tracking-[-.03em]" data-exercise-title>Exercise</h2>
         </div>
-        <div className="mb-0.5 flex shrink-0 items-center gap-1.5">
+        <div className="mb-0.5 ml-auto flex shrink-0 items-center gap-1.5">
           {onOpenProgram && (
             <button type="button" onClick={onOpenProgram} data-testid="program-pill" className={pill} style={pillStyle}>
               Program
@@ -292,7 +300,7 @@ export function WeekContextRow({
               // BY DATE: the strip can hold two Sundays' worth of days as it pages, so a weekday name is not a day.
               const isToday = todayDate ? d.date === todayDate : d.dayName === todayName
               const isSelected = d.date === (selectedDate ?? todayDate)
-              const dot = stripDot(d.state)
+              const dot = stripDot(d, !!todayDate && d.date < todayDate)
               const rest = dot === 'none'
               const dateNum = Number(d.date.slice(8, 10))
               return (
@@ -386,6 +394,7 @@ export function WeekContextRow({
           {/* THE TODAY CARD (Exercise Week X1): today's session and nothing else, from TodayPanel, which knows the day.
               No rings and no week counts in it (his 12 Nov 2026 ruling); on a rest day, a peek or a moved day there is
               no card here, and the day's own card below says the rest. */}
+          {aboveHero && <div className="mt-4 empty:hidden">{aboveHero}</div>}
           {hero && (
             <div
               className="mt-4 rounded-[24px] p-5"

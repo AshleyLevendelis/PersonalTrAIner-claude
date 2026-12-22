@@ -20,7 +20,13 @@ import { readNextSet, nextSetTick, nextSetLabel, nextSetParts, needsWeight, need
  */
 const NEXT_SET_BOUNCE_MS = 1000
 
-export function NextSetButton({ root, bottom }: { root: HTMLElement | null; bottom: string }) {
+/**
+ * AFTER THE LAST SET IT IS THE WAY TO FINISH (22 Dec 2026; the button that had carried him through every set vanished and
+ * the only Finish was 1,240 px up the page). `workDone`: every working set of the session is logged. It opens the page's
+ * own Finish, the one the card's button runs, and never finishes silently. A warm-up he skipped does not keep it back; a
+ * working row he added by hand does, because he has just asked for that set.
+ */
+export function NextSetButton({ root, bottom, workDone, onFinish, onFinishShown }: { root: HTMLElement | null; bottom: string; workDone: boolean; onFinish: () => void; /** Told when it says Finish, so the card's own stands down: one Finish on screen (22 Dec 2026). */ onFinishShown?: (shown: boolean) => void }) {
   const [next, setNext] = useState<NextSet | null>(null)
   const lastPress = useRef(0)
 
@@ -32,16 +38,21 @@ export function NextSetButton({ root, bottom }: { root: HTMLElement | null; bott
     })
     read()
     const mo = new MutationObserver(read)
-    mo.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-next-set', 'data-next-weight', 'data-next-reps', 'data-next-unit', 'data-exercise-now'] })
+    mo.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-next-set', 'data-next-weight', 'data-next-reps', 'data-next-unit', 'data-next-counts', 'data-exercise-now'] })
     return () => mo.disconnect()
   }, [root])
 
-  if (!next || !root) return null
+  const finish = workDone && !(next && next.working)
+  const says = !!root && finish
+  useEffect(() => { onFinishShown?.(says); return () => onFinishShown?.(false) }, [says, onFinishShown])
+  if (!root || (!next && !finish)) return null
 
   const press = () => {
     const now = Date.now()
     if (now - lastPress.current < NEXT_SET_BOUNCE_MS) return
     lastPress.current = now
+    // The bounce rule holds here too: a double tap on the last set must not open Finish.
+    if (finish || !next) { onFinish(); return }
     const tick = nextSetTick(root)
     if (!tick) return
     if (needsWeight(next) || needsReps(next)) {
@@ -53,18 +64,24 @@ export function NextSetButton({ root, bottom }: { root: HTMLElement | null; bott
     tick.click()
   }
 
+  const { head, tail } = next ? nextSetParts(next) : { head: '', tail: '' }
   return (
     <div
       className="fixed inset-x-0 z-40 px-[22px] pb-3 pt-2.5"
       style={{ bottom, background: 'linear-gradient(to top, var(--background) 70%, transparent)' }}
     >
-      <Button className="h-[52px] w-full text-[0.9375rem] font-semibold" data-next-set-button aria-label={nextSetLabel(next)} onClick={press}>
-        {/* The lift may be cut short; the weight and reps never are. */}
-        <span className="flex min-w-0 max-w-full">
-          <span className="min-w-0 truncate" data-next-set-head>{nextSetParts(next).head}</span>
-          <span className="shrink-0 whitespace-pre" data-next-set-tail>{nextSetParts(next).tail}</span>
+      {finish || !next ? (
+        <Button className="h-[52px] w-full text-[0.9375rem] font-semibold" data-testid="finish-fixed" onClick={press}>Finish session</Button>
+      ) : (
+      <Button className="h-auto min-h-[52px] w-full py-1.5 text-[0.9375rem] font-semibold" data-next-set-button aria-label={nextSetLabel(next)} onClick={press}>
+        {/* THE LIFT'S NAME IS READ FIRST, AND NOTHING IS EVER CUT (22 Dec 2026: "Log set 2 · I… 20 kg per hand × 15" with
+            large text). What does not fit on a line goes on the next one, the weight, its unit and the reps together. */}
+        <span className="min-w-0 max-w-full whitespace-normal text-center leading-[1.2]">
+          <span data-next-set-head>{head}</span>{tail.startsWith(' ') && ' '}
+          <span className={tail.startsWith(' ') ? 'inline-block whitespace-nowrap' : undefined} data-next-set-tail>{tail.trimStart()}</span>
         </span>
       </Button>
+      )}
     </div>
   )
 }

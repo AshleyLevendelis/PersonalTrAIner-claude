@@ -4,7 +4,7 @@ import { getAppNow, getLocalDateString } from './dev-clock'
 import type { ExerciseSetLog } from './types'
 import { isLoggableSetWeight, MAX_LOGGABLE_SET_KG } from './set-plausibility'
 import { isMissingColumnError } from './missing-column'
-import { isCircuitSet } from './circuit-sets'
+import { isCircuitSet, letGoOfMark } from './circuit-sets'
 import { isConnectionFailure } from './connection-error'
 import { endBudget, END_PATH_LIMIT_MS, type Within } from './time-limit'
 
@@ -79,6 +79,8 @@ export interface SaveSetInput {
   addedLoadKg?: number | null
   /** A weighted station of a designed circuit (ExerciseSetLog.circuit). Absent on every other set. */
   circuit?: boolean
+  /** When it was done, for a set told about a PAST day (noon of that day): stamped now, it read as today's. */
+  completedAtIso?: string
 }
 
 interface PendingSet {
@@ -98,7 +100,7 @@ interface PendingSet {
   isWarmup: boolean
   dropIndex: number
   addedLoadKg: number | null
-  /** Optional: absent on every queued set that is not a circuit set (and on those queued before 19 Dec 2026). */
+  /** Optional: true on a circuit set; false on a real set saved where one was, so the row stops saying it is; else absent. */
   circuit?: boolean
   completedAt: string
   attempts: number
@@ -576,6 +578,8 @@ export function saveSet(input: SaveSetInput): ExerciseSetLog | null {
     )
     return null
   }
+  // A REAL SET UNDER A CIRCUIT'S NUMBER IS A REAL SET (22 Dec 2026): the score lets go of it (letGoOfMark).
+  const wasCircuits = !input.circuit && !input.isWarmup && !input.dropIndex && letGoOfMark(input.userId, input.date, input.exerciseId, input.setNumber)
   const set: PendingSet = {
     clientId: generateClientId(),
     userId: input.userId,
@@ -593,14 +597,14 @@ export function saveSet(input: SaveSetInput): ExerciseSetLog | null {
     isWarmup: input.isWarmup ?? false,
     dropIndex: input.dropIndex ?? 0,
     addedLoadKg: input.addedLoadKg ?? null,
-    ...(input.circuit ? { circuit: true } : {}),
+    ...(input.circuit ? { circuit: true } : wasCircuits ? { circuit: false } : {}),
     // Dev-clock aware (C0 fix #8) — a real wall-clock timestamp under a
     // simulated date would satisfy getLastSessionSets's strictly-before-
     // sessionDate filter for the CURRENT simulated session (its real
     // completedAt always sorts "before" a later simulated date), making the
     // module read its own in-progress session as "the last one". Real users
     // are unaffected: getAppNow with no override is exactly `new Date()`.
-    completedAt: getAppNow(input.userId).toISOString(),
+    completedAt: input.completedAtIso ?? getAppNow(input.userId).toISOString(),
     attempts: 0,
   }
 
@@ -643,6 +647,10 @@ function supersedeRefused(key: string): void {
   if (kept.length !== dead.length) saveDeadLetter(kept)
 }
 
+/** A circuit's set put back with its log (circuit-day.ts, an Undo): a record only, so it never opens a gym session the way a
+ *  set logged by hand does (useActiveSession.logSet, the one path that may). */
+export function putBackCircuitSet(input: Omit<SaveSetInput, 'circuit'>): void { saveSet({ ...input, circuit: true }) }
+
 /** Alias for saveSet — the natural-key upsert makes update and save the same operation. */
 export function updateSet(input: SaveSetInput): ExerciseSetLog | null {
   return saveSet(input)
@@ -672,7 +680,10 @@ export function deleteSet(params: {
   setNumber: number
   isWarmup: boolean
   dropIndex: number
+  /** Only a score taking its own sets off (circuit-day.ts): it keeps its marks for its Undo. */
+  byItsScore?: boolean
 }): void {
+  if (!params.byItsScore && !params.isWarmup && params.dropIndex === 0) letGoOfMark(params.userId, params.date, params.exerciseId, params.setNumber)
   const del: PendingDelete = {
     clientId: generateClientId(),
     userId: params.userId,
@@ -932,13 +943,13 @@ async function upsertSetRow(sessionId: string, set: PendingSet): Promise<void> {
   const attempt = async (row: Record<string, unknown>, onConflict: string) =>
     (await supabase.from('exercise_set_logs').upsert(row, { onConflict })).error
 
-  const full = { ...base, ...addedLoadPayload(set.addedLoadKg), ...(set.circuit ? { circuit: true } : {}) }
+  const full = { ...base, ...addedLoadPayload(set.addedLoadKg), ...(set.circuit != null ? { circuit: set.circuit } : {}) }
   let error = await attempt(full, CONFLICT_WITH_DROP)
   if (!error) return
 
   // A DATABASE WITHOUT THE CIRCUIT MIGRATION (20261219120000): the set lands without its mark, never lost; the score's own
   // record of its circuit sets marks it on this phone (isCircuitSet), until db:push-both runs.
-  if (set.circuit && isMissingColumnError(error, 'circuit')) {
+  if (set.circuit != null && isMissingColumnError(error, 'circuit')) {
     const { circuit: _c, ...without } = full
     void _c
     error = await attempt(without, CONFLICT_WITH_DROP)
@@ -1179,7 +1190,8 @@ function serverRowToView(row: ServerSetRow, date: string): ExerciseSetLog {
     unit: row.unit,
     rpe: row.rpe,
     added_load_kg: row.added_load_kg == null ? null : Number(row.added_load_kg),
-    ...(row.circuit === true ? { circuit: true } : {}),
+    // Marked on the row, or by the phone's own record of what its scores logged (a database without the column yet).
+    ...(isCircuitSet({ ...row, date }, row.user_id) ? { circuit: true } : {}),
     completed_at: row.completed_at,
   }
 }
@@ -1423,6 +1435,7 @@ export function retryFailedSet(params: {
 
 /** How long the last-session read may take before the phone answers from what it holds. */
 const LAST_SESSION_READ_MS = END_PATH_LIMIT_MS / 2 // one source for every limit (W8 review item 6)
+const LIFT_ROWS_PAGE = 60
 
 /**
  * The trainee's most recent session for an exercise strictly before
@@ -1460,7 +1473,32 @@ export async function getLastSessionSets(
    * 158d55b, item 1: a ramp slot whose gap came from such an answer is not known). */
   opts: { throwOnFail?: boolean; onFail?: () => void } = {},
 ): Promise<ExerciseSetLog[]> {
+  return latestSessionOf((await readLiftRows(userId, exerciseId, beforeDate, opts)).rows, userId, exerciseId, beforeDate)
+}
+
+/**
+ * THE SAME ANSWER, SESSION AFTER SESSION, OFF ONE READ (22 Dec 2026): the next weight looks back over several sessions of
+ * a lift, and a server read for each would keep a phone in a gym waiting. The rows of the first read answer the later
+ * dates; it reads again only past the end of a full page (its oldest session may be cut in half).
+ */
+export function lastSessionReader(userId: string, exerciseId: string, opts: { onFail?: () => void } = {}): (beforeDate: string) => Promise<ExerciseSetLog[]> {
+  let held: { rows: ServerSetRow[]; before: string; more: boolean } | null = null
+  return async beforeDate => {
+    if (held && beforeDate <= held.before) {
+      const sets = latestSessionOf(held.rows.filter(r => r.completed_at < beforeDate), userId, exerciseId, beforeDate)
+      const oldest = held.rows.reduce((m, r) => (r.completed_at < m ? r.completed_at : m), '9').slice(0, 10)
+      if (!held.more || (sets.length > 0 && sets[0].date > oldest)) return sets
+    }
+    const got = await readLiftRows(userId, exerciseId, beforeDate, opts)
+    held = { ...got, before: beforeDate }
+    return latestSessionOf(got.rows, userId, exerciseId, beforeDate)
+  }
+}
+
+/** One page of a lift's working sets before a date (malformed rows, drops and circuit sets out); `more`: the page was full. */
+async function readLiftRows(userId: string, exerciseId: string, beforeDate: string, opts: { throwOnFail?: boolean; onFail?: () => void }): Promise<{ rows: ServerSetRow[]; more: boolean }> {
   let serverRows: ServerSetRow[] = []
+  let more = false
   try {
     const read = supabase
       .from('exercise_set_logs')
@@ -1470,7 +1508,7 @@ export async function getLastSessionSets(
       .eq('is_warmup', false)
       .lt('completed_at', beforeDate)
       .order('completed_at', { ascending: false })
-      .limit(60)
+      .limit(LIFT_ROWS_PAGE)
     // NEVER WAIT ON A GYM'S SIGNAL (his report 27 Nov 2026: a swap sat on "Applying…" with no signal). The client
     // retries a read three times with no limit on each; past this the pending-only view below answers.
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -1478,6 +1516,7 @@ export async function getLastSessionSets(
     const answered = await Promise.race([read, late]).finally(() => clearTimeout(timer))
     const data = lastSessionRowsOrThrow(answered, opts.throwOnFail)
     if (answered.error) opts.onFail?.()
+    more = (data?.length ?? 0) >= LIFT_ROWS_PAGE
     // Malformed rows are filtered out BEFORE picking "the latest session" —
     // a session that's entirely malformed (e.g. an old chat-logged 0kg entry)
     // must be skipped in favor of the last session with real data, not
@@ -1495,7 +1534,11 @@ export async function getLastSessionSets(
     opts.onFail?.()
     // Offline — pending-only view below.
   }
+  return { rows: serverRows, more }
+}
 
+/** The latest session strictly before `beforeDate` in those rows and the phone's own unsent sets, merged. */
+function latestSessionOf(serverRows: readonly ServerSetRow[], userId: string, exerciseId: string, beforeDate: string): ExerciseSetLog[] {
   const pendingSets = loadPending()
     .filter((op): op is { kind: 'upsert'; set: PendingSet } => op.kind === 'upsert')
     .map(op => op.set)

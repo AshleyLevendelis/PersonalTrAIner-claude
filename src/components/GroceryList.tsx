@@ -411,7 +411,7 @@ export function GroceryList({ profileId, mealPools, targets, targetsFor, softLik
         className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <section ref={heroRef} data-testid="grocery-hero" className="flex flex-col gap-3.5 px-[22px] pt-1 pb-[18px]">
-          <h1 className="text-[1.75rem] font-bold leading-[1.1] tracking-[-.03em]">Grocery</h1>
+          <h1 className="text-[1.75rem] font-bold leading-[1.1] tracking-[-.03em]">Shopping list</h1>
           <div className="flex items-center gap-5">
             <TrolleyRing checked={inTrolleyCount} total={total} />
             <div className="flex min-w-0 flex-col">

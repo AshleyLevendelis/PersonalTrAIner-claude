@@ -19,7 +19,9 @@
 //   top-easy   every set typed at the TOP of the range; taps "Too easy" when the last set left 3+ in reserve (the brief's
 //              "top of the range with 3 reps in reserve"), else answers honestly
 //   top-silent every set typed at the top of the range; never answers the effort question
-//   ticks      ticks every set without typing (the row's own default, set-row.ts tickedRepsFor), no effort answer
+//   ticks      ticks every set without typing: it logs what the BOX holds (set-row.ts blankWorkingRepsFor, the row's own
+//              rule, last session's sets included), no effort answer. Until 22 Dec 2026 it logged the range's top by
+//              assumption, which hid that the box offered last week's reps: ticks figures before then are not comparable
 //   honest     types what he really got, stopping 2 short of failure (capped at top + 6); answers honestly
 //   rpe8       X = 0 only: logs exactly as prescribed (top of range) and answers "About right"
 // In the testing week every behaviour answers "How was set 1?" honestly and types its reps the same way.
@@ -38,9 +40,9 @@ import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
 import { isExternallyLoaded } from '../src/lib/load-prescription'
 import { todaysCardWeights, liveRowExercise } from '../src/lib/todays-card-weights'
 import { layoffStatus } from '../src/lib/layoff'
-import { getLastWorkingSessionDate } from '../src/lib/set-log-store'
+import { getLastWorkingSessionDate, getLastSessionSets } from '../src/lib/set-log-store'
 import { setNudgeFor, repRange } from '../src/lib/set-nudge'
-import { tickedRepsFor } from '../src/lib/set-row'
+import { blankWeightFor, blankWorkingRepsFor, carriedWeightFor } from '../src/lib/set-row'
 import { EFFORT_RPE, PROBE_RPE, type LiftEffort } from '../src/lib/lift-effort'
 import { planCalibrationAnchors } from '../src/lib/calibration-anchor'
 import { planReforecast, liftsAhead } from '../src/lib/reforecast'
@@ -115,7 +117,7 @@ export async function run(profile: UserProfile, key: string, label: string, beha
         const yesterday = (() => { const x = new Date(`${date}T12:00:00Z`); x.setUTCDate(x.getUTCDate() - 1); return x.toISOString().slice(0, 10) })()
         const hist = new Map<string, Awaited<ReturnType<typeof getExerciseHistory>>>()
         for (const n of liftsAhead(plan, w)) hist.set(n, await quiet(() => getExerciseHistory(pid, getExerciseId(n), 60)))
-        const rf = planReforecast({ mesocycle: plan, profile, planCreatedAt, liveWeek: w, today: date, throughDate: yesterday, historyFor: n => hist.get(n) ?? [] })
+        const rf = (await planReforecast({ mesocycle: plan, profile, planCreatedAt, liveWeek: w, today: date, throughDate: yesterday, historyFor: n => hist.get(n) ?? [] }))
         if (rf.changedWeeks.length) { plan = rf.next; result.offersTaken += rf.moves.length }
       }
       const wk = plan.find(x => x.week_number === w)!
@@ -136,6 +138,7 @@ export async function run(profile: UserProfile, key: string, label: string, beha
         const prev = lastKg.get(ex.name) ?? null
         const perSet = (rowEx.per_set_load ?? []).map(s => s.load_kg ?? null)
         const logged: ExerciseSetLog[] = []
+        const lastTime = behaviour === 'ticks' ? await getLastSessionSets(pid, getExerciseId(ex.name), date) : []
         const nudgeOn = !wk.is_deload && !wk.isCalibrationWeek && layoff.band === 'none'
         let nudged: number | null = null
         const cardKg = kg
@@ -144,9 +147,12 @@ export async function run(profile: UserProfile, key: string, label: string, beha
           const setKg = nudged ?? perSet[s] ?? cardKg
           const cap = Math.max(0, 30 * (e1 / setKg - 1) - 0.5 * s) // reps to failure, fresh, minus set fatigue
           let reps: number
-          // A TICK LOGS WHAT THE APP LOGS FOR AN UNTYPED TICK (set-row.ts tickedRepsFor: the box's own blank-reps rule),
-          // whatever he really did: the app cannot see it (Builder B4, 11 Dec 2026; the audit's sim hard-coded the bottom).
-          if (behaviour === 'ticks') reps = Number(tickedRepsFor(rowEx.reps)) || lo
+          // A TICK LOGS WHAT THE BOX HOLDS (set-row.ts blankWorkingRepsFor), whatever he really did: the app cannot see it.
+          if (behaviour === 'ticks') {
+            const ghost = lastTime.find(l => l.set_number === s + 1)
+            const blank = blankWeightFor({ carry: carriedWeightFor(s + 1, logged, perSet), planKg: perSet[s] ?? cardKg, lastTimeKg: ghost ? Number(ghost.weight_kg) : null, fallback: '' })
+            reps = Number(blankWorkingRepsFor({ setNumber: s + 1, blank, nudged: nudged != null, loggedWorkingSets: logged, lastTimeReps: ghost ? Number(ghost.reps_completed) : null, prescribedReps: rowEx.reps })) || lo
+          }
           else if (behaviour === 'honest') reps = Math.max(1, Math.min(hi + 6, Math.floor(cap - 2)))
           else reps = Math.max(1, Math.min(hi, Math.floor(cap)))
           logged.push({ user_id: pid, date, exercise_name: ex.name, exercise_id: getExerciseId(ex.name), set_number: s + 1, weight_kg: setKg, reps_completed: reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'reps', rpe: null, added_load_kg: null, completed_at: `${date}T18:${String(minute++ % 60).padStart(2, '0')}:00Z` } as ExerciseSetLog)

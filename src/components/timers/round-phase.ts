@@ -15,7 +15,7 @@ export type Phase = 'ready' | 'work' | 'rest' | 'done'
 export const FIELD: Record<Phase, { bg: string; ink: string }> = {
   ready: { bg: 'var(--phase-ready)', ink: 'var(--phase-ready-ink)' },
   work: { bg: 'var(--primary)', ink: 'var(--phase-work-ink)' },
-  rest: { bg: 'var(--role-warn)', ink: 'var(--phase-rest-ink)' },
+  rest: { bg: 'var(--phase-rest)', ink: 'var(--phase-rest-ink)' },
   done: { bg: 'var(--destructive)', ink: 'var(--phase-done-ink)' },
 }
 

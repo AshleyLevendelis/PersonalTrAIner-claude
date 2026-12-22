@@ -222,7 +222,7 @@ console.log('\n5. The recommendation becomes the NUMBER, in every place it is wr
   check('today asks the progression engine for every loaded exercise',
     /(?:getDoubleProgressionRecommendation|reads\.recommendation)\(profileId, ex\.name, today/.test(panel))
   check('...and the row renders the SUBSTITUTED copy, not the plan\'s exercise',
-    /\bloaded\s*=\s*progressedLoad != null[\s\S]{0,120}withWorkingLoadKg\(/.test(panel)
+    /\bpriced\s*=\s*progressedLoad != null[\s\S]{0,120}withWorkingLoadKg\(/.test(panel) && /\bloaded\s*=[\s\S]{0,300}: priced\b/.test(panel)
     && /\browEx\s*=[\s\S]{0,200}\bloaded\b/.test(panel)
     && /\bex:\s*rowEx\b/.test(panel), panel.match(/rowEx[\s\S]{0,160}/)?.[0])
   check('...labelling it as coming from a log, not an estimate',

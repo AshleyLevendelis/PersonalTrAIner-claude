@@ -21,10 +21,11 @@
 
 import type { MesocycleWeek, Exercise, UserProfile } from './types'
 import { getActiveMesocycleWeek } from './calculations'
-import { getBlockDateRange, toProgressPoint, improved, lastLoggedWeight, MIN_SESSIONS_TO_JUDGE, type BlockProgressPoint } from './block-review'
+import { onLoadingWeeks, toProgressPoint, improved, lastLoggedWeight, MIN_SESSIONS_TO_JUDGE, type BlockProgressPoint } from './block-review'
 import { getExerciseHistory, type ExerciseHistorySession } from './exercise-history'
 import { getExerciseId, getExerciseEntry } from './exercise-db'
 import { isMainLiftSlot } from './mesocycle-edit'
+import { kgWords } from './load-prescription'
 import { writeBlockWeight } from './block-weight'
 import { saveMesocycleWeek } from './mesocycle-persistence'
 import { supabase } from './supabase'
@@ -81,7 +82,7 @@ function suggestionText(exerciseName: string, currentKg: number, proposedKg: num
   // SAYS WHAT THE TRIGGER TESTS (18 Nov 2026). It read "You've consistently hit the top of your range", and the
   // trigger (didExerciseOverachieveInBlock) never looks at the top of any range: it asks whether most sessions
   // improved on the one before. A sentence about the app's own evidence is a claim, so it says that.
-  return `You improved on ${exerciseName} in most sessions last block. If those reps were clean, want to start at ${proposedKg}kg instead of ${currentKg}kg this block?`
+  return `You improved on ${exerciseName} in most sessions last block. If those reps were clean, want to start at ${kgWords(exerciseName, proposedKg)} instead of ${currentKg}kg this block?`
 }
 
 export interface LoadSuggestionCheckResult {
@@ -113,7 +114,6 @@ export async function checkForLoadSuggestions(
   }
 
   const previousBlockNumber = currentWeek.block_number - 1
-  const { start, end } = getBlockDateRange(planCreatedAt, previousBlockNumber)
 
   const suggestions: PendingLoadSuggestion[] = []
 
@@ -159,8 +159,9 @@ export async function checkForLoadSuggestions(
         continue
       }
 
-      const allSessions = await getExerciseHistory(profileId, exerciseId)
-      const sessionsInBlock = allSessions.filter(s => s.date >= start && s.date < end)
+      // The same reading as the block review's: loading weeks only, circuit sets out (onLoadingWeeks, 22 Dec 2026).
+      const allSessions = await getExerciseHistory(profileId, exerciseId, undefined, { progression: true })
+      const sessionsInBlock = onLoadingWeeks(allSessions, mesocycle, planCreatedAt, previousBlockNumber)
       if (!didExerciseOverachieveInBlock(sessionsInBlock)) continue
 
       const proposedWeightKg = lastLoggedWeight(sessionsInBlock)

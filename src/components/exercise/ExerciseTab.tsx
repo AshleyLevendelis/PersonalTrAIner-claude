@@ -2,7 +2,7 @@ import { FailedCardioNotice } from '@/components/exercise/FailedCardioNotice'
 import { TOUR_ABOUT_TABS, useTourExercise, useTourStage } from '@/lib/tour-stage'
 import { blockSwapEnd, blockSwapEndsOn, lastDayOfBlock } from '@/lib/block-swap-until'
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { whyInYourPlan } from '@/lib/why-in-plan'
 import { getExerciseEntry, dayLiftPatterns } from '@/lib/exercise-db'
 import { lazyWithReload } from '@/lib/chunk-reload'
@@ -32,6 +32,8 @@ const PlanUpdateLine = lazyWithReload(() => import('./PlanUpdateLine').then(m =>
 const ReforecastLine = lazyWithReload(() => import('./ReforecastLine').then(m => ({ default: m.ReforecastLine })))
 import { ExerciseDetailDialog, type ExerciseDetailTab } from './ExerciseDetailDialog'
 import type { ExerciseEntry } from '@/lib/exercise-db'
+import { readsOnce, startsAtAfter } from '@/lib/start-weight'
+import type { CardWeightsReads } from '@/lib/todays-card-weights'
 import { swapExerciseInMesocycle, type SwapScope } from '@/lib/mesocycle-edit'
 import { removeExerciseFromSession, moveExerciseInSession, warmUpNowAfterWork, type SessionEditResult } from '@/lib/session-edit'
 import { sayDayIn } from '@/lib/session-ref'
@@ -305,6 +307,24 @@ export function ExerciseTab({
     return { cost: impactOf(today).cost, balancing: impactOf(block).balancing }
   }, [swapTarget, profile, mesocycle, liveWeek])
 
+  /** THE WEIGHT HE WOULD START AT on an option in the list: the just-today swap itself, tried, and its row read back as the
+   *  page will show it (start-weight.ts: today's through the card's own reader). */
+  const swapReads = useRef({ key: '', reads: undefined as CardWeightsReads | undefined })
+  const swapStartsAt = useCallback(async (candidate: ExerciseEntry): Promise<string | null> => {
+    if (!swapTarget || !profile || !mesocycle) return null
+    const weekNumber = swapTarget.weekNumber ?? liveWeek
+    const after = await swapExerciseInMesocycle({
+      mesocycle, profile, currentWeekNumber: weekNumber, dayName: swapTarget.dayName, exIndex: swapTarget.exIndex,
+      newExercise: candidate, scope: 'today', planCreatedAt: planCreatedAt ?? profile.created_at,
+    })
+    const key = `${weekNumber}|${swapTarget.dayName}|${swapTarget.exIndex}|${swapTarget.exerciseName}`
+    if (swapReads.current.key !== key) swapReads.current = { key, reads: readsOnce() }
+    return startsAtAfter({
+      after, weekNumber, dayName: swapTarget.dayName, sayDay: swapTarget.sayDay, exerciseName: candidate.name, profileId, profile,
+      today: todayStr, liveWeek, planCreatedAt: planCreatedAt ?? profile.created_at, adaptationsKnown, reads: swapReads.current.reads,
+    })
+  }, [swapTarget, profile, profileId, mesocycle, liveWeek, planCreatedAt, todayStr, adaptationsKnown])
+
   // THE TWO APPLIERS LIVE IN A MODULE OF THEIR OWN, loaded on the tap.
   //
   // They need plan-adaptations, the adaptation executors and the adaptation
@@ -434,6 +454,7 @@ export function ExerciseTab({
           softExercisePreferences={softExercisePreferences}
           onConfirm={handleConfirmSwap}
           impactFor={swapImpact}
+          startsAt={swapStartsAt}
           dayPatterns={swapDayPatterns}
             onReason={handleSwapReason}
           onDislike={requestBan}
@@ -458,43 +479,49 @@ export function ExerciseTab({
 
   return (
     <>
-      {/* A cardio log that failed to sync used to be invisible and
-          unrecoverable — the store's retry/discard functions had no caller. */}
-      <FailedCardioNotice />
-      {/* A temporary change to the plan says so here for as long as it runs,
-          with the way to end it (M25). The same component as Profile's. */}
-      <ActiveAdaptationLines
-        adaptations={activeAdaptations ?? []}
-        profileId={profileId}
-        endingId={endingAdaptationId}
-        onEnd={onEndAdaptation}
-        className="mb-3 space-y-2"
-      />
-      {/* A quiet offer, only when the plan ahead was built by an older engine AND the trial shows a change. */}
-      {/* Loaded only when there is something to show: an older plan, or an update still in its Undo window. */}
-      {/* A weekly workout's day given back to the plan after a plan change, said once (H6, 3b; designer-swaps.ts). */}
-      {swapNotice && (
-        <Suspense fallback={null}>
-          <DesignerSwapNotice profileId={profileId} className="mb-3" />
-        </Suspense>
-      )}
-      {/* SMARTER BLOCKS (his 15 Dec 2026 "Offer, one tap"): what the app saw and the one change, never applied unasked. */}
-      {smartBlocks && (
-        <Suspense fallback={null}>
-          <SmartBlockOffer smartBlocks={smartBlocks} mesocycle={mesocycle} className="mb-3" />
-        </Suspense>
-      )}
-      {reforecastLine && onReforecastUndo && (
-        <Suspense fallback={null}>
-          <ReforecastLine line={reforecastLine} onUndo={onReforecastUndo} className="mb-3" />
-        </Suspense>
-      )}
-      {planUpdate && (planUpdate.outdated || planUpdate.canUndo()) && (
-        <Suspense fallback={null}>
-          <PlanUpdateLine planUpdate={planUpdate} mesocycle={mesocycle} profileId={profileId} className="mb-3" />
-        </Suspense>
-      )}
       <TodayPanel
+        // WHAT THE APP HAS TO SAY SITS UNDER THE PAGE'S TITLE (22 Dec 2026): above it, "You've missed 2 sessions" was an
+        // unlabelled card before the screen had said what it was.
+        notices={(
+          <>
+          {/* A cardio log that failed to sync used to be invisible and
+              unrecoverable — the store's retry/discard functions had no caller. */}
+          <FailedCardioNotice />
+          {/* A temporary change to the plan says so here for as long as it runs,
+              with the way to end it (M25). The same component as Profile's. */}
+          <ActiveAdaptationLines
+            adaptations={activeAdaptations ?? []}
+            profileId={profileId}
+            endingId={endingAdaptationId}
+            onEnd={onEndAdaptation}
+            className="space-y-2"
+          />
+          {/* A quiet offer, only when the plan ahead was built by an older engine AND the trial shows a change. */}
+          {/* Loaded only when there is something to show: an older plan, or an update still in its Undo window. */}
+          {/* A weekly workout's day given back to the plan after a plan change, said once (H6, 3b; designer-swaps.ts). */}
+          {swapNotice && (
+            <Suspense fallback={null}>
+              <DesignerSwapNotice profileId={profileId} />
+            </Suspense>
+          )}
+          {/* SMARTER BLOCKS (his 15 Dec 2026 "Offer, one tap"): what the app saw and the one change, never applied unasked. */}
+          {smartBlocks && (
+            <Suspense fallback={null}>
+              <SmartBlockOffer smartBlocks={smartBlocks} mesocycle={mesocycle} />
+            </Suspense>
+          )}
+          {reforecastLine && onReforecastUndo && (
+            <Suspense fallback={null}>
+              <ReforecastLine line={reforecastLine} onUndo={onReforecastUndo} />
+            </Suspense>
+          )}
+          {planUpdate && (planUpdate.outdated || planUpdate.canUndo()) && (
+            <Suspense fallback={null}>
+              <PlanUpdateLine planUpdate={planUpdate} mesocycle={mesocycle} profileId={profileId} />
+            </Suspense>
+          )}
+          </>
+        )}
         readiness={readiness}
         plan={plan}
         mesocycle={mesocycle}
@@ -533,6 +560,7 @@ export function ExerciseTab({
         softExercisePreferences={softExercisePreferences}
         onConfirm={handleConfirmSwap}
         impactFor={swapImpact}
+        startsAt={swapStartsAt}
         dayPatterns={swapDayPatterns}
             onReason={handleSwapReason}
         onDislike={requestBan}

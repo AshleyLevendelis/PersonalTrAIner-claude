@@ -86,6 +86,9 @@ export interface RoundConfig {
    */
   stations?: string[]
   targets?: string[]
+  /** Which station each interval is, when they are not simply taken in turn (a class: the first four, three times over,
+   *  then the next four). Indexes into `stations`, one per interval. */
+  stationOrder?: number[]
   /** Each station's fixed weight from the design (null for none), and a For Time's rounds: both pre-fill the score. */
   stationKg?: (number | null)[]
   roundsTarget?: number
@@ -363,7 +366,7 @@ export function presetForConfig(config: RoundConfig): RoundPreset | null {
 export function protocolNameOf(config: RoundConfig): string {
   // A NAMED SHAPE IS NOT "CUSTOM" (circuit scoring, 19 Dec 2026): an AMRAP, For Time or any-length EMOM says what it is.
   const style = roundStyleOf(config)
-  return presetForConfig(config)?.label ?? (style === 'amrap' ? 'AMRAP' : style === 'fortime' ? 'For time' : style === 'emom' ? 'EMOM' : 'Custom')
+  return presetForConfig(config)?.label ?? (style === 'amrap' ? 'AMRAP' : style === 'fortime' ? 'For time' : style === 'emom' ? 'EMOM' : (config.stations?.length ?? 0) > 1 ? 'Circuit' : 'Custom')
 }
 
 /**
@@ -464,13 +467,68 @@ export function isScoredBlock(config: RoundConfig): boolean {
   return s === 'amrap' || s === 'fortime'
 }
 
-/** The station of an EMOM minute (1-based), each in turn, with its target; null when the round names none. */
-function emomStationAt(config: RoundConfig, minute: number): string | null {
-  const st = config.stations ?? []
-  if (st.length === 0 || minute < 1) return null
-  const k = (minute - 1) % st.length
-  const target = config.targets?.[k]
-  return target ? `${st[k]}, ${target}` : st[k]
+// ---------------------------------------------------------------------------
+// WHAT TO DO NOW (the audit of 22 Dec 2026): five moves at 40 seconds each ran as "Round 1 of 15" with no move named, so
+// he had to remember the order out of breath; an AMRAP and a For Time said "Round 1 of 1". ONE reading of the round for
+// the card and the full screen: the move being done, the one coming, where he is in whole rounds, and the list.
+// ---------------------------------------------------------------------------
+export interface TimerMove { name: string; target: string | null }
+
+/** Which station the n-th interval of the session is (0-based), or -1 when the round names none. */
+function stationIndexAt(config: RoundConfig, interval: number): number {
+  const n = config.stations?.length ?? 0
+  if (n === 0 || interval < 1) return -1
+  return config.stationOrder ? config.stationOrder[interval - 1] ?? -1 : (interval - 1) % n
+}
+
+function moveAt(config: RoundConfig, interval: number): TimerMove | null {
+  const k = stationIndexAt(config, interval)
+  const name = config.stations?.[k]
+  return name ? { name, target: config.targets?.[k] ?? null } : null
+}
+
+/** The moves of a circuit in order, each with its target ("12 reps"); empty for every other round. */
+export function roundMoves(config: RoundConfig): TimerMove[] {
+  return (config.stations ?? []).map((name, k) => ({ name, target: config.targets?.[k] ?? null }))
+}
+
+export interface RoundNow {
+  /** The move being done now (work only). Null for an AMRAP and a For Time: the whole list is the round. */
+  move: TimerMove | null
+  /** The move coming: in the get-ready count and in a rest, and through a minute or an interval with no rest after it. */
+  next: TimerMove | null
+  /** "Round 1 of 3 · move 2 of 5", or null where the round names no moves. */
+  place: string | null
+  /** An AMRAP's or a For Time's rounds, big: "4 rounds", "2 of 4 rounds". Null for every other round. */
+  count: string | null
+}
+
+const roundsWord = (n: number) => `${n} ${n === 1 ? 'round' : 'rounds'}`
+
+export function roundNow(config: RoundConfig, phase: 'ready' | 'work' | 'rest' | 'done', blockRound: number, tally: number): RoundNow {
+  const style = roundStyleOf(config)
+  if (style === 'amrap') return { move: null, next: null, place: null, count: roundsWord(tally) }
+  if (style === 'fortime') return { move: null, next: null, place: null, count: config.roundsTarget ? `${tally} of ${roundsWord(config.roundsTarget)}` : null }
+  const here = sessionRoundNumber(config, blockRound)
+  const total = sessionTotalRounds(config)
+  const stations = config.stations?.length ?? 0
+  if (stations === 0 || phase === 'done') return { move: null, next: null, place: null, count: null }
+  // The interval on screen: the one being done, or in the get-ready count and a rest the one coming.
+  const shown = phase === 'ready' ? sessionRoundNumber(config, 1) : phase === 'rest' ? Math.min(here + 1, total) : here
+  const k = stationIndexAt(config, shown)
+  // Whole rounds of the circuit: how many times this move has come round.
+  let round = 0
+  for (let i = 1; i <= shown; i++) if (stationIndexAt(config, i) === k) round++
+  const of = Math.max(round, Math.ceil(total / stations))
+  const noun = intervalNoun(config)
+  const place = style === 'emom' ? `${noun[0].toUpperCase()}${noun.slice(1)} ${shown} of ${total}`
+    : stations === 1 ? `Round ${shown} of ${total}` : `Round ${round} of ${of} · move ${k + 1} of ${stations}`
+  const noRest = config.restSeconds <= 0
+  return {
+    move: phase === 'work' ? moveAt(config, here) : null,
+    next: phase === 'work' ? (noRest && here < total ? moveAt(config, here + 1) : null) : moveAt(config, shown),
+    place, count: null,
+  }
 }
 
 /** "m:ss" of a count of seconds (For Time's clock and score). */
@@ -493,6 +551,8 @@ export function intervalNoun(config: RoundConfig): 'minute' | 'interval' | 'roun
 export function roundHeadline(config: RoundConfig, currentRound: number): string {
   if (roundStyleOf(config) === 'amrap') return 'AMRAP'
   if (roundStyleOf(config) === 'fortime') return 'For time'
+  // A CIRCUIT COUNTS WHOLE ROUNDS: "Round 1 of 3" for three rounds of five moves, never "1 of 15".
+  if (roundStyleOf(config) === 'intervals' && (config.stations?.length ?? 0) > 1) return (roundNow(config, 'work', currentRound, 0).place ?? '').split(' · ')[0]
   const noun = intervalNoun(config)
   return `${noun[0].toUpperCase()}${noun.slice(1)} ${sessionRoundNumber(config, currentRound)} of ${sessionTotalRounds(config)}`
 }
@@ -502,7 +562,10 @@ export function roundDoneLabel(config: RoundConfig): string {
   if (roundStyleOf(config) === 'amrap') return "Time's up"
   if (roundStyleOf(config) === 'fortime') return 'Time cap reached'
   const total = sessionTotalRounds(config)
-  return `${total} of ${total} ${intervalNoun(config)}s done`
+  // A circuit's whole rounds, never its intervals ("15 of 15 rounds" for three rounds of five moves).
+  const stations = roundStyleOf(config) === 'emom' ? 1 : Math.max(1, config.stations?.length ?? 1)
+  const whole = Math.max(1, Math.round(total / stations))
+  return `${whole} of ${whole} ${intervalNoun(config)}${whole === 1 && stations > 1 ? '' : 's'} done`
 }
 
 /**
@@ -521,15 +584,22 @@ export function roundSubline(config: RoundConfig, phase: 'ready' | 'work' | 'res
   // AMRAP and For Time say what to do, not a round count (circuit scoring, 19 Dec 2026).
   if (roundStyleOf(config) === 'amrap') {
     if (phase === 'ready') return 'As many rounds as you can. Tap anywhere to start now.'
-    if (phase === 'done') return 'Write down your rounds and reps.'
-    return 'As many rounds as you can: tap +1 round as you finish each.'
+    if (phase === 'done') return 'Log your rounds.'
+    return 'Tap +1 round as you finish each.'
   }
   if (roundStyleOf(config) === 'fortime') {
     if (phase === 'ready') return `Cap ${clockOf(config.workSeconds)}. Tap anywhere to start now.`
-    if (phase === 'done') return 'Write down how many rounds you finished.'
-    return `Cap ${clockOf(config.workSeconds)}: tap Done when you finish.`
+    if (phase === 'done') return 'Log your rounds.'
+    return `Tap Done when you finish. Cap ${clockOf(config.workSeconds)}.`
   }
-  if (phase === 'work' && roundStyleOf(config) === 'emom' && emomStationAt(config, here)) return `${Noun} ${here} of ${total}: ${emomStationAt(config, here)}.`
+  // A CIRCUIT'S MOVES ARE NAMED BY roundNow, big; the line under the clock says only what the clock will do.
+  if ((config.stations?.length ?? 0) > 0) {
+    if (phase === 'ready') return 'Tap anywhere to start now.'
+    if (phase === 'done') return 'Save your score.'
+    if (phase === 'rest') return 'Starts when this hits zero.'
+    if (round >= config.rounds) return `Last ${noun === 'round' ? 'one' : noun}. Finish this and you’re done.`
+    return config.restSeconds > 0 ? `${config.restSeconds}s rest next.` : `The next ${noun === 'round' ? 'move' : noun} starts as this hits zero.`
+  }
   if (phase === 'ready') return `${Noun} ${sessionRoundNumber(config, 1)} of ${total} starts in a moment. Tap anywhere to start now.`
   if (phase === 'done') return total === 1 ? `${Noun} done — nice.` : `All ${total} ${noun}s done — nice.`
   if (phase === 'work') {
@@ -585,7 +655,13 @@ export function roundSubline(config: RoundConfig, phase: 'ready' | 'work' | 'res
  */
 export function blockShape(config: RoundConfig): string {
   const unit = (s: number) => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : `${s}s`)
-  if (roundStyleOf(config) === 'emom') return `${config.rounds} × every ${unit(config.workSeconds)}`
+  const moves = config.stations?.length ?? 0
+  if (roundStyleOf(config) === 'emom') return moves > 0 && config.workSeconds === 60 ? `EMOM ${config.rounds} min` : `${config.rounds} × every ${unit(config.workSeconds)}`
+  // A CIRCUIT IN WHOLE ROUNDS: "3 rounds of 5 moves, 40s on, 20s off", never "15 × 40s".
+  if (roundStyleOf(config) === 'intervals' && moves > 1) {
+    const whole = Math.max(1, Math.round(config.rounds / moves))
+    return `${whole} ${whole === 1 ? 'round' : 'rounds'} of ${moves} moves, ${unit(config.workSeconds)} on${config.restSeconds > 0 ? `, ${unit(config.restSeconds)} off` : ''}`
+  }
   if (roundStyleOf(config) === 'amrap') return `AMRAP ${unit(config.workSeconds)}`
   if (roundStyleOf(config) === 'fortime') return `For time, ${unit(config.workSeconds)} cap`
   // NO REST NAMED FOR ONE ROUND (whole-app QA walk, 7 Nov 2026): rest only ever runs BETWEEN rounds (the totals above),
@@ -654,7 +730,9 @@ export function roundEndedEarlySummary(config: RoundConfig, elapsedMs: number): 
 }
 
 /** What Log session (or the watch's log) writes for the round at `elapsedMs`: the whole round when it finished, else what was done. */
-export function roundLogAt(config: RoundConfig, elapsedMs: number): RoundLogSummary | null {
+export function roundLogAt(config: RoundConfig, elapsedMs: number, tally = 0): RoundLogSummary | null {
+  // An AMRAP's or a For Time's own reading: the seconds run and the rounds he tapped.
+  if (isScoredBlock(config)) return scoredLogSummary(config, { elapsedSeconds: Math.min(config.workSeconds, Math.max(0, Math.round((elapsedMs - leadInMsOf(config)) / 1000))), tally })
   if (elapsedMs >= totalRoundSeconds(config) * 1000) return roundLogSummary(config)
   return roundEndedEarlySummary(config, elapsedMs)
 }
@@ -742,4 +820,9 @@ export function scoredClockMs(config: RoundConfig, phase: 'idle' | 'ready' | 'wo
 /** What an AMRAP or a For Time hands to the log: the round's own summary with the time run and the tally. */
 export function scoredLogSummary(config: RoundConfig, s: { elapsedSeconds: number; tally: number }): RoundLogSummary {
   return { ...roundLogSummary(config), durationMinutes: Math.max(1, Math.round(s.elapsedSeconds / 60)), scored: s }
+}
+
+/** What a round that ran to its end hands to the log, its tally with it where it has one. */
+export function finishedLogSummary(config: RoundConfig, tally: number): RoundLogSummary {
+  return isScoredBlock(config) ? scoredLogSummary(config, { elapsedSeconds: config.workSeconds, tally }) : roundLogSummary(config)
 }

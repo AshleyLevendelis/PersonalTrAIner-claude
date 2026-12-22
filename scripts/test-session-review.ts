@@ -106,7 +106,7 @@ check('1d. the extras, per lift: low row 2, shrugs 1, front raises 1',
 check('1e. planned against done, one line, identical sets said once', line('- Iso-Lateral Low Row Machine').endsWith(': planned 2x8-10 @ 45 kg · done 4: 2x 45kg x 10, 2x 50kg x 10 · 2 more than planned'), line('- Iso-Lateral Low Row Machine'))
 check('1f. the card\'s own row is "planned" (38 kg per hand, not the printed 30), and per hand is carried onto his sets', line('- Dumbbell Shrug') === '- Dumbbell Shrug: planned 2x10-12 @ ~38 kg per hand · done 3: 3x 38kg per hand x 12 · 1 more than planned', line('- Dumbbell Shrug'))
 check('1g. bodyweight has no weight; a lift done to plan says so', line('- Chin-Ups') === '- Chin-Ups: planned 4x6-8 · done 4: 2x bw x 8, bw x 9, bw x 10 · all 4 planned sets', line('- Chin-Ups'))
-check('1h. personal bests with their units', /- Personal bests: Iso-Lateral Low Row Machine 50kg; Chin-Ups 10 reps/.test(r), line('- Personal bests'))
+check('1h. personal bests with their units', /- Personal bests: Iso-Lateral Low Row Machine 50kg \(single side\); Chin-Ups 10 reps/.test(r), line('- Personal bests'))
 check('1i. the phase in the plan\'s words', /- Phase: Adaptation\. What it is for: tendon and joint prep/.test(r))
 check('1j. the separate session, and nothing logged for it', /- A SEPARATE session on today's plan: Brisk walk, 35 min at RPE 4\/10 · NOTHING logged for it yet/.test(r))
 check('1k. the last session he trained: as done, no weights, its own rating word', /\nLAST SESSION HE TRAINED \(Wednesday 2 Dec\), Lower Body:\n- trained · 12 min from his start to his last set · not rated 1-10 · planned sets 5 of 6 done\n- Barbell Back Squat: planned 3x6-8 · done 3: 3x 80kg x 6 · all 3 planned sets\n- Romanian Deadlift: planned 3x8-10 · done 2: 2x 70kg x 8 · 1 SHORT/.test(r), r.slice(r.indexOf('LAST')))
@@ -207,7 +207,7 @@ const panel = strip(readFileSync(join(ROOT, 'src/components/exercise/TodayPanel.
 const fn = readFileSync(join(ROOT, 'supabase/functions/chat-gemini/index.ts'), 'utf8')
 check('4a. counts: the SCREEN\'s input (every set that day, as TodayPanel\'s shownSummary reads them): the card re-read, else computeSessionSummary', /summaryAsItStands\(d\.card\.summary, d\.logs, planned, prep\)/.test(review) && /computeSessionSummary\(d\.logs, planned, '', '', prep\)/.test(review))
 check('4b. time: the card\'s, else honestSessionMinutes over the plan sets (never a message time)', /d\.card\.summary\.durationMinutes/.test(review) && /honestSessionMinutes\(null, d\.startedAtIso, null, logs\.map\(l => l\.completed_at\)\)/.test(review))
-check('4c. bests in the phrasebook\'s units, from his logs (getPRBaseline + computeSessionPRs)', /personalBest\(readingFor\(p\.result\)\)/.test(review) && /isPRCacheLoaded\(id\) \? computeSessionPRs\(getPRBaseline\(id, date\), logs\) : null/.test(chat))
+check('4c. bests in the phrasebook\'s units, from his logs (getPRBaseline + computeSessionPRs)', /bestFor\(p\.exerciseName, readingFor\(p\.result\)\)/.test(review) && /isPRCacheLoaded\(id\) \? computeSessionPRs\(getPRBaseline\(id, date\), logs\) : null/.test(chat))
 check('4d. ONE resolution of today\'s workout and ONE summary-rows rule: the Exercise tab calls both from here',
   /import \{ summaryRowsOf, resolveTodaysWorkout \} from '@\/lib\/session-review'/.test(panel) && /* the resolver's day, or it through the workout-types stand-down (P3c), which only takes away */ (/const workout = resolveTodaysWorkout\(todayCell, borrowedDayName/.test(panel) || (/const storedWorkout = resolveTodaysWorkout\(todayCell, borrowedDayName/.test(panel) && /const workout = useMemo\(\(\) => withTypesStoodDown\(storedWorkout, /.test(panel))) && !/function summaryRowsOf/.test(panel))
 const cardLib = strip(readFileSync(join(ROOT, 'src/lib/todays-card-weights.ts'), 'utf8'))
@@ -267,7 +267,7 @@ check('6e. S3: no last session because the read FAILED says so; still loading sa
 check('6f. S4: the unread line says it could not read his session facts, and not to guess', /couldn't read his session facts/.test(SESSION_FACTS_UNREAD) && /never guess/.test(SESSION_FACTS_UNREAD) && SESSION_FACTS_UNREAD.startsWith('HIS SESSIONS, AS PLANNED AND AS DONE'))
 // S6: bests split.
 const ownBest = withToday({ logs: ownLogs, ownPrs: [{ exerciseName: 'Hammer Curl', result: pr({ type: 'weight', metric: 'load', newWeight: 14, newReps: 12 }) }], own: [{ name: 'Arms finisher', summary: '2 exercises · 2 sets', lifts: [{ exerciseId: idOf('Dumbbell Shrug'), name: 'Dumbbell Shrug', setNumbers: [4] }, { exerciseId: idOf('Hammer Curl'), name: 'Hammer Curl', setNumbers: [1] }], cardio: [] }] })
-check('6g. S6: his own workout\'s bests on their own line, never in the plan session\'s', /- Personal bests: Iso-Lateral Low Row Machine 50kg; Chin-Ups 10 reps\n/.test(ownBest) && /- Personal bests in his own workout: Hammer Curl 14kg/.test(ownBest), ownBest.slice(ownBest.indexOf('- Personal'), ownBest.indexOf('- Personal') + 300))
+check('6g. S6: his own workout\'s bests on their own line, never in the plan session\'s', /- Personal bests: Iso-Lateral Low Row Machine 50kg \(single side\); Chin-Ups 10 reps\n/.test(ownBest) && /- Personal bests in his own workout: Hammer Curl 14kg/.test(ownBest), ownBest.slice(ownBest.indexOf('- Personal'), ownBest.indexOf('- Personal') + 300))
 // S7 / S8 sources.
 check('6g2. S6: the chat splits the bests the same way (plan sets, own sets), with the builder\'s own split',
   /const \{ plan, own: ownLogs \} = splitDayLogs\(\{ logs, own \}\)/.test(reader) && /return \{ prs: bestsOn\(date, plan\), ownPrs: ownLogs\.length > 0 \? bestsOn\(date, ownLogs\) : null \}/.test(reader)
@@ -326,7 +326,7 @@ check('6i. S8: one live-week definition (the card\'s liveWeekPlanOf), and its wa
   check('6x. N2: a pick that is neither answer is not his answer (the question stays)', liveLoadFactsFromCard(cardW, false, { [FP]: 60 }).easyAsk?.has(FP) === true)
   store.delete(easyStepKey('u', DATE))
   // The chat's background read hands the card's facts his picks (source only: the behaviour is 6v-6w above).
-  const liveRead = chat.slice(chat.indexOf('const readLiveLoads = async'), chat.indexOf('const readLiveLoads = async') + 900)
+  const liveRead = chat.slice(chat.indexOf('const readLiveLoads = async'), chat.indexOf('const liveLoadsRef = useRef'))
   check('6y. N2: the chat\'s live facts are read with his picks for today (readEasySteps on the session\'s date)', /liveLoadFactsFromCard\(w, easesWeights\(breakStatus\), readEasySteps\(profile\.id, activeSession\.date\)\)/.test(liveRead))
 }
 // S2: the exercise summary's today row: the card's figures, or no weight when unread; other days untouched.

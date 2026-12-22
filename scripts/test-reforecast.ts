@@ -105,7 +105,7 @@ const hist = (s: ExerciseHistorySession) => (n: string) => (n === BENCH ? [s] : 
 
 console.log('\n1. A logged session raises the weeks ahead, one session\'s move a week, under 1.1x the heaviest; nothing behind moves')
 {
-  const r = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(strong) })
+  const r = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(strong) }))
   const n2 = kgOf(r.next, B + 1, BENCH)!, n3 = kgOf(r.next, B + 2, BENCH)!
   const shape = progressionShape(BENCH, lifterContextOf(p) ?? {})
   const reach2 = sessionRaiseCeilingKg(HEAVY, getLoadIncrementKg(bench, categorize(bench), HEAVY), shape)
@@ -115,8 +115,16 @@ console.log('\n1. A logged session raises the weeks ahead, one session\'s move a
   check(`every week ahead at most 1.1x his heaviest (${(HEAVY * 1.1).toFixed(1)})`, [B + 1, B + 2].every(k => (kgOf(r.next, k, BENCH) ?? 0) <= HEAVY * 1.1 + 1e-9))
   const d = kgOf(r.next, DLW, BENCH)
   check(`the deload keeps its fraction of the new last loading week (${d}, ~${(n3 * DELOAD_LOAD_FRACTION).toFixed(1)})`, d != null && Math.abs(d - n3 * DELOAD_LOAD_FRACTION) <= smallestStepKg(bench) + 1e-9, d)
-  const untouched = [1, 2, B, DLW + 1].every(k => JSON.stringify(plan.find(w => w.week_number === k)) === JSON.stringify(r.next.find(w => w.week_number === k)))
-  check('the current week, earlier weeks and the next block are untouched', untouched)
+  const untouched = [1, 2, B].every(k => JSON.stringify(plan.find(w => w.week_number === k)) === JSON.stringify(r.next.find(w => w.week_number === k)))
+  check('the current week and earlier weeks are untouched', untouched)
+  // THE NEXT BLOCK FOLLOWS HIS LOG TOO (22 Dec 2026, test:weights-truth 4 has the numbers): only ever up from a session like
+  // this one, only the lift he trained, and never more than one session's move past this block's last loading week.
+  const others = (w: MesocycleWeek) => JSON.stringify(w.days.map(d => d.exercises.map(e => (e.name === BENCH ? e.name : e))))
+  const blockAfter = plan.filter(w => w.block_number === 3)
+  const n3reach = sessionRaiseCeilingKg(n3, getLoadIncrementKg(bench, categorize(bench), n3), shape)
+  check(`the next block opens on his log (${kgOf(plan, DLW + 1, BENCH)} -> ${kgOf(r.next, DLW + 1, BENCH)}, at most ${n3reach}), and no other lift in it moves`,
+    blockAfter.length > 0 && blockAfter.every(w => (kgOf(r.next, w.week_number, BENCH) ?? 0) >= (kgOf(plan, w.week_number, BENCH) ?? 0) && others(w) === others(r.next.find(x => x.week_number === w.week_number)!))
+    && (kgOf(plan, DLW + 1, BENCH) == null || kgOf(r.next, DLW + 1, BENCH)! <= Math.max(n3reach, kgOf(plan, DLW + 1, BENCH)!) + 1e-9), [kgOf(plan, DLW + 1, BENCH), kgOf(r.next, DLW + 1, BENCH), n3reach])
   check(`it says what moved, once (${r.moves.map(m => `${m.name} w${m.weekNumber} ${m.fromKg}->${m.toKg}`).join('; ')})`, r.moves.length === 1 && r.moves[0].weekNumber === B + 1 && r.moves[0].toKg === n2 && r.sources[0] === `${BENCH}|${strong.sessionId}`, [r.moves, r.sources])
   // ITEM 5: a forecast week is the plan's forecast, never his history.
   const fw = rowOf(r.next, B + 1, BENCH)!
@@ -128,11 +136,11 @@ console.log('\n1. A logged session raises the weeks ahead, one session\'s move a
 console.log('\n2. It only raises; nothing after today, nothing of today\'s before Finish')
 {
   const light = session(liftDate(plan, B, BENCH), [[P2 * 0.6, 8], [P2 * 0.6, 8]])
-  const r = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(light) })
+  const r = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(light) }))
   check('a log lighter than the plan moves nothing', r.moves.length === 0 && r.next === plan)
-  const f = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(session(addDays(TODAY, 1), [[HEAVY, 9], [HEAVY, 9]])) })
+  const f = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(session(addDays(TODAY, 1), [[HEAVY, 9], [HEAVY, 9]])) }))
   check('a session dated after today is not read', f.moves.length === 0)
-  const t = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, throughDate: addDays(TODAY, -1), historyFor: hist(session(TODAY, [[HEAVY, 9], [HEAVY, 9]])) })
+  const t = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, throughDate: addDays(TODAY, -1), historyFor: hist(session(TODAY, [[HEAVY, 9], [HEAVY, 9]])) }))
   check('today\'s session before Finish is not read (read through yesterday)', t.moves.length === 0)
 }
 
@@ -140,20 +148,20 @@ console.log('\n3. Outliers (item 1): impossible reps, a confirmed outlier and an
 {
   const day = liftDate(plan, B, BENCH)
   const normal = session(day, [[P2, 6], [P2, 6], [P2, 6]])
-  const base = kgOf(planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(normal) }).next, B + 1, BENCH)
+  const base = kgOf((await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(normal) })).next, B + 1, BENCH)
   // The same session with one set typed at 212 reps (his 14 Nov example; "Ask once, then save" stores it as typed).
   const withOutlier = session(day, [[P2, 6], [P2, 6], [P2, 212]])
   check('harness: the app\'s own stored max for that session is absurd (what the old forecast read)', withOutlier.topSetE1RM > P2 * 5, withOutlier.topSetE1RM)
-  const r = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(withOutlier) })
+  const r = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(withOutlier) }))
   check(`a 212-rep set changes nothing: week 2 as without it (${kgOf(r.next, B + 1, BENCH)} vs ${base})`, kgOf(r.next, B + 1, BENCH) === base, [kgOf(r.next, B + 1, BENCH), base])
   // A confirmed outlier on a loaded lift past 100 reps (MAX_PLAUSIBLE_LOADED_REPS) with no range to read against.
   const huge = session(day, [[P2, 6], [P2, 6], [P2, 120]])
-  check('a 120-rep set (over the loaded ceiling) changes nothing either', kgOf(planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(huge) }).next, B + 1, BENCH) === base)
+  check('a 120-rep set (over the loaded ceiling) changes nothing either', kgOf((await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(huge) })).next, B + 1, BENCH) === base)
   // An UNTYPED TICK (reps at exactly the range's top, no answer) supports its own weight, never extrapolated through Epley.
   const top = Math.max(...(rowOf(plan, B, BENCH)!.reps.match(/\d+/g) ?? ['8']).map(Number))
   const tickKg = Math.round((P2 + 10) / 2.5) * 2.5
   const ticks = session(day, [[tickKg, top], [tickKg, top], [tickKg, top]])
-  const tr = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(ticks) })
+  const tr = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(ticks) }))
   const t2 = kgOf(tr.next, B + 1, BENCH)!
   check(`ticks at ${tickKg} x ${top}: week 2 never past the tick's own weight (${t2})`, t2 <= tickKg + 1e-9, [t2, tickKg])
   // BINDING (the lead's re-review): at the SAME reps an Epley read of a tick lands on the tick's own weight, so the check
@@ -161,18 +169,18 @@ console.log('\n3. Outliers (item 1): impossible reps, a confirmed outlier and an
   // would say heavier than the tick; the tick supports its own weight and never more.
   const fewer = JSON.parse(JSON.stringify(plan)) as MesocycleWeek[]
   for (const w of fewer) if (w.week_number > B && w.block_number === 2) for (const d of w.days) for (const e of d.exercises) if (e.name === BENCH) e.reps = '3-5'
-  const tf = planReforecast({ mesocycle: fewer, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(ticks) })
+  const tf = (await planReforecast({ mesocycle: fewer, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(ticks) }))
   const tf2 = kgOf(tf.next, B + 1, BENCH)!
   check(`ticks at ${tickKg} x ${top}, the week ahead at 3-5: still never past the tick's own weight (${tf2})`, tf2 <= tickKg + 1e-9, [tf2, tickKg])
-  const typedFewer = kgOf(planReforecast({ mesocycle: fewer, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(session(day, [[tickKg, top - 1], [tickKg, top - 1], [tickKg, top - 1]])) }).next, B + 1, BENCH)!
+  const typedFewer = kgOf((await planReforecast({ mesocycle: fewer, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(session(day, [[tickKg, top - 1], [tickKg, top - 1], [tickKg, top - 1]])) })).next, B + 1, BENCH)!
   check(`harness: the same weight TYPED at ${top - 1} reps (counted, read through Epley) does go past it at 3-5 (${typedFewer})`, typedFewer > tickKg, [typedFewer, tickKg])
   // The same weight TYPED one rep under the top would have been read through Epley; a tick at the top must not read higher.
   const typed = session(day, [[tickKg, top + 2], [tickKg, top + 2], [tickKg, top + 2]])
-  const ty2 = kgOf(planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(typed) }).next, B + 1, BENCH)!
+  const ty2 = kgOf((await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(typed) })).next, B + 1, BENCH)!
   check(`...while typed reps past the top are read through Epley, under one session's move (${ty2} >= ${t2})`, ty2 >= t2, [ty2, t2])
   // 1.1x the heaviest lifted: a typed set at RPE 6 (4 in reserve) is answered and nothing Hard: the 1.2x cap.
   const rpe = session(day, [[P2, 6, 6], [P2, 6, 6]])
-  const rr = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(rpe) })
+  const rr = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(rpe) }))
   check(`no week ahead past 1.2x the heaviest when answered with nothing Hard (${(P2 * 1.2).toFixed(1)})`, rr.next.filter(w => w.week_number > B && w.block_number === 2).every(w => (kgOf(rr.next, w.week_number, BENCH) ?? 0) <= Math.max(P2 * 1.2, kgOf(plan, w.week_number, BENCH) ?? 0) + 1e-9))
 }
 
@@ -187,14 +195,14 @@ console.log('\n4. Late pregnancy (item 3): a forecast crossing 28 weeks never ri
   const preg = { ...p, health_conditions: ['pregnancy'], due_date: due } as UserProfile
   const early = { ...preg, due_date: addDays(due, 70) } as UserProfile
   const steepHeavy = session(liftDate(plan, B, BENCH), [[HEAVY, 9], [HEAVY, 9]])
-  const r = planReforecast({ mesocycle: steep, profile: preg, planCreatedAt: START, ...LIVE, historyFor: hist(steepHeavy) })
-  const e = planReforecast({ mesocycle: steep, profile: early, planCreatedAt: START, ...LIVE, historyFor: hist(steepHeavy) })
+  const r = (await planReforecast({ mesocycle: steep, profile: preg, planCreatedAt: START, ...LIVE, historyFor: hist(steepHeavy) }))
+  const e = (await planReforecast({ mesocycle: steep, profile: early, planCreatedAt: START, ...LIVE, historyFor: hist(steepHeavy) }))
   const r1 = kgOf(r.next, B + 1, BENCH)!, r2 = kgOf(r.next, B + 2, BENCH)!
   check(`harness: early in pregnancy the same log does climb into week B+2 (${kgOf(e.next, B + 1, BENCH)} -> ${kgOf(e.next, B + 2, BENCH)})`, (kgOf(e.next, B + 2, BENCH) ?? 0) > (kgOf(e.next, B + 1, BENCH) ?? 0), [kgOf(e.next, B + 1, BENCH), kgOf(e.next, B + 2, BENCH)])
   check(`crossing 28 weeks: week B+2 (28 weeks) no heavier than week B+1 (${r1} -> ${r2})`, r2 <= r1 + 1e-9, [r1, r2])
   const late = { ...preg, due_date: addDays(TODAY, 8 * 7) } as UserProfile
-  check('from 28 weeks pregnant today nothing is raised', planReforecast({ mesocycle: plan, profile: late, planCreatedAt: START, ...LIVE, historyFor: hist(strong) }).moves.length === 0)
-  check('pregnant with no due date: nothing is raised (read as late)', planReforecast({ mesocycle: plan, profile: { ...preg, due_date: null } as UserProfile, planCreatedAt: START, ...LIVE, historyFor: hist(strong) }).moves.length === 0)
+  check('from 28 weeks pregnant today nothing is raised', (await planReforecast({ mesocycle: plan, profile: late, planCreatedAt: START, ...LIVE, historyFor: hist(strong) })).moves.length === 0)
+  check('pregnant with no due date: nothing is raised (read as late)', (await planReforecast({ mesocycle: plan, profile: { ...preg, due_date: null } as UserProfile, planCreatedAt: START, ...LIVE, historyFor: hist(strong) })).moves.length === 0)
 }
 
 console.log('\n5. Lifters who may not climb freely: held at the log, one step a week; a list not read moves nothing')
@@ -204,10 +212,10 @@ console.log('\n5. Lifters who may not climb freely: held at the log, one step a 
   const H100 = Math.max(100, Math.ceil(P2 * 1.3 / 2.5) * 2.5)
   const strong100 = session(liftDate(plan, B, BENCH), [[H100, 10], [H100, 10], [H100, 9]])
   const step100 = getLoadIncrementKg(bench, categorize(bench), H100)
-  const freeWeek = kgOf(planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(strong100) }).next, B + 1, BENCH)!
+  const freeWeek = kgOf((await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(strong100) })).next, B + 1, BENCH)!
   check(`harness: a free lifter at ${H100} moves the week ahead MORE than one step (${freeWeek} > ${H100 + step100})`, freeWeek > H100 + step100 + 1e-9, [freeWeek, H100, step100])
   for (const [label, over] of [['a beginner', { training_experience: 'beginner' }], ['a flagged shoulder', { injuries: ['shoulder_pain'] }], ['a health condition', { health_conditions: ['high_blood_pressure'] }]] as [string, Partial<UserProfile>][]) {
-    const wk = kgOf(planReforecast({ mesocycle: plan, profile: { ...p, ...over } as UserProfile, planCreatedAt: START, ...LIVE, historyFor: hist(strong100) }).next, B + 1, BENCH)!
+    const wk = kgOf((await planReforecast({ mesocycle: plan, profile: { ...p, ...over } as UserProfile, planCreatedAt: START, ...LIVE, historyFor: hist(strong100) })).next, B + 1, BENCH)!
     check(`${label} at ${H100}: one step at most (${wk} <= ${H100 + step100})`, wk <= H100 + step100 + 1e-9, [wk, H100 + step100])
   }
   const who: [string, Partial<UserProfile>][] = [
@@ -220,7 +228,7 @@ console.log('\n5. Lifters who may not climb freely: held at the log, one step a 
   ]
   for (const [label, over] of who) {
     const q = { ...p, ...over } as UserProfile
-    const r = planReforecast({ mesocycle: plan, profile: q, planCreatedAt: START, ...LIVE, historyFor: hist(strong) })
+    const r = (await planReforecast({ mesocycle: plan, profile: q, planCreatedAt: START, ...LIVE, historyFor: hist(strong) }))
     const step = getLoadIncrementKg(bench, categorize(bench), HEAVY)
     const ws = [B + 1, B + 2].map(k => kgOf(r.next, k, BENCH)!)
     const was = [B + 1, B + 2].map(k => kgOf(plan, k, BENCH)!)
@@ -229,7 +237,7 @@ console.log('\n5. Lifters who may not climb freely: held at the log, one step a 
     check(`${label}: never more than one step a week past his ${HEAVY} (${ws.join(', ')})`, ok, { ws, was, step })
   }
   const nr = { ...p } as UserProfile; (nr as unknown as Record<symbol, boolean>)[HEALTH_NOT_READ] = true
-  check('a health list not read (item 4): nothing moves', planReforecast({ mesocycle: plan, profile: nr, planCreatedAt: START, ...LIVE, historyFor: hist(strong) }).moves.length === 0)
+  check('a health list not read (item 4): nothing moves', (await planReforecast({ mesocycle: plan, profile: nr, planCreatedAt: START, ...LIVE, historyFor: hist(strong) })).moves.length === 0)
 }
 
 console.log('\n6. A lower-body lift; a binding kit limit with the deload under it; reps climbing within a block (item 8)')
@@ -240,12 +248,12 @@ console.log('\n6. A lower-body lift; a binding kit limit with the deload under i
     const e = getExerciseEntry(lower)!
     const L2 = kgOf(plan, B + 1, lower)!
     const LH = Math.round(L2 * 1.2 / 5) * 5
-    const r = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, liveWeek: B, today: addDays(liftDate(plan, B, lower), 1), historyFor: n => (n === lower ? [session(liftDate(plan, B, lower), [[LH, 9], [LH, 9]])] : []) })
+    const r = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, liveWeek: B, today: addDays(liftDate(plan, B, lower), 1), historyFor: n => (n === lower ? [session(liftDate(plan, B, lower), [[LH, 9], [LH, 9]])] : []) }))
     const a = kgOf(r.next, B + 1, lower)!, b = kgOf(r.next, B + 2, lower)!
     const shape = progressionShape(lower, lifterContextOf(p) ?? {})
     // Far past the top (12s on a 6-8), no answer: the log alone says ~1.1x; every week ahead stays at or under 1.1x his
     // heaviest (the reader's cap), however many printed steps the block would add.
-    const r12 = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, liveWeek: B, today: addDays(liftDate(plan, B, lower), 1), historyFor: n => (n === lower ? [session(liftDate(plan, B, lower), [[LH, 12], [LH, 12]])] : []) })
+    const r12 = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, liveWeek: B, today: addDays(liftDate(plan, B, lower), 1), historyFor: n => (n === lower ? [session(liftDate(plan, B, lower), [[LH, 12], [LH, 12]])] : []) }))
     const all12 = plan.filter(w => w.block_number === 2 && w.week_number > B && !w.is_deload).map(w => kgOf(r12.next, w.week_number, lower) ?? 0)
     check(`${lower} at ${LH} x 12: every week ahead at most 1.1x his heaviest (${(LH * 1.1).toFixed(1)}): ${all12.join(', ')}`, all12.every(x => x <= LH * 1.1 + 1e-9) && all12.some(x => x > L2), all12)
     check(`${lower}: week 2 within 10% of his ${LH} (${a}), week 3 within one session's move of week 2 (${b})`, a > L2 && a <= sessionRaiseCeilingKg(LH, getLoadIncrementKg(e, categorize(e), LH), shape) + 1e-9 && b <= sessionRaiseCeilingKg(a, getLoadIncrementKg(e, categorize(e), a), shape) + 1e-9, { L2, LH, a, b })
@@ -257,7 +265,7 @@ console.log('\n6. A lower-body lift; a binding kit limit with the deload under i
     const D2 = kgOf(plan, B + 1, db)!
     const limit = D2 + 2
     const q = { ...p, max_dumbbell_kg: limit } as UserProfile
-    const r = planReforecast({ mesocycle: plan, profile: q, planCreatedAt: START, ...LIVE, historyFor: n => (n === db ? [session(liftDate(plan, B, db), [[D2 + 6, 10], [D2 + 6, 10]])] : []) })
+    const r = (await planReforecast({ mesocycle: plan, profile: q, planCreatedAt: START, ...LIVE, historyFor: n => (n === db ? [session(liftDate(plan, B, db), [[D2 + 6, 10], [D2 + 6, 10]])] : []) }))
     const ahead = [B + 1, B + 2].map(k => kgOf(r.next, k, db) ?? 0)
     const dl = kgOf(r.next, DLW, db)
     const lastLoad = Math.max(...ahead)
@@ -270,7 +278,7 @@ console.log('\n6. A lower-body lift; a binding kit limit with the deload under i
   const climb = JSON.parse(JSON.stringify(plan)) as MesocycleWeek[]
   for (const w of climb) for (const d of w.days) for (const e of d.exercises) if (e.name === BENCH) { if (w.week_number === B + 1) e.reps = '6-8'; if (w.week_number === B + 2) e.reps = '10-12' }
   // (A 9, 9, 8 session: at 10-12 the log supports less than at 6-8, so week B+2's own figure sits under week B+1's.)
-  const r = planReforecast({ mesocycle: climb, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(session(liftDate(plan, B, BENCH), [[HEAVY, 9], [HEAVY, 9], [HEAVY, 8]])) })
+  const r = (await planReforecast({ mesocycle: climb, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(session(liftDate(plan, B, BENCH), [[HEAVY, 9], [HEAVY, 9], [HEAVY, 8]])) }))
   const c1 = kgOf(r.next, B + 1, BENCH)!, c2 = kgOf(r.next, B + 2, BENCH)!, cd = kgOf(r.next, DLW, BENCH)
   // Held the shared way (statedClimbKg / pinHeldWeek): at 10-12 the log supports less than at 6-8, so week B+2 holds at
   // week B+1's figure exactly, never re-derived above it.
@@ -278,7 +286,7 @@ console.log('\n6. A lower-body lift; a binding kit limit with the deload under i
   // ONE WEEK AT A TIME (item 8): a later week he set himself is his, never overwritten by an earlier week's figure.
   const mine = JSON.parse(JSON.stringify(plan)) as MesocycleWeek[]
   for (const w of mine) if (w.week_number === B + 2) for (const d of w.days) for (const e of d.exercises) if (e.name === BENCH) { e.weight_set_by_user = true; e.suggested_load_kg = 60 }
-  const rm = planReforecast({ mesocycle: mine, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(strong) })
+  const rm = (await planReforecast({ mesocycle: mine, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(strong) }))
   check(`a later week he set himself (60) is left as he set it while week B+1 rises (${kgOf(rm.next, B + 1, BENCH)}, ${kgOf(rm.next, B + 2, BENCH)})`, kgOf(rm.next, B + 2, BENCH) === 60 && (kgOf(rm.next, B + 1, BENCH) ?? 0) > P2)
   check(`...and the deload is its fraction of the LAST loading week as printed (${cd} ~ ${(c2 * DELOAD_LOAD_FRACTION).toFixed(1)}), never of an earlier heavier week (${(c1 * DELOAD_LOAD_FRACTION).toFixed(1)})`, cd != null && Math.abs(cd - c2 * DELOAD_LOAD_FRACTION) <= smallestStepKg(bench) + 1e-9, [cd, c1, c2])
 }
@@ -288,14 +296,14 @@ console.log('\n7. His own lighter workout (item 9) and a session from before a b
   // The plan's session strong, then a lighter workout of his own on a free day: the plan's session is read.
   const own = session(freeDate(plan, B, BENCH) > liftDate(plan, B, BENCH) ? freeDate(plan, B, BENCH) : liftDate(plan, B, BENCH), [[P2 * 0.7, 10], [P2 * 0.7, 10]])
   const ownDateIsFree = !plan.find(w => w.week_number === B)!.days.find(d => d.day === WD[new Date(own.date + 'T12:00:00Z').getUTCDay()])?.exercises.some(e => e.name === BENCH)
-  const plansOwn = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, liveWeek: B, today: addDays(own.date, 1), historyFor: n => (n === BENCH ? [strong, own] : []) })
-  const plansAlone = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, liveWeek: B, today: addDays(own.date, 1), historyFor: hist(strong) })
+  const plansOwn = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, liveWeek: B, today: addDays(own.date, 1), historyFor: n => (n === BENCH ? [strong, own] : []) }))
+  const plansAlone = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, liveWeek: B, today: addDays(own.date, 1), historyFor: hist(strong) }))
   check(`a lighter workout of his own after the plan's session is read past (week 2 ${kgOf(plansOwn.next, B + 1, BENCH)} as without it ${kgOf(plansAlone.next, B + 1, BENCH)})`, ownDateIsFree && own.date > strong.date && kgOf(plansOwn.next, B + 1, BENCH) === kgOf(plansAlone.next, B + 1, BENCH) && plansOwn.moves.length === 1, { ownDateIsFree, own: own.date, strong: strong.date })
   // A new block's first week, the last session 12 days ago (a break): the carry raises nothing.
   const b2w1 = B
   const lastBlockDay = liftDate(plan, b2w1 - 2, BENCH)
-  const stale = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, liveWeek: b2w1, today: addDays(lastBlockDay, 12), historyFor: hist(session(lastBlockDay, [[HEAVY, 9], [HEAVY, 9]])) })
-  const fresh = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, liveWeek: b2w1, today: addDays(lastBlockDay, 9), historyFor: hist(session(lastBlockDay, [[HEAVY, 9], [HEAVY, 9]])) })
+  const stale = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, liveWeek: b2w1, today: addDays(lastBlockDay, 12), historyFor: hist(session(lastBlockDay, [[HEAVY, 9], [HEAVY, 9]])) }))
+  const fresh = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, liveWeek: b2w1, today: addDays(lastBlockDay, 9), historyFor: hist(session(lastBlockDay, [[HEAVY, 9], [HEAVY, 9]])) }))
   check(`a session 12 days old (a break) raises nothing; 9 days old it carries (${fresh.moves.length} vs ${stale.moves.length})`, stale.moves.length === 0 && fresh.moves.length === 1)
 }
 
@@ -307,15 +315,15 @@ console.log('\n8. The block-start carry; Undo remembered on the plan (item 6)')
   const today0 = addDays(getWeekDateRange(START, b2w1).start, 1)
   // He trained through the deload week (a lighter session, read past as evidence, but no break).
   const deloadSession = session(liftDate(plan, b2w1 - 1, BENCH), [[P2 * 0.7, 8], [P2 * 0.7, 8]])
-  const r = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, liveWeek: b2w1, today: today0, historyFor: n => (n === BENCH ? [carried, deloadSession] : []) })
+  const r = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, liveWeek: b2w1, today: today0, historyFor: n => (n === BENCH ? [carried, deloadSession] : []) }))
   check('block 2\'s first week: the weeks after it rise from the last block\'s session', r.moves.some(m => m.name === BENCH && m.weekNumber === b2w1 + 1))
-  const r2 = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, liveWeek: b2w1 + 1, today: addDays(today0, 7), historyFor: hist(carried) })
+  const r2 = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, liveWeek: b2w1 + 1, today: addDays(today0, 7), historyFor: hist(carried) }))
   check('in a block\'s second week, the last block\'s session no longer counts', r2.moves.length === 0)
 }
 
 console.log('\n9. Undo and every write all or nothing (items 6, 7)')
 {
-  const r = planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(strong) })
+  const r = (await planReforecast({ mesocycle: plan, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(strong) }))
   const applied: AppliedReforecast = { line: reforecastLine(r.moves)!, next: r.next, before: plan.filter(w => r.changedWeeks.includes(w.week_number)), after: r.next.filter(w => r.changedWeeks.includes(w.week_number)), liveWeek: B, sources: r.sources, signature: r.sources.join('|') }
   const saved: number[] = []
   const ok = await saveAllOrNothing('p', applied.after, applied.before, async (_p, w) => { saved.push(w.week_number) })
@@ -347,9 +355,9 @@ console.log('\n9. Undo and every write all or nothing (items 6, 7)')
   const marked = u.ok ? u.next : plan
   const markedEverywhere = marked.filter(w => w.week_number > B).flatMap(w => w.days.flatMap(d => d.exercises)).filter(e => e.name === BENCH).every(e => e.forecast_undone === strong.sessionId)
   check('...and every bench row after this week, in every block, carries the session he undid (on the plan, not one phone)', markedEverywhere)
-  const again = planReforecast({ mesocycle: marked, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(strong) })
-  check('the same log never re-forecasts it again (the next day too)', again.moves.length === 0 && planReforecast({ mesocycle: marked, profile: p, planCreatedAt: START, liveWeek: B, today: addDays(TODAY, 1), historyFor: hist(strong) }).moves.length === 0)
-  const later = planReforecast({ mesocycle: marked, profile: p, planCreatedAt: START, liveWeek: B, today: addDays(TODAY, 3), historyFor: n => (n === BENCH ? [strong, session(addDays(strong.date, 2), [[HEAVY, 9], [HEAVY, 9]])] : []) })
+  const again = (await planReforecast({ mesocycle: marked, profile: p, planCreatedAt: START, ...LIVE, historyFor: hist(strong) }))
+  check('the same log never re-forecasts it again (the next day too)', again.moves.length === 0 && (await planReforecast({ mesocycle: marked, profile: p, planCreatedAt: START, liveWeek: B, today: addDays(TODAY, 1), historyFor: hist(strong) })).moves.length === 0)
+  const later = (await planReforecast({ mesocycle: marked, profile: p, planCreatedAt: START, liveWeek: B, today: addDays(TODAY, 3), historyFor: n => (n === BENCH ? [strong, session(addDays(strong.date, 2), [[HEAVY + 2.5, 9], [HEAVY + 2.5, 9]])] : []) }))
   check('...a newer session does', later.moves.length === 1)
   // Across a block: undone in block 1, block 2's first week carries block 1's last session: still not re-applied.
   const b1last = liftDate(plan, B - 2, BENCH)
@@ -357,8 +365,8 @@ console.log('\n9. Undo and every write all or nothing (items 6, 7)')
   const blockMarked = plan.map(w => (w.week_number <= B - 2 ? w : { ...w, days: w.days.map(d => ({ ...d, exercises: d.exercises.map(e => (e.name === BENCH ? { ...e, forecast_undone: s1.sessionId } : e)) })) }))
   const dl1 = session(liftDate(plan, B - 1, BENCH), [[P2 * 0.7, 8], [P2 * 0.7, 8]])
   const crossArgs = { profile: p, planCreatedAt: START, liveWeek: B, today: addDays(getWeekDateRange(START, B).start, 1), historyFor: (n: string) => (n === BENCH ? [s1, dl1] : []) }
-  check('harness: unmarked, block 2\'s first week carries that session', planReforecast({ mesocycle: plan, ...crossArgs }).moves.length === 1)
-  check('...nor across a new block (the block carry reads the session he undid: nothing moves)', planReforecast({ mesocycle: blockMarked, ...crossArgs }).moves.length === 0)
+  check('harness: unmarked, block 2\'s first week carries that session', (await planReforecast({ mesocycle: plan, ...crossArgs })).moves.length === 1)
+  check('...nor across a new block (the block carry reads the session he undid: nothing moves)', (await planReforecast({ mesocycle: blockMarked, ...crossArgs })).moves.length === 0)
 
   // ITEM 7: the screen moved while saving. A week the screen still holds as read takes the forecast; a week changed meanwhile
   // keeps the screen's version, which is saved back; the line covers only what stands.

@@ -45,7 +45,7 @@ const base = { lastWeightKg: 100, stepKg: 2.5, reps: [10, 10, 10], low: 8, high:
 console.log('\n[1] The rule (stepsEarned): no silent two steps for the ticker any more (the card asks instead)')
 check('1a. every set at the top, no answer, past the catch-up window: one step from the rule itself', stepsEarned({ ...base }).steps === 1)
 check('1b. ...barred from catching up (noCatchUp): one step', stepsEarned({ ...base, noCatchUp: true }).steps === 1)
-check('1c. ...and a small load still goes reps first (2 kg on 20 kg)', stepsEarned({ ...base, lastWeightKg: 20, stepKg: 2, smallestStepKg: 2 }).why === 'reps_first')
+check('1c. ...and a small load goes by reps first, not by this rule (2 kg on 20 kg)', (await import('../src/lib/progression-engine')).isSmallLoad(20, 'Dumbbell Bench Press'))
 
 console.log('\n[2] Step 3, through the engine (two silent sessions at the top, the session\'s own range)')
 const BENCH = 'Barbell Bench Press'
@@ -236,7 +236,10 @@ const DBP = 'Dumbbell Bench Press'
 const topAll = cardLoadFor({ weightKg: 20, lastWeightKg: 20, didProgress: false, effort: null, fellShort: false, repsTarget: 12, note: 'Same 20kg: reps first.' } as never, plan, DBP)
 const oneShort = cardLoadFor({ weightKg: 20, lastWeightKg: 20, didProgress: false, effort: null, fellShort: false, note: 'Held.' } as never, plan, DBP)
 check('4a. one rep short, plan\'s next number 22: 22 (as before)', oneShort.weightKg === 22, oneShort)
-check('4b. every set at the top (reps first), plan\'s next number 22: 22, never less than one short (was 20)', topAll.weightKg === 22 && topAll.repsTarget == null && topAll.weightKg >= oneShort.weightKg, topAll)
+// RE-ANCHORED 22 Dec 2026 (docs/plans/weights-that-rise.md): on a small load the named number is the whole rule, for every
+// answer, so the plan's printed step no longer overrides it. The property ("a session at the top never gets less than one
+// a rep short") is asked of the engine, both sessions through it.
+check('4b. a small load with its number named stays at it, whatever the plan printed next', topAll.weightKg === 20 && topAll.repsTarget === 12, topAll)
 const barredEasy = cardLoadFor({ weightKg: 20, lastWeightKg: 20, didProgress: false, effort: 'easy', fellShort: false, repsTarget: 12, note: 'Too easy last time, but… reps first.' } as never, plan, DBP)
 check('4c. "Too easy" for a lifter barred from catching up keeps its reps first (the lead\'s R5b, unchanged)', barredEasy.weightKg === 20 && barredEasy.repsTarget === 12, barredEasy)
 

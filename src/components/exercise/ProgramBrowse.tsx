@@ -20,6 +20,7 @@ import { withTypesStoodDown, typesCtxOf } from '@/lib/workout-types'
 import { ReadOnlyDayList } from './ReadOnlyDayList'
 import { buildProgramCalendar } from '@/lib/program-calendar'
 import { WarmupSection } from './WarmupSection'
+import { swappedWords } from '@/lib/week-glyphs'
 import type { MesocycleWeek, UserProfile, WorkoutDay } from '@/lib/types'
 import { RAMP_NOT_KNOWN_TODAY } from '@/lib/ramp-today'
 
@@ -323,7 +324,7 @@ export function ProgramBrowse({
       <div className="flex items-center gap-2.5">
         <button
           onClick={() => { window.location.hash = tabHash('exercise') }}
-          className="text-xs text-muted-foreground bg-transparent border-0 p-0 cursor-pointer"
+          className="-my-3 -ml-1 flex min-h-11 min-w-11 items-center whitespace-nowrap px-1 text-xs text-muted-foreground bg-transparent border-0 cursor-pointer"
         >
           ‹ Today
         </button>
@@ -438,7 +439,9 @@ export function ProgramBrowse({
                 </div>
                 {blockCount > 1 && (
                   <span
-                    className={`mt-[7px] truncate text-center text-[0.625rem] uppercase tracking-[.1em] ${isCurrentBlock ? 'font-semibold' : 'text-muted-foreground'}`}
+                    // Not capitals: "HYPERTROPHY" was cut to "HYPERTROP…" in its quarter of the strip.
+                    data-phase-name
+                    className={`mt-[7px] truncate text-center text-[min(0.6875rem,3.2vw)] ${isCurrentBlock ? 'font-semibold' : 'text-muted-foreground'}`}
                     style={isCurrentBlock ? { color: 'var(--primary-text)' } : undefined}
                   >
                     {shortPhaseLabel(b.label)}
@@ -694,7 +697,7 @@ export function ProgramBrowse({
                   )}
                   {swappedFor && (
                     <span className="text-[0.71875rem] text-[color:var(--role-ai-text)]" data-testid="program-swapped">
-                      You did something else instead: {swappedFor}
+                      {swappedWords(cell!).lead}{swappedFor}{swappedWords(cell!).tail}
                     </span>
                   )}
                 </div>

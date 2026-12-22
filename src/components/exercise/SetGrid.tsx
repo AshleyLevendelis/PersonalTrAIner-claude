@@ -28,11 +28,11 @@ import { lifterContextOf } from '@/lib/lifter-context'
 import { lastTime, sameAsSet, setReading, loggedSetReading, loggedCountLabel, SET_WAITING_TO_SEND, SET_DID_NOT_SAVE, FIRST_LOG_NOTE, EFFORT_ASK, effortLabel, effortLine, setNudgeLine, warmupAtWorkingWeight } from '@/lib/coach-voice'
 import { repRange, setNudgeFor, type SetNudge } from '@/lib/set-nudge'
 import { bodyweightEffortLine, bodyweightSetNudge, bodyweightOfferOpen, type BodyweightAllowance } from '@/lib/bodyweight-progression'
-import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged, type PRResult } from '@/lib/pr-engine'
+import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged } from '@/lib/pr-engine'
 import { getExerciseEntry, isBandEquipped } from '@/lib/exercise-db'
 import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, takesPlateCalculator, plateBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
-import { checkLoggedSetWeight, MAX_LOGGABLE_SET_KG, repsLookImpossible, prescribedRepsHigh } from '@/lib/set-plausibility'
-import { blankWeightFor, carriedRepsFor, carriedWeightFor, tickedRepsFor, cappedAtPrescribedTop, sameWeightRepsFor, type BlankWeight } from '@/lib/set-row'
+import { checkLoggedSetWeight, typedWeightQuestion, MAX_LOGGABLE_SET_KG, repsLookImpossible, prescribedRepsHigh } from '@/lib/set-plausibility'
+import { blankWeightFor, blankWorkingRepsFor, carriedWeightFor, tickedRepsFor, type BlankWeight } from '@/lib/set-row'
 import type { UserProfile } from '@/lib/types'
 import { EFFORT_RPE, PROBE_RPE, effortFromRpe, type LiftEffort } from '@/lib/lift-effort'
 import { restAfterWarmupSeconds, restBetweenWarmupsSeconds, warmupRestLabel } from '@/lib/warmup-rest'
@@ -147,6 +147,8 @@ export interface SetGridProps {
   ignoreLastTime?: boolean
   /** No weight goes UP by itself today: from 28 weeks pregnant, or a lift eased for being away (set-nudge noUp). */
   noHeavierToday?: boolean
+  /** The reps on every set the card says will move the weight (reps first on a small load), so the effort line agrees. */
+  repsPromise?: number
   /**
    * A BODYWEIGHT LIFT COUNTED IN REPS (bodyweight-progression.ts, 4 Dec 2026): the effort answer speaks of a harder
    * version, not a weight, and a set 3+ reps over the top makes the next set the harder option. `addedLoad` is what
@@ -214,6 +216,7 @@ export function SetGrid({
   askEffort = false,
   ignoreLastTime = false,
   noHeavierToday = false,
+  repsPromise,
   bodyweightLift = null,
   profile,
   onSetCompleted,
@@ -245,6 +248,8 @@ export function SetGrid({
   // to showing the toggle — better an occasional unnecessary button than
   // hiding it for a movement we simply don't have catalog data for.
   const catalogEntry = getExerciseEntry(exerciseName)
+  // A warm-up move's sets are not working sets, and the session's count leaves them out.
+  const isPrep = tier === 'tier_0_primer' || catalogEntry?.mechanics_tier === 'primer'
   const isBodyweightCapable = catalogEntry ? !isExternallyLoaded(catalogEntry) : true
   const catalogEntryIsLoaded = catalogEntry ? isExternallyLoaded(catalogEntry) : false
   /**
@@ -299,6 +304,10 @@ export function SetGrid({
     : existingLogs.find(l => l.set_number === ref.setNumber))
 
   const existingLogs = setsFor(exerciseId, exerciseName)
+  // THE BEST'S BADGE IS READ OFF THE SETS, every time they are drawn (22 Dec 2026): kept as something set at the tap, it
+  // went when he left the tab and came back on another set when he logged the next one.
+  const topPr = profileId && existingLogs.length > 0 && (prescriptionType ?? 'reps') === 'reps' ? getTopPRSet(profileId, exerciseName, toSessionSets(existingLogs), today) : null
+  const topPrRow = topPr ? rowKey({ kind: 'working', setNumber: topPr.setNumber }) : null
   // THE LAST WORKING SET CARRIES THE ANSWER. Asked only when every prescribed working set is in.
   const lastWorkingLog = existingLogs.length >= totalSets && existingLogs.length > 0
     ? existingLogs.reduce((a, b) => (b.set_number > a.set_number ? b : a))
@@ -306,7 +315,8 @@ export function SetGrid({
   const felt = lastWorkingLog ? effortFromRpe(lastWorkingLog.rpe) : null
   // WHAT TOO EASY WILL DO FOR HIM ON THIS LIFT (the lead's review of batch 1, 3a): the weight rule's own answer, so the
   // line never promises a 10% search to a lifter held to one step (or reps first on a small weight).
-  const easyMove = tooEasyMove(Math.max(0, ...existingLogs.map(l => Number(l.weight_kg) || 0)), exerciseName, lifterContextOf(profile) ?? {})
+  const easyMove = tooEasyMove(Math.max(0, ...existingLogs.map(l => Number(l.weight_kg) || 0)), exerciseName, lifterContextOf(profile) ?? {},
+    { reps: existingLogs.map(l => Number(l.reps_completed)), target: repsPromise })
   const sayEffort = (effort: LiftEffort) => {
     if (!lastWorkingLog || !profileId) return
     logSet({
@@ -478,7 +488,6 @@ export function SetGrid({
    */
   const [confirmWeightSet, setConfirmWeightSet] = useState<string | null>(null)
   const [confirmRepsSet, setConfirmRepsSet] = useState<string | null>(null)
-  const [prBadgeSet, setPrBadgeSet] = useState<{ rowKey: string; result: PRResult } | null>(null)
   const [animatingPr, setAnimatingPr] = useState(false)
   /** Armed-then-confirm delete, tap-tap within 3s — no window.confirm (themed-app clash, PWA-suppressible per the UX sweep's Clear-chat finding), but a saved set is still a real row to lose, so a bare single tap doesn't do it. */
   const [confirmDeleteSet, setConfirmDeleteSet] = useState<string | null>(null)
@@ -488,7 +497,11 @@ export function SetGrid({
     if (inputs[k]) return staleWarmup(ref, inputs[k]) && !loggedRowFor(ref) ? { ...inputs[k], weight: '' } : inputs[k]
     const existing = loggedRowFor(ref)
     if (existing) {
-      return { weight: String(existing.weight_kg), reps: String(existing.reps_completed), isBodyweight: existing.is_bodyweight }
+      // A belted set shows (and saves again) its belt: weight 0 is only how it is stored (22 Dec 2026).
+      const belt = Number(existing.added_load_kg ?? 0)
+      return belt > 0
+        ? { weight: String(belt), reps: String(existing.reps_completed), isBodyweight: false }
+        : { weight: String(existing.weight_kg), reps: String(existing.reps_completed), isBodyweight: existing.is_bodyweight }
     }
     // A value typed before a reload — the record outlives this component.
     // Checked AFTER a real logged set, which is always the truth if one
@@ -651,24 +664,17 @@ export function SetGrid({
    * beside this week's 24 kg and mark half a row as history.
    */
   /**
-   * What a blank reps box logs, ONE rule for the saved value, the faint number and the Log set button: last session's
-   * set where the row is last session's, else the set just done (his 27 Nov 2026 "Copy the last set",
-   * carriedRepsFor), else the top of the range (defaultRepsFor, his 11 Dec 2026 ruling).
+   * What a blank reps box logs, ONE rule for the saved value, the faint number, the Log set button and the watch: a
+   * working set's is blankWorkingRepsFor (set-row.ts): the top of today's range, a later set the set just done, never
+   * under the range. Last time's reps are the hint under the row, not the offer.
    */
   const blankRepsFor = (ref: SetRef): string => {
-    const ghost = drivingGhostFor(ref)
-    // Last time's reps, never above today's range (his Chin-Ups report, 11 Dec 2026; set-row.ts cappedAtPrescribedTop).
-    if (ghost) return isWarm(ref) || isDrop(ref) ? String(ghost.reps_completed) : cappedAtPrescribedTop(String(ghost.reps_completed), prescribedReps)
-    if (!isWarm(ref) && !isDrop(ref)) {
-      const blank = plainWorkingBlankFor(ref)
-      const carried = carriedRepsFor({ blank, nudged: blank.source === 'carried' && !!nudgeFor(ref), loggedWorkingSets: existingLogs, prescribedReps })
-      if (carried != null) return carried
-      // The same weight typed or filled (a testing week's "About right") copies the set just done (set-row.ts).
-      const typedKg = inputFor(ref).weight
-      const same = typedKg ? sameWeightRepsFor({ weightKg: Number(typedKg), setNumber: ref.setNumber, loggedWorkingSets: existingLogs, prescribedReps }) : null
-      if (same != null) return same
-    }
-    return defaultRepsFor(ref)
+    if (isWarm(ref) || isDrop(ref)) return defaultRepsFor(ref)
+    const typedKg = inputFor(ref).weight
+    const ghost = ghostFor(ref)
+    const blank = plainWorkingBlankFor(ref)
+    return blankWorkingRepsFor({ setNumber: ref.setNumber, blank, nudged: blank.source === 'carried' && !!nudgeFor(ref), typedKg: typedKg ? Number(typedKg) : null,
+      loggedWorkingSets: existingLogs, lastTimeReps: ghost ? Number(ghost.reps_completed) : null, prescribedReps })
   }
   const drivingGhostFor = (ref: SetRef) => {
     const g = ghostFor(ref)
@@ -761,8 +767,8 @@ export function SetGrid({
     const input = inputFor(ref)
     const ghost = drivingGhostFor(ref)
 
-    // Reps: typed -> ghost (repeat-last-week's tap-the-check convenience) ->
-    // the PRESCRIBED top of the range (11 Dec 2026) -> reject with a visible row error.
+    // Reps: typed -> what the empty box shows (blankRepsFor: the set just done, else the PRESCRIBED top of the
+    // range, 11 Dec 2026) -> reject with a visible row error.
     // Reps of 0 (or nothing to fall back on) is never a valid "completed"
     // signal, no matter what weight is present — closes the gap where a
     // weight-only tap silently committed "0 reps" as a done set (it fed the
@@ -859,6 +865,20 @@ export function SetGrid({
         setConfirmWeightSet(k)
         return
       }
+      // FAR FROM TODAY'S OWN NUMBER (22 Dec 2026): a working set he typed a weight on, asked once as an odd rep count is.
+      const odd = !warm && !drop && input.weight && confirmWeightSet !== k
+        ? typedWeightQuestion({
+          typedKg: weight, exerciseName, added: takesAddedLoad,
+          todaysKg: perSetLoadKg?.[setNumber - 1] ?? suggestedLoadKg ?? null,
+          loggedTodayKg: existingLogs.filter(l => l.set_number !== setNumber).map(l => Number(l.added_load_kg ?? 0) || Number(l.weight_kg)),
+        })
+        : null
+      if (odd) {
+        setRowWarnings(prev => ({ ...prev, [k]: odd }))
+        if (rowErrors[k]) setRowErrors(prev => { const next = { ...prev }; delete next[k]; return next })
+        setConfirmWeightSet(k)
+        return
+      }
     }
     setConfirmWeightSet(null)
     setConfirmRepsSet(null)
@@ -920,7 +940,7 @@ export function SetGrid({
     clearSetDrafts(draftIdFor(ref))
 
     // Both PR paths read the STORED row, deliberately: checkForPR here and
-    // getTopPRSet below must agree, and passing the raw typed figure to one
+    // getTopPRSet (the row's badge) must agree, and passing the raw typed figure to one
     // and the stored 0 to the other would make the badge and the check
     // disagree inside one function.
     //
@@ -954,16 +974,6 @@ export function SetGrid({
       setAnimatingPr(true)
       setTimeout(() => setAnimatingPr(false), 2000)
     }
-    // Re-evaluate against the updated log set (existingLogs will include
-    // this save on the next render via setsFor; use the just-saved value
-    // for this row so the PR badge doesn't lag a render).
-    const projectedLogs = warm || drop ? existingLogs : [
-      ...existingLogs.filter(l => l.set_number !== setNumber),
-      { user_id: profileId, date: today, exercise_name: exerciseName, exercise_id: exerciseId, set_number: setNumber, weight_kg: storedWeightKg, reps_completed: reps, is_bodyweight: storedIsBodyweight, added_load_kg: addedLoadKg },
-    ]
-    const topPR = warm || drop || !countedInReps ? null : getTopPRSet(profileId, exerciseName, toSessionSets(projectedLogs), today)
-    setPrBadgeSet(topPR ? { rowKey: rowKey({ kind: 'working', setNumber: topPR.setNumber }), result: topPR.result } : null)
-
     // THE REST TIMER AND THE SAME-SESSION TOAST BELONG TO WORKING SETS. A
     // build-up is followed by the next build-up, not by two minutes; and the
     // "you earned a bump" check reads today's working sets, which a warm-up
@@ -1043,7 +1053,6 @@ export function SetGrid({
     // (and every other surface reading activeSession.logs) actually update.
     refresh()
     setInputs(prev => { const next = { ...prev }; delete next[k]; return next })
-    if (prBadgeSet?.rowKey === k) setPrBadgeSet(null)
   }
 
   /** '+ Add warm-up' — an extra build-up step beyond the prescribed ones. */
@@ -1103,9 +1112,17 @@ export function SetGrid({
   // said. Off the card (Additional Work) the older grid, with the implement's mark and the bodyweight switch beside it.
   const onCard = !!onToggleRamp
   const showColumnLabels = onCard || !!unitQualifier || logColumnLabel !== 'Reps'
+  // THE WEIGHT TAKES MORE OF THE ROW THAN THE REPS (22 Dec 2026): "102.5" read "102." on a 360-wide phone. The reps
+  // column is in rem, so it grows with the phone's text.
   const GRID = onCard
-    ? 'grid grid-cols-[28px_minmax(0,1fr)_88px_44px] gap-2 items-center'
+    ? 'grid grid-cols-[28px_minmax(0,1fr)_4.5rem_2.75rem] gap-x-1.5 gap-y-2 items-center'
     : 'grid grid-cols-[24px_minmax(80px,1fr)_28px_56px_auto] gap-1.5 items-center'
+  // THE PLATE BUTTON SITS IN THE BOX (2a): it works out the plates for
+  // whatever this row would log. Not on a cable — the pin is the weight
+  // (takesPlateCalculator) — and not where no handler is threaded.
+  const plateButton = !!onOpenPlateCalc && takesPlateCalculator(catalogEntry)
+  /** A lift done with or without a belt: the box holds the BW switch AND the plate button. */
+  const beltBox = plateButton && isBodyweightCapable
   const addWarmupButton = (
     <button
       type="button"
@@ -1166,9 +1183,13 @@ export function SetGrid({
       {showColumnLabels && (
         <div className={`${GRID} px-0.5 text-[0.625rem] ${onCard ? 'font-semibold uppercase tracking-[.12em]' : ''} text-muted-foreground`} data-testid="set-columns">
           <span>{onCard ? 'Set' : ''}</span>
-          <span>
+          {/* Where the box is too narrow for its "kg", the heading over it says it: same width, same rule. */}
+          <span className={onCard ? '@container text-base' : undefined}>
+            <span className={onCard ? 'block text-[0.625rem]' : undefined}>
             {loadIsEstimate ? 'Log weight' : 'Weight'}
+            {onCard && <span className={beltBox ? '' : '@min-[7.1em]:hidden'}> · kg</span>}
             {unitQualifier && <span className="text-muted-foreground/70"> · {unitQualifier}</span>}
+            </span>
           </span>
           {!onCard && <span />}
           <span>{logColumnLabel}</span>
@@ -1190,7 +1211,7 @@ export function SetGrid({
         const didNotSave = sync === 'failed'
         const input = inputFor(ref)
         const isBW = input.isBodyweight
-        const isPRSet = prBadgeSet?.rowKey === k
+        const isPRSet = topPrRow === k
         const ghost = drivingGhostFor(ref)
         // The caption sits above the FIRST row of each block rather than
         // wrapping them, so both blocks stay inside one grid and the weight
@@ -1219,7 +1240,7 @@ export function SetGrid({
               // THE RIGHT HALF IS THE COUNT, NOT "saved" (2a draws "saved"): a set
               // can be waiting to send, and on a dead connection the app may not
               // know what is logged at all (H20) — loggedCountLabel says which.
-              ? { left: 'Working sets', right: loggedCountLabel(existingLogs.length, { known: setsKnown, loading: loadState === 'loading' }) }
+              ? { left: isPrep ? 'Sets' : 'Working sets', right: loggedCountLabel(existingLogs.length, { known: setsKnown, loading: loadState === 'loading' }) }
               : { left: `Working sets · ${totalSets} × ${prescribedReps ?? ''}`.trim().replace(/ ×\s*$/, ''), right: restTime ? `saved · rest ${restTime}` : 'saved' })
             : null
         // THE DROP HEADER, above the FIRST drop of a set only — a second one
@@ -1241,10 +1262,6 @@ export function SetGrid({
           // The rest before Set 1 sits under the last warm-up (warmup-rest.ts); an earlier warm-up's under its own row.
           ? (rowIndex === lastWarmupRowIndex ? restBelongsToSet(rest, exerciseName, 0) : restBelongsToSet(rest, warmupRestLabel(exerciseName), setNumber))
           : rowIndex === lastRowOfSet(setNumber) && restBelongsToSet(rest, exerciseName, setNumber)
-        // THE PLATE BUTTON SITS IN THE BOX (2a): it works out the plates for
-        // whatever this row would log. Not on a cable — the pin is the weight
-        // (takesPlateCalculator) — and not where no handler is threaded.
-        const plateButton = !!onOpenPlateCalc && takesPlateCalculator(catalogEntry)
         if (warm && !showWarm) return null
 
         return (
@@ -1378,9 +1395,12 @@ export function SetGrid({
             {bandOnly ? (
               <div className="flex h-11 items-center rounded-[8px] bg-[color:var(--surface-raised)] px-3 text-xs text-muted-foreground" data-testid="band-cell">Band</div>
             ) : (
-            <div className="relative min-w-0">
+            // A narrow box (a small phone, or large text) drops its "kg" first, never a digit; on a belt lift the BW
+            // switch steps aside once a weight is typed, and clearing the box brings it back.
+            <div className={`relative min-w-0 ${onCard ? '@container text-base' : ''}`}>
               <Input
                 id={`setgrid-weight-${exerciseId}-${k}`}
+                data-set-box=""
                 type="number"
                 min="0"
                 max={MAX_LOGGABLE_SET_KG}
@@ -1394,18 +1414,18 @@ export function SetGrid({
                 value={isBW ? '' : input.weight}
                 onChange={e => updateInput(ref, 'weight', e.target.value)}
                 onFocus={e => { e.currentTarget.select(); scrollRowIntoView(e) }}
-                className={`h-11 rounded-[8px] border-0 bg-[color:var(--surface-raised)] shadow-none ${!isBW && !/^[\d.]+$/.test(weightPlaceholderFor(ref)) ? 'placeholder:font-sans placeholder:text-xs placeholder:font-normal' : ''} ${onCard ? `font-mono text-[1.0625rem] font-bold ${plateButton && isBodyweightCapable ? 'pr-[5.5rem]' : plateButton || isBodyweightCapable ? 'pr-[3.75rem]' : 'pr-8'}` : `text-sm ${plateButton ? 'pr-10' : ''}`} ${isSaved ? 'text-foreground' : 'text-[color:var(--role-ai-text)]'} ${isBW ? 'text-muted-foreground' : ''} ${rowErrors[k] ? 'ring-1 ring-destructive' : rowWarnings[k] ? 'ring-1 ring-amber-500' : ''}`}
+                className={`h-11 rounded-[8px] border-0 bg-[color:var(--surface-raised)] shadow-none ${!isBW && !/^[\d.]+$/.test(weightPlaceholderFor(ref)) ? 'placeholder:font-sans placeholder:text-xs placeholder:font-normal' : ''} ${onCard ? `pl-2 font-mono text-[1.0625rem] font-bold ${beltBox ? 'peer pr-[70px] @max-[8.5em]:[&:not(:placeholder-shown)]:pr-[36px]' : plateButton || isBodyweightCapable ? 'pr-[calc(38px+0.95rem)] @max-[7.1em]:pr-[36px]' : 'pr-[1.6rem]'}` : `text-sm ${plateButton ? 'pr-10' : ''}`} ${isSaved ? 'text-foreground' : 'text-[color:var(--role-ai-text)]'} ${isBW ? 'text-muted-foreground' : ''} ${rowErrors[k] ? 'ring-1 ring-destructive' : rowWarnings[k] ? 'ring-1 ring-amber-500' : ''}`}
                 disabled={isBW}
               />
               {/* THE UNIT IN THE BOX (X1b): a number never reaches a screen without its unit. */}
-              {onCard && !isBW && (
-                <span aria-hidden className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-[0.6875rem] text-muted-foreground ${plateButton && isBodyweightCapable ? 'right-[4.75rem]' : plateButton || isBodyweightCapable ? 'right-[2.75rem]' : 'right-2.5'}`} data-unit="kg">kg</span>
+              {onCard && !isBW && !beltBox && (
+                <span aria-hidden className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-[0.6875rem] text-muted-foreground ${plateButton || isBodyweightCapable ? 'right-[38px] @max-[7.1em]:hidden' : 'right-2'}`} data-unit="kg">kg</span>
               )}
               {onCard && isBodyweightCapable && (
                 <Button
                   variant={isBW ? 'default' : 'outline'}
                   size="sm"
-                  className={`absolute top-1.5 h-8 w-8 px-0 text-[0.625rem] font-bold ${plateButton ? 'right-10' : 'right-1'}`}
+                  className={`absolute top-1.5 h-8 px-0 text-[0.625rem] font-bold w-[32px] ${beltBox ? 'right-[37px] @max-[8.5em]:peer-[:not(:placeholder-shown)]:hidden' : 'right-[3px]'}`}
                   onClick={() => toggleBodyweight(ref)}
                   aria-label="Toggle bodyweight"
                 >
@@ -1416,7 +1436,7 @@ export function SetGrid({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="absolute right-1 top-1 h-9 w-8 rounded-[8px] p-0 disabled:opacity-40"
+                  className="absolute right-[3px] top-1 h-9 w-[32px] rounded-[8px] p-0 disabled:opacity-40"
                   style={{ background: 'color-mix(in srgb, var(--role-ai) 12%, transparent)', color: 'var(--ramp-label)' }}
                   onClick={() => onOpenPlateCalc(parseFloat(input.weight || defaultWeightFor(ref)) || 0, plateBarKg(catalogEntry))}
                   disabled={isBW}
@@ -1446,6 +1466,7 @@ export function SetGrid({
             <div className="relative min-w-0">
             <Input
               id={`setgrid-reps-${exerciseId}-${k}`}
+              data-set-box=""
               type="number"
               min="0"
               max={maxCountFor(prescriptionType)}
@@ -1457,15 +1478,15 @@ export function SetGrid({
               value={input.reps}
               onChange={e => updateInput(ref, 'reps', e.target.value)}
               onFocus={e => { e.currentTarget.select(); scrollRowIntoView(e) }}
-              className={`h-11 rounded-[8px] border-0 bg-[color:var(--surface-raised)] shadow-none ${onCard ? `font-mono text-[1.0625rem] font-bold ${logColumnLabel === 'Reps' ? 'pr-9' : ''}` : 'text-sm'} ${isSaved ? 'text-foreground' : 'text-[color:var(--role-ai-text)]'} ${rowErrors[k] ? 'ring-1 ring-destructive' : ''}`}
+              className={`h-11 rounded-[8px] border-0 bg-[color:var(--surface-raised)] shadow-none ${onCard ? `font-mono text-[1.0625rem] font-bold pl-2 ${logColumnLabel === 'Reps' ? 'pr-[2rem]' : 'pr-1'}` : 'text-sm'} ${isSaved ? 'text-foreground' : 'text-[color:var(--role-ai-text)]'} ${rowErrors[k] ? 'ring-1 ring-destructive' : ''}`}
             />
             {onCard && logColumnLabel === 'Reps' && (
-              <span aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[0.6875rem] text-muted-foreground" data-unit="reps">reps</span>
+              <span aria-hidden className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[0.6875rem] text-muted-foreground" data-unit="reps">reps</span>
             )}
             </div>
-            <div className={`flex items-center justify-end gap-1 ${onCard ? 'relative' : ''}`}>
-              {isPRSet && prBadgeSet?.result && (
-                <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[0.625rem] font-medium bg-primary/15 text-primary-text glow-mint whitespace-nowrap ${onCard ? 'absolute -top-2.5 right-0 z-10' : ''} ${animatingPr ? 'animate-pulse scale-110' : ''} transition-transform`}>
+            <div className="flex items-center justify-end gap-1">
+              {!onCard && isPRSet && (
+                <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[0.625rem] font-medium bg-primary/15 text-primary-text glow-mint whitespace-nowrap ${animatingPr ? 'animate-pulse scale-110' : ''} transition-transform`}>
                   <Trophy className="size-2.5" />
                   PR
                 </span>
@@ -1484,7 +1505,10 @@ export function SetGrid({
                   background: warm ? 'var(--ramp-button)' : 'linear-gradient(180deg, color-mix(in oklab, var(--primary) 84%, white), var(--primary-2))',
                   color: warm ? 'var(--ramp-on)' : 'var(--primary-foreground)',
                 } : {
-                  boxShadow: `inset 0 0 0 1.5px ${warm ? 'var(--ramp-rail)' : 'color-mix(in srgb, var(--primary) 55%, transparent)'}${isActive ? `, 0 0 14px ${warm ? 'color-mix(in srgb, var(--role-ai) 60%, transparent)' : 'rgba(var(--glow-rgb), .6)'}` : ''}`,
+                  // THE EDGE IS A BORDER, NOT A SHADOW (22 Dec 2026): the next set's glow animates its shadow, which took the
+                  // edge with it, so on a light theme the one tick to press was the only one with no box round it.
+                  border: `1.5px solid ${warm ? (isActive ? 'var(--ramp-label)' : 'var(--ramp-rail)') : isActive ? 'var(--primary)' : 'color-mix(in srgb, var(--primary) 55%, transparent)'}`,
+                  boxShadow: isActive ? `0 0 14px ${warm ? 'color-mix(in srgb, var(--role-ai) 60%, transparent)' : 'rgba(var(--glow-rgb), .6)'}` : undefined,
                   color: warm ? 'var(--ramp-label)' : 'var(--primary-text)',
                 }}
                 onClick={() => handleSaveSet(ref)}
@@ -1504,6 +1528,7 @@ export function SetGrid({
                 data-next-weight-box={!isSaved && !drop ? `setgrid-weight-${exerciseId}-${rowKey(ref)}` : undefined}
                 data-next-reps-box={!isSaved && !drop ? `setgrid-reps-${exerciseId}-${rowKey(ref)}` : undefined}
                 data-next-reps={!isSaved && !drop ? (input.reps || blankRepsFor(ref)) : undefined}
+                data-next-counts={!isSaved && !drop && prescriptionUnit(prescriptionType) !== 'reps' ? prescriptionUnit(prescriptionType) : undefined}
                 // THE KIND IS IN THE SPOKEN LABEL TOO: warm-up 2 and working set
                 // 2 are two different ticks.
                 aria-label={!isSaved
@@ -1561,6 +1586,13 @@ export function SetGrid({
                 <p className={`min-w-0 text-[0.625rem] ${state === 'failed' ? 'text-destructive' : state === 'waiting' ? 'text-[color:var(--role-warn-text)]' : 'text-primary-text'}`}>
                   {setLabelLong(ref)}: {reading}{state === 'failed' ? ` · ${SET_DID_NOT_SAVE}` : state === 'waiting' ? ` · ${SET_WAITING_TO_SEND}` : ' ✓'}
                 </p>
+                {/* THE BEST SITS ON ITS OWN SET'S LINE (22 Dec 2026): over the tick, half of it was mint on mint. */}
+                {onCard && isPRSet && (
+                  <span data-testid="set-pr" className={`mr-auto inline-flex shrink-0 items-center gap-0.5 rounded-full border border-primary/50 px-1.5 py-0.5 text-[0.625rem] font-bold text-primary-text ${animatingPr ? 'animate-pulse' : ''}`}>
+                    <Trophy className="size-2.5" aria-hidden />
+                    PR
+                  </span>
+                )}
                 {state === 'failed' && profileId && (
                   <button
                     type="button"

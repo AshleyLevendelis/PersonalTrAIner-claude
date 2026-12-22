@@ -9,6 +9,14 @@
 /** The phone's circuit scores (circuit-score.ts writes them; only their circuit-set marks are read here). */
 export const CIRCUIT_SCORES_KEY = (userId: string) => `fitplan_circuit_scores_v1:${userId}`
 
+/**
+ * CIRCUIT SETS ARE NUMBERED FROM HERE (22 Dec 2026): a station of a lift that is ALSO on the plan took that lift's own set
+ * numbers, so a light circuit ticked the plan's rows and a score could delete a real set. Clear of any number a card gives.
+ */
+export const CIRCUIT_SET_FROM = 101
+/** Is this one of the circuit band's own numbers (never a plan's, an added set's or his own workout's). */
+export const isCircuitNumber = (setNumber: number): boolean => setNumber >= CIRCUIT_SET_FROM
+
 const markKey = (date: string, exerciseId: string, setNumber: number) => `${date}|${exerciseId}|${setNumber}`
 
 interface MarksOnly { deleted?: boolean; circuitSets?: { date: string; exerciseId: string; setNumber: number }[] }
@@ -20,12 +28,18 @@ function circuitMarksOf(records: readonly MarksOnly[]): Set<string> {
   return out
 }
 
-function readMarks(userId: string): MarksOnly[] {
+/** The marks as this phone holds them now, parsed once until they change (every set row read asks). */
+let kept: { raw: string; marks: Set<string> } = { raw: '[]', marks: new Set() }
+function marksNow(userId: string): Set<string> {
   try {
-    const parsed = JSON.parse(globalThis.localStorage?.getItem(CIRCUIT_SCORES_KEY(userId)) ?? '[]')
-    return Array.isArray(parsed) ? parsed : []
+    const raw = globalThis.localStorage?.getItem(CIRCUIT_SCORES_KEY(userId)) ?? '[]'
+    if (raw !== kept.raw) {
+      const parsed = JSON.parse(raw)
+      kept = { raw, marks: circuitMarksOf(Array.isArray(parsed) ? parsed as MarksOnly[] : []) }
+    }
+    return kept.marks
   } catch {
-    return []
+    return new Set()
   }
 }
 
@@ -47,16 +61,35 @@ function isCircuitSetIn(row: SetRowLike, marks: ReadonlySet<string>): boolean {
 export function isCircuitSet(row: SetRowLike, userId: string | null | undefined): boolean {
   if (row.circuit === true) return true
   if (!userId) return false
-  return isCircuitSetIn(row, circuitMarksOf(readMarks(userId)))
+  return isCircuitSetIn(row, marksNow(userId))
 }
 
 /** The sets a progression reader may use: every row that is not a circuit set (one rule, isCircuitSet). */
 export function progressionSets<R extends SetRowLike>(rows: readonly R[], userId: string | null | undefined): R[] {
-  const marks = userId ? circuitMarksOf(readMarks(userId)) : new Set<string>()
+  const marks = userId ? marksNow(userId) : new Set<string>()
   return rows.filter(r => !isCircuitSetIn(r, marks))
 }
 
 /** A day's sets by date, circuit sets taken out (the testing week's and the block build-up's sweeps). */
 export function progressionSetsByDate<R extends SetRowLike>(byDate: ReadonlyMap<string, readonly R[]>, userId: string | null | undefined): Map<string, R[]> {
   return new Map([...byDate].map(([d, rows]) => [d, progressionSets(rows, userId)]))
+}
+
+/**
+ * THE MARK FOLLOWS THE ROW (22 Dec 2026): a set saved that is not a circuit's, or a set deleted, under a marked number
+ * takes that number off its score (one taken off too, whose Undo writes its sets back), so a score can never delete,
+ * replace or hide a real set. True when a mark was let go.
+ */
+export function letGoOfMark(userId: string, date: string, exerciseId: string, setNumber: number): boolean {
+  const isIt = (m: { date: string; exerciseId: string; setNumber: number }) => m.date === date && m.exerciseId === exerciseId && m.setNumber === setNumber
+  try {
+    const all = JSON.parse(globalThis.localStorage?.getItem(CIRCUIT_SCORES_KEY(userId)) ?? '[]') as (MarksOnly & { updatedAt?: string })[]
+    if (!Array.isArray(all) || !all.some(r => r.circuitSets?.some(isIt))) return false
+    const updatedAt = new Date().toISOString()
+    globalThis.localStorage?.setItem(CIRCUIT_SCORES_KEY(userId), JSON.stringify(
+      all.map(r => (r.circuitSets?.some(isIt) ? { ...r, circuitSets: r.circuitSets.filter(m => !isIt(m)), updatedAt } : r))))
+    return true
+  } catch {
+    return false
+  }
 }

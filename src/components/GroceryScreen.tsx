@@ -33,6 +33,7 @@ export function GroceryScreen({
   labelLines,
   onClose,
   headerAction,
+  headerStatus,
 }: {
   profileId?: string
   /** The allergy card's "check the label" lines (allergies.ts). */
@@ -49,6 +50,8 @@ export function GroceryScreen({
   onClose: () => void
   /** The settings menu, drawn in this screen's top bar; App hides its own floating one meanwhile. */
   headerAction?: ReactNode
+  /** The offline / not-saved badge, under the bar: pinned over the page it covered the way back. */
+  headerStatus?: ReactNode
 }) {
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
   // WITH THE KEYBOARD UP THE WHOLE SCREEN RIDES IT, as the chat does: the tab
@@ -93,7 +96,7 @@ export function GroceryScreen({
                 aria-hidden={!compact}
                 className={`pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-[0.8125rem] font-semibold transition-opacity duration-200 ${compact ? 'opacity-100' : 'opacity-0'}`}
               >
-                Grocery · <span className="tabular-mono text-primary-text">{left} left</span>
+                Shopping list · <span className="tabular-mono text-primary-text">{left} left</span>
               </p>
               <div className="ml-auto flex items-center">
                 {canShare && shareText && (
@@ -116,6 +119,7 @@ export function GroceryScreen({
                 {headerAction}
               </div>
             </div>
+            {headerStatus && <div className="flex px-[22px] pb-2 empty:hidden">{headerStatus}</div>}
           </header>
         )}
       />

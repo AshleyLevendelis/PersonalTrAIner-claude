@@ -12,7 +12,7 @@
 import { getExerciseEntry } from './exercise-db'
 import { anchorDifficultyBump } from './movement-difficulty'
 import { isMalformedZeroWeight, SESSION_ROW_DEFAULT_MINUTES } from './set-log-store'
-import { loadingMode, roundToPlate, getEquipmentFloorKg, isUnverifiedLoadSource, labelModeForEntry, plateStepKg } from './load-prescription'
+import { loadingMode, roundToPlate, getEquipmentFloorKg, isUnverifiedLoadSource, labelModeForEntry, plateStepKg, kgWords } from './load-prescription'
 import type { Exercise, ExerciseSetLog, WorkoutDay } from './types'
 import type { WarmupItem } from './warmup'
 
@@ -42,6 +42,9 @@ export function filterLoggableSets(
     // column to avoid. Volume asks a different question and has its own
     // reader, `setsCountingTowardVolume`, below.
     if (isDropRow(l)) return false
+    // A CIRCUIT'S SETS ARE ITS SCORE'S (22 Dec 2026): three light stations ticked the plan's press "3/3, done" on Exercise
+    // while Home, which already left them out, said "0 of 20 sets". One rule here, so every count and tick agree.
+    if (l.circuit) return false
     if (isMalformedZeroWeight(l)) return false
     return true
   })
@@ -743,7 +746,7 @@ export function computeOffPlanWork(
     // because until 17 Sep 2026 no warm-up row could exist. Without it, a
     // build-up logged against an exercise that was later swapped out raises an
     // "Additional work" card for a lift nobody did a working set of.
-    if (log.is_warmup) continue
+    if (log.is_warmup || log.circuit) continue // a circuit's sets show with its score
     const id = log.exercise_id ?? getExerciseId(log.exercise_name)
     if (plannedIds.has(id)) continue
     if (!byId.has(id)) byId.set(id, { exerciseId: id, name: log.exercise_name, source: 'logged' })
@@ -764,23 +767,26 @@ export function computeOffPlanWork(
  * structurally shaped like the fields it reads, so a history-view row that
  * isn't a full ExerciseSetLog can still be formatted without a cast. */
 export function formatCompletedSummary(
-  sets: { set_number: number; weight_kg: number; reps_completed: number; is_bodyweight: boolean; unit?: 'reps' | 'seconds' | 'meters' | null }[],
+  sets: { set_number: number; weight_kg: number; reps_completed: number; is_bodyweight: boolean; unit?: 'reps' | 'seconds' | 'meters' | null; added_load_kg?: number | null; exercise_name?: string }[],
+  /** The lift, for its unit ("per hand"), where the rows do not name it themselves. */
+  exerciseName?: string,
 ): string {
   const ordered = [...sets].sort((a, b) => a.set_number - b.set_number)
   // A HOLD'S SECONDS AND A CARRY'S METRES CARRY THEIR UNIT (QA walk Q3, 11 Dec 2026): the set row stores both in the
   // reps box, and Session history read a 30-second Side Plank as "30, 30, 30" and a 40 m carry as "24kg×40". A number
   // never reaches a screen without its unit.
   const amount = (s: (typeof ordered)[number]) => s.unit === 'seconds' ? `${s.reps_completed}s` : s.unit === 'meters' ? `${s.reps_completed} m` : `${s.reps_completed}`
-  if (ordered.every(s => s.is_bodyweight)) {
-    return `Bodyweight × ${ordered.map(amount).join(', ')}`
-  }
-  const groups: { weight: number; amounts: string[] }[] = []
+  // THE BELT IS SAID (22 Dec 2026): a set at +10 kg read "Bodyweight × 9", so months of added weight looked like none.
+  const beltOf = (s: (typeof ordered)[number]) => (s.is_bodyweight && Number(s.added_load_kg ?? 0) > 0 ? Number(s.added_load_kg) : 0)
+  const loadOf = (s: (typeof ordered)[number]) => beltOf(s) > 0 ? `Bodyweight +${beltOf(s)}kg`
+    : s.is_bodyweight ? 'Bodyweight' : kgWords(s.exercise_name ?? exerciseName, s.weight_kg)
+  const groups: { load: string; amounts: string[] }[] = []
   for (const s of ordered) {
     const last = groups[groups.length - 1]
-    if (last && last.weight === s.weight_kg) last.amounts.push(amount(s))
-    else groups.push({ weight: s.weight_kg, amounts: [amount(s)] })
+    if (last && last.load === loadOf(s)) last.amounts.push(amount(s))
+    else groups.push({ load: loadOf(s), amounts: [amount(s)] })
   }
-  return groups.map(g => `${g.weight}kg × ${g.amounts.join(', ')}`).join(' · ')
+  return groups.map(g => `${g.load} × ${g.amounts.join(', ')}`).join(' · ')
 }
 
 /**
@@ -793,7 +799,7 @@ export function formatCompletedSummary(
 export function whatYouDid(logs: ExerciseSetLog[]): { name: string; line: string }[] {
   const byName = new Map<string, ExerciseSetLog[]>()
   const ordered = [...logs]
-    .filter(l => !l.is_warmup && !((l.drop_index ?? 0) > 0))
+    .filter(l => !l.is_warmup && !l.circuit && !((l.drop_index ?? 0) > 0))
     .sort((a, b) => String(a.completed_at ?? '').localeCompare(String(b.completed_at ?? '')))
   for (const l of ordered) {
     if (!byName.has(l.exercise_name)) byName.set(l.exercise_name, [])
@@ -985,7 +991,7 @@ export function plannedSetProgress(
  * included — warming up is training.
  */
 export function computeSessionSummary(
-  logs: ExerciseSetLog[],
+  dayLogs: ExerciseSetLog[],
   plannedExercises: { id?: string; name: string; sets: number }[],
   startedAtIso: string,
   finishedAtIso: string,
@@ -995,6 +1001,8 @@ export function computeSessionSummary(
    */
   prep: { id?: string; name: string; sets?: number }[] = [],
 ): SessionSummary {
+  // A circuit is its own workout: none of its sets, volume or time is this session's (filterLoggableSets's rule).
+  const logs = dayLogs.filter(l => !l.circuit)
   const exercises: SessionExerciseSummary[] = []
   const accountedIds = new Set<string>()
   const isPrep = (log: ExerciseSetLog) => prep.some(p =>

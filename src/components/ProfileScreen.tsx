@@ -234,8 +234,7 @@ interface ProfileScreenProps {
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div
-      className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
-      style={{ borderTop: '1px solid var(--hairline)' }}
+      className="flex items-center justify-between gap-2 border-t border-[color:var(--hairline)] py-2 first:border-t-0 first:pt-0 last:pb-0"
     >
       <span className="shrink-0 text-[0.875rem] text-muted-foreground">{label}</span>
       {children}
@@ -655,10 +654,11 @@ function TrainingDaysEditor({ days, onSave }: { days: TrainingDay[]; onSave: (ne
           setNeedsOne(false)
           onSave(DAY_ORDER.map(day => ({ day, available: next.includes(day) })))
         }}
-        className="flex-wrap"
+        spacing={1}
+        className="grid w-full grid-cols-7 gap-1"
       >
         {DAY_ORDER.map(day => (
-          <ToggleGroupItem key={day} value={day} className="text-[0.625rem] px-2 h-11 min-w-11">{day.slice(0, 3)}</ToggleGroupItem>
+          <ToggleGroupItem key={day} value={day} className="h-11 w-full rounded-xl border px-0 text-[0.75rem] data-[state=on]:border-primary data-[state=on]:bg-primary/15 data-[state=on]:font-semibold data-[state=on]:text-primary-text">{day.slice(0, 3)}</ToggleGroupItem>
         ))}
       </ToggleGroup>
       {needsOne && (
@@ -1725,6 +1725,8 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
               type="multiple"
               value={injuryCodes}
               onValueChange={(next: string[]) => savePatch({ injuries: [...next, ...unrecognisedInjuries] })}
+              // SEPARATE PILLS, not a joined bar: with no spacing the shared control squares every corner but the ends.
+              spacing={1.5}
               className="flex flex-wrap justify-start gap-1.5"
             >
               {INJURY_OPTIONS.map(o => (
@@ -1787,7 +1789,7 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
                   aria-pressed={on}
                   data-health={o.value}
                   className="h-11 rounded-full border px-3 text-[0.6875rem]"
-                  style={{ borderColor: on ? 'var(--primary)' : 'var(--hairline)', color: on ? 'var(--primary)' : 'var(--foreground)' }}
+                  style={{ borderColor: on ? 'var(--primary)' : 'var(--border)', color: on ? 'var(--primary-text)' : 'var(--foreground)' }}
                   onClick={() => {
                     const current = healthConditionsOf(profile)
                     savePatch({ health_conditions: on ? current.filter(c => c !== o.value) : [...current, o.value] })
@@ -2017,7 +2019,7 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
                 unit="steps"
                 min={STEP_TARGET_MIN}
                 max={STEP_TARGET_MAX}
-                placeholder={`${derivedStepsTargetFor(profile.activity_level).toLocaleString()} (from activity level)`}
+                placeholder={`${derivedStepsTargetFor(profile.activity_level).toLocaleString()}`}
                 onSave={n => savePatch({ daily_step_target: n })}
               />
             </Row>
@@ -2082,6 +2084,7 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
                 type="multiple"
                 value={profile.dietary_preferences}
                 onValueChange={(next: string[]) => savePatch({ dietary_preferences: next })}
+                spacing={1.5}
                 className="flex flex-wrap justify-start gap-1.5"
               >
                 {DIETARY_OPTIONS.map(o => (
@@ -2271,6 +2274,7 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
               </Button>
             </Row>
             <p className="text-xs text-muted-foreground">Off hides calories, macros and their rings on Nutrition and Home. Your plan is still built to them.</p>
+            <p className="text-xs text-muted-foreground" data-testid="profile-targets-where">Your targets, and how they are set, are on Nutrition, under Targets &amp; plan settings.</p>
         </div>
       )
       case 'tone': return (
@@ -2283,7 +2287,7 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
         <div className="space-y-2">
           <div>
             <p className="text-sm font-medium">Chat reveal speed</p>
-            <p className="mt-0.5 text-xs text-muted-foreground">How fast your Personal TrAIner's replies type out — Off shows them instantly</p>
+            <p className="mt-0.5 text-xs text-muted-foreground">How fast your Personal TrAIner's replies type out </p>
             <div className="mt-3 flex gap-[3px] rounded-xl bg-background p-[3px]">
               {(['off', 'slow', 'normal', 'fast'] as const).map(level => (
                 <button
@@ -2298,7 +2302,7 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
                   }`}
                   style={revealSpeed === level ? { background: 'linear-gradient(180deg, color-mix(in oklab, var(--primary) 84%, white), var(--primary-2))' } : undefined}
                 >
-                  {level}
+                  {level === 'off' ? 'Instant' : level}
                 </button>
               ))}
             </div>
@@ -2435,6 +2439,8 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
         showCloseButton={false}
         className="inset-0 top-0 left-0 h-[100dvh] max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 pt-[env(safe-area-inset-top,0px)] sm:max-w-none [&_[data-slot=dialog-body]]:content-start [&_[data-slot=dialog-body]]:gap-[22px] [&_[data-slot=dialog-body]]:px-[22px] [&_[data-slot=dialog-body]]:pt-0"
         data-profile-page
+        // The page takes focus, not its first link: a tap on the gear drew a white box round "‹ Home".
+        onOpenAutoFocus={e => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus() }}
         data-tour="profile"
         // A DIALOG RAISED ABOVE PROFILE IS NOT "OUTSIDE" IT (1 Nov 2026, whole-app test): the rebuild offer opens over
         // Profile from App, in its own portal, so tapping its "Leave it as it is" read here as a tap outside, and
@@ -2499,7 +2505,7 @@ export function ProfileScreen({ planUpdate, open, onOpenChange, profile, latestW
                 <p className="break-words text-[1.5rem] font-bold leading-tight tracking-[-.02em] glow-text">
                   {profile.display_name?.trim() || 'Your profile'}
                 </p>
-                <p className="mt-0.5 truncate text-[0.8125rem] text-muted-foreground">{identitySummary}</p>
+                <p className="mt-0.5 text-[0.8125rem] text-muted-foreground" data-profile-summary>{identitySummary}</p>
               </div>
             </div>
 

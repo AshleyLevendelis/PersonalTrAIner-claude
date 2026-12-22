@@ -65,10 +65,11 @@ export function SmartBlockOffer({ smartBlocks, mesocycle, className }: SmartBloc
     <div className={className} data-testid="smart-block">
       {offer && (
         <div className="space-y-2 rounded-lg border border-border bg-card px-3 py-3 text-sm" data-testid="smart-block-offer" data-offer={offer.offer} role="region" aria-label="A suggestion for your plan">
+          <p className="text-[0.625rem] font-semibold uppercase tracking-[.12em] text-primary-text">Trainer</p>
           <p className="text-foreground" data-testid="smart-block-saw">{offer.saw}</p>
           <p className="text-foreground" data-testid="smart-block-change">{offer.change}</p>
           <div className="flex gap-2 pt-1">
-            <button type="button" className="min-h-11 rounded-full border border-primary px-4 font-medium text-primary disabled:opacity-50" data-testid="smart-block-yes" disabled={!!busy} onClick={() => void apply(offer.key)}>
+            <button type="button" className="min-h-11 rounded-full border border-primary px-4 font-medium text-primary-text disabled:opacity-50" data-testid="smart-block-yes" disabled={!!busy} onClick={() => void apply(offer.key)}>
               {busy === 'apply' ? 'Saving…' : offer.yes}
             </button>
             <button type="button" className="min-h-11 rounded-full border border-border px-4 text-muted-foreground disabled:opacity-50" data-testid="smart-block-no" disabled={!!busy} onClick={() => decline(offer.key)}>
@@ -81,7 +82,7 @@ export function SmartBlockOffer({ smartBlocks, mesocycle, className }: SmartBloc
         <div className="mt-2 flex items-center justify-between gap-3 px-1 text-sm" data-testid="smart-block-result" role="status">
           <span className={said && !said.ok ? 'text-destructive' : 'text-foreground'}>{said?.text ?? applied}</span>
           {applied && !said && smartBlocks.canUndo() && (
-            <button type="button" className="min-h-11 shrink-0 px-2 font-medium text-primary disabled:opacity-50" data-testid="smart-block-undo" disabled={!!busy} onClick={() => void undo()}>
+            <button type="button" className="min-h-11 shrink-0 px-2 font-medium text-primary-text disabled:opacity-50" data-testid="smart-block-undo" disabled={!!busy} onClick={() => void undo()}>
               {busy === 'undo' ? 'Undoing…' : 'Undo'}
             </button>
           )}

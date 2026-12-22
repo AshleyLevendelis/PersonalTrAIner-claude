@@ -23,6 +23,8 @@ export interface DayAround {
   /** The session on that date as the screens resolve it (moves included), or null on a rest day. */
   day: WorkoutDay | null
   deload: boolean
+  /** What the day holds in place of the plan's session, when it was swapped ("20-minute AMRAP, done"). */
+  instead?: string
 }
 
 interface Read {
@@ -42,7 +44,7 @@ function readDay(d: DayAround, activities: readonly ConcurrentActivity[]): Read 
   const heavyLegs = !!session && isHeavyLegDay(session, d.deload)
   const main = session?.exercises.find(e => e.tier === 'tier_1_primary')?.name
   const hard = (!!session && isHardPlanDay(session, d.deload)) || hardClasses.length > 0
-  const parts: string[] = []
+  const parts: string[] = d.instead ? [d.instead] : []
   if (session) parts.push(`${session.focus || 'session'}${main ? ` (${main}${heavyLegs ? ', heavy legs' : ''})` : heavyLegs ? ' (heavy legs)' : ''}${d.deload ? ', a lighter week' : ''}`)
   for (const c of on) parts.push(`${c.name.trim()}${hardClasses.includes(c.name.trim()) ? ' (hard)' : ''}`)
   return { label: parts.length > 0 ? parts.join(' + ') : 'rest', heavyLegs, hard, legClasses, hardClasses, classes: on.map(a => a.name.trim()) }

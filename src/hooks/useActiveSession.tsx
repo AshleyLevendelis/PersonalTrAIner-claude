@@ -24,6 +24,7 @@
 import { endBudget, TimedOut } from '@/lib/time-limit'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useDeadlineTick } from './useDeadlineTick'
+import type { RestNext } from '@/lib/session-next'
 import { restForStart, WATCH_REST } from '@/lib/watch-sync'
 import { getAppNow, getSessionDateContext } from '@/lib/dev-clock'
 import { getActiveMesocycleWeek } from '@/lib/calculations'
@@ -61,15 +62,19 @@ export interface RestState {
   restTargetSetNumber: number | null
   /** The rest's original/total duration in ms — a fill-bar's denominator. Null when no rest is running. */
   restTotalMs: number | null
+  /** What the rest leads into (session-next.ts), when whoever started it knew. */
+  restNext: RestNext | null
 }
 
 /** A pending "focus this specific set's input" request — set by BottomDock's
- * "Start next set" action, consumed by the matching ExerciseRow once it
+ * finished-rest tap, consumed by the matching ExerciseRow once it
  * expands and its SetGrid has painted. Transient (not persisted): a stale
  * focus request surviving a reload has no meaning. */
 export interface SetFocusRequest {
   exerciseName: string
-  setNumber: number
+  /** Null: go to the lift itself (the next one, whose first row may be a warm-up). */
+  setNumber: number | null
+  warmup?: boolean
 }
 
 /** The result of finishSession — the raw materials TodayPanel composes into
@@ -149,7 +154,7 @@ export interface ActiveSessionValue extends ActiveSessionIdentity, RestState {
   /** Starts today's session as of an earlier moment (a weights workout started on the watch, 10 Dec 2026). */
   startSessionAt: (atIso: string) => void
   finishSession: (at?: { finishedAtIso?: string; startedAtIso?: string }) => Promise<FinishSessionResult | null>
-  startRest: (label: string, durationSeconds: number, targetSetNumber?: number) => void
+  startRest: (label: string, durationSeconds: number, targetSetNumber?: number, next?: RestNext | null) => void
   adjustRest: (deltaSeconds: number) => void
   dismissRest: () => void
   requestedSetFocus: SetFocusRequest | null
@@ -203,20 +208,6 @@ export interface ActiveSessionProviderProps {
   children: React.ReactNode
 }
 
-/**
- * How long "Rest complete" stays up before it takes itself away.
- *
- * Five minutes, and the number is chosen from the two failure modes rather
- * than from a rest length: shorter and it could vanish while someone is
- * genuinely still resting and glancing at their phone; longer and it stops
- * being a prompt about now. Every rest this app prescribes is under five
- * minutes, so past this the deadline is not something the trainee is waiting
- * on any more.
- *
- * The bar is not free while it sits there: it is fixed above the tab bar on
- * every tab and the chat composer rides above it, so a prompt nobody
- * dismissed is a chat box permanently pushed up the screen.
- */
 /** How often a session finished offline knocks again while the app stays open (its close is one small write). */
 const UNCLOSED_RETRY_MS = 20_000
 /** Fired on the window when a session finished offline has been marked finished on the server. */
@@ -229,20 +220,26 @@ function closeSynced(profileId: string, date: string): void {
   // Said once, for the one line on screen that claimed otherwise: the summary's "hasn't synced yet" (10 Nov 2026).
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(SESSION_CLOSE_SYNCED_EVENT))
 }
+/**
+ * HOW LONG "REST DONE" STAYS (his report 22 Dec 2026: "when the rest timer has finished the message sits awkwardly in the
+ * middle of the screen until I dismiss it"). Ten seconds of the app being LOOKED AT, then it goes by itself: long enough
+ * to read across a gym, short enough that nobody has to clear it. The seconds count only while the app is on screen, so
+ * a rest that ended with the phone in a pocket is still shown on the way back; past five minutes it is old news and is
+ * not shown at all.
+ */
+export const REST_DONE_SEEN_MS = 10 * 1000
 export const REST_OVERRUN_GRACE_MS = 5 * 60 * 1000
 
 /**
- * Has this rest been over for long enough that it is no longer a prompt?
- *
- * A function rather than the comparison written out at its two call sites —
- * the restore path and the live tick — because those two disagreeing is
- * exactly how a rest comes back after a reload that the running app had
- * already taken down.
+ * Has this finished rest said its piece? One rule for the restore path, the live tick and the ten seconds: those
+ * disagreeing is how a rest comes back after a reload that the running app had already taken down.
+ * `seenMs`: how long "Rest done" has been on a screen being looked at.
  */
-export function isRestOverrunExpired(restEndsAt: string, nowMs: number): boolean {
+export function isRestOverrunExpired(restEndsAt: string, nowMs: number, seenMs = 0): boolean {
   const endsMs = new Date(restEndsAt).getTime()
   if (!Number.isFinite(endsMs)) return true
-  return nowMs - endsMs > REST_OVERRUN_GRACE_MS
+  if (nowMs < endsMs) return false
+  return seenMs >= REST_DONE_SEEN_MS || nowMs - endsMs > REST_OVERRUN_GRACE_MS
 }
 
 /**
@@ -586,9 +583,12 @@ export function ActiveSessionProvider({
   }, [identity.profileId, identity.date, identity.dayName, identity.liveWeek])
 
   const practice = useRef<{ wasIdle: boolean; sets: SaveSetInput[] } | null>(null)
+  // A SET LOGGED IS THE NEXT THING DONE, so a rest that has finished has nothing left to say. Set below, with the rest.
+  const clearFinishedRest = useRef<() => void>(() => {})
+
   const logOwnSet = useCallback((input: SaveSetInput): ExerciseSetLog | null => {
     const result = saveSet(input)
-    if (result) refresh()
+    if (result) { clearFinishedRest.current(); refresh() }
     return result
   }, [refresh])
 
@@ -603,6 +603,7 @@ export function ActiveSessionProvider({
     // the other end: the app must not record work off an action that logged
     // nothing.
     if (!result) return null
+    clearFinishedRest.current()
     // A SET AFTER FINISH IS ADDED TO THE FINISHED SESSION — her ruling 8 Nov 2026, "Add to it" (over reopening it and
     // over asking each time). A forgotten set is a correction, not a new workout: the day stays Done on every screen
     // and its count goes up. It used to reopen the session here while Home went on saying Done.
@@ -681,13 +682,14 @@ export function ActiveSessionProvider({
     // END_PATH_LIMIT_MS, never a limit each (about half a minute on a dead connection).
     const within = endBudget()
     const allSets = await getSetsForDate(identity.profileId, identity.date, { within })
-    const workingSets = allSets.filter(s => !s.is_warmup)
+    // A circuit's sets are its score's: a gym session opened and left with only those is not a session trained.
+    const workingSets = allSets.filter(s => !s.is_warmup && !s.circuit)
     // THE REST GOES WITH THE SESSION (L16). "Rest complete — ready for set 3?"
     // stayed on every tab after Finish, for up to five minutes: nothing here
     // cleared it, and the dock does not ask whether a session is open. Cleared
     // in state and in the record, on both ways out.
-    setRestEndsAt(null); setRestLabel(null); setRestTargetSetNumber(null); setRestTotalMs(null)
-    const noRest = { restEndsAt: undefined, restLabel: undefined, restTargetSetNumber: undefined, restTotalMs: undefined }
+    setRestEndsAt(null); setRestLabel(null); setRestTargetSetNumber(null); setRestTotalMs(null); setRestNext(null)
+    const noRest = { restEndsAt: undefined, restLabel: undefined, restTargetSetNumber: undefined, restTotalMs: undefined, restNext: undefined }
     // THE RECORD AS IT STOOD BEFORE TODAY, derived rather than remembered, so
     // it cannot depend on how the session was opened. The copy stamped at the
     // start is the fallback for a phone that never managed to read the sets.
@@ -777,7 +779,7 @@ export function ActiveSessionProvider({
     // abandoned with nothing logged is closed locally and never marked
     // completed on the server.
     const staleSets = await getSetsForDate(profileId, record.date)
-    const hadWork = staleSets.some(s => !s.is_warmup)
+    const hadWork = staleSets.some(s => !s.is_warmup && !s.circuit)
     if (hadWork) {
       try {
         const sessionId = await ensureSessionSynced(profileId, record.date, 'training')
@@ -911,6 +913,7 @@ export function ActiveSessionProvider({
   const [restLabel, setRestLabel] = useState<string | null>(null)
   const [restTargetSetNumber, setRestTargetSetNumber] = useState<number | null>(null)
   const [restTotalMs, setRestTotalMs] = useState<number | null>(null)
+  const [restNext, setRestNext] = useState<RestNext | null>(null)
 
   // Hydrate rest state from the persisted record when identity resolves —
   // this is what makes the timer survive a reload or a tab switch (the app
@@ -923,24 +926,25 @@ export function ActiveSessionProvider({
     // A REST THAT ENDED LONG AGO IS NOT A REST. Restoring one unconditionally
     // is how "Rest complete — ready for set 3?" came back the next morning:
     // the deadline is persisted so it survives a reload (which is the whole
-    // point mid-rest), and nothing ever expired it, so an overrun sat in the
-    // record until someone tapped Dismiss. See REST_OVERRUN_GRACE_MS.
+    // point mid-rest), and nothing ever expired it. See REST_OVERRUN_GRACE_MS.
     if (isRestOverrunExpired(record.restEndsAt, getAppNow(identity.profileId).getTime())) {
-      saveActiveSessionRecord({ ...record, restEndsAt: undefined, restLabel: undefined, restTargetSetNumber: undefined, restTotalMs: undefined })
+      saveActiveSessionRecord({ ...record, restEndsAt: undefined, restLabel: undefined, restTargetSetNumber: undefined, restTotalMs: undefined, restNext: undefined })
       return
     }
     setRestEndsAt(record.restEndsAt)
     setRestLabel(record.restLabel ?? null)
     setRestTargetSetNumber(record.restTargetSetNumber ?? null)
     setRestTotalMs(record.restTotalMs ?? null)
+    setRestNext(record.restNext ?? null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [identity.profileId, identity.date])
 
-  const persistRest = useCallback((endsAt: string | null, label: string | null, targetSetNumber: number | null, totalMs: number | null) => {
-    patchRecord({ restEndsAt: endsAt ?? undefined, restLabel: label ?? undefined, restTargetSetNumber: targetSetNumber ?? undefined, restTotalMs: totalMs ?? undefined })
+  // `next` left out keeps what the rest already leads into (a nudge changes when it ends, never what follows).
+  const persistRest = useCallback((endsAt: string | null, label: string | null, targetSetNumber: number | null, totalMs: number | null, next?: RestNext | null) => {
+    patchRecord({ restEndsAt: endsAt ?? undefined, restLabel: label ?? undefined, restTargetSetNumber: targetSetNumber ?? undefined, restTotalMs: totalMs ?? undefined, ...(next === undefined ? {} : { restNext: next ?? undefined }) })
   }, [patchRecord])
 
-  const startRest = useCallback((label: string, durationSeconds: number, targetSetNumber?: number) => {
+  const startRest = useCallback((label: string, durationSeconds: number, targetSetNumber?: number, next: RestNext | null = null) => {
     if (!identity.profileId) return
     // A SET FROM THE WATCH RESTS TO THE WATCH'S END (10 Dec 2026, his sync report: the two rests read seconds apart):
     // the tick the Exercise list pressed for it starts the rest the watch started, on this phone's clock, however late
@@ -953,7 +957,8 @@ export function ActiveSessionProvider({
     setRestLabel(label)
     setRestTargetSetNumber(targetSetNumber ?? null)
     setRestTotalMs(totalMs)
-    persistRest(endsAt, label, targetSetNumber ?? null, totalMs)
+    setRestNext(next)
+    persistRest(endsAt, label, targetSetNumber ?? null, totalMs, next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [identity.profileId, persistRest])
 
@@ -966,8 +971,8 @@ export function ActiveSessionProvider({
       const rec = getActiveSessionRecord(identity.profileId, identity.date)
       if (!rec?.restEndsAt || rec.restLabel !== r.name) return
       if (r.endsAt <= Date.now()) {
-        setRestEndsAt(null); setRestLabel(null); setRestTargetSetNumber(null); setRestTotalMs(null)
-        persistRest(null, null, null, null)
+        setRestEndsAt(null); setRestLabel(null); setRestTargetSetNumber(null); setRestTotalMs(null); setRestNext(null)
+        persistRest(null, null, null, null, null)
         return
       }
       const endsAt = new Date(r.endsAt).toISOString()
@@ -996,7 +1001,8 @@ export function ActiveSessionProvider({
     setRestLabel(null)
     setRestTargetSetNumber(null)
     setRestTotalMs(null)
-    persistRest(null, null, null, null)
+    setRestNext(null)
+    persistRest(null, null, null, null, null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [persistRest])
 
@@ -1034,14 +1040,12 @@ export function ActiveSessionProvider({
     return new Date(restEndsAt).getTime() - getAppNow(identity.profileId).getTime()
   }, [restEndsAt, restTick, identity.profileId])
 
-  // AND IT CLEARS ITSELF. "Rest complete" is a prompt, not a state — it has
-  // said its piece (and the chime has played) and after that it is furniture:
-  // a fixed bar above the tab bar that the chat composer has to ride above,
-  // on every tab, until someone remembers to tap Dismiss. Ashley, 8 Sep 2026:
-  // it "does not clear after a rest period" and "clips the chat box".
-  //
-  // The tick that drives the countdown is already running while restEndsAt is
-  // set, so this needs no timer of its own.
+  const restOver = restRemainingMs != null && restRemainingMs <= 0
+  clearFinishedRest.current = () => { if (restOver) dismissRest() }
+
+  // AND IT CLEARS ITSELF. "Rest done" is a prompt, not a state: a fixed bar on every tab that the chat composer rides
+  // above. Ashley, 8 Sep 2026: it "does not clear after a rest period" and "clips the chat box"; 22 Dec 2026: "until I
+  // dismiss it". Old news goes on the tick that drives the countdown (a phone back from a pocket)...
   useEffect(() => {
     if (!restEndsAt || !identity.profileId) return
     void restRemainingMs
@@ -1049,6 +1053,50 @@ export function ActiveSessionProvider({
     dismissRest()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restEndsAt, restRemainingMs, identity.profileId])
+
+  // ...and otherwise after its ten seconds on a screen that is being looked at, measured on the clock that elapses, or
+  // at once when he goes into a set's box: he is on the set, so it has nothing left to say. Never mid-tap: while a
+  // finger is down, or has just been, it waits for the hand to go.
+  useEffect(() => {
+    if (!restOver || !restEndsAt) return
+    let seen = 0
+    let since: number | null = null
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let down = false
+    let touchedAt = -Infinity
+    const looked = () => seen + (since == null ? 0 : performance.now() - since)
+    const leave = () => {
+      if (down || performance.now() - touchedAt < 500) { timer = setTimeout(leave, 250); return }
+      if (isRestOverrunExpired(restEndsAt, getAppNow(identity.profileId ?? undefined).getTime(), looked())) dismissRest()
+    }
+    const look = () => {
+      clearTimeout(timer)
+      if (document.visibilityState === 'visible') {
+        since ??= performance.now()
+        timer = setTimeout(leave, Math.max(0, REST_DONE_SEEN_MS - looked()) + 30)
+      } else if (since != null) { seen = looked(); since = null; down = false }
+    }
+    const press = () => { down = true; touchedAt = performance.now() }
+    const lift = () => { down = false; touchedAt = performance.now() }
+    // A page still gliding counts as a hand on it.
+    const glide = () => { touchedAt = performance.now() }
+    const box = (e: FocusEvent) => { if (e.target instanceof Element && e.target.closest('[data-set-box]')) dismissRest() }
+    look()
+    document.addEventListener('visibilitychange', look)
+    document.addEventListener('focusin', box)
+    window.addEventListener('pointerdown', press, true)
+    window.addEventListener('scroll', glide, { capture: true, passive: true })
+    for (const up of ['pointerup', 'pointercancel']) window.addEventListener(up, lift, true)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', look)
+      document.removeEventListener('focusin', box)
+      window.removeEventListener('pointerdown', press, true)
+      window.removeEventListener('scroll', glide, true)
+      for (const up of ['pointerup', 'pointercancel']) window.removeEventListener(up, lift, true)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restOver, restEndsAt, identity.profileId])
 
   // --- Cross-tree set-focus request (BottomDock -> the matching ExerciseRow,
   // different subtrees) — transient, never persisted.
@@ -1083,6 +1131,7 @@ export function ActiveSessionProvider({
     restRemainingMs,
     restTargetSetNumber,
     restTotalMs,
+    restNext,
     requestedSetFocus,
     requestSetFocus,
     clearSetFocusRequest,

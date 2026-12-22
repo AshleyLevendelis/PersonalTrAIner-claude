@@ -55,7 +55,7 @@ function catalogue(): { name: string; key: string }[] {
 }
 
 /** The catalogue exercise this text names, the longest match winning ("Barbell Back Squat" over "Squat"); null when none. */
-export function exerciseNamedIn(text: string | null | undefined, opts: { wholeNameOnly?: boolean; catalogueOnly?: boolean } = {}): string | null {
+export function exerciseNamedIn(text: string | null | undefined, opts: { wholeNameOnly?: boolean; catalogueOnly?: boolean; prefer?: readonly string[] } = {}): string | null {
   if (!text) return null
   // A web address is not words ("com" found a Compound Chest Press by its prefix, in his live test's video reply).
   // A GREETING IS NOT AN EXERCISE (his live test, 23 Nov 2026: "Good morning. How can I improve my cardio conditioning
@@ -74,6 +74,9 @@ export function exerciseNamedIn(text: string | null | undefined, opts: { wholeNa
   for (let n = Math.min(3, words.length); n >= 1; n--) {
     for (let i = 0; i + n <= words.length; i++) {
       const asked = words.slice(i, i + n)
+      // TODAY'S VERSION OF THE LIFT FIRST (22 Dec 2026): "how do I squat?" on a Barbell Squats day offered an Air Squat.
+      const todays = opts.prefer?.find(name => namesEveryWord(name, asked))
+      if (todays) return todays
       const hit = searchExerciseCatalogByWords(asked.join(' '), 1)[0]
       if (hit && namesEveryWord(hit.name, asked)) return hit.name
     }
@@ -107,13 +110,13 @@ const STOP = new Set(['how', 'do', 'does', 'did', 'i', 'you', 'we', 'to', 'a', '
  * The video button for a coach reply, or null. Asked of HIS message (did he ask how, or for a video?) and named from his
  * message, else the reply (a whole catalogue name only: the coach's prose is not a search), else what he said just before ("show me a video" after "how do I do box jumps").
  */
-export function formVideoFor(userText: string | null | undefined, replyText: string | null | undefined, earlierUserText?: string | null): { exercise: string; url: string } | null {
+export function formVideoFor(userText: string | null | undefined, replyText: string | null | undefined, earlierUserText?: string | null, prefer: readonly string[] = []): { exercise: string; url: string } | null {
   if (!userText || !asksHowOrVideo(userText)) return null
   // WHAT HE SAID BEFORE ONLY ANSWERS A BARE REQUEST FOR A VIDEO ("show me a video"), never another how-to (QA, 14 Nov
   // 2026: "how do I brace my core?" after an RDL question got "Watch a video: Romanian Deadlifts").
   const asksForVideo = /\b(videos?|clips?|tutorials?|demo|show me)\b/i.test(userText)
-  const exercise = exerciseNamedIn(userText) ?? exerciseNamedIn(replyText, { wholeNameOnly: true, catalogueOnly: true })
-    ?? (asksForVideo ? exerciseNamedIn(earlierUserText) : null)
+  const exercise = exerciseNamedIn(userText, { prefer }) ?? exerciseNamedIn(replyText, { wholeNameOnly: true, catalogueOnly: true })
+    ?? (asksForVideo ? exerciseNamedIn(earlierUserText, { prefer }) : null)
   return exercise ? { exercise, url: formVideoUrl(exercise) } : null
 }
 
@@ -185,6 +188,6 @@ export function videosForMessage(
   // reading (his 16 Nov 2026 screenshot, "Show me videos to todays workouts").
   const many = sessionVideosFor(asked.content, todayExercises)
   if (many.length > 0) return many
-  const one = formVideoFor(asked.content, msg.content, earlier)
+  const one = formVideoFor(asked.content, msg.content, earlier, todayExercises)
   return one ? [one] : []
 }

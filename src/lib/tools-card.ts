@@ -12,7 +12,7 @@
 import { greedyPlatesPerSide } from '@/lib/plate-math'
 import { loadingMode } from '@/lib/load-prescription'
 import { getExerciseEntry } from '@/lib/exercise-db'
-import { protocolNameOf, describeRoundPreset, type RoundConfig } from '@/lib/timer-engine'
+import { protocolNameOf, describeRoundPreset, blockShape, type RoundConfig } from '@/lib/timer-engine'
 import { clock, workingSeconds } from '@/lib/round-setup'
 import type { MesocycleWeek, WorkoutDay } from '@/lib/types'
 
@@ -130,7 +130,18 @@ export function programProgress(mesocycle: MesocycleWeek[] | undefined, liveWeek
 export function lastRoundLine(config: RoundConfig): { name: string; numbers: string; total: string } {
   return {
     name: protocolNameOf(config),
-    numbers: describeRoundPreset({ key: '', label: '', config }),
+    numbers: circuitNumbers(config) ?? describeRoundPreset({ key: '', label: '', config }),
     total: clock(workingSeconds(config)),
   }
+}
+
+/** A circuit in its own words, never the timer's intervals ("15 × 40s / 20s" for three rounds of five moves, "1 × 1200s"
+ *  for an AMRAP): its rounds and moves, or a format's moves beside the minutes already said. Null for a plain round. */
+function circuitNumbers(config: RoundConfig): string | null {
+  const moves = config.stations?.length ?? 0
+  const format = config.style === 'amrap' || config.style === 'emom' || config.style === 'fortime'
+  if (moves < 2) return config.style === 'amrap' || config.style === 'fortime' ? blockShape(config) : null
+  if (format) return `${config.style === 'fortime' && config.roundsTarget ? `${config.roundsTarget} ${config.roundsTarget === 1 ? 'round' : 'rounds'} of ` : ''}${moves} moves`
+  const rounds = Math.max(1, Math.round(config.rounds / moves))
+  return `${rounds} ${rounds === 1 ? 'round' : 'rounds'} of ${moves} moves, ${config.workSeconds}s / ${config.restSeconds}s`
 }

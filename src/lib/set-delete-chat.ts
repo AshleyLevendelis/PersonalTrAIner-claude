@@ -1,6 +1,7 @@
 import { resolveExerciseName } from './set-parse'
 import { EXERCISE_DATABASE } from './exercise-db'
 import type { ExerciseSetLog } from './types'
+import { CIRCUIT_SET_FROM, isCircuitNumber } from './circuit-sets'
 
 // ---------------------------------------------------------------------------
 // DELETE ONE LOGGED SET FROM THE CHAT (Batch 2 item 4, 4 Dec 2026; the app inventory GAP-EXA-01 / GAP-CHT-09). The
@@ -22,7 +23,7 @@ const ORDINALS: Record<string, number> = { first: 1, '1st': 1, second: 2, '2nd':
 
 /** "Set 3 · 80 kg × 8", "Warm-up 1 · 40 kg × 8", "Set 2 drop · 60 kg × 10", "Set 1 · bodyweight × 12", "Set 1 · 40 s". */
 export function setLine(row: ExerciseSetLog): string {
-  const kind = row.is_warmup ? `Warm-up ${row.set_number}` : (row.drop_index ?? 0) > 0 ? `Set ${row.set_number} drop` : `Set ${row.set_number}`
+  const kind = row.is_warmup ? `Warm-up ${row.set_number}` : (row.drop_index ?? 0) > 0 ? `Set ${row.set_number} drop` : isCircuitNumber(row.set_number) ? `Circuit set ${row.set_number - CIRCUIT_SET_FROM + 1}` : `Set ${row.set_number}`
   const load = row.is_bodyweight || !(row.weight_kg > 0) ? 'bodyweight' : `${row.weight_kg} kg`
   const amount = row.unit === 'seconds' ? `${row.reps_completed} s` : row.unit === 'meters' ? `${row.reps_completed} m` : `${row.reps_completed}`
   return row.unit === 'seconds' || row.unit === 'meters' ? `${kind} · ${amount}` : `${kind} · ${load} × ${amount}`
@@ -105,7 +106,9 @@ export function decideSetDelete(input: { exercisePhrase: string; userSaid: strin
   if (!name && !namedSomething && names.length === 1) name = names[0]
   if (!name) return { kind: 'ask', say: `Which exercise is the set on: ${list(matched.length > 1 ? matched : names)}?` }
   const want = setFromWords(input.userSaid)
-  const mine = logs.filter(l => l.exercise_name === name && (want.warmup ? !!l.is_warmup : !l.is_warmup))
+  const named = logs.filter(l => l.exercise_name === name && (want.warmup ? !!l.is_warmup : !l.is_warmup))
+  // "The last set" is the lift's own last one, never a circuit's station of it; only a circuit's are left when it has none.
+  const mine = named.some(l => !l.circuit) ? named.filter(l => !l.circuit) : named
   const ordered = [...mine].sort((a, b) => a.set_number - b.set_number || (a.drop_index ?? 0) - (b.drop_index ?? 0))
   if (ordered.length === 0) return { kind: 'ask', say: `I can't see a ${want.warmup ? 'warm-up' : 'working set'} of ${name} logged today.` }
   let pick: ExerciseSetLog | undefined

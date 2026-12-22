@@ -69,7 +69,7 @@ const histOf = (date: string, sets: [number, number, number?][]): ExerciseHistor
 }
 const forecast = (mesocycle: MesocycleWeek[], s: ExerciseHistorySession, redFlagDates?: string[]) =>
   planReforecast({ mesocycle, profile: p, planCreatedAt: START, liveWeek: B, today: TODAY, historyFor: n => (n === BENCH ? [s] : []), redFlagDates })
-const moved = (r: ReturnType<typeof forecast>) => r.moves.some(m => m.name === BENCH)
+const moved = (r: Awaited<ReturnType<typeof forecast>>) => r.moves.some(m => m.name === BENCH)
 
 const id = getExerciseId(BENCH)
 const rows = db.table('exercise_set_logs')
@@ -89,9 +89,9 @@ console.log(`\n1. His example: ${KG} x 10, then 6 and 4 on a 6-8, marked Hard (t
   const sets: [number, number, number?][] = [[KG, 10], [KG, 6], [KG, 4, HARD]]
   const c = await card(sets)
   check(`the card holds at ${KG} (${c?.weightKg})`, c?.weightKg === KG && c.didProgress === false, c)
-  const f = forecast(plan, histOf(DAY, sets))
+  const f = await forecast(plan, histOf(DAY, sets))
   check('the forecast moves nothing', !moved(f) && f.next === plan, f.moves)
-  const ctl = forecast(plan, histOf(DAY, [[KG, 10], [KG, 10], [KG, 9]]))
+  const ctl = await forecast(plan, histOf(DAY, [[KG, 10], [KG, 10], [KG, 9]]))
   check(`control: the same weight done at the top, no answer, DOES move the weeks ahead (${ctl.moves.map(m => `${m.fromKg}->${m.toKg}`)})`, moved(ctl))
   const cc = await card([[KG, 10], [KG, 10], [KG, 9]])
   check(`control: ...and the card raises past ${KG} (${cc?.weightKg})`, (cc?.weightKg ?? 0) > KG, cc)
@@ -107,13 +107,13 @@ console.log('\n2. Each reason alone: the card holds and the forecast moves nothi
   for (const [label, sets, why] of cases) {
     const c = await card(sets)
     check(`${label}: the card holds at ${KG} (${c?.weightKg})`, c?.weightKg === KG && c.didProgress === false, c)
-    check(`${label}: the forecast moves nothing`, !moved(forecast(plan, histOf(DAY, sets))))
+    check(`${label}: the forecast moves nothing`, !moved(await forecast(plan, histOf(DAY, sets))))
     const reason = sessionHoldReason(histOf(DAY, sets).sets.map(r => ({ set_number: r.setNumber, reps_completed: r.repsCompleted, rpe: r.rpe, weight_kg: r.weightKg } as never)), { range: [6, 8], prescribedSets: 3 })
     check(`${label}: one reason, named '${why}' (${reason})`, reason === why)
   }
   const good: [number, number, number?][] = [[KG, 10], [KG, 10], [KG, 9]]
-  check('a red-flag day: the session it ended raises nothing', !moved(forecast(plan, histOf(DAY, good), [DAY])))
-  check('...a red flag on another day does not hold this session', moved(forecast(plan, histOf(DAY, good), [addDays(DAY, -3)])))
+  check('a red-flag day: the session it ended raises nothing', !moved(await forecast(plan, histOf(DAY, good), [DAY])))
+  check('...a red flag on another day does not hold this session', moved(await forecast(plan, histOf(DAY, good), [addDays(DAY, -3)])))
 }
 
 console.log('\n3. The session is judged on ITS OWN DAY\'s row, never the first row in its week')
@@ -130,10 +130,10 @@ console.log('\n3. The session is judged on ITS OWN DAY\'s row, never the first r
   const firstRow = w.days.flatMap(d => d.exercises).find(e => e.name === BENCH)!
   check('harness: the week\'s first bench row is the 3-5 one, on another day', firstRow.reps === '3-5' && w.days[0].day !== benchDay.day)
   const sets: [number, number, number?][] = [[KG, 6], [KG, 6], [KG, 5]]
-  check('6, 6, 5 on the session\'s own 6-8 is short: the forecast moves nothing', !moved(forecast(two, histOf(DAY, sets))))
+  check('6, 6, 5 on the session\'s own 6-8 is short: the forecast moves nothing', !moved(await forecast(two, histOf(DAY, sets))))
   const ownIs35 = JSON.parse(JSON.stringify(two)) as MesocycleWeek[]
   for (const e of ownIs35.find(x => x.week_number === B)!.days.find(d => d.day === benchDay.day)!.exercises) if (e.name === BENCH) e.reps = '3-5'
-  check('harness: with its own day at 3-5 the same session does move the weeks ahead', moved(forecast(ownIs35, histOf(DAY, sets))))
+  check('harness: with its own day at 3-5 the same session does move the weeks ahead', moved(await forecast(ownIs35, histOf(DAY, sets))))
 }
 
 console.log('\n4. The sweep itself (applyReforecast, the fake database): no forecast while a red flag\'s quiet holds, none from its day')
@@ -212,7 +212,7 @@ console.log('\n5. A rebuild carries a forecast AS a forecast (item 5); a forecas
   // settle passes never pull under), and the coach still calls the number the plan's forecast.
   const liftedPlan = JSON.parse(JSON.stringify(plan)) as MesocycleWeek[]
   for (const w of liftedPlan) if (w.week_number === B + 1) for (const d of w.days) for (const e of d.exercises) if (e.name === BENCH) e.load_from_log = true
-  const r = forecast(liftedPlan, histOf(DAY, [[KG, 10], [KG, 10], [KG, 9]]))
+  const r = await forecast(liftedPlan, histOf(DAY, [[KG, 10], [KG, 10], [KG, 9]]))
   const row = r.next.find(w => w.week_number === B + 1)!.days.flatMap(d => d.exercises).find(e => e.name === BENCH)!
   check(`harness: the forecast raised that lifted row (${P2} -> ${row.suggested_load_kg})`, (row.suggested_load_kg ?? 0) > P2)
   check('N3: ...and kept the lifted mark (no settle pass may lower it), marked as the plan\'s forecast', !!row.load_from_log && loadSetByAnotherRoad(row) && row.load_source === 'log_forecast', { log: row.load_from_log, src: row.load_source })

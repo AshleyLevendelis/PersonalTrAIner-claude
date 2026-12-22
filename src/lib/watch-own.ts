@@ -25,6 +25,9 @@ import { isExternallyLoaded, loadingMode, plateStepKg, unloadedLoadLabel } from 
 import { ownSetUnit, type OwnWorkout, type OwnLift } from './own-workout'
 import type { OwnPlan, PlanLift } from './own-workout-plans'
 import type { RoundConfig } from './timer-engine'
+import { circuitCardLine } from './own-circuit-line'
+import { ownCircuitView } from './own-circuit'
+import { circuitRoundConfig } from './circuit-score'
 import type { WatchRow } from './watch-session'
 
 const OWN_ROW_PREFIX = 'own:'
@@ -107,7 +110,8 @@ function circuitOf(ref: string, w: Circuitish): WatchCircuit | null {
   return {
     key: `${CIRCUIT_KEY_PREFIX}${ref}`,
     name: w.name || 'Circuit',
-    line: `${c.stations} moves × ${c.rounds} · ${c.workSeconds}s on, ${c.restSeconds}s off`,
+    // An AMRAP, EMOM or For Time by its own shape; it read as "1 round of 1,200 seconds".
+    line: (c.scored ? circuitCardLine(w) : null) ?? `${c.stations} moves × ${c.rounds} · ${c.workSeconds}s on, ${c.restSeconds}s off`,
     warmUp: warm ? `Warm up first${mins > 0 ? `, ${mins} min` : ''}` : '',
   }
 }
@@ -154,7 +158,7 @@ export function watchOwnDay(date: string, plans: readonly OwnPlan[]): { name: st
 
 /**
  * THE ROUND THE WATCH'S CIRCUIT START RUNS ON THE PHONE (WA1): read from what the phone holds for that workout today,
- * never from numbers the watch sends, the same config the chat's Start builds (every station a work-and-rest interval),
+ * never from numbers the watch sends, the same config the chat's Start builds (circuitRoundConfig),
  * tagged with the workout's name and day. Null when the key names nothing on today.
  */
 export function circuitRoundFor(key: string, today: string, workouts: readonly OwnWorkout[], plans: readonly OwnPlan[]): RoundConfig | null {
@@ -165,5 +169,9 @@ export function circuitRoundFor(key: string, today: string, workouts: readonly O
   const src = w ?? p
   const c = src?.circuit
   if (!src || !c) return null
-  return { rounds: c.stations * c.rounds, workSeconds: c.workSeconds, restSeconds: c.restSeconds, planned: { activity: src.name || 'Circuit', date: today } }
+  // The phone's own reading of the workout (own-circuit.ts), so an AMRAP, EMOM or For Time runs as itself and the timer
+  // names every move, whichever wrist or screen started it (22 Dec 2026).
+  const view = ownCircuitView({ ...(w ?? {}), id: ref, date: today, name: src.name || 'Circuit', mode: 'live', startedAtIso: '', finishedAtIso: null, items: src.items as OwnWorkout['items'], circuit: c })
+  if (!view) return null
+  return circuitRoundConfig(view.onDay, 0)
 }

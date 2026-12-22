@@ -16,7 +16,7 @@ const named = re => `[...document.querySelectorAll('button,[role=menuitem]')].fi
 const hero = () => ev(`(() => { const h = document.querySelector('[data-home-hero]'); if (!h) return null; const t = h.querySelector('[data-home-title]'); return { status: h.getAttribute('data-home-hero'), title: t?.textContent.trim() ?? null, sub: t?.nextElementSibling?.textContent.trim() ?? null } })()`)
 // The note on screen and its key, and whether "What changed?" is under it: offered only under a note about something
 // that moved (device test, 29 Nov 2026, W13: it sat under "No meals logged yet").
-const noteNow = () => ev(`(() => { const n = document.querySelector('[data-home-note]'); return n ? { key: n.getAttribute('data-tip-key'), changed: [...n.querySelectorAll('button')].some(b => b.textContent.trim() === 'What changed?') } : null })()`)
+const noteNow = () => ev(`(() => { const n = document.querySelector('[data-home-note]'); return n ? { key: n.getAttribute('data-tip-key'), text: n.innerText, changed: [...n.querySelectorAll('button')].some(b => b.textContent.trim() === 'What changed?') } : null })()`)
 const CHANGE_KEYS = ['lift_progress', 'weight_trend', 'protein_streak']
 const chips = () => ev(`[...document.querySelectorAll('[data-home-page] button')].map(b => b.textContent.trim()).filter(t => t === 'What changed?' || t === 'Adjust today')`)
 const up = async query => {
@@ -40,7 +40,10 @@ const arChips = await chips()
 const arNote = await noteNow()
 check('1e. the coach note is on screen, so the next check binds', !!arNote, arNote)
 check('1e2. ..."What changed?" is under it only when the note is about something that moved (W13)', !!arNote && arNote.changed === CHANGE_KEYS.includes(arNote.key), arNote)
-check('1f. ...and "Adjust today" too: there is a session to adjust', arChips.includes('Adjust today'), arChips)
+// RE-ANCHORED 22 Dec 2026: "Adjust today" is about the session, so it sits under a note about training and never under
+// one about food or water (verify:everyday-screens G1 reads the water note's own chip).
+const aboutFood = arNote?.key === 'water_pace' || /\bmeals?\b|\bwater\b|protein|kcal/i.test(arNote?.text ?? '')
+check('1f. ...and "Adjust today" is under it only when the note is about training', !!arNote && arChips.includes('Adjust today') === !aboutFood, { arNote, arChips })
 await shoot('home-day-named-recovery')
 
 // --- 2. A plain rest day ------------------------------------------------------------------------------------------

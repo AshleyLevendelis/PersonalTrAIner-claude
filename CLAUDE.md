@@ -735,6 +735,10 @@ facts: re-measure before acting on one, correct it here when it is wrong.
   any day; a warm-up slot never falls through to a lift or cross-training; a rehab drill swaps only for one for the same
   joint. **`load_incoherent` and primer-fit counts before 4 Dec 2026 are not comparable** (pairs compared at their bar
   figure; Ankle Alphabet rehab-only). `test:warmup-fits-day`, `measure:warmup-fit`, `test:pair-prices`
+- **A finished rest clears itself: his report 22 Dec 2026** ("until I dismiss it"): one box on the tab bar (or the row under
+  the set) that counts, says "Rest done · Set 3" in the same place and size, and goes after about ten seconds of being
+  looked at, or at once when he gets on with it; ±15 s everywhere; no rest after the session's last set, whose fixed
+  button is Finish session. One rule each: `isRestOverrunExpired`, `session-next.ts`. `test:rest-bar`, `verify:rest-bar`
 - **The faint numbers in the boxes say whose they are** — `screen only`, since
   18 Sep 2026. Ashley, reading his own dumbbell rows: *"Last sets prescribed
   were sets of 11 reps. Is thay correct at the end of a exercise?"* Nothing had
@@ -1889,8 +1893,11 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   first time silent about last time; stations optional, in their units. **A CIRCUIT SET NEVER DRIVES PROGRESSION**: a
   weighted station goes to the lift's history and personal bests, and every progression reader skips it through ONE reader
   (`isCircuitSet`, `circuit-sets.ts`); a new reader of "last time" or the forecast asks it. The coach's
-  `propose_circuit_score` reads the score from HIS words and saves through the sheet's own function. `test:circuit-scoring`,
-  `verify:circuit-scoring`. Needs migration 20261219120000 and the `chat-gemini` deploy; the watch's score tap waits on WA1
+  `propose_circuit_score` reads the score from HIS words and saves through the sheet's own function. **Since 22 Dec 2026 (the
+  lead's)**: last time compares only the same length and rounds; one score a workout a day, and score, log, sets and the
+  workout's "done" move together; an effort he left blank is never said; a day swapped for one is still to do until something
+  is logged; the plan's own EMOM, AMRAP, circuit and class run on the round timer and end on the sheet. `verify:circuit-day`.
+  `test:circuit-scoring`, `verify:circuit-scoring`. Needs migration 20261219120000 and the `chat-gemini` deploy; the watch's score tap waits on WA1
 - **Home and hotel workouts on the watch: his request 19 Dec 2026, "build watch support for home and hotel workouts"**
   (builder WA1; the lead's design, the watch the phone's remote): the watch gets today's workout as he will do it (a
   running own workout alone; one put on today alone when the plan's session is swapped away, after the plan's when "as
@@ -1966,6 +1973,29 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   the forecast, so the plan never climbs after a session the card holds, nor while a red flag's quiet holds; the coach
   sees his pick; the two answers are the weights the row will show (both on one weight: no question), "a hand" on a
   dumbbell lift; a rebuild carries a forecast as a forecast.** `test:forecast-holds`, `docs/handover/weekly-progression-w7.md`
+- **A promise on the card is kept (the lead's decisions, CSCS, 22 Dec 2026; `docs/plans/weights-that-rise.md`)**: the box, the
+  tick, the Log set button and the watch offer the top of TODAY'S range on a first set, never last time's reps under it; "N
+  on every set, then up" is one number (up to 20) that stands through the week, the deload and a missed week; the card
+  holds a lift to its block's OPENING range; the weight comes from the prescribed sets that reached the range; "Too easy"
+  never gives less than another answer; a close variation is priced from its sister lift. It NARROWS "2 steps past the top +
+  2" and the 4 Dec "at the plan's weight it counts". **And (the lead's, after its review, the same day)**: 3+ reps short of
+  the range, or half of it or fewer, is always a step down (next set, and next session where half his sets there or more
+  were, stopped early or not, on a belt, over a deload); **a heavier weight he tried and failed is never on the next card**
+  (it spends the step the lighter one earned); less than a whole session of his own is read past; after Too hard or a short
+  session the row asks for what he got, never more; at the kit's heaviest, one rep more than he reached; a
+  number once named at a weight never rises there, on either day; belts and bodyweight lifts the same; a set short of the
+  row he was shown is never a raise, "Too easy" or not; from 28 weeks the row only ever comes down (across blocks too) and
+  promises nothing. **`measure:load-progression` ticker figures before 22 Dec 2026 are not
+  comparable.** `test:weights-that-rise`, `verify:rep-target`, `measure:weights-rise`
+- **The weeks ahead come DOWN in two cases, and reach the next block (the lead's, 22 Dec 2026; CSCS mine; it CHANGES "raise
+  only" above)**: a set corrected or deleted takes its forecast back to the plan's own number and works it out again; a
+  session the card holds (Too hard, short) holds the rest of the block, its deload and the next block's start, and it
+  climbs back a step at a time. **THE PAGE READS A SESSION WITH THE CARD'S OWN FUNCTION** (`planReforecast` asks
+  `getDoubleProgressionRecommendation`), never its own; opened again the same day it changes nothing. A stall and a held weight read loading weeks only, never a circuit; an odd typed weight is
+  asked about once; held help on an assisted lift stays for as long as he is short, **and from 28 weeks pregnant, or with no
+  due date, help never comes off, printed or on the card (a hard stop)**; every reader of today's weight asks the card
+  (`todaysCardRows`) and says its unit (`kgWords`). `test:weights-truth`, `verify:weights-truth`, `verify:chat-log-weight`.
+  Needs the `chat-gemini` deploy
 - **A WEEK HELD AT THE CAP REPEATS EXACTLY, so `frozen_week` counts high by design (the lead's rulings, 18 Dec 2026):** a
   week held at the backstop or the estimate, and a forced or stated week the cap (`printedClimbCapKg`) binds, repeats the
   week before, weight AND reps, and a cap that binds rounds DOWN to the plate (`capToPlateKg`, the one place). The scorer's

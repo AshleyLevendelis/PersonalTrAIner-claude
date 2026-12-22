@@ -29,7 +29,7 @@ export function readLiftEffort(said: string): LiftEffort | null {
   return null
 }
 
-type DayLog = Pick<ExerciseSetLog, 'exercise_name' | 'exercise_id' | 'set_number' | 'weight_kg' | 'reps_completed' | 'unit' | 'is_bodyweight' | 'added_load_kg' | 'is_warmup' | 'drop_index' | 'rpe' | 'date'>
+type DayLog = Pick<ExerciseSetLog, 'exercise_name' | 'exercise_id' | 'set_number' | 'weight_kg' | 'reps_completed' | 'unit' | 'is_bodyweight' | 'added_load_kg' | 'is_warmup' | 'circuit' | 'drop_index' | 'rpe' | 'date'>
 
 export type LiftEffortPlan =
   | { ok: true; effort: LiftEffort; lift: string; set: DayLog; rpe: number; lead: string; row: { field: string; before: string; after: string }; short: boolean }
@@ -68,7 +68,7 @@ export function planLiftEffort(input: {
 }): LiftEffortPlan {
   const effort = readLiftEffort(input.said)
   if (!effort) return { ok: false, reason: LIFT_EFFORT_REFUSALS.word }
-  const working = input.logs.filter(l => !l.is_warmup && (l.drop_index ?? 0) === 0)
+  const working = input.logs.filter(l => !l.is_warmup && !l.circuit && (l.drop_index ?? 0) === 0)
   if (working.length === 0) return { ok: false, reason: LIFT_EFFORT_REFUSALS.none(input.dayWords) }
   const names = [...new Set(working.map(l => l.exercise_name))]
   const found = findLift(names, input.lift)

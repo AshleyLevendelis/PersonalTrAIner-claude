@@ -190,7 +190,7 @@ await shoot('hurts-swap-reason')
 // going anywhere clever — the non-clever branch, checked so the routing is a
 // decision rather than everything taking the same door.
 check('4e. "it\'s busy or broken" falls through to the replacements',
-  await clickSel('[data-reason="busy"]') && (await wait(700), await ev(`(document.body.innerText || '').includes('Constraint-checked replacements')`)))
+  await clickSel('[data-reason="busy"]') && (await wait(700), await ev(`(document.body.innerText || '').includes('These fit your kit')`)))
 await escape(); await wait(600)
 
 // --- 5. "I haven't got the kit" asks WHICH kit -----------------------------

@@ -455,7 +455,7 @@ async function run() {
   check("the chat reads HIS words through the controller (never the model's)", /buildReadinessProposal\(result\.proposal\.rawArgs \?\? \{\}, userSaid\)/.test(chatSrc) && /readiness\.fromChat\(said\)/.test(chatSrc))
   check('Apply and Undo in the chat go through the same controller', /readiness\.confirm\(String\(payload\.key/.test(chatSrc) && /const back = await readiness\.undo\(\)/.test(chatSrc))
   check('the chat sends the check-in line and the next days', /readiness_today: or\(readiness\?\.coachLine\(\)/.test(chatSrc) && /m\.buildDaysAround\(/.test(chatSrc))
-  check('the chat: a failed next-days read is SAID, never sent as nothing (item 5)', /m\.buildDaysAround\([\s\S]{0,700}?\.catch\(\(\) => DAYS_AROUND_UNREAD\)/.test(chatSrc) && !/buildDaysAround\([\s\S]{0,700}?\.catch\(\(\) => ''\)/.test(chatSrc))
+  check('the chat: a failed next-days read is SAID, never sent as nothing (item 5)', /m\.buildDaysAround\([\s\S]{0,1100}?\.catch\(\(\) => DAYS_AROUND_UNREAD\)/.test(chatSrc) && !/buildDaysAround\([\s\S]{0,1100}?\.catch\(\(\) => ''\)/.test(chatSrc))
   check('...and the marker says it could not read them', /couldn't read/.test(DAYS_AROUND_UNREAD) && DAYS_AROUND_UNREAD.length > 0)
   check('the chat: "Not now" on the readiness card is recorded (item 7)', /const handleRejectProposal[\s\S]{0,400}?kind === 'propose_readiness_lighter'\) readiness\?\.decline\(\)/.test(chatSrc))
   const liveSrc = read('src/lib/smart-blocks-live.ts')

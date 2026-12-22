@@ -98,7 +98,7 @@ console.log('\n4. The grid asks the one decision everywhere')
     ghostWeightReads.length === 1 && /lastTimeKg: ghost \? Number\(ghost\.weight_kg\)/.test(fn), ghostWeightReads)
   check('last session drives a row only when the blank box says so, and as a whole',
     /return g && workingBlankFor\(ref\)\.source === 'last_time' \? g : undefined/.test(grid)
-    && (grid.match(/const ghost = drivingGhostFor\(ref\)/g) ?? []).length === 3)
+    && (grid.match(/const ghost = drivingGhostFor\(ref\)/g) ?? []).length === 2)
   check('the "weight from set N" line is said only when the carry differs from the plan',
     /blank\.source !== 'carried'/.test(grid) && /String\(plan\) === blank\.text/.test(grid) && /sameAsSet\(blank\.fromSet\)/.test(grid))
   check('...and never for a bodyweight carry, where it would say "0 · weight from set 1"', /!\(Number\(blank\.text\) > 0\)\) return null/.test(grid))
@@ -145,7 +145,7 @@ console.log('\n6. A timed set is said in seconds and claims no lifting record (r
   check('a set not counted in reps never reaches the record check',
     /const countedInReps = \(prescriptionType \?\? 'reps'\) === 'reps'/.test(grid)
     && /const pr = warm \|\| drop \|\| !countedInReps \? null : checkForPR\(/.test(grid)
-    && /const topPR = warm \|\| drop \|\| !countedInReps \? null : getTopPRSet\(/.test(grid))
+    && /const topPr = [^\n]*\(prescriptionType \?\? 'reps'\) === 'reps' \? getTopPRSet\(/.test(grid))
 }
 
 console.log('\nTHE NEXT SET COPIES THE LAST (his ruling 27 Nov 2026, "Copy the last set")')
@@ -165,7 +165,7 @@ console.log('\nTHE NEXT SET COPIES THE LAST (his ruling 27 Nov 2026, "Copy the l
     carriedRepsFor({ blank: blankWeightFor({ carry: carriedWeightFor(2, bwDone), planKg: null, lastTimeKg: 0, fallback: '0' }), nudged: false, loggedWorkingSets: bwDone, prescribedReps: '7-9' }) === '8')
   const grid = stripComments(readFileSync(join(ROOT, 'src/components/exercise/SetGrid.tsx'), 'utf8'))
   check('the grid reads its reps through this one rule (box, tick and save)',
-    /carriedRepsFor\(\{ blank, nudged: blank\.source === 'carried' && !!nudgeFor\(ref\)/.test(grid)
+    /return blankWorkingRepsFor\(\{ setNumber: ref\.setNumber, blank, nudged: blank\.source === 'carried' && !!nudgeFor\(ref\)/.test(grid)
     && (grid.match(/input\.reps \|\| blankRepsFor\(ref\)/g) ?? []).length === 2 && /placeholder=\{blankRepsFor\(ref\)\}/.test(grid))
 }
 

@@ -677,7 +677,8 @@ export function coachShortcutLabel(to: 'exercise' | 'nutrition'): string {
  * the readings are four sentences, not one sentence with a variable.
  */
 export type BestReading =
-  | { kind: 'load'; weightKg: number }
+  /** `unit`: how the kilos are counted (" per hand", load-prescription.ts loadUnitWords), so it travels with the number. */
+  | { kind: 'load'; weightKg: number; unit?: string }
   | { kind: 'added_load'; addedKg: number }
   | { kind: 'reps'; reps: number }
   /** A timed hold's best, in seconds (device test, 29 Nov 2026, B10: "Side Plank · 40 reps"). */
@@ -690,7 +691,7 @@ export type BestReading =
    * own, so someone whose best is 100kg read "95kg" labelled as a best.
    * Ashley's ruling, 17 Sep 2026, from three options.
    */
-  | { kind: 'best_set'; weightKg: number; reps: number }
+  | { kind: 'best_set'; weightKg: number; reps: number; unit?: string }
 
 /**
  * ONE ARGUMENT, NOT A METRIC AND A LOOSE NUMBER. The old signature was
@@ -703,8 +704,8 @@ export function personalBest(reading: BestReading): string {
   if (reading.kind === 'reps') return `${reading.reps} reps`
   if (reading.kind === 'hold') return `${reading.seconds} s`
   if (reading.kind === 'added_load') return `+${reading.addedKg}kg`
-  if (reading.kind === 'best_set') return `${reading.weightKg}kg × ${reading.reps}`
-  return `${reading.weightKg}kg`
+  if (reading.kind === 'best_set') return `${reading.weightKg}kg${reading.unit ?? ''} × ${reading.reps}`
+  return `${reading.weightKg}kg${reading.unit ?? ''}`
 }
 
 /**
@@ -872,21 +873,6 @@ export function blockSwapLine(until: string | null, why: 'block' | 'rotation' = 
 }
 
 /**
- * A CATALOGUE TIER IN PLAIN WORDS (runs 3-4, LOW): the swap sheet printed
- * "tier2 compound". Never a raw code on screen.
- */
-export function tierWords(tier: string | null | undefined): string {
-  switch (tier) {
-    case 'tier1_compound': return 'main compound'
-    case 'tier2_compound': return 'compound'
-    case 'tier3_isolation': return 'isolation'
-    case 'primer': return 'warm-up'
-    case 'cardio': return 'cardio'
-    default: return (tier ?? '').replace(/_/g, ' ').replace(/\btier\s*\d\b/g, '').trim() || 'exercise'
-  }
-}
-
-/**
  * THE WEIGHT IN THE BOX IS THE SET JUST DONE (H25, 10 Oct 2026). Shown under a
  * working row only when the carried number differs from the plan's, so the
  * faint figure never reads as a prescription it is not.
@@ -1030,9 +1016,10 @@ export function bestReadingOf(metric: 'load' | 'added_load' | 'reps', value: num
  * kind travels with the number now and none of them can drop it: the shape
  * they are handed has no `weightKg` to reach for.
  */
-export interface RecordFact { exerciseName: string; metric: 'load' | 'added_load' | 'reps'; value: number; setReps?: number; /** A timed hold: the value is seconds. */ hold?: boolean }
+export interface RecordFact { exerciseName: string; metric: 'load' | 'added_load' | 'reps'; value: number; setReps?: number; /** A timed hold: the value is seconds. */ hold?: boolean; /** How its kilos are counted (" per hand"). */ unit?: string }
 export function recordPhrase(pr: RecordFact): string {
-  return `${pr.exerciseName} at ${personalBest(bestReadingOf(pr.metric, pr.value, pr.setReps, pr.hold))}`
+  const reading = bestReadingOf(pr.metric, pr.value, pr.setReps, pr.hold)
+  return `${pr.exerciseName} at ${personalBest(reading.kind === 'load' || reading.kind === 'best_set' ? { ...reading, unit: pr.unit } : reading)}`
 }
 
 /**
@@ -1400,7 +1387,7 @@ export interface GoalTerms {
 export const GOAL_TERMS: Record<FitnessGoal, GoalTerms> = {
   hypertrophy: {
     noun: 'building muscle',
-    whyVolume: g => `${g} ${groupVerb(g, 'grows', 'grow')} from the work you do for it`,
+    whyVolume: g => `${g} ${groupVerb(g, 'grows', 'grow')} from the work you do for ${groupVerb(g, 'it', 'them')}`,
     whyProtein: 'muscle is built from it — under-eating protein wastes the training',
     wrongWay: 'less work for a muscle than the week before',
   },
@@ -1834,7 +1821,7 @@ export function effortLine(effort: 'easy' | 'right' | 'hard',
   if (effort === 'easy') {
     if (easyMove === 'hold') return 'From 28 weeks your weights hold, so it stays at this weight.'
     if (easyMove === 'step') return 'Next time goes up one step.'
-    if (easyMove === 'reps_first') return 'Next time keeps this weight and adds reps first: one step is a big jump here.'
+    if (easyMove === 'reps_first') return 'Next time: reps first, then the weight. One step is a big jump here.'
     return 'Next time starts heavier and finds your weight.'
   }
   if (effort === 'right') return 'Good. Keep this up and the weight goes up.'

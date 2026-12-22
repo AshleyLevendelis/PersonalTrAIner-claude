@@ -378,9 +378,12 @@ export function SlotNumericCard({
           </div>
         )
       })}
+      {/* THE SAME SOLID BUTTON AS EVERY OTHER QUESTION'S NEXT once a box is filled (22 Dec 2026): an outline that faint
+          read as switched off with all three filled in. */}
       <Button
-        variant="outline"
-        className="w-full min-h-[44px] text-sm"
+        variant={allBlank ? 'outline' : 'default'}
+        className={`w-full ${allBlank ? 'min-h-[54px] text-sm' : 'h-[54px] text-[0.9375rem] font-semibold glow-mint-box'}`}
+        data-slot-save
         disabled={busy}
         onClick={() => {
           // Never a silent no-op: an invalid Save surfaces the reasons

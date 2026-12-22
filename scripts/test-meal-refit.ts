@@ -318,8 +318,9 @@ console.log('\n9. The offer actually reaches a screen, and is gated on the verdi
   check('the Nutrition tab renders the offer', /data-testid="meal-refit-offer"/.test(nut))
   check('...with both a resize and a leave-it action',
     /'Resize them'/.test(nut) && /'Leave them'/.test(nut))
+  // A meal already eaten stays the size it was eaten, so it is not one the offer would change (22 Dec 2026).
   check('...naming every meal it would change, before and after',
-    /mealRefit\.resized\.map\(/.test(nut) && /r\.before\.calories/.test(nut) && /r\.after\.calories/.test(nut))
+    /mealRefit\.resized\.filter\(r => !loggedSlots\.includes\(r\.slot\)\)\.map\(/.test(nut) && /r\.before\.calories/.test(nut) && /r\.after\.calories/.test(nut))
   // THE HONEST HALF, pinned separately: a card that reports only successes is
   // the exact failure this whole module's describeResidue exists to prevent.
   check('...and showing what it could not fix when there is something',

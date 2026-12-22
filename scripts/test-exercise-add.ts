@@ -366,16 +366,11 @@ async function main() {
       return !m || dayGroups.has(m[1] as never)
     }))
 
-  // 2. The row's two badges are movement_pattern and mechanics_tier, and for a
-  //    handful of catalogue entries (Battle Ropes) those are the same word, so
-  //    the row printed "cardio  cardio".
-  const sheetSrc = read('src/components/exercise/AddExerciseSheet.tsx')
-  check('the catalogue really does hold an entry whose pattern and tier are one word',
-    EXERCISE_DATABASE.some(e => !e.retired
-      && e.movement_pattern.replace(/_/g, ' ') === e.mechanics_tier.replace(/_/g, ' ')),
-    EXERCISE_DATABASE.filter(e => e.movement_pattern.replace(/_/g, ' ') === e.mechanics_tier.replace(/_/g, ' ')).map(e => e.name).slice(0, 3))
-  check('...and the row de-duplicates its badges rather than printing it twice',
-    /new Set\(\[[\s\S]{0,200}movement_pattern[\s\S]{0,200}mechanics_tier/.test(strip(sheetSrc)))
+  // 2. The row printed the catalogue's own tags ("cardio  cardio" for Battle Ropes). RE-ANCHORED 22 Dec 2026: it prints
+  //    none of them; a row is the name and one plain reason (verify:everyday-screens C7 reads it on screen).
+  const sheetSrc = strip(read('src/components/exercise/AddExerciseSheet.tsx'))
+  check('a row prints none of the catalogue\'s own tags',
+    sheetSrc.length > 1000 && !/\{[^}\n]*(movement_pattern|mechanics_tier)[^}\n]*\}/.test(sheetSrc) && !/<Badge/.test(sheetSrc))
   check('a day with nothing on it suggests nothing',
     getAdditionCandidates({ ...limitedDay, exercises: [] }, limited, []).length === 0)
 

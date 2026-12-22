@@ -3,7 +3,7 @@ import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { lazyWithReload } from '@/lib/chunk-reload'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Heart, ChevronRight, ArrowRight, Footprints, Bike, Waves, Dumbbell, CalendarDays } from 'lucide-react'
+import { Heart, ChevronRight, ChevronDown, ArrowRight, Footprints, Bike, Waves, Dumbbell, CalendarDays } from 'lucide-react'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { getRecentActivityDurations, DEFAULT_ACTIVITY_MINUTES, readCardioLogs } from '@/lib/cardio-log-store'
 import { runForToday, RUN_ACTIVITY, type RunToday } from '@/lib/running'
@@ -110,8 +110,10 @@ const QUICK_ACTIVITIES = [
 ] as const
 const QUICK_RPE = 4
 
-function ActivityLogEntry({ alsoLabel = false, claimed = [] }: {
+function ActivityLogEntry({ alsoLabel = false, claimed = [], receiptsAbove = false }: {
   alsoLabel?: boolean
+  /** What was logged today is read back above the fold this sits in, so it is not said twice. */
+  receiptsAbove?: boolean
   /**
    * The activities a PRESCRIBED row on this card reads back. Each claims ONE
    * log — the same first match PlannedCardioRow takes — so a second walk
@@ -166,7 +168,7 @@ function ActivityLogEntry({ alsoLabel = false, claimed = [] }: {
         </span>
         <span className={`${MICRO} text-muted-foreground`}>{preselect ? 'optional · one tap' : 'optional'}</span>
       </div>
-      <CardioReceipts {...logged} testid="activity-logged" />
+      {!receiptsAbove && <CardioReceipts {...logged} testid="activity-logged" />}
       {/* KEYED ON THE PRE-SELECTION, so the entry starts on Walk only while
           nothing is logged and nothing else on the card asks: after a save it
           comes back with nothing chosen, and a second tap on the ✓ cannot log
@@ -236,6 +238,64 @@ function PlanActionRow({
       </span>
       <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" />
     </button>
+  )
+}
+
+/**
+ * EVERYTHING ELSE A REST DAY OFFERS, BEHIND ONE ROW (22 Dec 2026): under the optional session the card stacked a walk
+ * log, a cardio-day link, "Train anyway" and "Add an exercise", so on a day meant for rest it was hard to know what to
+ * press. Nothing is removed, and what was logged today stays in sight above the row.
+ */
+function SomethingElse({ claimed, children }: { claimed?: readonly string[] | null; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="mt-3.5" data-testid="something-else">
+      {claimed && <LoggedToday claimed={claimed} />}
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(o => !o)}
+        data-testid="something-else-toggle"
+        className="flex min-h-12 w-full items-center justify-between gap-3 border-t border-[color:var(--hairline)] px-0.5 text-left text-[0.875rem] font-semibold text-foreground"
+      >
+        Do something else today
+        <ChevronDown className={`size-4 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+      </button>
+      {open && children}
+    </div>
+  )
+}
+
+/** Today's extra activities, read back with their Undo (the fold's own rows are closed until he opens it). */
+function LoggedToday({ claimed }: { claimed: readonly string[] }) {
+  const logged = useCardioReceiptsToday(claimed)
+  if (logged.receipts.length === 0) return null
+  return <div className="mb-2 space-y-2"><CardioReceipts {...logged} testid="activity-logged" /></div>
+}
+
+/** "Make Wednesdays a cardio day": the row, then its form in the row's place. */
+function MakeCardioDay({ dayName, onAdd }: { dayName: string; onAdd: (activity: string, minutes: number, targetRpe: number) => Promise<string | null> }) {
+  const [open, setOpen] = useState(false)
+  if (open) {
+    return (
+      <div className="pt-1">
+        <Suspense fallback={null}>
+          <AddCardioSession dayName={dayName} onAdd={onAdd} onClose={() => setOpen(false)} />
+        </Suspense>
+      </div>
+    )
+  }
+  return (
+    <PlanActionRow
+      icon={CalendarDays}
+      title={`Make ${dayName}s a cardio day`}
+      /* THE PLURAL IS DELIBERATE and so is this line: executeCardioSession
+         writes a STANDING session, every one of these weekdays to the end
+         of the block. */
+      subtitle={`Every ${dayName} for the rest of this block`}
+      testid="make-cardio-day"
+      onClick={() => setOpen(true)}
+    />
   )
 }
 
@@ -327,8 +387,6 @@ export function RestDayCard({
   /** Opens the add sheet for this day (fix 11): an exercise added makes it a training day, said on the card first. */
   onAddExercise?: () => void
 }) {
-  const [cardioOpen, setCardioOpen] = useState(false)
-
   return (
     <Card className="bg-[color:var(--surface-deep)]">
       <CardContent className="pt-3.5 px-3 pb-5">
@@ -357,32 +415,15 @@ export function RestDayCard({
             change the plan — and the subtitles are what stop them reading as
             the same action twice. */}
         {(trainAnywayOptions.length > 0 || onAddCardio || onAddExercise) && (
+          <SomethingElse>
           <PlanActions>
             <TrainAnyway options={trainAnywayOptions} advice={trainAnywayAdvice} onPick={onTrainAnyway} />
             {onAddExercise && (
               <PlanActionRow icon={Dumbbell} title="Add an exercise" subtitle={`Makes ${dayName} a training day`} testid="rest-add-exercise" onClick={onAddExercise} />
             )}
-            {onAddCardio && !cardioOpen && (
-              <PlanActionRow
-                icon={CalendarDays}
-                title={`Make ${dayName}s a cardio day`}
-                /* THE PLURAL IS DELIBERATE and so is this line: executeCardioSession
-                   writes a STANDING session, every one of these weekdays to the end
-                   of the block. The old "Make Sunday a cardio day →" read like a
-                   one-off beside a link that genuinely was one. */
-                subtitle={`Every ${dayName} for the rest of this block`}
-                testid="make-cardio-day"
-                onClick={() => setCardioOpen(true)}
-              />
-            )}
-            {onAddCardio && cardioOpen && (
-              <div className="pt-1">
-                <Suspense fallback={null}>
-                  <AddCardioSession dayName={dayName} onAdd={onAddCardio} startOpen onClose={() => setCardioOpen(false)} />
-                </Suspense>
-              </div>
-            )}
+            {onAddCardio && <MakeCardioDay dayName={dayName} onAdd={onAddCardio} />}
           </PlanActions>
+          </SomethingElse>
         )}
       </CardContent>
     </Card>
@@ -560,22 +601,19 @@ export function ActiveRecoveryCard({
             screen instead of in the data. Found by the driver, on a real card. */}
         {/* THE OPTIONAL CARDIO STARTS A TIMER TOO (24 Nov 2026), and logs the same way. */}
         {tomorrow && <TomorrowPreview tomorrow={tomorrow} onPeek={onPeek} />}
-        <ActivityLogEntry alsoLabel={!!planned} claimed={planned ? [planned.activity] : cardio ? [cardio.activity] : []} />
-        {/* AN EMPTY DAY IS THE ONE YOU WANT TO FILL, and this is the card an
-            empty day actually gets. The control was on RestDayCard alone at
-            first — which only renders when the plan has NO row for the day at
-            all. A scheduled day with nothing on it comes here instead, and
-            that is precisely the day somebody means by "Wednesday is my cardio
-            day". Found by the driver, not by reading: it landed on a Tuesday
-            reading "Active recovery" with no control on it.
-            Hidden once the day HAS a prescription — there is nothing to add. */}
-        {onAddCardio && !planned && <Suspense fallback={null}><AddCardioSession dayName={workout.day} onAdd={onAddCardio} /></Suspense>}
-        {((onTrainAnyway && trainAnywayOptions.length > 0) || onAddExercise) && (
-          <PlanActions>
-            {onTrainAnyway && trainAnywayOptions.length > 0 && <TrainAnyway options={trainAnywayOptions} advice={trainAnywayAdvice} onPick={onTrainAnyway} />}
-            {onAddExercise && <PlanActionRow icon={Dumbbell} title="Add an exercise" subtitle={`Makes ${workout.day} a training day`} testid="rest-add-exercise" onClick={onAddExercise} />}
-          </PlanActions>
-        )}
+        {/* AN EMPTY RECOVERY DAY HAS NO SESSION TO LEAD WITH, so its walk log stays in sight; under a session it folds. */}
+        {!planned && !cardio && <ActivityLogEntry />}
+        <SomethingElse claimed={planned ? [planned.activity] : cardio ? [cardio.activity] : null}>
+          {(planned || cardio) && <ActivityLogEntry alsoLabel={!!planned} claimed={[(planned ?? cardio)!.activity]} receiptsAbove />}
+          {((onTrainAnyway && trainAnywayOptions.length > 0) || onAddExercise || (onAddCardio && !planned)) && (
+            <PlanActions>
+              {onTrainAnyway && trainAnywayOptions.length > 0 && <TrainAnyway options={trainAnywayOptions} advice={trainAnywayAdvice} onPick={onTrainAnyway} />}
+              {onAddExercise && <PlanActionRow icon={Dumbbell} title="Add an exercise" subtitle={`Makes ${workout.day} a training day`} testid="rest-add-exercise" onClick={onAddExercise} />}
+              {/* Not once the day HAS a prescription: there is nothing to add. */}
+              {onAddCardio && !planned && <MakeCardioDay dayName={workout.day} onAdd={onAddCardio} />}
+            </PlanActions>
+          )}
+        </SomethingElse>
       </CardContent>
     </Card>
   )
@@ -657,14 +695,16 @@ function OptionalCardioHero({ dayName, cardio, kicker, onDate, previewNote }: {
   previewNote?: string
 }) {
   const { title, detail } = optionalCardioTitle(cardio.activity)
+  // The generator's stock reason ("recovery-compatible conditioning") says nothing the banner above has not said plainly.
+  const reason = /recovery-compatible conditioning/i.test(cardio.reason ?? '') ? undefined : cardio.reason
   return (
     <PlannedSessionHero
       optional
       testid="optional-cardio"
       dayName={dayName}
       focus={title}
-      subtitle={detail}
-      planned={{ activity: cardio.activity, duration: cardio.duration, targetRpe: cardio.targetRpe, reason: cardio.reason }}
+      subtitle={detail ? detail[0].toUpperCase() + detail.slice(1) : detail}
+      planned={{ activity: cardio.activity, duration: cardio.duration, targetRpe: cardio.targetRpe, reason }}
       kicker={kicker}
       onDate={onDate}
       previewNote={previewNote}

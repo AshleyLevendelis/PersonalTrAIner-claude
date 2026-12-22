@@ -11,8 +11,8 @@ import { ArrowDown, ArrowRightLeft, ArrowUp, Ban, BookOpen, History, Info, MoreV
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { WrongExerciseSheet, type MoveUndo } from './WrongExerciseSheet'
 import { getExerciseEntry, getExerciseId } from '@/lib/exercise-db'
-import { formatRampSets, prescribedDose, formatCompletedSummary, setProgress } from '@/lib/session-derive'
-import { LoadChip, TempoChip, loadSourceLabel, type LoadSource } from './LoadChip'
+import { formatRampSets, prescribedDose, formatCompletedSummary, setProgress, rowKey } from '@/lib/session-derive'
+import { LoadChip, TempoChip, type LoadSource } from './LoadChip'
 import { ExerciseLine } from './ExerciseLine'
 import { LoadBadgeView, SetBar } from './ExerciseBar'
 import { exerciseLoadBadge } from '@/lib/exercise-week'
@@ -44,7 +44,7 @@ export interface ExerciseRowProps {
   dayName: string
   supersetLabel?: string
   loadSource: LoadSource | undefined
-  progressionNote?: { note: string; didProgress: boolean; bodyweight?: { kind: string; offerKg?: number; fromKg?: number } }
+  progressionNote?: { note: string; didProgress: boolean; assistKg?: number; /** Reps first: the reps on every set that move the weight. */ promise?: number; bodyweight?: { kind: string; offerKg?: number; fromKg?: number } }
   /**
    * A BODYWEIGHT LIFT COUNTED IN REPS (bodyweight-progression.ts, 4 Dec 2026): what opens added weight to him, for the
    * effort words and the next-set line. Null or absent on every other row.
@@ -190,19 +190,25 @@ export function ExerciseRow({
   const [explainedLoadChip, setExplainedLoadChip] = useState(false)
   const [explainedPick, setExplainedPick] = useState(false)
 
-  // BottomDock's "Start next set" action, from a different subtree, routes
-  // through this shared request rather than a prop — force-expand (the same
-  // way a manual toggle would) then focus the target set's weight input
-  // once it has painted.
+  // A TAP ON THE FINISHED REST ("Rest done · Set 3") comes from a different subtree, so it is asked for through the
+  // session: open this lift, bring that set to the middle of the screen, and put the focus on its tick. Not in the
+  // weight box: the numbers are already filled in, and the keyboard would cover the set he came for. (Until 22 Dec 2026
+  // it looked the box up by an id the grid had stopped using, so the tap opened the lift and went nowhere.)
   useEffect(() => {
     if (!requestedSetFocus || requestedSetFocus.exerciseName !== ex.name) return
     if (!expanded) {
       onToggleExpanded()
       return
     }
-    const id = `setgrid-weight-${exerciseId}-${requestedSetFocus.setNumber}`
     const raf = requestAnimationFrame(() => {
-      document.getElementById(id)?.focus()
+      const { setNumber, warmup } = requestedSetFocus
+      const key = setNumber == null ? null : rowKey({ kind: warmup ? 'warmup' : 'working', setNumber })
+      const card = document.querySelector<HTMLElement>(`[data-exercise-id="${CSS.escape(exerciseId)}"]`)
+      const tick = (key && document.getElementById(`setgrid-reps-${exerciseId}-${key}`)?.closest('[data-testid$="-row"]')?.querySelector<HTMLElement>('[data-set-tick]'))
+        || card?.querySelector<HTMLElement>('[data-next-set]')
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ;(tick ?? card)?.scrollIntoView({ block: 'center', behavior: still ? 'instant' : 'smooth' })
+      tick?.focus({ preventScroll: true })
       clearSetFocusRequest()
     })
     return () => cancelAnimationFrame(raf)
@@ -362,7 +368,7 @@ export function ExerciseRow({
           <SetBar rampTotal={rampProgress.rampTotal} rampDone={rampProgress.rampDone} workingTotal={ex.sets} workingDone={rampProgress.workingDone} />
           <span className="sr-only">
             {rampProgress.rampTotal > 0 && <span data-testid="ramp-counter">Warm-up {rampProgress.rampDone}/{rampProgress.rampTotal} </span>}
-            <span data-testid="working-counter">{extraSetsLine(rampProgress.workingDone, ex.sets) ? `Working: ${extraSetsLine(rampProgress.workingDone, ex.sets)}` : `Working ${rampProgress.workingDone}/${rampProgress.workingTotal}`}</span>
+            <span data-testid="working-counter">{extraSetsLine(rampProgress.workingDone, ex.sets) ? `Working: ${extraSetsLine(rampProgress.workingDone, ex.sets)}` : `${isMovementPrepRow(ex) ? 'Sets' : 'Working'} ${rampProgress.workingDone}/${rampProgress.workingTotal}`}</span>
           </span>
         </div>
       )}
@@ -373,9 +379,6 @@ export function ExerciseRow({
           track: the design draws none, and none of them may be lost. */}
       <div className="mt-2 space-y-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          {ex.suggested_load_kg != null && loadSourceLabel(loadSource, findingWeight) && (
-            <span className="text-[0.625rem] uppercase tracking-[.1em] text-muted-foreground">{loadSourceLabel(loadSource, findingWeight)}</span>
-          )}
           <TempoChip ex={ex} />
           {/* From 60, on her main strength lifts: up with intent, down under control (older-beginner.ts liftFastCue). */}
           {liftFastCue(profile, ex) && (
@@ -397,12 +400,17 @@ export function ExerciseRow({
               onToggleExplain={() => setExplainedLoadChip(v => !v)}
               progressionNote={progressionNote}
               calibration={findingWeight}
+              weightAbove
             />
           )}
         </div>
         {/* THE NEXT STEP ON A BODYWEIGHT LIFT, FROM HIS LOG (4 Dec 2026): LoadChip draws its note only beside a weight,
             and AddedLoadChip never drew one, so a chin-up's line had nowhere to go. An added load is OFFERED (his 1 Sep
             rule), one tap, today only. */}
+        {/* ...AND THE HELP HELD ON AN ASSISTED ONE (22 Dec 2026): the chip changes, so the line says why. */}
+        {progressionNote?.assistKg != null && (
+          <p className="text-[0.6875rem] italic leading-snug text-muted-foreground" data-testid="assistance-note">{progressionNote.note}</p>
+        )}
         {progressionNote && (progressionNote.bodyweight || ex.suggested_added_load_kg != null) && (
           <div className="flex flex-col gap-1" data-testid="bodyweight-next-step" data-kind={progressionNote.bodyweight?.kind ?? 'added'}>
             <span className={`text-[0.625rem] italic ${progressionNote.didProgress ? 'text-primary-text' : 'text-muted-foreground/80'}`}>
@@ -494,6 +502,7 @@ export function ExerciseRow({
           tourEffortPreview={tourAnchor && tourStage === TOUR_OPENS.effort}
           ignoreLastTime={easedForBreak}
           noHeavierToday={noHeavierToday}
+          repsPromise={progressionNote?.promise}
           profile={profile}
           // THE PLATE BUTTON LIVES IN EACH WEIGHT BOX (2a), and only on a
           // movement with plates: the "Plate calculator" link left the footer.

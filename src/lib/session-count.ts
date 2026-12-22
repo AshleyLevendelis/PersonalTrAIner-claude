@@ -12,7 +12,7 @@
 // ---------------------------------------------------------------------------
 import { filterLoggableSets } from './session-derive'
 import { isMovementPrepRow } from './session-duration'
-import { readRoundsOf, roundsOfLine } from './rounds-of'
+import { readRoundsOf, roundsOfLine, type RoundsNoun } from './rounds-of'
 import type { CardioLog, ExerciseSetLog, WorkoutDay } from './types'
 
 /**
@@ -43,7 +43,7 @@ export function shortOfPlan(count: { logged: number; planned: number } | null): 
 export function sessionRoundCount(
   session: Pick<WorkoutDay, 'plannedActivity'> | null | undefined,
   cardioLogs: Pick<CardioLog, 'activity_name' | 'notes'>[] | null | undefined,
-): { logged: number; planned: number } | null {
+): { logged: number; planned: number; noun: RoundsNoun } | null {
   const activity = session?.plannedActivity?.activity
   if (!activity) return null
   const log = (cardioLogs ?? []).find(l => l.activity_name === activity)
@@ -62,5 +62,5 @@ export function dayShortOfPlan(
   const sets = shortOfPlan(sessionSetCount(session, workingLogs))
   if (sets) return sets
   const r = sessionRoundCount(session, cardioLogs)
-  return r && r.logged < r.planned ? roundsOfLine(r.logged, r.planned) : null
+  return r && r.logged < r.planned ? roundsOfLine(r.logged, r.planned, r.noun) : null
 }

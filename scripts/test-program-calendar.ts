@@ -10,7 +10,7 @@
 // at one hour of the day"). Set before any date is made.
 process.env.TZ = 'Pacific/Auckland'
 import { readFileSync } from 'fs'
-import { buildProgramCalendar, calendarShortLabel, planStartDate } from '../src/lib/program-calendar'
+import { buildProgramCalendar, calendarShortLabel, monthInCell, planStartDate } from '../src/lib/program-calendar'
 import { getActiveMesocycleWeek } from '../src/lib/calculations'
 import { weekRole } from '../src/lib/week-role'
 import type { MesocycleWeek, WorkoutDay } from '../src/lib/types'
@@ -34,7 +34,8 @@ const meso: MesocycleWeek[] = Array.from({ length: 16 }, (_, i) => {
     phase_label: ['Anatomical Adaptation', 'Hypertrophy', 'Conditioning', 'Hypertrophy'][Math.floor(i / 4)],
     label: n % 4 === 0 ? 'Deload' : `Week ${n}`,
     is_deload: n % 4 === 0,
-    days: [...TRAIN.map(d => day(n, d)), { day: 'Sunday', focus: 'Easy walk', exercises: [] } as unknown as WorkoutDay],
+    days: [...TRAIN.map(d => day(n, d)), { day: 'Sunday', focus: 'Easy walk', exercises: [], plannedActivity: { activity: 'Walk', duration: 20 } } as unknown as WorkoutDay,
+      { day: 'Tuesday', focus: 'Active Recovery', exercises: [], recommendedCardio: { activity: 'Easy bike', duration: 30 } } as unknown as WorkoutDay],
   } as unknown as MesocycleWeek
 })
 
@@ -45,7 +46,9 @@ check('sixteen rows, Monday to Sunday, from the first day of the plan', rows.len
 check('each row is the next week, by date (no date twice, none skipped)', rows.every((r, i) => i === 0 || r.cells[0].date === addOne(rows[i - 1].cells[6].date)))
 check('every cell is in the plan, and its week is the row\'s', rows.every((r, i) => r.cells.every(c => c.planWeek === i + 1)))
 check('a training day carries that week\'s own session', rows[4].cells[2].focus === 'W5 Wednesday Session' && rows[4].cells[2].kind === 'train', rows[4].cells[2])
-check('a day with no session is a rest day, and a prescribed walk is an easy day', rows[0].cells[1].kind === 'rest' && rows[0].cells[6].kind === 'activity')
+check('a day with no session is a rest day, and a prescribed walk is an easy day', rows[0].cells[3].kind === 'rest' && rows[0].cells[6].kind === 'activity')
+// 22 Dec 2026 (ui-core-13): it was the session colour, so a 4-day plan looked like five sessions a week.
+check('a rest day\'s optional cardio is its own kind, never a session, and has no session word', rows[0].cells[1].kind === 'optional' && calendarShortLabel('Active Recovery', 'optional') === '', rows[0].cells[1])
 check('the deload weeks are the strip\'s deload weeks (its own reading of the week)', rows.every((r, i) => r.cells.every(c => c.deload === (weekRole(meso[i]).key === 'deload'))) && rows.some(r => r.cells[0].deload), rows.map(r => r.cells[0].deload))
 check('the block and its phase travel with the week', rows[5].cells[0].blockNumber === 2 && rows[5].cells[0].phaseLabel === 'Hypertrophy')
 
@@ -65,7 +68,13 @@ check('a plan made in the evening starts on its own date, not the next (the loca
 check('...and one made at 7:30 in the morning in New Zealand (the evening before, in UTC) starts on ITS date', planStartDate('2026-11-12T07:30:00') === '2026-11-12' && buildProgramCalendar(meso, '2026-11-12T07:30:00')[0].cells[3].planWeek === 1 && buildProgramCalendar(meso, '2026-11-12T07:30:00')[0].cells[2].kind === 'outside', planStartDate('2026-11-12T07:30:00'))
 
 console.log('\n3. Months, labels, and nothing to lay out')
-check('the first row is named with its month, and so is each row holding a 1st', rows[0].monthLabel === 'November' && rows.filter(r => r.monthLabel).map(r => r.monthLabel).join(',') === 'November,December,January,February', rows.map(r => r.monthLabel))
+// RE-ANCHORED 22 Dec 2026 (ui-core-13): the heading is the MONDAY's month, so no date ever sits under a month it is not in
+// unless its own cell, or a 1st before it in the row, says the month.
+check('the first row is named with its month, and so is each row whose Monday begins a new one', rows[0].monthLabel === 'November' && rows.filter(r => r.monthLabel).map(r => r.monthLabel).join(',') === 'November,December,January,February', rows.map(r => r.monthLabel))
+const M3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const misread: string[] = []
+for (const set of [rows, t]) { let said = ''; for (const r of set) { if (r.monthLabel) said = r.monthLabel.slice(0, 3); for (const c of r.cells) { said = monthInCell(c) ?? said; if (said !== M3[Number(c.date.slice(5, 7)) - 1]) misread.push(`${c.date} under ${said}`) } } }
+check('every date reads under its own month, across both plans', misread.length === 0, misread.slice(0, 4))
 check('a short label is the focus\'s first word; a walk reads "Easy"; rest reads nothing', calendarShortLabel('Push & Press', 'train') === 'Push' && calendarShortLabel('Easy walk', 'activity') === 'Easy' && calendarShortLabel(null, 'rest') === '' && calendarShortLabel('Conditioning circuit', 'train') === 'Condit.')
 check('no plan, or no start date, lays out nothing (the screen keeps the list)', buildProgramCalendar([], MON).length === 0 && buildProgramCalendar(meso, undefined).length === 0 && buildProgramCalendar(meso, 'not a date').length === 0)
 

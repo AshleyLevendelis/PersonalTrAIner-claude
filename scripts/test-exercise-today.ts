@@ -72,7 +72,7 @@ check('...clear of the tab bar and the home indicator',
 // three shapes and the rest card's height depends on whether the exercise
 // name wraps.
 check('...and above BottomDock, using the height the dock publishes',
-  /useBottomDockHeight\(\)/.test(today) && /dockHeightPx > 0 \? dockHeightPx \+ 12 : 0/.test(today))
+  /useBottomDockHeight\(\)/.test(today) && /safe-area-inset-bottom\) \+ \$\{dockHeightPx\}px/.test(today) && !/dockHeightPx \+ 12/.test(today))
 check('...rather than a hard-coded guess at the dock height',
   !/bottom:\s*`calc\([^`]*\+ 6[048]px/.test(today))
 // A fixed bar over the last row is the same bug in a nicer shirt.
@@ -83,10 +83,11 @@ check('the list is padded so the last row clears the bar', /className="h-\[100px
 // exercise was struck through and ticked. Ashley saw it and reported it. The
 // check now asserts what it always said it did.
 check('the bar only exists before the session starts', /status === 'idle' && \(/.test(today))
-// Finish is not duplicated into the bar: BottomDock's own comment promises it
-// stays singly owned in the hero, and two Finish buttons is how a session gets
-// closed by accident.
-check('Finish stays in the hero, one of it', (today.match(/Finish session/g) ?? []).length === 1)
+// RE-ANCHORED 22 Dec 2026 (ui-core-4): after the last set the hero's Finish was 1,240 px up the page and the fixed button
+// had vanished, so that button becomes Finish, only once every working set is logged. One Finish STEP is what guards
+// against closing a session by accident, so both must run the same one.
+check('Finish is asked in one way: the hero and the fixed button run the same step', (today.match(/Finish session/g) ?? []).length === 1
+  && /onClick=\{\(\) => requestFinish\(\)\}>Finish session/.test(today) && /onFinish=\{\(\) => requestFinish\(\)\}/.test(today))
 // RE-ANCHORED 31 Oct 2026 (tab polish, Exercise 2a): Start went BACK into the glowing card, and the fixed bar is
 // drawn only while that button has scrolled off screen — so there is never a second Start in view, and Start is
 // never out of reach, which is why it was docked on 6 Sep.
@@ -199,7 +200,8 @@ console.log('\n2. The coaching line: the most specific true thing, or nothing')
   // (findingWeight, read off isCalibrationWeek and the logged sets, never off the cue's row).
   check('the chip label is driven by the WEEK, not by which row got the cue',
     /const findingWeight = !!isCalibrationWeek && rampProgress\.workingDone < ex\.sets/.test(row) &&
-    /loadSourceLabel\(loadSource, findingWeight\)/.test(row) && /calibration=\{findingWeight\}/.test(row))
+    // RE-ANCHORED 22 Dec 2026: said once, by the chip row (the heading over it said the same words).
+    !/loadSourceLabel\(/.test(row) && /calibration=\{findingWeight\}/.test(row) && /loadSourceLabel\(source, calibration\)/.test(read('src/components/exercise/LoadChip.tsx')))
   check('...and TodayPanel passes the week to every row',
     /isCalibrationWeek: !!currentMesoWeekObj\?\.isCalibrationWeek/.test(today))
 
@@ -315,42 +317,11 @@ check('nothing on this screen calls it "Coach"',
 console.log('\n5. The rest dock: one number, the lift it belongs to, and both directions')
 // ---------------------------------------------------------------------------
 {
-  const dock = stripComments(read('src/components/BottomDock.tsx'))
-  check('the running rest row is --surface-raised, not a card',
-    /linear-gradient\(var\(--surface-raised\), var\(--surface-raised\)\)/.test(dock))
-  // THE TINT IS 28% ALPHA. Painted alone it let the exercise row underneath
-  // read straight through the dock — caught in the browser, not by tsc.
-  check('...composited over an opaque surface, not floated on the tint alone',
-    /var\(--surface-raised\)\), var\(--surface-deep\)/.test(dock))
-  // 19 Nov 2026, his "the rest timer isn't easy to see from a distance": the dock is taller and the clock about 2.25rem.
-  // Pinned as a property (a floor on each), so a later change cannot quietly shrink it back to a glance-only size.
-  const dockMinHeight = Number(/minHeight: (\d+)/.exec(dock)?.[1] ?? 0)
-  check('...at least 44px tall (the tap floor), and tall enough for the big clock', dockMinHeight >= 56)
-  // 19 Nov 2026, his "make the Rest complete bar bigger too": its words and buttons carry the same floors.
-  const doneRem = Number(/text-\[([\d.]+)rem\][^"]*"[^>]*>Rest complete</.exec(dock)?.[1] ?? 0)
-  check('the "Rest complete" words are big (at least 1.25rem), readable from a distance', doneRem >= 1.25)
-  const doneBtn = Number(/h-(\d+) flex-1 px-3 text-base font-semibold" onClick=\{handleStartNextSet\}/.exec(dock)?.[1] ?? 0)
-  check('...and "Start next set" is a full-size button (at least 44px)', doneBtn * 4 >= 44)
-  const dockClockRem = Number(/tabular-mono text-\[([\d.]+)rem\][^"]*"[^>]*>\{formatDuration\(restMs\)\}/.exec(dock)?.[1] ?? 0)
-  check('the countdown is the one big mono number: at least 2rem, readable from a distance', dockClockRem >= 2)
-  check('...and the lift sits under it rather than trailing the clock',
-    /Rest · \{restLabel\}/.test(dock) && !/· rest · \{restLabel\}/.test(dock))
-  // THE GAP THE RESTYLE CLOSED. adjustRest has always taken a negative
-  // delta; nothing on this dock ever sent one, so "I'm ready sooner" meant
-  // Skip — which also throws away the "ready for set N" prompt.
-  check('rest can be shortened, not only extended', /adjustRest\(-30\)/.test(dock))
-  check('...and is disabled when there is nothing left to take off',
-    /disabled=\{restMs <= 30_000\}/.test(dock))
-  check('...so a tap reading "a bit less" cannot flip the dock to overrun',
-    /restMs <= 30_000/.test(dock) && /const isOverrun = hasRest && restMs <= 0/.test(dock))
-  // `text-primary` became `text-primary-text` on 6 Sep 2026 when the accent
-  // split into a fill and a text step; Skip is words, so it takes the text
-  // one. The requirement is unchanged: of -30s / +30s / Skip, only Skip is
-  // in the accent.
-  check('Skip is still there and still the primary of the three',
-    /text-primary-text" onClick=\{dismissRest\}/.test(dock)
-    && /text-text-tertiary[^"]*"\s*\n?\s*disabled/.test(dock))
-  check('the elapsed fill survived the restyle', /fillFraction \* 100/.test(dock))
+  // The bar's sizes, steps, words and finished state are rendered in test:rest-bar and driven in verify:rest-bar (22 Dec
+  // 2026); what is left here is the surface it is painted on.
+  const dock = stripComments(read('src/components/RestBar.tsx'))
+  check('the rest bar is --surface-raised composited over an opaque surface, not floated on the tint alone',
+    /linear-gradient\(var\(--surface-raised\), var\(--surface-raised\)\), var\(--surface-deep\)/.test(dock))
 }
 
 // ---------------------------------------------------------------------------

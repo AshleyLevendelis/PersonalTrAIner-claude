@@ -59,7 +59,7 @@ function storeDeps(profileId: string): SmartBlockFactsDeps {
   return {
     readDays: (from, to) => getWeeklyDashboard(profileId, from, to).then(week => weekWithLocalWork(profileId, week, from, to, true)),
     readMoves: (from, to) => getSessionMovesInRangeChecked(profileId, from, to),
-    readLift: name => getExerciseHistory(profileId, getExerciseId(name), 300, { strict: true, localDates: true }),
+    readLift: name => getExerciseHistory(profileId, getExerciseId(name), 300, { strict: true, localDates: true, progression: true }),
     readLastSession: before => getLastWorkingSessionDate(profileId, before, undefined, { strict: true }),
     pausedSince: () => planPausedSince(profileId),
   }

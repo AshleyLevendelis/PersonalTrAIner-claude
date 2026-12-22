@@ -1,7 +1,7 @@
 import { getActiveMesocycleWeek } from './calculations'
 import { addDays, dayNameOf, daysBetween } from './session-move'
 import { weekRole } from './week-role'
-import type { MesocycleWeek } from './types'
+import type { MesocycleWeek, WorkoutDay } from './types'
 
 // ---------------------------------------------------------------------------
 // THE PROGRAM AS A CALENDAR (10 Nov 2026). Ashley, on the Full Program screen: "I would also like the option to see
@@ -15,7 +15,8 @@ import type { MesocycleWeek } from './types'
 // which already reads them for the live week.
 // ---------------------------------------------------------------------------
 
-export type CalendarDayKind = 'train' | 'activity' | 'rest' | 'outside'
+/** 'activity' is a cardio day the plan counts as a session; 'optional' is a rest day's cardio, never owed. */
+export type CalendarDayKind = 'train' | 'activity' | 'optional' | 'rest' | 'outside'
 
 export interface ProgramCalendarCell {
   /** YYYY-MM-DD, local. */
@@ -37,7 +38,7 @@ export interface ProgramCalendarCell {
 export interface ProgramCalendarRow {
   /** The Monday the row starts on. */
   monday: string
-  /** A month name when this row holds the 1st of a month or is the first row, else null. */
+  /** The month of the row's Monday, when it is not the month already named above. A 1st later in the row names its own. */
   monthLabel: string | null
   cells: ProgramCalendarCell[]
 }
@@ -82,7 +83,7 @@ export function buildProgramCalendar(mesocycle: MesocycleWeek[] | undefined, pla
       const planWeek = getActiveMesocycleWeek(planCreatedAt, new Date(`${date}T12:00:00`), totalWeeks)
       const week = mesocycle.find(w => w.week_number === planWeek)
       const day = week?.days.find(d => d.day === dayName)
-      const kind: CalendarDayKind = !day ? 'rest' : day.exercises.length > 0 ? 'train' : 'activity'
+      const kind: CalendarDayKind = calendarDayKind(day)
       cells.push({
         date,
         dayName,
@@ -96,19 +97,32 @@ export function buildProgramCalendar(mesocycle: MesocycleWeek[] | undefined, pla
         kind,
       })
     }
-    // A month is named on the first row, and on the row that holds its 1st.
-    const firstOfMonth = cells.find(c => c.dayOfMonth === 1)
-    const month: number | null = firstOfMonth ? Number(firstOfMonth.date.slice(5, 7)) - 1 : monthShown === null ? Number(cells[0].date.slice(5, 7)) - 1 : null
-    const monthLabel = month !== null && month !== monthShown ? MONTHS[month] : null
-    if (month !== null) monthShown = month
+    // THE MONTH ABOVE A ROW IS ITS MONDAY'S (22 Dec 2026): "November" sat over 26 October to 1 November, so 26 October
+    // read as 26 November. A 1st in the middle of a row says its month in its own cell (monthInCell).
+    const month = Number(monday.slice(5, 7)) - 1
+    const monthLabel = month !== monthShown ? MONTHS[month] : null
+    monthShown = month
     rows.push({ monday, monthLabel, cells })
   }
   return rows
 }
 
+/** A day of the plan as the calendar colours it. A rest day's optional cardio is a rest day (his 25 Nov 2026 request). */
+export function calendarDayKind(day: Pick<WorkoutDay, 'exercises' | 'plannedActivity' | 'recommendedCardio'> | null | undefined): CalendarDayKind {
+  if (!day) return 'rest'
+  if (day.exercises.length > 0) return 'train'
+  if (day.plannedActivity) return 'activity'
+  return day.recommendedCardio ? 'optional' : 'rest'
+}
+
+/** "Nov", for the cell of a 1st that is not under its own month's heading. */
+export function monthInCell(cell: Pick<ProgramCalendarCell, 'date' | 'dayOfMonth' | 'dayName'>): string | null {
+  return cell.dayOfMonth === 1 && cell.dayName !== 'Monday' ? MONTHS_SHORT[Number(cell.date.slice(5, 7)) - 1] : null
+}
+
 /** The short word a calendar cell has room for: the focus's first word ("Push & Press" -> "Push"). */
 export function calendarShortLabel(focus: string | null, kind: CalendarDayKind): string {
-  if (kind === 'rest' || kind === 'outside') return ''
+  if (kind === 'rest' || kind === 'optional' || kind === 'outside') return ''
   if (kind === 'activity') return 'Easy'
   const first = (focus ?? '').trim().split(/[\s&,/+-]+/).filter(Boolean)[0] ?? ''
   return first.length > 7 ? `${first.slice(0, 6)}.` : first

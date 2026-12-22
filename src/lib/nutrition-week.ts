@@ -69,7 +69,7 @@ export function macroEnergySplit(protein: number, carbs: number, fat: number): {
 
 /** "1,410 left" or "120 over", from the phrasebook's own left-or-over, with the number grouped as the screen prints it. */
 export function leftOrOverLabel(target: number, value: number, unit = ''): { amount: string; word: 'left' | 'over'; text: string } {
-  const [n, word] = kcalLeftOrOver(target - value).split(' ') as [string, 'left' | 'over']
+  const [n, word] = kcalLeftOrOver(Math.round(target) - Math.round(value)).split(' ') as [string, 'left' | 'over']
   const amount = Number(n).toLocaleString('en-GB')
   return { amount, word, text: `${amount}${unit} ${word}` }
 }
