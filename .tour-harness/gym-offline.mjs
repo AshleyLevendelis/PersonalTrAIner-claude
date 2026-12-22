@@ -152,6 +152,9 @@ for (let i = 0; i < 80; i++) {
   await clickAt(`document.querySelector('[data-next-set-button]')`); taps++
   // A second press inside a second is a thumb bounce and ignored (28 Nov 2026): a real next set waits longer than that.
   await wait(1100)
+  // A typed weight far from today's own number is asked about once before it is saved (22 Dec 2026, the 10 kg above under
+  // a 45 kg row): that press saved nothing, and the next one is his answer. It counts only when the question is on screen.
+  if ((await ev(`document.querySelector('[data-next-set-button]')?.textContent ?? ''`)).trim() === label && (await ev(`!!document.querySelector('[data-testid="weight-warning"]')`))) taps--
   if (await ev(`!!(${byText('/^Skip/')})`)) { await clickAt(byText('/^Skip/')); await wait(120) }
 }
 await wait(1200)
