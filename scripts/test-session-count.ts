@@ -10,6 +10,7 @@ import { readFileSync } from 'fs'
 import { join } from 'path'
 import { sessionSetCount, shortOfPlan } from '../src/lib/session-count'
 import { setProgress, plannedSetProgress, computeSessionSummary, computeOffPlanWork, whatYouDid } from '../src/lib/session-derive'
+import { trainedPlan } from '../src/lib/session-review'
 import { summariseTodayWork, todayWorkTotals } from '../src/lib/chat-plan-context'
 import { dayLabel, swappedWords } from '../src/lib/week-glyphs'
 import type { ExerciseSetLog, WorkoutDay } from '../src/lib/types'
@@ -68,6 +69,7 @@ console.log('\n1a. A circuit\'s light sets of a lift on the plan tick nothing (2
   }
   check('THE CARD, HOME, THE FINISH CHECK, THE SUMMARY AND THE COACH ALL COUNT HIS ONE SET', Object.values(all).every(v => v === 1), all)
   check('...and the summary has no extra sets and none of the circuit\'s kilos', s.extraSets === 0 && s.totalVolumeKg === computeSessionSummary(real, rows, '', '').totalVolumeKg, s)
+  check('...and a day with nothing but the circuit on it is not a day he trained his plan, to the coach', trainedPlan({ logs: day.filter(l => l.circuit), own: [] }) === false && trainedPlan({ logs: day, own: [] }) === true)
   check('...nor does it raise an "Additional work" card, or a line in what he did', computeOffPlanWork([], day, new Set(['bench', 'row', 'curl']), x => x).length === 0 && whatYouDid(day).map(w => w.name).join() === 'Bench Press' && summariseTodayWork({ session, logs: day })!.added.length === 0)
 }
 

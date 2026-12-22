@@ -395,7 +395,7 @@ console.log('\n13. Work and rest are told apart in every theme, with every accen
   check(`WORK AND REST at least ${PHASE_GAP} apart, and rest clear of get-ready and done, in all ${pairs} theme and accent pairs`, pairs === 279 && near.length === 0, near.slice(0, 6))
   check('what is printed on rest reads at 4.5:1 in every one', unread.length === 0, unread.slice(0, 6))
   check('the gap check still fires on Golden as it was (both brown)', deltaE('#8E5400', '#A85F00') < PHASE_GAP)
-  check('the timer, its card and its session strip all take rest from that one colour', ['RoundField', 'RoundCard', 'ProtocolChips', 'RoundTimerSheet', 'round-phase'].every(f => !/(?:bg|background|boxShadow)[^\n]*(?<!12%[^\n]*)var\(--role-warn\)(?! 12%)/.test(readFileSync(join(ROOT, `src/components/timers/${f}.${f === 'round-phase' ? 'ts' : 'tsx'}`), 'utf8'))))
+  check('the timer, its card and its session strip all take rest from that one colour', ['RoundField', 'RoundCard', 'ProtocolChips', 'RoundTimerSheet', 'round-phase'].every(f => !/rest: [^\n]*--role-warn|(?:bg|background|boxShadow)[^\n]*(?<!12%[^\n]*)var\(--role-warn\)(?! 12%)/.test(readFileSync(join(ROOT, `src/components/timers/${f}.${f === 'round-phase' ? 'ts' : 'tsx'}`), 'utf8'))))
 }
 check('the paper rule no longer sets the ring colours (the theme does, after it)', !/\[data-canvas="light"\]\s*\{[^}]*--chart-/.test(css))
 

@@ -18,7 +18,7 @@
 // phone that saved it; the score's own record of its circuit sets is then what marks them.
 // ---------------------------------------------------------------------------
 import { supabase } from './supabase'
-import { CIRCUIT_SCORES_KEY as KEY, CIRCUIT_SET_FROM, isCircuitNumber } from './circuit-sets'
+import { CIRCUIT_SCORES_KEY as KEY, CIRCUIT_SET_FROM } from './circuit-sets'
 import { DESIGNER_WORDS } from './designer-words'
 import type { EffortKey } from './cardio-effort'
 import { readCircuitNote } from './circuit-note'
@@ -505,7 +505,7 @@ export function planCircuitSets(args: {
     const id = args.idOf(e.name)
     if (!id) return
     const rounds = roundsOfStation(args.config, args.score, k)
-    const taken = [...args.takenOn(id).filter(isCircuitNumber), ...out.filter(o => o.exerciseId === id).map(o => o.setNumber)]
+    const taken = [...args.takenOn(id), ...out.filter(o => o.exerciseId === id).map(o => o.setNumber)]
     let next = Math.max(CIRCUIT_SET_FROM - 1, ...taken) + 1
     for (let r = 0; r < rounds; r++) out.push({ exerciseId: id, exerciseName: e.name, setNumber: next++, weightKg: e.kg, reps: Math.round(e.value) })
   })

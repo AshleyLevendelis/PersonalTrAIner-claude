@@ -122,6 +122,8 @@ const saidOf = name => ev(`(() => { const r = ${lift(name)}; if (!r) return null
 await openLift('Barbell Squats')
 const said = [await saidOf('Barbell Squats'), await saidOf('Incline Dumbbell Press')]
 check('B6. an open lift says where its weight came from once, in words he can read (12px, 4.5:1)', said.every(s => s && (s.source || s.note) && s.from <= 1 && s.small.every(n => n >= 12) && s.read.every(n => n >= 4.5)), said)
+const notes = await ev(`$all('[data-testid="load-note"]').map(n => ({ said: n.innerText.trim(), times: document.body.innerText.split(n.innerText.trim()).length - 1 }))`)
+check('B8. ...and the trainer\'s line at the top does not say an open lift\'s sentence over again', notes?.length >= 1 && notes.every(n => n.said && n.times === 1), notes)
 // THE NEXT SET'S TICK HAS AN EDGE IN EVERY THEME: on light ones it had a glow and no line, so it looked switched off.
 const tickEdge = await ev(`(async () => { const b = ${row('Barbell Squats')}?.querySelector('button[aria-label^="Save set"]'); if (!b) return null; const was = document.documentElement.dataset.theme, out = []
   for (const t of ${JSON.stringify(THEMES)}) { document.documentElement.dataset.theme = t; await new Promise(r => setTimeout(r, 200)); const c = getComputedStyle(b), pg = $rgb('#000', getComputedStyle(document.body).backgroundColor); out.push({ t, w: parseFloat(c.borderTopWidth), r: $ratio($rgb('#000', getComputedStyle(document.body).backgroundColor, c.borderTopColor), pg) }) }
