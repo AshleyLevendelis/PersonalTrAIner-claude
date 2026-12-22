@@ -12,7 +12,7 @@ import { countsAsSessionLog } from '@/lib/rounds-of'
 import { isPausedOn, planPausedSince } from '@/lib/plan-pause'
 import { isMovementPrepRow } from '@/lib/session-duration'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getWeeklyDashboard, getSessionMovesInRange, type WeeklyDashboardDay } from '@/lib/daily-tracking'
+import { getWeeklyDashboard, getSessionMovesInRangeChecked, type WeeklyDashboardDay } from '@/lib/daily-tracking'
 import { subscribeSetLogView } from '@/lib/set-log-store'
 import { subscribeCardioLogStore } from '@/lib/cardio-log-store'
 import { weekWithLocalWork } from '@/lib/week-local-work'
@@ -429,17 +429,22 @@ export function useTrainingWeek(
     if (kept && knownRef.current !== key) { setDashboard(weekWithLocalWork(profileId, kept, from, to, false)); knownRef.current = key; setKnownFor(key) }
     Promise.all([
       getWeeklyDashboard(profileId, from, to),
-      // Never rejects — it logs and returns what it has, so one failing read
-      // cannot blank the whole strip.
-      getSessionMovesInRange(profileId, from, to).catch(err => {
+      // Never rejects, so one failing read cannot blank the whole strip; it SAYS whether it failed (below).
+      getSessionMovesInRangeChecked(profileId, from, to).catch(err => {
         console.error('useTrainingWeek: reading session moves failed', err)
-        return [] as SessionMove[]
+        return { moves: [] as SessionMove[], failed: true }
       }),
     ])
       // WITH THIS PHONE'S OWN WORK ON TOP (week-local-work.ts): sets still waiting to send and a session finished
       // offline are part of the week the moment they are logged. A read that FAILS no longer leaves the week as it
       // was before the workout: the phone's own copy is laid over what the screen held.
-      .then(([week, wk]) => { keepWeek(profileId, from, to, week); setDashboard(weekWithLocalWork(profileId, week, from, to, true)); setMoves(wk); knownRef.current = key; setKnownFor(key); setReadFor(key) })
+      // MOVES THAT COULD NOT BE READ ARE NOT "NO MOVES" (22 Dec 2026): the moves in hand stand and the week does not count
+      // as read, or a session moved and trained reads as missed on the day it left.
+      .then(([week, wk]) => {
+        setDashboard(weekWithLocalWork(profileId, week, from, to, true))
+        if (!wk.failed) { keepWeek(profileId, from, to, week); setMoves(wk.moves); knownRef.current = key; setKnownFor(key); setReadFor(key) }
+        else setReadFor(null)
+      })
       // A failed read keeps what the screen holds: the kept copy drawn above, else the last answer.
       .catch(err => { console.error(err); setReadFor(null); setDashboard(prev => weekWithLocalWork(profileId, prev, from, to, false)) })
       .finally(() => setLoading(false))
@@ -474,12 +479,24 @@ export function useTrainingWeek(
   const monday = windowStart ? new Date(windowStart + 'T12:00:00')
     : sessionDate ? mondayOf(new Date(sessionDate + 'T12:00:00')) : new Date(getAppNow(profileId))
   const windowKey = `${profileId}|${getLocalDateString(monday)}|${getLocalDateString(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6, 12))}`
-  const days = buildTrainingWeekDays({ monday, today: sessionDate, plan, mesocycle, planCreatedAt, dashboard, moves, loading: loading && knownFor !== windowKey, pausedSince: planPausedSince(profileId) })
+  const built = buildTrainingWeekDays({ monday, today: sessionDate, plan, mesocycle, planCreatedAt, dashboard, moves, loading: loading && knownFor !== windowKey, pausedSince: planPausedSince(profileId) })
+
+  // The read failed and nothing is known about this week yet: no day of it is called missed.
+  const days = !loading && knownFor !== windowKey ? unreadWeek(built) : built
 
   const { sessionsDone, sessionsPlanned, sessionsLeft } = tallyWeek(days, sessionDate)
   /** True when this week was read from the server this time and nothing is in flight: safe to act on. */
   const readOk = !loading && readFor === windowKey
   return { days, sessionsDone, sessionsPlanned, sessionsLeft, loading, refresh, moves, readOk }
+}
+
+/**
+ * A WEEK NOTHING IS KNOWN ABOUT (its read failed, and this phone keeps no copy): a day with nothing on it is 'due', as
+ * it is while loading, never 'missed' (22 Dec 2026). A failed read had drawn every past day missed, and the coach said
+ * "yesterday's session didn't happen" off it. What the phone itself holds (its own unsent sets) stands.
+ */
+export function unreadWeek(days: TrainingWeekDay[]): TrainingWeekDay[] {
+  return days.map(d => (d.state === 'missed' && !d.markedMissed ? { ...d, state: 'due' as const } : d))
 }
 
 /** The week's "N of M done · K to go", from its days. One function, so no screen counts a second way. */
@@ -493,6 +510,13 @@ export function tallyWeek(days: TrainingWeekDay[], today: string): { sessionsDon
     // gone. What is left is today's unfinished session and the days after it.
     sessionsLeft: trainingDays.filter(d => d.state === 'due' || (d.state === 'partial' && d.date === today)).length,
   }
+}
+
+/** NOT READ IS NOT "NO MOVES" (22 Dec 2026): a moved session would count as missed. Both readers' callers catch and say nothing. */
+async function movesOrThrow(profileId: string, from: string, to: string): Promise<SessionMove[]> {
+  const read = await getSessionMovesInRangeChecked(profileId, from, to)
+  if (read.failed) throw new Error('moves not read')
+  return read.moves
 }
 
 /**
@@ -520,7 +544,7 @@ export async function readTrainingWeeks(
   const to = getLocalDateString(sunday)
   const [dashboard, readMoves] = await Promise.all([
     getWeeklyDashboard(profileId, from, to).then(week => weekWithLocalWork(profileId, week, from, to, true)),
-    getSessionMovesInRange(profileId, from, to).catch(() => [] as SessionMove[]),
+    movesOrThrow(profileId, from, to),
   ])
   const moves = [...readMoves, ...knownMoves.filter(m => !readMoves.some(r => r.fromDate === m.fromDate))]
   const build = (m: Date) => buildTrainingWeekDays({ monday: m, today, plan, mesocycle, planCreatedAt, dashboard, moves, loading: false, pausedSince: planPausedSince(profileId) })
@@ -549,7 +573,7 @@ export async function readTrainingWeeksBack(
   const to = getLocalDateString(sunday)
   const [dashboard, readMoves] = await Promise.all([
     getWeeklyDashboard(profileId, from, to).then(week => weekWithLocalWork(profileId, week, from, to, true)),
-    getSessionMovesInRange(profileId, from, to).catch(() => [] as SessionMove[]),
+    movesOrThrow(profileId, from, to),
   ])
   const moves = [...readMoves, ...knownMoves.filter(m => !readMoves.some(r => r.fromDate === m.fromDate))]
   return mondays.map(m => buildTrainingWeekDays({ monday: m, today, plan, mesocycle, planCreatedAt, dashboard, moves, loading: false, pausedSince: planPausedSince(profileId) }))

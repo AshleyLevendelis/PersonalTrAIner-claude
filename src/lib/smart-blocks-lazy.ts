@@ -15,6 +15,9 @@ function lazyQuietKey(a: Pick<SmartBlocksAppInput, 'paused' | 'profile'>): strin
   return `${a.paused ? 'P' : '-'}${isPregnant(a.profile) ? 'G' : '-'}${redFlag ? 'R' : '-'}`
 }
 
+/** Said when an offer is turned down on either surface, so an Exercise card already drawn asks again. */
+export const SMART_BLOCKS_CHANGED = 'smart-blocks-changed'
+
 /** How long an Apply can be put back (the plan-update rule). */
 export const SMART_BLOCK_UNDO_MS = 10 * 60 * 1000
 
@@ -50,6 +53,7 @@ export function makeLazySmartBlocks(a: SmartBlocksAppInput): SmartBlockControlle
       a.memory.dismissed.add(`any:week${a.liveWeek}`)
       a.memory.trial = undefined
       if (a.profile.id) rememberDismissed(a.profile.id, a.memory.dismissed)
+      try { window.dispatchEvent(new Event(SMART_BLOCKS_CHANGED)) } catch { /* no window (a gate) */ }
     },
     canUndo: undoable,
     lastApplied: () => (undoable() ? a.memory.landing!.text : null),

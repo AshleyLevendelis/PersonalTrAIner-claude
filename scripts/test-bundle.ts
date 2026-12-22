@@ -317,8 +317,10 @@ console.log('\n1. The libraries are cached separately from the app')
   // card, the quiet stations and the title in the plan engine; the block itself is in the workout screen's own chunk):
   // MEASURED 607 / 763 / 2023 / 4476 here, so +1 each.
   // MERGED 21 Dec 2026 (L1, U1, D1, O1, W9 and S1 onto main together): measured on the merge 608 / 764 / 2027 / 4488, so +1 each.
-  headroom('a deploy re-downloads', appGzip, 609, 'kB gzipped')
-  check(`a deploy re-downloads ${appGzip} kB gzipped, under 609`, appGzip < 609, appGzip)
+  // THE BUDGET MOVED, 22 Dec 2026: 609 -> 610, for the unread-sessions fix (a failed read is never "missed"; a "Not now"
+  // heard on both surfaces): main measured in a worktree the same day 608 (1 left), MEASURED 609 with it, so 610.
+  headroom('a deploy re-downloads', appGzip, 610, 'kB gzipped')
+  check(`a deploy re-downloads ${appGzip} kB gzipped, under 610`, appGzip < 610, appGzip)
 }
 
 console.log('\n2. Two screens no ordinary load needs are not in it')

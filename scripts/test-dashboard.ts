@@ -114,6 +114,8 @@ function fakeFrom(table: string) {
       filters.push(r => vs.includes(r[c])); return api
     },
     is: (c: string, v: unknown) => { filters.push(r => (v === null ? r[c] == null : r[c] === v)); return api },
+    // The moves read asks .not(moved_to_date, 'is', null). Missing here, that read always failed, and was taken for "no moves".
+    not: (c: string, _op: string, v: unknown) => { filters.push(r => (v === null ? r[c] != null : r[c] !== v)); return api },
     gte: (c: string, v: unknown) => { filters.push(r => cmp(r[c], v) >= 0); return api },
     lte: (c: string, v: unknown) => { filters.push(r => cmp(r[c], v) <= 0); return api },
     order: (c: string, opts?: { ascending?: boolean }) => { orders.push([c, opts?.ascending !== false]); return api },
