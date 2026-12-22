@@ -9,6 +9,10 @@
 //   D. a paused plan draws no card
 //   E. the coach's propose_block_decision (the model's turn stubbed at the fetch boundary) shows the same words and
 //      Apply saves through the same controller
+//   F. "Not now" on the coach's card is remembered for Exercise (22 Dec 2026); G. "Move on" on Exercise is remembered for
+//      the coach, and a card already in the chat then applies nothing; both also after the app is opened again
+//   H. the last block's sessions could not be READ: no "holding steady" line, no held sets, no offer, no day called
+//      missed; the same person read normally gets the line (the case binds), and so does the open after the failed one
 // WHAT THIS DOES NOT PROVE: what the real model calls, or anything on a phone app (heart rate, sleep).
 // PORT 9947, its own.
 // ---------------------------------------------------------------------------
@@ -130,6 +134,72 @@ await shoot('smart-blocks-chat')
 const applied = await ev(`(() => { const c = [...document.querySelectorAll('[data-testid="proposal-card"]')].pop(); const b = c && [...c.querySelectorAll('button')].find(x => /^(Apply|Yes|Repeat)/i.test((x.textContent || '').trim())); if (!b) return false; b.click(); return true })()`)
 check('E3. Apply taps', applied)
 check('E4. the plan is saved four weeks longer, through the same controller', await until(async () => (await savedWeeks()) === 20, 15000), await savedWeeks())
+
+const ask = async () => {
+  await until(() => has('textarea'), 15000)
+  await ev(`(() => { const t = document.querySelector('textarea'); (${setValue})(t, 'How did my block go?') })()`)
+  await wait(300)
+  await ev(`(() => { const b = [...document.querySelectorAll('button')].find(x => /send/i.test(x.getAttribute('aria-label') || '')); b && b.click() })()`)
+}
+const goTab = name => ev(`(() => { const b = [...document.querySelectorAll('nav button, nav a')].find(x => new RegExp(${J(name)}, 'i').test((x.getAttribute('aria-label') || '') + ' ' + (x.textContent || ''))); if (!b) return false; b.click(); return true })()`)
+const cardButton = re => ev(`(() => { const c = [...document.querySelectorAll('[data-testid="proposal-card"]')].pop(); const b = c && [...c.querySelectorAll('button')].find(x => ${re}.test((x.textContent || '').trim())); if (!b) return false; b.click(); return true })()`)
+const keptNo = () => ev(`(Object.entries(localStorage).find(([k]) => k.startsWith('fitplan_smart_blocks_dismissed'))?.[1]) ?? ''`)
+
+console.log('\nF. "Not now" on the coach\'s card, then Exercise')
+await ev(`(() => { try { localStorage.clear() } catch {} })()`)
+await open('&block-half', 'chat')
+await ask()
+check('F1. the coach draws the card', await until(() => has('[data-testid="proposal-card"]'), 20000))
+check('F2. "Not now" taps', await cardButton('/^(Not now|Move on)/i'))
+check('F3. it is remembered on this phone, for that block', await until(async () => /repeat_block:block1/.test(await keptNo()), 8000), await keptNo())
+await goTab('Exercise')
+await wait(4000)
+check('F4. Exercise is open and does not make the same offer', /exercise/.test(await ev('location.hash')) && !(await has('[data-testid="smart-block-offer"]')))
+await shoot('smart-blocks-chat-declined')
+await open('&block-half')
+check('F5. nor after the app is opened again', !(await has('[data-testid="smart-block-offer"]')))
+
+console.log('\nG. "Move on" on Exercise, then the coach')
+await ev(`(() => { try { localStorage.clear() } catch {} })()`)
+await open('&block-half', 'chat')
+await ask()
+check('G1. a card is up in the chat', await until(() => has('[data-testid="proposal-card"]'), 20000))
+await goTab('Exercise')
+check('G2. Exercise makes the same offer (nobody has answered yet)', await until(() => has('[data-testid="smart-block-offer"]'), 20000))
+await tap('[data-testid="smart-block-no"]')
+await wait(500)
+const weeksBefore = await savedWeeks()
+await goTab('Chat|Coach')
+await wait(800)
+check('G3. the older chat card, tapped, applies nothing', (await cardButton('/^(Apply|Yes|Repeat)/i')) && (await wait(2500), (await savedWeeks()) === weeksBefore), await savedWeeks())
+const cards = await ev(`document.querySelectorAll('[data-testid="proposal-card"]').length`)
+await ask()
+await wait(4000)
+check('G4. asked again, the coach does not make the offer again', (await ev(`document.querySelectorAll('[data-testid="proposal-card"]').length`)) === cards && /nothing to change/i.test(await text('body')))
+await shoot('smart-blocks-screen-declined')
+
+console.log('\nH. The last block\'s sessions could not be read')
+const HOLD = /volume's holding steady/
+// Days the strip calls missed, by its own spoken labels.
+const missedDays = () => ev(`[...document.querySelectorAll('[aria-label]')].filter(n => /\\bmissed\\b/i.test(n.getAttribute('aria-label'))).length`)
+const heldWeeks = () => ev(`(window.__fakeDb?.mesocycle_weeks ?? []).filter(w => /Keeping your volume steady/.test(w.coach_note || '')).length`)
+await ev(`(() => { try { localStorage.clear() } catch {} })()`)
+await open('&block-half', 'dashboard')
+check('H1. (binds) read normally, about a third done: Home says the volume is holding, and it is saved', await until(async () => HOLD.test(await text('body')), 8000) && (await heldWeeks()) === 4, await heldWeeks())
+await ev(`(() => { try { localStorage.clear() } catch {} })()`)
+await open('&block-half&fail-read=workout_sessions', 'dashboard')
+await wait(2500)
+check('H2. NOT READ: Home says nothing about holding his volume', !HOLD.test(await text('body')))
+check('H3. ...and no week is saved with held sets', (await heldWeeks()) === 0, await heldWeeks())
+check('H5. Home\'s week strip calls no day missed', (await missedDays()) === 0, await missedDays())
+await shoot('smart-blocks-unread-home')
+await goTab('Exercise')
+await wait(3500)
+check('H4. Exercise is open, with no offer built on it', /exercise/.test(await ev('location.hash')) && !(await has('[data-testid="smart-block-offer"]')))
+await shoot('smart-blocks-unread-exercise')
+await open('&block-half', 'dashboard')
+check('H6. the next open, read: it is decided then', await until(async () => HOLD.test(await text('body')), 8000) && (await heldWeeks()) === 4, await heldWeeks())
+check('H7. (binds) and read, the same strip does call the two untrained days missed', await until(async () => (await missedDays()) > 0, 10000), await missedDays())
 
 check('Z. no page errors', pageErrors.length === 0, pageErrors)
 console.log(`\n${ran} checks ran, ${failures} failed`)

@@ -1557,7 +1557,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     d.setDate(d.getDate() - 1)
     return getLocalDateString(d)
   })()
-  const missedYesterday = trainingWeek.loading
+  // ONLY OFF A WEEK READ THIS TIME (22 Dec 2026): a failed read, or an older kept copy, cannot say a session did not happen.
+  const missedYesterday = !trainingWeek.readOk
     ? null
     : missedYesterdayFrom(trainingWeek.days, yesterdayDate, liveWeekDays)
 
@@ -11339,6 +11340,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // "NOT NOW" ON THE READINESS CARD IS HIS ANSWER FOR TODAY (the lead's review, item 7): kept like the screen's "Train as
     // planned", so a later turn never rebuilds the card from this morning's taps.
     if (msg.pendingAction.kind === 'propose_readiness_lighter') readiness?.decline()
+    // "NOT NOW" ON A BLOCK CARD IS "MOVE ON" ON EXERCISE (22 Dec 2026): the one controller remembers it, so the screen
+    // does not make the offer he has just turned down. The key is the card's own, off its row.
+    if (msg.pendingAction.kind === 'propose_block_decision') {
+      const key = await getPendingAction(msg.pendingAction.id).then(r => r?.payload?.key).catch(() => null)
+      if (typeof key === 'string') smartBlocks?.decline(key)
+    }
     await declinePendingAction(msg.pendingAction.id)
     setMessages(prev => prev.map((m, i) =>
       i === msgIndex && m.pendingAction ? { ...m, pendingAction: { ...m.pendingAction, status: 'declined' } } : m

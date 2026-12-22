@@ -15,6 +15,7 @@
  *   4. a prescribed walk can be missed, moved or rested like any session
  *   5. a coach Undo that does not save says so
  *   6. a coach change that does not save leaves the plan on screen as it was
+ *   9. a read that failed is not known: never a missed session, on the strip, on Home or in the coach's week
  */
 
 // --- Environment shims (before importing any lib modules) -------------------
@@ -89,7 +90,7 @@ async function main() {
     ;(globalThis as Record<string, unknown>).__failWrite = undefined
     ;(globalThis as Record<string, unknown>).__netDown = undefined
   }
-  const { readTrainingWeeks, tallyWeek } = await import('../src/hooks/useTrainingWeek')
+  const { readTrainingWeeks, readTrainingWeeksBack, tallyWeek } = await import('../src/hooks/useTrainingWeek')
   const { loadDashboardData } = await import('../src/lib/dashboard-data')
   const track = await import('../src/lib/daily-tracking')
   const { dayVerbs } = await import('../src/lib/day-verbs')
@@ -464,6 +465,46 @@ async function main() {
     /const todaySession = greetDays\.find\(/.test(chat) && /greetDays = mesocycle\.find\(w => w\.week_number === greetWeek\)/.test(chat) && !/const todaySession = exercisePlan\.find/.test(chat))
   check('ADD AND REMOVE APPLY THE SCOPE SHE TAPPED ("Rest of block" applied today only)',
     /addPayload = \{[^}]*\.\.\.\(editedScope === 'permanent'/.test(chat) && /executeExerciseRemove\(profile, mesocycle, editPayload/.test(chat))
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // 9. A READ THAT FAILED IS NOT KNOWN, NEVER "MISSED" (22 Dec 2026).
+  console.log('\n9. A failed read is never a missed session')
+  {
+    const srcOf = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1')
+    const { unreadWeek } = await import('../src/hooks/useTrainingWeek')
+    const g = globalThis as unknown as { __failRead?: (t: string) => boolean }
+    fresh()
+    // Monday's session moved to Wednesday and trained there.
+    await track.setSessionMove(PID, MON, WED)
+    trained(WED)
+    setDevClockOverride(PID, FRI, '12:00')
+    const good = await readTrainingWeeks(PID, FRI, PLAN, meso(PLAN), PLAN_CREATED)
+    check('(binds: read, the moved session is Wednesday\'s and Monday is not missed)', good.thisWeek[0].state !== 'missed' && good.thisWeek[2].state === 'done', good.thisWeek.map(d => d.state))
+    // Only the two MOVES reads fail (the third and later reads of the table); the week's own sessions still answer.
+    let n = 0
+    const quiet = console.error
+    console.error = () => {}
+    g.__failRead = t => t === 'workout_sessions' && ++n > 1
+    const r = await readTrainingWeeks(PID, FRI, PLAN, meso(PLAN), PLAN_CREATED).catch(() => 'not known' as const)
+    const reads = n
+    n = 0
+    const back = await readTrainingWeeksBack(PID, FRI, PLAN, meso(PLAN), PLAN_CREATED, 3).catch(() => 'not known' as const)
+    g.__failRead = undefined
+    console.error = quiet
+    check('(binds: the week answered and the two moves reads failed)', reads === 3, reads)
+    check('MOVES NOT READ: the coach\'s week review is not known, never "Monday missed"', r === 'not known', r === 'not known' ? r : r.thisWeek.map(d => d.state))
+    check('...nor are Home\'s weeks on plan', back === 'not known')
+    check('...and both callers go quiet on it', /readTrainingWeeks\([^\n]*\)\.catch\(\(\) => null\)/.test(chat) && /WEEKS_LOOKED_BACK \+ 1, windowMoves\)\s*\.catch\(/.test(srcOf('../src/lib/dashboard-data.ts')))
+
+    const drawn = good.thisWeek.map((d, i) => (i === 1 ? { ...d, state: 'missed' as const } : d))
+    const unread = unreadWeek(drawn)
+    check('A WEEK NEVER READ draws no miss: the day is still due', unread[1].state === 'due' && drawn[1].state === 'missed', unread.map(d => d.state))
+    check('...and what the phone itself holds stands', unread[2].state === 'done' && unread.every((d, i) => d.state === (drawn[i].state === 'missed' ? 'due' : drawn[i].state)))
+    const hook = srcOf('../src/hooks/useTrainingWeek.ts')
+    check('the hook draws an unread week through it', /const days = !loading && knownFor !== windowKey \? unreadWeek\(built\) : built/.test(hook))
+    check('the hook counts a week as read only when its moves were read too', /if \(!wk\.failed\) \{ keepWeek\([^}]*setReadFor\(key\) \}/.test(hook) && !/\bgetSessionMovesInRange\(/.test(hook), null)
+    check('the coach says "yesterday did not happen" only off a week read this time', /const missedYesterday = !trainingWeek\.readOk/.test(chat))
+  }
 }
 
 main()

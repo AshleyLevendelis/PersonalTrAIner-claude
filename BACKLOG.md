@@ -2,6 +2,43 @@
 
 Newest first. One line each.
 
+- [ ] **A FAILED READ IS NEVER "HE MISSED IT", AND "NOT NOW" IS ONE ANSWER ON BOTH SURFACES, BUILT 22 Dec 2026 on
+  `claude/unread-sessions-fix`. Frontend only, on merge; no deploy, no migration. NOT merged.** Two leads from
+  `docs/plans/progression-events.md`, both CONFIRMED by running the real code first.
+  1. **The held block.** At a new block's first week the app holds the sets when under two thirds of the last block was
+     done (`block-consistency.ts`). Its count answered 0 when the read failed. Reproduced: 12 of 12 sessions trained, the
+     read fails, and the block is held at 3 sets instead of 5, saved, and announced ("Your volume's holding steady"); the
+     note it saves also stopped it ever being asked again. NOW: not read is not known. Nothing held, saved or said, and
+     the next open in that week decides on the real count. A real zero still holds.
+  2. **Siblings that shared it, found by looking.** (a) The week's moved sessions: a failed read of them was taken as
+     "none moved", so a session moved and trained read "missed" on the day it left, in the coach's week review and Home's
+     weeks on plan (reproduced: Monday "missed"). Both now go quiet, as they already did when the week itself could not be
+     read. (b) The week strip with no signal and no kept copy drew every past training day "missed"; it now draws them as
+     due, as while loading, with what the phone holds on top. (c) The coach's "yesterday's session didn't happen" reads
+     only a week read this time, never a failed read or an older kept copy.
+  3. **"Not now" on the coach's block card** was recorded for the card and not for Exercise, which could make the same
+     offer again. It now goes to the one controller with the card's own key; Exercise asks again if it is already drawn
+     (its tab can stay mounted behind the chat). The other direction already held: after "Move on" on Exercise, an older
+     chat card applies nothing and the coach has nothing to offer (now checked).
+  CHECKED AND LEFT ALONE, already right: smarter blocks' own facts, the readiness check-in, the re-forecast and the build-up
+  all read strictly; the return-after-a-break easing treats a failed read as no break and claims nothing; block review and
+  the "start heavier" offer act only on sessions they read, so a failed read decides nothing and is asked again.
+  CSCS REVIEW: (1) effect: a trained block now gets the volume step it earned; (2) takes away: nothing on a good read. On a
+  week-one that is NEVER read the sets step up as planned, for someone who may have missed sessions; the smarter-blocks
+  offer still asks once it can read; (3) patterns, progression, deloads untouched; (4) the two-thirds bar is unchanged and
+  now only judges a count that was read; (5) in scope.
+  VERIFIED: `test:block-consistency` 26 (the real sweep on the fake store, new), `test:workout-scenarios` 112 (section 9,
+  new), `test:smart-blocks` 202, `verify:smart-blocks` 37 (F, G, H new, the whole app booted); 20 mutations,
+  20 caught (3 of them through the real browser).
+  Two older gates leaned on the defect: `test:dashboard`'s fake never answered the moved-sessions read, so it had always
+  failed and passed as "no moves" (the fake now answers it); `test:session-move` pinned the old reader's name.
+  `test:bundle`: re-download ceiling 609 -> 610 (main 608, this 609).
+  LEFT, named: (a) Home and Exercise still say "0 of 4 sessions done" for a week that could not be read: hiding it or saying
+  "couldn't read" is wording, so his; (b) "start heavier" does not check whether its read of past "no" answers failed, so a
+  failed read could bring back an offer he had turned down for good (not the same count); (c) the attendance count reads the
+  server alone, so a session still waiting to send is not in it; (d) plans already held by a failed read are not repaired
+  (nothing marks why they were held).
+
 - [ ] **ONBOARDING WAVE ONE, HIS HAND-OFF OF 21 DEC 2026** (`docs/plans/onboarding-wave-one.md`): audit + Prompts 1-2 report first, 3-6 held for his go; circuits after the wave. His answer the same day, "Own branch, never main": each job pushes to its own branch (over commit-only, which a cloud session loses). And his wording ruling for a silent safety update, "Name the fix" (his first pick, the builder's generic line, withdrawn as a mis-tap): D1's line reads "Your first-session weights were made lighter to keep you safe." with Undo.
 
 - [ ] **A SILENT SAFETY FIX CHANGES THE PRESCRIPTION ONLY (the lead's decision, 21 Dec 2026, CSCS and his "nothing changes

@@ -338,6 +338,8 @@ async function run() {
   if (t2.kind === 'offer') makeSmartBlockController(b.live).decline(t2.key)
   check('"Move on" is remembered for that block', (await makeSmartBlockController(b.live).plan()).kind === 'none')
   check('"Move on" saves nothing', b.saved.length === 0)
+  const late = t2.kind === 'offer' ? await makeSmartBlockController(b.live).confirm(t2.key) : null
+  check('...and a card for it still up on the other surface applies nothing', !!late && !late.ok && late.stale === true && b.saved.length === 0, late)
 
   const cached = fake({ today: '2026-10-05', liveWeek: 5, sessions: half })
   await makeSmartBlockController(cached.live).plan()
@@ -568,6 +570,27 @@ async function run() {
   check('after a reload (a fresh memory) it cannot, so no Undo is drawn', !makeSmartBlockController({ ...u1.live, memory: { landing: null, dismissed: new Set() } }).canUndo())
 
   // -------------------------------------------------------------------------
+  console.log('\n12b. "Not now" is one answer on both surfaces (22 Dec 2026)')
+  check('the chat: "Not now" on a block card goes to the controller, with the card\'s own key', /const handleRejectProposal[\s\S]{0,700}?kind === 'propose_block_decision'\) \{\s*const key = await getPendingAction\(msg\.pendingAction\.id\)[^\n]*\n\s*if \(typeof key === 'string'\) smartBlocks\?\.decline\(key\)/.test(chat))
+  {
+    const { makeLazySmartBlocks, SMART_BLOCKS_CHANGED } = await import('../src/lib/smart-blocks-lazy')
+    const g = globalThis as unknown as { window?: unknown; localStorage?: unknown }
+    const had = { window: g.window, localStorage: g.localStorage }
+    const heard: string[] = []
+    const kept = new Map<string, string>()
+    g.window = { dispatchEvent: (e: Event) => { heard.push(e.type); return true } }
+    Object.defineProperty(globalThis, 'localStorage', { value: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v) } }, configurable: true, writable: true })
+    const memory = { landing: null, dismissed: new Set<string>() }
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    makeLazySmartBlocks({ profile: { id: 'p1' }, liveWeek: 5, memory } as any).decline(keyQ)
+    g.window = had.window
+    Object.defineProperty(globalThis, 'localStorage', { value: had.localStorage, configurable: true, writable: true })
+    check('declining through the controller App holds is remembered for the block and kept on the phone', memory.dismissed.has('repeat_block:block1') && [...kept.values()].some(v => v.includes('repeat_block:block1')), [...memory.dismissed])
+    check('...and announced, so an Exercise card already drawn asks again', heard.join() === SMART_BLOCKS_CHANGED, heard)
+  }
+  const offerSrc = readFileSync('src/components/exercise/SmartBlockOffer.tsx', 'utf8').replace(/\/\/.*$/gm, '')
+  check('the Exercise card listens for it', /addEventListener\(SMART_BLOCKS_CHANGED, on\)/.test(offerSrc))
+
   console.log('\n13. The store reads behind the facts (LOW 8-9) and the card (MEDIUM 6)')
   const rowAt = new Date(2026, 9, 5, 8, 0, 0).toISOString() // 08:00 on 5 Oct, local
   const fakeClient = (result: { data: unknown; error: unknown }) => {

@@ -231,9 +231,9 @@ const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\
 
 const hook = strip(src('src/hooks/useTrainingWeek.ts'))
 check('the hook reads both ends of a move, not only the in-window origins',
-  /getSessionMovesInRange\(profileId, from, to\)/.test(hook))
+  /getSessionMovesInRangeChecked\(profileId, from, to\)/.test(hook))
 check('...and one failing read cannot blank the whole strip',
-  /getSessionMovesInRange\(profileId, from, to\)\.catch\(/.test(hook))
+  /getSessionMovesInRangeChecked\(profileId, from, to\)\.catch\(/.test(hook))
 check('...and hands the moves to classifyDay', /classifyDay\([^)]*, moves(, pausedSince)?\)/.test(hook))
 
 // A MOVED SESSION LEAVES TODAY. The first version kept it on screen under a

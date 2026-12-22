@@ -61,15 +61,19 @@ export function countScheduledDays(start: string, end: string, scheduledWeekdays
   return count
 }
 
-/** A real workout_sessions row per date is "attended" — same query shape as daily-tracking.ts's getWeeklyDashboard, just profile+date-range scoped rather than pulled alongside metrics/nutrition. */
-async function countLoggedSessions(profileId: string, start: string, end: string): Promise<number> {
+/** A real workout_sessions row per date is "attended" — same query shape as daily-tracking.ts's getWeeklyDashboard, just profile+date-range scoped rather than pulled alongside metrics/nutrition.
+ * NULL WHEN IT COULD NOT BE READ (22 Dec 2026): it answered 0, and a dropped read held a fully trained block's sets as if every session had been missed. */
+async function countLoggedSessions(profileId: string, start: string, end: string): Promise<number | null> {
   const { data, error } = await supabase
     .from('workout_sessions')
     .select('id')
     .eq('profile_id', profileId)
     .gte('date', start)
     .lt('date', end)
-  if (error || !data) return 0
+  if (error || !data) {
+    console.error('Last block not read, so not judged:', error)
+    return null
+  }
   return data.length
 }
 
@@ -139,6 +143,8 @@ export async function checkForConsistencyHold(
   const scheduledCount = countScheduledDays(start, end, scheduledWeekdays)
   const loggedCount = await countLoggedSessions(profileId, start, end)
 
+  // NOT KNOWN IS NOT NONE: nothing is held, saved or said, and with no note written the next open asks again.
+  if (loggedCount === null) return { messages: [] }
   if (!didBlockMissAttendance(scheduledCount, loggedCount)) return { messages: [] }
 
   const newBlockWeeks = mesocycle.filter(w => w.block_number === currentWeek.block_number)
