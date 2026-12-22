@@ -11,7 +11,7 @@ import { join } from 'path'
 import { sessionSetCount, shortOfPlan } from '../src/lib/session-count'
 import { setProgress, plannedSetProgress, computeSessionSummary, computeOffPlanWork, whatYouDid } from '../src/lib/session-derive'
 import { summariseTodayWork, todayWorkTotals } from '../src/lib/chat-plan-context'
-import { dayLabel } from '../src/lib/week-glyphs'
+import { dayLabel, swappedWords } from '../src/lib/week-glyphs'
 import type { ExerciseSetLog, WorkoutDay } from '../src/lib/types'
 
 const ROOT = join(import.meta.dirname, '..')
@@ -138,6 +138,8 @@ console.log('\n2. Said only when short')
   check('the strip says it aloud: "Monday: done, 5 of 10 sets"', dayLabel(day) === 'Monday: done, 5 of 10 sets', dayLabel(day))
   const full = Array.from({ length: 10 }, (_, i) => log(['bench', 'row', 'curl'][i < 4 ? 0 : i < 7 ? 1 : 2], ''))
   check('...and a full session is plain "done"', dayLabel({ ...day, workingLogs: full }) === 'Monday: done', dayLabel({ ...day, workingLogs: full }))
+  const said = (swapLogged: boolean) => { const w = swappedWords({ swapLogged }); return `${w.lead}20-minute circuit${w.tail}` }
+  check('a day swapped with nothing logged is not said to have been done, on its card as on its strip', said(false) === 'Swapped for 20-minute circuit, nothing logged yet' && said(true) === 'You did something else instead: 20-minute circuit', [said(false), said(true)])
   check('a partly-done day that was never closed keeps its own word', dayLabel({ ...day, state: 'partial' }) === 'Monday: partly done')
 }
 

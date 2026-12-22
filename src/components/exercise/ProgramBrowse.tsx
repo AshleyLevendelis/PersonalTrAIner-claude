@@ -20,6 +20,7 @@ import { withTypesStoodDown, typesCtxOf } from '@/lib/workout-types'
 import { ReadOnlyDayList } from './ReadOnlyDayList'
 import { buildProgramCalendar } from '@/lib/program-calendar'
 import { WarmupSection } from './WarmupSection'
+import { swappedWords } from '@/lib/week-glyphs'
 import type { MesocycleWeek, UserProfile, WorkoutDay } from '@/lib/types'
 import { RAMP_NOT_KNOWN_TODAY } from '@/lib/ramp-today'
 
@@ -696,7 +697,7 @@ export function ProgramBrowse({
                   )}
                   {swappedFor && (
                     <span className="text-[0.71875rem] text-[color:var(--role-ai-text)]" data-testid="program-swapped">
-                      You did something else instead: {swappedFor}
+                      {swappedWords(cell!).lead}{swappedFor}{swappedWords(cell!).tail}
                     </span>
                   )}
                 </div>

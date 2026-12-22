@@ -60,6 +60,11 @@ export const STATE_LABEL: Record<TrainingWeekDay['state'], string> = {
   paused: 'plan paused',
 }
 
+/** A swapped day in words, on its own card and in Program: "You did something else instead" only once it is logged. */
+export function swappedWords(d: Pick<TrainingWeekDay, 'swapLogged'>): { lead: string; tail: string } {
+  return d.swapLogged === false ? { lead: 'Swapped for ', tail: ', nothing logged yet' } : { lead: 'You did something else instead: ', tail: '' }
+}
+
 /**
  * WHAT A STRIP CELL SAYS OUT LOUD. One function for both strips, so Home and
  * Exercise cannot describe the same day differently.

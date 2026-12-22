@@ -51,7 +51,7 @@ const EYEBROW: Record<string, string> = {
   idle: 'var(--muted-foreground)',
   ready: 'var(--foreground)',
   work: 'var(--primary-text)',
-  rest: 'var(--role-warn-text)',
+  rest: 'var(--phase-rest-text)',
   done: 'var(--phase-done-clock)',
 }
 
@@ -182,7 +182,7 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
       data-round-card-hero={hero || undefined}
       style={hero ? {
         // THE PHASE IS THE WHOLE EDGE on the hero, and its glow: mint at work,
-        // amber at rest (--role-warn), the field's own colours.
+        // amber at rest (--phase-rest), the field's own colours.
         background: `radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, ${phaseColour} 22%, transparent), transparent 60%), var(--card)`,
         borderRadius: 24,
         padding: 20,

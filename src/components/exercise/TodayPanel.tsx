@@ -137,6 +137,7 @@ import { InsightBanner } from '@/components/ui/insight-banner'
 import { FirstSessionLiftsCard } from './FirstSessionLiftsCard'
 import { CircuitOffer } from './CircuitOffer'
 import { describeDayGap, dayGapCanAddPress } from '@/lib/day-gap-note'
+import { swappedWords } from '@/lib/week-glyphs'
 import type { Exercise, WorkoutDay, MesocycleWeek, UserProfile, PlannedActivity } from '@/lib/types'
 import type { LoadSource } from './LoadChip'
 import { isPhoneApp } from '@/lib/steps-store'
@@ -2227,7 +2228,7 @@ export function TodayPanel({
             {peekCell?.state === 'swapped' && peekCell.swappedLine && (
               <InsightBanner tone="ai" data-testid="peek-swapped">
                 <span className="text-sm">
-                  You did something else instead: <span className="font-semibold">{peekCell.swappedLine}</span>.
+                  {swappedWords(peekCell).lead}<span className="font-semibold">{peekCell.swappedLine}</span>{swappedWords(peekCell).tail}.
                 </span>
               </InsightBanner>
             )}

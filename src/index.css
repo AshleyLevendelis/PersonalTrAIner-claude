@@ -156,10 +156,13 @@
    * the Lime accent — that is intended (work is "the app is go").
    * ------------------------------------------------------------------- */
   --phase-work-ink: var(--primary-foreground);
+  /* REST IS AMBER, except where work is a warm colour too (the block under the light canvas rules). */
+  --phase-rest: var(--role-warn);
+  --phase-rest-text: var(--role-warn-text);
   --phase-rest-ink: #3A2205;
   --phase-done-ink: #4A0716;
   /* The same phases as WORDS on the timer's card, which is not flooded. */
-  --phase-rest-clock: color-mix(in srgb, var(--role-warn) 22%, white);
+  --phase-rest-clock: color-mix(in srgb, var(--phase-rest) 22%, white);
   --phase-done-clock: color-mix(in srgb, var(--destructive) 22%, white);
 
   /* GET READY — the fourth phase, added 11 Sep 2026 with the ten-second
@@ -1355,12 +1358,29 @@
    * the colours that already read there. */
   --phase-rest-ink: #FFFFFF;
   --phase-done-ink: #FFFFFF;
-  --phase-rest-clock: var(--role-warn-text);
   --phase-done-clock: color-mix(in srgb, var(--destructive) 80%, black);
   --role-ai-accent: #6A58E8;
   --role-ai-label: #5644C9;
   --ramp-label: color-mix(in srgb, var(--role-ai) 72%, black);
 }
+
+/* WORK AND REST ARE TOLD APART FROM ACROSS A ROOM (22 Dec 2026): on Golden both were brown (0.06 apart; Nightshift's are
+ * 0.21). Where the main colour, a theme's own or a chosen accent, is less than 0.15 from amber, rest is violet: the one hue
+ * far from every warm colour, from get-ready's slate and from finished's red. test:appearance 13 measures every theme with
+ * every accent, so a new warm theme fails there until it is named here. */
+:is([data-theme="desert"], [data-theme="olive"], [data-theme="peach"], [data-theme="crimson"], [data-theme="sunset"], [data-theme="golden"]):is([data-accent="theme"], :not([data-accent])),
+:is([data-accent="coral"], [data-accent="amber"], [data-accent="rose"], [data-accent="gold"])[data-theme] {
+  --phase-rest: #A48BFF;
+  --phase-rest-text: #CFC2FF;
+  --phase-rest-ink: #1E1147;
+}
+[data-canvas="light"]:is([data-theme="crimson"], [data-theme="sunset"], [data-theme="golden"]):is([data-accent="theme"], :not([data-accent])),
+[data-canvas="light"]:is([data-accent="coral"], [data-accent="amber"], [data-accent="rose"], [data-accent="gold"])[data-theme] {
+  --phase-rest: #5644C9;
+  --phase-rest-text: #5644C9;
+  --phase-rest-ink: #FFFFFF;
+}
+[data-canvas="light"] { --phase-rest-clock: var(--phase-rest-text); }
 
 /* A halo is a bloom of light; on paper it is a grey smudge round the letters. TEXT shadows go; the CTA keeps depth
  * as a drop shadow, never a halo (a halo under a button on paper looks like a printing fault). */

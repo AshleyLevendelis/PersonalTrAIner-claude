@@ -84,7 +84,7 @@ const todayDot = () => ev(`document.querySelector('[data-exercise-strip] [data-s
 const todayLook = () => ev(`document.querySelector('[data-home-day="${TODAY}"]')?.getAttribute('data-look')`)
 const sessionBar = async () => /Session running/i.test(await body())
 
-// ONLY=AE, F, GH or I runs one part (the mutation runs use it); each starts from a fresh app.
+// ONLY=AE, F, GH, I, J or K runs one part (the mutation runs use it); each starts from a fresh app.
 const on = part => !process.env.ONLY || process.env.ONLY === part
 if (on('AE')) {
 console.log('\nA. TODAY SWAPPED FOR A CIRCUIT, NOTHING DONE YET\n')
@@ -251,7 +251,7 @@ check('G2b. each station\'s whole name shows', await ev(`[...document.querySelec
 await shoot('circuit-day-g-past')
 await tap(tid('score-save')); await some(() => has(tid('own-done-line'))); await wait(2000)
 const now = await curls()
-check('G3. his three real sets are untouched, the circuit\'s are 4, 5 and 6', was.length === 3 && was.every(([n, kg]) => now.some(x => x[0] === n && x[1] === kg && !x[2])) && now.filter(x => x[2]).map(x => x[0]).join() === '4,5,6', { was, now })
+check('G3. his three real sets are untouched, the circuit\'s have numbers of their own', was.length === 3 && was.every(([n, kg]) => now.some(x => x[0] === n && x[1] === kg && !x[2])) && now.filter(x => x[2]).map(x => x[0]).join() === '101,102,103', { was, now })
 const invented = (await db('exercise_set_logs')).filter(r => r.reps_completed === 40)
 check('G4. no seconds written as reps, no sets he did not write down', invented.length === 0 && !(await db('exercise_set_logs')).some(r => /Push-Ups/.test(r.exercise_name) && r.session_id === 'ws-seen' && r.circuit), invented)
 check('G5. they are that day\'s sets, not today\'s', (await db('exercise_set_logs')).filter(r => r.circuit).every(r => String(r.completed_at).startsWith('2026-09-09')), (await db('exercise_set_logs')).filter(r => r.circuit).map(r => r.completed_at))
@@ -296,9 +296,71 @@ for (const [who, name, place] of [['enjoys-hiit', 'EMOM', /^Minute 1 of \d+$/i],
   check(`${name}3. it ends on the score sheet, named "${name}"`, new RegExp(`^${name} · your score`).test((await textOf(tid('circuit-score-sheet'))) ?? ''), await textOf(tid('circuit-score-sheet')))
   await shoot(`circuit-day-i-${who}-sheet`)
   await tap(tid('score-save')); await wait(1500)
-  await tab('exercise'); await some(async () => /✓|of \d+ rounds/.test((await textOf(tid('finisher-row'))) ?? ''))
+  await tab('exercise'); await some(async () => /✓|of \d+ (rounds|minutes)/.test((await textOf(tid('finisher-row'))) ?? ''))
   const said = await textOf(tid('finisher-row'))
-  check(`${name}4. and the finisher reads done, with the score and no effort he never gave`, /\d+ of \d+ rounds · \d+ min/.test(said ?? '') && !/Hard/.test(((said ?? '').split(/\d+ of \d+ rounds/)[1]) ?? 'Hard') && !(await has(tid('planned-rounds-start'))), said)
+  check(`${name}4. and the finisher reads done, with the score and no effort he never gave`, (name === 'EMOM' ? /\d+ of \d+ minutes · \d+ min/ : /\d+ of \d+ rounds · \d+ min/).test(said ?? '') && !/Hard/.test(((said ?? '').split(/\d+ of \d+ (?:rounds|minutes)/)[1]) ?? 'Hard') && !(await has(tid('planned-rounds-start'))), said)
 }
+}
+
+if (on('J')) {
+console.log('\nJ. A CIRCUIT HOLDING A LIFT THE PLAN HOLDS TOO\n')
+const PRESS = 'Incline Dumbbell Press'
+const BOTH = [{ id: 'plan-j', name: 'Dumbbell circuit', onDates: [TODAY], updatedAt: '2026-09-08T10:00:00.000Z', items: [
+  { kind: 'lift', key: 'l1', name: PRESS, exerciseId: 'incline-dumbbell-press', sets: 3, reps: '40s', weight: '10', restSeconds: 90 },
+  { kind: 'lift', key: 'l2', name: 'Push-Ups', exerciseId: 'push-ups', sets: 3, reps: '40s', weight: '', restSeconds: 90 }],
+  circuit: { stations: 2, rounds: 3, workSeconds: 40, restSeconds: 20, names: [PRESS, 'Push-Ups'], kg: [10, null] } }]
+await boot('&clean')
+await ev(`localStorage.setItem('fitplan_own_plans_v1:${UID}', ${J(J(BOTH))})`)
+await boot('', '#/tab/exercise'); await wait(1500)
+await tap(tid('own-day-planned-start')); await tap(tid('own-circuit-log')); await some(() => has(tid('circuit-score-sheet')))
+await tap(tid('score-stations-toggle')); await type(tid('score-station-value'), 20)
+await tap(tid('score-save')); await wait(2000); await tap(tid('own-done-close')); await wait(800)
+const press = async () => (await db('exercise_set_logs')).filter(r => r.exercise_name === PRESS && String(r.completed_at).startsWith(TODAY)).map(r => `${r.set_number}:${Number(r.weight_kg)}${r.circuit ? 'c' : ''}`).sort().join()
+check('J1. the circuit logged its three light sets, in numbers no plan row has', (await press()) === '101:10c,102:10c,103:10c', await press())
+await tap(tid('hero-start')); await wait(1500)
+const count = async () => /(\d+) of (\d+) sets/.exec((await textOf('[data-exercise-hero]')) ?? '')?.[0] ?? null
+check('J2. EXERCISE COUNTS NONE OF THEM', /^0 of \d+ sets$/.test((await count()) ?? ''), await count())
+await tab('dashboard'); await wait(1200)
+const homeCount = async () => /(\d+) of (\d+) sets/.exec((await textOf('[data-home-hero]')) ?? '')?.[0] ?? null
+check('J3. and Home says the same', (await homeCount()) === (await (async () => { await tab('exercise'); await wait(600); return count() })()) , { home: await homeCount(), ex: await count() })
+// His own press set, logged on its own row.
+await tapAt(`[...document.querySelectorAll('*')].filter(e => e.children.length === 0 && e.textContent.trim() === ${J(PRESS)} && e.getBoundingClientRect().width > 0).pop()`); await wait(1000)
+await type('#setgrid-weight-incline-dumbbell-press-s1', 20); await type('#setgrid-reps-incline-dumbbell-press-s1', 15)
+await tapAt(`[...document.querySelectorAll('button')].filter(b => b.getAttribute('aria-label') === 'Save set 1' && b.getBoundingClientRect().width > 0).pop()`); await wait(1200)
+check('J4. his own set lands beside them, and counts as one', (await press()) === '101:10c,102:10c,103:10c,1:20' && /^1 of \d+ sets$/.test((await count()) ?? ''), { p: await press(), c: await count() })
+await shoot('circuit-day-j-exercise')
+await tab('dashboard'); await wait(1200)
+const homeNow = await homeCount(); await tab('exercise'); await wait(600)
+check('J5. on Home too', homeNow === (await count()) && /^1 of/.test(homeNow ?? ''), { homeNow, ex: await count() })
+await tap(tid('own-day-workout')); await wait(700); await tap(tid('own-circuit-change')); await some(() => has(tid('score-remove')))
+await tap(tid('score-remove')); await tap(tid('score-remove-yes')); await wait(3000)
+check('J6. DELETING THE SCORE TAKES ITS OWN SETS AND LEAVES HIS', (await press()) === '1:20' && (await scores()).length === 0, { p: await press(), n: (await scores()).length })
+}
+
+if (on('K')) {
+console.log('\nK. ENDED BEFORE ONE WHOLE ROUND\n')
+const FIVE = ['Push-Ups', 'Mountain Climbers', 'Glute Bridge', 'Plank', 'Shadow Boxing']
+const PLAN5 = [{ id: 'plan-k', name: '15-minute circuit', onDates: [TODAY], updatedAt: '2026-09-08T10:00:00.000Z', items: FIVE.map((n, i) => ({ kind: 'lift', key: `k${i}`, name: n, exerciseId: n.toLowerCase().replace(/ /g, '-'), sets: 3, reps: '40s', weight: '', restSeconds: 20 })),
+  circuit: { stations: 5, rounds: 3, workSeconds: 40, restSeconds: 20, names: FIVE } }]
+await boot('&clean')
+await ev(`localStorage.setItem('fitplan_own_plans_v1:${UID}', ${J(J(PLAN5))})`)
+await boot('', '#/tab/exercise'); await wait(1500)
+await tap(tid('own-day-planned-start')); await tap(tid('own-circuit-start')); await some(() => has('[data-round-big]'))
+await skip(12); await skip(60); await skip(60); await skip(45)
+await tapText('/^End and log$/'); await some(() => has(tid('circuit-score-sheet'))); await wait(400)
+const open = await textOf(tid('circuit-score-sheet'))
+check('K1. three moves of five: the sheet says what he did', (await textOf(tid('score-rounds-value'))) === '0' && (await textOf(tid('score-moves-value'))) === '3' && /3 of 5 moves/.test(open ?? ''), open)
+check('K2. AND IT SAVES', (await ev(`!${q(tid('score-save'))}.disabled`)) === true)
+await shoot('circuit-day-k-sheet')
+await tap(tid('score-save')); await wait(1500)
+check('K3. logged as what was done', (await logs()).length === 1 && /^3 of 5 moves ·/.test((await logs())[0].notes ?? ''), await logs())
+const notes = await textOf(tid('cardio-extra-note'))
+check('K4. Tools says it once, in plain words: no shorthand', /15-minute circuit · 3 of 5 moves · \d+ min/.test(notes ?? '') && !/40s on|effort not given/.test(await body()), notes)
+await shoot('circuit-day-k-tools')
+check('K5. the last round is said in rounds and moves', /3 rounds of 5 moves/.test((await textOf('[data-last-round-numbers]')) ?? ''), await textOf('[data-last-round-numbers]'))
+await tab('exercise'); await wait(900)
+const page = await body()
+check('K6. Exercise says the score once and keeps the session on', (page.match(/3 of 5 moves/g) ?? []).length === 1 && /is still on for today/.test(page) && !/40s on|effort not given/.test(page), { n: (page.match(/3 of 5 moves/g) ?? []).length, note: await textOf(tid('cardio-extra-note')) })
+await shoot('circuit-day-k-exercise')
 }
 await finish('verify:circuit-day PASSED')
