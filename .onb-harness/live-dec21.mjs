@@ -189,6 +189,23 @@ const d7 = await draft()
 const notes = (d7?.pendingContextFacts ?? []).map(f => f.displayText)
 check('7a. one steps note, and the other note kept', notes.filter(t => /steps/.test(t)).length === 1 && notes.includes('works nights'), notes)
 
+console.log('\n  8. A warning reaches the screen, and a short reply is not a reason to ask again')
+await open('h14')
+await queue({ reply: 'IMPORTANT: if you get chest pain, stop and call 999. How are your sleep and stress at the moment? If it is ever sharp, see your GP first. And how many meals a day works for you?', actions: [] })
+await say('I sometimes get a tight chest')
+text = await screenText()
+await shot('8-warning')
+check('8a. the warning before the question is on screen, whole', /IMPORTANT: if you get chest pain, stop and call 999\./.test(text), text.slice(0, 500))
+check('8b. ...and the one after it, with the second question gone', !/meals a day/.test(text) && /If it is ever sharp, see your GP first\./.test(text), text.slice(0, 500))
+for (const [n8, reply] of [['8c', 'Got it.'], ['8d', 'STILL UNKNOWN: mealsPerDay, gender. (Wait, let me present gender)']]) {
+  await open('h14')
+  await queue({ reply, actions: [{ name: 'set_slot', args: { slot_key: 'recoveryCapacity', value: 'moderate' } }] })
+  await say('sleep is ok, stress is ok')
+  const d8 = await draft(); h = await headline()
+  await shot(`${n8}-after-answer`)
+  check(`${n8}. "${reply.slice(0, 20)}": the answer is kept and a different question comes next`, d8?.confirmedSlots?.includes('recoveryCapacity') && h.length === 1 && h[0].length > 8 && !/sleep and stress/i.test(h[0]), { h, v: d8?.values?.recoveryCapacity })
+}
+
 check('no page errors', pageErrors.length === 0, pageErrors)
 const unscripted = await page.evaluate(() => window.__onbUnscripted)
 check('every coach turn was scripted', unscripted === 0, unscripted)

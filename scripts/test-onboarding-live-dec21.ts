@@ -10,6 +10,7 @@
 // verify:onboarding-live-dec21.
 // ---------------------------------------------------------------------------
 import { readFileSync } from 'node:fs'
+import { sanitizeReply } from '../supabase/functions/_shared/gemini-parts'
 import { cleanSetupReply } from '../src/lib/setup-reply-clean'
 import { oneSetupQuestion } from '../src/lib/onboarding-one-question'
 import { activityFromSteps, sameContextNote } from '../src/lib/onboarding-capture'
@@ -151,6 +152,59 @@ async function main() {
     check('no "GROUP WHAT BELONGS TOGETHER"', !/GROUP WHAT BELONGS TOGETHER/.test(src))
     check('no "when you group two asks in a turn"', !/group two asks/i.test(src))
     check('the label is said to be for the coach only', /STILL UNKNOWN — [^\n]*\n[^\n]*THE LABEL AND THE NAMES ABOVE ARE FOR YOU ONLY: never write this label, a slot name/.test(src))
+  }
+
+  console.log('\n9. A safety warning is never taken out (22 Dec 2026)')
+  {
+    const Q = 'How are you sleeping?'
+    const KEPT = [
+      `IMPORTANT: if you get chest pain, stop and call 999. ${Q}`,
+      `WARNING — stop if you feel faint. ${Q}`,
+      `Good to know (call your midwife before you train). ${Q}`,
+      `Noted (Note: stop if you feel dizzy). ${Q}`,
+      `HIIT: short hard bursts are fine for you. ${Q}`,
+      `Aim for 250 mL of water and about 800 kJ. ${Q}`,
+      `Do you track it on your iPhone?`,
+      `Nice (I should say, take it steady at first). ${Q}`,
+    ]
+    for (const t of KEPT) { const c = cleanSetupReply(t, KEYS); check(`word for word: "${t.slice(0, 55)}"`, c.text === t && !c.mostlyDebris, c) }
+    const after = cleanSetupReply('Have you had any pain lately? If it is sharp, see your GP first. And how is your sleep?', KEYS)
+    check('a warning after the question stays; the second question goes', after.text === 'Have you had any pain lately? If it is sharp, see your GP first.' && after.questionsDropped === 1, after)
+    const asked = cleanSetupReply('How old are you? Could you see your GP before we start? What do you weigh?', KEYS)
+    check('a referral put as a question stays', asked.text === 'How old are you? Could you see your GP before we start?', asked)
+    const only = cleanSetupReply('STILL UNKNOWN: mealsPerDay, dietaryPreferences, dislikedFoods, usualFoods, gender. (Wait, let me present gender). If it hurts, stop.', KEYS)
+    check('a reply that is mostly notes but holds a warning is cleaned, never swapped', only.text === 'If it hurts, stop.' && !only.mostlyDebris, only)
+    check('a warning in a trailing note survives the shared clean-up too', sanitizeReply(`Nice. (Note: stop if you feel dizzy)`) === 'Nice. (Note: stop if you feel dizzy)' && sanitizeReply('Nice. (Note: present the days)') === 'Nice.')
+    const run1 = oneSetupQuestion('How many meals a day works for you, and do you have any allergies? If a food makes you unwell, see your GP.', new Set(['mealsPerDay', 'dietaryPreferences']))
+    check('cutting two questions to one keeps the warning after them', run1.cut && run1.text === 'How many meals a day works for you? If a food makes you unwell, see your GP.', run1)
+    // Every warning beside every kind of note, in every order: the warning is always there, and the note always goes.
+    const WARN = ['If you get chest pain, stop and call 999.', 'Stop if you feel dizzy.', 'See your GP before you start.', 'Check with your midwife first.', 'Ring 111 if it gets worse.', 'Do not train through sharp pain.', 'Carry your adrenaline pen.', 'Read every label, it may contain nuts.', 'If you feel unwell, rest.']
+    const NOTE = ['STILL UNKNOWN: mealsPerDay, gender.', 'SLOT CATALOG — fitnessGoal.', '(Wait, let me present gender)', '(present_slot gender)', 'mealsPerDay,', '\n• ']
+    let lost = 0, left = 0, n = 0
+    for (const w of WARN) for (const d of NOTE) for (const t of [`${d} ${w} ${Q}`, `${w} ${d} ${Q}`, `${Q} ${w} And how old are you? ${d}`, `${Q} ${d} ${w} And how old are you?`]) {
+      n++
+      const c = cleanSetupReply(t, KEYS)
+      if (!c.text.includes(w) || c.mostlyDebris) lost++
+      if (/STILL|CATALOG|present|•/.test(c.text)) left++
+    }
+    check('216 mixes of a warning and a note: no warning lost', n === 216 && lost === 0, { n, lost })
+    check('...and the notes still go', left === 0, left)
+  }
+
+  console.log('\n10. "Got it." is a reply, and an answered question is not asked again')
+  {
+    for (const t of ['Got it.', 'Noted.', 'Easy.', 'Nice one.', 'Perfect.', 'Lovely.', '• Got it.']) check(`not debris: "${t}"`, !cleanSetupReply(t, KEYS).mostlyDebris)
+    const catalog: SlotCatalogEntry[] = ONBOARDING_SLOTS.map(d => ({ key: d.key, question: d.question, control: d.control, required: d.required }))
+    const turn = (text: string, slot_key: string) => resolveReply({
+      firstParts: [{ text }, { functionCall: { name: 'set_slot', args: { slot_key, value: 'x' } } }, { functionCall: { name: 'present_slot', args: { slot_key } } }],
+      contents: [], catalog, remaining: ['sessionDuration', 'gender'], callGemini: async () => ({ ok: true, parts: [] }),
+    })
+    const got = await turn('Got it.', 'sessionDuration')
+    check('"Got it." ships as written', got.reply === 'Got it.', got)
+    for (const key of ['sessionDuration', 'session_duration']) {
+      const floor = await turn('STILL UNKNOWN: gender.', key)
+      check(`the app's own question is the next one, not the one just answered (${key})`, floor.reply.endsWith(getSlotDef('gender')!.question) && !floor.actions.some(a => a.name === 'present_slot' && a.args.slot_key === key), floor)
+    }
   }
 
   console.log(`\n${ran} checks ran, ${failures} failed`)

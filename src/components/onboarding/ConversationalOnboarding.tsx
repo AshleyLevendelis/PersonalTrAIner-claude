@@ -1532,7 +1532,10 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
         const presented = coachActions.find(a => a.name === 'present_slot')?.args?.slot_key as SlotKey | undefined
         const openNow = new Set(openSlotsInOrder(responseWs.confirmed, responseWs.values))
         if (cleaned.mostlyDebris) {
-          const ask = (presented && openNow.has(presented) ? presented : undefined) ?? openSlotsInOrder(responseWs.confirmed, responseWs.values)[0]
+          // Never the question this same turn answers: its answer is recorded just below, by executeActions.
+          const settled = new Set(coachActions.filter(a => a.name === 'set_slot' || a.name === 'decline_slot').map(a => normalizeSlotKey(String(a.args.slot_key ?? ''))))
+          const stillOpen = openSlotsInOrder(responseWs.confirmed, responseWs.values).filter(k => !settled.has(k))
+          const ask = (presented && stillOpen.includes(presented) ? presented : undefined) ?? stillOpen[0]
           if (ask) responseWs.newMessages.push({ role: 'assistant', content: cardQuestion(ask as SlotKey, responseWs.values, responseWs.confirmed) })
         } else {
           const one = oneSetupQuestion(cleaned.text, openNow, presented, k => getSlotDef(k)?.question ?? '')

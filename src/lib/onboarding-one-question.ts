@@ -1,5 +1,6 @@
 import { questionAsksSlot, questionPartOf } from './onboarding-chip-match'
 import { ONBOARDING_SLOTS, numericGroupFor, type SlotKey } from './onboarding-slots'
+import { hasSafetyWording } from './setup-reply-clean'
 
 // ---------------------------------------------------------------------------
 // ONE QUESTION AT A TIME (his setup, 13 Nov 2026: "it started asking multiple questions at once which broke the
@@ -172,12 +173,17 @@ export function oneSetupQuestion(
   const asking = (p: string) => asksIn(p)[0]
   const pick = want ? pieces.find(p => { const ks = asksIn(p); return ks.length === 1 && ks[0] === want })
     : pieces.find(p => asksIn(p).length === 1)
-  const before = text.slice(0, text.lastIndexOf(q)).trimEnd()
+  const at = text.lastIndexOf(q)
+  // Two questions with something said between them cannot be cut by position: left whole rather than doubled.
+  if (at < 0) return { text, slot: asked[0], cut: false }
+  const before = text.slice(0, at).trimEnd()
+  // A warning said after the question is kept (22 Dec 2026): the cut is about the question, never about advice.
+  const after = (text.slice(at + q.length).match(/[^.!?]+[.!?]*/g) ?? []).map(x => x.trim()).filter(x => x && hasSafetyWording(x)).join(' ')
   if (pick) {
     const kept = `${pick.charAt(0).toUpperCase()}${pick.slice(1)}?`
-    return { text: [before, kept].filter(Boolean).join(' '), slot: asking(pick), cut: true }
+    return { text: [before, kept, after].filter(Boolean).join(' '), slot: asking(pick), cut: true }
   }
   const slot = want ?? asked[0]
   const own = canonical ? canonical(slot) : (ONBOARDING_SLOTS.find(s => s.key === slot)?.question ?? q)
-  return { text: [before, own].filter(Boolean).join(' '), slot, cut: true }
+  return { text: [before, own, after].filter(Boolean).join(' '), slot, cut: true }
 }

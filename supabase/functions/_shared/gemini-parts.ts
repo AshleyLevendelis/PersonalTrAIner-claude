@@ -10,6 +10,8 @@
 // Deno-free on purpose: imported by tsx gates as well as by both functions.
 // ---------------------------------------------------------------------------
 
+import { hasSafetyWording } from "./setup-reply-clean.ts";
+
 export interface GeminiFunctionCall {
   name: string;
   args: Record<string, unknown>;
@@ -42,7 +44,8 @@ export const callsOf = (parts: GeminiPart[]) =>
  * leg rather than shipping as silence.
  */
 export function sanitizeReply(text: string): string {
-  const stripped = text.replace(/\s*\((?:note|internal|system)\s*[:\-][^)]*\)\s*$/i, "").trim();
+  // A warning in a trailing bracket ("(Note: stop if you feel dizzy)") is advice, not a note to itself (22 Dec 2026).
+  const stripped = text.replace(/\s*\((?:note|internal|system)\s*[:\-][^)]*\)\s*$/i, (whole) => hasSafetyWording(whole) ? whole : "").trim();
   if (/^\{[\s\S]*"(?:name|actions|slot_key|functionCall)"/.test(stripped)) return "";
   return stripped;
 }
