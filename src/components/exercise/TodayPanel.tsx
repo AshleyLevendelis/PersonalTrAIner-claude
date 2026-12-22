@@ -276,6 +276,8 @@ export function TodayPanel({
   const [listEl, setListEl] = useState<HTMLDivElement | null>(null)
   // The fixed button at the bottom is Finish now (NextSetButton).
   const [finishBelow, setFinishBelow] = useState(false)
+  // The lifts whose cards are open, "|" between them (ExerciseList).
+  const [openLifts, setOpenLifts] = useState('')
   // The week's phase-focus / note disclosure. Lifted out of WeekContextRow
   // because the clamped nudge below it opens the same thing — a "Do…" that
   // ends in an ellipsis has to lead somewhere, and chat is not where the rest
@@ -1627,7 +1629,8 @@ export function TodayPanel({
       : null
     return sessionNudge({
       mainLiftName: mainLift?.name ?? null,
-      progressionNote: mainLift
+      // SAID ONCE (22 Dec 2026): it is on the lift's own card, so with that card open the line says the week's instead.
+      progressionNote: mainLift && !openLifts.split('|').includes(mainLift.name)
         ? (blockHoldNoteToday(mainLift, progressedLoads[mainLift.name]) ?? progressionNotes[mainLift.name]?.note ?? null)
         : null,
       calibrationCue: mainRampCue ?? (cueIsOnMainLift
@@ -2625,6 +2628,7 @@ export function TodayPanel({
           <div ref={setListEl} data-today-exercises>
           <ExerciseList
             onBuildUpDrawn={reportBuildUp}
+            onLiftsOpen={setOpenLifts}
             workout={workout!}
             dayName={todayRef.planDayName}
             sayDay={todayRef.sayDay}
@@ -2825,6 +2829,7 @@ function recentLiftIndex(exercises: WorkoutDay['exercises'], restLabel: string |
 
 function ExerciseList({
   onBuildUpDrawn,
+  onLiftsOpen,
   workout,
   dayName,
   sayDay,
@@ -2892,6 +2897,7 @@ function ExerciseList({
   onRest: (label: string, rest: string, next: RestNext, targetSetNumber?: number) => void
   /** Each row's build-up rows as drawn, told to the panel (L3: the warm-up chip counts them). Stable. */
   onBuildUpDrawn?: (exerciseName: string, rows: number) => void
+  onLiftsOpen?: (names: string) => void
 }) {
   // `status` from the session, by name: a bare `status` here type-checks as the browser's own window.status.
   const { setsFor, restLabel, status: sessionStatus, dismissRest, extraSetsFor, logs } = useActiveSession()
@@ -2953,12 +2959,16 @@ function ExerciseList({
   }
 
   const findsWeight = (name: string) => !easesWeights(layoff) && !!progressionNotes[name]?.findWeight
+  // Which cards are open, told up: the trainer's line does not repeat the sentence an open card is already saying.
+  const openNow: string[] = []
+  useEffect(() => { onLiftsOpen?.([...new Set(openNow)].join('|')) })
   const rowProps = (ex: WorkoutDay['exercises'][number], exIndex: number) => {
     // The member whose turn it is is open too, so its tick is there for the button to press.
     const defaultExpanded = exIndex === firstIncompleteExIndex || (exIndex === currentExIndex && rows.some(r => r.exIndex === exIndex && r.pair != null))
     // THE TOUR'S ANCHOR (22 Nov 2026): the main lift, opened for the effort stop so its question is on screen.
     const tourAnchor = exIndex === tourAnchorIndex
     const expanded = (exIndex in expandOverrides ? expandOverrides[exIndex] : defaultExpanded) || (tourAnchor && tourStage === TOUR_OPENS.effort)
+    if (expanded) openNow.push(ex.name)
     const { rowEx, printedEasedFrom, progressedLoad } = liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile, notes: progressionNotes, ramp })
     return {
       ex: rowEx,

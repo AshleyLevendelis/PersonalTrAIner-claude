@@ -200,7 +200,8 @@ console.log('\n2. The coaching line: the most specific true thing, or nothing')
   // (findingWeight, read off isCalibrationWeek and the logged sets, never off the cue's row).
   check('the chip label is driven by the WEEK, not by which row got the cue',
     /const findingWeight = !!isCalibrationWeek && rampProgress\.workingDone < ex\.sets/.test(row) &&
-    /loadSourceLabel\(loadSource, findingWeight\)/.test(row) && /calibration=\{findingWeight\}/.test(row))
+    // RE-ANCHORED 22 Dec 2026: said once, by the chip row (the heading over it said the same words).
+    !/loadSourceLabel\(/.test(row) && /calibration=\{findingWeight\}/.test(row) && /loadSourceLabel\(source, calibration\)/.test(read('src/components/exercise/LoadChip.tsx')))
   check('...and TodayPanel passes the week to every row',
     /isCalibrationWeek: !!currentMesoWeekObj\?\.isCalibrationWeek/.test(today))
 
