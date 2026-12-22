@@ -38,6 +38,7 @@ import { BottomDockHeightProvider, useBottomDockHeight } from '@/hooks/useBottom
 const AppTour = lazyWithReload(() => import('@/components/AppTour').then(m => ({ default: m.AppTour })))
 import { isDevAccount, getSessionDateContext, getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { useKeptPlanSender } from '@/hooks/useKeptPlanSender'
+import { useCircuitScoreSync } from '@/hooks/useCircuitScoreSync'
 import { useAppRoute, tabHash, groceryHash, isTab, isKnownTabHash, type Tab } from '@/lib/app-route'
 import { onOpenRequest, takeOpenRequest } from '@/lib/open-request'
 
@@ -293,6 +294,7 @@ function App() {
   }, [profile?.id])
   // PLAN CHANGES MADE WITH NO SIGNAL are sent when it returns (mesocycle-persistence's kept weeks, 10 Nov 2026).
   useKeptPlanSender(profile?.id)
+  useCircuitScoreSync(profile?.id)
   // THE WATCH APP (27 Nov 2026, docs/plans/watch-app.md): what the watch sent while the app was closed is taken on open,
   // and as it arrives. Phone app only; the module is downloaded only there.
   const watchCtxRef = useRef<{ profileId: string; body: { weightKg: number | null; age: number | null; gender: 'male' | 'female' | null } } | null>(null)

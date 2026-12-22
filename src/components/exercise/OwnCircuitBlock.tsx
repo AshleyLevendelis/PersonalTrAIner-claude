@@ -1,10 +1,10 @@
-import { Suspense, useMemo, useState } from 'react'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { Check, Play, Timer, Trash2 } from 'lucide-react'
 import { useTimers } from '@/hooks/useTimers'
 import { lazyWithReload } from '@/lib/chunk-reload'
 import { tabHash } from '@/lib/app-route'
 import { timerRunningLine, type LiveTimer } from '@/lib/timer-request'
-import { circuitScores, scoreLine, type CircuitScoreRecord } from '@/lib/circuit-score'
+import { circuitScores, scoreLine, subscribeCircuitScores, type CircuitScoreRecord } from '@/lib/circuit-score'
 import { startCircuitLabel, ownCircuitConfig, ownCircuitCounter, ownCircuitScore, roundIsThisCircuit, type OwnCircuitView } from '@/lib/own-circuit'
 import { PRIMARY_CTA_CLASS, PRIMARY_CTA_STYLE } from '@/components/OnePage'
 
@@ -25,6 +25,7 @@ export function OwnCircuitBlock({ profileId, view, live, weekNumber, onLeave, on
   weekNumber: number | null
   /** Closes the workout screen without removing anything, before the Tools tab opens. */
   onLeave: () => void
+  /** A score saved or changed (the record), or deleted (null), and the line that says so. */
   onLogged: (record: CircuitScoreRecord | null, line: string) => void
   /** Takes the circuit off while nothing of it is logged. */
   onRemove?: () => void
@@ -32,8 +33,9 @@ export function OwnCircuitBlock({ profileId, view, live, weekNumber, onLeave, on
   const timers = useTimers()
   const leadIn = timers.timerPrefs.countdownSeconds
   const [logging, setLogging] = useState(false)
-  const [savedTick, setSavedTick] = useState(0)
-  const score = useMemo(() => ownCircuitScore(circuitScores(profileId), view), [profileId, view, savedTick])
+  const [scoresAt, setScoresAt] = useState(0)
+  useEffect(() => subscribeCircuitScores(() => setScoresAt(n => n + 1)), [])
+  const score = useMemo(() => ownCircuitScore(circuitScores(profileId), view), [profileId, view, scoresAt])
 
   const roundLive = timers.mode === 'round' && !!timers.roundConfig && (timers.running || timers.isRoundComplete || timers.isActive)
   const mine = roundLive && roundIsThisCircuit(timers.roundConfig, view)
@@ -92,9 +94,12 @@ export function OwnCircuitBlock({ profileId, view, live, weekNumber, onLeave, on
       )}
 
       {score ? (
-        <p className="mt-3 flex items-center gap-2 text-[0.9375rem] font-medium" data-testid="own-circuit-logged" role="status">
-          <Check className="size-4 text-primary-text" aria-hidden /> Logged · {scoreLine(score.score)}
-        </p>
+        // OPENS THE SCORE TO CHANGE OR DELETE IT (22 Dec 2026): one line of words with no way back was all he had.
+        <button type="button" onClick={() => setLogging(true)} className="mt-2 flex min-h-11 w-full items-center gap-2 text-left text-[0.9375rem] font-medium">
+          <Check className="size-4 shrink-0 text-primary-text" aria-hidden />
+          <span className="min-w-0 flex-1" data-testid="own-circuit-logged" role="status">Logged · {scoreLine(score.score)}</span>
+          <span className="shrink-0 text-[0.8125rem] font-semibold text-primary-text" data-testid="own-circuit-change">Change</span>
+        </button>
       ) : (
         <div className="mt-3 flex flex-col gap-2">
           {live && (
@@ -119,9 +124,9 @@ export function OwnCircuitBlock({ profileId, view, live, weekNumber, onLeave, on
             liveWeek={weekNumber} releaseTimer={false}
             onSaved={line => {
               setLogging(false)
-              setSavedTick(n => n + 1)
               onLogged(ownCircuitScore(circuitScores(profileId), view), line)
-            }} />
+            }}
+            onRemoved={line => { setLogging(false); onLogged(null, line) }} />
         </Suspense>
       )}
     </section>

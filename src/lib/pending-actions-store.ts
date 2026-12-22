@@ -100,8 +100,8 @@ export interface PendingActionReceipt {
   deletedSession?: unknown
   /** A meal marked as eating out: the dish it showed before, so Undo puts THAT back (eating-out.ts). */
   previousMeal?: string | null
-  /** A circuit score the coach's card saved (circuit scoring): its id and the workout's cardio row, for the Undo. */
-  scoreSaved?: { id: string; cardio: import('./cardio-log-store').CardioLogView | null }
+  /** A circuit score the coach's card saved or changed (circuit scoring): its id, and what it said before, for the Undo. */
+  scoreSaved?: { id: string; before?: import('./circuit-score').CircuitScoreRecord | null }
   /** A meal logged from the chat: the event it wrote, so its receipt's Undo voids exactly that one (Batch 2 item 1). */
   mealEventId?: string
   /** A move between two meals of a day: each meal's pick before it (null: none, the day's own choice), for Undo. */

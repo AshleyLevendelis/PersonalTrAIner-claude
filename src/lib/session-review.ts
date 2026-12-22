@@ -71,7 +71,7 @@ export interface DayFacts {
   /** The session as the Exercise tab resolves it (or the strip's cell on a past day). Null when none. */
   session: WorkoutDay | null
   /** What the strip says of the day, when it says more than its session. */
-  cell?: Pick<TrainingWeekDay, 'state' | 'swappedLine' | 'movedTo' | 'movedFrom' | 'markedMissed'> | null
+  cell?: Pick<TrainingWeekDay, 'state' | 'swappedLine' | 'swapLogged' | 'movedTo' | 'movedFrom' | 'markedMissed'> | null
   /** "Train anyway": the weekday whose session today borrowed. */
   borrowedFrom?: string | null
   /** Every set row on that date. */
@@ -173,7 +173,7 @@ function closedDay(d: DayFacts): string | null {
   if (c?.state === 'paused') return '- his plan is PAUSED: nothing is due'
   if (c?.movedTo) return `- its session was MOVED to ${c.movedTo.dayName}: nothing is due here`
   if (c?.state === 'rest_chosen') return '- he chose to REST: nothing is due'
-  if (c?.state === 'swapped') return `- SWAPPED for ${c.swappedLine ?? 'another activity'}: nothing else is due`
+  if (c?.state === 'swapped') return `- SWAPPED for ${c.swappedLine ?? 'another activity'}${c.swapLogged !== false ? '' : ', still to do: nothing logged for it yet'}: nothing else is due`
   return null
 }
 

@@ -20,12 +20,18 @@ function circuitMarksOf(records: readonly MarksOnly[]): Set<string> {
   return out
 }
 
-function readMarks(userId: string): MarksOnly[] {
+/** The marks as this phone holds them now, parsed once until they change (every set row read asks). */
+let kept: { raw: string; marks: Set<string> } = { raw: '[]', marks: new Set() }
+function marksNow(userId: string): Set<string> {
   try {
-    const parsed = JSON.parse(globalThis.localStorage?.getItem(CIRCUIT_SCORES_KEY(userId)) ?? '[]')
-    return Array.isArray(parsed) ? parsed : []
+    const raw = globalThis.localStorage?.getItem(CIRCUIT_SCORES_KEY(userId)) ?? '[]'
+    if (raw !== kept.raw) {
+      const parsed = JSON.parse(raw)
+      kept = { raw, marks: circuitMarksOf(Array.isArray(parsed) ? parsed as MarksOnly[] : []) }
+    }
+    return kept.marks
   } catch {
-    return []
+    return new Set()
   }
 }
 
@@ -47,12 +53,12 @@ function isCircuitSetIn(row: SetRowLike, marks: ReadonlySet<string>): boolean {
 export function isCircuitSet(row: SetRowLike, userId: string | null | undefined): boolean {
   if (row.circuit === true) return true
   if (!userId) return false
-  return isCircuitSetIn(row, circuitMarksOf(readMarks(userId)))
+  return isCircuitSetIn(row, marksNow(userId))
 }
 
 /** The sets a progression reader may use: every row that is not a circuit set (one rule, isCircuitSet). */
 export function progressionSets<R extends SetRowLike>(rows: readonly R[], userId: string | null | undefined): R[] {
-  const marks = userId ? circuitMarksOf(readMarks(userId)) : new Set<string>()
+  const marks = userId ? marksNow(userId) : new Set<string>()
   return rows.filter(r => !isCircuitSetIn(r, marks))
 }
 

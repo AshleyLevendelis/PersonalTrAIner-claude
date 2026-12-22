@@ -19,11 +19,11 @@ import type { EquipmentAccess, UserProfile } from '@/lib/types'
 import { UnplannedCardioEntry, type CardioPick } from './CardioSetRow'
 import { tickOwnSet } from '@/lib/own-workout-tick'
 import { ownCircuitView, ownCircuitScore } from '@/lib/own-circuit'
-import { circuitScores, scoreLine } from '@/lib/circuit-score'
+import { circuitScores, subscribeCircuitScores } from '@/lib/circuit-score'
 import { OwnCircuitBlock } from './OwnCircuitBlock'
 import {
   type OwnWorkout, type OwnLift, type OwnCardio, type OwnItem,
-  saveOwnWorkout, removeOwnWorkout, newOwnLift, withAnotherSet, newOwnCardio, setIsSavable,
+  saveOwnWorkout, removeOwnWorkout, ownWorkoutsOn, newOwnLift, withAnotherSet, newOwnCardio, setIsSavable,
   readWeight, readReps, ownSetUnit, hasAnythingSaved, ownWorkoutSummary, stepOwnRest, restWords,
 } from '@/lib/own-workout'
 
@@ -57,8 +57,9 @@ export default function OwnWorkoutSheet({
   const [done, setDone] = useState<string | null>(null)
   // A DESIGNED CIRCUIT IS ONE BLOCK (own-circuit.ts): its stations are never drawn as a card of sets each.
   const circuit = useMemo(() => ownCircuitView(w), [w])
-  const [circuitTick, setCircuitTick] = useState(0)
-  const circuitScore = useMemo(() => (circuit ? ownCircuitScore(circuitScores(profileId), circuit) : null), [circuit, profileId, circuitTick])
+  const [scoresAt, setScoresAt] = useState(0)
+  useEffect(() => subscribeCircuitScores(() => setScoresAt(n => n + 1)), [])
+  const circuitScore = useMemo(() => (circuit ? ownCircuitScore(circuitScores(profileId), circuit) : null), [circuit, profileId, scoresAt])
   const savedAnything = hasAnythingSaved(w) || !!circuitScore
   // THE SET NUMBERS ALREADY USED ON THAT DATE, by exercise: today from the session's own logs, a past day read once.
   const [pastTaken, setPastTaken] = useState<Map<string, number[]> | null>(null)
@@ -143,7 +144,7 @@ export default function OwnWorkoutSheet({
 
   // ---- live: finish ----
   const finish = async () => {
-    if (!savedAnything) { setNote(circuit ? 'Run the circuit or log it first, or close it.' : 'Tick a set or a cardio first, or close it.'); return }
+    if (!savedAnything) { setNote('Tick a set or a cardio first, or close it.'); return }
     setSaving(true)
     const now = getAppNow(profileId)
     const marked = await markDay(now)
@@ -151,7 +152,7 @@ export default function OwnWorkoutSheet({
     update(next)
     session.refresh()
     setSaving(false)
-    const what = circuitScore ? `${next.name} · ${scoreLine(circuitScore.score)}` : ownWorkoutSummary(next)
+    const what = ownWorkoutSummary(next)
     setDone(marked ? `Saved · ${what}` : `Saved · ${what}. The day couldn't be marked trained yet; it will once you have signal.`)
   }
 
@@ -223,15 +224,25 @@ export default function OwnWorkoutSheet({
         aria-label="Workout name"
         data-testid="own-name"
         value={w.name}
+        // Its score, log and day are kept under this name: once scored it stays.
+        readOnly={!!circuitScore}
         onChange={e => update({ ...w, name: e.target.value })}
         className="mt-1 h-11 border-0 bg-transparent px-0 text-[1.75rem] font-bold tracking-[-.02em] focus-visible:ring-0"
       />
-      {!live && <p className="text-[0.8125rem] text-muted-foreground" data-testid="own-after-line">Type what you did. Save writes it to {dayLabel}.</p>}
+      {!live && !circuit && <p className="text-[0.8125rem] text-muted-foreground" data-testid="own-after-line">Type what you did. Save writes it to {dayLabel}.</p>}
 
       {circuit ? (
         <div className="mt-4">
           <OwnCircuitBlock profileId={profileId} view={circuit} live={live} weekNumber={weekNumber} onLeave={onClose}
-            onLogged={() => { setNote(null); setCircuitTick(n => n + 1) }}
+            // THE SCORE CLOSES THE WORKOUT (circuit-day.ts), by this road as by the timer's: nothing left to Finish, and
+            // never the design's seconds written to a past day as reps (22 Dec 2026). The store holds the finished copy.
+            onLogged={(record, line) => {
+              setNote(record ? null : line)
+              const kept = ownWorkoutsOn(profileId, w.date).find(x => x.id === w.id)
+              if (kept) setW(kept)
+              if (record) setDone(line)
+              else if (!kept) onClose()
+            }}
             onRemove={savedAnything ? undefined : () => { removeOwnWorkout(profileId, w.id); onClose() }} />
         </div>
       ) : (<>
@@ -269,11 +280,16 @@ export default function OwnWorkoutSheet({
 
       {note && <p className="mt-3 text-[0.8125rem] text-foreground" role="status" data-testid="own-note">{note}</p>}
 
+      {/* A CIRCUIT HAS ONE WAY TO BE LOGGED, ITS SCORE: no second button that saves or finishes something else. */}
       <div className="mt-5 pb-8">
-        <button type="button" disabled={saving} className={PRIMARY_CTA_CLASS} style={PRIMARY_CTA_STYLE}
+        {circuit ? (
+          <button type="button" data-testid="own-circuit-close" onClick={close} className="flex min-h-12 w-full items-center justify-center rounded-2xl border text-[0.9375rem] font-semibold">
+            {circuitScore ? 'Done' : 'Close'}
+          </button>
+        ) : <button type="button" disabled={saving} className={PRIMARY_CTA_CLASS} style={PRIMARY_CTA_STYLE}
           data-testid={live ? 'own-finish' : 'own-save'} onClick={() => { void (live ? finish() : saveAfter()) }}>
           {saving ? 'Saving…' : live ? 'Finish workout' : 'Save workout'}
-        </button>
+        </button>}
       </div>
     </Shell>
   )

@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { readRoundsOf, roundsOfLine } from './rounds-of'
+import { readCircuitNote, rpeSaid } from './circuit-note'
 import { getAppNow } from './dev-clock'
 import { addDays, type SessionMove } from './session-move'
 import { readCardioLogs } from './cardio-log-store'
@@ -512,7 +513,9 @@ export function partitionLogsByKind(
 ): { workingLogs: ExerciseSetLog[]; warmupLogs: ExerciseSetLog[] } {
   const onDay = logs.filter(l => l.date === dateStr)
   return {
-    workingLogs: onDay.filter(l => !l.is_warmup),
+    // A CIRCUIT'S SETS ARE ITS SCORE'S, never the plan's session (22 Dec 2026): a plan day he had not started read "in
+    // progress" off a circuit's weighted stations. The circuit counts through its own log.
+    workingLogs: onDay.filter(l => !l.is_warmup && !l.circuit),
     warmupLogs: onDay.filter(l => !!l.is_warmup),
   }
 }
@@ -828,7 +831,10 @@ export function formatCardioLogsForAI(logs: CardioLog[]): string {
   for (const date of Object.keys(grouped).sort()) {
     const entries = grouped[date]
     const parts = entries.map(e => {
-      let s = `${e.activity_name} for ${e.duration_minutes}min at RPE ${e.intensity_rpe}`
+      // A SCORED CIRCUIT (22 Dec 2026): its score, and an effort he never gave is not handed over as his.
+      const circuit = readCircuitNote(e.notes)
+      const rpe = rpeSaid(e)
+      let s = `${e.activity_name}${circuit ? ` (scored ${circuit.score}, ${circuit.shape})` : ''} for ${e.duration_minutes}min${rpe != null ? ` at RPE ${rpe}` : ', effort not given'}`
       if (e.distance_km != null && Number(e.distance_km) > 0) s += `, ${Math.round(Number(e.distance_km) * 100) / 100} km`
       // A RECORDED WALK OR RUN'S STEPS AND CALORIES (Builder D's coach-awareness audit, 28 Nov 2026): on the log, and
       // now told to the coach in the session summary's own words; an estimate is said to be one.
@@ -837,7 +843,7 @@ export function formatCardioLogsForAI(logs: CardioLog[]): string {
       if (e.avg_heart_rate) s += ` (heart rate: average ${e.avg_heart_rate}${e.max_heart_rate ? `, highest ${e.max_heart_rate}` : ''})`
       // A ROUND SESSION ENDED EARLY (11 Dec 2026): the screens say "4 of 5 rounds", and so is the coach told.
       const r = readRoundsOf(e.notes)
-      if (r && r.logged < r.planned) s += `, ended early at ${roundsOfLine(r.logged, r.planned)}`
+      if (!circuit && r && r.logged < r.planned) s += `, ended early at ${roundsOfLine(r.logged, r.planned)}`
       return s
     })
     lines.push(`${date}: ${parts.join(' | ')}`)
