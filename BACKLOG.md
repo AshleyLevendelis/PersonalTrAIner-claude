@@ -97,7 +97,8 @@ Newest first. One line each.
   GATES THAT MISSED IT, corrected: `measure:load-progression` had a ticker that never pressed what the box held (**its ticker
   figures before 22 Dec 2026 are not comparable**); nine gates pinned the old sentence, the old box or the climbing range.
   VERIFIED: `test:weights-that-rise` (129 checks; 54 mutations, 54 caught), `test:bodyweight-progression` (4 more, 4 caught), `verify:rep-target` (8), `test:week-note` (2 more
-  mutations, both caught), every gate that reaches these files (@@G@@), and 31 screen drivers around the card. Two of those
+  mutations, both caught), every gate that reaches these files (492 run; one red, `test:fixture-values`, on two
+  lines of another job's harness page that `claude/fix-screens-dec22` corrects), and 31 screen drivers around the card. Two of those
   (`verify:what-a-pr-is`, `verify:past-day-log`) fail one check each, on the branch before this work too: another job's.
   `verify:one-number`'s made-up session was one rep of a 10-13 and had pinned the box to it; it now does the bottom of the range.
   LEFT, named: (a) the weeks ahead still print climbing reps, so the plan view and the card can differ on reps (their
