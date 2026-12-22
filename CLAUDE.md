@@ -1981,8 +1981,9 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   2" and the 4 Dec "at the plan's weight it counts". **And (the lead's, after its review, the same day)**: 3+ reps short of
   the range, or half of it or fewer, is always a step down (next set, and next session where even his best set was); after Too
   hard or a short session the row asks for what he got, never more; at the kit's heaviest, one rep more than he reached; a
-  number once named at a weight never rises there, on either day; belts and bodyweight lifts the same; from 28 weeks the
-  held row keeps last session's range and promises nothing. **`measure:load-progression` ticker figures before 22 Dec 2026 are not
+  number once named at a weight never rises there, on either day; belts and bodyweight lifts the same; a set short of the
+  row he was shown is never a raise, "Too easy" or not; from 28 weeks the row only ever comes down (across blocks too) and
+  promises nothing. **`measure:load-progression` ticker figures before 22 Dec 2026 are not
   comparable.** `test:weights-that-rise`, `verify:rep-target`, `measure:weights-rise`
 - **The weeks ahead come DOWN in two cases, and reach the next block (the lead's, 22 Dec 2026; CSCS mine; it CHANGES "raise
   only" above)**: a set corrected or deleted takes its forecast back to the plan's own number and works it out again; a

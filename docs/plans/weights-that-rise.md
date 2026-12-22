@@ -53,7 +53,10 @@ measurement at the foot.
   20 (the same reps after Too hard or a short session); a new block does not lower them.
 - **A number named at a weight never rises there**: not after a try at the next weight, not on the lift's other day.
 - **Belts and bodyweight lifts** are held to the block's opening range too, and the belt's own gate reads that range.
-- **From 28 weeks pregnant** the held card keeps last session's range and says nothing about a weight that will move.
+- **From 28 weeks pregnant** her row only ever comes down, like her weights: a new block that opens higher does not take it
+  up, a lift that sat out a block comes back at the range she had, and no line promises a weight that will move. The card and
+  the judging of her session read that one row.
+- **Short of the row he was shown is never a raise**, even answered "Too easy".
 - **A few easy sets of his own** are read past. His own session counts when it is heavier for reps in the range, when he
   failed at the plan's weight, or when it is a whole session at least as good as the last.
 
@@ -88,4 +91,4 @@ than his plan thinks. Main on the left, this branch on the right.
 - The weeks ahead still print climbing reps (their weights are read as the card reads them).
 - A lift the plan rotates out for five to ten weeks still comes back eased to 90% or 80% (the recorded rule for a gap).
 - An unbarred "Too easy" on a small load still searches one step up at a time.
-- At the kit's ceiling a few lifts still open a block lower: a ramped week, a Hard answer, or a lift that was rotated out.
+- At the kit's ceiling the row asks one more than his LOWEST set, so after 8, 7, 7, 6 it reads 7, under last time's 8 (the rule above).
