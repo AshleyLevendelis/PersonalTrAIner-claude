@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { ChevronDown, MoreVertical, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { getSessionHistory, sessionTitle, type SessionHistoryEntry } from '@/lib/exercise-history'
+import { getSessionHistory, sessionLoadWords, sessionTitle, type SessionHistoryEntry } from '@/lib/exercise-history'
 import { ownSessionMinutes, sessionName } from '@/lib/session-name'
 import { loadOwnWorkouts } from '@/lib/own-workout'
 import { getSetsForSession, prescriptionUnit } from '@/lib/set-log-store'
@@ -197,7 +197,7 @@ export function SessionHistoryDialog({
                     <p className="text-xs text-muted-foreground tabular-mono">
                       {entry.loadError
                         ? <span className="text-destructive">Couldn't load this session's sets</span>
-                        : <>{!entry.isCompleted ? 'not finished' : (entry.durationMinutes ?? ownSessionMinutes(entry, own)) != null ? `${entry.durationMinutes ?? ownSessionMinutes(entry, own)}m` : 'time not recorded'} · {Math.round(entry.totalVolumeKg).toLocaleString()}kg · {entry.totalSets} set{entry.totalSets === 1 ? '' : 's'}</>}
+                        : <>{!entry.isCompleted ? 'not finished' : (entry.durationMinutes ?? ownSessionMinutes(entry, own)) != null ? `${entry.durationMinutes ?? ownSessionMinutes(entry, own)}m` : 'time not recorded'} · {sessionLoadWords(entry)} · {entry.totalSets} set{entry.totalSets === 1 ? '' : 's'}</>}
                     </p>
                     {/* THE DAY'S CARDIO, AS ITS OWN LINES under the lifting's
                         figures, never added into them (H21). */}

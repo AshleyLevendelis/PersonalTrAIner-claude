@@ -178,15 +178,15 @@ console.log('\n4. The weeks ahead follow the log: back when it is corrected, sti
   const back = await sweep(held.next, p, dateOf(6, 'Tuesday'))
   const step = getLoadIncrementKg(getExerciseEntry(BENCH)!, categorize(getExerciseEntry(BENCH)!), 55)
   check(`every set done at 55 the week after: week 7 climbs back a step at a time (${kgIn(back.next, 7, BENCH)}), not in one jump to the plan's ${own[2]}`, kgIn(back.next, 7, BENCH)! > 55 && kgIn(back.next, 7, BENCH)! <= 55 + step + 1e-9, kgIn(back.next, 7, BENCH))
-  // A heavy lower-body lift may move 10% in a session; coming back from a hold it is still one step.
+  // Coming back from a hold the page takes what that day's card gives (here two steps, inside a lower-body lift's 10%).
   const LEG = m[5].days.flatMap(d => d.exercises.map(e => ({ day: d.day, e }))).find(x => x.e.name === 'Front Squat')!
   const legKg = kgIn(m, 5, LEG.e.name)! - 15, legTop = Math.max(...LEG.e.reps.match(/\d+/g)!.map(Number)), legSets = LEG.e.sets
-  clear(); log(dateOf(5, LEG.day), LEG.e.name, Array(legSets).fill([legKg, 3]), { felt: 'hard' })
+  clear(); log(dateOf(5, LEG.day), LEG.e.name, Array(legSets).fill([legKg, 4]), { felt: 'hard' })
   const legHeld = await sweep(m, p, addDays(dateOf(5, LEG.day), 1))
   log(dateOf(6, LEG.day), LEG.e.name, Array(legSets).fill([legKg, legTop]))
   const legBack = await sweep(legHeld.next, p, addDays(dateOf(6, LEG.day), 1))
-  const legStep = getLoadIncrementKg(getExerciseEntry(LEG.e.name)!, categorize(getExerciseEntry(LEG.e.name)!), legKg)
-  check(`${LEG.e.name} held at ${legKg}, then done in full: week 7 is ${kgIn(legBack.next, 7, LEG.e.name)}, one step up`, kgIn(legHeld.next, 7, LEG.e.name) === legKg && kgIn(legBack.next, 7, LEG.e.name) === legKg + legStep, [legKg, legStep, kgIn(legHeld.next, 7, LEG.e.name), kgIn(legBack.next, 7, LEG.e.name)])
+  const legCard = (await cardOf(legHeld.next, p, dateOf(7, LEG.day), LEG.e.name)).row.suggested_load_kg!
+  check(`${LEG.e.name} held at ${legKg}, then done in full: week 7 is ${kgIn(legBack.next, 7, LEG.e.name)}, that day's card (${legCard}), within 10%`, kgIn(legHeld.next, 7, LEG.e.name) === legKg && kgIn(legBack.next, 7, LEG.e.name) === legCard && legCard > legKg && legCard <= legKg * 1.1 + 1e-9, [legKg, legCard, kgIn(legHeld.next, 7, LEG.e.name), kgIn(legBack.next, 7, LEG.e.name)])
   clear(); log(mon(5), BENCH, [[55, 7], [55, 6], [55, 5], [55, 4]], { felt: 'hard' })
   check('a session a red flag ended changes nothing, up or down', (await sweep(m, p, dateOf(5, 'Tuesday'), { redFlagDates: [mon(5)] })).changedWeeks.length === 0)
   clear(); log(mon(5), BENCH, [[50, 8], [50, 8], [50, 8], [50, 8]])
@@ -242,8 +242,30 @@ console.log('\n6. The help on an assisted lift')
   clear(); log(tue(2), ASSIST, Array(3).fill([0, 14, { bw: 1 }]))
   c = await cardOf(m, p, tue(3), ASSIST)
   check(`every set at the top: the plan's ${w3} stands, no line`, c.row.suggested_assistance_kg === w3 && c.note == null, c)
-  const S2 = (reps: number, printedKg: number) => ({ sets: [1, 2, 3].map(i => ({ set_number: i, reps_completed: reps, weight_kg: 0, is_bodyweight: true })) as never, printedKg, range: [8, 10] as [number, number], prescribedSets: 3 })
-  check('held for two sessions, then done: it comes off one step at a time (20, 20, 20 -> 15, though the plan says 5)', assistanceToday(5, 8, [S2(3, 20), S2(3, 15), S2(9, 10)])?.kg === 15, assistanceToday(5, 8, [S2(3, 20), S2(3, 15), S2(9, 10)]))
+  const S2 = (reps: number, printedKg: number, week: number) => ({ date: addDays('2026-10-06', 7 * week), sets: [1, 2, 3].map(i => ({ set_number: i, reps_completed: reps, weight_kg: 0, is_bodyweight: true })) as never, printedKg, range: [8, 10] as [number, number], prescribedSets: 3 })
+  check('held for two sessions, then done: it comes off one step at a time (20, 20, 20 -> 15, though the plan says 5)', assistanceToday(5, { date: addDays('2026-10-06', 21), low: 8 }, [S2(3, 20, 0), S2(3, 15, 1), S2(9, 10, 2)])?.kg === 15)
+  // SHORT EVERY WEEK KEEPS THE SAME HELP FOR EVER (22 Dec 2026): read five sessions back, it came quietly off from week 7
+  // under "Same 30 kg of help as last time" (it had been 35). The whole plan, deloads included, through the real card.
+  for (const [felt, reps] of [['hard', 4], [undefined, 4]] as const) {
+    clear()
+    const seen: { w: number; kg: number; note: string; reps: string }[] = []
+    for (const w of m.filter(x => rowIn(m, x.week_number, ASSIST))) {
+      const day = w.days.find(d => d.exercises.some(e => e.name === ASSIST))!.day, date = dateOf(w.week_number, day)
+      const got = await cardOf(m, p, date, ASSIST)
+      seen.push({ w: w.week_number, kg: got.row.suggested_assistance_kg!, note: got.note?.note ?? '', reps: got.row.reps })
+      // The deload he manages: it is light on purpose, and it takes nothing off either.
+      log(date, ASSIST, Array(3).fill([0, w.is_deload ? 14 : reps, { bw: 1 }]), w.is_deload ? {} : { felt })
+    }
+    const first = seen[0].kg, rest = seen.slice(1)
+    check(`four reps every week${felt ? ', Too hard' : ''}, ${seen.length} weeks: ${first} kg of help in every one, though the plan ends at ${on.at(-1)!.kg}`, seen.length >= 7 && rest.every(x => x.kg === first) && on.at(-1)!.kg < first, seen.map(x => x.kg))
+    check('...and every line that says "same" is true, with the row at the bottom of its range, never past what he could do', rest.every(x => x.note === '' || new RegExp(`Same ${first} kg of help as last time`).test(x.note)) && rest.filter(x => !m.find(w => w.week_number === x.w)!.is_deload).every(x => !x.reps.includes('-')), rest)
+  }
+  // The first session back after ten days or more takes nothing off.
+  const wk = on.filter(x => x.b === blocks[1]).map(x => x.w), dayOfA = m.find(w => w.week_number === wk[0])!.days.find(d => d.exercises.some(e => e.name === ASSIST))!.day
+  clear(); log(dateOf(wk[0], dayOfA), ASSIST, Array(3).fill([0, 14, { bw: 1 }]))
+  const usedThen = rowIn(m, wk[0], ASSIST)!.suggested_assistance_kg!
+  const soon = (await cardOf(m, p, dateOf(wk[1], dayOfA), ASSIST)).row.suggested_assistance_kg, late = await cardOf(m, p, dateOf(wk[2], dayOfA), ASSIST)
+  check(`every rep at ${usedThen} kg of help: a week later ${soon}, but two weeks later the first session back keeps ${usedThen}`, soon! < usedThen && late.row.suggested_assistance_kg === usedThen && /Same \d+ kg of help as last time/.test(late.note?.note ?? ''), [soon, late.row.suggested_assistance_kg, late.note?.note])
 }
 
 console.log('\n7. A number carries its unit')
