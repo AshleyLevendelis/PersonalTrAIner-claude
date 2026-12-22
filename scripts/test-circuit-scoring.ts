@@ -356,6 +356,9 @@ async function main() {
     check("...and the receipt's Undo puts back what it said before", typeof second !== 'string' && await undoCircuitScore(P, second, own, `${D}T10:20:00Z`) && (await logs()).length === 1 && (await logs())[0].notes?.startsWith('4 rounds · ') === true && setsNow().join() === '101,102,103,104', { l: await logs(), s: setsNow() })
     await saveCircuitScore(args(4, { effort: 'hard' }))
     check('a tapped effort is said', rpeSaid((await logs())[0]) != null && /Hard/.test(cardioLine((await logs())[0])), cardioLine((await logs())[0]))
+    // A second circuit that day with the same lift in it: beside the first one's sets, never over them.
+    const other = await saveCircuitScore(args(2, { name: 'Second circuit' }))
+    check('a second circuit of the same lift that day writes over none of the first one\'s sets', typeof other !== 'string' && setsNow().join() === '101,102,103,104,105,106' && await deleteCircuitScore(P, circuitScores(P).find(r => r.name === 'Second circuit')!) && setsNow().join() === '101,102,103,104', setsNow())
     const log = (await logs())[0]
     check('its log taken off takes the score, its sets and the "done" with it', await removeCardioLog(log) && circuitScores(P).length === 0 && setsNow().length === 0 && (await logs()).length === 0 && !ownWorkoutsOn(P, D)[0]?.finishedAtIso, { s: setsNow(), w: ownWorkoutsOn(P, D) })
     restoreCardioLog(log)
