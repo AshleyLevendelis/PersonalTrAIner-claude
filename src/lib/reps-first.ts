@@ -90,8 +90,17 @@ export function kitCeilingRow([low, high]: readonly [number, number], top: numbe
 }
 
 /** FAR SHORT OF THE RANGE: three or more reps under its bottom, or half of it or fewer. The weight is not his today. */
-export function farShort(reps: number, low: number): boolean {
+function farShort(reps: number, low: number): boolean {
   return reps <= low - 3 || reps <= low / 2
+}
+
+/**
+ * A SESSION SAYS THE WEIGHT IS TOO HEAVY where half his sets at it or more were far short: 1 rep of an 8-10, or 8 and then
+ * three 3s of a 6-8. A last set that gave out after good ones is a hard day. One rule for a bar, a belt and the first
+ * session after a deload.
+ */
+export function outOfReach(reps: readonly number[], low: number): boolean {
+  return reps.length > 0 && 2 * reps.filter(r => farShort(r, low)).length >= reps.length
 }
 
 /**

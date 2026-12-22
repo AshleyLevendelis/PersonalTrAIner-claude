@@ -10,7 +10,7 @@ import { daysBetween } from './session-move'
 import type { ExerciseTier, ExerciseSetLog, Exercise, UserProfile } from './types'
 import { effortFromRpe, type LiftEffort } from './lift-effort'
 import { outgrownWeightKg, sessionRaiseCeilingKg, PER_SESSION_CAP_LOWER_COMPOUND, PER_SESSION_CAP_OTHER, type MoveShape } from './outgrown'
-import { repsFirstTarget, repsFirstRow, afterStepRow, stepDownFits, farShort, heldRow, lowerOf, openAt, type Climb } from './reps-first'
+import { repsFirstTarget, repsFirstRow, afterStepRow, stepDownFits, outOfReach, heldRow, lowerOf, openAt, type Climb } from './reps-first'
 
 // ---------------------------------------------------------------------------
 // All progression reads run against the unified store (exercise_set_logs via
@@ -913,19 +913,16 @@ export async function getDoubleProgressionRecommendation(
     const asks = { repsRow: heldRow([held[0], first ? first.target : held[1]], last.lowest), holding: true }
     const before = lastPlan?.kind === 'testing' ? [] : await sessionBefore(true)
     const was = before.length > 0 ? readOf(before, held[0]) : null
-    // ONE SESSION IS ENOUGH WHERE HALF HIS SETS AT THIS WEIGHT OR MORE WERE FAR SHORT (reps-first.ts farShort): 1 rep of an
-    // 8-10, or 8 and then three 3s of a 6-8, is not a hard day, it is the wrong weight. A last set that gave out after good
-    // ones is a hard day. Otherwise two Hard or short sessions running.
-    const here = last.judged.filter(s => Number(s.weight_kg) === lastWeight)
-    const outOfReach = last.short && 2 * here.filter(s => farShort(s.reps_completed, lastLow)).length >= here.length
-    if (outOfReach || (was && was.kg >= lastWeight && (was.effort === 'hard' || was.short))) {
+    // ONE SESSION IS ENOUGH WHERE THE WEIGHT WAS OUT OF REACH (reps-first.ts outOfReach). Otherwise two Hard or short running.
+    const tooHeavy = last.short && outOfReach(last.judged.filter(s => Number(s.weight_kg) === lastWeight).map(s => s.reps_completed), lastLow)
+    if (tooHeavy || (was && was.kg >= lastWeight && (was.effort === 'hard' || was.short))) {
       const floor = loaded ? Math.min(lastWeight, lightestStepDownKg(entry!)) : 0
       const weightKg = Math.max(floor, lastWeight - increment)
       const lostReps = last.short || !!was?.short || stopped || before.length < (setsAskedOn(before[0]?.date) ?? 0)
       // CHECKED FOR SIZE, as a step up is: on a small load only when the reps he got fit the lighter weight better.
       if (weightKg < lastWeight && (!small || stepDownFits(lastWeight, increment, last.lowest, lastLow))) {
         return { ...said, repsRow: held, repsTarget: undefined, earned: undefined, weightKg, didProgress: false,
-          note: outOfReach ? `Well short of ${lastLow} reps last time, so down to ${weightKg}kg today to get the reps back.` : lostReps ? `Hard two sessions running, so down to ${weightKg}kg to get the reps back.` : `Too hard two sessions running, so down to ${weightKg}kg today.${ctx.latePregnant ? '' : ' Every rep was there: it climbs again from here.'}` }
+          note: tooHeavy ? `Well short of ${lastLow} reps last time, so down to ${weightKg}kg today to get the reps back.` : lostReps ? `Hard two sessions running, so down to ${weightKg}kg to get the reps back.` : `Too hard two sessions running, so down to ${weightKg}kg today.${ctx.latePregnant ? '' : ' Every rep was there: it climbs again from here.'}` }
       }
       if (weightKg < lastWeight) {
         return { ...said, ...asks, weightKg: lastWeight, didProgress: false,
@@ -1215,7 +1212,7 @@ export function heldBefore(b: NonNullable<PlanWeekContext['beforeDeload']>): boo
  * (Epley, with the reps he had left when he said so) taken to today's top with 2 in reserve, so a heavy triple is never
  * copied into a set of twelve and a set of twelve is not copied into a triple. Null with nothing to read.
  */
-export function resumeAfterDeloadKg(b: NonNullable<PlanWeekContext['beforeDeload']>, todayRange: [number, number] | undefined, stepKg: number, plate: (kg: number) => number, move: MoveShape): number | null {
+export function resumeAfterDeloadKg(b: NonNullable<PlanWeekContext['beforeDeload']>, todayRange: [number, number] | undefined, stepKg: number, plate: (kg: number) => number, move: MoveShape, lightestKg = 0): number | null {
   const sets = b.sets.filter(x => x.kg > 0 && x.reps > 0)
   if (sets.length === 0) return null
   // What he ACHIEVED is the weight those sets proved, not a heavy try he fell short on (provedWeightKg).
@@ -1229,12 +1226,15 @@ export function resumeAfterDeloadKg(b: NonNullable<PlanWeekContext['beforeDeload
   // never back at a weight that session failed: 25 kg x 5 and 4, then 22.5 x 8, had come back from the deload at 25.
   const tooMuch = failedBefore(b, achieved, todayRange)
   const ceiling = tooMuch != null && tooMuch <= achieved + stepKg + 1e-9 ? achieved : sessionRaiseCeilingKg(achieved, stepKg, move)
-  if (sameRange) return done ? Math.min(achieved + stepKg, ceiling) : achieved
+  // A weight out of reach before the deload comes down after it too, as it does in any other week (outOfReach).
+  const tooHeavy = !done && outOfReach(sets.filter(x => x.kg === achieved).map(x => x.reps), heldLow(b))
+  const held = tooHeavy ? Math.max(Math.min(achieved, lightestKg), achieved - stepKg) : achieved
+  if (sameRange) return done ? Math.min(achieved + stepKg, ceiling) : held
   // THE RANGE THE CARD HELD HIM TO, OPENING AGAIN: its line named the top ("10 on every set moves the weight up"), so every
   // set there earns the step over the deload too, and short of it the weight is the one he had.
   const heldHigh = b.held?.[1]
   if (heldHigh != null && todayRange![0] === b.held![0] && todayRange![1] === heldHigh) {
-    return done && good.every(x => x.reps >= heldHigh) ? Math.min(achieved + stepKg, ceiling) : achieved
+    return done && good.every(x => x.reps >= heldHigh) ? Math.min(achieved + stepKg, ceiling) : held
   }
   const carried = saidInReps(good, b.effort, todayRange![1], plate)
   // A new range never takes an unfinished session up, and never past the ceiling (a +22% jump for fewer reps was the
@@ -1254,7 +1254,7 @@ export function resumeAfterDeloadFor(exerciseName: string, b: PlanWeekContext['b
   const plate = (kg: number) => (loaded ? roundToPlate(kg, loadingMode(entry!)) : kg)
   const achieved = achievedKg(b)
   const step = loaded ? getLoadIncrementKg(entry!, categorize(entry!), achieved) : calculateIncrement(achieved)
-  return resumeAfterDeloadKg(b, todayRange, step, plate, move ?? { lowerBodyCompound: progressionShape(exerciseName, {}).lowerBodyCompound, noCatchUp: true })
+  return resumeAfterDeloadKg(b, todayRange, step, plate, move ?? { lowerBodyCompound: progressionShape(exerciseName, {}).lowerBodyCompound, noCatchUp: true }, loaded ? lightestStepDownKg(entry!) : 0)
 }
 
 export interface CardLoad {

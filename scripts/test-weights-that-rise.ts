@@ -496,6 +496,12 @@ console.log('\n[9b3] Stopping early does not keep a weight he cannot lift')
   }
   const five = await after(same(60, 5, 1)), twice = await after(same(60, 5, 1), same(60, 5, 1))
   check('9w. one five and he stops: held once, down the second time', five.kg === 60 && /stopped after 1 of 4/.test(five.note) && twice.kg === 57.5, { five, twice })
+  // OVER A DELOAD TOO: far short in the last week before it, and the block after it opened at the weight he could not lift.
+  const d = plan([{ day: 'Monday', name: B, tier: 'tier_1_primary', slot: w => (w === 8 ? { kg: 45, reps: '6-8', sets: 2 } : { kg: 60, reps: '6-8', sets: 4 }) }])
+  const across = async (sets: [number, number][]) => { fresh(); log(dateOf(7, 'Monday'), B, sets); log(dateOf(8, 'Monday'), B, same(45, 8, 2)); return card(d, 9, 'Monday', B) }
+  const heavy = await across(same(60, 2, 4)), nearly = await across(same(60, 5, 4))
+  check('9w2. 60 x 2 four times, then a deload: 57.5', heavy.kg === 57.5, heavy)
+  check('9w3. ...60 x 5: the same 60', nearly.kg === 60, nearly)
   const good = await after(same(60, 8, 2), same(60, 8, 2))
   check('9x. two good sets and he stops, twice: held, nothing to come down for', good.kg === 60 && /stopped after 2 of 4/.test(good.note), good)
   const fade = await after([[60, 6], [60, 6], [60, 5], [60, 2]])
