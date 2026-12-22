@@ -40,6 +40,7 @@ for (let i = 0; i < 60; i++) {
   if (!now?.label || !/^Log /.test(now.label)) break
   seen.push(now)
   if (!shot && now.last && now.lo && Number(now.last) < now.lo && Number.isFinite(now.kg) && now.kg > 0) { await shoot(`rep-target-offer${narrow ? '-360' : ''}`); shot = true }
+  await wait(1100)   // the button reads two presses inside a second as one thumb bounce
   await clickAt(`document.querySelector('[data-next-set-button]')`)
   const moved = await until(() => read(), v => v && v.label !== now.label, 12)
   if (!moved || moved.label === now.label) break

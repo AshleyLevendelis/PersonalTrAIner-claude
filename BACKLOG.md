@@ -2,6 +2,54 @@
 
 Newest first. One line each.
 
+- [ ] **WEIGHTS THAT RISE WHEN HE EARNED IT, BUILT 22 Dec 2026 on `claude/weights-engine` (the audit of 22 Dec: prog-loaded-01
+  to 04, 07 and 08 in part, prog-other-1, 2, 5, 11, 12, ui-core-1, ui-core-2; plan `docs/plans/weights-that-rise.md`).
+  Frontend on merge, and the `chat-gemini` deploy for the coach's reasons. No migration, no phone or watch rebuild. NOT merged.**
+  WAS, each reproduced with the real functions first: (1) THE BOX offered last time's reps when the weight had not changed,
+  under today's range; a tick saved them, the next set was cut "for falling short", and the lift never rose. (2) "17 ON
+  EVERY SET, THEN UP" named a number worked out again each week from a printed range that climbs two reps a week, so it
+  moved away as he reached it (kept 8 times in 55 for an honest logger, never for a ticker), and a deload or a missed week
+  wiped it. (3) "TOO EASY" gave a beginner or a sore joint less than "About right" on a light lift. (4) One added heavy
+  single, or a set he took up and fell short on, became next week's weight for every set. (5) A main lift handed to its
+  close variation opened at a median 0.63 of what he can lift, with weeks of his own log unread. (6) The same lift on two
+  days swapped weights between the days. (7) At his kit's heaviest the reps fell at each block. (8) Two easy sets of his
+  own took back a step he had earned. (9) A testing week's Hard counted as the first of "two hard sessions running". (10) A
+  step down on a small load was never checked for size (5 kg to 2.5).
+  NOW, one place each: the box, the tick, the Log set button and the watch read `blankWorkingRepsFor` (set-row.ts); the
+  number and the row are `reps-first.ts` (new, pure); a session is read once (`readSession`, `provedWeightKg`) and the
+  sessions on a lift in order (`readClimb`), so the card gives today the answer last week's card promised; the sister lift
+  prices its variation (`fromCloseVariation`, `VARIATION_SHARE`).
+  DECIDED (the lead's rulings of the day; the numbers mine, CSCS). (a) The number is two past the opening range's top, or
+  more where the step is bigger, so that after the step he can still do within two reps of the bottom at the same effort;
+  never past 20 (5 kg with a 2.5 kg pin goes to 20, a 20 kg dumbbell to 14). (b) The card holds EVERY lift to the range its
+  block opened at, not only small loads: nobody gains two reps a week for three weeks, and 27% of an honest lifter's
+  sessions were "short" of a range he had no reason to reach. (c) An earned step stands for 14 days: strength holds two to
+  three weeks. Longer, the first session back repeats the weight and the step follows it. (d) Shares: front squat 0.80 of
+  back squat, back squat 1.10 of front, deadlift 0.90 of trap bar or sumo, sumo 0.90 of deadlift, trap bar 1.00: the low end
+  of what lifters show, 2 in reserve, rounded down, still a find-your-weight session; barred lifters never above the plan.
+  (e) His own workout counts when it is heavier for reps in the range, a failure at the plan's weight, or a whole session at
+  least as good; it narrows the 4 Dec "at the plan's weight it counts". (f) After more than 14 days off a lift the easing
+  stays (18 Nov), but it is said in today's reps and is never above what he lifted.
+  MEASURED (`measure:weights-rise`, new: ten people, eight behaviours, 15 weeks, the real card, box, nudge, testing week and
+  forecast; main, then here). Promises kept: honest 8/55, 35/35; ticks 0/6, 162/162; all eight behaviours now 100%.
+  Accessories that never rose: ticks 79%, 28%; honest 20%, 12%; stronger than his plan 19%, 5%. Moves above one session's
+  cap: 11, 0. Sessions short of the range: down in all eight (honest 27%, 11%; weaker than his plan 38%, 24%). Box under
+  today's range after a tap: 358 of 1,754, 0; weight cut after a plain tick: 264, 0. The full table is in the plan.
+  THE COST, NAMED: someone who beats his reps climbs slower on small loads (more than 15% too light in 26% of sessions, was
+  22%), because the reps are finished before the step.
+  CSCS REVIEW: (1) effect: reps carry a small load to a step he can do, and a weight rises when it was earned; (2) takes away:
+  the card's weekly rep climb, mid-session jumps on small loads, and speed for people who beat their reps; (3) patterns,
+  overload, recovery and deloads intact; (4) YES, three floors read differently: "short" means under the block's opening
+  range, "two past the top" is now up to 20, and a main lift's small-load line on the card is 12%, as the printed plan's
+  already was; (5) in scope: pain, injuries, ceilings, pregnancy and who is barred are untouched.
+  GATES THAT MISSED IT, corrected: `measure:load-progression` had a ticker that never pressed what the box held (**its ticker
+  figures before 22 Dec 2026 are not comparable**); nine gates pinned the old sentence, the old box or the climbing range.
+  VERIFIED: @@VERIFIED@@
+  LEFT, named: (a) the weeks ahead still print climbing reps and the forecast keeps its own reading of a held lift (another
+  builder's files), so the plan view and the card can differ on reps; (b) a lift the plan rotates out for five to ten weeks
+  still comes back at 90% or 80%, by the recorded rule; (c) at the kit's ceiling a ramped week, a Hard answer or a rotated
+  lift can still open a block lower; (d) `PLAN_ENGINE_VERSION` not bumped: what generation prints did not change.
+
 - [ ] **A FAILED READ IS NEVER "HE MISSED IT", AND "NOT NOW" IS ONE ANSWER ON BOTH SURFACES, BUILT 22 Dec 2026 on
   `claude/unread-sessions-fix`. Frontend only, on merge; no deploy, no migration. NOT merged.** Two leads from
   `docs/plans/progression-events.md`, both CONFIRMED by running the real code first.
