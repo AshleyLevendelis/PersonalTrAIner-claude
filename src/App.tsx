@@ -207,7 +207,7 @@ import { readMealsElsewhere, isCookedElsewhere } from '@/lib/meals-elsewhere'
 import { favouritesStillAllowed } from '@/lib/meal-restriction-check'
 import { useServablePools } from '@/hooks/useServablePools'
 import { getAllItems as getAllGroceryItems, flushPending as flushGroceryPending, refreshGroceryDays, subscribeGroceryStore, type GroceryItemRow } from '@/lib/grocery-store'
-import { flushPending as flushSetLogPending } from '@/lib/set-log-store'
+import { flushPending as flushSetLogPending, subscribeSetLogView } from '@/lib/set-log-store'
 import { flushPending as flushWaterPending } from '@/lib/water-store'
 import { flushPending as flushCardioPending } from '@/lib/cardio-log-store'
 import type { UserProfile, MacroTargets, WorkoutDay, PlanAction, MesocycleWeek } from '@/lib/types'
@@ -3120,10 +3120,20 @@ function App() {
 
   // THE WEEKS AHEAD FOLLOW HIS LOG, ON THEIR OWN (reforecast.ts; his ruling 17 Dec 2026, "Update automatically"): after a
   // log lands, the day turns or the plan is read, each lift's weeks after this one are re-forecast from what he lifted,
-  // saved, and said in one Exercise line with an Undo for ten minutes. Never a trained or running day; never downward.
+  // saved, and said in one Exercise line with an Undo for ten minutes. Never a trained or running day; down only where a log
+  // was corrected or the card is holding the lift (reforecast.ts).
   const [reforecast, setReforecast] = useState<{ applied: AppliedReforecast | null; line: string; undoUntil: number; said?: string } | null>(null)
   /** The date a session was last finished on this phone: today's sets count for the re-forecast once Finish is tapped. */
   const [finishedOn, setFinishedOn] = useState<string | null>(null)
+  // A SET PUT RIGHT OR TAKEN OFF AFTER FINISH re-runs the sweep below (22 Dec 2026), a few seconds after the last change so
+  // the write has landed; before Finish nothing of today's is read, so a running session never costs a read here.
+  const [setEditTick, setSetEditTick] = useState(0)
+  useEffect(() => {
+    if (finishedOn == null || finishedOn !== sweepToday) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const off = subscribeSetLogView(() => { clearTimeout(timer); timer = setTimeout(() => setSetEditTick(n => n + 1), 4000) })
+    return () => { off(); clearTimeout(timer) }
+  }, [finishedOn, sweepToday])
   useEffect(() => {
     if (!profile?.id || !planReady || !sweepToday || !adaptationsKnown) return
     let live = true
@@ -3158,7 +3168,7 @@ function App() {
     })).catch(err => console.error('[reforecast] the sweep failed:', err))
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id, planReady, mesocycleCreatedAt, sweepToday, logsVersion, coachDataVersion, adaptationsKnown, finishedOn])
+  }, [profile?.id, planReady, mesocycleCreatedAt, sweepToday, logsVersion, coachDataVersion, adaptationsKnown, finishedOn, setEditTick])
   const handleReforecastUndo = async (): Promise<{ ok: boolean; text: string }> => {
     if (!profile?.id || !reforecast?.applied) return { ok: false, text: 'Nothing to put back.' }
     const { undoReforecast } = await import('@/lib/reforecast')
@@ -4324,6 +4334,8 @@ function App() {
               exercisePlan={exercisePlan}
               mesocycle={mesocycle}
               planCreatedAt={mesocycleCreatedAt ?? profile.created_at}
+              cardProfile={poolProfile ?? profile}
+              adaptationsKnown={adaptationsKnown}
               onWeightLogged={() => handleWeightLogged().then(() => undefined)}
               logsVersion={logsVersion}
               todaysMeals={chosenMeals}
@@ -4448,7 +4460,7 @@ function App() {
           </TabsContent>
 
           <TabsContent value="tools">
-            <ToolsTab profileId={profile.id} equipmentAccess={profile.equipment_access} exercisePlan={exercisePlan} mesocycle={mesocycle} liveWeek={getActiveMesocycleWeek(mesocycleCreatedAt ?? profile.created_at, getAppNow(profile.id), mesocycle.length || 4)} planCreatedAt={mesocycleCreatedAt ?? profile.created_at} logsVersion={logsVersion} onLogsUpdated={() => setLogsVersion(v => v + 1)} />
+            <ToolsTab profileId={profile.id} cardProfile={poolProfile ?? profile} adaptationsKnown={adaptationsKnown} equipmentAccess={profile.equipment_access} exercisePlan={exercisePlan} mesocycle={mesocycle} liveWeek={getActiveMesocycleWeek(mesocycleCreatedAt ?? profile.created_at, getAppNow(profile.id), mesocycle.length || 4)} planCreatedAt={mesocycleCreatedAt ?? profile.created_at} logsVersion={logsVersion} onLogsUpdated={() => setLogsVersion(v => v + 1)} />
           </TabsContent>
 
           <TabsContent value="chat" forceMount className="data-[state=inactive]:hidden">

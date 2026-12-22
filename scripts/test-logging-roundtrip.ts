@@ -500,21 +500,8 @@ async function main() {
   check('malformed set excluded from the prescribed-set count -> no premature overload toast',
     mixedProgression === null, mixedProgression ?? undefined)
 
-  // Priority-order mirror of the edge function's resolveWeight (documents the
-  // intended order; the Deno source is the source of truth and isn't
-  // executable here — see supabase/functions/chat-gemini/index.ts).
-  function mirrorResolveWeight(stated: number | undefined, isBW: boolean | undefined, lastLogged: number | null, planSuggested: number | null) {
-    if (isBW) return { weightKg: 0, source: 'bodyweight' }
-    if (typeof stated === 'number' && stated > 0) return { weightKg: stated, source: 'stated' }
-    if (lastLogged != null) return { weightKg: lastLogged, source: 'history' }
-    if (planSuggested != null) return { weightKg: planSuggested, source: 'plan' }
-    return null
-  }
-  check('resolveWeight order: explicit stated weight wins over everything', mirrorResolveWeight(100, false, 80, 70)?.source === 'stated')
-  check('resolveWeight order: bodyweight flag short-circuits even if a weight is stated as 0', mirrorResolveWeight(undefined, true, 80, 70)?.source === 'bodyweight')
-  check('resolveWeight order: falls back to last logged history when unstated', mirrorResolveWeight(undefined, false, 80, 70)?.source === 'history')
-  check('resolveWeight order: falls back to plan suggestion when no history', mirrorResolveWeight(undefined, false, null, 70)?.source === 'plan')
-  check('resolveWeight order: unresolved (null) when nothing is available — caller must skip + ask', mirrorResolveWeight(undefined, false, null, null) === null)
+  // (The order the coach's log_workout resolves a weight in was "checked" here against a hand-written mirror that agreed
+  // with itself while the server read last time's weight. The real handler is run by verify:chat-log-weight.)
 
   // ---- 10. Evening session must never straddle UTC midnight (fix #3) ------
   console.log('\n[10] local-calendar-date session identity — no UTC-midnight split (fix #3)')

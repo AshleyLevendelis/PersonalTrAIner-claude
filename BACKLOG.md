@@ -49,6 +49,65 @@ Newest first. One line each.
   builder's files), so the plan view and the card can differ on reps; (b) a lift the plan rotates out for five to ten weeks
   still comes back at 90% or 80%, by the recorded rule; (c) at the kit's ceiling a ramped week, a Hard answer or a rotated
   lift can still open a block lower; (d) `PLAN_ENGINE_VERSION` not bumped: what generation prints did not change.
+- [ ] **EVERY SCREEN TELLS THE SAME TRUTH ABOUT A WEIGHT, BUILT 22 Dec 2026 on `claude/weights-records`. Frontend on merge;
+  the coach's half needs the `chat-gemini` deploy; no migration. NOT merged.** Thirteen findings of the 22 Dec audit
+  (prog-loaded-05/09, prog-other-3/4/6/7/8/10/13/14, ui-rest-5/6/7), each reproduced on the app's own functions first.
+  1. **A belt carries.** Set 1 at +2.5 kg left 0 in every box under it and the tick saved that 0. A belted set is stored as
+     weight 0 with the belt beside it, and the carry read the 0. One place (`carriedWeightFor`), so the tick, the Log set
+     button and the watch follow; the chat does the same on the server.
+  2. **A stall and a held weight read loading weeks only, never a circuit.** A press stuck at 40 was held at 27.5 (its
+     deload) or at a Saturday circuit's 20. One filter, `onLoadingWeeks`, for the block review, "start heavier", the
+     block-end "lifts went down" and the re-forecast; circuits out of the coach's stuck-lift reader too.
+  3. **An odd typed weight is asked about once**, over 1.5 times or under half of today's number and more than two notches
+     off, exactly as an impossible rep count is; saved on the second tap; not asked again beside a set he already said yes
+     to. A watch set that trips it waits for him on the phone, as odd reps do.
+  4. **The weeks ahead come back when a log is corrected.** 82.5 typed for 62.5 stayed in next week for good. Each forecast
+     row now keeps the plan's own number and the session it came from (`forecast_base`, in the plan's JSON: no migration);
+     sets edited or deleted, the row goes back and is worked out again, the same day too. Never under the plan's own
+     number that way, never a trained day, never a week he set or a forecast he undid.
+  5. **A lift the card holds stops climbing on the page**: the rest of the block at what he lifted, its deload the usual
+     fraction, the next block from where the card would resume. It climbs back a step a session, up to the plan's number.
+     A red flag's session, or one done in full but lighter, lowers nothing.
+  6. **The next block follows his log** by generation's own rule (`carriedBlockMaxKg`, under `printedClimbCapKg` and one
+     session's move), and says what the card says on the day.
+  7. **History, its graph and its records say the belt** (his 16 Sep ruling); it was dropped in one row mapper.
+  8. **Assisted lifts**: a Too hard or short session keeps the same help, with a line; help comes off 5 kg a session at
+     most; a new block starts where the last ended (it went back to the first number every block). The help he used is
+     worked out from the plan, not stored.
+  9. **Units travel** (`kgWords`, `loadUnitWords`): "24kg per hand" in records, History, the finish card, Home's best, the
+     weeks-ahead line, the coach's day facts. Home's half-width tile wraps the long ones.
+  10. **A set told to the coach without a weight** is saved at today's card's weight, then last logged (circuits read past),
+      then the LIVE week's plan (it read the first week's); a belt as a belt, never "0kg".
+  11. **A lift never logged** says "start here", never "from your last session", and set 1's box is the weight it names (85
+      over a box of 70). **Home's lift line, the reminder's and the plate card** read today's rows through the card's own
+      reader (92.5 against 85).
+  DECIDED HERE (CSCS): hold until the reps are there, on every surface, and give the step back one at a time; a deload or a
+  testing week is not evidence about a stall (a deload is light on purpose); less help is more weight, so it takes the
+  loaded lift's rule; 1.5 times is past any honest session-to-session jump (one session's cap is 10%) and half is past any
+  planned drop short of a deload, so it is a slip.
+  MEASURED (10 simulated people, 13 weeks, printed week against that day's card, before and after, seeded): a new block's
+  first week more than 7% UNDER the card: 49% to 11% (honest), 37% to 0% (tickers), 71% to 8% (strong), median 0.96 to
+  1.00 / 0.85 to 1.00; people whose sets are too hard: loading weeks more than 7.5% OVER the card 71% to 32%, a new block's
+  first week 85% to 12%. THE COST: printed OVER the card rises a little for honest and strong logs (14% to 16%, 11% to
+  17%; new blocks 21% to 28%), nearly all accessories the card eases because they were last done weeks ago (finding 07,
+  another builder's). The line after a session speaks more often (167 to 229 in 468 sessions; 47 of them say a lift came
+  down).
+  CSCS REVIEW: (1) effect: the weight trained is the weight shown, and a missed session is repeated, not outrun; (2) takes
+  away: the printed climb of a lift he could not do, given back a step at a time; (3) patterns, deloads and overload stand,
+  the next block now carries what he earned; (4) "raise only" for the weeks ahead changed, said in CLAUDE.md; no rep, load
+  or set ceiling moved; (5) in scope: no pain, pregnancy or health wording or stop touched (28 weeks and pregnant with no
+  date still move nothing).
+  VERIFIED: `test:weights-truth` (new, 70), `verify:weights-truth` (new, on the whole app at 390 and 360), and
+  `verify:chat-log-weight` (new, 12, the real function in Deno). MUTATIONS_LINE
+  Gates that had missed or pinned the faults, corrected: `test:reforecast` (it held the next block still), `test:tools-2a`,
+  `test:logged-reanchor`, `test:coach-promises` (source pins), `test:smart-blocks`, `test:what-a-pr-is`,
+  `test:session-review` (units), and `test:logging-roundtrip`'s hand-written mirror of the server's weight order, which
+  agreed with itself while the server read last week's: removed for the smoke that runs the real one.
+  LEFT, named: (a) the plan version stamp is not bumped for the assisted lifts' block starts (once, at the merge, if the
+  lead wants saved plans offered it); (b) the card's own notes from the progression engine still say a bare "kg" (another
+  builder's file); (c) only the next block that holds the lift is carried, not every later one; (d) assisted weeks ahead are
+  not re-forecast on the page, the card holds them on the day; (e) a weight typed for an assisted lift still reads as a
+  load, there is no column for help; (f) the coach's log road does not ask about an odd weight.
 
 - [ ] **A FAILED READ IS NEVER "HE MISSED IT", AND "NOT NOW" IS ONE ANSWER ON BOTH SURFACES, BUILT 22 Dec 2026 on
   `claude/unread-sessions-fix`. Frontend only, on merge; no deploy, no migration. NOT merged.** Two leads from

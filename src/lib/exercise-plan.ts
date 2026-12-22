@@ -9324,6 +9324,8 @@ export function generateMesocycle(
   // 7). Written after every loading week's passes from the weight he was SHOWN, read at the next block's first loading
   // week: the new block starts from it, converted to its own reps and effort (no extra discount), plus the gain a block
   // earns at his level. Never re-priced from the table, so no block repeats an earlier one.
+  /** An assisted lift's help across blocks: the number its current block started at, and the last one printed. */
+  const assistanceByLift = new Map<string, { block: number; startKg: number | undefined; lastKg: number }>()
   const bestMaxByLift = new Map<string, { block: number; maxKg: number; sum: number; n: number; floor?: number }>()
   /**
    * DOES THE ESTIMATE STAY A CEILING FOR THIS LIFT? (17 Dec 2026, CSCS, mine.) For a lifter the app may not progress
@@ -10269,7 +10271,11 @@ export function generateMesocycle(
           // only on (experience, week-in-block, isDeload). See
           // prescribeAssistance's own doc comment for why it doesn't reuse
           // any of the load engine's baseline-carry/calibration machinery.
-          const assistance = dbEntry && !isPrimer ? prescribeAssistance(dbEntry, profile, w, isDeload) : null
+          // A NEW BLOCK STARTS WHERE THE LIFT'S LAST ONE ENDED (22 Dec 2026), never back at the level's first number.
+          const helpWas = dbEntry?.assistance ? assistanceByLift.get(dbEntry.name) : undefined
+          const helpStartKg = helpWas?.block === blockIndex ? helpWas.startKg : helpWas?.lastKg
+          const assistance = dbEntry && !isPrimer ? prescribeAssistance(dbEntry, profile, w, isDeload, helpStartKg) : null
+          if (assistance && dbEntry) assistanceByLift.set(dbEntry.name, { block: blockIndex, startKg: helpStartKg, lastKg: assistance.assistance_kg })
           if (dbEntry && !isPrimer) {
             const baselineKg = baselineForSlot(dayIdx, exIdx, dbEntry.name)
             const increment = getLoadIncrementKg(dbEntry, category, baselineKg ?? 0)

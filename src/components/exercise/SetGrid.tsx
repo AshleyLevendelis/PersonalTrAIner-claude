@@ -31,7 +31,7 @@ import { bodyweightEffortLine, bodyweightSetNudge, bodyweightOfferOpen, type Bod
 import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged, type PRResult } from '@/lib/pr-engine'
 import { getExerciseEntry, isBandEquipped } from '@/lib/exercise-db'
 import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, takesPlateCalculator, plateBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
-import { checkLoggedSetWeight, MAX_LOGGABLE_SET_KG, repsLookImpossible, prescribedRepsHigh } from '@/lib/set-plausibility'
+import { checkLoggedSetWeight, typedWeightQuestion, MAX_LOGGABLE_SET_KG, repsLookImpossible, prescribedRepsHigh } from '@/lib/set-plausibility'
 import { blankWeightFor, blankWorkingRepsFor, carriedWeightFor, tickedRepsFor, type BlankWeight } from '@/lib/set-row'
 import type { UserProfile } from '@/lib/types'
 import { EFFORT_RPE, PROBE_RPE, effortFromRpe, type LiftEffort } from '@/lib/lift-effort'
@@ -492,7 +492,11 @@ export function SetGrid({
     if (inputs[k]) return staleWarmup(ref, inputs[k]) && !loggedRowFor(ref) ? { ...inputs[k], weight: '' } : inputs[k]
     const existing = loggedRowFor(ref)
     if (existing) {
-      return { weight: String(existing.weight_kg), reps: String(existing.reps_completed), isBodyweight: existing.is_bodyweight }
+      // A belted set shows (and saves again) its belt: weight 0 is only how it is stored (22 Dec 2026).
+      const belt = Number(existing.added_load_kg ?? 0)
+      return belt > 0
+        ? { weight: String(belt), reps: String(existing.reps_completed), isBodyweight: false }
+        : { weight: String(existing.weight_kg), reps: String(existing.reps_completed), isBodyweight: existing.is_bodyweight }
     }
     // A value typed before a reload — the record outlives this component.
     // Checked AFTER a real logged set, which is always the truth if one
@@ -852,6 +856,20 @@ export function SetGrid({
         // Never both at once: red says the set was refused, amber says it is
         // waiting on her. A row showing the two together is telling her two
         // different things about the same tap.
+        if (rowErrors[k]) setRowErrors(prev => { const next = { ...prev }; delete next[k]; return next })
+        setConfirmWeightSet(k)
+        return
+      }
+      // FAR FROM TODAY'S OWN NUMBER (22 Dec 2026): a working set he typed a weight on, asked once as an odd rep count is.
+      const odd = !warm && !drop && input.weight && confirmWeightSet !== k
+        ? typedWeightQuestion({
+          typedKg: weight, exerciseName, added: takesAddedLoad,
+          todaysKg: perSetLoadKg?.[setNumber - 1] ?? suggestedLoadKg ?? null,
+          loggedTodayKg: existingLogs.filter(l => l.set_number !== setNumber).map(l => Number(l.added_load_kg ?? 0) || Number(l.weight_kg)),
+        })
+        : null
+      if (odd) {
+        setRowWarnings(prev => ({ ...prev, [k]: odd }))
         if (rowErrors[k]) setRowErrors(prev => { const next = { ...prev }; delete next[k]; return next })
         setConfirmWeightSet(k)
         return

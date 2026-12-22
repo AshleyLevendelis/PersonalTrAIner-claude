@@ -36,6 +36,7 @@ import { planPromiseReason, planPromiseNudge, planPromiseFloor, PLAN_SCHEME_FLOO
 import { unaskedMainLiftSwap, MAIN_LIFT_SWAP_NUDGE } from "./bro-science.ts";
 import { healthListNotKnown, HEALTH_NOT_KNOWN_LINE, cautiousHealth } from "./health-not-known.ts";
 import { detectTodayClaim, todayClaimFloor, todayClaimNudge, type TodayFacts } from "../_shared/today-claim.ts";
+import { cardWeightFor, readCardWeights, weightSaid, type CardWeight } from "../_shared/today-card-weight.ts";
 import { doseNoNumberLine, liftDosesBlock, readLiftDoses } from "../_shared/dose-claim.ts";
 import { doseNoNumberRoute, PAIN_TRIAGE_QUESTION } from "../_shared/dose-ask.ts";
 import { openerWin, readTrainingFacts } from "../_shared/plan-names-claim.ts";
@@ -189,6 +190,8 @@ interface UnifiedSetRow {
   reps_completed: number;
   rpe?: number | null;
   is_bodyweight: boolean;
+  /** Hung from a belt, over bodyweight (weight_kg 0): the shape the app's own rows have. */
+  added_load_kg?: number | null;
   /** True for a build-up/warm-up set. Defaults false — every row before 22 Sep 2026 was implicitly this. */
   is_warmup?: boolean;
   /** 0 (or absent) = a set in its own right. 1, 2, ... = a drop off the set with the same set_number. See the migration's own comment for what this means. */
@@ -256,6 +259,8 @@ async function upsertUnifiedSets(
     is_bodyweight: r.is_bodyweight,
     is_warmup: r.is_warmup ?? false,
     drop_index: r.drop_index ?? 0,
+    // Named only when a set carries one: a payload key is a column name, and every row of a batch needs the same keys.
+    ...(rows.some((x) => x.added_load_kg) ? { added_load_kg: r.added_load_kg ?? null } : {}),
     completed_at: new Date().toISOString(),
   }));
   // THE CONFLICT TARGET HAS TO MOVE WITH THE MIGRATION, AND THIS FUNCTION
@@ -370,20 +375,23 @@ async function getLastLoggedWeight(
   );
   if (!resp.ok) return null;
   const rows = await resp.json();
-  const working = (rows as Array<{ weight_kg?: number; drop_index?: number | null }>)
-    .find((r) => (r.drop_index ?? 0) === 0);
+  // ...nor a circuit's station: a timed set under fatigue is not his weight for the lift (circuit-sets.ts, the app's rule).
+  const working = (rows as Array<{ weight_kg?: number; drop_index?: number | null; circuit?: boolean | null }>)
+    .find((r) => (r.drop_index ?? 0) === 0 && r.circuit !== true);
   return working?.weight_kg != null ? Number(working.weight_kg) : null;
 }
 
-/** The current mesocycle's suggested_load_kg for this exercise name, searched across every persisted week (small, bounded per profile). */
+/** The plan's own weight for this exercise in the LIVE week (22 Dec 2026: it returned the first week's, usually the testing
+ *  week's light price); every week only when the client did not say which is live. */
 async function getPlanSuggestedWeight(
   supabaseUrl: string,
   serviceKey: string,
   profileId: string,
   exerciseName: string,
+  liveWeek: number | null,
 ): Promise<number | null> {
   const resp = await fetch(
-    `${supabaseUrl}/rest/v1/mesocycle_weeks?profile_id=eq.${profileId}&select=days`,
+    `${supabaseUrl}/rest/v1/mesocycle_weeks?profile_id=eq.${profileId}&select=days${liveWeek != null ? `&week_number=eq.${liveWeek}` : ""}`,
     { headers: { Authorization: `Bearer ${serviceKey}`, Apikey: serviceKey } },
   );
   if (!resp.ok) return null;
@@ -407,14 +415,19 @@ async function getPlanSuggestedWeight(
 interface ResolvedWeight {
   weightKg: number;
   isBodyweight: boolean;
+  /** What hung from the belt, on a lift that takes one (then weightKg is 0 and isBodyweight true, as the app stores it). */
+  addedLoadKg?: number | null;
   /** Set when the weight came from somewhere other than the user's own statement — surfaced in the confirmation reply so it's never silently assumed. */
-  inferredFrom?: "history" | "plan";
+  inferredFrom?: "card" | "history" | "plan";
 }
+/** Where an unstated weight came from, as the reply says it. */
+const INFERRED_FROM = { card: "today's card weight,", history: "your last logged weight,", plan: "your plan's weight," } as const;
 
 /**
- * Resolves one exercise's weight per the fix #2 order: explicit > bodyweight
- * > last logged > plan suggestion > unresolved (caller must skip the write
- * and ask).
+ * Resolves one exercise's weight: explicit > bodyweight > TODAY'S CARD (22 Dec
+ * 2026; today-card-weight.ts) > last logged > the live week's plan > unresolved
+ * (caller must skip the write and ask). On a lift that takes a belt, a stated
+ * weight and the card's own are what he hung.
  *
  * `allowInference` is false for a warm-up or a drop, since 22 Sep 2026: the
  * history/plan fallback both name a WORKING weight, and handing that back as
@@ -435,16 +448,22 @@ async function resolveWeight(
   statedWeightKg: number | null | undefined,
   statedIsBodyweight: boolean | null | undefined,
   allowInference: boolean = true,
+  card: CardWeight[] = [],
+  liveWeek: number | null = null,
 ): Promise<ResolvedWeight | null> {
+  const row = cardWeightFor(card, exerciseName);
+  if (typeof statedWeightKg === "number" && statedWeightKg > 0 && row?.belt) return { weightKg: 0, isBodyweight: true, addedLoadKg: statedWeightKg };
   if (statedIsBodyweight) return { weightKg: 0, isBodyweight: true };
   if (typeof statedWeightKg === "number" && statedWeightKg > 0) return { weightKg: statedWeightKg, isBodyweight: false };
   if (!allowInference) return null;
+  if (row?.added_kg) return { weightKg: 0, isBodyweight: true, addedLoadKg: row.added_kg, inferredFrom: "card" };
+  if (row?.kg) return { weightKg: row.kg, isBodyweight: false, inferredFrom: "card" };
 
   const slug = slugifyExerciseName(exerciseName);
   const lastLogged = await getLastLoggedWeight(supabaseUrl, serviceKey, profileId, slug);
   if (lastLogged != null) return { weightKg: lastLogged, isBodyweight: false, inferredFrom: "history" };
 
-  const planSuggested = await getPlanSuggestedWeight(supabaseUrl, serviceKey, profileId, exerciseName);
+  const planSuggested = await getPlanSuggestedWeight(supabaseUrl, serviceKey, profileId, exerciseName, liveWeek);
   if (planSuggested != null) return { weightKg: planSuggested, isBodyweight: false, inferredFrom: "plan" };
 
   return null; // Unresolved — caller skips the write and asks the user.
@@ -3490,6 +3509,9 @@ async function answerChatRequest(req: Request): Promise<Response> {
     if (!body.context || typeof body.context !== "object" || Object.keys(context.profile).length === 0) console.log(`context-missing context=${body.context && typeof body.context === "object" ? "present" : "absent"} profile=${Object.keys(context.profile).length === 0 ? "empty" : "present"}`);
     // Each loaded lift's dose and the app's source for its weight (30 Nov 2026, dose-claim.ts). An older client sends none.
     const liftDoses = readLiftDoses(context.lift_doses);
+    // TODAY'S WEIGHTS AS HIS CARD SHOWS THEM, and which plan week is live: what an unstated weight is taken from.
+    const cardWeights = readCardWeights(context.today_card_weights);
+    const liveWeek = Number.isInteger(context.live_week) ? context.live_week as number : null;
 
     // Audit §1.3 — a ceiling before any model call. The profile id keys the
     // per-caller counter; a request without one falls back to the client IP
@@ -4892,7 +4914,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
             const setCounterBySlug = new Map<string, number>();
 
             for (const log of logs) {
-              const resolved = await resolveWeight(supabaseUrl, serviceKey, profileId, log.exercise_name, log.weight_kg, log.is_bodyweight);
+              const resolved = await resolveWeight(supabaseUrl, serviceKey, profileId, log.exercise_name, log.weight_kg, log.is_bodyweight, true, cardWeights, liveWeek);
               if (!resolved) {
                 needsWeight.push(log.exercise_name);
                 continue;
@@ -4907,13 +4929,14 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
                   weight_kg: resolved.weightKg,
                   reps_completed: log.reps_completed,
                   is_bodyweight: resolved.isBodyweight,
+                  added_load_kg: resolved.addedLoadKg ?? null,
                 });
               }
               setCounterBySlug.set(slug, setNumber);
               if (resolved.inferredFrom) {
-                inferredNotes.push(`${log.exercise_name} (used your ${resolved.inferredFrom === "history" ? "last logged" : "plan's suggested"} ${resolved.weightKg}kg — say the actual weight if that's off)`);
+                inferredNotes.push(`${log.exercise_name} (used ${INFERRED_FROM[resolved.inferredFrom]} ${weightSaid(resolved)} — say the actual weight if that's off)`);
               }
-              loggedSummaries.push(`**${log.exercise_name}**: ${log.sets_completed}x${log.reps_completed} @ ${resolved.weightKg}kg`);
+              loggedSummaries.push(`**${log.exercise_name}**: ${log.sets_completed}x${log.reps_completed} @ ${weightSaid(resolved)}`);
             }
 
             if (rows.length > 0) {
@@ -5752,7 +5775,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
           try {
             resolved = await resolveWeight(
               supabaseUrl, serviceKey, profileId, args.exercise_name, args.weight_kg, args.is_bodyweight,
-              !(isWarmup || isDrop),
+              !(isWarmup || isDrop), cardWeights, liveWeek,
             );
             if (resolved) {
               const todayDate = context.current_local_date;
@@ -5778,6 +5801,7 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
                   reps_completed: args.reps,
                   rpe: args.rpe ?? null,
                   is_bodyweight: resolved.isBodyweight,
+                  added_load_kg: resolved.addedLoadKg ?? null,
                   is_warmup: isWarmup,
                   drop_index: dropIndex,
                 }]);
@@ -5825,21 +5849,21 @@ ${context.lesson_brief ? context.lesson_brief : 'LESSON: none due this turn.'}`;
             : `I couldn't log that set for ${args.exercise_name} — you didn't say the weight and there's nothing logged or planned to go on. What did you use?`;
         } else {
           const inferredNote = resolved.inferredFrom
-            ? ` (used your ${resolved.inferredFrom === "history" ? "last logged" : "plan's suggested"} weight — say the actual weight if that's off)`
+            ? ` (used ${INFERRED_FROM[resolved.inferredFrom].replace(/,$/, "")} — say the actual weight if that's off)`
             : "";
-          const setFloor = `Logged ${kindLabel} of **${args.exercise_name}**: ${args.reps} reps @ ${resolved.weightKg}kg${args.rpe ? ` (RPE ${args.rpe})` : ""}.${inferredNote}`;
+          const setFloor = `Logged ${kindLabel} of **${args.exercise_name}**: ${args.reps} reps @ ${weightSaid(resolved)}${args.rpe ? ` (RPE ${args.rpe})` : ""}.${inferredNote}`;
           confirmText = (await toolReply({
             outcome: {
               name, args,
               response: {
                 status: "logged", exercise: args.exercise_name, set_number: args.set_number, reps: args.reps,
-                weight_kg: resolved.weightKg, weight_inferred_from: resolved.inferredFrom ?? null,
+                weight: weightSaid(resolved), weight_inferred_from: resolved.inferredFrom ?? null,
                 is_warmup: isWarmup, is_drop: isDrop, drop_index: dropIndex,
               },
             },
             floor: setFloor,
             preferFirstLegText: true,
-            mustContain: [`${resolved.weightKg}`],
+            mustContain: resolved.addedLoadKg ? [`${resolved.addedLoadKg}`] : resolved.isBodyweight ? [] : [`${resolved.weightKg}`],
           })).reply;
         }
 

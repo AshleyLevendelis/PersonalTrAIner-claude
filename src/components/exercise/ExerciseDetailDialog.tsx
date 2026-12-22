@@ -216,7 +216,8 @@ export function ExerciseDetailPanel({
                           <p className="text-xs text-muted-foreground">{shortDate(session.date)}</p>
                           <p className="text-sm tabular-mono">
                             {formatCompletedSummary(
-                              session.sets.map(s => ({ set_number: s.setNumber, weight_kg: s.weightKg, reps_completed: s.repsCompleted, is_bodyweight: s.isBodyweight, unit: prescriptionUnit(entry?.prescription_type) }))
+                              session.sets.map(s => ({ set_number: s.setNumber, weight_kg: s.weightKg, reps_completed: s.repsCompleted, is_bodyweight: s.isBodyweight, added_load_kg: s.addedLoadKg, unit: prescriptionUnit(entry?.prescription_type) })),
+                              exerciseName ?? undefined,
                             )}
                           </p>
                           {session.sets.some(s => s.rpe != null) && (

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { todaysCardWeights, liveRowExercise, type CardWeights } from '@/lib/todays-card-weights'
+import { todaysCardWeights, liveRowExercise, withEasySteps, readEasySteps, readTakenOffers, type CardWeights } from '@/lib/todays-card-weights'
 import { rampTodayOf, keepCardAnswer, keptCardAnswerFor, type KeptCardAnswer } from '@/lib/ramp-today'
 import { layoffStatus, NO_LAYOFF, type LayoffStatus } from '@/lib/layoff'
 import { getLastWorkingSessionDate } from '@/lib/set-log-store'
@@ -58,9 +58,12 @@ export function useTodaysCardRows(args: {
   return useMemo(() => {
     if (!workout || !weights) return null
     const ramp = rampTodayOf(weights.rampEased, layoffKnown, profile, adaptationsKnown)
-    const exercises = workout.exercises.map(ex => liveRowExercise(ex, { progressedLoads: weights.loads, progressedAddedLoads: weights.added, layoff, profile, notes: weights.notes, ramp }).rowEx)
+    // HIS ANSWERS TODAY ARE IN IT, as on the card and in the coach's rows (22 Dec 2026): the step he picked, the belt he took.
+    const loads = withEasySteps(weights.loads, weights.notes, readEasySteps(profileId, today))
+    const added = { ...weights.added, ...readTakenOffers(profileId, today) }
+    const exercises = workout.exercises.map(ex => liveRowExercise(ex, { progressedLoads: loads, progressedAddedLoads: added, layoff, profile, notes: weights.notes, ramp }).rowEx)
     // ALWAYS THE CARD'S ROW once read (items 1-2): the caller draws it as it is (a ramp that holds is unchanged here, and
     // the caller must not stand it down again on other facts).
     return { ...workout, exercises }
-  }, [workout, weights, layoff, layoffKnown, profile, adaptationsKnown])
+  }, [workout, weights, layoff, layoffKnown, profile, adaptationsKnown, profileId, today])
 }

@@ -14,9 +14,10 @@
 //     own question, so the signal is his answer, not a guess from his numbers.
 // ---------------------------------------------------------------------------
 
-import { EFFORT_RPE } from './lift-effort'
+import { EFFORT_RPE, effortFromRpe } from './lift-effort'
+import { progressionSets } from './circuit-sets'
 
-export interface PatternSet { exercise_name: string; date: string; weight_kg: number | null; reps_completed: number | null; is_warmup?: boolean; unit?: string; drop_index?: number | null; rpe?: number | null; set_number?: number }
+export interface PatternSet { exercise_name: string; date: string; weight_kg: number | null; reps_completed: number | null; is_warmup?: boolean; unit?: string; drop_index?: number | null; rpe?: number | null; set_number?: number; user_id?: string; exercise_id?: string; circuit?: boolean | null }
 export interface EatenProteinDay { protein: number; meals: number }
 
 /** What the plan prescribed a lift on a date: its working weight and its rep range. */
@@ -39,10 +40,16 @@ export function prescriptionLookup(daysFor: (date: string) => readonly { day: st
 
 type Session = { date: string; w: number; r: number; sets: { w: number; r: number }[] }
 
+/** The sets a pattern may be read from: a circuit's stations out (isCircuitSet, the one reader; 22 Dec 2026: three weeks of
+ *  16 kg swings done only inside circuits read as a stuck lift). */
+export function patternSets<S extends PatternSet>(sets: readonly S[]): S[] {
+  return progressionSets(sets, sets.find(s => s.user_id)?.user_id)
+}
+
 /** Each lift's sessions, oldest first: the top working set, and every working set. */
 function sessionsByLift(sets: readonly PatternSet[]): Map<string, Session[]> {
   const top = new Map<string, Map<string, Session>>()
-  for (const s of sets) {
+  for (const s of patternSets(sets)) {
     // A DROP SET is not a working set (the lead's re-review, 3 Dec 2026): never part of a stall or of done-as-written.
     if (s.is_warmup || (Number(s.drop_index) || 0) > 0 || !(Number(s.weight_kg) > 0) || !(Number(s.reps_completed) > 0) || (s.unit && s.unit !== 'reps')) continue
     const byDate = top.get(s.exercise_name) ?? new Map<string, Session>()

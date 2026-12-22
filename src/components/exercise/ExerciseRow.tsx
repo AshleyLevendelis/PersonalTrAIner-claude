@@ -44,7 +44,7 @@ export interface ExerciseRowProps {
   dayName: string
   supersetLabel?: string
   loadSource: LoadSource | undefined
-  progressionNote?: { note: string; didProgress: boolean; /** Reps first: the reps on every set that move the weight. */ promise?: number; bodyweight?: { kind: string; offerKg?: number; fromKg?: number } }
+  progressionNote?: { note: string; didProgress: boolean; assistKg?: number; /** Reps first: the reps on every set that move the weight. */ promise?: number; bodyweight?: { kind: string; offerKg?: number; fromKg?: number } }
   /**
    * A BODYWEIGHT LIFT COUNTED IN REPS (bodyweight-progression.ts, 4 Dec 2026): what opens added weight to him, for the
    * effort words and the next-set line. Null or absent on every other row.
@@ -403,6 +403,10 @@ export function ExerciseRow({
         {/* THE NEXT STEP ON A BODYWEIGHT LIFT, FROM HIS LOG (4 Dec 2026): LoadChip draws its note only beside a weight,
             and AddedLoadChip never drew one, so a chin-up's line had nowhere to go. An added load is OFFERED (his 1 Sep
             rule), one tap, today only. */}
+        {/* ...AND THE HELP HELD ON AN ASSISTED ONE (22 Dec 2026): the chip changes, so the line says why. */}
+        {progressionNote?.assistKg != null && (
+          <p className="text-[0.6875rem] italic leading-snug text-muted-foreground" data-testid="assistance-note">{progressionNote.note}</p>
+        )}
         {progressionNote && (progressionNote.bodyweight || ex.suggested_added_load_kg != null) && (
           <div className="flex flex-col gap-1" data-testid="bodyweight-next-step" data-kind={progressionNote.bodyweight?.kind ?? 'added'}>
             <span className={`text-[0.625rem] italic ${progressionNote.didProgress ? 'text-primary-text' : 'text-muted-foreground/80'}`}>
