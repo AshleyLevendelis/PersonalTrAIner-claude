@@ -4,8 +4,9 @@ Newest first. One line each.
 
 - [ ] **THE REST TIMER LOOKS RIGHT FROM START TO FINISH, BUILT 22 Dec 2026 on `claude/rest-timer`** (his report: "fix how
   rest timers show. Because some times when the rest timer has finished the message sits awkwardly in the middle of the
-  screen until I dismiss it"; with ui-rest-3, ui-core-4 and the rest half of ui-core-16). Frontend only, on merge; no
-  deploy, no migration, no phone or watch rebuild. NOT merged.
+  screen until I dismiss it"; with ui-rest-3, ui-core-4 and the rest half of ui-core-16). Frontend, on merge; the
+  `chat-gemini` deploy only so the coach can say why no rest follows the last set. No migration, no phone or watch rebuild.
+  NOT merged.
   WHAT WAS WRONG, on the whole app: at zero the 66 px bar became a 118 px "Rest complete / Dismiss" card for five minutes on
   every tab, floating 12 px up with the page showing under it; the Log set button rode on top of it, at y 586 to 638 of 844;
   the chat composer was pushed up by it. The row under the set said "Go / Set 2" for as long over dead −15 / +15 / Skip.

@@ -22,6 +22,8 @@ import { startDriver } from './driver-kit.mjs'
 
 const d = await startDriver({ port: 9640, page: 'app-boot.html', name: 'rest-bar', timeoutMs: 420_000 })
 const { send, ev, check, until, wait, go, shoot, finish } = d
+// The page is the one in front, as on a phone: without it a box takes the focus and no focus event is sent.
+await send('Emulation.setFocusEmulationEnabled', { enabled: true })
 // A PRETEND SOFT KEYBOARD (__kb(px) shrinks the visual viewport, as a phone's does) and a pretend pocket (__pocket(on)).
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
   const vv = new EventTarget(); let kb = 0
@@ -179,9 +181,12 @@ const f2 = await rect('[data-testid="inline-rest"]')
 check('F2. FINISHED, THE SAME BOX: same top, same height, and set 3 has not moved', !!f2 && f1.top === f2.top && f1.h === f2.h && (await rowTop(3)) === f1row, { f1, f2, f1row, now: await rowTop(3) })
 check('F3. it says "Rest done · Set 3"', (await words()) === 'Rest done · Set 3', await words())
 await shoot('rest-row-done')
+const gap = () => ev(`(() => { const r = ${cardOf(X)}.querySelectorAll('[data-testid="working-row"]'); return Math.round(r[2].getBoundingClientRect().top - r[1].getBoundingClientRect().bottom) })()`)
+const f4gap = await gap()
 await wait(11500)
 const f4row = await rowTop(3)
 check('F4. IT FOLDS AWAY AND SET 3 STAYS UNDER HIS THUMB (moved less than 1 px)', !(await has('[data-testid="inline-rest"]')) && Math.abs(f4row - f1row) < 1, { was: f1row, now: f4row })
+check('F4b. ...and it leaves no hole: the space it took has closed up', f4gap - (await gap()) >= f1.h, { f4gap, now: await gap(), row: f1.h })
 // AT THE TOP OF THE PAGE there is nothing to scroll back: everything above the row is taken away, so the page cannot move.
 await open(); await logByRow(X, 1)
 await ev(`(() => { const s = document.createElement('style'); s.textContent = '[data-testid="exercise-hero"], [data-testid="week-strip"] { display: none }'; document.head.append(s); const row = document.querySelector('[data-testid="inline-rest"]'); let e = row.closest('[data-exercise-name]'); while (e && e.tagName !== 'MAIN') { for (let p = e.previousElementSibling; p; p = p.previousElementSibling) p.style.display = 'none'; e = e.parentElement } scrollTo({ top: 0, behavior: 'instant' }) })()`)
@@ -198,7 +203,7 @@ await open(); await logByRow(X, 1)
 await ev(`(() => { const r = document.querySelector('[data-testid="inline-rest"]').getBoundingClientRect(); scrollBy({ top: r.top - 300, behavior: 'instant' }) })()`); await wait(400)
 await runOut()
 const g1row = await rowTop(2)
-const g1 = await ev(`(async () => { const box = ${cardOf(X)}.querySelectorAll('[data-testid="working-row"]')[1].querySelector('input[data-set-box]'); box.focus(); await new Promise(r => setTimeout(r, 0)); return { gone: !document.querySelector('[data-rest-state]'), top: Math.round(${cardOf(X)}.querySelectorAll('[data-testid="working-row"]')[1].getBoundingClientRect().top * 10) / 10 } })()`)
+const g1 = await ev(`(async () => { const box = ${cardOf(X)}.querySelectorAll('[data-testid="working-row"]')[1].querySelector('input[data-set-box]'); box.focus(); /* before the next frame, so the page's own slide to the middle has not begun */ for (let i = 0; i < 20; i++) await null; return { gone: !document.querySelector('[data-rest-state]'), top: Math.round(${cardOf(X)}.querySelectorAll('[data-testid="working-row"]')[1].getBoundingClientRect().top * 10) / 10 } })()`)
 check('G1. a tap in the next set\'s box clears it at once, and the box does not move from under the finger', !!g1?.gone && Math.abs(g1.top - g1row) < 6, { was: g1row, ...g1 })
 await wait(900)
 const g2 = await rowTop(2)
@@ -223,6 +228,11 @@ await ev(`(() => { const e = document.activeElement.getBoundingClientRect(); scr
 const h2 = await bar(); const boxAt = await ev(`Math.round(document.activeElement.getBoundingClientRect().bottom)`)
 const rowSeen = await rect('[data-testid="inline-rest"]')
 check('H2. typing in a set\'s box, one rest is on screen and it does not cover the box', (h2 ? boxAt <= h2.top && Math.abs(h2.bottom - (844 - 320)) <= 1 : !!rowSeen && rowSeen.top >= 0 && rowSeen.bottom <= boxAt), { h2, boxAt, rowSeen })
+// Correcting set 1 while its rest runs: the row is under set 1, behind the keys, so the thin line has to say it.
+await ev(`${cardOf(X)}.querySelectorAll('[data-testid="working-row"]')[0].querySelector('input[data-set-box]').focus()`); await wait(900)
+await ev(`(() => { const e = document.activeElement.getBoundingClientRect(); scrollBy({ top: e.top - 440, behavior: 'instant' }) })()`); await wait(500)
+const h3 = await bar(); const h3row = await rect('[data-testid="inline-rest"]')
+check('H3. with the row hidden behind the keys, the rest is still on screen, on the keys', !!h3row && h3row.bottom > 844 - 320 + 20 && !!h3 && Math.abs(h3.bottom - (844 - 320)) <= 1 && h3.h <= 48, { h3, h3row })
 await ev(`(() => { document.activeElement.blur(); __kb(0) })()`)
 
 }
