@@ -145,7 +145,7 @@ console.log('\n6. A timed set is said in seconds and claims no lifting record (r
   check('a set not counted in reps never reaches the record check',
     /const countedInReps = \(prescriptionType \?\? 'reps'\) === 'reps'/.test(grid)
     && /const pr = warm \|\| drop \|\| !countedInReps \? null : checkForPR\(/.test(grid)
-    && /const topPR = warm \|\| drop \|\| !countedInReps \? null : getTopPRSet\(/.test(grid))
+    && /const topPr = [^\n]*\(prescriptionType \?\? 'reps'\) === 'reps' \? getTopPRSet\(/.test(grid))
 }
 
 console.log('\nTHE NEXT SET COPIES THE LAST (his ruling 27 Nov 2026, "Copy the last set")')

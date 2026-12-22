@@ -98,7 +98,7 @@ function OptionalBanner() {
       <Heart className="mt-0.5 size-4 shrink-0 text-[color:var(--role-ai-text)]" aria-hidden />
       <span className="min-w-0">
         <span className="block text-[0.8125rem] font-semibold text-foreground">{OPTIONAL_BANNER.title}</span>
-        <span className="block text-[0.75rem] leading-[1.45] text-muted-foreground">{OPTIONAL_BANNER.body}</span>
+        <span className="block text-[0.75rem] leading-[1.45] text-[color:color-mix(in_srgb,var(--muted-foreground)_45%,var(--foreground))]">{OPTIONAL_BANNER.body}</span>
       </span>
     </div>
   )
