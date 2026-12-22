@@ -236,7 +236,12 @@ export interface Finding {
   shortcut?: 'exercise' | 'nutrition' | null
   /** False for a note that asks nothing. Absent reads as asking, which holds more back. */
   asks?: boolean
+  /** Other points its words make (the Saturday week names a best and one lift): said with it, and none may be said already. */
+  also?: PointMade[]
 }
+
+/** One point and what would make it news again. */
+export interface PointMade { point: string; state: string }
 
 /** The sentence for a finding, or null when its facts do not make one (then it is not a candidate). */
 export type Say = (finding: Finding) => string | null
@@ -250,6 +255,7 @@ export interface MomentDetail {
   state?: string
   for_date?: string
   asks?: boolean
+  also?: PointMade[]
 }
 
 /** One message already sent, on either surface. */
@@ -260,6 +266,7 @@ export interface Sent {
   state?: string
   forDate?: string
   asks?: boolean
+  also?: PointMade[]
   at: number
   /** The local date it was sent. */
   date: string
@@ -281,7 +288,7 @@ export function sentMessages(log: LedgerLike[], chat: ChatLike[], zone: string):
     const ms = Date.parse(at)
     const answeredAt = answered ? Date.parse(answered) : NaN
     return {
-      kind: kindOf(moment), point: detail?.point, state: detail?.state, forDate: detail?.for_date, asks: detail?.asks,
+      kind: kindOf(moment), point: detail?.point, state: detail?.state, forDate: detail?.for_date, asks: detail?.asks, also: detail?.also,
       at: ms, date: localParts(ms, zone).date, answeredAt: Number.isFinite(answeredAt) ? answeredAt : null,
     }
   }
@@ -303,7 +310,8 @@ export const pointOf = (f: Pick<Finding, 'id' | 'subject'>): string => `${f.subj
 
 /** Made in the last fortnight, and nothing about it has changed. */
 export function pointSaid(sent: Sent[], point: string, state: string, today: string): boolean {
-  return sent.some(s => s.point === point && s.state === state && daysBetween(s.date, today) < POINT_DAYS)
+  return sent.some(s => daysBetween(s.date, today) < POINT_DAYS
+    && [{ point: s.point, state: s.state }, ...(Array.isArray(s.also) ? s.also : [])].some(p => p?.point === point && p.state === state))
 }
 
 // ---- one unanswered stops everything -----------------------------------------
@@ -394,6 +402,7 @@ export interface Message {
   chips: string[]
   shortcut: 'exercise' | 'nutrition' | null
   asks: boolean
+  also?: PointMade[]
   /** The `moment` to reserve in coach_notifications_sent, so two surfaces cannot both send it. */
   reserveAs: string
 }
@@ -407,7 +416,7 @@ export type Decision = Message | { silent: Silent }
 
 /** What is kept about a message that goes, beside who wrote it. */
 export function detailOf(m: Message): MomentDetail {
-  return { finding: m.finding, point: m.point, state: m.state, ...(m.forDate ? { for_date: m.forDate } : {}), asks: m.asks }
+  return { finding: m.finding, point: m.point, state: m.state, ...(m.forDate ? { for_date: m.forDate } : {}), asks: m.asks, ...(m.also?.length ? { also: m.also } : {}) }
 }
 
 /** The stored switches each message answers to: off if any is off. */
@@ -490,7 +499,7 @@ function eligible(f: Finding, s: Run): { text: string } | { no: Silent } {
     if (!f.forDate) return { no: 'not_time' }
     if (s.sent.some(m => m.kind === f.kind && m.forDate === f.forDate)) return { no: 'had_one' }
   }
-  if (pointSaid(s.sent, pointOf(f), f.state, s.today)) return { no: 'said' }
+  if ([{ point: pointOf(f), state: f.state }, ...(f.also ?? [])].some(p => pointSaid(s.sent, p.point, p.state, s.today))) return { no: 'said' }
   const text = s.say(f)
   return text ? { text } : { no: 'no_sentence' }
 }
@@ -518,7 +527,7 @@ const own = (id: Exclude<FindingId, FactId>, subject: string, state: string, mor
 function asMessage(f: Finding, text: string): Message {
   return {
     kind: f.kind, finding: f.id, point: pointOf(f), state: f.state, forDate: f.forDate ?? null, text,
-    chips: f.chips ?? ['Got it'], shortcut: f.shortcut ?? null, asks: f.asks !== false,
+    chips: f.chips ?? ['Got it'], shortcut: f.shortcut ?? null, asks: f.asks !== false, ...(f.also?.length ? { also: f.also } : {}),
     reserveAs: (f.kind === 'before' || f.kind === 'after') && f.forDate ? `${f.kind}:${f.forDate}` : f.kind,
   }
 }
