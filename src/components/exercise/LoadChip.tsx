@@ -246,16 +246,20 @@ export function LoadChip({
   // cannot move: the heaviest dumbbell they own is still the heaviest they own.
   const ceiling = shownCeilingLabel(source, ex)
 
+  const effort = ex.intensity && !(calibration && source === 'estimate') && (
+    <span className={`inline-flex items-center gap-0.5 text-muted-foreground ${weightAbove ? 'text-[0.75rem]' : 'text-[0.625rem]'}`}>
+      {ex.intensity}
+    </span>
+  )
+
   return (
     <div className="flex flex-col gap-0.5 mt-0.5">
       {/* NOT IN THE TESTING WEEK (15 Nov 2026): "RPE 5-6" sat above the start chip saying in gym code what the
           line below now says in plain words. Every other week keeps it. */}
-      {ex.intensity && !(calibration && source === 'estimate') && (
-        <span className="inline-flex items-center gap-0.5 text-[0.625rem] text-muted-foreground">
-          {ex.intensity}
-        </span>
-      )}
-      <div className="flex items-center gap-1 flex-wrap">
+      {!weightAbove && effort}
+      <div className={`flex items-center flex-wrap ${weightAbove ? 'gap-x-2 gap-y-1' : 'gap-1'}`}>
+        {/* With the weight above, what is left of this row is short: the effort shares it, or the ⓘ stood on a line alone. */}
+        {weightAbove && effort}
         {/* NO S1/S2/S3 IN CALIBRATION WEEK. Three identical chips are the
             loudest "this is fixed" signal on the screen, directly above a cue
             asking her to climb. The week's number is a probe for set 1 and
