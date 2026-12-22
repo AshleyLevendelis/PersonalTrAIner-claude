@@ -363,6 +363,40 @@ console.log('\n12. The rings are told apart in every theme, and the flag is the 
   check('every ring colour reads at 3:1 on canvas and card', faint.length === 0, faint)
   check('the gap check still fires on two colours that are one (Sapphire\'s accent and the old water blue)', deltaE('#6FB7FF', '#6FB7FF') < RING_GAP)
 }
+console.log('\n13. Work and rest are told apart in every theme, with every accent\n')
+// THE ROUND TIMER IS READ FROM ACROSS A ROOM (22 Dec 2026: on Golden work and rest were both brown). For every theme with
+// every accent: the fill the running timer takes in work, the one it takes at rest, as index.css resolves them.
+{
+  const PHASE_GAP = 0.15
+  const hex = (re: RegExp) => re.exec(css)?.[1] ?? ''
+  const amber = { dark: hex(/:root[\s\S]*?--role-warn: (#\w{6});/), light: hex(/\n\[data-canvas="light"\] \{[^}]*?--role-warn: (#\w{6});/) }
+  const ready = hex(/--phase-ready: (#\w{6});/), done = { dark: hex(/--destructive: (#\w{6});/), light: hex(/\n\[data-canvas="light"\] \{[^}]*?--destructive: (#\w{6});/) }
+  // The two violet blocks: which themes (on their own accent) and which accents (on any theme) take it.
+  const rule = (light: boolean) => [...css.matchAll(/\n([^{}/]+)\{\s*--phase-rest: (#\w{6});\s*--phase-rest-text: (#\w{6});\s*--phase-rest-ink: (#\w{6});/g)].find(m => m[1].includes('data-canvas="light"') === light)
+  const takes = (m: RegExpMatchArray | undefined, t: string, a: string) => !!m && (a === 'theme' ? m[1].split('),\n')[0].includes(`data-theme="${t}"`) : m[1].includes(`data-accent="${a}"`))
+  const near: string[] = [], unread: string[] = []
+  let worst = { d: 9, at: '' }, pairs = 0
+  const ink = { dark: hex(/--phase-rest-ink: (#\w{6});/), light: hex(/\n\[data-canvas="light"\] \{[^}]*?--phase-rest-ink: (#\w{6});/) }
+  for (const t of THEME_ORDER) for (const a of ACCENT_ORDER) {
+    const light = isLightTheme(t), k = light ? 'light' as const : 'dark' as const
+    const work = a === 'theme' ? THEME_PREVIEWS[t].accent : light ? LIGHT_ACCENT_STEPS[a].dark : hex(new RegExp(`\\[data-accent="${a}"\\]\\s+\\{ --accent-bright: (#\\w{6});`))
+    // A light theme's own list leaves out the dark ones, and the dark rule reaches both: the paper rule is the last word.
+    const m = takes(rule(light), t, a) ? rule(light) : undefined
+    const rest = m?.[2] ?? amber[k], on = m?.[4] ?? ink[k]
+    pairs++
+    for (const [what, other, gap] of [['work', work, PHASE_GAP], ['get ready', ready, 0.12], ['done', done[k], 0.12]] as const) {
+      const d = deltaE(rest, other)
+      if (what === 'work' && d < worst.d) worst = { d, at: `${t} + ${a}` }
+      if (!(d >= gap)) near.push(`${t} + ${a}: rest ${rest} and ${what} ${other} ${d.toFixed(3)}`)
+    }
+    if (contrastRatio(on, rest) < 4.5) unread.push(`${t} + ${a}: ${on} on ${rest}`)
+  }
+  console.log(`     closest work and rest anywhere: ${worst.d.toFixed(3)} apart — ${worst.at}`)
+  check(`WORK AND REST at least ${PHASE_GAP} apart, and rest clear of get-ready and done, in all ${pairs} theme and accent pairs`, pairs === 279 && near.length === 0, near.slice(0, 6))
+  check('what is printed on rest reads at 4.5:1 in every one', unread.length === 0, unread.slice(0, 6))
+  check('the gap check still fires on Golden as it was (both brown)', deltaE('#8E5400', '#A85F00') < PHASE_GAP)
+  check('the timer, its card and its session strip all take rest from that one colour', ['RoundField', 'RoundCard', 'ProtocolChips', 'RoundTimerSheet', 'round-phase'].every(f => !/rest: [^\n]*--role-warn|(?:bg|background|boxShadow)[^\n]*(?<!12%[^\n]*)var\(--role-warn\)(?! 12%)/.test(readFileSync(join(ROOT, `src/components/timers/${f}.${f === 'round-phase' ? 'ts' : 'tsx'}`), 'utf8'))))
+}
 check('the paper rule no longer sets the ring colours (the theme does, after it)', !/\[data-canvas="light"\]\s*\{[^}]*--chart-/.test(css))
 
 if (failures > 0) { console.error(`\n${failures} check(s) failed\n`); process.exit(1) }

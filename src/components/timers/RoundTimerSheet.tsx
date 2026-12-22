@@ -181,7 +181,7 @@ export function RoundTimerSheet({ todaysConfig, live, selected, todaysSessionNam
                   style={{
                     flexGrow: s.seconds,
                     flexBasis: 0,
-                    background: s.kind === 'countdown' ? 'var(--chart-2)' : s.kind === 'work' ? 'var(--primary)' : 'color-mix(in srgb, var(--role-warn) 55%, transparent)',
+                    background: s.kind === 'countdown' ? 'var(--chart-2)' : s.kind === 'work' ? 'var(--primary)' : 'color-mix(in srgb, var(--phase-rest) 55%, transparent)',
                     boxShadow: s.kind === 'work' ? '0 0 calc(6px * var(--glow-strength, 1)) rgba(var(--glow-rgb), .45)' : undefined,
                   }}
                 />
@@ -193,7 +193,7 @@ export function RoundTimerSheet({ todaysConfig, live, selected, todaysSessionNam
               )}
               <span className="flex items-center gap-1.5"><span className="size-2 rounded-[2px]" style={{ background: 'var(--primary)' }} />{emom ? (config.workSeconds === 60 ? 'each minute' : 'each interval') : 'work'}</span>
               {!emom && (
-                <span className="flex items-center gap-1.5"><span className="size-2 rounded-[2px]" style={{ background: 'color-mix(in srgb, var(--role-warn) 55%, transparent)' }} />rest</span>
+                <span className="flex items-center gap-1.5"><span className="size-2 rounded-[2px]" style={{ background: 'color-mix(in srgb, var(--phase-rest) 55%, transparent)' }} />rest</span>
               )}
             </div>
           </div>

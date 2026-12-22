@@ -41,12 +41,14 @@ export function PlateCard({ liftName, startKg, onOpen }: {
       className="rounded-[20px] p-3.5"
       style={{ background: 'var(--surface-raised)', border: '1px solid var(--hairline)' }}
     >
-      <div className="flex items-center gap-3">
+      {/* LARGE TEXT (22 Dec 2026): with no room for the name beside the stepper, the stepper goes under it. The name had run
+          under the minus button, its lift over four lines. The width it asks for is in text sizes, so it grows with them. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <button
           type="button"
           data-plate-open="title"
           onClick={() => onOpen(kg)}
-          className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 text-left"
+          className="flex min-h-[44px] min-w-min flex-1 basis-[8.5rem] items-center gap-3 text-left"
         >
           <span
             className="flex size-9 shrink-0 items-center justify-center rounded-xl"
@@ -63,7 +65,8 @@ export function PlateCard({ liftName, startKg, onOpen }: {
           </span>
         </button>
         <span
-          className="flex h-11 shrink-0 items-center rounded-xl"
+          data-plate-stepper
+          className="ml-auto flex h-11 shrink-0 items-center rounded-xl"
           style={{ background: 'color-mix(in srgb, var(--background) 60%, transparent)', border: '1px solid color-mix(in srgb, var(--chart-2) 35%, transparent)' }}
         >
           <button
@@ -77,7 +80,7 @@ export function PlateCard({ liftName, startKg, onOpen }: {
             <Minus className="size-[15px]" aria-hidden />
           </button>
           <span
-            className="flex h-11 min-w-[56px] items-baseline justify-center gap-[3px] px-1 leading-[44px]"
+            className="flex h-11 min-w-[56px] items-baseline justify-center gap-[3px] px-1 leading-[2.75rem]"
             style={{ borderLeft: '1px solid var(--hairline)', borderRight: '1px solid var(--hairline)' }}
           >
             <span data-plate-kg className="tabular-mono text-base font-bold">{fmtKg(kg)}</span>

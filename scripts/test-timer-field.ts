@@ -109,7 +109,7 @@ console.log('\n4. The field is coloured from tokens, never from hexes')
   const field = (readFileSync(join(ROOT, 'src/components/timers/RoundField.tsx'), 'utf8') + '\n' + readFileSync(join(ROOT, 'src/components/timers/round-phase.ts'), 'utf8'))
   const code = stripComments(field)
   check('work is the accent', /work: \{ bg: 'var\(--primary\)'/.test(code))
-  check('rest is the warn role', /rest: \{ bg: 'var\(--role-warn\)'/.test(code))
+  check('rest is its own phase colour (amber, or violet where work is warm: test:appearance 13)', /rest: \{ bg: 'var\(--phase-rest\)'/.test(code) && /--phase-rest: var\(--role-warn\);/.test(readFileSync(join(ROOT, 'src/index.css'), 'utf8')))
   check('finished is destructive', /done: \{ bg: 'var\(--destructive\)'/.test(code))
   // A hardcoded hex would survive a theme change and stop matching the app.
   check('no colour is hardcoded', !/#[0-9a-fA-F]{6}/.test(code), (code.match(/#[0-9a-fA-F]{6}/g) ?? []).slice(0, 4))

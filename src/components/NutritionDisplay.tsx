@@ -747,8 +747,9 @@ export function NutritionDisplay({
 
       {/* MORE MEALS TO CHOOSE FROM. Offered, never done unasked, and it says
           before the tap what it will not touch: today and the days already on
-          the shopping list. The receipt replaces it and says what changed. */}
-      {mealTopUp && !mealTopUpNote && (
+          the shopping list. The receipt replaces it and says what changed. ONE OFFER ABOUT THE MEALS AT A TIME, the resize
+          first (22 Dec 2026: both stood one under the other): this one comes back once that is answered. */}
+      {mealTopUp && !mealTopUpNote && (!mealRefit || mealTopUpBusy) && (
         <div data-testid="meal-top-up-offer">
           <TrainerNudge
             text={mealTopUpStart

@@ -158,7 +158,7 @@ export function PresetCards({ choices, live, selected, todaysSessionName }: {
             style={{
               background: on ? 'rgba(var(--glow-rgb), .14)' : 'var(--surface-raised)',
               boxShadow: isQueued
-                ? 'inset 0 0 0 1.5px var(--role-warn)'
+                ? 'inset 0 0 0 1.5px var(--phase-rest)'
                 : on ? 'inset 0 0 0 1.5px var(--primary), 0 0 calc(16px * var(--glow-strength, 1)) rgba(var(--glow-rgb), .25)' : undefined,
             }}
           >
@@ -174,7 +174,7 @@ export function PresetCards({ choices, live, selected, todaysSessionName }: {
               <span
                 data-protocol-queued-badge
                 className="absolute right-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[0.5625rem] font-semibold"
-                style={{ background: 'var(--role-warn)', color: 'var(--phase-rest-ink)' }}
+                style={{ background: 'var(--phase-rest)', color: 'var(--phase-rest-ink)' }}
               >
                 from round {landsOn}
               </span>

@@ -16,7 +16,7 @@ export function circuitNote(n: CircuitNote): string {
   return `${n.score} · ${n.shape} · ${TAIL}${n.effortSaid ? '' : `, ${NOT_SAID}`}`
 }
 
-const SCORE = String.raw`(?:\d+ \+ \d+|\d+ (?:of \d+ )?rounds?|\d+:\d\d|capped at \d+:\d\d, \d+ rounds?)`
+const SCORE = String.raw`(?:\d+ \+ \d+|\d+ (?:of \d+ )?(?:rounds?|minutes?)(?: \+ \d+ moves?)?|\d+ of \d+ moves|\d+:\d\d|capped at \d+:\d\d, \d+ rounds?)`
 const MARKED = new RegExp(`^(${SCORE}) · (.+) · ${TAIL}(, ${NOT_SAID})?$`)
 /** A score saved before the mark (19 to 22 Dec 2026): only the shapes nothing but a circuit writes. */
 const EARLIER = new RegExp(`^(${SCORE}) · (AMRAP .+|For time, .+|\\d+ × every .+)$`)

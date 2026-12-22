@@ -8,7 +8,7 @@ import { EFFORTS, type EffortKey } from '@/lib/cardio-effort'
 import type { RoundConfig, RoundLogSummary } from '@/lib/timer-engine'
 import {
   circuitFormatOf, sameWorkoutKey, scoreFromTimer, lastScoreFor, circuitScores, compareLine, scoreIsValid, scoreOnDay, scoreLine, circuitLength, runOf,
-  stationEntriesFor, syncCircuitScores, STATION_UNIT_WORD, type CircuitScore, type StationEntry,
+  stationEntriesFor, syncCircuitScores, countsInMoves, roundsScoreAt, STATION_UNIT_WORD, type CircuitScore, type StationEntry,
 } from '@/lib/circuit-score'
 import { saveCircuitScore } from '@/components/timers/circuit-score-save'
 import { deleteCircuitScore } from '@/lib/circuit-day'
@@ -169,7 +169,15 @@ export function CircuitScoreSheet({ open, onOpenChange, profileId, config, summa
             <p className="text-[0.8125rem] text-muted-foreground" data-testid="score-capped">{W.capped(score.capSeconds)}</p>
             {stepper(W.roundsFinished, score.rounds, n => setScore({ ...score, rounds: n }), 'score-rounds', 0, 50)}
           </>)}
-          {score.kind === 'rounds' && stepper(W.roundsDone, score.rounds, n => setScore({ ...score, rounds: n }), 'score-rounds', 0, score.of ?? 200)}
+          {/* WHAT HE DID, EVEN UNDER ONE WHOLE ROUND (22 Dec 2026: three moves of five could only be saved as a round he had
+              not done). A class runs its first moves over before the next, so it is counted in moves alone. */}
+          {score.kind === 'rounds' && (countsInMoves(config)
+            ? stepper(W.movesDone, score.moves?.done ?? score.rounds * (config.stations?.length ?? 1), n => setScore(roundsScoreAt(config, n)), 'score-moves', 0, config.rounds)
+            : <>
+              {stepper(score.minutes ? W.minutesDone : W.roundsDone, score.rounds, n => setScore({ ...score, rounds: n, ...(n === score.of ? { moves: undefined } : {}) }), 'score-rounds', 0, score.of ?? 200)}
+              {format === 'rounds' && (config.stations?.length ?? 0) > 1 && score.of != null && score.rounds < score.of
+                && stepper(W.movesInto, score.moves?.done ?? 0, n => setScore({ ...score, moves: n > 0 ? { done: n, of: config.stations!.length } : undefined }), 'score-moves', 0, config.stations!.length - 1)}
+            </>)}
 
           {/* TODAY BESIDE LAST TIME, never a judgement; a first time names only today. */}
           {valid && (

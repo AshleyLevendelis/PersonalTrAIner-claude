@@ -26,6 +26,8 @@ export interface NextSet {
   added?: boolean
   /** What the tick would save as reps; '' when it would take none. */
   reps: string
+  /** What that number counts: a hold's seconds and a carry's metres say so (22 Dec 2026: "Suitcase Carry 26 kg × 40"). */
+  counts?: 'seconds' | 'meters'
   /** The id of the weight box, for when the weight has to be typed. */
   weightBox: string
   /** The id of the reps box, for when the reps have to be typed. */
@@ -71,6 +73,7 @@ export function readNextSet(root: ParentNode): NextSet | null {
     unit: tick.dataset.nextUnit ?? 'kg',
     added: tick.dataset.nextAdded === '1',
     reps: tick.dataset.nextReps ?? '',
+    ...(tick.dataset.nextCounts === 'seconds' || tick.dataset.nextCounts === 'meters' ? { counts: tick.dataset.nextCounts } : {}),
     weightBox: tick.dataset.nextWeightBox ?? '',
     repsBox: tick.dataset.nextRepsBox ?? '',
     working: /^set/i.test(tick.dataset.nextSet ?? '') && !tick.closest('[data-movement-prep]'),
@@ -93,7 +96,7 @@ export function needsReps(next: NextSet): boolean {
 
 /**
  * "Log set 3 · Bench 80 kg × 6", "Log warm-up 1 · Squat 40 kg × 5",
- * "Log set 2 · Pull-ups × 8", "Log set 2 · Pull-ups +15 kg × 8", or "Set 1 · Goblet squat: type the weight".
+ * "Log set 1 · Side Plank · 30 seconds", "Log set 2 · Pull-ups × 8", "Log set 2 · Pull-ups +15 kg × 8", or "Set 1 · Goblet squat: type the weight".
  *
  * THE UNIT IS THE COLUMN'S, never a bare "kg" pasted on: 14 per hand printed
  * as "14 kg" reads as a total, the single-implement defect this app has
@@ -113,10 +116,11 @@ export function nextSetParts(next: NextSet): { head: string; tail: string } {
   const what = next.set ? next.set[0].toLowerCase() + next.set.slice(1) : 'set'
   const lift = LIFT_SHORT_NAME[next.name] ?? next.name
   if (needsWeight(next)) return { head: `${next.set || 'Set'} · ${lift}`, tail: ': type the weight' }
-  if (needsReps(next)) return { head: `${next.set || 'Set'} · ${lift}`, tail: ': type the reps' }
+  if (needsReps(next)) return { head: `${next.set || 'Set'} · ${lift}`, tail: `: type the ${next.counts === 'meters' ? 'metres' : next.counts ?? 'reps'}` }
   // NO LOAD SAID FOR A BODYWEIGHT SET: "BW", or a 0 the box saves for a move
   // that carries nothing ("Prone Y-T Raises 0 kg" read like a missing number).
   const load = next.weight === 'BW' || Number(next.weight) === 0 ? '' : ` ${next.added ? '+' : ''}${next.weight} ${next.unit}`
-  const reps = next.reps ? ` × ${next.reps}` : ''
+  const one = Number(next.reps) === 1
+  const reps = !next.reps ? '' : next.counts === 'seconds' ? ` · ${next.reps} ${one ? 'second' : 'seconds'}` : next.counts === 'meters' ? ` · ${next.reps} ${one ? 'metre' : 'metres'}` : ` × ${next.reps}`
   return { head: `Log ${what} · ${lift}`, tail: `${load}${reps}` }
 }

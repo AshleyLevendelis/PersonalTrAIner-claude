@@ -10,6 +10,7 @@ import { getAdditionCandidates, nearCopyNote, screenHardStop } from '@/lib/exerc
 import type { SwapScope } from '@/lib/mesocycle-edit'
 import type { UserProfile, WorkoutDay } from '@/lib/types'
 import { machineVersionLine } from '@/lib/coach-voice'
+import { useStartWeights } from './useStartWeights'
 
 // ---------------------------------------------------------------------------
 // PUTTING ONE EXERCISE INTO A SESSION — the last operation in the exercise
@@ -67,6 +68,7 @@ export function AddExerciseSheet({
   latestDate,
   onConfirm,
   impactFor,
+  startsAt,
 }: {
   target: AddExerciseTarget | null
   onClose: () => void
@@ -81,6 +83,8 @@ export function AddExerciseSheet({
    * progression engine. Asked once a candidate is chosen, never per row.
    */
   impactFor?: (candidate: ExerciseEntry) => Promise<AddImpact>
+  /** The weight the row will show for this one ("18 kg per hand"), as the swap sheet's options say it; null for none. */
+  startsAt?: (candidate: ExerciseEntry) => Promise<string | null>
 }) {
   const [pending, setPending] = useState<ExerciseEntry | null>(null)
   const [impact, setImpact] = useState<AddImpact | null>(null)
@@ -124,6 +128,9 @@ export function AddExerciseSheet({
       )
     : []
 
+  const startLine = useStartWeights(target ? target.dayName : '',
+    !target ? [] : pending ? [pending] : searchQuery.trim() ? searchResults : (showAll ? suggestions : suggestions.slice(0, INITIAL_SHOWN)).map(s => s.exercise), startsAt)
+
   // THE TRIAL, ONCE A CANDIDATE IS CHOSEN — cancelled on unmount and on a
   // change of candidate, so a slow trial for one the person backed out of can
   // never land its sentence on a different one. SwapDialog's rule, verbatim.
@@ -166,6 +173,7 @@ export function AddExerciseSheet({
       <div className="flex items-start justify-between gap-2">
         <div className="space-y-1">
           <p className="font-medium text-sm">{exercise.name}</p>
+          {!stop && startLine(exercise.name)}
           {note && (
             <p className="mt-1 text-xs text-muted-foreground">{note}</p>
           )}
@@ -196,7 +204,7 @@ export function AddExerciseSheet({
           </DialogTitle>
           <DialogDescription className="text-left">
             {pending
-              ? <>Add <span className="font-semibold text-foreground">{pending.name}</span> to {target?.dayName}</>
+              ? <>Add <span className="font-semibold text-foreground">{pending.name}</span> to {target?.dayName}{startLine(pending.name)}</>
               : <>What {target?.dayName} could use</>}
           </DialogDescription>
         </DialogHeader>

@@ -9,8 +9,10 @@
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import { sessionSetCount, shortOfPlan } from '../src/lib/session-count'
+import { setProgress, plannedSetProgress, computeSessionSummary, computeOffPlanWork, whatYouDid } from '../src/lib/session-derive'
+import { trainedPlan } from '../src/lib/session-review'
 import { summariseTodayWork, todayWorkTotals } from '../src/lib/chat-plan-context'
-import { dayLabel } from '../src/lib/week-glyphs'
+import { dayLabel, swappedWords } from '../src/lib/week-glyphs'
 import type { ExerciseSetLog, WorkoutDay } from '../src/lib/types'
 
 const ROOT = join(import.meta.dirname, '..')
@@ -51,6 +53,24 @@ console.log('\n1. The count')
   check('a name match counts a set logged without an id (through the chat)', sessionSetCount(session, [log(null, 'Biceps Curl')])?.logged === 1)
   check('nothing planned is no count, never "0 of 0"', sessionSetCount({ ...session, exercises: [] } as WorkoutDay, logs) === null && sessionSetCount(null, logs) === null)
   check('the same count the coach reads for today (one rule)', (() => { const t = todayWorkTotals(summariseTodayWork({ session, logs })!); return t.logged === c?.logged && t.planned === c?.planned })())
+}
+
+console.log('\n1a. A circuit\'s light sets of a lift on the plan tick nothing (22 Dec 2026)')
+{
+  // His dumbbell circuit held the press his plan holds too: three stations at 10 kg read "3/3, done" on Exercise, "0 of 20"
+  // on Home, and 1,200 kg on the summary.
+  const real = [log('bench', 'Bench Press', { set_number: 1 })]
+  const day = [...real, ...[101, 102, 103].map(k => log('bench', 'Bench Press', { set_number: k, circuit: true, weight_kg: 10, reps_completed: 20 })), log('press-up', 'Push-Ups', { set_number: 101, circuit: true })]
+  const rows = session.exercises.map(e => ({ id: e.id, name: e.name, sets: e.sets }))
+  const s = computeSessionSummary(day, rows, '', '')
+  const all = {
+    card: setProgress(day, 'bench', 'Bench Press', 0, 4).workingDone, home: sessionSetCount(session, day)?.logged, finish: plannedSetProgress(day, rows).done,
+    summary: s.setsCompleted, coach: todayWorkTotals(summariseTodayWork({ session, logs: day })!).logged,
+  }
+  check('THE CARD, HOME, THE FINISH CHECK, THE SUMMARY AND THE COACH ALL COUNT HIS ONE SET', Object.values(all).every(v => v === 1), all)
+  check('...and the summary has no extra sets and none of the circuit\'s kilos', s.extraSets === 0 && s.totalVolumeKg === computeSessionSummary(real, rows, '', '').totalVolumeKg, s)
+  check('...and a day with nothing but the circuit on it is not a day he trained his plan, to the coach', trainedPlan({ logs: day.filter(l => l.circuit), own: [] }) === false && trainedPlan({ logs: day, own: [] }) === true)
+  check('...nor does it raise an "Additional work" card, or a line in what he did', computeOffPlanWork([], day, new Set(['bench', 'row', 'curl']), x => x).length === 0 && whatYouDid(day).map(w => w.name).join() === 'Bench Press' && summariseTodayWork({ session, logs: day })!.added.length === 0)
 }
 
 console.log('\n1b. Movement prep is a warm-up, not a working set (whole-app QA walk, 7 Nov 2026)')
@@ -120,6 +140,8 @@ console.log('\n2. Said only when short')
   check('the strip says it aloud: "Monday: done, 5 of 10 sets"', dayLabel(day) === 'Monday: done, 5 of 10 sets', dayLabel(day))
   const full = Array.from({ length: 10 }, (_, i) => log(['bench', 'row', 'curl'][i < 4 ? 0 : i < 7 ? 1 : 2], ''))
   check('...and a full session is plain "done"', dayLabel({ ...day, workingLogs: full }) === 'Monday: done', dayLabel({ ...day, workingLogs: full }))
+  const said = (swapLogged: boolean) => { const w = swappedWords({ swapLogged }); return `${w.lead}20-minute circuit${w.tail}` }
+  check('a day swapped with nothing logged is not said to have been done, on its card as on its strip', said(false) === 'Swapped for 20-minute circuit, nothing logged yet' && said(true) === 'You did something else instead: 20-minute circuit', [said(false), said(true)])
   check('a partly-done day that was never closed keeps its own word', dayLabel({ ...day, state: 'partial' }) === 'Monday: partly done')
 }
 

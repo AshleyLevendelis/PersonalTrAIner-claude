@@ -18,7 +18,7 @@
 // phone that saved it; the score's own record of its circuit sets is then what marks them.
 // ---------------------------------------------------------------------------
 import { supabase } from './supabase'
-import { CIRCUIT_SCORES_KEY as KEY } from './circuit-sets'
+import { CIRCUIT_SCORES_KEY as KEY, CIRCUIT_SET_FROM } from './circuit-sets'
 import { DESIGNER_WORDS } from './designer-words'
 import type { EffortKey } from './cardio-effort'
 import { readCircuitNote } from './circuit-note'
@@ -29,7 +29,9 @@ export type CircuitScore =
   | { kind: 'amrap'; rounds: number; reps: number }
   | { kind: 'fortime'; seconds: number; capped?: false }
   | { kind: 'fortime'; capped: true; capSeconds: number; rounds: number }
-  | { kind: 'rounds'; rounds: number; of: number | null }
+  /** `moves`: ended inside a round, the moves done of that round's, or, for a class (its first moves over before the next),
+   *  of all of them. `minutes`: an EMOM, whose rounds are its minutes. */
+  | { kind: 'rounds'; rounds: number; of: number | null; moves?: { done: number; of: number }; minutes?: true }
 
 export type StationUnit = 'reps' | 'kg_reps' | 'seconds' | 'kcal' | 'metres'
 
@@ -89,11 +91,16 @@ const mmss = (seconds: number) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-/** The score as he reads it: "6 + 3", "6 rounds", "14:32", "capped at 20:00, 4 rounds", "8 of 10 rounds". */
+/** The score as he reads it: "6 + 3", "6 rounds", "14:32", "capped at 20:00, 4 rounds", "8 of 10 rounds", "3 of 5 moves",
+ *  "1 of 3 rounds + 2 moves", "9 of 14 minutes". */
 export function scoreLine(score: CircuitScore): string {
   if (score.kind === 'amrap') return score.reps > 0 ? `${score.rounds} + ${score.reps}` : `${score.rounds} ${score.rounds === 1 ? 'round' : 'rounds'}`
   if (score.kind === 'fortime') return score.capped ? `capped at ${mmss(score.capSeconds)}, ${score.rounds} ${score.rounds === 1 ? 'round' : 'rounds'}` : mmss(score.seconds)
-  return score.of != null ? `${score.rounds} of ${score.of} rounds` : `${score.rounds} ${score.rounds === 1 ? 'round' : 'rounds'}`
+  const moves = score.moves && score.moves.done > 0 ? score.moves : null
+  if (moves && score.rounds === 0) return `${moves.done} of ${moves.of} moves`
+  const noun = score.minutes ? 'minute' : 'round'
+  const line = score.of != null ? `${score.rounds} of ${score.of} ${noun}s` : `${score.rounds} ${score.rounds === 1 ? noun : `${noun}s`}`
+  return moves ? `${line} + ${moves.done} ${moves.done === 1 ? 'move' : 'moves'}` : line
 }
 
 type Config = import('./timer-engine').RoundConfig
@@ -182,17 +189,26 @@ export function scoreForLog(records: readonly CircuitScoreRecord[], log: { date:
 export function circuitMinutes(config: Config, score: CircuitScore, timerMinutes: number | null): number {
   if (score.kind === 'fortime') return Math.max(1, Math.round((score.capped ? score.capSeconds : score.seconds) / 60))
   if (timerMinutes != null) return Math.max(1, timerMinutes)
-  const perRound = score.kind === 'rounds' && config.style !== 'emom' ? Math.max(1, config.stations?.length ?? 1) : 1
-  const intervals = score.kind === 'rounds' ? Math.min(config.rounds, score.rounds * perRound) : config.rounds
+  const intervals = score.kind === 'rounds' ? intervalsDone(config, score) : config.rounds
   return Math.max(1, Math.round((intervals * config.workSeconds + Math.max(0, intervals - 1) * config.restSeconds) / 60))
 }
+
+/** How many of the timer's intervals a rounds score covers: whole rounds of every move, and the moves past them. */
+function intervalsDone(config: Config, score: Extract<CircuitScore, { kind: 'rounds' }>): number {
+  const perRound = config.style === 'emom' ? 1 : Math.max(1, config.stations?.length ?? 1)
+  return Math.min(config.rounds, score.rounds * perRound + (score.moves?.done ?? 0))
+}
+
+/** Runs its first moves over before the next ones (a class), so a part-done one is counted in moves, never in rounds. */
+export const countsInMoves = (config: Pick<Config, 'stationOrder'>): boolean => !!config.stationOrder
 
 /** A score that can be saved: whole, non-negative numbers, and something done. */
 export function scoreIsValid(score: CircuitScore): boolean {
   const whole = (n: number, max: number) => Number.isInteger(n) && n >= 0 && n <= max
   if (score.kind === 'amrap') return whole(score.rounds, 200) && whole(score.reps, 500) && score.rounds + score.reps > 0
   if (score.kind === 'fortime') return score.capped ? whole(score.rounds, 50) && score.rounds > 0 && score.capSeconds > 0 : score.seconds > 0 && score.seconds <= 4 * 3600
-  return whole(score.rounds, 200) && score.rounds > 0 && (score.of == null || score.rounds <= score.of)
+  const moves = score.moves?.done ?? 0
+  return whole(score.rounds, 200) && whole(moves, score.moves?.of ?? 0) && score.rounds + moves > 0 && (score.of == null || score.rounds + (moves > 0 ? 1 : 0) <= score.of)
 }
 
 // ---------------------------------------------------------------------------
@@ -339,11 +355,13 @@ export function scoreSaid(message: string | null | undefined, format: CircuitFor
     const r = new RegExp(String.raw`\b${N}\s+(?:full\s+)?rounds?\b`).exec(t)
     return r ? { kind: 'amrap', rounds: num(r[1]), reps: 0 } : null
   }
-  const of = new RegExp(String.raw`\b${N}\s+(?:out\s+)?of\s+(?:the\s+)?${N}\b`).exec(t)
-  if (of) return { kind: 'rounds', rounds: num(of[1]), of: num(of[2]) }
-  if (/\b(?:all|every)\s+(?:of\s+)?(?:the\s+)?(?:\d{1,2}\s+)?(?:rounds?|minutes?)\b|\bfinished\s+(?:it|the\s+(?:circuit|emom|workout))\b/.test(t) && roundsOf) return { kind: 'rounds', rounds: roundsOf, of: roundsOf }
+  const minutes = format === 'emom' ? { minutes: true as const } : {}
+  const of = new RegExp(String.raw`\b${N}\s+(?:out\s+)?of\s+(?:the\s+)?${N}\b(\s+(?:moves|stations|exercises)\b)?`).exec(t)
+  if (of?.[3]) return { kind: 'rounds', rounds: 0, of: roundsOf, moves: { done: num(of[1]), of: num(of[2]) } }
+  if (of) return { kind: 'rounds', rounds: num(of[1]), of: num(of[2]), ...minutes }
+  if (/\b(?:all|every)\s+(?:of\s+)?(?:the\s+)?(?:\d{1,2}\s+)?(?:rounds?|minutes?)\b|\bfinished\s+(?:it|the\s+(?:circuit|emom|workout))\b/.test(t) && roundsOf) return { kind: 'rounds', rounds: roundsOf, of: roundsOf, ...minutes }
   const r = new RegExp(String.raw`\b${N}\s+(?:rounds?|minutes?)\b`).exec(t)
-  return r ? { kind: 'rounds', rounds: num(r[1]), of: roundsOf } : null
+  return r ? { kind: 'rounds', rounds: num(r[1]), of: roundsOf, ...minutes } : null
 }
 
 // ---------------------------------------------------------------------------
@@ -409,10 +427,21 @@ export function scoreFromTimer(config: import('./timer-engine').RoundConfig, sum
     const secs = summary.scored.elapsedSeconds
     return secs >= config.workSeconds ? { kind: 'fortime', capped: true, capSeconds: config.workSeconds, rounds: summary.scored.tally } : { kind: 'fortime', seconds: secs }
   }
-  const stationsPer = format === 'rounds' ? Math.max(1, config.stations?.length ?? 1) : 1
-  const of = Math.round(config.rounds / stationsPer)
-  const done = summary?.endedEarly ? Math.floor(summary.endedEarly.done / stationsPer) : of
-  return { kind: 'rounds', rounds: done, of }
+  if (format === 'emom') return { kind: 'rounds', rounds: summary?.endedEarly?.done ?? config.rounds, of: config.rounds, ...(config.workSeconds === 60 ? { minutes: true as const } : {}) }
+  return roundsScoreAt(config, summary?.endedEarly?.done ?? config.rounds)
+}
+
+/**
+ * WHAT `done` INTERVALS OF A CIRCUIT CAME TO (his 11 Dec 2026 ruling, a round ended early is logged as what was done): its
+ * whole rounds and the moves past them, "3 of 5 moves" before one whole round. A class is counted in its own order.
+ */
+export function roundsScoreAt(config: Config, done: number): Extract<CircuitScore, { kind: 'rounds' }> {
+  const per = Math.max(1, config.stations?.length ?? 1)
+  const of = Math.round(config.rounds / per)
+  if (done >= config.rounds) return { kind: 'rounds', rounds: of, of }
+  if (countsInMoves(config)) return { kind: 'rounds', rounds: 0, of, moves: { done, of: config.rounds } }
+  const left = done % per
+  return { kind: 'rounds', rounds: Math.floor(done / per), of, ...(left > 0 ? { moves: { done: left, of: per } } : {}) }
 }
 
 // ---------------------------------------------------------------------------
@@ -443,15 +472,15 @@ export const STATION_UNIT_WORD: Record<StationUnit, string> = { reps: 'reps', kg
 
 /**
  * WHOLE ROUNDS OF STATION k DONE, for its sets in history: an AMRAP's rounds, a For Time's rounds (its target, or the
- * rounds at the cap), an EMOM's minutes on that station, a rounds circuit's rounds. At most 10.
+ * rounds at the cap), else each time the timer came to it. At most 10.
  */
 function roundsOfStation(config: import('./timer-engine').RoundConfig, score: CircuitScore, k: number): number {
   const stations = Math.max(1, config.stations?.length ?? 1)
   let n = 0
   if (score.kind === 'amrap') n = score.rounds
   else if (score.kind === 'fortime') n = score.capped ? score.rounds : config.roundsTarget ?? 1
-  else if (circuitFormatOf(config) === 'emom') n = Math.floor(score.rounds / stations) + (k < score.rounds % stations ? 1 : 0)
-  else n = score.rounds
+  // Every time this move came round in what was done, in the order the timer ran them.
+  else for (let i = 0; i < intervalsDone(config, score); i++) if ((config.stationOrder ? config.stationOrder[i] : i % stations) === k) n++
   return Math.max(0, Math.min(10, n))
 }
 
@@ -459,7 +488,8 @@ export interface PlannedCircuitSet { exerciseId: string; exerciseName: string; s
 
 /**
  * THE CIRCUIT SETS A SCORE LOGS (item 4): one set a whole round for every station written down as kg × reps (both
- * numbers there), numbered after the sets that lift already has that day (never over the plan's), each marked circuit.
+ * numbers there), numbered in the circuits' own band (CIRCUIT_SET_FROM: clear of the plan's sets of that lift, done or
+ * still to do) after any circuit's sets already there, each marked circuit.
  * "Each side" counts the reps of one side. A station the catalogue does not know logs nothing.
  */
 export function planCircuitSets(args: {
@@ -476,7 +506,7 @@ export function planCircuitSets(args: {
     if (!id) return
     const rounds = roundsOfStation(args.config, args.score, k)
     const taken = [...args.takenOn(id), ...out.filter(o => o.exerciseId === id).map(o => o.setNumber)]
-    let next = (taken.length > 0 ? Math.max(...taken) : 0) + 1
+    let next = Math.max(CIRCUIT_SET_FROM - 1, ...taken) + 1
     for (let r = 0; r < rounds; r++) out.push({ exerciseId: id, exerciseName: e.name, setNumber: next++, weightKg: e.kg, reps: Math.round(e.value) })
   })
   return out

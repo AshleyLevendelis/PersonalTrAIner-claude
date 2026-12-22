@@ -28,7 +28,7 @@ import { lifterContextOf } from '@/lib/lifter-context'
 import { lastTime, sameAsSet, setReading, loggedSetReading, loggedCountLabel, SET_WAITING_TO_SEND, SET_DID_NOT_SAVE, FIRST_LOG_NOTE, EFFORT_ASK, effortLabel, effortLine, setNudgeLine, warmupAtWorkingWeight } from '@/lib/coach-voice'
 import { repRange, setNudgeFor, type SetNudge } from '@/lib/set-nudge'
 import { bodyweightEffortLine, bodyweightSetNudge, bodyweightOfferOpen, type BodyweightAllowance } from '@/lib/bodyweight-progression'
-import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged, type PRResult } from '@/lib/pr-engine'
+import { checkForPR, getTopPRSet, toSessionSets, isFirstTimeLogged } from '@/lib/pr-engine'
 import { getExerciseEntry, isBandEquipped } from '@/lib/exercise-db'
 import { isExternallyLoaded, loadingMode, roundToPlate, plateStepKg, takesPlateCalculator, plateBarKg, probeNextKg, unloadedLoadLabel } from '@/lib/load-prescription'
 import { checkLoggedSetWeight, typedWeightQuestion, MAX_LOGGABLE_SET_KG, repsLookImpossible, prescribedRepsHigh } from '@/lib/set-plausibility'
@@ -248,6 +248,8 @@ export function SetGrid({
   // to showing the toggle — better an occasional unnecessary button than
   // hiding it for a movement we simply don't have catalog data for.
   const catalogEntry = getExerciseEntry(exerciseName)
+  // A warm-up move's sets are not working sets, and the session's count leaves them out.
+  const isPrep = tier === 'tier_0_primer' || catalogEntry?.mechanics_tier === 'primer'
   const isBodyweightCapable = catalogEntry ? !isExternallyLoaded(catalogEntry) : true
   const catalogEntryIsLoaded = catalogEntry ? isExternallyLoaded(catalogEntry) : false
   /**
@@ -302,6 +304,10 @@ export function SetGrid({
     : existingLogs.find(l => l.set_number === ref.setNumber))
 
   const existingLogs = setsFor(exerciseId, exerciseName)
+  // THE BEST'S BADGE IS READ OFF THE SETS, every time they are drawn (22 Dec 2026): kept as something set at the tap, it
+  // went when he left the tab and came back on another set when he logged the next one.
+  const topPr = profileId && existingLogs.length > 0 && (prescriptionType ?? 'reps') === 'reps' ? getTopPRSet(profileId, exerciseName, toSessionSets(existingLogs), today) : null
+  const topPrRow = topPr ? rowKey({ kind: 'working', setNumber: topPr.setNumber }) : null
   // THE LAST WORKING SET CARRIES THE ANSWER. Asked only when every prescribed working set is in.
   const lastWorkingLog = existingLogs.length >= totalSets && existingLogs.length > 0
     ? existingLogs.reduce((a, b) => (b.set_number > a.set_number ? b : a))
@@ -482,7 +488,6 @@ export function SetGrid({
    */
   const [confirmWeightSet, setConfirmWeightSet] = useState<string | null>(null)
   const [confirmRepsSet, setConfirmRepsSet] = useState<string | null>(null)
-  const [prBadgeSet, setPrBadgeSet] = useState<{ rowKey: string; result: PRResult } | null>(null)
   const [animatingPr, setAnimatingPr] = useState(false)
   /** Armed-then-confirm delete, tap-tap within 3s — no window.confirm (themed-app clash, PWA-suppressible per the UX sweep's Clear-chat finding), but a saved set is still a real row to lose, so a bare single tap doesn't do it. */
   const [confirmDeleteSet, setConfirmDeleteSet] = useState<string | null>(null)
@@ -935,7 +940,7 @@ export function SetGrid({
     clearSetDrafts(draftIdFor(ref))
 
     // Both PR paths read the STORED row, deliberately: checkForPR here and
-    // getTopPRSet below must agree, and passing the raw typed figure to one
+    // getTopPRSet (the row's badge) must agree, and passing the raw typed figure to one
     // and the stored 0 to the other would make the badge and the check
     // disagree inside one function.
     //
@@ -969,16 +974,6 @@ export function SetGrid({
       setAnimatingPr(true)
       setTimeout(() => setAnimatingPr(false), 2000)
     }
-    // Re-evaluate against the updated log set (existingLogs will include
-    // this save on the next render via setsFor; use the just-saved value
-    // for this row so the PR badge doesn't lag a render).
-    const projectedLogs = warm || drop ? existingLogs : [
-      ...existingLogs.filter(l => l.set_number !== setNumber),
-      { user_id: profileId, date: today, exercise_name: exerciseName, exercise_id: exerciseId, set_number: setNumber, weight_kg: storedWeightKg, reps_completed: reps, is_bodyweight: storedIsBodyweight, added_load_kg: addedLoadKg },
-    ]
-    const topPR = warm || drop || !countedInReps ? null : getTopPRSet(profileId, exerciseName, toSessionSets(projectedLogs), today)
-    setPrBadgeSet(topPR ? { rowKey: rowKey({ kind: 'working', setNumber: topPR.setNumber }), result: topPR.result } : null)
-
     // THE REST TIMER AND THE SAME-SESSION TOAST BELONG TO WORKING SETS. A
     // build-up is followed by the next build-up, not by two minutes; and the
     // "you earned a bump" check reads today's working sets, which a warm-up
@@ -1058,7 +1053,6 @@ export function SetGrid({
     // (and every other surface reading activeSession.logs) actually update.
     refresh()
     setInputs(prev => { const next = { ...prev }; delete next[k]; return next })
-    if (prBadgeSet?.rowKey === k) setPrBadgeSet(null)
   }
 
   /** '+ Add warm-up' — an extra build-up step beyond the prescribed ones. */
@@ -1217,7 +1211,7 @@ export function SetGrid({
         const didNotSave = sync === 'failed'
         const input = inputFor(ref)
         const isBW = input.isBodyweight
-        const isPRSet = prBadgeSet?.rowKey === k
+        const isPRSet = topPrRow === k
         const ghost = drivingGhostFor(ref)
         // The caption sits above the FIRST row of each block rather than
         // wrapping them, so both blocks stay inside one grid and the weight
@@ -1246,7 +1240,7 @@ export function SetGrid({
               // THE RIGHT HALF IS THE COUNT, NOT "saved" (2a draws "saved"): a set
               // can be waiting to send, and on a dead connection the app may not
               // know what is logged at all (H20) — loggedCountLabel says which.
-              ? { left: 'Working sets', right: loggedCountLabel(existingLogs.length, { known: setsKnown, loading: loadState === 'loading' }) }
+              ? { left: isPrep ? 'Sets' : 'Working sets', right: loggedCountLabel(existingLogs.length, { known: setsKnown, loading: loadState === 'loading' }) }
               : { left: `Working sets · ${totalSets} × ${prescribedReps ?? ''}`.trim().replace(/ ×\s*$/, ''), right: restTime ? `saved · rest ${restTime}` : 'saved' })
             : null
         // THE DROP HEADER, above the FIRST drop of a set only — a second one
@@ -1491,7 +1485,7 @@ export function SetGrid({
             )}
             </div>
             <div className="flex items-center justify-end gap-1">
-              {!onCard && isPRSet && prBadgeSet?.result && (
+              {!onCard && isPRSet && (
                 <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[0.625rem] font-medium bg-primary/15 text-primary-text glow-mint whitespace-nowrap ${animatingPr ? 'animate-pulse scale-110' : ''} transition-transform`}>
                   <Trophy className="size-2.5" />
                   PR
@@ -1511,7 +1505,10 @@ export function SetGrid({
                   background: warm ? 'var(--ramp-button)' : 'linear-gradient(180deg, color-mix(in oklab, var(--primary) 84%, white), var(--primary-2))',
                   color: warm ? 'var(--ramp-on)' : 'var(--primary-foreground)',
                 } : {
-                  boxShadow: `inset 0 0 0 1.5px ${warm ? 'var(--ramp-rail)' : 'color-mix(in srgb, var(--primary) 55%, transparent)'}${isActive ? `, 0 0 14px ${warm ? 'color-mix(in srgb, var(--role-ai) 60%, transparent)' : 'rgba(var(--glow-rgb), .6)'}` : ''}`,
+                  // THE EDGE IS A BORDER, NOT A SHADOW (22 Dec 2026): the next set's glow animates its shadow, which took the
+                  // edge with it, so on a light theme the one tick to press was the only one with no box round it.
+                  border: `1.5px solid ${warm ? (isActive ? 'var(--ramp-label)' : 'var(--ramp-rail)') : isActive ? 'var(--primary)' : 'color-mix(in srgb, var(--primary) 55%, transparent)'}`,
+                  boxShadow: isActive ? `0 0 14px ${warm ? 'color-mix(in srgb, var(--role-ai) 60%, transparent)' : 'rgba(var(--glow-rgb), .6)'}` : undefined,
                   color: warm ? 'var(--ramp-label)' : 'var(--primary-text)',
                 }}
                 onClick={() => handleSaveSet(ref)}
@@ -1531,6 +1528,7 @@ export function SetGrid({
                 data-next-weight-box={!isSaved && !drop ? `setgrid-weight-${exerciseId}-${rowKey(ref)}` : undefined}
                 data-next-reps-box={!isSaved && !drop ? `setgrid-reps-${exerciseId}-${rowKey(ref)}` : undefined}
                 data-next-reps={!isSaved && !drop ? (input.reps || blankRepsFor(ref)) : undefined}
+                data-next-counts={!isSaved && !drop && prescriptionUnit(prescriptionType) !== 'reps' ? prescriptionUnit(prescriptionType) : undefined}
                 // THE KIND IS IN THE SPOKEN LABEL TOO: warm-up 2 and working set
                 // 2 are two different ticks.
                 aria-label={!isSaved
@@ -1589,7 +1587,7 @@ export function SetGrid({
                   {setLabelLong(ref)}: {reading}{state === 'failed' ? ` · ${SET_DID_NOT_SAVE}` : state === 'waiting' ? ` · ${SET_WAITING_TO_SEND}` : ' ✓'}
                 </p>
                 {/* THE BEST SITS ON ITS OWN SET'S LINE (22 Dec 2026): over the tick, half of it was mint on mint. */}
-                {onCard && isPRSet && prBadgeSet?.result && (
+                {onCard && isPRSet && (
                   <span data-testid="set-pr" className={`mr-auto inline-flex shrink-0 items-center gap-0.5 rounded-full border border-primary/50 px-1.5 py-0.5 text-[0.625rem] font-bold text-primary-text ${animatingPr ? 'animate-pulse' : ''}`}>
                     <Trophy className="size-2.5" aria-hidden />
                     PR

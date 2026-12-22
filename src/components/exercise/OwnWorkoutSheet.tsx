@@ -377,11 +377,11 @@ function LiftCard({ lift, live, restOn, restRemainingMs, restTotalMs, onChange, 
           </div>
         ))}
       </div>
-      {/* YOUR OWN REST, after a ticked set: the length is his and stays for the next set; Start runs it, Done ends it. */}
+      {/* YOUR OWN REST, after a ticked set: the length is his and stays for the next set; Start runs it, Skip ends it. */}
       {live && lastDone >= 0 && (
         restOn && restRemainingMs != null ? (
           <div className="mt-2.5">
-            <RestBar shape="card" testId="own-rest-running" leftMs={restRemainingMs} totalMs={restTotalMs} next={ownRestNext(lift)} skipWord="Done"
+            <RestBar shape="card" testId="own-rest-running" leftMs={restRemainingMs} totalMs={restTotalMs} next={ownRestNext(lift)}
               onAdjust={onRestAdjust} onEnd={onRestDone}
               onGo={() => { const tick = card.current?.querySelector<HTMLElement>('[data-done="false"] [data-testid="own-tick"]'); tick?.scrollIntoView({ block: 'center' }); tick?.focus({ preventScroll: true }); onRestDone() }} />
           </div>

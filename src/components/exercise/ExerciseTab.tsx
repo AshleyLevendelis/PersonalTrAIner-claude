@@ -1,9 +1,8 @@
 import { FailedCardioNotice } from '@/components/exercise/FailedCardioNotice'
 import { TOUR_ABOUT_TABS, useTourExercise, useTourStage } from '@/lib/tour-stage'
-import { splitLoadDisplay } from '@/lib/load-prescription'
 import { blockSwapEnd, blockSwapEndsOn, lastDayOfBlock } from '@/lib/block-swap-until'
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { whyInYourPlan } from '@/lib/why-in-plan'
 import { getExerciseEntry, dayLiftPatterns } from '@/lib/exercise-db'
 import { lazyWithReload } from '@/lib/chunk-reload'
@@ -33,6 +32,8 @@ const PlanUpdateLine = lazyWithReload(() => import('./PlanUpdateLine').then(m =>
 const ReforecastLine = lazyWithReload(() => import('./ReforecastLine').then(m => ({ default: m.ReforecastLine })))
 import { ExerciseDetailDialog, type ExerciseDetailTab } from './ExerciseDetailDialog'
 import type { ExerciseEntry } from '@/lib/exercise-db'
+import { readsOnce, startsAtAfter } from '@/lib/start-weight'
+import type { CardWeightsReads } from '@/lib/todays-card-weights'
 import { swapExerciseInMesocycle, type SwapScope } from '@/lib/mesocycle-edit'
 import { removeExerciseFromSession, moveExerciseInSession, warmUpNowAfterWork, type SessionEditResult } from '@/lib/session-edit'
 import { sayDayIn } from '@/lib/session-ref'
@@ -306,7 +307,9 @@ export function ExerciseTab({
     return { cost: impactOf(today).cost, balancing: impactOf(block).balancing }
   }, [swapTarget, profile, mesocycle, liveWeek])
 
-  /** THE WEIGHT HE WOULD START AT on an option in the list: the just-today swap itself, tried, and its row read back. */
+  /** THE WEIGHT HE WOULD START AT on an option in the list: the just-today swap itself, tried, and its row read back as the
+   *  page will show it (start-weight.ts: today's through the card's own reader). */
+  const swapReads = useRef({ key: '', reads: undefined as CardWeightsReads | undefined })
   const swapStartsAt = useCallback(async (candidate: ExerciseEntry): Promise<string | null> => {
     if (!swapTarget || !profile || !mesocycle) return null
     const weekNumber = swapTarget.weekNumber ?? liveWeek
@@ -314,10 +317,13 @@ export function ExerciseTab({
       mesocycle, profile, currentWeekNumber: weekNumber, dayName: swapTarget.dayName, exIndex: swapTarget.exIndex,
       newExercise: candidate, scope: 'today', planCreatedAt: planCreatedAt ?? profile.created_at,
     })
-    const row = after.find(w => w.week_number === weekNumber)?.days.find(d => d.day === swapTarget.dayName)?.exercises.find(e => e.name === candidate.name)
-    const parts = row?.suggested_load && row.suggested_load_kg != null ? splitLoadDisplay(row.suggested_load) : null
-    return parts ? `${parts.value} ${parts.unit}` : null
-  }, [swapTarget, profile, mesocycle, liveWeek, planCreatedAt])
+    const key = `${weekNumber}|${swapTarget.dayName}|${swapTarget.exIndex}|${swapTarget.exerciseName}`
+    if (swapReads.current.key !== key) swapReads.current = { key, reads: readsOnce() }
+    return startsAtAfter({
+      after, weekNumber, dayName: swapTarget.dayName, sayDay: swapTarget.sayDay, exerciseName: candidate.name, profileId, profile,
+      today: todayStr, liveWeek, planCreatedAt: planCreatedAt ?? profile.created_at, adaptationsKnown, reads: swapReads.current.reads,
+    })
+  }, [swapTarget, profile, profileId, mesocycle, liveWeek, planCreatedAt, todayStr, adaptationsKnown])
 
   // THE TWO APPLIERS LIVE IN A MODULE OF THEIR OWN, loaded on the tap.
   //

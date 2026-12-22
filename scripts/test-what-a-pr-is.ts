@@ -216,7 +216,7 @@ async function main() {
   check('a first log says one quiet thing', FIRST_LOG_NOTE === 'First time logged — this is your baseline')
   const grid = strip(read('src/components/exercise/SetGrid.tsx'))
   check('the set grid asks the engine whether this is a first log, for the session\'s day', /isFirstTimeLogged\(profileId, exerciseName, today\)/.test(grid))
-  check('...and both badge paths compare against the record before that day', /checkForPR\(profileId, exerciseName, \{[\s\S]{0,160}\}, today\)/.test(grid) && /getTopPRSet\(profileId, exerciseName, toSessionSets\(projectedLogs\), today\)/.test(grid))
+  check('...and both badge paths compare against the record before that day', /checkForPR\(profileId, exerciseName, \{[\s\S]{0,160}\}, today\)/.test(grid) && /getTopPRSet\(profileId, exerciseName, toSessionSets\(existingLogs\), today\)/.test(grid) && !/setPrBadge/.test(grid))
 
   const missing = Object.keys(LIFT_SHORT_NAME).filter(k => !getExerciseEntry(k))
   check('every short-name key is an exercise the catalogue has (three of eight matched nothing)', missing.length === 0 && Object.keys(LIFT_SHORT_NAME).length >= 5, missing)

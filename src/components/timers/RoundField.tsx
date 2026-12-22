@@ -13,7 +13,7 @@ import { isScoredBlock, scoredClockMs, scoredLogSummary, finishedLogSummary, rou
 // three to five metres away, so it floods the whole tab instead — you read
 // the state from the rack, not from arm's length.
 //
-//   work → --primary        rest → --role-warn      finished → --destructive
+//   work → --primary        rest → --phase-rest     finished → --destructive
 //
 // Text and controls on top take the phase's own ink (--phase-*-ink): dark on
 // a dark theme's bright phase colours, light on a light theme's deep ones

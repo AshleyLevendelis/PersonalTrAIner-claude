@@ -4,7 +4,7 @@ import { getAppNow, getLocalDateString } from './dev-clock'
 import type { ExerciseSetLog } from './types'
 import { isLoggableSetWeight, MAX_LOGGABLE_SET_KG } from './set-plausibility'
 import { isMissingColumnError } from './missing-column'
-import { isCircuitSet } from './circuit-sets'
+import { isCircuitSet, letGoOfMark } from './circuit-sets'
 import { isConnectionFailure } from './connection-error'
 import { endBudget, END_PATH_LIMIT_MS, type Within } from './time-limit'
 
@@ -100,7 +100,7 @@ interface PendingSet {
   isWarmup: boolean
   dropIndex: number
   addedLoadKg: number | null
-  /** Optional: absent on every queued set that is not a circuit set (and on those queued before 19 Dec 2026). */
+  /** Optional: true on a circuit set; false on a real set saved where one was, so the row stops saying it is; else absent. */
   circuit?: boolean
   completedAt: string
   attempts: number
@@ -578,6 +578,8 @@ export function saveSet(input: SaveSetInput): ExerciseSetLog | null {
     )
     return null
   }
+  // A REAL SET UNDER A CIRCUIT'S NUMBER IS A REAL SET (22 Dec 2026): the score lets go of it (letGoOfMark).
+  const wasCircuits = !input.circuit && !input.isWarmup && !input.dropIndex && letGoOfMark(input.userId, input.date, input.exerciseId, input.setNumber)
   const set: PendingSet = {
     clientId: generateClientId(),
     userId: input.userId,
@@ -595,7 +597,7 @@ export function saveSet(input: SaveSetInput): ExerciseSetLog | null {
     isWarmup: input.isWarmup ?? false,
     dropIndex: input.dropIndex ?? 0,
     addedLoadKg: input.addedLoadKg ?? null,
-    ...(input.circuit ? { circuit: true } : {}),
+    ...(input.circuit ? { circuit: true } : wasCircuits ? { circuit: false } : {}),
     // Dev-clock aware (C0 fix #8) — a real wall-clock timestamp under a
     // simulated date would satisfy getLastSessionSets's strictly-before-
     // sessionDate filter for the CURRENT simulated session (its real
@@ -678,7 +680,10 @@ export function deleteSet(params: {
   setNumber: number
   isWarmup: boolean
   dropIndex: number
+  /** Only a score taking its own sets off (circuit-day.ts): it keeps its marks for its Undo. */
+  byItsScore?: boolean
 }): void {
+  if (!params.byItsScore && !params.isWarmup && params.dropIndex === 0) letGoOfMark(params.userId, params.date, params.exerciseId, params.setNumber)
   const del: PendingDelete = {
     clientId: generateClientId(),
     userId: params.userId,
@@ -938,13 +943,13 @@ async function upsertSetRow(sessionId: string, set: PendingSet): Promise<void> {
   const attempt = async (row: Record<string, unknown>, onConflict: string) =>
     (await supabase.from('exercise_set_logs').upsert(row, { onConflict })).error
 
-  const full = { ...base, ...addedLoadPayload(set.addedLoadKg), ...(set.circuit ? { circuit: true } : {}) }
+  const full = { ...base, ...addedLoadPayload(set.addedLoadKg), ...(set.circuit != null ? { circuit: set.circuit } : {}) }
   let error = await attempt(full, CONFLICT_WITH_DROP)
   if (!error) return
 
   // A DATABASE WITHOUT THE CIRCUIT MIGRATION (20261219120000): the set lands without its mark, never lost; the score's own
   // record of its circuit sets marks it on this phone (isCircuitSet), until db:push-both runs.
-  if (set.circuit && isMissingColumnError(error, 'circuit')) {
+  if (set.circuit != null && isMissingColumnError(error, 'circuit')) {
     const { circuit: _c, ...without } = full
     void _c
     error = await attempt(without, CONFLICT_WITH_DROP)

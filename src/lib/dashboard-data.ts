@@ -16,6 +16,7 @@ import { getRecentLogs, getRecentCardioLogs } from './daily-tracking'
 import { effortForRpe, effortLabel } from './cardio-effort'
 import { getCardioLogsForDateMerged } from './cardio-log-store'
 import { sessionSetCount } from './session-count'
+import { ownSetsOn } from './own-workout'
 import { getWeighInPicture, getEarliestWeightKg } from './nutrition-targets'
 import { getTotalForDate as getWaterTotalForDate } from './water-store'
 import { getPRCache, getRecordsBeaten, refreshPRCacheFromDB, type PRMetric, type RecordBeaten } from './pr-engine'
@@ -464,7 +465,12 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
   // ---- Today's session status --------------------------------------------
   // A circuit's weighted stations are its score's, never the plan's session (daily-tracking.ts workingLogs, the same rule).
   const nonWarmupToday = todayLogs.filter(l => !l.is_warmup && !l.circuit)
-  const setsPlanned = todayWorkoutDay?.exercises.reduce((s, ex) => s + ex.sets, 0) ?? 0
+  // HIS OWN WORKOUT IS NOT THE PLAN'S SESSION (22 Dec 2026): one set of it turned Home's "Start" into "Continue session ·
+  // 0 of 20 sets" while Exercise still said Start. On a rest day it stays a session trained (nonWarmupToday, below).
+  const ownSets = ownSetsOn(profileId, todayStr)
+  const planToday = nonWarmupToday.filter(l => !ownSets.has(`${l.exercise_id ?? ''}#${l.set_number}`))
+  // ONE COUNT, movement prep out (sessionSetCount): with it in, 20 of 20 sets never read as every set done.
+  const planCount = sessionSetCount(todayWorkoutDay, planToday)
   // A day with no exercises but a PRESCRIBED ACTIVITY (the starting-out walk) is a session.
   const activityToday = planKnown && todayWorkoutDay && todayWorkoutDay.exercises.length === 0
     ? todayWorkoutDay.plannedActivity ?? null
@@ -595,20 +601,20 @@ export async function loadDashboardData(input: LoadDashboardDataInput): Promise<
         movedFrom: todayResolved.movedFrom,
         // A completed flag only counts with a set behind it — the same rule
         // useTrainingWeek's classifyDay applies, for the same Thursday.
-        status: (explicitlyCompleted && nonWarmupToday.length > 0) || (setsPlanned > 0 && (sessionSetCount(todayWorkoutDay, nonWarmupToday)?.logged ?? 0) >= setsPlanned)
+        status: (explicitlyCompleted && planToday.length > 0) || (planCount != null && planCount.logged >= planCount.planned)
           ? 'done'
-          : nonWarmupToday.length > 0 ? 'in_progress' : 'not_started',
+          : planToday.length > 0 ? 'in_progress' : 'not_started',
         focus: todayWorkoutDay!.focus,
         exerciseNames: todayWorkoutDay!.exercises.map(e => e.name),
-        setsLogged: nonWarmupToday.length,
-        setsPlanned,
+        setsLogged: planCount?.logged ?? planToday.length,
+        setsPlanned: planCount?.planned ?? 0,
         exerciseCount: todayWorkoutDay!.exercises.length,
         estimatedMinutes,
         sessionLength,
         // Pro-rated by sets remaining rather than re-estimated: the estimator
         // works on a whole day, and a part-finished day is not a smaller day.
-        minutesLeft: estimatedMinutes != null && setsPlanned > 0 && nonWarmupToday.length > 0
-          ? Math.max(0, Math.round(estimatedMinutes * (1 - Math.min(1, nonWarmupToday.length / setsPlanned))))
+        minutesLeft: estimatedMinutes != null && planCount && planToday.length > 0
+          ? Math.max(0, Math.round(estimatedMinutes * (1 - planCount.logged / planCount.planned)))
           : null,
         leadLift,
       }

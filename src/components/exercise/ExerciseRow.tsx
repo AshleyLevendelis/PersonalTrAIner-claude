@@ -12,7 +12,7 @@ import { useActiveSession } from '@/hooks/useActiveSession'
 import { WrongExerciseSheet, type MoveUndo } from './WrongExerciseSheet'
 import { getExerciseEntry, getExerciseId } from '@/lib/exercise-db'
 import { formatRampSets, prescribedDose, formatCompletedSummary, setProgress, rowKey } from '@/lib/session-derive'
-import { LoadChip, TempoChip, loadSourceLabel, type LoadSource } from './LoadChip'
+import { LoadChip, TempoChip, type LoadSource } from './LoadChip'
 import { ExerciseLine } from './ExerciseLine'
 import { LoadBadgeView, SetBar } from './ExerciseBar'
 import { exerciseLoadBadge } from '@/lib/exercise-week'
@@ -368,7 +368,7 @@ export function ExerciseRow({
           <SetBar rampTotal={rampProgress.rampTotal} rampDone={rampProgress.rampDone} workingTotal={ex.sets} workingDone={rampProgress.workingDone} />
           <span className="sr-only">
             {rampProgress.rampTotal > 0 && <span data-testid="ramp-counter">Warm-up {rampProgress.rampDone}/{rampProgress.rampTotal} </span>}
-            <span data-testid="working-counter">{extraSetsLine(rampProgress.workingDone, ex.sets) ? `Working: ${extraSetsLine(rampProgress.workingDone, ex.sets)}` : `Working ${rampProgress.workingDone}/${rampProgress.workingTotal}`}</span>
+            <span data-testid="working-counter">{extraSetsLine(rampProgress.workingDone, ex.sets) ? `Working: ${extraSetsLine(rampProgress.workingDone, ex.sets)}` : `${isMovementPrepRow(ex) ? 'Sets' : 'Working'} ${rampProgress.workingDone}/${rampProgress.workingTotal}`}</span>
           </span>
         </div>
       )}
@@ -379,9 +379,6 @@ export function ExerciseRow({
           track: the design draws none, and none of them may be lost. */}
       <div className="mt-2 space-y-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          {ex.suggested_load_kg != null && loadSourceLabel(loadSource, findingWeight) && (
-            <span className="text-[0.625rem] uppercase tracking-[.1em] text-muted-foreground">{loadSourceLabel(loadSource, findingWeight)}</span>
-          )}
           <TempoChip ex={ex} />
           {/* From 60, on her main strength lifts: up with intent, down under control (older-beginner.ts liftFastCue). */}
           {liftFastCue(profile, ex) && (
@@ -403,6 +400,7 @@ export function ExerciseRow({
               onToggleExplain={() => setExplainedLoadChip(v => !v)}
               progressionNote={progressionNote}
               calibration={findingWeight}
+              weightAbove
             />
           )}
         </div>

@@ -30,7 +30,7 @@ import { getStepsForDate, logStepsManual, restoreStepsForDate, isPlausibleStepCo
 import { getLedgerSnapshot, subscribeMealStore, loggedEventsBySlot, type MealSlotName } from '@/lib/meal-store'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { requestDayDelete, ADDED_SESSION_PREFIX } from '@/lib/day-delete-request'
-import { Trophy, UtensilsCrossed, Activity, ChevronDown, Flame, Drumstick, Droplet, Footprints, CalendarDays, CalendarCheck, Play, MoreHorizontal, Trash2 } from 'lucide-react'
+import { Trophy, UtensilsCrossed, Activity, ChevronDown, Flame, Drumstick, Droplet, Footprints, CalendarDays, CalendarCheck, Check, Play, MoreHorizontal, Trash2 } from 'lucide-react'
 import type { UserProfile, MacroTargets, WorkoutDay, MesocycleWeek } from '@/lib/types'
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
 import { useOwnInstead } from '@/hooks/useOwnInstead'
@@ -66,6 +66,7 @@ import { bestFor } from '@/lib/hold-best'
 import { bestReadingOf, weeksOnPlanPill, weeksOnPlanSentence } from '@/lib/coach-voice'
 import { useCardioLogsToday } from '@/components/exercise/CardioSetRow'
 import { cardioLine } from '@/lib/cardio-lines'
+import { requestSessionFinish } from '@/lib/session-finish-channel'
 import { zonesBarred } from '@/lib/health-conditions'
 
 interface DashboardProps {
@@ -596,7 +597,10 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   const shared = sessionSetCount(todayCell?.session, todayCell?.workingLogs)
   const setsLogged = shared?.logged ?? data.session.setsLogged
   const setsPlanned = shared?.planned ?? data.session.setsPlanned
-  const status = data.session.status
+  // EVERY SET LOGGED AND THE SESSION STILL OPEN (22 Dec 2026: "Continue session · ~0 min left"): what is left is Finish.
+  const toFinish = activeSession.status === 'running' && setsPlanned > 0 && setsLogged >= setsPlanned && todayCell?.state !== 'swapped'
+  // STARTED ON EXERCISE IS STARTED HERE TOO, before the first set: it said "Start" over a session already running.
+  const status = toFinish || (data.session.status === 'not_started' && activeSession.status === 'running') ? 'in_progress' : data.session.status
   const done = status === 'done'
   const card = done ? readSessionSummary(profile.id, data.today) : null
   // PRs: the finish card's own list when this phone has it (what she was told
@@ -765,11 +769,12 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
               style={PRIMARY_CTA_STYLE}
               onClick={() => {
                 if (status === 'not_started' && activeSession.status === 'idle') activeSession.startSession()
+                if (toFinish) requestSessionFinish()
                 window.location.hash = tabHash('exercise')
               }}
             >
-              <Play aria-hidden className="size-4" fill="currentColor" strokeWidth={0} />
-              {status === 'not_started' ? (data.session.focus ? `Start ${data.session.focus}` : 'Start session') : 'Continue session'}
+              {toFinish ? <Check aria-hidden className="size-4" /> : <Play aria-hidden className="size-4" fill="currentColor" strokeWidth={0} />}
+              {toFinish ? 'Finish session' : status === 'not_started' ? (data.session.focus ? `Start ${data.session.focus}` : 'Start session') : 'Continue session'}
             </Button>
           </div>
         )}
@@ -812,8 +817,9 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
         </div>
         {/* THE STARTER TIER (slice 4b): water and steps only, no calories or protein. */}
         {/* FOUR ACROSS WHILE EACH NUMBER FITS, TWO BY TWO WHEN THE TEXT IS LARGE (22 Dec 2026: "pr…", "0…"). The sum in
-            RING_COLUMNS is positive only when four will not fit, and then half the row wins. */}
-        <div className={`mt-3 grid ${showNumbers ? '[--ring-min:5.1rem] max-[380px]:[--ring-min:4.7rem]' : 'grid-cols-2'} gap-x-1 gap-y-2`} style={showNumbers ? { gridTemplateColumns: RING_COLUMNS } : undefined} data-home-today data-home-rings>
+            RING_COLUMNS is positive only when four will not fit, and then half the row wins. Its gap is 4px in both places: in
+            rem it grew with the text, two never fitted, and the four rings became one tall column. */}
+        <div className={`mt-3 grid ${showNumbers ? '[--ring-min:5.1rem] max-[380px]:[--ring-min:4.7rem]' : 'grid-cols-2'} gap-x-[4px] gap-y-2`} style={showNumbers ? { gridTemplateColumns: RING_COLUMNS } : undefined} data-home-today data-home-rings>
           {showNumbers && (<>
           <RingCell k="calories" share={calShare} color="var(--primary)" glow icon={<Flame />} value={Math.round(data.caloriesEaten).toLocaleString()} label="kcal"
             onClick={toNutrition} ariaLabel={`Calories: ${Math.round(data.caloriesEaten).toLocaleString()}${data.hasNutritionTargets ? ` of ${Math.round(data.caloriesTarget).toLocaleString()}` : ''}. Open Nutrition`} />
@@ -1157,7 +1163,7 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
   // A PLANNED ROUND SESSION ENDED EARLY (11 Dec 2026): "4 of 5 rounds", the day's one count, where Home says it is done.
   const todayCell = week.days.find(d => d.date === data.today)
   const roundCount = sessionRoundCount(todayCell?.session, todayCell?.cardioLogs)
-  const roundsShort = roundCount && roundCount.logged < roundCount.planned ? roundsOfLine(roundCount.logged, roundCount.planned) : null
+  const roundsShort = roundCount && roundCount.logged < roundCount.planned ? roundsOfLine(roundCount.logged, roundCount.planned, roundCount.noun) : null
   const ordinal = sessionOrdinal(week.days, data.today)
   const nextOrdinal = nextUp?.date ? sessionOrdinal(week.days, nextUp.date) : null
   const started = (status === 'in_progress' || done) && !nextUp
@@ -1207,7 +1213,7 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
       ? <span className="font-semibold text-primary-text" data-testid="home-session-done">{roundsShort ? `Done ✓ · ${roundsShort}` : 'Done ✓'}</span>
       : status === 'not_started'
         ? data.session.sessionLength && <span data-testid="home-session-length">{data.session.sessionLength}</span>
-        : data.session.minutesLeft != null && `~${data.session.minutesLeft} min left`
+        : setsPlanned > 0 && setsLogged >= setsPlanned ? 'Every set logged' : data.session.minutesLeft != null && `~${data.session.minutesLeft} min left`
   }
   // The name with its last word in glowing mint, as drawn.
   const cut = title.lastIndexOf(' ')
@@ -1226,7 +1232,8 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
       data-tour="hero"
       data-home-hero={nextUp ? 'next' : done ? 'done' : status}
     >
-      <div className="flex items-center justify-between gap-3">
+      {/* With large text the right half goes under the left, whole: it was cut to "Every …" (22 Dec 2026). */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3" data-home-top-line>
         <span className="whitespace-nowrap text-[0.625rem] font-semibold uppercase tracking-[.12em] text-primary-text" data-home-eyebrow>
           {nextUp
             ? `${nextUp.when}${nextOrdinal ? ` · Session ${nextOrdinal.n} of ${nextOrdinal.of}` : ''}`

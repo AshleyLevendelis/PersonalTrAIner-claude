@@ -98,7 +98,7 @@ function OptionalBanner() {
       <Heart className="mt-0.5 size-4 shrink-0 text-[color:var(--role-ai-text)]" aria-hidden />
       <span className="min-w-0">
         <span className="block text-[0.8125rem] font-semibold text-foreground">{OPTIONAL_BANNER.title}</span>
-        <span className="block text-[0.75rem] leading-[1.45] text-muted-foreground">{OPTIONAL_BANNER.body}</span>
+        <span className="block text-[0.75rem] leading-[1.45] text-[color:color-mix(in_srgb,var(--muted-foreground)_45%,var(--foreground))]">{OPTIONAL_BANNER.body}</span>
       </span>
     </div>
   )
@@ -131,7 +131,7 @@ export function PlannedSessionHero({ dayName, focus, planned: asPlanned, optiona
   const done = logs.some(l => l.activity_name === planned.activity)
   // ENDED EARLY (his report 11 Dec 2026): "Done · 4 of 5 rounds", and the bar fills to the rounds done. The day's count.
   const roundCount = done ? sessionRoundCount({ plannedActivity: planned as PlannedActivity }, logs) : null
-  const short = roundCount && roundCount.logged < roundCount.planned ? roundsOfLine(roundCount.logged, roundCount.planned) : null
+  const short = roundCount && roundCount.logged < roundCount.planned ? roundsOfLine(roundCount.logged, roundCount.planned, roundCount.noun) : null
   const row = plannedSessionRow(planned)
   const rounds = plannedRoundsOf(planned)
   const minutes = sessionMinutesFor(planned.duration, rounds)

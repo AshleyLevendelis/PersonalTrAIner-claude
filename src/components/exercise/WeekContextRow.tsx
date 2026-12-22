@@ -193,9 +193,11 @@ export function WeekContextRow({
       {/* THE PAGE'S HEADER (2a; Exercise Week X1, 12 Nov 2026): where he is in the plan over "Exercise", and two pills,
           "Program ›" and "Week ▾", beside the day menu. In the week view the kicker is the week's dates and the pill
           reads "Week ▴" and closes it. The week line still opens the programme too, and its chevron the week's notes. */}
-      <div className="flex items-end justify-between gap-2">
-        <div className="flex min-w-0 flex-col gap-1">
-          <div className="flex min-w-0 items-center gap-1">
+      {/* THE TITLE AND THE PILLS NEVER SHARE A SPACE (22 Dec 2026: with large text "Exercise" was printed under "Program"):
+          the title's own width is what the first half needs, and where the pills do not fit beside it they go under. */}
+      <div className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1.5">
+        <div className="flex min-w-min grow basis-[min-content] flex-col gap-1">
+          <div className="flex w-0 min-w-full items-center gap-1">
             {weekOpen && weekSummary ? (
               <span className="block truncate text-[0.625rem] font-semibold uppercase tracking-[.12em] text-muted-foreground" data-testid="week-view-range">{weekSummary.range}</span>
             ) : (
@@ -222,9 +224,9 @@ export function WeekContextRow({
               </button>
             )}
           </div>
-          <h2 className="text-[1.75rem] font-bold leading-[1.1] tracking-[-.03em]">Exercise</h2>
+          <h2 className="text-[1.75rem] font-bold leading-[1.1] tracking-[-.03em]" data-exercise-title>Exercise</h2>
         </div>
-        <div className="mb-0.5 flex shrink-0 items-center gap-1.5">
+        <div className="mb-0.5 ml-auto flex shrink-0 items-center gap-1.5">
           {onOpenProgram && (
             <button type="button" onClick={onOpenProgram} data-testid="program-pill" className={pill} style={pillStyle}>
               Program

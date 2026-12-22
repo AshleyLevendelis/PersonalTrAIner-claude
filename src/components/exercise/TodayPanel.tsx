@@ -109,6 +109,8 @@ import { rebuildDayAroundMainLift } from '@/lib/session-rebuild'
 import { describeKindToday, sessionKindsFor, kindTodayOf, type SessionKind } from '@/lib/session-kind-marker'
 import type { SessionKindOffer, SessionKindPlan } from '@/lib/session-kind'
 import { settleWeek } from '@/lib/settle-week'
+import { readsOnce, startsAtAfter } from '@/lib/start-weight'
+import type { CardWeightsReads } from '@/lib/todays-card-weights'
 import { sessionRefFromCell, sessionRefForPlanDay, editTarget, sayDayIn, type SessionRef } from '@/lib/session-ref'
 import { planLighterToday, undoLighterToday, type LighterPlan } from '@/lib/lighter-today'
 import { saveScopedEdit } from '@/lib/mesocycle-persistence'
@@ -137,6 +139,7 @@ import { InsightBanner } from '@/components/ui/insight-banner'
 import { FirstSessionLiftsCard } from './FirstSessionLiftsCard'
 import { CircuitOffer } from './CircuitOffer'
 import { describeDayGap, dayGapCanAddPress } from '@/lib/day-gap-note'
+import { swappedWords } from '@/lib/week-glyphs'
 import type { Exercise, WorkoutDay, MesocycleWeek, UserProfile, PlannedActivity } from '@/lib/types'
 import type { LoadSource } from './LoadChip'
 import { isPhoneApp } from '@/lib/steps-store'
@@ -271,6 +274,10 @@ export function TodayPanel({
   const { dockHeightPx } = useBottomDockHeight()
   // The list the running button reads its next set from (NextSetButton).
   const [listEl, setListEl] = useState<HTMLDivElement | null>(null)
+  // The fixed button at the bottom is Finish now (NextSetButton).
+  const [finishBelow, setFinishBelow] = useState(false)
+  // The lifts whose cards are open, "|" between them (ExerciseList).
+  const [openLifts, setOpenLifts] = useState('')
   // The week's phase-focus / note disclosure. Lifted out of WeekContextRow
   // because the clamped nudge below it opens the same thing — a "Do…" that
   // ends in an ellipsis has to lead somewhere, and chat is not where the rest
@@ -359,7 +366,7 @@ export function TodayPanel({
     // Working sets only, as every count on the app reads them: movement prep is a warm-up (isMovementPrepRow).
     const plannedExercises = workout.exercises.filter(ex => !isMovementPrepRow(ex)).map(ex => ({ id: ex.id, name: ex.name, sets: ex.sets }))
     const progress = plannedSetProgress(logs, plannedExercises)
-    const anyLogged = logs.some(l => !l.is_warmup)
+    const anyLogged = logs.some(l => !l.is_warmup && !l.circuit)
     if (progress.remaining > 0 && anyLogged) {
       setFinishCheck({
         done: progress.done,
@@ -444,9 +451,9 @@ export function TodayPanel({
     // "NEXT SESSION" IS THE NEXT SESSION'S CARD (the lead's QA walker, 11 Dec 2026): asked of the card's own reader on the
     // date each lift next comes up, against the plan as the testing week has just rewritten it (the same pure decision
     // the Finish's anchor saves), and only for lifts with a working set logged today.
-    const doneToday = new Set(logs.filter(l => !l.is_warmup && (l.drop_index ?? 0) === 0 && l.date === today).map(l => l.exercise_name))
+    const doneToday = new Set(logs.filter(l => !l.is_warmup && !l.circuit && (l.drop_index ?? 0) === 0 && l.date === today).map(l => l.exercise_name))
     const planNow = hasMesocycle && (currentMesoWeekObj?.isCalibrationWeek || workout.exercises.some(e => e.calibration_ramp === 'block')) && profile
-      ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, logs.filter(l => l.date === today), { liftEased: rampToday.liftEased, adaptationsKnown }).next
+      ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, logs.filter(l => l.date === today && !l.circuit), { liftEased: rampToday.liftEased, adaptationsKnown }).next
       : mesocycle
     const progressions = await nextSessionLines({ profileId, today, liveWeek, workout, liveWeekPlan, mesocycle: planNow, planCreatedAt, currentWeek: currentMesoWeekObj, profile, layoff, doneToday }).catch(() => [])
     // TODAY'S CARDIO, READ AT THE MOMENT OF FINISHING through the one reader
@@ -700,7 +707,7 @@ export function TodayPanel({
   const planRowOf = (ref: SessionRef): WorkoutDay | undefined =>
     mesocycle?.find(w => w.week_number === ref.weekNumber)?.days.find(d => d.day === ref.planDayName)
   /** Working sets logged on a date (warm-ups out), the count a delete names. */
-  const workingOn = (date: string): number => (date === today ? logs.filter(l => !l.is_warmup).length : (weekTrain.days.find(d => d.date === date)?.workingLogs?.length ?? 0))
+  const workingOn = (date: string): number => (date === today ? logs.filter(l => !l.is_warmup && !l.circuit).length : (weekTrain.days.find(d => d.date === date)?.workingLogs?.length ?? 0))
 
   /**
    * DELETE THIS SESSION, ON THE DAY ITSELF — his live report and his ruling of 5 Dec 2026: "You should be able to
@@ -906,9 +913,9 @@ export function TodayPanel({
    * back next time it is due. The SAME three functions the coach's card uses
    * (session-kind.ts): the trial, the write, the put-back. Scope 'today'.
    */
-  const loggedWorkingToday = logs.filter(l => !l.is_warmup).length
+  const loggedWorkingToday = logs.filter(l => !l.is_warmup && !l.circuit).length
   /** The names with working sets logged today: an added block comes off while none of IT is logged (fix 8). */
-  const loggedNamesToday = [...new Set(logs.filter(l => !l.is_warmup).map(l => l.exercise_name))]
+  const loggedNamesToday = [...new Set(logs.filter(l => !l.is_warmup && !l.circuit).map(l => l.exercise_name))]
   /**
    * THE DAY THE MENU WAS OPENED FOR (advise, then allow, fix 8): today, or a later day this week from its peek. A
    * later day's reference is read off its own week-strip cell, in its own plan week, so the edit lands in its row.
@@ -1112,6 +1119,21 @@ export function TodayPanel({
       minutes,
       overBy,
     }
+  }
+
+  /** The weight an added lift's row will show, by the addition itself, tried (start-weight.ts, as the swap sheet's). */
+  const addReads = useRef({ key: '', reads: undefined as CardWeightsReads | undefined })
+  const additionStartsAt = async (entry: ExerciseEntry): Promise<string | null> => {
+    const priced = profile && mesocycle ? await priceAddition(entry) : null
+    if (!priced || !profile || !mesocycle) return null
+    const after = addExerciseToSession({ mesocycle, profile, weekNumber: eref.weekNumber, dayName: priced.planDay, entry, load: priced.load, scope: 'today' })
+    if (!after.changed) return null
+    const key = `${eref.weekNumber}|${priced.planDay}`
+    if (addReads.current.key !== key) addReads.current = { key, reads: readsOnce() }
+    return startsAtAfter({
+      after: after.mesocycle, weekNumber: eref.weekNumber, dayName: priced.planDay, sayDay: eref.sayDay, exerciseName: entry.name, profileId, profile,
+      today, liveWeek, planCreatedAt, adaptationsKnown, reads: addReads.current.reads,
+    })
   }
 
   /**
@@ -1607,7 +1629,8 @@ export function TodayPanel({
       : null
     return sessionNudge({
       mainLiftName: mainLift?.name ?? null,
-      progressionNote: mainLift
+      // SAID ONCE (22 Dec 2026): it is on the lift's own card, so with that card open the line says the week's instead.
+      progressionNote: mainLift && !openLifts.split('|').includes(mainLift.name)
         ? (blockHoldNoteToday(mainLift, progressedLoads[mainLift.name]) ?? progressionNotes[mainLift.name]?.note ?? null)
         : null,
       calibrationCue: mainRampCue ?? (cueIsOnMainLift
@@ -1715,7 +1738,12 @@ export function TodayPanel({
           {notThisSession ? 'Train it anyway' : 'Start session'}
         </Button>
       )}
-      {status === 'running' && (
+      {/* ONE FINISH ON SCREEN (22 Dec 2026): with every set logged the fixed button is Finish, so the card says where he
+          is, in the same height, and nothing under it moves. */}
+      {status === 'running' && finishBelow && (
+        <p className="mt-3.5 flex h-12 items-center text-[0.875rem] font-semibold text-primary-text" data-testid="hero-all-logged">Every set is logged.</p>
+      )}
+      {status === 'running' && !finishBelow && (
         <>
           <button
             type="button"
@@ -2018,6 +2046,7 @@ export function TodayPanel({
         latestDate={lastDayOfBlock(mesocycle ?? [], eref.weekNumber, planCreatedAt)}
         onConfirm={addExercise}
         impactFor={additionImpact}
+        startsAt={additionStartsAt}
       />
       </Suspense>
       <Suspense fallback={null}>
@@ -2227,7 +2256,7 @@ export function TodayPanel({
             {peekCell?.state === 'swapped' && peekCell.swappedLine && (
               <InsightBanner tone="ai" data-testid="peek-swapped">
                 <span className="text-sm">
-                  You did something else instead: <span className="font-semibold">{peekCell.swappedLine}</span>.
+                  {swappedWords(peekCell).lead}<span className="font-semibold">{peekCell.swappedLine}</span>{swappedWords(peekCell).tail}.
                 </span>
               </InsightBanner>
             )}
@@ -2330,7 +2359,7 @@ export function TodayPanel({
             profileId={profileId}
             today={today}
             week={currentMesoWeekObj}
-            workingSetsToday={logs.filter(l => !l.is_warmup && (l.drop_index ?? 0) === 0).length}
+            workingSetsToday={logs.filter(l => !l.is_warmup && !l.circuit && (l.drop_index ?? 0) === 0).length}
             onSave={onFirstSessionLifts}
           />
           {/* THE BLOCKS SHE LOGGED OFF THE TIMER, COUNTED AS TODAY'S WORKOUT in one tap (her ruling A,
@@ -2340,7 +2369,8 @@ export function TodayPanel({
             date={today}
             day={weekTrain.days.find(d => d.date === today)}
             session={workout}
-            workingSetsToday={logs.filter(l => !l.is_warmup && (l.drop_index ?? 0) === 0).length}
+            workingSetsToday={logs.filter(l => !l.is_warmup && !l.circuit && (l.drop_index ?? 0) === 0).length}
+            shownBelow={profileId ? loadOwnWorkouts(profileId).filter(w => w.date === today && w.finishedAtIso && w.scoreLine).map(w => w.name) : undefined}
             onChanged={() => { refreshWeeks(); onLogsUpdated?.() }}
           />
           {pausedToday && (
@@ -2598,6 +2628,7 @@ export function TodayPanel({
           <div ref={setListEl} data-today-exercises>
           <ExerciseList
             onBuildUpDrawn={reportBuildUp}
+            onLiftsOpen={setOpenLifts}
             workout={workout!}
             dayName={todayRef.planDayName}
             sayDay={todayRef.sayDay}
@@ -2740,6 +2771,7 @@ export function TodayPanel({
           root={listEl}
           workDone={workIsDone(sessionRowsOf(workout.exercises, setsFor, extraSetsFor))}
           onFinish={() => requestFinish()}
+          onFinishShown={setFinishBelow}
           bottom={`calc(${TAB_BAR_HEIGHT_PX}px + env(safe-area-inset-bottom) + ${dockHeightPx}px)`}
         />
       )}
@@ -2797,6 +2829,7 @@ function recentLiftIndex(exercises: WorkoutDay['exercises'], restLabel: string |
 
 function ExerciseList({
   onBuildUpDrawn,
+  onLiftsOpen,
   workout,
   dayName,
   sayDay,
@@ -2864,6 +2897,7 @@ function ExerciseList({
   onRest: (label: string, rest: string, next: RestNext, targetSetNumber?: number) => void
   /** Each row's build-up rows as drawn, told to the panel (L3: the warm-up chip counts them). Stable. */
   onBuildUpDrawn?: (exerciseName: string, rows: number) => void
+  onLiftsOpen?: (names: string) => void
 }) {
   // `status` from the session, by name: a bare `status` here type-checks as the browser's own window.status.
   const { setsFor, restLabel, status: sessionStatus, dismissRest, extraSetsFor, logs } = useActiveSession()
@@ -2925,12 +2959,16 @@ function ExerciseList({
   }
 
   const findsWeight = (name: string) => !easesWeights(layoff) && !!progressionNotes[name]?.findWeight
+  // Which cards are open, told up: the trainer's line does not repeat the sentence an open card is already saying.
+  const openNow: string[] = []
+  useEffect(() => { onLiftsOpen?.([...new Set(openNow)].join('|')) })
   const rowProps = (ex: WorkoutDay['exercises'][number], exIndex: number) => {
     // The member whose turn it is is open too, so its tick is there for the button to press.
     const defaultExpanded = exIndex === firstIncompleteExIndex || (exIndex === currentExIndex && rows.some(r => r.exIndex === exIndex && r.pair != null))
     // THE TOUR'S ANCHOR (22 Nov 2026): the main lift, opened for the effort stop so its question is on screen.
     const tourAnchor = exIndex === tourAnchorIndex
     const expanded = (exIndex in expandOverrides ? expandOverrides[exIndex] : defaultExpanded) || (tourAnchor && tourStage === TOUR_OPENS.effort)
+    if (expanded) openNow.push(ex.name)
     const { rowEx, printedEasedFrom, progressedLoad } = liveRowExercise(ex, { progressedLoads, progressedAddedLoads, layoff, profile, notes: progressionNotes, ramp })
     return {
       ex: rowEx,

@@ -26,7 +26,7 @@ const NEXT_SET_BOUNCE_MS = 1000
  * own Finish, the one the card's button runs, and never finishes silently. A warm-up he skipped does not keep it back; a
  * working row he added by hand does, because he has just asked for that set.
  */
-export function NextSetButton({ root, bottom, workDone, onFinish }: { root: HTMLElement | null; bottom: string; workDone: boolean; onFinish: () => void }) {
+export function NextSetButton({ root, bottom, workDone, onFinish, onFinishShown }: { root: HTMLElement | null; bottom: string; workDone: boolean; onFinish: () => void; /** Told when it says Finish, so the card's own stands down: one Finish on screen (22 Dec 2026). */ onFinishShown?: (shown: boolean) => void }) {
   const [next, setNext] = useState<NextSet | null>(null)
   const lastPress = useRef(0)
 
@@ -38,11 +38,13 @@ export function NextSetButton({ root, bottom, workDone, onFinish }: { root: HTML
     })
     read()
     const mo = new MutationObserver(read)
-    mo.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-next-set', 'data-next-weight', 'data-next-reps', 'data-next-unit', 'data-exercise-now'] })
+    mo.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-next-set', 'data-next-weight', 'data-next-reps', 'data-next-unit', 'data-next-counts', 'data-exercise-now'] })
     return () => mo.disconnect()
   }, [root])
 
   const finish = workDone && !(next && next.working)
+  const says = !!root && finish
+  useEffect(() => { onFinishShown?.(says); return () => onFinishShown?.(false) }, [says, onFinishShown])
   if (!root || (!next && !finish)) return null
 
   const press = () => {
@@ -62,6 +64,7 @@ export function NextSetButton({ root, bottom, workDone, onFinish }: { root: HTML
     tick.click()
   }
 
+  const { head, tail } = next ? nextSetParts(next) : { head: '', tail: '' }
   return (
     <div
       className="fixed inset-x-0 z-40 px-[22px] pb-3 pt-2.5"
@@ -70,11 +73,12 @@ export function NextSetButton({ root, bottom, workDone, onFinish }: { root: HTML
       {finish || !next ? (
         <Button className="h-[52px] w-full text-[0.9375rem] font-semibold" data-testid="finish-fixed" onClick={press}>Finish session</Button>
       ) : (
-      <Button className="h-[52px] w-full text-[0.9375rem] font-semibold" data-next-set-button aria-label={nextSetLabel(next)} onClick={press}>
-        {/* The lift may be cut short; the weight and reps never are. */}
-        <span className="flex min-w-0 max-w-full">
-          <span className="min-w-0 truncate" data-next-set-head>{nextSetParts(next).head}</span>
-          <span className="shrink-0 whitespace-pre" data-next-set-tail>{nextSetParts(next).tail}</span>
+      <Button className="h-auto min-h-[52px] w-full py-1.5 text-[0.9375rem] font-semibold" data-next-set-button aria-label={nextSetLabel(next)} onClick={press}>
+        {/* THE LIFT'S NAME IS READ FIRST, AND NOTHING IS EVER CUT (22 Dec 2026: "Log set 2 · I… 20 kg per hand × 15" with
+            large text). What does not fit on a line goes on the next one, the weight, its unit and the reps together. */}
+        <span className="min-w-0 max-w-full whitespace-normal text-center leading-[1.2]">
+          <span data-next-set-head>{head}</span>{tail.startsWith(' ') && ' '}
+          <span className={tail.startsWith(' ') ? 'inline-block whitespace-nowrap' : undefined} data-next-set-tail>{tail.trimStart()}</span>
         </span>
       </Button>
       )}

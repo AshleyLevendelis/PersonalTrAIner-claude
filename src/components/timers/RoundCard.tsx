@@ -50,8 +50,9 @@ const CLOCK_TINT: Record<string, string> = {
 const EYEBROW: Record<string, string> = {
   idle: 'var(--muted-foreground)',
   ready: 'var(--foreground)',
-  work: 'var(--primary-text)',
-  rest: 'var(--role-warn-text)',
+  // Darkened a step: 10.5px over the phase's own tint measured 4.43-4.47:1 on Golden, Teal and Glacier.
+  work: 'color-mix(in srgb, var(--primary-text) 78%, var(--foreground))',
+  rest: 'var(--phase-rest-text)',
   done: 'var(--phase-done-clock)',
 }
 
@@ -182,7 +183,7 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
       data-round-card-hero={hero || undefined}
       style={hero ? {
         // THE PHASE IS THE WHOLE EDGE on the hero, and its glow: mint at work,
-        // amber at rest (--role-warn), the field's own colours.
+        // amber at rest (--phase-rest), the field's own colours.
         background: `radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, ${phaseColour} 22%, transparent), transparent 60%), var(--card)`,
         borderRadius: 24,
         padding: 20,
@@ -414,7 +415,7 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
           {!canEndEarly && 'Full screen'}
         </button>
       </div>
-      {note && <p data-round-card-note className="mt-3 text-[0.71875rem] leading-[1.4] text-muted-foreground">{note}</p>}
+      {note && <p data-round-card-note className="mt-3 text-[0.71875rem] leading-[1.4] text-[color:color-mix(in_srgb,var(--muted-foreground)_45%,var(--foreground))]">{note}</p>}
     </div>
   )
 }

@@ -9,6 +9,8 @@
 // swap, named for the blocks. Pure, so the gate can ask it directly.
 // ---------------------------------------------------------------------------
 import type { DayGlyphState } from '@/hooks/useTrainingWeek'
+import { cardioLine } from './cardio-lines'
+import { readCircuitNote } from './circuit-note'
 
 /**
  * What a timer block usually is, as tappable names. Each carries no effort:
@@ -52,8 +54,13 @@ export function circuitName(names: readonly string[]): string {
   return `Circuit: ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
 }
 
-/** One block as she reads it back: "Skipping rope · 5 × 3 min", or the minutes when there is no shape. */
-export function blockLine(log: { activity_name: string; duration_minutes: number; notes?: string | null }): string {
+/**
+ * One block as he reads it back: "Skipping rope · 5 × 3 min", or the minutes when there is no shape. A SCORED CIRCUIT is
+ * its score and minutes ("20-minute circuit · 3 of 3 rounds · 12 min"), as every other screen says it (cardioLine): its
+ * note is the app's own shorthand, and was printed whole, "circuit, effort not given" included (22 Dec 2026).
+ */
+export function blockLine(log: { activity_name: string; duration_minutes: number; intensity_rpe?: number | null; notes?: string | null }): string {
+  if (readCircuitNote(log.notes)) return cardioLine({ ...log, intensity_rpe: log.intensity_rpe ?? (null as unknown as number) })
   const note = (log.notes ?? '').trim()
   return `${log.activity_name} · ${note || `${log.duration_minutes} min`}`
 }
@@ -90,13 +97,16 @@ export function couldReplaceASession(logs: readonly { duration_minutes: number; 
 
 /**
  * What the Today card says instead of the question, after cardio that cannot stand in for the session: that it was
- * kept, and that the session is still on. Null where the question is asked, or where there is no session due.
+ * kept, and that the session is still on. Null where the question is asked, or where there is no session due. A workout
+ * whose own card on the same page already says it (`shownBelow`, by name) is named in the sentence and not listed again.
  */
-export function cardioExtraNote(input: Parameters<typeof circuitOfferFor>[0]): { lines: string[]; sentence: string } | null {
+export function cardioExtraNote(input: Parameters<typeof circuitOfferFor>[0] & { shownBelow?: readonly string[] }): { lines: string[]; sentence: string } | null {
   const { dayState, sessionFocus, sessionHasExercises, workingSetsToday, logs } = input
   if (logs.length === 0 || !sessionFocus || !sessionHasExercises || dayState !== 'due' || workingSetsToday > 0) return null
   if (couldReplaceASession(logs)) return null
-  return { lines: logs.map(blockLine), sentence: `Saved as extra. ${sessionFocus} is still on for today.` }
+  const listed = logs.filter(l => !input.shownBelow?.includes(l.activity_name))
+  const still = `${sessionFocus} is still on for today.`
+  return { lines: listed.map(blockLine), sentence: listed.length > 0 ? `Saved as extra. ${still}` : `${blockNames(logs).join(' and ')} saved as extra. ${still}` }
 }
 
 /**

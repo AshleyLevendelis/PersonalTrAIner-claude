@@ -24,6 +24,7 @@ import { circuitName, couldReplaceASession } from '@/lib/circuit'
 import { circuitRoundConfig, circuitPillShape, circuitFormatOf, scoreSaid, scoreIsValid, lastScoreFor, circuitScores, sameWorkoutKey, scoreLine, compareLine, circuitLength, configOfRecord, runOf, scoreOnDay, type CircuitScore } from '@/lib/circuit-score'
 import { CIRCUIT_SCORE_WORDS } from '@/lib/circuit-score-words'
 import { ownCircuitView } from '@/lib/own-circuit'
+import { putBackSetOfScore, scoreHolding } from '@/lib/circuit-day'
 import { saveCircuitScore, undoCircuitScore } from '@/components/timers/circuit-score-save'
 import { textBesideSave, contextNoteText } from '@/lib/save-reply'
 import { goalAsk, goalAmount, goalLabel } from '@/lib/goal-ask'
@@ -4495,7 +4496,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const date = on.ref.date
     // LOGGED OR NOT, IT CAN GO (his ruling 5 Dec 2026, "You should be able to delete. Even if it has been logged.
     // Rather than undo."): with sets logged the card asks once, naming the count, and Apply deletes them with the session.
-    const logged = date === activeSession.date ? activeSession.logs.filter(l => !l.is_warmup).length : (dayCells.find(c => c.date === date)?.workingLogs?.length ?? 0)
+    const logged = date === activeSession.date ? activeSession.logs.filter(l => !l.is_warmup && !l.circuit).length : (dayCells.find(c => c.date === date)?.workingLogs?.length ?? 0)
     const trial = removeAddedSession({ mesocycle, weekNumber: on.weekNumber, dayName: day.day, scope: 'today' })
     if (!trial.changed) return { ok: false, reason: on.say(trial.refusal ?? "I couldn't take that session off.") }
     const name = day.focus.startsWith(ADDED_SESSION_PREFIX) ? day.focus.slice(ADDED_SESSION_PREFIX.length) : day.exercises.map(e => e.name).join(', ')
@@ -5369,7 +5370,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const moves = Array.isArray(rawArgs.moves) ? rawArgs.moves.map(m => String(m)).filter(Boolean) : []
     const plan = await planSessionKindToday({
       mesocycle, profile: poolProfile, weekNumber: on.weekNumber, dayName: on.day.day, kind, moves,
-      exclusions: exerciseExclusions, loggedSets: activeSession.logs.filter(l => !l.is_warmup).length, planCreatedAt: planCreatedAt ?? profile.created_at,
+      exclusions: exerciseExclusions, loggedSets: activeSession.logs.filter(l => !l.is_warmup && !l.circuit).length, planCreatedAt: planCreatedAt ?? profile.created_at,
     })
     if (!plan.ok) return { refusal: on.say(plan.refusal) }
     const words = buildSessionKindTodayProposal(plan.offer, 'today')
@@ -7905,7 +7906,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const fromRows = activeSession.logs.filter(l => l.exercise_name === decision.fromName)
     const plan = planMoveLoggedSets(fromRows, activeSession.setsFor(decision.toId, decision.toName), { exerciseId: decision.toId, exerciseName: decision.toName },
       { userId, date: activeSession.date, weekNumber: activeSession.liveWeek, day: activeSession.dayName })
-    if (!plan) return { text: `There's nothing logged under ${decision.fromName} today to move.` }
+    if (!plan) return { text: fromRows.some(l => l.circuit) ? `Your ${decision.fromName} sets today belong to a circuit's score, so they stay with it.` : `There's nothing logged under ${decision.fromName} today to move.` }
     const inPlan = (todayRef?.session?.exercises ?? []).some(e => e.name === decision.toName)
     const { moved, logged } = applyMoveLoggedSets(plan, {
       logSet: input => activeSession.logSet(input),
@@ -8080,7 +8081,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const inputs: SaveSetInput[] = []
     const { rows, totalSets, cardioLogged, cardioRefused } = executeLogWorkout(groups, {
       profileId, date: day.date, weekNumber, dayName: day.dayName,
-      setsFor: (id, name) => existing.filter(l => l.exercise_id === id || l.exercise_name === name),
+      // Numbered after his own sets that day, never after a circuit's (as today's setsFor): else three presses became sets 104 to 106.
+      setsFor: (id, name) => existing.filter(l => !l.circuit && (l.exercise_id === id || l.exercise_name === name)),
       logSet: input => {
         inputs.push(input)
         return { user_id: profileId, date: day.date, exercise_name: input.exerciseName, exercise_id: input.exerciseId, set_number: input.setNumber, weight_kg: input.weightKg, reps_completed: input.repsCompleted, is_bodyweight: input.isBodyweight ?? false }
@@ -8968,7 +8970,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           built = {
             scopeKey: `${profile.id}:propose_set_delete:${activeSession.date}:${key.exerciseId}:${key.setNumber}:${key.isWarmup}:${key.dropIndex}`,
             preconditions: {},
-            payload: { date: activeSession.date, key, line: d.line, row: r as unknown as Record<string, unknown> },
+            payload: { date: activeSession.date, key, line: d.line, row: r as unknown as Record<string, unknown>, ...(r.circuit ? { scoreId: scoreHolding(profile.id ?? '', activeSession.date, key) } : {}) },
             diff: { lead: SET_DELETE_WORDS.lead(d.line), rows: [], reversible: true },
           }
         }
@@ -10737,7 +10739,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       const payload = row.payload as unknown as SessionKindTodayPayload
       // Sets logged TODAY decide a started session; a later day's card has none (fix 8 (5)).
       const forToday = !payload.date || payload.date === activeSession.date
-      const result = await executeSessionKindToday(poolProfile, mesocycle, payload, forToday ? activeSession.logs.filter(l => !l.is_warmup).length : 0)
+      const result = await executeSessionKindToday(poolProfile, mesocycle, payload, forToday ? activeSession.logs.filter(l => !l.is_warmup && !l.circuit).length : 0)
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
@@ -11645,7 +11647,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         // logged against the new session.
         const payload = row.payload as unknown as SessionKindTodayPayload
         // Today's logged sets hold today's session; a later day's has none logged (fix 8 (5)).
-        const working = !payload.date || payload.date === activeSession.date ? activeSession.logs.filter(l => !l.is_warmup) : []
+        const working = !payload.date || payload.date === activeSession.date ? activeSession.logs.filter(l => !l.is_warmup && !l.circuit) : []
         const back = await undoSessionKindTodayWrite(profile.id, mesocycle, payload.weekNumber, payload.dayName, working.length, [...new Set(working.map(l => l.exercise_name))], row.pre_image as MesocycleWeek[] | null)
         if (!back.ok) return { refused: back.refusal, keep: false }
         onMesocycleUpdated(back.mesocycle)
@@ -11938,12 +11940,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       } else if (row.kind === 'propose_set_delete') {
         // PUT BACK EXACTLY THE ROW THAT WENT, through the grid's own log path; refused when a set with that key is back.
         const { SET_DELETE_WORDS } = await import('@/lib/set-delete-chat')
-        const p = row.payload as { date: string; key: { exerciseId: string; setNumber: number; isWarmup: boolean; dropIndex: number }; row: Record<string, unknown> }
+        const p = row.payload as { date: string; key: { exerciseId: string; setNumber: number; isWarmup: boolean; dropIndex: number }; row: Record<string, unknown>; scoreId?: string | null }
         const r = p.row as unknown as ExerciseSetLog
         if (p.date !== activeSession.date) return { refused: SET_DELETE_WORDS.undoFailed, keep: false }
         if (activeSession.logs.some(l => (l.exercise_id ?? '') === p.key.exerciseId && l.set_number === p.key.setNumber && !!l.is_warmup === p.key.isWarmup && (l.drop_index ?? 0) === p.key.dropIndex)) return { refused: SET_DELETE_WORDS.undoStale, keep: false }
-        const back = activeSession.logSet({ userId: profile.id, date: p.date, weekNumber: (r as { week_number?: number | null }).week_number ?? activeSession.liveWeek, day: (r as { day?: string | null }).day ?? activeSession.dayName, exerciseId: p.key.exerciseId, exerciseName: r.exercise_name, setNumber: r.set_number, weightKg: r.weight_kg, repsCompleted: r.reps_completed, rpe: r.rpe ?? null, unit: r.unit, isBodyweight: r.is_bodyweight, isWarmup: !!r.is_warmup, dropIndex: r.drop_index ?? 0, addedLoadKg: (r as { added_load_kg?: number | null }).added_load_kg ?? null })
-        if (!back) return { refused: SET_DELETE_WORDS.undoFailed, keep: true }
+        const as = { userId: profile.id, date: p.date, weekNumber: (r as { week_number?: number | null }).week_number ?? activeSession.liveWeek, day: (r as { day?: string | null }).day ?? activeSession.dayName, exerciseId: p.key.exerciseId, exerciseName: r.exercise_name, setNumber: r.set_number, weightKg: r.weight_kg, repsCompleted: r.reps_completed, rpe: r.rpe ?? null, unit: r.unit, isBodyweight: r.is_bodyweight, isWarmup: !!r.is_warmup, dropIndex: r.drop_index ?? 0, addedLoadKg: (r as { added_load_kg?: number | null }).added_load_kg ?? null }
+        // A CIRCUIT'S SET COMES BACK AS ITS CIRCUIT'S (22 Dec 2026): put back as an ordinary set it counted on Exercise and
+        // Home, and its light weight could set that lift's next one.
+        const back = r.circuit ? putBackSetOfScore(profile.id, p.scoreId ?? null, as) : activeSession.logSet(as)
+        if (!back) return { refused: SET_DELETE_WORDS.undoFailed, keep: !r.circuit }
+        if (r.circuit) activeSession.refresh()
       } else if (row.kind === 'propose_cardio_remove') {
         // Puts the log back as it was. AN UNDO IS A WRITE: one that did not save says so and keeps its button.
         const back = restoreCardioLog((row.payload as unknown as CardioRemovePayload).log)

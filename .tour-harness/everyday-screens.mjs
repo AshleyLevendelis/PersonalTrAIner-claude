@@ -115,6 +115,24 @@ await press(`${row('Incline Dumbbell Press')}?.querySelector('button[aria-label^
 const best = await ev(`(() => { const r = ${lift('Incline Dumbbell Press')}; const pr = [...(r?.querySelectorAll('*') ?? [])].filter(e => e.innerText?.trim() === 'PR' && $box(e)).map($box)[0]; if (!pr) return null; const hit = [...r.querySelectorAll('button')].map($box).filter(t => t && t.l < pr.r && t.r > pr.l && t.t < pr.b && t.b > pr.t).length; return { hit, w: Math.round(pr.w), inCard: pr.r <= $box(r).r } })()`)
 check('B3. a personal best shows its badge, touching no button', best?.hit === 0 && best.w > 15 && best.inCard, best)
 await shot('b-best')
+await tab('home'); await tab('exercise'); await openLift('Incline Dumbbell Press')
+const bestAgain = await ev(`(() => { const lines = [...(${lift('Incline Dumbbell Press')}?.querySelectorAll('[data-testid="set-receipt"]') ?? [])].filter(e => /\\bPR\\b/.test(e.innerText)); return { n: lines.length, line: lines[0]?.innerText ?? null } })()`)
+check('B5. ...and it is still on that set when he comes back to the tab', bestAgain?.n === 1 && /^\s*Set 1:/.test(bestAgain.line ?? ''), bestAgain)
+const saidOf = name => ev(`(() => { const r = ${lift(name)}; if (!r) return null; const src = r.querySelector('[data-testid="load-source"]'), note = r.querySelector('[data-testid="load-note"]'); const words = r.innerText; return { source: src?.innerText ?? null, note: note?.innerText ?? null, from: (words.match(/last session|last time you|your last/gi) ?? []).length, small: [src, note].filter(Boolean).map(e => parseFloat(getComputedStyle(e).fontSize)), read: [src, note].filter(Boolean).map(e => $ratio($rgb('#000', getComputedStyle(document.body).backgroundColor, getComputedStyle(e).color), $rgb('#000', getComputedStyle(document.body).backgroundColor))) } })()`)
+await openLift('Barbell Squats')
+const said = [await saidOf('Barbell Squats'), await saidOf('Incline Dumbbell Press')]
+check('B6. an open lift says where its weight came from once, in words he can read (12px, 4.5:1)', said.every(s => s && (s.source || s.note) && s.from <= 1 && s.small.every(n => n >= 12) && s.read.every(n => n >= 4.5)), said)
+// THE NEXT SET'S TICK HAS AN EDGE IN EVERY THEME: on light ones it had a glow and no line, so it looked switched off.
+const tickEdge = await ev(`(async () => { const b = $all('button[data-next-set]').find(b => getComputedStyle(b).boxShadow !== 'none' && $box(b)); if (!b) return null; const was = document.documentElement.dataset.theme, out = []
+  for (const t of ${JSON.stringify(THEMES)}) { document.documentElement.dataset.theme = t; await new Promise(r => setTimeout(r, 200)); const c = getComputedStyle(b), pg = $rgb('#000', getComputedStyle(document.body).backgroundColor); out.push({ t, w: parseFloat(c.borderTopWidth), r: $ratio($rgb('#000', getComputedStyle(document.body).backgroundColor, c.borderTopColor), pg) }) }
+  document.documentElement.dataset.theme = was; return out })()`)
+check(`B7. the next set's tick has a line round it that stands off the page at 3:1 in all ${THEMES.length} themes`, tickEdge?.length === THEMES.length && tickEdge.every(e => e.w >= 1 && e.r >= 3), tickEdge?.filter(e => e.w < 1 || e.r < 3))
+
+// Nothing logged yet, so the trainer's line at the top is about the main lift: the case where it said the card's sentence again.
+await open('session-day=1&seen-loaded=1'); await size(390, 844); await tab('exercise')
+const saysIt = () => ev(`document.body.innerText.split('Last session done as planned').length - 1`)
+const closedSays = await until(saysIt, n => n === 1, 20); await openLift('Barbell Squats'); await wait(600)
+check('B8. the trainer\'s line does not say an open lift\'s sentence over again', closedSays === 1 && (await saysIt()) === 1 && (await ev(`!!${lift('Barbell Squats')}?.querySelector('[data-testid="load-note"]')`)), { closedSays, open: await saysIt() })
 
 // ---------------------------------------------------------------------------------------------------------------------
 console.log('\n  C. THE SWAP SHEET NAMES THE LIFT AND WHAT HE WOULD START AT')
@@ -144,6 +162,34 @@ await press(`$q('[data-testid="add-exercise"]')`); await wait(1000)
 const add = await ev(`(() => { const i = $q('#add-search'); const s = i?.closest('[role=dialog]'); if (!s) return null; const b = $box(s); return { h: $box(i)?.h, label: $q('label[for="add-search"]')?.innerText, tags: /\\b(compound|isolation)\\b/i.test(s.innerText), inset: b.l >= 12 && innerWidth - b.r >= 12 } })()`)
 check('C7. the add sheet follows the same rules', !!add && add.h >= 44 && /Search all exercises/.test(add.label ?? '') && !add.tags && add.inset, add)
 
+// A LIFT HE HAS DONE BEFORE (22 Dec 2026): the card reads his log, so an option read off the plan said 47.5 and the card 75.
+const cardKg = n => ev(`(${lift(n)}?.innerText.match(/([\\d.]+)\\s*kg/) ?? [])[1] ?? null`)
+for (const [from, to] of [['Dumbbell Lateral Lunge', 'Single-Leg Leg Press'], ['Barbell Squats', 'Front Squat']]) {
+  await open('session-day=1&seen-loaded=1'); await tab('exercise')
+  await press(`${lift(from)}?.querySelector('button[aria-haspopup="menu"]')`); await wait(400)
+  await tap(`$q('[data-testid="swap-exercise"]')`); await until(() => ev(`!!${D}`), v => v, 20); await wait(500)
+  await tap(`${D}?.querySelector('[data-testid="reason-skip"]')`)
+  const opt = `$all('[data-testid="swap-option"]').find(o => o.innerText.split('\\n')[0].trim() === '${to}')`
+  await until(() => ev(`${opt}?.querySelector('[data-testid="swap-starts-at"]')?.innerText ?? null`), v => v, 30)
+  const kgIn = e => ev(`(${e}?.innerText.match(/Start at\\s*([\\d.]+)/) ?? [])[1] ?? null`)
+  const listed = await kgIn(opt)
+  const done = await ev(`(window.__fakeDb.exercise_set_logs ?? []).filter(r => r.exercise_name === '${to}').map(r => Number(r.weight_kg))`)
+  await press(opt); await wait(900)
+  const confirm = await kgIn(D)
+  await tap(`[...${D}.querySelectorAll('button')].find(b => /^Just today/.test(b.innerText))`)
+  await until(() => ev(`!!${lift(to)}`), v => v, 20); await wait(3000)
+  const shown = await cardKg(to)
+  check(`C8. ${from} to ${to}, a lift he did last week: the list, the last step and the card say one weight`, done?.length > 0 && !!listed && listed === confirm && listed === shown, { listed, confirm, shown, done })
+}
+await open('session-day=1&seen-loaded=1'); await tab('exercise')
+await press(`$q('[data-testid="add-exercise"]')`); await until(() => ev(`!!$q('[data-testid="add-exercise-sheet"]')`), v => v, 20)
+// One he has done before (75 a leg last week, 47.5 printed), found by its name.
+await type(`$q('[data-testid="add-exercise-sheet"] input')`, 'Single-Leg Leg Press'); await until(() => ev(`!!$has('[data-add-candidate="Single-Leg Leg Press"]', /Start at/)`), v => v, 40); await wait(400)
+const added = await ev(`(() => { const o = $has('[data-add-candidate="Single-Leg Leg Press"]', /Start at/); return o ? { name: o.dataset.addCandidate, kg: (o.innerText.match(/Start at\\s*([\\d.]+)/) ?? [])[1] } : null })()`)
+await press(`$q('[data-add-candidate="${added?.name}"]')`); await wait(900)
+await press(`$q('[data-testid="add-exercise-sheet"] [data-scope="today"]')`); await until(() => ev(`!!${lift(added?.name)}`), v => v, 20); await wait(3000)
+check('C9. the add sheet says the weight too, from his log, and the card then shows it', added?.kg === '75' && added.kg === (await cardKg(added.name)), { added, card: added && await cardKg(added.name) })
+
 // ---------------------------------------------------------------------------------------------------------------------
 console.log('\n  D. NUTRITION')
 await open(); await size(390, 844); await tab('nutrition')
@@ -151,6 +197,12 @@ await press(`$q('[data-meal-tick]')`); await wait(1200)
 const nut = await ev(`(() => { const t = document.body.innerText; const offer = $q('[data-testid="meal-refit-offer"]'); return { offers: /I can resize/.test(t), tooFar: /too far to fix/.test(t), offer: offer?.innerText ?? '', eaten: $has('[data-meal-row]', /EATEN/i)?.innerText.split('\\n')[1] ?? null } })()`)
 check('D1. an offer to resize the meals never sits beside "too far to fix"', nut?.offers === true && nut.tooFar === false, nut)
 check('D2. ...and never lists the meal already eaten', !!nut?.eaten && /lunch|dinner/i.test(nut.offer) && !/breakfast/i.test(nut.offer), { eaten: nut?.eaten, offer: nut?.offer })
+await tab('home'); await tab('nutrition')
+const offers = () => ev(`({ resize: !!$q('[data-testid="meal-refit-offer"]'), more: !!$q('[data-testid="meal-top-up-offer"]') })`)
+const both = await offers()
+await press(`$has('[data-testid="meal-refit-offer"] button', /^Leave them$/)`); await wait(900)
+const after = await offers()
+check('D8. one offer about the meals at a time, the resize first; the other comes once it is answered', both?.resize === true && both.more === false && after?.resize === false && after.more === true, { both, after })
 const sums = await ev(`(() => $all('[data-ring-key-row]').filter(r => r.getAttribute('data-ring-key-row') !== 'water').map(r => { const m = r.innerText.replace(/,/g, '').match(/(\\d+)\\s*\\/\\s*(\\d+)g?\\s+(\\d+)\\s*(?:g|kcal)?\\s*(left|over)/); return m ? { k: r.dataset.ringKeyRow, ok: +m[2] - +m[1] === (m[4] === 'left' ? +m[3] : -m[3]), line: m[0] } : { k: r.dataset.ringKeyRow, ok: false, line: r.innerText } }))()`)
 check('D3. what is left adds up from the two numbers beside it', sums?.length === 4 && sums.every(s => s.ok), sums)
 await scrollTo(0)
@@ -217,6 +269,11 @@ for (const [w, h, f, n] of [[360, 740, 16, '360 wide'], [390, 844, 20, 'large te
   const r = await ev(`(() => { const s = $q('[data-tour="tiles"]'); if (!s) return null; const cut = [...s.querySelectorAll('span')].filter(e => e.children.length === 0 && $box(e) && ($cut(e) || e.getBoundingClientRect().right > innerWidth - 4)); return { words: ['kcal', 'protein', 'water', 'steps'].filter(w => new RegExp(w).test(s.innerText)).length, cut: cut.map(e => e.innerText), progress: $cut($q('[data-home-progress-toggle] span.flex-1')) } })()`)
   check(`G3. the four numbers and their names are whole, ${n}`, r?.words === 4 && r.cut.length === 0 && r.progress === false, r)
 }
+for (const [w, h, f] of [[390, 844, 20], [360, 740, 20], [412, 900, 20], [390, 844, 18]]) {
+  await size(w, h, f)
+  const g = await ev(`(() => { const r = [...($q('[data-home-rings]')?.children ?? [])].map($box); return { n: r.length, across: new Set(r.map(b => Math.round(b.l))).size, rows: new Set(r.map(b => Math.round(b.t))).size } })()`)
+  check(`G5. with ${f}px text at ${w} the four rings go two by two, never one tall column`, g?.n === 4 && g.across === 2 && g.rows === 2, g)
+}
 await open('week-done=1&weigh-history=1&seen-loaded=1'); await size(390, 844)
 await press(`$q('[data-home-progress-toggle]')`); await wait(500)
 await press(`$q('[data-home-weight] button')`); await wait(900)
@@ -273,5 +330,30 @@ await shot('i-offline')
 await ev(`location.hash = '#/nutrition/grocery'`); await wait(1300); await goOffline()
 const inList = await badge(['Nutrition', 'Shopping list'])
 check('I2. ...and on the shopping list the way back and the title', inList?.badges >= 1 && inList.found === 2 && inList.over === 0, inList)
+
+// ---------------------------------------------------------------------------------------------------------------------
+console.log('\n  J. WITH THE PHONE\'S TEXT MADE LARGE')
+/** The words themselves, not their box: do any two of these lie over each other, or leave the screen? */
+const over = (a, b) => ev(`(() => { const ink = e => { if (!e) return null; const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect() }; const a = ink(${a}); const bs = (${b}).filter(e => $box(e)).map(e => [e.innerText || e.getAttribute('aria-label'), e.getBoundingClientRect()]); return a ? { n: bs.length, over: bs.filter(([, r]) => r.left < a.right - 1 && r.right > a.left + 1 && r.top < a.bottom - 1 && r.bottom > a.top + 1).map(x => x[0]), out: [a, ...bs.map(x => x[1])].filter(r => r.right > innerWidth + 1 || r.left < -1).length } : null })()`)
+await open('session-day=1')
+for (const [w, h, f] of [[390, 844, 20], [360, 740, 20], [390, 844, 24], [360, 740, 16]]) {
+  await size(w, h, f); await tab('exercise'); await scrollTo(0)
+  const t = await over(`$q('[data-exercise-title]')`, `[...$q('[data-exercise-title]').parentElement.parentElement.querySelectorAll('button')]`)
+  check(`J1. "Exercise" and its buttons never lie over each other (${f}px at ${w})`, t?.n >= 2 && t.over.length === 0 && t.out === 0, t)
+  if (f === 20 && w === 360) await shot('j-title')
+}
+for (const [w, h, f] of [[360, 740, 20], [390, 844, 20], [360, 740, 16]]) {
+  await size(w, h, f); await openLift('Incline Dumbbell Press'); await wait(300)
+  const b = await ev(`(() => { const b = $q('[data-next-set-button]'), h = b?.querySelector('[data-next-set-head]'), t = b?.querySelector('[data-next-set-tail]'); return h ? { says: b.innerText.replace(/\\s+/g, ' '), cut: $cut(h) || $cut(b), out: [h, t].some(e => { const r = e.getBoundingClientRect(), o = b.getBoundingClientRect(); return r.left < o.left - 1 || r.right > o.right + 1 || r.top < o.top - 1 || r.bottom > o.bottom + 1 }) } : null })()`)
+  check(`J2. the big button names the lift in full, its weight and reps whole inside it (${f}px at ${w})`, !!b && b.cut === false && b.out === false, b)
+  if (f === 20 && w === 360) await shot('j-button')
+}
+await tab('tools')
+for (const [w, h, f] of [[390, 844, 20], [360, 740, 20], [360, 740, 16], [390, 844, 16]]) {
+  await size(w, h, f); await show(`$q('[data-plate-card]')`)
+  const p = await ev(`(() => { const o = $q('[data-plate-open="title"]'), s = $q('[data-plate-stepper]'), l = $q('[data-plate-lift]'); if (!o || !s || !l) return null; const g = document.createRange(); g.selectNodeContents(o); const a = g.getBoundingClientRect(), b = s.getBoundingClientRect(), c = $box($q('[data-plate-card]')); return { over: a.left < b.right && a.right > b.left + 1 && a.top < b.bottom && a.bottom > b.top, lines: Math.round(l.getBoundingClientRect().height / parseFloat(getComputedStyle(l).lineHeight)), out: b.right > c.r || a.right > c.r, beside: Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 14 } })()`)
+  check(`J3. "Plate calculator" is clear of its buttons and its lift takes two lines at most (${f}px at ${w})`, !!p && !p.over && !p.out && p.lines <= 2, p)
+  if (f === 20) await shot(`j-plates-${w}`)
+}
 
 await finish('The everyday screens read as they should.')

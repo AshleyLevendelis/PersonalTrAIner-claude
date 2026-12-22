@@ -499,7 +499,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
           date={todayDate}
           day={week.days.find(d => d.date === todayDate)}
           session={todaysSession}
-          workingSetsToday={setLogs.filter(l => !l.is_warmup && (l.drop_index ?? 0) === 0).length}
+          workingSetsToday={setLogs.filter(l => !l.is_warmup && !l.circuit && (l.drop_index ?? 0) === 0).length}
           onChanged={() => { week.refresh(); onLogsUpdated?.() }}
         />
       )}
@@ -547,14 +547,16 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
               ))}
             </div>
             {lastRound && lastLine && (
-              <div data-last-round className="mt-3.5 flex items-center gap-3 pt-3" style={{ borderTop: '1px solid var(--hairline)' }}>
-                <div className="min-w-0 flex-1">
+              <div data-last-round className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-2 pt-3" style={{ borderTop: '1px solid var(--hairline)' }}>
+                {/* LARGE TEXT (22 Dec 2026): Start goes under the words when they have no room beside it, as the plate card's
+                    stepper does. They had been a column of single words. The width asked for is in text sizes. */}
+                <div className="min-w-0 flex-[1_1_6.5rem]">
                   <div className="text-[0.625rem] uppercase tracking-[0.12em] text-muted-foreground">Last round</div>
                   <div className="mt-[3px] text-sm font-medium">
                     <span data-last-round-name>{lastLine.name}</span>
                     <span className="tabular-mono text-xs text-text-tertiary"> · {lastLine.total}</span>
                   </div>
-                  <div data-last-round-numbers className="tabular-mono mt-px truncate whitespace-nowrap text-[0.6875rem] text-text-tertiary">{lastLine.numbers}</div>
+                  <div data-last-round-numbers className="tabular-mono mt-px text-[0.6875rem] text-text-tertiary">{lastLine.numbers}</div>
                 </div>
                 <button
                   type="button"

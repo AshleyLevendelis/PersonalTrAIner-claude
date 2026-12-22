@@ -4,7 +4,7 @@
 // WeekContextRow's "⋮" menu.
 // ---------------------------------------------------------------------------
 
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import { lazyWithReload } from '@/lib/chunk-reload'
 import { readCircuitNote } from '@/lib/circuit-note'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -25,20 +25,26 @@ import { isTestingWeekDate } from '@/lib/calibration-anchor'
 const CircuitHistoryDetail = lazyWithReload(() => import('@/components/timers/CircuitScoreOpener'))
 
 /** A day's cardio, one line each; a scored circuit's line opens on its moves, its score and the other times he did it. */
-/** `headed`: the activity's name is the heading above, so a day's only line says the rest. */
-function CardioLines({ entry, profileId, onChanged, headed }: { entry: SessionHistoryEntry; profileId?: string; headed?: boolean; onChanged: (line: string) => void }) {
+/**
+ * `heading`: a cardio day's name and date, so its only line says the rest. A circuit's heading is INSIDE its button (22 Dec
+ * 2026: only the lower half of the row opened, where every lifting row opens on its name).
+ */
+function CardioLines({ entry, profileId, onChanged, heading }: { entry: SessionHistoryEntry; profileId?: string; heading?: ReactNode; onChanged: (line: string) => void }) {
   const [open, setOpen] = useState<number | null>(null)
+  const alone = heading && entry.cardio.length === 1
+  const opens = (i: number) => !!entry.cardioLogs?.[i] && !!profileId && !!readCircuitNote(entry.cardioLogs[i].notes)
   return (
     <>
+      {heading && !(alone && opens(0)) && heading}
       {entry.cardio.map((whole, i) => {
-        const line = headed && entry.cardio.length === 1 ? whole.split(' · ').slice(1).join(' · ') : whole
+        const line = alone ? whole.split(' · ').slice(1).join(' · ') : whole
         const log = entry.cardioLogs?.[i]
-        if (!log || !profileId || !readCircuitNote(log.notes)) return <p key={i} className="text-xs text-muted-foreground" data-testid="history-cardio-line">{line}</p>
+        if (!log || !profileId || !opens(i)) return <p key={i} className="text-xs text-muted-foreground" data-testid="history-cardio-line">{line}</p>
         return (
           <div key={log.id ?? log.clientId ?? i}>
             <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-xs text-muted-foreground" aria-expanded={open === i}
               data-testid="history-circuit-line" onClick={() => setOpen(open === i ? null : i)}>
-              <span className="min-w-0">{line}</span>
+              <span className="min-w-0 flex-1">{alone && heading}{line}</span>
               <ChevronDown className={`size-4 shrink-0 transition-transform ${open === i ? 'rotate-180' : ''}`} aria-hidden />
             </button>
             {open === i && <Suspense fallback={null}><CircuitHistoryDetail profileId={profileId} log={log} onSaid={onChanged} /></Suspense>}
@@ -145,11 +151,12 @@ export function SessionHistoryDialog({
   const heading = (entry: SessionHistoryEntry) => {
     const name = sessionName(entry, { mesocycle, planCreatedAt, own })
     return name ? (
-      <p className="flex items-baseline justify-between gap-3">
+      <span className="flex items-baseline justify-between gap-3 text-foreground" data-testid="history-heading">
         <span className="min-w-0 text-sm font-medium" data-testid="history-name">{name}</span>
+        <span className="sr-only">, </span>
         <span className="shrink-0 text-xs text-muted-foreground" data-testid="history-date">{sessionTitle(entry).replace(/^(\w{3})\w*/, '$1')}</span>
-      </p>
-    ) : <p className="text-sm font-medium" data-testid="history-date">{sessionTitle(entry)}</p>
+      </span>
+    ) : <span className="block text-sm font-medium text-foreground" data-testid="history-heading"><span data-testid="history-date">{sessionTitle(entry)}</span></span>
   }
 
   const byExercise = new Map<string, ExerciseSetLog[]>()
@@ -180,8 +187,7 @@ export function SessionHistoryDialog({
               // button: there are no sets behind it to open, and its lines are
               // the whole of it. (H7: before 9 Oct 2026 it was in no list.)
               <div key={entry.sessionId} className="border-t pt-2 first:border-t-0 first:pt-0" style={{ borderColor: 'var(--hairline)' }} data-testid="history-cardio-day" data-date={entry.date}>
-                {heading(entry)}
-                <CardioLines headed entry={entry} profileId={profileId} onChanged={line => { setSaid({ date: entry.date, line }); setReloads(n => n + 1) }} />
+                <CardioLines heading={heading(entry)} entry={entry} profileId={profileId} onChanged={line => { setSaid({ date: entry.date, line }); setReloads(n => n + 1) }} />
                 {said?.date === entry.date && <p role="status" className="text-xs text-foreground" data-testid="circuit-history-said">{said.line}</p>}
               </div>
             ) : (
