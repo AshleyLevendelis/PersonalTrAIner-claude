@@ -41,9 +41,13 @@ Newest first. One line each.
     the explanation is the small line; no button half under the typing box; the summary opens at its top, Generate pinned.
   CSCS REVIEW: nothing prescribed changes; the one training-facing number is the swap's own weight shown before the tap
   instead of after it, and the incline press cues now read set up, lower, drive.
-  VERIFIED: `verify:everyday-screens` (65, new) and `verify:setup-looks` (30, new), both asking what is on screen;
-  @@MUT@@
-  LEFT, named: @@LEFT@@
+  VERIFIED: `verify:everyday-screens` (88, new) and `verify:setup-looks` (30, new), both asking what is on screen;
+  broken on purpose one thing at a time, 60 of 60 and 7 of 7 were seen, and 11 of 11 in the gates and drivers that hold the
+  rest (Home's Start and Finish, the trophy's set, history's words, the button's units, the coach's map).
+  LEFT, named: a real phone's own large-text setting and iOS (Chromium at 20px only); with large text the rest bar's own
+  line cuts a long lift's name ("Rest · set 2 next · In..."), the big button above it says it whole; Tools' Plan rows still
+  wrap to three lines at 20px on a 360-wide phone; the unticked rows' tick edge is 2.5:1 in the darkest reds (the next
+  set's is 3:1 or better in all 31).
 
 - [ ] **WEIGHTS THAT RISE WHEN HE EARNED IT, BUILT 22 Dec 2026 on `claude/weights-engine` (the audit of 22 Dec: prog-loaded-01
   to 04, 07 and 08 in part, prog-other-1, 2, 5, 11, 12, ui-core-1, ui-core-2; plan `docs/plans/weights-that-rise.md`).
@@ -189,8 +193,8 @@ Newest first. One line each.
   rest after the session's last working set, which led to nothing; a warm-up drill skipped at the start earns no rest and
   does not hold Finish back once the work is done. (3) patterns, load, order, recovery between sets: untouched. (4) no
   floor or ceiling moved; the bar's step is 15 s, so a rest can be trimmed more finely, never past zero. (5) in scope.
-  PROVEN: `verify:rest-bar` (new, the whole app with a running clock, `?clock-runs`), `test:rest-bar` (new, 40 checks).
-  @@MUT@@
+  PROVEN: `verify:rest-bar` (new, the whole app with a running clock, `?clock-runs`), `test:rest-bar` (new, 40 checks); the driver has 63.
+  Broken on purpose: 16 of 16 seen by the gate, 20 of 20 by the driver.
   Bundle: main measured in a worktree 609 / 765 / 2029 / 4495, measured here 611 / 767 / 2035 / 4501, lines +1 each.
   NOT DONE / NOT PROVEN: iOS and a real keyboard (Chromium and a pretend one only); the chime and buzz are as they were;
   Home's rings and Exercise's title at large text are in the everyday-screens entry above.
@@ -242,8 +246,8 @@ Newest first. One line each.
   at them; (2) takes away: nothing, his real sets are kept where they were written over; (3) patterns, progression, deloads
   untouched, and a circuit set still never drives progression (today's working-set count, the finish count and history now ask
   the same `isCircuitSet`); (4) one count moved on purpose: a swapped day is a tick only once something is logged; (5) in scope.
-  VERIFIED: `verify:circuit-day` (new, the whole app booted, 69 checks), `test:circuit-scoring` 97 -> 141, `verify:theme-screens`
-  with the timer; MUTATIONS_LINE Older gates corrected, not loosened: the
+  VERIFIED: `verify:circuit-day` (new, the whole app booted, 80 checks), `test:circuit-scoring` 97 -> 159, `verify:theme-screens`
+  with the timer; broken on purpose, 70 of 70 were seen by the gates and 24 of 24 by the drivers. Older gates corrected, not loosened: the
   ones that pinned the old wording, a swap ticked at once, or a workout waiting for its Finish; `test:watch-own`'s circuit held
   one move of its four, which no plan does. SWEEP_LINE
   NEW WORDING FOR HIS SIGN-OFF: "Today · still to do", "Still to do. Squat & Legs stays on the plan if you still want it",
