@@ -1,0 +1,149 @@
+/**
+ * test:usual-time — THE USUAL TRAINING TIME, learnt from when sets were really ticked (his brief of 22 Dec 2026;
+ * docs/plans/coach-messages-that-coach.md step 2). Stamps that were typed in are never a time somebody trained.
+ * Made-up sessions; the date walk is in date strings and the zones change their clocks.
+ */
+import { usualTimes, localParts, addDays, daysBetween, weekdayOf, type UsualInput, type UsualResult, type Weekday } from '../src/lib/coach-decide'
+
+let ran = 0, failures = 0
+function check(name: string, ok: boolean, detail?: unknown) {
+  ran++
+  if (ok) console.log(`  ok: ${name}`)
+  else { failures++; console.log(`  FAIL: ${name}${detail !== undefined ? ` — ${JSON.stringify(detail).slice(0, 500)}` : ''}`) }
+}
+
+const TODAY = '2026-12-15' // a Tuesday
+/** The instant at which somebody's clock reads `hhmm` on `date` in `zone`. */
+function stampAt(date: string, hhmm: string, zone: string): number {
+  const want = Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3))
+  let t = Date.parse(`${date}T${hhmm}:00Z`)
+  for (let i = 0; i < 3; i++) {
+    const l = localParts(t, zone)
+    t += (daysBetween(l.date, date) * 1440 + want - l.minute) * 60_000
+  }
+  return t
+}
+const iso = (ms: number) => new Date(ms).toISOString()
+/** Three sets, ten minutes apart, starting at `hhmm` on their clock. */
+const session = (date: string, hhmm: string, zone = 'Europe/London', gaps = [0, 6, 12]) =>
+  ({ date, setStamps: gaps.map(g => iso(stampAt(date, hhmm, zone) + g * 60_000)) })
+/** The last `n` given weekdays before `today`, newest first. */
+function last(day: Weekday, n: number, today = TODAY): string[] {
+  const out: string[] = []
+  for (let d = addDays(today, -1); out.length < n; d = addDays(d, -1)) if (weekdayOf(d) === day) out.push(d)
+  return out
+}
+const usual = (sessions: UsualInput['sessions'], more: Partial<UsualInput> = {}): UsualResult => usualTimes({ today: TODAY, zone: 'Europe/London', sessions, ...more })
+const mon = (r: UsualResult) => r.usual.Monday
+const learnt = (min: number) => JSON.stringify({ min, basis: 'learnt' })
+const is = (u: unknown, min: number) => JSON.stringify(u) === learnt(min)
+
+console.log('\n1. The median of at least three')
+{
+  const three = last('Monday', 3).map((d, i) => session(d, ['18:00', '18:20', '19:00'][i]))
+  check('three Mondays give Monday its median', is(mon(usual(three)), 18 * 60 + 20), mon(usual(three)))
+  check('two are not enough', mon(usual(three.slice(0, 2))) === null, mon(usual(three.slice(0, 2))))
+  const four = [...three, session(last('Monday', 4)[3], '18:30')]
+  check('an even count takes the middle of the two', is(mon(usual(four)), 18 * 60 + 25), mon(usual(four)))
+  const ten = last('Monday', 10).map((d, i) => session(d, i < 8 ? '18:00' : '06:00'))
+  check('only the newest eight and the last 56 days count', is(mon(usual(ten)), 18 * 60) && is(mon(usual(last('Monday', 10).map((d, i) => session(d, i < 4 ? '18:00' : '06:00')))), 12 * 60) === false, mon(usual(ten)))
+  check('nothing older than 56 days', mon(usual([addDays(TODAY, -57), addDays(TODAY, -64), addDays(TODAY, -71)].map(d => session(d, '18:00')))) === null
+    && is(mon(usual(last('Monday', 3, addDays(TODAY, -30)).map(d => session(d, '18:00')))), 18 * 60))
+  check('one sample a date: the first session of it', is(mon(usual(last('Monday', 3).flatMap(d => [session(d, '20:00'), session(d, '07:00')]))), 7 * 60))
+}
+
+console.log('\n2. Weekdays and weekends never answer for each other')
+{
+  const week = [...last('Monday', 1), ...last('Tuesday', 1), ...last('Thursday', 1)].map(d => session(d, '07:00'))
+  const r = usual(week)
+  check('three weekdays answer for a weekday without its own three', is(r.usual.Friday, 420) && is(r.usual.Monday, 420), r.usual)
+  check('...and never for the weekend', r.usual.Saturday === null && r.usual.Sunday === null, r.usual)
+  const ends = [...last('Saturday', 2), ...last('Sunday', 1)].map(d => session(d, '10:00'))
+  check('the weekend answers for itself', is(usual(ends).usual.Saturday, 600) && is(usual(ends).usual.Sunday, 600) && usual(ends).usual.Monday === null, usual(ends).usual)
+  const own = [...week, ...last('Friday', 3).map(d => session(d, '18:00'))]
+  check('a weekday with three of its own keeps its own', is(usual(own).usual.Friday, 18 * 60), usual(own).usual)
+}
+
+console.log('\n3. It varies')
+{
+  const wild = last('Monday', 3).map((d, i) => session(d, ['07:00', '12:30', '19:00'][i]))
+  check('most sessions far from the middle: unknown', mon(usual(wild)) === null)
+  check('...even with their own answer', mon(usual(wild, { answer: 'evening' })) === null)
+  check('90 minutes off is still the same time', is(mon(usual(last('Monday', 3).map((d, i) => session(d, ['16:30', '18:00', '19:30'][i])))), 18 * 60))
+  check('one odd day does not make it vary', is(mon(usual(last('Monday', 3).map((d, i) => session(d, ['06:00', '18:00', '18:10'][i])))), 18 * 60))
+}
+
+console.log('\n4. Typed in is not trained')
+{
+  const days = last('Monday', 3)
+  const none = (sessions: UsualInput['sessions']) => mon(usual(sessions)) === null
+  check('a past day typed in stamps noon UTC', none(days.map(d => ({ date: d, setStamps: [0, 6, 12].map(g => iso(Date.parse(`${d}T12:00:00.000Z`) + g * 60_000)) }))))
+  check('...or noon on their clock', (() => { const r = usualTimes({ today: TODAY, zone: 'America/New_York', sessions: days.map(d => ({ date: d, setStamps: [0, 6, 12].map(g => iso(stampAt(d, '12:00', 'America/New_York') + g * 60_000)) })) }); return r.usual.Monday === null })())
+  check('...but 12:05 is a real lunchtime', is(mon(usual(days.map(d => session(d, '12:05')))), 725))
+  check('one stamp for every set (told to the chat afterwards)', none(days.map(d => session(d, '21:00', 'Europe/London', [0, 0, 0]))))
+  check('all logged in one go', none(days.map(d => session(d, '22:00', 'Europe/London', [0, 1, 2]))))
+  check('...nine minutes is not ten', none(days.map(d => session(d, '18:00', 'Europe/London', [0, 4, 9]))) && !none(days.map(d => session(d, '18:00', 'Europe/London', [0, 4, 10]))))
+  check('two sets are not a session', none(days.map(d => session(d, '18:00', 'Europe/London', [0, 20]))))
+  check('logged on a later day than the session', none(days.map(d => ({ date: d, setStamps: session(addDays(d, 1), '18:00').setStamps }))))
+}
+
+console.log('\n5. Cardio')
+{
+  const days = last('Monday', 3)
+  const cardio = (planned: boolean, hhmm = '07:00') => days.map(d => ({ date: d, planned, startedAt: iso(stampAt(d, hhmm, 'Europe/London')) }))
+  check('the day\'s planned cardio counts', is(mon(usual([], { cardio: cardio(true) })), 420))
+  check('a walk to work does not move a gym time', is(mon(usual(days.map(d => session(d, '18:00')), { cardio: cardio(false) })), 18 * 60))
+  check('with no start, the finish less its minutes', is(mon(usual([], { cardio: days.map(d => ({ date: d, planned: true, completedAt: iso(stampAt(d, '07:45', 'Europe/London')), minutes: 30 })) })), 7 * 60 + 15))
+  check('a typed past day\'s noon is not backed into 11:30', mon(usual([], { cardio: days.map(d => ({ date: d, planned: true, completedAt: `${d}T12:00:00.000Z`, minutes: 30 })) })) === null)
+}
+
+console.log('\n6. Until the logs say, their answer')
+{
+  check('morning, lunchtime, evening', JSON.stringify(usual([], { answer: 'morning' }).usual.Monday) === '{"min":420,"basis":"answer"}'
+    && usual([], { answer: 'lunchtime' }).usual.Sunday?.min === 750 && usual([], { answer: 'evening' }).usual.Friday?.min === 1080)
+  check('"it varies" is unknown, and so is nothing', usual([], { answer: 'varies' }).usual.Monday === null && usual([]).usual.Monday === null)
+  check('three real sessions replace the answer', is(mon(usual(last('Monday', 3).map(d => session(d, '18:00')), { answer: 'morning' })), 18 * 60))
+}
+
+console.log('\n7. A clock change is not a new time')
+for (const [zone, today] of [['Europe/London', '2026-04-21'], ['America/New_York', '2026-11-17'], ['Australia/Sydney', '2026-10-20']] as const) {
+  const sessions = [...last('Monday', 6, today)].map(d => session(d, '18:30', zone))
+  const offsets = new Set(sessions.map(s => new Date(s.setStamps[0]).getUTCHours()))
+  const r = usualTimes({ today, zone, sessions })
+  check(`${zone}: 6:30pm before and after the change is 6:30pm (the stamps differ in UTC)`, offsets.size === 2 && is(r.usual.Monday, 18 * 60 + 30), { offsets: [...offsets], mon: r.usual.Monday })
+}
+{
+  // Every hour of the boundary day, in the same three zones: the stamp reads as that hour on their clock.
+  let bad: string[] = []
+  for (const [zone, day] of [['Europe/London', '2026-03-29'], ['America/New_York', '2026-11-01'], ['Australia/Sydney', '2026-10-04']] as const) {
+    const today = addDays(day, 15)
+    for (let h = 4; h < 23; h++) {
+      // Every hour, noon included: five past is a real time.
+      const hhmm = `${String(h).padStart(2, '0')}:05` // never exactly noon anywhere, which is a typed stamp
+      const r = usualTimes({ today, zone, sessions: [day, addDays(day, 7), addDays(day, 14)].map(d => session(d, hhmm, zone)) })
+      if (!is(r.usual[weekdayOf(day)], h * 60 + 5)) bad.push(`${zone} ${hhmm}`)
+    }
+  }
+  check('every hour of each clock-change day reads as itself', bad.length === 0, bad)
+}
+
+console.log('\n8. A new time zone')
+{
+  const home = last('Monday', 4).map(d => session(d, '07:00'))
+  const first = usual(home)
+  const landed = usualTimes({ today: TODAY, zone: 'America/New_York', sessions: home, previous: first })
+  check('the old usual time stands: 7am at home is 7am abroad, not 2am', is(landed.usual.Monday, 420) && landed.zoneSince === TODAY && landed.zone === 'America/New_York', landed)
+  const later = addDays(TODAY, 28)
+  const there = (n: number) => last('Monday', n, later).map(d => session(d, '09:00', 'America/New_York'))
+  const two = usualTimes({ today: later, zone: 'America/New_York', sessions: [...home, ...there(2)], previous: landed })
+  check('...until there are three since the change', is(two.usual.Monday, 420) && two.zoneSince === TODAY, two)
+  const three = usualTimes({ today: later, zone: 'America/New_York', sessions: [...home, ...there(3)], previous: two })
+  check('...then those, and only those', is(three.usual.Monday, 540), three.usual.Monday)
+  const long = usualTimes({ today: addDays(TODAY, 57), zone: 'America/New_York', sessions: [], previous: two })
+  check('after 56 days the old times lapse', long.usual.Monday === null && long.zoneSince === null, long)
+  check('the same zone is no change', usual(home, { previous: first }).zoneSince === null)
+}
+
+console.log(`\n${ran} checks ran, ${failures} failed.`)
+if (failures > 0) process.exit(1)
+console.log('PASSED — the usual time is the one they really train at, and unknown when it is not known.')

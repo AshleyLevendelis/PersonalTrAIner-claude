@@ -7,7 +7,7 @@
 // ---------------------------------------------------------------------------
 
 export const TAP_EVENT = 'coach-tapped'
-export const TAP_PARAM = 'coach_tap'
+const TAP_PARAM = 'coach_tap'
 const KEY = 'coach-tap-pending'
 const ID = /^[0-9a-f-]{36}$/i
 

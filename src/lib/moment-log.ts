@@ -6,6 +6,9 @@
 // ---------------------------------------------------------------------------
 import { supabase } from './supabase'
 import { writeWithOptionalColumn } from './missing-column'
+import type { MomentDetail } from './coach-decide'
+
+export type { MomentDetail }
 
 export type MomentSurface = 'chat' | 'phone'
 export type MomentAnswer = 'replied' | 'tapped'
@@ -23,17 +26,6 @@ export interface MomentLogRow {
   answer: MomentAnswer | null
   /** Absent on a database without the column yet (migration 20261222120000). */
   detail?: MomentDetail | null
-}
-
-/** What is kept about one unprompted message. Step 1 (22 Dec 2026) fills who wrote it and why not the coach. */
-export interface MomentDetail {
-  by?: 'coach' | 'fixed'
-  why?: string
-  finding?: string
-  point?: string
-  state?: string
-  for_date?: string
-  asks?: boolean
 }
 
 /**
