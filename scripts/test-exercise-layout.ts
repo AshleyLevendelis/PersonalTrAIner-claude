@@ -43,6 +43,8 @@ console.log('\n1. The words on the running button')
   check('a bodyweight set says no load', bw === 'Log set 3 · Pull-Ups × 8', bw)
   const zero = nextSetLabel(set({ name: 'Prone Y-T Raises', weight: '0', reps: '8' }))
   check('...nor does a move whose box saves 0 ("0 kg" read like a missing number)', zero === 'Log set 3 · Prone Y-T Raises × 8', zero)
+  const carry = nextSetLabel(set({ set: 'Set 1', name: 'Suitcase Carry', weight: '26', unit: 'kg (single side)', reps: '40', counts: 'meters' }))
+  check('A CARRY SAYS METRES AND A HOLD SECONDS, never "× 40"', carry === 'Log set 1 · Suitcase Carry 26 kg (single side) · 40 metres' && nextSetLabel(set({ name: 'Copenhagen Plank', weight: 'BW', reps: '35', counts: 'seconds' })) === 'Log set 3 · Copenhagen Plank · 35 seconds' && nextSetLabel(set({ reps: '', counts: 'seconds' })) === 'Set 3 · Bench: type the seconds', carry)
   const real = nextSetLabel(set({ weight: '2.5' }))
   check('...while a small real weight is still said', real === 'Log set 3 · Bench 2.5 kg × 6', real)
   const blank = set({ weight: '' })
@@ -157,10 +159,13 @@ console.log('\n4. The collapsed row')
 
 console.log('\n5. The day strip\'s dots')
 {
-  const want: Record<string, string> = { done: 'done', swapped: 'done', partial: 'part', missed: 'missed', due: 'due', moved: 'away', rest: 'none', recovery: 'none' }
-  const got = Object.fromEntries(Object.keys(want).map(s => [s, stripDot(s as never)]))
-  check('done and swapped fill, partial half, missed warns, due is plain, moved is away, rest has none',
+  const want: Record<string, string> = { done: 'done', partial: 'part', missed: 'missed', due: 'due', moved: 'away', rest: 'none', recovery: 'none' }
+  const got = Object.fromEntries(Object.keys(want).map(s => [s, stripDot({ state: s as never })]))
+  check('done fills, partial half, missed warns, due is plain, moved is away, rest has none',
     Object.entries(want).every(([s, d]) => got[s] === d), got)
+  // 22 Dec 2026: today was ticked the moment he swapped it, with nothing done.
+  const sw = (swapLogged: boolean, past = false) => stripDot({ state: 'swapped', swapLogged }, past)
+  check('a swapped day fills once something is logged; before that it is due, and a past one is not a tick', sw(true) === 'done' && sw(true, true) === 'done' && sw(false) === 'due' && sw(false, true) === 'away', [sw(true), sw(false), sw(false, true)])
 }
 
 console.log(`\n${ran} checks ran.`)

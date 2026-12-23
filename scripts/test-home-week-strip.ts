@@ -30,12 +30,12 @@ const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 // 2026-09-07 is a Monday.
-const week = (todayState: DayGlyphState, others: Partial<Record<string, DayGlyphState>> = {}): TrainingWeekDay[] =>
+const week = (todayState: DayGlyphState, others: Partial<Record<string, DayGlyphState>> = {}, swapLogged = true): TrainingWeekDay[] =>
   DAYS.map((dayName, i) => ({
     date: `2026-09-${String(7 + i).padStart(2, '0')}`,
     dayName,
     state: dayName === 'Tuesday' ? todayState : (others[dayName] ?? 'rest'),
-    swappedForActivity: null, movedTo: null, movedFrom: null, session: null,
+    swappedForActivity: null, movedTo: null, movedFrom: null, session: null, swapLogged,
   }) as unknown as TrainingWeekDay)
 
 /** The one cell for a day, by the sentence a screen reader gets for it. */
@@ -71,6 +71,10 @@ for (const state of ['swapped', 'moved', 'done', 'partial', 'rest_chosen', 'miss
   check(`today ${state} looks ${EXPECT[state]}, not today's ring`, look === EXPECT[state], look)
 }
 {
+  // STILL TO DO UNTIL SOMETHING IS LOGGED (the audit of 22 Dec 2026: today was ticked the moment he swapped it).
+  const open = render(week('swapped', { Monday: 'swapped', Saturday: 'swapped' }, false))
+  const lookAt = (day: string) => new RegExp(`data-home-day="2026-09-${String(7 + DAYS.indexOf(day)).padStart(2, '0')}" data-look="(\\w+)"`).exec(open)?.[1] ?? null
+  check('swapped with nothing logged: today is still due, a day ahead is due, a day gone is not done', lookAt('Tuesday') === 'today' && lookAt('Saturday') === 'due' && lookAt('Monday') === 'away', [lookAt('Monday'), lookAt('Tuesday'), lookAt('Saturday')])
   const html = render(week('swapped'))
   check('...and every cell is still SPOKEN by its full state (dayLabel)', html.includes('aria-label="Tuesday: swapped for another activity"'), html.slice(0, 200))
 }
@@ -82,7 +86,7 @@ console.log('\n[2] Every other day')
   const html = render(week('due', { Thursday: 'due', Monday: 'done', Saturday: 'swapped', Sunday: 'missed' }))
   check('a due day that is not today is a plain circle, not today\'s ring', lookOf(html, 'Thursday', 'due') === 'due')
   check('a finished day is filled', lookOf(html, 'Monday', 'done') === 'done')
-  check('a swapped day counts as done', lookOf(html, 'Saturday', 'swapped') === 'done')
+  check('a swapped day with the activity logged counts as done', lookOf(html, 'Saturday', 'swapped') === 'done')
   check('a missed day is the warn ring', lookOf(html, 'Sunday', 'missed') === 'missed')
   check('a rest day is sunken', lookOf(html, 'Wednesday', 'rest') === 'rest')
   // Buttons since 4 Dec 2026 (a day opens on Exercise): seven, one a day.
@@ -96,7 +100,7 @@ console.log('\n[3] The two strips use the one rule for today')
 {
   const home = strip(readFileSync('src/components/HomeWeekStrip.tsx', 'utf8'))
   check('Home asks the look function, which gives today\'s ring only to a day still due',
-    /weekCircleLook\(d, isToday\)/.test(home) && /case 'due': return isToday \? 'today' : 'due'/.test(home))
+    /weekCircleLook\(d, isToday, i < todayIndex\)/.test(home) && /case 'due': return isToday \? 'today' : 'due'/.test(home))
   const ex = strip(readFileSync('src/components/exercise/WeekContextRow.tsx', 'utf8'))
   // 2c: Exercise's strip marks the day ON SCREEN (today, or a peek) with the
   // hollow accent dot; every other day gets its state's dot, and a due day's

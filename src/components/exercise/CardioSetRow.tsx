@@ -10,16 +10,21 @@ import {
   MAX_PLAUSIBLE_CARDIO_MINUTES, isPlausibleDistanceKm, MAX_PLAUSIBLE_DISTANCE_KM, getCardioLogsForDateMerged, subscribeCardioLogStore,
   type CardioLogView,
 } from '@/lib/cardio-log-store'
-import { EFFORTS, effortForRpe, rpeToStore, cardioReadback, roundShapeOf, heartLine, type EffortKey } from '@/lib/cardio-effort'
-import { splitActivity, unclaimedCardio } from '@/lib/cardio-lines'
+import { EFFORTS, effortForRpe, rpeToStore, heartLine, type EffortKey } from '@/lib/cardio-effort'
+import { cardioLine, cardioLineAs, splitActivity, unclaimedCardio } from '@/lib/cardio-lines'
 import { prescriptionLine } from '@/lib/activity-day'
 import { easeOffQuestion, type EaseOffQuestion } from '@/lib/cardio-ease-off'
 import { getActiveAdaptations } from '@/lib/plan-adaptations-store'
 import { getAppNow } from '@/lib/dev-clock'
 import { setChatPrefill } from '@/lib/chat-prefill-store'
 import { tabHash } from '@/lib/app-route'
-import { plannedRoundsOf } from '@/lib/planned-rounds'
+import { plannedHow, plannedRoundsOf } from '@/lib/planned-rounds'
 import { blockShape, roundLogSummary, type RoundConfig, type RoundLogSummary } from '@/lib/timer-engine'
+import { readCircuitNote } from '@/lib/circuit-note'
+import { ownWorkoutsOn } from '@/lib/own-workout'
+import type { TrainingFormat } from '@/lib/types'
+// Loaded only beside a scored circuit's log.
+const CircuitScoreChange = lazyWithReload(() => import('@/components/timers/CircuitScoreOpener').then(m => ({ default: m.CircuitScoreChange })), { ambient: true })
 // Loaded only when a walk with a start is on screen: most days have none, and the main download stays small.
 const RouteMap = lazyWithReload(() => import('@/components/RouteMap').then(m => ({ default: m.RouteMap })), { ambient: true })
 
@@ -114,8 +119,11 @@ export function useCardioReceiptsToday(claimed: readonly (string | null | undefi
   const logs = useCardioLogsToday()
   const [undone, setUndone] = useState<CardioLogView[]>([])
   const [removed, setRemoved] = useState<RemovedCardio[]>([])
+  // HIS OWN CIRCUIT, SCORED, HAS ITS ROW ON THE DAY ALREADY ("Done · 3 of 3 rounds"): never listed a second time here.
+  const { profileId, date } = useActiveSession()
+  const own = profileId ? ownWorkoutsOn(profileId, date).filter(w => w.scoreLine).map(w => w.name) : []
   return {
-    receipts: unclaimedCardio(logs.filter(l => !undone.some(u => sameLog(u, l))), claimed),
+    receipts: unclaimedCardio(logs.filter(l => !undone.some(u => sameLog(u, l))), [...claimed, ...own]),
     hide: log => setUndone(u => [...u, log]),
     removed,
     setRemoved,
@@ -183,13 +191,7 @@ export function CardioReadback({
   const [undoing, setUndoing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const undoable = isCardioLogUndoable(log.clientId)
-  const line = cardioReadback({
-    activity: displayName ?? splitActivity(log.activity_name).name,
-    minutes: log.duration_minutes,
-    rpe: log.intensity_rpe,
-    distanceKm: log.distance_km == null ? null : Number(log.distance_km),
-    shape: roundShapeOf(log.notes),
-  })
+  const line = displayName ? cardioLineAs(log, displayName) : cardioLine(log)
   const heart = heartLine(log.avg_heart_rate, log.max_heart_rate)
   // A RECORDED WALK OR RUN's steps and calories (activity-figures.ts), an estimate marked as one.
   const figures = activityFiguresLine(log)
@@ -236,6 +238,8 @@ export function CardioReadback({
           <Check className="size-3.5 shrink-0" aria-hidden />
           <span className="min-w-0">{line}</span>
         </p>
+        {/* A CIRCUIT'S SCORE opens again from its log, to change or delete (22 Dec 2026). */}
+        {log.user_id && readCircuitNote(log.notes) && <Suspense fallback={null}><CircuitScoreChange profileId={log.user_id} log={log} /></Suspense>}
         {undoable && (
           <button
             type="button"
@@ -417,7 +421,7 @@ export function PlannedCardioRow({
   hideTitle = false,
   entryLabel,
 }: {
-  prescription: { activity: string; duration: number; targetRpe?: number; rounds?: { rounds: number; workSeconds: number; restSeconds: number }; reason?: string }
+  prescription: { activity: string; duration: number; targetRpe?: number; rounds?: { rounds: number; workSeconds: number; restSeconds: number }; reason?: string; format?: TrainingFormat }
   /** A planned interval session's Start (PlannedRoundsStart), drawn under the prescription and over the boxes. */
   timer?: ReactNode
   /** The boxes step aside while the session's round runs or asks how hard it was: one way to log at a time. */
@@ -447,6 +451,7 @@ export function PlannedCardioRow({
   // written into the name does.
   const storedRounds = !split.protocol ? plannedRoundsOf(prescription) : null
   const protocol = split.protocol ?? (storedRounds ? blockShape(storedRounds) : null)
+  const how = plannedHow(prescription)
   const [minutes, setMinutes] = useState('')
   const [effort, setEffort] = useState<EffortKey | null>(effortForRpe(prescription.targetRpe))
   const [error, setError] = useState<string | null>(null)
@@ -495,6 +500,8 @@ export function PlannedCardioRow({
           {prescriptionLine({ activity: name, duration: prescription.duration, targetRpe: prescription.targetRpe })}
         </p>
         {protocol && <p className="text-[0.6875rem] leading-4 text-muted-foreground">{protocol}</p>}
+        {/* HOW TO DO A FORMAT OF THE PLAN'S (22 Dec 2026): its reps, its seconds; nobody was told what an EMOM asked. */}
+        {how && <p className="mt-0.5 text-[0.75rem] leading-[1.45] text-foreground" data-testid="cardio-how">{how}</p>}
       </div>}
       {!saved && timer}
       {!saved && !hideEntry && entryLabel && <p className={`${MICRO} pt-1.5 pl-2.5 text-muted-foreground`} data-testid="cardio-entry-label">{entryLabel}</p>}
@@ -813,15 +820,19 @@ export function logPlannedTimed(args: { profileId: string; date: string; planned
  * the day reads done, the time it ran, the score and shape as the note, at the effort he tapped, else as the design
  * prescribed it (RPE 7: "go hard but even", and the caution's cap), the rule a plan logged as prescribed keeps.
  */
-export function logCircuitWorkout(args: { profileId: string; date: string; name: string; minutes: number; note: string; effort: EffortKey | null }): CardioLogView | null {
+export function logCircuitWorkout(args: { profileId: string; date: string; name: string; minutes: number; note: string; effort: EffortKey | null; prescribedRpe?: number }): CardioLogView | null {
   return saveCardioLog({
     userId: args.profileId,
     date: args.date,
     activityName: args.name,
     durationMinutes: Math.max(1, Math.round(args.minutes)),
-    intensityRpe: args.effort ? rpeToStore(args.effort, CIRCUIT_PRESCRIBED_RPE) : CIRCUIT_PRESCRIBED_RPE,
+    intensityRpe: circuitRpe(args.effort, args.prescribedRpe),
     notes: args.note,
   })
+}
+/** The effort stored for a circuit: his word, else as prescribed (and the note says he gave none: circuit-note.ts). */
+export function circuitRpe(effort: EffortKey | null, prescribedRpe: number = CIRCUIT_PRESCRIBED_RPE): number {
+  return effort ? rpeToStore(effort, prescribedRpe) : prescribedRpe
 }
 /** A designed circuit's prescribed effort: hard but even (RPE 7), which is also the health caution's cap. */
 export const CIRCUIT_PRESCRIBED_RPE = 7

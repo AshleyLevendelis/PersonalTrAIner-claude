@@ -573,6 +573,8 @@ const noteCount = () => ev(`(window.__watchTimers || []).length`)
 for (const [id, nums] of refusals) {
   const n0 = await noteCount()
   await fromWatch([{ id, type: 'timer-cmd', cmd: 'start', kind: 'round', key: 'setup', ...nums, at: stamp() }])
+  // THIS refusal's own note: the last one still says the same words, so reading them alone answered for the one before.
+  await until(noteCount, n => n > n0, 30)
   const said = await until(lastTimer, v => /couldn't use those numbers/.test(v?.said?.text ?? '') && v?.said?.at > 0, 30)
   refusedSaid.push(`${id}:${said?.kind}:${/couldn't use those numbers/.test(said?.said?.text ?? '')}:${(await noteCount()) > n0}`)
   await wait(300)

@@ -5,7 +5,7 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import type { HeldAround } from '@/lib/meal-generation'
 import { Button } from '@/components/ui/button'
 import { ShoppingCart, SlidersHorizontal, ChevronRight, ChevronDown, ChevronUp, Plus } from 'lucide-react'
-import { groceryHash, openGroceryForDays } from '@/lib/app-route'
+import { groceryHash, openGroceryForDays, takeWaterRequest } from '@/lib/app-route'
 import { MealPlan, SLOT_ORDER, SLOT_LABEL, type UpcomingMealDay } from '@/components/MealPlan'
 import { MealDayStrip } from '@/components/nutrition/MealDayStrip'
 import { MacroSplitCard } from '@/components/MacroSplitCard'
@@ -246,6 +246,13 @@ export function NutritionDisplay({
   // quick-add Home used to carry. The store owns the number; its synchronous row is what moves the cell,
   // so a tap never waits on the network. Undo for six seconds, as before.
   const [waterOpen, setWaterOpen] = useState(false)
+  // Home's "Add water" (22 Dec 2026): the quick-add, open, on today whichever day the strip was left on.
+  useEffect(() => {
+    if (!takeWaterRequest()) return
+    setWaterOpen(true)
+    if (mealStrip && mealStrip.selected !== mealStrip.today) mealStrip.onSelect(mealStrip.today)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   // ONE TAP AGAIN (his live report, 5 Dec 2026): "+ Water" opens the chips in his unit, as before 4 Dec; one tap logs,
   // with the old six-second Undo. The full sheet (any amount, today's list, the target) is behind "More".
   const [waterSheetOpen, setWaterSheetOpen] = useState(false)
@@ -713,7 +720,8 @@ export function NutritionDisplay({
             ]}
           />
           <ul className="mt-2 space-y-1 px-1" data-testid="meal-refit-rows">
-            {mealRefit.resized.map(r => (
+            {/* A meal already eaten stays the size it was eaten, so it is not listed as changing (22 Dec 2026). */}
+            {mealRefit.resized.filter(r => !loggedSlots.includes(r.slot)).map(r => (
               <li key={r.slot} className="flex items-baseline justify-between gap-3 text-[0.6875rem] text-muted-foreground">
                 <span className="truncate">{SLOT_LABEL[r.slot]} · {r.name}</span>
                 {showNumbers && <span className="shrink-0 tabular-nums">{Math.round(r.before.calories).toLocaleString('en-GB')} → {Math.round(r.after.calories).toLocaleString('en-GB')} kcal</span>}
@@ -739,8 +747,9 @@ export function NutritionDisplay({
 
       {/* MORE MEALS TO CHOOSE FROM. Offered, never done unasked, and it says
           before the tap what it will not touch: today and the days already on
-          the shopping list. The receipt replaces it and says what changed. */}
-      {mealTopUp && !mealTopUpNote && (
+          the shopping list. The receipt replaces it and says what changed. ONE OFFER ABOUT THE MEALS AT A TIME, the resize
+          first (22 Dec 2026: both stood one under the other): this one comes back once that is answered. */}
+      {mealTopUp && !mealTopUpNote && (!mealRefit || mealTopUpBusy) && (
         <div data-testid="meal-top-up-offer">
           <TrainerNudge
             text={mealTopUpStart
@@ -772,7 +781,7 @@ export function NutritionDisplay({
           to it; Tools has the other), and a round + for something off the plan. The + is what "Log something
           else" was: off-plan food goes through the coach, which costs it and asks before a food it cannot count
           (her M51 rule). The screen has no free-text food log of its own. An upcoming day has nothing to log. */}
-      <div className="-mb-2 flex min-h-[44px] items-center justify-between gap-3 px-1" data-meals-header>
+      <div className="-mb-1 flex min-h-[40px] flex-wrap items-center justify-between gap-x-2 gap-y-1 pb-1 px-1" data-meals-header>
         <span className="whitespace-nowrap text-[0.625rem] font-semibold uppercase tracking-[.12em] text-text-tertiary">
           {upcomingDay ? `${upcomingDay.dayName}'s meals` : "Today's meals"}
         </span>
@@ -780,12 +789,12 @@ export function NutritionDisplay({
           <button
             type="button"
             onClick={() => { window.location.hash = groceryHash() }}
-            className="hit-slop-44 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[0.75rem] font-semibold"
+            className="hit-slop-44 inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[0.75rem] font-semibold"
             style={{ background: 'rgba(var(--glow-rgb), .12)', border: '1px solid rgba(var(--glow-rgb), .30)', color: 'var(--primary-text)' }}
-            aria-label="Grocery list"
+            aria-label="Shopping list"
             data-grocery-pill
           >
-            <ShoppingCart className="size-3.5" aria-hidden /> Grocery list
+            <ShoppingCart className="size-3.5" aria-hidden /> Shopping list
           </button>
           {!upcomingDay && (
             <button
@@ -892,6 +901,7 @@ export function NutritionDisplay({
         heldAround={heldAround}
         onKeepHeldSizes={onKeepHeldSizes}
         regeneratingAll={mealsRegeneratingAll}
+        resizeOffered={!!mealRefit}
       />
       )}
 
@@ -914,7 +924,7 @@ export function NutritionDisplay({
           data-targets-row
         >
           <SlidersHorizontal aria-hidden className="size-4 shrink-0 text-text-tertiary" />
-          <span className="min-w-0 flex-1 truncate text-[0.875rem]">Targets &amp; plan settings</span>
+          <span className="min-w-0 flex-1 text-[0.875rem]">Targets &amp; plan settings</span>
           {showNumbers && <span className="tabular-mono shrink-0 text-[0.75rem] text-muted-foreground" data-testid="target-kcal">{(macros?.calories ?? derivation.target.calories).toLocaleString('en-GB')} kcal</span>}
           <ChevronRight aria-hidden className="size-4 shrink-0" style={{ color: 'var(--text-dim)' }} />
         </button>
@@ -1058,6 +1068,7 @@ function RingRow({ k, eaten, target, unit, litresOf, celebrate, testids }: {
 }) {
   const show = (v: number) => (litresOf ? litres(v) : Math.round(v).toLocaleString('en-GB'))
   const hasTarget = target != null && target > 0
+  // Worked out from the numbers SHOWN, so the line adds up: "23 / 160g" and "138g left" did not (22 Dec 2026).
   const left = hasTarget ? (litresOf ? leftOrOverLitres(target, eaten) : leftOrOverLabel(target, eaten, unit).text) : null
   return (
     <div className="relative flex min-h-[40px] items-center gap-2.5" style={{ borderTop: '1px solid var(--hairline)' }} data-ring-key-row={k}>
@@ -1082,6 +1093,6 @@ function RingRow({ k, eaten, target, unit, litresOf, celebrate, testids }: {
 
 /** Water's "1.25L left" (or "0.25L over"): the phrasebook's left-or-over, in litres rather than whole numbers. */
 function leftOrOverLitres(targetMl: number, ml: number): string {
-  const d = targetMl - ml
+  const d = Math.round(targetMl / 10) * 10 - Math.round(ml / 10) * 10
   return d < 0 ? `${litres(-d)}L over` : `${litres(d)}L left`
 }

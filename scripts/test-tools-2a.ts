@@ -119,6 +119,9 @@ console.log('\n3. The last round is named and timed by the presets and the sheet
   check(`every preset (${ROUND_PRESETS.length}) is named by its own label, numbers and length`, ROUND_PRESETS.length >= 6 && wrong === null, wrong)
   const custom = lastRoundLine({ rounds: 5, workSeconds: 45, restSeconds: 15 })
   check('...and anything else is honestly Custom', custom.name === 'Custom' && custom.numbers === '5 × 45s / 15s' && custom.total === '4:45', custom)
+  const circuit = { rounds: 15, workSeconds: 40, restSeconds: 20, stations: ['A', 'B', 'C', 'D', 'E'] }
+  const said = [circuit, { rounds: 1, workSeconds: 1200, restSeconds: 0, style: 'amrap' as const, stations: ['A', 'B', 'C'] }, { rounds: 1, workSeconds: 900, restSeconds: 0, style: 'fortime' as const, stations: ['A', 'B'], roundsTarget: 4 }, { rounds: 14, workSeconds: 60, restSeconds: 0, style: 'emom' as const, stations: ['A', 'B', 'C'] }].map(c => { const l = lastRoundLine(c); return `${l.name} · ${l.total} | ${l.numbers}` })
+  check('A CIRCUIT IS SAID IN ROUNDS AND MOVES, never the timer\'s intervals ("15 × 40s", "1 × 1200s")', said.join(' / ') === 'Circuit · 14:40 | 3 rounds of 5 moves, 40s / 20s / AMRAP · 20:00 | 3 moves / For time · 15:00 | 4 rounds of 2 moves / EMOM · 14:00 | 3 moves', said)
   check('Tabata is 3:50 of work and rest, the sheet\'s own figure (not the mock\'s 4:00)', lastRoundLine(ROUND_PRESETS[0].config).total === '3:50', lastRoundLine(ROUND_PRESETS[0].config))
 }
 
@@ -159,8 +162,8 @@ console.log('\n5. The tab is wired to them, and to its live sources\n')
   check('none of the mock\'s numbers are typed in',
     !/16 weeks|block 1 of 4|6\/14|14 items|3 PRs|5 sessions|72\.5|Deadlifts/.test(tools + card), (tools + card).match(/16 weeks|block 1 of 4|6\/14|14 items|3 PRs|5 sessions|72\.5|Deadlifts/g))
   // THE PLATE CARD.
-  check('the plate card starts on the next barbell lift, or the default with no name',
-    /nextBarbellLift\(\s*week\.days, todayDate/.test(tools) && /liftName=\{nextLift\?\.name \?\? null\}/.test(tools) && /startKg=\{nextLift\?\.kg \?\? PLATE_CARD_DEFAULT_KG\}/.test(tools))
+  check('the plate card starts on the next barbell lift (today as the card draws it), or the default with no name',
+    /nextBarbellLift\(\s*todayAsCard \? week\.days\.map\(d => \(d\.date === todayDate \? \{ \.\.\.d, session: todayAsCard \} : d\)\) : week\.days,\s*todayDate/.test(tools) && /liftName=\{nextLift\?\.name \?\? null\}/.test(tools) && /startKg=\{nextLift\?\.kg \?\? PLATE_CARD_DEFAULT_KG\}/.test(tools))
   check('...its chips are eachSidePlates of the weight shown, and the stepper is stepPlateKg',
     /const plates = eachSidePlates\(kg\)/.test(card) && /stepPlateKg\(k, -1\)/.test(card) && /stepPlateKg\(k, 1\)/.test(card))
   check('...and tapping it opens the full calculator on that weight',

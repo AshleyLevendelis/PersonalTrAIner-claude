@@ -179,6 +179,11 @@ async function main() {
   const shoppingLine = appRealityBlock.match(/^Shopping list:.*$/m)?.[0] ?? ''
   check('the prompt describes the shopping list somewhere', shoppingLine.length > 0, appRealityBlock.slice(0, 200))
   if (nutritionHasGrocery) check('...and says Nutrition opens it, because Nutrition does', /nutrition/i.test(shoppingLine), shoppingLine)
+  // IN THE WORDS ON THE BUTTON (22 Dec 2026): both read "Shopping list" now while the map still said "Grocery list", so the
+  // coach sent him to a control that is on no screen. The labels are read off the components, then looked for in the map.
+  const doorLabel = (file: string) => { const src = readFileSync(join(ROOT, file), 'utf-8'); const i = src.lastIndexOf('groceryHash()'); return /\b(Shopping list|Grocery list|Groceries)\b/i.exec(src.slice(i, i + 900))?.[1] ?? /\b(Shopping list|Grocery list|Groceries)\b/i.exec(src.slice(Math.max(0, i - 500), i))?.[1] ?? '' }
+  const doors = [['Nutrition', 'src/components/NutritionDisplay.tsx'], ['Tools', 'src/components/ToolsTab.tsx']] as const
+  check('...in the words each button carries', doors.every(([, f]) => doorLabel(f) !== '' && appRealityBlock.includes(`"${doorLabel(f)}"`)) && !/"?\bGrocery list\b/.test(appRealityBlock.replace(new RegExp(doors.map(([, f]) => doorLabel(f)).join('|'), 'g'), '')), doors.map(([n, f]) => [n, doorLabel(f)]))
   if (homeHasGrocery) check('...and says Home does, because the shop-day card is there', /home/i.test(shoppingLine), shoppingLine)
 
   console.log('\n[4] Regression guard: the confirmed-fabricated features stay on the "does NOT exist" list, never reintroduced as real')

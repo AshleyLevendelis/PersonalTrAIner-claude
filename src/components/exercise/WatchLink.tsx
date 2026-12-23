@@ -135,7 +135,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   // every set is in, so the watch can say when its own has not landed. Worked out here, off the first paint.
   const withFelt = (r: WatchRow, dayLogs: ExerciseSetLog[]): WatchRow => {
     if (!r.askEffort) return r
-    const work = dayLogs.filter(l => (l.exercise_id ? l.exercise_id === r.id : l.exercise_name === r.name) && !l.is_warmup && !(l.drop_index ?? 0))
+    const work = dayLogs.filter(l => (l.exercise_id ? l.exercise_id === r.id : l.exercise_name === r.name) && !l.is_warmup && !l.circuit && !(l.drop_index ?? 0))
     const last = work.length >= r.sets && work.length > 0 ? work.reduce((a, b) => (b.set_number > a.set_number ? b : a)) : null
     return last ? { ...r, felt: effortFromRpe(last.rpe) } : r
   }

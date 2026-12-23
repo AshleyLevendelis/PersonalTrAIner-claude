@@ -17,7 +17,11 @@ import { boot } from './session-driver-lib.mjs'
 const b = await boot({ debugPort: 9604, passed: 'A first log is a baseline, a beaten record is a personal best, and every screen says the same.' })
 const { ev, check, finish, tapExpr, q, byText, until, wait, load, tick, exerciseNames, shoot, ensureOpen, rowsExpr, cardExpr, escape, beforeLoad, J, texts } = b
 
-const badgeRows = name => ev(`${rowsExpr(name)}.map(r => [...r.querySelectorAll('span')].some(s => s.textContent.trim() === 'PR'))`)
+// RE-ANCHORED 22 Dec 2026: the badge sits on its set's own line ("Set 2: 25 kg × 8 ✓ PR"), under the row and off the tick,
+// so each set is asked for by the line that names it; the row itself is still read, for a layout with no such line.
+const badgeRows = name => ev(`(() => { const says = e => !!e && [...e.querySelectorAll('span')].some(s => s.textContent.trim() === 'PR')
+  const lines = [...(${cardExpr(name)}?.querySelectorAll('[data-testid="set-receipt"]') ?? [])]
+  return ${rowsExpr(name)}.map((r, i) => says(r) || says(lines.find(l => new RegExp('^\\s*Set ' + (i + 1) + ':').test(l.textContent)))) })()`)
 const notes = () => texts('[data-testid="first-log-note"]')
 const noteUnder = name => ev(`[...(${cardExpr(name)}?.querySelectorAll('[data-testid="first-log-note"]') ?? [])].map(n => n.textContent.trim())`)
 const finishSession = async () => {

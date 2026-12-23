@@ -138,7 +138,8 @@ export function ceilingLabel(ex: Exercise): string | null {
  * heaviest after he logs a set. Two checks asked this of one line of the card; they now ask this function.
  */
 export function shownCeilingLabel(source: string | undefined, ex: Exercise): string | null {
-  const fromHisSets = source === 'logged' || source === 'eased' || source === 'eased_lift'
+  // A first-time price is a start below the estimate, so the estimate is not what stops it either.
+  const fromHisSets = source === 'logged' || source === 'eased' || source === 'eased_lift' || source === 'first_time'
   return fromHisSets && ex.load_hold !== 'stated_limit' ? null : ceilingLabel(ex)
 }
 

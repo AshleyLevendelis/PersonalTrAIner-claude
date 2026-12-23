@@ -17,7 +17,7 @@ import { lazyWithReload } from '@/lib/chunk-reload'
 import { Button } from '@/components/ui/button'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { getAppNow } from '@/lib/dev-clock'
-import { tabHash, openExerciseOnDate } from '@/lib/app-route'
+import { tabHash, openExerciseOnDate, openNutritionAt } from '@/lib/app-route'
 import { loadDashboardData, leadLiftPhrase, homeGreeting, LIFT_SHORT_NAME, type DashboardData } from '@/lib/dashboard-data'
 import { changeSinceStart } from '@/lib/weight-trend'
 import { momentFactsFrom, sendFactsAhead } from '@/lib/moment-facts'
@@ -30,9 +30,11 @@ import { getStepsForDate, logStepsManual, restoreStepsForDate, isPlausibleStepCo
 import { getLedgerSnapshot, subscribeMealStore, loggedEventsBySlot, type MealSlotName } from '@/lib/meal-store'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { requestDayDelete, ADDED_SESSION_PREFIX } from '@/lib/day-delete-request'
-import { Trophy, UtensilsCrossed, Activity, ChevronDown, Flame, Drumstick, Droplet, Footprints, CalendarDays, CalendarCheck, Play, MoreHorizontal, Trash2 } from 'lucide-react'
+import { Trophy, UtensilsCrossed, Activity, ChevronDown, Flame, Drumstick, Droplet, Footprints, CalendarDays, CalendarCheck, Check, Play, MoreHorizontal, Trash2 } from 'lucide-react'
 import type { UserProfile, MacroTargets, WorkoutDay, MesocycleWeek } from '@/lib/types'
 import { useTrainingWeek } from '@/hooks/useTrainingWeek'
+import { useOwnInstead } from '@/hooks/useOwnInstead'
+import { requestOwnWorkout } from '@/lib/open-request'
 import { HomeWeekStrip, HomeWeekBoundaryNote, sessionOrdinal } from '@/components/HomeWeekStrip'
 import { PageRow, PRIMARY_CTA_STYLE } from '@/components/OnePage'
 import { ringShare, todaySoFarPercent, compactCount, homeOffersStart, todayStartBlockedBy } from '@/lib/one-page'
@@ -40,7 +42,7 @@ import { dayAsShown, eatenMacrosBySlot, aroundEatenKeptKey, readAroundEatenKept 
 import { mealSections } from '@/lib/meal-sections'
 import { SLOT_ORDER, SLOT_LABEL } from '@/components/MealPlan'
 import type { PoolOption } from '@/lib/meal-generation'
-import { TrainerNudge, type TrainerNudgeProps } from '@/components/TrainerNudge'
+import { TrainerNudge, type TrainerNudgeProps, type TrainerNudgePrompt } from '@/components/TrainerNudge'
 import { sessionRoundCount, sessionSetCount } from '@/lib/session-count'
 import { roundsOfLine } from '@/lib/rounds-of'
 import { readSessionSummary } from '@/lib/session-summary-store'
@@ -64,6 +66,7 @@ import { bestFor } from '@/lib/hold-best'
 import { bestReadingOf, weeksOnPlanPill, weeksOnPlanSentence } from '@/lib/coach-voice'
 import { useCardioLogsToday } from '@/components/exercise/CardioSetRow'
 import { cardioLine } from '@/lib/cardio-lines'
+import { requestSessionFinish } from '@/lib/session-finish-channel'
 import { zonesBarred } from '@/lib/health-conditions'
 
 interface DashboardProps {
@@ -72,6 +75,9 @@ interface DashboardProps {
   exercisePlan: WorkoutDay[]
   mesocycle: MesocycleWeek[]
   planCreatedAt?: string
+  /** What the exercise card is given: the profile with running ease-offs, and whether that read landed (Home's lift line). */
+  cardProfile?: UserProfile
+  adaptationsKnown?: boolean
   /** Fired after a weigh-in is logged here so App.tsx recomputes living targets + latestWeightKg — same callback chat's log_weight already uses. */
   onWeightLogged?: () => void | Promise<void>
   /** App's logsVersion — bumped when the chat writes a rest day or a session, so the week strip re-reads instead of showing a stale glyph. */
@@ -176,7 +182,7 @@ function withMealSnapshot(d: DashboardData | null, profileId: string | undefined
   }
 }
 
-export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreatedAt, onWeightLogged, logsVersion, trainerNudge, stepsVersion, onStepsLogged, todaysMeals, mealPools }: DashboardProps) {
+export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreatedAt, cardProfile, adaptationsKnown, onWeightLogged, logsVersion, trainerNudge, stepsVersion, onStepsLogged, todaysMeals, mealPools }: DashboardProps) {
   const showNumbers = useShowNumbers()
   const stepsTarget = stepsTargetFor(profile)
   const activeSession = useActiveSession()
@@ -272,7 +278,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
     const stale = () => seq < drawnSeqRef.current || dayKeyRef.current !== forDay
     setLoading(true)
     loadDashboardData({
-      profile, macros, exercisePlan, mesocycle, planCreatedAt, moves: week.moves,
+      profile, cardProfile, adaptationsKnown, macros, exercisePlan, mesocycle, planCreatedAt, moves: week.moves,
       todayLogs: activeSession.logs, liveWeek: activeSession.liveWeek,
       dayName: activeSession.dayName, todayStr: activeSession.date,
       now: getAppNow(profile.id),
@@ -326,7 +332,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
     // the plan actually changes, not on every render.
   // activeSession.liveWeek too: when the live week changes after this read has run (a race showed Week 2 on Home beside
   // Week 1 on Exercise, 11 Dec 2026), the header re-reads it.
-  }, [activeSession.ready, activeSession.date, activeSession.liveWeek, activeSession.logs.length, profile.id, weighInVersion, macros, retryVersion, exercisePlan, mesocycle, planCreatedAt, movesKey])
+  }, [activeSession.ready, activeSession.date, activeSession.liveWeek, activeSession.logs.length, profile.id, weighInVersion, macros, retryVersion, exercisePlan, mesocycle, planCreatedAt, movesKey, cardProfile, adaptationsKnown])
 
   // THE CALORIE CELL FOLLOWS THE MEAL LIST ON THE OTHER TAB.
   //
@@ -528,6 +534,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   }, [profile.id, activeSession.date])
 
 
+  const instead = useOwnInstead(profile.id, activeSession.date, week.days.find(d => d.date === activeSession.date && d.state === 'swapped')?.swappedForActivity)
+
   if (!loading && loadError && !data) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-xl bg-card py-12 text-center">
@@ -589,7 +597,10 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   const shared = sessionSetCount(todayCell?.session, todayCell?.workingLogs)
   const setsLogged = shared?.logged ?? data.session.setsLogged
   const setsPlanned = shared?.planned ?? data.session.setsPlanned
-  const status = data.session.status
+  // EVERY SET LOGGED AND THE SESSION STILL OPEN (22 Dec 2026: "Continue session · ~0 min left"): what is left is Finish.
+  const toFinish = activeSession.status === 'running' && setsPlanned > 0 && setsLogged >= setsPlanned && todayCell?.state !== 'swapped'
+  // STARTED ON EXERCISE IS STARTED HERE TOO, before the first set: it said "Start" over a session already running.
+  const status = toFinish || (data.session.status === 'not_started' && activeSession.status === 'running') ? 'in_progress' : data.session.status
   const done = status === 'done'
   const card = done ? readSessionSummary(profile.id, data.today) : null
   // PRs: the finish card's own list when this phone has it (what she was told
@@ -624,6 +635,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
 
   // THE LATEST PR for the weight panel's footer — the newest, not the biggest.
   const latestPr = [...data.recentPRs].sort((a, b) => b.date.localeCompare(a.date))[0] ?? null
+  // With its unit it can be "24kg per hand × 10" (22 Dec 2026), which wraps in a half-width tile; a short one stays large.
+  const latestPrSaid = latestPr ? bestFor(latestPr.exerciseName, bestReadingOf(latestPr.metric, latestPr.value, latestPr.setReps)) : ''
   const vol = data.volume ?? { thisWeek: 0, lastWeekSoFar: 0 }
   const volPct = vol.lastWeekSoFar > 0 ? Math.round(((vol.thisWeek - vol.lastWeekSoFar) / vol.lastWeekSoFar) * 100) : null
 
@@ -668,6 +681,8 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
   // THE TITLE IS THE ACTIVITY'S NAME, NOT ITS WHOLE LINE (his screenshot 27 Nov 2026: "Swapped for Walk · 19 min · Easy
   // · 1.69 km" filled the card in big type, and the same line sat under the strip). The details stay on that line.
   const swappedFor = todayCell?.state === 'swapped' ? (todayCell.swappedForActivity || todayCell.swappedLine || 'something else') : null
+  // SWAPPED FOR A WORKOUT OF HIS OWN, IT IS STILL TO DO until something is logged, and Home starts it (22 Dec 2026).
+  const insteadTodo = !!instead && instead.state !== 'done' && !todayCell?.swapLogged
   // ...AND A DAY SHE SAID SHE MISSED, OR MADE A REST DAY (QA walk, 10 Nov 2026): Exercise said so with "Train it
   // anyway" while Home still showed the full session and its Start button. Said here too, and Start is not offered.
   const blockedBy = todayStartBlockedBy(todayCell)
@@ -723,6 +738,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
         setsPlanned={setsPlanned}
         prCount={prCount}
         swappedFor={swappedFor}
+        swapNote={insteadTodo ? 'Still to do' : instead?.state === 'done' ? `Done${instead.workout.scoreLine ? ` · ${instead.workout.scoreLine}` : ''}` : null}
         declaredToday={declaredToday}
         pausedForDueDate={pausedForDueDateOf(profile.id)}
         nextUp={nextUp}
@@ -734,7 +750,15 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
           : undefined}
         topPr={prCount > 0 && topPr ? `${topPrLift ?? ''} ${topPr}`.trim() : null}
         onSummary={card ? () => setSummaryOpen(true) : undefined}
-        cta={showCta && (
+        cta={insteadTodo ? (
+          <div className="mt-3.5" data-home-cta>
+            <Button size="cta" className="glow-bloom-once glow-mint-box h-[54px] w-full gap-2 rounded-[16px] text-base font-bold" style={PRIMARY_CTA_STYLE}
+              data-testid="home-start-own" onClick={() => requestOwnWorkout(instead!.name)}>
+              <Play aria-hidden className="size-4" fill="currentColor" strokeWidth={0} />
+              {`${instead!.state === 'open' ? 'Continue' : 'Start'} ${instead!.name}`}
+            </Button>
+          </div>
+        ) : showCta && (
           // THE START BUTTON: inside the card it starts. Gone on a rest day, a moved day, an unknown plan and once done.
           // IT STARTS (whole-app QA walk, 7 Nov 2026): it only opened Exercise, where she tapped Start a second time.
           // Now "Start" starts the session and opens it; "Continue" opens the one already running.
@@ -745,11 +769,12 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
               style={PRIMARY_CTA_STYLE}
               onClick={() => {
                 if (status === 'not_started' && activeSession.status === 'idle') activeSession.startSession()
+                if (toFinish) requestSessionFinish()
                 window.location.hash = tabHash('exercise')
               }}
             >
-              <Play aria-hidden className="size-4" fill="currentColor" strokeWidth={0} />
-              {status === 'not_started' ? (data.session.focus ? `Start ${data.session.focus}` : 'Start session') : 'Continue session'}
+              {toFinish ? <Check aria-hidden className="size-4" /> : <Play aria-hidden className="size-4" fill="currentColor" strokeWidth={0} />}
+              {toFinish ? 'Finish session' : status === 'not_started' ? (data.session.focus ? `Start ${data.session.focus}` : 'Start session') : 'Continue session'}
             </Button>
           </div>
         )}
@@ -779,7 +804,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
       {/* 3. THE TRAINER'S LINE — one per screen, no box. An adaptation message is shown alone, never rotated away. */}
       {trainerNudge
         ? <TrainerNudge {...trainerNudge} line className="px-1" />
-        : plainTips.length > 0 && <HomeCoachNote tips={plainTips} restToday={data.session.status === 'rest' && !data.session.recoveryLine} />}
+        : plainTips.length > 0 && <HomeCoachNote tips={plainTips} restToday={(data.session.status === 'rest' && !data.session.recoveryLine) || done || !!declaredToday || !!swappedFor || status === 'moved' || status === 'unknown'} />}
 
       {/* 4. TODAY'S RINGS — calories, protein, water, steps (no sleep: the app records none). Steps opens the steps
           entry here (her "Tap the steps ring"); the other three open Nutrition, where water is logged. */}
@@ -791,14 +816,17 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
           </span>}
         </div>
         {/* THE STARTER TIER (slice 4b): water and steps only, no calories or protein. */}
-        <div className={`mt-3 grid ${showNumbers ? 'grid-cols-4' : 'grid-cols-2'} gap-1`} data-home-today data-home-rings>
+        {/* FOUR ACROSS WHILE EACH NUMBER FITS, TWO BY TWO WHEN THE TEXT IS LARGE (22 Dec 2026: "pr…", "0…"). The sum in
+            RING_COLUMNS is positive only when four will not fit, and then half the row wins. Its gap is 4px in both places: in
+            rem it grew with the text, two never fitted, and the four rings became one tall column. */}
+        <div className={`mt-3 grid ${showNumbers ? '[--ring-min:5.1rem] max-[380px]:[--ring-min:4.7rem]' : 'grid-cols-2'} gap-x-[4px] gap-y-2`} style={showNumbers ? { gridTemplateColumns: RING_COLUMNS } : undefined} data-home-today data-home-rings>
           {showNumbers && (<>
           <RingCell k="calories" share={calShare} color="var(--primary)" glow icon={<Flame />} value={Math.round(data.caloriesEaten).toLocaleString()} label="kcal"
             onClick={toNutrition} ariaLabel={`Calories: ${Math.round(data.caloriesEaten).toLocaleString()}${data.hasNutritionTargets ? ` of ${Math.round(data.caloriesTarget).toLocaleString()}` : ''}. Open Nutrition`} />
           <RingCell k="protein" share={proteinShare} color="var(--chart-2)" icon={<Drumstick />} value={`${Math.round(data.proteinEaten)}g`} label="protein"
             onClick={toNutrition} ariaLabel={`Protein: ${Math.round(data.proteinEaten)}${data.hasNutritionTargets ? ` of ${Math.round(data.proteinTarget)}` : ''} grams. Open Nutrition`} />
           </>)}
-          <RingCell k="water" share={waterShare} color="var(--chart-3)" icon={<Droplet />} value={`${litres(data.waterMl)} L`} label="water"
+          <RingCell k="water" share={waterShare} color="var(--chart-3)" icon={<Droplet />} value={`${litres(data.waterMl)}L`} label="water"
             onClick={toNutrition} ariaLabel={`Water: ${litres(data.waterMl)} of ${litres(data.waterTargetMl)} litres. Open Nutrition to log it`} />
           <RingCell k="steps" share={stepsShare} color="var(--chart-4)" icon={<Footprints />} value={compactCount(stepsToday)} label="steps"
             onClick={() => setStepsOpen(o => !o)} ariaLabel={`Steps: ${stepsToday.toLocaleString()} of ${stepsTarget.toLocaleString()}. Tap to log today's steps.`} />
@@ -874,7 +902,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
             {latestPr ? (
               <span className="flex min-w-0 flex-col">
                 {/* The unit comes with the number, from the phrasebook — a bodyweight best is reps, never "0 kg". */}
-                <span className="tabular-mono glow-mint whitespace-nowrap text-[1.125rem] font-bold leading-none text-primary-text">{bestFor(latestPr.exerciseName, bestReadingOf(latestPr.metric, latestPr.value, latestPr.setReps))}</span>
+                <span className={`tabular-mono glow-mint font-bold text-primary-text ${latestPrSaid.length > 10 ? 'text-[0.9375rem] leading-tight' : 'whitespace-nowrap text-[1.125rem] leading-none'}`}>{latestPrSaid}</span>
                 <span className="mt-1 line-clamp-2 text-[0.6875rem] leading-[1.3] text-muted-foreground">{shortLiftName(latestPr.exerciseName)} · new PR · {prDay(latestPr.date, data.today)}</span>
               </span>
             ) : (
@@ -906,7 +934,7 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
           className="flex min-h-[48px] w-full items-center gap-2 border-t border-[color:var(--hairline)] px-4 text-left"
           data-home-progress-toggle
         >
-          <span className="min-w-0 flex-1 truncate text-[0.78125rem] text-muted-foreground">
+          <span className="min-w-0 flex-1 py-2 text-[0.78125rem] leading-snug text-muted-foreground">
             <span className="font-semibold text-foreground">Progress</span> · {lastWeighIn ? `${lastWeighIn.kg.toFixed(1)} kg` : 'no weigh-in yet'} · {recentCount > 0 ? `${recentCount} PR${recentCount === 1 ? '' : 's'} this week` : 'no new PR this week'}
           </span>
           <span className="shrink-0 text-[0.6875rem] text-muted-foreground">{progressOpen ? 'Hide' : 'Show'}</span>
@@ -961,10 +989,11 @@ export function Dashboard({ profile, macros, exercisePlan, mesocycle, planCreate
           )}
           {weighInOpen && profile.id && (
             <div className="mt-3">
+              {/* TODAY'S BOX FIRST (22 Dec 2026): after three months it sat under fourteen rows of weeks. */}
+              <Suspense fallback={null}><WeighInCard profileId={profile.id} onWeightLogged={handleWeighInChanged} /></Suspense>
               <Suspense fallback={<p className="mt-3 text-xs text-muted-foreground">Loading your weigh-ins…</p>}>
                 <WeightHistory profileId={profile.id} today={data.today} goalKg={data.weightGoalKg} refreshKey={data.weightSeries.length + (lastWeighIn ? lastWeighIn.kg : 0)} />
               </Suspense>
-              <Suspense fallback={null}><WeighInCard profileId={profile.id} onWeightLogged={handleWeighInChanged} /></Suspense>
             </div>
           )}
         </div>
@@ -1063,6 +1092,8 @@ function HomeFilling({ dayName, greeting }: { dayName: string; greeting: string 
   )
 }
 
+const RING_COLUMNS = 'repeat(auto-fit, minmax(max(var(--ring-min), min(50% - 2px, (4 * var(--ring-min) + 12px - 100%) * 999)), 1fr))'
+
 /**
  * ONE RING OF THE ROW (design 2c's ring row): a 36px ring with its icon, the value and a small label beside it.
  * A ring with no target is an empty track, marked so (data-share="none"), never a full or empty verdict.
@@ -1074,9 +1105,9 @@ export function RingCell({ k, share, color, glow, icon, value, label, onClick, a
   const circ = 2 * Math.PI * r
   const s = share ?? 0
   return (
-    <button type="button" onClick={onClick} aria-label={ariaLabel} className="flex min-h-[44px] min-w-0 items-center gap-1.5 text-left" data-key-row={k}>
-      <span aria-hidden className="relative block size-9 shrink-0">
-        <svg viewBox="0 0 48 48" className="block size-9 -rotate-90">
+    <button type="button" onClick={onClick} aria-label={ariaLabel} className="flex min-h-[44px] min-w-0 items-center gap-1.5 text-left max-[380px]:gap-1" data-key-row={k}>
+      <span aria-hidden className="relative block size-9 shrink-0 max-[380px]:size-8">
+        <svg viewBox="0 0 48 48" className="block size-full -rotate-90">
           <circle cx="24" cy="24" r={r} fill="none" stroke="var(--hairline)" strokeWidth="5" />
           <circle cx="24" cy="24" r={r} fill="none" stroke={color} strokeWidth="5" strokeLinecap="round"
             strokeDasharray={`${circ * s} ${circ}`} opacity={s > 0 ? 1 : 0} className={glow ? 'glow-icon' : undefined}
@@ -1099,7 +1130,7 @@ export function RingCell({ k, share, color, glow, icon, value, label, onClick, a
  * the week under a hairline. Every state the old row had is here: not yet planned, moved, rest, done (with its
  * time, PRs and the summary), and the session itself. data-tour and data-home-hero keep their names.
  */
-export function SessionHero({ status, data, week, sessionGlance, done, minutes, setsLogged, setsPlanned, prCount, topPr, onSummary, cta, footer, swappedFor = null, declaredToday = null, pausedForDueDate = false, nextUp = null, todayLift = null, onDelete }: {
+export function SessionHero({ status, data, week, sessionGlance, done, minutes, setsLogged, setsPlanned, prCount, topPr, onSummary, cta, footer, swappedFor = null, swapNote = null, declaredToday = null, pausedForDueDate = false, nextUp = null, todayLift = null, onDelete }: {
   status: DashboardData['session']['status']
   data: DashboardData
   week: ReturnType<typeof useTrainingWeek>
@@ -1115,6 +1146,8 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
   footer?: React.ReactNode
   /** What she swapped today's session for, when she did. */
   swappedFor?: string | null
+  /** Where the workout of his own standing in for it is: "Still to do", "Done · 3 of 3 rounds". */
+  swapNote?: string | null
   /** Today said missed, or made a rest day, on the day menu: Home says so, as Exercise does. */
   declaredToday?: 'missed' | 'rest_chosen' | 'paused' | null
   /** The pause is her due date arriving (his ruling 22 Nov 2026, "A"). */
@@ -1130,7 +1163,7 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
   // A PLANNED ROUND SESSION ENDED EARLY (11 Dec 2026): "4 of 5 rounds", the day's one count, where Home says it is done.
   const todayCell = week.days.find(d => d.date === data.today)
   const roundCount = sessionRoundCount(todayCell?.session, todayCell?.cardioLogs)
-  const roundsShort = roundCount && roundCount.logged < roundCount.planned ? roundsOfLine(roundCount.logged, roundCount.planned) : null
+  const roundsShort = roundCount && roundCount.logged < roundCount.planned ? roundsOfLine(roundCount.logged, roundCount.planned, roundCount.noun) : null
   const ordinal = sessionOrdinal(week.days, data.today)
   const nextOrdinal = nextUp?.date ? sessionOrdinal(week.days, nextUp.date) : null
   const started = (status === 'in_progress' || done) && !nextUp
@@ -1161,11 +1194,11 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
     right = weekCount
   } else if (nextUp) {
     title = nextUp.focus
+    // No count on the right: the line above already says "Session 2 of 4", and the two did not fit.
     sub = nextSessionGlance(nextUp) || null
-    right = weekCount
   } else if (swappedFor && !done) {
     title = `Swapped for ${swappedFor}`
-    sub = `${data.session.focus ?? "Today's session"} stays on the plan if you still want it`
+    sub = `${swapNote ? `${swapNote}. ` : ''}${data.session.focus ?? "Today's session"} stays on the plan if you still want it`
     right = weekCount
   } else {
     title = data.session.focus ?? "Today's session"
@@ -1180,7 +1213,7 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
       ? <span className="font-semibold text-primary-text" data-testid="home-session-done">{roundsShort ? `Done ✓ · ${roundsShort}` : 'Done ✓'}</span>
       : status === 'not_started'
         ? data.session.sessionLength && <span data-testid="home-session-length">{data.session.sessionLength}</span>
-        : data.session.minutesLeft != null && `~${data.session.minutesLeft} min left`
+        : setsPlanned > 0 && setsLogged >= setsPlanned ? 'Every set logged' : data.session.minutesLeft != null && `~${data.session.minutesLeft} min left`
   }
   // The name with its last word in glowing mint, as drawn.
   const cut = title.lastIndexOf(' ')
@@ -1199,7 +1232,8 @@ export function SessionHero({ status, data, week, sessionGlance, done, minutes, 
       data-tour="hero"
       data-home-hero={nextUp ? 'next' : done ? 'done' : status}
     >
-      <div className="flex items-center justify-between gap-3">
+      {/* With large text the right half goes under the left, whole: it was cut to "Every …" (22 Dec 2026). */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3" data-home-top-line>
         <span className="whitespace-nowrap text-[0.625rem] font-semibold uppercase tracking-[.12em] text-primary-text" data-home-eyebrow>
           {nextUp
             ? `${nextUp.when}${nextOrdinal ? ` · Session ${nextOrdinal.n} of ${nextOrdinal.of}` : ''}`
@@ -1324,11 +1358,29 @@ function tipPrefill(key: string, text: string): string {
  */
 const CHANGE_TIP_KEYS = new Set(['lift_progress', 'weight_trend', 'protein_streak'])
 
-/** The coach line's two chips (design 2c): each types a question into the chat, never sends it for her. */
-const HOME_PROMPTS = [
+/** The coach line's chips (design 2c): the first two type a question into the chat, never send it for her. */
+const HOME_PROMPTS: TrainerNudgePrompt[] = [
   { label: 'What changed?', prefill: 'What has changed in my plan lately, and why?' },
   { label: 'Adjust today', prefill: "Can you adjust today's session for me?" },
+  { label: 'Add water', onClick: () => openNutritionAt('water') },
+  { label: 'Open meals', onClick: () => openNutritionAt('meals') },
 ]
+
+/**
+ * A CHIP BELONGS TO THE NOTE ABOVE IT (22 Dec 2026): "You're about 550ml behind on water" had "Adjust today" under it,
+ * and kept it after the session was finished. Training notes offer the session while it is still to do, a water note
+ * adds water, a note about meals opens the meals.
+ */
+export function homePromptsFor(tip: Pick<HomeTip, 'key' | 'text'>, noSessionToAdjust: boolean): TrainerNudgePrompt[] {
+  const training = tipTag(tip.key) === 'Training' && (tip.key !== 'whats_left' || /session/i.test(tip.text))
+  const show: Record<string, boolean> = {
+    'What changed?': CHANGE_TIP_KEYS.has(tip.key),
+    'Adjust today': training && !noSessionToAdjust,
+    'Add water': tip.key === 'water_pace',
+    'Open meals': tip.key === 'whats_left' && /\bmeals?\b/i.test(tip.text),
+  }
+  return HOME_PROMPTS.filter(p => show[p.label])
+}
 
 /**
  * THE ROTATING NOTE — 2a. Every 6s the next tip, with a quarter-second fade.
@@ -1339,7 +1391,7 @@ const HOME_PROMPTS = [
  * reduced motion, and it holds still while a finger or keyboard is on it.
  * One tip: no dots and no movement. None: the caller draws nothing.
  */
-export function HomeCoachNote({ tips, restToday = false }: { tips: HomeTip[]; /** No session today: "Adjust today" has nothing to adjust (2 Nov 2026). */ restToday?: boolean }) {
+export function HomeCoachNote({ tips, restToday = false }: { tips: HomeTip[]; /** No session still to do today (rest, done, moved, swapped): "Adjust today" has nothing to adjust. */ restToday?: boolean }) {
   const [index, setIndex] = useState(0)
   const [fading, setFading] = useState(false)
   const [held, setHeld] = useState(false)
@@ -1375,7 +1427,7 @@ export function HomeCoachNote({ tips, restToday = false }: { tips: HomeTip[]; /*
       <TrainerNudge
         line
         className="px-1"
-        prompts={HOME_PROMPTS.filter(p => !(restToday && p.label === 'Adjust today') && (p.label !== 'What changed?' || CHANGE_TIP_KEYS.has(tip.key)))}
+        prompts={homePromptsFor(tip, restToday)}
         text={tip.text}
         tag={tip.tag}
         openChat

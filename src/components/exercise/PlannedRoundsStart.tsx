@@ -1,13 +1,17 @@
-import { useState } from 'react'
+import { Suspense, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Play, Timer } from 'lucide-react'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { useTimers } from '@/hooks/useTimers'
-import { blockShape, type RoundConfig, type RoundLogSummary } from '@/lib/timer-engine'
+import { blockShape, finishedLogSummary, type RoundConfig, type RoundLogSummary } from '@/lib/timer-engine'
+import { lazyWithReload } from '@/lib/chunk-reload'
+import { splitActivity } from '@/lib/cardio-lines'
+import type { TrainingFormat } from '@/lib/types'
+import { CIRCUIT_SCORE_WORDS } from '@/lib/circuit-score-words'
 import { startLabel } from '@/lib/round-setup'
 import type { EffortKey } from '@/lib/cardio-effort'
 import { tabHash } from '@/lib/app-route'
-import { PLANNED_ROUNDS_WORDS, plannedRoundsOf, roundIsPlannedSession } from '@/lib/planned-rounds'
+import { PLANNED_ROUNDS_WORDS, endsOnAScore, plannedRoundsOf, roundIsPlannedSession } from '@/lib/planned-rounds'
 import { EffortBox, logPlannedRound, logPlannedTimed, useCardioLogsToday } from './CardioSetRow'
 import { PRIMARY_CTA_CLASS, PRIMARY_CTA_STYLE } from '@/components/OnePage'
 
@@ -19,7 +23,10 @@ import { PRIMARY_CTA_CLASS, PRIMARY_CTA_STYLE } from '@/components/OnePage'
 // what reads the session back as done: the effort tap here writes the same activity name that row reads.
 // ---------------------------------------------------------------------------
 
-type Planned = { activity: string; targetRpe?: number; rounds?: { rounds: number; workSeconds: number; restSeconds: number }; reason?: string; duration?: number }
+// A FORMAT OF THE PLAN'S (EMOM, AMRAP, circuit, class) ENDS ON THE SAME SCORE SHEET as one designed in the chat.
+const CircuitScoreSheet = lazyWithReload(() => import('@/components/timers/CircuitScoreSheet').then(m => ({ default: m.CircuitScoreSheet })))
+
+type Planned = { activity: string; targetRpe?: number; rounds?: { rounds: number; workSeconds: number; restSeconds: number }; reason?: string; duration?: number; format?: TrainingFormat }
 
 /** THE EFFORT QUESTION AT THE END, one tap logs it. Used on the day's card and in the round timer's own sheet. */
 /** `summary`: a round ENDED EARLY (11 Dec 2026) is logged as what was done, "4 of 5 rounds", never as the whole session. */
@@ -61,6 +68,24 @@ export function usePlannedRound(planned: Planned | null | undefined): 'none' | '
   return timers.isRoundComplete ? 'done' : 'mine'
 }
 
+/** The plan's circuit has ended: one button to its score, pre-filled from the timer. */
+function PlannedScore({ planned, config }: { planned: Planned; config: RoundConfig }) {
+  const { profileId, liveWeek } = useActiveSession()
+  const timers = useTimers()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <Button className="w-full min-h-11" data-testid="planned-score-open" onClick={() => setOpen(true)}>{CIRCUIT_SCORE_WORDS.save}</Button>
+      {open && profileId && (
+        <Suspense fallback={null}>
+          <CircuitScoreSheet open onOpenChange={setOpen} profileId={profileId} config={config} summary={finishedLogSummary(config, timers.roundTally)}
+            liveWeek={liveWeek ?? null} prescribedRpe={planned.targetRpe} title={splitActivity(planned.activity).name} onSaved={() => setOpen(false)} />
+        </Suspense>
+      )}
+    </>
+  )
+}
+
 export function PlannedRoundsStart({ planned, big = false }: { planned: Planned; big?: boolean }) {
   const { date } = useActiveSession()
   const timers = useTimers()
@@ -69,6 +94,7 @@ export function PlannedRoundsStart({ planned, big = false }: { planned: Planned;
   if (state === 'none' || !config) return null
   const openIt = () => { timers.setRoundFullScreen(true); window.location.hash = tabHash('tools') }
 
+  if (state === 'done' && timers.roundConfig && endsOnAScore(timers.roundConfig)) return <PlannedScore planned={planned} config={timers.roundConfig} />
   if (state === 'done' && timers.roundConfig) {
     return <PlannedRoundEffort planned={planned} config={timers.roundConfig} />
   }
@@ -94,8 +120,9 @@ export function PlannedRoundsStart({ planned, big = false }: { planned: Planned;
       }}
     >
       <Play className="size-4" />
-      {/* THE BIG START SAYS ONLY WHAT THE TAP DOES: the session's card shows the rounds above it. */}
-      {big ? startLabel(lead) : `${blockShape(config)} · ${startLabel(lead)}`}
+      {/* THE BIG START SAYS ONLY WHAT THE TAP DOES: the session's card shows the rounds above it, and a format's own line does
+          (repeated here it ran off both ends of the button, 22 Dec 2026). */}
+      {big || planned.format ? startLabel(lead) : `${blockShape(config)} · ${startLabel(lead)}`}
     </Button>
   )
 }

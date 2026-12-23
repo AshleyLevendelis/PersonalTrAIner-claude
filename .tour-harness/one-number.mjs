@@ -114,8 +114,10 @@ const READ = `(() => {
     .map(i => i.value || i.placeholder)
     .map(v => parseFloat(String(v).replace(/[^\\d.]/g, '')))
     .filter(n => Number.isFinite(n) && n > 0)
-  const note = (/Held at\\s*([\\d.]+)\\s*kg/i.exec(text) || [])[1]
-  const label = /from your last session/i.test(text)
+  const note = (/(?:Held at|Same)\\s*([\\d.]+)\\s*kg/i.exec(text) || [])[1]
+  // THE REASON IS SAID ONCE (22 Dec 2026): the chip's "from your last session" gives way where the note names last time's
+  // reps, so either one says where the number came from. Neither is the defect.
+  const label = /from your last session/i.test(text) || /Last time:\\s*\\d/i.test(text)
   return { found: true, headline, chips, prefills, note: note ? parseFloat(note) : null, label, text: text.replace(/\\s+/g, ' ').slice(0, 400) }
 })()`
 
@@ -231,15 +233,14 @@ if (marked.grid) {
     working.length > 0 && working.every(r => r.marker && r.marker.startsWith('last time')),
     working)
 
-  // The whole harm, inverted: a marker that names figures the boxes do not
-  // show is a second prescription, which is what she was reading in the first
-  // place. Every number in the marker must be in that row's own boxes.
+  // The whole harm, inverted: a marker naming another WEIGHT than the boxes is a second prescription, which is what he was
+  // reading in the first place. Its reps are what he did; the box asks for today's (the top of the range, 22 Dec 2026), so
+  // those are held to the log and not to the box.
   const mismatched = working.filter(r => {
-    if (!r.marker) return true
-    const nums = (r.marker.match(/[0-9]+(?:[.][0-9]+)?/g) || [])
-    return !nums.every(n => r.boxes.some(b => parseFloat(b) === parseFloat(n)))
+    const m = /last time ([\d.]+)\s?kg × (\d+)/.exec(r.marker ?? '')
+    return !m || !r.boxes.some(b => parseFloat(b) === parseFloat(m[1])) || Number(m[2]) !== target.reps
   })
-  check('8c. ...and every figure it names is a figure in that row’s own boxes',
+  check('8c. ...the weight it names is the one in that row’s own box, and the reps are the ones he did',
     working.length > 0 && mismatched.length === 0, mismatched)
 
   // A build-up number comes from the prescription and nowhere else, so a

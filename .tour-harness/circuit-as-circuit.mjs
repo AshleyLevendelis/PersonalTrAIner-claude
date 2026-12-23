@@ -7,7 +7,7 @@
 // the timer. Drives the real chat (a fake coach) and the real Exercise tab at 390x844.
 //   A. The chat: a hotel circuit, named by its real time, quiet cardio (no High Knees), put on today.
 //   B. Exercise: opened, it is ONE block. No set rows, no kg box, no gym pills.
-//   C. Logged without the timer: the score sheet, "Logged", the cardio row under its name, Finish.
+//   C. Logged without the timer: the score sheet; saving it finishes the workout, and Exercise says done with the score.
 //   D. Start: the round timer at the design's numbers, tagged with its name; back on Exercise, the round counter.
 //   E. A no-kit hotel workout that is not a circuit: its cardio picks are the no-kit ones.
 // NOT PROVEN HERE: the round timer's own end and its score sheet on Tools (verify:circuit-scoring).
@@ -158,15 +158,19 @@ const rv = await ev(`${q('[data-testid="score-rounds-value"]')}?.innerText?.trim
 check('C2. pre-filled with every round done', Number(rv) === c.rounds, rv)
 await shoot('circuit-c-score')
 check('C3. Save', await tapExpr(q('[data-testid="score-save"]')))
-const logged = await until(`${q('[data-testid="own-circuit-logged"]')}?.innerText?.replace(/\\s+/g, ' ').trim() ?? null`, 6000)
-check('C4. the block says it is logged, with the score', logged === `Logged · ${c.rounds} of ${c.rounds} rounds`, logged)
-const cardio = await ev(`(window.__fakeDb?.cardio_logs ?? []).filter(r => r.date === ${J(TODAY)}).map(r => r.activity_name)`)
-check('C5. the day has the circuit under its own name', (cardio ?? []).includes(plan?.name), { cardio, name: plan?.name })
-check('C6. no Start once it is logged', !(await ev(`!!${q('[data-testid="own-circuit-start"]')}`)))
-await shoot('circuit-c-logged')
-check('C7. Finish', await tapExpr(q('[data-testid="own-finish"]')))
+// THE SCORE CLOSES THE WORKOUT (22 Dec 2026): it used to wait for a Finish he could leave without tapping, and Exercise
+// went on offering Start.
 const doneLine = await until(`${q('[data-testid="own-done-line"]')}?.innerText?.trim() ?? null`, 6000)
-check('C8. the finish line names the circuit and its score', !!doneLine && doneLine.includes(plan?.name ?? '?') && doneLine.includes(`${c.rounds} of ${c.rounds} rounds`), doneLine)
+check('C4. the workout is finished by its score, the line naming both', !!doneLine && doneLine.includes(plan?.name ?? '?') && doneLine.includes(`${c.rounds} of ${c.rounds} rounds`), doneLine)
+const cardio = await ev(`(window.__fakeDb?.cardio_logs ?? []).filter(r => r.date === ${J(TODAY)}).map(r => r.activity_name)`)
+check('C5. the day has the circuit under its own name, once', (cardio ?? []).filter(n => n === plan?.name).length === 1, { cardio, name: plan?.name })
+await tapExpr(q('[data-testid="own-done-close"]'))
+const row = await until(`(() => { const r = [...document.querySelectorAll('[data-testid="own-day-workout"], [data-testid="own-today-done"]')].find(x => x.innerText.includes(${J(plan?.name ?? '?')})); return r ? r.innerText.replace(/\\s+/g, ' ') : null })()`, 6000)
+check('C6. Exercise says it is done, with the score, and offers no Start for it', /done/i.test(row ?? '') && (row ?? '').includes(`${c.rounds} of ${c.rounds} rounds`) && !(await ev(`!!${q('[data-testid="own-day-planned-start"]')}`)), row)
+check('C7. opened again it says Logged with the score, and has no Start and no Finish', await tapExpr(`[...document.querySelectorAll('[data-testid="own-day-workout"], [data-testid="own-today-done"]')].find(x => x.innerText.includes(${J(plan?.name ?? '?')}))`)
+  && /^Logged · /.test((await until(`${q('[data-testid="own-circuit-logged"]')}?.innerText?.replace(/\s+/g, ' ').trim() ?? null`, 6000)) ?? '') && !(await ev(`!!${q('[data-testid="own-circuit-start"]')} || !!${q('[data-testid="own-finish"]')}`)))
+check('C8. and the score can be changed from there', await ev(`!!${q('[data-testid="own-circuit-change"]')}`))
+await shoot('circuit-c-logged')
 
 console.log('\nD. START: the round timer at the design\'s numbers, then the round counter\n')
 const d = await ask('circuit', 'D')

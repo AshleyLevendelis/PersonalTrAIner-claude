@@ -152,6 +152,9 @@ for (let i = 0; i < 80; i++) {
   await clickAt(`document.querySelector('[data-next-set-button]')`); taps++
   // A second press inside a second is a thumb bounce and ignored (28 Nov 2026): a real next set waits longer than that.
   await wait(1100)
+  // A typed weight far from today's own number is asked about once before it is saved (22 Dec 2026, the 10 kg above under
+  // a 45 kg row): that press saved nothing, and the next one is his answer. It counts only when the question is on screen.
+  if ((await ev(`document.querySelector('[data-next-set-button]')?.textContent ?? ''`)).trim() === label && (await ev(`!!document.querySelector('[data-testid="weight-warning"]')`))) taps--
   if (await ev(`!!(${byText('/^Skip/')})`)) { await clickAt(byText('/^Skip/')); await wait(120) }
 }
 await wait(1200)
@@ -211,7 +214,7 @@ await until(() => ev(`document.querySelectorAll('[role="menuitem"]').length`), v
 await clickAt(`[...document.querySelectorAll('[role="menuitem"]')].find(m => /^Swap exercise/.test(m.textContent.trim()))`)
 await until(() => ev(`!!document.querySelector('[role="dialog"]')`), v => v === true, 30)
 await clickAt(`[...document.querySelectorAll('[role="dialog"] button')].find(b => /^Just get on with it/.test(b.textContent.trim()))`)
-const IN = await until(() => ev(`(() => { const b = [...document.querySelectorAll('[role="dialog"] button')].find(x => /compound|isolation/.test(x.textContent) && !/^(Show|Close|Machine busy)/.test(x.textContent.trim())); return b ? (b.querySelector('span,p,div')?.textContent ?? b.textContent).trim().split(/compound|isolation/)[0].trim() : null })()`), v => !!v, 40)
+const IN = await until(() => ev(`document.querySelector('[data-testid="swap-option"]')?.querySelector('p,span')?.textContent.trim() ?? null`), v => !!v, 40)
 check('the swap sheet opens with no signal and offers replacements', !!IN && IN !== OUT && (await crashed()) === false, { OUT, IN })
 await clickAt(`[...document.querySelectorAll('[role="dialog"] button')].find(x => x.textContent.trim().startsWith(${JSON.stringify(IN ?? '')}))`)
 await until(() => ev(`!![...document.querySelectorAll('[role="dialog"] button')].find(b => /^Just today/.test(b.textContent.trim()))`), v => v === true, 30)

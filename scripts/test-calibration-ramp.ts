@@ -539,7 +539,7 @@ const panelSrc = readFileSync('src/components/exercise/TodayPanel.tsx', 'utf8').
 check('source: the card hands Finish and the summary preview the SAME facts it drew the rows with (rampToday)', /onCalibrationSessionFinished\?\.\(\{ date: today, dayName: workout\.day, day: \{ liftEased: rampToday\.liftEased, adaptationsKnown \} \}\)/.test(panelSrc) && /planCalibrationAnchors\(mesocycle, profile, liveWeek, workout\.day, [^\n]*\{ liftEased: rampToday\.liftEased, adaptationsKnown \}\)/.test(panelSrc))
 // (The block-start offer is retired, 17 Dec 2026: the re-forecast that replaced it leaves the same slots to the ramp.)
 const offerSrc = readFileSync('src/lib/reforecast.ts', 'utf8').replace(/\/\/.*$/gm, '')
-const loop = offerSrc.slice(offerSrc.indexOf("if (blockStart && blockStart.days.some"), offerSrc.indexOf('const plan = planReforecast('))
+const loop = offerSrc.slice(offerSrc.indexOf("if (blockStart && blockStart.days.some"), offerSrc.indexOf('const plan = await planReforecast('))
 const doneSrc = readFileSync('src/lib/ramp-done.ts', 'utf8').replace(/\/\/.*$/gm, '')
 check('source: the re-forecast leaves a block-ramp slot to the ramp only where the ramp takes its place (his 12 Dec ruling; H2; item 8: ramp-done.ts, run below)', /if \(ex\.calibration_ramp === 'block' && await blockRampTakesOffersPlace\(reads, profile, ex, day\.day, rampDays, today\)\) owned\.add\(ex\.name\)/.test(loop) && /return rampHoldsToday\(ex, \{ isDeload: false, \.\.\.facts \}\)/.test(doneSrc) && /if \(adaptations == null \|\| last == null\) return NOT_KNOWN/.test(doneSrc))
 
@@ -731,10 +731,10 @@ const checkedSlot = await mainSlotLastDate(varFails, withVariation, '2026-09-01'
 const uncheckedSlot = await mainSlotLastDate(varFails, withVariation, '2026-09-01', '2026-10-01')
 check('item 1: a close variation\'s failed read REJECTS on the checked road (not known), and counts as nothing on the old one', checkedSlot === 'rejected' && uncheckedSlot === '2026-09-01', [withVariation, checkedSlot, uncheckedSlot])
 const storeSrc = readFileSync('src/lib/set-log-store.ts', 'utf8').replace(/\/\/.*$/gm, '')
-const lastFn = storeSrc.slice(storeSrc.indexOf('export async function getLastSessionSets('), storeSrc.indexOf('const pendingSets = loadPending()', storeSrc.indexOf('export async function getLastSessionSets(')))
+const lastFn = storeSrc.slice(storeSrc.indexOf('async function readLiftRows('), storeSrc.indexOf('function latestSessionOf(', storeSrc.indexOf('async function readLiftRows(')))
 check('source: the history read tells its caller when it answered from the queue alone (an error answer and a throw)', /if \(answered\.error\) opts\.onFail\?\.\(\)/.test(lastFn) && /if \(opts\.throwOnFail\) throw e\s*\n\s*opts\.onFail\?\.\(\)/.test(lastFn))
 const engSrc = readFileSync('src/lib/progression-engine.ts', 'utf8')
-check('source: the recommendation passes the failure on', /getLastSessionSets\(profileId, exerciseId, before, \{ onFail: ctx\.onReadFail \}\)/.test(engSrc))
+check('source: the recommendation passes the failure on', /lastSessionReader\(profileId, exerciseId, \{ onFail: ctx\.onReadFail \}\)/.test(engSrc))
 check('source: the offer reads the close variations through the same local-date read, and any failure is not known', /const ids = \[ex\.id \?\? getExerciseId\(ex\.name\), \.\.\.\(MAIN_LIFT_VARIATIONS\[ex\.name\] \?\? \[\]\)/.test(offerD) && /Promise\.all\(ids\.map\(id => reads\.liftLastDate\(id, date\)\)\)\.then\(r => r, \(\) => null\)/.test(offerD))
 // ITEMS 2 AND 5: the settle never lowers a row another road set, and a matched row lowered again keeps 'matched'.
 const roads = (arm1: Partial<Exercise>) => m.map(w => (w.block_number ?? 1) < 2 ? w : { ...w, days: w.days.map((d, i) => i === 0 ? { ...d, exercises: [

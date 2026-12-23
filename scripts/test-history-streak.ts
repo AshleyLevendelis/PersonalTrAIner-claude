@@ -124,7 +124,10 @@ async function main() {
   const dialog = strip(read('src/components/exercise/SessionHistoryDialog.tsx'))
   // RE-ANCHORED 29 Nov 2026: the delete's ⋮, question and line name the day through the same function too, so the
   // property is the two drawn titles (a session row and a cardio day), not a count of every call.
-  check('the dialog titles every row through that one function', (dialog.match(/>\{sessionTitle\(entry\)\}</g) ?? []).length === 2 && !/entry\.day \?\? entry\.splitType/.test(dialog))
+  // RE-ANCHORED 22 Dec 2026: the workout's name leads and the date sits beside it, both drawn by one `heading`, whose
+  // date is this function's in either shape.
+  const head = dialog.slice(dialog.indexOf('const heading ='), dialog.indexOf('const byExercise'))
+  check('the dialog titles every row through that one function', head.length > 100 && (head.match(/sessionTitle\(entry\)/g) ?? []).length === 2 && (dialog.match(/\{heading\(entry\)\}/g) ?? []).length === 2 && !/entry\.day \?\? entry\.splitType/.test(dialog))
   check('"1 set", not "1 sets"', /totalSets === 1 \? '' : 's'/.test(dialog) && !/\{entry\.totalSets\} sets/.test(dialog))
   const tools = strip(read('src/components/ToolsTab.tsx'))
   check('Tools counts sessions with the same function', /countSessions\(rows\)/.test(tools))

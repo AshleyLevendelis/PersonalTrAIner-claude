@@ -37,10 +37,13 @@ import {
   effectiveLoadingCeilingKg,
   isExternallyLoaded,
   labelModeForEntry,
+  loadingMode,
+  loadUnitWords,
+  plateStepKg,
   statedCeilingKg,
   type LoadLabelMode,
 } from './load-prescription'
-import type { ExerciseEntry } from './exercise-db'
+import { getExerciseEntry, type ExerciseEntry } from './exercise-db'
 import type { UserProfile } from './types'
 
 /**
@@ -181,4 +184,35 @@ export function prescribedRepsHigh(prescribed: string | null | undefined): numbe
   const nums = (prescribed ?? '').match(/\d+/g)
   if (!nums || !/^\s*\d+\s*(-\s*\d+)?\s*$/.test(prescribed ?? '')) return null
   return Math.max(...nums.map(Number))
+}
+
+/**
+ * A TYPED WEIGHT FAR FROM TODAY'S OWN NUMBER IS ASKED ABOUT, ONCE (22 Dec 2026), as an odd rep count is: 625 for 62.5, or
+ * 160 for 60, was saved without a word and next week was priced from it. More than 1.5 times today's number, or under
+ * half of it; and by more than two notches of the implement, so 4 kg against a 2 kg dumbbell is not a question. Never
+ * asked when it is near a set of the lift he has already logged today: that one was asked, and he said yes.
+ */
+const FAR_ABOVE_TODAY = 1.5
+const FAR_BELOW_TODAY = 0.5
+const NOTCHES_THAT_ARE_NEAR = 2
+const farFrom = (kg: number, refKg: number, notchKg: number): boolean =>
+  (kg > refKg * FAR_ABOVE_TODAY || kg < refKg * FAR_BELOW_TODAY) && Math.abs(kg - refKg) > NOTCHES_THAT_ARE_NEAR * notchKg
+
+export function typedWeightQuestion(input: {
+  typedKg: number
+  /** The number the card gives this set today; null when it gives none (nothing to compare with). */
+  todaysKg: number | null | undefined
+  /** The lift's working sets already logged today, in the same terms as the typed number (a belt's added kilos). */
+  loggedTodayKg: readonly number[]
+  exerciseName: string
+  /** The number is what hangs from the belt, not the weight of the lift. */
+  added?: boolean
+}): string | null {
+  const { typedKg, todaysKg, loggedTodayKg, exerciseName } = input
+  if (!(typedKg > 0) || todaysKg == null || !(todaysKg > 0)) return null
+  const entry = getExerciseEntry(exerciseName)
+  const notchKg = plateStepKg(entry ? loadingMode(entry) : 'stack')
+  if (![todaysKg, ...loggedTodayKg.filter(kg => kg > 0)].every(ref => farFrom(typedKg, ref, notchKg))) return null
+  const unit = input.added ? ' added' : loadUnitWords(exerciseName)
+  return `${trimKg(typedKg)} kg${unit}: is that right? Today's number is ${trimKg(todaysKg)} kg. Tap ✓ again to log it, or fix the number.`
 }

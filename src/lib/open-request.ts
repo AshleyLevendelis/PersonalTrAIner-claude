@@ -146,3 +146,16 @@ export function onOpenRequest(fn: () => void): () => void {
   window.addEventListener(OPEN_EVENT, fn)
   return () => window.removeEventListener(OPEN_EVENT, fn)
 }
+
+/** HOME'S START FOR A WORKOUT OF HIS OWN (22 Dec 2026): Exercise opens it, the way its own Start there does. */
+let ownWorkout: string | null = null
+export function requestOwnWorkout(name: string): void {
+  ownWorkout = name
+  window.location.hash = tabHash('exercise')
+  window.dispatchEvent(new CustomEvent(OPEN_EVENT))
+}
+export function takeOwnWorkoutRequest(): string | null {
+  const name = ownWorkout
+  ownWorkout = null
+  return name
+}

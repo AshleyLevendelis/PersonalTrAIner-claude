@@ -125,6 +125,23 @@ if (new URLSearchParams(location.search).has('clear-storage')) { try { localStor
 // page before instead, the page still open could write it back on its way out (verify:app-boot, 3 runs in 14, 4 Dec 2026).
 if (new URLSearchParams(location.search).has('drop-boot')) { try { localStorage.removeItem('fitplan_boot_v1') } catch { /* none */ } }
 setDevClockOverride(PROFILE_ID, ANCHOR_ISO)
+// ?clock-runs (22 Dec 2026, verify:rest-bar): the anchor's noon, RUNNING, so a rest counts down and ends as it does on a
+// phone. The page's own Date is the anchor plus the time since it loaded; `__clockAhead(seconds)` moves it on.
+if (new URLSearchParams(location.search).has('clock-runs')) {
+  const RealDate = Date
+  const startedAt = Date.now()
+  const noon = new RealDate(`${ANCHOR_ISO}T12:00:00`).getTime()
+  // Kept with the phone, so a reload carries on from the same moment.
+  let ahead = Number(localStorage.getItem('harness_clock_ahead')) || 0
+  class RunningDate extends RealDate {
+    constructor(...args: unknown[]) { super(...((args.length ? args : [noon + (RealDate.now() - startedAt) + ahead]) as [number])) }
+    static now() { return noon + (RealDate.now() - startedAt) + ahead }
+  }
+  globalThis.Date = RunningDate as unknown as DateConstructor
+  setDevClockOverride(PROFILE_ID, null)
+  ;(window as unknown as { __clockAhead: (s: number) => void }).__clockAhead = (s: number) => { ahead += s * 1000 }
+  window.addEventListener('pagehide', () => localStorage.setItem('harness_clock_ahead', String(ahead + (RealDate.now() - startedAt))))
+}
 // THE PAGE OWNS THE CLOCK (test:harness-clock): a driver that must see the NEXT MORNING without a reload (the app
 // re-opened, verify:coach-reopen) asks the page to move it, and reads the day it stands on from the page.
 ;(window as unknown as { __harnessToday: string; __nextMorning: (time: string) => string }).__harnessToday = ANCHOR_ISO
@@ -177,6 +194,8 @@ try {
       circuit: { stations: 4, rounds: 3, workSeconds: 40, restSeconds: 20 }, items: [
         { kind: 'cardio', key: 'c0', activity: 'Warm-up: march, arm circles, leg swings', minutes: '5' },
         { kind: 'lift', key: 'l1', name: 'Push-Ups', exerciseId: getExerciseId('Push-Ups'), sets: 3, reps: '40s', weight: '', restSeconds: 20 },
+        // All four of its moves, as the designer saves them (22 Dec 2026: it held one of the four, which no plan does).
+        ...['Split Squat (Bodyweight)', 'Plank', 'Towel Row'].map((name, k) => ({ kind: 'lift', key: `l${k + 2}`, name, exerciseId: getExerciseId(name), sets: 3, reps: '40s', weight: '', restSeconds: 20 })),
       ] }] : []),
   ]
   if (plans.length) try { localStorage.setItem(`fitplan_own_plans_v1:${PROFILE_ID}`, JSON.stringify(plans)) } catch { /* none */ }
@@ -185,12 +204,18 @@ try {
 // THE QA WALKER'S PEOPLE (11 Dec 2026): setup answers only, each a person a real coach would meet.
 const PERSONA = new URLSearchParams(location.search).get('persona')
 const PERSONAS: Record<string, Record<string, unknown>> = {
+  // Someone who said they enjoy HIIT, and circuits: the generator writes an EMOM and a circuit after lifting (verify:circuit-day).
+  'enjoys-hiit': { fitness_goal: 'conditioning', conditioning_preference: 'love', enjoyed_training: ['hiit'] },
+  'enjoys-circuits': { fitness_goal: 'conditioning', conditioning_preference: 'love', enjoyed_training: ['circuits'] },
   'home-beginner': { display_name: 'Jo', gender: 'female', age: 34, weight_kg: 68, height_cm: 165, training_experience: 'beginner',
     equipment_access: 'home_gym', training_style: 'hybrid', fitness_goal: 'fat_loss', session_duration_preference: '30-45' },
   'older-novice': { display_name: 'Pat', gender: 'male', age: 64, weight_kg: 84, height_cm: 175, training_experience: 'novice',
     equipment_access: 'full_gym', fitness_goal: 'functional', session_duration_preference: '45-60' },
   'pregnant': { display_name: 'Mia', gender: 'female', age: 31, weight_kg: 66, height_cm: 168, training_experience: 'intermediate',
     equipment_access: 'full_gym', fitness_goal: 'functional', health_conditions: ['pregnancy'], session_duration_preference: '45-60' },
+  // A novice whose third day (today, the anchor's Wednesday) holds an assisted pull-up. &assisted-short: last week he got
+  // 3, 2 and 1 reps on it and tapped Too hard (an INPUT; verify:weights-truth reads the help today's card then gives).
+  'assisted': { display_name: 'Ben', training_experience: 'novice', training_days: DAYS.map((day, i) => ({ day, available: [1, 2, 3, 5].includes(i) })) },
   'short': { display_name: 'Ravi', gender: 'male', age: 41, weight_kg: 77, height_cm: 180, training_experience: 'intermediate',
     equipment_access: 'full_gym', fitness_goal: 'hypertrophy', session_duration_preference: '20-30' },
 }
@@ -325,6 +350,28 @@ const reforecastSets = reforecastLift ? [1, 2, 3].map(n => ({
   set_number: n, weight_kg: reforecastLift.liftedKg, reps_completed: reforecastLift.reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
   completed_at: new Date(`${isoOf(new Date(anchorNowMs()))}T09:0${n}:00`).toISOString(), date: isoOf(new Date(anchorNowMs())),
 })) : []
+// ?pair-best: a dumbbell pair pressed at 22 a hand last week and 24 yesterday (an INPUT: what he lifted), so Home has a best
+// that is a per-hand number, the longest its half-width tile holds. verify:weights-truth.
+const pairBestSets = new URLSearchParams(location.search).has('pair-best') ? [[8, 22], [1, 24]].flatMap(([ago, kg]) => [1, 2, 3].map(n => ({
+  id: `pb${ago}-${n}`, user_id: PROFILE_ID, session_id: `ws-pair-${ago}`, exercise_id: getExerciseId('Neutral-Grip Dumbbell Press'), exercise_name: 'Neutral-Grip Dumbbell Press',
+  set_number: n, weight_kg: kg, reps_completed: 10, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'reps', rpe: null,
+  completed_at: `${isoOf(new Date(anchorNowMs() - ago * 86400000))}T10:0${n}:00.000Z`, date: isoOf(new Date(anchorNowMs() - ago * 86400000)),
+}))) : []
+const lastWeekToday = isoOf(new Date(anchorNowMs() - 7 * 86400000))
+const assistedSets = new URLSearchParams(location.search).has('assisted-short') ? [3, 2, 1].map((reps, i) => ({
+  id: `as${i}`, user_id: PROFILE_ID, session_id: 'ws-assisted', exercise_id: getExerciseId('Pull-Ups (Assisted)'), exercise_name: 'Pull-Ups (Assisted)',
+  set_number: i + 1, weight_kg: 0, reps_completed: reps, is_bodyweight: true, is_warmup: false, drop_index: 0, unit: 'reps', rpe: i === 2 ? 10 : null,
+  completed_at: `${lastWeekToday}T10:0${i}:00.000Z`, date: lastWeekToday,
+})) : []
+// ?past-logs=[{name, ago, sets: [[kg, reps], ...]}] (an INPUT, verify:weights-truth 5): what he lifted, days before today.
+const PAST_LOGS = JSON.parse(new URLSearchParams(location.search).get('past-logs') ?? '[]') as { name: string; ago: number; sets: [number, number][] }[]
+const pastOn = (ago: number) => isoOf(new Date(anchorNowMs() - ago * 86400000))
+const pastSets = PAST_LOGS.flatMap((p, k) => p.sets.map(([kg, reps], i) => ({
+  id: `past${k}-${i}`, user_id: PROFILE_ID, session_id: `ws-past${p.ago}`, exercise_id: getExerciseId(p.name), exercise_name: p.name,
+  set_number: i + 1, weight_kg: kg, reps_completed: reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'reps', rpe: null,
+  completed_at: `${pastOn(p.ago)}T10:0${i}:00.000Z`, date: pastOn(p.ago),
+})))
+const pastSessions = [...new Set(PAST_LOGS.map(p => p.ago))].map(ago => ({ id: `ws-past${ago}`, profile_id: PROFILE_ID, date: pastOn(ago), is_completed: true, felt: null, duration_minutes: 41 }))
 const testingSets = UNFINISHED_TESTING && testingLift ? [1, 2, 3].map(n => ({
   id: `tw${n}`, user_id: PROFILE_ID, session_id: 'ws-testing', exercise_id: getExerciseId(testingLift.name), exercise_name: testingLift.name,
   set_number: n, weight_kg: testingLift.printedKg + 20, reps_completed: testingLift.reps, is_bodyweight: false, is_warmup: false, drop_index: 0, unit: 'kg', rpe: null,
@@ -421,8 +468,9 @@ const db: Db = {
     { id: 'm1', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 86400000)), weight_kg: WEIGH },
     { id: 'm2', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 5 * 86400000)), weight_kg: 80.4 },
   ],
-  daily_steps: [], water_logs: [], exercise_set_logs: [...reforecastSets, ...seenLoadedSets, ...testingSets, ...weekDoneSets, ...blockHalfSets, ...runDownSets],
+  daily_steps: [], water_logs: [], exercise_set_logs: [...pastSets, ...pairBestSets, ...assistedSets, ...reforecastSets, ...seenLoadedSets, ...testingSets, ...weekDoneSets, ...blockHalfSets, ...runDownSets],
   workout_sessions: [
+    ...pastSessions,
     ...blockHalfSessions,
     ...(reforecastSets.length ? [{ id: 'ws-reforecast', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs())), is_completed: false, felt: null }] : []),
     ...runDownSessions,

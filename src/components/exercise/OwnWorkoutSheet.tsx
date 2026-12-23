@@ -19,12 +19,14 @@ import type { EquipmentAccess, UserProfile } from '@/lib/types'
 import { UnplannedCardioEntry, type CardioPick } from './CardioSetRow'
 import { tickOwnSet } from '@/lib/own-workout-tick'
 import { ownCircuitView, ownCircuitScore } from '@/lib/own-circuit'
-import { circuitScores, scoreLine } from '@/lib/circuit-score'
+import { circuitScores, subscribeCircuitScores } from '@/lib/circuit-score'
+import { RestBar } from '@/components/RestBar'
+import type { RestNext } from '@/lib/session-next'
 import { OwnCircuitBlock } from './OwnCircuitBlock'
 import {
   type OwnWorkout, type OwnLift, type OwnCardio, type OwnItem,
-  saveOwnWorkout, removeOwnWorkout, newOwnLift, withAnotherSet, newOwnCardio, setIsSavable,
-  readWeight, readReps, ownSetUnit, hasAnythingSaved, ownWorkoutSummary, stepOwnRest, restWords,
+  saveOwnWorkout, removeOwnWorkout, ownWorkoutsOn, newOwnLift, withAnotherSet, newOwnCardio, setIsSavable,
+  readWeight, readReps, ownSetUnit, hasAnythingSaved, ownWorkoutSummary, stepOwnRest, restWords, ownRestKey,
 } from '@/lib/own-workout'
 
 /**
@@ -57,8 +59,9 @@ export default function OwnWorkoutSheet({
   const [done, setDone] = useState<string | null>(null)
   // A DESIGNED CIRCUIT IS ONE BLOCK (own-circuit.ts): its stations are never drawn as a card of sets each.
   const circuit = useMemo(() => ownCircuitView(w), [w])
-  const [circuitTick, setCircuitTick] = useState(0)
-  const circuitScore = useMemo(() => (circuit ? ownCircuitScore(circuitScores(profileId), circuit) : null), [circuit, profileId, circuitTick])
+  const [scoresAt, setScoresAt] = useState(0)
+  useEffect(() => subscribeCircuitScores(() => setScoresAt(n => n + 1)), [])
+  const circuitScore = useMemo(() => (circuit ? ownCircuitScore(circuitScores(profileId), circuit) : null), [circuit, profileId, scoresAt])
   const savedAnything = hasAnythingSaved(w) || !!circuitScore
   // THE SET NUMBERS ALREADY USED ON THAT DATE, by exercise: today from the session's own logs, a past day read once.
   const [pastTaken, setPastTaken] = useState<Map<string, number[]> | null>(null)
@@ -143,7 +146,7 @@ export default function OwnWorkoutSheet({
 
   // ---- live: finish ----
   const finish = async () => {
-    if (!savedAnything) { setNote(circuit ? 'Run the circuit or log it first, or close it.' : 'Tick a set or a cardio first, or close it.'); return }
+    if (!savedAnything) { setNote('Tick a set or a cardio first, or close it.'); return }
     setSaving(true)
     const now = getAppNow(profileId)
     const marked = await markDay(now)
@@ -151,7 +154,7 @@ export default function OwnWorkoutSheet({
     update(next)
     session.refresh()
     setSaving(false)
-    const what = circuitScore ? `${next.name} · ${scoreLine(circuitScore.score)}` : ownWorkoutSummary(next)
+    const what = ownWorkoutSummary(next)
     setDone(marked ? `Saved · ${what}` : `Saved · ${what}. The day couldn't be marked trained yet; it will once you have signal.`)
   }
 
@@ -223,26 +226,36 @@ export default function OwnWorkoutSheet({
         aria-label="Workout name"
         data-testid="own-name"
         value={w.name}
+        // Its score, log and day are kept under this name: once scored it stays.
+        readOnly={!!circuitScore}
         onChange={e => update({ ...w, name: e.target.value })}
         className="mt-1 h-11 border-0 bg-transparent px-0 text-[1.75rem] font-bold tracking-[-.02em] focus-visible:ring-0"
       />
-      {!live && <p className="text-[0.8125rem] text-muted-foreground" data-testid="own-after-line">Type what you did. Save writes it to {dayLabel}.</p>}
+      {!live && !circuit && <p className="text-[0.8125rem] text-muted-foreground" data-testid="own-after-line">Type what you did. Save writes it to {dayLabel}.</p>}
 
       {circuit ? (
         <div className="mt-4">
           <OwnCircuitBlock profileId={profileId} view={circuit} live={live} weekNumber={weekNumber} onLeave={onClose}
-            onLogged={() => { setNote(null); setCircuitTick(n => n + 1) }}
+            // THE SCORE CLOSES THE WORKOUT (circuit-day.ts), by this road as by the timer's: nothing left to Finish, and
+            // never the design's seconds written to a past day as reps (22 Dec 2026). The store holds the finished copy.
+            onLogged={(record, line) => {
+              setNote(record ? null : line)
+              const kept = ownWorkoutsOn(profileId, w.date).find(x => x.id === w.id)
+              if (kept) setW(kept)
+              if (record) setDone(line)
+              else if (!kept) onClose()
+            }}
             onRemove={savedAnything ? undefined : () => { removeOwnWorkout(profileId, w.id); onClose() }} />
         </div>
       ) : (<>
       <div className="mt-4 flex flex-col gap-3">
         {w.items.map(item => item.kind === 'lift'
-          ? <LiftCard key={item.key} lift={item} live={live} restOn={session.restLabel === restKey(w, item)} restRemainingMs={session.restRemainingMs}
+          ? <LiftCard key={item.key} lift={item} live={live} restOn={session.restLabel === ownRestKey(w.id, item.key)} restRemainingMs={session.restRemainingMs} restTotalMs={session.restTotalMs}
               onChange={next => updateItem(item.key, () => next)}
               onTick={i => tickSet(item, i)}
               onAddSet={() => updateItem(item.key, it => withAnotherSet(it as OwnLift, taken((it as OwnLift).exerciseId)))}
               onRemove={item.sets.some(s => s.done) ? undefined : () => removeItem(item.key)}
-              onStartRest={() => session.startRest(restKey(w, item), item.restSeconds)}
+              onStartRest={() => session.startRest(ownRestKey(w.id, item.key), item.restSeconds, undefined, ownRestNext(item))}
               onRestAdjust={d => session.adjustRest(d)}
               onRestDone={() => session.dismissRest()} />
           : <OwnCardioBlock key={item.key} cardio={item} live={live} date={w.date} presets={cardioPresetsFor(w.noGym ? null : equipmentAccess)}
@@ -269,19 +282,25 @@ export default function OwnWorkoutSheet({
 
       {note && <p className="mt-3 text-[0.8125rem] text-foreground" role="status" data-testid="own-note">{note}</p>}
 
+      {/* A CIRCUIT HAS ONE WAY TO BE LOGGED, ITS SCORE: no second button that saves or finishes something else. */}
       <div className="mt-5 pb-8">
-        <button type="button" disabled={saving} className={PRIMARY_CTA_CLASS} style={PRIMARY_CTA_STYLE}
+        {circuit ? (
+          <button type="button" data-testid="own-circuit-close" onClick={close} className="flex min-h-12 w-full items-center justify-center rounded-2xl border text-[0.9375rem] font-semibold">
+            {circuitScore ? 'Done' : 'Close'}
+          </button>
+        ) : <button type="button" disabled={saving} className={PRIMARY_CTA_CLASS} style={PRIMARY_CTA_STYLE}
           data-testid={live ? 'own-finish' : 'own-save'} onClick={() => { void (live ? finish() : saveAfter()) }}>
           {saving ? 'Saving…' : live ? 'Finish workout' : 'Save workout'}
-        </button>
+        </button>}
       </div>
     </Shell>
   )
 }
 
-/** One rest per lift at a time: the label the session's one rest timer carries, so this card knows the rest is its own. */
-function restKey(w: OwnWorkout, lift: OwnLift): string {
-  return `own:${w.id}:${lift.key}`
+/** What a rest in this lift leads into: its next open set, as the card numbers them. */
+function ownRestNext(lift: OwnLift): RestNext {
+  const at = lift.sets.findIndex(s => !s.done)
+  return { kind: 'own', name: lift.name, set: at >= 0 ? at + 1 : null }
 }
 
 function Shell({ children, onClose, dayLabel, live, name, startedAtIso, profileId }: { children: React.ReactNode; onClose: () => void; dayLabel: string; live: boolean; name: string; startedAtIso?: string | null; profileId: string }) {
@@ -318,17 +337,18 @@ function Elapsed({ fromIso, nowMs }: { fromIso: string; nowMs: () => number }) {
   return <span className="tabular-mono text-[0.875rem] text-muted-foreground" data-testid="own-elapsed">{h > 0 ? `${h}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`}</span>
 }
 
-function LiftCard({ lift, live, restOn, restRemainingMs, onChange, onTick, onAddSet, onRemove, onStartRest, onRestAdjust, onRestDone }: {
-  lift: OwnLift; live: boolean; restOn: boolean; restRemainingMs: number | null
+function LiftCard({ lift, live, restOn, restRemainingMs, restTotalMs, onChange, onTick, onAddSet, onRemove, onStartRest, onRestAdjust, onRestDone }: {
+  lift: OwnLift; live: boolean; restOn: boolean; restRemainingMs: number | null; restTotalMs: number | null
   onChange: (l: OwnLift) => void; onTick: (i: number) => void; onAddSet: () => void; onRemove?: () => void
   onStartRest: () => void; onRestAdjust: (d: number) => void; onRestDone: () => void
 }) {
+  const card = useRef<HTMLDivElement | null>(null)
   const lastDone = lift.sets.reduce((at, s, i) => (s.done ? i : at), -1)
   const setField = (i: number, field: 'weight' | 'reps', v: string) => onChange({ ...lift, sets: lift.sets.map((s, j) => (j === i ? { ...s, [field]: v } : s)) })
   const removeSet = (i: number) => onChange({ ...lift, sets: lift.sets.filter((_, j) => j !== i) })
   const amount = ownSetUnit(lift.name)
   return (
-    <div className="rounded-2xl bg-card p-3.5" data-testid="own-lift" data-name={lift.name}>
+    <div ref={card} className="rounded-2xl bg-card p-3.5" data-testid="own-lift" data-name={lift.name}>
       <div className="flex items-start justify-between gap-2">
         <p className="text-[1rem] font-semibold leading-tight">{lift.name}</p>
         {onRemove && <button type="button" aria-label={`Remove ${lift.name}`} className="flex size-9 items-center justify-center text-muted-foreground" onClick={onRemove}><Trash2 className="size-4" aria-hidden /></button>}
@@ -338,10 +358,10 @@ function LiftCard({ lift, live, restOn, restRemainingMs, onChange, onTick, onAdd
           <div key={s.setNumber} className="flex items-center gap-2" data-testid="own-set" data-done={s.done ? 'true' : 'false'}>
             <span className="w-11 shrink-0 text-[0.75rem] text-muted-foreground">Set {i + 1}</span>
             <Input inputMode="decimal" aria-label={`${lift.name} set ${i + 1} weight`} placeholder="kg" value={s.weight} disabled={s.done}
-              data-testid="own-weight" onChange={e => setField(i, 'weight', e.target.value)} className="h-11 w-[84px] text-center tabular-mono border bg-[color:var(--surface-deep)]" />
+              data-testid="own-weight" data-set-box="" onChange={e => setField(i, 'weight', e.target.value)} className="h-11 w-[84px] text-center tabular-mono border bg-[color:var(--surface-deep)]" />
             <span className="text-muted-foreground">×</span>
             <Input inputMode="numeric" aria-label={`${lift.name} set ${i + 1} ${amount.word}`} placeholder={amount.placeholder} value={s.reps} disabled={s.done}
-              data-testid="own-reps" onChange={e => setField(i, 'reps', e.target.value)} className="h-11 w-[72px] text-center tabular-mono border bg-[color:var(--surface-deep)]" />
+              data-testid="own-reps" data-set-box="" onChange={e => setField(i, 'reps', e.target.value)} className="h-11 w-[72px] text-center tabular-mono border bg-[color:var(--surface-deep)]" />
             {live ? (
               <button type="button" aria-label={s.done ? `Undo ${lift.name} set ${i + 1}` : `Save ${lift.name} set ${i + 1}`} aria-pressed={s.done}
                 data-testid="own-tick" onClick={() => onTick(i)}
@@ -357,15 +377,13 @@ function LiftCard({ lift, live, restOn, restRemainingMs, onChange, onTick, onAdd
           </div>
         ))}
       </div>
-      {/* YOUR OWN REST, after a ticked set: the length is his and stays for the next set; Start runs it, Done ends it. */}
+      {/* YOUR OWN REST, after a ticked set: the length is his and stays for the next set; Start runs it, Skip ends it. */}
       {live && lastDone >= 0 && (
         restOn && restRemainingMs != null ? (
-          <div className="mt-2.5 flex items-center gap-2 rounded-xl px-3 py-2" style={{ background: 'rgba(var(--glow-rgb), .10)' }} data-testid="own-rest-running">
-            <span className="text-[0.8125rem] text-muted-foreground">Rest</span>
-            <span className="tabular-mono text-[1.125rem] font-bold" data-testid="own-rest-left">{clock(restRemainingMs)}</span>
-            <button type="button" aria-label="15 seconds less rest" className="ml-auto min-h-11 px-2 text-[0.8125rem]" onClick={() => onRestAdjust(-15)}>−15</button>
-            <button type="button" aria-label="15 seconds more rest" className="min-h-11 px-2 text-[0.8125rem]" onClick={() => onRestAdjust(15)}>+15</button>
-            <button type="button" className="min-h-11 px-2 text-[0.8125rem] font-semibold text-primary-text" data-testid="own-rest-done" onClick={onRestDone}>Done</button>
+          <div className="mt-2.5">
+            <RestBar shape="card" testId="own-rest-running" leftMs={restRemainingMs} totalMs={restTotalMs} next={ownRestNext(lift)}
+              onAdjust={onRestAdjust} onEnd={onRestDone}
+              onGo={() => { const tick = card.current?.querySelector<HTMLElement>('[data-done="false"] [data-testid="own-tick"]'); tick?.scrollIntoView({ block: 'center' }); tick?.focus({ preventScroll: true }); onRestDone() }} />
           </div>
         ) : (
           <div className="mt-2.5 flex items-center gap-1.5" data-testid="own-rest">
@@ -382,12 +400,6 @@ function LiftCard({ lift, live, restOn, restRemainingMs, onChange, onTick, onAdd
       </button>
     </div>
   )
-}
-
-function clock(ms: number): string {
-  const over = ms < 0
-  const s = Math.ceil(Math.abs(ms) / 1000)
-  return `${over ? '+' : ''}${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
 /**

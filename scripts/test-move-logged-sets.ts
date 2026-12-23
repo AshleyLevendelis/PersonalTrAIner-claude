@@ -56,6 +56,14 @@ console.log('\n2. After sets already there; build-ups and drops keep their kind'
   check('the drop is not counted as a set', plan.working === 2, plan.working)
 }
 
+{
+  // A CIRCUIT'S SETS ARE ITS SCORE'S (22 Dec 2026): moved, they became ordinary sets of the other lift.
+  const circuit = [101, 102].map(n => row(CURL, n, 10, 20, { circuit: true }))
+  const plan = planMoveLoggedSets([...circuit, row(CURL, 1, 25, 14)], [], to, ctx)
+  check('a circuit\'s sets stay with their circuit: only his own set moves, or is deleted', plan?.writes.length === 1 && plan.writes[0].weightKg === 25 && plan.deletes.length === 1 && plan.deletes[0].setNumber === 1 && plan.before.length === 1, plan)
+  check('...and with only a circuit\'s sets there is nothing to move', planMoveLoggedSets(circuit, [], to, ctx) === null)
+}
+
 console.log('\n3. Nothing to move, or the same exercise: no plan')
 check('no sets', planMoveLoggedSets([], [], to, ctx) === null)
 check('the same exercise', planMoveLoggedSets(curl, [], { exerciseId: getExerciseId(CURL), exerciseName: CURL }, ctx) === null)

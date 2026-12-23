@@ -172,23 +172,25 @@ const readT12 = () => ev(`(() => {
   const br = b.getBoundingClientRect(), tr = tail ? tail.getBoundingClientRect() : null
   return {
     label: b.getAttribute('aria-label'), head: head?.textContent ?? null, tail: tail?.textContent ?? null,
-    headCut: !!head && head.scrollWidth > head.clientWidth + 1,
-    tailWhole: !!tail && tail.scrollWidth <= tail.clientWidth + 1 && tr.right <= br.right + 0.5 && tr.left >= br.left - 0.5,
+    // More than one line of it: too long for this phone, and nothing on the button is cut (22 Dec 2026: the lift's name was).
+    long: !!head && b.querySelector('span').getBoundingClientRect().height > 1.6 * parseFloat(getComputedStyle(b.querySelector('span')).lineHeight),
+    headWhole: !!head && b.scrollWidth <= b.clientWidth + 1 && (r => r.right <= br.right + 0.5 && r.left >= br.left - 0.5 && r.top >= br.top - 0.5)(head.getBoundingClientRect()),
+    tailWhole: !!tail && tr.bottom <= br.bottom + 0.5 && tr.right <= br.right + 0.5 && tr.left >= br.left - 0.5,
   }
 })()`)
 // Today opens with movement prep ("Band Pull-Aparts × 10", short enough to fit). Log sets with the button itself, as she
 // would, until it reaches a loaded lift whose label is too long for this phone.
 let t12 = await readT12()
 let t12taps = 0
-while (t12 && !(t12.headCut && /kg/.test(t12.tail ?? '')) && t12taps < 25) {
+while (t12 && !(t12.long && /kg/.test(t12.tail ?? '')) && t12taps < 25) {
   await tapSelector('[data-next-set-button]')
   t12taps++
   t12 = await readT12()
 }
 check('T12a. the button is there, with the numbers in their own part', !!t12 && !!t12.tail && /\d/.test(t12.tail), t12)
-check('T12b. the label is long enough on this phone that something must give (the fixture binds)', !!t12 && t12.headCut === true, t12)
-check('T12c. ...and what gives is the lift name: the weight and reps are shown whole, inside the button', !!t12 && t12.tailWhole === true, t12)
-check('T12d. a screen reader still hears the whole label', !!t12 && t12.label === (t12.head ?? '') + (t12.tail ?? ''), t12)
+check('T12b. the label is long enough on this phone that something must give (the fixture binds)', !!t12 && t12.long === true, t12)
+check('T12c. ...and nothing does: the lift, the weight and the reps are all shown whole, inside the button', !!t12 && t12.tailWhole === true && t12.headWhole === true, t12)
+check('T12d. a screen reader still hears the whole label', !!t12 && t12.label.replace(/\s+/g, ' ') === `${t12.head ?? ''}${/^:/.test(t12.tail ?? '') ? '' : ' '}${t12.tail ?? ''}`, t12)
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
 
 console.log('\nT11. A peeked rest day\'s way back is a real 44px button, and it goes back\n')

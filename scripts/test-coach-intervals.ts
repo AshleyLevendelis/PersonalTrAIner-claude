@@ -60,7 +60,9 @@ check('a full round beats a timer word in the same reply (the numbers are the mo
 
 // §4 The chat draws the button from the coach's own words and starts that round (source; the driver taps it)
 const src = readFileSync('src/components/ChatAssistant.tsx', 'utf8').replace(/\/\/.*$/gm, '')
-check('a coach bubble is read with parseTimerSuggestion(, only a coach bubble, and only the last one', /msg\.role === 'assistant' && i === messages\.length - 1 \? parseTimerSuggestion\(msg\.content\)/.test(src))
+check('a coach bubble is read with parseTimerSuggestion(, only a coach bubble, only the last one, and never under a workout the app offers or set up ("4 rounds for time" is its name)',
+  /const designed = msg\.pendingAction\?\.kind === 'propose_own_workout' \|\| msg\.receipt\?\.kind === 'propose_own_workout'/.test(src)
+  && /msg\.role === 'assistant' && i === messages\.length - 1 && !designed \? parseTimerSuggestion\(msg\.content\)/.test(src))
 check('a stopwatch or lap timer starts in one step (startClock()', /timers\.startClock\(/.test(src))
 check('...and never over a live round or any running timer (it is opened instead)', /const liveTimer: LiveTimer \| null = roundLive \? 'round'/.test(src) && /if \(liveTimer\) \{ openTimers\(\); return \}/.test(src))
 const coach = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')

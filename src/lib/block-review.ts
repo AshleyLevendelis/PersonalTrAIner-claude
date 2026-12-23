@@ -23,6 +23,7 @@ import { getActiveMesocycleWeek } from './calculations'
 import { getExerciseHistory, type ExerciseHistorySession } from './exercise-history'
 import { getExerciseId, getExerciseEntry } from './exercise-db'
 import { isMainLiftSlot } from './mesocycle-edit'
+import { kgWords } from './load-prescription'
 import { writeBlockWeight } from './block-weight'
 import { saveMesocycleWeek } from './mesocycle-persistence'
 
@@ -118,6 +119,18 @@ export function getWeekDateRange(planCreatedAt: string, weekNumber: number): { s
   return { start: toDateStr((weekNumber - 1) * 7), end: toDateStr(weekNumber * 7) }
 }
 
+/**
+ * WHAT WAS DONE IN A BLOCK'S LOADING WEEKS (22 Dec 2026), by date: its deload and testing weeks are read past. A deload is
+ * light on purpose and a testing week is a search, so neither says whether a lift moved, and neither is a weight to hold
+ * at. One filter for the stall, the held weight, "his lifts went down" and the re-forecast.
+ */
+export function onLoadingWeeks<T extends { date: string }>(items: readonly T[], mesocycle: readonly MesocycleWeek[], planCreatedAt: string, blockNumber: number): T[] {
+  const ranges = mesocycle
+    .filter(w => w.block_number === blockNumber && !w.is_deload && !w.isCalibrationWeek)
+    .map(w => getWeekDateRange(planCreatedAt, w.week_number))
+  return items.filter(s => ranges.some(r => s.date >= r.start && s.date < r.end))
+}
+
 export interface BlockReviewResult {
   mesocycle?: MesocycleWeek[]
   messages: string[]
@@ -161,7 +174,7 @@ export async function checkForBlockReview(
     return { messages: [] }
   }
 
-  const { start, end } = getBlockDateRange(planCreatedAt, currentWeek.block_number - 1)
+  const endedBlock = currentWeek.block_number - 1
 
   let workingMesocycle = mesocycle
   const messages: string[] = []
@@ -174,8 +187,10 @@ export async function checkForBlockReview(
       if (ex.block_hold_note) continue // already reviewed for this block
 
       const exerciseId = ex.id ?? getExerciseId(ex.name)
-      const allSessions = await getExerciseHistory(profileId, exerciseId)
-      const sessionsInBlock = allSessions.filter(s => s.date >= start && s.date < end)
+      // LOADING WEEKS ONLY, AND NEVER A CIRCUIT'S SETS (22 Dec 2026): his press stuck at 40 was held at 27.5, the deload's
+      // weight, and once at the 20 kg of a Saturday circuit.
+      const allSessions = await getExerciseHistory(profileId, exerciseId, undefined, { progression: true })
+      const sessionsInBlock = onLoadingWeeks(allSessions, mesocycle, planCreatedAt, endedBlock)
       if (!didExerciseStallInBlock(sessionsInBlock)) continue
 
       const heldWeightKg = lastLoggedWeight(sessionsInBlock)
@@ -187,7 +202,7 @@ export async function checkForBlockReview(
       const entry = getExerciseEntry(ex.name)
       if (!entry) continue
 
-      const note = `Held steady at ${heldWeightKg}kg — no real progress last block. You can log heavier if it feels right; this is a starting point, not a limit.`
+      const note = `Held steady at ${kgWords(ex.name, heldWeightKg)} — no real progress last block. You can log heavier if it feels right; this is a starting point, not a limit.`
       const dayName = day.day
       const exerciseName = ex.name
 

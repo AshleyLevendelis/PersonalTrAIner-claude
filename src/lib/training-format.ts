@@ -4,6 +4,7 @@
 // ---------------------------------------------------------------------------
 import type { TrainingFormat, WorkoutDay } from './types'
 import { WORKOUT_TYPE_WORDS as W } from './coach-voice'
+import { isSensibleRoundConfig, type RoundConfig } from './timer-engine'
 
 /** The card's "how" line for a format (coach-voice.ts words). */
 export function formatHow(f: TrainingFormat): string {
@@ -26,6 +27,34 @@ export function formatActivity(f: TrainingFormat): string {
 export function formatRounds(f: TrainingFormat): { rounds: number; workSeconds: number; restSeconds: number } | undefined {
   if (f.kind === 'amrap' || f.kind === 'emom') return undefined
   return { rounds: f.rounds, workSeconds: f.workSeconds, restSeconds: f.restSeconds }
+}
+
+/**
+ * WHAT THE ROUND TIMER RUNS FOR IT, STATIONS NAMED (the audit of 22 Dec 2026: the plan's own EMOM, AMRAP and circuit were
+ * a plain 14-minute countdown). An EMOM is a minute a station in turn with its reps; an AMRAP counts its minutes down with
+ * a rounds tally; a circuit, a Tabata and a class run at their work and rest. `at`: his change for today to the rounds or
+ * seconds (planned-rounds.ts), which keeps the stations.
+ */
+export function formatRoundConfig(f: TrainingFormat, at?: { rounds: number; workSeconds: number; restSeconds: number } | null): RoundConfig | null {
+  const stations = [...f.stations]
+  if (stations.length === 0) return null
+  const targets = f.reps && !f.eased ? { targets: stations.map(() => `${f.reps} reps`) } : {}
+  if (f.kind === 'amrap' && !f.eased) return { rounds: 1, workSeconds: f.minutes * 60, restSeconds: 0, style: 'amrap', stations, ...targets }
+  if (f.kind === 'emom' && !f.eased) return { rounds: f.minutes, workSeconds: 60, restSeconds: 0, style: 'emom', stations, ...targets }
+  const r = at ?? { rounds: f.rounds, workSeconds: f.workSeconds, restSeconds: f.restSeconds }
+  if (!isSensibleRoundConfig(r)) return null
+  // A class works its first four stations over before the next four: each interval says which one it is.
+  const blocks = f.kind === 'class' && !f.eased ? Math.max(1, f.blocks ?? 1) : 1
+  if (blocks > 1 && r.rounds % stations.length === 0) {
+    const inBlock = Math.ceil(stations.length / blocks)
+    const per = Math.floor(r.rounds / blocks)
+    const stationOrder = Array.from({ length: r.rounds }, (_, i) => {
+      const b = Math.min(blocks - 1, Math.floor(i / per)), here = Math.min(inBlock, stations.length - b * inBlock)
+      return b * inBlock + ((i - b * per) % here)
+    })
+    return { ...r, stations, stationOrder }
+  }
+  return { ...r, stations }
 }
 
 /** The same stations at an easy, conversational effort (the hard-day budget's easing keeps his format). */

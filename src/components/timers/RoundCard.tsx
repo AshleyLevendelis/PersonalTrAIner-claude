@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { useTimers, ROUND_LEAD_IN_SECONDS } from '@/hooks/useTimers'
 import { FIELD, roundPhaseOf, formatRemaining } from '@/components/timers/round-phase'
 import {
-  roundSubline, roundHeadline, roundDoneLabel, roundStyleOf, roundLogSummary, roundEndedEarlySummary,
+  roundSubline, roundHeadline, roundDoneLabel, roundStyleOf, roundEndedEarlySummary, roundNow, roundMoves, finishedLogSummary,
   describeRoundPreset, protocolNameOf, presetForConfig, secondsPhrase,
   totalRoundSeconds, leadInMsOf, sessionRoundNumber, sessionTotalRounds, isScoredBlock, scoredClockMs, scoredLogSummary,
   type RoundConfig, type RoundLogSummary,
@@ -41,8 +41,19 @@ import {
 const CLOCK_TINT: Record<string, string> = {
   ready: 'var(--num-hero)',
   work: 'var(--num-hero)',
-  rest: 'color-mix(in srgb, var(--role-warn) 22%, white)',
-  done: 'color-mix(in srgb, var(--destructive) 22%, white)',
+  rest: 'var(--phase-rest-clock)',
+  done: 'var(--phase-done-clock)',
+}
+
+/** The phase's WORDS on the card: its fill is made to be printed on, and on a light card three of the four were not
+ *  readable as writing (22 Dec 2026). */
+const EYEBROW: Record<string, string> = {
+  idle: 'var(--muted-foreground)',
+  ready: 'var(--foreground)',
+  // Darkened a step: 10.5px over the phase's own tint measured 4.43-4.47:1 on Golden, Teal and Glacier.
+  work: 'color-mix(in srgb, var(--primary-text) 78%, var(--foreground))',
+  rest: 'var(--phase-rest-text)',
+  done: 'var(--phase-done-clock)',
 }
 
 /** The idle edge — present but quiet, so the card reads as waiting rather than off. */
@@ -99,6 +110,9 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
   const scored = isScoredBlock(config)
   const isForTime = roundStyleOf(config) === 'fortime'
   const tally = timers.roundTally
+  // WHAT TO DO NOW, read once for the card and the full screen (timer-engine.ts roundNow).
+  const now = phase === 'idle' ? { move: null, next: null, place: null, count: null } : roundNow(config, phase, timers.currentRound, tally)
+  const moves = scored && phase !== 'idle' ? roundMoves(config) : []
   const phaseWord = roundStyleOf(config) === 'emom' || scored ? '' : phase === 'rest' ? ' · rest' : ' · work'
   const totalRounds = sessionTotalRounds(config)
   const noun = roundStyleOf(config) === 'emom' ? 'intervals' : 'rounds'
@@ -107,7 +121,8 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
     : phase === 'done'
       ? roundDoneLabel(config)
       : phase === 'ready' ? 'Get ready'
-        : `${roundHeadline(config, timers.currentRound)}${phaseWord}${roundStyleOf(config) === 'amrap' ? ` · ${tally} ${tally === 1 ? 'round' : 'rounds'}` : ''}`
+        : now.place ? `${now.place}${phase === 'rest' ? ' · rest' : ''}`
+          : `${roundHeadline(config, timers.currentRound)}${phaseWord}${now.count ? ` · ${now.count}` : ''}`
 
   const preset = presetForConfig(config)
 
@@ -138,7 +153,7 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
       // fixed there: no reset until the write lands, and no offer to log at
       // all when nothing can record it.
       if (!onLogSession) { timers.reset(); return }
-      onLogSession(scored ? scoredLogSummary(config, { elapsedSeconds: config.workSeconds, tally }) : roundLogSummary(config))
+      onLogSession(finishedLogSummary(config, tally))
       return
     }
     if (forTimeDone) { logScored(); return }
@@ -168,7 +183,7 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
       data-round-card-hero={hero || undefined}
       style={hero ? {
         // THE PHASE IS THE WHOLE EDGE on the hero, and its glow: mint at work,
-        // amber at rest (--role-warn), the field's own colours.
+        // amber at rest (--phase-rest), the field's own colours.
         background: `radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, ${phaseColour} 22%, transparent), transparent 60%), var(--card)`,
         borderRadius: 24,
         padding: 20,
@@ -192,7 +207,7 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
           style={{
             fontSize: '0.65625rem',
             letterSpacing: '.16em',
-            color: phase === 'idle' ? 'var(--muted-foreground)' : phaseColour,
+            color: EYEBROW[phase],
           }}
         >
           {eyebrow}
@@ -226,6 +241,15 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
           </span>
         )}
       </div>
+
+      {/* THE MOVE, over the clock (22 Dec 2026): the one to do now, or in a rest and the get-ready count the one coming. */}
+      {(now.move || now.next) && (
+        <p className="mt-2 text-[1.25rem] font-bold leading-[1.15]" data-round-card-move={now.move ? 'now' : 'next'}>
+          {now.move ? now.move.name : `Next: ${now.next!.name}`}
+          {(now.move ?? now.next)!.target && <span className="tabular-mono"> · {(now.move ?? now.next)!.target}</span>}
+          {now.move && now.next && <span className="block text-[0.8125rem] font-medium text-text-tertiary">Next: {now.next.name}</span>}
+        </p>
+      )}
 
       <div className={hero ? 'mt-2.5 flex items-baseline justify-between gap-2.5' : 'mt-1.5 flex items-baseline gap-2.5'}>
         <span
@@ -269,13 +293,23 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
         })}
       </div>
 
+      {moves.length > 0 && (
+        <ol className="mt-3 text-[0.9375rem]" data-round-card-moves>
+          {moves.map((m, k) => (
+            <li key={`${m.name}-${k}`} className="flex justify-between gap-3 py-0.5">
+              <span className="min-w-0">{m.name}</span>{m.target && <span className="tabular-mono shrink-0 font-semibold">{m.target}</span>}
+            </li>
+          ))}
+        </ol>
+      )}
+
       {/* +1 ROUND ON AN AMRAP (circuit scoring): the tally the score is pre-filled from, with a way back from a mis-tap. */}
-      {roundStyleOf(config) === 'amrap' && (phase === 'work' || phase === 'done') && (
+      {now.count && (phase === 'work' || phase === 'done') && (
         <div className="mt-3 flex gap-2">
           <button
             type="button"
             data-round-tally
-            disabled={phase === 'done'}
+            disabled={isForTime && !!config.roundsTarget && tally >= config.roundsTarget}
             onClick={() => timers.addRoundTally(1)}
             className="flex-1 font-semibold"
             style={{ height: 52, borderRadius: 12, border: `1px solid ${phaseColour}`, background: 'transparent', color: 'var(--foreground)', fontSize: '1rem' }}
@@ -303,7 +337,7 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
           style={{ padding: '9px 12px', borderRadius: 11, background: 'color-mix(in srgb, var(--role-warn) 12%, transparent)' }}
         >
           <ArrowRight className="size-3.5 shrink-0" style={{ color: 'var(--role-warn)' }} aria-hidden />
-          <span className="min-w-0 flex-1 text-[0.75rem]" style={{ color: 'color-mix(in srgb, var(--role-warn) 30%, white)' }}>
+          <span className="min-w-0 flex-1 text-[0.75rem]" style={{ color: 'var(--role-warn-text)' }}>
             Switching to {protocolNameOf(queued)} at round {queuedAtRound}
           </span>
           <button
@@ -311,7 +345,7 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
             data-round-queued-undo
             onClick={() => timers.clearQueuedRound()}
             className="shrink-0 text-[0.75rem] font-semibold"
-            style={{ color: 'var(--role-warn)' }}
+            style={{ color: 'var(--role-warn-text)' }}
           >
             Undo
           </button>
@@ -381,7 +415,7 @@ export function RoundCard({ live, idleConfig, onLogSession, hero = false, onOpen
           {!canEndEarly && 'Full screen'}
         </button>
       </div>
-      {note && <p data-round-card-note className="mt-3 text-[0.71875rem] leading-[1.4] text-muted-foreground">{note}</p>}
+      {note && <p data-round-card-note className="mt-3 text-[0.71875rem] leading-[1.4] text-[color:color-mix(in_srgb,var(--muted-foreground)_45%,var(--foreground))]">{note}</p>}
     </div>
   )
 }

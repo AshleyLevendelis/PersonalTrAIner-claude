@@ -52,6 +52,10 @@ const circuitPlan: OwnPlan = {
   items: [
     { kind: 'cardio', key: 'c0', activity: 'Warm-up: march, arm circles, leg swings', minutes: '5' },
     { kind: 'lift', key: 'l1', name: 'Push-Ups', exerciseId: 'push-ups', sets: 3, reps: '40s', weight: '', restSeconds: 60 },
+    // All four of its moves, as the designer writes them (22 Dec 2026: the fixture held one move of four, which no plan does).
+    { kind: 'cardio', key: 'c2', activity: 'Shadow Boxing', minutes: '' },
+    { kind: 'lift', key: 'l3', name: 'Split Squat (Bodyweight)', exerciseId: 'split-squat-bodyweight', sets: 3, reps: '40s', weight: '', restSeconds: 60 },
+    { kind: 'lift', key: 'l4', name: 'Plank', exerciseId: 'plank', sets: 3, reps: '40s', weight: '', restSeconds: 60 },
   ],
   circuit: { stations: 4, rounds: 3, workSeconds: 40, restSeconds: 20 },
 }
@@ -92,6 +96,7 @@ console.log('\n2. A designed circuit: Start runs the phone\'s round timer')
   const cfg = circuitRoundFor('circuit:plan-circ', TODAY, [], [circuitPlan])
   check('the phone\'s round for it: every station a work-and-rest interval (the chat\'s Start), named for the workout and day',
     cfg?.rounds === 12 && cfg.workSeconds === 40 && cfg.restSeconds === 20 && cfg.planned?.activity === '20-minute circuit' && cfg.planned.date === TODAY, cfg)
+  check('...naming each move for the timer', cfg?.stations?.join() === 'Push-Ups,Shadow Boxing,Split Squat (Bodyweight),Plank', cfg?.stations)
   check('...nothing for another day, or a key that names nothing', circuitRoundFor('circuit:plan-circ', '2026-12-20', [], [circuitPlan]) === null && circuitRoundFor('circuit:nope', TODAY, [], [circuitPlan]) === null && circuitRoundFor('tabata', TODAY, [], [circuitPlan]) === null)
   const startedC = workoutFromPlan(circuitPlan, TODAY, 'live', NOW, () => [])
   check('a circuit started on the phone keeps its shape (the watch still offers Start)', startedC.circuit?.stations === 4 && watchOwnToday({ today: TODAY, planShown: false, workouts: [startedC], plans: [circuitPlan] }).circuit?.key === 'circuit:plan-circ')

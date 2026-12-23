@@ -36,7 +36,7 @@ const openHistory = async () => {
   await ev(`${byText('Session history', '[role="menuitem"]')}?.click()`)
   await until(`document.querySelectorAll('[data-testid="history-session"], [data-testid="history-cardio-day"]').length > 0`, 6000)
   await wait(400)
-  return ev(`[...document.querySelectorAll('[data-testid="history-session"], [data-testid="history-cardio-day"]')].map(n => ({ kind: n.getAttribute('data-testid'), title: n.querySelector('p')?.textContent ?? '', text: n.innerText.replace(/\\s+/g, ' ').trim() }))`)
+  return ev(`[...document.querySelectorAll('[data-testid="history-session"], [data-testid="history-cardio-day"]')].map(n => ({ kind: n.getAttribute('data-testid'), title: n.querySelector('[data-testid="history-date"]')?.textContent ?? '', name: n.querySelector('[data-testid="history-name"]')?.textContent ?? '', text: n.innerText.replace(/\\s+/g, ' ').trim() }))`)
 }
 
 // Offsets from the harness's today (a Wednesday; it trains Wed, Fri, Sun, Mon;
@@ -90,11 +90,12 @@ const titleDay = t => t.split(' ')[0]
 const titleDate = t => t.split(' ').slice(1).join(' ')
 check('2a. FOUR SESSIONS ARE LISTED — the four workouts', sessions.length === 4, hist.map(h => h.title))
 check('2b. ...on the days they were done, the moved ones on their Saturday and Thursday', sessions.map(s => titleDate(s.title)).join() === [D.mon, D.sat, D.thu, D.mon0].map(said).join(), sessions.map(s => s.title))
-check('2c. EVERY TITLE IS A WEEKDAY AND A DATE — none says "training", though no row was told its day', sessions.map(s => titleDay(s.title)).join() === 'Monday,Saturday,Thursday,Monday' && !hist.some(h => /\d{4}-\d{2}-\d{2}/.test(h.title)), sessions.map(s => s.title))
+// RE-ANCHORED 22 Dec 2026: the workout's name leads and this is the date beside it ("Mon 14 Sep").
+check('2c. EVERY ENTRY IS LED BY WHAT IT WAS, WITH A WEEKDAY AND A DATE — none says "training", though no row was told its day', hist.every(h => h.name.length > 2 && !/training/i.test(h.name)) && sessions.map(s => titleDay(s.title)).join() === 'Mon,Sat,Thu,Mon' && !hist.some(h => /\d{4}-\d{2}-\d{2}/.test(h.title)), sessions.map(s => s.title))
 check('2d. NO "moved" ENTRY, and nothing dated after today', !hist.some(h => /moved|swapped|missed|rest ·/i.test(h.title)) && !hist.some(h => [D.next, D.fri, D.wed].some(x => titleDate(h.title) === said(x))), hist.map(h => h.title))
 check('2e. no "0m · 0kg · 0 sets" anywhere', !hist.some(h => /0kg · 0 sets?/.test(h.text)), hist.map(h => h.text))
 const football = hist.find(h => titleDate(h.title) === said(D.sun))
-check('2f. the football is there as an activity: "Football · 60 min · Hard"', football?.kind === 'history-cardio-day' && /Football · 60 min · Hard/.test(football.text), football)
+check('2f. the football is there as an activity: Football, 60 min, Hard', football?.kind === 'history-cardio-day' && /^Football\b.*60 min · Hard/.test(football.text), football)
 check('2g. each session says "2 sets"', sessions.every(s => /· 2 sets$/.test(s.text.replace(/ (Football|Walk).*$/, ''))), sessions.map(s => s.text))
 await shoot('history-streak-history')
 await escape()
@@ -119,6 +120,6 @@ const s2 = await streak()
 check('4b. a set today leaves the finished weeks as they were', !!s2 && s2 === s1, { s1, s2 })
 const hist2 = (await openHistory()) ?? []
 const todays = hist2.find(h => titleDate(h.title) === said(D.today))
-check('4c. today is in history, titled by its weekday, with "1 set"', todays?.kind === 'history-session' && /^Wednesday \d+ [A-Z][a-z]{2}$/.test(todays.title) && /· 1 set( |$)/.test(todays.text), todays)
+check('4c. today is in history, titled by its weekday, with "1 set"', todays?.kind === 'history-session' && /^Wed \d+ [A-Z][a-z]{2}$/.test(todays.title) && /· 1 set( |$)/.test(todays.text), todays)
 
 finish()

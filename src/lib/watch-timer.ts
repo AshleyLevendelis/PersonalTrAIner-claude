@@ -14,6 +14,7 @@
 // ---------------------------------------------------------------------------
 import { computeRoundState, protocolNameOf, type RoundConfig } from './timer-engine'
 import type { TimerRecord } from './timer-store'
+import { splitActivity } from './cardio-lines'
 
 const EPOCH_ISO = new Date(0).toISOString()
 
@@ -47,6 +48,9 @@ function roundOf(c: RoundConfig): NonNullable<WatchTimer['round']> {
   }
 }
 
+/** Its name for the watch: a plan's EMOM is "EMOM", not its whole line of stations. */
+const roundName = (c: RoundConfig) => (c.planned ? (c.stations ? splitActivity(c.planned.activity).name : c.planned.activity) : protocolNameOf(c))
+
 /** What the watch is sent for the phone's timer as it stands; "off" when nothing is running, paused or finished. */
 export function watchTimerFrom(r: TimerRecord | null | undefined, now: number): WatchTimer {
   const off: WatchTimer = { v: 1, kind: 'off', at: now }
@@ -66,7 +70,7 @@ export function watchTimerFrom(r: TimerRecord | null | undefined, now: number): 
   if (r.mode === 'round') {
     if (!r.roundConfig) return off
     const done = !base.running && computeRoundState(r.roundConfig, EPOCH_ISO, elapsedMs).isComplete
-    return { ...base, ...endedOf(done), kind: 'round', done, round: roundOf(r.roundConfig), name: r.roundConfig.planned?.activity ?? protocolNameOf(r.roundConfig) }
+    return { ...base, ...endedOf(done), kind: 'round', done, round: roundOf(r.roundConfig), name: roundName(r.roundConfig) }
   }
   if (r.mode === 'countdown') {
     if (!(r.countdownMs && r.countdownMs > 0)) return off

@@ -16,7 +16,7 @@ import type { BestReading } from './coach-voice'
 import { supabase } from './supabase'
 import { getLocalDateString } from './dev-clock'
 import { isMalformedZeroWeight, getSetsForSession } from './set-log-store'
-import { readCardioLogs } from './cardio-log-store'
+import { readCardioLogs, type CardioLogView } from './cardio-log-store'
 import { cardioLine } from './cardio-lines'
 import { heartLine } from './cardio-effort'
 import { dayNameOf } from './session-move'
@@ -182,7 +182,7 @@ export function historyRows(data: readonly Record<string, unknown>[], userId: st
     // a station under fatigue is not a strength test. History and bests still show them (progression off by default).
     .filter((r: { circuit?: boolean | null; completed_at: string; exercise_id?: string | null; set_number?: number | null }) =>
       !opts.progression || !isCircuitSet({ circuit: r.circuit, date: r.completed_at.slice(0, 10), exercise_id: r.exercise_id, set_number: r.set_number }, userId))
-    .map((r: { session_id: string; completed_at: string; set_number: number; weight_kg: number; reps_completed: number; rpe: number | null; is_bodyweight: boolean }) => ({
+    .map((r: { session_id: string; completed_at: string; set_number: number; weight_kg: number; reps_completed: number; rpe: number | null; is_bodyweight: boolean; added_load_kg?: number | null }) => ({
       session_id: r.session_id,
       date: opts.localDates ? getLocalDateString(new Date(r.completed_at)) : r.completed_at.slice(0, 10),
       set_number: r.set_number,
@@ -190,6 +190,9 @@ export function historyRows(data: readonly Record<string, unknown>[], userId: st
       reps_completed: r.reps_completed,
       rpe: r.rpe,
       is_bodyweight: r.is_bodyweight,
+      // THE BELT (22 Dec 2026): dropped here, so his added weight never reached the graph, the records or the list,
+      // against his 16 Sep ruling that added weight is the record once a belt goes on.
+      added_load_kg: r.added_load_kg == null ? null : Number(r.added_load_kg),
     }))
 }
 
@@ -350,6 +353,11 @@ export interface SessionHistoryEntry {
   heart?: string | null
   totalVolumeKg: number
   totalSets: number
+  /** Every working set done at bodyweight , and the most he hung from a belt: such a session is not "0kg". */
+  bodyweightOnly?: boolean
+  topAddedKg?: number
+  /** The lifts logged in it, in the order they were done (session-name.ts names the session by them). */
+  lifts?: string[]
   /** True when the sets query for this session failed — totalVolumeKg/totalSets are 0 as a placeholder, NOT a real "nothing logged" result. Callers must render this distinctly (e.g. "Couldn't load"), never as a genuine zero. */
   loadError?: boolean
   /**
@@ -361,6 +369,8 @@ export interface SessionHistoryEntry {
    * and "one fact, one home" (types.ts) says it should not grow one.
    */
   cardio: string[]
+  /** The same lines' logs, in step with them, for a scored circuit's line to open (22 Dec 2026). */
+  cardioLogs?: CardioLogView[]
   /** A date with cardio and no session row at all. Listed so the work is not lost; flagged so a count of LIFTING sessions can leave it out. */
   cardioOnly?: boolean
 }
@@ -378,6 +388,17 @@ export function sumVolumeAndSets(sets: { weightKg: number; repsCompleted: number
       : s.weightKg * s.repsCompleted), 0),
     totalSets: sets.length,
   }
+}
+
+function liftsInOrder(sets: { exercise_name: string; is_warmup?: boolean | null; completed_at?: string }[]): string[] {
+  return [...new Set(sets.filter(s => !s.is_warmup).sort((a, b) => (a.completed_at ?? '').localeCompare(b.completed_at ?? '')).map(s => s.exercise_name))]
+}
+
+/** A session's load on its line in the list: its volume, or, with no weight moved, how it was done. "0kg" stood over three
+ *  sets of pull-ups at +20 kg. */
+export function sessionLoadWords(entry: Pick<SessionHistoryEntry, 'totalVolumeKg' | 'bodyweightOnly' | 'topAddedKg'>): string {
+  if (entry.totalVolumeKg > 0 || !entry.bodyweightOnly) return `${Math.round(entry.totalVolumeKg).toLocaleString()}kg`
+  return entry.topAddedKg ? `bodyweight +${entry.topAddedKg}kg` : 'bodyweight'
 }
 
 /** Overall (not per-exercise) session list — date/name/duration/volume, newest first. */
@@ -401,9 +422,11 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
   // finisher logged a moment ago is in the history it is opened from.
   const oldest = rows.length >= limit ? rows[rows.length - 1].date : undefined
   const cardioByDate = new Map<string, string[]>()
+  const logsByDate = new Map<string, CardioLogView[]>()
   for (const log of (await readCardioLogs(userId, oldest ? { from: oldest } : {})).rows) {
     // Its heart rate beside it when the phone found one (health-heart.ts, 24 Nov 2026).
     const heart = heartLine(log.avg_heart_rate, log.max_heart_rate)
+    logsByDate.set(log.date, [...(logsByDate.get(log.date) ?? []), log])
     cardioByDate.set(log.date, [...(cardioByDate.get(log.date) ?? []), heart ? `${cardioLine(log)} · ${heart}` : cardioLine(log)])
   }
 
@@ -418,6 +441,7 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
         isCompleted: row.is_completed,
         heart: heartLine(row.avg_heart_rate, row.max_heart_rate),
         cardio: cardioByDate.get(row.date) ?? [],
+        cardioLogs: logsByDate.get(row.date) ?? [],
       }
       // A failed sets query must render as "couldn't load", never as a
       // silent 0kg/0sets indistinguishable from a genuinely empty session —
@@ -437,7 +461,11 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
         )
         // SETS AS ONE COUNT (the lead's review, 29 Nov 2026): a drop is part of the set it follows, so "N sets" here is
         // the delete question's and the coach's number (workingSetCount). Volume still counts the drops' work.
-        return { ...base, totalVolumeKg, totalSets: workingSetCount(sets) }
+        // A CIRCUIT'S WEIGHTED STATIONS ALONE ARE NOT A SESSION LEFT OPEN (22 Dec 2026): the circuit is finished, its
+        // score says so, and there is no gym session to finish.
+        const circuitOnly = sets.length > 0 && sets.every(s => s.circuit === true)
+        const worked = sets.filter(s => !s.is_warmup)
+        return { ...base, isCompleted: base.isCompleted || circuitOnly, totalVolumeKg, totalSets: workingSetCount(sets), bodyweightOnly: worked.length > 0 && worked.every(s => !(Number(s.weight_kg) > 0)), topAddedKg: Math.max(0, ...worked.map(s => Number(s.added_load_kg ?? 0))), lifts: liftsInOrder(sets) }
       } catch (setsError) {
         console.error(`getSessionHistory: sets query failed for session ${row.id}:`, setsError)
         return { ...base, totalVolumeKg: 0, totalSets: 0, loadError: true }
@@ -463,7 +491,7 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
     .filter(([date]) => !listed.has(date))
     .map(([date, cardio]) => ({
       sessionId: `cardio:${date}`, date, splitType: 'cardio', day: dayNameOf(date), durationMinutes: null,
-      isCompleted: true, totalVolumeKg: 0, totalSets: 0, cardio, cardioOnly: true,
+      isCompleted: true, totalVolumeKg: 0, totalSets: 0, cardio, cardioLogs: logsByDate.get(date) ?? [], cardioOnly: true,
     }))
   return [...sessionEntries, ...cardioEntries].sort((a, b) => b.date.localeCompare(a.date))
 }

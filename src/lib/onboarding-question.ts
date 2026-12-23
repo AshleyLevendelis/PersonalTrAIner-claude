@@ -8,12 +8,16 @@
 // nothing the coach said is ever dropped.
 // ---------------------------------------------------------------------------
 
-/** [lead-in, question]. The two always join back into the whole message. */
-export function splitQuestion(text: string): [string, string] {
+/**
+ * [lead-in, question, what follows it]. The three always join back into the whole message.
+ *
+ * SPLIT AT THE LAST QUESTION MARK (22 Dec 2026): "Anything I should work around? Niggles, old injuries, or ..." does not
+ * END in one, so all five lines of it were set as the headline. What follows the question reads as the small line.
+ */
+export function splitQuestion(text: string): [string, string, string] {
   // NO BULLET IN FRONT OF A QUESTION (his fresh setup, 21 Dec 2026: "• How are your sleep and stress at the moment?").
   const trimmed = text.trim().replace(/^(?:[•·▪◦‣*]|[-–](?=\s))\s*/, '')
-  const m = /(?:^|[.!?\n])\s*([^.!?\n]*\?)\s*$/.exec(trimmed)
-  if (!m || !m[1].trim()) return ['', trimmed]
-  const ask = m[1].trim()
-  return [trimmed.slice(0, trimmed.length - m[0].length + m[0].indexOf(m[1])).trim(), ask]
+  const m = /(?:^|[.!?\n])\s*([^.!?\n]*\?)([^?]*)$/.exec(trimmed)
+  if (!m || !m[1].trim()) return ['', trimmed, '']
+  return [trimmed.slice(0, trimmed.length - m[0].length + m[0].indexOf(m[1])).trim(), m[1].trim(), m[2].trim()]
 }

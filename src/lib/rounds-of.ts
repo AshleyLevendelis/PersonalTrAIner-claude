@@ -4,17 +4,20 @@
 // and their reader, zero imports, so the round timer (writer) and the day's count (reader) cannot drift apart.
 // ---------------------------------------------------------------------------
 
-/** "4 of 5 rounds". */
-export function roundsOfLine(done: number, of: number): string {
-  return `${done} of ${of} rounds`
+/** What was counted: whole rounds, the moves of a circuit ended inside one, or an EMOM's minutes. */
+export type RoundsNoun = 'rounds' | 'moves' | 'minutes'
+
+/** "4 of 5 rounds", "3 of 5 moves", "2 of 14 minutes". */
+export function roundsOfLine(done: number, of: number, noun: RoundsNoun = 'rounds'): string {
+  return `${done} of ${of} ${noun}`
 }
 
-/** The rounds a log's note says were done, of how many; null when the note does not open with the words. */
-export function readRoundsOf(note: string | null | undefined): { logged: number; planned: number } | null {
-  const m = /^(\d+) of (\d+) rounds\b/.exec(note ?? '')
+/** The rounds (or moves, or minutes) a log's note says were done, of how many; null when it does not open with the words. */
+export function readRoundsOf(note: string | null | undefined): { logged: number; planned: number; noun: RoundsNoun } | null {
+  const m = /^(\d+) of (\d+) (rounds|moves|minutes)\b/.exec(note ?? '')
   if (!m) return null
   const logged = Number(m[1]), planned = Number(m[2])
-  return planned > 0 && logged >= 0 && logged <= planned ? { logged, planned } : null
+  return planned > 0 && logged >= 0 && logged <= planned ? { logged, planned, noun: m[3] as RoundsNoun } : null
 }
 
 /**

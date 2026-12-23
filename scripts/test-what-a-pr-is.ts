@@ -216,7 +216,7 @@ async function main() {
   check('a first log says one quiet thing', FIRST_LOG_NOTE === 'First time logged — this is your baseline')
   const grid = strip(read('src/components/exercise/SetGrid.tsx'))
   check('the set grid asks the engine whether this is a first log, for the session\'s day', /isFirstTimeLogged\(profileId, exerciseName, today\)/.test(grid))
-  check('...and both badge paths compare against the record before that day', /checkForPR\(profileId, exerciseName, \{[\s\S]{0,160}\}, today\)/.test(grid) && /getTopPRSet\(profileId, exerciseName, toSessionSets\(projectedLogs\), today\)/.test(grid))
+  check('...and both badge paths compare against the record before that day', /checkForPR\(profileId, exerciseName, \{[\s\S]{0,160}\}, today\)/.test(grid) && /getTopPRSet\(profileId, exerciseName, toSessionSets\(existingLogs\), today\)/.test(grid) && !/setPrBadge/.test(grid))
 
   const missing = Object.keys(LIFT_SHORT_NAME).filter(k => !getExerciseEntry(k))
   check('every short-name key is an exercise the catalogue has (three of eight matched nothing)', missing.length === 0 && Object.keys(LIFT_SHORT_NAME).length >= 5, missing)
@@ -261,7 +261,7 @@ async function main() {
   check('...the squat a plain heavier weight, no set attached', samBeaten.some(b => b.exerciseName === 'Goblet Squats' && b.value === 22 && b.setReps === undefined), samBeaten)
   const samRecent = pickRecentPRs(samBeaten, MON2)
   check('Home\'s week lists both (it said "none this week")', samRecent.length === 2 && samRecent.some(r => r.exerciseName === 'Dumbbell Floor Press' && r.setReps === 13), samRecent)
-  check('...and says the set, never a bare lighter weight', recordPhrase(samRecent.find(r => r.exerciseName === 'Dumbbell Floor Press') ?? { exerciseName: 'missing', metric: 'load', value: 0 }) === 'Dumbbell Floor Press at 18kg × 13', samRecent)
+  check('...and says the set, never a bare lighter weight', recordPhrase(samRecent.find(r => r.exerciseName === 'Dumbbell Floor Press') ?? { exerciseName: 'missing', metric: 'load', value: 0 }) === 'Dumbbell Floor Press at 18kg per hand × 13', samRecent)
   const homeSrc = strip(read('src/components/Dashboard.tsx'))
   check('Home\'s two PR readings hand the set\'s reps through', /bestReadingOf\(latestPr\.metric, latestPr\.value, latestPr\.setReps\)/.test(homeSrc) && /bestReadingOf\(data\.prsToday\[0\]\.metric, data\.prsToday\[0\]\.value, data\.prsToday\[0\]\.setReps\)/.test(homeSrc))
   // Repeating a set, or a heavier day that also moved the estimate, is not a second record.

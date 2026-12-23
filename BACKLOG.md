@@ -2,6 +2,313 @@
 
 Newest first. One line each.
 
+- [x] **THE WEIGHTS, REST TIMER, CIRCUITS AND SCREENS BATCH JOINED AND CHECKED, 22 Dec 2026** (the four entries below).
+  Four reviews of the join found faults (a failed weight coming back every session, an unfinished workout of his own
+  cutting the weeks ahead, a circuit's score able to delete real sets, a swap's weight unlike the card's); each was fixed
+  and re-checked by someone else. Full sweep on the join: 924 of 930 pass; four need a live database or the coach exam
+  (`test:meal-quality`, `test:schema-parity`, `verify:rls`, `test:coach-exam-fresh`); `verify:six` and `verify:one-number`
+  pinned words this batch changed on purpose, re-anchored and green. `test:quality`: 0 of 9,216 under the floor; plans with
+  a frozen week 4,568 -> 4,100, low recovery not reduced 726 -> 462, conditioning share over budget 51 -> 58 (named, not
+  fixed). NEEDS the `chat-gemini` deploy, and a phone and watch rebuild for the watch's half. LEFT: his own workout's sets
+  take the plan's set numbers on Exercise (circuits LEFT (g)); unticking Pregnant with the rebuild declined; the full-screen
+  timer's "Work"/"Rest" cut at 360 px with 20 px text.
+
+- [ ] **THE EVERYDAY SCREENS LOOK AND WORK LIKE A FINISHED APP, BUILT 22 Dec 2026 on `claude/screens-polish`, his words
+  the same day, "Improve the app in every way you see fit. Improve the UI AND UX". Frontend, on merge; the `chat-gemini`
+  deploy only so the coach calls the shopping list and a circuit's score by the names on screen. No migration. NOT
+  merged.** From the 22 Dec audit (ui-core 3, 5-8, 11-15, 17 and Home's half of 16; ui-rest 8-10,
+  12-17), each reproduced on main's build first. The decisions are the lead's.
+  - **Tabs.** Each keeps its own place, a first visit opens at the top, tapping the tab you are on goes to its top, a link
+    to one day opens at the top (`useTabScroll.ts`; every tab shares the page's one scroll, so Exercise read half-way down
+    opened Nutrition half-way down). A soft pill sits behind the current icon, inside the bar (his 4 Nov "remove that" was
+    the line ABOVE it): in Mocha, Dusk, Slate and Blush the two icon colours were the same shade. All 31 themes measured.
+  - **The weight box** holds 102.5 and 127.5 at 360 wide and at 390 with 20px text (room was 28 px for a 51 px number):
+    the reps column gave up 16 px, and a narrow box drops its "kg" to the heading before it drops a digit. The PR badge
+    sits on its set's own line, not half over the tick.
+  - **Swap** is "Swap Barbell Squats": each option its name, "Start at 57.5 kg", one reason. The weight is read through the
+    card's own reader for that lift, his log included (`start-weight.ts`), so it is the number the card then shows; one
+    that could not be read shows no weight, never a guess. No catalogue tags; a 44px search; every
+    sheet inset alike. His order (loaded, style, its marker) untouched. The add sheet the same, its weights too.
+  - **Rest day.** The optional session stays as it is; the walk log, "Train anyway", "Add an exercise" and "Make Wednesdays
+    a cardio day" sit behind "Do something else today", nothing removed, every one a 44px tap (one was 16px). The
+    missed-sessions card comes under the page's title. A rest day with no session keeps its walk log in sight.
+  - **Calendar.** A rest day's optional cardio is violet with a dot, so four training days read as four; a week sits under
+    its Monday's month and a 1st says its month in its cell; no phase name is cut.
+  - **Session history** leads with the workout's name (`session-name.ts`: the plan day he did, by its lifts, wherever it was
+    trained; else his own workout or saved circuit; else the main lift), the date beside it.
+  - **Nutrition.** No circles on a day ahead (his 29 Nov); one offer about the meals at a time, the resize first, never listing the one
+    eaten; "left" worked out from the two numbers shown. "Shopping list" everywhere on screen. **Home.** A note offers what
+    it is about ("Add water", "Open meals"; "Adjust today" under training only); the rings go two by two with large text (320 to
+    412 wide); the weigh-in box comes above the weeks; his own workout leaves the plan's session on Start; with every set
+    logged Home says "Finish session".
+  - **An open lift, the big button, large text.** Where a weight came from is said once, at 12 px; the PR badge is read off the
+    log, so it stays; the next tick has a line round it in every theme. The big button names the lift in full, with metres
+    and seconds said ("35 seconds"), and there is one Finish on the page. "Exercise" and its buttons, and "Plate calculator"
+    and its stepper, "Last round" and its Start, and Home's top line, wrap before they meet.
+  - **Edges, Profile, chat.** A box's edge is 3:1 or better in every theme (was 1.02-1.16). Injury, diet and day buttons are
+    whole pills; Profile fits the screen at 360 and with large text; replies "Instant", not "Off"; Calories & macros says
+    where the targets are. Offline, the badge sits in the chat's and the list's own bar.
+  - **Setup** (looks only): Save fills once the boxes are filled; "What do you usually eat?" has its Skip whoever worded it;
+    the explanation is the small line; no button half under the typing box; the summary opens at its top, Generate pinned.
+  CSCS REVIEW: nothing prescribed changes; the one training-facing number is the swap's own weight shown before the tap
+  instead of after it, and the incline press cues now read set up, lower, drive.
+  VERIFIED: `verify:everyday-screens` (88, new) and `verify:setup-looks` (30, new), both asking what is on screen;
+  broken on purpose one thing at a time, 60 of 60 and 7 of 7 were seen, and 11 of 11 in the gates and drivers that hold the
+  rest (Home's Start and Finish, the trophy's set, history's words, the button's units, the coach's map).
+  LEFT, named: a real phone's own large-text setting and iOS (Chromium at 20px only); with large text the rest bar's own
+  line cuts a long lift's name ("Rest · set 2 next · In..."), the big button above it says it whole; Tools' Plan rows still
+  wrap to three lines at 20px on a 360-wide phone; the later rows' ticks have an edge of about 2.5:1 in some dark themes (the next
+  set's is 3:1 or better in all 31).
+
+- [ ] **WEIGHTS THAT RISE WHEN HE EARNED IT, BUILT 22 Dec 2026 on `claude/weights-engine` (the audit of 22 Dec: prog-loaded-01
+  to 04, 07 and 08 in part, prog-other-1, 2, 5, 11, 12, ui-core-1, ui-core-2; plan `docs/plans/weights-that-rise.md`).
+  Frontend on merge, and the `chat-gemini` deploy for the coach's reasons. No migration, no phone or watch rebuild. NOT merged.**
+  Reviewed the same day and corrected on `claude/fix-weights-dec22`; this entry says what stands now.
+  WAS, each reproduced with the real functions first: (1) THE BOX offered last time's reps when the weight had not changed,
+  under today's range; a tick saved them, the next set was cut "for falling short", and the lift never rose. (2) "17 ON
+  EVERY SET, THEN UP" named a number worked out again each week from a printed range that climbs two reps a week, so it
+  moved away as he reached it (kept 8 times in 55 for an honest logger, never for a ticker), and a deload or a missed week
+  wiped it. (3) "TOO EASY" gave a beginner or a sore joint less than "About right" on a light lift. (4) One added heavy
+  single, or a set he took up and fell short on, became next week's weight for every set. (5) A main lift handed to its
+  close variation opened at a median 0.63 of what he can lift, with weeks of his own log unread. (6) The same lift on two
+  days swapped weights between the days. (7) At his kit's heaviest the reps fell at each block. (8) Two easy sets of his
+  own took back a step he had earned. (9) A testing week's Hard counted as the first of "two hard sessions running". (10) A
+  step down on a small load was never checked for size (5 kg to 2.5).
+  NOW, one place each: the box, the tick, the Log set button and the watch read `blankWorkingRepsFor` (set-row.ts); the
+  number and the row are `reps-first.ts` (new, pure); a session is read once (`readSession`, `provedWeightKg`) and the
+  sessions on a lift in order (`readClimb`), so the card gives today the answer last week's card promised; the sister lift
+  prices its variation (`fromCloseVariation`, `VARIATION_SHARE`).
+  DECIDED (the lead's rulings of the day; the numbers mine, CSCS). (a) The number is two past the opening range's top, or
+  more where the step is bigger, so that after the step he can still do within two reps of the bottom at the same effort;
+  never past 20 (5 kg with a 2.5 kg pin goes to 20, a 20 kg dumbbell to 14). (b) The card holds EVERY lift to the range its
+  block opened at, not only small loads: nobody gains two reps a week for three weeks, and 27% of an honest lifter's
+  sessions were "short" of a range he had no reason to reach; belts and bodyweight lifts too. (c) An earned step stands for 14 days: strength holds two to
+  three weeks. Longer, the first session back repeats the weight and the step follows it. (d) Shares: front squat 0.80 of
+  back squat, back squat 1.10 of front, deadlift 0.90 of trap bar or sumo, sumo 0.90 of deadlift, trap bar 1.00: the low end
+  of what lifters show, 2 in reserve, rounded down, still a find-your-weight session; barred lifters never above the plan.
+  (e) His own workout counts only when it is a WHOLE session, as many sets as the plan asks, and then when it is heavier for
+  reps in the range, a failure at the plan's weight, or at least as good; less than that is read past by the card and the
+  weeks ahead. It narrows the 4 Dec "at the plan's weight it counts". (f) After more than 14 days off a lift the easing
+  stays (18 Nov), but it is said in today's reps and is never above what he lifted.
+  THE REVIEW'S FAULTS, each reproduced, then fixed (rules the lead's, CSCS): the size check had refused every step down on a
+  small load, so 3 reps of a 10-15 stayed for good: three or more short, or half or fewer, is always a real step down, in the
+  session and at the next one where half his sets at the weight or more were that short (one last set that gave out is a
+  hard day and holds), stopped early or not, on a belt too, and over a deload; a stack goes below 5 kg to its lightest pin. After Too
+  hard or a short session the row asks for what he got (it asked for more in 825 of 1,928). At the kit's heaviest it asks one
+  more than he reached. A number named at a weight never rises there, on either of its days, over a try at the next weight
+  or a deload; the coach is given the card's number, not his own sum. Short of the row he was shown is never a raise, "Too
+  easy" or not. From 28 weeks the row only comes down and no line promises a step. A week's note no longer says "close to
+  failure" over sets at RPE 5 to 6.
+  THE RE-CHECK'S (the same day): a weight he had just failed came back on the next card, 20s at 4 kg having earned 6, under
+  "20 on every set at 4kg, so up a step" (114 times in 13,404 pairs of simulated sessions; now 1, a new block that asks for
+  fewer reps). A try at the next weight that falls short now spends the step the lighter one earned, and neither the plan's
+  next number nor the deload hands that weight back. Back from a deload and a break, the weight is the one he proved (it said
+  "Held at 70kg" over 62.5 after a failed 70).
+  MEASURED (`measure:weights-rise`, new: ten people, eight behaviours, 15 weeks, the real card, box, nudge, testing week and
+  forecast; main, then here). Promises kept: honest 8/55, 32/32; ticks 0/6, 163/163; all eight behaviours now 100%.
+  Accessories that never rose: ticks 79%, 28%; honest 20%, 12%; stronger than his plan 19%, 5%. Moves above one session's
+  cap: 11, 0. Sessions short of the range: down in all eight (honest 27%, 11%; weaker than his plan 38%, 22%). Box under
+  today's range after a tap: 358 of 1,754, 0; weight cut after a plain tick: 264, 0. The full table is in the plan.
+  THE COST, NAMED: someone who beats his reps climbs slower on small loads (more than 15% too light in 25% of sessions, was
+  22%), because the reps are finished before the step.
+  CSCS REVIEW: (1) effect: reps carry a small load to a step he can do, and a weight rises when it was earned; (2) takes away:
+  the card's weekly rep climb, mid-session jumps on small loads, and speed for people who beat their reps; (3) patterns,
+  overload, recovery and deloads intact; (4) YES, three floors read differently: "short" means under the block's opening
+  range, "two past the top" is now up to 20, and a main lift's small-load line on the card is 12%, as the printed plan's
+  already was; (5) in scope: pain, injuries, ceilings, pregnancy and who is barred are untouched.
+  GATES THAT MISSED IT, corrected: `measure:load-progression` had a ticker that never pressed what the box held (**its ticker
+  figures before 22 Dec 2026 are not comparable**); nine gates pinned the old sentence, the old box or the climbing range.
+  VERIFIED: `test:weights-that-rise` (129 checks; 54 mutations, 54 caught), `test:bodyweight-progression` (4 more, 4 caught), `verify:rep-target` (8), `test:week-note` (2 more
+  mutations, both caught), every gate that reaches these files (492 run; one red, `test:fixture-values`, on two
+  lines of another job's harness page that `claude/fix-screens-dec22` corrects), and 31 screen drivers around the card. Two of those
+  (`verify:what-a-pr-is`, `verify:past-day-log`) fail one check each, on the branch before this work too: another job's.
+  `verify:one-number`'s made-up session was one rep of a 10-13 and had pinned the box to it; it now does the bottom of the range.
+  LEFT, named: (a) the weeks ahead still print climbing reps, so the plan view and the card can differ on reps (their
+  weights are read by the card's own function); (b) a lift the plan rotates out for five to ten weeks
+  still comes back at 90% or 80%, by the recorded rule; (c) a session answered "Too easy" with
+  every rep in range still opens a find-your-weight day up to 10% up (his 11 Nov ruling), the one move past a session's cap;
+  (d) `PLAN_ENGINE_VERSION` is 7: assisted lifts' help and a deload week's note print differently from main.
+  (e) Pregnant unticked part way, with the rebuild declined: the help she used while it was ticked is not on record, so the
+  card goes back to the plan's own number in one session.
+  WORDS FOR HIS SIGN-OFF: "Well short of 10 reps last time, so down to 8kg today to get the reps back."; on a belt "Well short
+  of 6 reps last time: down to +10 kg today, same 6-8."; "20 kg of help
+  today."; "bodyweight +20kg" in Session history's list.
+- [ ] **EVERY SCREEN TELLS THE SAME TRUTH ABOUT A WEIGHT, BUILT 22 Dec 2026 on `claude/weights-records`. Frontend on merge;
+  the coach's half needs the `chat-gemini` deploy; no migration. NOT merged.** Thirteen findings of the 22 Dec audit
+  (prog-loaded-05/09, prog-other-3/4/6/7/8/10/13/14, ui-rest-5/6/7), each reproduced on the app's own functions first.
+  1. **A belt carries.** Set 1 at +2.5 kg left 0 in every box under it and the tick saved that 0. A belted set is stored as
+     weight 0 with the belt beside it, and the carry read the 0. One place (`carriedWeightFor`), so the tick, the Log set
+     button and the watch follow; the chat does the same on the server.
+  2. **A stall and a held weight read loading weeks only, never a circuit.** A press stuck at 40 was held at 27.5 (its
+     deload) or at a Saturday circuit's 20. One filter, `onLoadingWeeks`, for the block review, "start heavier", the
+     block-end "lifts went down" and the re-forecast; circuits out of the coach's stuck-lift reader too.
+  3. **An odd typed weight is asked about once**, over 1.5 times or under half of today's number and more than two notches
+     off, exactly as an impossible rep count is; saved on the second tap; not asked again beside a set he already said yes
+     to. A watch set that trips it waits for him on the phone, as odd reps do.
+  4. **The weeks ahead come back when a log is corrected.** 82.5 typed for 62.5 stayed in next week for good. Each forecast
+     row now keeps the plan's own number and the session it came from (`forecast_base`, in the plan's JSON: no migration);
+     sets edited or deleted, the row goes back and is worked out again, the same day too. Never under the plan's own
+     number that way, never a trained day, never a week he set or a forecast he undid.
+  5. **A lift the card holds stops climbing on the page**: the rest of the block at the weight the card shows, its deload the
+     usual fraction, the next block from where the card would resume. It climbs back a step a session, as his log supports.
+     A red flag's session, or one done in full but lighter, lowers nothing. **The page asks the card's own function** (the
+     review found a second reading of the same session): no week comes down when he did what the card asked, a single added
+     at the end raises none, his own extra workout cuts none, a hold touches only the day it came from, and the same session
+     read twice gives the same weeks, app closed or not (the saved Finish is asked). A forecast carries through a rebuild.
+  6. **The next block follows his log** by generation's own rule (`carriedBlockMaxKg`, under `printedClimbCapKg` and one
+     session's move), and says what the card says on the day.
+  7. **History, its graph and its records say the belt** (his 16 Sep ruling); it was dropped in one row mapper.
+  8. **Assisted lifts**: a Too hard or short session keeps the same help, with a line, for as long as it goes on (read back
+     over the whole plan; it had been five sessions, so 35 kg ran down to 10 under someone short every week); help comes off
+     5 kg a session at most, none in the first session after ten days away; a new block starts where the last ended. **From
+     28 weeks pregnant, or pregnant with no due date, it never comes off**, printed or on the card (it had gone 35, 5); ticked part way
+     with no due date, the line gives the figure and does not say it is last time's.
+  9. **Units travel** (`kgWords`, `loadUnitWords`): "24kg per hand" in records, History, the finish card, Home's best, the
+     weeks-ahead line, the coach's day facts. Home's half-width tile wraps the long ones.
+  10. **A set told to the coach without a weight** is saved at today's card's weight, then last logged (circuits read past),
+      then the LIVE week's plan (it read the first week's); each set at that set's own weight where the sets
+      build up; a belt as a belt, never "0kg", whether or not the lift is on today's card.
+  11. **A lift never logged** says "start here", never "from your last session", and set 1's box is the weight it names (85
+      over a box of 70). **Home's lift line, the reminder's and the plate card** read today's rows through the card's own
+      reader (92.5 against 85).
+  DECIDED HERE (CSCS): hold until the reps are there, on every surface, and give the step back one at a time; a deload or a
+  testing week is not evidence about a stall (a deload is light on purpose); less help is more weight, so it takes the
+  loaded lift's rule; 1.5 times is past any honest session-to-session jump (one session's cap is 10%) and half is past any
+  planned drop short of a deload, so it is a slip.
+  MEASURED (10 simulated people, 13 weeks, printed week against that day's card, before and after, seeded): a new block's
+  first week more than 7% UNDER the card: 49% to 11% (honest), 37% to 0% (tickers), 71% to 8% (strong), median 0.96 to
+  1.00 / 0.85 to 1.00; people whose sets are too hard: loading weeks more than 7.5% OVER the card 71% to 32%, a new block's
+  first week 85% to 12%. THE COST: printed OVER the card rises a little for honest and strong logs (14% to 16%, 11% to
+  17%; new blocks 21% to 28%), nearly all accessories the card eases because they were last done weeks ago (finding 07,
+  another builder's). The line after a session speaks more often (167 to 229 in 468 sessions; 47 of them say a lift came
+  down).
+  CSCS REVIEW: (1) effect: the weight trained is the weight shown, and a missed session is repeated, not outrun; (2) takes
+  away: the printed climb of a lift he could not do, given back a step at a time; (3) patterns, deloads and overload stand,
+  the next block now carries what he earned; (4) "raise only" for the weeks ahead changed, said in CLAUDE.md; no rep, load
+  or set ceiling moved; (5) in scope: no pain, pregnancy or health wording touched; one stop made firmer, the help
+  above.
+  VERIFIED: `test:weights-truth` (new, 131), `verify:weights-truth` (new, 36, on the whole app at 390 and 360), and
+  `verify:chat-log-weight` (new, 21, the real function in Deno). Mutations, all caught: 70 on the first, 14 on the function, 12 on the
+  screen driver. Eleven across the two gates were missed at first and their checks written again on a case where the thing binds.
+  Gates that had missed or pinned the faults, corrected: `test:reforecast` (it held the next block still), `test:tools-2a`,
+  `test:logged-reanchor`, `test:coach-promises` (source pins), `test:smart-blocks`, `test:what-a-pr-is`,
+  `test:session-review` (units), and `test:logging-roundtrip`'s hand-written mirror of the server's weight order, which
+  agreed with itself while the server read last week's: removed for the smoke that runs the real one.
+  LEFT, named: (a) the plan version is 7, once for both weights entries, so a saved plan is offered the update; not marked a
+  safety fix, because today's card holds the help on a saved plan too; (b) the card's own notes from the progression engine
+  still say a bare "kg"; (c) only the next block that holds the lift is carried, not every later one; (d) assisted weeks ahead are
+  not re-forecast on the page, the card holds them on the day; (e) a weight typed for an assisted lift still reads as a
+  load, there is no column for help; (f) the coach's log road does not ask about an odd weight.
+- [ ] **THE REST TIMER LOOKS RIGHT FROM START TO FINISH, BUILT 22 Dec 2026 on `claude/rest-timer`** (his report: "fix how
+  rest timers show. Because some times when the rest timer has finished the message sits awkwardly in the middle of the
+  screen until I dismiss it"; with ui-rest-3, ui-core-4 and the rest half of ui-core-16). Frontend, on merge; the
+  `chat-gemini` deploy only so the coach can say why no rest follows the last set. No migration, no phone or watch rebuild.
+  NOT merged.
+  WHAT WAS WRONG, on the whole app: at zero the 66 px bar became a 118 px "Rest complete / Dismiss" card for five minutes on
+  every tab, floating 12 px up with the page showing under it; the Log set button rode on top of it, at y 586 to 638 of 844;
+  the chat composer was pushed up by it. The row under the set said "Go / Set 2" for as long over dead −15 / +15 / Skip.
+  With 20px text the clock was printed over the −15, and the row grew 60 px at zero. "Start next set" went nowhere: it
+  looked a box up by an id the grid had stopped using. After the session's last set a rest counted down to nothing and the
+  only Finish was 1,240 px up the page. His own workout's rest read "own:own-mxym3p..." and outlived Finish.
+  WHAT CHANGED:
+  1. **One box** (`RestBar.tsx`) for the bar, the row under the set and his own workout. The bar is full width, on the tab
+     bar, 72 px. At zero the counting content stays, hidden, and "Rest done · Set 3" is laid over it, so nothing can change
+     size. The whole box goes to that set; a small x closes it. −15 / +15 on every surface (the bar was ±30).
+  2. **It goes by itself**: `isRestOverrunExpired`, the one rule, takes how long it has been LOOKED AT: ten seconds with the
+     app on screen, or more than five minutes old. Never mid-tap or mid-scroll. At once when a set's box is tapped, a set
+     is logged, another rest starts, or he finishes. A rest that ended over five minutes ago no longer chimes either.
+  3. **Nothing moves under his thumb** when the row goes (`hold-place.ts`): the page is scrolled by exactly the height
+     lost, in the same frame; at the very top of a page the gap is kept until the next rest. Layout shift of the next set:
+     0 px at zero (was up to 60) and 0 px when it goes.
+     Skip is "Skip" on every one of them, his own workout's too. With no rest, the running-session line stands down while
+     he types.
+  4. **What follows a set is one answer** (`session-next.ts`): the lift marked NOW, the words on the rest, whether a rest
+     starts. A superset names the partner's set; a lift's last set says "Next lift" and names it.
+  5. **After the last set** no rest starts and the fixed button is "Finish session", running the card's own Finish.
+  6. **His own workout's rest** carries the lift's name, opens the workout again when tapped, goes with Finish or Remove.
+  7. NOW and the Log button stay on the lift logged last once its rest has gone (it was read off the rest, which now
+     leaves after ten seconds rather than five minutes; found while building).
+  DECIDED (mine; look and training, no new claim): ten seconds; the words; the tap puts the focus on the set's tick and not
+  its weight box, because the numbers are filled in and the keyboard would cover the set; the running-session line stays
+  under the Log button while the row counts, so that button does not drop and come back; no rest for a set added after
+  Finish. One Finish on the page: while the fixed button says it, the card says "Every set is logged." in
+  the same height, and both would run one step (`test:exercise-today`).
+  CSCS (mine): (1) effect: rests are the same length; the end is seen, so the next set starts on time. (2) takes away: the
+  rest after the session's last working set, which led to nothing; a warm-up drill skipped at the start earns no rest and
+  does not hold Finish back once the work is done. (3) patterns, load, order, recovery between sets: untouched. (4) no
+  floor or ceiling moved; the bar's step is 15 s, so a rest can be trimmed more finely, never past zero. (5) in scope.
+  PROVEN: `verify:rest-bar` (new, the whole app with a running clock, `?clock-runs`), `test:rest-bar` (new, 40 checks); the driver has 64.
+  Broken on purpose: 16 of 16 seen by the gate, 21 of 21 by the driver.
+  Bundle: main measured in a worktree 609 / 765 / 2029 / 4495, measured here 611 / 767 / 2035 / 4501, lines +1 each.
+  NOT DONE / NOT PROVEN: iOS and a real keyboard (Chromium and a pretend one only); the chime and buzz are as they were;
+  Home's rings and Exercise's title at large text are in the everyday-screens entry above.
+  A LEAD, not mine: `test:calibration-search` failed once in seven runs ("a second sweep of the same days changes nothing");
+  its plan looks unseeded.
+- [ ] **A CIRCUIT IS SHOWN, RUN, LOGGED AND REMEMBERED PROPERLY, BUILT 22 Dec 2026 on `claude/circuits-fix`. Frontend on
+  merge; the watch's Start and one watch colour need a phone and watch rebuild; the `chat-gemini` deploy only so the coach
+  names the screens as they are. No new migration
+  (`20261219120000` is still what carries a score to his other phone). NOT merged.** From the audit of 22 Dec (circuits-1 to
+  14, ui-rest-1, 2, 4, and the sceptic's stray stopwatch), each reproduced first on `main`.
+  1. **The timer names nothing.** WAS: "Round 1 of 15 · Work" and no move; an AMRAP and a For Time said "1 of 1" and +1
+     round changed nothing in sight; the plan's own EMOM, AMRAP, circuit and class had no round timer at all, or a plain
+     one. NOW one reader (`roundNow`, timer-engine.ts) for the card and the full screen: the move large in work with its
+     target, "Next: Shadow Boxing" in a rest and the get-ready count, "Round 1 of 3 · move 2 of 5", an AMRAP's and a For
+     Time's rounds counted large with their moves listed, all of it on a 360 x 740 screen. The plan's formats run from their
+     stored shape (`formatRoundConfig`; a class works its first four moves over before the next four) and end on the score sheet.
+  2. **The score sheet opened under the workout screen** (his tap did nothing) and is now the topmost thing, on today and a
+     past day. A For Time by hand said "You hit the cap" with 0 rounds: it asks "Finished in" or "Hit the cap", and 0 saves
+     nothing. By hand 3 rounds of 5 at 40/20 logged 10 minutes against the timer's 15: one rule now (15).
+  3. **A past-day circuit wrote 15 sets of "40 reps"** (its seconds) and numbered from 1, over that day's real sets. It now
+     saves its score only. **A weighted station has numbers of its own, from 101**: it never ticks, counts toward or finishes a
+     row of the plan's, and Home, Exercise, the finish check and the summary give one count. A real set is never deleted or
+     replaced by a score: a set he deletes or logs again lets the circuit's mark go (`letGoOfMark`). A day that cannot be
+     read is refused in plain words, with nothing written. A circuit's set taken off in the chat and put back comes back as
+     the circuit's; "I logged the wrong exercise" leaves a circuit's sets where they are; sets told to the coach for an
+     earlier day follow his own there, never the circuit's 101 to 103.
+  4. **Saved, and nothing else knew.** The workout stayed "Planned · Start", a weighted station opened a gym session ("Session
+     running", "in progress", "not finished"), and the score rode in a note no screen read. Now a score by any road closes
+     the workout, opens no session, and shows on Exercise, Home, Session history (with its moves and other times) and in the
+     coach's facts. It can be changed or deleted there; score, log, sets and "done" go and come back together
+     (`circuit-day.ts`). Told to the coach again ("actually 4 plus 6") it CHANGES today's (two 20-minute logs before).
+  5. **Last time** compared a 10-minute AMRAP with an 18-minute one. The last of the SAME length and rounds is beside it;
+     otherwise both lengths are said. What a score needs to be compared or opened again rides inside the row's `score` value.
+  6. **A day swapped for a circuit was ticked at once.** "Still to do" on Home and Exercise, with Start on both (the circuit
+     above the session it replaced), until something is logged. A past one with nothing logged is not a tick either.
+  7. **Offline**: a score was sent once and never again. It is sent when the app opens and when the signal returns.
+  8. **Ended early, it saves what was done**, under one whole round too: "3 of 5 moves", "2 of 3 rounds + 1 move", a class
+     counted by its own order. An EMOM is said in minutes ("9 of 14 minutes").
+  9. **Work and rest are told apart in every theme**: rest is amber, and violet where the theme's own colour is near amber
+     (Golden's two measured 0.059 apart; the closest of 279 pairs is now 0.152, `test:appearance` 13).
+  10. **Light themes**: the timer's ink measured 1.4:1 (Modern Neutral). Work is printed in the theme's own text-on-main
+     colour, rest and done in white on paper; the running timer (card and full screen, four phases) joined
+     `verify:theme-screens`.
+  11. **An effort he left blank** is kept as prescribed (RPE 7) for the sums and SAID nowhere ("Hard" before); the log's note
+     says "effort not given", which is also how the coach is told.
+  12. "4 rounds for time" is a workout's name: no "Start the stopwatch" under its offer or receipt.
+  DECIDED (mine, CSCS and UX, on the lead's brief): a For Time's length is its rounds, not its cap (the cap only decides where
+  it stops); one score a workout a day; the timer's own minutes survive a later correction; an eased EMOM or AMRAP runs as
+  easy intervals, never against a clock; deleting asks first and takes the log too.
+  CSCS REVIEW: (1) nothing prescribed changed: the plan's formats already printed these moves, reps and minutes, and now run
+  at them; (2) takes away: nothing, his real sets are kept where they were written over; (3) patterns, progression, deloads
+  untouched, and a circuit set still never drives progression (today's working-set count, the finish count and history now ask
+  the same `isCircuitSet`); (4) one count moved on purpose: a swapped day is a tick only once something is logged; (5) in scope.
+  VERIFIED: `verify:circuit-day` (new, the whole app booted, 89 checks), `test:circuit-scoring` 97 -> 163, `verify:theme-screens`
+  with the timer; broken on purpose, 76 of 76 were seen by the gates and 30 of 30 by the drivers. Older gates corrected, not loosened: the
+  ones that pinned the old wording, a swap ticked at once, or a workout waiting for its Finish; `test:watch-own`'s circuit held
+  one move of its four, which no plan does.
+  NEW WORDING FOR HIS SIGN-OFF: "Today · still to do", "Still to do. Squat & Legs stays on the plan if you still want it",
+  "Finished in" / "Hit the cap", "You saved 4 rounds today. Saving changes it.", "Delete this score? Its log comes off that day
+  too.", "Last time, 10 minutes: 5 rounds · today, 18 minutes: 8 rounds", "I couldn't read that day's sets, so nothing was
+  saved. Check your signal and try again.", the coach offering to "change your score for ... from ... to ...?".
+  LEFT, named: (a) the watch shows no move names: the timer message is sent only when the timer changes and has no room for a
+  move a round; and its own interval runner keeps an EMOM or AMRAP as minutes; (b) false sets already written by the past-day
+  fault are not repaired (nothing marks them); (c) the plan's own format stations carry no weight, so none is offered; (d)
+  scores saved 19 to 22 Dec kept no length, so "last time" says so rather than comparing; (e) a set logged into a circuit
+  before the new numbers keeps its old number until he changes the score; (f) Session history's set total still counts a
+  circuit's weighted sets, which he did; (g) as on `main`: a lift done in his own workout BEFORE the plan's session takes
+  that lift's plan set numbers, so Exercise ticks it while Home says Start (after Start both count it). It needs numbers of its
+  own, as the circuits' have, across the set grid, the watch, the chat and what sets the next weight: its own job.
+
 - [ ] **A FAILED READ IS NEVER "HE MISSED IT", AND "NOT NOW" IS ONE ANSWER ON BOTH SURFACES, BUILT 22 Dec 2026 on
   `claude/unread-sessions-fix`. Frontend only, on merge; no deploy, no migration. NOT merged.** Two leads from
   `docs/plans/progression-events.md`, both CONFIRMED by running the real code first.

@@ -299,7 +299,7 @@ console.log('\nRAMP — the build-up has a box per set, and what is logged survi
   const rows = JSON.parse(counters)
   check('the working-set counters are on screen (sanity check on this check)', rows.length > 0, rows)
   check('ticking a warm-up logs nothing — every counter still reads 0 logged',
-    rows.length > 0 && rows.every(r => /^0 logged$|^Working 0\//.test(r)), rows)
+    rows.length > 0 && rows.every(r => /^0 logged$|^(Working|Sets) 0\//.test(r)), rows)
 }
 
 console.log('\nCHAT BUTTON — one unread indicator at a time, in both glow settings\n')

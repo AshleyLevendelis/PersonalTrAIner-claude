@@ -16,6 +16,7 @@ import { isSensibleRoundConfig, parseConditioningInterval, parseIntervalSuggesti
 import { splitActivity } from './cardio-lines'
 import { effortForRpe, effortLabel } from './cardio-effort'
 import { stepThrough, WORK_STEPS, REST_STEPS } from './round-setup'
+import { formatRoundConfig, formatHow } from './training-format'
 
 /** THE WORDS, one place, so the card, the day and the coach's offer say the same thing. */
 export const PLANNED_ROUNDS_WORDS = {
@@ -51,9 +52,13 @@ function asConfig(r: Partial<PlannedRounds> | null | undefined): RoundConfig | n
  * said yes to, read by the same parser, and only when the rounds fit inside the session's own minutes (the rule the
  * coach's card already follows for the reply he said yes to): a reason about something else is not this session.
  */
-export function plannedRoundsOf(planned: (Pick<PlannedActivity, 'activity' | 'rounds'> & { reason?: string; duration?: number }) | null | undefined): RoundConfig | null {
+export function plannedRoundsOf(planned: (Pick<PlannedActivity, 'activity' | 'rounds' | 'format'> & { reason?: string; duration?: number }) | null | undefined): RoundConfig | null {
   if (!planned) return null
   const stored = asConfig(planned.rounds)
+  // A FORMAT OF THE PLAN'S OWN (EMOM, AMRAP, Tabata, circuit, class) runs as itself with its stations named, at the stored
+  // rounds where the day has them (a class, or today's change to it).
+  const format = planned.format ? formatRoundConfig(planned.format, stored) : null
+  if (format) return format
   if (stored) return stored
   const { protocol } = splitActivity(planned.activity)
   if (protocol) {
@@ -120,6 +125,16 @@ export function roundIsPlannedSession(
  * over the name, the effort where a lift's weight sits, one bar segment per round (one for a steady session), and the
  * legend under it: "4 × 3 min hard · 1 min rest", or "20 min easy". Read off the plan; nothing here is new.
  */
+/** THE PLAN'S CIRCUIT ENDS ON A SCORE, as one designed in the chat does: its round names its stations. */
+export function endsOnAScore(config: Pick<RoundConfig, 'stations'> | null | undefined): boolean {
+  return (config?.stations?.length ?? 0) > 0
+}
+
+/** What a format asks, in one line under its stations ("Every minute for 14 minutes: 10 reps of the next move, ..."). */
+export function plannedHow(planned: Pick<PlannedActivity, 'format'> | null | undefined): string | null {
+  return planned?.format ? formatHow(planned.format) : null
+}
+
 export interface PlannedSessionRow {
   /** The small tag over the name: "Intervals" for rounds, "Cardio" for a steady session. */
   label: string
@@ -138,13 +153,17 @@ export interface PlannedSessionRow {
   meta: string
 }
 
-export function plannedSessionRow(planned: Pick<PlannedActivity, 'activity' | 'duration' | 'targetRpe' | 'rounds'> & { reason?: string }): PlannedSessionRow {
+export function plannedSessionRow(planned: Pick<PlannedActivity, 'activity' | 'duration' | 'targetRpe' | 'rounds' | 'format'> & { reason?: string }): PlannedSessionRow {
   const { name } = splitActivity(planned.activity)
   const key = effortForRpe(planned.targetRpe)
   const effort = key ? effortLabel(key) : null
   const rounds = plannedRoundsOf(planned)
   const unit = (s: number) => (s >= 60 && s % 60 === 0 ? `${s / 60} min` : `${s}s`)
   const minutes = rounds ? sessionMinutesFor(planned.duration, rounds) : planned.duration
+  // AN AMRAP is one block of its minutes, an EMOM its minutes: neither is "1 × 12 min" of rounds.
+  if (rounds && (rounds.style === 'amrap' || rounds.style === 'emom')) {
+    return { label: 'Circuit', name, effort, segments: rounds.rounds, dose: `${minutes} min`, doseWord: effort ? effort.toLowerCase() : 'work', rest: null, meta: `${minutes} min` }
+  }
   if (rounds) {
     return {
       label: 'Intervals', name, effort, segments: rounds.rounds,
@@ -195,8 +214,10 @@ const TODAY_REST_STEPS = REST_STEPS.filter(s => s >= 5)
 const TODAY_MINUTES_MIN = 5
 const TODAY_MINUTES_MAX = 240
 
-export function stepTodayRounds(r: PlannedRounds, field: 'rounds' | 'work' | 'rest', dir: 1 | -1): PlannedRounds {
-  if (field === 'rounds') return { ...r, rounds: Math.min(50, Math.max(2, r.rounds + dir)) }
+/** `moves`: a circuit steps by whole rounds of its moves (1 for plain intervals). */
+export function stepTodayRounds(r: PlannedRounds, field: 'rounds' | 'work' | 'rest', dir: 1 | -1, moves = 1): PlannedRounds {
+  r = { rounds: r.rounds, workSeconds: r.workSeconds, restSeconds: r.restSeconds }
+  if (field === 'rounds') return { ...r, rounds: Math.min(50, Math.max(2, moves, r.rounds + dir * moves)) }
   if (field === 'work') return { ...r, workSeconds: stepThrough(WORK_STEPS, r.workSeconds, dir) }
   return { ...r, restSeconds: stepThrough(TODAY_REST_STEPS, r.restSeconds, dir) }
 }
@@ -210,7 +231,7 @@ export function stepTodayMinutes(minutes: number, dir: 1 | -1): number {
 /** The session as he will do it today: the changed rounds (and the minutes they take), or the changed minutes. */
 export function withTodayChange<P extends Pick<PlannedActivity, 'activity' | 'duration' | 'rounds'>>(planned: P, change: TodayChange | null | undefined): P {
   if (!change) return planned
-  if (change.rounds && isSensibleRoundConfig(change.rounds)) return { ...planned, rounds: { ...change.rounds }, duration: roundsMinutes(change.rounds) }
+  if (change.rounds && isSensibleRoundConfig(change.rounds)) return { ...planned, rounds: { rounds: change.rounds.rounds, workSeconds: change.rounds.workSeconds, restSeconds: change.rounds.restSeconds }, duration: roundsMinutes(change.rounds) }
   if (change.minutes != null && Number.isFinite(change.minutes) && change.minutes >= TODAY_MINUTES_MIN && change.minutes <= TODAY_MINUTES_MAX) return { ...planned, duration: Math.round(change.minutes) }
   return planned
 }
@@ -232,10 +253,12 @@ export interface WatchCardio {
   line: string
 }
 
-export function watchCardioOf(planned: (Pick<PlannedActivity, 'activity' | 'duration' | 'targetRpe' | 'rounds'> & { reason?: string }) | null | undefined): WatchCardio | null {
+export function watchCardioOf(planned: (Pick<PlannedActivity, 'activity' | 'duration' | 'targetRpe' | 'rounds' | 'format'> & { reason?: string }) | null | undefined): WatchCardio | null {
   if (!planned || !planned.activity) return null
   const row = plannedSessionRow(planned)
-  const r = plannedRoundsOf(planned)
+  // The wrist's own interval runner knows work and rest: an AMRAP or an EMOM stays its minutes there, as it was.
+  const own = plannedRoundsOf(planned)
+  const r = own?.style ? null : own
   const minutes = r ? sessionMinutesFor(planned.duration, r) : planned.duration
   if (!(minutes > 0)) return null
   return {

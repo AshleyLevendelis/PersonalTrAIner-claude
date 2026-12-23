@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
 import { Input } from '@/components/ui/input'
-import { Plus, ShieldAlert, Zap, Clock, Ban } from 'lucide-react'
+import { Plus, ShieldAlert, Clock, Ban } from 'lucide-react'
 import { searchExercisesToLog, type ExerciseEntry } from '@/lib/exercise-db'
 import { ensureNearCopies } from '@/lib/near-copies-loader'
 import { getExerciseCompatibilityWarnings } from '@/lib/exercise-plan'
 import { getAdditionCandidates, nearCopyNote, screenHardStop } from '@/lib/exercise-add-candidates'
 import type { SwapScope } from '@/lib/mesocycle-edit'
 import type { UserProfile, WorkoutDay } from '@/lib/types'
-import { tierWords, machineVersionLine } from '@/lib/coach-voice'
+import { machineVersionLine } from '@/lib/coach-voice'
+import { useStartWeights } from './useStartWeights'
 
 // ---------------------------------------------------------------------------
 // PUTTING ONE EXERCISE INTO A SESSION — the last operation in the exercise
@@ -59,6 +58,8 @@ export interface AddImpact {
   overBy: number | null
 }
 
+const INITIAL_SHOWN = 4
+
 export function AddExerciseSheet({
   target,
   onClose,
@@ -67,6 +68,7 @@ export function AddExerciseSheet({
   latestDate,
   onConfirm,
   impactFor,
+  startsAt,
 }: {
   target: AddExerciseTarget | null
   onClose: () => void
@@ -81,17 +83,21 @@ export function AddExerciseSheet({
    * progression engine. Asked once a candidate is chosen, never per row.
    */
   impactFor?: (candidate: ExerciseEntry) => Promise<AddImpact>
+  /** The weight the row will show for this one ("18 kg per hand"), as the swap sheet's options say it; null for none. */
+  startsAt?: (candidate: ExerciseEntry) => Promise<string | null>
 }) {
   const [pending, setPending] = useState<ExerciseEntry | null>(null)
   const [impact, setImpact] = useState<AddImpact | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  /** Four first, then the rest on a tap, as the swap sheet does: the search box stays on the first screen. */
+  const [showAll, setShowAll] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const reset = () => {
     setPending(null)
     setImpact(null)
-    setSearchQuery('')
+    setSearchQuery(''); setShowAll(false)
     setError(null)
   }
 
@@ -121,6 +127,9 @@ export function AddExerciseSheet({
         !suggestions.some(s => s.exercise.name === e.name)
       )
     : []
+
+  const startLine = useStartWeights(target ? target.dayName : '',
+    !target ? [] : pending ? [pending] : searchQuery.trim() ? searchResults : (showAll ? suggestions : suggestions.slice(0, INITIAL_SHOWN)).map(s => s.exercise), startsAt)
 
   // THE TRIAL, ONCE A CANDIDATE IS CHOSEN — cancelled on unmount and on a
   // change of candidate, so a slow trial for one the person backed out of can
@@ -164,23 +173,9 @@ export function AddExerciseSheet({
       <div className="flex items-start justify-between gap-2">
         <div className="space-y-1">
           <p className="font-medium text-sm">{exercise.name}</p>
-          {/* DE-DUPLICATED. Battle Ropes is movement_pattern 'cardio' AND
-              mechanics_tier 'cardio', so the row printed "cardio  cardio" —
-              found by reading a screenshot, not by a check. Two badges saying
-              one thing is worse than one badge. */}
-          <div className="flex flex-wrap gap-1">
-            {[...new Set([
-              exercise.movement_pattern.replace(/_/g, ' '),
-              tierWords(exercise.mechanics_tier),
-            ])].map(label => (
-              <Badge key={label} variant="secondary" className="text-xs">{label}</Badge>
-            ))}
-          </div>
+          {!stop && startLine(exercise.name)}
           {note && (
-            <p className="text-xs text-muted-foreground mt-1 flex items-start gap-1">
-              <Zap className="size-3 mt-0.5 shrink-0 text-primary-text" />
-              <span>{note}</span>
-            </p>
+            <p className="mt-1 text-xs text-muted-foreground">{note}</p>
           )}
           {stop ? (
             <p className="text-xs text-muted-foreground mt-1 flex items-start gap-1" data-testid="hard-stop-line">
@@ -202,46 +197,50 @@ export function AddExerciseSheet({
 
   return (
     <Dialog open={!!target} onOpenChange={(open) => { if (!open) handleClose() }}>
-      <DialogContent className="max-w-lg" data-testid="add-exercise-sheet">
+      <DialogContent data-testid="add-exercise-sheet">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Plus className="size-4" />
+          <DialogTitle className="pr-6 text-left">
             {pending ? 'Add this exercise' : 'Add an exercise'}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-left">
             {pending
-              ? <>Add <span className="font-semibold text-foreground">{pending.name}</span> to {target?.dayName}</>
+              ? <>Add <span className="font-semibold text-foreground">{pending.name}</span> to {target?.dayName}{startLine(pending.name)}</>
               : <>What {target?.dayName} could use</>}
           </DialogDescription>
         </DialogHeader>
 
         {!pending && (
           <>
-            {suggestions.length === 0 ? (
+            {searchQuery.trim() ? null : suggestions.length === 0 ? (
               <p className="text-sm text-muted-foreground py-4 text-center">
                 Nothing left that fits your equipment, injuries, style and skill level and isn't already in this session. Search below to pick anything from the full catalog instead.
               </p>
             ) : (
-              <div className="space-y-2 max-h-72 overflow-y-auto">
-                {suggestions.map(({ exercise, note }) => row(exercise, note, []))}
+              <div className="space-y-2">
+                {(showAll ? suggestions : suggestions.slice(0, INITIAL_SHOWN)).map(({ exercise, note }) => row(exercise, note, []))}
+                {!showAll && suggestions.length > INITIAL_SHOWN && (
+                  <Button variant="ghost" size="sm" className="h-11 w-full text-xs" onClick={() => setShowAll(true)} data-testid="add-show-more">
+                    Show {suggestions.length - INITIAL_SHOWN} more
+                  </Button>
+                )}
               </div>
             )}
 
             <div className="space-y-2 pt-1">
-              <Separator />
-              <p className="text-xs font-medium text-muted-foreground pt-1">Something specific? Search all exercises</p>
+              <label className={`block text-xs font-medium text-muted-foreground ${searchQuery.trim() ? '' : 'border-t pt-3'}`} htmlFor="add-search">Search all exercises</label>
               <Input
+                id="add-search"
                 placeholder="e.g. Face Pull"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
-                className="h-8 text-sm"
+                className="h-11 text-sm"
                 data-testid="add-exercise-search"
               />
               {searchQuery.trim() && (
                 searchResults.length === 0 ? (
                   <p className="text-xs text-muted-foreground py-2 text-center">No matching exercise found.</p>
                 ) : (
-                  <div className="space-y-2 max-h-60 overflow-y-auto">
+                  <div className="space-y-2">
                     {/* HER RULING: everything is findable and the clash is
                         stated, never hidden. Same warnings the swap search
                         shows, from the same helper. */}
@@ -312,7 +311,7 @@ export function AddExerciseSheet({
               </p>
               {target?.blockNote && <p className="text-xs text-[color:var(--role-warn-text)] mt-1" data-testid="add-day-note-block">{target.blockNote}</p>}
             </button>}
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => { setPending(null); setError(null) }}>
+            <Button variant="ghost" size="sm" className="h-11" disabled={busy} onClick={() => { setPending(null); setError(null) }}>
               {busy ? (
                 <span className="inline-flex items-center gap-2">
                   <span className="size-3 border-2 border-current border-t-transparent rounded-full animate-spin" />

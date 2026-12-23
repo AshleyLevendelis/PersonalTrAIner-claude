@@ -1,32 +1,30 @@
 // ---------------------------------------------------------------------------
-// Row A of the bottom region (LAYOUT-DESIGN.md §3.6/§3.8, D2). P1 ships row A
-// only — the rest timer — mounted once at app root so it survives tab
-// switches and reloads (the old RestTimer lived inside ExercisePlan and was
-// destroyed by both). Row B (the primary action) has no home until P2's
-// TodayPanel exists.
+// THE BAR ON THE TAB BAR, mounted once at the app root so it survives tab switches and reloads. In order: the rest, a
+// running timer, a running session. One at a time.
 //
-// Controls are `-30s / +30s / Skip`, no pause — a persisted deadline makes
-// pause incoherent (RestTimer's tick-counting model, which pause required,
-// is exactly what made backgrounding/reload/re-render corrupt the
-// countdown). Overrun renders "Rest finished Ns ago", never a frozen 0:00.
+// THE REST SITS ON THE TAB BAR, FULL WIDTH, 70 px, AND NEVER CHANGES PLACE OR SIZE (22 Dec 2026, his "the message sits
+// awkwardly in the middle of the screen until I dismiss it"). It used to float 12 px up, with the page showing through
+// the gap, and grew into a 118 px card with a Dismiss button when it ended, for five minutes, on every tab. Now it is one
+// slim bar that counts, then says "Rest done · Set 3" in the same box, then goes by itself (useActiveSession's one expiry
+// rule). A tap on it goes to that set. No pause: a rest is a stored end time, so there is nothing to pause.
 // ---------------------------------------------------------------------------
 
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Timer } from 'lucide-react'
-import { useActiveSession } from '@/hooks/useActiveSession'
+import { isRestOverrunExpired, useActiveSession } from '@/hooks/useActiveSession'
 import { useDeadlineTick } from '@/hooks/useDeadlineTick'
 import { useTimers } from '@/hooks/useTimers'
-import { isWarmupRestLabel } from '@/lib/warmup-rest'
 import { useViewportInset } from '@/hooks/useViewportInset'
 import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
+import { RestBar, restDoneSpoken } from '@/components/RestBar'
 import { useBottomDockHeight } from '@/hooks/useBottomDockHeight'
 import { tabHash, useAppRoute } from '@/lib/app-route'
 import { getAppNow } from '@/lib/dev-clock'
 import { playTimerCue } from '@/lib/timer-cues'
 import { roundHeadline, roundStyleOf } from '@/lib/timer-engine'
 import { inlineRestOnScreen, subscribeInlineRest } from '@/lib/inline-rest-presence'
+import { restNextOf } from '@/lib/session-next'
+import { requestOwnWorkoutOpen } from '@/lib/own-workout-open'
 
 function formatDuration(ms: number): string {
   const totalSeconds = Math.round(Math.abs(ms) / 1000)
@@ -35,9 +33,26 @@ function formatDuration(ms: number): string {
   return `${minutes}:${seconds.toString().padStart(2, '0')}`
 }
 
+/** A chip's gap above the tab bar, and above the keyboard. The rest bar has none: it is part of the bar. */
+const CHIP_GAP_PX = 12
+const CHIP_KEYBOARD_GAP_PX = 16
 
 export function BottomDock() {
-  const { restEndsAt, restLabel, restRemainingMs, restTargetSetNumber, restTotalMs, adjustRest, dismissRest, requestSetFocus, profileId, status: sessionStatus, startedAtIso } = useActiveSession()
+  return <><RestSpoken /><DockBar /></>
+}
+
+/**
+ * THE END OF A REST, SAID ONCE AND POLITELY, whichever place it is drawn in. Always mounted: a screen reader only hears a
+ * region it was already listening to.
+ */
+function RestSpoken() {
+  const { restRemainingMs, restLabel, restTargetSetNumber, restNext } = useActiveSession()
+  const over = restRemainingMs != null && restRemainingMs <= 0
+  return <p role="status" aria-live="polite" className="sr-only" data-testid="rest-spoken">{over ? restDoneSpoken(restNextOf({ restNext, restLabel, restTargetSetNumber })) : ''}</p>
+}
+
+function DockBar() {
+  const { restEndsAt, restLabel, restRemainingMs, restTargetSetNumber, restTotalMs, restNext, adjustRest, dismissRest, requestSetFocus, profileId, status: sessionStatus, startedAtIso } = useActiveSession()
   const timers = useTimers()
   const { insetPx, isKeyboardOpen } = useViewportInset()
   const chimedForRef = useRef<string | null>(null)
@@ -49,28 +64,16 @@ export function BottomDock() {
   const { route } = useAppRoute()
   const dockRef = useRef<HTMLDivElement | null>(null)
 
-  const hasRestForTick = !!restEndsAt && restRemainingMs != null
-  const hasSessionIndicator = !hasRestForTick && !timers.isActive && sessionStatus === 'running'
-  // Deadline-anchored count-UP, same tick source as the rest facade — must
-  // be called unconditionally (Rules of Hooks), gated by the flag rather
-  // than skipped when the session branch isn't reached.
-  useDeadlineTick(hasSessionIndicator)
+  const hasRest = !!restEndsAt && restRemainingMs != null
+  const next = restNextOf({ restNext, restLabel, restTargetSetNumber })
 
-  // "Start next set" — the dock is mounted outside the exercise list's
-  // subtree, so this routes the request through the shared session context
-  // rather than a prop; ExerciseRow picks it up, force-expands, and focuses
-  // the target set's input once it has painted. Navigates to the Exercise
-  // tab first if the user is elsewhere.
-  const nextWord = isWarmupRestLabel(restLabel) ? 'warm-up' : 'set'
-  const handleStartNextSet = () => {
-    // A rest between warm-ups leads into the next warm-up, which is not a working set to focus (warmup-rest.ts).
-    if (restTargetSetNumber != null && restLabel && !isWarmupRestLabel(restLabel)) {
-      requestSetFocus({ exerciseName: restLabel, setNumber: restTargetSetNumber })
-    }
+  // "REST DONE · SET 3" IS THE WAY BACK TO SET 3, from any tab: his own workout opens again, the plan's list opens the
+  // lift and brings the set to the middle (ExerciseRow takes the request, from another subtree, once it has painted).
+  const goToNextSet = () => {
+    if (next?.kind === 'own') requestOwnWorkoutOpen()
+    else if (next) requestSetFocus({ exerciseName: next.name, setNumber: next.set, warmup: next.kind === 'warmup' })
     dismissRest()
-    if (!window.location.hash.startsWith('#/tab/exercise')) {
-      window.location.hash = tabHash('exercise')
-    }
+    if (!window.location.hash.startsWith('#/tab/exercise')) window.location.hash = tabHash('exercise')
   }
 
   useEffect(() => {
@@ -80,11 +83,11 @@ export function BottomDock() {
     }
     if (restRemainingMs != null && restRemainingMs <= 0 && chimedForRef.current !== restEndsAt) {
       chimedForRef.current = restEndsAt
-      playTimerCue('rest-complete')
+      // Old news is not shown (the phone was away for the whole of it), so it does not chime either.
+      if (!isRestOverrunExpired(restEndsAt, getAppNow(profileId).getTime())) playTimerCue('rest-complete')
     }
-  }, [restEndsAt, restRemainingMs])
+  }, [restEndsAt, restRemainingMs, profileId])
 
-  const hasRest = hasRestForTick
   // NOT WHILE THE ROUND FIELD IS ON SCREEN. The chip exists so a timer you
   // navigated away from is still findable; on the timer's own screen it
   // repeats, in 12px, what the screen is already shouting in colour across
@@ -94,16 +97,23 @@ export function BottomDock() {
     timers.mode === 'round' && !!timers.roundConfig
     && (timers.running || timers.isRoundComplete || timers.isActive)
     && route.kind === 'tab' && route.tab === 'tools'
-  const hasStandaloneTimer = !hasRest && timers.isActive && !roundFieldOnScreen
   // ONE COUNTDOWN ON SCREEN (Exercise 2a, 31 Oct 2026): while the set grid's
-  // rest row is in view it is this same deadline, so the dock stands aside.
+  // rest row is in view it is this same deadline, so the bar stands aside, and what was here before the rest (a timer,
+  // the running session) stays, so the Log set button above it does not drop and come back.
   const inlineRestShown = useSyncExternalStore(subscribeInlineRest, inlineRestOnScreen, () => false)
-  const dockVisible = (hasRest && !inlineRestShown) || hasStandaloneTimer || hasSessionIndicator
+  const restShown = hasRest && !inlineRestShown
+  const hasStandaloneTimer = !restShown && timers.isActive && !roundFieldOnScreen
+  // NOT WHILE HE IS TYPING (22 Dec 2026): over the keyboard it sat on the set he was filling in, saying nothing he needs.
+  const hasSessionIndicator = !restShown && !timers.isActive && sessionStatus === 'running' && !isKeyboardOpen
+  // Deadline-anchored count-UP, same tick source as the rest facade.
+  useDeadlineTick(hasSessionIndicator)
+  const dockVisible = restShown || hasStandaloneTimer || hasSessionIndicator
+  const gapPx = restShown ? 0 : isKeyboardOpen ? CHIP_KEYBOARD_GAP_PX : CHIP_GAP_PX
 
   // Measure and publish, so the chat composer can offset above us. Observed
-  // rather than measured once: the rest card grows a line when the exercise
-  // name wraps, and the label changes mid-countdown. Reports 0 whenever the
-  // dock isn't rendered so the composer drops straight back down.
+  // rather than measured once: larger phone text makes it taller. The gap under
+  // a chip is part of the height, so nobody who rides above adds one. Reports 0
+  // whenever the dock isn't rendered so the composer drops straight back down.
   useEffect(() => {
     if (!dockVisible) {
       reportDockHeight(0)
@@ -111,12 +121,12 @@ export function BottomDock() {
     }
     const el = dockRef.current
     if (!el) return
-    const publish = () => reportDockHeight(el.getBoundingClientRect().height)
+    const publish = () => reportDockHeight(el.getBoundingClientRect().height + gapPx)
     publish()
     const ro = new ResizeObserver(publish)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [dockVisible, reportDockHeight])
+  }, [dockVisible, restShown, gapPx, reportDockHeight])
 
   // Unmounting must not strand a stale offset — without this the composer
   // would stay pushed up after a session ends.
@@ -124,19 +134,17 @@ export function BottomDock() {
 
   if (!dockVisible) return null
 
-  const restMs = restRemainingMs ?? 0
-  const isOverrun = hasRest && restMs <= 0
   // Keyboard open: ride above it instead of sliding under it — iOS Safari
   // doesn't resize the layout viewport this `fixed` element is anchored to.
-  // Keyboard closed: sit directly above the bottom tab bar (which hides
+  // Keyboard closed: on the bottom tab bar (which hides
   // itself while the keyboard is open, so these two cases never overlap).
   // Gated on isKeyboardOpen, not a raw `insetPx > 0` check — a few stray
   // pixels of viewport delta (scroll-induced browser-chrome collapse, or
   // similar noise with nothing actually focused) must not float the dock
   // up off its tab-bar baseline; see useViewportInset's own doc comment.
   const bottomStyle = isKeyboardOpen
-    ? { bottom: insetPx + 16 }
-    : { bottom: `calc(${TAB_BAR_HEIGHT_PX}px + env(safe-area-inset-bottom) + 12px)` }
+    ? { bottom: insetPx + gapPx }
+    : { bottom: `calc(${TAB_BAR_HEIGHT_PX}px + env(safe-area-inset-bottom) + ${gapPx}px)` }
 
   // Standalone stopwatch/lap/round timer running with no rest active — a
   // compact chip, tap to reopen the Timers screen (wherever its Dialog is
@@ -203,122 +211,12 @@ export function BottomDock() {
     )
   }
 
-  // Keyboard up (a set input is focused): collapse to one thin line — the
-  // full two-row card would occlude the very row the user is editing (§3.6).
-  if (isKeyboardOpen) {
-    return (
-      <div ref={dockRef} className="fixed left-4 right-4 z-50 md:left-auto md:right-4 md:w-96" style={bottomStyle}>
-        <div className="rounded-xl bg-card/95 glow-mint-box backdrop-blur-sm shadow-lg px-3.5 py-2 inline-flex items-center gap-2 text-lg font-bold tabular-nums text-primary-text">
-          <Timer className="size-5 text-primary-text shrink-0" />
-          {isOverrun
-            ? (restTargetSetNumber != null ? `Rest complete — ${nextWord} ${restTargetSetNumber}` : 'Rest complete')
-            : formatDuration(restMs)}
-        </div>
-      </div>
-    )
-  }
-
-  if (isOverrun) {
-    return (
-      <div ref={dockRef} className="fixed left-4 right-4 z-50 md:left-auto md:right-4 md:w-96" style={bottomStyle}>
-        <Card className="bg-card/95 backdrop-blur-sm shadow-lg">
-          {/* Readable from a distance (19 Nov 2026, his "make the Rest complete bar
-              bigger too"): the words are large and sit on their own row, the buttons
-              get a row of their own below at a full 48px so nothing is squeezed or
-              cut ("Rest complete — re…", L16). */}
-          <div className="flex flex-col gap-3 p-3.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <Timer className="size-6 text-primary-text shrink-0" />
-              <div className="min-w-0" data-testid="rest-complete">
-                <p className="text-[1.5rem] font-bold leading-tight text-primary-text">Rest complete</p>
-                {restTargetSetNumber != null && (
-                  <p className="mt-0.5 text-base leading-tight text-foreground">Ready for {nextWord} {restTargetSetNumber}?</p>
-                )}
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              {restTargetSetNumber != null ? (
-                <>
-                  <Button size="sm" className="h-12 flex-1 px-3 text-base font-semibold" onClick={handleStartNextSet}>
-                    Start next set ▸
-                  </Button>
-                  <Button variant="ghost" size="sm" className="h-12 px-3 text-base" onClick={dismissRest}>
-                    Dismiss
-                  </Button>
-                </>
-              ) : (
-                <Button variant="outline" size="sm" className="h-12 flex-1 px-3 text-base" onClick={dismissRest}>
-                  Dismiss
-                </Button>
-              )}
-            </div>
-          </div>
-        </Card>
-      </div>
-    )
-  }
-
-  // Turn 5: the rest timer takes over the dock while it runs — an inline
-  // mint-gradient fill-bar (width = elapsed fraction) replaces the plain
-  // text+button row, its own fill supplying the visual weight the
-  // `border-primary/30` override used to (now redundant with the app-wide
-  // borderless base).
-  const fillFraction = restTotalMs ? Math.min(1, Math.max(0, 1 - restMs / restTotalMs)) : 0
-
+  // THE REST. Under the tab bar's own layer (z-39 to its z-40), so the chat disc that stands 8 px proud of the tab bar
+  // sits over the bar's bottom edge instead of being cut by it. With the keyboard up it is one thin line on the keys.
   return (
-    <div ref={dockRef} className="fixed left-4 right-4 z-50 md:left-auto md:right-4 md:w-96" style={bottomStyle}>
-      {/* Row A, to design_handoff_app_polish's active-session spec: a 44px
-          --surface-raised row rather than a card, the countdown as the one
-          big mono number, and the lift it belongs to on its own muted line
-          instead of trailing the clock. The elapsed fill stays — it is the
-          only thing on this dock that shows how far through the rest is at a
-          glance, and the spec replaces the card, not the mechanism. */}
-      <div
-        className="relative flex items-center gap-3 overflow-hidden rounded-xl px-3 shadow-lg"
-        style={{
-          minHeight: 64,
-          // --surface-raised is a 28%-alpha tint, so on its own the exercise
-          // row underneath reads straight through the dock. Composited over
-          // the opaque --surface-deep the design names for this dock, which
-          // is what makes it a surface rather than a filter.
-          background: 'linear-gradient(var(--surface-raised), var(--surface-raised)), var(--surface-deep)',
-        }}
-      >
-        <div
-          aria-hidden
-          className="absolute inset-y-0 left-0 transition-[width] duration-1000 ease-linear"
-          style={{ width: `${fillFraction * 100}%`, background: 'linear-gradient(90deg, rgba(var(--glow-rgb),.22), rgba(var(--glow-rgb),.32))' }}
-        />
-        <Timer className="relative size-4 shrink-0 text-primary-text" />
-        <div className="relative min-w-0 flex-1 py-1.5">
-          <p className="tabular-mono text-[2.25rem] font-bold leading-none text-primary-text">{formatDuration(restMs)}</p>
-          {restLabel && (
-            <p className="mt-0.5 truncate text-xs text-muted-foreground">Rest · {restLabel}</p>
-          )}
-        </div>
-        <div className="relative flex shrink-0 items-center gap-0.5">
-          {/* -30s was never on this dock even though adjustRest has always
-              taken a negative delta — so "I'm ready sooner" meant Skip, which
-              throws away the "ready for set N" prompt too. Disabled under 30s
-              left: there is nothing to take off, and taking the clock past
-              zero would flip the dock to its overrun state on a tap that
-              reads as "a bit less", not "done". */}
-          <Button
-            variant="ghost" size="sm"
-            className="h-11 min-w-11 px-1.5 text-[0.6875rem] text-text-tertiary disabled:opacity-40"
-            disabled={restMs <= 30_000}
-            onClick={() => adjustRest(-30)}
-          >
-            −30s
-          </Button>
-          <Button variant="ghost" size="sm" className="h-11 min-w-11 px-1.5 text-[0.6875rem] text-text-tertiary" onClick={() => adjustRest(30)}>
-            +30s
-          </Button>
-          <Button variant="ghost" size="sm" className="h-11 min-w-11 px-1.5 text-[0.6875rem] text-primary-text" onClick={dismissRest}>
-            Skip ▸
-          </Button>
-        </div>
-      </div>
+    <div ref={dockRef} className="fixed inset-x-0 z-[39] border-t border-[color:var(--hairline)] bg-[color:var(--surface-deep)] shadow-[0_-6px_16px_rgba(0,0,0,.18)]" style={bottomStyle}>
+      <RestBar shape={isKeyboardOpen ? 'thin' : 'dock'} testId="rest-bar" leftMs={restRemainingMs ?? 0} totalMs={restTotalMs} next={next}
+        onAdjust={adjustRest} onEnd={dismissRest} onGo={goToNextSet} />
     </div>
   )
 }

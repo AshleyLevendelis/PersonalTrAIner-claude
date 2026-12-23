@@ -64,7 +64,9 @@ check('the door takes the directions out', textLikeACoach(seen, { userMessage: '
 
 console.log("\n5. The coach's map says session history is read-only, and no directions")
 const prompt = readFileSync(join(ROOT, 'supabase/functions/chat-gemini/index.ts'), 'utf8')
-check('session history says what it holds: Delete session on its ⋮, nothing edited or swiped', /session history \([^)]*its ⋮ has Delete session[^)]*propose_session_delete[^)]*nothing there is edited or swiped away\)/.test(prompt))
+check('session history says what it holds: Delete session on its ⋮, a circuit\'s score, nothing else edited or swiped', /session history \([^)]*its ⋮ has Delete session[^)]*propose_session_delete[^)]*(?:a circuit's line opens on[^)]*its score, which can be changed or deleted there; )nothing else is edited or swiped away\)/.test(prompt)
+  // ...and the one thing that IS changed there is really there (22 Dec 2026).
+  && /circuit-score-change/.test(readFileSync(join(ROOT, 'src/components/timers/CircuitScoreOpener.tsx'), 'utf8')))
 check('a swipe or long press to delete is on the does-not-exist list, with the real route named', /These do NOT exist[\s\S]{0,1500}swiping or long-pressing anything to delete it, anywhere \(a logged weights session is deleted with propose_session_delete/.test(prompt))
 check('no step-by-step directions to a screen, whatever was asked', /NEVER GIVE STEP-BY-STEP DIRECTIONS TO A SCREEN/.test(prompt))
 

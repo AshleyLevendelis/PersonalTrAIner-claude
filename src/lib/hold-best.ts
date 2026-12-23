@@ -11,6 +11,7 @@
  */
 import { personalBest, type BestReading } from './coach-voice'
 import { getExerciseEntry } from './exercise-db'
+import { loadUnitWords } from './load-prescription'
 
 /** True for a lift whose set is a timed hold (a plank, a dead hang). */
 export function isTimedHold(exerciseName: string): boolean {
@@ -24,5 +25,6 @@ export function bestFor(exerciseName: string, reading: BestReading): string {
   // bodyweight record his 16 Sep ruling names, most reps in one set, and says so with its unit (a number never
   // reaches a screen without one).
   if (reading.kind === 'reps' && !getExerciseEntry(exerciseName)) return `${reading.reps} reps in one set`
-  return personalBest(reading)
+  // ITS KILOS WITH THE CARD'S OWN UNIT (22 Dec 2026): "24kg per hand", never a bare 24 beside a barbell's 60.
+  return personalBest(reading.kind === 'load' || reading.kind === 'best_set' ? { ...reading, unit: loadUnitWords(exerciseName) } : reading)
 }

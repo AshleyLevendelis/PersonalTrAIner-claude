@@ -119,7 +119,7 @@ console.log('\n3. The header says who is asking, where she is, and offers Skip o
   // A CARD gets it for single-choice and number questions only. Since 19 Nov 2026 an optional TYPED question the
   // app asked by name gets it too (typedSkipKeys); a multi-select never does, by either road.
   check('...for single-choice and number questions only (a card)', /if \(def\.control !== 'single' && def\.control !== 'numeric'\) return \[\]/.test(ui))
-  check('...and an optional typed question; never a multi-select, never the name', /if \(!def\) return typedSkipKeys\(/.test(ui)
+  check('...and an optional typed question; never a multi-select, never the name', /if \(!def\) \{[\s\S]{0,500}?typedSkipKeys\(headlineAsks \?\? /.test(ui) && /if \(def\.control === 'text'\) return typedSkipKeys\(def\.key, values\)/.test(ui)
     && typedSkipKeys('usualFoods', initialSlotValues()).length === 1 && typedSkipKeys('injuries', initialSlotValues()).length === 0
     && typedSkipKeys('dietaryPreferences', initialSlotValues()).length === 0 && typedSkipKeys('displayName', initialSlotValues()).length === 0)
   const cards = readFileSync(join(ROOT, 'src/components/onboarding/SlotChipsCard.tsx'), 'utf8') + readFileSync(join(ROOT, 'src/components/onboarding/SlotNumericCard.tsx'), 'utf8')
@@ -172,7 +172,8 @@ console.log('\n5. v2 — the composer')
   check('...and the old hard rule is gone from it', !/border-t border-border\/40/.test(composer))
   check('the input is a filled pill', /ob-input/.test(composer) && /rounded-full/.test(composer))
   check('...neutral at rest, mint on focus — so the accent means "you are here"',
-    /\.ob-input\s*\{[^}]*border:\s*1\.5px solid var\(--border\)/s.test(css) &&
+    // The edge is the page's own quiet text colour, strong enough to see (22 Dec 2026, 3:1), never the accent.
+    /\.ob-input\s*\{[^}]*border:\s*1\.5px solid color-mix\(in oklab, var\(--muted-foreground\) \d+%, var\(--background\)\)/s.test(css) &&
     /\.ob-input:focus\s*\{\s*border-color:\s*var\(--primary\)/.test(css))
   // 16px is not a taste choice: iOS Safari zooms the whole page when a focused
   // input's text is smaller, so anything under it makes the composer jump.

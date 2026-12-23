@@ -5,6 +5,9 @@
 // reach 4.5:1 and large text (24px, or 18.66px bold) 3:1. The worst element is printed per screen, and the screenshots
 // go to docs/design/themes-2026-12-19/. THEMES=all samples all 31; the default is two dark and two light, the
 // hardest of each (Peach Sorbet's red canvas, Gold's yellow fill) and one ordinary one. PORT 9992.
+//
+// AND THE RUNNING TIMER (the audit of 22 Dec 2026: on Modern Neutral "0:36" measured 1.4:1 and nobody had looked): the
+// card on Tools and the full screen, in get ready, work, rest and done, with a circuit's moves on it. ONLY=timer runs just that (with THEMES=all, about six minutes).
 // ---------------------------------------------------------------------------
 import { startDriver } from './driver-kit.mjs'
 
@@ -21,7 +24,7 @@ const SCREENS = [['home', ''], ['exercise', 'exercise'], ['nutrition', 'nutritio
 // behind it (alpha composited down the chain), skipping text over an image or a gradient (measured separately by the
 // gates) and anything hidden, transparent or off screen.
 const SCAN = `(() => {
-  const parse = c => { const m = c.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const p = m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 } }
+  const parse = c => { const k = c.match(/^color\\(srgb ([^)]+)\\)/); if (k) { const p = k[1].split(/[ \\/]+/).filter(Boolean).map(Number); return { r: p[0] * 255, g: p[1] * 255, b: p[2] * 255, a: p.length > 3 ? p[3] : 1 } } const m = c.match(/rgba?\\(([^)]+)\\)/); if (!m) return null; const p = m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 } }
   const lin = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4 }
   const lum = c => 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b)
   const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 })
@@ -29,7 +32,9 @@ const SCAN = `(() => {
     const layers = []
     for (let n = el; n; n = n.parentElement) {
       const cs = getComputedStyle(n)
-      if (cs.backgroundImage && cs.backgroundImage !== 'none') return null
+      // THE RUNNING TIMER'S CARD is lit in its phase colour from one corner (22% at most): read against the most lit it gets.
+      if (n.matches('[data-round-card-hero]')) { const edge = parse(cs.borderTopColor); if (edge) layers.push({ ...edge, a: 0.22 }) }
+      else if (cs.backgroundImage && cs.backgroundImage !== 'none') return null
       if (parseFloat(cs.opacity) < 1 && n !== el) return null
       const c = parse(cs.backgroundColor); if (c && c.a > 0) { layers.push(c); if (c.a >= 1) break }
     }
@@ -59,6 +64,32 @@ async function setTheme(theme, accent) {
   await ev(`localStorage.setItem('fitplan_appearance_v2', JSON.stringify({ glow: 'full', theme: '${theme}', accent: '${accent}' }))`)
 }
 
+// ONE ROUND, FOUR PHASES: a two-move circuit written as the app writes it, begun just now, then the page's own stopwatch
+// moved on (12 s: work; 52 s: rest; 10 min: done).
+const CIRCUIT = { rounds: 4, workSeconds: 40, restSeconds: 20, leadInSeconds: 10, stations: ['Push-Ups', 'Shadow Boxing'], planned: { activity: 'Timer circuit', date: '2026-09-16' } }
+await d.send('Page.addScriptToEvaluateOnNewDocument', { source: `{ const real = Date.now.bind(Date); window.__skew = 0; Date.now = () => real() + window.__skew }` })
+const PHASES = [['ready', 0], ['work', 12], ['rest', 52], ['done', 600]]
+async function timerScreens(theme) {
+  await ev(`(() => { const k = 'fitplan_timers_v1:00000000-0000-4000-8000-00000000b007'; localStorage.setItem(k, JSON.stringify({ mode: 'round', accumulatedMs: 0, startedAtIso: new Date(Date.now() + 4000).toISOString(), running: true, laps: [], roundConfig: ${JSON.stringify(CIRCUIT)}, selectedRoundConfig: null, queuedRoundConfig: null, customRoundConfig: null, phaseEndsAtIso: null, currentRound: 1, currentPhase: 'work' })) })()`)
+  await go('', '#/tab/tools')
+  for (const [phase, at] of PHASES) {
+    await until(() => ev(`!!document.querySelector('[data-round-card]')`), v => v === true, 80)
+    await ev(`window.__skew = ${at} * 1000`)
+    const is = await until(() => ev(`document.querySelector('[data-round-card]')?.getAttribute('data-round-phase')`), v => v === phase, 30)
+    for (const view of ['card', 'full screen']) {
+      if (view === 'full screen') { await ev(`[...document.querySelectorAll('[data-round-card] button')].find(b => /full screen/i.test((b.getAttribute('aria-label') || '') + b.textContent))?.click()`); await until(() => ev(`!!document.querySelector('button[aria-label^="Leave full screen"]')`), v => v === true, 20); await wait(250) }
+      const items = ((await ev(SCAN.replace("'body *'", view === 'card' ? "'[data-round-card] *'" : "'[role=status].fixed *, [role=button].fixed *'"))) ?? [])
+      const below = items.filter(i => i.ratio < i.need)
+      const worst = items.slice().sort((a, b) => a.ratio / a.need - b.ratio / b.need)[0]
+      if (worst) worstAll.push({ theme, name: `timer ${phase} ${view}`, ...worst })
+      check(`${theme} timer, ${phase}, ${view}: every text reads — ${items.length} measured${worst ? `, worst ${worst.ratio}:1 "${worst.text}"` : ''}`, is === phase && items.length >= 4 && below.length === 0, { is, below: below.slice(0, 6) })
+      if (!process.env.THEMES || process.env.SHOTS) await shoot(`theme-timer-${theme}-${phase}-${view === 'card' ? 'card' : 'full'}`)
+      if (view === 'full screen') { await ev(`document.querySelector('button[aria-label^="Leave full screen"]')?.click()`); await wait(250) }
+    }
+  }
+  await ev(`localStorage.removeItem('fitplan_timers_v1:00000000-0000-4000-8000-00000000b007')`)
+}
+
 const worstAll = []
 for (const [theme, accent] of runs) {
   await go('')
@@ -72,7 +103,7 @@ for (const [theme, accent] of runs) {
   }
   const attrs = await ev(`({ theme: document.documentElement.getAttribute('data-theme'), canvas: document.documentElement.getAttribute('data-canvas') })`)
   check(`${theme}: the app wears it${LIGHT.has(theme) ? ', flagged as paper' : ''}`, attrs?.theme === theme && (attrs?.canvas === 'light') === LIGHT.has(theme), attrs)
-  for (const [name, tab] of SCREENS) {
+  for (const [name, tab] of process.env.ONLY === 'timer' ? [] : SCREENS) {
     if (tab) { await ev(`location.hash = '#/tab/${tab}'`); await wait(2200) }
     const items = (await ev(SCAN)) ?? []
     const below = items.filter(i => i.ratio < i.need)
@@ -82,6 +113,7 @@ for (const [theme, accent] of runs) {
     check(`${theme} ${name}: every text reads (4.5:1, large 3:1) — ${items.length} measured`, items.length > 5 && below.length === 0, below.slice(0, 6))
     if (!process.env.THEMES || process.env.SHOTS) await shoot(`../docs/design/themes-2026-12-19/${theme}-${name}`)
   }
+  await timerScreens(theme)
 }
 const w = worstAll.sort((a, b) => a.ratio / a.need - b.ratio / b.need)[0]
 if (w) console.log(`\n  worst text anywhere: ${w.ratio}:1 (needs ${w.need}) — ${w.theme} ${w.name}, "${w.text}"`)

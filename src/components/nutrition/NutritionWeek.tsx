@@ -50,7 +50,7 @@ export function PlannedDayCard({ date, totals, targets, upcoming, chosen = {} }:
       style={{ background: 'var(--surface-deep)', border: `1px solid ${PLANNED_BORDER}`, boxShadow: '0 10px 30px rgba(0, 0, 0, .35)' }}
       data-planned-card={date}
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <span className="whitespace-nowrap text-[0.625rem] font-semibold uppercase tracking-[.12em]" style={{ color: PLANNED_INK }} data-testid="planned-kicker">
           {upcoming.dayName} {dayOfMonth(date)} · planned
         </span>
@@ -58,7 +58,7 @@ export function PlannedDayCard({ date, totals, targets, upcoming, chosen = {} }:
           <span className="text-[0.75rem]"><DayVerdict label={verdict} band={targets ? dayBandFor(chosen, totals, targets) : null} data-testid="planned-verdict" /></span>
         )}
       </div>
-      {showNumbers ? (<div className="mt-4 flex items-center gap-4">
+      {showNumbers ? (<div className="mt-4 flex flex-wrap items-center justify-center gap-4">
         <NestedRings
           size={150}
           rings={plannedRings(150)}
@@ -66,7 +66,8 @@ export function PlannedDayCard({ date, totals, targets, upcoming, chosen = {} }:
           label={`${upcoming.dayName}'s planned meals: ${n(totals.calories)}${targets ? ` of ${n(targets.calories)}` : ''} kcal, ${Math.round(totals.protein)} g protein, ${Math.round(totals.carbs)} g carbs, ${Math.round(totals.fat)} g fat.`}
           data-testid="planned-rings"
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-3" data-planned-rows>
+        {/* Beside the rings where the numbers fit, under them on a small phone or with large text. */}
+        <div className="flex min-w-[8.75rem] flex-1 flex-col gap-3" data-planned-rows>
           {MACROS.map(k => (
             <div key={k} className="flex items-center gap-2 text-[0.8125rem]" data-planned-row={k}>
               <span aria-hidden className="size-2.5 shrink-0 rounded-[3px]" style={{ background: RING_COLOR[k] }} />

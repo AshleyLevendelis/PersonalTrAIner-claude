@@ -165,7 +165,8 @@ console.log('\n[5] The engine asks its questions of the working sets only')
   // A FUNCTION, NOT A BARE NAME — an import is not a use.
   check('the double-progression rule filters first', /const working = workingSetsOf\(sessionSets, ctx\)/.test(src))
   check('...and asks BOTH its questions of the filtered list',
-    /maxWorkingWeight\(working\)/.test(src) && /(?:prescribedOnly\()?working\)?\.every\(s => s\.reps_completed >= (?:prescribedRepRangeHigh|lastHigh)(\)| && !repsLookImpossible)/.test(src))  // and 4 Dec 2026: of its PRESCRIBED sets  // re-anchored 14 Nov 2026: an impossible count never reaches the top
+    // RE-ANCHORED 22 Dec 2026: both questions go through ONE reader of a session (readSession), handed the filtered list.
+    /let last = readOf\(working\)/.test(src) && /return readSession\(sets, /.test(src) && /last\.whole && last\.judged\.every\(s => s\.reps_completed >= lastHigh && !repsLookImpossible/.test(src))  // and 4 Dec 2026: of its PRESCRIBED sets  // re-anchored 14 Nov 2026: an impossible count never reaches the top
 
   // ORDER IS THE PROPERTY, not the line. checkDoubleProgression takes the
   // first `prescribedSets` rows BY ORDER; Ashley's first three rows were her
@@ -186,16 +187,20 @@ console.log('\n[5] The engine asks its questions of the working sets only')
   // heaviest set is the answer it went looking for. The property is unchanged for everything else: the ONLY way past
   // the guard is that the session before said "too easy", and every other exit is `return null`. The behaviour, both
   // ways round, is test:lift-effort 6a (the search sticks) and 6b (the same climb with no "too easy" is not judged).
-  const guardAt = src.indexOf('if (ctx.prescribedSets != null && working.length < ctx.prescribedSets) {')
-  const guard = guardAt > -1 ? src.slice(guardAt, src.indexOf('const lastWeight = maxWorkingWeight(working)', guardAt)) : ''
+  // RE-ANCHORED 22 Dec 2026 (the lead's E1): the one exit that may move it is DOWN, for sets that were short or Too hard, judged
+  // as any session's are. Behaviour: test:weights-that-rise 9v-9x (one rep and he stops comes down; two good sets hold).
+  const guardAt = src.indexOf('if (asked != null && working.length < asked && ')
+  const guard = guardAt > -1 ? src.slice(guardAt, src.indexOf('let last = readOf(working)', guardAt)) : ''
   // RE-ANCHORED 11 Dec 2026 (Builder B4, the audit's L8): a short session HOLDS (never a step, never the printed number
   // with no word), and still returns nothing where its rows were guessed to be build-up. Behaviour: test:sim-findings
   // F11b (holds) and test:lift-effort 6b (a guessed climb is not judged).
   const holdAt = guard.indexOf('const incomplete = ')
-  const hold = holdAt > -1 ? guard.slice(holdAt, guard.indexOf('if (sessionSets.length < ctx.prescribedSets', holdAt)) : ''
+  const hold = holdAt > -1 ? guard.slice(holdAt, guard.indexOf('if (sessionSets.length < asked', holdAt)) : ''
+  check('...and the only session let past the guard is one whose sets were short or Too hard, which can never rise',
+    /^if \(asked != null && working\.length < asked && !\(stoppedOn && \(stoppedOn\.short \|\| stoppedOn\.effort === 'hard'\)\)\) \{/.test(guard), guard.slice(0, 160))
   check('a session short of its prescribed working sets never moves the weight: it holds, unless it is a search that followed a "too easy"',
     guard.length > 0
-    && /if \(sessionSets\.length < ctx\.prescribedSets \|\| !searchDate\) return incomplete\(\)/.test(guard)
+    && /if \(sessionSets\.length < asked \|\| !searchDate\) return incomplete\(\)/.test(guard)
     && /if \(sessionEffort\(before\) !== 'easy'\) return incomplete\(\)/.test(guard)
     && /didProgress: false, incomplete: true/.test(hold) && /working\.length < sessionSets\.length\) return null/.test(hold)
     && guard.indexOf("!== 'easy') return incomplete()") < guard.indexOf('const found ='), guard.slice(0, 200))
@@ -216,7 +221,7 @@ console.log('\n[5] The engine asks its questions of the working sets only')
     // ctxFor(ex) is workingCtx(ex) plus the plan's own sessions (planSessionSets, 4 Dec 2026); it must spread it.
     // RE-ANCHORED 11 Dec 2026 (the lead's review S1): the card and the summary share ONE builder, cardCtxReader, which
     // must still spread workingCtx(ex); the card's ctxFor is that builder.
-    calls.every(c => c.includes('workingCtx(ex)') || c.includes('ctxFor(ex)') || /cardCtxReader\([^)]*\}\)\(ex\)/.test(c))
+    calls.every(c => c.includes('workingCtx(ex)') || c.includes('ctxFor(ex)') || c.includes('ctxFor(todayEx)') || /cardCtxReader\([^)]*\}\)\(ex\)/.test(c))
       && /export function cardCtxReader\([\s\S]*?return \(ex: Exercise\): WorkingSetContext => \(\{ \.\.\.workingCtx\(ex\)/.test(panel)
       && /const ctxFor = cardCtxReader\(/.test(panel),
     calls.filter(c => !c.includes('workingCtx(ex)') && !c.includes('ctxFor(ex)') && !/cardCtxReader\([^)]*\}\)\(ex\)/.test(c)))

@@ -36,7 +36,7 @@ function planOwnDay(d: WorkoutDay): WorkoutDay | null {
  * `priceFrom` (the same lift in the block's first ordinary week) replaces a testing-week price and its words.
  */
 function copiedExercise(ex: Exercise, priceFrom?: Exercise): Exercise {
-  const { block_hold_note: _hold, find_weight_price: _find, calibration_anchored_kg: _anchored, ramp_priced_max_kg: _priced, ...rest } = ex
+  const { block_hold_note: _hold, find_weight_price: _find, calibration_anchored_kg: _anchored, ramp_priced_max_kg: _priced, forecast_base: _base, ...rest } = ex
   const out: Exercise = { ...rest }
   if (rest.calibration_ramp === 'first') out.calibration_ramp = 'block'
   else if (rest.calibration_ramp === 'light') delete out.calibration_ramp

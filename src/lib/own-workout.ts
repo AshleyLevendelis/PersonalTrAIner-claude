@@ -16,6 +16,7 @@
  */
 import type { EffortKey } from './cardio-effort'
 import { getExerciseEntry } from './exercise-db'
+import { isCircuitNumber } from './circuit-sets'
 
 export interface OwnSet {
   setNumber: number
@@ -63,6 +64,9 @@ export interface OwnWorkout {
   planId?: string
   /** A designed circuit's shape, from the saved workout it was started from (own-workout-plans.ts OwnPlan.circuit). */
   circuit?: OwnCircuitShape
+  /** A circuit's saved score ("3 of 3 rounds"), set when it is scored by any road and cleared when the score goes
+   *  (circuit-day.ts): what its row on the day says, with nothing of the scoring loaded to say it. */
+  scoreLine?: string
   /** Designed for a place with no gym (a hotel room, home with no kit): its cardio picks are the no-kit ones. */
   noGym?: boolean
 }
@@ -131,6 +135,18 @@ export function isOwnWorkoutNow(w: OwnWorkout, today: string): boolean {
   return w.date === today && w.mode === 'live' && !w.finishedAtIso
 }
 
+/**
+ * THE REST'S KEY for one lift of his own workout. It is how a card knows the running rest is its own and is never shown:
+ * the words on a rest are the lift's name (RestNext), after "own:own-mxym3p..." reached every tab (22 Dec 2026).
+ */
+export function ownRestKey(workoutId: string, liftKey: string): string {
+  return `own:${workoutId}:${liftKey}`
+}
+/** The workout a rest belongs to, or null when it is the plan's. */
+export function ownRestWorkoutId(label: string | null | undefined): string | null {
+  return label?.startsWith('own:') ? label.split(':')[1] || null : null
+}
+
 /** Saves (adds or replaces by id). Returns false when the phone would not keep it, so the screen can say so. */
 export function saveOwnWorkout(profileId: string, workout: OwnWorkout): boolean {
   const rest = readAll(profileId).filter(w => w.id !== workout.id)
@@ -167,7 +183,7 @@ export function newOwnWorkout(date: string, mode: OwnWorkout['mode'], nowIso: st
  * this one. Sets are keyed by date, exercise and number, so starting again at 1 would write over the plan's set 1.
  */
 export function nextOwnSetNumber(takenOnDate: readonly number[], lift: Pick<OwnLift, 'sets'>): number {
-  const all = [...takenOnDate, ...lift.sets.map(s => s.setNumber)]
+  const all = [...takenOnDate.filter(n => !isCircuitNumber(n)), ...lift.sets.map(s => s.setNumber)]
   return (all.length > 0 ? Math.max(...all) : 0) + 1
 }
 
@@ -220,6 +236,11 @@ export function setIsSavable(s: Pick<OwnSet, 'weight' | 'reps'>): boolean {
 export function cardioIsSavable(c: OwnCardio): boolean {
   const m = Number(c.minutes.trim())
   return c.activity.trim().length > 0 && Number.isFinite(m) && m > 0 && m <= 600 && c.effort != null
+}
+
+/** The sets his own workouts logged on a date, as "exercise#number" (a set's own key that day): never the plan's session. */
+export function ownSetsOn(profileId: string, date: string): Set<string> {
+  return new Set(ownWorkoutsOn(profileId, date).flatMap(w => w.items.flatMap(i => i.kind === 'lift' ? i.sets.filter(s => s.done).map(s => `${i.exerciseId}#${s.setNumber}`) : [])))
 }
 
 export function hasAnythingSaved(w: OwnWorkout): boolean {

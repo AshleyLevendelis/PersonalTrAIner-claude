@@ -32,7 +32,7 @@ import type { PrescribedLoadSource } from '@/lib/load-prescription'
 // when estimate — this renders a real glyph for every state that has copy).
 // ---------------------------------------------------------------------------
 
-export type LoadSource = PrescribedLoadSource | 'logged' | 'related_lift' | 'eased' | 'eased_lift'
+export type LoadSource = PrescribedLoadSource | 'logged' | 'related_lift' | 'first_time' | 'eased' | 'eased_lift'
 
 const ESTIMATE_CHIP_CLASS = 'border-dashed border-muted-foreground/40 text-muted-foreground/70'
 // Fainter still than an estimate, and italic: the visual order on screen has
@@ -42,7 +42,7 @@ const CONFIDENT_CHIP_CLASS = 'border-foreground/25 bg-foreground/5 text-foregrou
 
 export function loadChipClass(source: LoadSource | undefined): string {
   if (source === 'assumed_body') return ASSUMED_CHIP_CLASS
-  return source === 'estimate' ? ESTIMATE_CHIP_CLASS : CONFIDENT_CHIP_CLASS
+  return source === 'estimate' || source === 'first_time' ? ESTIMATE_CHIP_CLASS : CONFIDENT_CHIP_CLASS
 }
 
 export function loadSourceLabel(source: LoadSource | undefined, calibration = false): string | null {
@@ -62,6 +62,8 @@ export function loadSourceLabel(source: LoadSource | undefined, calibration = fa
   // second names the number — and a number named as a point reads as a
   // target (Ashley, 10 Sep 2026, after a session that was too light).
   if (source === 'estimate' && calibration) return 'start here'
+  // NEVER LOGGED, OUTSIDE THE TESTING WEEK (todays-card-weights.ts firstExposure): the same words, for the same reason.
+  if (source === 'first_time') return 'start here'
   if (source === 'estimate') return 'suggested'
   if (source === 'known_weight') return 'you told us'
   if (source === 'logged') return 'from your last session'
@@ -150,6 +152,9 @@ function explainerFor(source: LoadSource | undefined, loadGuidance?: string, cal
   if (source === 'logged') {
     return 'Calculated from your last session on this lift.' + (loadGuidance ? ` ${loadGuidance}` : '')
   }
+  if (source === 'first_time') {
+    return 'You have not logged this lift yet, so this is where to begin. After each set, tap how it felt and the app sets the next weight.' + (loadGuidance ? ` ${loadGuidance}` : '')
+  }
   if (source === 'related_lift') {
     return "Not logged yet, so it starts from the same lift on your other kit, on the light side. Log it and it follows your numbers." + (loadGuidance ? ` ${loadGuidance}` : '')
   }
@@ -192,6 +197,7 @@ export function LoadChip({
   onToggleExplain,
   progressionNote,
   calibration = false,
+  weightAbove = false,
 }: {
   ex: Exercise
   source: LoadSource | undefined
@@ -201,6 +207,12 @@ export function LoadChip({
   progressionNote?: { note: string; didProgress: boolean }
   /** Week 1 with nothing verified yet — changes the words, never the number. */
   calibration?: boolean
+  /**
+   * The open card already has the weight at its top right (22 Dec 2026: an open lift said its weight twice and where it
+   * came from three times, one of them too small to read). So here: one source, in words that can be read, and none at
+   * all where the line under it says last time itself. A climbing ladder and the testing week's set 1 keep their chips.
+   */
+  weightAbove?: boolean
 }) {
   // THE EFFORT TARGET IS THE PRESCRIPTION WHEN THERE IS NO WEIGHT, so it must
   // not fall out of the screen along with the chip.
@@ -226,7 +238,7 @@ export function LoadChip({
     )
   }
   const explainer = explainerFor(source, ex.load_guidance, calibration)
-  const label = loadSourceLabel(source, calibration)
+  const label = weightAbove && source === 'logged' && progressionNote ? null : loadSourceLabel(source, calibration)
   // Suppressed once a real logged number is driving the weight: 'logged'
   // means the progression engine is working from what this person actually
   // lifted, so the estimate's ceiling is no longer what is holding it.
@@ -234,16 +246,20 @@ export function LoadChip({
   // cannot move: the heaviest dumbbell they own is still the heaviest they own.
   const ceiling = shownCeilingLabel(source, ex)
 
+  const effort = ex.intensity && !(calibration && source === 'estimate') && (
+    <span className={`inline-flex items-center gap-0.5 text-muted-foreground ${weightAbove ? 'text-[0.75rem]' : 'text-[0.625rem]'}`}>
+      {ex.intensity}
+    </span>
+  )
+
   return (
     <div className="flex flex-col gap-0.5 mt-0.5">
       {/* NOT IN THE TESTING WEEK (15 Nov 2026): "RPE 5-6" sat above the start chip saying in gym code what the
           line below now says in plain words. Every other week keeps it. */}
-      {ex.intensity && !(calibration && source === 'estimate') && (
-        <span className="inline-flex items-center gap-0.5 text-[0.625rem] text-muted-foreground">
-          {ex.intensity}
-        </span>
-      )}
-      <div className="flex items-center gap-1 flex-wrap">
+      {!weightAbove && effort}
+      <div className={`flex items-center flex-wrap ${weightAbove ? 'gap-x-2 gap-y-1' : 'gap-1'}`}>
+        {/* With the weight above, what is left of this row is short: the effort shares it, or the ⓘ stood on a line alone. */}
+        {weightAbove && effort}
         {/* NO S1/S2/S3 IN CALIBRATION WEEK. Three identical chips are the
             loudest "this is fixed" signal on the screen, directly above a cue
             asking her to climb. The week's number is a probe for set 1 and
@@ -283,12 +299,12 @@ export function LoadChip({
                 : null
             })()}
           </>
-        ) : ex.suggested_load && (
+        ) : ex.suggested_load && (!weightAbove || (calibration && (source === 'estimate' || source === 'first_time'))) && (
           <span className={`inline-flex items-center gap-0.5 rounded border px-1 py-0 text-[0.625rem] leading-4 ${loadChipClass(source)}`} data-testid={calibration ? 'probe-chip' : undefined}>
-            <Dumbbell className="size-2.5" />{calibration && source === 'estimate' ? `Set 1 · start at ${ex.suggested_load}` : ex.suggested_load}
+            <Dumbbell className="size-2.5" />{calibration && (source === 'estimate' || source === 'first_time') ? `Set 1 · start at ${ex.suggested_load}` : ex.suggested_load}
           </span>
         )}
-        {label && <span className="text-[0.5625rem] italic text-muted-foreground/60">{label}</span>}
+        {label && <span className="text-[0.75rem] text-muted-foreground" data-testid="load-source">{label}</span>}
         {/* NOT BEHIND THE ⓘ. The sentence that explains this has existed in
             load_guidance since 30 Aug 2026 — "This is as far as the estimate
             goes… Log a set and the number can start moving again" — and it
@@ -316,7 +332,7 @@ export function LoadChip({
         <p className="text-[0.625rem] text-muted-foreground/80 italic max-w-xs">{explainer}</p>
       )}
       {progressionNote && (
-        <span className={`text-[0.625rem] italic ${progressionNote.didProgress ? 'text-primary-text' : 'text-muted-foreground/80'}`}>
+        <span className={`text-[0.75rem] leading-snug ${progressionNote.didProgress ? 'text-primary-text' : 'text-muted-foreground'}`} data-testid="load-note">
           {progressionNote.note}
         </span>
       )}

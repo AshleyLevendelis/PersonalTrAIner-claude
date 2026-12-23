@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Loader2 } from 'lucide-react'
 import { ProfileMenu } from '@/components/ProfileMenu'
 import { BottomTabBar } from '@/components/BottomTabBar'
+import { useTabScroll, scrollTabToTop } from '@/hooks/useTabScroll'
 import { loadOnboardingDraft, clearOnboardingDraft } from '@/lib/onboarding-draft-store'
 import { NutritionDisplay } from '@/components/NutritionDisplay'
 import { ExerciseTab } from '@/components/exercise/ExerciseTab'
@@ -38,6 +39,7 @@ import { BottomDockHeightProvider, useBottomDockHeight } from '@/hooks/useBottom
 const AppTour = lazyWithReload(() => import('@/components/AppTour').then(m => ({ default: m.AppTour })))
 import { isDevAccount, getSessionDateContext, getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { useKeptPlanSender } from '@/hooks/useKeptPlanSender'
+import { useCircuitScoreSync } from '@/hooks/useCircuitScoreSync'
 import { useAppRoute, tabHash, groceryHash, isTab, isKnownTabHash, type Tab } from '@/lib/app-route'
 import { onOpenRequest, takeOpenRequest } from '@/lib/open-request'
 
@@ -207,7 +209,7 @@ import { readMealsElsewhere, isCookedElsewhere } from '@/lib/meals-elsewhere'
 import { favouritesStillAllowed } from '@/lib/meal-restriction-check'
 import { useServablePools } from '@/hooks/useServablePools'
 import { getAllItems as getAllGroceryItems, flushPending as flushGroceryPending, refreshGroceryDays, subscribeGroceryStore, type GroceryItemRow } from '@/lib/grocery-store'
-import { flushPending as flushSetLogPending } from '@/lib/set-log-store'
+import { flushPending as flushSetLogPending, subscribeSetLogView } from '@/lib/set-log-store'
 import { flushPending as flushWaterPending } from '@/lib/water-store'
 import { flushPending as flushCardioPending } from '@/lib/cardio-log-store'
 import type { UserProfile, MacroTargets, WorkoutDay, PlanAction, MesocycleWeek } from '@/lib/types'
@@ -231,6 +233,7 @@ const PROFILE_NOT_SAVED_BANNER = "Couldn't save your profile. Check your connect
 
 function App() {
   const { hash, route } = useAppRoute()
+  useTabScroll(route)
   // `program`/`train` are sub-routes of the exercise tab (LAYOUT-DESIGN.md
   // §5.3) — only an unrecognised/empty hash falls back to nutrition.
   const activeTab: Tab =
@@ -293,6 +296,7 @@ function App() {
   }, [profile?.id])
   // PLAN CHANGES MADE WITH NO SIGNAL are sent when it returns (mesocycle-persistence's kept weeks, 10 Nov 2026).
   useKeptPlanSender(profile?.id)
+  useCircuitScoreSync(profile?.id)
   // THE WATCH APP (27 Nov 2026, docs/plans/watch-app.md): what the watch sent while the app was closed is taken on open,
   // and as it arrives. Phone app only; the module is downloaded only there.
   const watchCtxRef = useRef<{ profileId: string; body: { weightKg: number | null; age: number | null; gender: 'male' | 'female' | null } } | null>(null)
@@ -3120,10 +3124,20 @@ function App() {
 
   // THE WEEKS AHEAD FOLLOW HIS LOG, ON THEIR OWN (reforecast.ts; his ruling 17 Dec 2026, "Update automatically"): after a
   // log lands, the day turns or the plan is read, each lift's weeks after this one are re-forecast from what he lifted,
-  // saved, and said in one Exercise line with an Undo for ten minutes. Never a trained or running day; never downward.
+  // saved, and said in one Exercise line with an Undo for ten minutes. Never a trained or running day; down only where a log
+  // was corrected or the card is holding the lift (reforecast.ts).
   const [reforecast, setReforecast] = useState<{ applied: AppliedReforecast | null; line: string; undoUntil: number; said?: string } | null>(null)
   /** The date a session was last finished on this phone: today's sets count for the re-forecast once Finish is tapped. */
   const [finishedOn, setFinishedOn] = useState<string | null>(null)
+  // A SET PUT RIGHT OR TAKEN OFF AFTER FINISH re-runs the sweep below (22 Dec 2026), a few seconds after the last change so
+  // the write has landed; before Finish nothing of today's is read, so a running session never costs a read here.
+  const [setEditTick, setSetEditTick] = useState(0)
+  useEffect(() => {
+    if (finishedOn == null || finishedOn !== sweepToday) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const off = subscribeSetLogView(() => { clearTimeout(timer); timer = setTimeout(() => setSetEditTick(n => n + 1), 4000) })
+    return () => { off(); clearTimeout(timer) }
+  }, [finishedOn, sweepToday])
   useEffect(() => {
     if (!profile?.id || !planReady || !sweepToday || !adaptationsKnown) return
     let live = true
@@ -3158,7 +3172,7 @@ function App() {
     })).catch(err => console.error('[reforecast] the sweep failed:', err))
     return () => { live = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id, planReady, mesocycleCreatedAt, sweepToday, logsVersion, coachDataVersion, adaptationsKnown, finishedOn])
+  }, [profile?.id, planReady, mesocycleCreatedAt, sweepToday, logsVersion, coachDataVersion, adaptationsKnown, finishedOn, setEditTick])
   const handleReforecastUndo = async (): Promise<{ ok: boolean; text: string }> => {
     if (!profile?.id || !reforecast?.applied) return { ok: false, text: 'Nothing to put back.' }
     const { undoReforecast } = await import('@/lib/reforecast')
@@ -4158,7 +4172,10 @@ function App() {
 
   const totalWeeks = mesocycle.length > 0 ? mesocycle.length : 4
   const handleTabChange = (tab: string) => {
-    if (isTab(tab)) window.location.hash = tabHash(tab)
+    if (!isTab(tab)) return
+    // The tab he is already on goes back to its top.
+    if (route.kind === 'tab' && route.tab === tab) scrollTabToTop()
+    else window.location.hash = tabHash(tab)
   }
 
   return (
@@ -4248,7 +4265,8 @@ function App() {
         className="fixed left-3 right-14 z-40 flex justify-start"
         style={{ top: 'calc(0.625rem + env(safe-area-inset-top))' }}
       >
-        <OfflineStatusIndicator />
+        {/* The chat and the shopping list fill this corner with their own bars, so there the badge sits in theirs. */}
+        {activeTab !== 'chat' && !groceryFullScreen && <OfflineStatusIndicator />}
       </div>
 
       <DockPaddedMain className="max-w-6xl mx-auto px-4 space-y-6">
@@ -4324,6 +4342,8 @@ function App() {
               exercisePlan={exercisePlan}
               mesocycle={mesocycle}
               planCreatedAt={mesocycleCreatedAt ?? profile.created_at}
+              cardProfile={poolProfile ?? profile}
+              adaptationsKnown={adaptationsKnown}
               onWeightLogged={() => handleWeightLogged().then(() => undefined)}
               logsVersion={logsVersion}
               todaysMeals={chosenMeals}
@@ -4346,6 +4366,7 @@ function App() {
                 onClose={() => { window.location.hash = tabHash('nutrition') }}
                 mealShape={mealShape}
                 headerAction={<ProfileMenu onOpenProfile={() => { setProfileInfoSection(undefined); setProfileInfoOpen(true) }} onReplayTour={replayAppTour} />}
+                headerStatus={<OfflineStatusIndicator />}
               />
               </Suspense>
             ) : (
@@ -4448,7 +4469,7 @@ function App() {
           </TabsContent>
 
           <TabsContent value="tools">
-            <ToolsTab profileId={profile.id} equipmentAccess={profile.equipment_access} exercisePlan={exercisePlan} mesocycle={mesocycle} liveWeek={getActiveMesocycleWeek(mesocycleCreatedAt ?? profile.created_at, getAppNow(profile.id), mesocycle.length || 4)} planCreatedAt={mesocycleCreatedAt ?? profile.created_at} logsVersion={logsVersion} onLogsUpdated={() => setLogsVersion(v => v + 1)} />
+            <ToolsTab profileId={profile.id} cardProfile={poolProfile ?? profile} adaptationsKnown={adaptationsKnown} equipmentAccess={profile.equipment_access} exercisePlan={exercisePlan} mesocycle={mesocycle} liveWeek={getActiveMesocycleWeek(mesocycleCreatedAt ?? profile.created_at, getAppNow(profile.id), mesocycle.length || 4)} planCreatedAt={mesocycleCreatedAt ?? profile.created_at} logsVersion={logsVersion} onLogsUpdated={() => setLogsVersion(v => v + 1)} />
           </TabsContent>
 
           <TabsContent value="chat" forceMount className="data-[state=inactive]:hidden">
@@ -4534,6 +4555,7 @@ function App() {
               pendingLoadSuggestions={adaptationMessages.filter(m => m.loadSuggestionId).map(m => m.text)}
               onAttentionChange={setChatAttention}
               chatVisible={activeTab === 'chat'}
+              headerStatus={activeTab === 'chat' ? <OfflineStatusIndicator /> : null}
               headerAction={
                 <ProfileMenu
                   onOpenProfile={() => { setProfileInfoSection(undefined); setProfileInfoOpen(true) }}

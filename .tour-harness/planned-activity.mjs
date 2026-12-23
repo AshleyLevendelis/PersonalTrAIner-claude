@@ -23,6 +23,7 @@ import { createServer } from 'http'
 import { readFileSync, existsSync, writeFileSync } from 'fs'
 import { join, extname } from 'path'
 import { spawn } from 'child_process'
+import { OPEN_REST_FOLD_SCRIPT } from './driver-kit.mjs'
 
 const DIST = new URL('./dist/', import.meta.url).pathname
 const T = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
@@ -55,6 +56,7 @@ const check = (name, ok, detail) => {
 }
 
 await send('Page.enable'); await send('Runtime.enable')
+await send('Page.addScriptToEvaluateOnNewDocument', { source: OPEN_REST_FOLD_SCRIPT })
 await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
 
 const URL_BASE = `http://127.0.0.1:${port}/?tour=off&walker=1`
@@ -240,7 +242,9 @@ check('11. ...and does not call it light movement and mobility',
 // HOME, AFTER THE WALK: the session is done there too.
 await ev(`location.hash = '#/tab/dashboard'`); await wait(3500)
 const homeAfter = await homeSession()
-check('H3. after logging the walk, Home says today\'s session is done', !!homeAfter && /\bDone\b/i.test(homeAfter) && !/Start session/.test(homeAfter), homeAfter)
+// RE-ANCHORED 22 Dec 2026: the word came from "1 of 4 sessions done", which stood on the next session's card beside the
+// strip's own 1/4. The property is today's walk, ticked.
+check('H3. after logging the walk, Home says today\'s session is done', !!homeAfter && /\bWalk ✓ Today\b|\bDone\b/i.test(homeAfter) && !/Start session/.test(homeAfter), homeAfter)
 await ev(`location.hash = '#/tab/exercise'`); await wait(3000)
 
 const err = await ev('window.__err ?? null')

@@ -163,6 +163,10 @@ async function main() {
   check('a block reads back with its shape', blockLine({ activity_name: 'Push-ups', duration_minutes: 2, notes: '3 × 30s' }) === 'Push-ups · 3 × 30s')
   check('...or its minutes when it has none', blockLine({ activity_name: 'Run', duration_minutes: 20, notes: null }) === 'Run · 20 min')
 
+  const scored = { activity_name: '20-minute circuit', duration_minutes: 12, intensity_rpe: 7, notes: '3 of 3 rounds · 3 rounds of 4 moves, 40s on, 20s off · circuit, effort not given' }
+  check('A SCORED CIRCUIT IS ITS SCORE AND MINUTES, never the app\'s own shorthand, and no effort he never gave', blockLine(scored) === '20-minute circuit · 3 of 3 rounds · 12 min', blockLine(scored))
+  check('...and an effort he gave is said', blockLine({ ...scored, notes: scored.notes.replace(', effort not given', '') }) === '20-minute circuit · 3 of 3 rounds · 12 min · Hard', blockLine({ ...scored, notes: scored.notes.replace(', effort not given', '') }))
+
   console.log('\n3. "Count it as today\'s workout" is offered only when it is true and still open')
   const logs = [{ activity_name: 'Skipping rope', duration_minutes: 15, notes: '5 × 3 min' }, { activity_name: 'Push-ups', duration_minutes: 2, notes: '3 × 30s' }]
   const base = { dayState: 'due' as const, sessionFocus: 'Upper Pull & Core', sessionHasExercises: true, workingSetsToday: 0, logs }
@@ -184,6 +188,9 @@ async function main() {
   check('an easy 19 min walk is not offered as the day\'s workout', circuitOfferFor({ ...base, logs: walk }) === null)
   const note = cardioExtraNote({ ...base, logs: walk })
   check('...the card says it was kept as extra and the session is still on', note?.sentence === 'Saved as extra. Upper Pull & Core is still on for today.' && note?.lines[0] === 'Walk · 19 min', note)
+  const short = { ...scored, duration_minutes: 10 }
+  const below = cardioExtraNote({ ...base, logs: [short], shownBelow: ['20-minute circuit'] })
+  check('a workout whose own card on the page says it is done is named once, not listed again', below?.lines.length === 0 && below.sentence === '20-minute circuit saved as extra. Upper Pull & Core is still on for today.' && cardioExtraNote({ ...base, logs: [short] })?.lines.length === 1, below)
   check('a hard 30 min bike IS offered (a session of its own)', !!circuitOfferFor({ ...base, logs: [{ activity_name: 'Bike', duration_minutes: 30, intensity_rpe: 7, notes: null }] }))
   check('20 min at Steady is the line: offered at 20, not at 19', couldReplaceASession([{ duration_minutes: 20, intensity_rpe: 5 }]) && !couldReplaceASession([{ duration_minutes: 19, intensity_rpe: 5 }]))
   check('...and 60 easy minutes is still not a session (RPE 4 is Easy)', !couldReplaceASession([{ duration_minutes: 60, intensity_rpe: 4 }]))
