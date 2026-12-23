@@ -8,12 +8,12 @@
 //   C. a workout done with the phone app closed is saved to its own day, once, wherever he opens the app, and said;
 //   D. a long session of random taps on both, with the phone in and out of reach.
 // NOT PROVED: the watch's screens (test:watch-real), the Bluetooth link, or anything on a real watch.
-// PORT 9731.  WATCH_SEED=1,2,3 runs only the random session, once for each number; WATCH_PARTS=BC only those parts.
+// PORT 9790.  WATCH_SEED=1,2,3 runs only the random session, once for each number; WATCH_PARTS=BC only those parts.
 // ---------------------------------------------------------------------------
 import { startDriver } from './driver-kit.mjs'
 import { wrist } from './wrist/wrist.mjs'
 
-const d = await startDriver({ port: 9731, page: 'app-boot.html', name: 'watch-joined', timeoutMs: 1_500_000 })
+const d = await startDriver({ port: 9790, page: 'app-boot.html', name: 'watch-joined', timeoutMs: 1_500_000 })
 const { origin, send, ev, check, until, wait, go, clickAt, shoot, finish } = d
 // THE PHONE'S HALF OF THE LINK: an inbox that keeps a message until the app says it has it, open or not.
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
@@ -114,11 +114,11 @@ if (part('A')) {
   // WITH THE PHONE AWAY, its boxes move on under him: what he saw is what is saved.
   await pick(LIFT); inReach = false; await w('reach', { v: false })
   // ...he logs one of that lift on the phone at other reps, which its next box copies.
-  await open(LIFT); await ev(`(() => { const i = document.getElementById(${row(LIFT)}.querySelector('[data-set-tick="open"][data-next-set^="Set "]').dataset.nextRepsBox); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '6'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await open(LIFT); await ev(`(() => { const i = document.getElementById(${row(LIFT)}.querySelector('[data-set-tick="open"][data-next-set^="Set "]').dataset.nextRepsBox); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '10'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   await logOnPhone(LIFT)
   const seen = await log()
   inReach = true; await w('reach', { v: true }); await settle()
-  check('A4. a set logged out of reach is saved at the numbers the watch showed', (await saved(DAY)).some(x => x.startsWith(`${LIFT} 2: `) && x.endsWith(' x 6')) && (await saved(DAY)).includes(`${LIFT} 3: ${seen.line}`), { seen: seen.line, saved: await saved(DAY) })
+  check('A4. a set logged out of reach is saved at the numbers the watch showed', (await saved(DAY)).some(x => x.startsWith(`${LIFT} 2: `) && x.endsWith(' x 10')) && (await saved(DAY)).includes(`${LIFT} 3: ${seen.line}`), { seen: seen.line, saved: await saved(DAY) })
 }
 
 if (part('Q')) console.log('\n  A SET THE PHONE ASKS ABOUT (a weight far above his last)')

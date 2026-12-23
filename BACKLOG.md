@@ -2,6 +2,50 @@
 
 Newest first. One line each.
 
+- [ ] **EVERY SET LOGGED ON THE WATCH ENDS UP SAVED ONCE, ON THE LIFT, THE DAY AND THE WEIGHT HE SAW, 23 Dec 2026 on
+  `claude/watch-real-tests-fixes` (the second round). A phone AND a watch rebuild; either may be older than the other. NOT
+  merged.** Two testers read and ran the first round, one with the whole phone app joined to the watch's own classes; every
+  fault below was reproduced first (11 of the reviewer's 36 tests failed). The decisions are the lead's.
+  - **A phone note no longer undoes what he has just done on the watch.** Any note cleared the exercise he picked, "Next
+    exercise" and a changed weight, even mid-edit, so the next set went to the wrong lift or weight. Now a lift's typed
+    numbers go only when that lift's sets or next numbers changed on the phone, the pick only when the session did. A tap
+    that lands as the screen moves on under his finger logs nothing.
+  - **No set is thrown away as "already saved".** The watch's count is the phone's plus its own still waiting; the phone
+    names each set it has saved, by id (`watch-placed.ts`), puts a watch set in the first open row, and an Undo takes back
+    the set it names. Saved at the numbers that were on the watch: the phone had filled in its own when the two had drifted.
+    A lift with no row left keeps the set and says "Add a set to save it".
+  - **A workout done with the phone app closed saves itself to its own day** (`watch-late.ts`, `WatchLate.tsx`): "3 sets from
+    your watch saved to Monday", Undo, on every tab. It reads the day from the server first, writes after what is there, in
+    that day's plan week, once however often it runs, and finishes the day at the watch's end. It keeps what W9's "add it by hand" protected:
+    another login or profile, a changed plan (a lift that day no longer holds is kept and said), a day already logged.
+    Past midnight, the session's own day. With no signal it waits, and says so.
+  - **A lift another app cut off** held the watch on that day for good. It ends at his last action whenever the app, a phone
+    note or the tile looks. A finished session with Save untapped tells the phone after 3 minutes and frees the sensors.
+  - Also: finished or signed out on the phone with Home on "Continue"; a killed lift opened the next day; a run after a lift
+    that ended itself; another person signing in mid-run (it goes to neither); Undo then log again with the phone away; the
+    set line back once "How did that feel?" is answered; an ended lift returning after a second kill; calories after two
+    kills; - and + exempt from the double-tap guard; no route where Android refuses location, never no workout. "On your
+    phone" only once the phone has said so.
+  FOUND BY THE RANDOM SESSION, not by either tester: a set the phone asks about ("are you sure?", far over his last weight)
+  was taken as saved once another set used its row, and lost. **A row claimed before a save is a claim, not a save.** And
+  by the screenshot: the new line was see-through over Home's title.
+  CSCS REVIEW: nothing prescribed changes. The watch now shows the TOP of a range, as the phone's box does (his 11 Dec
+  rule); progression reads the numbers he lifted, on the day he lifted them.
+  VERIFIED: `test:watch-real` 228 checks, the reviewer's tests and their six gaps among them, with four random runs of 40
+  sessions each; `verify:watch-joined` (new, 34 checks, a random session with undos, both ends logging and deleting, the phone out
+  of reach and its app closed); mutations @@MUT@@. @@SWEEP@@
+  LEFT, named: `test:bundle`'s "everything together" is @@BUNDLE@@ and was not raised (the late saver is a 10 kB download of
+  its own, phone app only); a weight the phone asks about still needs his tap there; an answered "How did that feel?" is
+  changed on the phone, not the watch; a phone session left running past midnight keeps the late sets on that session,
+  without the line. NOT PROVEN, his watch only: Android restarting the service with the screen off, a refused location,
+  another app's workout taking over, real heart rate and GPS after a kill, vibration, ambient.
+  NEW WORDS for him: "3 sets from your watch saved to Monday"; "1 set from your watch wasn't saved (Zercher Squat): not in
+  Monday's session any more. Tell the coach what you did and it can log it."; the same with "every set was already logged on
+  Monday.", "no weight came through. Tell the coach what you lifted on Monday." or "that isn't a weight anyone lifts.";
+  "2 sets from your watch are waiting"; "Couldn't take all of that back. Check Monday in your session history."; on
+  Exercise "didn't save: every set of it is already logged here. Add a set to save it."; on the watch "Open the app on your
+  phone to log it."
+
 - [ ] **THE WATCH APP RUN FOR REAL, AND EVERY FAULT IT SHOWED FIXED, 23 Dec 2026 on `claude/watch-real-tests-fixes`. A WATCH
   rebuild; the phone app and the messages between them are unchanged, so either can be older. NOT merged.** The real
   screens and services were run and drawn for the first time (135 tests, 29 failing on faults); the choices are the lead's.
@@ -29,8 +73,8 @@ Newest first. One line each.
   177 checks, and 74 mutations of the app all caught (ten only after a check was tightened); `test:watch-*`, `test:native-shell`, `test:phone-app`, `verify:watch-sets`, `verify:watch-own`, both builds, lint
   0 errors. A STALE NOTE OF A GATE: a source check pinned to one line of a screen could not see any of these faults; the
   run could see them all.
-  LEFT, named: after midnight the phone closes its own session and lists the watch's later sets for adding by hand (W9's
-  rule, unchanged); with "How did that feel?" up the answers and -15s / +15s share the room (about 35 and 31 dp); Cardio, Timers
+  LEFT, named: (after midnight the watch's later sets were listed for adding by hand: they save themselves since the entry
+  above); with "How did that feel?" up the answers and -15s / +15s share the room (about 35 and 31 dp); Cardio, Timers
   and Discard are 32 dp or more, never mid-workout; tiles use the watch's own font. NOT PROVEN, his watch only: real heart rate and
   GPS after a kill, whether Android restarts the service with the screen off, vibration, ambient on Samsung's own build.
   NEW WORDS for him to sign off: "Finish it before your cardio?" and "Recording stopped at 20:13".
