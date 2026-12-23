@@ -2,6 +2,39 @@
 
 Newest first. One line each.
 
+- [ ] **THE PHONE TESTER'S FAULTS FIXED, 23 Dec 2026, on `claude/phone-qa-fixes`. Frontend only: no edge function, no
+  migration. NOT merged.** Each reproduced on live main with the tester's own driver first; the drivers are now permanent.
+  - **A workout done "instead of" the plan's session holds the day** from its first set to next month: Home, Exercise, the
+    strip and its count, history, weeks on plan, the coach's facts, Undo. Home had gone back to "Start Squat & Legs, 0 of 4",
+    and after Finish it read "not finished" for good; one done "as well as" the plan's read so too. The cause: his own sets
+    took the plan's numbers, so every reader decided for itself whose a set was. Now a set says so ON THE ROW (his own are
+    numbered 51 to 100, as a circuit's are from 101), so another phone and next month agree, and `own-day.ts` is the one
+    place that reads it. Sets logged on the plan's session before he swapped stay the plan's; a swap taken back leaves
+    exactly those; the summary counts the plan's sets only (it had added his own workout's). Older rows are known by this
+    phone's record of the workout. `test:own-day`, `verify:own-day`. Closes "his own workout's sets take the plan's set
+    numbers" (22 Dec).
+  - **Signing out takes this phone's notifications with it.** The phone's row on the server outlived the login, so the next
+    person got the first one's reminders by name. The row goes while its owner is still signed in, 1.5 s at most; what could
+    not be removed is remembered through the clearing and settled when the app is next open with a signal, whoever is signed
+    in: the phone gives up its address (a new Firebase token, or the browser's subscription dropped), and the server drops
+    the dead row on its next send. Signing in over an account does the same; a wrong password puts it back. THE SERVER, READ
+    AND NOT CHANGED: one row per address (`endpoint` is unique) and only its owner may change it, so a phone never has two
+    owners: the first keeps it, and the second person's "turn on" is refused until the address is given up. `verify:sign-out-push`,
+    `test:native-push` 3b. Not on a real phone: a stand-in for Firebase.
+  - **Back** in the tour goes back one stop and closes it on the first card (it left the app); on the full-screen timer it
+    leaves the full screen first. **A finished round** says "Round timer finished, not logged" with "Log it" and ×, and goes
+    after half an hour (mine), the round still on Tools (it floated "Work · 0:00" for good).
+  - **Steps with no signal** are shown as the phone counted them ("saves when you have signal") and sent when it returns, app
+    open included, an earlier day's too; "Couldn't read your steps" only when the reading failed.
+  - **Setup opened again after a failed send** has his words in the box; with the box emptied the line says "Say it again
+    when you're ready."
+  - **Large text and small screens** (390 px, and 360 px with 20 px text): a tap on the weight box types (half of it opened
+    the plate calculator); Easy / Steady / Hard are whole words; "Ask the coach to estimate it" stays in its card; the
+    full-screen round fits, and on its side the controls stand beside the clock; "Log walk" has no Start floating over it.
+  - **A night of more than 14 hours is not a night** (CSCS, mine; Home said 22 h): long sleepers sleep 10 to 11 hours and a
+    recovery sleep tops out near 14; past that it is a watch left on the table. Not measured, never cut to a likelier figure.
+  - All in `verify:phone-faults`. LEFT: the app is over its size ceilings (nothing raised; the figures are in the handback).
+
 - [x] **THE WEIGHTS, REST TIMER, CIRCUITS AND SCREENS BATCH JOINED AND CHECKED, 22 Dec 2026** (the four entries below).
   Four reviews of the join found faults (a failed weight coming back every session, an unfinished workout of his own
   cutting the weeks ahead, a circuit's score able to delete real sets, a swap's weight unlike the card's); each was fixed

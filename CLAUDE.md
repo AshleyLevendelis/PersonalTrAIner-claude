@@ -770,7 +770,10 @@ menu" stays true when a copy is also left outside it.
 **Your own workout, on any day — his request 25 Nov 2026** ("on a blank day ... just be able to start exercising"; "a
 separate workout", not sets added to the plan's): Start it today (rest day, or "a separate workout" beside the plan's) or
 log one on a past day; add exercises as you go, tick sets, your own rest by hand, cardio, Finish. Its sets are ordinary
-sets numbered after the day's (never over the plan's); a plan day stays the plan's. **"Both"** (his, for step 2): saved
+sets in numbers of their own, 51 to 100 (circuits from 101; since 23 Dec 2026, never the plan's); a plan day stays the
+plan's. **A day swapped for one belongs to it from its first set on every reader, and counts once finished (his 8 Nov
+"Count it as a session")**: one place says so (`own-day.ts`); the plan's session counts only its own sets. `test:own-day`,
+`verify:own-day`. **"Both"** (his, for step 2): saved
 workouts in a list AND optionally on a day; BUILT (Start opens Empty or a saved one; "Plan a workout" a day ahead; phone
 first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workout`, `test:rls-local` §11,
 `docs/plans/own-workouts.md`. Needs the `own_workouts` migration
