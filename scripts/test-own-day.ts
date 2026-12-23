@@ -46,7 +46,7 @@ async function main() {
   removeOwnWorkout(P, 'w1')
   const press = [{ id: 'press', name: 'Dumbbell Bench Press', sets: 3 }]
   const mixed = withOwnMarks(P, [row(1), row(51), row(52)])
-  const sum = computeSessionSummary(mixed, press, '', '', new Set())
+  const sum = computeSessionSummary(mixed, press, '', '', [])
   check('the plan\'s count and summary leave his own out: 1 of 3, nothing extra', filterLoggableSets(mixed, 'press').length === 1 && sum.setsCompleted === 1 && sum.extraSets === 0, sum)
 
   console.log('\n2. How far the workout he swapped the day for has got')
