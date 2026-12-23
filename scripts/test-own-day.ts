@@ -16,7 +16,7 @@ const check = (name: string, ok: boolean, detail: unknown = '') => {
 
 async function main() {
   const { withOwnMarks, isPlanSet, swapStanding, ownInsteadOf } = await import('../src/lib/own-day')
-  const { saveOwnWorkout, releaseOwnSets, removeOwnWorkout, nextOwnSetNumber } = await import('../src/lib/own-workout')
+  const { saveOwnWorkout, loadOwnWorkouts, releaseOwnSets, removeOwnWorkout, nextOwnSetNumber } = await import('../src/lib/own-workout')
   const { saveOwnPlan } = await import('../src/lib/own-workout-plans')
   const { isOwnNumber } = await import('../src/lib/circuit-sets')
   const { filterLoggableSets, computeSessionSummary } = await import('../src/lib/session-derive')
@@ -47,7 +47,10 @@ async function main() {
   const press = [{ id: 'press', name: 'Dumbbell Bench Press', sets: 3 }]
   const mixed = withOwnMarks(P, [row(1), row(51), row(52)])
   const sum = computeSessionSummary(mixed, press, '', '', [])
-  check('the plan\'s count and summary leave his own out: 1 of 3, nothing extra', filterLoggableSets(mixed, 'press').length === 1 && sum.setsCompleted === 1 && sum.extraSets === 0, sum)
+  check('the plan\'s count and summary leave his own out: 1 of 3, nothing extra, its weight lifted not his own\'s', filterLoggableSets(mixed, 'press').length === 1 && sum.setsCompleted === 1 && sum.extraSets === 0 && sum.totalVolumeKg === 320, sum)
+  const timed = (own: Log[]) => computeSessionSummary(withOwnMarks(P, [row(1), row(2, { completed_at: '2026-09-16T18:20:00.000Z' }), ...own]), press, '2026-09-16T17:55:00.000Z', '2026-09-16T20:05:00.000Z', []).durationMinutes
+  const alone = timed([]), late = timed([row(51, { completed_at: '2026-09-16T20:00:00.000Z' })])
+  check('...nor does it stretch the session\'s time', alone !== null && alone < 60 && late === alone, [alone, late])
 
   console.log('\n2. How far the workout he swapped the day for has got')
   saveOwnPlan(P, { id: 'plan-h', name: 'Hotel workout', items: [], onDates: [TODAY], updatedAt: NOW } as never, NOW)
@@ -62,7 +65,7 @@ async function main() {
   check('...but a finish whose sets were all deleted since is not one', standing([]) === 'todo')
   check('sets the plan had before he swapped are never taken for its', standing([row(1), row(2)]) === 'todo')
   const freed = releaseOwnSets(P, TODAY)
-  check('the day deleted from history: his record\'s ticks go, and are handed back for the Undo', freed.length === 1 && standing([]) === 'todo', freed)
+  check('the day deleted from history: his record\'s ticks go, and are handed back for the Undo', freed.length === 1 && standing([]) === 'todo' && !loadOwnWorkouts(P).some(w => w.items.some(i => i.kind === 'lift' && i.sets.some(s => s.done))), freed)
   store.clear()
   check('on a phone that never held it: its sets on the day are enough', standing([row(51)]) === 'done' && standing([row(1)]) === 'todo')
   check('something else he swapped for: a cardio log does it, as before', standing([], { swappedFor: 'Football', cardioLogs: [{ activity_name: 'Football' }] }) === 'done' && standing([], { swappedFor: 'Football' }) === 'todo')
@@ -79,6 +82,8 @@ async function main() {
   saveOwnWorkout(P, hotel({ finishedAtIso: NOW }))
   const over = cell([row(51)], { swapped_for_activity: 'Hotel workout', is_completed: false })
   check('finished: it counts as a session done (his ruling 8 Nov 2026)', over?.state === 'swapped' && over.swapLogged === true && !over.swapStarted, over && [over.state, over.swapLogged])
+  const both = cell([row(1, { exercise_id: 'squat' }), row(51)], { swapped_for_activity: 'Hotel workout', is_completed: false })
+  check('...with a set of the plan\'s from before he swapped: still the swap\'s day, done', both?.state === 'swapped' && both.swapLogged === true, both && [both.state, both.swapLogged])
   const beside = cell([row(51), row(52)], null)
   check('AS WELL AS the plan\'s: the plan\'s session is still due', beside?.state === 'today' || beside?.state === 'due' || beside?.state === 'planned', beside?.state)
   const taken = cell([row(1, { exercise_id: 'squat' }), row(51)], { swapped_for_activity: null, is_completed: false })
