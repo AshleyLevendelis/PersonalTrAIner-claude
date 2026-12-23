@@ -33,8 +33,11 @@ Newest first. One line each.
   rule); progression reads the numbers he lifted, on the day he lifted them.
   VERIFIED: `test:watch-real` 228 checks, the reviewer's tests and their six gaps among them, with four random runs of 40
   sessions each; `verify:watch-joined` (new, 34 checks, a random session with undos, both ends logging and deleting, the phone out
-  of reach and its app closed); mutations @@MUT@@. @@SWEEP@@
-  LEFT, named: `test:bundle`'s "everything together" is @@BUNDLE@@ and was not raised (the late saver is a 10 kB download of
+  of reach and its app closed); 96 mutations, all caught
+  (31 of the watch app, 40 of what the source checks read, 25 of the phone through the joined check; eight only after a
+  check was tightened). 179 checks that read a changed file, every driver that boots the whole app, both builds, lint 0 errors.
+  LEFT, named: `test:bundle`'s "everything together" is 4,597 kB against 4,586 and was not raised, so it FAILS until the lead does; the
+  other three hold with 1 kB each (the late saver is a 10 kB download of
   its own, phone app only); a weight the phone asks about still needs his tap there; an answered "How did that feel?" is
   changed on the phone, not the watch; a phone session left running past midnight keeps the late sets on that session,
   without the line. NOT PROVEN, his watch only: Android restarting the service with the screen off, a refused location,
