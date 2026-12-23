@@ -115,7 +115,7 @@ console.log('\n1. What the app can do about a lift that has not moved')
   check('the options and the messages name the same four options', back.length === 4 && read('src/lib/stall-words.ts').includes("export type OptionKey = 'tell_effort' | 'add_a_rep' | 'step_down' | 'swap'") && read('src/lib/progression-options.ts').includes("export type OptionKey = 'tell_effort' | 'add_a_rep' | 'step_down' | 'swap'"))
   const brief = stallBrief({ lift: 'Trap Bar Deadlift', weight: '95kg', sessions: 3, option: 'tell_effort' })
   check('the coach writing the reach-out is told the fix and that nothing else exists', /in the SAME message/.test(brief) && /no rep cycle/.test(brief) && /Never hold the fix back/.test(brief))
-  const rules = { fixed: msg, partOfDay: 'afternoon' as const, trainedToday: false, mustOpenHey: true, training: { extra: ['Trap Bar Deadlift'] } }
+  const rules = { fixed: msg, partOfDay: 'afternoon' as const, trainedToday: false, training: { extra: ['Trap Bar Deadlift'] } }
   check('a coach-written teaser is refused', !checkCoachLine("Hey Ashley, Trap Bar Deadlift has sat at 95kg for 3 sessions. Normal, and there's a fix. Want it?", rules).ok)
   check('...and so is a promise for next week (numbers it was given, so only the promise can refuse it)', !checkCoachLine("Hey Ashley, Trap Bar Deadlift has held at 95kg for 3 sessions, so next week we'll lock it in and run a new cycle.", rules).ok)
   check('...while the finding with its option passes', checkCoachLine("Hey Ashley, Trap Bar Deadlift has held at 95kg for 3 sessions. If it's felt easy, tell me and the next one starts 10% heavier. How has it felt?", rules).ok)
@@ -188,7 +188,7 @@ console.log('\n5. Wired where it speaks')
   const chat = strip('src/components/ChatAssistant.tsx')
   check('the chat sends the stuck lift read against the plan, and his main lifts', /progression: stuckReads\.map\(progressionFactLine\)/.test(chat) && /main_lifts:/.test(chat))
   check('Home sends the reach-out the read, with the plan week\'s kind', /reads: stuckLiftReads\(\{/.test(strip('src/lib/dashboard-data.ts')) && /weekKind: weekKindOf\(liveWeekData\)/.test(strip('src/lib/dashboard-data.ts')))
-  check('the reach-out\'s fixed sentence is the options\' own', /if \(p\.kind === 'stuck_lift'\) return stallMessage\(hey, p\)/.test(strip('src/lib/coach-voice.ts')) && /if \(p\.kind === 'stuck_lift'\) return stallMessage\(hey, p\)/.test(strip('supabase/functions/_shared/coach-moments.ts')))
+  check('the reach-out\'s fixed sentence is the options\' own', /if \(p\.kind === 'stuck_lift'\) return stallMessage\(hey, p\)/.test(strip('src/lib/coach-voice.ts')))
 }
 
 console.log('\n6. When he means: "tomorrow morning" is never "start now"')

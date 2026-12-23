@@ -85,7 +85,7 @@ async function main() {
   const ro = src('supabase/functions/_shared/reach-out.ts')
   const deliveredAt = ro.indexOf('if (delivered) {')
   check('the phone\'s reminder is recorded only once a phone took it, and a failure never stops the run',
-    deliveredAt > 0 && /if \(delivered\) \{\s*report\.sent\+\+\s*if \(deps\.recordMoment\) \{\s*try \{ await deps\.recordMoment\(userId, moment\.key, messageId, detail\) \} catch/.test(ro))
+    deliveredAt > 0 && /if \(delivered\) \{[\s\S]{0,400}?if \(deps\.recordMoment\) \{\s*try \{ await deps\.recordMoment\(userId, decision\.kind, messageId, detail\) \} catch/.test(ro) && ro.indexOf('deps.recordMoment(') > deliveredAt)
   const fn = src('supabase/functions/coach-reach-out/index.ts')
   check('the server writes it as a phone moment, named to the person', /const row = \{ user_id: userId, moment, surface: "phone", chat_message_id: chatMessageId \};/.test(fn) && /restWrite\("POST", "coach_moment_log", detail \? \{ \.\.\.row, detail \} : row\)/.test(fn))
   const mig = readFileSync(join(ROOT, 'supabase/migrations/20261113120000_coach_moment_log.sql'), 'utf8')
@@ -118,16 +118,17 @@ async function main() {
   await recordMomentSent('p1', { moment: 'hello', surface: 'chat', chatMessageId: 'c2' })
   check('with nothing to say about it, the column is not named at all', inserts.length === 1 && !('detail' in inserts[0]), inserts)
   console.warn = warn
-  const { writeReminder, writtenDetail } = await import('../supabase/functions/_shared/reminder-writer')
-  const facts = { localHour: 9, awaitingFeel: false, plannedToday: true, loggedToday: false, missedYesterday: false, daysSinceAnyLog: 1, blockJustEnded: false, beatTargetPending: false }
-  const moment = { key: 'workout_today' as const, text: 'Hey, today is a training day. Ready?', shortcut: null, chips: [] }
-  const why = async (reply: unknown) => writtenDetail(await writeReminder(moment, facts, reply === 'none' ? null : async () => reply as never))
+  const { writeMoment, writtenDetail } = await import('../supabase/functions/_shared/reminder-writer')
+  const { SAMPLES } = await import('./coach-says-samples')
+  const sample = SAMPLES.find(x => x.name === 'short set, full rest')!
+  const why = async (reply: unknown) => writtenDetail((await writeMoment({ finding: sample.f, today: sample.today, partOfDay: 'evening', trainedToday: null }, reply === 'none' ? null : async () => reply as never))!)
+  const good = 'Last bench set came in at 5, three short of 8. We stay at 80kg next time and win those reps back.'
   const got = {
-    ok: await why('Morning, today is a training day. Ready?'), noWriter: await why('none'),
+    ok: await why(good), noWriter: await why('none'),
     noKey: await why({ text: null, why: 'no_key' }), slow: await why({ text: null, why: 'timeout' }), http: await why({ text: null, why: 'http_503' }),
-    cut: await why({ text: null, why: 'cut_off' }), empty: await why(null), number: await why('Morning, 12 sets today. Ready?'), number2: await why('Morning, 40 sets today. Ready?'),
+    cut: await why({ text: null, why: 'cut_off' }), empty: await why(null), number: await why('Bench came in at 12, we stay at 80kg.'), number2: await why('Bench came in at 40, we stay at 80kg.'),
   }
-  const threw = writtenDetail(await writeReminder(moment, facts, async () => { throw new Error('boom') }))
+  const threw = writtenDetail((await writeMoment({ finding: sample.f, today: sample.today, partOfDay: null, trainedToday: null }, async () => { throw new Error('boom') }))!)
   check('a writer that breaks is its own reason too', threw.by === 'fixed' && threw.why === 'error', threw)
   check('a written one says coach, with no reason', got.ok.by === 'coach' && got.ok.why === undefined, got.ok)
   check('each way of falling back is its own reason', [got.noKey, got.slow, got.http, got.cut, got.empty, got.noWriter].map(x => `${x.by}:${x.why}`).join() === 'fixed:no_key,fixed:timeout,fixed:http_503,fixed:cut_off,fixed:empty,fixed:no writer', got)

@@ -6,7 +6,6 @@
  *      then SILENCE until he logs again;
  *   3. the weekly review (Saturday from noon, one number) and plan-the-week (Sunday from noon), switchable, inside the
  *      daily limit, both copies saying the same;
- *   4. the server's facts: the week's count trusted only inside its own week, the weekday on his calendar;
  *   5. the weeks-on-plan milestone in the chat.
  */
 import { readFileSync } from 'fs'
@@ -26,8 +25,6 @@ async function main() {
   const c = await import('../src/lib/consistency')
   const voice = await import('../src/lib/coach-voice')
   const app = await import('../src/lib/coach-moments')
-  const srv = await import('../supabase/functions/_shared/coach-moments')
-  const ro = await import('../supabase/functions/_shared/reach-out')
   const nudge = await import('../src/lib/coach-nudge')
   const labels = await import('../src/lib/coach-reach-out')
 
@@ -54,7 +51,7 @@ async function main() {
   const rules = src('supabase/functions/_shared/coach-rules.ts')
   check('the coach is told weeks on plan, and that there is no streak', /WEEKS ON PLAN: \$\{context\.weeks_on_plan\}/.test(fn) && !/CURRENT STREAK/.test(fn) && /9 of 12 weeks/.test(rules) && !/12 in a row/.test(rules))
   check('no "in a row" left in what the app says (phrasebook, chat, nudges, accountability)',
-    ['src/lib/coach-voice.ts', 'src/lib/coach-nudge.ts', 'src/lib/accountability.ts', 'src/components/ChatAssistant.tsx', 'supabase/functions/_shared/coach-moments.ts', 'supabase/functions/_shared/reminder-writer.ts']
+    ['src/lib/coach-voice.ts', 'src/lib/coach-nudge.ts', 'src/lib/accountability.ts', 'src/components/ChatAssistant.tsx', 'supabase/functions/_shared/reach-out.ts', 'supabase/functions/_shared/reminder-writer.ts']
       .every(f => !/in a row/.test(src(f).replace(/the way a person sends two texts in a row/g, ''))))
 
   console.log('\n2. The comeback path')
@@ -89,19 +86,7 @@ async function main() {
   check('a switch off silences it', !app.momentsToRaise(sat as never, { week_review: false }).some(m => m.key === 'week_review'))
   check('still inside waking hours (21:00 is quiet)', !keys({ ...sat, localHour: 21 }).includes('week_review'))
   const cases = [{ ...base, daysSinceAnyLog: 3 }, { ...base, daysSinceAnyLog: 14 }, sat, { ...sat, weekday: 0 }, { ...sat, weekSessionsDone: 4 }, { ...sat, weekSessionsDone: 0 }]
-  check('the server\'s copy says exactly the same, word for word', cases.every(f => JSON.stringify(app.momentsToRaise(f as never)) === JSON.stringify(srv.momentsToRaise(f as never))),
-    cases.map(f => [app.momentsToRaise(f as never).map(m => m.text), srv.momentsToRaise(f as never).map(m => m.text)]))
-  check('the streak moment is gone from both copies', !(app.MOMENT_KEYS as readonly string[]).includes('streak_at_risk') && !(srv.MOMENT_KEYS as readonly string[]).includes('streak_at_risk'))
-
-  console.log('\n4. The server\'s facts')
-  const live = { activityDates: ['2026-09-16'], marks: {}, movedInto: [], unratedRecentSession: false, beatTargetOffered: false }
-  const row = (asOf: string) => ({ training_weekdays: ['Monday'], week_sessions_done: 2, week_sessions_planned: 3, week_as_of: asOf })
-  const satFacts = ro.factsFor(row('2026-09-19') as never, live as never, '2026-09-19', 13)
-  check('Saturday 19 Sep is weekday 6, and the week counted that day is trusted', satFacts.weekday === 6 && satFacts.weekSessionsDone === 2 && satFacts.weekSessionsPlanned === 3, satFacts)
-  check('a count from yesterday in the same week is trusted', ro.factsFor(row('2026-09-18') as never, live as never, '2026-09-19', 13).weekSessionsPlanned === 3)
-  check('a count from last week (Sunday, read on Monday) is NOT', ro.factsFor(row('2026-09-20') as never, live as never, '2026-09-21', 13).weekSessionsPlanned === 0)
-  check('nor one older than yesterday', ro.factsFor(row('2026-09-15') as never, live as never, '2026-09-19', 13).weekSessionsPlanned === 0)
-  check('days since anything was logged, on his calendar', satFacts.daysSinceAnyLog === 3, satFacts.daysSinceAnyLog)
+  check('the streak moment is gone', !(app.MOMENT_KEYS as readonly string[]).includes('streak_at_risk'))
 
   console.log('\n5. The weeks-on-plan milestone')
   const nIn = { today: '2026-09-16', hour: 10, cutoffHour: 18, planKnown: true, awaitingFeel: null, missedYesterday: null, recentPR: null, todaySession: null, todayLogged: false, weeksOnPlan: 4 }

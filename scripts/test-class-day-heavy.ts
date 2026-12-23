@@ -16,7 +16,6 @@ import { CLASS_DAY_LIFT_WORDS } from '../src/lib/coach-voice'
 import { dayBriefOf } from '../src/lib/days-ahead'
 import { buildDaysAround } from '../src/lib/days-around'
 import * as browser from '../src/lib/coach-moments'
-import * as server from '../supabase/functions/_shared/coach-moments'
 import { buildCtx } from './standards-panel/run'
 import { PERSONAS } from './standards-panel/personas'
 import { buildProfile, comboKey, generateAllCombinations } from './quality-grid'
@@ -139,7 +138,7 @@ console.log('\n[4] The coach')
   const easyBrief = dayBriefOf(squat, 'Tuesday', easyCombat)
   check('4b. ...an easy combat class (leg-taxing, not hard) is not marked', easyBrief.hardActivities.includes('Boxing') && !easyBrief.withHeavyLegsByDesign, easyBrief)
   const ahead = (b: object, y: object | null = null) => ({ asOf: '2026-12-22', days: { '2026-12-22': b, ...(y ? { '2026-12-21': y } : {}) } })
-  for (const [label, mod] of [['the app', browser], ['the server', server]] as const) {
+  for (const [label, mod] of [['the app', browser]] as const) {
     const same = mod.aheadFacts(ahead(brief), '2026-12-22')
     check(`4c. ${label}: a hard class the same day as heavy legs is no clash`, !!same.todaySession && same.clash === null, same.clash)
     const easy = mod.aheadFacts(ahead(easyBrief), '2026-12-22')

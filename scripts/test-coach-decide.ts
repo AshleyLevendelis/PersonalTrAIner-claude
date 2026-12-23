@@ -207,6 +207,12 @@ console.log('\n5. The lapse')
   check('...and answers to its switch', got(lapse('2026-12-17', { switches: { comeback: false } })) === 'switched_off' && got(lapse('2026-12-28', { switches: { door_open: false } })) === 'switched_off')
   check('the door is open on day 14, to day 20', got(lapse('2026-12-27', { sent: [cb] })) === 'nothing' && got(lapse('2026-12-28', { sent: [cb] })) === 'door_open'
     && got(lapse('2027-01-03', { sent: [cb] })) === 'door_open' && got(lapse('2027-01-04', { sent: [cb] })) === 'gone_quiet')
+  // THE RUN'S OWN MESSAGES NEVER GO STALE: a shut app's packet is over a fortnight old by the day the door opens.
+  const oldPacket = { factsAt: at('2026-12-11', '19:00') }
+  check('...and by a shut app too, whose packet is older than a fortnight', got(lapse('2026-12-28', { sent: [cb], ...oldPacket })) === 'door_open'
+    && got(lapse('2026-12-17', oldPacket)) === 'comeback')
+  const unlogged = fact('not_logged', 'other', { forDate: '2026-12-27', subject: 'session', state: '2026-12-27' })
+  check('...and "not logged", which is read now, is not stale for it either', got(state('13:00', { findings: [unlogged], factsAt: at('2026-12-11', '19:00'), days: { '2026-12-27': { session: true, logged: false } } }, '2026-12-28')) === 'not_logged')
   const door = sent('door_open', '2026-12-28', '09:00')
   const found = { findings: [fact('stuck_lift', 'other')] }
   const later = (more: Partial<DecideState> = {}) => ({ ...lapse('2027-01-02', { sent: [cb, door], ...found, ...more }), minute: min('13:00'), now: at('2027-01-02', '13:00') })

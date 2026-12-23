@@ -19,7 +19,7 @@
  */
 import { readFileSync } from 'fs'
 import { deliverReply, preview, PREVIEW_CHARS, ROW_FRESH_MS, type ReplyPushDeps, type ReplyRow } from '../supabase/functions/chat-gemini/reply-push'
-import { REPLY_WAITING } from '../supabase/functions/_shared/coach-moments'
+import { REPLY_WAITING } from '../supabase/functions/_shared/reach-out'
 import { cleanReplyText as serverClean } from '../supabase/functions/_shared/reply-text'
 import { cleanReplyText as appClean } from '../src/lib/reply-text'
 import { addServerMessages, rowToMessage } from '../src/lib/chat-history-merge'
