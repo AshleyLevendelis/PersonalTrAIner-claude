@@ -176,7 +176,8 @@ async function main() {
     check('...the comeback still goes, on the rest day after it', r.said?.finding === 'comeback' && bubble(w)?.action_data.moment === 'comeback', r)
     const sw = { training_time: { answer: 'evening', at: new Date(at(MON, '13:00')).toISOString() } }
     const usualOf = (facts: unknown, switches: Record<string, unknown>, now = EVE) => stateFor({ now: new Date(now), timezone: ZONE, row: facts as never, settings: { switches, name: null, pausedSince: null, createdOn: null }, live: { activityDates: [], lastTrainedAt: null, lastUserMessageAt: null, marks: {}, movedTo: {} }, ledger: { log: [], chat: [] } }).state.usual.Tuesday
-    check('the usual time is the packet\'s; their answer stands in only where there is none', usualOf({ days_ahead: packet() }, sw)?.min === 420 && usualOf({}, sw)?.min === 1080 && usualOf({ days_ahead: packet({ usual: {} }) }, sw)?.min === 1080 && usualOf({ days_ahead: packet({ usual: {} }) }, { training_time: { answer: 'evening', at: new Date(at(MON, '09:00')).toISOString() } }) === null)
+    const older = { training_time: { answer: 'evening', at: new Date(at(MON, '09:00')).toISOString() } }
+    check('the usual time is the packet\'s; an answer given since it was made is what they said last, so it wins, and it stands in where there is none', usualOf({ days_ahead: packet() }, older)?.min === 420 && usualOf({ days_ahead: packet() }, sw)?.min === 1080 && usualOf({}, sw)?.min === 1080 && usualOf({ days_ahead: packet({ usual: {} }) }, sw)?.min === 1080 && usualOf({ days_ahead: packet({ usual: {} }) }, { training_time: { answer: 'evening', at: new Date(at(MON, '09:00')).toISOString() } }) === null)
     check('...a packet\'s usual times stand for 56 days', usualOf({ days_ahead: packet() }, {}, at('2027-02-14', '12:00'))?.min === 420 && usualOf({ days_ahead: packet() }, {}, at('2027-02-16', '12:00')) === null)
   }
 

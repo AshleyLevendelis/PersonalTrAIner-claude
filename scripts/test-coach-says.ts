@@ -43,13 +43,13 @@ console.log('\n[1b] What is asked for next is within reach')
   const text = (name: string) => say(SAMPLES.find(s => s.name === name)!)!
   // The next step after a set that fell a long way is one rep on that set, in the message after it and the heads-up before
   // the next one alike; the reps the card's row asks for are where it is heading.
-  const far = ALL.filter(s => (s.f.id === 'short_set' && !(s.f.data as { rest?: unknown; careful?: boolean }).rest && !(s.f.data as { careful?: boolean }).careful && !(s.f.data as { next?: NextSaid }).next?.lighterWeek) || (s.f.data as { far?: unknown }).far)
+  const far = ALL.filter(s => (s.f.id === 'short_set' && !(s.f.data as { rest?: unknown; careful?: boolean }).rest && (s.f.data as { reps?: number[]; low: number }).reps?.some(r => r >= (s.f.data as { low: number }).low) && !(s.f.data as { careful?: boolean }).careful && !(s.f.data as { next?: NextSaid }).next?.lighterWeek) || (s.f.data as { far?: unknown }).far)
   const lowOf = (s: typeof ALL[number]) => (s.f.data as { next: NextSaid }).next.low
-  none(`after a set a long way short: one more rep on it, never the range on every set (${far.length} ways)`, far.filter(s => !/one better|one more rep|by a rep|add one rep/i.test(say(s)!) || /on every set|all \w+ sets|a set\.|aim for/.test(say(s)!) || (!/rest/.test(say(s)!) && !say(s)!.includes(`back to ${lowOf(s)}.`))).map(s => `${s.name}: ${say(s)}`))
+  none(`after a set a long way short: one more rep on it, never the range on every set (${far.length} ways)`, far.filter(s => !/one better|one more rep|by a rep|add one rep|\d+ beats it/i.test(say(s)!) || /on every set|all \w+ sets|a set\.|aim for/.test(say(s)!) || (say(s)!.includes('back to') && !say(s)!.includes(`back to ${lowOf(s)}.`))).map(s => `${s.name}: ${say(s)}`))
   check('...in the message after and the one before, with rest named and without', ['short_set', 'before_session'].every(id => far.some(s => s.f.id === id)) && far.length >= 14, far.length)
   check('a bodyweight lift nowhere near its range, before the session: beat one of them', text('before: bodyweight, a long way off').endsWith('on chin-ups. See if you can beat one of those.'))
   check('a card that asks for no more than he got says to match it', text('before: held after a hard one').endsWith('Same 80kg this time: match those and leave it there.'))
-  check('a set of none is not brought up', coachSays({ id: 'short_set', data: { ...SAMPLES.find(s => s.name === 'short set, a long way off')!.f.data, last: 0, short: 10 } }, { today: TODAY }) === null)
+  check('a set of none is not brought up', coachSays({ id: 'short_set', data: { ...SAMPLES.find(s => s.name === 'short set, a long way off')!.f.data, last: 0, short: 10, reps: [9, 8, 0] } }, { today: TODAY }) === null)
   const elsewhere = (name: string) => { const s = SAMPLES.find(x => x.name === name)!, d = s.f.data as { next: object }; return coachSays({ ...s.f, data: { ...d, next: { ...d.next, otherReps: true } } } as typeof s.f, { today: TODAY }) }
   check('next up for other reps: nothing about its weight, short or at the top', elsewhere('short set, full rest') === null && elsewhere('all at the top, answered') === null)
   check('...the same two without it do speak', !!text('short set, full rest') && !!text('all at the top, answered'))
@@ -66,13 +66,23 @@ console.log('\n[1c] The same facts in more than one shape')
   const often = SAMPLES.filter(s => OFTEN.includes(s.f.id) && !once(s))
   none(`the messages sent often have two shapes at least (${often.length})`, often.filter(s => shapes(s.name).length < 2).map(s => s.name))
   const nums = (t: string) => new Set(t.match(/\d+(?:\.\d+)?/g) ?? [])
-  none('every shape holds every number of the first and no new one', often.flatMap(s => { const own = nums(say(s)!); return shapes(s.name).filter(x => { const has = nums(say(x)!); return [...own].some(n => !has.has(n)) || [...has].some(n => !own.has(n)) }).map(x => `${x.name}: ${say(x)} | ${say(s)}`) }))
+  // A shape may lead with all the sets, name the one rep more, or the reps to start the new weight at: a different fact each.
+  none('every number in every shape is one of its facts (or one rep more than a set), and the next weight is in all of them', often.flatMap(s => {
+    const d = { reps: [], ...s.f.data } as { reps: number[]; lighter?: string; next?: NextSaid; rest?: { gap: number; want: number } | null; far?: { restWant?: number } | null }, resting = d.far?.restWant
+    const own = new Set([...nums(JSON.stringify(d)), ...[...d.reps, ...(d.last && typeof d.last === 'object' ? (d.last as { reps?: number[] }).reps ?? [] : [])].map(r => `${r + 1}`), ...(d.rest ? [d.rest.gap / 60, d.rest.want / 60].map(String) : []), ...(resting ? [`${resting / 60}`] : [])])
+    const weight = d.rest || resting || d.lighter && d.next?.way === 'same' ? [] : [...nums(d.next?.w.words ?? '')]
+    return shapes(s.name).filter(x => [...nums(say(x)!)].some(n => !own.has(n)) || weight.some(n => !nums(say(x)!).has(n))).map(x => `${x.name}: ${say(x)}`)
+  }))
+  // NO SET REACHED THE RANGE: never "back to" reps he has not done, and never the range again at the same weight.
+  const none_ = ALL.filter(s => s.f.id === 'short_set' && (s.f.data as { reps: number[]; low: number }).reps.every(r => r < (s.f.data as { low: number }).low))
+  none(`no set in the range: a lighter weight, an easier version or one rep on the first set, never "back to" what was never done (${none_.length} ways)`, none_.filter(s => /back to \d/.test(say(s)!) || (s.f.data as { next: NextSaid }).next.way === 'same' && !/easier version|first set|Want it at|take it to/.test(say(s)!)).map(s => `${s.name}: ${say(s)}`))
+  check('...with a button for each offer, and none where there is nothing to answer', none_.filter(s => s.f.shape === 0).every(s => { const b = coachButtons(s.f, { today: s.today }), d = s.f.data as { lighter?: string; swap?: boolean }; return d.lighter ? b.chips[0] === `Drop it to ${d.lighter}` : d.swap ? /^Swap .* for something easier$/.test(b.chips[0]) : b.chips.join() === 'Got it' }) && none_.length >= 14, none_.map(s => [s.name, coachButtons(s.f, { today: s.today }).chips]))
   none('...and what it is about, by the lift\'s name or the session\'s', often.flatMap(s => shapes(s.name).filter(x => { const p = coachParts(s.f, { today: s.today })!, t = say(x)!.toLowerCase(); return !p.names.some(n => t.includes(n.toLowerCase())) || !p.keys.some(k => t.includes(k.toLowerCase())) }).map(x => `${x.name}: ${say(x)}`)))
   const opening = (t: string) => t.split(' ').slice(0, 3).join(' ')
   none('no two shapes open the same way', often.filter(s => new Set(shapes(s.name).map(x => opening(say(x)!))).size !== shapes(s.name).length).map(s => shapes(s.name).map(x => say(x))).map(x => x.join(' / ')))
   const every = (name: string, re: RegExp, not = false) => shapes(name).every(x => re.test(say(x)!) !== not)
   check('where the log showed a short rest, every shape gives the rest as the thing to do', every('before: ...on a short rest', /take the full 2 minutes' rest before it/i) && every('short set, short rest', /the full 2 minutes' rest/))
-  check('a new block already spoken of is not announced again in any shape, and one that is not is in all of them', every('before: a new block already spoken of', /new block/, true) && every('before: a new block', /new block/))
+  check('a new block already spoken of is not announced again in any shape, and one that is not is in all of them', every('before: a new block already spoken of', /new block/i, true) && every('before: a new block', /new block/i))
   check('reps still to find are counted aloud in one of them', shapes('before: two reps off going up').some(x => /two reps off going up/.test(say(x)!)))
   check('a shape that is not there is no sentence, and a fact with a part missing has none in any', say({ ...SAMPLES[0], f: { ...SAMPLES[0].f, shape: 2 } }) === null && [0, 1, 2].every(shape => coachSays({ ...SAMPLES.find(s => s.name === 'before: a step up, today')!.f, shape, data: { ...SAMPLES.find(s => s.name === 'before: a step up, today')!.f.data, last: null } }, { today: TODAY }) === null))
 }
@@ -115,11 +125,11 @@ console.log('\n[2] No fact, no message: a part missing')
 
 console.log('\n[3] What the words may never do')
 {
-  none('nothing about form or technique', failing(t => !/\b(?:form|technique|posture|brace|elbows?|knees|depth|tempo|range of motion|squeeze|control)\b/i.test(t)))
+  none('nothing about form or technique', failing((t, s) => !/\b(?:form|technique|posture|brace|elbows?|knees|depth|tempo|range of motion|squeeze|control)\b/i.test(t.split(String((s.f.data as { session?: string }).session ?? '~')).join(''))))
   none('no illness or diagnosis', failing(t => !/\b(?:ill|sick|infection|overtrain\w*|hormon\w*|stress\w*|anxi\w*|insomnia|burn\w* out|run down|injur\w*|doctor)\b/i.test(t)))
   none('no blame', failing(t => !/\b(?:miss\w*|skip\w*|should|only|behind|fell off|let \w+ down|excuse\w*|lazy|fail\w*)\b/i.test(t)))
   none('no food named', failing(t => !FOOD.test(t)))
-  none('rest is named only where the log shows a short one', failing((t, s) => !/\brest\b|\bminutes\b/.test(t) || !!(s.f.data as { rest?: unknown }).rest || !!(s.f.data as { far?: { restWant?: number } }).far?.restWant))
+  none('rest is named only where the log shows a short one', failing((t, s) => !/\brest\b|\bminutes\b/.test(t) || s.f.id === 'run_ahead' || s.f.id === 'run_done' || !!(s.f.data as { rest?: unknown }).rest || !!(s.f.data as { far?: { restWant?: number } }).far?.restWant))
   none('no other cause for a set that fell short', failing((t, s) => s.f.id !== 'short_set' || !/\b(?:tired|fatigue|sleep|because|recover)\b/i.test(t)))
   none('one question at most, and only where the buttons answer one', failing((t, s) => { const asks = coachButtons(s.f, { today: s.today }).asks; return (t.match(/\?/g) ?? []).length === (asks ? 1 : 0) && t.endsWith('?') === asks }))
   none('never "are you ready for it?"', failing(t => !/ready for it|feeling good for|how was/i.test(t)))
@@ -135,7 +145,7 @@ console.log('\n[4] A day it belongs to')
   check('sleep and heart rate are about today\'s session or nothing', on('two short nights', TOMORROW) === null && on('raised resting heart rate', '2026-11-08') === null)
   check('a session not logged is yesterday\'s or today\'s', /^Monday's Push isn't logged\./.test(on('today not logged', TOMORROW)!) && on('today not logged', '2026-11-11') === null && on('today not logged', '2026-11-08') === null)
   check('the week is its own week\'s', on('the week, nothing but on plan', '2026-11-15') !== null && on('the week, nothing but on plan', '2026-11-16') === null && on('the week, nothing but on plan', '2026-11-08') === null)
-  check('the server\'s own "not logged", with no session name', coachSays(notLoggedFinding(TODAY, null), { today: TOMORROW }) === "Monday's session isn't logged. If you did it, tell me and your next weights follow. If not, shall we move it?")
+  check('the server\'s own "not logged", with no session name', coachSays(notLoggedFinding(TODAY, null), { today: TOMORROW }) === "Monday's session isn't logged. If you did it, tell me and I'll log it. If not, shall we move it?")
 }
 
 console.log('\n[5] The app\'s own answers under them')

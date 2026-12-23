@@ -10,7 +10,7 @@
 import { supabase } from './supabase'
 import type { Finding, UsualResult } from './coach-decide'
 import { PACKET_FACTS, type PacketFact } from './coach-says'
-import type { DaysHeld } from './coach-findings'
+import { hasWeights, type DaysHeld } from './coach-findings'
 import { addDays } from './session-move'
 import { takeTurn, readDaysAhead } from './moment-facts'
 
@@ -20,7 +20,7 @@ export interface CoachPacket {
   zone: string
   zoneSince: string | null
   usual: UsualResult['usual']
-  days: Record<string, { session: string | null }>
+  days: Record<string, { session: string | null; weights?: boolean }>
   findings: Pick<Finding, 'id' | 'kind' | 'subject' | 'state' | 'forDate' | 'at' | 'data' | 'also' | 'small'>[]
   foodQuiet: boolean
 }
@@ -33,7 +33,7 @@ export function buildPacket(input: { now: number; today: string; usual: UsualRes
   const days: CoachPacket['days'] = {}
   for (let i = FROM; i <= TO; i++) {
     const date = addDays(input.today, i)
-    if (date in input.days) days[date] = { session: input.days[date] ? input.days[date]!.focus || 'session' : null }
+    if (date in input.days) { const day = input.days[date]; days[date] = { session: day ? day.focus || 'session' : null, ...(day && hasWeights(day) ? { weights: true } : {}) } }
   }
   return {
     v: 2, at: new Date(input.now).toISOString(), zone: input.usual.zone, zoneSince: input.usual.zoneSince, usual: input.usual.usual, days,

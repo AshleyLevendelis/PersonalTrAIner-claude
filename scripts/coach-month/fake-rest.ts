@@ -1,5 +1,6 @@
 // The reach-out run's own queries (reach-out-reads.ts) answered from the simulator's tables.
 import type { FakeDb, FakeRow } from '../sim-users/fake-db'
+import { realColumns } from '../schema-columns'
 
 /** PostgREST's query language, over the fake database: it filters as it is asked. */
 export function fakeRest(db: FakeDb, asked: string[]) {
@@ -13,7 +14,11 @@ export function fakeRest(db: FakeDb, asked: string[]) {
     for (const part of query.split('&')) {
       const i = part.indexOf('=')
       const col = part.slice(0, i), v = part.slice(i + 1)
-      if (col === 'select') continue
+      if (col === 'select') {
+        const real = realColumns(table), unknown = real.size > 0 && v !== '*' ? v.split(',').map(c => c.split('->')[0].split(':').pop()!.trim()).find(c => c && !/[()*]/.test(c) && !real.has(c)) : undefined
+        if (unknown) throw new Error(`column ${table}.${unknown} does not exist`)
+        continue
+      }
       if (col === 'order') { order = v.split(',').map(x => ({ col: x.split('.')[0], asc: x.split('.')[1] !== 'desc' })); continue }
       if (col === 'limit') { limit = Number(v); continue }
       const op = v.slice(0, v.indexOf('.')), want = v.slice(v.indexOf('.') + 1)

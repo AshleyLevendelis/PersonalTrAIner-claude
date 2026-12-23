@@ -6,6 +6,7 @@
 process.env.TZ = 'UTC'
 import { setSupabaseClient } from '../src/lib/supabase'
 import { FakeDb, installMemoryStorage } from './sim-users/fake-db'
+import { realColumns } from './schema-columns'
 import { getExerciseEntry, getExerciseId } from '../src/lib/exercise-db'
 import { EFFORT_RPE, type LiftEffort } from '../src/lib/lift-effort'
 import { setDevClockOverride } from '../src/lib/dev-clock'
@@ -17,6 +18,7 @@ import type { PRRecord } from '../src/lib/pr-engine'
 
 installMemoryStorage()
 export const db = new FakeDb()
+db.columnsOf = realColumns // the live database's own columns: a read of any other is refused
 export const goodClient = db.client()
 setSupabaseClient(goodClient as never)
 
@@ -73,7 +75,7 @@ export function facts(m: MesocycleWeek[], date: string, profile: UserProfile = p
   setDevClockOverride('p', date)
   const week = Math.min(16, Math.max(1, Math.floor((Date.parse(date) - Date.parse(START)) / (7 * 86_400_000)) + 1))
   const wk = m.find(w => w.week_number === week)!
-  return { profileId: 'p', today: date, liveWeek: week, liveWeekPlan: wk.days, mesocycle: m, planCreatedAt: `${START}T08:00:00`, currentWeek: wk, profile, trainedDates: trained(date), ...o }
+  return { profileId: 'p', today: date, liveWeek: week, liveWeekPlan: wk.days, mesocycle: m, planCreatedAt: `${START}T08:00:00`, currentWeek: wk, profile, trainedDates: trained(date), history, ...o }
 }
 export const dayOn = (m: MesocycleWeek[], date: string): WorkoutDay | null => {
   const week = Math.floor((Date.parse(date) - Date.parse(START)) / (7 * 86_400_000)) + 1

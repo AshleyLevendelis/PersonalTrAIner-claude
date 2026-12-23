@@ -198,11 +198,11 @@ function usualFor(packet: PacketRead | null, switches: Record<string, unknown>, 
   const answeredAt = told?.at ? Date.parse(told.at) : NaN
   const stands = !!packet && nowMs - packet.at <= USUAL_STANDS_MS
   const out: UsualByDay = {}
+  // AN ANSWER THE PHONE HAS NOT FOLDED IN YET is what they said last, so it wins over what it had learnt ("it varies" too).
+  const newer = !!told?.answer && (!stands || (Number.isFinite(answeredAt) && answeredAt > packet!.at))
   for (const day of WEEKDAYS) {
     const sent = stands ? packet!.usual[day] ?? null : null
-    // Their answer stands in only where the phone has not had the chance to fold it in.
-    const useAnswer = !sent && min !== null && (!stands || (Number.isFinite(answeredAt) && answeredAt > packet!.at))
-    out[day] = sent ?? (useAnswer ? { min: min!, basis: 'answer' as const } : null)
+    out[day] = newer ? (min !== null ? { min, basis: 'answer' as const } : null) : sent
   }
   return out
 }
@@ -229,12 +229,16 @@ export function stateFor(input: {
 
   // THE PHONE'S OWN FACTS, moved with their session: a heads-up or a tiredness offer for a moved day goes to the new one.
   const findings: Finding[] = (packet?.findings ?? []).map(f => {
-    const to = f.forDate && (f.id === 'before_session' || f.id === 'too_hard') && f.kind === 'before' && packet!.days[f.forDate]?.session ? live.movedTo[f.forDate] : undefined
+    const to = f.forDate && (f.id === 'before_session' || f.id === 'too_hard' || f.id === 'run_ahead') && f.kind === 'before' && packet!.days[f.forDate]?.session ? live.movedTo[f.forDate] : undefined
     return { ...f, forDate: to ?? f.forDate }
   })
   // AND WHAT THE SERVER CAN SEE FOR ITSELF: a session that is not logged, yesterday's first.
   for (const date of [addDays(today, -1), today]) {
-    if (days[date]?.session && !days[date].logged && daysBetween(date, today) >= 0) findings.push(notLoggedFinding(date, names[date] || null) as unknown as Finding)
+    if (days[date]?.session && !days[date].logged && daysBetween(date, today) >= 0) {
+      // Its weights are the day's own, or the day it was moved from: not known is not claimed.
+      const origin = Object.entries(live.movedTo).find(([, to]) => to === date)?.[0] ?? date
+      findings.push(notLoggedFinding(date, names[date] || null, !!packet?.days[origin]?.weights) as unknown as Finding)
+    }
   }
   const dressed = findings.map(f => ({ ...f, ...coachButtons(f, { today }) }))
 
@@ -309,6 +313,14 @@ export async function runReachOut(deps: ReachOutDeps): Promise<ReachOutReport> {
         }, deps.writeWithCoach ?? null)
         // Only a finding with no sentence has no words, and decide never picks one.
         if (!written) throw new Error(`no words for ${decision.finding}`)
+        // READ ONCE MORE NOW THE WORDS ARE IN: the writer may take eight seconds, and a Finish in them has the app speaking.
+        const late = await deps.loadLedger(userId)
+        if (sentMessages(late.log, late.chat, timezone).some(s => s.at > newest)) {
+          await deps.unrecordSent(userId, today, decision.reserveAs)
+          report.alreadySent++
+          tell({ held: 'another_surface' })
+          continue
+        }
         text = written.text
         detail = { ...detailOf(decision), ...writtenDetail(written) }
         // THE MESSAGE GOES IN THE CHAT FIRST, so a tap always finds it there.

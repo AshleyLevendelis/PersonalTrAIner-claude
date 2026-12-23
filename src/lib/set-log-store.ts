@@ -1495,6 +1495,27 @@ export function lastSessionReader(userId: string, exerciseId: string, opts: { on
   }
 }
 
+/** Rows a lift's "last time" may be read from: never a warm-up, a malformed row, a drop or a circuit set (readLiftRows says why). */
+const speaksForTheLift = (userId: string) => (r: ServerSetRow): boolean =>
+  !r.is_warmup && !isMalformedZeroWeight(r) && (r.drop_index ?? 0) === 0 && !isCircuitSet({ ...r, date: r.completed_at.slice(0, 10) }, userId)
+
+/**
+ * THE SAME ANSWERS AS THE TWO READERS ABOVE, OFF ROWS SOMEBODY HAS ALREADY READ (23 Dec 2026, coach-log.ts): the coach asked
+ * the database for one lift at a time, 68 reads a turn and up to 251, run again every ten minutes. `rowsBefore` hands over a
+ * lift's rows before a date, its newest session whole among them; it throws when it could not read them.
+ */
+export function heldSetReads(rowsBefore: (exerciseId: string, beforeDate: string) => Promise<readonly Record<string, unknown>[]>): { lastSessionSets: typeof getLastSessionSets; sessionReader: typeof lastSessionReader } {
+  const lastSessionSets: typeof getLastSessionSets = async (userId, exerciseId, beforeDate, opts = {}) => {
+    let rows: ServerSetRow[] = []
+    try { rows = ((await rowsBefore(exerciseId, beforeDate)) as unknown as ServerSetRow[]).filter(speaksForTheLift(userId)) } catch (e) {
+      if (opts.throwOnFail) throw e
+      opts.onFail?.()
+    }
+    return latestSessionOf(rows, userId, exerciseId, beforeDate)
+  }
+  return { lastSessionSets, sessionReader: (userId, exerciseId, opts = {}) => before => lastSessionSets(userId, exerciseId, before, opts) }
+}
+
 /** One page of a lift's working sets before a date (malformed rows, drops and circuit sets out); `more`: the page was full. */
 async function readLiftRows(userId: string, exerciseId: string, beforeDate: string, opts: { throwOnFail?: boolean; onFail?: () => void }): Promise<{ rows: ServerSetRow[]; more: boolean }> {
   let serverRows: ServerSetRow[] = []
@@ -1528,7 +1549,7 @@ async function readLiftRows(userId: string, exerciseId: string, beforeDate: stri
     // AND NEVER A CIRCUIT SET (circuit scoring, 19 Dec 2026): a timed station under fatigue is not a strength test, so it
     // is never "last time" for the card's next weight (isCircuitSet, the one reader).
     serverRows = ((data || []) as ServerSetRow[])
-      .filter(r => !isMalformedZeroWeight(r) && (r.drop_index ?? 0) === 0 && !isCircuitSet({ ...r, date: r.completed_at.slice(0, 10) }, userId))
+      .filter(speaksForTheLift(userId))
   } catch (e) {
     if (opts.throwOnFail) throw e
     opts.onFail?.()

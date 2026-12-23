@@ -23,6 +23,8 @@ export const OTHER_MAX_IN_DAY = 2
 /** The phone never outside 8am to 9pm on their clock. The open app may speak at any hour. */
 export const PHONE_FROM_MINUTE = 8 * 60
 export const PHONE_UNTIL_MINUTE = 21 * 60
+/** A late trainer's heads-up goes from 8pm: the last hourly run before the phone falls silent. */
+export const BEFORE_LATEST_START_MINUTE = 20 * 60
 /** A usual time before 9am gets its heads-up the evening before. */
 export const EARLY_TRAINER_BEFORE_MINUTE = 9 * 60
 export const EVENING_BEFORE_FROM_MINUTE = 19 * 60
@@ -44,8 +46,16 @@ export const POINT_DAYS = 14
 export const BEST_EVERY_DAYS = 7
 /** So is an accessory lift reaching the top of its range (a main lift's is said whenever it is new). */
 export const SMALL_WIN_EVERY_DAYS = 7
+/** One message about a session that is not logged in any this many days: asking after each one is nagging. */
+export const NOT_LOGGED_EVERY_DAYS = 7
+/** An `other` never this close before today's session: the note after it would be the second message in the hour. */
+export const SESSION_CLOSE_MINUTES = 240
+/** A set logged this recently means they are training now, or have only just stopped. */
+export const TRAINING_NOW_MS = 60 * 60_000
+/** A heads-up waits this long after any other message. */
+export const BEFORE_GAP_MS = 60 * 60_000
 /** The shapes a sentence may come in (coach-says.ts): the one used longest ago is taken, so never the last one's. */
-export const SHAPES = 3
+export const SHAPES = 7
 /** Usual times are learnt from this far back, from the newest this many sessions, and need this many. */
 export const USUAL_LOOKBACK_DAYS = 56
 export const USUAL_NEWEST = 8
@@ -103,7 +113,12 @@ export const TRAINING_TIME_CHIPS: ReadonlyArray<{ chip: string; answer: Training
   { chip: 'Evening', answer: 'evening' }, { chip: 'It varies', answer: 'varies' },
 ]
 
-export interface UsualTime { min: number; basis: 'learnt' | 'answer' }
+export interface UsualTime {
+  min: number
+  basis: 'learnt' | 'answer'
+  /** Their newest sessions and their older ones disagree: good enough to time a heads-up by, never to say one is missing. */
+  unsettled?: boolean
+}
 export type UsualByDay = Partial<Record<Weekday, UsualTime | null>>
 
 export interface UsualResult {
@@ -121,6 +136,8 @@ export interface UsualInput {
   /** Cardio logs; only the day's planned session counts, so a walk to work never moves a gym time. */
   cardio?: { date: string; planned: boolean; startedAt?: string | null; completedAt?: string | null; minutes?: number | null }[]
   answer?: TrainingAnswer | null
+  /** When they gave it (ISO). Only sessions after it can say otherwise: what they told the app last is what is true now. */
+  answerAt?: string | null
   previous?: UsualResult | null
 }
 
@@ -164,10 +181,43 @@ function median(values: number[]): number {
   return s.length % 2 ? s[mid] : Math.round((s[mid - 1] + s[mid]) / 2)
 }
 
+/** The part of the day each answer covers, in local minutes: a habit inside it is the same answer, said more exactly. */
+const ANSWER_SPAN: Record<TrainingAnswer, readonly [number, number] | null> = { morning: [0, 720], lunchtime: [660, 900], evening: [960, 1440], varies: null }
+
+interface Sample { date: string; min: number }
+const isWeekend = (d: Weekday) => d === 'Saturday' || d === 'Sunday'
+const sameGroup = (a: Weekday, b: Weekday) => isWeekend(a) === isWeekend(b)
+
+/** The habit for a weekday in some sessions (newest first): that weekday's own, else its group's; null when too few or they do not agree. */
+function habitFor(day: Weekday, samples: readonly Sample[]): { enough: boolean; min: number | null } {
+  const sets = [samples.filter(s => weekdayOf(s.date) === day), samples.filter(s => sameGroup(weekdayOf(s.date), day))]
+    .map(set => set.slice(0, USUAL_NEWEST).map(s => s.min)).filter(set => set.length >= USUAL_MIN_SAMPLES)
+  return { enough: sets.length > 0, min: sets.map(habitOf).find(m => m !== null) ?? null }
+}
+
+/**
+ * A NEW HOUR SHOWS WITHIN TWO OR THREE SESSIONS. The newest sessions of a group (Monday to Friday, or the weekend) that
+ * agree with one another and are each more than an hour from what the older ones made usual for their own weekday are the
+ * new hour, however many old sessions still outnumber them. Somebody who trains at six on Mondays and at noon on Tuesdays
+ * has not changed: each is asked against its own weekday.
+ */
+function newHour(samples: readonly Sample[]): Sample[] {
+  for (let k = samples.length - USUAL_MIN_SAMPLES; k >= 2; k--) {
+    const run = samples.slice(0, k), older = samples.slice(k)
+    if (habitOf(run.map(s => s.min)) === null) continue
+    if (run.every(s => { const was = habitFor(weekdayOf(s.date), older).min; return was !== null && Math.abs(s.min - was) > USUAL_SPREAD_MINUTES })) return run
+  }
+  return []
+}
+
 /**
  * THE USUAL TRAINING TIME BY WEEKDAY: the median of the newest eight sessions on that weekday when there are three or
  * more and they agree, else of its group (Monday to Friday, or the weekend: one never answers for the other) when those
  * agree, else unknown: it varies. With fewer than three in both, their own answer, else unknown.
+ *
+ * THEIR LAST WORD WINS (23 Dec 2026: told "evenings", the app went on by six weeks of 6am and asked after a session that
+ * was not due for eight hours, six times running): an answer is overruled only by sessions after it. And with no answer the
+ * newest sessions win (newHour). While new and old disagree the time is `unsettled`: never used to say a session is missing.
  */
 export function usualTimes(input: UsualInput): UsualResult {
   const { today, zone, previous } = input
@@ -187,33 +237,42 @@ export function usualTimes(input: UsualInput): UsualResult {
   for (const s of input.sessions) add(s.date, sessionSample(s.date, s.setStamps, zone))
   for (const c of input.cardio ?? []) add(c.date, cardioSample(c, zone))
 
-  const newestFirst = [...byDate].sort((a, b) => b[0].localeCompare(a[0]))
-  const weekend = (d: Weekday) => d === 'Saturday' || d === 'Sunday'
+  const all = [...byDate].map(([date, min]) => ({ date, min })).sort((a, b) => b.date.localeCompare(a.date))
   const answered = input.answer ? ANSWER_MINUTES[input.answer] : null
+  const span = input.answer ? ANSWER_SPAN[input.answer] : null
+  const told = input.answer && input.answerAt ? localParts(Date.parse(input.answerAt), zone) : null
+  const sinceTold = told ? all.filter(s => s.date > told.date || (s.date === told.date && s.min > told.minute)) : all
   const usual: UsualByDay = {}
+  const groups = (['Monday', 'Saturday'] as const).map(g => { const mine = sinceTold.filter(s => sameGroup(weekdayOf(s.date), g)); return { mine, run: newHour(mine) } })
   for (const day of WEEKDAYS) {
-    const sets = [newestFirst.filter(([d]) => weekdayOf(d) === day), newestFirst.filter(([d]) => weekend(weekdayOf(d)) === weekend(day))]
-      .map(set => set.slice(0, USUAL_NEWEST).map(([, m]) => m)).filter(set => set.length >= USUAL_MIN_SAMPLES)
-    if (sets.length > 0) {
-      const habit = sets.map(habitOf).find(m => m !== null) ?? null
-      usual[day] = habit === null ? null : { min: habit, basis: 'learnt' }
-      continue
+    const { mine, run } = groups[isWeekend(day) ? 1 : 0]
+    const learnt = habitFor(day, run.length >= USUAL_MIN_SAMPLES ? run : mine)
+    if (run.length === 2) {
+      usual[day] = { min: median(run.map(s => s.min)), basis: 'learnt', unsettled: true }
+    } else if (learnt.enough) {
+      // Either of the last two sessions away from its own weekday's hour: it is not settled.
+      const odd = learnt.min !== null && mine.slice(0, 2).some(s => { const own = habitFor(weekdayOf(s.date), run.length ? run : mine).min; return own !== null && Math.abs(s.min - own) > USUAL_SPREAD_MINUTES })
+      usual[day] = learnt.min === null ? null : { min: learnt.min, basis: 'learnt', ...(odd ? { unsettled: true } : {}) }
+    } else {
+      // "Morning", said by somebody whose logs already say ten past six, is ten past six.
+      const before = told && span ? habitFor(day, all).min : null
+      const stood = zoneSince ? previous?.usual[day] ?? null : null
+      usual[day] = before !== null && before >= span![0] && before < span![1] ? { min: before, basis: 'learnt' }
+        : stood?.basis === 'learnt' && !told ? stood : answered === null ? null : { min: answered, basis: 'answer' }
     }
-    const stood = zoneSince ? previous?.usual[day] ?? null : null
-    usual[day] = stood?.basis === 'learnt' ? stood : answered === null ? null : { min: answered, basis: 'answer' }
   }
   return { zone, zoneSince, usual }
 }
 
 // ---- messages ----------------------------------------------------------------
 
-export const KINDS = ['before', 'after', 'other', 'comeback', 'door_open', 'ask_time', 'birthday', 'red_flag_checkin', 'welcome_back'] as const
+export const KINDS = ['before', 'after', 'other', 'comeback', 'door_open', 'ask_time', 'birthday', 'red_flag_checkin', 'welcome_back', 'plan_done'] as const
 export type Kind = typeof KINDS[number]
 
 /** The facts, in the order one outranks another. */
 export const FACT_ORDER = [
   'short_nights', 'raised_rhr', 'class_clash', 'too_hard', 'short_set', 'easy_ran_hard', 'stuck_lift', 'not_logged',
-  'all_top', 'new_best', 'before_session', 'week', 'block_done', 'protein_low',
+  'all_top', 'new_best', 'run_done', 'before_session', 'run_ahead', 'week', 'block_done', 'protein_low', 'plan_done',
 ] as const
 export type FactId = typeof FACT_ORDER[number]
 export type FindingId = FactId | 'welcome_back' | 'birthday' | 'comeback' | 'door_open' | 'ask_time' | 'red_flag_checkin'
@@ -278,7 +337,7 @@ export interface Sent {
 }
 
 export interface LedgerLike { moment: string; chat_message_id?: string | null; sent_at: string; answered_at?: string | null; detail?: MomentDetail | null }
-export interface ChatLike { id: string; created_at: string; action_data?: { source?: string; moment?: string; detail?: MomentDetail | null } | null }
+export interface ChatLike { id: string; created_at: string; action_data?: { source?: string; moment?: string; detail?: MomentDetail | null; chips?: unknown } | null }
 
 const kindOf = (moment: string): Kind | null => ((KINDS as readonly string[]).includes(moment) ? moment as Kind : null)
 
@@ -288,6 +347,8 @@ const kindOf = (moment: string): Kind | null => ((KINDS as readonly string[]).in
  */
 export function sentMessages(log: LedgerLike[], chat: ChatLike[], zone: string): Sent[] {
   const rows = new Map(chat.filter(c => c.action_data?.source === 'reminder').map(c => [c.id, c]))
+  // ITS BUTTONS ARE GONE FROM THE CHAT ROW: they tapped one. That is an answer even where the log's row was never written.
+  const tapped = (c: ChatLike | undefined) => (c?.action_data?.detail && Array.isArray(c.action_data.chips) && c.action_data.chips.length === 0 ? c.created_at : null)
   const one = (moment: string, at: string, answered: string | null | undefined, detail: MomentDetail | null | undefined): Sent => {
     const ms = Date.parse(at)
     const answeredAt = answered ? Date.parse(answered) : NaN
@@ -301,11 +362,11 @@ export function sentMessages(log: LedgerLike[], chat: ChatLike[], zone: string):
     if (!Number.isFinite(Date.parse(r.sent_at))) continue
     const row = r.chat_message_id ? rows.get(r.chat_message_id) : undefined
     if (row) rows.delete(row.id)
-    out.push(one(r.moment, r.sent_at, r.answered_at, r.detail ?? row?.action_data?.detail))
+    out.push(one(r.moment, r.sent_at, r.answered_at ?? tapped(row), r.detail ?? row?.action_data?.detail))
   }
   for (const c of rows.values()) {
     if (!Number.isFinite(Date.parse(c.created_at))) continue
-    out.push(one(c.action_data?.moment ?? '', c.created_at, null, c.action_data?.detail))
+    out.push(one(c.action_data?.moment ?? '', c.created_at, tapped(c), c.action_data?.detail))
   }
   return out.sort((a, b) => a.at - b.at)
 }
@@ -345,9 +406,40 @@ export function withSessionDeleted(switches: Record<string, unknown>, date: stri
 const deletedDates = (switches: Record<string, unknown>): string[] =>
   (Array.isArray(switches.deleted_sessions) ? switches.deleted_sessions : []).filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
 
+// ---- the days a plan was paused --------------------------------------------------
+
+/**
+ * A PAUSE THEY CHOSE IS NOT A LAPSE. The profile holds only the pause that is running, so resuming one used to turn its
+ * days into missed sessions and quiet weeks: "the door is open" and "it's been two weeks", twenty-six minutes apart, for
+ * somebody who had said they would be away. Each finished pause is kept in the profile's live settings
+ * (`paused_spans`, no column), from its first day up to the day they resumed, which counts as an ordinary day again.
+ */
+export interface PausedSpan { from: string; to: string }
+/** Longer than anything here looks back. */
+const PAUSES_KEPT_DAYS = 120
+export function pausedSpans(switches: Record<string, unknown>): PausedSpan[] {
+  const ok = (d: unknown): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)
+  return (Array.isArray(switches.paused_spans) ? switches.paused_spans : [])
+    .filter((p): p is PausedSpan => ok((p as PausedSpan | null)?.from) && ok((p as PausedSpan).to) && (p as PausedSpan).from < (p as PausedSpan).to)
+}
+export function withPauseEnded(switches: Record<string, unknown>, from: string, today: string): Record<string, unknown> {
+  const kept = pausedSpans(switches).filter(p => p.from !== from && daysBetween(p.to, today) <= PAUSES_KEPT_DAYS)
+  return { ...switches, paused_spans: from < today ? [...kept, { from, to: today }] : kept }
+}
+/** The pause is running again (a resume that could not finish): its days are the running pause's, not a finished one's. */
+export const withPauseRunning = (switches: Record<string, unknown>, from: string): Record<string, unknown> =>
+  (pausedSpans(switches).some(p => p.from === from) ? { ...switches, paused_spans: pausedSpans(switches).filter(p => p.from !== from) } : switches)
+export const inPause = (date: string, spans: readonly PausedSpan[]): boolean => spans.some(p => date >= p.from && date < p.to)
+/** Whole days from `a` to `b`, the paused ones left out. */
+export function daysCounted(a: string, b: string, spans: readonly PausedSpan[]): number {
+  let n = 0
+  for (let d = addDays(a, 1); d <= b; d = addDays(d, 1)) if (!inPause(d, spans)) n++
+  return n
+}
+
 // ---- one unanswered stops everything -----------------------------------------
 
-const HOLDS_BACK: ReadonlyArray<Kind> = ['before', 'after', 'other', 'comeback', 'door_open', 'ask_time', 'birthday']
+const HOLDS_BACK: ReadonlyArray<Kind> = ['before', 'after', 'other', 'comeback', 'door_open', 'ask_time', 'birthday', 'plan_done']
 /** These go even over an unanswered message: the two lapse messages, the welcome when they come back, a red flag's check-in. */
 const GOES_ANYWAY: ReadonlyArray<Kind> = ['comeback', 'door_open', 'welcome_back', 'red_flag_checkin']
 
@@ -419,6 +511,10 @@ export interface DecideState {
   redFlagCheckIn?: Finding | null
   /** Eating very little, or a health turn in the chat: no food message. */
   foodQuiet?: boolean
+  /** No phone or browser of theirs takes notifications: the open app is the only place a heads-up can reach them. */
+  noPhone?: boolean
+  /** Today's session is over: finished, or its last planned set logged. */
+  sessionDone?: boolean
 }
 
 export interface Message {
@@ -442,7 +538,7 @@ export interface Message {
 export type Silent =
   | 'quiet_hours' | 'red_flag' | 'paused' | 'plan_ended' | 'open_offer' | 'gone_quiet' | 'nothing'
   | 'switched_off' | 'frequency' | 'app_only' | 'food_quiet' | 'stale' | 'not_time' | 'had_one' | 'week_full'
-  | 'too_soon' | 'before_due' | 'said' | 'no_sentence' | 'unanswered' | 'had_a_best' | 'deleted' | 'session_ahead'
+  | 'too_soon' | 'before_due' | 'said' | 'no_sentence' | 'unanswered' | 'had_a_best' | 'deleted' | 'session_ahead' | 'session_close'
 
 export type Decision = Message | { silent: Silent }
 
@@ -456,7 +552,8 @@ const SWITCHES: Partial<Record<FindingId, string[]>> = {
   short_nights: ['workout_today'], raised_rhr: ['workout_today'], before_session: ['workout_today'], class_clash: ['load_clash'],
   short_set: ['session_feel'], easy_ran_hard: ['session_feel'], new_best: ['session_feel'], all_top: ['session_feel'],
   too_hard: ['pattern_spotted'], stuck_lift: ['pattern_spotted'], not_logged: ['session_not_logged', 'missed_yesterday'],
-  week: ['week_review'], block_done: ['block_review'], protein_low: ['protein_short'],
+  run_ahead: ['workout_today'], run_done: ['session_feel'],
+  week: ['week_review'], block_done: ['block_review'], plan_done: ['block_review'], protein_low: ['protein_short'],
   comeback: ['comeback'], door_open: ['door_open'],
 }
 
@@ -479,8 +576,11 @@ function isStale(f: Finding, s: DecideState): boolean {
 /** The minutes of TODAY in which a heads-up for that date may go, or null when today is not its day. */
 function beforeWindow(forDate: string, s: DecideState): [number, number] | null {
   const usual = s.usual[weekdayOf(forDate)] ?? null
+  // NOTHING ELSE CAN REACH THEM: whenever the app is open that day, up to the first set (unlogged(), asked by the caller).
+  if (forDate === s.today && s.surface === 'chat' && s.noPhone) return [0, 24 * 60]
   if (forDate === s.today && usual && usual.min >= EARLY_TRAINER_BEFORE_MINUTE) {
-    return [Math.max(usual.min - BEFORE_LEAD_MINUTES, PHONE_FROM_MINUTE), usual.min - BEFORE_LATEST_MINUTES]
+    // Never later than the last hour the phone may speak: somebody who trains at a quarter to eleven at night heard nothing.
+    return [Math.max(Math.min(usual.min - BEFORE_LEAD_MINUTES, BEFORE_LATEST_START_MINUTE), PHONE_FROM_MINUTE), usual.min - BEFORE_LATEST_MINUTES]
   }
   // An early trainer, or a time not known: the evening before, which assumes nothing about what has happened.
   if (forDate === addDays(s.today, 1) && (!usual || usual.min < EARLY_TRAINER_BEFORE_MINUTE)) {
@@ -491,7 +591,19 @@ function beforeWindow(forDate: string, s: DecideState): [number, number] | null 
 
 function unlogged(date: string | undefined, s: DecideState): boolean {
   const day = date ? s.days[date] : undefined
-  return !!day && day.session && !day.logged
+  return !!day && day.session && !day.logged && !inPause(date!, pausedSpans(s.switches))
+}
+
+/**
+ * TODAY'S SESSION IS CLOSE, OR UNDER WAY: from four hours before the usual time until it is logged, or somebody whose hour
+ * is not known has just opened the app. An `other` now would be the first of two messages in the hour.
+ */
+function sessionClose(s: DecideState): boolean {
+  if (!s.sessionDone && s.activity.lastTrainedAt !== null && s.now - s.activity.lastTrainedAt < TRAINING_NOW_MS) return true
+  if (!unlogged(s.today, s)) return false
+  const usual = s.usual[weekdayOf(s.today)]
+  if (!usual || usual.unsettled) return s.surface === 'chat'
+  return s.minute >= usual.min - SESSION_CLOSE_MINUTES && s.minute < usual.min + NOT_LOGGED_AFTER_MINUTES
 }
 
 /** Today's session may still be coming: its usual time is not past, or not known and the day is not over. */
@@ -509,7 +621,7 @@ function inTime(f: Finding, s: DecideState): boolean {
   if (GOES_ANYWAY.includes(f.kind) || f.kind === 'birthday' || f.kind === 'ask_time') return true
   if (f.kind === 'after') return f.at !== undefined && s.now >= f.at && s.now - f.at <= AFTER_WITHIN_MS
   if (f.kind === 'before') {
-    if (!unlogged(f.forDate, s)) return false
+    if (!unlogged(f.forDate, s) || s.sent.some(m => m.kind !== null && s.now - m.at < BEFORE_GAP_MS)) return false
     const w = beforeWindow(f.forDate!, s)
     return !!w && s.minute >= w[0] && s.minute <= w[1]
   }
@@ -518,10 +630,12 @@ function inTime(f: Finding, s: DecideState): boolean {
     if (f.forDate === addDays(s.today, -1)) return within(s.minute, 10 * 60, 20 * 60)
     // Today's only from a LEARNT time: an answer or a guess never assumes the session has been missed.
     const usual = s.usual[weekdayOf(s.today)]
-    return f.forDate === s.today && !!usual && usual.basis === 'learnt'
+    return f.forDate === s.today && !!usual && usual.basis === 'learnt' && !usual.unsettled
       && s.minute >= usual.min + NOT_LOGGED_AFTER_MINUTES && s.minute < PHONE_UNTIL_MINUTE
   }
-  if (f.id === 'week') return weekdayOf(s.today) === 'Saturday' && within(s.minute, 12 * 60, 20 * 60)
+  // THE WEEK IS SAID WHEN IT IS OVER: Saturday, or Sunday, and never with that day's session still to come.
+  if (f.id === 'week') return isWeekend(weekdayOf(s.today)) && !unlogged(s.today, s) && within(s.minute, 12 * 60, 20 * 60)
+  if (f.kind === 'plan_done') return !!f.forDate && s.today >= f.forDate && within(s.minute, 10 * 60, 20 * 60)
   if (f.id === 'protein_low') return within(s.minute, 17 * 60, 20 * 60)
   return within(s.minute, 12 * 60, 20 * 60)
 }
@@ -547,6 +661,9 @@ function eligible(f: Finding, s: Run): { text: string; shape: number } | { no: S
   }
   if ([{ point: pointOf(f), state: f.state }, ...(f.also ?? [])].some(p => pointSaid(s.sent, p.point, p.state, s.today))) return { no: 'said' }
   if (namesABest({ point: pointOf(f), also: f.also }) && s.sent.some(m => namesABest(m) && daysBetween(m.date, s.today) < BEST_EVERY_DAYS)) return { no: 'had_a_best' }
+  if (f.id === 'not_logged' && s.sent.some(m => m.point?.endsWith('/not_logged') && daysBetween(m.date, s.today) < NOT_LOGGED_EVERY_DAYS)) return { no: 'said' }
+  if (f.id === 'week' && s.sent.some(m => m.point?.endsWith('/week') && daysBetween(m.date, s.today) < 6)) return { no: 'had_one' }
+  if (f.id === 'plan_done' && s.sent.some(m => m.kind === 'plan_done')) return { no: 'had_one' }
   if (f.small && s.sent.some(m => m.point?.endsWith(`/${f.id}`) && daysBetween(m.date, s.today) < SMALL_WIN_EVERY_DAYS)) return { no: 'said' }
   for (const shape of shapeOrder(s.sent, f.id)) {
     const text = s.say({ ...f, shape })
@@ -570,7 +687,8 @@ function otherHasRoom(f: Finding, s: Run): Silent | null {
   if (others.filter(m => daysBetween(m.date, s.today) < 7).length >= OTHERS_PER_WEEK) return 'week_full'
   if (s.sent.some(m => s.now - m.at < OTHER_GAP_HOURS * 3_600_000) || s.sent.filter(m => m.date === s.today).length >= OTHER_MAX_IN_DAY) return 'too_soon'
   // How they slept can only be said now, before today's session; training then answers it, so this evening's may still go.
-  return !APP_ONLY.includes(f.id) && beforeStillToCome(s) ? 'before_due' : null
+  if (APP_ONLY.includes(f.id)) return null
+  return beforeStillToCome(s) ? 'before_due' : sessionClose(s) ? 'session_close' : null
 }
 
 const own = (id: Exclude<FindingId, FactId>, subject: string, state: string, more: Partial<Finding> = {}): Finding =>
@@ -596,22 +714,29 @@ export function decide(state: DecideState, say: Say): Decision {
   const quietUntil = typeof s.switches.quiet_until === 'string' ? Date.parse(s.switches.quiet_until) : NaN
   if (Number.isFinite(quietUntil) && s.now < quietUntil) return { silent: 'red_flag' }
   if (s.paused) return { silent: 'paused' }
-  if (s.planEnded) return { silent: 'plan_ended' }
   if (s.openOffer && s.surface === 'chat') return { silent: 'open_offer' }
+  // A FINISHED PLAN HAS ONE THING LEFT TO SAY, once: what it did and what comes next (kind `plan_done`).
+  if (s.planEnded) {
+    const f = s.findings.find(x => x.id === 'plan_done')
+    const e = f ? eligible(f, s) : null
+    if (!f || !e || !('text' in e) || !inTime(f, s) || isBlocked(s.sent, s.activity, f.kind)) return { silent: 'plan_ended' }
+    return asMessage(f, e.text, e.shape)
+  }
 
-  const start = lapseStart(s.plannedPast, s.lastActivityDate, s.today)
-  const lapseDay = start ? daysBetween(start, s.today) : 0
+  const spans = pausedSpans(s.switches)
+  const start = lapseStart(s.plannedPast.filter(d => !inPause(d, spans)), s.lastActivityDate, s.today)
+  const lapseDay = start ? daysCounted(start, s.today, spans) : 0
   const sinceLog = (kind: Kind) => s.sent.filter(m => m.kind === kind && (s.lastActivityDate === null || m.date > s.lastActivityDate))
   const door = sinceLog('door_open').pop()
   const wrote = s.activity.lastUserMessageAt
   // THEN SILENCE: after "the door is open" until they train or write; and from day 14 of a lapse they have not written in.
   const goneQuiet = door ? !(wrote !== null && wrote > door.at)
-    : lapseDay >= DOOR_OPEN_DAY && !(wrote !== null && wrote >= s.now - lapseDay * 86_400_000)
+    : lapseDay >= DOOR_OPEN_DAY && !(wrote !== null && wrote >= s.now - daysBetween(start!, s.today) * 86_400_000)
 
   const candidates: Finding[] = []
   if (s.surface === 'chat' && s.lastActivityDate && sinceLog('welcome_back').length === 0) {
     const days = daysBetween(s.lastActivityDate, s.today)
-    if (days >= WELCOME_BACK_DAYS) candidates.push(own('welcome_back', 'lapse', s.lastActivityDate, { data: { days } }))
+    if (daysCounted(s.lastActivityDate, s.today, spans) >= WELCOME_BACK_DAYS) candidates.push(own('welcome_back', 'lapse', s.lastActivityDate, { data: { days } }))
   }
   if (s.surface === 'chat' && s.birthdayToday && !s.sent.some(m => m.kind === 'birthday' && daysBetween(m.date, s.today) < 300)) {
     candidates.push(own('birthday', 'them', s.today.slice(0, 4)))
@@ -626,7 +751,9 @@ export function decide(state: DecideState, say: Say): Decision {
   }
   if (!goneQuiet) {
     candidates.push(...s.findings.filter(f => (FACT_ORDER as readonly string[]).includes(f.id))
-      .sort((a, b) => rank(a) - rank(b)))
+      .filter(f => f.id !== 'plan_done')
+      // THE NOTE ABOUT THE SESSION JUST DONE ALWAYS WINS: anything else can be said another day.
+      .sort((a, b) => Number(b.kind === 'after') - Number(a.kind === 'after') || rank(a) - rank(b)))
   }
 
   // THE WELCOME BACK IS NEVER FOLLOWED STRAIGHT AWAY: it is outside the block, but "never stack a second" holds.

@@ -16,6 +16,7 @@ import { generateMesocycle, setRandomSource, resetRandomSource } from '../../src
 import { seededRngFromKey } from '../../src/lib/seeded-random'
 import { setSupabaseClient } from '../../src/lib/supabase'
 import { FakeDb, installMemoryStorage, type FakeRow } from '../sim-users/fake-db'
+import { realColumns } from '../schema-columns'
 import { fakeRest } from './fake-rest'
 import { ALL_DAYS } from '../sim-users/people'
 import { quiet, liftKind } from '../sim-users/sim'
@@ -27,7 +28,7 @@ import { getLastWorkingSessionDate } from '../../src/lib/set-log-store'
 import { repRange } from '../../src/lib/set-nudge'
 import { EFFORT_RPE, PROBE_RPE, type LiftEffort } from '../../src/lib/lift-effort'
 import { planCalibrationAnchors } from '../../src/lib/calibration-anchor'
-import { planReforecast, liftsAhead } from '../../src/lib/reforecast'
+import { forecastFrom } from '../../src/lib/reforecast'
 import { getExerciseHistory } from '../../src/lib/exercise-history'
 import { getReplacementCandidates, swapExerciseInMesocycle, isMainLiftSlot } from '../../src/lib/mesocycle-edit'
 import { sessionForDate, dayNameOf, addDays, type SessionMove } from '../../src/lib/session-move'
@@ -35,7 +36,7 @@ import { getRecordsBeaten, refreshPRCacheFromDB } from '../../src/lib/pr-engine'
 import { pickRecentPRs } from '../../src/lib/dashboard-data'
 import { sleepPicture } from '../../src/lib/sleep-nights'
 import { mondayOfDate } from '../../src/lib/days-ahead'
-import { coachTurn } from '../../src/lib/coach-app'
+import { coachTurn, forgetVisit } from '../../src/lib/coach-app'
 import { coachParts } from '../../src/lib/coach-says'
 import {
   localParts, withSessionDeleted,
@@ -128,6 +129,8 @@ export interface Run {
 
 export async function simulateMonth(person: Person): Promise<Run> {
   const db = new FakeDb()
+  db.columnsOf = realColumns // a read the live database would refuse is refused here
+  forgetVisit()
   setSupabaseClient(db.client() as never)
   installMemoryStorage()
   localStorage.clear()
@@ -153,6 +156,7 @@ export async function simulateMonth(person: Person): Promise<Run> {
   if (person.key === 'evening') { sleep.set('2027-03-09', 320); sleep.set('2027-03-30', 300); sleep.set('2027-03-31', 320); sleep.set('2027-04-01', 330) }
 
   db.table('fitness_profiles').push({ id: pid, display_name: person.name, notification_switches: {}, created_at: iso(local(PLAN_START, '09:00')), plan_paused_since: null })
+  db.table('push_subscriptions').push({ id: `${pid}-phone`, user_id: pid, endpoint: 'https://push.example/1' })
   const switches = () => db.table('fitness_profiles')[0].notification_switches as Record<string, unknown>
   const sets = () => db.table('exercise_set_logs') as unknown as ExerciseSetLog[]
   const sessions = () => db.table('workout_sessions')
@@ -182,10 +186,8 @@ export async function simulateMonth(person: Person): Promise<Run> {
     if (!d) return null
     setDevClockOverride(pid, date)
     // The weeks ahead follow the log, as the app's sweep does on open.
-    const yesterday = addDays(date, -1)
-    const hist = new Map<string, Awaited<ReturnType<typeof getExerciseHistory>>>()
-    for (const n of liftsAhead(plan, w)) hist.set(n, await quiet(() => getExerciseHistory(pid, getExerciseId(n), 60)))
-    const rf = await planReforecast({ mesocycle: plan, profile, planCreatedAt, liveWeek: w, today: date, throughDate: yesterday, historyFor: n => hist.get(n) ?? [] })
+    const rf = await quiet(() => forecastFrom({ profileId: pid, mesocycle: plan, profile, planCreatedAt, today: date, throughDate: addDays(date, -1), now: new Date(local(date, start)),
+      historyOf: n => getExerciseHistory(pid, getExerciseId(n), 60, { strict: true, localDates: true, progression: true }) }))
     if (rf.changedWeeks.length) plan = rf.next
     const week = weekOf(date)!
     const day = dayOn(date)!
@@ -290,6 +292,7 @@ export async function simulateMonth(person: Person): Promise<Run> {
     const weekDates = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
     const trained = trainedDates(today)
     await quiet(() => refreshPRCacheFromDB(pid))
+    forgetVisit() // each open is a visit of its own
     const result = await quiet(() => coachTurn({
       profileId: pid, profile, mesocycle: plan, exercisePlan: plan[0].days, planCreatedAt, now: new Date(now), zone: ZONE,
       today: { finished: false, logs: [] }, adaptationsKnown: true,

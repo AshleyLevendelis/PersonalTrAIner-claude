@@ -3957,7 +3957,7 @@ function App() {
     const result = await runPlanPause({
       pause, endsPregnancy, planLoaded: mesocycle.length > 0, previousSince: profile.plan_paused_since ?? null,
       today: getLocalDateString(getAppNow(id)),
-      savePause: next => savePlanPause(id, next),
+      savePause: next => savePlanPause(id, next, getLocalDateString(getAppNow(id))),
       takePregnancyOff: () => updateProfileField(id, pregnancyOff),
     })
     if (result.said) return result.said

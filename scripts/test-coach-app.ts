@@ -8,7 +8,8 @@ import { readFileSync } from 'node:fs'
 import { setSupabaseClient } from '../src/lib/supabase'
 import { FakeDb, installMemoryStorage, type FakeRow } from './sim-users/fake-db'
 import { setDevClockOverride } from '../src/lib/dev-clock'
-import { coachTurn, noteGymTime, undoGymTime, type CoachTurnInput, type SpeakInput } from '../src/lib/coach-app'
+import { coachTurn, forgetVisit, noteGymTime, undoGymTime, type CoachTurnInput, type SpeakInput } from '../src/lib/coach-app'
+import { realColumns } from './schema-columns'
 import { sendPacket } from '../src/lib/coach-packet'
 import { sendFactsAhead } from '../src/lib/moment-facts'
 import { deleteLoggedSession, restoreLoggedSession } from '../src/lib/session-delete'
@@ -37,6 +38,8 @@ type Broken = { read?: string; chatInsert?: boolean; afterReserve?: () => void }
 function world(broken: Broken = {}, seed: Record<string, FakeRow[]> = {}): FakeDb {
   const db = new FakeDb()
   db.applyWrites = true
+  db.columnsOf = realColumns
+  forgetVisit()
   const client = db.client() as { from(name: string): Record<string, (...a: unknown[]) => unknown> }
   setSupabaseClient({
     ...client,

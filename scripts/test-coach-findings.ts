@@ -4,7 +4,7 @@
 // (scripts/coach-findings-world.ts). What is asked of each: just over and just under its line, the number the next card
 // shows, nothing on a read that failed, and nothing where the plan or the person means it should not be said.
 // ---------------------------------------------------------------------------
-import { db, goodClient, plan, log, at, bw, belt, fresh, facts, finished, daysHeld, dayOn, dateOf, person, record, history, allSets, type Lift } from './coach-findings-world'
+import { db, goodClient, plan, log, at, bw, belt, fresh, facts, finished, daysHeld, dayOn, dateOf, person, record, allSets, type Lift } from './coach-findings-world'
 import { setSupabaseClient } from '../src/lib/supabase'
 import { afterFindings, beforeFindings, otherFindings, liftSaid, type AheadFacts, type FinishedSession, type OtherFacts, type PlanFacts } from '../src/lib/coach-findings'
 import { coachButtons, coachSays, readPacket, type FactData } from '../src/lib/coach-says'
@@ -48,7 +48,7 @@ const after = (date: string, o: AfterMore = {}) => afterFindings(facts(o.m ?? M,
 const before = (today: string, o: { m?: MesocycleWeek[]; who?: UserProfile; plan?: Partial<PlanFacts>; ahead?: Partial<AheadFacts> } = {}) =>
   beforeFindings(facts(o.m ?? M, today, o.who, o.plan), { days: daysHeld(o.m ?? M, today), recentSets: allSets(), ...o.ahead })
 const other = (today: string, o: { m?: MesocycleWeek[]; who?: UserProfile; plan?: Partial<PlanFacts>; facts?: Partial<OtherFacts> } = {}) =>
-  otherFindings(facts(o.m ?? M, today, o.who, o.plan), { days: daysHeld(o.m ?? M, today), recentSets: allSets(), history, ...o.facts })
+  otherFindings(facts(o.m ?? M, today, o.who, o.plan), { days: daysHeld(o.m ?? M, today), recentSets: allSets(), ...o.facts })
 /** Week 5 as it went, so week 6 has a last time. */
 const usual = () => { fresh(); log(MO(5), BENCH, at(80, 8, 8, 7)); log(MO(5), DB, at(24, 9, 9, 8)); log(MO(5), RAISE, at(10, 15, 14, 14)); log(WE(5), CHIN, bw(8, 7, 6)); log(WE(5), ROW, at(60, 10, 10, 9)); log(FR(5), SQUAT, at(100, 5, 5, 5)) }
 
@@ -124,9 +124,13 @@ async function main() {
     check('a circuit\'s sets are not the lift\'s', !one(await after(MO(6)), 'short_set'))
     usual(); log(MO(6), BENCH, at(80, 8, 8, 3))
     check('a workout of his own has no prescription to judge it by', !one(await after(MO(6), { done: { workout: null } }), 'short_set'))
-    for (const [who, o] of [['pregnant', { health_conditions: ['pregnancy'], gender: 'female' }], ['a health condition', { health_conditions: ['high_blood_pressure'] }], ['health not read', { [HEALTH_NOT_READ]: true }], ['an injury the app cannot place', { injuries: ['a sore spot'] }], ['injuries not read', { injuries: undefined }], ['a joint this lift loads', { injuries: ['shoulder'] }]] as const) {
+    for (const [who, o] of [['a health condition', { health_conditions: ['high_blood_pressure'] }], ['an injury the app cannot place', { injuries: ['a sore spot'] }], ['injuries not read', { injuries: undefined }], ['a joint this lift loads', { injuries: ['shoulder'] }]] as const) {
       const f = one(await after(MO(6), { who: person(o as never) }), 'short_set'), words = said(f, MO(6)) ?? ''
       check(`${who}: the card's weight, and no push for more`, data<'short_set'>(f)?.careful === true && /no need to push it/.test(words) && !/aim for/.test(words), words)
+    }
+    for (const [who, o] of [['pregnant', { health_conditions: ['pregnancy'], gender: 'female' }], ['health not read, so she may be', { [HEALTH_NOT_READ]: true }]] as const) {
+      const all = await after(MO(6), { who: person(o as never) })
+      check(`${who}: no word of a set that came in short`, !one(all, 'short_set') && !all.some(f => /short of|under the|asks for/.test(said(f, MO(6)) ?? '')), all.map(f => said(f, MO(6))))
     }
     check('nobody read at all: nothing', (await after(MO(6), { plan: { profile: null } })).length === 0)
     check('paused, or after a red flag: nothing', (await after(MO(6), { plan: { quiet: true } })).length === 0)
@@ -166,7 +170,7 @@ async function main() {
     check('once a fortnight about a lift whatever the weight, and an accessory\'s is a small win', tops.map(f => `${f.subject}|${f.state}|${!!f.small}`).join() === 'barbell-bench-press|top|false,dumbbell-shoulder-press|top|true', tops)
     const record80 = { [BENCH]: record({ maxWeight: 75, maxE1RM: 95 }), [DB]: record({ maxWeight: 18, maxE1RM: 24 }) }
     const both = (await after(MO(6), { done: { prBaseline: record80 } })).filter(f => f.id === 'all_top' && f.subject === 'barbell-bench-press')
-    check('a best on the same sets: one message says both, and the plain one stands behind it', both.length === 2 && said(both[0], MO(6)) === 'Every bench set hit 8 at 80kg, your heaviest yet. We go to 82.5kg next time.' && JSON.stringify(both[0].also) === JSON.stringify([{ point: 'barbell-bench-press/new_best', state: '80' }]) && said(both[1], MO(6)) === 'Every bench set hit 8. We go to 82.5kg next time.' && !both[1].also, both.map(f => said(f, MO(6))))
+    check('a best on the same sets: one message says both, and the plain one stands behind it', both.length === 2 && said(both[0], MO(6)) === 'Every bench set hit 8 at 80kg, your heaviest yet. We go to 82.5kg next time.' && both[0].also?.[0].point === 'barbell-bench-press/new_best' && both[0].also[0].state === '80' && said(both[1], MO(6)) === 'Every bench set hit 8. We go to 82.5kg next time.' && !both[1].also?.some(a => /new_best/.test(a.point)), both.map(f => said(f, MO(6))))
     const helped = plan([{ day: 'Monday', name: HELPED, main: true, slot: w => ({ help: 40 - 2.5 * w, reps: '8-10' }) }])
     fresh(); log(MO(5), HELPED, bw(10, 10, 10)); log(MO(6), HELPED, bw(10, 10, 10), { effort: 'right' })
     check('an assisted lift with the row not known: nothing', (await after(MO(6), { m: helped })).length === 0)
@@ -294,12 +298,12 @@ async function main() {
     const block = one(await before(addDays(MO(9), -1)), 'before_session'), words = said(block, addDays(MO(9), -1)) ?? ''
     check('a new block: from before the deload, never the deload\'s own light sets', /first of a new block\. Before your lighter week you got 8, 7 and 7 at 82\.5kg/.test(words) && new RegExp(`starts at ${(await cardOf(MO(9), BENCH)).kg}kg`).test(words), words)
     const blocks = (await before(addDays(MO(9), -1))).filter(x => x.id === 'before_session' && x.forDate === MO(9))
-    check('...and the same heads-up without the news of the block, for when that is already said; both make the lift\'s own point', blocks.length === 2 && blocks[0].also?.map(a => a.point).join() === 'barbell-bench-press/new_block,new-block/begun' && blocks[1].also?.map(a => a.point).join() === 'barbell-bench-press/new_block' && !/new block/.test(said(blocks[1], addDays(MO(9), -1)) ?? 'new block'), blocks.map(b => said(b, addDays(MO(9), -1))))
-    check('the lighter week: every heads-up in it makes one shared point, so it is said once', (await before(MO(8), { plan: { trainedDates: [MO(6), MO(7)] } })).filter(x => x.id === 'before_session' && x.forDate! <= FR(8)).every(x => JSON.stringify(x.also) === JSON.stringify([{ point: 'lighter-week/keep_it_easy', state: 'week-8' }])))
+    check('...and the same heads-up without the news of the block, for when that is already said; both make the lift\'s own point', blocks.length === 2 && blocks[0].also?.map(a => a.point).slice(0, 2).join() === 'barbell-bench-press/new_block,new-block/begun' && blocks[1].also?.[0].point === 'barbell-bench-press/new_block' && !blocks[1].also.some(a => a.point === 'new-block/begun') && !/new block/.test(said(blocks[1], addDays(MO(9), -1)) ?? 'new block'), blocks.map(b => said(b, addDays(MO(9), -1))))
+    check('the lighter week: every heads-up in it makes one shared point, so it is said once', (await before(MO(8), { plan: { trainedDates: [MO(6), MO(7)] } })).filter(x => x.id === 'before_session' && x.forDate! <= FR(8)).every(x => x.also?.[0].point === 'lighter-week/keep_it_easy' && x.also[0].state === 'week-8'))
     // AFTER A LAST SET THAT FELL A LONG WAY: the card holds the weight and asks for the bottom of the range; one more rep is the step to it.
     usual(); log(MO(6), BENCH, at(80, 8, 8, 3), { gaps: 180 })
     const eve7 = addDays(MO(7), -1), low = one(await before(eve7), 'before_session'), lowCard = await cardOf(MO(7), BENCH)
-    check('a last set a long way short: one more rep on it, at the card\'s weight and heading for the card\'s reps', lowCard.kg === 80 && lowCard.top === 6 && JSON.stringify(data<'before_session'>(low)?.far) === JSON.stringify({ got: 3, fell: true }) && said(low, eve7) === 'Push tomorrow. Last time your final bench set fell to 3 at 80kg. Same 80kg tomorrow: beat that by a rep and you\'re on the way back to 6.', { said: said(low, eve7), lowCard })
+    check('a last set a long way short: one more rep on it, at the card\'s weight and heading for the card\'s reps', lowCard.kg === 80 && lowCard.top === 6 && JSON.stringify(data<'before_session'>(low)?.far) === JSON.stringify({ got: 3, fell: true, proven: true }) && said(low, eve7) === 'Push tomorrow. Last time your final bench set fell to 3 at 80kg. Same 80kg tomorrow: beat that by a rep and you\'re on the way back to 6.', { said: said(low, eve7), lowCard })
     usual(); log(MO(6), BENCH, at(80, 8, 8, 3), { gaps: [180, 60] })
     check('...after a rest the log shows was short, the rest is the thing to do', data<'before_session'>(one(await before(eve7), 'before_session'))?.far?.restWant === 120)
     usual(); log(MO(6), BENCH, at(80, 8, 8, 5))
@@ -431,7 +435,7 @@ async function main() {
     fresh(); log(FR(5), SQUAT, at(100, 5, 5, 5)); log(FR(7), SQUAT, at(95, 9, 9, 9))
     check('a lighter weight at the end is never "went from 100 to 95"', !one(await other(MO(9)), 'block_done'))
     fresh(); log(FR(5), SQUAT, at(95, 6, 6, 5)); log(FR(7), SQUAT, at(105, 5, 5, 5))
-    check('its history not read: nothing', !one(await other(MO(9), { facts: { history: async () => { throw new Error('no answer') } } }), 'block_done') && !one(await other(MO(9), { facts: { history: undefined } }), 'block_done'))
+    check('its history not read: nothing', !one(await other(MO(9), { plan: { history: async () => { throw new Error('no answer') } } }), 'block_done') && !one(await other(MO(9), { plan: { history: undefined } }), 'block_done'))
     const eaten = (g: number[], from = 1) => ({ proteinTargetG: 160, eaten: Object.fromEntries(g.map((p, i) => [addDays(WE(6), -(from + i)), { protein: p, meals: 3 }])) })
     check('three logged days under 80%', !!one(await other(WE(6), { facts: eaten([100, 110, 127]) }), 'protein_low'))
     {
@@ -461,7 +465,7 @@ async function main() {
     setSupabaseClient(bad as never)
     const a = await afterFindings(p, done, { recentSets: sets })
     const b = await beforeFindings(facts(M, addDays(MO(6), 1), person(), { trainedDates: [MO(5), MO(6)] }), { days: daysHeld(M, addDays(MO(6), 1)), recentSets: [] })
-    const o = await otherFindings(facts(M, dateOf(5, 'Saturday'), person(), { trainedDates: [MO(5), WE(5), FR(5)] }), { days: daysHeld(M, dateOf(5, 'Saturday')), recentSets: sets, history, week: { done: 3, planned: 3 } })
+    const o = await otherFindings(facts(M, dateOf(5, 'Saturday'), person(), { trainedDates: [MO(5), WE(5), FR(5)] }), { days: daysHeld(M, dateOf(5, 'Saturday')), recentSets: sets, week: { done: 3, planned: 3 } })
     setSupabaseClient(goodClient as never); console.error = quiet; console.warn = warn
     check('every number after a session: gone', a.length === 0, a)
     check('...before one: gone', b.length === 0, b)
@@ -476,7 +480,7 @@ async function main() {
       afterFindings(facts(same, MO(6)), finished(same, MO(6)), {}, g), beforeFindings(facts(same, eve), { days: daysHeld(same, eve), recentSets: [] }, g),
       otherFindings(facts(same, sat), { days: daysHeld(same, sat), recentSets: allSets(), week: { done: 3, planned: 3 } }, g)])
     const [okA, okB, okO] = await three(real), [noA, noB, noO] = await three(halfRead)
-    check('only the card\'s own read failing: nothing either (a chin-up\'s card does not use it)', okA.length > 0 && okB.length > 0 && okO.some(f => f.id === 'stuck_lift') && okO.some(f => f.id === 'week') && noA.length === 0 && noO.length === 0 && noB.map(f => f.subject).join() === 'chin-ups', { ok: [okA, okB, okO].map(x => x.map(f => f.id)), no: [noA, noB, noO].map(x => x.map(f => f.id)) })
+    check('only the card\'s own read failing: nothing either (a chin-up\'s card does not use it)', okA.length > 0 && okB.length > 0 && okO.some(f => f.id === 'stuck_lift') && okO.some(f => f.id === 'week') && noA.length === 0 && noO.length === 0 && noB.every(f => f.subject === 'chin-ups'), { ok: [okA, okB, okO].map(x => x.map(f => f.id)), no: [noA, noB, noO].map(x => x.map(f => f.id)) })
   }
 
   console.log('\n[13] What travels to the server')
@@ -517,7 +521,7 @@ async function main() {
     fresh(); log(MO(5), 'Single-Arm Kettlebell Press', at(16, 9, 9, 8)); log(MO(6), 'Single-Arm Kettlebell Press', at(16, 9, 9, 6))
     check('one arm at a time is "each side"', /We stay at 16kg each side next time/.test(said(one(await after(MO(6), { m: arm }), 'short_set'), MO(6)) ?? ''), said(one(await after(MO(6), { m: arm }), 'short_set'), MO(6)))
     const ids = new Set(FACT_ORDER)
-    check('every fact is on the decision\'s order', ['short_set', 'all_top', 'new_best', 'stuck_lift', 'before_session', 'class_clash', 'too_hard', 'short_nights', 'raised_rhr', 'easy_ran_hard', 'week', 'block_done', 'protein_low', 'not_logged'].every(i => ids.has(i as never)) && ids.size === 14)
+    check('every fact is on the decision\'s order', ['short_set', 'all_top', 'new_best', 'stuck_lift', 'before_session', 'class_clash', 'too_hard', 'short_nights', 'raised_rhr', 'easy_ran_hard', 'week', 'block_done', 'protein_low', 'not_logged', 'run_done', 'run_ahead', 'plan_done'].every(i => ids.has(i as never)) && ids.size === 17)
   }
 
   console.log(`\n${ran} checks ran, ${failures} failed.`)

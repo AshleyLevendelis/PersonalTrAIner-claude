@@ -4,7 +4,7 @@
  * Made-up sessions; the date walk is in date strings and the zones change their clocks.
  */
 import { seededRngFromKey } from '../src/lib/seeded-random'
-import { usualTimes, localParts, addDays, daysBetween, weekdayOf, type UsualInput, type UsualResult, type Weekday } from '../src/lib/coach-decide'
+import { usualTimes, localParts, addDays, daysBetween, weekdayOf, type UsualInput, type UsualResult, type UsualTime, type Weekday } from '../src/lib/coach-decide'
 
 let ran = 0, failures = 0
 function check(name: string, ok: boolean, detail?: unknown) {
@@ -36,8 +36,8 @@ function last(day: Weekday, n: number, today = TODAY): string[] {
 }
 const usual = (sessions: UsualInput['sessions'], more: Partial<UsualInput> = {}): UsualResult => usualTimes({ today: TODAY, zone: 'Europe/London', sessions, ...more })
 const mon = (r: UsualResult) => r.usual.Monday
-const learnt = (min: number) => JSON.stringify({ min, basis: 'learnt' })
-const is = (u: unknown, min: number) => JSON.stringify(u) === learnt(min)
+const is = (u: UsualTime | null | undefined, min: number) => u?.min === min && u.basis === 'learnt'
+const settled = (u: UsualTime | null | undefined, min: number) => is(u, min) && !u!.unsettled
 
 console.log('\n1. The median of at least three')
 {
@@ -122,6 +122,32 @@ console.log('\n6. Until the logs say, their answer')
     && usual([], { answer: 'lunchtime' }).usual.Sunday?.min === 750 && usual([], { answer: 'evening' }).usual.Friday?.min === 1080)
   check('"it varies" is unknown, and so is nothing', usual([], { answer: 'varies' }).usual.Monday === null && usual([]).usual.Monday === null)
   check('three real sessions replace the answer', is(mon(usual(last('Monday', 3).map(d => session(d, '18:00')), { answer: 'morning' })), 18 * 60))
+}
+
+console.log('\n6b. What they say last wins, and a new hour shows within two or three sessions (23 Dec 2026, the review)')
+{
+  // Six weeks of 6am on Monday, Wednesday and Friday, then the evening: the seventh week on.
+  const START = '2026-10-05', WED = '2026-10-07', FRI = '2026-10-09'
+  const early = Array.from({ length: 6 }, (_, w) => [START, WED, FRI].map(d => session(addDays(d, w * 7), '06:00'))).flat()
+  const late = [0, 1, 2, 3].flatMap(w => [START, WED, FRI].map(d => session(addDays(d, (6 + w) * 7), '18:30')))
+  const next = [0, 1, 2, 3].flatMap(w => [START, WED, FRI].map(d => addDays(d, (6 + w) * 7)))
+  const at = (n: number, more: Partial<UsualInput> = {}) => usualTimes({ today: next[n], zone: 'Europe/London', sessions: [...early, ...late.slice(0, n)], ...more }).usual[weekdayOf(next[n])]
+  const told = { answer: 'evening' as const, answerAt: `${addDays(START, 41)}T20:00:00Z` }
+  check('told "evenings" the night before: evenings at once, and as an answer, so never "not logged" by it', [0, 1, 2].every(n => at(n, told)?.min === 1080 && at(n, told)?.basis === 'answer'), [0, 1, 2].map(n => at(n, told)))
+  check('...then the evenings they really train, from the third', [3, 4, 6, 9, 11].every(n => settled(at(n, told), 18 * 60 + 30)), [3, 4, 6].map(n => at(n, told)))
+  check('...and an answer from before all of them is overruled by them, as ever', settled(at(0, { answer: 'morning', answerAt: `${START}T05:00:00Z` }), 360))
+  check('saying nothing: after one evening the old time stands but is not settled', is(at(1), 360) && at(1)?.unsettled === true, at(1))
+  check('...after two the new one stands, not settled', is(at(2), 18 * 60 + 30) && at(2)?.unsettled === true, at(2))
+  check('...and from the third it is theirs, every session after', [3, 4, 5, 6, 7, 8, 9, 10, 11].every(n => settled(at(n), 18 * 60 + 30)), [3, 4, 5, 6, 7, 8, 9, 10, 11].map(n => at(n)))
+  check('"morning" from somebody whose logs say 6am keeps 6am: their own hour is the exact one', settled(at(0, { answer: 'morning', answerAt: `${addDays(START, 41)}T20:00:00Z` }), 360))
+  check('...and "it varies" is unknown again until three sessions agree', at(0, { answer: 'varies', answerAt: `${addDays(START, 41)}T20:00:00Z` }) === null && settled(at(3, { answer: 'varies', answerAt: `${addDays(START, 41)}T20:00:00Z` }), 18 * 60 + 30))
+  // Six on Mondays and noon on Tuesdays is a habit, not a change: every session is asked against its own weekday.
+  const two = Array.from({ length: 6 }, (_, w) => [session(addDays(START, w * 7), '06:00'), session(addDays(START, w * 7 + 1), '12:15')]).flat()
+  const r = usualTimes({ today: addDays(START, 42), zone: 'Europe/London', sessions: two }).usual
+  check('two hours on two weekdays are two habits, both settled', settled(r.Monday, 360) && settled(r.Tuesday, 735), r)
+  const oneOff = usualTimes({ today: addDays(START, 45), zone: 'Europe/London', sessions: [...early, session(addDays(START, 42), '18:30'), session(addDays(START, 44), '06:05')] }).usual.Friday
+  const back = usualTimes({ today: addDays(START, 49), zone: 'Europe/London', sessions: [...early, session(addDays(START, 42), '18:30'), session(addDays(START, 44), '06:05'), session(addDays(START, 46), '06:00')] }).usual.Monday
+  check('one odd evening moves nothing, and two ordinary sessions settle it again', is(oneOff, 360) && oneOff?.unsettled === true && settled(back, 360), { oneOff, back })
 }
 
 console.log('\n7. A clock change is not a new time')

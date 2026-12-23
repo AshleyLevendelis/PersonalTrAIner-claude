@@ -10,11 +10,15 @@
 //
 // A FAILED READ IS SILENCE, never "they did not train": every read here throws, and the turn says nothing and sends
 // nothing. A write that fails takes its reservation back and is tried again at the next turn.
+//
+// WHAT WAS READ IS KEPT FOR THE VISIT (23 Dec 2026): the log is read once (coach-log.ts), again only when `readKey` says
+// something may have changed, and the facts are worked out again only when what they are made of did. A turn that finds
+// nothing new, every ten minutes, asks only what was said and whether they wrote.
 // ---------------------------------------------------------------------------
 import { supabase } from './supabase'
 import {
   decide, detailOf, sentMessages, usualTimes, localParts, addDays, weekdayOf, daysBetween, isAnswered, OTHERS_PER_WEEK,
-  type DecideState, type Finding, type Sent, type Silent, type UsualResult, type TrainingAnswer, type ChatLike, type LedgerLike, type MomentDetail, type Message, withSessionDeleted,
+  type DecideState, type Finding, type Sent, type Silent, type UsualResult, type TrainingAnswer, type ChatLike, type LedgerLike, type MomentDetail, type Message, withSessionDeleted, pausedSpans, inPause,
 } from './coach-decide'
 import { coachButtons, coachSays, coachParts } from './coach-says'
 import { afterFindings, beforeFindings, otherFindings, type PlanFacts, type DaysHeld } from './coach-findings'
@@ -24,13 +28,14 @@ import { sessionForDate, type SessionMove } from './session-move'
 import { dayHasSession } from './day-verbs'
 import { getActiveMesocycleWeek } from './calculations'
 import { getExerciseId } from './exercise-db'
+import { readHeldLog, type HeldLog } from './coach-log'
 import { isMovementPrepRow } from './session-duration'
 import { workIsDone } from './session-next'
-import { todaysCardWeights, liveRowExercise, withEasySteps, readEasySteps, readTakenOffers } from './todays-card-weights'
+import { todaysCardWeights, liveRowExercise, withEasySteps, readEasySteps, readTakenOffers, type CardWeightsReads } from './todays-card-weights'
 import { layoffStatus } from './layoff'
 import { planCalibrationAnchors } from './calibration-anchor'
 import { getPRBaseline, refreshPRCacheFromDB, type PRRecord } from './pr-engine'
-import { getExerciseHistory } from './exercise-history'
+import { groupSetsBySession, historyRows } from './exercise-history'
 import { getEatenByDate } from './meal-store'
 import { recordMomentSent } from './moment-log'
 import { isMissingColumnError } from './missing-column'
@@ -78,6 +83,9 @@ export interface CoachTurnInput {
   quietUntil?: string | null
   /** Null: work the facts out and send them ahead, but say nothing now. */
   speak: SpeakInput | null
+  /** Changes when anything may have been written, here or by them on another screen, or the app came back to the front. The same key
+   *  reads nothing again but what was said. Absent: everything is read. */
+  readKey?: string
 }
 
 export interface SpeakInput {
@@ -123,7 +131,7 @@ const missingTable = (error: unknown) => {
 }
 const orEmpty = <T,>({ data, error }: { data: T[] | null; error: unknown }): T[] => { if (error && !missingTable(error)) throw error; return data ?? [] }
 
-type SessionRow = { date: string; deliberate_rest?: boolean | null; swapped_for_activity?: string | null; marked_missed?: boolean | null; moved_to_date?: string | null; finished_at?: string | null; felt?: string | null; felt_note?: string | null; effort?: number | null }
+type SessionRow = { id?: string; date: string; deliberate_rest?: boolean | null; swapped_for_activity?: string | null; marked_missed?: boolean | null; moved_to_date?: string | null; finished_at?: string | null; felt?: string | null; felt_note?: string | null; effort?: number | null }
 type CardioRow = { date: string; activity_name: string; completed_at?: string | null; started_at?: string | null; duration_minutes?: number | null }
 
 const USUAL_KEY = (id: string) => `coach_usual_v1:${id}`
@@ -137,7 +145,7 @@ const clock = (min: number) => { const h = Math.floor(min / 60), m = min % 60; r
 function usualTimeSaid(usual: UsualResult['usual'], today: string, answer: TrainingAnswer | null): string {
   const day = weekdayOf(today)
   const u = usual[day]
-  if (u?.basis === 'learnt') return `about ${clock(u.min)} on a ${day}, from their logs`
+  if (u?.basis === 'learnt') return u.unsettled ? `about ${clock(u.min)} on a ${day}, but their last sessions and the ones before disagree, so it may have changed` : `about ${clock(u.min)} on a ${day}, from their logs`
   if (u && answer) return `${answer}, as they told the app`
   // Their logs outrank an old answer they no longer keep to: with sessions in and no habit in them, it varies.
   return answer === 'varies' ? 'it varies, as they told the app' : answer ? 'it varies, by their logs' : 'not known'
@@ -146,10 +154,11 @@ function usualTimeSaid(usual: UsualResult['usual'], today: string, answer: Train
 /** What each message was about, for the coach. A lift's own name goes with the first seven. */
 const ABOUT_A_LIFT: Partial<Record<string, string>> = {
   short_set: 'a last set that fell short', all_top: 'every set at the top of its range', new_best: 'a best', stuck_lift: 'a lift that has stopped moving',
-  before_session: "the session ahead, by its main lift", block_done: 'what the block did', class_clash: 'a hard class next to leg day',
+  before_session: 'the session ahead, by one of its lifts', block_done: 'what the block did', class_clash: 'a hard class next to leg day',
 }
 const ABOUT: Partial<Record<string, string>> = {
   ...ABOUT_A_LIFT, too_hard: 'sessions feeling too hard', easy_ran_hard: 'an easy session that ran hard', short_nights: 'short nights', raised_rhr: 'a raised resting heart rate',
+  run_ahead: 'their next run', run_done: 'their longest run in a month', plan_done: 'the end of their plan and what comes next',
   not_logged: 'a session not logged', week: 'their week', protein_low: 'protein under target', comeback: 'a few quiet days', door_open: 'two quiet weeks', ask_time: 'when they train',
   birthday: 'their birthday', red_flag_checkin: 'the pain they had reported', welcome_back: 'being back after a break',
 }
@@ -189,12 +198,40 @@ export async function coachTurn(input: CoachTurnInput): Promise<CoachTurnResult>
   }
 }
 
+/** What one visit has read, and what was worked out from it. One person's never answers for another. */
+interface Base { log: HeldLog; cardio: CardioRow[]; sessions: SessionRow[]; row: Record<string, unknown> | null; phones: boolean; newestSet: string | null }
+let visit: { profileId: string; key: string; base: Base } | null = null
+let worked: { profileId: string; key: string; refs: readonly unknown[]; before: Finding[]; after: Finding[]; other: Finding[] } | null = null
+/** Forgets what was read (another account; a check that wants a cold start). */
+export function forgetVisit(): void { visit = null; worked = null }
+
+async function readBase(profileId: string, since: string, planStart: string): Promise<Base> {
+  const [log, cardio, sessions, row, phones] = await Promise.all([
+    // A day before the window, so no clock's midnight can cut its first session.
+    readHeldLog(profileId, `${addDays(since, -1)}T00:00:00.000Z`, `${addDays(planStart, -1)}T00:00:00.000Z`),
+    supabase.from('cardio_logs').select('*').eq('user_id', profileId).gte('date', since),
+    supabase.from('workout_sessions').select('*').eq('profile_id', profileId).gte('date', since),
+    supabase.from('fitness_profiles').select('*').eq('id', profileId).maybeSingle(),
+    // Whether anything of theirs takes a notification. Not known is read as yes: the phone's own hours are the narrower ones.
+    supabase.from('push_subscriptions').select('id').eq('user_id', profileId).limit(1),
+  ])
+  let newestSet: string | null = null
+  if (log.recent.length === 0) {
+    // Longer away than the window: the newest set ever, so the welcome back can still be said.
+    const older = throwOn(await supabase.from('exercise_set_logs').select('completed_at').eq('user_id', profileId).order('completed_at', { ascending: false }).limit(1)) as { completed_at: string }[] | null
+    newestSet = older?.[0]?.completed_at ?? null
+  }
+  return { log, cardio: (throwOn(cardio) ?? []) as CardioRow[], sessions: (throwOn(sessions) ?? []) as SessionRow[], row: (throwOn(row) ?? null) as Record<string, unknown> | null,
+    phones: phones.error ? true : (phones.data ?? []).length > 0, newestSet }
+}
+
 async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['silent'], more?: Partial<CoachTurnResult>) => CoachTurnResult): Promise<CoachTurnResult> {
   const { profileId, profile, mesocycle, exercisePlan, planCreatedAt, now, zone } = input
   if (!profileId || !planCreatedAt || mesocycle.length === 0) return quietResult('nothing')
   const nowMs = now.getTime()
   const { date: today, minute } = localParts(nowMs, zone)
   const since = addDays(today, -BACK_DAYS)
+  const startDate = localParts(Date.parse(planCreatedAt), zone).date
   const ledgerSince = new Date(nowMs - LEDGER_BACK_DAYS * 86_400_000).toISOString()
 
   const readLedger = async (): Promise<{ log: LedgerLike[]; chat: ChatLike[] }> => {
@@ -205,19 +242,21 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
     return { log: orEmpty<LedgerLike>(log as never), chat: throwOn(chat) as ChatLike[] ?? [] }
   }
 
-  const [setsRead, cardioRead, sessionsRead, profileRead, told, ledger] = await Promise.all([
-    // Newest first: the server's row limit, if it bites, drops the oldest week.
-    supabase.from('exercise_set_logs').select('*').eq('user_id', profileId).gte('date', since).lte('date', today).order('date', { ascending: false }).limit(1000),
-    supabase.from('cardio_logs').select('*').eq('user_id', profileId).gte('date', since).lte('date', today),
-    supabase.from('workout_sessions').select('*').eq('profile_id', profileId).gte('date', since),
-    supabase.from('fitness_profiles').select('*').eq('id', profileId).maybeSingle(),
+  const baseKey = `${today}|${planCreatedAt}|${input.readKey ?? ''}`
+  const kept = input.readKey !== undefined && visit?.profileId === profileId && visit.key === baseKey ? visit.base : null
+  const [base, told, ledger] = await Promise.all([
+    kept ?? readBase(profileId, since, startDate),
     supabase.from('chat_messages').select('created_at').eq('profile_id', profileId).eq('role', 'user').order('created_at', { ascending: false }).limit(1),
     readLedger(),
   ])
-  const stored = (throwOn(setsRead) ?? []) as ExerciseSetLog[]
-  const cardio = (throwOn(cardioRead) ?? []) as CardioRow[]
-  const sessionRows = (throwOn(sessionsRead) ?? []) as SessionRow[]
-  const row = (throwOn(profileRead) ?? null) as Record<string, unknown> | null
+  visit = { profileId, key: baseKey, base }
+  const cardio = base.cardio.filter(c => c.date <= today)
+  const sessionRows = base.sessions
+  // A SET'S DAY IS ITS SESSION'S: the table holds no date of its own.
+  const dateOfSession = new Map(sessionRows.map(r => [r.id, r.date]))
+  const stored = base.log.recent.map(r => ({ ...r, date: dateOfSession.get(String(r.session_id)) ?? localParts(Date.parse(r.completed_at), zone).date }) as unknown as ExerciseSetLog)
+    .filter(l => l.date >= since && l.date <= today)
+  const row = base.row
   const lastUser = ((throwOn(told) ?? []) as { created_at: string }[])[0]?.created_at
   const switches = { ...(row?.notification_switches && typeof row.notification_switches === 'object' ? row.notification_switches : {}) } as Record<string, unknown>
 
@@ -226,6 +265,7 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
   // and this turn keeps to it whether or not it was saved.
   if (input.quietUntil && !(Date.parse(String(switches.quiet_until)) >= Date.parse(input.quietUntil))) {
     switches.quiet_until = input.quietUntil
+    if (row) row.notification_switches = switches
     await mergeSwitches(profileId, { quiet_until: input.quietUntil })
   }
 
@@ -237,15 +277,16 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
   const working = sets.filter(l => !l.is_warmup)
 
   // ---- the days, as they left them -------------------------------------------
-  const startDate = localParts(Date.parse(planCreatedAt), zone).date
   const planEndsOn = addDays(startDate, mesocycle.length * 7)
   const liveWeek = getActiveMesocycleWeek(planCreatedAt, now, mesocycle.length)
   const currentWeek = mesocycle.find(w => w.week_number === liveWeek)
   const liveWeekPlan = currentWeek?.days?.length ? currentWeek.days : exercisePlan
   const moves: SessionMove[] = sessionRows.filter(r => r.moved_to_date).map(r => ({ fromDate: r.date, toDate: r.moved_to_date! }))
   const marks = new Map(sessionRows.map(r => [r.date, r]))
+  const paused = pausedSpans(switches)
   const dayOn = (date: string): WorkoutDay | null => {
-    if (date < startDate || date >= planEndsOn) return null
+    // A day inside a pause they chose held no session.
+    if (date < startDate || date >= planEndsOn || inPause(date, paused)) return null
     const mark = marks.get(date)
     if (mark?.swapped_for_activity || mark?.deliberate_rest) return null
     const day = sessionForDate({ date, plan: planDaysForDate(date, today, liveWeekPlan, mesocycle, planCreatedAt).days, moves }).day
@@ -263,24 +304,21 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
   // What trains a day is its sets, its planned cardio or a finish: a walk to work does not.
   const trained = new Set<string>([...workingDates, ...cardio.filter(plannedCardio).map(c => c.date), ...sessionRows.filter(r => r.finished_at).map(r => r.date)])
   let lastActivityDate = [...logged].filter(d => d <= today).sort().pop() ?? null
-  if (!lastActivityDate) {
-    // Longer away than the window: the newest set ever, so the welcome back can still be said.
-    const older = throwOn(await supabase.from('exercise_set_logs').select('date').eq('user_id', profileId).order('date', { ascending: false }).limit(1)) as { date: string }[] | null
-    lastActivityDate = older?.[0]?.date ?? null
-  }
+  if (!lastActivityDate && base.newestSet) lastActivityDate = localParts(Date.parse(base.newestSet), zone).date
   const stamps = [...working.map(l => l.completed_at), ...cardio.map(c => c.completed_at), ...sessionRows.map(r => r.finished_at)]
     .map(s => (s ? Date.parse(s) : NaN)).filter(t => Number.isFinite(t) && t <= nowMs)
   const lastTrainedAt = stamps.length ? Math.max(...stamps) : null
 
   // ---- the usual time -----------------------------------------------------------
-  const answer = (switches.training_time as { answer?: TrainingAnswer } | undefined)?.answer ?? null
+  const toldTime = switches.training_time as { answer?: TrainingAnswer; at?: string } | null | undefined
+  const answer = toldTime?.answer ?? null
   const bySession = new Map<string, string[]>()
   for (const l of working) if (l.completed_at) bySession.set(l.date, [...(bySession.get(l.date) ?? []), l.completed_at])
   const usual = usualTimes({
     today, zone,
     sessions: [...bySession].map(([date, setStamps]) => ({ date, setStamps })),
     cardio: cardio.map(c => ({ date: c.date, planned: plannedCardio(c), startedAt: c.started_at, completedAt: c.completed_at, minutes: c.duration_minutes })),
-    answer, previous: readJson<UsualResult>(USUAL_KEY(profileId)),
+    answer, answerAt: toldTime?.at ?? null, previous: readJson<UsualResult>(USUAL_KEY(profileId)),
   })
   writeJson(USUAL_KEY(profileId), usual)
   const usualSaid = usualTimeSaid(usual.usual, today, answer)
@@ -289,48 +327,76 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
   const trainedDates = [...workingDates].sort()
   const plan: PlanFacts = {
     profileId, today, liveWeek, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, trainedDates,
+    history: base.log.history, cardio: cardio.map(c => ({ date: c.date, activity: c.activity_name, minutes: Number(c.duration_minutes) || 0 })),
     quiet: input.quiet || (typeof switches.quiet_until === 'string' && nowMs < Date.parse(switches.quiet_until)),
   }
   const recentSets = sets
   // How sessions have felt, newest first: the other half of "too hard".
   const felt = sessionRows.filter(r => r.felt != null).sort((a, b) => b.date.localeCompare(a.date))
     .map(r => ({ date: r.date, felt: r.felt!, note: r.felt_note ?? null, effort: r.effort ?? null })) as AnsweredSession[]
-  const before = await beforeFindings(plan, { days, recentSets, felt, sleep: input.sleep, resting: input.resting })
 
   // TODAY'S SESSION IS DONE: finished, its last planned set logged, or its planned cardio logged.
   const day = dayOn(today)
   const todayRow = marks.get(today)
   const todayCardio = cardio.filter(c => c.date === today && plannedCardio(c))
   const todaysSets = sets.filter(l => l.date === today)
+  /** A lift's sessions with this phone's own sets of today in them: one may still be on its way to the database. */
+  const historyWithToday = async (name: string) => {
+    const rows = await base.log.history(name), id = getExerciseId(name)
+    const mine = todaysSets.filter(l => l.exercise_id === id && !l.is_warmup) as unknown as Record<string, unknown>[]
+    const now = groupSetsBySession(historyRows(mine, profileId, { localDates: true, progression: true }))
+    return now.length > 0 ? [...now, ...rows.filter(r => r.date !== today)] : rows
+  }
   const done = input.today.finished || !!todayRow?.finished_at || todayCardio.length > 0 || (!!day && allSetsIn(day, todaysSets))
-  let after: Finding[] = []
-  if (done && !plan.quiet) {
+  const reads = base.log.reads
+
+  async function afterToday(): Promise<Finding[]> {
     const finishedAt = Date.parse(input.today.finishedAtIso ?? todayRow?.finished_at ?? '')
       || Math.max(0, ...[...todaysSets.map(l => l.completed_at), ...todayCardio.map(c => c.completed_at)].map(s => Date.parse(s ?? '') || 0))
-    if (finishedAt > 0) {
-      await refreshPRCacheFromDB(profileId)
-      const planned = !!day && day.exercises.some(e => todaysSets.some(l => !l.is_warmup && sameLift(l, e)))
-      const workout = planned ? day : null
-      // The plan the finish card is asked about: after a testing week or a block's build-up, the one those sets have just rewritten.
-      const planNow = workout && (currentWeek?.isCalibrationWeek || workout.exercises.some(e => e.calibration_ramp === 'block'))
-        ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, todaysSets.filter(l => !l.circuit), { liftEased: input.liftEased ?? (() => false), adaptationsKnown: input.adaptationsKnown }).next
-        : mesocycle
-      after = await afterFindings({ ...plan, mesocycle: planNow }, {
-        workout, logs: todaysSets, finishedAt,
-        prBaseline: input.today.prBaseline ?? getPRBaseline(profileId, today),
-        rowsShown: workout ? await rowsShown(plan, workout) : null,
-      }, { recentSets, effortGap: input.effortGap })
+    if (!(finishedAt > 0)) return []
+    await refreshPRCacheFromDB(profileId)
+    const planned = !!day && day.exercises.some(e => todaysSets.some(l => !l.is_warmup && sameLift(l, e)))
+    const workout = planned ? day : null
+    // THE PLAN AS IT WILL STAND BY THE NEXT SESSION. After a testing week or a block's build-up those sets rewrite the weeks
+    // ahead, and after any session the re-forecast does; the note goes in the same moment, so it asks the card of the plan
+    // both will have written, or it names a number the next card does not.
+    let planNow = workout && (currentWeek?.isCalibrationWeek || workout.exercises.some(e => e.calibration_ramp === 'block'))
+      ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, todaysSets.filter(l => !l.circuit), { liftEased: input.liftEased ?? (() => false), adaptationsKnown: input.adaptationsKnown }).next
+      : mesocycle
+    if (input.adaptationsKnown) {
+      const { forecastFrom } = await import('./reforecast')
+      planNow = (await forecastFrom({ profileId, profile, mesocycle: planNow, planCreatedAt, today, throughDate: today, now, historyOf: historyWithToday })).next
     }
+    return afterFindings({ ...plan, mesocycle: planNow }, {
+      workout, logs: todaysSets, finishedAt,
+      prBaseline: input.today.prBaseline ?? getPRBaseline(profileId, today),
+      rowsShown: workout ? await rowsShown(plan, workout, reads) : null,
+    }, { recentSets, effortGap: input.effortGap }, reads)
   }
 
-  const eatenFrom = Array.from({ length: 14 }, (_, i) => addDays(today, -(i + 1)))
-  const eaten = input.proteinTargetG ? await getEatenByDate(profileId, eatenFrom) : null
-  const other = await otherFindings(plan, {
-    days, recentSets, week: input.week, recentBests: input.recentBests,
-    history: n => getExerciseHistory(profileId, getExerciseId(n), 300, { strict: true, progression: true }),
-    eaten: eaten as never, proteinTargetG: input.proteinTargetG, foodQuiet: input.foodQuiet,
-  })
-  const findings = [...before, ...after, ...other]
+  // ---- worked out only when what they are made of has changed ---------------------------
+  const madeOf = JSON.stringify([today, done, input.today.finishedAtIso, todayRow?.finished_at, held9, profile, input.week, input.recentBests, input.proteinTargetG, input.sleep, input.resting, input.effortGap,
+    input.foodQuiet, plan.quiet, input.adaptationsKnown, readEasySteps(profileId, today), readTakenOffers(profileId, today), felt, plan.cardio,
+    sets.map(l => [l.date, l.exercise_id, l.set_number, l.drop_index, l.weight_kg, l.added_load_kg, l.reps_completed, l.rpe, l.is_warmup, l.circuit])])
+  const refs = [mesocycle, exercisePlan]
+  const same = worked && worked.profileId === profileId && worked.key === madeOf && worked.refs.every((r, i) => r === refs[i]) ? worked : null
+  let facts3 = same
+  if (!facts3) {
+    const before = await beforeFindings(plan, { days, recentSets, felt, sleep: input.sleep, resting: input.resting }, reads)
+    const after = done && !plan.quiet ? await afterToday() : []
+    const eatenFrom = Array.from({ length: 14 }, (_, i) => addDays(today, -(i + 1)))
+    const eaten = input.proteinTargetG ? await getEatenByDate(profileId, eatenFrom) : null
+    // A WEEK WITH A PAUSE IN IT IS NOT COUNTED: Home's tally still holds the paused days as sessions planned.
+    const monday = addDays(today, -((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7))
+    const pausedWeek = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).some(d => inPause(d, paused))
+    const other = await otherFindings(plan, {
+      days, recentSets, week: pausedWeek ? null : input.week, recentBests: input.recentBests,
+      eaten: eaten as never, proteinTargetG: input.proteinTargetG, foodQuiet: input.foodQuiet,
+    }, reads)
+    facts3 = worked = { profileId, key: madeOf, refs, before, after, other }
+  }
+  const { after } = facts3
+  const findings = [...facts3.before, ...after, ...facts3.other]
 
   // ---- sent ahead, so the server can speak when the app is shut ----------------------
   const packet = buildPacket({ now: nowMs, today, usual, days: held9, findings, foodQuiet: input.foodQuiet })
@@ -352,7 +418,7 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
     lastActivityDate, plannedPast, switches,
     paused: !!(profile.plan_paused_since ?? row?.plan_paused_since),
     planEnded: today >= planEndsOn,
-    openOffer: speak.openOffer, introDone: speak.introDone,
+    openOffer: speak.openOffer, introDone: speak.introDone, noPhone: !base.phones, sessionDone: done,
     trainingTimeAsked: !!(switches.training_time || switches.training_time_asked_at),
     birthdayToday: speak.birthdayToday, redFlagCheckIn: speak.redFlagCheckIn, foodQuiet: input.foodQuiet,
   }
@@ -372,6 +438,11 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
     const partOfDay = minute < 720 ? 'morning' : minute < 1020 ? 'afternoon' : 'evening'
     // The messages decide() makes itself (a welcome back among them) carry their words: there is no fact to write about.
     const written = (coachParts(decision.fact, { today }) ? await speak.write(decision.fact, { today, partOfDay, trainedToday: trained.has(today) }).catch(() => null) : null)
+    // READ ONCE MORE NOW THE WORDS ARE IN: the writer may have taken seconds, and the phone's run could have spoken in them.
+    if (written) {
+      const late = await readLedger()
+      if (sentMessages(late.log, late.chat, zone).some(s => s.at > newest)) { await giveBack(); return quietResult('another_surface', facts) }
+    }
     let text = written?.text || decision.text
     const detail: MomentDetail = { ...detailOf(decision), by: written?.by ?? 'fixed', ...(written?.why ? { why: written.why } : written ? {} : { why: 'by_design' }) }
     const extra = speak.decorate?.(text)
@@ -404,11 +475,11 @@ function allSetsIn(day: WorkoutDay, logs: readonly ExerciseSetLog[]): boolean {
 }
 
 /** The rows today's card showed, from the card's own reader: what a best went past, and the help an assisted lift had. */
-async function rowsShown(p: PlanFacts, workout: WorkoutDay): Promise<Exercise[]> {
+async function rowsShown(p: PlanFacts, workout: WorkoutDay, reads: CardWeightsReads): Promise<Exercise[]> {
   const profileId = p.profileId!
   const last = [...p.trainedDates].filter(d => d < p.today).sort().pop() ?? null
   const layoff = layoffStatus(last, p.today)
-  const card = await todaysCardWeights({ ...p, workout, layoff })
+  const card = await todaysCardWeights({ ...p, workout, layoff }, reads)
   const loads = withEasySteps(card.loads, card.notes, readEasySteps(profileId, p.today))
   const added = { ...card.added, ...readTakenOffers(profileId, p.today) }
   return workout.exercises.map(ex => liveRowExercise(ex, { progressedLoads: loads, progressedAddedLoads: added, layoff, profile: p.profile ?? undefined, notes: card.notes }).rowEx)

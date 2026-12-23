@@ -1691,9 +1691,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
 
   // THE CLOCK MOVES ON WHILE THE APP SITS OPEN: what may be said is asked again every ten minutes and on return.
   const [clockTick, setClockTick] = useState(0)
+  /** Back in front, or a setting changed: something may have been written elsewhere, so the log is read again. Time passing is not that. */
+  const [cameBack, setCameBack] = useState(0)
   useEffect(() => {
-    const bump = () => { if (document.visibilityState === 'visible') setClockTick(t => t + 1) }
-    const timer = setInterval(bump, 10 * 60 * 1000)
+    const bump = () => { if (document.visibilityState === 'visible') setCameBack(t => t + 1) }
+    const timer = setInterval(() => { if (document.visibilityState === 'visible') setClockTick(t => t + 1) }, 10 * 60 * 1000)
     document.addEventListener('visibilitychange', bump)
     // Profile, Reminders changed what may be said (coach-reach-out.ts).
     window.addEventListener('fitness-coach-settings', bump)
@@ -1822,7 +1824,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         foodQuiet: fatLossQuietNow(profileId, now.getTime()),
         quiet: paused || flagMode === 'quiet',
         quietUntil: redFlag && now.getTime() < redFlag.until ? new Date(redFlag.until).toISOString() : null,
-        speak,
+        speak, readKey: coachReadKey,
       })
       // ANOTHER PERSON BY NOW (a new plan, or another account, while this was being worked out): nothing of theirs is shown.
       if (recentLogsProfileRef.current !== profileId) return
@@ -1846,12 +1848,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   }
   // WHEN: on opening, when a session starts, finishes or has its last set logged, when the plan changes or a day is
   // moved or swapped, when anything is written, every ten minutes and on return. Not on every set of a running session.
-  const coachKey = [
+  // `coachReadKey`: the part of it that means something may have been written, so the log is read again. The clock, the plan
+  // redrawn and a reply on its way are not that: the turn then asks only what was said (coach-app.ts, one read a visit).
+  const coachReadKey = [
     activeSession.date, activeSession.status, activeSession.status === 'running' ? '' : activeSession.logs.length,
     todayPlan ? todayPlan.exercises.every(e => activeSession.setsFor(e.id ?? getExerciseId(e.name), e.name).length >= e.sets) : '',
-    planRevision, chatMovesKey, trainingWeek.days.map(d => d.state).join(','), dataVersion, ownWriteVersion,
-    mesocycle.length, clockTick, refreshedTick, coachAgain, isLoading,
+    chatMovesKey, trainingWeek.days.map(d => d.state).join(','), dataVersion, ownWriteVersion, cameBack,
   ].join('|')
+  const coachKey = [coachReadKey, planRevision, mesocycle.length, clockTick, refreshedTick, coachAgain, isLoading].join('|')
   // HOME'S NUMBERS ARE WAITED FOR, NEVER REQUIRED (23 Dec 2026, the hostile read): with no body weight there are no targets,
   // so Home's read never runs, and one that failed never came back; either way the coach said nothing on this phone and
   // sent nothing ahead for the other. Without them the week, a best and protein are left out, and the rest goes on.
@@ -6649,7 +6653,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     | { ok: false; refusal: string } => {
     const lastDate = breakStatus.band !== 'none' ? addDays(activeSession.date, -breakStatus.daysAway) : null
     const planStart = planCreatedAt ? getLocalDateString(new Date(planCreatedAt)) : null
-    if (!onRestartPlan || !restartStillOffered(breakStatus.band, lastDate, planStart)) {
+    // OR THE PLAN HAS RUN ITS COURSE (23 Dec 2026): its last week used to go on for ever, with nothing to say what comes next.
+    const finished = !!planStart && mesocycle.length > 0 && activeSession.date >= addDays(planStart, mesocycle.length * 7)
+    if (!onRestartPlan || (!finished && !restartStillOffered(breakStatus.band, lastDate, planStart))) {
       return { ok: false, refusal: breakStatus.band === 'restart' ? PLAN_RESTART.alreadyStarted : PLAN_RESTART.notNow(breakStatus.daysAway) }
     }
     const total = mesocycle.length > 0 ? mesocycle.length : 4
@@ -6659,8 +6665,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       preconditions: { band: breakStatus.band },
       payload: { daysAway: breakStatus.daysAway },
       diff: {
-        lead: ask(PLAN_RESTART.lead),
-        rows: [{ field: 'Plan', before: `Week ${activeSession.liveWeek} of ${total}`, after: `Week 1 of ${total}, starting today` }],
+        lead: ask(finished ? PLAN_RESTART.nextLead : PLAN_RESTART.lead),
+        rows: [{ field: 'Plan', before: finished ? `All ${total} weeks done` : `Week ${activeSession.liveWeek} of ${total}`, after: `Week 1 of ${total}, starting today` }],
         unchanged: [PLAN_RESTART.unchanged],
         implications: [{ severity: 'info', text: PLAN_RESTART.calibration }],
         rationale: typeof rawArgs.origin_verbatim_quote === 'string' ? rawArgs.origin_verbatim_quote : undefined,
@@ -9783,6 +9789,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     if (navigator.vibrate) navigator.vibrate(10)
     // "GOT IT" AND THE TRAINING-TIME ANSWERS ARE THE APP'S (his 22 Dec 2026 brief): no coach turn, one tap clears it.
     const newest = messages[messages.length - 1]
+    // The finished plan's one message: its yes opens the restart card here, and its no is a no.
+    if (newest?.reminder?.moment === 'plan_done' && newest.role === 'assistant') {
+      setReplyingTo(null)
+      void answerInApp(newest, text)
+      const next = text !== 'Not yet' ? buildPlanRestartProposal({ origin_verbatim_quote: text }) : null
+      if (next) void (next.ok ? offerFromApp('propose_plan_restart', next) : setMessages(prev => [...prev, { role: 'assistant' as const, content: next.refusal, status: 'complete' as const }]))
+      return
+    }
     if (newest?.reminder && newest.role === 'assistant' && (text === 'Got it' || (newest.reminder.moment === 'ask_time' && TRAINING_TIME_CHIPS.some(c => c.chip === text)))) {
       setReplyingTo(null)
       void answerInApp(newest, text)

@@ -1558,6 +1558,8 @@ export function layoffRestartOffer(daysAway: number): string {
 /** The restart card (the coach's half of the offer). */
 export const PLAN_RESTART = {
   lead: 'start your plan again from week 1, with a calibration week to find your weights',
+  /** The plan has run its course: the next one. */
+  nextLead: 'start your next plan today, with a calibration week to find your weights',
   unchanged: 'Your history, meals and settings stay exactly as they are.',
   calibration: 'Week 1 is a calibration week: you find your working weights again before the ramp starts.',
   /** The plan has already been started again since the break. */
