@@ -40,5 +40,5 @@ public class WearableActivityController {
     public static int live() { int n = 0; for (WearableActivityController c : ALL) if (c.enabled && c.resumed && !c.destroyed) n++; return n; }
     public static void enter() { for (WearableActivityController c : new ArrayList<>(ALL)) if (c.enabled && c.resumed && !c.destroyed) { c.ambient = true; c.cb.onEnterAmbient(new Bundle()); } }
     public static void update() { for (WearableActivityController c : new ArrayList<>(ALL)) if (c.ambient) c.cb.onUpdateAmbient(); }
-    public static void exit() { for (WearableActivityController c : new ArrayList<>(ALL)) if (c.ambient) { c.ambient = false; c.cb.onExitAmbient(); } }
+    public static void exit() { for (WearableActivityController c : new ArrayList<>(ALL)) if (c.ambient) { c.ambient = false; if (!c.destroyed) c.cb.onExitAmbient(); } }
 }

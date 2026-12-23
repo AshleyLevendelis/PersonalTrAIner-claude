@@ -272,7 +272,7 @@ check('5h2. conditions NOT KNOWN (a failed or missing profile read): no zones, n
     /\}, \[on, profileId, date, hasFallback, online\]\)/.test(hookSrc) && /addEventListener\?\.\('online', on\)/.test(hookSrc))
   const store = code('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayStore.java')
   check('5h16. the watch keeps its last good scale when a payload leaves it out (a sent 0 stands)',
-    /putString\("json", keepZoneScale\(prefs\(c\)\.getString\("json", null\), json\)\)/.test(store) && /if \(now\.has\("estimatedMax"\) \|\| before == null\) return json;/.test(store))
+    /putString\("json", keepZoneScale\(before, json\)\)/.test(store) && /if \(now\.has\("estimatedMax"\) \|\| before == null\) return json;/.test(store))
 }
 check('5h3. an unknown code is still a condition (no zones)', zoneBasis({ on: true, age: 36, healthConditions: ['something_new'], today }) === null)
 check('5l. a peak more than 15 above the age estimate (183) is an artefact: 203 alone leaves the estimate, beside a 190 the 190 is used',

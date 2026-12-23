@@ -2413,9 +2413,20 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   Threshold, Peak (zone 1 from the recommendation he took). The phone keeps its effort words. `test:watch-flow`,
   `test:watch-app`. Needs a watch rebuild
 - **The watch screen stays on while it is used, and only then: his report 4 Dec 2026, "keep it awake"** (and "make sure it
-  doesn't drain the battery"): a rest, a hold and a running timer to their end; a set or live cardio 2 minutes after the
-  last touch (mine), then ambient; never Home or a list. Portrait, never rotated. `test:watch-flow`, `test:watch-app` §15.
+  doesn't drain the battery"): a rest, a hold and a running timer to their end; a set, live cardio or a timer paused or
+  finished 2 minutes after the last touch (mine), then ambient; a stopwatch, which has no end, half an hour after it
+  (23 Dec 2026); never Home or a list. Portrait, never rotated. `test:watch-flow`, `test:watch-app` §15.
   Needs a watch rebuild
+- **A workout in progress on the watch is never lost or replaced by a tap (the lead's rulings, 23 Dec 2026, from the first
+  run of the real watch app)**: Home leads with it (IN PROGRESS, its name, its clock, Continue) and nothing there or on a
+  tile starts a second one; cardio with a lift open offers Finish workout or Keep going. It is kept on the watch, so an app
+  closed mid-workout comes back to it with its real start and figures; a run the watch stopped recording ends at its last
+  reading, says when, and is offered to save; nothing records with nothing on screen. A session past midnight stays, dated
+  the day it began (`TodayStore.sessionDay`; the phone still lists sets that reach it after their day, W9). A second tap
+  within 0.4 s of the screen changing does nothing. **Every main button is whole at 44 mm, 40 mm and the largest text
+  setting, and answers to 48 dp mid-workout (`TouchLayout`)**; where two cannot both, the main action keeps it: with "How
+  did that feel?" up, the answers have about 35 dp and -15s / +15s about 31. `test:watch-real` RUNS AND DRAWS the real app
+  (it says INCONCLUSIVE with no Android SDK): a change under `android/wear` runs it. Needs a watch rebuild only
 - **Planned cardio runs on the watch** (his "plans integrate well", UX mine): today's and the week ahead's planned cardio
   are sent to the watch; Start runs the rounds (WORK / REST, the round, buzzes at each change, 3-2-1 before work, screen
   off) or the minutes, and End logs it under the plan's name so the day reads done. `IntervalFlow.java`,

@@ -77,7 +77,7 @@ public class QaTilesTest extends QaBase {
             assertTrue("it fits its own box", t.getLayout().getHeight() + t.getPaddingTop() + t.getPaddingBottom() <= t.getHeight() + 1);
             assertTrue(size + " inside the glass: " + s + " " + t.getHeight(), Math.hypot(t.getWidth() / 2f - t.getPaddingLeft(), t.getHeight() / 2f - t.getPaddingTop()) <= w / 2f); shot("said-" + s.split(" ")[1]);
         }
-        pass(10_000); assertNull("and then it goes", find(PhoneTimer.OPEN_PHONE));
+        pass(10_000); assertNull("and then it goes", find("That timer waited too long, so it didn't start."));
     }
     @Test public void tilesSayTheDayAsItIs() throws Exception {
         TodayTile t = Robolectric.buildService(TodayTile.class).create().get();

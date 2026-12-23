@@ -235,7 +235,7 @@ async function main() {
     check('the watch reads a note, on either road, before it would save it as a plan', wipe > 0 && save > wipe && /Protocol\.ACCOUNT_PATH\.equals\(path\)/.test(listener))
     const branch = listener.slice(wipe, save)
     check('...a sign-out wipes the plan, and ends a running workout only when nobody is signed in after it',
-      /boolean nobody = PhoneLink\.onAccountNote\(this, json\);/.test(branch) && /if \(nobody && WorkoutService\.LIVE\.running\) WorkoutService\.end\(this\);/.test(branch) && /TodayStore\.clearAll\(this\);(?:\s*TimerService\.resync\(\);)?\s*continue;/.test(branch), branch)
+      /boolean nobody = PhoneLink\.onAccountNote\(this, json\);/.test(branch) && /if \(nobody && WorkoutService\.LIVE\.running\) \{[^}]*WorkoutService\.end\(this\); \}/.test(branch) && /TodayStore\.clearAll\(this\);(?:\s*TimerService\.resync\(\);)?\s*continue;/.test(branch), branch)
     check('...a sign-in note on the account road is taken, never saved as a plan', (() => { const b = listener.slice(listener.indexOf('if (!today) {'), listener.indexOf('TodayStore.save(this, json);')); return /PhoneLink\.onSignedInNote\(this, json\)/.test(b) && /continue;\s*\}\s*$/.test(b) && !/TodayStore\.save\(/.test(b) })())
     check('...and a plan alone no longer means someone is signed in', !/PhoneLink\.signedIn\(this\);\s*TodayStore\.save/.test(listener))
     const store = strip(read(W + 'TodayStore.java'))

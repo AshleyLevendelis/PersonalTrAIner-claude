@@ -806,11 +806,10 @@ public class MainActivity extends ComponentActivity {
         grow();
         // A HOLD IS RUN, NOT TYPED (his live session 4 Dec 2026): "Start 40s", the countdown on the wrist, then logged.
         boolean hold = LiftFlow.timed(x.reps);
-        TextView log = mint(hold ? LiftFlow.holdStart(reps, x.perSide) : "Log set", hold && x.perSide ? 300 : 290, 80, hold ? 32 : 36, true, 0, v -> { if (hold) showHold(x, reps); else setDone(s, x); });
+        mint(hold ? LiftFlow.holdStart(reps, x.perSide) : "Log set", hold && x.perSide ? 300 : 290, 80, hold ? 32 : 36, true, 0, v -> { if (hold) showHold(x, reps); else setDone(s, x); });
         space(34);
         content.reach(weighed, 0, 146, 480, counted != null ? 256 : 366);
         if (counted != null) content.reach(counted, 0, 256, 480, 366);
-        content.reach(log, 0, 366, 480, 480);
         redrawLive();
         tick();
     }
@@ -1097,13 +1096,13 @@ public class MainActivity extends ComponentActivity {
         TextView less = small(nudge, "−15s", v -> nudgeRest(-1));
         TextView more = small(nudge, "+15s", v -> nudgeRest(1));
         space(8);
-        TextView end = x == null ? mint("Finish workout", 270, 72, 32, true, 0, v -> skipRest()) : outline("Skip rest", 250, 72, 34, v -> skipRest());
+        if (x == null) mint("Finish workout", 270, 72, 32, true, 0, v -> skipRest());
+        else outline("Skip rest", 250, 72, 34, v -> skipRest());
         space(32);
         // WHERE THE ROOM RUNS OUT (the answers, −15s and +15s together), Skip rest or Finish workout keeps its whole 48 dp.
         float from = asks ? 300 : 260;
         content.reach(less, 0, from, 240, 370);
         content.reach(more, 240, from, 480, 370);
-        content.reach(end, 0, 370, 480, 480);
         redrawLive();
         tick();
     }
@@ -1850,6 +1849,7 @@ public class MainActivity extends ComponentActivity {
     private void sendTimer(String cmd, String kind, String key, int seconds, String target) { sendTimer(cmd, kind, key, seconds, target, null); }
 
     private void sendTimer(String cmd, String kind, String key, int seconds, String target, int[] round) {
+        settle(); // one tap, one command
         long tapped = System.currentTimeMillis();
         try {
             JSONObject e = new JSONObject();

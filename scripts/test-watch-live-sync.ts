@@ -212,7 +212,7 @@ public final class LiveCheck {
     && lis.indexOf('TodayStore.save(this, json);') < lis.indexOf('TodayStore.phoneStarted(json)'))
   const follow = act.slice(act.indexOf('private boolean followPhoneStart()'), act.indexOf('private void showLift()'))
   check('W5. the screen follows it by the one rule (running OR unsaved, its busy screens), only when AUTO; joining marks it followed and starts as of the phone\'s start, never without heart permission',
-    /if \(phoneStartFollow\(WatchSync\.busyScreen\(screen\.name\(\), true\)\) != WatchSync\.FOLLOW_AUTO\) return false;\s*return joinPhoneStart\(\);/.test(follow)
+    /if \(phoneStartFollow\(WatchSync\.busyScreen\(cardioIsHome && !choosing\(\) \? "HOME" : screen\.name\(\), true\)\) != WatchSync\.FOLLOW_AUTO\) return false;\s*return joinPhoneStart\(\);/.test(follow)
     && /WatchSync\.phoneStartFollow\(TodayStore\.phoneStarted\(json\),[\s\S]{0,200}l\.running \|\| l\.unsaved, screenBusy,/.test(follow)
     && /!hasHeartPermission\(\)\) return false;/.test(follow) && /TodayStore\.followedStart\(this, started\);\s*if \(!WorkoutService\.startFromPhone\(this, s\.title, PhoneLink\.toWatch\(this, started\)\)\) \{[\s\S]{0,200}\}\s*showLift\(\);/.test(follow))
   // RE-REVIEW ITEM 1: a stopped screen is still `open`, and a foreground start from it crashed the app. Joining needs the

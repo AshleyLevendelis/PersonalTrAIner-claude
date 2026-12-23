@@ -2,6 +2,39 @@
 
 Newest first. One line each.
 
+- [ ] **THE WATCH APP RUN FOR REAL, AND EVERY FAULT IT SHOWED FIXED, 23 Dec 2026 on `claude/watch-real-tests-fixes`. A WATCH
+  rebuild; the phone app and the messages between them are unchanged, so either can be older. NOT merged.** The real
+  screens and services were run and drawn for the first time (135 tests, 29 failing on faults); the choices are the lead's.
+  - **Nothing in progress is lost.** Back from a run landed on "Start run", and a tap restarted its clock; cardio started
+    over an open lift became a run recorded as weights. Home now leads with the workout (name, clock, Continue); with a
+    lift open, cardio asks first; the service itself refuses a second start.
+  - **An app closed mid-workout** (Android, a crash, an update) loses nothing: kept on the watch every 10 s
+    (`WorkoutService.keep / restore / pickUp`), taken up again by the service (or by Android itself, `START_STICKY`) with
+    its real start, figures, zones, rounds, rest and pause. A run the watch has stopped recording ends at its last reading
+    and says so on Save; a lift carries on. An exercise left recording by nobody is ended when the app opens.
+  - **Past midnight** the session stays and is dated the day it began, whatever the phone sends. **Two workouts close
+    together**: the first's closing-down no longer closes the second, nor do its last readings count in it.
+  - **Whole buttons, at 44 mm, 40 mm and the largest text**: Skip rest and Finish workout with the question up, Start on
+    Home, the round timer's three controls (two over one). Words close up, then shrink, then take two lines; the watch's text
+    size is followed where a line has room. Touches go to the nearest control's 48 dp (`TouchLayout`), the look kept.
+  - **A second tap is the same tap**; a circuit-only day opens on it and a rest day is a day; a session arriving takes the
+    cardio screen's place; a paused or finished timer lets the screen sleep; the timer's buzz is an alarm; a session that
+    ended itself is there to save and tells the phone; "Not saved" looks it and keeps the workout; rounds ended early
+    survive a redraw; a hidden screen no longer redraws; the phone's reason for a refusal is said; messages show whole;
+    ambient is let go; heart rate is written every 30 s, not every second, with the phone away; help on an assisted
+    machine is not weight lifted; the route is recorded with the screen off on older watches; tiles in the app's colours,
+    saying the day as it is, with previews.
+  CSCS REVIEW: nothing prescribed changes. The summary's kilograms no longer count an assisted machine's help.
+  VERIFIED: `test:watch-real` (new, one command, about a minute; every screen measured, a cut or too-small control fails),
+  177 checks, and 74 mutations of the app all caught (ten only after a check was tightened); `test:watch-*`, `test:native-shell`, `test:phone-app`, `verify:watch-sets`, `verify:watch-own`, both builds, lint
+  0 errors. A STALE NOTE OF A GATE: a source check pinned to one line of a screen could not see any of these faults; the
+  run could see them all.
+  LEFT, named: after midnight the phone closes its own session and lists the watch's later sets for adding by hand (W9's
+  rule, unchanged); with "How did that feel?" up the answers and -15s / +15s share the room (about 35 and 31 dp); Cardio, Timers
+  and Discard are 32 dp or more, never mid-workout; tiles use the watch's own font. NOT PROVEN, his watch only: real heart rate and
+  GPS after a kill, whether Android restarts the service with the screen off, vibration, ambient on Samsung's own build.
+  NEW WORDS for him to sign off: "Finish it before your cardio?" and "Recording stopped at 20:13".
+
 - [x] **THE WEIGHTS, REST TIMER, CIRCUITS AND SCREENS BATCH JOINED AND CHECKED, 22 Dec 2026** (the four entries below).
   Four reviews of the join found faults (a failed weight coming back every session, an unfinished workout of his own
   cutting the weeks ahead, a circuit's score able to delete real sets, a swap's weight unlike the card's); each was fixed
