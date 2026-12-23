@@ -377,7 +377,8 @@ export async function mergeSwitches(profileId: string, patch: Record<string, unk
   try {
     const { data, error } = await supabase.from('fitness_profiles').select('*').eq('id', profileId).maybeSingle()
     const row = data as Record<string, unknown> | null
-    if (error || !row || !('notification_switches' in row)) return false
+    // Before its column the write is refused below; a row read without it (none saved yet) is still written.
+    if (error || !row) return false
     const held = row.notification_switches && typeof row.notification_switches === 'object' ? row.notification_switches as Record<string, unknown> : {}
     const { error: wrote } = await supabase.from('fitness_profiles').update({ notification_switches: { ...held, ...patch } }).eq('id', profileId)
     if (wrote && !isMissingColumnError(wrote, 'notification_switches')) console.warn('[coach] the setting did not save', wrote)

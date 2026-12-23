@@ -1688,7 +1688,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const profileId = profile.id
     const mark = () => {
       const id = takeTapped()
-      if (id) void markMomentAnswered(profileId, 'tapped', id)
+      if (id) void markMomentAnswered(profileId, 'tapped', id, getAppNow(profileId).getTime())
     }
     window.addEventListener(TAP_EVENT, mark)
     takeTapFromAddress()
@@ -3226,7 +3226,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const persistUserMessage = (text: string, sent: { id?: string; replyTo?: ReplyRef | null } = {}) => {
     if (!profile.id) return
     // Whatever he sends answers the coach's newest unprompted message of the last 12 hours (measurement, slice 1).
-    void markMomentAnswered(profile.id, 'replied')
+    void markMomentAnswered(profile.id, 'replied', null, getAppNow(profile.id).getTime())
     supabase.from('chat_messages').insert({
       // THE ID THE SCREEN ALREADY SHOWS, and a reply's quote with it (22 Nov 2026, chat-reply.ts), so a reply to this
       // message finds it, and the quote still reads after a reload.
@@ -9703,7 +9703,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       const id = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : undefined
       setMessages(prev => [...prev, { ...(id ? { id } : {}), role: 'user', content: READY_YES, status: 'complete', created_at: getAppNow(profile.id).toISOString() }])
       if (profile.id) {
-        void markMomentAnswered(profile.id, 'tapped', last.id ?? null)
+        void markMomentAnswered(profile.id, 'tapped', last.id ?? null, getAppNow(profile.id).getTime())
         supabase.from('chat_messages').insert({ ...(id ? { id } : {}), profile_id: profile.id, role: 'user', content: READY_YES, status: 'complete' })
           .then(({ error }) => { if (error) console.error('ready tap: insert failed -- this answer will not survive a reload', error) })
       }
@@ -12345,7 +12345,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
                                 <button
                                   type="button"
                                   data-testid="chat-reminder-shortcut"
-                                  onClick={() => { if (profile.id) void markMomentAnswered(profile.id, 'tapped', msg.id ?? null); openStripLink(msg.reminder!.shortcut!) }}
+                                  onClick={() => { if (profile.id) void markMomentAnswered(profile.id, 'tapped', msg.id ?? null, getAppNow(profile.id).getTime()); openStripLink(msg.reminder!.shortcut!) }}
                                   className="mt-1 inline-flex min-h-11 items-center rounded-full px-4 text-sm font-medium"
                                   style={{ border: '1px solid var(--primary)', color: 'var(--primary)', background: 'transparent' }}
                                 >

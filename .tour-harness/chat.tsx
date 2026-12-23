@@ -813,7 +813,9 @@ const dayStateSeed = (() => {
 ;(window as unknown as Record<string, unknown>).__dayState = { state: DAY_STATE, target: macros?.calories ?? null, eaten: ATE ? 630 : 0 }
 
 const db: Db = {
-  fitness_profiles: [{ ...profile, id: PROFILE_ID }],
+  // Somebody with a conversation behind them has been asked when they train (his 22 Dec 2026 brief), so a driver about
+  // something else does not meet that question first. verify:coach-messages sets its own switches.
+  fitness_profiles: [{ ...profile, id: PROFILE_ID, notification_switches: { training_time_asked_at: new Date(anchorNowMs() - 30 * 86400000).toISOString() } }],
   daily_metrics: [], exercise_set_logs: [...dayStateSeed.sets, ...finishedSets, ...earlierSets], workout_sessions: [...(earlierSets.length > 0 ? [{ id: 'ws-earlier', profile_id: PROFILE_ID, date: earlierSets[0].date, is_completed: true, felt: null }] : []), ...(TRAINED_BEFORE ? [{ id: 'ws-lastweek', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 6 * 86400000)), is_completed: true, felt: null }] : []), ...finishedSession, ...movedInSession, ...movedAwaySession, ...dayStateSeed.sessions], cardio_logs: new URLSearchParams(location.search).get('oldwalk') === '1' ? [{ id: 'c-oldwalk', user_id: PROFILE_ID, date: isoOf(anchorDate()), activity_name: 'Walk', duration_minutes: 5, intensity_rpe: 3, notes: null, completed_at: new Date(anchorNowMs() - 3 * 3600000).toISOString() }] : [],
   daily_steps: [], meal_events: [...dayStateSeed.meals, ...mealYesterday], meal_plan_picks: [], meal_plan_slots: topUpSeed.slots,
   favorite_meals: [], grocery_items: topUpSeed.list, load_suggestions: [], pending_actions: [],

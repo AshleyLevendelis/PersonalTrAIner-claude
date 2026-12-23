@@ -129,19 +129,17 @@ await shoot('reminders-not-live')
 // --- 2. After it: the ten switches -----------------------------------------------------
 console.log('  2. After it: which messages')
 await navigate('/?reminders=live', { permission: 'default', answer: 'granted' })
-const live = await until(sectionText, s => /up to 3 a day/.test(s))
-// HER RULING OF 4 NOV 2026, "Up to 3, spaced": the screen says both numbers, and never the old "once a day".
-check('2a. it says how often and when, in plain words', /up to 3 a day, at least 3 hours apart/.test(live) && !/once a day/.test(live) && /before 8am/.test(live) && /after 9pm/.test(live), live)
-const sw1 = await until(switches, v => Array.isArray(v) && v.length >= 12)
+const live = await until(sectionText, s => /up to 3 others a week/.test(s))
+// HIS 22 DEC 2026 BRIEF: at most one before and one after a session, and three others a week, never at night.
+check('2a. it says how often and when, in plain words', /at most one before and one after a session, and up to 3 others a week\./.test(live) && /before 8am/.test(live) && /after 9pm/.test(live), live)
+const sw1 = await until(switches, v => Array.isArray(v) && v.length >= 11)
 const moments = (sw1 ?? []).filter(s => s.id.startsWith('reminder-') && s.id !== 'reminder-coach_reply')
 // 6 NOV 2026: a coach REPLY has its own switch, on to begin with, beside the ten messages.
 const replySwitch = (sw1 ?? []).find(s => s.id === 'reminder-coach_reply')
 check('2b2. a switch for the coach\'s replies, in her words, on to begin with', replySwitch?.label === 'Message me when the coach replies' && replySwitch?.on === true, replySwitch)
-// 13 NOV 2026 (his strategy, slice 2): twelve. The streak and the quiet-week check went; the comeback, the open door,
-// the Saturday review and Sunday's plan the week came in, each switchable.
-// 25 Nov 2026: fourteen, with the clash warning and the pattern.
-check('2b. fourteen message switches, each named for what arrives', moments.length === 14 && moments.every(s => s.label && s.label.length > 10), moments.map(s => s.label))
-check('2c. ...all on to begin with (her ruling)', moments.length === 14 && moments.every(s => s.on), moments)
+check('2b. ten message switches, each named for what arrives, the old names gone',
+  moments.length === 10 && moments.every(s => s.label && s.label.length > 10) && !moments.some(s => /plan_week|meal_not_logged|beat_target|missed_yesterday/.test(s.id)) && moments.some(s => s.label === 'Before a session: what to aim for'), moments.map(s => s.label))
+check('2c. ...all on to begin with (her ruling)', moments.length === 10 && moments.every(s => s.on), moments)
 const pushAsked0 = await ev('window.__push?.asked')
 check('2d. loading the screen never raised the permission prompt', pushAsked0 === 0, { asked: pushAsked0, stubError: await ev('window.__pushStubError ?? null') })
 const rows = await ev(`[...document.querySelectorAll('${SECTION} [role="switch"]')].map(s => Math.round(s.closest('div').getBoundingClientRect().height))`)
@@ -150,12 +148,12 @@ await ev(`document.querySelector('${SECTION}')?.scrollIntoView({ block: 'start' 
 await wait(200)
 await shoot('reminders-live')
 
-await tap('#reminder-missed_yesterday')
-const afterTap = await until(switches, v => v?.find(s => s.id === 'reminder-missed_yesterday')?.on === false)
-check('2f. turning one off shows it off', afterTap?.find(s => s.id === 'reminder-missed_yesterday')?.on === false, afterTap)
-const stored = await until(() => db(`db.fitness_profiles[0].notification_switches`), v => v && v.missed_yesterday === false)
-check('2g. ...and it is SAVED on her profile, as that one key', stored?.missed_yesterday === false && Object.values(stored ?? {}).filter(v => v === false).length === 1, stored)
-check('2h. ...while the others stay on', (afterTap ?? []).filter(s => s.id.startsWith('reminder-') && s.id !== 'reminder-missed_yesterday').every(s => s.on), afterTap)
+await tap('#reminder-session_not_logged')
+const afterTap = await until(switches, v => v?.find(s => s.id === 'reminder-session_not_logged')?.on === false)
+check('2f. turning one off shows it off', afterTap?.find(s => s.id === 'reminder-session_not_logged')?.on === false, afterTap)
+const stored = await until(() => db(`db.fitness_profiles[0].notification_switches`), v => v && v.session_not_logged === false)
+check('2g. ...and it is SAVED on her profile, under both stored names it answers to, so neither comes back', stored?.session_not_logged === false && stored?.missed_yesterday === false && Object.values(stored ?? {}).filter(v => v === false).length === 2, stored)
+check('2h. ...while the others stay on', (afterTap ?? []).filter(s => s.id.startsWith('reminder-') && s.id !== 'reminder-session_not_logged').every(s => s.on), afterTap)
 // Close and reopen: the section remounts and reads the switches back from the
 // profile row, so a switch that only lived in React state would come back on.
 await ev(`document.querySelector('[data-slot="dialog-close"], button[aria-label="Close"]')?.click()`)
@@ -165,35 +163,41 @@ await until(() => ev(`!!document.querySelector('[data-slot="dialog-content"]')`)
 await ev(`(() => { document.querySelector('[data-profile-sheet]') && document.querySelector('[data-profile-back]')?.click(); setTimeout(() => document.querySelector('[data-profile-row="Reminders"]')?.click(), 200) })()`)
   await wait(300)
 const reread = await until(switches, v => Array.isArray(v) && v.length >= 8)
-check('2i. closing and reopening Profile reads it back off', reread?.find(s => s.id === 'reminder-missed_yesterday')?.on === false && reread.filter(s => s.id.startsWith('reminder-')).length === 15, reread)
+check('2i. closing and reopening Profile reads it back off', reread?.find(s => s.id === 'reminder-session_not_logged')?.on === false && reread.filter(s => s.id.startsWith('reminder-')).length === 11, reread)
 
-// --- 2j. HOW OFTEN: her ruling of 6 Nov 2026, "Three levels" ----------------------------------------------
+// --- 2j. HOW OFTEN: two levels (his 22 Dec 2026 brief), and when they usually train ---------------------------
 const freq = () => ev(`[...document.querySelectorAll('${SECTION} [data-testid="reminders-frequency"] [role="radio"]')].map(b => { const r = b.getBoundingClientRect(); return { f: b.dataset.frequency, on: b.getAttribute('aria-checked') === 'true', text: b.textContent.replace(/\\s+/g, ' ').trim(), h: Math.round(r.height), inView: r.top >= 0 && r.bottom <= innerHeight } })`)
-const f0 = await until(freq, v => Array.isArray(v) && v.length === 3)
-check('2j. three choices: Light (1 a day), Normal (up to 3 a day), Lots (up to 5 a day)',
-  JSON.stringify((f0 ?? []).map(x => x.text)) === JSON.stringify(['Light1 a day', 'Normalup to 3 a day', 'Lotsup to 5 a day']), f0)
+const f0 = await until(freq, v => Array.isArray(v) && v.length === 2)
+check('2j. two choices: around my sessions, or those and up to 3 a week',
+  JSON.stringify((f0 ?? []).map(x => x.text)) === JSON.stringify(['Around my sessionsbefore and after them', 'Normalplus up to 3 a week']), f0)
 await backToRows()
 const rowLive = await until(rowValue, v => /,/.test(v ?? ''))
-check('2j0. live, the Profile row says the level: "Normal, up to 3 a day"', /^Reminders\s*Normal, up to 3 a day$/.test(rowLive ?? ''), rowLive)
+check('2j0. live, the Profile row says the level', /^Reminders\s*Normal, plus up to 3 a week$/.test(rowLive ?? ''), rowLive)
 await openReminders()
 check('2k. ...Normal chosen to begin with, each a 44px tap target', (f0 ?? []).find(x => x.on)?.f === 'normal' && (f0 ?? []).filter(x => x.on).length === 1 && (f0 ?? []).every(x => x.h >= 44), f0)
 await tap('[data-frequency="light"]')
 const f1 = await until(freq, v => v?.find(x => x.on)?.f === 'light')
 const storedLight = await until(() => db(`db.fitness_profiles[0].notification_switches`), v => v && v.frequency === 'light')
-check('2l. tapping Light chooses it, and it is SAVED on her profile', f1?.find(x => x.on)?.f === 'light' && storedLight?.frequency === 'light', { f1, storedLight })
-// RE-ANCHORED 7 Nov 2026 (whole-app QA walk): one message a day has no "hours apart" to keep, so Light no longer says it.
-check('2m. ...and the sentence follows it: "1 a day", never "up to 3", and no spacing for a single message', /1 a day, and never before/.test(await sectionText()) && !/hours apart/.test(await sectionText()) && !/— up to 3 a day/.test(await sectionText()), await sectionText())
-check('2n. ...without touching a switch she set', storedLight?.missed_yesterday === false, storedLight)
-await tap('[data-frequency="lots"]')
-const storedLots = await until(() => db(`db.fitness_profiles[0].notification_switches`), v => v && v.frequency === 'lots')
-check('2o. Lots: saved, and said as "up to 5 a day"', storedLots?.frequency === 'lots' && /up to 5 a day, at least 3 hours apart/.test(await sectionText()), await sectionText())
+check('2l. tapping Around my sessions chooses it, and it is SAVED on her profile', f1?.find(x => x.on)?.f === 'light' && storedLight?.frequency === 'light', { f1, storedLight })
+check('2m. ...and the sentence follows it: no others a week', /one after a session\. Never before/.test(await sectionText()) && !/others a week/.test(await sectionText()), await sectionText())
+check('2n. ...without touching a switch she set', storedLight?.session_not_logged === false, storedLight)
 await backToRows()
-const rowLots = await rowValue()
-check('2o2. ...and the Profile row says the level just chosen, "Lots, up to 5 a day", without a reload', /Lots, up to 5 a day/.test(rowLots), rowLots)
+const rowLight = await rowValue()
+check('2o. ...and the Profile row says the level just chosen, without a reload', /Around my sessions, before and after them/.test(rowLight), rowLight)
 await openReminders()
-await ev(`document.querySelector('${SECTION} [data-testid="reminders-frequency"]')?.scrollIntoView({ block: 'center' })`)
+const usual = () => ev(`(document.querySelector('${SECTION} [data-testid="reminders-usual"]')?.textContent ?? '').replace(/\\s+/g, ' ').trim()`)
+check('2p. when she usually trains is said first, with the four answers', /^No usual training time yet\.MorningLunchtimeEveningIt varies$/.test(await usual()), await usual())
+await tap('[data-training-time="evening"]')
+const told = await until(() => db(`db.fitness_profiles[0].notification_switches`), v => v && v.training_time?.answer === 'evening')
+check('2q. tapping Evening saves it, keeps the other settings, and the line says so', told?.training_time?.answer === 'evening' && told?.frequency === 'light' && told?.session_not_logged === false && /You told me evenings\./.test(await until(usual, v => /told me/.test(v))), [told, await usual()])
+await ev(`document.querySelector('${SECTION} [data-testid="reminders-usual"]')?.scrollIntoView({ block: 'start' })`)
 await wait(200)
 await shoot('reminders-frequency')
+await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 740, deviceScaleFactor: 1, mobile: true })
+await wait(300)
+await ev(`document.querySelector('${SECTION} [data-testid="reminders-usual"]')?.scrollIntoView({ block: 'start' })`)
+await shoot('reminders-frequency-360')
+await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
 await tap('[data-frequency="normal"]')
 await until(() => db(`db.fitness_profiles[0].notification_switches`), v => v && v.frequency === 'normal')
 
@@ -219,7 +223,7 @@ check('3g. ...and the server no longer has this phone', (await db(`(db.push_subs
 // --- 4. The honest dead ends --------------------------------------------------------------
 console.log('  4. When the phone cannot be reached')
 await navigate('/?reminders=live', { permission: 'denied', answer: 'denied' })
-await until(sectionText, s => /up to 3 a day/.test(s))
+await until(sectionText, s => /up to 3 others a week/.test(s))
 const blockedPhone = await until(() => switches().then(v => v?.find(s => s.id === 'reminders-phone')), v => v?.disabled === true)
 const blockedText = await sectionText()
 check('4a. a refused permission: the switch is not offered as if it worked', blockedPhone?.disabled === true && blockedPhone?.on === false, blockedPhone)
@@ -230,7 +234,7 @@ check('4d. ...while the message switches still work (they follow her to other ph
 
 await send('Emulation.setUserAgentOverride', { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1' })
 await navigate('/?reminders=live', { permission: 'default', answer: 'granted' })
-await until(sectionText, s => /up to 3 a day/.test(s))
+await until(sectionText, s => /up to 3 others a week/.test(s))
 const iosPhone = await until(() => switches().then(v => v?.find(s => s.id === 'reminders-phone')), v => v?.disabled === true)
 const iosText = await sectionText()
 check('4e. an iPhone in the browser: no dead switch', iosPhone?.disabled === true, iosPhone)
@@ -271,7 +275,7 @@ const stubApp = (platform, withPlugin) => send('Page.addScriptToEvaluateOnNewDoc
 if (stubId) { await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: stubId }); stubId = null }
 let appStub = (await stubApp('android', true)).result?.identifier
 await navigate('/?reminders=live', null)
-await until(sectionText, s => /up to 3 a day/.test(s))
+await until(sectionText, s => /up to 3 others a week/.test(s))
 const appPhone = await until(() => switches().then(v => v?.find(s => s.id === 'reminders-phone')), v => v && v.disabled === false)
 const appText = await sectionText()
 check('6a. Android app: the phone switch is offered, off', appPhone?.disabled === false && appPhone?.on === false, appPhone)
@@ -291,7 +295,7 @@ check('6f. tapping again turns it off, and the server forgets this phone', appOf
 await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: appStub })
 appStub = (await stubApp('ios', false)).result?.identifier
 await navigate('/?reminders=live', null)
-await until(sectionText, s => /up to 3 a day/.test(s))
+await until(sectionText, s => /up to 3 others a week/.test(s))
 const iosApp = await until(() => switches().then(v => v?.find(s => s.id === 'reminders-phone')), v => v?.disabled === true)
 const iosAppText = await sectionText()
 check('6g. iPhone app: no dead switch, and it says the iPhone app is not built yet (not "this browser")',

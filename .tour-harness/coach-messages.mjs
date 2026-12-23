@@ -289,6 +289,15 @@ await open({ rows: merge({ chat_messages: talked }, history('18:30'), shortToday
 got = await settle()
 check('the coach\'s own words go when its server passes them', got[0]?.text === words && got[0].marker.detail.by === 'coach', got)
 
+console.log('\nThe button lights with the chat shut; a birthday\n')
+await open({ rows: merge(history('18:30'), shortToday('18:30')), switches: asked }, { clock: '19:40', query: 'seed=nudge' })
+got = await settle()
+await wait(800)
+check('a message written while they are on another tab lights the chat button', got.length === 1 && (await ev(`!!document.querySelector('[data-testid="chat-attention-dot"], [data-testid="chat-unread-ring"]')`)), got.map(m => m.text))
+await open({ rows: merge({ chat_messages: talked }, history('18:30')), switches: asked }, { clock: '12:00', query: 'bday=today' })
+got = await settle()
+check('on their birthday the first message wishes them well', got.length === 1 && got[0].marker.moment === 'birthday' && /happy birthday/i.test(got[0].text), got.map(m => m.text))
+
 console.log(`\n${ran} checks ran, ${failures} failed.`)
 ws.close(); chrome.kill(); server.close()
 process.exit(failures > 0 ? 1 : 0)
