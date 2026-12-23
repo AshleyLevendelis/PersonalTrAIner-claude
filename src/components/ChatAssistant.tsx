@@ -75,7 +75,6 @@ import { stuckLifts, lowProtein, tirednessBuilding, coachPatternLines, prescript
 import { stuckLiftReads, weekKindOf } from '@/lib/progression-reads'
 import { workoutWhen } from '@/lib/workout-when'
 import { progressionFactLine } from '@/lib/progression-options'
-import { daysSinceMomentSaid } from '@/lib/chat-history-merge'
 import { loadChatSummary, saveChatSummaryLocally, messagesToSummarise, nextSummary, type ChatSummary } from '@/lib/chat-summary'
 import { isMissingColumnError } from '@/lib/missing-column'
 import { attentionReasons, nextSeenAttention, hasUnseenAttention, hasUnreadCoachMessage, waitingOnAnswer, loadSeenAttention, saveSeenAttention } from '@/lib/chat-unread'
@@ -279,23 +278,19 @@ import { CONDITIONING_BUTTONS, asksSportConditioning, isConditioningAdd } from '
 /** The app's own kind for "Add these to my plan" under its conditioning answer; built as a cardio-session card. */
 const CONDITIONING_WEEK_KIND = 'app_conditioning_week'
 import { asksWhatToday, todayAnswer, safetyAnswerWhenDown, COACH_DOWN_LINE, COACH_ERROR_LINE, COACH_OFFLINE_LINE } from '@/lib/coach-down-answer'
-import { pickOpener, sessionMovements, missedYesterdayFrom, readLastOrdinaryKind, rememberOrdinaryKind, PLAN_UNKNOWN_TEXT, type Opener } from '@/lib/coach-opener'
+import { sessionMovements, missedYesterdayFrom, emptyChatGreeting } from '@/lib/coach-opener'
 import { cleanReplyText, applyMessageBreaks, ACTION_TAG_RE, QUICK_REPLIES_RE } from '@/lib/reply-text'
 import { rowToMessage, addServerMessages } from '@/lib/chat-history-merge'
 import { historyWithReply, offerAnsweredBy, replyActionData, replyRefFor, findReplyTarget, type ReplyRef } from '@/lib/chat-reply'
 import { replyGestures } from '@/components/chat/reply-gestures'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { recordMomentSent, markMomentAnswered, type MomentLogRow, type MomentDetail } from '@/lib/moment-log'
+import { markMomentAnswered } from '@/lib/moment-log'
 import { TAP_EVENT, noteTapped, takeTapped, takeTapFromAddress } from '@/lib/notification-tap'
-import {
-  pickNudge, nudgeKeys, keysCoveredByOpener, loadNudgeStore, saveNudgeStore,
-  rememberNudge, rememberWithoutSpeaking, pickUnprompted, keysSaidByMarkers, helloKey, openerSkips,
-  type NudgeInput, type NudgeStore,
-  RED_FLAG_CHECKIN_MOMENT,
-} from '@/lib/coach-nudge'
-import { momentsToRaise, dailyCap, aheadFacts, type NotificationSettings, type MomentFacts } from '@/lib/coach-moments'
-import { loadSwitches, saveSwitches, frequencyOf, frequencyLabel } from '@/lib/coach-reach-out'
-import { turnDownFor } from '@/lib/engagement'
+import { TRAINING_TIME_CHIPS, type Finding } from '@/lib/coach-decide'
+import type { SpeakInput } from '@/lib/coach-app'
+import type { SleepFlag } from '@/lib/sleep-nights'
+import type { RecoveryFlag } from '@/lib/heart-trends'
+import { getActiveSessionRecord } from '@/lib/active-session-store'
 
 const TRAILING_BRACKET_RE = /\[(?:ACTION|QUICK_REPLIES|BREAK)[^\]]*$/i
 const PAGE_SIZE = 20
@@ -316,15 +311,11 @@ const COACH_GRADIENT = 'linear-gradient(180deg, color-mix(in oklab, var(--primar
  * accurate opener and an immediate wrong one.
  */
 const OPENER_MAX_WAIT_MS = 2500
-// How long the chat waits for the coach to write the opener in its own words
-// (her ruling 6 Nov 2026, "Coach writes, app checks") before the fixed one shows.
+// The coach's turn waits for what changed to settle: it is never on the way to the first paint.
+const COACH_TURN_DELAY_MS = 800
+// How long the chat waits for the coach to write a message in its own words
+// (her ruling 6 Nov 2026, "Coach writes, app checks") before the fact's own sentence goes.
 const OPENER_COACH_WAIT_MS = 4500
-
-/** The question a set of tap-buttons answers: the opener's last sentence, when it is a question. */
-function openerQuestion(text: string): string | null {
-  const last = text.trim().split(/(?<=[.!?])\s+/).pop() ?? ''
-  return last.endsWith('?') ? last.replace(/^.*\s—\s/, '') : null
-}
 
 // Chat round 2, item 2 — the model splits a reply into consecutive sent
 // messages with a [BREAK] line. Collapsed here into a blank-line paragraph
@@ -675,19 +666,6 @@ interface ChatAssistantProps {
   pendingLoadSuggestions?: string[]
 }
 
-/**
- * The hour past which "today's session" reads as done rather than upcoming,
- * per preferred_time. Shared by the synchronous fallback greeting and the
- * composed opener (coach-opener.ts) so the two can never disagree about
- * whether a session is behind them.
- */
-const SESSION_PASSED_CUTOFF: Record<string, number> = {
-  morning: 13, midday: 16, evening: 21, night: 23, varies: 22,
-}
-function sessionCutoffHour(preferredTime: string | undefined): number {
-  return SESSION_PASSED_CUTOFF[preferredTime || 'morning'] || 22
-}
-
 /** The coach tools that rebuild the rest of the plan; each card is finished by finishRebuildCard. */
 const REBUILD_CARD_KINDS = new Set(['propose_schedule_change', 'propose_session_length', 'propose_running_goal', 'propose_style_change', 'propose_goal_change', 'propose_concurrent_activity', 'propose_cardio_days', 'propose_enjoyed_training'])
 /** The rebuild cards whose Undo writes weeks back THEN a setting: a retry after the setting's save failed must finish. */
@@ -805,51 +783,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     return name ? `Hey ${name}` : `Hey`
   }
 
-  const initialGreetingDetail = (): string => {
-    // THE PLAN HAS NOT ARRIVED, WHICH IS NOT THE SAME AS A REST DAY. This is
-    // the distinction coach-opener.ts made on 7 Sep and this function did not,
-    // and this is the sentence Ashley actually saw: `exercisePlan` is `[]` on
-    // every cold load (App.tsx:111), so `find` returned undefined, and the
-    // fallback below announced a rest day on a training day, at 0ms, before a
-    // single read had resolved. Measured 8 Sep in .tour-harness/opener-race.mjs.
-    //
-    // An empty plan here NEVER means "no plan": App keeps a trainee without one
-    // in onboarding, so anyone rendering this screen has one.
-    if (exercisePlan.length === 0) return PLAN_UNKNOWN_TEXT
-
-    // getAppNow for the same reason as firstRunSessionBrief below: this decides
-    // which session the opener names, and the app has one notion of today.
-    const now = getAppNow(profile.id)
-    const hour = now.getHours()
-    const dayName = now.toLocaleDateString('en-US', { weekday: 'long' })
-    // THE WEEK SHE IS IN, not the plan's first (29 Oct 2026): after a change of training days the greeting named
-    // week 1's session for today, or called a training day a rest day. Worked out from the props here, because this
-    // runs while the component is still being drawn, before the live-week lookup further down exists.
-    const greetWeek = getActiveMesocycleWeek(planCreatedAt ?? profile.created_at, now, mesocycle.length > 0 ? mesocycle.length : 4)
-    const greetDays = mesocycle.find(w => w.week_number === greetWeek)?.days ?? exercisePlan
-    const todaySession = greetDays.find(d => d.day === dayName)
-    const cutoff = sessionCutoffHour(profile.preferred_time)
-
-    // A ROW WITH NO EXERCISES IS NOT A SESSION (1 Nov 2026): Home and todayPlan both ask exercises.length.
-    if (todaySession && todaySession.exercises.length > 0) {
-      const movements = sessionMovements(todaySession.exercises)
-      // PAST THE HOUR, ASK WHETHER IT HAPPENED — never "today was X. How'd it go?" (1 Nov 2026). This bubble
-      // is drawn before any log has been read, so it cannot know a session happened; the composed opener
-      // that replaces it does, and says "How'd it go?" only then.
-      if (hour >= cutoff) {
-        return `did today's ${todaySession.focus} happen?`
-      }
-      return `today's ${todaySession.focus}: ${movements}. Feeling good for it?`
-    }
-    return `it's a rest day on your plan. How's the recovery going?`
-  }
-
   /**
    * When day one actually is, for the first-run opener.
    *
-   * Separate from initialGreetingDetail because the two answer different
-   * questions. That one greets a RETURNING user, for whom "it's a rest day —
-   * how's the recovery going?" is a fair thing to say. For someone who
+   * Separate from the returning greeting because the two answer different
+   * questions. That one only says hello. For someone who
    * finished onboarding ninety seconds ago it is not: there is no recovery
    * yet, and the one thing they want to know is when they start. So a
    * brand-new user whose first training day is not today gets pointed at it
@@ -887,11 +825,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
 
     const today = sessionOn(now)
     if (today) {
-      // Same per-preference cutoff the returning-user greeting uses, for the
-      // same reason: past the hour someone trains, "starts today" is a push
-      // rather than a welcome.
-      const cutoff: Record<string, number> = { morning: 13, midday: 16, evening: 21, night: 23, varies: 22 }
-      const past = now.getHours() >= (cutoff[profile.preferred_time || 'morning'] || 22)
+      // Late at night "starts today" is a push rather than a welcome. When they train is not known on day one, and
+      // nothing is assumed about it (his 22 Dec 2026 brief).
+      const past = now.getHours() >= 22
       return { ...brief(today), when: past ? 'whenever' : 'today' }
     }
 
@@ -904,7 +840,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     return null
   }
 
-  const buildInitialGreeting = (): string => `${greetName()} — ${initialGreetingDetail()}`
+  // AN EMPTY CHAT STILL GREETS HIM, unsaved, and says nothing about today (his 22 Dec 2026 brief: what the coach
+  // has to say unprompted is a message with a fact behind it, or nothing).
+  const buildInitialGreeting = (): string => `${greetName()} — ${emptyChatGreeting(getAppNow(profile.id).getHours())}`
 
   // Lazy init: restore the last-seen conversation from the synchronous
   // localStorage mirror instantly, before the (async, fire-and-forget-backed)
@@ -1099,7 +1037,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   // HEART RATE (his "Build 1, 2 and 3 now", 25 Nov 2026; health-heart.ts readHeartPicture): what the coach is told, and
   // a raised resting heart rate for the opener. Empty with no watch or strap.
   const [heartContext, setHeartContext] = useState('')
-  const [heartRecovery, setHeartRecovery] = useState<{ line: string; since: string; kind?: 'sleep' } | null>(null)
+  // Read on the phone only, never stored or sent: what a message before today's session may be about.
+  const [sleepFlag, setSleepFlag] = useState<SleepFlag | null>(null)
+  const [restingFlag, setRestingFlag] = useState<RecoveryFlag | null>(null)
   // AN EASY SESSION THAT RAN HARD (his pick "A", 26 Nov 2026; heart-trends.ts easyRanHard): today's and yesterday's
   // cardio with a heart figure, read with the heart picture; the plan's side is asked of the week at render.
   const [heartRecentCardio, setHeartRecentCardio] = useState<{ date: string; activity_name: string; duration_minutes: number; avg_heart_rate: number; max_heart_rate: number | null }[]>([])
@@ -1473,8 +1413,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     return () => { cancelled = true }
   }, [activeSession.ready, activeSession.date, activeSession.logs.length, profile.id])
 
-  // THE OPENER'S INPUTS. Everything below feeds coach-opener.ts, which picks
-  // the one thing the first bubble says. The live week's days come from the
+  // WHAT TODAY HOLDS, for the coach's context and the first-run introduction. The live week's days come from the
   // same resolution buildContext uses further down; the week strip's own day
   // states supply "was yesterday missed", so the chat can never disagree with
   // the strip about that.
@@ -1509,6 +1448,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   // A WEEKLY WORKOUT'S "INSTEAD" DAYS FOLLOW THE PLAN (the lead's second review, N9): when the plan changes (a rebuild, a
   // change of training days), a future day it stood in for whose session has changed or gone gets its plan day back; his
   // workout stays on it as a workout of his own (designer-swaps.ts). Nothing happens for anyone without such a day.
+  // Changes whenever the plan does (a swap, a removal, a rebuild): the coach's turn is asked again.
+  const planRevisionRef = useRef(0)
+  const planRevision = useMemo(() => ++planRevisionRef.current, [mesocycle, exercisePlan])
   const planShape = useMemo(() => JSON.stringify(mesocycle.map(w => (w.days ?? []).map(d => [d.day, d.focus]))), [mesocycle])
   // ONLY ONCE THE MOVES ARE READ (H7, 19 Dec 2026): a day a session was moved onto reads as its plain plan day until the
   // week's moves arrive, so a recheck run before then would clear a valid mark on a moved day.
@@ -1693,126 +1635,30 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const nextSessionAfterToday = () =>
     nextSessionAfter({ date: activeSession.date, plan: liveWeekDays, moves: movesAround, mesocycle, planCreatedAt: planCreatedAt ?? profile.created_at })
 
-  const composeOpener = (skip: { feel: boolean; missed: boolean; recovery?: boolean } = { feel: false, missed: false }): Opener => {
-    // Named "tomorrow" when it is, otherwise by its day — the opener's own
-    // wording rule, applied to the shared walk above.
-    const upcoming = nextSessionAfterToday()
-    const tomorrowSession = upcoming
-      ? { dayName: upcoming.isTomorrow ? 'tomorrow' : upcoming.dayName, focus: upcoming.focus, lead: upcoming.lead }
-      : null
-    const opener = pickOpener({
-      hour: getAppNow(profile.id).getHours(),
-      cutoffHour: sessionCutoffHour(profile.preferred_time),
-      awaitingFeel: feelContext?.awaiting && !skip.feel
-        ? { date: feelContext.awaiting.date, day: feelContext.awaiting.day, isToday: feelContext.awaiting.date === activeSession.date }
-        : null,
-      missedYesterday: skip.missed ? null : missedYesterday,
-      breakDays: breakStatus.band !== 'none' ? breakStatus.daysAway : null,
-      planKnown,
-      movedTo: todayMovedTo ? { dayName: todayMovedTo.dayName } : null,
-      todaySession: todayPlan ? { focus: todayPlan.focus, movements: movementsOf(todayPlan) } : null,
-      todayLogged: activeSession.logs.some(l => !l.is_warmup) || trainedTodayFacts(activeSession.date).trainedToday,
-      tomorrowSession,
-      // ONE REAL THING WORTH NOTICING, or nothing. Built from facts the
-      // proactive read already holds, so this costs no extra query — and
-      // null when there is nothing, because a "noticed" line invented to
-      // fill a rotation slot is the app making small talk about a fact it
-      // does not have.
-      noticed: noticedFact(),
-      lastOrdinaryKind: readLastOrdinaryKind(profile.id ?? ''),
-      // RAISED ONCE PER RUN through the coach's said-once memory: the run's key, once spoken, is skipped (openerSkips).
-      recovery: heartRecovery && !skip.recovery ? { line: heartRecovery.line, kind: heartRecovery.kind } : null,
-    })
-    return opener
-  }
-
-  /**
-   * THE "SOMETHING IT NOTICED" OPENER'S SUBJECT.
-   *
-   * A personal best outranks a streak because it is the more specific fact,
-   * and specificity is the whole difference between a coach who is paying
-   * attention and one making conversation. Both are read off the same
-   * proactive data Home draws from, so the two can never disagree.
-   *
-   * THE UNIT COMES FROM THE PHRASEBOOK. Two other lines in this file printed
-   * `${pr.weightKg}kg` and would have said "0kg" for a bodyweight best — the
-   * same defect fixed on three screens on 17 Sep 2026 and still live here.
-   */
-  const noticedFact = (): { text: string; chips?: string[] } | null => {
-    const pr = proactiveData?.recentPRs[0]
-    if (pr) {
-      return {
-        // THE DAY IT HAPPENED (1 Nov 2026): a best stays in this list for a week, so undated it read as
-        // something she had just done. And the streak counts SESSIONS (her 17 Oct ruling), never days.
-        text: `nice one on ${pr.exerciseName} — ${bestFor(pr.exerciseName, bestReadingOf(pr.metric, pr.value, pr.setReps))} ${whenSaid(pr.date, activeSession.date)} is a best. How's it feeling?`,
-        chips: ['How am I doing so far?'],
-      }
-    }
-    // WEEKS ON PLAN, never a run (his 13 Nov 2026 ruling, weekly consistency in place of the streak).
-    const onPlan = proactiveData?.weeksOnPlan
-    if (onPlan && onPlan.onPlan >= 3) {
-      return {
-        text: `${weeksOnPlanSentence(onPlan)}. How are you holding up?`,
-        chips: ['How am I doing so far?'],
-      }
-    }
-    return null
-  }
-
   // ---------------------------------------------------------------------------
-  // THE COACH SPEAKING FIRST, MID-CONVERSATION (coach-nudge.ts).
-  //
-  // The opener above only ever runs on an EMPTY chat — one untouched greeting,
-  // nothing sent. Once there is a conversation, loadChatHistory restores it and
-  // until 7 Sep 2026 the coach added nothing new to it, ever. Ashley: "i want
-  // the chat to start conversation unprompted based off events such as a
-  // completed workout or upcoming workout, etc."
-  //
-  // Same inputs as the opener, deliberately: the two must never disagree about
-  // what happened. What differs is only WHERE the sentence goes.
+  // THE COACH SPEAKING FIRST (his brief of 22 Dec 2026, "Coach messages that actually coach";
+  // docs/plans/coach-messages-that-coach.md). ONE DECISION for the chat and the phone (coach-decide.ts): a real fact
+  // behind every message, at the right time, at most one waiting, or silence. The app's side of it is coach-app.ts:
+  // this screen is always mounted, so it is where the facts are worked out, sent ahead and said. Everything here runs
+  // after the chat is on screen, and nothing waits for it.
   // ---------------------------------------------------------------------------
-  // THE ONE ZONE SCALE (B5): the coach's "easy ran hard" reads the same zones as the summary and the cardio card.
-  // The hello WAITS for it (the lead's review 1b): decided mid-read it would differ by network timing. With no signal
-  // the in-memory profile's age estimate stands in, as before B5.
+  // THE ONE ZONE SCALE (B5): "easy ran hard" reads the same zones as the summary and the cardio card.
   const zoneRead = useZoneBasisRead(profile.id, activeSession.date, !zonesBarred(profile.health_conditions), profile)
   const zoneScale = zoneRead.basis
   const zonesReading = zoneRead.state === 'reading'
-  const nudgeInput: NudgeInput = {
+  // Heart rate is never judged for someone with a health condition or pregnancy ticked (no maximum is passed).
+  const effortGap = easyRanHard({
+    logs: heartRecentCardio,
+    plannedOn: date => { const a = trainingWeek.days.find(d => d.date === date)?.session?.plannedActivity; return a ? { activity: a.activity, targetRpe: a.targetRpe ?? null } : null },
+    zoneScale,
     today: activeSession.date,
-    hour: getAppNow(profile.id).getHours(),
-    cutoffHour: sessionCutoffHour(profile.preferred_time),
-    planKnown,
-    awaitingFeel: feelContext?.awaiting
-      ? { date: feelContext.awaiting.date, day: feelContext.awaiting.day, isToday: feelContext.awaiting.date === activeSession.date }
-      : null,
-    missedYesterday: missedYesterday ? { date: yesterdayDate, ...missedYesterday } : null,
-    recentPR: proactiveData?.recentPRs[0] ?? null,
-    weeksOnPlan: proactiveData?.weeksOnPlan?.onPlan ?? 0,
-    todaySession: todayPlan ? { focus: todayPlan.focus, movements: movementsOf(todayPlan) } : null,
-    todayLogged: activeSession.logs.some(l => !l.is_warmup) || trainedTodayFacts(activeSession.date).trainedToday,
-    // The birthday wish (his 9 Nov request), from the date of birth he picked; none for an age typed instead.
-    birthdayToday: isBirthday(profile.date_of_birth, activeSession.date),
-    recovery: heartRecovery,
-    // Heart rate is never judged for someone with a health condition or pregnancy ticked (no maximum is passed).
-    effortGap: easyRanHard({
-      logs: heartRecentCardio,
-      plannedOn: date => { const a = trainingWeek.days.find(d => d.date === date)?.session?.plannedActivity; return a ? { activity: a.activity, targetRpe: a.targetRpe ?? null } : null },
-      zoneScale,
-      today: activeSession.date,
-    }),
-  }
-  // A ref as well as the value, because the opener finalises from inside a
-  // setTimeout: the closure it captured could be several data arrivals old by
-  // the time it burns the keys it covered, and burning the wrong key is a
-  // message said twice or never.
-  const nudgeInputRef = useRef(nudgeInput)
-  nudgeInputRef.current = nudgeInput
+  })
 
   // THE WATCH'S ONCE-A-DAY MENTION (his ruling 28 Nov 2026, "Mention it once, in its daily message"): the workouts
-  // Home offers under "From your watch", read once a day for the day's first unprompted message (watch-mention.ts).
+  // Home offers under "From your watch", read once a day. It rides on the next message that goes, never one of its own.
   const watchOffersRef = useRef<Awaited<ReturnType<typeof readWatchOffers>>>([])
   const [watchMentionStore, setWatchMentionStore] = useState(() => readWatchMentioned(profile.id ?? ''))
-  // The day's first message waits for this read (as it waits for the heart read), so the mention is not lost to a race.
+  // The message waits for this read (as it waits for the heart read), so the mention is not lost to a race.
   const [watchRead, setWatchRead] = useState(false)
   useEffect(() => {
     if (!profile.id) return
@@ -1826,10 +1672,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     return () => { live = false }
   }, [profile.id, activeSession.date])
 
-  // HER REMINDER SETTINGS (Profile → Reminders): the frequency caps every unprompted message of the day, and a
-  // message she switched off there is not said in the chat either. Read again when she comes back to the app.
-  const [reminderSettings, setReminderSettings] = useState<NotificationSettings>({})
-  // THE CLOCK MOVES ON WHILE THE APP SITS OPEN: an evening moment is checked again every ten minutes and on return.
+  // THE CLOCK MOVES ON WHILE THE APP SITS OPEN: what may be said is asked again every ten minutes and on return.
   const [clockTick, setClockTick] = useState(0)
   useEffect(() => {
     const bump = () => { if (document.visibilityState === 'visible') setClockTick(t => t + 1) }
@@ -1837,12 +1680,6 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     document.addEventListener('visibilitychange', bump)
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', bump) }
   }, [])
-  useEffect(() => {
-    if (!profile.id) return
-    let cancelled = false
-    loadSwitches(profile.id).then(r => { if (!cancelled) setReminderSettings(r.switches) }).catch(() => {})
-    return () => { cancelled = true }
-  }, [profile.id, clockTick])
   // A TAPPED NOTIFICATION IS AN ANSWER (22 Dec 2026): from the service worker, the phone app or a cold start's address.
   useEffect(() => {
     if (!profile.id) return
@@ -1856,115 +1693,15 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     mark()
     return () => window.removeEventListener(TAP_EVENT, mark)
   }, [profile.id])
-  // THE COACH TURNS ITSELF DOWN (his strategy, 13 Nov 2026, slice 2, docs/plans/coach-rhythm.md §2e): when the same
-  // message has gone unanswered three times running, the daily limit drops a level and the coach says so, once. Read
-  // from the moment log (slice 1), so before its migration there is nothing to read and nothing changes.
-  const turnDownCheckedRef = useRef(false)
-  useEffect(() => {
-    if (!profile.id || !historyLoaded || turnDownCheckedRef.current) return
-    turnDownCheckedRef.current = true
-    const profileId = profile.id
-    void (async () => {
-      try {
-        // On the app's clock (the phone's, outside a test page), so the harness's fixed day can drive it.
-        const nowMs = getAppNow(profileId).getTime()
-        const since = new Date(nowMs - 60 * 86400000).toISOString()
-        const [{ data, error }, settings] = await Promise.all([
-          supabase.from('coach_moment_log').select('*').eq('user_id', profileId).gte('sent_at', since),
-          loadSwitches(profileId).then(r => r.switches),
-        ])
-        if (error) return
-        const verdict = turnDownFor((data ?? []) as MomentLogRow[], frequencyOf(settings), settings.frequency_dropped_at, nowMs)
-        if (!verdict) return
-        const next: NotificationSettings = { ...settings, frequency: verdict.to, frequency_dropped_at: new Date(nowMs).toISOString() }
-        if (await saveSwitches(profileId, next) !== 'saved') return
-        setReminderSettings(next)
-        const text = turnedDownLine(frequencyLabel(verdict.to).name as 'Light' | 'Normal')
-        const { data: row } = await supabase.from('chat_messages')
-          .insert({ profile_id: profileId, role: 'assistant', content: text, status: 'complete', action_data: { source: 'reminder', moment: 'turned_down', shortcut: null } })
-          .select('id').maybeSingle()
-        if (!row?.id) return
-        setMessages(prev => [...prev, { id: row.id as string, role: 'assistant', content: text, status: 'complete', created_at: new Date(nowMs).toISOString(), reminder: { moment: 'turned_down', shortcut: null } }])
-      } catch { /* a check that could not run changes nothing */ }
-    })()
-  }, [profile.id, historyLoaded])
-  // WHETHER SHE LOGS MEALS AT ALL (anything in the fortnight before today), the phone's own test: the evening
-  // "nothing logged" line is never said to somebody who has never logged a meal.
-  const [logsMeals, setLogsMeals] = useState(false)
-  useEffect(() => {
-    if (!profile.id) return
-    let cancelled = false
-    const today = activeSession.date
-    void supabase.from('meal_events').select('date').eq('profile_id', profile.id)
-      .lt('date', today).gte('date', addDays(today, -14)).is('voided_at', null).limit(1)
-      .then(({ data }) => { if (!cancelled) setLogsMeals((data ?? []).length > 0) })
-    return () => { cancelled = true }
-  }, [profile.id, activeSession.date])
-  // THE PHONE'S MOMENT FACTS, from what this screen already holds, so a moment reads the same in either place.
-  // Events the chat raises itself (the feel question, a missed day, today's session) are its own; the block review
-  // and the raise-the-weights offer have their own cards; a quiet week is the opener's welcome back.
-  const momentFacts: MomentFacts | null = proactiveData && planKnown ? {
-    localHour: getAppNow(profile.id).getHours(),
-    awaitingFeel: false,
-    plannedToday: !!todayPlan && !todayMovedTo,
-    loggedToday: nudgeInput.todayLogged,
-    missedYesterday: false,
-    daysSinceAnyLog: null,
-    // The weekly rhythm (his strategy, 13 Nov 2026): the Saturday review and Sunday's plan-the-week, from the same
-    // week Home counts.
-    weekday: getAppNow(profile.id).getDay(),
-    weekSessionsDone: proactiveData.weekSessions?.done ?? 0,
-    weekSessionsPlanned: proactiveData.weekSessions?.planned ?? 0,
-    blockJustEnded: false,
-    beatTargetPending: false,
-    mealsAccountedToday: proactiveData.mealsAccountedToday ?? 0,
-    logsMeals,
-    proteinEatenToday: proactiveData.hasNutritionTargets ? proactiveData.proteinEaten : 0,
-    proteinTargetG: proactiveData.hasNutritionTargets ? proactiveData.proteinTarget : 0,
-    name: profile.display_name || null,
-    // WHAT IS COMING UP (25 Nov 2026): today's session by name, a clash with a hard class, a pattern; the same days
-    // Home sends the server (days-ahead.ts), read by the same function the server uses.
-    ...aheadFacts(proactiveData.ahead ?? null, proactiveData.today),
-    daysSincePatternSaid: daysSinceMomentSaid(messages, 'pattern_spotted', proactiveData.today),
-  } : null
-  const momentFactsInputRef = useRef(momentFacts)
-  momentFactsInputRef.current = momentFacts
 
-  const nudgeStoreRef = useRef<NudgeStore | null>(null)
-  const nudgeStore = (): NudgeStore => {
-    if (nudgeStoreRef.current == null) {
-      nudgeStoreRef.current = profile.id ? loadNudgeStore(profile.id) : { said: [], lastAt: 0 }
-    }
-    return nudgeStoreRef.current
-  }
-  const writeNudgeStore = (next: NudgeStore) => {
-    nudgeStoreRef.current = next
-    if (profile.id) saveNudgeStore(profile.id, next)
-  }
-
-  // The indicator on the chat tab. THREE reasons now, not two: the same two
-  // kinds the opener marks `attention: true` (asserted equal to pickOpener's
-  // own rule in test-coach-opener.ts, so the tab and the bubble cannot
-  // disagree), plus a coach reply the trainee has not seen yet — Ashley,
-  // 6 Sep 2026, "whenever there is a new unread message from the coach, in
-  // addition to the existing post-workout feedback and missed-training
-  // prompts".
-  //
-  // Each reason carries the identity of the thing wanting an answer, so two
-  // of them can be live at once without either hiding the other. What counts
-  // as unread, what is seen, and what survives a reload are all in
-  // chat-unread.ts; this only feeds it the three facts and reports the verdict.
-  const activeAttention = attentionReasons({
-    awaitingFeelDate: feelContext?.awaiting?.date ?? null,
-    missedYesterdayDay: missedYesterday?.dayName ?? null,
-    messages,
-  })
+  // The indicator on the chat tab: a coach message they have not seen, and nothing else (chat-unread.ts). A finished
+  // session or a missed day lights it only when there is a message about it.
+  const activeAttention = attentionReasons({ messages })
   const [seenAttention, setSeenAttention] = useState<string | null>(() => (profile.id ? loadSeenAttention(profile.id) : null))
   useEffect(() => {
     // NOT BEFORE THE HISTORY IS IN (13 Nov 2026, Ashley: "I'm not getting proactive messages"). On a phone with
     // nothing stored, the seed ("what is on screen now has been read") ran on the EMPTY transcript before the history
-    // arrived, so yesterday's reply then read as unread and the coach kept quiet until the chat was opened: the hello
-    // never lit the button. Seeding on the loaded transcript is what the seed always meant.
+    // arrived, so yesterday's reply then read as unread. Seeding on the loaded transcript is what the seed always meant.
     if (!historyLoaded) return
     setSeenAttention(prev => nextSeenAttention(prev, activeAttention, chatVisible))
   }, [activeAttention, chatVisible, historyLoaded])
@@ -1980,145 +1717,143 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasAttention])
 
-  // THE UNPROMPTED MESSAGE ITSELF.
-  //
-  // Written to chat_messages rather than composed in memory like the opener,
-  // and that is the load-bearing decision here. A row means a real id, which
-  // means chat-unread.ts counts it as an unread coach reply and lights the
-  // button — AND that the next one is blocked until she has seen it. One
-  // mechanism does both jobs, so there is no second rule about how often the
-  // coach may speak that could drift out of step with the indicator.
-  //
-  // The five guards, each for its own reason:
-  //   - a brand-new account gets the first-run introduction and nothing else;
-  //   - a reply in flight must not be interleaved with;
-  //   - unlike the opener, NOTHING IS ON SCREEN WAITING for this, so it waits
-  //     for the real data instead of guessing on a 2.5s deadline;
-  //   - a conversation that is exactly one bubble with no database id IS the
-  //     opener, which has already said its one thing;
-  //   - and never twice unanswered.
-  const nudgeInFlightRef = useRef(false)
-  // Declared here, beside the decision that reads them; refreshFromServer (below) holds the count. See its note.
+  // THE COACH DOES NOT SPEAK WHILE THE CHAT IS BEING RE-READ (his phone, 26 Nov 2026): refreshFromServer holds the count.
   const refreshingRef = useRef(0)
   const [refreshedTick, setRefreshedTick] = useState(0)
-  useEffect(() => {
-    if (!profile.id || nudgeInFlightRef.current) return
-    if (!historyLoaded || isFirstEverChat !== false || isLoading) return
-    if (!proactiveData || !feelContext || trainingWeek.loading || !planKnown || !heartLoaded || zonesReading) return
-    if (messages.length === 0) return
-    if (messages.length === 1 && !messages[0].id) return
-    if (hasUnreadCoachMessage(messages, seenAttention)) return
-    // NOT WHILE THE CHAT IS BEING RE-READ (refreshFromServer): what the phone's reminders already said is not in yet.
-    if (refreshingRef.current > 0) return
-    // NEVER OVER A QUESTION SHE IS IN THE MIDDLE OF ANSWERING. hasUnreadCoachMessage
-    // covers the case where she has not looked yet; this covers the case where she
-    // has — a proposal card open for confirmation, or a clarification waiting on a
-    // choice. Speaking under either buries the thing that needs an answer and moves
-    // the quick replies onto a different question.
-    // Only while it is still open (waitingOnAnswer): an offer left untapped days ago is no longer a question.
-    if (waitingOnAnswer(messages, nudgeInputRef.current.today, Date.now(), getLocalDateString)) return
-    if (!watchRead) return
 
-    // HELLO + MORE MOMENTS (her ruling 7 Nov 2026): one decision over the day's events, the daily hello and the
-    // phone's time-of-day moments, capped by her Light / Normal / Lots setting. Every unprompted message is a chat
-    // row carrying the reminder marker, the server's included, so today's rows are the day's count.
-    const now = getAppNow(profile.id).getTime()
-    const today = nudgeInputRef.current.today
-    const unprompted = messages.filter(m => m.role === 'assistant' && m.reminder && m.created_at
-      && getLocalDateString(new Date(m.created_at)) === today)
-    const momentsSaidToday = unprompted.map(m => m.reminder!.moment)
-    const lastRowAt = unprompted.reduce((t, m) => Math.max(t, new Date(m.created_at!).getTime()), 0)
-    const keys = nudgeKeys(nudgeInputRef.current)
-    const said = [...nudgeStore().said, ...keysSaidByMarkers(keys, momentsSaidToday)]
-    const facts = momentFactsInputRef.current
-    const redFlag = readRedFlag(profile.id)
-    const pick = pickUnprompted({
-      now, today,
-      cap: dailyCap(reminderSettings.frequency),
-      unpromptedToday: unprompted.length,
-      lastUnpromptedAt: Math.max(nudgeStore().lastAt, lastRowAt),
-      momentsSaidToday, said,
-      event: pickNudge(nudgeInputRef.current, said),
-      greeting: greetName(),
-      hello: () => {
-        // Never a question already asked today or before and left unanswered (openerSkips).
-        const opener = composeOpener(openerSkips(keys, said))
-        return { text: `${greetName()} — ${opener.text}`, chips: opener.chips, kind: opener.kind }
-      },
-      moments: facts ? momentsToRaise(facts, { ...reminderSettings, plan_paused_since: profile.plan_paused_since ?? null }, now) : [],
-      paused: !!profile.plan_paused_since,
-      redFlag: redFlag ? { mode: unpromptedAfterRedFlag(redFlag, now), checkIn: { text: RED_FLAG_WORDS.checkin(greetName()), chips: RED_FLAG_WORDS.checkinChips, key: `red-flag-checkin:${redFlag.at}` } } : undefined,
-    })
-    if (!pick) return
-
-    nudgeInFlightRef.current = true
-    const profileId = profile.id
-    void (async () => {
+  /** The coach's own words for a fact, or null with why: the fact's sentence goes then (coach-says.ts). */
+  const askCoachMoment: SpeakInput['write'] = async (finding, on) => {
+    const fixed = (why: string) => ({ text: null as unknown as string, by: 'fixed' as const, why })
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // THE WAIT IS A HARD LIMIT, not a hope that the network obeys a cancel.
+    const late = new Promise<ReturnType<typeof fixed>>(done => { timer = setTimeout(() => { controller.abort(); done(fixed('timeout')) }, OPENER_COACH_WAIT_MS) })
+    const ask = (async () => {
       try {
-        // THE HELLO IN THE COACH'S OWN WORDS when its server passes them (her 6 Nov "Coach writes, app checks"),
-        // else the app's fixed sentence. Events and moments keep their fixed words.
-        let text = pick.text
-        // WHO WROTE IT (22 Dec 2026): events and moments are fixed by design; only the hello asks the coach.
-        let detail: MomentDetail = { by: 'fixed', why: 'by_design' }
-        let watchMention: { ids: string[]; line: string } | null = null
-        if (pick.fromOpener) {
-          const chips = pick.chips.length > 0 ? pick.chips : null
-          const { text: coachText, ...written } = await askCoachOpener(pick.text, chips ? openerQuestion(pick.text) : null, !!chips)
-          text = coachText ?? pick.text
-          detail = written
-        }
-        // THE FIRST UNPROMPTED MESSAGE THE APP SAVES TODAY (the hello, an event standing in for it, or a moment; a row the
-        // reminders' server wrote does not use it up, the lead's review MUST 1): a watch workout new to the coach is said
-        // here, once, never as a message of its own.
-        if (mayMentionToday(readWatchMentioned(profileId), nudgeInputRef.current.today)) {
-          const w = withWatchMention(text, watchOffersRef.current, readWatchMentioned(profileId).ids, nudgeInputRef.current.today)
-          text = w.text
-          watchMention = w.mention
-        }
-        // The chips ride on the row (25 Nov 2026), so the easy out is still there after a reload.
-        const marker = { source: 'reminder', moment: pick.moment, shortcut: pick.shortcut, ...(pick.chips.length > 0 ? { chips: pick.chips } : {}), detail }
-        const { data, error } = await supabase
-          .from('chat_messages')
-          .insert({ profile_id: profileId, role: 'assistant', content: text, status: 'complete', action_data: marker })
-          .select('id')
-          .maybeSingle()
-        if (error || !data?.id) {
-          // The coach stays silent rather than showing a message that would
-          // vanish on the next reload and would never light the button. The
-          // keys stay UNBURNT, so nothing is lost — it is said next time. Only
-          // the quiet period is started, so a database refusing writes is not
-          // retried on every render.
-          console.error('coach nudge: insert failed -- staying silent rather than posting a message that would vanish on reload', error)
-          writeNudgeStore({ ...nudgeStore(), lastAt: now })
-          return
-        }
-        if (watchMention) { rememberWatchMention(profileId, watchMention.ids, watchMention.line, nudgeInputRef.current.today); setWatchMentionStore(readWatchMentioned(profileId)) }
-        // MEASUREMENT (his strategy, 13 Nov 2026, slice 1): every unprompted message is kept apart from the chat.
-        void recordMomentSent(profileId, { moment: pick.moment, surface: 'chat', chatMessageId: data.id as string, sentAt: new Date().toISOString(), detail })
-        let store = rememberNudge(nudgeStore(), pick.keys, now)
-        if (pick.fromOpener && pick.openerKind) {
-          // The hello IS the opener: advance its rotation and burn what it spoke for, as the first bubble does.
-          rememberOrdinaryKind(profileId, pick.openerKind as Opener['kind'])
-          store = rememberWithoutSpeaking(store, keysCoveredByOpener(pick.openerKind, keys, pick.openerKind === 'noticed'))
-        }
-        writeNudgeStore(store)
-        if (pick.moment === RED_FLAG_CHECKIN_MOMENT && redFlag) writeRedFlag(profileId, { ...redFlag, checkedIn: true })
-        setMessages(prev => [...prev, {
-          id: data.id as string,
-          role: 'assistant',
-          content: text,
-          status: 'complete',
-          created_at: new Date(now).toISOString(),
-          reminder: { moment: pick.moment, shortcut: pick.shortcut },
-          quickReplies: pick.chips.length > 0 ? pick.chips : undefined,
-        }])
-        setQuickRepliesDismissed(false)
-      } finally {
-        nudgeInFlightRef.current = false
+        const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat-gemini`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'moment', moment: { finding, ...on, name: profile.display_name || null }, context: { profile_id: profile.id || '' } }),
+          signal: controller.signal,
+        })
+        // A server from before this asks for a message and refuses (400): the fact's own sentence.
+        if (!res.ok) return fixed(`http_${res.status}`)
+        const data = await res.json().catch(() => null) as { text?: unknown; by?: unknown; why?: unknown } | null
+        if (data?.by === 'coach' && typeof data.text === 'string' && data.text.trim()) return { text: data.text.trim(), by: 'coach' as const }
+        return fixed(typeof data?.why === 'string' && data.why ? data.why : 'not given')
+      } catch {
+        return fixed(controller.signal.aborted ? 'timeout' : 'error')
       }
     })()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile.id, historyLoaded, isFirstEverChat, isLoading, proactiveData, feelContext, trainingWeek.loading, planKnown, messages, seenAttention, clockTick, reminderSettings, logsMeals, heartLoaded, refreshedTick, watchRead, zonesReading])
+    const words = await Promise.race([ask, late])
+    clearTimeout(timer)
+    return words
+  }
+
+  // ONE TURN AT A TIME, and whatever changed meanwhile gets one more.
+  const coachRunningRef = useRef(false)
+  const coachPendingRef = useRef(false)
+  const [coachAgain, setCoachAgain] = useState(0)
+  /** When they usually train, in words, for the coach's own context. */
+  const usualSaidRef = useRef('not known')
+  const coachTurnRef = useRef<() => Promise<void>>(async () => {})
+  coachTurnRef.current = async () => {
+    if (!profile.id) return
+    if (coachRunningRef.current) { coachPendingRef.current = true; return }
+    coachRunningRef.current = true
+    const profileId = profile.id
+    try {
+      const { coachTurn } = await import('@/lib/coach-app')
+      const now = getAppNow(profileId)
+      const record = getActiveSessionRecord(profileId, activeSession.date)
+      const redFlag = readRedFlag(profileId)
+      const flagMode = redFlag ? unpromptedAfterRedFlag(redFlag, now.getTime()) : 'normal'
+      const paused = !!profile.plan_paused_since
+      const planned = proactiveData?.weekSessions ?? null
+      // NEVER WHILE: the first-run introduction is showing, a reply is on its way, or the chat is being re-read.
+      const speak: SpeakInput | null = isFirstEverChat !== false || isLoading || refreshingRef.current > 0 ? null : {
+        openOffer: waitingOnAnswer(messages, activeSession.date, now.getTime(), getLocalDateString),
+        introDone: true,
+        // The birthday wish (his 9 Nov request), from the date of birth he picked; none for an age typed instead.
+        birthdayToday: isBirthday(profile.date_of_birth, activeSession.date),
+        redFlagCheckIn: redFlag && flagMode === 'checkin' ? {
+          id: 'red_flag_checkin', kind: 'red_flag_checkin', subject: 'red-flag', state: String(redFlag.at), asks: true,
+          data: { text: RED_FLAG_WORDS.checkin(greetName()) }, chips: RED_FLAG_WORDS.checkinChips,
+        } as Finding : null,
+        write: askCoachMoment,
+        decorate: text => {
+          if (!mayMentionToday(readWatchMentioned(profileId), activeSession.date)) return { text, commit: () => {} }
+          const w = withWatchMention(text, watchOffersRef.current, readWatchMentioned(profileId).ids, activeSession.date)
+          return { text: w.text, commit: () => { if (w.mention) { rememberWatchMention(profileId, w.mention.ids, w.mention.line, activeSession.date); setWatchMentionStore(readWatchMentioned(profileId)) } } }
+        },
+      }
+      const result = await coachTurn({
+        profileId, profile: poolProfile, mesocycle, exercisePlan, planCreatedAt: planCreatedAt ?? profile.created_at!, now,
+        zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        today: { finished: activeSession.status === 'finished', finishedAtIso: record?.finishedAtIso ?? null, logs: activeSession.logs, prBaseline: record?.prSnapshotAtStart ?? null },
+        adaptationsKnown,
+        week: planned, recentBests: proactiveData?.recentPRs ?? [],
+        proteinTargetG: proactiveData?.hasNutritionTargets ? proactiveData.proteinTarget : null,
+        sleep: sleepFlag, resting: restingFlag, effortGap,
+        foodQuiet: fatLossQuietNow(profileId, now.getTime()),
+        quiet: paused || flagMode === 'quiet',
+        speak,
+      })
+      usualSaidRef.current = result.usualSaid
+      const sent = result.sent
+      if (!sent) return
+      if (sent.moment === 'red_flag_checkin' && redFlag) writeRedFlag(profileId, { ...redFlag, checkedIn: true })
+      setMessages(prev => (prev.some(m => m.id === sent.id) ? prev : [...prev, {
+        id: sent.id, role: 'assistant' as const, content: sent.content, status: 'complete' as const, created_at: sent.createdAt,
+        reminder: { moment: sent.moment, shortcut: sent.shortcut }, quickReplies: sent.chips.length > 0 ? sent.chips : undefined,
+      }]))
+      setQuickRepliesDismissed(false)
+    } catch (err) {
+      // The screen for it could not be fetched, say: nothing is said.
+      console.warn('[coach] no turn', err)
+    } finally {
+      coachRunningRef.current = false
+      if (coachPendingRef.current) { coachPendingRef.current = false; setCoachAgain(n => n + 1) }
+    }
+  }
+  // WHEN: on opening, when a session starts, finishes or has its last set logged, when the plan changes or a day is
+  // moved or swapped, when anything is written, every ten minutes and on return. Not on every set of a running session.
+  const coachKey = [
+    activeSession.date, activeSession.status, activeSession.status === 'running' ? '' : activeSession.logs.length,
+    todayPlan ? todayPlan.exercises.every(e => activeSession.setsFor(e.id ?? getExerciseId(e.name), e.name).length >= e.sets) : '',
+    planRevision, chatMovesKey, trainingWeek.days.map(d => d.state).join(','), dataVersion, ownWriteVersion,
+    mesocycle.length, clockTick, refreshedTick, coachAgain, isLoading,
+  ].join('|')
+  const coachReady = !!profile.id && historyLoaded && isFirstEverChat !== null && !!proactiveData && !!feelContext
+    && !trainingWeek.loading && planKnown && heartLoaded && !zonesReading && watchRead && activeSession.ready && mesocycle.length > 0
+  useEffect(() => {
+    if (!coachReady) return
+    const t = setTimeout(() => { void coachTurnRef.current() }, COACH_TURN_DELAY_MS)
+    return () => clearTimeout(t)
+  }, [coachReady, coachKey])
+
+  /** "Got it" and the training-time answers are taken by the app: no coach turn. */
+  const answerInApp = async (msg: ChatMessage, chip: string) => {
+    setMessages(prev => prev.map(m => (m.id === msg.id ? { ...m, quickReplies: undefined } : m)))
+    const profileId = profile.id
+    if (!profileId || !msg.id) return
+    const at = getAppNow(profileId).getTime()
+    const told = TRAINING_TIME_CHIPS.find(c => c.chip === chip)
+    if (msg.reminder?.moment === 'ask_time' && told) {
+      const { mergeSwitches } = await import('@/lib/coach-app')
+      if (!(await mergeSwitches(profileId, { training_time: { answer: told.answer, at: new Date(at).toISOString() } }))) {
+        // Not saved: the answers come back to be tapped again, and it says so.
+        setMessages(prev => [...prev.map(m => (m.id === msg.id ? { ...m, quickReplies: msg.quickReplies } : m)), { role: 'assistant' as const, content: didNotSave('That'), status: 'complete' as const, created_at: new Date(at).toISOString() }])
+        return
+      }
+      setOwnWriteVersion(v => v + 1)
+    }
+    void markMomentAnswered(profileId, 'tapped', msg.id, at)
+    // The buttons do not come back after a reload.
+    const { data } = await supabase.from('chat_messages').select('action_data').eq('id', msg.id).maybeSingle()
+    const held = (data as { action_data?: Record<string, unknown> | null } | null)?.action_data
+    if (held) await supabase.from('chat_messages').update({ action_data: { ...held, chips: [] } }).eq('id', msg.id).eq('profile_id', profileId)
+  }
 
   // One-shot finalization of the synchronous fallback greeting once we know
   // (a) whether this is a genuinely first-ever conversation (no prior
@@ -2135,18 +1870,14 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const openerFinalizedRef = useRef(false)
   const openerDeadlineRef = useRef<number | null>(null)
   useEffect(() => {
-    if (openerFinalizedRef.current || !historyLoaded || isFirstEverChat == null || messages.length !== 1) return
+    // ONLY THE FIRST-RUN INTRODUCTION replaces the seeded greeting: an empty chat that is not a first one keeps it.
+    if (openerFinalizedRef.current || !historyLoaded || !isFirstEverChat || messages.length !== 1) return
     if (messages[0].role !== 'assistant' || messages[0].content !== seededGreetingRef.current) return
 
     const finalize = () => {
       if (openerFinalizedRef.current) return
       openerFinalizedRef.current = true
 
-      const recentPR = proactiveData?.recentPRs[0]
-      const detail = initialGreetingDetail()
-      const scheduleLine = recentPR
-        ? `${greetName()} — nice PR on ${recentPR.exerciseName} at ${bestFor(recentPR.exerciseName, bestReadingOf(recentPR.metric, recentPR.value, recentPR.setReps))} ${whenSaid(recentPR.date, activeSession.date)}. ${detail.charAt(0).toUpperCase()}${detail.slice(1)}`
-        : buildInitialGreeting()
       // Chat round 2, item 1 — a brand-new user meets someone, rather than
       // opening a tool. Several short messages instead of one block: who this
       // is, what it'll do for them (in plain language, NOT a feature list),
@@ -2159,7 +1890,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // chips both live in first-run-intro.ts, with the reasoning for each;
       // this only turns them into ChatMsg rows. CHIPS SHOW RATHER THAN TELL,
       // which is what keeps the how-to-use-it half out of the prose.
-      if (isFirstEverChat) {
+      {
         const shape = planShapeFromMesocycle(mesocycle)
         const startDay = getLocalDateString(new Date(planCreatedAt ?? profile.created_at ?? getAppNow(profile.id)))
         const sinceStart = Math.max(0, daysBetween(startDay, activeSession.date))
@@ -2171,48 +1902,6 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         return
       }
 
-      // RETURNING USER — the one thing worth saying first (coach-opener.ts),
-      // composed from real state rather than the calendar alone: an
-      // unreviewed session outranks a missed day outranks today's session
-      // outranks a rest day. The PR line, when there is one, still leads.
-      // Chips are keyed to the kind and are SENT on tap, so each is a
-      // complete sentence; the how-did-it-feel kind carries none, per
-      // Ashley's ruling that the answer there should be a sentence, not a tap.
-      const opener = composeOpener()
-      // ONE MECHANISM FOR THE PR, NOT TWO. A recent best used to be glued in
-      // front of WHATEVER the opener said — so it stacked onto a missed-day
-      // line, and from 17 Sep 2026 it would have said the same PR twice, once
-      // as the prefix and once as the rotation's "noticed" opener. It is now
-      // one of the three things the coach may open with, and nothing else.
-      const content = `${greetName()} — ${opener.text}`
-      void scheduleLine
-      // IN THE COACH'S OWN WORDS (her ruling 6 Nov 2026, "Coach writes, app
-      // checks"): the app has chosen what to say; the coach says it, and its
-      // server checks every word. The placeholder greeting stays on screen
-      // meanwhile, so nothing is blank, and the fixed opener shows if the coach
-      // is slow or its words fail a check. Buttons keep their question: the
-      // coach must end on it word for word, or the fixed opener is used.
-      const chips = opener.chips.length > 0 ? opener.chips : undefined
-      void askCoachOpener(content, chips ? openerQuestion(content) : null, !!chips).then(({ text: coach }) => {
-        // NO WATCH LINE HERE (the lead's review MUST 1): this bubble is never saved, so a mention in it would be lost on
-        // reload while counted as made. The app's next saved unprompted message carries it.
-        setMessages(prev => (prev.length === 1 && prev[0].role === 'assistant' && prev[0].content === seededGreetingRef.current
-          ? [{ role: 'assistant', content: coach ?? content, status: 'complete', created_at: new Date().toISOString(), quickReplies: chips, ...(opener.kind === 'training_today' ? { opensSession: true } : {}) }]
-          : prev))
-      })
-      // ADVANCE THE ROTATION, so the next conversation opens differently.
-      // After setMessages rather than before: a bubble that never rendered
-      // should not count as something the coach said.
-      rememberOrdinaryKind(profile.id ?? '', opener.kind)
-      // The opener has now said its one thing, so coach-nudge.ts must not say
-      // it again the moment she replies. Burnt WITHOUT starting the quiet
-      // period: she opened the chat herself, so this bubble is not an
-      // interruption and must not delay one that would be.
-      // And it is today's hello (her 7 Nov "Hello + more moments"): no second greeting today.
-      writeNudgeStore(rememberWithoutSpeaking(
-        nudgeStore(),
-        [...keysCoveredByOpener(opener.kind, nudgeKeys(nudgeInputRef.current), opener.kind === 'noticed'), helloKey(nudgeInputRef.current.today)],
-      ))
     }
 
     // Wait for what the opener reads — the dashboard aggregate, the feel
@@ -2438,7 +2127,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       setHeartRecentCardio(picture.recentCardio)
       // TWO SHORT NIGHTS make the same offer (sleep-nights.ts). Read on the phone only, and only with its switch on.
       // A raised resting heart rate comes first where both are true: one offer of a lighter day, never two.
-      let sleepFlag: { line: string; since: string; kind: 'sleep' } | null = null
+      let nights: SleepFlag | null = null
       if (isPhoneApp()) {
         try {
           const { readSleepPicture } = await import('@/lib/health-sleep')
@@ -2446,10 +2135,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           const now = getAppNow(profile.id)
           const sleep = await readSleepPicture(getLocalDateString(now), now)
           setSleepContext(sleep ? sleepContextForCoach(sleep) : '')
-          if (sleep?.flag) sleepFlag = { line: sleep.flag.line, since: `sleep-${sleep.flag.since}`, kind: 'sleep' }
+          nights = sleep?.flag ?? null
         } catch { /* the coach is told nothing about sleep */ }
       }
-      setHeartRecovery(picture.recovery ? { line: picture.recovery.line, since: picture.recovery.since } : sleepFlag)
+      setRestingFlag(picture.recovery ?? null)
+      setSleepFlag(nights)
     }).catch(() => { /* the coach is told nothing about heart rate */ }).finally(() => setHeartLoaded(true))
     const pid = profile.id
     const seq = ++recentLogsSeqRef.current
@@ -2749,7 +2439,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         weight_kg: effectiveWeightKg,
         activity_level: profile.activity_level,
         fitness_goal: profile.fitness_goal,
-        preferred_time: profile.preferred_time,
+        preferred_time: usualSaidRef.current,
         // What the coach needs to judge equipment quality when IT picks a
         // replacement (pain swaps, "give me something different") — was
         // never sent, so a swap-preference rule referencing it would have
@@ -3207,55 +2897,6 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   /** How this turn's request ended, from the card it still carries or the note left when the card's view was dropped. */
   const turnOutcomeOf = (m: ChatMessage): TurnOutcome | null =>
     m.pendingAction ? outcomeOfCard(m.pendingAction.status, pendingWindowPassed(m.pendingAction.expiresAt)) : m.outcome ?? null
-
-  /**
-   * THE OPENER IN THE COACH'S OWN WORDS, or a null `text` (use the fixed one)
-   * with why, for the moment log (22 Dec 2026). Never
-   * throws and never waits past OPENER_COACH_WAIT_MS. Sends only the fixed
-   * opener and the two facts its check needs: her part of the day and whether
-   * she has trained today.
-   */
-  const askCoachOpener = async (fixed: string, question: string | null, needsQuestion: boolean): Promise<{ text: string | null } & MomentDetail> => {
-    const fixedBecause = (why: string) => ({ text: null, by: 'fixed' as const, why })
-    if (needsQuestion && !question) return fixedBecause('no question')
-    const controller = new AbortController()
-    let timer: ReturnType<typeof setTimeout> | undefined
-    // THE WAIT IS A HARD LIMIT, not a hope that the network obeys a cancel: an
-    // answer that lands after it is dropped whatever the request does (a run
-    // where the cancel was ignored put late words over the fixed opener).
-    const late = new Promise<{ text: null } & MomentDetail>(done => { timer = setTimeout(() => { controller.abort(); done(fixedBecause('timeout')) }, OPENER_COACH_WAIT_MS) })
-    const ask = (async (): Promise<{ text: string | null } & MomentDetail> => {
-      try {
-        const now = getAppNow(profile.id)
-        const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chat-gemini`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            mode: 'opener',
-            // TODAY'S CARD AS SHOWN (3 Dec 2026): the only exercises, muscles and kit the opener may name.
-            opener: { fixed, question, training: { session: todayPlan?.focus ?? null, exercises: (await import('@/lib/days-ahead')).cardExercisesOf(todayPlan) } },
-            context: {
-              profile_id: profile.id || '',
-              current_part_of_day: partOfDay(now.getHours()),
-              trained_today: trainedTodayFacts(getLocalDateString(now)).trainedToday,
-            },
-          }),
-          signal: controller.signal,
-        })
-        if (!res.ok) return fixedBecause(`http_${res.status}`)
-        const data = await res.json().catch(() => null) as { opener?: unknown; why?: unknown } | null
-        if (typeof data?.opener === 'string' && data.opener.trim()) return { text: data.opener.trim(), by: 'coach' as const }
-        // An older server sends no reason.
-        return fixedBecause(typeof data?.why === 'string' && data.why ? data.why : 'not given')
-      } catch {
-        return fixedBecause(controller.signal.aborted ? 'timeout' : 'error')
-      }
-    })()
-    const words = await Promise.race([ask, late])
-    clearTimeout(timer)
-    return words
-  }
-
 
   // THE TURN'S FACTS, READ TOGETHER (his "make it fast", 17 Nov 2026). These were four reads one after another, and the
   // reply placeholder was saved before any of them started. Now the independent ones run at once, and sendMessage
@@ -9770,9 +9411,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     if (!failed && finalStatus === 'complete' && isRedFlagTurn(userText, cleanedText) && profile.id) {
       const state = redFlagStateAt(getAppNow(profile.id).getTime())
       writeRedFlag(profile.id, state)
-      const next = { ...reminderSettings, quiet_until: new Date(state.until).toISOString() }
-      setReminderSettings(next)
-      void saveSwitches(profile.id, next).catch(() => {})
+      // Read fresh and merged, so no other setting is written over.
+      const pid = profile.id
+      void import('@/lib/coach-app').then(m => m.mergeSwitches(pid, { quiet_until: new Date(state.until).toISOString() }))
       const wasRunning = activeSession.status === 'running'
       if (wasRunning) await activeSession.finishSession().catch(() => null)
       else if (activeSession.restEndsAt) activeSession.dismissRest()
@@ -10042,6 +9683,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const handleQuickReply = (text: string) => {
     if (isLoading) return
     if (navigator.vibrate) navigator.vibrate(10)
+    // "GOT IT" AND THE TRAINING-TIME ANSWERS ARE THE APP'S (his 22 Dec 2026 brief): no coach turn, one tap clears it.
+    const newest = messages[messages.length - 1]
+    if (newest?.reminder && newest.role === 'assistant' && (text === 'Got it' || (newest.reminder.moment === 'ask_time' && TRAINING_TIME_CHIPS.some(c => c.chip === text)))) {
+      setReplyingTo(null)
+      void answerInApp(newest, text)
+      return
+    }
     setQuickRepliesDismissed(true)
     // "FEELING GOOD" OPENS TODAY'S SESSION (his ruling 4 Dec 2026, "Four, balanced"): under the hello or the session
     // reminder it is the yes, and the yes is the button that does it. His answer is kept in the chat (so the coach

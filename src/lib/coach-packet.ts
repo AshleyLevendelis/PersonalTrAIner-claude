@@ -12,6 +12,7 @@ import type { Finding, UsualResult } from './coach-decide'
 import { PACKET_FACTS, type PacketFact } from './coach-says'
 import type { DaysHeld } from './coach-findings'
 import { addDays } from './session-move'
+import { takeTurn, readDaysAhead } from './moment-facts'
 
 export interface CoachPacket {
   v: 2
@@ -55,15 +56,16 @@ export function packetKey(packet: CoachPacket, lastTrainedAt: number | null): st
 
 /** Writes the packet beside whatever the column already holds. A failed read or write is said, never thrown. */
 export async function sendPacket(profileId: string, packet: CoachPacket): Promise<'sent' | 'failed'> {
-  try {
-    const { data, error } = await supabase.from('coach_moment_facts').select('*').eq('user_id', profileId).maybeSingle()
-    // Not read is not empty: writing now could wipe the older keys the server still uses.
-    if (error) return 'failed'
-    const held = (data as { days_ahead?: unknown } | null)?.days_ahead
-    const wrote = await supabase.from('coach_moment_facts').upsert(
-      { user_id: profileId, days_ahead: { ...(held && typeof held === 'object' ? held : {}), coach: packet }, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
-    return wrote.error ? 'failed' : 'sent'
-  } catch {
-    return 'failed'
-  }
+  return takeTurn(async () => {
+    try {
+      // Not read is not empty: writing then could wipe the older keys the server still uses.
+      const held = await readDaysAhead(profileId)
+      if (!held) return 'failed' as const
+      const wrote = await supabase.from('coach_moment_facts').upsert(
+        { user_id: profileId, days_ahead: { ...held, coach: packet }, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+      return wrote.error ? 'failed' as const : 'sent' as const
+    } catch {
+      return 'failed' as const
+    }
+  })
 }
