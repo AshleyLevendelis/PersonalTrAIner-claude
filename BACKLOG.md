@@ -41,7 +41,7 @@ Newest first. One line each.
   had said; an old phone still sends "morning", so the new time has its own name and the old one is never read.
   MEASURED: 40 made-up people, 1,670 sessions, every sentence in every shape: none malformed; 607 "next time" weights
   against the card that came, 10 differ, each after two or three weeks away. The coach's fixed instructions 84,005 -> 84,538
-  tokens (ceiling 87,230), a heavy turn's facts 5,781 -> 5,847 (5,973).
+  tokens (ceiling 87,230), a heavy turn's facts 5,781 -> 5,839 (5,973).
   VERIFIED: 354 `test:` gates that read a file touched since step 8, two red (below); `test:coach-month` (43: his eleven checks), `test:coach-decide`
   (158), `test:coach-findings` (175), `test:coach-says` (61), `test:reach-out` (90), `test:coach-app` (41), `test:coach-answers`
   (18), `verify:chat-own-messages` (18, the real function), `verify:coach-messages` (38), `verify:coach-answers` (31),
