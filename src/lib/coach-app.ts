@@ -13,8 +13,8 @@
 // ---------------------------------------------------------------------------
 import { supabase } from './supabase'
 import {
-  decide, detailOf, sentMessages, usualTimes, localParts, addDays, weekdayOf,
-  type DecideState, type Finding, type Silent, type UsualResult, type TrainingAnswer, type ChatLike, type LedgerLike, type MomentDetail, type Message, withSessionDeleted,
+  decide, detailOf, sentMessages, usualTimes, localParts, addDays, weekdayOf, daysBetween, isAnswered, OTHERS_PER_WEEK,
+  type DecideState, type Finding, type Sent, type Silent, type UsualResult, type TrainingAnswer, type ChatLike, type LedgerLike, type MomentDetail, type Message, withSessionDeleted,
 } from './coach-decide'
 import { coachButtons, coachSays, coachParts } from './coach-says'
 import { afterFindings, beforeFindings, otherFindings, type PlanFacts, type DaysHeld } from './coach-findings'
@@ -105,8 +105,9 @@ export interface CoachTurnResult {
   sent: SentMessage | null
   /** Why nothing was said. */
   silent: Silent | 'failed_read' | 'reserved' | 'another_surface' | 'not_saved' | 'not_asked' | null
-  /** The usual time in words, for the coach's own context. */
-  usualSaid: string
+  /** For the coach's own context, in words: the usual time, and its last message with why nothing has gone since. Null: not worked out. */
+  usualSaid: string | null
+  ownMessages: string | null
   usual: UsualResult['usual'] | null
   packet: CoachPacket | null
   after: Finding[]
@@ -135,8 +136,38 @@ function usualTimeSaid(usual: UsualResult['usual'], today: string, answer: Train
   const day = weekdayOf(today)
   const u = usual[day]
   if (u?.basis === 'learnt') return `about ${clock(u.min)} on a ${day}, from their logs`
-  if (answer === 'varies') return 'it varies, as they told the app'
-  return answer ? `${answer}, as they told the app` : 'not known'
+  if (u && answer) return `${answer}, as they told the app`
+  // Their logs outrank an old answer they no longer keep to: with sessions in and no habit in them, it varies.
+  return answer === 'varies' ? 'it varies, as they told the app' : answer ? 'it varies, by their logs' : 'not known'
+}
+
+/** What each message was about, for the coach. A lift's own name goes with the first seven. */
+const ABOUT_A_LIFT: Partial<Record<string, string>> = {
+  short_set: 'a last set that fell short', all_top: 'every set at the top of its range', new_best: 'a best', stuck_lift: 'a lift that has stopped moving',
+  before_session: "the session ahead, by its main lift", block_done: 'what the block did', class_clash: 'a hard class next to leg day',
+}
+const ABOUT: Partial<Record<string, string>> = {
+  ...ABOUT_A_LIFT, too_hard: 'sessions feeling too hard', easy_ran_hard: 'an easy session that ran hard', short_nights: 'short nights', raised_rhr: 'a raised resting heart rate',
+  not_logged: 'a session not logged', week: 'their week', protein_low: 'protein under target', comeback: 'a few quiet days', door_open: 'two quiet weeks', ask_time: 'when they train',
+  birthday: 'their birthday', red_flag_checkin: 'the pain they had reported', welcome_back: 'being back after a break',
+}
+/** Why nothing is being sent, as a person would say it. Anything not here is that there is nothing worth saying. */
+const WHY_QUIET: Partial<Record<Silent, string>> = {
+  unanswered: 'one waits at a time, so nothing more goes until they tap it, write or train',
+  red_flag: 'quiet for two days after the pain they reported', paused: 'their plan is paused', plan_ended: 'their plan has finished',
+  gone_quiet: 'after two quiet weeks nothing more goes until they train or write',
+  frequency: 'they chose "Around my sessions" on Profile, Reminders', switched_off: 'they switched that kind off on Profile, Reminders',
+  week_full: `${OTHERS_PER_WEEK} besides the ones around sessions have gone in the last seven days, the most there is`, open_offer: 'an offer in the chat is waiting for its tap',
+}
+
+/** The last message sent first and why nothing has gone since, for "why did you message me?" and "why have you gone quiet?". */
+export function ownMessagesSaid(sent: readonly Sent[], s: Pick<DecideState, 'activity' | 'today'>, why: Silent, zone: string): string {
+  const last = sent.filter(m => m.kind !== null).pop()
+  if (!last) return `none sent in the last ${LEDGER_BACK_DAYS / 7} weeks. Now: ${WHY_QUIET[why] ?? 'nothing in their log worth a message'}.`
+  const [subject, id] = (last.point ?? '').split('/')
+  const when = `${weekdayOf(last.date)}${daysBetween(last.date, s.today) >= 7 ? ` ${last.date}` : ''} ${clock(localParts(last.at, zone).minute)}`
+  const about = ABOUT[id] ?? 'something in their log'
+  return `last one ${when}, about ${about}${ABOUT_A_LIFT[id] ? ` (${subject.replace(/-/g, ' ')})` : ''}, ${isAnswered(last, s.activity) ? 'answered' : 'not answered'}. Now: ${WHY_QUIET[why] ?? 'nothing in their log worth a message'}.`
 }
 
 const sameActivity = (a: string, b: string) => {
@@ -147,7 +178,7 @@ const sameActivity = (a: string, b: string) => {
 /** One turn. It never throws: anything it could not read or write is a quiet one. */
 export async function coachTurn(input: CoachTurnInput): Promise<CoachTurnResult> {
   const quietResult = (silent: CoachTurnResult['silent'], more: Partial<CoachTurnResult> = {}): CoachTurnResult =>
-    ({ sent: null, silent, usualSaid: 'not known', usual: null, packet: null, after: [], ...more })
+    ({ sent: null, silent, usualSaid: null, ownMessages: null, usual: null, packet: null, after: [], ...more })
   try {
     return await turn(input, quietResult)
   } catch (err) {
@@ -316,7 +347,7 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
     birthdayToday: speak.birthdayToday, redFlagCheckIn: speak.redFlagCheckIn, foodQuiet: input.foodQuiet,
   }
   const decision = decide(state, f => coachSays(f, { today }))
-  if ('silent' in decision) return quietResult(decision.silent, facts)
+  if ('silent' in decision) return quietResult(decision.silent, { ...facts, ownMessages: ownMessagesSaid(sent, state, decision.silent, zone) })
 
   // RESERVED, THEN THE LEDGER READ ONCE MORE: the phone and the server cannot both say it, or say two things at once.
   const reservation = { user_id: profileId, sent_on: today, moment: decision.reserveAs }
@@ -343,7 +374,8 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
     extra?.commit()
     await recordMomentSent(profileId, { moment: decision.kind, surface: 'chat', chatMessageId: id, sentAt: new Date(nowMs).toISOString(), detail })
     if (decision.kind === 'ask_time') await mergeSwitches(profileId, { training_time_asked_at: new Date(nowMs).toISOString() })
-    return { ...facts, silent: null, sent: { id, content: text, moment: decision.kind, shortcut: decision.shortcut, chips: decision.chips, createdAt: new Date(nowMs).toISOString(), message: { ...decision, text } } }
+    const now1: Sent = { kind: decision.kind, point: decision.point, at: nowMs, date: today, answeredAt: null }
+    return { ...facts, ownMessages: ownMessagesSaid([...sent, now1], state, 'unanswered', zone), silent: null, sent: { id, content: text, moment: decision.kind, shortcut: decision.shortcut, chips: decision.chips, createdAt: new Date(nowMs).toISOString(), message: { ...decision, text } } }
   } catch (err) {
     await giveBack()
     throw err

@@ -8,6 +8,8 @@
 import { readFileSync, existsSync, readdirSync } from 'node:fs'
 import { dayBriefOf, isLegTaxing, patternAheadOf, weekBestsOf, mondayOfDate } from '../src/lib/days-ahead'
 import { voicePrompt } from '../supabase/functions/chat-gemini/voice-pass'
+import { coachButtons } from '../src/lib/coach-says'
+import { SAMPLES } from './coach-says-samples'
 import type { ConcurrentActivity, WorkoutDay } from '../src/lib/types'
 
 let ran = 0
@@ -59,8 +61,12 @@ check('...spots patterns and offers the fix', /SPOT THINGS AND SAY SO/.test(who)
 const tapMap = who.slice(who.indexOf('WHEN THEY ANSWER ONE OF YOUR OWN MESSAGES'))
 const named = [...tapMap.matchAll(/propose_[a-z_]+/g)].map(m => m[0])
 const declared = new Set([...gem.matchAll(/name: "(propose_[a-z_]+)"/g)].map(m => m[1]))
-check('every tap the reminders offer is mapped, to a tool that exists', ["Trim today's session", 'Lighten my next session', "What's the fix?", 'Help me hit it', 'Move it', 'Let it go', 'Keep it as is'].every(c => tapMap.includes(`"${c}"`))
-  && named.length >= 4 && named.every(n => declared.has(n)), named.filter(n => !declared.has(n)))
+// EVERY BUTTON THE COACH'S MESSAGES CARRY, read off the messages themselves (23 Dec 2026), so a new one cannot arrive with
+// nobody having told the coach what it means. "Got it" and the training-time answers are the app's own.
+const taps = [...new Set(SAMPLES.flatMap(s => coachButtons(s.f, { today: s.today }).chips))].filter(c => c !== 'Got it')
+const mapped = (chip: string) => tapMap.includes(`"${chip.replace(/^Drop it to .+$/, 'Drop it to <weight>')}"`)
+check('every button a coach message carries is mapped, and the detector sees one that is not', taps.length >= 18 && taps.every(mapped) && !mapped('Sing me a song'), taps.filter(c => !mapped(c)))
+check('...each to a tool that exists', named.length >= 8 && named.every(n => declared.has(n)), named.filter(n => !declared.has(n)))
 const vp = voicePrompt('A long draft reply about squats.', 'how do my squats look?', null)
 check('the second-pass editor shortens and never flattens', /SHORTEN, NEVER TO FLATTEN/.test(vp) && /make the call/.test(vp))
 
@@ -89,7 +95,6 @@ check('this week\'s bests only, at most two, each said with its unit', wk?.monda
   && !wk.bests.some(b => b.lift === 'Deadlifts'), wk)
 const satAhead = { asOf: SAT, days: {}, pattern: null, week: wk }
 check('Home works the bests out from the records it lists', /week: weekBestsOf\(recentPRs, todayStr\)/.test(strip('src/lib/dashboard-data.ts')))
-check('the coach knows what "Look back at my week" asks for', /"Look back at my week" \(the Saturday review\)/.test(strip('supabase/functions/chat-gemini/index.ts')))
 
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.log(`${failures} FAILED`); process.exit(1) }

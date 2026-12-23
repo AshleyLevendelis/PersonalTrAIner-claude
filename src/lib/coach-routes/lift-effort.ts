@@ -20,9 +20,15 @@ import type { ExerciseSetLog } from '../types'
 
 const WORDS: Record<LiftEffort, string> = { easy: 'too easy', right: 'about right', hard: 'too hard' }
 
+/**
+ * The words round the answer, said as people and the buttons under the coach's own messages say them ("It felt easy",
+ * "It's been hard", "It was too hard", "It feels too heavy"). Only what comes before the word, never a "not" or a "bit".
+ */
+const LEAD_IN = /^(?:(?:it|that|this|they)(?:'s|\s+has|\s+have)?\s+)?(?:(?:felt|feels|feel|was|were|is|been)\s+)*(?:(?:really|pretty|quite|way)\s+)?/
+
 /** His word for how it felt, from a closed list; null when it is not one of them (asked, never guessed). */
 export function readLiftEffort(said: string): LiftEffort | null {
-  const s = said.trim().toLowerCase().replace(/[.!]+$/, '')
+  const s = said.trim().toLowerCase().replace(/’/g, "'").replace(/[.!]+$/, '').replace(LEAD_IN, '')
   if (/^(too easy|easy|very easy|light|too light|a breeze)$/.test(s)) return 'easy'
   if (/^(about right|right|just right|fine|good|ok|okay|spot on)$/.test(s)) return 'right'
   if (/^(too hard|hard|very hard|heavy|too heavy|tough|brutal|maxed out)$/.test(s)) return 'hard'
@@ -45,15 +51,43 @@ export const LIFT_EFFORT_REFUSALS = {
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
 
-/** The lift his words name among the day's logged lifts: an exact name first, else every word he used in one name. */
+const LITTLE = new Set(['the', 'those', 'these', 'that', 'your', 'and', 'set', 'sets'])
+/** "squats" and "squat" are one word, as "presses" and "press" are. */
+const single = (w: string) => (/(?:ch|sh|ss|x)es$/.test(w) ? w.slice(0, -2) : /[^s]s$/.test(w) ? w.slice(0, -1) : w)
+
+/** A name as the coach's messages say it: "Barbell Bench Press" is "bench". */
+const plain = (n: string) => norm(n).replace(/^barbell /, '').replace(/\bbench press$/, 'bench').split(' ').map(single).join(' ')
+
+/**
+ * The lift his words name among the day's logged lifts: an exact name first, else every word he used in one name. "The
+ * squats" is Barbell Back Squat (the tool's own example, and the coach's own message, name lifts in the plural). Two
+ * that hold the words are asked about, never guessed, unless one of them IS those words said plainly: the coach's messages
+ * call Barbell Squats "squats" (coach-findings.ts liftSaid), so beside a front squat that is the one meant.
+ */
 function findLift(names: string[], said: string): string[] {
   const want = norm(said)
   if (!want) return []
   const exact = names.filter(n => norm(n) === want)
   if (exact.length > 0) return exact
-  const words = want.split(' ').filter(w => w.length >= 3)
+  const words = want.split(' ').filter(w => w.length >= 3 && !LITTLE.has(w)).map(single)
   if (words.length === 0) return []
-  return names.filter(n => { const h = ` ${norm(n)} `; return words.every(w => h.includes(` ${w}`)) })
+  const holding = names.filter(n => { const h = ` ${norm(n)} `; return words.every(w => h.includes(` ${w}`)) })
+  const plainly = holding.filter(n => plain(n) === words.join(' '))
+  return holding.length > 1 && plainly.length === 1 ? plainly : holding
+}
+
+/** The lifts among `names` that a sentence speaks of, in the coach's words or in full; "front squat" is not also "squat". */
+export function liftsSpokenOf(text: string, names: readonly string[]): string[] {
+  const t = ` ${norm(text).split(' ').map(single).join(' ')} `
+  const heard = names.map(n => ({ n, p: [plain(n), norm(n).split(' ').map(single).join(' ')].find(p => t.includes(` ${p} `)) })).filter((x): x is { n: string; p: string } => !!x.p)
+  return heard.filter(a => !heard.some(b => b.p !== a.p && ` ${b.p} `.includes(` ${a.p} `))).map(x => x.n)
+}
+
+/** The newest day, before `before` when given, on which a lift his words name was done; null when none in these logs. */
+export function lastDayWithLift(logs: readonly DayLog[], lift: string, before?: string): string | null {
+  const days = new Map<string, string[]>()
+  for (const l of logs) if (!l.is_warmup && !l.circuit && (!before || l.date < before)) days.set(l.date, [...(days.get(l.date) ?? []), l.exercise_name])
+  return [...days].filter(([, names]) => findLift([...new Set(names)], lift).length > 0).map(([d]) => d).sort().pop() ?? null
 }
 
 /** THE TRIAL. `prescribedSets` (when known) only decides whether the card says the lift was stopped short. */

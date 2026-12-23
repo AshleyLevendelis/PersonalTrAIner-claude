@@ -1311,12 +1311,16 @@ export const LOG_WORDS = {
   /** A session told to the chat about an earlier day: said with the day, so nobody thinks it landed on today. */
   loggedOn: (day: string) => `Got it, that's logged on ${day}.`,
   notLoggedOn: (day: string) => `That didn't save, so nothing was added to ${day}. Try again in a moment.`,
+  /** A correction to an earlier day that names no one set: that day is never added to by it. */
+  whichSetOn: (day: string) => `Which set was wrong? Tell me the lift, what I have and what it was ("last bench set was 8, not 5") and I'll put ${day} right.`,
   /** One detail short, for an earlier day: asked in one go (the follow-up card is today's). */
   pastTitle: (day: string, saved: boolean) => `${saved ? 'Logged' : 'Not logged'} · ${day}`,
   /** What that line becomes once the log is taken back with Undo. */
   undone: "That's taken back.",
   /** ...and what its card says ("Logged · Wednesday was taken back" read as a sentence about a title). */
   undoneDetail: 'Those sets are off your log. Everything is as it was before.',
+  /** ...and a correction's: the sets are still there, as they were first logged. */
+  uncorrectedDetail: 'Your sets are back as they were first logged.',
 } as const
 
 /**

@@ -17,7 +17,7 @@
 
 import { supabase } from './supabase'
 import { isMissingColumnError } from './missing-column'
-import { OTHERS_PER_WEEK, PHONE_FROM_MINUTE, PHONE_UNTIL_MINUTE, WEEKDAYS, ANSWER_MINUTES, type TrainingAnswer, type UsualByDay } from './coach-decide'
+import { OTHERS_PER_WEEK, COMEBACK_DAY, DOOR_OPEN_DAY, PHONE_FROM_MINUTE, PHONE_UNTIL_MINUTE, WEEKDAYS, ANSWER_MINUTES, type TrainingAnswer, type UsualByDay } from './coach-decide'
 
 /** The phone app (23 Nov 2026). Read off Capacitor's global here so native-push.ts loads only inside the app. */
 function inPhoneApp(): boolean {
@@ -80,10 +80,10 @@ export function frequencyLabel(f: ReminderFrequency): { name: string; detail: st
 
 const clock = (min: number) => { const h = Math.floor(min / 60), m = min % 60; return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h === 12 && !m ? '' : h < 12 ? 'am' : 'pm'}`.replace(/^12$/, 'noon') }
 
-/** The line under "Coach reminders", from the decision's own limits (coach-decide.ts). */
+/** The line under "Coach reminders", every kind that level can send, from the decision's own limits (coach-decide.ts). */
 export function limitsSaid(f: ReminderFrequency): string {
-  const others = f === 'normal' ? `, and up to ${OTHERS_PER_WEEK} others a week` : ''
-  return `The coach can message your phone when the app is shut: at most one before and one after a session${others}. Never before ${clock(PHONE_FROM_MINUTE)} or after ${clock(PHONE_UNTIL_MINUTE)}.`
+  const others = f === 'normal' ? `, up to ${OTHERS_PER_WEEK} others a week,` : ','
+  return `The coach can message your phone when the app is shut: at most one before and one after a session${others} and one when you've been quiet for ${COMEBACK_DAY} days and for ${DOOR_OPEN_DAY}. Never before ${clock(PHONE_FROM_MINUTE)} or after ${clock(PHONE_UNTIL_MINUTE)}.`
 }
 
 const TIME_WORDS: Record<TrainingAnswer, string> = { morning: 'mornings', lunchtime: 'lunchtimes', evening: 'evenings', varies: 'it varies' }

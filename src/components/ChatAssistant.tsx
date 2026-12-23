@@ -95,7 +95,7 @@ import { undoEatenCorrection } from '@/lib/eaten-correction'
 import { isBirthday } from '@/lib/body-units'
 import { wontText, timingRuleEffect, APPLIES_AT_NEXT_REBUILD } from '@/lib/fact-display'
 import { executeExerciseSwap, executeExerciseRemove, executeExerciseReorder, executeExerciseAdd, type ExerciseAddPayload, executeExerciseBan, type ExerciseBanPayload, undoSessionEdit, type ExerciseRemovePayload, type ExerciseReorderPayload, executeMealSwap, executeMealAddition, applyMealOptionToSlot, undoMealAddition, undoExerciseSwap, executeInjuryAdaptation, executeLastingInjury, executeInjuryRecovered, bringStandInsBack, planAsSavedRead, executeEquipmentAdaptation, executeVolumeChange, volumeStepForWeek, executeSessionShorten,
-  executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeCardioDays, type CardioDaysPayload, executeEnjoyedTraining, type EnjoyedTrainingPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, planExerciseDose, executeExerciseDose, type ExerciseDosePayload, pastSessionRow, undoPastDayLog, setPastSetEffort, type PastDayLogToken, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
+  executeSessionRebuild, executeScheduleChange, executeStyleChange, executeGoalChange, executeSessionLength, executeRunningGoal, type RunningGoalPayload, executeCardioDays, type CardioDaysPayload, executeEnjoyedTraining, type EnjoyedTrainingPayload, executeConcurrentActivity, executeRestDay, undoRestDay, executeMissedSession, undoMissedSession, type MissedSessionPayload, undoWeekRangeChange, type ExerciseSwapPayload, type MealSwapPayload, type InjuryAdaptationPayload, type LastingInjuryPayload, type InjuryRecoveredPayload, type EquipmentAdaptationPayload, type VolumeChangePayload, type SessionShortenPayload, type SessionRebuildPayload, type ScheduleChangePayload, type StyleChangePayload, type GoalChangePayload, type SessionLengthPayload, type ConcurrentActivityPayload, type RestDayPayload, executeSessionMove, undoSessionMove, type SessionMovePayload, executeSwapForActivity, undoSwapForActivity, type SwapForActivityPayload, executeCircuitLog, undoCircuitLog, type CircuitLogPayload, executeCardioLog, undoCardioLog, type CardioLogPayload, executeCardioSession, emptyRestRow, type CardioSessionPayload, executeSessionKindToday, undoSessionKindTodayWrite, planExerciseDose, executeExerciseDose, type ExerciseDosePayload, pastSessionRow, undoPastDayLog, setPastSet, type PastDayLogToken, type SessionKindTodayPayload, planAsSaved } from '@/lib/pending-action-executor'
 import { planSessionKindToday, sessionKindFrom, buildSessionKindTodayProposal, SESSION_KINDS } from '@/lib/session-kind'
 import { STYLE_OPTIONS, OFFERED_STYLE_OPTIONS, DURATION_OPTIONS, GOAL_OPTIONS } from '@/lib/onboarding-slots'
 import { getDurationBudgetSeconds } from '@/lib/session-duration'
@@ -213,7 +213,8 @@ import { readWatchOffers } from '@/lib/watch-workouts'
 import { withWatchMention, readWatchMentioned, rememberWatchMention, carriesWatchMention, mayMentionToday } from '@/lib/watch-mention'
 import { loadOwnWorkouts, ownWorkoutsOn, ownWorkoutSummary } from '@/lib/own-workout'
 import { ownPlans, workoutFromPlan } from '@/lib/own-workout-plans'
-import { planLiftEffort } from '@/lib/coach-routes/lift-effort'
+import { oneSetCorrection, repsSaidNot } from '@/lib/one-set-correction'
+import { planLiftEffort, lastDayWithLift, readLiftEffort } from '@/lib/coach-routes/lift-effort'
 import { effortFromRpe as liftEffortFromRpe } from '@/lib/lift-effort'
 import { planOwnWorkoutOffer, applyOwnWorkout, undoOwnWorkout, ownWorkoutStopAtApply, type OwnWorkoutPayload } from '@/lib/own-workout-offer'
 import { dayLengthParts, formatDayLength } from '@/lib/session-duration'
@@ -1757,7 +1758,11 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const coachPendingRef = useRef(false)
   const [coachAgain, setCoachAgain] = useState(0)
   /** When they usually train, in words, for the coach's own context. */
-  const usualSaidRef = useRef('not known')
+  const usualSaidRef = useRef<string | null>(null)
+  /** The last message it sent first and why nothing has gone since, for "why have you gone quiet?". */
+  const ownMessagesRef = useRef<string | null>(null)
+  // What was known about one person never speaks for the next.
+  useEffect(() => { usualSaidRef.current = null; ownMessagesRef.current = null; setSleepFlag(null); setRestingFlag(null) }, [profile.id])
   const coachTurnRef = useRef<() => Promise<void>>(async () => {})
   coachTurnRef.current = async () => {
     if (!profile.id) return
@@ -1801,7 +1806,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         quiet: paused || flagMode === 'quiet',
         speak,
       })
-      usualSaidRef.current = result.usualSaid
+      // ANOTHER PERSON BY NOW (a new plan, or another account, while this was being worked out): nothing of theirs is shown.
+      if (recentLogsProfileRef.current !== profileId) return
+      if (result.usualSaid) usualSaidRef.current = result.usualSaid
+      if (result.ownMessages) ownMessagesRef.current = result.ownMessages
       const sent = result.sent
       if (!sent) return
       if (sent.moment === 'red_flag_checkin' && redFlag) writeRedFlag(profileId, { ...redFlag, checkedIn: true })
@@ -2430,6 +2438,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         return f ? { ...f, clock: new Date(f.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }) } : null
       })(),
       day_of_week: now.toLocaleDateString('en-US', { weekday: 'long' }),
+      // Learnt from the log or answered, never the "morning" setup wrote for everybody; null until worked out.
+      usual_training_time: usualSaidRef.current,
+      own_messages: ownMessagesRef.current,
       profile_id: profile.id || '',
       profile: {
         age: profile.age,
@@ -2441,7 +2452,6 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         weight_kg: effectiveWeightKg,
         activity_level: profile.activity_level,
         fitness_goal: profile.fitness_goal,
-        preferred_time: usualSaidRef.current,
         // What the coach needs to judge equipment quality when IT picks a
         // replacement (pain swaps, "give me something different") — was
         // never sent, so a swap-preference rule referencing it would have
@@ -3592,11 +3602,24 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     if (!item) return { ok: false, reason: whichOne('exercise', 'change') }
     const week = mesocycle.find(w => w.week_number === activeSession.liveWeek)
     if (!week) return { ok: false, reason: WEEK_NOT_LOADED }
-    const on = editDayFor(String(rawArgs.day ?? ''), week)
+    const dayArg = String(rawArgs.day ?? '')
+    let on = editDayFor(dayArg, week)
+    let target = on.ok ? resolveExerciseOnSession({ exerciseArg: item, sayDay: on.sayDay, planDayName: on.day.day, exercises: on.day.exercises }) : null
+    // THE NEXT TIME THE LIFT COMES ROUND, as a swap finds it (23 Dec 2026, "Drop it to 97.5kg" tapped under the coach's own
+    // message on a day without that lift, or once its sets were in): no other day named, so the next session holding it.
+    if (namesToday(dayArg)) {
+      const held = target?.ok && on.ok ? on.day.exercises[target.exIndex] : null
+      const doneToday = !!held && rawArgs.weight_kg != null && rawArgs.sets == null && rawArgs.reps == null
+        && activeSession.setsFor(held.id ?? getExerciseId(held.name), held.name).length >= (Number(held.sets) || 1)
+      const next = liftMissingToday(on.ok, target) || doneToday ? nextDayHolding(item, week) : null
+      if (next) {
+        on = next.on
+        target = { ok: true, dayName: next.on.day.day, exIndex: next.exIndex, exerciseName: next.on.day.exercises[next.exIndex].name }
+      }
+    }
     if (!on.ok) return on
+    if (!target || !target.ok) return { ok: false, reason: target ? target.message : whichOne('exercise', 'change') }
     const day = on.day
-    const target = resolveExerciseOnSession({ exerciseArg: item, sayDay: on.sayDay, planDayName: day.day, exercises: day.exercises })
-    if (!target.ok) return { ok: false, reason: target.message }
     const ex = day.exercises[target.exIndex]
     const { readRepRange } = await import('@/lib/exercise-dose')
     const setsArg = Number(rawArgs.sets)
@@ -3669,7 +3692,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           { severity: 'info' as const, text: blockNote ? `Just today changes ${on.sayDay}'s session only.` : `Just today changes ${on.sayDay}'s session only; whole block moves every later week of this block by the same step, so a lighter week stays lighter.` },
         ],
         reversible: true,
-        editable: [{ field: 'scope', options: blockNote ? ['today'] : ['today', 'permanent'] }],
+        editable: [{ field: 'scope', options: blockNote ? ['today'] : ['today', 'permanent'], ...(justDayLabel(on.ref.date, activeSession.date) ? { labels: { today: justDayLabel(on.ref.date, activeSession.date)! } } : {}) }],
       },
     }
   }
@@ -5270,7 +5293,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     ok: true; scopeKey: string; preconditions: Record<string, unknown>; payload: LiftEffortPayload; diff: import('@/lib/pending-actions-store').ProposalDiff
   } | { ok: false; reason: string }> => {
     // AN EARLIER DAY (handover item 8, 28 Nov 2026): that day's own sets, through the same planner; only the answer is
-    // written on that set (setPastSetEffort), its time and numbers untouched.
+    // written on that set (setPastSet), its time and numbers untouched.
     if (typeof rawArgs.date === 'string' && rawArgs.date.trim() && rawArgs.date.trim() !== activeSession.date) {
       const when = chatLogDay(rawArgs.date, true)
       if (when.kind === 'refused') return { ok: false, reason: when.say }
@@ -5323,6 +5346,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       prescribedSets: name => { const e = today?.exercises.find(x => x.name === name); return e ? Number(e.sets) || null : null },
       deloadWeek: !!mesocycle.find(w => w.week_number === activeSession.liveWeek)?.is_deload,
     })
+    // NO DAY NAMED, AND NOT ONE OF TODAY'S LIFTS (23 Dec 2026): "It's felt easy" tapped under the coach's own message about
+    // a lift he last did on Monday. It goes on that lift's latest session, and the card names the day.
+    if (!plan.ok) {
+      const before = lastDayWithLift(recentLogsRef.current, String(rawArgs.lift ?? ''), activeSession.date)
+      if (before && readLiftEffort(String(rawArgs.felt ?? '')) && !lastDayWithLift(activeSession.logs, String(rawArgs.lift ?? ''))) return buildLiftEffortProposal({ ...rawArgs, date: before })
+    }
     if (!plan.ok) return { ok: false, reason: plan.choices && plan.choices.length > 0 ? `${plan.reason} ${plan.choices.join(', ')}.` : plan.reason }
     const set = plan.set
     const input: SaveSetInput = {
@@ -5346,7 +5375,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const writePastEffort = async (payload: LiftEffortPayload, rpe: number | null): Promise<boolean> => {
     if (!payload.past || !profile.id) return false
     const i = payload.input
-    return setPastSetEffort(profile.id, i.date, i.exerciseId, i.setNumber, rpe).catch(() => false)
+    return setPastSet(profile.id, i.date, i.exerciseId, i.setNumber, { rpe }).catch(() => false)
   }
 
   /**
@@ -7814,6 +7843,44 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     }
   }
 
+  /**
+   * "THAT'S WRONG, I DID 8 NOT 5" (23 Dec 2026, one-set-correction.ts): the one logged set with the number he says is wrong
+   * gets the number he said, today through the screen's own save, an earlier day on that day's row. Null: not that kind of
+   * message, so the ordinary route reads it.
+   */
+  const correctOneSet = async (said: string, day: ReturnType<typeof chatLogDay>): Promise<{ text: string; receipt?: ChatReceiptView } | null> => {
+    const profileId = profile.id
+    if (!profileId || !repsSaidNot(said)) return null
+    // Said the morning after, with nothing logged today: the last day he trained is the one he means.
+    const lastDay = day.kind !== 'past' && activeSession.logs.length === 0 ? recentLogsRef.current.map(l => l.date).filter(d => d < activeSession.date).sort().pop() : undefined
+    const on = lastDay ? chatLogDay(lastDay, true) : day
+    const past = on.kind === 'past' ? on : null
+    const read = past ? await readSetsForDate(profileId, past.date, { includeRefused: false }) : null
+    if (read && read.source !== 'server') return { text: LOG_WORDS.notLoggedOn(past!.label) }
+    const found = oneSetCorrection(said, read ? read.rows : activeSession.logs, [...messages].reverse().find(m => m.role === 'assistant')?.content ?? '')
+    if (!found) return null
+    if (!found.ok) return { text: found.ask }
+    const { set, reps } = found
+    const exerciseId = set.exercise_id ?? getExerciseId(set.exercise_name)
+    const before: SaveSetInput = {
+      userId: profileId, date: activeSession.date, weekNumber: activeSession.liveWeek, day: activeSession.dayName,
+      exerciseId, exerciseName: set.exercise_name, setNumber: set.set_number, weightKg: set.weight_kg, repsCompleted: set.reps_completed,
+      unit: set.unit, isBodyweight: set.is_bodyweight, addedLoadKg: set.added_load_kg ?? null, isWarmup: false, dropIndex: 0, rpe: set.rpe ?? null,
+    }
+    const ok = past ? await setPastSet(profileId, past.date, exerciseId, set.set_number, { reps_completed: reps }).catch(() => false)
+      : !!activeSession.logSet({ ...before, repsCompleted: reps })
+    onLogsUpdated?.()
+    const title = `${ok ? 'Corrected' : 'Not logged'} · ${past ? past.label : activeSession.dayName}`
+    return {
+      text: ok ? LOG_WORDS.corrected : LOG_WORDS.notLoggedOn(past?.label ?? 'today'),
+      receipt: {
+        kind: 'log_workout', title, rows: ok ? [{ label: set.exercise_name, detail: `Set ${set.set_number}: ${set.reps_completed} → ${reps} reps` }] : [], summary: '',
+        status: ok ? 'done' : 'failed', resolvedAt: new Date().toISOString(),
+        undoToken: !ok ? undefined : JSON.stringify(past ? { pastSet: { date: past.date, exerciseId, setNumber: set.set_number, reps: set.reps_completed } } : { logged: [], replaced: [before], cardio: [] }),
+      },
+    }
+  }
+
   /** Continuation of resolveAndMaybeLog after a ClarificationCard answer — see its own doc comment for why only exercise_name ambiguity round-trips through a tap choice. */
   const handleClarificationChoice = async (msgIndex: number, value: string) => {
     const msg = messages[msgIndex]
@@ -8882,6 +8949,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // to come, one before the plan, or a date that is not a date is refused.
       const day = chatLogDay(result.logWorkout.date, true)
       if (day.kind === 'refused') return { text: day.say }
+      const one = await correctOneSet(userSaid ?? '', day)
+      if (one) return one
+      // A CORRECTION TO AN EARLIER DAY NEVER ADDS SETS: that road writes new ones after the day's own.
+      if (day.kind === 'past' && result.logWorkout.corrects_previous === true) return { text: LOG_WORDS.whichSetOn(day.label) }
       const logged = resolveAndMaybeLog(entries, result.logWorkout.corrects_previous === true, userSaid, day.kind === 'past' ? day : null)
       return logged.past ? await logToPastDay(logged.past.groups, logged.past.day) : logged
     }
@@ -11102,6 +11173,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           if (!back.ok) return { refused: back.partial ? "Those sets are off your log, but that day still shows as done. Mark it missed or a rest day from its menu if it wasn't." : RECEIPTS_UNDONE.failed, keep: !back.partial }
           return 'done'
         }
+        const one = (JSON.parse(receipt.undoToken) as { pastSet?: { date: string; exerciseId: string; setNumber: number; reps: number } }).pastSet
+        if (one) {
+          const back = await setPastSet(profile.id, one.date, one.exerciseId, one.setNumber, { reps_completed: one.reps }).catch(() => false)
+          onLogsUpdated?.()
+          return back ? 'done' : { refused: RECEIPTS_UNDONE.failed, keep: true }
+        }
       } catch { /* not this shape: read below */ }
       try {
         const token = JSON.parse(receipt.undoToken) as
@@ -11760,7 +11837,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     setMessages(prev => prev.map((m, i) => {
       if (i !== msgIndex || !m.receipt) return m
       // ...and the line above a taken-back workout log no longer says it was logged (a tester, 18 Nov 2026).
-      if (out === 'done') return { ...m, ...(m.receipt.kind === 'log_workout' ? { content: LOG_WORDS.undone } : {}), receipt: { ...m.receipt, title: RECEIPTS_UNDONE.title, rows: [{ label: RECEIPTS_UNDONE.label, detail: m.receipt.kind === 'log_workout' ? LOG_WORDS.undoneDetail : RECEIPTS_UNDONE.detail(m.receipt.title) }], undoToken: undefined } }
+      if (out === 'done') return { ...m, ...(m.receipt.kind === 'log_workout' ? { content: LOG_WORDS.undone } : {}), receipt: { ...m.receipt, title: RECEIPTS_UNDONE.title, rows: [{ label: RECEIPTS_UNDONE.label, detail: m.receipt.kind === 'log_workout' ? (m.receipt.title.startsWith('Corrected') ? LOG_WORDS.uncorrectedDetail : LOG_WORDS.undoneDetail) : RECEIPTS_UNDONE.detail(m.receipt.title) }], undoToken: undefined } }
       return { ...m, receipt: { ...m.receipt, rows: [...m.receipt.rows.filter(r => r.label !== RECEIPTS_UNDONE.refusedLabel), { label: RECEIPTS_UNDONE.refusedLabel, detail: out.refused }], undoToken: out.keep ? m.receipt.undoToken : undefined } }
     }))
   }
