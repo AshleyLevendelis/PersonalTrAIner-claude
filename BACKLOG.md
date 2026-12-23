@@ -2,6 +2,32 @@
 
 Newest first. One line each.
 
+- [ ] **COACH MESSAGES THAT COACH, STEPS 3-4 OF 9 (the facts and the words), BUILT 23 Dec 2026 on `claude/coach-messages`.
+  NOT merged. No live caller, so nothing he sees changes; steps 5 and 7 wire it.** `coach-findings.ts` reads the facts
+  through the screens' own readers, `coach-says.ts` (synced) turns one into two or three sentences or into nothing,
+  `coach-packet.ts` is what the app will hand the server, and `reminder-writer.ts` has the coach's brief and checks for a
+  message about a fact. Read every sentence: `npm run read:coach-says`.
+  CSCS BASIS (mine): a compound's last set is worth a word at 2+ reps under its range (beyond ordinary set-to-set noise, and
+  the app's own line for taking weight off the next set). Rest is advised only where the log shows it was 15+ seconds
+  short, and never off a gap under 45 seconds, which is late ticking. Four or more reps short with no weight coming off:
+  "beat that by one rep", because the whole range is not the next step. A lift is stuck only if its next card holds too,
+  it was trained in the last 14 days, and his sets were at like reps in loading weeks; never for someone the app holds
+  back. "Nearly there" is three reps or fewer. A block is judged on its main lifts' loading weeks, and only where the
+  estimated max rose. A lift's next card is quoted only when it is the same job (same block, range within 2 reps): Monday's
+  100 kg for sixes says nothing about Thursday's 80 kg for fifteens. In a testing week, a deload or the first session back:
+  no fact about sets. A raised resting heart rate is never mentioned to someone pregnant, with a health condition, or
+  whose health list was not read (stricter than today's app). No best, block or climb while pregnant or not read.
+  DIFFERS FROM THE PLAN: a message can carry a second point (`also`), so Saturday's best is not said again; the finish
+  card's reader is now one function both use (`nextCards`); a hard class tomorrow has no offer the evening before (the
+  trim tool is today only); a short set before a lighter week names that week; Saturday's week needs a lift to go after.
+  MEASURED on 40 made-up people, 1,670 sessions (`measure:coach-findings`): 1,016 sessions get no message after, 173 none
+  before. 479 "next time" weights compared with the card that came: 4 differ, each a missed session easing the lift.
+  VERIFIED: `test:coach-findings` (152), `test:coach-says` (51), `test:reminder-writer` (62); 127 deliberate breaks tried,
+  127 caught (earlier rounds' misses were closed by a check, or the guard did nothing and was deleted). NOT verified: what
+  the live model writes from the brief, any real person's log, a phone. RED, not new: `test:bundle` "everything together"
+  4587 of 4586 kB; the branch was at 4587 before these steps, which add 0.3 kB to the app. Ceiling not raised.
+  LEFT for steps 5 and 7: `days_ahead` is written whole by Home today and would wipe the packet beside it, so step 7 must
+  stop that write; the buttons are laid on with `coachButtons` before `decide`.
 - [ ] **COACH MESSAGES THAT COACH, STEPS 1-2 OF 9, BUILT 22 Dec 2026 on `claude/coach-messages`
   (`docs/plans/coach-messages-that-coach.md`). NOT merged. Nothing he sees changes.** Step 1: every unprompted message
   records who wrote it and why not the coach (`detail` on the moment log and the chat row), and a tapped notification
