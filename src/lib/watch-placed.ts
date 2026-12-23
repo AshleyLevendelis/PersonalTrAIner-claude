@@ -19,7 +19,10 @@ export const placedWatchSet = (id: string | undefined): Placed | null => (id && 
 
 export function placeWatchSet(s: Pick<WatchSet, 'id' | 'date' | 'exerciseId' | 'name' | 'warmup' | 'undo'>, setNumber: number): void {
   const p: Placed = { id: s.id, date: s.date, exerciseId: s.exerciseId, name: s.name, setNumber, ...(s.warmup ? { warmup: true } : {}), ...(s.undo ? { undo: true } : {}) }
-  try { localStorage.setItem(KEY, JSON.stringify([...all().filter(x => x.id !== s.id), p].slice(-300))) } catch { /* the rows themselves still say */ }
+  // A ROW HOLDS ONE SET: a set put here takes the row from any that named it before (one whose tick asked "are you sure?" and
+  // was never answered, one since deleted), or that one would read as saved by this one's row. 0 is no row at all.
+  const others = all().filter(x => x.id !== s.id).map(x => (!s.undo && x.setNumber === setNumber && x.date === s.date && x.exerciseId === s.exerciseId && !x.warmup === !s.warmup ? { ...x, setNumber: 0 } : x))
+  try { localStorage.setItem(KEY, JSON.stringify([...others, p].slice(-300))) } catch { /* the rows themselves still say */ }
 }
 
 /** The working (or warm-up) sets of a lift among a day's, never a circuit's or a drop's, in order. */

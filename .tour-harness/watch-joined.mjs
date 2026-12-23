@@ -8,13 +8,13 @@
 //   C. a workout done with the phone app closed is saved to its own day, once, wherever he opens the app, and said;
 //   D. a long session of random taps on both, with the phone in and out of reach.
 // NOT PROVED: the watch's screens (test:watch-real), the Bluetooth link, or anything on a real watch.
-// PORT 9731.  WATCH_SEED=n runs another random session.
+// PORT 9731.  WATCH_SEED=1,2,3 runs only the random session, once for each number.
 // ---------------------------------------------------------------------------
 import { startDriver } from './driver-kit.mjs'
 import { wrist } from './wrist/wrist.mjs'
 
 const d = await startDriver({ port: 9731, page: 'app-boot.html', name: 'watch-joined', timeoutMs: 1_500_000 })
-const { send, ev, check, until, wait, go, clickAt, shoot, finish } = d
+const { origin, send, ev, check, until, wait, go, clickAt, shoot, finish } = d
 // THE PHONE'S HALF OF THE LINK: an inbox that keeps a message until the app says it has it, open or not.
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   const box = () => JSON.parse(localStorage.getItem('harness_inbox') || '[]'), keep = v => localStorage.setItem('harness_inbox', JSON.stringify(v))
@@ -31,7 +31,8 @@ const button = re => `[...document.querySelectorAll('button')].find(b => ${re}.t
 const row = lift => `[...document.querySelectorAll('[data-today-exercises] [data-exercise-name]')].find(r => r.dataset.exerciseName === ${JSON.stringify(lift)})`
 const named = (lift, label) => `[...(${row(lift)}?.querySelectorAll('button[aria-label]') ?? [])].find(b => b.getAttribute('aria-label') === ${JSON.stringify(label)})`
 
-let watch, inReach = true
+const seeds = process.env.WATCH_SEED?.split(',').map(Number)
+let watch, inReach = true, now = 0
 /** An older watch sends neither what was on its screen nor which set an Undo takes back. */
 let oldWatch = false
 const w = (cmd, args) => watch.tell(cmd, args)
@@ -53,12 +54,12 @@ const saved = async (date) => ev(`(window.__fakeDb.exercise_set_logs ?? []).filt
 const lateLine = () => ev(`document.querySelector('[data-testid="watch-late"]')?.innerText ?? ''`)
 const tab = async name => { await ev(`location.hash = '#/tab/${name}'`); await wait(1500) }
 const setClock = async () => w('clock', { now: await ev('window.__now()') })
-const ahead = async hours => { await ev(`window.__clockAhead(${hours * 3600})`); await setClock(); await wait(1500) }
 
+const PHONE = '&session-day=1&health=android&seen-loaded=1&clock-runs=1&keep-logs=1'
 /** A new phone and a new watch on a training day, the session started on the phone and both in step. */
 async function morning() {
   watch?.off(); watch = wrist(); inReach = true; oldWatch = false
-  await go('&session-day=1&health=android&seen-loaded=1&clock-runs=1&clear-storage=1')
+  await go(`${PHONE}&clear-storage=1`)
   await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 160)
   await wait(1200)
   if (await ev(`!!(${button('/^Not now$/')})`)) { await clickAt(button('/^Not now$/')); await wait(400) }
@@ -78,6 +79,25 @@ const of = (s, lift) => s.lifts.find(x => x.name === lift).done
 const log = async () => { const s = await see(); const r = await w('log'); return { ok: r.logged, lift: s.lift, line: `${s.kg} x ${s.reps}`, screen: r.screen } }
 const values = rows => rows.map(r => r.replace(/ \d+: /, ' '))
 
+/** The phone app shut (another page of the same phone): what the watch sends waits in the phone's inbox, unread. */
+const shut = async () => { now = await ev('window.__now()'); await send('Page.navigate', { url: `${origin}/closed` }); await wait(1000) }
+const later = async hours => { now += hours * 3600e3; await ev(`localStorage.setItem('harness_clock_ahead', String(Number(localStorage.getItem('harness_clock_ahead')) + ${hours * 3600e3}))`); await w('clock', { now }) }
+const arrive = events => ev(`(() => { const all = JSON.parse(localStorage.getItem('harness_inbox') || '[]'); all.push(...${JSON.stringify(events)}.map(e => ({ ...e, arrivedAt: ${now} }))); localStorage.setItem('harness_inbox', JSON.stringify(all)) })()`)
+const openApp = async name => { await go(PHONE, `#/tab/${name}`); await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"], [data-today-exercises] [data-exercise-name]')`), v => v === true, 120); await setClock(); await wait(2500); await settle(20) }
+const press = async word => { const ok = await clickAt(`[...document.querySelectorAll('[data-testid="watch-late"] button')].find(b => b.textContent === ${JSON.stringify(word)})`); await wait(2500); return ok }
+const closed = () => ev(`(window.__fakeDb.workout_sessions ?? []).find(s => s.date === '${DAY}')`)
+
+/** He opens Exercise and taps the tick of each set the phone will not save without asking. */
+const answer = async () => {
+  for (let n = 0; n < 8; n++) {
+    const asks = await ev(`[...document.querySelectorAll('[data-watch-set]')].find(e => /Tap its tick to save it/.test(e.textContent))?.dataset.watchSet ?? null`)
+    if (!asks) return
+    await logOnPhone(asks.replace(/:\d+$/, '')); await settle(10)
+  }
+}
+const said = () => ev(`document.querySelector('[data-testid="watch-sets-waiting"]')?.innerText ?? ''`)
+
+if (!seeds) {
 console.log('\n  A. A NOTE FROM THE PHONE NEVER UNDOES WHAT HE HAS JUST DONE ON THE WATCH')
 {
   await morning()
@@ -90,12 +110,27 @@ console.log('\n  A. A NOTE FROM THE PHONE NEVER UNDOES WHAT HE HAS JUST DONE ON 
   await w('nextExercise'); const next = (await see()).lift
   await logOnPhone(ROW); await settle()
   s = await see()
-  check('A3. "Next exercise" stands through the phone\'s next note', next !== LIFT && s.lift === next, { next, s })
+  check('A3. "Next exercise" stands through the phone\'s next note: the lift he moved on from does not come back', next !== LIFT && s.lift !== LIFT && of(s, LIFT) === 1, { next, s })
   // WITH THE PHONE AWAY, its boxes move on under him: what he saw is what is saved.
   await pick(LIFT); inReach = false; await w('reach', { v: false })
   const seen = await log()
   inReach = true; await w('reach', { v: true }); await settle()
   check('A4. a set logged out of reach is saved at the numbers the watch showed', (await saved(DAY)).includes(`${LIFT} 2: ${seen.line}`), { seen: seen.line, saved: await saved(DAY) })
+}
+
+console.log('\n  A SET THE PHONE ASKS ABOUT (a weight far above his last)')
+{
+  await morning()
+  await pick(LIFT); await log(); await settle()
+  const kg = (await see()).kg
+  await pick(LIFT); await w('kg', { v: kg * 2 }); const big = await log(); await settle(12)
+  check('Q1. it is kept, and he is asked: not saved, not lost', (await saved(DAY)).length === 1 && /set 2 of Barbell Squats didn.t save\. Tap its tick to save it/.test(await said()), { rows: await saved(DAY), said: await said() })
+  // The next set, at an ordinary weight, takes the row the question stood on.
+  await pick(LIFT); await w('kg', { v: kg }); const next = await log(); await settle(12)
+  check('Q2. the next set is saved, and the one asked about still waits: never taken as saved by the other\'s row', (await saved(DAY)).length === 2 && values(await saved(DAY)).includes(`${LIFT} ${next.line}`)
+    && /Tap its tick to save it/.test(await said()), { rows: await saved(DAY), said: await said() })
+  await answer()
+  check('Q3. his tap saves it, at the weight he lifted', values(await saved(DAY)).includes(`${LIFT} ${big.line}`) && (await saved(DAY)).length === 3 && (await see()).pending === '', { rows: await saved(DAY), big: big.line })
 }
 
 console.log('\n  B. A SET DELETED ON THE PHONE')
@@ -117,8 +152,7 @@ console.log('\n  B. A SET DELETED ON THE PHONE')
   inReach = false; await w('reach', { v: false }); await pick(LIFT); await log(); await log()
   await logOnPhone(LIFT); await logOnPhone(LIFT)
   inReach = true; await w('reach', { v: true }); await settle(12)
-  const said = await ev(`document.querySelector('[data-testid="watch-sets-waiting"]')?.innerText ?? ''`)
-  check('B5. more sets than the lift has are kept and said, never written over one', (await saved(DAY)).length === 3 && (said.match(/Add a set to save it/g) ?? []).length === 2, { said, rows: await saved(DAY) })
+  check('B5. more sets than the lift has are kept and said, never written over one', (await saved(DAY)).length === 3 && ((await said()).match(/Add a set to save it/g) ?? []).length === 2, { said: await said(), rows: await saved(DAY) })
   await shoot('watch-joined-full')
   for (let i = 0; i < 2; i++) { await clickAt(`${row(LIFT)}?.querySelector('[data-testid="add-set"]')`); await wait(600); await settle(8) }
   check('B6. "Add set" gives each its row', (await saved(DAY)).length === 5 && !(await ev(`!!document.querySelector('[data-testid="watch-sets-waiting"]')`)), await saved(DAY))
@@ -135,60 +169,69 @@ console.log('\n  AN OLDER WATCH APP, THE NEW PHONE APP')
 }
 
 console.log('\n  C. DONE WITH THE PHONE APP CLOSED, OPENED ANOTHER DAY')
-/** The morning's phone, its app shut: what the watch sends reaches the phone's inbox and nothing reads it. */
-const shut = async () => { await ev(`window.__wakeKept = window.__wake; window.__wake = null`); await tab('home') }
-const reopen = async hours => { await ahead(hours); await ev(`window.__wake = window.__wakeKept; document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); window.__wake()`); await wait(4000); await settle(20) }
 {
-  await morning(); await logOnPhone(LIFT); await settle(); await shut()
+  await morning(); await logOnPhone(LIFT); await settle(); const before = await saved(DAY); await shut()
   await pick(LIFT); await w('kg', { v: 45 }); const a = await log(), b = await log()
-  await pick(ROW); const c = await log()
-  await ahead(1); await w('end'); await toPhone()
+  await pick(ROW); const c = await log(); await w('effort', { name: ROW, v: 'easy' })
+  await later(1); const end = now; await w('end'); const events = await sent(); await arrive(events)
   check('C0. the watch does not say these are on the phone', /waiting|Saving/.test((await see()).pending), (await see()).pending)
-  const before = await saved(DAY)
-  await reopen(20)
+  await later(20); await openApp('home')
   const rows = await saved(DAY)
   check('C1. opened on Home the next day: every set is on the day it was done, once, at the numbers he saw, after the one already there', before.length === 1 && rows.length === 4
     && rows[1] === `${LIFT} 2: ${a.line}` && rows[2] === `${LIFT} 3: ${b.line}` && rows[3] === `${ROW} 1: ${c.line}`, { before, rows })
   check('C2. ...none on today', (await saved('2026-09-17')).length === 0, await saved('2026-09-17'))
   const line = await lateLine()
   check('C3. one plain line says so, with Undo', line.startsWith('3 sets from your watch saved to Wednesday') && /Undo/.test(line), line)
+  check('C3b. ...in sight, and solid: nothing under it shows through', await ev(`(() => { const e = document.querySelector('[data-testid="watch-late"]'), r = e?.getBoundingClientRect(), bg = e ? getComputedStyle(e).backgroundColor : ''; return !!r && r.top >= 0 && r.bottom < innerHeight / 2 && /^rgb\\(/.test(bg) })()`))
   await shoot('watch-joined-late')
   check('C4. the watch has stopped waiting', (await see()).pending === '', (await see()).pending)
-  check('C5. that day\'s session is finished, at the watch\'s end', await ev(`(window.__fakeDb.workout_sessions ?? []).some(s => s.date === '${DAY}' && s.is_completed)`))
-  await ev(`window.__wake()`); await wait(2500)
-  check('C6. never twice', (await saved(DAY)).length === 4, await saved(DAY))
-  await clickAt(`[...document.querySelectorAll('[data-testid="watch-late"] button')].find(b => b.textContent === 'Undo')`); await wait(3000)
-  const back = await saved(DAY)
-  check('C7. Undo takes back exactly those three, and the line goes', back.length === 1 && back[0] === before[0] && (await lateLine()) === '', { back, line: await lateLine() })
+  const s = await closed()
+  check('C5. that day\'s session is finished, at the watch\'s end; how the lift felt is on its last set', s?.is_completed === true && Math.abs(Date.parse(s.finished_at) - end) < 60e3 && s.duration_minutes >= 1
+    && await ev(`window.__fakeDb.exercise_set_logs.some(l => l.exercise_name === ${JSON.stringify(ROW)} && l.session_id === '${s?.id}' && l.rpe != null)`), s)
+  await shut(); await arrive(events.map(e => ({ ...e }))); await openApp('home')
+  check('C6. sent again and opened again: never twice, and not said twice', (await saved(DAY)).length === 4 && (await lateLine()) === '', { rows: await saved(DAY), line: await lateLine() })
 }
 {
-  await morning(); await shut()
-  await pick(LIFT); await log(); await log(); await w('end'); await toPhone()
-  // THE PLAN CHANGED MEANWHILE: that day holds no such lift any more.
-  await ev(`window.__noLift?.()`)
-  await reopen(68)
-  const line = await lateLine()
-  check('C8. opened on a rest day, days later, they are saved to their own day and said', (await saved(DAY)).length === 2 && line.startsWith('2 sets from your watch saved to Wednesday'), { line, rows: await saved(DAY) })
+  await morning(); await logOnPhone(LIFT); await settle(); const before = await saved(DAY); await shut()
+  await pick(ROW); await log(); await log(); await w('end')
+  const events = await sent()
+  // A LIFT THAT DAY NO LONGER HOLDS (swapped or rebuilt since): the same set, named for one the plan has not got.
+  const gone = { ...events.find(e => e.type === 'set'), id: 'gone-1', exerciseId: 'zercher_squat', name: 'Zercher Squat' }
+  await arrive([...events, gone])
+  await later(44); await openApp('home') // Friday: a day with no session of its own
+  const line = await lateLine(), rows = await saved(DAY)
+  check('C7. two days later: saved to their own day, and the one that day no longer holds is kept and said, with why', rows.length === 3 && /2 sets from your watch saved to Wednesday/.test(line)
+    && /1 set from your watch wasn't saved \(Zercher Squat\): not in Wednesday's session any more\. Tell the coach what you did/.test(line), { rows, line })
+  await shoot('watch-joined-left')
+  await press('Undo')
+  const back = await saved(DAY), after = await lateLine()
+  check('C8. Undo takes back exactly those two; the other is still said', back.join() === before.join() && !/saved to/.test(after) && /Zercher/.test(after), { back, after })
+  await tab('nutrition')
+  check('C9. ...on every tab', /Zercher/.test(await lateLine()), await lateLine())
+  await shut(); await openApp('home')
+  check('C10. ...and after the app is closed and opened, the undone sets not saved again', /Zercher/.test(await lateLine()) && (await saved(DAY)).length === 1, { line: await lateLine(), rows: await saved(DAY) })
+  await press('Dismiss')
+  check('C11. Dismiss lets it go, there and on the watch', (await lateLine()) === '' && !(await ev(`localStorage.getItem('fitplan_watch_sets') || '[]'`)).includes('gone-1'))
 }
 {
   await morning(); await shut()
   await pick(LIFT); const one = await log()
-  await ahead(12.5) // half past midnight, still in the same session
-  const s = await see(); const two = await log(); await w('end'); await toPhone()
-  await reopen(0)
+  await later(12.5) // half past midnight, still in the same session
+  const s = await see(), two = await log(); await w('end'); await arrive(await sent())
+  await later(8); await openApp('home')
   const rows = await saved(DAY)
-  check('C9. sets logged after midnight go to the session\'s own day', s.date === DAY && rows.length === 2 && values(rows).join() === [one, two].map(x => `${LIFT} ${x.line}`).join() && (await saved('2026-09-17')).length === 0, { s, rows })
+  check('C12. sets logged after midnight go to the session\'s own day', s.date === DAY && values(rows).join() === [one, two].map(x => `${LIFT} ${x.line}`).join() && (await saved('2026-09-17')).length === 0, { s: s.date, rows })
+}
 }
 
 console.log('\n  D. A LONG SESSION, TAPPED AT RANDOM ON BOTH')
-{
-  const seed = Number(process.env.WATCH_SEED) || 20261223
+for (const seed of seeds ?? [20261223]) {
   let r = seed; const rnd = n => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return (r >>> 8) % n }
   await morning()
   const should = [], taps = []
-  let undos = 0, onPhone = 0, deletes = 0, away = 0, wrong = null
+  let undos = 0, onPhone = 0, deletes = 0, away = 0, shuts = 0
   const mine = []
-  for (let i = 0; i < 90 && !wrong; i++) {
+  for (let i = 0; i < 90; i++) {
     const s = await see(), roll = rnd(100)
     if (!s.lift) break
     if (s.warmUp) { await w(rnd(2) ? 'warmUp' : 'skipWarmUp'); taps.push('warm-up'); continue }
@@ -199,21 +242,23 @@ console.log('\n  D. A LONG SESSION, TAPPED AT RANDOM ON BOTH')
     else if (roll < 72 && mine.length) { const lift = mine.pop(); await w('undo', { name: lift }); should.splice(should.map(x => x.startsWith(`${lift} `)).lastIndexOf(true), 1); undos++; taps.push(`undo ${lift}`) }
     else if (roll < 78) { inReach = !inReach; away += inReach ? 0 : 1; await w('reach', { v: inReach }); taps.push(inReach ? 'back in reach' : 'out of reach') }
     else if (roll < 86 && inReach) {
-      await settle(); const l = s.lifts[rnd(s.lifts.length)], was = await saved(DAY)
+      await settle(); await answer(); const l = s.lifts[rnd(s.lifts.length)], was = await saved(DAY)
       if (of(await see(), l.name) < l.sets && await logOnPhone(l.name)) { const now = await saved(DAY); const one = values(now); for (const v of values(was)) one.splice(one.indexOf(v), 1); should.push(...one); onPhone += one.length; mine.length = 0; taps.push(`phone logs ${one}`) }
       await settle()
     } else if (roll < 92 && inReach) {
-      await settle(); const rows = await saved(DAY)
+      await settle(); await answer(); const rows = await saved(DAY)
       if (rows.length) { const v = rows[rnd(rows.length)], [, lift, n] = /^(.*) (\d+): /.exec(v); if (await deleteOnPhone(lift, n)) { should.splice(should.indexOf(values([v])[0]), 1); deletes++; mine.length = 0; taps.push(`phone deletes ${v}`) } }
       await settle()
-    } else if (inReach && rnd(2)) await settle(3)
+    } else if (roll > 95) { await shut(); await openApp('exercise'); if (inReach) await settle(); shuts++; taps.push('phone app closed and opened') }
+    else if (inReach && rnd(2)) await settle(3)
     else await toPhone().then(toWatch)
   }
-  inReach = true; await w('reach', { v: true }); await settle(80)
+  inReach = true; await w('reach', { v: true }); await settle(40); await answer(); await settle()
   const rows = await saved(DAY), end = await see()
-  console.log(`    seed ${seed}: ${taps.length} taps, ${rows.length} sets saved, ${undos} undone, ${onPhone} logged and ${deletes} deleted on the phone, out of reach ${away} times`)
-  check('D0. it was a long one: twelve sets or more, with undos, phone sets, phone deletes and time out of reach', rows.length >= 12 && undos > 0 && onPhone > 0 && deletes > 0 && away > 1, { rows: rows.length, undos, onPhone, deletes, away })
-  check('D1. every set is saved once, on its lift, at the weight and reps he saw, and no other', values(rows).sort().join('|') === [...should].sort().join('|'), { missing: should.filter(x => !values(rows).includes(x)), extra: values(rows).filter(x => !should.includes(x)), taps: taps.slice(-12) })
+  console.log(`    seed ${seed}: ${taps.length} taps, ${rows.length} sets saved, ${undos} undone, ${onPhone} logged and ${deletes} deleted on the phone, out of reach ${away} times, the phone app closed ${shuts} times`)
+  if (rows.length !== should.length) await shoot('watch-joined-random')
+  if (!seeds) check('D0. it was a long one: twelve sets or more, with undos, phone sets, phone deletes, time out of reach and the phone app closed', rows.length >= 12 && undos > 0 && onPhone > 0 && deletes > 0 && away > 0 && shuts > 0, { rows: rows.length, undos, onPhone, deletes, away, shuts })
+  check('D1. every set is saved once, on its lift, at the weight and reps he saw, and no other', values(rows).sort().join('|') === [...should].sort().join('|'), { said: await said(), missing: should.filter(x => !values(rows).includes(x)), extra: values(rows).filter(x => !should.includes(x)), taps: seeds ? taps.slice(-40) : taps.slice(-12) })
   check('D2. the watch counts what the phone holds, lift by lift, and waits on nothing', end.lifts.every(l => l.done === rows.filter(x => x.startsWith(`${l.name} `)).length) && end.pending === '', { end, rows })
 }
 

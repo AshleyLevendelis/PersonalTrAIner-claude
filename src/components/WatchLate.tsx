@@ -63,7 +63,7 @@ export default function WatchLate({ onSaved, ready, ...ctx }: Omit<LateContext, 
   ]
   if (!lines.length) return null
   return (
-    <div role="status" data-testid="watch-late" className="fixed left-3 right-3 z-40 max-h-[50vh] overflow-y-auto rounded-2xl bg-[color:var(--surface-raised)] shadow-lg"
+    <div role="status" data-testid="watch-late" className="fixed left-3 right-3 z-40 max-h-[50vh] overflow-y-auto rounded-2xl border border-border bg-popover text-popover-foreground shadow-lg"
       style={{ top: 'calc(3.25rem + env(safe-area-inset-top))' }}>
       {lines.map(({ key, say, tap }) => (
         <div key={key} className="flex min-h-11 flex-wrap items-center justify-end gap-x-2 px-3 py-1 text-[0.8125rem]" data-late={key}>

@@ -38,7 +38,7 @@ export interface LateContext {
 }
 
 /** One day's sets, saved: what the line says, and what its Undo takes back. */
-export interface LateDay { date: string; count: number; keys: { exerciseId: string; setNumber: number; warmup: boolean }[]; own: WatchSet[]; created: boolean; wasDone: boolean }
+export interface LateDay { date: string; count: number; keys: { exerciseId: string; setNumber: number; warmup: boolean }[]; own: WatchSet[]; created: boolean; /** When it was finished before this, if it was. */ doneAt?: string }
 /** A day's sets that could not be saved for one reason: `say` it. */
 export interface LateLeft { key: string; ids: string[]; names: string[]; date: string; say: string }
 export interface LateRun { days: LateDay[]; left: LateLeft[]; /** Sets waiting for the day to be readable (no signal). */ waiting: number }
@@ -50,9 +50,9 @@ export const lateSavedLine = (d: Pick<LateDay, 'date' | 'count'>, today: string)
 
 type Why = 'gone' | 'full' | 'weight' | 'refused' | 'own'
 const WHY: Record<Exclude<Why, 'own'>, (day: string) => string> = {
-  gone: day => `not in ${day}'s session any more. Tell the coach if you want them logged.`,
+  gone: day => `not in ${day}'s session any more. Tell the coach what you did and it can log it.`,
   full: day => `every set was already logged on ${day}.`,
-  weight: day => `no weight came with them. Tell the coach what you lifted on ${day}.`,
+  weight: day => `no weight came through. Tell the coach what you lifted on ${day}.`,
   refused: () => `that isn't a weight anyone lifts.`,
 }
 /** "3 sets from your watch weren't saved (Barbell Squats): not in Monday's session any more. ..." */
@@ -64,10 +64,11 @@ function leftLine(why: Exclude<Why, 'own'>, l: Pick<LateLeft, 'ids' | 'names'>, 
 const localDay = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
 /** The session row of a day, or null. Throws when it could not be read. */
-async function sessionRow(userId: string, date: string): Promise<{ id: string; is_completed?: boolean } | null> {
+interface Row { id: string; is_completed?: boolean; finished_at?: string | null }
+async function sessionRow(userId: string, date: string): Promise<Row | null> {
   const { data, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', userId).eq('date', date).maybeSingle()
   if (error) throw error
-  return data as { id: string; is_completed?: boolean } | null
+  return data as Row | null
 }
 
 /** What a set is written as on its row, or why it cannot be. An older watch sends no numbers for a set done as planned: the plan's. */
@@ -88,10 +89,10 @@ function lateInput(s: WatchSet, ex: WorkoutDay['exercises'][number] | null, setN
   }
 }
 
-/** The day's row closed as of `at`, when it is still open. */
-async function closeDay(ctx: LateContext, date: string, at: number): Promise<void> {
+/** The day's row closed as of `at`; one closed before these sets were in is closed again, its minutes counting them. */
+async function closeDay(ctx: LateContext, date: string, at: number, more: boolean): Promise<void> {
   const row = await sessionRow(ctx.profileId, date)
-  if (row && !row.is_completed) await markSessionCompleted(row.id, new Date(at))
+  if (row && (more || !row.is_completed)) await markSessionCompleted(row.id, new Date(Math.max(at, Date.parse(row.finished_at ?? '') || 0)))
 }
 
 /** A session on the watch with no End yet and a set this recent may still be going on (past midnight). */
@@ -134,7 +135,7 @@ async function saveDay(ctx: LateContext, date: string, sets: WatchSet[], out: La
   const when = lateDayWords(date, ctx.today)
 
   const rows: ExerciseSetLog[] = [...before]
-  const saved: LateDay = { date, count: 0, keys: [], own: [], created: !row, wasDone: !!row?.is_completed }
+  const saved: LateDay = { date, count: 0, keys: [], own: [], created: !row, ...(row?.is_completed && row.finished_at ? { doneAt: row.finished_at } : {}) }
   const settled: string[] = []
   const left = new Map<string, LateLeft>()
   const leave = (s: WatchSet, why: Exclude<Why, 'own'>, say?: string) => {
@@ -189,7 +190,7 @@ async function saveDay(ctx: LateContext, date: string, sets: WatchSet[], out: La
     const ex = session?.exercises.find(e => (e.id ?? getExerciseId(e.name)) === s.exerciseId || e.name === s.name) ?? null
     const there = liftRows(rows, s).map(r => r.set_number)
     if (!ex && there.length === 0) { leave(s, 'gone'); continue }
-    let n = at?.setNumber ?? s.setNumber
+    let n = at?.setNumber || s.setNumber
     if (there.includes(n)) {
       if (s.warmup) { settled.push(s.id); continue } // that build-up row is ticked
       n = 1
@@ -227,7 +228,7 @@ async function saveDay(ctx: LateContext, date: string, sets: WatchSet[], out: La
   // An own workout beside a plan's session he never touched does not make that session done (his own Finish's rule).
   const planned = session?.exercises ?? []
   const trained = rows.some(r => !r.is_warmup && (!planned.length || planned.some(e => (e.id ?? getExerciseId(e.name)) === r.exercise_id || e.name === r.exercise_name)))
-  if (trained) await closeDay(ctx, date, ended ?? lastAt)
+  if (trained) await closeDay(ctx, date, ended ?? lastAt, saved.keys.length > 0)
   if (ended == null) return
   for (const w of loadOwnWorkouts(profileId)) if (w.date === date && !w.finishedAtIso && saved.own.length) saveOwnWorkout(profileId, { ...w, finishedAtIso: new Date(ended).toISOString() })
   noteWatchFinish(null)
@@ -249,8 +250,9 @@ export async function undoLateDay(ctx: LateContext, d: LateDay): Promise<boolean
     const row = await sessionRow(profileId, d.date)
     if (!row) return true
     const kept = (await getSetsForDates(profileId, [d.date], { throwOnFail: true })).get(d.date) ?? []
+    if (d.doneAt) await markSessionCompleted(row.id, new Date(d.doneAt))
     const q = d.created && kept.length === 0 ? supabase.from('workout_sessions').delete().eq('id', row.id)
-      : d.wasDone || kept.length > 0 ? null : supabase.from('workout_sessions').update({ is_completed: false, finished_at: null }).eq('id', row.id)
+      : d.doneAt || kept.length > 0 ? null : supabase.from('workout_sessions').update({ is_completed: false, finished_at: null }).eq('id', row.id)
     return !q || !(await q).error
   } catch { return false }
 }

@@ -537,6 +537,13 @@ const db: Db = {
   })) : [],
 }
 
+// ?keep-logs: the sets and sessions saved before the app was closed are there when it is opened again, as the server's are
+// (an INPUT: rows the app itself wrote; verify:watch-joined). Without it every load starts from the fixture.
+if (new URLSearchParams(location.search).has('keep-logs')) {
+  try { Object.assign(db, JSON.parse(localStorage.getItem('harness_logs') ?? '{}')) } catch { /* the fixture */ }
+  window.addEventListener('pagehide', () => localStorage.setItem('harness_logs', JSON.stringify({ exercise_set_logs: db.exercise_set_logs, workout_sessions: db.workout_sessions })))
+}
+
 // The plan goes in through the app's own writer (so the rows are the shape the app stores), with no delay: the
 // fixture is being laid down, not timed. ?slow is applied to the reads the app makes once it boots.
 const fake = makeFakeSupabase(db, { session: { user: { id: USER_ID, email: null } } }) as never

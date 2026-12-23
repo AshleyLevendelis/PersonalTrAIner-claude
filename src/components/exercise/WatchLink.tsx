@@ -286,6 +286,15 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
     return () => clearTimeout(t)
   }, [listEl, sets, today, logs, recheck])
 
+  // "Add a set to save it": the row he adds changes nothing watched above, so the list itself is watched while one waits.
+  const full = needYou.some(n => n.why === 'full')
+  useEffect(() => {
+    if (!listEl || !full) return
+    const o = new MutationObserver(() => setRecheck(n => n + 1))
+    o.observe(listEl, { childList: true, subtree: true })
+    return () => o.disconnect()
+  }, [listEl, full])
+
   // A SET FROM THE WATCH FOR HIS OWN WORKOUT (WA1, watch-own-sets.ts): its own tick, into that workout, once each. A
   // set that cannot be saved (a stop, a missing weight) waits here with the reason, never guessed.
   const [ownNeed, setOwnNeed] = useState<NeedYou[]>([])
