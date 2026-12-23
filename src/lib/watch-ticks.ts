@@ -8,6 +8,9 @@ import type { WatchSet } from './watch-session'
 /** The tick's spoken name for a watch set: "Warm-up 2" or "Set 2" (setLabelLong's words). */
 export const watchSetLabel = (s: Pick<WatchSet, 'setNumber' | 'warmup'>) => `${s.warmup ? 'Warm-up' : 'Set'} ${s.setNumber}`
 
+/** The number of an open "Set N" tick; null for a warm-up's or a drop's. */
+export const tickNumber = (t: HTMLElement): number | null => { const n = /^Set (\d+)$/.exec(t.dataset.nextSet ?? ''); return n ? Number(n[1]) : null }
+
 /**
  * The boxes a watch set must fill before its tick is pressed, so the phone saves what he did (his "Adjust reps and
  * weight"): null when the tick already holds his numbers. A bodyweight tick ("BW") takes no weight.
@@ -20,8 +23,8 @@ export function watchSetNeedsFill(tick: HTMLElement, s: Pick<WatchSet, 'reps' | 
 }
 
 /**
- * The receipt's delete for an undone set: "Delete set N", then "Confirm delete set N" (the list asks twice). Null when
- * the list holds no saved set of that number (nothing left to undo).
+ * The receipt's delete for an undone set: "Delete set N", then "Confirm delete set N" (the list asks twice), N being the row
+ * it was put on. Null when the list draws none.
  */
 export function deleteForWatchUndo(root: ParentNode, s: Pick<WatchSet, 'name' | 'setNumber' | 'warmup'>): HTMLElement | null {
   const rows = [...root.querySelectorAll<HTMLElement>('[data-exercise-name]')].filter(r => r.dataset.exerciseName === s.name)
@@ -37,11 +40,13 @@ export function deleteForWatchUndo(root: ParentNode, s: Pick<WatchSet, 'name' | 
 }
 
 /**
- * The tick a watch set presses on today's list: that exercise's row, the open tick named "Set N". "saved" when the
- * row already holds it, "typed" when its weight is still to be typed (the tick would refuse), "missing" when the row
- * is not on the list, and the row's own header to open it when it is closed (a closed row draws no ticks).
+ * The tick a watch set presses on today's list: that exercise's row, the open tick named "Set N", and with that row taken
+ * THE FIRST OPEN ONE (23 Dec 2026): the watch counts sets, and a row can hold one it never logged. "full" when the lift has
+ * no open row left, "typed" when its weight is still to be typed (the tick would refuse), "missing" when the lift is not on
+ * the list, and the row's own header to open it when it is closed (a closed row draws no ticks). A build-up row is itself by
+ * its number: "saved" when it is ticked already.
  */
-export function tickForWatchSet(root: ParentNode, s: Pick<WatchSet, 'name' | 'setNumber' | 'kg' | 'warmup'>): { tick: HTMLElement } | { opener: HTMLElement; fold?: true } | { state: 'saved' | 'typed' | 'missing' } {
+export function tickForWatchSet(root: ParentNode, s: Pick<WatchSet, 'name' | 'setNumber' | 'kg' | 'warmup'>): { tick: HTMLElement } | { opener: HTMLElement; fold?: true } | { state: 'saved' | 'typed' | 'missing' | 'full' } {
   const rows = [...root.querySelectorAll<HTMLElement>('[data-exercise-name]')].filter(r => r.dataset.exerciseName === s.name)
   if (rows.length === 0) return { state: 'missing' }
   if (!rows.some(r => r.querySelector('[data-set-tick]'))) {
@@ -50,10 +55,12 @@ export function tickForWatchSet(root: ParentNode, s: Pick<WatchSet, 'name' | 'se
   }
   const label = watchSetLabel(s)
   for (const row of rows) {
-    const open = [...row.querySelectorAll<HTMLElement>('[data-set-tick="open"]')].find(t => t.dataset.nextSet === label)
+    const ticks = [...row.querySelectorAll<HTMLElement>('[data-set-tick="open"]')]
+    const open = ticks.find(t => t.dataset.nextSet === label) ?? (s.warmup ? undefined : ticks.find(t => tickNumber(t) != null))
     // A weight still to be typed is typed from the watch's number when it sent one; with none, it waits for him.
     if (open) return open.dataset.nextWeight === '' && s.kg == null ? { state: 'typed' } : { tick: open }
   }
+  if (!s.warmup) return { state: 'full' }
   // No open tick of that name: saved already when a saved tick says "Set N" (its spoken label: "Set 2 saved").
   const named = new RegExp(`^${label}(?![,\\d])`)
   const saved = rows.some(row => [...row.querySelectorAll<HTMLElement>('[data-set-tick="saved"]')].some(t => named.test(t.getAttribute('aria-label') ?? '')))

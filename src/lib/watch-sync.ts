@@ -76,23 +76,21 @@ export function noteApplied(ids: readonly string[]): void {
 
 // ------------------------------------------------------------------------------------ 3. saved, for the watch
 const SAVED_KEY = 'fitplan_watch_saved'
-type Saved = { date: string; ids: string[] }
-
-/** The watch's sets the Exercise list saved (or found saved) today, by id. */
+/** The watch's sets this phone is done with, by id: saved (that day's, or an earlier day's saved late), taken back, dismissed. */
 export function noteWatchSaved(date: string, ids: readonly string[]): void {
   if (!ids.length) return
-  let cur: Saved
-  try { cur = JSON.parse(localStorage.getItem(SAVED_KEY) ?? 'null') ?? { date, ids: [] } } catch { cur = { date, ids: [] } }
-  const base = cur && cur.date === date && Array.isArray(cur.ids) ? cur.ids : []
-  const next = { date, ids: [...base.filter(x => !ids.includes(x)), ...ids].slice(-200) }
-  try { localStorage.setItem(SAVED_KEY, JSON.stringify(next)) } catch { /* the watch falls back on the counts */ }
+  const next = [...saved().filter(([, id]) => !ids.includes(id)), ...ids.map((id): [string, string] => [date, id])].slice(-200)
+  try { localStorage.setItem(SAVED_KEY, JSON.stringify(next)) } catch { /* sent again, and found saved again */ }
 }
 
-export function watchSavedIds(date: string): string[] {
-  try {
-    const cur = JSON.parse(localStorage.getItem(SAVED_KEY) ?? 'null') as Saved | null
-    return cur && cur.date === date && Array.isArray(cur.ids) ? cur.ids : []
-  } catch { return [] }
+function saved(): [string, string][] {
+  try { const v = JSON.parse(localStorage.getItem(SAVED_KEY) ?? '[]'); return Array.isArray(v) ? v : [] } catch { return [] }
+}
+
+/** ...of the three days up to `today`: what the watch is told, an earlier day's too, so it stops sending those. */
+export function watchSavedIds(today: string): string[] {
+  const from = new Date(Date.parse(`${today}T12:00:00Z`) - 3 * 86_400_000).toISOString().slice(0, 10)
+  return saved().filter(([d]) => d >= from && d <= today).map(([, id]) => id)
 }
 
 // -------------------------------------------------------------------------------- 4. a weights start

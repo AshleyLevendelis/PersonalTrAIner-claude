@@ -146,6 +146,7 @@ const DevTestPage = lazyWithReload(() =>
 // HER RULING NAMED THE COST and it is stated rather than buried: the opener and
 // the dot land a fraction of a second later than they used to, and a tap on the
 // chat inside that first instant sees the app's own loading spinner briefly.
+const WatchLate = lazyWithReload(() => import('@/components/WatchLate'), { ambient: true })
 const ChatAssistant = lazyWithReload(() =>
   import('@/components/ChatAssistant').then(m => ({ default: m.ChatAssistant })))
 
@@ -4304,6 +4305,12 @@ function App() {
             </button>
           </InsightBanner>
           </div>
+        )}
+        {/* SETS FROM HIS WATCH FROM AN EARLIER DAY, saved to that day and said (23 Dec 2026), whichever tab he is on. */}
+        {isPhoneApp() && profile?.id && (
+          <Suspense fallback={null}>
+            <WatchLate ready={planReady} profileId={profile.id} profile={poolProfile ?? profile} mesocycle={mesocycle} planCreatedAt={mesocycleCreatedAt ?? profile.created_at} onSaved={() => { setLogsVersion(v => v + 1); bumpCoachData() }} />
+          </Suspense>
         )}
         {/* HER DUE DATE REBUILT THE PLAN (his ruling 11 Dec 2026): one line, over every screen (Profile's sheet too, where
             the change is usually made), with Undo, or Try again when it failed. */}

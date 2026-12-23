@@ -57,7 +57,7 @@ final class LiftFlow {
 
     /**
      * THE NEXT SET'S COUNT, the one rule the phone's box uses (the lead's review M2): the phone's next set when it sent
-     * one (and the carry setting is on), else the low end of the plan's range. A hold's seconds are this number.
+     * one (and the carry setting is on), else the plan's (plannedReps). A hold's seconds are this number.
      */
     static int nextReps(TodayStore.Exercise x) { return x.nextReps > 0 && !x.planOnly ? x.nextReps : plannedReps(x.reps); }
 
@@ -269,9 +269,16 @@ final class LiftFlow {
     /** A held exercise ("30s", "45 s"): its count is seconds, stepped in fives. */
     static boolean timed(String reps) { return reps != null && reps.trim().matches("\\d+(\\s*-\\s*\\d+)?\\s*s(ec.*)?"); }
 
-    /** The count the phone's own box would save untouched: the first number of "8-12" (SetGrid's defaultRepsFor). */
+    /**
+     * The count the phone's own box would save untouched (set-row.ts tickedRepsFor): the TOP of a rep range, "8-12" is 12
+     * (his 11 Dec 2026, "a ticked set counts as the prescribed reps"; the watch still offered the bottom on a lift the phone
+     * was not on, and 23 Dec 2026 it is what gets saved); a time or a distance keeps its first number.
+     */
     static int plannedReps(String reps) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+").matcher(reps == null ? "" : reps);
+        String label = reps == null ? "" : reps.trim();
+        java.util.regex.Matcher r = java.util.regex.Pattern.compile("(\\d+)\\s*-\\s*(\\d+)").matcher(label);
+        if (r.matches()) return Integer.parseInt(r.group(2));
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\d+").matcher(label);
         return m.find() ? Integer.parseInt(m.group()) : 0;
     }
 

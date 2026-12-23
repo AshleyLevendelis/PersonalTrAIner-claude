@@ -2791,7 +2791,7 @@ export function TodayPanel({
 
       {/* A DAY WITH NO SESSION OF ITS OWN STILL SENDS THE WATCH THE WEEK AHEAD (27 Nov 2026): a rest day is when he
           is most likely to have the phone in his hand and not open Exercise tomorrow. */}
-      {!watchRows && isPhoneApp() && (watchAhead.length > 0 || !!watchTodayCardio || (watchOwn?.mode ?? 'none') !== 'none') && !peekDay && (
+      {!watchRows && isPhoneApp() && (watchAhead.length > 0 || !!watchTodayCardio || (watchOwn?.mode ?? 'none') !== 'none' || waitingWatchSets().length > 0) && !peekDay && (
         <Suspense fallback={null}>
           <WatchLink rows={[]} cardio={watchTodayCardio} days={watchAhead} listEl={null} today={today} logs={logs}
             title={workout?.focus?.trim() || 'Cardio'} profileId={profileId} zoneFallback={profile} noZones={zonesBarred(profile?.health_conditions)}
