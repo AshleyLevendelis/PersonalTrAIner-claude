@@ -95,6 +95,8 @@
     "test:cardio-effort": "tsx scripts/test-cardio-effort.ts",
     "test:chat-cardio": "tsx scripts/test-chat-cardio.ts",
     "test:reach-out": "tsx scripts/test-reach-out.ts",
+    "sim:coach-messages": "tsx scripts/sim-coach-messages.ts",
+    "test:coach-month": "tsx scripts/test-coach-month.ts",
     "test:coach-decide": "tsx scripts/test-coach-decide.ts",
     "test:usual-time": "tsx scripts/test-usual-time.ts",
     "test:coach-findings": "tsx scripts/test-coach-findings.ts",

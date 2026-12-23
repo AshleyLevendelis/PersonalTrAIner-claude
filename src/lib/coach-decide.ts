@@ -423,6 +423,9 @@ const SHORT_LIVED: ReadonlyArray<FindingId> = ['too_hard', 'protein_low']
 
 function isStale(f: Finding, s: DecideState): boolean {
   if (s.factsAt === undefined || s.factsAt === null) return false
+  // ONLY WHAT THE PHONE SENT AHEAD GOES STALE. The lapse messages and "not logged" are read now, by the run itself: without
+  // this, "the door is open" (day 14) was dropped as older than the fortnight-old packet, so it never reached a shut app.
+  if (f.id === 'not_logged' || !(FACT_ORDER as readonly string[]).includes(f.id)) return false
   const age = s.now - s.factsAt
   if (age > 14 * 86_400_000 || (SHORT_LIVED.includes(f.id) && age > 3 * 86_400_000)) return true
   return ABOUT_A_LIFT.includes(f.id) && s.activity.lastTrainedAt !== null && s.activity.lastTrainedAt > s.factsAt

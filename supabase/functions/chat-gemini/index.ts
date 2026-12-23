@@ -8,7 +8,7 @@ import { toolCallLeak, declaredToolsOf, TOOL_LEAK_RETRY_NUDGE, TOOL_LEAK_WORDS_N
 import { guardPastLifts } from "./past-performance.ts";
 import { deliverReply, type ReplyPushDeps } from "./reply-push.ts";
 import { pushServer, sendPush } from "../_shared/push.ts";
-import type { NotificationSettings } from "../_shared/coach-moments.ts";
+import type { NotificationSettings } from "../_shared/reach-out.ts";
 import { GEMINI_MODEL, coachShortLine, coachMessageLine } from "../_shared/gemini.ts";
 import { coachModelFor } from "../_shared/coach-model.ts";
 import { appDecisionsFor } from "../_shared/app-decisions.ts";

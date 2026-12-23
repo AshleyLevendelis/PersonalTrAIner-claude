@@ -29,8 +29,7 @@
 // drives this exact code with fakes; index.ts wires the real ones.
 // ---------------------------------------------------------------------------
 import { cleanReplyText } from '../_shared/reply-text.ts'
-import { COACH_SENDER, type PushPayload, type PushSubscriptionRow } from '../_shared/reach-out.ts'
-import { REPLY_WAITING, type NotificationSettings } from '../_shared/coach-moments.ts'
+import { COACH_SENDER, REPLY_WAITING, type NotificationSettings, type PushPayload, type PushSubscriptionRow } from '../_shared/reach-out.ts'
 
 /** How old the app's row may be: a reply comes within the request's 45 seconds, so ten minutes is generous. */
 export const ROW_FRESH_MS = 10 * 60_000
