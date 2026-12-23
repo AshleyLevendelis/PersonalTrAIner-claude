@@ -156,8 +156,7 @@ no coach turn, so clearing it costs one tap. `waitingOnAnswer` (an open offer) s
 
 An answer never releases a second message at once: the limits above still hold.
 
-**Question 1 is one constant here** (`AFTER_NOTE_BLOCKS_BEFORE`, true until he answers). False means only this: an unanswered
-`after` that asked nothing no longer holds back the next `before`. Everything else still blocks.
+**Question 1 is settled (the lead, 23 Dec 2026): his rule as written.** An unanswered note holds back the next heads-up.
 
 ### The lapse
 

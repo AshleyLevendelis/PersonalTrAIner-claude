@@ -149,8 +149,6 @@ export interface ReachOutDeps {
   dropSubscription(id: string): Promise<void>
   /** THE COACH WRITES IT; reminder-writer.ts checks every word. Absent or failing, the app's sentence goes. */
   writeWithCoach?: (prompt: string) => Promise<WriterReply>
-  /** Question 1's other answer, for the simulation only. The server leaves it out. */
-  afterNoteBlocks?: boolean
   /** What each person was told or why not, for the simulation. */
   onDecision?(userId: string, localDate: string, hour: number, outcome: Message | { silent: Silent } | { held: 'reserved' | 'another_surface' }): void
 }
@@ -211,7 +209,7 @@ function usualFor(packet: PacketRead | null, switches: Record<string, unknown>, 
 
 /** Everything the server knows about one person at this hour, as coach-decide.ts reads it. */
 export function stateFor(input: {
-  now: Date; timezone: string; row: MomentFactsRow | null; settings: Settings; live: LiveFacts; ledger: Ledger; afterNoteBlocks?: boolean
+  now: Date; timezone: string; row: MomentFactsRow | null; settings: Settings; live: LiveFacts; ledger: Ledger
 }): { state: DecideState; sent: Sent[] } {
   const { now, timezone, row, settings, live, ledger } = input
   const { date: today, minute } = localParts(now.getTime(), timezone)
@@ -252,7 +250,6 @@ export function stateFor(input: {
     paused: !!settings.pausedSince,
     planEnded: !!row?.plan_ends_on && today >= row.plan_ends_on,
     foodQuiet: !!packet?.foodQuiet,
-    ...(input.afterNoteBlocks === undefined ? {} : { afterNoteBlocks: input.afterNoteBlocks }),
   }
   return { state, sent }
 }
@@ -283,7 +280,7 @@ export async function runReachOut(deps: ReachOutDeps): Promise<ReachOutReport> {
       const [row, settings, live, ledger] = await Promise.all([
         deps.loadFactsRow(userId), deps.loadSettings(userId, timezone), deps.loadLive(userId, today, timezone), deps.loadLedger(userId),
       ])
-      const { state, sent } = stateFor({ now: deps.now, timezone, row, settings, live, ledger, afterNoteBlocks: deps.afterNoteBlocks })
+      const { state, sent } = stateFor({ now: deps.now, timezone, row, settings, live, ledger })
       const decision = decide(state, f => coachSays(f, { today }))
       if ('silent' in decision) {
         report.silent[decision.silent] = (report.silent[decision.silent] ?? 0) + 1

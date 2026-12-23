@@ -25,9 +25,8 @@ const data = (m: Msg) => (m.data ?? {}) as Record<string, any> // eslint-disable
 const acted = (r: Run, from: number, to: number) => r.userActs.some(t => t > from && t <= to) || r.trainedAt.some(t => t > from && t <= to)
 
 async function main() {
-  const [early, evening, irregular] = [await simulateMonth(PEOPLE[0], true), await simulateMonth(PEOPLE[1], true), await simulateMonth(PEOPLE[2], true)]
-  const eveningB = await simulateMonth(PEOPLE[1], false)
-  const eveningHard = await simulateMonth({ ...PEOPLE[1], tooHeavy: true }, true)
+  const [early, evening, irregular] = [await simulateMonth(PEOPLE[0]), await simulateMonth(PEOPLE[1]), await simulateMonth(PEOPLE[2])]
+  const eveningHard = await simulateMonth({ ...PEOPLE[1], tooHeavy: true })
   const runs = [early, evening, irregular]
   const all = runs.flatMap(r => r.messages.map(m => ({ r, m })))
 
@@ -81,8 +80,6 @@ async function main() {
   const lapse = irregular.messages.filter(m => m.date > '2027-03-13' && m.date < '2027-04-01').map(m => m.message.kind)
   check('lapse-is-one-comeback-one-open-door-then-silence', JSON.stringify(lapse) === JSON.stringify(['comeback', 'door_open']), lapse)
   check('...and coming back, they are welcomed, with no open door after it', irregular.messages.some(m => m.message.kind === 'welcome_back' && m.date === '2027-04-01') && !irregular.messages.some(m => m.message.kind === 'door_open' && m.date >= '2027-04-01'))
-  const A = new Set(evening.messages.map(m => `${m.date} ${m.message.forDate} ${m.message.kind}`))
-  check('question-1-both-ways: answered B, a heads-up goes that A holds back', eveningB.messages.some(m => m.message.kind === 'before' && !A.has(`${m.date} ${m.message.forDate} before`)))
 
   console.log('\n6. Last set three short')
   const shorts = all.filter(x => x.m.message.finding === 'short_set').map(x => x.m)

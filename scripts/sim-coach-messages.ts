@@ -11,10 +11,9 @@ async function main() {
   const dir = at > 0 ? process.argv[at + 1] : join(tmpdir(), 'coach-month-transcripts')
   mkdirSync(dir, { recursive: true })
   for (const person of PEOPLE) {
-    const run = await simulateMonth(person, true)
-    const other = await simulateMonth(person, false)
+    const run = await simulateMonth(person)
     const file = join(dir, `${person.key}.md`)
-    writeFileSync(file, transcript(run, other))
+    writeFileSync(file, transcript(run))
     console.log(`\n${person.title}\n${tally(run)}\n-> ${file}`)
   }
 }

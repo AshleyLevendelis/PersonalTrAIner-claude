@@ -6,7 +6,7 @@
 import { readFileSync } from 'fs'
 import {
   decide, detailOf, isBlocked, isAnswered, pointOf, pointSaid, sentMessages, lapseStart, localParts, addDays, weekdayOf,
-  shapeOrder, withSessionDeleted, AFTER_NOTE_BLOCKS_BEFORE, FACT_ORDER, SHAPES, TRAINING_TIME_CHIPS,
+  shapeOrder, withSessionDeleted, FACT_ORDER, SHAPES, TRAINING_TIME_CHIPS,
   type DecideState, type Finding, type Sent, type Message, type Kind, type FactId, type UsualByDay,
 } from '../src/lib/coach-decide'
 
@@ -194,11 +194,7 @@ console.log('\n4. One unanswered stops everything')
 
   const note = sent('after', YESTERDAY, '19:35', { forDate: YESTERDAY, asks: false })
   const acts = { lastUserMessageAt: null, lastTrainedAt: null }
-  check('question 1: an unanswered after-note holds the next heads-up, as his rule is written', AFTER_NOTE_BLOCKS_BEFORE === true && got(state('16:30', { ...f, sent: [note] })) === 'unanswered')
-  check('...the other way it lets the heads-up through', got(state('16:30', { ...f, sent: [note], afterNoteBlocks: false })) === 'before_session')
-  check('...only the heads-up', isBlocked([note], acts, 'other', false) && isBlocked([note], acts, 'after', false))
-  check('...only a note that asked nothing', isBlocked([{ ...note, asks: true }], acts, 'before', false) && isBlocked([{ ...note, asks: undefined }], acts, 'before', false))
-  check('...and anything unanswered under it still holds', isBlocked([sent('other', '2026-12-12'), note], acts, 'before', false))
+  check('an unanswered after-note holds the next heads-up, as his rule is written', got(state('16:30', { ...f, sent: [note] })) === 'unanswered')
 
   check('the comeback and the open door go over an unanswered one', !isBlocked([old], acts, 'comeback') && !isBlocked([old], acts, 'door_open') && !isBlocked([old], acts, 'welcome_back') && isBlocked([old], acts, 'birthday') && isBlocked([old], acts, 'ask_time'))
   check('an open offer in the chat holds the app back', got(state('16:30', { ...f, openOffer: true })) === 'open_offer' && got(state('16:30', { ...f, openOffer: true, surface: 'phone' })) === 'before_session')

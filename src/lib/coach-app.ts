@@ -14,7 +14,7 @@
 import { supabase } from './supabase'
 import {
   decide, detailOf, sentMessages, usualTimes, localParts, addDays, weekdayOf,
-  type DecideState, type Finding, type Silent, type UsualResult, type TrainingAnswer, type ChatLike, type LedgerLike, type MomentDetail,
+  type DecideState, type Finding, type Silent, type UsualResult, type TrainingAnswer, type ChatLike, type LedgerLike, type MomentDetail, type Message,
 } from './coach-decide'
 import { coachButtons, coachSays, coachParts } from './coach-says'
 import { afterFindings, beforeFindings, otherFindings, type PlanFacts, type DaysHeld } from './coach-findings'
@@ -97,6 +97,8 @@ export interface SentMessage {
   shortcut: 'exercise' | 'nutrition' | null
   chips: string[]
   createdAt: string
+  /** What the decision sent, with the fact it was made from. */
+  message: Message
 }
 
 export interface CoachTurnResult {
@@ -341,7 +343,7 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
     extra?.commit()
     await recordMomentSent(profileId, { moment: decision.kind, surface: 'chat', chatMessageId: id, sentAt: new Date(nowMs).toISOString(), detail })
     if (decision.kind === 'ask_time') await mergeSwitches(profileId, { training_time_asked_at: new Date(nowMs).toISOString() })
-    return { ...facts, silent: null, sent: { id, content: text, moment: decision.kind, shortcut: decision.shortcut, chips: decision.chips, createdAt: new Date(nowMs).toISOString() } }
+    return { ...facts, silent: null, sent: { id, content: text, moment: decision.kind, shortcut: decision.shortcut, chips: decision.chips, createdAt: new Date(nowMs).toISOString(), message: { ...decision, text } } }
   } catch (err) {
     await giveBack()
     throw err

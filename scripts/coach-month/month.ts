@@ -8,8 +8,8 @@
 // tap, answer or ignore, and the model that writes the words (none: it times out, or once writes a line the app
 // refuses), so every line in a transcript is the app's own fallback sentence.
 //
-// NOT REAL, and said so: the app's side of sending (step 7 is not built). The script reserves, writes the chat row and
-// the moment log the way the plan says the app will, and builds the app's DecideState from its own readers.
+// THE APP'S SIDE IS THE SHIPPED ONE (step 7): every open and finish runs coach-app.ts coachTurn, which reads the fake
+// database, sends the packet, decides, reserves and writes exactly as the chat does.
 // ---------------------------------------------------------------------------
 process.env.TZ = 'Europe/London'
 import { generateMesocycle, setRandomSource, resetRandomSource } from '../../src/lib/exercise-plan'
@@ -31,21 +31,20 @@ import { planReforecast, liftsAhead } from '../../src/lib/reforecast'
 import { getExerciseHistory } from '../../src/lib/exercise-history'
 import { getReplacementCandidates, swapExerciseInMesocycle, isMainLiftSlot } from '../../src/lib/mesocycle-edit'
 import { sessionForDate, dayNameOf, addDays, type SessionMove } from '../../src/lib/session-move'
-import { getPRBaseline, getRecordsBeaten, refreshPRCacheFromDB } from '../../src/lib/pr-engine'
+import { getRecordsBeaten, refreshPRCacheFromDB } from '../../src/lib/pr-engine'
 import { pickRecentPRs } from '../../src/lib/dashboard-data'
 import { sleepPicture } from '../../src/lib/sleep-nights'
 import { mondayOfDate } from '../../src/lib/days-ahead'
-import { afterFindings, beforeFindings, otherFindings, type PlanFacts, type DaysHeld } from '../../src/lib/coach-findings'
-import { buildPacket } from '../../src/lib/coach-packet'
-import { coachButtons, coachParts, coachSays } from '../../src/lib/coach-says'
+import { coachTurn } from '../../src/lib/coach-app'
+import { coachParts } from '../../src/lib/coach-says'
 import {
-  decide, detailOf, sentMessages, usualTimes, localParts, withSessionDeleted,
-  type DecideState, type Finding, type Message, type Silent, type UsualResult, type TrainingAnswer,
+  localParts, withSessionDeleted,
+  type Finding, type Message, type Silent, type TrainingAnswer,
 } from '../../src/lib/coach-decide'
-import { recordMomentSent, answerTarget } from '../../src/lib/moment-log'
+import { answerTarget } from '../../src/lib/moment-log'
 import { runReachOut, type ReachOutDeps } from '../../supabase/functions/_shared/reach-out'
 import { reachOutReads } from '../../supabase/functions/_shared/reach-out-reads'
-import { writeMoment, writtenDetail, type WriterReply } from '../../supabase/functions/_shared/reminder-writer'
+import { writeMoment, type WriterReply } from '../../supabase/functions/_shared/reminder-writer'
 import type { Exercise, ExerciseSetLog, MesocycleWeek, UserProfile, WorkoutDay } from '../../src/lib/types'
 
 export const ZONE = 'Europe/London'
@@ -121,13 +120,13 @@ export interface Msg {
 }
 export interface Finish { date: string; finishedAt: number; appShut: boolean; after: Finding[]; day: WorkoutDay }
 export interface Run {
-  person: Person; q1: boolean; messages: Msg[]; finishes: Finish[]; events: { date: string; /** When, epoch ms, to stand in its place among the messages. */ at: number; text: string }[]
+  person: Person; messages: Msg[]; finishes: Finish[]; events: { date: string; /** When, epoch ms, to stand in its place among the messages. */ at: number; text: string }[]
   silent: Map<string, Set<Silent>>; userActs: number[]; trainedAt: number[]; asked: string[]
   mainLifts: Map<string, string>
   usualAtOpen: { at: number; known: boolean }[]
 }
 
-export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
+export async function simulateMonth(person: Person): Promise<Run> {
   const db = new FakeDb()
   setSupabaseClient(db.client() as never)
   installMemoryStorage()
@@ -144,7 +143,7 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
   let plan: MesocycleWeek[] = await quiet(() => { setRandomSource(seededRngFromKey(person.seed)); try { return generateMesocycle(profile) } finally { resetRandomSource() } })
   const planCreatedAt = `${PLAN_START}T12:00:00`
   const moves: SessionMove[] = []
-  const out: Run = { person, q1, messages: [], finishes: [], events: [], silent: new Map(), userActs: [], trainedAt: [], asked: [], mainLifts: new Map(), usualAtOpen: [] }
+  const out: Run = { person, messages: [], finishes: [], events: [], silent: new Map(), userActs: [], trainedAt: [], asked: [], mainLifts: new Map(), usualAtOpen: [] }
   const weekNo = (date: string) => Math.floor((Date.parse(date) - Date.parse(PLAN_START)) / (7 * 86_400_000)) + 1
   const weekOf = (date: string) => plan.find(w => w.week_number === weekNo(date))
   const sleep = new Map<string, number>()
@@ -169,13 +168,6 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
     const d = sessionForDate({ date, plan: weekOf(date)?.days ?? [], moves }).day
     return d && d.exercises.length ? d : null
   }
-  const daysHeld = (today: string): DaysHeld => Object.fromEntries(Array.from({ length: 9 }, (_, i) => addDays(today, i - 1)).map(d => [d, dayOn(d)]))
-  const planFacts = (date: string): PlanFacts => {
-    setDevClockOverride(pid, date)
-    const w = weekNo(date), wk = weekOf(date)!
-    return { profileId: pid, today: date, liveWeek: w, liveWeekPlan: wk.days, mesocycle: plan, planCreatedAt, currentWeek: wk, profile, trainedDates: trainedDates(date) }
-  }
-
   // ---- logging a session, set by set ------------------------------------------
   const tries = new Map<string, number>()
   const stuckName = () => out.mainLifts.get('stuck')
@@ -275,82 +267,52 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
     out.mainLifts.set('stuck', names.find((n, i) => names.indexOf(n) !== i) ?? names[0])
   }
 
-  // ---- the app: its packet, its decision, its send -----------------------------
-  let previousUsual: UsualResult | null = null
-  let appBusyUntil = 0
-  async function appFindings(now: number, done?: { day: WorkoutDay; logs: ExerciseSetLog[]; finishedAt: number; shown: Exercise[]; baseline: ReturnType<typeof getPRBaseline> }): Promise<{ findings: Finding[]; usual: UsualResult; days: DaysHeld; after: Finding[] }> {
-    const today = localParts(now, ZONE).date
-    const p = planFacts(today)
-    const answer = (switches().training_time as { answer?: TrainingAnswer } | undefined)?.answer ?? null
-    const bySession = new Map<string, string[]>()
-    for (const s of sets()) if (!s.is_warmup && s.date <= today) bySession.set(s.date, [...(bySession.get(s.date) ?? []), s.completed_at!])
-    const usual = usualTimes({ today, zone: ZONE, sessions: [...bySession].map(([date, setStamps]) => ({ date, setStamps })), cardio: [], answer, previous: previousUsual })
-    previousUsual = usual
-    const days = daysHeld(today)
-    const recent = sets().filter(s => s.date <= today)
-    await quiet(() => refreshPRCacheFromDB(pid))
-    const before = await quiet(() => beforeFindings(p, { days, recentSets: recent, sleep: sleepPicture(sleep, today).flag }))
-    const after = done ? await quiet(() => afterFindings(p, { workout: done.day, logs: done.logs, finishedAt: done.finishedAt, prBaseline: done.baseline, rowsShown: done.shown }, { recentSets: recent })) : (todaysAfter.date === today ? todaysAfter.findings : [])
-    if (done) todaysAfter = { date: today, findings: after }
-    const monday = mondayOfDate(today)
-    const weekDates = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
-    const planned = weekDates.filter(d => dayOn(d)).length
-    const trained = trainedDates(today)
-    const other = await quiet(() => otherFindings(p, {
-      days, recentSets: recent, week: { done: weekDates.filter(d => trained.includes(d)).length, planned },
-      recentBests: pickRecentPRs(getRecordsBeaten(pid), today), history: n => getExerciseHistory(pid, getExerciseId(n), 300, { strict: true, progression: true }),
-    }))
-    return { findings: [...before, ...after, ...other], usual, days, after }
-  }
-  let todaysAfter: { date: string; findings: Finding[] } = { date: '', findings: [] }
-
-  /** The app writes the packet ahead, as it does whenever it is open. */
-  function sendAhead(now: number, f: { findings: Finding[]; usual: UsualResult; days: DaysHeld }) {
-    const today = localParts(now, ZONE).date
-    const packet = buildPacket({ now, today, usual: f.usual, days: f.days, findings: f.findings })
+  // ---- the app: its own turn (src/lib/coach-app.ts), run as the chat runs it -------
+  let current = 0
+  db.applyWrites = true
+  async function factsRow(): Promise<void> {
+    // What Home sends beside it (moment-facts.ts): the weekday pattern and when the plan ends.
     let row = db.table('coach_moment_facts')[0]
     if (!row) { row = { user_id: pid }; db.table('coach_moment_facts').push(row) }
-    Object.assign(row, { training_weekdays: person.days, plan_ends_on: addDays(PLAN_START, 16 * 7), days_ahead: JSON.parse(JSON.stringify({ coach: packet })) })
+    Object.assign(row, { training_weekdays: person.days, plan_ends_on: addDays(PLAN_START, 16 * 7) })
   }
-
-  const ledger = () => sentMessages(db.table('coach_moment_log') as never, db.table('chat_messages').filter(r => r.role === 'assistant') as never, ZONE)
-  const lastUser = () => db.table('chat_messages').filter(r => r.role === 'user').map(r => Date.parse(r.created_at as string)).sort().pop() ?? null
-  const lastTrained = () => sets().map(s => Date.parse(s.completed_at!)).filter(t => t <= current).sort((a, b) => a - b).pop() ?? null
-  let current = 0
-
   const note = (date: string, d: { silent: Silent } | Message | { held: string }) => {
     if ('silent' in d) (out.silent.get(date) ?? out.silent.set(date, new Set()).get(date)!).add(d.silent)
   }
 
   let chatSeq = 0
-  async function openApp(now: number, done?: Parameters<typeof appFindings>[1], opts: { silentSend?: boolean } = {}): Promise<void> {
+  async function openApp(now: number, done?: { day: WorkoutDay; finishedAt: number }, opts: { silentSend?: boolean } = {}): Promise<void> {
     current = now
     const today = localParts(now, ZONE).date
-    const f = await appFindings(now, done)
-    sendAhead(now, f)
-    out.usualAtOpen.push({ at: now, known: Object.values(f.usual.usual).some(u => !!u) })
-    if (done) out.finishes.push({ date: today, finishedAt: done.finishedAt, appShut: !!opts.silentSend, after: f.after, day: done.day })
-    if (opts.silentSend) return
-    const dressed = f.findings.map(x => ({ ...x, ...coachButtons(x, { today }) }))
-    const trainedDays = trainedDates(today)
-    const slots: DecideState['days'] = Object.fromEntries(Object.entries(f.days).map(([d, day]) => [d, { session: !!day, logged: trainedDays.includes(d) }]))
-    const planned = Array.from({ length: 42 }, (_, i) => addDays(today, -(i + 1))).filter(d => d >= PLAN_START && dayOn(d))
-    const state: DecideState = {
-      surface: 'chat', now, today, minute: localParts(now, ZONE).minute, usual: f.usual.usual, days: slots, findings: dressed, sent: ledger(),
-      activity: { lastUserMessageAt: lastUser(), lastTrainedAt: lastTrained() }, lastActivityDate: trainedDays[trainedDays.length - 1] ?? null, plannedPast: planned,
-      switches: switches(), introDone: true, trainingTimeAsked: !!(switches().training_time || switches().training_time_asked_at), afterNoteBlocks: q1,
-    }
-    const d = decide(state, x => coachSays(x, { today }))
-    if ('silent' in d) { note(today, d); return }
-    if (!reserve(today, d.reserveAs)) return
-    // The messages decide() makes itself (welcome back among them) carry their words on the decision; no finding to write about.
-    const w = (await writeMoment({ finding: d.fact, today, partOfDay: null, trainedToday: trainedDays.includes(today), name: person.name }, writer(d))) || { text: d.text, by: 'fixed' as const, why: 'as written' }
-    const id = `chat-${++chatSeq}`
-    const detail = { ...detailOf(d), ...writtenDetail(w) }
-    db.table('chat_messages').push({ id, profile_id: pid, role: 'assistant', content: w.text, created_at: iso(now), action_data: { source: 'reminder', moment: d.kind, shortcut: d.shortcut, chips: d.chips, detail } })
-    await recordMomentSent(pid, { moment: d.kind, surface: 'chat', chatMessageId: id, sentAt: iso(now), detail })
-    if (d.kind === 'ask_time') switches().training_time_asked_at = iso(now)
-    delivered(now, 'chat', { ...d, text: w.text }, detail.by!, detail.why ?? null, factOf(d, today), id)
+    setDevClockOverride(pid, today)
+    await factsRow()
+    const monday = mondayOfDate(today)
+    const weekDates = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
+    const trained = trainedDates(today)
+    await quiet(() => refreshPRCacheFromDB(pid))
+    const result = await quiet(() => coachTurn({
+      profileId: pid, profile, mesocycle: plan, exercisePlan: plan[0].days, planCreatedAt, now: new Date(now), zone: ZONE,
+      today: { finished: false, logs: [] }, adaptationsKnown: true,
+      week: { done: weekDates.filter(d => trained.includes(d)).length, planned: weekDates.filter(d => dayOn(d)).length },
+      recentBests: pickRecentPRs(getRecordsBeaten(pid), today), proteinTargetG: null,
+      sleep: sleepPicture(sleep, today).flag, resting: null, effortGap: null, foodQuiet: false, quiet: false,
+      speak: opts.silentSend ? null : {
+        openOffer: false, introDone: true, birthdayToday: false, redFlagCheckIn: null,
+        write: async (finding, on) => {
+          const m = { finding: finding.id } as Message
+          return await writeMoment({ finding, ...on, name: person.name }, writer(m))
+        },
+      },
+    }))
+    if (result.silent === 'failed_read') throw new Error(`the app could not read at ${iso(now)}`)
+    out.usualAtOpen.push({ at: now, known: Object.values(result.usual ?? {}).some(u => !!u) })
+    if (done) out.finishes.push({ date: today, finishedAt: done.finishedAt, appShut: !!opts.silentSend, after: result.after, day: done.day })
+    if (result.silent && result.silent !== 'not_asked') note(today, { silent: result.silent as Silent })
+    const sent = result.sent
+    if (!sent) return
+    const row = db.table('chat_messages').find(r => r.id === sent.id)!
+    const detail = (row.action_data as { detail: { by: string; why?: string } }).detail
+    delivered(now, 'chat', sent.message, detail.by, detail.why ?? null, factOf(sent.message, today), sent.id)
   }
 
   /** The facts a message was made from; null for the app's own few, which have none. */
@@ -358,7 +320,7 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
 
   function reserve(date: string, moment: string): boolean {
     const t = db.table('coach_notifications_sent')
-    if (t.some(r => r.sent_on === date && r.moment === moment)) return false
+    if (t.some(r => r.user_id === pid && r.sent_on === date && r.moment === moment)) return false
     t.push({ user_id: pid, sent_on: date, moment, sent_at: iso(current) })
     return true
   }
@@ -422,7 +384,7 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
   // ---- the server ---------------------------------------------------------------
   const rest = fakeRest(db, out.asked)
   const deps = (now: number): ReachOutDeps => ({
-    now: new Date(now), afterNoteBlocks: q1,
+    now: new Date(now),
     listSubscriptions: async () => [{ id: 'sub', user_id: pid, endpoint: 'e', p256dh: 'p', auth: 'a', timezone: ZONE }],
     ...reachOutReads(rest, new Date(now)),
     send: async () => 'ok',
@@ -478,7 +440,6 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
         if (!dayOn(date)) return
         await openApp(beginAt)
         await quiet(() => refreshPRCacheFromDB(pid))
-        const baseline = getPRBaseline(pid, date)
         const s = await buildSession(date, start, false)
         if (!s) return
         const finishAt = s.rows[s.rows.length - 1].at + 60_000
@@ -490,7 +451,7 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
           // Priya shuts it on the Saturday; Jo after a late one, so nothing may follow by night.
           const appShut = (person.key === 'evening' && date === '2027-03-20') || (person.key === 'irregular' && date === '2027-03-09')
           out.events.push({ date, at: local(date, start), text: `trained ${s.day.focus}, ${clockOf(local(date, start))} to ${clockOf(finishAt)}${appShut ? ', then shut the app straight away' : ''}` })
-          await openApp(finishAt, { day: s.day, logs: s.rows.map(r => r.row), finishedAt: finishAt, shown: s.shown, baseline }, { silentSend: appShut })
+          await openApp(finishAt, { day: s.day, finishedAt: finishAt }, { silentSend: appShut })
         })
       })
     })
@@ -520,7 +481,6 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
     event('2027-03-24', '08:00', "deleted Tuesday's session, logged by mistake", () => {
       db.tables.set('exercise_set_logs', db.table('exercise_set_logs').filter(r => r.date !== '2027-03-23'))
       db.tables.set('workout_sessions', sessions().filter(r => r.date !== '2027-03-23'))
-      todaysAfter = { date: '', findings: [] }
       // What the app will keep about it at step 7: the date, so nobody asks where it went.
       Object.assign(switches(), withSessionDeleted(switches(), '2027-03-23', '2027-03-24'))
     })

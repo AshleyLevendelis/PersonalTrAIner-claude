@@ -13,14 +13,6 @@
 // most useful just before the session; one odd session is stated, never turned into an offer (the finding's own rule).
 // ---------------------------------------------------------------------------
 
-// ---- his ruling's one open question ------------------------------------------
-
-/**
- * QUESTION 1 to Ashley: does an unanswered note after a session, which asked nothing, still hold back the next
- * heads-up? TRUE (his rule as written) until he answers. False changes only that.
- */
-export const AFTER_NOTE_BLOCKS_BEFORE = true
-
 // ---- the limits --------------------------------------------------------------
 
 /** "Everything else: about two or three a week". Three is the ceiling; silence is the normal result. */
@@ -366,10 +358,10 @@ export function isAnswered(s: Sent, a: Activity): boolean {
   return s.answeredAt !== null || (a.lastUserMessageAt !== null && a.lastUserMessageAt > s.at) || (a.lastTrainedAt !== null && a.lastTrainedAt > s.at)
 }
 
-export function isBlocked(sent: Sent[], activity: Activity, next: Kind, afterNoteBlocks: boolean = AFTER_NOTE_BLOCKS_BEFORE): boolean {
+export function isBlocked(sent: Sent[], activity: Activity, next: Kind): boolean {
   if (GOES_ANYWAY.includes(next)) return false
-  const passes = (s: Sent) => !afterNoteBlocks && next === 'before' && s.kind === 'after' && s.asks === false
-  const newest = sent.filter(s => s.kind !== null && HOLDS_BACK.includes(s.kind) && !(passes(s) && !isAnswered(s, activity)))
+  // ONE UNANSWERED STOPS EVERYTHING, a note that asked nothing included (his rule as written).
+  const newest = sent.filter(s => s.kind !== null && HOLDS_BACK.includes(s.kind))
     .reduce<Sent | null>((best, s) => (!best || s.at > best.at ? s : best), null)
   return !!newest && !isAnswered(newest, activity)
 }
@@ -427,8 +419,6 @@ export interface DecideState {
   redFlagCheckIn?: Finding | null
   /** Eating very little, or a health turn in the chat: no food message. */
   foodQuiet?: boolean
-  /** Question 1 both ways, for the simulation; the app and server leave it out. */
-  afterNoteBlocks?: boolean
 }
 
 export interface Message {
@@ -649,7 +639,7 @@ export function decide(state: DecideState, say: Say): Decision {
       : !inTime(f, s) ? 'not_time'
         : justWelcomed ? 'too_soon'
           : (f.kind === 'other' ? otherHasRoom(f, s) : null)
-          ?? (isBlocked(s.sent, s.activity, f.kind, s.afterNoteBlocks) ? 'unanswered' : null)
+          ?? (isBlocked(s.sent, s.activity, f.kind) ? 'unanswered' : null)
     if (!no && 'text' in e) return asMessage(f, e.text, e.shape)
     why ??= no
   }

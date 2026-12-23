@@ -17,6 +17,9 @@ export class FakeDb {
   tables = new Map<string, FakeRow[]>()
   /** Every read: table and the filters asked, for a check that wants to know what was asked. */
   reads = 0
+  /** Off (the simulator writes its own rows): updates and deletes are dropped. On: applied, an upsert merges on its
+   *  conflict key, and a reservation is refused twice, as the database does. */
+  applyWrites = false
   table(name: string): FakeRow[] {
     let t = this.tables.get(name)
     if (!t) { t = []; this.tables.set(name, t) }
@@ -50,16 +53,22 @@ class Query implements PromiseLike<{ data: unknown; error: null }> {
   private orders: { col: string; asc: boolean }[] = []
   private lim: number | null = null
   private singleMode: 'one' | 'maybe' | null = null
-  private write: 'insert' | 'other' | null = null
+  private write: 'insert' | 'update' | 'delete' | 'upsert' | null = null
+  private patch: FakeRow = {}
+  private conflict: string[] = []
   private payload: FakeRow[] = []
   constructor(private db: FakeDb, private name: string) {}
   select(): this { return this }
   // An insert or upsert is kept and answered with its rows (ids filled in), as PostgREST answers `.select()` after a
   // write: the app's pending-action rail reads the new row's id. Upserts are not merged on a conflict key.
   insert(rows: FakeRow | FakeRow[]): this { this.write = 'insert'; this.payload = (Array.isArray(rows) ? rows : [rows]).map(r => ({ id: `fake-${++idSeq}`, created_at: new Date().toISOString(), ...r })); return this }
-  upsert(rows: FakeRow | FakeRow[]): this { return this.insert(rows) }
-  update(): this { this.write = 'other'; return this }
-  delete(): this { this.write = 'other'; return this }
+  upsert(rows: FakeRow | FakeRow[], opts: { onConflict?: string } = {}): this {
+    this.insert(rows)
+    if (this.db.applyWrites && opts.onConflict) { this.write = 'upsert'; this.conflict = opts.onConflict.split(','); this.payload = (Array.isArray(rows) ? rows : [rows]).map(r => ({ ...r })) }
+    return this
+  }
+  update(patch: FakeRow = {}): this { this.write = 'update'; this.patch = patch; return this }
+  delete(): this { this.write = 'delete'; return this }
   eq(c: string, v: unknown): this { this.filters.push(r => r[c] === v); return this }
   neq(c: string, v: unknown): this { this.filters.push(r => r[c] !== v); return this }
   lt(c: string, v: unknown): this { this.filters.push(r => cmp(r[c], v) < 0); return this }
@@ -80,12 +89,31 @@ class Query implements PromiseLike<{ data: unknown; error: null }> {
   abortSignal(): this { return this }
   private run(): { data: unknown; error: null } {
     this.db.reads++
+    if (this.db.applyWrites && this.write === 'insert' && this.name === 'coach_notifications_sent') {
+      const same = (a: FakeRow, b: FakeRow) => ['user_id', 'sent_on', 'moment'].every(k => a[k] === b[k])
+      if (this.payload.some(p => this.db.table(this.name).some(r => same(r, p)))) return { data: null, error: { code: '23505', message: 'duplicate key' } as unknown as null }
+    }
+    if (this.write === 'upsert') {
+      for (const p of this.payload) {
+        const held = this.db.table(this.name).find(r => this.conflict.every(k => r[k] === p[k]))
+        if (held) Object.assign(held, p)
+        else this.db.table(this.name).push({ id: `fake-${++idSeq}`, ...p })
+      }
+      return { data: null, error: null }
+    }
     if (this.write === 'insert') {
       if (this.name !== 'exercise_set_logs') this.db.table(this.name).push(...this.payload) // the simulator writes its own sets
       const rows = this.payload.map(r => ({ ...r }))
       return { data: this.singleMode ? rows[0] ?? null : rows, error: null }
     }
-    if (this.write) return { data: null, error: null }
+    if (this.write) {
+      if (this.db.applyWrites) {
+        const hit = (r: FakeRow) => this.filters.every(f => f(r))
+        if (this.write === 'update') for (const r of this.db.table(this.name).filter(hit)) Object.assign(r, JSON.parse(JSON.stringify(this.patch)) as FakeRow)
+        else this.db.tables.set(this.name, this.db.table(this.name).filter(r => !hit(r)))
+      }
+      return { data: null, error: null }
+    }
     let rows = this.db.table(this.name).filter(r => this.filters.every(f => f(r)))
     for (const o of [...this.orders].reverse()) rows = [...rows].sort((a, b) => (o.asc ? 1 : -1) * cmp(a[o.col], b[o.col]))
     if (this.lim != null) rows = rows.slice(0, this.lim)

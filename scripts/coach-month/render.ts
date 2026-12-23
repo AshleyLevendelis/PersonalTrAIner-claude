@@ -43,7 +43,7 @@ const QUIET: [Silent, string][] = [
   ['unanswered', 'The last message is still unanswered, so nothing more is sent.'],
 ]
 
-export function transcript(run: Run, other: Run): string {
+export function transcript(run: Run): string {
   const name = run.person.name
   const events = (d: string) => run.events.filter(e => e.date === d).map(e => e.text)
   const out: string[] = []
@@ -72,17 +72,6 @@ export function transcript(run: Run, other: Run): string {
     return `\n**${m.surface === 'phone' ? 'Phone' : 'In the app'}, ${clockOf(m.at)}, ${why(m)}**\n\n> ${m.message.text}\n\nButtons: ${buttons.join(' / ')}. ${m.did ? `${name} ${m.did}.` : `${name} left it.`}`
   }
 
-  const key = (m: Msg) => `${m.date} ${m.message.kind} ${m.message.point} ${m.message.forDate}`
-  const only = (a: Run, b: Run) => { const theirs = new Set(b.messages.map(key)); return a.messages.filter(m => !theirs.has(key(m))) }
-  const lines = (ms: Msg[]) => ms.map(m => `- ${day(m.date)}, ${clockOf(m.at)}: "${m.message.text}"`).join('\n')
-  const more = only(other, run), fewer = only(run, other)
-  const choice = more.length + fewer.length === 0 ? '' : `
-## Your choice
-
-When ${name} leaves a note after a session untapped, the coach waits, as you asked, and the next heads-up is not sent. If you would rather that heads-up still came:
-
-${more.length ? `These would be sent as well:\n${lines(more)}\n` : ''}${fewer.length ? `\nThese would not:\n${lines(fewer)}\n` : ''}`
-
   return `# ${run.person.title}
 
 These are the coach's messages to ${name}, an invented person, over four weeks, ${day(SIM_FROM)} to ${day(addDays(SIM_FROM, SIM_DAYS - 1))}.
@@ -91,6 +80,5 @@ The timing, weights and facts are the app's real rules; the words are its own pl
 **Messages a week**
 
 ${tally(run)}
-${out.join('\n')}
-${choice}`
+${out.join('\n')}`
 }
