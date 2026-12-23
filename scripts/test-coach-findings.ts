@@ -9,7 +9,9 @@ import { setSupabaseClient } from '../src/lib/supabase'
 import { afterFindings, beforeFindings, otherFindings, liftSaid, type AheadFacts, type FinishedSession, type OtherFacts, type PlanFacts } from '../src/lib/coach-findings'
 import { coachSays, readPacket, type FactData } from '../src/lib/coach-says'
 import { buildPacket, packetKey, sendPacket } from '../src/lib/coach-packet'
-import { nextCards, nextSessionLines, todaysCardWeights, liveRowExercise } from '../src/lib/todays-card-weights'
+import { nextCards, nextSessionLines, todaysCardWeights, liveRowExercise, type CardWeightsReads } from '../src/lib/todays-card-weights'
+import { getLastSessionSets, lastSessionReader } from '../src/lib/set-log-store'
+import { getDoubleProgressionRecommendation } from '../src/lib/progression-engine'
 import { stallMessage } from '../src/lib/stall-words'
 import { NO_LAYOFF, layoffStatus } from '../src/lib/layoff'
 import { FACT_ORDER, type Finding } from '../src/lib/coach-decide'
@@ -116,6 +118,8 @@ async function main() {
     fresh(); log(MO(3), BENCH, at(80, 8, 8, 7)); log(WE(5), CHIN, bw(8, 7, 6)); log(MO(6), BENCH, at(80, 8, 8, 3))
     check('...or the lift\'s own first after three weeks away', !one(await after(MO(6)), 'short_set'))
     check('the week before a deload: the lighter week is the answer, and it is the card\'s', await (async () => { const f = one(await weekOf(7), 'short_set'); const c = await shown(MO(7), BENCH); return data<'short_set'>(f)?.next?.lighterWeek === true && new RegExp(`lighter week, at ${c.kg}kg`).test(said(f, MO(7)) ?? '') })())
+    fresh(); log(MO(5), BENCH, at(80, 8, 8, 7)); log(MO(7), BENCH, at(80, 8, 8, 3))
+    check('...a fortnight with no training at all is a break too', !one(await after(MO(7)), 'short_set'))
     usual(); log(MO(6), BENCH, at(80, 8, 8, 3), { circuit: true })
     check('a circuit\'s sets are not the lift\'s', !one(await after(MO(6)), 'short_set'))
     usual(); log(MO(6), BENCH, at(80, 8, 8, 3))
@@ -161,6 +165,9 @@ async function main() {
     const hit = computeSessionPRs(base, allSets().filter(s => s.date === MO(6)))[0]
     check('it is the finish card\'s best, in its words', data<'new_best'>(f)?.best.words === '82.5kg' && bestFor(BENCH, readingFor(hit.result)).startsWith('82.5kg'), f)
     check('...and what comes next is the next card\'s', said(f, MO(6)) === `82.5kg for 8 on bench is your heaviest yet. Next time it's ${card.kg}kg again: aim for ${card.reps.split('-').pop()} on every set.`, { said: said(f, MO(6)), card })
+    usual(); log(MO(6), BENCH, [...at(87.5, 3), ...at(80, 8, 8)])
+    check('a best on the first set, lighter after it: the next weight is not "again"', /heaviest yet\. Next time it's 80kg: aim/.test(said(one(await after(MO(6), { done: { prBaseline: base } }), 'new_best'), MO(6)) ?? ''), said(one(await after(MO(6), { done: { prBaseline: base } }), 'new_best'), MO(6)))
+    usual(); log(MO(6), BENCH, at(82.5, 8, 7, 7))
     check('no earlier record: a first log is not a best', !one(await after(MO(6)), 'new_best'))
     check('pregnant, or the health list not read: not raised', !one(await after(MO(6), { done: { prBaseline: base }, who: person({ health_conditions: ['pregnancy'] }) }), 'new_best') && !one(await after(MO(6), { done: { prBaseline: base }, who: person({ [HEALTH_NOT_READ]: true } as never) }), 'new_best'))
     usual(); log(MO(6), BENCH, at(82.5, 8, 7, 7), { circuit: true })
@@ -185,7 +192,7 @@ async function main() {
     const f = one(await after(FR(6)), 'stuck_lift'), card = await shown(FR(6), SQUAT)
     check('three sessions or more at one weight, read past the deload between them', data<'stuck_lift'>(f)?.sessions === 4 && data<'stuck_lift'>(f)?.weight === '100kg' && f?.kind === 'after', f)
     check('...the weight is the one the next card still shows', card.kg === 100, card)
-    check('the option and its words are the app\'s own (stall-words.ts)', (() => { const d = data<'stuck_lift'>(f), tail = (t: string) => t.slice(t.indexOf('. ') + 2); return tail(said(f, FR(6)) ?? '') === tail(stallMessage('', { lift: 'x', weight: d.weight, sessions: d.sessions, option: d.option, repsTop: d.repsTop, lighter: d.lighter, easy: d.easy }) ?? '-') })(), said(f, FR(6)))
+    check('the option and its words are the app\'s own (stall-words.ts)', (() => { const d = data<'stuck_lift'>(f), tail = (t: string) => t.slice(t.indexOf('. ') + 2); return tail(said(f, FR(6)) ?? '') === tail(stallMessage('', { lift: 'x', weight: d?.weight ?? '', sessions: d?.sessions ?? 0, option: d?.option, repsTop: d?.repsTop, lighter: d?.lighter, easy: d?.easy }) ?? '-') })(), said(f, FR(6)))
     check('on a day it was not trained it is one of the others', one(await other(addDays(FR(6), 1)), 'stuck_lift')?.kind === 'other')
     flat([5, 6])
     check('two sessions: nothing', !one(await after(FR(6)), 'stuck_lift'))
@@ -198,9 +205,12 @@ async function main() {
     const later = plan(lifts().map(l => (l.name === SQUAT ? { ...l, slot: (w: number) => ({ kg: 100, reps: w > 4 ? '4-6' : '8-10' }) } : l)))
     flat([2, 3, 4, 5, 6])
     check('the same weight at another block\'s reps is another job, not a stall', !one(await after(FR(6), { m: later }), 'stuck_lift'))
-    fresh(); for (const w of [2, 3, 4, 5]) log(FR(w), SQUAT, w === 4 ? at(70, 5, 5) : at(100, 5, 5, 5))
-    log(MO(6), BENCH, at(80, 8)); log(WE(7), CHIN, bw(5))
-    check('not trained for over a fortnight: not what is happening now', !one(await other(addDays(FR(7), 1)), 'stuck_lift') && !!one(await other(addDays(FR(5), 4)), 'stuck_lift'))
+    const twice = plan([...lifts(), { day: 'Tuesday', name: SQUAT, main: true, slot: () => ({ kg: 90, reps: '4-6' }) }])
+    flat([5, 6, 7]); log(MO(9), BENCH, at(80, 8)); log(WE(9), CHIN, bw(5))
+    check('not trained for over a fortnight: not what is happening now', !!one(await other(addDays(FR(7), 14), { m: twice }), 'stuck_lift') && !one(await other(addDays(FR(7), 15), { m: twice }), 'stuck_lift'))
+    const steady = plan(lifts().map(l => (l.name === SQUAT ? { ...l, slot: () => ({ kg: 100, reps: '4-6' }) } : l)))
+    fresh(); for (const w of [5, 6, 7]) log(FR(w), SQUAT, at(100, 5, 5, 5))
+    check('...and a deload that cannot go lighter is still a deload', !one(await after(FR(7), { m: steady }), 'stuck_lift'))
     fresh(); for (const w of [2, 3, 5, 6]) log(FR(w), SQUAT, at(100, 5, 5, w === 6 ? 4 : 5), { effort: w === 6 ? 'right' : undefined })
     const rep = one(await after(FR(6)), 'stuck_lift'), goal = (await shown(FR(6), SQUAT)).line
     check('a rep to add: the number is the one on the card', data<'stuck_lift'>(rep)?.option === 'add_a_rep' && goal.includes(`${data<'stuck_lift'>(rep)?.repsTop} on every set`) && /every set reaches 6 reps/.test(said(rep, FR(6)) ?? ''), { rep, goal })
@@ -230,8 +240,12 @@ async function main() {
     const block = one(await before(addDays(MO(9), -1)), 'before_session'), words = said(block, addDays(MO(9), -1)) ?? ''
     check('a new block: from before the deload, never the deload\'s own light sets', /first of a new block\. Before your lighter week you got 8, 7 and 7 at 82\.5kg/.test(words) && new RegExp(`starts at ${(await cardOf(MO(9), BENCH)).kg}kg`).test(words), words)
     check('the testing week has no aim', !(await (async () => { fresh(); log(addDays(MO(1), -7), BENCH, at(80, 8, 8, 8)); return before(addDays(MO(1), -1), { plan: { liveWeek: 1 } }) })()).some(x => x.id === 'before_session' && x.forDate === MO(1)))
-    fresh(); log(MO(4), BENCH, at(80, 8, 8, 7))
-    check('the first session back is the welcome\'s, not this', !(await before(eve)).some(x => x.id === 'before_session'))
+    fresh(); log(MO(5), BENCH, at(80, 8, 8, 7))
+    check('the first session back is the welcome\'s, not this', !(await before(addDays(MO(7), -1))).some(x => x.id === 'before_session' && x.forDate === MO(7)) && (await before(eve)).some(x => x.id === 'before_session'))
+    const lightBench = plan([{ day: 'Monday', name: DB, main: true, slot: () => ({ kg: 10, reps: '8-10' }) }])
+    fresh(); log(MO(5), DB, at(10, 10, 10, 10))
+    const aim = said(one(await before(eve, { m: lightBench }), 'before_session'), eve) ?? '', small = await cardOf(MO(6), DB, lightBench)
+    check('a small load on its way to a bigger number: the row\'s reps, and no promise the card does not make', aim.endsWith(`Aim for ${small.top} on all three sets.`) && !new RegExp(`${small.top} on every set`).test(small.note), { aim, small })
     usual()
     const hers = said(one(await before(eve, { who: person({ gender: 'female', health_conditions: ['pregnancy'] }) }), 'before_session'), eve) ?? ''
     check('pregnant: the card\'s number and a comfortable effort, nothing to beat', /keep the effort comfortable/.test(hers) && !/goes up|aim for|get 8/i.test(hers), hers)
@@ -246,6 +260,10 @@ async function main() {
     fresh(); log(MO(5), HELPED, bw(10, 9, 8))
     const help = said(one(await before(eve, { m: helped }), 'before_session'), eve) ?? ''
     check('an assisted lift: last time\'s help is not on the log, so it is not claimed', /Last time you got 10, 9 and 8 on assisted pull-ups\. It's 25kg of help this time/.test(help), help)
+    const freed = plan([{ day: 'Monday', name: HELPED, main: true, slot: w => ({ help: w < 6 ? 5 : 0, reps: '8-10' }) }])
+    check('...and the day it comes off says so', /No help this time: go for 8 to 10 a set\.$/.test(said(one(await before(eve, { m: freed }), 'before_session'), eve) ?? ''), said(one(await before(eve, { m: freed }), 'before_session'), eve))
+    usual(); log(dateOf(5, 'Saturday'), BENCH, at(60, 10, 10)); log(addDays(MO(6), -1), 'Push-Ups', bw(10))
+    check('two light sets in a workout of his own are not last time, as the card reads it', /8, 8 and 7 at 80kg/.test(said(one(await before(eve), 'before_session'), eve) ?? ''))
     const belted = plan([{ day: 'Monday', name: CHIN, main: true, slot: () => ({ belt: 10, reps: '6-8' }) }])
     fresh(); log(MO(5), CHIN, belt(10, 8, 7, 6))
     check('a belt is said as added weight', /8, 7 and 6 at \+10kg on chin-ups/.test(said(one(await before(eve, { m: belted }), 'before_session'), eve) ?? ''))
@@ -274,7 +292,8 @@ async function main() {
     const felt = (...f: string[]) => f.map((x, i) => ({ date: addDays(FR(5), -i), felt: x as never }))
     check('two rough sessions of the last three', /Two of your last three sessions have felt rough/.test(said(one(await before(addDays(FR(5), 1), { ahead: { felt: felt('rough', 'good', 'rough') } }), 'too_hard'), addDays(FR(5), 1)) ?? ''))
     check('one rough session is one session', !one(await before(addDays(FR(5), 1), { ahead: { felt: felt('rough', 'good', 'good') } }), 'too_hard'))
-    check('answers from a month ago are not now', !one(await before(addDays(FR(7), 7), { ahead: { felt: felt('rough', 'rough', 'rough') } }), 'too_hard'))
+    const old = (ago: number) => before(addDays(FR(5), 1), { ahead: { felt: felt('rough', 'rough', 'rough').map((x, i) => ({ ...x, date: addDays(FR(5), 1 - ago - i) })) } })
+    check('answers from over a fortnight ago are not now', !!one(await old(12), 'too_hard') && !one(await old(13), 'too_hard'))
     check('going into a deload: the plan is already lighter', !one(await before(addDays(FR(7), 1), { ahead: { felt: felt('rough', 'rough', 'rough').map(x => ({ ...x, date: FR(7) })) } }), 'too_hard'))
     usual()
     const nights = (short: number) => new Map(Array.from({ length: 16 }, (_, i) => [addDays(MO(6), -i), i < short ? 330 : 460]))
@@ -315,7 +334,7 @@ async function main() {
     check('not worked out on a Tuesday', (await week(1, 1, {}, addDays(MO(6), 1))).length === 0 && (await week(3, 3, {}, WE(5))).length > 0)
     check('the week not read: nothing', (await other(sat)).every(f => f.id !== 'week'))
     check('its sentence belongs to that week', said((await week(3, 3))[0], addDays(sat, 7)) === null)
-    check('pregnant: no best in it', (await week(3, 3, { recentBests: best }, sat, person({ health_conditions: ['pregnancy'] }))).every(f => data<'week'>(f).bests.length === 0))
+    check('somebody the app holds back is sent no lift to go after, so no week', (await week(3, 3, { recentBests: best }, sat, person({ health_conditions: ['pregnancy'] }))).length === 0)
   }
 
   console.log('\n[11] A block done, protein, a session not logged')
@@ -328,6 +347,8 @@ async function main() {
     check('nothing moved: nothing', !one(await other(MO(9)), 'block_done'))
     fresh(); log(FR(5), SQUAT, at(95, 6, 6, 6)); log(FR(7), SQUAT, at(100, 1, 1, 1))
     check('heavier for so few reps that it is no stronger is not progress', !one(await other(MO(9)), 'block_done'))
+    fresh(); log(FR(5), SQUAT, at(100, 5, 5, 5)); log(FR(7), SQUAT, at(95, 9, 9, 9))
+    check('a lighter weight at the end is never "went from 100 to 95"', !one(await other(MO(9)), 'block_done'))
     fresh(); log(FR(5), SQUAT, at(95, 6, 6, 5)); log(FR(7), SQUAT, at(105, 5, 5, 5))
     check('its history not read: nothing', !one(await other(MO(9), { facts: { history: async () => { throw new Error('no answer') } } }), 'block_done') && !one(await other(MO(9), { facts: { history: undefined } }), 'block_done'))
     const eaten = (g: number[], from = 1) => ({ proteinTargetG: 160, eaten: Object.fromEntries(g.map((p, i) => [addDays(WE(6), -(from + i)), { protein: p, meals: 3 }])) })
@@ -358,6 +379,17 @@ async function main() {
     check('every number after a session: gone', a.length === 0, a)
     check('...before one: gone', b.length === 0, b)
     check('...the week and the rest: gone', o.length === 0, o)
+    // ONLY THE CARD'S OWN READ FAILS, and the plan prints just what he lifts, so a number taken anyway would look right.
+    const same = plan(lifts({ bench: () => ({ kg: 80, reps: '6-8' }) }).map(l => (l.name === SQUAT ? { ...l, slot: (w: number) => ({ kg: w % 4 === 0 ? 70 : 100, reps: '4-6' }) } : l)))
+    const real: CardWeightsReads = { lastSessionSets: getLastSessionSets, recommendation: getDoubleProgressionRecommendation, sessionReader: lastSessionReader }
+    const halfRead: CardWeightsReads = { ...real, recommendation: async (_u, _n, _d, _h, ctx) => { ctx?.onReadFail?.(); return null } }
+    usual(); for (const w of [2, 3, 6]) log(FR(w), SQUAT, at(100, 5, 5, 5)); log(MO(6), BENCH, at(80, 8, 8, 3))
+    const sat = dateOf(6, 'Saturday'), eve = addDays(MO(7), -1)
+    const three = (g: CardWeightsReads) => Promise.all([
+      afterFindings(facts(same, MO(6)), finished(same, MO(6)), {}, g), beforeFindings(facts(same, eve), { days: daysHeld(same, eve), recentSets: [] }, g),
+      otherFindings(facts(same, sat), { days: daysHeld(same, sat), recentSets: allSets(), week: { done: 3, planned: 3 } }, g)])
+    const [okA, okB, okO] = await three(real), [noA, noB, noO] = await three(halfRead)
+    check('only the card\'s own read failing: nothing either (a chin-up\'s card does not use it)', okA.length > 0 && okB.length > 0 && okO.some(f => f.id === 'stuck_lift') && okO.some(f => f.id === 'week') && noA.length === 0 && noO.length === 0 && noB.map(f => f.subject).join() === 'chin-ups', { ok: [okA, okB, okO].map(x => x.map(f => f.id)), no: [noA, noB, noO].map(x => x.map(f => f.id)) })
   }
 
   console.log('\n[13] What travels to the server')
@@ -392,6 +424,9 @@ async function main() {
   {
     const words = Object.fromEntries([BENCH, SQUAT, 'Barbell Rows', 'Dumbbell Bench Press', 'Romanian Deadlifts', HELPED, 'Split Squat (Bodyweight)', 'T-Bar Rows', 'Single-Leg RDL (Bodyweight)', 'Walking Lunges', 'Leg Press', 'Smith Machine Squat', CHIN].map(n => [n, `${liftSaid(n).set}/${liftSaid(n).on}`]))
     check('names', JSON.stringify(words) === JSON.stringify({ [BENCH]: 'bench/bench', [SQUAT]: 'squat/squats', 'Barbell Rows': 'barbell row/barbell rows', 'Dumbbell Bench Press': 'dumbbell bench/dumbbell bench', 'Romanian Deadlifts': 'Romanian deadlift/Romanian deadlifts', [HELPED]: 'assisted pull-up/assisted pull-ups', 'Split Squat (Bodyweight)': 'split squat/split squat', 'T-Bar Rows': 'T-bar row/T-bar rows', 'Single-Leg RDL (Bodyweight)': 'single-leg RDL/single-leg RDL', 'Walking Lunges': 'walking lunge/walking lunges', 'Leg Press': 'leg press/leg press', 'Smith Machine Squat': 'Smith machine squat/Smith machine squat', [CHIN]: 'chin-up/chin-ups' }), words)
+    const arm = plan([{ day: 'Monday', name: 'Single-Arm Kettlebell Press', slot: () => ({ kg: 16, reps: '8-10' }) }])
+    fresh(); log(MO(5), 'Single-Arm Kettlebell Press', at(16, 9, 9, 8)); log(MO(6), 'Single-Arm Kettlebell Press', at(16, 9, 9, 6))
+    check('one arm at a time is "each side"', /We stay at 16kg each side next time/.test(said(one(await after(MO(6), { m: arm }), 'short_set'), MO(6)) ?? ''), said(one(await after(MO(6), { m: arm }), 'short_set'), MO(6)))
     const ids = new Set(FACT_ORDER)
     check('every fact is on the decision\'s order', ['short_set', 'all_top', 'new_best', 'stuck_lift', 'before_session', 'class_clash', 'too_hard', 'short_nights', 'raised_rhr', 'easy_ran_hard', 'week', 'block_done', 'protein_low', 'not_logged'].every(i => ids.has(i as never)) && ids.size === 14)
   }

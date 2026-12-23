@@ -255,6 +255,7 @@ async function main() {
       ['before: a step up, today', 'Push today. Bench goes up to 80kg from 82.5 reps. Go for 6 to 8 a set.', /wrong thing/],
       ['short set, full rest', 'Your last bench set fell away at the end. We stay at the same weight next time.', /leaves out the fact/],
       ['too hard three times', 'You have marked a lift too hard a few times in the last week. Want the next session lighter?', /leaves out the fact/],
+      ['all at the top, answered', 'Bench hit 8kg on every set. We go to 82.5kg next time.', /wrong thing/],
       // What it is about, and the one thing to do.
       ['short set, full rest', 'That last set fell to 5, three short. We stay at 80kg next time.', /what it is about/],
       ['short set, short rest', 'Your last bench set fell to 5, three short of 8, about 90 of them.', /one thing to do/],

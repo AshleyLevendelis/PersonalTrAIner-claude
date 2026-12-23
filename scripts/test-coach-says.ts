@@ -47,7 +47,8 @@ console.log('\n[2] No fact, no message: a part missing')
   let cut = 0
   for (const s of SAMPLES) for (const path of paths(s.f.data)) {
     cut++
-    const without = coachSays({ ...s.f, data: change(s.f.data!, path, undefined) }, { today: s.today })
+    let without: string | null = null
+    try { without = coachSays({ ...s.f, data: change(s.f.data!, path, undefined) }, { today: s.today }) } catch (e) { bad.push(`${s.name} without ${path}: threw ${e}`) }
     if (without && /undefined|null|NaN|\[object/.test(without)) bad.push(`${s.name} without ${path}: ${without}`)
     const free = s.optional?.some(o => path === o || path.startsWith(`${o}.`)) || Array.isArray(path.split('.').slice(0, -1).reduce((x: never, k) => x?.[k as never], s.f.data as never)) && /\.\d+$/.test(path)
       // Said already by something else in the data, or not a word the sentence uses.
@@ -63,6 +64,9 @@ console.log('\n[2] No fact, no message: a part missing')
   none(`every needed part taken away leaves no sentence (${cut} tried)`, kept)
   check('...and most parts are needed', silent.length > cut / 3, { silent: silent.length, cut })
   none('nothing malformed is ever said, and nothing throws', bad)
+  const with_ = (name: string, more: Record<string, unknown>) => { const s = SAMPLES.find(x => x.name === name)!; return coachSays({ ...s.f, data: { ...s.f.data, ...more } }, { today: s.today }) }
+  check('numbers that do not add up are not a fact', with_('short set, full rest', { short: 2 }) === null)
+  check('one short night, two of four sessions with nothing new, or two lifts too hard: no words even if handed in', with_('two short nights', { nights: 1 }) === null && with_('the week, nothing but on plan', { onPlan: false, done: 2 }) === null && with_('too hard three times', { times: 2 }) === null)
   check('an unknown fact has no words, and neither does a name off the object\'s own prototype', ['readiness', 'constructor', 'toString', '__proto__'].every(id => coachSays({ id }, { today: TODAY }) === null))
 }
 
