@@ -159,6 +159,10 @@ public class QaReviewTest extends QaBase {
         utc(); begin(); String day = TodayStore.today(); tap("Log set"); tap("Skip rest"); ac.pause().stop(); idleHere(); assertTrue(WorkoutService.LIVE.liftUnsent); FakeHealth.ended(); pump(); dayOn(); sendToday(upper()); assertEquals("with the app closed", 1, got("lift-end").size());
         ac.restart().start().resume(); pump(); assertEquals(1, got("lift-end").size()); assertEquals(day, got("lift-end").get(0).getString("date")); assertTrue(words(), words().contains("Upper"));
     }
+    @Test public void selfEndedYesterdayOpenedBeforeThePhoneSpeaks() throws Exception {
+        utc(); begin(); String day = TodayStore.today(); tap("Log set"); tap("Skip rest"); ac.pause().stop(); idleHere(); FakeHealth.ended(); pump(); dayOn();
+        ac.restart().start().resume(); pump(); assertNotEquals("yesterday's is not asked about", "SUMMARY", scr()); assertEquals(1, got("lift-end").size()); assertEquals(day, got("lift-end").get(0).getString("date"));
+    }
     @Test public void anotherPersonMidRun() throws Exception {
         run(); pass(60_000); FakeHealth.update(150, 300, 400, 20, ExerciseState.ACTIVE); settle(); pass(1_000); received.clear(); note("/pt/account", signedIn("ffff01", "ffff02", "").toString()); assertFalse(WorkoutService.LIVE.running); FakeHealth.update(150, 310, 420, 21, ExerciseState.ACTIVE); pass(11_000); FakeHealth.ended(); settle();
         assertEquals("nothing of the first person's goes on: " + received, 0, got("hr").size() + got("cardio-end").size() + got("route").size()); assertEquals("CARDIO_START", scr()); assertNull(workout); assertFalse(FakeHealth.recording); assertTrue(FakeHealth.callbacks.isEmpty()); killed(); launch(); assertEquals("CARDIO_START", scr());
