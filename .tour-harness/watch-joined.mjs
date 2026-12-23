@@ -113,12 +113,12 @@ if (part('A')) {
   check('A3. "Next exercise" stands through the phone\'s next note: the lift he moved on from does not come back', next !== LIFT && s.lift !== LIFT && of(s, LIFT) === 1, { next, s })
   // WITH THE PHONE AWAY, its boxes move on under him: what he saw is what is saved.
   await pick(LIFT); inReach = false; await w('reach', { v: false })
-  // ...he logs one of that lift on the phone at another weight, which its next box copies.
-  await open(LIFT); await ev(`(() => { const t = ${row(LIFT)}.querySelector('[data-set-tick="open"][data-next-set^="Set "]'), i = document.getElementById(t.dataset.nextWeightBox); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '60'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  // ...he logs one of that lift on the phone at other reps, which its next box copies.
+  await open(LIFT); await ev(`(() => { const i = document.getElementById(${row(LIFT)}.querySelector('[data-set-tick="open"][data-next-set^="Set "]').dataset.nextRepsBox); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '6'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
   await logOnPhone(LIFT)
   const seen = await log()
   inReach = true; await w('reach', { v: true }); await settle()
-  check('A4. a set logged out of reach is saved at the numbers the watch showed', (await saved(DAY)).some(x => x.startsWith(`${LIFT} 2: 60 `)) && (await saved(DAY)).includes(`${LIFT} 3: ${seen.line}`), { seen: seen.line, saved: await saved(DAY) })
+  check('A4. a set logged out of reach is saved at the numbers the watch showed', (await saved(DAY)).some(x => x.startsWith(`${LIFT} 2: `) && x.endsWith(' x 6')) && (await saved(DAY)).includes(`${LIFT} 3: ${seen.line}`), { seen: seen.line, saved: await saved(DAY) })
 }
 
 if (part('Q')) console.log('\n  A SET THE PHONE ASKS ABOUT (a weight far above his last)')
