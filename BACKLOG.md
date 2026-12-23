@@ -2,6 +2,19 @@
 
 Newest first. One line each.
 
+- [ ] **COACH MESSAGES THAT COACH, STEPS 5-6 OF 9 (the server; four weeks simulated), BUILT 23 Dec 2026 on
+  `claude/coach-messages`. NOT merged, not deployed. Ashley reads the three transcripts first.** The hourly run now calls
+  `coach-decide` (the app's own file, copied) over the phone's packet and live reads (`reach-out.ts`,
+  `reach-out-reads.ts`); the server's old copy of the moments is gone. With no packet it says only the comeback, the open
+  door and "isn't logged yesterday". `npm run sim:coach-messages -- --out <folder>` writes the transcripts (about a
+  minute); `npm run test:coach-month` asks his 11 checks of them (32 checks). FOUND by the month and fixed: "the door is
+  open" was dropped as stale once the packet was a fortnight old, so a shut app never got it.
+  ODD, NOT FIXED (steps 1-4's rules, for the lead): a "new best" after most sessions of a new block; "all sets hit" is
+  almost never said (a best outranks it); the lighter week's heads-up repeats one frame every session; a comeback on a
+  training morning after one missed Friday; short nights never reach an early trainer (the heads-up already went the
+  evening before); "isn't logged" for a session they had deleted; a moved or swapped day in the simulation is followed
+  because the app re-sends the packet. The app's side of sending is step 7: the simulation stands in for it.
+
 - [ ] **COACH MESSAGES THAT COACH, STEPS 3-4 OF 9 (the facts and the words), BUILT 23 Dec 2026 on `claude/coach-messages`.
   NOT merged. No live caller, so nothing he sees changes; steps 5 and 7 wire it.** `coach-findings.ts` reads the facts
   through the screens' own readers, `coach-says.ts` (synced) turns one into two or three sentences or into nothing,

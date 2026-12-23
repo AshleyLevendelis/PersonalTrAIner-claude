@@ -11,7 +11,6 @@ import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { SESSION_READY_CHIPS, READY_YES, opensTodaysSession } from '../src/lib/coach-voice'
-import * as serverMoments from '../supabase/functions/_shared/coach-moments.ts'
 import { feelingAskedToday, isFeelingQuestion, READY_ANSWERS } from '../src/lib/feeling-asked'
 import { textLikeACoach, ticContextOf } from '../supabase/functions/chat-gemini/text-like-a-coach.ts'
 import { feelingAskedLine } from '../supabase/functions/chat-gemini/feeling-asked-line.ts'
@@ -40,7 +39,6 @@ const FOUR = ['Feeling good', 'A bit tired', 'Something hurts', "Can't today"]
 console.log('\n1. Four, balanced (his ruling 4 Dec 2026)')
 {
   check('the four, in his order, the yes first', JSON.stringify(SESSION_READY_CHIPS) === JSON.stringify(FOUR), SESSION_READY_CHIPS)
-  check('...the phone\'s server holds the same four', JSON.stringify(serverMoments.SESSION_READY_CHIPS) === JSON.stringify(FOUR) && JSON.stringify(serverMoments.coachMessageChips('workout_today')) === JSON.stringify(FOUR))
   check('...and the feeling rule reads the same four', JSON.stringify(READY_ANSWERS) === JSON.stringify(FOUR) && READY_YES === FOUR[0])
   const hello = { role: 'assistant', quickReplies: FOUR, reminder: { shortcut: 'exercise' } }
   check('"Feeling good" under the hello opens today\'s session', opensTodaysSession('Feeling good', hello))

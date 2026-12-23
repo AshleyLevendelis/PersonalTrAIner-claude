@@ -8,7 +8,6 @@ import { classifyDay, countsTowardWeekTally } from '../src/hooks/useTrainingWeek
 import { GLYPH, STATE_LABEL } from '../src/lib/week-glyphs'
 import { isPausedOn, setPlanPausedSince, planPausedSince, PAUSE_WORDS } from '../src/lib/plan-pause'
 import * as appMoments from '../src/lib/coach-moments'
-import * as serverMoments from '../supabase/functions/_shared/coach-moments'
 import { pickUnprompted } from '../src/lib/coach-nudge'
 import { RED_FLAG_WORDS } from '../src/lib/red-flag'
 import type { WorkoutDay } from '../src/lib/types'
@@ -58,9 +57,9 @@ console.log('\n1. A paused day is neither due nor missed')
 console.log('\n2. Nothing unprompted while paused')
 {
   const F = { localHour: 9, awaitingFeel: false, plannedToday: true, loggedToday: false, missedYesterday: false, daysSinceAnyLog: 0, blockJustEnded: false, beatTargetPending: false }
-  check('no reminder, comeback or nudge on the phone\'s server or in the app while paused; they return on resume',
-    [appMoments, serverMoments].every(m => m.momentsToRaise(F as never, { plan_paused_since: '2026-11-12' }, 0).length === 0 && m.momentsToRaise(F as never, {}, 0).length > 0 && m.momentsToRaise({ ...F, plannedToday: false, daysSinceAnyLog: 4 } as never, { plan_paused_since: '2026-11-12' }, 0).length === 0))
-  check('...the server reads the pause off the profile with the settings', /plan_paused_since: typeof rows\[0\]\?\.plan_paused_since === "string"/.test(read('supabase/functions/coach-reach-out/index.ts')))
+  check('no reminder, comeback or nudge in the app while paused; they return on resume (the server: test:reach-out)',
+    [appMoments].every(m => m.momentsToRaise(F as never, { plan_paused_since: '2026-11-12' }, 0).length === 0 && m.momentsToRaise(F as never, {}, 0).length > 0 && m.momentsToRaise({ ...F, plannedToday: false, daysSinceAnyLog: 4 } as never, { plan_paused_since: '2026-11-12' }, 0).length === 0))
+  check('...the server reads the pause off the profile with the settings, and hands it to the decision', /pausedSince: typeof row\?\.plan_paused_since === 'string'/.test(read('supabase/functions/_shared/reach-out-reads.ts')) && /paused: !!settings\.pausedSince,/.test(read('supabase/functions/_shared/reach-out.ts')))
   const base = { now: Date.parse('2026-11-16T10:00:00Z'), today: '2026-11-16', cap: 3, unpromptedToday: 0, lastUnpromptedAt: 0, momentsSaidToday: [], said: [], greeting: 'Hey',
     event: { kind: 'due', text: 'Ready?', chips: [], keys: ['due:x'] } as never, hello: () => ({ text: 'Hey — morning!', chips: [] }), moments: [] }
   check('the chat says nothing unprompted while paused, not even the hello', pickUnprompted({ ...base, paused: true }) === null && pickUnprompted(base) !== null)

@@ -262,8 +262,8 @@ async function main() {
     check('a day with only a coffee extra has its calories, and no meal', day?.kcal === 2 && day?.meals === 0, day)
     check('...so the week\'s average does not count it as a day logged', WA.weeklyAverage({ [D3]: day! }, '2026-12-07', T2) === null)
     const dash = readFileSync('src/lib/dashboard-data.ts', 'utf8')
-    const reach = readFileSync('supabase/functions/coach-reach-out/index.ts', 'utf8')
-    check('Home\'s and the phone\'s "meals accounted for" leave an extra out', /mealsAccountedToday: ledger\.events\.filter\(e => \['confirmed', 'swapped_in', 'skipped'\]\.includes/.test(dash) && /\(EATEN\.has\(r\.event_type\) && r\.event_type !== "extra"\) \|\| r\.event_type === "skipped"\) mealsAccountedToday\+\+/.test(reach))
+    // The phone's half went with its meal nudge (his brief of 22 Dec 2026): the server reads no meals.
+    check('Home\'s "meals accounted for" leaves an extra out', /mealsAccountedToday: ledger\.events\.filter\(e => \['confirmed', 'swapped_in', 'skipped'\]\.includes/.test(dash))
   }
 
   console.log('\n11. An Undo runs once (d)')

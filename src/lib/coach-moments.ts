@@ -119,9 +119,9 @@ export type PatternFact =
   | { kind: 'low_protein'; days: number }
 
 /** The pattern message is said at most once in this many days. */
-export const PATTERN_EVERY_DAYS = 7
+const PATTERN_EVERY_DAYS = 7
 /** The pattern message waits for the afternoon: never in front of the morning's session. */
-export const PATTERN_FROM_HOUR = 12
+const PATTERN_FROM_HOUR = 12
 
 /** The Monday of a date's Monday-to-Sunday week (the one "this week" every screen counts). */
 function mondayOf(date: string): string {
@@ -295,12 +295,12 @@ export const NOT_LOGGED_AFTER_HOUR = 18
  * nothing unprompted at all until he logs something again. Each is said on the day the gap reaches it, once a lapse.
  */
 export const COMEBACK_AFTER_DAYS = 3
-export const DOOR_OPEN_AFTER_DAYS = 14
+const DOOR_OPEN_AFTER_DAYS = 14
 
 /** The weekly review on Saturday from noon, plan the week on Sunday from noon: the strategy's weekend lunchtime. */
-export const WEEK_REVIEW_WEEKDAY = 6
-export const PLAN_WEEK_WEEKDAY = 0
-export const WEEKEND_FROM_HOUR = 12
+const WEEK_REVIEW_WEEKDAY = 6
+const PLAN_WEEK_WEEKDAY = 0
+const WEEKEND_FROM_HOUR = 12
 
 /**
  * HOW CLOSE TOGETHER — Ashley's ruling, 4 Nov 2026, "Up to 3, spaced": at
@@ -330,7 +330,7 @@ export const FOOD_NUDGE_AFTER_HOUR = 19
  * gap at the end of a day, not a rounding (CSCS, population-level nutrition).
  */
 export const PROTEIN_SHORT_SHARE = 0.8
-export const PROTEIN_SHORT_MIN_G = 20
+const PROTEIN_SHORT_MIN_G = 20
 
 export interface CoachMoment {
   key: MomentKey
@@ -449,7 +449,7 @@ export function liveMoments(facts: MomentFacts): MomentKey[] {
 }
 
 /** A stored quiet after a red flag is still running (his ruling 14 Nov 2026, "Park it, go quiet"). */
-export function quietAfterRedFlag(switches: MomentSwitches | NotificationSettings, nowMs: number): boolean {
+function quietAfterRedFlag(switches: MomentSwitches | NotificationSettings, nowMs: number): boolean {
   const until = (switches as NotificationSettings).quiet_until
   const t = typeof until === 'string' ? Date.parse(until) : NaN
   return Number.isFinite(t) && nowMs < t

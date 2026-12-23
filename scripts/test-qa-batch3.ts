@@ -28,7 +28,6 @@ import { computeMealMacros } from '../src/lib/food-db'
 import { datesFrom, buildRotation, serveMealWeek } from '../src/lib/meal-rotation'
 import { isRedFlagTurn, unpromptedAfterRedFlag, redFlagStateAt, RED_FLAG_WORDS } from '../src/lib/red-flag'
 import * as appMoments from '../src/lib/coach-moments'
-import * as serverMoments from '../supabase/functions/_shared/coach-moments'
 import { pickUnprompted, RED_FLAG_CHECKIN_MOMENT } from '../src/lib/coach-nudge'
 import type { UserProfile, WorkoutDay, MesocycleWeek } from '../src/lib/types'
 
@@ -244,10 +243,9 @@ console.log('\n13. After a red flag the app parks the session and goes quiet (hi
     && unpromptedAfterRedFlag(null, t0) === 'normal')
   const F = { localHour: 9, awaitingFeel: false, plannedToday: true, loggedToday: false, missedYesterday: false, daysSinceAnyLog: 0, blockJustEnded: false, beatTargetPending: false }
   const quiet = { quiet_until: new Date(t0 + 48 * h).toISOString() }
-  check('no reminder while the quiet holds, on the phone\'s server and in the app alike; one again after it',
-    [appMoments, serverMoments].every(m => m.momentsToRaise(F as never, quiet as never, t0 + h).length === 0 && m.momentsToRaise(F as never, quiet as never, t0 + 49 * h).length > 0))
-  check('...and the server and the chat both hand it the time', /momentsToRaise\(facts, profile\.settings, deps\.now\.getTime\(\)\)/.test(read('supabase/functions/_shared/reach-out.ts'))
-    && /momentsToRaise\(facts, \{ \.\.\.reminderSettings, plan_paused_since: profile\.plan_paused_since \?\? null \}, now\)/.test(read('src/components/ChatAssistant.tsx')))
+  check('no reminder while the quiet holds in the app; one again after it (the server: test:reach-out)',
+    [appMoments].every(m => m.momentsToRaise(F as never, quiet as never, t0 + h).length === 0 && m.momentsToRaise(F as never, quiet as never, t0 + 49 * h).length > 0))
+  check('...the chat hands it the time, and the server\'s decision reads the quiet itself', /momentsToRaise\(facts, \{ \.\.\.reminderSettings, plan_paused_since: profile\.plan_paused_since \?\? null \}, now\)/.test(read('src/components/ChatAssistant.tsx')) && /switches\.quiet_until/.test(read('supabase/functions/_shared/coach-decide.ts')))
   const base = { now: t0 + h, today: '2026-11-14', cap: 3, unpromptedToday: 0, lastUnpromptedAt: 0, momentsSaidToday: [], said: [], greeting: 'Hey Priya',
     event: { kind: 'due', text: 'Ready for your session?', chips: [], keys: ['due:x'] } as never, hello: () => ({ text: 'Hey Priya — morning!', chips: [] }), moments: [] }
   const checkIn = { text: RED_FLAG_WORDS.checkin('Hey Priya'), chips: RED_FLAG_WORDS.checkinChips, key: 'red-flag-checkin:1' }
