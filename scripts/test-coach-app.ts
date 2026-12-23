@@ -150,6 +150,46 @@ async function main() {
   check('8b. an offer still waiting on them is passed to the decision', /openOffer: waitingOnAnswer\(messages,/.test(chat))
   check('8c. coach-app is fetched only when a turn runs, never with the chat', /await import\('@\/lib\/coach-app'\)/.test(chat) && !/^import (?!type)[^\n]*from '@\/lib\/coach-app'/m.test(chat))
 
+  console.log('\n9. A red flag\'s quiet reaches the phone\'s server')
+  const until = new Date(NOW.getTime() + 36 * 3600_000).toISOString()
+  db = world()
+  r = await turn({ quiet: true, quietUntil: until })
+  check('9a. the first write was lost (no signal): the next turn puts it on the profile, where the server reads it', switches(db).quiet_until === until, switches(db))
+  check('9b. ...and nothing is said while it runs', said(db) === 0, r.silent)
+  const later = new Date(NOW.getTime() + 40 * 3600_000).toISOString()
+  db.table('fitness_profiles')[0].notification_switches = { quiet_until: later, frequency: 'light' }
+  await turn({ quiet: true, quietUntil: until })
+  check('9c. a later one already there stands, and so does every other setting', switches(db).quiet_until === later && switches(db).frequency === 'light', switches(db))
+
+  console.log('\n10. What the coach is told')
+  db = world()
+  r = await turn()
+  check('10a. what it has just sent is its last message, unanswered', /^last one Wednesday 12pm, about when they train, not answered\. Now: one waits/.test(r.ownMessages ?? ''), r.ownMessages)
+  check('10b. no time learnt and none answered: "not known", never setup\'s morning', r.usualSaid === 'not known', r.usualSaid)
+  world(); r = await turn({ profile: { ...profile, preferred_time: 'morning' } as never })
+  check('10c. ...whatever the profile\'s old column says', r.usualSaid === 'not known', r.usualSaid)
+  db = world(); db.table('fitness_profiles')[0].notification_switches = { training_time: { answer: 'evening' } }
+  r = await turn()
+  check('10d. their own answer is said as theirs', r.usualSaid === 'evening, as they told the app', r.usualSaid)
+  const stamp = (d: string, hm: string) => new Date(`${d}T${hm}:00`).toISOString()
+  const session = (d: string, h: number): FakeRow[] => [0, 6, 12].map((m, i) => ({ id: `${d}-${i}`, user_id: PID, date: d, exercise_id: squat.id, exercise_name: squat.name, set_number: i + 1, weight_kg: 60, reps_completed: 8, is_warmup: false, completed_at: stamp(d, `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`) }))
+  const DAYS = ['2027-02-17', '2027-02-24', '2027-03-03']
+  db = world({}, { exercise_set_logs: DAYS.flatMap(d => session(d, 18)) }); r = await turn()
+  check('10e. learnt from three sessions: the hour, and that it came from their logs', r.usualSaid === 'about 6pm on a Wednesday, from their logs', r.usualSaid)
+  db = world({}, { exercise_set_logs: DAYS.flatMap((d, i) => session(d, [7, 13, 20][i])) }); db.table('fitness_profiles')[0].notification_switches = { training_time: { answer: 'morning' } }
+  r = await turn()
+  check('10f. an old answer their logs no longer bear out is not repeated as if it were so', r.usualSaid === 'it varies, by their logs', r.usualSaid)
+  db = world({ read: 'exercise_set_logs' }); r = await turn()
+  check('10g. a failed read tells the coach nothing, rather than "none sent"', r.usualSaid === null && r.ownMessages === null, [r.usualSaid, r.ownMessages])
+
+  console.log('\n11. The chat\'s wiring')
+  const ready = /const coachReady = ([^\n]+\n[^\n]+)/.exec(chat)?.[1] ?? ''
+  check('11a. Home\'s numbers are waited for, never required: no targets, or a failed read, cannot silence the coach for good', /homeSettled \|\| !macros/.test(ready) && !/proactiveData|feelContext/.test(ready) && /\.finally\(\(\) => \{ if \(!cancelled\) setHomeSettled\(true\)/.test(chat), ready)
+  check('11b. a turn that comes back after the person has changed says nothing and tells the coach nothing', /const result = await coachTurn\([\s\S]*?if \(recentLogsProfileRef\.current !== profileId\) return\s*if \(result\.usualSaid\)/.test(chat))
+  check('11c. ...and what was known about the last person is dropped', /useEffect\(\(\) => \{ usualSaidRef\.current = null; ownMessagesRef\.current = null;[^\n]*\}, \[profile\.id\]\)/.test(chat))
+  check('11d. the coach is sent the learnt time under its own name, and setup\'s column never', /usual_training_time: usualSaidRef\.current/.test(chat) && !/preferred_time: (?:usual|profile)/.test(chat.slice(chat.indexOf('const buildContext'), chat.indexOf('const callGemini'))))
+  check('11e. a turn that hangs holds the rest back for a minute, not for good', /Date\.now\(\) - coachRunningRef\.current\.since < COACH_TURN_LIMIT_MS/.test(chat) && /if \(coachRunningRef\.current === run\) coachRunningRef\.current = null/.test(chat))
+
   console.log(`\n${ran} checks ran, ${failed} failed.`)
   process.exit(failed === 0 ? 0 : 1)
 }

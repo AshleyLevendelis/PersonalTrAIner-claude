@@ -314,6 +314,7 @@ const COACH_GRADIENT = 'linear-gradient(180deg, color-mix(in oklab, var(--primar
 const OPENER_MAX_WAIT_MS = 2500
 // The coach's turn waits for what changed to settle: it is never on the way to the first paint.
 const COACH_TURN_DELAY_MS = 800
+const COACH_TURN_LIMIT_MS = 60_000
 // How long the chat waits for the coach to write a message in its own words
 // (her ruling 6 Nov 2026, "Coach writes, app checks") before the fact's own sentence goes.
 const OPENER_COACH_WAIT_MS = 4500
@@ -1378,6 +1379,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   // (so the model can volunteer the one relevant unasked thing) and the
   // one-time initial-greeting upgrade below.
   const [proactiveData, setProactiveData] = useState<DashboardData | null>(null)
+  // Home's read has answered, or failed: the coach's own turn waits for it once, never for ever.
+  const [homeSettled, setHomeSettled] = useState(false)
   useEffect(() => {
     if (!profile.id) return
     let live = true
@@ -1480,7 +1483,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       todayLogs: activeSession.logs, liveWeek: activeSession.liveWeek,
       dayName: activeSession.dayName, todayStr: activeSession.date,
       now: getAppNow(profile.id),
-    }).then(d => { if (!cancelled) setProactiveData(d) }).catch(() => {})
+    }).then(d => { if (!cancelled) setProactiveData(d) }).catch(() => {}).finally(() => { if (!cancelled) setHomeSettled(true) })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSession.ready, activeSession.date, activeSession.logs.length, profile.id, dataVersion, ownWriteVersion, exercisePlan, mesocycle, planCreatedAt, chatMovesKey])
@@ -1753,8 +1756,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     return words
   }
 
-  // ONE TURN AT A TIME, and whatever changed meanwhile gets one more.
-  const coachRunningRef = useRef(false)
+  // ONE TURN AT A TIME, and whatever changed meanwhile gets one more. One that has hung for a minute (a request the network
+  // never answers) no longer holds the rest back; if it comes round after all, its reservation keeps it from being a second.
+  const coachRunningRef = useRef<{ since: number } | null>(null)
   const coachPendingRef = useRef(false)
   const [coachAgain, setCoachAgain] = useState(0)
   /** When they usually train, in words, for the coach's own context. */
@@ -1766,8 +1770,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const coachTurnRef = useRef<() => Promise<void>>(async () => {})
   coachTurnRef.current = async () => {
     if (!profile.id) return
-    if (coachRunningRef.current) { coachPendingRef.current = true; return }
-    coachRunningRef.current = true
+    if (coachRunningRef.current && Date.now() - coachRunningRef.current.since < COACH_TURN_LIMIT_MS) { coachPendingRef.current = true; return }
+    const run = coachRunningRef.current = { since: Date.now() }
     const profileId = profile.id
     try {
       const { coachTurn } = await import('@/lib/coach-app')
@@ -1804,6 +1808,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         sleep: sleepFlag, resting: restingFlag, effortGap,
         foodQuiet: fatLossQuietNow(profileId, now.getTime()),
         quiet: paused || flagMode === 'quiet',
+        quietUntil: redFlag && now.getTime() < redFlag.until ? new Date(redFlag.until).toISOString() : null,
         speak,
       })
       // ANOTHER PERSON BY NOW (a new plan, or another account, while this was being worked out): nothing of theirs is shown.
@@ -1822,8 +1827,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // The screen for it could not be fetched, say: nothing is said.
       console.warn('[coach] no turn', err)
     } finally {
-      coachRunningRef.current = false
-      if (coachPendingRef.current) { coachPendingRef.current = false; setCoachAgain(n => n + 1) }
+      if (coachRunningRef.current === run) coachRunningRef.current = null
+      if (!coachRunningRef.current && coachPendingRef.current) { coachPendingRef.current = false; setCoachAgain(n => n + 1) }
     }
   }
   // WHEN: on opening, when a session starts, finishes or has its last set logged, when the plan changes or a day is
@@ -1834,7 +1839,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     planRevision, chatMovesKey, trainingWeek.days.map(d => d.state).join(','), dataVersion, ownWriteVersion,
     mesocycle.length, clockTick, refreshedTick, coachAgain, isLoading,
   ].join('|')
-  const coachReady = !!profile.id && historyLoaded && isFirstEverChat !== null && !!proactiveData && !!feelContext
+  // HOME'S NUMBERS ARE WAITED FOR, NEVER REQUIRED (23 Dec 2026, the hostile read): with no body weight there are no targets,
+  // so Home's read never runs, and one that failed never came back; either way the coach said nothing on this phone and
+  // sent nothing ahead for the other. Without them the week, a best and protein are left out, and the rest goes on.
+  const coachReady = !!profile.id && historyLoaded && isFirstEverChat !== null && (homeSettled || !macros)
     && !trainingWeek.loading && planKnown && heartLoaded && !zonesReading && watchRead && activeSession.ready && mesocycle.length > 0
   useEffect(() => {
     if (!coachReady) return

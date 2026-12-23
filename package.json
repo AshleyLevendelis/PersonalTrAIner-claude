@@ -97,6 +97,7 @@
     "test:reach-out": "tsx scripts/test-reach-out.ts",
     "sim:coach-messages": "tsx scripts/sim-coach-messages.ts",
     "test:coach-app": "tsx scripts/test-coach-app.ts",
+    "test:coach-answers": "tsx scripts/test-coach-answers.ts",
     "test:coach-month": "tsx scripts/test-coach-month.ts",
     "test:coach-decide": "tsx scripts/test-coach-decide.ts",
     "test:usual-time": "tsx scripts/test-usual-time.ts",

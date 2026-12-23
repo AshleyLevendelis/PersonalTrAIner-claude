@@ -74,6 +74,8 @@ export interface CoachTurnInput {
   foodQuiet: boolean
   /** A red flag's quiet on this phone, or the plan paused: nothing is worked out. */
   quiet: boolean
+  /** Until when, for a red flag: the phone's server reads it off the profile, so it is put there if it is not yet. */
+  quietUntil?: string | null
   /** Null: work the facts out and send them ahead, but say nothing now. */
   speak: SpeakInput | null
 }
@@ -217,7 +219,15 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
   const sessionRows = (throwOn(sessionsRead) ?? []) as SessionRow[]
   const row = (throwOn(profileRead) ?? null) as Record<string, unknown> | null
   const lastUser = ((throwOn(told) ?? []) as { created_at: string }[])[0]?.created_at
-  const switches = (row?.notification_switches && typeof row.notification_switches === 'object' ? row.notification_switches : {}) as Record<string, unknown>
+  const switches = { ...(row?.notification_switches && typeof row.notification_switches === 'object' ? row.notification_switches : {}) } as Record<string, unknown>
+
+  // A RED FLAG'S QUIET REACHES THE SERVER, or a cheerful message goes to his phone the day after a chest pain. It is written
+  // when the pain is told, and that write can fail (no signal, a new build's files not there yet): so every turn asks again,
+  // and this turn keeps to it whether or not it was saved.
+  if (input.quietUntil && !(Date.parse(String(switches.quiet_until)) >= Date.parse(input.quietUntil))) {
+    switches.quiet_until = input.quietUntil
+    await mergeSwitches(profileId, { quiet_until: input.quietUntil })
+  }
 
   // THIS PHONE'S OWN SETS OF TODAY STAND IN FOR THE SERVER'S (one may still be waiting to send).
   const todays = input.today.logs.filter(l => l.date === today)
