@@ -31,7 +31,14 @@ await tap(/^Show me around$/, 1500); const s1 = await tourCard(); await tap(/^Ne
 const b1 = await back(); await wait(900); const s3 = await tourCard()
 const title = s => s.replace(/\d+ of \d+/, '').slice(0, 60)
 check('1b. Back on a later stop goes back one stop', b1 === 'handled' && title(s3) === title(s1) && title(s2) !== title(s1), { b1, s1: title(s1), s2: title(s2), s3: title(s3) })
-await back(); await wait(700); const first = await tourCard()
+// On to the stop that sends him to another tab: a move the tour makes itself is not a Back, and Back from there is one stop.
+for (let i = 0; i < 6 && await d.has(/^Next/); i++) await tap(/^Next/, 1500)
+const asks = await tourCard(); await tap(`[...document.querySelectorAll('nav button, nav a')].find(b => /Nutrition/.test(b.innerText))`, 1800)
+const moved = await tourCard(), movedTo = await ev('location.hash')
+await back(); await wait(1200); const from = await tourCard()
+check('1b2. ...the tour going on to Nutrition stays there, and Back from it is one stop', movedTo === '#/tab/nutrition' && title(moved) !== title(asks) && title(from) === title(asks), { asks: title(asks), moved: title(moved), movedTo, from: title(from) })
+for (let i = 0; i < 8 && !/Show me around/.test(await tourCard()); i++) { await back(); await wait(900) }
+const first = await tourCard()
 const b2 = await back(); await wait(700)
 check('1c. ...and on the first card it closes the tour, still in the app', /Show me around/.test(first) && b2 === 'handled' && (await tourCard()) === '' && await d.has('home-so-far'), { first: first.slice(0, 80), b2, left: await tourCard() })
 check('1d. ...and the next Back is an ordinary one', (await back()) === 'exit')

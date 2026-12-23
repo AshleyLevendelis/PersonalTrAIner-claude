@@ -32,6 +32,8 @@ const layerIdOf = (state: unknown): number | null => {
   const id = (state as { backLayer?: unknown } | null)?.backLayer
   return typeof id === 'number' ? id : null
 }
+/** An address he was at while a `first` layer was open: a Back lands on one of these, a move of the app's never does. */
+const isUnderFirst = (state: unknown): boolean => (state as { underFirst?: unknown } | null)?.underFirst === true
 
 export class BackStack {
   private layers: Layer[] = []
@@ -52,6 +54,7 @@ export class BackStack {
   /** A layer opened. Returns what to call when it closes by its own button (or unmounts). */
   open(close: () => void, first = false): () => void {
     const layer: Layer = { id: ++this.seq, close, first }
+    if (first) this.markUnderFirst()
     const state = { ...((this.history.state as object | null) ?? {}), backLayer: layer.id }
     const onTop = layerIdOf(this.history.state)
     // A spent step on top is taken over, so spent steps never pile up.
@@ -67,7 +70,14 @@ export class BackStack {
   }
 
   /** The app moved to another address (a tab, the shopping list): he is no longer sitting on a spent step. */
-  onNavigate(): void { this.onSpent = false }
+  onNavigate(): void {
+    this.onSpent = false
+    if (this.layers.some(l => l.first)) this.markUnderFirst()
+  }
+
+  private markUnderFirst(): void {
+    if (!isUnderFirst(this.history.state)) this.history.replaceState({ ...((this.history.state as object | null) ?? {}), underFirst: true }, '')
+  }
 
   /**
    * The phone went back one step (popstate). Closes the top layer. With nothing open, a spent step is never
@@ -79,6 +89,9 @@ export class BackStack {
     const leftSpent = this.onSpent
     this.onSpent = false
     const at = this.layers.map(l => !!l.first).lastIndexOf(true)
+    // THE TOUR MOVES THE APP ITSELF (Next opens another tab), and the browser says popstate for that too: read as a Back,
+    // the card he had just left came straight back. A move lands on a step nobody has been on; a Back never does.
+    if (at !== -1 && !isUnderFirst(this.history.state)) return
     const top = this.layers.splice(at, 1)[0]
     if (top) {
       top.close()

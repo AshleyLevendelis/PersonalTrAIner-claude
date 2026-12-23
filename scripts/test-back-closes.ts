@@ -303,6 +303,33 @@ console.log('\n5. Who uses it (source; the driver proves it on the real screen)'
   }
 }
 
+console.log('\n4e. The tour: every Back is its, one stop at a time, and the moves it makes itself are not Backs (23 Dec 2026)')
+{
+  const { h, s } = fresh(BEFORE)
+  const TABS = ['#/tab/home', '#/tab/home', '#/tab/nutrition', '#/tab/exercise', '#/tab/home']
+  let stop = 0, open = true
+  const steps: number[] = []
+  const later: (() => void)[] = []
+  const settle = () => { while (later.length) later.shift()!() }
+  const off = holdLayer(s, () => open, () => { steps.push(stop); if (stop === 0) { open = false; off() } else { stop--; h.go(TABS[stop]) } }, fn => { later.push(fn) }, true)
+  const next = () => { stop++; h.go(TABS[stop]); settle() }
+  next(); next()
+  check('Next opens Nutrition: the card stays on its stop', stop === 2 && steps.length === 0 && h.hash === '#/tab/nutrition', { stop, steps })
+  next(); next()
+  check('...and on to Exercise, and back Home by a move: still no Back', stop === 4 && steps.length === 0 && h.hash === '#/tab/home', { stop, steps, hash: h.hash })
+  const press = () => { h.press(); settle() }
+  press()
+  check('Back is one stop back, on that stop\'s tab', stop === 3 && h.hash === '#/tab/exercise', { stop, hash: h.hash })
+  const sheet: string[] = []
+  layer(s, sheet, 'sheet')
+  press()
+  check('...with a sheet of the stop\'s own open on top too: the tour still goes back exactly one', stop === 2 && h.hash === '#/tab/nutrition', { stop, sheet, hash: h.hash })
+  press(); press()
+  check('...down to the first card', stop === 0 && open && h.left === 0, { stop, open, left: h.left })
+  press()
+  check('...where Back closes it, still in the app', !open && h.left === 0, { open, left: h.left })
+}
+
 console.log(`\n${ran} checks ran`)
 if (failures > 0) { console.error(`\n${failures} FAILED`); process.exit(1) }
 console.log('\nALL PASSED')
