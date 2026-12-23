@@ -14,7 +14,7 @@ import { coachModelFor } from "../_shared/coach-model.ts";
 import { appDecisionsFor } from "../_shared/app-decisions.ts";
 import { withoutPhotoAllergenClaims, PHOTO_MAX_BASE64, PHOTO_MIME } from "../_shared/photo-safety.ts";
 import { withinMedicalScopeResponse } from "./medical-scope.ts";
-import { writeOpener, writtenDetail } from "../_shared/reminder-writer.ts";
+import { writeOpener, writeMoment, writtenDetail, type MomentAsk } from "../_shared/reminder-writer.ts";
 import { voicePass } from "./voice-pass.ts";
 import { fatLossSilenced as fatLossSilencedOn, fatLossQuietOn, markFatLossQuiet, FAT_LOSS_SILENT_FLOOR } from "./fat-loss-silence.ts";
 import { answerFirst } from "./answer-first.ts";
@@ -3552,6 +3552,29 @@ async function answerChatRequest(req: Request): Promise<Response> {
       return new Response(
         // WHO WROTE IT AND WHY NOT rides back with it (22 Dec 2026), for the app's moment log.
         JSON.stringify({ opener: written?.by === "coach" ? written.text : null, ...(written ? writtenDetail(written) : { by: "fixed", why: "no_fixed" }) }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    // A MESSAGE THE APP HAS DECIDED TO SEND, IN THE COACH'S OWN WORDS (his brief of 22 Dec 2026): the app sends the fact,
+    // momentBrief words it for the model, every word is checked (writeMoment), and anything else is the fact's own
+    // sentence, which the app already holds. An older app asks with "opener" above for one more release.
+    if (body?.mode === "moment") {
+      const m = (body.moment && typeof body.moment === "object" ? body.moment : {}) as Record<string, unknown>;
+      const finding = m.finding && typeof m.finding === "object" ? m.finding as MomentAsk["finding"] : null;
+      const part = m.partOfDay;
+      const written = finding && typeof finding.id === "string" && typeof m.today === "string"
+        ? await writeMoment({
+          finding,
+          today: m.today.slice(0, 10),
+          partOfDay: part === "morning" || part === "afternoon" || part === "evening" ? part : null,
+          trainedToday: typeof m.trainedToday === "boolean" ? m.trainedToday : null,
+          name: typeof m.name === "string" ? m.name.slice(0, 60) : null,
+        }, (prompt) => coachMessageLine(prompt, 4000))
+        : null;
+      if (written?.by === "fixed" && written.why && written.why !== "no writer") console.log(`[chat-gemini] moment: fixed one used: ${written.why}`);
+      return new Response(
+        JSON.stringify(written ? { text: written.by === "coach" ? written.text : null, ...writtenDetail(written) } : { text: null, by: "fixed", why: "no_fact" }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }

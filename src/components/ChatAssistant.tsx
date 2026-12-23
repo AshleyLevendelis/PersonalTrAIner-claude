@@ -1678,7 +1678,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const bump = () => { if (document.visibilityState === 'visible') setClockTick(t => t + 1) }
     const timer = setInterval(bump, 10 * 60 * 1000)
     document.addEventListener('visibilitychange', bump)
-    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', bump) }
+    // Profile, Reminders changed what may be said (coach-reach-out.ts).
+    window.addEventListener('fitness-coach-settings', bump)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', bump); window.removeEventListener('fitness-coach-settings', bump) }
   }, [])
   // A TAPPED NOTIFICATION IS AN ANSWER (22 Dec 2026): from the service worker, the phone app or a cold start's address.
   useEffect(() => {

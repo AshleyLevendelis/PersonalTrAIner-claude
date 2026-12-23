@@ -131,7 +131,7 @@ const writeJson = (key: string, value: unknown) => { try { localStorage.setItem(
 const clock = (min: number) => { const h = Math.floor(min / 60), m = min % 60; return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}` }
 
 /** "about 6pm on a Tuesday, from their logs", "evening, as they told the app", or "not known". */
-export function usualTimeSaid(usual: UsualResult['usual'], today: string, answer: TrainingAnswer | null): string {
+function usualTimeSaid(usual: UsualResult['usual'], today: string, answer: TrainingAnswer | null): string {
   const day = weekdayOf(today)
   const u = usual[day]
   if (u?.basis === 'learnt') return `about ${clock(u.min)} on a ${day}, from their logs`

@@ -17,7 +17,7 @@
 
 import { supabase } from './supabase'
 import { isMissingColumnError } from './missing-column'
-import { MOMENT_KEYS, DEFAULT_FREQUENCY, REMINDER_FREQUENCIES, dailyCap, type MomentKey, type NotificationSettings, type ReminderFrequency } from './coach-moments'
+import { OTHERS_PER_WEEK, PHONE_FROM_MINUTE, PHONE_UNTIL_MINUTE, WEEKDAYS, ANSWER_MINUTES, type TrainingAnswer, type UsualByDay } from './coach-decide'
 
 /** The phone app (23 Nov 2026). Read off Capacitor's global here so native-push.ts loads only inside the app. */
 function inPhoneApp(): boolean {
@@ -27,52 +27,84 @@ function inPhoneApp(): boolean {
 }
 
 /**
- * WHAT EACH SWITCH DOES, in the words the plan asked for ("Remind me if I
- * haven't logged a session"): named for what arrives, never for a mechanism.
- * Ashley's to reword — these are the app speaking.
+ * EVERYTHING ON THE REMINDERS SCREEN, as one stored object (the profile's `notification_switches`): the per-message
+ * switches, how often, and whether a coach REPLY pings. Absent keys mean on. The stored names are the ones people have
+ * had since September, so every "off" they chose stays off (his 22 Dec 2026 brief).
  */
-export const MOMENT_LABELS: Record<MomentKey, string> = {
-  session_feel: 'Ask how a session felt',
-  workout_today: 'Remind me on the morning of a training day',
-  load_clash: 'Warn me when a hard class lands next to leg day',
-  pattern_spotted: 'Point out a pattern, like a stuck lift',
-  session_not_logged: "Remind me if I haven't logged a session",
-  missed_yesterday: 'Check in when I miss a day',
-  comeback: 'A small step back after a few quiet days',
-  door_open: 'One gentle message after two quiet weeks',
-  week_review: 'A review of my week on Saturday',
-  plan_week: 'Help planning my week on Sunday',
-  meal_not_logged: 'Remind me to log my meals',
-  protein_short: "Tell me if I'm behind on protein",
-  block_review: 'Tell me when a block is done',
-  beat_target: "Tell me when I'm beating my weights",
+export type NotificationSettings = Partial<Record<string, unknown>> & {
+  frequency?: ReminderFrequency | 'lots'
+  /** A reply to a message they sent. Never held back by how often: they asked, the coach answers. */
+  coach_reply?: boolean
+  /** Set where the app once turned itself down: that "light" was never their choice. */
+  frequency_dropped_at?: string | null
+  training_time?: { answer: TrainingAnswer; at?: string } | null
+  quiet_until?: string
 }
 
-export const SWITCH_ORDER: readonly MomentKey[] = MOMENT_KEYS
+/** One row on the screen: what arrives, and the stored switches it answers to (off if any is off). */
+export const SWITCH_ROWS: ReadonlyArray<{ id: string; keys: readonly string[]; label: string }> = [
+  { id: 'workout_today', keys: ['workout_today'], label: 'Before a session: what to aim for' },
+  { id: 'load_clash', keys: ['load_clash'], label: 'A hard class next to leg day' },
+  { id: 'session_feel', keys: ['session_feel'], label: 'After a session: the one thing worth knowing' },
+  { id: 'session_not_logged', keys: ['session_not_logged', 'missed_yesterday'], label: "A session that isn't logged" },
+  { id: 'pattern_spotted', keys: ['pattern_spotted'], label: 'Something worth changing' },
+  { id: 'week_review', keys: ['week_review'], label: 'My week on Saturday, when something moved' },
+  { id: 'block_review', keys: ['block_review'], label: 'What a block did' },
+  { id: 'protein_short', keys: ['protein_short'], label: 'Protein low three days running' },
+  { id: 'comeback', keys: ['comeback'], label: 'A small step back after a few quiet days' },
+  { id: 'door_open', keys: ['door_open'], label: 'One gentle message after two quiet weeks' },
+]
+
+export const rowOn = (switches: NotificationSettings, row: { keys: readonly string[] }) => row.keys.every(k => switches[k] !== false)
 
 /**
- * A REPLY FROM THE COACH, when she has left the app before it arrived (6 Nov
- * 2026, her "like a normal text or WhatsApp conversation notification"). Its
- * own switch, on by default, and never held back by the frequency: she asked,
- * the coach answers.
+ * A REPLY FROM THE COACH, when they have left the app before it arrived (6 Nov 2026, "like a normal text or WhatsApp
+ * conversation notification"). Its own switch, on by default, and never held back by how often.
  */
 export const COACH_REPLY_LABEL = 'Message me when the coach replies'
 
 /**
- * HOW OFTEN, in her words (her ruling 6 Nov 2026, "Three levels"). The number
- * in each comes from `dailyCap`, the same function the server obeys, so the
- * screen cannot promise one limit while the phone gets another.
+ * HOW OFTEN: two levels (his 22 Dec 2026 brief; five a day contradicted it). Stored as before, so `light` is "Around my
+ * sessions"; a stored `lots`, and a `light` the app set itself, read as Normal.
  */
-export function frequencyLabel(f: ReminderFrequency): { name: string; detail: string } {
-  const cap = dailyCap(f)
-  const name = f === 'light' ? 'Light' : f === 'lots' ? 'Lots' : 'Normal'
-  return { name, detail: cap === 1 ? '1 a day' : `up to ${cap} a day` }
+export const REMINDER_FREQUENCIES = ['light', 'normal'] as const
+export type ReminderFrequency = typeof REMINDER_FREQUENCIES[number]
+
+export function frequencyOf(switches: NotificationSettings): ReminderFrequency {
+  return switches.frequency === 'light' && !switches.frequency_dropped_at ? 'light' : 'normal'
 }
 
-/** The level a person chose. Absent or unknown means the default, Normal: a person never asked has not said less. */
-export function frequencyOf(switches: NotificationSettings): ReminderFrequency {
-  return (REMINDER_FREQUENCIES as readonly unknown[]).includes(switches.frequency) ? switches.frequency as ReminderFrequency : DEFAULT_FREQUENCY
+export function frequencyLabel(f: ReminderFrequency): { name: string; detail: string } {
+  return f === 'light' ? { name: 'Around my sessions', detail: 'before and after them' } : { name: 'Normal', detail: `plus up to ${OTHERS_PER_WEEK} a week` }
 }
+
+const clock = (min: number) => { const h = Math.floor(min / 60), m = min % 60; return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h === 12 && !m ? '' : h < 12 ? 'am' : 'pm'}`.replace(/^12$/, 'noon') }
+
+/** The line under "Coach reminders", from the decision's own limits (coach-decide.ts). */
+export function limitsSaid(f: ReminderFrequency): string {
+  const others = f === 'normal' ? `, and up to ${OTHERS_PER_WEEK} others a week` : ''
+  return `The coach can message your phone when the app is shut: at most one before and one after a session${others}. Never before ${clock(PHONE_FROM_MINUTE)} or after ${clock(PHONE_UNTIL_MINUTE)}.`
+}
+
+const TIME_WORDS: Record<TrainingAnswer, string> = { morning: 'mornings', lunchtime: 'lunchtimes', evening: 'evenings', varies: 'it varies' }
+
+/**
+ * WHEN THE COACH THINKS THEY TRAIN, said on the screen so they can put it right: the time learnt from the log (the
+ * middle of the days that have one), else their own answer, else not known.
+ */
+export function usualLine(usual: UsualByDay | null | undefined, answer: TrainingAnswer | null | undefined): string {
+  const learnt = WEEKDAYS.map(d => usual?.[d]).filter(u => u?.basis === 'learnt').map(u => u!.min).sort((a, b) => a - b)
+  if (learnt.length) return `You usually train around ${clock(learnt[Math.floor((learnt.length - 1) / 2)])}, from your logs.`
+  return answer && answer in ANSWER_MINUTES ? `You told me ${TIME_WORDS[answer]}.` : 'No usual training time yet.'
+}
+
+/** The times this phone last learnt (coach-app.ts keeps them). */
+export function usualKept(profileId: string): UsualByDay | null {
+  try { return (JSON.parse(localStorage.getItem(`coach_usual_v1:${profileId}`) ?? 'null') as { usual?: UsualByDay } | null)?.usual ?? null } catch { return null }
+}
+
+/** Said when a setting changes on this screen, so the chat asks what may be said again. */
+export const COACH_SETTINGS_EVENT = 'fitness-coach-settings'
 
 /**
  * WHAT THE PROFILE ROW SAYS (QA round 2, A10, 8 Nov 2026): it said nothing, so how often the coach may message him was

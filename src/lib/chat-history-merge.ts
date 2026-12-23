@@ -42,22 +42,6 @@ function reminderOf(actionData: unknown): ReminderMarker | null {
   return { source: 'reminder', moment: a.moment, shortcut, chips }
 }
 
-/**
- * HOW LONG SINCE THE CHAT LAST HELD THIS UNPROMPTED MESSAGE, in whole days by the local calendar, or null when it never
- * has. The pattern message is said at most once a week (coach-moments.ts PATTERN_EVERY_DAYS), from the chat as from the
- * phone: every unprompted message is a chat row with the reminder marker.
- */
-export function daysSinceMomentSaid(messages: readonly ChatMessage[], moment: string, today: string): number | null {
-  let latest: string | null = null
-  for (const m of messages) {
-    if (m.role !== 'assistant' || m.reminder?.moment !== moment || !m.created_at) continue
-    const d = new Date(m.created_at)
-    const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-    if (!latest || local > latest) latest = local
-  }
-  if (!latest) return null
-  return Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${latest}T12:00:00Z`)) / 86_400_000)
-}
 
 function isPlanAction(a: unknown): a is PlanAction {
   return !!a && typeof a === 'object' && typeof (a as Record<string, unknown>).type === 'string'
