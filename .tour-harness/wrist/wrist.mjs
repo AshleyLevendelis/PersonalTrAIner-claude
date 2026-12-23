@@ -26,7 +26,8 @@ function jsonJar() {
 }
 
 const dir = mkdtempSync(join(tmpdir(), 'wrist-'))
-process.on('exit', () => rmSync(dir, { recursive: true, force: true }))
+const running = new Set()
+process.on('exit', () => { for (const j of running) j.kill(); rmSync(dir, { recursive: true, force: true }) })
 const jar = jsonJar()
 for (const f of REAL) {
   const src = readFileSync(join(WEAR, `${f}.java`), 'utf8')
@@ -47,6 +48,6 @@ export function wrist() {
     if (r.error) { console.error(`    ✗ the watch failed on "${cmd}": ${r.error}`); process.exit(1) }
     answer(r)
   })
-  process.on('exit', () => java.kill())
-  return { tell: (cmd, args = {}) => new Promise(answer => { asked.push([cmd, answer]); java.stdin.write(`${JSON.stringify({ cmd, ...args })}\n`) }), off: () => java.kill() }
+  running.add(java)
+  return { tell: (cmd, args = {}) => new Promise(answer => { asked.push([cmd, answer]); java.stdin.write(`${JSON.stringify({ cmd, ...args })}\n`) }), off: () => { running.delete(java); java.kill() } }
 }
