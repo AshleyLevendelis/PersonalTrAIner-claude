@@ -43,7 +43,7 @@ console.log('\n[1b] What is asked for next is within reach')
   // the next one alike; the reps the card's row asks for are where it is heading.
   const far = ALL.filter(s => (s.f.id === 'short_set' && !(s.f.data as { rest?: unknown; careful?: boolean }).rest && !(s.f.data as { careful?: boolean }).careful && !(s.f.data as { next?: NextSaid }).next?.lighterWeek) || (s.f.data as { far?: unknown }).far)
   const lowOf = (s: typeof ALL[number]) => (s.f.data as { next: NextSaid }).next.low
-  none(`after a set a long way short: one more rep on it, never the range on every set (${far.length} ways)`, far.filter(s => !/one better|one more rep/i.test(say(s)!) || /on every set|all \w+ sets|a set\.|aim for/.test(say(s)!) || (!/rest/.test(say(s)!) && !say(s)!.includes(`back to ${lowOf(s)}.`))).map(s => `${s.name}: ${say(s)}`))
+  none(`after a set a long way short: one more rep on it, never the range on every set (${far.length} ways)`, far.filter(s => !/one better|one more rep|by a rep|add one rep/i.test(say(s)!) || /on every set|all \w+ sets|a set\.|aim for/.test(say(s)!) || (!/rest/.test(say(s)!) && !say(s)!.includes(`back to ${lowOf(s)}.`))).map(s => `${s.name}: ${say(s)}`))
   check('...in the message after and the one before, with rest named and without', ['short_set', 'before_session'].every(id => far.some(s => s.f.id === id)) && far.length >= 14, far.length)
   check('a bodyweight lift nowhere near its range, before the session: beat one of them', text('before: bodyweight, a long way off').endsWith('on chin-ups. See if you can beat one of those.'))
   check('a card that asks for no more than he got says to match it', text('before: held after a hard one').endsWith('Same 80kg this time: match those and leave it there.'))

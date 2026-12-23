@@ -261,14 +261,14 @@ const newBest: Build<'new_best'> = d => {
   return say(`Next time, ${goal}.`, { keys, way: next.way })
 }
 
-/** "8, 8 and 7 at 80kg on bench", or the top set of a session that climbed; `short` leaves the lift to the rest of the message. */
-function lastTime(l: LastSaid, lift: LiftSaid, short = false): string | null {
+/** "8, 8 and 7 at 80kg on bench", or the top set of a session that climbed; `short` leaves the lift to the rest of the message, and `weightSaid` the weight. */
+function lastTime(l: LastSaid, lift: LiftSaid, short = false, weightSaid = false): string | null {
   if (!weightOk(l.w) || !Array.isArray(l.reps) || l.reps.length === 0 || l.reps.length > 12 || !l.reps.every(r => whole(r, 0, 200))) return null
   const when = { last: 'Last time', testing: 'In your testing week', before_deload: 'Before your lighter week', these_reps: 'Last time at these reps' }[l.when]
   if (typeof when !== 'string') return null
   if (l.top) return said(l.top.words, 40) && whole(l.top.reps) ? `${when} your top ${short ? '' : `${lift.set} `}set was ${l.top.words} for ${l.top.reps}.` : null
   const alike = l.reps.length > 1 && l.reps.every(r => r === l.reps[0])
-  const at = l.w.k === 'load' || l.w.k === 'belt' ? ` at ${l.w.words}` : ''
+  const at = !weightSaid && (l.w.k === 'load' || l.w.k === 'belt') ? ` at ${l.w.words}` : ''
   return alike ? `${when} you got ${l.reps[0]} on ${everySet(l.reps.length).replace(/sets$/, `${short ? '' : `${lift.set} `}sets`)}${at}.` : `${when} you got ${list(l.reps)}${at}${short ? '' : ` on ${lift.on}`}.`
 }
 
@@ -279,7 +279,7 @@ const beforeSession: Build<'before_session'> = (d, f, ctx) => {
   if (!said(d.session) || !liftOk(d.lift) || !whole(d.sets, 1, 12) || !nextOk(d.next) || !d.last) return null
   const today = f.forDate === ctx.today
   if (!today && f.forDate !== dayAfter(ctx.today, 1)) return null
-  const last = lastTime(d.last, d.lift), lastShort = lastTime(d.last, d.lift, true)
+  const last = lastTime(d.last, d.lift), lastShort = lastTime(d.last, d.lift, true, d.last.w.words === d.next.w.words)
   if (!last || !lastShort) return null
   const n = d.next, on = d.lift.on
   const day = today ? 'today' : 'tomorrow', head = `${d.session} ${day}`
@@ -309,13 +309,13 @@ const beforeSession: Build<'before_session'> = (d, f, ctx) => {
     const { got, fell, restWant } = d.far
     if (!whole(got, 1, 99) || (restWant !== undefined && !whole(restWant, 30, 600))) return null
     const set = `final ${d.lift.set} set`, at = d.last.w.k === 'load' || d.last.w.k === 'belt' ? ` at ${d.last.w.words}` : ''
-    const keys = ['one better', 'more', 'rest', 'beat']
+    const keys = ['one better', 'more', 'rest', 'beat', 'a rep', 'one rep']
     const weight = !weighed ? '' : n.way === 'same' ? `Same ${n.w.words} ${day}` : `It's ${n.w.words} ${day}`
     if (restWant !== undefined) return { noticed: `${head}.`, means: `Last time your ${set} fell to ${got}${at}, after a short rest.`, action: `Take the full ${restWords(restWant)} before it this time and go one better.`, names, keys, way: n.way,
       shapes: [`Your ${set} fell to ${got}${at} last time, after a short rest. In ${day}'s ${d.session}, take the full ${restWords(restWant)} before it and go one better.`] }
-    const act = `go one better on that set, on the way back to ${n.low}.`
+    const act = `beat that by a rep and you're on the way back to ${n.low}.`
     return { noticed: `${head}.`, means: `Last time your ${set} ${fell ? 'fell to' : 'was'} ${got}${at}.`, action: weight ? `${weight}: ${act}` : cap(act), names, keys, way: n.way,
-      shapes: [`Your ${set} was ${got}${at} last time. ${weight ? `${weight}` : `${d.session} is ${day}`}, and one more rep on it is the job, on the way back to ${n.low}.`] }
+      shapes: [`Your ${set} was ${got}${at} last time. ${weight || `${d.session} is ${day}`}: add one rep to that set, on the way back to ${n.low}.`] }
   }
   const every = everySet(d.sets), again = weighed && n.way === 'same'
   if (n.w.k === 'help') return say(`It's ${n.w.words} this time: aim for ${n.high} on ${every}.`, ['aim', String(n.high)], n.way)

@@ -16,6 +16,7 @@ import { setDevClockOverride } from '../src/lib/dev-clock'
 import { afterFindings, beforeFindings, type PlanFacts } from '../src/lib/coach-findings'
 import { coachSays, type FactData } from '../src/lib/coach-says'
 import { checkMoment } from '../supabase/functions/_shared/reminder-writer'
+import { SHAPES } from '../src/lib/coach-decide'
 import { sessionForDate } from '../src/lib/session-move'
 import { kgWords } from '../src/lib/load-prescription'
 import type { ExerciseSetLog, UserProfile, WorkoutDay } from '../src/lib/types'
@@ -47,8 +48,13 @@ async function main() {
       n[`${id}${text ? '' : ' (no sentence)'}`] = (n[`${id}${text ? '' : ' (no sentence)'}`] ?? 0) + 1
       if (!text) { if (all && id !== 'all_top') console.log('no words:', id, JSON.stringify(f.data)); return }
       if (!seen.has(text)) { seen.add(text); (shown[id] ??= []).push(text) }
-      const checked = checkMoment(text, { finding: f, today, partOfDay: null, trainedToday: null })
-      if (!checked.ok || /undefined|null|NaN/.test(text)) bad.push(`${id}: ${checked.ok ? 'malformed' : checked.why}: ${text}`)
+      // In every shape it may be said in.
+      for (const shape of Array.from({ length: SHAPES }, (_, k) => k)) {
+        const words = coachSays({ ...f, shape }, { today })
+        if (!words) continue
+        const checked = checkMoment(words, { finding: { ...f, shape }, today, partOfDay: null, trainedToday: null })
+        if (!checked.ok || /undefined|null|NaN/.test(words)) bad.push(`${id}: ${checked.ok ? 'malformed' : checked.why}: ${words}`)
+      }
     }
     for (const s of rec.sessions.filter(x => x.week >= 2)) {
       sessions++

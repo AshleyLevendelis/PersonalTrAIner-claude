@@ -4,6 +4,7 @@
  * packet, server run and decision. Each check names what the brief asked. Every check is about what was SENT.
  */
 import { PEOPLE, simulateMonth, local, ZONE, type Msg, type Run } from './coach-month/month'
+import { skeleton } from './coach-month/render'
 import { coachParts, coachSays } from '../src/lib/coach-says'
 import { checkMoment } from '../supabase/functions/_shared/reminder-writer'
 import { localParts, addDays, daysBetween } from '../src/lib/coach-decide'
@@ -56,7 +57,7 @@ async function main() {
   console.log('\n3. 6am trainer')
   const heads = early.messages.filter(m => m.message.finding === 'before_session')
   check('early-heads-up-is-the-evening-before: every one, 7pm to 9pm the day before',
-    heads.length >= 5 && heads.every(m => m.message.forDate === addDays(m.date, 1) && hour(m) >= 19 && hour(m) < 21 && / tomorrow[.,]/.test(m.message.text)), brief(heads))
+    heads.length >= 5 && heads.every(m => m.message.forDate === addDays(m.date, 1) && hour(m) >= 19 && hour(m) < 21 && /\btomorrow\b/i.test(m.message.text) && !/\btoday\b/i.test(m.message.text)), brief(heads))
 
   console.log('\n4. Training time unknown')
   const asks = runs.map(r => r.messages.filter(m => m.message.kind === 'ask_time').length)
@@ -87,7 +88,9 @@ async function main() {
   const shorts = all.filter(x => x.m.message.finding === 'short_set').map(x => x.m)
   const oneAction = (m: Msg) => {
     const action = coachParts({ id: 'short_set', forDate: m.message.forDate ?? undefined, data: data(m) }, { today: m.date })?.action
-    return !!action && m.message.text.endsWith(action) && m.message.text.includes(`${data(m).lift.set} set`) && data(m).short === 3 && m.message.text.includes('three short')
+    // In its other shape the action is worded for that shape, so its own key words are asked for.
+    const says = m.message.shape === 0 ? m.message.text.endsWith(action ?? '-') : /one more rep|the full/i.test(m.message.text)
+    return !!action && says && m.message.text.includes(`${data(m).lift.set} set`) && data(m).short === 3 && /three (?:short|under)/.test(m.message.text)
   }
   check('short-set-names-lift-and-one-action', shorts.length === 2 && shorts.every(oneAction), shorts.map(m => m.message.text))
   check('...rest named only where the log showed a short one', shorts.filter(m => data(m).rest).length === 1 && shorts.every(m => /rest/i.test(m.message.text) === !!data(m).rest), shorts.map(m => [data(m).rest ?? null, m.message.text]))
@@ -107,8 +110,8 @@ async function main() {
 
   console.log('\n9. No writer')
   const facts = all.filter(x => x.m.data)
-  const bad = facts.filter(({ m }) => !checkMoment(m.message.text, { finding: { id: m.message.finding, forDate: m.message.forDate ?? undefined, data: data(m) }, today: m.date, partOfDay: null, trainedToday: null }).ok
-    || coachSays({ id: m.message.finding, forDate: m.message.forDate ?? undefined, data: data(m) }, { today: m.date }) !== m.message.text)
+  const bad = facts.filter(({ m }) => !checkMoment(m.message.text, { finding: { id: m.message.finding, forDate: m.message.forDate ?? undefined, data: data(m), shape: m.message.shape }, today: m.date, partOfDay: null, trainedToday: null }).ok
+    || coachSays({ id: m.message.finding, forDate: m.message.forDate ?? undefined, data: data(m), shape: m.message.shape }, { today: m.date }) !== m.message.text)
   check('every-message-holds-its-fact: the app\'s own sentence about that fact, passing its own checks', facts.length >= 30 && bad.length === 0, bad.slice(0, 3).map(x => x.m.message.text))
   const refused = all.filter(x => x.m.why && !['timeout', 'as written', 'no writer'].includes(x.m.why))
   check('...a written line that fails a check is not sent', refused.length >= 1 && refused.every(x => x.m.by === 'fixed' && !/elbows/.test(x.m.message.text)), refused.map(x => x.m.why))
@@ -123,12 +126,41 @@ async function main() {
   console.log('\n11. Moved or swapped')
   const movedFor = early.messages.filter(m => m.message.kind === 'before' && m.message.forDate === '2027-03-25')
   check('moved-follows-the-day: the heads-up comes the evening before the new day, and none for the old one',
-    movedFor.length === 1 && movedFor[0].date === '2027-03-24' && /^Back & Biceps tomorrow/.test(movedFor[0].message.text) && !early.messages.some(m => m.message.forDate === '2027-03-24' && (m.date >= '2027-03-23')), brief(early.messages.filter(m => m.date >= '2027-03-22' && m.date <= '2027-03-26')))
+    movedFor.length === 1 && movedFor[0].date === '2027-03-24' && /\btomorrow\b|\bthis time\b/i.test(movedFor[0].message.text) && data(movedFor[0]).session === 'Back & Biceps' && !early.messages.some(m => m.message.forDate === '2027-03-24' && (m.date >= '2027-03-23')), brief(early.messages.filter(m => m.date >= '2027-03-22' && m.date <= '2027-03-26')))
   check('swapped-says-nothing: no heads-up and no "not logged" for a day swapped for something else',
-    evening.events.some(e => e.date === '2027-03-18' && /swaps/.test(e.text)) && !evening.messages.some(m => m.message.forDate === '2027-03-18' && ['before_session', 'not_logged'].includes(m.message.finding)), brief(evening.messages.filter(m => m.message.forDate === '2027-03-18')))
+    evening.events.some(e => e.date === '2027-03-18' && /swapped/.test(e.text)) && !evening.messages.some(m => m.message.forDate === '2027-03-18' && ['before_session', 'not_logged'].includes(m.message.finding)), brief(evening.messages.filter(m => m.message.forDate === '2027-03-18')))
   const newLift = early.mainLifts.get('swapped_to')!, oldLift = early.mainLifts.get('swapped_from')!
   const mondays = early.messages.filter(m => m.message.finding === 'before_session' && m.message.forDate! > '2027-03-19' && dayNameOf(m.message.forDate!) === 'Monday')
   check('new-lift-is-named: the heads-up after a swap names the new lift', !!newLift && newLift !== oldLift && mondays.length >= 1 && mondays.every(m => data(m).lift.name === newLift && m.message.text.includes(data(m).lift.on)), mondays.map(m => m.message.text))
+
+  console.log('\n12. News, not a template (his complaint: "preset and repeat")')
+  const isBest = (m: Msg) => m.message.finding === 'new_best' || !!m.message.also?.some(a => a.point.endsWith('/new_best'))
+  const bests = runs.map(r => r.messages.filter(isBest))
+  check('a-best-is-rare: one in any seven days, and never most of what follows a session', bests.flat().length >= 2 && bests.every(b => b.every((m, i) => i === 0 || daysBetween(b[i - 1].date, m.date) >= 7)) && [early, evening].every((r, i) => bests[i].length * 3 <= r.messages.filter(m => m.message.kind === 'after').length), bests.map(brief))
+  const alike = runs.flatMap(r => r.messages.flatMap((m, i) => {
+    const before = r.messages.slice(0, i), last = before[before.length - 1], sameKind = before.filter(p => p.message.finding === m.message.finding).pop()
+    return [last, sameKind].some(p => p && skeleton(p) === skeleton(m)) ? [m.message.text] : []
+  }))
+  check('no-shape-twice-running: not the message before it, nor the last one of its kind', alike.length === 0, alike)
+  const said = (r: Run, id: string) => r.messages.filter(m => m.message.finding === id)
+  check('...and the heads-ups and the notes after really do come in different shapes', [early, evening].every(r => new Set(said(r, 'before_session').map(skeleton)).size >= 3) && new Set([early, evening].flatMap(r => said(r, 'all_top')).map(skeleton)).size >= 3)
+  const lighter = runs.map(r => r.messages.filter(m => /lighter week/.test(m.message.text) && m.message.kind === 'before'))
+  check('the-lighter-week-is-said-once', lighter[0].length === 1 && lighter[1].length === 1, lighter.map(brief))
+  const block = runs.map(r => r.messages.filter(m => /\bnew block\b|The new one/.test(m.message.text)))
+  check('a-new-block-is-news-once: the block\'s own message, or a heads-up, never both within the week', block.flat().length >= 2 && block.every(b => b.every((m, i) => i === 0 || daysBetween(b[i - 1].date, m.date) > 7)), block.map(brief))
+  check('...and the lift it named is not said again before its first session', evening.messages.filter(m => m.message.finding === 'before_session' && m.message.forDate === '2027-03-11').length === 0, brief(evening.messages.filter(m => m.date <= '2027-03-12')))
+  const useful = [early, evening].map(r => [0, 7, 14].map(w => r.messages.filter(m => m.date >= addDays('2027-03-08', w) && m.date <= addDays('2027-03-08', w + 6) && !['ask_time', 'not_logged'].includes(m.message.finding)).length))
+  check('a-regular-week-is-useful: two to five messages with something in them, in each loading week', useful.every(u => u.every(n => n >= 2 && n <= 5)), useful)
+
+  console.log('\n13. When a coach would not text')
+  const cb = runs.flatMap(r => r.messages.filter(m => m.message.kind === 'comeback').map(m => ({ r, m })))
+  check('no-comeback-with-the-session-ahead: it waits for a day with nothing planned', cb.length === 1 && cb.every(({ r, m }) => !r.person.days.includes(dayNameOf(m.date))) && !early.messages.some(m => m.message.kind === 'comeback'), cb.map(x => brief([x.m])))
+  const nights = early.messages.filter(m => m.message.finding === 'short_nights')
+  check('short-nights-after-the-heads-up: said as one of the others, in the open app, before he trains', nights.length === 1 && nights[0].message.kind === 'other' && nights[0].surface === 'chat' && early.messages.some(m => m.message.kind === 'before' && m.message.forDate === nights[0].date && m.at < nights[0].at) && early.trainedAt.some(t => t > nights[0].at && t - nights[0].at < 3_600_000), brief(nights))
+  check('a-scattered-week-is-not-a-habit: nothing about today not being logged for somebody who trains at any hour', irregular.finishes.length >= 3 && !irregular.usualAtOpen.some(u => u.known) && !irregular.messages.some(m => m.message.finding === 'not_logged' && m.message.forDate === m.date), brief(irregular.messages))
+  check('a-deleted-session-is-not-asked-about', evening.events.some(e => /deleted Tuesday/.test(e.text)) && !evening.messages.some(m => m.message.finding === 'not_logged' && m.message.forDate === '2027-03-23'), brief(evening.messages.filter(m => m.date === '2027-03-24')))
+  const steps = [early, evening].map(r => { const s = r.messages.find(m => m.message.finding === 'short_set')!; return { s, next: r.messages.find(m => m.message.finding === 'before_session' && m.at > s.at && data(m).lift.name === data(s).lift.name) } })
+  check('one-rep-at-a-time: after a set that fell far short the next heads-up asks for one more on that set, at the same weight', steps.every(({ s, next }) => !!next && data(next).far?.got === data(s).last && /one better|one more rep|by a rep|one rep/.test(next.message.text) && !/on (?:every|all)/.test(next.message.text)) && data(steps[0].next!).far.restWant === data(steps[0].s).rest.want, steps.map(x => x.next?.message.text))
 
   console.log('\nOver all three')
   const weekly = runs.flatMap(r => r.messages.filter(m => m.message.kind === 'other').map(m => r.messages.filter(o => o.message.kind === 'other' && o.date <= m.date && daysBetween(o.date, m.date) < 7).length))

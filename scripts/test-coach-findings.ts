@@ -299,7 +299,7 @@ async function main() {
     // AFTER A LAST SET THAT FELL A LONG WAY: the card holds the weight and asks for the bottom of the range; one more rep is the step to it.
     usual(); log(MO(6), BENCH, at(80, 8, 8, 3), { gaps: 180 })
     const eve7 = addDays(MO(7), -1), low = one(await before(eve7), 'before_session'), lowCard = await cardOf(MO(7), BENCH)
-    check('a last set a long way short: one more rep on it, at the card\'s weight and heading for the card\'s reps', lowCard.kg === 80 && lowCard.top === 6 && JSON.stringify(data<'before_session'>(low)?.far) === JSON.stringify({ got: 3, fell: true }) && said(low, eve7) === 'Push tomorrow. Last time your final bench set fell to 3 at 80kg. Same 80kg tomorrow: go one better on that set, on the way back to 6.', { said: said(low, eve7), lowCard })
+    check('a last set a long way short: one more rep on it, at the card\'s weight and heading for the card\'s reps', lowCard.kg === 80 && lowCard.top === 6 && JSON.stringify(data<'before_session'>(low)?.far) === JSON.stringify({ got: 3, fell: true }) && said(low, eve7) === 'Push tomorrow. Last time your final bench set fell to 3 at 80kg. Same 80kg tomorrow: beat that by a rep and you\'re on the way back to 6.', { said: said(low, eve7), lowCard })
     usual(); log(MO(6), BENCH, at(80, 8, 8, 3), { gaps: [180, 60] })
     check('...after a rest the log shows was short, the rest is the thing to do', data<'before_session'>(one(await before(eve7), 'before_session'))?.far?.restWant === 120)
     usual(); log(MO(6), BENCH, at(80, 8, 8, 5))

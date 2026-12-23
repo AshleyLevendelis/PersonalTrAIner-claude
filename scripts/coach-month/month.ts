@@ -59,6 +59,9 @@ export const local = (date: string, hm: string): number => new Date(`${date}T${h
 const iso = (ms: number) => new Date(ms).toISOString()
 const hmOf = (ms: number) => { const m = localParts(ms, ZONE).minute; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
 
+/** "6:52am", "7pm". */
+export const clockOf = (ms: number): string => { const m = localParts(ms, ZONE).minute, h = Math.floor(m / 60), r = m % 60; return `${h % 12 || 12}${r ? `:${String(r).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}` }
+
 export type Key = 'early' | 'evening' | 'irregular'
 
 interface Person {
@@ -85,7 +88,7 @@ const within = (d: string, a: string, b: string) => d >= a && d <= b
 
 export const PEOPLE: Person[] = [
   {
-    key: 'early', name: 'Sam', title: 'Sam, trains at 6am, Monday, Wednesday, Friday', days: ['Monday', 'Wednesday', 'Friday'], style: 'bodybuilding', goal: 'hypertrophy', seed: 'month|early',
+    key: 'early', name: 'Sam', title: 'Sam trains at 6am on Monday, Wednesday and Friday', days: ['Monday', 'Wednesday', 'Friday'], style: 'bodybuilding', goal: 'hypertrophy', seed: 'month|early',
     // Misses Friday 26 March without saying so.
     trains: (d, planned) => (planned && d !== '2027-03-26' ? '06:00' : null),
     ignores: d => within(d, '2027-03-19', '2027-03-21'),
@@ -93,15 +96,15 @@ export const PEOPLE: Person[] = [
     timeAnswer: 'morning',
   },
   {
-    key: 'evening', name: 'Priya', title: 'Priya, trains at 6:30pm, Tuesday, Thursday, Saturday', days: ['Tuesday', 'Thursday', 'Saturday'], style: 'functional', goal: 'functional', seed: 'month|evening',
+    key: 'evening', name: 'Priya', title: 'Priya trains at 6:30pm on Tuesday, Thursday and Saturday', days: ['Tuesday', 'Thursday', 'Saturday'], style: 'functional', goal: 'functional', seed: 'month|evening',
     trains: (_d, planned) => (planned ? '18:30' : null),
-    // The first time question goes unanswered for a day; one stretch of ignoring everything.
-    ignores: (d, m) => m.kind === 'ask_time' || within(d, '2027-03-12', '2027-03-15'),
+    // The first time question goes unanswered for a day; then one stretch of ignoring everything, from a note after a session.
+    ignores: (d, m) => m.kind === 'ask_time' || (d === '2027-03-11' && m.kind === 'after') || within(d, '2027-03-12', '2027-03-15'),
     opens: d => (['Tuesday', 'Wednesday', 'Thursday'].includes(dayNameOf(d)) ? ['09:00'] : []),
     timeAnswer: 'evening',
   },
   {
-    key: 'irregular', name: 'Jo', title: 'Jo, trains at any time of day, two to four days a week, then stops for three weeks', days: ['Monday', 'Tuesday', 'Thursday', 'Friday'], style: 'hybrid', goal: 'hypertrophy', seed: 'month|irregular',
+    key: 'irregular', name: 'Jo', title: 'Jo trains at any time of day, then stops for three weeks', days: ['Monday', 'Tuesday', 'Thursday', 'Friday'], style: 'hybrid', goal: 'hypertrophy', seed: 'month|irregular',
     trains: d => ({ '2027-03-08': '07:15', '2027-03-09': '20:40', '2027-03-11': '13:05', '2027-04-01': '10:20', '2027-04-02': '19:00' } as Record<string, string>)[d] ?? null,
     ignores: d => within(d, '2027-03-09', '2027-03-31'),
     opens: d => (d === '2027-03-09' ? ['12:00'] : d === '2027-04-01' ? ['10:00'] : []),
@@ -118,7 +121,7 @@ export interface Msg {
 }
 export interface Finish { date: string; finishedAt: number; appShut: boolean; after: Finding[]; day: WorkoutDay }
 export interface Run {
-  person: Person; q1: boolean; messages: Msg[]; finishes: Finish[]; events: { date: string; text: string }[]
+  person: Person; q1: boolean; messages: Msg[]; finishes: Finish[]; events: { date: string; /** When, epoch ms, to stand in its place among the messages. */ at: number; text: string }[]
   silent: Map<string, Set<Silent>>; userActs: number[]; trainedAt: number[]; asked: string[]
   mainLifts: Map<string, string>
   usualAtOpen: { at: number; known: boolean }[]
@@ -464,9 +467,9 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
     // The session of the day, as the plan stands when the day starts (moves are made the evening before).
     push(local(date, '00:30'), async () => {
       const start = person.trains(date, !!dayOn(date))
-      if ((sleep.get(date) ?? 450) < 420) out.events.push({ date, text: `a short night (${(sleep.get(date)! / 60).toFixed(1)} hours)` })
+      if ((sleep.get(date) ?? 450) < 420) out.events.push({ date, at: local(date, '00:00'), text: `slept ${(sleep.get(date)! / 60).toFixed(1)} hours, a short night` })
       if (!start || !dayOn(date)) {
-        if (dayOn(date)) out.events.push({ date, text: `does not train (${dayOn(date)!.focus} was planned)` })
+        if (dayOn(date)) out.events.push({ date, at: local(date, '00:01'), text: `did not train (${dayOn(date)!.focus} was planned)` })
         return
       }
       const beginAt = local(date, start) - 5 * 60_000
@@ -486,7 +489,7 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
           out.trainedAt.push(finishAt)
           // Priya shuts it on the Saturday; Jo after a late one, so nothing may follow by night.
           const appShut = (person.key === 'evening' && date === '2027-03-20') || (person.key === 'irregular' && date === '2027-03-09')
-          out.events.push({ date, text: `trains ${s.day.focus}, ${start} to ${hmOf(finishAt)}${appShut ? ', and shuts the app at the last set' : ''}` })
+          out.events.push({ date, at: local(date, start), text: `trained ${s.day.focus}, ${clockOf(local(date, start))} to ${clockOf(finishAt)}${appShut ? ', then shut the app straight away' : ''}` })
           await openApp(finishAt, { day: s.day, logs: s.rows.map(r => r.row), finishedAt: finishAt, shown: s.shown, baseline }, { silentSend: appShut })
         })
       })
@@ -495,9 +498,9 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
 
   // ---- what else happens ----------------------------------------------------------
   const event = (date: string, hm: string, text: string, run: () => Promise<void> | void) =>
-    push(local(date, hm), async () => { current = local(date, hm); out.events.push({ date, text }); await run(); await openApp(local(date, hm) + 60_000) })
+    push(local(date, hm), async () => { current = local(date, hm); out.events.push({ date, at: current, text }); await run(); await openApp(local(date, hm) + 60_000) })
   if (person.key === 'early') {
-    event('2027-03-19', '07:30', 'swaps the bench press for another press, for good', async () => {
+    event('2027-03-19', '07:30', 'swapped the bench press for another press', async () => {
       const wk = weekOf('2027-03-19')!
       const d = wk.days.find(x => x.day === 'Monday')!
       const i = d.exercises.findIndex(isMainLiftSlot)
@@ -507,21 +510,21 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
       out.mainLifts.set('swapped_from', d.exercises[i].name)
       out.mainLifts.set('swapped_to', to.exercise.name)
     })
-    event('2027-03-23', '12:30', "moves Wednesday's session to Thursday", () => {
+    event('2027-03-23', '12:30', "moved Wednesday's session to Thursday", () => {
       moves.push({ fromDate: '2027-03-24', toDate: '2027-03-25' })
       Object.assign(sessionRow('2027-03-24'), { moved_to_date: '2027-03-25' })
     })
   }
   if (person.key === 'evening') {
-    event('2027-03-18', '12:00', "swaps today's session for five-a-side", () => { Object.assign(sessionRow('2027-03-18'), { swapped_for_activity: 'Five-a-side' }) })
-    event('2027-03-24', '08:00', "deletes Tuesday's session (logged by mistake)", () => {
+    event('2027-03-18', '12:00', "swapped today's session for five-a-side", () => { Object.assign(sessionRow('2027-03-18'), { swapped_for_activity: 'Five-a-side' }) })
+    event('2027-03-24', '08:00', "deleted Tuesday's session, logged by mistake", () => {
       db.tables.set('exercise_set_logs', db.table('exercise_set_logs').filter(r => r.date !== '2027-03-23'))
       db.tables.set('workout_sessions', sessions().filter(r => r.date !== '2027-03-23'))
       todaysAfter = { date: '', findings: [] }
       // What the app will keep about it at step 7: the date, so nobody asks where it went.
       Object.assign(switches(), withSessionDeleted(switches(), '2027-03-23', '2027-03-24'))
     })
-    event('2027-03-25', '20:00', 'reports a sharp pain to the coach (a red flag)', () => { switches().quiet_until = iso(local('2027-03-27', '20:00')) })
+    event('2027-03-25', '20:00', 'told the coach about a sharp pain', () => { switches().quiet_until = iso(local('2027-03-27', '20:00')) })
   }
 
   while (queue.length) {
