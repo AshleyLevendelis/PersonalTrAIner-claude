@@ -44,6 +44,7 @@ import { isExternallyLoaded } from '@/lib/load-prescription'
 
 const PROFILE_ID = '00000000-0000-4000-8000-00000000b007'
 const USER_ID = '00000000-0000-4000-8000-0000000000a1'
+const OTHER_PERSON = sessionStorage.getItem('harness_user')
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 // ?plan-today: the plan began TODAY (an INPUT: when he finished setup), his live test of 14 Nov 2026, so the days of this
 // Monday-to-Sunday week before it are before the plan. verify:live-test-nov14.
@@ -176,7 +177,7 @@ if (STALE_OFFER) {
 }
 try {
   // Returning, not new: this phone already knows whose profile it holds, and has seen the tour.
-  if (!FRESH_PHONE) localStorage.setItem('fitplan_profile_id', PROFILE_ID)
+  if (!FRESH_PHONE && !OTHER_PERSON) localStorage.setItem('fitplan_profile_id', PROFILE_ID)
   localStorage.setItem(`fitplan_tour_v1:${PROFILE_ID}`, 'done')
   localStorage.setItem('fitplan_last_tab', 'dashboard')
 } catch { /* a page without storage boots as a new phone, which a driver will see */ }
@@ -550,7 +551,10 @@ const holdDb = () => { try { localStorage.setItem(HELD_DB, JSON.stringify(db)) }
 if (params.has('persist')) { window.addEventListener('pagehide', holdDb); setInterval(holdDb, 250) }
 // ?email: he has saved an email, so he can sign out (an INPUT).
 const EMAIL = params.get('email')
-const fake = makeFakeSupabase(db, { session: { user: { id: USER_ID, email: EMAIL } } }) as never
+// harness_user (sessionStorage, so a sign-out's clearing leaves it): somebody else is signed in on this phone from the next
+// load (verify:sign-out-push). Their login owns nothing here.
+const SIGNED_IN = OTHER_PERSON ? { id: OTHER_PERSON, email: null } : { id: USER_ID, email: EMAIL }
+const fake = makeFakeSupabase(db, { session: { user: SIGNED_IN } }) as never
 setSupabaseClient(makeFakeSupabase(db, { session: { user: { id: USER_ID, email: null } }, slowMs: 0, alwaysUp: true }) as never)
 void (async () => {
 const { saveMesocycle } = await import('@/lib/mesocycle-persistence')
@@ -559,6 +563,8 @@ setSupabaseClient(fake)
 ;(window as unknown as Record<string, unknown>).__fakeDb = db
 // THE PHONE APP'S BACK (verify:phone-back): window.__ptBack, as main.tsx installs it in the phone app.
 ;(await import('@/lib/back-closes')).installPhoneBack()
+// A phone signed out of with no way to say so gives up its address on opening and when the signal is back, as main.tsx.
+;(await import('@/lib/push-keys')).watchOwedPush()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

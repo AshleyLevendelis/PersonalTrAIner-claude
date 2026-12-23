@@ -10,10 +10,10 @@ export async function openPhone({ port, name, query = '', width = 390, height = 
   const d = await startDriver({ port, page: 'app-boot.html', name, width, height, timeoutMs })
   const { send, ev, wait, go, until, clickAt, shoot } = d
   await send('Page.addScriptToEvaluateOnNewDocument', { source: `
-    if (localStorage.getItem('harness_font')) new MutationObserver((_, o) => { if (document.documentElement) { document.documentElement.style.fontSize = localStorage.getItem('harness_font') + 'px'; o.disconnect() } }).observe(document, { childList: true })
-    if (localStorage.getItem('harness_net') === 'down') { window.__netDown = true; Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }) }
-    window.__setNet = up => { localStorage.setItem('harness_net', up ? 'up' : 'down'); window.__netDown = !up; Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => up }); dispatchEvent(new Event(up ? 'online' : 'offline')) }
-    ${font ? `localStorage.setItem('harness_font', '${font}')` : ''}
+    if (sessionStorage.getItem('harness_font')) new MutationObserver((_, o) => { if (document.documentElement) { document.documentElement.style.fontSize = sessionStorage.getItem('harness_font') + 'px'; o.disconnect() } }).observe(document, { childList: true })
+    if (sessionStorage.getItem('harness_net') === 'down') { window.__netDown = true; Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }) }
+    window.__setNet = up => { sessionStorage.setItem('harness_net', up ? 'up' : 'down'); window.__netDown = !up; Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => up }); dispatchEvent(new Event(up ? 'online' : 'offline')) }
+    ${font ? `sessionStorage.setItem('harness_font', '${font}')` : ''}
     ${before}
   ` })
   const T = id => `document.querySelector('[data-testid="${id}"]')`
@@ -41,6 +41,6 @@ export async function openPhone({ port, name, query = '', width = 390, height = 
   const back = async () => { const r = await ev(`window.__ptBack ? window.__ptBack() : 'none'`); await wait(800); return r }
   const net = async up => { await ev(`window.__setNet(${up})`); await wait(400) }
   const size = async (w, h) => { await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true }); await wait(600) }
-  const setFont = async px => { await ev(`(() => { ${px ? `localStorage.setItem('harness_font', '${px}'); document.documentElement.style.fontSize = '${px}px'` : `localStorage.removeItem('harness_font'); document.documentElement.style.fontSize = ''`} })()`); await wait(400) }
+  const setFont = async px => { await ev(`(() => { ${px ? `sessionStorage.setItem('harness_font', '${px}'); document.documentElement.style.fontSize = '${px}px'` : `sessionStorage.removeItem('harness_font'); document.documentElement.style.fontSize = ''`} })()`); await wait(400) }
   return { ...d, setQuery: x => { q = x }, T, byText, tap, has, text, shot, notNow, boot, reopen, tab, db, type, back, net, size, setFont }
 }

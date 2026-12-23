@@ -190,6 +190,11 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
   const tableMs = (name?: string) => (name ? Number((globalThis as unknown as { __slowTables?: Record<string, number> }).__slowTables?.[name] ?? 0) : 0)
   const wait = (name?: string) => { const ms = slowMs + tableMs(name); return ms > 0 ? new Promise<void>(r => setTimeout(r, ms)) : Promise.resolve() }
   const table = (name: string) => (db[name] ??= [])
+  // WHOSE PHONES (23 Dec 2026, verify:sign-out-push): on a page that says who is signed in, a row among the phones that
+  // said yes is read, changed and deleted by its profile's owner only, as the policies have it (owns_profile). Without
+  // this the next person on a phone could see the last one's row, which no real server shows them.
+  const mine = (name: string) => (r: Row) => name !== 'push_subscriptions' || opts.alwaysUp || !opts.session
+    || (db.fitness_profiles ?? []).some(p => p.id === r.user_id && p.owner_id === opts.session!.user.id)
 
   const from = (name: string) => {
     let op: 'select' | 'insert' | 'upsert' | 'update' | 'delete' = 'select'
@@ -199,7 +204,8 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
     let single = false
     let limitN: number | null = null
     let wantCount = false
-    const filters: ((r: Row) => boolean)[] = []
+    let returning = false
+    const filters: ((r: Row) => boolean)[] = [mine(name)]
     const orders: [string, boolean][] = []
 
     const exec = () => {
@@ -257,6 +263,10 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
             return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "unique_profile_date_session"', details: null, hint: null } }
           }
         }
+      }
+      if (name === 'push_subscriptions' && (op === 'insert' || op === 'upsert')) {
+        const theirs = payload.some(r => !mine(name)(r) || rows0.some(o => o.endpoint === r.endpoint && !mine(name)(o)))
+        if (theirs) return { data: null, error: { code: '42501', message: 'new row violates row-level security policy for table "push_subscriptions"', details: null, hint: null } }
       }
       if (op === 'insert' || op === 'upsert') {
         // RETURN THE STORED ROWS, not the payload. The payload has no `id` —
@@ -316,8 +326,10 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
         return { data: single ? (out[0] ?? null) : out, error: null }
       }
       if (op === 'delete') {
+        // ...and the deleted rows, when they were asked for (`.delete().select()`), as PostgREST answers.
+        const out = returning ? rows0.filter(r => filters.every(f => f(r))).map(r => ({ ...r })) : null
         db[name] = rows0.filter(r => !filters.every(f => f(r)))
-        return { data: null, error: null }
+        return { data: single && out ? (out[0] ?? null) : out, error: null }
       }
       let rows = rows0.filter(r => filters.every(f => f(r)))
       for (const [col, asc] of [...orders].reverse()) {
@@ -339,7 +351,7 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
     }
 
     const api: Record<string, unknown> = {
-      select: (_cols?: string, opts?: { count?: string }) => { if (opts?.count) wantCount = true; return api },
+      select: (_cols?: string, opts?: { count?: string }) => { returning = true; if (opts?.count) wantCount = true; return api },
       insert: (rows: Row | Row[]) => { op = 'insert'; payload = Array.isArray(rows) ? rows : [rows]; return api },
       upsert: (rows: Row | Row[], opts?: { onConflict?: string }) => {
         op = 'upsert'; payload = Array.isArray(rows) ? rows : [rows]
@@ -417,6 +429,8 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
         return { data: {}, error: null }
       },
       signOut: async (args?: { scope?: string }) => {
+        // With no signal the real client keeps the login and says so.
+        if (down()) return { error: { message: 'Failed to fetch' } }
         await wait(); authCall('signOut', { scope: args?.scope ?? null })
         return { error: null }
       },

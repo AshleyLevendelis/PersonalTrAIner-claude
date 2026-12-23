@@ -130,11 +130,11 @@ check('Apply starts it: one workout today, under the card\'s id, live, unfinishe
 const w = loadOwnWorkouts(P).find(x => x.id === s.id)
 check('...the sets in the boxes, nothing logged, his rest', !!w && w.items.length === 3 && w.items[0].kind === 'lift' && w.items[0].sets.length === 4 && w.items[0].sets.every(x => !x.done && x.reps === '6' && x.weight === '60'), w?.items[0])
 check('...not tied to a saved workout (none was made)', !!w && w.planId === undefined && ownPlans(P).length === 0)
-check('...its set numbers run on after the plan\'s sets already logged today', (() => {
+check('...its set numbers are clear of the plan\'s, whatever is logged today: 51 on', (() => {
   const p2 = { ...s, id: 'own-test-taken' }
   applyOwnWorkout(P, p2, NOW, id => id === getExerciseEntry('Barbell Bench Press')!.id ? [1, 2, 3] : [])
   const got = loadOwnWorkouts(P).find(x => x.id === 'own-test-taken')
-  return !!got && got.items[0].kind === 'lift' && got.items[0].sets[0].setNumber === 4
+  return !!got && got.items[0].kind === 'lift' && got.items[0].sets[0].setNumber === 51
 })())
 check('Undo takes it off while nothing is logged', undoOwnWorkout(P, s, NOW).ok && !loadOwnWorkouts(P).some(x => x.id === s.id))
 applyOwnWorkout(P, s, NOW, () => [])

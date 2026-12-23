@@ -24,7 +24,6 @@
 
 import { supabase } from './supabase'
 import { FORGET_KEY, heldPushAddress } from './push-keys'
-import { releaseThisPhone } from './push-release'
 
 /** Set once the person has said "not now" to adding an email. Per-browser, deliberately — it is a nudge, not a decision to remember forever. */
 const EMAIL_PROMPT_DISMISSED_KEY = 'fitplan_email_prompt_dismissed_until'
@@ -280,7 +279,7 @@ function clearEmailPromptSnooze(): void {
 /** Sign back in on another device, or after a browser clear-out — the whole point of attaching an email. */
 export async function signInWithEmail(email: string, password: string): Promise<AttachResult> {
   // Signing in over an account that is still in: this phone leaves with that one, as at a sign-out (push-release.ts).
-  const phone = await releaseThisPhone()
+  const phone = await releasePhone()
   try {
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     if (error) { void phone.putBack(); return { ok: false, error: describeAuthError(error.message) } }
@@ -415,6 +414,16 @@ export async function setNewPassword(password: string): Promise<AttachResult> {
 }
 
 /**
+ * THE LAST PERSON'S NOTIFICATIONS GO WITH THEM (push-release.ts, fetched only by a phone that said yes). If that file
+ * cannot be fetched, clearThisPhone still carries over what is owed.
+ */
+async function releasePhone(): Promise<{ putBack: () => Promise<void> }> {
+  const nothing = { putBack: async () => {} }
+  if (!heldPushAddress()) return nothing
+  return import('./push-release').then(m => m.releaseThisPhone()).catch(() => nothing)
+}
+
+/**
  * Forget everything this phone holds about the last person, keeping the sign-in itself (Supabase's own `sb-` keys)
  * and the look of the app. Used after a sign-out and after signing into a different account, followed by a fresh
  * load, so not one screen can keep the old person's plan in memory ("Start a new plan carries nothing of the last
@@ -473,7 +482,7 @@ export async function signOutOfThisPhone(unsent: UnsentWork): Promise<AttachResu
   const blocked = signOutBlockedBy(unsent)
   if (blocked) return { ok: false, error: blocked }
   // BEFORE THE LOGIN GOES (23 Dec 2026): the next person on this phone was getting his reminders.
-  const phone = await releaseThisPhone()
+  const phone = await releasePhone()
   try {
     const { error } = await supabase.auth.signOut({ scope: 'local' })
     if (error) { void phone.putBack(); return { ok: false, error: describeAuthError(error.message) } }

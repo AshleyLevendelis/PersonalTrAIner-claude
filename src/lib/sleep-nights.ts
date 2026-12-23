@@ -36,7 +36,7 @@ export const MIN_NIGHT_MINUTES = 120
  * a watch left on the bedside table, or two nights run together. Dropped whole, as a two-hour one is: cutting it to a
  * likelier figure would be the app making one up.
  */
-export const MAX_NIGHT_MINUTES = 840
+const MAX_NIGHT_MINUTES = 840
 export const SHORT_BY_MINUTES = 60
 export const SHORT_UNDER_MINUTES = 420
 const USUAL_FROM = 3

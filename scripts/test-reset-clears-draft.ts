@@ -149,6 +149,8 @@ const KEYS: Record<string, { clear: boolean; why: string }> = {
   fitplan_activity_access_asked: { clear: false, why: 'this phone was asked once for steps, distance and calories — the phone\'s, not the plan\'s' },
 
   fitplan_plan_pending_v1: { clear: false, why: 'plan weeks changed offline and not yet sent, keyed per person — dropped by the save that replaces them' },
+  fitplan_timer_done_hidden: { clear: false, why: 'the finished round whose notice he hid (23 Dec 2026): a time, about the phone\'s timer' },
+  'push-forget-v1': { clear: false, why: 'the address of this phone still to be given up after a sign-out (23 Dec 2026): it must outlive every clearing until it is' },
 }
 
 /** Resolve `const SOME_KEY = 'literal'` across src/, so a key named by a constant is still found. */

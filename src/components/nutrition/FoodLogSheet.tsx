@@ -267,8 +267,9 @@ export function FoodLogSheet({ open, onOpenChange, profileId, date, slots, minut
       <>
         {!editing && (<>
           <DialogDescription className="-mt-1 text-[0.8125rem] text-muted-foreground">Two ways to log something the food list doesn't have:</DialogDescription>
+          {/* As tall as its words: a height or a least height here is all the sheet's grid gives it once the text is large. */}
           <button type="button" onClick={() => askCoach(own.name || query)} data-testid="food-log-ask-coach"
-            className="mt-3 flex h-auto min-h-[64px] w-full shrink-0 items-center gap-3 rounded-2xl px-3 py-2.5 text-left" style={{ background: 'rgba(var(--glow-rgb), .10)', border: '1px solid rgba(var(--glow-rgb), .35)' }}>
+            className="mt-3 flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left" style={{ background: 'rgba(var(--glow-rgb), .10)', border: '1px solid rgba(var(--glow-rgb), .35)' }}>
             <MessageCircle className="size-5 shrink-0 text-primary-text" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-[0.875rem] font-semibold">Ask the coach to estimate it</span>

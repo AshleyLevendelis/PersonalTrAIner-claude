@@ -201,12 +201,11 @@ export function RoundField({ onLogSession }: {
       data-round-field
       style={{ bottom: TAB_BAR_HEIGHT_PX, background: bg, padding: `min(${moves.length ? '1.75rem' : '3.5rem'}, 7.5vh) 1.5rem min(1.625rem, 4vh)` }}
     >
-      {/* Purely graphic, and hidden from assistive tech for that reason. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute rounded-full"
-        style={{ right: -118, top: 150, width: 420, height: 420, border: `26px solid ${line}` }}
-      />
+      {/* Purely graphic, and hidden from assistive tech for that reason. Cut by a box of its own: on a phone on its side
+          it hung below the field, and the whole field could be pushed up by it. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute rounded-full" style={{ right: -118, top: 150, width: 420, height: 420, border: `26px solid ${line}` }} />
+      </div>
 
       {/* THE ROUND, READABLE FROM THE FLOOR (his report 20 Nov 2026: "the rounds need to be more easily visible from a
           distance when the phone is down"). It was a 12px label; while a round runs the number is now as big as the

@@ -93,7 +93,7 @@ check('Finish is asked in one way: the hero and the fixed button run the same st
 // never out of reach, which is why it was docked on 6 Sep.
 check('...and the card carries Start, the bar only while the card\'s button is out of view',
   /data-testid="hero-start"/.test(todayCode) && /new IntersectionObserver\(\(\[e\]\) => setHeroStartInView\(e\.isIntersecting\)\)/.test(todayCode)
-  && /\{!weekOpen && !heroStartInView && !peekWorkout && !isRestDay && !isActiveRecovery && workout && status === 'idle' && \(/.test(todayCode))
+  && /\{!weekOpen && !heroStartInView && !recordingOpen && !peekWorkout && !isRestDay && !isActiveRecovery && workout && status === 'idle' && \(/.test(todayCode))
 
 // ---------------------------------------------------------------------------
 console.log('\n2. The coaching line: the most specific true thing, or nothing')
