@@ -99,6 +99,7 @@
     "test:usual-time": "tsx scripts/test-usual-time.ts",
     "test:coach-findings": "tsx scripts/test-coach-findings.ts",
     "test:coach-says": "tsx scripts/test-coach-says.ts",
+    "measure:coach-findings": "tsx scripts/measure-coach-findings.ts",
     "read:coach-says": "tsx scripts/test-coach-says.ts --read",
     "test:push-link": "tsx scripts/test-push-link.ts",
     "test:batch2-stale": "tsx scripts/test-batch2-stale.ts",

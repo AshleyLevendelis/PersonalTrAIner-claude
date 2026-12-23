@@ -42,6 +42,8 @@ export interface NextSaid {
   lighterWeek?: boolean
   /** The first of a new block: another range on purpose, so the weight is not compared with the last one. */
   newBlock?: boolean
+  /** After a session: the lift next comes up for other reps (its other day, a new block), so nothing about today's weight follows from it. */
+  otherReps?: boolean
   /** The sets climb to it. */
   climbs?: boolean
   /** The row's reps. */
@@ -116,7 +118,7 @@ function seconds(s: number): string {
 }
 
 /** "2 minutes' rest", "90 seconds' rest". */
-const restWords = (s: number) => (s === 60 ? "minute's rest" : `${seconds(s)}' rest`)
+const restWords = (s: number) => (s === 60 ? "minute's rest" : `${seconds(Math.round(s / 5) * 5)}' rest`)
 
 function dayAfter(date: string, n: number): string {
   const d = new Date(`${date}T00:00:00Z`)
@@ -167,8 +169,11 @@ function weightKeys(n: NextSaid): string[] {
 
 type Build<K extends keyof FactData> = (d: FactData[K], f: SaidFinding, ctx: SayContext) => Parts | null
 
+/** This many reps off, the card's range is where they are going, not what to ask for next time. */
+const FAR_OFF = 4
+
 const shortSet: Build<'short_set'> = d => {
-  if (!liftOk(d.lift) || !whole(d.last, 0, 99) || !whole(d.short) || !whole(d.low) || d.last + d.short !== d.low) return null
+  if (!liftOk(d.lift) || !whole(d.last, 1, 99) || !whole(d.short) || !whole(d.low) || d.last + d.short !== d.low) return null
   const names = liftNames(d.lift)
   const noticed = d.fell
     ? `Your last ${d.lift.set} set fell to ${d.last}, ${count(d.short)} short of the ${d.low} you were after`
@@ -180,14 +185,16 @@ const shortSet: Build<'short_set'> = d => {
   // No short rest in the log, so no cause is named: the next card's own answer is the thing to do.
   if (!nextOk(d.next)) return null
   if (d.next.lighterWeek) return { noticed: `${noticed}.`, action: `Next time is your lighter week${d.next.w.k === 'load' || d.next.w.k === 'belt' ? `, at ${d.next.w.words}` : ''}: keep that one easy and go again after it.`, names, keys: ['light', 'lighter', 'easy'], way: 'down' }
-  if (d.next.way === 'up' || d.next.newBlock || d.next.choose) return null
+  if (d.next.way === 'up' || d.next.otherReps || d.next.choose) return null
   const then = weightNext(d.next)
-  const action = d.careful ? `${then}, and there's no need to push it.` : `${then}: aim for ${d.next.low} on every set.`
+  // A long way short with nothing coming off, the range is not the next step: one more rep is.
+  const far = d.short >= FAR_OFF && d.next.way === 'same'
+  const action = d.careful ? `${then}, and there's no need to push it.` : far ? `${then}: beat that by one rep.` : `${then}: aim for ${d.next.low} on every set.`
   return { noticed: `${noticed}.`, action, names, keys: weightKeys(d.next), way: d.next.way }
 }
 
 const allTop: Build<'all_top'> = d => {
-  if (!liftOk(d.lift) || !whole(d.sets, 2, 20) || !whole(d.top) || !nextOk(d.next) || d.next.lighterWeek) return null
+  if (!liftOk(d.lift) || !whole(d.sets, 2, 20) || !whole(d.top) || !nextOk(d.next) || d.next.lighterWeek || d.next.otherReps) return null
   const noticed = `Every ${d.lift.set} set ${d.past ? `went past ${d.top}` : `hit ${d.top}`}.`
   const names = liftNames(d.lift)
   const win = [...names, 'set']
@@ -230,9 +237,9 @@ const newBest: Build<'new_best'> = d => {
 }
 
 /** "8, 8 and 7 at 80kg on bench", or the top set of a session that climbed. */
-function lastTime(l: LastSaid, lift: LiftSaid): string | null {
+function lastTime(l: LastSaid, lift: LiftSaid, inLighterWeek: boolean): string | null {
   if (!weightOk(l.w) || !Array.isArray(l.reps) || l.reps.length === 0 || l.reps.length > 12 || !l.reps.every(r => whole(r, 0, 200))) return null
-  const when = { last: 'Last time', testing: 'In your testing week', before_deload: 'Before your lighter week', these_reps: 'Last time at these reps' }[l.when]
+  const when = { last: 'Last time', testing: 'In your testing week', before_deload: inLighterWeek ? 'Before it' : 'Before your lighter week', these_reps: 'Last time at these reps' }[l.when]
   if (typeof when !== 'string') return null
   if (l.top) return said(l.top.words, 40) && whole(l.top.reps) ? `${when} your top ${lift.set} set was ${l.top.words} for ${l.top.reps}.` : null
   const alike = l.reps.length > 1 && l.reps.every(r => r === l.reps[0])
@@ -244,7 +251,7 @@ const beforeSession: Build<'before_session'> = (d, f, ctx) => {
   if (!said(d.session) || !liftOk(d.lift) || !whole(d.sets, 1, 12) || !nextOk(d.next) || !d.last) return null
   const today = f.forDate === ctx.today
   if (!today && f.forDate !== dayAfter(ctx.today, 1)) return null
-  const last = lastTime(d.last, d.lift)
+  const last = lastTime(d.last, d.lift, !!d.next.lighterWeek)
   if (!last) return null
   const n = d.next
   const head = today ? `${d.session} today` : `${d.session} tomorrow`
@@ -264,10 +271,12 @@ const beforeSession: Build<'before_session'> = (d, f, ctx) => {
   if (n.newBlock) return { noticed: `${head}, the first of a new block.`, means: last, action: weighed ? `This one starts at ${n.w.words}, ${range(n.low, n.high)} reps a set.` : `This one asks for ${range(n.low, n.high)} reps a set.`, names, keys: ['start', String(n.low), String(n.high)] }
   let action: string
   if (n.w.k === 'help') action = `It's ${n.w.words} this time: aim for ${n.high} on ${everySet(d.sets)}.`
+  else if (n.way === 'same' && n.high <= Math.min(...d.last.reps)) action = `${weighed ? `Same ${n.w.words} this time: match` : 'Match'} those and leave it there.`
+  else if (n.way === 'same' && n.high - Math.max(...d.last.reps) >= FAR_OFF) action = 'See if you can beat one of those.'
   else if (n.way === 'same') action = n.promise ? `Get ${n.high} on ${everySet(d.sets)} and the weight goes up.` : `Aim for ${n.high} on ${everySet(d.sets)}.`
   else if (n.way === 'up') action = weighed ? `It ${n.climbs ? 'builds' : 'goes'} up to ${n.w.words} this time: go for ${range(n.low, n.high)} a set.` : `No help this time: go for ${range(n.low, n.high)} a set.`
   else action = weighed ? `It's ${n.w.words} this time, a step down: aim for ${n.low} on every set.` : `Just bodyweight this time: aim for ${n.low} on every set.`
-  return { noticed: `${head}.`, means: last, action, names, keys: ['aim', 'get', 'go', 'every', ...(all ? [String(all)] : [])], way: n.promise ? 'up' : n.way }
+  return { noticed: `${head}.`, means: last, action, names, keys: ['aim', 'get', 'go', 'every', 'match', 'beat', 'same', ...(all ? [String(all)] : [])], way: n.promise ? 'up' : n.way }
 }
 
 /** What "Too easy" will do, as stall-words.ts says it (held equal by test:coach-says). */
@@ -377,7 +386,7 @@ const FIXED: Record<string, (f: SaidFinding) => string | null> = {
   welcome_back: f => {
     const days = f.data?.days
     if (!whole(days, 1, 5000)) return null
-    const long = days < 14 ? `${days} days` : days < 60 ? `${count(Math.round(days / 7))} weeks` : `${count(Math.round(days / 30))} months`
+    const long = days < 14 ? `${days} days` : days < 84 ? `${count(Math.round(days / 7))} weeks` : `${count(Math.round(days / 30))} months`
     return `Good to see you, it's been ${long}. Your first session back starts a bit easier and climbs from there.`
   },
   // The red flag's own words are his (red-flag.ts RED_FLAG_WORDS): the app hands them in.

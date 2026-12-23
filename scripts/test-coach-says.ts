@@ -34,6 +34,19 @@ console.log('\n[1] Every fact has its words')
   none('no two examples say the same', (() => { const seen = new Map<string, string>(); return SAMPLES.flatMap(s => { const t = say(s)!; const was = seen.get(t); seen.set(t, s.name); return was ? [`${was} = ${s.name}`] : [] }) })())
 }
 
+console.log('\n[1b] What is asked for next is within reach')
+{
+  const text = (name: string) => say(SAMPLES.find(s => s.name === name)!)!
+  check('a long way short with nothing to take off: one more rep, never the whole range', text('short set, a long way off') === 'Your last chin-up set came in at 3, seven short of the 10 you were after. Same again next time: beat that by one rep.', text('short set, a long way off'))
+  check('...and the same before the session', text('before: bodyweight, a long way off').endsWith('on chin-ups. See if you can beat one of those.'))
+  check('a card that asks for no more than he got says to match it', text('before: held after a hard one').endsWith('Same 80kg this time: match those and leave it there.'))
+  check('a set of none is not brought up', coachSays({ id: 'short_set', data: { ...SAMPLES.find(s => s.name === 'short set, a long way off')!.f.data, last: 0, short: 10 } }, { today: TODAY }) === null)
+  const elsewhere = (name: string) => { const s = SAMPLES.find(x => x.name === name)!, d = s.f.data as { next: object }; return coachSays({ ...s.f, data: { ...d, next: { ...d.next, otherReps: true } } } as typeof s.f, { today: TODAY }) }
+  check('next up for other reps: nothing about its weight, short or at the top', elsewhere('short set, full rest') === null && elsewhere('all at the top, answered') === null)
+  check('...the same two without it do speak', !!text('short set, full rest') && !!text('all at the top, answered'))
+  check('the lighter week\'s second session does not say "before your lighter week" inside it', /it's your lighter week\. Before it you got/.test(text('before: the lighter week\'s second day')))
+}
+
 console.log('\n[2] No fact, no message: a part missing')
 {
   const paths = (o: unknown, at = ''): string[] => (o && typeof o === 'object' ? Object.entries(o).flatMap(([k, v]) => [`${at}${k}`, ...paths(v, `${at}${k}.`)]) : [])

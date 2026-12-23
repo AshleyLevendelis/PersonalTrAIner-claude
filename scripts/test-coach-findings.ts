@@ -140,6 +140,9 @@ async function main() {
     check('not answered yet: said as a condition, and it asks', data<'all_top'>(f)?.effortKnown === false && /If the last one felt comfortable, we go to 82\.5kg next time\. How did it feel\?/.test(said(f, MO(6)) ?? ''))
     usual(); log(MO(6), BENCH, at(80, 8, 8, 8), { effort: 'right' })
     check('answered: said plainly', said(one(await after(MO(6)), 'all_top'), MO(6)) === 'Every bench set hit 8. We go to 82.5kg next time.', said(one(await after(MO(6)), 'all_top'), MO(6)))
+    fresh(); log(FR(5), SQUAT, at(100, 6, 6, 6)); log(FR(6), SQUAT, at(100, 9, 9, 9))
+    const pick = data<'all_top'>(one(await after(FR(6)), 'all_top'))?.next, ask = (await nextCards({ ...facts(M, FR(6)), workout: null, layoff: NO_LAYOFF }, [SQUAT])).get(SQUAT)?.note?.easyAsk
+    check('where the card will ask which step, so does this, with the card\'s two weights', !!ask && JSON.stringify(pick?.choose) === JSON.stringify([`${ask.smallKg}kg`, `${ask.largeKg}kg`]) && ask.smallKg > 100, { ask, pick })
     usual(); log(MO(6), BENCH, at(80, 8, 8, 7))
     check('one set a rep short: nothing', !one(await after(MO(6)), 'all_top'))
     usual(); log(MO(6), BENCH, at(80, 8, 8, 8), { effort: 'hard' })
@@ -157,6 +160,31 @@ async function main() {
     check('...known: the help comes down to the card\'s', said(one(await after(MO(6), { m: helped, done: { rowsShown: dayOn(helped, MO(6))!.exercises } }), 'all_top'), MO(6)) === 'Every assisted pull-up set hit 10. The help comes down to 22.5kg next time.')
   }
 
+  console.log('\n[4b] The lift\'s other day is another job')
+  {
+    const both = plan([{ day: 'Monday', name: SQUAT, main: true, slot: () => ({ kg: 100, reps: '4-6' }) }, { day: 'Thursday', name: SQUAT, main: true, slot: () => ({ kg: 75, reps: '12-15' }) }])
+    const TH = (w: number) => dateOf(w, 'Thursday')
+    const week = (...reps: number[]) => { fresh(); log(MO(5), SQUAT, at(100, 6, 6, 5)); log(TH(5), SQUAT, at(75, 20, 20, 20)); log(MO(6), SQUAT, at(100, ...reps)) }
+    week(6, 6, 2)
+    const low = one(await after(MO(6), { m: both }), 'short_set'), card = await shown(MO(6), SQUAT, { m: both })
+    check('a short set of sixes is never answered with Thursday\'s weight for fifteens', card.kg! < 100 && data<'short_set'>(low)?.next?.otherReps === true && said(low, MO(6)) === null, { card, low })
+    week(6, 6, 6)
+    check('...nor sixes at the top', said(one(await after(MO(6), { m: both }), 'all_top'), MO(6)) === null)
+    week(9, 8, 8)
+    const pr = said(one(await after(MO(6), { m: both, done: { prBaseline: { [SQUAT]: record({ maxWeight: 100, maxE1RM: 120 }) } } }), 'new_best'), MO(6)) ?? ''
+    check('a best names what comes next plainly: no "step" to a lighter weight', /^100kg for 9 on squats is your best set yet\. Next time it's 80kg: aim for \d+ on every set\.$/.test(pr), { pr, ask: (await nextCards({ ...facts(both, MO(6)), workout: null, layoff: NO_LAYOFF }, [SQUAT])).get(SQUAT)?.note })
+  }
+
+  {
+    const gap = plan([{ day: 'Monday', name: BENCH, main: true, slot: w => (w % 4 === 0 ? null : { kg: 80, reps: '6-8' }) }])
+    fresh(); log(MO(6), BENCH, at(80, 8, 8, 7)); log(MO(7), BENCH, at(80, 8, 8, 4))
+    const f = one(await after(MO(7), { m: gap }), 'short_set'), card = await shown(MO(7), BENCH, { m: gap })
+    check('a new block, whatever its reps, is another job too', card.kg != null && data<'short_set'>(f)?.next?.otherReps === true && said(f, MO(7)) === null, { card, f })
+    const light = plan([{ day: 'Monday', name: BENCH, main: true, slot: w => ({ kg: w % 4 === 0 ? 55 : 80, reps: w % 4 === 0 ? '3-5' : '6-8' }) }])
+    fresh(); log(MO(6), BENCH, at(80, 8, 8, 7)); log(MO(7), BENCH, at(80, 8, 8, 4))
+    check('...but a lighter week with fewer reps is still the lighter week', /Next time is your lighter week/.test(said(one(await after(MO(7), { m: light }), 'short_set'), MO(7)) ?? ''))
+  }
+
   console.log('\n[5] A best, over an earlier record')
   {
     const base = { [BENCH]: record({ maxWeight: 80, maxE1RM: 103 }) }
@@ -165,8 +193,8 @@ async function main() {
     const hit = computeSessionPRs(base, allSets().filter(s => s.date === MO(6)))[0]
     check('it is the finish card\'s best, in its words', data<'new_best'>(f)?.best.words === '82.5kg' && bestFor(BENCH, readingFor(hit.result)).startsWith('82.5kg'), f)
     check('...and what comes next is the next card\'s', said(f, MO(6)) === `82.5kg for 8 on bench is your heaviest yet. Next time it's ${card.kg}kg again: aim for ${card.reps.split('-').pop()} on every set.`, { said: said(f, MO(6)), card })
-    usual(); log(MO(6), BENCH, [...at(87.5, 3), ...at(80, 8, 8)])
-    check('a best on the first set, lighter after it: the next weight is not "again"', /heaviest yet\. Next time it's 80kg: aim/.test(said(one(await after(MO(6), { done: { prBaseline: base } }), 'new_best'), MO(6)) ?? ''), said(one(await after(MO(6), { done: { prBaseline: base } }), 'new_best'), MO(6)))
+    usual(); log(MO(6), BENCH, [...at(80, 8), ...at(87.5, 3), ...at(80, 8)])
+    check('a best in the middle, lighter after it: the next weight is not "again"', /heaviest yet\. Next time it's 80kg: aim/.test(said(one(await after(MO(6), { done: { prBaseline: base } }), 'new_best'), MO(6)) ?? ''), said(one(await after(MO(6), { done: { prBaseline: base } }), 'new_best'), MO(6)))
     usual(); log(MO(6), BENCH, at(82.5, 8, 7, 7))
     check('no earlier record: a first log is not a best', !one(await after(MO(6)), 'new_best'))
     check('pregnant, or the health list not read: not raised', !one(await after(MO(6), { done: { prBaseline: base }, who: person({ health_conditions: ['pregnancy'] }) }), 'new_best') && !one(await after(MO(6), { done: { prBaseline: base }, who: person({ [HEALTH_NOT_READ]: true } as never) }), 'new_best'))
@@ -242,6 +270,9 @@ async function main() {
     check('the testing week has no aim', !(await (async () => { fresh(); log(addDays(MO(1), -7), BENCH, at(80, 8, 8, 8)); return before(addDays(MO(1), -1), { plan: { liveWeek: 1 } }) })()).some(x => x.id === 'before_session' && x.forDate === MO(1)))
     fresh(); log(MO(5), BENCH, at(80, 8, 8, 7))
     check('the first session back is the welcome\'s, not this', !(await before(addDays(MO(7), -1))).some(x => x.id === 'before_session' && x.forDate === MO(7)) && (await before(eve)).some(x => x.id === 'before_session'))
+    const kit = plan([{ day: 'Monday', name: DB, slot: () => ({ kg: 24, reps: '8-10' }) }, { day: 'Monday', name: RAISE, slot: () => ({ kg: 10, reps: '10-15' }) }])
+    fresh(); log(MO(5), DB, at(24, 10, 9, 9)); log(MO(5), RAISE, at(10, 12, 12, 12))
+    check('a day with no lift marked main is named by the one its week row names', /10, 9 and 9 at 24kg per hand on dumbbell shoulder press/.test(said(one(await before(eve, { m: kit }), 'before_session'), eve) ?? ''))
     const lightBench = plan([{ day: 'Monday', name: DB, main: true, slot: () => ({ kg: 10, reps: '8-10' }) }])
     fresh(); log(MO(5), DB, at(10, 10, 10, 10))
     const aim = said(one(await before(eve, { m: lightBench }), 'before_session'), eve) ?? '', small = await cardOf(MO(6), DB, lightBench)

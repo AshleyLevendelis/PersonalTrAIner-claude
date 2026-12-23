@@ -18,7 +18,7 @@
 import type { ExerciseSetLog, MesocycleWeek, WorkoutDay, Exercise } from './types'
 import type { Finding } from './coach-decide'
 import { notLoggedFinding, type FactData, type LiftSaid, type NextSaid, type StuckSaid, type WeightSaid } from './coach-says'
-import { todaysCardWeights, liveRowExercise, nextCards, cardCtxReader, mainSlotLastDate, withEasySteps, readEasySteps, readTakenOffers, type CardNote, type CardWeightsInput, type CardWeightsReads } from './todays-card-weights'
+import { todaysCardWeights, liveRowExercise, nextCards, cardCtxReader, mainSlotLastDate, withEasySteps, readEasySteps, readTakenOffers, type CardNote, type CardWeightsInput, type CardWeightsReads, type NextCard } from './todays-card-weights'
 import { readSessionOn, planSessionSets, getDoubleProgressionRecommendation } from './progression-engine'
 import { getLastSessionSets, lastSessionReader } from './set-log-store'
 import { layoffStatus, liftLayoff, easesWeights, NO_LAYOFF } from './layoff'
@@ -42,6 +42,7 @@ import { prescriptionLookup, tirednessBuilding, lowProtein, type EatenProteinDay
 import { feelRun, type AnsweredSession } from './session-feel'
 import { dayBriefOf, mondayOfDate } from './days-ahead'
 import { weekIsOnPlan } from './consistency'
+import { weekMainLift } from './exercise-week'
 import { addDays, daysBetween, dayNameOf } from './session-move'
 import { onLoadingWeeks, toProgressPoint, improved } from './block-review'
 import type { ExerciseHistorySession } from './exercise-history'
@@ -158,16 +159,17 @@ function onSet(name: string, s: ExerciseSetLog, row: Exercise | undefined): Carr
 }
 
 /** A row and its line, as the next card shows them, against what was just lifted. */
-function nextSaid(row: Exercise, note: CardNote | undefined, week: MesocycleWeek | undefined, was: Carried, sameBlock: boolean): NextSaid | null {
+function nextSaid(row: Exercise, note: CardNote | undefined, week: MesocycleWeek | undefined, was: Carried, on: { newBlock?: boolean; otherReps?: boolean } = {}): NextSaid | null {
   const r = repRange(row.reps)
   if (!r) return null
   const now = onRow(row)
-  const ask = note?.easyAsk
+  // Its question is "which step up": in a new block both answers can sit under last time's weight, and then it is not one.
+  const ask = note?.easyAsk && note.easyAsk.smallKg > was.n ? note.easyAsk : undefined
   const perSet = new Set((row.per_set_load ?? []).map(s => s.load_kg))
   return {
     w: now.w, way: now.n > was.n ? 'up' : now.n < was.n ? 'down' : 'same', low: r[0], high: r[1],
     ...(week?.is_deload ? { lighterWeek: true } : {}),
-    ...(sameBlock ? {} : { newBlock: true }),
+    ...(on.newBlock ? { newBlock: true } : {}), ...(on.otherReps ? { otherReps: true } : {}),
     ...(perSet.size > 1 || row.calibration_ramp ? { climbs: true } : {}),
     // The card's own promise, and only where today's top is the number it names.
     ...(now.w.k === 'load' && note?.goalReps != null && note.goalReps === r[1] && !note.holding ? { promise: true } : {}),
@@ -285,7 +287,7 @@ export async function afterFindings(p: PlanFacts, done: FinishedSession, o: { re
       const was = onSet(ex.name, last, shown ?? (ex.suggested_assistance_kg == null ? ex : undefined))
       if (!was) continue
       const card = cards.get(ex.name)
-      const next = card ? nextSaid(card.row, card.note, card.week, was, card.week?.block_number === week?.block_number) : null
+      const next = card ? nextSaid(card.row, card.note, card.week, was, { otherReps: anotherJob(ex, card) }) : null
       const lift = liftSaid(ex.name)
       const kgs = read.sets.map(s => onSet(ex.name, s, shown ?? ex)?.n ?? 0)
 
@@ -303,6 +305,12 @@ export async function afterFindings(p: PlanFacts, done: FinishedSession, o: { re
       }
     }
     return found
+  }
+
+  /** Its next card is another job: a new block, or its other day at other reps (100 for sixes on Monday, 80 for twelves on Thursday). */
+  function anotherJob(ex: Exercise, card: NextCard): boolean {
+    const now = repRange(ex.reps)?.[0], then = repRange(card.slot.reps)?.[0]
+    return card.week?.block_number !== p.currentWeek?.block_number || now == null || then == null || Math.abs(then - now) > SAME_REPS
   }
 
   /** The one best, main lift first, and only over an earlier record (computeSessionPRs' own rule). */
@@ -326,7 +334,7 @@ export async function afterFindings(p: PlanFacts, done: FinishedSession, o: { re
     const was = top ? onSet(name, top, card?.slot) : null
     // Not on the plan ahead at all (his own workout, the plan's end): the record stands on its own.
     const planned = card != null || (p.mesocycle ?? []).some(w => w.week_number >= p.liveWeek && w.days.some(d => d.exercises.some(e => e.name === name)))
-    const next = card && was ? nextSaid(card.row, card.note, card.week, was, card.week?.block_number === p.currentWeek?.block_number) : null
+    const next = card && was ? nextSaid(card.row, card.note, card.week, was) : null
     if (planned && !next) return null
     return finding('new_best', { ...base, subject: slugOf(name), state: said.state, data: { lift: liftSaid(name), best: said.data, next, ...(planned ? {} : { own: true }) } })
   }
@@ -386,7 +394,8 @@ async function stuckFindings(p: PlanFacts, sets: readonly ExerciseSetLog[], only
 
 // ---- before a session -----------------------------------------------------------
 
-const mainOf = (day: WorkoutDay | null | undefined) => day?.exercises.find(e => isMainLiftSlot(e) && getExerciseEntry(e.name)?.mechanics_tier !== 'primer')
+/** The day's main lift, else the lift the week's own row names it by (a day of kit work has none marked). */
+const mainOf = (day: WorkoutDay | null | undefined) => (day ? day.exercises.find(e => isMainLiftSlot(e) && getExerciseEntry(e.name)?.mechanics_tier !== 'primer') ?? weekMainLift(day) : null)
 
 /** WHAT IS WORTH KNOWING BEFORE EACH SESSION OF THE WEEK AHEAD: how he comes to it, then the one number to aim for. */
 export async function beforeFindings(p: PlanFacts, a: AheadFacts, given: CardWeightsReads = REAL): Promise<Finding[]> {
@@ -463,7 +472,7 @@ async function aimFor(p: PlanFacts, date: string, day: WorkoutDay, given: CardWe
   const was = helped ? onRow(row) : onSet(main.name, last.top, main)
   if (!was) return null
   const note = card.notes[main.name]
-  const read = nextSaid(row, note, card.week, was, last.block === (card.week?.block_number ?? null) || !!card.week?.is_deload)
+  const read = nextSaid(row, note, card.week, was, { newBlock: last.block !== (card.week?.block_number ?? null) && !card.week?.is_deload })
   if (!read) return null
   const next: NextSaid = helped ? { ...read, way: read.w.k === 'body' ? 'up' : 'same' } : read
   const reps = last.sets.map(s => s.reps_completed)
@@ -543,7 +552,7 @@ async function weekFindings(p: PlanFacts, o: OtherFacts, stuck: Awaited<ReturnTy
 
 /** The lift a few reps from its next weight, by its own card. Never a session's main lift: that has its own message. */
 async function nearlyThere(p: PlanFacts, days: DaysHeld, given: CardWeightsReads): Promise<{ act: FactData['week']['act']; also: { point: string; state: string } } | null> {
-  const mains = new Set(p.liveWeekPlan.flatMap(d => d.exercises.filter(isMainLiftSlot).map(e => e.name)))
+  const mains = new Set(p.liveWeekPlan.map(d => mainOf(d)?.name))
   let best: { name: string; gap: number; goal: number } | null = null
   const looked = new Set<string>()
   for (let i = 1; i <= PLAN_AHEAD_DAYS; i++) {
