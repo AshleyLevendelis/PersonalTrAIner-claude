@@ -2,7 +2,11 @@
 
 Ashley's brief of 22 Dec 2026, "Coach messages that actually coach": the messages feel preset and repeat, the next one
 comes even if he did not answer the last, and they ask about a workout that has not happened. "I want it to give real
-coaching and real value." The brief is his confirmed ruling. Plan only; nothing here is built.
+coaching and real value." The brief is his confirmed ruling.
+
+**BUILT, all nine steps, 23 Dec 2026 on `claude/coach-messages`; not merged, not deployed.** What was found, decided and
+measured is the BACKLOG entry "COACH MESSAGES THAT COACH". Question 1 is built as his rule is written (A), 2 and 3 as
+recommended (A); each is his to change. The text below is the plan as it was written before the build, except where marked.
 
 Traced on `main` at c03cc726. **Build on `main` after the weights branch lands**: that branch changes the progression
 readers and `chat-gemini`. Names marked (W) exist only there.

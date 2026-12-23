@@ -165,7 +165,12 @@ header alone. Count what is below before trusting what is here.
   to "log my water in cups from now on" and it cannot.
 - **Changing when he usually trains.** `screen only`, added 23 Dec 2026 with the coach messages: Profile → Reminders,
   the four answers under the usual time. The coach asks the question once itself (the app takes the tap) and its sport
-  card saves a gym time he states with his sport, but no tool changes it on its own.
+  card saves a gym time he states with his sport, but no tool changes it on its own. Told "I train evenings now" it says
+  what happens: the messages follow three logged sessions, or that row sets it today.
+- **Which messages the coach sends, and how often.** `screen only`, written down 23 Dec 2026 (the switches are from
+  24 Sep): Profile → Reminders, a switch for each kind and Normal or "Around my sessions". Told "stop messaging me" the
+  coach says at once that it is their call, and where the switches are; it has no tool and never says it is done. A tool
+  here would let a misheard sentence switch off what he asked for. Revisit if he asks and the walk to Profile annoys him.
 - **Deleting a walk's route.** `screen only`, added 28 Nov 2026 (his "Save the route"): "Delete route" under the
   logged walk. Deliberately not the coach's: the coach is never told where he went (the points hold where he lives),
   so it has nothing to name the route by. Deleting the walk itself is both surfaces (`propose_cardio_remove`).
