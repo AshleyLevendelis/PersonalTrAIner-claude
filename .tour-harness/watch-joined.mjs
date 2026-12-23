@@ -8,7 +8,7 @@
 //   C. a workout done with the phone app closed is saved to its own day, once, wherever he opens the app, and said;
 //   D. a long session of random taps on both, with the phone in and out of reach.
 // NOT PROVED: the watch's screens (test:watch-real), the Bluetooth link, or anything on a real watch.
-// PORT 9731.  WATCH_SEED=1,2,3 runs only the random session, once for each number.
+// PORT 9731.  WATCH_SEED=1,2,3 runs only the random session, once for each number; WATCH_PARTS=BC only those parts.
 // ---------------------------------------------------------------------------
 import { startDriver } from './driver-kit.mjs'
 import { wrist } from './wrist/wrist.mjs'
@@ -31,7 +31,8 @@ const button = re => `[...document.querySelectorAll('button')].find(b => ${re}.t
 const row = lift => `[...document.querySelectorAll('[data-today-exercises] [data-exercise-name]')].find(r => r.dataset.exerciseName === ${JSON.stringify(lift)})`
 const named = (lift, label) => `[...(${row(lift)}?.querySelectorAll('button[aria-label]') ?? [])].find(b => b.getAttribute('aria-label') === ${JSON.stringify(label)})`
 
-const seeds = process.env.WATCH_SEED?.split(',').map(Number)
+const seeds = process.env.WATCH_SEED?.split(',').map(Number), parts = process.env.WATCH_PARTS
+const part = p => (seeds ? p === 'D' : !parts || parts.includes(p))
 let watch, inReach = true, now = 0
 /** An older watch sends neither what was on its screen nor which set an Undo takes back. */
 let oldWatch = false
@@ -97,9 +98,8 @@ const answer = async () => {
 }
 const said = () => ev(`document.querySelector('[data-testid="watch-sets-waiting"]')?.innerText ?? ''`)
 
-if (!seeds) {
-console.log('\n  A. A NOTE FROM THE PHONE NEVER UNDOES WHAT HE HAS JUST DONE ON THE WATCH')
-{
+if (part('A')) console.log('\n  A. A NOTE FROM THE PHONE NEVER UNDOES WHAT HE HAS JUST DONE ON THE WATCH')
+if (part('A')) {
   await morning()
   await pick(LIFT); await w('kg', { v: 42.5 }); await w('reps', { v: 9 })
   await logOnPhone(ROW); await settle()
@@ -118,8 +118,8 @@ console.log('\n  A. A NOTE FROM THE PHONE NEVER UNDOES WHAT HE HAS JUST DONE ON 
   check('A4. a set logged out of reach is saved at the numbers the watch showed', (await saved(DAY)).includes(`${LIFT} 2: ${seen.line}`), { seen: seen.line, saved: await saved(DAY) })
 }
 
-console.log('\n  A SET THE PHONE ASKS ABOUT (a weight far above his last)')
-{
+if (part('Q')) console.log('\n  A SET THE PHONE ASKS ABOUT (a weight far above his last)')
+if (part('Q')) {
   await morning()
   await pick(LIFT); await log(); await settle()
   const kg = (await see()).kg
@@ -133,8 +133,8 @@ console.log('\n  A SET THE PHONE ASKS ABOUT (a weight far above his last)')
   check('Q3. his tap saves it, at the weight he lifted', values(await saved(DAY)).includes(`${LIFT} ${big.line}`) && (await saved(DAY)).length === 3 && (await see()).pending === '', { rows: await saved(DAY), big: big.line })
 }
 
-console.log('\n  B. A SET DELETED ON THE PHONE')
-{
+if (part('B')) console.log('\n  B. A SET DELETED ON THE PHONE')
+if (part('B')) {
   await morning()
   await pick(LIFT); await log(); await log(); await settle()
   check('B0. two sets from the watch, saved', (await saved(DAY)).length === 2, await saved(DAY))
@@ -158,8 +158,8 @@ console.log('\n  B. A SET DELETED ON THE PHONE')
   check('B6. "Add set" gives each its row', (await saved(DAY)).length === 5 && !(await ev(`!!document.querySelector('[data-testid="watch-sets-waiting"]')`)), await saved(DAY))
 }
 
-console.log('\n  AN OLDER WATCH APP, THE NEW PHONE APP')
-{
+if (part('O')) console.log('\n  AN OLDER WATCH APP, THE NEW PHONE APP')
+if (part('O')) {
   await morning(); oldWatch = true
   await pick(LIFT); await log(); await w('kg', { v: 50 }); await log(); await settle()
   const rows = await saved(DAY)
@@ -168,16 +168,16 @@ console.log('\n  AN OLDER WATCH APP, THE NEW PHONE APP')
   check('O2. ...and its Undo takes its last set back', (await saved(DAY)).length === 1 && of(await see(), LIFT) === 1, await saved(DAY))
 }
 
-console.log('\n  C. DONE WITH THE PHONE APP CLOSED, OPENED ANOTHER DAY')
-{
+if (part('C')) console.log('\n  C. DONE WITH THE PHONE APP CLOSED, OPENED ANOTHER DAY')
+if (part('C')) {
   await morning(); await logOnPhone(LIFT); await settle(); const before = await saved(DAY); await shut()
   await pick(LIFT); await w('kg', { v: 45 }); const a = await log(), b = await log()
-  await pick(ROW); const c = await log(); await w('effort', { name: ROW, v: 'easy' })
+  await pick(ROW); await log(); await w('undo', { name: ROW }); const c = await log(); await w('effort', { name: ROW, v: 'easy' })
   await later(1); const end = now; await w('end'); const events = await sent(); await arrive(events)
   check('C0. the watch does not say these are on the phone', /waiting|Saving/.test((await see()).pending), (await see()).pending)
   await later(20); await openApp('home')
   const rows = await saved(DAY)
-  check('C1. opened on Home the next day: every set is on the day it was done, once, at the numbers he saw, after the one already there', before.length === 1 && rows.length === 4
+  check('C1. opened on Home the next day: every set is on the day it was done, once, at the numbers he saw, after the one already there, the undone one left out', before.length === 1 && rows.length === 4
     && rows[1] === `${LIFT} 2: ${a.line}` && rows[2] === `${LIFT} 3: ${b.line}` && rows[3] === `${ROW} 1: ${c.line}`, { before, rows })
   check('C2. ...none on today', (await saved('2026-09-17')).length === 0, await saved('2026-09-17'))
   const line = await lateLine()
@@ -188,10 +188,11 @@ console.log('\n  C. DONE WITH THE PHONE APP CLOSED, OPENED ANOTHER DAY')
   const s = await closed()
   check('C5. that day\'s session is finished, at the watch\'s end; how the lift felt is on its last set', s?.is_completed === true && Math.abs(Date.parse(s.finished_at) - end) < 60e3 && s.duration_minutes >= 1
     && await ev(`window.__fakeDb.exercise_set_logs.some(l => l.exercise_name === ${JSON.stringify(ROW)} && l.session_id === '${s?.id}' && l.rpe != null)`), s)
-  await shut(); await arrive(events.map(e => ({ ...e }))); await openApp('home')
-  check('C6. sent again and opened again: never twice, and not said twice', (await saved(DAY)).length === 4 && (await lateLine()) === '', { rows: await saved(DAY), line: await lateLine() })
+  // CLOSED HALF-WAY THROUGH: the sets were written, the phone not yet done with them; and the watch sends them again.
+  await shut(); await arrive(events); await ev(`localStorage.setItem('fitplan_watch_sets', ${JSON.stringify(JSON.stringify(events.filter(e => e.type === 'set' && !events.some(u => u.undoes === e.id))))})`); await openApp('home')
+  check('C6. closed half-way through, sent again and opened again: never twice, and not said twice', (await saved(DAY)).length === 4 && (await lateLine()) === '', { rows: await saved(DAY), line: await lateLine() })
 }
-{
+if (part('C')) {
   await morning(); await logOnPhone(LIFT); await settle(); const before = await saved(DAY); await shut()
   await pick(ROW); await log(); await log(); await w('end')
   const events = await sent()
@@ -213,19 +214,26 @@ console.log('\n  C. DONE WITH THE PHONE APP CLOSED, OPENED ANOTHER DAY')
   await press('Dismiss')
   check('C11. Dismiss lets it go, there and on the watch', (await lateLine()) === '' && !(await ev(`localStorage.getItem('fitplan_watch_sets') || '[]'`)).includes('gone-1'))
 }
-{
+if (part('C')) {
+  // DONE ON BOTH: the lift finished on the phone too, while the watch was away.
+  await morning(); await pick(LIFT); inReach = false; await w('reach', { v: false }); await log(); await log()
+  for (let i = 0; i < 3; i++) await logOnPhone(LIFT)
+  const before = await saved(DAY); await shut(); inReach = true; await w('reach', { v: true }); await w('end'); await arrive(await sent())
+  await later(20); await openApp('home')
+  check('C12. a lift already finished that day takes no more by itself: nothing written over, and said', before.length === 3 && (await saved(DAY)).join() === before.join() && /2 sets from your watch weren't saved \(Barbell Squats\): every set was already logged on Wednesday/.test(await lateLine()), { before, rows: await saved(DAY), line: await lateLine() })
+}
+if (part('C')) {
   await morning(); await shut()
   await pick(LIFT); const one = await log()
   await later(12.5) // half past midnight, still in the same session
   const s = await see(), two = await log(); await w('end'); await arrive(await sent())
   await later(8); await openApp('home')
   const rows = await saved(DAY)
-  check('C12. sets logged after midnight go to the session\'s own day', s.date === DAY && values(rows).join() === [one, two].map(x => `${LIFT} ${x.line}`).join() && (await saved('2026-09-17')).length === 0, { s: s.date, rows })
-}
+  check('C13. sets logged after midnight go to the session\'s own day', s.date === DAY && values(rows).join() === [one, two].map(x => `${LIFT} ${x.line}`).join() && (await saved('2026-09-17')).length === 0, { s: s.date, rows })
 }
 
-console.log('\n  D. A LONG SESSION, TAPPED AT RANDOM ON BOTH')
-for (const seed of seeds ?? [20261223]) {
+if (part('D')) console.log('\n  D. A LONG SESSION, TAPPED AT RANDOM ON BOTH')
+if (part('D')) for (const seed of seeds ?? [20261223]) {
   let r = seed; const rnd = n => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return (r >>> 8) % n }
   await morning()
   const should = [], taps = []
