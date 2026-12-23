@@ -25,8 +25,9 @@ export const AFTER_NOTE_BLOCKS_BEFORE = true
 
 /** "Everything else: about two or three a week". Three is the ceiling; silence is the normal result. */
 export const OTHERS_PER_WEEK = 3
-/** An `other` waits this long after any message. */
+/** An `other` waits this long after any message, and for another day once two have gone today. */
 export const OTHER_GAP_HOURS = 3
+export const OTHER_MAX_IN_DAY = 2
 /** The phone never outside 8am to 9pm on their clock. The open app may speak at any hour. */
 export const PHONE_FROM_MINUTE = 8 * 60
 export const PHONE_UNTIL_MINUTE = 21 * 60
@@ -40,17 +41,31 @@ export const AFTER_WITHIN_MS = 3 * 3_600_000
 /** "Not logged yet": this long after a LEARNT usual time. */
 export const NOT_LOGGED_AFTER_MINUTES = 240
 export const COMEBACK_DAY = 3
-export const COMEBACK_LAST_DAY = 6
+/** Nine days hold a rest day for anybody who trains six days a week: it waits for one (sessionAhead). */
+export const COMEBACK_LAST_DAY = 9
 export const DOOR_OPEN_DAY = 14
 export const DOOR_OPEN_LAST_DAY = 20
 export const WELCOME_BACK_DAYS = 10
 /** The same point about the same lift is not made twice inside this many days unless it changed. */
 export const POINT_DAYS = 14
+/** A personal best is news, not a template: one in any this many days, whichever message names it. */
+export const BEST_EVERY_DAYS = 7
+/** So is an accessory lift reaching the top of its range (a main lift's is said whenever it is new). */
+export const SMALL_WIN_EVERY_DAYS = 7
+/** The shapes a sentence may come in (coach-says.ts): the one used longest ago is taken, so never the last one's. */
+export const SHAPES = 3
 /** Usual times are learnt from this far back, from the newest this many sessions, and need this many. */
 export const USUAL_LOOKBACK_DAYS = 56
 export const USUAL_NEWEST = 8
 export const USUAL_MIN_SAMPLES = 3
-export const USUAL_SPREAD_MINUTES = 90
+/**
+ * A HABIT IS TIGHT: four sessions in five within an hour of the middle one. Three in three, four in four, seven in eight.
+ * Chosen on 4,000 made-up people of each kind: somebody training at any hour of the day passes 0 to 2 times in 100 (it
+ * was 17 to 55 with "half of them within 90 minutes", which called four scattered sessions a habit), and somebody within
+ * 25 minutes or so of their hour passes 94 to 100 times.
+ */
+export const USUAL_SPREAD_MINUTES = 60
+export const USUAL_SHARE = 0.8
 
 // ---- dates -------------------------------------------------------------------
 // Calendar arithmetic on YYYY-MM-DD in UTC, so no clock change can lose or repeat a day.
@@ -145,6 +160,12 @@ function cardioSample(c: NonNullable<UsualInput['cardio']>[number], zone: string
   return local.date === c.date ? local.minute : null
 }
 
+/** The middle of sessions that agree on a time, or null when they do not. */
+function habitOf(minutes: number[]): number | null {
+  const mid = median(minutes)
+  return minutes.filter(m => Math.abs(m - mid) <= USUAL_SPREAD_MINUTES).length >= USUAL_SHARE * minutes.length ? mid : null
+}
+
 function median(values: number[]): number {
   const s = [...values].sort((a, b) => a - b)
   const mid = Math.floor(s.length / 2)
@@ -153,8 +174,8 @@ function median(values: number[]): number {
 
 /**
  * THE USUAL TRAINING TIME BY WEEKDAY: the median of the newest eight sessions on that weekday when there are three or
- * more, else of its group (Monday to Friday, or the weekend: one never answers for the other), else their own answer,
- * else unknown. When more than half sit over 90 minutes from the middle it varies, which is unknown.
+ * more and they agree, else of its group (Monday to Friday, or the weekend: one never answers for the other) when those
+ * agree, else unknown: it varies. With fewer than three in both, their own answer, else unknown.
  */
 export function usualTimes(input: UsualInput): UsualResult {
   const { today, zone, previous } = input
@@ -179,13 +200,11 @@ export function usualTimes(input: UsualInput): UsualResult {
   const answered = input.answer ? ANSWER_MINUTES[input.answer] : null
   const usual: UsualByDay = {}
   for (const day of WEEKDAYS) {
-    let set = newestFirst.filter(([d]) => weekdayOf(d) === day).slice(0, USUAL_NEWEST)
-    if (set.length < USUAL_MIN_SAMPLES) set = newestFirst.filter(([d]) => weekend(weekdayOf(d)) === weekend(day)).slice(0, USUAL_NEWEST)
-    if (set.length >= USUAL_MIN_SAMPLES) {
-      const minutes = set.map(([, m]) => m)
-      const mid = median(minutes)
-      const far = minutes.filter(m => Math.abs(m - mid) > USUAL_SPREAD_MINUTES).length
-      usual[day] = far * 2 > minutes.length ? null : { min: mid, basis: 'learnt' }
+    const sets = [newestFirst.filter(([d]) => weekdayOf(d) === day), newestFirst.filter(([d]) => weekend(weekdayOf(d)) === weekend(day))]
+      .map(set => set.slice(0, USUAL_NEWEST).map(([, m]) => m)).filter(set => set.length >= USUAL_MIN_SAMPLES)
+    if (sets.length > 0) {
+      const habit = sets.map(habitOf).find(m => m !== null) ?? null
+      usual[day] = habit === null ? null : { min: habit, basis: 'learnt' }
       continue
     }
     const stood = zoneSince ? previous?.usual[day] ?? null : null
@@ -202,7 +221,7 @@ export type Kind = typeof KINDS[number]
 /** The facts, in the order one outranks another. */
 export const FACT_ORDER = [
   'short_nights', 'raised_rhr', 'class_clash', 'too_hard', 'short_set', 'easy_ran_hard', 'stuck_lift', 'not_logged',
-  'new_best', 'all_top', 'before_session', 'week', 'block_done', 'protein_low',
+  'all_top', 'new_best', 'before_session', 'week', 'block_done', 'protein_low',
 ] as const
 export type FactId = typeof FACT_ORDER[number]
 export type FindingId = FactId | 'welcome_back' | 'birthday' | 'comeback' | 'door_open' | 'ask_time' | 'red_flag_checkin'
@@ -225,12 +244,16 @@ export interface Finding {
   asks?: boolean
   /** Other points its words make (the Saturday week names a best and one lift): said with it, and none may be said already. */
   also?: PointMade[]
+  /** A small win (an accessory at the top of its range): one a week at most. */
+  small?: boolean
+  /** Which of its sentence's shapes to say it in; `decide` sets it. */
+  shape?: number
 }
 
 /** One point and what would make it news again. */
 export interface PointMade { point: string; state: string }
 
-/** The sentence for a finding, or null when its facts do not make one (then it is not a candidate). */
+/** The sentence for a finding in its `shape`, or null when its facts do not make one (with none in any shape it is not a candidate). */
 export type Say = (finding: Finding) => string | null
 
 /** What is kept about one unprompted message, on the chat row and in the moment log. */
@@ -243,6 +266,7 @@ export interface MomentDetail {
   for_date?: string
   asks?: boolean
   also?: PointMade[]
+  shape?: number
 }
 
 /** One message already sent, on either surface. */
@@ -254,6 +278,7 @@ export interface Sent {
   forDate?: string
   asks?: boolean
   also?: PointMade[]
+  shape?: number
   at: number
   /** The local date it was sent. */
   date: string
@@ -275,7 +300,7 @@ export function sentMessages(log: LedgerLike[], chat: ChatLike[], zone: string):
     const ms = Date.parse(at)
     const answeredAt = answered ? Date.parse(answered) : NaN
     return {
-      kind: kindOf(moment), point: detail?.point, state: detail?.state, forDate: detail?.for_date, asks: detail?.asks, also: detail?.also,
+      kind: kindOf(moment), point: detail?.point, state: detail?.state, forDate: detail?.for_date, asks: detail?.asks, also: detail?.also, shape: detail?.shape,
       at: ms, date: localParts(ms, zone).date, answeredAt: Number.isFinite(answeredAt) ? answeredAt : null,
     }
   }
@@ -300,6 +325,33 @@ export function pointSaid(sent: Sent[], point: string, state: string, today: str
   return sent.some(s => daysBetween(s.date, today) < POINT_DAYS
     && [{ point: s.point, state: s.state }, ...(Array.isArray(s.also) ? s.also : [])].some(p => p?.point === point && p.state === state))
 }
+
+const pointsOf = (s: { point?: string; also?: PointMade[] }) => [s.point, ...(Array.isArray(s.also) ? s.also : []).map(p => p?.point)]
+/** Does a message, or a finding, name a personal best? */
+const namesABest = (s: { point?: string; also?: PointMade[] }) => pointsOf(s).some(p => p?.endsWith('/new_best'))
+
+/**
+ * THE ORDER TO TRY A SENTENCE'S SHAPES IN: the one never used, else used longest ago, about this kind of finding. So the
+ * same shape never comes twice running, with no chance in it: the same history gives the same words on both surfaces.
+ */
+export function shapeOrder(sent: Sent[], id: FindingId): number[] {
+  const lastUsed = (k: number) => sent.reduce((at, s, i) => (s.point?.endsWith(`/${id}`) && (s.shape ?? 0) === k ? i : at), -1)
+  return Array.from({ length: SHAPES }, (_, k) => k).sort((a, b) => lastUsed(a) - lastUsed(b) || a - b)
+}
+
+// ---- a session they deleted ----------------------------------------------------
+
+/**
+ * A SESSION THEY DELETED IS NOT ASKED ABOUT THE NEXT MORNING. Deleting one takes its row (his 29 Nov ruling), so nothing
+ * else says it was on purpose: the date is kept in the profile's live settings, `deleted_sessions`, which both surfaces
+ * already read. No column, nothing about what was in it, and gone after a week.
+ */
+export function withSessionDeleted(switches: Record<string, unknown>, date: string, today: string, undone = false): Record<string, unknown> {
+  const kept = deletedDates(switches).filter(d => d !== date && daysBetween(d, today) < 7)
+  return { ...switches, deleted_sessions: undone ? kept : [...kept, date] }
+}
+const deletedDates = (switches: Record<string, unknown>): string[] =>
+  (Array.isArray(switches.deleted_sessions) ? switches.deleted_sessions : []).filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
 
 // ---- one unanswered stops everything -----------------------------------------
 
@@ -390,6 +442,9 @@ export interface Message {
   shortcut: 'exercise' | 'nutrition' | null
   asks: boolean
   also?: PointMade[]
+  shape: number
+  /** The finding it says, in that shape: what the coach's own version is written from. */
+  fact: Finding
   /** The `moment` to reserve in coach_notifications_sent, so two surfaces cannot both send it. */
   reserveAs: string
 }
@@ -397,13 +452,13 @@ export interface Message {
 export type Silent =
   | 'quiet_hours' | 'red_flag' | 'paused' | 'plan_ended' | 'open_offer' | 'gone_quiet' | 'nothing'
   | 'switched_off' | 'frequency' | 'app_only' | 'food_quiet' | 'stale' | 'not_time' | 'had_one' | 'week_full'
-  | 'too_soon' | 'before_due' | 'said' | 'no_sentence' | 'unanswered'
+  | 'too_soon' | 'before_due' | 'said' | 'no_sentence' | 'unanswered' | 'had_a_best' | 'deleted' | 'session_ahead'
 
 export type Decision = Message | { silent: Silent }
 
 /** What is kept about a message that goes, beside who wrote it. */
 export function detailOf(m: Message): MomentDetail {
-  return { finding: m.finding, point: m.point, state: m.state, ...(m.forDate ? { for_date: m.forDate } : {}), asks: m.asks, ...(m.also?.length ? { also: m.also } : {}) }
+  return { finding: m.finding, point: m.point, state: m.state, ...(m.forDate ? { for_date: m.forDate } : {}), asks: m.asks, ...(m.also?.length ? { also: m.also } : {}), ...(m.shape ? { shape: m.shape } : {}) }
 }
 
 /** The stored switches each message answers to: off if any is off. */
@@ -449,16 +504,22 @@ function unlogged(date: string | undefined, s: DecideState): boolean {
   return !!day && day.session && !day.logged
 }
 
+/** Today's session may still be coming: its usual time is not past, or not known and the day is not over. */
+function sessionAhead(s: DecideState): boolean {
+  const usual = s.usual[weekdayOf(s.today)]
+  return unlogged(s.today, s) && (!usual || s.minute <= usual.min)
+}
+
 const within = (m: number, from: number, until: number) => m >= from && m < until
 
 /** Is this the finding's time? */
 function inTime(f: Finding, s: DecideState): boolean {
+  // Known only while the app is open, before the session. Where the evening's heads-up has already gone it is an `other`.
+  if (APP_ONLY.includes(f.id)) return f.forDate === s.today && unlogged(f.forDate, s) && (f.kind === 'before' || s.sent.some(m => m.kind === 'before' && m.forDate === s.today))
   if (GOES_ANYWAY.includes(f.kind) || f.kind === 'birthday' || f.kind === 'ask_time') return true
   if (f.kind === 'after') return f.at !== undefined && s.now >= f.at && s.now - f.at <= AFTER_WITHIN_MS
   if (f.kind === 'before') {
     if (!unlogged(f.forDate, s)) return false
-    // Sleep and heart rate take today's place at any hour: they are only known while the app is open.
-    if (APP_ONLY.includes(f.id)) return f.forDate === s.today
     const w = beforeWindow(f.forDate!, s)
     return !!w && s.minute >= w[0] && s.minute <= w[1]
   }
@@ -477,21 +538,31 @@ function inTime(f: Finding, s: DecideState): boolean {
 
 type Run = DecideState & { say: Say }
 
+/** A small win stands behind a best; everything else is the list's own order. */
+const rank = (f: Finding) => FACT_ORDER.indexOf(f.id as FactId) + (f.small ? 1.5 : 0)
+
 /** Everything about a finding but the hour, the week's room and the unanswered message. */
-function eligible(f: Finding, s: Run): { text: string } | { no: Silent } {
+function eligible(f: Finding, s: Run): { text: string; shape: number } | { no: Silent } {
   if ((SWITCHES[f.id] ?? []).some(key => s.switches[key] === false)) return { no: 'switched_off' }
   // "Around my sessions" is the stored `light`; one the app turned down itself was never their choice.
   if (f.kind === 'other' && s.switches.frequency === 'light' && !s.switches.frequency_dropped_at) return { no: 'frequency' }
   if (APP_ONLY.includes(f.id) && s.surface !== 'chat') return { no: 'app_only' }
   if (f.id === 'protein_low' && s.foodQuiet) return { no: 'food_quiet' }
   if (isStale(f, s)) return { no: 'stale' }
+  if (f.id === 'not_logged' && f.forDate && deletedDates(s.switches).includes(f.forDate)) return { no: 'deleted' }
+  if (f.id === 'comeback' && sessionAhead(s)) return { no: 'session_ahead' }
   if (f.kind === 'before' || f.kind === 'after') {
     if (!f.forDate) return { no: 'not_time' }
     if (s.sent.some(m => m.kind === f.kind && m.forDate === f.forDate)) return { no: 'had_one' }
   }
   if ([{ point: pointOf(f), state: f.state }, ...(f.also ?? [])].some(p => pointSaid(s.sent, p.point, p.state, s.today))) return { no: 'said' }
-  const text = s.say(f)
-  return text ? { text } : { no: 'no_sentence' }
+  if (namesABest({ point: pointOf(f), also: f.also }) && s.sent.some(m => namesABest(m) && daysBetween(m.date, s.today) < BEST_EVERY_DAYS)) return { no: 'had_a_best' }
+  if (f.small && s.sent.some(m => m.point?.endsWith(`/${f.id}`) && daysBetween(m.date, s.today) < SMALL_WIN_EVERY_DAYS)) return { no: 'said' }
+  for (const shape of shapeOrder(s.sent, f.id)) {
+    const text = s.say({ ...f, shape })
+    if (text) return { text, shape }
+  }
+  return { no: 'no_sentence' }
 }
 
 /** A heads-up that can still go later today: an `other` now would leave it waiting behind an unanswered message. */
@@ -503,21 +574,22 @@ function beforeStillToCome(s: Run): boolean {
   })
 }
 
-function otherHasRoom(s: Run): Silent | null {
+function otherHasRoom(f: Finding, s: Run): Silent | null {
   const others = s.sent.filter(m => m.kind === 'other')
   if (others.some(m => m.date === s.today)) return 'had_one'
   if (others.filter(m => daysBetween(m.date, s.today) < 7).length >= OTHERS_PER_WEEK) return 'week_full'
-  if (s.sent.some(m => s.now - m.at < OTHER_GAP_HOURS * 3_600_000)) return 'too_soon'
-  return beforeStillToCome(s) ? 'before_due' : null
+  if (s.sent.some(m => s.now - m.at < OTHER_GAP_HOURS * 3_600_000) || s.sent.filter(m => m.date === s.today).length >= OTHER_MAX_IN_DAY) return 'too_soon'
+  // How they slept can only be said now, before today's session; training then answers it, so this evening's may still go.
+  return !APP_ONLY.includes(f.id) && beforeStillToCome(s) ? 'before_due' : null
 }
 
 const own = (id: Exclude<FindingId, FactId>, subject: string, state: string, more: Partial<Finding> = {}): Finding =>
   ({ id, kind: id as Kind, subject, state, asks: false, ...more })
 
-function asMessage(f: Finding, text: string): Message {
+function asMessage(f: Finding, text: string, shape = 0): Message {
   return {
     kind: f.kind, finding: f.id, point: pointOf(f), state: f.state, forDate: f.forDate ?? null, text,
-    chips: f.chips ?? ['Got it'], shortcut: f.shortcut ?? null, asks: f.asks !== false, ...(f.also?.length ? { also: f.also } : {}),
+    chips: f.chips ?? ['Got it'], shortcut: f.shortcut ?? null, asks: f.asks !== false, ...(f.also?.length ? { also: f.also } : {}), shape, fact: { ...f, shape },
     reserveAs: (f.kind === 'before' || f.kind === 'after') && f.forDate ? `${f.kind}:${f.forDate}` : f.kind,
   }
 }
@@ -564,7 +636,7 @@ export function decide(state: DecideState, say: Say): Decision {
   }
   if (!goneQuiet) {
     candidates.push(...s.findings.filter(f => (FACT_ORDER as readonly string[]).includes(f.id))
-      .sort((a, b) => FACT_ORDER.indexOf(a.id as FactId) - FACT_ORDER.indexOf(b.id as FactId)))
+      .sort((a, b) => rank(a) - rank(b)))
   }
 
   // THE WELCOME BACK IS NEVER FOLLOWED STRAIGHT AWAY: it is outside the block, but "never stack a second" holds.
@@ -576,9 +648,9 @@ export function decide(state: DecideState, say: Say): Decision {
     const no: Silent | null = 'no' in e ? e.no
       : !inTime(f, s) ? 'not_time'
         : justWelcomed ? 'too_soon'
-          : (f.kind === 'other' ? otherHasRoom(s) : null)
+          : (f.kind === 'other' ? otherHasRoom(f, s) : null)
           ?? (isBlocked(s.sent, s.activity, f.kind, s.afterNoteBlocks) ? 'unanswered' : null)
-    if (!no && 'text' in e) return asMessage(f, e.text)
+    if (!no && 'text' in e) return asMessage(f, e.text, e.shape)
     why ??= no
   }
   return { silent: why ?? (goneQuiet ? 'gone_quiet' : 'nothing') }

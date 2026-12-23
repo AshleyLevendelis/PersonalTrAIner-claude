@@ -243,7 +243,7 @@ export function momentBrief(a: MomentAsk): string | null {
     `WHAT YOU NOTICED: ${parts.noticed}`,
     parts.means ? `WHAT IT MEANS: ${parts.means}` : '',
     `THE ONE THING TO DO: ${parts.action}`,
-    `Say all of it, in that order, the way you would text someone you know. It is ${a.partOfDay ?? 'daytime'} for them.${name ? ` You may use their name, ${name}, or not.` : ''} A greeting is optional; go straight in where you can.`,
+    `Say all of it, in the order the plain version below has it, the way you would text someone you know. It is ${a.partOfDay ?? 'daytime'} for them.${name ? ` You may use their name, ${name}, or not.` : ''} A greeting is optional; go straight in where you can.`,
     asks ? `End on ONE short question that these buttons answer: ${chips.map(c => `"${c}"`).join(' / ')}.` : 'Ask nothing: no question at all.',
     'Every number exactly as given, with its unit, and no other number. Add no other advice and no reason that is not above. Never comment on form or technique (you cannot see it), never name an illness, never name a food, never blame them or mention what they did not do. Praise only what is above, by name. No lists, no formatting, at most one emoji, never mention being an AI.',
     `A plain version, for the facts: "${fixed}" Say it your own way.`,

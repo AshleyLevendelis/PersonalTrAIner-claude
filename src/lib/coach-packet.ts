@@ -20,7 +20,7 @@ export interface CoachPacket {
   zoneSince: string | null
   usual: UsualResult['usual']
   days: Record<string, { session: string | null }>
-  findings: Pick<Finding, 'id' | 'kind' | 'subject' | 'state' | 'forDate' | 'at' | 'data' | 'also'>[]
+  findings: Pick<Finding, 'id' | 'kind' | 'subject' | 'state' | 'forDate' | 'at' | 'data' | 'also' | 'small'>[]
   foodQuiet: boolean
 }
 
@@ -37,7 +37,7 @@ export function buildPacket(input: { now: number; today: string; usual: UsualRes
   return {
     v: 2, at: new Date(input.now).toISOString(), zone: input.usual.zone, zoneSince: input.usual.zoneSince, usual: input.usual.usual, days,
     findings: input.findings.filter(f => (PACKET_FACTS as readonly string[]).includes(f.id as PacketFact))
-      .map(({ id, kind, subject, state, forDate, at, data, also }) => ({ id, kind, subject, state, ...(forDate ? { forDate } : {}), ...(at != null ? { at } : {}), data, ...(also?.length ? { also } : {}) })),
+      .map(({ id, kind, subject, state, forDate, at, data, also, small }) => ({ id, kind, subject, state, ...(forDate ? { forDate } : {}), ...(at != null ? { at } : {}), data, ...(also?.length ? { also } : {}), ...(small ? { small } : {}) })),
     foodQuiet: !!input.foodQuiet,
   }
 }

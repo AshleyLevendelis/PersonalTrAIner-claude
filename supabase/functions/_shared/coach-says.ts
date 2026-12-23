@@ -40,8 +40,12 @@ export interface NextSaid {
   way: 'same' | 'up' | 'down'
   /** The next one is in a deload week: lighter on purpose. */
   lighterWeek?: boolean
+  /** ...and that week is the one straight after this. */
+  nextWeek?: boolean
   /** The first of a new block: another range on purpose, so the weight is not compared with the last one. */
   newBlock?: boolean
+  /** That a new block has begun was already said (the block's own message, or another day's heads-up). */
+  blockSaid?: boolean
   /** After a session: the lift next comes up for other reps (its other day, a new block), so nothing about today's weight follows from it. */
   otherReps?: boolean
   /** The sets climb to it. */
@@ -68,18 +72,21 @@ export interface FactData {
   easy_ran_hard: { line: string }
   stuck_lift: StuckSaid
   not_logged: { session?: string | null }
-  new_best: { lift: LiftSaid; best: { k: 'heaviest' | 'set' | 'belt' | 'reps' | 'hold'; words: string; count?: number; unit?: 'reps' | 'seconds' | 'metres' }; next?: NextSaid | null; own?: boolean }
-  all_top: { lift: LiftSaid; sets: number; top: number; past?: boolean; next: NextSaid; effortKnown: boolean }
-  before_session: { session: string; lift: LiftSaid; sets: number; last: LastSaid; next: NextSaid; gentle?: boolean }
+  new_best: { lift: LiftSaid; best: BestSaid; next?: NextSaid | null; own?: boolean; /** The weight the card asked for, where he went past it. */ asked?: string }
+  /** `best`: those sets were a best too, at the weight it names. */
+  all_top: { lift: LiftSaid; sets: number; top: number; past?: boolean; next: NextSaid; effortKnown: boolean; best?: { k: BestSaid['k']; words: string } | null }
+  /** `far`: last time's last set was a long way under the range, so the aim is one more on it. `toGo`: reps still to find before the weight moves. */
+  before_session: { session: string; lift: LiftSaid; sets: number; last: LastSaid; next: NextSaid; gentle?: boolean; far?: { got: number; fell: boolean; restWant?: number } | null; toGo?: number }
   week: { monday: string; done: number; planned: number; onPlan: boolean; bests: { on: string; words: string; count?: number; unit?: 'reps' | 'seconds' | 'metres' }[]; act: { k: 'stuck'; stuck: StuckSaid } | { k: 'near'; lift: LiftSaid; reps: number; goal: number } }
-  block_done: { from: string; until: string; lift: LiftSaid; was: { words: string; reps: number }; now: { words: string; reps: number }; next: { words: string; low: number; high: number; about?: boolean } }
+  block_done: { from: string; until: string; lift: LiftSaid; was: { words: string; reps: number }; now: { words: string; reps: number }; /** `lift`: the close variation the new block does in its place. */ next: { lift?: LiftSaid; words: string; low: number; high: number; about?: boolean } }
   protein_low: Record<string, never>
 }
+export interface BestSaid { k: 'heaviest' | 'set' | 'belt' | 'reps' | 'hold'; words: string; count?: number; unit?: 'reps' | 'seconds' | 'metres' }
 export interface StuckSaid { lift: LiftSaid; weight: string; sessions: number; option: 'tell_effort' | 'add_a_rep' | 'step_down' | 'swap'; repsTop?: number | null; lighter?: string | null; easy?: 'search' | 'step' | 'reps_first' | 'hold' | null }
 export interface LastSaid { when: 'last' | 'testing' | 'before_deload' | 'these_reps'; w: WeightSaid; reps: number[]; top?: { words: string; reps: number } | null }
 
 /** The parts of coach-decide.ts Finding these words need (that file and this one may not import each other). */
-export interface SaidFinding { id: string; kind?: string; subject?: string; state?: string; forDate?: string; data?: Record<string, unknown> }
+export interface SaidFinding { id: string; kind?: string; subject?: string; state?: string; forDate?: string; data?: Record<string, unknown>; /** Which of its shapes (coach-decide.ts picks): 0, the parts in order, when absent. */ shape?: number }
 export interface SayContext { today: string }
 
 /** A message in its parts, and what the coach's own version of it must hold (reminder-writer.ts). */
@@ -95,6 +102,8 @@ export interface Parts {
   way?: 'same' | 'up' | 'down'
   /** What may be praised, by name; absent: nothing here is a win. */
   win?: string[]
+  /** THE SAME FACTS IN OTHER SHAPES: whole messages, so one kind of message need not read the same twice running. */
+  shapes?: string[]
 }
 
 // ---- small words -------------------------------------------------------------
@@ -102,6 +111,7 @@ export interface Parts {
 const COUNTS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 const count = (n: number) => COUNTS[n] ?? String(n)
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+const low1 = (s: string) => (/^[A-Z][a-z' ]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s)
 const whole = (v: unknown, min = 1, max = 999): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max
 const said = (v: unknown, max = 60): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= max && !/[\n[\]*_#`]/.test(v)
 const list = (xs: (string | number)[]) => (xs.length < 2 ? String(xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`)
@@ -169,114 +179,162 @@ function weightKeys(n: NextSaid): string[] {
 
 type Build<K extends keyof FactData> = (d: FactData[K], f: SaidFinding, ctx: SayContext) => Parts | null
 
-/** This many reps off, the card's range is where they are going, not what to ask for next time. */
-const FAR_OFF = 4
+/** A lighter week coming, and the weight it brings: "Next week is lighter, so it's 42.5kg". */
+function lighter(n: NextSaid): string {
+  const head = n.nextWeek ? 'Next week is lighter' : 'Next time is in your lighter week'
+  return n.w.k === 'load' || n.w.k === 'belt' ? `${head}, so it's ${n.w.words}` : head
+}
+const EASY = ['light', 'lighter', 'easy']
 
 const shortSet: Build<'short_set'> = d => {
   if (!liftOk(d.lift) || !whole(d.last, 1, 99) || !whole(d.short) || !whole(d.low) || d.last + d.short !== d.low) return null
   const names = liftNames(d.lift)
-  const noticed = d.fell
-    ? `Your last ${d.lift.set} set fell to ${d.last}, ${count(d.short)} short of the ${d.low} you were after`
-    : `Your last ${d.lift.set} set came in at ${d.last}, ${count(d.short)} short of the ${d.low} you were after`
+  const noticed = `Your last ${d.lift.set} set ${d.fell ? 'fell to' : 'came in at'} ${d.last}, ${count(d.short)} short of the ${d.low} you were after.`
+  const other = `That last ${d.lift.set} set stopped at ${d.last}, ${count(d.short)} under the ${d.low} you were after.`
   if (d.rest) {
     if (!d.fell || !whole(d.rest.gap, 1, 600) || !whole(d.rest.want, 1, 600) || d.rest.gap >= d.rest.want) return null
-    return { noticed: `${noticed}.`, means: `It came about ${seconds(d.rest.gap)} after the one before.`, action: `Take the full ${restWords(d.rest.want)} before it next time.`, names, keys: ['rest', 'minutes', "minutes'", 'seconds'], way: 'same' }
+    return { noticed, means: `It came about ${seconds(d.rest.gap)} after the one before.`, action: `Take the full ${restWords(d.rest.want)} before it next time.`, names, keys: ['rest', 'minutes', "minutes'", 'seconds'], way: 'same',
+      shapes: [`${other} It had about ${d.rest.gap === 60 ? 'a ' : ''}${restWords(d.rest.gap)}. Next time give it the full ${restWords(d.rest.want)} and see what's there.`] }
   }
   // No short rest in the log, so no cause is named: the next card's own answer is the thing to do.
   if (!nextOk(d.next)) return null
-  if (d.next.lighterWeek) return { noticed: `${noticed}.`, action: `Next time is your lighter week${d.next.w.k === 'load' || d.next.w.k === 'belt' ? `, at ${d.next.w.words}` : ''}: keep that one easy and go again after it.`, names, keys: ['light', 'lighter', 'easy'], way: 'down' }
+  if (d.next.lighterWeek) return { noticed, action: `${lighter(d.next)}: keep that one easy and go again after it.`, names, keys: EASY, way: 'down' }
   if (d.next.way === 'up' || d.next.otherReps || d.next.choose) return null
   const then = weightNext(d.next)
-  // A long way short with nothing coming off, the range is not the next step: one more rep is.
-  const far = d.short >= FAR_OFF && d.next.way === 'same'
-  const action = d.careful ? `${then}, and there's no need to push it.` : far ? `${then}: beat that by one rep.` : `${then}: aim for ${d.next.low} on every set.`
-  return { noticed: `${noticed}.`, action, names, keys: weightKeys(d.next), way: d.next.way }
+  if (d.careful) return { noticed, action: `${then}, and there's no need to push it.`, names, keys: weightKeys(d.next), way: d.next.way }
+  // THE NEXT STEP IS ONE REP ON THAT SET, on the way back to the reps the card asks for: never the whole range at once.
+  return { noticed, action: `${then}: go one better on that set, on the way back to ${d.next.low}.`, names, keys: weightKeys(d.next), way: d.next.way,
+    shapes: [`${other} ${then}. One more rep on it is the job, then build back to ${d.next.low}.`] }
 }
 
 const allTop: Build<'all_top'> = d => {
-  if (!liftOk(d.lift) || !whole(d.sets, 2, 20) || !whole(d.top) || !nextOk(d.next) || d.next.lighterWeek || d.next.otherReps) return null
-  const noticed = `Every ${d.lift.set} set ${d.past ? `went past ${d.top}` : `hit ${d.top}`}.`
+  if (!liftOk(d.lift) || !whole(d.sets, 2, 20) || !whole(d.top) || !nextOk(d.next) || d.next.otherReps) return null
+  if (d.best && !said(d.best.words, 40)) return null
+  const yet = d.best ? { heaviest: 'your heaviest yet', set: 'your best yet', belt: "the most you've added yet", reps: 'your best yet', hold: 'your best yet' }[d.best.k] : ''
+  if (d.best && !yet) return null
+  // At a weight, or on its own feet: "at 60kg, your heaviest yet".
+  const best = !d.best ? '' : d.best.k === 'reps' || d.best.k === 'hold' ? `, ${yet}` : ` at ${d.best.words}, ${yet}`
+  const noticed = `Every ${d.lift.set} set ${d.past ? `went past ${d.top}` : `hit ${d.top}`}${best}.`
   const names = liftNames(d.lift)
-  const win = [...names, 'set']
-  if (d.next.offer) {
-    return { noticed, means: 'That earns you a harder version.', action: `Next time, try ${d.next.offer} or go for one more rep on each set.`, names, keys: ['try', 'add', 'rep'], way: 'up', win }
-  }
+  const win = [...names, 'set', ...(d.best ? ['best', 'heaviest', 'most'] : [])]
+  const all = everySet(d.sets).replace(/sets$/, `${d.lift.set} sets`)
+  const openings = [`${d.past ? `Past ${d.top}` : `${d.top}`} on ${all}${best}.`, `You got ${d.past ? `more than ${d.top}` : d.top} on every ${d.lift.set} set${best}.`]
+  const say = (action: string, more: Omit<Parts, 'noticed' | 'action' | 'names' | 'win'>, means?: string, ends: string[] = []): Parts =>
+    ({ noticed, ...(means ? { means } : {}), action, names, win, ...more, shapes: openings.map((o, i) => `${o} ${ends[i] ?? [means, action].filter(Boolean).join(' ')}`) })
+  if (d.next.lighterWeek) return say(`${lighter(d.next)}: keep that one easy.`, { keys: EASY, way: 'down' })
+  if (d.next.offer) return say(`Next time, try ${d.next.offer} or go for one more rep on each set.`, { keys: ['try', 'add', 'rep'], way: 'up' }, 'That earns you a harder version.')
   if (d.next.way !== 'up' && !(d.next.w.k === 'body' && d.next.high > d.top)) return null
-  if (d.next.w.k === 'body' && d.next.high > d.top) return { noticed, action: `Next time, aim for ${d.next.high} on every set.`, names, keys: [String(d.next.high)], way: 'up', win }
+  if (d.next.w.k === 'body' && d.next.high > d.top) return say(`Next time, aim for ${d.next.high} on every set.`, { keys: [String(d.next.high)], way: 'up' })
   const then = weightNext(d.next)
-  if (d.effortKnown || d.next.choose) return { noticed, action: `${then}.`, names, keys: weightKeys(d.next), way: 'up', win }
+  const kilos = !d.next.choose && (d.next.w.k === 'load' || d.next.w.k === 'belt') ? d.next.w.words : null
+  if (d.effortKnown || d.next.choose) return say(`${then}.`, { keys: weightKeys(d.next), way: 'up' }, undefined, kilos ? [`That earns you ${kilos} next time.`, `Next time it's ${kilos}.`] : [])
   // Not answered yet, and "Too hard" would hold it: so it is said as the condition it is.
-  const inner = then.charAt(0).toLowerCase() + then.slice(1)
-  return { noticed, means: `If the last one felt comfortable, ${inner}.`, action: 'How did it feel?', names, keys: ['feel', 'felt'], way: 'up', win }
+  return say('How did it feel?', { keys: ['feel', 'felt'], way: 'up' }, `If the last one felt comfortable, ${low1(then)}.`, kilos ? [`It's ${kilos} next time if that last one felt comfortable. How did it feel?`] : [])
 }
 
 /** "82.5kg for 8 on bench" / "14 reps in one set of push-ups". */
 function bestWords(on: string, words: string, n?: number, unit?: 'reps' | 'seconds' | 'metres'): string {
-  if (!whole(n)) return `${words} on ${on}`
-  return `${words} for ${n}${unit === 'seconds' ? ' seconds' : unit === 'metres' ? ' metres' : ''} on ${on}`
+  return `${bestSet(words, n, unit)} on ${on}`
 }
+const bestSet = (words: string, n?: number, unit?: 'reps' | 'seconds' | 'metres') => (whole(n) ? `${words} for ${n}${unit === 'seconds' ? ' seconds' : unit === 'metres' ? ' metres' : ''}` : words)
 
 const newBest: Build<'new_best'> = d => {
-  if (!liftOk(d.lift) || !d.best || !said(d.best.words, 40)) return null
-  const { k, words } = d.best
-  const noticed = k === 'reps' ? `${words} in one set is your best yet on ${d.lift.on}.`
-    : k === 'hold' ? `${words} is your longest ${d.lift.set} yet.`
-      : k === 'belt' ? `${bestWords(d.lift.on, words, d.best.count)} is the most you've added yet.`
-        : k === 'heaviest' ? `${bestWords(d.lift.on, words, d.best.count, d.best.unit)} is your heaviest yet.`
-          : `${bestWords(d.lift.on, words, d.best.count, d.best.unit)} is your best set yet.`
+  if (!liftOk(d.lift) || !d.best || !said(d.best.words, 40) || (d.asked !== undefined && !said(d.asked, 40))) return null
+  const { k, words, count: n, unit } = d.best
+  const yet = { heaviest: 'your heaviest yet', set: 'your best set yet', belt: "the most you've added yet", reps: 'your best yet', hold: 'your longest yet' }[k]
+  if (typeof yet !== 'string') return null
+  const what = k === 'reps' ? `${words} in one set` : k === 'hold' ? words : bestSet(words, n, unit)
   const names = liftNames(d.lift), win = [...names, 'best', 'heaviest', 'most', 'longest']
+  // He went past what the card asked: that is the news in it.
+  const noticed = d.asked ? `Your card asked for ${d.asked} on ${d.lift.on} and you did ${what}, ${yet}.` : `${what} on ${d.lift.on} is ${yet}.`
+  const other = d.asked ? `${what} on ${d.lift.on}, over the ${d.asked} your card asked for, is ${yet}.` : `You've got a new best on ${d.lift.on}: ${what}.`
+  const say = (action: string, more: Omit<Parts, 'noticed' | 'action' | 'names' | 'win'>): Parts => ({ noticed, action, names, win, ...more, shapes: [`${other} ${action}`] })
   // A workout of his own holds no next card: the number itself is the thing to go after.
-  if (d.own) return { noticed, action: "That's the number to beat when you do it again.", names, keys: ['beat', 'next'], win }
+  if (d.own) return say("That's the number to beat when you do it again.", { keys: ['beat', 'next'] })
   if (!nextOk(d.next)) return null
-  const n = d.next
-  if (n.lighterWeek) return { noticed, means: 'Next time is your lighter week.', action: n.w.k === 'load' || n.w.k === 'belt' ? `Leave it at ${n.w.words} and enjoy the easy one.` : 'Enjoy the easy one.', names, keys: ['light', 'easy', 'easier'], way: 'down', win }
-  if (n.choose || n.way === 'up') return { noticed, action: `${weightNext(n)}.`, names, keys: weightKeys(n), way: 'up', win }
-  const goal = `aim for ${range(n.high, n.high)} on every set`
-  if (n.w.k === 'load' || n.w.k === 'belt') return { noticed, action: `Next time it's ${n.w.words}${n.way === 'same' ? ' again' : ''}: ${goal}.`, names, keys: ['aim', 'every', String(n.high)], way: n.way, win }
-  return { noticed, action: `Next time, ${goal}.`, names, keys: ['aim', 'every', String(n.high)], way: n.way, win }
+  const next = d.next
+  if (next.lighterWeek) return say(`${lighter(next)}: keep that one easy.`, { keys: EASY, way: 'down' })
+  if (next.choose || next.way === 'up') return say(`${weightNext(next)}.`, { keys: weightKeys(next), way: 'up' })
+  // The best was one set, so every set at the top is not what follows from it: the card's own range is.
+  const goal = `go for ${range(next.low, next.high)} on every set`, keys = ['go for', 'every', String(next.low), String(next.high)]
+  if (next.w.k === 'load' || next.w.k === 'belt') return say(`Next time it's ${next.w.words}${next.way === 'same' ? ' again' : ''}: ${goal}.`, { keys, way: next.way })
+  return say(`Next time, ${goal}.`, { keys, way: next.way })
 }
 
-/** "8, 8 and 7 at 80kg on bench", or the top set of a session that climbed. */
-function lastTime(l: LastSaid, lift: LiftSaid, inLighterWeek: boolean): string | null {
+/** "8, 8 and 7 at 80kg on bench", or the top set of a session that climbed; `short` leaves the lift to the rest of the message. */
+function lastTime(l: LastSaid, lift: LiftSaid, short = false): string | null {
   if (!weightOk(l.w) || !Array.isArray(l.reps) || l.reps.length === 0 || l.reps.length > 12 || !l.reps.every(r => whole(r, 0, 200))) return null
-  const when = { last: 'Last time', testing: 'In your testing week', before_deload: inLighterWeek ? 'Before it' : 'Before your lighter week', these_reps: 'Last time at these reps' }[l.when]
+  const when = { last: 'Last time', testing: 'In your testing week', before_deload: 'Before your lighter week', these_reps: 'Last time at these reps' }[l.when]
   if (typeof when !== 'string') return null
-  if (l.top) return said(l.top.words, 40) && whole(l.top.reps) ? `${when} your top ${lift.set} set was ${l.top.words} for ${l.top.reps}.` : null
+  if (l.top) return said(l.top.words, 40) && whole(l.top.reps) ? `${when} your top ${short ? '' : `${lift.set} `}set was ${l.top.words} for ${l.top.reps}.` : null
   const alike = l.reps.length > 1 && l.reps.every(r => r === l.reps[0])
   const at = l.w.k === 'load' || l.w.k === 'belt' ? ` at ${l.w.words}` : ''
-  return alike ? `${when} you got ${l.reps[0]} on ${everySet(l.reps.length).replace(/sets$/, `${lift.set} sets`)}${at}.` : `${when} you got ${list(l.reps)}${at} on ${lift.on}.`
+  return alike ? `${when} you got ${l.reps[0]} on ${everySet(l.reps.length).replace(/sets$/, `${short ? '' : `${lift.set} `}sets`)}${at}.` : `${when} you got ${list(l.reps)}${at}${short ? '' : ` on ${lift.on}`}.`
 }
+
+/** This many reps under the top of the range, the range is where they are going, not what to ask for this time. */
+const FAR_OFF = 4
 
 const beforeSession: Build<'before_session'> = (d, f, ctx) => {
   if (!said(d.session) || !liftOk(d.lift) || !whole(d.sets, 1, 12) || !nextOk(d.next) || !d.last) return null
   const today = f.forDate === ctx.today
   if (!today && f.forDate !== dayAfter(ctx.today, 1)) return null
-  const last = lastTime(d.last, d.lift, !!d.next.lighterWeek)
-  if (!last) return null
-  const n = d.next
-  const head = today ? `${d.session} today` : `${d.session} tomorrow`
+  const last = lastTime(d.last, d.lift), lastShort = lastTime(d.last, d.lift, true)
+  if (!last || !lastShort) return null
+  const n = d.next, on = d.lift.on
+  const day = today ? 'today' : 'tomorrow', head = `${d.session} ${day}`
   const names = [...liftNames(d.lift), d.session]
   const weighed = n.w.k === 'load' || n.w.k === 'belt' || n.w.k === 'help'
+  /** `first`: the lift and its number lead. `then`: last time leads, and this is what follows from it. */
+  const say = (action: string, keys: string[], way: Parts['way'], other: { first?: string; then?: string } = {}): Parts => ({
+    noticed: `${head}.`, means: last, action, names, keys, way,
+    shapes: [...(other.first ? [`${other.first} ${lastShort}`] : []), `${last} ${other.then ?? `${d.session} is ${day}. ${action}`}`],
+  })
   if (n.lighterWeek) {
     if (!weighed) return null
-    return { noticed: `${head}, and it's your lighter week.`, means: last, action: `It's ${n.w.words} this time: keep it easy, that's the point of it.`, names, keys: ['easy', 'light', 'lighter'], way: 'down' }
+    const down = n.way === 'down' && d.last.w.k === n.w.k && !d.last.top
+    return { noticed: `${head}, and it's your lighter week.`, ...(down ? {} : { means: last }), action: `It's ${n.w.words}${down ? ` on ${on}, down from ${d.last.w.words}` : ' this time'}: keep it easy, that's the point of it.`, names, keys: EASY, way: 'down' }
   }
-  if (d.gentle) {
-    // Pregnant: the card's number and its own "comfortable", and nothing to beat.
-    return { noticed: `${head}.`, means: last, action: weighed ? `It's ${n.w.words} this time: ${range(n.low, n.high)} a set, and keep the effort comfortable.` : `Do ${range(n.low, n.high)} a set, and keep the effort comfortable.`, names, keys: ['comfortable'], way: n.way }
+  // Pregnant: the card's number and its own "comfortable", and nothing to beat.
+  if (d.gentle) return say(weighed ? `It's ${n.w.words} this time: ${range(n.low, n.high)} a set, and keep the effort comfortable.` : `Do ${range(n.low, n.high)} a set, and keep the effort comfortable.`, ['comfortable'], n.way)
+  if (n.offer) return say(`Try ${n.offer} this time, or go for one more rep on each set.`, ['try', 'add', 'rep'], 'up')
+  if (n.choose) return say(`That looked easy, so pick your step: ${n.choose[0]} or ${n.choose[1]}.`, ['pick', 'choose', 'step'], 'up', { then: `That looked easy, so ${day} you pick your step: ${n.choose[0]} or ${n.choose[1]}.` })
+  if (n.newBlock) {
+    const keys = ['block', 'start', String(n.low), String(n.high)], ask = weighed ? `${n.w.words}, ${range(n.low, n.high)} reps a set` : `${range(n.low, n.high)} reps a set`
+    if (n.blockSaid) return say(`This block it's ${ask}.`, keys, undefined, weighed ? { first: `${n.w.words} on ${on} ${day}, ${range(n.low, n.high)} reps a set for this block.` } : {})
+    return { ...say(`This one ${weighed ? 'starts at' : 'asks for'} ${ask}.`, keys, undefined, { then: `${d.session} ${day} opens a new block: ${ask}.` }), noticed: `${head}, the first of a new block.` }
   }
-  const all = n.high === n.low || n.way === 'same' ? n.high : null
-  if (n.offer) return { noticed: `${head}.`, means: last, action: `Try ${n.offer} this time, or go for one more rep on each set.`, names, keys: ['try', 'add', 'rep'], way: 'up' }
-  if (n.choose) return { noticed: `${head}.`, means: last, action: `That looked easy, so pick your step: ${n.choose[0]} or ${n.choose[1]}.`, names, keys: ['pick', 'choose', 'step'], way: 'up' }
-  if (n.newBlock) return { noticed: `${head}, the first of a new block.`, means: last, action: weighed ? `This one starts at ${n.w.words}, ${range(n.low, n.high)} reps a set.` : `This one asks for ${range(n.low, n.high)} reps a set.`, names, keys: ['start', String(n.low), String(n.high)] }
-  let action: string
-  if (n.w.k === 'help') action = `It's ${n.w.words} this time: aim for ${n.high} on ${everySet(d.sets)}.`
-  else if (n.way === 'same' && n.high <= Math.min(...d.last.reps)) action = `${weighed ? `Same ${n.w.words} this time: match` : 'Match'} those and leave it there.`
-  else if (n.way === 'same' && n.high - Math.max(...d.last.reps) >= FAR_OFF) action = 'See if you can beat one of those.'
-  else if (n.way === 'same') action = n.promise ? `Get ${n.high} on ${everySet(d.sets)} and the weight goes up.` : `Aim for ${n.high} on ${everySet(d.sets)}.`
-  else if (n.way === 'up') action = weighed ? `It ${n.climbs ? 'builds' : 'goes'} up to ${n.w.words} this time: go for ${range(n.low, n.high)} a set.` : `No help this time: go for ${range(n.low, n.high)} a set.`
-  else action = weighed ? `It's ${n.w.words} this time, a step down: aim for ${n.low} on every set.` : `Just bodyweight this time: aim for ${n.low} on every set.`
-  return { noticed: `${head}.`, means: last, action, names, keys: ['aim', 'get', 'go', 'every', 'match', 'beat', 'same', ...(all ? [String(all)] : [])], way: n.promise ? 'up' : n.way }
+  // LAST TIME'S LAST SET WAS A LONG WAY UNDER: one more rep on that set, as the message after it said. The weight is the card's.
+  if (d.far && n.way !== 'up') {
+    const { got, fell, restWant } = d.far
+    if (!whole(got, 1, 99) || (restWant !== undefined && !whole(restWant, 30, 600))) return null
+    const set = `final ${d.lift.set} set`, at = d.last.w.k === 'load' || d.last.w.k === 'belt' ? ` at ${d.last.w.words}` : ''
+    const keys = ['one better', 'more', 'rest', 'beat']
+    const weight = !weighed ? '' : n.way === 'same' ? `Same ${n.w.words} ${day}` : `It's ${n.w.words} ${day}`
+    if (restWant !== undefined) return { noticed: `${head}.`, means: `Last time your ${set} fell to ${got}${at}, after a short rest.`, action: `Take the full ${restWords(restWant)} before it this time and go one better.`, names, keys, way: n.way,
+      shapes: [`Your ${set} fell to ${got}${at} last time, after a short rest. In ${day}'s ${d.session}, take the full ${restWords(restWant)} before it and go one better.`] }
+    const act = `go one better on that set, on the way back to ${n.low}.`
+    return { noticed: `${head}.`, means: `Last time your ${set} ${fell ? 'fell to' : 'was'} ${got}${at}.`, action: weight ? `${weight}: ${act}` : cap(act), names, keys, way: n.way,
+      shapes: [`Your ${set} was ${got}${at} last time. ${weight ? `${weight}` : `${d.session} is ${day}`}, and one more rep on it is the job, on the way back to ${n.low}.`] }
+  }
+  const every = everySet(d.sets), again = weighed && n.way === 'same'
+  if (n.w.k === 'help') return say(`It's ${n.w.words} this time: aim for ${n.high} on ${every}.`, ['aim', String(n.high)], n.way)
+  const top = Math.max(...d.last.reps), bottom = Math.min(...d.last.reps)
+  if (n.way === 'same' && n.high <= bottom) return say(`${weighed ? `Same ${n.w.words} this time: match` : 'Match'} those and leave it there.`, ['match', 'same'], 'same')
+  if (n.way === 'same' && n.high - top >= FAR_OFF) return say('See if you can beat one of those.', ['beat', 'more'], 'same', { then: `See if you can beat one of those in ${day}'s ${d.session}.` })
+  if (n.way === 'same') {
+    const lead = weighed ? `${n.w.words} on ${on} again ${day}` : `${cap(on)} ${day}`
+    if (n.promise) return say(`Get ${n.high} on ${every} and the weight goes up.`, ['get', 'every', String(n.high)], 'up', {
+      first: `${lead}: get ${n.high} on ${every} and the weight goes up.`,
+      then: whole(d.toGo, 1, 6) ? `That's ${few(d.toGo)} off going up, so go and find ${d.toGo === 1 ? 'it' : 'them'} ${day}: ${n.high} on ${every}.` : `In ${day}'s ${d.session}, get ${n.high} on ${every} and the weight goes up.`,
+    })
+    return say(`${again ? `Same ${n.w.words}: aim` : 'Aim'} for ${n.high} on ${every}.`, ['aim', 'every', String(n.high)], 'same', { first: `${lead}: aim for ${n.high} on ${every}.`, then: `In ${day}'s ${d.session}, aim for ${n.high} on ${every}.` })
+  }
+  const a = range(n.low, n.high)
+  if (n.way === 'up') return weighed
+    ? say(`It ${n.climbs ? 'builds' : 'goes'} up to ${n.w.words} this time: go for ${a} a set.`, ['go', n.w.words, 'up'], 'up', { ...(n.climbs ? {} : { first: `${n.w.words} on ${on} ${day}: go for ${a} a set.` }), then: `${cap(day)}'s ${d.session} ${n.climbs ? 'builds' : 'takes it'} up to ${n.w.words}: go for ${a} a set.` })
+    : say(`No help this time: go for ${a} a set.`, ['go', 'no help'], 'up')
+  return say(weighed ? `It's ${n.w.words} this time, a step down: aim for ${n.low} on every set.` : `Just bodyweight this time: aim for ${n.low} on every set.`, ['aim', 'every', String(n.low)], 'down', weighed ? { first: `${n.w.words} on ${on} ${day}, a step down: aim for ${n.low} on every set.` } : {})
 }
 
 /** What "Too easy" will do, as stall-words.ts says it (held equal by test:coach-says). */
@@ -312,7 +370,8 @@ const week: Build<'week'> = (d, f, ctx) => {
   if (d.act.k === 'near') {
     const { lift, reps: gap, goal } = d.act
     if (!liftOk(lift) || !whole(gap, 1, 20) || !whole(goal)) return null
-    return { noticed, means: `You're ${few(gap)} off going up on ${lift.on}.`, action: `Get ${goal} on every set next time.`, names: [...liftNames(lift), 'week', 'session'], keys: [String(goal), 'rep'], way: 'up', win }
+    return { noticed, means: `You're ${few(gap)} off going up on ${lift.on}.`, action: `Get ${goal} on every set next time.`, names: [...liftNames(lift), 'week', 'session'], keys: [String(goal), 'rep'], way: 'up', win,
+      shapes: [`${noticed} The one to go after next is ${lift.on}: ${few(gap)} off going up, so get ${goal} on every set.`] }
   }
   const s = d.act.stuck
   const parts = stuckOk(s) ? stuckLift(s, f, ctx) : null
@@ -322,12 +381,15 @@ const week: Build<'week'> = (d, f, ctx) => {
 }
 
 const blockDone: Build<'block_done'> = (d, _f, ctx) => {
-  if (!said(d.from, 10) || !said(d.until, 10) || ctx.today < d.from || ctx.today > d.until || !liftOk(d.lift)) return null
+  if (!said(d.from, 10) || !said(d.until, 10) || ctx.today < dayAfter(d.from, -2) || ctx.today > d.until || !liftOk(d.lift)) return null
   if (!d.was || !d.now || !d.next || !said(d.was.words, 40) || !said(d.now.words, 40) || !said(d.next.words, 40)) return null
+  if (d.next.lift !== undefined && !liftOk(d.next.lift)) return null
   if (![d.was.reps, d.now.reps, d.next.low, d.next.high].every(n => whole(n))) return null
   const up = d.was.words !== d.now.words
-  const noticed = up ? `Over the last block you went from ${d.was.words} to ${d.now.words} on ${d.lift.on}.` : `Over the last block you went from ${d.was.reps} to ${reps(d.now.reps)} at ${d.now.words} on ${d.lift.on}.`
-  return { noticed, means: `The new one asks for ${range(d.next.low, d.next.high)} reps a set.`, action: `${d.next.about ? 'Build up to about' : 'Start it at'} ${d.next.words}.`, names: [...liftNames(d.lift), 'block'], keys: [d.next.words.match(/\d+(?:\.\d+)?/)?.[0] ?? 'start'], win: [...liftNames(d.lift), 'block'] }
+  // From the weekend before it: the lighter week is where a block ends, so its loading weeks are all in.
+  const ahead = ctx.today < d.from
+  const noticed = `${ahead ? 'This block took you' : 'Over the last block you went'} from ${up ? `${d.was.words} to ${d.now.words}` : `${d.was.reps} to ${reps(d.now.reps)} at ${d.now.words}`} on ${d.lift.on}.`
+  return { noticed, means: `The new one ${ahead ? `starts on ${weekday(d.from)} and ` : ''}${d.next.lift ? `moves you to ${d.next.lift.on}, ` : 'asks for '}${range(d.next.low, d.next.high)} reps a set.`, action: `${d.next.about ? 'Build up to about' : 'Start it at'} ${d.next.words}.`, names: [...liftNames(d.lift), ...(d.next.lift ? liftNames(d.next.lift) : []), 'block'], keys: [d.next.words.match(/\d+(?:\.\d+)?/)?.[0] ?? 'start'], win: [...liftNames(d.lift), 'block'] }
 }
 
 const classClash: Build<'class_clash'> = (d, f, ctx) => {
@@ -366,8 +428,9 @@ const BUILD: { [K in keyof FactData]: Build<K> } = {
   not_logged: (d, f, ctx) => {
     const today = f.forDate === ctx.today
     if (!f.forDate || (!today && f.forDate !== dayAfter(ctx.today, -1)) || (d.session != null && !said(d.session))) return null
-    const name = d.session || 'session'
-    return { noticed: `${today ? "Today's" : `${weekday(f.forDate)}'s`} ${name} isn't logged${today ? ' yet' : ''}.`, means: 'If you did it, tell me and your next weights follow.', action: 'If not, shall we move it?', names: [name, 'session'], keys: ['move'] }
+    const name = d.session || 'session', whose = today ? "today's" : `${weekday(f.forDate)}'s`
+    return { noticed: `${cap(whose)} ${name} isn't logged${today ? ' yet' : ''}.`, means: 'If you did it, tell me and your next weights follow.', action: 'If not, shall we move it?', names: [name, 'session'], keys: ['move'],
+      shapes: [`I've got nothing down for ${whose} ${name}${today ? ' yet' : ''}. If it's done, say so and your next weights follow. Or shall we move it?`, `${cap(whose)} ${name} is still open. Did you do it, or shall we move it?`] }
   },
   new_best: newBest,
   all_top: allTop,
@@ -401,11 +464,13 @@ export function coachParts(f: SaidFinding, ctx: SayContext): Parts | null {
   try { return build((f.data ?? {}) as never, f, ctx) } catch { return null }
 }
 
-/** THE SENTENCE FOR A FINDING, or null: then it cannot be sent (coach-decide.ts `say`). */
+/** THE SENTENCE FOR A FINDING, in the shape asked for, or null: with none in any shape it cannot be sent (coach-decide.ts `say`). */
 export function coachSays(f: SaidFinding, ctx: SayContext): string | null {
   if (Object.prototype.hasOwnProperty.call(FIXED, f.id)) return FIXED[f.id](f)
   const p = coachParts(f, ctx)
-  return p ? [p.noticed, p.means, p.action].filter(Boolean).join(' ') : null
+  if (!p) return null
+  const shape = f.shape ?? 0
+  return shape === 0 ? [p.noticed, p.means, p.action].filter(Boolean).join(' ') : p.shapes?.[shape - 1] ?? null
 }
 
 // ---- the buttons -------------------------------------------------------------
@@ -450,7 +515,7 @@ const KINDS_OF: Record<PacketFact, readonly string[]> = {
   before_session: ['before'], week: ['other'], block_done: ['other'], protein_low: ['other'],
 }
 
-export interface PacketFinding { id: PacketFact; kind: 'before' | 'after' | 'other'; subject: string; state: string; forDate?: string; at?: number; data: Record<string, unknown>; also?: { point: string; state: string }[] }
+export interface PacketFinding { id: PacketFact; kind: 'before' | 'after' | 'other'; subject: string; state: string; forDate?: string; at?: number; data: Record<string, unknown>; also?: { point: string; state: string }[]; small?: boolean }
 export interface PacketRead {
   at: number
   zone: string
@@ -493,7 +558,7 @@ export function readPacket(daysAhead: unknown): PacketRead | null {
     findings.push({
       id, kind: f.kind as PacketFinding['kind'], subject: f.subject, state: f.state, data: obj(f.data),
       ...(typeof f.forDate === 'string' && DATE.test(f.forDate) ? { forDate: f.forDate } : {}),
-      ...(typeof f.at === 'number' && Number.isFinite(f.at) ? { at: f.at } : {}), ...(also.length ? { also } : {}),
+      ...(typeof f.at === 'number' && Number.isFinite(f.at) ? { at: f.at } : {}), ...(also.length ? { also } : {}), ...(f.small === true ? { small: true } : {}),
     })
   }
   return { at, zone: c.zone, zoneSince: typeof c.zoneSince === 'string' && DATE.test(c.zoneSince) ? c.zoneSince : null, usual, days, findings, foodQuiet: c.foodQuiet === true }

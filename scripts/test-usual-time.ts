@@ -3,6 +3,7 @@
  * docs/plans/coach-messages-that-coach.md step 2). Stamps that were typed in are never a time somebody trained.
  * Made-up sessions; the date walk is in date strings and the zones change their clocks.
  */
+import { seededRngFromKey } from '../src/lib/seeded-random'
 import { usualTimes, localParts, addDays, daysBetween, weekdayOf, type UsualInput, type UsualResult, type Weekday } from '../src/lib/coach-decide'
 
 let ran = 0, failures = 0
@@ -73,8 +74,21 @@ console.log('\n3. It varies')
   const wild = last('Monday', 3).map((d, i) => session(d, ['07:00', '12:30', '19:00'][i]))
   check('most sessions far from the middle: unknown', mon(usual(wild)) === null)
   check('...even with their own answer', mon(usual(wild, { answer: 'evening' })) === null)
-  check('90 minutes off is still the same time', is(mon(usual(last('Monday', 3).map((d, i) => session(d, ['16:30', '18:00', '19:30'][i])))), 18 * 60))
-  check('one odd day does not make it vary', is(mon(usual(last('Monday', 3).map((d, i) => session(d, ['06:00', '18:00', '18:10'][i])))), 18 * 60))
+  const mondays = (...times: string[]) => mon(usual(last('Monday', times.length).map((d, i) => session(d, times[i]))))
+  check('an hour off is still the same time, a minute more is not', is(mondays('17:00', '18:00', '19:00'), 18 * 60) && mondays('16:59', '18:00', '19:01') === null)
+  check('four scattered sessions are not a habit, and neither are three of which two agree', mondays('07:15', '13:05', '18:40', '20:40') === null && mondays('17:10', '18:00', '18:30', '20:40') === null && mondays('06:00', '18:00', '18:10') === null)
+  check('one odd day in five does not make it vary; two do', is(mondays('06:00', '18:00', '18:10', '18:20', '18:05'), 18 * 60 + 5) && mondays('06:00', '18:00', '18:10', '18:20', '12:00') === null)
+  // A Monday that varies is answered for by weekdays that agree, and only when they do.
+  const others = (hhmm: string) => (['Tuesday', 'Wednesday', 'Thursday'] as const).flatMap(day => last(day, 2).map(d => session(d, hhmm)))
+  const odd = last('Monday', 3).map((d, i) => session(d, ['06:00', '18:00', '18:10'][i]))
+  check('a scattered weekday falls back on the other weekdays when those agree', is(mon(usual([...odd.slice(0, 1), ...last('Monday', 3).slice(1).map(d => session(d, '18:05')), ...others('18:00')])), 18 * 60) && mon(usual([...odd, ...others('12:00')])) === null)
+  // People, four thousand of a kind, on a fixed seed: the numbers the rule was chosen on.
+  const rng = seededRngFromKey('usual-time|people')
+  const jitter = (sd: number) => { let u = 0; for (let i = 0; i < 12; i++) u += rng(); return (u - 6) * sd }
+  const learntShare = (n: number, minute: () => number) => { let k = 0; for (let i = 0; i < 1000; i++) { const t = Array.from({ length: n }, () => Math.round(minute())); if (mondays(...t.map(m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`))) k++ } return k / 1000 }
+  const anyHour = [3, 4, 6, 8].map(n => learntShare(n, () => 365 + rng() * 900)), regular = [3, 4, 6, 8].map(n => learntShare(n, () => 1085 + jitter(20)))
+  check('somebody who trains at any hour is almost never given a usual time (under 5 in 100)', anyHour.every(s => s < 0.05), anyHour)
+  check('...and somebody within twenty minutes or so of theirs nearly always is (over 95)', regular.every(s => s > 0.95), regular)
 }
 
 console.log('\n4. Typed in is not trained')

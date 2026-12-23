@@ -6,7 +6,7 @@
 import { readFileSync } from 'fs'
 import {
   decide, detailOf, isBlocked, isAnswered, pointOf, pointSaid, sentMessages, lapseStart, localParts, addDays, weekdayOf,
-  AFTER_NOTE_BLOCKS_BEFORE, FACT_ORDER, TRAINING_TIME_CHIPS,
+  shapeOrder, withSessionDeleted, AFTER_NOTE_BLOCKS_BEFORE, FACT_ORDER, SHAPES, TRAINING_TIME_CHIPS,
   type DecideState, type Finding, type Sent, type Message, type Kind, type FactId, type UsualByDay,
 } from '../src/lib/coach-decide'
 
@@ -116,6 +116,20 @@ console.log('\n2. When each kind may go (their clock)')
     && got(state('07:00', { findings: [fact('short_nights', 'before', { forDate: TOMORROW })] })) === 'not_time')
 }
 
+console.log('\n2b. Short nights found after the evening heads-up')
+{
+  const nights = ['before', 'other'].map(kind => fact('short_nights', kind as Kind, { forDate: TODAY, subject: 'sleep', state: 'since' }))
+  const heads = sent('before', YESTERDAY, '19:00', { forDate: TODAY, answeredAt: 1 })
+  const dawn = (more: Partial<DecideState> = {}) => run(state('05:55', { findings: nights, usual: usualAt('06:00'), sent: [heads], ...more }))
+  const kind = (d: ReturnType<typeof dawn>) => ('silent' in d ? d.silent : d.kind)
+  check('the heads-up has gone: said as one of the others', kind(dawn()) === 'other')
+  check('...it has not: it is the heads-up, so still one before a session', kind(dawn({ sent: [] })) === 'before' && kind(run(state('05:55', { findings: [nights[1]], usual: usualAt('06:00') }))) === 'not_time')
+  check('...never on the phone, never once he has trained', kind(run(state('08:00', { findings: nights, sent: [heads], surface: 'phone' }))) !== 'other' && kind(dawn({ days: { [TODAY]: { session: true, logged: true } } })) !== 'other')
+  const done = (date: string) => sent('other', date, '09:00', { answeredAt: 1 })
+  check('...inside the three a week', kind(dawn({ sent: [done('2026-12-09'), done('2026-12-11'), done('2026-12-13'), heads] })) !== 'other')
+  check('...and not held back by this evening\'s heads-up for tomorrow', kind(dawn({ findings: [...nights, before(TOMORROW)] })) === 'other')
+}
+
 console.log('\n3. The limits')
 {
   const bf = { findings: [before()] }
@@ -133,6 +147,7 @@ console.log('\n3. The limits')
   check('comeback, birthday and session messages are not in the three', got(state('13:00', { ...o, sent: [done('2026-12-09'), done('2026-12-11'), sent('comeback', '2026-12-13', '09:00', { answeredAt: 1 }), sent('before', '2026-12-14', '09:00', { answeredAt: 1 })] })) === 'stuck_lift')
   check('three hours after any other message', got(state('12:00', { ...o, sent: [sent('after', TODAY, '09:01', { answeredAt: 1 })] })) === 'too_soon' && got(state('12:01', { ...o, sent: [sent('after', TODAY, '09:01', { answeredAt: 1 })] })) === 'stuck_lift')
   check('...an old-style message counts for that too', got(state('12:00', { ...o, sent: [sent(null, TODAY, '10:00')] })) === 'too_soon')
+  check('two messages already today: another day', got(state('19:00', { ...o, sent: [sent('before', TODAY, '08:00', { answeredAt: 1 }), sent('after', TODAY, '12:00', { answeredAt: 1 })] })) === 'too_soon' && got(state('19:00', { ...o, sent: [sent('before', YESTERDAY, '19:00', { answeredAt: 1 }), sent('after', TODAY, '12:00', { answeredAt: 1 })] })) === 'stuck_lift')
   const tonight = [fact('stuck_lift', 'other'), before()]
   check('no other while today\'s heads-up is still to come', got(state('13:00', { findings: tonight })) === 'before_due')
   check('...once its time has passed, the other may go', got(state('18:00', { findings: tonight })) === 'stuck_lift')
@@ -193,13 +208,19 @@ console.log('\n5. The lapse')
 {
   // Trains Monday to Friday; last trained Friday 11 Dec; nothing since.
   const planned = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-14', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18']
-  const lapse = (today: string, more: Partial<DecideState> = {}) => state('09:00', { lastActivityDate: '2026-12-11', plannedPast: planned.filter(d => d < today), surface: 'phone', ...more }, today)
+  // A day with nothing planned, unless a case says otherwise.
+  const lapse = (today: string, more: Partial<DecideState> = {}) => state('09:00', { days: {}, lastActivityDate: '2026-12-11', plannedPast: planned.filter(d => d < today), surface: 'phone', ...more }, today)
   check('counted from the first planned session that went by unlogged', lapseStart(planned, '2026-12-11', '2026-12-17') === '2026-12-14')
   check('today is not gone by', lapseStart(['2026-12-14'], '2026-12-11', '2026-12-14') === null)
   check('...someone who never logged counts from their first planned day', lapseStart(planned, null, '2026-12-17') === '2026-12-07')
   check('trained Friday: Monday morning is not three quiet days', got(lapse('2026-12-14')) === 'nothing' && got(lapse('2026-12-16')) === 'nothing')
   check('...the comeback is Thursday', got(lapse('2026-12-17')) === 'comeback')
-  check('...still said on day 6, not on day 7', got(lapse('2026-12-20')) === 'comeback' && got(lapse('2026-12-21')) === 'nothing')
+  check('...still said on day 9, not on day 10', got(lapse('2026-12-23')) === 'comeback' && got(lapse('2026-12-24')) === 'nothing')
+  const training = (hhmm: string, usual: UsualByDay, more: Partial<DecideState> = {}) => ({ ...lapse('2026-12-17', { days: { '2026-12-17': { session: true, logged: false } }, usual, ...more }), minute: min(hhmm), now: at('2026-12-17', hhmm) })
+  check('no comeback while today\'s session is still ahead: up to its usual time', got(training('09:00', usualAt('18:00'))) === 'session_ahead' && got(training('18:00', usualAt('18:00'))) === 'session_ahead' && got(training('18:01', usualAt('18:00'))) === 'comeback')
+  check('...all day when the time is not known', got(training('08:00', {})) === 'session_ahead' && got(training('20:59', {})) === 'session_ahead')
+  check('...and not over a day already logged or with nothing planned', got(training('09:00', {}, { days: { '2026-12-17': { session: false, logged: false } } })) === 'comeback' && got(training('09:00', {}, { days: {} })) === 'comeback')
+  check('...it waits for a rest day: somebody who trains six days a week has one inside the nine', Array.from({ length: 7 }, (_, i) => addDays('2026-12-17', i)).some(d => got(lapse(d, { usual: {}, days: { [d]: { session: weekdayOf(d) !== 'Sunday', logged: false } } })) === 'comeback'))
   const cb = sent('comeback', '2026-12-17', '09:00')
   check('...once', got(lapse('2026-12-18', { sent: [cb] })) === 'nothing')
   check('...a comeback from before they last logged is another lapse\'s', got(lapse('2026-12-17', { sent: [sent('comeback', '2026-12-01')] })) === 'comeback')
@@ -270,6 +291,49 @@ console.log('\n8. The same point is not made twice')
   check('...said in any kind, on either surface', got(state('16:30', { findings: [fact('stuck_lift', 'after', { forDate: TODAY, at: at(TODAY, '16:00') })], surface: 'phone', sent: [made('2026-12-08')] })) === 'said')
   check('a skipped point lets the next finding through', got(state('13:00', { findings: [...o.findings, fact('block_done', 'other', { subject: 'squat' })], sent: [made('2026-12-08')] })) === 'block_done')
   check('pointSaid reads nothing into another day\'s future', pointSaid([made('2026-12-08')], 'bench-press/stuck_lift', '80', '2026-12-08'))
+}
+
+console.log('\n8b. News, not a template')
+{
+  const fin = at(TODAY, '19:30')
+  const best = (more: Partial<Finding> = {}) => fact('new_best', 'after', { forDate: TODAY, at: fin, state: '100', ...more })
+  const top = (more: Partial<Finding> = {}) => fact('all_top', 'after', { forDate: TODAY, at: fin, state: 'top', ...more })
+  const said = (date: string, point: string, more: Partial<Sent> = {}) => sent('after', date, '19:31', { forDate: date, point, state: 'x', answeredAt: 1, ...more })
+  const night = (findings: Finding[], gone: Sent[] = []) => run(state('19:31', { findings, sent: gone }))
+  const id = (d: ReturnType<typeof night>) => ('silent' in d ? d.silent : d.finding)
+  check('one personal best in seven days, whatever lift the last was about', id(night([best()], [said('2026-12-09', 'squat/new_best')])) === 'had_a_best' && id(night([best()], [said('2026-12-08', 'squat/new_best')])) === 'new_best')
+  check('...a best said inside another message counts, on either side', id(night([best()], [said('2026-12-10', 'week/week', { also: [{ point: 'squat/new_best', state: '1' }] })])) === 'had_a_best'
+    && id(night([top({ also: [{ point: 'bench-press/new_best', state: '100' }] })], [said('2026-12-10', 'squat/new_best')])) === 'had_a_best')
+  const both = [top({ also: [{ point: 'bench-press/new_best', state: '100' }], data: { best: true } }), top(), best()]
+  const first = night(both), later = night(both, [said('2026-12-10', 'squat/new_best')])
+  check('every set at the top outranks a best, and one message says both', !('silent' in first) && first.finding === 'all_top' && first.also?.[0].point === 'bench-press/new_best', first)
+  check('...a best said this week: the same message without it', !('silent' in later) && later.finding === 'all_top' && !later.also && later.fact.data === undefined, later)
+  check('an accessory at the top stands behind a best...', id(night([top({ small: true, subject: 'row' }), best()])) === 'new_best')
+  check('...and is said once a week at most, where a main lift is not held to that', id(night([top({ small: true, subject: 'row' })], [said('2026-12-10', 'squat/all_top')])) === 'said' && id(night([top({ small: true, subject: 'row' })], [said('2026-12-08', 'squat/all_top')])) === 'all_top' && id(night([top()], [said('2026-12-10', 'squat/all_top')])) === 'all_top')
+
+  const shaped = (f: Finding) => (f.shape === 2 ? null : `${f.id} shape ${f.shape}`) as string
+  const asked = (gone: Sent[]) => run(state('16:30', { findings: [before()], sent: gone }), shaped) as Message
+  const was = (date: string, shape: number | undefined, point = 'squat/before_session') => sent('before', date, '16:30', { forDate: date, point, state: date, shape, answeredAt: 1 })
+  check('a sentence\'s shapes: the one never used, then the one used longest ago', shapeOrder([], 'before_session').join() === '0,1,2' && shapeOrder([was('2026-12-10', 0)], 'before_session').join() === '1,2,0' && shapeOrder([was('2026-12-08', 1), was('2026-12-10', 0), was('2026-12-12', 2)], 'before_session').join() === '1,0,2' && SHAPES === 3)
+  check('...one kind\'s shapes are not another\'s, and a message kept without one was the first', shapeOrder([was('2026-12-10', 0, 'squat/short_set')], 'before_session')[0] === 0 && shapeOrder([was('2026-12-10', undefined)], 'before_session')[0] === 1)
+  let gone: Sent[] = []
+  const used: number[] = []
+  for (let i = 0; i < 6; i++) { const m = asked(gone); used.push(m.shape); gone = [...gone, was(addDays('2026-12-01', i), m.shape)] }
+  check('six in a row: never the same shape twice running, though one has no words', used.every((s, i) => i === 0 || s !== used[i - 1]) && !used.includes(2), used)
+  const m = asked([was('2026-12-10', 0)])
+  check('the message carries its shape, for the ledger and for the coach\'s own version', m.text === 'before_session shape 1' && m.shape === 1 && m.fact.shape === 1 && m.fact.subject === 'bench-press' && detailOf(m).shape === 1, m)
+  check('...and the ledger gives it back', sentMessages([{ moment: 'before', sent_at: '2026-12-13T19:00:00Z', detail: detailOf(m) }], [], 'Europe/London')[0].shape === 1)
+}
+
+console.log('\n8c. A session they deleted')
+{
+  const miss = fact('not_logged', 'other', { forDate: YESTERDAY, subject: 'session', state: YESTERDAY })
+  const s = (switches: Record<string, unknown>) => got(state('10:00', { findings: [miss], days: { [YESTERDAY]: { session: true, logged: false } }, usual: {}, switches }))
+  const kept = withSessionDeleted({ workout_today: true }, YESTERDAY, TODAY)
+  check('it is not asked about', s(kept) === 'deleted' && s({}) === 'not_logged')
+  check('...another day still is, and so is this one once the delete is undone', s(withSessionDeleted({}, addDays(YESTERDAY, -1), TODAY)) === 'not_logged' && s(withSessionDeleted(kept, YESTERDAY, TODAY, true)) === 'not_logged')
+  check('what is kept is the date and nothing else, beside their own settings, for a week', JSON.stringify(kept) === JSON.stringify({ workout_today: true, deleted_sessions: [YESTERDAY] })
+    && JSON.stringify(withSessionDeleted({ deleted_sessions: ['2026-12-08', '2026-12-09', 7, 'x'] }, YESTERDAY, TODAY).deleted_sessions) === JSON.stringify(['2026-12-09', YESTERDAY]), kept)
 }
 
 console.log('\n9. Stale facts from the phone')

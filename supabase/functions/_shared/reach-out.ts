@@ -21,7 +21,7 @@
 // ---------------------------------------------------------------------------
 
 import {
-  addDays, daysBetween, decide, detailOf, localParts, pointOf, sentMessages, weekdayOf,
+  addDays, daysBetween, decide, detailOf, localParts, sentMessages, weekdayOf,
   PHONE_FROM_MINUTE, PHONE_UNTIL_MINUTE,
   type ChatLike, type DaySlot, type DecideState, type Finding, type LedgerLike, type Message, type MomentDetail, type Sent, type Silent, type TrainingAnswer, type UsualByDay,
   ANSWER_MINUTES, WEEKDAYS,
@@ -212,7 +212,7 @@ function usualFor(packet: PacketRead | null, switches: Record<string, unknown>, 
 /** Everything the server knows about one person at this hour, as coach-decide.ts reads it. */
 export function stateFor(input: {
   now: Date; timezone: string; row: MomentFactsRow | null; settings: Settings; live: LiveFacts; ledger: Ledger; afterNoteBlocks?: boolean
-}): { state: DecideState; sent: Sent[]; findings: Finding[]; today: string } {
+}): { state: DecideState; sent: Sent[] } {
   const { now, timezone, row, settings, live, ledger } = input
   const { date: today, minute } = localParts(now.getTime(), timezone)
   const packet = readPacket(row?.days_ahead ?? null)
@@ -254,7 +254,7 @@ export function stateFor(input: {
     foodQuiet: !!packet?.foodQuiet,
     ...(input.afterNoteBlocks === undefined ? {} : { afterNoteBlocks: input.afterNoteBlocks }),
   }
-  return { state, sent, findings: dressed, today }
+  return { state, sent }
 }
 
 const partOfDay = (minute: number): 'morning' | 'afternoon' | 'evening' => (minute < 720 ? 'morning' : minute < 1020 ? 'afternoon' : 'evening')
@@ -283,7 +283,7 @@ export async function runReachOut(deps: ReachOutDeps): Promise<ReachOutReport> {
       const [row, settings, live, ledger] = await Promise.all([
         deps.loadFactsRow(userId), deps.loadSettings(userId, timezone), deps.loadLive(userId, today, timezone), deps.loadLedger(userId),
       ])
-      const { state, sent, findings } = stateFor({ now: deps.now, timezone, row, settings, live, ledger, afterNoteBlocks: deps.afterNoteBlocks })
+      const { state, sent } = stateFor({ now: deps.now, timezone, row, settings, live, ledger, afterNoteBlocks: deps.afterNoteBlocks })
       const decision = decide(state, f => coachSays(f, { today }))
       if ('silent' in decision) {
         report.silent[decision.silent] = (report.silent[decision.silent] ?? 0) + 1
@@ -305,9 +305,9 @@ export async function runReachOut(deps: ReachOutDeps): Promise<ReachOutReport> {
           tell({ held: 'another_surface' })
           continue
         }
-        const finding = findings.find(f => f.id === decision.finding && pointOf(f) === decision.point && f.state === decision.state && (f.forDate ?? null) === decision.forDate)
+        // The very finding decided on, in its shape: two may share a point (the week with its best, and without).
         const written = await writeMoment({
-          finding: finding ?? { id: decision.finding }, today, partOfDay: partOfDay(minute),
+          finding: decision.fact, today, partOfDay: partOfDay(minute),
           trainedToday: live.activityDates.includes(today), name: settings.name,
         }, deps.writeWithCoach ?? null)
         // Only a finding with no sentence has no words, and decide never picks one.

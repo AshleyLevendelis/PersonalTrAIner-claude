@@ -171,7 +171,9 @@ async function main() {
     w = world({ facts: undefined, sets: [{ user_id: ME, completed_at: '2026-12-11T07:30:00Z' }] })
     w.db.tables.set('coach_moment_facts', [{ user_id: ME, training_weekdays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'] }])
     r = await go(w, at('2026-12-17', '08:00'))
-    check('...the comeback still goes', r.said?.finding === 'comeback' && bubble(w)?.action_data.moment === 'comeback', r)
+    check('...no comeback on a training day whose time is not known: the session may still be coming', r.said?.silent === 'session_ahead' && r.report.sent === 0, r)
+    r = await go(w, at('2026-12-19', '08:00'))
+    check('...the comeback still goes, on the rest day after it', r.said?.finding === 'comeback' && bubble(w)?.action_data.moment === 'comeback', r)
     const sw = { training_time: { answer: 'evening', at: new Date(at(MON, '13:00')).toISOString() } }
     const usualOf = (facts: unknown, switches: Record<string, unknown>, now = EVE) => stateFor({ now: new Date(now), timezone: ZONE, row: facts as never, settings: { switches, name: null, pausedSince: null, createdOn: null }, live: { activityDates: [], lastTrainedAt: null, lastUserMessageAt: null, marks: {}, movedTo: {} }, ledger: { log: [], chat: [] } }).state.usual.Tuesday
     check('the usual time is the packet\'s; their answer stands in only where there is none', usualOf({ days_ahead: packet() }, sw)?.min === 420 && usualOf({}, sw)?.min === 1080 && usualOf({ days_ahead: packet({ usual: {} }) }, sw)?.min === 1080 && usualOf({ days_ahead: packet({ usual: {} }) }, { training_time: { answer: 'evening', at: new Date(at(MON, '09:00')).toISOString() } }) === null)

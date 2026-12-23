@@ -37,9 +37,9 @@ import { sleepPicture } from '../../src/lib/sleep-nights'
 import { mondayOfDate } from '../../src/lib/days-ahead'
 import { afterFindings, beforeFindings, otherFindings, type PlanFacts, type DaysHeld } from '../../src/lib/coach-findings'
 import { buildPacket } from '../../src/lib/coach-packet'
-import { coachButtons, coachSays } from '../../src/lib/coach-says'
+import { coachButtons, coachParts, coachSays } from '../../src/lib/coach-says'
 import {
-  decide, detailOf, pointOf, sentMessages, usualTimes, localParts,
+  decide, detailOf, sentMessages, usualTimes, localParts, withSessionDeleted,
   type DecideState, type Finding, type Message, type Silent, type UsualResult, type TrainingAnswer,
 } from '../../src/lib/coach-decide'
 import { recordMomentSent, answerTarget } from '../../src/lib/moment-log'
@@ -146,8 +146,8 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
   const weekOf = (date: string) => plan.find(w => w.week_number === weekNo(date))
   const sleep = new Map<string, number>()
   for (let i = -30; i <= SIM_DAYS; i++) sleep.set(addDays(SIM_FROM, i), 450)
-  // One bad night each; a run of two for Priya (read at 9am) and, later, for Sam (read at 6am).
-  if (person.key === 'early') { sleep.set('2027-03-10', 320); sleep.set('2027-03-23', 310); sleep.set('2027-03-24', 330) }
+  // One bad night each; a run for Priya (read at 9am) and one for Sam, read at 6am after the evening's heads-up had gone.
+  if (person.key === 'early') { sleep.set('2027-03-10', 320); sleep.set('2027-03-24', 310); sleep.set('2027-03-25', 330) }
   if (person.key === 'evening') { sleep.set('2027-03-09', 320); sleep.set('2027-03-30', 300); sleep.set('2027-03-31', 320); sleep.set('2027-04-01', 330) }
 
   db.table('fitness_profiles').push({ id: pid, display_name: person.name, notification_switches: {}, created_at: iso(local(PLAN_START, '09:00')), plan_paused_since: null })
@@ -177,7 +177,7 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
   const tries = new Map<string, number>()
   const stuckName = () => out.mainLifts.get('stuck')
   const shortOn: Record<string, { gap: number }> = person.key === 'early' ? { '2027-03-17': { gap: 60 } } : person.key === 'evening' ? { '2027-03-16': { gap: 200 } } : {}
-  const allTopOn = person.key === 'early' ? ['2027-03-12'] : []
+  const allTopOn = { early: ['2027-03-12'], evening: ['2027-03-20'], irregular: ['2027-03-08'] }[person.key]
   const bestOn = person.key === 'early' ? '2027-03-15' : person.key === 'evening' ? '2027-03-23' : ''
   let stuckEffort: LiftEffort = 'right'
 
@@ -215,8 +215,10 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
       const key = `${ex.name}|${rowEx.suggested_load_kg}|${low}`
       const k = (tries.get(key) ?? 0) + 1
       tries.set(key, k)
-      // What they get: a rep more each time at a weight until every set reaches the top.
-      let reps = Array.from({ length: n }, (_, i) => Math.min(high, low + k - (i === n - 1 && low + k <= high ? 1 : 0)))
+      // What they get: a rep or two into the range, more each time at a weight, sets fading as they go; now and then a rep short.
+      const luck = seededRngFromKey(`${person.seed}|${date}|${ex.name}`)
+      let at = Math.min(high, low + k + (luck() < 0.4 ? 1 : 0))
+      let reps = Array.from({ length: n }, (_, i) => { if (i > 0 && luck() < 0.35) at--; return Math.max(low - (i === n - 1 && luck() < 0.15 ? 1 : 0), at) })
       if (person.key === 'evening' && ex.name === stuckName()) reps = Array.from({ length: n }, () => low)
       if (main && allTopOn.includes(date)) reps = Array.from({ length: n }, () => high)
       const short = main && shortOn[date] ? shortOn[date] : null
@@ -338,16 +340,18 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
     const d = decide(state, x => coachSays(x, { today }))
     if ('silent' in d) { note(today, d); return }
     if (!reserve(today, d.reserveAs)) return
-    const finding = dressed.find(x => x.id === d.finding && pointOf(x) === d.point && x.state === d.state && (x.forDate ?? null) === d.forDate)
     // The messages decide() makes itself (welcome back among them) carry their words on the decision; no finding to write about.
-    const w = (finding && await writeMoment({ finding, today, partOfDay: null, trainedToday: trainedDays.includes(today), name: person.name }, writer(d))) || { text: d.text, by: 'fixed' as const, why: 'as written' }
+    const w = (await writeMoment({ finding: d.fact, today, partOfDay: null, trainedToday: trainedDays.includes(today), name: person.name }, writer(d))) || { text: d.text, by: 'fixed' as const, why: 'as written' }
     const id = `chat-${++chatSeq}`
     const detail = { ...detailOf(d), ...writtenDetail(w) }
     db.table('chat_messages').push({ id, profile_id: pid, role: 'assistant', content: w.text, created_at: iso(now), action_data: { source: 'reminder', moment: d.kind, shortcut: d.shortcut, chips: d.chips, detail } })
     await recordMomentSent(pid, { moment: d.kind, surface: 'chat', chatMessageId: id, sentAt: iso(now), detail })
     if (d.kind === 'ask_time') switches().training_time_asked_at = iso(now)
-    delivered(now, 'chat', { ...d, text: w.text }, detail.by!, detail.why ?? null, (finding?.data as Record<string, unknown>) ?? null, id)
+    delivered(now, 'chat', { ...d, text: w.text }, detail.by!, detail.why ?? null, factOf(d, today), id)
   }
+
+  /** The facts a message was made from; null for the app's own few, which have none. */
+  const factOf = (m: Message, today: string) => (coachParts(m.fact, { today }) ? m.fact.data ?? null : null)
 
   function reserve(date: string, moment: string): boolean {
     const t = db.table('coach_notifications_sent')
@@ -435,9 +439,7 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
       if ('text' in d) {
         const row = db.table('chat_messages').filter(r => r.role === 'assistant').pop()!
         const detail = (row.action_data as { detail: { by: string; why?: string } }).detail
-        const packet = (db.table('coach_moment_facts')[0]?.days_ahead as { coach?: { findings?: Finding[] } } | undefined)?.coach
-        const f = packet?.findings?.find(x => x.id === d.finding && pointOf(x) === d.point && x.state === d.state)
-        delivered(now, 'phone', { ...d, text: row.content as string }, detail.by, detail.why ?? null, (f?.data as Record<string, unknown>) ?? null, row.id as string)
+        delivered(now, 'phone', { ...d, text: row.content as string }, detail.by, detail.why ?? null, factOf(d, date), row.id as string)
       }
     },
   })
@@ -516,6 +518,8 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
       db.tables.set('exercise_set_logs', db.table('exercise_set_logs').filter(r => r.date !== '2027-03-23'))
       db.tables.set('workout_sessions', sessions().filter(r => r.date !== '2027-03-23'))
       todaysAfter = { date: '', findings: [] }
+      // What the app will keep about it at step 7: the date, so nobody asks where it went.
+      Object.assign(switches(), withSessionDeleted(switches(), '2027-03-23', '2027-03-24'))
     })
     event('2027-03-25', '20:00', 'reports a sharp pain to the coach (a red flag)', () => { switches().quiet_until = iso(local('2027-03-27', '20:00')) })
   }
