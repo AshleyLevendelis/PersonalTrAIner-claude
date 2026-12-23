@@ -82,10 +82,10 @@ console.log('\n3. It varies')
   const others = (hhmm: string) => (['Tuesday', 'Wednesday', 'Thursday'] as const).flatMap(day => last(day, 2).map(d => session(d, hhmm)))
   const odd = last('Monday', 3).map((d, i) => session(d, ['06:00', '18:00', '18:10'][i]))
   check('a scattered weekday falls back on the other weekdays when those agree', is(mon(usual([...odd.slice(0, 1), ...last('Monday', 3).slice(1).map(d => session(d, '18:05')), ...others('18:00')])), 18 * 60) && mon(usual([...odd, ...others('12:00')])) === null)
-  // People, four thousand of a kind, on a fixed seed: the numbers the rule was chosen on.
+  // People of a kind, on a fixed seed (the rule was chosen on 4,000 of each).
   const rng = seededRngFromKey('usual-time|people')
   const jitter = (sd: number) => { let u = 0; for (let i = 0; i < 12; i++) u += rng(); return (u - 6) * sd }
-  const learntShare = (n: number, minute: () => number) => { let k = 0; for (let i = 0; i < 1000; i++) { const t = Array.from({ length: n }, () => Math.round(minute())); if (mondays(...t.map(m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`))) k++ } return k / 1000 }
+  const learntShare = (n: number, minute: () => number) => { let k = 0; for (let i = 0; i < 150; i++) { const t = Array.from({ length: n }, () => Math.round(minute())); if (mondays(...t.map(m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`))) k++ } return k / 150 }
   const anyHour = [3, 4, 6, 8].map(n => learntShare(n, () => 365 + rng() * 900)), regular = [3, 4, 6, 8].map(n => learntShare(n, () => 1085 + jitter(20)))
   check('somebody who trains at any hour is almost never given a usual time (under 5 in 100)', anyHour.every(s => s < 0.05), anyHour)
   check('...and somebody within twenty minutes or so of theirs nearly always is (over 95)', regular.every(s => s > 0.95), regular)

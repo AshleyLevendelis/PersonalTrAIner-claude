@@ -309,7 +309,7 @@ console.log('\n8b. News, not a template')
   check('every set at the top outranks a best, and one message says both', !('silent' in first) && first.finding === 'all_top' && first.also?.[0].point === 'bench-press/new_best', first)
   check('...a best said this week: the same message without it', !('silent' in later) && later.finding === 'all_top' && !later.also && later.fact.data === undefined, later)
   check('an accessory at the top stands behind a best...', id(night([top({ small: true, subject: 'row' }), best()])) === 'new_best')
-  check('...and is said once a week at most, where a main lift is not held to that', id(night([top({ small: true, subject: 'row' })], [said('2026-12-10', 'squat/all_top')])) === 'said' && id(night([top({ small: true, subject: 'row' })], [said('2026-12-08', 'squat/all_top')])) === 'all_top' && id(night([top()], [said('2026-12-10', 'squat/all_top')])) === 'all_top')
+  check('...and is said once a week at most, where a main lift is not held to that', id(night([top({ small: true, subject: 'row' })], [said('2026-12-09', 'squat/all_top')])) === 'said' && id(night([top({ small: true, subject: 'row' })], [said('2026-12-08', 'squat/all_top')])) === 'all_top' && id(night([top()], [said('2026-12-10', 'squat/all_top')])) === 'all_top')
 
   const shaped = (f: Finding) => (f.shape === 2 ? null : `${f.id} shape ${f.shape}`) as string
   const asked = (gone: Sent[]) => run(state('16:30', { findings: [before()], sent: gone }), shaped) as Message
