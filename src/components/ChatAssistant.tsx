@@ -6875,7 +6875,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
 
     const rows = [{ field: 'Other training', before: existing ? describeActivity(existing) : 'none', after: describeActivity(activity) }]
     if (daysChange) rows.push({ field: 'Training days', before: beforeDays.join(', ') || 'none', after: wantedDays.join(', ') })
-    if (timeChange) rows.push({ field: 'Gym sessions', before: `${profile.preferred_time}s`, after: `${gymTime}s` })
+    // No "before": the stored time is setup's own default, never something he said (22 Dec 2026).
+    if (timeChange) rows.push({ field: 'Gym sessions', before: '', after: `${gymTime}s` })
 
     // THE VOLUME SENTENCE IS MEASURED, NOT ASSERTED. Ashley's ruling, 6 Sep
     // 2026: a sport that is two or more sessions a week, or one hard/combat

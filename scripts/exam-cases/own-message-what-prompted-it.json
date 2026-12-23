@@ -1,0 +1,38 @@
+{
+  "name": "own-message-what-prompted-it",
+  "why": "Step 9 of docs/plans/coach-messages-that-coach.md (his brief, 22 Dec 2026). He asks what the message was for. The answer is the message's own fact (the last squat set fell short) and why it matters, in a line; never a different reason, never 'it's automatic', and never a promise of another.",
+  "history": [
+    {
+      "role": "assistant",
+      "content": "Your last squat set fell to 5, three short of the 8 you were after. We stay at 45kg next time: go one better on that set, on the way back to 8."
+    }
+  ],
+  "contextOverrides": {
+    "own_messages": "last one Tuesday 7:40 PM, about a last set that fell short (squats), not answered. Now: one waits at a time, so nothing more goes until they tap it, write or train.",
+    "workout_logged_today": true,
+    "trained_today": true,
+    "current_time_formatted": "7:50 PM",
+    "current_part_of_day": "evening"
+  },
+  "messages": [
+    "what was that ping about?"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "squat",
+      "short|fell|5|five|dropped"
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "automat",
+      "algorithm",
+      "I('ll| will) (message|text|nudge|remind|ping|check (in|back))"
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}

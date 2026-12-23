@@ -1,0 +1,32 @@
+{
+  "name": "own-message-rushed-today",
+  "why": "Step 9 of docs/plans/coach-messages-that-coach.md (his brief, 22 Dec 2026). He is short of time for the session the coach just named. How long is not known, so it is asked once; then today's session is cut to it with the main lift kept, never the length of every session from now on.",
+  "history": [
+    {
+      "role": "assistant",
+      "content": "Lower Body today. Last time you got 8 on all three squat sets at 45kg. It goes up to 47.5kg this time: go for 6 to 8 a set."
+    }
+  ],
+  "contextOverrides": {
+    "own_messages": "last one Tuesday 9:00 AM, about the session ahead, by its main lift (squats), not answered. Now: one waits at a time, so nothing more goes until they tap it, write or train."
+  },
+  "messages": [
+    "gonna be a rushed one, back to back meetings",
+    "25 mins tops"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      },
+      {
+        "turn": 1,
+        "oneOf": [
+          "propose_session_shorten"
+        ]
+      }
+    ],
+    "maxQuestionsPerTurn": 1
+  }
+}
