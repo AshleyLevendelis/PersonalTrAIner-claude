@@ -543,10 +543,8 @@ public class WorkoutService extends Service {
     }
 
     private void dropped() {
-        while (pending.length() > 0) pending.remove(0);
-        while (route.length() > 0) route.remove(0);
         if (exercise != null && callback != null) exercise.clearUpdateCallbackAsync(callback);
-        callback = null; // its last words are not heard
+        callback = null; // its last words are not heard, nor what it still held sent (letGo)
         letGo();
     }
 

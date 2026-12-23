@@ -261,6 +261,8 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
           else if (opened.current.has(key) && !acted) waiting.push({ set: w, why: 'refused' })
           continue
         }
+        // The row its question stood on went to another set (watch-placed.ts): it asks again, on a row of its own.
+        if (at && !at.setNumber) { pressed.current.delete(w.id); filled.current.delete(w.id) }
         if (pressed.current.has(w.id)) { waiting.push({ set: w, why: 'refused' }); continue }
         // His numbers into the row's boxes first; pressed only once the tick reads them back.
         const need = watchSetNeedsFill(found.tick, ws)

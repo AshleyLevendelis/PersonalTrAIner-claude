@@ -42,10 +42,10 @@ const toWatch = async () => { if (!inReach) return; for (const [kind, json] of (
 const sent = async () => (await w('sent')).events.map(e => { if (oldWatch) { delete e.saw; delete e.undoes } return e })
 const toPhone = async () => { const events = await sent(); if (events.length) await ev(`window.__arrive(${JSON.stringify(events)})`); return events }
 /** Both ways until neither has anything left to say: nothing waiting on either, and nothing new for a second. */
-const settle = async (tries = 60) => {
+const settle = async (tries = 60, each) => {
   for (let i = 0, quiet = 0; i < tries && quiet < 3; i++) {
     const moved = (await toPhone()).length, notes = await ev('window.__toWatch.length')
-    await toWatch(); await wait(350)
+    await toWatch(); if (each) each(await see()); await wait(350)
     const waiting = await ev(`(JSON.parse(localStorage.getItem('harness_inbox') || '[]').length) + JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`)
     quiet = moved || notes || waiting ? 0 : quiet + 1
   }
@@ -113,9 +113,12 @@ if (part('A')) {
   check('A3. "Next exercise" stands through the phone\'s next note: the lift he moved on from does not come back', next !== LIFT && s.lift !== LIFT && of(s, LIFT) === 1, { next, s })
   // WITH THE PHONE AWAY, its boxes move on under him: what he saw is what is saved.
   await pick(LIFT); inReach = false; await w('reach', { v: false })
+  // ...he logs one of that lift on the phone at another weight, which its next box copies.
+  await open(LIFT); await ev(`(() => { const t = ${row(LIFT)}.querySelector('[data-set-tick="open"][data-next-set^="Set "]'), i = document.getElementById(t.dataset.nextWeightBox); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '60'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await logOnPhone(LIFT)
   const seen = await log()
   inReach = true; await w('reach', { v: true }); await settle()
-  check('A4. a set logged out of reach is saved at the numbers the watch showed', (await saved(DAY)).includes(`${LIFT} 2: ${seen.line}`), { seen: seen.line, saved: await saved(DAY) })
+  check('A4. a set logged out of reach is saved at the numbers the watch showed', (await saved(DAY)).some(x => x.startsWith(`${LIFT} 2: 60 `)) && (await saved(DAY)).includes(`${LIFT} 3: ${seen.line}`), { seen: seen.line, saved: await saved(DAY) })
 }
 
 if (part('Q')) console.log('\n  A SET THE PHONE ASKS ABOUT (a weight far above his last)')
@@ -126,18 +129,20 @@ if (part('Q')) {
   await pick(LIFT); await w('kg', { v: kg * 2 }); const big = await log(); await settle(12)
   check('Q1. it is kept, and he is asked: not saved, not lost', (await saved(DAY)).length === 1 && /set 2 of Barbell Squats didn.t save\. Tap its tick to save it/.test(await said()), { rows: await saved(DAY), said: await said() })
   // The next set, at an ordinary weight, takes the row the question stood on.
-  await pick(LIFT); await w('kg', { v: kg }); const next = await log(); await settle(12)
-  check('Q2. the next set is saved, and the one asked about still waits: never taken as saved by the other\'s row', (await saved(DAY)).length === 2 && values(await saved(DAY)).includes(`${LIFT} ${next.line}`)
+  await deleteOnPhone(LIFT, 1); await settle(12)
+  await pick(LIFT); await w('kg', { v: kg }); const next = await log(); await settle(20)
+  check('Q2. the next set is saved, and the one asked about still waits: never taken as saved by the other\'s row', (await saved(DAY)).length === 1 && values(await saved(DAY)).includes(`${LIFT} ${next.line}`)
     && /Tap its tick to save it/.test(await said()), { rows: await saved(DAY), said: await said() })
   await answer()
-  check('Q3. his tap saves it, at the weight he lifted', values(await saved(DAY)).includes(`${LIFT} ${big.line}`) && (await saved(DAY)).length === 3 && (await see()).pending === '', { rows: await saved(DAY), big: big.line })
+  check('Q3. his tap saves it, at the weight he lifted', values(await saved(DAY)).includes(`${LIFT} ${big.line}`) && (await saved(DAY)).length === 2 && (await see()).pending === '', { rows: await saved(DAY), big: big.line })
 }
 
 if (part('B')) console.log('\n  B. A SET DELETED ON THE PHONE')
 if (part('B')) {
   await morning()
-  await pick(LIFT); await log(); await log(); await settle()
-  check('B0. two sets from the watch, saved', (await saved(DAY)).length === 2, await saved(DAY))
+  let most = 0
+  await pick(LIFT); await log(); await log(); await settle(60, s => { most = Math.max(most, of(s, LIFT)) })
+  check('B0. two sets from the watch, saved, and never counted as more while they land', (await saved(DAY)).length === 2 && most === 2, { rows: await saved(DAY), most })
   const deleted = await deleteOnPhone(LIFT, 1); await settle()
   let s = await see()
   check('B1. the watch counts one fewer', deleted && of(s, LIFT) === 1, s.lifts)

@@ -175,7 +175,7 @@ public class QaReviewTest extends QaBase {
     }
 
     // ---------------------------------------------------------------- small ones: a second kill, the dial, a refused location
-    @Test public void anEndedLiftDoesNotComeBack() throws Exception { begin(); tap("Log set"); FakeHealth.active(120); settle(); JSONObject over = phone(1, false); over.remove("started"); killed(); sendToday(with(over, "finished", true)); assertNull(workout); killed(); launch(); assertFalse(words(), words().contains("IN PROGRESS")); assertFalse(FakeHealth.recording); }
+    @Test public void anEndedLiftDoesNotComeBack() throws Exception { begin(); tap("Log set"); FakeHealth.active(120); settle(); JSONObject over = phone(1, false); over.remove("started"); killed(); int starts = workoutStarts; sendToday(with(over, "finished", true)); assertNull(workout); assertEquals("Android starts no service for a note unseen", starts, workoutStarts); killed(); launch(); assertFalse(words(), words().contains("IN PROGRESS")); assertFalse(FakeHealth.recording); }
     @Test public void caloriesAfterTwoKills() throws Exception {
         begin(); FakeHealth.update(120, -1, -1, 100, ExerciseState.ACTIVE); pump(); pass(11_000); FakeHealth.update(120, -1, -1, 100, ExerciseState.ACTIVE); killed(); FakeHealth.recording = false; launch(); FakeHealth.update(120, -1, -1, 20, ExerciseState.ACTIVE); pump(); pass(11_000); FakeHealth.update(120, -1, -1, 20, ExerciseState.ACTIVE);
         killed(); launch(); FakeHealth.update(120, -1, -1, 25, ExerciseState.ACTIVE); pump(); assertEquals(125, WorkoutService.LIVE.kcal, 1);
