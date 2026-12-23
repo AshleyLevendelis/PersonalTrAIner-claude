@@ -248,6 +248,15 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
           }
         }
       }
+      // ONE MESSAGE OF A KIND A DAY (coach_notifications_sent_one_moment_a_day, 4 Nov 2026): what stops the chat and the
+      // phone both saying it (coach-app.ts reserves before it writes).
+      if (name === 'coach_notifications_sent' && op === 'insert') {
+        for (const raw of payload) {
+          if (rows0.some(r => r.user_id === raw.user_id && r.sent_on === raw.sent_on && r.moment === raw.moment)) {
+            return { data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "coach_notifications_sent_one_moment_a_day"', details: null, hint: null } }
+          }
+        }
+      }
       // ONE SESSION A DAY, AS POSTGRES HAS IT (unique_profile_date_session, 10 Nov 2026). Without it two writers that
       // both found no row for a date (the set queue and a finish retried as the signal came back) each inserted one,
       // and every later `.maybeSingle()` on that day failed for good: a duplicate the real database refuses.

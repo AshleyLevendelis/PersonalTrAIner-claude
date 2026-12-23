@@ -821,6 +821,18 @@ const db: Db = {
   chat_messages: [...seededRows, ...helloRow, ...textsRows, ...replyRows], exercise_plans: [], mesocycle_weeks: [],
   daily_nutrition_targets: [], workout_exercises: [], weight_basis_offers: [],
 }
+// verify:coach-messages chooses the INPUT: rows added to the fake database before the app reads anything, and the
+// switches on the profile row. The plan's own lifts are handed to the driver so it can log them; what is said is the app's.
+const coachSeed = (window as unknown as { __coachSeed?: { rows?: Record<string, Record<string, unknown>[]>; switches?: Record<string, unknown>; plan?: boolean } }).__coachSeed
+if (coachSeed) {
+  for (const [table, rows] of Object.entries(coachSeed.rows ?? {})) {
+    const held = (db as unknown as Record<string, unknown[]>)
+    held[table] = [...(held[table] ?? []), ...rows]
+  }
+  Object.assign(db.fitness_profiles[0] as Record<string, unknown>, { notification_switches: coachSeed.switches ?? {} })
+  for (const t of ['coach_moment_log', 'coach_moment_facts', 'coach_notifications_sent']) (db as unknown as Record<string, unknown[]>)[t] ??= []
+}
+;(window as unknown as { __coachPlan: unknown }).__coachPlan = (mesocycle[Math.floor((anchorNowMs() - Date.parse(profile.created_at)) / (7 * 86400000))] ?? mesocycle[0]).days.map(d => ({ day: d.day, focus: d.focus, exercises: d.exercises.map(e => ({ name: e.name, id: getExerciseId(e.name), sets: e.sets, reps: e.reps, kg: e.suggested_load_kg ?? null, tier: e.tier ?? null })) }))
 setSupabaseClient(makeFakeSupabase(db) as never)
 // The driver reads rows back to prove the nudge REACHED the database rather
 // than only React state — a message that exists in neither survives a reload

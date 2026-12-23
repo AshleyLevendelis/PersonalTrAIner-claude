@@ -101,7 +101,7 @@ const probes: [string, string][] = [
   ['why cant I do box jumps any more, im 67', 'olderAdultExclusion'],
   ['why are my first week weights so light', 'CALIBRATION_WEEK_CONSERVATISM_BY_EXPERIENCE'],
   ['why did the weight go up on my next set mid session', 'setNudgeFor'],
-  ['how many messages a day will the coach send me', 'dailyCap'],
+  ['how many messages a day will the coach send me', 'OTHERS_PER_WEEK'],
   ['why is the rest on my squats so long between sets', 'mainLiftRestFloor'],
   ['why does my plan only have one deadlift a week', 'isSecondFloorPull'],
   ['why is my lunch the same size as my dinner', 'BASE_RATIOS'],
