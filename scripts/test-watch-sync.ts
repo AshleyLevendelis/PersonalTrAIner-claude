@@ -105,9 +105,10 @@ public final class SyncCheck {
         // A count on ANOTHER day never confirms (yesterday's row 1 against today's count of 1).
         Map<String, Integer> rowDone = new HashMap<>(); rowDone.put("row", 1);
         ids = new StringBuilder(); for (WatchSync.Sent x : WatchSync.confirm(left2, new HashSet<>(), rowDone, new HashSet<>(), "2026-12-10")) ids.append(x.id); out("confirm.day", ids);
-        {   // AN UNDO WAITS AS A SET DOES, and names the set it takes back (23 Dec 2026).
+        {   // AN UNDO WAITS AS A SET DOES, and NAMES the set it takes back (23 Dec 2026): set 2 here, the watch's count one
+            // lower since (a set deleted on the phone), so its own number says 1.
             List<WatchSync.Sent> u = new ArrayList<>(left2);
-            u.add(new WatchSync.Sent("ub", "2026-12-10", "bench", 2, false, "{\\"type\\":\\"set-undo\\",\\"undoes\\":\\"b\\"}", 4_000));
+            u.add(new WatchSync.Sent("ub", "2026-12-10", "bench", 1, false, "{\\"type\\":\\"set-undo\\",\\"undoes\\":\\"b\\"}", 4_000));
             StringBuilder g = new StringBuilder(); for (WatchSync.Sent x : WatchSync.waiting(u, "2026-12-10")) g.append(x.id);
             g.append('/'); for (WatchSync.Sent x : WatchSync.confirm(u, new HashSet<>(Arrays.asList("ub")), new HashMap<>(), new HashSet<>(), "2026-12-10")) g.append(x.id);
             out("undo", g + "/" + WatchSync.uncounted(left2, "2026-12-10", "bench", null) + "," + WatchSync.uncounted(u, "2026-12-10", "bench", null));

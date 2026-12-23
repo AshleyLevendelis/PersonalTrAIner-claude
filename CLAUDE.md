@@ -2422,11 +2422,26 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   tile starts a second one; cardio with a lift open offers Finish workout or Keep going. It is kept on the watch, so an app
   closed mid-workout comes back to it with its real start and figures; a run the watch stopped recording ends at its last
   reading, says when, and is offered to save; nothing records with nothing on screen. A session past midnight stays, dated
-  the day it began (`TodayStore.sessionDay`; the phone still lists sets that reach it after their day, W9). A second tap
+  the day it began (`TodayStore.sessionDay`), and its sets are saved to that day. A second tap
   within 0.4 s of the screen changing does nothing. **Every main button is whole at 44 mm, 40 mm and the largest text
   setting, and answers to 48 dp mid-workout (`TouchLayout`)**; where two cannot both, the main action keeps it: with "How
-  did that feel?" up, the answers have about 35 dp and -15s / +15s about 31. `test:watch-real` RUNS AND DRAWS the real app
+  did that feel?" up, the answers have about 35 dp and -15s / +15s about 31, and answered, the next set's line is back. `test:watch-real` RUNS AND DRAWS the real app
   (it says INCONCLUSIVE with no Android SDK): a change under `android/wear` runs it. Needs a watch rebuild only
+- **EVERY SET LOGGED ON THE WATCH ENDS UP SAVED ONCE, ON THE LIFT, THE DAY AND THE WEIGHT HE SAW (the lead's rulings, 23 Dec
+  2026, from two testers of the first run)**: the watch's count is the phone's plus only its own sets still waiting (the
+  phone names each it has saved, `acks`); a watch set is saved under its own id, in its lift's first open row, at the
+  numbers that were on the watch (`saw`), and an Undo names its set; one the lift has no row for is kept and said ("Add
+  a set to save it"), never dropped as "already saved". A note from the phone clears a lift's typed numbers only when that
+  lift's sets or next numbers changed there, and his pick only when the session did. **Sets from an earlier day are saved
+  to THAT day by themselves, once, wherever he opens the app** ("3 sets from your watch saved to Monday", Undo), in that
+  day's plan week, after what is logged there, never over it; a lift that day no longer holds, or already finished, is
+  kept and said, with why, until he dismisses it (REPLACES W9's "add it by hand"; W9's own profile and one-person rules
+  stand). A weights workout untouched for 90 minutes ends at his last action whoever looks (the app, a phone note, the
+  tile); a finished one with Save not tapped tells the phone after 3 minutes and lets the sensors go; another login
+  signing in stops a recording for neither person. The watch never says "on your phone" of what the phone has not saved.
+  A NEW WAY TO SAVE OR SEND A WATCH SET goes through `SetLog.java`, `watch-placed.ts` and `watch-late.ts`.
+  `test:watch-real` (QaReviewTest), `verify:watch-joined` (the watch's own classes against the whole phone app, a random
+  session of both in it). Needs a phone and watch rebuild; either may be older
 - **Planned cardio runs on the watch** (his "plans integrate well", UX mine): today's and the week ahead's planned cardio
   are sent to the watch; Start runs the rounds (WORK / REST, the round, buzzes at each change, 3-2-1 before work, screen
   off) or the minutes, and End logs it under the plan's name so the day reads done. `IntervalFlow.java`,
