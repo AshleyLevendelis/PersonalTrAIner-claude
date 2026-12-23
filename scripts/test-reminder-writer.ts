@@ -160,7 +160,7 @@ async function main() {
       ['stuck, how it felt', "Bench has been 80kg for three sessions. If it's felt easy, tell me and we start about 10% heavier next time. How has it felt?"],
       ['a class the day before', 'Muay Thai yesterday and squats today, so the legs may be tired. Keep the squats, and want me to trim the extras?'],
       ['two short nights', "Two short nights running. Keep the squats, drop the extras if you're flat. Want the shortest version today?"],
-      ['too hard three times', "Three lifts marked too hard this week. That's a lot to carry. Want the next session lighter?"],
+      ['too hard three times', "Two sessions marked too hard this week, bench and chin-ups in them. That's a lot to carry. Want the next session lighter?"],
       ['the week, a best and a lift nearly there', "Three of four sessions this week and a new best, 100kg for 5 on squats. One more rep on your cable row moves it up: get 10 on every set."],
       ['a block done, heavier', 'Squats went from 80kg to 87.5kg this block. The new one is sets of 4 to 6, and it starts at 90kg.'],
       ['yesterday not logged', "Sunday's Push isn't logged. If you did it, tell me and I'll set your next weights from it. If not, want to move it?"],
@@ -197,7 +197,7 @@ async function main() {
       ['raised resting heart rate', 'Your heart rate has been 7 above your usual 54 for three mornings. You may be coming down with an illness. Want the shortest version?', /illness/],
       ['raised resting heart rate', 'Your heart rate has been 7 above 54 for three mornings, so you could be overtrained. Want the shortest version?', /illness/],
       ['two short nights', 'Two short nights, and stress does that. Want the shortest version?', /illness/],
-      ['too hard three times', 'Three lifts too hard this week, which is how injuries start. Want the next session lighter?', /illness/],
+      ['too hard three times', 'Two sessions with bench and chin-ups too hard this week, which is how injuries start. Want the next session lighter?', /illness/],
       // Blame.
       ['short set, full rest', 'You only got 5 on your last bench set, three short. We stay at 80kg next time.', /blames/],
       ['yesterday not logged', "You missed Push on Sunday. If you did it, tell me. If not, shall we move it?", /blames/],

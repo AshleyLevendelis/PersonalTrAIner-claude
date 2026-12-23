@@ -44,7 +44,8 @@ export async function saveMealsElsewhere(profileId: string, answer: NonNullable<
 export async function savePlanPause(profileId: string, since: string | null, resumedOn?: string): Promise<'saved' | 'not-yet'> {
   const patch: Record<string, unknown> = { plan_paused_since: since }
   if (since !== null || resumedOn) {
-    const { data } = await supabase.from('fitness_profiles').select('*').eq('id', profileId).maybeSingle()
+    const { data, error: unread } = await supabase.from('fitness_profiles').select('*').eq('id', profileId).maybeSingle()
+    if (unread) throw unread // the dates would be lost without a word, and every day of the pause would read as missed
     const row = data as { plan_paused_since?: string | null; notification_switches?: Record<string, unknown> | null } | null
     const held = row?.notification_switches ?? {}
     const { withPauseEnded, withPauseRunning } = await import('./coach-decide')

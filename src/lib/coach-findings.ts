@@ -646,7 +646,10 @@ async function aimOf(p: PlanFacts, date: string, day: WorkoutDay, main: Exercise
   const note = card.notes[main.name]
   const read = nextSaid(row, note, card.week, was, { newBlock: last.block !== (card.week?.block_number ?? null) && !card.week?.is_deload })
   if (!read) return []
-  const next: NextSaid = helped ? { ...read, way: read.w.k === 'body' ? 'up' : 'same' } : read
+  // THE WEEK BEFORE A LIGHTER ONE, every set at the top does not put the weight up next time: it comes down first.
+  const lighterNext = p.mesocycle?.some(w => w.week_number === (card.week?.week_number ?? 0) + 1 && w.is_deload)
+  const held: NextSaid = lighterNext ? { ...read, promise: undefined } : read
+  const next: NextSaid = helped ? { ...held, way: held.w.k === 'body' ? 'up' : 'same' } : held
   const reps = last.sets.map(s => s.reps_completed)
   const carried = last.sets.map(s => onSet(main.name, s, row)?.n)
   const mixed = new Set(carried).size > 1

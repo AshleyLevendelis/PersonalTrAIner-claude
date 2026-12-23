@@ -62,7 +62,7 @@ console.log('\n2. Nothing unprompted while paused')
   }, f => (f.id === 'red_flag_checkin' ? String(f.data?.text) : 'A fact.'))
   const checkIn = { id: 'red_flag_checkin' as const, kind: 'red_flag_checkin' as const, subject: 'red-flag', state: '1', data: { text: 'how are you?' } }
   const hour = (h: number) => ({ minute: h * 60, now: Date.parse(`2026-11-16T${String(h).padStart(2, '0')}:00:00Z`) })
-  check('nothing unprompted while paused, and messages return on resume (the server: test:reach-out)', 'silent' in decideFor({ paused: true, ...hour(18) }) && 'finding' in decideFor(hour(18)))
+  check('nothing unprompted while paused, and messages return on resume (the server: test:reach-out)', 'silent' in decideFor({ paused: true, ...hour(18) }) && 'finding' in decideFor({ days: { '2026-11-16': { session: true, logged: true } }, ...hour(18) }))
   check('...except the one check-in after a red flag', (decideFor({ paused: true, redFlagCheckIn: checkIn }) as { text?: string }).text === 'how are you?')
   check('...the server reads the pause off the profile with the settings, and hands it to the decision', /pausedSince: typeof row\?\.plan_paused_since === 'string'/.test(read('supabase/functions/_shared/reach-out-reads.ts')) && /paused: !!settings\.pausedSince,/.test(read('supabase/functions/_shared/reach-out.ts')))
   const chat = read('src/components/ChatAssistant.tsx')
