@@ -66,7 +66,8 @@ export interface FactData {
   before_session: { session: string; lift: LiftSaid; sets: number; last: LastSaid; next: NextSaid; gentle?: boolean; far?: { got: number; fell: boolean; restWant?: number } | null; toGo?: number }
   week: { monday: string; done: number; planned: number; onPlan: boolean; bests: { on: string; words: string; count?: number; unit?: 'reps' | 'seconds' | 'metres' }[]; act: { k: 'stuck'; stuck: StuckSaid } | { k: 'near'; lift: LiftSaid; reps: number; goal: number } }
   block_done: { from: string; until: string; lift: LiftSaid; was: { words: string; reps: number }; now: { words: string; reps: number }; /** `lift`: the close variation the new block does in its place. */ next: { lift?: LiftSaid; words: string; low: number; high: number; about?: boolean } }
-  protein_low: Record<string, never>
+  /** `noSnack`: their plan has no snack to add one to, so nothing is offered that the app would then refuse. */
+  protein_low: { noSnack?: true }
 }
 export interface BestSaid { k: 'heaviest' | 'set' | 'belt' | 'reps' | 'hold'; words: string; count?: number; unit?: 'reps' | 'seconds' | 'metres' }
 export interface StuckSaid { lift: LiftSaid; weight: string; sessions: number; option: 'tell_effort' | 'add_a_rep' | 'step_down' | 'swap'; repsTop?: number | null; lighter?: string | null; easy?: 'search' | 'step' | 'reps_first' | 'hold' | null }
@@ -424,7 +425,7 @@ const BUILD: { [K in keyof FactData]: Build<K> } = {
   before_session: beforeSession,
   week,
   block_done: blockDone,
-  protein_low: () => ({ noticed: 'Protein has come in under your target on the last three days you logged.', means: 'A protein snack in the evening is an easy way to close the gap.', action: 'Want one added to your day?', names: ['protein'], keys: ['snack', 'evening', 'add'] }),
+  protein_low: d => d.noSnack ? { noticed: 'Protein has come in under your target on the last three days you logged.', means: 'One bigger protein portion a day is an easy way to close the gap.', action: "Make it tonight's dinner.", names: ['protein'], keys: ['bigger', 'dinner', 'portion', 'tonight'] } : ({ noticed: 'Protein has come in under your target on the last three days you logged.', means: 'A protein snack in the evening is an easy way to close the gap.', action: 'Want one added to your day?', names: ['protein'], keys: ['snack', 'evening', 'add'] }),
 }
 
 /** The messages that are not about a fact in the log (his 13 Nov lapse, 9 Nov birthday, 8 Oct welcome back). */
@@ -480,7 +481,7 @@ export function coachButtons(f: SaidFinding, ctx: SayContext): Dressed {
     case 'week': { const act = d.act as FactData['week']['act'] | undefined; return act?.k === 'stuck' && stuckOk(act.stuck) ? ask(stuckChips(act.stuck)) : NOTE }
     case 'not_logged': return ask(['I did it', 'Move it', 'Let it go'], 'exercise')
     case 'all_top': return d.effortKnown === false && !(d.next as NextSaid | undefined)?.choose && !(d.next as NextSaid | undefined)?.offer && (d.next as NextSaid | undefined)?.w?.k !== 'body' ? ask(['It felt easy', 'About right', 'It was too hard']) : NOTE
-    case 'protein_low': return ask(['Add a protein snack', 'Leave it'], 'nutrition')
+    case 'protein_low': return d.noSnack ? { ...NOTE, shortcut: 'nutrition' } : ask(['Add a protein snack', 'Leave it'], 'nutrition')
     case 'before_session': return f.forDate === ctx.today ? { chips: ['Short on time', 'Something hurts', "Can't today"], shortcut: 'exercise', asks: false } : { ...NOTE, chips: ['Got it', "Can't tomorrow"] }
     case 'comeback': return { ...NOTE, shortcut: 'exercise' }
     default: return NOTE

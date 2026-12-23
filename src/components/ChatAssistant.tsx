@@ -3683,6 +3683,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         if (n && (breakStatus.band !== 'none' || n.staleEased)) easedNote = `Your card had eased it after time off (${n.note}). If last time felt easy, going back is fine; if not, one session at the eased weight first is the safer step.`
       }
     }
+    // Another day is said by its date everywhere on the card: "Wednesday", said on a Wednesday, is next week's.
+    const justDay = justDayLabel(on.ref.date, activeSession.date)
     const payload: ExerciseDosePayload = { weekNumber: on.weekNumber, dayName: day.day, sayDay: on.sayDay, exIndex: target.exIndex, exerciseName: ex.name, sets, reps, kg, fromKg, easedNote, scope }
     // JUDGED AT EACH SCOPE IT OFFERS (SHOULD 7): Just today must pass its own stops; a stop that binds only later in the
     // block (from 28 weeks pregnant, say) takes Whole block off the card, with the reason, instead of refusing today.
@@ -3704,16 +3706,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       payload,
       preImage: mesocycle,
       diff: {
-        lead: ask(`change **${ex.name}** on ${on.sayDay}`),
+        lead: ask(`change **${ex.name}** on ${justDay ? dayAndDate(on.ref.date) : on.sayDay}`),
         rows,
         // THE COST FIRST (advise, then allow): the screen's own sentences, then what the scope means.
         implications: [
           ...trial.advice.map(text => ({ severity: 'warn' as const, text: on.say(text) })),
           ...(blockNote ? [{ severity: 'warn' as const, text: blockNote }] : []),
-          { severity: 'info' as const, text: blockNote ? `Just today changes ${on.sayDay}'s session only.` : `Just today changes ${on.sayDay}'s session only; whole block moves every later week of this block by the same step, so a lighter week stays lighter.` },
+          { severity: 'info' as const, text: blockNote ? `${justDay ?? 'Just today'} changes that session only.` : `${justDay ?? 'Just today'} changes that session only; whole block moves every later week of this block by the same step, so a lighter week stays lighter.` },
         ],
         reversible: true,
-        editable: [{ field: 'scope', options: blockNote ? ['today'] : ['today', 'permanent'], ...(justDayLabel(on.ref.date, activeSession.date) ? { labels: { today: justDayLabel(on.ref.date, activeSession.date)! } } : {}) }],
+        editable: [{ field: 'scope', options: blockNote ? ['today'] : ['today', 'permanent'], ...(justDay ? { labels: { today: justDay } } : {}) }],
       },
     }
   }

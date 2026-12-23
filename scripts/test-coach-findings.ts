@@ -7,7 +7,7 @@
 import { db, goodClient, plan, log, at, bw, belt, fresh, facts, finished, daysHeld, dayOn, dateOf, person, record, history, allSets, type Lift } from './coach-findings-world'
 import { setSupabaseClient } from '../src/lib/supabase'
 import { afterFindings, beforeFindings, otherFindings, liftSaid, type AheadFacts, type FinishedSession, type OtherFacts, type PlanFacts } from '../src/lib/coach-findings'
-import { coachSays, readPacket, type FactData } from '../src/lib/coach-says'
+import { coachButtons, coachSays, readPacket, type FactData } from '../src/lib/coach-says'
 import { buildPacket, packetKey, sendPacket } from '../src/lib/coach-packet'
 import { nextCards, nextSessionLines, todaysCardWeights, liveRowExercise, type CardWeightsReads } from '../src/lib/todays-card-weights'
 import { getLastSessionSets, lastSessionReader } from '../src/lib/set-log-store'
@@ -434,6 +434,12 @@ async function main() {
     check('its history not read: nothing', !one(await other(MO(9), { facts: { history: async () => { throw new Error('no answer') } } }), 'block_done') && !one(await other(MO(9), { facts: { history: undefined } }), 'block_done'))
     const eaten = (g: number[], from = 1) => ({ proteinTargetG: 160, eaten: Object.fromEntries(g.map((p, i) => [addDays(WE(6), -(from + i)), { protein: p, meals: 3 }])) })
     check('three logged days under 80%', !!one(await other(WE(6), { facts: eaten([100, 110, 127]) }), 'protein_low'))
+    {
+      const low = async (who: Partial<UserProfile>) => one(await other(WE(6), { who: { ...person(), ...who }, facts: eaten([100, 110, 127]) }), 'protein_low')!
+      const [with4, none3, asked3] = [await low({ meals_per_day: 4 }), await low({ meals_per_day: 3, include_snacks: false }), await low({ meals_per_day: 3, include_snacks: true })]
+      const asks = (f: Finding) => coachButtons(f, { today: WE(6) }).asks && /snack/.test(said(f, WE(6))!)
+      check('a snack is offered only where their plan has one to put it in; without, a bigger portion at dinner and nothing to say no to', asks(with4) && asks(asked3) && !asks(none3) && /dinner/.test(said(none3, WE(6))!) && !/snack|\?/.test(said(none3, WE(6))!), [with4, none3, asked3].map(f => said(f, WE(6))))
+    }
     check('one at 80%: nothing, and two days are not three', !one(await other(WE(6), { facts: eaten([100, 110, 128]) }), 'protein_low') && !one(await other(WE(6), { facts: eaten([100, 110]) }), 'protein_low'))
     check('three from last week are not now', !one(await other(WE(6), { facts: eaten([100, 110, 90], 4) }), 'protein_low'))
     check('eating very little, or a health turn in the chat: no food message', !one(await other(WE(6), { facts: { ...eaten([60, 60, 60]), foodQuiet: true } }), 'protein_low'))

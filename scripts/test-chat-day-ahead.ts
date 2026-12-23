@@ -28,7 +28,7 @@ check('2d. editDayFor writes into the week the ref is in', /mesocycle\.find\(x =
 
 console.log('§3 every edit builder writes the week of its day, never today\'s')
 const L = chat.split('\n')
-const starts = L.map((l, i) => (l.includes('const on = editDayFor(') ? i : -1)).filter(i => i >= 0)
+const starts = L.map((l, i) => (/(?:const|let) on = (?:.+ : )?editDayFor\(/.test(l) ? i : -1)).filter(i => i >= 0)
 let leaks: string[] = []
 for (const st of starts) {
   let en = st
@@ -38,7 +38,7 @@ for (const st of starts) {
   for (let i = st + 1; i < en; i++) if (/activeSession\.liveWeek/.test(L[i])) leaks.push(`${i + 1}: ${L[i].trim().slice(0, 80)}`)
 }
 // ELEVEN since 5 Dec 2026: the removal of a session he added (buildAddedSessionRemoveProposal) resolves its day the same way.
-check('3a. eleven builders found (the volume change and the added-session removal among them)', starts.length === 11, starts.length)
+check('3a. every builder found (the volume change, the added-session removal, and since 23 Dec 2026 the swap, the dose and the walk to a lift\'s next day)', starts.length === 12, starts.length)
 check('3b. none writes or reads today\'s week after resolving its day', leaks.length === 0, leaks)
 check('3c. a swap for another day carries its date for the receipt', /\.\.\.\(on\.ref\.date !== activeSession\.date \? \{ date: on\.ref\.date \} : \{\}\)/.test(chat))
 check('3d. the swap\'s one-day button is labelled with the day', /\.\.\.\(justDayLabel\(on\.ref\.date, activeSession\.date\) \? \{ labels: \{ today: justDayLabel\(on\.ref\.date, activeSession\.date\)/.test(chat))

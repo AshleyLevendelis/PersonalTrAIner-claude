@@ -45,6 +45,7 @@ import { prescriptionLookup, tirednessBuilding, lowProtein, type EatenProteinDay
 import { feelRun, type AnsweredSession } from './session-feel'
 import { dayBriefOf, mondayOfDate } from './days-ahead'
 import { weekIsOnPlan } from './consistency'
+import { hasSnackSlot } from './meal-generation'
 import { weekMainLift } from './exercise-week'
 import { addDays, daysBetween, dayNameOf } from './session-move'
 import { onLoadingWeeks, toProgressPoint, improved } from './block-review'
@@ -603,7 +604,7 @@ export async function otherFindings(p: PlanFacts, o: OtherFacts, given: CardWeig
   // Three days in the last week, the newest of them now: three from last month are not what is happening.
   const logged = Object.entries(o.eaten ?? {}).filter(([d, v]) => d < p.today && v.meals > 0).map(([d]) => d).sort().slice(-3)
   if (low && logged.length === 3 && daysBetween(logged[2], p.today) <= 2 && daysBetween(logged[0], p.today) <= 7) {
-    out.push(finding('protein_low', { kind: 'other', subject: 'protein', state: mondayOfDate(p.today), data: {} }))
+    out.push(finding('protein_low', { kind: 'other', subject: 'protein', state: mondayOfDate(p.today), data: hasSnackSlot(p.profile) ? {} : { noSnack: true } }))
   }
   return out
 }

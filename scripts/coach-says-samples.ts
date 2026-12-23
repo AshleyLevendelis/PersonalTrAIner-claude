@@ -93,4 +93,5 @@ export const SAMPLES: Sample[] = [
   s('a block done, more reps', 'block_done', { from: TODAY, until: '2026-11-11', lift: SQUAT, was: { words: '80kg', reps: 6 }, now: { words: '80kg', reps: 9 }, next: { words: '85kg', low: 4, high: 6, about: true } }, { optional: ['next.about'] }),
   s('a block done, and another lift takes over', 'block_done', { from: TODAY, until: '2026-11-11', lift: SQUAT, was: { words: '80kg', reps: 6 }, now: { words: '87.5kg', reps: 6 }, next: { lift: lift('Front Squat', 'front squat', 'front squat'), words: '70kg', low: 4, high: 6, about: true } }, { today: '2026-11-07', optional: ['next.about', 'next.lift'] }),
   s('protein low', 'protein_low', {}),
+  s('protein low, no snack on their plan', 'protein_low', { noSnack: true }, { optional: ['noSnack'] }),
 ]
