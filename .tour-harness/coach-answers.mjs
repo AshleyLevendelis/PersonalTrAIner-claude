@@ -59,17 +59,33 @@ const lifts = d0 => (d0?.exercises ?? []).filter(e => e.tier !== 'tier_0_primer'
 const setsOf = (dayPlan, n, hm) => lifts(dayPlan).flatMap(e => Array.from({ length: e.sets }, (_, i) => ({ id: `s${n}-${e.id}-${i}`, user_id: PID, session_id: `s${n}`, date: day(n), exercise_id: e.id, exercise_name: e.name, set_number: i + 1, weight_kg: e.kg ?? 0, reps_completed: Number(String(e.reps).split(/[-–]/).pop()), is_bodyweight: e.kg == null, is_warmup: false, drop_index: 0, completed_at: stamp(n, hm), unit: 'kg', rpe: null })))
 const row = (n, hm, d0) => ({ id: `s${n}`, profile_id: PID, date: day(n), day: d0.focus, is_completed: true, started_at: stamp(n, hm), finished_at: stamp(n, hm) })
 
+/** One tap on one of the coach's own messages: what came back, as he reads it. The label over his bubbles is left out. */
 async function walk(name, { f, at = stamp(0, '11:00'), clock = '12:00', rows = {}, chip, proposal, reply = '' }) {
   const m = message(f, at)
   await open({ ...rows, chat_messages: [talked, m.row] }, proposal ? { reply, proposal: { kind: proposal.kind, rawArgs: { ...proposal.args, origin_verbatim_quote: chip } } } : { reply: reply || 'Sure.' }, clock)
   const n = (await cards()).length
   const ok = await tapChip(chip)
-  await until(async () => (await ev('window.__asked.length')) > 0, v => v === true, 24)
-  await wait(3500)
+  const asked = await until(() => ev('window.__asked[0] ?? null'), v => v !== null, 24)
+  await until(async () => proposal ? (await cards()).length > n : /./.test((await last()) ?? ''), v => v === true, 20)
+  await wait(700)
   const c = await cards()
-  console.log(`\n== ${name}\n   ${m.content}\n   [${chip}] tapped=${ok}\n   card: ${c.length > n ? c[c.length - 1].slice(0, 420) : '-'}\n   last: ${(await last())?.slice(-420)}`)
-  return { card: c.length > n ? c[c.length - 1] : null, said: await last(), asked: await ev('window.__asked') }
+  const card = c.length > n ? c[c.length - 1] : ''
+  if (process.env.SHOW) console.log(`\n== ${name}\n   ${m.content}\n   [${chip}] tapped=${ok}\n   card: ${card || '-'}\n   last: ${await last()}`)
+  // The tap goes to the coach as his words, with the message it answers in front of it.
+  check(`${name}: "${chip}" is on the message and reaches the coach as an answer to it`, ok === true && asked?.message === chip && String(asked?.last?.content ?? '').startsWith(m.content.slice(0, 40)), asked)
+  return { card, said: (await last()) ?? '', asked, content: m.content }
 }
+const press = async label => { await ev(`(() => { const b = [...document.querySelectorAll('button')].filter(b => (b.textContent || '').trim() === ${JSON.stringify(label)}).pop(); if (!b) return false; b.scrollIntoView({ block: 'center' }); b.click(); return true })()`); await wait(1500) }
+const say = async text => {
+  await ev(`(() => { const t = document.querySelector('textarea'); (${setValue})(t, ${JSON.stringify(text)}) })()`)
+  await wait(250)
+  await ev(`(() => { const b = [...document.querySelectorAll('button')].find(b => /^send/i.test(b.getAttribute('aria-label') || '')); if (b) b.click() })()`)
+  await until(() => ev('window.__asked.length'), v => v > 0, 24)
+  await wait(2500)
+}
+const setValue = `(el, v) => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })) }`
+/** The log for one lift on one day, as the database holds it. */
+const setsIn = (n, name) => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(l => l.date === ${JSON.stringify(day(n))} && l.exercise_name === ${JSON.stringify(name)}).sort((a, b) => a.set_number - b.set_number).map(l => l.reps_completed)`)
 
 const today = plan.find(x => x.day === weekday(0)), fri = plan.find(x => x.day === weekday(2)), mon = plan.find(x => x.day === weekday(-2))
 const load = (words, way = 'up') => ({ w: { k: 'load', words }, way, low: 8, high: 10 })
@@ -78,16 +94,79 @@ const doneToday = { exercise_set_logs: setsOf(today, 0, '10:30'), workout_sessio
 const doneMon = { exercise_set_logs: setsOf(mon, -2, '10:30'), workout_sessions: [row(-2, '11:00', mon)] }
 const allTop = l => ({ id: 'all_top', kind: 'after', data: { lift: said(l.name), sets: 3, top: 13, next: load('50kg'), effortKnown: false } })
 const stuck = (l, more) => ({ id: 'stuck_lift', kind: 'other', data: { lift: said(l.name), weight: `${l.kg}kg`, sessions: 3, repsTop: 11, ...more } })
-await walk('A all top, today, plural lift', { f: allTop(row1), rows: doneToday, chip: 'It felt easy', proposal: { kind: 'propose_lift_effort', args: { lift: `the ${said(row1.name).on}s`, felt: 'It felt easy' } } })
-await walk('B stuck, last done Monday, no date', { f: stuck(squat, { option: 'add_a_rep' }), rows: doneMon, chip: 'It feels too heavy', proposal: { kind: 'propose_lift_effort', args: { lift: said(squat.name).on + 's', felt: 'It feels too heavy' } } })
-await walk('C stuck, drop it, not today', { f: stuck(squat, { option: 'step_down', lighter: '57.5kg' }), rows: doneMon, chip: 'Drop it to 57.5kg', proposal: { kind: 'propose_exercise_dose', args: { exercise: said(squat.name).on, weight_kg: 57.5 } } })
-await walk('C2 drop it, today and already done', { f: stuck(row1, { option: 'step_down', lighter: '45kg' }), rows: doneToday, chip: 'Drop it to 45kg', proposal: { kind: 'propose_exercise_dose', args: { exercise: said(row1.name).on, weight_kg: 45 } } })
 const before = (l, d0, forDate) => ({ id: 'before_session', kind: 'before', forDate, data: { session: d0.focus, lift: said(l.name), sets: 3, last: { when: 'last', w: { k: 'load', words: `${l.kg}kg` }, reps: [9, 9, 8] }, next: load(`${l.kg}kg`, 'same') } })
-await walk('E cant today', { f: before(row1, today, day(0)), chip: "Can't today", proposal: { kind: 'propose_session_move', args: { from_date: day(0) } } })
-await walk('F not logged Monday: move', { f: { id: 'not_logged', kind: 'other', forDate: day(-1), data: { session: mon.focus } }, chip: 'Move it', proposal: { kind: 'propose_session_move', args: { from_date: day(-2) } } })
-await walk('G not logged today: let it go', { f: { id: 'not_logged', kind: 'other', forDate: day(0), data: { session: today.focus } }, clock: '16:00', at: stamp(0, '15:00'), chip: 'Let it go', proposal: { kind: 'propose_missed_session', args: { date: day(0) } } })
-await walk('H trim', { f: { id: 'class_clash', kind: 'before', forDate: day(0), data: { activity: 'Muay Thai', when: 'day_before', lift: said(row1.name) } }, chip: "Trim today's session", proposal: { kind: 'propose_session_shorten', args: { minutes: 0 } } })
-await walk('I lighten next', { f: { id: 'too_hard', kind: 'other', data: { from: 'lifts', times: 3 } }, chip: 'Lighten my next session', proposal: { kind: 'propose_volume_change', args: { day: 'Friday', direction: 'lighter', scope: 'today' } } })
-await walk('J snack', { f: { id: 'protein_low', kind: 'other', data: {} }, clock: '18:00', at: stamp(0, '17:30'), chip: 'Add a protein snack', proposal: { kind: 'propose_meal_addition', args: { meal_slot: 'snack', name: 'Greek yoghurt and berries', ingredients: ['200g fat-free Greek yoghurt', '80g blueberries'] } } })
-await shoot('coach-answers-snack')
-await finish('done')
+const L = l => l.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const lower = kg => Math.round((kg - 2.5) * 10) / 10
+
+console.log('\n1. How a lift felt')
+{
+  const a = await walk('1a. every set at the top, done today', { f: allTop(row1), rows: doneToday, chip: 'It felt easy', proposal: { kind: 'propose_lift_effort', args: { lift: `the ${said(row1.name).on}s`, felt: 'It felt easy' } } })
+  check('1b. the offer is for the lift the message named, on today, as too easy', new RegExp(`put ${L(row1)} down as too easy`).test(a.card), a.card)
+  const b = await walk('1c. a stuck lift last done on Monday, no day said', { f: stuck(squat, { option: 'add_a_rep' }), rows: doneMon, chip: 'It feels too heavy', proposal: { kind: 'propose_lift_effort', args: { lift: said(squat.name).on + 's', felt: 'It feels too heavy' } } })
+  check('1d. the offer is for the day he last did it, said by its date', new RegExp(`put ${L(squat)} on ${weekday(-2)} \\d+ \\w+ down as too hard`).test(b.card), b.card)
+}
+
+console.log('\n2. "Drop it to ..."')
+{
+  const kg = lower(squat.kg)
+  const c = await walk('2a. on a day without the lift', { f: stuck(squat, { option: 'step_down', lighter: `${kg}kg` }), rows: doneMon, chip: `Drop it to ${kg}kg`, proposal: { kind: 'propose_exercise_dose', args: { exercise: said(squat.name).on, weight_kg: kg } } })
+  check('2b. the next session that holds it, by its date, at the weight in the message', new RegExp(`change ${L(squat)} on ${weekday(5)}\\?`).test(c.card) && c.card.includes(`→ ~${kg}kg`) && new RegExp(`Just ${weekday(5)} \\d+ \\w+`).test(c.card), c.card)
+  const kg1 = lower(row1.kg)
+  const e = await walk("2c. today's lift, its sets just done, trained once a week", { f: stuck(row1, { option: 'step_down', lighter: `${kg1}kg` }), rows: doneToday, chip: `Drop it to ${kg1}kg`, proposal: { kind: 'propose_exercise_dose', args: { exercise: said(row1.name).on, weight_kg: kg1 } } })
+  check('2d. next week\'s, never the session just done', new RegExp(`Just ${weekday(0)} \\d+ \\w+`).test(e.card) && !/Just today Whole/.test(e.card) && e.card.includes(`→ ~${kg1}kg`), e.card)
+  await press(`Just ${weekday(0)} ${Number(day(7).slice(8))} ${new Date(`${day(7)}T12:00:00`).toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3)}`)
+  check('2e. ...and the tap makes the change', /Done|Changed|now/i.test(await last()) && !/couldn.t|nothing has changed/i.test(await last()), await last())
+}
+
+console.log('\n3. Moving, missing, trimming, lightening')
+{
+  const t = await walk('3a. today is out', { f: before(row1, today, day(0)), chip: "Can't today", proposal: { kind: 'propose_session_move', args: { from_date: day(0) } } })
+  check('3b. today\'s session is offered a free day ahead', new RegExp(`put ${weekday(0)}'s ${today.focus.replace(/[&]/g, '\\&')} on \\w+day`).test(t.card), t.card)
+  const y = await walk('3c. a session not logged: move it', { f: { id: 'not_logged', kind: 'other', forDate: day(-1), data: { session: mon.focus } }, chip: 'Move it', proposal: { kind: 'propose_session_move', args: { from_date: day(-2) } } })
+  check('3d. that session, not today\'s', y.card.includes(`${weekday(-2)}'s ${mon.focus}`), y.card)
+  const g = await walk('3e. let it go', { f: { id: 'not_logged', kind: 'other', forDate: day(0), data: { session: today.focus } }, clock: '16:00', at: stamp(0, '15:00'), chip: 'Let it go', proposal: { kind: 'propose_missed_session', args: { date: day(0) } } })
+  check('3f. marked missed for that day, with the move beside it', new RegExp(`mark ${weekday(0)}'s .* as missed`).test(g.card), g.card)
+  const h = await walk('3g. trim today', { f: { id: 'class_clash', kind: 'before', forDate: day(0), data: { activity: 'Muay Thai', when: 'day_before', lift: said(row1.name) } }, chip: "Trim today's session", proposal: { kind: 'propose_session_shorten', args: { minutes: 0 } } })
+  check('3h. the short version, main lift whole', /Your main lift — every set of it/.test(h.card) && /Exercises: \d+ → \d+/.test(h.card), h.card)
+  const l = await walk('3i. the next session lighter', { f: { id: 'too_hard', kind: 'other', data: { from: 'lifts', times: 3 } }, chip: 'Lighten my next session', proposal: { kind: 'propose_volume_change', args: { day: weekday(2), direction: 'lighter', scope: 'today' } } })
+  check('3j. that one session, once, and it is not called today', new RegExp(`make ${weekday(2)} lighter, just this once`).test(l.card) && !/today/i.test(l.card), l.card)
+  const p = await walk('3k. a protein snack', { f: { id: 'protein_low', kind: 'other', data: {} }, clock: '18:00', at: stamp(0, '17:30'), chip: 'Add a protein snack', proposal: { kind: 'propose_meal_addition', args: { meal_slot: 'snack', meal_name: 'Greek yoghurt and berries', ingredients: ['200g fat-free Greek yoghurt', '80g blueberries'] } } })
+  check('3l. a snack to approve, or the app\'s own reason; never silence', p.card.length > 0 || /yoghurt|snack/i.test(p.said), [p.card, p.said])
+}
+
+console.log('\n4. Answers with no card')
+{
+  const q = 'How long have you got?\n[QUICK_REPLIES: "20 minutes" | "30 minutes" | "Just the main lift"]'
+  const a = await walk('4a. short on time', { f: before(row1, today, day(0)), chip: 'Short on time', reply: q })
+  const offered = await ev(`[...document.querySelectorAll('[data-testid="chat-quick-replies"] button')].map(b => b.innerText.trim())`)
+  check('4b. the question and its answers, one tap each', /How long have you got\?/.test(a.said) && ['20 minutes', '30 minutes', 'Just the main lift'].every(x => offered.includes(x)), [a.said, offered])
+  const b = await walk('4c. a session he did and never logged', { f: { id: 'not_logged', kind: 'other', forDate: day(-1), data: { session: mon.focus } }, chip: 'I did it', reply: 'Nice one. What did you get on the squats: sets, reps and weight?' })
+  check('4d. it is asked about, and nothing is written off the plan', /sets, reps and weight/.test(b.said) && b.card === '' && (await ev('(window.__fakeDb.exercise_set_logs ?? []).length')) === 0, b.said)
+  check('4e. the coach is told its own last message, and no time of day nobody gave it', /^last one /.test(b.asked?.own ?? '') && b.asked?.usual !== 'morning' && !('preferred_time' in (b.asked?.profile ?? {})), [b.asked?.own, b.asked?.usual])
+}
+
+console.log('\n5. "That\'s wrong, I did 8 not 5"')
+{
+  const fell = l => ({ id: 'short_set', kind: 'after', data: { lift: said(l.name), last: 5, short: 3, low: 8, fell: true, rest: null, next: load(`${l.kg}kg`, 'same') } })
+  const with5 = rows => ({ ...rows, exercise_set_logs: rows.exercise_set_logs.map((x, i, all) => (x.exercise_id === all.find(y => y.date === x.date).exercise_id && x.set_number === Math.max(...all.filter(y => y.exercise_id === x.exercise_id).map(y => y.set_number)) ? { ...x, reps_completed: 5 } : x)) })
+  const first = { today: lifts(today)[0], mon: lifts(mon)[0] }
+  const words = "that's wrong, I did 8 not 5"
+  const reply = (l, date) => ({ reply: '', logWorkout: { corrects_previous: true, ...(date ? { date } : {}), entries: [{ raw_text: words, exercise_phrase: said(l.name).on, sets_phrase: '8 reps' }] } })
+  const go5 = async (l, rows, n, date) => {
+    await open({ ...with5(rows), chat_messages: [talked, message(fell(l), stamp(0, '11:30')).row] }, reply(l, date), '12:00')
+    const was = await setsIn(n, l.name)
+    await say(words)
+    return { was, now: await setsIn(n, l.name) }
+  }
+  const t = await go5(first.today, doneToday, 0)
+  const only = (a, b) => a.length === b.length && a.length > 1 && a.filter((x, i) => x !== b[i]).length === 1 && a[a.length - 1] === 5 && b[b.length - 1] === 8
+  check('5a. today: the one set changes, 5 to 8, and no other', only(t.was, t.now), t)
+  check('5b. it says so, with the set', /Set \d+: 5 → 8 reps/.test(await ev('document.body.innerText')), await last())
+  await shoot('coach-answers-correction.png')
+  await press('Undo')
+  check('5c. Undo puts it back', JSON.stringify(await setsIn(0, first.today.name)) === JSON.stringify(t.was), await setsIn(0, first.today.name))
+  const p = await go5(first.mon, doneMon, -2, day(-2))
+  check('5d. an earlier day: the same one set on THAT day, none added', only(p.was, p.now) && (await setsIn(0, first.mon.name)).length === 0, p)
+}
+
+await finish('his answers to the coach\'s own messages each reach the right lift, day and number')

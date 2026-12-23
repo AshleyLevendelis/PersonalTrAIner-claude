@@ -52,7 +52,7 @@ console.log('\n[3] "That\'s wrong, I did 8 not 5" changes one set')
     ['8 not 5 on the pulldown', 'Lat Pulldown 2 = 8'], ['my last squat set was 6 not 5', 'Barbell Squats 2 = 6'], ['squat set 1 was 6, not 5', 'Barbell Squats 1 = 6'], ['squat set 2 was 6, not 5', 'Barbell Squats 2 = 6'],
     ['squats were 6 not 5', 'asked'],
     // Not this kind of correction, or a lift nobody logged: the ordinary road reads it.
-    ['it was 85kg not 80kg', 'null'], ['8kg not 5kg', 'null'], ['3 sets not 4', 'null'], ['I did 8', 'null'], ['8 not 5 on the curls', 'null'], ['8 not 4', 'null'], ['the hang was 8 not 5', 'null'],
+    ['it was 85kg not 80kg', 'null'], ['8kg not 5kg', 'null'], ['8 not 5kg on the bench', 'null'], ['3 sets not 4', 'null'], ['I did 8', 'null'], ['8 not 5 on the curls', 'null'], ['8 not 4', 'null'], ['the hang was 8 not 5', 'null'],
   ]
   const off = CORPUS.filter(([s, want]) => got(s) !== want).map(([s, want]) => `${s}: ${got(s)}, not ${want}`)
   check(`the set with the number he says is wrong, on the lift he names or the message named (${CORPUS.length} ways)`, off.length === 0, off)

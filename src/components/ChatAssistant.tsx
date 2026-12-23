@@ -183,7 +183,7 @@ import { cn } from '@/lib/utils'
 import { parseWorkoutEntries, resolveExerciseName, type ParsedSetGroup, type WorkoutEntryInput } from '@/lib/set-parse'
 import { resolveExerciseOnSession } from '@/lib/swap-target'
 import { banBlastRadius, banConfirmLines } from '@/lib/screen-ban'
-import { sessionRefForDayArg, sessionRefFromCell, editTarget, sayDayIn, type SessionRef } from '@/lib/session-ref'
+import { sessionRefForDayArg, sessionRefForPlanDay, sessionRefFromCell, editTarget, sayDayIn, type SessionRef } from '@/lib/session-ref'
 import { removeExerciseFromSession, moveExerciseInSession, addExerciseToSession, isAddedSession, removeAddedSession, deleteAddedSessionQuestion, ADDED_SESSION_PREFIX } from '@/lib/session-edit'
 import { removeRoute } from '@/lib/remove-route'
 import { waterAmountIn } from '@/lib/water-units'
@@ -1601,14 +1601,27 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const ref = sessionRefForDayArg(dayArgInHisWords(dayArg, saidThisTurn.current, activeSession.date), { todayDate: activeSession.date, cells: dayCells, weekNumber: activeSession.liveWeek })
     return !('refusal' in ref) && ref.date === activeSession.date
   }
+  /** This weekday a week on, straight from the plan: the strip's cells stop at six days ahead, and a lift trained once a
+   *  week, its sets just done, next comes up on the seventh. */
+  const aWeekFromToday = (): Extract<EditDay, { ok: true }> | null => {
+    const d = new Date(`${activeSession.date}T12:00:00`)
+    d.setDate(d.getDate() + 7)
+    const date = getLocalDateString(d)
+    const at = planDaysForDate(date, activeSession.date, liveWeekDays, mesocycle, planCreatedAt ?? profile.created_at)
+    const inWeek = mesocycle.find(w => w.week_number === at.week)
+    const row = inWeek?.days.find(x => x.day === d.toLocaleDateString('en-US', { weekday: 'long' }))
+    if (!inWeek || !row) return null
+    const ref = sessionRefForPlanDay({ date, planDayName: row.day, session: row, weekNumber: inWeek.week_number })
+    return { ok: true, day: row, sayDay: row.day, ref, say: text => sayDayIn(text, ref), week: inWeek, weekNumber: inWeek.week_number }
+  }
   /** The first day after today, within the coming week, whose session holds this lift: resolved as every edit is. */
   const nextDayHolding = (exerciseArg: string, week: MesocycleWeek): { on: Extract<EditDay, { ok: true }>; exIndex: number } | null => {
     for (let i = 1; i <= 7; i++) {
       const d = new Date(`${activeSession.date}T12:00:00`)
       d.setDate(d.getDate() + i)
       const weekday = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase()
-      const on = editDayFor(i === 7 ? `next ${weekday}` : weekday, week)
-      if (!on.ok) continue
+      const on = i === 7 ? aWeekFromToday() : editDayFor(weekday, week)
+      if (!on?.ok) continue
       const t = resolveExerciseOnSession({ exerciseArg, sayDay: on.sayDay, planDayName: on.day.day, exercises: on.day.exercises })
       if (t.ok) return { on, exIndex: t.exIndex }
     }
@@ -4847,7 +4860,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       payload: { dayName: day.day, sayDay: on.sayDay, direction, weekNumbers, scope: todayOnly ? 'today' : 'ongoing', reason: typeof rawArgs.reason === 'string' ? rawArgs.reason : undefined },
       preImage: mesocycle,
       diff: {
-        lead: ask(`make ${on.sayDay} ${direction}${todayOnly ? ' just for today' : ''}`),
+        lead: ask(`make ${on.sayDay} ${direction}${!todayOnly ? '' : on.ref.date === activeSession.date ? ' just for today' : ', just this once'}`),
         rows,
         implications,
         rationale: typeof rawArgs.reason === 'string' ? rawArgs.reason : undefined,
