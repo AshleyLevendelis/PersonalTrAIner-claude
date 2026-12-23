@@ -478,7 +478,8 @@ async function main() {
     usual(); log(MO(6), BENCH, at(80, 8, 8, 3), { gaps: 90 })
     const days = daysHeld(M, MO(6))
     const all = [...await after(MO(6)), ...await before(addDays(MO(6), -1), { plan: { trainedDates: [MO(5)] }, ahead: {} }), ...await before(MO(6), { plan: { trainedDates: [MO(5)] }, ahead: { sleep: { nights: 2, since: MO(6), line: '' }, resting: { above: 7, usual: 54, since: MO(6), line: 'heart' } } }),
-      { id: 'easy_ran_hard', kind: 'after', subject: 'cardio', state: 'k', data: { line: 'your heart rate averaged 172' } } as Finding]
+      { id: 'easy_ran_hard', kind: 'after', subject: 'cardio', state: 'k', data: { line: 'your heart rate averaged 172' } } as Finding,
+      ...await (async () => { usual(); log(MO(6), DB, at(24, 10, 10, 10), { effort: 'right' }); return after(MO(6)) })()]
     const usualTime = { zone: 'Europe/London', zoneSince: null, usual: { Monday: { min: 1080, basis: 'learnt' as const }, Tuesday: null } }
     const packet = buildPacket({ now: Date.parse(`${MO(6)}T19:31:00Z`), today: MO(6), usual: usualTime, days, findings: all, foodQuiet: true })
     const wire = JSON.stringify(packet)
@@ -486,6 +487,7 @@ async function main() {
     check('sleep, resting heart rate and an easy session\'s heart rate never do', all.some(f => f.id === 'short_nights') && all.some(f => f.id === 'raised_rhr') && packet.findings.length > 2 && !/sleep|short_nights|heart|raised|rhr|easy_ran/i.test(wire), wire.match(/sleep|short_nights|heart|raised|rhr|easy_ran/i))
     const read = readPacket({ asOf: 'old', coach: JSON.parse(wire) })!
     check('the server reads back the same facts, days and times', sorted(read.findings) === sorted(packet.findings) && JSON.stringify(read.days) === JSON.stringify(packet.days) && JSON.stringify(read.usual) === JSON.stringify(usualTime.usual) && read.foodQuiet && read.at === Date.parse(packet.at), read)
+    check('an accessory\'s small win is still one when it arrives, so the server holds it to one a week as well', packet.findings.some(f => f.id === 'all_top' && f.small === true) && read.findings.some(f => f.id === 'all_top' && f.small === true) && read.findings.filter(f => f.small).length === packet.findings.filter(f => f.small).length)
     check('...and says the same words', packet.findings.every((f, i) => coachSays(f as Finding, { today: MO(6) }) === coachSays(read.findings[i], { today: MO(6) })))
     check('yesterday to a week ahead, a rest day as nothing planned', Object.keys(packet.days).sort()[0] === addDays(MO(6), -1) && Object.keys(packet.days).length === 9 && packet.days[MO(6)].session === 'Push' && packet.days[addDays(MO(6), 1)].session === null, packet.days)
     check('a packet that is not one is null; a bad fact in a good one is dropped', readPacket(null) === null && readPacket({ days: {} }) === null && readPacket({ coach: { v: 1 } }) === null

@@ -261,6 +261,29 @@ and that message takes the day's `before` place at any hour. If the app stays sh
 
 ---
 
+### Changed after reading the first four-week simulation (the lead's decisions, 23 Dec 2026; these win over the text above and below)
+
+1. **A best is news or it is not said.** Only when he lifted past what the card asked on a main lift, or beat the record by
+   two ordinary steps or more; one in any 7 days, whichever message names it. The plan's own step up is not one.
+2. **Every set at the top outranks a best**, and one message says both. It is said once a fortnight about a lift, and
+   about an accessory once a week at most and never into a lighter week.
+3. **The same shape never twice running.** `coach-says.ts` gives each frequent message two or three whole sentences with
+   the same facts; `coach-decide.ts shapeOrder` takes the one used longest ago. The shape is kept with the message.
+4. **No comeback while today's session may still come** (usual time not past, or not known). It waits, up to day 9.
+5. **Short nights or a raised resting heart rate after the evening heads-up has gone** are one of the others: open app only,
+   before the session.
+6. **A usual time is tight:** four sessions in five within an hour of the middle one, that weekday's own, else its group's.
+7. **A deleted session is not asked about.** Deleting takes the row, so `notification_switches.deleted_sessions` keeps the
+   date for a week (`withSessionDeleted`; the app calls it at step 7, on the delete and on its Undo).
+8. **The lighter week is said once** before a session; after one, "Next week is lighter, so it's 42.5kg".
+9. **A new block is said once.** The block's own message goes from the weekend before it, and names the close variation when
+   the new block hands the lift's day to one. A heads-up about the lift it named stays quiet.
+10. **After a last set two or more reps under the range: one more rep on that set**, in the message after it and the next
+    heads-up, on the way back to the reps the card asks for; or the full rest, where the log showed a short one.
+11. No other message on a day that has had two.
+
+---
+
 ## 3. The facts, in order
 
 Safety is not a message: the red-flag quiet is silence plus its one check-in. One finding is picked: the first below that

@@ -68,6 +68,10 @@ console.log('\n[1c] The same facts in more than one shape')
   none('...and what it is about, by the lift\'s name or the session\'s', often.flatMap(s => shapes(s.name).filter(x => { const p = coachParts(s.f, { today: s.today })!, t = say(x)!.toLowerCase(); return !p.names.some(n => t.includes(n.toLowerCase())) || !p.keys.some(k => t.includes(k.toLowerCase())) }).map(x => `${x.name}: ${say(x)}`)))
   const opening = (t: string) => t.split(' ').slice(0, 3).join(' ')
   none('no two shapes open the same way', often.filter(s => new Set(shapes(s.name).map(x => opening(say(x)!))).size !== shapes(s.name).length).map(s => shapes(s.name).map(x => say(x))).map(x => x.join(' / ')))
+  const every = (name: string, re: RegExp, not = false) => shapes(name).every(x => re.test(say(x)!) !== not)
+  check('where the log showed a short rest, every shape gives the rest as the thing to do', every('before: ...on a short rest', /take the full 2 minutes' rest before it/i) && every('short set, short rest', /the full 2 minutes' rest/))
+  check('a new block already spoken of is not announced again in any shape, and one that is not is in all of them', every('before: a new block already spoken of', /new block/, true) && every('before: a new block', /new block/))
+  check('reps still to find are counted aloud in one of them', shapes('before: two reps off going up').some(x => /two reps off going up/.test(say(x)!)))
   check('a shape that is not there is no sentence, and a fact with a part missing has none in any', say({ ...SAMPLES[0], f: { ...SAMPLES[0].f, shape: 2 } }) === null && [0, 1, 2].every(shape => coachSays({ ...SAMPLES.find(s => s.name === 'before: a step up, today')!.f, shape, data: { ...SAMPLES.find(s => s.name === 'before: a step up, today')!.f.data, last: null } }, { today: TODAY }) === null))
 }
 

@@ -2,6 +2,40 @@
 
 Newest first. One line each.
 
+- [ ] **COACH MESSAGES: WHAT THE FOUR-WEEK SIMULATION SHOWED, FIXED 23 Dec 2026 on `claude/coach-messages`. NOT merged, not
+  deployed; the app's side (step 7) is still not wired. Ashley reads the three new transcripts first.** Read in order, the
+  first ones were still what he complained of: 15 of 17 messages after a session were "X for N on Y is your heaviest yet".
+  The eleven decisions are the lead's, listed in `docs/plans/coach-messages-that-coach.md` before section 3. In short: a best
+  only past the card or two steps over the record, once a week; every set at the top first, with the best in the same
+  message; two or three shapes a sentence, never the same twice running; no comeback with today's session ahead; short
+  nights reach an early trainer; a deleted session is not asked about; the lighter week and a new block are said once; one
+  more rep after a set that fell far.
+  CSCS BASIS (mine). *Two steps:* a planned +2.5 kg done as planned is the programme, and praise for it every session says
+  nothing; two steps, or more than the card asked, is something he did. *One more rep:* after a set 2+ reps under its
+  range the next reachable target is one more on that set; the range on every set is where it leads. The weight is the
+  card's, and so are the reps it heads for. *A usual time:* four in five sessions within an hour of the middle one. On
+  4,000 made-up people of each kind, somebody training at any hour passes 0 to 2 times in 100 (17 to 55 under the old
+  "half within 90 minutes") and somebody within 25 minutes of their hour 94 to 100; within 35 minutes, 73 to 94, and
+  those are told the evening before, which assumes nothing. *A first session on a lift* may now say every set was at the top (its
+  card answers it); it is still never called short.
+  MINE, beyond the eleven: no other message on a day that has had two; an accessory's all-at-the-top once a week, behind a
+  best, and never into a lighter week; the block's message from the weekend before the new block, naming the close
+  variation that takes over the lift's day (it had been silent whenever the lift rotated, which is most blocks past
+  beginner); no block message where the card opens the lift lighter for the same reps; the comeback waits to day 9, so a
+  six-day trainer still has a rest day for it to land on.
+  FOUND AND FIXED: two findings may share a point (the week with its best, and without), and both senders looked the
+  finding up again by point, so the second one's message was written from the first one's facts; the decision now carries
+  its own finding. An accessory's "small win" mark was dropped on its way to the server, so the phone said what the app
+  had held back.
+  THE MADE-UP PEOPLE CHANGED TOO, so the two sets of transcripts are not like for like: their reps now vary (they were 7, 7,
+  7 and 6 every session), Priya and Jo each have one session at the top, and Sam's two short nights fall on a training day.
+  FOR THE LEAD, the card and the message: after the short deadlift set the card holds the weight and asks for 6 on every
+  set; after the short chin-ups its line says every set at 8 moves him on. Neither says "one more rep". The messages take
+  the card's weight and name its 6 as where the rep leads, so nothing contradicts it, but the box beside that set still
+  shows more than one more rep.
+  VERIFIED: GATES. NOT verified: the live model's own wording, a real person's log, a phone. RED, not new: `test:bundle`
+  "everything together", 4,587 of 4,586 kB, the same before this work.
+
 - [ ] **COACH MESSAGES THAT COACH, STEPS 5-6 OF 9 (the server; four weeks simulated), BUILT 23 Dec 2026 on
   `claude/coach-messages`. NOT merged, not deployed. Ashley reads the three transcripts first.** The hourly run now calls
   `coach-decide` (the app's own file, copied) over the phone's packet and live reads (`reach-out.ts`,
