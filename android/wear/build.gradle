@@ -50,6 +50,22 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+    // QA ONLY (Robolectric): the real screens and services on the JVM.
+    testOptions {
+        unitTests {
+            includeAndroidResources = true
+            all {
+                maxHeapSize = '3g'
+                maxParallelForks = 1
+                systemProperty 'robolectric.offline', 'true'
+                systemProperty 'robolectric.dependency.dir', System.getenv('ROBO_JARS') ?: ''
+                systemProperty 'robolectric.pixelCopyRenderMode', 'hardware'
+                systemProperty 'qa.out', System.getenv('QA_OUT') ?: "${buildDir}/qa"
+                testLogging { events 'failed'; exceptionFormat 'full'; showStandardStreams = false }
+                outputs.upToDateWhen { false }
+            }
+        }
+    }
 }
 
 dependencies {
@@ -70,4 +86,10 @@ dependencies {
     implementation "androidx.wear:wear:1.3.0"
     implementation "androidx.activity:activity:$androidxActivityVersion"
     compileOnly "com.google.android.wearable:wearable:2.9.0"
+
+    testImplementation "junit:junit:$junitVersion"
+    testImplementation "org.robolectric:robolectric:4.16.1"
+    testImplementation "androidx.test:core:1.7.0"
+    testImplementation "org.mockito:mockito-core:5.14.2"
+    debugImplementation "androidx.wear.tiles:tiles-renderer:1.4.1"
 }
