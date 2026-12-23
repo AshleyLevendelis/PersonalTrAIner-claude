@@ -147,6 +147,10 @@ async function main() {
     check('a swapped day: nothing', r.report.sent === 0, r)
     r = await go(world({ marks: [{ profile_id: OTHER, date: TUE, swapped_for_activity: 'Swim' }] }))
     check('...someone else\'s swap changes nothing here', r.report.sent === 1, r)
+    r = await go(world({ marks: [{ profile_id: ME, date: MON, marked_missed: true }], facts: packet({ days: { [MON]: { session: 'Push' }, [TUE]: { session: null } }, findings: [] }) }), at(TUE, '12:00'))
+    check('a session they declared missed is never called "not logged"', r.report.sent === 0, r)
+    r = await go(world({ log: [logRow('other', MON, '09:00')], marks: [{ profile_id: ME, date: MON, finished_at: '2026-12-21T10:00:00Z' }] }))
+    check('a session finished since counts as training: it answers', r.report.sent === 1 || r.said?.silent === 'stale', r)
   }
 
   console.log('\n4. What goes stale, and what an app that has not updated gets')
@@ -224,6 +228,15 @@ async function main() {
     w = world()
     r = await go(w, EVE, { writeWithCoach: async () => 'Push tomorrow. Keep your elbows tucked on bench at 80kg and get 8.' })
     check('...a line about form is refused', !/elbows/.test(bubble(w)?.content ?? '') && Object.keys(r.report.written).join() === 'fixed:comments on form', r.report.written)
+    const low = { id: 'protein_low', kind: 'other', subject: 'protein', state: '2026-12-21', data: {} }
+    r = await go(world({ facts: packet({ days: {}, findings: [low] }) }), at(MON, '17:30'))
+    check('low protein is said at teatime', r.said?.finding === 'protein_low', r)
+    r = await go(world({ facts: packet({ days: {}, findings: [low], foodQuiet: true }) }), at(MON, '17:30'))
+    check('...and never after a health turn (the packet says so)', r.said?.silent === 'food_quiet', r)
+    w = world()
+    w.db.table('coach_moment_facts')[0].plan_ends_on = MON
+    r = await go(w)
+    check('a plan that has ended says nothing', r.said?.silent === 'plan_ended', r)
     r = await go(world({ switches: { workout_today: false } }))
     check('a switch turned off silences its message', r.said?.silent === 'switched_off', r)
     check('their clock, not the server\'s', localParts(at(MON, '23:30'), 'Australia/Sydney').date === TUE && localParts(at(MON, '23:30'), 'nowhere/zone').date === MON)
