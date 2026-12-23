@@ -182,6 +182,9 @@ async function main() {
   db = world({ read: 'exercise_set_logs' }); r = await turn()
   check('10g. a failed read tells the coach nothing, rather than "none sent"', r.usualSaid === null && r.ownMessages === null, [r.usualSaid, r.ownMessages])
 
+  world(); await turn(); r = await turn()
+  check('10h. a quiet turn still says what the last one was and why nothing has gone since', r.sent === null && /^last one Wednesday 12pm, about when they train, not answered\. Now: .*nothing more goes until/.test(r.ownMessages ?? ''), [r.silent, r.ownMessages])
+
   console.log('\n11. The chat\'s wiring')
   const ready = /const coachReady = ([^\n]+\n[^\n]+)/.exec(chat)?.[1] ?? ''
   check('11a. Home\'s numbers are waited for, never required: no targets, or a failed read, cannot silence the coach for good', /homeSettled \|\| !macros/.test(ready) && !/proactiveData|feelContext/.test(ready) && /\.finally\(\(\) => \{ if \(!cancelled\) setHomeSettled\(true\)/.test(chat), ready)

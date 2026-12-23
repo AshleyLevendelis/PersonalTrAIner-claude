@@ -1047,7 +1047,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   const [heartRecentCardio, setHeartRecentCardio] = useState<{ date: string; activity_name: string; duration_minutes: number; avg_heart_rate: number; max_heart_rate: number | null }[]>([])
   // SLEEP (his pick "A", 26 Nov 2026; sleep-nights.ts): what the coach is told. Empty with no watch or the switch off.
   const [sleepContext, setSleepContext] = useState('')
-  // The daily hello waits for this read (a raised resting heart rate is its first-ranked offer on a training day).
+  // The coach's turn waits for this read (a raised resting heart rate is its first-ranked offer before a session).
   const [heartLoaded, setHeartLoaded] = useState(false)
   const [quickRepliesDismissed, setQuickRepliesDismissed] = useState(false)
 

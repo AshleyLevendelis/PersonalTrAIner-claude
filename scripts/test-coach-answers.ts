@@ -28,7 +28,7 @@ console.log('\n[1] The lift a message names is the lift in the log')
   const ways = (n: string) => { const l = liftSaid(n); return [l.on, l.set, l.name, `the ${l.on}`, `${l.set} set`] }
   const lost = names.flatMap(n => ways(n).filter(w => effort([n, 'Zottman Something'], w) !== n).map(w => `${n}: "${w}"`))
   check(`every lift in the catalogue is found by the words the messages use for it (${names.length})`, names.length > 200 && lost.length === 0, lost.slice(0, 12))
-  check('"the squats" is Barbell Squats, beside a front squat done the same day', effort(['Front Squat', 'Barbell Squats'], 'the squats') === 'Barbell Squats' && effort(['Front Squat', 'Barbell Squats'], 'front squat') === 'Front Squat')
+  check('"the squats" is Barbell Squats, beside a front squat done the same day', effort(['Front Squat', 'Barbell Squats'], 'the squats') === 'Barbell Squats' && effort(['Front Squat', 'Leg Press'], 'the front squats') === 'Front Squat' && effort(['Front Squat', 'Barbell Squats'], 'front squat') === 'Front Squat')
   check('two that both fit are asked about, never guessed', effort(['Seated Leg Curl', 'Lying Leg Curl'], 'leg curls') === null)
   const logs = [set('Barbell Squats', 1, 5, { date: '2026-11-02' }), set('Barbell Squats', 1, 5, { date: '2026-11-06' }), set('Deadlifts', 1, 5, { date: '2026-11-08' }), set('Barbell Squats', 1, 5, { date: '2026-11-09', is_warmup: true })]
   check('a lift not done today is found on its newest day, and a warm-up is no day', lastDayWithLift(logs, 'squats') === '2026-11-06' && lastDayWithLift(logs, 'squats', '2026-11-06') === '2026-11-02' && lastDayWithLift(logs, 'curls') === null)
@@ -49,10 +49,10 @@ console.log('\n[3] "That\'s wrong, I did 8 not 5" changes one set')
   const got = (said: string, answering = msg) => { const r = oneSetCorrection(said, logs, answering); return r === null ? 'null' : r.ok ? `${r.set.exercise_name} ${r.set.set_number} = ${r.reps}` : 'asked' }
   const CORPUS: [string, string][] = [
     ["that's wrong, I did 8 not 5", 'Barbell Bench Press 3 = 8'], ['it was 8, not 5', 'Barbell Bench Press 3 = 8'], ['nope, 8 reps instead of 5', 'Barbell Bench Press 3 = 8'], ['not 5, 8', 'Barbell Bench Press 3 = 8'],
-    ['8 not 5 on the pulldown', 'Lat Pulldown 2 = 8'], ['my last squat set was 6 not 5', 'Barbell Squats 2 = 6'], ['squat set 1 was 6, not 5', 'Barbell Squats 1 = 6'],
+    ['8 not 5 on the pulldown', 'Lat Pulldown 2 = 8'], ['my last squat set was 6 not 5', 'Barbell Squats 2 = 6'], ['squat set 1 was 6, not 5', 'Barbell Squats 1 = 6'], ['squat set 2 was 6, not 5', 'Barbell Squats 2 = 6'],
     ['squats were 6 not 5', 'asked'],
     // Not this kind of correction, or a lift nobody logged: the ordinary road reads it.
-    ['it was 85kg not 80kg', 'null'], ['3 sets not 4', 'null'], ['I did 8', 'null'], ['8 not 5 on the curls', 'null'], ['8 not 4', 'null'], ['the hang was 8 not 5', 'null'],
+    ['it was 85kg not 80kg', 'null'], ['8kg not 5kg', 'null'], ['3 sets not 4', 'null'], ['I did 8', 'null'], ['8 not 5 on the curls', 'null'], ['8 not 4', 'null'], ['the hang was 8 not 5', 'null'],
   ]
   const off = CORPUS.filter(([s, want]) => got(s) !== want).map(([s, want]) => `${s}: ${got(s)}, not ${want}`)
   check(`the set with the number he says is wrong, on the lift he names or the message named (${CORPUS.length} ways)`, off.length === 0, off)
