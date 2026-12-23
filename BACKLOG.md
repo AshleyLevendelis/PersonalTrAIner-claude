@@ -33,7 +33,13 @@ Newest first. One line each.
   set; after the short chin-ups its line says every set at 8 moves him on. Neither says "one more rep". The messages take
   the card's weight and name its 6 as where the rep leads, so nothing contradicts it, but the box beside that set still
   shows more than one more rep.
-  VERIFIED: GATES. NOT verified: the live model's own wording, a real person's log, a phone. RED, not new: `test:bundle`
+  MEASURED: 40 made-up people, 1,670 sessions, every sentence in every shape: none malformed or refused by the check on the
+  coach's own words; 607 "next time" weights against the card that came, 10 differ, each after two or three weeks away.
+  VERIFIED: `test:coach-month` (44), `test:coach-decide` (162), `test:coach-says` (61), `test:coach-findings` (174),
+  `test:usual-time` (44), `test:reach-out` (90), 95 checks in all by the files touched, and `verify:reach-out-function`,
+  `verify:reminders`, `verify:coach-speaks-first`, `verify:everyday-screens`; 78 deliberate breaks, 78 caught (six only after
+  a check was added or the break itself corrected; one, the small win's mark, only by `test:coach-findings`, not the month).
+  NOT verified: the live model's own wording, a real person's log, a phone. RED, not new: `test:bundle`
   "everything together", 4,587 of 4,586 kB, the same before this work.
 
 - [ ] **COACH MESSAGES THAT COACH, STEPS 5-6 OF 9 (the server; four weeks simulated), BUILT 23 Dec 2026 on
