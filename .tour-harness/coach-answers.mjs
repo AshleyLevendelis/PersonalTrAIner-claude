@@ -48,7 +48,7 @@ const talked = { id: 'seed-u', profile_id: PID, role: 'user', content: 'Thanks',
 const message = (f, at, today = day(0)) => {
   const content = coachSays(f, { today }), b = coachButtons(f, { today })
   if (!content) throw new Error(`no words for ${f.id}`)
-  return { content, chips: b.chips, row: { id: 'seed-coach', profile_id: PID, role: 'assistant', content, status: 'complete', created_at: at, action_data: { source: 'reminder', moment: f.kind ?? 'other', shortcut: b.shortcut, chips: b.chips, detail: { finding: f.id, point: `x/${f.id}`, state: '1', asks: b.asks } } } }
+  return { content, chips: b.chips, row: { id: 'seed-coach', profile_id: PID, role: 'assistant', content, status: 'complete', created_at: at, action_data: { source: 'reminder', moment: f.kind ?? 'other', shortcut: b.shortcut, chips: b.chips, detail: { finding: f.id, point: `x/${f.id}`, state: '1', asks: b.asks, for_date: f.forDate ?? today } } } }
 }
 const said = name => { const on = name.replace(/\s*\([^)]*\)/g, '').replace(/^Barbell (?=(?:Bench Press|Squats?)$)/, '').replace(/Bench Press$/, 'Bench').trim().toLowerCase(); return { name, on, set: on.replace(/s$/, '') } }
 
@@ -56,7 +56,7 @@ await open({ chat_messages: [talked] }, { reply: '' }, '12:00')
 const plan = await ev('window.__coachPlan')
 const lifts = d0 => (d0?.exercises ?? []).filter(e => e.tier !== 'tier_0_primer')
 
-const setsOf = (dayPlan, n, hm) => lifts(dayPlan).flatMap(e => Array.from({ length: e.sets }, (_, i) => ({ id: `s${n}-${e.id}-${i}`, user_id: PID, session_id: `s${n}`, date: day(n), exercise_id: e.id, exercise_name: e.name, set_number: i + 1, weight_kg: e.kg ?? 0, reps_completed: Number(String(e.reps).split(/[-–]/).pop()), is_bodyweight: e.kg == null, is_warmup: false, drop_index: 0, completed_at: stamp(n, hm), unit: 'reps', rpe: null })))
+const setsOf = (dayPlan, n, hm) => lifts(dayPlan).flatMap(e => Array.from({ length: e.sets }, (_, i) => ({ id: `s${n}-${e.id}-${i}`, user_id: PID, session_id: `s${n}`, date: day(n), exercise_id: e.id, exercise_name: e.name, set_number: i + 1, weight_kg: e.kg ?? 0, reps_completed: Number(String(e.reps).split(/[-–]/).pop()), is_bodyweight: e.kg == null, is_warmup: false, completed_at: stamp(n, hm), unit: 'reps', rpe: null })))
 const row = (n, hm, d0) => ({ id: `s${n}`, profile_id: PID, date: day(n), day: d0.focus, is_completed: true, started_at: stamp(n, hm), finished_at: stamp(n, hm) })
 
 /** One tap on one of the coach's own messages: what came back, as he reads it. The label over his bubbles is left out. */
@@ -84,8 +84,8 @@ const say = async text => {
   await wait(2500)
 }
 const setValue = `(el, v) => { Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })) }`
-/** The log for one lift on one day, as the database holds it. */
-const setsIn = (n, name) => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(l => l.date === ${JSON.stringify(day(n))} && l.exercise_name === ${JSON.stringify(name)}).sort((a, b) => a.set_number - b.set_number).map(l => l.reps_completed)`)
+/** The log for one lift on one day, as the database holds it: the day is the session's. */
+const setsIn = (n, name) => ev(`(window.__fakeDb?.exercise_set_logs ?? []).filter(l => l.session_id === ${JSON.stringify(`s${n}`)} && l.exercise_name === ${JSON.stringify(name)}).sort((a, b) => a.set_number - b.set_number).map(l => l.reps_completed)`)
 
 const today = plan.find(x => x.day === weekday(0)), fri = plan.find(x => x.day === weekday(2)), mon = plan.find(x => x.day === weekday(-2))
 const load = (words, way = 'up') => ({ w: { k: 'load', words }, way, low: 8, high: 10 })
@@ -149,23 +149,26 @@ console.log('\n4. Answers with no card')
 console.log('\n5. "That\'s wrong, I did 8 not 5"')
 {
   const fell = l => ({ id: 'short_set', kind: 'after', data: { lift: said(l.name), last: 5, short: 3, low: 8, fell: true, rest: null, next: load(`${l.kg}kg`, 'same') } })
-  const with5 = rows => ({ ...rows, exercise_set_logs: rows.exercise_set_logs.map((x, i, all) => (x.exercise_id === all.find(y => y.date === x.date).exercise_id && x.set_number === Math.max(...all.filter(y => y.exercise_id === x.exercise_id).map(y => y.set_number)) ? { ...x, reps_completed: 5 } : x)) })
-  const first = { today: lifts(today)[0], mon: lifts(mon)[0] }
+  const with5 = (rows, l) => ({ ...rows, exercise_set_logs: rows.exercise_set_logs.map(x => (x.exercise_name === l.name && x.set_number === l.sets ? { ...x, reps_completed: 5 } : x)) })
+  const first = { today: row1, mon: lifts(mon).find(e => e.kg != null) }
   const words = "that's wrong, I did 8 not 5"
   const reply = (l, date) => ({ reply: '', logWorkout: { corrects_previous: true, ...(date ? { date } : {}), entries: [{ raw_text: words, exercise_phrase: said(l.name).on, sets_phrase: '8 reps' }] } })
   const go5 = async (l, rows, n, date) => {
-    await open({ ...with5(rows), chat_messages: [talked, message(fell(l), stamp(0, '11:30')).row] }, reply(l, date), '12:00')
+    await open({ ...with5(rows, l), chat_messages: [talked, message(fell(l), stamp(0, '11:30')).row] }, reply(l, date), '12:00')
     const was = await setsIn(n, l.name)
     await say(words)
-    return { was, now: await setsIn(n, l.name) }
+    return { was, now: await until(() => setsIn(n, l.name), v => v[v.length - 1] === 8, 40) }
   }
   const t = await go5(first.today, doneToday, 0)
   const only = (a, b) => a.length === b.length && a.length > 1 && a.filter((x, i) => x !== b[i]).length === 1 && a[a.length - 1] === 5 && b[b.length - 1] === 8
   check('5a. today: the one set changes, 5 to 8, and no other', only(t.was, t.now), t)
   check('5b. it says so, with the set', /Set \d+: 5 → 8 reps/.test(await ev('document.body.innerText')), await last())
-  await shoot('coach-answers-correction.png')
+  await shoot('coach-answers-correction')
+  const extra = await ev(`(window.__fakeDb?.chat_messages ?? []).filter(m => m.role === 'assistant' && m.action_data?.source === 'reminder' && m.id !== 'seed-coach').length`)
+  check('5b2. and his answer brings no second message about the same session', extra === 0, extra)
   await press('Undo')
-  check('5c. Undo puts it back', JSON.stringify(await setsIn(0, first.today.name)) === JSON.stringify(t.was), await setsIn(0, first.today.name))
+  const back = await until(() => setsIn(0, first.today.name), v => JSON.stringify(v) === JSON.stringify(t.was), 40)
+  check('5c. Undo puts it back', t.now.at(-1) === 8 && JSON.stringify(back) === JSON.stringify(t.was), back)
   const p = await go5(first.mon, doneMon, -2, day(-2))
   check('5d. an earlier day: the same one set on THAT day, none added', only(p.was, p.now) && (await setsIn(0, first.mon.name)).length === 0, p)
 }
