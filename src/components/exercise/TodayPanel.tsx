@@ -91,6 +91,7 @@ import { isScheduledDay, dayDetail, prescriptionLine } from '@/lib/activity-day'
 import { AdditionalWorkSection } from './AdditionalWorkSection'
 import { AddUnplannedWork } from './AddUnplannedWork'
 import { ActiveCardio, OwnWorkoutDay, OwnWorkoutNow } from './OwnWorkoutDay'
+import { useRecording } from '@/lib/recording-store'
 import { RestDayCard, ActiveRecoveryCard, MovedDayCard, PeekRecoveryDay } from './RestDayCard'
 import type { WhatHappenedTarget } from './WhatHappenedSheet'
 import type { RemoveTarget } from './RemoveExerciseSheet'
@@ -146,6 +147,7 @@ import { isPhoneApp } from '@/lib/steps-store'
 import { watchCardioOf, withTodayChange, readTodayChange, subscribeTodayChange } from '@/lib/planned-rounds'
 import { pendingWatchFinish, noteWatchFinish, watchFinishStep, waitingWatchSets, subscribeWatchSets, type WatchRow, type WatchDay } from '@/lib/watch-session'
 import { loadOwnWorkouts, subscribeOwnWorkouts } from '@/lib/own-workout'
+import { isPlanSet } from '@/lib/own-day'
 import { ownPlans, subscribeOwnPlans } from '@/lib/own-workout-plans'
 import { getActiveSessionRecord } from '@/lib/active-session-store'
 // THE WATCH'S PART OF THIS TAB, downloaded only in the phone app (watch-session.ts says what it does).
@@ -263,6 +265,9 @@ export function TodayPanel({
 }) {
   const { date: today, dayName: todayName, liveWeek, startRest, setsFor, logs, status, startSession, finishSession, tightAreas, setTightAreas, loadState, setsKnown, startedAtIso, restLabel, extraSetsFor } = useActiveSession()
 
+  // THE PLAN'S SESSION IS ITS OWN SETS (own-day.ts): a workout of his own on the same day never ticks or finishes it.
+  const planLogs = useMemo(() => logs.filter(l => !l.own), [logs])
+
   // Audit §6.4 — hold the screen awake for as long as the session is
   // actually running, and no longer. Before this the phone dimmed and locked
   // on its normal schedule mid-set, so the user unlocked it between every
@@ -366,7 +371,7 @@ export function TodayPanel({
     // Working sets only, as every count on the app reads them: movement prep is a warm-up (isMovementPrepRow).
     const plannedExercises = workout.exercises.filter(ex => !isMovementPrepRow(ex)).map(ex => ({ id: ex.id, name: ex.name, sets: ex.sets }))
     const progress = plannedSetProgress(logs, plannedExercises)
-    const anyLogged = logs.some(l => !l.is_warmup && !l.circuit)
+    const anyLogged = logs.some(isPlanSet)
     if (progress.remaining > 0 && anyLogged) {
       setFinishCheck({
         done: progress.done,
@@ -447,7 +452,7 @@ export function TodayPanel({
     // The summary's count is the same working-set count (isMovementPrepRow), never one that adds the warm-up drills.
     const { planned: plannedExercises, prep: prepRows } = summaryRowsOf(workout)
     const summary = computeSessionSummary(logs, plannedExercises, result.startedAtIso, result.finishedAtIso, prepRows)
-    const prs = computeSessionPRs(result.prBaseline, logs)
+    const prs = computeSessionPRs(result.prBaseline, planLogs)
     // "NEXT SESSION" IS THE NEXT SESSION'S CARD (the lead's QA walker, 11 Dec 2026): asked of the card's own reader on the
     // date each lift next comes up, against the plan as the testing week has just rewritten it (the same pure decision
     // the Finish's anchor saves), and only for lifts with a working set logged today.
@@ -913,9 +918,9 @@ export function TodayPanel({
    * back next time it is due. The SAME three functions the coach's card uses
    * (session-kind.ts): the trial, the write, the put-back. Scope 'today'.
    */
-  const loggedWorkingToday = logs.filter(l => !l.is_warmup && !l.circuit).length
+  const loggedWorkingToday = logs.filter(isPlanSet).length
   /** The names with working sets logged today: an added block comes off while none of IT is logged (fix 8). */
-  const loggedNamesToday = [...new Set(logs.filter(l => !l.is_warmup && !l.circuit).map(l => l.exercise_name))]
+  const loggedNamesToday = [...new Set(logs.filter(isPlanSet).map(l => l.exercise_name))]
   /**
    * THE DAY THE MENU WAS OPENED FOR (advise, then allow, fix 8): today, or a later day this week from its peek. A
    * later day's reference is read off its own week-strip cell, in its own plan week, so the edit lands in its row.
@@ -1648,6 +1653,9 @@ export function TodayPanel({
   // reason it was docked on 6 Sep). Watched, never guessed.
   const heroStartRef = useRef<HTMLButtonElement | null>(null)
   const [heroStartInView, setHeroStartInView] = useState(true)
+  // A cardio workout being recorded, or ended and waiting to be logged, is the one thing to act on: its own "Log walk"
+  // sat under the floating Start (the tester's a17, Dec 2026).
+  const recordingOpen = useRecording() !== null
   useEffect(() => {
     const el = heroStartRef.current
     if (!el || typeof IntersectionObserver === 'undefined') { setHeroStartInView(true); return }
@@ -1817,7 +1825,7 @@ export function TodayPanel({
       logged: exs.map(ex => setsFor(ex.id ?? getExerciseId(ex.name), ex.name)),
       probeIndex,
       // The lift logged last (recentLiftIndex, the list's own answer).
-      recentIndex: recentLiftIndex(exs, restLabel, logs),
+      recentIndex: recentLiftIndex(exs, restLabel, planLogs),
       probeAtLimit: probeIndex != null && rows[probeIndex].load_hold === 'stated_limit',
       fallback: todayNudge?.text ?? null,
       carry: carriedWeightFor,
@@ -2359,7 +2367,7 @@ export function TodayPanel({
             profileId={profileId}
             today={today}
             week={currentMesoWeekObj}
-            workingSetsToday={logs.filter(l => !l.is_warmup && !l.circuit && (l.drop_index ?? 0) === 0).length}
+            workingSetsToday={logs.filter(l => isPlanSet(l) && (l.drop_index ?? 0) === 0).length}
             onSave={onFirstSessionLifts}
           />
           {/* THE BLOCKS SHE LOGGED OFF THE TIMER, COUNTED AS TODAY'S WORKOUT in one tap (her ruling A,
@@ -2369,7 +2377,7 @@ export function TodayPanel({
             date={today}
             day={weekTrain.days.find(d => d.date === today)}
             session={workout}
-            workingSetsToday={logs.filter(l => !l.is_warmup && !l.circuit && (l.drop_index ?? 0) === 0).length}
+            workingSetsToday={logs.filter(l => isPlanSet(l) && (l.drop_index ?? 0) === 0).length}
             shownBelow={profileId ? loadOwnWorkouts(profileId).filter(w => w.date === today && w.finishedAtIso && w.scoreLine).map(w => w.name) : undefined}
             onChanged={() => { refreshWeeks(); onLogsUpdated?.() }}
           />
@@ -2619,7 +2627,7 @@ export function TodayPanel({
           </p>
           {watchRows && (
             <Suspense fallback={null}>
-              <WatchLink rows={watchRows} cardio={watchTodayCardio} days={watchAhead} listEl={listEl} today={today} logs={logs}
+              <WatchLink rows={watchRows} cardio={watchTodayCardio} days={watchAhead} listEl={listEl} today={today} logs={planLogs}
                 title={workout!.focus?.trim() || 'Today\'s session'} profileId={profileId} zoneFallback={profile}
                 noZones={zonesBarred(profile?.health_conditions)} finished={status === 'finished'}
                 own={watchOwn} profile={profile} weekNumber={liveWeek} ownMarksDay={false} />
@@ -2742,7 +2750,7 @@ export function TodayPanel({
           out of reach (why it was docked on 6 Sep). Rides above BottomDock
           using the height the dock publishes. ONLY BEFORE THE SESSION STARTS:
           status has three values, and a finished day gets no Start (7 Sep). */}
-      {!weekOpen && !heroStartInView && !peekWorkout && !isRestDay && !isActiveRecovery && workout && status === 'idle' && (
+      {!weekOpen && !heroStartInView && !recordingOpen && !peekWorkout && !isRestDay && !isActiveRecovery && workout && status === 'idle' && (
         <div
           className="fixed inset-x-0 z-40 px-[22px] pb-3 pt-2.5"
           style={{
@@ -2785,7 +2793,7 @@ export function TodayPanel({
         onPutBack={() => { refreshWeeks(); onLogsUpdated?.() }}
         loggedToday={loggedWorkingToday}
         bottom={`calc(${TAB_BAR_HEIGHT_PX}px + env(safe-area-inset-bottom) + ${dockHeightPx}px + ${
-          !peekWorkout && !isRestDay && !isActiveRecovery && workout && (status === 'running' || (status === 'idle' && !heroStartInView)) ? 96 : 12
+          !peekWorkout && !isRestDay && !isActiveRecovery && workout && (status === 'running' || (status === 'idle' && !heroStartInView && !recordingOpen)) ? 96 : 12
         }px)`}
       />
 
@@ -2793,7 +2801,7 @@ export function TodayPanel({
           is most likely to have the phone in his hand and not open Exercise tomorrow. */}
       {!watchRows && isPhoneApp() && (watchAhead.length > 0 || !!watchTodayCardio || (watchOwn?.mode ?? 'none') !== 'none') && !peekDay && (
         <Suspense fallback={null}>
-          <WatchLink rows={[]} cardio={watchTodayCardio} days={watchAhead} listEl={null} today={today} logs={logs}
+          <WatchLink rows={[]} cardio={watchTodayCardio} days={watchAhead} listEl={null} today={today} logs={planLogs}
             title={workout?.focus?.trim() || 'Cardio'} profileId={profileId} zoneFallback={profile} noZones={zonesBarred(profile?.health_conditions)}
             own={watchOwn} profile={profile} weekNumber={liveWeek}
             ownMarksDay={!(!!workout && (workout.exercises.length > 0 || !!workout.plannedActivity) && !(isMovedAway && movedAwayTo))} />
@@ -2939,7 +2947,7 @@ function ExerciseList({
   // in a superset, whoever's turn it is (superset-turn.ts, 28 Nov 2026).
   // A FINISHED SESSION HAS NO "NOW" (1 Nov 2026, whole-app test #6): finished short, the main lift still wore the
   // NOW marker as if she were mid-set.
-  const nowAt = sessionStatus === 'finished' ? undefined : liftNow(rows, at(recentLiftIndex(workout.exercises, restLabel, logs)))
+  const nowAt = sessionStatus === 'finished' ? undefined : liftNow(rows, at(recentLiftIndex(workout.exercises, restLabel, logs.filter(l => !l.own))))
   const currentExIndex = nowAt === undefined ? -1 : rows[nowAt].exIndex
   // THE REST AFTER A SET, AND WHAT IT LEADS INTO. In a superset the rest comes after the round, never between the two: a
   // set that leaves a partner still owing this round's set stops any rest that was running, so he goes straight across.

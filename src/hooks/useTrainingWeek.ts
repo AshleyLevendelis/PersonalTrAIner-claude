@@ -21,6 +21,8 @@ import { sessionForDate, type SessionMove } from '@/lib/session-move'
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
 import { planDaysForDate } from '@/lib/plan-week'
 import { swappedActivityLine } from '@/lib/cardio-lines'
+import { swapStanding } from '@/lib/own-day'
+import { subscribeOwnWorkouts } from '@/lib/own-workout'
 import type { CardioLog, ExerciseSetLog, MesocycleWeek, WorkoutDay } from '@/lib/types'
 
 export type DayGlyphState = 'done' | 'partial' | 'due' | 'missed' | 'rest' | 'recovery' | 'before_plan' | 'swapped' | 'rest_chosen' | 'moved' | 'paused'
@@ -54,6 +56,8 @@ export interface TrainingWeekDay {
    * counts as a session done in the week's tally and the streak. A swap with nothing logged stays out of both.
    */
   swapLogged?: boolean
+  /** Swapped for a workout of his own that he has begun and not finished: neither "nothing logged yet" nor done. */
+  swapStarted?: boolean
   /** Set on the ORIGIN of a move — where this day's session went. */
   movedTo?: { date: string; dayName: string } | null
   /** Set on the TARGET of a move — where this day's session came from. */
@@ -203,6 +207,10 @@ export function classifyDay(
     if ((dashboardDay?.cardioLogs ?? []).some(countsAsSessionLog)) return 'done'
   }
 
+  // THE DAY IS HIS OWN WORKOUT'S FROM ITS FIRST SET (23 Dec 2026; own-day.ts says whose each set is). A hotel workout done
+  // instead of the plan's session was forgotten the moment a set of it was ticked, and read "not finished" for good. The
+  // plan's session still wins once HE FINISHED IT, and sets of it logged before he swapped stay counted as its own.
+
   // Logged work outranks every date judgement below. If they trained that
   // day it counts, even if it predates the plan — anything else would erase
   // real work to make a tidier calendar.
@@ -219,9 +227,11 @@ export function classifyDay(
   // AND NOT THE MOVEMENT PREP (QA, 14 Nov 2026): two Clamshell sets and Finish read "Done ✓ · 0/17 sets" and counted
   // in the week. The prep row is a warm-up, as the set count already says (sessionSetCount); it is not the session.
   const prep = new Set(workout.exercises.filter(isMovementPrepRow).flatMap(e => [e.name, e.id].filter((x): x is string => !!x)))
-  const sessionLogs = (dashboardDay?.workingLogs ?? []).filter(l => !prep.has(l.exercise_name) && !(l.exercise_id && prep.has(l.exercise_id)))
+  // NOR HIS OWN WORKOUT'S SETS: done as well as the plan's session, they neither start it nor finish it.
+  const sessionLogs = (dashboardDay?.workingLogs ?? []).filter(l => !l.own && !prep.has(l.exercise_name) && !(l.exercise_id && prep.has(l.exercise_id)))
   const loggedWork = sessionLogs.length > 0 || (dashboardDay?.cardioLogs ?? []).some(countsAsSessionLog)
   if (dashboardDay?.session?.is_completed && loggedWork) return 'done'
+  if (dashboardDay?.session?.swapped_for_activity && dashboardDay.workingLogs.some(l => l.own)) return 'swapped'
   if (sessionLogs.length > 0) return 'partial'
 
   // SAID missed, not merely looking missed. Ranked directly under logged work
@@ -291,6 +301,8 @@ export interface BuildTrainingWeekInput {
   loading: boolean
   /** The day a plan pause began, or null (planPausedSince). */
   pausedSince?: string | null
+  /** Whose week it is: a day swapped for a workout of his own is done when that workout is (own-day.ts). */
+  profileId?: string
 }
 
 /**
@@ -307,7 +319,7 @@ export interface BuildTrainingWeekInput {
  * longer come from two counts.
  */
 export function buildTrainingWeekDays(input: BuildTrainingWeekInput): TrainingWeekDay[] {
-  const { monday, today, plan, mesocycle, planCreatedAt, dashboard, moves, loading, pausedSince = null } = input
+  const { monday, today, plan, mesocycle, planCreatedAt, dashboard, moves, loading, pausedSince = null, profileId } = input
   const planStartStr = planCreatedAt ? getLocalDateString(new Date(planCreatedAt)) : undefined
   return Array.from({ length: 7 }, (_, i) => {
     const d = new Date(monday)
@@ -331,13 +343,18 @@ export function buildTrainingWeekDays(input: BuildTrainingWeekInput): TrainingWe
     // hook rather than re-reading the row, with a comment recording why; this
     // follows the same path for the same reason.
     const resolved = sessionForDate({ date: dateStr, plan: dayPlan, moves })
+    const swap = state === 'swapped' ? swapStanding({
+      profileId, date: dateStr, today, swappedFor: dashboardDay?.session?.swapped_for_activity,
+      workingLogs: dashboardDay?.workingLogs ?? [], cardioLogs: dashboardDay?.cardioLogs ?? [],
+    }) : null
     return {
       date: dateStr,
       dayName,
       state,
       swappedForActivity: dashboardDay?.session?.swapped_for_activity ?? null,
       swappedLine: swappedActivityLine(dashboardDay?.session?.swapped_for_activity, dashboardDay?.cardioLogs ?? []),
-      swapLogged: state === 'swapped' && (dashboardDay?.cardioLogs?.length ?? 0) > 0,
+      swapLogged: swap === 'done',
+      ...(swap === 'started' ? { swapStarted: true } : {}),
       markedMissed: !!dashboardDay?.session?.marked_missed,
       deliberateRest: !!dashboardDay?.session?.deliberate_rest,
       movedTo: resolved.movedTo,
@@ -416,6 +433,10 @@ export function useTrainingWeek(
   // fine to draw a strip from, not to act on. The chat's Start acts only on a week read this time.
   const [readFor, setReadFor] = useState<string | null>(null)
 
+  // FINISHED OR STARTED IS A FACT ABOUT THE WORKOUT, not a new set: the days are read again off the rows in hand.
+  const [, setOwnAt] = useState(0)
+  useEffect(() => subscribeOwnWorkouts(() => setOwnAt(n => n + 1)), [])
+
   const refresh = useCallback(() => {
     if (!profileId || !sessionDate) return
     const monday = windowStart ? new Date(windowStart + 'T12:00:00') : mondayOf(new Date(sessionDate + 'T12:00:00'))
@@ -479,7 +500,7 @@ export function useTrainingWeek(
   const monday = windowStart ? new Date(windowStart + 'T12:00:00')
     : sessionDate ? mondayOf(new Date(sessionDate + 'T12:00:00')) : new Date(getAppNow(profileId))
   const windowKey = `${profileId}|${getLocalDateString(monday)}|${getLocalDateString(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6, 12))}`
-  const built = buildTrainingWeekDays({ monday, today: sessionDate, plan, mesocycle, planCreatedAt, dashboard, moves, loading: loading && knownFor !== windowKey, pausedSince: planPausedSince(profileId) })
+  const built = buildTrainingWeekDays({ monday, today: sessionDate, plan, mesocycle, planCreatedAt, dashboard, moves, loading: loading && knownFor !== windowKey, pausedSince: planPausedSince(profileId), profileId })
 
   // The read failed and nothing is known about this week yet: no day of it is called missed.
   const days = !loading && knownFor !== windowKey ? unreadWeek(built) : built
@@ -547,7 +568,7 @@ export async function readTrainingWeeks(
     movesOrThrow(profileId, from, to),
   ])
   const moves = [...readMoves, ...knownMoves.filter(m => !readMoves.some(r => r.fromDate === m.fromDate))]
-  const build = (m: Date) => buildTrainingWeekDays({ monday: m, today, plan, mesocycle, planCreatedAt, dashboard, moves, loading: false, pausedSince: planPausedSince(profileId) })
+  const build = (m: Date) => buildTrainingWeekDays({ monday: m, today, plan, mesocycle, planCreatedAt, dashboard, moves, loading: false, pausedSince: planPausedSince(profileId), profileId })
   return { thisWeek: build(monday), lastWeek: build(lastMonday) }
 }
 
@@ -576,7 +597,7 @@ export async function readTrainingWeeksBack(
     movesOrThrow(profileId, from, to),
   ])
   const moves = [...readMoves, ...knownMoves.filter(m => !readMoves.some(r => r.fromDate === m.fromDate))]
-  return mondays.map(m => buildTrainingWeekDays({ monday: m, today, plan, mesocycle, planCreatedAt, dashboard, moves, loading: false, pausedSince: planPausedSince(profileId) }))
+  return mondays.map(m => buildTrainingWeekDays({ monday: m, today, plan, mesocycle, planCreatedAt, dashboard, moves, loading: false, pausedSince: planPausedSince(profileId), profileId }))
 }
 
 function classifyLoadingSafe(

@@ -14,6 +14,7 @@
 // ---------------------------------------------------------------------------
 import { supabase } from './supabase'
 import { getLocalDateString } from './dev-clock'
+import { FORGET_KEY, WEB_LINK_KEY as MEMO_KEY } from './push-keys'
 
 export type LinkOutcome = 'linked' | 'already_today' | 'not_on' | 'unsupported' | 'failed'
 
@@ -26,10 +27,11 @@ export interface PushLinkDeps {
   memo: { get: (k: string) => string | null; set: (k: string, v: string) => void }
 }
 
-const MEMO_KEY = 'push-link-v1'
 
 export async function keepPhoneLinked(profileId: string, deps: PushLinkDeps = realDeps()): Promise<LinkOutcome> {
   if (!profileId) return 'not_on'
+  // Still the last person's address (push-release.ts): never linked to whoever signed in after them.
+  if (deps.memo.get(FORGET_KEY)) return 'not_on'
   let sub: Awaited<ReturnType<PushLinkDeps['subscription']>>
   try { sub = await deps.subscription() } catch { return 'unsupported' }
   if (sub === 'unsupported') return 'unsupported'

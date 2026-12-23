@@ -17,6 +17,17 @@ export const CIRCUIT_SET_FROM = 101
 /** Is this one of the circuit band's own numbers (never a plan's, an added set's or his own workout's). */
 export const isCircuitNumber = (setNumber: number): boolean => setNumber >= CIRCUIT_SET_FROM
 
+
+/**
+ * HIS OWN WORKOUT'S SETS ARE NUMBERED FROM HERE (23 Dec 2026), for the circuit band's reason. They ran on after the day's
+ * logged sets, so on a plan day a hotel workout's three squats were sets 1 to 3 of that lift: the plan's own rows read
+ * ticked, its session read started and "not finished", and ticking the plan's set 1 would have written over his. The
+ * number travels with the set, so another phone, and next month, still knows whose it was (own-day.ts asks).
+ */
+export const OWN_SET_FROM = 51
+/** Is this one of his own workouts' numbers: clear of the plan's and the sets added to it, below the circuits'. */
+export const isOwnNumber = (setNumber: number): boolean => setNumber >= OWN_SET_FROM && setNumber < CIRCUIT_SET_FROM
+
 const markKey = (date: string, exerciseId: string, setNumber: number) => `${date}|${exerciseId}|${setNumber}`
 
 interface MarksOnly { deleted?: boolean; circuitSets?: { date: string; exerciseId: string; setNumber: number }[] }

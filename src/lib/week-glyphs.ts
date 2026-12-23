@@ -61,7 +61,8 @@ export const STATE_LABEL: Record<TrainingWeekDay['state'], string> = {
 }
 
 /** A swapped day in words, on its own card and in Program: "You did something else instead" only once it is logged. */
-export function swappedWords(d: Pick<TrainingWeekDay, 'swapLogged'>): { lead: string; tail: string } {
+export function swappedWords(d: Pick<TrainingWeekDay, 'swapLogged' | 'swapStarted'>): { lead: string; tail: string } {
+  if (d.swapStarted) return { lead: 'Swapped for ', tail: ', not finished yet' }
   return d.swapLogged === false ? { lead: 'Swapped for ', tail: ', nothing logged yet' } : { lead: 'You did something else instead: ', tail: '' }
 }
 
@@ -74,9 +75,9 @@ export function swappedWords(d: Pick<TrainingWeekDay, 'swapLogged'>): { lead: st
  * but "swapped for another activity" was all a screen reader ever got, about a
  * day the app knew the whole story of.
  */
-export function dayLabel(d: Pick<TrainingWeekDay, 'dayName' | 'state' | 'swappedLine'> & Partial<Pick<TrainingWeekDay, 'session' | 'workingLogs' | 'cardioLogs' | 'swapLogged'>>): string {
+export function dayLabel(d: Pick<TrainingWeekDay, 'dayName' | 'state' | 'swappedLine'> & Partial<Pick<TrainingWeekDay, 'session' | 'workingLogs' | 'cardioLogs' | 'swapLogged' | 'swapStarted'>>): string {
   // A SWAP WITH NOTHING LOGGED SAYS SO (22 Dec 2026): it is still to do, and the tally leaves it out.
-  if (d.state === 'swapped' && d.swappedLine && d.swapLogged === false) return `${d.dayName}: swapped for ${d.swappedLine}, nothing logged yet`
+  if (d.state === 'swapped' && d.swappedLine && d.swapLogged === false) return `${d.dayName}: swapped for ${d.swappedLine}, ${d.swapStarted ? 'not finished yet' : 'nothing logged yet'}`
   if (d.state === 'swapped' && d.swappedLine) return `${d.dayName}: swapped for ${d.swappedLine}`
   // DONE, WITH THE COUNT when it closed short (Ashley, 10 Oct 2026): sets, or rounds ended early (11 Dec 2026).
   const short = d.state === 'done' ? dayShortOfPlan(d.session, d.workingLogs, d.cardioLogs) : null

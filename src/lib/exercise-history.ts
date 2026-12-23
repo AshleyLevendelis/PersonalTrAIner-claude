@@ -14,7 +14,7 @@ import type { BestReading } from './coach-voice'
 // ---------------------------------------------------------------------------
 
 import { supabase } from './supabase'
-import { getLocalDateString } from './dev-clock'
+import { getAppNow, getLocalDateString } from './dev-clock'
 import { isMalformedZeroWeight, getSetsForSession } from './set-log-store'
 import { readCardioLogs, type CardioLogView } from './cardio-log-store'
 import { cardioLine } from './cardio-lines'
@@ -24,6 +24,8 @@ import { setVolumeKg, honestSessionMinutes } from './session-derive'
 import { prMetricFor, calculateE1RM, type PRMetric } from './pr-engine'
 import { workingSetCount } from './session-delete-words'
 import { isCircuitSet } from './circuit-sets'
+import { ownWorkoutsOn } from './own-workout'
+import { withOwnMarks } from './own-day'
 
 export interface ExerciseHistorySetRow {
   setNumber: number
@@ -356,6 +358,8 @@ export interface SessionHistoryEntry {
   /** Every working set done at bodyweight , and the most he hung from a belt: such a session is not "0kg". */
   bodyweightOnly?: boolean
   topAddedKg?: number
+  /** Nothing in it but a workout of his own, done in place of the plan's session: that workout's name, off the day itself. */
+  insteadOf?: string
   /** The lifts logged in it, in the order they were done (session-name.ts names the session by them). */
   lifts?: string[]
   /** True when the sets query for this session failed — totalVolumeKg/totalSets are 0 as a placeholder, NOT a real "nothing logged" result. Callers must render this distinctly (e.g. "Couldn't load"), never as a genuine zero. */
@@ -431,7 +435,7 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
   }
 
   const allRows: SessionHistoryEntry[] = await Promise.all(
-    rows.map(async (row: { id: string; date: string; split_type: string; day: string | null; duration_minutes: number | null; is_completed: boolean; started_at?: string | null; finished_at?: string | null; avg_heart_rate?: number | null; max_heart_rate?: number | null }) => {
+    rows.map(async (row: { id: string; date: string; split_type: string; day: string | null; duration_minutes: number | null; is_completed: boolean; started_at?: string | null; finished_at?: string | null; avg_heart_rate?: number | null; max_heart_rate?: number | null; swapped_for_activity?: string | null }) => {
       const base = {
         sessionId: row.id,
         date: row.date,
@@ -464,8 +468,13 @@ export async function getSessionHistory(userId: string, limit = 30): Promise<Ses
         // A CIRCUIT'S WEIGHTED STATIONS ALONE ARE NOT A SESSION LEFT OPEN (22 Dec 2026): the circuit is finished, its
         // score says so, and there is no gym session to finish.
         const circuitOnly = sets.length > 0 && sets.every(s => s.circuit === true)
+        // NOR IS A WORKOUT OF HIS OWN (23 Dec 2026): done instead of the plan's session, or beside one he never started, it
+        // is finished when he finished IT. Its sets say whose they are; only the workout's own record can say it is open.
+        const marked = withOwnMarks(userId, sets.filter(s => !s.is_warmup && !s.circuit).map(s => ({ ...s, date: row.date })))
+        const ownOnly = marked.length > 0 && marked.every(s => s.own)
+        const ownOpen = ownOnly && row.date === getLocalDateString(getAppNow(userId)) && ownWorkoutsOn(userId, row.date).some(w => !w.finishedAtIso && w.items.some(i => i.kind === 'lift' && i.sets.some(s => s.done)))
         const worked = sets.filter(s => !s.is_warmup)
-        return { ...base, isCompleted: base.isCompleted || circuitOnly, totalVolumeKg, totalSets: workingSetCount(sets), bodyweightOnly: worked.length > 0 && worked.every(s => !(Number(s.weight_kg) > 0)), topAddedKg: Math.max(0, ...worked.map(s => Number(s.added_load_kg ?? 0))), lifts: liftsInOrder(sets) }
+        return { ...base, isCompleted: base.isCompleted || circuitOnly || (ownOnly && !ownOpen), ...(ownOnly && row.swapped_for_activity ? { insteadOf: row.swapped_for_activity } : {}), totalVolumeKg, totalSets: workingSetCount(sets), bodyweightOnly: worked.length > 0 && worked.every(s => !(Number(s.weight_kg) > 0)), topAddedKg: Math.max(0, ...worked.map(s => Number(s.added_load_kg ?? 0))), lifts: liftsInOrder(sets) }
       } catch (setsError) {
         console.error(`getSessionHistory: sets query failed for session ${row.id}:`, setsError)
         return { ...base, totalVolumeKg: 0, totalSets: 0, loadError: true }

@@ -169,7 +169,8 @@ export function serverSaysTooSlow(status: number, body: { error_type?: string } 
   return status === 504 && body?.error_type === 'timeout'
 }
 const COACH_TOO_SLOW_SAVED = 'Your coach took too long to answer just then, but your answer is saved.'
-const COACH_TOO_SLOW_RESEND = 'Your coach took too long to answer just then, so that didn’t go through. Your message is back in the box: tap send to try again.'
+const BACK_IN_BOX = 'Your message is back in the box: tap send to try again.'
+const COACH_TOO_SLOW_RESEND = `Your coach took too long to answer just then, so that didn’t go through. ${BACK_IN_BOX}`
 
 // Shown on resume, and NEVER persisted — see toDraftMessages.
 const RESUME_BANNER = "Welcome back — picking up right where we left off. Say anything and we'll carry on."
@@ -724,6 +725,9 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
     if (draftLoaded && draftLoaded.messages.length > 0) {
       const kept = draftLoaded.messages
         .filter(m => m.content !== RESUME_BANNER)
+        // AN OLD CLAIM ABOUT THE BOX IS NOT REPEATED OVER AN EMPTY ONE (23 Dec 2026: opened again after a failed send, the
+        // line said his message was back in the box and the box was empty).
+        .map(m => (!draftLoaded.typed?.trim() && m.content.endsWith(BACK_IN_BOX) ? { ...m, content: m.content.replace(BACK_IN_BOX, 'Say it again when you’re ready.') } : m))
         .map(m => ({ ...m, isReceipt: m.role === 'assistant' && m.content.startsWith(RECEIPT_PREFIX) }))
       // THE OPEN QUESTION STAYS THE HEADLINE (8 Nov 2026, QA round 3): the banner went last, so "Welcome back… Say
       // anything and we'll carry on" became the big line and the question still waiting dropped to small grey text
@@ -748,7 +752,8 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
     // test:onboarding-intro.
     return buildOnboardingIntro().map(m => ({ role: 'assistant' as const, content: m.content, asksSlot: m.asksSlot }))
   })
-  const [input, setInput] = useState('')
+  // Kept with the draft: his words are still in the box when the app is closed on them.
+  const [input, setInput] = useState(() => draftLoaded?.typed ?? '')
   // THE MIC (design handoff 2e): speech goes into the same box, so it goes
   // through the same parser as typing. Offered only where the browser can
   // actually listen — nothing is drawn that would do nothing.
@@ -845,9 +850,10 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
       pendingContextFacts,
       pendingGoals,
       parkedQuestions,
+      ...(input.trim() ? { typed: input } : {}),
     }
     saveOnboardingDraft(draft)
-  }, [values, confirmed, messages, pendingContextFacts, pendingGoals, parkedQuestions])
+  }, [values, confirmed, messages, pendingContextFacts, pendingGoals, parkedQuestions, input])
 
   // KEEPING THE LATEST MESSAGE IN VIEW.
   //
@@ -1831,7 +1837,7 @@ export function ConversationalOnboarding({ onComplete, onSignIn }: {
           ? { role: 'assistant', content: `${saved} Next: ${cardQuestion(next as SlotKey, ws.values, ws.confirmed)}`, slotCard: def.control === 'text' ? undefined : next, asksSlot: def.control === 'text' ? next : undefined }
           : answeredThisTurn
             ? { role: 'assistant', content: saved }
-            : { role: 'assistant', content: timedOut ? COACH_TOO_SLOW_RESEND : 'I couldn’t reach your coach just then, so that didn’t go through. Your message is back in the box: tap send to try again.' },
+            : { role: 'assistant', content: timedOut ? COACH_TOO_SLOW_RESEND : `I couldn’t reach your coach just then, so that didn’t go through. ${BACK_IN_BOX}` },
       ])
       if (!answeredThisTurn && !preRecorded) setInput(trimmed)
     } finally {

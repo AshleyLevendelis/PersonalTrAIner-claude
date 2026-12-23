@@ -9,8 +9,8 @@
 // rule). A tap on it goes to that set. No pause: a rest is a stored end time, so there is nothing to pause.
 // ---------------------------------------------------------------------------
 
-import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { Timer } from 'lucide-react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Timer, X } from 'lucide-react'
 import { isRestOverrunExpired, useActiveSession } from '@/hooks/useActiveSession'
 import { useDeadlineTick } from '@/hooks/useDeadlineTick'
 import { useTimers } from '@/hooks/useTimers'
@@ -32,6 +32,14 @@ function formatDuration(ms: number): string {
   const seconds = totalSeconds % 60
   return `${minutes}:${seconds.toString().padStart(2, '0')}`
 }
+
+/**
+ * A FINISHED TIMER SAYS SO FOR HALF AN HOUR, THEN LEAVES (23 Dec 2026: "Round 8/8 · Work · 0:00" floated over every tab for
+ * the rest of the day). Long enough to finish what he is doing and come back to log it; after that Tools still holds the
+ * round, with Log session, until he logs or resets it.
+ */
+const DONE_CHIP_MS = 30 * 60_000
+const DONE_HIDDEN_KEY = 'fitplan_timer_done_hidden'
 
 /** A chip's gap above the tab bar, and above the keyboard. The rest bar has none: it is part of the bar. */
 const CHIP_GAP_PX = 12
@@ -102,9 +110,14 @@ function DockBar() {
   // the running session) stays, so the Log set button above it does not drop and come back.
   const inlineRestShown = useSyncExternalStore(subscribeInlineRest, inlineRestOnScreen, () => false)
   const restShown = hasRest && !inlineRestShown
-  const hasStandaloneTimer = !restShown && timers.isActive && !roundFieldOnScreen
+  const doneAt = (timers.isRoundComplete || timers.isCountdownDone) ? timers.endedAtMs ?? null : null
+  const [doneHidden, setDoneHidden] = useState(() => { try { return Number(localStorage.getItem(DONE_HIDDEN_KEY)) || 0 } catch { return 0 } })
+  const doneGone = doneAt != null && (doneHidden === doneAt || Date.now() - doneAt > DONE_CHIP_MS)
+  const timerShows = timers.isActive && !doneGone
+  useDeadlineTick(doneAt != null && !doneGone)
+  const hasStandaloneTimer = !restShown && timerShows && !roundFieldOnScreen
   // NOT WHILE HE IS TYPING (22 Dec 2026): over the keyboard it sat on the set he was filling in, saying nothing he needs.
-  const hasSessionIndicator = !restShown && !timers.isActive && sessionStatus === 'running' && !isKeyboardOpen
+  const hasSessionIndicator = !restShown && !timerShows && sessionStatus === 'running' && !isKeyboardOpen
   // Deadline-anchored count-UP, same tick source as the rest facade.
   useDeadlineTick(hasSessionIndicator)
   const dockVisible = restShown || hasStandaloneTimer || hasSessionIndicator
@@ -151,6 +164,21 @@ function DockBar() {
   // mounted; requestScreenOpen is the cross-tree channel, same pattern as
   // useActiveSession's requestSetFocus). Rest always wins the dock (D2's
   // "one fixed element" rule) — this branch is unreachable while hasRest.
+  if (hasStandaloneTimer && timers.mode === 'round' && timers.isRoundComplete) {
+    const open = () => { window.location.hash = tabHash('tools'); timers.requestScreenOpen() }
+    const hide = () => { if (doneAt == null) return; setDoneHidden(doneAt); try { localStorage.setItem(DONE_HIDDEN_KEY, String(doneAt)) } catch { /* it leaves by itself */ } }
+    return (
+      <div ref={dockRef} className="fixed left-4 right-4 z-50 md:left-auto md:right-4 md:w-96" style={bottomStyle}>
+        <div className="flex w-full items-center gap-2 rounded-xl bg-card/95 py-0.5 pl-3 text-xs font-medium shadow-lg glow-mint-box backdrop-blur-sm" data-testid="timer-done-chip">
+          <Timer className="h-3 w-3 text-primary-text shrink-0" />
+          <span className="min-w-0 flex-1">Round timer finished, not logged</span>
+          <button type="button" onClick={open} className="min-h-11 shrink-0 px-2 font-semibold text-primary-text" data-testid="timer-done-log">Log it</button>
+          <button type="button" onClick={hide} aria-label="Hide this. The round stays on Tools." className="flex size-11 shrink-0 items-center justify-center text-muted-foreground" data-testid="timer-done-hide"><X className="size-4" aria-hidden /></button>
+        </div>
+      </div>
+    )
+  }
+
   if (hasStandaloneTimer) {
     const chipLabel = timers.mode === 'round'
       ? (timers.roundConfig

@@ -1,6 +1,7 @@
 import type React from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useTimers } from '@/hooks/useTimers'
+import { useBackCloses } from '@/lib/back-closes'
 import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
 import { isScoredBlock, scoredClockMs, scoredLogSummary, finishedLogSummary, roundNow, roundMoves, roundSubline, roundHeadline, roundDoneLabel, roundStyleOf, roundEndedEarlySummary, intervalNoun, sessionRoundNumber, sessionTotalRounds, type RoundConfig, type RoundLogSummary } from '@/lib/timer-engine'
 
@@ -60,6 +61,8 @@ export function RoundField({ onLogSession }: {
   onLogSession?: (summary: RoundLogSummary) => void
 } = {}) {
   const timers = useTimers()
+  // THE PHONE'S BACK LEAVES FULL SCREEN, as its own button does; it went to Home and left the round flooding Tools.
+  useBackCloses(true, () => timers.setRoundFullScreen(false))
   const config = timers.roundConfig
   if (!config) return null
 
@@ -191,8 +194,12 @@ export function RoundField({ onLogSession }: {
       // ABOVE THE PAGE'S FLOATING GEAR (z-40), 1 Nov 2026, whole-app test #23: at z-30 the gear sat on top of this
       // field's own top-right "leave full screen", so tapping it opened Profile. Navigation is unaffected: the field
       // stops at TAB_BAR_HEIGHT_PX, so the tab bar is never under it, whatever the order.
-      className="fixed left-0 right-0 top-0 z-[41] flex flex-col overflow-hidden"
-      style={{ bottom: TAB_BAR_HEIGHT_PX, background: bg, padding: `${moves.length ? '1.75rem' : '3.5rem'} 1.5rem 1.625rem` }}
+      //
+      // A PHONE ON ITS SIDE (23 Dec 2026) had no room under the clock, and Pause and Reset ran out of the bottom: there the
+      // controls stand beside the clock. The big numbers follow the height and the width, so at large text they still fit.
+      className="fixed left-0 right-0 top-0 z-[41] flex flex-col overflow-hidden short-side:flex-row short-side:items-stretch short-side:gap-6"
+      data-round-field
+      style={{ bottom: TAB_BAR_HEIGHT_PX, background: bg, padding: `min(${moves.length ? '1.75rem' : '3.5rem'}, 7.5vh) 1.5rem min(1.625rem, 4vh)` }}
     >
       {/* Purely graphic, and hidden from assistive tech for that reason. */}
       <div
@@ -207,6 +214,7 @@ export function RoundField({ onLogSession }: {
           which has no number to show. */}
       {/* AND THE MOVE, BIG (22 Dec 2026): a circuit names what to do now in work, and what is next in a rest and the
           get-ready count; an AMRAP and a For Time count his rounds and list their moves. */}
+      <div className="flex min-h-0 flex-1 flex-col">
       <div className="relative min-h-0 overflow-y-auto pb-2" style={{ color: ink }}>
         {now.count || phase === 'work' || phase === 'rest' || now.next ? (
           <div className="m-0" data-round-big>
@@ -215,7 +223,7 @@ export function RoundField({ onLogSession }: {
             </p>
             {now.count ? (
               <p className="m-0 mt-1.5 flex flex-wrap items-baseline gap-x-3" data-round-count>
-                <span className="tabular-mono" data-round-now style={{ fontSize: '5.5rem', fontWeight: 800, letterSpacing: '-.04em', lineHeight: .9 }}>{countBig}</span>
+                <span className="tabular-mono" data-round-now style={{ fontSize: 'min(5.5rem, 24vh)', fontWeight: 800, letterSpacing: '-.04em', lineHeight: .9 }}>{countBig}</span>
                 <span style={{ fontSize: '2rem', fontWeight: 700, lineHeight: 1 }}>{countOf}</span>
               </p>
             ) : now.move ? (
@@ -231,7 +239,7 @@ export function RoundField({ onLogSession }: {
               </p>
             ) : (
               <p className="m-0 flex items-baseline gap-3">
-                <span className="tabular-mono" data-round-now style={{ fontSize: '5.5rem', fontWeight: 800, letterSpacing: '-.04em', lineHeight: .9 }}>
+                <span className="tabular-mono" data-round-now style={{ fontSize: 'min(5.5rem, 24vh)', fontWeight: 800, letterSpacing: '-.04em', lineHeight: .9 }}>
                   {sessionRoundNumber(config, timers.currentRound)}
                 </span>
                 <span className="tabular-mono" style={{ fontSize: '2.25rem', fontWeight: 700, lineHeight: 1 }}>
@@ -259,11 +267,12 @@ export function RoundField({ onLogSession }: {
       </div>
 
       <div className="relative mt-auto flex shrink-0 flex-col gap-1.5 pt-3">
-        <div className="flex items-baseline gap-3">
+        {/* The word goes under the clock when large text leaves it no room beside: "Work" was cut to "W". */}
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1" data-round-clock>
           <span
             className="tabular-mono"
             // Smaller beside a list of moves, so six moves fit a short phone without scrolling.
-            style={{ fontSize: moves.length ? '4.75rem' : '6.5rem', fontWeight: 700, letterSpacing: '-.05em', lineHeight: .86, color: ink }}
+            style={{ fontSize: moves.length ? 'min(4.75rem, 22vh, 27vw)' : 'min(6.5rem, 27vh, 27vw)', fontWeight: 700, letterSpacing: '-.05em', lineHeight: .86, color: ink }}
           >
             {clock}
           </span>
@@ -278,9 +287,11 @@ export function RoundField({ onLogSession }: {
           {subline(config, phase, timers.currentRound)}
         </p>
       </div>
+      </div>
 
+      <div className="shrink-0 short-side:flex short-side:w-[44%] short-side:flex-col short-side:justify-end short-side:overflow-y-auto">
       <div
-        className="relative overflow-hidden rounded-full"
+        className="relative shrink-0 overflow-hidden rounded-full"
         style={{ marginTop: '1.625rem', height: 8, background: line }}
       >
         <div className="h-full rounded-full" style={{ width: `${progress * 100}%`, background: ink }} />
@@ -326,10 +337,10 @@ export function RoundField({ onLogSession }: {
         </div>
       )}
 
-      <div className="relative flex gap-2.5" style={{ marginTop: '1.375rem' }}>
+      <div className="relative flex flex-wrap gap-2.5" style={{ marginTop: '1.375rem' }} data-round-controls>
         <button
           onClick={e => { e.stopPropagation(); onPrimary() }}
-          className="flex-1 font-bold"
+          className="flex-auto whitespace-nowrap px-3 font-bold"
           style={{ height: 56, borderRadius: 14, border: 0, background: ink, color: bg, fontSize: '1.0625rem' }}
         >
           {primaryLabel}
@@ -338,7 +349,7 @@ export function RoundField({ onLogSession }: {
           <button
             data-round-end-early
             onClick={e => { e.stopPropagation(); onEndEarly() }}
-            className="shrink-0 font-bold"
+            className="flex-auto whitespace-nowrap font-bold"
             style={{ height: 56, padding: '0 16px', borderRadius: 14, border: `2px solid ${ink}`, background: 'transparent', color: ink, fontSize: '1.0625rem' }}
           >
             End and log
@@ -347,7 +358,7 @@ export function RoundField({ onLogSession }: {
         <button
           data-round-field-reset
           onClick={e => { e.stopPropagation(); timers.reset() }}
-          className="shrink-0 font-bold"
+          className="grow whitespace-nowrap font-bold"
           style={{ height: 56, padding: canEndEarly ? '0 16px' : '0 22px', borderRadius: 14, border: `2px solid ${ink}`, background: 'transparent', color: ink, fontSize: '1.0625rem' }}
         >
           Reset
@@ -364,6 +375,7 @@ export function RoundField({ onLogSession }: {
           />
         ))}
       </div>}
+      </div>
     </div>
   )
 }

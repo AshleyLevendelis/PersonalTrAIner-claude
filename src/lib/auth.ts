@@ -23,6 +23,8 @@
 // ---------------------------------------------------------------------------
 
 import { supabase } from './supabase'
+import { FORGET_KEY, heldPushAddress } from './push-keys'
+import { releaseThisPhone } from './push-release'
 
 /** Set once the person has said "not now" to adding an email. Per-browser, deliberately — it is a nudge, not a decision to remember forever. */
 const EMAIL_PROMPT_DISMISSED_KEY = 'fitplan_email_prompt_dismissed_until'
@@ -277,11 +279,14 @@ function clearEmailPromptSnooze(): void {
 
 /** Sign back in on another device, or after a browser clear-out — the whole point of attaching an email. */
 export async function signInWithEmail(email: string, password: string): Promise<AttachResult> {
+  // Signing in over an account that is still in: this phone leaves with that one, as at a sign-out (push-release.ts).
+  const phone = await releaseThisPhone()
   try {
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
-    if (error) return { ok: false, error: describeAuthError(error.message) }
+    if (error) { void phone.putBack(); return { ok: false, error: describeAuthError(error.message) } }
     return { ok: true }
   } catch (err) {
+    void phone.putBack()
     return { ok: false, error: err instanceof Error ? err.message : String(err) }
   }
 }
@@ -418,9 +423,12 @@ export async function setNewPassword(password: string): Promise<AttachResult> {
 export function clearThisPhone(storage: Storage | null = typeof localStorage !== 'undefined' ? localStorage : null): void {
   if (!storage) return
   try {
+    // The server still sends to this phone until its address is given up: what is owed is carried over (push-release.ts).
+    const owed = heldPushAddress(storage)
+    if (owed) storage.setItem(FORGET_KEY, owed)
     const keys: string[] = []
     for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (k) keys.push(k) }
-    for (const k of keys) if (!k.startsWith('sb-') && !/appearance/i.test(k)) storage.removeItem(k)
+    for (const k of keys) if (!k.startsWith('sb-') && k !== FORGET_KEY && !/appearance/i.test(k)) storage.removeItem(k)
   } catch { /* a phone refusing storage has nothing kept to clear */ }
 }
 
@@ -464,13 +472,16 @@ export async function switchAccountOnThisPhone(): Promise<void> {
 export async function signOutOfThisPhone(unsent: UnsentWork): Promise<AttachResult> {
   const blocked = signOutBlockedBy(unsent)
   if (blocked) return { ok: false, error: blocked }
+  // BEFORE THE LOGIN GOES (23 Dec 2026): the next person on this phone was getting his reminders.
+  const phone = await releaseThisPhone()
   try {
     const { error } = await supabase.auth.signOut({ scope: 'local' })
-    if (error) return { ok: false, error: describeAuthError(error.message) }
+    if (error) { void phone.putBack(); return { ok: false, error: describeAuthError(error.message) } }
     clearThisPhone()
     await tellWatchSignedOut()
     return { ok: true }
   } catch (err) {
+    void phone.putBack()
     return { ok: false, error: describeAuthError(err instanceof Error ? err.message : String(err)) }
   }
 }

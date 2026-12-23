@@ -45,6 +45,8 @@ export function filterLoggableSets(
     // A CIRCUIT'S SETS ARE ITS SCORE'S (22 Dec 2026): three light stations ticked the plan's press "3/3, done" on Exercise
     // while Home, which already left them out, said "0 of 20 sets". One rule here, so every count and tick agree.
     if (l.circuit) return false
+    // HIS OWN WORKOUT'S SETS ARE ITS OWN (23 Dec 2026, own-day.ts): a hotel workout's squats ticked the plan's.
+    if (l.own) return false
     if (isMalformedZeroWeight(l)) return false
     return true
   })
@@ -746,7 +748,7 @@ export function computeOffPlanWork(
     // because until 17 Sep 2026 no warm-up row could exist. Without it, a
     // build-up logged against an exercise that was later swapped out raises an
     // "Additional work" card for a lift nobody did a working set of.
-    if (log.is_warmup || log.circuit) continue // a circuit's sets show with its score
+    if (log.is_warmup || log.circuit || log.own) continue // a circuit's sets show with its score, his own workout's in it
     const id = log.exercise_id ?? getExerciseId(log.exercise_name)
     if (plannedIds.has(id)) continue
     if (!byId.has(id)) byId.set(id, { exerciseId: id, name: log.exercise_name, source: 'logged' })
@@ -1001,8 +1003,9 @@ export function computeSessionSummary(
    */
   prep: { id?: string; name: string; sets?: number }[] = [],
 ): SessionSummary {
-  // A circuit is its own workout: none of its sets, volume or time is this session's (filterLoggableSets's rule).
-  const logs = dayLogs.filter(l => !l.circuit)
+  // A circuit is its own workout, and so is one of his own: none of its sets, volume or time is this session's
+  // (filterLoggableSets's rule).
+  const logs = dayLogs.filter(l => !l.circuit && !l.own)
   const exercises: SessionExerciseSummary[] = []
   const accountedIds = new Set<string>()
   const isPrep = (log: ExerciseSetLog) => prep.some(p =>

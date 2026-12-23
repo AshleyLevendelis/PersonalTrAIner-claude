@@ -25,7 +25,8 @@ export interface BackHistory {
   back(): void
 }
 
-interface Layer { id: number; close: () => void }
+/** `first`: Back is this layer's while it is open, whatever opened above it (the tour, over the screens it opens). */
+interface Layer { id: number; close: () => void; first?: boolean }
 
 const layerIdOf = (state: unknown): number | null => {
   const id = (state as { backLayer?: unknown } | null)?.backLayer
@@ -49,8 +50,8 @@ export class BackStack {
   private markSpent(): void { this.onSpent = true; this.spentAt = this.where() }
 
   /** A layer opened. Returns what to call when it closes by its own button (or unmounts). */
-  open(close: () => void): () => void {
-    const layer: Layer = { id: ++this.seq, close }
+  open(close: () => void, first = false): () => void {
+    const layer: Layer = { id: ++this.seq, close, first }
     const state = { ...((this.history.state as object | null) ?? {}), backLayer: layer.id }
     const onTop = layerIdOf(this.history.state)
     // A spent step on top is taken over, so spent steps never pile up.
@@ -77,7 +78,8 @@ export class BackStack {
     const arrived = layerIdOf(this.history.state)
     const leftSpent = this.onSpent
     this.onSpent = false
-    const top = this.layers.pop()
+    const at = this.layers.map(l => !!l.first).lastIndexOf(true)
+    const top = this.layers.splice(at, 1)[0]
     if (top) {
       top.close()
       // He stepped off a spent step onto this layer's own. The layer is closed now, so he is sitting on a spent step
@@ -110,6 +112,7 @@ export function holdLayer(
   isOpen: () => boolean,
   requestClose: () => void,
   later: (fn: () => void) => void = fn => { setTimeout(fn, 0) },
+  first = false,
 ): () => void {
   let off: (() => void) | null = null
   let done = false
@@ -118,7 +121,7 @@ export function holdLayer(
       off = null
       requestClose()
       later(() => { if (!done && !off && isOpen()) push() })
-    })
+    }, first)
   }
   push()
   return () => { done = true; off?.(); off = null }
@@ -143,6 +146,21 @@ export function useBackCloses(open: boolean, close: () => void): void {
   useEffect(() => {
     if (!open) return
     return theStack().open(() => closeRef.current())
+  }, [open])
+}
+
+/**
+ * BACK STEPS THROUGH IT, AND NEVER PAST IT (23 Dec 2026: with the tour up, Back left the app, or walked the tabs behind it
+ * while its card stayed). While `open`, every Back is `step`'s, above any sheet or menu opened since; it goes when `open` does.
+ */
+export function useBackSteps(open: boolean, step: () => void): void {
+  const stepRef = useRef(step)
+  stepRef.current = step
+  const openRef = useRef(open)
+  openRef.current = open
+  useEffect(() => {
+    if (!open) return
+    return holdLayer(theStack(), () => openRef.current, () => stepRef.current(), undefined, true)
   }, [open])
 }
 

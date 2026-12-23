@@ -933,6 +933,7 @@
     "verify:heart-uses": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/heart-uses.mjs",
     "verify:heart-strap": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/heart-strap.mjs && node .tour-harness/heart-strap-app.mjs && node .tour-harness/heart-strap-workout.mjs",
     "verify:phone-back": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/phone-back.mjs",
+    "verify:own-day": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/own-day.mjs",
     "verify:record-activity": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/record-activity.mjs",
     "verify:health-steps": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/health-steps.mjs",
     "verify:watch-workouts": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/watch-workouts.mjs",

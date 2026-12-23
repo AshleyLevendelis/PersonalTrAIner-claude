@@ -344,16 +344,17 @@ function EntryBoxes({
   subject?: string
 }) {
   return (
-    <div className="space-y-1">
+    // WITH LARGE TEXT the three words take a line of their own (23 Dec 2026): "Steady" was cut to "Stead" in a 39 px box.
+    <div className="@container/cardio space-y-1">
       {/* pr-2, not the set grid's pr-1: the ✓'s invisible 44px tap area
           reaches 8px past its 28px face, and at pr-1 it hung off the card's
           edge — measured by verify:finisher's overflow check. */}
       <div className="grid grid-cols-[4.5rem_1fr_auto] gap-1.5 text-xs text-muted-foreground font-medium pl-2.5 pr-2">
         <span>Minutes</span>
-        <span>How hard</span>
+        <span className="@max-[15.5rem]/cardio:invisible">How hard</span>
         <span className="w-7" />
       </div>
-      <div style={RAIL} className="grid grid-cols-[4.5rem_1fr_auto] gap-1.5 items-center rounded-r-[8px] pl-2.5 pr-2 py-0.5">
+      <div style={RAIL} className="grid grid-cols-[4.5rem_1fr_auto] @max-[15.5rem]/cardio:grid-cols-[1fr_auto] gap-1.5 items-center rounded-r-[8px] pl-2.5 pr-2 py-0.5">
         <Input
           type="number"
           inputMode="numeric"
@@ -367,7 +368,7 @@ function EntryBoxes({
           onChange={e => onMinutes(e.target.value)}
           className={`h-11 border-0 bg-[color:var(--surface-raised)] text-sm shadow-none ${invalid ? 'ring-1 ring-destructive' : ''}`}
         />
-        <EffortBox effort={effort} onEffort={onEffort} subject={subject} />
+        <div className="min-w-0 @max-[15.5rem]/cardio:order-last @max-[15.5rem]/cardio:col-span-2"><EffortBox effort={effort} onEffort={onEffort} subject={subject} /></div>
         {/* THE LIT MINT SQUARE, the same control and the same glow as a set's —
             but only lit when a tap would log. Unready, it stays tappable and
             says what is missing, the way a set row refuses a blank weight. */}

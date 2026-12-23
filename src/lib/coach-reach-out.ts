@@ -17,6 +17,7 @@
 
 import { supabase } from './supabase'
 import { isMissingColumnError } from './missing-column'
+import { WEB_LINK_KEY } from './push-keys'
 import { MOMENT_KEYS, DEFAULT_FREQUENCY, REMINDER_FREQUENCIES, dailyCap, type MomentKey, type NotificationSettings, type ReminderFrequency } from './coach-moments'
 
 /** The phone app (23 Nov 2026). Read off Capacitor's global here so native-push.ts loads only inside the app. */
@@ -200,6 +201,8 @@ export async function turnOnPush(profileId: string): Promise<TurnOnOutcome> {
   const permission = await Notification.requestPermission()
   if (permission !== 'granted') return 'blocked'
   try {
+    // The last person's address is given up first (push-release.ts): under it, this phone would still be theirs.
+    await (await import('./push-release')).settleOwedPush()
     const sub = (await reg.pushManager.getSubscription())
       ?? await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) })
     const json = sub.toJSON() as { endpoint?: string; keys?: { p256dh?: string; auth?: string } }
@@ -217,6 +220,8 @@ export async function turnOnPush(profileId: string): Promise<TurnOnOutcome> {
       console.error('[reach-out] saving this phone failed:', error)
       return 'failed'
     }
+    // Known by this address from now on, so a sign-out later today can take it off (push-keys.ts heldPushAddress).
+    try { localStorage.setItem(WEB_LINK_KEY, `${profileId}|${json.endpoint}||`) } catch { /* linked again on the next open */ }
     return 'on'
   } catch (err) {
     console.error('[reach-out] subscribing failed:', err)

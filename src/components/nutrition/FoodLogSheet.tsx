@@ -268,13 +268,13 @@ export function FoodLogSheet({ open, onOpenChange, profileId, date, slots, minut
         {!editing && (<>
           <DialogDescription className="-mt-1 text-[0.8125rem] text-muted-foreground">Two ways to log something the food list doesn't have:</DialogDescription>
           <button type="button" onClick={() => askCoach(own.name || query)} data-testid="food-log-ask-coach"
-            className="mt-3 flex min-h-[64px] w-full items-center gap-3 rounded-2xl px-3 text-left" style={{ background: 'rgba(var(--glow-rgb), .10)', border: '1px solid rgba(var(--glow-rgb), .35)' }}>
+            className="mt-3 flex h-auto min-h-[64px] w-full shrink-0 items-center gap-3 rounded-2xl px-3 py-2.5 text-left" style={{ background: 'rgba(var(--glow-rgb), .10)', border: '1px solid rgba(var(--glow-rgb), .35)' }}>
             <MessageCircle className="size-5 shrink-0 text-primary-text" aria-hidden />
-            <span className="flex-1">
+            <span className="min-w-0 flex-1">
               <span className="block text-[0.875rem] font-semibold">Ask the coach to estimate it</span>
               <span className="block text-[0.71875rem] text-text-tertiary">It shows its estimate and what it assumed before anything is logged</span>
             </span>
-            <ChevronRight className="size-4 text-text-tertiary" aria-hidden />
+            <ChevronRight className="size-4 shrink-0 text-text-tertiary" aria-hidden />
           </button>
           {label('Or type its numbers (from the pack or the menu)')}
         </>)}

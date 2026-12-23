@@ -1,6 +1,6 @@
 import type { ExerciseSetLog } from './types'
 import type { SaveSetInput } from './set-log-store'
-import { isCircuitNumber } from './circuit-sets'
+import { OWN_SET_FROM, isCircuitNumber, isOwnNumber } from './circuit-sets'
 
 // ---------------------------------------------------------------------------
 // SETS LOGGED UNDER THE WRONG EXERCISE MOVE TO THE ONE HE DID (24 Nov 2026; docs/plans/move-logged-sets.md).
@@ -63,11 +63,16 @@ export function planMoveLoggedSets(
   const rows = [...own].sort(order)
   // NUMBERED AFTER WHAT IS THERE, kind by kind: a build-up row and a working set share numbers in the store and are
   // told apart by is_warmup, so each kind keeps its own count. A drop keeps the number of the set it hangs off.
-  const nextOf = { warm: Math.max(0, ...toRows.filter(r => r.is_warmup).map(r => r.set_number)), work: Math.max(0, ...toRows.filter(r => !r.is_warmup && !isCircuitNumber(r.set_number)).map(r => r.set_number)) }
+  const nextOf = {
+    warm: Math.max(0, ...toRows.filter(r => r.is_warmup).map(r => r.set_number)),
+    work: Math.max(0, ...toRows.filter(r => !r.is_warmup && !isCircuitNumber(r.set_number) && !isOwnNumber(r.set_number)).map(r => r.set_number)),
+    // HIS OWN WORKOUT'S STAY ITS OWN (23 Dec 2026): moved into the plan's numbers they became the plan session's sets.
+    own: Math.max(OWN_SET_FROM - 1, ...toRows.map(r => r.set_number).filter(isOwnNumber)),
+  }
   const renumber = new Map<string, number>()
   const writes: SaveSetInput[] = []
   for (const l of rows) {
-    const kind = l.is_warmup ? 'warm' : 'work'
+    const kind = l.is_warmup ? 'warm' : isOwnNumber(l.set_number) ? 'own' : 'work'
     const parentKey = `${kind}:${l.set_number}`
     let n = renumber.get(parentKey)
     if (n == null) { n = ++nextOf[kind]; renumber.set(parentKey, n) }

@@ -20,6 +20,7 @@ import { addDays } from './session-move'
 import { partitionLogsByKind, type WeeklyDashboardDay } from './daily-tracking'
 import { weekViewForDate } from './set-log-store'
 import { getActiveSessionRecord } from './active-session-store'
+import { withOwnMarks } from './own-day'
 import type { ExerciseSetLog, WorkoutSession } from './types'
 
 export interface WeekLocalReaders {
@@ -53,7 +54,8 @@ export function weekWithLocalWork(
     const day: WeeklyDashboardDay = byDate.get(date)
       ?? { date, metric: null, nutrition: null, session: null, exercises: [], workingLogs: [], warmupLogs: [], cardioLogs: [] }
     const held = [...day.workingLogs, ...day.warmupLogs]
-    const rows = readers.setsFor(profileId, date, served ? held : null, held).map(r => ({ ...r, date }))
+    // Each row says whose it is, so every reader of the week leaves his own workout's out of the plan's (own-day.ts).
+    const rows = withOwnMarks(profileId, readers.setsFor(profileId, date, served ? held : null, held).map(r => ({ ...r, date })))
     const { workingLogs, warmupLogs } = partitionLogsByKind(rows, date)
     let session: WorkoutSession | null = day.session
     const finishedAt = readers.finishedAt(profileId, date)

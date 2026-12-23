@@ -69,6 +69,11 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && !inPhoneApp) {
 // THE PHONE APP'S NOTIFICATIONS (23 Nov 2026): listen as early as possible, so a tap that started the app still opens
 // the tab it names. The plugin itself is loaded by a dynamic import inside native-push.ts.
 if (inPhoneApp) void import('./lib/native-push').then(m => m.listenForNativePush()).catch(() => {})
+// A PHONE SOMEBODY SIGNED OUT OF WITH NO SIGNAL still gets their messages until it gives up its address: tried on opening
+// and whenever the signal comes back (push-release.ts; the key is push-keys.ts FORGET_KEY).
+const settlePush = () => { try { if (localStorage.getItem('push-forget-v1')) void import('./lib/push-release').then(m => m.settleOwedPush()).catch(() => {}) } catch { /* private window */ } }
+settlePush()
+window.addEventListener('online', settlePush)
 // THE COACH'S LISTEN BUTTON ON ANDROID (his device test, 29 Nov 2026, W4): the web view has no voice of its own, so the
 // phone's text-to-speech stands in for it (native-speech.ts).
 // THE PHONE'S BACK (B4, the lead's review): the native shell asks the page what Back should do (back-closes.ts).

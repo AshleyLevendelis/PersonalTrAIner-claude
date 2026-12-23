@@ -8,15 +8,15 @@
  * to the existing workout though rather than a separate workout"). It has a name, a start, a finish and its own list
  * of exercises. Its sets are ordinary sets in the ordinary table, so history, personal bests and the weight the plan
  * prescribes next time for that lift all read them (CSCS, mine: a set lifted is evidence of what the lift can do,
- * whichever screen logged it). Its set numbers run on after any already on that date for that exercise, so it can never
- * write over the plan's sets.
+ * whichever screen logged it). Its sets have numbers of their own (circuit-sets.ts OWN_SET_FROM), so it can never write
+ * over the plan's sets, nor the plan over its, and the plan's session never counts them (own-day.ts).
  *
  * STEP 1 KEEPS THE WORKOUT'S NAME AND LIST ON THE PHONE; THE SETS AND CARDIO ARE IN THE DATABASE. A second phone sees
  * the sets in history but not the grouping. Step 2 ("My workouts", with saving ahead) moves the record to the database.
  */
 import type { EffortKey } from './cardio-effort'
 import { getExerciseEntry } from './exercise-db'
-import { isCircuitNumber } from './circuit-sets'
+import { OWN_SET_FROM, isOwnNumber } from './circuit-sets'
 
 export interface OwnSet {
   setNumber: number
@@ -168,6 +168,28 @@ export function removeOwnWorkout(profileId: string, id: string): void {
   listeners.forEach(fn => fn())
 }
 
+/** One of his sets came off the day, or went back on, by another road (the chat's delete and its Undo): its tick follows. */
+export function tickOwnRecord(profileId: string, date: string, exerciseId: string, setNumber: number, done: boolean): void {
+  const at = (i: OwnItem, s: OwnSet) => i.kind === 'lift' && i.exerciseId === exerciseId && s.setNumber === setNumber
+  const w = ownWorkoutsOn(profileId, date).find(x => x.items.some(i => i.kind === 'lift' && i.sets.some(s => at(i, s))))
+  if (w) saveOwnWorkout(profileId, { ...w, items: w.items.map(i => (i.kind === 'lift' ? { ...i, sets: i.sets.map(s => (at(i, s) ? { ...s, done } : s)) } : i)) })
+}
+
+/**
+ * THE DAY'S SESSION WAS DELETED, HIS OWN WORKOUT'S SETS WITH IT (session-delete.ts): it said "done · 8 sets" over none of
+ * them. A workout with nothing left in it goes; one with cardio logged keeps that, as the day does. Returns the records as
+ * they stood, for the Undo that puts the sets back (saveOwnWorkout, one each).
+ */
+export function releaseOwnSets(profileId: string, date: string): OwnWorkout[] {
+  const held = ownWorkoutsOn(profileId, date).filter(w => w.items.some(i => i.kind === 'lift' && i.sets.some(s => s.done)))
+  for (const w of held) {
+    const next = { ...w, items: w.items.map(i => (i.kind === 'lift' ? { ...i, sets: i.sets.map(s => ({ ...s, done: false })) } : i)) }
+    if (hasAnythingSaved(next) || next.scoreLine) saveOwnWorkout(profileId, next)
+    else removeOwnWorkout(profileId, w.id)
+  }
+  return held
+}
+
 let seq = 0
 function ownKey(prefix: string): string {
   seq += 1
@@ -179,12 +201,12 @@ export function newOwnWorkout(date: string, mode: OwnWorkout['mode'], nowIso: st
 }
 
 /**
- * THE NEXT SET NUMBER FOR A LIFT ON THAT DATE: one past the highest already used, by the plan, an earlier workout or
- * this one. Sets are keyed by date, exercise and number, so starting again at 1 would write over the plan's set 1.
+ * THE NEXT SET NUMBER FOR A LIFT ON THAT DATE: one past the highest his own workouts have used, from OWN_SET_FROM. Sets are
+ * keyed by date, exercise and number, so starting again would write over an earlier workout's set; and the plan's rows are
+ * 1, 2, 3 whether they are logged yet or not, so "after what is logged" was the plan's own set 1 on a day not started.
  */
 export function nextOwnSetNumber(takenOnDate: readonly number[], lift: Pick<OwnLift, 'sets'>): number {
-  const all = [...takenOnDate.filter(n => !isCircuitNumber(n)), ...lift.sets.map(s => s.setNumber)]
-  return (all.length > 0 ? Math.max(...all) : 0) + 1
+  return Math.max(OWN_SET_FROM - 1, ...[...takenOnDate, ...lift.sets.map(s => s.setNumber)].filter(isOwnNumber)) + 1
 }
 
 /** A new lift with one empty set, numbered after what is on that date already. */
@@ -236,11 +258,6 @@ export function setIsSavable(s: Pick<OwnSet, 'weight' | 'reps'>): boolean {
 export function cardioIsSavable(c: OwnCardio): boolean {
   const m = Number(c.minutes.trim())
   return c.activity.trim().length > 0 && Number.isFinite(m) && m > 0 && m <= 600 && c.effort != null
-}
-
-/** The sets his own workouts logged on a date, as "exercise#number" (a set's own key that day): never the plan's session. */
-export function ownSetsOn(profileId: string, date: string): Set<string> {
-  return new Set(ownWorkoutsOn(profileId, date).flatMap(w => w.items.flatMap(i => i.kind === 'lift' ? i.sets.filter(s => s.done).map(s => `${i.exerciseId}#${s.setNumber}`) : [])))
 }
 
 export function hasAnythingSaved(w: OwnWorkout): boolean {

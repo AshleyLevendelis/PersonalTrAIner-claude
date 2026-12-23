@@ -1257,6 +1257,11 @@ export interface ExerciseSetLog {
    * and on a database that has not run the circuit migration.
    */
   circuit?: boolean
+  /**
+   * HIS OWN WORKOUT'S SET, never the plan's session (own-day.ts withOwnMarks, 23 Dec 2026). A mark made as the rows are
+   * read, never a column. It is in the lift's history like any set; the plan's ticks and counts leave it out.
+   */
+  own?: boolean
 }
 
 export interface CardioLog {

@@ -30,6 +30,13 @@ export interface SleepSession { start: string; end: string; stages?: { start: st
 const ASLEEP: ReadonlySet<string> = new Set(['asleep', 'light', 'deep', 'rem'])
 const BRIDGE_MS = 90 * 60000
 export const MIN_NIGHT_MINUTES = 120
+/**
+ * AND OVER FOURTEEN HOURS IS NOT A NIGHT EITHER (CSCS, mine, 23 Dec 2026: Home said "22 h asleep last night"). Adults who
+ * sleep long sleep ten to eleven hours, and a recovery sleep after a lost night tops out around fourteen; past that it is
+ * a watch left on the bedside table, or two nights run together. Dropped whole, as a two-hour one is: cutting it to a
+ * likelier figure would be the app making one up.
+ */
+export const MAX_NIGHT_MINUTES = 840
 export const SHORT_BY_MINUTES = 60
 export const SHORT_UNDER_MINUTES = 420
 const USUAL_FROM = 3
@@ -74,7 +81,7 @@ export function nightsFromSessions(sessions: readonly SleepSession[]): Map<strin
   const nights = new Map<string, number>()
   for (const s of sleeps) {
     const minutes = Math.round(s.ms / 60000)
-    if (minutes < MIN_NIGHT_MINUTES) continue
+    if (minutes < MIN_NIGHT_MINUTES || minutes > MAX_NIGHT_MINUTES) continue
     const end = new Date(s.end)
     const date = end.getHours() >= DAY_TURNS_AT_HOUR ? shiftDate(localDate(end), 1) : localDate(end)
     if (minutes > (nights.get(date) ?? 0)) nights.set(date, minutes)

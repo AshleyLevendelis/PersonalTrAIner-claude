@@ -121,6 +121,8 @@ const PAUSED_DAYS_AGO = new URLSearchParams(location.search).has('paused-days-ag
 // ?clear-storage: a phone with nothing kept from an earlier visit, wiped HERE, before anything of the app's runs, so a
 // page the driver just left cannot write into it afterwards.
 if (new URLSearchParams(location.search).has('clear-storage')) { try { localStorage.clear() } catch { /* none */ } }
+// ?second-phone: the same account on a phone that holds nothing of its own, only what the server kept (an INPUT; ?persist).
+if (new URLSearchParams(location.search).has('second-phone')) for (const k of Object.keys(localStorage)) if (!k.startsWith('harness_')) localStorage.removeItem(k)
 // ?drop-boot: the copy of the app kept on the phone is gone, removed HERE before the app runs (an INPUT). Removed from the
 // page before instead, the page still open could write it back on its way out (verify:app-boot, 3 runs in 14, 4 Dec 2026).
 if (new URLSearchParams(location.search).has('drop-boot')) { try { localStorage.removeItem('fitplan_boot_v1') } catch { /* none */ } }
@@ -538,11 +540,21 @@ const db: Db = {
 
 // The plan goes in through the app's own writer (so the rows are the shape the app stores), with no delay: the
 // fixture is being laid down, not timed. ?slow is applied to the reads the app makes once it boots.
-const fake = makeFakeSupabase(db, { session: { user: { id: USER_ID, email: null } } }) as never
+// ?persist (23 Dec 2026, verify:own-day): the database outlives the page, as his does, so a driver can close the app after
+// a set and open it again, or open it next month. Kept in the browser's own storage on the way out and read back here.
+const params = new URLSearchParams(location.search)
+const HELD_DB = 'harness_db'
+const held = params.has('persist') ? localStorage.getItem(HELD_DB) : null
+if (held) { for (const t of Object.keys(db)) delete db[t]; Object.assign(db, JSON.parse(held)) }
+const holdDb = () => { try { localStorage.setItem(HELD_DB, JSON.stringify(db)) } catch (e) { console.warn('the harness could not keep its database', e) } }
+if (params.has('persist')) { window.addEventListener('pagehide', holdDb); setInterval(holdDb, 250) }
+// ?email: he has saved an email, so he can sign out (an INPUT).
+const EMAIL = params.get('email')
+const fake = makeFakeSupabase(db, { session: { user: { id: USER_ID, email: EMAIL } } }) as never
 setSupabaseClient(makeFakeSupabase(db, { session: { user: { id: USER_ID, email: null } }, slowMs: 0, alwaysUp: true }) as never)
 void (async () => {
 const { saveMesocycle } = await import('@/lib/mesocycle-persistence')
-await saveMesocycle(PROFILE_ID, storedWeeks, created)
+if (!held) await saveMesocycle(PROFILE_ID, storedWeeks, created)
 setSupabaseClient(fake)
 ;(window as unknown as Record<string, unknown>).__fakeDb = db
 // THE PHONE APP'S BACK (verify:phone-back): window.__ptBack, as main.tsx installs it in the phone app.

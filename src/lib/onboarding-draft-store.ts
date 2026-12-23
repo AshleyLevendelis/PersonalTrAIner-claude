@@ -92,6 +92,8 @@ export interface OnboardingDraft {
    * (parked-questions.ts). Optional: a draft saved before this has none.
    */
   parkedQuestions?: string[]
+  /** What is in the box, not sent: a message that failed to go is put back there, and the line over it says so. */
+  typed?: string
   /**
    * Stamped true by the conversational flow's Generate button just before it
    * hands off to App.tsx's completion pipeline. The flush of queued context
@@ -133,6 +135,7 @@ export function loadOnboardingDraft(): OnboardingDraft | null {
       ...parsed,
       values: { ...initialSlotValues(), ...parsed.values },
       messages: Array.isArray(parsed.messages) ? parsed.messages : [],
+      ...(typeof parsed.typed === 'string' ? { typed: parsed.typed } : {}),
       pendingContextFacts: Array.isArray(parsed.pendingContextFacts) ? parsed.pendingContextFacts : [],
       pendingGoals: Array.isArray(parsed.pendingGoals) ? parsed.pendingGoals : [],
       parkedQuestions: Array.isArray(parsed.parkedQuestions) ? parsed.parkedQuestions.filter(q => typeof q === 'string') : [],

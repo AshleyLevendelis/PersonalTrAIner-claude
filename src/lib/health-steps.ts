@@ -17,7 +17,7 @@
 // the plugin's own web stub (which throws) is never reached. Tests and the browser harness hand in a fake adapter.
 // ---------------------------------------------------------------------------
 
-import { getStepsForDate, isPlausibleStepCount, isHealthStepsConnected, isPhoneApp, HEALTH_STEPS_CONNECTED_KEY, HEALTH_STEPS_REFUSED_KEY, type DailyStepsRow } from './steps-store'
+import { getStepsForDate, keepKnownSteps, knownSteps, oweStepDay, owedStepDays, isPlausibleStepCount, isHealthStepsConnected, isPhoneApp, HEALTH_STEPS_CONNECTED_KEY, HEALTH_STEPS_REFUSED_KEY, type DailyStepsRow } from './steps-store'
 export { isHealthStepsConnected, isHealthStepsRefused, stepsSourceLine } from './steps-store'
 import { supabase } from './supabase'
 
@@ -265,11 +265,17 @@ export type SyncResult =
   | { status: 'off' }
   | { status: 'unchanged'; row: DailyStepsRow | null; fromPhone: number }
   | { status: 'saved'; row: DailyStepsRow; fromPhone: number }
+  /** Counted, and not on the server yet (no signal). It is sent when the signal is back: see owedStepDays. */
+  | { status: 'waiting'; row: DailyStepsRow | null; fromPhone: number }
   | { status: 'failed'; reason: 'denied' | 'error'; detail: string }
 
 /**
  * Read today's steps from the phone and save them, by the rule in `stepsToKeep`. Called when Home opens and when
- * the app comes back to the front. Never throws: a failed read leaves the ring as it was.
+ * the app comes back to the front, and when the signal returns. Never throws: a failed read leaves the ring as it was.
+ *
+ * "FAILED" IS THE PHONE'S READING, and nothing else (23 Dec 2026). With no signal the count was read and could not be
+ * saved, and Home said it could not be read. Now it is 'waiting': shown as the phone counted it, and that day is owed until
+ * a later sync, today's or another day's, reaches the server.
  */
 export async function syncStepsFromHealth(profileId: string, date: string, now: Date = new Date()): Promise<SyncResult> {
   if (!isHealthStepsConnected()) return { status: 'off' }
@@ -286,16 +292,33 @@ export async function syncStepsFromHealth(profileId: string, date: string, now: 
       return { status: 'failed', reason: denied ? 'denied' : 'error', detail: err instanceof Error ? err.message : String(err) }
     }
     setRefused(false)
-    const stored = await getStepsForDate(profileId, date)
-    const keep = stepsToKeep(stored, fromPhone)
-    if (keep == null) return { status: 'unchanged', row: stored, fromPhone }
-    const { data, error } = await supabase
-      .from('daily_steps')
-      .upsert({ profile_id: profileId, date, steps: keep, source: sourceFor(adapter.platform), client_id: null }, { onConflict: 'profile_id,date' })
-      .select()
-      .single()
-    if (error) throw error
-    return { status: 'saved', row: data as DailyStepsRow, fromPhone }
+    try {
+      const stored = await getStepsForDate(profileId, date)
+      const keep = stepsToKeep(stored, fromPhone)
+      let row = stored
+      if (keep != null) {
+        const { data, error } = await supabase
+          .from('daily_steps')
+          .upsert({ profile_id: profileId, date, steps: keep, source: sourceFor(adapter.platform), client_id: null }, { onConflict: 'profile_id,date' })
+          .select()
+          .single()
+        if (error) throw error
+        row = data as DailyStepsRow
+        keepKnownSteps(row)
+      }
+      oweStepDay(profileId, date, false)
+      // A day that ended with no signal: the phone still holds its count, so it is read again and sent.
+      for (const d of owedStepDays(profileId)) if (d < date) await syncStepsFromHealth(profileId, d, now)
+      return keep != null && row ? { status: 'saved', row, fromPhone } : { status: 'unchanged', row, fromPhone }
+    } catch (err) {
+      console.error('Steps counted but not saved yet:', err)
+      const known = knownSteps(profileId, date)
+      const keep = stepsToKeep(known, fromPhone)
+      if (keep != null) oweStepDay(profileId, date, true)
+      const row = keep == null ? known : { id: known?.id ?? '', profile_id: profileId, date, steps: keep, source: sourceFor(adapter.platform), client_id: null, created_at: known?.created_at ?? now.toISOString() }
+      if (row) keepKnownSteps(row)
+      return { status: 'waiting', row, fromPhone }
+    }
   } catch (err) {
     return { status: 'failed', reason: 'error', detail: err instanceof Error ? err.message : String(err) }
   }
