@@ -140,6 +140,8 @@ const KEYS: Record<string, { clear: boolean; why: string }> = {
   fitplan_watch_rest: { clear: true, why: "a rest from the watch waiting for the old plan's set (10 Dec 2026): it must never time the new plan's" },
   fitplan_watch_saved: { clear: true, why: "the old plan's watch sets saved today (10 Dec 2026): told to the watch, never the new plan's" },
   fitplan_watch_applied: { clear: false, why: "the ids of watch events this phone has applied (10 Dec 2026): every id is unique, and forgetting them would let a resent event apply twice" },
+  fitplan_watch_placed: { clear: false, why: "which row each watch set was saved on, by its own id (23 Dec 2026): ids are never repeated, and forgetting them would let a set read again be saved twice" },
+  fitplan_watch_logged: { clear: false, why: "the ids of watch cardio this phone has logged (23 Dec 2026), told to the watch so it stops saying it waits: ids are never repeated" },
   fitplan_watch_finish: { clear: true, why: "an End tapped on the watch, waiting to finish the old plan's session (4 Dec 2026): it must never finish the new plan's" },
   fitplan_recording_movement: { clear: false, why: 'when the walk being recorded last moved, for its "Still going?" (29 Nov 2026); it belongs to the recording below, which a New Plan keeps, and is keyed by its start so it can never apply to another' },
   fitplan_activity_recording: { clear: false, why: 'a walk or run being recorded right now (25 Nov 2026) — a New Plan mid-walk must not lose the walk' },

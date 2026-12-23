@@ -1000,6 +1000,7 @@
     "test:watch-app": "tsx scripts/test-watch-app.ts",
     "test:watch-real": "node scripts/test-watch-real.mjs",
     "verify:watch-sets": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/watch-sets.mjs",
+    "verify:watch-joined": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/watch-joined.mjs",
     "verify:watch-own": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/watch-own.mjs",
     "verify:first-session-card": "vite build --config .tour-harness/vite.config.ts && node .tour-harness/first-session-card.mjs",
     "preview:watch-setup": "node scripts/preview-watch-setup.mjs",

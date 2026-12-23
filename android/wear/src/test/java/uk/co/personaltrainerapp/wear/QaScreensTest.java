@@ -52,7 +52,7 @@ public class QaScreensTest extends QaBase {
         tap("+15s"); tap("−15s");
         tap("Skip rest"); hr(101); shot("26-log-set2-previous");
         tap("102.5 kg"); shot("27-edit-kg"); bezel(1); bezel(1); shot("28-edit-kg-bezel"); tap("Increase"); tap("Done"); shot("29-log-changed");
-        tap("× 6 reps"); shot("30-edit-reps"); tap("Decrease"); tap("Done"); tap("Log set"); tap("Skip rest"); tap("Log set");
+        tap("× 8 reps"); shot("30-edit-reps"); tap("Decrease"); tap("Done"); tap("Log set"); tap("Skip rest"); tap("Log set");
         hr(140); shot("31-rest-effort-asked"); settle(); JSONArray k3 = legDay(); k3.getJSONObject(0).put("done", 3); sendToday(today("Lower Body & Core", k3)); shot("31b-rest-effort-phone-in-step"); tap("About right"); shot("32-rest-effort-answered");
         tap("Skip rest"); shot("33-next-long-name"); tap("Start"); hr(96); shot("34-log-long-name");
         tap("Neutral-Grip Seated Cable Row"); shot("35-list-top"); shot("36-list-mid", 330); shot("37-list-end", 5000);

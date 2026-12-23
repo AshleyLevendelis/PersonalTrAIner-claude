@@ -140,6 +140,7 @@ if (new URLSearchParams(location.search).has('clock-runs')) {
   globalThis.Date = RunningDate as unknown as DateConstructor
   setDevClockOverride(PROFILE_ID, null)
   ;(window as unknown as { __clockAhead: (s: number) => void }).__clockAhead = (s: number) => { ahead += s * 1000 }
+  ;(window as unknown as { __now: () => number }).__now = () => noon + (RealDate.now() - startedAt) + ahead
   window.addEventListener('pagehide', () => localStorage.setItem('harness_clock_ahead', String(ahead + (RealDate.now() - startedAt))))
 }
 // THE PAGE OWNS THE CLOCK (test:harness-clock): a driver that must see the NEXT MORNING without a reload (the app
