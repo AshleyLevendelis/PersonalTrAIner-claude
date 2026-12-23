@@ -41,6 +41,9 @@ final class PhoneLink {
     static final int MAX_SAMPLES_PER_MESSAGE = 900;
     private static final java.util.concurrent.atomic.AtomicBoolean SENDING = new java.util.concurrent.atomic.AtomicBoolean(false);
 
+    /** The last try found no phone: heart rate is then written down less often (WorkoutService.sendBatch). */
+    static volatile boolean away;
+
     private static final String ACCOUNT_PREFS = "pt_account";
 
     /** Who the phone last said is signed in (Protocol.Account). */
@@ -208,6 +211,7 @@ final class PhoneLink {
                 Node phone = null;
                 for (Node n : nodes) if (n.isNearby()) { phone = n; break; }
                 if (phone == null && !nodes.isEmpty()) phone = nodes.get(0);
+                away = phone == null;
                 if (phone == null) return; // no phone in reach: everything waits
                 while (true) {
                     String next = null;
@@ -234,6 +238,7 @@ final class PhoneLink {
                     }
                 }
             } catch (Exception e) {
+                away = true;
                 Log.w(TAG, "send waits for the phone: " + e.getMessage());
             } finally {
                 SENDING.set(false);

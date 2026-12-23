@@ -77,11 +77,10 @@ public class QaScreensTest extends QaBase {
     }
     /** To the list, and an exercise from it. */
     private void pick(String name) throws Exception {
-        TodayStore.Session s = TodayStore.read(a); String at = null;
-        for (TodayStore.Exercise e : s.exercises) if (words().contains(e.name)) at = e.name;
-        if (scr().equals("NEXT")) { android.view.View v = find(LiftFlow.titleLines(LiftFlow.next(s.exercises, st()).name)[1]); int[] p = new int[2]; layout(); v.getLocationInWindow(p); press(p[0] + v.getWidth() / 2f, p[1] + v.getHeight() / 2f, 40); }
+        TodayStore.Session s = TodayStore.read(a); String at = scr().equals("REST") ? "REST" : LiftFlow.next(s.exercises, st()).name;
+        if (scr().equals("NEXT")) { android.view.View v = find(LiftFlow.titleLines(LiftFlow.next(s.exercises, st()).name)[1]); int[] p = new int[2]; moment(); layout(); v.getLocationInWindow(p); press(p[0] + v.getWidth() / 2f, p[1] + v.getHeight() / 2f, 40); }
         else tap(at);
-        android.view.View t = tile(root(), name); layout(); scroll(root()).scrollTo(0, Math.max(0, t.getTop() - 150)); int[] p = new int[2]; t.getLocationInWindow(p); press(p[0] + t.getWidth() / 2f, p[1] + t.getHeight() / 2f, 40);
+        moment(); android.view.View t = tile(root(), name); layout(); scroll(root()).scrollTo(0, Math.max(0, t.getTop() - 150)); int[] p = new int[2]; t.getLocationInWindow(p); press(p[0] + t.getWidth() / 2f, p[1] + t.getHeight() / 2f, 40);
     }
     private static android.view.View tile(android.view.View v, String n) { if (v instanceof android.view.ViewGroup) { android.view.ViewGroup g = (android.view.ViewGroup) v; if (g.isClickable() && wordsOf(g).startsWith(n)) return g; for (int i = 0; i < g.getChildCount(); i++) { android.view.View r = tile(g.getChildAt(i), n); if (r != null) return r; } } return null; }
     private LiftFlow.State st() throws Exception { java.lang.reflect.Field f = MainActivity.class.getDeclaredField("state"); f.setAccessible(true); return (LiftFlow.State) f.get(a); }
@@ -142,7 +141,7 @@ public class QaScreensTest extends QaBase {
             "round", o("rounds", 8, "workSeconds", 20, "restSeconds", 10, "leadInSeconds", 10, "carriedRounds", 0, "emom", false), "presets", presets()), "startedAt", now()), kv); }
     @Test public void phoneRound() throws Exception {
         launch(); note("/pt/timer", timerNote().toString()); shot("140-timer-ready"); pass(12_000); shot("141-timer-work"); pass(20_000); shot("142-timer-rest");
-        layout(); android.view.View u = find("Hold to unlock"); int[] p = new int[2]; u.getLocationInWindow(p); press(p[0] + u.getWidth() / 2f, p[1] + u.getHeight() / 2f, 900); shot("143-timer-unlocked"); pass(6_000); 
+        moment(); layout(); android.view.View u = find("Hold to unlock"); int[] p = new int[2]; u.getLocationInWindow(p); press(p[0] + u.getWidth() / 2f, p[1] + u.getHeight() / 2f, 900); shot("143-timer-unlocked"); pass(6_000); 
         note("/pt/timer", timerNote("running", false, "startedAt", JSONObject.NULL, "elapsedMs", 75_000).toString()); shot("144-timer-paused-can-log");
         note("/pt/timer", timerNote("running", false, "startedAt", JSONObject.NULL, "elapsedMs", 14_000).toString()); shot("145-timer-paused-first-round");
         note("/pt/timer", timerNote("running", false, "startedAt", JSONObject.NULL, "elapsedMs", 240_000, "done", true, "endedAt", now()).toString()); shot("146-timer-done"); tap("Log session"); toastShot("147-timer-log-tapped");
@@ -154,17 +153,17 @@ public class QaScreensTest extends QaBase {
         note("/pt/timer", timerNote("kind", "countdown", "running", false, "startedAt", JSONObject.NULL, "done", true, "elapsedMs", 300_000, "countdownMs", 300_000, "endedAt", now(), "name", "Timer").toString()); shot("152-countdown-done");
         note("/pt/timer", timerNote("kind", "stopwatch", "startedAt", now() - 3_725_000L, "name", "Stopwatch").toString()); shot("153-stopwatch-over-an-hour");
         note("/pt/timer", timerNote("kind", "lap", "startedAt", now() - 65_000, "name", "Lap timer").toString()); shot("154-lap-locked");
-        layout(); android.view.View u = find("Hold to unlock"); int[] p = new int[2]; u.getLocationInWindow(p); press(p[0] + u.getWidth() / 2f, p[1] + u.getHeight() / 2f, 900); shot("155-lap-unlocked");
+        moment(); layout(); android.view.View u = find("Hold to unlock"); int[] p = new int[2]; u.getLocationInWindow(p); press(p[0] + u.getWidth() / 2f, p[1] + u.getHeight() / 2f, 900); shot("155-lap-unlocked");
         note("/pt/timer", timerNote("kind", "off", "said", o("text", "Tabata is already running on your phone.", "at", now())).toString()); toastShot("156-timer-off-said");
     }
     @Test public void timersList() throws Exception {
         note("/pt/timer", timerNote("kind", "off").toString()); launch(); tap("Timers ›"); shot("160-timers-top"); shot("161-timers-mid", 420); shot("162-timers-end", 9000); scroll(root()).scrollTo(0, 0);
         tapTile("Round timer"); shot("163-setup"); 
-        android.view.View v = ((android.view.ViewGroup) root()).getChildAt(0); float k = root().getWidth() / 480f;
+        android.view.View v = ((android.view.ViewGroup) root()).getChildAt(0); float k = root().getWidth() / 480f; moment();
         press(131 * k, 126 * k, 40); shot("164-setup-rounds"); for (int i = 0; i < 60; i++) bezel(1); shot("165-setup-50-rounds"); press(240 * k, 126 * k, 40); for (int i = 0; i < 14; i++) press(377 * k, 210 * k, 20); shot("166-setup-work-max");
         press(349 * k, 126 * k, 40); for (int i = 0; i < 14; i++) press(103 * k, 210 * k, 20); shot("167-setup-no-rest-emom"); press(240 * k, 430 * k, 40); toastShot("168-setup-start-tapped"); pass(6_000); toastShot("169-setup-not-answered");
     }
-    private void tapTile(String n) { android.view.View t = tile(root(), n); layout(); int[] p = new int[2]; t.getLocationInWindow(p); press(p[0] + t.getWidth() / 2f, p[1] + t.getHeight() / 2f, 40); }
+    private void tapTile(String n) { moment(); android.view.View t = tile(root(), n); layout(); int[] p = new int[2]; t.getLocationInWindow(p); press(p[0] + t.getWidth() / 2f, p[1] + t.getHeight() / 2f, 40); }
     @Test public void swapWhileEditing() throws Exception {
         started(today("Lower Body & Core", legDay())); tap("Start"); tap("102.5 kg"); JSONArray l = legDay(); l.put(0, ex("sq2", "Hack Squat", 3, "8", "80 kg", 80.0, 5, 120, 0)); sendToday(today("Lower Body & Core", l)); toastShot("170-swapped-while-editing");
     }

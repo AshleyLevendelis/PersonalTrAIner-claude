@@ -98,14 +98,27 @@ final class TodayStore {
     static String today() { return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()); }
 
     /**
+     * THE DAY OF THE WEIGHTS SESSION IN PROGRESS, null with none (23 Dec 2026): past midnight it is still that session's
+     * day, on screen and in what is sent, until he ends it. Set and cleared by the workout service, which owns the session.
+     */
+    static volatile String sessionDay;
+
+    /** The day the watch is on: the session in progress's own, else today. */
+    static String day() { String d = sessionDay; return d == null ? today() : d; }
+
+    /**
      * A NEW SESSION FROM THE PHONE IS THE TRUTH (27 Nov 2026, his gym report: "the watch and phone disagree"). The watch's
      * own moves for today ("Next exercise", a pick from "All exercises", a changed reps or weight) are cleared, so it
      * follows the phone's exercise and next set; a set he logs on the watch reaches the phone and comes back in the next
      * one. The sets ticked on the watch and an Undo held down are kept (LiftFlow.doneCount).
      */
     static void save(Context c, String json) {
-        SharedPreferences.Editor e = prefs(c).edit().putString("json", keepZoneScale(prefs(c).getString("json", null), json));
-        String day = today();
+        String before = prefs(c).getString("json", null), day = day();
+        SharedPreferences.Editor e = prefs(c).edit().putString("json", keepZoneScale(before, json));
+        // TOMORROW'S PLAN ARRIVING MID-SESSION (past midnight) never takes the session in progress away: its day is kept
+        // beside it, and his own moves in it stand.
+        if (sessionDay == null) e.remove("held");
+        else if (!holds(json, day)) { if (holds(before, day)) e.putString("held", before); e.apply(); return; }
         for (String k : prefs(c).getAll().keySet()) {
             if (k.equals("chosen:" + day) || k.startsWith("skip:" + day + ":") || k.startsWith("reps:" + day + ":") || k.startsWith("kg:" + day + ":")) e.remove(k);
         }
@@ -128,6 +141,11 @@ final class TodayStore {
         } catch (Exception e) {
             return json;
         }
+    }
+
+    /** Whether a phone note holds that day's session. */
+    private static boolean holds(String json, String day) {
+        try { return json != null && dayFor(new JSONObject(json), day) != null; } catch (Exception e) { return false; }
     }
 
     /** The phone's last today exactly as kept, or null. */
@@ -159,7 +177,7 @@ final class TodayStore {
 
     /** The phone says today's weights session is finished (its payload for today carries "finished"). */
     static boolean finishedToday(String json) {
-        try { JSONObject o = new JSONObject(json); return today().equals(o.optString("date")) && o.optBoolean("finished", false); }
+        try { JSONObject o = new JSONObject(json); return day().equals(o.optString("date")) && o.optBoolean("finished", false); }
         catch (Exception e) { return false; }
     }
 
@@ -218,7 +236,9 @@ final class TodayStore {
             String raw = prefs(c).getString("json", null);
             if (raw == null) return null;
             JSONObject sent = new JSONObject(raw);
-            JSONObject o = dayFor(sent, today());
+            JSONObject o = dayFor(sent, day());
+            String held = o == null && sessionDay != null ? prefs(c).getString("held", null) : null;
+            if (held != null) { sent = new JSONObject(held); o = dayFor(sent, day()); }
             if (o == null) return null;
             Session s = new Session();
             s.date = o.optString("date");
@@ -249,7 +269,7 @@ final class TodayStore {
             JSONObject now = o == sent ? o.optJSONObject("now") : null;
             if (now != null && !now.optString("id").isEmpty()) s.nowId = now.optString("id");
             JSONArray arr = o.optJSONArray("exercises");
-            if ((arr == null || arr.length() == 0) && s.cardio == null) return null;
+            // A DAY WITH NOTHING TO LIFT IS STILL A DAY (23 Dec 2026): his circuit alone was never shown, nor a rest day.
             if (arr != null) for (int i = 0; i < arr.length(); i++) {
                 JSONObject e = arr.getJSONObject(i);
                 Exercise x = new Exercise();
@@ -353,6 +373,13 @@ final class TodayStore {
             String raw = prefs(c).getString("timer", null);
             if (raw == null) return s;
             JSONObject o = new JSONObject(raw);
+            // ANOTHER PERSON'S TIMER, OR ANOTHER DAY'S, IS NEVER SHOWN (the lead's review N2, N5): the note names the
+            // account it was sent for, and a timer whose own start or last change was on another day is one left behind.
+            String tag = PhoneLink.account(c).tag;
+            if (tag == null || !tag.equals(o.optString("account", ""))) return new PhoneTimer.State();
+            // WHAT THE PHONE SAID is read whether or not a timer runs: a refused start leaves none (23 Dec 2026).
+            JSONObject said = o.optJSONObject("said");
+            if (said != null) { s.said = said.optString("text", ""); s.saidAt = said.optLong("at", 0); }
             String kind = o.optString("kind", "off");
             if (!kind.equals("round") && !kind.equals("countdown") && !kind.equals("stopwatch") && !kind.equals("lap")) return s;
             s.running = o.optBoolean("running", false) && !o.isNull("startedAt") && o.optLong("startedAt", 0) > 0;
@@ -364,12 +391,6 @@ final class TodayStore {
             s.sentAt = o.optLong("at", 0);
             s.changedAt = o.optLong("changedAt", 0);
             s.endedAt = o.optLong("endedAt", 0);
-            JSONObject said = o.optJSONObject("said");
-            if (said != null) { s.said = said.optString("text", ""); s.saidAt = said.optLong("at", 0); }
-            // ANOTHER PERSON'S TIMER, OR ANOTHER DAY'S, IS NEVER SHOWN (the lead's review N2, N5): the note names the
-            // account it was sent for, and a timer whose own start or last change was on another day is one left behind.
-            String tag = PhoneLink.account(c).tag;
-            if (tag == null || !tag.equals(o.optString("account", ""))) return new PhoneTimer.State();
             if (!PhoneTimer.fresh(s, System.currentTimeMillis(), java.util.TimeZone.getDefault())) return s;
             JSONObject r = o.optJSONObject("round");
             if (r != null) {
@@ -439,12 +460,12 @@ final class TodayStore {
 
     /** Build-up row n sent with no weight, waiting for one on the phone (never counted done here). */
     static boolean warmWaiting(Context c, Exercise x, int n) {
-        return ("," + prefs(c).getString("wwait:" + today() + ":" + x.id, "") + ",").contains("," + n + ",");
+        return ("," + prefs(c).getString("wwait:" + day() + ":" + x.id, "") + ",").contains("," + n + ",");
     }
 
     static void waitWarm(Context c, Exercise x, int n) {
         if (warmWaiting(c, x, n)) return;
-        String k = "wwait:" + today() + ":" + x.id, was = prefs(c).getString(k, "");
+        String k = "wwait:" + day() + ":" + x.id, was = prefs(c).getString(k, "");
         prefs(c).edit().putString(k, was.isEmpty() ? String.valueOf(n) : was + "," + n).apply();
     }
 
@@ -459,33 +480,33 @@ final class TodayStore {
 
     static void skipWarm(Context c, Exercise x) { prefs(c).edit().putBoolean(warmSkipKey(x), true).apply(); }
 
-    private static String warmKey(Exercise x) { return "wsent:" + today() + ":" + x.id; }
+    private static String warmKey(Exercise x) { return "wsent:" + day() + ":" + x.id; }
 
     // Not cleared when the phone sends again (save): his skip stands until Set 1, after which the build-up never returns.
-    private static String warmSkipKey(Exercise x) { return "wskip:" + today() + ":" + x.id; }
+    private static String warmSkipKey(Exercise x) { return "wskip:" + day() + ":" + x.id; }
 
     /** The exercise picked from "All exercises", today; picking one he had moved on from brings it back. */
-    static String chosen(Context c) { return prefs(c).getString("chosen:" + today(), null); }
+    static String chosen(Context c) { return prefs(c).getString("chosen:" + day(), null); }
 
-    static void chooseNone(Context c) { prefs(c).edit().remove("chosen:" + today()).apply(); }
+    static void chooseNone(Context c) { prefs(c).edit().remove("chosen:" + day()).apply(); }
 
     static void choose(Context c, Exercise x) {
-        prefs(c).edit().putString("chosen:" + today(), x.id).remove(skipKey(x)).apply();
+        prefs(c).edit().putString("chosen:" + day(), x.id).remove(skipKey(x)).apply();
     }
 
     /** The reps and weight he set for this exercise today (carried to its next sets), or the plan's when unchanged. */
-    static int reps(Context c, Exercise x) { return prefs(c).getInt("reps:" + today() + ":" + x.id, plannedReps(x)); }
+    static int reps(Context c, Exercise x) { return prefs(c).getInt("reps:" + day() + ":" + x.id, plannedReps(x)); }
 
     static double kg(Context c, Exercise x) {
-        String v = prefs(c).getString("kg:" + today() + ":" + x.id, null);
+        String v = prefs(c).getString("kg:" + day() + ":" + x.id, null);
         return v == null ? plannedKg(x) : Double.parseDouble(v);
     }
 
-    static void setReps(Context c, Exercise x, int reps) { prefs(c).edit().putInt("reps:" + today() + ":" + x.id, reps).apply(); }
+    static void setReps(Context c, Exercise x, int reps) { prefs(c).edit().putInt("reps:" + day() + ":" + x.id, reps).apply(); }
 
-    static void setKg(Context c, Exercise x, double kg) { prefs(c).edit().putString("kg:" + today() + ":" + x.id, LiftFlow.kgText(kg)).apply(); }
+    static void setKg(Context c, Exercise x, double kg) { prefs(c).edit().putString("kg:" + day() + ":" + x.id, LiftFlow.kgText(kg)).apply(); }
 
-    private static String capKey(Exercise x) { return "cap:" + today() + ":" + x.id; }
+    private static String capKey(Exercise x) { return "cap:" + day() + ":" + x.id; }
 
     /**
      * "Next exercise" moved on from this one today with sets left (his 27 Nov 2026 flow: "Log set, Next set, Start rest
@@ -496,9 +517,9 @@ final class TodayStore {
 
     static void skip(Context c, Exercise x) { prefs(c).edit().putBoolean(skipKey(x), true).apply(); }
 
-    private static String watchKey(Exercise x) { return "done:" + today() + ":" + x.id; }
+    private static String watchKey(Exercise x) { return "done:" + day() + ":" + x.id; }
 
-    private static String skipKey(Exercise x) { return "skip:" + today() + ":" + x.id; }
+    private static String skipKey(Exercise x) { return "skip:" + day() + ":" + x.id; }
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE); }
 
@@ -513,12 +534,12 @@ final class TodayStore {
      */
     static void recordSet(Context c, Exercise x, double kg, int reps, boolean changed) {
         String vols = prefs(c).getString(volKey(x), "");
-        double v = x.kg >= 0 ? Math.max(0, kg) * Math.max(0, reps) : 0;
+        double v = x.kg >= 0 && !LiftFlow.assisted(x) ? Math.max(0, kg) * Math.max(0, reps) : 0;
         SharedPreferences.Editor e = prefs(c).edit()
                 .putString(volKey(x), vols.isEmpty() ? String.valueOf(v) : vols + "," + v)
                 .putString(lastKey(x), kg + "|" + reps);
         if (!LiftFlow.carryChange()) {
-            e.remove("reps:" + today() + ":" + x.id).remove("kg:" + today() + ":" + x.id);
+            e.remove("reps:" + day() + ":" + x.id).remove("kg:" + day() + ":" + x.id);
             if (changed) e.putBoolean(planKey(x.id), true); else e.remove(planKey(x.id));
         }
         e.apply();
@@ -548,7 +569,7 @@ final class TodayStore {
         double total = 0;
         if (s == null) return 0;
         for (Exercise x : s.exercises) {
-            if (x.kg < 0) continue;
+            if (x.kg < 0 || LiftFlow.assisted(x)) continue; // help from the machine is not weight lifted
             int mine = 0;
             for (String v : prefs(c).getString(volKey(x), "").split(",")) {
                 if (v.isEmpty()) continue;
@@ -560,9 +581,9 @@ final class TodayStore {
         return total;
     }
 
-    private static String volKey(Exercise x) { return "vol:" + today() + ":" + x.id; }
+    private static String volKey(Exercise x) { return "vol:" + day() + ":" + x.id; }
 
-    private static String lastKey(Exercise x) { return "last:" + today() + ":" + x.id; }
+    private static String lastKey(Exercise x) { return "last:" + day() + ":" + x.id; }
 
-    private static String planKey(String id) { return "plan:" + today() + ":" + id; }
+    private static String planKey(String id) { return "plan:" + day() + ":" + id; }
 }

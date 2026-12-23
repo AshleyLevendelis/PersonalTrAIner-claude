@@ -6,9 +6,19 @@ import android.content.Context;
 public class TodayTile extends PtTile {
     @Override
     String[] words(Context c) {
+        WorkoutService.restore(c);
         TodayStore.Session s = TodayStore.read(c);
-        return TileWords.today(s == null ? null : s.date, TodayStore.today(), s == null ? null : s.title,
-                s == null ? 0 : s.exercises.size(), s == null || s.cardio == null ? null : s.cardio.name);
+        WorkoutService.Live l = WorkoutService.LIVE;
+        boolean done = false;
+        if (s != null && !s.exercises.isEmpty()) {
+            done = true;
+            for (TodayStore.Exercise x : s.exercises) if (TodayStore.done(c, x) < x.sets) done = false;
+            if (TodayStore.finishedToday(TodayStore.rawToday(c))) done = true;
+        }
+        return TileWords.today(s == null ? null : s.date, TodayStore.day(), s == null ? null : s.title,
+                s == null ? 0 : s.exercises.size(), s == null || s.cardio == null ? null : s.cardio.name,
+                s == null ? null : s.circuitKey == null ? null : s.circuitName, done,
+                l.running ? (l.display.isEmpty() ? LiftFlow.activityName(l.activity) : l.display) : null);
     }
 
     @Override String opens() { return "home"; }

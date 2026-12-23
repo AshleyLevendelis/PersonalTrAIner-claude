@@ -344,6 +344,7 @@ final class LiftFlow {
      */
     static final long KEEP_ON_IDLE_MS = 2 * 60 * 1000;
 
+    /** `timerLive`: the phone's timer is counting (PhoneTimer.counting), never one paused or finished. */
     /** How much longer the screen is kept on from now (ms), 0 for the watch's normal timeout, -1 for "until it ends". */
     static long keepOnFor(String screen, boolean workoutRunning, boolean resting, boolean holdRunning, boolean timerLive,
                           boolean cardioPaused, boolean ambient, long sinceActivityMs) {
@@ -352,7 +353,8 @@ final class LiftFlow {
                 || ("HOLD".equals(screen) && workoutRunning && holdRunning)
                 || ("TIMER".equals(screen) && timerLive);
         if (countdown) return -1;
-        boolean using = (("LOG".equals(screen) || "EDIT".equals(screen)) && workoutRunning)
+        // A TIMER PAUSED OR FINISHED (23 Dec 2026) is held for the two minutes only, never until someone presses Reset.
+        boolean using = (("LOG".equals(screen) || "EDIT".equals(screen)) && workoutRunning) || "TIMER".equals(screen)
                 || ("CARDIO".equals(screen) && workoutRunning && !cardioPaused);
         if (!using) return 0;
         long left = KEEP_ON_IDLE_MS - Math.max(0, sinceActivityMs);
@@ -473,6 +475,9 @@ final class LiftFlow {
         return x.load == null || x.load.isEmpty() ? base : base + " @ " + x.load;
     }
 
+    /** Beside a time taken: "min", or nothing once it reads in hours ("1:14:00 min" said minutes of an hour and touched the ring). */
+    static String minWord(long ms) { return ms >= 3_600_000L ? "" : "min"; }
+
     /** "1:05", "12:30", "1:02:03". */
     static String duration(long ms) {
         long s = Math.max(0, ms / 1000);
@@ -507,9 +512,31 @@ final class LiftFlow {
         int amp = t.indexOf(" & ");
         if (amp > 0) return new String[] { t.substring(0, amp), t.substring(amp + 1) };
         int cut = t.lastIndexOf(' ');
+        // A LONG NAME IS SHARED BETWEEN THE LINES (23 Dec 2026): "Single-Arm Half-Kneeling Landmine" over "Press" shrank
+        // the first line to under half its size.
+        if (cut > LONG_LINE) return evenLines(t);
         if (cut > 0) return new String[] { t.substring(0, cut), t.substring(cut + 1) };
         return new String[] { "", t };
     }
+
+    /** A first line longer than this is shared out over both. */
+    static final int LONG_LINE = 18;
+
+    /** Broken at the space that leaves the longer line shortest; one line when there is no space. */
+    static String[] evenLines(String t) {
+        int best = -1, longest = Integer.MAX_VALUE;
+        for (int i = t.indexOf(' '); i > 0; i = t.indexOf(' ', i + 1)) {
+            int l = Math.max(i, t.length() - i - 1);
+            if (l < longest) { longest = l; best = i; }
+        }
+        return best < 0 ? new String[] { "", t } : new String[] { t.substring(0, best), t.substring(best + 1) };
+    }
+
+    /** "Assisted Pull-Up Machine", "40 kg assist": the weight takes some of him off the bar, so it is never weight lifted. */
+    static boolean assisted(TodayStore.Exercise x) { return x.load != null && x.load.toLowerCase(Locale.UK).contains("assist"); }
+
+    /** The workout's name on screen: the watch's own "Bike" is "Cycle"; anything else as it is. */
+    static String activityName(String activity) { return "Bike".equals(activity) ? "Cycle" : activity == null ? "" : activity; }
 
     /** "TODAY · FRIDAY". */
     static String todayKicker(java.util.Calendar day) {

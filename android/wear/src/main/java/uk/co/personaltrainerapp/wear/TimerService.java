@@ -14,8 +14,6 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
 import android.util.Log;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.ServiceCompat;
@@ -110,7 +108,7 @@ public class TimerService extends Service {
             PendingIntent open = PendingIntent.getActivity(c, 1, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             PhoneTimer.View v = PhoneTimer.at(t, PhoneLink.phoneNow(c));
             Notification n = new NotificationCompat.Builder(c, WAKE_CHANNEL)
-                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setSmallIcon(R.drawable.ic_timer)
                     .setContentTitle(t.name == null || t.name.isEmpty() ? "Timer started" : t.name)
                     .setContentText("Started on your phone · " + PhoneTimer.headline(t, v))
                     .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
@@ -183,7 +181,7 @@ public class TimerService extends Service {
         // A tap opens the timer itself (the lead's S4).
         PendingIntent open = PendingIntent.getActivity(this, 2, new Intent(this, MainActivity.class).putExtra("open", "timers"), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_timer)
                 .setContentTitle(t.name == null || t.name.isEmpty() ? "Timer" : t.name)
                 .setContentText(what)
                 .setOngoing(true)
@@ -197,7 +195,7 @@ public class TimerService extends Service {
                     .addPart("what", new Status.TextPart(PhoneTimer.kicker(t, v)))
                     .addPart("time", up ? new Status.StopwatchPart(er - v.ms) : new Status.TimerPart(er + v.ms)).build();
             new OngoingActivity.Builder(this, NOTIFICATION_ID, b)
-                    .setStaticIcon(R.mipmap.ic_launcher)
+                    .setStaticIcon(R.drawable.ic_timer) // white on clear, as the watch face asks
                     .setTouchIntent(open)
                     .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
                     .setStatus(status)
@@ -209,10 +207,7 @@ public class TimerService extends Service {
         return b.build();
     }
 
-    private void vibrate(long[] pattern) {
-        Vibrator vb = getSystemService(Vibrator.class);
-        if (vb != null && vb.hasVibrator()) vb.vibrate(VibrationEffect.createWaveform(pattern, -1));
-    }
+    private void vibrate(long[] pattern) { WorkoutService.buzz(this, pattern); }
 
     private void finish() {
         h.removeCallbacksAndMessages(null);

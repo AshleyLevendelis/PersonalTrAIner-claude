@@ -25,8 +25,6 @@ final class Line extends View {
     private final float unit, height;
     private float maxWidth = 400f, spacing, glow;
     private int glowColor;
-    /** Room above and below the line box, for a tap area taller than the words (design units). */
-    private float pad;
 
     Line(Context c, float unit, float height) {
         super(c);
@@ -87,30 +85,80 @@ final class Line extends View {
         return b.toString().trim();
     }
 
+    /**
+     * THE WATCH'S TEXT SIZE SETTING (23 Dec 2026): the words grow with it as far as this line's own box allows, and never
+     * shrink with it. At the standard size nothing changes.
+     */
+    private float boost() {
+        float scale = getResources().getConfiguration().fontScale, big = 0;
+        for (Part p : parts) big = Math.max(big, p.size);
+        return big <= 0 ? 1f : Math.max(1f, Math.min(scale, 0.916f * height / big));
+    }
+
+    /**
+     * How the line is drawn: {letter spacing, size}. A line too wide for its place first closes up its letter spacing,
+     * then shrinks. Its place is `max`, or less where the round glass (inside the ring on its edge) is narrower.
+     */
+    float[] fit() {
+        float b = boost(), max = Math.min(maxWidth * unit, glassWidth());
+        if (width(b, spacing) <= max) return new float[] { spacing, b };
+        float tight = Math.min(spacing, 0.04f);
+        float w = width(b, tight);
+        if (w <= max) return new float[] { Math.max(tight, spacing - (width(b, spacing) - max) / Math.max(1f, width(b, spacing) - w) * (spacing - tight)), b };
+        return new float[] { tight, b * max / w };
+    }
+
+    /** Inside the ring on the watch's edge, design units from the centre. */
+    static final float INSIDE_RING = 213f;
+
+    /** How wide the glass is where this line sits, pixels; no limit in a list that scrolls. */
+    private float glassWidth() {
+        float top = 0, big = 0;
+        View v = this;
+        while (true) {
+            top += v.getTop();
+            if (!(v.getParent() instanceof View) || v.getId() == android.R.id.content) break;
+            v = (View) v.getParent();
+            if (v instanceof android.widget.ScrollView) return Float.MAX_VALUE;
+        }
+        for (Part p : parts) big = Math.max(big, p.size);
+        // From the glass's middle to the far edge of the capitals.
+        float middle = top + getHeight() / 2f - v.getTop(), far = Math.abs(middle - v.getHeight() / 2f) + big * 0.36f * unit, r = INSIDE_RING * unit;
+        return v.getHeight() <= 0 || far >= r ? Float.MAX_VALUE : 2f * (float) Math.sqrt(r * r - far * far);
+    }
+
+    /** The size its biggest words are drawn at, design units (the tests hold it to a floor). */
+    float drawnSize() {
+        float big = 0;
+        for (Part p : parts) big = Math.max(big, p.size);
+        return big * fit()[1];
+    }
+
+    /** ...and how wide they are drawn, pixels. */
+    float drawnWidth() { float[] f = fit(); return width(f[1], f[0]); }
+
     Line max(float units) { maxWidth = units; return this; }
     Line spacing(float em) { spacing = em; return this; }
     Line glow(float radius, int color) { glow = radius; glowColor = color; return this; }
-    Line pad(float units) { pad = units; return this; }
 
     @Override
     protected void onMeasure(int w, int h) {
-        setMeasuredDimension(MeasureSpec.getSize(w), Math.round((height + 2 * pad) * unit));
+        setMeasuredDimension(MeasureSpec.getSize(w), Math.round(height * unit));
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
         if (parts.isEmpty()) return;
-        float total = width(1f);
-        float max = maxWidth * unit;
-        float k = total > max ? max / total : 1f;
-        float x = (getWidth() - width(k)) / 2f;
+        float[] f = fit();
+        float gap = f[0], k = f[1];
+        float x = (getWidth() - width(k, gap)) / 2f;
         Part big = parts.get(0);
         for (Part p : parts) if (p.size > big.size) big = p;
-        style(big, k);
+        style(big, k, gap);
         Paint.FontMetrics fm = paint.getFontMetrics();
         float baseline = getHeight() / 2f - (fm.ascent + fm.descent) / 2f;
         for (Part p : parts) {
-            style(p, k);
+            style(p, k, gap);
             x += p.gap * unit * k;
             if (glow > 0) paint.setShadowLayer(glow * unit, 0, 0, glowColor); else paint.clearShadowLayer();
             canvas.drawText(p.text, x, baseline, paint);
@@ -118,17 +166,17 @@ final class Line extends View {
         }
     }
 
-    private float width(float k) {
+    private float width(float k, float letterGap) {
         float w = 0;
-        for (Part p : parts) { style(p, k); w += p.gap * unit * k + paint.measureText(p.text); }
+        for (Part p : parts) { style(p, k, letterGap); w += p.gap * unit * k + paint.measureText(p.text); }
         return w;
     }
 
-    private void style(Part p, float k) {
+    private void style(Part p, float k, float letterGap) {
         paint.setColor(p.color);
         paint.setTypeface(p.face);
         paint.setTextSize(p.size * unit * k);
-        paint.setLetterSpacing(spacing);
+        paint.setLetterSpacing(letterGap);
     }
 
     @Override

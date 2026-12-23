@@ -61,7 +61,7 @@ public class QaLifecycleTest extends QaBase {
     @Test public void endTwiceIsOneEnd() throws Exception { run(); endRun(); WorkoutService.end(app); WorkoutService.end(app); pump(); FakeHealth.ended(); pump(); assertEquals(1, Collections.frequency(FakeHealth.calls, "endExerciseAsync")); assertNull(workout); }
     @Test public void startTwiceIsOneWorkout() throws Exception { run(); long s = WorkoutService.LIVE.startedAt; pass(5_000); app.startForegroundService(new android.content.Intent(app, WorkoutService.class).setAction(WorkoutService.ACTION_START).putExtra("kind", "cardio").putExtra("activity", "Run")); pump(); assertEquals(1, workoutStarts); assertEquals(1, Collections.frequency(FakeHealth.calls, "startExerciseAsync")); assertEquals(s, WorkoutService.LIVE.startedAt); assertTrue(problems.toString(), problems.isEmpty()); }
     @Test public void processKilledMidSetKeepsTheSets() throws Exception {
-        lift(); tap("Log set"); tap("Skip rest"); tap("Log set"); settle(); killed(); launch(); assertEquals("HOME", scr()); assertTrue(words(), words().contains("Continue")); tap("Continue"); assertTrue(words(), words().contains("SET 3 OF 3")); assertEquals(2, got("set").size());
+        lift(); tap("Log set"); tap("Skip rest"); tap("Log set"); settle(); killed(); launch(); assertEquals("HOME", scr()); assertTrue(words(), words().contains("Continue")); tap("Continue"); assertEquals("the rest he was in is still running", "REST", scr()); tap("Skip rest"); assertTrue(words(), words().contains("SET 3 OF 3")); assertEquals(2, got("set").size());
     }
     @Test public void processKilledMidSessionKeepsItsTime() throws Exception { lift(); long t = WorkoutService.LIVE.startedAt; tap("Log set"); pass(30 * 60_000); settle(); killed(); JSONArray l = legDay(); l.getJSONObject(0).put("done", 1); sendToday(with(today("Lower Body & Core", l), "started", t)); launch(); tap("Continue"); assertTrue("half an hour in, the watch's session clock reads " + LiftFlow.duration(now() - WorkoutService.LIVE.startedAt), now() - WorkoutService.LIVE.startedAt > 25 * 60_000); }
     @Test public void reopenedMidCardioAndMidRest() throws Exception { run(); ac.pause().stop(); pass(60_000); ac.restart().start().resume(); pump(); assertEquals("CARDIO", scr()); assertTrue(words(), words().contains("1:0")); }
@@ -81,13 +81,35 @@ public class QaLifecycleTest extends QaBase {
         run(); pass(20 * 60_000); FakeHealth.update(150, 2400, 3000, 200, ExerciseState.ACTIVE); settle(); killed(); assertTrue("the watch's own exercise is still recording", FakeHealth.recording); launch();
         assertEquals("the run is offered back, not lost", "CARDIO", scr());
     }
-    @Test public void killedRunStopsTheSensorSometime() throws Exception { run(); killed(); launch(); assertFalse("the heart sensor is left recording by nobody", FakeHealth.recording); }
+    @Test public void killedRunIsHeardAgainAndEnds() throws Exception {
+        run(); pass(60_000); FakeHealth.update(150, 300, 400, 20, ExerciseState.ACTIVE); pass(11_000); FakeHealth.update(151, 340, 450, 22, ExerciseState.ACTIVE); killed(); launch();
+        assertEquals("one exercise, never a second start", 1, Collections.frequency(FakeHealth.calls, "startExerciseAsync")); assertEquals("its readings are heard again", 1, FakeHealth.callbacks.size());
+        assertEquals(340, WorkoutService.LIVE.steps); FakeHealth.update(149, 900, 1100, 60, ExerciseState.ACTIVE); pump(); assertTrue(words(), words().contains("900 steps") && words().contains("1.1 km"));
+        endRun(); FakeHealth.ended(); pump(); assertFalse("the sensor stops with it", FakeHealth.recording); assertNull(workout); tap("Save"); if (scr().equals("EFFORT")) tap("Easy"); JSONObject e = got("cardio-end").get(0); assertEquals(900, e.getInt("steps")); assertEquals(1, got("cardio-start").size());
+    }
+    @Test public void killedRunTheWatchGaveUpOnIsSavedToWhereItStopped() throws Exception {
+        run(); for (int i = 0; i < 10; i++) { pass(60_000); FakeHealth.update(150, 200 * i, 250 * i, 10 * i, ExerciseState.ACTIVE); pump(); } long stopped = now(); long t0 = WorkoutService.LIVE.startedAt; killed(); FakeHealth.recording = false;
+        for (int i = 0; i < 40; i++) SystemClock.setCurrentTimeMillis(now() + 60_000); launch(); assertEquals("CARDIO_DONE", scr()); assertTrue(words(), words().contains("Recording stopped at")); shot("life-run-cut-short"); assertFalse(WorkoutService.LIVE.running); assertNull("nothing left running", workout);
+        tap("Save"); if (scr().equals("EFFORT")) tap("Easy"); JSONObject e = got("cardio-end").get(0); assertEquals("its real start", t0, e.getLong("startedAt")); assertTrue("ends at its last reading: " + (e.getLong("endedAt") - stopped), Math.abs(e.getLong("endedAt") - stopped) < 15_000); assertEquals(1800, e.getInt("steps"));
+        killed(); launch(); assertEquals("saved once, not offered again", "CARDIO_START", scr());
+    }
+    @Test public void endedAndNotSavedSurvivesAKill() throws Exception { run(); pass(120_000); endRun(); FakeHealth.ended(); pump(); killed(); launch(); assertEquals("CARDIO_DONE", scr()); assertTrue(words(), words().contains("2:0")); tap("Discard"); killed(); launch(); assertEquals("CARDIO_START", scr()); }
+    @Test public void pausedRunComesBackPaused() throws Exception { run(); pass(120_000); tap("Pause"); pass(60_000); killed(); launch(); assertEquals("PAUSED", scr()); assertTrue(words(), words().contains("2:0")); tap("Resume"); pass(5_000); assertTrue(words(), words().contains("2:0")); }
+    @Test public void strayRecordingIsStopped() throws Exception { FakeHealth.recording = true; launch(); assertFalse("left recording with nothing on screen", FakeHealth.recording); }
+    @Test public void restartedByAndroidWithTheScreenOff() throws Exception {
+        run(); pass(60_000); FakeHealth.update(150, 300, 400, 20, ExerciseState.ACTIVE); pump(); assertEquals(android.app.Service.START_STICKY, shadowOf(workout) == null ? 0 : workout.onStartCommand(new android.content.Intent(WorkoutService.ACTION_REST).putExtra("restEnds", 0L), 0, 9)); killed();
+        workoutC = org.robolectric.Robolectric.buildService(WorkoutService.class); workoutC.create(); workout = workoutC.get(); workout.onStartCommand(null, 0, 1); pump();
+        assertTrue("the run is recorded again with nothing opened", WorkoutService.LIVE.running && FakeHealth.callbacks.size() == 1); assertNotNull("in the foreground", shadowOf(workout).getLastForegroundNotification());
+    }
+    @Test public void anotherAppTakingOverEndsTheRunWhereItStopped() throws Exception { run(); pass(60_000); FakeHealth.recording = false; FakeHealth.otherApp = true; FakeHealth.ended(); pump(); assertEquals("CARDIO_DONE", scr()); assertTrue(words(), words().contains("Recording stopped at")); }
+    @Test public void killedMidLiftHeartRateComesBack() throws Exception { lift(); tap("Log set"); FakeHealth.update(120, -1, -1, 40, ExerciseState.ACTIVE); pump(); pass(11_000); FakeHealth.update(120, -1, -1, 44, ExerciseState.ACTIVE); killed(); FakeHealth.recording = false; launch(); assertTrue(words(), words().contains("IN PROGRESS")); shot("life-lift-in-progress"); assertTrue(FakeHealth.recording); FakeHealth.update(118, -1, -1, 5, ExerciseState.ACTIVE); pump(); assertEquals("the calories before it still count", 49, Math.round(WorkoutService.LIVE.kcal)); }
     @Test public void backFromARunDoesNotRestartIt() throws Exception {
         run(); pass(10 * 60_000); back(); shot("life-back-from-run"); System.out.println("BACK: " + scr() + " " + words());
         if (words().contains("Start run")) tap("Start run");
         shot("life-back-from-run-start-again");
         assertTrue("clock after ten minutes reads " + LiftFlow.duration(WorkoutService.activeMs()), WorkoutService.activeMs() > 9 * 60_000);
     }
+    @Test public void oneTapBackIntoARun() throws Exception { run(); pass(60_000); back(); assertEquals("HOME", scr()); assertTrue(words(), words().contains("IN PROGRESS") && words().contains("1:0") && !words().contains("Start")); pass(5_000); assertTrue("its clock runs: " + words(), words().contains("1:0")); tap("Continue"); assertEquals("CARDIO", scr()); assertEquals(1, Collections.frequency(FakeHealth.calls, "startExerciseAsync")); }
     @Test public void aRunStillShowsOnHomeOnALiftingDay() throws Exception {
         sendToday(today("Lower Body & Core", legDay())); launch(); tap("Cardio ›"); tap("Start run"); pass(10 * 60_000); back(); shot("life-back-from-run-lifting-day");
         assertTrue("a way back to the run: " + words(), words().toLowerCase().contains("run"));
@@ -97,9 +119,12 @@ public class QaLifecycleTest extends QaBase {
         assertEquals("lift", WorkoutService.LIVE.kind);
     }
     @Test public void cardioStartedWhileLiftingIsReallyRecorded() throws Exception {
-        lift(); tap("Log set"); tap("Skip rest"); back(); tap("Cardio ›"); tap("Start run"); pass(5 * 60_000); endRun(); FakeHealth.ended(); pump(); tap("Save"); if (scr().equals("EFFORT")) tap("Easy");
-        System.out.println("CARDIO OVER LIFT: ends " + got("cardio-end") + " starts " + got("cardio-start") + " lift-ends " + got("lift-end") + " exercise type " + (FakeHealth.config == null ? null : FakeHealth.config.getExerciseType()));
-        assertEquals("the phone is told the lift ended, or the run began", 1, got("lift-end").size() + got("cardio-start").size());
+        lift(); tap("Log set"); tap("Skip rest"); back(); tap("Cardio ›"); tap("Start run"); assertEquals("LIFT_OPEN", scr()); shot("life-lift-open"); assertEquals(0, got("cardio-start").size());
+        tap("Finish workout"); assertEquals("SUMMARY", scr()); tap("Save"); FakeHealth.ended(); pump(); assertEquals("the phone is told the lift ended", 1, got("lift-end").size()); tap("Done"); assertEquals("on to the cardio he wanted", "CARDIO_START", scr());
+        tap("Start run"); pass(5 * 60_000); assertEquals("a run is recorded as a run", androidx.health.services.client.data.ExerciseType.RUNNING, FakeHealth.config.getExerciseType()); endRun(); FakeHealth.ended(); pump(); tap("Save"); if (scr().equals("EFFORT")) tap("Easy"); assertEquals(1, got("cardio-start").size()); assertEquals(1, got("cardio-end").size());
+    }
+    @Test public void keepGoingGoesBackToTheLift() throws Exception {
+        lift(); tap("Log set"); tap("Skip rest"); back(); assertTrue("home leads with it: " + words(), words().contains("IN PROGRESS")); assertFalse("nothing here starts a second one", words().contains("Start workout")); tap("Cardio ›"); tap("Start run"); tap("Keep going"); assertEquals("LOG", scr()); assertTrue(words(), words().contains("SET 2 OF 3")); assertEquals("lift", WorkoutService.LIVE.kind);
     }
     @Test public void aNewWorkoutStraightAfterEndKeepsRunning() throws Exception {
         run(); endRun(); tap("Discard"); pass(2_000); tap("Start run"); pass(10_000);
@@ -113,7 +138,7 @@ public class QaLifecycleTest extends QaBase {
     }
     @Test public void doubleTapOnSkipRestLogsNothing() throws Exception { lift(); tap("Log set"); settle(); pass(3_000); twice("Skip rest"); System.out.println("DOUBLE SKIP -> " + scr() + " " + words()); assertEquals(1, TodayStore.done(app, TodayStore.read(app).exercises.get(0))); }
     @Test public void doubleTapOnLogSetLogsOne() throws Exception { lift(); twice("Log set"); System.out.println("DOUBLE LOG -> " + scr() + " " + words()); assertEquals(1, TodayStore.done(app, TodayStore.read(app).exercises.get(0))); assertEquals("REST", scr()); }
-    private void twice(String t) { layout(); View v = find(t); int[] p = new int[2]; v.getLocationInWindow(p); float x = p[0] + v.getWidth() / 2f, y = Math.min(p[1] + v.getHeight() / 2f, root().getHeight() - 20); press(x, y, 50); shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(120)); layout(); press(x, y, 50); }
+    private void twice(String t) { moment(); layout(); View v = find(t); int[] p = new int[2]; v.getLocationInWindow(p); float x = p[0] + v.getWidth() / 2f, y = Math.min(p[1] + v.getHeight() / 2f, root().getHeight() - 20); press(x, y, 50); shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(120)); layout(); press(x, y, 50); }
 
     @Test public void finishedTimerLetsTheScreenSleep() throws Exception {
         launch(); note("/pt/timer", timerNote().toString()); assertEquals("TIMER", scr()); assertTrue(keptOn()); pass(4 * 60_000 + 5_000); assertTrue(words(), words().contains("DONE")); pass(30 * 60_000); assertFalse("half an hour after the round ended the screen is still held on", keptOn());

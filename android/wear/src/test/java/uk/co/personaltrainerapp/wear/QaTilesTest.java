@@ -28,8 +28,18 @@ public class QaTilesTest extends QaBase {
         com.google.common.util.concurrent.ListenableFuture<View> v = r.inflateAsync(tile.getTileTimeline().getTimelineEntries().get(0).getLayout(), new ResourceBuilders.Resources.Builder().setVersion("1").build(), f);
         for (int i = 0; i < 10 && !v.isDone(); i++) shadowOf(android.os.Looper.getMainLooper()).idle();
         f.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY)); f.layout(0, 0, w, w);
-        Bitmap b = Bitmap.createBitmap(w, w, Bitmap.Config.ARGB_8888); Canvas c = new Canvas(b); c.drawColor(Color.BLACK); f.draw(c); save(round(b), name);
+        Bitmap b = Bitmap.createBitmap(w, w, Bitmap.Config.ARGB_8888); Canvas c = new Canvas(b); c.drawColor(Color.BLACK); f.draw(c); save(round(b), name); whole(f, f, w, name);
         log("TILE " + name + ": " + String.join(" | ", t.words(app)) + " fresh " + tile.getFreshnessIntervalMillis());
+    }
+    /** Every word of a tile inside the glass and drawn whole. */
+    private void whole(View v, View top, int w, String name) {
+        if (v instanceof android.view.ViewGroup) for (int i = 0; i < ((android.view.ViewGroup) v).getChildCount(); i++) whole(((android.view.ViewGroup) v).getChildAt(i), top, w, name);
+        if (!(v instanceof android.widget.TextView)) return;
+        android.text.Layout l = ((android.widget.TextView) v).getLayout(); String t = String.valueOf(((android.widget.TextView) v).getText());
+        if (l.getLineEnd(l.getLineCount() - 1) < t.length() || l.getEllipsisCount(l.getLineCount() - 1) > 0) problems.add(sizeName + suffix + " " + name + ": CUT \"" + t + "\"");
+        float x = 0, y = 0; for (View p = v; p != top; p = (View) p.getParent()) { x += p.getLeft(); y += p.getTop(); }
+        for (int i = 0; i < l.getLineCount(); i++) for (float cx : new float[] { l.getLineLeft(i), l.getLineRight(i) }) for (float cy : new float[] { l.getLineTop(i), l.getLineBottom(i) })
+            if (Math.hypot(x + v.getPaddingLeft() + cx - w / 2f, y + cy - w / 2f) > w / 2f) { problems.add(sizeName + suffix + " " + name + ": OFF GLASS \"" + t + "\""); return; }
     }
     private void log(String s) throws Exception { OUT.mkdirs(); try (FileWriter f = new FileWriter(new File(OUT, "audit.txt"), true)) { f.write(sizeName + " " + s + "\n"); } }
     private JSONObject timerNote(Object... kv) { return with(o("v", 1, "account", TAG, "kind", "round", "running", true, "at", now(), "changedAt", now(), "elapsedMs", 0, "name", "Tabata", "startedAt", now(), "round", o("rounds", 8, "workSeconds", 20, "restSeconds", 10, "leadInSeconds", 10, "carriedRounds", 0, "emom", false)), kv); }

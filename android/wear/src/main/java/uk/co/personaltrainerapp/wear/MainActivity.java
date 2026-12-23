@@ -61,6 +61,8 @@ import java.util.Locale;
  */
 public class MainActivity extends ComponentActivity {
     private static WeakReference<MainActivity> open = new WeakReference<>(null);
+    /** A note from the phone came while the screen was away: drawn at the next look. */
+    private boolean missedNote;
     /**
      * ON SCREEN NOW: true from onResume to onPause. `open` outlives onPause (a stopped screen is still redrawn), so a
      * workout is only ever started from here while this is true (the lead's re-review of W8, item 1: a foreground start
@@ -74,9 +76,12 @@ public class MainActivity extends ComponentActivity {
         // THE LIFT SCREENS FOLLOW THE PHONE (27 Nov 2026, his gym report): a set or a swap on the phone must not leave the
         // watch naming another exercise. An edit and the list are left as they are; a rest is redrawn, its clock untouched.
         if (a != null) a.runOnUiThread(() -> {
+            // OFF SCREEN: nothing is redrawn (it set a hidden screen ticking, 23 Dec 2026); the next look draws it as it is.
+            if (!a.visible) { a.missedNote = true; return; }
             // TODAY'S SESSION STARTED ON THE PHONE (his report 13 Dec 2026): the workout starts here, on the session.
             if (a.followPhoneStart()) { a.onPhoneTimer(); a.refreshBack(); return; }
-            if (a.screen == Screen.HOME || (a.screen == Screen.CARDIO_START && !a.hasLifting())) a.showHome();
+            if (a.circuitOpen && a.screen == Screen.HOME && a.circuitToday() != null) a.showCircuit(a.circuitToday());
+            else if (a.screen == Screen.HOME || (a.screen == Screen.CARDIO_START && a.cardioIsHome && !a.choosing())) a.showHome();
             // A REST THE PHONE STARTED (a set logged there, 10 Dec 2026) shows here as a rest.
             else if ((a.screen == Screen.NEXT || a.screen == Screen.LOG) && a.resting()) a.showRest();
             else if (a.screen == Screen.NEXT || a.screen == Screen.LOG) a.showLift();
@@ -98,12 +103,13 @@ public class MainActivity extends ComponentActivity {
         });
     }
 
-    private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT, TIMER, TIMERS, SETUP, HOLD }
+    private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT, TIMER, TIMERS, SETUP, HOLD, LIFT_OPEN }
     private Screen screen = Screen.HOME;
     private final Handler main = new Handler(Looper.getMainLooper());
 
     private FaceView face;
-    private FrameLayout content;
+    private TouchLayout content;
+    private FrameLayout root;
     private LinearLayout stage;
     private ScrollView scroll;
     private LinearLayout ambientView;
@@ -124,11 +130,11 @@ public class MainActivity extends ComponentActivity {
         getOnBackPressedDispatcher().addCallback(this, back);
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
         unit = Math.min(dm.widthPixels, dm.heightPixels) / 480f;
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         face = new FaceView(this);
         face.setLayerType(View.LAYER_TYPE_SOFTWARE, null); // the glows are blurred
         root.addView(face, match());
-        content = new FrameLayout(this);
+        content = new TouchLayout(this);
         root.addView(content, match());
         ambientView = new LinearLayout(this);
         ambientView.setOrientation(LinearLayout.VERTICAL);
@@ -144,6 +150,9 @@ public class MainActivity extends ComponentActivity {
         root.addView(ambientView, match());
         root.setBackgroundColor(WatchStyle.BG);
         setContentView(root);
+        // A WORKOUT THE APP WAS CLOSED ON comes back; with none, nothing of the app's is left recording (23 Dec 2026).
+        WorkoutService.restore(this);
+        if (!WorkoutService.LIVE.running) WorkoutService.stopStray(this);
         askPermissions();
         // AFTER A WIPE, A REINSTALL OR A RE-PAIR the watch holds no timer note, and the phone would not re-send one it
         // thinks the watch already has (the lead's review N5 gap): ask, and the phone always answers.
@@ -163,10 +172,17 @@ public class MainActivity extends ComponentActivity {
         // A SESSION STARTED ON THE PHONE while the watch app was away (his report 13 Dec 2026): started here as of it, and
         // its lift screen is the one shown (the lead's review of W8, item 4: the start is asynchronous, so "running" is
         // still false below and the home or timer drew over it).
+        boolean recovered = WorkoutService.LIVE.recovered;
+        WorkoutService.pickUp(this);
         boolean followed = followPhoneStart();
         WorkoutService.Live l = WorkoutService.LIVE;
+        if (l.liftUnsent && !TodayStore.today().equals(l.day)) sendLiftEnd(); // an earlier day's, ended by itself: told, not asked about
         if (followed) {
             // drawn by followPhoneStart
+        } else if (recovered && l.running && "lift".equals(l.kind)) {
+            showHome(); // the workout in progress, one tap back in
+        } else if (l.liftUnsent && screen != Screen.SUMMARY && screen != Screen.LIST) {
+            showSummary(); // it ended by itself after an hour and a half: here it is to save
         } else if (l.running) {
             if ("lift".equals(l.kind)) {
                 if (resting()) { if (l.restEndsAt > SystemClock.elapsedRealtime()) showRest(); else endRest(); }
@@ -179,7 +195,7 @@ public class MainActivity extends ComponentActivity {
         } else if (l.unsaved && "cardio".equals(l.kind) && screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SETUP) {
             // ENDED, NOT YET SAVED (his report 13 Dec 2026): back on its Save screen, never the home.
             showCardioDone();
-        } else if (screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SUMMARY && screen != Screen.SENT && screen != Screen.SETUP && screen != Screen.TIMER && !(screen == Screen.CARDIO_START && hasLifting())) {
+        } else if (screen != Screen.CARDIO_DONE && screen != Screen.EFFORT && screen != Screen.SUMMARY && screen != Screen.SENT && screen != Screen.SETUP && screen != Screen.TIMER && !(screen == Screen.CARDIO_START && !cardioIsHome) && !(screen == Screen.HOME && circuitOpen)) {
             // A TIMER RUNNING (his report 13 Dec 2026): the app opens on it, never the home it would have to be found from.
             if (PhoneTimer.reopenOn(TodayStore.readTimer(this), PhoneLink.phoneNow(this))) showTimer(); else showHome();
         }
@@ -188,10 +204,11 @@ public class MainActivity extends ComponentActivity {
         String opened = getIntent() == null ? null : getIntent().getStringExtra("open");
         if (opened != null) {
             getIntent().removeExtra("open");
-            if ("timers".equals(opened) && !WorkoutService.LIVE.running) {
+            if ("timers".equals(opened) && !WorkoutService.LIVE.running && !WorkoutService.LIVE.unsaved) {
                 if (PhoneTimer.live(TodayStore.readTimer(this))) showTimer(); else showTimers();
             }
         }
+        if (missedNote) { missedNote = false; refreshIfOpen(); }
         applyKeepOn(); // a screen not redrawn above (Edit, a list, setup) asks again too
     }
 
@@ -226,7 +243,11 @@ public class MainActivity extends ComponentActivity {
     private String backTargetHere() {
         TodayStore.Session s = TodayStore.read(this);
         TodayStore.Exercise x = s == null ? null : nextExercise(s);
-        return LiftFlow.backTarget(screen.name(), s != null && !s.exercises.isEmpty(), resting(), x != null && TodayStore.done(this, x) > 0);
+        // A home of its own to go back to: today's lifting, his circuit, or a workout in progress.
+        if (screen == Screen.LIFT_OPEN) return "CARDIO_START";
+        if (screen == Screen.HOME && circuitOpen && s != null && !s.exercises.isEmpty()) return "HOME";
+        boolean home = s != null && (!s.exercises.isEmpty() || s.circuitKey != null) || WorkoutService.LIVE.running;
+        return LiftFlow.backTarget(screen.name(), home, resting(), x != null && TodayStore.done(this, x) > 0);
     }
 
     /** Back is ours on every screen but the home (LiftFlow.backTarget's "exit"): set on every screen and when a plan arrives. */
@@ -243,6 +264,7 @@ public class MainActivity extends ComponentActivity {
             case "LIFT": showLift(); return;
             case "REST": showRest(); return;
             case "CARDIO_DONE": showCardioDone(); return;
+            case "CARDIO_START": showCardioStart(); return;
             case "stay": toast("Save it, or tap Discard"); return;
             case "exit": back.setEnabled(false); getOnBackPressedDispatcher().onBackPressed(); return;
             default: showHome();
@@ -261,29 +283,65 @@ public class MainActivity extends ComponentActivity {
     }
 
     private void onLive() {
+        WorkoutService.Live l = WorkoutService.LIVE;
+        // CARDIO ENDED BY ITSELF (the watch stopped recording it, or it was ended elsewhere): its Save screen, never a dead clock.
+        if (!l.running && l.unsaved && "cardio".equals(l.kind) && (screen == Screen.CARDIO || screen == Screen.PAUSED || screen == Screen.HOME)) { showCardioDone(); return; }
         // A rest that ran out while another screen was up still ends on the next set.
         if (screen == Screen.REST && resting() && WorkoutService.LIVE.restEndsAt <= SystemClock.elapsedRealtime()) { endRest(); return; }
         redrawLive();
     }
 
-    private void toast(String words) { android.widget.Toast.makeText(this, words, android.widget.Toast.LENGTH_LONG).show(); }
+    private TextView said;
+
+    /**
+     * SAID OVER THE SCREEN, WHOLE (23 Dec 2026): Android's own pop-up shows two lines at most, which cut "Heart rate is off
+     * ... Switch it on" before it said where. The same few seconds, longer for a long one, and touches go through it.
+     */
+    private void toast(String words) {
+        if (!visible) { Toast.makeText(this, words, Toast.LENGTH_LONG).show(); return; }
+        if (said != null) root.removeView(said);
+        final TextView t = said = new TextView(this);
+        t.setText(words);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, 26 * unit * textScale());
+        t.setTypeface(semibold());
+        t.setTextColor(FG);
+        t.setGravity(Gravity.CENTER);
+        t.setBackground(WatchStyle.outlinePill(u(40), 1.5f * unit, WatchStyle.CARD));
+        t.setPadding(u(28), u(20), u(28), u(20));
+        t.setElevation(u(24));
+        t.setHyphenationFrequency(android.text.Layout.HYPHENATION_FREQUENCY_NONE);
+        t.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        t.setMaxWidth(u(400));
+        root.addView(t, lp);
+        t.postDelayed(() -> { root.removeView(t); if (said == t) said = null; }, Math.max(3_500, 65L * words.length()));
+    }
+
+    private float textScale() { return Math.max(1f, getResources().getConfiguration().fontScale); }
 
     // ---------------------------------------------------------------- AMBIENT: the time, when the rest ends, and cardio's time moving
 
     private boolean ambientOn, inAmbient;
 
-    private final AmbientLifecycleObserver ambient = androidx.wear.ambient.AmbientLifecycleObserverKt.AmbientLifecycleObserver(this, new AmbientLifecycleObserver.AmbientLifecycleCallback() {
+    private AmbientLifecycleObserver ambient;
+
+    private AmbientLifecycleObserver newAmbient() { return androidx.wear.ambient.AmbientLifecycleObserverKt.AmbientLifecycleObserver(this, new AmbientLifecycleObserver.AmbientLifecycleCallback() {
         @Override public void onEnterAmbient(@NonNull AmbientLifecycleObserver.AmbientDetails details) { ambient(true); }
         @Override public void onUpdateAmbient() { drawAmbient(); }
         @Override public void onExitAmbient() { ambient(false); }
-    });
+    }); }
 
     /** Ambient only while a workout runs: a screen left on Home goes back to the watch face as any app does. */
     private void ambientWhileRunning() {
         boolean want = WorkoutService.LIVE.running || (screen == Screen.TIMER && PhoneTimer.live(TodayStore.readTimer(this)));
         if (want == ambientOn) return;
         ambientOn = want;
-        if (want) getLifecycle().addObserver(ambient); else getLifecycle().removeObserver(ambient);
+        if (want) { ambient = newAmbient(); getLifecycle().addObserver(ambient); return; }
+        // LET GO, not only unhooked (23 Dec 2026): the observer told that its screen has gone, or the watch keeps this app in
+        // ambient after the workout, and a second workout asked for it twice.
+        getLifecycle().removeObserver(ambient);
+        ambient.onPause(this); ambient.onStop(this); ambient.onDestroy(this);
+        ambient = null;
     }
 
     private void ambient(boolean on) {
@@ -307,7 +365,7 @@ public class MainActivity extends ComponentActivity {
     private void resumeTickers() {
         if (screen == Screen.TIMER) { main.removeCallbacks(timerTicker); timerTicker.run(); }
         else if (screen == Screen.HOLD) { main.removeCallbacks(holdTicker); holdTicker.run(); }
-        else if (screen == Screen.CARDIO || screen == Screen.PAUSED || screen == Screen.REST || screen == Screen.LOG) tick();
+        else if (screen == Screen.CARDIO || screen == Screen.PAUSED || screen == Screen.REST || screen == Screen.LOG || (screen == Screen.HOME && homeClock != null)) tick();
     }
 
     // ---------------------------------------------------------------- KEEP THE SCREEN ON while it is used (LiftFlow.keepOnFor)
@@ -323,7 +381,7 @@ public class MainActivity extends ComponentActivity {
     private void applyKeepOn() {
         WorkoutService.Live l = WorkoutService.LIVE;
         long ms = LiftFlow.keepOnFor(screen.name(), l.running, resting(), l.holdId != null && holdOneSide == 0,
-                screen == Screen.TIMER && PhoneTimer.live(TodayStore.readTimer(this)), WorkoutService.paused(), inAmbient,
+                screen == Screen.TIMER && PhoneTimer.counting(TodayStore.readTimer(this), PhoneLink.phoneNow(this), SystemClock.elapsedRealtime() - lastActivityAt), WorkoutService.paused(), inAmbient,
                 SystemClock.elapsedRealtime() - lastActivityAt);
         keepOn(ms);
     }
@@ -342,10 +400,20 @@ public class MainActivity extends ComponentActivity {
         else if (ms < 0) keepOnTimeout.postDelayed(keepOnCheck, 5_000);
     }
 
+    /**
+     * A SECOND TAP IS THE SAME TAP (23 Dec 2026): a double tap on Start landed on Log set and logged a set nobody did. For a
+     * moment after a tap changes what is on the glass, or the screen goes on by itself, touches are let fall.
+     */
+    static final long SETTLE_MS = 400;
+    private long settledAt;
+    private boolean letFall;
+
+    private void settle() { settledAt = SystemClock.uptimeMillis() + SETTLE_MS; }
+
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) used();
-        return super.dispatchTouchEvent(ev);
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) { used(); letFall = ev.getEventTime() < settledAt; }
+        return letFall || super.dispatchTouchEvent(ev);
     }
 
     private void drawAmbient() {
@@ -376,46 +444,147 @@ public class MainActivity extends ComponentActivity {
 
     // ---------------------------------------------------------------- HOME
 
+    /** The cardio screen standing in as the home (nothing to lift today): a session arriving takes its place. */
+    private boolean cardioIsHome;
+    /** His circuit's start screen is up (it is a kind of home). */
+    private boolean circuitOpen;
+    private long switchedAt;
+    /** He is turning through the cardio choices right now: not taken away from under his finger. */
+    private boolean choosing() { return switchedAt > 0 && SystemClock.elapsedRealtime() - switchedAt < 10_000; }
+
+    private TodayStore.Session circuitToday() {
+        TodayStore.Session s = TodayStore.read(this);
+        return s != null && s.circuitKey != null ? s : null;
+    }
+
     private void showHome() {
         TodayStore.Session s = TodayStore.read(this);
+        // THE WORKOUT IN PROGRESS LEADS (23 Dec 2026): Back from a run landed on "Start run", and one tap lost the run.
+        if (WorkoutService.LIVE.running) { showInProgress(s); return; }
+        // ENDED AND NOT SAVED: its Save and Discard, never a home that could start over it.
+        if (WorkoutService.LIVE.unsaved && "cardio".equals(WorkoutService.LIVE.kind)) { showCardioDone(); return; }
         // A CIRCUIT OF HIS TODAY AND NOTHING TO LIFT (WA1, 19 Dec 2026): its own start screen; Start runs the phone's
         // round timer at the design's numbers, named for the workout, so its end logs it there in one tap.
-        if (s != null && s.exercises.isEmpty() && s.circuitKey != null && !WorkoutService.LIVE.running) { showCircuit(s); return; }
+        if (s != null && s.exercises.isEmpty() && s.circuitKey != null) { showCircuit(s); return; }
         // NOTHING TO LIFT (a cardio day, or nothing from the phone yet): straight to cardio, with no words about the
         // phone (his "we dont need it. Clean it up", 28 Nov 2026).
-        if ((s == null || s.exercises.isEmpty()) && !WorkoutService.LIVE.running) { cardioIndex = 0; showCardioStart(); return; }
+        if (s == null || s.exercises.isEmpty()) { cardioIndex = 0; switchedAt = 0; showCardioStart(); cardioIsHome = true; return; }
         begin(Screen.HOME);
-        if (s == null || s.exercises.isEmpty()) { showCardioStart(); return; }
         int done = 0, total = 0;
         for (TodayStore.Exercise x : s.exercises) { done += TodayStore.done(this, x); total += x.sets; }
         face.segments(exerciseStates(s), 226);
-        space(56);
-        boolean onPhone = !WorkoutService.LIVE.running && done < total && phoneStartFollow(false) != WatchSync.FOLLOW_NONE;
-        line(28).add(onPhone ? "RUNNING ON YOUR PHONE" : done >= total ? "TODAY" : LiftFlow.todayKicker(java.util.Calendar.getInstance()), onPhone ? MINT : LABEL, 22, semibold()).spacing(0.18f);
-        space(14);
+        boolean circuit = s.circuitKey != null;
+        space(circuit ? 52 : 62);
+        boolean onPhone = done < total && phoneStartFollow(false) != WatchSync.FOLLOW_NONE;
+        line(circuit ? 24 : 28).add(onPhone ? "RUNNING ON YOUR PHONE" : done >= total ? "TODAY" : LiftFlow.todayKicker(java.util.Calendar.getInstance()), onPhone ? MINT : LABEL, 22, semibold()).spacing(0.18f);
+        space(circuit ? 4 : 8);
         String[] name = LiftFlow.titleLines(s.title);
-        if (!name[0].isEmpty()) line(54).add(name[0], FG, 50, bold()).max(380);
-        line(54).add(name[1], MINT, 50, bold()).max(400);
-        space(10);
-        line(36).add(done >= total ? "Session done" : LiftFlow.sessionLine(s.exercises), TERTIARY, 30, semibold()).max(400);
-        // Cardio, which the design's Start screen has no button for: the bezel, or this word (64 units tall).
-        Line cardio = new Line(this, unit, 64).add("Cardio ›", LABEL, 26, semibold());
-        cardio.setOnClickListener(v -> showCardioStart());
-        stage.addView(cardio, wide());
-        // HIS CIRCUIT AS WELL AS THE PLAN'S SESSION (WA1): one tap to its start screen.
-        if (s.circuitKey != null) {
-            Line circ = new Line(this, unit, 56).add(s.circuitName + " ›", LABEL, 26, semibold());
+        int title = circuit ? 46 : 54, size = circuit ? 42 : 50;
+        if (!name[0].isEmpty()) line(title).add(name[0], FG, size, bold()).max(380);
+        line(title).add(name[1], MINT, size, bold()).max(400);
+        if (circuit) {
+            // HIS CIRCUIT AS WELL AS THE PLAN'S SESSION (WA1): one tap to its start screen, in the length line's place.
+            Line circ = line(48).add(s.circuitName + " ›", LABEL, 26, semibold()).max(400);
             circ.setOnClickListener(v -> showCircuit(TodayStore.read(this)));
-            stage.addView(circ, wide());
+            content.reach(circ, 0, 160, 480, 234);
+            space(16);
+        } else {
+            space(4);
+            line(36).add(done >= total ? "Session done" : LiftFlow.sessionLine(s.exercises), TERTIARY, 30, semibold()).max(400);
         }
-        // TIMERS FROM THE WATCH (his words, 3 Dec 2026): the phone's own presets, started on the phone's own clock.
-        Line timers = new Line(this, unit, 56).add("Timers ›", LABEL, 26, semibold());
-        timers.setOnClickListener(v -> showTimers());
-        stage.addView(timers, wide());
+        if (name[0].isEmpty()) space(title); // a one-line name leaves the rest where it is
+        homeLinks(circuit ? 234 : 226, true);
         grow();
         if (done < total) mint(onPhone ? "Follow it here" : done > 0 ? "Continue" : "Start workout", 300, 92, 38, false, 0, v -> startLift());
         else outline("Summary", 300, 92, 34, v -> showSummary());
         space(52);
+    }
+
+    /**
+     * CARDIO AND TIMERS, which the design's Start screen has no button for: side by side above the main button (23 Dec
+     * 2026: one under the other, they pushed Start off the glass). Timers are the phone's own presets, on its own clock.
+     */
+    private void homeLinks(int from, boolean cardio) {
+        LinearLayout r = row();
+        if (cardio) {
+            Line c = new Line(this, unit, 48).add("Cardio ›", LABEL, 26, semibold()).max(170);
+            c.setOnClickListener(v -> showCardioStart());
+            r.addView(c, centred(180, 48));
+            content.reach(c, 0, from, 240, 336);
+        }
+        Line t = new Line(this, unit, 48).add("Timers ›", LABEL, 26, semibold()).max(170);
+        t.setOnClickListener(v -> showTimers());
+        r.addView(t, centred(180, 48));
+        content.reach(t, cardio ? 240 : 0, from, 480, 336);
+    }
+
+    private Line homeClock;
+
+    /**
+     * THE HOME WHILE A WORKOUT RUNS (23 Dec 2026): its name, its clock, and one tap back into it. Nothing here starts a
+     * second one: a run offers no lifting, and cardio beside an open lift asks first (showLiftOpen).
+     */
+    private void showInProgress(TodayStore.Session s) {
+        begin(Screen.HOME);
+        WorkoutService.Live l = WorkoutService.LIVE;
+        boolean lift = "lift".equals(l.kind);
+        if (lift && s != null && !s.exercises.isEmpty()) face.segments(exerciseStates(s), 226);
+        else face.progress(0f, MINT, WatchStyle.SEG_UPCOMING, 226, false);
+        space(62);
+        line(28).add(WorkoutService.paused() ? "PAUSED" : "IN PROGRESS", MINT, 22, semibold()).spacing(0.18f);
+        space(8);
+        String[] name = LiftFlow.titleLines(workoutName());
+        if (!name[0].isEmpty()) line(54).add(name[0], FG, 50, bold()).max(380);
+        line(54).add(name[1], MINT, 50, bold()).max(400);
+        // A one-word name leaves room for a bigger clock.
+        homeClock = name[0].isEmpty() ? line(86).add("", NUM, 76, bold()).max(380) : line(48).add("", NUM, 44, bold()).max(380);
+        homeLinks(256, lift);
+        grow();
+        mint(lift && (s == null || nextExercise(s) == null) ? "Finish workout" : "Continue", 300, 92, 36, false, 0, v -> backToWorkout());
+        space(52);
+        redrawLive();
+        tick();
+    }
+
+    /** What the workout in progress is called: the session's title, the plan's cardio by its name, or the watch's own. */
+    private String workoutName() {
+        WorkoutService.Live l = WorkoutService.LIVE;
+        return l.display.isEmpty() ? LiftFlow.activityName(l.activity) : l.display;
+    }
+
+    /** Back into the workout in progress, wherever it is. */
+    private void backToWorkout() {
+        cardioNext = false;
+        WorkoutService.Live l = WorkoutService.LIVE;
+        if (!l.running) { showHome(); return; }
+        if (!"lift".equals(l.kind)) { if (WorkoutService.paused()) showPaused(); else showCardio(); return; }
+        TodayStore.Session s = TodayStore.read(this);
+        if (s != null && nextExercise(s) != null) l.endedAt = 0; // back to lifting from its summary: it has not ended
+        if (resting()) showRest(); else showLift();
+    }
+
+    /** What he was about to start when the open lift was found, for after it is saved. */
+    private boolean cardioNext;
+
+    /** CARDIO WITH A LIFT STILL OPEN (23 Dec 2026): finish and save the lift first, or carry on with it. Never both at once. */
+    private void showLiftOpen() {
+        begin(Screen.LIFT_OPEN);
+        face.progress(0f, MINT, WatchStyle.SEG_UPCOMING, 226, false);
+        space(62);
+        line(28).add("IN PROGRESS", MINT, 22, semibold()).spacing(0.18f);
+        space(8);
+        String[] name = LiftFlow.titleLines(workoutName());
+        if (!name[0].isEmpty()) line(54).add(name[0], FG, 50, bold()).max(380);
+        line(54).add(name[1], MINT, 50, bold()).max(400);
+        space(4);
+        line(34).add("Finish it before your cardio?", TERTIARY, 28, semibold()).max(400);
+        grow();
+        TextView finish = mint("Finish workout", 300, 84, 34, false, 0, v -> { cardioNext = true; WorkoutService.rest(this, 0, 0, null, null); showSummary(); });
+        space(12);
+        TextView keep = outline("Keep going", 250, 68, 30, v -> backToWorkout());
+        space(38);
+        content.reach(finish, 0, 252, 480, 366);
+        content.reach(keep, 0, 366, 480, 480);
     }
 
     /**
@@ -426,21 +595,19 @@ public class MainActivity extends ComponentActivity {
     private void showCircuit(TodayStore.Session s) {
         if (s == null || s.circuitKey == null) { showHome(); return; }
         begin(Screen.HOME);
+        circuitOpen = true;
+        refreshBack();
         space(56);
         line(28).add("YOUR CIRCUIT", LABEL, 22, semibold()).spacing(0.18f);
-        space(14);
+        space(8);
         String[] name = LiftFlow.titleLines(s.circuitName);
         if (!name[0].isEmpty()) line(54).add(name[0], FG, 50, bold()).max(380);
         line(54).add(name[1], MINT, 50, bold()).max(400);
-        space(10);
-        if (!s.circuitLine.isEmpty()) line(36).add(s.circuitLine, TERTIARY, 28, semibold()).max(400);
-        if (!s.circuitWarmUp.isEmpty()) line(36).add(s.circuitWarmUp, LABEL, 28, semibold()).max(400);
-        Line cardio = new Line(this, unit, 56).add("Cardio ›", LABEL, 26, semibold());
-        cardio.setOnClickListener(v -> showCardioStart());
-        stage.addView(cardio, wide());
-        Line timers = new Line(this, unit, 56).add("Timers ›", LABEL, 26, semibold());
-        timers.setOnClickListener(v -> showTimers());
-        stage.addView(timers, wide());
+        space(2);
+        if (!s.circuitLine.isEmpty()) line(34).add(s.circuitLine, TERTIARY, 28, semibold()).max(400);
+        if (!s.circuitWarmUp.isEmpty()) line(34).add(s.circuitWarmUp, LABEL, 28, semibold()).max(400);
+        if (name[0].isEmpty()) space(54);
+        homeLinks(256, true);
         grow();
         final String key = s.circuitKey;
         mint("Start circuit", 300, 92, 36, false, 0, v -> sendTimer("start", "round", key, 0));
@@ -495,6 +662,7 @@ public class MainActivity extends ComponentActivity {
     private void startLift() {
         TodayStore.Session s = TodayStore.read(this);
         if (s == null) { showHome(); return; }
+        if (WorkoutService.LIVE.running && !"lift".equals(WorkoutService.LIVE.kind)) { backToWorkout(); return; }
         if (!WorkoutService.LIVE.running && nextExercise(s) != null) {
             if (!hasHeartPermission()) { askForHeart(); return; }
             // THE PHONE'S SESSION, ASKED ABOUT (the lead's review of W8, item 5): his tap here joins it, never a second start.
@@ -552,7 +720,7 @@ public class MainActivity extends ComponentActivity {
     private void showLift() {
         TodayStore.Session s = TodayStore.read(this);
         TodayStore.Exercise x = s == null ? null : nextExercise(s);
-        if (s == null) { showHome(); return; }
+        if (s == null || s.exercises.isEmpty()) { showHome(); return; }
         if (x == null) { showSummary(); return; }
         if (TodayStore.done(this, x) == 0 && !x.id.equals(startedId)) showNext(s, x); else showLog();
     }
@@ -561,17 +729,18 @@ public class MainActivity extends ComponentActivity {
         begin(Screen.NEXT);
         face.segments(exerciseStates(s), 226);
         space(56);
-        line(28).add(LiftFlow.exerciseOf(s.exercises, x), LABEL, 22, semibold()).spacing(0.18f);
-        space(14);
+        // "HOTEL ROOM WORKOUT · 1 OF 2" is two lines where the glass is narrow: the count, then whose it is.
+        String[] of = LiftFlow.exerciseOf(s.exercises, x).split(" · ", 2);
+        line(28).add(of.length > 1 ? of[1] : of[0], LABEL, 22, semibold()).spacing(0.18f);
+        if (of.length > 1) line(24).add(of[0], LABEL, 22, semibold()).spacing(0.12f).max(360); else space(14);
         String[] name = LiftFlow.titleLines(x.name);
-        View top = null;
-        if (!name[0].isEmpty()) top = line(54).add(name[0], FG, 50, bold()).max(380);
+        if (!name[0].isEmpty()) line(54).add(name[0], FG, 50, bold()).max(400);
         Line last = line(54).add(name[1], MINT, 50, bold()).max(400);
-        if (top != null) top.setOnClickListener(v -> showList());
         last.setOnClickListener(v -> showList());
+        content.reach(last, 0, 90, 480, 212);
         space(6);
         line(36).add(LiftFlow.setsLine(x), TERTIARY, 30, semibold()).max(400);
-        space(6);
+        space(4);
         line(36).add(x.kg >= 0 ? loadWords(x, TodayStore.kg(this, x)) : bodyLoad(x), MINT, 30, semibold()).max(380);
         grow();
         mint("Start", 300, 92, 38, false, 0, v -> { startedId = x.id; showLog(); });
@@ -603,37 +772,42 @@ public class MainActivity extends ComponentActivity {
         String[] load = x.kg >= 0 ? LiftFlow.loadParts(x.load, kg) : null;
         if (load != null) load[0] = LiftFlow.kgShown(kg, x.byFeel);
         face.segments(setStates(x), 222);
-        space(96);
-        line(28).add(LiftFlow.setOf(setNumber, x.sets) + (load != null && !load[2].isEmpty() ? " · " + load[2].toUpperCase(Locale.UK) : ""), LABEL, 22, semibold()).spacing(0.18f).max(360);
-        space(2);
-        Line name = line(40).add(x.name, FG, 34, bold()).max(390);
-        name.setOnClickListener(v -> showList());
+        // THE ROOM ON THIS SCREEN IS SHARED (23 Dec 2026): name, weight, reps and Log set each answer to a band 48 dp tall.
+        space(86);
+        line(22).add(LiftFlow.setOf(setNumber, x.sets) + (load != null && !load[2].isEmpty() ? " · " + load[2].toUpperCase(Locale.UK) : ""), LABEL, 22, semibold()).spacing(0.18f).max(360);
+        name(x.name, 38, 34, FG, 390, v -> showList(), 36, 146);
+        View weighed, counted = null;
         if (load != null) {
             // THE PRESCRIBED WEIGHT, huge; a tap changes it.
             Line weight = line(94).add(load[0], FG, 94, bold()).add(load[1], WatchStyle.KG, 38, bold(), 6)
                     .glow(14, WatchStyle.alpha(NUM, 0.35f)).max(390);
             weight.setOnClickListener(v -> showEdit(x, true));
             weight.setContentDescription(x.byFeel && kg <= 0 ? "No weight set. Tap to set one" : "Weight " + load[0] + " kilograms. Tap to change");
-            stage.addView(repsTap(x, reps, 40), tapMargins(2));
+            weighed = weight;
+            counted = repsTap(x, reps, 40);
+            stage.addView(counted, wide());
         } else {
             // Bodyweight or a hold: the reps are the number that matters.
             Line big = line(94).add(LiftFlow.countText(reps, x.reps), FG, 94, bold())
                     .add(LiftFlow.timed(x.reps) ? "hold" : reps == 1 ? "rep" : "reps", WatchStyle.KG, 38, bold(), 8).glow(14, WatchStyle.alpha(NUM, 0.35f));
             big.setOnClickListener(v -> showEdit(x, false));
+            weighed = big;
             line(46).add(bodyLoad(x), MINT, 34, bold()).max(380);
         }
         double[] before = TodayStore.watchDone(this, x) == setNumber - 1 ? TodayStore.lastSet(this, x) : null;
         String previous = before == null ? "" : LiftFlow.previousLine(setNumber, before[0], (int) before[1], x.kg >= 0 && !(x.byFeel && before[0] <= 0), x.reps);
-        space(load != null ? 0 : 2);
-        line(26).add(previous, MUTED, 22, medium()).max(340);
+        if (!previous.isEmpty()) line(24).add(previous, MUTED, 22, medium()).max(360);
         // SETS NOT YET SAVED ON THE PHONE (10 Dec 2026): said, so a set that has not landed is never a surprise.
         String waiting = PhoneLink.pendingLine(this, s.date);
-        if (!waiting.isEmpty()) line(26).add(waiting, MUTED, 20, medium()).max(360);
+        if (!waiting.isEmpty()) line(24).add(waiting, MUTED, 20, medium()).max(400);
         grow();
         // A HOLD IS RUN, NOT TYPED (his live session 4 Dec 2026): "Start 40s", the countdown on the wrist, then logged.
         boolean hold = LiftFlow.timed(x.reps);
-        mint(hold ? LiftFlow.holdStart(reps, x.perSide) : "Log set", 290, 88, hold ? 32 : 36, true, 0, v -> { if (hold) showHold(x, reps); else setDone(s, x); });
-        space(40);
+        TextView log = mint(hold ? LiftFlow.holdStart(reps, x.perSide) : "Log set", hold && x.perSide ? 300 : 290, 80, hold ? 32 : 36, true, 0, v -> { if (hold) showHold(x, reps); else setDone(s, x); });
+        space(34);
+        content.reach(weighed, 0, 146, 480, counted != null ? 256 : 366);
+        if (counted != null) content.reach(counted, 0, 256, 480, 366);
+        content.reach(log, 0, 366, 480, 480);
         redrawLive();
         tick();
     }
@@ -666,7 +840,7 @@ public class MainActivity extends ComponentActivity {
         space(104);
         holdKicker = line(30).add("", LABEL, 24, bold()).spacing(0.16f).max(360);
         holdClock = line(124).add("", NUM, 120, bold()).add("s", LABEL, 34, semibold(), 8).max(400);
-        line(34).add(x.name, FG, 26, semibold()).max(360);
+        name(x.name, 34, 26, FG, 360, null, 0, 0);
         grow();
         mint("Stop", 220, 80, 34, false, 0, v -> stopHold());
         space(40);
@@ -705,12 +879,15 @@ public class MainActivity extends ComponentActivity {
         space(110);
         line(30).add(LiftFlow.ONE_SIDE_KICKER, LABEL, 24, bold()).spacing(0.16f).max(360);
         line(124).add(String.valueOf(seconds), NUM, 120, bold()).add("s", LABEL, 34, semibold(), 8).max(400);
-        line(34).add(x.name, FG, 26, semibold()).max(360);
+        name(x.name, 34, 26, FG, 360, null, 0, 0);
         grow();
-        mint(LiftFlow.oneSideLabel(seconds), 300, 84, 28, false, 0, v -> logHold(x, seconds));
+        TextView one = mint(LiftFlow.oneSideLabel(seconds), 310, 76, 28, false, 0, v -> logHold(x, seconds));
+        space(10);
         LinearLayout more = row();
-        small(more, "Discard", v -> { holdOneSide = 0; showLog(); });
-        space(30);
+        TextView drop = small(more, "Discard", v -> { holdOneSide = 0; showLog(); });
+        space(36);
+        content.reach(one, 0, 260, 480, 370);
+        content.reach(drop, 0, 370, 480, 480);
     }
 
     private void logHold(TodayStore.Exercise x, int seconds) {
@@ -737,34 +914,36 @@ public class MainActivity extends ComponentActivity {
         // By row, as the phone has them: a row saved there (in any order) is done here.
         for (int i = 0; i < total; i++) ring[i] = i == at ? FaceView.CURRENT : LiftFlow.warmDoneAt(x, state, i) ? FaceView.DONE : FaceView.UPCOMING;
         face.segments(ring, 222);
-        space(80);
-        line(28).add(LiftFlow.warmupOf(LiftFlow.warmupPlace(x, n), total), WatchStyle.VIOLET, 22, semibold()).spacing(0.18f).max(360);
-        space(2);
-        Line name = line(40).add(x.name, FG, 34, bold()).max(390);
-        name.setOnClickListener(v -> showList());
+        space(86);
+        line(22).add(LiftFlow.warmupOf(LiftFlow.warmupPlace(x, n), total), WatchStyle.VIOLET, 22, semibold()).spacing(0.18f).max(360);
+        name(x.name, 38, 34, FG, 390, v -> showList(), 36, 200);
         double kg = LiftFlow.warmupKg(x, n);
         int reps = LiftFlow.warmupReps(x, n);
         if (kg >= 0) {
             String[] load = LiftFlow.loadParts(x.load, kg);
-            line(86).add(load[0], FG, 86, bold()).add(load[1], WatchStyle.KG, 34, bold(), 6).max(390);
-            line(44).add(LiftFlow.repsLine(reps, x.reps), WatchStyle.VIOLET, 36, bold()).max(380);
+            line(76).add(load[0], FG, 78, bold()).add(load[1], WatchStyle.KG, 34, bold(), 6).max(390);
+            line(38).add(LiftFlow.repsLine(reps, x.reps), WatchStyle.VIOLET, 36, bold()).max(380);
         } else {
-            line(86).add(reps > 0 ? String.valueOf(reps) : "—", FG, 86, bold()).add(reps == 1 ? "rep" : "reps", WatchStyle.KG, 34, bold(), 8);
+            line(76).add(reps > 0 ? String.valueOf(reps) : "—", FG, 78, bold()).add(reps == 1 ? "rep" : "reps", WatchStyle.KG, 34, bold(), 8);
             // A row with no weight on a lift that takes one is "Weight by feel", as the rest screen says (review S3).
-            line(44).add(LiftFlow.warmupByFeel(x, n) ? "Weight by feel" : bodyLoad(x), WatchStyle.VIOLET, 32, bold()).max(380);
+            line(38).add(LiftFlow.warmupByFeel(x, n) ? "Weight by feel" : bodyLoad(x), WatchStyle.VIOLET, 32, bold()).max(380);
         }
-        line(26).add(LiftFlow.warmupThen(x, x.kg >= 0 ? TodayStore.kg(this, x) : -1), MUTED, 22, medium()).max(340);
+        line(24).add(LiftFlow.warmupThen(x, x.kg >= 0 ? TodayStore.kg(this, x) : -1), MUTED, 22, medium()).max(400);
         grow();
-        mint(LiftFlow.warmupLogLabel(x, state), 290, 80, 32, true, 0, v -> warmupDone(s, x, 1));
-        space(8);
+        TextView log = mint(LiftFlow.warmupLogLabel(x, state), 340, 72, 32, true, 0, v -> warmupDone(s, x, 1));
+        content.reach(log, 0, 260, 480, 370);
+        space(12);
         LinearLayout more = row();
+        TextView all = null;
         if (!LiftFlow.logAllLabel(left).isEmpty()) {
-            small(more, "Log all " + left, v -> warmupDone(s, x, left));
-            more.getChildAt(more.getChildCount() - 1).setContentDescription(LiftFlow.logAllLabel(left));
+            all = small(more, "Log all " + left, v -> warmupDone(s, x, left));
+            all.setContentDescription(LiftFlow.logAllLabel(left));
+            content.reach(all, 0, 370, 240, 480);
         }
-        small(more, "Skip", v -> { TodayStore.skipWarm(this, x); showLog(); });
-        more.getChildAt(more.getChildCount() - 1).setContentDescription(LiftFlow.SKIP_WARMUPS);
-        space(30);
+        TextView skip = small(more, "Skip", v -> { settle(); TodayStore.skipWarm(this, x); showLog(); });
+        skip.setContentDescription(LiftFlow.SKIP_WARMUPS);
+        content.reach(skip, all != null ? 240 : 0, 370, 480, 480);
+        space(38);
         redrawLive();
         tick();
     }
@@ -776,6 +955,7 @@ public class MainActivity extends ComponentActivity {
      */
     private void warmupDone(TodayStore.Session s, TodayStore.Exercise x, int count) {
         // EXACTLY THE PHONE'S OPEN ROWS, by number (the lead's review S1): the one due, or all of them for "Log all".
+        settle();
         int[] open = LiftFlow.openWarmupNumbers(x, state);
         if (open.length == 0) {
             // Nothing left to log: the phone saved them meanwhile. Said, never a silent tap.
@@ -813,13 +993,14 @@ public class MainActivity extends ComponentActivity {
     }
 
     private Line repsTap(TodayStore.Exercise x, int reps, int size) {
-        Line r = new Line(this, unit, 46).pad(9).add(LiftFlow.repsLine(reps, x.reps), MINT, size, bold()).glow(9, WatchStyle.alpha(MINT, 0.35f));
+        Line r = new Line(this, unit, 46).add(LiftFlow.repsLine(reps, x.reps), MINT, size, bold()).glow(9, WatchStyle.alpha(MINT, 0.35f));
         r.setOnClickListener(v -> showEdit(x, false));
         r.setContentDescription(reps + " reps. Tap to change");
         return r;
     }
 
     private void setDone(TodayStore.Session s, TodayStore.Exercise x) {
+        settle(); // a lift with no rest goes straight to its next set: one tap, one set
         int setNumber = TodayStore.done(this, x) + 1;
         int reps = TodayStore.reps(this, x);
         double kg = TodayStore.kg(this, x);
@@ -876,40 +1057,50 @@ public class MainActivity extends ComponentActivity {
         begin(Screen.REST);
         TodayStore.Session s = TodayStore.read(this);
         TodayStore.Exercise x = s == null ? null : nextExercise(s);
-        space(70);
-        Line kicker = line(28).add("REST", LABEL, 22, semibold()).spacing(0.18f);
+        // HOW DID THAT FEEL (W-C 6): after the last working set of a lift the phone would ask about, its three answers. While
+        // it is asked it takes the place of the set line and the saving line (23 Dec 2026), so what ends the rest is whole.
+        TodayStore.Exercise was = s == null ? null : exerciseById(s, WorkoutService.LIVE.restAfterId);
+        boolean asks = was != null && LiftFlow.asksEffort(was.askEffort, TodayStore.done(this, was), was.sets);
+        space(86);
+        Line kicker = line(22).add("REST", LABEL, 22, semibold()).spacing(0.18f);
         kicker.setOnClickListener(v -> showList());
-        restClock = line(102).add("", NUM, 102, bold()).glow(14, WatchStyle.alpha(NUM, 0.35f));
-        restRecovery = line(30).add("", LABEL, 22, semibold()).max(340);
-        space(2);
+        // The whole of the clock and the name opens the list.
+        content.reach(kicker, 0, 84, 480, asks ? 224 : 260);
+        restClock = line(80).add("", NUM, 92, bold()).glow(14, WatchStyle.alpha(NUM, 0.35f)).max(390);
+        restRecovery = asks ? null : line(22).add("", LABEL, 22, semibold()).max(400);
         // WHAT COMES NEXT, ENOUGH TO SET UP WITHOUT THE PHONE (his watch report, 1 Dec 2026): the lift, then which set,
         // its weight and reps, the numbers the next set's screen opens on.
-        Line next = line(36).add(x == null ? LiftFlow.LAST_REST_LINE : x.name, MINT, 30, bold()).max(380);
-        next.setOnClickListener(v -> showList());
-        if (x != null) {
-            line(40).add(LiftFlow.upNextSet(x, state) + " · ", LABEL, 26, semibold())
-                    .add(LiftFlow.upNextLoad(x, state, workKg(x), TodayStore.reps(this, x)), FG, 32, bold()).max(390);
-        }
-        // HOW DID THAT FEEL (W-C 6): after the last working set of a lift the phone would ask about, its three answers.
-        TodayStore.Exercise was = s == null ? null : exerciseById(s, WorkoutService.LIVE.restAfterId);
-        if (was != null && LiftFlow.asksEffort(was.askEffort, TodayStore.done(this, was), was.sets)) {
-            String said = TodayStore.effort(this, s.date, was.id);
-            line(28).add(LiftFlow.EFFORT_ASK, LABEL, 22, semibold()).max(360);
+        name(x == null ? LiftFlow.LAST_REST_LINE : x.name, 34, 30, MINT, 400, null, 0, 0);
+        if (asks) {
+            String said = TodayStore.effort(this, s.date, was.id), status = LiftFlow.effortStatus(said, was.felt);
+            line(24).add(status.isEmpty() ? LiftFlow.EFFORT_ASK : status, LABEL, 22, semibold()).max(400);
             LinearLayout feel = row();
-            for (String e : LiftFlow.EFFORTS) effortChip(feel, LiftFlow.effortLabel(e), e.equals(said), v -> sendEffort(s, was, e));
-            String status = LiftFlow.effortStatus(said, was.felt);
-            if (!status.isEmpty()) line(26).add(status, MUTED, 20, semibold()).max(340);
+            float[] at = { 0, 175, 305, 480 };
+            int i = 0;
+            for (String e : LiftFlow.EFFORTS) {
+                TextView chip = effortChip(feel, LiftFlow.effortLabel(e), e.equals(said), v -> sendEffort(s, was, e));
+                content.reach(chip, at[i], 224, at[++i], 300);
+            }
+        } else {
+            if (x != null) {
+                line(36).add(LiftFlow.upNextSet(x, state) + " · ", LABEL, 26, semibold())
+                        .add(LiftFlow.upNextLoad(x, state, workKg(x), TodayStore.reps(this, x)), FG, 32, bold()).max(400);
+            }
+            String waiting = s == null ? "" : PhoneLink.pendingLine(this, s.date);
+            if (!waiting.isEmpty()) line(22).add(waiting, MUTED, 20, medium()).max(400);
         }
-        String waiting = s == null ? "" : PhoneLink.pendingLine(this, s.date);
-        if (!waiting.isEmpty()) line(26).add(waiting, MUTED, 20, medium()).max(360);
-        space(8);
-        LinearLayout nudge = row();
-        small(nudge, "−15s", v -> nudgeRest(-1));
-        small(nudge, "+15s", v -> nudgeRest(1));
         grow();
-        if (x == null) mint("Finish workout", 290, 84, 34, true, 0, v -> skipRest());
-        else outline("Skip rest", 250, 80, 34, v -> skipRest());
-        space(36);
+        LinearLayout nudge = row();
+        TextView less = small(nudge, "−15s", v -> nudgeRest(-1));
+        TextView more = small(nudge, "+15s", v -> nudgeRest(1));
+        space(8);
+        TextView end = x == null ? mint("Finish workout", 270, 72, 32, true, 0, v -> skipRest()) : outline("Skip rest", 250, 72, 34, v -> skipRest());
+        space(32);
+        // WHERE THE ROOM RUNS OUT (the answers, −15s and +15s together), Skip rest or Finish workout keeps its whole 48 dp.
+        float from = asks ? 300 : 260;
+        content.reach(less, 0, from, 240, 370);
+        content.reach(more, 240, from, 480, 370);
+        content.reach(end, 0, 370, 480, 480);
         redrawLive();
         tick();
     }
@@ -921,13 +1112,15 @@ public class MainActivity extends ComponentActivity {
     }
 
     /** One of the three answers, smaller than a control so three fit across the face; the chosen one lit. */
-    private void effortChip(LinearLayout parent, String words, boolean lit, View.OnClickListener onClick) {
+    private TextView effortChip(LinearLayout parent, String words, boolean lit, View.OnClickListener onClick) {
         TextView t = pill(words, 20, lit ? WatchStyle.ON_MINT : WatchStyle.ON_OUTLINE,
                 lit ? WatchStyle.outlinePill(u(28), 1.5f * unit, WatchStyle.MINT) : WatchStyle.outlinePill(u(28), 1.5f * unit, WatchStyle.CARD_2));
         t.setOnClickListener(onClick);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(u(122), u(56));
         lp.leftMargin = u(4); lp.rightMargin = u(4);
+        fit(t, 122, 12);
         parent.addView(t, lp);
+        return t;
     }
 
     /** The answer to the phone, which presses that lift's own button (saved where the phone's is); the same answer again takes it back there. */
@@ -1032,15 +1225,18 @@ public class MainActivity extends ComponentActivity {
         line(28).add("TURN BEZEL OR TAP", LABEL, 22, semibold()).spacing(0.18f);
         space(4);
         String[] name = LiftFlow.titleLines(x.name);
-        Line n = line(36).max(360);
-        if (!name[0].isEmpty()) n.add(name[0] + " ", FG, 32, bold());
-        n.add(name[1], MINT, 32, bold());
-        space(4);
+        if (x.name.length() > 26) name(x.name, 42, 32, FG, 380, null, 0, 0);
+        else {
+            Line n = line(36).max(380);
+            if (!name[0].isEmpty()) n.add(name[0] + " ", FG, 32, bold());
+            n.add(name[1], MINT, 32, bold());
+        }
+        space(2);
         editValue = line(112).glow(14, WatchStyle.alpha(NUM, 0.35f)).max(390);
         space(10);
         LinearLayout r = row();
-        stepButton(r, R.drawable.ic_minus, "Decrease", -1);
-        stepButton(r, R.drawable.ic_plus, "Increase", 1);
+        content.reach(stepButton(r, R.drawable.ic_minus, "Decrease", -1), 0, 226, 240, 336);
+        content.reach(stepButton(r, R.drawable.ic_plus, "Increase", 1), 240, 226, 480, 336);
         grow();
         mint("Done", 300, 92, 36, false, 0, v -> showLog());
         space(52);
@@ -1073,7 +1269,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     /** A big − or + that steps on press and repeats while held. */
-    private void stepButton(LinearLayout parent, int icon, String words, int dir) {
+    private View stepButton(LinearLayout parent, int icon, String words, int dir) {
         ImageView b = new ImageView(this);
         b.setImageResource(icon);
         int pad = u(19);
@@ -1105,6 +1301,7 @@ public class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(u(150), u(72));
         lp.leftMargin = u(7); lp.rightMargin = u(7);
         parent.addView(b, lp);
+        return b;
     }
 
     /** The bezel (a Galaxy Watch's touch bezel and a crown send the same events). */
@@ -1154,10 +1351,12 @@ public class MainActivity extends ComponentActivity {
     // ---------------------------------------------------------------- LIST: any order, move on, Undo, end
 
     private void showList() {
+        if (screen != Screen.LIST) settle();
+        homeClock = null; circuitOpen = false; cardioIsHome = false;
         screen = Screen.LIST;
         stopTimers();
         applyKeepOn();
-        content.removeAllViews();
+        content.clear();
         face.pill(false, 0, 0);
         face.none();
         scroll = new ScrollView(this);
@@ -1191,6 +1390,7 @@ public class MainActivity extends ComponentActivity {
 
     /** "Next exercise": leave x's remaining sets (the phone keeps them open) and go straight to what comes after. */
     private void moveOn(TodayStore.Exercise x) {
+        settle();
         TodayStore.skip(this, x);
         TodayStore.chooseNone(this);
         startedId = null;
@@ -1215,8 +1415,9 @@ public class MainActivity extends ComponentActivity {
         kicker.setOnClickListener(v -> showList());
         space(14);
         boolean timed = l.startedAt > 0 && l.endedAt > l.startedAt;
-        line(96).add(timed ? LiftFlow.duration(l.endedAt - l.startedAt) : "–", NUM, 96, bold())
-                .add(timed ? "min" : "", LABEL, 34, semibold(), 8).glow(14, WatchStyle.alpha(NUM, 0.35f)).max(400);
+        long took = l.endedAt - l.startedAt;
+        line(96).add(timed ? LiftFlow.duration(took) : "–", NUM, 96, bold())
+                .add(timed ? LiftFlow.minWord(took) : "", LABEL, 34, semibold(), 8).glow(14, WatchStyle.alpha(NUM, 0.35f)).max(400);
         space(6);
         line(36).add(LiftFlow.summaryLine(sets, exercises), TERTIARY, 30, semibold()).max(400);
         space(4);
@@ -1233,21 +1434,29 @@ public class MainActivity extends ComponentActivity {
         // any calories burned"), kept with the day's session and shown on its summary. AND THE END ITSELF, always (his
         // live session 4 Dec 2026: the watch said "Session done" while the phone still read "IN PROGRESS"): the phone
         // finishes its session the way its own Finish does, once the watch's sets are saved.
-        if (l.running) {
+        if (l.running || l.liftUnsent) sendLiftEnd();
+        if (l.running) WorkoutService.end(this);
+        startedId = null;
+        showSaved(PhoneLink.signedIn(this), "Your sets are on your phone.");
+    }
+
+    /** The end of the weights workout to the phone, once: from Save, whether it is still running or ended by itself meanwhile. */
+    private void sendLiftEnd() {
+        WorkoutService.Live l = WorkoutService.LIVE;
+        if (!l.endTold) {
+            l.endTold = true; l.liftUnsent = false;
             try {
                 JSONObject e = new JSONObject();
                 e.put("type", "lift-end");
                 // THE DAY IT STARTED (the lead's review S3): an End after midnight finishes that day's session.
-                e.put("date", l.startedAt > 0 ? LiftFlow.workoutDate(l.startedAt, java.util.TimeZone.getDefault()) : TodayStore.today());
+                e.put("date", l.day != null ? l.day : l.startedAt > 0 ? LiftFlow.workoutDate(l.startedAt, java.util.TimeZone.getDefault()) : TodayStore.today());
                 if (l.kcal > 0) e.put("kcal", Math.round(l.kcal));
                 e.put("startedAt", l.startedAt);
                 e.put("endedAt", l.endedAt > 0 ? l.endedAt : System.currentTimeMillis());
                 PhoneLink.send(this, e);
             } catch (Exception ignored) { /* our own object */ }
         }
-        if (l.running) WorkoutService.end(this);
-        startedId = null;
-        showSaved(PhoneLink.signedIn(this), "Your sets are on your phone.");
+        if (!l.running) WorkoutService.forget(this);
     }
 
     /** What End kept, said honestly: "Saved" once the phone has it, "Saved on watch" while it waits here (13 Dec 2026). */
@@ -1272,17 +1481,21 @@ public class MainActivity extends ComponentActivity {
 
     private void showSent(String head, String detail) {
         begin(Screen.SENT);
-        face.progress(1f, MINT, WatchStyle.BORDER, 226, false);
-        space(110);
-        ImageView ic = new ImageView(this);
-        ic.setImageResource(R.drawable.ic_check);
-        ic.setImageTintList(ColorStateList.valueOf(MINT));
-        stage.addView(ic, centred(80, 80));
-        space(16);
-        line(48).add(head, FG, 40, bold()).max(380);
-        line(34).add(detail, TERTIARY, 24, medium()).max(400);
+        // NOT SAVED LOOKS NOT SAVED (23 Dec 2026): no tick and no mint ring; the workout is still here to save, or to discard.
+        boolean kept = !savedSent && WorkoutService.LIVE.unsaved;
+        face.progress(savedSent ? 1f : 0f, MINT, WatchStyle.BORDER, 226, false);
+        space(savedSent ? 110 : 150);
+        if (savedSent) {
+            ImageView ic = new ImageView(this);
+            ic.setImageResource(R.drawable.ic_check);
+            ic.setImageTintList(ColorStateList.valueOf(MINT));
+            stage.addView(ic, centred(80, 80));
+            space(16);
+        }
+        line(48).add(head, savedSent ? FG : WatchStyle.WARN, 40, bold()).max(380);
+        name(detail, 34, 26, TERTIARY, 400, null, 0, 0);
         grow();
-        outline("Done", 260, 80, 34, v -> showHome());
+        outline(kept ? "Back" : "Done", 260, 80, 34, v -> { boolean on = cardioNext; cardioNext = false; if (on) showCardioStart(); else showHome(); });
         space(52);
     }
 
@@ -1300,7 +1513,10 @@ public class MainActivity extends ComponentActivity {
     private void switchCardio(int dir) {
         int n = FREE.length + (plannedCardio() != null ? 1 : 0);
         cardioIndex = ((cardioIndex + dir) % n + n) % n;
+        boolean home = cardioIsHome;
         showCardioStart();
+        cardioIsHome = home;
+        switchedAt = SystemClock.elapsedRealtime();
     }
 
     private void showCardioStart() {
@@ -1315,18 +1531,15 @@ public class MainActivity extends ComponentActivity {
         line(28).add(planned ? "TODAY · CARDIO" : "CARDIO", LABEL, 22, semibold()).spacing(0.18f);
         space(14);
         String[] name = planned ? LiftFlow.titleLines(k.name) : new String[] { free[1], free[2] };
-        View top = null;
-        if (!name[0].isEmpty()) top = line(54).add(name[0], FG, 50, bold()).max(380);
+        if (!name[0].isEmpty()) line(54).add(name[0], FG, 50, bold()).max(380);
         Line last = line(54).add(name[1], MINT, 50, bold()).max(400);
-        if (top != null) top.setOnClickListener(v -> switchCardio(1));
         last.setOnClickListener(v -> switchCardio(1));
-        space(10);
+        content.reach(last, 0, 70, 480, 262);
+        space(4);
         line(36).add(planned ? k.line : "No goal · just go", TERTIARY, 30, semibold()).max(400);
         if (name[0].isEmpty()) space(54);
         line(30).add("Bezel or tap to switch", MUTED, 20, medium());
-        Line timers = new Line(this, unit, 48).add("Timers ›", LABEL, 24, semibold());
-        timers.setOnClickListener(v -> showTimers());
-        stage.addView(timers, wide());
+        homeLinks(262, false);
         grow();
         String verb = planned ? (k.rounds > 0 ? "intervals" : "session") : free[3];
         mint("Start " + verb, 300, 92, 38, false, 0, v -> { if (planned) startPlannedCardio(k); else startCardio(free[0]); });
@@ -1335,13 +1548,18 @@ public class MainActivity extends ComponentActivity {
 
     /** The planned session: logged under the plan's own name; its rounds or minutes run and buzz in the service. */
     private void startPlannedCardio(TodayStore.Cardio k) {
+        if (WorkoutService.LIVE.running) { beside(); return; }
         if (!hasHeartPermission()) { askForHeart(); return; }
         WorkoutService.startPlanned(this, k);
         running(k.activity);
         showCardio();
     }
 
+    /** A workout is already running: a lift is asked about, cardio is gone back to. Never started over. */
+    private void beside() { if ("lift".equals(WorkoutService.LIVE.kind)) showLiftOpen(); else backToWorkout(); }
+
     private void startCardio(String activity) {
+        if (WorkoutService.LIVE.running) { beside(); return; }
         if (!hasHeartPermission()) { askForHeart(); return; }
         WorkoutService.start(this, "cardio", activity);
         running(activity);
@@ -1353,6 +1571,7 @@ public class MainActivity extends ComponentActivity {
         WorkoutService.Live l = WorkoutService.LIVE;
         l.activity = activity; l.kind = "cardio"; l.startedAt = System.currentTimeMillis(); l.endedAt = 0;
         l.pausedAt = 0; l.pausedMs = 0;
+        l.steps = -1; l.distanceM = -1; l.kcal = -1; l.zones.reset(); // the last workout's figures are not this one's
     }
 
     private boolean planned() { return WorkoutService.LIVE.pMinutes > 0; }
@@ -1393,21 +1612,21 @@ public class MainActivity extends ComponentActivity {
 
     private void showPaused() {
         begin(Screen.PAUSED);
-        space(100);
-        line(28).add("PAUSED", LABEL, 22, semibold()).spacing(0.18f);
-        line(104).add(LiftFlow.duration(WorkoutService.activeMs()), TERTIARY, 104, bold()).max(390);
+        space(90);
+        line(26).add("PAUSED", LABEL, 22, semibold()).spacing(0.18f);
+        line(100).add(LiftFlow.duration(WorkoutService.activeMs()), TERTIARY, 104, bold()).max(390);
         line(32).add(LiftFlow.joined(distanceWords(), LiftFlow.stepsLine(WorkoutService.LIVE.steps)), MUTED, 30, semibold()).max(380);
         grow();
-        mint("Resume", 290, 84, 36, true, 0, v -> { WorkoutService.resume(this); showCardio(); });
+        content.reach(mint("Resume", 290, 84, 36, true, 0, v -> { WorkoutService.resume(this); showCardio(); }), 0, 256, 480, 366);
         space(12);
-        holdToEnd();
+        content.reach(holdToEnd(), 0, 366, 480, 480);
         space(36);
         redrawLive();
         tick();
     }
 
     /** Ending takes a press and hold, with ticks as it goes, so a wet wrist cannot end a run. */
-    private void holdToEnd() {
+    private View holdToEnd() {
         TextView b = pill("Hold to end", 30, WatchStyle.ON_OUTLINE, WatchStyle.outlinePill(u(36), 1.5f * unit, WatchStyle.CARD_2));
         Runnable end = () -> { b.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); endCardio(); };
         Runnable tickHaptic = new Runnable() {
@@ -1429,22 +1648,14 @@ public class MainActivity extends ComponentActivity {
             return true;
         });
         stage.addView(b, centred(240, 72));
+        return b;
     }
-
-    /** A planned interval session ended before its last round (11 Dec 2026): the rounds done, of how many; -1 otherwise. */
-    private int endedRounds = -1, endedRoundsOf = 0;
 
     private void endCardio() {
         stopTimers();
-        // ROUNDS DONE, read before the service forgets the plan at End: the phone logs "4 of 5 rounds" from them.
-        WorkoutService.Live pl = WorkoutService.LIVE;
-        endedRounds = -1; endedRoundsOf = 0;
-        if (pl.pRounds > 0) {
-            long pausedNow = pl.pausedAt > 0 ? Math.max(0, System.currentTimeMillis() - pl.pausedAt) : 0;
-            long ran = SystemClock.elapsedRealtime() - pl.pStartedAt - pausedNow;
-            int done = IntervalFlow.roundsDone(ran, pl.pRounds, pl.pWork, pl.pRest);
-            if (done < pl.pRounds) { endedRounds = done; endedRoundsOf = pl.pRounds; }
-        }
+        // ROUNDS DONE, read before the service forgets the plan at End: the phone logs "4 of 5 rounds" from them. Kept with
+        // the workout (23 Dec 2026), so a screen drawn again before Save still sends them.
+        WorkoutService.endRounds(System.currentTimeMillis());
         WorkoutService.end(this);
         if (WorkoutService.LIVE.endedAt == 0) WorkoutService.LIVE.endedAt = System.currentTimeMillis();
         showCardioDone();
@@ -1454,24 +1665,27 @@ public class MainActivity extends ComponentActivity {
         begin(Screen.CARDIO_DONE);
         WorkoutService.Live l = WorkoutService.LIVE;
         face.progress(1f, MINT, WatchStyle.BORDER, 226, false);
-        space(56);
-        line(28).add(cardioWord() + " DONE", LABEL, 22, semibold()).spacing(0.18f).max(360);
-        space(14);
-        long ms = (l.endedAt > 0 ? l.endedAt : System.currentTimeMillis()) - l.startedAt;
-        line(96).add(LiftFlow.duration(ms - l.pausedMs), NUM, 96, bold()).add("min", LABEL, 34, semibold(), 8).glow(14, WatchStyle.alpha(NUM, 0.35f)).max(400);
+        space(60);
+        String word = cardioWord() + " DONE";
+        line(26).add(word.length() > 14 ? "SESSION DONE" : word, LABEL, 22, semibold()).spacing(0.18f).max(360);
         space(6);
-        line(36).add(LiftFlow.joined(distanceWords(), LiftFlow.stepsLine(l.steps)), MINT, 30, semibold()).max(400);
+        long ms = (l.endedAt > 0 ? l.endedAt : System.currentTimeMillis()) - l.startedAt - l.pausedMs;
+        line(90).add(LiftFlow.duration(ms), NUM, 92, bold()).add(LiftFlow.minWord(ms), LABEL, 34, semibold(), 8).glow(14, WatchStyle.alpha(NUM, 0.35f)).max(400);
+        space(2);
+        line(34).add(LiftFlow.joined(distanceWords(), LiftFlow.stepsLine(l.steps)), MINT, 30, semibold()).max(400);
         int zone = WorkoutService.mostlyZone();
         int minutes = WorkoutService.zoneMinutes(zone);
-        space(4);
         String heart = l.zones.readings() > 0 ? "avg " + l.zones.averageBpm() + " bpm" : "";
-        line(36).add(LiftFlow.joined(heart, LiftFlow.zoneSummary(zone, minutes)), TERTIARY, 30, semibold()).max(400);
+        // IT STOPPED BY ITSELF (the app was closed, or another app took over): said, with when, so the time above is no surprise.
+        if (l.cutShort) line(32).add("Recording stopped at " + new SimpleDateFormat("HH:mm", Locale.UK).format(new Date(l.endedAt)), WatchStyle.WARN, 26, semibold()).max(400);
+        else line(32).add(LiftFlow.joined(heart, LiftFlow.zoneSummary(zone, minutes)), TERTIARY, 30, semibold()).max(400);
         // An accidental start must be droppable: quiet, above the one main button.
-        Line discard = new Line(this, unit, 64).add("Discard", MUTED, 24, semibold());
-        discard.setOnClickListener(v -> { WorkoutService.LIVE.unsaved = false; showHome(); });
+        Line discard = new Line(this, unit, 56).add("Discard", MUTED, 26, semibold());
+        discard.setOnClickListener(v -> { WorkoutService.LIVE.unsaved = false; WorkoutService.forget(this); showHome(); });
         stage.addView(discard, wide());
+        content.reach(discard, 0, 250, 480, 338);
         grow();
-        mint("Save", 300, 92, 38, false, R.drawable.ic_check, v -> {
+        mint("Save", 300, 90, 38, false, R.drawable.ic_check, v -> {
             if (zone > 0) logCardio(zone <= 2 ? "easy" : zone == 3 ? "steady" : "hard", zone);
             else showEffort();
         });
@@ -1482,17 +1696,16 @@ public class MainActivity extends ComponentActivity {
     private void showEffort() {
         begin(Screen.EFFORT);
         face.progress(1f, MINT, WatchStyle.BORDER, 226, false);
-        space(64);
-        line(30).add("HOW DID IT FEEL?", LABEL, 22, semibold()).spacing(0.14f);
-        space(20);
+        space(62);
+        line(28).add("HOW DID IT FEEL?", LABEL, 22, semibold()).spacing(0.14f);
+        space(14);
         for (String e : new String[] { "Easy", "Steady", "Hard" }) {
             outline(e, 280, 80, 34, v -> logCardio(e.toLowerCase(Locale.UK), 0));
-            space(14);
+            space(30);
         }
     }
 
     private void logCardio(String effort, int zone) {
-        WorkoutService.LIVE.unsaved = false; // saved now: reopening goes to the home again
         WorkoutService.Live l = WorkoutService.LIVE;
         boolean sent = false;
         try {
@@ -1507,7 +1720,7 @@ public class MainActivity extends ComponentActivity {
             e.put("endedAt", end);
             e.put("movingMs", Math.max(0, end - l.startedAt - l.pausedMs));
             e.put("effort", effort);
-            if (endedRounds >= 0 && endedRoundsOf > 0) { e.put("rounds", endedRounds); e.put("roundsOf", endedRoundsOf); }
+            if (l.endedRounds >= 0 && l.endedRoundsOf > 0) { e.put("rounds", l.endedRounds); e.put("roundsOf", l.endedRoundsOf); }
             if (zone > 0) e.put("zone", zone);
             if (l.steps >= 0) e.put("steps", l.steps);
             if (l.distanceM >= 0) e.put("distanceM", Math.round(l.distanceM));
@@ -1522,6 +1735,8 @@ public class MainActivity extends ComponentActivity {
             if (pauses.length() > 0) e.put("pauses", pauses);
             sent = PhoneLink.send(this, e);
         } catch (Exception ignored) { /* our own object */ }
+        // SAVED NOW: reopening goes to the home again. Not sent (nobody signed in on the phone), it is kept to save later.
+        if (sent) { l.unsaved = false; WorkoutService.forget(this); }
         showSaved(sent, "It's logged on your phone.");
     }
 
@@ -1567,7 +1782,7 @@ public class MainActivity extends ComponentActivity {
 
     private void leaveTimer() {
         WorkoutService.Live l = WorkoutService.LIVE;
-        if (l.running && "lift".equals(l.kind)) { if (resting()) showRest(); else showLift(); } else showHome();
+        if (l.running) backToWorkout(); else showHome();
     }
 
     /**
@@ -1576,10 +1791,12 @@ public class MainActivity extends ComponentActivity {
      * PHONE's timer (one clock); the timer screen opens when the phone's note comes back.
      */
     private void showTimers() {
+        if (screen != Screen.TIMERS) settle();
+        homeClock = null; circuitOpen = false; cardioIsHome = false;
         screen = Screen.TIMERS;
         stopTimers();
         applyKeepOn();
-        content.removeAllViews();
+        content.clear();
         face.pill(false, 0, 0);
         face.none();
         scroll = new ScrollView(this);
@@ -1619,7 +1836,7 @@ public class MainActivity extends ComponentActivity {
         int[] last = TodayStore.timerSetup(this);
         begin(Screen.SETUP);
         face.pill(false, 0, 0);
-        content.removeAllViews();
+        content.clear();
         setupView = new RoundSetupView(this, RoundSetup.of(last[0], last[1], last[2]), last[3], last[4],
                 s -> sendTimer("start", "round", "setup", 0, null, new int[] { s.rounds, s.work, s.rest }));
         content.addView(setupView, match());
@@ -1655,6 +1872,7 @@ public class MainActivity extends ComponentActivity {
     }
 
     private Line timerNext, timerUnlock;
+    private boolean wasCounting;
     private LinearLayout timerControls;
     private long unlockedUntil;
 
@@ -1674,15 +1892,36 @@ public class MainActivity extends ComponentActivity {
         timerClock = line(124).add("0:00", NUM, 120, bold()).add("", NUM, 26, bold(), 10).max(400);
         timerNext = line(34).add("", FG, 26, semibold()).max(360);
         grow();
-        timerControls = row();
+        timerControls = new LinearLayout(this);
+        timerControls.setOrientation(LinearLayout.VERTICAL);
+        stage.addView(timerControls, wide());
         timerUnlock = line(44).add("Hold to unlock", FG, 22, semibold()).max(300);
         timerUnlock.setOnLongClickListener(v -> { unlockedUntil = SystemClock.elapsedRealtime() + PhoneTimer.UNLOCK_MS; drawTimer(); return true; });
         // Each control aimed at THIS timer (the lead's review W1): the phone ignores it if the timer has changed since.
         String aim = PhoneTimer.target(t);
-        for (String c : PhoneTimer.controls(t, PhoneTimer.at(t, PhoneLink.phoneNow(this)))) small(timerControls, c, v -> {
-            sendTimer(PhoneTimer.commandOf(c), null, null, 0, aim);
-            if ("Log session".equals(c) || "End and log".equals(c)) toast("Finish logging it on your phone");
-        });
+        // TWO AT MOST SIDE BY SIDE, a third under them (23 Dec 2026): three across were cut by the round glass.
+        String[] all = PhoneTimer.controls(t, PhoneTimer.at(t, PhoneLink.phoneNow(this)));
+        boolean two = all.length > 2;
+        LinearLayout across = null;
+        for (int i = 0; i < all.length; i++) {
+            String c = all[i];
+            if (i % 2 == 0) {
+                across = new LinearLayout(this);
+                across.setGravity(Gravity.CENTER);
+                LinearLayout.LayoutParams lp = wide();
+                lp.topMargin = i > 0 ? u(16) : 0;
+                timerControls.addView(across, lp);
+            }
+            boolean alone = i == all.length - 1 && i % 2 == 0;
+            TextView b = small(across, c, alone ? 170 : 172, v -> {
+                sendTimer(PhoneTimer.commandOf(c), null, null, 0, aim);
+                if ("Log session".equals(c) || "End and log".equals(c)) toast("Finish logging it on your phone");
+            });
+            float top = two && i > 1 ? 370 : 258, bottom = two && i < 2 ? 370 : 480;
+            content.reach(b, alone || i % 2 == 0 ? 0 : 240, top, alone || i % 2 == 1 ? 480 : 240, bottom);
+        }
+        // Where the pills stand: their middle at the glass's widest that leaves the words above alone.
+        timerControls.setPadding(0, 0, 0, two ? u(8) : u(34));
         space(30);
         unlockedUntil = 0;
         drawTimer();
@@ -1706,6 +1945,10 @@ public class MainActivity extends ComponentActivity {
         if (!PhoneTimer.live(t)) return;
         PhoneTimer.View v = PhoneTimer.at(t, PhoneLink.phoneNow(this));
         boolean clockOnly = "clock".equals(v.phase);
+        // IT JUST FINISHED: the two minutes the screen stays on count from now, so he sees it done.
+        boolean counting = PhoneTimer.counting(t, PhoneLink.phoneNow(this), 0);
+        if (wasCounting && !counting) lastActivityAt = SystemClock.elapsedRealtime();
+        wasCounting = counting;
         // A stopwatch or lap timer keeps the app's own look; the phases fill the face with their colour and ink.
         int fill = clockOnly ? 0 : WatchStyle.phaseColor(PhoneTimer.colour(v));
         int ink = clockOnly ? NUM : WatchStyle.phaseInk(PhoneTimer.colour(v));
@@ -1733,7 +1976,7 @@ public class MainActivity extends ComponentActivity {
 
     private final Runnable ticker = new Runnable() {
         @Override public void run() {
-            if (screen != Screen.CARDIO && screen != Screen.PAUSED && screen != Screen.REST && screen != Screen.LOG) return;
+            if (screen != Screen.CARDIO && screen != Screen.PAUSED && screen != Screen.REST && screen != Screen.LOG && homeClock == null) return;
             if (inAmbient) return; // ambient redraws once a minute on its own; resumeTickers starts this again
             if (screen == Screen.REST && resting() && WorkoutService.LIVE.restEndsAt <= SystemClock.elapsedRealtime() && !inAmbient) {
                 // 0:00: the service buzzes long; the screen goes straight on.
@@ -1762,6 +2005,7 @@ public class MainActivity extends ComponentActivity {
         face.pill(pillScreen() && fresh, l.bpm, fresh ? Zones.zoneOf(l.bpm, TodayStore.estimatedMax(this), TodayStore.restingBpm(this)) : 0);
         face.pillDim(screen == Screen.PAUSED);
         if (inAmbient) { drawAmbient(); return; }
+        if (screen == Screen.HOME && homeClock != null) homeClock.text(LiftFlow.duration("lift".equals(l.kind) && l.endedAt == 0 ? System.currentTimeMillis() - l.startedAt : WorkoutService.activeMs()));
         if (screen == Screen.REST && restClock != null) {
             // The service buzzes (10s before and at the end, screen on or off); the screen only shows it.
             long left = Math.max(0, l.restEndsAt - SystemClock.elapsedRealtime());
@@ -1830,7 +2074,9 @@ public class MainActivity extends ComponentActivity {
         want.add(Manifest.permission.ACTIVITY_RECOGNITION);
         // Location for the route of a walk, jog or run (his ruling 28 Nov 2026, "Save the route"). Saying no only means
         // no map: the workout still records.
+        // BOTH, never precise alone (23 Dec 2026, Android's own rule since 12): some watches ignored the question otherwise.
         want.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        want.add(Manifest.permission.ACCESS_COARSE_LOCATION);
         if (Build.VERSION.SDK_INT >= 33) want.add(Manifest.permission.POST_NOTIFICATIONS);
         List<String> missing = new ArrayList<>();
         for (String p : want) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) missing.add(p);
@@ -1841,11 +2087,12 @@ public class MainActivity extends ComponentActivity {
 
     /** A fresh screen: the old one's timers stopped, the face cleared, a column the size of the round screen. */
     private void begin(Screen next) {
-        if (screen != next) { restClock = null; clock = null; lastActivityAt = SystemClock.elapsedRealtime(); }
+        if (screen != next) { restClock = null; clock = null; lastActivityAt = SystemClock.elapsedRealtime(); settle(); }
         screen = next;
+        homeClock = null; circuitOpen = false; cardioIsHome = false;
         refreshBack();
         stopTimers();
-        content.removeAllViews();
+        content.clear();
         scroll = null;
         face.none();
         face.fill(0);
@@ -1853,6 +2100,7 @@ public class MainActivity extends ComponentActivity {
         stage = new LinearLayout(this);
         stage.setOrientation(LinearLayout.VERTICAL);
         stage.setGravity(Gravity.CENTER_HORIZONTAL);
+        stage.setClipChildren(false); // the tail of a "g" may hang below its own line
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(u(480), u(480), Gravity.CENTER);
         content.addView(stage, lp);
         ambientWhileRunning();
@@ -1872,17 +2120,41 @@ public class MainActivity extends ComponentActivity {
         return lp;
     }
 
-    private LinearLayout.LayoutParams tapMargins(int top) {
-        LinearLayout.LayoutParams lp = wide();
-        lp.topMargin = u(top - 9);
-        lp.bottomMargin = -u(9);
-        return lp;
-    }
-
     private void space(int units) { stage.addView(new View(this), new LinearLayout.LayoutParams(1, u(units))); }
 
     /** The design's "margin-top: auto": what is below sits at the foot of the face. */
     private void grow() { stage.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f)); }
+
+    /**
+     * A name that may be long: on one line while it reads at two thirds of its size or more, else shared over two inside the
+     * same height, so "Single-Arm Half-Kneeling Landmine Press" is never drawn too small to read. `onClick` with the band of
+     * the face it answers to (from, to), or null.
+     */
+    private void name(String words, int height, int size, int color, int max, View.OnClickListener onClick, int from, int to) {
+        Line one = new Line(this, unit, height).add(words, color, size, bold()).max(max);
+        String[] halves = LiftFlow.evenLines(words);
+        boolean two = !halves[0].isEmpty() && one.drawnSize() < 21.5f;
+        View taps = one;
+        if (!two) stage.addView(one, wide());
+        else {
+            for (String half : halves) taps = line(Math.round(height * 0.58f)).add(half, color, Math.max(22, size * 0.68f), bold()).max(max);
+            taps.setContentDescription(words); // read out whole
+        }
+        if (onClick == null) return;
+        taps.setOnClickListener(onClick);
+        content.reach(taps, 0, from, 480, to);
+    }
+
+    /** The words of a button made to fit inside it: grown by the text size setting where there is room, shrunk where there is not. */
+    private void fit(TextView t, int width) { fit(t, width, 26); }
+
+    private void fit(TextView t, int width, int inset) {
+        float size = t.getTextSize() * textScale(), room = u(width - inset) - t.getPaddingLeft() - t.getPaddingRight();
+        android.text.TextPaint p = new android.text.TextPaint(t.getPaint());
+        p.setTextSize(size);
+        float w = p.measureText(t.getText().toString());
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, w > room ? size * room / w : size);
+    }
 
     private Line line(int height) {
         Line l = new Line(this, unit, height);
@@ -1929,12 +2201,13 @@ public class MainActivity extends ComponentActivity {
                 d.setBounds(0, 0, u(40), u(40));
                 t.setCompoundDrawables(d, null, null, null);
                 t.setCompoundDrawablePadding(u(10));
-                t.setPadding(u(80), 0, u(80), 0);
+                t.setPadding(u(72), 0, u(72), 0);
             }
         }
         t.setElevation(u(16));
         t.setOutlineSpotShadowColor(MINT);
         t.setOutlineAmbientShadowColor(MINT);
+        fit(t, w);
         stage.addView(t, centred(w, h));
         return t;
     }
@@ -1942,42 +2215,54 @@ public class MainActivity extends ComponentActivity {
     private TextView outline(String words, int w, int h, int size, View.OnClickListener onClick) {
         TextView t = pill(words, size, WatchStyle.ON_OUTLINE, WatchStyle.outlinePill(u(h / 2f), 1.5f * unit, WatchStyle.CARD_2));
         t.setOnClickListener(onClick);
+        fit(t, w);
         stage.addView(t, centred(w, h));
         return t;
     }
 
-    private void small(LinearLayout parent, String words, View.OnClickListener onClick) {
+    private TextView small(LinearLayout parent, String words, View.OnClickListener onClick) { return small(parent, words, 140, onClick); }
+
+    private TextView small(LinearLayout parent, String words, int width, View.OnClickListener onClick) {
         TextView t = pill(words, 28, WatchStyle.ON_OUTLINE, WatchStyle.outlinePill(u(32), 1.5f * unit, WatchStyle.CARD_2));
         t.setOnClickListener(onClick);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(u(150), u(64));
-        lp.leftMargin = u(7); lp.rightMargin = u(7);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(u(width), u(64));
+        lp.leftMargin = u(6); lp.rightMargin = u(6);
+        fit(t, width);
         parent.addView(t, lp);
+        return t;
     }
 
+    /** A row of a list: the pill as designed, in a row a whole 48 dp tall that all answers to a finger. */
     private void listButton(String words, View.OnClickListener onClick) {
         TextView t = pill(words, 28, WatchStyle.ON_OUTLINE, WatchStyle.outlinePill(u(36), 1.5f * unit, WatchStyle.CARD_2));
-        t.setOnClickListener(onClick);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, u(72));
-        lp.topMargin = u(10);
-        stage.addView(t, lp);
+        t.setClickable(false); t.setFocusable(false);
+        FrameLayout row = new FrameLayout(this);
+        row.setOnClickListener(onClick);
+        row.setContentDescription(words);
+        fit(t, 370);
+        row.addView(t, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, u(76), Gravity.CENTER));
+        stage.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, finger()));
     }
+
+    /** 48 dp, pixels. */
+    private int finger() { return (int) Math.ceil(TouchLayout.MIN_DP * getResources().getDisplayMetrics().density); }
 
     private void tile(String name, String sub, boolean finished, View.OnClickListener onClick) {
         LinearLayout t = new LinearLayout(this);
         t.setOrientation(LinearLayout.VERTICAL);
         t.setGravity(Gravity.CENTER);
+        t.setMinimumHeight(finger());
         t.setBackground(WatchStyle.outlinePill(u(34), 1.5f * unit, WatchStyle.CARD));
         t.setPadding(u(18), u(10), u(18), u(12));
         TextView n = new TextView(this);
         n.setText(name);
-        n.setTextSize(TypedValue.COMPLEX_UNIT_PX, 28 * unit);
+        n.setTextSize(TypedValue.COMPLEX_UNIT_PX, 28 * unit * textScale());
         n.setTypeface(bold());
         n.setTextColor(finished ? MUTED : FG);
         n.setGravity(Gravity.CENTER);
-        n.setMaxLines(2);
         TextView s = new TextView(this);
         s.setText(sub);
-        s.setTextSize(TypedValue.COMPLEX_UNIT_PX, 22 * unit);
+        s.setTextSize(TypedValue.COMPLEX_UNIT_PX, 22 * unit * textScale());
         s.setTypeface(medium());
         s.setTextColor(finished ? MINT : LABEL);
         s.setGravity(Gravity.CENTER);

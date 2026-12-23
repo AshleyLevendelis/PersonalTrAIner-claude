@@ -94,6 +94,8 @@ public abstract class QaBase {
         grantAll();
         signIn();
     }
+    /** Nothing cut, off the glass, overlapping, too small to read or too small to hit, on any screen this test drew. */
+    @After public void nothingWrongOnScreen() { org.junit.Assert.assertTrue(String.join("\n", problems), problems.isEmpty()); }
     @After public void done() {
         if (ac != null) try { ac.pause().stop().destroy(); } catch (Throwable ignored) { }
         TimeZone.setDefault(ZONE);
@@ -110,7 +112,8 @@ public abstract class QaBase {
             if (f.getName().equals("zones")) { WorkoutService.LIVE.zones.reset(); continue; }
             f.set(WorkoutService.LIVE, f.get(fresh));
         }
-        WorkoutService.setOnChange(null); WorkoutService.appVisible = false;
+        WorkoutService.setOnChange(null); WorkoutService.appVisible = false; TodayStore.sessionDay = null; PhoneLink.away = false;
+        java.lang.reflect.Field kept = WorkoutService.class.getDeclaredField("keptAt"); kept.setAccessible(true); kept.setLong(null, 0);
         for (String s : new String[] { "cachedAt", "lastPingAt" }) { java.lang.reflect.Field f = PhoneLink.class.getDeclaredField(s); f.setAccessible(true); f.setLong(null, 0); }
         java.lang.reflect.Field o = MainActivity.class.getDeclaredField("open"); o.setAccessible(true); o.set(null, new java.lang.ref.WeakReference<>(null));
     }
@@ -240,12 +243,14 @@ public abstract class QaBase {
     protected View find(String text) { return find(root(), text, true); }
     static View find(View v, String text, boolean exact) {
         if (v.getVisibility() != View.VISIBLE) return null;
+        if (v.isClickable() && text.equals(String.valueOf(v.getContentDescription()))) return v;
         if (v instanceof ViewGroup) { for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) { View r = find(((ViewGroup) v).getChildAt(i), text, exact); if (r != null) return r; } return null; }
         String w = wordsOf(v), d = String.valueOf(v.getContentDescription());
         return w.equals(text) || d.equals(text) || (!exact && (w.contains(text) || d.contains(text))) ? v : null;
     }
-    /** A real finger: down and up at the middle of the control, through the window. False when it cannot be reached there. */
+    /** A real finger, half a second after the last thing: down and up at the middle of the control, through the window. False when it cannot be reached there. */
     protected boolean tap(String text) {
+        moment();
         layout();
         View v = find(text); if (v == null) v = find(root(), text, false);
         if (v == null) throw new AssertionError("no \"" + text + "\" on " + scr() + ": " + words());
@@ -255,6 +260,8 @@ public abstract class QaBase {
         if (!onGlass) { problems.add(scr() + ": \"" + text + "\" centre is off the glass at " + Math.round(x) + "," + Math.round(y)); v.performClick(); pump(); return false; }
         press(x, y, 60); return true;
     }
+    /** Half a second: what a hand takes between two things it means. */
+    protected void moment() { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500)); pump(); }
     protected void press(float x, float y, long holdMs) {
         long t = SystemClock.uptimeMillis();
         MotionEvent d = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0); a.dispatchTouchEvent(d);
@@ -263,7 +270,7 @@ public abstract class QaBase {
         pump();
     }
     protected void holdOn(String text, long ms) {
-        layout(); View v = find(text); int[] at = new int[2]; v.getLocationInWindow(at);
+        moment(); layout(); View v = find(text); int[] at = new int[2]; v.getLocationInWindow(at);
         press(at[0] + v.getWidth() / 2f, at[1] + v.getHeight() / 2f, ms);
     }
     protected void bezel(int dir) {
@@ -319,6 +326,7 @@ public abstract class QaBase {
     protected void audit(String name, View c, int w) {
         List<String> out = new ArrayList<>(); List<Object[]> targets = new ArrayList<>();
         walk(c, w, out, targets, scroll(c) != null);
+        reach(c, out);
         float dp = app.getResources().getDisplayMetrics().density;
         if (scroll(c) == null) for (int i = 0; i < texts.size(); i++) for (int j = i + 1; j < texts.size(); j++) {
             RectF x = new RectF((RectF) texts.get(i)[1]), y = (RectF) texts.get(j)[1];
@@ -330,9 +338,40 @@ public abstract class QaBase {
             if (r.width() / dp < 47.5 || r.height() / dp < 47.5) out.add("SMALL " + t + " " + Math.round(r.width() / dp) + "x" + Math.round(r.height() / dp) + "dp");
             for (int j = i + 1; j < targets.size(); j++) if (Rect.intersects(r, (Rect) targets.get(j)[1])) out.add("OVERLAP " + t + " / " + targets.get(j)[0]);
         }
+        for (String s : out) if (!s.startsWith("SMALL ") && !s.startsWith("SHRUNK ")) problems.add(sizeName + suffix + " " + name + ": " + s);
         try (FileWriter f = new FileWriter(new File(OUT, "audit.txt"), true)) { f.write(sizeName + suffix + " " + name + " [" + scr() + "] " + words() + "\n"); for (String s : out) f.write("    " + s + "\n"); }
         catch (Exception e) { throw new RuntimeException(e); }
     }
+    /** The room each control really answers to, asked of the app's own touch rule a pixel at a time. */
+    private void reach(View c, List<String> out) {
+        try {
+            java.lang.reflect.Field f = MainActivity.class.getDeclaredField("content"); f.setAccessible(true);
+            TouchLayout g = (TouchLayout) f.get(a);
+            if (g.getVisibility() != View.VISIBLE || g.getChildCount() == 0 || g.getChildAt(0) instanceof RoundSetupView) return;
+            float dp = app.getResources().getDisplayMetrics().density;
+            List<View> all = new ArrayList<>(); clickable(g, all);
+            boolean asked = words().contains("Too easy");
+            for (View v : all) {
+                int[] at = new int[2]; v.getLocationInWindow(at);
+                int x = at[0] + v.getWidth() / 2, y = at[1] + v.getHeight() / 2, up = y, down = y, left = x, right = x;
+                String t = wordsOf(v);
+                if (scroll(c) != null) { if (v.getHeight() / dp < 47.5) out.add("TOO LOW TO HIT " + t + " " + Math.round(v.getHeight() / dp) + "dp"); continue; }
+                if (g.targetAt(x, y) != v) { out.add("ANOTHER CONTROL ANSWERS FOR " + t + ": " + (g.targetAt(x, y) == null ? null : wordsOf(g.targetAt(x, y)))); continue; }
+                while (up > 0 && g.targetAt(x, up - 1) == v) up--; while (down < g.getHeight() - 1 && g.targetAt(x, down + 1) == v) down++;
+                while (left > 0 && g.targetAt(left - 1, y) == v) left--; while (right < g.getWidth() - 1 && g.targetAt(right + 1, y) == v) right++;
+                float h = (down - up + 1) / dp, wd = (right - left + 1) / dp;
+                // WHERE TWO CANNOT BOTH HAVE 48: the three answers with -15s and +15s, so Skip rest keeps its own; and, before
+                // or after a workout and never in the middle of one, the links beside the main button.
+                boolean link = t.endsWith("›") || t.equals("Discard");
+                float need = scr().equals("REST") && asked && !t.equals("Skip rest") && !t.equals("Finish workout") && !t.equals("REST") ? 29.5f : link ? 32f : 47.5f;
+                if (h < need || wd < need) out.add("TOO SMALL TO HIT \"" + t + "\" " + Math.round(wd) + "x" + Math.round(h) + "dp");
+            }
+        } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
+    }
+    private static void clickable(ViewGroup g, List<View> o) { for (int i = 0; i < g.getChildCount(); i++) { View v = g.getChildAt(i); if (v.getVisibility() != View.VISIBLE) continue; if (v.isClickable() || v.isLongClickable()) o.add(v); else if (v instanceof ViewGroup) clickable((ViewGroup) v, o); } }
+    /** Words smaller than this, in the design's units (480 across: 8 dp at 44 mm), are not read at arm's length. The approved design's own smallest is 19. */
+    static final float SMALLEST = 17.5f;
+    private boolean banner(View v) { try { java.lang.reflect.Field f = MainActivity.class.getDeclaredField("said"); f.setAccessible(true); return f.get(a) == v; } catch (Exception e) { throw new RuntimeException(e); } }
     private final List<Object[]> texts = new ArrayList<>();
     private void walk(View v, int w, List<String> out, List<Object[]> targets, boolean scrolls) {
         if (v.getVisibility() != View.VISIBLE) return;
@@ -344,17 +383,19 @@ public abstract class QaBase {
             float[] m = lineBox((Line) v);
             float cx = at[0] + v.getWidth() / 2f, cy = at[1] + v.getHeight() / 2f;
             box = new RectF(cx - m[0] / 2, cy - m[1] / 2, cx + m[0] / 2, cy + m[1] / 2);
+            if (((Line) v).drawnSize() < SMALLEST) out.add("TOO SMALL TO READ \"" + t + "\" " + Math.round(((Line) v).drawnSize()));
             if (m[2] < 0.995f) out.add("SHRUNK \"" + t + "\" to " + Math.round(m[2] * 100) + "% (" + Math.round(m[3]) + "px high)");
         } else if (v instanceof TextView && !t.isEmpty()) {
             TextView tv = (TextView) v; float lw = 0;
             for (int i = 0; i < tv.getLayout().getLineCount(); i++) lw = Math.max(lw, tv.getLayout().getLineWidth(i));
             float room = tv.getWidth() - tv.getCompoundPaddingLeft() - tv.getCompoundPaddingRight();
-            if (lw > room + 0.5) out.add("CLIPPED \"" + t + "\" needs " + Math.round(lw) + " has " + Math.round(room));
+            if (!scrolls && tv.getTextSize() * 480f / w < SMALLEST) out.add("TOO SMALL TO READ \"" + t + "\" " + Math.round(tv.getTextSize() * 480f / w));
+            if (!banner(v) && lw > room + 0.5) out.add("CLIPPED \"" + t + "\" needs " + Math.round(lw) + " has " + Math.round(room));
             if (tv.getMaxLines() > 0 && tv.getLayout().getLineCount() > tv.getMaxLines()) out.add("CUT LINES \"" + t + "\"");
             float cx = at[0] + tv.getWidth() / 2f, cy = at[1] + tv.getHeight() / 2f, h = tv.getTextSize() * 0.36f * tv.getLayout().getLineCount();
             box = new RectF(cx - Math.min(lw, room) / 2, cy - h, cx + Math.min(lw, room) / 2, cy + h);
         }
-        if (box != null && !t.trim().isEmpty()) texts.add(new Object[] { "\"" + t + "\"", box });
+        if (box != null && !t.trim().isEmpty() && !banner(v)) texts.add(new Object[] { "\"" + t + "\"", box });
         if (v.getBackground() != null && v.isClickable() && !scrolls) {
             // a pill: the furthest point of its rounded ends from the middle of the glass
             float rad = Math.min(v.getHeight(), v.getWidth()) / 2f, cx1 = at[0] + rad, cx2 = at[0] + v.getWidth() - rad, cy = at[1] + v.getHeight() / 2f, far = 0;
@@ -375,15 +416,15 @@ public abstract class QaBase {
     /** {width, cap height, shrink factor, drawn text size} as Line draws it. */
     static float[] lineBox(Line l) {
         try {
-            java.lang.reflect.Method m = Line.class.getDeclaredMethod("width", float.class); m.setAccessible(true);
-            java.lang.reflect.Field mw = Line.class.getDeclaredField("maxWidth"), un = Line.class.getDeclaredField("unit"), ps = Line.class.getDeclaredField("parts");
-            mw.setAccessible(true); un.setAccessible(true); ps.setAccessible(true);
-            float total = (Float) m.invoke(l, 1f), max = mw.getFloat(l) * un.getFloat(l), k = total > max ? max / total : 1f, big = 0;
-            for (Object p : (List<?>) ps.get(l)) { java.lang.reflect.Field s = p.getClass().getDeclaredField("size"); s.setAccessible(true); big = Math.max(big, s.getFloat(p)); }
-            float size = big * un.getFloat(l) * k;
-            return new float[] { (Float) m.invoke(l, k), size * 0.72f, k, size };
+            java.lang.reflect.Field un = Line.class.getDeclaredField("unit"); un.setAccessible(true);
+            float unit = un.getFloat(l), size = l.drawnSize() * unit;
+            return new float[] { l.drawnWidth(), size * 0.72f, l.fit()[1], size };
         } catch (Exception e) { throw new RuntimeException(e); }
     }
-    protected String toast() { return ShadowToast.getTextOfLatestToast(); }
+    /** What the watch last said over the screen (its own banner), else Android's pop-up. */
+    protected String toast() {
+        try { java.lang.reflect.Field f = MainActivity.class.getDeclaredField("said"); f.setAccessible(true); TextView t = (TextView) f.get(a); if (t != null) return String.valueOf(t.getText()); } catch (Exception e) { throw new RuntimeException(e); }
+        return ShadowToast.getTextOfLatestToast();
+    }
     protected void toastShot(String name) { try (FileWriter f = new FileWriter(new File(OUT, "audit.txt"), true)) { f.write(sizeName + suffix + " TOAST " + name + ": " + toast() + "\n"); } catch (Exception e) { throw new RuntimeException(e); } shot(name); }
 }

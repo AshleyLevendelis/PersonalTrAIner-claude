@@ -62,6 +62,17 @@ final class PhoneTimer {
         if (!"round".equals(s.kind) && !"countdown".equals(s.kind)) return now - s.startedAt < REOPEN_COUNTING_MAX_MS;
         return true;
     }
+    /**
+     * WHETHER IT IS COUNTING, so the screen stays on for it (23 Dec 2026): never paused or finished. A stopwatch or lap
+     * timer has no end of its own, so one nobody has touched for half an hour lets the watch's own timeout have it.
+     */
+    static boolean counting(State s, long now, long sinceUseMs) {
+        if (!live(s) || !s.running) return false;
+        View v = at(s, now);
+        return "clock".equals(v.phase) ? sinceUseMs < CLOCK_KEEP_ON_MS : !"done".equals(v.phase);
+    }
+    static final long CLOCK_KEEP_ON_MS = 30 * 60_000L;
+
     static final long REOPEN_PAUSED_MAX_MS = 2 * 3600_000L;
     static final long REOPEN_COUNTING_MAX_MS = 6 * 3600_000L;
 

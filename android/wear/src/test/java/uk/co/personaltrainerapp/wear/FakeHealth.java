@@ -23,9 +23,11 @@ final class FakeHealth {
     static ExerciseConfig config;
     /** The exercise Health Services itself is running (it outlives the app's process). */
     static boolean recording;
+    /** Another app took the watch's one exercise over. */
+    static boolean otherApp;
     static boolean failStart, gpsSupported = true;
 
-    static void reset() { calls.clear(); callbacks.clear(); config = null; recording = false; failStart = false; gpsSupported = true; }
+    static void reset() { calls.clear(); callbacks.clear(); config = null; recording = false; otherApp = false; failStart = false; gpsSupported = true; }
 
     @Implements(HealthServices.class)
     public static class ShadowHealthServices {
@@ -46,6 +48,8 @@ final class FakeHealth {
                 if (failStart || recording) return Futures.immediateFailedFuture(new IllegalStateException("already running"));
                 recording = true; return Futures.immediateFuture(null);
             case "endExerciseAsync": recording = false; return Futures.immediateFuture(null);
+            case "getCurrentExerciseInfoAsync":
+                return Futures.immediateFuture(new ExerciseInfo(recording ? ExerciseTrackedStatus.OWNED_EXERCISE_IN_PROGRESS : otherApp ? ExerciseTrackedStatus.OTHER_APP_IN_PROGRESS : ExerciseTrackedStatus.NO_EXERCISE_IN_PROGRESS, ExerciseType.WORKOUT));
             case "getCapabilitiesAsync": {
                 Set<DataType<?, ?>> t = new HashSet<>(Arrays.asList(DataType.HEART_RATE_BPM, DataType.CALORIES_TOTAL, DataType.STEPS_TOTAL, DataType.DISTANCE_TOTAL));
                 if (gpsSupported) t.add(DataType.LOCATION);
