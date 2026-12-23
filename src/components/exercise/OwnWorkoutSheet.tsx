@@ -355,17 +355,17 @@ function LiftCard({ lift, live, restOn, restRemainingMs, restTotalMs, onChange, 
       </div>
       <div className="mt-2 flex flex-col gap-1.5">
         {lift.sets.map((s, i) => (
-          <div key={s.setNumber} className="flex items-center gap-2" data-testid="own-set" data-done={s.done ? 'true' : 'false'}>
+          <div key={s.setNumber} className="flex items-center gap-1.5" data-testid="own-set" data-done={s.done ? 'true' : 'false'}>
             <span className="w-11 shrink-0 text-[0.75rem] text-muted-foreground">Set {i + 1}</span>
             <Input inputMode="decimal" aria-label={`${lift.name} set ${i + 1} weight`} placeholder="kg" value={s.weight} disabled={s.done}
-              data-testid="own-weight" data-set-box="" onChange={e => setField(i, 'weight', e.target.value)} className="h-11 w-[84px] text-center tabular-mono border bg-[color:var(--surface-deep)]" />
+              data-testid="own-weight" data-set-box="" onChange={e => setField(i, 'weight', e.target.value)} className="h-11 w-[84px] min-w-0 px-1 text-center tabular-mono border bg-[color:var(--surface-deep)]" />
             <span className="text-muted-foreground">×</span>
             <Input inputMode="numeric" aria-label={`${lift.name} set ${i + 1} ${amount.word}`} placeholder={amount.placeholder} value={s.reps} disabled={s.done}
-              data-testid="own-reps" data-set-box="" onChange={e => setField(i, 'reps', e.target.value)} className="h-11 w-[72px] text-center tabular-mono border bg-[color:var(--surface-deep)]" />
+              data-testid="own-reps" data-set-box="" onChange={e => setField(i, 'reps', e.target.value)} className="h-11 w-[72px] min-w-0 px-1 text-center tabular-mono border bg-[color:var(--surface-deep)]" />
             {live ? (
               <button type="button" aria-label={s.done ? `Undo ${lift.name} set ${i + 1}` : `Save ${lift.name} set ${i + 1}`} aria-pressed={s.done}
                 data-testid="own-tick" onClick={() => onTick(i)}
-                className="ml-auto flex size-11 items-center justify-center rounded-full border"
+                className="ml-auto flex size-[44px] shrink-0 items-center justify-center rounded-full border"
                 style={s.done ? { background: 'var(--primary)', color: 'var(--primary-foreground)', borderColor: 'transparent' } : undefined}>
                 <Check className="size-5" aria-hidden />
               </button>

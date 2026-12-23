@@ -1185,7 +1185,7 @@ export function SetGrid({
       {logAllWarmupsButton}
       {showColumnLabels && (
         <div className={`${GRID} px-0.5 text-[0.625rem] ${onCard ? 'font-semibold uppercase tracking-[.12em]' : ''} text-muted-foreground`} data-testid="set-columns">
-          <span>{onCard ? 'Set' : ''}</span>
+          <span className={onCard ? '@max-[16.5rem]/sets:invisible' : undefined}>{onCard ? 'Set' : ''}</span>
           {/* Where the box is too narrow for its "kg", the heading over it says it: same width, same rule. */}
           <span className={onCard ? '@container text-base' : undefined}>
             <span className={onCard ? 'block text-[0.625rem]' : undefined}>

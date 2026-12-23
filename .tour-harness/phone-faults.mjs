@@ -120,6 +120,10 @@ for (const [w, h, f] of [[390, 844, null], [360, 740, 20]]) {
   const effort = await ev(`[...document.querySelectorAll('[data-testid="own-workout"] button')].filter(b => /^(Easy|Steady|Hard)$/.test(b.innerText.trim())).map(b => { const r = b.getBoundingClientRect(); const s = document.createRange(); s.selectNodeContents(b); const t = s.getBoundingClientRect(); return { word: b.innerText.trim(), w: Math.round(r.width), h: Math.round(r.height), whole: t.left >= r.left && t.right <= r.right } })`)
   check(`7a. ${at}: Easy, Steady and Hard are whole words on buttons a thumb can hit`, effort.length >= 3 && effort.every(e => e.whole && e.w >= 44 && e.h >= 44), effort)
   await ev(`[...document.querySelectorAll('[data-testid="own-workout"] button')].find(b => /^Steady$/.test(b.innerText.trim()))?.scrollIntoView({ block: 'center' })`); await shot(`phone-faults-7-effort-${tag}`)
+  // (Found reading 7a's picture: with large text the tick beside it was 25 px wide.)
+  await d.type(T('own-weight'), '102.5')
+  const row = await ev(`(() => { const t = ${T('own-tick')}?.getBoundingClientRect(), i = ${T('own-weight')}; if (!t || !i) return null; return { tick: [Math.round(t.width), Math.round(t.height)], inside: t.right <= innerWidth, value: i.value, fits: i.scrollWidth <= i.clientWidth + 1 } })()`)
+  check(`7k. ${at}: his own set's tick is 44 px and "102.5" fits its box`, row?.tick[0] >= 44 && row.tick[1] >= 44 && row.inside && row.value === '102.5' && row.fits, row)
   await tap('own-close', 900)
 
   await tab('nutrition'); await tap(/Log food or a drink/, 900); await tap('food-log-not-listed', 900)
@@ -145,7 +149,7 @@ for (const [w, h, f] of [[390, 844, null], [360, 740, 20]]) {
   await tab('dashboard'); await shot(`phone-faults-7-home-${tag}`)
 
   await d.boot(); await d.reopen(); await tab('exercise'); if (await d.has('readiness-skip')) await tap('readiness-skip', 500)
-  await tap('own-start', 900); await tap(btn('/^Walk$/'), 900); await tap(btn('/^Start( |$)(?!session)/'), 1500)
+  await tap('own-start', 900); await tap(`document.querySelector('[data-cardio-kind="Walk"]')`, 500); await tap('own-cardio-start', 1500)
   await ev(`window.__clockAhead(1500)`); await wait(1500); await tap(btn('/^End/'), 2200)
   const logWalk = btn('/^Log walk/')
   await ev(`${logWalk}?.scrollIntoView({ block: 'end' })`); await wait(500)
@@ -162,9 +166,16 @@ for (const [w, h, f] of [[390, 844, null], [360, 740, 20]]) {
   for (let i = 0; i < 6 && !/Squat|Warm-up/i.test(await ev(`document.querySelector('[data-next-set-button]')?.innerText ?? 'Squat'`)); i++) await tap(`document.querySelector('[data-next-set-button]')`, 1300)
   const kg = `document.querySelector('input[aria-label="Barbell Squats set 1 weight in kg"]')`
   await d.type(kg, '102.5'); await ev(`${kg}?.scrollIntoView({ block: 'center' })`); await wait(400)
-  const boxAt = await ev(`(() => { const i = ${kg}; if (!i) return null; const r = i.getBoundingClientRect(); const at = x => { const e = document.elementFromPoint(x, r.top + r.height / 2); return e === i ? 'types' : (e?.closest('button')?.getAttribute('aria-label') || e?.tagName || '') }; const plates = [...document.querySelectorAll('button[aria-label*="late calculator"]')].map(b => b.getBoundingClientRect()).find(p => Math.abs((p.top + p.bottom) - (r.top + r.bottom)) < 12); const c = getComputedStyle(i); const m = document.createElement('canvas').getContext('2d'); m.font = c.font; const words = m.measureText(i.value).width; const room = r.width - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 2; return { label: i.getAttribute('aria-label'), middle: at(r.left + r.width / 2), left: at(r.left + r.width * .15), plate: plates && [Math.round(plates.width), Math.round(plates.height), at(plates.left + plates.width / 2)], words: Math.round(words), room: Math.round(room) } })()`)
+  const boxAt = await ev(`(() => { const i = ${kg}; if (!i) return null; const r = i.getBoundingClientRect(), y = r.top + r.height / 2
+    const on = x => { const e = document.elementFromPoint(x, y); return e === i ? 'types' : (e?.closest('button')?.getAttribute('aria-label') || e?.tagName || '') }
+    // How far a tap reaches the plate icon: every point along the box's middle that lands on it.
+    const reach = []; for (let x = Math.ceil(r.left); x < r.right + 12; x++) if (on(x) === 'Plate calculator') reach.push(x)
+    const s = document.createElement('span'); const c = getComputedStyle(i); s.style.cssText = 'position:absolute;visibility:hidden;white-space:pre;font-family:' + c.fontFamily + ';font-size:' + c.fontSize + ';font-weight:' + c.fontWeight; s.textContent = i.value; document.body.append(s); const words = s.getBoundingClientRect().width; s.remove()
+    return { value: i.value, box: Math.round(r.width), middle: on(r.left + r.width / 2), left: on(r.left + r.width * .15), reach: reach.length, from: reach[0] ?? null, wordsEnd: Math.round(r.left + parseFloat(c.paddingLeft) + words) } })()`)
   check(`7h. ${at}: a tap in the middle of the weight box types`, boxAt?.middle === 'types' && boxAt?.left === 'types', boxAt)
-  check(`7i. ...the plate icon keeps its own 44 px, and "102.5" is not covered by it`, boxAt?.plate?.[0] >= 44 && boxAt?.plate?.[1] >= 40 && /late calculator/.test(boxAt?.plate?.[2] ?? '') && boxAt.words <= boxAt.room, boxAt)
+  check(`7i. ...the plate icon keeps its own 44 px, clear of "102.5"`, boxAt?.value === '102.5' && boxAt.reach >= 42 && boxAt.wordsEnd <= boxAt.from, boxAt)
+  const heads = await ev(`[...document.querySelectorAll('[data-testid="set-columns"] > *')].filter(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.textContent.trim()).map(e => { const s = document.createRange(); s.selectNodeContents(e); const t = s.getBoundingClientRect(); return [e.textContent.trim(), Math.round(t.left), Math.round(t.right), Math.round(t.top)] })`)
+  check(`7j. ...and the headings over the boxes never run into each other`, heads.length >= 2 && heads.every((h, k) => { const n = heads[k + 1]; return !n || Math.abs(n[3] - h[3]) > 4 || n[1] >= h[2] + 4 }), heads)
   await shot(`phone-faults-7-weight-${tag}`)
 }
 
