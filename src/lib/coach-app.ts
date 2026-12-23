@@ -14,7 +14,7 @@
 import { supabase } from './supabase'
 import {
   decide, detailOf, sentMessages, usualTimes, localParts, addDays, weekdayOf,
-  type DecideState, type Finding, type Silent, type UsualResult, type TrainingAnswer, type ChatLike, type LedgerLike, type MomentDetail, type Message,
+  type DecideState, type Finding, type Silent, type UsualResult, type TrainingAnswer, type ChatLike, type LedgerLike, type MomentDetail, type Message, withSessionDeleted,
 } from './coach-decide'
 import { coachButtons, coachSays, coachParts } from './coach-says'
 import { afterFindings, beforeFindings, otherFindings, type PlanFacts, type DaysHeld } from './coach-findings'
@@ -372,15 +372,31 @@ async function rowsShown(p: PlanFacts, workout: WorkoutDay): Promise<Exercise[]>
   return workout.exercises.map(ex => liveRowExercise(ex, { progressedLoads: loads, progressedAddedLoads: added, layoff, profile: p.profile ?? undefined, notes: card.notes }).rowEx)
 }
 
+/** A session they deleted is not "not logged" (his "Delete, with Undo"); its Undo takes the mark back. */
+export async function noteSessionDeleted(profileId: string, date: string, today: string, undone = false): Promise<void> {
+  await mergeSwitches(profileId, held => ({ deleted_sessions: withSessionDeleted(held, date, today, undone).deleted_sessions }))
+}
+
+/** A gym time said with their sport answers "when do you usually train"; the answer it replaces is kept for Undo. */
+export async function noteGymTime(profileId: string, answer: TrainingAnswer, at: string): Promise<void> {
+  await mergeSwitches(profileId, held => ({ training_time: { answer, at, before: held.training_time ?? null } }))
+}
+export async function undoGymTime(profileId: string, answer: TrainingAnswer): Promise<void> {
+  await mergeSwitches(profileId, held => {
+    const now = held.training_time as { answer?: string; before?: unknown } | null | undefined
+    return now?.answer === answer ? { training_time: now.before ?? undefined } : {}
+  })
+}
+
 /** Keys of the profile's live settings, read fresh and merged: another screen's switches are never written over. */
-export async function mergeSwitches(profileId: string, patch: Record<string, unknown>): Promise<boolean> {
+export async function mergeSwitches(profileId: string, patch: Record<string, unknown> | ((held: Record<string, unknown>) => Record<string, unknown>)): Promise<boolean> {
   try {
     const { data, error } = await supabase.from('fitness_profiles').select('*').eq('id', profileId).maybeSingle()
     const row = data as Record<string, unknown> | null
     // Before its column the write is refused below; a row read without it (none saved yet) is still written.
     if (error || !row) return false
     const held = row.notification_switches && typeof row.notification_switches === 'object' ? row.notification_switches as Record<string, unknown> : {}
-    const { error: wrote } = await supabase.from('fitness_profiles').update({ notification_switches: { ...held, ...patch } }).eq('id', profileId)
+    const { error: wrote } = await supabase.from('fitness_profiles').update({ notification_switches: { ...held, ...(typeof patch === 'function' ? patch(held) : patch) } }).eq('id', profileId)
     if (wrote && !isMissingColumnError(wrote, 'notification_switches')) console.warn('[coach] the setting did not save', wrote)
     return !wrote
   } catch { return false }

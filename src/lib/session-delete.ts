@@ -3,6 +3,7 @@ import { sessionRowsChanged } from './set-log-store'
 import { workingSetCount } from './session-delete-words'
 import { waitingWatchSets } from './watch-session'
 import type { CircuitSetMark } from './circuit-score'
+import { getAppNow, getLocalDateString } from './dev-clock'
 
 // ---------------------------------------------------------------------------
 // A WHOLE LOGGED SESSION CAN BE DELETED, WITH UNDO — his ruling 29 Nov 2026, "Delete, with Undo".
@@ -84,7 +85,16 @@ export async function deleteLoggedSession(userId: string, sessionId: string): Pr
   }
   sessionRowsChanged(userId, date, 'forget')
   const m = await circuitDay()
+  await noteForCoach(userId, date, false)
   return { ok: true, deleted: { ...deleted, ...(m ? { circuitMarks: m.releaseMarksOn(userId, date) } : {}) } }
+}
+
+/** So the coach does not ask after a session they deleted on purpose; a failure here never fails the delete. */
+async function noteForCoach(userId: string, date: string, undone: boolean): Promise<void> {
+  try {
+    const { noteSessionDeleted } = await import('./coach-app')
+    await noteSessionDeleted(userId, date, getLocalDateString(getAppNow(userId)), undone)
+  } catch { /* offline since the delete: the screen it came from has already said it went */ }
 }
 
 /** Fetched on the delete itself: null when it cannot be (the marks then stay, which only ever holds a lift back). */
@@ -129,6 +139,7 @@ export async function restoreLoggedSession(d: DeletedSession): Promise<{ ok: tru
   if (ok) {
     sessionRowsChanged(d.userId, d.date, 'restore', d.sets)
     if (d.circuitMarks?.length) (await circuitDay())?.restoreMarks(d.userId, d.circuitMarks)
+    await noteForCoach(d.userId, d.date, true)
   }
   return ok ? { ok: true } : { ok: false, reason: "Only part of it went back. Tap Undo again to finish." }
 }

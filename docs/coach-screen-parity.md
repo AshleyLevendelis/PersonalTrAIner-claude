@@ -108,7 +108,7 @@ it is wrong.
 
 ## Things the screen can do that the coach cannot
 
-**Sixteen screen-only, as of 4 Dec 2026**, re-derived from the bullets that day: the water target joined (batch 1),
+**Seventeen screen-only, as of 23 Dec 2026**: changing the usual training time joined (the bullet below). Before that: **Sixteen screen-only, as of 4 Dec 2026**, re-derived from the bullets that day: the water target joined (batch 1),
 and two bullets added since 28 Nov (changing one exercise's sets, reps or weight; the bodyweight added-weight offer)
 had not moved the count, the failure named below, a fourth time. The three switches of the freestyle bullet count as
 three. Before that: **Twelve screen-only, as of 28 Nov 2026** (saying how a lift felt left that day, the coach's `propose_lift_effort`; "Train anyway" left that day, the coach's `propose_train_today`; deleting a walk's route joined that day; picking up a workout the watch
@@ -163,6 +163,9 @@ header alone. Count what is below before trusting what is here.
   in the water sheet. A setting of this phone, chosen once; the coach's water log and its receipt SAY the amount in it
   ("Logged 1 cup (250 ml) of water"), so the two surfaces never disagree about the unit. Revisit if he asks the coach
   to "log my water in cups from now on" and it cannot.
+- **Changing when he usually trains.** `screen only`, added 23 Dec 2026 with the coach messages: Profile → Reminders,
+  the four answers under the usual time. The coach asks the question once itself (the app takes the tap) and its sport
+  card saves a gym time he states with his sport, but no tool changes it on its own.
 - **Deleting a walk's route.** `screen only`, added 28 Nov 2026 (his "Save the route"): "Delete route" under the
   logged walk. Deliberately not the coach's: the coach is never told where he went (the points hold where he lives),
   so it has nothing to name the route by. Deleting the walk itself is both surfaces (`propose_cardio_remove`).

@@ -6895,6 +6895,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         activity, fromWeek: startWeek,
         ...(daysChange ? { trainingDays: wantedDays } : {}),
         ...(timeChange ? { gymTimeOfDay: gymTime } : {}),
+        ...(gymTime ? { statedGymTime: gymTime } : {}),
         reason: typeof rawArgs.reason === 'string' ? rawArgs.reason : undefined,
       },
       preImage: mesocycle,
@@ -10531,6 +10532,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         if (payload.trainingDays) patch.training_days = (profile.training_days ?? []).map(d => ({ ...d, available: payload.trainingDays!.some(w => w.toLowerCase() === d.day.toLowerCase()) }))
         if (payload.gymTimeOfDay) patch.preferred_time = payload.gymTimeOfDay
         onProfileChanged(patch)
+        if (payload.statedGymTime) await (await import('@/lib/coach-app')).noteGymTime(profile.id, payload.statedGymTime, getAppNow(profile.id).toISOString())
       }
       receipt = result.receipt
       const ok = receipt.failed.length === 0
@@ -11425,6 +11427,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
           if (pre?.wantedTime && pre.beforeTime) patch.preferred_time = pre.beforeTime
           await updateProfileField(profile.id, patch)
           onProfileChanged(patch)
+          const said = (row.payload as unknown as ConcurrentActivityPayload).statedGymTime
+          if (said) await (await import('@/lib/coach-app')).undoGymTime(profile.id, said)
         }
         if (row.kind === 'propose_running_goal') {
           // The plan goes back, so the goal, its race date and his base go back with it.

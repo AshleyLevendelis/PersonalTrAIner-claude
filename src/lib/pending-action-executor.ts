@@ -2696,6 +2696,8 @@ export interface ConcurrentActivityPayload {
    */
   trainingDays?: string[]
   gymTimeOfDay?: 'morning' | 'evening'
+  /** The gym time they stated, changed or not: the answer to "when do you usually train" (coach-app.ts noteGymTime). */
+  statedGymTime?: 'morning' | 'evening'
   fromWeek: number
   /** The first date the change may touch (her "from next week"); absent means from today. Run 5, H28. */
   fromDate?: string
