@@ -133,6 +133,7 @@ const weightOk = (w: unknown): w is WeightSaid => {
 const nextOk = (n: unknown): n is NextSaid => {
   const v = n as NextSaid | null
   return !!v && typeof v === 'object' && weightOk(v.w) && (v.way === 'same' || v.way === 'up' || v.way === 'down') && whole(v.low, 1, 100) && whole(v.high, 1, 100) && v.high >= v.low
+    && (v.choose === undefined || (Array.isArray(v.choose) && v.choose.length === 2 && v.choose.every(c => said(c, 40)))) && (v.offer === undefined || said(v.offer, 40))
 }
 const liftNames = (l: LiftSaid) => [l.set, l.on, l.name]
 
@@ -191,7 +192,6 @@ const allTop: Build<'all_top'> = d => {
   const names = liftNames(d.lift)
   const win = [...names, 'set']
   if (d.next.offer) {
-    if (!said(d.next.offer, 40)) return null
     return { noticed, means: 'That earns you a harder version.', action: `Next time, try ${d.next.offer} or go for one more rep on each set.`, names, keys: ['try', 'add', 'rep'], way: 'up', win }
   }
   if (d.next.way !== 'up' && !(d.next.w.k === 'body' && d.next.high > d.top)) return null
@@ -232,7 +232,8 @@ const newBest: Build<'new_best'> = d => {
 /** "8, 8 and 7 at 80kg on bench", or the top set of a session that climbed. */
 function lastTime(l: LastSaid, lift: LiftSaid): string | null {
   if (!weightOk(l.w) || !Array.isArray(l.reps) || l.reps.length === 0 || l.reps.length > 12 || !l.reps.every(r => whole(r, 0, 200))) return null
-  const when = l.when === 'testing' ? 'In your testing week' : l.when === 'before_deload' ? 'Before your lighter week' : l.when === 'these_reps' ? 'Last time at these reps' : 'Last time'
+  const when = { last: 'Last time', testing: 'In your testing week', before_deload: 'Before your lighter week', these_reps: 'Last time at these reps' }[l.when]
+  if (typeof when !== 'string') return null
   if (l.top) return said(l.top.words, 40) && whole(l.top.reps) ? `${when} your top ${lift.set} set was ${l.top.words} for ${l.top.reps}.` : null
   const alike = l.reps.length > 1 && l.reps.every(r => r === l.reps[0])
   const at = l.w.k === 'load' || l.w.k === 'belt' ? ` at ${l.w.words}` : ''
@@ -245,31 +246,27 @@ const beforeSession: Build<'before_session'> = (d, f, ctx) => {
   if (!today && f.forDate !== dayAfter(ctx.today, 1)) return null
   const last = lastTime(d.last, d.lift)
   if (!last) return null
-  const day = today ? 'today' : 'tomorrow'
   const n = d.next
   const head = today ? `${d.session} today` : `${d.session} tomorrow`
   const names = [...liftNames(d.lift), d.session]
   const weighed = n.w.k === 'load' || n.w.k === 'belt' || n.w.k === 'help'
   if (n.lighterWeek) {
     if (!weighed) return null
-    return { noticed: `${head}, and it's your lighter week.`, means: last, action: `It's ${n.w.words} ${day}: keep it easy, that's the point of it.`, names, keys: ['easy', 'light', 'lighter'], way: 'down' }
+    return { noticed: `${head}, and it's your lighter week.`, means: last, action: `It's ${n.w.words} this time: keep it easy, that's the point of it.`, names, keys: ['easy', 'light', 'lighter'], way: 'down' }
   }
   if (d.gentle) {
     // Pregnant: the card's number and its own "comfortable", and nothing to beat.
-    return { noticed: `${head}.`, means: last, action: weighed ? `It's ${n.w.words} ${day}: ${range(n.low, n.high)} a set, and keep the effort comfortable.` : `${range(n.low, n.high)} a set ${day}, and keep the effort comfortable.`, names, keys: ['comfortable'], way: n.way }
+    return { noticed: `${head}.`, means: last, action: weighed ? `It's ${n.w.words} this time: ${range(n.low, n.high)} a set, and keep the effort comfortable.` : `Do ${range(n.low, n.high)} a set, and keep the effort comfortable.`, names, keys: ['comfortable'], way: n.way }
   }
   const all = n.high === n.low || n.way === 'same' ? n.high : null
-  if (n.offer) {
-    if (!said(n.offer, 40)) return null
-    return { noticed: `${head}.`, means: last, action: `Try ${n.offer} ${day}, or go for one more rep on each set.`, names, keys: ['try', 'add', 'rep'], way: 'up' }
-  }
-  if (n.choose) return { noticed: `${head}.`, means: last, action: `That looked easy, so pick your step ${day}: ${n.choose[0]} or ${n.choose[1]}.`, names, keys: ['pick', 'choose', 'step'], way: 'up' }
+  if (n.offer) return { noticed: `${head}.`, means: last, action: `Try ${n.offer} this time, or go for one more rep on each set.`, names, keys: ['try', 'add', 'rep'], way: 'up' }
+  if (n.choose) return { noticed: `${head}.`, means: last, action: `That looked easy, so pick your step: ${n.choose[0]} or ${n.choose[1]}.`, names, keys: ['pick', 'choose', 'step'], way: 'up' }
   if (n.newBlock) return { noticed: `${head}, the first of a new block.`, means: last, action: weighed ? `This one starts at ${n.w.words}, ${range(n.low, n.high)} reps a set.` : `This one asks for ${range(n.low, n.high)} reps a set.`, names, keys: ['start', String(n.low), String(n.high)] }
   let action: string
-  if (n.w.k === 'help') action = `It's ${n.w.words} ${day}: aim for ${n.high} on ${everySet(d.sets)}.`
-  else if (n.way === 'same') action = n.promise ? `Get ${n.high} on ${everySet(d.sets)} ${day} and the weight goes up.` : `Aim for ${n.high} on ${everySet(d.sets)} ${day}.`
-  else if (n.way === 'up') action = n.w.k === 'body' ? `No help ${day}: go for ${range(n.low, n.high)} a set.` : `It ${n.climbs ? 'builds' : 'goes'} up to ${n.w.words} ${day}: go for ${range(n.low, n.high)} a set.`
-  else action = weighed ? `It's ${n.w.words} ${day}, a step down: aim for ${n.low} on every set.` : `Just bodyweight ${day}: aim for ${n.low} on every set.`
+  if (n.w.k === 'help') action = `It's ${n.w.words} this time: aim for ${n.high} on ${everySet(d.sets)}.`
+  else if (n.way === 'same') action = n.promise ? `Get ${n.high} on ${everySet(d.sets)} and the weight goes up.` : `Aim for ${n.high} on ${everySet(d.sets)}.`
+  else if (n.way === 'up') action = weighed ? `It ${n.climbs ? 'builds' : 'goes'} up to ${n.w.words} this time: go for ${range(n.low, n.high)} a set.` : `No help this time: go for ${range(n.low, n.high)} a set.`
+  else action = weighed ? `It's ${n.w.words} this time, a step down: aim for ${n.low} on every set.` : `Just bodyweight this time: aim for ${n.low} on every set.`
   return { noticed: `${head}.`, means: last, action, names, keys: ['aim', 'get', 'go', 'every', ...(all ? [String(all)] : [])], way: n.promise ? 'up' : n.way }
 }
 
@@ -285,7 +282,7 @@ const stuckOk = (s: unknown): s is StuckSaid => { const v = s as StuckSaid | nul
 
 const stuckLift: Build<'stuck_lift'> = d => {
   if (!stuckOk(d)) return null
-  const noticed = `You've been at ${d.weight} on ${d.lift.on} for ${d.sessions} sessions.`
+  const noticed = `You've been at ${d.weight} on ${d.lift.on} for ${count(d.sessions)} sessions.`
   const names = liftNames(d.lift)
   if (d.option === 'step_down' && said(d.lighter, 40)) return { noticed, means: `Dropping to ${d.lighter} for a session or two lets you build the reps back before going again.`, action: `Want it at ${d.lighter}?`, names, keys: [String(d.lighter).match(/\d+(?:\.\d+)?/)?.[0] ?? 'drop'], way: 'down' }
   if (d.option === 'add_a_rep' || d.option === 'step_down') return { noticed, means: whole(d.repsTop) ? `The weight goes up once every set reaches ${d.repsTop} reps.` : 'More reps at the same weight is progress, and the weight follows.', action: 'Can you find one more rep on each set next time?', names, keys: ['rep'], way: 'up' }
@@ -312,7 +309,7 @@ const week: Build<'week'> = (d, f, ctx) => {
   const parts = stuckOk(s) ? stuckLift(s, f, ctx) : null
   if (!parts) return null
   const action = parts.action === `Want it at ${s.lighter}?` ? `Want it at ${s.lighter} next week to build the reps back?` : parts.action
-  return { ...parts, noticed, means: `You've been at ${s.weight} on ${s.lift.on} for ${s.sessions} sessions, though.`, action, names: [...parts.names, 'week', 'session'], win }
+  return { ...parts, noticed, means: `You've been at ${s.weight} on ${s.lift.on} for ${count(s.sessions)} sessions, though.`, action, names: [...parts.names, 'week', 'session'], win }
 }
 
 const blockDone: Build<'block_done'> = (d, _f, ctx) => {
@@ -325,7 +322,7 @@ const blockDone: Build<'block_done'> = (d, _f, ctx) => {
 }
 
 const classClash: Build<'class_clash'> = (d, f, ctx) => {
-  if (!said(d.activity, 40) || !liftOk(d.lift)) return null
+  if (!said(d.activity, 40) || !liftOk(d.lift) || (d.when !== 'day_before' && d.when !== 'same_day')) return null
   const today = f.forDate === ctx.today
   if (!today && f.forDate !== dayAfter(ctx.today, 1)) return null
   const names = [d.activity, ...liftNames(d.lift)]
@@ -346,12 +343,12 @@ const BUILD: { [K in keyof FactData]: Build<K> } = {
   },
   raised_rhr: (d, f, ctx) => {
     if (!whole(d.above, 1, 60) || !whole(d.usual, 25, 120) || !whole(d.mornings, 3, 30) || f.forDate !== ctx.today || (d.lift && !liftOk(d.lift))) return null
-    return { noticed: `Your resting heart rate has been about ${d.above} above your usual ${d.usual} for ${count(d.mornings)} mornings.`, means: 'An easier day would do no harm.', action: `Want the shortest version today, with the ${d.lift ? d.lift.on : 'main lift'} kept?`, names: ['heart rate'], keys: ['short', 'shorter', 'shortest', 'lighter', 'easier'] }
+    return { noticed: `Your resting heart rate has been about ${d.above} above your usual ${d.usual} for ${count(d.mornings)} mornings.`, action: `Want the shortest version today, with the ${d.lift ? d.lift.on : 'main lift'} kept?`, names: ['heart rate'], keys: ['short', 'shorter', 'shortest', 'lighter', 'easier'] }
   },
   class_clash: classClash,
   too_hard: d => {
     const noticed = d.from === 'lifts' ? (whole(d.times, 3, 30) ? `You've marked a lift too hard ${count(d.times)} times in the last week.` : null)
-      : whole(d.rough, 0, 3) ? (d.rough >= 2 ? `${d.rough === 3 ? 'Your last three sessions have all' : 'Two of your last three sessions have'} felt rough.` : 'Your last three sessions have all felt hard.') : null
+      : d.from === 'sessions' && whole(d.rough, 0, 3) ? (d.rough >= 2 ? `${d.rough === 3 ? 'Your last three sessions have all' : 'Two of your last three sessions have'} felt rough.` : 'Your last three sessions have all felt hard.') : null
     return noticed ? { noticed, action: 'Want the next session lighter so you recover?', names: ['hard', 'rough'], keys: ['lighter', 'easier'], way: 'down' } : null
   },
   short_set: shortSet,
@@ -368,7 +365,7 @@ const BUILD: { [K in keyof FactData]: Build<K> } = {
   before_session: beforeSession,
   week,
   block_done: blockDone,
-  protein_low: () => ({ noticed: 'Protein has come in under your target on the last three days you logged.', means: 'A protein snack in the evening is the easy fix.', action: 'Want one added to your day?', names: ['protein'], keys: ['snack', 'evening', 'add'] }),
+  protein_low: () => ({ noticed: 'Protein has come in under your target on the last three days you logged.', means: 'A protein snack in the evening is an easy way to close the gap.', action: 'Want one added to your day?', names: ['protein'], keys: ['snack', 'evening', 'add'] }),
 }
 
 /** The messages that are not about a fact in the log (his 13 Nov lapse, 9 Nov birthday, 8 Oct welcome back). */

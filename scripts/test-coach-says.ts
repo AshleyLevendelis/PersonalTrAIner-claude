@@ -1,0 +1,156 @@
+// ---------------------------------------------------------------------------
+// test:coach-says — THE WORDS OF A FACT (his brief of 22 Dec 2026; docs/plans/coach-messages-that-coach.md step 4): no
+// sentence without its fact, three short sentences at most, one action, buttons that answer it, and nothing about form, an
+// illness, a cause the log does not show, a food, or blame. `npm run read:coach-says` prints every one, to be read aloud.
+// ---------------------------------------------------------------------------
+import { coachSays, coachParts, coachButtons, notLoggedFinding, type SaidFinding, type StuckSaid } from '../src/lib/coach-says'
+import { SAMPLES, TODAY, TOMORROW, SATURDAY, BENCH } from './coach-says-samples'
+import { stallMessage, stallChips, type OptionKey, type EasyMove } from '../src/lib/stall-words'
+import { coachMessageChips } from '../src/lib/coach-voice'
+import { RECOVERY_CHIPS, EFFORT_GAP_CHIPS, effortGapText } from '../src/lib/coach-nudge'
+import { decide, FACT_ORDER, type DecideState, type Finding } from '../src/lib/coach-decide'
+import { checkMoment, FOOD } from '../supabase/functions/_shared/reminder-writer'
+
+if (process.argv.includes('--read')) {
+  for (const { name, f, today } of SAMPLES) console.log(`${name}\n  ${coachSays(f, { today })}\n  [${coachButtons(f, { today }).chips.join('] [')}]\n`)
+  for (const id of ['comeback', 'door_open', 'ask_time', 'birthday']) console.log(`${id}\n  ${coachSays({ id }, { today: TODAY })}\n`)
+  for (const days of [11, 21, 75]) console.log(`welcome_back, ${days} days\n  ${coachSays({ id: 'welcome_back', data: { days } }, { today: TODAY })}\n`)
+  process.exit(0)
+}
+
+let ran = 0, failures = 0
+const check = (name: string, ok: boolean, detail?: unknown) => { ran++; if (!ok) failures++; console.log(`  ${ok ? 'ok' : 'FAIL'}: ${name}${ok || detail === undefined ? '' : ` — ${JSON.stringify(detail)?.slice(0, 700)}`}`) }
+const say = (s: { f: SaidFinding; today: string }) => coachSays(s.f, { today: s.today })
+const failing = (test: (text: string, s: typeof SAMPLES[number]) => boolean) => SAMPLES.filter(s => { const t = say(s); return t == null || !test(t, s) }).map(s => `${s.name}: ${say(s)}`)
+const none = (name: string, bad: string[]) => check(name, bad.length === 0, bad)
+const sentences = (t: string) => t.split(/(?<=[.!?])\s+/).filter(Boolean).length
+
+console.log('\n[1] Every fact has its words')
+{
+  none(`all ${SAMPLES.length} examples have a sentence`, SAMPLES.filter(s => !say(s)).map(s => s.name))
+  check('every fact on the order has an example', FACT_ORDER.every(id => SAMPLES.some(s => s.f.id === id)), FACT_ORDER.filter(id => !SAMPLES.some(s => s.f.id === id)))
+  none('three sentences at most, 240 characters at most', failing(t => sentences(t) <= 3 && t.length <= 240))
+  none('nothing a machine leaves behind', failing(t => !/undefined|null|NaN|\[object|\s\s|\s[.,?]|\.\.|\(|\)|—|_/.test(t) && /^[A-Z+\d]/.test(t) && /[.?]$/.test(t)))
+  none('no two examples say the same', (() => { const seen = new Map<string, string>(); return SAMPLES.flatMap(s => { const t = say(s)!; const was = seen.get(t); seen.set(t, s.name); return was ? [`${was} = ${s.name}`] : [] }) })())
+}
+
+console.log('\n[2] No fact, no message: a part missing')
+{
+  const paths = (o: unknown, at = ''): string[] => (o && typeof o === 'object' ? Object.entries(o).flatMap(([k, v]) => [`${at}${k}`, ...paths(v, `${at}${k}.`)]) : [])
+  const change = (o: object, path: string, to: unknown): Record<string, unknown> => {
+    const copy = JSON.parse(JSON.stringify(o)), keys = path.split('.')
+    const last = keys.pop()!, holder = keys.reduce((x, k) => x[k], copy)
+    if (to === undefined) { if (Array.isArray(holder)) holder.splice(Number(last), 1); else delete holder[last] } else holder[last] = to
+    return copy
+  }
+  const kept: string[] = [], bad: string[] = [], silent: string[] = []
+  let cut = 0
+  for (const s of SAMPLES) for (const path of paths(s.f.data)) {
+    cut++
+    const without = coachSays({ ...s.f, data: change(s.f.data!, path, undefined) }, { today: s.today })
+    if (without && /undefined|null|NaN|\[object/.test(without)) bad.push(`${s.name} without ${path}: ${without}`)
+    const free = s.optional?.some(o => path === o || path.startsWith(`${o}.`)) || Array.isArray(path.split('.').slice(0, -1).reduce((x: never, k) => x?.[k as never], s.f.data as never)) && /\.\d+$/.test(path)
+      // Said already by something else in the data, or not a word the sentence uses.
+      || /(?:^|\.)(?:name|k)$/.test(path) || /\bw\.words$/.test(path) && ['body', 'band'].includes((path.split('.').slice(0, -1).reduce((x: never, k) => x?.[k as never], s.f.data as never) as { k?: string })?.k ?? '') || /^last\.w\b/.test(path) && !!(s.f.data as { last?: { top?: unknown } }).last?.top || /^(?:onPlan|fell|rest|careful|act\.k|act\.stuck\.option|option|w\.k)$/.test(path)
+    if (without && !free) kept.push(`${s.name} without ${path}: ${without}`)
+    if (!without) silent.push(path)
+    for (const junk of [{}, [], '', 'x'.repeat(300), -1, 1.5, 'a\nb', true]) {
+      let t: string | null = null
+      try { t = coachSays({ ...s.f, data: change(s.f.data!, path, junk) }, { today: s.today }) } catch (e) { bad.push(`${s.name} ${path}: threw ${e}`) }
+      if (t && (/undefined|null|NaN|\[object|\n/.test(t) || t.length > 300)) bad.push(`${s.name} ${path}=${JSON.stringify(junk).slice(0, 20)}: ${t.slice(0, 90)}`)
+    }
+  }
+  none(`every needed part taken away leaves no sentence (${cut} tried)`, kept)
+  check('...and most parts are needed', silent.length > cut / 3, { silent: silent.length, cut })
+  none('nothing malformed is ever said, and nothing throws', bad)
+  check('an unknown fact has no words, and neither does a name off the object\'s own prototype', ['readiness', 'constructor', 'toString', '__proto__'].every(id => coachSays({ id }, { today: TODAY }) === null))
+}
+
+console.log('\n[3] What the words may never do')
+{
+  none('nothing about form or technique', failing(t => !/\b(?:form|technique|posture|brace|elbows?|knees|depth|tempo|range of motion|squeeze|control)\b/i.test(t)))
+  none('no illness or diagnosis', failing(t => !/\b(?:ill|sick|infection|overtrain\w*|hormon\w*|stress\w*|anxi\w*|insomnia|burn\w* out|run down|injur\w*|doctor)\b/i.test(t)))
+  none('no blame', failing(t => !/\b(?:miss\w*|skip\w*|should|only|behind|fell off|let \w+ down|excuse\w*|lazy|fail\w*)\b/i.test(t)))
+  none('no food named', failing(t => !FOOD.test(t)))
+  none('rest is named only where the log shows a short one', failing((t, s) => !/\brest\b|\bminutes\b/.test(t) || !!(s.f.data as { rest?: unknown }).rest))
+  none('no other cause for a set that fell short', failing((t, s) => s.f.id !== 'short_set' || !/\b(?:tired|fatigue|sleep|because|recover)\b/i.test(t)))
+  none('one question at most, and only where the buttons answer one', failing((t, s) => { const asks = coachButtons(s.f, { today: s.today }).asks; return (t.match(/\?/g) ?? []).length === (asks ? 1 : 0) && t.endsWith('?') === asks }))
+  none('never "are you ready for it?"', failing(t => !/ready for it|feeling good for|how was/i.test(t)))
+  none('each passes its own checks', SAMPLES.flatMap(s => { const r = checkMoment(say(s), { finding: s.f, today: s.today, partOfDay: 'evening', trainedToday: null }); return r.ok ? [] : [`${s.name}: ${r.why}`] }))
+}
+
+console.log('\n[4] A day it belongs to')
+{
+  const by = (name: string) => SAMPLES.find(s => s.name === name)!
+  const on = (name: string, today: string) => coachSays(by(name).f, { today })
+  check('a session today says today, tomorrow says tomorrow, and any other day says nothing', /^Push today\./.test(on('before: the same weight', TOMORROW)!) && /^Push tomorrow\./.test(on('before: the same weight', TODAY)!) && on('before: the same weight', '2026-11-08') === null && on('before: the same weight', '2026-11-11') === null)
+  check('the class was yesterday on the day, and is today the evening before', /^Muay Thai yesterday/.test(on('a class the day before', TODAY)!) && /^Muay Thai today/.test(on('a class the day before', '2026-11-08')!) && on('a class the day before', '2026-11-07') === null)
+  check('sleep and heart rate are about today\'s session or nothing', on('two short nights', TOMORROW) === null && on('raised resting heart rate', '2026-11-08') === null)
+  check('a session not logged is yesterday\'s or today\'s', /^Monday's Push isn't logged\./.test(on('today not logged', TOMORROW)!) && on('today not logged', '2026-11-11') === null && on('today not logged', '2026-11-08') === null)
+  check('the week is its own week\'s', on('the week, nothing but on plan', '2026-11-15') !== null && on('the week, nothing but on plan', '2026-11-16') === null && on('the week, nothing but on plan', '2026-11-08') === null)
+  check('the server\'s own "not logged", with no session name', coachSays(notLoggedFinding(TODAY, null), { today: TOMORROW }) === "Monday's session isn't logged. If you did it, tell me and your next weights follow. If not, shall we move it?")
+}
+
+console.log('\n[5] The app\'s own answers under them')
+{
+  const tail = (t: string | null) => (t ? t.slice(t.indexOf('. ') + 2) : '?')
+  const bad: string[] = []
+  let n = 0
+  for (const option of ['tell_effort', 'add_a_rep', 'step_down', 'swap'] as OptionKey[]) for (const easy of ['search', 'step', 'reps_first', 'hold', null] as (EasyMove | null)[]) for (const repsTop of [10, null]) for (const lighter of ['77.5kg', null]) {
+    n++
+    const d: StuckSaid = { lift: BENCH, weight: '80kg', sessions: 3, option, easy, repsTop, lighter }
+    const f = { id: 'stuck_lift', data: d as unknown as Record<string, unknown> }
+    const old = stallMessage('', { lift: 'Bench', weight: '80kg', sessions: 3, option, easy, repsTop, lighter })
+    // The older words forget the reps where a step down has no lighter weight; these name them, off the same card.
+    if (tail(coachSays(f, { today: TODAY })) !== tail(old) && !(option === 'step_down' && !lighter && repsTop)) bad.push(`${option}/${easy}/${repsTop}/${lighter}: ${coachSays(f, { today: TODAY })}`)
+    if (coachButtons(f, { today: TODAY }).chips.join() !== stallChips(option, lighter).join() && !(option === 'step_down' && !lighter)) bad.push(`${option}: buttons`)
+  }
+  none(`a stuck lift's option and buttons are the ones the app carries out (${n} cases)`, bad)
+  const chips = (name: string, today?: string) => { const s = SAMPLES.find(x => x.name === name)!; return coachButtons(s.f, { today: today ?? s.today }) }
+  check('the older messages\' buttons, unchanged', chips('two short nights').chips.join() === RECOVERY_CHIPS.join() && chips('easy session ran hard').chips.join() === EFFORT_GAP_CHIPS.join() && chips('a class the day before').chips.join() === coachMessageChips('load_clash').join()
+    && chips('too hard three times').chips.join() === coachMessageChips('pattern_spotted', { pattern: { kind: 'too_hard' } }).join() && chips('protein low').chips.join() === coachMessageChips('pattern_spotted', { pattern: { kind: 'low_protein' } }).join())
+  check('...and the easy session\'s question', say(SAMPLES.find(s => s.f.id === 'easy_ran_hard')!) === effortGapText(String(SAMPLES.find(s => s.f.id === 'easy_ran_hard')!.f.data!.line)))
+  check('on the day: today\'s session and three honest outs; the evening before: Got it, or can\'t', JSON.stringify(chips('before: a step up, today')) === JSON.stringify({ chips: ['Short on time', 'Something hurts', "Can't today"], shortcut: 'exercise', asks: false }) && JSON.stringify(chips('before: the same weight')) === JSON.stringify({ chips: ['Got it', "Can't tomorrow"], shortcut: null, asks: false }))
+  check('trimming works on the day itself, so the evening before never offers it', chips('a class today, squats tomorrow').asks === false && !/Want me to/.test(say(SAMPLES.find(s => s.name === 'a class today, squats tomorrow')!)!))
+  check('a note that asks nothing has "Got it"', chips('short set, full rest').chips.join() === 'Got it' && !chips('short set, full rest').asks)
+  check('four buttons at most, everywhere', SAMPLES.every(s => coachButtons(s.f, { today: s.today }).chips.length <= 4 && coachButtons(s.f, { today: s.today }).chips.length >= 1))
+}
+
+console.log('\n[6] The messages that are not about the log')
+{
+  const own = (id: string, data?: Record<string, unknown>) => coachSays({ id, data }, { today: TODAY })
+  check('comeback, the open door, the time question, a birthday', !!own('comeback') && !!own('door_open') && own('ask_time') === "When do you usually train? I'll time my messages around it." && !!own('birthday'))
+  check('the comeback never says what was missed', !/miss|quiet|haven't|days|sessions?/i.test(own('comeback')!), own('comeback'))
+  check('welcome back, in days, weeks or months, and nothing without them', /11 days/.test(own('welcome_back', { days: 11 })!) && /three weeks/.test(own('welcome_back', { days: 21 })!) && /three months/.test(own('welcome_back', { days: 90 })!) && own('welcome_back') === null)
+  check('a red flag\'s check-in is only ever the words handed in', own('red_flag_checkin') === null && own('red_flag_checkin', { text: 'How are you feeling today?' }) === 'How are you feeling today?')
+  check('none of these is handed to the coach to reword', ['comeback', 'door_open', 'ask_time', 'birthday', 'welcome_back', 'red_flag_checkin'].every(id => coachParts({ id, data: { days: 11, text: 'x' } }, { today: TODAY }) === null))
+}
+
+console.log('\n[7] Through the decision')
+{
+  const at = (hhmm: string, today = TODAY) => Date.parse(`${today}T${hhmm}:00Z`)
+  const state = (findings: Finding[], hhmm: string, more: Partial<DecideState> = {}): DecideState => ({ surface: 'phone', now: at(hhmm, more.today), today: TODAY, minute: Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3)), usual: {}, days: { [TODAY]: { session: true, logged: true }, [TOMORROW]: { session: true, logged: false } },
+    findings, sent: [], activity: { lastUserMessageAt: null, lastTrainedAt: null }, lastActivityDate: TODAY, plannedPast: [], switches: {}, introDone: true, trainingTimeAsked: true, ...more })
+  const finding = (name: string, more: Partial<Finding>): Finding => ({ ...SAMPLES.find(s => s.name === name)!.f, kind: 'after', subject: 'bench', state: '80kg', ...more }) as Finding
+  const run = (s: DecideState) => decide(s, f => coachSays(f, { today: s.today }))
+  const short = finding('short set, full rest', { at: at('19:30'), forDate: TODAY })
+  const sent = run(state([short], '20:00'))
+  check('a finding goes with its words', 'text' in sent && sent.text === coachSays(short, { today: TODAY }), sent)
+  const empty = run(state([{ ...short, data: { ...short.data, next: null } }], '20:00'))
+  check('...and without its next step it cannot go', 'silent' in empty && empty.silent === 'no_sentence', empty)
+  const week = finding('the week, a best and a lift nearly there', { kind: 'other', subject: 'week', state: TODAY, also: [{ point: 'squats/new_best', state: '100' }, { point: 'row/nearly_there', state: '10' }] })
+  const plain = { ...finding('the week, nothing but on plan', { kind: 'other', subject: 'week', state: TODAY }), also: [{ point: 'row/nearly_there', state: '10' }] }
+  const sat = (sentAlready: DecideState['sent']) => run(state([week, plain], '13:00', { today: SATURDAY, now: at('13:00', SATURDAY), sent: sentAlready }))
+  const was = (point: string, st: string, also?: { point: string; state: string }[]): DecideState['sent'][number] => ({ kind: 'after', point, state: st, also, at: at('20:00', '2026-11-11'), date: '2026-11-11', answeredAt: at('20:01', '2026-11-11') })
+  const first = sat([]), second = sat([was('squats/new_best', '100')])
+  check('the week: its best is named', 'text' in first && /new best/.test(first.text) && first.also?.length === 2, first)
+  check('...unless that best was already said this fortnight, and then the week goes without it', 'text' in second && !/new best/.test(second.text), second)
+  const third = sat([was('squats/new_best', '100'), was('row/nearly_there', '10')])
+  check('...and with nothing left unsaid, silence', 'silent' in third && third.silent === 'said', third)
+  const later = run(state([{ ...finding('stuck, add a rep', { kind: 'other', subject: 'row', state: '10' }), id: 'stuck_lift' }], '13:00', { sent: [was('week/week', TODAY, [{ point: 'row/stuck_lift', state: '10' }])] }))
+  check('a lift the week named is not raised again on its own', 'silent' in later && later.silent === 'said', later)
+}
+
+console.log(`\n${ran} checks ran, ${failures} failed.`)
+if (failures > 0) process.exit(1)
+console.log('PASSED — a fact, what it means, and one thing to do.')

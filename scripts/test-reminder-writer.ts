@@ -14,6 +14,9 @@
  *   5. The deployable function wires the real writer: key from the environment,
  *      a timeout, thinking off, null on any failure.
  */
+import { momentBrief, checkMoment, writeMoment, type MomentAsk } from '../supabase/functions/_shared/reminder-writer'
+import { coachSays } from '../src/lib/coach-says'
+import { SAMPLES } from './coach-says-samples'
 import { readFileSync } from 'node:fs'
 import { checkReminder, writeReminder, reminderPrompt, partOfDayFor, writeOpener, openerPrompt } from '../supabase/functions/_shared/reminder-writer'
 import { runReachOut, type ReachOutDeps, type PushSubscriptionRow, type MomentFactsRow, type LiveFacts } from '../supabase/functions/_shared/reach-out'
@@ -206,6 +209,124 @@ async function main() {
   check('...an opener with buttons and no question is never handed to the coach', /if \(needsQuestion && !question\) return fixedBecause\(/.test(chatUi))
   check('...and it shows the coach\'s words only while the chat is untouched, else keeps what is there',
     /prev\.length === 1 && prev\[0\]\.role === 'assistant' && prev\[0\]\.content === seededGreetingRef\.current\s*\?\s*\[\{ role: 'assistant', content: coach \?\? content/.test(chatUi))
+
+  console.log('\n8. A message about a fact: the coach\'s words, held to it (his brief of 22 Dec 2026)')
+  {
+    const on = (name: string, more: Partial<MomentAsk> = {}): MomentAsk => { const x = SAMPLES.find(y => y.name === name); if (!x) throw new Error(`no example "${name}"`); return { finding: x.f, today: x.today, partOfDay: 'evening', trainedToday: x.f.id === 'before_session' ? false : null, name: 'Sam', ...more } }
+    const why = (name: string, line: string) => { const r = checkMoment(line, on(name)); return r.ok ? null : r.why }
+    const good: [string, string][] = [
+      ['short set, short rest', 'That last bench set dropped to 5, three off the 8. You went again after about 90 seconds. Give it the full 2 minutes next time and it should be there.'],
+      ['short set, short rest', 'Evening Sam. Bench fell to 5 on the last set, and it came about 90 seconds after the one before. Rest the full two minutes before it next time.'],
+      ['short set, full rest', 'Last bench set came in at 5, three short of 8. We stay at 80kg next time and win those reps back.'],
+      ['short set, full rest', "5 on that last bench set, 3 under where you wanted it. Same 80kg next time, and let's get all of them to 8."],
+      ['short set, down a step', 'Bench dipped to 4 on the last set. We go to 77.5kg next time: 8 on every set and we build from there.'],
+      ['short set, per hand', 'Your last shoulder press set was 6, two short. We keep 24kg per hand next time: 8 on every set.'],
+      ['all at the top, answered', 'Every bench set hit 8. 82.5kg on the bar next time.'],
+      ['short set, bodyweight', 'Chin-ups dropped to 3 on the last set, three short of 6. Same again next time, and go after 6 on each one.'],
+      ['all at the top, answered', "Every bench set got to 8, Sam. That's solid work on bench. 82.5kg next time."],
+      ['all at the top, not answered', '8 on every bench set. If that last one felt comfortable, we go to 82.5kg next time. How did it feel?'],
+      ['a heaviest', '82.5kg for 8 on bench, your heaviest yet. Same weight next time, and aim for 8 on every set.'],
+      ['before: the same weight', 'Push tomorrow. You got 8, 8 and 7 at 80kg on bench last time, so get 8 on all three and the weight goes up.'],
+      ['before: a step up, today', 'Push today, and bench moves up to 82.5kg. Last time was three sets of 8 at 80kg, so go for 6 to 8 a set.'],
+      ['before: a lighter week', 'Push tomorrow, your lighter week. Bench is 57.5kg after 82.5kg last time. Keep it easy, that is the whole idea.'],
+      ['before: pregnant', 'Full Body today. Goblet squats at 16kg again, 8 to 10 a set, and keep it comfortable.'],
+      ['stuck, a step down', "Squats have sat at 100kg for four sessions. A session or two at 97.5kg gets the reps back before we go again. Want it at 97.5kg?"],
+      ['stuck, add a rep', 'Four sessions at 100kg on squats now. Every set to 6 reps moves it up. Can you find one more rep on each set next time?'],
+      ['stuck, how it felt', "Bench has been 80kg for three sessions. If it's felt easy, tell me and we start about 10% heavier next time. How has it felt?"],
+      ['a class the day before', 'Muay Thai yesterday and squats today, so the legs may be tired. Keep the squats, and want me to trim the extras?'],
+      ['two short nights', "Two short nights running. Keep the squats, drop the extras if you're flat. Want the shortest version today?"],
+      ['too hard three times', "Three lifts marked too hard this week. That's a lot to carry. Want the next session lighter?"],
+      ['the week, a best and a lift nearly there', "Three of four sessions this week and a new best, 100kg for 5 on squats. One more rep on your cable row moves it up: get 10 on every set."],
+      ['a block done, heavier', 'Squats went from 80kg to 87.5kg this block. The new one is sets of 4 to 6, and it starts at 90kg.'],
+      ['yesterday not logged', "Sunday's Push isn't logged. If you did it, tell me and I'll set your next weights from it. If not, want to move it?"],
+      ['protein low', 'Protein has been under target on the last three days you logged. An evening snack with some protein in it closes most of that. Want one added?'],
+    ]
+    const wrongly = good.flatMap(([n, line]) => { const w = why(n, line); return w ? [`${n}: ${w}: ${line}`] : [] })
+    check(`${good.length} good lines of a coach's pass`, wrongly.length === 0, wrongly)
+
+    const R = 'Your last bench set fell to 5, three short. We stay at 80kg next time.'
+    check('the line the refusals are built on is itself fine', why('short set, full rest', R) === null, why('short set, full rest', R))
+    const refused: [string, string, RegExp][] = [
+      // Numbers.
+      ['short set, full rest', 'Your last bench set fell to 6, three short. We stay at 80kg next time.', /not given \(6\)/],
+      ['short set, full rest', 'Your last bench set fell to 5, four short. We stay at 80kg next time.', /not given \(4\)/],
+      ['all at the top, answered', 'Every bench set hit 8. We go to 82kg next time.', /not given \(82\)/],
+      ['all at the top, answered', 'Every bench set hit 8. We go to 8kg next time, 82.5 reps.', /wrong thing/],
+      ['before: a step up, today', 'Push today. Bench goes up to 80kg from 82.5 reps. Go for 6 to 8 a set.', /wrong thing/],
+      ['short set, full rest', 'Your last bench set fell away at the end. We stay at the same weight next time.', /leaves out the fact/],
+      ['too hard three times', 'You have marked a lift too hard a few times in the last week. Want the next session lighter?', /leaves out the fact/],
+      // What it is about, and the one thing to do.
+      ['short set, full rest', 'That last set fell to 5, three short. We stay at 80kg next time.', /what it is about/],
+      ['short set, short rest', 'Your last bench set fell to 5, three short of 8, about 90 of them.', /one thing to do/],
+      ['short set, full rest', 'Your last bench set fell to 5, three short of 8 at 80kg.', /one thing to do/],
+      ['all at the top, answered', 'Every bench set hit 8. Lovely stuff from you.', /one thing to do/],
+      ['stuck, a step down', 'You have been at 100kg on squats for four sessions. Want a change?', /one thing to do/],
+      // Form and technique.
+      ['short set, full rest', `${R} Keep your elbows tucked.`, /form/],
+      ['short set, full rest', `${R} Watch your technique on it.`, /form/],
+      ['short set, full rest', `${R} Brace hard this time.`, /form/],
+      ['before: the same weight', 'Push tomorrow. 8, 8 and 7 at 80kg on bench last time. Get 8 on all three with a full range of motion.', /form/],
+      ['before: the same weight', 'Push tomorrow. 8, 8 and 7 at 80kg on bench last time. Get 8 on all three, slower reps this time.', /form/],
+      // Illness.
+      ['raised resting heart rate', 'Your heart rate has been 7 above your usual 54 for three mornings. You may be coming down with an illness. Want the shortest version?', /illness/],
+      ['raised resting heart rate', 'Your heart rate has been 7 above 54 for three mornings, so you could be overtrained. Want the shortest version?', /illness/],
+      ['two short nights', 'Two short nights, and stress does that. Want the shortest version?', /illness/],
+      ['too hard three times', 'Three lifts too hard this week, which is how injuries start. Want the next session lighter?', /illness/],
+      // Blame.
+      ['short set, full rest', 'You only got 5 on your last bench set, three short. We stay at 80kg next time.', /blames/],
+      ['yesterday not logged', "You missed Push on Sunday. If you did it, tell me. If not, shall we move it?", /blames/],
+      ['yesterday not logged', "Sunday's Push got skipped. Shall we move it?", /blames/],
+      ['the week, nothing but on plan', 'Four sessions this week, so no excuses: you are two reps off on squats. Get 6 on every set.', /blames/],
+      ['short set, full rest', 'Bench failed at 5, three short. We stay at 80kg next time.', /blames/],
+      ['short set, full rest', 'You should have had 8 on bench but got 5. We stay at 80kg next time.', /blames/],
+      // A cause or a method of its own.
+      ['short set, full rest', 'Your last bench set fell to 5, three short. We stay at 80kg next time, and rest longer before it.', /cause/],
+      ['short set, full rest', 'Your last bench set fell to 5, three short, because you were tired. We stay at 80kg next time.', /cause/],
+      ['short set, full rest', 'Your last bench set fell to 5, three short. Sleep well and we stay at 80kg next time.', /cause/],
+      ['short set, full rest', 'Your last bench set fell to 5, three short. We stay at 80kg next time, so eat a bit more before it.', /cause/],
+      ['stuck, add a rep', "Four sessions at 100kg on squats, a real plateau. Get every set to 6 reps. Can you find one more rep next time?", /physiology/],
+      ['stuck, add a rep', 'Four sessions at 100kg on squats. Try a drop set to get to 6 reps. Can you find one more rep next time?', /method/],
+      ['stuck, a step down', 'Four sessions at 100kg on squats. Want a 97.5kg back-off set after them?', /method/],
+      ['short set, full rest', 'Your last bench set fell to 5, three short. We stay at 80kg, about 75% of your max.', /not given|method/],
+      // Food, as before.
+      ['protein low', 'Protein was under target on the last three days you logged. A Greek yoghurt in the evening closes it. Want one added?', /food/],
+      // The weight the wrong way.
+      ['short set, full rest', "Bench fell to 5, three short. We stay at 80kg, then we'll go up.", /wrong way|promises/],
+      ['short set, full rest', 'Bench fell to 5, three short. Keep 80kg or go a little heavier next time.', /wrong way/],
+      ['all at the top, answered', 'Every bench set hit 8. We go to 82.5kg next time, or back off if you like.', /wrong way/],
+      ['before: pregnant', 'Full Body today. Goblet squats at 16kg, 8 to 10 a set, comfortable, and add some weight if you can.', /wrong way/],
+      // Questions.
+      ['short set, full rest', `${R} Sound good?`, /asks something/],
+      ['before: the same weight', 'Push tomorrow, after 8, 8 and 7 at 80kg on bench. Get 8 on all three. Ready for it?', /asks something/],
+      ['stuck, a step down', 'Squats at 100kg for four sessions. Tired of it? Want it at 97.5kg?', /more than one|cause/],
+      ['stuck, a step down', 'Squats at 100kg for four sessions. 97.5kg would get the reps back.', /does not end on the question/],
+      // Praise, the day, shape.
+      ['short set, full rest', 'Great work on bench. The last set was 5, three short. We stay at 80kg next time.', /praise/],
+      ['before: a step up, today', 'Push today, great session today by the way. Bench is 82.5kg, up from 80kg: go for 6 to 8 a set.', /wrong claim|praise/],
+      ['short set, full rest', `Morning Sam! ${R}`, /wrong claim/],
+      ['short set, full rest', `${R} And one more. And another.`, /too many sentences/],
+      ['short set, full rest', 'Your last squat set fell to 5 on bench, three short. We stay at 80kg next time.', /does not hold \(squat\)/],
+    ]
+    const through = refused.flatMap(([n, line, re]) => { const w = why(n, line); return w && re.test(w) ? [] : [`${n}: ${w}: ${line}`] })
+    check(`${refused.length} lines a coach here may not send are refused, each for its own reason`, through.length === 0, through)
+    check('a finding with no fact is never written about', (await writeMoment({ ...on('short set, full rest'), finding: { id: 'short_set', data: {} } }, async () => R)) === null && momentBrief({ ...on('short set, full rest'), finding: { id: 'short_set', data: {} } }) === null && !checkMoment(R, { ...on('short set, full rest'), finding: { id: 'short_set', data: {} } }).ok)
+
+    const a = on('short set, full rest'), own = coachSays(a.finding, { today: a.today })!
+    const passed = await writeMoment(a, async () => R)
+    check('words that pass are the coach\'s', passed?.by === 'coach' && passed.text === R, passed)
+    const fell = await writeMoment(a, async () => `${R} Keep your elbows tucked.`)
+    check('words that do not: the app\'s sentence, which carries the same fact, and why', fell?.by === 'fixed' && fell.text === own && /5.*80kg/.test(fell.text) && /form/.test(fell.why ?? ''), fell)
+    const gone = await Promise.all([writeMoment(a, async () => { throw new Error('down') }), writeMoment(a, async () => ({ text: null, why: 'timeout' })), writeMoment(a, null)])
+    check('a writer that throws, is slow or is not there: the same sentence, each with its reason', gone.every(g => g?.text === own && g.by === 'fixed') && gone.map(g => g?.why).join() === 'error,timeout,no writer', gone)
+    let asked = 0
+    const lapse = await writeMoment({ ...a, finding: { id: 'comeback' } }, async () => { asked++; return 'x' })
+    check('the comeback goes as written, and nobody is asked to reword it', lapse?.by === 'fixed' && asked === 0 && !!lapse.text)
+    const brief = momentBrief(on('stuck, a step down'))!
+    check('the brief gives the three parts, the buttons and the rules', /WHAT YOU NOTICED: You've been at 100kg on squats for four sessions\./.test(brief) && /WHAT IT MEANS: Dropping to 97\.5kg/.test(brief) && /THE ONE THING TO DO: Want it at 97\.5kg\?/.test(brief) && /"Drop it to 97\.5kg" \/ "Keep it as it is"/.test(brief) && /never blame them/.test(brief) && /Never comment on form or technique/.test(brief))
+    check('...a note that asks nothing is told to ask nothing, and a greeting is a choice', /no question at all/.test(momentBrief(a)!) && /A greeting is optional/.test(momentBrief(a)!))
+    const strange = SAMPLES.filter(x => { const b = momentBrief({ finding: x.f, today: x.today, partOfDay: null, trainedToday: null }); const nums = new Set(coachSays(x.f, { today: x.today })!.match(/\d+(?:\.\d+)?/g) ?? []); return !b || /undefined|null/.test(b) || (b.match(/\d+(?:\.\d+)?/g) ?? []).some(n => n !== '220' && !nums.has(n)) }).map(x => x.name)
+    check('no brief holds a number its fact does not', strange.length === 0, strange)
+  }
 
   console.log(`\n${ran} checks ran`)
   if (failures > 0) { console.log(`reminder writer: ${failures} check(s) failed`); process.exit(1) }

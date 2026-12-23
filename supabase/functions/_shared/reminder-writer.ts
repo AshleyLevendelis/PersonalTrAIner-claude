@@ -164,7 +164,8 @@ export function checkCoachLine(raw: string | null | undefined, r: LineRules): Re
   const allowed = new Set(r.fixed.match(/\d+/g) ?? [])
   const stray = (text.match(/\d+/g) ?? []).filter(n => !allowed.has(n))
   if (stray.length > 0) return { ok: false, why: `a number it was not given (${stray.join(', ')})` }
-  const food = text.match(FOOD)
+  // "On the bar" is the barbell.
+  const food = text.replace(/\bon the bar\b/gi, ' ').match(FOOD)
   if (food && !new RegExp(`\\b${food[0]}\\b`, 'i').test(r.fixed)) return { ok: false, why: `names a food (${food[0]})` }
   if (AI_TALK.test(text)) return { ok: false, why: 'talks about being an AI' }
   if ((text.match(EMOJI) ?? []).length > 1) return { ok: false, why: 'more than one emoji' }
@@ -356,7 +357,8 @@ function numbersIn(t: string): { all: Set<number>; kg: Set<number>; reps: Set<nu
   const of = (re: RegExp) => new Set([...plain.matchAll(re)].map(m => Number(m[1])))
   return { all: of(/(\d+(?:\.\d+)?)/g), kg: of(/(\d+(?:\.\d+)?) ?(?:kg|kilos?)\b/g), reps: of(/(\d+(?:\.\d+)?) (?:more |clean |good |solid )?(?:reps?|sets?)\b/g) }
 }
-const has = (text: string, words: readonly string[]) => words.some(w => new RegExp(`(?<![\\w.])${w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w]|\\.\\d)`, 'i').test(text))
+/** Is one of these words in the text, whole? A number may carry its unit ("77.5kg"). */
+const has = (text: string, words: readonly string[]) => words.some(w => new RegExp(`(?<![\\w.])${w.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!${/^\d/.test(w) ? '\\d' : '\\w'}|\\.\\d)`, 'i').test(text))
 /** What the message is about, by any word it may be said with: the lift's own words, never just its kit. */
 const KIT_WORDS = /\b(?:barbell|dumbbell|machine|cable|smith|band|kettlebell|single|arm|leg|close|grip|seated|incline|the|and|of)\b/gi
 function aboutWords(p: Parts): string[] {
@@ -398,6 +400,10 @@ export function checkMoment(raw: string | null | undefined, a: MomentAsk): Remin
   if (!base.ok) return base
   const text = base.text
 
+  // "Morning Sam" in the evening: the day check below the greeting reads only "Morning," and "Good morning".
+  const greets = /^(?:good )?(morning|afternoon|evening)\b/i.exec(text)?.[1].toLowerCase()
+  if (greets && a.partOfDay && greets !== a.partOfDay) return { ok: false, why: `a wrong claim about their day (${greets})` }
+
   const said = numbersIn(text)
   const stray = [...said.all].filter(n => !given.all.has(n))
   if (stray.length > 0) return { ok: false, why: `a number it was not given (${stray.join(', ')})` }
@@ -411,7 +417,8 @@ export function checkMoment(raw: string | null | undefined, a: MomentAsk): Remin
   // A lift's own words are never the coach's comment ("close-grip bench", "band row").
   const bare = [...parts.names].sort((x, y) => y.length - x.length).reduce((t, n) => t.split(n.toLowerCase()).join(' '), text.toLowerCase())
   for (const { why, re } of NOT_ITS_OWN) {
-    const word = (bare.match(re) ?? []).find(w => !has(fixed, [w.trim()]))
+    const own = new Set((fixed.toLowerCase().match(re) ?? []).map(w => w.trim()))
+    const word = (bare.match(re) ?? []).find(w => !own.has(w.trim()))
     if (word) return { ok: false, why: `${why} (${word.trim()})` }
   }
   if (parts.way !== 'up' && UPWARD.test(bare) && !UPWARD.test(fixed)) return { ok: false, why: 'sends the weight the wrong way' }

@@ -23,7 +23,7 @@ import { readSessionOn, getDoubleProgressionRecommendation } from './progression
 import { getLastSessionSets, lastSessionReader } from './set-log-store'
 import { layoffStatus, liftLayoff, easesWeights, NO_LAYOFF } from './layoff'
 import { lifterContextOf } from './lifter-context'
-import { isPregnant } from './health-conditions'
+import { isPregnant, healthConditionsKnown } from './health-conditions'
 import { planDaysForDate } from './plan-week'
 import { getExerciseEntry, getExerciseId } from './exercise-db'
 import { kgWords } from './load-prescription'
@@ -222,6 +222,9 @@ function heldBack(p: PlanFacts, name: string): boolean {
   return (getExerciseEntry(name)?.loads_joints ?? []).some(j => who.flaggedJoints!.includes(j))
 }
 
+/** Pregnant, or a health list that was not read (pregnancy lives there): no best, no block's progress, nothing to beat. */
+const mayBePregnant = (p: PlanFacts) => isPregnant(p.profile) || !healthConditionsKnown(p.profile)
+
 const isCompound = (name: string) => /^tier[12]_compound$/.test(getExerciseEntry(name)?.mechanics_tier ?? '')
 const slugOf = (name: string) => getExerciseId(name)
 const finding = <K extends keyof FactData>(id: K, f: Omit<Finding, 'id' | 'data'> & { data: FactData[K] }): Finding => ({ id, ...f, data: f.data as unknown as Record<string, unknown> })
@@ -304,7 +307,7 @@ export async function afterFindings(p: PlanFacts, done: FinishedSession, o: { re
 
   /** The one best, main lift first, and only over an earlier record (computeSessionPRs' own rule). */
   async function bestFact(): Promise<Finding | null> {
-    if (isPregnant(p.profile)) return null
+    if (mayBePregnant(p)) return null
     const sets = logs.filter(l => !l.is_warmup && (l.drop_index ?? 0) === 0)
     const hits = computeSessionPRs(done.prBaseline, sets).filter(h => {
       const ex = done.workout?.exercises.find(e => e.name === h.exerciseName)
@@ -466,7 +469,7 @@ async function aimFor(p: PlanFacts, date: string, day: WorkoutDay, given: CardWe
   const mixed = new Set(last.sets.map(s => onSet(main.name, s, row)?.n)).size > 1
   return finding('before_session', {
     kind: 'before', forDate: date, subject: slugOf(main.name), state: [next.w.words, reps.join('/'), next.high].join('|'),
-    data: { session: day.focus, lift: liftSaid(main.name), sets: row.sets, last: { when: last.when, w: helped ? BODY.w : was.w, reps, ...(mixed ? { top: { words: was.w.words, reps: last.top.reps_completed } } : {}) }, next, ...(isPregnant(p.profile) ? { gentle: true } : {}) },
+    data: { session: day.focus, lift: liftSaid(main.name), sets: row.sets, last: { when: last.when, w: helped ? BODY.w : was.w, reps, ...(mixed ? { top: { words: was.w.words, reps: last.top.reps_completed } } : {}) }, next, ...(mayBePregnant(p) ? { gentle: true } : {}) },
   })
 }
 
@@ -524,7 +527,7 @@ async function weekFindings(p: PlanFacts, o: OtherFacts, stuck: Awaited<ReturnTy
   // Worked out from Wednesday to Saturday: sent ahead for the Saturday, never about a week that has hardly begun.
   if (!o.week || o.week.planned < 1 || day < 2 || day > 5) return []
   const onPlan = weekIsOnPlan(o.week.done, o.week.planned)
-  const bests = isPregnant(p.profile) ? [] : (o.recentBests ?? []).filter(b => b.date >= monday && b.date <= p.today && b.value > 0).slice(0, 2).map(b => {
+  const bests = mayBePregnant(p) ? [] : (o.recentBests ?? []).filter(b => b.date >= monday && b.date <= p.today && b.value > 0).slice(0, 2).map(b => {
     const s = bestSaid(b.exerciseName, bestReadingOf(b.metric, b.value, b.setReps, b.hold))
     return { said: { on: liftSaid(b.exerciseName).on, words: s.data.words, ...(s.data.count ? { count: s.data.count, unit: s.data.unit } : {}) }, also: { point: `${slugOf(b.exerciseName)}/new_best`, state: s.state } }
   })
@@ -568,7 +571,7 @@ async function nearlyThere(p: PlanFacts, days: DaysHeld, given: CardWeightsReads
 
 /** A block just done: the main lift that moved most over its loading weeks, and where the new one starts it. */
 async function blockFinding(p: PlanFacts, o: OtherFacts, given: CardWeightsReads): Promise<Finding | null> {
-  if (!o.history || !p.mesocycle || !p.planCreatedAt || isPregnant(p.profile)) return null
+  if (!o.history || !p.mesocycle || !p.planCreatedAt || mayBePregnant(p)) return null
   const from = Array.from({ length: 2 * BLOCK_NEWS_DAYS + 1 }, (_, i) => addDays(p.today, i - BLOCK_NEWS_DAYS)).find(d => {
     const now = weekAt(p, d).meso?.block_number, was = weekAt(p, addDays(d, -1)).meso?.block_number
     return now != null && was != null && now > was
