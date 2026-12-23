@@ -325,6 +325,7 @@ public class WorkoutService extends Service {
             stopSelf();
             return;
         }
+        if (l.endTold) { finish(); return; } // ended on the phone meanwhile
         showRunning();
         if (l.restEndsAt > 0) scheduleRest(l.restEndsAt, l.restNext);
         if (l.pMinutes > 0 && l.pausedAt == 0) scheduleProgram();
@@ -427,7 +428,9 @@ public class WorkoutService extends Service {
         if (LIVE.running && LIVE.endedAt == 0) LIVE.endedAt = wallMs;
         // A pause still open ends here, now, so the screen that shows at once already leaves it out of the time.
         if (LIVE.pausedAt > 0 && LIVE.endedAt > 0) { LIVE.pausedMs += Math.max(0, LIVE.endedAt - LIVE.pausedAt); LIVE.pausedAt = 0; }
-        c.startService(new Intent(c, WorkoutService.class).setAction(ACTION_END));
+        // From the listener, on a workout whose service is not up again yet, Android may refuse: the next open ends it (pickUp).
+        try { c.startService(new Intent(c, WorkoutService.class).setAction(ACTION_END)); }
+        catch (IllegalStateException e) { Log.w(TAG, "end waits for the app", e); }
     }
 
     /**
@@ -1053,7 +1056,8 @@ public class WorkoutService extends Service {
 
     private void changed() {
         Runnable r = onChange;
-        if (r != null) main.post(r);
+        // Not on this service's own handler: one that ends now clears it, and the screen would never hear of the end.
+        if (r != null) new Handler(Looper.getMainLooper()).post(r);
     }
 
     /**

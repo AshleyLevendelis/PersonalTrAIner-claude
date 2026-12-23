@@ -229,9 +229,9 @@ public final class LiveCheck {
   check('the gate can fail: W13 rejects a join with no on-screen check', !/if \(!visible \|\| started <= 0 \|\|/.test('if (started <= 0 || s == null) return false;'))
   const resumeW6 = act.slice(act.indexOf('protected void onResume()'), act.indexOf('protected void onNewIntent('))
   check('W6. on every resume (before the running check) the start is followed AND its lift screen stays (review item 4: never the home or timer over it); also whenever a today arrives with the app open',
-    /boolean followed = followPhoneStart\(\);\s*WorkoutService\.Live l = WorkoutService\.LIVE;\s*if \(followed\) \{[^{}]*\} else if \(l\.running\) \{/.test(resumeW6) && /if \(a\.followPhoneStart\(\)\) \{/.test(act))
+    /boolean followed = followPhoneStart\(\);\s*WorkoutService\.Live l = WorkoutService\.LIVE;\s*[\s\S]{0,200}?if \(followed\) \{[^{}]*\} else if \(/.test(resumeW6) && /if \(a\.followPhoneStart\(\)\) \{/.test(act))
   check('W6b. the home asks about an older or crowded-out phone start ("Running on your phone", "Follow it here") and its Start joins it, never a second start',
-    /boolean onPhone = !WorkoutService\.LIVE\.running && done < total && phoneStartFollow\(false\) != WatchSync\.FOLLOW_NONE;/.test(act) && /onPhone \? "Follow it here"/.test(act)
+    /if \(WorkoutService\.LIVE\.running\) \{ showInProgress\(s\); return; \}/.test(act) && /boolean onPhone = done < total && phoneStartFollow\(false\) != WatchSync\.FOLLOW_NONE;/.test(act) && /onPhone \? "Follow it here"/.test(act)
     && /if \(phoneStartFollow\(false\) != WatchSync\.FOLLOW_NONE && joinPhoneStart\(\)\) return;\s*WorkoutService\.start\(this, "lift", s\.title\);/.test(act))
   check('W6c. a weights workout started on the watch records its own start (on the phone\'s clock) as followed before telling the phone (review item 2)',
     /\} else if \("lift"\.equals\(kind\) && !fromPhone\) \{\s*TodayStore\.followedStart\(this, PhoneLink\.toPhone\(this, l\.startedAt\)\);/.test(svc))
@@ -243,9 +243,9 @@ public final class LiveCheck {
   check('W8. reopening: an ended, unsaved cardio workout lands on Save; with nothing running, a live timer lands on the timer, else the home',
     /\} else if \(l\.unsaved && "cardio"\.equals\(l\.kind\) && screen != Screen\.CARDIO_DONE && screen != Screen\.EFFORT && screen != Screen\.SETUP\) \{\s*showCardioDone\(\);/.test(resume)
     && /if \(PhoneTimer\.reopenOn\(TodayStore\.readTimer\(this\), PhoneLink\.phoneNow\(this\)\)\) showTimer\(\); else showHome\(\);/.test(resume))
-  check('W9. "unsaved" is set at a cardio End, cleared at a start, a save and a discard',
-    /l\.running = false;\s*l\.unsaved = "cardio"\.equals\(l\.kind\);/.test(svc) && /l\.pausedAt = 0; l\.pausedMs = 0; l\.unsaved = false;/.test(svc)
-    && /private void logCardio\(String effort, int zone\) \{\s*WorkoutService\.LIVE\.unsaved = false;/.test(act) && /discard\.setOnClickListener\(v -> \{ WorkoutService\.LIVE\.unsaved = false; showHome\(\); \}\);/.test(act))
+  check('W9. "unsaved" is set at a cardio End, cleared at a start, a save that was sent (one that was not keeps it, 23 Dec 2026) and a discard',
+    /l\.running = false;[^;]*;\s*l\.unsaved = "cardio"\.equals\(l\.kind\);/.test(svc) && /l\.pausedAt = 0; l\.pausedMs = 0; l\.unsaved = false;/.test(svc)
+    && /if \(sent\) \{ l\.unsaved = false; WorkoutService\.forget\(this\); \}/.test(act) && /discard\.setOnClickListener\(v -> \{ WorkoutService\.LIVE\.unsaved = false; WorkoutService\.forget\(this\); showHome\(\); \}\);/.test(act))
   check('W10. both Ends say what is still waiting on the watch, and say it again when the phone is heard or the outbox empties (review item 7)',
     (act.match(/showSaved\(/g) ?? []).length >= 3 && /drawSaved\(sent \? PhoneLink\.waiting\(this\) : 0\);/.test(act) && /else if \(a\.screen == Screen\.SENT && a\.savedSent\)/.test(act) && !/LiftFlow\.savedWords\(sent, "It's logged/.test(act)
     && /else if \(sentAll\) MainActivity\.outboxDrained\(\);/.test(strip(read(`${W}PhoneLink.java`)))

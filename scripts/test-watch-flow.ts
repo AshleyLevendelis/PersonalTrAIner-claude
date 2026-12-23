@@ -321,7 +321,8 @@ public final class FlowCheck {
         // The redesigned screens' words (28 Nov 2026).
         TodayStore.Exercise squat = ex("s", "Barbell Squats", 3, "9", "47.5 kg", 105);
         TodayStore.Exercise plank = ex("p", "Plank", 1, "30s", "BW", 60);
-        out("ui.title", String.join("|", LiftFlow.titleLines("Lower Body & Core")) + "/" + String.join("|", LiftFlow.titleLines("Barbell Squats")) + "/" + String.join("|", LiftFlow.titleLines("Plank")));
+        out("ui.title", String.join("|", LiftFlow.titleLines("Lower Body & Core")) + "/" + String.join("|", LiftFlow.titleLines("Barbell Squats")) + "/" + String.join("|", LiftFlow.titleLines("Plank"))
+            + "/" + String.join("|", LiftFlow.titleLines("Single-Arm Half-Kneeling Landmine Press")) + "/" + String.join("|", LiftFlow.titleLines("Assisted Pull-Up Machine")));
         out("ui.sets", LiftFlow.setsLine(squat) + "/" + LiftFlow.setsLine(plank));
         out("ui.session", LiftFlow.sessionLine(java.util.Arrays.asList(squat, plank)));
         out("ui.of", LiftFlow.exerciseOf(java.util.Arrays.asList(squat, plank), plank) + "/" + LiftFlow.setOf(2, 3));
@@ -739,7 +740,7 @@ console.log('\n9c. Wrist down during cardio: the time moving under the clock (W1
 check('whole minutes, an hour as "1 h 05 min", and a pause said', is('amb', '0 min/12 min/1 h 05 min/Paused · 3 min'), got['amb'])
 
 console.log('\n10. The redesigned screens\' words (28 Nov 2026)')
-check('a name is two lines, split before "&" or at the last space', is('ui.title', 'Lower Body|& Core/Barbell|Squats/|Plank'), got['ui.title'])
+check('a name is two lines, split before "&" or at the last space, and a long one shared evenly (23 Dec 2026: "Single-Arm Half-Kneeling Landmine" over "Press" was unreadable)', is('ui.title', 'Lower Body|& Core/Barbell|Squats/|Plank/Single-Arm Half-Kneeling|Landmine Press/Assisted Pull-Up|Machine'), got['ui.title'])
 check('"3 sets × 9 reps", and a hold in seconds ("30 s")', is('ui.sets', '3 sets × 9 reps/1 set × 30 s'), got['ui.sets'])
 check('the start screen\'s length is about each set\'s work and rest', is('ui.session', '~9 min · 2 exercises'), got['ui.session'])
 check('"EXERCISE 2 OF 2" and "SET 2 OF 3"', is('ui.of', 'EXERCISE 2 OF 2/SET 2 OF 3'))
@@ -780,7 +781,7 @@ check('...the cardio start is the home with no lifting; the list goes back to a 
   const act = readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
   check('Back goes through the dispatcher (Android 16 never calls onBackPressed), registered at start', /getOnBackPressedDispatcher\(\)\.addCallback\(this, back\)/.test(act) && /handleOnBackPressed\(\) \{ stepBack\(\); \}/.test(act))
   check('...no onBackPressed override is left to look as if it works', !/public void onBackPressed\(\)/.test(act))
-  check('...and the callback is off only where Back exits, set on every screen', /screen = next;\s*refreshBack\(\);/.test(act))
+  check('...and the callback is off only where Back exits, set on every screen', /screen = next;[^}]*?refreshBack\(\);/.test(act))
   const step = act.slice(act.indexOf('private void stepBack()'), act.indexOf('private boolean hasLifting()'))
   check('...and no Back ends or discards a workout', step.length > 50 && !/endCardio|discard|WorkoutService\.end|rest\(this, 0/.test(step), step.slice(0, 80))
 }
@@ -794,7 +795,7 @@ check('...and a sign-in older than a sign-out already heard signs nobody in; a p
 check('the watch says "Not saved · Sign in on your phone" when nobody is signed in, and "Saved" only when it is kept', is('saved', "Saved|It's logged on your phone./Not saved|Sign in on your phone."), got['saved'])
 {
   const act = readFileSync('android/wear/src/main/java/uk/co/personaltrainerapp/wear/MainActivity.java', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')
-  check('...the cardio end says what send() did, and the lift end what the account is', /sent = PhoneLink\.send\(this, e\);[\s\S]{0,120}showSaved\(sent, "It's logged on your phone\."\)/.test(act) && /showSaved\(PhoneLink\.signedIn\(this\), "Your sets are on your phone\."\)/.test(act) && /String\[\] words = LiftFlow\.savedWords\(savedSent, waiting, savedDetail\);/.test(act) && !/showSent\("Saved"/.test(act))
+  check('...the cardio end says what send() did, and the lift end what the account is', /sent = PhoneLink\.send\(this, e\);[\s\S]{0,260}showSaved\(sent, "It's logged on your phone\."\)/.test(act) && /showSaved\(PhoneLink\.signedIn\(this\), "Your sets are on your phone\."\)/.test(act) && /String\[\] words = LiftFlow\.savedWords\(savedSent, waiting, savedDetail\);/.test(act) && !/showSent\("Saved"/.test(act))
   check('Back is set again when a plan arrives (the cardio start stops being the home)', /a\.refreshBack\(\);/.test(act) && /private void refreshBack\(\) \{ back\.setEnabled\(!"exit"\.equals\(backTargetHere\(\)\)\); \}/.test(act))
 }
 
@@ -907,8 +908,8 @@ check('the hold\'s seconds are the next set\'s count, the function the app uses:
 check('a workout started at 23:30 in Sydney belongs to that day; 01:30 is the next (an End after midnight is dated by its start, in his zone)', is('hold.date', '2025-12-04,2025-12-05'), got['hold.date'])
 check('...GET READY, SIDE 1 · HOLD, SWITCH SIDES, SIDE 2 · HOLD; HOLD alone for a two-sided one', is('hold.kicker', 'GET READY|SIDE 1 · HOLD|SWITCH SIDES|SIDE 2 · HOLD|HOLD'), got['hold.kicker'])
 check('...a buzz as each hold starts and as the last ends (from the workout service, so with the screen off)', is('hold.buzz', '5000:0 50000:0 90000:1 5000:0 35000:1'), got['hold.buzz'])
-check('THE SCREEN KEPT ON (4 Dec 2026): a rest, a hold and the phone\'s running timer until they end (-1); a set being logged or edited and live cardio for 2 min after the last touch or screen change; never Home, a list, setup, a summary, paused cardio, with no workout, or in ambient',
-  is('keepOn', '-1,0,0,-1,0,-1,0,120000,1000,0,120000,90000,0,120000,0,0,0,0,0,0,0,0,'), got['keepOn'])
+check('THE SCREEN KEPT ON (4 Dec 2026): a rest, a hold and the phone\'s running timer until they end (-1); a timer paused or finished (23 Dec 2026), a set being logged or edited and live cardio for 2 min after the last touch or screen change; never Home, a list, setup, a summary, paused cardio, with no workout, or in ambient',
+  is('keepOn', '-1,0,0,-1,0,-1,120000,120000,1000,0,120000,90000,0,120000,0,0,0,0,0,0,0,0,'), got['keepOn'])
 check('a swap or removal on the phone: an exercise is still on the watch\'s day only by the same id and name', is('onDay', 'true,false,false,false,false'), got['onDay'])
 console.log('\n11. The round timer setup screen (his chosen design, 4 Dec 2026, "this is better")')
 {

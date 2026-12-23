@@ -105,7 +105,7 @@ public class QaScreensTest extends QaBase {
     @Test public void longSession() throws Exception {
         JSONArray l = legDay(); sendToday(with(today("Lower Body & Core", l), "started", now() - 4 * 60_000)); launch(); shot("93-follows-phone");
         WorkoutService.LIVE.startedAt = now() - 74 * 60_000; tap("Start"); tap("Barbell Back Squat"); shot("93b-list-end", 5000);
-        android.widget.ScrollView v = scroll(root()); layout(); v.scrollTo(0, 5000); tap("End workout"); shot("94-summary-over-an-hour-nothing-logged");
+        android.widget.ScrollView v = scroll(root()); layout(); v.scrollTo(0, 5000); tap("End workout"); shot("94-summary-over-an-hour-nothing-logged"); org.junit.Assert.assertFalse("1:14:00 is not minutes: " + words(), words().contains(" min"));
     }
 
     private void cardio(String word) { for (int i = 0; i < 6 && !words().contains("Start " + word); i++) bezel(1); }

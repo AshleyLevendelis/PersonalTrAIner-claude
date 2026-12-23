@@ -66,15 +66,30 @@ public class QaTilesTest extends QaBase {
     }
     @Test public void sessionWake() throws Exception { WorkoutService.appVisible = false; sendToday(with(today("Lower Body & Core", legDay()), "started", now() - 4_000)); notes("phone session started, app closed"); }
 
-    /** Android's own pop-up message at the watch's width (the platform's layout; Samsung's may differ): how much is readable. */
-    @Test public void popUps() throws Exception {
-        for (String s : new String[] { "Heart rate is off for this app. Switch it on in the watch's Settings, Apps, Personal TrAIner, Permissions.", "Your phone didn't start it. Open the app on your phone, or update it", "Your phone was out of reach, so that timer didn't start", "That exercise changed on your phone", "Save it, or tap Discard", "Open the app on your phone to start it" }) {
-            Context c = new android.view.ContextThemeWrapper(app, android.R.style.Theme_DeviceDefault);
-            View v = (View) Class.forName("android.widget.ToastPresenter").getMethod("getTextToastView", Context.class, CharSequence.class).invoke(null, c, s);
-            int w = app.getResources().getDisplayMetrics().widthPixels; v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.AT_MOST)); v.layout(0, 0, v.getMeasuredWidth(), v.getMeasuredHeight());
-            android.widget.TextView t = v.findViewById(android.R.id.message); android.text.Layout l = t.getLayout(); int last = Math.min(1, l.getLineCount() - 1); // Android 12 and later draw two lines at most
-            String seen = s.substring(0, l.getLineEnd(last)).trim();
-            log("POP-UP " + (seen.equals(s) ? "whole" : "CUT") + " (" + l.getLineCount() + " lines, max " + t.getMaxLines() + "): \"" + seen + "\"");
+    /** Everything the watch says over a screen, whole: nothing cut, nothing off the glass (Android's own pop-up stopped at two lines). */
+    @Test public void whatIsSaidIsSaidWhole() throws Exception { said("44mm"); }
+    @Test public void whatIsSaidIsSaidWholeLargestTextSmallestWatch() throws Exception { size40(); org.robolectric.RuntimeEnvironment.setFontScale(1.24f); suffix = "largest-text"; said("40mm"); }
+    private void said(String size) throws Exception {
+        launch(); java.lang.reflect.Method m = MainActivity.class.getDeclaredMethod("toast", String.class); m.setAccessible(true);
+        for (String s : new String[] { "Heart rate is off for this app. Switch it on in the watch's Settings, Apps, Personal TrAIner, Permissions.", PhoneTimer.SETUP_NOT_STARTED, "Your phone was out of reach, so that timer didn't start", "That didn't reach your phone in time, so nothing changed", "That exercise changed on your phone", "Save it, or tap Discard", PhoneTimer.OPEN_PHONE, "That timer waited too long, so it didn't start." }) {
+            m.invoke(a, s); pump(); layout(); assertEquals(s, toast()); android.widget.TextView t = (android.widget.TextView) find(s); int w = root().getWidth();
+            assertEquals("every word drawn: " + s, s.length(), t.getLayout().getLineEnd(t.getLayout().getLineCount() - 1));
+            assertTrue("it fits its own box", t.getLayout().getHeight() + t.getPaddingTop() + t.getPaddingBottom() <= t.getHeight() + 1);
+            assertTrue(size + " inside the glass: " + s + " " + t.getHeight(), Math.hypot(t.getWidth() / 2f - t.getPaddingLeft(), t.getHeight() / 2f - t.getPaddingTop()) <= w / 2f); shot("said-" + s.split(" ")[1]);
         }
+        pass(10_000); assertNull("and then it goes", find(PhoneTimer.OPEN_PHONE));
+    }
+    @Test public void tilesSayTheDayAsItIs() throws Exception {
+        TodayTile t = Robolectric.buildService(TodayTile.class).create().get();
+        sendToday(today("Lower Body & Core", legDay())); assertEquals("6 exercises · Tap to start", t.words(app)[2]);
+        launch(); tap("Start workout"); assertArrayEquals(new String[] { "IN PROGRESS", "Lower Body & Core", "Tap to open" }, t.words(app)); WorkoutService.LIVE.endTold = true; WorkoutService.end(app); pump(); FakeHealth.ended(); pump();
+        sendToday(with(today("Lower Body & Core", legDay()), "finished", true)); assertEquals("Session done", t.words(app)[2]);
+        sendToday(with(today("Rest", new JSONArray()), "days", arr())); assertArrayEquals(new String[] { "TODAY", "Rest day", "Nothing planned" }, t.words(app));
+        sendToday(with(today("x", new JSONArray()), "circuit", o("key", "k", "name", "20-minute circuit", "line", "", "warmUp", ""))); assertArrayEquals(new String[] { "TODAY", "20-minute circuit", "Tap to open" }, t.words(app));
+    }
+    @Test public void theTimersFaceIconIsWhiteOnClear() throws Exception {
+        launch(); note("/pt/timer", timerNote().toString());
+        for (Notification n : shadowOf(app.getSystemService(NotificationManager.class)).getAllNotifications()) assertNotEquals("a coloured app icon", R.mipmap.ic_launcher, n.getSmallIcon().getResId());
+        assertEquals(R.drawable.ic_timer, shadowOf(timer).getLastForegroundNotification().getSmallIcon().getResId());
     }
 }

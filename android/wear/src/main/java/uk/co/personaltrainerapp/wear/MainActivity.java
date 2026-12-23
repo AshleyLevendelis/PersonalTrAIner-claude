@@ -286,6 +286,8 @@ public class MainActivity extends ComponentActivity {
         WorkoutService.Live l = WorkoutService.LIVE;
         // CARDIO ENDED BY ITSELF (the watch stopped recording it, or it was ended elsewhere): its Save screen, never a dead clock.
         if (!l.running && l.unsaved && "cardio".equals(l.kind) && (screen == Screen.CARDIO || screen == Screen.PAUSED || screen == Screen.HOME)) { showCardioDone(); return; }
+        // ...and a weights workout that ended by itself, its summary to save.
+        if (!l.running && l.liftUnsent && (screen == Screen.HOME && homeClock != null || screen == Screen.NEXT || screen == Screen.LOG || screen == Screen.EDIT || screen == Screen.REST)) { showSummary(); return; }
         // A rest that ran out while another screen was up still ends on the next set.
         if (screen == Screen.REST && resting() && WorkoutService.LIVE.restEndsAt <= SystemClock.elapsedRealtime()) { endRest(); return; }
         redrawLive();
@@ -335,6 +337,7 @@ public class MainActivity extends ComponentActivity {
     private void ambientWhileRunning() {
         boolean want = WorkoutService.LIVE.running || (screen == Screen.TIMER && PhoneTimer.live(TodayStore.readTimer(this)));
         if (want == ambientOn) return;
+        if (!want && inAmbient) return; // let go once the wrist is up again, or the way out of ambient is never heard
         ambientOn = want;
         if (want) { ambient = newAmbient(); getLifecycle().addObserver(ambient); return; }
         // LET GO, not only unhooked (23 Dec 2026): the observer told that its screen has gone, or the watch keeps this app in
@@ -683,7 +686,7 @@ public class MainActivity extends ComponentActivity {
      * Start asks for it). Returns true when it started.
      */
     private boolean followPhoneStart() {
-        if (phoneStartFollow(WatchSync.busyScreen(screen.name(), true)) != WatchSync.FOLLOW_AUTO) return false;
+        if (phoneStartFollow(WatchSync.busyScreen(cardioIsHome && !choosing() ? "HOME" : screen.name(), true)) != WatchSync.FOLLOW_AUTO) return false;
         return joinPhoneStart();
     }
 
@@ -959,7 +962,7 @@ public class MainActivity extends ComponentActivity {
         int[] open = LiftFlow.openWarmupNumbers(x, state);
         if (open.length == 0) {
             // Nothing left to log: the phone saved them meanwhile. Said, never a silent tap.
-            Toast.makeText(this, "Already logged on your phone", Toast.LENGTH_SHORT).show();
+            toast("Already logged on your phone");
             showLog();
             return;
         }
@@ -1493,7 +1496,7 @@ public class MainActivity extends ComponentActivity {
             space(16);
         }
         line(48).add(head, savedSent ? FG : WatchStyle.WARN, 40, bold()).max(380);
-        name(detail, 34, 26, TERTIARY, 400, null, 0, 0);
+        name(detail, 52, 26, TERTIARY, 400, null, 0, 0);
         grow();
         outline(kept ? "Back" : "Done", 260, 80, 34, v -> { boolean on = cardioNext; cardioNext = false; if (on) showCardioStart(); else showHome(); });
         space(52);
