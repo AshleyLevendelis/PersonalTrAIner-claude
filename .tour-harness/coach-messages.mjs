@@ -23,7 +23,7 @@ const server = createServer((req, res) => {
 })
 await new Promise(r => server.listen(0, r))
 const port = server.address().port
-const DEBUG = 9547
+const DEBUG = 9777
 const chrome = spawn('/opt/pw-browsers/chromium', ['--headless=new', `--remote-debugging-port=${DEBUG}`, '--no-sandbox', '--disable-gpu', 'about:blank'], { stdio: 'ignore', env: { ...process.env, TZ: 'UTC' } })
 const wait = ms => new Promise(r => setTimeout(r, ms))
 let target

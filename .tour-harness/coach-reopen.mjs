@@ -27,13 +27,14 @@ const PID = '00000000-0000-4000-8000-00000000b007'
 const unprompted = `(window.__fakeDb?.chat_messages ?? []).filter(m => m.role === 'assistant' && m.action_data && m.action_data.source === 'reminder')`
 const onDay = day => ev(`JSON.stringify(${unprompted}.filter(m => { const t = new Date(m.created_at); const k = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); return k === '${day}' }).map(m => ({ id: m.id, c: m.content, moment: m.action_data.moment })))`).then(x => JSON.parse(x ?? '[]'))
 
-console.log('\n  A. THE EVENING BEFORE: THE APP IS OPEN AND THE COACH HAS SAID ITS HELLO')
+console.log('\n  A. THE EVENING BEFORE: THE APP IS OPEN AND THE COACH HAS TAKEN ITS TURN')
 await go('&slow=400&chat-yesterday&session-day')
-await until(() => ev(`${unprompted}.length`), v => v > 0, 200)
+// The turn has run once the facts it sends ahead are written.
+const turned = await until(() => ev(`(window.__fakeDb?.coach_moment_facts ?? []).some(r => !!r.days_ahead?.coach)`), v => v === true, 200)
 await wait(1500)
 const day1 = await ev(`window.__harnessToday ?? null`)
 const next = (() => { const [y, m, dd] = day1.split('-').map(Number); const t = new Date(y, m - 1, dd + 1, 12); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}` })()
-check('A1. the app has a day, and the coach has spoken once on it', /^\d{4}-\d\d-\d\d$/.test(day1 ?? '') && (await onDay(day1)).length === 1, { day1, rows: await onDay(day1) })
+check('A1. the app has a day, the coach has taken its turn on it and said at most one thing', turned === true && /^\d{4}-\d\d-\d\d$/.test(day1 ?? '') && (await onDay(day1)).length <= 1, { day1, rows: await onDay(day1) })
 
 console.log('\n  B. THE NEXT MORNING: THE SERVER\'S 8:00 REMINDER, THEN HE OPENS THE APP AT 8:05')
 // INPUTS, as the coach's server writes them (coach-reach-out): the reminder row with its marker, shortcut and answers.
