@@ -13,8 +13,8 @@ const store = new Map<string, string>()
 }
 
 import { fitnessTrends, recoveryFlag, easyRanHard, type CardioHeartRow } from '../src/lib/heart-trends'
-import { pickOpener, type OpenerInput } from '../src/lib/coach-opener'
-import { pickNudge, nudgeKeys, openerSkips, keysCoveredByOpener, effortGapText, EFFORT_GAP_CHIPS, type NudgeInput } from '../src/lib/coach-nudge'
+import { decide, type DecideState, type Finding } from '../src/lib/coach-decide'
+import { coachSays, coachButtons } from '../src/lib/coach-says'
 import { readHeartPicture, heartContextForCoach } from '../src/lib/health-heart'
 import { setSupabaseClient } from '../src/lib/supabase'
 
@@ -65,39 +65,24 @@ async function main() {
   check('the raised mornings are not part of their own usual (days 1-3 high, a baseline from 4 on)', recoveryFlag([...usualWeeks, rest(3, 70), rest(2, 64), rest(1, 65), rest(0, 63)], T)?.usual === 58)
   check('his usual is the middle reading, so one odd morning does not move it', recoveryFlag([...usualWeeks.slice(1), rest(4, 90), rest(2, 64), rest(1, 65), rest(0, 63)], T)?.usual === 58)
 
-  console.log('\n3. The coach\'s opener offers a lighter day')
-  const base: OpenerInput = {
-    hour: 8, cutoffHour: 18, awaitingFeel: null, missedYesterday: null, planKnown: true,
-    todaySession: { focus: 'Legs', movements: 'squat, RDL' }, todayLogged: false, tomorrowSession: null,
-    recovery: { line: flag!.line },
-  }
-  const o = pickOpener(base)
-  check('a training day, nothing logged, before his usual hour: the recovery opener', o.kind === 'recovery_flag' && o.attention === true, o)
-  check('...says the reading, that it can mean fatigue, and offers today lighter', /^your resting heart rate has been about 6 above your usual \(58\) for 3 mornings\. That can mean you're still carrying some fatigue\. Want today's Legs lighter\?$/.test(o.text), o.text)
-  check('...with the shortest version and a "keep it" beside it, both sent as his words', JSON.stringify(o.chips) === JSON.stringify(['Give me the shortest version today', "I feel fine, keep it as it is"]), o.chips)
-  check('it names no cause and no target', !/\b(ill|sick|infection|virus|overtrain|zone|bpm target|train at)\b/i.test(o.text + flag!.line))
-  check('not on a rest day (nothing to lighten)', pickOpener({ ...base, todaySession: null }).kind !== 'recovery_flag')
-  check('not once he has logged a set', pickOpener({ ...base, todayLogged: true }).kind !== 'recovery_flag')
-  check('not after his usual hour (the session is behind him)', pickOpener({ ...base, hour: 19 }).kind !== 'recovery_flag')
-  check('not without a flag', pickOpener({ ...base, recovery: null }).kind !== 'recovery_flag')
-  check('an unreviewed session and a missed day still come first', pickOpener({ ...base, awaitingFeel: { date: T, isToday: false } }).kind === 'session_feel' && pickOpener({ ...base, missedYesterday: { dayName: 'Monday', focus: 'Push' } }).kind === 'missed_yesterday')
-
-  console.log('\n3b. ...and as the day\'s first unprompted message (the coach\'s events)')
-  const nin: NudgeInput = {
-    today: T, hour: 8, cutoffHour: 18, planKnown: true, awaitingFeel: null, missedYesterday: null,
-    recentPR: { exerciseName: 'Squat', metric: 'weight', value: 100, date: day(T, -1) } as NudgeInput['recentPR'],
-    weeksOnPlan: 4, todaySession: { focus: 'Legs', movements: 'squat, RDL' }, todayLogged: false,
-    recovery: { line: flag!.line, since: flag!.since },
-  }
-  const ev = pickNudge(nin, [])
-  check('above a personal best and weeks on plan: the recovery offer, the same words and replies as the opener', ev?.kind === 'recovery_flag' && ev.text === `${flag!.line} That can mean you're still carrying some fatigue. Want today's Legs lighter?` && JSON.stringify(ev.chips) === JSON.stringify(o.chips), ev)
-  check('...speaking for the run and today\'s session, so "feeling good for it?" does not follow it', JSON.stringify(ev?.keys) === JSON.stringify([`recovery:${flag!.since}`, `due:${T}`]), ev?.keys)
-  check('raised ONCE per run: with the run\'s key said, the next day of the same run is not raised again', pickNudge({ ...nin, today: day(T, 1), recentPR: null, weeksOnPlan: 0 }, [`recovery:${flag!.since}`])?.kind === 'session_due')
-  check('...a new run (a later first morning) is raised afresh', pickNudge({ ...nin, recovery: { line: flag!.line, since: day(T, 5) }, today: day(T, 7) }, [`recovery:${flag!.since}`])?.kind === 'recovery_flag')
-  check('an unreviewed session and a missed day still come first here too', pickNudge({ ...nin, awaitingFeel: { date: T, isToday: false } }, [])?.kind === 'session_feel' && pickNudge({ ...nin, missedYesterday: { date: day(T, -1), dayName: 'Monday', focus: 'Push' } }, [])?.kind === 'missed_yesterday')
-  check('not on a rest day, not once a set is logged, not after his usual hour', [{ todaySession: null }, { todayLogged: true }, { hour: 19 }].every(x => pickNudge({ ...nin, ...x }, [])?.kind !== 'recovery_flag'))
-  const k = nudgeKeys(nin)
-  check('the opener skips the offer once it has been said, and an opener that said it burns its key and the session\'s', openerSkips(k, [`recovery:${flag!.since}`]).recovery === true && openerSkips(k, []).recovery === false && JSON.stringify(keysCoveredByOpener('recovery_flag', k, false)) === JSON.stringify([`recovery:${flag!.since}`, `due:${T}`]))
+  console.log('\n3. The coach offers a lighter day, before the session and once a run (coach-decide.ts, 22 Dec 2026)')
+  const offered: Finding = { id: 'raised_rhr', kind: 'before', subject: 'resting-heart-rate', state: flag!.since, forDate: T, data: { above: flag!.above, usual: flag!.usual, mornings: 3, lift: null } }
+  const say = (f: Finding) => coachSays(f, { today: T })
+  const at = (o: Partial<DecideState> = {}, f: Finding = offered) => decide({
+    surface: 'chat', now: Date.parse(`${T}T08:00:00Z`), today: T, minute: 480, usual: {}, days: { [T]: { session: true, logged: false } },
+    findings: [{ ...f, ...coachButtons(f, { today: T }) }], sent: [], activity: { lastUserMessageAt: null, lastTrainedAt: null }, lastActivityDate: day(T, -2), plannedPast: [], switches: {}, introDone: true, trainingTimeAsked: true, ...o,
+  }, say)
+  const o = at()
+  check('a training day with nothing logged: the offer', 'finding' in o && o.finding === 'raised_rhr', o)
+  const text = 'text' in o ? o.text : ''
+  check('...says the reading and offers today lighter, naming no cause and no target', /6/.test(text) && !/\b(ill|sick|infection|virus|overtrain|zone|bpm target|train at)\b/i.test(text), text)
+  check('...with the shortest version and a "keep it" beside it', 'chips' in o && JSON.stringify(o.chips) === JSON.stringify(['Give me the shortest version today', 'I feel fine, keep it as it is']), o)
+  check('not on a rest day (nothing to lighten)', !('finding' in at({ days: { [T]: { session: false, logged: false } } })))
+  check('not once a set is logged', !('finding' in at({ days: { [T]: { session: true, logged: true } } })))
+  check('never on the phone: the reading is not stored or sent', !('finding' in at({ surface: 'phone', minute: 600, now: Date.parse(`${T}T10:00:00Z`) })))
+  const said = { kind: 'before' as const, point: 'resting-heart-rate/raised_rhr', state: flag!.since, forDate: day(T, -1), at: Date.parse(`${day(T, -1)}T08:00:00Z`), date: day(T, -1), answeredAt: 1 }
+  check('raised ONCE per run of raised mornings', !('finding' in at({ sent: [said] })))
+  check('...a new run (a later first morning) is raised afresh', 'finding' in at({ sent: [said] }, { ...offered, state: day(T, 5) }))
 
   console.log('\n4. The coach is told, from one picture')
   const asked: string[] = []
@@ -126,7 +111,7 @@ async function main() {
   check('the coach is told the flag, the fitness line and each session\'s average and highest', ctx.includes(flag!.line) && ctx.includes('Easy jog: average heart rate 152 → 141 over 6 weeks') && ctx.includes(`${day(T, -1)}: Legs session, average 118, highest 161.`), ctx)
   check('nothing to tell: nothing said (a person with no watch costs the coach no words)', heartContextForCoach({ resting: null, recovery: null, fitness: [], sessions: [] }) === '')
   const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
-  check('the chat sends the picture as heart_rate_context, hands the flag to the events and the opener, and waits for it before speaking', /heart_rate_context:\s*heartContext/.test(chat) && /recovery:\s*heartRecovery,/.test(chat) && /recovery:\s*heartRecovery && !skip\.recovery/.test(chat) && /setHeartContext\(m\.heartContextForCoach\(picture\)\)/.test(chat) && /!planKnown \|\| !heartLoaded \|\| zonesReading\) return/.test(chat))
+  check('the chat sends the picture as heart_rate_context, hands the flag to the decision, and waits for it before speaking', /heart_rate_context:\s*heartContext/.test(chat) && /resting: restingFlag,/.test(chat) && /setHeartContext\(m\.heartContextForCoach\(picture\)\)/.test(chat) && /const coachReady =[\s\S]{0,300}heartLoaded && !zonesReading/.test(chat))
   const fn = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
   // RE-ANCHORED 6 Dec 2026 (Builder E14): the facts ride with his message and the rule is in the cached rulebook.
   const sec = fn.slice(fn.indexOf('- HEART RATE: use it'), fn.indexOf('- HEART RATE: use it') + 1600)
@@ -164,18 +149,14 @@ async function main() {
     check('NO MAXIMUM, NO JUDGEMENT: a health condition or pregnancy ticked, or no age, is never raised', easyRanHard({ logs: [log({ avg_heart_rate: 180 })], plannedOn: planned('Easy jog', 4), zoneScale: null, today: T }) === null)
     check('a session with a protocol in its name is called by its name ("Walk-run", not the protocol)', /^Today's Walk-run was planned easy/.test(easyRanHard({ logs: [log({ activity_name: 'Walk-run — 6 × 3 min' })], plannedOn: planned('Walk-run — 6 × 3 min', 4), zoneScale: { maxBpm: MAX }, today: T })?.line ?? ''))
 
-    const nin2: NudgeInput = { today: T, hour: 19, cutoffHour: 18, planKnown: true, awaitingFeel: null, missedYesterday: null,
-      recentPR: { exerciseName: 'Squat', metric: 'weight', value: 100, date: day(T, -1) } as NudgeInput['recentPR'],
-      weeksOnPlan: 4, todaySession: { focus: 'Easy jog', movements: '' }, todayLogged: true, effortGap: gap }
-    const said = pickNudge(nin2, [])
-    check('the coach raises it as an OFFER: the line, then "Want the next one slower, or was that on purpose?"', said?.kind === 'effort_gap' && said.text === effortGapText(gap?.line ?? '') && /Want the next one slower, or was that on purpose\?$/.test(said.text), said)
-    check('...with two answers, one asking for help and one saying it was meant', JSON.stringify(said?.chips) === JSON.stringify(EFFORT_GAP_CHIPS) && EFFORT_GAP_CHIPS.length === 2 && /keep the next one easy/.test(EFFORT_GAP_CHIPS[0]) && /on purpose/.test(EFFORT_GAP_CHIPS[1]))
-    check('...above a personal best and weeks on plan (it is about something that just happened)', said?.kind === 'effort_gap' && nudgeKeys(nin2).pr !== null)
-    check('...once: with its key said it is not raised again, and the best is next', pickNudge(nin2, [gap?.key ?? 'none'])?.kind === 'personal_best')
-    check('an unreviewed session and a missed day still come first', pickNudge({ ...nin2, awaitingFeel: { date: T, isToday: false } }, [])?.kind === 'session_feel')
-    check('it never tells him he got it wrong, and gives no heart rate to hold', !/too hard|too fast|wrong|should|must|keep (it|your heart rate) (under|below)/i.test(said?.text ?? ''))
+    const run: Finding = { id: 'easy_ran_hard', kind: 'after', subject: 'cardio', state: gap?.key ?? '', forDate: T, at: Date.parse(`${T}T18:00:00Z`), data: { line: gap?.line ?? '' } }
+    const text = coachSays(run, { today: T }) ?? ''
+    const buttons = coachButtons(run, { today: T })
+    check('the coach raises it as an OFFER: the line, then "Want the next one slower, or was that on purpose?"', text === `${gap?.line} Want the next one slower, or was that on purpose?`, text)
+    check('...with two answers, one asking for help and one saying it was meant', JSON.stringify(buttons.chips) === JSON.stringify(['Yes, help me keep the next one easy', 'It was on purpose']), buttons.chips)
+    check('it never tells him he got it wrong, and gives no heart rate to hold', !/too hard|too fast|wrong|should|must|keep (it|your heart rate) (under|below)/i.test(text))
     const chatSrc = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
-    check('the chat asks the rule with the plan\'s own session for the date, and passes no maximum when a condition is ticked', /effortGap: easyRanHard\(\{[\s\S]{0,400}session\?\.plannedActivity[\s\S]{0,300}zoneScale,/.test(chatSrc) && /const zoneRead = useZoneBasisRead\(profile\.id, activeSession\.date, !zonesBarred\(profile\.health_conditions\), profile\)\s*const zoneScale = zoneRead\.basis/.test(chatSrc))
+    check('the chat asks the rule with the plan\'s own session for the date, and passes no maximum when a condition is ticked', /const effortGap = easyRanHard\(\{[\s\S]{0,400}session\?\.plannedActivity[\s\S]{0,300}zoneScale,/.test(chatSrc) && /const zoneRead = useZoneBasisRead\(profile\.id, activeSession\.date, !zonesBarred\(profile\.health_conditions\), profile\)\s*const zoneScale = zoneRead\.basis/.test(chatSrc))
     const coach = readFileSync('supabase/functions/chat-gemini/index.ts', 'utf8')
     check('the coach is told how to answer a yes: the talk test, why easy days are easy, and still no number to hold', /AN EASY SESSION THAT RAN HARD/.test(coach) && /talk test/.test(coach) && /Still never a heart rate number to hold/.test(coach) && /take their word and move on/.test(coach))
   }

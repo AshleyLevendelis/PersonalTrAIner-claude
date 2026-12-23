@@ -152,7 +152,7 @@ async function main() {
     check('...while HIS message goes as typed (the quote is never added to it)', /message: userMessage,/.test(call))
     const persist = src.slice(src.indexOf('const persistUserMessage'), src.indexOf('const persistUserMessage') + 1200)
     check('the quote is saved with the reply', /action_data: replyActionData\(sent\.replyTo\)/.test(persist))
-    check('a chip answers the newest message: it closes a reply strip', /const handleQuickReply[\s\S]{0,300}setReplyingTo\(null\)/.test(src))
+    check('a chip answers the newest message: it closes a reply strip', /const handleQuickReply[\s\S]{0,2500}?setReplyingTo\(null\)\s*\n\s*setInput\(text\)/.test(src))
     const prompt = readFileSync(join(ROOT, 'supabase/functions/chat-gemini/index.ts'), 'utf8')
     check('the coach is told what the marker means (needs the chat-gemini deploy)', prompt.includes(REPLY_MARKER))
   }

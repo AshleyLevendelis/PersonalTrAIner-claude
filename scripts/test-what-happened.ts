@@ -21,7 +21,11 @@ import { readFileSync, existsSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
 import { classifyDay, countsTowardWeekTally } from '../src/hooks/useTrainingWeek'
-import { missedYesterdayFrom, pickOpener, type OpenerInput } from '../src/lib/coach-opener'
+import { missedYesterdayFrom } from '../src/lib/coach-opener'
+import { coachSays, coachButtons } from '../src/lib/coach-says'
+import { addDays } from '../src/lib/session-move'
+
+const TUE_OF = (monday: string) => addDays(monday, 1)
 import type { WorkoutDay } from '../src/lib/types'
 import { dayVerbs, type DayVerbInput } from '../src/lib/day-verbs'
 
@@ -73,14 +77,12 @@ console.log('\n2. The coach stops asking about a miss it has been told, and offe
 const days = [{ date: MON, dayName: 'Monday', state: 'missed' }]
 check('an inferred miss yesterday is raised', missedYesterdayFrom(days, MON, [{ day: 'Monday', focus: 'Push' }])?.focus === 'Push')
 check('a DECLARED miss yesterday is not raised again', missedYesterdayFrom([{ ...days[0], markedMissed: true }], MON, [{ day: 'Monday', focus: 'Push' }]) === null)
-const base: OpenerInput = { hour: 9, cutoffHour: 21, awaitingFeel: null, missedYesterday: { dayName: 'Monday', focus: 'Push' }, planKnown: true, todaySession: null, todayLogged: false, tomorrowSession: null } as unknown as OpenerInput
-const opener = pickOpener(base)
-check('the opener offers "Mark it missed"', opener.chips.includes('Mark it missed'), opener.chips)
-check('...and a rest as a separate, honest choice', opener.chips.includes('Call it a rest day'), opener.chips)
-check('...and no longer offers rest as the ONLY alternative to training', !opener.chips.some(c => /call yesterday a rest day/i.test(c)), opener.chips)
-check('...still no drama', /no drama/.test(opener.text), opener.text)
-const nudge = strip(read('src/lib/coach-nudge.ts'))
-check('the nudge offers the same three', /'Mark it missed'/.test(nudge) && /'Call it a rest day'/.test(nudge) && !/Call yesterday a rest day/.test(nudge))
+// The coach's "isn't logged" message (coach-says.ts, 22 Dec 2026): its buttons, and never for a day they declared missed.
+const asks = coachButtons({ id: 'not_logged', forDate: MON, data: { session: 'Push' } }, { today: TUE_OF(MON) })
+check('the question offers logging it, moving it or letting it go', JSON.stringify(asks.chips) === JSON.stringify(['I did it', 'Move it', 'Let it go']), asks)
+check('...with no drama and no "you missed"', !/you missed|you skipped/i.test(coachSays({ id: 'not_logged', forDate: MON, data: { session: 'Push' } }, { today: TUE_OF(MON) }) ?? 'you missed'))
+const coachApp = strip(read('src/lib/coach-app.ts'))
+check('a declared miss is never asked about: the day is not handed to the findings or the decision', /const days: DaysHeld = Object\.fromEntries\(Object\.entries\(held9\)\.map\(\(\[d, day\]\) => \[d, missed\(d\) \? null : day\]\)\)/.test(coachApp) && /session: !!s && !missed\(d\)/.test(coachApp))
 
 // ---------------------------------------------------------------------------
 console.log('\n3. One writer per column')

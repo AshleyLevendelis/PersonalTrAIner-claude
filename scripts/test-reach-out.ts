@@ -12,9 +12,9 @@ import { reachOutReads } from '../supabase/functions/_shared/reach-out-reads'
 import { localParts } from '../src/lib/coach-decide'
 import { FakeDb, type FakeRow } from './sim-users/fake-db'
 import { fakeRest } from './coach-month/fake-rest'
-import { coachMessage } from '../src/lib/coach-voice'
 
-const appNotification = (k: string) => coachMessage(k, { weekDone: 0, weekPlanned: 1, mealsLogged: 0 })
+// Any words a push carries: the service worker shows what it is given.
+const appNotification = (k: string) => `The coach's words about ${k}.`
 
 let failures = 0
 let ran = 0

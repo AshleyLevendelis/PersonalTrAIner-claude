@@ -15,7 +15,7 @@ import { seededRngFromKey } from '../src/lib/seeded-random'
 import { CLASS_DAY_LIFT_WORDS } from '../src/lib/coach-voice'
 import { dayBriefOf } from '../src/lib/days-ahead'
 import { buildDaysAround } from '../src/lib/days-around'
-import * as browser from '../src/lib/coach-moments'
+import { beforeFindings } from '../src/lib/coach-findings'
 import { buildCtx } from './standards-panel/run'
 import { PERSONAS } from './standards-panel/personas'
 import { buildProfile, comboKey, generateAllCombinations } from './quality-grid'
@@ -137,15 +137,18 @@ console.log('\n[4] The coach')
   const easyCombat: ConcurrentActivity[] = [{ name: 'Boxing', days: ['Tuesday'], intensity: 0.4, movement_demands: ['striking'] }]
   const easyBrief = dayBriefOf(squat, 'Tuesday', easyCombat)
   check('4b. ...an easy combat class (leg-taxing, not hard) is not marked', easyBrief.hardActivities.includes('Boxing') && !easyBrief.withHeavyLegsByDesign, easyBrief)
-  const ahead = (b: object, y: object | null = null) => ({ asOf: '2026-12-22', days: { '2026-12-22': b, ...(y ? { '2026-12-21': y } : {}) } })
-  for (const [label, mod] of [['the app', browser]] as const) {
-    const same = mod.aheadFacts(ahead(brief), '2026-12-22')
-    check(`4c. ${label}: a hard class the same day as heavy legs is no clash`, !!same.todaySession && same.clash === null, same.clash)
-    const easy = mod.aheadFacts(ahead(easyBrief), '2026-12-22')
-    check(`4d. ${label}: an easy leg-taxing class the same day still is`, easy.clash?.when === 'today' && easy.clash.activity === 'Boxing', easy.clash)
-    const after = mod.aheadFacts(ahead({ ...brief, hardActivities: [], withHeavyLegsByDesign: undefined }, { session: null, hardActivities: ['Muay Thai'] }), '2026-12-22')
-    check(`4e. ${label}: heavy legs the day after a hard class still is a clash`, after.clash?.when === 'yesterday', after.clash)
+  // The coach's clash (coach-findings.ts, 22 Dec 2026), asked of Tuesday's squat day.
+  const clash = async (classes: ConcurrentActivity[]) => {
+    const found = await beforeFindings({ profileId: 'p', today: '2026-12-22', liveWeek: 1, liveWeekPlan: [], mesocycle: [], planCreatedAt: undefined, currentWeek: undefined, profile: { concurrent_activities: classes } as never, trainedDates: [] },
+      { days: { '2026-12-22': squat }, recentSets: [] })
+    return found.find(f => f.id === 'class_clash')?.data as { when?: string; activity?: string } | undefined
   }
+  const same = await clash(MT(['Tuesday']))
+  check('4c. a hard class the same day as heavy legs is no clash', !same, same)
+  const easy = await clash(easyCombat)
+  check('4d. an easy leg-taxing class the same day still is', easy?.when === 'same_day' && easy.activity === 'Boxing', easy)
+  const after = await clash(MT(['Monday']))
+  check('4e. heavy legs the day after a hard class still is a clash', after?.when === 'day_before' && after.activity === 'Muay Thai', after)
   const around = (cls: ConcurrentActivity[]) => buildDaysAround([
     { date: '2026-12-21', weekday: 'Monday', day: null, deload: false },
     { date: '2026-12-22', weekday: 'Tuesday', day: squat, deload: false },

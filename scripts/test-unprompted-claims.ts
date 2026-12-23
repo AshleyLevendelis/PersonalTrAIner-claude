@@ -14,8 +14,15 @@
  */
 import { readFileSync } from 'node:fs'
 import { checkCoachLine, writeOpener } from '../supabase/functions/_shared/reminder-writer'
-import type { MomentFacts } from '../src/lib/coach-moments'
-import { coachMessage } from '../src/lib/coach-voice'
+// What a written line is about, as the checks are told it.
+interface MomentFacts {
+  name: string; localHour: number; loggedToday: boolean; weekSessionsDone?: number; weekSessionsPlanned?: number
+  todaySession?: { name: string; lift: string | null; weight: string | null; exercises?: ReturnType<typeof cardExercisesOf> } | null
+  clash?: { activity: string; when: 'today' | 'yesterday'; lift: string | null } | null
+  pattern?: { kind: 'stuck_lift'; lift: string; weight: string; sessions: number } | { kind: 'too_hard'; times: number } | null
+  weekBests?: { lift: string; best: string }[]
+  [key: string]: unknown
+}
 import { strayTrainingWord, unfoundedPraise, readTrainingFacts } from '../supabase/functions/_shared/plan-names-claim'
 import { namesInventedCause, withoutInventedCause, heRaisedStall } from '../supabase/functions/_shared/dose-claim'
 import { stuckLifts, heldByPlanLifts, prescriptionLookup } from '../src/lib/coach-patterns'
@@ -42,7 +49,8 @@ const why = (t: string, key: string, f: MomentFacts) => {
   const training = ABOUT_TODAY.includes(key) ? { session: f.todaySession?.name ?? null, exercises: f.todaySession?.exercises ?? [], extra: [f.clash?.activity] }
     : key === 'pattern_spotted' ? { extra: [lift] } : key === 'week_review' ? { extra: [...bests, lift] } : {}
   const win = key === 'week_review' && (bests.length > 0 || onPlan) ? [...bests, ...(bests.length ? ['best'] : []), ...(onPlan ? ['week', 'session'] : [])] : null
-  const fixed = coachMessage(key, { name: f.name, weekDone: f.weekSessionsDone, weekPlanned: f.weekSessionsPlanned, mealsLogged: 0, session: f.todaySession ?? null, clash: f.clash ?? null, pattern: p ?? null, weekBests: f.weekBests ?? [] })
+  // The app's own sentence the written one is held against: the facts, in plain words.
+  const fixed = [`Hey ${f.name},`, ...(ABOUT_TODAY.includes(key) ? [f.todaySession?.name, f.todaySession?.lift] : []), p && p.kind === 'stuck_lift' ? `${p.weight} ${p.sessions} sessions` : '', f.todaySession?.weight, f.clash?.activity, lift, ...(f.weekBests ?? []).map(b => `${b.lift} ${b.best}`), f.weekSessionsPlanned ? `${f.weekSessionsDone} of ${f.weekSessionsPlanned} sessions this week` : ''].filter(Boolean).join(' ')
   const r = checkCoachLine(t, { fixed, partOfDay: f.localHour < 12 ? 'morning' : f.localHour < 17 ? 'afternoon' : 'evening', trainedToday: f.loggedToday, training, win })
   return r.ok ? null : r.why
 }
@@ -166,7 +174,7 @@ async function main() {
   check('a video asked for as "it" still gets the exercise named, in the first sentence (exam run of 3 Dec 2026)', /NAME IT EVEN WHEN THEY SAID "it" OR "that"[^\n]*first sentence/.test(idx) && !/NAME IT EVEN WHEN[^\n]*assault bike/i.test(idx))
   check('the opener mode reads the phone\'s card', /training: readTrainingFacts\(o\.training\)/.test(idx) && /win: openerWin\(fixed\)/.test(idx))
   const ca = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
-  check('the chat sends today\'s card with the opener, and the held lifts with a message', /opener: \{ fixed, question, training: \{ session: todayPlan\?\.focus \?\? null, exercises: \(await import\('@\/lib\/days-ahead'\)\)\.cardExercisesOf\(todayPlan\) \} \}/.test(ca) && /held_lifts: heldByPlanLifts\(/.test(ca))
+  check('the chat sends the held lifts with a message', /held_lifts: heldByPlanLifts\(/.test(ca))
   const da = strip(readFileSync('src/lib/days-ahead.ts', 'utf8'))
   check('Home sends every exercise on the card ahead', /exercises: cardExercisesOf\(day\)/.test(da))
   const sp = strip(readFileSync('supabase/functions/chat-gemini/stock-phrases.ts', 'utf8'))

@@ -26,7 +26,7 @@
 // on screen may say what today is.
 // ---------------------------------------------------------------------------
 import { readFileSync } from 'fs'
-import { pickOpener, PLAN_UNKNOWN_TEXT, type OpenerInput } from '../src/lib/coach-opener'
+import { emptyChatGreeting } from '../src/lib/coach-opener'
 import type { UserProfile, WorkoutDay, MesocycleWeek } from '../src/lib/types'
 
 let failures = 0
@@ -40,62 +40,15 @@ const stripComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 
 // ---------------------------------------------------------------------------
-console.log('\n[1] One sentence for "the plan is not here", not two')
+console.log('\n[1] The empty chat\'s greeting claims nothing about today')
 // ---------------------------------------------------------------------------
-const base: OpenerInput = {
-  hour: 9, cutoffHour: 18, awaitingFeel: null, missedYesterday: null,
-  planKnown: false, todaySession: null, todayLogged: false, tomorrowSession: null,
-}
-const unknown = pickOpener(base)
-check('pickOpener returns the shared constant, not its own copy of the words',
-  unknown.text === PLAN_UNKNOWN_TEXT, { text: unknown.text, constant: PLAN_UNKNOWN_TEXT })
-check('and the kind says so', unknown.kind === 'plan_unknown', unknown.kind)
-check('the shared sentence claims nothing about today',
-  !/rest day|today|recovery|session/i.test(PLAN_UNKNOWN_TEXT), PLAN_UNKNOWN_TEXT)
-check('it is not empty — silence is not an opener', PLAN_UNKNOWN_TEXT.trim().length > 0)
-// RE-ANCHORED 17 Sep 2026, when the ordinary day became a rotation (Ashley's
-// ruling: the coach must stop opening every conversation with the workout).
-// This used to assert the KIND — that a loaded rest day is literally
-// 'rest_day' — which is a mechanism, and the mechanism moved. The property it
-// exists to protect is the 7 Sep bug: a plan that has NOT loaded must never be
-// mistaken for a real rest day. Pinned on that instead, both ways.
-const loadedRest = pickOpener({ ...base, planKnown: true })
-check('a plan that has not loaded and a genuine rest day are not the same opener',
-  loadedRest.kind !== unknown.kind, { loaded: loadedRest.kind, unknown: unknown.kind })
-check('...and neither of them claims a rest day while the plan is unknown',
-  !/rest day/i.test(unknown.text), unknown.text)
-// AND THE REST-DAY LINE IS STILL REACHABLE — the rotation defers it, it does
-// not delete it. Without this, silently losing the line entirely would pass.
-check('...while a genuine rest day still gets its own line once the rotation reaches it',
-  pickOpener({ ...base, planKnown: true, lastOrdinaryKind: 'noticed' }).kind === 'rest_day',
-  pickOpener({ ...base, planKnown: true, lastOrdinaryKind: 'noticed' }).kind)
-check('...which an unloaded plan can never produce, at any point in the rotation',
-  (['check_in', 'noticed', 'session'] as const).every(k => pickOpener({ ...base, lastOrdinaryKind: k }).kind === 'plan_unknown'),
-  (['check_in', 'noticed', 'session'] as const).map(k => pickOpener({ ...base, lastOrdinaryKind: k }).kind))
-
-// ---------------------------------------------------------------------------
-console.log('\n[2] The synchronous greeting — the bubble she actually saw')
-// ---------------------------------------------------------------------------
-const chatUi = readFileSync('src/components/ChatAssistant.tsx', 'utf8')
-const chatCode = stripComments(chatUi)
-
-const detailFn = chatCode.match(/const initialGreetingDetail = \(\): string => \{[\s\S]*?\n  \}/)?.[0] ?? ''
-check('initialGreetingDetail is still findable', detailFn.length > 0)
-check('it returns the shared plan-unknown sentence on an empty plan',
-  /if \(exercisePlan\.length === 0\) return PLAN_UNKNOWN_TEXT/.test(detailFn), detailFn.slice(0, 200))
-// ORDER IS THE WHOLE POINT: the guard has to come before the `find`, or the
-// rest-day fallback below it is reached exactly as before.
-const guardAt = detailFn.indexOf('PLAN_UNKNOWN_TEXT')
-// THE TODAY LOOKUP, whichever plan it searches: since 29 Oct 2026 it is the live week (`greetDays.find`), not
-// `exercisePlan.find`, and the property is the order, not the variable's name.
-const findAt = detailFn.search(/\w+\.find\(d => d\.day === dayName\)/)
-const restAt = detailFn.indexOf('rest day on your plan')
-check('the guard is reached BEFORE the plan is searched',
-  guardAt >= 0 && findAt >= 0 && guardAt < findAt, { guardAt, findAt })
-check('...and before the rest-day fallback it protects',
-  guardAt >= 0 && restAt >= 0 && guardAt < restAt, { guardAt, restAt })
-check('the constant comes from coach-opener, so the two bubbles cannot drift',
-  /import \{[^}]*PLAN_UNKNOWN_TEXT[^}]*\} from '@\/lib\/coach-opener'/.test(chatCode))
+// Since 22 Dec 2026 the greeting never names a session or a rest day, loaded plan or not, so the 7 Sep bug (a rest
+// day announced before the plan arrived) has nothing left to say.
+check('no rest day, no session, no question about one, at any hour', [0, 8, 14, 20].every(h => !/rest day|today|recovery|session|workout/i.test(emptyChatGreeting(h))))
+check('it is not empty', emptyChatGreeting(9).trim().length > 0)
+const chatCode = stripComments(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
+check('the chat greets with it and builds nothing about today into it',
+  /const buildInitialGreeting = \(\): string => `\$\{greetName\(\)\} — \$\{emptyChatGreeting\(getAppNow\(profile\.id\)\.getHours\(\)\)\}`/.test(chatCode))
 
 // ---------------------------------------------------------------------------
 console.log('\n[3] The opener recognises itself by what was seeded, not by a rebuild')

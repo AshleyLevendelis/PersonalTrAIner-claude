@@ -7,8 +7,7 @@ import fs from 'fs'
 import { classifyDay, countsTowardWeekTally } from '../src/hooks/useTrainingWeek'
 import { GLYPH, STATE_LABEL } from '../src/lib/week-glyphs'
 import { isPausedOn, setPlanPausedSince, planPausedSince, PAUSE_WORDS } from '../src/lib/plan-pause'
-import * as appMoments from '../src/lib/coach-moments'
-import { pickUnprompted } from '../src/lib/coach-nudge'
+import { decide, type DecideState } from '../src/lib/coach-decide'
 import { RED_FLAG_WORDS } from '../src/lib/red-flag'
 import type { WorkoutDay } from '../src/lib/types'
 
@@ -56,17 +55,18 @@ console.log('\n1. A paused day is neither due nor missed')
 
 console.log('\n2. Nothing unprompted while paused')
 {
-  const F = { localHour: 9, awaitingFeel: false, plannedToday: true, loggedToday: false, missedYesterday: false, daysSinceAnyLog: 0, blockJustEnded: false, beatTargetPending: false }
-  check('no reminder, comeback or nudge in the app while paused; they return on resume (the server: test:reach-out)',
-    [appMoments].every(m => m.momentsToRaise(F as never, { plan_paused_since: '2026-11-12' }, 0).length === 0 && m.momentsToRaise(F as never, {}, 0).length > 0 && m.momentsToRaise({ ...F, plannedToday: false, daysSinceAnyLog: 4 } as never, { plan_paused_since: '2026-11-12' }, 0).length === 0))
+  const decideFor = (o: Partial<DecideState>) => decide({
+    surface: 'chat', now: Date.parse('2026-11-16T12:00:00Z'), today: '2026-11-16', minute: 720, usual: {}, days: { '2026-11-16': { session: true, logged: false } },
+    findings: [{ id: 'protein_low', kind: 'other', subject: 'protein', state: 'w' }], sent: [], activity: { lastUserMessageAt: null, lastTrainedAt: null },
+    lastActivityDate: '2026-11-15', plannedPast: [], switches: {}, introDone: true, trainingTimeAsked: true, ...o,
+  }, f => (f.id === 'red_flag_checkin' ? String(f.data?.text) : 'A fact.'))
+  const checkIn = { id: 'red_flag_checkin' as const, kind: 'red_flag_checkin' as const, subject: 'red-flag', state: '1', data: { text: 'how are you?' } }
+  const hour = (h: number) => ({ minute: h * 60, now: Date.parse(`2026-11-16T${String(h).padStart(2, '0')}:00:00Z`) })
+  check('nothing unprompted while paused, and messages return on resume (the server: test:reach-out)', 'silent' in decideFor({ paused: true, ...hour(18) }) && 'finding' in decideFor(hour(18)))
+  check('...except the one check-in after a red flag', (decideFor({ paused: true, redFlagCheckIn: checkIn }) as { text?: string }).text === 'how are you?')
   check('...the server reads the pause off the profile with the settings, and hands it to the decision', /pausedSince: typeof row\?\.plan_paused_since === 'string'/.test(read('supabase/functions/_shared/reach-out-reads.ts')) && /paused: !!settings\.pausedSince,/.test(read('supabase/functions/_shared/reach-out.ts')))
-  const base = { now: Date.parse('2026-11-16T10:00:00Z'), today: '2026-11-16', cap: 3, unpromptedToday: 0, lastUnpromptedAt: 0, momentsSaidToday: [], said: [], greeting: 'Hey',
-    event: { kind: 'due', text: 'Ready?', chips: [], keys: ['due:x'] } as never, hello: () => ({ text: 'Hey — morning!', chips: [] }), moments: [] }
-  check('the chat says nothing unprompted while paused, not even the hello', pickUnprompted({ ...base, paused: true }) === null && pickUnprompted(base) !== null)
-  const checkIn = { text: 'how are you?', chips: [], key: 'rf:1' }
-  check('...except the one check-in after a red flag', pickUnprompted({ ...base, paused: true, redFlag: { mode: 'checkin', checkIn } })?.text === 'how are you?')
   const chat = read('src/components/ChatAssistant.tsx')
-  check('...and the chat hands both the pause', /plan_paused_since: profile\.plan_paused_since \?\? null \}, now\)/.test(chat) && /paused: !!profile\.plan_paused_since,/.test(chat))
+  check('...and the chat hands the pause to the facts and to the decision', /quiet: paused \|\| flagMode === 'quiet',/.test(chat) && /paused: !!\(profile\.plan_paused_since \?\? row\?\.plan_paused_since\),/.test(read('src/lib/coach-app.ts')))
 }
 
 console.log('\n3. One function pauses and resumes, from every surface')

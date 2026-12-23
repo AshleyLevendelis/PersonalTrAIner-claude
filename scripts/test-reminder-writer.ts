@@ -128,12 +128,12 @@ async function main() {
       && /JSON\.stringify\(\{ opener: written\?\.by === "coach" \? written\.text : null, \.\.\.\(written \? writtenDetail\(written\)/.test(chatFn))
   check('...after the spending cap, like every other request', chatFn.indexOf('const cap = await checkSpendCap(') > 0 && chatFn.indexOf('const cap = await checkSpendCap(') < chatFn.indexOf('if (body?.mode === "opener")'))
   const chatUi = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
-  check('the chat asks with the fixed opener and the buttons\' question, and waits a few seconds at most',
-    /askCoachOpener\(content, chips \? openerQuestion\(content\) : null, !!chips\)/.test(chatUi)
-      && /setTimeout\(\(\) => \{ controller\.abort\(\); done\(fixedBecause\('timeout'\)\) \}, OPENER_COACH_WAIT_MS\)/.test(chatUi) && /await Promise\.race\(\[ask, late\]\)/.test(chatUi) && /const OPENER_COACH_WAIT_MS = 4500\b/.test(chatUi))
-  check('...an opener with buttons and no question is never handed to the coach', /if \(needsQuestion && !question\) return fixedBecause\(/.test(chatUi))
-  check('...and it shows the coach\'s words only while the chat is untouched, else keeps what is there',
-    /prev\.length === 1 && prev\[0\]\.role === 'assistant' && prev\[0\]\.content === seededGreetingRef\.current\s*\?\s*\[\{ role: 'assistant', content: coach \?\? content/.test(chatUi))
+  check('the chat asks with the fact, and waits a few seconds at most',
+    /body: JSON\.stringify\(\{ mode: 'moment', moment: \{ finding, \.\.\.on, name:/.test(chatUi)
+      && /setTimeout\(\(\) => \{ controller\.abort\(\); done\(fixed\('timeout'\)\) \}, OPENER_COACH_WAIT_MS\)/.test(chatUi) && /await Promise\.race\(\[ask, late\]\)/.test(chatUi) && /const OPENER_COACH_WAIT_MS = 4500\b/.test(chatUi))
+  check('...and the coach\'s server answers it with the checked words, or none',
+    /if \(body\?\.mode === "moment"\)/.test(chatFn) && /await writeMoment\(\{[\s\S]{0,600}\}, \(prompt\) => coachMessageLine\(prompt, 4000\)\)/.test(chatFn) && chatFn.indexOf('const cap = await checkSpendCap(') < chatFn.indexOf('if (body?.mode === "moment")'))
+  check('...and only the coach\'s own words are used: anything else is the fact\'s sentence', /if \(data\?\.by === 'coach' && typeof data\.text === 'string' && data\.text\.trim\(\)\) return/.test(chatUi))
 
   console.log('\n8. A message about a fact: the coach\'s words, held to it (his brief of 22 Dec 2026)')
   {

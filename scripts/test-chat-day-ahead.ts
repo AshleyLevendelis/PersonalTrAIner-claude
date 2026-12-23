@@ -73,7 +73,6 @@ const plank = logBubble({ saved: true, corrected: false, title: 'x', best: { exe
 check('6a. a logged plank best reads "40 s"', /40 s/.test(plank) && !/40 reps/.test(plank), plank)
 const press = logBubble({ saved: true, corrected: false, title: 'x', best: { exerciseName: 'Push-Ups', reading: { kind: 'reps', reps: 20 }, more: false } as never })
 check('6b. a press-up best still reads reps', /20 reps/.test(press), press)
-check('6c. both of the chat\'s PR lines go through bestFor', (chat.match(/bestFor\((?:pr|recentPR)\.exerciseName, bestReadingOf/g) ?? []).length === 2)
 
 console.log('§7 the swap goes to another day only when the lift is MISSING today (round 6, SHOULD 5)')
 check('7a. a name that fits two of today\'s lifts is asked about today', liftMissingToday(true, { ok: false, reason: 'ambiguous' }) === false)

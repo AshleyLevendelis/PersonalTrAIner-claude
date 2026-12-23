@@ -6,8 +6,10 @@
 import { coachSays, coachParts, coachButtons, notLoggedFinding, type NextSaid, type SaidFinding, type StuckSaid } from '../src/lib/coach-says'
 import { SAMPLES, TODAY, TOMORROW, SATURDAY, BENCH } from './coach-says-samples'
 import { stallMessage, stallChips, type OptionKey, type EasyMove } from '../src/lib/stall-words'
-import { coachMessageChips } from '../src/lib/coach-voice'
-import { RECOVERY_CHIPS, EFFORT_GAP_CHIPS, effortGapText } from '../src/lib/coach-nudge'
+// The buttons the older messages had, as they were (their modules went with the messages, 22 Dec 2026).
+const RECOVERY_CHIPS = ['Give me the shortest version today', 'I feel fine, keep it as it is']
+const EFFORT_GAP_CHIPS = ['Yes, help me keep the next one easy', 'It was on purpose']
+const effortGapText = (line: string) => `${line} Want the next one slower, or was that on purpose?`
 import { decide, FACT_ORDER, SHAPES, type DecideState, type Finding } from '../src/lib/coach-decide'
 import { checkMoment, FOOD } from '../supabase/functions/_shared/reminder-writer'
 
@@ -152,8 +154,8 @@ console.log('\n[5] The app\'s own answers under them')
   }
   none(`a stuck lift's option and buttons are the ones the app carries out (${n} cases)`, bad)
   const chips = (name: string, today?: string) => { const s = SAMPLES.find(x => x.name === name)!; return coachButtons(s.f, { today: today ?? s.today }) }
-  check('the older messages\' buttons, unchanged', chips('two short nights').chips.join() === RECOVERY_CHIPS.join() && chips('easy session ran hard').chips.join() === EFFORT_GAP_CHIPS.join() && chips('a class the day before').chips.join() === coachMessageChips('load_clash').join()
-    && chips('too hard three times').chips.join() === coachMessageChips('pattern_spotted', { pattern: { kind: 'too_hard' } }).join() && chips('protein low').chips.join() === coachMessageChips('pattern_spotted', { pattern: { kind: 'low_protein' } }).join())
+  check('the older messages\' buttons, unchanged', chips('two short nights').chips.join() === RECOVERY_CHIPS.join() && chips('easy session ran hard').chips.join() === EFFORT_GAP_CHIPS.join() && chips('a class the day before').chips.join() === ["Trim today's session", 'Keep it as is'].join()
+    && chips('too hard three times').chips.join() === ['Lighten my next session', "I'm fine"].join() && chips('protein low').chips.join() === ['Add a protein snack', 'Leave it'].join())
   check('...and the easy session\'s question', say(SAMPLES.find(s => s.f.id === 'easy_ran_hard')!) === effortGapText(String(SAMPLES.find(s => s.f.id === 'easy_ran_hard')!.f.data!.line)))
   check('on the day: today\'s session and three honest outs; the evening before: Got it, or can\'t', JSON.stringify(chips('before: a step up, today')) === JSON.stringify({ chips: ['Short on time', 'Something hurts', "Can't today"], shortcut: 'exercise', asks: false }) && JSON.stringify(chips('before: the same weight')) === JSON.stringify({ chips: ['Got it', "Can't tomorrow"], shortcut: null, asks: false }))
   check('trimming works on the day itself, so the evening before never offers it', chips('a class today, squats tomorrow').asks === false && !/Want me to/.test(say(SAMPLES.find(s => s.name === 'a class today, squats tomorrow')!)!))

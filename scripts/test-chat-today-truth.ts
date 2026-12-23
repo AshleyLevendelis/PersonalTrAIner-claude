@@ -19,9 +19,7 @@
 // ---------------------------------------------------------------------------
 
 import { readFileSync } from 'node:fs'
-import { pickOpener, missedYesterdayFrom } from '../src/lib/coach-opener'
-import { pickNudge } from '../src/lib/coach-nudge'
-import { whenSaid } from '../src/lib/coach-voice'
+import { missedYesterdayFrom } from '../src/lib/coach-opener'
 import { buildTodayHeader } from '../src/lib/chat-plan-context'
 
 let failures = 0
@@ -35,40 +33,7 @@ const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:]
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8')
 
 // ---------------------------------------------------------------------------
-console.log('\n1. Past the training hour, "How\'d it go?" only when something was trained')
-// ---------------------------------------------------------------------------
-const base = {
-  hour: 19, cutoffHour: 13, awaitingFeel: null, missedYesterday: null, planKnown: true,
-  todaySession: { focus: 'Upper Pull', movements: 'Rows, Pulldowns' }, tomorrowSession: null,
-  movedTo: null, noticed: null, lastOrdinaryKind: null, breakDays: null,
-} as unknown as Parameters<typeof pickOpener>[0]
-const untrained = pickOpener({ ...base, todayLogged: false })
-check('nothing trained: it ASKS whether it happened', untrained.kind === 'training_done_today' && /did today's Upper Pull happen\?/.test(untrained.text) && !/today was/i.test(untrained.text), untrained)
-const trained = pickOpener({ ...base, todayLogged: true })
-check('trained: it asks how it went', /today was Upper Pull \(Rows, Pulldowns\)\. How'd it go\?/.test(trained.text), trained)
 const chat = strip(read('../src/components/ChatAssistant.tsx'))
-const greet = chat.slice(chat.indexOf('const initialGreetingDetail'), chat.indexOf('const firstRunSessionBrief'))
-check('the first greeting never says "today was … How\'d it go?" (it is drawn before any log is read)', greet.length > 100 && !/today was \$\{/.test(greet) && /did today's \$\{todaySession\.focus\} happen\?/.test(greet), greet.slice(0, 120))
-check('...and a row with no exercises is not a session', /todaySession && todaySession\.exercises\.length > 0/.test(greet))
-check('"trained" for the opener is working sets or the strip\'s day, never any row (warm-ups out)',
-  (chat.match(/todayLogged: activeSession\.logs\.some\(l => !l\.is_warmup\) \|\| trainedTodayFacts\(activeSession\.date\)\.trainedToday/g) ?? []).length === 2)
-
-// ---------------------------------------------------------------------------
-console.log('\n2. A best says which day it was; a streak says sessions')
-// ---------------------------------------------------------------------------
-check('whenSaid: today', whenSaid('2026-11-01', '2026-11-01') === 'today')
-check('whenSaid: yesterday', whenSaid('2026-10-31', '2026-11-01') === 'yesterday')
-check('whenSaid: a weekday', whenSaid('2026-10-29', '2026-11-01') === 'on Thursday', whenSaid('2026-10-29', '2026-11-01'))
-const nudge = pickNudge({
-  today: '2026-11-01', hour: 11, cutoffHour: 13, planKnown: true, awaitingFeel: null, missedYesterday: null,
-  recentPR: { exerciseName: 'Bench Press', metric: 'load', value: 80, date: '2026-10-29' }, streak: 0, todaySession: null, todayLogged: false,
-}, [])
-check('the PR message names Thursday', nudge?.kind === 'personal_best' && /Bench Press at 80 ?kg on Thursday/.test(nudge.text), nudge)
-check('the opener\'s noticed best and the greeting\'s PR line carry the day',
-  /\$\{whenSaid\(pr\.date, activeSession\.date\)\} is a best/.test(chat) && /nice PR on \$\{recentPR\.exerciseName\}[^`]*\$\{whenSaid\(recentPR\.date, activeSession\.date\)\}/.test(chat))
-// RE-ANCHORED 13 Nov 2026: the streak line became weeks on plan (his ruling), a count, never a run.
-check('no "days on the trot": the noticed line counts weeks on plan', !/days on the trot/.test(chat) && /\$\{weeksOnPlanSentence\(onPlan\)\}\. How are you holding up\?/.test(chat))
-
 // ---------------------------------------------------------------------------
 console.log('\n3. "How did it feel?" only about a session with work in it (source-held)')
 // ---------------------------------------------------------------------------
@@ -97,8 +62,8 @@ const nt = strip(read('../src/lib/nutrition-targets.ts'))
 // THE DAY-BY-DAY TARGET IS GONE (his ruling 25 Nov 2026, "Take it out"): the targets read no weekday at all now, so
 // no clock, the machine's or the app's, can pick the wrong day's numbers.
 check('the targets read no weekday (the day-by-day mode is gone), so no clock can pick the wrong day', !/toLocaleDateString\(['"]en-US['"], \{ weekday/.test(nt) && !/DYNAMIC_CSCS/.test(nt))
-check('the opener bubbles carry when they were said (seed, composed, reseed)',
-  (chat.match(/status: 'complete',\s*created_at: new Date\(\)\.toISOString\(\)/g) ?? []).length >= 3
+check('the greeting bubbles carry when they were said (seed, reseed)',
+  (chat.match(/status: 'complete',\s*created_at: new Date\(\)\.toISOString\(\)/g) ?? []).length >= 2
   && /content: greeting, status: 'complete', created_at: new Date\(\)\.toISOString\(\)/.test(chat), (chat.match(/status: 'complete',\s*created_at: new Date\(\)\.toISOString\(\)/g) ?? []).length)
 
 // ---------------------------------------------------------------------------

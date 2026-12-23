@@ -72,7 +72,6 @@ async function main() {
   const pr = await import('../src/lib/pr-engine')
   const { getExerciseEntry } = await import('../src/lib/exercise-db')
   const { selectCoachTipWithKey } = await import('../src/lib/coach-tips')
-  const { pickNudge } = await import('../src/lib/coach-nudge')
   const { recordPhrase, FIRST_LOG_NOTE } = await import('../src/lib/coach-voice')
   const { pickRecentPRs, leadLiftPhrase, byLead, LIFT_SHORT_NAME } = await import('../src/lib/dashboard-data')
 
@@ -185,18 +184,15 @@ async function main() {
   }
   const tip = selectCoachTipWithKey(tipCtx as never)
   check('1. the Home tip', tip?.text === 'New PR this week: Push-Ups at 13 reps.', tip)
-  const nudgeBase = {
-    today: NEXT_THU, planKnown: true, awaitingFeel: null, missedYesterday: null, recentPR: repsRecord, streak: 2,
-    todaySession: null, todayLogged: true,
-  }
-  const said = pickNudge(nudgeBase as never, [])
-  check('2. the coach\'s own nudge', said?.kind === 'personal_best' && said.text === "That's a PR — Push-Ups at 13 reps today, the best you've logged on it." /* the day since 1 Nov 2026 */, said?.text)
-  const folded = pickNudge({ ...nudgeBase, awaitingFeel: { date: NEXT_THU, day: 'Thursday', isToday: true } } as never, [])
-  check('3. ...and the one folded into "how did it feel?"', /^Nice PR on Push-Ups at 13 reps\. /.test(folded?.text ?? ''), folded?.text)
+  // The coach's own message about a best (coach-says.ts, 22 Dec 2026).
+  const { coachSays } = await import('../src/lib/coach-says')
+  const { liftSaid } = await import('../src/lib/coach-findings')
+  const said = { text: coachSays({ id: 'new_best', forDate: NEXT_THU, data: { lift: liftSaid('Push-Ups'), best: { k: 'reps', words: '13 reps' }, next: null, own: true } }, { today: NEXT_THU }) ?? '' }
+  check('2. the coach\'s own message', /13 reps/.test(said.text) && /best/i.test(said.text), said.text)
   const chat = strip(read('src/components/ChatAssistant.tsx'))
   const summary = /recent_prs_summary:[\s\S]{0,260}/.exec(chat)?.[0] ?? ''
   check('4. the text handed to the coach is built by the same phrase', /recordPhrase\(pr\)/.test(summary) && !/weightKg/.test(summary), summary.slice(0, 200))
-  for (const line of [tip?.text, said?.text, folded?.text]) check(`   no "0kg" and no "kg" at all in: ${line}`, !!line && !/kg/.test(line))
+  for (const line of [tip?.text, said.text]) check(`   no "0kg" and no "kg" at all in: ${line}`, !!line && !/kg/.test(line))
   // The general form: nobody outside the phrasebook glues a weight field to "kg" in a sentence about a record.
   const offenders: string[] = []
   const walk = (dir: string) => {

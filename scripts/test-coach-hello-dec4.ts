@@ -10,12 +10,11 @@
 import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { SESSION_READY_CHIPS, READY_YES, opensTodaysSession } from '../src/lib/coach-voice'
+import { READY_YES, opensTodaysSession } from '../src/lib/coach-voice'
 import { feelingAskedToday, isFeelingQuestion, READY_ANSWERS } from '../src/lib/feeling-asked'
 import { textLikeACoach, ticContextOf } from '../supabase/functions/chat-gemini/text-like-a-coach.ts'
 import { feelingAskedLine } from '../supabase/functions/chat-gemini/feeling-asked-line.ts'
 import { videosForMessage } from '../src/lib/exercise-video'
-import { pickUnprompted } from '../src/lib/coach-nudge'
 import { whyInPlanReply, whyInPlanLines, asksWhyInPlan } from '../supabase/functions/chat-gemini/why-in-plan-answer.ts'
 import { whyInYourPlanFor } from '../src/lib/why-in-plan'
 import { getExerciseEntry } from '../src/lib/exercise-db'
@@ -38,21 +37,13 @@ const FOUR = ['Feeling good', 'A bit tired', 'Something hurts', "Can't today"]
 
 console.log('\n1. Four, balanced (his ruling 4 Dec 2026)')
 {
-  check('the four, in his order, the yes first', JSON.stringify(SESSION_READY_CHIPS) === JSON.stringify(FOUR), SESSION_READY_CHIPS)
+  check('the yes is the first of the four', READY_YES === FOUR[0], READY_YES)
   check('...and the feeling rule reads the same four', JSON.stringify(READY_ANSWERS) === JSON.stringify(FOUR) && READY_YES === FOUR[0])
   const hello = { role: 'assistant', quickReplies: FOUR, reminder: { shortcut: 'exercise' } }
   check('"Feeling good" under the hello opens today\'s session', opensTodaysSession('Feeling good', hello))
   check('...the other three are sent as his answer', !opensTodaysSession('A bit tired', hello) && !opensTodaysSession('Something hurts', hello) && !opensTodaysSession("Can't today", hello))
   check('...a coach REPLY offering the same words is not the hello (sent as words)', !opensTodaysSession('Feeling good', { role: 'assistant', quickReplies: FOUR }))
   check('...nor a reminder about food', !opensTodaysSession('Feeling good', { role: 'assistant', quickReplies: FOUR, reminder: { shortcut: 'nutrition' } }))
-  // The decision is the app's own: the hello on a training day is picked with these four and the session shortcut.
-  const pick = pickUnprompted({
-    now: Date.parse('2026-12-04T05:49:00Z'), today: '2026-12-04', cap: 3, unpromptedToday: 0, lastUnpromptedAt: 0,
-    momentsSaidToday: [], said: [], event: null, greeting: 'Hey Ashley', moments: [], paused: false,
-    hello: () => ({ text: "Hey Ashley — today's Upper Pull & Core: Chin-Ups. Feeling good for it?", chips: [...SESSION_READY_CHIPS], kind: 'training_today' }),
-  } as never)
-  check('the training-day hello carries the four and the session shortcut, so its yes opens the session', !!pick && JSON.stringify(pick.chips) === JSON.stringify(FOUR) && pick.shortcut === 'exercise'
-    && opensTodaysSession('Feeling good', { role: 'assistant', quickReplies: pick.chips, reminder: { shortcut: pick.shortcut } }), pick)
   const chat = strip(read('src/components/ChatAssistant.tsx'))
   const qr = chat.slice(chat.indexOf('const handleQuickReply'), chat.indexOf('const getQuickRepliesForLastMessage'))
   check('the chat\'s button handler asks opensTodaysSession BEFORE sending, and opens Exercise', qr.indexOf('opensTodaysSession(text, last)') > 0 && qr.indexOf('openStripLink(\'exercise\')') > qr.indexOf('opensTodaysSession(text, last)') && qr.indexOf('opensTodaysSession(text, last)') < qr.indexOf('setInput(text)'))
@@ -197,7 +188,6 @@ console.log('\n7. The lead\'s review of 141d001')
   check('...nor "why isn\'t X in my plan any more", nor a form question', whyInPlanReply("why isn't ankle alphabet in my plan any more", [ankle]) === null && whyInPlanReply('why is ankle alphabet not in my plan any more', [ankle]) === null && whyInPlanReply('why is ankle alphabet gone from my warm up', [ankle]) === null && whyInPlanReply('why do I arch on ankle alphabet in my warm up', [ankle]) === null)
   check('the opener bubble\'s "Feeling good" opens the session too', opensTodaysSession('Feeling good', { role: 'assistant', quickReplies: FOUR, opensSession: true }) && !opensTodaysSession('Feeling good', { role: 'assistant', quickReplies: FOUR, opensSession: false }))
   const chat = strip(read('src/components/ChatAssistant.tsx'))
-  check('...set on the opener bubble about today\'s session', /opener\.kind === 'training_today' \? \{ opensSession: true \}/.test(chat))
   check('the question his tap answers reaches the coach (the first row is kept when it carries buttons)', /sendable\.slice\(sendable\[0\]\?\.role === 'assistant' && \(\(sendable\[0\]\.quickReplies\?\.length \?\? 0\) > 0 \|\| !!sendable\[0\]\.reminder\) \? 0 : 1\)/.test(chat))
   const fri = { name: 'Ankle Alphabet', day: 'Friday', focus: 'Upper Pull & Core', reason: 'Part of the warm-up, to get you ready for the work.', specific: false }
   const monR = { name: 'Ankle Alphabet', day: 'Monday', focus: 'Lower Body', reason: 'It is there for your ankles.', specific: true }
@@ -206,7 +196,6 @@ console.log('\n7. The lead\'s review of 141d001')
   check('..."yesterday" is the day before', /Upper Pull & Core/.test(whyInPlanReply('why was ankle alphabet in my session yesterday', [fri], 'Saturday') ?? '') && whyInPlanReply('why was ankle alphabet in my session yesterday', [fri], 'Friday') === null)
   check('...and "there" / "has" lead into a name', !!whyInPlanReply('why has ankle alphabet got there in my plan', [fri], 'Saturday') && !!whyInPlanReply('why is there ankle alphabet in my warm up', [fri], 'Friday'))
   check('the chat sends today and the next six days first', /\[\.\.\.liveWeekDays\]\.sort\(\(a, b\) => fromToday\(a\) - fromToday\(b\)\)/.test(chat))
-  check('one source for the four on the app side', /SESSION_READY_CHIPS: readonly string\[\] = READY_ANSWERS/.test(read('src/lib/coach-voice.ts')))
 }
 
 console.log('\n4. One rule, two copies')
