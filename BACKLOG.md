@@ -45,7 +45,7 @@ Newest first. One line each.
   VERIFIED: 354 `test:` gates that read a file touched since step 8, two red (below); `test:coach-month` (43: his eleven checks), `test:coach-decide`
   (158), `test:coach-findings` (175), `test:coach-says` (61), `test:reach-out` (90), `test:coach-app` (41), `test:coach-answers`
   (18), `verify:chat-own-messages` (18, the real function), `verify:coach-messages` (38), `verify:coach-answers` (31),
-  `verify:reminders` (52) and twelve more chat drivers. Step 9's new checks: @@MUT@@ deliberate breaks, all caught (a few only
+  `verify:reminders` (52) and twelve more chat drivers. Step 9's new checks: 55 deliberate breaks, all caught (a few only
   after a check was sharpened); steps 3 to 6: 205, all caught.
   NOT VERIFIED: what the live model writes or answers (the seventeen `own-message-*` and `usual-time-*` exam cases say, once
   run on his machine), a real person's log, a real phone.

@@ -276,8 +276,10 @@ export function makeFakeSupabase(db: Db, opts: { session?: { user: { id: string;
         // its workout_sessions id, nothing saved, and the tour sat waiting
         // for an attribute that was never going to clear.
         const stored: Row[] = []
+        // A set written without its drop marker is a set (Postgres fills in 0), so it meets the row that says 0.
+        const keyOf = (r: Row, c: string) => r[c] ?? (c === 'drop_index' ? 0 : undefined)
         for (const raw of payload) {
-          const existing = onConflict ? rows0.find(r => onConflict!.every(c => r[c] === raw[c])) : undefined
+          const existing = onConflict ? rows0.find(r => onConflict!.every(c => keyOf(r, c) === keyOf(raw, c))) : undefined
           if (existing) { Object.assign(existing, raw); stored.push(existing) }
           // AND `created_at`, which Postgres also fills in. Found 27 Sep 2026:
           // a grocery row synced here with no created_at, the store's read
