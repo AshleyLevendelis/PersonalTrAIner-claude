@@ -242,7 +242,7 @@ async function main() {
     check('wiping the plan clears everything the watch kept for him, at once', /static void clearAll\(Context c\) \{ prefs\(c\)\.edit\(\)\.clear\(\)\.commit\(\); \}/.test(store))
     const link = strip(read(W + 'PhoneLink.java'))
     check('every event is stamped with the account, and nothing is kept (send says no) when nobody is signed in',
-      /static boolean send\(Context c, JSONObject event\) \{\s*Context app = c\.getApplicationContext\(\);\s*String tag = account\(app\)\.tag;\s*if \(tag == null\) return false;/.test(link) && /event\.put\("account", WatchSync\.stampFor\(event\.optString\("account", null\), event\.optString\("type"\), event\.optString\("date", null\),\s*WatchSync\.stampOf\(today\), TodayStore\.dateOf\(today\), tag\)\);/.test(link))
+      /static boolean send\(Context c, JSONObject event, boolean kept\) \{\s*Context app = c\.getApplicationContext\(\);\s*String tag = account\(app\)\.tag;\s*if \(tag == null\) return false;/.test(link) && /event\.put\("account", WatchSync\.stampFor\(event\.optString\("account", null\), event\.optString\("type"\), event\.optString\("date", null\),\s*WatchSync\.stampOf\(today\), TodayStore\.dateOf\(today\), tag\)\);/.test(link))
     check('...and after a sign-out, what waited goes unless it is stamped with whoever is signed in now, or is one of his sets stamped with its own profile (W9)',
       /if \(Protocol\.signedOut\(json\)\) keepOnly\(app, next\.tag\);/.test(link) && /if \(WatchSync\.keepAfterSignOut\(o\.optString\("type"\), o\.optString\("account", null\), tag\)\) kept\.put\(raw\);/.test(link))
   }

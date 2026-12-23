@@ -238,18 +238,18 @@ public final class ProfileCheck {
   check('P8. today\'s session names its profile (the watch stamps sets with it); none when not given', pay.account === tb && !('account' in bare))
   const link = strip(read('src/components/exercise/WatchLink.tsx'))
   check('P9. the Exercise screen stamps today\'s session with its own profile', /\.\.\.\(profileId \? \{ account: watchAccountTag\(profileId\) \} : \{\}\)/.test(link))
-  check('P10. ...says plainly when the watch\'s sets are another profile\'s, and when one arrived after its day (never dropped unsaid)',
-    /held > 0 && <p data-testid="watch-held-elsewhere">\{heldElsewhereLine\(held\)\}<\/p>/.test(link) && /why === 'late' \? lateWords\(set\.date\)/.test(link)
-    && /const waiting: NeedYou\[\] = late\.map\(set => \(\{ set, why: 'late' as const \}\)\)/.test(link) && !/dropWatchSets\(sets\.filter\(x => x\.date < today/.test(link) && /const lateOwn: NeedYou\[\] = ownLate\.filter\(x => !x\.undo\)\.map\(set => \(\{ set, why: 'late' as const \}\)\)/.test(link))
-  check('P11. the words: how many, why, and what to do', ws.heldElsewhereLine(3) === "Your watch has 3 sets from another profile's session on this phone, so they weren't saved to this one. Open that profile today to save them."
-    && ws.lateWords('2026-12-20').startsWith('from Sun 20 Dec reached this phone after its day'), [ws.heldElsewhereLine(3), ws.lateWords('2026-12-20')])
+  check('P10. ...says plainly when the watch\'s sets are another profile\'s, and sets from an earlier day are left to their own saver, on every tab (23 Dec 2026), never pressed onto today or dropped here',
+    /held > 0 && <p data-testid="watch-held-elsewhere">\{heldElsewhereLine\(held\)\}<\/p>/.test(link)
+    && /const todays = sets\.filter\(x => x\.date === today && !isOwnWatchSet\(x\)\)\s*for \(const w of todays\)/.test(link) && !/x\.date < today/.test(link)
+    && /<WatchLate ready=\{planReady\} profileId=\{profile\.id\}/.test(strip(read('src/App.tsx'))))
+  check('P11. the words: how many, why, and what to do', ws.heldElsewhereLine(3) === "Your watch has 3 sets from another profile's session on this phone, so they weren't saved to this one. Open that profile today to save them.", ws.heldElsewhereLine(3))
   const app = strip(read('src/App.tsx'))
   const reset = app.slice(app.indexOf("localStorage.removeItem('fitplan_watch_saved')"), app.indexOf("localStorage.removeItem('fitplan_watch_saved')") + 400)
   check('P12. a new plan tells the watch to let go of the old profile', /if \(isPhoneApp\(\)\) void import\('@\/lib\/watch-bridge'\)\.then\(m => m\.clearWatchOnSignOut\(\)\)/.test(reset), reset)
   const linkJ = strip(read(`${W}PhoneLink.java`))
   check('P13. the watch\'s send stamps through stampFor, its sign-out keep through keepAfterSignOut, its confirm with today\'s profile, its line with the told one',
     /event\.put\("account", WatchSync\.stampFor\(/.test(linkJ) && (linkJ.match(/event\.put\("account",/g) ?? []).length === 1 && /WatchSync\.keepAfterSignOut\(/.test(linkJ)
-    && /WatchSync\.confirm\(readSent\(app\), acked, done, warm, date, WatchSync\.stampOf\(todayJson\)\)/.test(linkJ) && /WatchSync\.pendingLine\(readSent\(app\), today, System\.currentTimeMillis\(\), told\)/.test(linkJ))
+    && /WatchSync\.confirm\(sent, acked, done, warm, o\.optString\("date", ""\), WatchSync\.stampOf\(todayJson\), /.test(linkJ) && /WatchSync\.pendingLine\(readSent\(app\), today, System\.currentTimeMillis\(\), told\)/.test(linkJ))
   // ONE PERSON PER PHONE on the watch: a new event is stamped with the told login through ownerFor (new = never sent);
   // a signed-in note naming a login drops the other logins' waiting AND sent sets; the listener calls it and lets go of
   // a today drawn for another login's profile.

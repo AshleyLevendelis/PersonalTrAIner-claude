@@ -105,17 +105,30 @@ public final class SyncCheck {
         // A count on ANOTHER day never confirms (yesterday's row 1 against today's count of 1).
         Map<String, Integer> rowDone = new HashMap<>(); rowDone.put("row", 1);
         ids = new StringBuilder(); for (WatchSync.Sent x : WatchSync.confirm(left2, new HashSet<>(), rowDone, new HashSet<>(), "2026-12-10")) ids.append(x.id); out("confirm.day", ids);
-        out("undo", WatchSync.undo(left2, "2026-12-10", "bench", 2, false).size());
+        {   // AN UNDO WAITS AS A SET DOES, and names the set it takes back (23 Dec 2026).
+            List<WatchSync.Sent> u = new ArrayList<>(left2);
+            u.add(new WatchSync.Sent("ub", "2026-12-10", "bench", 2, false, "{\\"type\\":\\"set-undo\\",\\"undoes\\":\\"b\\"}", 4_000));
+            StringBuilder g = new StringBuilder(); for (WatchSync.Sent x : WatchSync.waiting(u, "2026-12-10")) g.append(x.id);
+            g.append('/'); for (WatchSync.Sent x : WatchSync.confirm(u, new HashSet<>(Arrays.asList("ub")), new HashMap<>(), new HashSet<>(), "2026-12-10")) g.append(x.id);
+            out("undo", g + "/" + WatchSync.uncounted(left2, "2026-12-10", "bench", null) + "," + WatchSync.uncounted(u, "2026-12-10", "bench", null));
+            // A PHONE THAT NAMES EVERY SET: its count of 2 is not the watch's set 2 until it says so.
+            Map<String, Integer> two = new HashMap<>(); two.put("bench", 2); g = new StringBuilder();
+            for (WatchSync.Sent x : WatchSync.confirm(left2, new HashSet<>(), two, new HashSet<>(), "2026-12-10", null, true)) g.append(x.id);
+            g.append('/'); for (WatchSync.Sent x : WatchSync.confirm(left2, new HashSet<>(), two, new HashSet<>(), "2026-12-10", null, false)) g.append(x.id);
+            out("byId", g); }
         out("pending", WatchSync.pending(left2, "2026-12-10"));
         out("line.fresh", WatchSync.pendingLine(Arrays.asList(new WatchSync.Sent("p", "d", "x", 1, false, "{}", 10_000), new WatchSync.Sent("q", "d", "x", 2, false, "{}", 20_000)), "d", 30_000));
         out("line.old", WatchSync.pendingLine(Arrays.asList(new WatchSync.Sent("p", "d", "x", 1, false, "{}", 10_000)), "d", 10_000 + WatchSync.RESEND_AFTER_MS));
         out("line.none", "[" + WatchSync.pendingLine(new ArrayList<>(), "d", 0) + "]");
-        List<WatchSync.Sent> r = new ArrayList<>(); r.add(new WatchSync.Sent("p", "d", "x", 1, false, "{}", 10_000)); r.add(new WatchSync.Sent("o", "old", "x", 1, false, "{}", 0));
-        out("due.early", WatchSync.due(r, "d", 10_000 + WatchSync.RESEND_AFTER_MS - 1).size());
-        List<WatchSync.Sent> d1 = WatchSync.due(r, "d", 10_000 + WatchSync.RESEND_AFTER_MS);
+        final long T = 1_000_000_000L;
+        List<WatchSync.Sent> r = new ArrayList<>(); r.add(new WatchSync.Sent("p", "d", "x", 1, false, "{}", T)); r.add(new WatchSync.Sent("o", "old", "x", 1, false, "{\\"at\\":" + (T - WatchSync.KEEP_SENDING_MS) + "}", 0));
+        out("due.early", WatchSync.due(r, "d", T + WatchSync.RESEND_AFTER_MS - 1).size());
+        List<WatchSync.Sent> d1 = WatchSync.due(r, "d", T + WatchSync.RESEND_AFTER_MS);
         out("due.now", d1.size() + ":" + (d1.isEmpty() ? "" : d1.get(0).id) + ":" + r.get(0).tries);
-        out("due.again", WatchSync.due(r, "d", 10_000 + WatchSync.RESEND_AFTER_MS + 1).size());
-        r.get(0).tries = WatchSync.MAX_TRIES; out("due.cap", WatchSync.due(r, "d", 10_000_000).size());
+        out("due.again", WatchSync.due(r, "d", T + WatchSync.RESEND_AFTER_MS + 1).size());
+        r.get(0).tries = WatchSync.MAX_TRIES; out("due.cap", WatchSync.due(r, "d", T + 9_990_000).size());
+        List<WatchSync.Sent> y = new ArrayList<>(); y.add(new WatchSync.Sent("y", "yesterday", "x", 1, false, "{\\"at\\":" + T + "}", T));
+        out("due.late", WatchSync.due(y, "d", T + 80_000).size() + "," + WatchSync.pending(y, "d") + "," + WatchSync.pending(y, null) + "," + WatchSync.keepSent(y, T + WatchSync.FORGET_AFTER_MS).size() + "," + WatchSync.keepSent(y, T + 1 + WatchSync.FORGET_AFTER_MS).size());
         // 3. Redraws.
         out("redraw.0", WatchSync.nextRedrawMs(0)); out("redraw.250", WatchSync.nextRedrawMs(250)); out("redraw.999", WatchSync.nextRedrawMs(999));
         out("redraw.neg", WatchSync.nextRedrawMs(-250)); out("redraw.big", WatchSync.nextRedrawMs(123_456));
@@ -136,7 +149,7 @@ public final class SyncCheck {
     execFileSync('javac', ['-encoding', 'UTF-8', '-d', join(dir, 'out'), ...['WatchSync.java', 'PhoneTimer.java', 'IntervalFlow.java', 'SyncCheck.java'].map(f => join(src, f))], { stdio: 'pipe' })
     lines = execFileSync('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', join(dir, 'out'), 'uk.co.personaltrainerapp.wear.SyncCheck'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim().split(/\r?\n/)
   } catch (e) {
-    check('the watch\'s sync rules compile and run with the JDK', false, String((e as { stderr?: Buffer }).stderr ?? e).slice(0, 600))
+    check('the watch\'s sync rules compile and run with the JDK', false, String((e as { stderr?: Buffer }).stderr ?? e).replace(/Picked up[^\n]*\n/g, "").slice(0, 600))
   }
   const v: Record<string, string> = Object.fromEntries(lines.map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]))
   check('1a. a round trip measures the difference: the watch 700 ms behind, an even link reads 700', v['even.offset'] === '700' && v['even.rtt'] === '200', v)
@@ -149,11 +162,12 @@ public final class SyncCheck {
     v['timer.n'] === '3000' && v['timer.sameWith'] === '3000' && Number(v['timer.sameWithout']) < 1000, { n: v['timer.n'], with: v['timer.sameWith'], without: v['timer.sameWithout'] })
   check('2a. a set stops waiting when the phone names it saved, or its count of that lift covers it; a later set, another lift\'s or a warm-up still waits', v.confirm === 'bwy', v.confirm)
   check('2b. ...a warm-up only by its own saved row; a count on another day never confirms', v['confirm.warm'] === 'by' && v['confirm.day'] === 'by', v)
-  check('2c. an undo takes its set off the waiting list', v.undo === '1')
+  check('2c. an undo takes its set out of what waits and out of the count, by the set it names, and goes with it once the phone has done it', v.undo === '/y/1,0', v)
+  check('2c2. a phone that names every set it saves is believed by name alone; an older one\'s count still confirms', v.byId === 'by/y', v)
   check('2d. the watch says what waits: "Saving N sets on your phone", then, after a minute, to open the app; nothing when nothing waits',
     v['line.fresh'] === 'Saving 2 sets on your phone' && v['line.old'] === '1 set waiting · open the app on your phone' && v['line.none'] === '[]', v)
-  check('2e. a set still waiting is sent again after a minute, once per minute, at most MAX_TRIES times; one from an earlier day never',
-    v['due.early'] === '0' && v['due.now'] === '1:p:2' && v['due.again'] === '0' && v['due.cap'] === '0', v)
+  check('2e. a set still waiting is sent again after a minute, once per minute, at most MAX_TRIES times; one from an earlier day for three days, kept a fortnight (it is saved to its own day, 23 Dec 2026)',
+    v['due.early'] === '0' && v['due.now'] === '1:p:2' && v['due.again'] === '0' && v['due.cap'] === '0' && v['due.late'] === '1,0,1,1,0', v)
   check('3a. a redraw lands just after the shown second changes: 15 ms past the next whole second of the run, never under 20 ms or over 1 s',
     v['redraw.0'] === '1000' && v['redraw.250'] === '765' && v['redraw.999'] === '20' && v['redraw.neg'] === '265' && v['redraw.big'] === '559', v)
   check('4a. the phone\'s rest: only in a weights workout, only with a second left; started when new, never one seen before (a skipped rest is not restarted); brought to the phone\'s end when 300 ms or more apart; left alone otherwise',
@@ -176,8 +190,8 @@ public final class SyncCheck {
   sync.noteWatchSaved('2026-12-10', ['s1']); sync.noteWatchSaved('2026-12-10', ['s2', 's1'])
   const day1 = sync.watchSavedIds('2026-12-10')
   sync.noteWatchSaved('2026-12-11', ['t1'])
-  check('2g. the ids saved today, each once, ride to the watch; a new day starts its own list', day1.length === 2 && day1.includes('s1') && day1.includes('s2')
-    && sync.watchSavedIds('2026-12-11').join() === 't1' && sync.watchSavedIds('2026-12-10').length === 0, day1)
+  check('2g. the ids saved, each once, ride to the watch for three days (an earlier day\'s set saved late stops waiting there too)', day1.length === 2 && day1.includes('s1') && day1.includes('s2')
+    && sync.watchSavedIds('2026-12-11').sort().join() === 's1,s2,t1' && sync.watchSavedIds('2026-12-14').join() === 't1' && sync.watchSavedIds('2026-12-10').sort().join() === 's1,s2', day1)
   const ws = await import('../src/lib/watch-session')
   const pay = JSON.parse(ws.watchTodayPayload({ date: '2026-12-10', title: 'Push', estimatedMax: null, rows: [{ id: 'bench', name: 'Bench Press', sets: 3, reps: '8', suggestedLoad: '~80kg', restSeconds: 120, done: 1 }], acked: ['s1'], rest: { endsAt: now + 90_000, totalMs: 120_000, name: 'Bench Press' } }) ?? '{}')
   const bare = JSON.parse(ws.watchTodayPayload({ date: '2026-12-10', title: 'Push', estimatedMax: null, rows: [{ id: 'bench', name: 'Bench Press', sets: 3, reps: '8', suggestedLoad: '~80kg', restSeconds: 120, done: 1 }] }) ?? '{}')
@@ -250,12 +264,14 @@ public final class SyncCheck {
     && /if \(best != null\) \{ event\.put\("skew", best\.offset\); event\.put\("skewErr", best\.rtt \/ 2\); \}/.test(link))
   const setDone = act.slice(act.indexOf('private void setDone('), act.indexOf('private void startRest('))
   const warmDone = act.slice(act.indexOf('private void warmupDone('), act.indexOf('private Line repsTap('))
+  const log = strip(read(`${W}SetLog.java`)), store = strip(read(`${W}TodayStore.java`))
   check('W2. a working set and a build-up row are sent as sets the watch keeps until saved (sendSet), never plain events; a set carries its rest\'s end on the phone\'s clock',
-    /PhoneLink\.sendSet\(this, e\);/.test(setDone) && !/PhoneLink\.send\(this, e\)/.test(setDone) && /PhoneLink\.sendSet\(this, e\);/.test(warmDone) && !/PhoneLink\.send\(this, e\)/.test(warmDone)
-    && /e\.put\("restEndsAt", PhoneLink\.phoneNow\(this\) \+ x\.restSeconds \* 1000L\);/.test(setDone))
+    /SetLog\.set\(this, s, x, kg, reps\)/.test(setDone) && !/PhoneLink\./.test(setDone) && /SetLog\.warmUp\(this, s, x, n\)/.test(warmDone) && !/PhoneLink\./.test(warmDone)
+    && (log.match(/PhoneLink\.sendSet\(c, /g) ?? []).length === 3 && !/PhoneLink\.send\(/.test(log) && /static boolean sendSet\(Context c, JSONObject set\) \{ return send\(c, set, true\); \}/.test(link)
+    && /e\.put\("restEndsAt", PhoneLink\.phoneNow\(c\) \+ x\.restSeconds \* 1000L\)/.test(log))
   check('W3. the phone\'s today confirms sets and is followed for its rest, after it is kept; the clock answer is read', /TodayStore\.save\(this, json\);[\s\S]{0,900}?PhoneLink\.afterToday\(this, json\);[\s\S]{0,300}WorkoutService\.followPhoneRest\(/.test(lis) && lis.indexOf('TodayStore.save(this, json);') < lis.indexOf('PhoneLink.afterToday(this, json);')
     && /if \(PhoneLink\.CLOCK_PONG_PATH\.equals\(event\.getPath\(\)\)\) PhoneLink\.onPong\(/.test(lis) && /android:path="\/pt\/clock-pong"/.test(wman) && /CLOCK_PONG_PATH = "\/pt\/clock-pong"/.test(link))
-  check('W4. sets confirmed by today\'s ids and counts, those still waiting sent again under their own id', /WatchSync\.confirm\(readSent\(app\), acked, done, warm, date, WatchSync\.stampOf\(todayJson\)\)/.test(link) && /for \(WatchSync\.Sent s : again\) send\(app, new JSONObject\(s\.json\)\);/.test(link))
+  check('W4. sets confirmed by today\'s ids and counts, those still waiting sent again under their own id', /WatchSync\.confirm\(sent, acked, done, warm, o\.optString\("date", ""\), WatchSync\.stampOf\(todayJson\), o\.optInt\("acks", 0\) > 0\)/.test(link) && /synchronized \(PhoneLink\.LOCK\) \{[\s\S]{0,200}PhoneLink\.confirm\(c, json\);[\s\S]{0,120}putString\("json"/.test(store) && /for \(WatchSync\.Sent s : again\) send\(app, new JSONObject\(s\.json\)\);/.test(link))
   check('W5. every phone timer on the watch is read on the phone\'s clock: no PhoneTimer reading takes the watch\'s own', !/PhoneTimer\.\w+\(t, System\.currentTimeMillis\(\)/.test(act + tsvc + lis) && /PhoneTimer\.at\(t, PhoneLink\.phoneNow\(this\)\)/.test(act))
   check('W6. the timer screen and the rest redraw on their own second (WatchSync.nextRedrawMs), never a 250 or 500 ms ticker',
     /main\.postDelayed\(this, PhoneTimer\.live\(t\) \? WatchSync\.nextRedrawMs\(PhoneTimer\.elapsed\(t, PhoneLink\.phoneNow\(MainActivity\.this\)\)\) : 250\);/.test(act)
@@ -263,7 +279,7 @@ public final class SyncCheck {
   check('W7. a weights workout started on the watch tells the phone (lift-start, its moment and day)', /\} else if \("lift"\.equals\(kind\)(?: && !fromPhone)?\) \{[\s\S]{0,700}e\.put\("type", "lift-start"\);[\s\S]{0,300}e\.put\("startedAt", l\.startedAt\);[\s\S]{0,80}PhoneLink\.send\(this, e\);/.test(svc))
   check('W8. a nudge or a skip on the watch sends where the rest now ends; a rest that ran out sends nothing', /startRest\(next, total, TodayStore\.read\(this\)\);\s*sendRest\(next, total\);/.test(act)
     && /private void skipRest\(\) \{\s*if \(resting\(\)\) sendRest\(0, WorkoutService\.LIVE\.restTotalMs\);\s*endRest\(\);/.test(act) && /e\.put\("type", "rest"\);[\s\S]{0,200}e\.put\("endsAt", PhoneLink\.phoneNow\(this\) \+ Math\.max\(0, leftMs\)\);/.test(act))
-  check('W9. an undo stops its set waiting; waiting sets are said on the set and rest screens', /PhoneLink\.untrackSet\(this, s\.date, x\.id, setNumber, false\);/.test(act) && (act.match(/PhoneLink\.pendingLine\(this, s\.date\)/g) ?? []).length === 2)
+  check('W9. an undo names its set and waits to be done as a set does; waiting sets are said on the set and rest screens', /if \(last != null\) e\.put\("undoes", last\.id\);\s*PhoneLink\.sendSet\(c, e\);/.test(log) && /SetLog\.undo\(this, s, x\);/.test(act) && (act.match(/PhoneLink\.pendingLine\(this, s\.date\)/g) ?? []).length === 2)
   const pls = strip(read(`${A}PhoneWatchListenerService.java`)), inbox = strip(read(`${A}WatchInbox.java`)), plug = strip(read(`${A}WatchBridgePlugin.java`))
   check('P1. the phone answers a clock ping at once, natively, with its clock, to the watch that asked', /if \(CLOCK_PING_PATH\.equals\(event\.getPath\(\)\)\) \{\s*long t1 = System\.currentTimeMillis\(\);[\s\S]{0,400}\.put\("t1", t1\)[\s\S]{0,200}sendMessage\(event\.getSourceNodeId\(\), CLOCK_PONG_PATH, pong\)/.test(pls))
   check('P2. the inbox keeps every event until the app acks it by id (peek leaves it; ack takes only the ids named)', /static JSONArray peek\(Context c\) \{\s*synchronized \(LOCK\) \{\s*try \{ return new JSONArray\(prefs\(c\)\.getString\("box", "\[\]"\)\); \}/.test(inbox)
@@ -281,8 +297,8 @@ public final class SyncCheck {
     /const fromWatch = restForStart\(label, Date\.now\(\)\)\s*if \(fromWatch && fromWatch\.endsAt <= Date\.now\(\)\) return/.test(sess) && /fromWatch \? fromWatch\.endsAt : getAppNow/.test(sess)
     && /addEventListener\?\.\(WATCH_REST, on\)/.test(sess) && /if \(!rec\?\.restEndsAt \|\| rec\.restLabel !== r\.name\) return/.test(sess))
   check('P7. the list arms the press before a watch set\'s tick, says what it saved, starts a watch\'s weights start as of its moment, and sends the rest',
-    /armWatchPress\(w\.name\); found\.tick\.click\(\);/.test(link2) && /noteWatchSaved\(today, savedToday\)/.test(link2) && /if \(step === 'start' && s\) \{ noteWatchStart\(null\); startSessionAt\(new Date\(s\.startedAt\)\.toISOString\(\)\) \}/.test(link2)
-    && /acked: savedTick >= 0 \? watchSavedIds\(today\) : \[\], rest: phoneRestForWatch\(restEndsAt, restTotalMs, restLabel\)/.test(link2))
+    /placeWatchSet\(w, tickNumber\(found\.tick\) \?\? w\.setNumber\);[^}]{0,90}armWatchPress\(w\.name\); found\.tick\.click\(\);/.test(link2) && /noteWatchSaved\(today, savedToday\)/.test(link2) && /if \(step === 'start' && s\) \{ noteWatchStart\(null\); startSessionAt\(new Date\(s\.startedAt\)\.toISOString\(\)\) \}/.test(link2)
+    && /acked: savedTick >= 0 \? \[\.\.\.new Set\(\[\.\.\.watchSavedIds\(today\), \.\.\.heldWatchIds\(today, todayLogs\)\]\)\] : \[\], rest: phoneRestForWatch\(restEndsAt, restTotalMs, restLabel\)/.test(link2))
   check('P8. a start from the watch is as of its moment, never later than now; the Start button (an event, not a string) starts now',
     /const at = typeof atIso === 'string' \? Date\.parse\(atIso\) : NaN\s*const now = new Date\(Number\.isFinite\(at\) && at < appNow \? at : appNow\)\.toISOString\(\)/.test(sess) && /startSession: \(\) => startSession\(\),/.test(sess))
 
