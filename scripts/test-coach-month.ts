@@ -50,6 +50,9 @@ async function main() {
   check('after-within-the-hour-names-that-session: with the app shut at the last set, the phone says it',
     shut.length === 1 && afters.some(m => m.surface === 'phone' && m.message.forDate === shut[0].date && soon(m) && usesThatSession(m)), brief(afters))
 
+  const late = irregular.finishes.find(f => f.date === '2027-03-09')
+  check('...a late finish with the app shut is not sent by night, nor next morning', !!late?.appShut && late.after.length > 0 && localParts(late.finishedAt, ZONE).minute >= 21 * 60 && !irregular.messages.some(m => m.message.kind === 'after' && m.message.forDate === late.date), { late: late?.finishedAt, sent: brief(irregular.messages.filter(m => m.date >= '2027-03-09' && m.date <= '2027-03-10')) })
+
   console.log('\n3. 6am trainer')
   const heads = early.messages.filter(m => m.message.finding === 'before_session')
   check('early-heads-up-is-the-evening-before: every one, 7pm to 9pm the day before',

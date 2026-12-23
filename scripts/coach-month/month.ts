@@ -482,7 +482,8 @@ export async function simulateMonth(person: Person, q1: boolean): Promise<Run> {
           current = finishAt
           Object.assign(sessionRow(date), { finished_at: iso(finishAt), is_completed: true })
           out.trainedAt.push(finishAt)
-          const appShut = person.key === 'evening' && date === '2027-03-20'
+          // Priya shuts it on the Saturday; Jo after a late one, so nothing may follow by night.
+          const appShut = (person.key === 'evening' && date === '2027-03-20') || (person.key === 'irregular' && date === '2027-03-09')
           out.events.push({ date, text: `trains ${s.day.focus}, ${start} to ${hmOf(finishAt)}${appShut ? ', and shuts the app at the last set' : ''}` })
           await openApp(finishAt, { day: s.day, logs: s.rows.map(r => r.row), finishedAt: finishAt, shown: s.shown, baseline }, { silentSend: appShut })
         })

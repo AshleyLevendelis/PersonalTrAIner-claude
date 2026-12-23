@@ -125,8 +125,10 @@ async function main() {
     const bare = logRow('before', MON, '08:00', { answered_at: new Date(at(MON, '09:00')).toISOString(), chat_message_id: 'c-9' })
     r = await go(world({ log: [bare], chat: [{ id: 'c-9', profile_id: ME, role: 'assistant', content: 'x', created_at: new Date(at(MON, '08:00')).toISOString(), action_data: { source: 'reminder', moment: 'before', detail: { for_date: TUE, point: 'bench-press/before_session', state: '80|8/8/7|8' } } }] }))
     check('before the migration the chat row\'s detail stands: that session has had its message', r.said?.silent === 'had_one' && r.report.sent === 0, r)
-    r = await go(world({ sets: [{ user_id: ME, completed_at: '2026-11-25T07:30:00Z' }], log: [logRow('door_open', '2026-11-05', '08:00')] }), at(MON, '12:00'))
-    check('the open door is found however long ago it was said (past the recent log): silence, not a second one', r.said?.silent === 'gone_quiet' || r.said?.silent === 'before_due', r)
+    r = await go(world({ log: unanswered, chat: [{ id: 'a', profile_id: ME, role: 'assistant', content: 'A reply', created_at: new Date(at(MON, '10:00')).toISOString() }] }))
+    check('...and the coach\'s own later words never answer for them', r.said?.silent === 'unanswered', r)
+    r = await go(world({ sets: [{ user_id: ME, completed_at: '2026-11-05T07:30:00Z' }] }), at(MON, '12:00'))
+    check('weeks past a lapse\'s two messages, an old log means silence', r.said?.silent === 'gone_quiet' && r.report.sent === 0, r)
   }
 
   console.log('\n3. The days as they left them, read live over the packet')

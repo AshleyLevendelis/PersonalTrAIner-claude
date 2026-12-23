@@ -11,8 +11,7 @@ import type { ChatLike, LedgerLike } from './coach-decide.ts'
 /** A PostgREST GET by path and query, with the service key. Throws on a non-2xx. */
 export type Rest = <T>(path: string) => Promise<T>
 
-/** The moments whose once-a-lapse or once-a-year rule must see further back than the recent log. */
-const LAPSE_MOMENTS = 'comeback,door_open,birthday'
+/** Longer than any rule here looks back: 14 days for a point, and a lapse's two messages go within three weeks of it. */
 const LEDGER_BACK_MS = 35 * 86_400_000
 
 const localDate = (iso: string, timezone: string) => localParts(Date.parse(iso), timezone).date
@@ -65,13 +64,11 @@ export function reachOutReads(rest: Rest, now: Date) {
 
     loadLedger: async (userId: string): Promise<Ledger> => {
       const since = new Date(now.getTime() - LEDGER_BACK_MS).toISOString()
-      const [recent, older, chat] = await Promise.all([
-        rest<(LedgerLike & { id?: string })[]>(`coach_moment_log?user_id=eq.${userId}&sent_at=gte.${since}&select=*&order=sent_at.desc&limit=200`),
-        rest<(LedgerLike & { id?: string })[]>(`coach_moment_log?user_id=eq.${userId}&moment=in.(${LAPSE_MOMENTS})&select=*&order=sent_at.desc&limit=10`),
+      const [log, chat] = await Promise.all([
+        rest<LedgerLike[]>(`coach_moment_log?user_id=eq.${userId}&sent_at=gte.${since}&select=*&order=sent_at.desc&limit=200`),
         rest<ChatLike[]>(`chat_messages?profile_id=eq.${userId}&role=eq.assistant&action_data->>source=eq.reminder&created_at=gte.${since}&select=id,created_at,action_data&order=created_at.desc&limit=200`),
       ])
-      const seen = new Set(recent.map(r => r.id))
-      return { log: [...recent, ...older.filter(r => !seen.has(r.id))], chat }
+      return { log, chat }
     },
   }
 }
