@@ -139,15 +139,10 @@ final class LiftFlow {
     }
 
     /**
-     * Sets done on the watch's screens: the more of the phone's count and the watch's own, held down to `cap` after an
-     * Undo until the phone has caught up (the phone's count still holds the undone set until it deletes it and sends
-     * the session again). cap < 0: no undo waiting.
+     * Sets done on the watch's screens: the phone's count and the sets it does not hold yet (an Undo it has not heard is one
+     * fewer), never below none or past the lift's sets.
      */
-    static int doneCount(int phoneDone, int watchDone, int cap, int sets) {
-        int n = Math.max(phoneDone, watchDone);
-        if (cap >= 0) n = Math.min(n, cap);
-        return Math.max(0, Math.min(sets, n));
-    }
+    static int doneCount(int phoneDone, int uncounted, int sets) { return Math.max(0, Math.min(sets, phoneDone + uncounted)); }
 
     // ------------------------------------------------------------ the build-up (his gym report, 1 Dec 2026)
 
@@ -310,17 +305,24 @@ final class LiftFlow {
      * What the watch says after End (the lead's review, 29 Nov 2026: it said "Saved" while nothing was kept, signed out
      * on the phone). `sent`: the phone has someone signed in and the event is queued for it.
      */
-    static String[] savedWords(boolean sent, String saved) { return savedWords(sent, 0, saved); }
+    static String[] savedWords(boolean sent, String saved) { return savedWords(sent, 0, "", saved); }
 
     /**
-     * ...and NEVER "on your phone" WHILE IT IS STILL WAITING ON THE WATCH (his report 13 Dec 2026: ending with no
-     * connection). `waiting`: events still in the watch's outbox a moment after End. Kept on the watch, it goes to the
-     * phone when the two are back in reach (PhoneLink's outbox, applied once there).
+     * ...and NEVER "on your phone" FOR WHAT THE PHONE HAS NOT SAVED (his report 13 Dec 2026: ending with no connection;
+     * 23 Dec 2026: a phone in reach with the app closed). `waiting`: events still in the watch's outbox, gone to the phone
+     * when the two are back in reach. `left`: what the phone has been sent and not saved yet, in words ("" for nothing).
      */
-    static String[] savedWords(boolean sent, int waiting, String saved) {
+    static String[] savedWords(boolean sent, int waiting, String left, String saved) {
         if (!sent) return new String[] { "Not saved", "Sign in on your phone." };
-        return waiting > 0 ? new String[] { "Saved on watch", "It goes to your phone when it's back in reach." } : new String[] { "Saved", saved };
+        if (waiting > 0) return new String[] { "Saved on watch", "It goes to your phone when it's back in reach." };
+        return left.isEmpty() ? new String[] { "Saved", saved } : new String[] { "Saved on watch", left };
     }
+
+    /** A cardio workout the phone has been sent, its app closed. */
+    static final String OPEN_TO_LOG = "Open the app on your phone to log it.";
+
+    /** Nobody is signed in on the phone: said, and nothing is counted. */
+    static final String NOT_SENT = "Not sent: sign in on your phone";
 
     /** The weight on the watch: "—" while a "by feel" lift has none set yet, else the number. */
     static String kgShown(double kg, boolean byFeel) { return byFeel && kg <= 0 ? "—" : kgText(kg); }

@@ -6,7 +6,7 @@ import android.content.Context;
 public class TodayTile extends PtTile {
     @Override
     String[] words(Context c) {
-        WorkoutService.restore(c);
+        WorkoutService.endIdle(c); // a workout left open is not today's
         TodayStore.Session s = TodayStore.read(c);
         WorkoutService.Live l = WorkoutService.LIVE;
         boolean done = false;

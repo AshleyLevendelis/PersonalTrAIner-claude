@@ -95,7 +95,7 @@ public class MainActivity extends ComponentActivity {
             // copied reps: his 1 Dec report), the clock running on in the workout service.
             else if (a.screen == Screen.REST && a.resting()) a.showRest();
             // THE PHONE IS BACK IN REACH (it just sent this): an End that waited on the watch now says it reached the phone.
-            else if (a.screen == Screen.SENT && a.savedSent) a.main.postDelayed(() -> { if (a.screen == Screen.SENT) a.drawSaved(PhoneLink.waiting(a)); }, 1_500);
+            else if (a.screen == Screen.SENT && a.savedSent) a.main.postDelayed(() -> { if (a.screen == Screen.SENT) a.drawSaved(); }, 1_500);
             // THE PHONE'S TIMER (his report, 1 Dec 2026): shown when it starts, followed while it runs, gone when it ends.
             a.onPhoneTimer();
             // A plan that arrived can change where Back goes (the cardio start was the home, and is not now).
@@ -151,7 +151,7 @@ public class MainActivity extends ComponentActivity {
         root.setBackgroundColor(WatchStyle.BG);
         setContentView(root);
         // A WORKOUT THE APP WAS CLOSED ON comes back; with none, nothing of the app's is left recording (23 Dec 2026).
-        WorkoutService.restore(this);
+        WorkoutService.endIdle(this);
         if (!WorkoutService.LIVE.running) WorkoutService.stopStray(this);
         askPermissions();
         // AFTER A WIPE, A REINSTALL OR A RE-PAIR the watch holds no timer note, and the phone would not re-send one it
@@ -172,11 +172,12 @@ public class MainActivity extends ComponentActivity {
         // A SESSION STARTED ON THE PHONE while the watch app was away (his report 13 Dec 2026): started here as of it, and
         // its lift screen is the one shown (the lead's review of W8, item 4: the start is asynchronous, so "running" is
         // still false below and the home or timer drew over it).
+        WorkoutService.endIdle(this);
         boolean recovered = WorkoutService.LIVE.recovered;
         WorkoutService.pickUp(this);
-        boolean followed = followPhoneStart();
         WorkoutService.Live l = WorkoutService.LIVE;
-        if (l.liftUnsent && !TodayStore.today().equals(l.day)) sendLiftEnd(); // an earlier day's, ended by itself: told, not asked about
+        if (l.liftUnsent && !TodayStore.today().equals(l.day)) WorkoutService.tellLiftEnd(this); // an earlier day's, ended by itself: told, not asked about
+        boolean followed = followPhoneStart();
         if (followed) {
             // drawn by followPhoneStart
         } else if (recovered && l.running && "lift".equals(l.kind)) {
@@ -286,8 +287,11 @@ public class MainActivity extends ComponentActivity {
         WorkoutService.Live l = WorkoutService.LIVE;
         // CARDIO ENDED BY ITSELF (the watch stopped recording it, or it was ended elsewhere): its Save screen, never a dead clock.
         if (!l.running && l.unsaved && "cardio".equals(l.kind) && (screen == Screen.CARDIO || screen == Screen.PAUSED || screen == Screen.HOME)) { showCardioDone(); return; }
-        // ...and a weights workout that ended by itself, its summary to save.
-        if (!l.running && l.liftUnsent && (screen == Screen.HOME && homeClock != null || screen == Screen.NEXT || screen == Screen.LOG || screen == Screen.EDIT || screen == Screen.REST)) { showSummary(); return; }
+        // ...and a weights workout that ended by itself, its summary to save; one ended from the phone (finished there, signed
+        // out, another person's) leaves the home as it now is, never "Continue" on something over (23 Dec 2026).
+        boolean inIt = screen == Screen.HOME && homeClock != null || screen == Screen.NEXT || screen == Screen.LOG || screen == Screen.EDIT || screen == Screen.REST
+                || screen == Screen.HOLD || screen == Screen.LIFT_OPEN || screen == Screen.CARDIO || screen == Screen.PAUSED;
+        if (!l.running && l.startedAt > 0 && inIt) { if (l.liftUnsent) showSummary(); else showHome(); return; }
         // A rest that ran out while another screen was up still ends on the next set.
         if (screen == Screen.REST && resting() && WorkoutService.LIVE.restEndsAt <= SystemClock.elapsedRealtime()) { endRest(); return; }
         redrawLive();
@@ -415,9 +419,16 @@ public class MainActivity extends ComponentActivity {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) { used(); letFall = ev.getEventTime() < settledAt; }
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) { used(); letFall = ev.getEventTime() < settledAt && !onDial(ev); }
         return letFall || super.dispatchTouchEvent(ev);
     }
+
+    /** − and + on the edit screen are never let fall: a number is changed there and nothing saved, and he taps them fast. */
+    private boolean onDial(MotionEvent ev) {
+        float y = (ev.getY() - (root.getHeight() - u(480)) / 2f) / unit;
+        return screen == Screen.EDIT && y >= DIAL_FROM && y < DIAL_TO;
+    }
+    private static final int DIAL_FROM = 226, DIAL_TO = 336;
 
     private void drawAmbient() {
         SimpleDateFormat hm = new SimpleDateFormat("HH:mm", Locale.UK);
@@ -476,10 +487,12 @@ public class MainActivity extends ComponentActivity {
         int done = 0, total = 0;
         for (TodayStore.Exercise x : s.exercises) { done += TodayStore.done(this, x); total += x.sets; }
         face.segments(exerciseStates(s), 226);
+        // FINISHED ON THE PHONE (or here): done, with whatever sets were left still his to go on with.
+        boolean over = done >= total || TodayStore.finishedToday(TodayStore.rawToday(this));
         boolean circuit = s.circuitKey != null;
         space(circuit ? 52 : 62);
         boolean onPhone = done < total && phoneStartFollow(false) != WatchSync.FOLLOW_NONE;
-        line(circuit ? 24 : 28).add(onPhone ? "RUNNING ON YOUR PHONE" : done >= total ? "TODAY" : LiftFlow.todayKicker(java.util.Calendar.getInstance()), onPhone ? MINT : LABEL, 22, semibold()).spacing(0.18f);
+        line(circuit ? 24 : 28).add(onPhone ? "RUNNING ON YOUR PHONE" : over ? "TODAY" : LiftFlow.todayKicker(java.util.Calendar.getInstance()), onPhone ? MINT : LABEL, 22, semibold()).spacing(0.18f);
         space(circuit ? 4 : 8);
         String[] name = LiftFlow.titleLines(s.title);
         int title = circuit ? 46 : 54, size = circuit ? 42 : 50;
@@ -493,12 +506,13 @@ public class MainActivity extends ComponentActivity {
             space(16);
         } else {
             space(4);
-            line(36).add(done >= total ? "Session done" : LiftFlow.sessionLine(s.exercises), TERTIARY, 30, semibold()).max(400);
+            line(36).add(over ? "Session done" : LiftFlow.sessionLine(s.exercises), TERTIARY, 30, semibold()).max(400);
         }
         if (name[0].isEmpty()) space(title); // a one-line name leaves the rest where it is
         homeLinks(circuit ? 234 : 226, true);
         grow();
-        if (done < total) mint(onPhone ? "Follow it here" : done > 0 ? "Continue" : "Start workout", 300, 92, 38, false, 0, v -> startLift());
+        if (over && done > 0 && done < total) outline("Continue", 300, 92, 34, v -> startLift());
+        else if (done < total) mint(onPhone ? "Follow it here" : done > 0 ? "Continue" : "Start workout", 300, 92, 38, false, 0, v -> startLift());
         else outline("Summary", 300, 92, 34, v -> showSummary());
         space(52);
     }
@@ -725,6 +739,7 @@ public class MainActivity extends ComponentActivity {
         TodayStore.Exercise x = s == null ? null : nextExercise(s);
         if (s == null || s.exercises.isEmpty()) { showHome(); return; }
         if (x == null) { showSummary(); return; }
+        if (WorkoutService.LIVE.running) WorkoutService.LIVE.endedAt = 0; // lifting: a summary he came back from has not ended it
         if (TodayStore.done(this, x) == 0 && !x.id.equals(startedId)) showNext(s, x); else showLog();
     }
 
@@ -761,17 +776,29 @@ public class MainActivity extends ComponentActivity {
         return p[0] + " " + p[1] + (p[2].isEmpty() ? "" : " " + p[2]);
     }
 
+    private static String idOf(TodayStore.Exercise x) { return x == null ? null : x.id; }
+
+    /** The set on the log screen: what Log set saves, whatever arrives from the phone between the look and the tap. */
+    private String shownSet = "";
+
     private void showLog() {
         TodayStore.Session s = TodayStore.read(this);
+        // BACK FROM CHANGING A NUMBER: on the lift he changed it for, wherever the phone went meanwhile.
+        if (s != null && screen == Screen.EDIT && editing != null && LiftFlow.stillOnDay(editing, s.exercises) && TodayStore.done(this, editing) < editing.sets
+                && !editing.id.equals(idOf(nextExercise(s)))) TodayStore.choose(this, editing);
         TodayStore.Exercise x = s == null ? null : nextExercise(s);
         if (x == null) { showLift(); return; }
         startedId = x.id;
         // THE BUILD-UP COMES FIRST (his gym report, 1 Dec 2026): its own screen, never counted as a set.
         if (LiftFlow.onWarmup(x, state)) { showWarmup(s, x); return; }
-        begin(Screen.LOG);
         int setNumber = TodayStore.done(this, x) + 1;
         int reps = TodayStore.reps(this, x);
         double kg = x.kg >= 0 ? TodayStore.kg(this, x) : 0;
+        // ANOTHER SET UNDER HIS FINGER (a note from the phone moved this screen on): a tap meant for the one before is let fall.
+        String shown = x.id + "|" + setNumber + "|" + kg + "|" + reps;
+        if (screen == Screen.LOG && !shown.equals(shownSet)) settle();
+        shownSet = shown;
+        begin(Screen.LOG);
         String[] load = x.kg >= 0 ? LiftFlow.loadParts(x.load, kg) : null;
         if (load != null) load[0] = LiftFlow.kgShown(kg, x.byFeel);
         face.segments(setStates(x), 222);
@@ -797,8 +824,8 @@ public class MainActivity extends ComponentActivity {
             weighed = big;
             line(46).add(bodyLoad(x), MINT, 34, bold()).max(380);
         }
-        double[] before = TodayStore.watchDone(this, x) == setNumber - 1 ? TodayStore.lastSet(this, x) : null;
-        String previous = before == null ? "" : LiftFlow.previousLine(setNumber, before[0], (int) before[1], x.kg >= 0 && !(x.byFeel && before[0] <= 0), x.reps);
+        TodayStore.Logged before = TodayStore.setBefore(this, x, setNumber);
+        String previous = before == null ? "" : LiftFlow.previousLine(setNumber, before.kg, before.reps, x.kg >= 0 && !(x.byFeel && before.kg <= 0), x.reps);
         if (!previous.isEmpty()) line(24).add(previous, MUTED, 22, medium()).max(360);
         // SETS NOT YET SAVED ON THE PHONE (10 Dec 2026): said, so a set that has not landed is never a surprise.
         String waiting = PhoneLink.pendingLine(this, s.date);
@@ -806,7 +833,7 @@ public class MainActivity extends ComponentActivity {
         grow();
         // A HOLD IS RUN, NOT TYPED (his live session 4 Dec 2026): "Start 40s", the countdown on the wrist, then logged.
         boolean hold = LiftFlow.timed(x.reps);
-        mint(hold ? LiftFlow.holdStart(reps, x.perSide) : "Log set", hold && x.perSide ? 300 : 290, 80, hold ? 32 : 36, true, 0, v -> { if (hold) showHold(x, reps); else setDone(s, x); });
+        mint(hold ? LiftFlow.holdStart(reps, x.perSide) : "Log set", hold && x.perSide ? 300 : 290, 80, hold ? 32 : 36, true, 0, v -> { if (hold) showHold(x, reps); else setDone(s, x, kg, reps); });
         space(34);
         content.reach(weighed, 0, 146, 480, counted != null ? 256 : 366);
         if (counted != null) content.reach(counted, 0, 256, 480, 366);
@@ -896,8 +923,7 @@ public class MainActivity extends ComponentActivity {
         WorkoutService.hold(this, 0, 0, false);
         holdOneSide = 0;
         if (x == null || seconds <= 0) { showLift(); return; }
-        TodayStore.setReps(this, x, seconds);
-        setDone(TodayStore.read(this), x);
+        setDone(TodayStore.read(this), x, x.kg >= 0 ? TodayStore.kg(this, x) : 0, seconds);
     }
 
     /**
@@ -969,22 +995,7 @@ public class MainActivity extends ComponentActivity {
         for (int i = 0; i < Math.min(count, open.length); i++) {
             int n = open[i];
             restAfter = LiftFlow.restAfterWarmupMs(x, state) > 0;
-            // A row with no weight waits for one on the phone (the lead's review N3): sent, said, moved past, and never
-            // counted done here; the phone's save makes it done.
-            if (LiftFlow.warmupByFeel(x, n)) { TodayStore.waitWarm(this, x, n); toast(LiftFlow.TYPE_WEIGHT_ON_PHONE); }
-            else TodayStore.tickWarm(this, x, n);
-            try {
-                JSONObject e = new JSONObject();
-                e.put("type", "set");
-                e.put("warmup", true);
-                e.put("date", s.date);
-                e.put("exerciseId", x.id);
-                e.put("name", x.name);
-                e.put("setNumber", n);
-                e.put("at", System.currentTimeMillis());
-                // PENDING UNTIL THE PHONE SAYS SAVED (10 Dec 2026, his sync report): kept and sent again under its id.
-                PhoneLink.sendSet(this, e);
-            } catch (Exception ignored) { /* our own object */ }
+            if (SetLog.warmUp(this, s, x, n)) toast(LiftFlow.TYPE_WEIGHT_ON_PHONE);
         }
         long rest = restAfter && !LiftFlow.onWarmup(x, state) ? Math.max(0, x.warmRest) * 1000L : 0;
         if (rest <= 0) { showLog(); return; }
@@ -1001,35 +1012,10 @@ public class MainActivity extends ComponentActivity {
         return r;
     }
 
-    private void setDone(TodayStore.Session s, TodayStore.Exercise x) {
+    /** Log set: the numbers on the screen he tapped, never ones that arrived since (SetLog). */
+    private void setDone(TodayStore.Session s, TodayStore.Exercise x, double kg, int reps) {
         settle(); // a lift with no rest goes straight to its next set: one tap, one set
-        int setNumber = TodayStore.done(this, x) + 1;
-        int reps = TodayStore.reps(this, x);
-        double kg = TodayStore.kg(this, x);
-        // Read before recordSet, which moves what "the plan" means for the next set.
-        boolean sendReps = x.planOnly || reps != TodayStore.plannedReps(x);
-        boolean sendKg = LiftFlow.sendsKg(x.kg >= 0, x.byFeel, x.planOnly, kg, TodayStore.plannedKg(x));
-        boolean changed = reps != TodayStore.plannedReps(x) || (x.kg >= 0 && kg != TodayStore.plannedKg(x));
-        TodayStore.tick(this, x);
-        try {
-            JSONObject e = new JSONObject();
-            e.put("type", "set");
-            e.put("date", s.date);
-            e.put("exerciseId", x.id);
-            e.put("name", x.name);
-            e.put("setNumber", setNumber);
-            // What he did, where he changed it (his "Adjust reps and weight"): unchanged, the phone saves its own number
-            // for the set. EXCEPT when this set went back to the plan after a changed one (the carry setting off): the
-            // phone's own number would be the changed set copied, so the watch's figures go with it.
-            if (sendReps) e.put("reps", reps);
-            if (sendKg) e.put("kg", kg);
-            e.put("at", System.currentTimeMillis());
-            // THE REST IT STARTS, ON THE PHONE'S CLOCK (10 Dec 2026): the phone's rest for this set ends when the
-            // watch's does, however late the phone saves it, so the two never read seconds apart.
-            if (x.restSeconds > 0) { e.put("restEndsAt", PhoneLink.phoneNow(this) + x.restSeconds * 1000L); e.put("restMs", x.restSeconds * 1000L); }
-            PhoneLink.sendSet(this, e);
-        } catch (Exception ignored) { /* our own object */ }
-        TodayStore.recordSet(this, x, x.kg >= 0 ? kg : 0, reps, changed);
+        if (!SetLog.set(this, s, x, kg, reps)) { toast(LiftFlow.NOT_SENT); return; }
         WorkoutService.LIVE.restAfterId = x.id;
         WorkoutService.LIVE.endedAt = 0;
         TodayStore.Session after = TodayStore.read(this);
@@ -1060,9 +1046,11 @@ public class MainActivity extends ComponentActivity {
         TodayStore.Session s = TodayStore.read(this);
         TodayStore.Exercise x = s == null ? null : nextExercise(s);
         // HOW DID THAT FEEL (W-C 6): after the last working set of a lift the phone would ask about, its three answers. While
-        // it is asked it takes the place of the set line and the saving line (23 Dec 2026), so what ends the rest is whole.
+        // it is asked it takes the place of the set line and the saving line (23 Dec 2026), so what ends the rest is whole;
+        // answered, they are back.
         TodayStore.Exercise was = s == null ? null : exerciseById(s, WorkoutService.LIVE.restAfterId);
-        boolean asks = was != null && LiftFlow.asksEffort(was.askEffort, TodayStore.done(this, was), was.sets);
+        String felt = was == null ? "" : TodayStore.effort(this, s.date, was.id);
+        boolean asks = was != null && felt.isEmpty() && LiftFlow.asksEffort(was.askEffort, TodayStore.done(this, was), was.sets);
         space(86);
         Line kicker = line(22).add("REST", LABEL, 22, semibold()).spacing(0.18f);
         kicker.setOnClickListener(v -> showList());
@@ -1074,13 +1062,12 @@ public class MainActivity extends ComponentActivity {
         // its weight and reps, the numbers the next set's screen opens on.
         name(x == null ? LiftFlow.LAST_REST_LINE : x.name, 34, 30, MINT, 400, null, 0, 0);
         if (asks) {
-            String said = TodayStore.effort(this, s.date, was.id), status = LiftFlow.effortStatus(said, was.felt);
-            line(24).add(status.isEmpty() ? LiftFlow.EFFORT_ASK : status, LABEL, 22, semibold()).max(400);
+            line(24).add(LiftFlow.EFFORT_ASK, LABEL, 22, semibold()).max(400);
             LinearLayout feel = row();
             float[] at = { 0, 175, 305, 480 };
             int i = 0;
             for (String e : LiftFlow.EFFORTS) {
-                TextView chip = effortChip(feel, LiftFlow.effortLabel(e), e.equals(said), v -> sendEffort(s, was, e));
+                TextView chip = effortChip(feel, LiftFlow.effortLabel(e), v -> sendEffort(s, was, e));
                 content.reach(chip, at[i], 224, at[++i], 300);
             }
         } else {
@@ -1089,6 +1076,7 @@ public class MainActivity extends ComponentActivity {
                         .add(LiftFlow.upNextLoad(x, state, workKg(x), TodayStore.reps(this, x)), FG, 32, bold()).max(400);
             }
             String waiting = s == null ? "" : PhoneLink.pendingLine(this, s.date);
+            if (waiting.isEmpty() && was != null) waiting = LiftFlow.effortStatus(felt, was.felt);
             if (!waiting.isEmpty()) line(22).add(waiting, MUTED, 20, medium()).max(400);
         }
         grow();
@@ -1113,10 +1101,9 @@ public class MainActivity extends ComponentActivity {
         return null;
     }
 
-    /** One of the three answers, smaller than a control so three fit across the face; the chosen one lit. */
-    private TextView effortChip(LinearLayout parent, String words, boolean lit, View.OnClickListener onClick) {
-        TextView t = pill(words, 20, lit ? WatchStyle.ON_MINT : WatchStyle.ON_OUTLINE,
-                lit ? WatchStyle.outlinePill(u(28), 1.5f * unit, WatchStyle.MINT) : WatchStyle.outlinePill(u(28), 1.5f * unit, WatchStyle.CARD_2));
+    /** One of the three answers, smaller than a control so three fit across the face. */
+    private TextView effortChip(LinearLayout parent, String words, View.OnClickListener onClick) {
+        TextView t = pill(words, 20, WatchStyle.ON_OUTLINE, WatchStyle.outlinePill(u(28), 1.5f * unit, WatchStyle.CARD_2));
         t.setOnClickListener(onClick);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(u(122), u(56));
         lp.leftMargin = u(4); lp.rightMargin = u(4);
@@ -1139,7 +1126,7 @@ public class MainActivity extends ComponentActivity {
             sent = PhoneLink.send(this, e);
         } catch (Exception ignored) { /* our own object */ }
         // LIT ONLY ONCE IT IS ON ITS WAY (the lead's M5): nobody signed in on the phone, it is said and nothing lights.
-        if (!sent) { toast("Not sent: sign in on your phone"); return; }
+        if (!sent) { toast(LiftFlow.NOT_SENT); return; }
         TodayStore.saveEffort(this, s.date, x.id, effort);
         content.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
         showRest();
@@ -1190,21 +1177,7 @@ public class MainActivity extends ComponentActivity {
      * out of the queue if it never got there). Back to that set, rest cancelled.
      */
     private void undoLast(TodayStore.Session s, TodayStore.Exercise x) {
-        int setNumber = TodayStore.done(this, x);
-        TodayStore.untick(this, x);
-        TodayStore.unrecordSet(this, x);
-        TodayStore.choose(this, x);
-        try {
-            JSONObject e = new JSONObject();
-            e.put("type", "set-undo");
-            e.put("date", s.date);
-            e.put("exerciseId", x.id);
-            e.put("name", x.name);
-            e.put("setNumber", setNumber);
-            e.put("at", System.currentTimeMillis());
-            PhoneLink.send(this, e);
-            PhoneLink.untrackSet(this, s.date, x.id, setNumber, false);
-        } catch (Exception ignored) { /* our own object */ }
+        SetLog.undo(this, s, x);
         startedId = x.id;
         WorkoutService.LIVE.endedAt = 0;
         endRest();
@@ -1237,8 +1210,8 @@ public class MainActivity extends ComponentActivity {
         editValue = line(112).glow(14, WatchStyle.alpha(NUM, 0.35f)).max(390);
         space(10);
         LinearLayout r = row();
-        content.reach(stepButton(r, R.drawable.ic_minus, "Decrease", -1), 0, 226, 240, 336);
-        content.reach(stepButton(r, R.drawable.ic_plus, "Increase", 1), 240, 226, 480, 336);
+        content.reach(stepButton(r, R.drawable.ic_minus, "Decrease", -1), 0, DIAL_FROM, 240, DIAL_TO);
+        content.reach(stepButton(r, R.drawable.ic_plus, "Increase", 1), 240, DIAL_FROM, 480, DIAL_TO);
         grow();
         mint("Done", 300, 92, 36, false, 0, v -> showLog());
         space(52);
@@ -1405,9 +1378,9 @@ public class MainActivity extends ComponentActivity {
     private void showSummary() {
         TodayStore.Session s = TodayStore.read(this);
         WorkoutService.Live l = WorkoutService.LIVE;
-        // THE WORKOUT ENDS WHERE THE SUMMARY STARTS: its time stops here; Save sends it.
-        if (l.running && l.endedAt == 0) l.endedAt = System.currentTimeMillis();
+        // THE WORKOUT ENDS WHERE THE SUMMARY STARTS: its time stops here; Save sends it, or, left untapped, the service does.
         if (resting()) WorkoutService.rest(this, 0, 0, null, null);
+        WorkoutService.finished(this);
         begin(Screen.SUMMARY);
         int sets = 0, exercises = 0;
         if (s != null) for (TodayStore.Exercise x : s.exercises) { int d = TodayStore.done(this, x); sets += d; if (d > 0) exercises++; }
@@ -1436,48 +1409,34 @@ public class MainActivity extends ComponentActivity {
         // any calories burned"), kept with the day's session and shown on its summary. AND THE END ITSELF, always (his
         // live session 4 Dec 2026: the watch said "Session done" while the phone still read "IN PROGRESS"): the phone
         // finishes its session the way its own Finish does, once the watch's sets are saved.
-        if (l.running || l.liftUnsent) sendLiftEnd();
+        WorkoutService.tellLiftEnd(this);
         if (l.running) WorkoutService.end(this);
         startedId = null;
+        cardioSent = null;
         showSaved(PhoneLink.signedIn(this), "Your sets are on your phone.");
-    }
-
-    /** The end of the weights workout to the phone, once: from Save, whether it is still running or ended by itself meanwhile. */
-    private void sendLiftEnd() {
-        WorkoutService.Live l = WorkoutService.LIVE;
-        if (!l.endTold) {
-            l.endTold = true; l.liftUnsent = false;
-            try {
-                JSONObject e = new JSONObject();
-                e.put("type", "lift-end");
-                // THE DAY IT STARTED (the lead's review S3): an End after midnight finishes that day's session.
-                e.put("date", l.day != null ? l.day : l.startedAt > 0 ? LiftFlow.workoutDate(l.startedAt, java.util.TimeZone.getDefault()) : TodayStore.today());
-                if (l.kcal > 0) e.put("kcal", Math.round(l.kcal));
-                e.put("startedAt", l.startedAt);
-                e.put("endedAt", l.endedAt > 0 ? l.endedAt : System.currentTimeMillis());
-                PhoneLink.send(this, e);
-            } catch (Exception ignored) { /* our own object */ }
-        }
-        if (!l.running) WorkoutService.forget(this);
     }
 
     /** What End kept, said honestly: "Saved" once the phone has it, "Saved on watch" while it waits here (13 Dec 2026). */
     private boolean savedSent;
     private String savedDetail = "";
+    /** The cardio workout just saved, by the id it went to the phone with; null after a weights workout. */
+    private String cardioSent;
     private void showSaved(boolean sent, String saved) {
         savedSent = sent; savedDetail = saved;
         // A MOMENT FOR THE SEND (PhoneLink.flush runs at once), then said as it stands; again whenever the phone is heard.
-        drawSaved(sent ? PhoneLink.waiting(this) : 0);
-        if (sent) main.postDelayed(() -> { if (screen == Screen.SENT) drawSaved(PhoneLink.waiting(this)); }, 3_000);
+        drawSaved();
+        if (sent) main.postDelayed(() -> { if (screen == Screen.SENT) drawSaved(); }, 3_000);
     }
     /** Everything waiting on the watch has reached the phone: an End still on screen says so (item 7). */
     static void outboxDrained() {
         MainActivity a = open.get();
-        if (a != null) a.runOnUiThread(() -> { if (a.screen == Screen.SENT && a.savedSent) a.drawSaved(PhoneLink.waiting(a)); });
+        if (a != null) a.runOnUiThread(() -> { if (a.screen == Screen.SENT && a.savedSent) a.drawSaved(); });
     }
 
-    private void drawSaved(int waiting) {
-        String[] words = LiftFlow.savedWords(savedSent, waiting, savedDetail);
+    /** "On your phone" only once the phone says it has saved it (23 Dec 2026): reaching a phone whose app is closed is not saved. */
+    private void drawSaved() {
+        String left = cardioSent == null ? PhoneLink.pendingLine(this) : PhoneLink.cardioLogged(this, cardioSent) ? "" : LiftFlow.OPEN_TO_LOG;
+        String[] words = LiftFlow.savedWords(savedSent, PhoneLink.waiting(this), left, savedDetail);
         showSent(words[0], words[1]);
     }
 
@@ -1736,6 +1695,7 @@ public class MainActivity extends ComponentActivity {
             for (long[] p : l.zones.pauses(l.endedAt > 0 ? l.endedAt : System.currentTimeMillis())) pauses.put(new JSONArray().put(p[0]).put(p[1]));
             if (pauses.length() > 0) e.put("pauses", pauses);
             sent = PhoneLink.send(this, e);
+            cardioSent = e.optString("id", null);
         } catch (Exception ignored) { /* our own object */ }
         // SAVED NOW: reopening goes to the home again. Not sent (nobody signed in on the phone), it is kept to save later.
         if (sent) { l.unsaved = false; WorkoutService.forget(this); }
@@ -1981,6 +1941,7 @@ public class MainActivity extends ComponentActivity {
         @Override public void run() {
             if (screen != Screen.CARDIO && screen != Screen.PAUSED && screen != Screen.REST && screen != Screen.LOG && homeClock == null) return;
             if (inAmbient) return; // ambient redraws once a minute on its own; resumeTickers starts this again
+            WorkoutService.endIdle(MainActivity.this); // left on screen with no reading coming in to notice it
             if (screen == Screen.REST && resting() && WorkoutService.LIVE.restEndsAt <= SystemClock.elapsedRealtime() && !inAmbient) {
                 // 0:00: the service buzzes long; the screen goes straight on.
                 endRest();

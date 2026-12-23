@@ -150,7 +150,7 @@ public class WorkoutService extends Service {
         boolean unsaved;
         /** The day it began: everything it sends is dated by it, past midnight too (23 Dec 2026). */
         String day;
-        /** Kilocalories from before the watch app was closed, when a weights workout's sensor had to be started again. */
+        /** Kilocalories from before the watch app was closed (each time it was), when a weights workout's sensor had to be started again. */
         double kcalBefore;
         /** When the watch's sensor last sent anything (wall clock): where a workout it stopped recording really ends. */
         long heardAt;
@@ -236,7 +236,7 @@ public class WorkoutService extends Service {
             o.put("running", l.running).put("unsaved", l.unsaved).put("liftUnsent", l.liftUnsent).put("cutShort", l.cutShort);
             o.put("kind", l.kind).put("activity", l.activity).put("display", l.display).put("effort", l.effort).put("day", l.day);
             o.put("startedAt", l.startedAt).put("endedAt", l.endedAt).put("pausedAt", l.pausedAt).put("pausedMs", l.pausedMs).put("heardAt", l.heardAt);
-            o.put("steps", l.steps).put("distanceM", l.distanceM).put("kcal", l.kcal).put("zones", l.zones.text());
+            o.put("steps", l.steps).put("distanceM", l.distanceM).put("kcal", l.kcal).put("kcalBefore", l.kcalBefore).put("zones", l.zones.text());
             o.put("routeMetres", l.routeMetres).put("firstRouteAt", l.firstRouteAt).put("lastRouteAt", l.lastRouteAt);
             o.put("rounds", l.pRounds).put("work", l.pWork).put("rest", l.pRest).put("minutes", l.pMinutes).put("programAt", l.pStartedAt + toWall);
             o.put("endedRounds", l.endedRounds).put("endedRoundsOf", l.endedRoundsOf);
@@ -260,7 +260,7 @@ public class WorkoutService extends Service {
             l.kind = o.optString("kind"); l.activity = o.optString("activity"); l.display = o.optString("display"); l.effort = o.optString("effort");
             l.day = o.has("day") ? o.optString("day") : null;
             l.startedAt = o.optLong("startedAt"); l.endedAt = o.optLong("endedAt"); l.pausedAt = o.optLong("pausedAt"); l.pausedMs = o.optLong("pausedMs"); l.heardAt = o.optLong("heardAt");
-            l.steps = o.optLong("steps", -1); l.distanceM = o.optDouble("distanceM", -1); l.kcal = o.optDouble("kcal", -1); l.zones.restore(o.optString("zones"));
+            l.steps = o.optLong("steps", -1); l.distanceM = o.optDouble("distanceM", -1); l.kcal = o.optDouble("kcal", -1); l.kcalBefore = o.optDouble("kcalBefore", 0); l.zones.restore(o.optString("zones"));
             l.routeMetres = o.optDouble("routeMetres", 0); l.firstRouteAt = o.optLong("firstRouteAt"); l.lastRouteAt = o.optLong("lastRouteAt");
             l.pRounds = o.optInt("rounds"); l.pWork = o.optInt("work"); l.pRest = o.optInt("rest"); l.pMinutes = o.optInt("minutes"); l.pStartedAt = o.optLong("programAt") + toElapsed;
             l.endedRounds = o.optInt("endedRounds", -1); l.endedRoundsOf = o.optInt("endedRoundsOf");
@@ -278,7 +278,7 @@ public class WorkoutService extends Service {
      */
     static void pickUp(Context c) {
         restore(c);
-        if (!LIVE.recovered) return;
+        if (!LIVE.recovered) { WorkoutService s = up; if (s != null && s.noRoute) s.regainRoute(); return; }
         try {
             if (MainActivity.heartAllowed(c)) ContextCompat.startForegroundService(c, new Intent(c, WorkoutService.class).setAction(ACTION_PICK_UP));
             else c.startService(new Intent(c, WorkoutService.class).setAction(ACTION_LOST));
@@ -319,11 +319,13 @@ public class WorkoutService extends Service {
         restingBpm = TodayStore.restingBpm(this);
         try { goForeground(l.activity); }
         catch (IllegalStateException | SecurityException e) {
-            // ANDROID WILL NOT LET IT RUN UNSEEN: it stays kept, and opening the app picks it up.
             Log.w(TAG, "pick up", e);
-            l.recovered = true;
-            stopSelf();
-            return;
+            // WHERE HE IS MAY NOT BE READ UNSEEN (Android asks for the app on screen): the workout is recorded without its
+            // route until he opens the app, never let go for it.
+            boolean again = false;
+            if (gps) { gps = false; noRoute = true; try { goForeground(l.activity); again = true; } catch (IllegalStateException | SecurityException e2) { Log.w(TAG, "pick up, no route", e2); } }
+            // ANDROID WILL NOT LET IT RUN UNSEEN: it stays kept, and opening the app picks it up.
+            if (!again) { l.recovered = true; stopSelf(); return; }
         }
         if (l.endTold) { finish(); return; } // ended on the phone meanwhile
         showRunning();
@@ -339,6 +341,15 @@ public class WorkoutService extends Service {
             @Override public void onFailure(@NonNull Throwable t) { Log.w(TAG, "current exercise", t); if (LIVE.running && !finishing) gone(false); }
         }, ContextCompat.getMainExecutor(this));
         changed();
+    }
+
+    /** Recorded without its route since a start Android let no location into; back once the app is on screen. */
+    private boolean noRoute;
+
+    private void regainRoute() {
+        noRoute = false;
+        gps = true;
+        try { goForeground(LIVE.activity); showRunning(); } catch (IllegalStateException | SecurityException e) { gps = false; noRoute = true; Log.w(TAG, "route again", e); }
     }
 
     /** The watch no longer records it: a weights session carries on with its sensor started again, cardio ends where it stopped. */
@@ -380,6 +391,7 @@ public class WorkoutService extends Service {
 
     static void start(Context c, String kind, String activity) {
         if (LIVE.running) return; // one at a time: nothing of the one in progress is touched
+        tellLiftEnd(c);
         LIVE.lastActionAt = SystemClock.elapsedRealtime();
         LIVE.pMinutes = 0; LIVE.pRounds = 0; LIVE.display = "";
         Intent i = new Intent(c, WorkoutService.class).setAction(ACTION_START).putExtra(EXTRA_KIND, kind).putExtra(EXTRA_ACTIVITY, activity);
@@ -393,6 +405,7 @@ public class WorkoutService extends Service {
      */
     static boolean startFromPhone(Context c, String title, long watchStartedAt) {
         if (LIVE.running) return false;
+        tellLiftEnd(c);
         Intent i = new Intent(c, WorkoutService.class).setAction(ACTION_START).putExtra(EXTRA_KIND, "lift").putExtra(EXTRA_ACTIVITY, title)
                 .putExtra(EXTRA_STARTED_AT, watchStartedAt).putExtra(EXTRA_FROM_PHONE, true);
         // NEVER A CRASH (the lead's re-review of W8, item 1): Android refuses a foreground start from the background
@@ -412,6 +425,7 @@ public class WorkoutService extends Service {
     /** The day's planned cardio: logged under its plan name, with its rounds or minutes run and buzzed here. */
     static void startPlanned(Context c, TodayStore.Cardio k) {
         if (LIVE.running) return;
+        tellLiftEnd(c);
         LIVE.pRounds = k.rounds; LIVE.pWork = k.workSeconds; LIVE.pRest = k.restSeconds; LIVE.pMinutes = k.minutes;
         LIVE.pStartedAt = SystemClock.elapsedRealtime(); LIVE.effort = k.effort == null ? "" : k.effort;
         LIVE.display = k.name == null ? "" : k.name;
@@ -428,9 +442,112 @@ public class WorkoutService extends Service {
         if (LIVE.running && LIVE.endedAt == 0) LIVE.endedAt = wallMs;
         // A pause still open ends here, now, so the screen that shows at once already leaves it out of the time.
         if (LIVE.pausedAt > 0 && LIVE.endedAt > 0) { LIVE.pausedMs += Math.max(0, LIVE.endedAt - LIVE.pausedAt); LIVE.pausedAt = 0; }
-        // From the listener, on a workout whose service is not up again yet, Android may refuse: the next open ends it (pickUp).
+        // ITS SERVICE IS NOT UP (the app was closed mid-workout): it ends here, on the watch's own record. Android refuses to
+        // start one from the phone's note, and the ended workout came back as in progress (23 Dec 2026).
+        if (LIVE.running && up == null) { close(c); stopStray(c); return; }
         try { c.startService(new Intent(c, WorkoutService.class).setAction(ACTION_END)); }
         catch (IllegalStateException e) { Log.w(TAG, "end waits for the app", e); }
+    }
+
+    /** The service while it is up. */
+    private static volatile WorkoutService up;
+
+    @Override public void onCreate() { super.onCreate(); up = this; }
+
+    /** The workout is over: what everything on the watch reads, at once, whatever is still being let go of. */
+    private static void close(Context c) {
+        Live l = LIVE;
+        l.running = false; l.recovered = false;
+        l.unsaved = "cardio".equals(l.kind);
+        l.liftUnsent = "lift".equals(l.kind) && !l.endTold;
+        TodayStore.sessionDay = null;
+        l.restEndsAt = 0; l.holdId = null;
+        l.pMinutes = 0; l.pRounds = 0;
+        keep(c);
+        PtTile.refresh(c);
+        Runnable r = onChange;
+        // Not on a service's own handler: one that ends now clears it, and the screen would never hear of the end.
+        if (r != null) new Handler(Looper.getMainLooper()).post(r);
+    }
+
+    /**
+     * A WEIGHTS WORKOUT NOBODY HAS TOUCHED FOR AN HOUR AND A HALF IS OVER, at its last set or rest, whoever asks (23 Dec
+     * 2026): the app opening, a note from the phone, the tile. It had been noticed only as the sensor sent a reading, and
+     * with another app's workout holding the sensor none came: the watch stood on that day for good, today's session hidden.
+     */
+    static void endIdle(Context c) {
+        restore(c);
+        Live l = LIVE;
+        long idle = SystemClock.elapsedRealtime() - l.lastActionAt;
+        if (!l.running || !"lift".equals(l.kind) || idle <= LIFT_IDLE_END_MS) return;
+        Log.i(TAG, "weights workout idle, ending it");
+        if (l.endedAt == 0) l.endedAt = Math.max(l.startedAt, System.currentTimeMillis() - idle);
+        close(c);
+        WorkoutService s = up;
+        if (s != null) s.main.post(s::letGo); else stopStray(c);
+    }
+
+    /** The end of a weights workout that ended here, to the phone, once; kept to tell again if nobody is signed in there. */
+    static void tellLiftEnd(Context c) {
+        Live l = LIVE;
+        if (l.endTold || !(l.liftUnsent || (l.running && "lift".equals(l.kind)))) return;
+        try {
+            JSONObject e = new JSONObject();
+            e.put("type", "lift-end");
+            // THE DAY IT STARTED (the lead's review S3): an End after midnight finishes that day's session.
+            e.put("date", l.day != null ? l.day : l.startedAt > 0 ? LiftFlow.workoutDate(l.startedAt, java.util.TimeZone.getDefault()) : TodayStore.today());
+            if (l.kcal > 0) e.put("kcal", Math.round(l.kcal));
+            e.put("startedAt", l.startedAt);
+            e.put("endedAt", l.endedAt > 0 ? l.endedAt : System.currentTimeMillis());
+            if (!PhoneLink.send(c, e)) return;
+        } catch (Exception impossible) { return; }
+        l.endTold = true; l.liftUnsent = false;
+        if (!l.running) forget(c);
+    }
+
+    /** A finished session's Save left untapped this long: the phone is told, and the sensors are let go. */
+    static final long SAVE_WAIT_MS = 3 * 60_000;
+    static final String ACTION_SUMMARY = "uk.co.personaltrainerapp.wear.SUMMARY";
+
+    /** The summary is on screen, Save waiting: the workout ended there (`endedAt`), and ends for good in SAVE_WAIT_MS. */
+    static void finished(Context c) {
+        if (!LIVE.running || !"lift".equals(LIVE.kind)) return;
+        if (LIVE.endedAt == 0) LIVE.endedAt = System.currentTimeMillis();
+        keep(c);
+        try { c.startService(new Intent(c, WorkoutService.class).setAction(ACTION_SUMMARY)); } catch (IllegalStateException e) { Log.w(TAG, "summary", e); }
+    }
+
+    private final Runnable saveWait = this::saveWaited;
+
+    private void saveWaited() {
+        Live l = LIVE;
+        if (!l.running || !"lift".equals(l.kind) || l.endedAt == 0) return; // saved, or he went back to lifting
+        long left = SAVE_WAIT_MS - (System.currentTimeMillis() - l.endedAt);
+        if (left > 0) { main.removeCallbacks(saveWait); main.postDelayed(saveWait, left); return; }
+        tellLiftEnd(this);
+        finish();
+    }
+
+    /**
+     * ANOTHER PERSON HAS SIGNED IN ON THE PHONE (one person per phone, his ruling 21 Dec 2026): a workout of the last one's,
+     * running or waiting to be saved, stops here, and what it had recorded goes to neither of them.
+     */
+    static void discard(Context c) {
+        Live l = LIVE;
+        boolean was = l.running;
+        if (was) { l.endTold = true; close(c); }
+        l.unsaved = false; l.liftUnsent = false;
+        forget(c);
+        WorkoutService s = up;
+        if (s != null) s.main.post(s::dropped); else if (was) stopStray(c);
+    }
+
+    private void dropped() {
+        while (pending.length() > 0) pending.remove(0);
+        while (route.length() > 0) route.remove(0);
+        if (exercise != null && callback != null) exercise.clearUpdateCallbackAsync(callback);
+        callback = null; // its last words are not heard
+        letGo();
     }
 
     /**
@@ -557,9 +674,11 @@ public class WorkoutService extends Service {
         String action = intent == null ? null : intent.getAction();
         if (intent == null || ACTION_PICK_UP.equals(action)) {
             // ANDROID CLOSED THE APP MID-WORKOUT and starts the service again (no intent), or he opened the app on it.
-            restore(this);
+            endIdle(this);
             if (LIVE.running && exercise == null) pickUp();
             else if (!LIVE.running) { if (action != null) goForeground(LIVE.activity); stopSelf(); return START_NOT_STICKY; }
+        } else if (ACTION_SUMMARY.equals(action)) {
+            if (LIVE.running) saveWaited(); else stopSelf();
         } else if (ACTION_LOST.equals(action)) {
             lost();
             return START_NOT_STICKY;
@@ -634,8 +753,11 @@ public class WorkoutService extends Service {
         Notification n = notification(activity, "Workout running", 0);
         // LOCATION BEFORE ANDROID 14 TOO (23 Dec 2026): without it an older watch stops the route with the screen off.
         int type = (Build.VERSION.SDK_INT >= 34 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH : 0) | (gps ? ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION : 0);
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, n, type);
+        promote(n, type);
     }
+
+    /** Android's own say in it: refused, it throws. */
+    void promote(Notification n, int type) { ServiceCompat.startForeground(this, NOTIFICATION_ID, n, type); }
 
     /** The ongoing notification; with countdownTo set (wall clock) it counts the rest down. */
     private Notification notification(String title, String text, long countdownTo) {
@@ -691,6 +813,7 @@ public class WorkoutService extends Service {
 
     private void begin(String kind, String activity, long startedAt, boolean fromPhone) {
         Live l = LIVE;
+        tellLiftEnd(this); // one that ended by itself, not saved yet: the phone hears of it before this one takes its place
         // STARTED WITHIN THE LAST ONE'S LAST SECONDS (23 Dec 2026): its closing-down is called off, or it would close this one.
         main.removeCallbacks(stopNow);
         finishing = false;
@@ -839,11 +962,8 @@ public class WorkoutService extends Service {
             // THE WATCH'S LAST READINGS ARRIVE AFTER END (27 Nov 2026, the cardio tail): it hands over what it still
             // held with the ended update, so the service listens until then and sends them, calories included.
             if (finishing && update.getExerciseStateInfo().getState().isEnded()) { main.removeCallbacks(stopNow); stopNow.run(); return; }
-            long idle = SystemClock.elapsedRealtime() - LIVE.lastActionAt;
-            if ("lift".equals(LIVE.kind) && LIVE.running && idle > LIFT_IDLE_END_MS) {
-                Log.i(TAG, "weights workout idle, ending it");
-                endAt(WorkoutService.this, System.currentTimeMillis() - idle);
-            }
+            if (LIVE.endedAt > 0) saveWaited(); // the timer sleeps with the watch; a reading wakes it
+            else endIdle(WorkoutService.this);
         }
         @Override public void onLapSummaryReceived(@NonNull ExerciseLapSummary summary) {}
         @Override public void onRegistered() {}
@@ -1004,40 +1124,39 @@ public class WorkoutService extends Service {
     private void finish() {
         if (finishing) return;
         Live l = LIVE;
-        if (!l.running) { stopNow.run(); return; } // ended already: nothing of it is touched again
-        if (l.endedAt == 0) l.endedAt = System.currentTimeMillis();
-        if (l.pausedAt > 0) { l.pausedMs += Math.max(0, l.endedAt - l.pausedAt); l.pausedAt = 0; }
-        sendBatch(true);
-        sendRoute(true);
-        l.running = false; l.recovered = false;
-        l.unsaved = "cardio".equals(l.kind);
-        l.liftUnsent = "lift".equals(l.kind) && !l.endTold;
-        TodayStore.sessionDay = null;
-        l.restEndsAt = 0;
+        if (l.running) {
+            if (l.endedAt == 0) l.endedAt = System.currentTimeMillis();
+            if (l.pausedAt > 0) { l.pausedMs += Math.max(0, l.endedAt - l.pausedAt); l.pausedAt = 0; }
+            close(this);
+        }
+        letGo();
+    }
+
+    /** What an ended workout still holds here is let go: its last readings sent, its buzzes and locks, the watch's own exercise. */
+    private void letGo() {
+        if (finishing || LIVE.running) return;
         for (Runnable r : programBuzzes) main.removeCallbacks(r);
         programBuzzes.clear();
         // A hold running at End goes with the workout (the lead's review S9).
         for (Runnable r : holdBuzzes) main.removeCallbacks(r);
         holdBuzzes.clear();
-        l.holdId = null;
         if (holdLock != null && holdLock.isHeld()) holdLock.release();
-        l.pMinutes = 0; l.pRounds = 0;
+        main.removeCallbacks(saveWait);
         main.removeCallbacks(warnBuzz);
         main.removeCallbacks(endBuzz);
         releaseRestLock();
-        keep(this);
-        PtTile.refresh(this);
-        changed();
-        // Ended before the service had hold of it again (the app was closed mid-workout): the watch's exercise ends all the same.
-        if (exercise == null) exercise = HealthServices.getClient(this).getExerciseClient();
         if (callback != null) {
+            sendBatch(true);
+            sendRoute(true);
             finishing = true;
             Futures.addCallback(exercise.endExerciseAsync(), logFailure("end"), ContextCompat.getMainExecutor(this));
             main.postDelayed(stopNow, LAST_READINGS_WAIT_MS);
-        } else { // never heard from here (closed mid-workout): nothing more can come
-            Futures.addCallback(exercise.endExerciseAsync(), logFailure("end"), ContextCompat.getMainExecutor(this));
-            stopNow.run();
+            return;
         }
+        // Never heard from here (the app was closed mid-workout, or another person's): the watch's exercise ends all the same.
+        if (exercise != null) Futures.addCallback(exercise.endExerciseAsync(), logFailure("end"), ContextCompat.getMainExecutor(this));
+        else stopStray(this);
+        stopNow.run();
     }
 
     /** The zone that held the most time, a tie to the lower (the phone's mostlyZone), or 0 under half a minute. */
@@ -1071,6 +1190,7 @@ public class WorkoutService extends Service {
         holdBuzzes.clear();
         releaseRestLock();
         if (holdLock != null && holdLock.isHeld()) holdLock.release();
+        if (up == this) up = null;
         super.onDestroy();
     }
 

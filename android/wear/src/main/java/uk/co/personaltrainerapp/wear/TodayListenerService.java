@@ -15,7 +15,8 @@ public class TodayListenerService extends WearableListenerService {
 
     @Override
     public void onDataChanged(DataEventBuffer events) {
-        WorkoutService.restore(this); // a workout the app was closed on is known here before anything is decided
+        // A workout the app was closed on is known here before anything is decided, and one long left open is over (23 Dec 2026).
+        WorkoutService.endIdle(this);
         for (DataEvent e : events) {
             if (e.getType() != DataEvent.TYPE_CHANGED) continue;
             String path = e.getDataItem().getUri().getPath();
@@ -52,7 +53,7 @@ public class TodayListenerService extends WearableListenerService {
                 // is gone (onSignedInNote), and so is a today drawn for one of their profiles; the new login's own today,
                 // if it already came, is kept.
                 if (PhoneLink.onSignedInNote(this, json)) {
-                    WorkoutService.LIVE.unsaved = false; WorkoutService.LIVE.liftUnsent = false; WorkoutService.forget(this);
+                    WorkoutService.discard(this);
                     String kept = TodayStore.rawToday(this);
                     if (kept != null && !Protocol.account(json).equals(WatchSync.stampOf(kept))) { TodayStore.clearAll(this); TimerService.resync(); }
                 }
@@ -85,6 +86,8 @@ public class TodayListenerService extends WearableListenerService {
             // workout ends too, its calories sent first (MainActivity's End sends them the same way).
             if (WorkoutService.LIVE.running && "lift".equals(WorkoutService.LIVE.kind) && TodayStore.finishedToday(json)) { WorkoutService.LIVE.endTold = true; WorkoutService.end(this); }
         }
+        // AN EARLIER DAY'S WORKOUT THAT ENDED BY ITSELF is told to the phone now, whether or not the app is opened again.
+        if (!TodayStore.today().equals(WorkoutService.LIVE.day)) { if (WorkoutService.LIVE.liftUnsent) WorkoutService.tellLiftEnd(this); }
         // THE PHONE IS IN REACH (it just sent this): whatever waited on the watch goes now, not at the next event.
         PhoneLink.flush(this);
         PtTile.refresh(this); // the tiles follow a new session or timer (W-C 4)

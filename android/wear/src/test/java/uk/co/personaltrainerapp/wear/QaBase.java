@@ -115,6 +115,7 @@ public abstract class QaBase {
         WorkoutService.setOnChange(null); WorkoutService.appVisible = false; TodayStore.sessionDay = null; PhoneLink.away = false;
         java.lang.reflect.Field kept = WorkoutService.class.getDeclaredField("keptAt"); kept.setAccessible(true); kept.setLong(null, 0);
         for (String s : new String[] { "cachedAt", "lastPingAt" }) { java.lang.reflect.Field f = PhoneLink.class.getDeclaredField(s); f.setAccessible(true); f.setLong(null, 0); }
+        java.lang.reflect.Field up = WorkoutService.class.getDeclaredField("up"); up.setAccessible(true); up.set(null, null);
         java.lang.reflect.Field o = MainActivity.class.getDeclaredField("open"); o.setAccessible(true); o.set(null, new java.lang.ref.WeakReference<>(null));
     }
 
