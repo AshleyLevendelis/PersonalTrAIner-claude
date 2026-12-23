@@ -43,8 +43,8 @@ async function main() {
   const recordAt = app.indexOf("await recordMomentSent(profileId, { moment: decision.kind, surface: 'chat', chatMessageId: id,")
   check('the chat records each unprompted message, after its row exists, with that row\'s id', insertAt > 0 && recordAt > insertAt, { insertAt, recordAt })
   const persist = chat.slice(chat.indexOf('const persistUserMessage = '), chat.indexOf('const persistUserMessage = ') + 400)
-  check('every message he sends answers the newest moment', /markMomentAnswered\(profile\.id, 'replied'\)/.test(persist))
-  check('a shortcut tap answers its own moment', /onClick=\{\(\) => \{ if \(profile\.id\) void markMomentAnswered\(profile\.id, 'tapped', msg\.id \?\? null\); openStripLink\(msg\.reminder!\.shortcut!\) \}\}/.test(chat))
+  check('every message he sends answers the newest moment', /markMomentAnswered\(profile\.id, 'replied', null, getAppNow\(profile\.id\)\.getTime\(\)\)/.test(persist))
+  check('a shortcut tap answers its own moment', /onClick=\{\(\) => \{ if \(profile\.id\) void markMomentAnswered\(profile\.id, 'tapped', msg\.id \?\? null, getAppNow\(profile\.id\)\.getTime\(\)\); openStripLink\(msg\.reminder!\.shortcut!\) \}\}/.test(chat))
   const ro = src('supabase/functions/_shared/reach-out.ts')
   const deliveredAt = ro.indexOf('if (delivered) {')
   check('the phone\'s reminder is recorded only once a phone took it, and a failure never stops the run',
@@ -108,7 +108,7 @@ async function main() {
   tap.noteTapped('not-an-id')
   tap.noteTapped(null)
   check('...and nothing that is not a message id is kept', tap.takeTapped() === null && heard === 1, heard)
-  check('the chat marks a tapped notification as an answer to that message', /const id = takeTapped\(\)\s*if \(id\) void markMomentAnswered\(profileId, 'tapped', id\)/.test(chat) && /if \(e\.data\.tapped\) noteTapped\(e\.data\.messageId\)/.test(chat))
+  check('the chat marks a tapped notification as an answer to that message', /const id = takeTapped\(\)\s*if \(id\) void markMomentAnswered\(profileId, 'tapped', id, getAppNow\(profileId\)\.getTime\(\)\)/.test(chat) && /if \(e\.data\.tapped\) noteTapped\(e\.data\.messageId\)/.test(chat))
   check('...from the phone app too', /a\.onTap\(data => \{\s*noteTapped\(data\?\.messageId\)/.test(src('src/lib/native-push.ts')))
   check('the chat row carries the same detail as the ledger', /const marker = \{ source: 'reminder'[^\n]*, detail \}/.test(app))
 
