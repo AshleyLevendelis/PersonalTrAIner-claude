@@ -152,7 +152,7 @@ console.log('\n2b. An easier version, and the next plan')
   // The plan's last week: done today, and on no day ahead. A swap and a new weight say so, and neither touches today's.
   const LAST = '&started=107'
   await open({ chat_messages: [talked] }, { reply: '' }, '12:00', LAST)
-  const endDay = (await ev('window.__coachPlan')).find(x => x.day === weekday(0)), end1 = lifts(endDay).find(e => e.kg != null), endName = said(end1.name)
+  const endWeek = await ev('window.__coachPlan'), endDay = endWeek.find(x => x.day === weekday(0)), end1 = lifts(endDay).find(e => e.kg != null), endName = said(end1.name)
   const endDone = { exercise_set_logs: setsOf(endDay, 0, '10:30'), workout_sessions: [row(0, '11:00', endDay)] }
   const none = r => r.card === '' && r.said.includes(`Today's ${end1.name} is already done, and it isn't on the next week of your plan.`)
   const z = await walk('2j. the plan\'s last week, done today', { f: { ...fell, data: { ...fell.data, lift: endName } }, rows: endDone, query: LAST, chip: `Swap ${endName.on} for something easier`, proposal: { kind: 'propose_exercise_swap', args: { day: weekday(0), old_item: end1.name, new_item: end1.name === EASIER ? 'T-Bar Row Machine' : EASIER, scope: 'today', reason: 'The reps are out of reach for now.' } } })
@@ -160,6 +160,13 @@ console.log('\n2b. An easier version, and the next plan')
   const endKg = lower(end1.kg)
   const y = await walk('2l. the same for a new weight', { f: stuck(end1, { option: 'step_down', lighter: `${endKg}kg` }), rows: endDone, query: LAST, chip: `Drop it to ${endKg}kg`, proposal: { kind: 'propose_exercise_dose', args: { exercise: endName.on, weight_kg: endKg } } })
   check('2m. the same answer', none(y), [y.card, y.said])
+  // A lift of Monday's, asked about on Wednesday of that last week: next Monday is past the plan's end, and its row is the Monday gone by.
+  const onlyMon = lifts(endWeek.find(x => x.day === weekday(5))).find(e => e.kg != null && !endWeek.some(x => x.day !== weekday(5) && lifts(x).some(t => t.name === e.name))), monKg = lower(onlyMon.kg)
+  const m = await walk('2n. the plan\'s last week, a lift whose day has gone', { f: stuck(onlyMon, { option: 'step_down', lighter: `${monKg}kg` }), query: LAST, chip: `Drop it to ${monKg}kg`, proposal: { kind: 'propose_exercise_dose', args: { exercise: onlyMon.name, weight_kg: monKg } } })
+  check('2o. nothing is offered for a day past the plan\'s end', m.card === '', [m.card, m.said])
+  // Training on after the plan's end, on its last week again: today's row is still today's.
+  const o = await walk('2p. after the plan\'s end, done today', { f: stuck(end1, { option: 'step_down', lighter: `${endKg}kg` }), rows: endDone, query: '&started=121', chip: `Drop it to ${endKg}kg`, proposal: { kind: 'propose_exercise_dose', args: { exercise: endName.on, weight_kg: endKg } } })
+  check('2q. never the session just done', none(o), [o.card, o.said])
   // A finished plan's one message: the app takes the tap, so nothing goes to the coach.
   const over = message({ id: 'plan_done', kind: 'plan_done', forDate: day(0), data: { weeks: 16, lift: said(row1.name), was: '40kg', now: '50kg' } }, stamp(0, '11:00'))
   await open({ chat_messages: [talked, over.row] }, { reply: 'Sure.' }, '12:00', '&started=120')

@@ -93,7 +93,8 @@ Newest first. One line each.
   the session just finished: a swap and a new weight now ask one rule (`nextTimeForLift`), so either lands on the lift's next
   session once today's sets are in or the session is finished, or says the coming week has none. Which lift is asked of the
   coming week together (`firstDayWith`): day by day, "squats" had found Thursday's front squat and "bench" a dumbbell press.
-  In the plan's last week, next Wednesday was read as today's own row. The driver had passed on a question back. (2) A
+  Past the plan's end every date is read as its last week, so "next Wednesday" was today's own row: nothing past the end is
+  offered. The driver had passed on a question back. (2) A
   heads-up, a best, a small win, a bodyweight step or a new block's number could ask for more on a lift the app holds back:
   all ask `heldBack` now, and say the card's own number and a comfortable effort, or nothing. (3) "Last week you ran" needs
   that walk-run in last week's log; without it, the plan's step up is named. (4) "All 16 weeks done" needs three quarters of
@@ -108,6 +109,9 @@ Newest first. One line each.
   UTC reads); somebody back after days away can get "Good to see you" minutes after the message that brought them back;
   a run's message does not ask `heldBack` (it asks for no reps or weight); a swap the coach sends with no reason is still
   asked "What's going on with it?" first (his 15 Sep ruling).
+  VERIFIED: 46 deliberate breaks, all caught (39 by the gates, 7 in the browser); `verify:coach-answers` (50), eleven more chat
+  drivers, the two function smokes, `test:coach-people` (28), `test:coach-month` (44), and the 306 `test:` gates that read a
+  file touched, red only on the two named above ("everything together" 4,676 -> 4,679 kB).
   LIVE NEEDS: migration `20261222120000` (any time; before it only Clear chat forgets what was said), then the app, then
   `coach-reach-out`, then `chat-gemini`, and a phone rebuild for a tapped notification to count. A new app beside the old
   `coach-reach-out` is the bad pair: the old one goes on sending up to three a day over an unanswered message.

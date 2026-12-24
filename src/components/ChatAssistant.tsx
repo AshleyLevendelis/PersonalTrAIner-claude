@@ -1610,7 +1610,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const at = planDaysForDate(date, activeSession.date, liveWeekDays, mesocycle, planCreatedAt ?? profile.created_at)
     const inWeek = mesocycle.find(w => w.week_number === at.week)
     const row = inWeek?.days.find(x => x.day === d.toLocaleDateString('en-US', { weekday: 'long' }))
-    // In the plan's last week a date past its end is still read as that week: the row found is today's own, so there is no next.
+    // Training on after the plan's end, every week is read as its last one: the row found is today's own, so there is no next.
     if (!inWeek || !row || inWeek.week_number === activeSession.liveWeek) return null
     const ref = sessionRefForPlanDay({ date, planDayName: row.day, session: row, weekNumber: inWeek.week_number })
     return { ok: true, day: row, sayDay: row.day, ref, say: text => sayDayIn(text, ref), week: inWeek, weekNumber: inWeek.week_number }
@@ -1618,9 +1618,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   /** The first day after today, within the coming week, whose session holds this lift: resolved as every edit is. */
   const nextDayHolding = (exerciseArg: string, week: MesocycleWeek): { on: Extract<EditDay, { ok: true }>; exIndex: number } | null => {
     const ahead: Extract<EditDay, { ok: true }>[] = []
+    // While the plan runs, nothing past its end is ahead: such a date is still read as its last week, a day already lived.
+    const start = planCreatedAt ?? profile.created_at
+    const ends = start && mesocycle.length > 0 ? addDays(getLocalDateString(new Date(start)), mesocycle.length * 7) : null
     for (let i = 1; i <= 7; i++) {
       const d = new Date(`${activeSession.date}T12:00:00`)
       d.setDate(d.getDate() + i)
+      if (ends && activeSession.date < ends && getLocalDateString(d) >= ends) break
       const weekday = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase()
       const on = i === 7 ? aWeekFromToday() : editDayFor(weekday, week)
       if (on?.ok) ahead.push(on)
