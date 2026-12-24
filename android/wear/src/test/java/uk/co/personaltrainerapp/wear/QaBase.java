@@ -63,6 +63,8 @@ public abstract class QaBase {
 
     // ------------------------------------------------------------------ the phone's end of the link
     static boolean phoneInReach = true;
+    /** Run once the watch has looked for its phone, before it hears the answer. */
+    static volatile Runnable afterLook; static volatile int looked;
     static final List<String> received = Collections.synchronizedList(new ArrayList<>());
 
     @Implements(Wearable.class)
@@ -70,7 +72,9 @@ public abstract class QaBase {
         @Implementation public static NodeClient getNodeClient(Context c) {
             NodeClient n = Mockito.mock(NodeClient.class);
             Node phone = new Node() { public String getDisplayName() { return "Phone"; } public String getId() { return "p1"; } public boolean isNearby() { return true; } };
-            Mockito.when(n.getConnectedNodes()).thenReturn(Tasks.forResult(phoneInReach ? Collections.singletonList(phone) : Collections.<Node>emptyList()));
+            List<Node> there = phoneInReach ? Collections.singletonList(phone) : Collections.<Node>emptyList();
+            looked++; Runnable then = afterLook; afterLook = null; if (then != null) then.run();
+            Mockito.when(n.getConnectedNodes()).thenReturn(Tasks.forResult(there));
             return n;
         }
         @Implementation public static MessageClient getMessageClient(Context c) {
@@ -87,7 +91,7 @@ public abstract class QaBase {
     @Before public void base() throws Exception {
         app = ApplicationProvider.getApplicationContext();
         SystemClock.setCurrentTimeMillis(System.currentTimeMillis());
-        FakeHealth.reset(); received.clear(); phoneInReach = true;
+        FakeHealth.reset(); received.clear(); phoneInReach = true; afterLook = null;
         com.google.android.wearable.compat.WearableActivityController.ALL.clear();
         freshProcess();
         size44(); size();

@@ -40,7 +40,7 @@ final class PhoneLink {
     static final Object LOCK = new Object();
     /** Heart rate readings one waiting message may hold before a new one starts (about 15 minutes at one a second). */
     static final int MAX_SAMPLES_PER_MESSAGE = 900;
-    private static final java.util.concurrent.atomic.AtomicBoolean SENDING = new java.util.concurrent.atomic.AtomicBoolean(false);
+    private static final java.util.concurrent.atomic.AtomicBoolean SENDING = new java.util.concurrent.atomic.AtomicBoolean(false), ASKED = new java.util.concurrent.atomic.AtomicBoolean(false);
 
     /** The last try found no phone: heart rate is then written down less often (WorkoutService.sendBatch). */
     static volatile boolean away;
@@ -225,17 +225,19 @@ final class PhoneLink {
     /** Sends whatever is waiting, oldest first, stopping at the first failure so the order holds. One send at a time. */
     static void flush(Context c) {
         Context app = c.getApplicationContext();
-        if (!SENDING.compareAndSet(false, true)) return; // the running send carries on through everything waiting
+        // The running send carries on through everything waiting; one that has just found no phone is followed by another, or
+        // what is told "the phone is back" at that moment would wait for his next tap.
+        if (!SENDING.compareAndSet(false, true)) { ASKED.set(true); return; }
         IO.execute(() -> {
             boolean sentAll = false;
+            ASKED.set(false);
             try {
                 List<Node> nodes = Tasks.await(Wearable.getNodeClient(app).getConnectedNodes(), 10, TimeUnit.SECONDS);
                 Node phone = null;
                 for (Node n : nodes) if (n.isNearby()) { phone = n; break; }
                 if (phone == null && !nodes.isEmpty()) phone = nodes.get(0);
                 away = phone == null;
-                if (phone == null) return; // no phone in reach: everything waits
-                while (true) {
+                while (phone != null) { // none in reach: everything waits
                     String next = null;
                     synchronized (LOCK) {
                         JSONArray box = read(app);
@@ -267,7 +269,7 @@ final class PhoneLink {
             }
             // An event queued while the last send was finishing would wait for the next one: send it now. (When the
             // phone is out of reach this returns at once: the node lookup finds no phone and nothing is sent.)
-            if (sentAll && waiting(app) > 0) flush(app);
+            if ((ASKED.get() || sentAll) && waiting(app) > 0) flush(app);
             // ...and once it is empty, an End still saying "Saved on watch" says it reached the phone (the lead's review
             // of W8, item 7: it waited for the phone's next today, which may never come).
             else if (sentAll) MainActivity.outboxDrained();

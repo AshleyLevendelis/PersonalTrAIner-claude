@@ -21,6 +21,11 @@ Newest first. One line each.
   - **One more set after a session ended by itself** ran in no workout, with no buzz and, past midnight, on no session. It now
     goes on with that session: its day, its start, its rest, for three hours; the phone is told its End no longer stands.
   - **Signing out and a new plan** count the watch's sets still waiting, and say where to save them.
+  - **Found by the random session**, each mended: a set he deleted on the phone and ticked again there was taken off by the
+    watch's Undo of the OLD set (a deleted row is the watch's no longer, `letGoOfRow`); two sets alike after midnight read as
+    one, and one was lost; the late line's Undo did not bring back a set the watch had taken off among them.
+  - **The phone back in reach just as the watch was looking for it**: that ask was dropped, and the sets waited for his next tap.
+    It now looks once more.
   - Also found: `test:no-forked-state` had been red since the round below (the late saver writes a set outside the session
     hook, on purpose): it now names that one exception and holds it to earlier days.
   CSCS REVIEW: nothing prescribed changes. Progression reads the sets he lifted, at his numbers, on the day and moment he

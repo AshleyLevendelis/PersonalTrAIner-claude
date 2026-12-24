@@ -258,6 +258,9 @@ public class QaReviewTest extends QaBase {
     @Test public void aHoldsLockIsLetGoOnSignOut() throws Exception { sendToday(today("Core", arr(with(ex("pl", "Side Plank", 2, "40-55s", "BW", null, 2.5, 45, 0), "perSide", true)))); launch(); tap("Start workout"); tap("Start"); tap("Start 40s each side"); assertTrue(ShadowPowerManager.getLatestWakeLock().isHeld()); note("/pt/account", "{\"signedOut\":true,\"at\":" + now() + "}"); FakeHealth.ended(); pump(); assertFalse(ShadowPowerManager.getLatestWakeLock().isHeld()); assertNull(workout); }
     @Test public void setsLoggedWithThePhoneAwaySurviveAKill() throws Exception { begin(); phoneInReach = false; tap("Log set"); settle(); tap("Skip rest"); tap("Log set"); killed(); phoneInReach = true; launch(); assertEquals(2, got("set").size()); assertEquals(2, TodayStore.done(app, TodayStore.read(app).exercises.get(0))); }
 
+    @Test public void thePhoneBackAsItLooksForIt() throws Exception { begin(); phoneInReach = false; afterLook = () -> { phoneInReach = true; PhoneLink.flush(app); }; tap("Log set"); settle(); assertEquals("not left for his next tap", 1, got("set").size()); }
+    @Test public void thePhoneStillAwayIsNotLookedForForEver() throws Exception { begin(); phoneInReach = false; afterLook = () -> PhoneLink.flush(app); tap("Log set"); settle(); int once = looked; settle(); settle(); assertEquals(once, looked); assertEquals(0, got("set").size()); }
+
     // ---------------------------------------------------------------- a phone that behaves, a hand that does anything
     static final class PSet { int reps; double kg; String by; }
     static final class PEx { String id, name; double kg; int reps, sets, rest; TreeMap<Integer, PSet> done = new TreeMap<>(); }

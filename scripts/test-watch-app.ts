@@ -738,7 +738,7 @@ async function main() {
     && /if \(!"hr"\.equals\(t\.optString\("type"\)\) \|\| t\.optBoolean\("final"\)\) return null;/.test(link)
     && /t\.optLong\("startedAt"\) != next\.optLong\("startedAt"\)/.test(link)
     && /t\.put\("id", next\.getString\("id"\)\);/.test(link))
-  check('...one send at a time, and whatever arrives as a send finishes goes too', /if \(!SENDING\.compareAndSet\(false, true\)\) return;/.test(link) && /finally \{\s*SENDING\.set\(false\);\s*\}/.test(link) && /if \(sentAll && waiting\(app\) > 0\) flush\(app\);/.test(link))
+  check('...one send at a time, and whatever arrives (or asks) as a send finishes goes too', /if \(!SENDING\.compareAndSet\(false, true\)\) \{ ASKED\.set\(true\); return; \}/.test(link) && /finally \{\s*SENDING\.set\(false\);\s*\}/.test(link) && /if \(\(ASKED\.get\(\) \|\| sentAll\) && waiting\(app\) > 0\) flush\(app\);/.test(link))
   check('...and the phone sending "today" (its app opened) sends whatever waited', /PhoneLink\.flush\(this\);[\s\S]{0,80}MainActivity\.refreshIfOpen\(\);/.test(strip(read('android/wear/src/main/java/uk/co/personaltrainerapp/wear/TodayListenerService.java'))))
   // (3) On the watch face while it runs.
   check('a running workout is an ongoing activity: its icon on the watch face, its clock or the rest counting down',
