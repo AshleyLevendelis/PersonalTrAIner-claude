@@ -9793,7 +9793,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     if (newest?.reminder?.moment === 'plan_done' && newest.role === 'assistant') {
       setReplyingTo(null)
       void answerInApp(newest, text)
-      const next = text !== 'Not yet' ? buildPlanRestartProposal({ origin_verbatim_quote: text }) : null
+      const next = text !== 'Not yet' ? buildPlanRestartProposal({}) : null
       if (next) void (next.ok ? offerFromApp('propose_plan_restart', next) : setMessages(prev => [...prev, { role: 'assistant' as const, content: next.refusal, status: 'complete' as const }]))
       return
     }
