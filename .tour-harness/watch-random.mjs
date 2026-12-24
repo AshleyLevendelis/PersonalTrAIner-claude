@@ -30,6 +30,8 @@ export async function randomSession(seed, h) {
   const unsaid = new Map()
   /** Numbers he has set on the watch and not logged yet. */
   let typed = null
+  /** Lifts he has touched on the phone since both were last quiet: the next note may rightly clear what he set on the watch. */
+  const onPhone = new Set()
   let wrong = null
   const count = { undo: 0, phone: 0, deleted: 0, away: 0, shut: 0, together: 0, asked: 0 }
   const fail = (what, detail) => { wrong ??= { what, detail, taps: taps.slice(process.env.WATCH_TRACE ? 0 : -14) } }
@@ -123,7 +125,7 @@ export async function randomSession(seed, h) {
       await wait(600); await settle(30); await hear()
     }
   }
-  const quiet = async when => { await toPhone(); await settle(); await hear(); await answer(); await agree(when) }
+  const quiet = async when => { await toPhone(); await settle(); await hear(); await answer(); await agree(when); onPhone.clear() }
 
   // -------------------------------------------------------------------------------------- his taps on the watch
   const log = async s => {
@@ -148,7 +150,7 @@ export async function randomSession(seed, h) {
     if (now.done !== l.done - 1 && l.done < l.sets) fail('the count as he takes a set back', { was: l, now })
   }
   const set = async (s, kind, v) => {
-    const clean = ![...unsaid.values()].some(u => u.lift === s.lift)
+    const clean = ![...unsaid.values()].some(u => u.lift === s.lift) && !onPhone.has(s.lift)
     touched.add(s.lift)
     const now = (await w(kind, { v })).screen
     typed = clean || typed?.lift === s.lift ? { ...(typed?.lift === s.lift ? typed : { lift: s.lift }), [kind]: v } : null
@@ -181,21 +183,22 @@ export async function randomSession(seed, h) {
       const l = s.lifts[rnd(s.lifts.length)]
       if (rnd(3) === 0) await toPhone()
       const had = [...unsaid.values()].length > 0, v = await tick(l.name)
-      if (v) { did.push({ id: null, lift: l.name, line: `${v.w === 'BW' ? 0 : Number(v.w)} x ${v.r}`, state: 'in' }); count.phone++; count.together += had ? 1 : 0; if (typed?.lift === l.name) typed = null; taps.push(`phone logs ${did.at(-1).lift} ${did.at(-1).line}${had ? ' (sets on their way)' : ''}`) }
+      if (v) { did.push({ id: null, lift: l.name, line: `${v.w === 'BW' ? 0 : Number(v.w)} x ${v.r}`, state: 'in' }); count.phone++; count.together += had ? 1 : 0; onPhone.add(l.name); if (typed?.lift === l.name) typed = null; taps.push(`phone logs ${did.at(-1).lift} ${did.at(-1).line}${had ? ' (sets on their way)' : ''}`) }
       if (rnd(2)) await wait(300)
     } else if (roll < 74) { // ...and its Delete
       const all = (await rows()).filter(x => !x.warm), x = all[rnd(all.length || 1)]
       if (x && await remove(x.lift, x.n)) {
-        const it = did.find(d => d.state === 'in' && d.id && d.at === x.at && d.lift === x.lift) ?? did.find(d => d.state === 'in' && !d.warm && !d.id && line(d) === line(x)) ?? did.find(d => d.state === 'in' && !d.warm && line(d) === line(x))
+        // One the watch has taken back already, its Undo still on its way, is off once.
+        const it = did.find(d => d.id && d.at === x.at && d.lift === x.lift) ?? did.find(d => d.state === 'in' && !d.warm && !d.id && line(d) === line(x)) ?? did.find(d => d.state === 'in' && !d.warm && line(d) === line(x))
         if (it) it.state = 'back'
-        if (typed?.lift === x.lift) typed = null
+        onPhone.add(x.lift); if (typed?.lift === x.lift) typed = null
         count.deleted++; taps.push(`phone deletes ${line(x)} (row ${x.n})`)
         await wait(400)
       }
     } else if (roll < 78 && !own) { // a number changed in its box, not logged
       const l = s.lifts[rnd(s.lifts.length)]; await h.open(l.name)
       const v = await ev(`(() => { const t = ${h.row(l.name)}?.querySelector('[data-set-tick="open"][data-next-set^="Set "]'), i = document.getElementById(t?.dataset.nextRepsBox ?? ''); if (!i) return null; const v = String(Math.max(3, Number(t.dataset.nextReps) - 1)); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, v); i.dispatchEvent(new Event('input', { bubbles: true })); return v })()`)
-      if (v) { if (typed?.lift === l.name) typed = null; taps.push(`phone's box for ${l.name} reads ${v}`) }
+      if (v) { onPhone.add(l.name); if (typed?.lift === l.name) typed = null; taps.push(`phone's box for ${l.name} reads ${v}`) }
     } else if (roll < 84) { const v = !h.inReach(); await h.reach(v); if (!v) count.away++; taps.push(v ? 'back in reach' : 'out of reach'); if (v) await hear(rnd(2)) }
     else if (roll < 87) { await h.shut(); await h.openApp('exercise', false); count.shut++; taps.push('phone app closed and opened') }
     else if (roll < 90) { await h.minute(); await hear(); taps.push('a minute on') }
@@ -213,7 +216,7 @@ export async function randomSession(seed, h) {
   if (late && !wrong) {
     await h.reach(true); await quiet('before the phone is shut')
     const before = (await rows()).map(line).sort().join('|'), row = await h.closed(), ids = new Set(did.filter(x => x.id).map(x => x.id))
-    await h.shut()
+    await h.shut(); const shutAt = h.now()
     for (let i = 0; i < 26 && !wrong; i++) { const s = await see(); if (!s.lift) break; await wrist(s, rnd(100)); if (i === 12) await h.later(12.4) } // ...past midnight
     if (rnd(4)) await w('end')
     await h.arrive(await h.sent())
@@ -233,11 +236,12 @@ export async function randomSession(seed, h) {
     if (full.length) fail('a set kept back with a row to go on', full.map(line))
     if (has.some(x => x.day !== day) || has.some(x => x.week !== 3)) fail('the day and plan week of the earlier day\'s sets', has.filter(x => x.day !== day || x.week !== 3))
     const s = await see(); if (s.pending && !keptBack.length) fail('the watch still waits', s.pending)
-    // UNDO: the day exactly as it was.
+    // UNDO: the day exactly as it was, or as the app itself closes a day left open: at the last thing done on it before.
     if (n && !wrong) {
       await h.press('Undo'); await wait(1500)
       const after = (await rows()).map(line).sort().join('|'), now = await h.closed()
-      if (after !== before || !!now?.is_completed !== !!row?.is_completed || (now?.finished_at ?? null) !== (row?.finished_at ?? null)) fail('the day after Undo', { before, after, row, now })
+      const same = !!now?.is_completed === !!row?.is_completed && (now?.finished_at ?? null) === (row?.finished_at ?? null), itself = !row?.is_completed && now?.is_completed && Date.parse(now.finished_at) <= shutAt
+      if (after !== before || !(same || itself)) fail('the day after Undo', { before, after, row, now })
     }
   }
   console.log(`    ${own ? 'his own workout' : "the plan's session"}, seed ${seed}: ${taps.length} taps, ${live().length} sets done, ${count.undo} undone, ${count.phone} logged on the phone (${count.together} with sets on their way) and ${count.deleted} deleted there, ${count.asked} asked about, out of reach ${count.away} times, the phone app closed ${count.shut} times${late ? `, the rest found the next day${keptBack.length ? ` (${keptBack.length} kept and said)` : ''}` : ''}`)

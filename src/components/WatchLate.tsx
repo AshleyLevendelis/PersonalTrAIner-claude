@@ -96,7 +96,7 @@ export default function WatchLate({ onSaved, ready, bar, ...ctx }: Omit<LateCont
       {lines.map(({ key, say, tap }) => (
         <div key={key} className="flex min-h-11 flex-wrap items-center justify-end gap-x-2 px-3 py-1 text-[0.8125rem]" data-late={key}>
           <span className="min-w-[60%] flex-1">{say}</span>
-          {tap?.map(([word, go]) => <button key={word} type="button" className="min-h-11 shrink-0 px-2 text-xs font-semibold text-primary-text" onClick={go}>{word}</button>)}
+          {tap && <span className="shrink-0">{tap.map(([word, go]) => <button key={word} type="button" className="min-h-11 px-2 text-xs font-semibold text-primary-text" onClick={go}>{word}</button>)}</span>}
         </div>
       ))}
     </div>

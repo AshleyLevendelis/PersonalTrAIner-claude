@@ -345,6 +345,11 @@ if (part('X')) {
   await w('undo', { name: PRESS }); await settle()
   const c = await card()
   check('X4. Undo on the watch takes back the set it names', c === '- - 20x8' && (await saved(DAY)).length === 1, { card: c, rows: await saved(DAY) })
+  // Its rows filled on the phone while the watch is away: a set done and taken back there leaves them alone.
+  inReach = false; await w('reach', { v: false }); await pick(PRESS); await log(); await w('undo', { name: PRESS })
+  for (const n of [1, 2]) { await tick(`Save ${PRESS} set ${n}`); await wait(900) }
+  const filled = await card(); inReach = true; await w('reach', { v: true }); await settle()
+  check('X5. a set taken back on the watch before it had a row takes no other off', !filled.includes('-') && (await card()) === filled && (await saved(DAY)).length === 3 && (await see()).pending === '', { filled, card: await card(), rows: await saved(DAY) })
 }
 
 if (part('S')) console.log('\n  S. A NEW PLAN WITH THE WATCH\'S SETS STILL WAITING')
@@ -358,7 +363,7 @@ if (part('S')) {
 }
 
 if (JOB.startsWith('D:')) await randomSession(Number(JOB.slice(2)), { ...d, w, see, toWatch, toPhone, sent, settle, morning, shut, later, arrive, openApp, press, closed, lateLine, said, tab, open, row, clickAt, wait,
-  reach: async v => { inReach = v; await w('reach', { v }) }, inReach: () => inReach, day: DAY, notes: () => heard,
+  reach: async v => { inReach = v; await w('reach', { v }) }, inReach: () => inReach, now: () => now, day: DAY, notes: () => heard,
   /** When the watch says a set was done: what its row on the phone must say. */ setAt: async id => (await w('at', { id })).at,
   /** A minute passes for both. */ minute: async () => { await ev('window.__clockAhead(61)'); await setClock() } })
 

@@ -322,6 +322,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
     const done: string[] = []
     let saved = false
     for (const w of ownSets) {
+      if (done.includes(w.id)) continue // an Undo gone with the set it names: on its own it would take another off
       const step = ownWatchSetStep(w, {
         profileId, today, nowIso: getAppNow(profileId).toISOString(), workouts: loadOwnWorkouts(profileId), plans: ownPlans(profileId),
         profile, weekNumber, day: new Date(`${today}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long' }),
