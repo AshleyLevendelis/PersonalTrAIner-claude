@@ -118,7 +118,8 @@ const settle = async (tries = 90, each) => {
 const saved = async (date) => ev(`(window.__fakeDb.exercise_set_logs ?? []).filter(l => l.session_id !== 'ws-seen' && !l.is_warmup && (window.__fakeDb.workout_sessions ?? []).find(s => s.id === l.session_id)?.date === ${JSON.stringify(date)}).sort((a, b) => a.exercise_name < b.exercise_name ? -1 : a.exercise_name > b.exercise_name ? 1 : a.set_number - b.set_number).map(l => l.exercise_name + ' ' + l.set_number + ': ' + (l.weight_kg || l.added_load_kg || 0) + ' x ' + l.reps_completed)`)
 const lateLine = () => ev(`document.querySelector('[data-testid="watch-late"]')?.innerText ?? ''`)
 const tab = async name => { await ev(`location.hash = '#/tab/${name}'`); await wait(1500) }
-const setClock = async () => w('clock', { now: await ev('window.__now()') })
+/** The page's clock, once there is a page to ask (one still opening has none). */
+const setClock = async () => { let t; for (let i = 0; i < 100 && !(t > 0); i++) { t = await ev('window.__now?.()'); if (!(t > 0)) await d.wait(50) } return w('clock', { now: t }) }
 
 const PHONE = '&session-day=1&plan-days-ago=16&health=android&seen-loaded=1&clock-runs=1&keep-logs=1'
 /** A new phone and a new watch on a training day, the session started on the phone and both in step. */
@@ -378,6 +379,11 @@ if (part('X')) {
   for (const n of [1, 2]) { await tick(`Save ${PRESS} set ${n}`); await wait(900) }
   const filled = await card(); inReach = true; await w('reach', { v: true }); await settle()
   check('X5. a set taken back on the watch before it had a row takes no other off', !filled.includes('-') && (await card()) === filled && (await saved(DAY)).length === 3 && (await see()).pending === '', { filled, card: await card(), rows: await saved(DAY) })
+  // Taken off on the phone and ticked again there, the watch out of reach: its Undo of the old set leaves the new one.
+  await tick(`Undo ${PRESS} set 3`); await wait(900); await settle(); await pick(PRESS); await log(); await settle()
+  inReach = false; await w('reach', { v: false }); await tick(`Undo ${PRESS} set 3`); await wait(900); await tick(`Save ${PRESS} set 3`); await wait(900); await w('undo', { name: PRESS })
+  inReach = true; await w('reach', { v: true }); await settle()
+  check('X5b. an Undo on the watch of a set he had taken off on the phone leaves the one he ticked there since', !(await card()).includes('-') && (await saved(DAY)).length === 3, { card: await card(), rows: await saved(DAY) })
   // The watch's Undo lands in the very moment he taps another lift here, before the sheet has drawn it.
   await ev(`(() => { const k = Object.keys(localStorage).find(k => k.startsWith('fitplan_own_workouts_v1:')), all = JSON.parse(localStorage.getItem(k)); all.flatMap(w => w.items).find(i => i.name === '${PRESS}').sets[0].done = false
     localStorage.setItem(k, JSON.stringify(all)); document.querySelector('[data-testid="own-workout"] [aria-label="Save Push-Ups set 1"]').click() })()`)

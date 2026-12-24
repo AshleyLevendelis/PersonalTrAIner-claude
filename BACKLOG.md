@@ -35,7 +35,8 @@ Newest first. One line each.
   VERIFIED (nothing here on a real watch or phone): `verify:watch-joined`, the watch's own classes against the whole phone app,
   now ten random sessions (six of the plan's, four of his own; half found the next day) held to an account of their own
   whenever both sides are quiet, and named parts, about a minute and a half with its build. 42 deliberate breaks on both
-  sides: the random sessions alone catch 32 (one of nine before), the named parts 8, `test:watch-sync` 2. `test:watch-late`
+  sides: the random sessions alone catch 30 (one of nine before; one of the 30 is a race they catch in most runs, and a named part
+  in every one), the named parts 10, `test:watch-sync` 2. `test:watch-late`
   (new, 71 checks in seconds; 64 breaks, all caught), `test:watch-real` (243; 20 breaks, all caught), the 173 gates that read
   a changed file, 77 drivers that draw a changed screen or start the whole app, the pictures read at 390 and 360 px and at
   20px text; both `assembleDebug` tasks. BUNDLE: re-download 630 of 631 kB, first paint 786 of 787, app chunk 2089 of 2089;
