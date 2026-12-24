@@ -80,7 +80,9 @@ check('7b. a near-match today is asked about today', liftMissingToday(true, { ok
 check('7c. a lift found today stays today', liftMissingToday(true, { ok: true }) === false)
 check('7d. a lift not on today looks ahead', liftMissingToday(true, { ok: false, reason: 'no_exercise' }) === true)
 check('7e. no session today looks ahead', liftMissingToday(false, null) === true)
-check('7f. ChatAssistant asks this predicate before jumping days', /liftMissingToday\(on\.ok, target\) && namesToday\(dayArg\)/.test(chat))
+// One rule for a swap and a new weight (nextTimeForLift, 24 Dec 2026): it asks this, or that today's is done, and only when he named no other day.
+check('7f. ChatAssistant asks this predicate before jumping days, for a swap and a new weight alike', /if \(!namesToday\(dayArg\)\) return null[\s\S]{0,500}?return done \|\| liftMissingToday\(on\.ok, target\) \?/.test(chat)
+  && (chat.match(/= nextTimeForLift\(dayArg, /g) ?? []).length === 2 && (chat.match(/nextDayHolding\(item, week\)/g) ?? []).length === 1 && !/nextDayHolding\(oldItem/.test(chat))
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`${failures} failed`); process.exit(1) }

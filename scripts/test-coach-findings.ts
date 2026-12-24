@@ -420,7 +420,7 @@ async function main() {
     const f = one(await other(MO(9)), 'block_done'), card = await cardOf(FR(9), SQUAT)
     check('the first and last loading sessions, and the card that opens the new block', said(f, MO(9)) === `Over the last block you went from 95kg to 105kg on squats. The new one asks for 3 to 5 reps a set. Start it at ${card.kg}kg.`, { said: said(f, MO(9)), card })
     check('...and it makes the new block\'s points, so no heads-up makes them again', JSON.stringify(f?.also) === JSON.stringify([{ point: 'barbell-squats/new_block', state: 'block-3' }, { point: 'new-block/begun', state: 'block-3' }]), f?.also)
-    check('worked out from four days before, said from the weekend before the new block to its third day', !!one(await other(addDays(MO(9), -4)), 'block_done') && !one(await other(addDays(MO(9), -5)), 'block_done') && said(f, addDays(MO(9), -3)) === null
+    check('worked out once the lift\'s last session of the old block is in (Friday\'s here), said from the weekend before the new block to its third day', !one(await other(addDays(MO(9), -4)), 'block_done') && !!one(await other(addDays(MO(9), -3)), 'block_done') && said(f, addDays(MO(9), -3)) === null
       && said(f, addDays(MO(9), -2)) === `This block took you from 95kg to 105kg on squats. The new one starts on Monday and asks for 3 to 5 reps a set. Start it at ${card.kg}kg.` && !!said(f, addDays(MO(9), 2)) && said(f, addDays(MO(9), 3)) === null && !one(await other(addDays(MO(9), 3)), 'block_done'))
     const handed = plan(lifts().flatMap(l => (l.name === SQUAT ? [{ ...l, slot: (w: number) => (w > 8 ? null : l.slot(w)) }, { ...l, name: 'Front Squat', slot: (w: number) => (w > 8 ? { kg: 75, reps: '3-5', ramp: 'block' as const } : null) }] : [l])))
     const front = one(await other(MO(9), { m: handed }), 'block_done'), its = await cardOf(FR(9), 'Front Squat', handed)
@@ -624,9 +624,104 @@ async function main() {
 
     // THE PLAN'S END, from the lifts he did in it.
     blockLog(); log(FR(13), SQUAT, at(112.5, 5, 5, 5))
+    const early = one(await other(addDays(MO(16), 7)), 'plan_done')
+    for (let w = 1; w <= 12; w++) for (const d of [MO(w), WE(w), FR(w)]) if (!allSets().some(s => s.date === d)) log(d, d === MO(w) ? BENCH : d === WE(w) ? CHIN : SQUAT, d === FR(w) ? at(95, 5, 5, 5) : d === MO(w) ? at(80, 8, 8, 8) : bw(7, 7, 7))
     const over = one(await other(addDays(MO(16), 7)), 'plan_done')
     check('the plan finished: its weeks, what its lift went from and to, and one yes or no', /16 weeks/.test(said(over, addDays(MO(16), 7)) ?? '') && /from 95kg to 112\.5kg/.test(said(over, addDays(MO(16), 7)) ?? '') && coachButtons(over!, { today: MO(16) }).chips.join() === 'Set up my next plan,Not yet', said(over, addDays(MO(16), 7)))
+    check('a few weeks of it done: it is over, never "all 16 weeks done", and no lift is praised', said(early, addDays(MO(16), 7)) === 'Your 16-week plan has come to its end. The next one starts with a week that finds your weights again. Shall I set it up?' && data<'plan_done'>(early)?.finished === undefined, said(early, addDays(MO(16), 7)))
+    const three = async (weeks: number) => { fresh(); for (let w = 1; w <= weeks; w++) for (const d of [MO(w), WE(w), FR(w)]) log(d, d === MO(w) ? BENCH : d === WE(w) ? CHIN : SQUAT, d === WE(w) ? bw(7) : at(80, 8)); return data<'plan_done'>(one(await other(addDays(MO(16), 7)), 'plan_done'))?.finished }
+    check('...three quarters of its sessions is done, a session under it is not', (await three(12)) === true && (await three(11)) === undefined)
+    fresh(); for (let w = 1; w <= 16; w++) for (const d of w <= 8 ? Array.from({ length: 7 }, (_, i) => addDays(MO(w), i)) : [MO(w)]) log(d, BENCH, at(80, 8))
+    check('...and extra sessions in one week never stand in for a week not done', data<'plan_done'>(one(await other(addDays(MO(16), 7)), 'plan_done'))?.finished === undefined)
     check('...and not while it still has a week to run', !(one(await other(MO(15)), 'plan_done')))
+  }
+
+  console.log('\n[16] What the review of 24 December found')
+  {
+    const blockLog = () => { fresh(); log(FR(5), SQUAT, at(95, 6, 6, 5)); log(FR(6), SQUAT, at(100, 5, 5, 5)); log(FR(7), SQUAT, at(105, 5, 5, 5)); log(FR(8), SQUAT, at(75, 5, 5)) }
+    // HELD BACK ON A LIFT: no message about it asks for a rep or a kilo more.
+    const PUSH = /goes? up|one better|by a rep|one more rep|add one rep|aim for|get \d+ on|go for|beat|earned|pick (?:your|the) step|on the way back|harder version/i
+    const who = [['a joint this lift loads', { injuries: ['shoulder'] }], ['a health condition', { health_conditions: ['high_blood_pressure'] }], ['an injury the app cannot place', { injuries: ['a sore spot'] }], ['injuries not read', { injuries: undefined }], ['health not read', { [HEALTH_NOT_READ]: true }]] as const
+    const every = (f: Finding, today: string) => Array.from({ length: 7 }, (_, shape) => coachSays({ ...f, shape }, { today })).filter((x): x is string => !!x)
+    const eve7 = addDays(MO(7), -1), eve6 = addDays(MO(6), -1)
+    const ways: [string, () => void, string][] = [
+      ['the last set fell a long way', () => { usual(); log(MO(6), BENCH, at(80, 8, 8, 3)) }, eve7], ['...after a short rest', () => { usual(); log(MO(6), BENCH, at(80, 8, 8, 3), { gaps: [180, 60] }) }, eve7],
+      ['a rep off going up', usual, eve6], ['the weight going up', () => { usual(); log(MO(6), BENCH, at(80, 8, 8, 8)) }, eve7],
+    ]
+    for (const [what, set, eve] of ways) {
+      set()
+      const open = every(one(await before(eve), 'before_session', 'barbell-bench-press')!, eve)
+      const held = await Promise.all(who.map(async ([w, o]) => { const f = one(await before(eve, { who: person(o as never) }), 'before_session', 'barbell-bench-press'); return [w, f ? every(f, eve) : []] as const }))
+      check(`heads-up, ${what}: the card's number and a comfortable effort, for each of ${who.length} kinds held back`, open.some(t => PUSH.test(t)) && held.every(([, ts]) => ts.length > 0 && ts.every(t => /comfortable/.test(t) && !PUSH.test(t))), [open[0], held.map(([w, t]) => [w, t[0]])])
+    }
+    // The note after: the same.
+    const tops: [string, () => void, string, string, Partial<UserProfile>][] = [
+      ['every set at the top', () => { usual(); log(MO(6), BENCH, at(80, 8, 8, 8), { effort: 'right' }) }, MO(6), 'barbell-bench-press', { injuries: ['shoulder'] }],
+      ['a small win', () => { usual(); log(WE(6), ROW, at(60, 10, 10, 10), { effort: 'right' }) }, WE(6), 'seated-cable-row', { health_conditions: ['high_blood_pressure'] }],
+      ['a bodyweight lift at the top', () => { usual(); log(WE(6), CHIN, bw(8, 8, 8)) }, WE(6), 'chin-ups', { health_conditions: ['high_blood_pressure'] }],
+    ]
+    for (const [what, set, date, subject, o] of tops) {
+      set()
+      const open = one(await after(date), 'all_top', subject), held = one(await after(date, { who: person(o) }), 'all_top', subject)
+      const t = held ? every(held, date) : []
+      check(`the note after, ${what}: held back, nothing more is asked for`, !!open && every(open, date).length > 0 && (t.length > 0) === (subject !== 'chin-ups') && t.every(x => /comfortable/.test(x) && !PUSH.test(x)) && data<'all_top'>(held)?.careful === true, [open && every(open, date)[0], t])
+    }
+    usual(); log(MO(6), BENCH, at(90, 6, 6, 6))
+    const base = { 'Barbell Bench Press': record({ maxWeight: 80, maxE1RM: 101, maxReps: 8 }) }
+    const best = async (o: Partial<UserProfile>, done = {}) => one(await after(MO(6), { who: person(o), done: { prBaseline: base, ...done } }), 'new_best')
+    const mine = await best({}), hers = await best({ injuries: ['shoulder'] })
+    usual(); log(MO(6), 'Dumbbell Bench Press', at(30, 10, 10))
+    const his = (o: Partial<UserProfile>) => best(o, { workout: null, prBaseline: { 'Dumbbell Bench Press': record({ maxWeight: 22, maxE1RM: 29, maxReps: 10 }) } })
+    const free = await his({}), own = await his({ injuries: ['shoulder'] })
+    check('...and a best in a workout of his own is no number to beat', !!free && every(free, MO(6)).some(t => PUSH.test(t)) && !(own && every(own, MO(6)).length > 0), [free && every(free, MO(6)), own && every(own, MO(6))])
+    check('...and a best: the next number, comfortably', !!mine && every(mine, MO(6)).some(t => PUSH.test(t)) && !!hers && every(hers, MO(6)).every(t => /comfortable/.test(t) && !PUSH.test(t)) , [mine && every(mine, MO(6)), hers && every(hers, MO(6))])
+    blockLog()
+    check('...and where a new block starts it is not called for', !!one(await other(addDays(MO(9), -2)), 'block_done') && !one(await other(addDays(MO(9), -2), { who: person({ health_conditions: ['high_blood_pressure'] }) }), 'block_done'))
+
+    // A SESSION STILL TO COME IN THE OLD BLOCK, of the lift or its close variation, changes the card the new one opens with.
+    const SUN = (w: number) => dateOf(w, 'Sunday')
+    const sundays = (deload: string) => plan([{ day: 'Tuesday', name: SQUAT, main: true, slot: w => (w % 4 === 0 ? { kg: 70, reps: '4-6' } : { kg: 90, reps: '4-6' }) }, { day: 'Sunday', name: deload, main: true, slot: w => (w % 4 === 0 ? { kg: 50, reps: '4-6' } : { kg: 70, reps: '4-6' }) }])
+    for (const [n, waits] of [[SQUAT, true], ['Front Squat', true], [CHIN, false]] as const) {
+      const m = sundays(n), T = (w: number) => dateOf(w, 'Tuesday')
+      fresh(); for (const [w, k] of [[5, 95], [6, 100], [7, 105]]) { log(T(w), SQUAT, at(k, 5, 5, 5)); if (n !== SQUAT) log(SUN(w), n, at(70, 5, 5, 5)) }
+      log(T(8), SQUAT, at(70, 5, 5))
+      const saturday = addDays(SUN(8), -1), sat = one(await other(saturday, { m }), 'block_done', 'barbell-squats')
+      const moved = one(await other(saturday, { m, facts: { days: daysHeld(m, saturday, { [SUN(8)]: null }) } }), 'block_done', 'barbell-squats')
+      log(SUN(8), n, at(50, 5, 5))
+      const sun = one(await other(SUN(8), { m }), 'block_done', 'barbell-squats'), card = await cardOf(dateOf(9, 'Tuesday'), SQUAT, m)
+      check(`Sunday's lighter session holds ${n}: ${waits ? 'nothing on Saturday, and on Sunday' : 'said on Saturday, at'} the card's own number`, !!sat === !waits && !!moved && data<'block_done'>(sun)?.next.words === `${card.kg}kg`, [sat && said(sat, saturday), sun && said(sun, SUN(8)), card])
+    }
+
+    {
+      // The new block does the lift on Sunday, twelve days on, with its variation on the Tuesday before: held today, not by then.
+      const T = (w: number) => dateOf(w, 'Tuesday')
+      const m = plan([{ day: 'Tuesday', name: SQUAT, main: true, slot: w => (w > 8 ? null : w % 4 === 0 ? { kg: 70, reps: '4-6' } : { kg: 90, reps: '4-6' }) }, { day: 'Tuesday', name: 'Front Squat', main: true, slot: w => (w > 8 ? { kg: 70, reps: '4-6' } : null) }, { day: 'Sunday', name: SQUAT, main: true, slot: w => (w > 8 ? { kg: 95, reps: '3-5' } : null) }])
+      const seed = () => { fresh(); for (const [w, k] of [[5, 95], [6, 100], [7, 105]]) log(T(w), SQUAT, at(k, 6, 6, 6)); log(T(8), SQUAT, at(70, 5, 5)) }
+      seed(); const then = one(await other(SUN(8), { m }), 'block_done', 'barbell-squats'), now = await cardOf(SUN(9), SQUAT, m)
+      log(T(9), 'Front Squat', at(70, 5, 5, 5)); const after9 = await cardOf(SUN(9), SQUAT, m)
+      check('...nor a number the new block\'s own first session will change', now.kg !== after9.kg && !then, [then && said(then, SUN(8)), now, after9])
+    }
+
+    // "LAST WEEK YOU RAN" ONLY OFF THE LOG.
+    const stretch = (rounds: number, run: string) => ({ activity: 'Walk-run', duration: 25, targetRpe: 4, reason: `${rounds} rounds: run ${run}, walk 90 seconds.` })
+    const runs = M.map(w => ({ ...w, days: w.days.map(d => (d.day === 'Tuesday' || d.day === 'Saturday' ? { ...d, focus: w.week_number < 7 ? 'Walk-run' : 'Run', exercises: [], plannedActivity: w.week_number < 6 ? stretch(6, '2 minutes') : w.week_number === 6 ? stretch(5, '3 minutes') : { activity: 'Run', duration: 20, targetRpe: 4 } } : d)) })) as unknown as MesocycleWeek[]
+    const ahead = async (date: string, cardio: PlanFacts['cardio']) => { const on = addDays(date, -1), f = (await beforeFindings(facts(runs, on, person(), { cardio }), { days: { ...daysHeld(runs, on), [date]: runs[Math.floor((Date.parse(date) - Date.parse(MO(1))) / 604_800_000)].days.find(d => d.day === (date === dateOf(6, 'Saturday') ? 'Saturday' : 'Tuesday'))! }, recentSets: [] })).find(x => x.id === 'run_ahead'); return f ? every(f, on) : [] }
+    const ran = (date: string, activity = 'Walk-run') => ({ date, activity, minutes: 25 })
+    const TUE = (w: number) => dateOf(w, 'Tuesday'), claims = (ts: string[]) => ts.length === 2 && ts.every(t => /last week/i.test(t)), honest = (ts: string[]) => ts.length === 2 && ts.every(t => !/last week|you ran/i.test(t))
+    check('a walk-run logged last week: "last week you ran 2 minutes at a time"', claims(await ahead(TUE(6), [ran(TUE(5))])))
+    check('...none last week, one the week before: the plan\'s step, and no claim', honest(await ahead(TUE(6), [ran(dateOf(4, 'Wednesday'))])), await ahead(TUE(6), [ran(dateOf(4, 'Wednesday'))]))
+    check('...a plain run last week, or a walk-run already this week, is not it either', honest(await ahead(TUE(6), [ran(TUE(5), 'Run')])) && honest(await ahead(dateOf(6, 'Saturday'), [ran(TUE(6))])))
+    check('...and the first run with no walking: the same', claims(await ahead(TUE(7), [ran(TUE(6))])) && honest(await ahead(TUE(7), [ran(TUE(5))])), await ahead(TUE(7), [ran(TUE(5))]))
+
+    // A SET'S DAY IS THEIRS. 5am on Monday in Sydney is Sunday evening by UTC, which is the week (and here the block) before.
+    const sydney = (d: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Sydney' }).format(new Date(d))
+    const early5 = (local: string, ...reps: number[]) => log(addDays(local, -1), BENCH, at(80, ...reps), { at: '18:00' })
+    const syd = async (today: string) => one(await before(today, { plan: { dayOfSet: sydney, trainedDates: [MO(9)] } }), 'before_session', 'barbell-bench-press')
+    fresh(); early5(MO(9), 8, 8, 7)
+    const eve10 = addDays(MO(10), -1), f = await syd(eve10)
+    check('Monday 5am in Sydney was this block\'s: no "first of a new block" the week after', !!f && !/block/.test(every(f, eve10).join(' ')) && /8, 8 and 7/.test(said(f, eve10) ?? '') && data<'before_session'>(f)?.last.when === 'last' && f.also?.[0].state.endsWith(`@${MO(9)}`), [f && said(f, eve10), f?.also])
+    const noon = await before(eve10, { plan: { dayOfSet: undefined, trainedDates: [MO(9)] } })
+    check('...where the same sets on a clock at UTC were the block before\'s', /block/.test(every(one(noon, 'before_session', 'barbell-bench-press')!, eve10).join(' ')))
   }
 
   console.log(`\n${ran} checks ran, ${failures} failed.`)

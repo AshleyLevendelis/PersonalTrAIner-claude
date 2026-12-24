@@ -85,8 +85,8 @@ export function untrue(r: R): string[] {
   return out
 }
 
-/** The same words inside a fortnight (the comeback has one wording, and weeks between). */
-export const repeated = (r: R): string[] => r.msgs.flatMap((m, i) => (r.msgs.slice(0, i).some(o => o.text === m.text && m.m.finding !== 'comeback' && daysBetween(o.date, m.date) < 14) ? [`${r.p.key} ${m.date} ${m.text}`] : []))
+/** The same words inside a fortnight, or a comeback's inside five weeks (as far back as what was sent is read). */
+export const repeated = (r: R): string[] => r.msgs.flatMap((m, i) => (r.msgs.slice(0, i).some(o => o.text === m.text && daysBetween(o.date, m.date) < (m.m.finding === 'comeback' ? 35 : 14)) ? [`${r.p.key} ${m.date} ${m.text}`] : []))
 
 /** A heads-up that leads with the number the note after that lift's last session gave. */
 export const toldTwice = (r: R): string[] => r.msgs.flatMap((m, i) => {

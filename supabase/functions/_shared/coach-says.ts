@@ -77,15 +77,16 @@ export interface FactData {
   stuck_lift: StuckSaid
   /** `weights`: it holds lifts, so logging it moves the next weights (never said of a walk). */
   not_logged: { session?: string | null; weights?: boolean }
-  new_best: { lift: LiftSaid; best: BestSaid; next?: NextSaid | null; own?: boolean; /** The weight the card asked for, where he went past it. */ asked?: string }
+  new_best: { lift: LiftSaid; best: BestSaid; next?: NextSaid | null; own?: boolean; /** The weight the card asked for, where he went past it. */ asked?: string; /** Held back on this lift: the card's number, and nothing to beat. */ careful?: boolean }
   /** `best`: those sets were a best too, at the weight it names. `since`: where the block's first session had it. */
-  all_top: { lift: LiftSaid; sets: number; top: number; past?: boolean; next: NextSaid; effortKnown: boolean; w?: WeightSaid; since?: { words: string } | null; best?: { k: BestSaid['k']; words: string } | null }
+  all_top: { lift: LiftSaid; sets: number; top: number; past?: boolean; careful?: boolean; next: NextSaid; effortKnown: boolean; w?: WeightSaid; since?: { words: string } | null; best?: { k: BestSaid['k']; words: string } | null }
   /** `far`: last time's last set was a long way under the range, so the aim is one more on it. `toGo`: reps still to find before the weight moves. */
   before_session: { session: string; lift: LiftSaid; sets: number; last: LastSaid; next: NextSaid; gentle?: boolean; far?: { got: number; fell: boolean; proven?: boolean; restWant?: number } | null; toGo?: number; /** Not the day's main lift. */ beside?: boolean; since?: { words: string } | null }
-  /** `stretch`: a walk-run's rounds, `was` last week's running stretch. Else the minutes, against the longest run in thirty days. */
-  run_ahead: { session: string; stretch: { rounds: number; run: string; walk: string }; was: string } | { session: string; minutes: number; effort: 'easy' | 'steady' | 'hard'; longest: number; taper?: boolean } | { session: string; minutes: number; first: true; was: string }
+  /** `stretch`: a walk-run's rounds, `was` the plan's stretch the week before; `ran`: the log has it. Else the minutes, against the longest run in thirty days. */
+  run_ahead: { session: string; stretch: { rounds: number; run: string; walk: string }; was: string; ran?: true } | { session: string; minutes: number; effort: 'easy' | 'steady' | 'hard'; longest: number; taper?: boolean } | { session: string; minutes: number; first: true; was: string; ran?: true }
   run_done: { minutes: number; longest: number; next?: { on: string; minutes: number; easy: boolean } }
-  plan_done: { weeks: number; lift?: LiftSaid; was?: string; now?: string }
+  /** `finished`: most of its sessions were done; without it the plan is only over. */
+  plan_done: { weeks: number; finished?: true; lift?: LiftSaid; was?: string; now?: string }
   week: { monday: string; done: number; planned: number; onPlan: boolean; bests: { on: string; words: string; count?: number; unit?: 'reps' | 'seconds' | 'metres' }[]; act: { k: 'stuck'; stuck: StuckSaid } | { k: 'near'; lift: LiftSaid; reps: number; goal: number } }
   block_done: { from: string; until: string; lift: LiftSaid; was: { words: string; reps: number }; now: { words: string; reps: number }; /** `lift`: the close variation the new block does in its place. */ next: { lift?: LiftSaid; words: string; low: number; high: number; about?: boolean } }
   /** `noSnack`: their plan has no snack to add one to, so nothing is offered that the app would then refuse. */
@@ -219,7 +220,7 @@ const shortSet: Build<'short_set'> = d => {
     if (!d.fell || !whole(d.rest.gap, 1, 600) || !whole(d.rest.want, 1, 600) || d.rest.gap >= d.rest.want) return null
     const had = `${d.rest.gap === 60 ? 'a ' : ''}${restWords(d.rest.gap)}`
     return { noticed, means: `It came about ${seconds(d.rest.gap)} after the one before.`, action: `Take the full ${restWords(d.rest.want)} before it next time.`, names, keys: ['rest', 'minutes', "minutes'", 'seconds'], way: 'same',
-      shapes: [`${other} It had about ${had}. Next time give it the full ${restWords(d.rest.want)} and see what's there.`,
+      shapes: [`${other} It had about ${had}. Next time give it the full ${restWords(d.rest.want)}${d.careful ? '' : " and see what's there"}.`,
         `${cap(list(d.reps))} on ${d.lift.on}, so one set to put right. It had about ${had}: give it the full ${restWords(d.rest.want)} next time.`] }
   }
   // No short rest in the log, so no cause is named: the next card's own answer is the thing to do.
@@ -245,6 +246,7 @@ const shortSet: Build<'short_set'> = d => {
     if (n.way === 'down' && !n.otherReps) {
       // A little off a belt is a rep or so, not the whole range: the target is the next rep, not a number he was well short of.
       const best = Math.max(...d.reps)
+      if (n.w.k === 'belt' && best + 1 < n.low && d.careful) return null
       if (n.w.k === 'belt' && best + 1 < n.low) return { noticed: saw, means: `It's down to ${n.w.words} next time.`, action: `Go for ${best + 1} on your first set, and build from there.`, names, keys: weightKeys(n), way: 'down',
         shapes: [`${saw2} Next time it's down to ${n.w.words}: ${best + 1} on the first set is the one to get.`] }
       const to = n.w.k === 'body' ? 'just bodyweight' : n.w.k === 'help' ? n.w.words : `down to ${n.w.words}`
@@ -299,11 +301,14 @@ const allTop: Build<'all_top'> = d => {
   const n = d.next
   if (n.lighterWeek && n.lighterSaid) return d.best ? say(EASY_AFTER_THAT, { keys: ['easy'], way: 'down' }) : null
   if (n.lighterWeek) return say([`${lighter(n)}: keep that one easy.`, ...lighterToo(n)], { keys: [...EASY, 'ease'], way: 'down' })
+  // Held back on this lift: the card's own number and a comfortable effort, never a harder version or a rep more.
+  if (d.careful && (n.offer || n.choose || n.w.k === 'body')) return null
   if (n.offer) return say([`That earns you a harder version. Next time, try ${n.offer} or go for one more rep on each set.`, `You could add ${n.offer} next time, or find one more rep on each set.`], { keys: ['try', 'add', 'rep'], way: 'up' }, { means: 'That earns you a harder version.', action: `Next time, try ${n.offer} or go for one more rep on each set.` })
   if (n.way !== 'up' && !(n.w.k === 'body' && n.high > d.top)) return null
   if (n.w.k === 'body' && n.high > d.top) return say([`Next time, aim for ${n.high} on every set.`, `So ${n.high} is the one to go for next time.`, `Go after ${n.high} next time.`], { keys: [String(n.high)], way: 'up' })
   const then = weightNext(n)
   const kilos = !n.choose && (n.w.k === 'load' || n.w.k === 'belt') ? n.w.words : null
+  if (d.careful && d.effortKnown) return kilos ? say([`${then}: keep the effort comfortable.`, `Next time it's ${kilos}, and keep the effort comfortable.`], { keys: weightKeys(n), way: 'up' }) : null
   if (d.effortKnown || n.choose) return say(kilos ? [`${then}.`, `That earns you ${kilos} next time.`, `Next time it's ${kilos}.`, `${cap(kilos)} is next, and ${n.low} a set there is a good start.`, `So it's up to ${kilos} next time.`]
     : n.choose ? [`${then}.`, `So it's your pick next time: ${n.choose[0]} or ${n.choose[1]}.`] : [`${then}.`], { keys: weightKeys(n), way: 'up' })
   // Not answered yet, and "Too hard" would hold it: so it is said as the condition it is.
@@ -330,11 +335,13 @@ const newBest: Build<'new_best'> = d => {
     : [`You've got a new best on ${d.lift.on}: ${what}.`, `That's ${what} on ${d.lift.on}, ${yet}.`, `New best on ${d.lift.on} today: ${what}.`]
   const say = (ends: string[], more: Omit<Parts, 'noticed' | 'action' | 'names' | 'win'>): Parts => ({ noticed, action: ends[0], names, win, ...more, shapes: others.map((o, i) => `${o} ${ends[(i + 1) % ends.length]}`) })
   // A workout of his own holds no next card: the number itself is the thing to go after.
+  if (d.own && d.careful) return null
   if (d.own) return say(["That's the number to beat when you do it again."], { keys: ['beat', 'next'] })
   if (!nextOk(d.next)) return null
   const next = d.next, kilos = next.w.k === 'load' || next.w.k === 'belt' ? next.w.words : null
   if (next.lighterWeek && next.lighterSaid) return say(EASY_AFTER_THAT, { keys: ['easy'], way: 'down' })
   if (next.lighterWeek) return say([`${lighter(next)}: keep that one easy.`, ...lighterToo(next)], { keys: [...EASY, 'ease'], way: 'down' })
+  if (d.careful) return kilos && !next.choose ? say([`Next time it's ${kilos}: keep the effort comfortable.`, `It's ${kilos} next time, and keep the effort comfortable.`], { keys: weightKeys(next), way: next.way }) : null
   if (next.choose || next.way === 'up') return say([`${weightNext(next)}.`, ...(kilos && !next.choose ? [`Next time it's ${kilos}.`, `It goes to ${kilos} next time.`] : [])], { keys: weightKeys(next), way: 'up' })
   // The best was one set, so every set at the top is not what follows from it: the card's own range is.
   const goal = `go for ${range(next.low, next.high)} on every set`, keys = ['go for', 'every', String(next.low), String(next.high)]
@@ -385,7 +392,7 @@ const beforeSession: Build<'before_session'> = (d, f, ctx) => {
         `Easy one ${day}. ${d.session} has ${on} at ${w}, not ${from}: this is the week you recover for the next block.`,
         `No chasing numbers in ${day}'s ${d.session}. It's the lighter week: ${w} on ${on}, down from ${from}.`] }
   }
-  // Pregnant: the card's number and its own "comfortable", nothing to beat, and nothing about a set that came in short.
+  // Pregnant, or held back on this lift: the card's number and its own "comfortable", nothing to beat, and nothing about a set that came in short.
   if (d.gentle) {
     const ask = weighed ? `It's ${w} this time: ${a} a set, and keep the effort comfortable.` : `${cap(on)}: do ${a} a set, and keep the effort comfortable.`
     const well = d.last.reps.every(r => r >= n.low)
@@ -465,14 +472,14 @@ const runAhead: Build<'run_ahead'> = (d, f, ctx) => {
   if ('stretch' in d) {
     const { rounds, run, walk } = d.stretch
     if (!whole(rounds, 1, 30) || !said(run, 20) || !said(walk, 20) || !said(d.was, 20)) return null
-    return { noticed: `${d.session} ${day}: ${rounds} rounds of ${run} running and ${walk} walking.`, means: `Last week you ran ${d.was} at a time.`, action: 'Keep it slow enough to talk.', names, keys: ['talk', 'slow'],
-      shapes: [`Your running stretches go to ${run} ${day}, from ${d.was} last week. ${cap(count(rounds))} rounds, ${walk} walking between, slow enough to talk.`] }
+    return { noticed: `${d.session} ${day}: ${rounds} rounds of ${run} running and ${walk} walking.`, means: d.ran ? `Last week you ran ${d.was} at a time.` : `The step before it on your plan was ${d.was} at a time.`, action: 'Keep it slow enough to talk.', names, keys: ['talk', 'slow'],
+      shapes: [`${d.ran ? `Your running stretches go to ${run} ${day}, from ${d.was} last week.` : `Your plan's running stretches go to ${run} ${day}, up from ${d.was}.`} ${cap(count(rounds))} rounds, ${walk} walking between, slow enough to talk.`] }
   }
   // The run with no walking in it, after weeks of walk-runs: the one thing about it he has been working towards.
   if ('first' in d) {
     if (!whole(d.minutes, 1, 400) || !said(d.was, 20)) return null
-    return { noticed: `${d.session} ${day} is your plan's first with no walking: ${d.minutes} minutes straight.`, means: `Last week you ran ${d.was} at a time.`, action: 'Start slower than you think and keep it slow enough to talk.', names, keys: ['talk', 'slow'],
-      shapes: [`No walk breaks ${day}, the first time your plan has had none: ${d.minutes} minutes of running, from ${d.was} at a time last week. Start slow and stay slow enough to talk.`] }
+    return { noticed: `${d.session} ${day} is your plan's first with no walking: ${d.minutes} minutes straight.`, means: d.ran ? `Last week you ran ${d.was} at a time.` : `The step before it on your plan was ${d.was} at a time.`, action: 'Start slower than you think and keep it slow enough to talk.', names, keys: ['talk', 'slow'],
+      shapes: [`No walk breaks ${day}, the first time your plan has had none: ${d.minutes} minutes of running${d.ran ? `, from ${d.was} at a time last week` : ''}. Start slow and stay slow enough to talk.`] }
   }
   if (!whole(d.minutes, 1, 400) || !whole(d.longest, 1, 400) || !['easy', 'steady', 'hard'].includes(d.effort)) return null
   if (d.taper) return { noticed: `${d.session} ${day} is ${d.minutes} minutes.`, means: 'It is shorter on purpose, with your race close.', action: 'Leave it feeling fresh.', names, keys: ['fresh', 'easy'] }
@@ -497,8 +504,10 @@ const runDone: Build<'run_done'> = d => {
 
 const planDone: Build<'plan_done'> = d => {
   if (!whole(d.weeks, 1, 60)) return null
+  const next = { means: 'The next one starts with a week that finds your weights again.', action: 'Shall I set it up?', names: ['plan', 'weeks'], keys: ['next', 'new', 'set it up', 'start'] }
+  if (d.finished !== true) return { noticed: `Your ${d.weeks}-week plan has come to its end.`, ...next }
   const lift = liftOk(d.lift) && said(d.was, 40) && said(d.now, 40) ? d.lift : null
-  return { noticed: `That's all ${d.weeks} weeks of your plan done${lift ? `, with ${lift.on} going from ${d.was} to ${d.now}` : ''}.`, means: 'The next one starts with a week that finds your weights again.', action: 'Shall I set it up?', names: ['plan', 'weeks'], keys: ['next', 'new', 'set it up', 'start'], win: ['plan', 'weeks', ...(lift ? liftNames(lift) : [])] }
+  return { noticed: `That's all ${d.weeks} weeks of your plan done${lift ? `, with ${lift.on} going from ${d.was} to ${d.now}` : ''}.`, ...next, win: ['plan', 'weeks', ...(lift ? liftNames(lift) : [])] }
 }
 
 /** What "Too easy" will do, as stall-words.ts says it (held equal by test:coach-says). */
@@ -636,9 +645,18 @@ const BUILD: { [K in keyof FactData]: Build<K> } = {
   },
 }
 
+/** The comeback, once in a lapse; somebody who comes and goes gets several in a month, so it has ways of being said, like a fact has. */
+const COMEBACKS = [
+  'How about a ten-minute walk today? Small still counts, and your plan is ready when you are.',
+  'Got ten minutes today? A short walk is a good way back in, and your plan will be here when you want it.',
+  'Fancy something small today? Ten easy minutes of walking is plenty to start with.',
+  "If today's a busy one, ten minutes of walking still counts. Pick your plan back up whenever suits.",
+  'A ten-minute walk would do nicely today. The rest of your plan can wait until you fancy it.',
+]
+
 /** The messages that are not about a fact in the log (his 13 Nov lapse, 9 Nov birthday, 8 Oct welcome back). */
 const FIXED: Record<string, (f: SaidFinding) => string | null> = {
-  comeback: () => 'How about a ten-minute walk today? Small still counts, and your plan is ready when you are.',
+  comeback: f => COMEBACKS[f.shape ?? 0] ?? null,
   door_open: () => "No pressure at all. Whenever you want to pick things back up, I'm here, and we'll start gently.",
   ask_time: () => "When do you usually train? I'll time my messages around it.",
   birthday: () => "Happy birthday! Hope it's a good one.",

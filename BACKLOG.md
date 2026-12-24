@@ -88,6 +88,20 @@ Newest first. One line each.
   ODD, NOT FIXED: after a set that fell far the message says one more rep while the box beside that set shows the card's
   full range; nothing contradicts, but they are two targets. The old `days_ahead` facts Home sends can go a release after
   the new function is live.
+  **SEVEN MORE, 24 Dec 2026 (a second review; each reproduced on invented people first).** (1) "Swap X for something easier"
+  after a session changed the session just finished: a swap and a new weight now ask one rule (`nextTimeForLift`), so either
+  lands on the lift's next session once today's sets are in or the session is finished; the driver had passed on a question
+  back. (2) A heads-up, a best, a small win, a bodyweight step or a new block's number could ask for more on a lift the app
+  holds back: all of them ask `noPush` / `heldBack` now, and say the card's own number and a comfortable effort, or nothing.
+  (3) "Last week you ran" needs that walk-run in last week's log; without it, the plan's own step is named. (4) "All 16
+  weeks done" needs three quarters of the sessions (the app's "on plan" line), counted week by week; else "has come to its
+  end", and somebody gone quiet hears nothing. (5) The comeback has five wordings (never the same inside the five weeks the
+  ledger is read). (6) The new block's starting weight waits for any session of that lift, or its close variation, still
+  to come in the old one, and is not said where the new block's first session would change it. (7) What is said of "last time"
+  goes by the day they trained on their own clock (`dayOfSet`); the card's reads and block dates stay in UTC by convention.
+  Five people joined `test:coach-people`. NOT FIXED, NAMED: far east of UTC the note after a session can read today's own
+  sets as the lift's last session (the card's UTC reads); somebody back after days away can get "Good to see you" minutes
+  after the message that brought them back.
   LIVE NEEDS: migration `20261222120000` (any time; before it only Clear chat forgets what was said), then the app, then
   `coach-reach-out`, then `chat-gemini`, and a phone rebuild for a tapped notification to count. A new app beside the old
   `coach-reach-out` is the bad pair: the old one goes on sending up to three a day over an unanswered message.

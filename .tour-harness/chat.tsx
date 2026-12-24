@@ -835,6 +835,7 @@ if (coachSeed) {
   Object.assign(db.fitness_profiles[0] as Record<string, unknown>, { notification_switches: coachSeed.switches ?? {} })
   for (const t of ['coach_moment_log', 'coach_moment_facts', 'coach_notifications_sent']) (db as unknown as Record<string, unknown[]>)[t] ??= []
 }
+;(window as unknown as { __coachWeek: number }).__coachWeek = Math.floor((anchorNowMs() - Date.parse(profile.created_at)) / (7 * 86400000)) + 1
 ;(window as unknown as { __coachPlan: unknown }).__coachPlan = (mesocycle[Math.floor((anchorNowMs() - Date.parse(profile.created_at)) / (7 * 86400000))] ?? mesocycle[0]).days.map(d => ({ day: d.day, focus: d.focus, exercises: d.exercises.map(e => ({ name: e.name, id: getExerciseId(e.name), sets: e.sets, reps: e.reps, kg: e.suggested_load_kg ?? null, tier: e.tier ?? null })) }))
 setSupabaseClient(makeFakeSupabase(db) as never)
 // The driver reads rows back to prove the nudge REACHED the database rather
@@ -1032,7 +1033,7 @@ function Harness() {
               onRestartPlan={PLAN_OVER ? async () => { const w = window as unknown as { __restarted?: number }; w.__restarted = (w.__restarted ?? 0) + 1; return null } : undefined}
               onLogsUpdated={() => setTick(t => t + 1)}
               onWeightLogged={noop}
-              onMesocycleUpdated={KINDTODAY ? setKindMeso : noop}
+              onMesocycleUpdated={KINDTODAY ? setKindMeso : m => { (window as unknown as { __savedPlan?: unknown }).__savedPlan = m }}
               onProfileChanged={ROUTES ? (p: Partial<UserProfile>) => setRoutePatch(x => ({ ...x, ...p })) : noop}
               // What Profile's rebuild offer would be raised with (App's dialog is not on this page), recorded for chat-routes §7.
               onPlanInvalidated={ROUTES ? inv => { const w = window as unknown as { __invalidated?: string[] }; w.__invalidated = [...(w.__invalidated ?? []), inv.field] } : undefined}

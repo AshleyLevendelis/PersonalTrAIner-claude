@@ -1627,6 +1627,18 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     }
     return null
   }
+  /**
+   * THE NEXT TIME THE LIFT COMES ROUND, for a swap and for a new weight alike (one rule, 24 Dec 2026: "Swap it for something
+   * easier" under the note after a session changed the session just finished). He named no day but today, and today has no
+   * such lift, or its sets are in, or the session is finished: the next day that holds it. `done` with no `next`: today's is
+   * behind him and the coming week has no other. Null: the change is today's (or the day he named).
+   */
+  const nextTimeForLift = (dayArg: string, item: string, week: MesocycleWeek, on: EditDay, target: ReturnType<typeof resolveExerciseOnSession> | null): { done: boolean; next: ReturnType<typeof nextDayHolding> } | null => {
+    if (!namesToday(dayArg)) return null
+    const held = on.ok && target?.ok ? on.day.exercises[target.exIndex] : null
+    const done = !!held && (activeSession.status === 'finished' || activeSession.setsFor(held.id ?? getExerciseId(held.name), held.name).length >= (Number(held.sets) || 1))
+    return done || liftMissingToday(on.ok, target) ? { done, next: nextDayHolding(item, week) } : null
+  }
   /** Today's reference — what a logged set is checked against, and what the coach is told is on today. */
   const todayRef: SessionRef | null = (() => {
     const cell = dayCells.find(d => d.date === activeSession.date)
@@ -3448,8 +3460,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     let aheadOn: string | null = null
     // Only when the lift is MISSING today (the lead's review of round 6, SHOULD 5): a name that fits two of today's lifts,
     // or a near-copy of one, is asked about today ("which one?"), never answered on another day.
-    if (liftMissingToday(on.ok, target) && namesToday(dayArg)) {
-      const next = nextDayHolding(oldItem, week)
+    const later = nextTimeForLift(dayArg, oldItem, week, on, target)
+    if (later) {
+      const next = later.next
+      if (later.done && !next) return { ok: false, reason: `Today's ${target?.ok ? target.exerciseName : oldItem} is already done, and it isn't on the next week of your plan. Which day did you mean?` }
       if (next) {
         on = next.on
         target = { ok: true, dayName: next.on.day.day, exIndex: next.exIndex, exerciseName: next.on.day.exercises[next.exIndex].name }
@@ -3632,15 +3646,12 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     let target = on.ok ? resolveExerciseOnSession({ exerciseArg: item, sayDay: on.sayDay, planDayName: on.day.day, exercises: on.day.exercises }) : null
     // THE NEXT TIME THE LIFT COMES ROUND, as a swap finds it (23 Dec 2026, "Drop it to 97.5kg" tapped under the coach's own
     // message on a day without that lift, or once its sets were in): no other day named, so the next session holding it.
-    if (namesToday(dayArg)) {
-      const held = target?.ok && on.ok ? on.day.exercises[target.exIndex] : null
-      const doneToday = !!held && rawArgs.weight_kg != null && rawArgs.sets == null && rawArgs.reps == null
-        && activeSession.setsFor(held.id ?? getExerciseId(held.name), held.name).length >= (Number(held.sets) || 1)
-      const next = liftMissingToday(on.ok, target) || doneToday ? nextDayHolding(item, week) : null
-      if (next) {
-        on = next.on
-        target = { ok: true, dayName: next.on.day.day, exIndex: next.exIndex, exerciseName: next.on.day.exercises[next.exIndex].name }
-      }
+    // More sets or other reps once today's are in is still today's: only a new weight moves on.
+    const later = nextTimeForLift(dayArg, item, week, on, target)
+    const next = later && (!later.done || (rawArgs.weight_kg != null && rawArgs.sets == null && rawArgs.reps == null)) ? later.next : null
+    if (next) {
+      on = next.on
+      target = { ok: true, dayName: next.on.day.day, exIndex: next.exIndex, exerciseName: next.on.day.exercises[next.exIndex].name }
     }
     if (!on.ok) return on
     if (!target || !target.ok) return { ok: false, reason: target ? target.message : whichOne('exercise', 'change') }
@@ -6666,7 +6677,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       payload: { daysAway: breakStatus.daysAway },
       diff: {
         lead: ask(finished ? PLAN_RESTART.nextLead : PLAN_RESTART.lead),
-        rows: [{ field: 'Plan', before: finished ? `All ${total} weeks done` : `Week ${activeSession.liveWeek} of ${total}`, after: `Week 1 of ${total}, starting today` }],
+        rows: [{ field: 'Plan', before: finished ? `Your ${total}-week plan, at its end` : `Week ${activeSession.liveWeek} of ${total}`, after: `Week 1 of ${total}, starting today` }],
         unchanged: [PLAN_RESTART.unchanged],
         implications: [{ severity: 'info', text: PLAN_RESTART.calibration }],
         rationale: typeof rawArgs.origin_verbatim_quote === 'string' ? rawArgs.origin_verbatim_quote : undefined,

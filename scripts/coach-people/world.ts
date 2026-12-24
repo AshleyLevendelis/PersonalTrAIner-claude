@@ -53,6 +53,8 @@ export interface P {
   shortP?: number
   /** His strength against what the app would guess; reps he will go past the card by; how often he says how hard it was. */
   strong?: number; over?: number; effortP?: number
+  /** From this date he does not train again. */
+  stop?: string
   swapWeek?: number; pause?: [string, string]; opens?: string[]; zone?: string; sleepBad?: number
   /** No notifications on. */
   phone?: false
@@ -245,7 +247,7 @@ export async function run(p: P): Promise<R> {
         })
         return
       }
-      if (rng() < (p.miss ?? 0)) { out.events.push({ date: d0, at: local(d0, '00:21'), text: `did not train (${d.focus} was planned)` }); return }
+      if (rng() < (p.miss ?? 0) || (p.stop && d0 >= p.stop)) { out.events.push({ date: d0, at: local(d0, '00:21'), text: `did not train (${d.focus} was planned)` }); return }
       const [H, MM] = (p.anyHour ? hm(6 * 60 + Math.floor(rng() * 14 * 60)) : p.change && d0 >= p.change.from ? p.change.hour : p.hour).split(':').map(Number)
       const start = hm(Math.max(1, Math.min(1380, H * 60 + MM + Math.round((rng() - 0.5) * 2 * (p.jitter ?? 15)))))
       push(local(d0, start) - 300_000, async () => {

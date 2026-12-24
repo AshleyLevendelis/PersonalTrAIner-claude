@@ -178,6 +178,12 @@ console.log('\n[5] The app\'s own answers under them')
 console.log('\n[6] The messages that are not about the log')
 {
   const own = (id: string, data?: Record<string, unknown>) => coachSays({ id, data }, { today: TODAY })
+  const lift = { name: 'Pull-Ups', on: 'pull-ups', set: 'pull-up' }, shapesOf = (d: Record<string, unknown>) => Array.from({ length: SHAPES }, (_, shape) => coachSays({ id: 'short_set', kind: 'after', forDate: TODAY, data: d, shape } as never, { today: TODAY })).filter((t): t is string => !!t)
+  const rest = { lift, last: 3, short: 3, low: 6, reps: [6, 6, 3], fell: true, rest: { gap: 60, want: 120 } }, belt = { lift, last: 1, short: 5, low: 6, reps: [2, 2, 1], fell: false, rest: null, next: { w: { k: 'belt', words: '+2.5kg' }, way: 'down', low: 6, high: 8 } }
+  check('a short set on a lift held back: the rest, and no "see what\'s there"; a lighter belt, and no rep to go for', shapesOf(rest).some(t => /see what/.test(t)) && shapesOf({ ...rest, careful: true }).length === shapesOf(rest).length && !shapesOf({ ...rest, careful: true }).some(t => /see what/.test(t))
+    && shapesOf(belt).some(t => /Go for 3/.test(t)) && shapesOf({ ...belt, careful: true }).length === 0, [shapesOf(rest), shapesOf(belt)])
+  const backs = Array.from({ length: SHAPES }, (_, shape) => coachSays({ id: 'comeback', shape }, { today: TODAY })).filter((t): t is string => !!t)
+  check('the comeback is said five ways, each its own, none with what was missed', backs.length === 5 && new Set(backs).size === 5 && !backs.some(t => /miss|quiet|haven't|days|sessions?|\u2014/i.test(t)), backs)
   check('comeback, the open door, the time question, a birthday', !!own('comeback') && !!own('door_open') && own('ask_time') === "When do you usually train? I'll time my messages around it." && !!own('birthday'))
   check('the comeback never says what was missed', !/miss|quiet|haven't|days|sessions?/i.test(own('comeback')!), own('comeback'))
   check('welcome back, in days, weeks or months, and nothing without them', /11 days/.test(own('welcome_back', { days: 11 })!) && /three weeks/.test(own('welcome_back', { days: 21 })!) && /three months/.test(own('welcome_back', { days: 90 })!) && own('welcome_back') === null)

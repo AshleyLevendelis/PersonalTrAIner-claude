@@ -210,6 +210,9 @@ console.log('\n3d. The end of the plan')
   check('...in the day, and never before it has ended', over('09:59') === 'plan_ended' && over('20:00') === 'plan_ended' && got(state('12:00', { days: {}, findings: [done] })) === 'nothing')
   check('...once ever, months later too', over('12:00', { sent: [sent('plan_done', YESTERDAY, '12:00', { answeredAt: 1 })] }) === 'plan_ended' && over('12:00', { findings: [{ ...done, state: 'other' }], sent: [sent('plan_done', '2026-11-20', '12:00', { answeredAt: 1 })] }) === 'plan_ended')
   check('...and it waits like any other for the last one to be answered', over('12:00', { sent: [sent('after', '2026-12-12', '19:00')] }) === 'plan_ended')
+  const quit = { lastActivityDate: '2026-11-20', plannedPast: ['2026-11-23', '2026-12-07', '2026-12-10'] }
+  check('...and never to somebody who stopped weeks before its end: two quiet weeks, then silence, comes first', over('12:00', quit) === 'gone_quiet' && over('12:00', { ...quit, surface: 'chat', sent: [sent('door_open', '2026-12-07', '09:00', { answeredAt: 1 })] }) === 'gone_quiet')
+  check('...unless they have written since, or the lapse is under a fortnight', over('12:00', { ...quit, activity: { lastUserMessageAt: at('2026-12-12', '10:00'), lastTrainedAt: null } }) === 'plan_done' && over('12:00', { ...quit, lastActivityDate: '2026-12-07' }) === 'plan_done')
   check('...switched off with the block review', over('12:00', { switches: { block_review: false } }) === 'plan_ended')
 }
 

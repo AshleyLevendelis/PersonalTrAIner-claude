@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// test:coach-people: TEN INVENTED PEOPLE, FOUR TO EIGHT WEEKS EACH, THROUGH THE SHIPPED CODE (the review of 23 Dec 2026).
+// test:coach-people: FIFTEEN INVENTED PEOPLE, MOST FOR FOUR TO NINE WEEKS, THROUGH THE SHIPPED CODE (the review of 23 Dec 2026).
 // Every message each of them would get is held against what they logged and the cards they were shown (coach-people/
 // truth.ts), and each was chosen for one thing the review found: a new training time ignored, a pause read as a lapse, the
 // same point twice, a weight too heavy told to try again. Beside test:coach-month, whose three people are written by hand.
@@ -16,7 +16,7 @@ import { daysBetween } from '../src/lib/coach-decide'
 import { addDays } from '../src/lib/session-move'
 
 type Key = keyof typeof PEOPLE
-const SHARDS: Key[][] = [['heavy'], ['moved', 'late', 'quiet'], ['drifted', 'mover', 'walker'], ['paused', 'pregnant', 'runner']]
+const SHARDS: Key[][] = [['heavy'], ['moved', 'late', 'quiet'], ['drifted', 'mover', 'walker'], ['paused', 'pregnant', 'runner'], ['stopped', 'onOff'], ['sunday', 'sydney', 'bad']]
 
 async function shard(keys: Key[], dir: string): Promise<void> {
   for (const k of keys) writeFileSync(join(dir, `${k}.json`), JSON.stringify(await run(PEOPLE[k])))
@@ -47,7 +47,8 @@ async function main() {
   check('no message says what did not happen, or a number the next card does not', msgs.length >= 120 && all.flatMap(untrue).length === 0, all.flatMap(untrue).slice(0, 6))
   check('the same words never come twice in a fortnight', all.flatMap(repeated).length === 0, all.flatMap(repeated))
   check('a heads-up never leads with the number the last note gave', msgs.filter(m => m.m.finding === 'before_session').length >= 40 && all.flatMap(toldTwice).length === 0, all.flatMap(toldTwice))
-  check('never two inside an hour, but for the note after a session', all.flatMap(crowded).length === 0, all.flatMap(crowded))
+  // Somebody away for days hears "Good to see you" when a message brings them back (coach-decide.ts GOES_ANYWAY), so onOff is left out.
+  check('never two inside an hour, but for the note after a session', all.filter(x => x.p.key !== 'onOff').flatMap(crowded).length === 0, all.flatMap(crowded))
   check('no reps nobody could aim at: a range is never wider than six', !msgs.some(m => [...m.text.matchAll(/(\d+) to (\d+) (?:reps|a set|on every)/g)].some(x => Number(x[2]) - Number(x[1]) > 6)), brief(msgs.filter(m => /\d+ to \d+/.test(m.text))).slice(0, 3))
   const share = (x: R) => { const seen = new Map<string, number>(); for (const m of x.msgs) { const s = m.text.replace(/\+?[\d.]+(?:kg)?(?: per hand| each side)?/g, '#').replace(/\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b|\btoday\b|\btomorrow\b/gi, 'DAY'); seen.set(s, (seen.get(s) ?? 0) + 1) } return Math.max(0, ...seen.values()) }
   check('nobody reads one sentence with new numbers more than three times', all.every(x => share(x) <= 3), all.map(x => [x.p.key, share(x)]))
@@ -82,6 +83,16 @@ async function main() {
   const runs = of(r.runner, 'run_ahead')
   check('a runner hears about the runs, the first with no walking among them', runs.length >= 4 && runs.some(m => /no walk(?:ing| breaks)/i.test(m.text)), brief(runs))
   check('a walk not logged promises no weights', r.walker.cards.every(c => Object.values(c.rows).every(x => x.kg == null)) && !r.walker.msgs.some(m => /weights/.test(m.text)) && of(r.walker, 'not_logged').length >= 1, brief(of(r.walker, 'not_logged')))
+
+  console.log('\n5b. What the review of 24 December found')
+  const lastDone = r.stopped.trained[r.stopped.trained.length - 1] ?? '', after14 = r.stopped.msgs.filter(m => m.date > (of(r.stopped, 'door_open')[0]?.date ?? '9999'))
+  check('stops in week 6 of 16: the plan is never called done, and after the open door only a welcome back', lastDone > '2027-02-01' && lastDone < '2027-02-15' && of(r.stopped, 'door_open').length === 1 && of(r.stopped, 'plan_done').length === 0 && after14.length >= 1 && after14.every(m => m.m.finding === 'welcome_back'), brief(after14))
+  const backs = of(r.onOff, 'comeback')
+  check('comes and goes: several comebacks, neighbours never in the same words', backs.length >= 3 && backs.every((m, i) => i === 0 || m.text !== backs[i - 1].text), brief(backs))
+  check('the lighter week ends on Sunday: the block\'s number is the one the new block opens with', of(r.sunday, 'block_done').length >= 1 && untrue(r.sunday).length === 0, brief(of(r.sunday, 'block_done')))
+  check('5am in Sydney: a new block is news in weeks 2 to 4 never, and in week 5', !of(r.sydney, 'before_session').some(m => m.date < '2027-02-01' && /block/.test(m.text)) && of(r.sydney, 'before_session').some(m => m.date >= '2027-02-01' && /block/.test(m.text)), brief(of(r.sydney, 'before_session')))
+  const pressed = r.bad.msgs.filter(m => /barbell bench press|pull-ups|chin-ups|overhead|shoulder press/i.test(String((m.m.fact.data as { lift?: { name?: string } })?.lift?.name)))
+  check('a shoulder on the list: no lift that loads it is asked for more', pressed.length >= 4 && !pressed.some(m => /one better|by a rep|add one rep|aim for|goes? up|go for \d+ to|earned/i.test(m.text)), brief(pressed))
 
   console.log('\n6. What it costs')
   const cold = all.flatMap(x => x.reads.map(n => n[0])), warm = all.flatMap(x => x.reads.map(n => n[1]))

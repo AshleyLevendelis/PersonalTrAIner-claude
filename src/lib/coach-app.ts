@@ -256,6 +256,7 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
   const dateOfSession = new Map(sessionRows.map(r => [r.id, r.date]))
   const stored = base.log.recent.map(r => ({ ...r, date: dateOfSession.get(String(r.session_id)) ?? localParts(Date.parse(r.completed_at), zone).date }) as unknown as ExerciseSetLog)
     .filter(l => l.date >= since && l.date <= today)
+  const dayOfSet = new Map(stored.map(l => [l.completed_at, l.date]))
   const row = base.row
   const lastUser = ((throwOn(told) ?? []) as { created_at: string }[])[0]?.created_at
   const switches = { ...(row?.notification_switches && typeof row.notification_switches === 'object' ? row.notification_switches : {}) } as Record<string, unknown>
@@ -328,6 +329,7 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
   const plan: PlanFacts = {
     profileId, today, liveWeek, liveWeekPlan, mesocycle, planCreatedAt, currentWeek, profile, trainedDates,
     history: base.log.history, cardio: cardio.map(c => ({ date: c.date, activity: c.activity_name, minutes: Number(c.duration_minutes) || 0 })),
+    dayOfSet: at => dayOfSet.get(at) ?? localParts(Date.parse(at), zone).date,
     quiet: input.quiet || (typeof switches.quiet_until === 'string' && nowMs < Date.parse(switches.quiet_until)),
   }
   const recentSets = sets

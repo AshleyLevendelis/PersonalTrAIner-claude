@@ -728,14 +728,6 @@ export function decide(state: DecideState, say: Say): Decision {
   if (Number.isFinite(quietUntil) && s.now < quietUntil) return { silent: 'red_flag' }
   if (s.paused) return { silent: 'paused' }
   if (s.openOffer && s.surface === 'chat') return { silent: 'open_offer' }
-  // A FINISHED PLAN HAS ONE THING LEFT TO SAY, once: what it did and what comes next (kind `plan_done`).
-  if (s.planEnded) {
-    const f = s.findings.find(x => x.id === 'plan_done')
-    const e = f ? eligible(f, s) : null
-    if (!f || !e || !('text' in e) || !inTime(f, s) || isBlocked(s.sent, s.activity, f.kind)) return { silent: 'plan_ended' }
-    return asMessage(f, e.text, e.shape)
-  }
-
   const spans = pausedSpans(s.switches)
   const start = lapseStart(s.plannedPast.filter(d => !inPause(d, spans)), s.lastActivityDate, s.today)
   const lapseDay = start ? daysCounted(start, s.today, spans) : 0
@@ -745,6 +737,16 @@ export function decide(state: DecideState, say: Say): Decision {
   // THEN SILENCE: after "the door is open" until they train or write; and from day 14 of a lapse they have not written in.
   const goneQuiet = door ? !(wrote !== null && wrote > door.at)
     : lapseDay >= DOOR_OPEN_DAY && !(wrote !== null && wrote >= s.now - daysBetween(start!, s.today) * 86_400_000)
+
+  // A FINISHED PLAN HAS ONE THING LEFT TO SAY, once: what it did and what comes next (kind `plan_done`). Never to somebody
+  // who stopped weeks before its end: two quiet weeks, then silence, comes first.
+  if (s.planEnded) {
+    if (goneQuiet) return { silent: 'gone_quiet' }
+    const f = s.findings.find(x => x.id === 'plan_done')
+    const e = f ? eligible(f, s) : null
+    if (!f || !e || !('text' in e) || !inTime(f, s) || isBlocked(s.sent, s.activity, f.kind)) return { silent: 'plan_ended' }
+    return asMessage(f, e.text, e.shape)
+  }
 
   const candidates: Finding[] = []
   if (s.surface === 'chat' && s.lastActivityDate && sinceLog('welcome_back').length === 0) {
