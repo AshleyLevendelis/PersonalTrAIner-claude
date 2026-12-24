@@ -26,12 +26,24 @@ export const placedWatchSet = (id: string | undefined): Placed | null => (id && 
 export const placedRowOf = (date: string, r: Pick<ExerciseSetLog, 'exercise_id' | 'set_number'>): boolean =>
   all().some(p => !p.undo && p.date === date && p.exerciseId === r.exercise_id && p.setNumber === r.set_number)
 
+/** The list with no set on that row. */
+const without = (list: Placed[], r: Pick<Placed, 'date' | 'exerciseId' | 'setNumber' | 'warmup'> | null): Placed[] =>
+  list.map(x => (r && !x.undo && x.setNumber === r.setNumber && x.date === r.date && x.exerciseId === r.exerciseId && !x.warmup === !r.warmup ? { ...x, setNumber: 0 } : x))
+
 export function placeWatchSet(s: Pick<WatchSet, 'id' | 'date' | 'exerciseId' | 'name' | 'warmup' | 'undo'>, setNumber: number): void {
   const p: Placed = { id: s.id, date: s.date, exerciseId: s.exerciseId, name: s.name, setNumber, ...(s.warmup ? { warmup: true } : {}), ...(s.undo ? { undo: true } : {}) }
   // A ROW HOLDS ONE SET: a set put here takes the row from any that named it before (one whose tick asked "are you sure?" and
   // was never answered, one since deleted), or that one would read as saved by this one's row. 0 is no row at all.
-  const others = all().filter(x => x.id !== s.id).map(x => (!s.undo && x.setNumber === setNumber && x.date === s.date && x.exerciseId === s.exerciseId && !x.warmup === !s.warmup ? { ...x, setNumber: 0 } : x))
+  const others = without(all().filter(x => x.id !== s.id), s.undo ? null : { ...s, setNumber })
   try { localStorage.setItem(KEY, JSON.stringify([...others, p].slice(-600))) } catch { /* the rows themselves still say */ }
+}
+
+/**
+ * A ROW HE TOOK OFF ON THE PHONE holds the watch's set no longer. Said as he deletes it: his next tick there fills the same
+ * row, and an Undo on the watch of the set that was in it took that one off (the random session, 24 Dec 2026).
+ */
+export function letGoOfRow(date: string, exerciseId: string, setNumber: number, warmup = false): void {
+  try { localStorage.setItem(KEY, JSON.stringify(without(all(), { date, exerciseId, setNumber, warmup }))) } catch { /* as it was */ }
 }
 
 /** A row of a workout of his own (watch-own.ts ownRowId): known by its id alone, never by the lift's name, which the plan may share. */
@@ -70,7 +82,8 @@ export function heldAlready(s: WatchSet, logs: readonly ExerciseSetLog[], reps: 
   if (at && !at.undo && onItsRow(at, logs)) return true
   if (at) return false
   const when = Date.parse(watchSetTime(s))
-  const twin = liftRows(logs, s).find(l => Date.parse(l.completed_at ?? '') === when && l.reps_completed === reps && Number(l.added_load_kg || l.weight_kg || 0) === Number(kg || 0))
+  // ...and no other set of the watch's is on that row: two alike within a few seconds after midnight share a moment.
+  const twin = liftRows(logs, s).find(l => !placedRowOf(s.date, l) && Date.parse(l.completed_at ?? '') === when && l.reps_completed === reps && Number(l.added_load_kg || l.weight_kg || 0) === Number(kg || 0))
   if (twin) placeWatchSet(s, twin.set_number)
   return !!twin
 }

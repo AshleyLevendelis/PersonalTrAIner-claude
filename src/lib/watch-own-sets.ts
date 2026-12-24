@@ -82,7 +82,8 @@ export function ownWatchSetStep(s: WatchSet, ctx: OwnWatchCtx): OwnWatchStep {
   const did = doneNumbers(s), kg = did.kg ?? readWeight(item.sets[row - 1].weight) ?? 0, reps = did.reps ?? readReps(item.sets[row - 1].reps)
   // ...or in the day's log, when this phone's own record of it has gone: ticked as it was, never logged again.
   const logged = { ...s, exerciseId: item.exerciseId, id: `log:${s.id}` }
-  if (ctx.logs && heldAlready(logged, ctx.logs, reps, kg)) {
+  const ticked = (l: ExerciseSetLog) => l.exercise_id === item.exerciseId && item.sets.some(x => x.done && x.setNumber === l.set_number)
+  if (ctx.logs && heldAlready(logged, ctx.logs.filter(l => !ticked(l)), reps, kg)) {
     placeWatchSet(s, row)
     return { done: true, workout: marked(row, { setNumber: placedWatchSet(logged.id)!.setNumber, weight: kg > 0 ? String(kg) : '', reps: String(reps) }, true) }
   }

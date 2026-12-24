@@ -23,7 +23,7 @@ import type { WatchCardio } from '@/lib/planned-rounds'
 import { watchRampFor, type WatchRampHeld } from '@/lib/watch-ramp'
 import type { ExerciseSetLog } from '@/lib/types'
 import { useActiveSession } from '@/hooks/useActiveSession'
-import { armWatchPress, stampWatchPress, noteWatchStart, pendingWatchStart, phoneRestForWatch, phoneStartForWatch, watchStartStep, WATCH_START } from '@/lib/watch-sync'
+import { armWatchPress, rowTakenOff, stampWatchPress, noteWatchStart, pendingWatchStart, phoneRestForWatch, phoneStartForWatch, watchStartStep, WATCH_START } from '@/lib/watch-sync'
 import { noteWatchSaved, watchSavedIds } from '@/lib/watch-saved'
 import type { WatchOwnToday } from '@/lib/watch-own'
 import { isOwnWatchSet, ownWatchSetStep, ownWorkoutStartedOnWatch } from '@/lib/watch-own-sets'
@@ -32,7 +32,7 @@ import { ownPlans } from '@/lib/own-workout-plans'
 import { getExerciseId } from '@/lib/exercise-db'
 import { getAppNow } from '@/lib/dev-clock'
 import { noteWatchFinish, heldElsewhereLine } from '@/lib/watch-session'
-import { heldAlready, heldWatchIds, onItsRow, placedWatchSet, placeWatchSet, rowToUndo, takenBack, watchSetTime } from '@/lib/watch-placed'
+import { heldAlready, heldWatchIds, letGoOfRow, onItsRow, placedWatchSet, placeWatchSet, rowToUndo, takenBack, watchSetTime } from '@/lib/watch-placed'
 import { watchAccountTag } from '@/lib/watch-account'
 import type { UserProfile } from '@/lib/types'
 
@@ -50,6 +50,8 @@ function typeInto(id: string | undefined, value: string): boolean {
   el.dispatchEvent(new Event('input', { bubbles: true }))
   return true
 }
+
+rowTakenOff.tell = letGoOfRow
 
 export default function WatchLink({ rows, cardio, days, listEl, today, logs, title, profileId, zoneFallback, noZones, finished = false, own, profile, weekNumber = null, ownMarksDay = false }: {
   rows: WatchRow[]

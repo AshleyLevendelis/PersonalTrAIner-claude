@@ -22,7 +22,8 @@ import { EFFORT_RPE } from './lift-effort'
 import { isExternallyLoaded } from './load-prescription'
 import { checkLoggedSetWeight, prescribedRepsHigh, repsLookImpossible, typedWeightQuestion } from './set-plausibility'
 import { shortDateOf } from './day-labels'
-import { hasAnythingSaved, loadOwnWorkouts, removeOwnWorkout, saveOwnWorkout } from './own-workout'
+import { asInput } from './move-logged-sets'
+import { hasAnythingSaved, loadOwnWorkouts, removeOwnWorkout, saveOwnWorkout, type OwnWorkout } from './own-workout'
 import { ownPlans } from './own-workout-plans'
 import { sessionForDate } from './session-move'
 import { tickedRepsFor } from './set-row'
@@ -53,8 +54,10 @@ export interface LateDay {
   /** Working sets saved and still there; `warm`, the build-up rows. */
   count: number; warm: number
   keys: { exerciseId: string; setNumber: number; warmup: boolean }[]; own: WatchSet[]
-  /** THE DAY AS IT STOOD: its row (null: it had none), and his own workouts of it by id, with when each was finished. */
-  row: Row | null; workouts: Record<string, string | null>
+  /** THE DAY AS IT STOOD: its row (null: it had none), the sets an Undo on the watch took off it, and his own workouts of it. */
+  row: Row | null; gone: SaveSetInput[]; workouts: Record<string, OwnWorkout>
+  /** ...and each as these sets left it: one he has changed since is not put back whole. */
+  left: Record<string, OwnWorkout>
   /** How a lift felt, written on a set that was there already: what it held before. */
   felt: { exerciseId: string; setNumber: number; rpe: number | null }[]
 }
@@ -80,6 +83,14 @@ const WHY: Record<Why, (day: string) => string> = {
 function leftLine(why: Why, l: Pick<LateLeft, 'ids' | 'names'>, day: string): string {
   const more = l.names.length - 2
   return `${many(l.ids.length)} from your watch ${l.ids.length === 1 ? "wasn't" : "weren't"} saved (${l.names.slice(0, 2).join(', ')}${more > 0 ? ` and ${more} more` : ''}): ${WHY[why](day)}`
+}
+
+const byId = (ws: OwnWorkout[]): Record<string, OwnWorkout> => Object.fromEntries(ws.map(w => [w.id, w]))
+const sameRow = (k: LateDay['keys'][number], g: SaveSetInput) => k.exerciseId === g.exerciseId && k.setNumber === g.setNumber && k.warmup === !!g.isWarmup
+/** More of the same day (he is still lifting past midnight): one line, counting up, its Undo taking back all of it. */
+export function withMore(had: LateDay, d: LateDay): LateDay {
+  const keys = [...had.keys.filter(k => !d.gone.some(g => sameRow(k, g))), ...d.keys], warm = keys.filter(k => k.warmup).length
+  return { ...had, keys, warm, count: keys.length - warm, own: [...had.own, ...d.own], gone: [...had.gone, ...d.gone.filter(g => !had.keys.some(k => sameRow(k, g)))], left: d.left, felt: [...d.felt, ...had.felt] }
 }
 
 const localDay = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
@@ -200,7 +211,7 @@ async function saveDay(ctx: LateContext, date: string, sets: WatchSet[], out: La
   const ownNow = () => loadOwnWorkouts(profileId).filter(w => w.date === date)
 
   const rows: ExerciseSetLog[] = [...before]
-  const saved: LateDay = { date, count: 0, warm: 0, keys: [], own: [], row, workouts: Object.fromEntries(ownNow().map(w => [w.id, w.finishedAtIso])), felt: [] }
+  const saved: LateDay = { date, count: 0, warm: 0, keys: [], own: [], row, gone: [], workouts: byId(ownNow()), left: {}, felt: [] }
   const settled: string[] = []
   const left = new Map<string, LateLeft>()
   const leave = (s: WatchSet, why: Why, say?: string, ask?: true) => {
@@ -215,10 +226,11 @@ async function saveDay(ctx: LateContext, date: string, sets: WatchSet[], out: La
   const takeOff = (exerciseId: string, setNumber: number, warmup: boolean) => {
     deleteSet({ userId: profileId, date, exerciseId, setNumber, isWarmup: warmup, dropIndex: 0 })
     const i = rows.findIndex(r => r.exercise_id === exerciseId && r.set_number === setNumber && !!r.is_warmup === warmup)
-    if (i >= 0) rows.splice(i, 1)
-    // One written a moment ago is neither said nor there to be undone.
+    const [r] = i >= 0 ? rows.splice(i, 1) : []
+    // One written a moment ago is neither said nor there to be undone; one that was there comes back with the line's Undo.
     const k = saved.keys.findIndex(x => x.exerciseId === exerciseId && x.setNumber === setNumber && x.warmup === warmup)
     if (k >= 0) saved.keys.splice(k, 1)
+    else if (r) saved.gone.push({ ...asInput(r, { userId: profileId, date, weekNumber: week, day }, exerciseId, r.exercise_name, setNumber), completedAtIso: r.completed_at })
   }
   const write = (input: SaveSetInput): ExerciseSetLog | null => {
     const log = saveSet(input)
@@ -297,7 +309,8 @@ async function saveDay(ctx: LateContext, date: string, sets: WatchSet[], out: La
   dropWatchSets(settled)
 
   // Said as soon as they are kept on the phone: a signal lost from here on costs only the day's own row, tried again.
-  if (saved.keys.length) out.days.push(saved)
+  saved.left = byId(ownNow())
+  if (saved.keys.length || saved.gone.length) out.days.push(saved)
   out.left.push(...left.values())
   await flushPending()
   for (const { row: r, rpe } of felt) if (row) await feltOn(row.id, profileId, r.exercise_id ?? '', r.set_number, rpe)
@@ -309,6 +322,7 @@ async function saveDay(ctx: LateContext, date: string, sets: WatchSet[], out: La
   if (trained) await closeDay(ctx, date, close)
   // His own workout is finished with it, when the watch's sets are in it.
   for (const w of ownNow()) if (!w.finishedAtIso && ownRowsDone([w], date).some(r => placedRowOf(date, r))) saveOwnWorkout(profileId, { ...w, finishedAtIso: new Date(close.at).toISOString() })
+  saved.left = byId(ownNow())
   noteClose(date, null)
   if (ended != null) noteWatchFinish(null)
 }
@@ -322,6 +336,8 @@ const feltOn = async (sessionId: string, userId: string, exerciseId: string, set
 export async function undoLateDay(ctx: LateContext, d: LateDay): Promise<boolean> {
   const { profileId } = ctx
   await running?.catch(() => undefined)
+  // His own workouts as they were: whole where he has not touched them since; else only these sets' rows open again.
+  const whole = loadOwnWorkouts(profileId).filter(w => d.workouts[w.id] && JSON.stringify(w.items) === JSON.stringify(d.left[w.id]?.items))
   for (const s of d.own) {
     const step = ownWatchSetStep({ ...s, id: `${s.id}:back`, undo: true, undoes: s.id }, {
       profileId, today: d.date, nowIso: '', workouts: loadOwnWorkouts(profileId), plans: [], profile: null, weekNumber: null, day: '',
@@ -329,13 +345,15 @@ export async function undoLateDay(ctx: LateContext, d: LateDay): Promise<boolean
     })
     if (step.done && step.workout) saveOwnWorkout(profileId, step.workout)
   }
-  // His own workouts as they were: one these sets began goes, one they finished is open again.
+  for (const w of whole) saveOwnWorkout(profileId, d.workouts[w.id])
+  // One these sets began goes, one they finished is open again.
   for (const w of loadOwnWorkouts(profileId)) {
     if (w.date !== d.date) continue
     if (!(w.id in d.workouts)) { if (!hasAnythingSaved(w)) removeOwnWorkout(profileId, w.id) }
-    else if (w.finishedAtIso !== d.workouts[w.id]) saveOwnWorkout(profileId, { ...w, finishedAtIso: d.workouts[w.id] })
+    else if (w.finishedAtIso !== d.workouts[w.id].finishedAtIso) saveOwnWorkout(profileId, { ...w, finishedAtIso: d.workouts[w.id].finishedAtIso })
   }
   for (const k of d.keys) deleteSet({ userId: profileId, date: d.date, exerciseId: k.exerciseId, setNumber: k.setNumber, isWarmup: k.warmup, dropIndex: 0 })
+  for (const g of d.gone) saveSet(g)
   noteClose(d.date, null)
   try {
     await flushPending()

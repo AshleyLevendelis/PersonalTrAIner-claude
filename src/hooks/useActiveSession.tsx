@@ -25,7 +25,7 @@ import { endBudget, TimedOut } from '@/lib/time-limit'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useDeadlineTick } from './useDeadlineTick'
 import type { RestNext } from '@/lib/session-next'
-import { restForStart, watchPressTime, WATCH_REST } from '@/lib/watch-sync'
+import { restForStart, rowTakenOff, watchPressTime, WATCH_REST } from '@/lib/watch-sync'
 import { getAppNow, getSessionDateContext } from '@/lib/dev-clock'
 import { getActiveMesocycleWeek } from '@/lib/calculations'
 import {
@@ -253,6 +253,9 @@ function sameRows(a: ExerciseSetLog[], b: ExerciseSetLog[]): boolean {
   if (a.length !== b.length) return false
   return JSON.stringify(a) === JSON.stringify(b)
 }
+
+/** The store's delete; the watch's record of where its sets are lets go of the row (WatchLink.tsx). */
+const takeOffSet: typeof deleteSet = p => { if (!p.dropIndex) rowTakenOff.tell?.(p.date, p.exerciseId, p.setNumber, p.isWarmup); deleteSet(p) }
 
 export function ActiveSessionProvider({
   profileId,
@@ -1115,7 +1118,7 @@ export function ActiveSessionProvider({
     refresh,
     logSet,
     logOwnSet,
-    deleteSet,
+    deleteSet: takeOffSet,
     retrySet: retryFailedSet,
     status,
     startedAtIso,

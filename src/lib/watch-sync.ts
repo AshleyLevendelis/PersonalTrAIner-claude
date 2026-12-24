@@ -134,6 +134,9 @@ let armed: { name: string; at: number } | null = null
 /** The Exercise list is about to press a watch set's tick: the rest that tick starts is the watch's. */
 export function armWatchPress(name: string, now = Date.now()): void { armed = { name, at: now } }
 
+/** Who to tell when he takes a set off on the phone: the watch's link, once it is there (watch-placed.ts letGoOfRow). */
+export const rowTakenOff: { tell?: (date: string, exerciseId: string, setNumber: number, warmup: boolean) => void } = {}
+
 let pressed: { name: string; at: number; iso: string } | null = null
 /** ...and the set it saves was done when he tapped the watch, not when this phone got to it (23 Dec 2026). */
 export function stampWatchPress(name: string, iso: string, now = Date.now()): void { pressed = { name, at: now, iso } }

@@ -18,6 +18,8 @@ import { cardioPresetsFor } from '@/lib/cardio-presets'
 import type { EquipmentAccess, UserProfile } from '@/lib/types'
 import { UnplannedCardioEntry, type CardioPick } from './CardioSetRow'
 import { tickOwnSet } from '@/lib/own-workout-tick'
+import { ownRowId } from '@/lib/watch-own'
+import { letGoOfRow } from '@/lib/watch-placed'
 import { ownCircuitView, ownCircuitScore } from '@/lib/own-circuit'
 import { circuitScores, subscribeCircuitScores } from '@/lib/circuit-score'
 import { RestBar } from '@/components/RestBar'
@@ -109,6 +111,7 @@ export default function OwnWorkoutSheet({
     const s = lift.sets[i]
     if (s.done) {
       session.deleteSet({ userId: profileId, date: w.date, exerciseId: lift.exerciseId, setNumber: s.setNumber, isWarmup: false, dropIndex: 0 })
+      letGoOfRow(w.date, ownRowId(w.planId ?? w.id, w.items.findIndex(it => it.key === lift.key)), i + 1)
       session.refresh()
       updateItem(lift.key, it => ({ ...(it as OwnLift), sets: (it as OwnLift).sets.map((x, j) => (j === i ? { ...x, done: false } : x)) }))
       return

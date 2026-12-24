@@ -32,7 +32,7 @@ export async function randomSession(seed, h) {
   let typed = null
   let wrong = null
   const count = { undo: 0, phone: 0, deleted: 0, away: 0, shut: 0, together: 0, asked: 0 }
-  const fail = (what, detail) => { wrong ??= { what, detail, taps: taps.slice(-14) } }
+  const fail = (what, detail) => { wrong ??= { what, detail, taps: taps.slice(process.env.WATCH_TRACE ? 0 : -14) } }
   const live = () => did.filter(x => x.state === 'in' && !x.warm)
 
   // -------------------------------------------------------------------------------------- what the watch should count
@@ -58,13 +58,15 @@ export async function randomSession(seed, h) {
   const rows = async () => (await ev(`(window.__fakeDb.exercise_set_logs ?? []).filter(l => l.session_id !== 'ws-seen').map(l => ({ lift: l.exercise_name, n: l.set_number, warm: !!l.is_warmup, line: (l.weight_kg || l.added_load_kg || 0) + ' x ' + l.reps_completed, at: Date.parse(l.completed_at), week: l.week_number ?? null, day: (window.__fakeDb.workout_sessions ?? []).find(s => s.id === l.session_id)?.date }))`)) ?? []
   const waiting = () => ev(`JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').filter(s => !s.undo && !s.effort && !s.warmup).map(s => s.id)`)
   const line = x => `${x.lift} ${x.line}`
+  /** What one list has and the other does not, counted. */
+  const apart = (want, got) => ({ missing: want.filter(x => got.filter(y => y === x).length < want.filter(y => y === x).length), extra: got.filter(x => want.filter(y => y === x).length < got.filter(y => y === x).length) })
   /** Both quiet: the two compared with the account. */
   const agree = async when => {
     if (wrong) return
     const has = (await rows()).filter(x => !x.warm), wait = await waiting(), s = await see()
     const want = live().filter(x => !wait.includes(x.id))
     const a = has.map(line).sort(), b = want.map(line).sort()
-    if (a.join('|') !== b.join('|')) return fail(`the phone's sets, ${when}`, { missing: b.filter(x => a.filter(y => y === x).length < b.filter(y => y === x).length), extra: a.filter(x => b.filter(y => y === x).length < a.filter(y => y === x).length), waiting: wait.length })
+    if (a.join('|') !== b.join('|')) return fail(`the phone's sets, ${when}`, { ...apart(b, a), waiting: wait.length })
     for (const x of want) if (x.id && !has.some(y => line(y) === line(x) && y.at === x.at)) return fail(`when a set was done, ${when}`, { set: line(x), at: x.at, rows: has.filter(y => y.lift === x.lift).map(y => y.at) })
     if (has.some(x => x.day !== day)) return fail(`a set's day, ${when}`, has.filter(x => x.day !== day))
     if (s.date !== day) return
@@ -172,6 +174,7 @@ export async function randomSession(seed, h) {
   const steps = late ? 34 : 52
   for (let i = 0; i < steps && !wrong; i++) {
     const s = await see(), roll = rnd(100)
+    if (process.env.WATCH_TRACE) console.log(`      ${taps.at(-1) ?? 'the start'} | ${(await rows()).filter(x => !x.warm).map(x => `${x.lift.slice(0, 8)} ${x.n}: ${x.line}`).join(', ')} | ${JSON.stringify(live().map(line))}`)
     if (!s.lift && !s.lifts?.some(l => l.done > 0)) break
     if (roll < 52) await wrist(s, rnd(100))
     else if (roll < 66) { // THE PHONE'S OWN TICK, whatever is on its way
@@ -219,11 +222,12 @@ export async function randomSession(seed, h) {
     const last = Date.parse(`${day}T23:59:50`), inItsDay = at => (at <= last ? at : last + Math.round((at - last) / 8640))
     const has = (await rows()).filter(x => !x.warm), fresh = live().filter(x => x.id && !ids.has(x.id))
     lateSays = await h.lateLine()
-    const inDb = x => has.filter(y => y.lift === x.lift && y.at === inItsDay(x.at) && y.line === x.line).length
-    keptBack = fresh.filter(x => !inDb(x))
+    // Each set has a row of its own: two alike within a few seconds after midnight share a moment, so rows are counted off.
+    const free = [...has], rowOfIts = x => { const i = free.findIndex(y => y.lift === x.lift && y.at === inItsDay(x.at) && y.line === x.line); return i >= 0 && !!free.splice(i, 1) }
+    keptBack = fresh.filter(x => !rowOfIts(x))
     const n = Number(/^(\d+) sets? from your watch saved to Wednesday/m.exec(lateSays)?.[1] ?? 0), left = [...lateSays.matchAll(/(\d+) sets? from your watch (?:wasn't|weren't) saved/g)].reduce((a, m) => a + Number(m[1]), 0)
-    const twice = fresh.filter(x => inDb(x) > 1)
-    if (twice.length || has.length !== live().length - keptBack.length) fail('the earlier day\'s sets', { rows: has.length, did: live().length, kept: keptBack.map(line), twice: twice.map(line), extra: has.filter(y => !live().some(x => line(x) === line(y))).map(line), missing: live().filter(x => !has.some(y => line(y) === line(x))).map(line), lateSays })
+    const twice = free.filter(y => fresh.some(x => y.lift === x.lift && y.at === inItsDay(x.at) && y.line === x.line))
+    if (twice.length || has.length !== live().length - keptBack.length) fail('the earlier day\'s sets', { rows: has.length, did: live().length, kept: keptBack.map(line), twice: twice.map(line), ...apart(live().map(line), has.map(line)), lateSays })
     if (n !== fresh.length - keptBack.length || left !== keptBack.length) fail('what the line says', { lateSays, saved: fresh.length - keptBack.length, kept: keptBack.map(line) })
     const full = keptBack.filter(x => has.filter(y => y.lift === x.lift).length < (said(x.lift)?.sets ?? 99))
     if (full.length) fail('a set kept back with a row to go on', full.map(line))

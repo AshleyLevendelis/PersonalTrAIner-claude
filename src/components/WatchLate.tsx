@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useActiveSession } from '@/hooks/useActiveSession'
-import { lateDayWords, lateSavedLine, saveAnyway, saveLateWatchSets, undoLateDay, type LateContext, type LateDay, type LateLeft } from '@/lib/watch-late'
+import { lateDayWords, lateSavedLine, saveAnyway, saveLateWatchSets, undoLateDay, withMore, type LateContext, type LateDay, type LateLeft } from '@/lib/watch-late'
 import { dropWatchSets, subscribeWatchSets, waitingWatchSets } from '@/lib/watch-session'
 import { noteWatchSaved } from '@/lib/watch-saved'
 import { SCREEN_UNDO_WINDOW_MS } from '@/lib/screen-edit-undo'
@@ -39,12 +39,11 @@ export default function WatchLate({ onSaved, ready, bar, ...ctx }: Omit<LateCont
     setLeft(r.left)
     setWaiting(r.waiting)
     if (!r.days.length) return
-    // More of the same day (he is still lifting past midnight): one line, counting up, its Undo taking back all of it.
     const until = Date.now() + SCREEN_UNDO_WINDOW_MS
     setDays(was => r.days.reduce((all, d) => {
       const had = all.find(x => x.date === d.date)
-      return had ? all.map(x => (x === had ? { ...had, until, count: had.count + d.count, warm: had.warm + d.warm, keys: [...had.keys, ...d.keys], own: [...had.own, ...d.own], felt: [...d.felt, ...had.felt] } : x)) : [...all, { ...d, until }]
-    }, was))
+      return had ? all.map(x => (x === had ? { ...withMore(had, d), until } : x)) : [...all, { ...d, until }]
+    }, was).filter(d => d.keys.length))
     now.current.onSaved()
   }, [ready])
   useEffect(() => {
