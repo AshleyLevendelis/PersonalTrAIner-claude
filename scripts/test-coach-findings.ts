@@ -527,11 +527,13 @@ async function main() {
   console.log('\n[15] What the review of 23 December found')
   {
     // A DROP SET IS NOT PART OF LAST TIME: 12 at 60 after the last set of 80 is not a fourth set, nor a mixed session.
+    // The app's own reader leaves drops out, and so must these two where a reader does not (they are handed theirs).
+    const withDrops: CardWeightsReads = { lastSessionSets: async (u, id, d, o) => { const xs = await getLastSessionSets(u, id, d, o); return xs.length ? [...xs, { ...xs[xs.length - 1], id: 'drop', drop_index: 1, weight_kg: 40, reps_completed: 15 }] : xs }, recommendation: getDoubleProgressionRecommendation, sessionReader: lastSessionReader }
     usual(); log(MO(5), BENCH, at(60, 12), { drop: 1, at: '18:20' })
-    const eve = addDays(MO(6), -1), main = one(await before(eve), 'before_session')
+    const eve = addDays(MO(6), -1), main = one(await beforeFindings(facts(M, eve), { days: daysHeld(M, eve), recentSets: allSets() }, withDrops), 'before_session')
     check('a drop set is no part of last time in the heads-up', JSON.stringify(data<'before_session'>(main)?.last.reps) === '[8,8,7]' && !data<'before_session'>(main)?.last.top, data<'before_session'>(main)?.last)
     usual(); log(WE(5), ROW, at(40, 15), { drop: 1, at: '18:20' })
-    const sat = dateOf(5, 'Saturday'), near = one(await other(sat, { facts: { week: { done: 3, planned: 4 } } }), 'week')
+    const sat = dateOf(5, 'Saturday'), near = one(await otherFindings(facts(M, sat), { days: daysHeld(M, sat), recentSets: allSets(), week: { done: 3, planned: 4 } }, withDrops), 'week')
     check('...nor of the lift the week says is nearly there', (data<'week'>(near)?.act as { reps?: number } | undefined)?.reps === 1 && near?.also?.[0].point === 'seated-cable-row/nearly_there', near)
 
     // THE NEW BLOCK, ONCE IT HAS BEEN TRAINED, IS NOT NEWS.

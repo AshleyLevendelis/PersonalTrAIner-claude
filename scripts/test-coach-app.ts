@@ -12,6 +12,8 @@ import { coachTurn, forgetVisit, noteGymTime, undoGymTime, type CoachTurnInput, 
 import { realColumns } from './schema-columns'
 import { readHeldLog } from '../src/lib/coach-log'
 import { getLastSessionSets } from '../src/lib/set-log-store'
+import { savePlanPause } from '../src/lib/profile-store'
+import { inPause, pausedSpans } from '../src/lib/coach-decide'
 import { sendPacket } from '../src/lib/coach-packet'
 import { sendFactsAhead } from '../src/lib/moment-facts'
 import { deleteLoggedSession, restoreLoggedSession } from '../src/lib/session-delete'
@@ -203,6 +205,8 @@ async function main() {
     const SEED = { exercise_set_logs: DAYS.flatMap(d => session(d, 18)), workout_sessions: DAYS.map(d => ({ id: `s-${d}`, profile_id: PID, date: d })) }
     const refused = await (world({}, SEED).client() as any).from('exercise_set_logs').select('*').gte('date', '2027-01-01') // eslint-disable-line @typescript-eslint/no-explicit-any
     check('12a. the fake refuses a column no migration gives the table, as the live database does', /date/.test(String(refused.error?.message)) && refused.data === null, refused.error)
+    const { NOT_A_COLUMN } = await import('../.tour-harness/fake-supabase')
+    check('12a2. ...and so does the browser harness\'s: what it refuses really is in no migration', NOT_A_COLUMN.exercise_set_logs.includes('date') && Object.entries(NOT_A_COLUMN).every(([t, cs]) => realColumns(t).size > 5 && cs.every(c => !realColumns(t).has(c))), NOT_A_COLUMN)
     db = world({}, SEED); db.reads = 0
     const first = await turn({ readKey: 'visit-1', speak: null }), cold = db.reads
     db.reads = 0
@@ -270,6 +274,19 @@ async function main() {
     const raced = await wrote(d => { d.table('coach_moment_log').push({ user_id: PID, moment: 'after', surface: 'phone', chat_message_id: null, sent_at: at('12:00'), answered_at: null, detail: {} }) })
     check('13a. nobody else spoke: it is said', alone.asked === 1 && alone.res.sent !== null && said(alone.d) === 1, [alone.asked, alone.res.silent])
     check('13b. somebody did: nothing is said, and the place is given back', raced.asked === 1 && raced.res.silent === 'another_surface' && said(raced.d) === 0 && held(raced.d) === 0, [raced.asked, raced.res.silent, said(raced.d), held(raced.d)])
+  }
+
+  console.log('\n14. A pause keeps its dates')
+  {
+    const broken: Broken = {}
+    db = world(broken)
+    db.table('fitness_profiles')[0].notification_switches = { frequency: 'light' }
+    await savePlanPause(PID, '2027-03-01'); await savePlanPause(PID, null, '2027-03-08')
+    const spans = pausedSpans(switches(db))
+    check('14a. resumed on the 8th: every day from the 1st to the 7th is known as paused, the 8th is not, and no setting is lost', inPause('2027-03-01', spans) && inPause('2027-03-07', spans) && !inPause('2027-03-08', spans) && switches(db).frequency === 'light', switches(db))
+    await savePlanPause(PID, '2027-03-09'); broken.read = 'fitness_profiles'
+    const kept = await savePlanPause(PID, null, '2027-03-10').then(() => 'saved', () => 'threw')
+    check('14b. the dates could not be read: the resume says it failed, never drops them', kept === 'threw' && db.table('fitness_profiles')[0].plan_paused_since === '2027-03-09', [kept, db.table('fitness_profiles')[0].plan_paused_since])
   }
 
   console.log(`\n${ran} checks ran, ${failed} failed.`)

@@ -449,7 +449,7 @@ const beforeSession: Build<'before_session'> = (d, f, ctx) => {
       !n.climbs && `${w} on ${on} ${day}: go for ${a} a set. ${lastShort}`,
       `${last} ${dayS} ${n.climbs ? 'builds' : 'takes it'} up to ${w}: go for ${a} a set.`,
       !n.climbs && since && `Up from ${since} to ${from} on ${on} since this block began, and it's ${w} ${day}. ${cap(range(n.low, n.high))} reps a set is what you want.`,
-      !n.climbs && `The step up to ${w} on ${on} is ${day}. Get ${n.low} on every set and you've got it${n.high > n.low ? `; the ${n.high}s can come later` : ''}.`,
+      !n.climbs && `The step up to ${w} on ${on} is ${day}. Get ${n.low} on every set and you've got it${n.high > n.low && n.high - n.low <= WIDE ? `; the ${n.high}s can come later` : ''}.`,
       !n.climbs && from ? `${head}, and the weight goes up on ${on}: ${w}, from ${from} ${then}. Look for ${a} a set.` : null,
       !n.climbs && `You've earned ${w} on ${on} ${day}. ${lastShort} ${n.low} a set at the new weight is a good start.`])
     : parts(`No help this time: go for ${a} a set.`, ['go', 'no help'], 'up', [`${dayS} is your first go at ${on} with no help. ${n.low} a set is a good start.`])

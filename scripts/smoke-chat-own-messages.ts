@@ -51,12 +51,14 @@ const TOOL: Record<string, { name: string; args: Record<string, unknown> }> = {
   "About right": { name: "propose_lift_effort", args: { lift: "bench", felt: "About right" } },
   "It was too hard": { name: "propose_lift_effort", args: { lift: "bench", felt: "It was too hard" } },
   "It's been hard": { name: "propose_lift_effort", args: { lift: "bench", felt: "It's been hard" } },
+  "Swap chin-ups for something easier": { name: "propose_exercise_swap", args: { from_exercise: "chin-ups", to_exercise: "Lat Pulldown" } },
   "It feels too heavy": { name: "propose_lift_effort", args: { lift: "squats", felt: "It feels too heavy" } },
 };
 /** Answered in words: no card. */
 const WORDS = ["Keep it as is", "I feel fine, keep it as it is", "It was on purpose", "Leave it", "I'm fine", "I can", "Keep it as it is", "Yes, help me keep the next one easy", "Short on time", "Something hurts", "I did it"];
 const seen = new Map<string, { chip: string; text: string; today: string; id: string }>();
-for (const s of SAMPLES) for (const chip of coachButtons(s.f, { today: s.today }).chips) {
+// A finished plan's two are taken by the app before the coach is asked (ChatAssistant).
+for (const s of SAMPLES) if (s.f.id !== "plan_done") for (const chip of coachButtons(s.f, { today: s.today }).chips) {
   if (chip !== "Got it" && !seen.has(`${s.f.id}|${chip}`)) seen.set(`${s.f.id}|${chip}`, { chip, text: coachSays(s.f, { today: s.today })!, today: s.today, id: s.f.id });
 }
 check("every button is walked: each has its tool here, or is one answered in words", seen.size >= 20 && [...seen.values()].every(b => TOOL[b.chip] || WORDS.includes(b.chip) || /^Drop it to /.test(b.chip)), [...seen.keys()]);
@@ -101,7 +103,7 @@ for (const [said, answer] of [
   ["why did you message me?", "Your last bench set dropped to 5 when the others held. That's worth knowing before you load it again."],
   ["why have you gone quiet?", "My last message is still waiting on you, and I only leave one at a time."],
   ["stop messaging me", "Fair enough, your call. Profile, Reminders switches off any of them, or all of them."],
-  ["I train evenings now", "Good to know. My messages follow the times you log, once three sessions are in at the new one. Profile, Reminders sets it today."],
+  ["I train evenings now", "Good to know. My messages follow the times you log, so they move over within two or three sessions. Profile, Reminders sets it at once."],
 ] as const) {
   const r = await turn(said, [{ text: answer }, { text: answer }, { text: answer }], [{ role: "assistant", content: AFTER }]);
   const got = String(r.body.reply ?? "").replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();

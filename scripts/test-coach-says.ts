@@ -49,6 +49,8 @@ console.log('\n[1b] What is asked for next is within reach')
   check('...in the message after and the one before, with rest named and without', ['short_set', 'before_session'].every(id => far.some(s => s.f.id === id)) && far.length >= 14, far.length)
   check('a bodyweight lift nowhere near its range, before the session: beat one of them', text('before: bodyweight, a long way off').endsWith('on chin-ups. See if you can beat one of those.'))
   check('a card that asks for no more than he got says to match it', text('before: held after a hard one').endsWith('Same 80kg this time: match those and leave it there.'))
+  const wide = ALL.filter(s => s.of === 'before: a range too wide to aim at').map(s => say(s)!)
+  check('6 to 19 reps is nothing to aim at: it is the bottom of it, in every shape', wide.length >= 3 && wide.every(t => !/\d+ to 19|19s/.test(t)) && wide.some(t => /at least 6/.test(t)), wide)
   check('a set of none is not brought up', coachSays({ id: 'short_set', data: { ...SAMPLES.find(s => s.name === 'short set, a long way off')!.f.data, last: 0, short: 10, reps: [9, 8, 0] } }, { today: TODAY }) === null)
   const elsewhere = (name: string) => { const s = SAMPLES.find(x => x.name === name)!, d = s.f.data as { next: object }; return coachSays({ ...s.f, data: { ...d, next: { ...d.next, otherReps: true } } } as typeof s.f, { today: TODAY }) }
   check('next up for other reps: nothing about its weight, short or at the top', elsewhere('short set, full rest') === null && elsewhere('all at the top, answered') === null)

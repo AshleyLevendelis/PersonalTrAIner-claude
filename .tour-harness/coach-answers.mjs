@@ -119,6 +119,23 @@ console.log('\n2. "Drop it to ..."')
   if (process.env.SHOW) console.log(await last())
 }
 
+console.log('\n2b. An easier version, and the next plan')
+{
+  const nothing = { ...said(row1.name) }
+  const s = await walk('2f. a lift he gets once', { f: { id: 'short_set', kind: 'after', data: { lift: nothing, last: 1, short: 7, low: 8, reps: [2, 1, 1], fell: false, swap: true, rest: null, next: { w: { k: 'load', words: `${row1.kg}kg` }, way: 'same', low: 8, high: 10 } } }, rows: doneToday, chip: `Swap ${nothing.on} for something easier`, proposal: { kind: 'propose_exercise_swap', args: { day: weekday(0), old_item: row1.name, new_item: '', scope: 'permanent' } } })
+  check('2g. the app comes back with a swap for that lift, or asks which: never silence', new RegExp(L(row1), 'i').test(s.card + s.said) || /swap|instead/i.test(s.card + s.said), [s.card, s.said])
+  // A finished plan's one message: the app takes the tap, so nothing goes to the coach.
+  const over = message({ id: 'plan_done', kind: 'plan_done', forDate: day(0), data: { weeks: 16, lift: said(row1.name), was: '40kg', now: '50kg' } }, stamp(0, '11:00'))
+  await open({ chat_messages: [talked, over.row] }, { reply: 'Sure.' }, '12:00')
+  const n = (await cards()).length
+  const tapped = await tapChip('Set up my next plan')
+  await until(async () => (await cards()).length > n || /plan/i.test((await last()) ?? ''), v => v === true, 20)
+  await wait(700)
+  const now = await cards(), asked = await ev('window.__asked.length')
+  check('2h. "Set up my next plan" is answered by the app, with its own words about starting again', tapped === true && asked === 0 && (now.length > n || /week|weeks|plan/i.test((await last()) ?? '')) && (await last()) !== over.content, [asked, now.slice(n), await last()])
+  await shoot('coach-answers-next-plan')
+}
+
 console.log('\n3. Moving, missing, trimming, lightening')
 {
   const t = await walk('3a. today is out', { f: before(row1, today, day(0)), chip: "Can't today", proposal: { kind: 'propose_session_move', args: { from_date: day(0) } } })
@@ -129,7 +146,7 @@ console.log('\n3. Moving, missing, trimming, lightening')
   check('3f. marked missed for that day, with the move beside it', new RegExp(`mark ${weekday(0)}'s .* as missed`).test(g.card), g.card)
   const h = await walk('3g. trim today', { f: { id: 'class_clash', kind: 'before', forDate: day(0), data: { activity: 'Muay Thai', when: 'day_before', lift: said(row1.name) } }, chip: "Trim today's session", proposal: { kind: 'propose_session_shorten', args: { minutes: 0 } } })
   check('3h. the short version, main lift whole', /Your main lift — every set of it/.test(h.card) && /Exercises: \d+ → \d+/.test(h.card), h.card)
-  const l = await walk('3i. the next session lighter', { f: { id: 'too_hard', kind: 'other', data: { from: 'lifts', times: 3 } }, chip: 'Lighten my next session', proposal: { kind: 'propose_volume_change', args: { day: weekday(2), direction: 'lighter', scope: 'today' } } })
+  const l = await walk('3i. the next session lighter', { f: { id: 'too_hard', kind: 'other', data: { from: 'lifts', times: 3, sessions: 2, lifts: [said(row1.name).on, said(squat.name).on] } }, chip: 'Lighten my next session', proposal: { kind: 'propose_volume_change', args: { day: weekday(2), direction: 'lighter', scope: 'today' } } })
   check('3j. that one session, once, and it is not called today', new RegExp(`make ${weekday(2)} lighter, just this once`).test(l.card) && !/today/i.test(l.card), l.card)
   const p = await walk('3k. a protein snack, on a plan with no snack in it any more', { f: { id: 'protein_low', kind: 'other', data: {} }, clock: '18:00', at: stamp(0, '17:30'), chip: 'Add a protein snack', proposal: { kind: 'propose_meal_addition', args: { meal_slot: 'snack', meal_name: 'Greek yoghurt and berries', ingredients: ['200g fat-free Greek yoghurt', '80g blueberries'] } } })
   check('3l. the app says why it cannot, and what would let it; never silence', p.card === '' && /snack/.test(p.said) && /Profile/.test(p.said), [p.card, p.said])
@@ -148,7 +165,7 @@ console.log('\n4. Answers with no card')
 
 console.log('\n5. "That\'s wrong, I did 8 not 5"')
 {
-  const fell = l => ({ id: 'short_set', kind: 'after', data: { lift: said(l.name), last: 5, short: 3, low: 8, fell: true, rest: null, next: load(`${l.kg}kg`, 'same') } })
+  const fell = l => ({ id: 'short_set', kind: 'after', data: { lift: said(l.name), last: 5, short: 3, low: 8, reps: [8, 8, 5], fell: true, rest: null, next: load(`${l.kg}kg`, 'same') } })
   const with5 = (rows, l) => ({ ...rows, exercise_set_logs: rows.exercise_set_logs.map(x => (x.exercise_name === l.name && x.set_number === l.sets ? { ...x, reps_completed: 5 } : x)) })
   const first = { today: row1, mon: lifts(mon).find(e => e.kg != null) }
   const words = "that's wrong, I did 8 not 5"

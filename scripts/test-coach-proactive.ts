@@ -64,8 +64,11 @@ const declared = new Set([...gem.matchAll(/name: "(propose_[a-z_]+)"/g)].map(m =
 // EVERY BUTTON THE COACH'S MESSAGES CARRY, read off the messages themselves (23 Dec 2026), so a new one cannot arrive with
 // nobody having told the coach what it means. "Got it" and the training-time answers are the app's own.
 const taps = [...new Set(SAMPLES.flatMap(s => coachButtons(s.f, { today: s.today }).chips))].filter(c => c !== 'Got it')
-const mapped = (chip: string) => tapMap.includes(`"${chip.replace(/^Drop it to .+$/, 'Drop it to <weight>')}"`)
-check('every button a coach message carries is mapped, and the detector sees one that is not', taps.length >= 18 && taps.every(mapped) && !mapped('Sing me a song'), taps.filter(c => !mapped(c)))
+const mapped = (chip: string) => tapMap.includes(`"${chip.replace(/^Drop it to .+$/, 'Drop it to <weight>').replace(/^Swap .+ for something easier$/, 'Swap <lift> for something easier')}"`)
+/** The plan's end is answered by the app itself, before the coach is asked (ChatAssistant). */
+const APPS_OWN = coachButtons(SAMPLES.find(s => s.f.id === 'plan_done')!.f, { today: '2026-11-09' }).chips
+check('every button a coach message carries is mapped, and the detector sees one that is not', taps.length >= 18 && taps.every(c => mapped(c) || APPS_OWN.includes(c)) && !mapped('Sing me a song'), taps.filter(c => !mapped(c)))
+check('...and the two under a finished plan are taken by the app: yes opens the restart offer, no is let be', APPS_OWN.length === 2 && /moment === 'plan_done'[\s\S]{0,900}offerFromApp\('propose_plan_restart'/.test(strip('src/components/ChatAssistant.tsx')) && APPS_OWN[1] === 'Not yet' && /text !== 'Not yet' \? buildPlanRestartProposal/.test(strip('src/components/ChatAssistant.tsx')), APPS_OWN)
 check('...each to a tool that exists', named.length >= 8 && named.every(n => declared.has(n)), named.filter(n => !declared.has(n)))
 const vp = voicePrompt('A long draft reply about squats.', 'how do my squats look?', null)
 check('the second-pass editor shortens and never flattens', /SHORTEN, NEVER TO FLATTEN/.test(vp) && /make the call/.test(vp))
