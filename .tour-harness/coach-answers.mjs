@@ -122,23 +122,33 @@ console.log('\n2. "Drop it to ..."')
 console.log('\n2b. An easier version, and the next plan')
 {
   const nothing = { ...said(row1.name) }
-  // A lift the harness's kit and plan allow in its place, as the coach would name one.
+  // A lift the harness's kit allows in its place, and why, as the tool asks the coach to send them.
   const EASIER = row1.name === 'Seated Cable Row' ? 'T-Bar Row Machine' : 'Seated Cable Row'
-  const s = await walk('2f. a lift he gets once', { f: { id: 'short_set', kind: 'after', data: { lift: nothing, last: 1, short: 7, low: 8, reps: [2, 1, 1], fell: false, swap: true, rest: null, next: { w: { k: 'load', words: `${row1.kg}kg` }, way: 'same', low: 8, high: 10 } } }, rows: doneToday, chip: `Swap ${nothing.on} for something easier`, proposal: { kind: 'propose_exercise_swap', args: { day: weekday(0), old_item: row1.name, new_item: EASIER, scope: 'today' } } })
+  const fell = { id: 'short_set', kind: 'after', data: { lift: nothing, last: 1, short: 7, low: 8, reps: [2, 1, 1], fell: false, swap: true, rest: null, next: { w: { k: 'load', words: `${row1.kg}kg` }, way: 'same', low: 8, high: 10 } } }
+  const swap = (name, rows, reason = 'The reps are out of reach for now.') => walk(name, { f: fell, rows, chip: `Swap ${nothing.on} for something easier`, proposal: { kind: 'propose_exercise_swap', args: { day: weekday(0), old_item: nothing.on, new_item: EASIER, scope: 'today', ...(reason ? { reason } : {}) } } })
   const nextOne = `${weekday(0)} ${Number(day(7).slice(8))} ${new Date(`${day(7)}T12:00:00`).toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3)}`
-  check('2g. a card for that lift\'s NEXT session, by its date, never the one just finished', new RegExp(`${L(row1)} is next on ${weekday(0)} ${Number(day(7).slice(8))} \\w+\\. Want me to swap it for`).test(s.card) && s.card.includes(`Just ${nextOne}`) && !/Just today/.test(s.card), [s.card, s.said])
+  const onNext = card => new RegExp(`${L(row1)} is next on ${nextOne}\\w*\\. Want me to swap it for \\W*${EASIER}`).test(card) && card.includes(`Just ${nextOne}`) && !/Just today/.test(card)
+  const s = await swap('2f. a lift he gets once, its sets just done, trained once a week', doneToday)
+  check('2g. the card is for its NEXT session, by its date, never the one just finished', onNext(s.card), [s.card, s.said])
+  await shoot('coach-answers-swap-next')
   await press(`Just ${nextOne}`)
-  // The plan as it was saved: which weeks hold the new lift on that weekday.
+  // The plan as the tap saved it: which weeks hold the new lift on that weekday.
   const inWeeks = await until(() => ev(`(window.__savedPlan ?? []).filter(w => w.days.find(d => d.day === ${JSON.stringify(weekday(0))})?.exercises.some(e => e.swapped_for === ${JSON.stringify(row1.name)})).map(w => w.week_number)`), v => Array.isArray(v) && v.length > 0, 24)
   const nowWeek = await ev('window.__coachWeek')
-  check('2g2. ...and the tap changes that week\'s session only: today\'s, done, stays as it was', inWeeks?.length === 1 && inWeeks[0] === nowWeek + 1, [inWeeks, nowWeek, await last()])
-  // Finished short, with sets of it never logged: still behind him.
+  check('2g2. ...and the tap changes next week\'s session only: today\'s, done, stays as it was', JSON.stringify(inWeeks) === JSON.stringify([nowWeek + 1]), [inWeeks, nowWeek, await last()])
   const cut = { ...doneToday, exercise_set_logs: doneToday.exercise_set_logs.filter(x => !(x.exercise_name === row1.name && x.set_number > 1)) }
-  const f = await walk('2g3. the same with the session finished short', { f: { id: 'short_set', kind: 'after', data: { lift: nothing, last: 1, short: 7, low: 8, reps: [2, 1, 1], fell: false, swap: true, rest: null, next: { w: { k: 'load', words: `${row1.kg}kg` }, way: 'same', low: 8, high: 10 } } }, rows: cut, chip: `Swap ${nothing.on} for something easier`, proposal: { kind: 'propose_exercise_swap', args: { day: weekday(0), old_item: row1.name, new_item: EASIER, scope: 'today' } } })
-  check('2g4. next week\'s again', f.card.includes(`Just ${nextOne}`), [f.card, f.said])
-  // ...and with nothing of it done yet, today's is the one.
-  const t = await walk('2g5. before the session', { f: { id: 'short_set', kind: 'after', data: { lift: nothing, last: 1, short: 7, low: 8, reps: [2, 1, 1], fell: false, swap: true, rest: null, next: { w: { k: 'load', words: `${row1.kg}kg` }, way: 'same', low: 8, high: 10 } } }, chip: `Swap ${nothing.on} for something easier`, proposal: { kind: 'propose_exercise_swap', args: { day: weekday(0), old_item: row1.name, new_item: EASIER, scope: 'today' } } })
-  check('2g6. today\'s, while it is still to do', /Just today/.test(t.card) && !t.card.includes('is next on'), [t.card, t.said])
+  const f = await swap('2g3. the session finished with sets of it left out', cut)
+  check('2g4. next week\'s again: a finished session is behind him', onNext(f.card), [f.card, f.said])
+  const t = await swap('2g5. before the session', {})
+  check('2g6. today\'s, while it is still to do', /Just today/.test(t.card) && !/is next on/.test(t.card), [t.card, t.said])
+  // No reason sent with it: the app asks first (his 15 Sep ruling), and the answer lands on the same day.
+  const q = await swap('2g7. the coach sends no reason', doneToday, null)
+  const n1 = (await cards()).length
+  const any = await tapChip('Do it anyway')
+  await until(async () => (await cards()).length > n1, v => v === true, 20)
+  await wait(700)
+  const c1 = await cards()
+  check('2g8. the app asks what is going on with it, and the yes after it is for next week\'s session too', /What's going on with it\?/.test(q.said) && q.card === '' && any === true && c1.length > n1 && onNext(c1[c1.length - 1]), [q.said, c1.slice(n1)])
   // A finished plan's one message: the app takes the tap, so nothing goes to the coach.
   const over = message({ id: 'plan_done', kind: 'plan_done', forDate: day(0), data: { weeks: 16, lift: said(row1.name), was: '40kg', now: '50kg' } }, stamp(0, '11:00'))
   await open({ chat_messages: [talked, over.row] }, { reply: 'Sure.' }, '12:00', '&started=120')
