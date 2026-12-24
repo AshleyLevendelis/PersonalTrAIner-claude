@@ -263,12 +263,14 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
           continue
         }
         // The row its question stood on went to another set (watch-placed.ts): it asks again, on a row of its own.
-        if (at && !at.setNumber) { pressed.current.delete(w.id); filled.current.delete(w.id) }
+        if (at && !at.setNumber) { pressed.current.delete(w.id); for (const k of filled.current) if (k.startsWith(w.id)) filled.current.delete(k) }
         if (pressed.current.has(w.id)) { waiting.push({ set: w, why: 'refused' }); continue }
         // His numbers into the row's boxes first; pressed only once the tick reads them back.
         const need = watchSetNeedsFill(found.tick, ws)
         if (need) {
-          if (filled.current.has(w.id)) { waiting.push({ set: w, why: 'refused' }); continue }
+          // Once for each row: his own tick there can take the row between the filling and the press, and this set the next one.
+          const box = `${w.id}#${found.tick.dataset.nextSet}`
+          if (filled.current.has(box)) { waiting.push({ set: w, why: 'refused' }); continue }
           // A BELT'S WEIGHT he saw, on a row left at bodyweight here: its BW switch goes off, then its box is filled.
           if (need.belt) {
             const bw = document.getElementById(found.tick.dataset.nextWeightBox ?? '')?.parentElement?.querySelector<HTMLElement>('[aria-label="Toggle bodyweight"]')
@@ -277,7 +279,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
             continue
           }
           if (!acted) {
-            filled.current.add(w.id)
+            filled.current.add(box)
             if (need.reps != null) typeInto(found.tick.dataset.nextRepsBox, need.reps)
             if (need.kg != null) typeInto(found.tick.dataset.nextWeightBox, need.kg)
             acted = true; setTimeout(() => setRecheck(n => n + 1), 400)

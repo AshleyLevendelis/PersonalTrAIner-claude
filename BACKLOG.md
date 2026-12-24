@@ -2,6 +2,36 @@
 
 Newest first. One line each.
 
+- [ ] **HIS OWN WORKOUTS, LATE SETS AND THE AUTOMATIC END, BY ONE RULE, 24 Dec 2026 on `claude/watch-real-tests-fixes` (the
+  third round). A phone AND a watch rebuild; either may be older than the other. NOT merged.** The second review held the
+  round below back; each fault was reproduced first. The decisions are the lead's.
+  - **A set of a workout of his own was thrown away as "already saved"**: its half still went by the set's number. The plan's
+    list, his own workout and an earlier day now ask the same three functions (`watch-placed.ts`). Found on the way: with that
+    workout OPEN on the phone, his next tick there wrote the watch's set back to not done and logged over it; the sheet now
+    follows the record.
+  - **`watchCaughtUp(profileId)`** (`watch-caught-up.ts`): true once the watch's inbox is read for this profile and every late
+    set is saved or said; at once on the website or with nothing waiting; false after four seconds. The coach's unprompted
+    messages are to ask it before they speak of an earlier day (the lead wires it in).
+  - **Late sets**: asked once as on the day, then saved on his word; the belt's weight he saw; confirmed for the watch's own
+    14 days; "already logged" only when that is why; a count that is what was saved; the day closed though the signal goes
+    half-way, End or none. **Undo** leaves the day (finished or not, its minutes, how a lift felt) and his own workout as they
+    stood. Every watch set keeps the moment he tapped it, so a phone that lost its own record knows it again and doubles nothing.
+  - **The line is in the page**, over nothing; in the chat and the shopping list it is the last row of the top bar. "Saved"
+    leaves after ten minutes with its Undo; what was not saved stays until he answers.
+  - **One more set after a session ended by itself** ran in no workout, with no buzz and, past midnight, on no session. It now
+    goes on with that session: its day, its start, its rest, for three hours; the phone is told its End no longer stands.
+  - **Signing out and a new plan** count the watch's sets still waiting, and say where to save them.
+  - Also found: `test:no-forked-state` had been red since the round below (the late saver writes a set outside the session
+    hook, on purpose): it now names that one exception and holds it to earlier days.
+  CSCS REVIEW: nothing prescribed changes. Progression reads the sets he lifted, at his numbers, on the day and moment he
+  lifted them; a set far off his weight is asked about before it can move the next one.
+  @@VERIFIED@@
+  LEFT, named: @@LEFT@@
+  NEW WORDS for him: "From your watch: Barbell Squats, 145 kg × 8 on Monday. Is that right?" (Save it / Dismiss); "1 set from your
+  watch wasn't saved (Barbell Squats): more sets than Monday's session had. Tell the coach what you did and it can log it.";
+  "1 warm-up from your watch saved to Monday"; "2 sets from your watch aren't saved yet, and signing out would lose them. Open
+  Exercise and save or dismiss them first, then sign out." (and "a new plan would lose them ... then start again").
+
 - [ ] **EVERY SET LOGGED ON THE WATCH ENDS UP SAVED ONCE, ON THE LIFT, THE DAY AND THE WEIGHT HE SAW, 23 Dec 2026 on
   `claude/watch-real-tests-fixes` (the second round). A phone AND a watch rebuild; either may be older than the other. NOT
   merged.** Two testers read and ran the first round, one with the whole phone app joined to the watch's own classes; every

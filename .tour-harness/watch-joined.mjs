@@ -11,6 +11,7 @@
 // NOT PROVED: the watch's screens (test:watch-real), the Bluetooth link, or anything on a real watch.
 // PORTS 9840 to 9843: the parts run four at a time, each with a browser and a watch of its own. The page's short waits (under
 // five seconds) are run eight times as fast; its clock is not touched.
+//   WATCH_STOP=1 stops at the first part that fails (for trying deliberate breaks);
 //   WATCH_PARTS=BC      only those parts;  WATCH_SEED=1,2  only the random sessions of those numbers (watch-random.mjs)
 // ---------------------------------------------------------------------------
 import { spawn } from 'node:child_process'
@@ -25,18 +26,23 @@ if (!JOB) {
   // The longest first, so none is left running alone at the end.
   jobs.sort((a, b) => Number(b.startsWith('D')) - Number(a.startsWith('D')))
   let ran = 0, failed = 0, broken = 0
+  const going = new Set()
+  let stopped = false
   const slot = async n => {
     for (let job; (job = jobs.shift());) {
       const out = await new Promise(done => {
         const c = spawn(process.execPath, [fileURLToPath(import.meta.url)], { env: { ...process.env, WATCH_JOB: job, WATCH_PORT: String(9840 + n), WRIST_OUT: dir }, stdio: ['ignore', 'pipe', 'pipe'] })
         let text = ''
+        going.add(c)
         for (const s of [c.stdout, c.stderr]) s.on('data', d => { text += d })
-        c.on('close', code => done({ text, code }))
+        c.on('close', code => { going.delete(c); done({ text, code }) })
       })
       const n1 = Number(/(\d+) checks ran\./.exec(out.text)?.[1] ?? 0), n2 = Number(/(\d+) check\(s\) failed/.exec(out.text)?.[1] ?? 0)
       ran += n1; failed += n2
+      if (stopped) return
       if (out.code !== 0 && !n2) broken++
       console.log(out.text.replace(/\n\d+ checks ran\.[\s\S]*$/, m => (n1 ? '' : m)).trimEnd())
+      if (out.code !== 0 && process.env.WATCH_STOP) { stopped = true; jobs.length = 0; for (const c of going) c.kill('SIGTERM') }
     }
   }
   await Promise.all([0, 1, 2, 3].map(slot))

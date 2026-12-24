@@ -2439,9 +2439,19 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   stand). A weights workout untouched for 90 minutes ends at his last action whoever looks (the app, a phone note, the
   tile); a finished one with Save not tapped tells the phone after 3 minutes and lets the sensors go; another login
   signing in stops a recording for neither person. The watch never says "on your phone" of what the phone has not saved.
+  **And the third round, the same day**: the plan's list, a workout of his own and an earlier day place a set by ONE rule
+  (`watch-placed.ts` `rowForWatchSet`, `heldAlready`, `takenBack`); a late set the day's own tick would have asked about is
+  kept and asked ("145 kg × 8 on Monday. Is that right?", Save it / Dismiss), the rest saved; Undo leaves the day, and his
+  own workout, as they stood; the line sits IN the page (the last row of the chat's and the list's top bar), and what was
+  saved leaves after ten minutes; every watch set is stamped with the moment he tapped the watch, so a phone that lost its
+  own record doubles nothing; the phone goes on confirming for the watch's own 14 days; one more set after a session ended
+  by itself goes on with THAT session, its day and its buzz (`WorkoutService.again`, 3 hours); signing out and a new plan
+  say what of the watch's would be lost. **ANYTHING THAT SPEAKS OF AN EARLIER DAY ASKS `watchCaughtUp(profileId)` FIRST**
+  (`watch-caught-up.ts`): the watch's sets may still be on their way in.
   A NEW WAY TO SAVE OR SEND A WATCH SET goes through `SetLog.java`, `watch-placed.ts` and `watch-late.ts`.
-  `test:watch-real` (QaReviewTest), `verify:watch-joined` (the watch's own classes against the whole phone app, a random
-  session of both in it). Needs a phone and watch rebuild; either may be older
+  `test:watch-late` (the rules by name, seconds), `test:watch-real` (QaReviewTest), `verify:watch-joined` (the watch's own
+  classes against the whole phone app, with six random sessions of both held to an account of their own). Needs a phone and
+  watch rebuild; either may be older
 - **Planned cardio runs on the watch** (his "plans integrate well", UX mine): today's and the week ahead's planned cardio
   are sent to the watch; Start runs the rounds (WORK / REST, the round, buzzes at each change, 3-2-1 before work, screen
   off) or the minutes, and End logs it under the plan's name so the day reads done. `IntervalFlow.java`,
