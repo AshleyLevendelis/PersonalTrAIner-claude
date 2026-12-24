@@ -23,7 +23,9 @@ Newest first. One line each.
   - **Signing out and a new plan** count the watch's sets still waiting, and say where to save them.
   - **Found by the random session**, each mended: a set he deleted on the phone and ticked again there was taken off by the
     watch's Undo of the OLD set (a deleted row is the watch's no longer, `letGoOfRow`); two sets alike after midnight read as
-    one, and one was lost; the late line's Undo did not bring back a set the watch had taken off among them.
+    one, and one was lost; the late line's Undo did not bring back a set the watch had taken off among them. With his own workout
+    open on the phone, a tap there a moment after the watch's Undo ticked that set again, off the copy it had drawn; every
+    change is now made to the copy kept.
   - **The phone back in reach just as the watch was looking for it**: that ask was dropped, and the sets waited for his next tap.
     It now looks once more.
   - Also found: `test:no-forked-state` had been red since the round below (the late saver writes a set outside the session

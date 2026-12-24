@@ -185,7 +185,8 @@ console.log('\n4. A set from the watch is saved by his workout\'s own tick, once
   const r = tickOwnSet(firstW!, 1, 0, { logOwnSet: () => null, taken: () => [] }, { userId: 'p1', weekNumber: 3, day: 'Saturday' })
   check('the own tick refuses a weight nobody lifts with the sheet\'s words', !r.ok && r.say === "That weight is more than anyone lifts, so it wasn't saved.", r)
   const sheet = strip(read('src/components/exercise/OwnWorkoutSheet.tsx'))
-  check('the sheet\'s tick saves through it, and saves no set any other way', /tickOwnSet\(w, /.test(sheet) && !/session\.logOwnSet\(\{/.test(sheet))
+  check('the sheet\'s tick saves through it, and saves no set any other way', /tickOwnSet\(at, itemIndex, i,/.test(sheet) && !/session\.logOwnSet\(\{/.test(sheet))
+  check('...and every change it makes is to the workout as it is kept, never to the copy it drew', !/update\(\{ \.\.\.w\b/.test(sheet) && /const latest = \(\) => \(kept\.current && loadOwnWorkouts\(profileId\)/.test(sheet))
 }
 
 console.log('\n5. The Exercise tab sends it')

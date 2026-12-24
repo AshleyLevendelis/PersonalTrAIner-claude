@@ -89,12 +89,17 @@ export default function OwnWorkoutSheet({
     : pastTaken?.get(exerciseId) ?? []
 
   // Every change is kept on the phone at once, so closing the app mid-workout loses nothing.
+  const kept = useRef(true)
   const update = (next: OwnWorkout) => {
     setW(next)
-    if (!saveOwnWorkout(profileId, next)) setNote("Couldn't keep this on your phone. Your ticked sets are saved.")
+    kept.current = saveOwnWorkout(profileId, next)
+    if (!kept.current) setNote("Couldn't keep this on your phone. Your ticked sets are saved.")
   }
-  const updateItem = (key: string, fn: (i: OwnItem) => OwnItem) => update({ ...w, items: w.items.map(i => (i.key === key ? fn(i) : i)) })
-  const removeItem = (key: string) => update({ ...w, items: w.items.filter(i => i.key !== key) })
+  // ...AND EVERY CHANGE IS MADE TO THE COPY KEPT, never to the one drawn: a set his watch took back a moment before his next
+  // tap here was ticked again by it (the random session, 24 Dec 2026).
+  const latest = () => (kept.current && loadOwnWorkouts(profileId).find(x => x.id === w.id)) || w
+  const updateItem = (key: string, fn: (i: OwnItem) => OwnItem) => update({ ...latest(), items: latest().items.map(i => (i.key === key ? fn(i) : i)) })
+  const removeItem = (key: string) => update({ ...latest(), items: latest().items.filter(i => i.key !== key) })
 
   const close = () => {
     // NOTHING SAVED, NOTHING KEPT: an opened-and-closed workout leaves no empty card on the day. A circuit he asked the
@@ -108,16 +113,18 @@ export default function OwnWorkoutSheet({
 
   // ---- live: one set ----
   const tickSet = (lift: OwnLift, i: number) => {
-    const s = lift.sets[i]
+    const s = lift.sets[i], at = latest(), itemIndex = at.items.findIndex(it => it.key === lift.key), now = (at.items[itemIndex] as OwnLift | undefined)?.sets[i]
+    // The row changed under his finger (his watch has just filled it, or taken it back): what is there now is drawn, nothing logged.
+    if (now?.done !== s.done || now.setNumber !== s.setNumber) { setW(at); return }
     if (s.done) {
       session.deleteSet({ userId: profileId, date: w.date, exerciseId: lift.exerciseId, setNumber: s.setNumber, isWarmup: false, dropIndex: 0 })
-      letGoOfRow(w.date, ownRowId(w.planId ?? w.id, w.items.findIndex(it => it.key === lift.key)), i + 1)
+      letGoOfRow(w.date, ownRowId(w.planId ?? w.id, itemIndex), i + 1)
       session.refresh()
       updateItem(lift.key, it => ({ ...(it as OwnLift), sets: (it as OwnLift).sets.map((x, j) => (j === i ? { ...x, done: false } : x)) }))
       return
     }
     // ONE ROAD WITH THE WATCH (own-workout-tick.ts): the same reading, the same save, the same refusals.
-    const out = tickOwnSet(w, w.items.findIndex(it => it.key === lift.key), i, { logOwnSet: session.logOwnSet, taken }, { userId: profileId, weekNumber, day: dayName })
+    const out = tickOwnSet(at, itemIndex, i, { logOwnSet: session.logOwnSet, taken }, { userId: profileId, weekNumber, day: dayName })
     if (!out.ok) { setNote(out.say); return }
     setNote(null)
     session.refresh()
@@ -156,7 +163,7 @@ export default function OwnWorkoutSheet({
     setSaving(true)
     const now = getAppNow(profileId)
     const marked = await markDay(now)
-    const next = { ...w, finishedAtIso: now.toISOString() }
+    const next = { ...latest(), finishedAtIso: now.toISOString() }
     update(next)
     session.refresh()
     setSaving(false)
@@ -190,9 +197,9 @@ export default function OwnWorkoutSheet({
     }
     const marked = await markDay(new Date(noon))
     const next: OwnWorkout = {
-      ...w,
+      ...latest(),
       finishedAtIso: w.finishedAtIso ?? new Date(noon).toISOString(),
-      items: w.items.map(i => i.kind === 'lift'
+      items: latest().items.map(i => i.kind === 'lift'
         ? { ...i, sets: i.sets.filter(s => s.done || setIsSavable(s)).map(s => ({ ...s, done: true })) }
         : i),
     }
@@ -204,11 +211,11 @@ export default function OwnWorkoutSheet({
 
   const addLift = (name: string) => {
     const id = getExerciseId(name)
-    update({ ...w, items: [...w.items, newOwnLift(name, id, taken(id))] })
+    update({ ...latest(), items: [...latest().items, newOwnLift(name, id, taken(id))] })
     setPicking(null)
   }
   const addCardio = () => {
-    update({ ...w, items: [...w.items, newOwnCardio()] })
+    update({ ...latest(), items: [...latest().items, newOwnCardio()] })
     setPicking(null)
   }
 
@@ -234,7 +241,7 @@ export default function OwnWorkoutSheet({
         value={w.name}
         // Its score, log and day are kept under this name: once scored it stays.
         readOnly={!!circuitScore}
-        onChange={e => update({ ...w, name: e.target.value })}
+        onChange={e => update({ ...latest(), name: e.target.value })}
         className="mt-1 h-11 border-0 bg-transparent px-0 text-[1.75rem] font-bold tracking-[-.02em] focus-visible:ring-0"
       />
       {!live && !circuit && <p className="text-[0.8125rem] text-muted-foreground" data-testid="own-after-line">Type what you did. Save writes it to {dayLabel}.</p>}
@@ -257,7 +264,7 @@ export default function OwnWorkoutSheet({
       <div className="mt-4 flex flex-col gap-3">
         {w.items.map(item => item.kind === 'lift'
           ? <LiftCard key={item.key} lift={item} live={live} restOn={session.restLabel === ownRestKey(w.id, item.key)} restRemainingMs={session.restRemainingMs} restTotalMs={session.restTotalMs}
-              onChange={next => updateItem(item.key, () => next)}
+              onChange={fn => updateItem(item.key, it => fn(it as OwnLift))}
               onTick={i => tickSet(item, i)}
               onAddSet={() => updateItem(item.key, it => withAnotherSet(it as OwnLift, taken((it as OwnLift).exerciseId)))}
               onRemove={item.sets.some(s => s.done) ? undefined : () => removeItem(item.key)}
@@ -345,13 +352,13 @@ function Elapsed({ fromIso, nowMs }: { fromIso: string; nowMs: () => number }) {
 
 function LiftCard({ lift, live, restOn, restRemainingMs, restTotalMs, onChange, onTick, onAddSet, onRemove, onStartRest, onRestAdjust, onRestDone }: {
   lift: OwnLift; live: boolean; restOn: boolean; restRemainingMs: number | null; restTotalMs: number | null
-  onChange: (l: OwnLift) => void; onTick: (i: number) => void; onAddSet: () => void; onRemove?: () => void
+  onChange: (fn: (l: OwnLift) => OwnLift) => void; onTick: (i: number) => void; onAddSet: () => void; onRemove?: () => void
   onStartRest: () => void; onRestAdjust: (d: number) => void; onRestDone: () => void
 }) {
   const card = useRef<HTMLDivElement | null>(null)
   const lastDone = lift.sets.reduce((at, s, i) => (s.done ? i : at), -1)
-  const setField = (i: number, field: 'weight' | 'reps', v: string) => onChange({ ...lift, sets: lift.sets.map((s, j) => (j === i ? { ...s, [field]: v } : s)) })
-  const removeSet = (i: number) => onChange({ ...lift, sets: lift.sets.filter((_, j) => j !== i) })
+  const setField = (i: number, field: 'weight' | 'reps', v: string) => onChange(l => ({ ...l, sets: l.sets.map((s, j) => (j === i && !s.done ? { ...s, [field]: v } : s)) }))
+  const removeSet = (i: number) => onChange(l => ({ ...l, sets: l.sets.filter((s, j) => j !== i || s.done) }))
   const amount = ownSetUnit(lift.name)
   return (
     <div ref={card} className="rounded-2xl bg-card p-3.5" data-testid="own-lift" data-name={lift.name}>
@@ -393,11 +400,11 @@ function LiftCard({ lift, live, restOn, restRemainingMs, restTotalMs, onChange, 
           </div>
         ) : (
           <div className="mt-2.5 flex items-center gap-1.5" data-testid="own-rest">
-            <button type="button" aria-label="Shorter rest" className="flex size-11 items-center justify-center rounded-full border" data-testid="own-rest-minus" onClick={() => onChange({ ...lift, restSeconds: stepOwnRest(lift.restSeconds, -1) })}><Minus className="size-4" aria-hidden /></button>
+            <button type="button" aria-label="Shorter rest" className="flex size-11 items-center justify-center rounded-full border" data-testid="own-rest-minus" onClick={() => onChange(l => ({ ...l, restSeconds: stepOwnRest(l.restSeconds, -1) }))}><Minus className="size-4" aria-hidden /></button>
             <button type="button" data-testid="own-rest-start" onClick={onStartRest} className="min-h-11 flex-1 rounded-full border px-3 text-[0.875rem] font-semibold">
               Start rest · <span data-testid="own-rest-length">{restWords(lift.restSeconds)}</span>
             </button>
-            <button type="button" aria-label="Longer rest" className="flex size-11 items-center justify-center rounded-full border" data-testid="own-rest-plus" onClick={() => onChange({ ...lift, restSeconds: stepOwnRest(lift.restSeconds, 1) })}><Plus className="size-4" aria-hidden /></button>
+            <button type="button" aria-label="Longer rest" className="flex size-11 items-center justify-center rounded-full border" data-testid="own-rest-plus" onClick={() => onChange(l => ({ ...l, restSeconds: stepOwnRest(l.restSeconds, 1) }))}><Plus className="size-4" aria-hidden /></button>
           </div>
         )
       )}

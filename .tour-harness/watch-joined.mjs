@@ -28,10 +28,13 @@ if (!JOB) {
   let ran = 0, failed = 0, broken = 0
   const going = new Set()
   let stopped = false
+  // Each part with its browser and its watch, which it leaves behind when it is stopped on its own.
+  const stopAll = () => { for (const c of going) try { process.kill(-c.pid, 'SIGTERM') } catch { /* gone */ } }
+  for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { stopAll(); process.exit(1) })
   const slot = async n => {
     for (let job; (job = jobs.shift());) {
       const out = await new Promise(done => {
-        const c = spawn(process.execPath, [fileURLToPath(import.meta.url)], { env: { ...process.env, WATCH_JOB: job, WATCH_PORT: String(9840 + n), WRIST_OUT: dir }, stdio: ['ignore', 'pipe', 'pipe'] })
+        const c = spawn(process.execPath, [fileURLToPath(import.meta.url)], { env: { ...process.env, WATCH_JOB: job, WATCH_PORT: String(9840 + n), WRIST_OUT: dir }, detached: true, stdio: ['ignore', 'pipe', 'pipe'] })
         let text = ''
         going.add(c)
         for (const s of [c.stdout, c.stderr]) s.on('data', d => { text += d })
@@ -42,7 +45,7 @@ if (!JOB) {
       if (stopped) return
       if (out.code !== 0 && !n2) broken++
       console.log(out.text.replace(/\n\d+ checks ran\.[\s\S]*$/, m => (n1 ? '' : m)).trimEnd())
-      if (out.code !== 0 && process.env.WATCH_STOP) { stopped = true; jobs.length = 0; for (const c of going) c.kill('SIGTERM') }
+      if (out.code !== 0 && process.env.WATCH_STOP) { stopped = true; jobs.length = 0; stopAll() }
     }
   }
   await Promise.all([0, 1, 2, 3].map(slot))
@@ -55,6 +58,7 @@ if (!JOB) {
 import { startDriver } from './driver-kit.mjs'
 import { wrist } from './wrist/wrist.mjs'
 
+process.on('SIGTERM', () => process.exit(1)) // its browser and its watch go with it
 const d = await startDriver({ port: Number(process.env.WATCH_PORT ?? 9840), page: 'app-boot.html', name: `watch-joined-${JOB.replace(/\W/g, '')}`, timeoutMs: 600_000 })
 const { origin, send, ev, check, until, go, clickAt, shoot, finish } = d
 /** A wait on the page's own short waits, which run this much faster here. */
@@ -191,6 +195,11 @@ if (part('A')) {
   inReach = true; await w('reach', { v: true }); await settle()
   rows = (await saved(DAY)).filter(x => x.startsWith(PRESS))
   check('A4. a set logged out of reach is saved at the numbers the watch showed, not the ones in the phone\'s box', box === '18' && rows.length === 2 && rows[0].startsWith(`${PRESS} 1: 18 x `) && rows[1] === `${PRESS} 2: ${seen.line}` && seen.line.startsWith('20 x '), { box, seen: seen.line, rows })
+  // A SET TAKEN BACK AND DONE AGAIN, both on their way at once: the row that opens is the one it goes on.
+  inReach = false; await w('reach', { v: false }); await pick(PRESS); await w('undo', { name: PRESS }); await pick(PRESS); const again = await log()
+  inReach = true; await w('reach', { v: true }); await settle()
+  rows = (await saved(DAY)).filter(x => x.startsWith(PRESS))
+  check('A5. taken back and done again, it is on the same row, not the one after', rows.length === 2 && rows[1] === `${PRESS} 2: ${again.line}`, { rows, again: again.line })
 }
 
 if (part('Q')) console.log('\n  A SET THE PHONE ASKS ABOUT (a weight far above his last)')
@@ -199,7 +208,7 @@ if (part('Q')) {
   await pick(LIFT); await log(); await settle()
   const kg = (await see()).kg
   await pick(LIFT); await w('kg', { v: kg * 2 }); const big = await log(); await settle(12)
-  check('Q1. it is kept, and he is asked: not saved, not lost', (await saved(DAY)).length === 1 && /set 2 of Barbell Squats didn.t save\. Tap its tick to save it/.test(await said()), { rows: await saved(DAY), said: await said() })
+  check('Q1. it is kept, and he is asked: not saved, not lost, and the watch still says it waits', (await saved(DAY)).length === 1 && /1 set\b/.test((await see()).pending) && /set 2 of Barbell Squats didn.t save\. Tap its tick to save it/.test(await said()), { rows: await saved(DAY), said: await said(), watch: (await see()).pending })
   // The next set, at an ordinary weight, takes the row the question stood on.
   await deleteOnPhone(LIFT, 1); await settle(12)
   await pick(LIFT); await w('kg', { v: kg }); const next = await log(); await settle(20)
@@ -225,6 +234,12 @@ if (part('B')) {
   await w('undo', { name: LIFT }); await settle()
   rows = await saved(DAY)
   check('B4. Undo takes back the set he logged last, not the row of that number', rows.length === 1 && rows[0].startsWith(`${LIFT} 2: `) && of(await see(), LIFT) === 1, rows)
+  // DELETED ON THE PHONE AND TICKED AGAIN THERE, the watch out of reach: its Undo of the old set leaves the new one.
+  await pick(LIFT); await log(); await settle(); inReach = false; await w('reach', { v: false })
+  await deleteOnPhone(LIFT, 1); await logOnPhone(LIFT); await w('undo', { name: LIFT })
+  inReach = true; await w('reach', { v: true }); await settle()
+  check('B4b. an Undo on the watch of a set he had deleted on the phone leaves the one he ticked there since', (await saved(DAY)).length === 2 && of(await see(), LIFT) === 2, { rows: await saved(DAY), watch: of(await see(), LIFT) })
+  await deleteOnPhone(LIFT, 1); await settle()
   // ONE MORE THAN THE LIFT HAS: done on both while they were apart.
   inReach = false; await w('reach', { v: false }); await pick(LIFT); await log(); await log()
   await logOnPhone(LIFT); await logOnPhone(LIFT)

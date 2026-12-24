@@ -7,7 +7,8 @@
 //
 // IT KEEPS ITS OWN ACCOUNT of every set he did (who logged it, on which lift, at what numbers, when, and whether it was taken
 // back), and holds both to it all the way through, not only at the end:
-//   - after every tap and every note: the watch's count is the phone's last word plus its own sets not yet named as saved;
+//   - after every tap and every note: the watch's count is the phone's last word plus its own sets not yet named as saved,
+//     and on a lift he has not touched on the phone since both were last quiet, the sets he has done, no more and no fewer;
 //   - a weight or a count he set on the watch is still there until he logs it, whatever arrives meanwhile;
 //   - whenever both are quiet: the phone holds exactly the sets he did, each once, at the numbers on the screen he tapped,
 //     done when he tapped; the watch counts the same; what is not in is asked about, and says so on both.
@@ -50,6 +51,9 @@ export async function randomSession(seed, h) {
     for (const l of s.lifts ?? []) {
       const e = said(l.name); if (!e || h.notes().at(-1).date !== s.date) continue
       const want = Math.max(0, Math.min(l.sets, e.done + [...unsaid.values()].filter(u => u.lift === l.name).reduce((n, u) => n + u.n, 0)))
+      const his = Math.min(l.sets, live().filter(x => x.lift === l.name).length)
+      // (A lift with a set past its plan has a row the phone does not count.)
+      if (!onPhone.has(l.name) && e.done < e.sets && l.done !== his) fail(`the watch's count against what he has done, after ${after}`, { lift: l.name, watch: l.done, did: his, phone: e.done })
       if (l.done !== want) fail(`the watch's count after ${after}`, { lift: l.name, watch: l.done, should: want, phone: e.done })
     }
     if (typed && s.lift === typed.lift && !s.warmUp && (typed.kg != null && s.kg !== typed.kg || typed.reps != null && s.reps !== typed.reps)) fail(`the numbers he had set, after ${after}`, { typed, shows: `${s.kg} x ${s.reps}` })
@@ -69,12 +73,12 @@ export async function randomSession(seed, h) {
     const want = live().filter(x => !wait.includes(x.id))
     const a = has.map(line).sort(), b = want.map(line).sort()
     if (a.join('|') !== b.join('|')) return fail(`the phone's sets, ${when}`, { ...apart(b, a), waiting: wait.length })
-    for (const x of want) if (x.id && !has.some(y => line(y) === line(x) && y.at === x.at)) return fail(`when a set was done, ${when}`, { set: line(x), at: x.at, rows: has.filter(y => y.lift === x.lift).map(y => y.at) })
+    for (const x of want) if (x.id && !has.some(y => line(y) === line(x) && (y.at === x.at || (askedAbout.has(x.id) && y.at > x.at)))) return fail(`when a set was done, ${when}`, { set: line(x), at: x.at, rows: has.filter(y => y.lift === x.lift).map(y => y.at) })
     if (has.some(x => x.day !== day)) return fail(`a set's day, ${when}`, has.filter(x => x.day !== day))
     if (s.date !== day) return
     for (const l of s.lifts) {
       const n = Math.min(l.sets, has.filter(x => x.lift === l.name).length + did.filter(x => wait.includes(x.id) && x.lift === l.name && x.state === 'in').length)
-      if (l.done !== n) return fail(`the watch's count, ${when}`, { lift: l.name, watch: l.done, should: n })
+      if (l.done !== n) return fail(`the watch's count, ${when}`, { lift: l.name, watch: l.done, should: n, phone: said(l.name)?.done, unsaid: [...unsaid.values()].filter(u => u.lift === l.name).length })
     }
     const says = Number(/(\d+) sets?/.exec(s.pending)?.[1] ?? 0)
     if (says !== wait.length) return fail(`what the watch says is waiting, ${when}`, { pending: s.pending, waiting: wait.length })
@@ -99,7 +103,10 @@ export async function randomSession(seed, h) {
     if (own) {
       if (!(await sheet())) return null
       return ev(`(() => { const s = [...(${box(lift)}?.querySelectorAll('[data-testid="own-set"]') ?? [])].find(e => e.dataset.done === 'false'); if (!s) return null
-        const v = { w: s.querySelector('[data-testid="own-weight"]').value || 'BW', r: s.querySelector('[data-testid="own-reps"]').value }; s.querySelector('[data-testid="own-tick"]').click(); return v })()`)
+        const v = { w: s.querySelector('[data-testid="own-weight"]').value || 'BW', r: s.querySelector('[data-testid="own-reps"]').value }
+        // A row his watch has filled in that very moment takes nothing: the tap only shows it.
+        const k = Object.keys(localStorage).find(k => k.startsWith('fitplan_own_workouts_v1:')), done = () => (localStorage.getItem(k).match(/"done":true/g) ?? []).length, was = done()
+        s.querySelector('[data-testid="own-tick"]').click(); return done() > was ? v : null })()`)
     }
     await h.open(lift)
     return ev(`(() => { const t = ${h.row(lift)}?.querySelector('[data-set-tick="open"][data-next-set^="Set "]'); if (!t || t.dataset.nextWeight === '') return null; const v = { w: t.dataset.nextWeight, r: t.dataset.nextReps }; t.click(); return v })()`)
@@ -112,7 +119,9 @@ export async function randomSession(seed, h) {
     return ev(`(() => { const x = ${b('Confirm delete')}; x?.click(); return !!x })()`)
   }
   /** What needs him on the phone, answered: a tick that asks "is that right?" pressed again, a row added for one more than the lift has. */
+  const askedAbout = new Set()
   const answer = async () => {
+    for (const id of await waiting()) askedAbout.add(id)
     for (let i = 0; i < 12; i++) {
       const asks = await ev(`(() => { const e = document.querySelector('[data-watch-set]'); return e ? { lift: e.dataset.watchSet.replace(/:\\d+$/, ''), say: e.textContent } : null })()`)
       if (!asks) return
@@ -125,7 +134,9 @@ export async function randomSession(seed, h) {
       await wait(600); await settle(30); await hear()
     }
   }
-  const quiet = async when => { await toPhone(); await settle(); await hear(); await answer(); onPhone.clear()
+  /** WATCH_TRACE=1: his own workout's card as the phone keeps it, and what it asks. */
+  const trace = async at => { if (process.env.WATCH_TRACE) console.log(`        ${at}: ${await ev(`(() => { const k = Object.keys(localStorage).find(k => k.startsWith('fitplan_own_workouts_v1:')); return JSON.parse(localStorage.getItem(k) || '[]').flatMap(w => w.items.map(i => i.name + ' ' + (i.sets ?? []).map(s => s.setNumber + (s.done ? '+' : '-') + s.reps).join(' '))).join(' | ') + ' ASKS ' + [...document.querySelectorAll('[data-watch-set]')].map(e => e.textContent).join(' / ') })()`)}`) }
+  const quiet = async when => { await toPhone(); await settle(); await trace('settled'); await hear(); await answer(); await trace('answered'); onPhone.clear()
     // What stays wrong is wrong: a note still on its way is given a moment.
     for (let i = 0; i < 3 && !wrong; i++) { await agree(when); if (!wrong || i === 2) return; wrong = null; await wait(1500); await settle(); await hear() }
   }
@@ -165,12 +176,12 @@ export async function randomSession(seed, h) {
     if (s.warmUp) {
       if (rnd(3)) { const at = did.length; await w('warmUp'); did.push({ id: `warm-${at}`, lift: s.lift, line: '', warm: true, state: 'in' }); taps.push(`warm-ups ${s.lift}`) } else { await w('skipWarmUp'); taps.push('skip warm-ups') }
     } else if (roll < 50 && s.lift) await log(s)
-    else if (roll < 66 && s.weighed) await set(s, 'kg', Math.round((base(s) + s.step * (rnd(4) - 1)) * 10) / 10)
+    else if (roll < 66 && s.weighed) await set(s, 'kg', own || rnd(9) ? Math.round((base(s) + s.step * (rnd(4) - 1)) * 10) / 10 : base(s) * 2) // now and then one the phone asks about
     else if (roll < 76 && s.lift) await set(s, 'reps', Math.max(3, s.reps - 1 + rnd(3)))
     else if (roll < 86) { const l = s.lifts[rnd(s.lifts.length)]; if (l.done < l.sets) { await w('choose', { name: l.name }); typed = null; taps.push(`choose ${l.name}`) } }
     else await undo(s)
   }
-  /** Near the lift's own weight, so nothing here is odd enough to be asked about. */
+  /** Near the lift's own weight. */
   const first = {}
   const base = s => (first[s.lift] ??= s.kg)
 
@@ -226,8 +237,15 @@ export async function randomSession(seed, h) {
     await h.later(20); await h.openApp(['home', 'exercise', 'nutrition'][rnd(3)]); await settle(20)
     // The day's last ten seconds hold what was done after midnight (watch-placed.ts watchSetTime).
     const last = Date.parse(`${day}T23:59:50`), inItsDay = at => (at <= last ? at : last + Math.round((at - last) / 8640))
-    const has = (await rows()).filter(x => !x.warm), fresh = live().filter(x => x.id && !ids.has(x.id))
     lateSays = await h.lateLine()
+    // The ones it asks about are not in yet; his word saves each.
+    const asks = () => [...lateSays.matchAll(/^From your watch: .* Is that right\?$/gm)].length
+    for (let i = 0; i < 8 && asks(); i++) {
+      const n = asks(), rowsThen = (await rows()).length
+      count.asked++; await h.press('Save it'); await settle(20); lateSays = await h.lateLine()
+      if (asks() !== n - 1 || (await rows()).length !== rowsThen + 1) { fail('his word on one asked about', lateSays); break }
+    }
+    const has = (await rows()).filter(x => !x.warm), fresh = live().filter(x => x.id && !ids.has(x.id))
     // Each set has a row of its own: two alike within a few seconds after midnight share a moment, so rows are counted off.
     const free = [...has], rowOfIts = x => { const i = free.findIndex(y => y.lift === x.lift && y.at === inItsDay(x.at) && y.line === x.line); return i >= 0 && !!free.splice(i, 1) }
     keptBack = fresh.filter(x => !rowOfIts(x))
