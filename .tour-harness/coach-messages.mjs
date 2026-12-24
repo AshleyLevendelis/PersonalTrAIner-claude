@@ -72,7 +72,7 @@ async function open(seed = {}, { clock = '12:00', query = '', writer = null, siz
   if (script) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: script })
   const src = `
     localStorage.clear()
-    window.__coachSeed = ${JSON.stringify(seed)}
+    window.__coachSeed = ${JSON.stringify({ ...seed, rows: { push_subscriptions: [{ id: 'sub', user_id: PID, endpoint: 'https://push.example/1' }], ...(seed.rows ?? {}) } })}
     window.__writerCalls = []
     const real = window.fetch.bind(window)
     window.fetch = async (url, init) => {
@@ -288,6 +288,16 @@ const words = `Your last ${main.name.toLowerCase()} set fell to ${low(main) - 3}
 await open({ rows: merge({ chat_messages: talked }, history('18:30'), shortToday('18:30')), switches: asked }, { clock: '19:40', writer: { text: words, by: 'coach' } })
 got = await settle()
 check('the coach\'s own words go when its server passes them', got[0]?.text === words && got[0].marker.detail.by === 'coach', got)
+
+console.log('\nNo notifications: the app is the only place it can be said\n')
+// Half six on a day whose session starts at half six: with a phone the heads-up went at half four, and the app says nothing.
+await open({ rows: merge({ chat_messages: talked }, history('18:30')), switches: asked }, { clock: '18:20' })
+got = await quiet()
+check('somebody the phone reaches is not told again as they walk in', got.length === 0, got.map(m => m.text))
+await open({ rows: merge({ chat_messages: talked }, history('18:30'), { push_subscriptions: [] }), switches: asked }, { clock: '18:20' })
+got = await settle()
+check('somebody it cannot reach gets the heads-up when they open the app to train', got.length === 1 && got[0].marker.moment === 'before' && got[0].text.length > 20, got.map(m => m.text))
+await shoot('coach-messages-no-phone')
 
 console.log('\nThe button lights with the chat shut; a birthday\n')
 await open({ rows: merge(history('18:30'), shortToday('18:30')), switches: asked }, { clock: '19:40', query: 'seed=nudge' })
