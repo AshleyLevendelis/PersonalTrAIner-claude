@@ -99,6 +99,7 @@
     "test:coach-app": "tsx scripts/test-coach-app.ts",
     "test:coach-answers": "tsx scripts/test-coach-answers.ts",
     "test:coach-month": "tsx scripts/test-coach-month.ts",
+    "test:coach-people": "tsx scripts/test-coach-people.ts",
     "test:coach-decide": "tsx scripts/test-coach-decide.ts",
     "test:usual-time": "tsx scripts/test-usual-time.ts",
     "test:coach-findings": "tsx scripts/test-coach-findings.ts",

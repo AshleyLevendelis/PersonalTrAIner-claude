@@ -10,6 +10,8 @@ import { FakeDb, installMemoryStorage, type FakeRow } from './sim-users/fake-db'
 import { setDevClockOverride } from '../src/lib/dev-clock'
 import { coachTurn, forgetVisit, noteGymTime, undoGymTime, type CoachTurnInput, type SpeakInput } from '../src/lib/coach-app'
 import { realColumns } from './schema-columns'
+import { readHeldLog } from '../src/lib/coach-log'
+import { getLastSessionSets } from '../src/lib/set-log-store'
 import { sendPacket } from '../src/lib/coach-packet'
 import { sendFactsAhead } from '../src/lib/moment-facts'
 import { deleteLoggedSession, restoreLoggedSession } from '../src/lib/session-delete'
@@ -195,6 +197,80 @@ async function main() {
   check('11c. ...and what was known about the last person is dropped', /useEffect\(\(\) => \{ usualSaidRef\.current = null; ownMessagesRef\.current = null;[^\n]*\}, \[profile\.id\]\)/.test(chat))
   check('11d. the coach is sent the learnt time under its own name, and setup\'s column never', /usual_training_time: usualSaidRef\.current/.test(chat) && !/preferred_time: (?:usual|profile)/.test(chat.slice(chat.indexOf('const buildContext'), chat.indexOf('const callGemini'))))
   check('11e. a turn that hangs holds the rest back for a minute, not for good', /Date\.now\(\) - coachRunningRef\.current\.since < COACH_TURN_LIMIT_MS/.test(chat) && /if \(coachRunningRef\.current === run\) coachRunningRef\.current = null/.test(chat))
+
+  console.log('\n12. The log, read once a visit')
+  {
+    const SEED = { exercise_set_logs: DAYS.flatMap(d => session(d, 18)), workout_sessions: DAYS.map(d => ({ id: `s-${d}`, profile_id: PID, date: d })) }
+    const refused = await (world({}, SEED).client() as any).from('exercise_set_logs').select('*').gte('date', '2027-01-01') // eslint-disable-line @typescript-eslint/no-explicit-any
+    check('12a. the fake refuses a column no migration gives the table, as the live database does', /date/.test(String(refused.error?.message)) && refused.data === null, refused.error)
+    db = world({}, SEED); db.reads = 0
+    const first = await turn({ readKey: 'visit-1', speak: null }), cold = db.reads
+    db.reads = 0
+    const second = await turn({ readKey: 'visit-1', speak: null, now: new Date(NOW.getTime() + 600_000) }), warm = db.reads
+    check('12b. an ordinary turn reads the database a dozen times or so, not once a lift', cold > 5 && cold <= 16, cold)
+    check('12c. the same visit ten minutes on reads only what may have been said since', warm <= 4 && second.usualSaid === first.usualSaid, [warm, first.usualSaid, second.usualSaid])
+    db.table('exercise_set_logs').push(...session('2027-03-09', 7)); db.reads = 0
+    await turn({ readKey: 'visit-2', speak: null })
+    check('12d. a new visit (the app reopened, a set logged) reads the log again', db.reads > warm + 3, db.reads)
+    db = world({}, SEED); db.reads = 0
+    await turn({ readKey: 'visit-1', speak: null, profileId: PID }); const other = db.reads
+    check('12e. a cold start holds nothing from the last person', other === cold, [other, cold])
+    for (const table of ['cardio_logs', 'workout_sessions', 'fitness_profiles']) {
+      db = world({ read: table }, SEED); r = await turn()
+      check(`12f. ${table} cannot be read: nothing said`, r.silent === 'failed_read' && said(db) === 0, r.silent)
+    }
+    db = world({ read: 'push_subscriptions' }); r = await turn()
+    check('12g. whether they have a phone could not be read: the turn still speaks', r.sent?.moment === 'ask_time', r.silent)
+
+    // THE HELD ROWS ANSWER AS THE APP'S OWN READ DOES, whatever is in them.
+    const row = (o: Partial<FakeRow>): FakeRow => ({ user_id: PID, exercise_id: squat.id, exercise_name: squat.name, weight_kg: 60, reps_completed: 8, is_warmup: false, set_number: 1, ...o })
+    const LONG_AGO = Array.from({ length: 1100 }, (_, i) => row({ id: `f${i}`, exercise_id: 'filler', exercise_name: 'Filler', session_id: `f-${i % 40}`, completed_at: new Date(Date.parse('2026-12-20T10:00:00Z') - i * 3_600_000).toISOString() }))
+    db = world({}, { exercise_set_logs: [
+      ...DAYS.flatMap(d => session(d, 18)),
+      row({ id: 'drop', session_id: `s-${DAYS[2]}`, set_number: 3, drop_index: 1, weight_kg: 40, reps_completed: 15, completed_at: stamp(DAYS[2], '18:14') }),
+      row({ id: 'circuit', session_id: `s-${DAYS[2]}`, set_number: 4, circuit: true, weight_kg: 20, reps_completed: 30, completed_at: stamp(DAYS[2], '18:20') }),
+      row({ id: 'warm', session_id: `s-${DAYS[2]}`, set_number: 5, is_warmup: true, weight_kg: 20, completed_at: stamp(DAYS[2], '17:50') }),
+      row({ id: 'old', exercise_id: 'old-lift', exercise_name: 'Old Lift', session_id: 'o', weight_kg: 33, completed_at: '2026-12-25T10:00:00Z' }),
+      ...LONG_AGO,
+      row({ id: 'older', exercise_id: 'older-lift', exercise_name: 'Older Lift', session_id: 'oo', weight_kg: 44, completed_at: '2026-08-01T10:00:00Z' }),
+    ] as FakeRow[] })
+    const log = await readHeldLog(PID, '2027-01-14T00:00:00.000Z', '2027-02-09T00:00:00.000Z')
+    const asked = [squat.id, 'old-lift', 'older-lift', 'never-done'], dates = [TODAY, DAYS[2], DAYS[1], DAYS[0]]
+    const differ: unknown[] = []
+    for (const id of asked) for (const d of dates) {
+      const mine = await log.reads.lastSessionSets(PID, id, d), own = await getLastSessionSets(PID, id, d)
+      const key = (xs: typeof own) => JSON.stringify(xs.map(x => [x.set_number, x.weight_kg, x.reps_completed, x.drop_index ?? 0]))
+      if (key(mine) !== key(own)) differ.push([id, d, key(mine), key(own)])
+    }
+    const newest = await log.reads.lastSessionSets(PID, squat.id, TODAY), olderLift = await log.reads.lastSessionSets(PID, 'older-lift', TODAY)
+    check('12h. a lift\'s last session is the one the card\'s own read gives: no drop, no circuit, no warm-up, and the date it was asked for', differ.length === 0 && newest.length === 3 && newest.every(s => s.weight_kg === 60), differ)
+    check('12i. a lift last done before the held weeks, and before a full page of older sets, is still found', olderLift[0]?.weight_kg === 44, olderLift)
+    const broken: Broken = {}
+    db = world(broken, SEED)
+    const cut = await readHeldLog(PID, '2027-01-14T00:00:00.000Z', '2027-02-09T00:00:00.000Z')
+    broken.read = 'exercise_set_logs'
+    const threw = await cut.reads.lastSessionSets(PID, 'old-lift', TODAY, { throwOnFail: true }).then(() => false, () => true)
+    let told = false
+    const quietly = await cut.reads.lastSessionSets(PID, 'old-lift', TODAY, { onFail: () => { told = true } })
+    const hist = await cut.history('Old Lift').then(() => 'answered', () => 'threw')
+    check('12j. the older read failing is a failure, never "not trained": thrown, or said to whoever asked', threw && told && quietly.length === 0 && (await readHeldLog(PID, '2027-01-14T00:00:00.000Z', '2027-02-09T00:00:00.000Z').then(() => 'answered', () => 'threw')) === 'threw', [threw, told, hist])
+  }
+
+  console.log('\n13. Somebody else speaks while the words are being written')
+  {
+    // The writer takes seconds. A message landing in them (the phone's run, or this app's own after a Finish) wins.
+    const facts = { exercise_set_logs: [set(1), set(2)] }
+    const wrote = async (during: (d: FakeDb) => void) => {
+      const d: FakeDb = world({}, facts); d.table('fitness_profiles')[0].notification_switches = { training_time_asked_at: at('08:00') }
+      let asked = 0
+      const res = await turn({ effortGap: gap, speak: { ...speak, write: async () => { asked++; during(d); return { text: null, by: 'fixed', why: 'timeout' } as never } } })
+      return { res, d, asked }
+    }
+    const alone = await wrote(() => {})
+    const raced = await wrote(d => { d.table('coach_moment_log').push({ user_id: PID, moment: 'after', surface: 'phone', chat_message_id: null, sent_at: at('12:00'), answered_at: null, detail: {} }) })
+    check('13a. nobody else spoke: it is said', alone.asked === 1 && alone.res.sent !== null && said(alone.d) === 1, [alone.asked, alone.res.silent])
+    check('13b. somebody did: nothing is said, and the place is given back', raced.asked === 1 && raced.res.silent === 'another_surface' && said(raced.d) === 0 && held(raced.d) === 0, [raced.asked, raced.res.silent, said(raced.d), held(raced.d)])
+  }
 
   console.log(`\n${ran} checks ran, ${failed} failed.`)
   process.exit(failed === 0 ? 0 : 1)

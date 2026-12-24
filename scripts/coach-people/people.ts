@@ -1,0 +1,16 @@
+// THE MOST TELLING OF THE REVIEW'S PEOPLE: each one found something the three written months could not.
+import type { P } from './world'
+
+const MWF = ['Monday', 'Wednesday', 'Friday']
+export const PEOPLE = {
+  moved: { key: 'moved', title: '6am for three weeks, then tells Profile evenings and trains at half six', profile: {}, days: MWF, weeks: 6, hour: '06:00', timeAnswer: 'morning', answer: 0.9, change: { from: '2027-01-25', hour: '18:30', answer: 'evening' } },
+  drifted: { key: 'drifted', title: '6am for three weeks, then half six, and says nothing', profile: {}, days: MWF, weeks: 6, hour: '06:00', timeAnswer: 'morning', answer: 0.9, change: { from: '2027-01-25', hour: '18:30' } },
+  paused: { key: 'paused', title: 'pauses the plan for a fortnight', profile: {}, days: MWF, weeks: 7, hour: '18:00', pause: ['2027-02-01', '2027-02-15'], answer: 0.9 },
+  heavy: { key: 'heavy', title: 'a lifter the app takes for stronger than he is, who says so', profile: {}, days: ['Monday', 'Tuesday', 'Thursday', 'Friday'], weeks: 6, hour: '18:00', strong: 0.7, effortP: 0.9 },
+  mover: { key: 'mover', title: 'moves, deletes and does workouts of his own', profile: {}, days: MWF, weeks: 6, hour: '17:00', moveP: 0.3, own: 0.3, delP: 0.08, shortP: 0.15, answer: 0.8 },
+  pregnant: { key: 'pregnant', title: 'pregnant, and short of the card more often than not', profile: { gender: 'female', age: 31, weight_kg: 72, health_conditions: ['pregnancy'], due_date: '2027-04-12' } as never, days: ['Tuesday', 'Thursday', 'Saturday'], weeks: 5, hour: '09:30', strong: 0.7, shortP: 0.4, answer: 0.9 },
+  walker: { key: 'walker', title: 'the walking plan, some days not done', profile: { start_preference: 'move_more', training_experience: 'beginner', age: 58, activity_level: 'sedentary', fitness_goal: 'fat_loss' } as never, days: ['Monday', 'Wednesday', 'Friday', 'Sunday'], weeks: 6, hour: '10:00', miss: 0.25, answer: 0.9 },
+  quiet: { key: 'quiet', title: 'no notifications, opens the app only to train', profile: {}, days: MWF, weeks: 5, hour: '18:00', phone: false, answer: 0.8 },
+  late: { key: 'late', title: 'trains at quarter to eleven at night', profile: {}, days: MWF, weeks: 4, hour: '22:45', jitter: 5, answer: 0.9 },
+  runner: { key: 'runner', title: 'one lifting day and a 10k goal', profile: { running_goal: '10k', training_experience: 'novice', fitness_goal: 'fat_loss' } as never, days: ['Monday', 'Wednesday', 'Saturday'], weeks: 8, hour: '07:00', timeAnswer: 'morning', answer: 0.9 },
+} satisfies Record<string, P>
