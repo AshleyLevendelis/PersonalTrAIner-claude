@@ -430,10 +430,17 @@ export function reloadApp(): void {
 }
 
 /** What would be lost by signing out now: sets or a plan change made with no signal that have not reached the server. */
-export interface UnsentWork { sets: number; planChange: boolean }
+export interface UnsentWork { sets: number; planChange: boolean; /** Sets from his watch this phone has not saved yet (watchSetsToSave). */ watch?: number }
+
+/** Sets of the watch's still waiting on this phone, before something that would lose them (23 Dec 2026). */
+export function watchSetsBlock(n: number, act: string, then: string): string {
+  return `${n === 1 ? "1 set from your watch isn't" : `${n} sets from your watch aren't`} saved yet, and ${act} would lose ${n === 1 ? 'it' : 'them'}. ` +
+    `Open Exercise and save or dismiss ${n === 1 ? 'it' : 'them'} first, ${then}.`
+}
 
 /** Why a sign-out is refused, or null when it may go ahead. Never with unsent work on the phone: it lives only here. */
 export function signOutBlockedBy(unsent: UnsentWork): string | null {
+  if (unsent.watch) return watchSetsBlock(unsent.watch, 'signing out', 'then sign out')
   if (unsent.sets === 0 && !unsent.planChange) return null
   const what = unsent.sets > 0
     ? `${unsent.sets} set${unsent.sets === 1 ? '' : 's'}${unsent.planChange ? ' and a plan change' : ''}`

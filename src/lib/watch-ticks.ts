@@ -4,6 +4,7 @@
 // build-up row from the watch finds its "Warm-up N" tick, never "Set N".
 // ---------------------------------------------------------------------------
 import type { WatchSet } from './watch-session'
+import { rowForWatchSet } from './watch-placed'
 
 /** The tick's spoken name for a watch set: "Warm-up 2" or "Set 2" (setLabelLong's words). */
 export const watchSetLabel = (s: Pick<WatchSet, 'setNumber' | 'warmup'>) => `${s.warmup ? 'Warm-up' : 'Set'} ${s.setNumber}`
@@ -13,10 +14,12 @@ export const tickNumber = (t: HTMLElement): number | null => { const n = /^Set (
 
 /**
  * The boxes a watch set must fill before its tick is pressed, so the phone saves what he did (his "Adjust reps and
- * weight"): null when the tick already holds his numbers. A bodyweight tick ("BW") takes no weight.
+ * weight"): null when the tick already holds his numbers. A bodyweight tick ("BW") takes no weight, but for a belt's he was
+ * shown on the watch: its BW switch goes off first (`belt`).
  */
-export function watchSetNeedsFill(tick: HTMLElement, s: Pick<WatchSet, 'reps' | 'kg'>): { reps?: string; kg?: string } | null {
-  const want: { reps?: string; kg?: string } = {}
+export function watchSetNeedsFill(tick: HTMLElement, s: Pick<WatchSet, 'reps' | 'kg'>): { reps?: string; kg?: string; belt?: true } | null {
+  const want: { reps?: string; kg?: string; belt?: true } = {}
+  if (s.kg && tick.dataset.nextWeight === 'BW' && tick.dataset.nextAdded === '1') return { belt: true }
   if (s.reps != null && Number(tick.dataset.nextReps) !== s.reps) want.reps = String(s.reps)
   if (s.kg != null && tick.dataset.nextWeight !== 'BW' && Number(tick.dataset.nextWeight) !== s.kg) want.kg = String(s.kg)
   return want.reps != null || want.kg != null ? want : null
@@ -56,7 +59,8 @@ export function tickForWatchSet(root: ParentNode, s: Pick<WatchSet, 'name' | 'se
   const label = watchSetLabel(s)
   for (const row of rows) {
     const ticks = [...row.querySelectorAll<HTMLElement>('[data-set-tick="open"]')]
-    const open = ticks.find(t => t.dataset.nextSet === label) ?? (s.warmup ? undefined : ticks.find(t => tickNumber(t) != null))
+    const n = s.warmup ? null : rowForWatchSet(s, ticks.map(tickNumber).filter(x => x != null))
+    const open = ticks.find(t => (s.warmup ? t.dataset.nextSet === label : n != null && tickNumber(t) === n))
     // A weight still to be typed is typed from the watch's number when it sent one; with none, it waits for him.
     if (open) return open.dataset.nextWeight === '' && s.kg == null ? { state: 'typed' } : { tick: open }
   }

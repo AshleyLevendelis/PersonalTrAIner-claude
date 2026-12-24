@@ -15,7 +15,7 @@
 // ---------------------------------------------------------------------------
 import { effortFromRpe } from '@/lib/lift-effort'
 import { useEffect, useRef, useState } from 'react'
-import { watchKg, watchTodayPayload, watchNowFrom, waitingWatchSets, subscribeWatchSets, dropWatchSets, pendingWatchFinish, type WatchRow, type WatchSet, type WatchDay } from '@/lib/watch-session'
+import { watchKg, watchTodayPayload, watchNowFrom, waitingWatchSets, subscribeWatchSets, dropWatchSets, doneNumbers, pendingWatchFinish, type WatchRow, type WatchSet, type WatchDay } from '@/lib/watch-session'
 import { tickForWatchSet, tickNumber, watchSetNeedsFill, deleteForWatchUndo } from '@/lib/watch-ticks'
 import { useZoneBasisRead, type ZoneFallback } from '@/hooks/useZoneBasis'
 import { readNextSet } from '@/lib/next-set-label'
@@ -23,7 +23,7 @@ import type { WatchCardio } from '@/lib/planned-rounds'
 import { watchRampFor, type WatchRampHeld } from '@/lib/watch-ramp'
 import type { ExerciseSetLog } from '@/lib/types'
 import { useActiveSession } from '@/hooks/useActiveSession'
-import { armWatchPress, noteWatchSaved, noteWatchStart, pendingWatchStart, phoneRestForWatch, phoneStartForWatch, watchSavedIds, watchStartStep, WATCH_START } from '@/lib/watch-sync'
+import { armWatchPress, stampWatchPress, noteWatchSaved, noteWatchStart, pendingWatchStart, phoneRestForWatch, phoneStartForWatch, watchSavedIds, watchStartStep, WATCH_START } from '@/lib/watch-sync'
 import type { WatchOwnToday } from '@/lib/watch-own'
 import { isOwnWatchSet, ownWatchSetStep, ownWorkoutStartedOnWatch } from '@/lib/watch-own-sets'
 import { loadOwnWorkouts, saveOwnWorkout } from '@/lib/own-workout'
@@ -31,7 +31,7 @@ import { ownPlans } from '@/lib/own-workout-plans'
 import { getExerciseId } from '@/lib/exercise-db'
 import { getAppNow } from '@/lib/dev-clock'
 import { noteWatchFinish, heldElsewhereLine } from '@/lib/watch-session'
-import { heldWatchIds, onItsRow, placedWatchSet, placeWatchSet, rowToUndo } from '@/lib/watch-placed'
+import { heldAlready, heldWatchIds, onItsRow, placedWatchSet, placeWatchSet, rowToUndo, takenBack, watchSetTime } from '@/lib/watch-placed'
 import { watchAccountTag } from '@/lib/watch-account'
 import type { UserProfile } from '@/lib/types'
 
@@ -154,7 +154,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
     days: days?.map(d => ({ ...d, rows: d.rows.map(r => withRamp(r, [])) })), now: instead ? null : now,
     finished: instead ? own!.finished || endedOnWatch : finished || endedOnWatch,
     // Read off the sets the counts above are made of, so a set is named the moment it is counted, never before or after.
-    acked: savedTick >= 0 ? [...new Set([...watchSavedIds(today), ...heldWatchIds(today, todayLogs)])] : [], rest: phoneRestForWatch(restEndsAt, restTotalMs, restLabel),
+    acked: savedTick >= 0 ? [...new Set([...watchSavedIds(today), ...heldWatchIds(today, [...todayLogs, ...(own?.done ?? [])])])] : [], rest: phoneRestForWatch(restEndsAt, restTotalMs, restLabel),
     started: instead ? (endedOnWatch ? null : own!.started) : phoneStartForWatch(status, startedAtIso, endedOnWatch),
     // WHOSE SESSION THIS IS (W9): the watch stamps the sets logged against it with this profile, never another.
     ...(profileId ? { account: watchAccountTag(profileId) } : {}) })
@@ -232,18 +232,18 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
           continue
         }
         if (done.includes(w.id)) continue
+        // WHAT HE SAW ON THE WATCH IS WHAT IS SAVED (23 Dec 2026), changed or not. An older watch sends only what he changed;
+        // a row whose weight is still his to fill then takes the weight it was shown (the lead's review of e6b989f, S6).
+        const asSeen = { ...w, ...doneNumbers(w) }
         // SAVED UNDER ITS OWN ID: its row is there.
         const at = placedWatchSet(w.id)
-        if (at && onItsRow(at, todayLogs)) { done.push(w.id); continue }
+        if (heldAlready(w, todayLogs, asSeen.reps, asSeen.kg)) { done.push(w.id); continue }
         // UNDONE ON THE WATCH BEFORE IT REACHED THE LIST: no row of its own, so the set and its undo simply go together.
-        const undoneLater = todays.find(u => u.undo && sameLift(u) && (u.undoes ? u.undoes === w.id : u.at >= w.at && u.setNumber === w.setNumber))
+        const undoneLater = takenBack(w, todays)
         if (undoneLater) { done.push(w.id, undoneLater.id); continue }
         // A set logged after an undo waits until the undo has taken its row off.
         if (todays.some(u => u.undo && u.at <= w.at && sameLift(u) && !done.includes(u.id))) continue
-        // WHAT HE SAW ON THE WATCH IS WHAT IS SAVED (23 Dec 2026), changed or not. An older watch sends only what he changed;
-        // a row whose weight is still his to fill then takes the weight it was shown (the lead's review of e6b989f, S6).
         const shownRow = rows.find(r => (w.exerciseId ? r.id === w.exerciseId : r.name === w.name))
-        const asSeen = { ...w, reps: w.reps ?? w.saw?.reps, kg: w.kg ?? w.saw?.kg }
         const probe = tickForWatchSet(listEl, asSeen)
         const shownKg = shownRow ? watchKg(shownRow) : null
         const ws = 'state' in probe && probe.state === 'typed' && shownKg != null && !w.warmup ? { ...asSeen, kg: shownKg } : asSeen
@@ -268,6 +268,13 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
         const need = watchSetNeedsFill(found.tick, ws)
         if (need) {
           if (filled.current.has(w.id)) { waiting.push({ set: w, why: 'refused' }); continue }
+          // A BELT'S WEIGHT he saw, on a row left at bodyweight here: its BW switch goes off, then its box is filled.
+          if (need.belt) {
+            const bw = document.getElementById(found.tick.dataset.nextWeightBox ?? '')?.parentElement?.querySelector<HTMLElement>('[aria-label="Toggle bodyweight"]')
+            if (!bw) { waiting.push({ set: w, why: 'refused' }); continue }
+            if (!acted) { bw.click(); acted = true; setTimeout(() => setRecheck(n => n + 1), 400) }
+            continue
+          }
           if (!acted) {
             filled.current.add(w.id)
             if (need.reps != null) typeInto(found.tick.dataset.nextRepsBox, need.reps)
@@ -277,7 +284,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
           continue
         }
         // THE REST THIS TICK STARTS IS THE WATCH'S (10 Dec 2026): it ends where the watch's does (watch-sync.ts).
-        if (!acted) { placeWatchSet(w, tickNumber(found.tick) ?? w.setNumber); pressed.current.add(w.id); if (!w.warmup) armWatchPress(w.name); found.tick.click(); acted = true; setTimeout(() => setRecheck(n => n + 1), 1500) }
+        if (!acted) { placeWatchSet(w, tickNumber(found.tick) ?? w.setNumber); pressed.current.add(w.id); if (!w.warmup) armWatchPress(w.name); stampWatchPress(w.name, watchSetTime(w)); found.tick.click(); acted = true; setTimeout(() => setRecheck(n => n + 1), 1500) }
       }
       // SAVED HERE, SAID TO THE WATCH (10 Dec 2026): the ids ride with today's session; the watch stops waiting on them.
       const savedToday = done.filter(id => sets.some(x => x.id === id && x.date === today))
@@ -302,7 +309,8 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   const [ownNeed, setOwnNeed] = useState<NeedYou[]>([])
   const takenToday = (exerciseId: string) => session.logs.filter(l => (l.exercise_id ?? getExerciseId(l.exercise_name)) === exerciseId).map(l => l.set_number)
   const ownSets = sets.filter(x => x.date === today && isOwnWatchSet(x))
-  const ownKey = ownSets.map(x => x.id).join(',')
+  // Looked at again when his workout itself changes: a set waiting for a row goes in once he adds one or takes one off.
+  const ownKey = `${ownSets.map(x => x.id).join(',')}|${ownSets.length ? own?.rows.map(r => `${r.sets}/${r.done}`).join() : ''}`
   useEffect(() => {
     if (!profileId || ownSets.length === 0) { setOwnNeed([]); return }
     const waiting: NeedYou[] = []
@@ -312,8 +320,11 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
       const step = ownWatchSetStep(w, {
         profileId, today, nowIso: getAppNow(profileId).toISOString(), workouts: loadOwnWorkouts(profileId), plans: ownPlans(profileId),
         profile, weekNumber, day: new Date(`${today}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long' }),
-        logOwnSet: session.logOwnSet, deleteSet: session.deleteSet, taken: takenToday,
+        logOwnSet: session.logOwnSet, deleteSet: session.deleteSet, taken: takenToday, logs: session.logs,
       })
+      // Taken back before it could be saved: the two go together.
+      const undo = step.done ? undefined : takenBack(w, ownSets)
+      if (undo) { done.push(w.id, undo.id); continue }
       if (step.done) {
         if (step.workout && !saveOwnWorkout(profileId, step.workout)) { waiting.push({ set: w, why: 'refused', say: "From your watch: couldn't keep it on this phone. Tap its tick in your workout." }); continue }
         if (step.workout) saved = true

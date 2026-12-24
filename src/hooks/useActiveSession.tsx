@@ -25,7 +25,7 @@ import { endBudget, TimedOut } from '@/lib/time-limit'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useDeadlineTick } from './useDeadlineTick'
 import type { RestNext } from '@/lib/session-next'
-import { restForStart, WATCH_REST } from '@/lib/watch-sync'
+import { restForStart, watchPressTime, WATCH_REST } from '@/lib/watch-sync'
 import { getAppNow, getSessionDateContext } from '@/lib/dev-clock'
 import { getActiveMesocycleWeek } from '@/lib/calculations'
 import {
@@ -592,7 +592,8 @@ export function ActiveSessionProvider({
     return result
   }, [refresh])
 
-  const logSet = useCallback((input: SaveSetInput): ExerciseSetLog | null => {
+  const logSet = useCallback((given: SaveSetInput): ExerciseSetLog | null => {
+    const input = { ...given, completedAtIso: given.completedAtIso ?? watchPressTime(given.exerciseName) }
     const result = saveSet(input)
     if (result && practice.current) practice.current.sets.push(input)
     // A REFUSED SET OPENS NOTHING. saveSet returns null when the weight is one

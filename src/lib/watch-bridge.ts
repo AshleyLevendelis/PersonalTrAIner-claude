@@ -29,6 +29,7 @@ import { getTimerPrefs, getTimerRecord, TIMER_CHANGED, WATCH_TIMER_COMMAND, WATC
 import { watchTimerFrom } from './watch-timer'
 import { watchTimerPresets, watchTimerCommand } from './watch-timer-control'
 import { watchAccountTag } from './watch-account'
+import { noteWatchInboxRead } from './watch-caught-up'
 import { alreadyApplied, noteApplied, noteWatchRest, noteWatchStart, phoneTimeOf, WATCH_REST } from './watch-sync'
 
 export interface WatchBridgeAdapter {
@@ -293,9 +294,9 @@ type Ev = Record<string, unknown> & { type?: string; id?: string }
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null)
 const localDate = (ms: number) => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 /** Reps and weight nobody would question; anything else is left out. */
-function believable(e: Ev): { reps?: number; kg?: number } {
-  const reps = num(e.reps), kg = num(e.kg)
-  return { ...(reps != null && reps >= 1 && reps <= 600 ? { reps: Math.round(reps) } : {}), ...(kg != null && kg >= 0 && kg <= 500 ? { kg } : {}) }
+function believable(e: Ev): { reps?: number; kg?: number; added?: number } {
+  const reps = num(e.reps), kg = num(e.kg), added = num(e.added)
+  return { ...(added != null && added >= 0 && added <= 300 ? { added } : {}), ...(reps != null && reps >= 1 && reps <= 600 ? { reps: Math.round(reps) } : {}), ...(kg != null && kg >= 0 && kg <= 500 ? { kg } : {}) }
 }
 const EFFORTS: readonly EffortKey[] = ['easy', 'steady', 'hard']
 
@@ -560,6 +561,7 @@ export function startWatchBridge(context: () => WatchContext | null): () => void
         again = false
         const ctx = context()
         const a = await watchBridgeAdapter()
+        if (ctx && !a) noteWatchInboxRead(ctx.profileId) // no link to a watch on this phone: nothing to hear
         if (!a || !ctx) return
         const owner = await ownerTagNow(ctx)
         await tellWatchSignedIn(ctx.profileId, Date.now(), owner)
@@ -578,6 +580,7 @@ export function startWatchBridge(context: () => WatchContext | null): () => void
         // ANOTHER LOGIN'S are confirmed away, so thrown away: one person per phone (his ruling 21 Dec 2026).
         const tag = watchAccountTag(ctx.profileId), at = Date.now()
         if (confirm) { await a.ack!(idsToConfirm(raw, tag, at, owner)); noteHeld(setsHeldForAnotherProfile(raw, tag, at, owner)) }
+        if (!again) noteWatchInboxRead(ctx.profileId)
         await retryWaitingFills(ctx)
       } while (again && !stopped)
     } catch { /* tried again on the next signal */ } finally { running = false }

@@ -14,6 +14,7 @@ import { couldNot, targetsMoved, mealsDrifted, type TargetMoveCause } from '@/li
 import { useState, useEffect, useRef, lazy, Suspense, useMemo } from 'react'
 import { isPhoneApp } from '@/lib/steps-store'
 import { keepExerciseLive } from '@/lib/watch-sync'
+import { watchSetsToSave } from '@/lib/watch-session'
 import { watchLastSeen, WATCH_SEEN } from '@/lib/watch-seen'
 import { lazyWithReload, isChunkLoadError, reloadOnce } from '@/lib/chunk-reload'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
@@ -94,7 +95,7 @@ import type { AppliedReforecast } from '@/lib/reforecast'
 import { getRevealSpeed, saveRevealSpeed, DEFAULT_REVEAL_SPEED, type RevealSpeed } from '@/lib/reveal-speed-store'
 import { readBootSnapshot, saveBootSnapshot, clearBootSnapshot, type BootSnapshot } from '@/lib/boot-cache'
 import { clearKeptWeeks } from '@/lib/week-read-cache'
-import { ensureSignedIn, claimProfile, hasClaimedOnThisPhone, markClaimedOnThisPhone, shouldAskForEmail, findOwnedProfileId, describeSignInFailure, AUTH_LINK_AT_LOAD, reloadApp } from '@/lib/auth'
+import { ensureSignedIn, claimProfile, hasClaimedOnThisPhone, markClaimedOnThisPhone, shouldAskForEmail, findOwnedProfileId, describeSignInFailure, AUTH_LINK_AT_LOAD, reloadApp, watchSetsBlock } from '@/lib/auth'
 import { SetNewPasswordScreen } from '@/components/SetNewPasswordScreen'
 import { rebuildFromCurrentWeek, rebuildKeepFor, detectPlanInvalidation, type PlanInvalidation } from '@/lib/plan-invalidation'
 import { DUE_DATE_REBUILD_WORDS } from '@/lib/due-date-words'
@@ -3731,6 +3732,7 @@ function App() {
       localStorage.removeItem('fitplan_watch_sets')
       // A watch End waiting for the OLD plan's session: never finishes the new plan's.
       localStorage.removeItem('fitplan_watch_finish')
+      localStorage.removeItem('fitplan_watch_close')
       // ...nor a watch's weights start, its rests, or the ids saved for it (10 Dec 2026, watch-sync.ts).
       localStorage.removeItem('fitplan_watch_start')
       localStorage.removeItem('fitplan_watch_rest')
@@ -4278,6 +4280,12 @@ function App() {
             <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => setAccountNotice(null)}>OK</Button>
           </div>
         )}
+        {/* SETS FROM HIS WATCH FROM AN EARLIER DAY, saved to that day and said (23 Dec 2026), at the top of whichever page he is on. */}
+        {isPhoneApp() && profile?.id && (
+          <Suspense fallback={null}>
+            <WatchLate ready={planReady} bar={activeTab === 'chat' ? 'chat-header' : groceryFullScreen ? 'grocery-topbar' : null} profileId={profile.id} profile={poolProfile ?? profile} mesocycle={mesocycle} planCreatedAt={mesocycleCreatedAt ?? profile.created_at} onSaved={() => { setLogsVersion(v => v + 1); bumpCoachData() }} />
+          </Suspense>
+        )}
         {/* M29, 9 Oct 2026. This sat in the page's flow ABOVE the tabs, so a
             failed swap mid-session printed its sentence a screen and a half
             above the tap and the person saw nothing happen; it then followed
@@ -4305,12 +4313,6 @@ function App() {
             </button>
           </InsightBanner>
           </div>
-        )}
-        {/* SETS FROM HIS WATCH FROM AN EARLIER DAY, saved to that day and said (23 Dec 2026), whichever tab he is on. */}
-        {isPhoneApp() && profile?.id && (
-          <Suspense fallback={null}>
-            <WatchLate ready={planReady} profileId={profile.id} profile={poolProfile ?? profile} mesocycle={mesocycle} planCreatedAt={mesocycleCreatedAt ?? profile.created_at} onSaved={() => { setLogsVersion(v => v + 1); bumpCoachData() }} />
-          </Suspense>
         )}
         {/* HER DUE DATE REBUILT THE PLAN (his ruling 11 Dec 2026): one line, over every screen (Profile's sheet too, where
             the change is usually made), with Undo, or Try again when it failed. */}
@@ -4690,6 +4692,11 @@ function App() {
                 </p>
               ))}
             </div>
+          )}
+          {newPlanConfirmOpen && watchSetsToSave() > 0 && (
+            <p className="rounded-lg bg-[color:var(--role-warn-bg)] px-3 py-2.5 text-[0.8125rem] text-[color:var(--role-warn-text)]" data-testid="new-plan-watch-sets">
+              {watchSetsBlock(watchSetsToSave(), 'a new plan', 'then start again')}
+            </p>
           )}
           <DialogFooter className="gap-2 sm:gap-2">
             <Button variant="outline" onClick={() => setNewPlanConfirmOpen(false)} disabled={newPlanResetting}>

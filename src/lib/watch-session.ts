@@ -104,6 +104,8 @@ const watchExercise = (r: WatchRow, done: number, warmDone: number) => ({
   ...(r.askEffort ? { askEffort: true } : {}),
   ...(r.felt ? { felt: r.felt } : {}),
   ...(r.part ? { part: r.part } : {}),
+  // WHAT HANGS FROM THE BELT, as the screen says it ("BW + 10 kg"; 0 for none): it comes back with the set (`saw`).
+  ...(/^BW\b/.test(watchLoadText(r)) ? { added: r.addedLoadKg ?? 0 } : {}),
   // No number in the plan ("Choose by feel") on kit that takes one: the watch still lets him set the weight.
   ...(watchKg(r) == null && takesAWeight(r) ? { weighable: true } : {}),
   // THE BUILD-UP, before Set 1 (his gym report 1 Dec 2026: "deadlifts went straight to my working sets on the watch").
@@ -198,7 +200,7 @@ export interface WatchSet {
   reps?: number
   kg?: number
   /** The numbers on the watch's screen as he tapped, changed or not (23 Dec 2026): what is saved. Absent from an older watch. */
-  saw?: { reps?: number; kg?: number }
+  saw?: { reps?: number; kg?: number; /** The belt's weight on a bodyweight lift; 0 for none. */ added?: number }
   /** "Undo set N" on the watch: the set comes off the queue, or off today's list if the phone already saved it. */
   undo?: boolean
   /** ...and the id of the set it takes back; absent from an older watch, which names it by number alone. */
@@ -238,6 +240,15 @@ export function queueWatchSet(s: WatchSet): void {
   const all = waitingWatchSets()
   if (all.some(x => x.id === s.id)) return
   write([...all, s].sort((a, b) => a.at - b.at))
+}
+
+/** THE NUMBERS A SET IS SAVED AT: what he changed, else what was on the watch's screen (an older watch sends only the first). */
+export const doneNumbers = (s: WatchSet): { reps?: number; kg?: number } => ({ reps: s.reps ?? s.saw?.reps, kg: s.kg ?? s.saw?.kg ?? s.saw?.added })
+
+/** THE WATCH'S SETS WAITING ON THIS PHONE: what a sign-out or a new plan would lose. One he has taken back is not waiting. */
+export function watchSetsToSave(): number {
+  const all = waitingWatchSets()
+  return all.filter(s => !s.undo && !s.effort && !s.warmup && !all.some(u => u.undoes === s.id)).length
 }
 
 /** Taken off once saved, or once he dismisses it. */

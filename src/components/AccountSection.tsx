@@ -7,6 +7,7 @@ import {
 } from '@/lib/auth'
 import { getSyncState } from '@/lib/set-log-store'
 import { hasKeptPlanWeeks } from '@/lib/mesocycle-persistence'
+import { watchSetsToSave } from '@/lib/watch-session'
 import { AttachEmailForm, savedAccountLine } from '@/components/EmailPrompt'
 import { SignInScreen } from '@/components/SignInScreen'
 
@@ -64,7 +65,7 @@ function SavedAccount({ email }: { email: string }) {
   const [error, setError] = useState<string | null>(null)
   const signOut = async () => {
     setBusy(true); setError(null)
-    const result = await signOutOfThisPhone({ sets: getSyncState().queuedCount, planChange: hasKeptPlanWeeks() })
+    const result = await signOutOfThisPhone({ sets: getSyncState().queuedCount, planChange: hasKeptPlanWeeks(), watch: watchSetsToSave() })
     if (!result.ok) { setBusy(false); setError(result.error ?? "That didn't work."); return }
     reloadApp()
   }

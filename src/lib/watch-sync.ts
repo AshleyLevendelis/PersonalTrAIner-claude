@@ -79,7 +79,7 @@ const SAVED_KEY = 'fitplan_watch_saved'
 /** The watch's sets this phone is done with, by id: saved (that day's, or an earlier day's saved late), taken back, dismissed. */
 export function noteWatchSaved(date: string, ids: readonly string[]): void {
   if (!ids.length) return
-  const next = [...saved().filter(([, id]) => !ids.includes(id)), ...ids.map((id): [string, string] => [date, id])].slice(-200)
+  const next = [...saved().filter(([, id]) => !ids.includes(id)), ...ids.map((id): [string, string] => [date, id])].slice(-600)
   try { localStorage.setItem(SAVED_KEY, JSON.stringify(next)) } catch { /* sent again, and found saved again */ }
 }
 
@@ -87,9 +87,11 @@ function saved(): [string, string][] {
   try { const v = JSON.parse(localStorage.getItem(SAVED_KEY) ?? '[]'); return Array.isArray(v) ? v : [] } catch { return [] }
 }
 
-/** ...of the three days up to `today`: what the watch is told, an earlier day's too, so it stops sending those. */
+/** HOW LONG THE WATCH KEEPS A SET THE PHONE HAS NOT SPOKEN FOR (WatchSync.FORGET_AFTER_MS), so how long this phone goes on saying it has it. */
+const WATCH_KEEPS_DAYS = 14
+/** ...of the days the watch may still hold up to `today`: what it is told, so it stops waiting on them. */
 export function watchSavedIds(today: string): string[] {
-  const from = new Date(Date.parse(`${today}T12:00:00Z`) - 3 * 86_400_000).toISOString().slice(0, 10)
+  const from = new Date(Date.parse(`${today}T12:00:00Z`) - WATCH_KEEPS_DAYS * 86_400_000).toISOString().slice(0, 10)
   return saved().filter(([d]) => d >= from && d <= today).map(([, id]) => id)
 }
 
@@ -150,6 +152,16 @@ export function noteWatchRest(r: WatchRest, now = Date.now()): void {
 let armed: { name: string; at: number } | null = null
 /** The Exercise list is about to press a watch set's tick: the rest that tick starts is the watch's. */
 export function armWatchPress(name: string, now = Date.now()): void { armed = { name, at: now } }
+
+let pressed: { name: string; at: number; iso: string } | null = null
+/** ...and the set it saves was done when he tapped the watch, not when this phone got to it (23 Dec 2026). */
+export function stampWatchPress(name: string, iso: string, now = Date.now()): void { pressed = { name, at: now, iso } }
+/** That moment, for the set being saved now; undefined for one of the phone's own. Used once. */
+export function watchPressTime(name: string, now = Date.now()): string | undefined {
+  const p = pressed
+  pressed = null
+  return p && p.name === name && now - p.at <= PRESS_WINDOW_MS ? p.iso : undefined
+}
 
 /**
  * The rest a tick the list pressed for the watch should run: the watch's end and length, or null for the phone's own
