@@ -287,6 +287,41 @@ and that message takes the day's `before` place at any hour. If the app stays sh
 
 ---
 
+### Changed after the independent review (23 Dec 2026; these win over everything above)
+
+The reviewer ran 29 invented people for weeks through the real code. What they found, and what holds now:
+
+1. **The newest word on training time wins.** An answer on Profile or in the chat is overruled only by sessions after it.
+   With no answer, two sessions in a row at a new hour make the time *unsettled* (nothing is called "not logged" on it) and
+   three make it the new hour. The server lets an answer newer than the packet win too.
+2. **A pause he chose is no lapse.** Its dates are kept in `notification_switches.paused_spans`, in the same write as the
+   pause; no session, quiet day, missed session or week count exists inside them.
+3. **A point's state is the thing itself, never the calendar.** "Too hard" had the week's Monday for its state, a resting
+   heart rate the night its run began: each said itself again word for word. All of them are constant now, so a fortnight
+   passes. "Too hard" needs three marks over two sessions or more, and names the lifts.
+4. **He is judged on the card he was shown** (`rowsShown`), never on the printed plan; a card that could not be worked out
+   judges nothing.
+5. **When no set reached the range, the weight is the matter.** A lighter one (the app's own reading of his best set, where
+   the next card still stands above it), or an easier version where even his best set was two thirds of the reps or less,
+   each with a button; else one more rep on the first set. "Back to N" only where he has done N at that weight. Pregnant,
+   or health not read: no word of a shortfall.
+6. **One point, one message.** The note after a session and the next heads-up share a point (`<lift>/next`). The heads-up
+   then leads with another lift of the day that is on the move, or stays quiet. The lighter week is one point for both.
+7. **Who heard too little:** with no notifications the heads-up is in the app all day until the first set; somebody who
+   trains late hears from 8pm; a finished plan is said once, with the next one a tap away; a runner hears when the running
+   stretch grows, the first run with no walking, the harder run and the longest in a month. Every one of those is in the
+   plan or the log already; pace is not, and is not said.
+8. **Fewer pairs:** nothing else from four hours before the usual time until the session is logged, or while a session is
+   under way; the week waits for that day's session; the ledger is read once more after the words are written, on both
+   sides, so a Finish in those seconds gives one message.
+9. **The log is read once a visit** (`coach-log.ts`), by `completed_at`. The first build asked `exercise_set_logs` for a
+   `date` column that no migration ever made: the live database would have refused it and the app would never have spoken.
+   Every fake had the column. The fakes now refuse what the migrations do not have.
+10. **More to notice, not more filler:** each frequent message has three to seven shapes that differ in what they lead with.
+    A range wider than six reps is never quoted ("at least 6").
+
+---
+
 ## 3. The facts, in order
 
 Safety is not a message: the red-flag quiet is silence plus its one check-in. One finding is picked: the first below that

@@ -2,6 +2,34 @@
 
 Newest first. One line each.
 
+- [ ] **COACH MESSAGES, WHAT THE INDEPENDENT REVIEW FOUND, FIXED 23-24 Dec 2026 on `claude/coach-messages`. NOT merged, not
+  deployed.** A reviewer ran 29 invented people for weeks through the real code and said "not good to merge".
+  THE WORST ONE NOBODY HAD SEEN: the app's half asked the set log for a `date` column that no migration ever made. The live
+  database refuses that read, a refused read is silence, so in the open app the coach would never have spoken nor sent a
+  fact ahead. Every fake carried the column, 41 checks and four simulated weeks passed on it. **A fake must refuse what the
+  database refuses, columns included**: both fakes now do, off the migrations themselves.
+  FIXED, his complaints first. *The same point twice*: 111 of 340 heads-ups led with the number the last note gave; the two
+  share a point now, and the heads-up leads with another lift on the move or stays quiet: 0 of 304. *Word-for-word repeats
+  in a fortnight*: 9, now 0 ("too hard" and a raised resting heart rate had a state read off the calendar; every state is the
+  thing itself, held by a check that asks each on several days). *The same shape*: the twelve commonest covered 39% of
+  messages, now 27%, and a third of that in one person's own weeks. *A new training time*: the newest word wins. *A pause*:
+  its dates are kept. *Judged on the card he was shown*, never the print. *A weight too heavy*: a lighter one or an easier
+  version, never "one more rep". *Pregnant*: no shortfall is mentioned. *Heard too little*: no notifications, late trainers,
+  a finished plan, runners.
+  WHY FIVE "NEXT TIME" WEIGHTS DISAGREED: three asked the plan as it stood before the forecast that the same session
+  triggers; it now asks the plan that will be there. Two were the reviewer's own copy of that forecast, short of one rule.
+  What is left (5 of 723) follows weeks away, a moved or a deleted session, which nobody could know.
+  READS: 68 an open and 251 at most, again every ten minutes; now 11, 34 at most (a session finished in a block with a
+  build-up, asked lift by lift), and 3 for the same visit later.
+  CSCS BASIS (mine). *A lighter weight* is the app's own reading of his best set in today's reps, offered only under what the
+  next card would already give: load is set by the reps it allows, and repeating a set at 1 of 8 trains neither. *An easier
+  version* where even his best set was two thirds of the reps or less (half, on a belt, where taking weight off is the easier
+  version): 9 of 10 is one rep to find, 2 of 10 is the wrong lift for now. *"Too hard"* needs three marks over two sessions:
+  one bad day is a bad day. *Before a lighter week* nothing says "and the weight goes up". *Runs*: minutes, rounds and the
+  longest in thirty days only, no pace; the first run with no walking is the milestone the plan builds to.
+  THE CHECKS: `test:coach-people` (new, ten of those people, about 40 seconds): every message held against the log and the
+  cards. NOT DONE: a runner hears nothing after an ordinary run (the log holds nothing new about one); the box beside a set
+  that fell still shows the card's full range.
 - [ ] **COACH MESSAGES THAT COACH, BUILT 22-23 Dec 2026 on `claude/coach-messages` (all nine steps of
   `docs/plans/coach-messages-that-coach.md`). NOT merged, not deployed.** His brief of 22 Dec: the messages feel preset and
   repeat, the next comes when the last was not answered, they ask about a workout that has not happened. "I want it to

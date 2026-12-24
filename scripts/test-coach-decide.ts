@@ -292,6 +292,9 @@ console.log('\n5b. A pause they chose is not a lapse')
   check('the day they resume: no comeback, no open door, no welcome back', ['08:00', '10:00', '12:30', '19:00'].every(t => ['nothing'].includes(back(t))), ['08:00', '10:00', '12:30', '19:00'].map(t => back(t)))
   check('...where the same days with no pause on record are a lapse', back('12:30', { switches: {} }) !== 'nothing')
   check('...and yesterday\'s session, inside it, is not "not logged"', back('12:30', { findings: [fact('not_logged', 'other', { forDate: YESTERDAY, subject: 'session' })] }) === 'not_time' && got(state('12:30', { days: { [YESTERDAY]: { session: true, logged: false } }, findings: [fact('not_logged', 'other', { forDate: YESTERDAY, subject: 'session' })] })) === 'not_logged')
+  // Resumed on Friday the 11th with nothing planned until Tuesday: the sessions inside the pause are not where a lapse began.
+  const since = { switches: withPauseEnded({}, FROM, '2026-12-11'), plannedPast: ['2026-12-02', '2026-12-04', '2026-12-07', '2026-12-09'], days: {} }
+  check('four days after it, no session since: still no comeback', back('12:30', since) === 'nothing' && back('12:30', { ...since, switches: {} }) !== 'nothing', [back('12:30', since), back('12:30', { ...since, switches: {} })])
   // Missed Friday the 27th, paused Tuesday the 1st to the 15th: three quiet days before the pause, and the first after it is the fourth.
   check('quiet days either side of it are counted, its own are not', daysCounted('2026-11-27', '2026-12-16', pausedSpans(spans)) === 5 && daysCounted('2026-11-27', '2026-12-16', []) === 19)
   check('away ten days besides the pause, they are welcomed back', back('12:30', { lastActivityDate: '2026-11-21' }) === 'welcome_back' && back('12:30', { lastActivityDate: '2026-11-22' }) !== 'welcome_back')
@@ -353,8 +356,8 @@ console.log('\n8a. Asked after once, not after every one')
   const miss = (more: Partial<DecideState> = {}) => got(state('12:30', { days: { [YESTERDAY]: { session: true, logged: false } }, findings: [fact('not_logged', 'other', { forDate: YESTERDAY, subject: 'session', state: YESTERDAY })], ...more }))
   const asked = (date: string) => ({ sent: [sent('other', date, '12:00', { point: 'session/not_logged', state: addDays(date, -1), answeredAt: 1 })] })
   check('a second session not logged inside the week is not asked about', miss(asked('2026-12-09')) === 'said' && miss(asked('2026-12-08')) === 'not_logged')
-  const today = (unsettled?: boolean) => got(state('10:30', { days: { [TODAY]: { session: true, logged: false } }, usual: { Tuesday: { min: 360, basis: 'learnt', ...(unsettled ? { unsettled } : {}) } }, findings: [fact('not_logged', 'other', { forDate: TODAY, subject: 'session' })] }))
-  check('"isn\'t logged yet" never from an hour that has just changed', today() === 'not_logged' && today(true) !== 'not_logged')
+  const today = (surface: 'phone' | 'chat', unsettled?: boolean) => got(state('10:30', { surface, days: { [TODAY]: { session: true, logged: false } }, usual: { Tuesday: { min: 360, basis: 'learnt', ...(unsettled ? { unsettled } : {}) } }, findings: [fact('not_logged', 'other', { forDate: TODAY, subject: 'session' })] }))
+  check('"isn\'t logged yet" never from an hour that has just changed', today('phone') === 'not_logged' && today('phone', true) === 'not_time' && today('chat', true) !== 'not_logged', [today('phone'), today('phone', true), today('chat', true)])
 }
 
 console.log('\n8b. News, not a template')

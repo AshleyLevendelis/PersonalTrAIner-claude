@@ -1943,19 +1943,26 @@ that has not happened. "I want it to give real coaching and real value."
   (Around my sessions); "Lots" is gone and reads as Normal. Every limit is a constant in `coach-decide.ts`, and Profile's
   sentence is written from them. Never on the phone before 8am or after 9pm.
 - **Timed by the usual training time learnt from his logs** (the middle of 3 or more, by weekday), else his answer to one
-  question, asked once by the coach. Not known is never assumed: no "how was it", no "you missed it". **Setup's
+  question, asked once by the coach. **The newest word wins** (the lead's review, 23 Dec 2026): an answer beats every older
+  session; two sessions at a new hour make the time unsettled, three make it the new one. Not known is never assumed: no "how was it", no "you missed it". **Setup's
   `preferred_time: 'morning'` was never asked and nothing reads it**, the coach's own facts included.
 - **The same point about the same lift is not made twice in 14 days** unless it changed (`pointSaid`), nor the same shape of
   sentence twice running.
 - **One session is stated; only a pattern makes an offer**, and any change to the plan is a tap. Never a comment on form in a
   session, a diagnosis, or guilt. Sleep and heart rate stay on the phone: such a message comes in the open app only.
+- **After the independent review, 23 Dec 2026 (CSCS mine; basis in BACKLOG)**: a point's STATE is the thing itself, never the
+  calendar (a new finding's state must be the same on two days with the same log); a note after a session and the next
+  heads-up share one point, so the heads-up leads with another lift or stays quiet; a set is judged on the card he was
+  shown; no set in the range is answered with a lighter weight or an easier version, never "one more rep"; pregnant or
+  health not read, no shortfall is mentioned; a pause he chose keeps its dates and is no lapse. **THE LOG IS READ OFF COLUMNS
+  THE MIGRATIONS MADE**: `exercise_set_logs` has no `date`; the fakes now refuse a column nobody made (`schema-columns.ts`).
 - **ONE DECISION FOR BOTH SURFACES** (`coach-decide.ts`, words `coach-says.ts`, both synced): never a second copy. The app
   works out the facts (`coach-findings.ts`, the screens' own readers) and sends them ahead (`coach-packet.ts`).
 - **The coach knows what was said for it**: it answers from the message's fact with its own tools, never says it back, and
   never promises a message. "I did 8, not 5" changes that one set and nothing else, with an Undo (`one-set-correction.ts`).
 `test:coach-decide`, `test:usual-time`, `test:coach-findings`, `test:coach-says`, `test:coach-app`, `test:coach-answers`,
 `test:reach-out`, `test:reminder-writer`, `test:coach-month` (his eleven checks over four simulated weeks; read them:
-`npm run sim:coach-messages`), `verify:coach-messages`, `verify:coach-answers`, `verify:chat-own-messages`. Needs migration
+`npm run sim:coach-messages`), `test:coach-people` (ten invented people, every message held against the log and the cards), `verify:coach-messages`, `verify:coach-answers`, `verify:chat-own-messages`. Needs migration
 20261222120000 and the `coach-reach-out` and `chat-gemini` deploys, in that order after the app, and an exam run.
 
 ### His ruling of 20 Dec 2026, sport classes
