@@ -32,7 +32,8 @@ const { loadOwnWorkouts, saveOwnWorkout } = await import('../src/lib/own-workout
 const { __resetForTests } = await import('../src/lib/set-log-store')
 const heard = await import('../src/lib/watch-caught-up')
 const { applyWatchEvents, forThisAccount } = await import('../src/lib/watch-bridge')
-const { signOutBlockedBy, watchSetsBlock } = await import('../src/lib/auth')
+const { signOutBlockedBy } = await import('../src/lib/auth')
+const { watchSetsAtRisk, watchSetsToSave } = await import('../src/components/WatchSetsAtRisk')
 type WatchSet = import('../src/lib/watch-session').WatchSet
 type Row = Record<string, unknown>
 
@@ -122,6 +123,9 @@ console.log('\n3. What the line says')
   r = await run()
   check('3d. one taken back is not counted, nor a build-up row, which is saved all the same', says(r).join() === '1 set from your watch saved to Monday' && rows().join() === [`${SQUAT} 1: 60 x 8`, `${SQUAT} w1: 40 x 8`].sort().join() && r.days[0].warm === 1, { says: says(r), rows: rows() })
   check('3e. ...how it felt is on its last set', db.exercise_set_logs.find(l => !l.is_warmup)?.rpe != null)
+  reset({ workout_sessions: [session0()], exercise_set_logs: three.slice(0, 1) })
+  queue(set(SQUAT, 1, at(18, 30), { saw: { reps: 7, kg: 60 } }), set(SQUAT, 2, at(18, 31), { undo: true }))
+  check('3d2. an older watch\'s Undo, by number, of one written a moment before: neither there nor said', says(await run()).length === 0 && rows().join() === `${SQUAT} 1: 60 x 8`, rows())
   reset(); queue(set(SQUAT, 1, at(17, 50), { warmup: true, saw: { reps: 8, kg: 40 } }))
   check('3f. only a build-up row: said as one', says(await run()).join() === '1 warm-up from your watch saved to Monday')
   reset(); queue(set('Zercher Squat', 1, at(18), { saw: { reps: 8, kg: 40 } }))
@@ -152,6 +156,14 @@ console.log('\n4. The day is closed')
   queue(set(SQUAT, 1, at(18), { saw: { reps: 8, kg: 60 } }))
   const r = await run()
   check('4f. a day that cannot be read waits, and nothing is written', r.waiting === 1 && rows().length === 0 && session.waitingWatchSets().length === 1, r)
+  reset({ workout_sessions: [session0()], exercise_set_logs: [logged(SQUAT, 1, 60, 8, at(18, 2))] }); g.__failRead = (t: string) => t === 'exercise_set_logs'
+  queue(set(SQUAT, 1, at(18, 30), { saw: { reps: 7, kg: 60 } })); const half = await run()
+  check('4g. ...nor one whose sets alone cannot be read: it would write over them', half.waiting === 1 && rows().join() === `${SQUAT} 1: 60 x 8`, rows())
+  reset(); queue(set(SQUAT, 1, at(18, 3), { saw: { reps: 8, kg: 60 } })); end(19); g.__failWrite = (t: string) => t === 'workout_sessions'
+  await run(); const open = !day(); g.__failWrite = undefined
+  for (const i of (await import('../src/lib/set-log-store')).getDeadLetterItems()) (await import('../src/lib/set-log-store')).retryDeadLetterItem(i.clientId)
+  await run()
+  check('4h. ...and one the server would not take yet is closed once it does', open && rows().length === 1 && day()?.is_completed === true, { open, day: day(), rows: rows() })
 }
 
 console.log('\n5. Undo leaves the day as it was')
@@ -180,6 +192,9 @@ console.log('\n6. A phone that lost its own record')
   let r = await run()
   check('6a. the same sets sent again are the same sets', rows().length === 3 && says(r).length === 0 && session.waitingWatchSets().length === 0, rows())
   check('6b. ...and the watch is told so', s.every(x => sync.watchSavedIds(TODAY).includes(x.id)))
+  db.exercise_set_logs[0].reps_completed = 5; queue(s[0]); await run()
+  check('6b2. ...one he has corrected on the phone since is still that set', rows().length === 3, rows())
+  db.exercise_set_logs[0].reps_completed = 8
   wipe(); queue(set(SQUAT, 3, at(18, 5), { saw: { reps: 7, kg: 60 } }))
   r = await run()
   check('6c. another set done the same second at other numbers is another set', rows().length === 4, rows())
@@ -211,9 +226,14 @@ console.log('\n7. A workout of his own, by the same rules')
   check('7f. the plan\'s hard stop holds, and says why', /^1 set from your watch wasn't saved\. Dumbbell Bench Press: 400 kg is over/.test(says(await run()).join()), says(await run()))
   reset(before()); saveOwnWorkout(PID, own()); end(18); await run()
   check('7g. an End for a day with none of the watch\'s sets in it does not finish it', loadOwnWorkouts(PID)[0].finishedAtIso == null)
-  reset(before()); saveOwnWorkout(PID, own()); queue(a); await run(); const kept = [...store.entries()].filter(([k]) => /own_workouts/.test(k))
-  store.clear(); __resetForTests(); kept.forEach(([k]) => store.set(k, JSON.stringify([own()]))); queue(a); await run()
-  check('7h. its record gone and the set sent again: ticked as it was, never logged twice', card() === '22x8 20x8 -' && rows().length === 2, { card: card(), rows: rows() })
+  // The phone wiped: the saved workout comes back with his account, the one he did does not; his set is in the day's log.
+  const { saveOwnPlan } = await import('../src/lib/own-workout-plans')
+  const plan = { id: 'hotel', name: 'Hotel', onDates: [MON], updatedAt: START, items: [{ kind: 'lift' as const, key: 'a', name: DB, exerciseId: getExerciseId(DB), sets: 3, reps: '8', weight: '20', restSeconds: 90 }] }
+  reset({ workout_sessions: [session0()] }); saveOwnPlan(PID, plan, START); const a1 = mine(1, at(17, 20), { kg: 22, saw: { reps: 8, kg: 22 } }); queue(a1); await run()
+  store.clear(); __resetForTests(); saveOwnPlan(PID, plan, START); queue(a1); await run()
+  check('7h. its record gone and the set sent again: ticked as it was, never logged twice', card() === '22x8 - -' && rows().join() === `${DB} 1: 22 x 8`, { card: card(), rows: rows() })
+  reset(before()); placed.placeWatchSet(a1, 2)
+  check('7i. the plan\'s own set of the same lift is never taken for his workout\'s', placed.heldWatchIds(MON, [{ exercise_id: getExerciseId(DB), exercise_name: DB, set_number: 2 } as never]).length === 0 && placed.heldWatchIds(MON, [{ exercise_id: 'own:hotel:0', exercise_name: '', set_number: 2 } as never]).join() === a1.id)
 }
 
 console.log('\n8. What the watch is told, and what would be lost')
@@ -225,9 +245,9 @@ console.log('\n8. What the watch is told, and what would be lost')
   check('8b. ...the watch\'s own fourteen', /FORGET_AFTER_MS = 14 \* 24 \* 3600_000L/.test(java))
   const x = set(SQUAT, 1, at(18)), y = set(SQUAT, 2, at(18, 1))
   queue(x, y, set(SQUAT, 2, at(18, 2), { undo: true, undoes: y.id }), set(SQUAT, 0, at(18, 3), { effort: 'easy' }), set(SQUAT, 1, at(17), { warmup: true }))
-  check('8c. the sets waiting here are counted, one taken back left out', session.watchSetsToSave() === 1, session.watchSetsToSave())
-  check('8d. a sign-out says so, before anything of the phone\'s own', signOutBlockedBy({ sets: 0, planChange: false, watch: 2 }) === "2 sets from your watch aren't saved yet, and signing out would lose them. Open Exercise and save or dismiss them first, then sign out." && signOutBlockedBy({ sets: 0, planChange: false, watch: 0 }) == null)
-  check('8e. ...and a new plan', watchSetsBlock(1, 'a new plan', 'then start again') === "1 set from your watch isn't saved yet, and a new plan would lose it. Open Exercise and save or dismiss it first, then start again.")
+  check('8c. the sets waiting here are counted, one taken back left out', watchSetsToSave() === 1, watchSetsToSave())
+  check('8d. a sign-out says so, before anything of the phone\'s own', signOutBlockedBy({ sets: 1, planChange: false, watch: watchSetsAtRisk('signing out', 'then sign out', 2) }) === "2 sets from your watch aren't saved yet, and signing out would lose them. Open Exercise and save or dismiss them first, then sign out." && signOutBlockedBy({ sets: 0, planChange: false, watch: watchSetsAtRisk('signing out', 'then sign out', 0) }) == null)
+  check('8e. ...and a new plan', watchSetsAtRisk('a new plan', 'then start again') === "1 set from your watch isn't saved yet, and a new plan would lose it. Open Exercise and save or dismiss it first, then start again.")
   // The belt, over the link; and what is sent to the watch.
   store.delete('fitplan_watch_sets')
   await applyWatchEvents(forThisAccount([], PID).concat([{ type: 'set', id: 'belt', date: TODAY, exerciseId: 'pull_ups', name: PULL, setNumber: 1, at: 1, saw: { reps: 6, added: 10 } }]), { profileId: PID, body: { weightKg: 80, age: 35, gender: null } })

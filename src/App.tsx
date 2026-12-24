@@ -14,7 +14,6 @@ import { couldNot, targetsMoved, mealsDrifted, type TargetMoveCause } from '@/li
 import { useState, useEffect, useRef, lazy, Suspense, useMemo } from 'react'
 import { isPhoneApp } from '@/lib/steps-store'
 import { keepExerciseLive } from '@/lib/watch-sync'
-import { watchSetsToSave } from '@/lib/watch-session'
 import { watchLastSeen, WATCH_SEEN } from '@/lib/watch-seen'
 import { lazyWithReload, isChunkLoadError, reloadOnce } from '@/lib/chunk-reload'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
@@ -95,7 +94,7 @@ import type { AppliedReforecast } from '@/lib/reforecast'
 import { getRevealSpeed, saveRevealSpeed, DEFAULT_REVEAL_SPEED, type RevealSpeed } from '@/lib/reveal-speed-store'
 import { readBootSnapshot, saveBootSnapshot, clearBootSnapshot, type BootSnapshot } from '@/lib/boot-cache'
 import { clearKeptWeeks } from '@/lib/week-read-cache'
-import { ensureSignedIn, claimProfile, hasClaimedOnThisPhone, markClaimedOnThisPhone, shouldAskForEmail, findOwnedProfileId, describeSignInFailure, AUTH_LINK_AT_LOAD, reloadApp, watchSetsBlock } from '@/lib/auth'
+import { ensureSignedIn, claimProfile, hasClaimedOnThisPhone, markClaimedOnThisPhone, shouldAskForEmail, findOwnedProfileId, describeSignInFailure, AUTH_LINK_AT_LOAD, reloadApp } from '@/lib/auth'
 import { SetNewPasswordScreen } from '@/components/SetNewPasswordScreen'
 import { rebuildFromCurrentWeek, rebuildKeepFor, detectPlanInvalidation, type PlanInvalidation } from '@/lib/plan-invalidation'
 import { DUE_DATE_REBUILD_WORDS } from '@/lib/due-date-words'
@@ -148,6 +147,7 @@ const DevTestPage = lazyWithReload(() =>
 // the dot land a fraction of a second later than they used to, and a tap on the
 // chat inside that first instant sees the app's own loading spinner briefly.
 const WatchLate = lazyWithReload(() => import('@/components/WatchLate'), { ambient: true })
+const WatchSetsAtRisk = lazyWithReload(() => import('@/components/WatchSetsAtRisk'), { ambient: true })
 const ChatAssistant = lazyWithReload(() =>
   import('@/components/ChatAssistant').then(m => ({ default: m.ChatAssistant })))
 
@@ -4693,11 +4693,7 @@ function App() {
               ))}
             </div>
           )}
-          {newPlanConfirmOpen && watchSetsToSave() > 0 && (
-            <p className="rounded-lg bg-[color:var(--role-warn-bg)] px-3 py-2.5 text-[0.8125rem] text-[color:var(--role-warn-text)]" data-testid="new-plan-watch-sets">
-              {watchSetsBlock(watchSetsToSave(), 'a new plan', 'then start again')}
-            </p>
-          )}
+          {isPhoneApp() && <Suspense fallback={null}><WatchSetsAtRisk /></Suspense>}
           <DialogFooter className="gap-2 sm:gap-2">
             <Button variant="outline" onClick={() => setNewPlanConfirmOpen(false)} disabled={newPlanResetting}>
               Cancel

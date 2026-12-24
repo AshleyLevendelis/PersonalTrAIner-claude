@@ -245,12 +245,6 @@ export function queueWatchSet(s: WatchSet): void {
 /** THE NUMBERS A SET IS SAVED AT: what he changed, else what was on the watch's screen (an older watch sends only the first). */
 export const doneNumbers = (s: WatchSet): { reps?: number; kg?: number } => ({ reps: s.reps ?? s.saw?.reps, kg: s.kg ?? s.saw?.kg ?? s.saw?.added })
 
-/** THE WATCH'S SETS WAITING ON THIS PHONE: what a sign-out or a new plan would lose. One he has taken back is not waiting. */
-export function watchSetsToSave(): number {
-  const all = waitingWatchSets()
-  return all.filter(s => !s.undo && !s.effort && !s.warmup && !all.some(u => u.undoes === s.id)).length
-}
-
 /** Taken off once saved, or once he dismisses it. */
 export function dropWatchSets(ids: readonly string[]): void {
   if (ids.length === 0) return
