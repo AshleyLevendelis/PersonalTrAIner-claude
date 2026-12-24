@@ -200,6 +200,9 @@ if (part('A')) {
   inReach = true; await w('reach', { v: true }); await settle()
   rows = (await saved(DAY)).filter(x => x.startsWith(PRESS))
   check('A5. taken back and done again, it is on the same row, not the one after', rows.length === 2 && rows[1] === `${PRESS} 2: ${again.line}`, { rows, again: again.line })
+  // THE LAST SET WAS LOGGED ON THE PHONE: an Undo on the watch is of that one, not of the watch's own before it.
+  await logOnPhone(PRESS); await settle(); const three = await saved(DAY); await w('undo', { name: PRESS }); await settle()
+  check('A6. an Undo is of the last set of the lift, on whichever it was logged', three.filter(x => x.startsWith(PRESS)).length === 3 && (await saved(DAY)).filter(x => x.startsWith(PRESS)).join() === rows.join() && of(await see(), PRESS) === 2, { three, now: await saved(DAY) })
 }
 
 if (part('Q')) console.log('\n  A SET THE PHONE ASKS ABOUT (a weight far above his last)')
@@ -216,6 +219,12 @@ if (part('Q')) {
     && /Tap its tick to save it/.test(await said()), { rows: await saved(DAY), said: await said() })
   await answer()
   check('Q3. his tap saves it, at the weight he lifted', values(await saved(DAY)).includes(`${LIFT} ${big.line}`) && (await saved(DAY)).length === 2 && (await see()).pending === '', { rows: await saved(DAY), big: big.line })
+  // REPS HE TYPES IN THE PHONE'S NEXT BOX are what the watch shows, and what a set logged there with nothing touched is saved at.
+  await open(LIFT); const typed = await ev(`(() => { const t = ${row(LIFT)}.querySelector('[data-set-tick="open"][data-next-set^="Set "]'), i = document.getElementById(t.dataset.nextRepsBox), v = String(t.dataset.nextReps - 2); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, v); i.dispatchEvent(new Event('input', { bubbles: true })); return v })()`)
+  await settle(); await pick(LIFT); const shown = await see(); inReach = false; await w('reach', { v: false }); const third = await log()
+  await ev(`(() => { const t = ${row(LIFT)}.querySelector('[data-set-tick="open"][data-next-set^="Set "]'), i = document.getElementById(t.dataset.nextRepsBox); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '3'); i.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  inReach = true; await w('reach', { v: true }); await settle()
+  check('Q4. reps typed in the phone\'s box are what the watch shows, and what its set is saved at though the box has moved on', String(shown.reps) === typed && values(await saved(DAY)).includes(`${LIFT} ${third.line}`) && third.line.endsWith(` x ${typed}`), { typed, shown: shown.reps, rows: await saved(DAY) })
 }
 
 if (part('B')) console.log('\n  B. A SET DELETED ON THE PHONE')
