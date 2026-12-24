@@ -88,7 +88,7 @@ const localDay = (iso: string) => { const d = new Date(iso); return `${d.getFull
 async function sessionRow(userId: string, date: string): Promise<Row | null> {
   const { data, error } = await supabase.from('workout_sessions').select('*').eq('profile_id', userId).eq('date', date).maybeSingle()
   if (error) throw error
-  return data as Row | null
+  return data ? { ...(data as Row) } : null
 }
 
 /** What a set is written as on its row, or why it cannot be. An older watch sends no numbers for a set done as planned: the plan's. */
@@ -134,7 +134,8 @@ export const saveAnyway = (ids: readonly string[]): void => { for (const id of i
 /** The day's row closed as of `at`; one closed before these sets were in is closed again, its minutes counting them. */
 async function closeDay(ctx: LateContext, date: string, { at, more }: ToClose): Promise<void> {
   const row = await sessionRow(ctx.profileId, date)
-  if (row && (more || !row.is_completed)) await markSessionCompleted(row.id, new Date(Math.max(at, Date.parse(row.finished_at ?? '') || 0)))
+  if (!row) throw new Error('the day is not on the server yet') // its sets are still on this phone: closed once they are there
+  if (more || !row.is_completed) await markSessionCompleted(row.id, new Date(Math.max(at, Date.parse(row.finished_at ?? '') || 0)))
 }
 
 /** A session on the watch with no End yet and a set this recent may still be going on (past midnight). */

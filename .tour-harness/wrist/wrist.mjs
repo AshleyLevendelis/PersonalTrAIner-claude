@@ -25,10 +25,13 @@ function jsonJar() {
   return jar
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'wrist-'))
+/** Compiled once: a check that runs its parts side by side hands the folder on (WRIST_OUT). */
+const lent = process.env.WRIST_OUT
+export const dir = lent || mkdtempSync(join(tmpdir(), 'wrist-'))
 const running = new Set()
-process.on('exit', () => { for (const j of running) j.kill(); rmSync(dir, { recursive: true, force: true }) })
+process.on('exit', () => { for (const j of running) j.kill(); if (!lent) rmSync(dir, { recursive: true, force: true }) })
 const jar = jsonJar()
+if (!lent) {
 for (const f of REAL) {
   const src = readFileSync(join(WEAR, `${f}.java`), 'utf8')
   writeFileSync(join(dir, `${f}.java`), src.replaceAll('System.currentTimeMillis()', 'Clock.now()').replaceAll('new Date()', 'new Date(Clock.now())'))
@@ -38,6 +41,7 @@ const stubs = readdirSync(HERE, { recursive: true }).map(String).filter(f => /^(
 const built = spawnSync('javac', ['-encoding', 'UTF-8', '-cp', jar, '-d', join(dir, 'out'), ...[...REAL, 'Wrist'].map(f => join(dir, `${f}.java`)), ...stubs], { encoding: 'utf8' })
 if (built.error) nothing('there is no Java compiler here (javac, 17 or later).')
 if (built.status !== 0) { console.error(`    ✗ the watch's classes do not compile on their own:\n${built.stderr.replace(/^(Picked up|Note:).*\n/gm, '')}`); process.exit(1) }
+}
 
 /** A watch, new out of its box. `tell(cmd, args)` answers with what its set screen then shows; an error stops the run. */
 export function wrist() {

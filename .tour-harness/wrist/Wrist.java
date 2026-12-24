@@ -38,12 +38,29 @@ public final class Wrist {
         if (s == null) return o.put("date", JSONObject.NULL);
         o.put("date", s.date).put("title", s.title).put("pending", PhoneLink.pendingLine(c));
         JSONArray lifts = new JSONArray();
-        for (TodayStore.Exercise e : s.exercises) lifts.put(new JSONObject().put("name", e.name).put("done", TodayStore.done(c, e)).put("sets", e.sets));
+        for (TodayStore.Exercise e : s.exercises) {
+            // `undo`: the set of this watch's an Undo would name now, if there is one.
+            TodayStore.Logged last = TodayStore.setBefore(c, e, TodayStore.done(c, e) + 1);
+            lifts.put(new JSONObject().put("name", e.name).put("id", e.id).put("done", TodayStore.done(c, e)).put("sets", e.sets).put("undo", last == null ? JSONObject.NULL : last.id));
+        }
         o.put("lifts", lifts);
         TodayStore.Exercise x = LiftFlow.next(s.exercises, st);
         if (x == null) return o;
         return o.put("lift", x.name).put("set", TodayStore.done(c, x) + 1).put("of", x.sets).put("reps", TodayStore.reps(c, x))
                 .put("kg", x.kg >= 0 ? TodayStore.kg(c, x) : 0).put("weighed", x.kg >= 0).put("step", x.step).put("warmUp", LiftFlow.onWarmup(x, st));
+    }
+
+    /** The id of the set or Undo just kept to be saved. */
+    static String newest() throws Exception {
+        JSONArray sent = new JSONArray(c.getSharedPreferences("pt_sets_sent", 0).getString("sent", "[]"));
+        return sent.length() == 0 ? null : sent.getJSONObject(sent.length() - 1).getString("id");
+    }
+
+    /** When a set still kept here was done, as it is sent; 0 once it is not. */
+    static long at(String id) throws Exception {
+        JSONArray sent = new JSONArray(c.getSharedPreferences("pt_sets_sent", 0).getString("sent", "[]"));
+        for (int i = 0; i < sent.length(); i++) if (id.equals(sent.getJSONObject(i).getString("id"))) return new JSONObject(sent.getJSONObject(i).getString("json")).getLong("at");
+        return 0;
     }
 
     /** The weights workout this wrist is in, as WorkoutService keeps it: its day stays its own past midnight. */
@@ -59,8 +76,9 @@ public final class Wrist {
             case "today": TodayStore.save(c, json); PhoneLink.afterToday(c, json); break;
             case "start": startedAt = Clock.now(); TodayStore.sessionDay = s.date; break;
             case "end": PhoneLink.send(c, new JSONObject().put("type", "lift-end").put("date", s.date).put("startedAt", startedAt).put("endedAt", Clock.now())); TodayStore.sessionDay = null; break;
-            case "log": r.put("logged", SetLog.set(c, s, x, x.kg >= 0 ? TodayStore.kg(c, x) : 0, TodayStore.reps(c, x))); break;
-            case "undo": SetLog.undo(c, s, find(s, q.getString("name"))); break;
+            case "log": r.put("logged", SetLog.set(c, s, x, x.kg >= 0 ? TodayStore.kg(c, x) : 0, TodayStore.reps(c, x))).put("id", newest()); break;
+            case "undo": SetLog.undo(c, s, find(s, q.getString("name"))); r.put("id", newest()); break;
+            case "at": r.put("at", at(q.getString("id"))); break;
             case "warmUp": for (int n : LiftFlow.openWarmupNumbers(x, st)) SetLog.warmUp(c, s, x, n); break;
             case "skipWarmUp": TodayStore.skipWarm(c, x); break;
             case "choose": TodayStore.choose(c, find(s, q.getString("name"))); break;
@@ -70,7 +88,9 @@ public final class Wrist {
             case "effort": PhoneLink.send(c, new JSONObject().put("type", "lift-effort").put("date", s.date).put("exerciseId", find(s, q.getString("name")).id).put("name", q.getString("name")).put("effort", q.getString("v")).put("at", Clock.now())); break;
             case "reach": Wearable.reachable = q.getBoolean("v"); PhoneLink.flush(c); break;
             case "sent": {
-                Thread.sleep(150); PhoneLink.flush(c); Thread.sleep(150);
+                // Until the link has taken everything, or with no phone in reach there is nothing to wait for.
+                PhoneLink.flush(c);
+                for (int i = 0; i < 400 && Wearable.reachable && PhoneLink.waiting(c) > 0; i++) { Thread.sleep(5); if (i % 40 == 39) PhoneLink.flush(c); }
                 JSONArray events = new JSONArray();
                 synchronized (Wearable.delivered) { for (String m : Wearable.delivered) events.put(new JSONObject(m)); Wearable.delivered.clear(); }
                 r.put("events", events).put("outbox", PhoneLink.waiting(c));

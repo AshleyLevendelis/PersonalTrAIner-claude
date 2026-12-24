@@ -6,17 +6,57 @@
 //   A. a note from the phone never undoes what he has just done on the watch;
 //   B. a set deleted on the phone: the watch counts one fewer, and its next set goes in the first open row;
 //   C. a workout done with the phone app closed is saved to its own day, once, wherever he opens the app, and said;
-//   D. a long session of random taps on both, with the phone in and out of reach.
+//   X. a workout of his own is saved by the same rules;
+//   D. six long sessions of random taps on both at once (watch-random.mjs), held to an account of its own all the way.
 // NOT PROVED: the watch's screens (test:watch-real), the Bluetooth link, or anything on a real watch.
-// PORT 9790.  WATCH_SEED=1,2,3 runs only the random session, once for each number; WATCH_PARTS=BC only those parts.
+// PORTS 9840 to 9843: the parts run four at a time, each with a browser and a watch of its own. The page's short waits (under
+// five seconds) are run eight times as fast; its clock is not touched.
+//   WATCH_PARTS=BC      only those parts;  WATCH_SEED=1,2  only the random sessions of those numbers (watch-random.mjs)
 // ---------------------------------------------------------------------------
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { SEEDS, randomSession } from './watch-random.mjs'
+
+const JOB = process.env.WATCH_JOB
+if (!JOB) {
+  const { dir } = await import('./wrist/wrist.mjs')
+  const seeds = process.env.WATCH_SEED?.split(','), only = process.env.WATCH_PARTS
+  const jobs = [...(seeds ? [] : ['C1', 'C2', 'C3', 'AQ', 'B', 'OX']).filter(j => !only || [...only].some(p => j.includes(p))), ...(seeds ?? (!only || only.includes('D') ? SEEDS : [])).map(n => `D:${n}`)]
+  // The longest first, so none is left running alone at the end.
+  jobs.sort((a, b) => Number(b.startsWith('D')) - Number(a.startsWith('D')))
+  let ran = 0, failed = 0, broken = 0
+  const slot = async n => {
+    for (let job; (job = jobs.shift());) {
+      const out = await new Promise(done => {
+        const c = spawn(process.execPath, [fileURLToPath(import.meta.url)], { env: { ...process.env, WATCH_JOB: job, WATCH_PORT: String(9840 + n), WRIST_OUT: dir }, stdio: ['ignore', 'pipe', 'pipe'] })
+        let text = ''
+        for (const s of [c.stdout, c.stderr]) s.on('data', d => { text += d })
+        c.on('close', code => done({ text, code }))
+      })
+      const n1 = Number(/(\d+) checks ran\./.exec(out.text)?.[1] ?? 0), n2 = Number(/(\d+) check\(s\) failed/.exec(out.text)?.[1] ?? 0)
+      ran += n1; failed += n2
+      if (out.code !== 0 && !n2) broken++
+      console.log(out.text.replace(/\n\d+ checks ran\.[\s\S]*$/, m => (n1 ? '' : m)).trimEnd())
+    }
+  }
+  await Promise.all([0, 1, 2, 3].map(slot))
+  console.log(`\n${ran} checks ran.`)
+  if (failed || broken || !ran) { console.error(`${failed} check(s) failed${broken ? `, and ${broken} part(s) stopped half-way` : ''}`); process.exit(1) }
+  console.log('PASSED\n')
+  process.exit(0)
+}
+
 import { startDriver } from './driver-kit.mjs'
 import { wrist } from './wrist/wrist.mjs'
 
-const d = await startDriver({ port: 9790, page: 'app-boot.html', name: 'watch-joined', timeoutMs: 1_500_000 })
-const { origin, send, ev, check, until, wait, go, clickAt, shoot, finish } = d
+const d = await startDriver({ port: Number(process.env.WATCH_PORT ?? 9840), page: 'app-boot.html', name: `watch-joined-${JOB.replace(/\W/g, '')}`, timeoutMs: 600_000 })
+const { origin, send, ev, check, until, go, clickAt, shoot, finish } = d
+/** A wait on the page's own short waits, which run this much faster here. */
+const SPEED = 8
+const wait = ms => d.wait(Math.max(25, ms / SPEED))
 // THE PHONE'S HALF OF THE LINK: an inbox that keeps a message until the app says it has it, open or not.
 await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+  for (const k of ['setTimeout', 'setInterval']) { const real = window[k].bind(window); window[k] = (f, ms, ...a) => real(f, ms > 40 && ms < 5000 ? ms / ${SPEED} : ms, ...a) }
   const box = () => JSON.parse(localStorage.getItem('harness_inbox') || '[]'), keep = v => localStorage.setItem('harness_inbox', JSON.stringify(v))
   window.__toWatch = []
   window.__watchBridgeForTest = {
@@ -31,23 +71,37 @@ const button = re => `[...document.querySelectorAll('button')].find(b => ${re}.t
 const row = lift => `[...document.querySelectorAll('[data-today-exercises] [data-exercise-name]')].find(r => r.dataset.exerciseName === ${JSON.stringify(lift)})`
 const named = (lift, label) => `[...(${row(lift)}?.querySelectorAll('button[aria-label]') ?? [])].find(b => b.getAttribute('aria-label') === ${JSON.stringify(label)})`
 
-const seeds = process.env.WATCH_SEED?.split(',').map(Number), parts = process.env.WATCH_PARTS
-const part = p => (seeds ? p === 'D' : !parts || parts.includes(p))
-let watch, inReach = true, now = 0
+const part = p => JOB === p || (p.length === 1 && !/[CD]/.test(JOB) && JOB.includes(p))
+let watch, inReach = true, now = 0, today = ''
 /** An older watch sends neither what was on its screen nor which set an Undo takes back. */
 let oldWatch = false
 const w = (cmd, args) => watch.tell(cmd, args)
 const see = async () => (await w('screen')).screen
-const toWatch = async () => { if (!inReach) return; for (const [kind, json] of (await ev('window.__toWatch.splice(0)')) ?? []) await w(kind, { json }) }
+/** The phone's notes to the watch, as it has heard them. The link keeps only the newest of each kind (`newest`), as the real one may. */
+let heard = []
+const toWatch = async newest => {
+  if (!inReach) return
+  const notes = (await ev('window.__toWatch.splice(0)')) ?? []
+  for (const [i, [kind, json]] of notes.entries()) {
+    if (newest && notes.slice(i + 1).some(n => n[0] === kind)) continue
+    if (kind === 'today') heard.push(JSON.parse(json))
+    await w(kind, { json })
+  }
+}
 const sent = async () => (await w('sent')).events.map(e => { if (oldWatch) { delete e.saw; delete e.undoes } return e })
 const toPhone = async () => { const events = await sent(); if (events.length) await ev(`window.__arrive(${JSON.stringify(events)})`); return events }
-/** Both ways until neither has anything left to say: nothing waiting on either, and nothing new for a second. */
-const settle = async (tries = 60, each) => {
-  for (let i = 0, quiet = 0; i < tries && quiet < 3; i++) {
-    const moved = (await toPhone()).length, notes = await ev('window.__toWatch.length')
-    await toWatch(); if (each) each(await see()); await wait(350)
-    const waiting = await ev(`(JSON.parse(localStorage.getItem('harness_inbox') || '[]').length) + JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]').length`)
-    quiet = moved || notes || waiting ? 0 : quiet + 1
+/** What still moves on the phone: messages in its inbox, sets it has not dealt with (one it asks him about is dealt with), notes for the watch. */
+const phoneState = () => ev(`(() => { const q = JSON.parse(localStorage.getItem('fitplan_watch_sets') || '[]'), asked = document.querySelectorAll('[data-watch-set]').length
+  return { busy: JSON.parse(localStorage.getItem('harness_inbox') || '[]').length + window.__toWatch.length + (q.filter(s => !s.undo).length > asked || q.some(s => s.undo) ? 1 : 0), is: [q.length, asked, (window.__fakeDb.exercise_set_logs ?? []).map(l => l.exercise_name + l.set_number + l.weight_kg + l.reps_completed).join()].join('|') } })()`)
+/** Both ways until neither has anything left to say. */
+const settle = async (tries = 90, each) => {
+  for (let i = 0, quiet = 0, was = ''; i < tries && quiet < 4; i++) {
+    const moved = (await toPhone()).length
+    await toWatch(); if (each) each(await see())
+    const now = await phoneState()
+    quiet = moved || now.busy || now.is !== was ? 0 : quiet + 1
+    was = now.is
+    await d.wait(60)
   }
 }
 /** The working sets the phone has saved on a day, "lift kg x reps", in order. */
@@ -56,17 +110,18 @@ const lateLine = () => ev(`document.querySelector('[data-testid="watch-late"]')?
 const tab = async name => { await ev(`location.hash = '#/tab/${name}'`); await wait(1500) }
 const setClock = async () => w('clock', { now: await ev('window.__now()') })
 
-const PHONE = '&session-day=1&health=android&seen-loaded=1&clock-runs=1&keep-logs=1'
+const PHONE = '&session-day=1&plan-days-ago=16&health=android&seen-loaded=1&clock-runs=1&keep-logs=1'
 /** A new phone and a new watch on a training day, the session started on the phone and both in step. */
-async function morning() {
-  watch?.off(); watch = wrist(); inReach = true; oldWatch = false
-  await go(`${PHONE}&clear-storage=1`)
+async function morning(more = '') {
+  watch?.off(); watch = wrist(); inReach = true; oldWatch = false; today = more; heard = []
+  await go(`${PHONE}${more}&clear-storage=1`)
   await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"]')`), v => v === true, 160)
   await wait(1200)
   if (await ev(`!!(${button('/^Not now$/')})`)) { await clickAt(button('/^Not now$/')); await wait(400) }
   await setClock(); await tab('exercise')
-  await clickAt(`document.querySelector('[data-testid="hero-start"]')`); await wait(1200)
-  await toWatch(); await w('start'); await settle()
+  if (!more) await clickAt(`document.querySelector('[data-testid="hero-start"]')`)
+  await until(async () => { await toWatch(); return (await see()).lifts?.length }, n => n > 0, 60)
+  await w('start'); await settle()
   return see()
 }
 
@@ -84,7 +139,7 @@ const values = rows => rows.map(r => r.replace(/ \d+: /, ' '))
 const shut = async () => { now = await ev('window.__now()'); await send('Page.navigate', { url: `${origin}/closed` }); await wait(1000) }
 const later = async hours => { now += hours * 3600e3; await ev(`localStorage.setItem('harness_clock_ahead', String(Number(localStorage.getItem('harness_clock_ahead')) + ${hours * 3600e3}))`); await w('clock', { now }) }
 const arrive = events => ev(`(() => { const all = JSON.parse(localStorage.getItem('harness_inbox') || '[]'); all.push(...${JSON.stringify(events)}.map(e => ({ ...e, arrivedAt: ${now} }))); localStorage.setItem('harness_inbox', JSON.stringify(all)) })()`)
-const openApp = async name => { await go(PHONE, `#/tab/${name}`); await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"], [data-today-exercises] [data-exercise-name]')`), v => v === true, 120); await setClock(); await wait(2500); await settle(20) }
+const openApp = async (name, quiet = true) => { await go(PHONE + today, `#/tab/${name}`); await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"], [data-today-exercises] [data-exercise-name]')`), v => v === true, 160); await setClock(); await until(() => ev(`!!window.__wake`), v => v === true, 40); await wait(2500); if (quiet) await settle(40) }
 const press = async word => { const ok = await clickAt(`[...document.querySelectorAll('[data-testid="watch-late"] button')].find(b => b.textContent === ${JSON.stringify(word)})`); await wait(2500); return ok }
 const closed = () => ev(`(window.__fakeDb.workout_sessions ?? []).find(s => s.date === '${DAY}')`)
 
@@ -175,8 +230,8 @@ if (part('O')) {
   check('O2. ...and its Undo takes its last set back', (await saved(DAY)).length === 1 && of(await see(), LIFT) === 1, await saved(DAY))
 }
 
-if (part('C')) console.log('\n  C. DONE WITH THE PHONE APP CLOSED, OPENED ANOTHER DAY')
-if (part('C')) {
+if (part('C1')) console.log('\n  C. DONE WITH THE PHONE APP CLOSED, OPENED ANOTHER DAY')
+if (part('C1')) {
   await morning(); await logOnPhone(LIFT); await settle(); const before = await saved(DAY); await shut()
   await pick(LIFT); await w('kg', { v: 45 }); const a = await log(), b = await log()
   await pick(ROW); await log(); await w('undo', { name: ROW }); const c = await log(); await w('effort', { name: ROW, v: 'easy' })
@@ -199,7 +254,7 @@ if (part('C')) {
   await shut(); await arrive(events); await ev(`localStorage.setItem('fitplan_watch_sets', ${JSON.stringify(JSON.stringify(events.filter(e => e.type === 'set' && !events.some(u => u.undoes === e.id))))})`); await openApp('home')
   check('C6. closed half-way through, sent again and opened again: never twice, and not said twice', (await saved(DAY)).length === 4 && (await lateLine()) === '', { rows: await saved(DAY), line: await lateLine() })
 }
-if (part('C')) {
+if (part('C2')) {
   await morning(); await logOnPhone(LIFT); await settle(); const before = await saved(DAY); await shut()
   await pick(ROW); await log(); await log(); await w('end')
   const events = await sent()
@@ -221,7 +276,7 @@ if (part('C')) {
   await press('Dismiss')
   check('C11. Dismiss lets it go, there and on the watch', (await lateLine()) === '' && !(await ev(`localStorage.getItem('fitplan_watch_sets') || '[]'`)).includes('gone-1'))
 }
-if (part('C')) {
+if (part('C3')) {
   // DONE ON BOTH: the lift finished on the phone too, while the watch was away.
   await morning(); await pick(LIFT); inReach = false; await w('reach', { v: false }); await log(); await log()
   for (let i = 0; i < 3; i++) await logOnPhone(LIFT)
@@ -229,7 +284,7 @@ if (part('C')) {
   await later(20); await openApp('home')
   check('C12. a lift already finished that day takes no more by itself: nothing written over, and said', before.length === 3 && (await saved(DAY)).join() === before.join() && /2 sets from your watch weren't saved \(Barbell Squats\): every set was already logged on Wednesday/.test(await lateLine()), { before, rows: await saved(DAY), line: await lateLine() })
 }
-if (part('C')) {
+if (part('C3')) {
   await morning(); await shut()
   await pick(LIFT); const one = await log()
   await later(12.5) // half past midnight, still in the same session
@@ -239,43 +294,10 @@ if (part('C')) {
   check('C13. sets logged after midnight go to the session\'s own day', s.date === DAY && values(rows).join() === [one, two].map(x => `${LIFT} ${x.line}`).join() && (await saved('2026-09-17')).length === 0, { s: s.date, rows })
 }
 
-if (part('D')) console.log('\n  D. A LONG SESSION, TAPPED AT RANDOM ON BOTH')
-if (part('D')) for (const seed of seeds ?? [20261223]) {
-  let r = seed; const rnd = n => { r = (Math.imul(r, 1103515245) + 12345) & 0x7fffffff; return (r >>> 8) % n }
-  await morning()
-  const should = [], taps = []
-  let undos = 0, onPhone = 0, deletes = 0, away = 0, shuts = 0
-  const mine = []
-  for (let i = 0; i < 90; i++) {
-    const s = await see(), roll = rnd(100)
-    if (!s.lift) break
-    if (s.warmUp) { await w(rnd(2) ? 'warmUp' : 'skipWarmUp'); taps.push('warm-up'); continue }
-    if (roll < 34) { const l = await log(); should.push(`${l.lift} ${l.line}`); mine.push(l.lift); taps.push(`log ${l.lift} ${l.line}`) }
-    else if (roll < 48 && s.weighed) { const v = s.kg + s.step * (1 + rnd(3)); await w('kg', { v }); taps.push(`kg ${v}`) }
-    else if (roll < 56) { const v = Math.max(1, s.reps - 1 + rnd(3)); await w('reps', { v }); taps.push(`reps ${v}`) }
-    else if (roll < 66) { const l = s.lifts[rnd(s.lifts.length)]; if (l.done < l.sets) { await w('choose', { name: l.name }); taps.push(`choose ${l.name}`) } }
-    else if (roll < 72 && mine.length) { const lift = mine.pop(); await w('undo', { name: lift }); should.splice(should.map(x => x.startsWith(`${lift} `)).lastIndexOf(true), 1); undos++; taps.push(`undo ${lift}`) }
-    else if (roll < 78) { inReach = !inReach; away += inReach ? 0 : 1; await w('reach', { v: inReach }); taps.push(inReach ? 'back in reach' : 'out of reach') }
-    else if (roll < 86 && inReach) {
-      await settle(); await answer(); const l = s.lifts[rnd(s.lifts.length)], was = await saved(DAY)
-      if (of(await see(), l.name) < l.sets && await logOnPhone(l.name)) { const now = await saved(DAY); const one = values(now); for (const v of values(was)) one.splice(one.indexOf(v), 1); should.push(...one); onPhone += one.length; mine.length = 0; taps.push(`phone logs ${one}`) }
-      await settle()
-    } else if (roll < 92 && inReach) {
-      await settle(); await answer(); const rows = await saved(DAY)
-      if (rows.length) { const v = rows[rnd(rows.length)], [, lift, n] = /^(.*) (\d+): /.exec(v); if (await deleteOnPhone(lift, n)) { should.splice(should.indexOf(values([v])[0]), 1); deletes++; mine.length = 0; taps.push(`phone deletes ${v}`) } }
-      await settle()
-    } else if (roll > 95) { await shut(); await openApp('exercise'); if (inReach) await settle(); shuts++; taps.push('phone app closed and opened') }
-    else if (inReach && rnd(2)) await settle(3)
-    else await toPhone().then(toWatch)
-  }
-  inReach = true; await w('reach', { v: true }); await settle(40); await answer(); await settle()
-  const rows = await saved(DAY), end = await see()
-  console.log(`    seed ${seed}: ${taps.length} taps, ${rows.length} sets saved, ${undos} undone, ${onPhone} logged and ${deletes} deleted on the phone, out of reach ${away} times, the phone app closed ${shuts} times`)
-  if (rows.length !== should.length) await shoot('watch-joined-random')
-  if (!seeds) check('D0. it was a long one: twelve sets or more, with undos, phone sets, phone deletes, time out of reach and the phone app closed', rows.length >= 12 && undos > 0 && onPhone > 0 && deletes > 0 && away > 0 && shuts > 0, { rows: rows.length, undos, onPhone, deletes, away, shuts })
-  check('D1. every set is saved once, on its lift, at the weight and reps he saw, and no other', values(rows).sort().join('|') === [...should].sort().join('|'), { said: await said(), missing: should.filter(x => !values(rows).includes(x)), extra: values(rows).filter(x => !should.includes(x)), taps: seeds ? taps.slice(-40) : taps.slice(-12) })
-  check('D2. the watch counts what the phone holds, lift by lift, and waits on nothing', end.lifts.every(l => l.done === rows.filter(x => x.startsWith(`${l.name} `)).length) && end.pending === '', { end, rows })
-}
+if (JOB.startsWith('D:')) await randomSession(Number(JOB.slice(2)), { ...d, w, see, toWatch, toPhone, sent, settle, morning, shut, later, arrive, openApp, press, closed, lateLine, said, tab, open, row, clickAt, wait,
+  reach: async v => { inReach = v; await w('reach', { v }) }, inReach: () => inReach, day: DAY, notes: () => heard,
+  /** When the watch says a set was done: what its row on the phone must say. */ setAt: async id => (await w('at', { id })).at,
+  /** A minute passes for both. */ minute: async () => { await ev('window.__clockAhead(61)'); await setClock() } })
 
-watch.off()
+watch?.off()
 await finish('PASSED')
