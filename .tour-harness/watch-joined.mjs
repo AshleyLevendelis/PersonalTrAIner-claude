@@ -7,7 +7,7 @@
 //   B. a set deleted on the phone: the watch counts one fewer, and its next set goes in the first open row;
 //   C. a workout done with the phone app closed is saved to its own day, once, wherever he opens the app, and said;
 //   X. a workout of his own is saved by the same rules;
-//   D. six long sessions of random taps on both at once (watch-random.mjs), held to an account of its own all the way.
+//   D. ten long sessions of random taps on both at once (watch-random.mjs), held to an account of its own all the way.
 // NOT PROVED: the watch's screens (test:watch-real), the Bluetooth link, or anything on a real watch.
 // PORTS 9840 to 9843: the parts run four at a time, each with a browser and a watch of its own. The page's short waits (under
 // five seconds) are run eight times as fast; its clock is not touched.

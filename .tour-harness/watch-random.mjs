@@ -15,7 +15,7 @@
 // ---------------------------------------------------------------------------
 
 /** The plan's session, ended live or the next day; and a workout of his own, the same. Odd: ends the next day. Over 100: his own. */
-export const SEEDS = [2, 3, 11, 16, 102, 103]
+export const SEEDS = [2, 6, 16, 3, 11, 17, 104, 120, 103, 115]
 
 export async function randomSession(seed, h) {
   const { w, see, ev, check, settle, toWatch, toPhone, wait, day } = h
@@ -125,7 +125,10 @@ export async function randomSession(seed, h) {
       await wait(600); await settle(30); await hear()
     }
   }
-  const quiet = async when => { await toPhone(); await settle(); await hear(); await answer(); await agree(when); onPhone.clear() }
+  const quiet = async when => { await toPhone(); await settle(); await hear(); await answer(); onPhone.clear()
+    // What stays wrong is wrong: a note still on its way is given a moment.
+    for (let i = 0; i < 3 && !wrong; i++) { await agree(when); if (!wrong || i === 2) return; wrong = null; await wait(1500); await settle(); await hear() }
+  }
 
   // -------------------------------------------------------------------------------------- his taps on the watch
   const log = async s => {

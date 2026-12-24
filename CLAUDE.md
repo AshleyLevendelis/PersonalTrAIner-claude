@@ -2450,7 +2450,7 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   (`watch-caught-up.ts`): the watch's sets may still be on their way in.
   A NEW WAY TO SAVE OR SEND A WATCH SET goes through `SetLog.java`, `watch-placed.ts` and `watch-late.ts`.
   `test:watch-late` (the rules by name, seconds), `test:watch-real` (QaReviewTest), `verify:watch-joined` (the watch's own
-  classes against the whole phone app, with six random sessions of both held to an account of their own). Needs a phone and
+  classes against the whole phone app, with ten random sessions of both held to an account of their own). Needs a phone and
   watch rebuild; either may be older
 - **Planned cardio runs on the watch** (his "plans integrate well", UX mine): today's and the week ahead's planned cardio
   are sent to the watch; Start runs the rounds (WORK / REST, the round, buzzes at each change, 3-2-1 before work, screen
