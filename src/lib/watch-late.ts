@@ -34,7 +34,7 @@ import { noteLateRun } from './watch-caught-up'
 import { heldAlready, liftRows, placedRowOf, placedWatchSet, placeWatchSet, rowForWatchSet, rowToUndo, takenBack, watchSetTime } from './watch-placed'
 import { watchRampFor } from './watch-ramp'
 import { doneNumbers, dropWatchSets, noteWatchFinish, pendingWatchFinish, waitingWatchSets, type WatchSet } from './watch-session'
-import { noteWatchSaved } from './watch-sync'
+import { noteWatchSaved } from './watch-saved'
 
 export interface LateContext {
   profileId: string

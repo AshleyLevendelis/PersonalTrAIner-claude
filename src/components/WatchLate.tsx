@@ -12,7 +12,7 @@ import { createPortal } from 'react-dom'
 import { useActiveSession } from '@/hooks/useActiveSession'
 import { lateDayWords, lateSavedLine, saveAnyway, saveLateWatchSets, undoLateDay, type LateContext, type LateDay, type LateLeft } from '@/lib/watch-late'
 import { dropWatchSets, subscribeWatchSets, waitingWatchSets } from '@/lib/watch-session'
-import { noteWatchSaved } from '@/lib/watch-sync'
+import { noteWatchSaved } from '@/lib/watch-saved'
 import { SCREEN_UNDO_WINDOW_MS } from '@/lib/screen-edit-undo'
 
 type Said = LateDay & { until: number }
