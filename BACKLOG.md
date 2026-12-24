@@ -31,7 +31,8 @@ Newest first. One line each.
   cards. 54 deliberate breaks, one at a time: all caught, seven only after a check was sharpened. Two of those seven are
   worth keeping: a filter the reader had already applied could be removed and nothing noticed, until the check handed the
   code a reader that does not; and six weeks of the heavy lifter never met the week the forecast matters in, eight do.
-  413 `test:` gates that read a touched file, the deno smokes and the chat and whole-app drivers run on the branch. RED,
+  413 `test:` gates that read a touched file, nine deno smokes, all 69 whole-app drivers, the three message drivers and 20
+  more chat and set screens run on the branch. Two drivers pinned the dates that made a message repeat; re-anchored. RED,
   NAMED: `test:bundle` "everything together" 4,676 kB of 4,586 (4,642 before this); `test:coach-exam-fresh` until the exam
   is run. NOT DONE: a runner hears nothing after an ordinary run (the log holds nothing new about one); the box beside a set
   that fell still shows the card's full range.

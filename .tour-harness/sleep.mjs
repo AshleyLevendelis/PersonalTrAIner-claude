@@ -57,7 +57,7 @@ await ev(`[...document.querySelectorAll('button')].find(b => /Give me the shorte
 await wait(300)
 await shoot('sleep-1-offer')
 const remembered = await ledger()
-check('A6. the run is remembered by its first night, so it is not raised again tomorrow', remembered.some(p => /^sleep\/short_nights @ \d{4}-\d\d-\d\d$/.test(p)), remembered)
+check('A6. the run is remembered as itself, with no date in it, so it is not raised again tomorrow', remembered.includes('sleep/short_nights @ short'), remembered)
 // He answers: the message the coach is sent carries the sleep lines.
 await clickAt(`[...document.querySelectorAll('button')].find(b => /I feel fine, keep it as it is/.test(b.textContent || ''))`)
 await until(() => ev(`window.__coachBodies.some(b => !b?.mode)`), v => v === true, 60)

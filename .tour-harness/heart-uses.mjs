@@ -43,7 +43,8 @@ await shoot('heart-uses-1-recovery')
 
 console.log('\n  A6. RAISED ONCE: THE SAME RUN IS NOT RAISED AGAIN THE NEXT DAY')
 const remembered = await ledger()
-check('A6. the run is remembered by its first morning, so the next day of it is not raised again', remembered.includes('resting-heart-rate/raised_rhr @ 2026-09-14'), remembered)
+// By what it is, never by a date: a state read off the calendar moved on a day at a time and said it all again.
+check('A6. the run is remembered as itself, with no date in it, so no later day of it is raised again inside a fortnight', remembered.includes('resting-heart-rate/raised_rhr @ raised'), remembered)
 
 console.log('\n  B. HOME: THE SAME EASY JOG AT A LOWER HEART RATE')
 // No clear-storage here: the page clears AFTER the pretend strap has paired, which would unpair it.
@@ -103,7 +104,7 @@ await ev(`[...document.querySelectorAll('button')].find(b => /Yes, help me keep 
 await wait(300)
 await shoot('heart-uses-5-easy-ran-hard')
 const saidGap = await ledger()
-check('D6. said once: the session is remembered', saidGap.includes('cardio/easy_ran_hard @ effort-gap:2026-09-16:walk-run'), saidGap)
+check('D6. said once a fortnight: remembered as itself, with no date in it', saidGap.includes('cardio/easy_ran_hard @ ran_hard'), saidGap)
 
 const txt = await ev('document.body.innerText')
 check('Z. nothing leaked onto the page', !/undefined|NaN|\[object Object\]/.test(txt ?? ''))
