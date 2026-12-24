@@ -276,9 +276,9 @@ async function saveDay(ctx: LateContext, date: string, sets: WatchSet[], out: La
     const undo = takenBack(s, sets)
     if (undo) { settled.push(s.id, undo.id); continue }
     if (!ex && there.length === 0) { leave(s, 'gone'); continue }
-    // THE ROWS THE LIFT HAD: the plan's, any he added on the day (the watch's own number says so), and, for a lift the day
+    // THE ROWS THE LIFT HAD: the plan's, any he added on the day (one was logged there, or the watch's own number says so), and, for a lift the day
     // holds and the plan no longer does, as many as he did.
-    const has = Math.max(ex ? ex.sets : there.length + 1, s.setNumber, 1)
+    const has = Math.max(ex ? ex.sets : there.length + 1, s.setNumber, 1, ...liftRows(before, s).map(r => r.set_number))
     const n = rowForWatchSet({ setNumber: at?.setNumber || s.setNumber, warmup: s.warmup }, Array.from({ length: has }, (_, i) => i + 1).filter(i => !there.includes(i)))
     if (n == null) { if (s.warmup) settled.push(s.id); else noRow(s); continue } // a build-up row that is ticked is that row
     const input = lateInput(s, ex, n, ctx, week, day)
