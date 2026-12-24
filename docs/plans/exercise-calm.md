@@ -19,3 +19,10 @@ phone, watch and coach-message branches reach `main`: all three touch these file
    drawn in the new layout, not left in the old one.
 
 Check at 390 and 360 px, normal and 20 px text, light and dark themes, and show him the real screen before it goes live.
+
+## The focus view (drawn 24 Dec 2026 on his "draw the focus view"; NOT approved yet)
+
+`docs/design/exercise-calm-2026-12-24/focus-view.png`. One exercise full screen, no tab bar: weight and reps with − / +, one
+Log button, then a full-size rest, then the effort question while he rests before the next exercise. "List" goes back to
+the calmer Exercise screen; ⋯ is the exercise's own menu. Same rows, same save, same rest clock as the list: a second way
+to look at one session, never a second copy of it. Open: whether Start session opens it or the list.
