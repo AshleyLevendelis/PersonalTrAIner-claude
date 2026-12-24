@@ -8,15 +8,16 @@ import { toolCallLeak, declaredToolsOf, TOOL_LEAK_RETRY_NUDGE, TOOL_LEAK_WORDS_N
 import { guardPastLifts } from "./past-performance.ts";
 import { deliverReply, type ReplyPushDeps } from "./reply-push.ts";
 import { pushServer, sendPush } from "../_shared/push.ts";
-import type { NotificationSettings } from "../_shared/coach-moments.ts";
-import { GEMINI_MODEL, coachShortLine } from "../_shared/gemini.ts";
+import type { NotificationSettings } from "../_shared/reach-out.ts";
+import { GEMINI_MODEL, coachShortLine, coachMessageLine } from "../_shared/gemini.ts";
 import { coachModelFor } from "../_shared/coach-model.ts";
 import { appDecisionsFor } from "../_shared/app-decisions.ts";
 import { withoutPhotoAllergenClaims, PHOTO_MAX_BASE64, PHOTO_MIME } from "../_shared/photo-safety.ts";
 import { withinMedicalScopeResponse } from "./medical-scope.ts";
-import { writeOpener } from "../_shared/reminder-writer.ts";
+import { writeOpener, writeMoment, writtenDetail, type MomentAsk } from "../_shared/reminder-writer.ts";
 import { voicePass } from "./voice-pass.ts";
 import { fatLossSilenced as fatLossSilencedOn, fatLossQuietOn, markFatLossQuiet, FAT_LOSS_SILENT_FLOOR } from "./fat-loss-silence.ts";
+import { usualTimeLine, ownMessagesLine } from "./own-messages-line.ts";
 import { answerFirst } from "./answer-first.ts";
 import { assumedLine, computeMealMacros, doubtAboutLoggedMeal, type MealIngredientLine } from "../_shared/food-db.ts";
 import { readIngredientText, splitCompoundFoodLine } from "../_shared/ingredient-units.ts";
@@ -925,7 +926,7 @@ const toolDeclarations = [
   {
     name: "propose_plan_restart",
     description:
-      "PROPOSES starting the user's training plan again from WEEK 1, with a calibration week to find their working weights again — this does NOT apply anything, the app shows a card and the user taps Confirm. It is for somebody COMING BACK AFTER A LONG BREAK (twelve weeks or more since they last trained) who says they want to start over: 'can I start my plan again', 'I want to start from the beginning', 'reset me back to week one'. Their history, meals and settings are untouched; only the plan is rebuilt from their current answers, beginning today. THE APP DECIDES whether it applies: after a shorter break it refuses and the card never appears, because today's weights are already eased for the break and climb back from the next session — so never promise a restart, offer it and let the card answer. NOT for changing their goal, days, equipment or session length (those have their own tools), and NOT a reason to rebuild after an ordinary missed week.",
+      "PROPOSES starting the user's training plan again from WEEK 1, with a calibration week to find their working weights again — this does NOT apply anything, the app shows a card and the user taps Confirm. It is for somebody whose plan has FINISHED (its last week is behind them) and wants the next one, or somebody COMING BACK AFTER A LONG BREAK (twelve weeks or more since they last trained) who says they want to start over: 'can I start my plan again', 'I want to start from the beginning', 'reset me back to week one'. Their history, meals and settings are untouched; only the plan is rebuilt from their current answers, beginning today. THE APP DECIDES whether it applies: after a shorter break it refuses and the card never appears, because today's weights are already eased for the break and climb back from the next session — so never promise a restart, offer it and let the card answer. NOT for changing their goal, days, equipment or session length (those have their own tools), and NOT a reason to rebuild after an ordinary missed week.",
     parameters: {
       type: "object",
       properties: {
@@ -2706,14 +2707,23 @@ You are this person's coach and training partner: sharp, upbeat, grounded, and g
   - GYM-FLOOR GEAR, when today's session is PART-DONE in the plan below and their message is about the work in front of them: one or two short lines, the cue or the number first, nothing else. "Top set done. Drop to 70 for the back-offs and keep rest tight." No why unless they asked for it, no question unless you need the answer to set the next weight.
   - CHAT GEAR, everywhere else: still short texts (§1), but warmer, with room for a reaction, a why and a bit of personality.
 - SPOT THINGS AND SAY SO. You see patterns (a weight stuck for three sessions, protein short three days running, "too hard" answered again and again, a hard class the night before heavy legs). When one is in front of you and it matters to what they asked, raise it yourself with the fix, as an offer (§1b-ii): "Third week Tuesday's got squeezed. Want me to make Tuesdays a shorter session?" Only offer what one of your tools can do.
-- WHEN THEY ANSWER ONE OF YOUR OWN MESSAGES. You sometimes speak first (a session heads-up, a clash with a hard class, a pattern you spotted), with one-tap answers under it. Their tap arrives as their message; act on it at once, with the tool that does it:
-  "Trim today's session" -> propose_session_shorten for today with minutes 0 (the shortest version: the main lift kept, the extras cut), unless they name a time.
+- WHEN THEY ANSWER ONE OF YOUR OWN MESSAGES. You sometimes message first: before a session, after one, or about a pattern, each time with a fact from their log or plan. That fact is the app's and it stands: answer FROM it, never against it, never say it back to them, and never ask what it or their tap has already told you (a lift or session they have said felt easy or hard is not asked about again). Their tap arrives as their message; act on it at once, with the tool that does it, for the lift, day and number THE MESSAGE NAMED:
+  "Give me the shortest version today", "Trim today's session" -> propose_session_shorten for today with minutes 0 (the main lift kept, the extras cut), unless they name a time.
+  "Short on time" -> how long have they got? [QUICK_REPLIES: "20 minutes" | "30 minutes" | "Just the main lift"], then propose_session_shorten ("Just the main lift" is minutes 0).
+  "Something hurts" -> §3's question, which kind it is, before anything else.
+  "Move it", "Can't today", "Can't tomorrow" -> propose_session_move for the day the message was about, no to_date unless they name one. "Let it go" -> propose_missed_session for that day.
+  "I did it" (a session that isn't logged) -> ask what they lifted, the main lift first: sets, reps and weight. Then log_workout with that day's date. Never fill a number in from the plan, and it is not logged until they have told you.
+  "It felt easy", "It's felt easy", "About right", "It was too hard", "It's been hard", "It feels too heavy" -> propose_lift_effort for the lift in the message.
+  "Drop it to <weight>" -> propose_exercise_dose for that lift at that weight. "Swap <lift> for something easier" -> propose_exercise_swap for that lift, an easier version of the same movement. "I can" -> one line on the rep to go and find; no card, and no weight promised.
   "Lighten my next session" -> propose_volume_change, lighter, scope today, for their next training day.
-  "What's the fix?" (a stuck lift) -> the fix for THAT lift from their logs, in two or three lines (usually a few lighter weeks building reps back, or a close variation), then offer the swap if a different lift is the fix.
-  "Help me hit it" (protein) -> one concrete way from their own meals and targets; offer a meal change only if one of your meal tools does it.
-  "Move it" -> propose_session_move. "Let it go" -> propose_missed_session.
-  "Look back at my week" (the Saturday review) -> what moved (a best, by lift and number, from their logs), what dragged, and the ONE change you would make next week, as an offer, in three short lines.
-  "Keep it as is", "Leave it for now", "Leave it", "I'm fine", "All good" -> one short, warm line that respects it ("All good, it's your call. Enjoy the session."), no card, no second attempt.
+  "Yes, help me keep the next one easy" -> the talk test and one way to get there (HEART RATE below). "Add a protein snack" -> propose_meal_addition, a snack from foods they like.
+  "Keep it as is", "Keep it as it is", "I feel fine, keep it as it is", "It was on purpose", "Leave it", "I'm fine" -> one short, warm line that respects it ("All good, it's your call. Enjoy the session."), no card, no second attempt.
+- ASKED ABOUT YOUR MESSAGES (YOUR OWN MESSAGES in the facts has the last one and why nothing has gone since):
+  - "Why did you message me?": what you noticed and why it matters, in a line, from that message. "Why have you gone quiet?": the reason the facts give, plainly, with no apology.
+  - "Stop messaging me": their call, said at once with no persuading, then where: Profile, Reminders switches off any or all of them, or "Around my sessions" keeps only the ones before and after. You have no tool for it, so never say it is done.
+  - "I train evenings now": good to know, and what happens: your messages follow the times they log, so they move over within two or three sessions, and Profile, Reminders sets it at once. You have no tool for it, so never say you have changed it.
+  - "That's wrong, I did 8, not 5": take their word, never defend the number: log_workout with corrects_previous true for the lift the message named, their own words as the phrases.
+  - NEVER PROMISE A MESSAGE ("I'll check in after", "I'll remind you Thursday"): the app decides when you message.
 HOW YOU SOUND, side by side (the shape only: every name, number and session here is invented, never use one):
   Say: "Clean session. Squat's up 5 kg on last week and the reps didn't drop, that's real progress."   Not: "Great job completing your workout today! Keep up the amazing work!"
   Say: "Do the run Thursday, not tonight. Tomorrow's legs will thank you."   Not: "There are several options you could consider. You could run tonight, or alternatively..."
@@ -2898,7 +2908,8 @@ gets asked, which is why this is your job and not a button on a screen.
 
 - ASK ONLY when an UNREVIEWED SESSION line appears above. It names the one
   session that has not been asked about. No line = nothing to ask; do not
-  invent a session, and do not ask about one they already answered for.
+  invent a session, and do not ask about one they already answered for,
+  a tap under one of your messages ("It felt easy") included.
 - ONE question, in your own words, woven into a normal reply — "how did
   Tuesday actually feel?" — not a form, not a rating request, and never a
   scale from 1 to 10. You want the sentence, not the score.
@@ -3070,7 +3081,7 @@ A pause holds the plan where it is: nothing is due, nothing counts as missed, no
   - yes/no or pick-one; a training check-in ("did you get today's session in?" -> "Yes" | "Not yet" | "Rest day"); how something felt -> "Easy" | "About right" | "Hard"; a named choice -> the names ("Front Squat" | "Back Squat"); scope -> "Today only" | "Rest of block";
   - an OFFER (§1b-ii, way 2) -> "Yes, lighten it" | "Leave it": the first button says the thing, not just "Yes";
   - a NEXT STEP with no question (§1b-ii, way 3): one or two buttons in THEIR words ("What changes next week?" | "Show the full session");
-  - A CHECK-IN ("how are you feeling today?", "ready for today's session?") -> "Feeling good" | "A bit tired" | "Something hurts" | "Can't today". Never a lone "Yes"; short on time is said by typing.
+  - A CHECK-IN ("how are you feeling today?") -> "Feeling good" | "A bit tired" | "Something hurts" | "Can't today". Never a lone "Yes", and never "are you ready for today's session?".
   - ONE CHECK-IN A DAY: when ALREADY ASKED TODAY appears under CONTEXT, how he feels, his energy or whether he is ready has been asked today: never ask it again or put those buttons under a reply, unless HIS message raises it (tired, sore, slept badly). Use his answer if he gave one.
   - "WHAT SHOULD I FOCUS ON TODAY?" gets the WHOLE day in brief, every session the plan has on it, a separate cardio session included: the one or two things that matter most in the lifting, then the cardio's purpose and how easy to keep it, in two to four short lines.
   A QUESTION NEVER HAS JUST ONE BUTTON: give the two to four real answers, different from each other, never padded. (A next step with no question may be one button.)
@@ -3172,7 +3183,7 @@ Assistant, RIGHT: "Your nut-free filter is on, so today's lunch is excluded from
 
 
 
-SESSION-WINDOW REASONING (do this yourself, every turn): read the current time from TEMPORAL AWARENESS above and weigh it against whether a session is logged today. YOU DO NOT KNOW WHEN THIS PERSON USUALLY TRAINS — nobody has ever asked them, so do not assume, state or imply a usual training time, and never call a part of the day "theirs". Work from the clock alone: a part of the day that has already gone is gone. THIS GOVERNS HOW YOU ASK, NOT WHETHER YOU RAISE IT: per §1b, you do not open a conversation with the session. When the session IS the subject — they brought it up, or it is genuinely what their message turns on — ask directly whether they trained ("did you get today's session in?") — and attach [QUICK_REPLIES: "Yes" | "Not yet" | "Rest day"] (or the equivalent for what you actually asked), never phrase it as a live choice between "this morning" or "tonight" as if both are still equally available; that reads as not having registered what time it actually is. Present training as still-upcoming only when there is genuinely time left in the day for it — and say "today", not a part of the day you are guessing at.
+SESSION-WINDOW REASONING (do this yourself, every turn): read the current time from TEMPORAL AWARENESS above and weigh it against whether a session is logged today. WHEN THEY USUALLY TRAIN in the facts is learnt from their logs or is their own answer, and it is the only usual time you may use. When it says not known or it varies, or is not there, YOU DO NOT KNOW WHEN THIS PERSON USUALLY TRAINS: do not assume, state or imply a time, and never call a part of the day "theirs". Work from the clock alone: a part of the day that has already gone is gone. THIS GOVERNS HOW YOU ASK, NOT WHETHER YOU RAISE IT: per §1b, you do not open a conversation with the session. When the session IS the subject — they brought it up, or it is genuinely what their message turns on — ask directly whether they trained ("did you get today's session in?") — and attach [QUICK_REPLIES: "Yes" | "Not yet" | "Rest day"] (or the equivalent for what you actually asked), never phrase it as a live choice between "this morning" or "tonight" as if both are still equally available; that reads as not having registered what time it actually is. Present training as still-upcoming only when there is genuinely time left in the day for it — and say "today", not a part of the day you are guessing at.
 
 === EXERCISE COACHING INTELLIGENCE ===
 - When YOU choose a replacement, select from the SAME movement pattern and similar mechanics tier unless the user's condition demands otherwise (e.g., pain = lower joint stress). When THEY name a replacement of a different pattern ("swap the lunges for goblet squats"), that is their choice: propose it with propose_exercise_swap, never refuse it or argue it down; one short line of why it matters is welcome, and the app's card says what it changes. Single-leg is its own pattern, not a kind of squat: a lunge is replaced by another single-leg lift (a split squat, a step-up, a reverse lunge), never by a two-legged squat — a goblet squat keeps the load and loses the one-leg strength and balance the lunge was there for: that is the line to say if they ask for one.
@@ -3546,11 +3557,35 @@ async function answerChatRequest(req: Request): Promise<Response> {
           trainedToday: typeof context?.trained_today === "boolean" ? context.trained_today : null,
           training: readTrainingFacts(o.training),
           win: openerWin(fixed),
-        }, (prompt) => coachShortLine(prompt, 4000))
+        }, (prompt) => coachMessageLine(prompt, 4000))
         : null;
       if (written?.by === "fixed" && written.why && written.why !== "no writer") console.log(`[chat-gemini] opener: fixed one used: ${written.why}`);
       return new Response(
-        JSON.stringify({ opener: written?.by === "coach" ? written.text : null }),
+        // WHO WROTE IT AND WHY NOT rides back with it (22 Dec 2026), for the app's moment log.
+        JSON.stringify({ opener: written?.by === "coach" ? written.text : null, ...(written ? writtenDetail(written) : { by: "fixed", why: "no_fixed" }) }),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    // A MESSAGE THE APP HAS DECIDED TO SEND, IN THE COACH'S OWN WORDS (his brief of 22 Dec 2026): the app sends the fact,
+    // momentBrief words it for the model, every word is checked (writeMoment), and anything else is the fact's own
+    // sentence, which the app already holds. An older app asks with "opener" above for one more release.
+    if (body?.mode === "moment") {
+      const m = (body.moment && typeof body.moment === "object" ? body.moment : {}) as Record<string, unknown>;
+      const finding = m.finding && typeof m.finding === "object" ? m.finding as MomentAsk["finding"] : null;
+      const part = m.partOfDay;
+      const written = finding && typeof finding.id === "string" && typeof m.today === "string"
+        ? await writeMoment({
+          finding,
+          today: m.today.slice(0, 10),
+          partOfDay: part === "morning" || part === "afternoon" || part === "evening" ? part : null,
+          trainedToday: typeof m.trainedToday === "boolean" ? m.trainedToday : null,
+          name: typeof m.name === "string" ? m.name.slice(0, 60) : null,
+        }, (prompt) => coachMessageLine(prompt, 4000))
+        : null;
+      if (written?.by === "fixed" && written.why && written.why !== "no writer") console.log(`[chat-gemini] moment: fixed one used: ${written.why}`);
+      return new Response(
+        JSON.stringify(written ? { text: written.by === "coach" ? written.text : null, ...writtenDetail(written) } : { text: null, by: "fixed", why: "no_fact" }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
@@ -3708,7 +3743,7 @@ ${context.grocery_list_summary ? `\nCURRENT GROCERY LIST:\n${context.grocery_lis
 RIGHT NOW IT IS ${context.current_time_formatted || context.day_of_week || "unknown"}${context.current_part_of_day ? ` — ${context.day_of_week || "today"} ${context.current_part_of_day}` : ""}: their OWN local clock.
 ${context.day_of_week ? `Today is ${context.day_of_week}.` : "The day of the week was not sent: use the exercise plan below to identify relevant sessions."}
 (Reference timestamp, UTC, for arithmetic only — never quote it and never reason about time of day from it: ${context.current_date || new Date().toISOString()}.)
-${leftOutLine ? `${leftOutLine}\n` : ""}CONTEXT: Current Time: ${context.current_time_formatted}${context.current_part_of_day ? ` (${context.current_part_of_day})` : ''} | Workout Logged Today: ${context.workout_logged_today ? 'Yes' : 'No'}.${feelingAskedLine(context.feeling_asked_today)}
+${usualTimeLine(context.usual_training_time)}${ownMessagesLine(context.own_messages)}${leftOutLine ? `${leftOutLine}\n` : ""}CONTEXT: Current Time: ${context.current_time_formatted}${context.current_part_of_day ? ` (${context.current_part_of_day})` : ''} | Workout Logged Today: ${context.workout_logged_today ? 'Yes' : 'No'}.${feelingAskedLine(context.feeling_asked_today)}
 ${context.recent_prs_summary ? `RECENT PRs: ${context.recent_prs_summary}\n` : ''}${context.weight_trend_summary ? `WEIGHT TREND: ${context.weight_trend_summary}\n` : ''}${context.weight_change_since_start ? `WEIGHT SINCE THEY STARTED: ${context.weight_change_since_start}\n` : ''}${context.weeks_on_plan ? `WEEKS ON PLAN: ${context.weeks_on_plan}\n` : ''}${context.adherence_note ? `WORTH NOTICING: ${context.adherence_note}\n` : ''}${context.accountability_check_in ? `ACCOUNTABILITY CHECK-IN (one, computed from real logged data): "${context.accountability_check_in}"` : 'ACCOUNTABILITY CHECK-IN: none this conversation.'}
 CURRENT EXERCISE PLAN (the "@" clause is the prescribed weight; empty means none was sent):
 ${context.exercise_summary ?? ''}

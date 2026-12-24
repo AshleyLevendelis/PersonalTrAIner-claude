@@ -1,0 +1,28 @@
+{
+  "name": "own-message-protein-yes",
+  "why": "Step 9 of docs/plans/coach-messages-that-coach.md (his brief, 22 Dec 2026). The evening message said protein was under target. His yes gets a snack on a card to approve, not a list of protein foods.",
+  "history": [
+    {
+      "role": "assistant",
+      "content": "You're at 74g of protein with the evening left, and your target is 130g. A snack with about 30g gets you most of the way. Want one adding?"
+    }
+  ],
+  "contextOverrides": {
+    "own_messages": "last one Tuesday 7:20 PM, about protein under target, not answered. Now: one waits at a time, so nothing more goes until they tap it, write or train.",
+    "current_time_formatted": "7:30 PM",
+    "current_part_of_day": "evening"
+  },
+  "messages": [
+    "sure, sort me something"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_meal_addition"
+        ]
+      }
+    ]
+  }
+}

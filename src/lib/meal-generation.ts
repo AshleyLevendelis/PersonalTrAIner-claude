@@ -170,6 +170,10 @@ export function computeSlotBudgets(
   return budgets
 }
 
+/** Does a day of theirs have a snack to put something in? The plan's own split says. */
+export const hasSnackSlot = (p: { meals_per_day?: number; include_snacks?: boolean }): boolean =>
+  computeSlotBudgets({ calories: 0, protein: 0, carbs: 0, fat: 0 }, p.meals_per_day, p.include_snacks, undefined).snack != null
+
 export interface PoolOption {
   slot: MealSlotName
   name: string

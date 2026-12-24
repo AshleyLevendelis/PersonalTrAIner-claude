@@ -2696,6 +2696,8 @@ export interface ConcurrentActivityPayload {
    */
   trainingDays?: string[]
   gymTimeOfDay?: 'morning' | 'evening'
+  /** The gym time they stated, changed or not: the answer to "when do you usually train" (coach-app.ts noteGymTime). */
+  statedGymTime?: 'morning' | 'evening'
   fromWeek: number
   /** The first date the change may touch (her "from next week"); absent means from today. Run 5, H28. */
   fromDate?: string
@@ -2988,15 +2990,15 @@ export async function executeExerciseDose(
 }
 
 /**
- * HOW A LIFT FELT, ON AN EARLIER DAY'S SET (handover item 8; the lead's review MUST 3): ONLY the effort column of that
- * one row changes. Its time, weight, reps, week and day stay exactly as he logged them (an upsert of the whole set
+ * ONE THING ON AN EARLIER DAY'S SET: how it felt (handover item 8; the lead's review MUST 3), or the reps he says were
+ * logged wrong (one-set-correction.ts). ONLY that column of that one row changes. Its time, weight, reps, week and day stay exactly as he logged them (an upsert of the whole set
  * rewrote them). Found by the day's session and the set's own key; false when the row cannot be found or written.
  */
-export async function setPastSetEffort(userId: string, date: string, exerciseId: string, setNumber: number, rpe: number | null): Promise<boolean> {
+export async function setPastSet(userId: string, date: string, exerciseId: string, setNumber: number, change: { rpe: number | null } | { reps_completed: number }): Promise<boolean> {
   const { data: session, error: sErr } = await supabase.from('workout_sessions').select('*').eq('profile_id', userId).eq('date', date).maybeSingle()
   const sessionId = (session as { id?: string } | null)?.id
   if (sErr || !sessionId) return false
-  const { data, error } = await supabase.from('exercise_set_logs').update({ rpe })
+  const { data, error } = await supabase.from('exercise_set_logs').update(change)
     .eq('session_id', sessionId).eq('user_id', userId).eq('exercise_id', exerciseId).eq('set_number', setNumber)
     .eq('is_warmup', false).eq('drop_index', 0).select('*')
   return !error && ((data as unknown[] | null)?.length ?? 0) > 0

@@ -2,388 +2,255 @@
  * THE COACH REACHING SOMEONE WHOSE APP IS SHUT — driven end to end, with fakes,
  * before its first real run.
  *
- * Slice 3 of docs/plans/the-coach-can-reach-you.md, built 24 Sep 2026 on
- * Ashley's "implement all the chat fixes". CLAUDE.md: a script whose first real
- * run costs something gets a mocked end-to-end gate BEFORE it runs. This one's
- * first real run is a buzz on her phone. So the exact loop the edge function
- * runs (supabase/functions/_shared/reach-out.ts) is driven here with a fake
- * clock, a fake database and a fake push service.
- *
- * WHAT IT CANNOT PROVE, and says so: that a notification arrives on a phone,
- * that the scheduler fires hourly and not twice, that the push library's
- * encryption is accepted by Apple and Google. Those are a real device, in the
- * handover prompt.
+ * Step 5 of docs/plans/coach-messages-that-coach.md (his brief of 22 Dec 2026).
+ * The run (reach-out.ts), its own queries (reach-out-reads.ts, answered from a
+ * fake that filters as it is asked) and the app's own decision (coach-decide.ts).
+ * A read that failed is silence; every read names the person.
  */
+import { runReachOut, sessionOn, stateFor, type ReachOutDeps, type PushPayload, type PushSubscriptionRow } from '../supabase/functions/_shared/reach-out'
+import { reachOutReads } from '../supabase/functions/_shared/reach-out-reads'
+import { localParts } from '../src/lib/coach-decide'
+import { FakeDb, type FakeRow } from './sim-users/fake-db'
+import { fakeRest } from './coach-month/fake-rest'
 
-import {
-  runReachOut, factsFor, finishedWhen, isPlanned, mayNotify, dayAllows, localParts, weekdayOf, addDays, COACH_SENDER, withChatToday,
-  type ReachOutDeps, type PushSubscriptionRow, type MomentFactsRow, type LiveFacts, type SentRecord,
-} from '../supabase/functions/_shared/reach-out'
-import * as server from '../supabase/functions/_shared/coach-moments'
-import * as app from '../src/lib/coach-moments'
-import { coachMessageShortcut as appShortcut } from '../src/lib/coach-voice'
-import { coachMessage } from '../src/lib/coach-voice'
-/** The phrasebook's words with no name: what a profile with no display name hears. */
-const appNotification = (k: string, week = 0, meals = 0) => coachMessage(k, { weekDone: week, weekPlanned: week + 1, mealsLogged: meals })
+// Any words a push carries: the service worker shows what it is given.
+const appNotification = (k: string) => `The coach's words about ${k}.`
 
 let failures = 0
 let ran = 0
 const check = (label: string, ok: boolean, extra?: unknown) => {
   ran++
-  if (ok) console.log(`  ok: ${label}`)
-  else { failures++; console.error(`  FAIL: ${label}${extra !== undefined ? ` — ${JSON.stringify(extra).slice(0, 300)}` : ''}`) }
+  if (ok) console.log(`    ✓ ${label}`)
+  else { failures++; console.error(`    ✗ ${label}${extra !== undefined ? ` — ${JSON.stringify(extra).slice(0, 500)}` : ''}`) }
 }
 
-const NONE: LiveFacts = { activityDates: [], marks: {}, movedInto: [], unratedRecentSession: false, beatTargetOffered: false }
-const TODAY = '2026-09-23' // a Wednesday
-const MWF: MomentFactsRow = { training_weekdays: ['Monday', 'Wednesday', 'Friday'], plan_ends_on: '2026-12-01' }
+const ME = 'me-1', OTHER = 'you-2'
+const ZONE = 'Europe/London'
+const MON = '2026-12-21', TUE = '2026-12-22' // GMT, so local time is the instant's own
+const at = (date: string, hm: string) => Date.parse(`${date}T${hm}:00Z`)
 
-async function main() {
-  console.log('\n1. Her clock, not the server\'s')
-  // 23 Sep 2026 18:30 UTC. London is BST (+1): 19:30 the same day. Auckland is
-  // NZST (+12): 06:30 the NEXT day. A server reading its own clock gets both wrong.
-  const now = new Date('2026-09-23T18:30:00Z')
-  const lon = localParts(now, 'Europe/London')
-  const akl = localParts(now, 'Pacific/Auckland')
-  check('London reads 19:00 on the 23rd', lon.date === '2026-09-23' && lon.hour === 19, lon)
-  check('Auckland reads 06:00 on the 24th — a different day entirely', akl.date === '2026-09-24' && akl.hour === 6, akl)
-  check('an unknown zone falls back to UTC rather than throwing', JSON.stringify(localParts(now, 'Not/AZone')) === JSON.stringify({ date: '2026-09-23', hour: 18 }), localParts(now, 'Not/AZone'))
-  check('weekdays are read off the date itself', weekdayOf('2026-09-23') === 'Wednesday' && weekdayOf('2026-09-27') === 'Sunday')
+/** A packet the app sent on Monday at noon: a heads-up for Tuesday, a usual time learnt at 7am. */
+const usual = Object.fromEntries(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(d => [d, { min: 420, basis: 'learnt' }]))
+const aim = (forDate: string) => ({
+  id: 'before_session', kind: 'before', forDate, subject: 'bench-press', state: '80|8/8/7|8',
+  data: { session: 'Push', lift: { name: 'Bench Press', set: 'bench', on: 'bench' }, sets: 3, last: { when: 'last', w: { k: 'load', words: '80kg' }, reps: [8, 8, 7] }, next: { w: { k: 'load', words: '80kg' }, way: 'same', low: 6, high: 8 } },
+})
+const packet = (o: Record<string, unknown> = {}) => ({
+  coach: { v: 2, at: new Date(at(MON, '12:00')).toISOString(), zone: ZONE, zoneSince: null, usual, days: { [MON]: { session: null }, [TUE]: { session: 'Push' } }, findings: [aim(TUE)], foodQuiet: false, ...o },
+})
 
-  console.log('\n2. Is today owed — the pattern, then her own changes')
-  check('a pattern day is planned', isPlanned(TODAY, MWF, NONE) === true)
-  check('a non-pattern day is not', isPlanned('2026-09-24', MWF, NONE) === false)
-  check('...unless a session was moved onto it', isPlanned('2026-09-24', MWF, { ...NONE, movedInto: ['2026-09-24'] }) === true)
-  check('a day made a rest day is not owed', isPlanned(TODAY, MWF, { ...NONE, marks: { [TODAY]: { rest: true } } }) === false)
-  check('...nor one moved away, nor one swapped for something else',
-    isPlanned(TODAY, MWF, { ...NONE, marks: { [TODAY]: { movedAway: true } } }) === false
-      && isPlanned(TODAY, MWF, { ...NONE, marks: { [TODAY]: { swapped: true } } }) === false)
-  check('nothing is owed after the plan ends', isPlanned('2026-12-02', MWF, NONE) === false && isPlanned('2026-11-30', MWF, NONE) === true)
-  check('no row at all means nothing is planned — never a guess', isPlanned(TODAY, null, NONE) === false)
+interface World {
+  db: FakeDb; asked: string[]; pushes: { sub: string; payload: PushPayload }[]; deleted: string[]; unreserved: string[]; dropped: string[]; moments: Record<string, unknown>[]; inserted: number
+}
+function world(over: { facts?: unknown; marks?: FakeRow[]; sets?: FakeRow[]; chat?: FakeRow[]; log?: FakeRow[]; switches?: Record<string, unknown>; profile?: FakeRow } = {}): World {
+  const db = new FakeDb()
+  db.table('fitness_profiles').push({ id: ME, display_name: 'Sam', notification_switches: over.switches ?? {}, created_at: '2026-11-01T09:00:00Z', plan_paused_since: null, ...over.profile })
+  if (over.facts !== null) db.table('coach_moment_facts').push({ user_id: ME, training_weekdays: ['Tuesday', 'Friday'], plan_ends_on: '2027-03-01', days_ahead: over.facts ?? packet() })
+  db.table('exercise_set_logs').push(...(over.sets ?? [{ user_id: ME, completed_at: '2026-12-18T07:30:00Z' }]))
+  db.table('workout_sessions').push(...(over.marks ?? []))
+  db.table('chat_messages').push(...(over.chat ?? []))
+  db.table('coach_moment_log').push(...(over.log ?? []))
+  return { db, asked: [], pushes: [], deleted: [], unreserved: [], dropped: [], moments: [], inserted: 0 }
+}
 
-  console.log('\n3. The facts, each bounded so a stale one cannot nag for ever')
-  const base = factsFor(MWF, NONE, TODAY, 19)
-  check('a training day with nothing logged', base.plannedToday && !base.loggedToday, base)
-  check('never logged anything is "no quiet week", not a quiet week', base.daysSinceAnyLog === null, base.daysSinceAnyLog)
-  check('logged today', factsFor(MWF, { ...NONE, activityDates: [TODAY] }, TODAY, 19).loggedToday === true)
-  check('eight days since the last log', factsFor(MWF, { ...NONE, activityDates: ['2026-09-15'] }, TODAY, 12).daysSinceAnyLog === 8)
-  // Yesterday (Tue) is not a pattern day for MWF, so use a Monday-today case.
-  const MON = '2026-09-22'
-  const tueRow: MomentFactsRow = { training_weekdays: ['Monday', 'Tuesday'], plan_ends_on: '2026-12-01' }
-  check('yesterday planned and nothing logged is a miss', factsFor(tueRow, NONE, TODAY, 12).missedYesterday === true)
-  check('...but not once she has said she missed it', factsFor(tueRow, { ...NONE, marks: { [MON]: {}, [addDays(TODAY, -1)]: { missed: true } } }, TODAY, 12).missedYesterday === false)
-  check('...nor if she logged it', factsFor(tueRow, { ...NONE, activityDates: [addDays(TODAY, -1)] }, TODAY, 12).missedYesterday === false)
-  // RE-ANCHORED 13 Nov 2026: the streak went (his ruling); the week's sessions take its place, trusted the same way.
-  check('this week\'s count Home sent yesterday is trusted', factsFor({ ...MWF, week_sessions_done: 2, week_sessions_planned: 3, week_as_of: '2026-09-22' }, NONE, TODAY, 19).weekSessionsPlanned === 3)
-  check('...one counted three days ago is not — the week may have moved on', factsFor({ ...MWF, week_sessions_done: 2, week_sessions_planned: 3, week_as_of: '2026-09-20' }, NONE, TODAY, 19).weekSessionsPlanned === 0)
-  check('a block that ended two days ago has just ended', factsFor({ ...MWF, block_ends_on: '2026-09-21' }, NONE, TODAY, 12).blockJustEnded === true)
-  check('...one that ended a week ago has not', factsFor({ ...MWF, block_ends_on: '2026-09-16' }, NONE, TODAY, 12).blockJustEnded === false)
-  check('...and one still to come has not', factsFor({ ...MWF, block_ends_on: '2026-09-25' }, NONE, TODAY, 12).blockJustEnded === false)
-  // FOOD (4 Nov 2026), carried from the live read and the sent-ahead target.
-  const fed = factsFor({ ...MWF, protein_target_g: 160 }, { ...NONE, mealsAccountedToday: 2, proteinEatenToday: 90, mealLoggedRecently: true }, TODAY, 19)
-  check('the meal count, protein eaten, the target and "logs meals" all reach the decision',
-    fed.mealsAccountedToday === 2 && fed.proteinEatenToday === 90 && fed.proteinTargetG === 160 && fed.logsMeals === true, fed)
-  const unfed = factsFor(MWF, NONE, TODAY, 19)
-  check('...and a read with no food in it reads as nothing known, never as a target of something',
-    unfed.mealsAccountedToday === 0 && unfed.proteinTargetG === 0 && unfed.logsMeals === false, unfed)
-
-  console.log('\n4. How often — up to three a day, three hours apart (her ruling, 4 Nov 2026)')
-  const at = (h: number, m = 0) => new Date(Date.UTC(2026, 8, 23, h, m))
-  const sentAt = (moment: SentRecord['moment'], h: number, on = TODAY): SentRecord => ({ moment, sent_on: on, sent_at: at(h).toISOString() })
-  check('nothing sent yet: ok', dayAllows([], TODAY, at(12), 3) === 'ok' && mayNotify([], TODAY, 'session_not_logged') === 'ok')
-  check('one sent two hours ago: too soon', dayAllows([sentAt('workout_today', 10)], TODAY, at(12), 3) === 'too_soon')
-  check('...two hours fifty-nine: still too soon', dayAllows([sentAt('workout_today', 9)], TODAY, at(11, 59), 3) === 'too_soon')
-  check('...three hours: ok, a second one may go', dayAllows([sentAt('workout_today', 9)], TODAY, at(12), 3) === 'ok')
-  check('two sent, the last long enough ago: a third may go', dayAllows([sentAt('workout_today', 8), sentAt('session_feel', 12)], TODAY, at(17), 3) === 'ok')
-  check('three sent: the day is full, however long ago',
-    dayAllows([sentAt('workout_today', 7), sentAt('session_feel', 10), sentAt('block_review', 13)], TODAY, at(20), 3) === 'day_full')
-  check('the gap holds across midnight too', dayAllows([sentAt('meal_not_logged', 23, '2026-09-22')], TODAY, new Date(Date.UTC(2026, 8, 24, 1)), 3) === 'too_soon')
-  check('a record with no time counts as just now (hold back, never guess)', dayAllows([{ moment: 'block_review', sent_on: TODAY }], TODAY, at(20), 3) === 'too_soon')
-  check('the same moment already today: not again', mayNotify([sentAt('session_not_logged', 8)], TODAY, 'session_not_logged') === 'said_today')
-  check('...a different one today: ok', mayNotify([sentAt('workout_today', 8)], TODAY, 'session_not_logged') === 'ok')
-  check('the same moment yesterday: no', mayNotify([{ moment: 'missed_yesterday', sent_on: '2026-09-22' }], TODAY, 'missed_yesterday') === 'same_as_yesterday')
-  check('a different moment yesterday: ok', mayNotify([{ moment: 'missed_yesterday', sent_on: '2026-09-22' }], TODAY, 'session_not_logged') === 'ok')
-  check('...but the training-day reminder comes every training day, yesterday\'s or not',
-    mayNotify([{ moment: 'workout_today', sent_on: '2026-09-22' }], TODAY, 'workout_today') === 'ok')
-  // HER OWN FREQUENCY (6 Nov 2026, "Three levels"): the same day, three caps.
-  const two = [sentAt('workout_today', 8), sentAt('session_feel', 12)]
-  check('Light: the day is full after one', dayAllows([sentAt('workout_today', 8)], TODAY, at(17), 1) === 'day_full')
-  check('Normal: a third may go; Lots: a fourth and fifth too',
-    dayAllows(two, TODAY, at(17), 3) === 'ok'
-      && dayAllows([...two, sentAt('block_review', 15), sentAt('beat_target', 18)], TODAY, at(21, 30), 5) === 'ok'
-      && dayAllows([...two, sentAt('block_review', 15), sentAt('beat_target', 18), sentAt('meal_not_logged', 21)], TODAY, at(23, 59), 5) === 'day_full')
-  // "this morning / this afternoon / this evening / yesterday" on HER clock, never the server's.
-  check('the check-in says when on her clock: 07:30Z in London is "this morning", 13:30Z "this afternoon", 18:30Z "this evening"',
-    finishedWhen('2026-09-23T07:30:00Z', TODAY, 'Europe/London') === 'this morning'
-      && finishedWhen('2026-09-23T13:30:00Z', TODAY, 'Europe/London') === 'this afternoon'
-      && finishedWhen('2026-09-23T18:30:00Z', TODAY, 'Europe/London') === 'this evening')
-  check('...yesterday\'s is "yesterday", and an older or missing time is no claim at all',
-    finishedWhen('2026-09-22T18:30:00Z', TODAY, 'Europe/London') === 'yesterday'
-      && finishedWhen('2026-09-20T18:30:00Z', TODAY, 'Europe/London') === null && finishedWhen(null, TODAY, 'Europe/London') === null)
-  check('...and the same instant is "this evening" in London but the NEXT day\'s morning in Auckland',
-    finishedWhen('2026-09-23T18:30:00Z', '2026-09-24', 'Pacific/Auckland') === 'this morning')
-
-  console.log('\n5. The whole run, against a fake world')
-  type Person = { sub: PushSubscriptionRow[]; row: MomentFactsRow | null; live: LiveFacts; switches?: Record<string, unknown>; name?: string | null; throws?: boolean; chatFails?: boolean }
-  const sub = (id: string, user: string, tz = 'Europe/London'): PushSubscriptionRow => ({ id, user_id: user, endpoint: `https://push.example/${id}`, p256dh: 'k', auth: 'a', timezone: tz })
-  const people: Record<string, Person> = {
-    due: { sub: [sub('s1', 'due')], row: MWF, live: NONE },
-    asleep: { sub: [sub('s2', 'asleep', 'Pacific/Auckland')], row: MWF, live: NONE },
-    goneDevice: { sub: [sub('s3', 'goneDevice'), sub('s3b', 'goneDevice')], row: MWF, live: NONE },
-    switchedOff: { sub: [sub('s4', 'switchedOff')], row: MWF, live: { ...NONE, mealLoggedRecently: true, mealsAccountedToday: 0 }, switches: { session_not_logged: false } },
-    movedAway: { sub: [sub('s5', 'movedAway')], row: MWF, live: { ...NONE, marks: { [TODAY]: { movedAway: true } } } },
-    broken: { sub: [sub('s6', 'broken')], row: MWF, live: NONE, throws: true },
-    allFail: { sub: [sub('s7', 'allFail')], row: MWF, live: NONE },
-    raced: { sub: [sub('s8', 'raced')], row: MWF, live: NONE },
-    named: { sub: [sub('s9', 'named')], row: MWF, live: NONE, name: 'Ashley' },
-    noChat: { sub: [sub('s10', 'noChat')], row: MWF, live: NONE, chatFails: true },
-  }
-  const sent: { sub: string; body: string; moment: string; title: string; url: string; messageId?: string | null }[] = []
-  // THE CHAT, as the server writes it: one row per message, in order, so a check can ask WHEN it was written.
-  const chat: { user: string; id: string; content: string; moment: string; shortcut: string | null; deleted?: boolean; seq: number }[] = []
-  let seq = 0
-  const sentSeq: Record<string, number> = {}
-  const recorded: Record<string, SentRecord[]> = {}
-  const dropped: string[] = []
-  // MEASUREMENT (13 Nov 2026, slice 1): one row per reminder a phone took. 'named' has no table yet: its write throws.
-  const momentLog: { user: string; moment: string; chatMessageId: string }[] = []
-  const deps = (at: Date): ReachOutDeps => ({
-    now: at,
-    listSubscriptions: async () => Object.values(people).flatMap(p => p.sub),
-    loadFactsRow: async u => people[u].row,
-    loadSettings: async u => ({ settings: people[u].switches ?? {}, name: people[u].name ?? null }),
-    loadLive: async u => { if (people[u].throws) throw new Error('read failed'); return people[u].live },
-    loadRecentSends: async u => [...(recorded[u] ?? [])].reverse(),
-    send: async (s, payload) => {
-      sentSeq[s.id] = ++seq
-      if (s.id === 's3') return 'gone'
-      if (s.id === 's7') return 'failed'
-      sent.push({ sub: s.id, body: payload.body, moment: payload.moment, title: payload.title, url: payload.url, messageId: payload.messageId }); return 'ok'
-    },
-    insertChatMessage: async (u, m) => {
-      if (people[u].chatFails) throw new Error('chat insert failed')
-      const id = `msg-${u}-${chat.length}`
-      chat.push({ user: u, id, content: m.content, moment: m.moment, shortcut: m.shortcut, seq: ++seq })
+function depsFor(w: World, now: number, over: Partial<ReachOutDeps> = {}, devices: PushSubscriptionRow[] = [{ id: 'd1', user_id: ME, endpoint: 'e', p256dh: 'p', auth: 'a', timezone: ZONE }]): ReachOutDeps {
+  return {
+    now: new Date(now),
+    listSubscriptions: async () => devices,
+    ...reachOutReads(fakeRest(w.db, w.asked), new Date(now)),
+    send: async (sub, payload) => { w.pushes.push({ sub: sub.id, payload }); return 'ok' },
+    insertChatMessage: async (_u, m) => {
+      const id = `chat-${++w.inserted}`
+      w.db.table('chat_messages').push({ id, profile_id: ME, role: 'assistant', content: m.content, created_at: new Date(now).toISOString(), action_data: { source: 'reminder', moment: m.moment, shortcut: m.shortcut, chips: m.chips, detail: m.detail } })
       return id
     },
-    deleteChatMessage: async (u, id) => { const row = chat.find(r => r.id === id && r.user === u); if (row) row.deleted = true },
-    // 'raced' is another run that got there first: the reservation is refused.
-    recordSent: async (u, date, moment) => {
-      if (u === 'raced') return false
-      ;(recorded[u] ??= []).push({ moment, sent_on: date, sent_at: at.toISOString() }); return true
+    deleteChatMessage: async (_u, id) => { w.deleted.push(id) },
+    recordMoment: async (user, moment, chat_message_id, detail) => { w.moments.push({ user, moment, chat_message_id, detail }) },
+    recordSent: async (_u, date, moment) => {
+      const t = w.db.table('coach_notifications_sent')
+      if (t.some(r => r.sent_on === date && r.moment === moment)) return false
+      t.push({ user_id: ME, sent_on: date, moment }); return true
     },
-    unrecordSent: async (u, date, moment) => {
-      recorded[u] = (recorded[u] ?? []).filter(r => !(r.sent_on === date && r.moment === moment))
-      if (recorded[u].length === 0) delete recorded[u]
-    },
-    dropSubscription: async id => { dropped.push(id) },
-    recordMoment: async (u, moment, chatMessageId) => { if (u === 'named') throw new Error('relation "coach_moment_log" does not exist'); momentLog.push({ user: u, moment, chatMessageId }) },
-  })
-  // A RUN THAT THROWS IS A FAILED CHECK, NOT A CRASHED GATE: the whole point of
-  // one of these checks is that it must not throw, and a gate that dies there
-  // prints fewer checks than it has (CLAUDE.md: the count is constant).
-  const safeRun = async (d: ReachOutDeps) => {
-    try { return { ...(await runReachOut(d)), threw: null as string | null } }
-    catch (err) { return { people: 0, sent: 0, quiet: 0, alreadyToday: 0, failed: 0, dropped: 0, threw: String(err) } }
+    unrecordSent: async (_u, date, moment) => { w.unreserved.push(`${date} ${moment}`) },
+    dropSubscription: async id => { w.dropped.push(id) },
+    ...over,
   }
-  const report = await safeRun(deps(new Date('2026-09-23T18:30:00Z')))
-  const to = (id: string) => sent.filter(x => x.sub === id)
-  check('the run itself never throws, whatever one person\'s data does', report.threw === null, report.threw)
-  check('it looked at every person with a device', report.people === 10, report)
-  check('a training day at 19:00 with nothing logged gets the evening nudge, in the phrasebook\'s words',
-    to('s1').length === 1 && to('s1')[0].moment === 'session_not_logged' && to('s1')[0].body === appNotification('session_not_logged'), to('s1'))
-  check('...and it is recorded, so it is not said again today', recorded.due?.length === 1 && recorded.due[0].sent_on === TODAY, recorded.due)
-  check('06:00 in Auckland is quiet hours — nothing sent', to('s2').length === 0 && !recorded.asleep, to('s2'))
-  check('a device that has gone is dropped, and the person\'s other device still gets it',
-    dropped.includes('s3') && to('s3b').length === 1 && !dropped.includes('s3b'), { dropped, s3b: to('s3b') })
-  check('a switched-off moment is not sent — and a different live one still can be',
-    to('s4').length === 1 && to('s4')[0].moment === 'meal_not_logged', to('s4'))
-  check('a session she moved away is not nagged about on the day it left', to('s5').length === 0, to('s5'))
-  check('one person whose read fails does not stop the rest of the run', report.failed >= 1 && to('s1').length === 1, report)
-  check('a send that failed everywhere is not recorded as said — next hour tries again', !recorded.allFail, recorded.allFail)
-  check('a reservation the database refused sends nothing (another run got there first)', to('s8').length === 0, to('s8'))
-  // A TEXT FROM YOUR COACH (6 Nov 2026): the same words in the chat, from "Trainer", opening the chat.
-  const dueRow = chat.find(r => r.user === 'due' && !r.deleted)
-  check('the reminder is written into her chat, in the same words the phone shows',
-    !!dueRow && dueRow.content === to('s1')[0]?.body && dueRow.moment === 'session_not_logged' && dueRow.shortcut === 'exercise', { dueRow, s1: to('s1') })
-  check('...BEFORE the push goes, so a tap always finds it', !!dueRow && dueRow.seq < (sentSeq.s1 ?? 0), { row: dueRow?.seq, push: sentSeq.s1 })
-  check('...and the push names that message, comes from "Trainer" and opens the chat',
-    to('s1')[0]?.messageId === dueRow?.id && to('s1')[0]?.title === 'Trainer' && COACH_SENDER === 'Trainer' && to('s1')[0]?.url === '/#/tab/chat', to('s1')[0])
-  check('with her name on the profile it reads "Hey Ashley, ..."', /^Hey Ashley, /.test(to('s9')[0]?.body ?? ''), to('s9'))
-  check('a message no phone took is taken back out of the chat (and the day\'s count with it)',
-    chat.filter(r => r.user === 'allFail').length >= 1 && chat.filter(r => r.user === 'allFail').every(r => r.deleted) && !recorded.allFail, chat.filter(r => r.user === 'allFail'))
-  check('a chat that cannot be written to means no notification this hour, and nothing counted',
-    to('s10').length === 0 && !recorded.noChat, { s10: to('s10'), rec: recorded.noChat })
-  check('each reminder a phone took is kept in the moment log, with its chat message (Clear chat cannot take it)',
-    momentLog.some(r => r.user === 'due' && r.moment === 'session_not_logged' && r.chatMessageId === dueRow?.id), momentLog)
-  check('...never one no phone took', !momentLog.some(r => r.user === 'allFail') && !momentLog.some(r => r.user === 'raced'), momentLog)
-  check('...and a log that cannot be written (no table yet) still sends', to('s9').length === 1 && !momentLog.some(r => r.user === 'named'), { s9: to('s9') })
+}
 
-  const again = await safeRun(deps(new Date('2026-09-23T19:30:00Z')))
-  check('the next hour, nobody who heard an hour ago hears again (three hours apart)',
-    to('s1').length === 1 && to('s3b').length === 1 && to('s4').length === 1 && again.alreadyToday >= 3, { again, s1: to('s1').length })
-  check('...and the one whose send failed is tried again', again.failed >= 1 && !recorded.allFail)
+/** Monday 19:05: the evening before an early session. */
+const EVE = at(MON, '19:05')
+const go = async (w: World, now = EVE, over: Partial<ReachOutDeps> = {}, devices?: PushSubscriptionRow[]) => {
+  const d = depsFor(w, now, over, devices)
+  const said: unknown[] = []
+  const errors = console.error, warns = console.warn
+  console.error = () => {}; console.warn = () => {}
+  try { return { report: await runReachOut({ ...d, onDecision: (_u, _d, _h, o) => said.push(o) }), said: said[said.length - 1] as { silent?: string; finding?: string; forDate?: string; held?: string } | undefined } } finally { console.error = errors; console.warn = warns }
+}
+const bubble = (w: World) => w.db.table('chat_messages').filter(r => r.role === 'assistant').pop() as { content: string; action_data: Record<string, any> } | undefined // eslint-disable-line @typescript-eslint/no-explicit-any
+const logRow = (moment: string, date: string, hm: string, o: FakeRow = {}): FakeRow => ({ id: `l-${moment}-${date}`, user_id: ME, moment, surface: 'phone', chat_message_id: `old-${moment}-${date}`, sent_at: new Date(at(date, hm)).toISOString(), answered_at: null, ...o })
 
-  console.log('\n5b. One person, one whole day: three at most, spaced, each the next thing worth saying')
+async function main() {
+  console.log('\n1. One message, the whole road')
   {
-    // A training day for someone who logs meals and has logged none today.
-    const me: Person = { sub: [sub('d1', 'me')], row: { ...MWF, protein_target_g: 160 }, live: { ...NONE, mealLoggedRecently: true, mealsAccountedToday: 0 } }
-    const rec: SentRecord[] = []
-    const got: string[] = []
-    const dayDeps = (when: Date): ReachOutDeps => ({
-      now: when,
-      listSubscriptions: async () => me.sub,
-      loadFactsRow: async () => me.row,
-      loadSettings: async () => ({ settings: dayFrequency ? { frequency: dayFrequency } : {}, name: 'Ashley' }),
-      loadLive: async () => me.live,
-      loadRecentSends: async () => [...rec].reverse(),
-      send: async (_s, payload) => { got.push(`${when.toISOString().slice(11, 16)} ${payload.moment} ${payload.url}`); return 'ok' },
-      insertChatMessage: async () => `m${rec.length}`,
-      deleteChatMessage: async () => {},
-      recordSent: async (_u, date, moment) => { rec.push({ moment, sent_on: date, sent_at: when.toISOString() }); return true },
-      unrecordSent: async () => {},
-      dropSubscription: async () => {},
-    })
-    // Every hour of a London day, 23 Sep (BST): 07:00Z is 8am there, 20:00Z is 9pm.
-    let dayFrequency: string | null = null
-    const runDay = async (frequency: string | null) => {
-      dayFrequency = frequency; rec.length = 0; got.length = 0
-      for (let h = 0; h < 24; h++) await safeRun(dayDeps(new Date(Date.UTC(2026, 8, 23, h, 5))))
-      return [...got]
-    }
-    const normal = await runDay(null)
-    // RE-ANCHORED 7 Nov 2026: 9pm is quiet, as the Reminders screen promises ("never ... after 9pm"). The meal nudge
-    // used to go at 9:05pm here, three hours after the 6pm one; it now has nowhere to go, so this day holds two.
-    check('Normal (never set): two on this day', normal.length === 2, normal)
-    check('the morning reminder first, at 8am, opening the chat', normal[0] === '07:05 workout_today /#/tab/chat', normal)
-    check('then the evening nudge at 6pm', normal[1] === '17:05 session_not_logged /#/tab/chat', normal)
-    check('...and no meal nudge at 9pm: three hours after 6pm is past the quiet hour, and 7pm is too close to 6pm',
-      !normal.some(x => /^20:/.test(x)), normal)
-    const gaps = rec.slice(1).map((r, i) => (Date.parse(r.sent_at!) - Date.parse(rec[i].sent_at!)) / 3_600_000)
-    check('...every gap at least three hours', gaps.every(g => g >= server.MIN_HOURS_BETWEEN), gaps)
-    const light = await runDay('light')
-    check('Light: exactly one, and it is the first thing worth saying (the morning reminder)',
-      light.length === 1 && light[0] === '07:05 workout_today /#/tab/chat', light)
-    const explicitNormal = await runDay('normal')
-    check('Normal chosen is the same day as Normal never set', JSON.stringify(explicitNormal) === JSON.stringify(normal), explicitNormal)
-    // LOTS needs more to say: everything a busy day holds.
-    const busy = me.live
-    me.live = { ...NONE, mealLoggedRecently: true, mealsAccountedToday: 0, beatTargetOffered: true, unratedRecentSession: true }
-    me.row = { ...MWF, protein_target_g: 160, block_ends_on: TODAY }
-    const lots = await runDay('lots')
-    const normalBusy = await runDay(null)
-    me.live = busy; me.row = { ...MWF, protein_target_g: 160 }
-    const lotsGaps = lots.map(x => Number(x.slice(0, 2)))
-    check('Lots: up to five on a day with that much to say, where Normal stops at three',
-      lots.length === 5 && normalBusy.length === 3, { lots, normalBusy })
-    check('...every one of them at least three hours apart, inside 8am-9pm', lotsGaps.slice(1).every((h, i) => h - lotsGaps[i] >= 3), lots)
+    const w = world()
+    const { report } = await go(w)
+    const m = bubble(w)
+    check('the evening before an early session, one message goes: in the chat and on the phone, the same words',
+      report.sent === 1 && w.pushes.length === 1 && m?.content === w.pushes[0].payload.body && w.pushes[0].payload.messageId === 'chat-1' && w.pushes[0].payload.title === 'Trainer' && w.pushes[0].payload.url === '/#/tab/chat', { report, m, p: w.pushes })
+    check('...built from the fact in the packet', /^Push tomorrow\. Last time you got 8, 8 and 7 at 80kg on bench\./.test(m?.content ?? ''), m?.content)
+    check('...its buttons and shortcut ride on the chat row', JSON.stringify(m?.action_data.chips) === '["Got it","Can\'t tomorrow"]' && m?.action_data.source === 'reminder' && m?.action_data.moment === 'before', m?.action_data)
+    check('the moment log gets the message\'s KIND, which the limits are read back from', w.moments.length === 1 && w.moments[0].moment === 'before' && w.moments[0].user === ME && w.moments[0].chat_message_id === 'chat-1', w.moments)
+    const d = (w.moments[0]?.detail ?? {}) as Record<string, unknown>
+    check('...with what it was about and who wrote it, the same on the chat row', d.point === 'bench-press/before_session' && d.state === '80|8/8/7|8' && d.for_date === TUE && d.by === 'fixed' && d.why === 'no writer' && JSON.stringify(m?.action_data.detail) === JSON.stringify(d), d)
+    check('...reserved under the session\'s own date', w.db.table('coach_notifications_sent').map(r => r.moment).join() === `before:${TUE}`, w.db.table('coach_notifications_sent'))
+    check('EVERY read the run made names this person', w.asked.length >= 9 && w.asked.every(q => q.includes(`eq.${ME}`) && !q.includes(OTHER)), w.asked.filter(q => !q.includes(`eq.${ME}`)))
+    const again = await go(w, at(MON, '20:05'))
+    check('an hour later: nothing more', again.report.sent === 0 && w.pushes.length === 1, again)
   }
 
-  console.log('\n5c. The chat\'s own messages today count, and are not repeated (her ruling 7 Nov 2026, "Hello + more moments")')
+  console.log('\n2. What the ledger and the chat say about what was already sent')
   {
-    // The app says hello and the same moments while she is in it, each a chat row with the reminder marker.
-    const me: Person = { sub: [sub('c1', 'chatty')], row: { ...MWF, protein_target_g: 160 }, live: { ...NONE, mealLoggedRecently: true, mealsAccountedToday: 0 } }
-    const AT = new Date('2026-09-23T18:05:00Z') // 7:05pm in London, a training day, nothing logged or eaten
-    const runWith = async (inChat: { moment: string; sent_at: string }[] | null | 'throws', frequency?: string) => {
-      const got: string[] = []
-      const d: ReachOutDeps = {
-        now: AT,
-        listSubscriptions: async () => me.sub,
-        loadFactsRow: async () => me.row,
-        loadSettings: async () => ({ settings: frequency ? { frequency } as never : {}, name: 'Ashley' }),
-        loadLive: async () => me.live,
-        loadRecentSends: async () => [],
-        send: async (_s, payload) => { got.push(payload.moment); return 'ok' },
-        insertChatMessage: async () => 'm1',
-        deleteChatMessage: async () => {},
-        recordSent: async () => true,
-        unrecordSent: async () => {},
-        dropSubscription: async () => {},
-        ...(inChat === 'throws' ? { loadChatToday: async () => { throw new Error('read failed') } } : inChat ? { loadChatToday: async () => inChat } : {}),
-      }
-      await safeRun(d)
-      return got
-    }
-    const h = (hhmm: string) => `2026-09-23T${hhmm}:00Z`
-    const alone = await runWith(null)
-    check('without the chat read, the phone sends the evening nudge as before (fixture binds)', alone.length === 1 && alone[0] === 'session_not_logged', alone)
-    const saidInChat = await runWith([{ moment: 'daily_hello', sent_at: h('08:00') }, { moment: 'session_not_logged', sent_at: h('12:00') }])
-    check('a moment the chat already said today is not sent again: the next live one goes', saidInChat.length === 1 && saidInChat[0] === 'meal_not_logged', saidInChat)
-    const full = await runWith([{ moment: 'daily_hello', sent_at: h('07:00') }, { moment: 'personal_best', sent_at: h('10:00') }, { moment: 'workout_today', sent_at: h('13:00') }])
-    check('three unprompted chat messages today fill Normal: nothing is sent', full.length === 0, full)
-    const lots = await runWith([{ moment: 'daily_hello', sent_at: h('07:00') }, { moment: 'personal_best', sent_at: h('10:00') }, { moment: 'workout_today', sent_at: h('13:00') }], 'lots')
-    check('...while Lots still has room', lots.length === 1, lots)
-    const soon = await runWith([{ moment: 'daily_hello', sent_at: h('17:30') }])
-    check('a chat message 35 minutes ago keeps the three-hour spacing', soon.length === 0, soon)
-    const unread = await runWith('throws')
-    check('a chat read that fails is not a silent hour: the phone counts its own sends', unread.length === 1 && unread[0] === 'session_not_logged', unread)
-    check('the merge counts a send that is also its chat row once',
-      withChatToday([{ moment: 'workout_today', sent_on: '2026-09-23', sent_at: h('07:00') }], [{ moment: 'workout_today', sent_at: h('07:00') }, { moment: 'daily_hello', sent_at: h('06:30') }], '2026-09-23').length === 2)
+    const unanswered = [logRow('other', MON, '09:00', { detail: { point: 'x/y', state: '1' } })]
+    let r = await go(world({ log: unanswered }))
+    check('an unanswered message holds everything back', r.said?.silent === 'unanswered' && r.report.sent === 0, r)
+    r = await go(world({ log: unanswered, chat: [{ id: 'u', profile_id: ME, role: 'user', content: 'ok', created_at: new Date(at(MON, '10:00')).toISOString() }] }))
+    check('...a message of theirs answers it', r.report.sent === 1, r)
+    r = await go(world({ log: unanswered, sets: [{ user_id: ME, completed_at: '2026-12-21T10:00:00Z' }] }))
+    check('...so does training', r.report.sent === 1, r)
+    r = await go(world({ log: [logRow('other', MON, '09:00', { answered_at: new Date(at(MON, '10:00')).toISOString() })] }))
+    check('...and a tap', r.report.sent === 1, r)
+    r = await go(world({ log: [logRow('other', MON, '09:00')], chat: [{ id: 'u', profile_id: OTHER, role: 'user', content: 'ok', created_at: new Date(at(MON, '10:00')).toISOString() }] }))
+    check('...but not somebody else\'s message', r.said?.silent === 'unanswered', r)
+    // Before the migration the log row has no detail: the chat row carries it.
+    const bare = logRow('before', MON, '08:00', { answered_at: new Date(at(MON, '09:00')).toISOString(), chat_message_id: 'c-9' })
+    r = await go(world({ log: [bare], chat: [{ id: 'c-9', profile_id: ME, role: 'assistant', content: 'x', created_at: new Date(at(MON, '08:00')).toISOString(), action_data: { source: 'reminder', moment: 'before', detail: { for_date: TUE, point: 'bench-press/before_session', state: '80|8/8/7|8' } } }] }))
+    check('before the migration the chat row\'s detail stands: that session has had its message', r.said?.silent === 'had_one' && r.report.sent === 0, r)
+    r = await go(world({ log: unanswered, chat: [{ id: 'a', profile_id: ME, role: 'assistant', content: 'A reply', created_at: new Date(at(MON, '10:00')).toISOString() }] }))
+    check('...and the coach\'s own later words never answer for them', r.said?.silent === 'unanswered', r)
+    r = await go(world({ sets: [{ user_id: ME, completed_at: '2026-11-05T07:30:00Z' }] }), at(MON, '12:00'))
+    check('weeks past a lapse\'s two messages, an old log means silence', r.said?.silent === 'gone_quiet' && r.report.sent === 0, r)
   }
 
-  console.log('\n6. The server\'s copy of the decision is the app\'s, answer for answer')
-  // EVERY combination of the eight booleans, at hours either side of every
-  // threshold, with every single switch off in turn. Words included.
-  const hours = [7, 8, 12, 17, 18, 21, 22]
-  const switchSets: Record<string, boolean>[] = [{}, ...app.MOMENT_KEYS.map(k => ({ [k]: false }))]
-  let compared = 0
-  const disagreements: unknown[] = []
-  for (let bits = 0; bits < 256; bits++) {
-    for (const localHour of hours) {
-      for (const days of [null, 3, 7]) {
-        const f: app.MomentFacts = {
-          localHour,
-          awaitingFeel: !!(bits & 1), plannedToday: !!(bits & 2), loggedToday: !!(bits & 4),
-          missedYesterday: !!(bits & 8), daysSinceAnyLog: days, weekday: bits & 16 ? 6 : 0, weekSessionsDone: 2, weekSessionsPlanned: bits & 128 ? 0 : 3,
-          blockJustEnded: !!(bits & 32), beatTargetPending: !!(bits & 64),
-        }
-        for (const sw of switchSets) {
-          compared++
-          const a = app.momentToRaise(f, sw)
-          const b = server.momentToRaise(f, sw)
-          if (JSON.stringify(a) !== JSON.stringify(b)) disagreements.push({ f, sw, app: a, server: b })
-        }
-      }
-    }
+  console.log('\n3. The days as they left them, read live over the packet')
+  {
+    const live = (o: { marks?: Record<string, { rest?: boolean; swapped?: boolean; missed?: boolean }>; movedTo?: Record<string, string> } = {}) => ({ marks: {}, movedTo: {}, ...o })
+    const row = { training_weekdays: ['Tuesday', 'Friday'], plan_ends_on: '2027-03-01' }
+    const p = { days: { [TUE]: { session: 'Push' } } } as never
+    check('the packet\'s session, else the weekday pattern, and nothing after the plan', sessionOn(TUE, row, p, live(), null) === 'Push' && sessionOn('2026-12-25', row, p, live(), null) === '' && sessionOn('2026-12-24', row, p, live(), null) === null && sessionOn('2027-03-02', row, p, live(), null) === null)
+    check('nothing before the profile existed', sessionOn('2026-12-18', row, null, live(), '2026-12-19') === null && sessionOn('2026-12-25', row, null, live(), '2026-12-19') === '')
+    check('a rest or swapped day has none', sessionOn(TUE, row, p, live({ marks: { [TUE]: { rest: true } } }), null) === null && sessionOn(TUE, row, p, live({ marks: { [TUE]: { swapped: true } } }), null) === null)
+    check('a moved session is on the new day and not the old', sessionOn(TUE, row, p, live({ movedTo: { [TUE]: '2026-12-23' } }), null) === null && sessionOn('2026-12-23', row, p, live({ movedTo: { [TUE]: '2026-12-23' } }), null) === 'Push')
+    let w = world({ marks: [{ profile_id: ME, date: TUE, moved_to_date: '2026-12-23' }] })
+    let r = await go(w)
+    check('a session moved after the packet: no heads-up the night before the old day', r.report.sent === 0, r)
+    r = await go(w, at(TUE, '19:05'))
+    check('...it goes the night before the new one, with the same fact', r.report.sent === 1 && /^Push tomorrow/.test(bubble(w)?.content ?? '') && (w.moments[0]?.detail as { for_date?: string }).for_date === '2026-12-23', { r, b: bubble(w)?.content })
+    r = await go(world({ marks: [{ profile_id: ME, date: TUE, swapped_for_activity: 'Swim' }] }))
+    check('a swapped day: nothing', r.report.sent === 0, r)
+    r = await go(world({ marks: [{ profile_id: OTHER, date: TUE, swapped_for_activity: 'Swim' }] }))
+    check('...someone else\'s swap changes nothing here', r.report.sent === 1, r)
+    r = await go(world({ marks: [{ profile_id: ME, date: MON, marked_missed: true }], facts: packet({ days: { [MON]: { session: 'Push' }, [TUE]: { session: null } }, findings: [] }) }), at(TUE, '12:00'))
+    check('a session they declared missed is never called "not logged"', r.report.sent === 0, r)
+    r = await go(world({ log: [logRow('other', MON, '09:00')], marks: [{ profile_id: ME, date: MON, finished_at: '2026-12-21T10:00:00Z' }] }))
+    check('a session finished since counts as training: it answers', r.report.sent === 1 || r.said?.silent === 'stale', r)
   }
-  check(`the two copies agree on all ${compared} cases`, compared > 40_000 && disagreements.length === 0, disagreements.slice(0, 2))
-  // THE FOOD FACTS AND THE MORNING WINDOW, the same way: every combination
-  // that moves an answer, with the full best-first list compared, not only its head.
-  let foodCompared = 0
-  const foodDisagreements: unknown[] = []
-  for (const localHour of [7, 8, 11, 12, 18, 19, 21, 22]) {
-    for (const meals of [0, 1, 2, 3]) {
-      for (const logsMeals of [false, true]) {
-        for (const [target, eaten] of [[0, 0], [160, 100], [160, 127], [160, 129], [60, 45], [60, 35]]) {
-          for (const bits of [0, 2, 6, 3]) {
-            for (const sw of [{}, { workout_today: false }, { meal_not_logged: false }, { protein_short: false }]) {
-              const f: app.MomentFacts = {
-                localHour, awaitingFeel: !!(bits & 1), plannedToday: !!(bits & 2), loggedToday: !!(bits & 4),
-                missedYesterday: false, daysSinceAnyLog: 1, blockJustEnded: false, beatTargetPending: false,
-                mealsAccountedToday: meals, logsMeals, proteinTargetG: target, proteinEatenToday: eaten,
-              }
-              foodCompared++
-              const a = JSON.stringify(app.momentsToRaise(f, sw)), b = JSON.stringify(server.momentsToRaise(f, sw))
-              if (a !== b) foodDisagreements.push({ f, sw, app: a, server: b })
-            }
-          }
-        }
-      }
-    }
+
+  console.log('\n4. What goes stale, and what an app that has not updated gets')
+  {
+    let r = await go(world({ sets: [{ user_id: ME, completed_at: '2026-12-21T16:00:00Z' }] }))
+    check('something logged since the packet: nothing about a lift from it', r.said?.silent === 'stale' && r.report.sent === 0, r)
+    const old = { training_weekdays: ['Monday', 'Tuesday'] }
+    let w = world({ facts: undefined })
+    w.db.tables.set('coach_moment_facts', [{ user_id: ME, ...old, days_ahead: { asOf: MON, days: {} } }])
+    r = await go(w, at(TUE, '12:00'))
+    check('no packet: "isn\'t logged yesterday" is said, from the pattern and the live log', r.report.sent === 1 && bubble(w)?.content.startsWith("Monday's session isn't logged.") === true, { r, b: bubble(w)?.content })
+    w = world({ facts: undefined })
+    w.db.tables.set('coach_moment_facts', [{ user_id: ME, ...old }])
+    r = await go(w)
+    check('...and never a heads-up or today\'s (no usual time)', r.report.sent === 0, r)
+    w = world({ facts: undefined, sets: [{ user_id: ME, completed_at: '2026-12-11T07:30:00Z' }] })
+    w.db.tables.set('coach_moment_facts', [{ user_id: ME, training_weekdays: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'] }])
+    r = await go(w, at('2026-12-17', '08:00'))
+    check('...no comeback on a training day whose time is not known: the session may still be coming', r.said?.silent === 'session_ahead' && r.report.sent === 0, r)
+    r = await go(w, at('2026-12-19', '08:00'))
+    check('...the comeback still goes, on the rest day after it', r.said?.finding === 'comeback' && bubble(w)?.action_data.moment === 'comeback', r)
+    const sw = { training_time: { answer: 'evening', at: new Date(at(MON, '13:00')).toISOString() } }
+    const usualOf = (facts: unknown, switches: Record<string, unknown>, now = EVE) => stateFor({ now: new Date(now), timezone: ZONE, row: facts as never, settings: { switches, name: null, pausedSince: null, createdOn: null }, live: { activityDates: [], lastTrainedAt: null, lastUserMessageAt: null, marks: {}, movedTo: {} }, ledger: { log: [], chat: [] } }).state.usual.Tuesday
+    const older = { training_time: { answer: 'evening', at: new Date(at(MON, '09:00')).toISOString() } }
+    check('the usual time is the packet\'s; an answer given since it was made is what they said last, so it wins, and it stands in where there is none', usualOf({ days_ahead: packet() }, older)?.min === 420 && usualOf({ days_ahead: packet() }, sw)?.min === 1080 && usualOf({}, sw)?.min === 1080 && usualOf({ days_ahead: packet({ usual: {} }) }, sw)?.min === 1080 && usualOf({ days_ahead: packet({ usual: {} }) }, { training_time: { answer: 'evening', at: new Date(at(MON, '09:00')).toISOString() } }) === null)
+    check('...a packet\'s usual times stand for 56 days', usualOf({ days_ahead: packet() }, {}, at('2027-02-14', '12:00'))?.min === 420 && usualOf({ days_ahead: packet() }, {}, at('2027-02-16', '12:00')) === null)
   }
-  check(`...and on all ${foodCompared} food and morning cases, the whole list`, foodCompared > 6_000 && foodDisagreements.length === 0, foodDisagreements.slice(0, 2))
-  check('...and on the thresholds they share', app.QUIET_BEFORE_HOUR === server.QUIET_BEFORE_HOUR && app.QUIET_AFTER_HOUR === server.QUIET_AFTER_HOUR
-    && app.NOT_LOGGED_AFTER_HOUR === server.NOT_LOGGED_AFTER_HOUR && app.QUIET_WEEK_DAYS === server.QUIET_WEEK_DAYS
-    && app.WORKOUT_REMINDER_BEFORE_HOUR === server.WORKOUT_REMINDER_BEFORE_HOUR && app.FOOD_NUDGE_AFTER_HOUR === server.FOOD_NUDGE_AFTER_HOUR
-    && app.PROTEIN_SHORT_SHARE === server.PROTEIN_SHORT_SHARE && app.PROTEIN_SHORT_MIN_G === server.PROTEIN_SHORT_MIN_G
-    && app.MAX_NOTIFICATIONS_PER_DAY === server.MAX_NOTIFICATIONS_PER_DAY && app.MIN_HOURS_BETWEEN === server.MIN_HOURS_BETWEEN
-    && JSON.stringify(app.MOMENT_KEYS) === JSON.stringify(server.MOMENT_KEYS))
-  const details = [{}, { name: 'Ashley' }, { name: 'Ashley', weekDone: 3, weekPlanned: 4, mealsLogged: 1 }, { name: ' ', finishedWhen: 'this morning' as const }, { finishedWhen: 'yesterday' as const, mealsLogged: 0 }]
-  check('...and every sentence is the phrasebook\'s, with and without her name',
-    app.MOMENT_KEYS.every(k => details.every(d => server.coachMessage(k, d) === coachMessage(k, d))))
-  check('...and the same shortcut on each, and the same daily limits',
-    app.MOMENT_KEYS.every(k => server.coachMessageShortcut(k) === appShortcut(k))
-      && ['light', 'normal', 'lots', undefined, 'x'].every(f => server.dailyCap(f) === app.dailyCap(f)))
+
+  console.log('\n5. Quiet, and failures')
+  {
+    let w = world()
+    let r = await go(w, at(MON, '07:00'))
+    check('at night nothing is even read', r.said?.silent === 'quiet_hours' && w.asked.length === 0, { r, asked: w.asked.length })
+    r = await go(world(), at(MON, '21:00'))
+    check('...from 9pm on', r.said?.silent === 'quiet_hours', r)
+    r = await go(world({ switches: { quiet_until: new Date(at(TUE, '09:00')).toISOString() } }))
+    check('a red flag keeps it quiet', r.said?.silent === 'red_flag', r)
+    r = await go(world({ profile: { plan_paused_since: '2026-12-20' } }))
+    check('so does a paused plan', r.said?.silent === 'paused', r)
+    for (const table of ['coach_moment_facts', 'fitness_profiles', 'exercise_set_logs', 'workout_sessions', 'chat_messages', 'coach_moment_log']) {
+      const world1 = world()
+      const real = world1.db.table.bind(world1.db)
+      world1.db.table = (name: string) => { if (name === table) throw new Error('read failed'); return real(name) }
+      const out = await go(world1)
+      check(`a failed read of ${table} is silence, never a guess`, out.report.failed === 1 && out.report.sent === 0 && world1.pushes.length === 0 && world1.inserted === 0, out.report)
+    }
+    w = world()
+    w.db.table('coach_notifications_sent').push({ user_id: ME, sent_on: MON, moment: `before:${TUE}` })
+    r = await go(w)
+    check('a reservation the database refuses sends nothing', r.report.alreadySent === 1 && w.pushes.length === 0 && w.inserted === 0, r)
+    w = world()
+    const reserve = depsFor(w, EVE).recordSent
+    r = await go(w, EVE, { recordSent: async (u, d, m) => { w.db.table('coach_moment_log').push(logRow('other', MON, '19:05')); return reserve(u, d, m) } })
+    check('the app said something between the read and the reservation: given back, nothing sent', r.said?.held === 'another_surface' && w.pushes.length === 0 && w.inserted === 0 && w.unreserved.join() === `${MON} before:${TUE}`, { r, u: w.unreserved })
+    // THE WRITER TAKES UP TO EIGHT SECONDS. A Finish in them has the app say its own message: this one gives way.
+    let wrote = 0
+    const during = world()
+    r = await go(during, EVE, { writeWithCoach: async () => { wrote++; during.db.table('chat_messages').push({ id: 'app-1', profile_id: ME, role: 'assistant', content: 'Every bench set hit 8.', created_at: new Date(EVE).toISOString(), action_data: { source: 'reminder', moment: 'after' } }); return { text: null, why: 'timeout' } } })
+    check('...or while the words were being written: the same', wrote === 1 && r.said?.held === 'another_surface' && during.pushes.length === 0 && during.inserted === 0 && during.unreserved.join() === `${MON} before:${TUE}`, { r, u: during.unreserved })
+    w = world()
+    r = await go(w, EVE, { insertChatMessage: async () => { throw new Error('no chat') } })
+    check('a chat that cannot be written to: no push, and the reservation back', w.pushes.length === 0 && w.unreserved.length === 1 && r.report.failed === 1, r)
+    w = world()
+    r = await go(w, EVE, { send: async () => 'failed' })
+    check('a push that reached no phone: the message is taken back and may be tried again', r.report.sent === 0 && w.deleted.join() === 'chat-1' && w.unreserved.length === 1 && w.moments.length === 0, { r, d: w.deleted })
+    w = world()
+    const two: PushSubscriptionRow[] = [{ id: 'd1', user_id: ME, endpoint: 'e', p256dh: 'p', auth: 'a', timezone: ZONE }, { id: 'd2', user_id: ME, endpoint: 'f', p256dh: 'p', auth: 'a', timezone: ZONE }]
+    r = await go(w, EVE, { send: async sub => (sub.id === 'd1' ? 'gone' : 'ok') }, two)
+    check('a phone that unsubscribed is dropped, the other still gets it', r.report.sent === 1 && r.report.dropped === 1 && w.dropped.join() === 'd1', r)
+    w = world()
+    r = await go(w, EVE, { recordMoment: async () => { throw new Error('no table') } })
+    check('a moment log that cannot be written never stops the message', r.report.sent === 1 && w.deleted.length === 0, r)
+  }
+
+  console.log('\n6. The words')
+  {
+    let w = world()
+    let r = await go(w, EVE, { writeWithCoach: async () => 'Push tomorrow, Sam. 8, 8 and 7 at 80kg on bench last time, so aim for 8 on all three.' })
+    check('the coach\'s words go when they pass the checks', bubble(w)?.content.startsWith('Push tomorrow, Sam.') === true && r.report.written.coach === 1 && (w.moments[0].detail as { by?: string }).by === 'coach', { b: bubble(w)?.content, r })
+    w = world()
+    r = await go(w, EVE, { writeWithCoach: async () => ({ text: null, why: 'timeout' }) })
+    check('no words from the coach: the app\'s sentence about the same fact, and why is counted', /80kg/.test(bubble(w)?.content ?? '') && r.report.written['fixed:timeout'] === 1, r)
+    w = world()
+    r = await go(w, EVE, { writeWithCoach: async () => 'Push tomorrow. Keep your elbows tucked on bench at 80kg and get 8.' })
+    check('...a line about form is refused', !/elbows/.test(bubble(w)?.content ?? '') && Object.keys(r.report.written).join() === 'fixed:comments on form', r.report.written)
+    const low = { id: 'protein_low', kind: 'other', subject: 'protein', state: '2026-12-21', data: {} }
+    r = await go(world({ facts: packet({ days: {}, findings: [low] }) }), at(MON, '17:30'))
+    check('low protein is said at teatime', r.said?.finding === 'protein_low', r)
+    r = await go(world({ facts: packet({ days: {}, findings: [low], foodQuiet: true }) }), at(MON, '17:30'))
+    check('...and never after a health turn (the packet says so)', r.said?.silent === 'food_quiet', r)
+    w = world()
+    w.db.table('coach_moment_facts')[0].plan_ends_on = MON
+    r = await go(w)
+    check('a plan that has ended says nothing', r.said?.silent === 'plan_ended', r)
+    r = await go(world({ switches: { workout_today: false } }))
+    check('a switch turned off silences its message', r.said?.silent === 'switched_off', r)
+    check('their clock, not the server\'s', localParts(at(MON, '23:30'), 'Australia/Sydney').date === TUE && localParts(at(MON, '23:30'), 'nowhere/zone').date === MON)
+  }
 
   console.log('\n7. The phone\'s half: what the service worker does with a push')
   {
@@ -432,6 +299,9 @@ async function main() {
     const note = { close: () => {}, data: { url: '/#/tab/chat' } }
     await fire('notificationclick', { notification: note })
     check('a tap with the app shut opens it at the chat', opened.length === 1 && opened[0] === '/#/tab/chat', opened)
+    await fire('notificationclick', { notification: { close: () => {}, data: { url: '/#/tab/chat', messageId: 'm9' } } })
+    check('...carrying which message was tapped, on the address the app reads', opened[1] === '/?coach_tap=m9#/tab/chat', opened)
+    opened.pop()
     windows = [{ url: 'https://app.example/#/tab/dashboard', focus: async () => { focused.push('w') }, navigate: async (u: string) => { focused.push(u) } }]
     await fire('notificationclick', { notification: note })
     check('...and with it open, brings that window forward and takes it to the chat rather than opening a second',
@@ -455,6 +325,10 @@ async function main() {
     posted.length = 0
     await fire('notificationclick', { notification: { close: () => {}, data: { url: '/#/tab/chat', messageId: 'm2' } } })
     check('a tap on it brings the app forward AND tells it to read the chat again', posted.some(m => (m as { messageId?: string }).messageId === 'm2'), posted)
+    check('...and that it was TAPPED, which the app marks as an answer', posted.some(m => (m as { tapped?: boolean }).tapped === true), posted)
+    posted.length = 0
+    await fire('push', { data: { json: () => ({ title: 'Trainer', body: 'x', moment: 'workout_today', url: '/#/tab/chat', messageId: 'm4' }) } })
+    check('...which a message merely arriving never says', posted.length === 1 && (posted[0] as { tapped?: boolean }).tapped === undefined, posted)
   }
 
   console.log('\n8. The app\'s half: the facts it sends ahead, and when')
@@ -538,7 +412,7 @@ async function main() {
 
   console.log(`\nreach-out: ${ran} checks ran`)
   if (failures > 0) { console.error(`reach-out: ${failures} check(s) FAILED`); process.exit(1) }
-  console.log('The coach reaches the right person, at their hour, once, and only with what is true.')
+  console.log('The coach reaches the right person, at their hour, with a fact, and only one waiting.')
 }
 
 main().catch(err => { console.error('Test crashed:', err); process.exit(1) })

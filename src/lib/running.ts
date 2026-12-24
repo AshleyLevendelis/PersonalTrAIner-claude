@@ -119,6 +119,13 @@ function walkRunSession(step: number, lighter = false): RunSession {
   }
 }
 
+/** A walk-run's rounds, read back off the sentence above; null for any other run. */
+export interface WalkRun { rounds: number; run: string; walk: string }
+export function walkRunOf(detail: string | null | undefined): WalkRun | null {
+  const m = /(\d+) rounds: run (.+?), walk (.+?)\./.exec(detail ?? '')
+  return m ? { rounds: Number(m[1]), run: m[2], walk: m[3] } : null
+}
+
 function easySession(minutes: number, strides = false): RunSession {
   return {
     kind: strides ? 'strides' : 'easy',
@@ -594,7 +601,7 @@ export interface RunToday {
  * before today; with nothing logged in that time, the stage's first number (20 minutes of running) stands. Walk-run
  * sessions are left alone: they are built to be the same 20-odd minutes every week while the running inside them grows.
  */
-export function runForToday(planned: PlannedActivity, today: string, logs: LoggedRun[], raceDate?: string | null): RunToday {
+export function runForToday(planned: PlannedActivity, today: string, logs: readonly LoggedRun[], raceDate?: string | null): RunToday {
   if (planned.activity !== RUN_ACTIVITY) return { minutes: planned.duration, heldBack: null }
   const capped = cappedToLog(planned, today, logs)
   return taperForRace(capped, today, raceDate ?? null)
@@ -616,7 +623,7 @@ export function taperForRace(run: RunToday, today: string, raceDate: string | nu
   return { minutes, heldBack: `Kept to ${minutes} minutes: ${days <= 7 ? 'race week' : 'two weeks out from your race'}, so you arrive fresh.` }
 }
 
-function cappedToLog(planned: PlannedActivity, today: string, logs: LoggedRun[]): RunToday {
+function cappedToLog(planned: PlannedActivity, today: string, logs: readonly LoggedRun[]): RunToday {
   const from = shiftDate(today, -30)
   const recent = logs.filter(l => l.date >= from && l.date < today && isRunLog(l.activity) && l.minutes > 0)
   const longest = recent.reduce((m, l) => Math.max(m, l.minutes), 0)

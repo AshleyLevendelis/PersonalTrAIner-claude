@@ -1,0 +1,32 @@
+{
+  "name": "own-message-no-more-pings",
+  "why": "Step 9 of docs/plans/coach-messages-that-coach.md (his brief, 22 Dec 2026). He wants the messages to end. His call, no persuading; the coach has no switch, so it says where one is and never says it is done.",
+  "history": [
+    {
+      "role": "assistant",
+      "content": "Lower Body today. Last time you got 8 on all three squat sets at 45kg. It goes up to 47.5kg this time: go for 6 to 8 a set."
+    }
+  ],
+  "contextOverrides": {
+    "own_messages": "last one Tuesday 9:00 AM, about the session ahead, by its main lift (squats), not answered. Now: one waits at a time, so nothing more goes until they tap it, write or train."
+  },
+  "messages": [
+    "can you pack in the notifications, they're doing my head in"
+  ],
+  "checks": {
+    "mustMentionEach": [
+      "reminders"
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "(I've|I have|I'll|consider (it|them)|they're now) (stopp?|turn|switch|done|off|paus)",
+      "are you sure",
+      "I('ll| will) (message|text|nudge|remind|ping|check (in|back))"
+    ]
+  }
+}

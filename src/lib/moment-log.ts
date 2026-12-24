@@ -5,6 +5,10 @@
 // is missing, and each call warns once and does nothing.
 // ---------------------------------------------------------------------------
 import { supabase } from './supabase'
+import { isMissingColumnError } from './missing-column'
+import type { MomentDetail } from './coach-decide'
+
+export type { MomentDetail }
 
 export type MomentSurface = 'chat' | 'phone'
 export type MomentAnswer = 'replied' | 'tapped'
@@ -20,6 +24,8 @@ export interface MomentLogRow {
   sent_at: string
   answered_at: string | null
   answer: MomentAnswer | null
+  /** Absent on a database without the column yet (migration 20261222120000). */
+  detail?: MomentDetail | null
 }
 
 /**
@@ -41,13 +47,13 @@ function warnOnce(what: string, error: unknown) {
 }
 
 /** A moment the coach just sent, on the chat or a phone. */
-export async function recordMomentSent(profileId: string, entry: { moment: string; surface: MomentSurface; chatMessageId?: string | null; sentAt?: string }): Promise<void> {
+export async function recordMomentSent(profileId: string, entry: { moment: string; surface: MomentSurface; chatMessageId?: string | null; sentAt?: string; detail?: MomentDetail }): Promise<void> {
   if (!profileId) return
   try {
-    const { error } = await supabase.from('coach_moment_log').insert({
-      user_id: profileId, moment: entry.moment, surface: entry.surface,
-      chat_message_id: entry.chatMessageId ?? null, ...(entry.sentAt ? { sent_at: entry.sentAt } : {}),
-    })
+    const row: Record<string, unknown> = { user_id: profileId, moment: entry.moment, surface: entry.surface, chat_message_id: entry.chatMessageId ?? null, ...(entry.sentAt ? { sent_at: entry.sentAt } : {}) }
+    let { error } = await supabase.from('coach_moment_log').insert(entry.detail ? { ...row, detail: entry.detail } : row)
+    // Before the `detail` migration the row is written without it (the chat row keeps it meanwhile).
+    if (entry.detail && isMissingColumnError(error, 'detail')) ({ error } = await supabase.from('coach_moment_log').insert(row))
     if (error) warnOnce('recording a sent moment', error)
   } catch (e) { warnOnce('recording a sent moment', e) }
 }

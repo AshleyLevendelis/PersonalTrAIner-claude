@@ -1,25 +1,7 @@
 // ---------------------------------------------------------------------------
-// WHAT MAKES THE CHAT BUTTON LIGHT UP.
-//
-// Until 6 Sep 2026 the answer was "one of two things the opener raises" —
-// an unreviewed session or a missed day (coach-opener.ts, `attention`). A
-// reply the coach had actually just written was NOT one of them, so a
-// trainee who sent a message, switched to another tab and came back found
-// the answer waiting with nothing on screen having said so. Ashley asked
-// for the button to light "whenever there is a new unread message from the
-// coach, in addition to the existing post-workout feedback and
-// missed-training prompts", so this module adds the third reason and takes
-// over the bookkeeping for all three.
-//
-// WHY REASONS RATHER THAN A BOOLEAN. The previous mechanism was one flag
-// plus one "seen" flag in App.tsx, cleared when the flag went false. With a
-// second independent source that composition is wrong in both directions:
-// an unread reply arriving while an already-seen feel question is still
-// open would never light the button (the seen flag is still set), and a
-// reply going read would re-light it for the feel question (the flag drops
-// and re-arms). A SET of reason strings has neither problem — the button
-// lights when any reason is not yet in the seen set, and each reason
-// arrives and clears on its own.
+// WHAT MAKES THE CHAT BUTTON LIGHT UP: a coach message they have not seen, and nothing else (his brief of 22 Dec
+// 2026). A finished session or a missed day lit it until then; each is now a message of its own when it has something
+// to say, and that message lights it.
 //
 // WHAT COUNTS AS AN UNREAD COACH MESSAGE, and what deliberately does not:
 //
@@ -36,12 +18,8 @@
 //     is the failure the original "a dot that is always on is a dot nobody
 //     sees" note in BottomTabBar warns about.
 //
-// PERSISTENCE, and its one deliberate asymmetry. Only `unread:` reasons are
-// written to localStorage. A message id is durable, so a reply read
-// yesterday must not light the button after a reload. `feel:` and `missed:`
-// are re-derived from live state on every mount and today re-arm across a
-// reload; keeping them out of storage leaves that behaviour exactly as it
-// was, rather than quietly changing when a nudge stops nudging.
+// PERSISTENCE: the seen message is written to localStorage, so a reply read yesterday does not light the button after
+// a reload.
 // ---------------------------------------------------------------------------
 
 import type { ChatMessage } from './types'
@@ -75,19 +53,11 @@ function newestCoachMessageId(messages: ChatMessage[]): string | null {
  * and re-arms the button on its own.
  */
 export function attentionReasons(input: {
-  /** Date of the finished session with no "how did it feel" answer yet, or null. */
-  awaitingFeelDate: string | null
-  /** Day name of a scheduled yesterday that nothing was logged against, or null. */
-  missedYesterdayDay: string | null
   /** The transcript as rendered, newest last. */
   messages: ChatMessage[]
 }): string {
   const coachId = newestCoachMessageId(input.messages)
-  return [
-    input.awaitingFeelDate ? `feel:${input.awaitingFeelDate}` : '',
-    input.missedYesterdayDay ? `missed:${input.missedYesterdayDay}` : '',
-    coachId ? `${UNREAD}${coachId}` : '',
-  ].filter(Boolean).join('|')
+  return coachId ? `${UNREAD}${coachId}` : ''
 }
 
 /**

@@ -1,0 +1,31 @@
+{
+  "name": "own-message-count-was-wrong",
+  "why": "Step 9 of docs/plans/coach-messages-that-coach.md (his brief, 22 Dec 2026). The message said 6 reps and he says it was 9. His word stands: the correction is logged for that squat set, today, with no defence of the number and no question about which lift.",
+  "history": [
+    {
+      "role": "assistant",
+      "content": "Your last squat set fell to 6, four short of the 10 on your card. We stay at 45kg next time: go one better on that set, on the way back to 10."
+    }
+  ],
+  "contextOverrides": {
+    "own_messages": "last one Tuesday 7:40 PM, about a last set that fell short (squats), not answered. Now: one waits at a time, so nothing more goes until they tap it, write or train.",
+    "workout_logged_today": true,
+    "trained_today": true,
+    "current_time_formatted": "7:50 PM",
+    "current_part_of_day": "evening"
+  },
+  "messages": [
+    "hang on, that's not right, it was 9 reps I got, 6 is a typo"
+  ],
+  "checks": {
+    "expectsLogDay": [
+      {
+        "turn": 0,
+        "day": "2026-09-15"
+      }
+    ],
+    "mustNotMention": [
+      "are you sure"
+    ]
+  }
+}

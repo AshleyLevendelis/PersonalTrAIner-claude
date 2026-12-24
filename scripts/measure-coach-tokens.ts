@@ -60,6 +60,8 @@ const caseFiles = [...Deno.readDirSync("scripts/exam-cases")].map(e => e.name).f
 // text; only its SIZE matters here.
 const line = (s: string, n: number) => Array.from({ length: n }, (_, i) => s.replace(/#/g, String(i + 1))).join("\n");
 const HEAVY = {
+  usual_training_time: "about 6pm on a Tuesday, from their logs",
+  own_messages: "last one Tuesday 7:11pm, about a last set that fell short (barbell bench press), not answered. Now: one waits at a time, so nothing more goes until they tap it, write or train.",
   exercise_summary: `CURRENT EXERCISE PLAN — week 3 of 16, Build block, loading phase. Today is Tuesday: Lower Strength.\n` +
     line("Day #: Barbell Back Squat 4x6 @ 80kg (rest 3 min, RPE 8, last time 77.5kg x 6,6,6,5); Romanian Deadlift 3x8 @ 70kg (rest 2 min); Walking Lunges 3x10 each leg @ 2x16kg; Leg Curl 3x12 @ 35kg; Plank 3x45s. Warm-up: hip airplanes, goblet squat ramp 20/40/60kg. Why: squat is the main lift this block.", 7),
   workout_log_history: line("2026-09-#: Barbell Back Squat 80kg x 6, 80kg x 6, 80kg x 5 (RPE 8.5); Romanian Deadlift 70kg x 8 x3; Leg Curl 35kg x 12, 12, 10; felt good", 14),

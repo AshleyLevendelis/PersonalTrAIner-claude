@@ -19,6 +19,7 @@
 // ---------------------------------------------------------------------------
 import { supabase } from './supabase'
 import { getLocalDateString } from './dev-clock'
+import { noteTapped } from './notification-tap'
 
 export const FCM_PREFIX = 'fcm:'
 /** The Android notification channel every coach message goes to. The server names the same id. */
@@ -229,6 +230,7 @@ export async function listenForNativePush(): Promise<boolean> {
   if (!a) return false
   listening = true
   a.onTap(data => {
+    noteTapped(data?.messageId)
     window.location.hash = tabFromPushData(data)
     window.dispatchEvent(new CustomEvent(COACH_MESSAGE_EVENT, { detail: { messageId: data?.messageId ?? null } }))
   })

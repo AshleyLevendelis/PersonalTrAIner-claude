@@ -75,7 +75,7 @@ const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:]
 const chat = strip(readFileSync('src/components/ChatAssistant.tsx', 'utf8'))
 const doseAt = chat.indexOf('const buildExerciseDoseProposal'); const dose = chat.slice(doseAt, chat.indexOf('const buildExerciseAddProposal', doseAt))
 check('the card runs the shared plan at each scope it offers', /const trial = await planExerciseDose\(mesocycle, poolProfile, \{ \.\.\.payload, scope: 'today' \}, editReachesUntil\('today'\)\)/.test(chat) && /const blockTrial = await planExerciseDose\(mesocycle, poolProfile, \{ \.\.\.payload, scope: 'permanent' \}, editReachesUntil\('permanent', on\.weekNumber\)\)/.test(chat))
-check('...a stop that binds only in the block takes Whole block off the card, with the reason', /editable: \[\{ field: 'scope', options: blockNote \? \['today'\] : \['today', 'permanent'\] \}\]/.test(chat) && /if \(blockNote\) payload\.scope = 'today'/.test(chat))
+check('...a stop that binds only in the block takes Whole block off the card, with the reason', /editable: \[\{ field: 'scope', options: blockNote \? \['today'\] : \['today', 'permanent'\][ ,]/.test(chat) && /if \(blockNote\) payload\.scope = 'today'/.test(chat))
 check('...no scope said is Just today, as a swap (in the dose builder itself)', doseAt > 0 && /const scope: SwapScope = rawArgs\.scope === 'permanent' \? 'permanent' : 'today'/.test(dose))
 check('ONLY NUMBERS HE SAID: one the coach sent that his message lacks is asked about', /if \(unsaid\.length > 0\) return \{ ok: false, reason: `What numbers do you want for/.test(chat))
 check('...a refusal is said in words, no card', /if \(!trial\.ok\) return \{ ok: false, reason: on\.say\(trial\.refusal\) \}/.test(chat))

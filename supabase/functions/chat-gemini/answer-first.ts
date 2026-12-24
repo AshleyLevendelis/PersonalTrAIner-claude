@@ -15,6 +15,8 @@ import { detectPlanClaim } from "../_shared/plan-claim.ts";
 
 /** Polite requests are phrased as questions and are still requests. */
 const POLITE_REQUEST = /^\s*(?:(?:can|could|will|would)\s+you\b|(?:would|do)\s+you\s+mind\b|please\b)|\bplease\b/i;
+/** "Can't tomorrow", "can't today, working late" TELL the coach something; "can't I move it?" asks. */
+const CANT_STATED = /^\s*can(?:'|’)?t\b(?!\s+(?:i|we|you|it|this|that|he|she|they)\b)/i;
 const QUESTION_LEAD = /^\s*(?:what|why|how|when|where|which|who|should|shall|can|could|would|will|is|are|am|do|does|did|was|were|has|have|any)\b/i;
 
 /** Did he ASK something (a question to answer), rather than tell the coach to do something? */
@@ -25,7 +27,7 @@ export function askedAQuestion(message: string): boolean {
   const sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean);
   const last = sentences.pop() ?? text;
   if (POLITE_REQUEST.test(last)) return false;
-  if (last.endsWith("?") || QUESTION_LEAD.test(last)) return true;
+  if (last.endsWith("?") || (QUESTION_LEAD.test(last) && !CANT_STATED.test(last))) return true;
   // A QUESTION WITH A SHORT REMARK AFTER IT (AI testers, 4 Dec 2026: "should I add another set to the last exercise I
   // did? felt easy" went to the card with no answer): still a question, unless the remark is itself a request.
   // ...and a POLITE REQUEST with a remark after it is still a request (the lead's review, 5 Dec 2026: "can you swap my

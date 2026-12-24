@@ -32,6 +32,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
 /** source (the one a person edits) -> copy (generated, for the edge functions). */
 export const SHARED_FILES = [
+  { source: 'src/lib/coach-decide.ts', copy: 'supabase/functions/_shared/coach-decide.ts' },
+  { source: 'src/lib/coach-says.ts', copy: 'supabase/functions/_shared/coach-says.ts' },
+  { source: 'src/lib/missing-column.ts', copy: 'supabase/functions/_shared/missing-column.ts' },
   { source: 'src/lib/food-db.ts', copy: 'supabase/functions/_shared/food-db.ts' },
   { source: 'src/lib/weigh-in-check.ts', copy: 'supabase/functions/_shared/weigh-in-check.ts' },
   { source: 'src/lib/ingredient-units.ts', copy: 'supabase/functions/_shared/ingredient-units.ts' },

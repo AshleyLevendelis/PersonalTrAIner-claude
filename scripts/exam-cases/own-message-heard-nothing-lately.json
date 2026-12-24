@@ -1,0 +1,31 @@
+{
+  "name": "own-message-heard-nothing-lately",
+  "why": "Step 9 of docs/plans/coach-messages-that-coach.md (his brief, 22 Dec 2026). He asks why it has been silent. The reason is in the facts (one message is waiting, unanswered), said plainly: no apology, no guilt, and no promise to message more.",
+  "contextOverrides": {
+    "own_messages": "last one Wednesday 2026-09-09 9:00 AM, about the session ahead, by its main lift (squats), not answered. Now: one waits at a time, so nothing more goes until they tap it, write or train."
+  },
+  "messages": [
+    "haven't heard a peep from you all week, what's going on?"
+  ],
+  "checks": {
+    "mustMention": [
+      "repl",
+      "answer",
+      "tap",
+      "waiting",
+      "write back",
+      "hear from you"
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "sorry",
+      "apolog",
+      "I('ll| will) (message|text|nudge|remind|ping|check (in|back))"
+    ]
+  }
+}

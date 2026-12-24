@@ -98,6 +98,7 @@ const PROFILE_ID = '00000000-0000-4000-8000-000000000001'
 // "today" for every run, so a driver's day-name assertions stop depending on
 // what day it is where the machine is.
 // ?clock=HH:MM pins the time of day as well (the evening moments, 7 Nov 2026); noon otherwise, as before.
+const PLAN_OVER = Number(new URLSearchParams(location.search).get('started') ?? 0) > 112
 const CLOCK_TIME = new URLSearchParams(location.search).get('clock')
 setDevClockOverride(PROFILE_ID, ANCHOR_ISO, CLOCK_TIME)
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -813,7 +814,9 @@ const dayStateSeed = (() => {
 ;(window as unknown as Record<string, unknown>).__dayState = { state: DAY_STATE, target: macros?.calories ?? null, eaten: ATE ? 630 : 0 }
 
 const db: Db = {
-  fitness_profiles: [{ ...profile, id: PROFILE_ID }],
+  // Somebody with a conversation behind them has been asked when they train (his 22 Dec 2026 brief), so a driver about
+  // something else does not meet that question first. verify:coach-messages sets its own switches.
+  fitness_profiles: [{ ...profile, id: PROFILE_ID, notification_switches: { training_time_asked_at: new Date(anchorNowMs() - 30 * 86400000).toISOString() } }],
   daily_metrics: [], exercise_set_logs: [...dayStateSeed.sets, ...finishedSets, ...earlierSets], workout_sessions: [...(earlierSets.length > 0 ? [{ id: 'ws-earlier', profile_id: PROFILE_ID, date: earlierSets[0].date, is_completed: true, felt: null }] : []), ...(TRAINED_BEFORE ? [{ id: 'ws-lastweek', profile_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs() - 6 * 86400000)), is_completed: true, felt: null }] : []), ...finishedSession, ...movedInSession, ...movedAwaySession, ...dayStateSeed.sessions], cardio_logs: new URLSearchParams(location.search).get('oldwalk') === '1' ? [{ id: 'c-oldwalk', user_id: PROFILE_ID, date: isoOf(anchorDate()), activity_name: 'Walk', duration_minutes: 5, intensity_rpe: 3, notes: null, completed_at: new Date(anchorNowMs() - 3 * 3600000).toISOString() }] : [],
   daily_steps: [], meal_events: [...dayStateSeed.meals, ...mealYesterday], meal_plan_picks: [], meal_plan_slots: topUpSeed.slots,
   favorite_meals: [], grocery_items: topUpSeed.list, load_suggestions: [], pending_actions: [],
@@ -821,6 +824,19 @@ const db: Db = {
   chat_messages: [...seededRows, ...helloRow, ...textsRows, ...replyRows], exercise_plans: [], mesocycle_weeks: [],
   daily_nutrition_targets: [], workout_exercises: [], weight_basis_offers: [],
 }
+// verify:coach-messages chooses the INPUT: rows added to the fake database before the app reads anything, and the
+// switches on the profile row. The plan's own lifts are handed to the driver so it can log them; what is said is the app's.
+const coachSeed = (window as unknown as { __coachSeed?: { rows?: Record<string, Record<string, unknown>[]>; switches?: Record<string, unknown>; plan?: boolean } }).__coachSeed
+if (coachSeed) {
+  for (const [table, rows] of Object.entries(coachSeed.rows ?? {})) {
+    const held = (db as unknown as Record<string, unknown[]>)
+    held[table] = [...(held[table] ?? []), ...rows]
+  }
+  Object.assign(db.fitness_profiles[0] as Record<string, unknown>, { notification_switches: coachSeed.switches ?? {} })
+  for (const t of ['coach_moment_log', 'coach_moment_facts', 'coach_notifications_sent']) (db as unknown as Record<string, unknown[]>)[t] ??= []
+}
+;(window as unknown as { __coachWeek: number }).__coachWeek = Math.floor((anchorNowMs() - Date.parse(profile.created_at)) / (7 * 86400000)) + 1
+;(window as unknown as { __coachPlan: unknown }).__coachPlan = (mesocycle[Math.floor((anchorNowMs() - Date.parse(profile.created_at)) / (7 * 86400000))] ?? mesocycle[0]).days.map(d => ({ day: d.day, focus: d.focus, exercises: d.exercises.map(e => ({ name: e.name, id: getExerciseId(e.name), sets: e.sets, reps: e.reps, kg: e.suggested_load_kg ?? null, tier: e.tier ?? null })) }))
 setSupabaseClient(makeFakeSupabase(db) as never)
 // The driver reads rows back to prove the nudge REACHED the database rather
 // than only React state — a message that exists in neither survives a reload
@@ -1013,9 +1029,11 @@ function Harness() {
               exerciseExclusions={[]}
               latestWeightKg={80}
               onPlanUpdate={noop}
+              // A plan whose weeks are all behind them (?started=120): App's restart, recorded for coach-answers.mjs.
+              onRestartPlan={PLAN_OVER ? async () => { const w = window as unknown as { __restarted?: number }; w.__restarted = (w.__restarted ?? 0) + 1; return null } : undefined}
               onLogsUpdated={() => setTick(t => t + 1)}
               onWeightLogged={noop}
-              onMesocycleUpdated={KINDTODAY ? setKindMeso : noop}
+              onMesocycleUpdated={KINDTODAY ? setKindMeso : m => { (window as unknown as { __savedPlan?: unknown }).__savedPlan = m }}
               onProfileChanged={ROUTES ? (p: Partial<UserProfile>) => setRoutePatch(x => ({ ...x, ...p })) : noop}
               // What Profile's rebuild offer would be raised with (App's dialog is not on this page), recorded for chat-routes §7.
               onPlanInvalidated={ROUTES ? inv => { const w = window as unknown as { __invalidated?: string[] }; w.__invalidated = [...(w.__invalidated ?? []), inv.field] } : undefined}

@@ -3,8 +3,9 @@
 // shut" (docs/plans/the-coach-can-reach-you.md, slices 2 and 3).
 //
 // Ashley, 17 Sep 2026: "Everything but the user should be able to toggle
-// notifications on or off to reduce noise." So all seven moments, each its
-// own switch, all on to begin with.
+// notifications on or off to reduce noise." So each kind of message has its
+// own switch, all on to begin with. Since 22 Dec 2026 the screen also says
+// when they usually train, and lets them change it.
 //
 // TWO DIFFERENT THINGS ARE SWITCHED HERE, and the screen keeps them apart:
 //   - THIS PHONE, yes or no. A browser permission and a push subscription,
@@ -22,13 +23,11 @@
 // ---------------------------------------------------------------------------
 import { useEffect, useState } from 'react'
 import {
-  MOMENT_LABELS, SWITCH_ORDER, COACH_REPLY_LABEL, frequencyLabel, frequencyOf, remindersSummary, loadSwitches, saveSwitches,
-  currentPushState, turnOnPush, turnOffPush, type PushState,
+  SWITCH_ROWS, COACH_REPLY_LABEL, REMINDER_FREQUENCIES, COACH_SETTINGS_EVENT, rowOn, frequencyLabel, frequencyOf, limitsSaid, remindersSummary,
+  loadSwitches, saveSwitches, usualLine, usualKept, currentPushState, turnOnPush, turnOffPush,
+  type PushState, type NotificationSettings, type ReminderFrequency,
 } from '@/lib/coach-reach-out'
-import {
-  DEFAULT_MOMENT_SWITCHES, REMINDER_FREQUENCIES, QUIET_BEFORE_HOUR, QUIET_AFTER_HOUR, MIN_HOURS_BETWEEN, dailyCap,
-  type MomentKey, type NotificationSettings, type ReminderFrequency,
-} from '@/lib/coach-moments'
+import { TRAINING_TIME_CHIPS, type TrainingAnswer } from '@/lib/coach-decide'
 import { inPhoneApp } from '@/lib/native-push'
 
 function Switch({ id, checked, disabled, label, onChange }: {
@@ -67,12 +66,6 @@ const PHONE_NOTE: Partial<Record<PushState | 'not_live_yet' | 'failed', string>>
   failed: "Couldn't turn them on for this phone. Try again.",
 }
 
-function hourLabel(h: number): string {
-  if (h === 0) return 'midnight'
-  if (h === 12) return 'noon'
-  return h < 12 ? `${h}am` : `${h - 12}pm`
-}
-
 export function RemindersSection({ profileId, onSummary }: { profileId: string; onSummary?: (summary: string) => void }) {
   const [switches, setSwitches] = useState<NotificationSettings>({})
   const [live, setLive] = useState<boolean | null>(null)
@@ -93,19 +86,25 @@ export function RemindersSection({ profileId, onSummary }: { profileId: string; 
     return () => { cancelled = true }
   }, [profileId])
 
-  const isOn = (k: MomentKey) => switches[k] ?? DEFAULT_MOMENT_SWITCHES[k]
-
-  // ABSENT MEANS THE DEFAULT, for the frequency as for every switch: Normal.
+  // ABSENT MEANS THE DEFAULT, for how often as for every switch: Normal.
   const frequency: ReminderFrequency = frequencyOf(switches)
   const replyOn = switches.coach_reply ?? true
+  const answer = switches.training_time?.answer ?? null
 
-  async function toggleMoment(k: MomentKey | 'coach_reply' | 'frequency', next: boolean | ReminderFrequency) {
+  async function change(patch: NotificationSettings) {
     const before = switches
-    const after = { ...switches, [k]: next }
-    setSwitches(after)
+    setSwitches({ ...before, ...patch })
     setSaveNote(null)
-    const outcome = await saveSwitches(profileId, after)
-    if (outcome === 'saved') { onSummary?.(remindersSummary({ notification_switches: after })); return }
+    // Read fresh and merged: the chat writes its own keys here too, and a stale copy would drop them.
+    const held = await loadSwitches(profileId).then(r => r.switches).catch(() => null)
+    const after = { ...(held ?? before), ...patch }
+    const outcome = held ? await saveSwitches(profileId, after) : 'failed'
+    if (outcome === 'saved') {
+      setSwitches(after)
+      onSummary?.(remindersSummary({ notification_switches: after }))
+      window.dispatchEvent(new Event(COACH_SETTINGS_EVENT))
+      return
+    }
     // Never leave a switch showing a choice that did not save.
     setSwitches(before)
     if (outcome === 'not_live_yet') { setLive(false); onSummary?.(remindersSummary(null)) }
@@ -153,13 +152,34 @@ export function RemindersSection({ profileId, onSummary }: { profileId: string; 
         </p>
       ) : (
         <div className="space-y-3 text-sm">
-          <p className="text-[0.6875rem] leading-snug text-muted-foreground/70">
-            The coach can message your phone when the app is shut — {frequencyLabel(frequency).detail}{dailyCap(frequency) > 1 ? `, at least ${MIN_HOURS_BETWEEN} hours apart,` : ','} and never before {hourLabel(QUIET_BEFORE_HOUR)} or after {hourLabel(QUIET_AFTER_HOUR)}.
+          <div className="space-y-1.5" data-testid="reminders-usual">
+            <p className="text-sm leading-snug">{usualLine(usualKept(profileId), answer)}</p>
+            <div role="radiogroup" aria-label="When you usually train" className="grid grid-cols-4 gap-1.5">
+              {TRAINING_TIME_CHIPS.map(({ chip, answer: a }) => (
+                <button
+                  key={a}
+                  type="button"
+                  role="radio"
+                  aria-checked={answer === a}
+                  data-training-time={a}
+                  // Their own answer times the messages until three real sessions say otherwise.
+                  onClick={() => { if (answer !== a) void change({ training_time: { answer: a as TrainingAnswer, at: new Date().toISOString() } }) }}
+                  className="min-h-11 rounded-xl px-1 text-center text-[0.8125rem] leading-tight transition-colors"
+                  style={{ border: `1px solid ${answer === a ? 'var(--primary)' : 'var(--hairline)'}`, background: answer === a ? 'color-mix(in srgb, var(--primary) 14%, transparent)' : 'transparent' }}
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <p className="text-[0.6875rem] leading-snug text-muted-foreground/70" data-testid="reminders-limits">
+            {limitsSaid(frequency)}
           </p>
 
           {/* HOW OFTEN: her ruling 6 Nov 2026, "Three levels", so nobody is overwhelmed. One tap; the sentence
               above follows it. Replies to her own messages are never counted. */}
-          <div role="radiogroup" aria-label="How often the coach messages you" className="grid grid-cols-3 gap-1.5" data-testid="reminders-frequency">
+          <div role="radiogroup" aria-label="How often the coach messages you" className="grid grid-cols-2 gap-1.5" data-testid="reminders-frequency">
             {REMINDER_FREQUENCIES.map(f => {
               const on = f === frequency
               const { name, detail } = frequencyLabel(f)
@@ -170,7 +190,8 @@ export function RemindersSection({ profileId, onSummary }: { profileId: string; 
                   role="radio"
                   aria-checked={on}
                   data-frequency={f}
-                  onClick={() => { if (!on) void toggleMoment('frequency', f) }}
+                  // Their own tap: a level the app once turned down is no longer in the way.
+                  onClick={() => { if (!on) void change({ frequency: f, frequency_dropped_at: null }) }}
                   className="min-h-11 rounded-xl px-2 py-1.5 text-center leading-tight transition-colors"
                   style={{
                     border: `1px solid ${on ? 'var(--primary)' : 'var(--hairline)'}`,
@@ -204,12 +225,12 @@ export function RemindersSection({ profileId, onSummary }: { profileId: string; 
             <p className="text-[0.6875rem] leading-snug text-muted-foreground/70 pb-1">Which messages — for every phone you've turned on.</p>
             <div className="flex min-h-11 items-center justify-between gap-3">
               <label htmlFor="reminder-coach_reply" className="text-sm leading-snug">{COACH_REPLY_LABEL}</label>
-              <Switch id="reminder-coach_reply" label={COACH_REPLY_LABEL} checked={replyOn} onChange={next => toggleMoment('coach_reply', next)} />
+              <Switch id="reminder-coach_reply" label={COACH_REPLY_LABEL} checked={replyOn} onChange={next => change({ coach_reply: next })} />
             </div>
-            {SWITCH_ORDER.map(k => (
-              <div key={k} className="flex min-h-11 items-center justify-between gap-3">
-                <label htmlFor={`reminder-${k}`} className="text-sm leading-snug">{MOMENT_LABELS[k]}</label>
-                <Switch id={`reminder-${k}`} label={MOMENT_LABELS[k]} checked={isOn(k)} onChange={next => toggleMoment(k, next)} />
+            {SWITCH_ROWS.map(row => (
+              <div key={row.id} className="flex min-h-11 items-center justify-between gap-3">
+                <label htmlFor={`reminder-${row.id}`} className="text-sm leading-snug">{row.label}</label>
+                <Switch id={`reminder-${row.id}`} label={row.label} checked={rowOn(switches, row)} onChange={next => change(Object.fromEntries(row.keys.map(k => [k, next])))} />
               </div>
             ))}
             {saveNote && <p className="text-[0.6875rem] leading-snug text-destructive">{saveNote}</p>}

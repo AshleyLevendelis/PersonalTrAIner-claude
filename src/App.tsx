@@ -1000,13 +1000,15 @@ function App() {
    * (PlanUpdateLine) says it with its Undo, read from the controller, as after a tapped Apply.
    */
   const safetyTried = useRef('')
+  // A check that found nowhere left to put the fix writes nothing, so nothing else redraws the line it held back.
+  const [, setSafetySettled] = useState(0)
   const safetyFixDue = planFromServer && profile?.id ? planUpdate?.safetyFix ?? null : null
   useEffect(() => {
     if (safetyFixDue == null || !planUpdate || !profile?.id) return
     const key = `${profile.id}:${safetyFixDue}`
     if (safetyTried.current === key) return
     safetyTried.current = key
-    void planUpdate.applySafetyFix()
+    void planUpdate.applySafetyFix().finally(() => setSafetySettled(n => n + 1))
   }, [safetyFixDue, profile?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const smartBlocks: SmartBlockController | null = profile?.id && mesocycle.length > 0 && smartBlockMemory.current ? (() => {
     const createdAt = mesocycleCreatedAt ?? profile.created_at
@@ -3955,7 +3957,7 @@ function App() {
     const result = await runPlanPause({
       pause, endsPregnancy, planLoaded: mesocycle.length > 0, previousSince: profile.plan_paused_since ?? null,
       today: getLocalDateString(getAppNow(id)),
-      savePause: next => savePlanPause(id, next),
+      savePause: next => savePlanPause(id, next, getLocalDateString(getAppNow(id))),
       takePregnancyOff: () => updateProfileField(id, pregnancyOff),
     })
     if (result.said) return result.said

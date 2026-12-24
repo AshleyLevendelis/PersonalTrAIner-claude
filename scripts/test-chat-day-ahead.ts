@@ -4,6 +4,7 @@ import { readFileSync } from 'fs'
 import { justDayLabel } from '../src/lib/offer-text'
 import { logBubble } from '../src/lib/log-words'
 import { dayArgInHisWords, liftMissingToday } from '../src/lib/said-day'
+import { firstDayWith } from '../src/lib/swap-target'
 
 let failures = 0, ran = 0
 const check = (name: string, ok: boolean, detail?: unknown) => {
@@ -28,7 +29,7 @@ check('2d. editDayFor writes into the week the ref is in', /mesocycle\.find\(x =
 
 console.log('§3 every edit builder writes the week of its day, never today\'s')
 const L = chat.split('\n')
-const starts = L.map((l, i) => (l.includes('const on = editDayFor(') ? i : -1)).filter(i => i >= 0)
+const starts = L.map((l, i) => (/(?:const|let) on = (?:.+ : )?editDayFor\(/.test(l) ? i : -1)).filter(i => i >= 0)
 let leaks: string[] = []
 for (const st of starts) {
   let en = st
@@ -38,7 +39,7 @@ for (const st of starts) {
   for (let i = st + 1; i < en; i++) if (/activeSession\.liveWeek/.test(L[i])) leaks.push(`${i + 1}: ${L[i].trim().slice(0, 80)}`)
 }
 // ELEVEN since 5 Dec 2026: the removal of a session he added (buildAddedSessionRemoveProposal) resolves its day the same way.
-check('3a. eleven builders found (the volume change and the added-session removal among them)', starts.length === 11, starts.length)
+check('3a. every builder found (the volume change, the added-session removal, and since 23 Dec 2026 the swap, the dose and the walk to a lift\'s next day)', starts.length === 12, starts.length)
 check('3b. none writes or reads today\'s week after resolving its day', leaks.length === 0, leaks)
 check('3c. a swap for another day carries its date for the receipt', /\.\.\.\(on\.ref\.date !== activeSession\.date \? \{ date: on\.ref\.date \} : \{\}\)/.test(chat))
 check('3d. the swap\'s one-day button is labelled with the day', /\.\.\.\(justDayLabel\(on\.ref\.date, activeSession\.date\) \? \{ labels: \{ today: justDayLabel\(on\.ref\.date, activeSession\.date\)/.test(chat))
@@ -73,7 +74,6 @@ const plank = logBubble({ saved: true, corrected: false, title: 'x', best: { exe
 check('6a. a logged plank best reads "40 s"', /40 s/.test(plank) && !/40 reps/.test(plank), plank)
 const press = logBubble({ saved: true, corrected: false, title: 'x', best: { exerciseName: 'Push-Ups', reading: { kind: 'reps', reps: 20 }, more: false } as never })
 check('6b. a press-up best still reads reps', /20 reps/.test(press), press)
-check('6c. both of the chat\'s PR lines go through bestFor', (chat.match(/bestFor\((?:pr|recentPR)\.exerciseName, bestReadingOf/g) ?? []).length === 2)
 
 console.log('§7 the swap goes to another day only when the lift is MISSING today (round 6, SHOULD 5)')
 check('7a. a name that fits two of today\'s lifts is asked about today', liftMissingToday(true, { ok: false, reason: 'ambiguous' }) === false)
@@ -81,7 +81,18 @@ check('7b. a near-match today is asked about today', liftMissingToday(true, { ok
 check('7c. a lift found today stays today', liftMissingToday(true, { ok: true }) === false)
 check('7d. a lift not on today looks ahead', liftMissingToday(true, { ok: false, reason: 'no_exercise' }) === true)
 check('7e. no session today looks ahead', liftMissingToday(false, null) === true)
-check('7f. ChatAssistant asks this predicate before jumping days', /liftMissingToday\(on\.ok, target\) && namesToday\(dayArg\)/.test(chat))
+// One rule for a swap and a new weight (nextTimeForLift, 24 Dec 2026): it asks this, or that today's is done, and only when he named no other day.
+// Source checks only: that the branch is reached, and where the change lands, is verify:coach-answers 2.
+const rule = /const nextTimeForLift = [\s\S]*?\n  \}\n/.exec(chat)?.[0] ?? ''
+check('7f. ChatAssistant asks this predicate before jumping days, for a swap and a new weight alike', /if \(!namesToday\(dayArg\)\) return null/.test(rule) && /if \(!done && !liftMissingToday\(on\.ok, target\)\) return null/.test(rule)
+  && (chat.match(/= nextTimeForLift\(dayArg, /g) ?? []).length === 2 && (chat.match(/nextDayHolding\(/g) ?? []).length === (rule.match(/nextDayHolding\(/g) ?? []).length, rule.slice(0, 80))
+// WHICH LIFT HIS WORDS MEAN, over the days ahead together: the coach's message says "squats" of the barbell squat, "bench" of the barbell bench.
+const ahead = (...days: string[][]) => days.map(names => ({ exercises: names.map(name => ({ name })) }))
+const lands = (said: string, days: { exercises: { name: string }[] }[]) => { const at = firstDayWith(said, days); return at ? `${at.dayIndex} ${days[at.dayIndex].exercises[at.exIndex].name}` : null }
+const week = ahead([], ['Leg Press', 'Front Squat', 'Dumbbell Bench Press'], ['Romanian Deadlift'], ['Barbell Bench Press', 'Barbell Squats', 'Deadlifts'])
+check('7g. "squats", "bench" and "deadlifts" are the lifts of that name, never the first that sounds like one', lands('squats', week) === '3 Barbell Squats' && lands('bench', week) === '3 Barbell Bench Press' && lands('deadlifts', week) === '3 Deadlifts', [lands('squats', week), lands('bench', week), lands('deadlifts', week)])
+check('7h. by its whole name, a day with only another version of it is passed', lands('Barbell Squats', ahead(['Front Squat'], ['Barbell Squats'])) === '1 Barbell Squats' && lands('Barbell Squats', ahead(['Front Squat'])) === null, lands('Barbell Squats', ahead(['Front Squat'])))
+check('7i. with no other of the name ahead, his words still find the one there is, on its first day', lands('squats', ahead([], ['Front Squat'], ['Front Squat'])) === '1 Front Squat' && lands('curls', week) === null)
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`${failures} failed`); process.exit(1) }

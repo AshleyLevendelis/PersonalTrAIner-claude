@@ -266,7 +266,7 @@ check('5h2. conditions NOT KNOWN (a failed or missing profile read): no zones, n
   check('5h14. a failed read falls back to the in-memory profile, else NOT KNOWN (never a null that reads as "no zones" to the watch)',
     /fallbackZoneBasis\(fallbackRef\.current, date\)/.test(hookSrc) && /state: 'failed'/.test(hookSrc) && /return undefined/.test(hookSrc) && /currentAge\(p\.date_of_birth, p\.age, date\)/.test(hookSrc))
   check('5h15. the coach\'s hello waits for the scale, and the recorded workout\'s effort is offered only once it is read',
-    /heartLoaded \|\| zonesReading\) return/.test(chat) && /useZoneBasisRead\(profile\.id, activeSession\.date, [^)]*\), profile\)/.test(chat)
+    /const coachReady =[\s\S]{0,300}!zonesReading/.test(chat) && /useZoneBasisRead\(profile\.id, activeSession\.date, [^)]*\), profile\)/.test(chat)
     && /zoneBasisRead === undefined \?/.test(rec) && /zoneFallback=\{profile\}/.test(code('src/components/exercise/OwnWorkoutDay.tsx')))
   check('5h17. the read is asked again when the in-memory profile arrives or the phone comes back online',
     /\}, \[on, profileId, date, hasFallback, online\]\)/.test(hookSrc) && /addEventListener\?\.\('online', on\)/.test(hookSrc))

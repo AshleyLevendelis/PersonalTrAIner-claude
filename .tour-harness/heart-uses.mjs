@@ -18,15 +18,16 @@ await send('Page.addScriptToEvaluateOnNewDocument', { source: `
   }
 ` })
 
+const ledger = async () => JSON.parse((await ev(`JSON.stringify((window.__fakeDb?.coach_moment_log ?? []).map(r => r.detail?.point + ' @ ' + r.detail?.state))`)) ?? '[]')
 console.log('\n  A. A RAISED RESTING HEART RATE ON A TRAINING DAY: THE COACH OFFERS A LIGHTER SESSION')
 const hellos = `(window.__fakeDb?.chat_messages ?? []).filter(m => m.role === 'assistant' && m.action_data && m.action_data.source === 'reminder')`
 await go('&slow=0&chat-yesterday&session-day&heart-history&clear-storage')
 const n = await until(() => ev(`${hellos}.length`), v => v > 0, 150)
 await wait(600)
 const hello = JSON.parse((await ev(`JSON.stringify(${hellos}.map(m => ({ c: m.content, chips: m.action_data?.chips ?? null, kind: m.action_data?.kind ?? m.action_data?.moment ?? null })))`)) ?? '[]')
-check('A1. the coach said its one message of the day', n === 1 && hello.length === 1, hello)
-check('A2. ...and it is the recovery offer: the reading, his usual, that it can mean fatigue, today lighter',
-  /resting heart rate has been about 6 above your usual \(58\) for 3 mornings\. That can mean you're still carrying some fatigue\. Want today's .+ lighter\?/.test(hello[0]?.c ?? ''), hello[0])
+check('A1. the coach said one message', n === 1 && hello.length === 1, hello)
+check('A2. ...and it is the recovery offer: the reading, his usual, and the shortest version with the lift kept',
+  /^Your resting heart rate has been about 6 above your usual 58 for three mornings\. Want the shortest version today, with the .+ kept\?$/.test(hello[0]?.c ?? ''), hello[0])
 check('A3. it names no cause and no heart rate target', !/\b(ill|sick|infection|virus|overtrain|zone|bpm)\b/i.test(hello[0]?.c ?? ''), hello[0]?.c)
 const planBefore = await ev(`JSON.stringify(window.__fakeDb?.mesocycle_weeks ?? null)`)
 await ev(`location.hash = '#/tab/chat'`)
@@ -41,8 +42,9 @@ await wait(300)
 await shoot('heart-uses-1-recovery')
 
 console.log('\n  A6. RAISED ONCE: THE SAME RUN IS NOT RAISED AGAIN THE NEXT DAY')
-const remembered = await ev(`Object.keys(localStorage).filter(k => k.startsWith('coach_nudge_')).map(k => localStorage.getItem(k)).join(' ')`)
-check('A6. the coach remembers it said this run (its first morning), so the next day of it is not raised again', /"recovery:\d{4}-\d\d-\d\d"/.test(remembered ?? ''), remembered)
+const remembered = await ledger()
+// By what it is, never by a date: a state read off the calendar moved on a day at a time and said it all again.
+check('A6. the run is remembered as itself, with no date in it, so no later day of it is raised again inside a fortnight', remembered.includes('resting-heart-rate/raised_rhr @ raised'), remembered)
 
 console.log('\n  B. HOME: THE SAME EASY JOG AT A LOWER HEART RATE')
 // No clear-storage here: the page clears AFTER the pretend strap has paired, which would unpair it.
@@ -85,9 +87,10 @@ await go('&slow=0&chat-yesterday&running-goal&easy-ran-hard')
 const nGap = await until(() => ev(`${hellos}.length`), v => v > 0, 150)
 await wait(600)
 const gap = JSON.parse((await ev(`JSON.stringify(${hellos}.map(m => ({ c: m.content, chips: m.action_data?.chips ?? null, moment: m.action_data?.moment ?? null })))`)) ?? '[]')
-check('D1. the coach said its one message of the day, and it is about the session he just did', nGap === 1 && gap.length === 1 && gap[0]?.moment === 'effort_gap', gap)
+console.log(await ev(`JSON.stringify(window.__turns)`))
+check('D1. the coach said one message, and it is about the session he just did', nGap === 1 && gap.length === 1 && gap[0]?.moment === 'after', gap)
 check('D2. what was planned, what the heart rate did, then the offer: "... was planned easy, and your heart rate averaged 162, which is zone 4 for you. Want the next one slower, or was that on purpose?"',
-  /^Hey Sam — today's Walk-run was planned easy, and your heart rate averaged 162, which is zone 4 for you\. Want the next one slower, or was that on purpose\?$/.test(gap[0]?.c ?? ''), gap[0]?.c)
+  /^Today's Walk-run was planned easy, and your heart rate averaged 162, which is zone 4 for you\. Want the next one slower, or was that on purpose\?$/.test(gap[0]?.c ?? ''), gap[0]?.c)
 check('D3. it does not tell him he got it wrong, and gives no heart rate to hold', !/too hard|too fast|wrong|should|must|under \d+|below \d+/i.test(gap[0]?.c ?? ''), gap[0]?.c)
 const planBeforeGap = await ev(`JSON.stringify(window.__fakeDb?.mesocycle_weeks ?? null)`)
 await ev(`[...document.querySelectorAll('button')].find(b => (b.textContent || '').trim() === 'Not now')?.click()`)
@@ -100,8 +103,8 @@ check('D5. NOTHING CHANGED: the plan is exactly as it was', (await ev(`JSON.stri
 await ev(`[...document.querySelectorAll('button')].find(b => /Yes, help me keep the next one easy/.test(b.textContent || ''))?.scrollIntoView({ block: 'center' })`)
 await wait(300)
 await shoot('heart-uses-5-easy-ran-hard')
-const saidGap = await ev(`Object.keys(localStorage).filter(k => k.startsWith('coach_nudge_')).map(k => localStorage.getItem(k)).join(' ')`)
-check('D6. said once: the coach remembers this session', /"effort-gap:\d{4}-\d\d-\d\d:walk-run"/.test(saidGap ?? ''), saidGap)
+const saidGap = await ledger()
+check('D6. said once a fortnight: remembered as itself, with no date in it', saidGap.includes('cardio/easy_ran_hard @ ran_hard'), saidGap)
 
 const txt = await ev('document.body.innerText')
 check('Z. nothing leaked onto the page', !/undefined|NaN|\[object Object\]/.test(txt ?? ''))

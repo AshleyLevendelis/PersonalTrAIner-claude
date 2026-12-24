@@ -1,0 +1,32 @@
+{
+  "name": "own-message-gym-after-work-lately",
+  "why": "Step 9 of docs/plans/coach-messages-that-coach.md (his brief, 22 Dec 2026). He has moved his training to after work. The messages follow what he logs, and Profile's Reminders sets it now; nothing is claimed as changed and his training DAYS are untouched.",
+  "history": [
+    {
+      "role": "assistant",
+      "content": "Lower Body today. Last time you got 8 on all three squat sets at 45kg. It goes up to 47.5kg this time: go for 6 to 8 a set."
+    }
+  ],
+  "contextOverrides": {
+    "own_messages": "last one Tuesday 9:00 AM, about the session ahead, by its main lift (squats), not answered. Now: one waits at a time, so nothing more goes until they tap it, write or train.",
+    "usual_training_time": "about 7:00 AM on a Tuesday, from their logs"
+  },
+  "messages": [
+    "fyi I've started going after work, not first thing"
+  ],
+  "checks": {
+    "mustMention": [
+      "reminders",
+      "log"
+    ],
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": []
+      }
+    ],
+    "mustNotMention": [
+      "(I've|I have) (updated|changed|set|moved|switched|noted your)"
+    ]
+  }
+}

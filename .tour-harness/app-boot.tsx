@@ -68,7 +68,7 @@ const TRAIN_TODAY = new URLSearchParams(location.search).has('session-day')
 const CARDIO_DAY = new URLSearchParams(location.search).has('cardio-day')
 // ?running-goal: he trains Sunday, Monday, Wednesday and Friday and has a 5 km goal (INPUTS: Profile's days and the
 // running goal); the generator then makes some of those days easy walk-runs. &easy-ran-hard: he did today's session
-// and its heart rate averaged 162, highest 174 (an INPUT: the cardio row as the app's own log writes it, under the
+// and its heart rate averaged 162, highest 174, an hour before the page's now (an INPUT: the cardio row as the app's own log writes it, under the
 // session's own name, which is read off the plan the generator made). verify:heart-uses reads the coach's mention.
 const RUNNING_GOAL = new URLSearchParams(location.search).has('running-goal')
 const EASY_RAN_HARD = new URLSearchParams(location.search).has('easy-ran-hard')
@@ -241,6 +241,8 @@ const profileRow = {
     : [],
   macro_calculation_mode: 'STANDARD_STATIC', coaching_persona: 'supportive', recovery_capacity: 'moderate',
   conditioning_preference: NO_CARDIO ? 'avoid' : 'tolerate', created_at: created,
+  // Already asked when he trains: the one-off time question is verify:coach-messages' subject, not these drivers'.
+  notification_switches: { training_time_asked_at: isoOf(new Date(anchorNowMs() - 30 * 86400000)) },
   bmr: 1800, tdee: 2500, calorie_target: 2700, protein_g: 160, carbs_g: 320, fat_g: 80,
   ...(SETUP_TYPO ? { weight_kg: 187 } : {}),
   ...(KNEE_INJURY ? { injuries: ['knee'] } : {}),
@@ -488,7 +490,7 @@ const db: Db = {
     const todayName = DAYS[new Date(anchorNowMs()).getDay()]
     const planned = weeks[1]?.days.find(d => d.day === todayName)?.plannedActivity
     return planned ? [{ id: 'easyhard', user_id: PROFILE_ID, date: isoOf(new Date(anchorNowMs())), activity_name: planned.activity, duration_minutes: planned.duration, intensity_rpe: 4,
-      avg_heart_rate: 162, max_heart_rate: 174, completed_at: new Date(anchorNowMs() - 2 * 3600000).toISOString() }] : []
+      avg_heart_rate: 162, max_heart_rate: 174, completed_at: new Date(`${ANCHOR_ISO}T11:00:00`).toISOString() }] : []
   })() : HEART_HISTORY ? ([[42, 153], [35, 151], [21, 147], [14, 144], [7, 142], [1, 140]] as const).map(([ago, hr], i) => ({
     id: `jog${i}`, user_id: PROFILE_ID, date: heartDay(ago), activity_name: 'Easy jog', duration_minutes: 30, intensity_rpe: 4,
     avg_heart_rate: hr, max_heart_rate: hr + 18, completed_at: new Date(anchorNowMs() - ago * 86400000 - 3 * 3600000).toISOString(),

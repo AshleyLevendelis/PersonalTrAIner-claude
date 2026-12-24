@@ -221,6 +221,8 @@ export interface RecentPR {
   hold?: true
   /** How its kilos are counted (" per hand"), when not a whole load: the unit travels with the number (22 Dec 2026). */
   unit?: string
+  /** The record it beat, in the same units (for `setReps`, the heaviest weight before it). */
+  previous?: number
   date: string
 }
 
@@ -251,7 +253,7 @@ export function pickRecentPRs(beaten: RecordBeaten[], todayStr: string): RecentP
       Number(b.metric !== 'reps') - Number(a.metric !== 'reps')
       || gain(b) - gain(a)
       || b.date.localeCompare(a.date))
-    .map(r => ({ exerciseName: r.exerciseName, metric: r.metric, value: r.value, ...(r.setReps ? { setReps: r.setReps } : {}), ...(r.metric === 'reps' && isTimedHold(r.exerciseName) ? { hold: true as const } : {}), ...(r.metric === 'load' && loadUnitWords(r.exerciseName) ? { unit: loadUnitWords(r.exerciseName) } : {}), date: r.date }))
+    .map(r => ({ exerciseName: r.exerciseName, metric: r.metric, value: r.value, previous: r.previous, ...(r.setReps ? { setReps: r.setReps } : {}), ...(r.metric === 'reps' && isTimedHold(r.exerciseName) ? { hold: true as const } : {}), ...(r.metric === 'load' && loadUnitWords(r.exerciseName) ? { unit: loadUnitWords(r.exerciseName) } : {}), date: r.date }))
 }
 
 export interface WeightSeriesPoint {

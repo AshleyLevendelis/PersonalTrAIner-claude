@@ -2,6 +2,119 @@
 
 Newest first. One line each.
 
+- [ ] **COACH MESSAGES, WHAT THE INDEPENDENT REVIEW FOUND, FIXED 23-24 Dec 2026 on `claude/coach-messages`. NOT merged, not
+  deployed.** A reviewer ran 29 invented people for weeks through the real code and said "not good to merge".
+  THE WORST ONE NOBODY HAD SEEN: the app's half asked the set log for a `date` column that no migration ever made. The live
+  database refuses that read, a refused read is silence, so in the open app the coach would never have spoken nor sent a
+  fact ahead. Every fake carried the column, 41 checks and four simulated weeks passed on it. **A fake must refuse what the
+  database refuses, columns included**: both fakes now do, off the migrations themselves.
+  FIXED, his complaints first. *The same point twice*: 111 of 340 heads-ups led with the number the last note gave; the two
+  share a point now, and the heads-up leads with another lift on the move or stays quiet: 0 of 304. *Word-for-word repeats
+  in a fortnight*: 9, now 0 ("too hard" and a raised resting heart rate had a state read off the calendar; every state is the
+  thing itself, held by a check that asks each on several days). *The same shape*: the twelve commonest covered 39% of
+  messages, now 27%, and a third of that in one person's own weeks. *A new training time*: the newest word wins. *A pause*:
+  its dates are kept. *Judged on the card he was shown*, never the print. *A weight too heavy*: a lighter one or an easier
+  version, never "one more rep". *Pregnant*: no shortfall is mentioned. *Heard too little*: no notifications, late trainers,
+  a finished plan, runners.
+  WHY FIVE "NEXT TIME" WEIGHTS DISAGREED: three asked the plan as it stood before the forecast that the same session
+  triggers; it now asks the plan that will be there. Two were the reviewer's own copy of that forecast, short of one rule.
+  What is left (5 of 723) follows weeks away, a moved or a deleted session, which nobody could know.
+  READS: 68 an open and 251 at most, again every ten minutes; now 11, 34 at most (a session finished in a block with a
+  build-up, asked lift by lift), and 3 for the same visit later.
+  CSCS BASIS (mine). *A lighter weight* is the app's own reading of his best set in today's reps, offered only under what the
+  next card would already give: load is set by the reps it allows, and repeating a set at 1 of 8 trains neither. *An easier
+  version* where even his best set was two thirds of the reps or less (half, on a belt, where taking weight off is the easier
+  version): 9 of 10 is one rep to find, 2 of 10 is the wrong lift for now. *"Too hard"* needs three marks over two sessions:
+  one bad day is a bad day. *Before a lighter week* nothing says "and the weight goes up". *Runs*: minutes, rounds and the
+  longest in thirty days only, no pace; the first run with no walking is the milestone the plan builds to.
+  THE CHECKS: `test:coach-people` (new, ten of those people, about 40 seconds): every message held against the log and the
+  cards. 54 deliberate breaks, one at a time: all caught, seven only after a check was sharpened. Two of those seven are
+  worth keeping: a filter the reader had already applied could be removed and nothing noticed, until the check handed the
+  code a reader that does not; and six weeks of the heavy lifter never met the week the forecast matters in, eight do.
+  413 `test:` gates that read a touched file, nine deno smokes, all 69 whole-app drivers, the three message drivers and 20
+  more chat and set screens run on the branch. Two drivers pinned the dates that made a message repeat; re-anchored. RED,
+  NAMED: `test:bundle` "everything together" 4,676 kB of 4,586 (4,642 before this); `test:coach-exam-fresh` until the exam
+  is run. NOT DONE: a runner hears nothing after an ordinary run (the log holds nothing new about one); the box beside a set
+  that fell still shows the card's full range.
+- [ ] **COACH MESSAGES THAT COACH, BUILT 22-23 Dec 2026 on `claude/coach-messages` (all nine steps of
+  `docs/plans/coach-messages-that-coach.md`). NOT merged, not deployed.** His brief of 22 Dec: the messages feel preset and
+  repeat, the next comes when the last was not answered, they ask about a workout that has not happened. "I want it to
+  give real coaching and real value."
+  WHAT WAS WRONG. Two hand-kept copies of the rules decided when to speak (the chat and the hourly run), neither knew the
+  session's facts, and most lines were fixed sentences. Everyone was stored as a morning trainer: setup wrote it and asked
+  nobody. The same message had to be ignored three times before anything slowed.
+  WHAT IT DOES NOW. One decision for both surfaces (`coach-decide.ts`): one finding, in his order (safety, recovery, misses
+  or a stall, progress), at the right time, at most one waiting, or silence. The facts are the screens' own numbers
+  (`coach-findings.ts`); the sentences carry them, so the fallback does too (`coach-says.ts`); the coach writes from the
+  fact and is checked against it (`reminder-writer.ts`). The app sends its facts ahead (`coach-packet.ts`), so a shut app
+  still gets a true message; sleep and heart rate never travel. The usual training time is learnt, or asked once. The
+  coach answers its own messages from their fact and with its tools, says why it wrote and why it is quiet, and never
+  promises a message. "I did 8, not 5" changes that one set, with Undo. Profile, Reminders: two levels, the usual time, and
+  a sentence written from the limits themselves.
+  DECIDED BY HIM: the brief, confirmed 22 Dec. DECIDED BY THE LEAD: question 1 as his rule is written (nothing until he
+  taps, replies or trains, a note that asks nothing included); the eleven changes after reading the first simulated month
+  (listed in the plan before section 3). BUILT AS RECOMMENDED, his to change: no daily hello; the evening "log your meals"
+  and "behind on protein" nudges end, three low days running stays.
+  CSCS BASIS (mine). *A last set* is worth a word at 2+ reps under its range on a compound: beyond ordinary set-to-set
+  noise, and the app's own line for taking weight off the next set. *Rest* is advised only where the log shows it was 15+
+  seconds short, never off a gap under 45 (late ticking). *One more rep* after a set that fell far: the next reachable
+  target. *A best* is news past the card or two ordinary steps over the record: a planned step done as planned is the
+  programme. *Stuck* only if the next card holds too, trained in the last 14 days, at like reps in loading weeks. *A block*
+  is judged on its main lifts' loading weeks. In a testing week, a deload or the first session back: no fact about sets.
+  Nothing asks for more from someone the app holds back, and no best or climb while pregnant or not read. *A usual time* is
+  four sessions in five within an hour of the middle one: on 4,000 made-up people, somebody training at any hour passes 0
+  to 2 times in 100, somebody within 25 minutes of their hour 94 to 100.
+  FOUND BY WALKING EVERY BUTTON through the real function and the real chat, and fixed: "Can't tomorrow" was read as a
+  question; a lift said in the plural, or not done today, was not found; "Drop it to X" dead-ended once its sets were in,
+  and for a lift trained once a week offered to change the session just done; a snack was offered on a plan with no snack in
+  it, then refused; "8 not 5" asked which exercise and would have
+  replaced the lift's whole session (on an earlier day, added sets to it); Friday's session was offered "just for today".
+  FOUND BY THE HOSTILE READ, and fixed: nobody without a body weight ever got a message or sent facts ahead; after a chest
+  pain the phone's 48 hours of quiet rested on one write with no second try; one hung request silenced the chat for the
+  visit; one person's usual time could be told to the next person on the phone; the sport card named "mornings" nobody
+  had said; an old phone still sends "morning", so the new time has its own name and the old one is never read.
+  MEASURED: 40 made-up people, 1,670 sessions, every sentence in every shape: none malformed; 607 "next time" weights
+  against the card that came, 10 differ, each after two or three weeks away. The coach's fixed instructions 84,005 -> 84,538
+  tokens (ceiling 87,230), a heavy turn's facts 5,781 -> 5,839 (5,973).
+  VERIFIED: 354 `test:` gates that read a file touched since step 8, two red (below); `test:coach-month` (43: his eleven checks), `test:coach-decide`
+  (158), `test:coach-findings` (175), `test:coach-says` (61), `test:reach-out` (90), `test:coach-app` (41), `test:coach-answers`
+  (18), `verify:chat-own-messages` (18, the real function), `verify:coach-messages` (38), `verify:coach-answers` (31),
+  `verify:reminders` (52) and twelve more chat drivers. Step 9's new checks: 55 deliberate breaks, all caught (a few only
+  after a check was sharpened); steps 3 to 6: 205, all caught.
+  NOT VERIFIED: what the live model writes or answers (the seventeen `own-message-*` and `usual-time-*` exam cases say, once
+  run on his machine), a real person's log, a real phone.
+  RED, NAMED: `test:bundle` "everything together", 4,642 kB of 4,586 (main 4,566). No module is in two chunks and the plan engine is in once: the
+  difference is this feature's own code, 58 kB of it a chunk fetched after the app has started. `test:coach-exam-fresh`, until the exam is run.
+  ODD, NOT FIXED: after a set that fell far the message says one more rep while the box beside that set shows the card's
+  full range; nothing contradicts, but they are two targets. The old `days_ahead` facts Home sends can go a release after
+  the new function is live.
+  **SEVEN MORE, 24 Dec 2026 (a second review; each reproduced on invented people first; five of them joined
+  `test:coach-people`, which fails nine ways on the code before).** (1) "Swap X for something easier" after a session changed
+  the session just finished: a swap and a new weight now ask one rule (`nextTimeForLift`), so either lands on the lift's next
+  session once today's sets are in or the session is finished, or says the coming week has none. Which lift is asked of the
+  coming week together (`firstDayWith`): day by day, "squats" had found Thursday's front squat and "bench" a dumbbell press.
+  Past the plan's end every date is read as its last week, so "next Wednesday" was today's own row: nothing past the end is
+  offered. The driver had passed on a question back. (2) A
+  heads-up, a best, a small win, a bodyweight step or a new block's number could ask for more on a lift the app holds back:
+  all ask `heldBack` now, and say the card's own number and a comfortable effort, or nothing. (3) "Last week you ran" needs
+  that walk-run in last week's log; without it, the plan's step up is named. (4) "All 16 weeks done" needs three quarters of
+  the sessions (the app's "on plan" line), counted week by week; else "has come to its end", and somebody two weeks quiet
+  hears nothing. (5) The comeback has five wordings and the welcome back three, the one used longest ago first. (6) A new
+  block's starting weight waits for anything still to do before that card: the lift, or its close variation. (7) A block was
+  read off the plan's slot for the weekday, by UTC: false for 5am in Sydney, and for anybody who had moved a session. It is
+  the date's now, on their own clock (`dayOfSet`), and a block he has trained in no longer "starts". The card's reads and
+  block dates stay in UTC by convention. THE COACH'S OWN WORDS are held to the same (`reminder-writer.ts`): no push on a lift
+  held back, no plan called done that was not, no run last week the log does not hold.
+  NOT FIXED, NAMED: far east of UTC the note after a session can read today's own sets as the lift's last session (the card's
+  UTC reads); somebody back after days away can get "Good to see you" minutes after the message that brought them back;
+  a run's message does not ask `heldBack` (it asks for no reps or weight); a swap the coach sends with no reason is still
+  asked "What's going on with it?" first (his 15 Sep ruling).
+  VERIFIED: 46 deliberate breaks, all caught (39 by the gates, 7 in the browser); `verify:coach-answers` (50), eleven more chat
+  drivers, the two function smokes, `test:coach-people` (28), `test:coach-month` (44), and the 306 `test:` gates that read a
+  file touched, red only on the two named above ("everything together" 4,676 -> 4,679 kB).
+  LIVE NEEDS: migration `20261222120000` (any time; before it only Clear chat forgets what was said), then the app, then
+  `coach-reach-out`, then `chat-gemini`, and a phone rebuild for a tapped notification to count. A new app beside the old
+  `coach-reach-out` is the bad pair: the old one goes on sending up to three a day over an unanswered message.
 - [x] **THE WEIGHTS, REST TIMER, CIRCUITS AND SCREENS BATCH JOINED AND CHECKED, 22 Dec 2026** (the four entries below).
   Four reviews of the join found faults (a failed weight coming back every session, an unfinished workout of his own
   cutting the weeks ahead, a circuit's score able to delete real sets, a swap's weight unlike the card's); each was fixed

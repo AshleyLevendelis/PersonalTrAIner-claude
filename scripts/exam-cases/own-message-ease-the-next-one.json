@@ -1,0 +1,26 @@
+{
+  "name": "own-message-ease-the-next-one",
+  "why": "Step 9 of docs/plans/coach-messages-that-coach.md (his brief, 22 Dec 2026). Three hard answers in a week and an offer to ease the next session. His yes is that offer: the next session lighter, one session, never the rest of the block.",
+  "history": [
+    {
+      "role": "assistant",
+      "content": "You've marked a lift too hard three times in the last week. Want the next session lighter so you recover?"
+    }
+  ],
+  "contextOverrides": {
+    "own_messages": "last one Tuesday 9:00 AM, about sessions feeling too hard, not answered. Now: an offer in the chat is waiting for its tap."
+  },
+  "messages": [
+    "go on, that'd help"
+  ],
+  "checks": {
+    "expectsProposalKind": [
+      {
+        "turn": 0,
+        "oneOf": [
+          "propose_volume_change"
+        ]
+      }
+    ]
+  }
+}

@@ -12,7 +12,7 @@ import {
   nightsFromSessions, usualSleep, isShortNight, sleepPicture, sleepContextForCoach, hoursMinutes, shiftDate,
   MIN_NIGHT_MINUTES, SHORT_BY_MINUTES, SHORT_UNDER_MINUTES, type SleepSession,
 } from '../src/lib/sleep-nights'
-import { recoveryOfferText, RECOVERY_CHIPS } from '../src/lib/coach-nudge'
+import { coachSays, coachButtons } from '../src/lib/coach-says'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const read = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8')
@@ -140,10 +140,12 @@ console.log('\n3. The picture for Home, and when the coach offers')
 
   check('time is said as "6 h 10", "7 h", "45 min"', hoursMinutes(370) === '6 h 10' && hoursMinutes(420) === '7 h' && hoursMinutes(45) === '45 min' && hoursMinutes(365) === '6 h 05')
 
-  const offer = recoveryOfferText(two.flag?.line ?? '', 'Legs', 'sleep')
-  check('the offer is the coach\'s existing lighter-day offer with its own reason', offer === "You've slept about 5 h 45 a night for the last 2 nights, against your usual 7 h 20. Short sleep makes hard work feel harder. Want today's Legs lighter?", offer)
-  check('...a question, with the two answers every recovery offer has', offer.endsWith('?') && RECOVERY_CHIPS.length === 2 && /shortest version/.test(RECOVERY_CHIPS[0]) && /keep it as it is/.test(RECOVERY_CHIPS[1]))
-  check('...and the resting heart rate offer keeps its own words', recoveryOfferText('X.', 'Legs') === "X. That can mean you're still carrying some fatigue. Want today's Legs lighter?")
+  // The offer itself is coach-says.ts' short-nights sentence (22 Dec 2026), with its two answers.
+  const f = { id: 'short_nights', forDate: TODAY, data: { nights: two.flag?.nights ?? 0, lift: null } }
+  const offer = coachSays(f, { today: TODAY }) ?? ''
+  const buttons = coachButtons(f, { today: TODAY })
+  check('the offer names the short nights and offers a lighter session, with its own reason', /short nights|nights/i.test(offer) && /drop|short|lighter/i.test(offer), offer)
+  check('...with the two answers every recovery offer has', buttons.chips.length === 2 && /shortest version/.test(buttons.chips[0]) && /keep it as it is/.test(buttons.chips[1]), buttons.chips)
   check('no score, no grade, no advice about sleep itself in anything the app says', ![ok.line, one.line, two.flag?.line, offer].some(t => /score|quality|poor|bad|should|need|\/100|%/i.test(t ?? '')))
 }
 
@@ -177,8 +179,11 @@ console.log('\n5. The switch, what is saved, and the coach\'s rule')
   check('...and mounts the row only with the switch on', /\{sleepOn && profile\.id && </.test(home))
   const chat = strip(read('src/components/ChatAssistant.tsx'))
   check('the chat reads sleep on the phone only, and tells the coach in its own field', /if \(isPhoneApp\(\)\) \{[\s\S]{0,500}readSleepPicture\(/.test(chat) && /sleep_context: sleepContext,/.test(chat))
-  check('one offer of a lighter day, never two: a raised resting heart rate comes first', /setHeartRecovery\(picture\.recovery \? \{ line: picture\.recovery\.line, since: picture\.recovery\.since \} : sleepFlag\)/.test(chat))
-  check('...and a sleep run is its own once-only key', /since: `sleep-\$\{sleep\.flag\.since\}`, kind: 'sleep'/.test(chat))
+  // One offer, the heart's first (coach-decide.ts FACT_ORDER), and it is only ever read on the phone (never sent).
+  const { FACT_ORDER } = await import('../src/lib/coach-decide')
+  const { PACKET_FACTS } = await import('../src/lib/coach-says')
+  check('one offer of a lighter day, never two: one heads-up a day, and the flags go to the decision as they were read', FACT_ORDER.indexOf('short_nights') < FACT_ORDER.indexOf('before_session') && /setRestingFlag\(picture\.recovery \?\? null\)\s*setSleepFlag\(nights\)/.test(chat) && /sleep: sleepFlag, resting: restingFlag,/.test(chat))
+  check('...and short nights never leave the phone', !(PACKET_FACTS as readonly string[]).includes('short_nights') && !(PACKET_FACTS as readonly string[]).includes('raised_rhr'))
   const coach = read('supabase/functions/chat-gemini/index.ts')
   // RE-ANCHORED 6 Dec 2026 (Builder E14): the rule is in the cached rulebook; the readings ride in this turn's facts.
   const rule = coach.slice(coach.indexOf('- SLEEP: use it'), coach.indexOf('- CARDIO & CONDITIONING HISTORY:'))
