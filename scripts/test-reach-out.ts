@@ -207,6 +207,11 @@ async function main() {
     const reserve = depsFor(w, EVE).recordSent
     r = await go(w, EVE, { recordSent: async (u, d, m) => { w.db.table('coach_moment_log').push(logRow('other', MON, '19:05')); return reserve(u, d, m) } })
     check('the app said something between the read and the reservation: given back, nothing sent', r.said?.held === 'another_surface' && w.pushes.length === 0 && w.inserted === 0 && w.unreserved.join() === `${MON} before:${TUE}`, { r, u: w.unreserved })
+    // THE WRITER TAKES UP TO EIGHT SECONDS. A Finish in them has the app say its own message: this one gives way.
+    let wrote = 0
+    const during = world()
+    r = await go(during, EVE, { writeWithCoach: async () => { wrote++; during.db.table('chat_messages').push({ id: 'app-1', profile_id: ME, role: 'assistant', content: 'Every bench set hit 8.', created_at: new Date(EVE).toISOString(), action_data: { source: 'reminder', moment: 'after' } }); return { text: null, why: 'timeout' } } })
+    check('...or while the words were being written: the same', wrote === 1 && r.said?.held === 'another_surface' && during.pushes.length === 0 && during.inserted === 0 && during.unreserved.join() === `${MON} before:${TUE}`, { r, u: during.unreserved })
     w = world()
     r = await go(w, EVE, { insertChatMessage: async () => { throw new Error('no chat') } })
     check('a chat that cannot be written to: no push, and the reservation back', w.pushes.length === 0 && w.unreserved.length === 1 && r.report.failed === 1, r)
