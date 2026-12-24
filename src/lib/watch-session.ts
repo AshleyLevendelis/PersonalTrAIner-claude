@@ -104,6 +104,8 @@ const watchExercise = (r: WatchRow, done: number, warmDone: number) => ({
   ...(r.askEffort ? { askEffort: true } : {}),
   ...(r.felt ? { felt: r.felt } : {}),
   ...(r.part ? { part: r.part } : {}),
+  // WHAT HANGS FROM THE BELT, as the screen says it ("BW + 10 kg"; 0 for none): it comes back with the set (`saw`).
+  ...(/^BW\b/.test(watchLoadText(r)) ? { added: r.addedLoadKg ?? 0 } : {}),
   // No number in the plan ("Choose by feel") on kit that takes one: the watch still lets him set the weight.
   ...(watchKg(r) == null && takesAWeight(r) ? { weighable: true } : {}),
   // THE BUILD-UP, before Set 1 (his gym report 1 Dec 2026: "deadlifts went straight to my working sets on the watch").
@@ -175,6 +177,9 @@ export function watchTodayPayload(p: { date: string; title: string
     ...(p.now ? { now: p.now } : {}),
     // FINISHED ON THE PHONE: the watch ends its weights workout (27 Nov 2026, the battery).
     ...(p.finished ? { finished: true } : {}),
+    // EVERY SET SAVED IS NAMED (23 Dec 2026): the watch believes the names, and a count that is only this phone's own sets
+    // never stands for one of its.
+    acks: 1,
     // THE PHONE IS THE SESSION (10 Dec 2026, his sync report): what it has saved of the watch's sets, and its rest.
     ...(p.acked && p.acked.length ? { acked: [...p.acked] } : {}),
     ...(p.rest ? { rest: p.rest } : {}),
@@ -194,8 +199,12 @@ export interface WatchSet {
   /** What he did, from the watch (his "Adjust reps and weight"); absent from a watch before 27 Nov 2026. */
   reps?: number
   kg?: number
+  /** The numbers on the watch's screen as he tapped, changed or not (23 Dec 2026): what is saved. Absent from an older watch. */
+  saw?: { reps?: number; kg?: number; /** The belt's weight on a bodyweight lift; 0 for none. */ added?: number }
   /** "Undo set N" on the watch: the set comes off the queue, or off today's list if the phone already saved it. */
   undo?: boolean
+  /** ...and the id of the set it takes back; absent from an older watch, which names it by number alone. */
+  undoes?: string
   /**
    * A BUILD-UP ROW (his gym report 1 Dec 2026): saved by the row's "Warm-up N" tick, so it is stored as a warm-up and
    * never counts toward the weight going up, a best or volume (his 17 Sep ruling). setNumber is the warm-up's own number.
@@ -220,10 +229,9 @@ function write(sets: WatchSet[]): void {
   for (const l of listeners) l()
 }
 
-const sameSet = (a: WatchSet, b: WatchSet) => a.date === b.date && a.exerciseId === b.exerciseId && a.setNumber === b.setNumber && !!a.warmup === !!b.warmup
-
 /**
- * A set from the watch, kept once (the watch may send it again). An UNDO is kept behind the set it undoes, whether or
+ * A set from the watch, kept once: the watch sends it again under the same id. BY ITS ID ALONE (23 Dec 2026): another set of
+ * the same number is another set (one deleted here in between), and was dropped as a repeat. An UNDO is kept behind the set it undoes, whether or
  * not that set is still here: only the Exercise tab knows whether it already pressed the set's tick (WatchLink drops
  * an unpressed pair, and deletes a pressed one from the list). Taking the pair off here was a race: a set saved a
  * moment ago is still in this queue until its save is confirmed.
@@ -231,18 +239,13 @@ const sameSet = (a: WatchSet, b: WatchSet) => a.date === b.date && a.exerciseId 
 export function queueWatchSet(s: WatchSet): void {
   const all = waitingWatchSets()
   if (all.some(x => x.id === s.id)) return
-  // An undo, or an answer to "How did that feel?" (W-C 6), is only ever a repeat by its id (above): the same set
-  // number can be logged and undone twice in a session, and an answer can be changed.
-  if (s.undo || s.effort) { write([...all, s].sort((a, b) => a.at - b.at)); return }
-  // The same set again after an undo (logged, undone, logged again) waits behind the undo: the old one comes off the
-  // list first, then this one is saved with its own numbers.
-  if (all.some(x => !x.undo && sameSet(x, s) && !all.some(u => u.undo && sameSet(u, s) && u.at >= x.at))) return
   write([...all, s].sort((a, b) => a.at - b.at))
 }
 
+/** THE NUMBERS A SET IS SAVED AT: what he changed, else what was on the watch's screen (an older watch sends only the first). */
+export const doneNumbers = (s: WatchSet): { reps?: number; kg?: number } => ({ reps: s.reps ?? s.saw?.reps, kg: s.kg ?? s.saw?.kg ?? s.saw?.added })
 
-
-/** Taken off once saved (or found already saved), or once its day has passed. */
+/** Taken off once saved, or once he dismisses it. */
 export function dropWatchSets(ids: readonly string[]): void {
   if (ids.length === 0) return
   write(waitingWatchSets().filter(s => !ids.includes(s.id)))
@@ -277,7 +280,7 @@ export function noteWatchFinish(f: WatchFinish | null): void {
  */
 export function watchFinishStep(f: WatchFinish | null, today: string, status: 'idle' | 'running' | 'finished', waiting: readonly WatchSet[]): 'none' | 'wait' | 'finish' | 'drop' {
   if (!f) return 'none'
-  if (f.date !== today) return f.date < today ? 'drop' : 'wait'
+  if (f.date !== today) return f.date < today ? 'none' : 'wait' // an earlier day's is finished with its late sets (watch-late.ts)
   if (waiting.some(s => s.date === f.date && !s.effort)) return 'wait'
   return status === 'running' ? 'finish' : 'drop'
 }
@@ -300,13 +303,4 @@ export function subscribeWatchSets(l: () => void): () => void {
 export function heldElsewhereLine(n: number): string {
   const sets = n === 1 ? '1 set' : `${n} sets`
   return `Your watch has ${sets} from another profile's session on this phone, so ${n === 1 ? "it wasn't" : "they weren't"} saved to this one. Open that profile today to save ${n === 1 ? 'it' : 'them'}.`
-}
-
-/** A watch set that reached this phone after its own day (W9): where he can still add it. */
-export function lateWords(date: string): string {
-  const d = new Date(`${date}T12:00:00`)
-  // Written out, never the browser's short month ("Sept" in newer browsers; test:qa-walk-q2).
-  const day = Number.isNaN(d.getTime()) ? date
-    : `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()]} ${d.getDate()} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()]}`
-  return `from ${day} reached this phone after its day, so it wasn’t saved. Add it on that day under What happened?`
 }

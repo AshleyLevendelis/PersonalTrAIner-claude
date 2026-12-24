@@ -95,9 +95,10 @@ public final class LiveCheck {
         out("reopen.over", PhoneTimer.reopenOn(over, now)); out("reopen.done", PhoneTimer.reopenOn(doneFlag, now));
         out("reopen.off", PhoneTimer.reopenOn(off, now)); out("reopen.null", PhoneTimer.reopenOn(null, now));
         // 4. What End says.
-        out("saved.sent", String.join("|", LiftFlow.savedWords(true, 0, "It's logged on your phone.")));
-        out("saved.waiting", String.join("|", LiftFlow.savedWords(true, 3, "It's logged on your phone.")));
-        out("saved.out", String.join("|", LiftFlow.savedWords(false, 3, "It's logged on your phone.")));
+        out("saved.sent", String.join("|", LiftFlow.savedWords(true, 0, "", "It's logged on your phone.")));
+        out("saved.waiting", String.join("|", LiftFlow.savedWords(true, 3, "", "It's logged on your phone.")));
+        out("saved.out", String.join("|", LiftFlow.savedWords(false, 3, "", "It's logged on your phone.")));
+        out("saved.left", String.join("|", LiftFlow.savedWords(true, 0, "2 sets waiting · open the app on your phone", "Your sets are on your phone.")) + "/" + String.join("|", LiftFlow.savedWords(true, 0, LiftFlow.OPEN_TO_LOG, "It's logged on your phone.")));
         out("saved.old", String.join("|", LiftFlow.savedWords(true, "Your sets are on your phone.")));
     }
 }
@@ -108,7 +109,7 @@ public final class LiveCheck {
     execFileSync('javac', ['-encoding', 'UTF-8', '-d', join(dir, 'out'), ...files], { stdio: 'pipe' })
     lines = execFileSync('java', ['-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-cp', join(dir, 'out'), 'uk.co.personaltrainerapp.wear.LiveCheck'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim().split(/\r?\n/)
   } catch (e) {
-    check('the watch\'s rules compile and run with the JDK', false, String((e as { stderr?: Buffer }).stderr ?? e).slice(0, 600))
+    check('the watch\'s rules compile and run with the JDK', false, String((e as { stderr?: Buffer }).stderr ?? e).replace(/Picked up[^\n]*\n/g, "").slice(0, 600))
   }
   const v: Record<string, string> = Object.fromEntries(lines.map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]))
 
@@ -130,6 +131,7 @@ public final class LiveCheck {
   check('3b. ...never on one that has finished (by its clock or its flag), or none', v['reopen.over'] === 'false' && v['reopen.done'] === 'false' && v['reopen.off'] === 'false' && v['reopen.null'] === 'false', v)
   check('4a. End says "Saved" and the phone\'s line once nothing waits on the watch', v['saved.sent'] === "Saved|It's logged on your phone.", v)
   check('4b. ..."Saved on watch" while it still waits there, never "on your phone"', v['saved.waiting'] === "Saved on watch|It goes to your phone when it's back in reach." && !/phone\./.test(v['saved.waiting']?.split('|')[0] ?? 'phone.'), v)
+  check('4b2. (23 Dec 2026) ...and what the phone has been sent and not saved (its app closed) is never "on your phone" either: it says what to do', v['saved.left'] === 'Saved on watch|2 sets waiting · open the app on your phone/Saved on watch|Open the app on your phone to log it.', v)
   check('4c. ...and "Not saved" with nobody signed in, whatever waits; the old two-word call reads as nothing waiting', v['saved.out'] === 'Not saved|Sign in on your phone.' && v['saved.old'] === 'Saved|Your sets are on your phone.', v)
 
   // ------------------------------------------------------------------------------------- the phone's rules, run
@@ -165,7 +167,7 @@ public final class LiveCheck {
     const liftEnd = bridgeS.slice(bridgeS.indexOf("e.type === 'lift-end'"), bridgeS.indexOf("e.type === 'route'"))
     check('2j. the phone applies it: a lift-start that supersedes the pending End clears it (so "finished" stops going to the watch); both times on the phone\'s clock',
       /const start = \{ date: e\.date, startedAt: phoneTimeOf\(e, num\(e\.startedAt\)!\) \}/.test(liftStart)
-      && /if \(watchFinishSuperseded\(pendingWatchFinish\(\), start\)\) noteWatchFinish\(null\)/.test(liftStart)
+      && /if \(watchFinishSuperseded\(pendingWatchFinish\(\), \{ \.\.\.start, startedAt: num\(e\.resumedAt\) != null \? phoneTimeOf\(e, num\(e\.resumedAt\)!\) : start\.startedAt \}\)\) noteWatchFinish\(null\)/.test(liftStart)
       && /endedAt: num\(e\.endedAt\) != null \? phoneTimeOf\(e, num\(e\.endedAt\)!\) : Date\.now\(\)/.test(liftEnd))
   }
 
@@ -212,7 +214,7 @@ public final class LiveCheck {
     && lis.indexOf('TodayStore.save(this, json);') < lis.indexOf('TodayStore.phoneStarted(json)'))
   const follow = act.slice(act.indexOf('private boolean followPhoneStart()'), act.indexOf('private void showLift()'))
   check('W5. the screen follows it by the one rule (running OR unsaved, its busy screens), only when AUTO; joining marks it followed and starts as of the phone\'s start, never without heart permission',
-    /if \(phoneStartFollow\(WatchSync\.busyScreen\(screen\.name\(\), true\)\) != WatchSync\.FOLLOW_AUTO\) return false;\s*return joinPhoneStart\(\);/.test(follow)
+    /if \(phoneStartFollow\(WatchSync\.busyScreen\(cardioIsHome && !choosing\(\) \? "HOME" : screen\.name\(\), true\)\) != WatchSync\.FOLLOW_AUTO\) return false;\s*return joinPhoneStart\(\);/.test(follow)
     && /WatchSync\.phoneStartFollow\(TodayStore\.phoneStarted\(json\),[\s\S]{0,200}l\.running \|\| l\.unsaved, screenBusy,/.test(follow)
     && /!hasHeartPermission\(\)\) return false;/.test(follow) && /TodayStore\.followedStart\(this, started\);\s*if \(!WorkoutService\.startFromPhone\(this, s\.title, PhoneLink\.toWatch\(this, started\)\)\) \{[\s\S]{0,200}\}\s*showLift\(\);/.test(follow))
   // RE-REVIEW ITEM 1: a stopped screen is still `open`, and a foreground start from it crashed the app. Joining needs the
@@ -229,10 +231,10 @@ public final class LiveCheck {
   check('the gate can fail: W13 rejects a join with no on-screen check', !/if \(!visible \|\| started <= 0 \|\|/.test('if (started <= 0 || s == null) return false;'))
   const resumeW6 = act.slice(act.indexOf('protected void onResume()'), act.indexOf('protected void onNewIntent('))
   check('W6. on every resume (before the running check) the start is followed AND its lift screen stays (review item 4: never the home or timer over it); also whenever a today arrives with the app open',
-    /boolean followed = followPhoneStart\(\);\s*WorkoutService\.Live l = WorkoutService\.LIVE;\s*if \(followed\) \{[^{}]*\} else if \(l\.running\) \{/.test(resumeW6) && /if \(a\.followPhoneStart\(\)\) \{/.test(act))
+    /boolean followed = followPhoneStart\(\);\s*if \(followed\) \{[^{}]*\} else if \(/.test(resumeW6) && /if \(a\.followPhoneStart\(\)\) \{/.test(act))
   check('W6b. the home asks about an older or crowded-out phone start ("Running on your phone", "Follow it here") and its Start joins it, never a second start',
-    /boolean onPhone = !WorkoutService\.LIVE\.running && done < total && phoneStartFollow\(false\) != WatchSync\.FOLLOW_NONE;/.test(act) && /onPhone \? "Follow it here"/.test(act)
-    && /if \(phoneStartFollow\(false\) != WatchSync\.FOLLOW_NONE && joinPhoneStart\(\)\) return;\s*WorkoutService\.start\(this, "lift", s\.title\);/.test(act))
+    /if \(WorkoutService\.LIVE\.running\) \{ showInProgress\(s\); return; \}/.test(act) && /boolean onPhone = done < total && phoneStartFollow\(false\) != WatchSync\.FOLLOW_NONE;/.test(act) && /onPhone \? "Follow it here"/.test(act)
+    && /if \(phoneStartFollow\(false\) != WatchSync\.FOLLOW_NONE && joinPhoneStart\(\)\) return;\s*if \(WorkoutService\.again\(this\)\) \{ showLift\(\); return; \}\s*WorkoutService\.start\(this, "lift", s\.title\);/.test(act))
   check('W6c. a weights workout started on the watch records its own start (on the phone\'s clock) as followed before telling the phone (review item 2)',
     /\} else if \("lift"\.equals\(kind\) && !fromPhone\) \{\s*TodayStore\.followedStart\(this, PhoneLink\.toPhone\(this, l\.startedAt\)\);/.test(svc))
   check('W6d. the timer and the start read one busy-screen rule', /boolean busy = WatchSync\.busyScreen\(screen\.name\(\), false\);/.test(act) && !/screen == Screen\.EDIT \|\| screen == Screen\.CARDIO/.test(act))
@@ -243,13 +245,13 @@ public final class LiveCheck {
   check('W8. reopening: an ended, unsaved cardio workout lands on Save; with nothing running, a live timer lands on the timer, else the home',
     /\} else if \(l\.unsaved && "cardio"\.equals\(l\.kind\) && screen != Screen\.CARDIO_DONE && screen != Screen\.EFFORT && screen != Screen\.SETUP\) \{\s*showCardioDone\(\);/.test(resume)
     && /if \(PhoneTimer\.reopenOn\(TodayStore\.readTimer\(this\), PhoneLink\.phoneNow\(this\)\)\) showTimer\(\); else showHome\(\);/.test(resume))
-  check('W9. "unsaved" is set at a cardio End, cleared at a start, a save and a discard',
-    /l\.running = false;\s*l\.unsaved = "cardio"\.equals\(l\.kind\);/.test(svc) && /l\.pausedAt = 0; l\.pausedMs = 0; l\.unsaved = false;/.test(svc)
-    && /private void logCardio\(String effort, int zone\) \{\s*WorkoutService\.LIVE\.unsaved = false;/.test(act) && /discard\.setOnClickListener\(v -> \{ WorkoutService\.LIVE\.unsaved = false; showHome\(\); \}\);/.test(act))
+  check('W9. "unsaved" is set at a cardio End, cleared at a start, a save that was sent (one that was not keeps it, 23 Dec 2026) and a discard',
+    /l\.running = false;[^;]*;\s*l\.unsaved = "cardio"\.equals\(l\.kind\);/.test(svc) && /l\.pausedAt = 0; l\.pausedMs = 0; l\.unsaved = false;/.test(svc)
+    && /if \(sent\) \{ l\.unsaved = false; WorkoutService\.forget\(this\); \}/.test(act) && /discard\.setOnClickListener\(v -> \{ WorkoutService\.LIVE\.unsaved = false; WorkoutService\.forget\(this\); showHome\(\); \}\);/.test(act))
   check('W10. both Ends say what is still waiting on the watch, and say it again when the phone is heard or the outbox empties (review item 7)',
-    (act.match(/showSaved\(/g) ?? []).length >= 3 && /drawSaved\(sent \? PhoneLink\.waiting\(this\) : 0\);/.test(act) && /else if \(a\.screen == Screen\.SENT && a\.savedSent\)/.test(act) && !/LiftFlow\.savedWords\(sent, "It's logged/.test(act)
+    (act.match(/showSaved\(/g) ?? []).length >= 3 && /LiftFlow\.savedWords\(savedSent, PhoneLink\.waiting\(this\), left, savedDetail\)/.test(act) && /cardioSent == null \? PhoneLink\.pendingLine\(this\) : PhoneLink\.cardioLogged\(this, cardioSent\)/.test(act) && /else if \(a\.screen == Screen\.SENT && a\.savedSent\)/.test(act) && !/LiftFlow\.savedWords\(sent, "It's logged/.test(act)
     && /else if \(sentAll\) MainActivity\.outboxDrained\(\);/.test(strip(read(`${W}PhoneLink.java`)))
-    && /static void outboxDrained\(\) \{[\s\S]{0,200}if \(a\.screen == Screen\.SENT && a\.savedSent\) a\.drawSaved\(PhoneLink\.waiting\(a\)\);/.test(act))
+    && /static void outboxDrained\(\) \{[\s\S]{0,200}if \(a\.screen == Screen\.SENT && a\.savedSent\) a\.drawSaved\(\);/.test(act))
   const sess = strip(read('src/hooks/useActiveSession.tsx')), sets = strip(read('src/lib/set-log-store.ts')), cardio = strip(read('src/lib/cardio-log-store.ts')), zones = strip(read('src/hooks/useZoneBasis.ts'))
   const finishFn = sess.slice(sess.indexOf('const within = endBudget()'), sess.indexOf('const retryUnclosedSession'))
   check('W11. Finish has ONE budget: the day\'s sets read and the server close share it (review item 6)',

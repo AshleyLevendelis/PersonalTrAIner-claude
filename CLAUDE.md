@@ -2453,9 +2453,46 @@ that has not happened. "I want it to give real coaching and real value."
   Threshold, Peak (zone 1 from the recommendation he took). The phone keeps its effort words. `test:watch-flow`,
   `test:watch-app`. Needs a watch rebuild
 - **The watch screen stays on while it is used, and only then: his report 4 Dec 2026, "keep it awake"** (and "make sure it
-  doesn't drain the battery"): a rest, a hold and a running timer to their end; a set or live cardio 2 minutes after the
-  last touch (mine), then ambient; never Home or a list. Portrait, never rotated. `test:watch-flow`, `test:watch-app` §15.
+  doesn't drain the battery"): a rest, a hold and a running timer to their end; a set, live cardio or a timer paused or
+  finished 2 minutes after the last touch (mine), then ambient; a stopwatch, which has no end, half an hour after it
+  (23 Dec 2026); never Home or a list. Portrait, never rotated. `test:watch-flow`, `test:watch-app` §15.
   Needs a watch rebuild
+- **A workout in progress on the watch is never lost or replaced by a tap (the lead's rulings, 23 Dec 2026, from the first
+  run of the real watch app)**: Home leads with it (IN PROGRESS, its name, its clock, Continue) and nothing there or on a
+  tile starts a second one; cardio with a lift open offers Finish workout or Keep going. It is kept on the watch, so an app
+  closed mid-workout comes back to it with its real start and figures; a run the watch stopped recording ends at its last
+  reading, says when, and is offered to save; nothing records with nothing on screen. A session past midnight stays, dated
+  the day it began (`TodayStore.sessionDay`), and its sets are saved to that day. A second tap
+  within 0.4 s of the screen changing does nothing. **Every main button is whole at 44 mm, 40 mm and the largest text
+  setting, and answers to 48 dp mid-workout (`TouchLayout`)**; where two cannot both, the main action keeps it: with "How
+  did that feel?" up, the answers have about 35 dp and -15s / +15s about 31, and answered, the next set's line is back. `test:watch-real` RUNS AND DRAWS the real app
+  (it says INCONCLUSIVE with no Android SDK): a change under `android/wear` runs it. Needs a watch rebuild only
+- **EVERY SET LOGGED ON THE WATCH ENDS UP SAVED ONCE, ON THE LIFT, THE DAY AND THE WEIGHT HE SAW (the lead's rulings, 23 Dec
+  2026, from two testers of the first run)**: the watch's count is the phone's plus only its own sets still waiting (the
+  phone names each it has saved, `acks`); a watch set is saved under its own id, in its lift's first open row, at the
+  numbers that were on the watch (`saw`), and an Undo names its set; one the lift has no row for is kept and said ("Add
+  a set to save it"), never dropped as "already saved". A note from the phone clears a lift's typed numbers only when that
+  lift's sets or next numbers changed there, and his pick only when the session did. **Sets from an earlier day are saved
+  to THAT day by themselves, once, wherever he opens the app** ("3 sets from your watch saved to Monday", Undo), in that
+  day's plan week, after what is logged there, never over it; a lift that day no longer holds, or already finished, is
+  kept and said, with why, until he dismisses it (REPLACES W9's "add it by hand"; W9's own profile and one-person rules
+  stand). A weights workout untouched for 90 minutes ends at his last action whoever looks (the app, a phone note, the
+  tile); a finished one with Save not tapped tells the phone after 3 minutes and lets the sensors go; another login
+  signing in stops a recording for neither person. The watch never says "on your phone" of what the phone has not saved.
+  **And the third round, the same day**: the plan's list, a workout of his own and an earlier day place a set by ONE rule
+  (`watch-placed.ts` `rowForWatchSet`, `heldAlready`, `takenBack`); a late set the day's own tick would have asked about is
+  kept and asked ("145 kg × 8 on Monday. Is that right?", Save it / Dismiss), the rest saved; Undo leaves the day, and his
+  own workout, as they stood; the line sits IN the page (the last row of the chat's and the list's top bar), and what was
+  saved leaves after ten minutes; every watch set is stamped with the moment he tapped the watch, so a phone that lost its
+  own record doubles nothing; the phone goes on confirming for the watch's own 14 days; one more set after a session ended
+  by itself goes on with THAT session, its day and its buzz (`WorkoutService.again`, 3 hours); signing out and a new plan
+  say what of the watch's would be lost. A row he deletes on the phone is the watch's no longer (`letGoOfRow`), and a change on
+  his open workout sheet is made to the copy kept, never the one drawn. **ANYTHING THAT SPEAKS OF AN EARLIER DAY ASKS `watchCaughtUp(profileId)` FIRST**
+  (`watch-caught-up.ts`): the watch's sets may still be on their way in.
+  A NEW WAY TO SAVE OR SEND A WATCH SET goes through `SetLog.java`, `watch-placed.ts` and `watch-late.ts`.
+  `test:watch-late` (the rules by name, seconds), `test:watch-real` (QaReviewTest), `verify:watch-joined` (the watch's own
+  classes against the whole phone app, with ten random sessions of both held to an account of their own). Needs a phone and
+  watch rebuild; either may be older
 - **Planned cardio runs on the watch** (his "plans integrate well", UX mine): today's and the week ahead's planned cardio
   are sent to the watch; Start runs the rounds (WORK / REST, the round, buzzes at each change, 3-2-1 before work, screen
   off) or the minutes, and End logs it under the plan's name so the day reads done. `IntervalFlow.java`,

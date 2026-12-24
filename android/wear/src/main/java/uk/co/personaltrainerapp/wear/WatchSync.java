@@ -21,7 +21,8 @@ import java.util.Map;
  *  2. A SET IS PENDING UNTIL THE PHONE SAYS IT SAVED IT. Each set keeps the id it was sent with; the phone's today names
  *     the ids it has saved ("acked"), and its count of sets done covers the rest. A set still pending is sent again,
  *     under the SAME id (so the phone, which keeps every id it has taken, never applies it twice), at most every
- *     RESEND_AFTER_MS and MAX_TRIES times. The watch says how many are waiting.
+ *     RESEND_AFTER_MS and MAX_TRIES times. The watch says how many are waiting. THE WATCH'S COUNT IS THE PHONE'S PLUS
+ *     THE SETS STILL WAITING (23 Dec 2026): it kept a count of its own, which a set deleted on the phone never lowered.
  *  3. A COUNT REDRAWS ON ITS OWN SECOND, NOT ON A TICK THAT STARTED WHENEVER THE SCREEN DID. A 250 ms or 500 ms ticker
  *     at a random phase shows each second up to that late, and the phone's own tick at another random phase is late by
  *     a different amount: the two read a second apart while agreeing on the time. The next redraw is set for just after
@@ -95,15 +96,22 @@ final class WatchSync {
 
     // ---------------------------------------------------------------------------------------------- 2. the sets
 
-    /** A set sent to the phone and not yet confirmed saved there. */
+    /** A set, or an Undo of one, sent to the phone and not yet confirmed there. */
     static final class Sent {
         final String id, date, exerciseId; final int setNumber; final boolean warmup; final String json;
+        /** An Undo, and the id of the set it takes back (null: by its number alone). */
+        final boolean undo; final String undoes;
         long lastTryAt; int tries;
         Sent(String id, String date, String exerciseId, int setNumber, boolean warmup, String json, long at) {
             this.id = id; this.date = date; this.exerciseId = exerciseId; this.setNumber = setNumber; this.warmup = warmup; this.json = json;
+            this.undo = json != null && UNDO.matcher(json).find();
+            java.util.regex.Matcher m = UNDOES.matcher(json == null ? "" : json);
+            this.undoes = undo && m.find() ? m.group(1) : null;
             this.lastTryAt = at; this.tries = 1;
         }
     }
+    private static final java.util.regex.Pattern UNDO = java.util.regex.Pattern.compile("\"type\"\\s*:\\s*\"set-undo\"");
+    private static final java.util.regex.Pattern UNDOES = java.util.regex.Pattern.compile("\"undoes\"\\s*:\\s*\"([^\"]+)\"");
 
     static final long RESEND_AFTER_MS = 60_000L;
     static final int MAX_TRIES = 20;
@@ -193,43 +201,87 @@ final class WatchSync {
      * the watch's own, never repeated). Either side naming no profile (an older build) counts as before.
      */
     static List<Sent> confirm(List<Sent> sent, Collection<String> acked, Map<String, Integer> phoneDone, Collection<String> warmSaved, String phoneDate, String phoneStamp) {
+        return confirm(sent, acked, phoneDone, warmSaved, phoneDate, phoneStamp, false);
+    }
+
+    /**
+     * ...and A PHONE THAT NAMES EVERY SET IT HAS SAVED (`byId`, 23 Dec 2026) is believed by name alone: its count of three
+     * may be three sets of its own, while the watch's third is still on its way. An older phone's count still confirms; so
+     * does a count that has gone below an Undo's number. An Undo confirmed takes its set with it.
+     */
+    static List<Sent> confirm(List<Sent> sent, Collection<String> acked, Map<String, Integer> phoneDone, Collection<String> warmSaved, String phoneDate, String phoneStamp, boolean byId) {
         List<Sent> out = new ArrayList<>();
-        for (Sent s : sent) {
-            if (acked.contains(s.id)) continue;
+        java.util.Set<Sent> gone = new java.util.HashSet<>();
+        for (int i = 0; i < sent.size(); i++) {
+            Sent s = sent.get(i);
+            boolean landed = acked.contains(s.id);
             String mine = stampOf(s.json);
             boolean sameProfile = phoneStamp == null || mine == null || phoneStamp.equals(mine);
-            if (sameProfile && s.date.equals(phoneDate)) {
-                if (s.warmup) { if (warmSaved.contains(s.exerciseId + ":" + s.setNumber)) continue; }
-                else { Integer d = phoneDone.get(s.exerciseId); if (d != null && d >= s.setNumber) continue; }
+            if (!landed && sameProfile && s.date.equals(phoneDate)) {
+                Integer d = phoneDone.get(s.exerciseId);
+                if (s.warmup) landed = !s.undo && warmSaved.contains(s.exerciseId + ":" + s.setNumber);
+                else if (!byId && d != null) landed = s.undo ? d < s.setNumber : d >= s.setNumber;
             }
-            out.add(s);
+            if (!landed) continue;
+            gone.add(s);
+            if (s.undo) { Sent was = undone(sent, i); if (was != null) gone.add(was); }
         }
+        for (Sent s : sent) if (!gone.contains(s)) out.add(s);
         return out;
     }
 
-    /** An undo on the watch: the set it takes back is no longer waiting to be saved (the undo goes on its own). */
-    static List<Sent> undo(List<Sent> sent, String date, String exerciseId, int setNumber, boolean warmup) {
-        List<Sent> out = new ArrayList<>();
-        for (Sent s : sent) if (!(s.date.equals(date) && s.exerciseId.equals(exerciseId) && s.setNumber == setNumber && s.warmup == warmup)) out.add(s);
-        return out;
+    /** The set still waiting that the Undo at `at` takes back: the one it names, else the last one before it of that number. */
+    private static Sent undone(List<Sent> sent, int at) {
+        Sent u = sent.get(at), last = null;
+        for (int i = 0; i < sent.size(); i++) {
+            Sent s = sent.get(i);
+            if (s.undo) continue;
+            if (u.undoes != null) { if (u.undoes.equals(s.id)) return s; }
+            else if (i < at && s.date.equals(u.date) && s.exerciseId.equals(u.exerciseId) && s.setNumber == u.setNumber && s.warmup == u.warmup) last = s;
+        }
+        return last;
     }
 
-    /** The sets to send again now, each marked as tried. A set from an earlier day is dropped: its day has gone. */
+    /**
+     * WORKING SETS OF A LIFT THE PHONE HAS NOT COUNTED YET (23 Dec 2026): one for each set still waiting, less one for each
+     * Undo still waiting. Another profile's never count (`stamp`: today's session's own; either unnamed counts).
+     */
+    static int uncounted(Collection<Sent> sent, String date, String exerciseId, String stamp) {
+        int n = 0;
+        for (Sent s : sent) {
+            if (s.warmup || !s.date.equals(date) || !s.exerciseId.equals(exerciseId)) continue;
+            String mine = stampOf(s.json);
+            if (stamp != null && mine != null && !stamp.equals(mine)) continue;
+            n += s.undo ? -1 : 1;
+        }
+        return n;
+    }
+
+    /** How long an earlier day's set is still sent again: the phone saves it to its own day (23 Dec 2026). */
+    static final long KEEP_SENDING_MS = 3 * 24 * 3600_000L;
+    /** ...and how long one the phone never spoke for is kept at all. */
+    static final long FORGET_AFTER_MS = 14 * 24 * 3600_000L;
+
+    /** The sets to send again now, each marked as tried: today's, and an earlier day's for three days. */
     static List<Sent> due(List<Sent> sent, String today, long now) {
         List<Sent> out = new ArrayList<>();
         for (Sent s : sent) {
-            if (!s.date.equals(today) || s.tries >= MAX_TRIES) continue;
+            if (s.tries >= MAX_TRIES || (!s.date.equals(today) && now - firstAt(s) > KEEP_SENDING_MS)) continue;
             if (now - s.lastTryAt >= RESEND_AFTER_MS) { s.lastTryAt = now; s.tries++; out.add(s); }
         }
         return out;
     }
 
-    /** Today's sets still waiting for the phone. */
-    static int pending(List<Sent> sent, String today) {
-        int n = 0;
-        for (Sent s : sent) if (s.date.equals(today)) n++;
-        return n;
+    /** The sets still waiting for the phone, one he has undone left out: `today`'s, or every day's when it is null. */
+    static List<Sent> waiting(List<Sent> sent, String today) {
+        java.util.Set<Sent> back = new java.util.HashSet<>();
+        for (int i = 0; i < sent.size(); i++) if (sent.get(i).undo) { Sent was = undone(sent, i); if (was != null) back.add(was); }
+        List<Sent> out = new ArrayList<>();
+        for (Sent s : sent) if (!s.undo && !back.contains(s) && (today == null || s.date.equals(today))) out.add(s);
+        return out;
     }
+
+    static int pending(List<Sent> sent, String today) { return waiting(sent, today).size(); }
 
     /** What the watch says while sets wait: "Saving 1 set on your phone", then, once one has waited a while, to open it. */
     static String pendingLine(List<Sent> sent, String today, long now) { return pendingLine(sent, today, now, null); }
@@ -239,19 +291,32 @@ final class WatchSync {
      * only when that profile is open there, so "open the app" alone would send him to look in the wrong place.
      */
     static String pendingLine(List<Sent> sent, String today, long now, String told) {
-        int n = pending(sent, today);
+        List<Sent> left = waiting(sent, today);
+        int n = left.size();
         if (n == 0) return "";
         int other = 0;
-        if (told != null) for (Sent s : sent) { String st = stampOf(s.json); if (s.date.equals(today) && st != null && !st.equals(told)) other++; }
+        if (told != null) for (Sent s : left) { String st = stampOf(s.json); if (st != null && !st.equals(told)) other++; }
         if (other > 0) return (n == 1 ? "1 set" : n + " sets") + " waiting · open " + (other == n ? "that" : "the other") + " profile on your phone";
         long oldest = Long.MAX_VALUE;
-        for (Sent s : sent) if (s.date.equals(today)) oldest = Math.min(oldest, firstAt(s));
+        for (Sent s : left) oldest = Math.min(oldest, firstAt(s));
         String sets = n == 1 ? "1 set" : n + " sets";
         return now - oldest >= RESEND_AFTER_MS ? sets + " waiting · open the app on your phone" : "Saving " + sets + " on your phone";
     }
 
-    /** When a set was first sent: its last try, less the gaps of the tries after the first. */
-    private static long firstAt(Sent s) { return s.lastTryAt - (long) (s.tries - 1) * RESEND_AFTER_MS; }
+    private static final java.util.regex.Pattern AT = java.util.regex.Pattern.compile("\"at\"\\s*:\\s*(\\d+)");
+
+    /** When a set was first sent: the moment it carries, else its last try less the gaps of the tries before it. */
+    private static long firstAt(Sent s) {
+        java.util.regex.Matcher m = AT.matcher(s.json == null ? "" : s.json);
+        return m.find() ? Long.parseLong(m.group(1)) : s.lastTryAt - (long) (s.tries - 1) * RESEND_AFTER_MS;
+    }
+
+    /** What is still worth keeping: everything but what the phone has said nothing of for a fortnight. */
+    static List<Sent> keepSent(List<Sent> sent, long now) {
+        List<Sent> out = new ArrayList<>();
+        for (Sent s : sent) if (now - firstAt(s) <= FORGET_AFTER_MS) out.add(s);
+        return out;
+    }
 
     // ------------------------------------------------------------------------------------ 2b. the phone's rest
 

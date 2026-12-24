@@ -15,6 +15,8 @@ public class TodayListenerService extends WearableListenerService {
 
     @Override
     public void onDataChanged(DataEventBuffer events) {
+        // A workout the app was closed on is known here before anything is decided, and one long left open is over (23 Dec 2026).
+        WorkoutService.endIdle(this);
         for (DataEvent e : events) {
             if (e.getType() != DataEvent.TYPE_CHANGED) continue;
             String path = e.getDataItem().getUri().getPath();
@@ -41,7 +43,8 @@ public class TodayListenerService extends WearableListenerService {
                 // keeps nothing of him, the plan, the week ahead and anything waiting to be sent included. A sign-out
                 // older than a sign-in already heard keeps that person's own waiting events and running workout.
                 boolean nobody = PhoneLink.onAccountNote(this, json);
-                if (nobody && WorkoutService.LIVE.running) WorkoutService.end(this);
+                if (nobody && WorkoutService.LIVE.running) { WorkoutService.LIVE.endTold = true; WorkoutService.end(this); }
+                if (nobody) WorkoutService.dayOver();
                 TodayStore.clearAll(this);
                 TimerService.resync(); // signed out: the old account's timer leaves the face (M2)
                 continue;
@@ -51,6 +54,7 @@ public class TodayListenerService extends WearableListenerService {
                 // is gone (onSignedInNote), and so is a today drawn for one of their profiles; the new login's own today,
                 // if it already came, is kept.
                 if (PhoneLink.onSignedInNote(this, json)) {
+                    WorkoutService.discard(this);
                     String kept = TodayStore.rawToday(this);
                     if (kept != null && !Protocol.account(json).equals(WatchSync.stampOf(kept))) { TodayStore.clearAll(this); TimerService.resync(); }
                 }
@@ -81,8 +85,12 @@ public class TodayListenerService extends WearableListenerService {
             } catch (Exception ignored) { /* a today with no rest */ }
             // FINISHED ON THE PHONE (27 Nov 2026, the battery): today's weights session is done there, so the watch's
             // workout ends too, its calories sent first (MainActivity's End sends them the same way).
-            if (WorkoutService.LIVE.running && "lift".equals(WorkoutService.LIVE.kind) && TodayStore.finishedToday(json)) WorkoutService.end(this);
+            boolean over = TodayStore.finishedToday(json);
+            if (!over && TodayStore.day().equals(TodayStore.dateOf(json))) WorkoutService.LIVE.heedFinish = true;
+            if (over && WorkoutService.LIVE.heedFinish && WorkoutService.LIVE.running && "lift".equals(WorkoutService.LIVE.kind)) { WorkoutService.LIVE.endTold = true; WorkoutService.end(this); }
         }
+        // AN EARLIER DAY'S WORKOUT THAT ENDED BY ITSELF is told to the phone now, whether or not the app is opened again.
+        if (!TodayStore.today().equals(WorkoutService.LIVE.day)) { if (WorkoutService.LIVE.liftUnsent) WorkoutService.tellLiftEnd(this); }
         // THE PHONE IS IN REACH (it just sent this): whatever waited on the watch goes now, not at the next event.
         PhoneLink.flush(this);
         PtTile.refresh(this); // the tiles follow a new session or timer (W-C 4)

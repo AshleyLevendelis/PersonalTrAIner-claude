@@ -74,26 +74,7 @@ export function noteApplied(ids: readonly string[]): void {
   try { localStorage.setItem(APPLIED_KEY, JSON.stringify(all.slice(-APPLIED_KEPT))) } catch { /* the inbox's own ids still hold */ }
 }
 
-// ------------------------------------------------------------------------------------ 3. saved, for the watch
-const SAVED_KEY = 'fitplan_watch_saved'
-type Saved = { date: string; ids: string[] }
-
-/** The watch's sets the Exercise list saved (or found saved) today, by id. */
-export function noteWatchSaved(date: string, ids: readonly string[]): void {
-  if (!ids.length) return
-  let cur: Saved
-  try { cur = JSON.parse(localStorage.getItem(SAVED_KEY) ?? 'null') ?? { date, ids: [] } } catch { cur = { date, ids: [] } }
-  const base = cur && cur.date === date && Array.isArray(cur.ids) ? cur.ids : []
-  const next = { date, ids: [...base.filter(x => !ids.includes(x)), ...ids].slice(-200) }
-  try { localStorage.setItem(SAVED_KEY, JSON.stringify(next)) } catch { /* the watch falls back on the counts */ }
-}
-
-export function watchSavedIds(date: string): string[] {
-  try {
-    const cur = JSON.parse(localStorage.getItem(SAVED_KEY) ?? 'null') as Saved | null
-    return cur && cur.date === date && Array.isArray(cur.ids) ? cur.ids : []
-  } catch { return [] }
-}
+// 3. What the phone saved of the watch's sets, for the watch: watch-saved.ts (off the first load, which this file is on).
 
 // -------------------------------------------------------------------------------- 4. a weights start
 const START_KEY = 'fitplan_watch_start'
@@ -152,6 +133,19 @@ export function noteWatchRest(r: WatchRest, now = Date.now()): void {
 let armed: { name: string; at: number } | null = null
 /** The Exercise list is about to press a watch set's tick: the rest that tick starts is the watch's. */
 export function armWatchPress(name: string, now = Date.now()): void { armed = { name, at: now } }
+
+/** Who to tell when he takes a set off on the phone: the watch's link, once it is there (watch-placed.ts letGoOfRow). */
+export const rowTakenOff: { tell?: (date: string, exerciseId: string, setNumber: number, warmup: boolean) => void } = {}
+
+let pressed: { name: string; at: number; iso: string } | null = null
+/** ...and the set it saves was done when he tapped the watch, not when this phone got to it (23 Dec 2026). */
+export function stampWatchPress(name: string, iso: string, now = Date.now()): void { pressed = { name, at: now, iso } }
+/** That moment, for the set being saved now; undefined for one of the phone's own. Used once. */
+export function watchPressTime(name: string, now = Date.now()): string | undefined {
+  const p = pressed
+  pressed = null
+  return p && p.name === name && now - p.at <= PRESS_WINDOW_MS ? p.iso : undefined
+}
 
 /**
  * The rest a tick the list pressed for the watch should run: the watch's end and length, or null for the phone's own

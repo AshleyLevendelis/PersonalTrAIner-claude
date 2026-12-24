@@ -35,7 +35,8 @@ export interface MoveLoggedSetsPlan {
   warmups: number
 }
 
-const asInput = (l: ExerciseSetLog, ctx: { userId: string; date: string; weekNumber: number | null; day: string }, exerciseId: string, exerciseName: string, setNumber: number): SaveSetInput => ({
+/** A logged set as it is written again. */
+export const asInput = (l: ExerciseSetLog, ctx: { userId: string; date: string; weekNumber: number | null; day: string }, exerciseId: string, exerciseName: string, setNumber: number): SaveSetInput => ({
   userId: ctx.userId, date: ctx.date, weekNumber: ctx.weekNumber, day: ctx.day,
   exerciseId, exerciseName, setNumber,
   weightKg: Number(l.weight_kg), repsCompleted: l.reps_completed, rpe: l.rpe ?? null, unit: l.unit,

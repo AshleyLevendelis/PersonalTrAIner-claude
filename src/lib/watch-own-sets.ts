@@ -1,8 +1,9 @@
 // ---------------------------------------------------------------------------
 // A SET FROM THE WATCH FOR A WORKOUT OF HIS OWN (builder WA1, 19 Dec 2026). Saved through the own workout's own tick
 // (own-workout-tick.ts: the reading, the save, the set number after the day's), into THAT workout, never onto the plan's
-// session; once (a set already saved there is done, whatever the watch sends again); an "Undo set N" on the watch takes
-// it off with the session's own delete.
+// session; once, on the row the plan's own rules give it (watch-placed.ts: by its own id, in the first open row, at the
+// numbers he saw); an "Undo set N" on the watch takes off the set it names, with the session's own delete. It went by the
+// set's number alone (until the third round, 23 Dec 2026): one unticked on the phone, and his next set was thrown away.
 //
 // A WORKOUT PUT ON TODAY AND NOT YET STARTED is started by its first set from the watch, exactly as its Start button
 // starts it on the phone (workoutFromPlan, live), so the watch is the phone's remote and never a second record.
@@ -15,11 +16,12 @@
 import type { UserProfile } from './types'
 import type { SaveSetInput } from './set-log-store'
 import type { ExerciseSetLog } from './types'
-import type { WatchSet } from './watch-session'
-import { type OwnWorkout } from './own-workout'
+import { doneNumbers, type WatchSet } from './watch-session'
+import { heldAlready, onItsRow, placedWatchSet, placeWatchSet, rowForWatchSet, rowToUndo, watchSetTime } from './watch-placed'
+import { readReps, readWeight, type OwnWorkout } from './own-workout'
 import { type OwnPlan, workoutFromPlan, ownPlanHardStop } from './own-workout-plans'
 import { tickOwnSet } from './own-workout-tick'
-import { readOwnRowId } from './watch-own'
+import { ownRowsDone, readOwnRowId } from './watch-own'
 
 export interface OwnWatchCtx {
   profileId: string
@@ -34,11 +36,14 @@ export interface OwnWatchCtx {
   deleteSet: (p: { userId: string; date: string; exerciseId: string; setNumber: number; isWarmup: boolean; dropIndex: number }) => unknown
   /** The set numbers already used on that date for an exercise (the session's own logs). */
   taken: (exerciseId: string) => number[]
+  /** The day's sets as logged, for one saved before this phone's own record of it went (heldAlready). */
+  logs?: readonly ExerciseSetLog[]
 }
 
 export type OwnWatchStep =
   | { done: true; workout?: OwnWorkout }
-  | { done: false; why: 'missing' | 'typed' | 'refused'; say: string }
+  /** 'full': every set of it is done already (the plan's own words are said for it). `stop`: the hard stop's reason alone. */
+  | { done: false; why: 'missing' | 'typed' | 'refused' | 'full'; say?: string; stop?: string }
 
 const refOf = (w: Pick<OwnWorkout, 'id' | 'planId'>) => w.planId ?? w.id
 
@@ -60,22 +65,36 @@ export function ownWatchSetStep(s: WatchSet, ctx: OwnWatchCtx): OwnWatchStep {
   }
   const item = w.items[at.itemIndex]
   if (!item || item.kind !== 'lift' || item.name !== s.name) return { done: false, why: 'missing', say: `From your watch: set ${s.setNumber} of ${s.name} isn't on today's workout.` }
-  const index = s.setNumber - 1
-  const existing = item.sets[index]
+  const marked = (n: number, x: Partial<OwnWorkout['items'][number] & { setNumber: number; weight: string; reps: string }>, done: boolean): OwnWorkout =>
+    ({ ...w!, items: w!.items.map((it, k) => (k === at.itemIndex && it.kind === 'lift' ? { ...it, sets: it.sets.map((y, j) => (j === n - 1 ? { ...y, ...x, done } : y)) } : it)) })
+  const rows = ownRowsDone([w], ctx.today)
   if (s.undo) {
-    if (!existing?.done) return { done: true }
-    ctx.deleteSet({ userId: ctx.profileId, date: w.date, exerciseId: item.exerciseId, setNumber: existing.setNumber, isWarmup: false, dropIndex: 0 })
-    return { done: true, workout: { ...w, items: w.items.map((it, k) => (k === at.itemIndex && it.kind === 'lift' ? { ...it, sets: it.sets.map((x, j) => (j === index ? { ...x, done: false } : x)) } : it)) } }
+    const n = rowToUndo(s, rows)
+    if (n == null) return { done: true }
+    ctx.deleteSet({ userId: ctx.profileId, date: w.date, exerciseId: item.exerciseId, setNumber: item.sets[n - 1].setNumber, isWarmup: false, dropIndex: 0 })
+    return { done: true, workout: marked(n, {}, false) }
   }
-  // ONCE: a set already saved on that row is done, however often the watch sends it.
-  if (existing?.done) return { done: true }
-  const numbers = { ...(s.reps != null ? { reps: s.reps } : {}), ...(s.kg != null ? { kg: s.kg } : {}) }
+  // ONCE, UNDER ITS OWN ID: saved already when its row is ticked.
+  const was = placedWatchSet(s.id)
+  if (was && onItsRow(was, rows)) return { done: true }
+  const row = rowForWatchSet(s, item.sets.flatMap((x, j) => (x.done ? [] : [j + 1])))
+  if (row == null) return { done: false, why: 'full' }
+  const did = doneNumbers(s), kg = did.kg ?? readWeight(item.sets[row - 1].weight) ?? 0, reps = did.reps ?? readReps(item.sets[row - 1].reps)
+  // ...or in the day's log, when this phone's own record of it has gone: ticked as it was, never logged again.
+  const logged = { ...s, exerciseId: item.exerciseId, id: `log:${s.id}` }
+  const ticked = (l: ExerciseSetLog) => l.exercise_id === item.exerciseId && item.sets.some(x => x.done && x.setNumber === l.set_number)
+  if (ctx.logs && heldAlready(logged, ctx.logs.filter(l => !ticked(l)), reps, kg)) {
+    placeWatchSet(s, row)
+    return { done: true, workout: marked(row, { setNumber: placedWatchSet(logged.id)!.setNumber, weight: kg > 0 ? String(kg) : '', reps: String(reps) }, true) }
+  }
   if (ctx.profile && (s.reps != null || s.kg != null)) {
     const stop = ownPlanHardStop([{ kind: 'lift', key: 'watch', name: item.name, exerciseId: item.exerciseId, sets: 1, restSeconds: item.restSeconds,
       reps: s.reps != null ? String(s.reps) : '', weight: s.kg != null ? String(s.kg) : '' }], ctx.profile)
-    if (stop) return { done: false, why: 'refused', say: `From your watch: ${stop}` }
+    if (stop) return { done: false, why: 'refused', say: `From your watch: ${stop}`, stop }
   }
-  const out = tickOwnSet(w, at.itemIndex, index, { logOwnSet: ctx.logOwnSet, taken: ctx.taken }, { userId: ctx.profileId, weekNumber: ctx.weekNumber, day: ctx.day }, numbers)
+  placeWatchSet(s, row)
+  const out = tickOwnSet(w, at.itemIndex, row - 1, { logOwnSet: input => ctx.logOwnSet({ ...input, completedAtIso: watchSetTime(s) }), taken: ctx.taken }, { userId: ctx.profileId, weekNumber: ctx.weekNumber, day: ctx.day },
+    { ...(did.reps != null ? { reps: did.reps } : {}), ...(did.kg != null ? { kg: did.kg } : {}) })
   if (!out.ok) return { done: false, why: out.why === 'refused' ? 'refused' : 'typed', say: `From your watch: set ${s.setNumber} of ${s.name}: ${out.say}` }
   return { done: true, workout: out.workout }
 }

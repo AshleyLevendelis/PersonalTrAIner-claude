@@ -146,6 +146,8 @@ const DevTestPage = lazyWithReload(() =>
 // HER RULING NAMED THE COST and it is stated rather than buried: the opener and
 // the dot land a fraction of a second later than they used to, and a tap on the
 // chat inside that first instant sees the app's own loading spinner briefly.
+const WatchLate = lazyWithReload(() => import('@/components/WatchLate'), { ambient: true })
+const WatchSetsAtRisk = lazyWithReload(() => import('@/components/WatchSetsAtRisk'), { ambient: true })
 const ChatAssistant = lazyWithReload(() =>
   import('@/components/ChatAssistant').then(m => ({ default: m.ChatAssistant })))
 
@@ -3732,6 +3734,7 @@ function App() {
       localStorage.removeItem('fitplan_watch_sets')
       // A watch End waiting for the OLD plan's session: never finishes the new plan's.
       localStorage.removeItem('fitplan_watch_finish')
+      localStorage.removeItem('fitplan_watch_close')
       // ...nor a watch's weights start, its rests, or the ids saved for it (10 Dec 2026, watch-sync.ts).
       localStorage.removeItem('fitplan_watch_start')
       localStorage.removeItem('fitplan_watch_rest')
@@ -4279,6 +4282,12 @@ function App() {
             <Button size="sm" variant="outline" className="min-h-[44px]" onClick={() => setAccountNotice(null)}>OK</Button>
           </div>
         )}
+        {/* SETS FROM HIS WATCH FROM AN EARLIER DAY, saved to that day and said (23 Dec 2026), at the top of whichever page he is on. */}
+        {isPhoneApp() && profile?.id && (
+          <Suspense fallback={null}>
+            <WatchLate ready={planReady} bar={activeTab === 'chat' ? 'chat-header' : groceryFullScreen ? 'grocery-topbar' : null} profileId={profile.id} profile={poolProfile ?? profile} mesocycle={mesocycle} planCreatedAt={mesocycleCreatedAt ?? profile.created_at} onSaved={() => { setLogsVersion(v => v + 1); bumpCoachData() }} />
+          </Suspense>
+        )}
         {/* M29, 9 Oct 2026. This sat in the page's flow ABOVE the tabs, so a
             failed swap mid-session printed its sentence a screen and a half
             above the tap and the person saw nothing happen; it then followed
@@ -4686,6 +4695,7 @@ function App() {
               ))}
             </div>
           )}
+          {isPhoneApp() && <Suspense fallback={null}><WatchSetsAtRisk /></Suspense>}
           <DialogFooter className="gap-2 sm:gap-2">
             <Button variant="outline" onClick={() => setNewPlanConfirmOpen(false)} disabled={newPlanResetting}>
               Cancel

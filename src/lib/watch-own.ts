@@ -22,13 +22,14 @@
 // ---------------------------------------------------------------------------
 import { getExerciseEntry } from './exercise-db'
 import { isExternallyLoaded, loadingMode, plateStepKg, unloadedLoadLabel } from './load-prescription'
-import { ownSetUnit, type OwnWorkout, type OwnLift } from './own-workout'
+import { ownSetUnit, readReps, readWeight, type OwnWorkout, type OwnLift } from './own-workout'
 import type { OwnPlan, PlanLift } from './own-workout-plans'
 import type { RoundConfig } from './timer-engine'
 import { circuitCardLine } from './own-circuit-line'
 import { ownCircuitView } from './own-circuit'
 import { circuitRoundConfig } from './circuit-score'
 import type { WatchRow } from './watch-session'
+import type { ExerciseSetLog } from './types'
 
 const OWN_ROW_PREFIX = 'own:'
 const CIRCUIT_KEY_PREFIX = 'circuit:'
@@ -46,6 +47,8 @@ export interface WatchOwnToday {
   /** The phone's start of it, ms, while it runs; null otherwise. */
   started: number | null
   finished: boolean
+  /** Its done sets, as the rows a watch set is looked for on (watch-placed.ts). */
+  done?: ExerciseSetLog[]
 }
 
 const NONE: WatchOwnToday = { mode: 'none', ref: null, name: '', rows: [], circuit: null, started: null, finished: false }
@@ -78,6 +81,11 @@ export function readOwnRowId(id: string | null | undefined): { ref: string; item
 }
 
 const refOf = (w: Pick<OwnWorkout, 'id' | 'planId'>) => w.planId ?? w.id
+
+/** His own workouts' done sets on a day, as the rows the shared rules read (watch-placed.ts), each named by its watch row. */
+export const ownRowsDone = (workouts: readonly OwnWorkout[], date: string): ExerciseSetLog[] =>
+  workouts.filter(w => w.date === date).flatMap(w => w.items.flatMap((it, i) => (it.kind !== 'lift' ? [] : it.sets.flatMap((x, j) => (x.done
+    ? [{ exercise_id: ownRowId(refOf(w), i), exercise_name: '', set_number: j + 1, reps_completed: readReps(x.reps) ?? 0, weight_kg: readWeight(x.weight) ?? 0 } as ExerciseSetLog] : [])))))
 
 function rowFromLift(ref: string, i: number, lift: OwnLift, part: string): WatchRow {
   const next = lift.sets.find(s => !s.done) ?? lift.sets[lift.sets.length - 1]
@@ -121,7 +129,7 @@ function fromWorkout(w: OwnWorkout, mode: 'alongside' | 'instead'): WatchOwnToda
   const circuit = circuitOf(ref, w)
   const rows = circuit ? [] : w.items.flatMap((it, i) => (it.kind === 'lift' ? [rowFromLift(ref, i, it, w.name || 'My workout')] : []))
   const t = new Date(w.startedAtIso).getTime()
-  return { mode, ref, name: w.name || 'My workout', rows, circuit, started: !w.finishedAtIso && w.mode === 'live' && Number.isFinite(t) ? t : null, finished: !!w.finishedAtIso }
+  return { mode, ref, name: w.name || 'My workout', rows, circuit, started: !w.finishedAtIso && w.mode === 'live' && Number.isFinite(t) ? t : null, finished: !!w.finishedAtIso, done: ownRowsDone([w], w.date) }
 }
 
 function fromPlan(p: OwnPlan, mode: 'alongside' | 'instead'): WatchOwnToday {

@@ -1,0 +1,7 @@
+// For test:watch-real only: Google's own mirror of Maven Central beside it, because repo1.maven.org answers 429 to cloud
+// machines. The app's own builds never read this file.
+def M = 'https://maven-central.storage-download.googleapis.com/maven2/'
+allprojects {
+  buildscript { repositories { google(); maven { url M } } }
+  repositories { google(); maven { url M } }
+}

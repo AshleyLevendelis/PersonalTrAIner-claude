@@ -140,6 +140,7 @@ if (new URLSearchParams(location.search).has('clock-runs')) {
   globalThis.Date = RunningDate as unknown as DateConstructor
   setDevClockOverride(PROFILE_ID, null)
   ;(window as unknown as { __clockAhead: (s: number) => void }).__clockAhead = (s: number) => { ahead += s * 1000 }
+  ;(window as unknown as { __now: () => number }).__now = () => noon + (RealDate.now() - startedAt) + ahead
   window.addEventListener('pagehide', () => localStorage.setItem('harness_clock_ahead', String(ahead + (RealDate.now() - startedAt))))
 }
 // THE PAGE OWNS THE CLOCK (test:harness-clock): a driver that must see the NEXT MORNING without a reload (the app
@@ -536,6 +537,13 @@ const db: Db = {
     id: `ml${d}`, user_id: '00000000-0000-4000-8000-00000000b007', moment: 'protein_short', surface: 'phone', chat_message_id: null,
     sent_at: new Date(anchorNowMs() - d * 86400000 + 3600000).toISOString(), answered_at: null, answer: null,
   })) : [],
+}
+
+// ?keep-logs: the sets and sessions saved before the app was closed are there when it is opened again, as the server's are
+// (an INPUT: rows the app itself wrote; verify:watch-joined). Without it every load starts from the fixture.
+if (new URLSearchParams(location.search).has('keep-logs')) {
+  try { Object.assign(db, JSON.parse(localStorage.getItem('harness_logs') ?? '{}')) } catch { /* the fixture */ }
+  window.addEventListener('pagehide', () => localStorage.setItem('harness_logs', JSON.stringify({ exercise_set_logs: db.exercise_set_logs, workout_sessions: db.workout_sessions })))
 }
 
 // The plan goes in through the app's own writer (so the rows are the shape the app stores), with no delay: the
