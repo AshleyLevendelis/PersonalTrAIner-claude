@@ -2,6 +2,17 @@
 
 Newest first. One line each.
 
+- [ ] **THE COACH MESSAGES, THE WATCH'S THIRD ROUND AND THE PHONE FAULTS JOINED (24 DEC 2026).**
+  Three branches made apart, joined on `claude/join-dec24`. What only showed once they were together, all decided by the lead:
+  - **His own workout's sets are numbered from 51 (the phone branch); the watch and the coach did not know.** A late plan set from
+    the watch went on a "set 4" the card never had, "too hard" on the plan's squats was written on his own, and one planned set
+    plus two of his own of that lift read as the plan's session done. `watch-placed.ts liftRows` and the coach's turn now keep to the plan's.
+  - **The coach asks whether the watch has been heard out before it works anything out** (`watchCaughtUp`), and reads the log
+    again after late sets land. A paused or red-flag turn never waits: its quiet still has to reach the server.
+  - **Runs hold back for a sore leg or lower back, "Other", or a list not read**: no word of the next step up or the longest run.
+  - Size limits raised to the join as measured: 632 / 788 / 2095 / 4713.
+  Checks: `test:watch-late` (76), `test:coach-app` (60), `test:coach-findings` (231); 15 deliberate breaks, all caught, one after its case was
+  changed to one that bites. Full sweep: see the pull request.
 - [ ] **COACH MESSAGES, WHAT THE INDEPENDENT REVIEW FOUND, FIXED 23-24 Dec 2026 on `claude/coach-messages`. NOT merged, not
   deployed.** A reviewer ran 29 invented people for weeks through the real code and said "not good to merge".
   THE WORST ONE NOBODY HAD SEEN: the app's half asked the set log for a `date` column that no migration ever made. The live
@@ -29128,19 +29139,6 @@ Newest first. One line each.
 
 
 
-
-## The coach messages, the watch's third round and the phone faults joined (24 Dec 2026)
-
-Three branches made apart, joined on `claude/join-dec24`. What only showed once they were together, all decided by the lead:
-- **His own workout's sets are numbered from 51 (the phone branch); the watch and the coach did not know.** A late plan set from
-  the watch went on a "set 4" the card never had, "too hard" on the plan's squats was written on his own, and one planned set
-  plus two of his own of that lift read as the plan's session done. `watch-placed.ts liftRows` and the coach's turn now keep to the plan's.
-- **The coach asks whether the watch has been heard out before it works anything out** (`watchCaughtUp`), and reads the log
-  again after late sets land. A paused or red-flag turn never waits: its quiet still has to reach the server.
-- **Runs hold back for a sore leg or lower back, "Other", or a list not read**: no word of the next step up or the longest run.
-- Size limits raised to the join as measured: 632 / 788 / 2095 / 4713.
-Checks: `test:watch-late` (76), `test:coach-app` (60), `test:coach-findings` (231); 15 deliberate breaks, all caught, one after its case was
-changed to one that bites. Full sweep: see the pull request.
 
 ## 22 Dec 2026: the setup clean-up could delete safety warnings, and "Got it." asked the question again
 
