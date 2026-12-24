@@ -50,9 +50,15 @@ export const onItsRow = (p: Placed, logs: readonly ExerciseSetLog[]): boolean =>
 export const rowForWatchSet = (s: { setNumber: number; warmup?: boolean }, open: readonly number[]): number | null =>
   open.includes(s.setNumber) ? s.setNumber : s.warmup || open.length === 0 ? null : Math.min(...open)
 
-/** When a set of the watch's was done, as its row keeps it: within its own day, however far past midnight he went on. */
-export const watchSetTime = (s: Pick<WatchSet, 'at' | 'date'>): string =>
-  new Date(Math.min(s.at, new Date(`${s.date}T23:59:59`).getTime())).toISOString()
+/**
+ * When a set of the watch's was done, as its row keeps it: within its own day, however far past midnight he went on ("last
+ * time" is read by the moment). The hours after it are drawn into the day's last ten seconds, so two sets then still have a
+ * moment each, in order: both at 23:59:59, the second read as the first saved again, and was lost.
+ */
+export function watchSetTime(s: Pick<WatchSet, 'at' | 'date'>): string {
+  const last = new Date(`${s.date}T23:59:50`).getTime()
+  return new Date(s.at <= last ? s.at : Math.min(last + Math.round((s.at - last) / 8640), last + 9999)).toISOString()
+}
 
 /**
  * THIS VERY SET, SAVED ALREADY: the row it was put on holds it; or, with this phone's own record gone (its storage cleared,

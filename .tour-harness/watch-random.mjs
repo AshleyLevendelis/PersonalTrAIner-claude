@@ -215,9 +215,11 @@ export async function randomSession(seed, h) {
     if (rnd(4)) await w('end')
     await h.arrive(await h.sent())
     await h.later(20); await h.openApp(['home', 'exercise', 'nutrition'][rnd(3)]); await settle(20)
+    // The day's last ten seconds hold what was done after midnight (watch-placed.ts watchSetTime).
+    const last = Date.parse(`${day}T23:59:50`), inItsDay = at => (at <= last ? at : last + Math.round((at - last) / 8640))
     const has = (await rows()).filter(x => !x.warm), fresh = live().filter(x => x.id && !ids.has(x.id))
     lateSays = await h.lateLine()
-    const inDb = x => has.filter(y => y.lift === x.lift && y.at === Math.min(x.at, Date.parse(`${day}T23:59:59`)) && y.line === x.line).length
+    const inDb = x => has.filter(y => y.lift === x.lift && y.at === inItsDay(x.at) && y.line === x.line).length
     keptBack = fresh.filter(x => !inDb(x))
     const n = Number(/^(\d+) sets? from your watch saved to Wednesday/m.exec(lateSays)?.[1] ?? 0), left = [...lateSays.matchAll(/(\d+) sets? from your watch (?:wasn't|weren't) saved/g)].reduce((a, m) => a + Number(m[1]), 0)
     const twice = fresh.filter(x => inDb(x) > 1)

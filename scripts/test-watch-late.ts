@@ -80,10 +80,14 @@ console.log('\n1. Each on its own day, week and time, at the numbers he saw')
   const r = await run()
   check('1a. every set saved at what was on the screen: a belt\'s weight as he saw it, none where it showed none, the plan\'s where the watch did not say', rows().join() === [`${PULL} 1: 0+10 x 6`, `${PULL} 2: 0 x 6`, `${PULL} 3: 0+5 x 6`, `${SQUAT} 1: 62.5 x 8`, `${SQUAT} 2: 62.5 x 7`].sort().join(), rows())
   const of = (name: string, k: number) => db.exercise_set_logs.find(l => l.exercise_name === name && l.set_number === k)
-  check('1b. ...done when he did it, one past midnight inside its own day', Date.parse(String(of(SQUAT, 2)?.completed_at)) === s[1].at && Date.parse(String(of(PULL, 3)?.completed_at)) === new Date(`${MON}T23:59:59`).getTime(), db.exercise_set_logs.map(l => l.completed_at))
+  check('1b. ...done when he did it, one past midnight inside its own day', Date.parse(String(of(SQUAT, 2)?.completed_at)) === s[1].at && Date.parse(String(of(PULL, 3)?.completed_at)) >= new Date(`${MON}T23:59:50`).getTime() && Date.parse(String(of(PULL, 3)?.completed_at)) < new Date(`${MON}T24:00:00`).getTime(), db.exercise_set_logs.map(l => l.completed_at))
   check('1c. ...in that day\'s plan week, on that day\'s session', db.exercise_set_logs.every(l => l.session_id === day()?.id) && Number(day()?.week_number) === 3 && day()?.day === 'Monday', day())
   check('1d. ...and one line says how many', says(r).join() === '5 sets from your watch saved to Monday', says(r))
   check('1e. run again, or sent again: nothing twice, nothing said', (queue(...s), says(await run()).length === 0) && rows().length === 5, rows())
+  // FOUND BY THE RANDOM SESSION: three alike after midnight, each its own.
+  reset(); const night = [1, 2, 3].map(k => set(SQUAT, k, past + k * 60_000, { saw: { reps: 8, kg: 60 } })); queue(...night); end(23); await run(); queue(...night); await run()
+  const times = db.exercise_set_logs.map(l => Date.parse(String(l.completed_at)))
+  check('1f. three alike after midnight are three, in order, each once', rows().length === 3 && new Set(times).size === 3 && [...times].sort().join() === times.join(), times)
 }
 
 console.log('\n2. Asked once, then saved')
