@@ -129,8 +129,11 @@ function main() {
   const saveSetCalls = grepFiles(/\bsaveSet\(/)
     .filter(h => !/export (async )?function saveSet\b/.test(h.text))
     .filter(h => !h.file.replace(/\\/g, '/').endsWith('lib/set-log-store.ts'))
-  const saveSetOutsideHook = saveSetCalls.filter(h => !h.file.replace(/\\/g, '/').endsWith('hooks/useActiveSession.tsx'))
+  // THE WATCH'S SETS OF AN EARLIER DAY (watch-late.ts, 23 Dec 2026) are the one exception, on purpose: a set of Monday's saved
+  // on Tuesday must never open Tuesday's session, which is what the hook's own logSet does. Held to earlier days below.
+  const saveSetOutsideHook = saveSetCalls.filter(h => !/(hooks\/useActiveSession\.tsx|lib\/watch-late\.ts)$/.test(h.file.replace(/\\/g, '/')))
   check('no saveSet call site outside useActiveSession.tsx (excluding set-log-store.ts\'s own internals)', saveSetOutsideHook.length === 0, saveSetOutsideHook)
+  check('watch-late.ts takes only the sets of days before today', /const late = waitingWatchSets\(\)\.filter\(s => s\.date < ctx\.today\)/.test(readFileSync('src/lib/watch-late.ts', 'utf8')) && !/waitingWatchSets\(\)\.filter\(s => s\.date (<=|===)/.test(readFileSync('src/lib/watch-late.ts', 'utf8')))
   check('useActiveSession.tsx does call saveSet', saveSetCalls.length > saveSetOutsideHook.length)
 
   if (failures > 0) {

@@ -167,7 +167,7 @@ public final class LiveCheck {
     const liftEnd = bridgeS.slice(bridgeS.indexOf("e.type === 'lift-end'"), bridgeS.indexOf("e.type === 'route'"))
     check('2j. the phone applies it: a lift-start that supersedes the pending End clears it (so "finished" stops going to the watch); both times on the phone\'s clock',
       /const start = \{ date: e\.date, startedAt: phoneTimeOf\(e, num\(e\.startedAt\)!\) \}/.test(liftStart)
-      && /if \(watchFinishSuperseded\(pendingWatchFinish\(\), start\)\) noteWatchFinish\(null\)/.test(liftStart)
+      && /if \(watchFinishSuperseded\(pendingWatchFinish\(\), \{ \.\.\.start, startedAt: num\(e\.resumedAt\) != null \? phoneTimeOf\(e, num\(e\.resumedAt\)!\) : start\.startedAt \}\)\) noteWatchFinish\(null\)/.test(liftStart)
       && /endedAt: num\(e\.endedAt\) != null \? phoneTimeOf\(e, num\(e\.endedAt\)!\) : Date\.now\(\)/.test(liftEnd))
   }
 
@@ -234,7 +234,7 @@ public final class LiveCheck {
     /boolean followed = followPhoneStart\(\);\s*if \(followed\) \{[^{}]*\} else if \(/.test(resumeW6) && /if \(a\.followPhoneStart\(\)\) \{/.test(act))
   check('W6b. the home asks about an older or crowded-out phone start ("Running on your phone", "Follow it here") and its Start joins it, never a second start',
     /if \(WorkoutService\.LIVE\.running\) \{ showInProgress\(s\); return; \}/.test(act) && /boolean onPhone = done < total && phoneStartFollow\(false\) != WatchSync\.FOLLOW_NONE;/.test(act) && /onPhone \? "Follow it here"/.test(act)
-    && /if \(phoneStartFollow\(false\) != WatchSync\.FOLLOW_NONE && joinPhoneStart\(\)\) return;\s*WorkoutService\.start\(this, "lift", s\.title\);/.test(act))
+    && /if \(phoneStartFollow\(false\) != WatchSync\.FOLLOW_NONE && joinPhoneStart\(\)\) return;\s*if \(WorkoutService\.again\(this\)\) \{ showLift\(\); return; \}\s*WorkoutService\.start\(this, "lift", s\.title\);/.test(act))
   check('W6c. a weights workout started on the watch records its own start (on the phone\'s clock) as followed before telling the phone (review item 2)',
     /\} else if \("lift"\.equals\(kind\) && !fromPhone\) \{\s*TodayStore\.followedStart\(this, PhoneLink\.toPhone\(this, l\.startedAt\)\);/.test(svc))
   check('W6d. the timer and the start read one busy-screen rule', /boolean busy = WatchSync\.busyScreen\(screen\.name\(\), false\);/.test(act) && !/screen == Screen\.EDIT \|\| screen == Screen\.CARDIO/.test(act))

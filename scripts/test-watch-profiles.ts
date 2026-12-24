@@ -241,7 +241,7 @@ public final class ProfileCheck {
   check('P10. ...says plainly when the watch\'s sets are another profile\'s, and sets from an earlier day are left to their own saver, on every tab (23 Dec 2026), never pressed onto today or dropped here',
     /held > 0 && <p data-testid="watch-held-elsewhere">\{heldElsewhereLine\(held\)\}<\/p>/.test(link)
     && /const todays = sets\.filter\(x => x\.date === today && !isOwnWatchSet\(x\)\)\s*for \(const w of todays\)/.test(link) && !/x\.date < today/.test(link)
-    && /<WatchLate ready=\{planReady\} profileId=\{profile\.id\}/.test(strip(read('src/App.tsx'))))
+    && /<WatchLate ready=\{planReady\} bar=\{[^}]+\} profileId=\{profile\.id\}/.test(strip(read('src/App.tsx'))))
   check('P11. the words: how many, why, and what to do', ws.heldElsewhereLine(3) === "Your watch has 3 sets from another profile's session on this phone, so they weren't saved to this one. Open that profile today to save them.", ws.heldElsewhereLine(3))
   const app = strip(read('src/App.tsx'))
   const reset = app.slice(app.indexOf("localStorage.removeItem('fitplan_watch_saved')"), app.indexOf("localStorage.removeItem('fitplan_watch_saved')") + 400)

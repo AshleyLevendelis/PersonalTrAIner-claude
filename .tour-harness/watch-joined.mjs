@@ -21,7 +21,7 @@ const JOB = process.env.WATCH_JOB
 if (!JOB) {
   const { dir } = await import('./wrist/wrist.mjs')
   const seeds = process.env.WATCH_SEED?.split(','), only = process.env.WATCH_PARTS
-  const jobs = [...(seeds ? [] : ['C1', 'C2', 'C3', 'AQ', 'B', 'OX']).filter(j => !only || [...only].some(p => j.includes(p))), ...(seeds ?? (!only || only.includes('D') ? SEEDS : [])).map(n => `D:${n}`)]
+  const jobs = [...(seeds ? [] : ['C1', 'C2', 'C3', 'AQ', 'BS', 'OX']).filter(j => !only || [...only].some(p => j.includes(p))), ...(seeds ?? (!only || only.includes('D') ? SEEDS : [])).map(n => `D:${n}`)]
   // The longest first, so none is left running alone at the end.
   jobs.sort((a, b) => Number(b.startsWith('D')) - Number(a.startsWith('D')))
   let ran = 0, failed = 0, broken = 0
@@ -132,7 +132,7 @@ const deleteOnPhone = async (lift, n) => { await open(lift); await clickAt(named
 const logOnPhone = async lift => { await open(lift); const ok = await clickAt(`${row(lift)}?.querySelector('[data-set-tick="open"][data-next-set^="Set "]')`); await wait(1200); return ok }
 const of = (s, lift) => s.lifts.find(x => x.name === lift).done
 /** Logs the set on the watch's screen; answers with the line the phone should come to hold: that lift, weight and reps. */
-const log = async () => { const s = await see(); const r = await w('log'); return { ok: r.logged, lift: s.lift, line: `${s.kg} x ${s.reps}`, screen: r.screen } }
+const log = async () => { const s = await see(); const r = await w('log'), { at } = await w('at', { id: r.id }); return { at, ok: r.logged, lift: s.lift, line: `${s.kg} x ${s.reps}`, screen: r.screen } }
 const values = rows => rows.map(r => r.replace(/ \d+: /, ' '))
 
 /** The phone app shut (another page of the same phone): what the watch sends waits in the phone's inbox, unread. */
@@ -142,6 +142,15 @@ const arrive = events => ev(`(() => { const all = JSON.parse(localStorage.getIte
 const openApp = async (name, quiet = true) => { await go(PHONE + today, `#/tab/${name}`); await until(() => ev(`!!document.querySelector('[data-testid="home-so-far"], [data-today-exercises] [data-exercise-name]')`), v => v === true, 160); await setClock(); await until(() => ev(`!!window.__wake`), v => v === true, 40); await wait(2500); if (quiet) await settle(40) }
 const press = async word => { const ok = await clickAt(`[...document.querySelectorAll('[data-testid="watch-late"] button')].find(b => b.textContent === ${JSON.stringify(word)})`); await wait(2500); return ok }
 const closed = () => ev(`(window.__fakeDb.workout_sessions ?? []).find(s => s.date === '${DAY}')`)
+
+/** Whether the late line is in sight and takes its own room: what is above it ends where it begins, what is below begins after it. */
+const clear = () => ev(`(() => {
+  const e = document.querySelector('[data-testid="watch-late"]'); if (!e) return { ok: false, why: 'not there' }
+  const r = e.getBoundingClientRect(), at = getComputedStyle(e).position
+  const under = [...document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2)].filter(x => !e.contains(x) && !x.contains(e) && x !== document.documentElement)
+  const text = under.filter(x => [...x.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()))
+  return { ok: at === 'static' && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth && text.length === 0, at, top: Math.round(r.top), bottom: Math.round(r.bottom), over: text.map(x => x.textContent.slice(0, 40)) }
+})()`)
 
 /** He opens Exercise and taps the tick of each set the phone will not save without asking. */
 const answer = async () => {
@@ -244,12 +253,19 @@ if (part('C1')) {
   check('C2. ...none on today', (await saved('2026-09-17')).length === 0, await saved('2026-09-17'))
   const line = await lateLine()
   check('C3. one plain line says so, with Undo', line.startsWith('3 sets from your watch saved to Wednesday') && /Undo/.test(line), line)
-  check('C3b. ...in sight, and solid: nothing under it shows through', await ev(`(() => { const e = document.querySelector('[data-testid="watch-late"]'), r = e?.getBoundingClientRect(), bg = e ? getComputedStyle(e).backgroundColor : ''; return !!r && r.top >= 0 && r.bottom < innerHeight / 2 && /^rgb\\(/.test(bg) })()`))
+  check('C3b. ...in the page\'s own flow, in sight, and over nothing', (await clear()).ok, await clear())
   await shoot('watch-joined-late')
   check('C4. the watch has stopped waiting', (await see()).pending === '', (await see()).pending)
   const s = await closed()
   check('C5. that day\'s session is finished, at the watch\'s end; how the lift felt is on its last set', s?.is_completed === true && Math.abs(Date.parse(s.finished_at) - end) < 60e3 && s.duration_minutes >= 1
-    && await ev(`window.__fakeDb.exercise_set_logs.some(l => l.exercise_name === ${JSON.stringify(ROW)} && l.session_id === '${s?.id}' && l.rpe != null)`), s)
+    && Number(s.week_number) === 3 && await ev(`window.__fakeDb.exercise_set_logs.some(l => l.exercise_name === ${JSON.stringify(ROW)} && l.session_id === '${s?.id}' && l.rpe != null)`), s)
+  const when = await ev(`window.__fakeDb.exercise_set_logs.filter(l => l.session_id === '${s?.id}').map(l => Date.parse(l.completed_at))`)
+  check('C5b. ...each set done when he did it', [a, b, c].every(x => when.includes(x.at)), { when, at: [a.at, b.at, c.at] })
+  // TEN MINUTES, as the app's other Undos, then it leaves by itself.
+  await ev(`window.__clockAhead(570); document.dispatchEvent(new Event('visibilitychange'))`); await wait(600)
+  const still = await lateLine()
+  await ev(`window.__clockAhead(60); document.dispatchEvent(new Event('visibilitychange'))`); await wait(600)
+  check('C5c. the line stays with its Undo for ten minutes, then leaves by itself', /saved to Wednesday/.test(still) && (await lateLine()) === '', { still, then: await lateLine() })
   // CLOSED HALF-WAY THROUGH: the sets were written, the phone not yet done with them; and the watch sends them again.
   await shut(); await arrive(events); await ev(`localStorage.setItem('fitplan_watch_sets', ${JSON.stringify(JSON.stringify(events.filter(e => e.type === 'set' && !events.some(u => u.undoes === e.id))))})`); await openApp('home')
   check('C6. closed half-way through, sent again and opened again: never twice, and not said twice', (await saved(DAY)).length === 4 && (await lateLine()) === '', { rows: await saved(DAY), line: await lateLine() })
@@ -269,8 +285,17 @@ if (part('C2')) {
   await press('Undo')
   const back = await saved(DAY), after = await lateLine()
   check('C8. Undo takes back exactly those two; the other is still said', back.join() === before.join() && !/saved to/.test(after) && /Zercher/.test(after), { back, after })
-  await tab('nutrition')
-  check('C9. ...on every tab', /Zercher/.test(await lateLine()), await lateLine())
+  const on = []
+  for (const name of ['nutrition', 'exercise', 'tools', 'chat', 'dashboard']) { await tab(name); on.push({ name, ...(await clear()), says: /Zercher/.test(await lateLine()) }) }
+  await ev(`location.hash = '#/nutrition/grocery'`); await wait(2500); on.push({ name: 'grocery', ...(await clear()), says: /Zercher/.test(await lateLine()) }); await shoot('watch-joined-late-grocery')
+  await tab('chat'); await shoot('watch-joined-late-chat'); await tab('nutrition')
+  check('C9. ...on every tab, the chat and the shopping list too, over nothing on any of them', on.every(x => x.says && x.ok), on.filter(x => !x.says || !x.ok))
+  // ONE FAR OFF HIS WEIGHT, from the same day: asked about, and saved on his word.
+  await arrive([{ ...events.find(e => e.type === 'set'), id: 'odd-1', setNumber: 3, reps: 90, saw: { reps: 90, kg: 20 }, at: events.find(e => e.type === 'set').at + 9000 }]); await ev('window.__wake()'); await wait(3000)
+  const asks = await lateLine(), held = (await saved(DAY)).length; await shoot('watch-joined-ask')
+  const yes = await press('Save it')
+  check('C9b. an odd set is asked about, and saved once he says so', new RegExp(`From your watch: ${ROW}, .* × 90 on Wednesday\\. Is that right\\?`).test(asks) && held === 1 && yes && (await saved(DAY)).some(x => x.startsWith(ROW) && x.endsWith(' x 90')) && !/Is that right/.test(await lateLine()), { asks, rows: await saved(DAY) })
+  await press('Undo')
   await shut(); await openApp('home')
   check('C10. ...and after the app is closed and opened, the undone sets not saved again', /Zercher/.test(await lateLine()) && (await saved(DAY)).length === 1, { line: await lateLine(), rows: await saved(DAY) })
   await press('Dismiss')
@@ -292,6 +317,38 @@ if (part('C3')) {
   await later(8); await openApp('home')
   const rows = await saved(DAY)
   check('C13. sets logged after midnight go to the session\'s own day', s.date === DAY && values(rows).join() === [one, two].map(x => `${LIFT} ${x.line}`).join() && (await saved('2026-09-17')).length === 0, { s: s.date, rows })
+}
+
+if (part('X')) console.log('\n  X. A WORKOUT OF HIS OWN, BY THE SAME RULES')
+if (part('X')) {
+  await morning('&today-swapped&own-hotel')
+  const PRESS = 'Dumbbell Bench Press'
+  const card = () => ev(`(() => { const k = Object.keys(localStorage).find(k => k.startsWith('fitplan_own_workouts_v1:')); return JSON.parse(localStorage.getItem(k) || '[]').flatMap(w => w.items.filter(i => i.name === '${PRESS}').flatMap(i => i.sets.map(s => s.done ? s.weight + 'x' + s.reps : '-'))).join(' ') })()`)
+  const tick = label => clickAt(`document.querySelector('[data-testid="own-workout"] [aria-label="${label}"]')`)
+  await pick(PRESS); await log(); await settle(); await log(); await settle()
+  await clickAt(`document.querySelector('button[data-testid="own-day-workout"]')`); await wait(1200)
+  const un = await tick(`Undo ${PRESS} set 1`); await wait(900); await settle()
+  check('X1. a set unticked on the phone: the watch counts one fewer', un && (await card()) === '- 20x8 -' && of(await see(), PRESS) === 1, { card: await card(), lifts: (await see()).lifts })
+  await pick(PRESS); await w('kg', { v: 22 }); await log(); await settle()
+  check('X2. his next set goes in the open row, at the weight he set, and both count it', (await card()) === '22x8 20x8 -' && (await saved(DAY)).join() === `${PRESS} 1: 22 x 8,${PRESS} 2: 20 x 8` && of(await see(), PRESS) === 2 && (await see()).pending === '', { card: await card(), rows: await saved(DAY), watch: await see() })
+  // THE WORKOUT IS OPEN ON THE PHONE all this while: his tick there never writes over what the watch has just put in.
+  await tick(`Save ${PRESS} set 3`); await wait(900); await settle()
+  check('X3. ...and a tick on the open sheet keeps the watch\'s set', (await card()) === '22x8 20x8 20x8' && (await saved(DAY)).length === 3, { card: await card(), rows: await saved(DAY) })
+  await shoot('watch-joined-own')
+  await tick(`Undo ${PRESS} set 2`); await wait(900); await settle()
+  await w('undo', { name: PRESS }); await settle()
+  const c = await card()
+  check('X4. Undo on the watch takes back the set it names', c === '- - 20x8' && (await saved(DAY)).length === 1, { card: c, rows: await saved(DAY) })
+}
+
+if (part('S')) console.log('\n  S. A NEW PLAN WITH THE WATCH\'S SETS STILL WAITING')
+if (part('S')) {
+  await morning(); await pick(LIFT); await w('kg', { v: (await see()).kg * 2 }); await log(); await settle()
+  await clickAt(`document.querySelector('[data-tour="settings"] button:last-of-type')`); await wait(900)
+  await clickAt(`[...document.querySelectorAll('[role="menuitem"]')].find(b => /Profile/.test(b.textContent))`); await wait(2500)
+  await clickAt(button('/^Start a new plan/')); await wait(1500)
+  const line = await ev(`document.querySelector('[data-testid="new-plan-watch-sets"]')?.textContent ?? ''`); await shoot('watch-joined-new-plan')
+  check('S1. it says what would be lost, and where to save it', line === "1 set from your watch isn't saved yet, and a new plan would lose it. Open Exercise and save or dismiss it first, then start again.", line)
 }
 
 if (JOB.startsWith('D:')) await randomSession(Number(JOB.slice(2)), { ...d, w, see, toWatch, toPhone, sent, settle, morning, shut, later, arrive, openApp, press, closed, lateLine, said, tab, open, row, clickAt, wait,

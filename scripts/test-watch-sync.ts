@@ -191,8 +191,8 @@ public final class SyncCheck {
   sync.noteWatchSaved('2026-12-10', ['s1']); sync.noteWatchSaved('2026-12-10', ['s2', 's1'])
   const day1 = sync.watchSavedIds('2026-12-10')
   sync.noteWatchSaved('2026-12-11', ['t1'])
-  check('2g. the ids saved, each once, ride to the watch for three days (an earlier day\'s set saved late stops waiting there too)', day1.length === 2 && day1.includes('s1') && day1.includes('s2')
-    && sync.watchSavedIds('2026-12-11').sort().join() === 's1,s2,t1' && sync.watchSavedIds('2026-12-14').join() === 't1' && sync.watchSavedIds('2026-12-10').sort().join() === 's1,s2', day1)
+  check('2g. the ids saved, each once, ride to the watch for as long as it keeps them, fourteen days (an earlier day\'s set saved late stops waiting there too)', day1.length === 2 && day1.includes('s1') && day1.includes('s2')
+    && sync.watchSavedIds('2026-12-11').sort().join() === 's1,s2,t1' && sync.watchSavedIds('2026-12-25').join() === 't1' && sync.watchSavedIds('2026-12-24').sort().join() === 's1,s2,t1' && sync.watchSavedIds('2026-12-10').sort().join() === 's1,s2', day1)
   const ws = await import('../src/lib/watch-session')
   const pay = JSON.parse(ws.watchTodayPayload({ date: '2026-12-10', title: 'Push', estimatedMax: null, rows: [{ id: 'bench', name: 'Bench Press', sets: 3, reps: '8', suggestedLoad: '~80kg', restSeconds: 120, done: 1 }], acked: ['s1'], rest: { endsAt: now + 90_000, totalMs: 120_000, name: 'Bench Press' } }) ?? '{}')
   const bare = JSON.parse(ws.watchTodayPayload({ date: '2026-12-10', title: 'Push', estimatedMax: null, rows: [{ id: 'bench', name: 'Bench Press', sets: 3, reps: '8', suggestedLoad: '~80kg', restSeconds: 120, done: 1 }] }) ?? '{}')
@@ -298,8 +298,11 @@ public final class SyncCheck {
     /const fromWatch = restForStart\(label, Date\.now\(\)\)\s*if \(fromWatch && fromWatch\.endsAt <= Date\.now\(\)\) return/.test(sess) && /fromWatch \? fromWatch\.endsAt : getAppNow/.test(sess)
     && /addEventListener\?\.\(WATCH_REST, on\)/.test(sess) && /if \(!rec\?\.restEndsAt \|\| rec\.restLabel !== r\.name\) return/.test(sess))
   check('P7. the list arms the press before a watch set\'s tick, says what it saved, starts a watch\'s weights start as of its moment, and sends the rest',
-    /placeWatchSet\(w, tickNumber\(found\.tick\) \?\? w\.setNumber\);[^}]{0,90}armWatchPress\(w\.name\); found\.tick\.click\(\);/.test(link2) && /noteWatchSaved\(today, savedToday\)/.test(link2) && /if \(step === 'start' && s\) \{ noteWatchStart\(null\); startSessionAt\(new Date\(s\.startedAt\)\.toISOString\(\)\) \}/.test(link2)
-    && /acked: savedTick >= 0 \? \[\.\.\.new Set\(\[\.\.\.watchSavedIds\(today\), \.\.\.heldWatchIds\(today, todayLogs\)\]\)\] : \[\], rest: phoneRestForWatch\(restEndsAt, restTotalMs, restLabel\)/.test(link2))
+    /placeWatchSet\(w, tickNumber\(found\.tick\) \?\? w\.setNumber\);[^}]{0,90}armWatchPress\(w\.name\); stampWatchPress\(w\.name, watchSetTime\(w\)\); found\.tick\.click\(\);/.test(link2) && /noteWatchSaved\(today, savedToday\)/.test(link2) && /if \(step === 'start' && s\) \{ noteWatchStart\(null\); startSessionAt\(new Date\(s\.startedAt\)\.toISOString\(\)\) \}/.test(link2)
+    && /acked: savedTick >= 0 \? \[\.\.\.new Set\(\[\.\.\.watchSavedIds\(today\), \.\.\.heldWatchIds\(today, \[\.\.\.todayLogs, \.\.\.\(own\?\.done \?\? \[\]\)\]\)\]\)\] : \[\], rest: phoneRestForWatch\(restEndsAt, restTotalMs, restLabel\)/.test(link2))
+  sync.stampWatchPress('Bench', 'T', 1000)
+  const stamped = [sync.watchPressTime('Squat', 1100), (sync.stampWatchPress('Bench', 'T', 1000), sync.watchPressTime('Bench', 1100)), sync.watchPressTime('Bench', 1200), (sync.stampWatchPress('Bench', 'T', 1000), sync.watchPressTime('Bench', 9000))]
+  check('P7b. the set it saves was done when he tapped the watch: that lift\'s, once, and only just pressed', stamped.join() === [undefined, 'T', undefined, undefined].join() && /completedAtIso: given\.completedAtIso \?\? watchPressTime\(given\.exerciseName\)/.test(sess), stamped)
   check('P8. a start from the watch is as of its moment, never later than now; the Start button (an event, not a string) starts now',
     /const at = typeof atIso === 'string' \? Date\.parse\(atIso\) : NaN\s*const now = new Date\(Number\.isFinite\(at\) && at < appNow \? at : appNow\)\.toISOString\(\)/.test(sess) && /startSession: \(\) => startSession\(\),/.test(sess))
 

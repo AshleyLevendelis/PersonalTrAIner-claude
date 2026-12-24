@@ -1226,7 +1226,7 @@ async function main() {
     const destroy = fnBody(svc, 'public void onDestroy()')
     check('15g the workout service lets both wake locks and every queued buzz go on destroy, as well as at End',
       /main\.removeCallbacksAndMessages\(null\)/.test(destroy) && /releaseRestLock\(\)/.test(destroy) && /holdLock\.release\(\)/.test(destroy)
-      && /letGo\(\);/.test(fnBody(svc, 'private void finish()')) && /releaseRestLock\(\);/.test(fnBody(svc, 'private void letGo()')) && /holdLock\.release\(\)/.test(fnBody(svc, 'private void letGo()')))
+      && /letGo\(\);/.test(fnBody(svc, 'private void finish(boolean stillHere)')) && /finish\(false\);/.test(fnBody(svc, 'private void finish()')) && /releaseRestLock\(\);/.test(fnBody(svc, 'private void letGo()')) && /holdLock\.release\(\)/.test(fnBody(svc, 'private void letGo()')))
     const pauseBranch = svc.slice(svc.indexOf('ACTION_PAUSE.equals(action)'), svc.indexOf('ACTION_RESUME.equals(action)'))
     check('15h ...a paused planned session lets the CPU go (no buzz is due); a hold stopped lets its lock go',
       /releaseRestLock\(\);/.test(pauseBranch) && /\} else \{\s*if \(holdLock != null && holdLock\.isHeld\(\)\) holdLock\.release\(\);/.test(svc))

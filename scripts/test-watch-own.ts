@@ -153,8 +153,12 @@ console.log('\n4. A set from the watch is saved by his workout\'s own tick, once
   const lift = firstW?.items[2]
   check('...and the workout\'s own row reads done', lift?.kind === 'lift' && lift.sets[0].done === true && lift.sets[1].done === false)
   logged.length = 0
-  const again = ownWatchSetStep(ws({ id: 'w1b' }), base([firstW!]))
+  const again = ownWatchSetStep(ws({}), base([firstW!]))
   check('the same set again (the watch resends): done, never saved twice', again.done && !again.workout && logged.length === 0, again)
+  // ANOTHER SET under a taken number is another set (23 Dec 2026: it was thrown away as "already saved").
+  const other = ownWatchSetStep(ws({ id: 'w1b', saw: { reps: 7, kg: 21 } }), base([firstW!]))
+  check('another set of the same number goes in the first open row, at the numbers on the watch', other.done && logged.length === 1 && logged[0].setNumber === 4 && logged[0].weightKg === 21 && logged[0].repsCompleted === 7 && (other.workout?.items[2] as { sets: { done: boolean }[] }).sets.map(x => x.done).join() === 'true,true,false', [logged, other])
+  logged.length = 0
   const changed = ownWatchSetStep(ws({ id: 'w2', setNumber: 2, reps: 10, kg: 22 }), base([firstW!]))
   check('numbers changed on the watch are the ones saved, and the row shows them', changed.done && logged[0]?.repsCompleted === 10 && logged[0]?.weightKg === 22
     && changed.workout?.items[2].kind === 'lift' && (changed.workout.items[2] as { sets: { weight: string }[] }).sets[1].weight === '22', [logged, changed])
@@ -171,9 +175,9 @@ console.log('\n4. A set from the watch is saved by his workout\'s own tick, once
   check('a warm-up or an effort answer for his workout: nothing to save, nothing waits', ownWatchSetStep(ws({ id: 'w7', warmup: true }), base([firstW!])).done && ownWatchSetStep(ws({ id: 'w8', effort: 'easy', setNumber: 0 }), base([firstW!])).done && logged.length === 0)
   const wrong = ownWatchSetStep(ws({ id: 'w9', name: 'Squat' }), base([firstW!]))
   check('a row that no longer holds that lift is not guessed at: it waits, said', !wrong.done && wrong.why === 'missing', wrong)
-  let extra: ReturnType<typeof ownWatchSetStep> | null = null
-  try { extra = ownWatchSetStep(ws({ id: 'w10', setNumber: 5 }), base([firstW!])) } catch { extra = null }
-  check('a set past the planned ones is added, as the sheet\'s "Add set" does', !!extra?.done && (extra.workout?.items[2] as { sets: unknown[] } | undefined)?.sets.length === 5, extra)
+  const allDone = { ...firstW!, items: firstW!.items.map((it, i) => (i === 2 && it.kind === 'lift' ? { ...it, sets: it.sets.map(x => ({ ...x, done: true })) } : it)) }
+  const extra = ownWatchSetStep(ws({ id: 'w10', setNumber: 3 }), base([allDone]))
+  check('with every row done it is kept and said, as the plan\'s list does ("Add a set to save it"), never written over one', !extra.done && extra.why === 'full' && logged.length === 0, extra)
   check('only his rows are his: a plan row is never routed here', isOwnWatchSet({ exerciseId: 'own:plan-hotel:2' }) && !isOwnWatchSet({ exerciseId: 'dumbbell-bench-press' }))
   const st = ownWorkoutStartedOnWatch('plan-hotel', Date.parse(`${TODAY}T07:30:00Z`), { today: TODAY, workouts: [], plans: [hotel], taken: () => [] })
   check('started on the watch: begun as of the watch\'s moment; never a second start', st?.startedAtIso === `${TODAY}T07:30:00.000Z` && ownWorkoutStartedOnWatch('plan-hotel', 0, { today: TODAY, workouts: [st!], plans: [hotel], taken: () => [] }) === null, st)
