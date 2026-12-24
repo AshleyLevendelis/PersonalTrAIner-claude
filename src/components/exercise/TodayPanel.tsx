@@ -1746,6 +1746,16 @@ export function TodayPanel({
           {notThisSession ? 'Train it anyway' : 'Start session'}
         </Button>
       )}
+      {/* THE READINESS CHECK-IN (his 15 Dec 2026 "When signs look off", one tap since his 24 Dec "this big wall of
+          questioning"): under Start, drawn only when the app sees signs, before today's session starts; the controller
+          decides whether to ask. */}
+      {readiness && (
+        <Suspense fallback={null}>
+          <ReadinessCheckin readiness={readiness} dayKey={`${today}:${todayRef.planDayName ?? ''}`}
+            open={status === 'idle' && loggedWorkingToday === 0}
+            onHurts={() => { setTightAtHurt(true); setTightOpen(true) }} />
+        </Suspense>
+      )}
       {/* ONE FINISH ON SCREEN (22 Dec 2026): with every set logged the fixed button is Finish, so the card says where he
           is, in the same height, and nothing under it moves. */}
       {status === 'running' && finishBelow && (
@@ -2481,15 +2491,6 @@ export function TodayPanel({
             </div>
           )}
           {kindError && <p className="text-xs text-destructive" data-testid="kind-today-error">{kindError}</p>}
-          {/* THE READINESS CHECK-IN (his 15 Dec 2026 "When signs look off"): drawn only when the app sees signs, before
-              today's session starts; the controller decides whether to ask. */}
-          {readiness && showsTodaysSession && (
-            <Suspense fallback={null}>
-              <ReadinessCheckin readiness={readiness} dayKey={`${today}:${todayRef.planDayName ?? ''}`}
-                open={status === 'idle' && loggedWorkingToday === 0}
-                onHurts={() => { setTightAtHurt(true); setTightOpen(true) }} />
-            </Suspense>
-          )}
           {/* MADE LIGHTER TODAY: the way back (2 Nov 2026), read off the stored planned day so it survives a reload. The
               hero's line already says it was made lighter; this is only the button, so it is said once. */}
           {workout?.lightened_from && (

@@ -2,6 +2,27 @@
 
 Newest first. One line each.
 
+- [ ] **THE READINESS CHECK-IN IS ONE LINE AND ONE TAP, 24 Dec 2026, on `claude/phone-qa-fixes`. NOT merged.** His words, with
+  a screenshot of the four-question card: "Checking in with a user on how they are feeling is a good idea but I dont like
+  this big wall of questioning. On the workout screen." The design is the lead's.
+  - Under Start session, inside the session's card: a few words for why, "How are you feeling today?", Good / A bit flat /
+    Something hurts on one row (360 px and 20 px text too). Good: gone. A bit flat: "Want an easier version? Same weights,
+    fewer sets, and stop with 3 reps in the tank. Just today." with Details, Make it lighter / Keep it as planned, then one
+    line with Undo. Something hurts: the pain triage, unchanged. No Skip: he starts, and it is not asked again that day.
+    Left alone before he starts, it stays where it is and nothing follows it up.
+  - THE SIGN READS TRUE. It said "your last few sessions were missed or felt like a 9 or 10" whichever it was; that sign
+    counts both. Now: "Tough few sessions." (rated 9-10), "A stop-start week." (missed), "A tough, stop-start week." (one of
+    each). One reason only, sleep first, then heart rate. Never "missed".
+  - CSCS BASIS (mine): one answer is enough to OFFER something he can refuse. The app has already seen a sign, so his tap is
+    the second reading; a single question on how he feels tracks training load about as well as a longer questionnaire, and
+    is one people go on answering; a wrong offer costs a tap. "Good" is believed. When it asks, the quiet rules, the lighter
+    session itself and once a day are as they were.
+  - THE CHAT KEEPS ITS READING: no sign has asked him there, so his message still needs two bad things, or 5 of 8, for the
+    card ("A bit flat" tapped that morning stands behind one). `readinessVerdict` stays for that road only. A day stored
+    before this still reads. The coach is told the one answer.
+  - `test:readiness`, `verify:readiness`. The why-sheet's two lines and one phrase of the coach's tool changed: they need the
+    `chat-gemini` deploy (the screen does not wait for it).
+
 - [ ] **THE PHONE TESTER'S FAULTS FIXED, 23 Dec 2026, on `claude/phone-qa-fixes`. Frontend only: no edge function, no
   migration. NOT merged.** Each reproduced on live main with the tester's own driver first; the drivers are now permanent.
   - **A workout done "instead of" the plan's session holds the day** from its first set to next month: Home, Exercise, the

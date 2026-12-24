@@ -24,7 +24,7 @@ const mine = async () => (await db('exercise_set_logs')).filter(r => r.session_i
 /** Start the plan's session and log its first working set with the running button (the prep and the build-up come first). */
 const nextLabel = () => ev(`document.querySelector('[data-next-set-button]')?.innerText ?? ''`)
 const firstPlanSet = async () => {
-  await tab('exercise'); if (await d.has('readiness-skip')) await tap('readiness-skip', 400)
+  await tab('exercise');
   await tap('hero-start', 1400)
   for (let i = 0; i < 10; i++) { const l = await nextLabel(); await tap(`document.querySelector('[data-next-set-button]')`, 1300); if (/Squat/.test(l) && !/warm-up/i.test(l)) break }
 }
@@ -138,7 +138,7 @@ check('5a. its sets deleted: it is to do again, not "done" over nothing', !/· D
 await shot('own-day-5-deleted')
 await tab('exercise')
 const left = [await text(T('own-today-done')), await text(T('own-day-workout')), await text(T('own-day'))].join(' ')
-check('5a2. ...and Exercise no longer calls it done, or lists its sets', !/· done|\d+ sets/i.test(left), left)
+check('5a2. ...and Exercise has it to start again, not done', /Start/.test(left) && !/· done|Continue|in progress/i.test(left), left)
 d.setQuery(`${BASE}&clear-storage&today-swapped`)
 await d.boot(); await tab('exercise'); await tap('own-today-start', 1500); await tickIt(await ticks()); await finishOwn()
 const wasRows = (await mine()).map(r => `${r.exercise_name} ${r.set_number}`).sort().join()

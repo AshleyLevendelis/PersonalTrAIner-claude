@@ -57,8 +57,9 @@ export class BackStack {
     if (first) this.markUnderFirst()
     const state = { ...((this.history.state as object | null) ?? {}), backLayer: layer.id }
     const onTop = layerIdOf(this.history.state)
-    // A spent step on top is taken over, so spent steps never pile up.
-    if (onTop != null && !this.layers.some(l => l.id === onTop)) this.history.replaceState(state, '')
+    // A spent step on top is taken over, so spent steps never pile up. Not by a `first` layer: the step under its own has
+    // to be one it marked, or a Back onto it reads as a move (the gear menu's spent step, under the tour).
+    if (!first && onTop != null && !this.layers.some(l => l.id === onTop)) this.history.replaceState(state, '')
     else this.history.pushState(state, '')
     this.layers.push(layer)
     return () => {

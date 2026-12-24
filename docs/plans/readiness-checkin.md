@@ -5,6 +5,12 @@ check-in before a session, shown ONLY when the app already sees signs he may be 
 answers the app may OFFER a lighter session for today: one tap, Undo, today only, never automatic. Both surfaces through
 one controller (phase 1's shape). Phase 1: `docs/plans/smart-blocks.md`.
 
+
+> **REPLACED IN PART, 24 Dec 2026.** The card of four questions is one line and three buttons under Start session (his "I
+> dont like this big wall of questioning"; BACKLOG has the design and the basis). "A bit flat" offers the lighter session;
+> the four-answer score below is now the chat's reading of his own message only. When it asks, the quiet rules, the lighter
+> session and Undo stand as written.
+
 ## Traced first (15 Dec 2026)
 
 - **Lighter today already exists**: `lighter-today.ts` ("make it easier", one set off each exercise, `lightened_from`

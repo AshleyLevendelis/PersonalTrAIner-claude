@@ -1923,27 +1923,29 @@ export const RAMP_PRICE_BASIS = 'Where we expect you to land: build up to it, an
 // EVERY SENTENCE HERE IS NEW WORDING FOR HIS REVIEW (wording is his). The Exercise card and the coach's card say these.
 // ---------------------------------------------------------------------------
 export const READINESS_WORDS = {
-  title: 'Quick check before you start',
-  /** Why it is asked today: the signs, in his terms (one line, first). */
+  /** The strip under Start session (24 Dec 2026): why it is asked today, in a few kind words, then the one question. */
   why: {
-    short_sleep: "you've had a run of short nights",
-    resting_hr: 'your resting heart rate has been up for three mornings',
-    missed_or_hard: 'your last few sessions were missed or felt like a 9 or 10',
-    reps_falling: 'your reps have dropped on a main lift',
+    short_sleep: 'A couple of short nights.',
+    resting_hr: 'Your resting heart rate is up a bit.',
+    reps_falling: 'Your reps have dipped lately.',
+    /** The sign counts very hard sessions and missed ones together, so the words go by which it was. A missed one is
+     *  never said: a week that did not go to plan is "stop-start". */
+    tough_sessions: 'Tough few sessions.',
+    tough_and_stop_start: 'A tough, stop-start week.',
+    stop_start: 'A stop-start week.',
   },
-  intro: (reasons: string[]) => `I noticed ${reasons.join(' and ')}. Ten seconds: how are you today?`,
-  questions: {
-    sleep: { label: 'Sleep', options: { good: 'Good', ok: 'OK', poor: 'Poor' } },
-    energy: { label: 'Energy', options: { good: 'Good', ok: 'OK', low: 'Low' } },
-    soreness: { label: 'Soreness', options: { none: 'None', some: 'Some', very: 'Very sore' } },
-    stress: { label: 'Stress', options: { low: 'Low', some: 'Some', high: 'High' } },
-  },
+  ask: 'How are you feeling today?',
+  good: 'Good',
+  flat: 'A bit flat',
   hurts: 'Something hurts',
-  skip: 'Skip',
-  done: 'Done',
-  /** The offer: what the answers said, then the change, then the two buttons. */
-  offerSaw: 'Your answers say today is a lower day.',
-  /** The chat's card: he said it in words, not taps. */
+  /** What "A bit flat" is answered with, the list behind Details. */
+  stripOffer: 'Want an easier version? Same weights, fewer sets, and stop with 3 reps in the tank. Just today.',
+  details: 'Details',
+  hideDetails: 'Hide details',
+  stripYes: 'Make it lighter',
+  stripNo: 'Keep it as planned',
+  stripApplied: 'Done, today is lighter.',
+  /** The chat's card: what he said, then the change, then the two buttons. */
   offerSawChat: "From what you've said, today is a lower day.",
   offerChange: "I'd keep your main lift at its weight and make the rest of today lighter: fewer sets, same weights, stopping with 3 reps in the tank. Only today changes.",
   offerVerb: 'make today lighter',

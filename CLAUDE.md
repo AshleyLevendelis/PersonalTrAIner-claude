@@ -2018,13 +2018,18 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   fewer-sets return on the card (reader only, `layoff.ts returnSetsFactor`)
 
 - **A readiness check-in, only when signs look off: his ruling 15 Dec 2026, "When signs look off"** (phase 2, over
-  "before every session" and "once a week"; `docs/plans/readiness-checkin.md`). On Exercise before today's session, four
-  one-tap questions (sleep, energy, soreness, stress), drawn only on a sign (short nights, resting heart rate up, 2+ of
-  the last 7 days' sessions missed or rated 9-10, reps falling); two worst answers or 5 of 8 OFFERS a lighter session
-  today (main lift one set fewer at most, never under 2; the rest about 40% fewer; same weights; RPE 7), Undo; one bad
-  answer is train as planned (CSCS mine). "Something hurts" is the one pain triage. Quiet as phase 1, plus a deload, a
+  "before every session" and "once a week"; `docs/plans/readiness-checkin.md`). **ONE TAP, since 24 Dec 2026, his words of
+  the four-question card: "Checking in with a user on how they are feeling is a good idea but I dont like this big wall of
+  questioning. On the workout screen."** (the design is the lead's): one line and three buttons under Start session, in the
+  session's own card, drawn only on a sign (short nights, resting heart rate up, 2+ of the last 7 days' sessions missed or
+  rated 9-10, reps falling): a few kind words true to that sign (never "missed"), "How are you feeling today?", Good / A
+  bit flat / Something hurts. No Skip: starting is an answer. Good goes with no reply; **A bit flat OFFERS a lighter
+  session** (one line, the list behind Details, Make it lighter / Keep it as planned, then one line with Undo: main lift
+  one set fewer at most, never under 2; the rest about 40% fewer; same weights; RPE 7). One answer is enough because a sign
+  asked and he can refuse (CSCS mine); in the chat, with no sign, it still takes two bad things in his own words, or 5 of
+  8. "Something hurts" is the one pain triage. Quiet as phase 1, plus a deload, a
   started or already-lighter day, once a day. One controller (`readiness-controller.ts`) for the card and the coach's
-  `propose_readiness_lighter`, which reads HIS words; the coach is told the answers and gets the app's NEXT DAYS line
+  `propose_readiness_lighter`, which reads HIS words; the coach is told the answer and gets the app's NEXT DAYS line
   with its clashes (`days-around.ts`). `test:readiness`, `verify:readiness`. Needs the `chat-gemini` deploy for the coach
 
 ### Builder B5, 12 Dec 2026 (CSCS, mine; BACKLOG has the basis)

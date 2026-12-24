@@ -306,6 +306,8 @@ console.log('\n5. Who uses it (source; the driver proves it on the real screen)'
 console.log('\n4e. The tour: every Back is its, one stop at a time, and the moves it makes itself are not Backs (23 Dec 2026)')
 {
   const { h, s } = fresh(BEFORE)
+  // Opened from the gear's menu, closed by its own tap: a spent step is what the tour opens on.
+  layer(s, [], 'menu').byButton()
   const TABS = ['#/tab/home', '#/tab/home', '#/tab/nutrition', '#/tab/exercise', '#/tab/home']
   let stop = 0, open = true
   const steps: number[] = []
@@ -328,6 +330,17 @@ console.log('\n4e. The tour: every Back is its, one stop at a time, and the move
   check('...down to the first card', stop === 0 && open && h.left === 0, { stop, open, left: h.left })
   press()
   check('...where Back closes it, still in the app', !open && h.left === 0, { open, left: h.left })
+}
+{
+  // The first cards are all on Home: every Back is taken from the steps the tour made for itself.
+  const { h, s } = fresh(BEFORE)
+  layer(s, [], 'menu').byButton()
+  let stop = 3, open = true
+  const later: (() => void)[] = []
+  const off = holdLayer(s, () => open, () => { if (stop === 0) { open = false; off() } else stop-- }, fn => { later.push(fn) }, true)
+  const seen: number[] = []
+  for (let i = 0; i < 4; i++) { h.press(); while (later.length) later.shift()!(); seen.push(open ? stop : -1) }
+  check('Back four times on Home, the tour opened from the menu: 2, 1, first card, closed, still on Home', seen.join() === '2,1,0,-1' && h.hash === '#/tab/home' && h.left === 0, { seen, hash: h.hash })
 }
 
 console.log(`\n${ran} checks ran`)
