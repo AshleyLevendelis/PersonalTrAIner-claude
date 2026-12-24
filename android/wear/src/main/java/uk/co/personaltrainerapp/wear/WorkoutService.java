@@ -77,6 +77,7 @@ public class WorkoutService extends Service {
     static final String EXTRA_REST_NEXT = "restNext";  // what comes next, for the notification
     static final String EXTRA_STARTED_AT = "startedAt"; // wall clock of a start made elsewhere (the phone's); 0: now
     static final String EXTRA_FROM_PHONE = "fromPhone";  // started because the phone's session runs: no lift-start back
+    static final String EXTRA_AGAIN_FROM = "againFrom";  // a weights workout that ended by itself, taken up again: when it had ended
     static final String EXTRA_KIND = "kind";         // "cardio" or "lift"
     static final String EXTRA_ACTIVITY = "activity"; // "Walk", "Run", "Bike", "Other", or the session's name
     // A PLANNED CARDIO SESSION (27 Nov 2026): its rounds, or minutes, run here so the buzzes come with the screen off.
@@ -160,6 +161,10 @@ public class WorkoutService extends Service {
         int endedRounds = -1, endedRoundsOf;
         /** A weights workout that has ended here and not yet told the phone (Save does), and one the phone already knows of. */
         boolean liftUnsent, endTold;
+        /** IT ENDED BY ITSELF, not by his Save: one more set takes it up again (`again`). */
+        boolean byItself;
+        /** The phone's "finished" ends this workout. Not one taken up again, until the phone has stopped saying it of the end before. */
+        boolean heedFinish = true;
         /** Read back after the watch app was closed mid-workout, and not yet picked up by the service. */
         boolean recovered;
         /** This run of the app has looked for one. */
@@ -444,7 +449,7 @@ public class WorkoutService extends Service {
         if (LIVE.pausedAt > 0 && LIVE.endedAt > 0) { LIVE.pausedMs += Math.max(0, LIVE.endedAt - LIVE.pausedAt); LIVE.pausedAt = 0; }
         // ITS SERVICE IS NOT UP (the app was closed mid-workout): it ends here, on the watch's own record. Android refuses to
         // start one from the phone's note, and the ended workout came back as in progress (23 Dec 2026).
-        if (LIVE.running && up == null) { close(c); stopStray(c); return; }
+        if (LIVE.running && up == null) { close(c, false); stopStray(c); return; }
         try { c.startService(new Intent(c, WorkoutService.class).setAction(ACTION_END)); }
         catch (IllegalStateException e) { Log.w(TAG, "end waits for the app", e); }
     }
@@ -454,13 +459,60 @@ public class WorkoutService extends Service {
 
     @Override public void onCreate() { super.onCreate(); up = this; }
 
+    /** How long after it ended by itself a session can be taken up again: the phone's own wait for a late set (STILL_ON_MS). */
+    static final long AGAIN_FOR_MS = 3 * 3600_000L;
+
+    /** The session is his no longer: the watch is on today. */
+    static void dayOver() { LIVE.byItself = false; TodayStore.sessionDay = null; TodayStore.sessionUntil = 0; }
+
+    /**
+     * ONE MORE SET AFTER THE AUTOMATIC END (the third round, 23 Dec 2026): Save left untapped for three minutes, he does
+     * another set, and it ran in no workout at all, with no buzz at the end of its rest and, past midnight, on no session. The
+     * same session goes on: its day, its start, its count. The phone is told its End no longer stands. False: nothing to take up.
+     */
+    static boolean again(Context c) {
+        Live l = LIVE;
+        if (l.running || !l.byItself || l.day == null || !l.day.equals(TodayStore.day())) return false;
+        Intent i = new Intent(c, WorkoutService.class).setAction(ACTION_START).putExtra(EXTRA_KIND, "lift").putExtra(EXTRA_ACTIVITY, l.activity).putExtra(EXTRA_AGAIN_FROM, Math.max(1, l.endedAt));
+        try { ContextCompat.startForegroundService(c, i); }
+        catch (IllegalStateException | SecurityException e) { Log.w(TAG, "again refused", e); return false; }
+        l.lastActionAt = SystemClock.elapsedRealtime();
+        return true;
+    }
+
+    private void goOn(long endedAt) {
+        Live l = LIVE;
+        long now = System.currentTimeMillis();
+        main.removeCallbacks(stopNow); main.removeCallbacks(saveWait);
+        finishing = false;
+        while (pending.length() > 0) pending.remove(0);
+        TodayStore.sessionDay = l.day; TodayStore.sessionUntil = 0;
+        boolean told = l.endTold;
+        l.running = true; l.byItself = false; l.liftUnsent = false; l.endTold = false; l.recovered = false; l.unsaved = false; l.endedAt = 0;
+        l.heedFinish = !told;
+        l.kcalBefore = Math.max(0, l.kcal);
+        l.zones.pause(endedAt); l.zones.resume(now); // the time between is no effort
+        estimatedMax = TodayStore.estimatedMax(this);
+        restingBpm = TodayStore.restingBpm(this);
+        if (told) try {
+            JSONObject e = new JSONObject();
+            e.put("type", "lift-start").put("date", l.day).put("startedAt", l.startedAt).put("resumedAt", now).put("at", now);
+            PhoneLink.send(this, e);
+        } catch (Exception ignored) { /* our own object */ }
+        keep(this);
+        PtTile.refresh(this);
+        record("lift", l.activity, false);
+        changed();
+    }
+
     /** The workout is over: what everything on the watch reads, at once, whatever is still being let go of. */
-    private static void close(Context c) {
+    private static void close(Context c, boolean stillHere) {
         Live l = LIVE;
         l.running = false; l.recovered = false;
         l.unsaved = "cardio".equals(l.kind);
         l.liftUnsent = "lift".equals(l.kind) && !l.endTold;
-        TodayStore.sessionDay = null;
+        l.byItself = stillHere && "lift".equals(l.kind);
+        if (l.byItself) TodayStore.sessionUntil = System.currentTimeMillis() + AGAIN_FOR_MS; else dayOver();
         l.restEndsAt = 0; l.holdId = null;
         l.pMinutes = 0; l.pRounds = 0;
         keep(c);
@@ -482,7 +534,7 @@ public class WorkoutService extends Service {
         if (!l.running || !"lift".equals(l.kind) || idle <= LIFT_IDLE_END_MS) return;
         Log.i(TAG, "weights workout idle, ending it");
         if (l.endedAt == 0) l.endedAt = Math.max(l.startedAt, System.currentTimeMillis() - idle);
-        close(c);
+        close(c, MainActivity.onSession(true));
         WorkoutService s = up;
         if (s != null) s.main.post(s::letGo); else stopStray(c);
     }
@@ -525,7 +577,7 @@ public class WorkoutService extends Service {
         long left = SAVE_WAIT_MS - (System.currentTimeMillis() - l.endedAt);
         if (left > 0) { main.removeCallbacks(saveWait); main.postDelayed(saveWait, left); return; }
         tellLiftEnd(this);
-        finish();
+        finish(MainActivity.onSession(false));
     }
 
     /**
@@ -535,7 +587,7 @@ public class WorkoutService extends Service {
     static void discard(Context c) {
         Live l = LIVE;
         boolean was = l.running;
-        if (was) { l.endTold = true; close(c); }
+        if (was) { l.endTold = true; close(c, false); } else dayOver();
         l.unsaved = false; l.liftUnsent = false;
         forget(c);
         WorkoutService s = up;
@@ -688,6 +740,7 @@ public class WorkoutService extends Service {
             // GPS ON FOOT ONLY, and only with his permission (a location service without it is refused by the watch).
             gps = "cardio".equals(kind) && isOnFoot(activity, onFootPlanned) && locationAllowed();
             goForeground(activity);
+            if (intent.hasExtra(EXTRA_AGAIN_FROM)) { goOn(intent.getLongExtra(EXTRA_AGAIN_FROM, 0)); showRunning(); return START_STICKY; }
             boolean fromPhone = intent.getBooleanExtra(EXTRA_FROM_PHONE, false);
             begin(kind == null ? "cardio" : kind, activity == null ? "Workout" : activity, intent.getLongExtra(EXTRA_STARTED_AT, 0), fromPhone);
             // ...and a rest the phone is already running runs here to the same end (its today arrived before this start).
@@ -816,7 +869,8 @@ public class WorkoutService extends Service {
         main.removeCallbacks(stopNow);
         finishing = false;
         while (pending.length() > 0) pending.remove(0);
-        TodayStore.sessionDay = null;
+        dayOver();
+        l.heedFinish = true;
         if ("lift".equals(kind)) { TodayStore.Session ts = TodayStore.read(this); l.day = ts != null ? ts.date : TodayStore.today(); TodayStore.sessionDay = l.day; }
         else l.day = TodayStore.today();
         l.kcalBefore = 0; l.cutShort = false; l.liftUnsent = false; l.endTold = false; l.recovered = false; l.endedRounds = -1; l.endedRoundsOf = 0;
@@ -1119,13 +1173,16 @@ public class WorkoutService extends Service {
     };
     private static final long LAST_READINGS_WAIT_MS = 8_000;
 
-    private void finish() {
+    private void finish() { finish(false); }
+
+    /** ...`stillHere`: it ends by itself, with him still on its screens. */
+    private void finish(boolean stillHere) {
         if (finishing) return;
         Live l = LIVE;
         if (l.running) {
             if (l.endedAt == 0) l.endedAt = System.currentTimeMillis();
             if (l.pausedAt > 0) { l.pausedMs += Math.max(0, l.endedAt - l.pausedAt); l.pausedAt = 0; }
-            close(this);
+            close(this, stillHere);
         }
         letGo();
     }

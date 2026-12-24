@@ -103,6 +103,16 @@ public class MainActivity extends ComponentActivity {
         });
     }
 
+    /** He is on the weights session's screens (`now`: and looking at them), so a session that ends by itself can be gone on with. */
+    static boolean onSession(boolean now) {
+        MainActivity a = open.get();
+        if (a == null || now && !a.visible) return false;
+        switch (a.screen) {
+            case SUMMARY: case LIST: case NEXT: case LOG: case EDIT: case REST: case HOLD: case HOME: case LIFT_OPEN: return true;
+            default: return false;
+        }
+    }
+
     private enum Screen { HOME, NEXT, LOG, EDIT, REST, SUMMARY, LIST, CARDIO_START, CARDIO, PAUSED, CARDIO_DONE, EFFORT, SENT, TIMER, TIMERS, SETUP, HOLD, LIFT_OPEN }
     private Screen screen = Screen.HOME;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -172,7 +182,13 @@ public class MainActivity extends ComponentActivity {
         // A SESSION STARTED ON THE PHONE while the watch app was away (his report 13 Dec 2026): started here as of it, and
         // its lift screen is the one shown (the lead's review of W8, item 4: the start is asynchronous, so "running" is
         // still false below and the home or timer drew over it).
+        boolean was = WorkoutService.LIVE.running;
         WorkoutService.endIdle(this);
+        // OPENED ON ANOTHER DAY than the session that ended by itself, just now by the line above or hours ago: it is over.
+        if (!WorkoutService.LIVE.running && WorkoutService.LIVE.byItself && !TodayStore.today().equals(WorkoutService.LIVE.day) && (was || TodayStore.day().equals(TodayStore.today()))) {
+            WorkoutService.dayOver();
+            if (screen == Screen.SUMMARY || screen == Screen.LIST) screen = Screen.HOME;
+        }
         boolean recovered = WorkoutService.LIVE.recovered;
         WorkoutService.pickUp(this);
         WorkoutService.Live l = WorkoutService.LIVE;
@@ -182,8 +198,10 @@ public class MainActivity extends ComponentActivity {
             // drawn by followPhoneStart
         } else if (recovered && l.running && "lift".equals(l.kind)) {
             showHome(); // the workout in progress, one tap back in
-        } else if (l.liftUnsent && screen != Screen.SUMMARY && screen != Screen.LIST) {
+        } else if (l.liftUnsent && screen != Screen.SUMMARY && screen != Screen.LIST && summedUp != l.endedAt) {
             showSummary(); // it ended by itself after an hour and a half: here it is to save
+        } else if (l.byItself && !l.running && (screen == Screen.NEXT || screen == Screen.LOG)) {
+            showLift(); // going on with it: the next set takes it up again
         } else if (l.running) {
             if ("lift".equals(l.kind)) {
                 if (resting()) { if (l.restEndsAt > SystemClock.elapsedRealtime()) showRest(); else endRest(); }
@@ -291,7 +309,10 @@ public class MainActivity extends ComponentActivity {
         // out, another person's) leaves the home as it now is, never "Continue" on something over (23 Dec 2026).
         boolean inIt = screen == Screen.HOME && homeClock != null || screen == Screen.NEXT || screen == Screen.LOG || screen == Screen.EDIT || screen == Screen.REST
                 || screen == Screen.HOLD || screen == Screen.LIFT_OPEN || screen == Screen.CARDIO || screen == Screen.PAUSED;
-        if (!l.running && l.startedAt > 0 && inIt) { if (l.liftUnsent) showSummary(); else showHome(); return; }
+        if (!l.running && l.startedAt > 0 && inIt) {
+            if (l.liftUnsent && summedUp != l.endedAt) showSummary(); else if (!l.byItself || screen == Screen.HOME) showHome();
+            return;
+        }
         // A rest that ran out while another screen was up still ends on the next set.
         if (screen == Screen.REST && resting() && WorkoutService.LIVE.restEndsAt <= SystemClock.elapsedRealtime()) { endRest(); return; }
         redrawLive();
@@ -684,6 +705,8 @@ public class MainActivity extends ComponentActivity {
             if (!hasHeartPermission()) { askForHeart(); return; }
             // THE PHONE'S SESSION, ASKED ABOUT (the lead's review of W8, item 5): his tap here joins it, never a second start.
             if (phoneStartFollow(false) != WatchSync.FOLLOW_NONE && joinPhoneStart()) return;
+            // THE SESSION THAT ENDED BY ITSELF, gone on with: the same one, never a second.
+            if (WorkoutService.again(this)) { showLift(); return; }
             WorkoutService.start(this, "lift", s.title);
             WorkoutService.LIVE.startedAt = System.currentTimeMillis();
             WorkoutService.LIVE.endedAt = 0;
@@ -997,6 +1020,7 @@ public class MainActivity extends ComponentActivity {
             restAfter = LiftFlow.restAfterWarmupMs(x, state) > 0;
             if (SetLog.warmUp(this, s, x, n)) toast(LiftFlow.TYPE_WEIGHT_ON_PHONE);
         }
+        WorkoutService.again(this);
         long rest = restAfter && !LiftFlow.onWarmup(x, state) ? Math.max(0, x.warmRest) * 1000L : 0;
         if (rest <= 0) { showLog(); return; }
         WorkoutService.LIVE.restAfterId = x.id;
@@ -1016,6 +1040,7 @@ public class MainActivity extends ComponentActivity {
     private void setDone(TodayStore.Session s, TodayStore.Exercise x, double kg, int reps) {
         settle(); // a lift with no rest goes straight to its next set: one tap, one set
         if (!SetLog.set(this, s, x, kg, reps)) { toast(LiftFlow.NOT_SENT); return; }
+        WorkoutService.again(this); // it had ended by itself: this set is in it, with its rest
         WorkoutService.LIVE.restAfterId = x.id;
         WorkoutService.LIVE.endedAt = 0;
         TodayStore.Session after = TodayStore.read(this);
@@ -1179,7 +1204,7 @@ public class MainActivity extends ComponentActivity {
     private void undoLast(TodayStore.Session s, TodayStore.Exercise x) {
         SetLog.undo(this, s, x);
         startedId = x.id;
-        WorkoutService.LIVE.endedAt = 0;
+        if (WorkoutService.LIVE.running) WorkoutService.LIVE.endedAt = 0;
         endRest();
     }
 
@@ -1375,12 +1400,16 @@ public class MainActivity extends ComponentActivity {
 
     // ---------------------------------------------------------------- SUMMARY
 
+    /** The end the summary was last shown for: he is not taken back to it once he has gone on. */
+    private long summedUp;
+
     private void showSummary() {
         TodayStore.Session s = TodayStore.read(this);
         WorkoutService.Live l = WorkoutService.LIVE;
         // THE WORKOUT ENDS WHERE THE SUMMARY STARTS: its time stops here; Save sends it, or, left untapped, the service does.
         if (resting()) WorkoutService.rest(this, 0, 0, null, null);
         WorkoutService.finished(this);
+        summedUp = l.endedAt;
         begin(Screen.SUMMARY);
         int sets = 0, exercises = 0;
         if (s != null) for (TodayStore.Exercise x : s.exercises) { int d = TodayStore.done(this, x); sets += d; if (d > 0) exercises++; }
@@ -1410,7 +1439,7 @@ public class MainActivity extends ComponentActivity {
         // live session 4 Dec 2026: the watch said "Session done" while the phone still read "IN PROGRESS"): the phone
         // finishes its session the way its own Finish does, once the watch's sets are saved.
         WorkoutService.tellLiftEnd(this);
-        if (l.running) WorkoutService.end(this);
+        if (l.running) WorkoutService.end(this); else WorkoutService.dayOver();
         startedId = null;
         cardioSent = null;
         showSaved(PhoneLink.signedIn(this), "Your sets are on your phone.");

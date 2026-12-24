@@ -331,7 +331,8 @@ export async function applyWatchEvents(events: readonly unknown[], ctx: WatchCon
         noteWatchStart(start)
         // ...AND A START AFTER THE WATCH'S OWN END IS A RESUME (the lead's re-review of W8, item 2): that End no longer
         // stands, so the phone stops telling the watch "finished" and never ends the resumed workout.
-        if (watchFinishSuperseded(pendingWatchFinish(), start)) noteWatchFinish(null)
+        // Taken up again after it had ended by itself (23 Dec 2026): the same start, and `resumedAt` says when.
+        if (watchFinishSuperseded(pendingWatchFinish(), { ...start, startedAt: num(e.resumedAt) != null ? phoneTimeOf(e, num(e.resumedAt)!) : start.startedAt })) noteWatchFinish(null)
         out.started++
       } else if (e.type === 'rest' && typeof e.name === 'string' && num(e.endsAt) != null) {
         // THE WATCH MOVED ITS REST (a nudge or a skip): where it now ends, on this phone's clock. Kept for the set that

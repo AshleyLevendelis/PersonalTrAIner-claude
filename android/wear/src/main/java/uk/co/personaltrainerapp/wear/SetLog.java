@@ -28,6 +28,7 @@ final class SetLog {
             JSONObject e = of("set", s, x, number).put("id", id);
             JSONObject saw = new JSONObject().put("reps", reps);
             if (x.kg >= 0 && !(x.byFeel && kg <= 0)) saw.put("kg", kg);
+            else if (x.kg < 0 && !Double.isNaN(x.added)) saw.put("added", x.added); // the belt's, which the watch shows and does not change
             e.put("saw", saw);
             // WHERE HE CHANGED IT (his "Adjust reps and weight"), or where this set went back to the plan after a changed one.
             if (sendReps) e.put("reps", reps);

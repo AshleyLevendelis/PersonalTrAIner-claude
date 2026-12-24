@@ -151,6 +151,45 @@ public class QaReviewTest extends QaBase {
     @Test public void saveNeverTappedWithTheWatchAsleep() throws Exception { toSummary(); ac.pause().stop(); ((android.os.Handler) field(workout, "main")).removeCallbacksAndMessages(null); SystemClock.setCurrentTimeMillis(now() + 200_000); FakeHealth.active(80); FakeHealth.ended(); pump(); assertEquals(1, got("lift-end").size()); assertFalse(FakeHealth.recording); }
     @Test public void backToLiftingFromTheSummaryIsNotEnded() throws Exception { toSummary(); tap("WORKOUT DONE"); row("Seated Cable Row"); tap("Start"); pass(5 * 60_000); assertEquals("LOG", scr()); assertTrue(WorkoutService.LIVE.running); assertEquals(0, got("lift-end").size()); }
 
+    // ---------------------------------------------------------------- the third round: one more set after the automatic end
+    /** Save left untapped until the session ends by itself, then back to the squat from its summary. */
+    private void oneMore(int seconds) throws Exception {
+        pass(seconds * 1000L); FakeHealth.ended(); pump(); assertEquals("SUMMARY", scr()); assertFalse(WorkoutService.LIVE.running); tap("WORKOUT DONE"); row("Barbell Back Squat"); assertEquals("LOG", scr()); tap("Log set");
+    }
+    private JSONObject last(String type) throws Exception { List<JSONObject> l = got(type); return l.get(l.size() - 1); }
+    @Test public void oneMoreSetAfterTheAutomaticEnd() throws Exception {
+        toSummary(); long began = WorkoutService.LIVE.startedAt; oneMore(200); assertEquals("REST", scr()); assertTrue("the workout goes on", WorkoutService.LIVE.running); assertEquals("the same one", began, WorkoutService.LIVE.startedAt); assertTrue(FakeHealth.recording);
+        JSONObject on = last("lift-start"); assertEquals(began, on.getLong("startedAt")); assertTrue("the phone hears that its End no longer stands", on.getLong("resumedAt") >= got("lift-end").get(0).getLong("endedAt"));
+        pass(155_000); assertEquals("its rest buzzes", 900, shadowOf(app.getSystemService(android.os.Vibrator.class)).getPattern()[1]); assertEquals("LOG", scr());
+        tap("Barbell Back Squat"); row("End workout"); tap("Save"); assertEquals(2, got("lift-end").size()); assertEquals(began, last("lift-end").getLong("startedAt")); assertTrue(last("lift-end").getLong("endedAt") > on.getLong("resumedAt"));
+    }
+    @Test public void oneMoreSetPastMidnightIsItsOwnDays() throws Exception {
+        clockAt(23, 57); String day = TodayStore.today(); toSummary(); minutesOn(10); assertNotEquals(day, TodayStore.today()); sendToday(upper()); oneMore(200);
+        assertEquals(day, last("set").getString("date")); assertEquals("sq", last("set").getString("exerciseId")); assertEquals(day, WorkoutService.LIVE.day); assertTrue(words(), words().contains("REST") && words().contains("Squat"));
+        tap("REST"); row("End workout"); tap("Save"); assertEquals(day, last("lift-end").getString("date")); assertNull("saved: today is today", TodayStore.sessionDay); tap("Done"); assertTrue(words(), words().contains("Upper"));
+    }
+    @Test public void oneMoreSetAfterAnHourAndAHalf() throws Exception {
+        begin(); tap("Log set"); tap("Skip rest"); idleHere(); FakeHealth.ended(); pump(); assertEquals("SUMMARY", scr()); tap("WORKOUT DONE"); row("Barbell Back Squat"); tap("Log set"); assertTrue(WorkoutService.LIVE.running); assertEquals("REST", scr()); assertEquals("nothing was said to the phone, so there is nothing to take back", 0, got("lift-end").size());
+        FakeHealth.active(90); pump(); assertEquals("REST", scr());
+    }
+    @Test public void theSummaryAsleepAndWokenGoesOnToo() throws Exception {
+        toSummary(); ac.pause().stop(); SystemClock.setCurrentTimeMillis(now() + 400_000); FakeHealth.active(80); FakeHealth.ended(); pump(); assertFalse(WorkoutService.LIVE.running); ac.restart().start().resume(); pump(); assertEquals("SUMMARY", scr());
+        tap("WORKOUT DONE"); row("Seated Cable Row"); tap("Start"); ac.pause().stop().restart().start().resume(); pump(); assertEquals("LOG", scr()); tap("Log set"); assertTrue(WorkoutService.LIVE.running); assertEquals("row", last("set").getString("exerciseId"));
+    }
+    @Test public void theEndBeforeDoesNotEndItAgain() throws Exception {
+        toSummary(); oneMore(200); sendToday(with(phone(2, false), "finished", true)); assertTrue("the phone's answer to the first End", WorkoutService.LIVE.running); sendToday(phone(2, false)); assertTrue(WorkoutService.LIVE.running);
+        sendToday(with(phone(2, false), "finished", true)); assertFalse("finished on the phone since", WorkoutService.LIVE.running);
+    }
+    @Test public void savedByHimIsOver() throws Exception { toSummary(); tap("Save"); FakeHealth.ended(); pump(); tap("Done"); long began = WorkoutService.LIVE.startedAt; pass(5_000); tap("Continue"); assertTrue("a new one", WorkoutService.LIVE.startedAt > began); assertFalse(last("lift-start").has("resumedAt")); }
+    @Test public void theNextMorningIsTheNextDays() throws Exception {
+        utc(); toSummary(); pass(200_000); FakeHealth.ended(); pump(); ac.pause().stop(); SystemClock.setCurrentTimeMillis(now() + 9 * 3600_000L); dayOn(); sendToday(upper()); assertEquals("Upper Push", new TodayTile().words(app)[1]); ac.restart().start().resume(); pump(); assertEquals("HOME", scr()); assertTrue(words(), words().contains("Upper"));
+    }
+    @Test public void backHomeAndOnWithIt() throws Exception { toSummary(); long began = WorkoutService.LIVE.startedAt; pass(200_000); FakeHealth.ended(); pump(); back(); if (!scr().equals("HOME")) back(); assertEquals("HOME", scr()); tap("Continue"); assertTrue(WorkoutService.LIVE.running); assertEquals(began, WorkoutService.LIVE.startedAt); }
+    @Test public void theBeltHeSawGoesWithTheSet() throws Exception {
+        JSONObject t = today("Pull", arr(with(ex("pu", "Pull-Ups", 3, "6-8", "BW + 10 kg", null, 2.5, 120, 0), "added", 10), ex("di", "Dips", 3, "8", "BW", null, 2.5, 90, 0))); sendToday(t); launch(); tap("Start workout"); tap("Start"); tap("Log set");
+        assertEquals(10, last("set").getJSONObject("saw").getDouble("added"), 0.01); assertFalse(last("set").has("kg")); tap("REST"); row("Dips"); tap("Start"); tap("Log set"); assertFalse("an older phone says nothing of a belt", last("set").getJSONObject("saw").has("added"));
+    }
+
     // ---------------------------------------------------------------- 5, 6. one workout after another, one person after another
     private void idleHere() { for (int i = 0; i < 95; i++) { pass(60_000); FakeHealth.update(90, -1, -1, 200, ExerciseState.ACTIVE); pump(); } }
     @Test public void aRunAfterALiftThatEndedItself() throws Exception { begin(); tap("Log set"); tap("Skip rest"); idleHere(); assertEquals("SUMMARY", scr()); back(); tap("Cardio ›"); tap("Start run"); pass(60_000); assertEquals("the phone is told the lift ended", 1, got("lift-end").size()); assertEquals("lift-end first", "lift-end", ends().get(0)); }

@@ -45,6 +45,8 @@ final class TodayStore {
         /** A hold done each side (a side plank): the watch runs it side by side (his live session 4 Dec 2026). */
         boolean perSide;
         String feel = "";
+        /** What hangs from the belt on a bodyweight lift, as `load` says it ("BW + 10 kg"); 0 for none, NaN when the phone does not say. */
+        double added = Double.NaN;
         /** The phone asks "How did that feel?" once this lift's sets are done (a loaded lift with a number, not a deload or testing week): W-C 6. */
         boolean askEffort;
         /** The answer the phone holds for it ("" for none): the watch's own that differs has not landed (M5). */
@@ -105,7 +107,17 @@ final class TodayStore {
     static volatile String sessionDay;
 
     /** The day the watch is on: the session in progress's own, else today. */
-    static String day() { String d = sessionDay; return d == null ? today() : d; }
+    static String day() {
+        if (sessionDay != null && sessionUntil > 0 && System.currentTimeMillis() > sessionUntil) { sessionDay = null; sessionUntil = 0; }
+        String d = sessionDay;
+        return d == null ? today() : d;
+    }
+
+    /**
+     * A SESSION THAT ENDED BY ITSELF WITH HIM STILL ON IT (the third round, 23 Dec 2026) is his day until this moment, so one
+     * more set lands on it past midnight too; 0 while the session runs. After it, or once he taps Save, today is today.
+     */
+    static volatile long sessionUntil;
 
     /**
      * A NOTE FROM THE PHONE, AND WHAT HE HAS JUST DONE ON THE WATCH (23 Dec 2026; it had cleared all of his moves at every
@@ -353,6 +365,7 @@ final class TodayStore {
                 x.felt = e.optString("felt", "");
                 if (x.kg < 0 && e.optBoolean("weighable", false)) { x.byFeel = true; x.feel = x.load; x.load = ""; x.kg = 0; }
                 x.perSide = e.optBoolean("perSide", false);
+                x.added = e.optDouble("added", Double.NaN);
                 x.part = e.optString("part", "");
                 x.planOnly = !LiftFlow.carryChange() && lastChanged(c, x.id);
                 JSONArray wu = e.optJSONArray("warmups");

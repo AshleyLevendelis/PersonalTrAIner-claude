@@ -25,7 +25,7 @@ import type { RestNext } from '@/lib/session-next'
 import { OwnCircuitBlock } from './OwnCircuitBlock'
 import {
   type OwnWorkout, type OwnLift, type OwnCardio, type OwnItem,
-  saveOwnWorkout, removeOwnWorkout, ownWorkoutsOn, newOwnLift, withAnotherSet, newOwnCardio, setIsSavable,
+  saveOwnWorkout, removeOwnWorkout, loadOwnWorkouts, subscribeOwnWorkouts, ownWorkoutsOn, newOwnLift, withAnotherSet, newOwnCardio, setIsSavable,
   readWeight, readReps, ownSetUnit, hasAnythingSaved, ownWorkoutSummary, stepOwnRest, restWords, ownRestKey,
 } from '@/lib/own-workout'
 
@@ -53,6 +53,9 @@ export default function OwnWorkoutSheet({
   const session = useActiveSession()
   const live = initial.mode === 'live'
   const [w, setW] = useState<OwnWorkout>(initial)
+  // A SET FROM HIS WATCH GOES INTO THIS WORKOUT WHILE IT IS OPEN HERE (23 Dec 2026): the sheet went on from the copy it
+  // opened with, so his next tick wrote the watch's set back to not done, and logged over it.
+  useEffect(() => subscribeOwnWorkouts(() => setW(was => loadOwnWorkouts(profileId).find(x => x.id === was.id) ?? was)), [profileId])
   const [picking, setPicking] = useState<null | 'lift'>(initial.items.length === 0 ? 'lift' : null)
   const [note, setNote] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
