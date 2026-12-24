@@ -528,7 +528,7 @@ async function main() {
   {
     // A DROP SET IS NOT PART OF LAST TIME: 12 at 60 after the last set of 80 is not a fourth set, nor a mixed session.
     // The app's own reader leaves drops out, and so must these two where a reader does not (they are handed theirs).
-    const withDrops: CardWeightsReads = { lastSessionSets: async (u, id, d, o) => { const xs = await getLastSessionSets(u, id, d, o); return xs.length ? [...xs, { ...xs[xs.length - 1], id: 'drop', drop_index: 1, weight_kg: 40, reps_completed: 15 }] : xs }, recommendation: getDoubleProgressionRecommendation, sessionReader: lastSessionReader }
+    const withDrops: CardWeightsReads = { lastSessionSets: async (u, id, d, o) => { const xs = await getLastSessionSets(u, id, d, o); return xs.length ? [...xs.slice(0, -1), { ...xs[xs.length - 1], id: 'drop', drop_index: 1, weight_kg: 40, reps_completed: 15 }, xs[xs.length - 1]] : xs }, recommendation: getDoubleProgressionRecommendation, sessionReader: lastSessionReader }
     usual(); log(MO(5), BENCH, at(60, 12), { drop: 1, at: '18:20' })
     const eve = addDays(MO(6), -1), main = one(await beforeFindings(facts(M, eve), { days: daysHeld(M, eve), recentSets: allSets() }, withDrops), 'before_session')
     check('a drop set is no part of last time in the heads-up', JSON.stringify(data<'before_session'>(main)?.last.reps) === '[8,8,7]' && !data<'before_session'>(main)?.last.top, data<'before_session'>(main)?.last)
@@ -559,7 +559,7 @@ async function main() {
     check('...which would let him do them: his best set at it reaches the range, by the app\'s own reading', kgOf(offer) * (1 + 6 / 30) <= 80 * (1 + 2 / 30) + 2.5, offer)
     const chin1 = await heavy([2, 2, 1], CHIN, WE), chinText = said(chin1, WE(6)) ?? ''
     check('a bodyweight lift he gets twice: an easier version, and the button asks for it', /easier version/.test(chinText) && coachButtons(chin1!, { today: WE(6) }).chips[0] === 'Swap chin-ups for something easier', chinText)
-    const chin5 = await heavy([5, 5, 4], CHIN, WE)
+    const chin5 = await heavy([5, 3, 3], CHIN, WE)
     check('...one he nearly has is one more rep, not a change of lift', !!chin5 && !data<'short_set'>(chin5)?.swap && /first set|One more rep/.test(said(chin5, WE(6)) ?? ''), said(chin5, WE(6)))
 
     // THE SAME POINT TWICE: the heads-up for a lift carries the point the note after its last session made.
@@ -570,7 +570,7 @@ async function main() {
       check(`${what}: the next heads-up about that lift makes the point already made, so it is passed over`, !!told && !!lead?.also?.some(a => a.point === told.point && a.state === told.state), { told, lead: lead?.also })
       log(MO(7), BENCH, at(82.5, 8, 7, 7))
       const later = (await before(addDays(MO(7), 1))).filter(f => f.id === 'before_session' && f.subject === 'barbell-bench-press')
-      check('...until it has been trained again', later.every(f => !f.also?.some(a => a.point === told!.point && a.state === told!.state)), later.map(f => f.also))
+      check('...until it has been trained again', later.every(f => !f.also?.some(a => a.point === told?.point && a.state === told?.state)), later.map(f => f.also))
     }
     fresh(); log(MO(5), BENCH, at(80, 8, 8, 7)); log(MO(5), DB, at(40, 9, 9, 9)); log(MO(6), BENCH, at(80, 8, 8, 8)); log(MO(6), DB, at(40, 10, 10, 10))
     const both = (await before(addDays(MO(7), -1))).filter(f => f.id === 'before_session' && f.forDate === MO(7))

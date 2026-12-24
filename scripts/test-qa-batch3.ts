@@ -241,7 +241,7 @@ console.log('\n13. After a red flag the app parks the session and goes quiet (hi
     && unpromptedAfterRedFlag({ ...st, checkedIn: true }, t0 + 30 * h) === 'quiet' && unpromptedAfterRedFlag({ ...st, checkedIn: true }, t0 + 49 * h) === 'normal'
     && unpromptedAfterRedFlag(null, t0) === 'normal')
   const decideFor = (o: Partial<DecideState>) => decide({
-    surface: 'chat', now: Date.parse('2026-11-14T12:00:00Z'), today: '2026-11-14', minute: 720, usual: {}, days: { '2026-11-14': { session: true, logged: false } },
+    surface: 'chat', now: Date.parse('2026-11-14T12:00:00Z'), today: '2026-11-14', minute: 720, usual: {}, days: { '2026-11-14': { session: true, logged: true } },
     findings: [{ id: 'protein_low', kind: 'other', subject: 'protein', state: 'w' }], sent: [], activity: { lastUserMessageAt: null, lastTrainedAt: null },
     lastActivityDate: '2026-11-15', plannedPast: [], switches: {}, introDone: true, trainingTimeAsked: true, ...o,
   }, f => (f.id === 'red_flag_checkin' ? String(f.data?.text) : 'A fact.'))

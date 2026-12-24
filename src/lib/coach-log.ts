@@ -45,9 +45,9 @@ export interface HeldLog {
 /** The log since an instant, and everything older on demand; a history is whole from `historyFrom` (the plan's start) on. Rows whose day a full page may have cut are never read as whole. */
 export async function readHeldLog(profileId: string, since: string, historyFrom: string): Promise<HeldLog> {
   const recent = await page(profileId, { since })
-  // The oldest instant everything at or after which is held. A full page may end part way through a session: that day is
-  // left to the older read.
-  const edgeOf = (rows: Row[], from: string): string => (rows.length < PAGE ? from : `${rows[rows.length - 1].completed_at.slice(0, 10)}T23:59:59.999Z`)
+  // The oldest instant everything at or after which is held. A full page may end part way through a session: the day
+  // after its last row is left to the older read.
+  const edgeOf = (rows: Row[], from: string): string => (rows.length < PAGE ? from : new Date(Date.parse(rows[rows.length - 1].completed_at) + 24 * 3_600_000).toISOString())
   const recentFrom = edgeOf(recent, since)
   let older: Promise<{ rows: Row[]; whole: boolean; from: string }> | null = null
   const readOlder = () => (older ??= page(profileId, { before: recentFrom }).then(rows => ({ rows, whole: rows.length < PAGE, from: edgeOf(rows, '') })).catch(e => { older = null; throw e }))

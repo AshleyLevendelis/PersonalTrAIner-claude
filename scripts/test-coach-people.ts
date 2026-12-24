@@ -1,5 +1,5 @@
 // ---------------------------------------------------------------------------
-// test:coach-people: TEN INVENTED PEOPLE, FOUR TO EIGHT WEEKS EACH, THROUGH THE SHIPPED CODE (the review of 23 Dec 2026).
+// test:coach-people: TEN INVENTED PEOPLE, FOUR TO TEN WEEKS EACH, THROUGH THE SHIPPED CODE (the review of 23 Dec 2026).
 // Every message each of them would get is held against what they logged and the cards they were shown (coach-people/
 // truth.ts), and each was chosen for one thing the review found: a new training time ignored, a pause read as a lapse, the
 // same point twice, a weight too heavy told to try again. Beside test:coach-month, whose three people are written by hand.
@@ -16,7 +16,7 @@ import { daysBetween } from '../src/lib/coach-decide'
 import { addDays } from '../src/lib/session-move'
 
 type Key = keyof typeof PEOPLE
-const SHARDS: Key[][] = [['heavy', 'walker'], ['moved', 'late', 'quiet'], ['drifted', 'mover'], ['paused', 'pregnant', 'runner']]
+const SHARDS: Key[][] = [['heavy'], ['moved', 'late', 'quiet'], ['drifted', 'mover', 'walker'], ['paused', 'pregnant', 'runner']]
 
 async function shard(keys: Key[], dir: string): Promise<void> {
   for (const k of keys) writeFileSync(join(dir, `${k}.json`), JSON.stringify(await run(PEOPLE[k])))
