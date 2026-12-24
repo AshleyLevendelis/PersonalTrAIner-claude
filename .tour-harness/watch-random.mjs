@@ -221,7 +221,7 @@ export async function randomSession(seed, h) {
     keptBack = fresh.filter(x => !inDb(x))
     const n = Number(/^(\d+) sets? from your watch saved to Wednesday/m.exec(lateSays)?.[1] ?? 0), left = [...lateSays.matchAll(/(\d+) sets? from your watch (?:wasn't|weren't) saved/g)].reduce((a, m) => a + Number(m[1]), 0)
     const twice = fresh.filter(x => inDb(x) > 1)
-    if (twice.length || has.length !== live().length - keptBack.length) fail('the earlier day\'s sets', { has: has.map(line), did: live().map(line), twice })
+    if (twice.length || has.length !== live().length - keptBack.length) fail('the earlier day\'s sets', { rows: has.length, did: live().length, kept: keptBack.map(line), twice: twice.map(line), extra: has.filter(y => !live().some(x => line(x) === line(y))).map(line), missing: live().filter(x => !has.some(y => line(y) === line(x))).map(line), lateSays })
     if (n !== fresh.length - keptBack.length || left !== keptBack.length) fail('what the line says', { lateSays, saved: fresh.length - keptBack.length, kept: keptBack.map(line) })
     const full = keptBack.filter(x => has.filter(y => y.lift === x.lift).length < (said(x.lift)?.sets ?? 99))
     if (full.length) fail('a set kept back with a row to go on', full.map(line))
@@ -235,7 +235,7 @@ export async function randomSession(seed, h) {
     }
   }
   console.log(`    ${own ? 'his own workout' : "the plan's session"}, seed ${seed}: ${taps.length} taps, ${live().length} sets done, ${count.undo} undone, ${count.phone} logged on the phone (${count.together} with sets on their way) and ${count.deleted} deleted there, ${count.asked} asked about, out of reach ${count.away} times, the phone app closed ${count.shut} times${late ? `, the rest found the next day${keptBack.length ? ` (${keptBack.length} kept and said)` : ''}` : ''}`)
-  if (wrong) await h.shoot(`watch-joined-random-${seed}`)
+  if (wrong) { console.log(`      ${JSON.stringify(wrong)}`); await h.shoot(`watch-joined-random-${seed}`) }
   const about = `${own ? 'his own workout' : "the plan's session"}, ${late ? 'found the next day' : 'live'} (${seed})`
   check(`D. ${about}: the two and his own account agree all the way through`, !wrong, wrong)
   check(`D. ${about}: it was a real one: sets, taps on the phone, Undo or Delete`, live().length >= 6 && count.phone > 0 && count.undo + count.deleted > 0, count)

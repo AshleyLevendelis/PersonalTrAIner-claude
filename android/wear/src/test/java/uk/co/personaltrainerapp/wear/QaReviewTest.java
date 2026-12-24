@@ -171,7 +171,7 @@ public class QaReviewTest extends QaBase {
         tap("REST"); row("End workout"); tap("Save"); assertEquals(day, last("lift-end").getString("date")); assertNull("saved: today is today", TodayStore.sessionDay); saidSaved(); assertTrue(words(), words().contains("Upper"));
     }
     @Test public void oneMoreSetAfterAnHourAndAHalf() throws Exception {
-        begin(); tap("Log set"); tap("Skip rest"); idleHere(); FakeHealth.ended(); pump(); assertEquals("SUMMARY", scr()); tap("WORKOUT DONE"); row("Barbell Back Squat"); tap("Log set"); assertTrue(WorkoutService.LIVE.running); assertEquals("REST", scr()); assertEquals("nothing was said to the phone, so there is nothing to take back", 0, got("lift-end").size());
+        begin(); tap("Log set"); tap("Skip rest"); idleHere(); FakeHealth.ended(); pump(); assertEquals("SUMMARY", scr()); tap("WORKOUT DONE"); row("Barbell Back Squat"); tap("Log set"); assertTrue(WorkoutService.LIVE.running); assertEquals("REST", scr()); assertEquals("nothing was said to the phone, so there is nothing to take back", 0, got("lift-end").size()); assertEquals(1, got("lift-start").size());
         FakeHealth.active(90); pump(); assertEquals("REST", scr());
     }
     @Test public void theSummaryAsleepAndWokenGoesOnToo() throws Exception {
@@ -182,6 +182,13 @@ public class QaReviewTest extends QaBase {
         toSummary(); oneMore(200); sendToday(with(phone(2, false), "finished", true)); assertTrue("the phone's answer to the first End", WorkoutService.LIVE.running); sendToday(phone(2, false)); assertTrue(WorkoutService.LIVE.running);
         sendToday(with(phone(2, false), "finished", true)); assertFalse("finished on the phone since", WorkoutService.LIVE.running);
     }
+    @Test public void itsLastReadingsLeaveHimWhereHeIs() throws Exception { toSummary(); pass(183_000); assertFalse(WorkoutService.LIVE.running); tap("WORKOUT DONE"); row("Barbell Back Squat"); assertEquals("LOG", scr()); FakeHealth.ended(); pump(); assertEquals("LOG", scr()); }
+    @Test public void notTakenBackToTheSummaryHeLeft() throws Exception { begin(); tap("Log set"); tap("Skip rest"); for (int i = 0; i < 95 && WorkoutService.LIVE.running; i++) { pass(60_000); FakeHealth.update(90, -1, -1, 200, ExerciseState.ACTIVE); pump(); } assertEquals("SUMMARY", scr()); tap("WORKOUT DONE"); row("Barbell Back Squat"); FakeHealth.ended(); pump(); assertEquals("LOG", scr()); ac.pause().stop().restart().start().resume(); pump(); assertEquals("LOG", scr()); }
+    @Test public void theTimeBetweenIsNoEffort() throws Exception {
+        begin(); tap("Log set"); for (int i = 0; i < 10; i++) { pass(1000); FakeHealth.active(150); } pump(); tap("REST"); row("End workout"); oneMore(200); for (int i = 0; i < 10; i++) { pass(1000); FakeHealth.active(150); } pump();
+        long all = 0; for (int z = 1; z <= 5; z++) all += WorkoutService.LIVE.zones.msIn(z, now()); assertTrue("some: " + all, all > 10_000); assertTrue("never the wait between: " + all, all < 60_000);
+    }
+    @Test public void savedAfterItEndedItselfIsOver() throws Exception { clockAt(23, 57); toSummary(); minutesOn(10); sendToday(upper()); pass(200_000); FakeHealth.ended(); pump(); assertNotNull(TodayStore.sessionDay); tap("Save"); assertNull(TodayStore.sessionDay); saidSaved(); assertTrue(words(), words().contains("Upper")); }
     @Test public void savedByHimIsOver() throws Exception { toSummary(); tap("Save"); FakeHealth.ended(); pump(); saidSaved(); long began = WorkoutService.LIVE.startedAt; pass(5_000); tap("Continue"); assertTrue("a new one", WorkoutService.LIVE.startedAt > began); assertFalse(last("lift-start").has("resumedAt")); }
     @Test public void theNextMorningIsTheNextDays() throws Exception {
         utc(); toSummary(); pass(200_000); FakeHealth.ended(); pump(); ac.pause().stop(); SystemClock.setCurrentTimeMillis(now() + 9 * 3600_000L); dayOn(); sendToday(upper()); assertEquals("Upper Push", new TodayTile().words(app)[1]); ac.restart().start().resume(); pump(); assertEquals("HOME", scr()); assertTrue(words(), words().contains("Upper"));

@@ -187,7 +187,7 @@ if (part('A')) {
   // ...he logs one of that lift on the phone a rep short, which its next box copies.
   await open(PRESS); const short = await ev(`(() => { const t = ${row(PRESS)}.querySelector('[data-set-tick="open"][data-next-set^="Set "]'), i = document.getElementById(t.dataset.nextRepsBox), v = String(t.dataset.nextReps - 1); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, v); i.dispatchEvent(new Event('input', { bubbles: true })); return v })()`)
   await logOnPhone(PRESS)
-  const box = await ev(`${row(PRESS)}.querySelector('[data-set-tick="open"][data-next-set^="Set "]').dataset.nextReps`), seen = await log()
+  const box = await until(() => ev(`${row(PRESS)}.querySelector('[data-set-tick="open"][data-next-set^="Set "]').dataset.nextReps`), v => v === short, 12), seen = await log()
   inReach = true; await w('reach', { v: true }); await settle()
   rows = (await saved(DAY)).filter(x => x.startsWith(PRESS))
   check('A4. a set logged out of reach is saved at the numbers the watch showed, not the ones in the phone\'s box', box === short && rows.length === 2 && rows[0].endsWith(` x ${short}`) && rows[1] === `${PRESS} 2: ${seen.line}` && !seen.line.endsWith(` x ${short}`), { box, short, seen: seen.line, rows })
