@@ -28,7 +28,12 @@ Newest first. One line each.
   one bad day is a bad day. *Before a lighter week* nothing says "and the weight goes up". *Runs*: minutes, rounds and the
   longest in thirty days only, no pace; the first run with no walking is the milestone the plan builds to.
   THE CHECKS: `test:coach-people` (new, ten of those people, about 40 seconds): every message held against the log and the
-  cards. NOT DONE: a runner hears nothing after an ordinary run (the log holds nothing new about one); the box beside a set
+  cards. 54 deliberate breaks, one at a time: all caught, seven only after a check was sharpened. Two of those seven are
+  worth keeping: a filter the reader had already applied could be removed and nothing noticed, until the check handed the
+  code a reader that does not; and six weeks of the heavy lifter never met the week the forecast matters in, eight do.
+  413 `test:` gates that read a touched file, the deno smokes and the chat and whole-app drivers run on the branch. RED,
+  NAMED: `test:bundle` "everything together" 4,676 kB of 4,586 (4,642 before this); `test:coach-exam-fresh` until the exam
+  is run. NOT DONE: a runner hears nothing after an ordinary run (the log holds nothing new about one); the box beside a set
   that fell still shows the card's full range.
 - [ ] **COACH MESSAGES THAT COACH, BUILT 22-23 Dec 2026 on `claude/coach-messages` (all nine steps of
   `docs/plans/coach-messages-that-coach.md`). NOT merged, not deployed.** His brief of 22 Dec: the messages feel preset and

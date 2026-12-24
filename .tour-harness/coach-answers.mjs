@@ -20,7 +20,7 @@ const weekday = n => ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'F
 const stamp = (n, hm) => `${day(n)}T${hm}:00.000Z`
 let script = null
 /** The chat with these rows in the database; `reply` is what the coach's server answers with, `said` what it was sent. */
-async function open(rows, reply, clock) {
+async function open(rows, reply, clock, query = '') {
   if (script) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: script })
   script = (await send('Page.addScriptToEvaluateOnNewDocument', { source: `
     localStorage.clear()
@@ -35,7 +35,7 @@ async function open(rows, reply, clock) {
       return new Response(JSON.stringify(${JSON.stringify(reply)}), { status: 200, headers: { 'Content-Type': 'application/json' } })
     }
   ` })).result.identifier
-  await go(`&seed=opener&clock=${clock}`)
+  await go(`&seed=opener&clock=${clock}${query}`)
   await until(() => ev(`!!window.__fakeDb && !!document.querySelector('textarea')`), v => v === true, 60)
   await wait(1200)
 }
@@ -126,13 +126,15 @@ console.log('\n2b. An easier version, and the next plan')
   check('2g. the app comes back with a swap for that lift, or asks which: never silence', new RegExp(L(row1), 'i').test(s.card + s.said) || /swap|instead/i.test(s.card + s.said), [s.card, s.said])
   // A finished plan's one message: the app takes the tap, so nothing goes to the coach.
   const over = message({ id: 'plan_done', kind: 'plan_done', forDate: day(0), data: { weeks: 16, lift: said(row1.name), was: '40kg', now: '50kg' } }, stamp(0, '11:00'))
-  await open({ chat_messages: [talked, over.row] }, { reply: 'Sure.' }, '12:00')
+  await open({ chat_messages: [talked, over.row] }, { reply: 'Sure.' }, '12:00', '&started=120')
   const n = (await cards()).length
   const tapped = await tapChip('Set up my next plan')
   await until(async () => (await cards()).length > n || /plan/i.test((await last()) ?? ''), v => v === true, 20)
   await wait(700)
   const now = await cards(), asked = await ev('window.__asked.length')
-  check('2h. "Set up my next plan" is answered by the app, with its own words about starting again', tapped === true && asked === 0 && (now.length > n || /week|weeks|plan/i.test((await last()) ?? '')) && (await last()) !== over.content, [asked, now.slice(n), await last()])
+  const card = now.slice(n).join(' ')
+  check('2h. "Set up my next plan" is answered by the app, with an offer to start it, and nothing goes to the coach', tapped === true && asked === 0 && /next plan/i.test(card) && /All 16 weeks done/.test(card), [asked, card, await last()])
+  check('2i. ...and nothing is started before the tap on that offer', (await ev('window.__restarted ?? 0')) === 0)
   await shoot('coach-answers-next-plan')
 }
 

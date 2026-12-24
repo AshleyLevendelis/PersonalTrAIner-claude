@@ -98,6 +98,7 @@ const PROFILE_ID = '00000000-0000-4000-8000-000000000001'
 // "today" for every run, so a driver's day-name assertions stop depending on
 // what day it is where the machine is.
 // ?clock=HH:MM pins the time of day as well (the evening moments, 7 Nov 2026); noon otherwise, as before.
+const PLAN_OVER = Number(new URLSearchParams(location.search).get('started') ?? 0) > 112
 const CLOCK_TIME = new URLSearchParams(location.search).get('clock')
 setDevClockOverride(PROFILE_ID, ANCHOR_ISO, CLOCK_TIME)
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -1027,6 +1028,8 @@ function Harness() {
               exerciseExclusions={[]}
               latestWeightKg={80}
               onPlanUpdate={noop}
+              // A plan whose weeks are all behind them (?started=120): App's restart, recorded for coach-answers.mjs.
+              onRestartPlan={PLAN_OVER ? async () => { const w = window as unknown as { __restarted?: number }; w.__restarted = (w.__restarted ?? 0) + 1; return null } : undefined}
               onLogsUpdated={() => setTick(t => t + 1)}
               onWeightLogged={noop}
               onMesocycleUpdated={KINDTODAY ? setKindMeso : noop}
