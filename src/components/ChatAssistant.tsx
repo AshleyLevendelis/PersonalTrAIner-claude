@@ -181,7 +181,7 @@ import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
 import { useBottomDockHeight } from '@/hooks/useBottomDockHeight'
 import { cn } from '@/lib/utils'
 import { parseWorkoutEntries, resolveExerciseName, type ParsedSetGroup, type WorkoutEntryInput } from '@/lib/set-parse'
-import { resolveExerciseOnSession } from '@/lib/swap-target'
+import { resolveExerciseOnSession, firstDayWith } from '@/lib/swap-target'
 import { banBlastRadius, banConfirmLines } from '@/lib/screen-ban'
 import { sessionRefForDayArg, sessionRefForPlanDay, sessionRefFromCell, editTarget, sayDayIn, type SessionRef } from '@/lib/session-ref'
 import { removeExerciseFromSession, moveExerciseInSession, addExerciseToSession, isAddedSession, removeAddedSession, deleteAddedSessionQuestion, ADDED_SESSION_PREFIX } from '@/lib/session-edit'
@@ -1616,28 +1616,31 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   }
   /** The first day after today, within the coming week, whose session holds this lift: resolved as every edit is. */
   const nextDayHolding = (exerciseArg: string, week: MesocycleWeek): { on: Extract<EditDay, { ok: true }>; exIndex: number } | null => {
+    const ahead: Extract<EditDay, { ok: true }>[] = []
     for (let i = 1; i <= 7; i++) {
       const d = new Date(`${activeSession.date}T12:00:00`)
       d.setDate(d.getDate() + i)
       const weekday = d.toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase()
       const on = i === 7 ? aWeekFromToday() : editDayFor(weekday, week)
-      if (!on?.ok) continue
-      const t = resolveExerciseOnSession({ exerciseArg, sayDay: on.sayDay, planDayName: on.day.day, exercises: on.day.exercises })
-      if (t.ok) return { on, exIndex: t.exIndex }
+      if (on?.ok) ahead.push(on)
     }
-    return null
+    const hit = firstDayWith(exerciseArg, ahead.map(on => on.day))
+    return hit && { on: ahead[hit.dayIndex], exIndex: hit.exIndex }
   }
   /**
    * THE NEXT TIME THE LIFT COMES ROUND, for a swap and for a new weight alike (one rule, 24 Dec 2026: "Swap it for something
    * easier" under the note after a session changed the session just finished). He named no day but today, and today has no
-   * such lift, or its sets are in, or the session is finished: the next day that holds it. `done` with no `next`: today's is
-   * behind him and the coming week has no other. Null: the change is today's (or the day he named).
+   * such lift, or its sets are in, or the session is finished: the next day that holds it. Done today and not on the coming
+   * week, it says so. Null: the change is today's (or the day he named).
    */
-  const nextTimeForLift = (dayArg: string, item: string, week: MesocycleWeek, on: EditDay, target: ReturnType<typeof resolveExerciseOnSession> | null): { done: boolean; next: ReturnType<typeof nextDayHolding> } | null => {
+  const nextTimeForLift = (dayArg: string, item: string, week: MesocycleWeek, on: EditDay, target: ReturnType<typeof resolveExerciseOnSession> | null): { done: boolean; next: ReturnType<typeof nextDayHolding>; refusal: string | null } | null => {
     if (!namesToday(dayArg)) return null
     const held = on.ok && target?.ok ? on.day.exercises[target.exIndex] : null
     const done = !!held && (activeSession.status === 'finished' || activeSession.setsFor(held.id ?? getExerciseId(held.name), held.name).length >= (Number(held.sets) || 1))
-    return done || liftMissingToday(on.ok, target) ? { done, next: nextDayHolding(item, week) } : null
+    if (!done && !liftMissingToday(on.ok, target)) return null
+    // Done today, the lift is known by its whole name.
+    const next = nextDayHolding(done ? held!.name : item, week)
+    return { done, next, refusal: done && !next ? `Today's ${held!.name} is already done, and it isn't on the next week of your plan. Which day did you mean?` : null }
   }
   /** Today's reference — what a logged set is checked against, and what the coach is told is on today. */
   const todayRef: SessionRef | null = (() => {
@@ -3462,8 +3465,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // or a near-copy of one, is asked about today ("which one?"), never answered on another day.
     const later = nextTimeForLift(dayArg, oldItem, week, on, target)
     if (later) {
+      if (later.refusal) return { ok: false, reason: later.refusal }
       const next = later.next
-      if (later.done && !next) return { ok: false, reason: `Today's ${target?.ok ? target.exerciseName : oldItem} is already done, and it isn't on the next week of your plan. Which day did you mean?` }
       if (next) {
         on = next.on
         target = { ok: true, dayName: next.on.day.day, exIndex: next.exIndex, exerciseName: next.on.day.exercises[next.exIndex].name }
@@ -3648,7 +3651,9 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // message on a day without that lift, or once its sets were in): no other day named, so the next session holding it.
     // More sets or other reps once today's are in is still today's: only a new weight moves on.
     const later = nextTimeForLift(dayArg, item, week, on, target)
-    const next = later && (!later.done || (rawArgs.weight_kg != null && rawArgs.sets == null && rawArgs.reps == null)) ? later.next : null
+    const movesOn = !!later && (!later.done || (rawArgs.weight_kg != null && rawArgs.sets == null && rawArgs.reps == null))
+    if (movesOn && later!.refusal) return { ok: false, reason: later!.refusal }
+    const next = movesOn ? later!.next : null
     if (next) {
       on = next.on
       target = { ok: true, dayName: next.on.day.day, exIndex: next.exIndex, exerciseName: next.on.day.exercises[next.exIndex].name }
@@ -6677,7 +6682,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       payload: { daysAway: breakStatus.daysAway },
       diff: {
         lead: ask(finished ? PLAN_RESTART.nextLead : PLAN_RESTART.lead),
-        rows: [{ field: 'Plan', before: finished ? `Your ${total}-week plan, at its end` : `Week ${activeSession.liveWeek} of ${total}`, after: `Week 1 of ${total}, starting today` }],
+        rows: [{ field: 'Plan', before: finished ? `At the end of its ${total} weeks` : `Week ${activeSession.liveWeek} of ${total}`, after: `Week 1 of ${total}, starting today` }],
         unchanged: [PLAN_RESTART.unchanged],
         implications: [{ severity: 'info', text: PLAN_RESTART.calibration }],
         rationale: typeof rawArgs.origin_verbatim_quote === 'string' ? rawArgs.origin_verbatim_quote : undefined,

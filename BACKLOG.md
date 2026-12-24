@@ -91,7 +91,7 @@ Newest first. One line each.
   **SEVEN MORE, 24 Dec 2026 (a second review; each reproduced on invented people first).** (1) "Swap X for something easier"
   after a session changed the session just finished: a swap and a new weight now ask one rule (`nextTimeForLift`), so either
   lands on the lift's next session once today's sets are in or the session is finished; the driver had passed on a question
-  back. (2) A heads-up, a best, a small win, a bodyweight step or a new block's number could ask for more on a lift the app
+  back. Which lift is asked of the coming week together: day by day, "squats" had found Thursday's front squat. (2) A heads-up, a best, a small win, a bodyweight step or a new block's number could ask for more on a lift the app
   holds back: all of them ask `noPush` / `heldBack` now, and say the card's own number and a comfortable effort, or nothing.
   (3) "Last week you ran" needs that walk-run in last week's log; without it, the plan's own step is named. (4) "All 16
   weeks done" needs three quarters of the sessions (the app's "on plan" line), counted week by week; else "has come to its

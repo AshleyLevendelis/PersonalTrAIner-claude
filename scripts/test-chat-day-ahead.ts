@@ -4,6 +4,7 @@ import { readFileSync } from 'fs'
 import { justDayLabel } from '../src/lib/offer-text'
 import { logBubble } from '../src/lib/log-words'
 import { dayArgInHisWords, liftMissingToday } from '../src/lib/said-day'
+import { firstDayWith } from '../src/lib/swap-target'
 
 let failures = 0, ran = 0
 const check = (name: string, ok: boolean, detail?: unknown) => {
@@ -81,8 +82,17 @@ check('7c. a lift found today stays today', liftMissingToday(true, { ok: true })
 check('7d. a lift not on today looks ahead', liftMissingToday(true, { ok: false, reason: 'no_exercise' }) === true)
 check('7e. no session today looks ahead', liftMissingToday(false, null) === true)
 // One rule for a swap and a new weight (nextTimeForLift, 24 Dec 2026): it asks this, or that today's is done, and only when he named no other day.
-check('7f. ChatAssistant asks this predicate before jumping days, for a swap and a new weight alike', /if \(!namesToday\(dayArg\)\) return null[\s\S]{0,500}?return done \|\| liftMissingToday\(on\.ok, target\) \?/.test(chat)
-  && (chat.match(/= nextTimeForLift\(dayArg, /g) ?? []).length === 2 && (chat.match(/nextDayHolding\(item, week\)/g) ?? []).length === 1 && !/nextDayHolding\(oldItem/.test(chat))
+// Source checks only: that the branch is reached, and where the change lands, is verify:coach-answers 2.
+const rule = /const nextTimeForLift = [\s\S]*?\n  \}\n/.exec(chat)?.[0] ?? ''
+check('7f. ChatAssistant asks this predicate before jumping days, for a swap and a new weight alike', /if \(!namesToday\(dayArg\)\) return null/.test(rule) && /if \(!done && !liftMissingToday\(on\.ok, target\)\) return null/.test(rule)
+  && (chat.match(/= nextTimeForLift\(dayArg, /g) ?? []).length === 2 && (chat.match(/nextDayHolding\(/g) ?? []).length === (rule.match(/nextDayHolding\(/g) ?? []).length, rule.slice(0, 80))
+// WHICH LIFT HIS WORDS MEAN, over the days ahead together: the coach's message says "squats" of the barbell squat, "bench" of the barbell bench.
+const ahead = (...days: string[][]) => days.map(names => ({ exercises: names.map(name => ({ name })) }))
+const lands = (said: string, days: { exercises: { name: string }[] }[]) => { const at = firstDayWith(said, days); return at ? `${at.dayIndex} ${days[at.dayIndex].exercises[at.exIndex].name}` : null }
+const week = ahead([], ['Leg Press', 'Front Squat', 'Dumbbell Bench Press'], ['Romanian Deadlift'], ['Barbell Bench Press', 'Barbell Squats', 'Deadlifts'])
+check('7g. "squats", "bench" and "deadlifts" are the lifts of that name, never the first that sounds like one', lands('squats', week) === '3 Barbell Squats' && lands('bench', week) === '3 Barbell Bench Press' && lands('deadlifts', week) === '3 Deadlifts', [lands('squats', week), lands('bench', week), lands('deadlifts', week)])
+check('7h. by its whole name, a day with only another version of it is passed', lands('Barbell Squats', ahead(['Front Squat'], ['Barbell Squats'])) === '1 Barbell Squats' && lands('Barbell Squats', ahead(['Front Squat'])) === null, lands('Barbell Squats', ahead(['Front Squat'])))
+check('7i. with no other of the name ahead, his words still find the one there is, on its first day', lands('squats', ahead([], ['Front Squat'], ['Front Squat'])) === '1 Front Squat' && lands('curls', week) === null)
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`${failures} failed`); process.exit(1) }

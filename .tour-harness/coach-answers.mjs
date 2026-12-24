@@ -122,7 +122,8 @@ console.log('\n2. "Drop it to ..."')
 console.log('\n2b. An easier version, and the next plan')
 {
   const nothing = { ...said(row1.name) }
-  const EASIER = 'Machine Chest Press'
+  // A lift the harness's kit and plan allow in its place, as the coach would name one.
+  const EASIER = row1.name === 'Seated Cable Row' ? 'T-Bar Row Machine' : 'Seated Cable Row'
   const s = await walk('2f. a lift he gets once', { f: { id: 'short_set', kind: 'after', data: { lift: nothing, last: 1, short: 7, low: 8, reps: [2, 1, 1], fell: false, swap: true, rest: null, next: { w: { k: 'load', words: `${row1.kg}kg` }, way: 'same', low: 8, high: 10 } } }, rows: doneToday, chip: `Swap ${nothing.on} for something easier`, proposal: { kind: 'propose_exercise_swap', args: { day: weekday(0), old_item: row1.name, new_item: EASIER, scope: 'today' } } })
   const nextOne = `${weekday(0)} ${Number(day(7).slice(8))} ${new Date(`${day(7)}T12:00:00`).toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3)}`
   check('2g. a card for that lift\'s NEXT session, by its date, never the one just finished', new RegExp(`${L(row1)} is next on ${weekday(0)} ${Number(day(7).slice(8))} \\w+\\. Want me to swap it for`).test(s.card) && s.card.includes(`Just ${nextOne}`) && !/Just today/.test(s.card), [s.card, s.said])
@@ -147,7 +148,7 @@ console.log('\n2b. An easier version, and the next plan')
   await wait(700)
   const now = await cards(), asked = await ev('window.__asked.length')
   const card = now.slice(n).join(' ')
-  check('2h. "Set up my next plan" is answered by the app, with an offer to start it, and nothing goes to the coach', tapped === true && asked === 0 && /next plan/i.test(card) && /Your 16-week plan, at its end/.test(card), [asked, card, await last()])
+  check('2h. "Set up my next plan" is answered by the app, with an offer to start it, and nothing goes to the coach', tapped === true && asked === 0 && /next plan/i.test(card) && /At the end of its 16 weeks/.test(card), [asked, card, await last()])
   check('2i. ...and nothing is started before the tap on that offer', (await ev('window.__restarted ?? 0')) === 0)
   await shoot('coach-answers-next-plan')
 }

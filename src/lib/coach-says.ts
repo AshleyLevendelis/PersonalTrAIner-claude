@@ -459,13 +459,13 @@ const runAhead: Build<'run_ahead'> = (d, f, ctx) => {
   if ('stretch' in d) {
     const { rounds, run, walk } = d.stretch
     if (!whole(rounds, 1, 30) || !said(run, 20) || !said(walk, 20) || !said(d.was, 20)) return null
-    return { noticed: `${d.session} ${day}: ${rounds} rounds of ${run} running and ${walk} walking.`, means: d.ran ? `Last week you ran ${d.was} at a time.` : `The step before it on your plan was ${d.was} at a time.`, action: 'Keep it slow enough to talk.', names, keys: ['talk', 'slow'],
+    return { noticed: `${d.session} ${day}: ${rounds} rounds of ${run} running and ${walk} walking.`, means: d.ran ? `Last week you ran ${d.was} at a time.` : `On your plan that's a step up from ${d.was} at a time.`, action: 'Keep it slow enough to talk.', names, keys: ['talk', 'slow'],
       shapes: [`${d.ran ? `Your running stretches go to ${run} ${day}, from ${d.was} last week.` : `Your plan's running stretches go to ${run} ${day}, up from ${d.was}.`} ${cap(count(rounds))} rounds, ${walk} walking between, slow enough to talk.`] }
   }
   // The run with no walking in it, after weeks of walk-runs: the one thing about it he has been working towards.
   if ('first' in d) {
     if (!whole(d.minutes, 1, 400) || !said(d.was, 20)) return null
-    return { noticed: `${d.session} ${day} is your plan's first with no walking: ${d.minutes} minutes straight.`, means: d.ran ? `Last week you ran ${d.was} at a time.` : `The step before it on your plan was ${d.was} at a time.`, action: 'Start slower than you think and keep it slow enough to talk.', names, keys: ['talk', 'slow'],
+    return { noticed: `${d.session} ${day} is your plan's first with no walking: ${d.minutes} minutes straight.`, means: d.ran ? `Last week you ran ${d.was} at a time.` : `On your plan that's a step up from ${d.was} at a time.`, action: 'Start slower than you think and keep it slow enough to talk.', names, keys: ['talk', 'slow'],
       shapes: [`No walk breaks ${day}, the first time your plan has had none: ${d.minutes} minutes of running${d.ran ? `, from ${d.was} at a time last week` : ''}. Start slow and stay slow enough to talk.`] }
   }
   if (!whole(d.minutes, 1, 400) || !whole(d.longest, 1, 400) || !['easy', 'steady', 'hard'].includes(d.effort)) return null
@@ -637,8 +637,8 @@ const COMEBACKS = [
   'How about a ten-minute walk today? Small still counts, and your plan is ready when you are.',
   'Got ten minutes today? A short walk is a good way back in, and your plan will be here when you want it.',
   'Fancy something small today? Ten easy minutes of walking is plenty to start with.',
-  "If today's a busy one, ten minutes of walking still counts. Pick your plan back up whenever suits.",
-  'A ten-minute walk would do nicely today. The rest of your plan can wait until you fancy it.',
+  "If today's a busy one, ten minutes of walking still counts. Pick your plan back up whenever it suits you.",
+  "A ten-minute walk would do nicely today. Your plan can wait until you're ready for it.",
 ]
 
 /** The messages that are not about a fact in the log (his 13 Nov lapse, 9 Nov birthday, 8 Oct welcome back). */

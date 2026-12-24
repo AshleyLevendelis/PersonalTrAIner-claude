@@ -54,6 +54,7 @@ import { getLocalDateString } from './dev-clock'
 import { hasSnackSlot } from './meal-generation'
 import { weekMainLift } from './exercise-week'
 import { addDays, daysBetween, dayNameOf } from './session-move'
+import { dayHasSession } from './day-verbs'
 import { onLoadingWeeks, toProgressPoint, improved } from './block-review'
 import type { ExerciseHistorySession } from './exercise-history'
 import type { SleepFlag } from './sleep-nights'
@@ -830,23 +831,20 @@ async function blockFinding(p: PlanFacts, held: DaysHeld, given: CardWeightsRead
   const nextOf = (name: string) => (days(opens).some(d => d.exercises.some(e => e.name === name)) ? name : days(opens).find(d => d.day === dayOf(name))?.exercises.find(isMainLiftSlot)?.name ?? name)
   const cards = await nextCards({ ...p, today: addDays(from, -1), workout: null, layoff: NO_LAYOFF }, moved.map(m => nextOf(m.name)), reads)
   if (failed()) return null
-  // A SESSION OF THE LIFT STILL TO COME IN THE OLD BLOCK (a lighter week that ends on Sunday) changes the card the new one
-  // opens with: 102.5kg was said on Saturday, and the card said 112.5kg. So does one of its close variation, which the card
-  // counts as the lift kept up (mainSlotLastDate). It waits for that session.
-  const toCome = Object.entries(held).filter(([d, day]) => day && d >= p.today && d < from && !p.trainedDates.includes(d)).flatMap(([, day]) => day!.exercises.map(e => e.name))
+  /** The lifts still to be done before a date, as he left the days ahead (past the week held, as the plan has them). */
+  const toDoBefore = (until: string) => Array.from({ length: Math.max(0, daysBetween(p.today, until)) }, (_, i) => addDays(p.today, i)).filter(d => !p.trainedDates.includes(d))
+    .flatMap(d => (d in held ? held[d] : planDayOn(p, d))?.exercises.map(e => e.name) ?? [])
   for (const m of moved) {
     const name = nextOf(m.name), card = cards.get(name)
-    const kin = [name, ...(MAIN_LIFT_VARIATIONS[name] ?? [])]
-    if ([m.name, ...kin].some(n => toCome.includes(n))) continue
-    // Held or eased for its days away, and a close variation comes up in the new block first: by then it is not away.
-    const sooner = !!card && Array.from({ length: Math.max(0, daysBetween(from, card.date)) }, (_, i) => planDayOn(p, addDays(from, i))).some(d => d?.exercises.some(e => kin.includes(e.name)))
-    if (sooner) {
-      const last = (await Promise.all(kin.map(p.history!))).flat().map(s => s.date).filter(d => d < from).sort().pop()
-      if (!last || liftLayoff(NO_LAYOFF, last, card!.date).band !== 'none') continue
-    }
     const r = card ? repRange(card.row.reps) : null
+    if (!card || !r) continue
+    // THE NUMBER IS SAID ONLY ONCE NOTHING CAN CHANGE IT (24 Dec 2026: 102.5kg was said on Saturday, and the card said 112.5kg).
+    // A session of the lift still to come before that card moves it, a lighter week that ends on Sunday most of all; so does
+    // one of its close variation, which the card counts as the lift kept up (mainSlotLastDate).
+    const first = toDoBefore(card.date)
+    if ([m.name, name, ...(MAIN_LIFT_VARIATIONS[name] ?? [])].some(n => first.includes(n))) continue
     // "Build up to about 90kg" asks for more: never of somebody held back on it.
-    if (!card || !r || heldBack(p, name) || card.row.suggested_load_kg == null || card.week?.block_number !== old + 1 || card.week?.is_deload) continue
+    if (heldBack(p, name) || card.row.suggested_load_kg == null || card.week?.block_number !== old + 1 || card.week?.is_deload) continue
     // A LIGHTER START FOR NO MORE REPS (his card eases a lift that has been away) does not follow from "it went up".
     if (name === m.name && card.row.suggested_load_kg < m.now.topSetWeightKg && r[0] <= m.now.repsAtTopSet) continue
     const begun = `block-${old + 1}`
@@ -897,7 +895,7 @@ function mostlyDone(p: PlanFacts, ends: string, liftDates: readonly string[]): b
     let asked = 0, got = 0
     for (const date of Array.from({ length: 7 }, (_, i) => addDays(monday, i))) {
       const day = planDayOn(p, date), a = day?.plannedActivity?.activity.trim().toLowerCase(), held = daysBetween(date, p.today) <= HELD_DAYS
-      if (day && (day.exercises.some(isMainLiftSlot) || (held && (day.exercises.length > 0 || a)))) asked++
+      if (day && (day.exercises.some(isMainLiftSlot) || (held && dayHasSession(day)))) asked++
       if (lifted.has(date) || (a && p.cardio?.some(c => c.date === date && c.activity.trim().toLowerCase() === a))) got++
     }
     planned += asked
