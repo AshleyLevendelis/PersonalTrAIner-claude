@@ -203,6 +203,10 @@ if (part('A')) {
   // THE LAST SET WAS LOGGED ON THE PHONE: an Undo on the watch is of that one, not of the watch's own before it.
   await logOnPhone(PRESS); await settle(); const three = await saved(DAY); await w('undo', { name: PRESS }); await settle()
   check('A6. an Undo is of the last set of the lift, on whichever it was logged', three.filter(x => x.startsWith(PRESS)).length === 3 && (await saved(DAY)).filter(x => x.startsWith(PRESS)).join() === rows.join() && of(await see(), PRESS) === 2, { three, now: await saved(DAY) })
+  // ALL OF ITS SETS IN, the last taken back and done again while out of reach: nothing is asked of him while the two land.
+  await logOnPhone(PRESS); await settle(); inReach = false; await w('reach', { v: false }); await w('undo', { name: PRESS }); await pick(PRESS); await log()
+  inReach = true; await w('reach', { v: true }); const asked = []; await settle(90, () => { asked.push(said()) })
+  check('A7. a set done again waits for its Undo: he is never told there is no room for it', (await Promise.all(asked)).every(x => !x) && (await saved(DAY)).filter(x => x.startsWith(PRESS)).length === 3, { asked: (await Promise.all(asked)).filter(Boolean).slice(0, 2), rows: await saved(DAY) })
 }
 
 if (part('Q')) console.log('\n  A SET THE PHONE ASKS ABOUT (a weight far above his last)')
@@ -374,6 +378,11 @@ if (part('X')) {
   for (const n of [1, 2]) { await tick(`Save ${PRESS} set ${n}`); await wait(900) }
   const filled = await card(); inReach = true; await w('reach', { v: true }); await settle()
   check('X5. a set taken back on the watch before it had a row takes no other off', !filled.includes('-') && (await card()) === filled && (await saved(DAY)).length === 3 && (await see()).pending === '', { filled, card: await card(), rows: await saved(DAY) })
+  // The watch's Undo lands in the very moment he taps another lift here, before the sheet has drawn it.
+  await ev(`(() => { const k = Object.keys(localStorage).find(k => k.startsWith('fitplan_own_workouts_v1:')), all = JSON.parse(localStorage.getItem(k)); all.flatMap(w => w.items).find(i => i.name === '${PRESS}').sets[0].done = false
+    localStorage.setItem(k, JSON.stringify(all)); document.querySelector('[data-testid="own-workout"] [aria-label="Save Push-Ups set 1"]').click() })()`)
+  await wait(900)
+  check('X6. ...a tap on the open sheet in the same moment does not bring its set back', (await card()).startsWith('- ') && values(await saved(DAY)).some(x => x.startsWith('Push-Ups')), { card: await card(), rows: await saved(DAY) })
 }
 
 if (part('S')) console.log('\n  S. A NEW PLAN WITH THE WATCH\'S SETS STILL WAITING')

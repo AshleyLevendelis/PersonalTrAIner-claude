@@ -2446,7 +2446,8 @@ first, `own_workouts` where phones meet). `test:own-workout`, `verify:own-workou
   saved leaves after ten minutes; every watch set is stamped with the moment he tapped the watch, so a phone that lost its
   own record doubles nothing; the phone goes on confirming for the watch's own 14 days; one more set after a session ended
   by itself goes on with THAT session, its day and its buzz (`WorkoutService.again`, 3 hours); signing out and a new plan
-  say what of the watch's would be lost. **ANYTHING THAT SPEAKS OF AN EARLIER DAY ASKS `watchCaughtUp(profileId)` FIRST**
+  say what of the watch's would be lost. A row he deletes on the phone is the watch's no longer (`letGoOfRow`), and a change on
+  his open workout sheet is made to the copy kept, never the one drawn. **ANYTHING THAT SPEAKS OF AN EARLIER DAY ASKS `watchCaughtUp(profileId)` FIRST**
   (`watch-caught-up.ts`): the watch's sets may still be on their way in.
   A NEW WAY TO SAVE OR SEND A WATCH SET goes through `SetLog.java`, `watch-placed.ts` and `watch-late.ts`.
   `test:watch-late` (the rules by name, seconds), `test:watch-real` (QaReviewTest), `verify:watch-joined` (the watch's own

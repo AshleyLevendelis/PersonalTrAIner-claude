@@ -32,8 +32,16 @@ Newest first. One line each.
     hook, on purpose): it now names that one exception and holds it to earlier days.
   CSCS REVIEW: nothing prescribed changes. Progression reads the sets he lifted, at his numbers, on the day and moment he
   lifted them; a set far off his weight is asked about before it can move the next one.
-  @@VERIFIED@@
-  LEFT, named: @@LEFT@@
+  VERIFIED (nothing here on a real watch or phone): `verify:watch-joined`, the watch's own classes against the whole phone app,
+  now ten random sessions (six of the plan's, four of his own; half found the next day) held to an account of their own
+  whenever both sides are quiet, and named parts, about a minute and a half with its build. 42 deliberate breaks on both
+  sides: the random sessions alone catch 32 (one of nine before), the named parts 8, `test:watch-sync` 2. `test:watch-late`
+  (new, 71 checks in seconds; 64 breaks, all caught), `test:watch-real` (243; 20 breaks, all caught), the 173 gates that read
+  a changed file, 77 drivers that draw a changed screen or start the whole app, the pictures read at 390 and 360 px and at
+  20px text; both `assembleDebug` tasks. BUNDLE: re-download 630 of 631 kB, first paint 786 of 787, app chunk 2089 of 2089;
+  everything together 4607 against 4586, over by 21 (it was 11 over before this round); not raised.
+  LEFT, named: the coach does not ask `watchCaughtUp` yet (the lead's wiring); a set the phone asks about on the day itself is
+  timed when he says yes, not when he did it; what is kept back after "New plan" or a sign-out is said, not carried over.
   NEW WORDS for him: "From your watch: Barbell Squats, 145 kg × 8 on Monday. Is that right?" (Save it / Dismiss); "1 set from your
   watch wasn't saved (Barbell Squats): more sets than Monday's session had. Tell the coach what you did and it can log it.";
   "1 warm-up from your watch saved to Monday"; "2 sets from your watch aren't saved yet, and signing out would lose them. Open
