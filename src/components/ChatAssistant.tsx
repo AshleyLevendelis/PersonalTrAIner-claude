@@ -1610,7 +1610,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const at = planDaysForDate(date, activeSession.date, liveWeekDays, mesocycle, planCreatedAt ?? profile.created_at)
     const inWeek = mesocycle.find(w => w.week_number === at.week)
     const row = inWeek?.days.find(x => x.day === d.toLocaleDateString('en-US', { weekday: 'long' }))
-    if (!inWeek || !row) return null
+    // In the plan's last week a date past its end is still read as that week: the row found is today's own, so there is no next.
+    if (!inWeek || !row || inWeek.week_number === activeSession.liveWeek) return null
     const ref = sessionRefForPlanDay({ date, planDayName: row.day, session: row, weekNumber: inWeek.week_number })
     return { ok: true, day: row, sayDay: row.day, ref, say: text => sayDayIn(text, ref), week: inWeek, weekNumber: inWeek.week_number }
   }

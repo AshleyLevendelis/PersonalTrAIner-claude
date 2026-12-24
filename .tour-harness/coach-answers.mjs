@@ -60,9 +60,9 @@ const setsOf = (dayPlan, n, hm) => lifts(dayPlan).flatMap(e => Array.from({ leng
 const row = (n, hm, d0) => ({ id: `s${n}`, profile_id: PID, date: day(n), day: d0.focus, is_completed: true, started_at: stamp(n, hm), finished_at: stamp(n, hm) })
 
 /** One tap on one of the coach's own messages: what came back, as he reads it. The label over his bubbles is left out. */
-async function walk(name, { f, at = stamp(0, '11:00'), clock = '12:00', rows = {}, chip, proposal, reply = '' }) {
+async function walk(name, { f, at = stamp(0, '11:00'), clock = '12:00', rows = {}, chip, proposal, reply = '', query = '' }) {
   const m = message(f, at)
-  await open({ ...rows, chat_messages: [talked, m.row] }, proposal ? { reply, proposal: { kind: proposal.kind, rawArgs: { ...proposal.args, origin_verbatim_quote: chip } } } : { reply: reply || 'Sure.' }, clock)
+  await open({ ...rows, chat_messages: [talked, m.row] }, proposal ? { reply, proposal: { kind: proposal.kind, rawArgs: { ...proposal.args, origin_verbatim_quote: chip } } } : { reply: reply || 'Sure.' }, clock, query)
   const n = (await cards()).length
   const ok = await tapChip(chip)
   const asked = await until(() => ev('window.__asked[0] ?? null'), v => v !== null, 24)
@@ -149,6 +149,17 @@ console.log('\n2b. An easier version, and the next plan')
   await wait(700)
   const c1 = await cards()
   check('2g8. the app asks what is going on with it, and the yes after it is for next week\'s session too', /What's going on with it\?/.test(q.said) && q.card === '' && any === true && c1.length > n1 && onNext(c1[c1.length - 1]), [q.said, c1.slice(n1)])
+  // The plan's last week: done today, and on no day ahead. A swap and a new weight say so, and neither touches today's.
+  const LAST = '&started=107'
+  await open({ chat_messages: [talked] }, { reply: '' }, '12:00', LAST)
+  const endDay = (await ev('window.__coachPlan')).find(x => x.day === weekday(0)), end1 = lifts(endDay).find(e => e.kg != null), endName = said(end1.name)
+  const endDone = { exercise_set_logs: setsOf(endDay, 0, '10:30'), workout_sessions: [row(0, '11:00', endDay)] }
+  const none = r => r.card === '' && r.said.includes(`Today's ${end1.name} is already done, and it isn't on the next week of your plan.`)
+  const z = await walk('2j. the plan\'s last week, done today', { f: { ...fell, data: { ...fell.data, lift: endName } }, rows: endDone, query: LAST, chip: `Swap ${endName.on} for something easier`, proposal: { kind: 'propose_exercise_swap', args: { day: weekday(0), old_item: end1.name, new_item: end1.name === EASIER ? 'T-Bar Row Machine' : EASIER, scope: 'today', reason: 'The reps are out of reach for now.' } } })
+  check('2k. it says the lift is not ahead, and offers nothing for the session just done', none(z), [z.card, z.said])
+  const endKg = lower(end1.kg)
+  const y = await walk('2l. the same for a new weight', { f: stuck(end1, { option: 'step_down', lighter: `${endKg}kg` }), rows: endDone, query: LAST, chip: `Drop it to ${endKg}kg`, proposal: { kind: 'propose_exercise_dose', args: { exercise: endName.on, weight_kg: endKg } } })
+  check('2m. the same answer', none(y), [y.card, y.said])
   // A finished plan's one message: the app takes the tap, so nothing goes to the coach.
   const over = message({ id: 'plan_done', kind: 'plan_done', forDate: day(0), data: { weeks: 16, lift: said(row1.name), was: '40kg', now: '50kg' } }, stamp(0, '11:00'))
   await open({ chat_messages: [talked, over.row] }, { reply: 'Sure.' }, '12:00', '&started=120')

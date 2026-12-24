@@ -720,8 +720,16 @@ async function main() {
     fresh(); early5(MO(9), 8, 8, 7)
     const eve10 = addDays(MO(10), -1), f = await syd(eve10)
     check('Monday 5am in Sydney was this block\'s: no "first of a new block" the week after', !!f && !/block/.test(every(f, eve10).join(' ')) && /8, 8 and 7/.test(said(f, eve10) ?? '') && data<'before_session'>(f)?.last.when === 'last' && f.also?.[0].state.endsWith(`@${MO(9)}`), [f && said(f, eve10), f?.also])
-    const noon = await before(eve10, { plan: { dayOfSet: undefined, trainedDates: [MO(9)] } })
-    check('...where the same sets on a clock at UTC were the block before\'s', /block/.test(every(one(noon, 'before_session', 'barbell-bench-press')!, eve10).join(' ')))
+    // A SESSION HE MOVED has no slot on the day he did it: the block is the date's.
+    usual(); log(addDays(MO(6), 1), BENCH, at(80, 8, 8, 8))
+    const shifted = one(await before(addDays(MO(7), -1)), 'before_session', 'barbell-bench-press')
+    check('Monday\'s session done on Tuesday: the week after is not "the first of a new block"', !!shifted && /8 on all three/.test(said(shifted, addDays(MO(7), -1)) ?? '') && !/block/.test(every(shifted, addDays(MO(7), -1)).join(' ')), shifted && said(shifted, addDays(MO(7), -1)))
+    const thursday = addDays(FR(9), -1), forFriday = async () => (await before(thursday)).filter(x => x.id === 'before_session' && x.subject === 'barbell-squats' && x.forDate === FR(9))
+    fresh(); log(FR(7), SQUAT, at(100, 5, 5, 5)); log(FR(8), SQUAT, at(70, 5, 5)); const opens = await forFriday()
+    log(MO(9), BENCH, at(80, 5, 5, 5)); const begun = await forFriday()
+    check('...and a block is news once: with Monday\'s session done, Friday\'s does not "start" it', opens.length === 2 && /new block/.test(every(opens[0], thursday).join(' ')) && begun.length === 1 && !/new block/.test(every(begun[0], thursday).join(' ')) && /this block/.test(every(begun[0], thursday).join(' ')), [opens, begun].map(xs => xs.map(x => said(x, thursday))))
+    fresh(); early5(MO(9), 8, 8, 7)
+    check('...where the same sets on a clock at UTC were the block before\'s', /block/.test(every(one(await before(eve10, { plan: { dayOfSet: undefined, trainedDates: [addDays(MO(9), -1)] } }), 'before_session', 'barbell-bench-press')!, eve10).join(' ')))
   }
 
   console.log(`\n${ran} checks ran, ${failures} failed.`)

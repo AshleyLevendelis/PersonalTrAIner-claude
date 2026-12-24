@@ -215,6 +215,12 @@ const NOT_ITS_OWN: { why: string; re: RegExp }[] = [
 ]
 const UPWARD = /\b(?:go(?:es|ing)? up|mov(?:e|es|ing) up|step(?:s|ping)? up|heavier|increas(?:e|es|ing)|bump(?:s|ing)?|add(?:s|ing)? (?:some |more |a (?:little|bit) )?(?:weight|kilos?|kg|load|plates?))\b/i
 const DOWNWARD = /\b(?:go(?:es|ing)? down|com(?:e|es|ing) down|step(?:s|ping)? down|drop(?:s|ping)? (?:to|the weight|it|back)|lighter|lighten|back(?:ing)? off|reduc(?:e|es|ing)|less weight|take (?:some |a bit of )?weight off)\b/i
+/** MORE ASKED OF THEM, refused on a lift the app holds them back on (`gentle`, `careful`); "no need to push it" is not asking. */
+const PUSH = /\b(?:push(?:es|ing)?|beat(?:s|ing)?|one better|one more|(?:more|extra|another) reps?|reps? more|harder|all[ -]out|go(?:ing)? (?:hard|for it|after)|chas(?:e|ing)|smash(?:ing)?|crush(?:ing)?|max(?:ing)? out)\b/i
+const NOT_PUSHING = /\b(?:no need to|no point|don'?t|do not|never|without|not) (?:push|beat|chas)\w*/gi
+/** The plan called done, refused where most of it was not; and a run said of last week, refused where the log holds none. */
+const PLAN_DONE = /\b(?:finish(?:ed|ing)?|complet(?:e|ed|ing|ion)|done|got through|made it|all (?:of )?(?:your |the )?(?:\d+|four|eight|twelve|sixteen) weeks)\b/i
+const RAN_LAST_WEEK = /\blast week\b|\byou(?:'ve| have)? (?:ran|run|did|done|managed)\b/i
 const WORD_NUMBERS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, twice: 2, couple: 2, dozen: 12 }
 
 /** Every number in a line, whole ("82.5"), words included; and those said of kilos or of reps and sets. */
@@ -287,6 +293,11 @@ export function checkMoment(raw: string | null | undefined, a: MomentAsk): Remin
     const word = (bare.match(re) ?? []).find(w => !own.has(w.trim()))
     if (word) return { ok: false, why: `${why} (${word.trim()})` }
   }
+  // WHAT THE FACT LEAVES OUT IS NOT PUT BACK (24 Dec 2026): the app's own sentences stopped saying each of these, so the coach's do.
+  const d = (a.finding.data ?? {}) as { gentle?: boolean; careful?: boolean; finished?: boolean; ran?: boolean; stretch?: unknown; first?: boolean }
+  if ((d.gentle || d.careful) && PUSH.test(bare.replace(NOT_PUSHING, ' '))) return { ok: false, why: 'asks for more on a lift held back' }
+  if (a.finding.id === 'plan_done' && !d.finished && PLAN_DONE.test(text)) return { ok: false, why: 'says the plan was done' }
+  if (a.finding.id === 'run_ahead' && (d.stretch || d.first) && !d.ran && RAN_LAST_WEEK.test(text)) return { ok: false, why: 'says a run the log does not hold' }
   if (parts.way !== 'up' && UPWARD.test(bare) && !UPWARD.test(fixed)) return { ok: false, why: 'sends the weight the wrong way' }
   if (parts.way !== 'down' && DOWNWARD.test(bare) && !DOWNWARD.test(fixed)) return { ok: false, why: 'sends the weight the wrong way' }
   return { ok: true, text }

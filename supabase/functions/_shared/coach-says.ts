@@ -664,7 +664,9 @@ const FIXED: Record<string, (f: SaidFinding) => string | null> = {
     const days = f.data?.days
     if (!whole(days, 1, 5000)) return null
     const long = days < 14 ? `${days} days` : days < 84 ? `${count(Math.round(days / 7))} weeks` : `${count(Math.round(days / 30))} months`
-    return `Good to see you, it's been ${long}. Your first session back starts a bit easier and climbs from there.`
+    return [`Good to see you, it's been ${long}. Your first session back starts a bit easier and climbs from there.`,
+      `Good to have you back after ${long}. We'll start a bit easier and build up again from your first session.`,
+      `Welcome back. It's been ${long}, so your first session is a bit easier and climbs from there.`][f.shape ?? 0] ?? null
   },
   // The red flag's own words are his (red-flag.ts RED_FLAG_WORDS): the app hands them in.
   red_flag_checkin: f => (said(f.data?.text, 240) ? String(f.data!.text) : null),

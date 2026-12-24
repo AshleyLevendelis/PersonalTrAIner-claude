@@ -681,12 +681,13 @@ async function aimOf(p: PlanFacts, date: string, day: WorkoutDay, main: Exercise
   const told = [nextPoint(main.name, next, last.date)]
   const data = (n: NextSaid): FactData['before_session'] => ({ session: day.focus, lift: liftSaid(main.name), sets: row.sets, last: { when: last.when, w: was.w, reps, ...(mixed ? { top: { words: was.w.words, reps: last.top.reps_completed } } : {}) }, next: n,
     ...(gentle ? { gentle: true } : {}), ...(far && !gentle ? { far: { got: end.reps_completed, fell, ...(reps.some(r => r >= next.low) ? { proven: true } : {}), ...(want != null ? { restWant: want } : {}) } } : {}), ...(toGo > 0 && !gentle ? { toGo } : {}), ...(beside ? { beside: true } : {}), ...(since ? { since } : {}) })
-  // THE LIGHTER WEEK IS SAID ONCE, and so is a new block: a second heads-up in the block goes without the news of it, and
-  // a lift the block's own message named has had its number said.
+  // THE LIGHTER WEEK IS SAID ONCE, and so is a new block: a second heads-up in the block goes without the news of it, as does one
+  // after a session he has already done in it, and a lift the block's own message named has had its number said.
   if (next.lighterWeek) return [finding('before_session', { ...base, data: data(next), also: [{ point: LIGHTER_WEEK, state: `week-${card.week?.week_number}` }, ...told] })]
   if (next.newBlock) {
     const on = { point: newBlockOn(main.name), state: `block-${card.week?.block_number}` }
-    return [finding('before_session', { ...base, data: data(next), also: [on, { point: NEW_BLOCK, state: on.state }, ...told] }), finding('before_session', { ...base, data: data({ ...next, blockSaid: true }), also: [on, ...told] })]
+    const begun = p.trainedDates.some(d => weekAt(p, d).meso?.block_number === card.week?.block_number)
+    return [...(begun ? [] : [finding('before_session', { ...base, data: data(next), also: [on, { point: NEW_BLOCK, state: on.state }, ...told] })]), finding('before_session', { ...base, data: data({ ...next, blockSaid: true }), also: [on, ...told] })]
   }
   return [finding('before_session', { ...base, data: data(next), also: told })]
 }
@@ -715,7 +716,9 @@ async function lastTimeAt(p: PlanFacts, date: string, ex: Exercise, reads: CardW
     if (sets.length === 0 || sets.some(s => (s.unit ?? 'reps') !== 'reps')) return null
     const weight = (s: ExerciseSetLog) => (s.added_load_kg ?? 0) || (s.is_bodyweight ? 0 : Number(s.weight_kg))
     const top = sets.reduce((b, s) => (weight(s) > weight(b) || (weight(s) === weight(b) && s.reps_completed > b.reps_completed) ? s : b))
-    return { date: on, sets, top, when: slot?.kind === 'testing' ? 'testing' : when, block: slot?.block ?? null }
+    // THE BLOCK IS THE DATE'S, never the weekday slot's: a session he moved to a free day has no slot there, and the week after
+    // it was "the first of a new block" (24 Dec 2026).
+    return { date: on, sets, top, when: slot?.kind === 'testing' ? 'testing' : when, block: weekAt(p, on).meso?.block_number ?? null }
   }
   return null
 }

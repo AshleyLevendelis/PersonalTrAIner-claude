@@ -165,6 +165,12 @@ async function main() {
       ['a block done, heavier', 'Squats went from 80kg to 87.5kg this block. The new one is sets of 4 to 6, and it starts at 90kg.'],
       ['yesterday not logged', "Sunday's Push isn't logged. If you did it, tell me and I'll set your next weights from it. If not, want to move it?"],
       ['protein low', 'Protein has been under target on the last three days you logged. An evening snack with some protein in it closes most of that. Want one added?'],
+      ['every set at the top, held back', "Every bench set hit 10. It's 42.5kg next time, and keep the effort comfortable."],
+      ['a best, held back', "42.5kg for 9 on bench, your heaviest yet. 42.5kg again next time, and keep it comfortable."],
+      ['short set, held back', "Your last bench set came in at 5, three short of 8. We stay at 40kg next time, and don't push it."],
+      ['the plan over, most of it not done', 'Your 16-week plan has come to its end. The next one opens with a week that finds your weights again. Shall I set it up?'],
+      ["...where last week's is not in the log", 'Walk-run tomorrow: 6 rounds of 2 minutes running and 90 seconds walking, a step up from 90 seconds on your plan. Keep it slow enough to talk.'],
+      ['a walk-run with longer running stretches', 'Walk-run tomorrow: 6 rounds of 2 minutes running and 90 seconds walking, up from 90 seconds last week. Keep it slow enough to talk.'],
     ]
     const wrongly = good.flatMap(([n, line]) => { const w = why(n, line); return w ? [`${n}: ${w}: ${line}`] : [] })
     check(`${good.length} good lines of a coach's pass`, wrongly.length === 0, wrongly)
@@ -221,6 +227,15 @@ async function main() {
       ['short set, full rest', 'Bench fell to 5, three short. Keep 80kg or go a little heavier next time.', /wrong way/],
       ['all at the top, answered', 'Every bench set hit 8. We go to 82.5kg next time, or back off if you like.', /wrong way/],
       ['before: pregnant', 'Full Body today. Goblet squats at 16kg, 8 to 10 a set, comfortable, and add some weight if you can.', /wrong way/],
+      // What the app's own sentence no longer says, since the fact does not hold it (24 Dec 2026).
+      ['every set at the top, held back', "Every bench set hit 10. It's 42.5kg next time, so beat that while it feels comfortable.", /held back/],
+      ['a best, held back', "42.5kg for 9 on bench, your heaviest yet. 42.5kg again next time, and find one more rep.", /held back/],
+      ['short set, held back', 'Your last bench set came in at 5, three short of 8. We stay at 40kg next time, so push that last set.', /held back/],
+      ['before: pregnant', 'Full Body today. Goblet squats at 16kg, 8 to 10 a set, comfortable, and an extra rep if you have it.', /held back/],
+      ['the plan over, most of it not done', "You've finished your 16-week plan. The next one starts with a week that finds your weights again. Shall I set it up?", /plan was done/],
+      ['the plan over, most of it not done', "That's all 16 weeks. The next plan starts with a week that finds your weights again. Shall I set it up?", /plan was done/],
+      ["...where last week's is not in the log", 'Walk-run tomorrow: 6 rounds of 2 minutes running and 90 seconds walking, up from 90 seconds last week. Keep it slow enough to talk.', /log does not hold/],
+      ["...where last week's walk-run is not in the log", 'Your first run with no walking is tomorrow: 19 minutes, and you ran 7 minutes at a time before it. Start slow enough to talk.', /log does not hold/],
       // Questions.
       ['short set, full rest', `${R} Sound good?`, /asks something/],
       ['before: the same weight', 'Push tomorrow, after 8, 8 and 7 at 80kg on bench. Get 8 on all three. Ready for it?', /asks something/],

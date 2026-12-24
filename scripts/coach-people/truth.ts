@@ -5,11 +5,13 @@ import { repRange } from '../../src/lib/set-nudge'
 import { addDays } from '../../src/lib/session-move'
 import { daysBetween } from '../../src/lib/coach-decide'
 import type { ExerciseSetLog } from '../../src/lib/types'
-import type { Card, M, R } from './world'
+import { START, type Card, type M, type R } from './world'
 
 const kg = (name: string, n: number) => kgWords(name, n).replace(' (single side)', ' each side')
 const AFTER = ['all_top', 'short_set', 'new_best']
 type Data = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+/** Which four-week block a date is in. */
+const blockOf = (d: string) => Math.floor(daysBetween(START, d) / 28)
 const dataOf = (m: M) => (m.m.fact.data ?? {}) as Data
 
 /** Every sentence that was not so, in words. */
@@ -29,6 +31,8 @@ export function untrue(r: R): string[] {
       const name = d.lift.name as string, card = r.cards.find(c => c.date === date), last = lastOf(rows, name, date)
       if (!last) { no('no last time in the log'); continue }
       if (d.last.when === 'last' && last.map(x => x.reps_completed).slice(0, d.last.reps.length).join() !== d.last.reps.join()) no(`last time was ${last.map(x => x.reps_completed)}`)
+      if (/\bnew block\b|\b(?:for|in) this block\b|\bof the block\b|This block it's/.test(m.text) && blockOf(last[0].date) === blockOf(date)) no(`the block was not new to ${name}: last done ${last[0].date}`)
+      if (/\bnew block\b/.test(m.text) && rows.some(x => blockOf(x.date) === blockOf(date))) no('he had already trained in that block')
       if (d.last.when === 'testing' && !r.cards.find(c => c.date === last[0].date)?.calib) no('that was not the testing week')
       const row = card?.rows[name]
       if (card && !row) no('the lift is not in that session')
