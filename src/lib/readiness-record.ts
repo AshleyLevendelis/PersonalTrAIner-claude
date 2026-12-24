@@ -3,6 +3,10 @@
 // No heavy imports: App tells the coach without loading the decision module.
 // ---------------------------------------------------------------------------
 
+/** What he taps on the strip under Start session (24 Dec 2026). "Something hurts" is never a feeling: it is triaged. */
+export type ReadinessFeeling = 'good' | 'flat'
+
+/** How he feels as his own message says it (the chat), and as the four questions asked it until 24 Dec 2026. */
 export interface ReadinessAnswers {
   sleep: 'good' | 'ok' | 'poor'
   energy: 'good' | 'ok' | 'low'
@@ -17,13 +21,16 @@ export type ReadinessOutcome = 'skipped' | 'as_planned' | 'offered' | 'applied' 
 /** What this phone remembers about today's check-in (no migration: the answers are today's, and only today's). */
 export interface ReadinessRecord {
   date: string
+  /** The strip's one tap. */
+  feeling?: ReadinessFeeling
+  /** His words in the chat, or a record from before 24 Dec 2026 (four taps). */
   answers: Partial<ReadinessAnswers>
   outcome: ReadinessOutcome
   from: 'screen' | 'chat'
 }
 
 const OUTCOME_WORDS: Record<ReadinessOutcome, string> = {
-  skipped: 'he skipped it',
+  skipped: 'he started his session without answering',
   as_planned: 'the app said to train as planned',
   offered: 'the app offered a lighter session (main lift kept, fewer sets, effort capped at RPE 7); he has not answered it',
   applied: 'he took the lighter session (main lift kept, fewer sets, effort capped at RPE 7)',
@@ -35,8 +42,10 @@ const OUTCOME_WORDS: Record<ReadinessOutcome, string> = {
 /** One line for the coach's facts, or '' when there is no check-in today. Facts only: no advice, nothing to repeat. */
 export function readinessCoachLine(record: ReadinessRecord | null, today: string): string {
   if (!record || record.date !== today) return ''
+  const tapped = record.feeling ? [`he feels ${record.feeling === 'flat' ? '"a bit flat"' : '"good"'}`] : []
   const said = READINESS_QUESTIONS.filter(q => record.answers[q]).map(q => `${q} ${String(record.answers[q]).replace('very', 'very sore')}`)
-  return `TODAY'S CHECK-IN (${record.from === 'chat' ? 'from what he told you' : 'his own taps before the session'}): ${said.length > 0 ? said.join(', ') : 'no answers'}; ${OUTCOME_WORDS[record.outcome]}. Do not ask him again how he slept or feels today, and never offer a second lighter session.`
+  const all = [...tapped, ...said]
+  return `TODAY'S CHECK-IN (${record.from === 'chat' ? 'from what he told you' : 'his own tap before the session'}): ${all.length > 0 ? all.join(', ') : 'no answer'}; ${OUTCOME_WORDS[record.outcome]}. Do not ask him again how he slept or feels today, and never offer a second lighter session.`
 }
 
 /**

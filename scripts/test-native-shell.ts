@@ -218,7 +218,7 @@ async function main() {
 
     const auth = strip(read('src/lib/auth.ts'))
     const signOut = auth.slice(auth.indexOf('export async function signOutOfThisPhone'), auth.indexOf('export async function signOutOfThisPhone') + 900)
-    const cleared = signOut.indexOf('clearThisPhone()'), told = signOut.indexOf('await tellWatchSignedOut()'), refused = signOut.indexOf('if (error) return')
+    const cleared = signOut.indexOf('clearThisPhone()'), told = signOut.indexOf('await tellWatchSignedOut()'), refused = signOut.search(/if \(error\) \{[^}]*return \{ ok: false/)
     check('a sign-out that went through tells the watch, awaited, after this phone is cleared; a refused one does not', refused > 0 && cleared > refused && told > cleared, { refused, cleared, told })
     check('...told within 1.5 s at most, never failing the sign-out', /export async function tellWatchSignedOut\(waitMs = 1500\)[\s\S]*?clearWatchOnSignOut\(\)\)\.catch\(\(\) => false\)[\s\S]*?Promise\.race\(\[told, new Promise\(r => setTimeout\(r, waitMs\)\)\]\)/.test(auth))
     const sw = auth.slice(auth.indexOf('export async function switchAccountOnThisPhone'), auth.indexOf('export async function switchAccountOnThisPhone') + 300)

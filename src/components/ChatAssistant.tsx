@@ -211,7 +211,9 @@ import { tightnessWarmup } from '@/lib/tightness'
 import { normalizeWarmup } from '@/lib/session-derive'
 import { readWatchOffers } from '@/lib/watch-workouts'
 import { withWatchMention, readWatchMentioned, rememberWatchMention, carriesWatchMention, mayMentionToday } from '@/lib/watch-mention'
-import { loadOwnWorkouts, ownWorkoutsOn, ownWorkoutSummary } from '@/lib/own-workout'
+import { loadOwnWorkouts, ownWorkoutsOn, ownWorkoutSummary, tickOwnRecord } from '@/lib/own-workout'
+import { isPlanSet } from '@/lib/own-day'
+import { isOwnNumber } from '@/lib/circuit-sets'
 import { ownPlans, workoutFromPlan } from '@/lib/own-workout-plans'
 import { oneSetCorrection, repsSaidNot } from '@/lib/one-set-correction'
 import { planLiftEffort, lastDayWithLift, readLiftEffort } from '@/lib/coach-routes/lift-effort'
@@ -1809,12 +1811,16 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const run = coachRunningRef.current = { since: Date.now() }
     const profileId = profile.id
     try {
-      const { coachTurn } = await import('@/lib/coach-app')
+      const [{ coachTurn }, { watchCaughtUp, watchHeardRevision }] = await Promise.all([import('@/lib/coach-app'), import('@/lib/watch-caught-up')])
       const now = getAppNow(profileId)
       const record = getActiveSessionRecord(profileId, activeSession.date)
       const redFlag = readRedFlag(profileId)
       const flagMode = redFlag ? unpromptedAfterRedFlag(redFlag, now.getTime()) : 'normal'
       const paused = !!profile.plan_paused_since
+      // THE WATCH IS HEARD OUT FIRST: "yesterday isn't logged" while yesterday's sets are still on their way in is untrue, and
+      // so are the facts sent ahead for the server. Not yet: the next tick asks again. A quiet turn (paused, a red flag) works
+      // nothing out and must still reach the server with its quiet, so it never waits.
+      if (!(await watchCaughtUp(profileId)) && !(paused || flagMode === 'quiet')) return
       const planned = proactiveData?.weekSessions ?? null
       // NEVER WHILE: the first-run introduction is showing, a reply is on its way, or the chat is being re-read.
       const speak: SpeakInput | null = isFirstEverChat !== false || isLoading || refreshingRef.current > 0 ? null : {
@@ -1844,7 +1850,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         foodQuiet: fatLossQuietNow(profileId, now.getTime()),
         quiet: paused || flagMode === 'quiet',
         quietUntil: redFlag && now.getTime() < redFlag.until ? new Date(redFlag.until).toISOString() : null,
-        speak, readKey: coachReadKey,
+        speak, readKey: `${coachReadKey}|${watchHeardRevision()}`,
       })
       // ANOTHER PERSON BY NOW (a new plan, or another account, while this was being worked out): nothing of theirs is shown.
       if (recentLogsProfileRef.current !== profileId) return
@@ -5110,7 +5116,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const moves = Array.isArray(rawArgs.moves) ? rawArgs.moves.map(m => String(m)).filter(Boolean) : []
     const plan = await planSessionKindToday({
       mesocycle, profile: poolProfile, weekNumber: on.weekNumber, dayName: on.day.day, kind, moves,
-      exclusions: exerciseExclusions, loggedSets: activeSession.logs.filter(l => !l.is_warmup && !l.circuit).length, planCreatedAt: planCreatedAt ?? profile.created_at,
+      exclusions: exerciseExclusions, loggedSets: activeSession.logs.filter(isPlanSet).length, planCreatedAt: planCreatedAt ?? profile.created_at,
     })
     if (!plan.ok) return { refusal: on.say(plan.refusal) }
     const words = buildSessionKindTodayProposal(plan.offer, 'today')
@@ -7654,7 +7660,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     if (decision.kind === 'ask') return { text: decision.say }
     const userId = activeSession.profileId ?? ''
     const fromRows = activeSession.logs.filter(l => l.exercise_name === decision.fromName)
-    const plan = planMoveLoggedSets(fromRows, activeSession.setsFor(decision.toId, decision.toName), { exerciseId: decision.toId, exerciseName: decision.toName },
+    const plan = planMoveLoggedSets(fromRows, activeSession.logs.filter(l => (l.exercise_id ? l.exercise_id === decision.toId : l.exercise_name === decision.toName)), { exerciseId: decision.toId, exerciseName: decision.toName },
       { userId, date: activeSession.date, weekNumber: activeSession.liveWeek, day: activeSession.dayName })
     if (!plan) return { text: fromRows.some(l => l.circuit) ? `Your ${decision.fromName} sets today belong to a circuit's score, so they stay with it.` : `There's nothing logged under ${decision.fromName} today to move.` }
     const inPlan = (todayRef?.session?.exercises ?? []).some(e => e.name === decision.toName)
@@ -7663,7 +7669,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       deleteSet: key => activeSession.deleteSet(key),
     }, { userId, date: activeSession.date })
     if (!moved) return { text: `I couldn't move those sets just now, so ${decision.fromName} is still as you logged it. Try again in a moment.` }
-    if (!inPlan) activeSession.declareOffPlan(decision.toName)
+    if (!inPlan && !fromRows.every(l => l.own)) activeSession.declareOffPlan(decision.toName)
     activeSession.refresh()
     onLogsUpdated?.()
     const title = `Moved · ${activeSession.dayName}`
@@ -7831,8 +7837,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const inputs: SaveSetInput[] = []
     const { rows, totalSets, cardioLogged, cardioRefused } = executeLogWorkout(groups, {
       profileId, date: day.date, weekNumber, dayName: day.dayName,
-      // Numbered after his own sets that day, never after a circuit's (as today's setsFor): else three presses became sets 104 to 106.
-      setsFor: (id, name) => existing.filter(l => !l.circuit && (l.exercise_id === id || l.exercise_name === name)),
+      // Numbered after his own sets that day, never after a circuit's or his own workout's (as today's setsFor): else three presses became sets 104 to 106.
+      setsFor: (id, name) => existing.filter(l => !l.circuit && !isOwnNumber(l.set_number) && (l.exercise_id === id || l.exercise_name === name)),
       logSet: input => {
         inputs.push(input)
         return { user_id: profileId, date: day.date, exercise_name: input.exerciseName, exercise_id: input.exerciseId, set_number: input.setNumber, weight_kg: input.weightKg, reps_completed: input.repsCompleted, is_bodyweight: input.isBodyweight ?? false }
@@ -10546,7 +10552,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       const payload = row.payload as unknown as SessionKindTodayPayload
       // Sets logged TODAY decide a started session; a later day's card has none (fix 8 (5)).
       const forToday = !payload.date || payload.date === activeSession.date
-      const result = await executeSessionKindToday(poolProfile, mesocycle, payload, forToday ? activeSession.logs.filter(l => !l.is_warmup && !l.circuit).length : 0)
+      const result = await executeSessionKindToday(poolProfile, mesocycle, payload, forToday ? activeSession.logs.filter(isPlanSet).length : 0)
       onMesocycleUpdated(await planAsSaved(profile.id, result, mesocycle))
       receipt = sayReceipt(result.receipt, payload)
       const ok = receipt.failed.length === 0
@@ -11008,6 +11014,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       if (still && profile.id && p.key.exerciseId) {
         try {
           activeSession.deleteSet({ userId: profile.id, date: p.date, ...p.key })
+          if (isOwnNumber(p.key.setNumber)) tickOwnRecord(profile.id, p.date, p.key.exerciseId, p.key.setNumber, false)
           // AS THE GRID'S DELETE DOES (the lead's review, 5 Dec 2026): the rest under that set waited for the next one,
           // and with the set gone there is nothing to wait for.
           const { restBelongsToSet } = await import('@/components/exercise/InlineRest')
@@ -11461,7 +11468,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         // logged against the new session.
         const payload = row.payload as unknown as SessionKindTodayPayload
         // Today's logged sets hold today's session; a later day's has none logged (fix 8 (5)).
-        const working = !payload.date || payload.date === activeSession.date ? activeSession.logs.filter(l => !l.is_warmup && !l.circuit) : []
+        const working = !payload.date || payload.date === activeSession.date ? activeSession.logs.filter(isPlanSet) : []
         const back = await undoSessionKindTodayWrite(profile.id, mesocycle, payload.weekNumber, payload.dayName, working.length, [...new Set(working.map(l => l.exercise_name))], row.pre_image as MesocycleWeek[] | null)
         if (!back.ok) return { refused: back.refusal, keep: false }
         onMesocycleUpdated(back.mesocycle)
@@ -11634,7 +11641,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       } else if (row.kind === 'propose_train_today') {
         // Back to a rest day, only while nothing has been logged on the borrowed session: logged sets stay where they are.
         const payload = row.payload as unknown as TrainTodayPayload
-        if (payload.date === activeSession.date && activeSession.logs.length > 0) return { refused: "You've logged sets on it, so it stays. Your sets are kept.", keep: false }
+        if (payload.date === activeSession.date && activeSession.logs.some(l => !l.own)) return { refused: "You've logged sets on it, so it stays. Your sets are kept.", keep: false }
         writeBorrowedDay(profile.id, payload.date, payload.previous)
         if (readBorrowedDay(profile.id, payload.date) !== payload.previous) return { refused: RECEIPTS_UNDONE.failed, keep: true }
         onLogsUpdated?.()
@@ -11766,6 +11773,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         const back = r.circuit ? putBackSetOfScore(profile.id, p.scoreId ?? null, as) : activeSession.logSet(as)
         if (!back) return { refused: SET_DELETE_WORDS.undoFailed, keep: !r.circuit }
         if (r.circuit) activeSession.refresh()
+        if (r.own) tickOwnRecord(profile.id, p.date, p.key.exerciseId, p.key.setNumber, true)
       } else if (row.kind === 'propose_cardio_remove') {
         // Puts the log back as it was. AN UNDO IS A WRITE: one that did not save says so and keeps its button.
         const back = restoreCardioLog((row.payload as unknown as CardioRemovePayload).log)

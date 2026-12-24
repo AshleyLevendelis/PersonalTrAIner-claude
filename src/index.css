@@ -1,6 +1,8 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:is(.dark *));
+/* A phone on its side: wide and short (the full-screen round timer). */
+@custom-variant short-side (@media (orientation: landscape) and (max-height: 480px));
 
 @theme inline {
   --color-background: var(--background);

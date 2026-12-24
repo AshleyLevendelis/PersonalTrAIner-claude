@@ -11,6 +11,7 @@
 // ---------------------------------------------------------------------------
 import type { ExerciseSetLog } from './types'
 import type { WatchSet } from './watch-session'
+import { isOwnNumber } from './circuit-sets'
 
 export interface Placed { id: string; date: string; exerciseId: string; name: string; setNumber: number; warmup?: boolean; undo?: boolean }
 
@@ -49,9 +50,15 @@ export function letGoOfRow(date: string, exerciseId: string, setNumber: number, 
 /** A row of a workout of his own (watch-own.ts ownRowId): known by its id alone, never by the lift's name, which the plan may share. */
 const isOwnRow = (exerciseId: string) => exerciseId.startsWith('own:')
 
-/** The working (or warm-up) sets of a lift among a day's, never a circuit's or a drop's, in order. */
-export const liftRows = (logs: readonly ExerciseSetLog[], s: Pick<WatchSet, 'exerciseId' | 'name' | 'warmup'>): ExerciseSetLog[] =>
-  logs.filter(l => (l.exercise_id === s.exerciseId || (!isOwnRow(s.exerciseId) && l.exercise_name === s.name)) && !!l.is_warmup === !!s.warmup && !l.circuit && !(l.drop_index ?? 0))
+/** A set of his own workout asked for in the day's LOG rather than on its list (watch-own-sets.ts), by this in front of its id. */
+export const IN_LOG = 'log:'
+/**
+ * The working (or warm-up) sets of a lift among a day's, never a circuit's or a drop's, in order. HIS OWN WORKOUT'S SETS OF THE
+ * SAME LIFT ARE NOT THE PLAN'S (their numbers start at 51, circuit-sets.ts): counted here, a late plan set went on a "set 4"
+ * the card never had, and "too hard" on the plan's squats was written on his own.
+ */
+export const liftRows = (logs: readonly ExerciseSetLog[], s: Pick<WatchSet, 'exerciseId' | 'name' | 'warmup'> & { id?: string }): ExerciseSetLog[] =>
+  logs.filter(l => (s.id?.startsWith(IN_LOG) || l.is_warmup || !isOwnNumber(l.set_number)) && (l.exercise_id === s.exerciseId || (!isOwnRow(s.exerciseId) && l.exercise_name === s.name)) && !!l.is_warmup === !!s.warmup && !l.circuit && !(l.drop_index ?? 0))
     .sort((a, b) => a.set_number - b.set_number)
 
 /** Whether the row a set was put on is among a day's sets. */

@@ -33,7 +33,37 @@ export async function getStepsForDate(profileId: string, date: string): Promise<
     .eq('date', date)
     .maybeSingle()
   if (error) throw error
+  if (data) keepKnownSteps(data as DailyStepsRow)
   return data as DailyStepsRow | null
+}
+
+// ---- WITH NO SIGNAL (23 Dec 2026: Home said 0 steps and "Couldn't read your steps" when only the saving had failed) ----
+// The day's count as this phone last knew it, and the days whose count still has to be sent.
+const KNOWN_KEY = (profileId: string) => `fitplan_steps_known:${profileId}`
+const OWED_KEY = (profileId: string) => `fitplan_steps_owed:${profileId}`
+
+export function keepKnownSteps(row: DailyStepsRow): void {
+  try {
+    const held = JSON.parse(localStorage.getItem(KNOWN_KEY(row.profile_id)) ?? 'null') as DailyStepsRow | null
+    if (!held || held.date <= row.date) localStorage.setItem(KNOWN_KEY(row.profile_id), JSON.stringify(row))
+  } catch { /* the server still has it */ }
+}
+export function knownSteps(profileId: string | undefined, date: string): DailyStepsRow | null {
+  try {
+    const held = profileId ? JSON.parse(localStorage.getItem(KNOWN_KEY(profileId)) ?? 'null') as DailyStepsRow | null : null
+    return held?.date === date ? held : null
+  } catch { return null }
+}
+/** Days counted by the phone that the server has not heard, a week at most. */
+export function owedStepDays(profileId: string): string[] {
+  try {
+    const held = JSON.parse(localStorage.getItem(OWED_KEY(profileId)) ?? '[]')
+    return Array.isArray(held) ? held.filter((d): d is string => typeof d === 'string') : []
+  } catch { return [] }
+}
+export function oweStepDay(profileId: string, date: string, owed: boolean): void {
+  const rest = owedStepDays(profileId).filter(d => d !== date)
+  try { localStorage.setItem(OWED_KEY(profileId), JSON.stringify((owed ? [...rest, date] : rest).sort().slice(-7))) } catch { /* counted again next open */ }
 }
 
 /**
@@ -79,6 +109,7 @@ export async function logStepsManual(profileId: string, date: string, steps: num
     .select()
     .single()
   if (error) throw error
+  if (data) keepKnownSteps(data as DailyStepsRow)
   return data as DailyStepsRow
 }
 
@@ -107,6 +138,7 @@ export async function restoreStepsForDate(
       .eq('profile_id', profileId)
       .eq('date', date)
     if (error) throw error
+    try { if (knownSteps(profileId, date)) localStorage.removeItem(KNOWN_KEY(profileId)) } catch { /* nothing kept */ }
     return
   }
   await logStepsManual(profileId, date, previous)

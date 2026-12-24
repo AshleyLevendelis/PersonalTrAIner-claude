@@ -19,9 +19,9 @@ import { dayFingerprint } from './lighter-today'
 import { dayLengthParts } from './session-duration'
 import { addDays } from './session-move'
 import { READINESS_WORDS, WORKOUT_TYPE_WORDS as W } from './coach-voice'
-import { READINESS_QUESTIONS, type ReadinessAnswers, type ReadinessQuestion } from './readiness-record'
+import { READINESS_QUESTIONS, type ReadinessAnswers, type ReadinessFeeling, type ReadinessQuestion } from './readiness-record'
 
-export { READINESS_QUESTIONS, type ReadinessAnswers, type ReadinessQuestion } from './readiness-record'
+export { READINESS_QUESTIONS, type ReadinessAnswers, type ReadinessFeeling, type ReadinessQuestion } from './readiness-record'
 
 // ---------------------------------------------------------------------------
 // 1. THE SIGNS THAT ASK THE QUESTION
@@ -30,8 +30,8 @@ export { READINESS_QUESTIONS, type ReadinessAnswers, type ReadinessQuestion } fr
 export type ReadinessSign = 'short_sleep' | 'resting_hr' | 'missed_or_hard' | 'reps_falling'
 
 /**
- * ONE SIGN ASKS (CSCS, mine). The check-in is a question, ten seconds of his time, never a change: T11 asks for two signs
- * before the APP changes a week (phase 1's lighter week), and here his own answers are the second reading. A daily
+ * ONE SIGN ASKS (CSCS, mine). The check-in is a question, one tap of his time, never a change: T11 asks for two signs
+ * before the APP changes a week (phase 1's lighter week), and here his own answer is the second reading. A daily
  * question with no sign at all is exactly what his ruling ruled out.
  */
 export const SIGNS_TO_ASK = 1
@@ -53,13 +53,30 @@ export interface ReadinessSignInput {
   shortSleepRun?: boolean
 }
 
-/** Missed sessions plus sessions rated 9-10 over the last seven days before today. */
-export function missedOrHard(days: readonly SmartBlockDay[], today: string): number {
+/** Missed sessions, and sessions rated 9-10, over the last seven days before today. */
+function missedAndHard(days: readonly SmartBlockDay[], today: string): { missed: number; hard: number } {
   const from = addDays(today, -LOOK_BACK_DAYS)
   const tally = tallySessions(days, from, today)
   const missed = Math.max(0, tally.due - tally.done)
   const hard = days.filter(d => d.date >= from && d.date < today && d.worked && (d.effort ?? 0) >= VERY_HARD_EFFORT).length
+  return { missed, hard }
+}
+export function missedOrHard(days: readonly SmartBlockDay[], today: string): number {
+  const { missed, hard } = missedAndHard(days, today)
   return missed + hard
+}
+
+/**
+ * WHY IT IS ASKED TODAY, IN A FEW WORDS, TRUE TO WHAT WAS SEEN (24 Dec 2026). The line used to read "your last few sessions
+ * were missed or felt like a 9 or 10" whichever it was. One reason, the body's own sign first: a list of them is the wall
+ * he asked to be rid of.
+ */
+export function readinessReason(signs: readonly ReadinessSign[], days: readonly SmartBlockDay[], today: string): string {
+  const W = READINESS_WORDS.why
+  const first = signs[0]
+  if (first !== 'missed_or_hard') return first ? W[first] : ''
+  const { missed, hard } = missedAndHard(days, today)
+  return hard === 0 ? W.stop_start : missed === 0 || hard >= MISSED_OR_HARD_AT ? W.tough_sessions : W.tough_and_stop_start
 }
 
 export function readinessSigns(input: ReadinessSignInput): ReadinessSign[] {
@@ -73,11 +90,16 @@ export function readinessSigns(input: ReadinessSignInput): ReadinessSign[] {
 }
 
 // ---------------------------------------------------------------------------
-// 2. THE ANSWERS AND WHAT THEY DECIDE
+// 2. WHAT HE SAYS AND WHAT IT DECIDES
+//
+// ON THE SCREEN, ONE TAP (his 24 Dec 2026: "I dont like this big wall of questioning"; CSCS, mine): "A bit flat" OFFERS the
+// lighter session. One answer is enough because the app has already seen a sign of its own, so his is the second reading,
+// and because it is an offer he can refuse: the cost of asking wrongly is one tap, and how an athlete says he feels tracks
+// training load at least as well as the measures a coach can take. "Good" is a normal day.
+// IN THE CHAT no sign has asked him, so his words need more behind them: the reading below.
 // ---------------------------------------------------------------------------
 
-
-/** Each answer scored 0 (good), 1 (middling), 2 (worst): the questionnaire's own three steps, in order. */
+/** Each thing he said scored 0 (good), 1 (middling), 2 (worst). */
 const SCORE: { [Q in ReadinessQuestion]: Record<ReadinessAnswers[Q], number> } = {
   sleep: { good: 0, ok: 1, poor: 2 },
   energy: { good: 0, ok: 1, low: 2 },
@@ -86,8 +108,8 @@ const SCORE: { [Q in ReadinessQuestion]: Record<ReadinessAnswers[Q], number> } =
 }
 
 /**
- * A LIGHTER SESSION IS OFFERED (CSCS, mine; a short wellness questionnaire read the way a coach reads one, not a
- * validated cut-off): TWO OR MORE answers at their worst, or the four adding up to 5 or more of 8. One bad answer alone
+ * A LIGHTER SESSION IS OFFERED IN THE CHAT (CSCS, mine; his message read the way a coach reads one, not a validated
+ * cut-off): TWO OR MORE things at their worst, or the four adding up to 5 or more of 8. One bad answer alone
  * (a poor night, sore legs) is a normal training day: warm up and judge the first set. Two at their worst, or a broadly
  * flat picture, is where a session at full volume costs more recovery than it buys, and the standard autoregulation
  * answer is fewer sets at the same weights, further from failure. Answers not given (the chat reads only what he said)
@@ -95,6 +117,16 @@ const SCORE: { [Q in ReadinessQuestion]: Record<ReadinessAnswers[Q], number> } =
  */
 export const WORST_TO_OFFER = 2
 export const SCORE_TO_OFFER = 5
+
+/**
+ * TODAY, FROM THE TAP AND THE WORDS TOGETHER. "A bit flat" is a lighter day until he says he is good now; with no tap, or
+ * "Good", his words decide alone.
+ */
+export function readinessDecision(feeling: ReadinessFeeling | undefined, answers: Partial<ReadinessAnswers>): 'lighter' | 'as_planned' {
+  const { kind, score } = readinessVerdict(answers)
+  if (feeling !== 'flat') return kind
+  return score === 0 && Object.keys(answers).length > 0 ? 'as_planned' : 'lighter'
+}
 
 export type ReadinessVerdict = { kind: 'lighter'; score: number; worst: number } | { kind: 'as_planned'; score: number; worst: number }
 

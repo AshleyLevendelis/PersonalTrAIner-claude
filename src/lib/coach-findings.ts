@@ -37,7 +37,7 @@ import { BODYWEIGHT_ADDED_OFFER_KG } from './bodyweight-progression'
 import { repRange } from './set-nudge'
 import { repsLookImpossible } from './set-plausibility'
 import { filterLoggableSets } from './session-derive'
-import { progressionSets } from './circuit-sets'
+import { isOwnNumber, progressionSets } from './circuit-sets'
 import { parseRestSeconds } from './session-duration'
 import { computeSessionPRs, readingFor, type PRRecord, type SessionPRHit } from './pr-engine'
 import { bestReadingOf, type BestReading } from './coach-voice'
@@ -266,6 +266,13 @@ const mayBePregnant = (p: PlanFacts) => isPregnant(p.profile) || !healthConditio
 /** EVERY MESSAGE THAT COULD ASK FOR A REP OR A KILO MORE ON A LIFT ASKS THIS FIRST: only the card's own number, comfortably. */
 const noPush = (p: PlanFacts, name: string) => mayBePregnant(p) || heldBack(p, name)
 
+/** A RUN IS THE LEGS' LIFT: a sore ankle, knee, hip or lower back, "Other", or a list not read, and nothing is said of its next step or its longest. */
+const RUN_JOINTS = ['ankle', 'knee', 'hip', 'lower_back_axial']
+const runHeldBack = (p: PlanFacts): boolean => {
+  const who = lifterContextOf(p.profile)
+  return mayBePregnant(p) || !who || who.flaggedJoints == null || who.otherInjury || who.flaggedJoints.some(j => RUN_JOINTS.includes(j))
+}
+
 const isCompound = (name: string) => /^tier[12]_compound$/.test(getExerciseEntry(name)?.mechanics_tier ?? '')
 const slugOf = (name: string) => getExerciseId(name)
 const finding = <K extends keyof FactData>(id: K, f: Omit<Finding, 'id' | 'data'> & { data: FactData[K] }): Finding => ({ id, ...f, data: f.data as unknown as Record<string, unknown> })
@@ -314,7 +321,9 @@ export async function afterFindings(p: PlanFacts, done: FinishedSession, o: { re
 
   const { reads, failed } = watched(given)
   const logs = progressionSets(done.logs.filter(l => l.date === today), profileId)
-  const setsOf = (ex: Exercise) => filterLoggableSets(logs, ex.id ?? getExerciseId(ex.name), ex.name).sort((a, b) => a.set_number - b.set_number)
+  // Bests are read off everything he lifted; the plan's session off its own sets, never his own workout's of the same lift.
+  const planLogs = logs.filter(l => !l.own && !isOwnNumber(l.set_number))
+  const setsOf = (ex: Exercise) => filterLoggableSets(planLogs, ex.id ?? getExerciseId(ex.name), ex.name).sort((a, b) => a.set_number - b.set_number)
   const work = (done.workout?.exercises ?? []).filter(e => getExerciseEntry(e.name)?.mechanics_tier !== 'primer' && setsOf(e).length > 0)
   const bests = bestsWorthSaying()
   const seen = await sessionFacts().catch(() => null)
@@ -925,7 +934,7 @@ const EASY_RUN_RPE = 4
  */
 function runAhead(p: PlanFacts, date: string, day: WorkoutDay): Finding | null {
   const a = day.plannedActivity
-  if (!a || !isRunDay(day) || !p.cardio || mayBePregnant(p)) return null
+  if (!a || !isRunDay(day) || !p.cardio || runHeldBack(p)) return null
   const runs = p.cardio.map(c => ({ date: c.date, minutes: c.minutes, activity: c.activity }))
   const stretch = walkRunOf(a.reason)
   const base = { kind: 'before' as const, forDate: date, subject: 'run' }
@@ -956,7 +965,7 @@ function ranLastWeek(p: PlanFacts, date: string): boolean {
 
 /** The run just done, where it is the longest he has logged in thirty days. */
 function runDone(p: PlanFacts, done: FinishedSession): Omit<Finding, 'kind' | 'forDate' | 'at'> | null {
-  if (!p.cardio || mayBePregnant(p) || (done.workout?.exercises.length ?? 0) > 0) return null
+  if (!p.cardio || runHeldBack(p) || (done.workout?.exercises.length ?? 0) > 0) return null
   const runs = p.cardio.filter(c => c.activity.trim().toLowerCase() === RUN_ACTIVITY.toLowerCase() && c.minutes > 0 && daysBetween(c.date, p.today) <= 30)
   const today = runs.filter(r => r.date === p.today).reduce((m, r) => Math.max(m, r.minutes), 0), before = runs.filter(r => r.date < p.today)
   const longest = before.reduce((m, r) => Math.max(m, r.minutes), 0)

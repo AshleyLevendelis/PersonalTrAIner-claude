@@ -9,6 +9,7 @@ import { TAB_BAR_HEIGHT_PX } from '@/components/BottomTabBar'
 import { useBottomDockHeight } from '@/hooks/useBottomDockHeight'
 import { useViewportInset } from '@/hooks/useViewportInset'
 import { useActiveSession } from '@/hooks/useActiveSession'
+import { useBackSteps } from '@/lib/back-closes'
 
 // ---------------------------------------------------------------------------
 // The post-onboarding app tour ("tap-to-learn").
@@ -351,10 +352,14 @@ export function AppTour({ profileId, armed, mealsPending = false, onRunningChang
     if (prev < 0) return
     const target = STEPS[prev]
     gateNode.current = null
-    if (activeTab !== target.tab) window.location.hash = tabHash(target.tab)
+    // The address, not the tab on screen: the phone's Back has already moved it by the time this runs.
+    if (window.location.hash !== tabHash(target.tab)) window.location.hash = tabHash(target.tab)
     setState({ status: 'active', step: prev, phase: 'info' })
     if (profileId) writeStored(profileId, String(prev))
-  }, [state, setStepSkipped, activeTab, profileId])
+  }, [state, setStepSkipped, profileId])
+
+  // THE PHONE'S BACK IS THE CARD'S OWN BACK, one stop at a time, and on the first card its Skip.
+  useBackSteps(running, () => { if (stepIndex === 0) finish(); else back() })
 
   // -- a nav stop is satisfied by the route actually changing ---------------
 

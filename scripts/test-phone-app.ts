@@ -152,6 +152,30 @@ await (async () => {
   await syncStepsFromHealth('p1', '2026-12-04', new Date(2026, 11, 4, 12))
   disconnectHealthSteps()
   check('switching it off clears the refusal too (nothing to say about a switch that is off)', !isHealthStepsRefused())
+
+  // WITH NO SIGNAL (the phone tester, 23 Dec 2026): the count was read and could not be saved, and Home said it could not
+  // be read. It is shown, owed, and sent when a later sync gets through, the day it belongs to included.
+  const { setSupabaseClient } = await import('../src/lib/supabase')
+  const saved = new Map<string, Record<string, unknown>>()
+  let up = false
+  const answer = async (data: unknown) => (up ? { data, error: null } : { data: null, error: { message: 'Failed to fetch' } })
+  setSupabaseClient({ from: () => ({
+    select: () => { const f: Record<string, unknown> = {}; const q = { eq: (c: string, v: unknown) => { f[c] = v; return q }, maybeSingle: () => answer(saved.get(String(f.date)) ?? null) }; return q },
+    upsert: (row: Record<string, unknown>) => ({ select: () => ({ single: () => { if (up) saved.set(String(row.date), { id: 'x', ...row }); return answer({ id: 'x', ...row }) } }) }),
+  }) } as never)
+  let counted = 7100
+  ;(globalThis as { __healthAdapterForTest?: HealthAdapter | null }).__healthAdapterForTest = { ...adapter, stepsBetween: async start => (start.getDate() === 4 ? 7100 : counted) }
+  await connectHealthSteps()
+  const wasError = console.error; console.error = () => {}
+  const w = await syncStepsFromHealth('p1', '2026-12-04', new Date(2026, 11, 4, 12))
+  console.error = wasError
+  check('no signal: "waiting" with the phone\'s own count, never "failed"', w.status === 'waiting' && w.row?.steps === 7100 && saved.size === 0, w)
+  up = true; counted = 900
+  const next = await syncStepsFromHealth('p1', '2026-12-05', new Date(2026, 11, 5, 9))
+  check('the next day, with a signal: today is saved, and so is the day that was owed', next.status === 'saved' && saved.get('2026-12-05')?.steps === 900 && saved.get('2026-12-04')?.steps === 7100, [...saved.values()])
+  saved.delete('2026-12-04')
+  counted = 950; await syncStepsFromHealth('p1', '2026-12-05', new Date(2026, 11, 5, 10))
+  check('...and it is owed no more', !saved.has('2026-12-04') && saved.get('2026-12-05')?.steps === 950, [...saved.values()])
   delete (globalThis as { __healthAdapterForTest?: unknown }).__healthAdapterForTest
 })()
 

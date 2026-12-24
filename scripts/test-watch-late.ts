@@ -12,6 +12,7 @@
 //   8. what the watch is told, and for how long; what a sign-out or a new plan would lose; when the watch has been heard out.
 // NOT PROVED: the screens and the link (verify:watch-joined).
 // ---------------------------------------------------------------------------
+import { readFileSync } from 'node:fs'
 const store = new Map<string, string>()
 const g = globalThis as unknown as Record<string, unknown>
 g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => { store.set(k, String(v)) }, removeItem: (k: string) => { store.delete(k) }, clear: () => store.clear(), key: (i: number) => [...store.keys()][i] ?? null, get length() { return store.size } }
@@ -268,9 +269,23 @@ console.log('\n7. A workout of his own, by the same rules')
   const plan = { id: 'hotel', name: 'Hotel', onDates: [MON], updatedAt: START, items: [{ kind: 'lift' as const, key: 'a', name: DB, exerciseId: getExerciseId(DB), sets: 3, reps: '8', weight: '20', restSeconds: 90 }] }
   reset({ workout_sessions: [session0()] }); saveOwnPlan(PID, plan, START); const a1 = mine(1, at(17, 20), { kg: 22, saw: { reps: 8, kg: 22 } }); queue(a1); await run()
   store.clear(); __resetForTests(); saveOwnPlan(PID, plan, START); queue(a1); await run()
-  check('7h. its record gone and the set sent again: ticked as it was, never logged twice', card() === '22x8 - -' && rows().join() === `${DB} 1: 22 x 8`, { card: card(), rows: rows() })
+  check('7h. its record gone and the set sent again: ticked as it was, never logged twice', card() === '22x8 - -' && rows().join() === `${DB} 51: 22 x 8`, { card: card(), rows: rows() })
   reset(before()); placed.placeWatchSet(a1, 2)
   check('7i. the plan\'s own set of the same lift is never taken for his workout\'s', placed.heldWatchIds(MON, [{ exercise_id: getExerciseId(DB), exercise_name: DB, set_number: 2 } as never]).length === 0 && placed.heldWatchIds(MON, [{ exercise_id: 'own:hotel:0', exercise_name: '', set_number: 2 } as never]).join() === a1.id)
+}
+
+console.log('\n7b. The plan\'s sets and his own workout\'s of the same lift, one day')
+{
+  const plan3 = [1, 2, 3].map(k => logged(SQUAT, k, 60, 8, at(18, k))), own3 = [51, 52, 53].map(k => logged(SQUAT, k, 30, 12, at(12, k - 50)))
+  reset({ workout_sessions: [session0()], exercise_set_logs: [...own3, ...plan3] })
+  queue(set(SQUAT, 3, at(18, 30), { saw: { reps: 8, kg: 60 } }))
+  let r = await run()
+  check('7i. the plan\'s three are in: one more is asked about, never put on a "set 4" the card never had', rows().length === 6 && /more sets than|every set was already logged/.test(says(r).join()), { says: says(r), rows: rows() })
+  reset({ workout_sessions: [session0()], exercise_set_logs: [...own3, ...plan3.slice(0, 2)] })
+  queue(set(SQUAT, 3, at(18, 30), { saw: { reps: 7, kg: 60 } }), { ...set(SQUAT, 0, at(18, 31), { effort: 'hard' }) })
+  r = await run()
+  const rpe = (k: number) => db.exercise_set_logs.find(l => l.set_number === k)?.rpe ?? null
+  check('7j. the plan\'s open set is filled, and how it felt is on the plan\'s last set, not his own workout\'s', rows().includes(`${SQUAT} 3: 60 x 7`) && rpe(3) != null && rpe(53) == null, { rows: rows(), plan: rpe(3), own: rpe(53) })
 }
 
 console.log('\n8. What the watch is told, and what would be lost')
@@ -318,8 +333,15 @@ console.log('\n9. When the watch has been heard out')
   check('9f. (today is the day after the day after)', getSessionDateContext(PID).date === TODAY)
   queue(set(SQUAT, 1, at(18), { saw: { reps: 8, kg: 60 } }), set('Zercher Squat', 1, at(18, 5), { saw: { reps: 8, kg: 40 } })); r = await asked(200)
   check('9g. a set from an earlier day still to be saved: not yet', r.v === false)
+  const revision = heard.watchHeardRevision()
   const waits = asked(3000); setTimeout(() => void run(), 250); r = await waits
   check('9h. ...true the moment it is in, one kept and said to him not holding it up', r.v === true && r.ms >= 240 && r.ms < 2000 && rows().length === 1 && session.waitingWatchSets().length === 1, { r, rows: rows() })
+  check('9i. ...and what the coach had read of those days is out of date, so it reads them again', heard.watchHeardRevision() > revision, [revision, heard.watchHeardRevision()])
+  // THE COACH ASKS IT, before it works anything out; a quiet turn never waits (its quiet still has to reach the server).
+  const chat = readFileSync('src/components/ChatAssistant.tsx', 'utf8').replace(/^\s*\/\/.*$/gm, ''), turnAt = chat.indexOf('coachTurnRef.current = async'), turn = chat.slice(turnAt, chat.indexOf('const coachReadKey = [', turnAt))
+  const asks = turn.search(/if \(!\(await watchCaughtUp\(profileId\)\) && !\(paused \|\| flagMode === 'quiet'\)\) return/), works = turn.indexOf('await coachTurn({')
+  check('9j. the coach\'s turn asks it before it reads the log, and a quiet turn does not wait', turnAt > 0 && asks > 0 && works > asks, [turnAt, asks, works])
+  check('9k. ...and its reading is keyed on it', /readKey: `\$\{coachReadKey\}\|\$\{watchHeardRevision\(\)\}`/.test(turn))
 }
 
 console.log(`\n${ran} checks ran.`)

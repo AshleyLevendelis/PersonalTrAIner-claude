@@ -15,6 +15,7 @@
 // something may have changed, and the facts are worked out again only when what they are made of did. A turn that finds
 // nothing new, every ten minutes, asks only what was said and whether they wrote.
 // ---------------------------------------------------------------------------
+import { isOwnNumber } from './circuit-sets'
 import { supabase } from './supabase'
 import {
   decide, detailOf, sentMessages, usualTimes, localParts, addDays, weekdayOf, daysBetween, isAnswered, OTHERS_PER_WEEK,
@@ -342,6 +343,8 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
   const todayRow = marks.get(today)
   const todayCardio = cardio.filter(c => c.date === today && plannedCardio(c))
   const todaysSets = sets.filter(l => l.date === today)
+  // THE PLAN'S SESSION IS JUDGED ON ITS OWN SETS: a workout of his own as well as it may hold the same lift (own-day.ts).
+  const planSets = todaysSets.filter(l => !l.own && !isOwnNumber(l.set_number))
   /** A lift's sessions with this phone's own sets of today in them: one may still be on its way to the database. */
   const historyWithToday = async (name: string) => {
     const rows = await base.log.history(name), id = getExerciseId(name)
@@ -349,7 +352,7 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
     const now = groupSetsBySession(historyRows(mine, profileId, { localDates: true, progression: true }))
     return now.length > 0 ? [...now, ...rows.filter(r => r.date !== today)] : rows
   }
-  const done = input.today.finished || !!todayRow?.finished_at || todayCardio.length > 0 || (!!day && allSetsIn(day, todaysSets))
+  const done = input.today.finished || !!todayRow?.finished_at || todayCardio.length > 0 || (!!day && allSetsIn(day, planSets))
   const reads = base.log.reads
 
   async function afterToday(): Promise<Finding[]> {
@@ -357,13 +360,13 @@ async function turn(input: CoachTurnInput, quietResult: (s: CoachTurnResult['sil
       || Math.max(0, ...[...todaysSets.map(l => l.completed_at), ...todayCardio.map(c => c.completed_at)].map(s => Date.parse(s ?? '') || 0))
     if (!(finishedAt > 0)) return []
     await refreshPRCacheFromDB(profileId)
-    const planned = !!day && day.exercises.some(e => todaysSets.some(l => !l.is_warmup && sameLift(l, e)))
+    const planned = !!day && day.exercises.some(e => planSets.some(l => !l.is_warmup && sameLift(l, e)))
     const workout = planned ? day : null
     // THE PLAN AS IT WILL STAND BY THE NEXT SESSION. After a testing week or a block's build-up those sets rewrite the weeks
     // ahead, and after any session the re-forecast does; the note goes in the same moment, so it asks the card of the plan
     // both will have written, or it names a number the next card does not.
     let planNow = workout && (currentWeek?.isCalibrationWeek || workout.exercises.some(e => e.calibration_ramp === 'block'))
-      ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, todaysSets.filter(l => !l.circuit), { liftEased: input.liftEased ?? (() => false), adaptationsKnown: input.adaptationsKnown }).next
+      ? planCalibrationAnchors(mesocycle, profile, liveWeek, workout.day, planSets.filter(l => !l.circuit), { liftEased: input.liftEased ?? (() => false), adaptationsKnown: input.adaptationsKnown }).next
       : mesocycle
     if (input.adaptationsKnown) {
       const { forecastFrom } = await import('./reforecast')

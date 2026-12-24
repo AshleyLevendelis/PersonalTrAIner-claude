@@ -5,7 +5,7 @@
  * WHAT THIS HOLDS:
  *   1. The signs: each one alone asks; none asks nothing; a signal not read never counts; missed and very hard sessions
  *      count together over the last seven days, by Home's own count.
- *   2. The decision: two worst answers, or 5 of 8, offers a lighter session; one bad answer alone is train as planned;
+ *   2. The decision: one tap, "A bit flat", offers a lighter session; in the chat, two worst things or 5 of 8; one alone is not;
  *      an answer not given counts as good.
  *   3. "Lighter": weights kept; the main lift loses at most one set and never goes under 2; the rest about 40% fewer;
  *      RPE capped at 7; prep untouched; only today changes; the "make it easier" mark is written, so its Undo works.
@@ -17,7 +17,7 @@
  * What a test cannot prove is that the screen DRAWS it and the chat USES it: that is verify:readiness.
  */
 import {
-  readinessSigns, missedOrHard, readinessVerdict, readinessSets, readinessLighterDay, planReadinessLighter, readinessFromWords,
+  readinessSigns, readinessReason, readinessDecision, missedOrHard, readinessVerdict, readinessSets, readinessLighterDay, planReadinessLighter, readinessFromWords,
   SIGNS_TO_ASK, WORST_TO_OFFER, SCORE_TO_OFFER,
 } from '../src/lib/readiness'
 import { readinessCoachLine, DAYS_AROUND_UNREAD } from '../src/lib/readiness-record'
@@ -81,8 +81,17 @@ check('a session rated 10 TODAY is not one of the last seven days', missedOrHard
 check('reps falling on a main lift ask', readinessSigns({ today: TODAY, days: clean, lifts: { Squat: [pt('2026-09-21', 100, 8), pt('2026-09-28', 100, 7), pt('2026-10-05', 100, 6)] } }).join() === 'reps_falling')
 check('a heavier set with fewer reps is progress, not a sign', readinessSigns({ today: TODAY, days: clean, lifts: { Squat: [pt('2026-09-21', 100, 8), pt('2026-09-28', 102.5, 7), pt('2026-10-05', 105, 6)] } }).length === 0)
 
+// THE LINE IS TRUE TO THE SIGN (his screenshot, 24 Dec 2026: "missed or felt like a 9 or 10" whichever it was).
+const Y = READINESS_WORDS.why
+const why = (days: typeof clean, more: Partial<Parameters<typeof readinessSigns>[0]> = {}) => readinessReason(readinessSigns({ today: TODAY, days, lifts: {}, ...more }), days, TODAY)
+check('two rated 9-10: tough sessions; two missed: stop-start; one of each: both', why(twoHard) === Y.tough_sessions && why(twoMissed) === Y.stop_start && why(missedAndHard) === Y.tough_and_stop_start, [why(twoHard), why(twoMissed), why(missedAndHard)])
+check('short nights and heart rate say themselves, one reason only, the body first', why(twoHard, { shortSleepRun: true, restingHrRaised: true }) === Y.short_sleep && why(twoHard, { restingHrRaised: true }) === Y.resting_hr)
+check('no line ever says "missed", or gives a number', Object.values(Y).every(w => !/miss|skip|\d/i.test(w) && w.length <= 40), Object.values(Y))
+
 // ---------------------------------------------------------------------------
-console.log('\n2. What the answers decide')
+console.log('\n2. What he says decides')
+check('the tap: "A bit flat" is a lighter day, "Good" is not', readinessDecision('flat', {}) === 'lighter' && readinessDecision('good', {}) === 'as_planned')
+check('...with his words: flat stands behind one bad night, and goes when he says he is good now', readinessDecision('flat', { sleep: 'poor' }) === 'lighter' && readinessDecision('flat', { energy: 'good' }) === 'as_planned' && readinessDecision('good', { sleep: 'poor' }) === 'as_planned' && readinessDecision(undefined, { sleep: 'poor', energy: 'low' }) === 'lighter')
 check('the thresholds: two worst, or 5 of 8', WORST_TO_OFFER === 2 && SCORE_TO_OFFER === 5)
 const v = (a: Parameters<typeof readinessVerdict>[0]) => readinessVerdict(a).kind
 check('all good: as planned', v({ sleep: 'good', energy: 'good', soreness: 'none', stress: 'low' }) === 'as_planned')
@@ -197,24 +206,24 @@ function fake(o: { mesocycle?: MesocycleWeek[]; quiet?: Partial<ReadinessLive['q
   f.live = build(o.mesocycle ?? plan())
   return f
 }
-const BAD = { sleep: 'poor', energy: 'low', soreness: 'some', stress: 'some' } as const
-const FINE = { sleep: 'good', energy: 'ok', soreness: 'none', stress: 'low' } as const
+const BAD = 'flat' as const
+const FINE = 'good' as const
 async function run() {
   const a = fake()
   const c = () => makeReadinessController(a.live)
   const due = await c().due()
-  check('signs (two missed this week) ask, with the reason in his terms', due.ask && due.intro.includes(READINESS_WORDS.why.missed_or_hard), due)
+  check('signs (two missed this week) ask, with a kind reason true to them', due.ask && due.reason === READINESS_WORDS.why.stop_start, due)
   const t = await c().answer(BAD)
-  check('two worst answers offer the lighter session, in the check-in\'s words', t.kind === 'offer' && t.saw === READINESS_WORDS.offerSaw, t)
+  check('ONE TAP, "A bit flat", offers the lighter session, with its list', t.kind === 'offer' && t.lines.length > 1 && t.lines.some(l => l.includes('→')), t)
   check('nothing is saved before the tap', a.saved.length === 0)
-  check('the answers are kept on this phone for today', safe(() => (a.remembered.at(-1) as { outcome: string }).outcome === 'offered'))
-  check('the coach is told the answers and that it was offered', c().coachLine().includes('sleep poor') && c().coachLine().includes('offered a lighter session'), c().coachLine())
+  check('the answer is kept on this phone for today', safe(() => { const r = a.remembered.at(-1) as { outcome: string; feeling?: string }; return r.outcome === 'offered' && r.feeling === 'flat' }), a.remembered.at(-1))
+  check('the coach is told the one answer and that it was offered', c().coachLine().includes('he feels "a bit flat"') && c().coachLine().includes('his own tap') && c().coachLine().includes('offered a lighter session'), c().coachLine())
   check('answered today: not asked again', !(await c().due()).ask)
   const r = t.kind === 'offer' ? await c().confirm(t.key) : null
   check('Apply saves the lighter session', !!r?.ok && a.saved.length === 1, r)
   const wed = a.saved[0]?.find(x => x.week_number === 5)?.days.find(d => d.day === 'Wednesday')
   check('...today (Wednesday) only, main lift 4 → 3, RPE 7', safe(() => wed!.exercises.find(e => e.tier === 'tier_1_primary')!.sets === 3 && /7/.test(wed!.exercises.find(e => e.tier === 'tier_1_primary')!.intensity ?? '') && !!wed!.lightened_today))
-  check('...and the coach is told he took it', c().coachLine().includes('he took the lighter session'))
+  check('...and the coach is told he took it, with the answer still there', c().coachLine().includes('he took the lighter session') && c().coachLine().includes('"a bit flat"'))
   check('Undo is offered for ten minutes', c().canUndo())
   const u = await c().undo()
   check('Undo puts the full session back', u.ok && JSON.stringify(a.saved.at(-1)!.find(x => x.week_number === 5)!.days.find(d => d.day === 'Wednesday')!.exercises.map(e => e.sets)) === JSON.stringify(dayFor('Wednesday').exercises.map(e => e.sets)), u)
@@ -237,7 +246,17 @@ async function run() {
 
   const fine = fake()
   const tf = await makeReadinessController(fine.live).answer(FINE)
-  check('one middling answer: train as planned, no card', tf.kind === 'as_planned' && fine.saved.length === 0, tf)
+  check('"Good": as planned, nothing offered or saved, and not asked again', tf.kind === 'as_planned' && fine.saved.length === 0 && !(await makeReadinessController(fine.live).due()).ask, tf)
+  check('...and the coach is told so', makeReadinessController(fine.live).coachLine().includes('he feels "good"; the app said to train as planned'), makeReadinessController(fine.live).coachLine())
+  const goodThen = await makeReadinessController(fine.live).fromChat('bit of a rough night')
+  check('...one bad thing said after "Good" is still a normal day', goodThen.kind === 'as_planned', goodThen)
+  const unanswered = fake()
+  makeReadinessController(unanswered.live).skip()
+  check('he started without answering: not asked again today, and the coach is told that', !(await makeReadinessController(unanswered.live).due()).ask && makeReadinessController(unanswered.live).coachLine().includes('no answer; he started his session without answering'), makeReadinessController(unanswered.live).coachLine())
+  const better = fake()
+  await makeReadinessController(better.live).answer(BAD)
+  const fresh = await makeReadinessController(better.live).fromChat('actually feeling great now, slept well')
+  check('"A bit flat" this morning, "feeling great now" in the chat: his words win', fresh.kind === 'as_planned', fresh)
 
   for (const [name, q] of [['paused', { paused: true }], ['pregnant', { pregnant: true }], ['a red flag', { redFlag: true }]] as const) {
     const qf = fake({ quiet: q })
@@ -277,6 +296,7 @@ async function run() {
   const oneBad = fake()
   const to = await makeReadinessController(oneBad.live).fromChat('bit of a rough night')
   check('the chat: one poor night alone is train as planned', to.kind === 'as_planned', to)
+  check('a day kept before 24 Dec 2026, with four answers, still reads', /sleep poor, energy low, soreness very sore, stress some; he took the lighter session/.test(readinessCoachLine({ date: TODAY, answers: { sleep: 'poor', energy: 'low', soreness: 'very', stress: 'some' }, outcome: 'applied', from: 'screen' }, TODAY)))
   check('a day not today is never the coach line', readinessCoachLine({ date: '2026-10-06', answers: { sleep: 'poor' }, outcome: 'offered', from: 'screen' }, TODAY) === '')
 
   // -------------------------------------------------------------------------
@@ -445,7 +465,8 @@ async function run() {
   check("...only before the session starts (idle, nothing logged)", /open=\{status === 'idle' && loggedWorkingToday === 0\}/.test(today))
   check('..."Something hurts" opens the one pain triage (the Tightness sheet at its hurt step)', /onHurts=\{\(\) => \{ setTightAtHurt\(true\); setTightOpen\(true\) \}\}/.test(today) && /startAtHurt=\{tightAtHurt\}/.test(today))
   const card = read('src/components/exercise/ReadinessCheckin.tsx')
-  check('the card asks the controller whether to ask (never on its own)', /readiness\.due\(\)/.test(card) && /if \(closed \|\| \(!intro && !landed\)\) return null/.test(card))
+  check('the card asks the controller whether to ask (never on its own)', /readiness\.due\(\)/.test(card) && /if \(closed \|\| \(reason === null && !landed\)\) return null/.test(card))
+  check('one question on it, never a set of them, and starting without answering is kept', !/READINESS_QUESTIONS|radiogroup/.test(card) && /if \(wasOpen\.current && !open && asking\.current\) readiness\.skip\(\)/.test(card))
   check('the card applies through the controller', /readiness\.confirm\(trial\.key\)/.test(card) && /readiness\.undo\(\)/.test(card))
   const fn = read('supabase/functions/chat-gemini/index.ts')
   check("the coach's tool is declared and is a courier (no server write)", /name: "propose_readiness_lighter"/.test(fn) && /kind: "propose_readiness_lighter",\s*rawArgs: \{ origin_verbatim_quote: args\.origin_verbatim_quote \}/.test(fn))

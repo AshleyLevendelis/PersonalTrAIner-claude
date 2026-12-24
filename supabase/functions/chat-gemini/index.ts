@@ -941,7 +941,7 @@ const toolDeclarations = [
   {
     name: "propose_readiness_lighter",
     description:
-      "PROPOSES a lighter session TODAY when he tells you he is run down today (his ruling 15 Dec 2026, \"When signs look off\"): slept badly, knackered, legs wrecked, stressed. Does NOT apply anything: THE APP reads how he feels from HIS OWN message (and any check-in he tapped this morning) and decides, the Exercise check-in's own rule: two bad answers together, or a flat picture overall, gets the offer (main lift kept at its weight, fewer sets on the rest, effort capped at RPE 7); one bad night alone is train as planned, said in the app's words. Never name the change yourself or promise one. Something HURTING is not this tool (the pain questions, §3a). TODAY only: a lasting change is propose_volume_change, ongoing.",
+      "PROPOSES a lighter session TODAY when he tells you he is run down today (his ruling 15 Dec 2026, \"When signs look off\"): slept badly, knackered, legs wrecked, stressed. Does NOT apply anything: THE APP reads how he feels from HIS OWN message (and any \"A bit flat\" he tapped on Exercise today) and decides: two things off together, or a flat picture overall, gets the offer (main lift kept at its weight, fewer sets on the rest, effort capped at RPE 7); one bad night alone is train as planned, said in the app's words. Never name the change yourself or promise one. Something HURTING is not this tool (the pain questions, §3a). TODAY only: a lasting change is propose_volume_change, ongoing.",
     parameters: {
       type: "object",
       properties: {

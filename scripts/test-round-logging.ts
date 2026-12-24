@@ -104,7 +104,7 @@ console.log('\n4. It reaches the places she looked')
   check('the coach is sent cardio history', /cardio_log_history: cardioLogHistory/.test(chat), null)
   const week = strip(readFileSync('src/hooks/useTrainingWeek.ts', 'utf8'))
   check('the week counts a cardio log as work done',
-    /cardioLogs\?\.length \?\? 0\) > 0/.test(week), null)
+    /\(dashboardDay\?\.cardioLogs \?\? \[\]\)\.some\(countsAsSessionLog\)\) return 'done'/.test(week), null)
 
   // AND IT MUST NOT INVENT THE EFFORT. saveCardioLog demands an RPE; the app
   // cannot know one, so the sheet asks. A prefilled RPE would be the app

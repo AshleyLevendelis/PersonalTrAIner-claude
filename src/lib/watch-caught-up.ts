@@ -16,6 +16,7 @@ import { getSessionDateContext } from './dev-clock'
 let inboxReadFor: string | null = null
 let saving = false
 const looked = new Set<string>()
+let runs = 0
 
 /** The bridge: everything the watch had sent is taken and applied for this profile (or this phone has no link to a watch). */
 export function noteWatchInboxRead(profileId: string): void { inboxReadFor = profileId }
@@ -23,8 +24,12 @@ export function noteWatchInboxRead(profileId: string): void { inboxReadFor = pro
 /** The late saver: null as it begins; the sets it looked at once it is done (what it kept, it has said). */
 export function noteLateRun(ids: readonly string[] | null): void {
   saving = ids == null
+  if (ids?.length) runs++
   for (const id of ids ?? []) looked.add(id)
 }
+
+/** Changes whenever late sets have been looked at: what was read of those days before is out of date. */
+export const watchHeardRevision = (): number => runs
 
 const heardOut = (profileId: string): boolean => {
   if (inboxReadFor !== profileId || saving) return false

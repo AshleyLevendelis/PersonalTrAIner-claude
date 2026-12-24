@@ -499,7 +499,7 @@ export function ToolsTab({ profileId, exercisePlan, mesocycle, liveWeek, equipme
           date={todayDate}
           day={week.days.find(d => d.date === todayDate)}
           session={todaysSession}
-          workingSetsToday={setLogs.filter(l => !l.is_warmup && !l.circuit && (l.drop_index ?? 0) === 0).length}
+          workingSetsToday={setLogs.filter(l => !l.is_warmup && !l.circuit && !l.own && (l.drop_index ?? 0) === 0).length}
           onChanged={() => { week.refresh(); onLogsUpdated?.() }}
         />
       )}

@@ -217,6 +217,9 @@ async function main() {
     usual(); log(MO(6), BENCH, at(82.5, 8, 7, 7))
     check('no earlier record: a first log is not a best', !one(await after(MO(6)), 'new_best'))
     check('pregnant, or the health list not read: not raised', !one(await after(MO(6), { done: { prBaseline: base }, who: person({ health_conditions: ['pregnancy'] }) }), 'new_best') && !one(await after(MO(6), { done: { prBaseline: base }, who: person({ [HEALTH_NOT_READ]: true } as never) }), 'new_best'))
+    usual(); log(MO(6), BENCH, at(80, 8, 8, 3))
+    const third = allSets().filter(l => l.date === MO(6)), withThird = (n: number) => after(MO(6), { done: { logs: third.map(l => (l.set_number === 3 ? { ...l, set_number: n } : l)) } })
+    check('his own workout\'s set of the same lift that day is not the plan\'s last set (as the plan\'s third it is)', !!one(await withThird(3), 'short_set') && !one(await withThird(51), 'short_set'), [one(await withThird(3), 'short_set'), one(await withThird(51), 'short_set')])
     usual(); log(MO(6), BENCH, at(82.5, 8, 7, 7), { circuit: true })
     check('a circuit station is not one', !one(await after(MO(6), { done: { prBaseline: base } }), 'new_best'))
     usual(); log(MO(6), DB, at(26, 10, 9, 9)); log(MO(6), BENCH, at(82.5, 8, 7, 7))
@@ -613,14 +616,18 @@ async function main() {
     const walkRun = (rounds: number, run: string) => ({ activity: 'Walk-run', duration: 25, targetRpe: 4, reason: `${rounds} rounds: run ${run}, walk 90 seconds.` })
     const runs = M.map(w => ({ ...w, days: w.days.map(d => (d.day === 'Tuesday' ? { ...d, focus: w.week_number < 7 ? 'Walk-run' : 'Run', exercises: [], plannedActivity: w.week_number < 6 ? walkRun(6, '2 minutes') : w.week_number === 6 ? walkRun(5, '3 minutes') : { activity: 'Run', duration: 20, targetRpe: 4 } } : d)) })) as unknown as MesocycleWeek[]
     const TU = (w: number) => dateOf(w, 'Tuesday')
-    const ahead = async (w: number, cardio: PlanFacts['cardio']) => { const on = addDays(TU(w), -1); return (await beforeFindings(facts(runs, on, person(), { cardio }), { days: { ...daysHeld(runs, on), [TU(w)]: runs.find(x => x.week_number === w)!.days[1] }, recentSets: [] })).find(f => f.id === 'run_ahead') }
+    const ahead = async (w: number, cardio: PlanFacts['cardio'], who = person()) => { const on = addDays(TU(w), -1); return (await beforeFindings(facts(runs, on, who, { cardio }), { days: { ...daysHeld(runs, on), [TU(w)]: runs.find(x => x.week_number === w)!.days[1] }, recentSets: [] })).find(f => f.id === 'run_ahead') }
     const did = (w: number, activity = 'Walk-run', minutes = 25) => ({ date: TU(w), activity, minutes })
     const longer = await ahead(6, [did(5)]), same = await ahead(5, [did(4)]), unrun = await ahead(6, [])
     check('a walk-run whose running stretch grows is said, one the same as last week\'s is not, and neither is one after no runs', /3 minutes/.test(said(longer, addDays(TU(6), -1)) ?? '') && /2 minutes/.test(said(longer, addDays(TU(6), -1)) ?? '') && !same && !unrun, [said(longer, addDays(TU(6), -1)), same, unrun])
     const firstRun = await ahead(7, [did(5), did(6)]), ranBefore = await ahead(7, [did(5), did(6, 'Run', 30)])
     check('the first run with no walking in it is said as that, unless he has already run one', /no walk(?:ing| breaks)/i.test(said(firstRun, addDays(TU(7), -1)) ?? '') && !ranBefore, [said(firstRun, addDays(TU(7), -1)), ranBefore])
-    const ran = async (minutes: number, before_: number[]) => (await afterFindings(facts(runs, TU(7), person(), { cardio: [...before_.map((m, i) => ({ date: addDays(TU(7), -3 * (i + 1)), activity: 'Run', minutes: m })), did(7, 'Run', minutes)] }), finished(runs, TU(7), { workout: runs[6].days[1], logs: [] }), {})).find(f => f.id === 'run_done')
+    const ran = async (minutes: number, before_: number[], who = person()) => (await afterFindings(facts(runs, TU(7), who, { cardio: [...before_.map((m, i) => ({ date: addDays(TU(7), -3 * (i + 1)), activity: 'Run', minutes: m })), did(7, 'Run', minutes)] }), finished(runs, TU(7), { workout: runs[6].days[1], logs: [] }), {})).find(f => f.id === 'run_done')
     check('the longest run in a month is said after it, with the next one; a shorter one, or the first ever, is not', /44 minutes/.test(said(await ran(44, [40]), TU(7)) ?? '') && !(await ran(38, [40])) && !(await ran(44, [])), said(await ran(44, [40]), TU(7)))
+    const sore = (injuries: string[] | null) => ({ ...person(), injuries }) as unknown as ReturnType<typeof person>
+    const quietRuns = await Promise.all([['ankles'], ['knees'], ['hips'], ['lower_back'], ['a sore foot'], null].map(async i => [i, !(await ahead(6, [did(5)], sore(i))), !(await ran(44, [40], sore(i)))]))
+    check('a sore leg or lower back, "Other", or a list not read: nothing is said of the next step up in running or the longest run', quietRuns.every(r => r[1] && r[2]), quietRuns)
+    check('...a sore wrist does not quiet a run', !!(await ahead(6, [did(5)], sore(['wrists']))) && !!(await ran(44, [40], sore(['wrists']))))
 
     // THE PLAN'S END, from the lifts he did in it.
     blockLog(); log(FR(13), SQUAT, at(112.5, 5, 5, 5))

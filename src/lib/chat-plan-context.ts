@@ -310,7 +310,7 @@ export function summariseTodayWork(input: {
 
   const extra = new Map<string, ExerciseSetLog[]>()
   for (const l of logs) {
-    if (claimed.has(l) || l.is_warmup || l.circuit || isDropRow(l)) continue
+    if (claimed.has(l) || l.is_warmup || l.circuit || l.own || isDropRow(l)) continue
     extra.set(l.exercise_name, [...(extra.get(l.exercise_name) ?? []), l])
   }
   const added = [...extra.entries()].map(([name, rows]) => ({ name, setsLogged: rows.length, logged: rows.map(describeLoggedSet).join(', ') }))

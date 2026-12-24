@@ -17,7 +17,7 @@ import type { UserProfile } from './types'
 import type { SaveSetInput } from './set-log-store'
 import type { ExerciseSetLog } from './types'
 import { doneNumbers, type WatchSet } from './watch-session'
-import { heldAlready, onItsRow, placedWatchSet, placeWatchSet, rowForWatchSet, rowToUndo, watchSetTime } from './watch-placed'
+import { IN_LOG, heldAlready, onItsRow, placedWatchSet, placeWatchSet, rowForWatchSet, rowToUndo, watchSetTime } from './watch-placed'
 import { readReps, readWeight, type OwnWorkout } from './own-workout'
 import { type OwnPlan, workoutFromPlan, ownPlanHardStop } from './own-workout-plans'
 import { tickOwnSet } from './own-workout-tick'
@@ -81,7 +81,7 @@ export function ownWatchSetStep(s: WatchSet, ctx: OwnWatchCtx): OwnWatchStep {
   if (row == null) return { done: false, why: 'full' }
   const did = doneNumbers(s), kg = did.kg ?? readWeight(item.sets[row - 1].weight) ?? 0, reps = did.reps ?? readReps(item.sets[row - 1].reps)
   // ...or in the day's log, when this phone's own record of it has gone: ticked as it was, never logged again.
-  const logged = { ...s, exerciseId: item.exerciseId, id: `log:${s.id}` }
+  const logged = { ...s, exerciseId: item.exerciseId, id: `${IN_LOG}${s.id}` }
   const ticked = (l: ExerciseSetLog) => l.exercise_id === item.exerciseId && item.sets.some(x => x.done && x.setNumber === l.set_number)
   if (ctx.logs && heldAlready(logged, ctx.logs.filter(l => !ticked(l)), reps, kg)) {
     placeWatchSet(s, row)

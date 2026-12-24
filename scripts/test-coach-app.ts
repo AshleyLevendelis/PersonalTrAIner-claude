@@ -115,6 +115,10 @@ async function main() {
   const gapSaid = async (seed: Record<string, FakeRow[]>, over: Partial<CoachTurnInput> = {}) => { world({}, seed); return (await turn({ effortGap: gap, ...over })).after.some(f => f.id === 'easy_ran_hard') }
   check('4a. a set still to do: not done', !(await gapSaid({ exercise_set_logs: [set(1)] })))
   check('4b. the last planned set logged: done, without Finish', await gapSaid({ exercise_set_logs: [set(1), set(2)] }))
+  // As well as the plan's session, his own workout held the same lift (its sets are numbered from 51).
+  const own = (n: number): FakeRow => ({ ...set(n), set_number: 50 + n, id: `o${n}` })
+  check('4b2. one planned set and two of his own workout\'s of that lift: the plan\'s session is not done', !(await gapSaid({ exercise_set_logs: [set(1), own(1), own(2)] })))
+  check('4b3. ...and none planned: not done either', !(await gapSaid({ exercise_set_logs: [own(1), own(2)] })))
   check('4c. the planned cardio logged: done', await gapSaid({ cardio_logs: [cardio('Walk-run')] }))
   check('4d. a walk that was not the plan: not done', !(await gapSaid({ cardio_logs: [cardio('Dog walk')] })))
   check('4e. finished with sets left: done', await gapSaid({ exercise_set_logs: [set(1)], workout_sessions: [{ id: 'w1', profile_id: PID, date: TODAY, finished_at: at('11:00') }] }))

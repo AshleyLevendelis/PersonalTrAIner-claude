@@ -109,6 +109,8 @@ export interface TimersValue {
   currentPhase: RoundPhase
   phaseRemainingMs: number | null
   isRoundComplete: boolean
+  /** When the round or the countdown now finished reached its end (ms); null while one runs, or with none. */
+  endedAtMs?: number | null
   /** Ms of the round run so far on its own anchor (countdown included, pauses not): what roundsDoneAt reads. 0 with no round. */
   roundElapsedMs: number
   /**
@@ -646,6 +648,7 @@ export function TimersProvider({ profileId, children }: { profileId: string | un
     currentPhase: roundState?.currentPhase ?? record.currentPhase,
     phaseRemainingMs: roundState?.phaseRemainingMs ?? null,
     isRoundComplete: roundState?.isComplete ?? false,
+    endedAtMs: (roundState?.isComplete || isCountdownDone) && record.endedAtIso ? Date.parse(record.endedAtIso) : null,
     roundElapsedMs,
     endRoundEarly,
     roundTally: record.mode === 'round' ? (record.roundTally ?? 0) : 0,

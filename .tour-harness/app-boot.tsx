@@ -44,6 +44,7 @@ import { isExternallyLoaded } from '@/lib/load-prescription'
 
 const PROFILE_ID = '00000000-0000-4000-8000-00000000b007'
 const USER_ID = '00000000-0000-4000-8000-0000000000a1'
+const OTHER_PERSON = sessionStorage.getItem('harness_user')
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 // ?plan-today: the plan began TODAY (an INPUT: when he finished setup), his live test of 14 Nov 2026, so the days of this
 // Monday-to-Sunday week before it are before the plan. verify:live-test-nov14.
@@ -121,6 +122,8 @@ const PAUSED_DAYS_AGO = new URLSearchParams(location.search).has('paused-days-ag
 // ?clear-storage: a phone with nothing kept from an earlier visit, wiped HERE, before anything of the app's runs, so a
 // page the driver just left cannot write into it afterwards.
 if (new URLSearchParams(location.search).has('clear-storage')) { try { localStorage.clear() } catch { /* none */ } }
+// ?second-phone: the same account on a phone that holds nothing of its own, only what the server kept (an INPUT; ?persist).
+if (new URLSearchParams(location.search).has('second-phone')) for (const k of Object.keys(localStorage)) if (!k.startsWith('harness_')) localStorage.removeItem(k)
 // ?drop-boot: the copy of the app kept on the phone is gone, removed HERE before the app runs (an INPUT). Removed from the
 // page before instead, the page still open could write it back on its way out (verify:app-boot, 3 runs in 14, 4 Dec 2026).
 if (new URLSearchParams(location.search).has('drop-boot')) { try { localStorage.removeItem('fitplan_boot_v1') } catch { /* none */ } }
@@ -175,7 +178,7 @@ if (STALE_OFFER) {
 }
 try {
   // Returning, not new: this phone already knows whose profile it holds, and has seen the tour.
-  if (!FRESH_PHONE) localStorage.setItem('fitplan_profile_id', PROFILE_ID)
+  if (!FRESH_PHONE && !OTHER_PERSON) localStorage.setItem('fitplan_profile_id', PROFILE_ID)
   localStorage.setItem(`fitplan_tour_v1:${PROFILE_ID}`, 'done')
   localStorage.setItem('fitplan_last_tab', 'dashboard')
 } catch { /* a page without storage boots as a new phone, which a driver will see */ }
@@ -548,15 +551,30 @@ if (new URLSearchParams(location.search).has('keep-logs')) {
 
 // The plan goes in through the app's own writer (so the rows are the shape the app stores), with no delay: the
 // fixture is being laid down, not timed. ?slow is applied to the reads the app makes once it boots.
-const fake = makeFakeSupabase(db, { session: { user: { id: USER_ID, email: null } } }) as never
+// ?persist (23 Dec 2026, verify:own-day): the database outlives the page, as his does, so a driver can close the app after
+// a set and open it again, or open it next month. Kept in the browser's own storage on the way out and read back here.
+const params = new URLSearchParams(location.search)
+const HELD_DB = 'harness_db'
+const held = params.has('persist') ? localStorage.getItem(HELD_DB) : null
+if (held) { for (const t of Object.keys(db)) delete db[t]; Object.assign(db, JSON.parse(held)) }
+const holdDb = () => { try { localStorage.setItem(HELD_DB, JSON.stringify(db)) } catch (e) { console.warn('the harness could not keep its database', e) } }
+if (params.has('persist')) { window.addEventListener('pagehide', holdDb); setInterval(holdDb, 250) }
+// ?email: he has saved an email, so he can sign out (an INPUT).
+const EMAIL = params.get('email')
+// harness_user (sessionStorage, so a sign-out's clearing leaves it): somebody else is signed in on this phone from the next
+// load (verify:sign-out-push). Their login owns nothing here.
+const SIGNED_IN = OTHER_PERSON ? { id: OTHER_PERSON, email: null } : { id: USER_ID, email: EMAIL }
+const fake = makeFakeSupabase(db, { session: { user: SIGNED_IN } }) as never
 setSupabaseClient(makeFakeSupabase(db, { session: { user: { id: USER_ID, email: null } }, slowMs: 0, alwaysUp: true }) as never)
 void (async () => {
 const { saveMesocycle } = await import('@/lib/mesocycle-persistence')
-await saveMesocycle(PROFILE_ID, storedWeeks, created)
+if (!held) await saveMesocycle(PROFILE_ID, storedWeeks, created)
 setSupabaseClient(fake)
 ;(window as unknown as Record<string, unknown>).__fakeDb = db
 // THE PHONE APP'S BACK (verify:phone-back): window.__ptBack, as main.tsx installs it in the phone app.
 ;(await import('@/lib/back-closes')).installPhoneBack()
+// A phone signed out of with no way to say so gives up its address on opening and when the signal is back, as main.tsx.
+;(await import('@/lib/push-keys')).watchOwedPush()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

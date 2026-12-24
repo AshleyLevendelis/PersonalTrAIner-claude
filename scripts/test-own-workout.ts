@@ -45,20 +45,20 @@ const check = (name: string, ok: boolean, detail: unknown = '') => {
   else { failures++; console.log(`  FAIL: ${name} ${JSON.stringify(detail)}`) }
 }
 
-console.log('\n1. Set numbers run on after the day\'s')
-check('nothing on the day: set 1', nextOwnSetNumber([], { sets: [] }) === 1)
-check('the plan logged sets 1-3 of this lift today: his own starts at 4', nextOwnSetNumber([1, 2, 3], { sets: [] }) === 4)
-check('a gap is never filled (sets 1 and 5 taken): 6', nextOwnSetNumber([1, 5], { sets: [] }) === 6, nextOwnSetNumber([1, 5], { sets: [] }))
-check('his own sets count too: taken [2], his [3, 4]: 5', nextOwnSetNumber([2], { sets: [{ setNumber: 3, weight: '', reps: '', done: true }, { setNumber: 4, weight: '', reps: '', done: false }] }) === 5)
+console.log('\n1. His own sets have a band of numbers of their own, 51 to 100, clear of the plan\'s and of a circuit\'s (23 Dec 2026)')
+check('nothing on the day: 51', nextOwnSetNumber([], { sets: [] }) === 51)
+check('the plan logged sets 1-3 of this lift today: his own still starts at 51, so the plan\'s 4th set keeps its number', nextOwnSetNumber([1, 2, 3], { sets: [] }) === 51)
+check('a gap is never filled (51 and 55 taken): 56', nextOwnSetNumber([51, 55], { sets: [] }) === 56, nextOwnSetNumber([51, 55], { sets: [] }))
+check('sets not saved yet count too: taken [51], his [52, 53]: 54', nextOwnSetNumber([51], { sets: [{ setNumber: 52, weight: '', reps: '', done: true }, { setNumber: 53, weight: '', reps: '', done: false }] }) === 54)
 const fresh = newOwnLift('Barbell Bench Press', 'barbell-bench-press', [1, 2])
-check('a new lift starts with ONE empty set, numbered after the day\'s', fresh.sets.length === 1 && fresh.sets[0].setNumber === 3 && fresh.sets[0].weight === '' && !fresh.sets[0].done, fresh.sets)
+check('a new lift starts with ONE empty set, numbered in his own band', fresh.sets.length === 1 && fresh.sets[0].setNumber === 51 && fresh.sets[0].weight === '' && !fresh.sets[0].done, fresh.sets)
 check('...and the default rest', fresh.restSeconds === OWN_DEFAULT_REST && OWN_DEFAULT_REST === 90)
 
 console.log('\n2. Another set')
 const typed = { ...fresh, sets: [{ ...fresh.sets[0], weight: '60', reps: '8', done: true }] }
 const more = withAnotherSet(typed, [1, 2])
-check('another set is the next number, filled with the last one\'s numbers, not done', more.sets.length === 2 && more.sets[1].setNumber === 4 && more.sets[1].weight === '60' && more.sets[1].reps === '8' && !more.sets[1].done, more.sets)
-check('...and the one before it is untouched', more.sets[0].done && more.sets[0].setNumber === 3)
+check('another set is the next number, filled with the last one\'s numbers, not done', more.sets.length === 2 && more.sets[1].setNumber === 52 && more.sets[1].weight === '60' && more.sets[1].reps === '8' && !more.sets[1].done, more.sets)
+check('...and the one before it is untouched', more.sets[0].done && more.sets[0].setNumber === 51)
 
 console.log('\n3. What can be saved')
 check('60 x 8 saves', setIsSavable({ weight: '60', reps: '8' }))
@@ -115,7 +115,7 @@ const started = workoutFromPlan(push, '2026-11-26', 'live', '2026-11-26T07:00:00
 const sl = started.items[0]
 check('started: named as saved, from the plan, live', started.name === 'Push' && started.planId === 'push' && started.mode === 'live' && started.date === '2026-11-26')
 check('...4 sets with his weight and the FIRST number of his reps in the boxes, nothing done', sl.kind === 'lift' && sl.sets.length === 4 && sl.sets.every(x => x.weight === '60' && x.reps === '6' && !x.done), sl)
-check('...numbered after the day\'s sets 1 and 2: 3, 4, 5, 6', sl.kind === 'lift' && sl.sets.map(x => x.setNumber).join() === '3,4,5,6', sl.kind === 'lift' ? sl.sets.map(x => x.setNumber) : null)
+check('...numbered in his own band, whatever the plan has logged: 51 to 54', sl.kind === 'lift' && sl.sets.map(x => x.setNumber).join() === '51,52,53,54', sl.kind === 'lift' ? sl.sets.map(x => x.setNumber) : null)
 check('...his rest, and the cardio with its minutes and no effort chosen', sl.kind === 'lift' && sl.restSeconds === 120 && started.items[1].kind === 'cardio' && started.items[1].minutes === '20' && started.items[1].effort === null)
 check('reps with no number ("AMRAP") leave the box empty', workoutFromPlan({ ...push, items: [{ ...bench, reps: 'AMRAP' }] }, '2026-11-26', 'live', '', () => []).items[0].kind === 'lift' && (workoutFromPlan({ ...push, items: [{ ...bench, reps: 'AMRAP' }] }, '2026-11-26', 'live', '', () => []).items[0] as { sets: { reps: string }[] }).sets[0].reps === '')
 
@@ -180,4 +180,4 @@ console.log('\n8. The plan\'s hard stops hold on his own workout (his ruling 28 
 
 console.log(`\n${ran} checks ran.`)
 if (failures > 0) { console.log(`${failures} FAILED`); process.exit(1) }
-console.log('Your own workout: numbered after the day, filled from the last set, saved only when it reads.')
+console.log('Your own workout: numbered in a band of its own, filled from the last set, saved only when it reads.')

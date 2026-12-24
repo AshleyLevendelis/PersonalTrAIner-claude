@@ -7,6 +7,7 @@ import { AppearanceProvider } from '@/hooks/useAppearance'
 import { AppErrorBoundary } from '@/components/AppErrorBoundary'
 import { installChunkReload } from '@/lib/chunk-reload'
 import { resumeTesterLogAtStart } from '@/lib/tester-log'
+import { watchOwedPush } from '@/lib/push-keys'
 
 // Stamp the appearance attributes onto <html> BEFORE the first render, so a
 // non-default theme/accent never flashes the default one on a cold load.
@@ -69,6 +70,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator && !inPhoneApp) {
 // THE PHONE APP'S NOTIFICATIONS (23 Nov 2026): listen as early as possible, so a tap that started the app still opens
 // the tab it names. The plugin itself is loaded by a dynamic import inside native-push.ts.
 if (inPhoneApp) void import('./lib/native-push').then(m => m.listenForNativePush()).catch(() => {})
+// The last person's notifications leave this phone with them, even when they signed out with no signal (push-keys.ts).
+watchOwedPush()
 // THE COACH'S LISTEN BUTTON ON ANDROID (his device test, 29 Nov 2026, W4): the web view has no voice of its own, so the
 // phone's text-to-speech stands in for it (native-speech.ts).
 // THE PHONE'S BACK (B4, the lead's review): the native shell asks the page what Back should do (back-closes.ts).

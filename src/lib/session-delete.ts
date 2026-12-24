@@ -4,6 +4,7 @@ import { workingSetCount } from './session-delete-words'
 import { waitingWatchSets } from './watch-session'
 import type { CircuitSetMark } from './circuit-score'
 import { getAppNow, getLocalDateString } from './dev-clock'
+import { type OwnWorkout, releaseOwnSets, saveOwnWorkout } from './own-workout'
 
 // ---------------------------------------------------------------------------
 // A WHOLE LOGGED SESSION CAN BE DELETED, WITH UNDO — his ruling 29 Nov 2026, "Delete, with Undo".
@@ -36,6 +37,8 @@ export interface DeletedSession {
   working: number
   /** Which of them a circuit's score had logged (circuit-day.ts): handed back with them. */
   circuitMarks?: { id: string; marks: CircuitSetMark[] }[]
+  /** His own workouts whose sets went with it, as they stood (own-workout.ts releaseOwnSets). */
+  own?: OwnWorkout[]
 }
 
 export type SessionDeleteResult =
@@ -84,9 +87,10 @@ export async function deleteLoggedSession(userId: string, sessionId: string): Pr
     return { ok: false, reason: HALF_DONE, partial: deleted }
   }
   sessionRowsChanged(userId, date, 'forget')
+  const own = releaseOwnSets(userId, date)
   const m = await circuitDay()
   await noteForCoach(userId, date, false)
-  return { ok: true, deleted: { ...deleted, ...(m ? { circuitMarks: m.releaseMarksOn(userId, date) } : {}) } }
+  return { ok: true, deleted: { ...deleted, ...(own.length > 0 ? { own } : {}), ...(m ? { circuitMarks: m.releaseMarksOn(userId, date) } : {}) } }
 }
 
 /** So the coach does not ask after a session they deleted on purpose; a failure here never fails the delete. */
@@ -138,6 +142,7 @@ export async function restoreLoggedSession(d: DeletedSession): Promise<{ ok: tru
   const ok = await putBackMissing(d, { sessionToo: true })
   if (ok) {
     sessionRowsChanged(d.userId, d.date, 'restore', d.sets)
+    for (const w of d.own ?? []) saveOwnWorkout(d.userId, w)
     if (d.circuitMarks?.length) (await circuitDay())?.restoreMarks(d.userId, d.circuitMarks)
     await noteForCoach(d.userId, d.date, true)
   }

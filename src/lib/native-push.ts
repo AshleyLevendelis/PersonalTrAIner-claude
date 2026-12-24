@@ -20,6 +20,8 @@
 import { supabase } from './supabase'
 import { getLocalDateString } from './dev-clock'
 import { noteTapped } from './notification-tap'
+import { FORGET_KEY, NATIVE_LINK_KEY as LINK_KEY, NATIVE_TOKEN_KEY as TOKEN_KEY } from './push-keys'
+import { settleOwedPush } from './push-release'
 
 export const FCM_PREFIX = 'fcm:'
 /** The Android notification channel every coach message goes to. The server names the same id. */
@@ -60,7 +62,7 @@ export function inPhoneApp(): boolean {
 
 let realAdapter: Promise<NativePushAdapter | null> | null = null
 
-function adapter(): Promise<NativePushAdapter | null> {
+export function nativePushAdapter(): Promise<NativePushAdapter | null> {
   const fake = (globalThis as { __nativePushForTest?: NativePushAdapter | null }).__nativePushForTest
   if (fake !== undefined) return Promise.resolve(fake)
   if (!inAndroidApp()) return Promise.resolve(null)
@@ -105,8 +107,6 @@ function adapter(): Promise<NativePushAdapter | null> {
 
 // --- The token this phone gave, kept on the phone -------------------------------------------
 
-const TOKEN_KEY = 'native-push-token-v1'
-const LINK_KEY = 'native-push-link-v1'
 
 function memoGet(k: string): string | null {
   try { return localStorage.getItem(k) } catch { return null }
@@ -131,7 +131,7 @@ export type NativePushState = 'on' | 'off' | 'blocked' | 'unsupported'
 
 /** "On" only when the phone allows it AND this phone has a token it saved: never "on" over nothing. */
 export async function nativePushState(): Promise<NativePushState> {
-  const a = await adapter()
+  const a = await nativePushAdapter()
   if (!a) return 'unsupported'
   let perm: NativePermission
   try { perm = await a.checkPermission() } catch { return 'unsupported' }
@@ -143,14 +143,16 @@ export type NativeTurnOnOutcome = 'on' | 'blocked' | 'unsupported' | 'failed'
 
 /** ASKED ONLY FROM A TAP, like the website's switch. */
 export async function turnOnNativePush(profileId: string): Promise<NativeTurnOnOutcome> {
-  const a = await adapter()
+  const a = await nativePushAdapter()
   if (!a) return 'unsupported'
   try {
     const perm = await a.requestPermission()
     if (perm !== 'granted') return 'blocked'
     await a.createChannel()
+    // THE LAST PERSON'S ADDRESS IS GIVEN UP FIRST: this phone turned on under it would still be theirs on the server.
+    await settleOwedPush()
     const token = await a.register()
-    if (!token) return 'failed'
+    if (!token || memoGet(FORGET_KEY)) return 'failed'
     const { error } = await saveDevice(profileId, token)
     if (error) {
       // A token the server cannot see is a phone that will never buzz: do not say "on" over it.
@@ -170,7 +172,7 @@ export async function turnOnNativePush(profileId: string): Promise<NativeTurnOnO
 
 /** Off for this phone: the server's row goes first, so a failed unregister still stops the messages. */
 export async function turnOffNativePush(): Promise<boolean> {
-  const a = await adapter()
+  const a = await nativePushAdapter()
   const token = memoGet(TOKEN_KEY)
   if (token) {
     const { error } = await supabase.from('push_subscriptions').delete().eq('endpoint', FCM_PREFIX + token)
@@ -190,7 +192,7 @@ export type NativeLinkOutcome = 'linked' | 'already_today' | 'not_on' | 'unsuppo
  */
 export async function keepNativePhoneLinked(profileId: string): Promise<NativeLinkOutcome> {
   if (!profileId) return 'not_on'
-  const a = await adapter()
+  const a = await nativePushAdapter()
   if (!a) return 'unsupported'
   const old = memoGet(TOKEN_KEY)
   if (!old) return 'not_on'
@@ -226,7 +228,7 @@ let listening = false
 /** Called once when the phone app starts. A tap opens the tab; a message while open makes the chat re-read. */
 export async function listenForNativePush(): Promise<boolean> {
   if (listening) return true
-  const a = await adapter()
+  const a = await nativePushAdapter()
   if (!a) return false
   listening = true
   a.onTap(data => {

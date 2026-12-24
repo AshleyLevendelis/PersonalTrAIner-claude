@@ -148,8 +148,8 @@ console.log('\n4. A set from the watch is saved by his workout\'s own tick, once
   const first = ownWatchSetStep(ws({}), base([]))
   const firstW = first.done ? first.workout : undefined
   check('a set for a workout not yet started starts it, as its Start does (live, from the saved workout)', !!firstW && firstW.planId === 'plan-hotel' && firstW.mode === 'live', first)
-  check('...saved through logOwnSet with the workout\'s set number (after the day\'s 1 and 2), its weight and reps, never the plan\'s session',
-    logged.length === 1 && logged[0].setNumber === 3 && logged[0].weightKg === 20 && logged[0].repsCompleted === 8 && logged[0].exerciseName === 'Dumbbell Bench Press' && logged[0].date === TODAY, logged)
+  check('...saved through logOwnSet with the workout\'s own set number (51, whatever the plan has logged), its weight and reps, never the plan\'s session',
+    logged.length === 1 && logged[0].setNumber === 51 && logged[0].weightKg === 20 && logged[0].repsCompleted === 8 && logged[0].exerciseName === 'Dumbbell Bench Press' && logged[0].date === TODAY, logged)
   const lift = firstW?.items[2]
   check('...and the workout\'s own row reads done', lift?.kind === 'lift' && lift.sets[0].done === true && lift.sets[1].done === false)
   logged.length = 0
@@ -165,7 +165,7 @@ console.log('\n4. A set from the watch is saved by his workout\'s own tick, once
   logged.length = 0
   const undone = ownWatchSetStep(ws({ id: 'w3', undo: true }), base([firstW!]))
   check('"Undo set 1" on the watch deletes that set with the session\'s delete, and the row is open again',
-    undone.done && deleted.length === 1 && deleted[0].setNumber === 3 && (undone.workout?.items[2] as { sets: { done: boolean }[] }).sets[0].done === false, [undone, deleted])
+    undone.done && deleted.length === 1 && deleted[0].setNumber === 51 && (undone.workout?.items[2] as { sets: { done: boolean }[] }).sets[0].done === false, [undone, deleted])
   check('...an undo for a set never saved changes nothing', (() => { const n = deleted.length; const r = ownWatchSetStep(ws({ id: 'w4', setNumber: 3, undo: true }), base([firstW!])); return r.done && deleted.length === n && !r.workout })())
   const over = ownWatchSetStep(ws({ id: 'w5', setNumber: 2, kg: 400 }), base([firstW!]))
   check('a weight changed on the watch over his kit\'s ceiling is not saved, and the reason is said', !over.done && over.why === 'refused' && /is over [\d.]+ kg, the most your plan would ever give it with your kit/.test(over.say) && logged.length === 0, over)

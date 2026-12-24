@@ -37,6 +37,8 @@ interface FakePhone {
   asked: number
   channels: number
   unregistered: number
+  /** The token Firebase gives once this one is given up. */
+  next?: string
   tap?: (d: Record<string, unknown>) => void
   received?: (d: Record<string, unknown>) => void
 }
@@ -45,7 +47,7 @@ const phone: FakePhone = { perm: 'prompt', answer: 'granted', token: 'TOKEN-1', 
   checkPermission: async () => phone.perm,
   requestPermission: async () => { phone.asked++; phone.perm = phone.answer; return phone.perm },
   register: async () => { if (phone.registerFails) throw new Error('no play services'); return phone.token },
-  unregister: async () => { phone.unregistered++ },
+  unregister: async () => { phone.unregistered++; if (phone.next) { phone.token = phone.next; phone.next = undefined } },
   createChannel: async () => { phone.channels++ },
   onTap: (l: (d: Record<string, unknown>) => void) => { phone.tap = l },
   onReceived: (l: (d: Record<string, unknown>) => void) => { phone.received = l },
@@ -54,6 +56,8 @@ const phone: FakePhone = { perm: 'prompt', answer: 'granted', token: 'TOKEN-1', 
 // --- A pretend database --------------------------------------------------------------------
 const rows = new Map<string, Record<string, unknown>>()
 let failNextWrite = false
+let refuseDelete = false
+let signedIn = 'profile-B'
 async function main() {
   const { setSupabaseClient } = await import('../src/lib/supabase')
   setSupabaseClient({ from: (table: string) => ({
@@ -62,9 +66,16 @@ async function main() {
       if (failNextWrite) { failNextWrite = false; return { error: { message: 'offline' } } }
       rows.set(String(row.endpoint), row); return { error: null }
     },
-    delete: () => ({ eq: async (col: string, v: string) => { if (table === 'push_subscriptions' && col === 'endpoint') rows.delete(v); return { error: null } } }),
+    delete: () => ({ eq: (col: string, v: string) => {
+      const out = async () => { if (refuseDelete) return { data: null, error: { message: 'offline' } }; const row = rows.get(v); if (table === 'push_subscriptions' && col === 'endpoint') rows.delete(v); return { data: row ? [row] : [], error: null } }
+      return { select: out, then: (ok: (r: unknown) => unknown, no?: (e: unknown) => unknown) => out().then(ok, no) }
+    } }),
+    // Only its owner reads a row, as the policy has it.
+    select: () => ({ eq: async (_c: string, v: string) => ({ data: rows.get(v)?.user_id === signedIn ? [rows.get(v)] : [], error: null }) }),
+    insert: async (row: Record<string, unknown>) => { rows.set(String(row.endpoint), row); return { error: null } },
   }) } as never)
   const np = await import('../src/lib/native-push')
+  const release = await import('../src/lib/push-release')
   const reach = await import('../src/lib/coach-reach-out')
 
   console.log('1. Nothing is asked until he taps, and "on" means a row the server can see')
@@ -101,6 +112,27 @@ async function main() {
   phone.perm = 'granted'; phone.token = 'TOKEN-2'
   check('off: the row goes and the phone unregisters', await reach.turnOffPush() === true && rows.size === 0 && phone.unregistered === 1 && await np.nativePushState() === 'off')
   check('never re-linked once off (no prompt, no row)', await np.keepNativePhoneLinked('profile-B') === 'not_on' && rows.size === 0)
+
+  console.log('\n3b. Signed out of: the next person never gets the last one\'s messages (the phone tester, 23 Dec 2026)')
+  const forget = 'push-forget-v1'
+  await np.turnOnNativePush('profile-B')
+  await release.releaseThisPhone()
+  check('released while still signed in: the row is gone and the phone holds no address', rows.size === 0 && !store.has('native-push-token-v1'), [[...rows.keys()], [...store.keys()]])
+  await np.turnOnNativePush('profile-B')
+  const back = await release.releaseThisPhone(); await back.putBack()
+  check('a sign-out that is refused puts it back, row and all', rows.get('fcm:TOKEN-2')?.user_id === 'profile-B' && store.get('native-push-token-v1') === 'TOKEN-2', [...rows.values()])
+  refuseDelete = true
+  await release.releaseThisPhone(); refuseDelete = false
+  check('one that could not be removed is still held, for the sign-out to carry over as owed', store.get('native-push-token-v1') === 'TOKEN-2' && rows.size === 1)
+  store.clear(); store.set(forget, 'fcm:TOKEN-2'); signedIn = 'profile-C'
+  phone.token = 'TOKEN-2'
+  check('the next person turns reminders on while this address cannot be given up: failed, nothing saved under it', await np.turnOnNativePush('profile-C') === 'failed' && rows.get('fcm:TOKEN-2')?.user_id === 'profile-B' && rows.size === 1, [...rows.values()])
+  phone.next = 'TOKEN-9'
+  check('...once it can: on, at an address of their own, and nothing is owed', await np.turnOnNativePush('profile-C') === 'on' && rows.get('fcm:TOKEN-9')?.user_id === 'profile-C' && !store.has(forget), [[...rows.values()], store.get(forget)])
+  store.clear(); store.set(forget, 'fcm:TOKEN-2'); signedIn = 'profile-B'
+  const gaveUp = phone.unregistered
+  check('the same person back again: his row is his, and nothing is given up', await release.settleOwedPush() === 'kept' && phone.unregistered === gaveUp && store.get('native-push-token-v1') === 'TOKEN-2' && !store.has(forget))
+  phone.token = 'TOKEN-2'
 
   console.log('\n4. A tap opens only a tab of this app; a message while open makes the chat re-read')
   check('the listeners are set up', await np.listenForNativePush() === true && !!phone.tap && !!phone.received)

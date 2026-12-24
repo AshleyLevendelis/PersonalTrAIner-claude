@@ -70,6 +70,10 @@ console.log('\n1. What a night is')
   // A nap: 13:00 to 14:30 the same day.
   const nap = { start: iso(at(TODAY, 13, 0)), end: iso(at(TODAY, 14, 30)), stages: null }
   check('a nap is never added to the night', nightsFromSessions([night(TODAY, 340), nap]).get(TODAY) === 340, [...nightsFromSessions([night(TODAY, 340), nap])])
+  // A 22-HOUR "NIGHT" (the phone tester, 23 Dec 2026): a watch left on the bedside table. Not measured, never cut down.
+  const long = (minutes: number) => nightsFromSessions([{ start: iso(new Date(at(TODAY, 9).getTime() - minutes * 60000)), end: iso(at(TODAY, 9)), stages: null }]).get(TODAY)
+  check('a night of 13 hours is one (a long sleep after a lost night)', long(13 * 60) === 780, long(13 * 60))
+  check('a record of 15 or 22 hours is not a night: nothing measured', long(15 * 60) === undefined && long(22 * 60) === undefined, [long(15 * 60), long(22 * 60)])
   check('...and a nap on a day the watch was off overnight is not a night at all', nightsFromSessions([nap]).size === 0)
   // A LONG nap (three hours, so it clears the two-hour floor): still never added to the night it follows.
   const longNap = { start: iso(at(TODAY, 12, 0)), end: iso(at(TODAY, 15, 0)), stages: null }
