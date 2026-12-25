@@ -577,10 +577,10 @@ export const APP_DECISIONS: AppDecision[] = [
     rule: 'With anything ticked under "What a doctor has said to watch", the plan leaves out jumping and landing moves, keeps every working set at 6 reps or more with no heavy low-rep block, and keeps cardio, runs and circuits easy until 4 weeks have training or cardio logged; the next build of the plan then brings the harder cardio back, at effort 7 at most. A jump they ask for by name still goes in.',
     why: 'Moderate weights still build strength, and the easy cardio base comes before the hard rounds.' },
   { area: 'Training', anchor: { file: 'src/lib/first-block.ts', token: 'tooHardYet' }, also: ['push-up', 'push-ups', 'wall', 'incline', 'knee push', 'lunge', 'too easy', 'bodyweight', 'beginner'],
-    rule: 'A beginner, or a novice who is heavy for their height, starts on the version of a bodyweight move they can do (wall, incline or knee push-ups, a raised-hands pike; step-ups before lunges and one-leg work) and moves up a version at a new block. Reps start low on a new version and climb; lowering from the pull-up bar is three to five slow reps. A move they have logged is never held back.',
+    rule: 'A beginner, or a novice who is heavy for their height, starts on the version of a bodyweight move they can do (wall, incline or knee push-ups, a raised-hands pike; step-ups before lunges and one-leg work) and moves up a version at a new block, reps starting low and climbing. The sets stay whatever the version, and a move logged for two sets of 6 or more in one session is never held back.',
     why: 'In a bodyweight move the weight is their own body, so the version is what sets how hard it is; one thing gets harder at a time, the version or the reps.' },
   { area: 'Training', anchor: { file: 'src/lib/exercise-plan.ts', token: 'barTooHeavyFor' }, also: ['barbell', 'empty bar', 'dumbbells', 'too heavy', 'beginner'],
-    rule: 'A beginner whose estimated weight for a barbell lift is under the empty bar gets the dumbbell or machine version instead, at a weight worth lifting, and the barbell squat comes in at the block where the plan has built up to the bar.',
+    rule: 'A beginner whose estimated weight for a barbell lift is under the empty bar gets the dumbbell or machine version instead, at a weight worth lifting, and the bar comes in at the block where the plan has built up to it and then stays; a hinge takes the empty bar from the second block, and a squat the bar stays too heavy for goes up one real dumbbell step a block.',
     why: 'The bar cannot go lighter than itself; dumbbells and machines start where they are and go up in small steps.' },
   { area: 'Weekly structure', anchor: { file: 'src/lib/hard-days.ts', token: 'withIntervalsKept' }, also: ['intervals', 'deload', 'lighter week', 'leg day', 'cardio days', 'hard cardio'],
     rule: 'Lighter weeks hold no hard cardio. In the other weeks, when hard intervals would land next to a heavy leg day, as many rounds as fit the session length go after the lifting on a leg day and the cardio day stays easy; where they do not fit, the session is an optional extra. With 20 to 30 minute sessions, any cardio on a lifting day that does not fit is optional.',
@@ -844,6 +844,7 @@ export const APP_DECISIONS: AppDecision[] = [
 
 /** Files that mention a coaching decision but make none of their own; each with the reason. */
 export const APP_DECISIONS_EXEMPT: Record<string, string> = {
+  'src/lib/screen-ban.ts': 'the words of a ban and which movement the week loses; the plan rules it reads have their own entries',
   'src/lib/training-base.ts': 'counts logged weeks for the health-training.ts rule, which has its own entry',
   'src/lib/plan-update.ts': 'the update road and the silent safety fix\'s carry; the rule it applies is on the sheet under plan-version.ts SAFETY_FIX_REACH',
   'src/lib/bodyweight-next-step.ts': 'the bodyweight next-step rule, split out of bodyweight-progression.ts only to load on demand; its entry and its CSCS basis are there',

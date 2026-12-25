@@ -2092,6 +2092,14 @@ that has not happened. "I want it to give real coaching and real value."
   and the coach agree; runs and stations obey the tick too. **A MOVE HE NAMES OR SWAPPED IN IS JUDGED BY `swapHardStop` AND HIS
   KIT, never by `getConstrainedPool`** (that pool is only what the app picks from): what the plan would not pick goes in with
   one true sentence. Six training days at most, low recovery included.
+- **NOBODY COMES OUT WORSE, held person by person (the second review, 25 Dec 2026; the lead's bar)**: the day-one rules pick
+  WHICH VERSION of a move somebody gets and never remove work (`dayOneVersionPicker`: the week is built from the whole pool,
+  then each held-back slot takes the version he can do). `test:nobody-worse` compares 210 invented people with a FROZEN
+  baseline (never re-measured from a later tree); somebody who reads lower goes on its named exceptions with a coach's reason.
+  A lift that reached the bar stays on it; a main lift never prints one small weight for sixteen weeks. **Every edit road
+  reads the pool of THE WEEK IT EDITS (`forWeek`) and ends in `healthDoseOnWeek`** (`test:edit-road-stops`). A move he ADDED
+  himself stays through a health tick (`added_by_person`), never through an injury or pregnancy. A log proves only that exact
+  move, with two sets of six or more in one session. `test:day-one-versions`
 - **A lighter week holds no hard cardio**; a runner's runs count as his conditioning, and one starting on walk-run gets no
   optional cardio on rest days; **seven chosen days are six and a rest day**, said on Exercise (`restDayForSeven`).
   `verify:seven-days`
