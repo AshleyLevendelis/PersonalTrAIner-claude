@@ -11,7 +11,7 @@
 import { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource, getFlaggedJoints, isEquipmentAllowed, mapMovementPattern, getConstrainedPool } from '../src/lib/exercise-plan'
 import { seededRngFromKey } from '../src/lib/seeded-random'
 import { getExerciseEntry, isContraindicatedFor } from '../src/lib/exercise-db'
-import { banExerciseFromMesocycle, getReplacementCandidates, calibrates, healthDoseOnWeek } from '../src/lib/mesocycle-edit'
+import { banExerciseFromMesocycle, getReplacementCandidates, healthDoseOnWeek, sameMovementFirst } from '../src/lib/mesocycle-edit'
 import { rebuildDayAroundMainLift } from '../src/lib/session-rebuild'
 import { planSessionKindToday } from '../src/lib/session-kind'
 import { rebuildFromCurrentWeek } from '../src/lib/plan-invalidation'
@@ -27,7 +27,6 @@ import { tooHardYet, tooEasyNow, PUSH_LADDER } from '../src/lib/first-block'
 import { forWeek } from '../src/lib/edit-week'
 import { banLoses, banConfirmLines, banBlastRadius } from '../src/lib/screen-ban'
 import { designerStopParts } from '../src/lib/designer-stops'
-import { restDayForSeven } from '../src/lib/exercise-plan'
 import { daysOf } from './nobody-worse/people'
 import type { Exercise, MesocycleWeek, UserProfile } from '../src/lib/types'
 
@@ -224,6 +223,12 @@ void (async () => {
     check('with a base they stay hard, at effort 7 and in effort words', based.recommendedCardio?.targetRpe === 7 && !/max effort/i.test(based.recommendedCardio.activity) && based.plannedActivity?.targetRpe === 7, based.recommendedCardio)
     check('without a tick nothing changes, the same week handed back', (await quiet(() => healthDoseOnWeek(week, () => true, { ...p, health_conditions: [] }, true, null))) === week)
     check('a day the road may not write is left alone', (await quiet(() => healthDoseOnWeek(week, () => false, p, true, null))) === week)
+    const two = await quiet(() => healthDoseOnWeek({ ...week, days: [day, { ...day, day: 'Shut' }] } as MesocycleWeek, d => d !== 'Shut', p, true, null))
+    check('...and beside a day it may write, only that one is written', two.days[0].exercises[0].reps !== '3-5' && JSON.stringify(two.days[1]) === JSON.stringify({ ...day, day: 'Shut' }))
+    // THE SAME LIFT KEEPS ITS WEIGHT AT ITS NEW REPS: priced as a stranger's, a 60 kg bench came back at the empty bar.
+    const heavy = { ...week, days: [{ ...day, exercises: [{ ...day.exercises[0], suggested_load_kg: 60 }] }] }
+    const kg = (await quiet(() => healthDoseOnWeek(heavy, () => true, p, true, null))).days[0].exercises[0].suggested_load_kg ?? 0
+    check(`a 60 kg triple comes back lighter at six or more reps, and no lighter than the reps ask (${kg} kg)`, kg >= 47.5 && kg < 60, kg)
   }
 
   console.log('\n3. His own additions, and what a ban says')
@@ -247,6 +252,13 @@ void (async () => {
     check('a ban on his last row says what the week loses, and a ban with another row left says nothing of the kind', twice === 'pull' && /no rowing or pulling/.test(banConfirmLines(radius, twice).info) && banLoses(rows1, 'Towel Row', heavy, [], null, AT) === null && !/no rowing/.test(banConfirmLines(radius).info), twice)
   }
 
+  {
+    // A ban or a rebuild takes the first name that fits, so the order IS the choice.
+    const of = (...names: string[]) => names.map(n => ({ exercise: getExerciseEntry(n)! })) as any
+    const order = sameMovementFirst('Towel Row', of('Glute Bridge', 'Band Lat Pulldown', 'Table Row')).map(c => c.exercise.name)
+    check('the same movement comes before a different one, whatever the list had first', order[0] === 'Table Row' && order.length === 3, order)
+  }
+
   console.log('\n4. Advice reads the block he is in')
   {
     const p = person('advice', { equipment_access: 'bodyweight' }), plan = await build(p, 'ownbw')
@@ -259,7 +271,6 @@ void (async () => {
     check(`no move on his own plan that week is called "one to build up to" (${read} read)`, read > 30 && held.length === 0, held)
     const early = designerStopParts(forWeek(p, plan[1], AT), [], dateOf(2)).advice(getExerciseEntry('Push-Ups')!)
     check('...while in the first block the floor push-up still is', /build up to/.test(early?.left ?? ''), early)
-    check('calibrates still reads the plan it is given', calibrates(plan) === true && restDayForSeven(p) === null)
   }
   console.log(`\nedit-road-stops: ${ran} checks ran, ${failures} failed`)
   process.exit(failures > 0 ? 1 : 0)

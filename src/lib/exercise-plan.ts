@@ -1720,6 +1720,9 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
     const score = (c: ExerciseEntry): number => {
       let v = (c.substitution_group === entry.substitution_group ? 4 : 0) + (c.primary_muscles[0] === entry.primary_muscles[0] ? 2 : 0) + (c.mechanics_tier === entry.mechanics_tier ? 2 : 0)
       if (day.some(o => isGenuineDuplicate(o, c))) v -= 6
+      // An accessory's easier version never outranks the day's own work: a split squat for a lunge had become a shoulder
+      // day's "Main lift" (test:day-purpose P10).
+      if (anchorScore(c.mechanics_tier, c.name) > anchorScore(entry.mechanics_tier, entry.name)) v -= 3
       else if (day.some(o => getMovementFamily(o) === getMovementFamily(c))) v -= 1
       if (!loaded) return v
       if (!isExternallyLoaded(c)) return v - 6
@@ -4517,6 +4520,12 @@ export function clampToVolumeRole(sets: number, role: VolumeRole | null, isLongS
  * main lift at all (pure carry/core sessions) are left alone; there is
  * nothing to hold the hierarchy against.
  */
+/** A slot's volume role: its exercise's own, except where an easier version stands in the main lift's place (in_main_place). */
+function slotRole(ex: Pick<Exercise, 'in_main_place'>, entry: ExerciseEntry) {
+  return ex.in_main_place ? ('main' as const) : getVolumeRole(entry)
+}
+const isMainRole = (name: string): boolean => { const e = findEntry(name); return !!e && getVolumeRole(e) === 'main' }
+
 // EXPORTED 11 Sep 2026 so an edit made OUTSIDE generation can re-assert it.
 // session-edit.ts removes and reorders exercises in a live plan; of the passes
 // that keep a day sane this is the one a removal most obviously breaks (drop
@@ -4527,7 +4536,7 @@ export function clampToVolumeRole(sets: number, role: VolumeRole | null, isLongS
 export function enforceSetHierarchy(exercises: Exercise[]): Exercise[] {
   const roles = exercises.map(ex => {
     const entry = findEntry(ex.name)
-    return entry ? getVolumeRole(entry) : null
+    return entry ? slotRole(ex, entry) : null
   })
   const mainSets = exercises.filter((_, i) => roles[i] === 'main').map(ex => ex.sets)
   if (mainSets.length === 0) return exercises
@@ -5887,16 +5896,18 @@ function balanceWeeklyStructure(
       const candidate = pool.find(e => matches(e) && takeable(e))
       if (candidate) addExercise(dayIdx, candidate, 'the day reached its exercise count and was still ten minutes short')
     }
-    // SEVEN SETS OR FEWER ON A 45-MINUTE SETTING OR LONGER TAKES A HINGE, THEN A ROW (25 Dec 2026, the lead's CSCS decision): the
+    // SEVEN SETS OR FEWER ON A 45-MINUTE SETTING OR LONGER TAKES A HINGE, THEN A ROW, THEN TRUNK WORK (25 Dec 2026, the lead's
+    // CSCS decision): the
     // lists above stop at trunk and small-muscle work, and a beginner with no kit and a sore elbow shipped a pull day of seven
     // sets beside most of an hour of optional mobility. A hip bridge or a good morning costs the next day nothing and is work.
     // The row only where the week's pulling is not already past its band.
     if (!isThin() || bySets({ d: days[dayIdx] }) > IDLE_DAY_WORKING_SETS || thinBudgetSeconds < 45 * 60) continue
     const pushSets = () => days.reduce((n, d) => n + d.exercises.reduce((m, ex) => m + (classifyForBalance(findEntry(ex.name)?.movement_pattern ?? 'core') === 'push' ? ex.sets : 0), 0), 0)
     const pullSets = () => days.reduce((n, d) => n + d.exercises.reduce((m, ex) => m + (classifyForBalance(findEntry(ex.name)?.movement_pattern ?? 'core') === 'pull' ? ex.sets : 0), 0), 0)
-    for (const pattern of ['hip_hinge', 'horizontal_pull'] as const) {
-      if (!isThin() || (pattern === 'horizontal_pull' && pullSets() + 3 > pushSets() * 1.5)) break
-      const extra = pool.find(e => e.movement_pattern === pattern && e.mechanics_tier === 'tier2_compound' && !dayFamilies(dayIdx).has(getMovementFamily(e)) && weekAppearances(e.name) < WEEKLY_APPEARANCE_CAP)
+    for (const pattern of ['hip_hinge', 'horizontal_pull', 'core'] as const) {
+      if (!isThin() || (pattern === 'horizontal_pull' && pullSets() + 3 > pushSets() * 1.5)) continue
+      const twice = days[dayIdx].exercises.filter(ex => { const x = findEntry(ex.name); return x?.movement_pattern === pattern && x.mechanics_tier !== 'primer' }).length >= 2
+      const extra = twice ? undefined : pool.find(e => e.movement_pattern === pattern && (pattern === 'core' ? e.mechanics_tier !== 'primer' : e.mechanics_tier === 'tier2_compound') && !dayFamilies(dayIdx).has(getMovementFamily(e)) && weekAppearances(e.name) < WEEKLY_APPEARANCE_CAP)
       if (extra) addExercise(dayIdx, extra, 'the day held seven sets or fewer on a session of 45 minutes or more')
     }
   }
@@ -6043,12 +6054,12 @@ function enforceWeeklyPatternBalance(
       const dayMainSets = Math.max(
         0,
         ...day.exercises
-          .map(ex => (findEntry(ex.name) ? getVolumeRole(findEntry(ex.name)!) : null) === 'main' ? ex.sets : -1)
+          .map(ex => (findEntry(ex.name) ? slotRole(ex, findEntry(ex.name)!) : null) === 'main' ? ex.sets : -1)
       )
       for (const ex of day.exercises) {
         const entry = findEntry(ex.name)
         if (!entry || classifyForBalance(entry.movement_pattern) !== pattern) continue
-        const role = getVolumeRole(entry)
+        const role = slotRole(ex, entry)
         if (role !== 'accessory' && role !== 'isolation') continue
         const ceiling = getRoleSetCeiling(role, false)
         const floor = getRoleSetFloor(role)
@@ -6143,12 +6154,12 @@ function enforceWeeklyPatternBalance(
       const dayMainSets = Math.max(
         0,
         ...day.exercises
-          .map(ex => (findEntry(ex.name) ? getVolumeRole(findEntry(ex.name)!) : null) === 'main' ? ex.sets : -1)
+          .map(ex => (findEntry(ex.name) ? slotRole(ex, findEntry(ex.name)!) : null) === 'main' ? ex.sets : -1)
       )
       for (const ex of day.exercises) {
         const entry = findEntry(ex.name)
         if (!entry || !muscleGroupsOf(entry).includes(group)) continue
-        const role = getVolumeRole(entry)
+        const role = slotRole(ex, entry)
         if (role !== 'accessory' && role !== 'isolation') continue
         const ceiling = getRoleSetCeiling(role, false)
         const floor = getRoleSetFloor(role)
@@ -6172,7 +6183,7 @@ function enforceWeeklyPatternBalance(
         if (!entry) continue
         const groups = muscleGroupsOf(entry)
         if (!groups.includes('shoulders') || groups.includes('chest')) continue
-        const role = getVolumeRole(entry)
+        const role = slotRole(ex, entry)
         if (role !== 'accessory' && role !== 'isolation') continue
         if (ex.sets > getRoleSetFloor(role)) return ex
       }
@@ -6285,7 +6296,7 @@ function enforceWeeklyPatternBalance(
         const entry = findEntry(ex.name)
         if (!entry) return false
         const pattern = classifyForBalance(entry.movement_pattern)
-        const role = getVolumeRole(entry)
+        const role = slotRole(ex, entry)
         return (pattern === 'squat' || pattern === 'hinge') && (role === 'main' || role === 'accessory')
       })
     ).length
@@ -6555,7 +6566,7 @@ function enforceDayDurationBudget(
     const trimmable = exercises
       .map((ex, i) => {
         const entry = findEntry(ex.name)
-        const role = entry ? getVolumeRole(entry) : null
+        const role = entry ? slotRole(ex, entry) : null
         // THE GUARANTEE IS PRESENCE, NOT VOLUME. Rehab is a required slot and
         // a primer, so it was doubly untouchable here: primers are excluded
         // from trimming outright, and the slot cannot be dropped. Measured
@@ -6624,7 +6635,7 @@ function enforceDayDurationBudget(
     if (trainingSlotCount(exercises.map(ex => findEntry(ex.name))) + blockSlot <= 3) break
     const spare = exercises
       .map((ex, i) => ({ ex, i, entry: findEntry(ex.name) }))
-      .filter(t => t.entry && t.entry.mechanics_tier !== 'primer' && !isIndicatedFor(t.entry, flaggedJoints) && getVolumeRole(t.entry) !== 'main' && getVolumeRole(t.entry) !== 'conditioning'
+      .filter(t => t.entry && t.entry.mechanics_tier !== 'primer' && !isIndicatedFor(t.entry, flaggedJoints) && slotRole(t.ex, t.entry) !== 'main' && slotRole(t.ex, t.entry) !== 'conditioning'
         && !(pullStillNeeded(t.entry) )
         // A second trunk exercise is spare only while the week keeps two without it (C2's weekly floor).
         && !(t.entry.movement_pattern === 'core' && (trunkElsewhere ?? 0) + exercises.filter(o => { const y = findEntry(o.name); return y?.movement_pattern === 'core' && y.mechanics_tier !== 'primer' }).length - 1 < 2)
@@ -9225,7 +9236,7 @@ export function capBeginnerSets(day: WorkoutDay, protectedNames: ReadonlySet<str
   while (beginnerWorkingSets({ ...day, exercises }) > maxSets && guard++ < 60) {
     const rows = exercises.map((ex, i) => {
       const entry = findEntry(ex.name)
-      const role = entry ? getVolumeRole(entry) : null
+      const role = entry ? slotRole(ex, entry) : null
       return { i, ex, entry, role }
     }).filter(r => r.entry && r.entry.mechanics_tier !== 'primer' && r.role !== 'main' && r.role !== 'conditioning')
     // Isolation before accessory, then the most sets first: the same order enforceDayDurationBudget trims in.
@@ -9708,7 +9719,7 @@ export function generateMesocycle(
   /** The next real step for a stand-in at a new block (blockCarryKg says why and how far), or null. */
   const standInStepKg = (entry: ExerciseEntry, blockIndex: number): number | null => {
     const rec = bestMaxByLift.get(entry.name)
-    if (rec?.lastKg == null || rec.block > blockIndex || printedCeilingHolds(entry) || typeof profile.weight_kg !== 'number' || (knownLevelOf(profile) ?? 'beginner') !== 'beginner') return null
+    if (rec?.lastKg == null || rec.block > blockIndex || printedCeilingHolds(entry) || typeof profile.weight_kg !== 'number') return null
     // THE SAME SMALL WEIGHT FOR TWO BLOCKS TAKES ITS STEP IN THE THIRD (25 Dec 2026, the lead's CSCS decision: no main lift prints
     // one small load for sixteen weeks). A 4 kg row or a 5 kg pulldown rounds back to itself every block, because one step is
     // half as much again. The step only up to the app's own estimate for sets of 8 to 12, and then it holds.
@@ -9718,6 +9729,7 @@ export function generateMesocycle(
       const own = prescribeLoad(entry, profile, { targetRpeLabel: 'RPE 7', repRangeLabel: '8-12', quietTableCeiling: true }).starting_weight_kg
       if (own != null && to <= own) return to
     }
+    if ((knownLevelOf(profile) ?? 'beginner') !== 'beginner') return null
     const mode = loadingMode(entry), rule = STANDS_IN[entry.movement_pattern], bar = findEntry(rule?.bar ?? '')
     if (!rule || !bar || blockIndex < rule.from || !(mode === 'dumbbell' || mode === 'single_implement' || (mode === 'stack' && rule.from === 2)) || !isMain) return null
     // (Asked of the first block, so the hand weight keeps the step it took once the bar has opened beside it.)
@@ -10090,6 +10102,8 @@ export function generateMesocycle(
           // rebuildExerciseForSwap.
           selection_note: stepNote,
           ...(rotated !== planned && newEntry ? { tier: mapTier(newEntry.mechanics_tier) } : {}),
+          // (An easier version in the main lift's place keeps the main lift's sets through every later trim: slotRole.)
+          ...(rotated !== planned && newEntry && isMainRole(planned) && getVolumeRole(newEntry) !== 'main' ? { in_main_place: true as const } : {}),
         }
       })
       return { ...day, exercises }
@@ -11578,10 +11592,10 @@ export function generateMesocycle(
         // goes to an exercise still under it, or is not added.
         const underItsMainLift = (ex: Exercise): boolean => {
           const x = findEntry(ex.name)
-          const role = x ? getVolumeRole(x) : null
+          const role = x ? slotRole(ex, x) : null
           if (role === 'main' || role === 'conditioning') return true
           const d = days.find(dd => dd.exercises.includes(ex))
-          const mains = (d?.exercises ?? []).filter(e => { const y = findEntry(e.name); return !!y && getVolumeRole(y) === 'main' }).map(e => e.sets)
+          const mains = (d?.exercises ?? []).filter(e => { const y = findEntry(e.name); return !!y && slotRole(e, y) === 'main' }).map(e => e.sets)
           return mains.length === 0 || ex.sets < Math.max(...mains)
         }
         // FOUR CHEST SETS A WEEK AT LEAST (22 Nov 2026, the persona audit's C17; CSCS, mine): a split with one chest slot
@@ -11595,7 +11609,7 @@ export function generateMesocycle(
           const chestRows = days.flatMap(d => d.exercises.filter(ex => { const x = findEntry(ex.name); return !!x && isChest(x) }))
           let chestSets = chestRows.reduce((n, ex) => n + (ex.sets ?? 0), 0)
           for (let guard = 0; chestRows.length > 0 && chestSets < 4 && guard < 8; guard++) {
-            const room = chestRows.filter(ex => { const x = findEntry(ex.name)!; const role = getVolumeRole(x); return !!role && ex.sets < getRoleSetCeiling(role, true) && underItsMainLift(ex) }).sort((a, b) => a.sets - b.sets)[0]
+            const room = chestRows.filter(ex => { const x = findEntry(ex.name)!; const role = slotRole(ex, x); return !!role && ex.sets < getRoleSetCeiling(role, true) && underItsMainLift(ex) }).sort((a, b) => a.sets - b.sets)[0]
             if (!room) break
             room.sets += 1
             chestSets += 1
@@ -11606,7 +11620,7 @@ export function generateMesocycle(
           const backRows = days.flatMap(d => d.exercises.filter(ex => { const x = findEntry(ex.name); return !!x && isBack(x) }))
           let backSets = backRows.reduce((n, ex) => n + (ex.sets ?? 0), 0)
           for (let guard = 0; backRows.length > 0 && backSets < 4 && guard < 8; guard++) {
-            const room = backRows.filter(ex => { const x = findEntry(ex.name)!; const role = getVolumeRole(x); return !!role && ex.sets < getRoleSetCeiling(role, true) && underItsMainLift(ex) }).sort((a, b) => a.sets - b.sets)[0]
+            const room = backRows.filter(ex => { const x = findEntry(ex.name)!; const role = slotRole(ex, x); return !!role && ex.sets < getRoleSetCeiling(role, true) && underItsMainLift(ex) }).sort((a, b) => a.sets - b.sets)[0]
             if (!room) break
             room.sets += 1
             backSets += 1
@@ -11626,7 +11640,7 @@ export function generateMesocycle(
             const q = total(QUAD), h = total(HAM)
             if (q + h < 8 || (q <= h * 2.5 && h <= q * 2.5)) break
             const [heavy, light] = q > h ? [QUAD, HAM] : [HAM, QUAD]
-            const roleOf = (ex: Exercise) => getVolumeRole(findEntry(ex.name)!)
+            const roleOf = (ex: Exercise) => slotRole(ex, findEntry(ex.name)!)
             // Never from a day already light (ten working sets or fewer): the thin-day rule fills those, this must not empty them.
             const dayOf = (ex: Exercise) => days.find(d => d.exercises.includes(ex))
             // After the 20-30 minute trim the floor is that trim's own (two sets, any lift, any day): every lift there is
@@ -11698,7 +11712,7 @@ export function generateMesocycle(
             const pushHeavy = weekSets(PUSH) >= weekSets(PULL)
             const room = light.exercises
               .map(ex => ({ ex, x: findEntry(ex.name) }))
-              .filter(t => { const role = t.x ? getVolumeRole(t.x) : null
+              .filter(t => { const role = t.x ? slotRole(t.ex, t.x) : null
                 return !!t.x && !!role && role !== 'conditioning' && t.x.mechanics_tier !== 'primer' && t.ex.sets < getRoleSetCeiling(role, true)
                   && underItsMainLift(t.ex) && !(pushHeavy && PUSH.includes(t.x.movement_pattern)) })
               .sort((a, b) => a.ex.sets - b.ex.sets)
@@ -11721,7 +11735,7 @@ export function generateMesocycle(
             const chestWeek = weekSets(['horizontal_push', 'isolation_chest'])
             const give = heavy.exercises
               .map(ex => ({ ex, x: findEntry(ex.name) }))
-              .filter(t => { const role = t.x ? getVolumeRole(t.x) : null
+              .filter(t => { const role = t.x ? slotRole(t.ex, t.x) : null
                 return !!t.x && !!role && role !== 'main' && role !== 'conditioning' && t.x.mechanics_tier !== 'primer' && t.ex.sets > getRoleSetFloor(role)
                   && !(PULL.includes(t.x.movement_pattern) && weekSets(PUSH) > weekSets(PULL) - 1)
                   && !((t.x.movement_pattern === 'horizontal_push' || (t.x.movement_pattern as string) === 'isolation_chest') && chestWeek - 1 < 4)
@@ -11913,7 +11927,7 @@ export function generateMesocycle(
         const sum = (f: (n: string) => boolean) => days.reduce((n, d) => n + d.exercises.filter(e => f(e.name) && findEntry(e.name)?.mechanics_tier !== 'primer').reduce((a, e) => a + (e.sets ?? 0), 0), 0)
         for (let guard = 0; guard < 6 && sum(isPull) > 0 && sum(isPush) > sum(isPull) * 1.5; guard++) {
           const spareOn = (d: WorkoutDay) => d.exercises.filter(e => isPush(e.name) && findEntry(e.name)?.mechanics_tier !== 'primer').length >= 2 && trainingSlotCount(d.exercises.map(e => findEntry(e.name))) > 3
-            ? [...d.exercises.keys()].reverse().find(i => { const x = findEntry(d.exercises[i].name); return !!x && isPush(d.exercises[i].name) && x.mechanics_tier !== 'primer' && getVolumeRole(x) !== 'main'
+            ? [...d.exercises.keys()].reverse().find(i => { const x = findEntry(d.exercises[i].name); return !!x && isPush(d.exercises[i].name) && x.mechanics_tier !== 'primer' && slotRole(d.exercises[i], x) !== 'main'
               // Required work may go where the day keeps another press of its own plane and the week keeps four chest
               // sets (a beginner's Push & Press day held a bench press, a landmine press and a neutral-grip press, all
               // required, and the week pressed 12 sets to 7).
@@ -12094,7 +12108,7 @@ export function generateMesocycle(
           const maxSeconds = getSessionMaximumSeconds(profile.session_duration_preference || '45-60')
           let list = [...d.exercises, { ...own, sets: 2, superset_label: undefined, rest: own.rest === 'alternate' ? '60s' : own.rest }]
           for (let g = 0; g < 8 && estimateDaySeconds({ ...d, exercises: list }) > maxSeconds; g++) {
-            const t = list.map((e, k) => ({ e, k, x: findEntry(e.name) })).filter(q => { const role = q.x ? getVolumeRole(q.x) : null
+            const t = list.map((e, k) => ({ e, k, x: findEntry(e.name) })).filter(q => { const role = q.x ? slotRole(q.e, q.x) : null
               return !!q.x && !!role && role !== 'main' && q.x.mechanics_tier !== 'primer' && q.e.sets > getRoleSetFloor(role) && classifyForBalance(q.x.movement_pattern) === null })
               .sort((a, b) => b.e.sets - a.e.sets)[0]
             if (!t) break
