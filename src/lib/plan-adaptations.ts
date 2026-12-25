@@ -18,6 +18,7 @@ import type { MesocycleWeek, Exercise, UserProfile, EquipmentAccess, WorkoutDay 
 import { getExerciseEntry, isContraindicatedFor, dayLiftPatterns } from './exercise-db'
 import { getFlaggedJoints, isEquipmentAllowed, isLegPattern, isLegDay, withCompoundPlaced } from './exercise-plan'
 import {
+  healthDoseOnWeek,
   pickAutomaticReplacement,
   pickDaysOwnWork,
   buildReplacementSlot,
@@ -26,6 +27,7 @@ import {
   isMainLiftSlot,
   getReplacementCandidates,
 } from './mesocycle-edit'
+import { forWeek } from './edit-week'
 import { settleWeek, settleWeekTypes, settlePlanTypes } from './settle-week'
 import {
   comparePlanDays, planWeeksOnDate, weekdayIndex, NOTHING_TRAINED, planDayDate,
@@ -208,6 +210,8 @@ async function substituteSlots(
   const weeks = await Promise.all(mesocycle.map(async week => {
     const isTarget = (dayName: string) => targets.has(`${week.week_number}|${dayName}`)
     if (!week.days.some(d => isTarget(d.day))) return week
+    // The versions he does by this block, and what her weeks rule out (edit-week.ts).
+    const inWeek = forWeek(candidateProfile, week, context.calendar.planCreatedAt)
 
     // DAYS IN ORDER WITHIN A WEEK, SLOTS IN ORDER WITHIN A DAY. Both orders
     // carry information the next pick reads: a slot must not take a movement
@@ -241,8 +245,8 @@ async function substituteSlots(
         // move: the knee ease-off had put a Spanish squat and a heavy swing on a shoulders day (live test, 19 Oct). A
         // leg day still gets a knee-friendly leg move through the ordinary pick below.
         const pick = (isLegPattern(entry.movement_pattern) && !isLegDay(day.focus)
-          ? pickDaysOwnWork(day.focus, entry, candidateProfile, exclusions, onDay, usedThisWeek)
-          : pickAutomaticReplacement(slot.name, candidateProfile, exclusions, onDay, usedThisWeek, dayLiftPatterns(day.exercises.map(e => e.name))))
+          ? pickDaysOwnWork(day.focus, entry, inWeek, exclusions, onDay, usedThisWeek)
+          : pickAutomaticReplacement(slot.name, inWeek, exclusions, onDay, usedThisWeek, dayLiftPatterns(day.exercises.map(e => e.name))))
         if (!pick) {
           // Dropping is the honest outcome — a session listing the same lift
           // twice, or a squat where a kickback was, is not an extra exercise.
@@ -298,6 +302,7 @@ async function substituteSlots(
     // warm-up it builds respects the area being eased off.
     let settled: MesocycleWeek = { ...week, days }
     for (const dayName of changedDays) settled = settleWeek(settled, dayName, candidateProfile, { mayChange: name => changedDays.includes(name) }).week
+    settled = await healthDoseOnWeek(settled, d => changedDays.includes(d), profile, calibrates(mesocycle), hold)
     // ...and its week-level passes are not allowed to reach a day this change
     // was not aimed at: a trained day, or one outside the window.
     const result = keepDays({ ...week, days }, settled, name => changedDays.includes(name))
@@ -787,8 +792,6 @@ export async function rebuildAgainstProfile(
    * (his place in the plan is kept; only the content changes). Opt-in, so no other road changes.
    */
   pickFreshWeek?: (original: MesocycleWeek, fresh: MesocycleWeek[], index: number) => MesocycleWeek | undefined,
-  /** The profile before the change this rebuild is for: a pick of his from before a health tick is asked again (hisOwnPick). */
-  before?: UserProfile,
 ): Promise<MesocycleWeek[]> {
   // R3 (the lead, 11 Dec 2026): NEVER PLANNED ON A FAILED READ. Every rebuild road comes through here, so one refusal
   // covers them all; each caller already says a rebuild that throws did not happen.
@@ -866,7 +869,9 @@ export async function rebuildAgainstProfile(
     const stops = async (w: MesocycleWeek) => {
       if (!dayNames.some(keptOpen)) return w
       const { stopsOnKeptDays } = await import('./keep-his-lifts')
-      return stopsOnKeptDays(w, keptOpen, weekProfile, mesocycle, { exclusions, planCreatedAt: context.calendar.planCreatedAt, before }, calibrates(mesocycle))
+      const stopped = await stopsOnKeptDays(w, keptOpen, weekProfile, mesocycle, { exclusions, planCreatedAt: context.calendar.planCreatedAt }, calibrates(mesocycle))
+      // ...and at the dose a health tick allows (25 Dec 2026): a moved session kept its 3 x 3-4 at effort 8-9.
+      return healthDoseOnWeek(stopped, keptOpen, weekProfile, calibrates(mesocycle), hold)
     }
     if (!dayNames.some(mayChange)) return stops(original)
     const identity = {
@@ -879,7 +884,7 @@ export async function rebuildAgainstProfile(
     const spliced = keepDays(original, restoreDisplacedSessions(original, identity, mayChange), mayChange)
     // THE WEEK'S HARD DAYS ON THE SPLICED WEEK (B5e, the lead's review F6): fresh days beside his kept ones can put the
     // app's hard cardio next to a kept heavy leg day; only the days this rebuild may change are eased.
-    const settled = await stops(await carryHerChoices(original, spliced, weekProfile, exclusions, mayChange, calibrates(mesocycle), context.loadCarries === true, hold, { weeks: mesocycle, planCreatedAt: context.calendar.planCreatedAt, before }))
+    const settled = await stops(await carryHerChoices(original, spliced, weekProfile, exclusions, mayChange, calibrates(mesocycle), context.loadCarries === true, hold, { weeks: mesocycle, planCreatedAt: context.calendar.planCreatedAt }))
     const days = withinHardDayBudget(settled.days, weekProfile.concurrent_activities, !!settled.is_deload, mayChange)
     return days.every((d, j) => d === settled.days[j]) ? settled : { ...settled, days }
   })), clone, hold, (weekNumber, day) => context.isProtected(weekNumber, day) || beforeStart(weekNumber, day))
@@ -908,14 +913,14 @@ async function carryHerChoices(
   planCalibrates: boolean,
   loadCarries: boolean,
   hold: LatePregnancyHold | null,
-  plan: { weeks: readonly MesocycleWeek[]; planCreatedAt: string | undefined; before?: UserProfile },
+  plan: { weeks: readonly MesocycleWeek[]; planCreatedAt: string | undefined },
 ): Promise<MesocycleWeek> {
   const { patchBlockFromLiftedKg } = await import('./beat-target-offer')
   const { loadRuleApplies, earnedMainKg, carriedMark, hardStopFor, hisOwnPick } = await import('./keep-his-lifts')
   // HIS SWAP IS JUDGED BY HIS HARD STOPS, never by what the app would pick (his 28 Nov ruling; the review of wave 1, 25 Dec
   // 2026): the first-block pool holds no floor push-up for a beginner, and a goal change dropped the one he had chosen.
   const stop = hardStopFor(plan.weeks, { exclusions, planCreatedAt: plan.planCreatedAt })
-  const mayReturn = (row: Pick<Exercise, 'swapped_for'>, name: string) => { const why = stop(profile, next.week_number, name); return why === null || hisOwnPick(row, why, plan.before) }
+  const mayReturn = (row: Pick<Exercise, 'swapped_for'>, name: string) => { const why = stop(profile, next.week_number, name); return why === null || hisOwnPick(row, why) }
   const lower = (n: string) => n.toLowerCase()
   const swaps = new Map<string, string>()
   const earned = new Map<string, { kg: number; reps: string; row: Exercise }>()

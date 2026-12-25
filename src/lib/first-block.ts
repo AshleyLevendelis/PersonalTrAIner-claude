@@ -90,7 +90,7 @@ export const HELD_BACK_MOVES: readonly string[] = [...new Set([...PUSH_LADDER.sl
 /** Is this move too hard for this person in this block (0 = the first)? */
 export function tooHardYet(p: Prof, ex: { name: string; parent?: string | null }, blockIndex = 0): boolean {
   // A MOVE HE HAS LOGGED IS NOT TOO HARD FOR HIM, whatever his size or level.
-  if (proven(p, ex.name) || (!!ex.parent && proven(p, ex.parent))) return false
+  if (proven(p, ex.name)) return false
   if (ex.name === 'Push-Ups (Fists)' && fistRung(p, blockIndex) < 3) return true
   if (ex.name === 'Incline Push-Ups (Fists)' && fistRung(p, blockIndex) < 1) return true
   const start = firstBlockStart(p)
@@ -108,6 +108,33 @@ export function tooHardYet(p: Prof, ex: { name: string; parent?: string | null }
   if (is(ONE_LEG)) return start === 'supported' || blockIndex < 1
   if (is(LUNGE)) return blockIndex < (start === 'supported' ? 2 : 1)
   return start === 'supported' && (is(WHOLE_BODY) || isImpactMove(ex))
+}
+
+/**
+ * THE VERSIONS THIS RULE BROUGHT TO THE CATALOGUE. The plan never picks one for its own sake: it plans the week from the moves
+ * there always were, and one of these stands in where the person cannot do the move yet (exercise-plan.ts).
+ */
+export const DAY_ONE_VERSIONS: ReadonlySet<string> = new Set(['Wall Push-Ups', ...FIST_LADDER, RAISED_PIKE, LAST_PUSH])
+
+/** Is this a push-up the ladder decides for this person (any rung, or one harder than the floor)? */
+export function onPushLadder(p: Prof, name: string): boolean {
+  return firstBlockStart(p) != null && ((PUSH_LADDER as readonly string[]).includes(name) || FLOOR_AND_HARDER.has(name)) && !(FLOOR_AND_HARDER.has(name) && proven(p, name))
+}
+const FLOOR_AND_HARDER = new Set(['Decline Push-Ups', 'Deficit Push-Ups', 'Archer Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Plyo Push-Ups'])
+
+/**
+ * THE RUNGS TO TRY FOR A PUSH-UP SLOT, best first: this block's own, then for a day's second push-up the nearest one he can do,
+ * then the nearest above it. Null off the ladder.
+ */
+export function pushRungOrder(p: Prof, name: string, blockIndex: number): string[] | null {
+  if (!onPushLadder(p, name)) return null
+  const rung = pushRung(p, blockIndex)!
+  const cost = (i: number) => (i === rung ? 0 : Math.abs(i - rung) + (tooHardYet(p, { name: PUSH_LADDER[i] }, blockIndex) ? 2 : 0) + (i === 0 ? 3 : 0) + (i > rung ? 0.5 : 0))
+  return PUSH_LADDER.map((n, i) => ({ n, c: cost(i) })).sort((a, b) => a.c - b.c).map(x => x.n)
+}
+/** Did a push-up slot move up a rung? */
+export function isStepUpLadder(now: string, was: string): boolean {
+  return [PUSH_LADDER, FIST_LADDER].some(l => { const a = (l as readonly string[]).lastIndexOf(now), b = (l as readonly string[]).lastIndexOf(was); return b >= 0 && a > b })
 }
 
 /** Is this push-up version below what this person does by now (a wall push-up for a trained lifter)? */
@@ -155,8 +182,9 @@ export function ladderReps(p: Prof, name: string, blockIndex: number, weekInBloc
   while (since > 0 && at(since - 1) === name) since--
   const floor = name === 'Push-Ups' || name === 'Push-Ups (Fists)'
   // Never under the reps a health tick or pregnancy sets for every lift (8 while pregnant).
-  const start = Math.max(healthRepFloor(p), since === 0 ? (name === RAISED_PIKE || (floor && !proven(p, name)) ? 8 : 10) : floor ? 6 : 8)
-  const low = Math.min(18, start + 2 * (blockIndex - since) + (isDeload ? 0 : 2 * Math.max(0, Math.min(2, weekInBlock - 1))))
+  const start = Math.max(healthRepFloor(p), since === 0 ? (name === RAISED_PIKE || floor ? 8 : 10) : floor ? 6 : 8)
+  // (The floor push-up stops at 12-14: past that the log and a harder version decide, never the calendar.)
+  const low = Math.min(floor ? 12 : 18, start + 2 * (blockIndex - since) + (isDeload ? 0 : 2 * Math.max(0, Math.min(2, weekInBlock - 1))))
   return `${low}-${low + 2}`
 }
 
@@ -164,6 +192,6 @@ export function ladderReps(p: Prof, name: string, blockIndex: number, weekInBloc
 export function ladderNote(now: string, was: string): string {
   return `${now}: a step up from ${was}, with more of your weight on your arms. The reps start low and build from there.`
 }
-export function barBackNote(was: string): string {
-  return `Barbell Squats from this block: you've built up with ${was}, and the bar on its own weighs 20 kg. Keep the reps smooth.`
+export function barBackNote(now: string, was: string): string {
+  return `${now} from this block: you've built up with ${was}, and the bar on its own weighs 20 kg. Keep the reps smooth.`
 }

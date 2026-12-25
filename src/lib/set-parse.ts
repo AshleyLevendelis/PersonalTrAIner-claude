@@ -9,7 +9,7 @@
 import { EXERCISE_DATABASE, entryByPlainName, getExerciseEntry, searchExerciseCatalog, slugifyExerciseName, type ExerciseEntry } from './exercise-db'
 import { isExternallyLoaded } from './load-prescription'
 import { effortFromWords, EFFORTS, type EffortKey } from './cardio-effort'
-import { exerciseAliasFor, normaliseAliasPhrase } from './exercise-aliases'
+import { exerciseAliasFor, normaliseAliasPhrase, plainNameKey } from './exercise-aliases'
 
 export interface ParsedSet {
   setNumber: number
@@ -342,6 +342,17 @@ export function resolveExerciseName(phrase: string, todaysPlanExerciseNames: str
   // `'anything'.includes('')` is true — so a blank phrase silently matched
   // EVERY exercise in today's plan, and on a one-exercise day resolved to it.
   if (!trimmed) return { resolution: 'unknown', exerciseId: '', exerciseName: '' }
+
+  // THE VERSION ON HIS PLAN IS THE ONE HE MEANS (25 Dec 2026, the second review of wave 1). "Pike push ups" from someone whose card
+  // says "Pike Push-Ups (Hands Raised)" is that one: nobody says the bracket. The whole-name match below filed it, as certain,
+  // under the full pike push-up, so his row stayed unticked and the log then "proved" a move he has never done.
+  const key = plainNameKey(trimmed)
+  const versions = todaysPlanExerciseNames.filter(n => /\(/.test(n) && plainNameKey(n.replace(/\s*\([^)]*\)/g, '')) === key)
+  if (versions.length > 0 && !todaysPlanExerciseNames.some(n => plainNameKey(n) === key)) {
+    const mine = [...new Set(versions)].map(n => getExerciseEntry(n)).filter((e): e is ExerciseEntry => !!e)
+    if (mine.length === 1) return { resolution: 'resolved', exerciseId: mine[0].id, exerciseName: mine[0].name, via: 'plan' }
+    if (mine.length > 1) return { resolution: 'ambiguous', candidates: mine.slice(0, 4) }
+  }
 
   // Exact catalog match.
   const exact = getExerciseEntry(trimmed)

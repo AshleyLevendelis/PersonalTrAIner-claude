@@ -6828,12 +6828,12 @@ export function getSmartReplacements(
     const patterns = dayPatterns && dayPatterns.length > 0 ? dayPatterns : (current.primer_pattern_affinity ?? [])
     return patterns.length === 0 ? (e.primer_pattern_affinity ?? []).length > 0 : warmupSuitsDay(e, patterns)
   }
-  const eligible = (e: ExerciseEntry, patterns: MovementPattern[]) => {
+  const eligible = (e: ExerciseEntry, patterns: MovementPattern[], easierToo = false) => {
     if (excludedSet.has(e.name.toLowerCase())) return false
     if (!patterns.includes(e.movement_pattern)) return false
     if (!warmupFits(e)) return false
     if (e.name === current.name) return false
-    if (isRegressionFor(e.name, experience) && !isRegressionFor(current.name, experience)) return false
+    if (!easierToo && isRegressionFor(e.name, experience) && !isRegressionFor(current.name, experience)) return false
     return true
   }
 
@@ -6863,6 +6863,11 @@ export function getSmartReplacements(
   if (candidates.length === 0) {
     const fallback = NEAREST_PATTERN_FALLBACK[current.movement_pattern] ?? []
     if (fallback.length > 0) candidates = pool.filter(e => eligible(e, fallback))
+    // THE EASIER VERSION BEFORE DIFFERENT WORK (25 Dec 2026, the lead's CSCS decision: a travel week still holds a pull). The
+    // easier-version guard is for a gym full of better ones: away with no kit, an intermediate's only row is the towel row, and
+    // refusing it gave her a step-up in every pulling slot and a week with no pulling at all.
+    if (candidates.length === 0) candidates = pool.filter(e => eligible(e, [current.movement_pattern], true))
+    if (candidates.length === 0 && fallback.length > 0) candidates = pool.filter(e => eligible(e, fallback, true))
   }
 
   // THIRD STAGE — see CROSS_TRAINING_LAST_RESORT. Both stages above can come

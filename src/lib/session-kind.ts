@@ -1,3 +1,4 @@
+import { forWeek } from './edit-week'
 import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold'
 import type { Exercise, MesocycleWeek, TrainingStyle, UserProfile, WorkoutDay } from './types'
 import { getExerciseEntry, getVolumeRole, isContraindicatedFor, EXPLOSIVE_PREP_GROUPS, type ExerciseEntry, type MechanicsTier, type MovementPattern } from './exercise-db'
@@ -292,7 +293,8 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
   }
 
   const style: TrainingStyle = option.style ?? (profile.training_style || 'hybrid')
-  const styleProfile: UserProfile = { ...profile, training_style: style }
+  // (In the week it is for: the versions he does by then, and what her weeks rule out, edit-week.ts.)
+  const styleProfile: UserProfile = forWeek({ ...profile, training_style: style }, week, p.planCreatedAt)
   const exclusions = p.exclusions
   // THE POOL IS HERS: kit, injuries (the pool profile carries any running
   // ease-off), avoids and skill all remove. Only the style stage changes, to

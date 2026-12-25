@@ -1,4 +1,5 @@
 import { Fragment, useState, useRef, useEffect, useLayoutEffect, useCallback, useMemo, type ReactNode } from 'react'
+import { forWeek } from '@/lib/edit-week'
 import { lifterContextOf } from '@/lib/lifter-context'
 import { withoutCoachReason } from '@/lib/card-rationale'
 import { offerWordsProblem, exchangeUserTurns, scopeChoiceNeeded, asksToPause, minutesSaid, minutesStated, noGymWorkout, saysNoGym, kitSaid, formatSaid, weekdaysSaid, saysRecurring, designAsked, itemsNamedByHim } from '@/lib/offer-rules'
@@ -167,7 +168,7 @@ import { swapExerciseInMesocycle, type SwapScope } from '@/lib/mesocycle-edit'
 import { swapNameFallback } from '@/lib/swap-name-fallback'
 import { recordEaseOffOrPutBack, type PlanAdaptationRow } from '@/lib/plan-adaptations-store'
 import { loadPlanEditContext } from '@/lib/plan-edit-context'
-import { planDaysInWindow, describeDateSpan, dayAndMonth, shortDate, type PlanDayOnDate } from '@/lib/plan-guard'
+import { planDaysInWindow, planWeeksOnDate, describeDateSpan, dayAndMonth, shortDate, type PlanDayOnDate } from '@/lib/plan-guard'
 import { areaInWords, endsOn, isAdaptationActive } from '@/lib/effective-constraints'
 import { detectPlanInvalidation, rebuildFromCurrentWeek, rebuildKeepsLifts, rebuildLoadCarries, type PlanInvalidation } from '@/lib/plan-invalidation'
 import { resolveRebuildStart, describeRebuild } from '@/lib/rebuild-card'
@@ -182,7 +183,7 @@ import { useBottomDockHeight } from '@/hooks/useBottomDockHeight'
 import { cn } from '@/lib/utils'
 import { parseWorkoutEntries, resolveExerciseName, type ParsedSetGroup, type WorkoutEntryInput } from '@/lib/set-parse'
 import { resolveExerciseOnSession, firstDayWith } from '@/lib/swap-target'
-import { banBlastRadius, banConfirmLines } from '@/lib/screen-ban'
+import { banBlastRadius, banConfirmLines, banLoses } from '@/lib/screen-ban'
 import { sessionRefForDayArg, sessionRefForPlanDay, sessionRefFromCell, editTarget, sayDayIn, type SessionRef } from '@/lib/session-ref'
 import { removeExerciseFromSession, moveExerciseInSession, addExerciseToSession, isAddedSession, removeAddedSession, deleteAddedSessionQuestion, ADDED_SESSION_PREFIX } from '@/lib/session-edit'
 import { removeRoute } from '@/lib/remove-route'
@@ -713,6 +714,8 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
   // What a pool is built from. Falls back to the saved profile, so a caller
   // that passes nothing gets exactly the old behaviour.
   const poolProfile = poolProfileProp ?? profile
+  /** The same, as they are in one plan week (edit-week.ts): the versions they do by then, and what her weeks rule out. */
+  const poolIn = (weekNumber: number) => forWeek(poolProfile, mesocycle.find(w => w.week_number === weekNumber), planCreatedAt ?? profile.created_at)
   // Turn 6 composer fix: `sticky bottom-0` was inert inside CardContent's
   // `overflow-hidden` (overflow:hidden ancestors don't give sticky anything
   // to stick within — only overflow:auto/scroll do), and the Card's own
@@ -2611,7 +2614,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
       // THE SWAP LIST FOR TODAY'S EXERCISES rides inside the summary (frontend-only reach, like the header): the
       // coach picks from the Exercise tab's own list instead of from memory (coach exam, 7 Nov 2026).
       exercise_summary: exerciseSummary && todayRow && !todayMovedTo
-        ? [exerciseSummary, swapOptionsBlock(todayRow.exercises.map(e => e.name), { profile: poolProfile, exclusions: exerciseExclusions, soft: compileSoftExercisePreferences(memoryFacts), dayPatterns: dayLiftPatterns(todayRow.exercises.map(e => e.name)) })].filter(Boolean).join('\n\n')
+        ? [exerciseSummary, swapOptionsBlock(todayRow.exercises.map(e => e.name), { profile: poolIn(activeSession.liveWeek), exclusions: exerciseExclusions, soft: compileSoftExercisePreferences(memoryFacts), dayPatterns: dayLiftPatterns(todayRow.exercises.map(e => e.name)) })].filter(Boolean).join('\n\n')
         : exerciseSummary,
       steps_summary: stepsSummary,
       water_summary: waterSummary,
@@ -3505,13 +3508,13 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // lacks, an injury, her avoid list) or an unloaded one for a loaded lift becomes the list's first. Her own
     // named choice is never touched.
     const pick = coachEntry
-      ? coachSwapPick({ picked: coachEntry.name, outgoing: oldEx.name, userSaid, profile: poolProfile, exclusions: exerciseExclusions, soft: compileSoftExercisePreferences(memoryFacts), dayPatterns: dayLiftPatterns(day.exercises.map(e => e.name)) })
+      ? coachSwapPick({ picked: coachEntry.name, outgoing: oldEx.name, userSaid, profile: poolIn(on.weekNumber), exclusions: exerciseExclusions, soft: compileSoftExercisePreferences(memoryFacts), dayPatterns: dayLiftPatterns(day.exercises.map(e => e.name)) })
       : null
     const newEntry = pick ? getExerciseEntry(pick.name) : undefined
     // A name the catalogue does not have is ANSWERED (runs 7-10, H33): the nearest names and the alternatives his
     // kit and injuries allow, each a tap, and a tap to change the kit. Never "try another name".
     if (!newEntry) {
-      return { ok: false, reason: swapNameFallback({ typed: newItem, oldExercise: oldEx.name, resolution: newResolved, profile: poolProfile, exclusions: exerciseExclusions, dayPatterns: dayLiftPatterns(day.exercises.map(e => e.name)) }).text }
+      return { ok: false, reason: swapNameFallback({ typed: newItem, oldExercise: oldEx.name, resolution: newResolved, profile: poolIn(on.weekNumber), exclusions: exerciseExclusions, dayPatterns: dayLiftPatterns(day.exercises.map(e => e.name)) }).text }
     }
     // A NEAR-COPY HE NAMES GOES IN, WITH A NOTE (his ruling 28 Nov 2026, "Yes, with a note"; it reverses 3 Nov's
     // "Searchable, log-only" for swapping): priced from the lift it is a version of, the card naming the plan's own
@@ -3929,7 +3932,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     await ensureNearCopies()
     const byName = (() => { const r = resolveExerciseName(item, []); return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) : undefined })()
     const exactCopy = byName?.log_only && byName.name.toLowerCase() === item.trim().toLowerCase() ? byName : undefined
-    const looked = exactCopy ? null : resolveAdditionAnywhere(item, poolProfile, exerciseExclusions, editReachesUntil('permanent', on.weekNumber))
+    const looked = exactCopy ? null : resolveAdditionAnywhere(item, poolIn(on.weekNumber), exerciseExclusions, editReachesUntil('permanent', on.weekNumber))
     const viaName = (e: NonNullable<typeof byName>) => ({ entry: e, warnings: [...(nearCopyNote(e) ? [nearCopyNote(e)!] : []), ...swapFitWarnings(e, poolProfile, exerciseExclusions)] })
     const found = looked ? looked : byName ? viaName(byName) : null
     if (!found) return { ok: false, reason: `I couldn't find ${item} in the exercise list. What's it called, or what does it work?` }
@@ -4067,7 +4070,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     // guard the confirm writes through, so the card states what will happen.
     const isProtected = (await loadPlanEditContext(profile, mesocycle, planCreatedAt ?? profile.created_at)).banGuard(name)
     const radius = banBlastRadius(mesocycle, name, isProtected)
-    const banLines = banConfirmLines(radius)
+    const banLines = banConfirmLines(radius, banLoses(mesocycle, name, profile, exerciseExclusions, isProtected, planCreatedAt ?? profile.created_at))
     const sessions = radius.sessions
     if (sessions === 0) {
       // Still worth recording: it keeps the exercise out of FUTURE plans and
@@ -5497,8 +5500,10 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
     const shape = formatSaid(said)
     const argFormat = ['circuit', 'intervals', 'strength', 'amrap', 'emom', 'fortime'].includes(String(rawArgs.format)) ? rawArgs.format as DesignFormat : null
     const argNum = (k: string) => typeof rawArgs[k] === 'number' && Number.isFinite(rawArgs[k] as number) ? Math.round(rawArgs[k] as number) : null
+    // The person as they are in the plan week it is for (edit-week.ts): never "build up to" a move his own plan holds by then.
+    const poolThen = poolIn(planWeeksOnDate(planCreatedAt ?? profile.created_at, repeat?.dates[0] ?? forDate, mesocycle.length)[0] ?? activeSession.liveWeek)
     const designed = wantsDesign ? designForProfile({
-      profile: poolProfile, exclusions: exerciseExclusions, date: designDate,
+      profile: poolThen, exclusions: exerciseExclusions, date: designDate,
       planned: plannedDay && dayHasSession(plannedDay) ? { focus: plannedDay.focus, exercises: plannedDay.exercises.map(e => e.name) } : null,
       // THE MINUTES HE SAID ARE A CEILING (his live report, 18 Dec 2026): his own words with a unit first, then the coach's
       // number, then a bare number of his ("cut it to 30", H7), and only then his usual session length (60 at most).
@@ -5531,7 +5536,7 @@ export function ChatAssistant({ profile, poolProfile: poolProfileProp, adaptatio
         if (r.resolution === 'ambiguous') return { ambiguous: r.candidates.map(c => c.name) }
         return r.resolution === 'resolved' ? getExerciseEntry(r.exerciseName) ?? null : null
       },
-      profile: poolProfile, exclusions: exerciseExclusions,
+      profile: poolThen, exclusions: exerciseExclusions,
       newId: () => `own-chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
       said,
       ...(repeat ? { checkDates: repeat.dates } : {}),

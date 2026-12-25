@@ -171,6 +171,8 @@ export interface UserProfile {
   running_start_week?: number
   /** NOT A COLUMN: how many of the last weeks hold training or cardio he logged, worked out by a rebuild (training-base.ts). Absent is not known. */
   training_base_weeks?: number
+  /** NOT A COLUMN: the plan block (0 = the first) an edit is for, and whether late pregnancy's exercise rules hold in it (edit-week.ts forWeek). Absent: the first block. */
+  plan_week?: { block: number; late: boolean }
   /** NOT A COLUMN: bodyweight moves he has logged for real (training-base.ts provenMovesOf). Absent is not known. */
   proven_moves?: readonly string[]
   /** How much he is happy to repeat meals (slice 4e): 'variety' (default) | 'some' | 'same'. Column `meal_variety`, migration 20261113140000, not run. */
@@ -499,6 +501,8 @@ export interface Exercise {
    * the lift she had swapped out). Only a swap writes it; generation never does.
    */
   swapped_for?: string
+  /** He put this exercise on the session himself (session-edit.ts), so a health tick advises about it and never takes it off (hisOwnPick). */
+  added_by_person?: boolean
   /**
    * A STAND-IN'S PROVENANCE (the lead's ruling K3, 11 Dec 2026): this lift took the place of HIS lift `name` because a hard
    * stop ruled that one out (`reason`: her pregnancy weeks, an injury or ease-off, his kit, his never-again list). On

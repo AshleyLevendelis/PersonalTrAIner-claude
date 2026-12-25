@@ -330,6 +330,7 @@ export function addExerciseToSession(params: AddExerciseParams): SessionEditResu
     } as unknown as LoadPrescription
     const slot: Exercise = {
       ...applyReplacement(template, entry, priced, profile),
+      added_by_person: true,
       // THE PEER'S SUPERSET REST DOES NOT COME WITH IT. applyReplacement
       // clears `superset_label` but carries `rest`, and a peer that was half
       // of a pair carries `rest: 'alternate'` — which on a slot with no

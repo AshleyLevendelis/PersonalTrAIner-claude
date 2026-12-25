@@ -24,6 +24,7 @@
 import type { ConcurrentActivity, PlannedActivity, RecommendedCardio, WorkoutDay } from './types'
 import { activityCountsAsLoad, activityDays } from './concurrent-activity'
 import { getExerciseEntry } from './exercise-db'
+import { easyCardioOnly, effortWordsOnly, healthCautionApplies, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
 import { estimateRequiredDaySeconds, yieldFillerTo } from './session-duration'
 import { easedFormat, formatActivity, formatHow, formatRounds, formatStations } from './training-format'
 import { CLASS_DAY_LIFT_WORDS } from './coach-voice'
@@ -132,6 +133,27 @@ export function easedConditioning(c: RecommendedCardio, why: EasedWhy = 'week'):
 const withConditioning = (d: WorkoutDay, c: RecommendedCardio): WorkoutDay => ({ ...d, recommendedCardio: c, ...(d.conditioning_note ? { conditioning_note: `${c.activity} (${c.duration} min)` } : {}) })
 
 /**
+ * A DAY'S CARDIO INSIDE THE HEALTH TICK (25 Dec 2026, plans-to-nine wave 1): the rule generation builds by, for a day a road
+ * copied, kept or moved. Before a base every session above an easy effort becomes easy and steady for the same minutes (his own
+ * format at an easy pace), a run and one he placed included; with one, nothing passes effort 7, in effort words. The same
+ * day object where nothing changed.
+ */
+const EASY_TOP_RPE = 5
+export function cardioInsideHealth(d: WorkoutDay, profile: Parameters<typeof easyCardioOnly>[0]): WorkoutDay {
+  if (!healthCautionApplies(profile)) return d
+  const easy = easyCardioOnly(profile), top = HEALTH_CONDITIONING_RPE_CEILING
+  const rpe = (x: { targetRpe?: number } | null | undefined) => x?.targetRpe ?? 0
+  let out = d
+  const c = d.recommendedCardio
+  if (c && easy && rpe(c) > EASY_TOP_RPE) out = withConditioning(out, easedConditioning(c, 'base'))
+  else if (c && rpe(c) > top) out = withConditioning(out, { ...c, activity: effortWordsOnly(c.activity), targetRpe: top })
+  const p = d.plannedActivity
+  if (p && easy && rpe(p) > EASY_TOP_RPE) out = { ...out, plannedActivity: easedPlanned(p, 'base') }
+  else if (p && rpe(p) > top) out = { ...out, plannedActivity: { ...p, targetRpe: top } }
+  return out
+}
+
+/**
  * The week inside the budget: each hard session the app added is kept only where it leaves at most three hard days and
  * none next to another; else it is eased. His sport and lifting days are read first (they are his), then the app's
  * hard sessions in weekday order, earliest kept first. Pure: returns new day objects where it changed one.
@@ -221,16 +243,6 @@ export function withIntervalsKept(planned: readonly WorkoutDay[], budgeted: Work
   const moved = !p && !!fits && has(host) === 0
   return budgeted.map(d => (d === host ? yieldFillerTo({ ...withConditioning(d, rounds), ...(closeOut ? { mobilityFiller: closeOut } : {}) }, capSeconds)
     : moved && d.day === from.day && d.recommendedCardio ? { ...d, recommendedCardio: { ...d.recommendedCardio, is_filler: true } } : d))
-}
-/** A day whose lifting grew after its finisher was sized: fewer rounds, or (under four) the rounds as an optional extra. */
-export function finisherInsideTime(d: WorkoutDay, capSeconds: number): WorkoutDay {
-  const c = d.recommendedCardio, m = /^Cardio intervals — (\d+) rounds of (\d+)s hard \/ (\d+)s easy$/.exec(c?.activity ?? '')
-  if (!c || !m || c.timing !== 'post_session' || estimateRequiredDaySeconds(d) <= capSeconds) return d
-  const r = { workSeconds: Number(m[2]), restSeconds: Number(m[3]) }, each = r.workSeconds + r.restSeconds
-  const room = capSeconds - estimateRequiredDaySeconds({ ...d, recommendedCardio: undefined })
-  const n = Math.min(Number(m[1]), Math.floor(Math.floor(room / 60) * 60 / each)), minutes = Math.ceil(n * each / 60)
-  return withConditioning(d, n >= MIN_FINISHER_ROUNDS && minutes >= MIN_FINISHER_MINUTES ? { ...c, activity: intervalsName(n, r), duration: minutes }
-    : { ...c, timing: 'independent_session', is_filler: true, reason: OPTIONAL_LINE })
 }
 const intervalsName = (n: number, r: { workSeconds: number; restSeconds: number }) => `Cardio intervals — ${n} rounds of ${r.workSeconds}s hard / ${r.restSeconds}s easy`
 

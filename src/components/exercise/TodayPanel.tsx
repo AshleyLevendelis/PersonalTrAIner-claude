@@ -1,4 +1,5 @@
 import { classDayLiftLine } from '@/lib/hard-days'
+import { forWeek } from '@/lib/edit-week'
 import { latePregnancyHold } from '@/lib/late-pregnancy-hold'
 import { onSessionFinishRequest, takeSessionFinishRequest } from '@/lib/session-finish-channel'
 import { PAUSE_WORDS, isPausedOn, planPausedSince, pausedForDueDateOf } from '@/lib/plan-pause'
@@ -1387,9 +1388,10 @@ export function TodayPanel({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const recoveryRestDays = useMemo(() => (profile ? daysDroppedForRecovery(profile, exclusions) : []), [profile, exclusionsKey])
   // SEVEN CHOSEN DAYS ARE SIX AND A REST DAY (exercise-plan.ts restDayForSeven, 25 Dec 2026), said only where the plan he is
-  // on rests that day: one built before it may still train it.
+  // on trains exactly the other six: one built before it may still train that day, and a four-day plan he kept trains four.
   const seventhDay = profile && recoveryRestDays.length === 0 ? restDayForSeven(profile) : null
-  const seventhRests = !!seventhDay && !!currentMesoWeekObj && !currentMesoWeekObj.days.some(d => d.day === seventhDay && (d.exercises.length > 0 || d.plannedActivity))
+  const trainedDays = (currentMesoWeekObj?.days ?? []).filter(d => d.exercises.length > 0 || d.plannedActivity).map(d => d.day)
+  const seventhRests = !!seventhDay && trainedDays.length === 6 && !trainedDays.includes(seventhDay)
   const [volumeBusy, setVolumeBusy] = useState(false)
   const [volumeError, setVolumeError] = useState<string | null>(null)
   /**
@@ -2063,7 +2065,7 @@ export function TodayPanel({
             : { dayName: eref.sayDay, day: sessionDay ?? { day: eref.planDayName, focus: 'Rest', exercises: [] }, note: restDayAdditionNote(eref.sayDay, 'today'), blockNote: restDayAdditionNote(eref.sayDay, 'permanent'), noBlock: eref.date < today }
         })() : null}
         onClose={() => { setAddOpen(false); setEditRefOverride(null) }}
-        profile={profile}
+        profile={addOpen && profile ? forWeek(profile, mesocycle?.find(w => w.week_number === eref.weekNumber), planCreatedAt) : profile}
         exclusions={exclusions}
         latestDate={lastDayOfBlock(mesocycle ?? [], eref.weekNumber, planCreatedAt)}
         onConfirm={addExercise}

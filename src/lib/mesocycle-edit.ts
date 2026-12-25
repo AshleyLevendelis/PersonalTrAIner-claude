@@ -1,8 +1,10 @@
 import { blockSwapWeeks } from './block-swap-until'
-import type { MesocycleWeek, Exercise, UserProfile } from './types'
+import { forWeek } from './edit-week'
+import type { MesocycleWeek, Exercise, UserProfile, WorkoutDay } from './types'
+import { cardioInsideHealth } from './hard-days'
 import type { DayGuard } from './plan-guard'
 import { getSmartReplacements, NEAREST_PATTERN_FALLBACK, type ExerciseEntry, getExerciseEntry, dayLiftPatterns } from './exercise-db'
-import { getConstrainedPool, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS, withCompoundPlaced } from './exercise-plan'
+import { getConstrainedPool, heldBackForPattern, getFlaggedJoints, daysOwnPatterns, mapMovementPattern, mapTier, deriveFatigueCost, fixedUnitPrescription, isTempoEligible, repRangeForIncomingExercise, knownWorkingWeightsFor, EQUIPMENT_QUALITY_TIERS, hasBetterLoadingPeer, POOL_WIDE_IMPLEMENT_TIERS, withCompoundPlaced } from './exercise-plan'
 import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION, impliedMaxKg, weightForMaxKg, printedClimbCapKg, capToPlateKg, loadingMode } from './load-prescription'
 import { getGoalPolicy } from './goal-policies'
 import { resolveLoadFields, primerPrescription } from './warmup'
@@ -83,7 +85,13 @@ export function getReplacementCandidates(
   // local re-implementation would disagree with it exactly the way
   // `getExerciseCompatibilityWarnings`'s hand-rolled equipment test once did.
   const pool = getConstrainedPool(profile, exclusions)
-  const wide = getConstrainedPool(profile, exclusions, { skipStyle: true })
+  let wide = getConstrainedPool(profile, exclusions, { skipStyle: true })
+  // THE LAST OF A PATTERN (25 Dec 2026): with no version he can do of the same movement left, the ones the day-one rule holds
+  // back are offered rather than a different movement (a 130 kg beginner's only other row had become a glute bridge).
+  const leaving = getExerciseEntry(exerciseName)
+  if (leaving && leaving.mechanics_tier !== 'primer' && !wide.some(e => e.movement_pattern === leaving.movement_pattern && e.name !== leaving.name && e.mechanics_tier !== 'primer')) {
+    wide = [...wide, ...heldBackForPattern(profile, exclusions, leaving.movement_pattern).filter(e => !wide.some(w => w.name === e.name))]
+  }
   const onStyle = new Set(pool.map(e => e.name))
   // The flagged joints ride along for the NOTE only — getConstrainedPool has
   // already done every bit of filtering. Without them a cross-training
@@ -204,6 +212,19 @@ export function getReplacementCandidates(
     .sort((a, b) => a.u - b.u || a.i - b.i)
     .map(x => x.c)
   return bySoftPreference(weighted)
+}
+
+/**
+ * THE SAME MOVEMENT FIRST, then the same side of the body's balance (a row for a pulldown, a squat for a lunge), then the rest,
+ * the list's own order inside each: for a road that takes the first of a list nobody is reading. Its order for a person
+ * CHOOSING is his 18 Sep ruling (a like, then weight) and is untouched.
+ */
+export function sameMovementFirst(outgoingName: string, list: ReplacementCandidate[]): ReplacementCandidate[] {
+  const from = getExerciseEntry(outgoingName)
+  if (!from) return list
+  const kind = mapMovementPattern(from.movement_pattern)
+  const rank = (e: ExerciseEntry) => (e.movement_pattern === from.movement_pattern ? 0 : kind !== 'isolation' && mapMovementPattern(e.movement_pattern) === kind ? 1 : 2)
+  return list.map((c, i) => ({ c, i, r: rank(c.exercise) })).sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.c)
 }
 
 /**
@@ -608,16 +629,24 @@ export function healthEffort<T extends string | undefined>(profile: UserProfile,
 export async function healthDoseOnWeek(week: MesocycleWeek, open: (dayName: string) => boolean, profile: UserProfile, planCalibrates: boolean, hold: LatePregnancyHold | null): Promise<MesocycleWeek> {
   const floor = healthRepFloor(profile)
   if (floor === 0) return week
-  const under = (e: Exercise) => (e.prescription_type ?? 'reps') === 'reps' && e.tier !== 'tier_0_primer' && /^\d+(\s*-\s*\d+)?$/.test(e.reps)
-    && (parseInt(e.reps) < floor || healthEffort(profile, e.intensity) !== e.intensity)
-  if (!week.days.some(d => open(d.day) && d.exercises.some(under))) return week
-  const days = await Promise.all(week.days.map(async d => {
-    if (!open(d.day) || !d.exercises.some(under)) return d
+  // A LIFT UNDER THE REP FLOOR, or a counted lift over the effort, is written again at the dose. A HOLD OR A CARRY OVER THE
+  // EFFORT keeps its seconds or metres and is eased by its label (the second review, 25 Dec 2026: a repeated block still held a
+  // loaded carry and long planks at effort 8-9). A warm-up is never a working effort.
+  const counted = (e: Exercise) => (e.prescription_type ?? 'reps') === 'reps' && /^\d+(\s*-\s*\d+)?$/.test(e.reps)
+  const over = (e: Exercise) => e.tier !== 'tier_0_primer' && healthEffort(profile, e.intensity) !== e.intensity
+  const under = (e: Exercise) => counted(e) && e.tier !== 'tier_0_primer' && (parseInt(e.reps) < floor || over(e))
+  const wrong = (e: Exercise) => under(e) || over(e)
+  const eased = (d: WorkoutDay) => cardioInsideHealth(d, profile)
+  if (!week.days.some(d => open(d.day) && (d.exercises.some(wrong) || eased(d) !== d))) return week
+  const days = await Promise.all(week.days.map(async given => {
+    if (!open(given.day)) return given
+    const d = eased(given)
+    if (!d.exercises.some(wrong)) return d
     const exercises = await Promise.all(d.exercises.map(async e => {
       const entry = under(e) ? getExerciseEntry(e.name) : undefined
-      if (!entry) return e
+      if (!entry) return over(e) ? { ...e, intensity: healthEffort(profile, e.intensity) } : e
       const built = await buildReplacementSlot(e, entry, profile, week, false, planCalibrates, undefined, hold)
-      return { ...built, substitution: e.substitution, ...(e.superset_label ? { superset_label: e.superset_label } : {}), ...(e.swapped_for ? { swapped_for: e.swapped_for } : {}), ...(e.stands_in_for ? { stands_in_for: e.stands_in_for } : {}) }
+      return { ...built, substitution: e.substitution, ...(e.superset_label ? { superset_label: e.superset_label } : {}), ...(e.swapped_for ? { swapped_for: e.swapped_for } : {}), ...(e.added_by_person ? { added_by_person: true } : {}), ...(e.stands_in_for ? { stands_in_for: e.stands_in_for } : {}) }
     }))
     return { ...d, exercises }
   }))
@@ -1032,8 +1061,11 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
 
       const oldSlot = day.exercises[idx]
       const alreadyUsedInDay = new Set(day.exercises.filter((_, i) => i !== idx).map(e => e.name))
-      const candidates = getReplacementCandidates(bannedName, profile, exclusions, undefined, dayLiftPatterns(day.exercises.map(e => e.name)))
+      // Read for THIS week's block and dates (forWeek), and the same movement before a different one: a ban takes the exercise he
+      // named, never the week's last row or hinge while another he may do exists.
+      const all = getReplacementCandidates(bannedName, forWeek(profile, week, planCreatedAt), exclusions, undefined, dayLiftPatterns(day.exercises.map(e => e.name)))
         .filter(c => !alreadyUsedInDay.has(c.exercise.name))
+      const candidates = sameMovementFirst(bannedName, all)
 
       if (candidates.length === 0) {
         return { ...day, exercises: clearOrphanedSupersetLabels(day.exercises.filter((_, i) => i !== idx)) }
@@ -1078,6 +1110,7 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
     // The hard-day budget may ease only a day the ban may write (B5f): no guard, nothing eased.
     const open = (d: string) => !!isProtected && !isProtected(week.week_number, d)
     for (const dayName of touched) settled = settleWeek(settled, dayName, profile, { mayChange: open, exclusions }).week
+    settled = await healthDoseOnWeek(settled, d => touched.includes(d), profile, calibrates(mesocycle), hold)
     // A BANNED STATION (P3b, the lead's review item 2): a format's stations are not exercises, so the search above never
     // finds one. Every untrained day of every week has its formats and jump blocks put inside the ban.
     return settleWeekTypes(settled, profile, exclusions, d => !isProtected?.(week.week_number, d))

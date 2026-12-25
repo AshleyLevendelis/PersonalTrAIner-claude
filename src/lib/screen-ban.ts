@@ -20,7 +20,10 @@
 // the browser harness runs the function the app ships.
 // ---------------------------------------------------------------------------
 import type { MesocycleWeek, UserProfile } from './types'
-import { banExerciseFromMesocycle } from './mesocycle-edit'
+import { banExerciseFromMesocycle, getReplacementCandidates } from './mesocycle-edit'
+import { mapMovementPattern } from './exercise-plan'
+import { getExerciseEntry } from './exercise-db'
+import { forWeek } from './edit-week'
 import { loadPlanEditContext } from './plan-edit-context'
 import type { DayGuard } from './plan-guard'
 import { saveMesocycle } from './mesocycle-persistence'
@@ -57,8 +60,33 @@ export function banBlastRadius(mesocycle: MesocycleWeek[], exerciseName: string,
   return { sessions, weeks: weeks.size, totalWeeks: mesocycle.length, kept }
 }
 
+export type LostWork = 'push' | 'pull' | 'squat' | 'hinge'
+const LOST_WORK: Record<LostWork, { only: string; without: string }> = {
+  push: { only: 'pressing exercise', without: 'pressing' }, pull: { only: 'pulling exercise', without: 'rowing or pulling' },
+  squat: { only: 'squat or lunge', without: 'squatting or lunging' }, hinge: { only: 'hip hinge', without: 'hip hinge work' },
+}
+
+/**
+ * WHAT A BAN TAKES OUT OF THE WEEK FOR GOOD (25 Dec 2026, the lead's CSCS decision): a ban does what he asked, and where it was a
+ * week's last push, pull, squat or hinge and nothing else he may do replaces it, the card says so before the tap. Null
+ * where the week keeps the movement. Read off the same list, for the same week, that the ban itself picks from.
+ */
+export function banLoses(mesocycle: MesocycleWeek[], exerciseName: string, profile: UserProfile, exclusions: string[], isProtected: DayGuard | null, planCreatedAt: string | null | undefined): LostWork | null {
+  const entry = getExerciseEntry(exerciseName)
+  const side = entry ? mapMovementPattern(entry.movement_pattern) : null
+  if (!entry || entry.mechanics_tier === 'primer' || !side || !(side in LOST_WORK)) return null
+  const wanted = exerciseName.toLowerCase(), out = [...exclusions, exerciseName]
+  const sameSide = (n: string) => { const e = getExerciseEntry(n); return !!e && e.mechanics_tier !== 'primer' && mapMovementPattern(e.movement_pattern) === side }
+  for (const w of mesocycle) {
+    if (!w.days.some(d => !isProtected?.(w.week_number, d.day) && d.exercises.some(e => e.name.toLowerCase() === wanted))) continue
+    if (w.days.some(d => d.exercises.some(e => e.name.toLowerCase() !== wanted && sameSide(e.name)))) continue
+    if (!getReplacementCandidates(exerciseName, forWeek(profile, w, planCreatedAt), out).some(c => sameSide(c.exercise.name))) return side as LostWork
+  }
+  return null
+}
+
 /** What a ban will do, said before the tap. The coach's card and the screen's sheet both print these. */
-export function banConfirmLines(radius: BanBlastRadius): { warn: string | null; info: string } {
+export function banConfirmLines(radius: BanBlastRadius, lost: LostWork | null = null): { warn: string | null; info: string } {
   const { sessions, kept } = radius
   const keptLine = kept > 0
     // "ALREADY BEHIND YOU", NOT "ALREADY DONE" (1 Nov 2026, whole-app test): the guard keeps every day that is past,
@@ -79,7 +107,7 @@ export function banConfirmLines(radius: BanBlastRadius): { warn: string | null; 
     warn: sessions === 1
       ? `It's in one session still to come, so that one gets rebuilt with the closest alternative your kit and injuries allow.`
       : `This is every week of your plan, not just today — ${sessions} sessions get rebuilt. Each one gets the closest alternative your kit and injuries allow.`,
-    info: `Where there's no good alternative, that slot comes out rather than being filled with something worse. It will never be chosen for you again, in this plan or the next.${keptLine}`,
+    info: `${lost ? `It's the only ${LOST_WORK[lost].only} your kit and injuries leave, so your weeks will have no ${LOST_WORK[lost].without} without it. ` : ''}Where there's no good alternative, that slot comes out rather than being filled with something worse. It will never be chosen for you again, in this plan or the next.${keptLine}`,
   }
 }
 

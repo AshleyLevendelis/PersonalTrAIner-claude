@@ -11,7 +11,7 @@
 // ---------------------------------------------------------------------------
 export interface TrainingHistory {
   baseWeeks: number
-  /** Moves first-block.ts holds back that he has logged for three reps or more: he can do them. */
+  /** Moves first-block.ts holds back that he has shown he can do (provenFrom). */
   provenMoves: readonly string[]
 }
 const known = new Map<string, TrainingHistory>()
@@ -27,6 +27,19 @@ export function withTrainingBase<P extends { training_base_weeks?: number }>(p: 
 }
 export function provenMovesOf(p: Asked): readonly string[] {
   return p?.proven_moves ?? (p?.id ? known.get(p.id)?.provenMoves : undefined) ?? []
+}
+
+/**
+ * WHAT A LOG PROVES (25 Dec 2026, the second review of wave 1; the lead's CSCS decision): two working sets of six reps or more
+ * of that exact move in one session. One set of three, once, had put a 130 kg beginner on 4 sets of 10 to 12 floor push-ups
+ * in week 1. Six is the bottom of the range the plan starts a new floor push-up at, so it is the work it will ask for. A
+ * version proves only itself, never a harder one.
+ */
+export const PROVEN_REPS = 6
+export function provenFrom(sets: readonly { name: string; day: string }[]): string[] {
+  const perDay = new Map<string, number>()
+  for (const s of sets) perDay.set(`${s.name}|${s.day}`, (perDay.get(`${s.name}|${s.day}`) ?? 0) + 1)
+  return [...new Set([...perDay].filter(([, n]) => n >= 2).map(([k]) => k.slice(0, k.lastIndexOf('|'))))]
 }
 
 export const BASE_LOOKBACK_WEEKS = 6

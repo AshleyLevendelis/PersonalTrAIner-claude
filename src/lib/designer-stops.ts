@@ -51,7 +51,7 @@ export function designerStop(profile: UserProfile, exclusions: readonly string[]
  * from 65 no jump with a landing, and a beginner from 60's safer list (no technique, barbell, hanging or jumping lift).
  * A design treats both as stops (designerStop).
  */
-export function designerStopParts(profile: UserProfile, exclusions: readonly string[], date: string, /** The plan block he is in (0 = the first): what his own list is measured against. */ block = 0): { hard: (entry: ExerciseEntry) => string | null; advice: (entry: ExerciseEntry) => { left: string; kept: string } | null } {
+export function designerStopParts(profile: UserProfile, exclusions: readonly string[], date: string, /** The plan block he is in (0 = the first): what his own list is measured against. Carried on the profile by forWeek. */ block = profile.plan_week?.block ?? 0): { hard: (entry: ExerciseEntry) => string | null; advice: (entry: ExerciseEntry) => { left: string; kept: string } | null } {
   const known = injuriesKnown(profile)
   const unplaced = !known || partitionInjuries([...(profile.injuries ?? [])]).unrecognised.length > 0
   // THE LEVEL AS THE APP KNOWS IT (the lead's second review, L1): a level not read is the beginner tier, here as in the

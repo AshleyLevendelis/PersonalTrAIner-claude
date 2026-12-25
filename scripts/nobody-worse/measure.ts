@@ -1,0 +1,110 @@
+// WHAT A WEEK ASKS OF ONE PERSON, as numbers: the measuring half of test:nobody-worse. Run on its own it measures a tree:
+//   TREE=/path/to/a/checkout OUT=file.json [PART=0/4] npx tsx scripts/nobody-worse/measure.ts
+// The frozen baseline (baseline.json) was measured this way ONCE, from the tree before "plans to nine" wave 1 (3b9f7d0a).
+// Averages over the loading weeks and over the seeds; a lighter week is lighter on purpose and is not read.
+import { writeFileSync } from 'node:fs'
+import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { PEOPLE, SEEDS } from './people'
+
+export interface Measure {
+  /** Direct sets a week by first muscle (m_), by movement (p_), and training days a week holding each movement (d_). */
+  [k: string]: number
+}
+const MUSCLES: [string, RegExp][] = [['chest', /chest|pector/], ['shoulders', /front delt|anterior delt|lateral delt|shoulder/], ['back', /lat\b|lats|rhomb|trap|upper back|teres|rear delt/], ['triceps', /tricep/], ['biceps', /bicep|brachi/],
+  ['quads', /quad/], ['hams', /hamstring/], ['glutes', /glute/], ['calves', /calves|gastro|soleus/], ['core', /core|obliq|abdom/]]
+const PATTERN: Record<string, string> = { horizontal_push: 'push', vertical_push: 'overhead', horizontal_pull: 'row', vertical_pull: 'pulldown', hip_hinge: 'hinge', knee_dominant: 'legs', single_leg: 'legs', carry: 'carry' }
+export const LIFTS = ['push', 'overhead', 'row', 'pulldown', 'hinge', 'legs']
+const START = '2026-09-07T08:00:00.000Z'
+const LONGEST: Record<string, number> = { '20-30': 30, '30-45': 45, '45-60': 60, '60-90': 90, '90+': 120 }
+const midReps = (r: unknown) => { const m = /^(\d+)(?:-(\d+))?/.exec(String(r)); return m && !/s$|m$|min/.test(String(r)) ? (Number(m[1]) + Number(m[2] ?? m[1])) / 2 : null }
+
+export interface Tree { plan: any; seed: any; duration: any; db: any; load: any }
+export async function treeAt(root: string): Promise<Tree> {
+  const at = (f: string) => import(join(root, 'src/lib', f + '.ts'))
+  const [plan, seed, duration, db, load] = await Promise.all(['exercise-plan', 'seeded-random', 'session-duration', 'exercise-db', 'load-prescription'].map(at))
+  return { plan, seed, duration, db, load }
+}
+export function buildPlan(t: Tree, profile: any, key: string): any[] {
+  const w = console.warn, l = console.log
+  console.warn = () => {}; console.log = () => {}
+  t.plan.setRandomSource(t.seed.seededRngFromKey(key))
+  try { return t.plan.generateMesocycle(profile, t.plan.generateExercisePlan(profile, []).plan, [], undefined, START) } finally { t.plan.resetRandomSource(); console.warn = w; console.log = l }
+}
+/** One plan's figures. Null where the plan could not be built (the tree before the wave crashed on some seven-day weeks). */
+export function measurePlan(t: Tree, profile: any, weeks: any[]): Measure {
+  const out: Measure = {}, add = (k: string, v: number) => { out[k] = (out[k] ?? 0) + v }
+  const loading = weeks.filter(w => !w.is_deload), n = loading.length || 1
+  let thinnest = Infinity, longest = 0, over = 0
+  /** Each training day's first loaded compound: its best worth, and its heaviest weight, block by block. */
+  const lead = new Map<string, { worth: number[]; kg: number[]; names: Set<string> }>()
+  for (const [name] of MUSCLES) { out[`m_${name}`] = 0; out[`h_${name}`] = 0 }
+  for (const p of [...LIFTS, 'carry']) { out[`p_${p}`] = 0; if (p !== 'carry') out[`d_${p}`] = 0 }
+  for (const w of loading) {
+    for (const d of w.days) {
+      const work = d.exercises.map((e: any) => ({ e, x: t.db.getExerciseEntry(e.name) })).filter(({ x }: any) => x && x.mechanics_tier !== 'primer' && x.mechanics_tier !== 'cardio')
+      if (work.length === 0) continue
+      let sets = 0
+      const first = work.find(({ e, x }: any) => /_compound$/.test(x.mechanics_tier) && x.movement_pattern !== 'carry' && e.suggested_load_kg && midReps(e.reps))
+      if (first) {
+        const { e, x } = first, both = e.suggested_load_kg * (t.load.isPerSideLoad(x) ? 2 : 1), at = w.block_number - 1
+        const l = lead.get(d.day) ?? { worth: [], kg: [], names: new Set() }
+        l.worth[at] = Math.max(l.worth[at] ?? 0, both * (1 + midReps(e.reps)! / 30)); l.kg[at] = Math.max(l.kg[at] ?? 0, both); l.names.add(e.name)
+        lead.set(d.day, l)
+      }
+      const here = new Set<string>()
+      for (const { e, x } of work) {
+        sets += e.sets
+        // Direct sets for the first muscle a move trains; half for the others it names as its own work.
+        const muscles = [...new Set((x.primary_muscles ?? []).map((m: string) => MUSCLES.find(([, re]) => re.test(m.toLowerCase()))?.[0]).filter(Boolean))] as string[]
+        muscles.forEach((m, i) => { if (i === 0) add(`m_${m}`, e.sets / n); add(`h_${m}`, e.sets * (i === 0 ? 1 : 0.5) / n) })
+        const p = PATTERN[x.movement_pattern]
+        if (!p) continue
+        add(`p_${p}`, e.sets / n); here.add(p)
+        // The lift's worth as a max, both hands counted, so two dumbbells and a bar compare.
+        const reps = midReps(e.reps), kg = e.suggested_load_kg
+        if (p !== 'carry' && reps && kg) {
+          const max = kg * (t.load.isPerSideLoad(x) ? 2 : 1) * (1 + reps / 30), k = `b${w.block_number}_${p}`
+          out[k] = Math.max(out[k] ?? 0, max)
+          // ...and the heaviest that is not simply the empty bar over the app's own estimate for this person: nobody is worse
+          // off for no longer pressing a bar the app says is too heavy for her (first-block.ts).
+          const bare = /bar$/.test(String(t.load.loadingMode(x)))
+            && t.load.prescribeLoad(x, profile, { targetRpeLabel: 'RPE 7', repRangeLabel: '8-12' }).hold === 'floor'
+          if (!bare) out[`r${w.block_number}_${p}`] = Math.max(out[`r${w.block_number}_${p}`] ?? 0, max)
+        }
+      }
+      add('sets', sets / n); add('days', 1 / n)
+      for (const p of here) if (p !== 'carry') add(`d_${p}`, 1 / n)
+      thinnest = Math.min(thinnest, sets)
+      const minutes = t.duration.estimateRequiredDaySeconds(d) / 60
+      longest = Math.max(longest, minutes)
+      if (minutes > LONGEST[profile.session_duration_preference] + 0.5) over++
+    }
+  }
+  // Days whose main lift fell back in a later block, and days that print one small weight for all sixteen weeks.
+  let fell = 0, stuck = 0
+  for (const l of lead.values()) {
+    const w = [0, 1, 2, 3].map(i => l.worth[i] ?? 0), k = [0, 1, 2, 3].map(i => l.kg[i] ?? 0)
+    if ([1, 2, 3].some(i => w[i] > 0 && w[i] < Math.max(...w.slice(0, i)) * 0.85)) fell++
+    if (l.names.size === 1 && k.every(x => x > 0 && x === k[0]) && k[0] <= 12) stuck++
+  }
+  return { ...out, fell, stuck, thinnest: Number.isFinite(thinnest) ? thinnest : 0, longest, over }
+}
+export function measurePerson(t: Tree, id: string, profile: any, seeds: readonly string[] = SEEDS): Measure | null {
+  const all: Measure[] = []
+  for (const s of seeds) { try { all.push(measurePlan(t, profile, buildPlan(t, profile, `nw|${id}|${s}`))) } catch { /* no plan on this tree */ } }
+  if (all.length === 0) return null
+  const keys = new Set(all.flatMap(m => Object.keys(m))), mean: Measure = {}
+  for (const k of keys) mean[k] = Math.round(all.reduce((a, m) => a + (m[k] ?? 0), 0) / all.length * 10) / 10
+  mean.plans = all.length
+  return mean
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) void (async () => {
+  const root = process.env.TREE ?? join(dirname(fileURLToPath(import.meta.url)), '../..')
+  const [part, parts] = (process.env.PART ?? '0/1').split('/').map(Number)
+  const only = process.env.ONLY ? new Set(process.env.ONLY.split(',')) : null
+  const t = await treeAt(root), out: Record<string, Measure | null> = {}
+  PEOPLE.forEach((p, i) => { if (i % parts === part && (!only || only.has(p.id))) out[p.id] = measurePerson(t, p.id, p.profile, process.env.SEEDS?.split(',')) })
+  writeFileSync(process.env.OUT!, JSON.stringify(out))
+})()

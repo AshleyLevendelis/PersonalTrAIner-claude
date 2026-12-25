@@ -15,6 +15,7 @@
 // aside while it plans the runs. Over three is the setting's own limit (Profile offers 0-3), said with the nearest.
 // ---------------------------------------------------------------------------
 import { cardioDaysFrom, cardioDaysRequested, cardioSplitFor } from '../cardio-days'
+import { daysDroppedForRecovery, withRestDay } from '../exercise-plan'
 import { detectPlanInvalidation } from '../plan-invalidation'
 import type { UserProfile } from '../types'
 
@@ -72,10 +73,13 @@ export function planCardioDays(profile: Profile, said: string | number): CardioD
     lines.push('Your running goal plans your runs, so these cardio days stay set aside until you take the running goal off.')
   } else if (asked > 0) {
     if (given < asked) lines.push(`You train ${trainingDays} day${trainingDays === 1 ? '' : 's'} a week and lifting keeps at least two, so the plan builds ${given === 0 ? 'no cardio days' : daysWord(given)}, not ${asked}.`)
-    const split = cardioSplitFor(after)
+    // (On the week the plan is built from: seven chosen days are six and a rest day, exercise-plan.ts withRestDay.)
+    const split = cardioSplitFor(withRestDay(after))
     if (split && split.cardioDays.length > 0) {
       lines.push(`Cardio: ${split.cardioDays.map(c => `${cap(c.day)} ${c.kind === 'intervals' ? 'intervals' : 'steady'}`).join(', ')}.`)
-      lines.push(`Lifting: ${split.liftDays.map(cap).join(', ')}.`)
+      // (...and low recovery rests some of them, daysDroppedForRecovery: only days the plan will lift on are named.)
+      const rests = new Set(daysDroppedForRecovery(after).map(cap))
+      lines.push(`Lifting: ${split.liftDays.map(cap).filter(d => !rests.has(d)).join(', ')}.`)
     }
   }
   return {

@@ -17,7 +17,8 @@
 import { latePregnancyHold, holdLatePregnancyWeeks } from './late-pregnancy-hold'
 import type { Exercise, MesocycleWeek, StandInReason, UserProfile, WorkoutDay } from './types'
 import { dayLengthParts, isMovementPrepRow } from './session-duration'
-import { buildReplacementSlot, isMainLiftSlot, calibrates, getReplacementCandidates } from './mesocycle-edit'
+import { buildReplacementSlot, isMainLiftSlot, calibrates, getReplacementCandidates, sameMovementFirst } from './mesocycle-edit'
+import { forWeek } from './edit-week'
 import { getFlaggedJoints, isEquipmentAllowed } from './exercise-plan'
 import { MAIN_LIFT_VARIATIONS, scheduledBaseOf, variationNote } from './main-lift-variation'
 import { getExerciseEntry, isRehabOnly, dayLiftPatterns, isContraindicatedFor } from './exercise-db'
@@ -312,7 +313,7 @@ export async function keepHisLifts(
           continue
         }
         const entry = getExerciseEntry(pick.name)
-        const allowed = entry && (stillHis(profile, week.week_number, pick.name) || hisOwnPick(pick, stopReason(profile, week.week_number, pick.name), opts.before))
+        const allowed = entry && (stillHis(profile, week.week_number, pick.name) || hisOwnPick(pick, stopReason(profile, week.week_number, pick.name)))
         if (!allowed || !entry) {
           // Banned, or no longer right for him (an injury, his kit): the new one stays, and the card says it is new. IT
           // REMEMBERS WHOSE PLACE IT TOOK (K3), so his lift comes back on any road once that reason ends.
@@ -447,11 +448,12 @@ function standInReason(weeks: readonly MesocycleWeek[], opts: Pick<KeepOptions, 
 }
 
 /**
- * A MOVE HE SWAPPED IN HIMSELF STAYS WITH A HEALTH TICK (his 28 Nov 2026 hard stops: a tick advises, it does not refuse,
- * 25 Dec 2026), unless the tick is what this rebuild is for: a pick made before he told the app is asked again.
+ * A MOVE HE SWAPPED IN OR ADDED HIMSELF STAYS WITH A HEALTH TICK (his 28 Nov 2026 hard stops: a tick advises, it does not
+ * refuse; the lead's CSCS decision, 25 Dec 2026), whichever came first, the move or the tick. An injury, a pregnancy, his
+ * kit and his never-again list still take it off.
  */
-export function hisOwnPick(e: Pick<Exercise, 'swapped_for'>, reason: StandInReason, before?: UserProfile): boolean {
-  return reason === 'health' && !!e.swapped_for && !(before && !healthCautionApplies(before))
+export function hisOwnPick(e: Pick<Exercise, 'swapped_for' | 'added_by_person'>, reason: StandInReason): boolean {
+  return reason === 'health' && (!!e.swapped_for || !!e.added_by_person)
 }
 
 /**
@@ -527,7 +529,7 @@ export async function stopsOnKeptDays(
   keptDay: (dayName: string) => boolean,
   profile: UserProfile,
   weeks: readonly MesocycleWeek[],
-  opts: Pick<KeepOptions, 'exclusions' | 'planCreatedAt' | 'before'>,
+  opts: Pick<KeepOptions, 'exclusions' | 'planCreatedAt'>,
   planCalibrates: boolean,
 ): Promise<MesocycleWeek> {
   // A near-copy or machine version he chose is judged as itself (hardStopFor), so the table is loaded first.
@@ -538,14 +540,14 @@ export async function stopsOnKeptDays(
   let w = (await bringBackStandIns(week, keptDay, profile, weeks, opts, planCalibrates)).week
   for (const day of w.days) {
     if (!keptDay(day.day) || day.exercises.length === 0) continue
-    const stays = (e: Exercise) => allowed(profile, week.week_number, e.name) || hisOwnPick(e, reason(profile, week.week_number, e.name), opts.before)
+    const stays = (e: Exercise) => allowed(profile, week.week_number, e.name) || hisOwnPick(e, reason(profile, week.week_number, e.name))
     if (day.exercises.every(stays)) continue
     let exercises = [...day.exercises]
     for (let i = 0; i < exercises.length; i++) {
       const slot = exercises[i]
       if (stays(slot)) continue
       const patterns = dayLiftPatterns(exercises.map(e => e.name))
-      const pick = getReplacementCandidates(slot.name, profile, opts.exclusions, undefined, patterns)
+      const pick = sameMovementFirst(slot.name, getReplacementCandidates(slot.name, forWeek(profile, week, opts.planCreatedAt), opts.exclusions, undefined, patterns))
         .find(c => allowed(profile, week.week_number, c.exercise.name) && !exercises.some(e => lower(e.name) === lower(c.exercise.name)))
       if (!pick) { exercises = exercises.filter((_, j) => j !== i); i--; continue }
       const built = await buildReplacementSlot(slot, pick.exercise, profile, w, isMainLiftSlot(roleOf(slot)), planCalibrates, undefined, latePregnancyHold(profile, [...weeks], opts.planCreatedAt))

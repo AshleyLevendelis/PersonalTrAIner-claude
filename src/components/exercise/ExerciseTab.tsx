@@ -1,4 +1,6 @@
 import { FailedCardioNotice } from '@/components/exercise/FailedCardioNotice'
+import { forWeek } from '@/lib/edit-week'
+import { banLoses } from '@/lib/screen-ban'
 import { TOUR_ABOUT_TABS, useTourExercise, useTourStage } from '@/lib/tour-stage'
 import { blockSwapEnd, blockSwapEndsOn, lastDayOfBlock } from '@/lib/block-swap-until'
 import { getAppNow, getLocalDateString } from '@/lib/dev-clock'
@@ -178,6 +180,9 @@ export function ExerciseTab({
     const day = week?.days.find(d => d.day === swapTarget.dayName)
     return day ? dayLiftPatterns(day.exercises.map(e => e.name)) : undefined
   }, [swapTarget, mesocycle, liveWeek])
+  // The swap list reads the week the swap is in: the versions he does by now, and what her weeks rule out (edit-week.ts).
+  const swapProfile = useMemo(() => profile && forWeek(profile, mesocycle?.find(w => w.week_number === (swapTarget?.weekNumber ?? liveWeek)), planCreatedAt),
+    [profile, mesocycle, swapTarget, liveWeek, planCreatedAt])
   // THE KIT, FOR GOOD (H34): the SAVED profile's kit, through the one controller Profile's ticks use.
   const kit = kitController && storedProfile ? { profile: storedProfile, controller: kitController } : null
   // WHEN "REST OF BLOCK" ENDS, said on the swap (runs 3-4, M40b; her 10 Oct
@@ -380,6 +385,7 @@ export function ExerciseTab({
         exerciseName={banTarget}
         mesocycle={mesocycle ?? []}
         loadGuard={name => loadPlanEditContext(profile ?? { id: profileId, injuries: [] }, mesocycle ?? [], planCreatedAt).then(c => c.banGuard(name))}
+        loses={(name, guard) => (profile ? banLoses(mesocycle ?? [], name, profile, exclusions, guard, planCreatedAt) : null)}
         onConfirm={onBanExercise}
         onClose={() => setBanTarget(null)}
       />
@@ -449,7 +455,7 @@ export function ExerciseTab({
         <Suspense fallback={null}><SwapDialog
           target={swapTarget}
           onClose={() => setSwapTarget(null)}
-          profile={profile}
+          profile={swapProfile}
           exclusions={exclusions}
           latestDate={lastDayOfBlock(mesocycle ?? [], swapTarget?.weekNumber ?? liveWeek, planCreatedAt)}
           softExercisePreferences={softExercisePreferences}
@@ -555,7 +561,7 @@ export function ExerciseTab({
       <Suspense fallback={null}><SwapDialog
         target={swapTarget}
         onClose={() => setSwapTarget(null)}
-        profile={profile}
+        profile={swapProfile}
         exclusions={exclusions}
         latestDate={lastDayOfBlock(mesocycle ?? [], swapTarget?.weekNumber ?? liveWeek, planCreatedAt)}
         softExercisePreferences={softExercisePreferences}

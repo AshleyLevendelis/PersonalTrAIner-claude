@@ -6,7 +6,7 @@ import type {
 } from './types'
 import { truthfulCoachNote, mainLiftWeekChange, LOAD_UP_FIRST, LOAD_UP_AGAIN } from './week-progress-truth'
 import { mainLiftForBlock, variationNote, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
-import { withinHardDayBudget, withIntervalsKept, shortDaysInsideTime, finisherInsideTime, placeLegDaysForHardSport } from './hard-days'
+import { withinHardDayBudget, withIntervalsKept, shortDaysInsideTime, placeLegDaysForHardSport } from './hard-days'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { mainLiftSlots, rampExclusion, calibrationRampScheme, type CalibrationRampKind } from './calibration-ramp'
 import { lifterContextOf, printedCeilingHolds as printedCeilingHoldsFor } from './lifter-context'
@@ -29,7 +29,7 @@ import { pregnancyExclusion, pregnancyWarning, type PregnancyReason } from './pr
 import { WORKOUT_TYPE_WORDS } from './coach-voice'
 import { knownLevelOf } from './training-level'
 import { loadGuidance, printedBackstopShare } from './load-prescription'
-import { barBackNote, firstBlockStart, FIST_LADDER, ladderNote, ladderReps, LAST_PUSH, PUSH_LADDER, pushUpForBlock, RAISED_PIKE, tooEasyNow, tooHardYet } from './first-block'
+import { barBackNote, DAY_ONE_VERSIONS, firstBlockStart, FIST_LADDER, isStepUpLadder, ladderNote, ladderReps, LAST_PUSH, onPushLadder, PUSH_LADDER, pushRungOrder, pushUpForBlock, RAISED_PIKE, tooEasyNow, tooHardYet } from './first-block'
 import { provenMovesOf } from './training-base'
 import { healthLeavesOut, healthRepFloor, isImpactMove } from './health-training'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
@@ -1649,11 +1649,103 @@ export function barTooHeavyFor(entry: ExerciseEntry, profile: UserProfile, block
   return prescribeLoad(entry, grown, { targetRpeLabel: resolveTargetRpe(phase, 'beginner', 1, false), repRangeLabel: reps ?? '8-12' }).hold === 'floor'
 }
 
-/** Is this the held squat (a goblet, dumbbells at the shoulders) a light beginner does until the bar is hers? */
-function isHeldSquat(entry: ExerciseEntry | undefined): boolean {
-  const mode = entry && isExternallyLoaded(entry) ? loadingMode(entry) : null
-  return entry?.movement_pattern === 'knee_dominant' && (mode === 'dumbbell' || mode === 'single_implement')
+/**
+ * IS THE BAR STILL TOO HEAVY IN THIS BLOCK? Once a lift has moved up to the bar it never goes back to a lighter implement (the
+ * lead's CSCS decision, 25 Dec 2026): each block's own reps were asked alone, so a 48 kg woman squatted 20 kg in one block
+ * and 6 kg in the next, twice over. And a deadlift's empty bar is fine from the second block for anyone with nothing on
+ * the injuries list: the strongest movement there is, and a 6 kg kettlebell for sixteen weeks trained nothing.
+ */
+export function barStillTooHeavy(entry: ExerciseEntry, profile: UserProfile, blockIndex: number): boolean {
+  if (blockIndex > 0 && BAR_DEADLIFTS.has(entry.name) && (profile.injuries ?? []).length === 0) return false
+  for (let b = 0; b <= blockIndex; b++) if (!barTooHeavyFor(entry, profile, b)) return false
+  return true
 }
+const BAR_DEADLIFTS = new Set(['Deadlifts', 'Trap Bar Deadlift', 'Sumo Deadlift'])
+
+/** Is this move held back for this person in this block (first-block.ts, or the bar)? A drill for a joint on his list never is. */
+function heldBack(entry: ExerciseEntry, profile: UserProfile, blockIndex: number, flagged: Set<string>): boolean {
+  // (One exception, the lead's: the heaviest beginners' first block has its knee work from the low box step-up or the wall sit,
+  // and the slow single-leg step-down joins from the second.)
+  if (isIndicatedFor(entry, flagged)) return blockIndex < 1 && entry.name === 'Step-Down (Eccentric)' && firstBlockStart(profile) === 'supported'
+  return tooHardYet(profile, entry, blockIndex) || barStillTooHeavy(entry, profile, blockIndex)
+}
+
+/** heldBack for a road, in the week its profile carries (edit-week.ts forWeek). */
+export function heldBackNow(entry: ExerciseEntry, profile: UserProfile): boolean {
+  return heldBack(entry, profile, profile.plan_week?.block ?? 0, getFlaggedJoints(profile.injuries || []))
+}
+
+/**
+ * THE PUSH FOR A WEEK THE INJURIES LEFT WITHOUT ONE: the push-up on the fists (wrist straight) for sore wrists, else the still
+ * chest squeeze. Null wherever the plan's own pool holds a horizontal push. It is put into the finished week
+ * (balanceWeeklyStructure), never offered to the passes that build it, so it takes nothing from the hinge, the rows or
+ * the overhead press (25 Dec 2026: in the pool it had taken two thirds of a sore-kneed man's hinge work).
+ */
+function lastPushFor(pool: ExerciseEntry[], profile: UserProfile, exclusions: string[]): ExerciseEntry | null {
+  if (pool.some(e => e.movement_pattern === 'horizontal_push' && e.mechanics_tier !== 'primer')) return null
+  const mine = getConstrainedPool(profile, exclusions, { skipStyle: true })
+  return mine.find(e => (FIST_LADDER as readonly string[]).includes(e.name)) ?? mine.find(e => e.name === LAST_PUSH) ?? null
+}
+
+/**
+ * WHICH VERSION OF A MOVE HE GETS IN THIS BLOCK (25 Dec 2026, plans-to-nine wave 1, the second fix round; the lead's principle:
+ * the day-one rule picks the version, it never removes work). It used to take the held-back moves OUT OF THE POOL, and
+ * every pass after it met the hole: the chest day lost its second press, the week's balance then trimmed the rows to
+ * match, a one-leg hinge left with nothing in its place. Now the week is built from the whole pool and each held-back slot
+ * takes, in this order: his rung of the push-up ladder; the nearest move of the same pattern he can do (same group, same
+ * first muscle, a weight where the lift had one, and one that can climb in real steps); the same with his style relaxed;
+ * for the legs, the other of the two leg patterns; and with none of those, the move the plan had.
+ */
+function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIndex: number) {
+  const flagged = getFlaggedJoints(profile.injuries || [])
+  const pool = getConstrainedPool(profile, exclusions, { block: blockIndex })
+  const anyStyle = getConstrainedPool(profile, exclusions, { block: blockIndex, skipStyle: true })
+  // (The rungs his joints and bans allow, whatever his level: on a sore elbow the wall is out and the worktop is not.)
+  const rungsAllowed = new Set([...anyStyle, ...getConstrainedPool(profile, exclusions, { template: true, skipStyle: true })].map(e => e.name))
+  const kindOf = (e: ExerciseEntry) => (e.mechanics_tier === 'primer' || e.mechanics_tier === 'cardio' ? e.mechanics_tier : 'work')
+  /** `used`: what the day's earlier slots hold by now. `later`: what the plan has for the ones after this. */
+  const pick = (name: string, used: ReadonlySet<string>, later: readonly string[]): string => {
+    const entry = findEntry(name)
+    if (!entry) return name
+    if ((FIST_LADDER as readonly string[]).includes(name)) { const f = pushUpForBlock(profile, name, blockIndex)!; return used.has(f) ? name : f }
+    // (A later push-up slot is read in its turn, so its name is no reason to pass a rung over.)
+    const rungs = pushRungOrder(profile, name, blockIndex)?.find(n => rungsAllowed.has(n) && !used.has(n) && !(later.includes(n) && !onPushLadder(profile, n)))
+    if (rungs) return rungs
+    if (!heldBack(entry, profile, blockIndex, flagged)) return name
+    const others = [...used, ...later]
+    const day = others.map(findEntry).filter((e): e is ExerciseEntry => !!e)
+    const patterns = dayLiftPatterns([...others])
+    const loaded = isExternallyLoaded(entry)
+    const score = (c: ExerciseEntry): number => {
+      let v = (c.substitution_group === entry.substitution_group ? 4 : 0) + (c.primary_muscles[0] === entry.primary_muscles[0] ? 2 : 0) + (c.mechanics_tier === entry.mechanics_tier ? 2 : 0)
+      if (day.some(o => isGenuineDuplicate(o, c))) v -= 6
+      else if (day.some(o => getMovementFamily(o) === getMovementFamily(c))) v -= 1
+      if (!loaded) return v
+      if (!isExternallyLoaded(c)) return v - 6
+      const kg = prescribeLoad(c, profile, { targetRpeLabel: 'RPE 7', repRangeLabel: '8-12', quietTableCeiling: true }).starting_weight_kg
+      return v - (kg ? Math.min(4, 6 * smallestStepKg(c) / kg) : 4)
+    }
+    const best = (from: readonly ExerciseEntry[], fits: (p: MovementPattern) => boolean): string | undefined => from
+      .filter(c => c.name !== name && fits(c.movement_pattern) && kindOf(c) === kindOf(entry) && !others.includes(c.name)
+        && (entry.mechanics_tier !== 'primer' || warmupSuitsDay(c, patterns)) && (entry.mechanics_tier !== 'cardio' || c.prescription_type === entry.prescription_type))
+      .map((c, i) => ({ c, i, v: score(c) })).sort((a, b) => b.v - a.v || a.i - b.i)[0]?.c.name
+    const same = (p: MovementPattern) => p === entry.movement_pattern
+    // A drill for a sore joint gives way only to another drill for it.
+    if (isIndicatedFor(entry, flagged)) return best(anyStyle.filter(c => isIndicatedFor(c, flagged) && c.name !== entry.name), p => LEG_PATTERNS.has(p)) ?? best(pool, same) ?? name
+    const legs = (p: MovementPattern) => LEG_PATTERNS.has(entry.movement_pattern) && LEG_PATTERNS.has(p)
+    return best(pool, same) ?? best(anyStyle, same) ?? best(anyStyle, legs) ?? name
+  }
+  /** The line for a slot that moved up since the last block, or undefined. */
+  const stepNote = (now: string, was: string): string | undefined => {
+    const e = findEntry(now), w = findEntry(was)
+    if (!e || !w || blockIndex < 1 || e.movement_pattern !== w.movement_pattern) return undefined
+    if (isStepUpLadder(now, was)) return ladderNote(now, was)
+    const mode = isExternallyLoaded(e) ? loadingMode(e) : null
+    return mode === 'barbell' && loadingMode(w) !== 'barbell' && barTooHeavyFor(e, profile, 0) ? barBackNote(now, was) : undefined
+  }
+  return { pool, pick, stepNote }
+}
+const LEG_PATTERNS: ReadonlySet<MovementPattern> = new Set<MovementPattern>(['single_leg', 'knee_dominant'])
 
 function stageFirstBlockFilter(pool: ExerciseEntry[], profile: UserProfile, blockIndex: number, trace: ConstraintTrace,
   /** The pool before the style stage, already through the kit, injury and health stages. */
@@ -1683,7 +1775,7 @@ function stageFirstBlockFilter(pool: ExerciseEntry[], profile: UserProfile, bloc
   if (result.some(ex => ex.movement_pattern === 'vertical_push' && ex.mechanics_tier !== 'primer' && ex.name !== RAISED_PIKE)) result = result.filter(ex => ex.name !== RAISED_PIKE)
   // The bar goes only where the movement keeps something to do it with: for a squat or a hinge, something with a real
   // weight in it (a push-up or a row under a table is real work for the arms; an air squat is not a squat's).
-  const bar = new Set(result.filter(ex => barTooHeavyFor(ex, profile, blockIndex)))
+  const bar = new Set(result.filter(ex => barStillTooHeavy(ex, profile, blockIndex)))
   if (bar.size > 0) {
     const legs = (ex: ExerciseEntry) => ex.movement_pattern === 'knee_dominant' || ex.movement_pattern === 'hip_hinge'
     const left = new Set(result.filter(ex => !bar.has(ex) && ex.mechanics_tier !== 'primer' && (!legs(ex) || isExternallyLoaded(ex))).map(ex => ex.movement_pattern))
@@ -5067,6 +5159,8 @@ function balanceWeeklyStructure(
    * protected — the guarantee and the balancer were fighting each other.
    */
   protectedNames: Set<string> = new Set(),
+  /** The push to put into a week whose injuries left none (lastPushFor). */
+  lastPush: ExerciseEntry | null = null,
 ): void {
   // REAL KIT FIRST, IN EVERY PICK THIS PASS MAKES (26 Nov 2026, CSCS, mine). The ranker that fills a day prefers a
   // loadable implement over a band or a backpack, but every pick below is "the first entry in catalogue order that
@@ -5735,6 +5829,34 @@ function balanceWeeklyStructure(
     if (isCore(ex.name) && !protectedNames.has(ex.name)) { protectedNames.add(ex.name); protectedCore++ }
   }
 
+  // THE LAST PUSH (lastPushFor), on two days a week at most, on the pressing and full-body days first and not two days
+  // running where the week allows. Beside the day's work where there is time; else in place of small arm, shoulder or calf
+  // work, or a second trunk move; never in place of a leg, hinge, pulling or overhead lift. At least one day takes it.
+  if (lastPush) {
+    const suits = (i: number) => (/Push|Press|Chest|Shoulder/.test(days[i].focus) ? 0 : /Upper|Full Body/.test(days[i].focus) ? 1 : /Core|Abs/.test(days[i].focus) ? 2 : 3)
+    const order = days.map((_, i) => i).filter(i => days[i].exercises.length > 0 && TRACKS[days[i].focus as TrackFocus]).sort((x, y) => suits(x) - suits(y) || bySets({ d: days[x] }) - bySets({ d: days[y] }))
+    const has = new Set<number>()
+    const nextTo = (i: number) => [...has].some(j => Math.abs(i - j) === 1)
+    const SMALL = ['isolation_tricep', 'isolation_shoulder', 'isolation_bicep', 'isolation_calf', 'isolation_trap']
+    const place = (i: number, force: boolean): boolean => {
+      const kept = [...days[i].exercises]
+      addExercise(i, lastPush, 'the week held no push his injuries allow')
+      const fits = () => estimateDaySeconds(days[i]) <= Math.max(thinBudgetSeconds, estimateDaySeconds({ ...days[i], exercises: kept }))
+      if (!fits()) {
+        const list = days[i].exercises
+        const spare = SMALL.map(p => list.findIndex(e => findEntry(e.name)?.movement_pattern === p && !e.superset_label && !protectedNames.has(e.name))).find(x => x >= 0)
+          ?? list.findIndex((e, j) => findEntry(e.name)?.movement_pattern === 'core' && list.some((o, k) => k < j && findEntry(o.name)?.movement_pattern === 'core'))
+        if (spare >= 0) days[i].exercises = list.filter((_, j) => j !== spare)
+      }
+      if (!fits() && !force) { days[i].exercises = kept; return false }
+      has.add(i)
+      return true
+    }
+    for (const spread of [true, false]) for (const i of order) if (has.size < 2 && !has.has(i) && !(spread && nextTo(i))) place(i, false)
+    if (has.size === 0 && order.length > 0) place(order[0], true)
+    protectedNames.add(lastPush.name)
+  }
+
   for (let dayIdx = 0; dayIdx < days.length; dayIdx++) {
     const track = TRACKS[days[dayIdx].focus as TrackFocus]
     if (!track || days[dayIdx].exercises.length === 0) continue
@@ -5844,10 +5966,11 @@ function logWeeklyBalanceDecision(message: string): void {
  * which weeks it covers.
  */
 export function pullHeavyIsPrescribed(profile: UserProfile, exclusions: string[] = []): boolean {
-  // (The push-ups on the fists are one press: the pool only ever holds the version for his rung, test:day-one.)
-  const presses = new Set(getConstrainedPool(profile, exclusions).filter(e =>
-    e.mechanics_tier !== 'primer' && (e.movement_pattern === 'horizontal_push' || e.movement_pattern === 'vertical_push')).map(e => e.name))
-  return presses.size <= 1
+  // (Asked of the plan's own pool: a press held back on day one is still a press he will do, in an easier version. The
+  // push-up on the fists is not counted: it is there because the injuries left almost nothing to press.)
+  const presses = getConstrainedPool(profile, exclusions, { template: true }).filter(e =>
+    e.mechanics_tier !== 'primer' && !DAY_ONE_VERSIONS.has(e.name) && (e.movement_pattern === 'horizontal_push' || e.movement_pattern === 'vertical_push'))
+  return presses.length <= 1
 }
 
 function enforceWeeklyPatternBalance(
@@ -6109,7 +6232,9 @@ function enforceWeeklyPatternBalance(
     // sits next to. Every candidate is now costed through bandPenalty, and the
     // measured cost is back to 42, i.e. nothing.
     if (bumpTarget) {
-      const donor = findShoulderOnlyTrim()
+      // (Never for the last push: the overhead press is most of what a sore wrist has left.)
+      const lastOne = bumpTarget.name === LAST_PUSH || (FIST_LADDER as readonly string[]).includes(bumpTarget.name)
+      const donor = lastOne ? null : findShoulderOnlyTrim()
       if (donor && donor !== bumpTarget && allowed([{ ex: bumpTarget, delta: 1 }, { ex: donor, delta: -1 }])) {
         donor.sets -= 1
         bumpTarget.sets += 1
@@ -6865,6 +6990,17 @@ function assignConditioningNotes(days: WorkoutDay[], profile: UserProfile, polic
  * actually be given. Periodization needs this so a rotated variation cannot
  * escape the equipment, injury and skill constraints.
  */
+const notLate = (e: ExerciseEntry): boolean => !PREGNANCY_LATE_EXCLUDED.has(e.name) && !(e.parent && PREGNANCY_LATE_EXCLUDED.has(e.parent)) && !pregnancyExclusionLate(e)
+
+/**
+ * THE MOVES OF THIS PATTERN THE DAY-ONE RULE HOLDS BACK, for a road with nothing else of the pattern to offer (25 Dec 2026):
+ * holding a move back is a choice of version, never a reason for a week to lose its last row. Every hard stop still
+ * applies: this is the plan's own pool, which has been through the kit, injury, pregnancy and ban stages.
+ */
+export function heldBackForPattern(profile: UserProfile, exclusions: string[], pattern: MovementPattern): ExerciseEntry[] {
+  return getConstrainedPool(profile, exclusions, { template: true, skipStyle: true }).filter(e => e.movement_pattern === pattern && e.mechanics_tier !== 'primer')
+}
+
 export function getConstrainedPool(
   profile: UserProfile,
   exclusions: string[] = [],
@@ -6889,6 +7025,12 @@ export function getConstrainedPool(
     /** Which block (0 = the first) the harder bodyweight versions are read for (first-block.ts). Absent: the first, the
      *  version anyone can do, which is what every edit road offers. */
     block?: number
+    /**
+     * THE PLAN'S OWN POOL (25 Dec 2026, plans-to-nine wave 1, the second fix round): every move his kit, injuries, health,
+     * style and level allow, the ones held back on day one included. Generation builds the week from it, so no pass ever
+     * meets a pool with a hole in it, and THEN each held-back move becomes the version he can do (withDayOneVersions).
+     */
+    template?: boolean
   } = {},
 ): ExerciseEntry[] {
   const throwaway: ConstraintTrace = {
@@ -6897,7 +7039,7 @@ export function getConstrainedPool(
     pool_size_after_each_stage: { equipment: 0, injury: 0, style: 0, skill: 0, final: 0 },
   }
   let pool = EXERCISE_DATABASE.filter(
-    e => !e.retired && !exclusions.some(ex => ex.toLowerCase() === e.name.toLowerCase())
+    e => !e.retired && !(opts.template && DAY_ONE_VERSIONS.has(e.name)) && !exclusions.some(ex => ex.toLowerCase() === e.name.toLowerCase())
   )
   pool = stageEquipmentFilter(pool, profile, throwaway)
   const equipmentOnly = [...pool]
@@ -6911,8 +7053,11 @@ export function getConstrainedPool(
   }
   pool = stageSkillFilter(pool, profile.training_experience || 'novice', throwaway)
   pool = stageOlderBeginnerFilter(pool, profile, throwaway)
-  pool = stageFirstBlockFilter(pool, profile, opts.block ?? 0, throwaway, beforeStyle)
-  return pool
+  // FROM 28 WEEKS PREGNANT, OR WITH NO DUE DATE, on every road that knows its week (edit-week.ts forWeek): a hard stop, so
+  // before the versions, which then fill whatever it empties.
+  if (profile.plan_week?.late) pool = pool.filter(notLate)
+  if (opts.template) return pool
+  return stageFirstBlockFilter(pool, profile, opts.block ?? profile.plan_week?.block ?? 0, throwaway, profile.plan_week?.late ? beforeStyle.filter(notLate) : beforeStyle)
 }
 
 /**
@@ -7055,7 +7200,7 @@ export function restDayForSeven(profile: Pick<UserProfile, 'training_days' | 'co
  * recovery rests days already; with three cardio days beside its four lifting days low recovery rests none, and the least
  * recovered person was the only one training all seven (the review of wave 1, 25 Dec 2026).
  */
-function withRestDay(profile: UserProfile, exclusions: string[]): UserProfile {
+export function withRestDay<P extends UserProfile>(profile: P, exclusions: string[] = []): P {
   const rest = daysDroppedForRecovery(profile, exclusions).length > 0 ? null : restDayForSeven(profile)
   return rest ? { ...profile, training_days: profile.training_days.map(d => (d.day === rest ? { ...d, available: false } : d)) } : profile
 }
@@ -7241,8 +7386,9 @@ export function generateExercisePlan(chosenProfile: UserProfile, exclusions: str
   )
 
   // Pre-filter: retired entries, then manual exclusions
+  // (A version of a move the day-one rule brought is never picked for its own sake: withDayOneVersions puts it in.)
   let pool = EXERCISE_DATABASE.filter(e => {
-    if (e.retired) return false
+    if (e.retired || DAY_ONE_VERSIONS.has(e.name)) return false
     const excluded = exclusions.some(ex => ex.toLowerCase() === e.name.toLowerCase())
     if (excluded) {
       trace.exclusion_filtered.push({
@@ -7265,13 +7411,11 @@ export function generateExercisePlan(chosenProfile: UserProfile, exclusions: str
   pool = stageEasyCardioFilter(pool, profile, trace)
 
   // STAGE 3: Style
-  const beforeStyle = pool
   pool = stageStyleFilter(pool, trainingStyle, trace, getFlaggedJoints(profile.injuries || []), (equipmentTierFor(profile) || 'full_gym'))
 
   // STAGE 4: Skill / experience
   pool = stageSkillFilter(pool, profile.training_experience || 'novice', trace)
   pool = stageOlderBeginnerFilter(pool, profile, trace)
-  pool = stageFirstBlockFilter(pool, profile, 0, trace, beforeStyle)
 
   trace.pool_size_after_each_stage.final = pool.length
 
@@ -7325,20 +7469,7 @@ export function generateExercisePlan(chosenProfile: UserProfile, exclusions: str
   // where the rest of the week trains legs once. getViableTrack draws nothing
   // from the random source, so resolving up front moves no other pick.
   const planHasPowerBlock = phaseSequenceFor(profile).includes('power')
-  // THE CHEST DAY STAYS A CHEST DAY WHEN HIS LEVEL, NOT AN INJURY, THINNED ITS PRESSES (25 Dec 2026, plans-to-nine wave 1): with
-  // no kit a heavy beginner's first block holds one push-up (the wall), so the day fell to a second leg day and his week
-  // kept no chest work. One press done well, trunk and shoulder work beside it, is that day; the ladder adds to it by block.
-  // ...And an upper-body day it cannot build falls to the full-body day it always did, never to one more leg day: leg moves
-  // are most of what a thinned no-kit pool holds, so "the richest day" had become legs.
-  const thinnedByLevel = firstBlockStart(profile) != null && equipmentTierFor(profile) === 'bodyweight'
-  const chestDayKept = thinnedByLevel && pool.some(e => (PUSH_LADDER as readonly string[]).includes(e.name))
-  const LEG_DAYS: ReadonlySet<string> = new Set(['Squat & Legs', 'Squat & Carry', 'Legs & Calves', 'Hinge & Legs', 'Pull & Hinge'])
-  const viableTrack = (focus: TrackFocus): TrackFocus => {
-    if (chestDayKept && focus === 'Chest & Triceps') return focus
-    const got = getViableTrack(focus, pool)
-    return thinnedByLevel && got !== focus && LEG_DAYS.has(got) && !LEG_DAYS.has(focus) && isTrackViable(TRACKS['Full Body Power'], pool) ? 'Full Body Power' : got
-  }
-  const resolvedTracks = goalTracksFor(availableDays.map((_, index) => fullBodyTrackName(viableTrack(split[index]), planHasPowerBlock)), profile.fitness_goal, pool)
+  const resolvedTracks = goalTracksFor(availableDays.map((_, index) => fullBodyTrackName(getViableTrack(split[index], pool), planHasPowerBlock)), profile.fitness_goal, pool)
 
   // A FIGHTER'S CARRIES, TWO DAYS A WEEK ON A MUSCLE OR FAT-LOSS GOAL (B5, the lead's open question of 11 Dec 2026;
   // CSCS, mine): the combat style asks for a loaded carry on every day, so a four-day week carried four times. A carry is
@@ -7514,7 +7645,7 @@ export function generateExercisePlan(chosenProfile: UserProfile, exclusions: str
     }
   })
 
-  balanceWeeklyStructure(days, pool, weeklyUsed, allSelectedNames, experience, profile, trace, styleConfig, weeklyRequiredNames)
+  balanceWeeklyStructure(days, pool, weeklyUsed, allSelectedNames, experience, profile, trace, styleConfig, weeklyRequiredNames, lastPushFor(pool, profile, exclusions))
   assignConditioningNotes(days, profile, policy)
   enforceLoadCoherence(days)
 
@@ -9475,7 +9606,7 @@ export function generateMesocycle(
   const experience = profile.training_experience || 'novice'
   const expConfig = getExperienceConfig(experience)
   const styleConfig = STYLE_CONFIGS[profile.training_style || 'hybrid']
-  const pool = getConstrainedPool(profile, exclusions)
+  const pool = getConstrainedPool(profile, exclusions, { template: true })
   // THE TRAINING HE ENJOYS (workout-types.ts, his 15 Dec 2026 ruling): its stations come from this pool only (style is
   // the one stage skipped, as the swap list does), and its class-style day is the one liftingDaysFor took out.
   const typePool = enjoyedTrainingOf(profile).length > 0 && !isStartingOut(profile) ? typesPoolFor(profile, exclusions) : null
@@ -9526,7 +9657,7 @@ export function generateMesocycle(
   // earns at his level. Never re-priced from the table, so no block repeats an earlier one.
   /** An assisted lift's help across blocks: the number its current block started at, and the last one printed. */
   const assistanceByLift = new Map<string, { block: number; startKg: number | undefined; lastKg: number }>()
-  const bestMaxByLift = new Map<string, { block: number; maxKg: number; sum: number; n: number; floor?: number }>()
+  const bestMaxByLift = new Map<string, { block: number; maxKg: number; sum: number; n: number; floor?: number; lastKg?: number }>()
   /**
    * DOES THE ESTIMATE STAY A CEILING FOR THIS LIFT? (17 Dec 2026, CSCS, mine.) For a lifter the app may not progress
    * freely, the forecast does not run past what it estimates: pregnant at any stage, a level or injuries list not known
@@ -9546,6 +9677,27 @@ export function generateMesocycle(
    * gain carries for every block; a lift simply away from the plan carries one block's gain. No gain for a lifter whose
    * estimate stays a ceiling. Null with no history of its own: the old road (the slot's last week, capped at the estimate).
    */
+  /**
+   * THE BAR LIFT A HAND WEIGHT STANDS IN FOR, for a beginner it was too heavy for at the start, with the most one hand weight may be stepped
+   * to as a share of body weight (both hands counted) and the first block that takes a step. A press waits for the third
+   * block: 2 kg to 4 kg a hand is a doubling for a shoulder, where a held squat or a hinge has the legs behind it.
+   */
+  const STANDS_IN: Partial<Record<MovementPattern, { bar: string; most: number; from: number }>> = {
+    knee_dominant: { bar: 'Barbell Squats', most: 0.3, from: 1 }, hip_hinge: { bar: 'Deadlifts', most: 0.35, from: 1 },
+    horizontal_push: { bar: 'Barbell Bench Press', most: 0.26, from: 2 }, vertical_push: { bar: 'Overhead Press', most: 0.18, from: 2 },
+  }
+  /** The next real step for a stand-in at a new block (blockCarryKg says why and how far), or null. */
+  const standInStepKg = (entry: ExerciseEntry, blockIndex: number): number | null => {
+    const rec = bestMaxByLift.get(entry.name)
+    if (rec?.lastKg == null || rec.block !== blockIndex || printedCeilingHolds(entry) || typeof profile.weight_kg !== 'number' || (knownLevelOf(profile) ?? 'beginner') !== 'beginner') return null
+    const mode = loadingMode(entry), rule = STANDS_IN[entry.movement_pattern], bar = findEntry(rule?.bar ?? '')
+    if (!rule || !bar || blockIndex < rule.from || (mode !== 'dumbbell' && mode !== 'single_implement') || !/_compound$/.test(entry.mechanics_tier)) return null
+    // (Asked of the first block, so the hand weight keeps the step it took once the bar has opened beside it.)
+    if (!barTooHeavyFor(bar, profile, 0)) return null
+    // (At the limit it holds where it stood: a step taken is not handed back by the next block's estimate.)
+    const next = rec.lastKg + smallestStepKg(entry), most = profile.weight_kg * rule.most / (isPerSideLoad(entry) ? 2 : 1)
+    return next <= most ? next : rec.lastKg <= most ? rec.lastKg : null
+  }
   const blockCarryKg = (entry: ExerciseEntry | undefined, blockIndex: number, repsLabel: string, rpeLabel: string | undefined): number | null => {
     if (!entry || entry.mechanics_tier === 'primer' || !isExternallyLoaded(entry)) return null
     const rec = bestMaxByLift.get(entry.name)
@@ -9560,6 +9712,13 @@ export function generateMesocycle(
       level: rampLifter?.experience ?? null, ceilingHolds: printedCeilingHolds(entry),
     })
     const carried = weightForMaxKg(maxKg, repsLabel, rpeLabel)
+    // A HAND WEIGHT THAT STANDS IN FOR THE BAR CLIMBS A REAL STEP AT A NEW BLOCK (25 Dec 2026, the lead's CSCS decision). Someone
+    // of about 45 kg never reaches the empty bar on a squat by the app's estimate, and a goblet squat carried by a 5% gain a
+    // block rounds back to the same 8 kg for three blocks. One real step a block (6, 8, 10, 12) is the smallest progression
+    // a dumbbell offers, inside limits read off her body weight (STANDS_IN) that a new lifter handles; the log still has
+    // the last word. Not where the estimate stays a ceiling (an injury, a health tick, pregnancy, not read).
+    const stepped = carried == null ? null : standInStepKg(entry, blockIndex)
+    if (stepped != null && carried! < stepped + smallestStepKg(entry)) return stepped
     // A WEIGHT TOO SMALL TO STEP NEVER LEFT THE TESTING WEEK (25 Dec 2026, plans-to-nine wave 1; the lead's CSCS decision, no 2 kg
     // stand-ins): the smallest step on a 2 kg dumbbell doubles it, so its first block climbs reps at the testing week's
     // price, and every later block was carried from that. A 52 kg woman pressed 2 kg a hand for sixteen weeks against an
@@ -9706,6 +9865,13 @@ export function generateMesocycle(
   /** Each lift's last loading-week weight before 28 weeks pregnant: the number it holds at from then on. */
   const pregnancyHoldKgByLift = new Map<string, number>()
 
+  /** What each slot held in the block before, for the line that says a version moved up. */
+  let lastBlockNames: string[][] = []
+  /** Is the empty bar all this lift could be done at (its own estimate is under it)? */
+  const barIsTheFloor = (name: string): boolean => {
+    const e = findEntry(name), mode = e && isExternallyLoaded(e) ? loadingMode(e) : null
+    return !!e && (mode === 'barbell' || mode === 'ez_bar') && prescribeLoad(e, profile, { targetRpeLabel: 'RPE 8', repRangeLabel: '8-10', quietTableCeiling: true }).hold === 'floor'
+  }
   sequence.forEach((phase, blockIndex) => {
     const blockStartIndex = weeks.length
     // Pulling the press-heavy rule below put on a day, by day name: kept in every loading week of the block (see the
@@ -9740,9 +9906,11 @@ export function generateMesocycle(
     // A STAGE NOT KNOWN TAKES THE SWAPS TOO (no due date: health-conditions.ts lateExerciseSwapsApply, the testers' S2 #14).
     const blockLate = isPregnant(profile) && lateExerciseSwapsApply(profile, planWeekStartDate(planStart, weekCounter + 4) ?? getLocalDateString(getAppNow(profile.id)))
     // THE POOL AS THIS BLOCK READS IT (first-block.ts): a beginner's lunges open in a later block, never in the first.
-    const blockPool = blockIndex === 0 ? pool : getConstrainedPool(profile, exclusions, { block: blockIndex })
-    // ...and with the style stage skipped, for the push-up ladder alone (a style is a taste; the rung is what he can do).
-    const ladderPool = blockIndex === 0 ? pool : getConstrainedPool(profile, exclusions, { block: blockIndex, skipStyle: true })
+    const versions = dayOneVersionPicker(profile, exclusions, blockIndex)
+    // The plan's own move behind each stand-in, by day and name: a goblet squat in the bar squat's place is the day's main
+    // lift, and takes the main lift's sets.
+    const standsFor = new Map<string, string>()
+    const blockPool = versions.pool
     const rotatedBlockDays = baseWeek.map((day, dayIdx) => {
       // Per-day dedup: a block rotation is computed independently per
       // exercise, with no visibility into what its day-mates just resolved
@@ -9774,23 +9942,14 @@ export function generateMesocycle(
         // ...EXCEPT THE VARIATION BY LEVEL (B5, his 11 Dec approval of the rulebook's Decision 2; main-lift-variation.ts):
         // a novice's blocks 3-4 and an intermediate's or advanced lifter's blocks 2 and 4 take the main lift's close
         // variation, where the plan's own pool allows it and the day does not already hold it.
-        // ...AND A PUSH-UP MOVES UP ITS LADDER, main slot or not (first-block.ts, 25 Dec 2026): the same movement with more of
-        // his weight on his arms, which is how a lift with no weight to add gets harder. It narrows "main lifts for the
-        // whole plan" (16 Nov) as the variation by level does.
-        const climbed = blockIndex > 0 ? pushUpForBlock(profile, ex.name, blockIndex) : null
-        const climbs = climbed && !usedNamesThisDay.has(climbed) && ladderPool.some(e => e.name === climbed) && !day.exercises.some((o, i) => i !== exIdx && o.name === climbed) ? climbed : null
-        // ...AND THE BAR COMES BACK (barTooHeavyFor): a light beginner's held squat becomes the barbell squat at the block she
-        // has reached the empty bar, the day's first one only.
-        const barBack = blockIndex > 0 && isHeldSquat(findEntry(ex.name)) && blockPool.some(e => e.name === 'Barbell Squats') && !pool.some(e => e.name === 'Barbell Squats')
-          && !usedNamesThisDay.has('Barbell Squats') && !day.exercises.some(o => o.name === 'Barbell Squats') ? 'Barbell Squats' : null
-        const stepUp = climbs ?? barBack
-        const rotatedPlain = stepUp ?? (baseTiers[exIdx] === 'main'
+        const planned = (baseTiers[exIdx] === 'main'
           ? mainLiftForBlock(ex.name, profile.training_experience, blockIndex,
             // ...and never the same movement twice on the day (isGenuineDuplicate, the selector's and the scorer's line;
             // B5c, 12 Dec 2026: Chin-Ups beside the day's Pull-Up Negatives is one bar pull twice, while the catalogue files
             // Pull-Ups in another family, so only the variation could make the pair; a cable pulldown beside it is fine).
             // Where it would, the day keeps its base lift.
-            name => pool.some(e => e.name === name) && !usedNamesThisDay.has(name) && !day.exercises.some((o, i) => i !== exIdx && o.name === name)
+            // ...nor one the empty bar is already too heavy for (25 Dec 2026): the base lift stays on the bar instead.
+            name => pool.some(e => e.name === name) && !barIsTheFloor(name) && !usedNamesThisDay.has(name) && !day.exercises.some((o, i) => i !== exIdx && o.name === name)
               && !day.exercises.some((o, i) => { const a = findEntry(name), b = findEntry(o.name); return i !== exIdx && !!a && !!b && isGenuineDuplicate(a, b) }))
           // REHAB STAYS REHAB ACROSS BLOCKS (22 Nov 2026, the persona audit's C16): rotation keeps a slot's group, pattern
           // and tier and nothing else, so an ankle's dorsiflexion drill became a clamshell and a bad back's Dead Bug a
@@ -9798,7 +9957,7 @@ export function generateMesocycle(
           // rotates among the drills indicated for the same injury only; it still varies, and stays rehab (his standing
           // rule: rehab in every session, a knee's on leg days).
           : rotateVariation(ex.name, blockIndex, (() => {
-            const rotationPool = poolForRotation(blockPool, equipmentTierFor(profile))
+            const rotationPool = poolForRotation(pool, equipmentTierFor(profile))
             const joints = getFlaggedJoints(profile.injuries ?? [])
             const base = findEntry(ex.name)
             if (base && isIndicatedFor(base, joints)) return rotationPool.filter(e => isIndicatedFor(e, joints))
@@ -9813,12 +9972,21 @@ export function generateMesocycle(
             }
             return rotationPool
           })(), experience, profile, usedNamesThisDay, avoidFamilies))
+        // THE VERSION HE CAN DO (first-block.ts, 25 Dec 2026): the slot, its sets and its place are the plan's own; only which
+        // version of the move it holds is his level's and size's. It moves up at a new block: a push-up up its ladder, a bar
+        // lift the moment the empty bar is not too heavy for her, a lunge or one-leg move once the two-footed one is done.
+        const rotatedPlain = versions.pick(planned, usedNamesThisDay, day.exercises.slice(exIdx + 1).map(o => o.name))
+        if (rotatedPlain !== planned) standsFor.set(`${dayIdx}|${rotatedPlain}`, planned)
+        const before = lastBlockNames[dayIdx]?.[exIdx]
+        const stepNote = before && before !== rotatedPlain ? versions.stepNote(rotatedPlain, before) : undefined
         // FROM 28 WEEKS PREGNANT (pregnancy-rules.ts PREGNANCY_LATE_EXCLUDED): the block's split-stance, single-leg and
         // face-down work becomes a supported, two-footed or side-on version, the first the person's pool allows.
         let rotated = rotatedPlain
         if (blockLate && PREGNANCY_LATE_EXCLUDED.has(rotatedPlain)) {
           const kind = lateReplacementKind(rotatedPlain, findEntry(rotatedPlain)?.movement_pattern ?? '')
-          const ok = (n: string) => pool.some(e => e.name === n) && !PREGNANCY_LATE_EXCLUDED.has(n) && !pregnancyExclusionLate({ name: n })
+          // (Her own block's versions first; the plan's whole pool only where they hold nothing.)
+          const latePool = [...blockPool, ...pool.filter(e => !blockPool.some(v => v.name === e.name))]
+          const ok = (n: string) => latePool.some(e => e.name === n) && !PREGNANCY_LATE_EXCLUDED.has(n) && !pregnancyExclusionLate({ name: n })
             && !usedNamesThisDay.has(n) && !day.exercises.some((other, j) => j !== exIdx && other.name === n)
           // ...and not a second of a family the day already holds (22 Nov 2026, the persona audit's C21: Incline Push-Ups
           // beside an incline press, a box squat beside an air squat, in 120 of 129 pregnant plans). Tried first; the
@@ -9841,7 +10009,7 @@ export function generateMesocycle(
               : kind === 'push' ? ['horizontal_push', 'vertical_push'].includes(e.movement_pattern)
               : kind === 'hinge' ? e.movement_pattern === 'hip_hinge' && !isBallisticMovement(e) : e.movement_pattern === pattern)
           // A push-up becomes a horizontal press before an overhead one (two overhead presses on a day otherwise).
-          const byPlane = kind === 'push' ? [...pool].sort((a, b) => (a.movement_pattern === 'horizontal_push' ? 0 : 1) - (b.movement_pattern === 'horizontal_push' ? 0 : 1)) : pool
+          const byPlane = kind === 'push' ? [...latePool].sort((a, b) => (a.movement_pattern === 'horizontal_push' ? 0 : 1) - (b.movement_pattern === 'horizontal_push' ? 0 : 1)) : latePool
           const samePattern = byPlane.find(e => fits(e) && okLate(e.name) && freshFamily(e.name)) ?? byPlane.find(e => fits(e) && okLate(e.name))
           // A hinge with none in her style's pool (a combat-style bodyweight pool's only hinge is the single-leg RDL): the
           // style stage is the one that may relax (it is a preference, never a safety rule); every other stage still runs.
@@ -9861,11 +10029,11 @@ export function generateMesocycle(
         // rope and a straight-bar pushdown on one day, once the machine pack widened that group).
         const rotatedEntry = findEntry(rotated)
         if (rotatedEntry) dayFamiliesByIndex[exIdx] = getMovementFamily(rotatedEntry)
-        if (rotated === ex.name) return { ...ex, name: rotated }
+        if (rotated === ex.name) return stepNote ? { ...ex, selection_note: stepNote } : { ...ex, name: rotated }
         // A MAIN LIFT'S VARIATION keeps the main slot's own prescription (its reps, sets and rest: the block's main-lift
         // work), with its own identity and a line saying why; its weight is priced fresh for the new lift (its own
         // estimate, and on the card a find-your-weight session, as any lift he has not done).
-        if (baseTiers[exIdx] === 'main' && rotated !== stepUp) {
+        if (baseTiers[exIdx] === 'main' && rotated === planned) {
           const v = findEntry(rotated)
           return { ...ex, id: v?.id ?? getExerciseId(rotated), name: rotated, ramp_up: carryRampUp(ex.ramp_up, ex.name, rotated, v), selection_note: variationNote(rotated, ex.name) }
         }
@@ -9892,12 +10060,13 @@ export function generateMesocycle(
           // at week-1 generation and says nothing true about `rotated`. Same
           // stale-identity bug as substituteFloorClampedIsolation/
           // rebuildExerciseForSwap.
-          selection_note: rotated === stepUp ? (rotated === barBack ? barBackNote(ex.name) : ladderNote(rotated, ex.name)) : undefined,
-          ...(rotated === barBack && newEntry ? { tier: mapTier(newEntry.mechanics_tier) } : {}),
+          selection_note: stepNote,
+          ...(rotated !== planned && newEntry ? { tier: mapTier(newEntry.mechanics_tier) } : {}),
         }
       })
       return { ...day, exercises }
     })
+    lastBlockNames = rotatedBlockDays.map(d => d.exercises.map(e => e.name))
 
     // Cross-block cause of the trim-magnitude bug: this base structure was
     // only ever validated against neutral (unperiodized) rest at generation
@@ -10157,7 +10326,8 @@ export function generateMesocycle(
           // recovery multiplier chain above computed, so a beginner's
           // anatomical-adaptation week can no longer crush a main lift to 2
           // sets while duration top-up inflates an accessory to 7.
-          const volumeRole = dbEntry ? getVolumeRole(dbEntry) : null
+          const roleEntry = findEntry(standsFor.get(`${dayIdx}|${weeklyName}`) ?? '') ?? dbEntry
+          const volumeRole = roleEntry ? getVolumeRole(roleEntry) : null
           // Steady-state cardio is exempt from every path below — one
           // continuous block has no "rounds" for a volume-role floor to
           // apply to. Without this, the 'conditioning' role's 4-round
@@ -10176,7 +10346,7 @@ export function generateMesocycle(
           // a fixed per-slot amount, so this holds sets flat across weeks 1-3
           // despite being duration-driven.
           const loadingWeekSets = clampToVolumeRole(
-            Math.max(loadingSetFloor(dbEntry, profile), Math.round(goalAdjustedBaseSets * phaseConfig.sets_multiplier)) + blockExtraSets[dayIdx][exIdx],
+            Math.max(loadingSetFloor(roleEntry, profile), Math.round(goalAdjustedBaseSets * phaseConfig.sets_multiplier)) + blockExtraSets[dayIdx][exIdx],
             volumeRole,
             (profile.session_duration_preference || '45-60') === '90+',
           )
@@ -10633,7 +10803,8 @@ export function generateMesocycle(
                 // A WEEK THE CAP BINDS IS A HOLD (the lead's third review, 18 Dec 2026; CSCS, the lead's): rounded DOWN to the
                 // plate (never past the cap) and repeated, weight and reps (prescribeLoad marks it 'ceiling').
                 const holds = printedCeilingHolds(dbEntry)
-                const capped = fresh == null ? null : capToPlateKg(forceStartingWeightKg, printedClimbCapKg(fresh, holds, profile), loadingMode(dbEntry))
+                // (A stand-in's one real step has its own limit, by body weight: a fifth over an estimate of 8 kg is no step.)
+                const capped = fresh == null || forceStartingWeightKg === standInStepKg(dbEntry, blockIndex) ? null : capToPlateKg(forceStartingWeightKg, printedClimbCapKg(fresh, holds, profile), loadingMode(dbEntry))
                 if (capped?.bound) {
                   forceStartingWeightKg = capped.kg
                   forcedCapHeld = holds ? 'estimate' : 'backstop'
@@ -11284,8 +11455,8 @@ export function generateMesocycle(
           // A week of a NEW block starts the lift's running average afresh; the block's best is kept beside it.
           const fresh = !was || was.block !== block
           bestMaxByLift.set(ex.name, fresh
-            ? { block, maxKg: max, sum: max, n: 1, floor: was ? Math.max(was.floor ?? 0, was.sum / was.n) : 0 }
-            : { ...was, maxKg: Math.max(was.maxKg, max), sum: was.sum + max, n: was.n + 1 })
+            ? { block, maxKg: max, sum: max, n: 1, lastKg: kg, floor: was ? Math.max(was.floor ?? 0, was.sum / was.n) : 0 }
+            : { ...was, maxKg: Math.max(was.maxKg, max), sum: was.sum + max, n: was.n + 1, lastKg: Math.max(was.lastKg ?? 0, kg) })
         }
       }
 
@@ -11928,8 +12099,6 @@ export function generateMesocycle(
     if (![...counts.values()].some(n => n < 2)) continue
     w.days[i] = { ...w.days[i], exercises: w.days[i].exercises.map(ex => ex.superset_label && (counts.get(ex.superset_label[0]) ?? 0) < 2
       ? { ...ex, superset_label: undefined, rest: ex.rest === 'alternate' ? '60s' : ex.rest } : ex) }
-    // (The rest it gains back comes out of the hard finisher, never past the time asked for.)
-    w.days[i] = finisherInsideTime(w.days[i], getSessionMaximumSeconds(profile.session_duration_preference || '45-60'))
     if (profile.session_duration_preference === '20-30') trimShortSessionSets(w.days, getSessionMaximumSeconds('20-30'), undefined, getFlaggedJoints(profile.injuries ?? []))
   }
 

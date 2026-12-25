@@ -55,7 +55,8 @@ export function cardioDaysForSport(sportSessions: number): number {
 }
 
 export function recommendCardioDays(profile: AdviceProfile): CardioDaysAdvice {
-  const trainingDays = (profile.training_days ?? []).filter(d => d.available).length
+  // (Seven chosen days are six and a rest day: exercise-plan.ts restDayForSeven.)
+  const trainingDays = Math.min(6, (profile.training_days ?? []).filter(d => d.available).length)
   const sportSessions = sportSessionsAWeek(profile)
   const wanted = cardioDaysForSport(sportSessions)
   const runningGoal = !!profile.running_goal

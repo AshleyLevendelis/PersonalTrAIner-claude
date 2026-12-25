@@ -20,7 +20,7 @@ import { getActiveSessionRecord } from './active-session-store'
 import { getActiveAdaptationsChecked, type PlanAdaptationRow } from './plan-adaptations-store'
 import { buildDayGuard, buildBanGuard, type DayGuard } from './plan-guard'
 import { addDays, type SessionMove } from './session-move'
-import { baseWeeksFrom, noteTrainingHistory, BASE_LOOKBACK_WEEKS, type TrainingHistory } from './training-base'
+import { baseWeeksFrom, provenFrom, noteTrainingHistory, BASE_LOOKBACK_WEEKS, PROVEN_REPS, type TrainingHistory } from './training-base'
 import { HELD_BACK_MOVES } from './first-block'
 import { effectiveConstraints, isAdaptationActive } from './effective-constraints'
 import type { PlanEditContext } from './plan-adaptations'
@@ -153,7 +153,7 @@ export async function loadPlanEditContext(
 
 /**
  * WHAT HE HAS TRAINED (training-base.ts): the weeks of the last six with training or cardio on two days or more, and the
- * bodyweight moves first-block.ts holds back that he has logged for three reps or more, ever. Kept for the visit
+ * moves first-block.ts holds back that he has shown he can do (provenFrom). Kept for the visit
  * (noteTrainingHistory), so every road and the coach read one answer; App asks once when a plan is open, and every rebuild
  * asks again. A read that fails is not kept and counts nothing, the careful side; it never marks a context as failed.
  */
@@ -163,7 +163,7 @@ export async function readTrainingHistory(profileId: string, today = getLocalDat
     const [sets, cardio, done] = await Promise.all([
       supabase.from('exercise_set_logs').select('completed_at').eq('user_id', profileId).gte('completed_at', from),
       supabase.from('cardio_logs').select('date').eq('user_id', profileId).gte('date', from),
-      supabase.from('exercise_set_logs').select('exercise_name').eq('user_id', profileId).in('exercise_name', [...HELD_BACK_MOVES]).gte('reps_completed', 3).limit(500),
+      supabase.from('exercise_set_logs').select('exercise_name, completed_at').eq('user_id', profileId).in('exercise_name', [...HELD_BACK_MOVES]).gte('reps_completed', PROVEN_REPS).order('completed_at', { ascending: false }).limit(1000),
     ])
     if (sets.error || cardio.error || done.error) throw sets.error ?? cardio.error ?? done.error
     const h: TrainingHistory = {
@@ -171,7 +171,7 @@ export async function readTrainingHistory(profileId: string, today = getLocalDat
         ...((sets.data ?? []) as { completed_at: string }[]).map(r => getLocalDateString(new Date(r.completed_at))),
         ...((cardio.data ?? []) as { date: string }[]).map(r => r.date),
       ], today),
-      provenMoves: [...new Set(((done.data ?? []) as { exercise_name: string }[]).map(r => r.exercise_name))],
+      provenMoves: provenFrom(((done.data ?? []) as { exercise_name: string; completed_at: string }[]).map(r => ({ name: r.exercise_name, day: getLocalDateString(new Date(r.completed_at)) }))),
     }
     noteTrainingHistory(profileId, h)
     return h
