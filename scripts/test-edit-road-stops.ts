@@ -231,6 +231,7 @@ void (async () => {
     check(`a 40 kg triple comes back lighter at six or more reps, and no lighter than the reps ask (${kg} kg)`, kg >= 30 && kg < 40, kg)
   }
 
+  const rows0 = await build(PEOPLE[0].after, `roads|${PEOPLE[0].id}`)
   console.log('\n3. His own additions, and what a ban says')
   {
     const before = person('added', { training_experience: 'intermediate', training_days: daysOf(5) }), plan = await build(before, 'added')
@@ -246,6 +247,10 @@ void (async () => {
     const jumps = await quiet(() => addExerciseToSession({ mesocycle: plan, profile: before, weekNumber: 10, dayName: 'Friday', entry: getExerciseEntry('Box Jumps')!, scope: 'today' } as any))
     const sore = await quiet(() => rebuildFromCurrentWeek(knee, [], jumps.mesocycle, 10, ctx(10, free), { seedKey: 'q', before }))
     check('...but an injury still takes it off', sore.ok && !sore.mesocycle[9].days.find(d => d.day === 'Friday')?.exercises.some(e => e.name === 'Box Jumps'))
+    // (130 kg, first week: his raised pike banned leaves only the full pike he cannot do, and the week still presses.)
+    const pike = await quiet(() => banExerciseFromMesocycle({ mesocycle: rows0, profile: PEOPLE[0].after, bannedName: 'Pike Push-Ups (Hands Raised)', exclusions: ['Pike Push-Ups (Hands Raised)'], isProtected: () => false, planCreatedAt: AT }))
+    const first = pike.filter(w => w.block_number === 1).flatMap(w => w.days.flatMap(d => d.exercises.map(e => e.name)))
+    check('a ban never puts in a version he cannot do yet while the week still holds that work', rows0.some(w => w.days.some(d => d.exercises.some(e => e.name === 'Pike Push-Ups (Hands Raised)'))) && !first.includes('Pike Push-Ups') && first.some(n => /Push-Ups/.test(n)), first.filter(n => /Push/.test(n)).slice(0, 4))
     const heavy = PEOPLE[0].after, rows1 = await build(heavy, `roads|${PEOPLE[0].id}`)
     const radius = banBlastRadius(rows1, 'Towel Row', null)
     const twice = banLoses(rows1, 'Towel Row', heavy, ['Table Row'], null, AT)

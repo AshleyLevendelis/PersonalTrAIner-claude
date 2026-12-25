@@ -45,7 +45,12 @@ Newest first. One line each.
     same before the wave: the week's push against pull takes the third press). The late-pregnancy list holds the loaded reverse
     lunge and step-up but not their bodyweight twins. Chair dips stay for 110 to 140 kg beginners with no kit (nothing else trains the triceps
     there). A sore-shoulder floor press can still print one weight for sixteen weeks: it moves from the log.
-@@CHECKS@@
+  - **Checks**: new `test:nobody-worse` (5, about 75 seconds), `test:edit-road-stops` (29: 15 people, four blocks, every edit road),
+    `test:day-one-versions` (21); `test:cardio-days` counts hard sessions by kind and holds the coach's card to the generated week (28 to 33);
+    `verify:seven-days` 9 to 10 (a four-day plan he kept), `verify:ban-running-session` 11 to 13 (the last pull). 48 deliberate breaks, 47
+    caught; the other (both cardio days written as intervals) changes nothing, because the hard-day budget eases the second. Seven older gates were
+    re-anchored where they pinned the old call or the old pool. 35 browser drivers of the touched screens pass. Size limits set from the
+    day's figures (640 / 797 / 2122 / 4755). @@QUALITY@@
 - [ ] **PLANS TO NINE, WAVE 1, THE FIX ROUND (25 DEC 2026), on `claude/plans-to-nine`. NOT merged.** An independent review of the
   entry below confirmed about 32 findings; the lead's bar: nobody comes out with a worse plan than before the wave. Decisions the
   lead's (CSCS), basis beside each. Where this and the entry below disagree, this is right.

@@ -1079,7 +1079,11 @@ export async function banExerciseFromMesocycle(params: BanExerciseParams): Promi
       const inWeek = forWeek(profile, week, planCreatedAt)
       const all = getReplacementCandidates(bannedName, inWeek, exclusions, undefined, dayLiftPatterns(day.exercises.map(e => e.name)))
         .filter(c => !alreadyUsedInDay.has(c.exercise.name))
-      const candidates = sameMovementFirst(bannedName, all, inWeek)
+      const ordered = sameMovementFirst(bannedName, all, inWeek)
+      // A version he cannot do yet only where the week would otherwise lose that side of the body; else the slot comes out, as the card says.
+      const sideOf = (n: string) => { const x = getExerciseEntry(n); return x && x.mechanics_tier !== 'primer' ? mapMovementPattern(x.movement_pattern) : null }
+      const sideStays = week.days.some(d => d.exercises.some(e => e.name.toLowerCase() !== bannedName.toLowerCase() && sideOf(e.name) === sideOf(bannedName)))
+      const candidates = sideStays ? ordered.filter(c => !heldBackNow(c.exercise, inWeek)) : ordered
 
       if (candidates.length === 0) {
         return { ...day, exercises: clearOrphanedSupersetLabels(day.exercises.filter((_, i) => i !== idx)) }
