@@ -91,5 +91,5 @@ export const THIRD: Invented[] = [
 export const PEOPLE: Invented[] = [...REVIEWED.map(drawn), ...SPREAD.map(drawn), ...SEVEN.map(drawn), ...NAMED, ...THIRD]
 export const SEEDS = ['a', 'b', 'c']
 /** People whose three draws happened to hold a different set of moves on the two trees: ten draws, or luck decides. */
-export const MORE_DRAWS = new Set(['heart-intermediate-minimalist', 'heavy105-full_gym', 'd185', 'd100', 'd95', 'd21'])
+export const MORE_DRAWS = new Set(['heart-intermediate-minimalist', 'heavy105-full_gym', 'd185', 'd100', 'd95', 'd21', 'r258'])
 export const seedsFor = (id: string): string[] => (MORE_DRAWS.has(id) ? [...'abcdefghij'] : SEEDS)

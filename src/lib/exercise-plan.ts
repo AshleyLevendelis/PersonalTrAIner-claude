@@ -1730,8 +1730,6 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
       else if (day.some(o => getMovementFamily(o) === getMovementFamily(c))) v -= 1
       // A rucksack or a band only where nothing better of the movement is left (a gym member's press had become a rucksack's).
       if (qualityKit && worseKitOnSession(c, kitPeers, others)) v -= 8
-      // The week's second held-back lunge takes another one-leg move: two of one lift share the lighter day's weight.
-      if (c.movement_pattern === 'single_leg' && week.has(c.name)) v -= 3
       if (!loaded) return v
       if (!isExternallyLoaded(c)) return v - 6
       const kg = prescribeLoad(c, profile, { targetRpeLabel: 'RPE 7', repRangeLabel: '8-12', quietTableCeiling: true }).starting_weight_kg
@@ -1751,13 +1749,16 @@ function dayOneVersionPicker(profile: UserProfile, exclusions: string[], blockIn
     // A LIFT WITH A WEIGHT GOES TO ANOTHER WITH A WEIGHT FIRST, whatever its style (his 18 Sep ruling, "weight always wins"): a style's
     // pool held only the bodyweight step-up, and a 130 kg beginner's dumbbell lunge lost its dumbbells for two blocks.
     const withWeight = (from: readonly ExerciseEntry[]) => from.filter(c => under(c) && isExternallyLoaded(c))
-    const weighted = loaded ? best(withWeight(pool), same) ?? best(withWeight(anyStyle), same) : undefined
+    // THE WEEK'S SECOND HELD-BACK LUNGE TAKES ANOTHER ONE-LEG MOVE, one with a weight first: two of one lift share the lighter
+    // day's weight, and a one-leg press given twice had printed 12.5 kg for 22.5.
+    const fresh = entry.movement_pattern === 'single_leg' ? (l: readonly ExerciseEntry[]) => l.filter(c => !week.has(c.name)) : (l: readonly ExerciseEntry[]) => l
+    const weighted = loaded ? best(fresh(withWeight(pool)), same) ?? best(fresh(withWeight(anyStyle)), same) : undefined
     if (weighted) return weighted
     // One end of a landmine or T-bar bar is on the floor, so the hands hold about half of it: with no lighter weight to give,
     // it stays, rather than a towel row. A squat or a hinge on the bar stays too, as the pool keeps it (stageFirstBlockFilter): an
     // air squat is not a squat's work.
     if (loaded && (PIVOTED_BAR.has(name) || (barStillTooHeavy(entry, profile, blockIndex) && (entry.movement_pattern === 'knee_dominant' || entry.movement_pattern === 'hip_hinge')))) return name
-    const nearest = best(pool.filter(under), same) ?? best(anyStyle.filter(under), same) ?? best(pool, same) ?? best(anyStyle, same) ?? best(anyStyle, legs)
+    const nearest = best(fresh(pool.filter(under)), same) ?? best(fresh(anyStyle.filter(under)), same) ?? best(pool.filter(under), same) ?? best(anyStyle.filter(under), same) ?? best(pool, same) ?? best(anyStyle, same) ?? best(anyStyle, legs)
     if (nearest || entry.name !== 'Chair Dips') return nearest ?? name
     // CHAIR DIPS ARE NEARLY THE WHOLE BODY ON THE ARMS, shoulders pulled back (25 Dec 2026, the lead's): held back from the heaviest
     // beginners like the floor push-up, and with no kit nothing else is a triceps move. So a push-up the day does not hold,
@@ -2528,14 +2529,21 @@ export function getSplitForDays(dayCount: number, goal: FitnessGoal, splitPref: 
  * FOUR LIFTING DAYS LEFT OF SIX, THE OTHERS CARDIO (25 Dec 2026, the lead's CSCS decision). The ordinary four-day split hinges
  * and squats once, and somebody who gave the app six or seven days lost half his leg and hinge work the moment two of
  * them were cardio (hinge 14 sets a week to 4). Each main movement twice a week is the frequency a week of six sessions is for:
- * a full-body day takes the second pulling day's place, as the functional style's four days already have it. Not over a
- * split he chose, a bodybuilding week (its own days), a conditioning goal, or a runner, whose runs are leg work. Null: the
- * ordinary split.
+ * a full-body day takes the second pulling day's place, as the functional style's four days already have it, and its second leg
+ * place is a hinge (withHinge): under an hour it held a squat and a lunge, and the week still hinged once. Not over a split he chose, a bodybuilding week (its own days), a
+ * conditioning goal, or a runner, whose runs are leg work. Null: the ordinary split.
  */
 function splitBesideCardio(profile: UserProfile, liftingDays: number, splitPref: WorkoutSplit): TrackFocus[] | null {
   const chosen = (profile.training_days || []).filter(d => d.available).length, style = profile.training_style || 'hybrid'
   if (liftingDays !== 4 || chosen < 6 || splitPref !== 'ai_recommendation' || runningGoalOf(profile) || (profile.cardio_days_per_week ?? 0) < 2) return null
-  return style === 'combat' || (style === 'hybrid' && profile.fitness_goal !== 'conditioning') ? getSplitForDays(4, profile.fitness_goal, splitPref, 'functional') : null
+  return style === 'combat' || style === 'functional' || (style === 'hybrid' && profile.fitness_goal !== 'conditioning') ? getSplitForDays(4, profile.fitness_goal, splitPref, 'functional') : null
+}
+
+/** The full-body day with a squat as its main lift and a hinge in its lunge's place, where his pool holds both (splitBesideCardio): the pulling day has the floor pull. */
+function withHinge(track: TrackDefinition, pool: readonly ExerciseEntry[]): TrackDefinition {
+  const holds = (p: MovementPattern) => pool.some(e => e.movement_pattern === p && /_compound$/.test(e.mechanics_tier))
+  if (!holds('hip_hinge') || !holds('knee_dominant')) return track
+  return { ...track, slots: track.slots.map((sl, i) => (i === 0 ? { ...sl, patterns: ['knee_dominant' as const] } : sl.patterns.length === 1 && sl.patterns[0] === 'single_leg' ? { ...sl, patterns: ['hip_hinge' as const], required: true } : sl)) }
 }
 
 // ---------------------------------------------------------------------------
@@ -7507,7 +7515,8 @@ export function generateExercisePlan(chosenProfile: UserProfile, exclusions: str
     if (dropped.size) availableDays = availableDays.filter(d => !dropped.has(d.day))
   }
   const splitPref = profile.workout_split_preference || 'ai_recommendation'
-  const baseSplit = splitBesideCardio(profile, availableDays.length, splitPref) ?? getSplitForDays(availableDays.length, profile.fitness_goal, splitPref, trainingStyle)
+  const besideCardio = splitBesideCardio(profile, availableDays.length, splitPref)
+  const baseSplit = besideCardio ?? getSplitForDays(availableDays.length, profile.fitness_goal, splitPref, trainingStyle)
   // THE LIGHTER SESSIONS GO ON THE CLASS DAYS. Day-to-focus was purely
   // positional — day 1 got track 1 — so a trainee with Muay Thai on Tuesday
   // and Thursday evenings could be handed the heavy leg day the morning of a
@@ -7566,7 +7575,8 @@ export function generateExercisePlan(chosenProfile: UserProfile, exclusions: str
   let styleCarryDays = 0
   const days: WorkoutDay[] = availableDays.map((day, index) => {
     const trackFocus = resolvedTracks[index]
-    const track = trackFocus === 'Squat & Legs' ? squatAndLegsFor(resolvedTracks) : TRACKS[trackFocus]
+    const track = trackFocus === 'Squat & Legs' ? squatAndLegsFor(resolvedTracks)
+      : besideCardio && /^Full Body/.test(trackFocus) ? withHinge(TRACKS[trackFocus], pool) : TRACKS[trackFocus]
     const noStyleCarry = !carriesByTrack(trackFocus) && (styleCarryDays >= styleCarryAllowance || (carryOffClassDays && carryClassDays.has(day.day)))
     const dayRequiredPatterns = noStyleCarry ? feasiblePatterns.filter(p => p !== 'carry') : feasiblePatterns
     const legDaysElsewhere = resolvedTracks.filter((focus, i) => i !== index && isLegTrack(focus)).length

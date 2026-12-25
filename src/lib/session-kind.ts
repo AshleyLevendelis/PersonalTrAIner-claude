@@ -571,12 +571,14 @@ export async function planSessionKindToday(p: PlanSessionKindParams): Promise<Se
     })
   }
   // An added block can be ONE piece (twenty minutes steady on a machine is a whole block); a session needs two.
-  const steady = kind === 'cardio' && working(chosen) < (addedMode ? 1 : 2) ? easySteadyFor((addedMode ? ADDED_BLOCK_SECONDS : target) / 60) : null
-  if (steady && addedMode && live.recommendedCardio && !live.recommendedCardio.is_filler) {
+  // (A plank on its own is no cardio either: that was the "block" a started session was offered.)
+  const holdsCardio = chosen.some(x => getExerciseEntry(x.ex.name)?.mechanics_tier === 'cardio')
+  const steady = kind === 'cardio' && (!holdsCardio || working(chosen) < (addedMode ? 1 : 2)) ? easySteadyFor((addedMode ? ADDED_BLOCK_SECONDS : target) / 60) : null
+  if (steady && addedMode && live.recommendedCardio && !live.recommendedCardio.is_filler && live.recommendedCardio.duration >= steady.duration) {
     return { ok: false, refusal: `${isToday ? "Today's" : `${sayDay}'s`} session already ends with ${live.recommendedCardio.duration} minutes of cardio, so that's the one to do.` }
   }
   // (With nothing he named in it, the walk is the whole session: no warm-up move in front of it.)
-  if (steady && !chosen.some(x => x.required)) chosen = []
+  if (steady) chosen = chosen.filter(x => x.required)
   if (!steady && working(chosen) < (addedMode ? 1 : 2)) {
     return { ok: false, refusal: `I can't build a ${option.label.toLowerCase()} session from what your kit, injuries and exercises to avoid leave, so ${dayName} stays as planned.` }
   }

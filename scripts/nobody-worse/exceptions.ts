@@ -3,8 +3,10 @@
  * figure: a second figure falling for the same person is not covered. test:nobody-worse fails on a line nobody needs.
  */
 export const EXCEPTIONS: { who: string[]; figures: string[]; why: string }[] = [
-  { who: ['d55', 'd103', 'd218', 'd301', 'd315', 'r258', 'seven-cardio2-man'], why: 'asked to train all seven days and now has one day of rest; what fell is that day\'s work',
+  { who: ['d55', 'd103', 'd218', 'd301', 'd315', 'seven-cardio2-man'], why: 'asked to train all seven days and now has one day of rest; what fell is that day\'s work',
     figures: ['days', 'sets', 'm_chest', 'm_back', 'h_shoulders', 'h_triceps', 'h_biceps', 'p_push', 'p_overhead', 'p_row', 'p_pulldown', 'd_overhead', 'd_push', 'loaded_overhead', 'loaded_row', 'loaded_pulldown', 'cardio'] },
+  { who: ['r258'], why: 'the same, for an advanced lifter with two of her days cardio: four lifting days for five, squats and hinges still on two of them each (before the fix the hinge fell to 3.8 sets on one day)',
+    figures: ['days', 'sets', 'm_back', 'm_hams', 'h_shoulders', 'h_biceps', 'h_glutes', 'p_overhead', 'p_pulldown', 'p_hinge', 'd_overhead', 'loaded_overhead', 'cardio'] },
   { who: ['six-cardio2'], why: 'six days with two of them cardio: a full-body day took the second pulling day\'s place, so squats and hinges come twice a week instead of once and pulling is a fifth less',
     figures: ['m_back', 'h_biceps', 'd_pulldown'] },
   { who: ['d250'], why: 'low recovery trains about three quarters of the same person\'s high-recovery week, and that week now has a rest day in it, so his gives up one more small move: Sunday\'s lateral raises. He trains the same days for the same sets',
