@@ -2,7 +2,7 @@
 // NOBODY COMES OUT WORSE THAN BEFORE THE WAVE (25 Dec 2026, plans-to-nine wave 1; the lead's bar). Two rounds of "right for
 // this person on day one" were each right on average and each left some people a worse week than the live app: half the
 // chest work, one two-set hinge, a 6 kg squat after a 20 kg one. An average cannot see a person. So: 210 invented people
-// (nobody-worse/people.ts), most of them the kind the reviews found, each built with three seeds, held one by one against a
+// (nobody-worse/people.ts), most of them the kind the reviews found, each built with three seeds (ten for a few), held one by one against a
 // FROZEN BASELINE measured once from the tree before the wave (nobody-worse/baseline.json; how: nobody-worse/measure.ts).
 //
 // ADDING OR CHANGING A PERSON: measure the baseline again from that tree (3b9f7d0a). Never re-measure it from a later one:
@@ -27,25 +27,22 @@ const check = (name: string, ok: boolean, detail?: unknown) => {
   else { failures++; console.error(`  FAIL: ${name}${detail !== undefined ? `\n      ${Array.isArray(detail) ? detail.join('\n      ') : JSON.stringify(detail)}` : ''}`) }
 }
 
-export interface Fault { figure: string; said: string }
+export interface Fault { figure: string; was: number; now: number; said: string }
 /** Lower by more than 15% and more than one and a half sets: the lead's tolerance. */
 const lower = (was: number, now: number, least = 1.5, share = 0.15) => was - now > Math.max(least, was * share) + 0.05
 const VOLUME = ['m_chest', 'm_back', 'm_quads', 'm_hams', 'h_shoulders', 'h_triceps', 'h_glutes', 'h_biceps', 'p_push', 'p_overhead', 'p_row', 'p_pulldown', 'p_hinge', 'p_legs']
 const HINGE_FLOOR = 4
-/** A session of 45 minutes or more is thin at seven working sets or fewer. */
-const THIN = 7
 
-export function compare(was: Measure, now: Measure, person: { session_duration_preference: string }): Fault[] {
+export function compare(was: Measure, now: Measure): Fault[] {
   const out: Fault[] = [], at = (m: Measure, k: string) => m[k] ?? 0
-  const fault = (figure: string, a: number | string, b: number | string) => out.push({ figure, said: `${figure} ${a} > ${b}` })
+  const fault = (figure: string, a: number, b: number) => out.push({ figure, was: a, now: b, said: `${figure} ${a} > ${b}` })
   for (const k of VOLUME) if (lower(at(was, k), at(now, k))) fault(k, at(was, k), at(now, k))
   if (at(now, 'p_hinge') < Math.min(HINGE_FLOOR, at(was, 'p_hinge')) - 0.35 && !out.some(f => f.figure === 'p_hinge')) fault('p_hinge', at(was, 'p_hinge'), at(now, 'p_hinge'))
   if (lower(was.sets, now.sets, 3, 0.08)) fault('sets', was.sets, now.sets)
   if (now.days < was.days - 0.3) fault('days', was.days, now.days)
   for (const p of LIFTS) { const k = `d_${p}`; if (at(was, k) - at(now, k) > 0.4 && at(now, k) < 2) fault(k, at(was, k), at(now, k)) }
-  const long = !['20-30', '30-45'].includes(person.session_duration_preference)
   if (now.thinnest < was.thinnest - 0.9 && now.thinnest < 8) fault('thinnest', was.thinnest, now.thinnest)
-  else if (long && now.thinnest <= THIN) fault('thinnest', was.thinnest, now.thinnest)
+  if (now.idle > 0) fault('idle', was.idle, now.idle)
   if (now.over > was.over) fault('over', was.over, now.over)
   for (const p of LIFTS) {
     // The last block's heaviest work, against what it was. A press or a row done with a bar the app itself says is too heavy
@@ -77,8 +74,8 @@ void (async () => {
   check(`only seven-day people had no plan before the wave (${none.length})`, none.every(id => PEOPLE.find(p => p.id === id)!.profile.training_days.every((d: { available: boolean }) => d.available)), none)
   {
     // The detector fires on a person whose week really was cut, and stays quiet on the same week twice.
-    const m = baseline['db-beg']!, said = compare(m, { ...m, p_row: m.p_row * 0.6, m_chest: m.m_chest * 0.5, p_hinge: 2, fell: 2, thinnest: 5, over: 3, b4_legs: m.b4_legs / 2, days: m.days - 1, sets: m.sets * 0.8 }, { session_duration_preference: '45-60' }).map(f => f.figure)
-    check('a week cut on purpose is caught on every figure, and the same week is not', ['p_row', 'm_chest', 'p_hinge', 'fell', 'thinnest', 'over', 'end_legs', 'days', 'sets'].every(k => said.includes(k)) && compare(m, m, { session_duration_preference: '45-60' }).length === 0, said)
+    const m = baseline['db-beg']!, said = compare(m, { ...m, p_row: m.p_row * 0.6, m_chest: m.m_chest * 0.5, p_hinge: 2, fell: 2, thinnest: 5, over: 3, idle: 1, stuck: 1, b4_legs: m.b4_legs / 2, days: m.days - 1, sets: m.sets * 0.8 }).map(f => f.figure)
+    check('a week cut on purpose is caught on every figure, and the same week is not', ['p_row', 'm_chest', 'p_hinge', 'fell', 'thinnest', 'over', 'idle', 'stuck', 'end_legs', 'days', 'sets'].every(k => said.includes(k)) && compare(m, m).length === 0, said)
   }
 
   console.log('\n2. Person by person')
@@ -88,8 +85,9 @@ void (async () => {
     const was = baseline[p.id], is = now[p.id]
     if (!was || !is) continue
     compared++
-    const left = compare(was, is, p.profile).filter(f => {
-      const e = EXCEPTIONS.find(x => x.who.includes(p.id) && x.figures.includes(f.figure))
+    const left = compare(was, is).filter(f => {
+      // An exception covers a fall of up to half, and never a rise in days stuck, over time or idle.
+      const e = EXCEPTIONS.find(x => x.who.includes(p.id) && x.figures.includes(f.figure) && f.now >= f.was / 2 && !(f.now > f.was))
       if (e) used.add(`${p.id}|${f.figure}`)
       return !e
     })
@@ -108,7 +106,7 @@ void (async () => {
 
   // THE TABLE, printed every run: the whole group, a week, before the wave and now.
   const mean = (m: Record<string, Measure | null>, k: string) => { const l = PEOPLE.filter(p => baseline[p.id] && now[p.id]); return (l.reduce((a, p) => a + (m[p.id]![k] ?? 0), 0) / l.length).toFixed(2) }
-  console.log(`\n  a week, before > now: ${[['sets', 'sets'], ['m_chest', 'chest'], ['m_back', 'back'], ['h_shoulders', 'shoulders'], ['m_quads', 'quads'], ['m_hams', 'hamstrings'], ['h_glutes', 'glutes'], ['p_push', 'push'], ['p_overhead', 'overhead'], ['p_row', 'row'], ['p_pulldown', 'pulldown'], ['p_hinge', 'hinge'], ['p_legs', 'squat and lunge'], ['thinnest', 'thinnest day'], ['longest', 'longest day, minutes'], ['over', 'days over the time'], ['stuck', 'days on one small weight'], ['fell', 'main lifts that fell back']].map(([k, n]) => `${n} ${mean(baseline, k)} > ${mean(now, k)}`).join('; ')}`)
+  console.log(`\n  a week, before > now: ${[['sets', 'sets'], ['m_chest', 'chest'], ['m_back', 'back'], ['h_shoulders', 'shoulders'], ['m_quads', 'quads'], ['m_hams', 'hamstrings'], ['h_glutes', 'glutes'], ['p_push', 'push'], ['p_overhead', 'overhead'], ['p_row', 'row'], ['p_pulldown', 'pulldown'], ['p_hinge', 'hinge'], ['p_legs', 'squat and lunge'], ['thinnest', 'thinnest day'], ['longest', 'longest day, minutes'], ['over', 'days over the time'], ['idle', 'days mostly of mobility'], ['stuck', 'days on one small weight'], ['fell', 'main lifts that fell back']].map(([k, n]) => `${n} ${mean(baseline, k)} > ${mean(now, k)}`).join('; ')}`)
   console.log(`\nnobody-worse: ${ran} checks ran, ${failures} failed`)
   process.exit(failures > 0 ? 1 : 0)
 })()

@@ -2595,6 +2595,8 @@ const WEEKLY_APPEARANCE_CAP = 2
  */
 const THIN_DAY_WORKING_SETS = 9
 const THIN_DAY_SPARE_SECONDS = 10 * 60
+/** So few sets that the day takes a hinge or a row as well (the thin-day step in balanceWeeklyStructure). */
+const IDLE_DAY_WORKING_SETS = 7
 
 /**
  * Redistributes accessory slots between isolation (tier3) and compound-
@@ -5884,6 +5886,18 @@ function balanceWeeklyStructure(
       if (!isThin()) break
       const candidate = pool.find(e => matches(e) && takeable(e))
       if (candidate) addExercise(dayIdx, candidate, 'the day reached its exercise count and was still ten minutes short')
+    }
+    // SEVEN SETS OR FEWER ON A 45-MINUTE SETTING OR LONGER TAKES A HINGE, THEN A ROW (25 Dec 2026, the lead's CSCS decision): the
+    // lists above stop at trunk and small-muscle work, and a beginner with no kit and a sore elbow shipped a pull day of seven
+    // sets beside most of an hour of optional mobility. A hip bridge or a good morning costs the next day nothing and is work.
+    // The row only where the week's pulling is not already past its band.
+    if (!isThin() || bySets({ d: days[dayIdx] }) > IDLE_DAY_WORKING_SETS || thinBudgetSeconds < 45 * 60) continue
+    const pushSets = () => days.reduce((n, d) => n + d.exercises.reduce((m, ex) => m + (classifyForBalance(findEntry(ex.name)?.movement_pattern ?? 'core') === 'push' ? ex.sets : 0), 0), 0)
+    const pullSets = () => days.reduce((n, d) => n + d.exercises.reduce((m, ex) => m + (classifyForBalance(findEntry(ex.name)?.movement_pattern ?? 'core') === 'pull' ? ex.sets : 0), 0), 0)
+    for (const pattern of ['hip_hinge', 'horizontal_pull'] as const) {
+      if (!isThin() || (pattern === 'horizontal_pull' && pullSets() + 3 > pushSets() * 1.5)) break
+      const extra = pool.find(e => e.movement_pattern === pattern && e.mechanics_tier === 'tier2_compound' && !dayFamilies(dayIdx).has(getMovementFamily(e)) && weekAppearances(e.name) < WEEKLY_APPEARANCE_CAP)
+      if (extra) addExercise(dayIdx, extra, 'the day held seven sets or fewer on a session of 45 minutes or more')
     }
   }
 
@@ -9568,6 +9582,8 @@ export function carriedBlockMaxKg(c: { basisKg: number; lastBlock: number; block
 
 /** A dumbbell or kettlebell at or under this cannot take a real step up inside a block (2 kg is a third of it or more). */
 const LIGHT_HAND_KG = 6
+/** A main lift at this weight or under steps in the third block when two have printed the same (standInStepKg). */
+const SMALL_LOAD_KG = 12
 
 export function generateMesocycle(
   chosenProfile: UserProfile,
@@ -9658,7 +9674,7 @@ export function generateMesocycle(
   // earns at his level. Never re-priced from the table, so no block repeats an earlier one.
   /** An assisted lift's help across blocks: the number its current block started at, and the last one printed. */
   const assistanceByLift = new Map<string, { block: number; startKg: number | undefined; lastKg: number }>()
-  const bestMaxByLift = new Map<string, { block: number; maxKg: number; sum: number; n: number; floor?: number; lastKg?: number }>()
+  const bestMaxByLift = new Map<string, { block: number; maxKg: number; sum: number; n: number; floor?: number; lastKg?: number; heldFrom?: number }>()
   /**
    * DOES THE ESTIMATE STAY A CEILING FOR THIS LIFT? (17 Dec 2026, CSCS, mine.) For a lifter the app may not progress
    * freely, the forecast does not run past what it estimates: pregnant at any stage, a level or injuries list not known
@@ -9681,7 +9697,9 @@ export function generateMesocycle(
   /**
    * THE BAR LIFT A HAND WEIGHT STANDS IN FOR, for a beginner it was too heavy for at the start, with the most one hand weight may be stepped
    * to as a share of body weight (both hands counted) and the first block that takes a step. A press waits for the third
-   * block: 2 kg to 4 kg a hand is a doubling for a shoulder, where a held squat or a hinge has the legs behind it.
+   * block: 2 kg to 4 kg a hand is a doubling for a shoulder, where a held squat or a hinge has the legs behind it. A press
+   * machine stands in for the bar too (5 kg for sixteen weeks otherwise, one notch being half as much again); leg machines
+   * start heavy enough to climb by themselves.
    */
   const STANDS_IN: Partial<Record<MovementPattern, { bar: string; most: number; from: number }>> = {
     knee_dominant: { bar: 'Barbell Squats', most: 0.3, from: 1 }, hip_hinge: { bar: 'Deadlifts', most: 0.35, from: 1 },
@@ -9691,8 +9709,17 @@ export function generateMesocycle(
   const standInStepKg = (entry: ExerciseEntry, blockIndex: number): number | null => {
     const rec = bestMaxByLift.get(entry.name)
     if (rec?.lastKg == null || rec.block > blockIndex || printedCeilingHolds(entry) || typeof profile.weight_kg !== 'number' || (knownLevelOf(profile) ?? 'beginner') !== 'beginner') return null
+    // THE SAME SMALL WEIGHT FOR TWO BLOCKS TAKES ITS STEP IN THE THIRD (25 Dec 2026, the lead's CSCS decision: no main lift prints
+    // one small load for sixteen weeks). A 4 kg row or a 5 kg pulldown rounds back to itself every block, because one step is
+    // half as much again. The step only up to the app's own estimate for sets of 8 to 12, and then it holds.
+    const isMain = /_compound$/.test(entry.mechanics_tier)
+    if (isMain && blockIndex >= 2 && rec.lastKg <= SMALL_LOAD_KG && (rec.heldFrom === 1 || rec.heldFrom === 3)) {
+      const to = rec.heldFrom === 1 ? rec.lastKg + smallestStepKg(entry) : rec.lastKg
+      const own = prescribeLoad(entry, profile, { targetRpeLabel: 'RPE 7', repRangeLabel: '8-12', quietTableCeiling: true }).starting_weight_kg
+      if (own != null && to <= own) return to
+    }
     const mode = loadingMode(entry), rule = STANDS_IN[entry.movement_pattern], bar = findEntry(rule?.bar ?? '')
-    if (!rule || !bar || blockIndex < rule.from || (mode !== 'dumbbell' && mode !== 'single_implement') || !/_compound$/.test(entry.mechanics_tier)) return null
+    if (!rule || !bar || blockIndex < rule.from || !(mode === 'dumbbell' || mode === 'single_implement' || (mode === 'stack' && rule.from === 2)) || !isMain) return null
     // (Asked of the first block, so the hand weight keeps the step it took once the bar has opened beside it.)
     if (!barTooHeavyFor(bar, profile, 0)) return null
     // (At the limit it holds where it stood: a step taken is not handed back by the next block's estimate.)
@@ -11456,8 +11483,8 @@ export function generateMesocycle(
           // A week of a NEW block starts the lift's running average afresh; the block's best is kept beside it.
           const fresh = !was || was.block !== block
           bestMaxByLift.set(ex.name, fresh
-            ? { block, maxKg: max, sum: max, n: 1, lastKg: kg, floor: was ? Math.max(was.floor ?? 0, was.sum / was.n) : 0 }
-            : { ...was, maxKg: Math.max(was.maxKg, max), sum: was.sum + max, n: was.n + 1, lastKg: Math.max(was.lastKg ?? 0, kg) })
+            ? { block, maxKg: max, sum: max, n: 1, lastKg: kg, heldFrom: was?.lastKg === kg ? was.heldFrom : block, floor: was ? Math.max(was.floor ?? 0, was.sum / was.n) : 0 }
+            : { ...was, maxKg: Math.max(was.maxKg, max), sum: was.sum + max, n: was.n + 1, lastKg: Math.max(was.lastKg ?? 0, kg), heldFrom: kg > (was.lastKg ?? 0) ? block : was.heldFrom })
         }
       }
 

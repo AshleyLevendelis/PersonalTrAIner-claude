@@ -5,7 +5,7 @@
 import { writeFileSync } from 'node:fs'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { PEOPLE, SEEDS } from './people'
+import { PEOPLE, seedsFor } from './people'
 
 export interface Measure {
   /** Direct sets a week by first muscle (m_), by movement (p_), and training days a week holding each movement (d_). */
@@ -35,7 +35,7 @@ export function buildPlan(t: Tree, profile: any, key: string): any[] {
 export function measurePlan(t: Tree, profile: any, weeks: any[]): Measure {
   const out: Measure = {}, add = (k: string, v: number) => { out[k] = (out[k] ?? 0) + v }
   const loading = weeks.filter(w => !w.is_deload), n = loading.length || 1
-  let thinnest = Infinity, longest = 0, over = 0
+  let thinnest = Infinity, longest = 0, over = 0, idle = 0
   /** Each training day's first loaded compound: its best worth, and its heaviest weight, block by block. */
   const lead = new Map<string, { worth: number[]; kg: number[]; name: string[]; pattern: string[]; bar: boolean[] }>()
   for (const [name] of MUSCLES) { out[`m_${name}`] = 0; out[`h_${name}`] = 0 }
@@ -50,7 +50,7 @@ export function measurePlan(t: Tree, profile: any, weeks: any[]): Measure {
         const { e, x } = first, both = e.suggested_load_kg * (t.load.isPerSideLoad(x) ? 2 : 1), at = w.block_number - 1
         const l = lead.get(d.day) ?? { worth: [], kg: [], name: [], pattern: [], bar: [] }
         l.worth[at] = Math.max(l.worth[at] ?? 0, both * (1 + midReps(e.reps)! / 30)); l.kg[at] = Math.max(l.kg[at] ?? 0, both)
-        l.name[at] = e.name; l.pattern[at] = PATTERN[x.movement_pattern] ?? ''; l.bar[at] = /bar$/.test(String(t.load.loadingMode(x)))
+        l.name[at] = e.name; l.pattern[at] = PATTERN[x.movement_pattern] ?? ''; l.bar[at] = /^(barbell|ez_bar)$/.test(String(t.load.loadingMode(x)))
         lead.set(d.day, l)
       }
       const here = new Set<string>()
@@ -69,7 +69,7 @@ export function measurePlan(t: Tree, profile: any, weeks: any[]): Measure {
           out[k] = Math.max(out[k] ?? 0, max)
           // ...and the heaviest that is not simply the empty bar over the app's own estimate for this person: nobody is worse
           // off for no longer pressing a bar the app says is too heavy for her (first-block.ts).
-          const bare = /bar$/.test(String(t.load.loadingMode(x)))
+          const bare = /^(barbell|ez_bar)$/.test(String(t.load.loadingMode(x)))
             && t.load.prescribeLoad(x, profile, { targetRpeLabel: 'RPE 7', repRangeLabel: '8-12' }).hold === 'floor'
           if (!bare) out[`r${w.block_number}_${p}`] = Math.max(out[`r${w.block_number}_${p}`] ?? 0, max)
         }
@@ -77,6 +77,8 @@ export function measurePlan(t: Tree, profile: any, weeks: any[]): Measure {
       add('sets', sets / n); add('days', 1 / n)
       for (const p of here) if (p !== 'carry') add(`d_${p}`, 1 / n)
       thinnest = Math.min(thinnest, sets)
+      // A day mostly of optional mobility: seven working sets or fewer beside a quarter of an hour or more of it.
+      if (sets <= 7 && !['20-30', '30-45'].includes(profile.session_duration_preference) && (d.mobilityFiller?.duration ?? 0) >= 15) idle++
       const minutes = t.duration.estimateRequiredDaySeconds(d) / 60
       longest = Math.max(longest, minutes)
       if (minutes > LONGEST[profile.session_duration_preference] + 0.5) over++
@@ -91,9 +93,9 @@ export function measurePlan(t: Tree, profile: any, weeks: any[]): Measure {
     if ([1, 2, 3].some(j => [0, 1, 2].some(i => i < j && back(i, j)))) fell++
     if ([0, 1, 2, 3].every(i => l.name[i] === l.name[0] && l.kg[i] > 0 && l.kg[i] === l.kg[0]) && l.kg[0] <= 12) stuck++
   }
-  return { ...out, fell, stuck, thinnest: Number.isFinite(thinnest) ? thinnest : 0, longest, over }
+  return { ...out, fell, stuck, thinnest: Number.isFinite(thinnest) ? thinnest : 0, longest, over, idle }
 }
-export function measurePerson(t: Tree, id: string, profile: any, seeds: readonly string[] = SEEDS): Measure | null {
+export function measurePerson(t: Tree, id: string, profile: any, seeds: readonly string[] = seedsFor(id)): Measure | null {
   const all: Measure[] = []
   for (const s of seeds) { try { all.push(measurePlan(t, profile, buildPlan(t, profile, `nw|${id}|${s}`))) } catch { /* no plan on this tree */ } }
   if (all.length === 0) return null
@@ -108,6 +110,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) void (async () => {
   const [part, parts] = (process.env.PART ?? '0/1').split('/').map(Number)
   const only = process.env.ONLY ? new Set(process.env.ONLY.split(',')) : null
   const t = await treeAt(root), out: Record<string, Measure | null> = {}
-  PEOPLE.forEach((p, i) => { if (i % parts === part && (!only || only.has(p.id))) out[p.id] = measurePerson(t, p.id, p.profile, process.env.SEEDS?.split(',')) })
+  PEOPLE.forEach((p, i) => { if (i % parts === part && (!only || only.has(p.id))) out[p.id] = measurePerson(t, p.id, p.profile, process.env.SEEDS ? process.env.SEEDS.split(',') : undefined) })
   writeFileSync(process.env.OUT!, JSON.stringify(out))
 })()
