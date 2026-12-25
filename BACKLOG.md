@@ -29147,6 +29147,13 @@ Newest first. One line each.
 
 
 
+## 25 Dec 2026: one short health and training screen in setup (his "Yes, add the screen to setup"; PLANNED, not built)
+From the research report: setup never asks about chest pain, fainting or breathlessness, whether someone trains now, or
+their sport. Asked one question with a recommendation; he said yes. It narrows his 14 Nov "shorter setup" and "fold into
+injuries" for this one screen. A symptom means the GP line and the walking start until he says his GP has cleared him,
+never a diagnosis or a refusal (CSCS mine, the ACSM screen). The words wait for his sign-off (medical band).
+Plan `docs/plans/setup-health-and-training-screen.md`, drawing `docs/design/setup-health-2026-12-25/`.
+
 ## 22 Dec 2026: the setup clean-up could delete safety warnings, and "Got it." asked the question again
 
 **What was wrong (found by the wave-one integrity report, reproduced here).** The reply cleaner merged on 21 Dec read any
