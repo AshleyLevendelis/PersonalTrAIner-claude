@@ -200,7 +200,9 @@ const CLASS_LIFT = new URLSearchParams(location.search).get('classlift') === '1'
   return { monday: next(1), tuesday: next(2) }
 })()
 // ?seven=1: all seven days chosen (25 Dec 2026, restDayForSeven); the generator decides which one rests.
+// &sunday=1 with it: a plan built before the rule, whose week still trains the Sunday (his Saturday's own session, on the Sunday too).
 const SEVEN = new URLSearchParams(location.search).get('seven') === '1'
+const SUNDAY_TRAINED = new URLSearchParams(location.search).get('sunday') === '1'
 const availableIdx = new Set(SEVEN ? [0, 1, 2, 3, 4, 5, 6] : CLASS_LIFT ? [1, 2, 4, 5] : FREE_TODAY
   ? [(todayIdx + 6) % 7, (todayIdx + 2) % 7, (todayIdx + 4) % 7, (todayIdx + 5) % 7]
   : [todayIdx, (todayIdx + 2) % 7, (todayIdx + 4) % 7, (todayIdx + 5) % 7])
@@ -515,7 +517,11 @@ const tilted = tilt !== 'lopsided' ? generated : generated.map(w => ({
   days: w.days.map(d => d.day === firstTrainingDay ? d
     : { ...d, exercises: d.exercises.map(e => ({ ...e, sets: e.sets * 3 })) }),
 }))
-const thursdayed = !THURSDAY ? tilted : tilted.map(w => w.week_number < 2 ? w : ({
+const withSunday = !SUNDAY_TRAINED ? tilted : tilted.map(w => {
+  const sat = w.days.find(d => d.day === 'Saturday')
+  return sat ? { ...w, days: [...w.days.filter(d => d.day !== 'Sunday'), { ...sat, day: 'Sunday' }] } : w
+})
+const thursdayed = !THURSDAY ? withSunday : withSunday.map(w => w.week_number < 2 ? w : ({
   ...w,
   days: w.days.map(d => d.day === 'Friday' ? { ...d, day: 'Saturday' } : d.day === 'Saturday' ? { ...d, day: 'Friday' } : d),
 }))

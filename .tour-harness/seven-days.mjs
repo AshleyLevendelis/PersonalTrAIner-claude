@@ -61,7 +61,7 @@ let loads = 0
 const load = async extra => {
   loads++
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/?tour=off&n=${loads}${extra}#/tab/exercise` })
-  await until(q('[data-testid="week-strip"], main'))
+  await until(q('[data-strip-day]'))
   await wait(2500)
 }
 const LINE = '[data-testid="seventh-day-rests"]'
@@ -76,8 +76,20 @@ check('3. all of it fits on the phone', !!where && where.l >= 0 && where.r <= wh
 await shoot('seven-days')
 const week = await ev('window.__planWeek ?? null')
 check('4. the generated week trains six days and leaves Sunday', Array.isArray(week) && week.length === 6 && !week.includes('Sunday'), week)
+// What the strip DRAWS for a day: its mark, and whether the page put a strip up at all (an absent strip proves nothing).
+const cell = day => ev(`(() => { const all = document.querySelectorAll('[data-strip-day]'); const e = document.querySelector('[data-strip-day="${day}"]'); return { days: all.length, dot: e?.getAttribute('data-dot') ?? null, says: e?.getAttribute('aria-label') ?? null } })()`)
+const sunday = await cell('Sunday')
+check('5. the strip draws Sunday as a rest day', sunday?.days === 7 && sunday.dot === 'none' && /rest/i.test(sunday.says ?? ''), sunday)
+const saturday = await cell('Saturday')
+check('6. and Saturday as a session, so the mark is not on every day', !!saturday?.dot && saturday.dot !== 'none', saturday)
+// A plan built BEFORE the rule still trains the Sunday until it is rebuilt: the line would be untrue there.
+await load('&seven=1&sunday=1')
+const oldSunday = await cell('Sunday')
+check('7. a plan that still trains Sunday draws it as a session', oldSunday?.days === 7 && !!oldSunday.dot && oldSunday.dot !== 'none', oldSunday)
+check('8. and says nothing about resting it', oldSunday?.days === 7 && (await textOf(LINE)) === null, await textOf(LINE))
 await load('')
-check('5. a four-day week says nothing about it', (await textOf(LINE)) === null)
+const four = await cell('Sunday')
+check('9. a four-day week, its strip on screen, says nothing about it', four?.days === 7 && (await textOf(LINE)) === null, { four, line: await textOf(LINE) })
 
 console.log(`\n${ran} checks ran, ${failures} failed`)
 chrome.kill(); server.close()

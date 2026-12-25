@@ -2074,16 +2074,27 @@ that has not happened. "I want it to give real coaching and real value."
 ### Plans to nine, wave 1 (25 Dec 2026, `docs/plans/plans-to-nine.md`; CSCS, the lead's; basis in BACKLOG). `test:day-one`
 - **A health tick changes the KIND of training** (any condition, or the list not read; `health-training.ts`): no jumping,
   slamming or landing move on any road the app chooses on, six reps at least, no maximal-strength or power block, easy
-  steady cardio until four of the last six weeks hold two logged days (`training-base.ts`, read by a rebuild), and a printed
+  steady cardio until four of the last six weeks hold two logged days (`training-base.ts`), and a printed
   step no bigger than anyone's. HIS OWN PICK of a jump is advised, never refused (his 28 Nov hard stops stand).
-- **Doable on day one** (`first-block.ts`): a beginner, or a BMI of 30 (novice) or 35 (any), starts on the version they can
-  do and the plan moves up a version a block (wall, incline, knee, floor push-up; supported legs before lunges and one-leg
-  work); the plan alone never takes a heavy beginner, a woman new to training or a beginner from 60 past the knee push-up. It NARROWS "main
-  lifts for the whole plan" for push-ups. No bar for a beginner whose estimate is under the empty bar. **Every week holds a
-  push**: fists-straight push-ups for sore wrists, a still chest squeeze where every press is out, each only as the last push.
-- **A lighter week holds no hard cardio, and a loading week keeps his** (`withIntervalsKept`: on a leg day, a session of its
-  own, the cardio day easy); a runner's runs count as his conditioning, and one starting on walk-run gets no optional cardio
-  on rest days; **seven chosen days are six and a rest day**, said on Exercise (`restDayForSeven`). `verify:seven-days`
+- **Doable on day one** (`first-block.ts`): a beginner, or a novice from a BMI of 30, starts on the version they can do and the
+  plan moves up a version a block (wall, incline, knee, floor push-up; supported legs before lunges and one-leg work; a pike
+  push-up with the hands raised for the overhead push); the plan alone never takes a heavy beginner, a woman new to training or a
+  beginner from 60 past the knee push-up. It NARROWS "main lifts for the whole plan" for push-ups. **Every week holds a push**:
+  fists-straight push-ups for sore wrists, a still chest squeeze where every press is out, each only as the last push.
+- **After the independent review of wave 1 (25 Dec 2026; CSCS, the lead's; basis in BACKLOG)**: ONE THING GETS HARDER AT A TIME
+  (`ladderReps`: a new version starts at the bottom of its reps, a kept one carries on climbing, never down a rung; fists the
+  same at every level). BODY SIZE NEVER TAKES A MOVE FROM AN INTERMEDIATE OR ADVANCED LIFTER (only the plyo push-up from a BMI of
+  35), nor a logged move from anyone (`proven_moves`). A beginner's bar squat gives way to a held squat of 6 kg or more
+  (`heldSquatFactor`) and comes back at the block she reaches the bar (`barTooHeavyFor` with the block). A no-kit starter keeps
+  the week's split and pressing day; two fist push-ups are one press. **A day's required work stays inside the time asked**: hard
+  rounds are a finisher that fits or an optional extra (`withIntervalsKept`), and on 20-30 minutes so is any cardio set apart.
+  **The training base has ONE reader** (`training-base.ts`, kept for the visit), so generation, the keep step, a repeated block
+  and the coach agree; runs and stations obey the tick too. **A MOVE HE NAMES OR SWAPPED IN IS JUDGED BY `swapHardStop` AND HIS
+  KIT, never by `getConstrainedPool`** (that pool is only what the app picks from): what the plan would not pick goes in with
+  one true sentence. Six training days at most, low recovery included.
+- **A lighter week holds no hard cardio**; a runner's runs count as his conditioning, and one starting on walk-run gets no
+  optional cardio on rest days; **seven chosen days are six and a rest day**, said on Exercise (`restDayForSeven`).
+  `verify:seven-days`
 
 ### Builder B5, 12 Dec 2026 (CSCS, mine; BACKLOG has the basis)
 - **From 28 weeks pregnant the weights hold at what she LIFTED**: after a deload, the last loading session's heaviest set,
