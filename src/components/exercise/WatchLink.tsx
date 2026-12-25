@@ -32,9 +32,12 @@ import { ownPlans } from '@/lib/own-workout-plans'
 import { getExerciseId } from '@/lib/exercise-db'
 import { getAppNow } from '@/lib/dev-clock'
 import { noteWatchFinish, heldElsewhereLine } from '@/lib/watch-session'
-import { heldAlready, heldWatchIds, letGoOfRow, onItsRow, placedWatchSet, placeWatchSet, rowToUndo, takenBack, watchSetTime } from '@/lib/watch-placed'
+import { dismissWatchSets, heldAlready, heldWatchIds, letGoOfRow, onItsRow, placedWatchSet, placeWatchSet, rowToUndo, takenBack, watchSetTime } from '@/lib/watch-placed'
 import { watchAccountTag } from '@/lib/watch-account'
 import type { UserProfile } from '@/lib/types'
+
+/** The set numbers in use for a lift. */
+const numbersOf = (logs: readonly ExerciseSetLog[], id: string) => logs.filter(l => (l.exercise_id ?? getExerciseId(l.exercise_name)) === id).map(l => l.set_number)
 
 /** The phone's own words for the three answers (coach-voice effortLabel). */
 const EFFORT_WORDS = { easy: 'Too easy', right: 'About right', hard: 'Too hard' } as const
@@ -112,7 +115,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
     if (instead && own?.ref && profileId) {
       const ownStep = watchStartStep(s, today, own.started ? 'running' : own.finished ? 'finished' : 'idle', true)
       if (ownStep === 'start' && s) {
-        const w = ownWorkoutStartedOnWatch(own.ref, s.startedAt, { today, workouts: loadOwnWorkouts(profileId), plans: ownPlans(profileId), taken: takenToday })
+        const w = ownWorkoutStartedOnWatch(own.ref, s.startedAt, { today, workouts: loadOwnWorkouts(profileId), plans: ownPlans(profileId), taken: id => numbersOf(session.logs, id) })
         noteWatchStart(null)
         if (w) saveOwnWorkout(profileId, w)
       } else if (ownStep === 'drop') noteWatchStart(null)
@@ -312,7 +315,6 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
   // A SET FROM THE WATCH FOR HIS OWN WORKOUT (WA1, watch-own-sets.ts): its own tick, into that workout, once each. A
   // set that cannot be saved (a stop, a missing weight) waits here with the reason, never guessed.
   const [ownNeed, setOwnNeed] = useState<NeedYou[]>([])
-  const takenToday = (exerciseId: string) => session.logs.filter(l => (l.exercise_id ?? getExerciseId(l.exercise_name)) === exerciseId).map(l => l.set_number)
   const ownSets = sets.filter(x => x.date === today && isOwnWatchSet(x))
   // Looked at again when his workout itself changes: a set waiting for a row goes in once he adds one or takes one off.
   const ownKey = `${ownSets.map(x => x.id).join(',')}|${ownSets.length ? own?.rows.map(r => `${r.sets}/${r.done}`).join() : ''}`
@@ -321,12 +323,14 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
     const waiting: NeedYou[] = []
     const done: string[] = []
     let saved = false
+    // The day's sets with the ones saved in this very pass: two of one lift arriving together never take one number.
+    const fresh = [...session.logs]
     for (const w of ownSets) {
       if (done.includes(w.id)) continue // an Undo gone with the set it names: on its own it would take another off
       const step = ownWatchSetStep(w, {
         profileId, today, nowIso: getAppNow(profileId).toISOString(), workouts: loadOwnWorkouts(profileId), plans: ownPlans(profileId),
         profile, weekNumber, day: new Date(`${today}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'long' }),
-        logOwnSet: session.logOwnSet, deleteSet: session.deleteSet, taken: takenToday, logs: session.logs,
+        logOwnSet: input => { const l = session.logOwnSet(input); if (l) fresh.push(l); return l }, deleteSet: session.deleteSet, taken: id => numbersOf(fresh, id), logs: fresh,
       })
       // Taken back before it could be saved: the two go together.
       const undo = step.done ? undefined : takenBack(w, ownSets)
@@ -380,7 +384,7 @@ export default function WatchLink({ rows, cardio, days, listEl, today, logs, tit
               : <>From your watch: {set.warmup ? 'warm-up' : 'set'} {set.setNumber} of {set.name}{' '}
                 {why === 'full' ? 'didn’t save: every set of it is already logged here. Add a set to save it.' : why === 'typed' ? 'needs its weight typed here.' : why === 'missing' ? 'isn’t on today’s list.' : 'didn’t save. Tap its tick to save it.'}</>}
           </span>
-          <button type="button" className="shrink-0 min-h-11 px-2 text-xs font-semibold text-primary-text" onClick={() => { noteWatchSaved(today, [set.id]); setSavedTick(n => n + 1); dropWatchSets([set.id]) }}>Dismiss</button>
+          <button type="button" className="shrink-0 min-h-11 px-2 text-xs font-semibold text-primary-text" onClick={() => { dismissWatchSets(today, [set.id]); setSavedTick(n => n + 1) }}>Dismiss</button>
         </div>
       ))}
     </div>

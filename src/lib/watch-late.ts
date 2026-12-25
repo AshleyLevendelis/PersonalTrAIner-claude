@@ -23,12 +23,15 @@ import { isExternallyLoaded } from './load-prescription'
 import { checkLoggedSetWeight, prescribedRepsHigh, repsLookImpossible, typedWeightQuestion } from './set-plausibility'
 import { shortDateOf } from './day-labels'
 import { asInput } from './move-logged-sets'
-import { hasAnythingSaved, loadOwnWorkouts, removeOwnWorkout, saveOwnWorkout, type OwnWorkout } from './own-workout'
+import { hasAnythingSaved, loadOwnWorkouts, removeOwnWorkout, saveOwnWorkout, tickOwnRecord, type OwnWorkout } from './own-workout'
 import { ownPlans } from './own-workout-plans'
 import { sessionForDate } from './session-move'
 import { tickedRepsFor } from './set-row'
 import { parseRestSeconds } from './session-duration'
-import { deleteSet, flushPending, getSetsForDates, prescriptionUnit, saveSet, sessionRowsChanged, type SaveSetInput } from './set-log-store'
+import { deleteSet, flushPending, getLocalSetsForDate, getSetsForDates, prescriptionUnit, saveSet, sessionRowsChanged, type SaveSetInput } from './set-log-store'
+import { isOwnNumber } from './circuit-sets'
+import { isPlanSet, withOwnMarks } from './own-day'
+import { endBudget, withinTime, type Within } from './time-limit'
 import { isOwnWatchSet, ownWatchSetStep, type OwnWatchCtx } from './watch-own-sets'
 import { ownRowsDone } from './watch-own'
 import { noteLateRun } from './watch-caught-up'
@@ -53,7 +56,8 @@ export interface LateDay {
   date: string
   /** Working sets saved and still there; `warm`, the build-up rows. */
   count: number; warm: number
-  keys: { exerciseId: string; setNumber: number; warmup: boolean }[]; own: WatchSet[]
+  /** `at`: when each was done, so its Undo takes off that set and never one he has logged on its row since. */
+  keys: { exerciseId: string; setNumber: number; warmup: boolean; at?: string }[]; own: WatchSet[]
   /** THE DAY AS IT STOOD: its row (null: it had none), the sets an Undo on the watch took off it, and his own workouts of it. */
   row: Row | null; gone: SaveSetInput[]; workouts: Record<string, OwnWorkout>
   /** ...and each as these sets left it: one he has changed since is not put back whole. */
@@ -143,10 +147,10 @@ const sure = new Set<string>()
 export const saveAnyway = (ids: readonly string[]): void => { for (const id of ids) sure.add(id) }
 
 /** The day's row closed as of `at`; one closed before these sets were in is closed again, its minutes counting them. */
-async function closeDay(ctx: LateContext, date: string, { at, more }: ToClose): Promise<void> {
-  const row = await sessionRow(ctx.profileId, date)
+async function closeDay(ctx: LateContext, date: string, { at, more }: ToClose, within: Within): Promise<void> {
+  const row = await within(sessionRow(ctx.profileId, date))
   if (!row) throw new Error('the day is not on the server yet') // its sets are still on this phone: closed once they are there
-  if (more || !row.is_completed) await markSessionCompleted(row.id, new Date(Math.max(at, Date.parse(row.finished_at ?? '') || 0)))
+  if (more || !row.is_completed) await markSessionCompleted(row.id, new Date(Math.max(at, Date.parse(row.finished_at ?? '') || 0)), undefined, within)
 }
 
 /** A session on the watch with no End yet and a set this recent may still be going on (past midnight). */
@@ -198,10 +202,13 @@ async function run(ctx: LateContext): Promise<LateRun> {
 
 async function saveDay(ctx: LateContext, date: string, sets: WatchSet[], out: LateRun): Promise<void> {
   const { profileId } = ctx
+  // NO REQUEST HOLDS THIS UP (25 Dec 2026): one that never answered left it running for ever, so nothing late was saved and the
+  // coach said nothing until the app was opened again. Past the limit the day is tried again later, like one that failed.
+  const reads = endBudget()
   // THE DAY AS IT STANDS, from the server: numbering after sets this phone has not seen would write over them.
-  const before = (await getSetsForDates(profileId, [date], { throwOnFail: true })).get(date) ?? []
-  const row = await sessionRow(profileId, date)
-  const { moves, failed } = await getSessionMovesInRangeChecked(profileId, date, date)
+  const before = (await reads(getSetsForDates(profileId, [date], { throwOnFail: true }))).get(date) ?? []
+  const row = await reads(sessionRow(profileId, date))
+  const { moves, failed } = await reads(getSessionMovesInRangeChecked(profileId, date, date))
   if (failed) throw new Error('moves')
   const week = getActiveMesocycleWeek(ctx.planCreatedAt, new Date(`${date}T12:00:00`), ctx.mesocycle.length)
   const inPlan = !!ctx.planCreatedAt && date >= localDay(ctx.planCreatedAt)
@@ -237,7 +244,7 @@ async function saveDay(ctx: LateContext, date: string, sets: WatchSet[], out: La
     if (!log) return null
     written.push(input)
     rows.push(log)
-    saved.keys.push({ exerciseId: input.exerciseId, setNumber: input.setNumber, warmup: !!input.isWarmup })
+    saved.keys.push({ exerciseId: input.exerciseId, setNumber: input.setNumber, warmup: !!input.isWarmup, at: input.completedAtIso })
     return log
   }
   const ownCtx = (at: number): OwnWatchCtx => ({
@@ -312,14 +319,17 @@ async function saveDay(ctx: LateContext, date: string, sets: WatchSet[], out: La
   saved.left = byId(ownNow())
   if (saved.keys.length || saved.gone.length) out.days.push(saved)
   out.left.push(...left.values())
-  await flushPending()
-  for (const { row: r, rpe } of felt) if (row) await feltOn(row.id, profileId, r.exercise_id ?? '', r.set_number, rpe)
+  // THE SETS ARE THE PHONE'S OWN QUEUE'S BY NOW: a send given up on here goes on there, each set once under its row.
+  const writes = endBudget()
+  await writes(flushPending())
+  for (const { row: r, rpe } of felt) if (row) await writes(feltOn(row.id, profileId, r.exercise_id ?? '', r.set_number, rpe))
   const close = toClose()[date]
   if (!close || Date.now() < close.from) return
   // An own workout beside a plan's session he never touched does not make that session done (his own Finish's rule).
   const planned = session?.exercises ?? []
-  const trained = rows.some(r => !r.is_warmup && (!planned.length || planned.some(e => (e.id ?? getExerciseId(e.name)) === r.exercise_id || e.name === r.exercise_name)))
-  if (trained) await closeDay(ctx, date, close)
+  // ...nor one that holds a lift the plan has too: its sets are his own workout's (own-day.ts), not the plan's.
+  const trained = withOwnMarks(profileId, rows).some(r => !r.is_warmup && (!planned.length || isPlanSet(r) && planned.some(e => (e.id ?? getExerciseId(e.name)) === r.exercise_id || e.name === r.exercise_name)))
+  if (trained) await closeDay(ctx, date, close, writes)
   // His own workout is finished with it, when the watch's sets are in it.
   for (const w of ownNow()) if (!w.finishedAtIso && ownRowsDone([w], date).some(r => placedRowOf(date, r))) saveOwnWorkout(profileId, { ...w, finishedAtIso: new Date(close.at).toISOString() })
   saved.left = byId(ownNow())
@@ -336,6 +346,11 @@ const feltOn = async (sessionId: string, userId: string, exerciseId: string, set
 export async function undoLateDay(ctx: LateContext, d: LateDay): Promise<boolean> {
   const { profileId } = ctx
   await running?.catch(() => undefined)
+  // WHAT IS ON THOSE ROWS NOW: one he took off and logged again himself is his, and stays (25 Dec 2026).
+  const now = (await withinTime(getSetsForDates(profileId, [d.date])).catch(() => null))?.get(d.date) ?? getLocalSetsForDate(profileId, d.date).rows
+  const on = (k: { exerciseId: string; setNumber: number }, warmup: boolean) => now.find(r => r.exercise_id === k.exerciseId && r.set_number === k.setNumber && !!r.is_warmup === warmup && !(r.drop_index ?? 0))
+  const his = (k: LateDay['keys'][number]) => { const r = on(k, k.warmup); return !!r && !!k.at && Date.parse(r.completed_at ?? '') !== Date.parse(k.at) }
+  const [stay, go] = [d.keys.filter(his), d.keys.filter(k => !his(k))]
   // His own workouts as they were: whole where he has not touched them since; else only these sets' rows open again.
   const whole = loadOwnWorkouts(profileId).filter(w => d.workouts[w.id] && JSON.stringify(w.items) === JSON.stringify(d.left[w.id]?.items))
   for (const s of d.own) {
@@ -352,8 +367,9 @@ export async function undoLateDay(ctx: LateContext, d: LateDay): Promise<boolean
     if (!(w.id in d.workouts)) { if (!hasAnythingSaved(w)) removeOwnWorkout(profileId, w.id) }
     else if (w.finishedAtIso !== d.workouts[w.id].finishedAtIso) saveOwnWorkout(profileId, { ...w, finishedAtIso: d.workouts[w.id].finishedAtIso })
   }
-  for (const k of d.keys) deleteSet({ userId: profileId, date: d.date, exerciseId: k.exerciseId, setNumber: k.setNumber, isWarmup: k.warmup, dropIndex: 0 })
-  for (const g of d.gone) saveSet(g)
+  for (const k of stay) if (isOwnNumber(k.setNumber)) tickOwnRecord(profileId, d.date, k.exerciseId, k.setNumber, true)
+  for (const k of go) deleteSet({ userId: profileId, date: d.date, exerciseId: k.exerciseId, setNumber: k.setNumber, isWarmup: k.warmup, dropIndex: 0 })
+  for (const g of d.gone) if (!on(g, !!g.isWarmup) || go.some(k => sameRow(k, g))) saveSet(g)
   noteClose(d.date, null)
   try {
     await flushPending()

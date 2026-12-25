@@ -10,7 +10,8 @@
 // (takenBack), and which row is its own (rowForWatchSet).
 // ---------------------------------------------------------------------------
 import type { ExerciseSetLog } from './types'
-import type { WatchSet } from './watch-session'
+import { dropWatchSets, waitingWatchSets, type WatchSet } from './watch-session'
+import { noteWatchSaved } from './watch-saved'
 import { isOwnNumber } from './circuit-sets'
 
 export interface Placed { id: string; date: string; exerciseId: string; name: string; setNumber: number; warmup?: boolean; undo?: boolean }
@@ -45,6 +46,22 @@ export function placeWatchSet(s: Pick<WatchSet, 'id' | 'date' | 'exerciseId' | '
  */
 export function letGoOfRow(date: string, exerciseId: string, setNumber: number, warmup = false): void {
   try { localStorage.setItem(KEY, JSON.stringify(without(all(), { date, exerciseId, setNumber, warmup }))) } catch { /* as it was */ }
+}
+
+/** The rows of a day under new names, a row with none on no row (an exercise taken out of his own workout: watch-own.ts). */
+export function renameRows(date: string, to: (exerciseId: string) => string | null): void {
+  const next = all().map(p => { const id = p.date === date ? to(p.exerciseId) : p.exerciseId; return id == null ? { ...p, setNumber: 0 } : id === p.exerciseId ? p : { ...p, exerciseId: id } })
+  try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* as it was */ }
+}
+
+/**
+ * HE DISMISSED THESE ("every set was already logged"): the watch stops waiting on them, and each is written down as on no row.
+ * Without that, its Undo on the watch went by the number and took off one of the phone's own (25 Dec 2026).
+ */
+export function dismissWatchSets(date: string, ids: readonly string[]): void {
+  for (const s of waitingWatchSets()) if (ids.includes(s.id) && !s.undo && !s.effort) placeWatchSet(s, 0)
+  noteWatchSaved(date, ids)
+  dropWatchSets(ids)
 }
 
 /** A row of a workout of his own (watch-own.ts ownRowId): known by its id alone, never by the lift's name, which the plan may share. */
@@ -97,7 +114,7 @@ export function heldAlready(s: WatchSet, logs: readonly ExerciseSetLog[], reps: 
 
 /** The Undo, among those waiting, that takes this set back: the two go together when the set was never saved. */
 export const takenBack = <T extends WatchSet>(s: WatchSet, all: readonly T[]): T | undefined =>
-  s.undo ? undefined : all.find(u => u.undo && !!u.warmup === !!s.warmup && u.exerciseId === s.exerciseId && (u.undoes ? u.undoes === s.id : u.at >= s.at && u.setNumber === s.setNumber))
+  s.undo ? undefined : all.find(u => u.undo && (u.undoes ? u.undoes === s.id : !!u.warmup === !!s.warmup && u.exerciseId === s.exerciseId && u.at >= s.at && u.setNumber === s.setNumber))
 
 /**
  * WHAT THE PHONE HOLDS OF THE WATCH'S SETS, read off the same sets its counts are: said together, or the watch would count a

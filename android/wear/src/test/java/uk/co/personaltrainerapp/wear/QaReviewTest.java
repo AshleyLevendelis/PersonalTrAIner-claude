@@ -189,6 +189,19 @@ public class QaReviewTest extends QaBase {
         long all = 0; for (int z = 1; z <= 5; z++) all += WorkoutService.LIVE.zones.msIn(z, now()); assertTrue("some: " + all, all > 10_000); assertTrue("never the wait between: " + all, all < 60_000);
     }
     @Test public void savedAfterItEndedItselfIsOver() throws Exception { clockAt(23, 57); toSummary(); minutesOn(10); sendToday(upper()); pass(200_000); FakeHealth.ended(); pump(); assertNotNull(TodayStore.sessionDay); tap("Save"); assertNull(TodayStore.sessionDay); saidSaved(); assertTrue(words(), words().contains("Upper")); }
+    // THE APP CLOSED BY THE WATCH BETWEEN THE AUTOMATIC END AND HIS NEXT SET (25 Dec 2026).
+    @Test public void oneMoreSetAfterAKill() throws Exception {
+        clockAt(23, 57); String day = TodayStore.today(); toSummary(); long began = WorkoutService.LIVE.startedAt; minutesOn(10); sendToday(upper()); pass(200_000); FakeHealth.ended(); pump(); assertEquals(1, got("lift-end").size());
+        killed(); launch(); assertEquals("still on that day", day, TodayStore.day()); assertFalse(words(), words().contains("Upper"));
+        tap("Continue"); if (find("Start") != null) tap("Start"); assertEquals("LOG", scr()); if (!WorkoutService.LIVE.running) pump(); tap("Log set"); assertTrue(WorkoutService.LIVE.running); assertEquals("the same session", began, WorkoutService.LIVE.startedAt); assertEquals(day, last("set").getString("date"));
+        assertEquals("the phone hears that its End no longer stands", began, last("lift-start").getLong("startedAt")); assertTrue(last("lift-start").has("resumedAt")); assertEquals(2, got("lift-start").size());
+    }
+    @Test public void toldAfterMidnightItIsStillHisAfterAKill() throws Exception {
+        clockAt(23, 0); String day = TodayStore.today(); begin(); tap("Log set"); tap("Skip rest"); idleHere(); FakeHealth.ended(); pump(); minutesOn(60); assertNotEquals(day, TodayStore.today()); assertEquals("ended by itself, nothing told yet", 0, got("lift-end").size());
+        ac.pause().stop().restart().start().resume(); pump(); assertEquals("told on the day after", 1, got("lift-end").size()); killed(); launch(); assertEquals(day, TodayStore.day()); assertTrue(WorkoutService.LIVE.byItself);
+    }
+    @Test public void afterItsThreeHoursAKilledOneIsOver() throws Exception { toSummary(); pass(200_000); FakeHealth.ended(); pump(); killed(); SystemClock.setCurrentTimeMillis(now() + 4 * 3600_000L); launch(); assertFalse(WorkoutService.LIVE.byItself); assertNull(TodayStore.sessionDay); }
+    @Test public void savedAfterItEndedItselfStaysOverAfterAKill() throws Exception { toSummary(); pass(200_000); FakeHealth.ended(); pump(); tap("Save"); saidSaved(); killed(); launch(); assertFalse(WorkoutService.LIVE.byItself); assertNull(TodayStore.sessionDay); }
     @Test public void savedByHimIsOver() throws Exception { toSummary(); tap("Save"); FakeHealth.ended(); pump(); saidSaved(); long began = WorkoutService.LIVE.startedAt; pass(5_000); tap("Continue"); assertTrue("a new one", WorkoutService.LIVE.startedAt > began); assertFalse(last("lift-start").has("resumedAt")); }
     @Test public void theNextMorningIsTheNextDays() throws Exception {
         utc(); toSummary(); pass(200_000); FakeHealth.ended(); pump(); ac.pause().stop(); SystemClock.setCurrentTimeMillis(now() + 9 * 3600_000L); dayOn(); sendToday(upper()); assertEquals("Upper Push", new TodayTile().words(app)[1]); ac.restart().start().resume(); pump(); assertEquals("HOME", scr()); assertTrue(words(), words().contains("Upper"));

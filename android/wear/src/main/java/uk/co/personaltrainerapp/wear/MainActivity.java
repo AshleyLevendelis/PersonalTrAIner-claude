@@ -186,7 +186,7 @@ public class MainActivity extends ComponentActivity {
         WorkoutService.endIdle(this);
         // OPENED ON ANOTHER DAY than the session that ended by itself, just now by the line above or hours ago: it is over.
         if (!WorkoutService.LIVE.running && WorkoutService.LIVE.byItself && !TodayStore.today().equals(WorkoutService.LIVE.day) && (was || TodayStore.day().equals(TodayStore.today()))) {
-            WorkoutService.dayOver();
+            WorkoutService.dayOver(this);
             if (screen == Screen.SUMMARY || screen == Screen.LIST) screen = Screen.HOME;
         }
         boolean recovered = WorkoutService.LIVE.recovered;
@@ -1439,7 +1439,7 @@ public class MainActivity extends ComponentActivity {
         // live session 4 Dec 2026: the watch said "Session done" while the phone still read "IN PROGRESS"): the phone
         // finishes its session the way its own Finish does, once the watch's sets are saved.
         WorkoutService.tellLiftEnd(this);
-        if (l.running) WorkoutService.end(this); else WorkoutService.dayOver();
+        if (l.running) WorkoutService.end(this); else WorkoutService.dayOver(this);
         startedId = null;
         cardioSent = null;
         showSaved(PhoneLink.signedIn(this), "Your sets are on your phone.");

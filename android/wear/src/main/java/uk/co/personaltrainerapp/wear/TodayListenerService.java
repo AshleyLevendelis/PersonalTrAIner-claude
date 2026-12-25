@@ -44,7 +44,7 @@ public class TodayListenerService extends WearableListenerService {
                 // older than a sign-in already heard keeps that person's own waiting events and running workout.
                 boolean nobody = PhoneLink.onAccountNote(this, json);
                 if (nobody && WorkoutService.LIVE.running) { WorkoutService.LIVE.endTold = true; WorkoutService.end(this); }
-                if (nobody) WorkoutService.dayOver();
+                if (nobody) WorkoutService.dayOver(this);
                 TodayStore.clearAll(this);
                 TimerService.resync(); // signed out: the old account's timer leaves the face (M2)
                 continue;

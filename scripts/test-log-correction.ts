@@ -239,5 +239,82 @@ console.log('\n6. The coach is GIVEN the prescribed weight, so it never has to a
     buildCoachExerciseSummary({ days: [] }) === '')
 }
 
+console.log("\n8. A CORRECTION OF HIS OWN WORKOUT'S SETS (25 Dec 2026), on the real log and the real record")
+{
+  const kept = new Map<string, string>()
+  const g = globalThis as unknown as Record<string, unknown>
+  g.localStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, String(v)) }, removeItem: (k: string) => { kept.delete(k) } }
+  Object.defineProperty(globalThis, 'navigator', { value: { onLine: false }, configurable: true })
+  const { saveSet, deleteSet, getLocalSetsForDate, getDeadLetterItems } = await import('../src/lib/set-log-store')
+  const { withOwnMarks } = await import('../src/lib/own-day')
+  const { filterLoggableSets } = await import('../src/lib/session-derive')
+  const { saveOwnWorkout, loadOwnWorkouts } = await import('../src/lib/own-workout')
+  const { ownSetsOf, followOwnCorrection, undoOwnRecord } = await import('../src/lib/own-correct')
+  void getDeadLetterItems
+  const P = 'p1', DAY = '2026-08-27', ID = 'deadlifts'
+  const logs = () => withOwnMarks(P, getLocalSetsForDate(P, DAY).rows)
+  const said = () => logs().map(l => `${l.set_number}:${l.weight_kg}x${l.reps_completed}`).sort().join(' ')
+  const record = (id = 'w1') => loadOwnWorkouts(P).find(w => w.id === id)!.items.flatMap(i => (i.kind === 'lift' ? i.sets.map(s => `${s.setNumber}:${s.done ? `${s.weight}x${s.reps}` : '-'}`) : [])).join(' ')
+  const put = (n: number, reps: number, at: string, kg = 100) => saveSet({ userId: P, date: DAY, weekNumber: 1, day: 'Thursday', exerciseId: ID, exerciseName: 'Deadlifts', setNumber: n, weightKg: kg, repsCompleted: reps, isBodyweight: false, completedAtIso: `${DAY}T${at}:00.000Z` })
+  const workout = (id: string, sets: [number, boolean][]) => saveOwnWorkout(P, { id, date: DAY, name: id, mode: 'live', startedAtIso: `${DAY}T08:00:00Z`, finishedAtIso: null, items: [{ kind: 'lift', key: `k-${id}`, name: 'Deadlifts', exerciseId: ID, restSeconds: 90, sets: sets.map(([setNumber, done]) => ({ setNumber, done, weight: '100', reps: '5' })) }] })
+  let offPlan = 0
+  // As the chat wires it (ChatAssistant.tsx resolveAndMaybeLog and its Undo).
+  const correct = (g1: ParsedSetGroup, plan = 3) => {
+    const now = logs()
+    const out = executeLogWorkout([g1], {
+      profileId: P, date: DAY, weekNumber: 1, dayName: 'Thursday', todaysPlanSetCounts: new Map(plan ? [['Deadlifts', plan]] : []), todaysPlanLoads: new Map([['Deadlifts', 60]]),
+      setsFor: (id, name) => filterLoggableSets(now, id, name), ownSetsFor: (id, name) => ownSetsOf(P, DAY, now, id, name),
+      logSet: i => saveSet(i), declareOffPlan: () => { offPlan++ }, replaceExisting: true, deleteSet: k => deleteSet({ userId: P, date: DAY, ...k }),
+    })
+    const own = out.ownCorrections.flatMap(c => followOwnCorrection(P, DAY, c) ?? [])
+    return { out, undo: () => { for (const k of out.loggedKeys) deleteSet({ userId: P, date: DAY, ...k, isWarmup: false, dropIndex: 0 }); for (const r of out.replacedLogs) saveSet(r); for (const c of own) undoOwnRecord(P, c) } }
+  }
+  const three = () => { kept.clear(); workout('w1', [[51, true], [52, true], [53, true]]); put(51, 5, '10:00'); put(52, 5, '10:03'); put(53, 5, '10:06') }
+
+  three()
+  let r = correct(group(10, 3))
+  check('8a. his three are the ones corrected, under their own numbers, and none goes on the plan', said() === '51:100x10 52:100x10 53:100x10' && filterLoggableSets(logs(), ID).length === 0, said())
+  check('8b. ...his workout says the same, and the receipt says they were replaced', record() === '51:100x10 52:100x10 53:100x10' && r.out.replacedSets === 3, record())
+  check('8c. ...with no word about the plan', r.out.rows[0].note === undefined && offPlan === 0, r.out.rows)
+  r.undo()
+  check('8d. ...and Undo puts both back', said() === '51:100x5 52:100x5 53:100x5' && record() === '51:100x5 52:100x5 53:100x5', [said(), record()])
+  three(); r = correct(group(10, 2))
+  check('8e. two, where three were logged: the third is off the log and open again', said() === '51:100x10 52:100x10' && record() === '51:100x10 52:100x10 53:-', [said(), record()])
+  r.undo()
+  check('8f. ...and Undo brings it back', said() === '51:100x5 52:100x5 53:100x5' && record() === '51:100x5 52:100x5 53:100x5', [said(), record()])
+  three(); r = correct(group(10, 3), 0)
+  check('8f2. ...a lift the plan does not hold today is not listed as extra work beside it', offPlan === 0 && r.out.rows[0].note === undefined && said() === '51:100x10 52:100x10 53:100x10', r.out.rows)
+  kept.clear(); workout('w1', [[51, true], [52, false]]); put(51, 5, '10:00'); r = correct(group(10, 3))
+  check('8g. three, where one was logged: his open row is filled and one added, still his own', said() === '51:100x10 52:100x10 53:100x10' && record() === '51:100x10 52:100x10 53:100x10', [said(), record()])
+  r.undo()
+  check('8h. ...and Undo leaves the workout with the rows it had', said() === '51:100x5' && record() === '51:100x5 52:-', [said(), record()])
+
+  // The plan's and his own hold the lift: the later of the two.
+  three(); put(1, 8, '18:00'); put(2, 8, '18:03'); correct(group(10, 2))
+  check('8i. the plan\'s logged later: those are corrected, his own left alone', said() === '1:100x10 2:100x10 51:100x5 52:100x5 53:100x5' && record() === '51:100x5 52:100x5 53:100x5', said())
+  three(); put(1, 8, '07:00'); put(2, 8, '07:03'); correct(group(10, 3))
+  check('8j. his own logged later: the plan\'s are left alone', said() === '1:100x8 2:100x8 51:100x10 52:100x10 53:100x10', said())
+  three(); workout('w2', [[54, true]]); put(54, 6, '20:00'); correct(group(12, 1))
+  check('8k. two workouts of his: the one he logged it in last', said() === '51:100x5 52:100x5 53:100x5 54:100x12' && record('w2') === '54:100x12' && record() === '51:100x5 52:100x5 53:100x5', said())
+  kept.clear(); workout('w1', [[1, true], [2, true]]); put(1, 5, '10:00'); put(2, 5, '10:03'); r = correct(group(10, 2))
+  check('8l. begun under the old numbers: corrected into its own, off the plan\'s rows', said() === '51:100x10 52:100x10' && record() === '51:100x10 52:100x10', [said(), record()])
+  r.undo()
+  check('8m. ...and Undo puts back what was there', said() === '1:100x5 2:100x5' && record() === '1:100x5 2:100x5', [said(), record()])
+  const chat = readFileSync(join(ROOT, 'src/components/ChatAssistant.tsx'), 'utf8')
+  check('8n. the chat hands it his own sets, and its record follows, and is undone', /ownSetsFor: \(id, name\) => ownSetsOf\(/.test(chat) && /ownCorrections\.flatMap\(c => followOwnCorrection\(/.test(chat) && /for \(const c of \[\.\.\.own\]\.reverse\(\)\) undoOwnRecord\(/.test(chat) && /cardio: cardioLogged, own \}\)/.test(chat))
+
+  // SAID AS HE COUNTS THEM.
+  const { formatLogsForAI } = await import('../src/lib/daily-tracking')
+  three(); put(1, 8, '18:00')
+  const told = formatLogsForAI(logs())
+  check('8o. the coach is told "Set 1 of your own workout", never "Set 51"', /Set 1 of your own workout 100kg x 5/.test(told) && /Set 1 100kg x 8/.test(told) && !/Set 5\d/.test(told), told)
+  const { getAllFailedItems } = await import('../src/lib/queue-health')
+  kept.set('fitplan_set_log_dead_letter_v1', '[]')
+  const deadKey = /DEAD_LETTER_KEY = '([^']+)'/.exec(readFileSync(join(ROOT, 'src/lib/set-log-store.ts'), 'utf8'))?.[1] ?? ''
+  const pend = JSON.parse(kept.get(/PENDING_KEY = '([^']+)'/.exec(readFileSync(join(ROOT, 'src/lib/set-log-store.ts'), 'utf8'))?.[1] ?? '') ?? '[]') as { set?: { setNumber: number } }[]
+  kept.set(deadKey, JSON.stringify([{ op: pend.find(p => p.set?.setNumber === 52), errorMessage: 'x', reason: 'permanent', failedAt: `${DAY}T10:00:00Z` }]))
+  check('8p. one that did not send is named the same way', getAllFailedItems().map(i => i.label).join() === 'Deadlifts · set 2 of your own workout', getAllFailedItems())
+}
+
 if (failures > 0) { console.error(`\n${failures} check(s) failed`); process.exit(1) }
 console.log('\nAll log-correction checks passed.\n')

@@ -9,6 +9,7 @@
 // component may filter `logs` itself. This file is where that filter lives.
 // ---------------------------------------------------------------------------
 
+import { saidSet } from './circuit-sets'
 import { getExerciseEntry } from './exercise-db'
 import { anchorDifficultyBump } from './movement-difficulty'
 import { isMalformedZeroWeight, SESSION_ROW_DEFAULT_MINUTES } from './set-log-store'
@@ -168,7 +169,7 @@ export function setLabel(ref: SetRef): string {
  */
 export function setLabelLong(ref: SetRef): string {
   if (ref.kind === 'warmup') return `Warm-up ${ref.setNumber}`
-  return ref.dropIndex ? `Set ${ref.setNumber}, drop ${ref.dropIndex}` : `Set ${ref.setNumber}`
+  return ref.dropIndex ? `Set ${ref.setNumber}, drop ${ref.dropIndex}` : saidSet(ref.setNumber)
 }
 
 /**

@@ -19,6 +19,7 @@
 // give them one interface and one label vocabulary.
 // ---------------------------------------------------------------------------
 
+import { saidSet } from './circuit-sets'
 import * as setLogStore from './set-log-store'
 import * as waterStore from './water-store'
 import * as groceryStore from './grocery-store'
@@ -85,7 +86,7 @@ export function getAllFailedItems(): FailedItem[] {
   collect(() => setLogStore.getDeadLetterItems().map(i => ({
     queue: 'set' as const,
     clientId: i.clientId,
-    label: `${i.exerciseName} · set ${i.setNumber}`,
+    label: `${i.exerciseName} · ${saidSet(i.setNumber).toLowerCase()}`,
     date: i.date,
     errorMessage: i.errorMessage,
     refused: i.reason === 'permanent',

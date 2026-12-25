@@ -9,7 +9,8 @@
 //   5. Undo leaves the day as it was;
 //   6. a phone that lost its own record doubles nothing;
 //   7. the same rules for a workout of his own (one function: rowForWatchSet);
-//   8. what the watch is told, and for how long; what a sign-out or a new plan would lose; when the watch has been heard out.
+//   8. what the watch is told, and for how long; what a sign-out or a new plan would lose; when the watch has been heard out;
+//  10. what the review of the join found: two workouts under one number, a request that never answers, Dismiss then Undo.
 // NOT PROVED: the screens and the link (verify:watch-joined).
 // ---------------------------------------------------------------------------
 import { readFileSync } from 'node:fs'
@@ -39,10 +40,12 @@ type WatchSet = import('../src/lib/watch-session').WatchSet
 type Row = Record<string, unknown>
 
 let ran = 0, failures = 0
+// Kept: `run` quiets console.error while it works, and one held up for good would take every failure after it with it.
+const cry = console.error.bind(console)
 const check = (name: string, ok: boolean, detail: unknown = '') => {
   ran++
   if (ok) console.log(`  ok: ${name}`)
-  else { failures++; console.error(`  FAIL: ${name}${detail !== '' ? ` — ${JSON.stringify(detail).slice(0, 500)}` : ''}`) }
+  else { failures++; cry(`  FAIL: ${name}${detail !== '' ? ` — ${JSON.stringify(detail).slice(0, 500)}` : ''}`) }
 }
 
 const PID = 'p-late', MON = '2026-09-14', TODAY = '2026-09-17', START = '2026-08-31T09:00:00' // Monday the 14th is week 3
@@ -342,6 +345,108 @@ console.log('\n9. When the watch has been heard out')
   const asks = turn.search(/if \(!\(await watchCaughtUp\(profileId\)\) && !\(paused \|\| flagMode === 'quiet'\)\) return/), works = turn.indexOf('await coachTurn({')
   check('9j. the coach\'s turn asks it before it reads the log, and a quiet turn does not wait', turnAt > 0 && asks > 0 && works > asks, [turnAt, asks, works])
   check('9k. ...and its reading is keyed on it', /readKey: `\$\{coachReadKey\}\|\$\{watchHeardRevision\(\)\}`/.test(turn))
+}
+
+console.log('\n10. What the review of the join found (25 Dec 2026)')
+{
+  const DB = 'Dumbbell Bench Press', DBID = getExerciseId(DB)
+  const lift = (name: string, setNumbers: number[], done: number[] = []) => ({ kind: 'lift' as const, key: name, name, exerciseId: getExerciseId(name), restSeconds: 90, sets: setNumbers.map(k => ({ setNumber: k, weight: '20', reps: '8', done: done.includes(k) })) })
+  const workout = (id: string, ...items: ReturnType<typeof lift>[]) => ({ id, planId: id, date: MON, name: id, mode: 'live' as const, startedAtIso: new Date(at(17)).toISOString(), finishedAtIso: null, items })
+  const mine = (ref: string, i: number, name: string, k: number, time: number, more: Partial<WatchSet> = {}): WatchSet => ({ ...set(name, k, time, more), exerciseId: `own:${ref}:${i}` })
+  const ticked = (id: string) => loadOwnWorkouts(PID).find(w => w.id === id)?.items.flatMap(it => (it.kind === 'lift' ? it.sets.filter(x => x.done).map(x => `${it.name} ${x.setNumber}`) : [])).join() ?? ''
+
+  // Two workouts begun before either had a set logged: both number that lift from 51.
+  reset({ workout_sessions: [session0()] }); saveOwnWorkout(PID, workout('hotel', lift(DB, [51, 52]))); saveOwnWorkout(PID, workout('home', lift(DB, [51, 52])))
+  queue(mine('hotel', 0, DB, 1, at(17, 10), { saw: { reps: 8, kg: 20 } }), mine('home', 0, DB, 1, at(20), { saw: { reps: 10, kg: 22 } }))
+  let r = await run()
+  check('10a. two workouts of his with the same lift: both sets are there, each under a number of its own', rows().length === 2 && rows().join() === [`${DB} 51: 20 x 8`, `${DB} 53: 22 x 10`].join() && ticked('hotel') === `${DB} 51` && ticked('home') === `${DB} 53`, { rows: rows(), hotel: ticked('hotel'), home: ticked('home') })
+  await late.undoLateDay(ctx, r.days[0])
+  check('10b. ...and Undo takes both off', rows().length === 0 && !ticked('hotel') && !ticked('home'), rows())
+  reset({ workout_sessions: [session0()], exercise_set_logs: [logged(DB, 1, 30, 6, at(18))] }); saveOwnWorkout(PID, workout('hotel', lift(DB, [1, 2, 3])))
+  queue(mine('hotel', 0, DB, 1, at(19), { saw: { reps: 8, kg: 20 } })); await run()
+  check('10c. one begun under the old numbers never writes over the set logged there', rows().join() === [`${DB} 1: 30 x 6`, `${DB} 51: 20 x 8`].join() && ticked('hotel') === `${DB} 51`, { rows: rows(), t: ticked('hotel') })
+
+  // A REQUEST THAT NEVER ANSWERS. The limit's own seconds are run a hundred times faster.
+  const real = globalThis.setTimeout
+  // Held up for good (the fault itself), nothing after it can answer: said as a failure, never a run that hangs.
+  real(() => { cry(`  FAIL: 10. a late save is held up for good (after ${ran} checks)`); process.exit(1) }, 40_000)
+  g.setTimeout = ((fn: () => void, ms?: number, ...a: unknown[]) => real(fn, ms && ms > 4000 && ms <= 8000 ? ms / 40 : ms, ...a)) as never
+  const never = (...tables: string[]) => { g.__slowTables = Object.fromEntries(tables.map(t => [t, 100_000_000])) }
+  const inTime = async <T,>(p: Promise<T>): Promise<T | 'stuck'> => Promise.race([p, new Promise<'stuck'>(res => real(() => res('stuck'), 3000))])
+  const { setDevClockOverride } = await import('../src/lib/dev-clock')
+  const s1 = () => set(SQUAT, 1, at(18, 3), { saw: { reps: 8, kg: 60 } })
+  for (const table of ['workout_sessions', 'exercise_set_logs']) {
+    reset({ workout_sessions: [session0()] }); setDevClockOverride(PID, TODAY); heard.noteWatchInboxRead(PID); never(table)
+    queue(s1()); const q = await inTime(run()), kept = session.waitingWatchSets().length
+    never(); const again = await inTime(run()), told = await heard.watchCaughtUp(PID, 300)
+    check(`10d. ${table} never answers: the set waits, and is saved once by the next run`, q !== 'stuck' && q.waiting === 1 && q.days.length === 0 && kept === 1 && again !== 'stuck' && rows().join() === `${SQUAT} 1: 60 x 8` && day()?.is_completed === true, { q, again, rows: rows() })
+    check('10e. ...and the coach is not kept waiting', told === true)
+  }
+  // ...nor on the day's own row, or its moves, asked for next.
+  for (const nth of [1, 2]) {
+    reset({ workout_sessions: [session0()] }); let k = 0; g.__failRead = (t: string) => { if (t === 'workout_sessions' && ++k === nth) never('workout_sessions'); return false }
+    queue(s1()); const q = await inTime(run()); g.__failRead = undefined; never(); const kept = rows().length; await inTime(run())
+    check(`10d2. read ${nth + 1} of the day never answers: the same`, q !== 'stuck' && q.waiting === 1 && kept === 0 && rows().length === 1, { q, kept, rows: rows() })
+  }
+  // The set is in; only the day's own closing is not answered.
+  reset({ workout_sessions: [session0()] }); setDevClockOverride(PID, TODAY); heard.noteWatchInboxRead(PID)
+  let asks = 0; g.__failRead = (t: string) => { if (t === 'workout_sessions' && ++asks === 5) never('workout_sessions'); return false }
+  queue(s1()); const q = await inTime(run()); g.__failRead = undefined
+  check('10f. the closing never answered: the set is saved and said, and the coach goes on', q !== 'stuck' && says(q).join() === '1 set from your watch saved to Monday' && rows().length === 1 && !day()?.is_completed && await heard.watchCaughtUp(PID, 300) === true, { q, day: day() })
+  never(); const twice = await inTime(run())
+  check('10g. ...the next run closes the day, and writes the set no second time', twice !== 'stuck' && says(twice).length === 0 && rows().length === 1 && day()?.is_completed === true && Date.parse(String(day()?.finished_at)) === at(18, 3), { twice, day: day() })
+  // The sending itself never answered: it is on the phone, said, and the next one is not held up by it.
+  reset({ workout_sessions: [session0()] }); let sends = 0; g.__failRead = (t: string) => { if (t === 'exercise_set_logs' && ++sends === 1) never('exercise_set_logs'); return false }
+  const { getLocalSetsForDate } = await import('../src/lib/set-log-store')
+  const sent1 = await (queue(s1()), inTime(run())); g.__failRead = undefined; never(); queue(set(SQUAT, 2, at(18, 9), { saw: { reps: 7, kg: 60 } })); const sent2 = await inTime(run())
+  check('10g2. the sending never answered: both are on the phone, each once, and said', sent1 !== 'stuck' && sent2 !== 'stuck' && says(sent1).length === 1 && says(sent2).length === 1 && getLocalSetsForDate(PID, MON).rows.map(l => `${l.set_number}x${l.reps_completed}`).sort().join() === '1x8,2x7' && session.waitingWatchSets().length === 0, { sent1, sent2, rows: getLocalSetsForDate(PID, MON).rows.length })
+  // Reads that come back after the limit write nothing: the closing they were for has been given up.
+  reset({ workout_sessions: [session0()] }); let late4 = 0
+  g.__failRead = (t: string) => { if (t === 'workout_sessions' && ++late4 === 6) g.__slowTables = { exercise_set_logs: 900 }; return false }
+  queue(s1()); await inTime(run()); g.__failRead = undefined; g.__slowTables = {}
+  const openThen = !day()?.is_completed; await new Promise(res => real(res, 1200))
+  check('10h. ...a closing given up is not made later by an answer that came late', openThen && !day()?.is_completed, day())
+  g.setTimeout = real; never()
+
+  // HIS OWN WORKOUT AS WELL AS THE PLAN'S SESSION, never begun.
+  for (const [name, wanted] of [[SQUAT, 'a lift the plan has too'], [DB, 'one it does not']] as const) {
+    reset({ workout_sessions: [session0()] }); saveOwnWorkout(PID, workout('hotel', lift(name, [51, 52])))
+    queue(mine('hotel', 0, name, 1, at(18), { saw: { reps: 8, kg: 20 } })); end(19); await run()
+    check(`10i. late sets of his own workout (${wanted}) do not close the plan's session, and do finish his`, rows().length === 1 && !day()?.is_completed && loadOwnWorkouts(PID)[0].finishedAtIso != null, day())
+  }
+  reset({ workout_sessions: [session0()] }); saveOwnWorkout(PID, workout('hotel', lift(SQUAT, [1, 2])))
+  queue(mine('hotel', 0, SQUAT, 1, at(18), { saw: { reps: 8, kg: 20 } })); end(19); await run()
+  check('10j. ...nor those of one begun under the old numbers', rows().length === 1 && !day()?.is_completed, day())
+  reset(); saveOwnWorkout(PID, workout('hotel', lift(SQUAT, [51, 52]))); queue(mine('hotel', 0, SQUAT, 1, at(18), { saw: { reps: 8, kg: 20 } }))
+  await late.saveLateWatchSets({ ...ctx, mesocycle: Array.from({ length: 4 }, (_, i) => ({ week_number: i + 1, days: [] })) as never })
+  check('10k. ...and on a day with no session of the plan\'s, they do close it', rows().length === 1 && day()?.is_completed === true, day())
+
+  // "EVERY SET WAS ALREADY LOGGED", dismissed; then undone on the watch.
+  const three = () => ({ workout_sessions: [session0()], exercise_set_logs: [1, 2, 3].map(k => logged(SQUAT, k, 60, 8, at(18, k))) })
+  reset(three()); const extra = set(SQUAT, 3, at(18, 30), { saw: { reps: 8, kg: 60 } }); queue(extra)
+  r = await run(); placed.dismissWatchSets(MON, r.left[0].ids)
+  check('10l. dismissed: it waits no more, and the watch is told', session.waitingWatchSets().length === 0 && sync.watchSavedIds(TODAY).includes(extra.id))
+  queue(set(SQUAT, 3, at(18, 31), { undo: true, undoes: extra.id })); await run()
+  check('10m. ...and the watch\'s Undo of it leaves the phone\'s own three', rows().length === 3 && session.waitingWatchSets().length === 0, rows())
+  const undoing = set(SQUAT, 3, at(18, 40), { undo: true, undoes: 'x' }); queue(undoing); placed.dismissWatchSets(MON, [undoing.id])
+  check('10n. ...an Undo he dismisses is not put on a row', placed.placedWatchSet(undoing.id) === null && session.waitingWatchSets().length === 0)
+  const src = ['src/components/WatchLate.tsx', 'src/components/exercise/WatchLink.tsx'].map(f => readFileSync(f, 'utf8'))
+  check('10o. both Dismiss buttons are that one', /const dismiss = [^\n]*dismissWatchSets\(l\.date, l\.ids\)/.test(src[0]) && /onClick=\{\(\) => \{ dismissWatchSets\(today, \[set\.id\]\)[^\n]*Dismiss</.test(src[1]))
+
+  // THE LINE'S UNDO, after he took the watch's set off and ticked the row himself.
+  const { saveSet, deleteSet, flushPending } = await import('../src/lib/set-log-store')
+  const his = (name: string, setNumber: number, reps: number) => ({ userId: PID, date: MON, weekNumber: 3, day: 'Monday', exerciseId: getExerciseId(name), exerciseName: name, setNumber, weightKg: 60, repsCompleted: reps, unit: 'reps' as const, isBodyweight: false, completedAtIso: new Date(at(21)).toISOString() })
+  reset({ workout_sessions: [session0()] }); queue(set(SQUAT, 1, at(18), { saw: { reps: 8, kg: 60 } }), set(SQUAT, 2, at(18, 5), { saw: { reps: 8, kg: 60 } })); r = await run()
+  deleteSet({ userId: PID, date: MON, exerciseId: getExerciseId(SQUAT), setNumber: 1, isWarmup: false, dropIndex: 0 }); saveSet(his(SQUAT, 1, 5)); await flushPending()
+  await late.undoLateDay(ctx, r.days[0])
+  check('10p. the line\'s Undo leaves a set he logged on that row since, and takes the watch\'s other', rows().join() === `${SQUAT} 1: 60 x 5`, rows())
+  reset({ workout_sessions: [session0()], exercise_set_logs: [logged(SQUAT, 1, 60, 8, at(18, 2))] }); const there = set(SQUAT, 1, at(18, 2)); placed.placeWatchSet(there, 1)
+  queue(set(SQUAT, 1, at(18, 30), { undo: true, undoes: there.id }), set(SQUAT, 2, at(18, 35), { saw: { reps: 8, kg: 60 } })); r = await run()
+  saveSet(his(SQUAT, 1, 5)); await flushPending(); await late.undoLateDay(ctx, r.days[0])
+  check('10q. ...nor is one the watch had taken off written back over his', rows().filter(x => x.startsWith(`${SQUAT} 1:`)).join() === `${SQUAT} 1: 60 x 5`, rows())
+  reset({ workout_sessions: [session0()] }); saveOwnWorkout(PID, workout('hotel', lift(DB, [51, 52]))); queue(mine('hotel', 0, DB, 1, at(18), { saw: { reps: 8, kg: 20 } })); r = await run()
+  deleteSet({ userId: PID, date: MON, exerciseId: DBID, setNumber: 51, isWarmup: false, dropIndex: 0 }); saveSet({ ...his(DB, 51, 8), weightKg: 20 }); await flushPending(); await late.undoLateDay(ctx, r.days[0])
+  check('10r. ...and one of his own workout he ticked again stays ticked there too', rows().join() === `${DB} 51: 20 x 8` && ticked('hotel') === `${DB} 51`, { rows: rows(), t: ticked('hotel') })
 }
 
 console.log(`\n${ran} checks ran.`)

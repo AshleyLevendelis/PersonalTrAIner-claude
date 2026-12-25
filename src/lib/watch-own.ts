@@ -30,6 +30,7 @@ import { ownCircuitView } from './own-circuit'
 import { circuitRoundConfig } from './circuit-score'
 import type { WatchRow } from './watch-session'
 import type { ExerciseSetLog } from './types'
+import { renameRows } from './watch-placed'
 
 const OWN_ROW_PREFIX = 'own:'
 const CIRCUIT_KEY_PREFIX = 'circuit:'
@@ -81,6 +82,20 @@ export function readOwnRowId(id: string | null | undefined): { ref: string; item
 }
 
 const refOf = (w: Pick<OwnWorkout, 'id' | 'planId'>) => w.planId ?? w.id
+
+/** AN EXERCISE TAKEN OUT OF HIS WORKOUT (25 Dec 2026): a row is named by its place, so the watch's sets already saved below it move up one. */
+export function ownItemRemoved(w: Pick<OwnWorkout, 'id' | 'planId' | 'date'>, itemIndex: number): void {
+  renameRows(w.date, id => {
+    const at = readOwnRowId(id)
+    return !at || at.ref !== refOf(w) || at.itemIndex < itemIndex ? id : at.itemIndex === itemIndex ? null : ownRowId(at.ref, at.itemIndex - 1)
+  })
+}
+
+/** The place a watch set's lift is at now: where it names, else (one above it was taken out) the only lift of that name. -1: neither. */
+export function ownItemIndex(w: OwnWorkout, itemIndex: number, name: string): number {
+  const at = w.items.flatMap((it, i) => (it.kind === 'lift' && it.name === name ? [i] : []))
+  return at.includes(itemIndex) ? itemIndex : at.length === 1 ? at[0] : -1
+}
 
 /** His own workouts' done sets on a day, as the rows the shared rules read (watch-placed.ts), each named by its watch row. */
 export const ownRowsDone = (workouts: readonly OwnWorkout[], date: string): ExerciseSetLog[] =>

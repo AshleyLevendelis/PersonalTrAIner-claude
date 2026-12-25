@@ -234,7 +234,7 @@ public class WorkoutService extends Service {
     static void keep(Context c) {
         Live l = LIVE;
         keptAt = SystemClock.elapsedRealtime();
-        if (!l.running && !l.unsaved && !l.liftUnsent) { forget(c); return; }
+        if (!l.running && !l.unsaved && !l.liftUnsent && !l.byItself) { forget(c); return; }
         long toWall = System.currentTimeMillis() - SystemClock.elapsedRealtime();
         try {
             JSONObject o = new JSONObject();
@@ -247,6 +247,9 @@ public class WorkoutService extends Service {
             o.put("endedRounds", l.endedRounds).put("endedRoundsOf", l.endedRoundsOf);
             o.put("restEndsAt", l.restEndsAt > 0 ? l.restEndsAt + toWall : 0).put("restTotalMs", l.restTotalMs).put("restAfterId", l.restAfterId).put("restNext", l.restNext);
             o.put("actionAt", l.lastActionAt + toWall);
+            // ENDED BY ITSELF, STILL HIS TO GO ON WITH (25 Dec 2026): a watch that closed the app in between started a second
+            // session, on the next day past midnight. And whether the phone was told, so it hears that its End no longer stands.
+            o.put("byItself", l.byItself).put("sessionUntil", TodayStore.sessionUntil).put("endTold", l.endTold);
             keptIn(c).edit().putString("live", o.toString()).apply();
         } catch (Exception e) { Log.w(TAG, "keep", e); }
     }
@@ -274,6 +277,8 @@ public class WorkoutService extends Service {
             l.lastActionAt = o.optLong("actionAt") + toElapsed;
             l.running = o.optBoolean("running"); l.recovered = l.running;
             if (l.running && "lift".equals(l.kind)) TodayStore.sessionDay = l.day;
+            long until = o.optLong("sessionUntil");
+            if (!l.running && o.optBoolean("byItself") && until > System.currentTimeMillis()) { l.byItself = true; l.endTold = o.optBoolean("endTold"); TodayStore.sessionDay = l.day; TodayStore.sessionUntil = until; }
         } catch (Exception e) { Log.w(TAG, "restore", e); }
     }
 
@@ -465,6 +470,14 @@ public class WorkoutService extends Service {
     /** The session is his no longer: the watch is on today. */
     static void dayOver() { LIVE.byItself = false; TodayStore.sessionDay = null; TodayStore.sessionUntil = 0; }
 
+    /** ...and it does not come back with the app opened again. One read back and still going on is not touched. */
+    static void dayOver(Context c) {
+        restore(c);
+        if (LIVE.recovered) return;
+        dayOver();
+        keep(c);
+    }
+
     /**
      * ONE MORE SET AFTER THE AUTOMATIC END (the third round, 23 Dec 2026): Save left untapped for three minutes, he does
      * another set, and it ran in no workout at all, with no buzz at the end of its rest and, past midnight, on no session. The
@@ -554,7 +567,7 @@ public class WorkoutService extends Service {
             if (!PhoneLink.send(c, e)) return;
         } catch (Exception impossible) { return; }
         l.endTold = true; l.liftUnsent = false;
-        if (!l.running) forget(c);
+        if (!l.running) keep(c); // nothing, unless he may still go on with it
     }
 
     /** A finished session's Save left untapped this long: the phone is told, and the sensors are let go. */

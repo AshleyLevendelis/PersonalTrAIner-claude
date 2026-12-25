@@ -21,7 +21,7 @@ import { IN_LOG, heldAlready, onItsRow, placedWatchSet, placeWatchSet, rowForWat
 import { readReps, readWeight, type OwnWorkout } from './own-workout'
 import { type OwnPlan, workoutFromPlan, ownPlanHardStop } from './own-workout-plans'
 import { tickOwnSet } from './own-workout-tick'
-import { ownRowsDone, readOwnRowId } from './watch-own'
+import { ownItemIndex, ownRowId, ownRowsDone, readOwnRowId } from './watch-own'
 
 export interface OwnWatchCtx {
   profileId: string
@@ -51,7 +51,8 @@ const refOf = (w: Pick<OwnWorkout, 'id' | 'planId'>) => w.planId ?? w.id
 export function isOwnWatchSet(s: Pick<WatchSet, 'exerciseId'>): boolean { return readOwnRowId(s.exerciseId) != null }
 
 /** What to do with one set from the watch for a workout of his own (see the top). Returns the workout to keep, if any. */
-export function ownWatchSetStep(s: WatchSet, ctx: OwnWatchCtx): OwnWatchStep {
+export function ownWatchSetStep(sent: WatchSet, ctx: OwnWatchCtx): OwnWatchStep {
+  let s = sent
   const at = readOwnRowId(s.exerciseId)
   if (!at || s.date !== ctx.today) return { done: false, why: 'missing', say: `From your watch: set ${s.setNumber} of ${s.name} isn't on today's workout.` }
   // An own workout has no build-up rows and no "How did that feel?": nothing to save, so nothing waits.
@@ -63,10 +64,11 @@ export function ownWatchSetStep(s: WatchSet, ctx: OwnWatchCtx): OwnWatchStep {
     if (!plan) return { done: false, why: 'missing', say: `From your watch: set ${s.setNumber} of ${s.name} isn't on today's workout.` }
     w = workoutFromPlan(plan, ctx.today, 'live', ctx.nowIso, ctx.taken)
   }
-  const item = w.items[at.itemIndex]
-  if (!item || item.kind !== 'lift' || item.name !== s.name) return { done: false, why: 'missing', say: `From your watch: set ${s.setNumber} of ${s.name} isn't on today's workout.` }
+  const itemIndex = ownItemIndex(w, at.itemIndex, s.name), item = w.items[itemIndex]
+  if (itemIndex !== at.itemIndex) s = { ...s, exerciseId: ownRowId(at.ref, itemIndex) }
+  if (!item || item.kind !== 'lift') return { done: false, why: 'missing', say: `From your watch: set ${s.setNumber} of ${s.name} isn't on today's workout.` }
   const marked = (n: number, x: Partial<OwnWorkout['items'][number] & { setNumber: number; weight: string; reps: string }>, done: boolean): OwnWorkout =>
-    ({ ...w!, items: w!.items.map((it, k) => (k === at.itemIndex && it.kind === 'lift' ? { ...it, sets: it.sets.map((y, j) => (j === n - 1 ? { ...y, ...x, done } : y)) } : it)) })
+    ({ ...w!, items: w!.items.map((it, k) => (k === itemIndex && it.kind === 'lift' ? { ...it, sets: it.sets.map((y, j) => (j === n - 1 ? { ...y, ...x, done } : y)) } : it)) })
   const rows = ownRowsDone([w], ctx.today)
   if (s.undo) {
     const n = rowToUndo(s, rows)
@@ -93,7 +95,7 @@ export function ownWatchSetStep(s: WatchSet, ctx: OwnWatchCtx): OwnWatchStep {
     if (stop) return { done: false, why: 'refused', say: `From your watch: ${stop}`, stop }
   }
   placeWatchSet(s, row)
-  const out = tickOwnSet(w, at.itemIndex, row - 1, { logOwnSet: input => ctx.logOwnSet({ ...input, completedAtIso: watchSetTime(s) }), taken: ctx.taken }, { userId: ctx.profileId, weekNumber: ctx.weekNumber, day: ctx.day },
+  const out = tickOwnSet(w, itemIndex, row - 1, { logOwnSet: input => ctx.logOwnSet({ ...input, completedAtIso: watchSetTime(s) }), taken: ctx.taken }, { userId: ctx.profileId, weekNumber: ctx.weekNumber, day: ctx.day },
     { ...(did.reps != null ? { reps: did.reps } : {}), ...(did.kg != null ? { kg: did.kg } : {}) })
   if (!out.ok) return { done: false, why: out.why === 'refused' ? 'refused' : 'typed', say: `From your watch: set ${s.setNumber} of ${s.name}: ${out.say}` }
   return { done: true, workout: out.workout }
