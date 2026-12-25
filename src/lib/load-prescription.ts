@@ -215,6 +215,13 @@ export interface LoadPrescriptionOptions {
    */
   estimateCeiling?: boolean
   /**
+   * THE PREVIOUS WEEK IS THIS LIFT'S OWN (25 Dec 2026, plans-to-nine wave 1; the lead's CSCS decision). A lifter held at the
+   * estimate steps toward it one real step a week, the step everyone else takes: the old fixed step (5 kg on any bar) had
+   * a man with high blood pressure climbing 5 kg a week beside 2.5 kg for the same man without it. A lift new to the slot
+   * keeps the fixed step.
+   */
+  ownHistory?: boolean
+  /**
    * Verified working weights from onboarding ("I know my numbers"). When the
    * exercise's movement family has an entry here, it replaces the
    * standards-table estimate as the anchor — real, self-reported data, not
@@ -2615,7 +2622,7 @@ export function prescribeLoad(
       const ceilingHolds = options.estimateCeiling !== false
       // Past the estimate, one real step a week: the main lift's percentage step (2.5 kg on a 90 kg bench, 5 on a squat),
       // an accessory's smallest real step (its 7.5% would be a second plate every week).
-      const stepped = options.unverifiedPreviousLoadingWeekKg + (ceilingHolds
+      const stepped = options.unverifiedPreviousLoadingWeekKg + (ceilingHolds && !options.ownHistory
         ? unverifiedRampStepKg(entry)
         : printedWeeklyStepKg(entry, category, options.unverifiedPreviousLoadingWeekKg))
       // WHEN THE STEP OVERSHOOTS, THE RAMP HAS ARRIVED and this weight stops

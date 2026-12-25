@@ -1,5 +1,5 @@
 import type { UserProfile, WorkoutDay, PlannedActivity } from '@/lib/types'
-import { healthCautionApplies } from '@/lib/health-conditions'
+import { easyCardioOnly, healthCautionApplies } from '@/lib/health-conditions'
 import { effectiveRecoveryCapacity, activityCountsAsLoad, activityDays } from '@/lib/concurrent-activity'
 import { roundsMinutes } from '@/lib/planned-rounds'
 import { hardSportDays } from '@/lib/hard-days'
@@ -102,7 +102,7 @@ function scoreSplit(split: CardioSplit): number {
 }
 
 /** The training days left to lifting when cardio days are asked for, or null when there are none (or a running goal). */
-export function cardioSplitFor(profile: Pick<UserProfile, 'cardio_days_per_week' | 'running_goal' | 'training_days' | 'training_experience' | 'recovery_capacity' | 'concurrent_activities'>): CardioSplit | null {
+export function cardioSplitFor(profile: Pick<UserProfile, 'cardio_days_per_week' | 'running_goal' | 'training_days' | 'training_experience' | 'recovery_capacity' | 'concurrent_activities'> & Partial<Pick<UserProfile, 'health_conditions' | 'training_base_weeks'>>): CardioSplit | null {
   if (profile.running_goal) return null
   const available = (profile.training_days ?? []).filter(d => d.available).map(d => d.day)
   const count = cardioDaysFrom(cardioDaysRequested(profile), available.length)
@@ -112,7 +112,8 @@ export function cardioSplitFor(profile: Pick<UserProfile, 'cardio_days_per_week'
   // Dec approval of the rulebook's Decision 8 (B5; CSCS, mine): with TWO or more hard sport days a week every cardio day
   // is steady; with ONE, one interval day at most, a full day clear of it; with none, the usual mix.
   const sport = hardSportDays(profile.concurrent_activities)
-  const intervals = sport.size >= 2 ? 0 : sport.size === 1 ? Math.min(1, intervalDaysFor(count, cautious)) : intervalDaysFor(count, cautious)
+  // A HEALTH TICK WITHOUT A BASE YET: every cardio day steady (easyCardioOnly, 25 Dec 2026).
+  const intervals = sport.size >= 2 || easyCardioOnly(profile) ? 0 : sport.size === 1 ? Math.min(1, intervalDaysFor(count, cautious)) : intervalDaysFor(count, cautious)
   return chooseCardioDays(available, count, intervals, sport)
 }
 

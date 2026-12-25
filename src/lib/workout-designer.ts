@@ -121,7 +121,7 @@ const AREA: Record<Slot, Area> = { push: 'upper', vpush: 'upper', pull: 'upper',
 
 /** Each slot's moves with kit, the best first; the bodyweight ones close every list, so a move is always found. */
 const KIT_MOVES: Record<Slot, string[]> = {
-  push: ['Barbell Bench Press', 'Dumbbell Bench Press', 'Dumbbell Floor Press', 'Push-Ups', 'Incline Push-Ups', 'Knee Push-Ups'],
+  push: ['Barbell Bench Press', 'Dumbbell Bench Press', 'Dumbbell Floor Press', 'Push-Ups', 'Incline Push-Ups', 'Knee Push-Ups', 'Wall Push-Ups'],
   vpush: ['Overhead Press', 'Dumbbell Shoulder Press', 'Single-Arm Kettlebell Press', 'Band Shoulder Press', 'Pike Push-Ups', 'Incline Push-Ups'],
   pull: ['Pull-Ups', 'Barbell Rows', 'Dumbbell Rows', 'Bent-Over Dumbbell Row', 'Single-Arm Kettlebell Row', 'Band Lat Pulldown', 'Kneeling Band Lat Pulldown', 'Towel Row', 'Table Row', 'Prone Y-T Raises'],
   squat: ['Barbell Squats', 'Goblet Squats', 'Dumbbell Front Squat', 'Dumbbell Reverse Lunge', 'Split Squat (Bodyweight)', 'Air Squat', 'Box Squat (Bodyweight)'],

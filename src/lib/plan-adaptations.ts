@@ -69,6 +69,8 @@ export interface PlanEditContext {
   loadCarries?: boolean
   /** A read this context rests on failed (plan-edit-context.ts). Every rebuild road refuses on it (R3). */
   readFailed?: boolean
+  /** Weeks of the last six with training or cardio logged (training-base.ts). Absent is not known: no base. */
+  trainingBaseWeeks?: number
 }
 
 /**
@@ -800,7 +802,7 @@ export async function rebuildAgainstProfile(
   // (planWeekStartDate), as every edit does: the from-28-weeks swaps per block, the weight hold and the lower effort are
   // each judged on the week's real date.
   const generate = (againstProfile: UserProfile): MesocycleWeek[] => {
-    const against: UserProfile = { ...againstProfile, running_start_week: runningStart }
+    const against: UserProfile = { ...againstProfile, running_start_week: runningStart, training_base_weeks: context.trainingBaseWeeks }
     // Both generate* calls are synchronous, so the seeded window never spans an
     // await and cannot leak into unrelated generation happening elsewhere.
     if (seedKey) setRandomSource(seededRngFromKey(seedKey))

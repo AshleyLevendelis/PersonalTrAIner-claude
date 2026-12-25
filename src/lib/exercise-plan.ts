@@ -6,7 +6,7 @@ import type {
 } from './types'
 import { truthfulCoachNote, mainLiftWeekChange, LOAD_UP_FIRST, LOAD_UP_AGAIN } from './week-progress-truth'
 import { mainLiftForBlock, variationNote, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
-import { withinHardDayBudget, placeLegDaysForHardSport } from './hard-days'
+import { withinHardDayBudget, withIntervalsKept, placeLegDaysForHardSport } from './hard-days'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { mainLiftSlots, rampExclusion, calibrationRampScheme, type CalibrationRampKind } from './calibration-ramp'
 import { lifterContextOf, printedCeilingHolds as printedCeilingHoldsFor } from './lifter-context'
@@ -24,8 +24,12 @@ import {
   shiftReps, repFloorFor, adjustRest, dedupeAdjacentPhases, isRegressionFor, stepIntervalSeconds, stepHoldSeconds, getPhaseTempo, formatTempo, PHASE_CONFIGS, type PhaseConfig, type TrainingPhase, noteForEffort } from './periodization'
 import { rebuildLoadForExercise, holdLatePregnancyWeek, helpHolds, planWeekIsLate } from './late-pregnancy-hold'
 import { snapPlanStart, planWeekStartDate } from './plan-week'
-import { hasHealthCondition, healthCautionApplies, healthConditionsKnown, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
-import { pregnancyExclusion, pregnancyWarning } from './pregnancy-rules'
+import { easyCardioOnly, hasHealthCondition, healthCautionApplies, healthConditionsKnown, isPregnant, noteForProfile, lateInPregnancy, lateExerciseSwapsApply, LATE_PREGNANCY_SET_RPE_CEILING, effortWordsOnly, HEALTH_SET_RPE_CEILING, HEALTH_CONDITIONING_RPE_CEILING } from './health-conditions'
+import { pregnancyExclusion, pregnancyWarning, type PregnancyReason } from './pregnancy-rules'
+import { WORKOUT_TYPE_WORDS } from './coach-voice'
+import { knownLevelOf } from './training-level'
+import { FIST_LADDER, LAST_PUSH, pushUpForBlock, tooEasyNow, tooHardYet } from './first-block'
+import { healthLeavesOut, healthRepFloor, isImpactMove } from './health-training'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
 import { HEAVY_TRACKS, activityDays, activityCountsAsLoad, reorderTracksForClassDays, effectiveRecoveryCapacity } from './concurrent-activity'
 import { dayAnchorExercise, anchorScore, canAnchor } from './session-derive'
@@ -36,7 +40,7 @@ import { withCardioDays, cardioSplitFor } from './cardio-days'
 import { withWorkoutTypes, enjoyedTrainingOf, classFormat, gatedPool, barredByBan } from './workout-types'
 import { withStandingExclusions } from './standing-exclusions'
 import { lighterTypesDay, formatRounds } from './training-format'
-import { liftingDaysFor, classDayOf, withRunDays, pathwayWithRuns, runningWeekNote, runningGoalOf, runOnDay, ladderWeekOf } from './running'
+import { chooseRunningDays, runningWeek, liftingDaysFor, classDayOf, withRunDays, pathwayWithRuns, runningWeekNote, runningGoalOf, runOnDay, ladderWeekOf } from './running'
 import { getDurationBudgetSeconds, getSessionMinimumSeconds, getSessionMaximumSeconds, getSteadyStateSeconds, DEFAULT_CARRY_DISTANCE_M, estimateDaySeconds, estimateSlotsSeconds, parseRestSeconds, SESSION_OVERHEAD_SECONDS, yieldFillerTo, optionalFillerSeconds } from './session-duration'
 import { implausibleLifts } from './lift-plausibility'
 import { kitOf, equipmentTierFor, kitAllowsEquipment, kitInWords, type ResolvedKit } from './kit-list'
@@ -1282,17 +1286,21 @@ function stagePregnancyFilter(
    * wrist on the list. A replacement now clears the injury rule as well as the pregnancy one.
    */
   flaggedJoints: Set<string> = new Set(),
+  /** A health condition ticked or a list not read (healthCautionApplies): no jumping or landing move. */
+  healthCaution = false,
 ): ExerciseEntry[] {
-  if (!pregnant) return pool
+  if (!pregnant && !healthCaution) return pool
+  // A HEALTH TICK THAT IS NOT PREGNANCY leaves out the jumping and landing moves alone (health-training.ts).
+  const leftOut = (e: ExerciseEntry): PregnancyReason | null => pregnant ? pregnancyExclusion(e) : isImpactMove(e) ? 'impact' : null
   const poolNames = new Set(pool.map(e => e.name))
   const added = new Set<string>()
   const result: ExerciseEntry[] = []
-  const usable = (r: ExerciseEntry, ex: ExerciseEntry) => r.name !== ex.name && !pregnancyExclusion(r)
+  const usable = (r: ExerciseEntry, ex: ExerciseEntry) => r.name !== ex.name && !leftOut(r)
     && !isContraindicatedFor(r, flaggedJoints) && !poolNames.has(r.name) && !added.has(r.name)
   for (const ex of pool) {
-    const why = pregnancyExclusion(ex)
+    const why = leftOut(ex)
     if (!why) { result.push(ex); continue }
-    trace.injury_filtered.push({ exercise: ex.name, stage: 'injury', reason: why === 'impact' ? 'pregnancy: impact' : why === 'lying' ? 'pregnancy: lying flat' : 'pregnancy: strains the stomach wall' })
+    trace.injury_filtered.push({ exercise: ex.name, stage: 'injury', reason: why === 'impact' ? (pregnant ? 'pregnancy: impact' : 'health condition: impact') : why === 'lying' ? 'pregnancy: lying flat' : 'pregnancy: strains the stomach wall' })
     // SAME GROUP ONLY, as the injury stage. A wider "same movement pattern" fallback was measured (15 Nov 2026) and
     // removed: it brought kettlebell swings, a ballistic hinge, in for a floor glute bridge, which a coach would not add
     // for a pregnant trainee by accident. Plan quality was unchanged without it.
@@ -1300,6 +1308,20 @@ function stagePregnancyFilter(
     if (replacement) { result.push(replacement); added.add(replacement.name) }
   }
   return result
+}
+
+/**
+ * STAGE 2c: EASY, STEADY CARDIO BEFORE A BASE (health-conditions.ts easyCardioOnly, 25 Dec 2026): the catalogue's interval
+ * moves (treadmill and bike intervals, battle ropes, a sprint on the rower) are left out of what the plan picks, so a
+ * conditioning day takes a steady one or the plan's own steady session (assignConditioningNotes).
+ */
+function stageEasyCardioFilter(pool: ExerciseEntry[], profile: UserProfile, trace: ConstraintTrace): ExerciseEntry[] {
+  if (!easyCardioOnly(profile)) return pool
+  return pool.filter(e => {
+    if (e.prescription_type !== 'intervals') return true
+    trace.injury_filtered.push({ exercise: e.name, stage: 'injury', reason: 'health condition: easy steady cardio first' })
+    return false
+  })
 }
 
 // ---------------------------------------------------------------------------
@@ -1594,6 +1616,48 @@ export function stageOlderBeginnerFilter(
     }
     trace.skill_filtered.push({ exercise: ex.name, stage: 'skill', reason: `${who}: ${OLDER_BEGINNER_REASON_TEXT[why]}` })
   }
+  return result
+}
+
+// ---------------------------------------------------------------------------
+// STAGE 4c: doable on day one (first-block.ts, 25 Dec 2026, plans-to-nine wave 1). A beginner, or someone heavy for their
+// height, starts on the version of a bodyweight move they can do; `blockIndex` opens the harder ones block by block.
+// ---------------------------------------------------------------------------
+
+/**
+ * IS THE EMPTY BAR ALREADY MORE THAN THE APP'S OWN ESTIMATE? (CSCS, the lead's.) A 50 kg beginner was pressing, rowing and
+ * landmine-pressing the empty 20 kg bar for 13-15 reps in the week her dumbbell press was 2 kg a hand: the bar cannot go
+ * lighter, so it is the first weight whatever she can lift. Asked of the undiscounted estimate at a first block's reps and
+ * effort; a beginner only (a level not read is one), who gets the dumbbell or machine version of the same movement.
+ */
+export function barTooHeavyFor(entry: ExerciseEntry, profile: UserProfile): boolean {
+  if ((knownLevelOf(profile) ?? 'beginner') !== 'beginner') return false
+  const mode = loadingMode(entry)
+  if ((mode !== 'barbell' && mode !== 'ez_bar') || !isExternallyLoaded(entry)) return false
+  // A bar lift the app has no estimate for (a landmine rotation) can only be the bar itself: not a beginner's.
+  if (categorize(entry) == null) return true
+  return prescribeLoad(entry, profile, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '12-15' }).hold === 'floor'
+}
+
+function stageFirstBlockFilter(pool: ExerciseEntry[], profile: UserProfile, blockIndex: number, trace: ConstraintTrace): ExerciseEntry[] {
+  const flagged = getFlaggedJoints(profile.injuries || [])
+  const out = (ex: ExerciseEntry, reason: string) => { trace.skill_filtered.push({ exercise: ex.name, stage: 'skill', reason }); return false }
+  // (A drill chosen for a joint on the injuries list is that joint's work, whatever its place here.)
+  let result = pool.filter(ex => isIndicatedFor(ex, flagged)
+    || (tooHardYet(profile, ex, blockIndex) ? out(ex, 'an easier version comes first')
+      : tooEasyNow(profile, ex.name, blockIndex) ? out(ex, 'past this version already') : true))
+  // The bar goes only where the movement keeps something to do it with.
+  const bar = new Set(result.filter(ex => barTooHeavyFor(ex, profile)))
+  if (bar.size > 0) {
+    const left = new Set(result.filter(ex => !bar.has(ex) && ex.mechanics_tier !== 'primer').map(ex => ex.movement_pattern))
+    result = result.filter(ex => !bar.has(ex) || !left.has(ex.movement_pattern) || out(ex, 'the empty bar is above this lifter\'s estimate'))
+  }
+  // THE LAST PUSHES (25 Dec 2026): the push-ups on the fists for sore wrists, then a still chest squeeze, each only where
+  // nothing before it leaves the week a horizontal push. So every week holds one, whatever the injuries and kit.
+  const fists = new Set<string>(FIST_LADDER)
+  const pushes = (keep: (n: string) => boolean) => result.some(ex => ex.movement_pattern === 'horizontal_push' && ex.mechanics_tier !== 'primer' && keep(ex.name))
+  if (pushes(n => !fists.has(n) && n !== LAST_PUSH)) result = result.filter(ex => !fists.has(ex.name) && ex.name !== LAST_PUSH)
+  else if (pushes(n => fists.has(n))) result = result.filter(ex => ex.name !== LAST_PUSH)
   return result
 }
 
@@ -6464,8 +6528,15 @@ interface ConditioningProfile {
 // no HR target, no frequency minimum... that's not a prescription, that's a
 // suggestion." assignConditioningNotes always appends duration on top of
 // these strings; the strings themselves carry everything else.
-function getConditioningProfile(goal: FitnessGoal, healthCondition = false): ConditioningProfile {
-  const base = conditioningForGoal(goal)
+function getConditioningProfile(goal: FitnessGoal, healthCondition = false, easyOnly = false): ConditioningProfile {
+  let base = conditioningForGoal(goal)
+  // BEFORE A BASE, EASY AND STEADY (health-conditions.ts easyCardioOnly, 25 Dec 2026): each block of rounds becomes the
+  // goal's own steady session for the same minutes; the steady ones are as they were.
+  if (easyOnly) {
+    const steady = base.postSession
+    const calm = (c: Omit<RecommendedCardio, 'timing' | 'reason'>) => (/\brounds\b|interval|HIIT/i.test(c.activity) ? { ...steady, duration: c.duration } : c)
+    base = { dedicatedDay: calm(base.dedicatedDay), postSession: steady, heavyDayBrief: calm(base.heavyDayBrief), independentBlock: calm(base.independentBlock), restDay: calm(base.restDay) }
+  }
   if (!healthCondition) return base
   // A HEALTH CONDITION (health-conditions.ts, his 14 Nov 2026 ruling): effort words, never a heart rate, never
   // all-out. The same session, by feel and capped at HEALTH_CONDITIONING_RPE_CEILING.
@@ -6544,9 +6615,15 @@ function assignConditioningNotes(days: WorkoutDay[], profile: UserProfile, polic
   const classDays = activityDays(profile.concurrent_activities)
   const restDayNames = allDayNames.filter(d => !trainingDayNames.has(d) && !classDays.has(d))
 
-  const cardioForGoal = getConditioningProfile(goal, healthCautionApplies(profile))
+  const cardioForGoal = getConditioningProfile(goal, healthCautionApplies(profile), easyCardioOnly(profile))
+  // HIS RUNS ARE THE GOAL'S CONDITIONING TOO (25 Dec 2026, plans-to-nine wave 1; CSCS). A 10k runner on two 25-minute
+  // walk-runs was also offered two 45-53 minute "Long Aerobic Sessions (running, ...)" from week 1, the volume the
+  // ladder's 10% steps exist to hold back. So each run counts as the cardio day it is, and while the ladder starts at
+  // walk-run (running.ts) no optional aerobic session goes on his rest days at all.
+  const running = !isStartingOut(profile) && runningGoalOf(profile) ? chooseRunningDays((profile.training_days ?? []).filter(d => d.available).map(d => d.day), runningGoalOf(profile)!) : null
+  const newRunner = !!running && runningWeek(runningGoalOf(profile)!, 1, { baseMinutes: profile.running_base_minutes, age: profile.age }).stage === 1
   // CARDIO DAYS ARE THE GOAL'S CONDITIONING (cardio-days.ts): each one he asked for is one fewer to add elsewhere.
-  let remaining = Math.max(0, Math.round(resolveConditioningFrequency(policy, profile.conditioning_preference)) - (isStartingOut(profile) ? 0 : (cardioSplitFor(profile)?.cardioDays.length ?? 0)))
+  let remaining = Math.max(0, Math.round(resolveConditioningFrequency(policy, profile.conditioning_preference)) - (isStartingOut(profile) ? 0 : (cardioSplitFor(profile)?.cardioDays.length ?? 0) + (running?.runDays.length ?? 0)))
 
   for (const day of days) {
     if (day.focus !== 'Conditioning & Core') continue
@@ -6576,7 +6653,8 @@ function assignConditioningNotes(days: WorkoutDay[], profile: UserProfile, polic
     day.conditioning_note = `${cardioForGoal.dedicatedDay.activity} (~${cardioForGoal.dedicatedDay.duration} min)`
     day.recommendedCardio = {
       ...cardioForGoal.dedicatedDay,
-      timing: 'post_session',
+      // 20-30 MINUTES HAS NO ROOM FOR A BLOCK AFTER LIFTING (the 15 Nov rule below): a session of its own, here too.
+      timing: duration === '20-30' ? 'independent_session' : 'post_session',
       reason: 'Dedicated conditioning day -- full session devoted to metabolic work.',
     }
     remaining--
@@ -6595,7 +6673,7 @@ function assignConditioningNotes(days: WorkoutDay[], profile: UserProfile, polic
   // conditioning is still prescribed, inside the chosen sessions below (lighter days first). Starting from nothing is
   // a beginner too.
   const noRestDayActivity = profile.training_experience === 'beginner' || recovery === 'low'
-  const maxCardioRestDays = noRestDayActivity
+  const maxCardioRestDays = noRestDayActivity || newRunner
     ? 0
     : recovery === 'high'
     ? restDayNames.length
@@ -6743,7 +6821,12 @@ export function getConstrainedPool(
    * records, where a hand-rolled equipment test quietly disagreed with the
    * real filter for weeks.
    */
-  opts: { skipStyle?: boolean } = {},
+  opts: {
+    skipStyle?: boolean
+    /** Which block (0 = the first) the harder bodyweight versions are read for (first-block.ts). Absent: the first, the
+     *  version anyone can do, which is what every edit road offers. */
+    block?: number
+  } = {},
 ): ExerciseEntry[] {
   const throwaway: ConstraintTrace = {
     equipment_filtered: [], injury_filtered: [], style_filtered: [], skill_filtered: [],
@@ -6757,12 +6840,14 @@ export function getConstrainedPool(
   const equipmentOnly = [...pool]
   pool = stageInjuryFilter(pool, [...pool], profile.injuries || [], throwaway)
   pool = stageRehabOnlyFilter(pool, getFlaggedJoints(profile.injuries || []), throwaway)
-  pool = stagePregnancyFilter(pool, equipmentOnly, isPregnant(profile), throwaway, getFlaggedJoints(profile.injuries || []))
+  pool = stagePregnancyFilter(pool, equipmentOnly, isPregnant(profile), throwaway, getFlaggedJoints(profile.injuries || []), healthCautionApplies(profile))
+  pool = stageEasyCardioFilter(pool, profile, throwaway)
   if (!opts.skipStyle) {
     pool = stageStyleFilter(pool, profile.training_style || 'hybrid', throwaway, getFlaggedJoints(profile.injuries || []), (equipmentTierFor(profile) || 'full_gym'))
   }
   pool = stageSkillFilter(pool, profile.training_experience || 'novice', throwaway)
   pool = stageOlderBeginnerFilter(pool, profile, throwaway)
+  pool = stageFirstBlockFilter(pool, profile, opts.block ?? 0, throwaway)
   return pool
 }
 
@@ -6813,6 +6898,8 @@ export function getExerciseCompatibilityWarnings(
   // PREGNANT (his "Exercise rules only"): a move the plan leaves out says so when picked from the whole catalogue.
   const pregnancyWhy = isPregnant(profile) ? pregnancyExclusion(exercise) : null
   if (pregnancyWhy) warnings.push(pregnancyWarning(pregnancyWhy))
+  // A HEALTH TICK (25 Dec 2026): said, with the jump training's own sentence, and still his to pick (his 28 Nov ruling).
+  else if (healthLeavesOut(profile, exercise)) warnings.push(WORKOUT_TYPE_WORDS.jumpsHeld[healthConditionsKnown(profile) ? 'health' : 'not_known'])
 
   const flaggedJoints = new Set<string>()
   for (const injury of profile.injuries || []) {
@@ -6881,12 +6968,34 @@ export function classSessionPossible(profile: UserProfile, exclusions: string[] 
  */
 export function typesPoolFor(profile: UserProfile, exclusions: readonly string[] = []): Set<string> {
   const bans = withStandingExclusions(exclusions)
-  return new Set(getConstrainedPool(profile, bans, { skipStyle: true }).map(e => e.name).filter(n => !barredByBan(n, bans)))
+  // Every version he reaches by the last block (first-block.ts); the station's own rung picks the one for the week.
+  const pools = [0, 3].flatMap(block => getConstrainedPool(profile, bans, { skipStyle: true, block }))
+  return new Set(pools.map(e => e.name).filter(n => !barredByBan(n, bans)))
+}
+
+/**
+ * SEVEN CHOSEN DAYS ARE SIX AND A REST DAY (25 Dec 2026, plans-to-nine wave 1; CSCS, the lead's, as running.ts has always
+ * held for a runner). Training is absorbed on the days off it, and every level's guidance keeps at least one full rest
+ * day a week. The day that rests: one with no sport on it, Sunday first, then midweek. One function for the generator
+ * and the Exercise screen's line. Null under seven days, and for a runner (chooseRunningDays rests his day).
+ */
+export function restDayForSeven(profile: Pick<UserProfile, 'training_days' | 'concurrent_activities' | 'running_goal'>): string | null {
+  const chosen = (profile.training_days || []).filter(d => d.available).map(d => d.day)
+  if (chosen.length < 7 || runningGoalOf(profile)) return null
+  const sport = activityDays(profile.concurrent_activities)
+  const order = ['Sunday', 'Wednesday', 'Thursday', 'Saturday', 'Tuesday', 'Friday', 'Monday']
+  return order.find(d => chosen.includes(d) && !sport.has(d)) ?? 'Sunday'
+}
+/** The profile the plan is built from: his own, with the seventh day resting. The same object under seven days. */
+function withRestDay(profile: UserProfile): UserProfile {
+  const rest = restDayForSeven(profile)
+  return rest ? { ...profile, training_days: profile.training_days.map(d => (d.day === rest ? { ...d, available: false } : d)) } : profile
 }
 
 /** The days rested for low recovery. `exclusions`: his never-again bans, so the class day is decided on the same pool
  *  generation decides it on (P3d item H); the standing list is joined in either way. */
 export function daysDroppedForRecovery(profile: UserProfile, exclusions: string[] = []): string[] {
+  // (Read from all the days he chose: low recovery's own four-day week already rests the seventh.)
   if (effectiveRecoveryCapacity(profile) !== 'low') return []
   let chosen = (profile.training_days || []).filter(d => d.available).map(d => d.day)
   const lifting = liftingDaysFor(profile, isStartingOut(profile), classSessionPossible(profile, exclusions))
@@ -7025,7 +7134,8 @@ export function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, ex
   })
 }
 
-export function generateExercisePlan(profile: UserProfile, exclusions: string[] = []): PlanResult {
+export function generateExercisePlan(chosenProfile: UserProfile, exclusions: string[] = []): PlanResult {
+  const profile = effectiveRecoveryCapacity(chosenProfile) === 'low' ? chosenProfile : withRestDay(chosenProfile)
   const trace: ConstraintTrace = {
     equipment_filtered: [],
     injury_filtered: [],
@@ -7083,7 +7193,8 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   const equipmentOnly = [...pool]
   pool = stageInjuryFilter(pool, [...pool], profile.injuries || [], trace)
   pool = stageRehabOnlyFilter(pool, getFlaggedJoints(profile.injuries || []), trace)
-  pool = stagePregnancyFilter(pool, equipmentOnly, isPregnant(profile), trace, getFlaggedJoints(profile.injuries || []))
+  pool = stagePregnancyFilter(pool, equipmentOnly, isPregnant(profile), trace, getFlaggedJoints(profile.injuries || []), healthCautionApplies(profile))
+  pool = stageEasyCardioFilter(pool, profile, trace)
 
   // STAGE 3: Style
   pool = stageStyleFilter(pool, trainingStyle, trace, getFlaggedJoints(profile.injuries || []), (equipmentTierFor(profile) || 'full_gym'))
@@ -7091,6 +7202,7 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
   // STAGE 4: Skill / experience
   pool = stageSkillFilter(pool, profile.training_experience || 'novice', trace)
   pool = stageOlderBeginnerFilter(pool, profile, trace)
+  pool = stageFirstBlockFilter(pool, profile, 0, trace)
 
   trace.pool_size_after_each_stage.final = pool.length
 
@@ -7296,7 +7408,7 @@ export function generateExercisePlan(profile: UserProfile, exclusions: string[] 
       experience: profile.training_experience || 'novice',
       budgetSeconds: warmupReserve,
       pregnant: isPregnant(profile),
-      lowImpact: isOlderBeginner(profile),
+      lowImpact: isOlderBeginner(profile) || healthCautionApplies(profile),
     })
 
     // Ramp-up-visibility fix: buildWarmup already decided which exercises
@@ -8991,7 +9103,7 @@ function applyDurationFiller(
       continue
     }
 
-    const cardioForGoal = getConditioningProfile(profile.fitness_goal, healthCautionApplies(profile))
+    const cardioForGoal = getConditioningProfile(profile.fitness_goal, healthCautionApplies(profile), easyCardioOnly(profile))
     day.conditioning_note = `Optional finisher: ${cardioForGoal.heavyDayBrief.activity} (~${fillerMinutes} min) — today's session ran under your time budget.`
     day.recommendedCardio = {
       ...cardioForGoal.heavyDayBrief,
@@ -9110,7 +9222,7 @@ export function repRangeForIncomingExercise(
   // price it from. A primer is neither a weightless working lift nor a loaded
   // one for this purpose.
   const isBodyweight = !isPrimer && (!isExternallyLoaded(entry) || category == null)
-  const repFloor = Math.max(repFloorFor(expConfig.min_reps, phaseConfig, isMainCompound, isPregnant(profile)),
+  const repFloor = Math.max(repFloorFor(expConfig.min_reps, phaseConfig, isMainCompound, healthRepFloor(profile)),
     entry.movement_pattern === 'core' ? CORE_REP_FLOOR : 0)
 
   // A lift that has just arrived has no block baseline, so the two questions
@@ -9188,13 +9300,13 @@ export function phaseSequenceFor(profile: UserProfile): TrainingPhase[] {
   // this function exists to solve). Bodyweight metabolic/conditioning
   // circuits are a legitimate, common variation regardless of the
   // trainee's primary goal.
-  // PREGNANT, OR A HEALTH LIST NOT READ (pregnancy lives there; the lead's review of W3, item 8, 19 Dec 2026, CSCS: not
-  // known is cautious): the same list, no strength or power block (pregnancy-rules.ts PREGNANCY_REP_FLOOR says why).
-  const pregnancyNotRuledOut = isPregnant(profile) || !healthConditionsKnown(profile)
-  const effectiveAllowedPhases = equipmentTierFor(profile) === 'bodyweight' || pregnancyNotRuledOut
+  // ANY HEALTH TICK, OR A HEALTH LIST NOT READ (25 Dec 2026, health-training.ts; pregnancy and a list not read already did):
+  // the same list, no maximal-strength or power block.
+  const noHeavyBlocks = healthCautionApplies(profile)
+  const effectiveAllowedPhases = equipmentTierFor(profile) === 'bodyweight' || noHeavyBlocks
     ? BODYWEIGHT_ALLOWED_PHASES
     : policy.allowedPhases
-  if (equipmentTierFor(profile) === 'bodyweight' || pregnancyNotRuledOut) {
+  if (equipmentTierFor(profile) === 'bodyweight' || noHeavyBlocks) {
     sequence = restrictPhaseSequence(sequence, BODYWEIGHT_ALLOWED_PHASES)
   }
   // Any of the restrictions above (experience, goal, equipment) can each
@@ -9238,7 +9350,7 @@ export function carriedBlockMaxKg(c: { basisKg: number; lastBlock: number; block
 }
 
 export function generateMesocycle(
-  profile: UserProfile,
+  chosenProfile: UserProfile,
   baseWorkout?: WorkoutDay[],
   exclusions: string[] = [],
   /**
@@ -9256,6 +9368,7 @@ export function generateMesocycle(
    */
   planStartAt?: string | null,
 ): MesocycleWeek[] {
+  const profile = effectiveRecoveryCapacity(chosenProfile) === 'low' ? chosenProfile : withRestDay(chosenProfile)
   // Asked once: the pool it reads does not change week to week.
   const keepPullingThisPlan = pullHeavyIsPrescribed(profile, exclusions)
   // requiredNames is only available when this function does its own base
@@ -9527,6 +9640,10 @@ export function generateMesocycle(
     // whole block takes the late versions, a little early rather than a little late.
     // A STAGE NOT KNOWN TAKES THE SWAPS TOO (no due date: health-conditions.ts lateExerciseSwapsApply, the testers' S2 #14).
     const blockLate = isPregnant(profile) && lateExerciseSwapsApply(profile, planWeekStartDate(planStart, weekCounter + 4) ?? getLocalDateString(getAppNow(profile.id)))
+    // THE POOL AS THIS BLOCK READS IT (first-block.ts): a beginner's lunges open in a later block, never in the first.
+    const blockPool = blockIndex === 0 ? pool : getConstrainedPool(profile, exclusions, { block: blockIndex })
+    // ...and with the style stage skipped, for the push-up ladder alone (a style is a taste; the rung is what he can do).
+    const ladderPool = blockIndex === 0 ? pool : getConstrainedPool(profile, exclusions, { block: blockIndex, skipStyle: true })
     const rotatedBlockDays = baseWeek.map((day, dayIdx) => {
       // Per-day dedup: a block rotation is computed independently per
       // exercise, with no visibility into what its day-mates just resolved
@@ -9558,7 +9675,12 @@ export function generateMesocycle(
         // ...EXCEPT THE VARIATION BY LEVEL (B5, his 11 Dec approval of the rulebook's Decision 2; main-lift-variation.ts):
         // a novice's blocks 3-4 and an intermediate's or advanced lifter's blocks 2 and 4 take the main lift's close
         // variation, where the plan's own pool allows it and the day does not already hold it.
-        const rotatedPlain = baseTiers[exIdx] === 'main'
+        // ...AND A PUSH-UP MOVES UP ITS LADDER, main slot or not (first-block.ts, 25 Dec 2026): the same movement with more of
+        // his weight on his arms, which is how a lift with no weight to add gets harder. It narrows "main lifts for the
+        // whole plan" (16 Nov) as the variation by level does.
+        const climbed = blockIndex > 0 ? pushUpForBlock(profile, ex.name, blockIndex) : null
+        const climbs = climbed && !usedNamesThisDay.has(climbed) && ladderPool.some(e => e.name === climbed) && !day.exercises.some((o, i) => i !== exIdx && o.name === climbed) ? climbed : null
+        const rotatedPlain = climbs ?? (baseTiers[exIdx] === 'main'
           ? mainLiftForBlock(ex.name, profile.training_experience, blockIndex,
             // ...and never the same movement twice on the day (isGenuineDuplicate, the selector's and the scorer's line;
             // B5c, 12 Dec 2026: Chin-Ups beside the day's Pull-Up Negatives is one bar pull twice, while the catalogue files
@@ -9572,7 +9694,7 @@ export function generateMesocycle(
           // rotates among the drills indicated for the same injury only; it still varies, and stays rehab (his standing
           // rule: rehab in every session, a knee's on leg days).
           : rotateVariation(ex.name, blockIndex, (() => {
-            const rotationPool = poolForRotation(pool, equipmentTierFor(profile))
+            const rotationPool = poolForRotation(blockPool, equipmentTierFor(profile))
             const joints = getFlaggedJoints(profile.injuries ?? [])
             const base = findEntry(ex.name)
             if (base && isIndicatedFor(base, joints)) return rotationPool.filter(e => isIndicatedFor(e, joints))
@@ -9586,7 +9708,7 @@ export function generateMesocycle(
               return rotationPool.filter(e => e.mechanics_tier !== 'primer' || (warmupSuitsDay(e, dayPatterns) && !(rehabOnDay && isIndicatedFor(e, joints))))
             }
             return rotationPool
-          })(), experience, profile, usedNamesThisDay, avoidFamilies)
+          })(), experience, profile, usedNamesThisDay, avoidFamilies))
         // FROM 28 WEEKS PREGNANT (pregnancy-rules.ts PREGNANCY_LATE_EXCLUDED): the block's split-stance, single-leg and
         // face-down work becomes a supported, two-footed or side-on version, the first the person's pool allows.
         let rotated = rotatedPlain
@@ -10069,7 +10191,7 @@ export function generateMesocycle(
           // bump re-derives its range from the same base, and if it clamped to
           // a lower floor than the week's own reps did, it could hand back
           // 4-6 as the "bumped" version of 6-8 and replace it.
-          const repFloor = Math.max(repFloorFor(expConfig.min_reps, phaseConfig, isMainCompound, isPregnant(profile)),
+          const repFloor = Math.max(repFloorFor(expConfig.min_reps, phaseConfig, isMainCompound, healthRepFloor(profile)),
             dbEntry?.movement_pattern === 'core' ? CORE_REP_FLOOR : 0)
           // A LOADED COMPOUND PROGRESSES BY LOAD WHATEVER THE GOAL (17 Dec 2026, docs/plans/weekly-progression.md, CSCS,
           // mine): a goal that climbs reps or holds steady ('reps', 'maintain') does so on its isolation work; a row or a
@@ -10300,6 +10422,7 @@ export function generateMesocycle(
             let forceStartingWeightKg: number | undefined
             let unverifiedPreviousLoadingWeekKg: number | undefined
             let estimateCeiling = true
+            let ownHistory = false
             // A NEW BLOCK STARTS FROM THE LAST ONE (blockCarryKg): its first loading week is the lift's best max so far
             // plus a block's gain, at this week's reps and effort. A lift with no history of its own keeps the old road.
             const carriedKg = w === 1 && blockIndex > 0 && !isCalibrationWeek && !isDeload && !isCarry
@@ -10345,6 +10468,7 @@ export function generateMesocycle(
               // keep it.
               // A carry keeps it: its lever past the estimate is distance (the frozen-carry walk), never a heavier bag.
               estimateCeiling = previousForThisLift == null || isCarry || printedCeilingHolds(dbEntry)
+              ownHistory = previousForThisLift != null && !isCarry
             }
             // A LIFT PRICED FROM A WEIGHT HE STATED AT SETUP (the lead's review, 18 Dec 2026; CSCS, the lead's): a stated set is
             // a claim, not a logged set. The stated number is the estimate; weeks 2-3 step by the printed weekly step
@@ -10472,6 +10596,7 @@ export function generateMesocycle(
               ...(forcedCapHeld && !isDeload ? { forcedCapHeld } : {}),
               unverifiedPreviousLoadingWeekKg,
               estimateCeiling,
+              ownHistory,
               repRangeLabel: reps,
               loadIsProgressing: rampLoad,
             })
@@ -11545,7 +11670,7 @@ export function generateMesocycle(
         if (typePool) days.splice(0, days.length, ...withWorkoutTypes(days, profile, { weekInBlock: w, blockIndex, isDeload, isCalibrationWeek, pool: typePool, classDay: typeClassDay }))
         // THE WEEK'S HARD DAYS (hard-days.ts, B5, the rulebook's C6): at most three, never two in a row; only the hard
         // cardio and conditioning the app added is eased, never his lifting or his sport. Last, after every session exists.
-        days.splice(0, days.length, ...withinHardDayBudget(days, profile.concurrent_activities, isDeload))
+        days.splice(0, days.length, ...withIntervalsKept([...days], withinHardDayBudget(days, profile.concurrent_activities, isDeload), profile.concurrent_activities, isDeload))
       }
       // THE RAMP ITSELF, stamped last on the week as it ships (after every pass that adds, trims or moves a lift), on the
       // main lifts that are still the day's main lifts. A 20-30 minute session keeps its usual build-up (rule 6).

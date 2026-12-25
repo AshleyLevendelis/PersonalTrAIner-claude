@@ -20,6 +20,7 @@ import { getActiveSessionRecord } from './active-session-store'
 import { getActiveAdaptationsChecked, type PlanAdaptationRow } from './plan-adaptations-store'
 import { buildDayGuard, buildBanGuard, type DayGuard } from './plan-guard'
 import { addDays, type SessionMove } from './session-move'
+import { baseWeeksFrom, BASE_LOOKBACK_WEEKS } from './training-base'
 import { effectiveConstraints, isAdaptationActive } from './effective-constraints'
 import type { PlanEditContext } from './plan-adaptations'
 import type { MesocycleWeek, UserProfile } from './types'
@@ -125,6 +126,8 @@ export async function loadPlanEditContext(
     }
   }
 
+  const trainingBaseWeeks = profile.id ? await readTrainingBaseWeeks(profile.id, today) : 0
+
   const calendar = { planCreatedAt, today, moves }
   const live = adaptations.filter(a => isAdaptationActive(a, now))
   // Every running temporary change, injury AND kit: a rebuild carries both through until they end (run 5, H28).
@@ -143,5 +146,24 @@ export async function loadPlanEditContext(
     closedDates: closed,
     readFailed,
     adaptationsRead,
+    trainingBaseWeeks,
   }
+}
+
+/**
+ * The weeks of the last six he trained or did cardio on two days or more (training-base.ts). A read that fails counts
+ * nothing, which keeps a health tick's cardio easy; it never marks the context as failed, since nothing else rests on it.
+ */
+async function readTrainingBaseWeeks(profileId: string, today: string): Promise<number> {
+  try {
+    const from = addDays(today, -BASE_LOOKBACK_WEEKS * 7)
+    const [sets, cardio] = await Promise.all([
+      supabase.from('exercise_set_logs').select('completed_at').eq('user_id', profileId).gte('completed_at', from),
+      supabase.from('cardio_logs').select('date').eq('user_id', profileId).gte('date', from),
+    ])
+    return baseWeeksFrom([
+      ...((sets.data ?? []) as { completed_at: string }[]).map(r => getLocalDateString(new Date(r.completed_at))),
+      ...((cardio.data ?? []) as { date: string }[]).map(r => r.date),
+    ], today)
+  } catch { return 0 }
 }

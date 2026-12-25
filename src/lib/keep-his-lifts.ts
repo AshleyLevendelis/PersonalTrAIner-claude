@@ -29,7 +29,8 @@ import { lifterContextOf } from './lifter-context'
 import { constraintProfile } from './effective-constraints'
 import { planDayDate } from './plan-guard'
 import { PREGNANCY_LATE_EXCLUDED, pregnancyExclusion } from './pregnancy-rules'
-import { hasHealthCondition, isPregnant, lateExerciseSwapsApply, healthConditionsKnown } from './health-conditions'
+import { healthLeavesOut } from './health-training'
+import { easyCardioOnly, hasHealthCondition, isPregnant, lateExerciseSwapsApply, healthConditionsKnown } from './health-conditions'
 import { prescribeLoad, roundToPlate, loadingMode, plateStepKg } from './load-prescription'
 import type { PlanEditContext } from './plan-adaptations'
 
@@ -554,7 +555,8 @@ export async function stopsOnKeptDays(
  *   - a joint on his injuries list or a running ease-off that the lift loads (the swap list's own test,
  *     isContraindicatedFor, which lets a lift indicated for that joint through);
  *   - kit he does not have (isEquipmentAllowed, his kit list included);
- *   - her pregnancy, at every stage, dated per block (pregnancyBans).
+ *   - her pregnancy, at every stage, dated per block (pregnancyBans);
+ *   - a jumping or landing move with a health condition ticked (healthLeavesOut, 25 Dec 2026).
  * NOT his level, the style or the generator's skill gates: those choose what the plan PICKS, never what he may keep (the
  * lead's #4, 12 Dec 2026). A machine version or a near-copy he chose is looked up through getExerciseEntry, which knows
  * them (the callers load the near-copy table first); a name the app cannot find at all is left as it is, since nothing
@@ -572,6 +574,9 @@ export function hardStopFor(weeks: readonly MesocycleWeek[], opts: Pick<KeepOpti
     let bans = pregnancy.get(profile)
     if (!bans) { bans = pregnancyBans(profile, weeks, opts.planCreatedAt); pregnancy.set(profile, bans) }
     if (bans(weekNumber, name)) return 'pregnancy'
+    // A jumping or landing move with a health tick, and timed intervals before a base (health-training.ts): the rebuild
+    // took it out, so it is not put back.
+    if (healthLeavesOut(profile, entry) || (entry.prescription_type === 'intervals' && easyCardioOnly(profile))) return 'health'
     if (isContraindicatedFor(entry, getFlaggedJoints(profile.injuries ?? []))) return 'injury'
     if (!isEquipmentAllowed(entry, profile)) return 'kit'
     return null

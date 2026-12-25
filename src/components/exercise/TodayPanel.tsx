@@ -103,7 +103,7 @@ import type { ReasonAnswer } from './EditReasonStep'
 // the tap and the sheet's cost line. The 13 kB is recorded in test:bundle.
 import { warmUpNowAfterWork, removeExerciseFromSession, removeVerbFor, isAddedSession, removeAddedSession, deleteAddedSessionQuestion, moveExerciseInSession, addExerciseToSession, peerProgrammingFor, restDayAdditionNote, type SessionEditResult } from '@/lib/session-edit'
 import { describeEditImpact } from '@/lib/session-balance-cost'
-import { shortenOrFloor, mapTier, daysDroppedForRecovery } from '@/lib/exercise-plan'
+import { shortenOrFloor, mapTier, daysDroppedForRecovery, restDayForSeven } from '@/lib/exercise-plan'
 import { rebuildDayAroundMainLift } from '@/lib/session-rebuild'
 // The builder is FETCHED WHEN USED: only the marker and its sentence are drawn on
 // every render, and they live in an import-free module (test:bundle, 20 Oct 2026).
@@ -1386,6 +1386,10 @@ export function TodayPanel({
   // The same never-again list generation decided the class day on (P3d item H), and a change to it re-reads (P3e item 3).
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const recoveryRestDays = useMemo(() => (profile ? daysDroppedForRecovery(profile, exclusions) : []), [profile, exclusionsKey])
+  // SEVEN CHOSEN DAYS ARE SIX AND A REST DAY (exercise-plan.ts restDayForSeven, 25 Dec 2026), said only where the plan he is
+  // on rests that day: one built before it may still train it.
+  const seventhDay = profile && recoveryRestDays.length === 0 ? restDayForSeven(profile) : null
+  const seventhRests = !!seventhDay && !!currentMesoWeekObj && !currentMesoWeekObj.days.some(d => d.day === seventhDay && (d.exercises.length > 0 || d.plannedActivity))
   const [volumeBusy, setVolumeBusy] = useState(false)
   const [volumeError, setVolumeError] = useState<string | null>(null)
   /**
@@ -2450,6 +2454,11 @@ export function TodayPanel({
           {recoveryRestDays.length > 0 && (
             <InsightBanner tone="ai" data-testid="recovery-rest-days">
               <span className="text-sm">{`Your recovery is set to low, so you train 4 days a week, not ${4 + recoveryRestDays.length}: ${recoveryRestDays.join(' and ')} ${recoveryRestDays.length > 1 ? 'are rest days' : 'is a rest day'}. Change recovery on Profile to train them all.`}</span>
+            </InsightBanner>
+          )}
+          {seventhRests && (
+            <InsightBanner tone="ai" data-testid="seventh-day-rests">
+              <span className="text-sm">{`You chose all seven days, so your plan trains six and rests ${seventhDay}: a full day off each week is when the other six do their work.`}</span>
             </InsightBanner>
           )}
           {volume && (

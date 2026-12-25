@@ -10,6 +10,10 @@ import { pregnancyExclusion } from './pregnancy-rules'
 import { injuriesKnown } from './injuries-known'
 import { partitionInjuries } from './onboarding-slots'
 import { knownLevelOf } from './training-level'
+import { tooHardYet } from './first-block'
+import { healthLeavesOut } from './health-training'
+import { healthConditionsKnown } from './health-conditions'
+import { WORKOUT_TYPE_WORDS } from './coach-voice'
 import type { UserProfile } from './types'
 
 /** The stops' own sentences (for his sign-off with the rest of designer-words.ts, which spreads these in). */
@@ -18,6 +22,11 @@ export const STOP_WORDS = {
   unplacedImpact: (name: string) => `${name} is a jumping move, and with an injury I can't place I leave those out, so I won't put it in.`,
   beginnerSafer: (name: string, why: string) => `${name} is ${why}, so I won't put it in yet.`,
   beginnerSaferKept: (name: string, why: string) => `${name} is ${why}. It's in because you asked for it.`,
+  /** With a health tick (health-training.ts): `why` is the jump training's own sentence (coach-voice.ts jumpsHeld). */
+  healthJump: (name: string, why: string) => `${name} is a jumping move, so I won't put it in. ${why}`,
+  healthJumpKept: (name: string, why: string) => `${name} is a jumping move. ${why} It's in because you asked for it.`,
+  buildUpTo: (name: string) => `${name} is one to build up to, so I won't put it in yet.`,
+  buildUpToKept: (name: string) => `${name} is one to build up to. It's in because you asked for it; stop a rep or two early.`,
   olderJumpKept: (name: string) => `${name} has a jump with a landing, which your plan leaves out from 65. It's in because you asked for it; land softly.`,
 }
 const W = STOP_WORDS
@@ -59,6 +68,13 @@ export function designerStopParts(profile: UserProfile, exclusions: readonly str
     },
     advice: entry => {
       if (olderAdultExclusion(profile, entry)) return { left: W.olderJump(entry.name), kept: W.olderJumpKept(entry.name) }
+      // A HEALTH TICK LEAVES OUT THE JUMPS (25 Dec 2026): advice on his own list, a stop on a design (his 28 Nov hard stops).
+      if (healthLeavesOut(profile, entry)) {
+        const said = WORKOUT_TYPE_WORDS.jumpsHeld[healthConditionsKnown(profile) ? 'health' : 'not_known']
+        return { left: W.healthJump(entry.name, said), kept: W.healthJumpKept(entry.name, said) }
+      }
+      // DOABLE NOW (first-block.ts): a design starts where a new plan would.
+      if (tooHardYet(asKnown, entry)) return { left: W.buildUpTo(entry.name), kept: W.buildUpToKept(entry.name) }
       // A BEGINNER FROM 60 (or a pregnant beginner) GETS THE SAFER LIST (21 Nov 2026, older-beginner.ts; the lead's
       // review M7: the designer had no such stop, so a 62-year-old beginner's design could hold a barbell or a hang).
       const why = beginnerSafeguardExclusion(asKnown, entry)

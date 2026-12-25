@@ -100,25 +100,31 @@ export function hardDayFaults(hard: ReadonlySet<number>): { over: boolean; backT
 }
 
 const EASED_LINE = 'Kept easy this week: your week already has its hard days, and two hard days in a row cost more than they give.'
+/** In a lighter week (25 Dec 2026): the week is for recovering, so nothing hard the app added stays in it. */
+const EASED_LIGHTER_LINE = 'Kept easy this week: a lighter week is for recovering, so the hard rounds are left out.'
+/** Before a base, with a health tick (health-conditions.ts easyCardioOnly): no word about the condition. */
+const EASED_BASE_LINE = 'Easy to start with: a few steady weeks come first, then the harder rounds.'
+export type EasedWhy = 'week' | 'lighter' | 'base'
+const easedLine = (why: EasedWhy) => (why === 'lighter' ? EASED_LIGHTER_LINE : why === 'base' ? EASED_BASE_LINE : EASED_LINE)
 const EASY_RPE = 4
 
 // HIS FORMAT IS KEPT WHEN IT IS EASED (phase 3, workout-types.ts; CSCS, mine): a circuit, HIIT or class he picked becomes
 // the same stations at an easy, conversational pace (RPE 5), never "Steady cardio": the week stays inside its hard days
 // and the training he enjoys is still the training he gets.
 const FORMAT_EASY_RPE = 5
-export function easedPlanned(p: PlannedActivity): PlannedActivity {
+export function easedPlanned(p: PlannedActivity, why: EasedWhy = 'week'): PlannedActivity {
   if (p.format) {
     const f = easedFormat(p.format)
-    return { ...p, duration: f.minutes, targetRpe: FORMAT_EASY_RPE, rounds: formatRounds(f), format: f, reason: `${formatStations(f)} ${formatHow(f)} ${EASED_LINE}` }
+    return { ...p, duration: f.minutes, targetRpe: FORMAT_EASY_RPE, rounds: formatRounds(f), format: f, reason: `${formatStations(f)} ${formatHow(f)} ${easedLine(why)}` }
   }
-  return { activity: 'Steady cardio', duration: p.duration, targetRpe: EASY_RPE, reason: `${p.duration} minutes at a pace you could hold a conversation at. ${EASED_LINE}` }
+  return { activity: 'Steady cardio', duration: p.duration, targetRpe: EASY_RPE, reason: `${p.duration} minutes at a pace you could hold a conversation at. ${easedLine(why)}` }
 }
-export function easedConditioning(c: RecommendedCardio): RecommendedCardio {
+export function easedConditioning(c: RecommendedCardio, why: EasedWhy = 'week'): RecommendedCardio {
   if (c.format) {
     const f = easedFormat(c.format)
-    return { ...c, activity: formatActivity(f), duration: f.minutes, targetRpe: FORMAT_EASY_RPE, format: f, reason: `${formatHow(f)} ${EASED_LINE}` }
+    return { ...c, activity: formatActivity(f), duration: f.minutes, targetRpe: FORMAT_EASY_RPE, format: f, reason: `${formatHow(f)} ${easedLine(why)}` }
   }
-  return { ...c, activity: 'Easy Cycling or Incline Walk — conversational pace: you can talk in full sentences', targetRpe: EASY_RPE, reason: EASED_LINE }
+  return { ...c, activity: 'Easy Cycling or Incline Walk — conversational pace: you can talk in full sentences', targetRpe: EASY_RPE, reason: easedLine(why) }
 }
 
 /**
@@ -144,12 +150,45 @@ export function withinHardDayBudget(days: WorkoutDay[], activities: readonly Con
     // ON A DAY ALREADY HARD (heavy legs) it adds no hard day: hard work kept together, the easy days kept easy (sound
     // practice). Never on a hard SPORT day (the rulebook's quality session is a full day clear of the sport). Else it
     // must be a fourth day at most and next to no other hard day.
-    const fits = !sport.has(i) && (kept.has(i) || (!kept.has(prev(i)) && !kept.has(next(i)) && kept.size < HARD_DAYS_A_WEEK))
+    // A LIGHTER WEEK HOLDS NO HARD CARDIO (25 Dec 2026, plans-to-nine wave 1, CSCS). Heavy legs do not count in a deload, so
+    // the budget had room there and nowhere else: the intervals eased out of three loading weeks came back in the one
+    // week meant for recovery, and only there.
+    const fits = !isDeload && !sport.has(i) && (kept.has(i) || (!kept.has(prev(i)) && !kept.has(next(i)) && kept.size < HARD_DAYS_A_WEEK))
     if (fits) { kept.add(i); continue }
     const kind = addedHard(d)
-    out[k] = kind === 'planned' ? { ...d, plannedActivity: easedPlanned(d.plannedActivity!) } : { ...d, recommendedCardio: easedConditioning(d.recommendedCardio!) }
+    const eased = kind === 'planned' ? easedPlanned(d.plannedActivity!, isDeload ? 'lighter' : 'week') : null
+    // (A day named after its session keeps its name true: an eased "Cardio intervals" day is Steady cardio.)
+    out[k] = eased ? { ...d, plannedActivity: eased, focus: d.focus === d.plannedActivity!.activity ? eased.activity : d.focus } : { ...d, recommendedCardio: easedConditioning(d.recommendedCardio!, isDeload ? 'lighter' : 'week') }
   }
   return out
+}
+
+/**
+ * THE WEEK'S HARD INTERVALS ARE KEPT IN A LOADING WEEK (25 Dec 2026, plans-to-nine wave 1; CSCS, the lead's). Where the
+ * budget eased his interval day and left the week no hard cardio at all (heavy legs on the days either side), the rounds
+ * go on a heavy-leg day as a session of their own, and the cardio day stays easy: hard work kept together adds no hard
+ * day (the high-low model, and what his HIIT picks already do, workout-types.ts). Never on a hard sport day, never with
+ * two or more hard sport days (the sport is the hard conditioning), never in a lighter week.
+ */
+export function withIntervalsKept(planned: readonly WorkoutDay[], budgeted: WorkoutDay[], activities: readonly ConcurrentActivity[] | null | undefined, isDeload = false): WorkoutDay[] {
+  const sport = hardSportDays(activities)
+  if (isDeload || sport.size >= 2 || budgeted.some(d => addedHard(d))) return budgeted
+  const want = planned.find(d => addedHard(d) === 'planned' && d.plannedActivity!.rounds && !d.plannedActivity!.format)?.plannedActivity
+  if (!want?.rounds) return budgeted
+  const hosts = budgeted.filter(d => isHeavyLegDay(d) && !sport.has(dayIndex(d.day)))
+  // A leg day with no conditioning of its own first (a block after the lifting, or a cardio machine in it), then the one
+  // with the least lifting.
+  const sets = (d: WorkoutDay) => d.exercises.reduce((n, e) => n + (e.sets ?? 0), 0)
+  const has = (d: WorkoutDay) => Number((!!d.recommendedCardio && !d.recommendedCardio.is_filler) || d.exercises.some(e => getExerciseEntry(e.name)?.movement_pattern === 'cardio'))
+  const host = [...hosts].sort((a, b) => has(a) - has(b) || sets(a) - sets(b) || dayIndex(a.day) - dayIndex(b.day))[0]
+  if (!host) return budgeted
+  const r = want.rounds
+  const rounds: RecommendedCardio = {
+    activity: `Cardio intervals — ${r.rounds} rounds of ${r.workSeconds}s hard / ${r.restSeconds}s easy`,
+    duration: want.duration, targetRpe: want.targetRpe ?? HARD_SESSION_RPE, timing: 'independent_session',
+    reason: `${want.reason} A session of its own on your leg day: keeping the hard work together leaves the days between easy.`,
+  }
+  return budgeted.map(d => (d === host ? { ...d, recommendedCardio: rounds } : d))
 }
 
 /**

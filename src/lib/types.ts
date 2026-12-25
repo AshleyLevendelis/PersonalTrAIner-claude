@@ -169,6 +169,8 @@ export interface UserProfile {
   enjoyed_training?: string[] | null
   /** NOT A COLUMN: the plan week the running ladder starts, worked out by a rebuild from the plan it replaces (running.ts runningStartWeek). Absent means week 1. */
   running_start_week?: number
+  /** NOT A COLUMN: how many of the last weeks hold training or cardio he logged, worked out by a rebuild (training-base.ts). Absent is not known. */
+  training_base_weeks?: number
   /** How much he is happy to repeat meals (slice 4e): 'variety' (default) | 'some' | 'same'. Column `meal_variety`, migration 20261113140000, not run. */
   meal_variety?: 'variety' | 'some' | 'same' | null
   /** The starter tier (slice 4b): false hides calories and macros on Nutrition and Home. Column `show_numbers`, same migration. Absent reads as true. */
@@ -350,7 +352,7 @@ export type FatigueCost = 'low' | 'moderate' | 'high'
 export type MesocycleMovementPattern = 'push' | 'pull' | 'hinge' | 'squat' | 'carry' | 'rotation' | 'isolation'
 
 /** Why a stand-in took his lift's place (Exercise.stands_in_for). */
-export type StandInReason = 'pregnancy' | 'injury' | 'kit' | 'ban'
+export type StandInReason = 'pregnancy' | 'injury' | 'kit' | 'ban' | 'health'
 
 export interface Exercise {
   id?: string

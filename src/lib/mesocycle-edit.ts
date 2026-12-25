@@ -442,6 +442,8 @@ export async function recomputeLoad(
     // it is a carry (its lever is distance). A lift new to the slot (no previous week) keeps the estimate as its ceiling.
     estimateCeiling: !(previousLoadingWeek?.step && entry.movement_pattern !== 'carry' && entry.prescription_type !== 'distance_load'
       && !printedCeilingHolds(lifterContextOf(profile), entry, hasHealthCondition(profile))),
+    // ...and its step is generation's (25 Dec 2026): a lifter held at the estimate steps as everyone else does.
+    ownHistory: !!previousLoadingWeek?.step && entry.movement_pattern !== 'carry' && entry.prescription_type !== 'distance_load',
   })
   const priced = isMainLiftReset && recommendation?.weightKg == null
     ? { ...load, basis: `New lift — find your working weight this session, then let it ramp from here. ${load.basis}` }

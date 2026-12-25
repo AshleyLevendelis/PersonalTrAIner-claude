@@ -16,7 +16,8 @@
 // ---------------------------------------------------------------------------
 import type { PlannedActivity, RecommendedCardio, SessionDuration, TrainingFormat, UserProfile, WorkoutDay } from './types'
 import { WORKOUT_TYPE_WORDS as W } from './coach-voice'
-import { healthCautionApplies, isPregnant } from './health-conditions'
+import { easyCardioOnly, healthCautionApplies, isPregnant } from './health-conditions'
+import { healthLeavesOut } from './health-training'
 import { knownLevelOf } from './training-level'
 import { getExerciseEntry, isBallisticMovement, isContraindicatedFor, INJURED_JOINTS, movementFamilyOverrides, type ExerciseEntry } from './exercise-db'
 import { estimateDaySeconds, getSessionMaximumSeconds } from './session-duration'
@@ -37,7 +38,7 @@ import { enjoyedTrainingOf } from './enjoyed-training'
 // ---------------------------------------------------------------------------
 
 type Prof = Pick<UserProfile, 'training_experience' | 'injuries' | 'health_conditions' | 'age' | 'session_duration_preference' | 'recovery_capacity'>
-  & Partial<Pick<UserProfile, 'height_cm' | 'weight_kg' | 'enjoyed_training' | 'concurrent_activities'>>
+  & Partial<Pick<UserProfile, 'height_cm' | 'weight_kg' | 'enjoyed_training' | 'concurrent_activities' | 'training_base_weeks'>>
 
 const level = (p: Prof) => knownLevelOf(p)
 
@@ -56,7 +57,7 @@ import { jumpsHeldBack, bmiOf } from './jump-gates'
 
 const LADDERS = {
   lower: ['Air Squat', 'Reverse Lunge (Bodyweight)', 'Goblet Squats', 'Step-Ups (Bodyweight)', 'Dumbbell Reverse Lunge', 'Walking Lunges'],
-  push: ['Knee Push-Ups', 'Incline Push-Ups', 'Push-Ups', 'Decline Push-Ups'],
+  push: ['Incline Push-Ups', 'Knee Push-Ups', 'Push-Ups', 'Decline Push-Ups'],
   pull: ['Seated Cable Row', 'Dumbbell Rows', 'Single-Arm Kettlebell Row', 'Inverted Row', 'Towel Row', 'Band Lat Pulldown'],
   hinge: ['Kettlebell Swings', 'Kettlebell Swing (Heavy)'],
   trunk: ['Dead Bug', 'Plank', 'Bird Dog', 'Side Plank', 'Plank Shoulder Taps'],
@@ -93,7 +94,7 @@ function stationsFor(slots: readonly Slot[], pool: ReadonlySet<string>, rung: nu
 //   - An injury the app cannot place ("Other"), or an injuries list not read: nothing ballistic and no impact.
 //   - A joint flagged on the list (or laid over it by an ease-off): the catalogue's own contraindications.
 // ---------------------------------------------------------------------------
-export type StationBarred = 'unknown' | 'pregnant' | 'age' | 'joint' | 'not_known'
+export type StationBarred = 'unknown' | 'pregnant' | 'health' | 'age' | 'joint' | 'not_known'
 
 const impact = (e: ExerciseEntry) => isBallisticMovement(e) || PREGNANCY_IMPACT.has(e.name) || (!!e.parent && PREGNANCY_IMPACT.has(e.parent))
 
@@ -102,6 +103,7 @@ export function stationBarred(name: string, p: Prof): StationBarred | null {
   const e = getExerciseEntry(name)
   if (!e) return 'unknown'
   if (isPregnant(p) && (pregnancyExclusion(e) || PREGNANCY_LATE_EXCLUDED.has(e.name) || (!!e.parent && PREGNANCY_LATE_EXCLUDED.has(e.parent)) || impact(e))) return 'pregnant'
+  if (healthLeavesOut(p, e)) return 'health'
   // From 65 at any level and a beginner from 60 (the jump gate's own ages): the impact list too, not only the big jumps.
   // Timed conditioning repeats a landing for 30-40 seconds, fast and tired (skipping, jumping jacks, high knees): a coach
   // keeps an older adult's conditioning on the rower, the bike or the ropes (CSCS, P3c). Swings stay, as on the lifts.
@@ -334,7 +336,7 @@ export function withWorkoutTypes(days: WorkoutDay[], profile: Prof & Pick<UserPr
     // eased, one more goes on a heavy-leg day (hard work together: it adds no hard day), as a session of its own.
     // NOT WITH TWO OR MORE HARD SPORT DAYS (the lead's review item 5; the rulebook's Decision 8, hard-days.ts): his sport is
     // the week's hard conditioning, so every format he enjoys comes at an easy pace, never a hard HIIT on top.
-    if (formatTypes.includes('hiit') && !ctx.isDeload && !sportHeavy) {
+    if (formatTypes.includes('hiit') && !ctx.isDeload && !sportHeavy && !easyCardioOnly(profile)) {
       const trial = withinHardDayBudget(out, ctx.activities ?? profile.concurrent_activities, ctx.isDeload)
       const hardHiit = trial.some(d => d.recommendedCardio?.format?.type === 'hiit' && !d.recommendedCardio.format.eased)
       const host = out.find(d => isLiftDay(d) && isHeavyLegDay(d, false) && !realConditioning(d))
@@ -348,10 +350,11 @@ export function withWorkoutTypes(days: WorkoutDay[], profile: Prof & Pick<UserPr
   // TWO OR MORE HARD SPORT DAYS (the lead's review item 5; the rulebook's Decision 8, hard-days.ts): his sport is the week's
   // hard conditioning, so every format he enjoys comes at an easy pace, the class day included (P3d: a class day alone,
   // in a deload, had escaped this when it sat inside the HIIT-and-circuits step).
-  if (sportHeavy) {
+  // ...AND WITH A HEALTH TICK BEFORE A BASE (easyCardioOnly, 25 Dec 2026): the same stations, easy, until weeks are logged.
+  if (sportHeavy || easyCardioOnly(profile)) {
     out = out.map(d => {
-      if (d.recommendedCardio?.format && !d.recommendedCardio.format.eased) return { ...d, recommendedCardio: easedConditioning(d.recommendedCardio) }
-      if (d.plannedActivity?.format && !d.plannedActivity.format.eased) return { ...d, plannedActivity: easedPlanned(d.plannedActivity) }
+      if (d.recommendedCardio?.format && !d.recommendedCardio.format.eased) return { ...d, recommendedCardio: easedConditioning(d.recommendedCardio, sportHeavy ? 'week' : 'base') }
+      if (d.plannedActivity?.format && !d.plannedActivity.format.eased) return { ...d, plannedActivity: easedPlanned(d.plannedActivity, sportHeavy ? 'week' : 'base') }
       return d
     })
   }
