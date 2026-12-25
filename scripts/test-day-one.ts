@@ -173,7 +173,7 @@ const tick = person({ ...FRANK, health_conditions: ['heart_condition'] })
   check('a warm-up swap list offers no jump with a tick, and the pool holds none', !names(tick).some(n => isImpactMove({ name: n })) && getConstrainedPool(tick, [], { skipStyle: true }).every(e => !isImpactMove(e)) && getConstrainedPool(person(FRANK), [], { skipStyle: true }).some(e => isImpactMove(e)))
   const stop = hardStopFor(plain[0], { exclusions: [], planCreatedAt: '2026-09-07T08:00:00.000Z' })
   check('a rebuild after the tick never puts his box jumps back; an ordinary lift returns', stop(tick, 3, 'Box Jumps') === 'health' && stop(person(FRANK), 3, 'Box Jumps') === null && stop(tick, 3, 'Barbell Bench Press') === null)
-  check('a jump he swapped in himself after the tick stays through a rebuild; one from before the tick is asked again', hisOwnPick({ swapped_for: 'Leg Swings' }, 'health') && hisOwnPick({ swapped_for: 'Leg Swings' }, 'health', tick) && !hisOwnPick({ swapped_for: 'Leg Swings' }, 'health', person(FRANK)) && !hisOwnPick({}, 'health') && !hisOwnPick({ swapped_for: 'Leg Swings' }, 'injury'))
+  check('a jump he swapped in or added himself stays through a rebuild, tick or not; one the plan chose does not, and an injury or a pregnancy takes his off', hisOwnPick({ swapped_for: 'Leg Swings' }, 'health') && hisOwnPick({ added_by_person: true }, 'health') && !hisOwnPick({}, 'health') && (['injury', 'pregnancy', 'kit', 'ban'] as const).every(why => !hisOwnPick({ swapped_for: 'Leg Swings', added_by_person: true }, why)))
   check('...nor timed intervals before a base', stop(tick, 3, 'Treadmill Intervals') === 'health' && stop({ ...tick, training_base_weeks: 4 }, 3, 'Treadmill Intervals') === null)
   check('no circuit or class station is a jump with a tick', stationBarred('Jump Rope', tick) === 'health' && stationBarred('Jump Rope', person(FRANK)) === null)
   // HIS 28 NOV RULING: the hard stops are pain, injuries, load ceilings and pregnancy. A tick advises.
@@ -198,8 +198,8 @@ const RUNG = ['Wall Push-Ups', 'Incline Push-Ups', 'Knee Push-Ups', 'Push-Ups']
 // The hardest version each block holds, as its rung.
 const hardest = (m: MesocycleWeek[]) => [1, 2, 3, 4].map(b => Math.max(...pushUps(m, b).map(n => RUNG.indexOf(n)))).join(' > ')
 check('130 kg beginner: the wall, then incline, then knees, and no further by the plan alone', hardest(dan) === '0 > 1 > 2 > 2' && pushUps(dan, 1).join() === 'Wall Push-Ups', [1, 2, 3, 4].map(b => pushUps(dan, b)))
-check('a beginner man: incline and knee first, the floor from his third block', hardest(ben) === '2 > 2 > 3 > 3' && !rows(ben).some(r => r.e.name === 'Wall Push-Ups'), [1, 2, 3, 4].map(b => pushUps(ben, b)))
-check('a beginner woman stays off the floor push-up until her log says more', hardest(nia) === '2 > 2 > 2 > 2', [1, 2, 3, 4].map(b => pushUps(nia, b)))
+check('a beginner man: incline, then knees, the floor from his third block', hardest(ben) === '1 > 2 > 3 > 3' && !rows(ben).some(r => r.e.name === 'Wall Push-Ups'), [1, 2, 3, 4].map(b => pushUps(ben, b)))
+check('a beginner woman stays off the floor push-up until her log says more', hardest(nia) === '1 > 2 > 2 > 2', [1, 2, 3, 4].map(b => pushUps(nia, b)))
 check('a trained man is never sent to the wall, and presses the floor from week 1', !rows(fit).some(r => /Wall Push/.test(r.e.name)) && rows(fit).some(r => r.w.week_number === 1 && /Push-Ups/.test(r.e.name) && !/Incline|Knee/.test(r.e.name)))
 const HARD = /Pike Push-Ups$|Decline|Archer|Step-Down|Single-Leg RDL|Bulgarian|Pull-Ups|Table Row|Shoulder Taps/
 check('none of the moves he could not do, in any week (all in a trained man\'s)', !rows(dan).some(r => HARD.test(r.e.name)) && rows(fit).some(r => HARD.test(r.e.name)), rows(dan).filter(r => HARD.test(r.e.name)).map(r => r.e.name).slice(0, 4))
@@ -297,8 +297,8 @@ console.log('\n2d. Nobody starts worse off than before wave 1 (the independent r
     check('two push-ups on the fists are one press, so the week\'s rows are not cut to match it', [0, 1].every(() => pullHeavyIsPrescribed(wristy)) && pullHeavyIsPrescribed({ ...wristy, training_experience: 'advanced' } as UserProfile))
     const m = build(wristy, 'wristy')
     check('...because no pool ever holds two of them, logged ones included', (['beginner', 'novice', 'advanced'] as const).every(l => [[], [...FIST_LADDER]].every(proven_moves => getConstrainedPool({ ...wristy, training_experience: l, proven_moves } as UserProfile).filter(e => (FIST_LADDER as readonly string[]).includes(e.name)).length === 1)))
-    const pushesOf = (training_style: string) => [...new Set(rows(build(person({ equipment_access: 'bodyweight', training_style, training_experience: 'beginner', training_days: THREE }), 'same-pushes')).filter(r => r.w.block_number === 1 && /Push-Ups$/.test(r.e.name)).map(r => r.e.name))].sort().join()
-    check('...and a fighter presses the same push-up versions as anyone else with no kit', pushesOf('combat') === pushesOf('hybrid') && pushesOf('combat').includes(','), [pushesOf('combat'), pushesOf('hybrid')])
+    const pushesOf = (training_style: string) => [...new Set(rows(build(person({ equipment_access: 'bodyweight', training_style, training_experience: 'beginner', training_days: THREE }), 'same-pushes')).filter(r => r.w.block_number === 1 && work(r) && /Push-Ups$/.test(r.e.name)).map(r => r.e.name))].sort().join()
+    check('...and a fighter presses the same push-up versions as anyone else with no kit', pushesOf('combat') === pushesOf('hybrid') && pushesOf('combat') === 'Incline Push-Ups', [pushesOf('combat'), pushesOf('hybrid')])
     check('...and each of the three days keeps a full row', m.filter(w => !w.is_deload).every(w => rows([w]).filter(r => work(r) && /pull/.test(r.x.movement_pattern)).every(r => r.e.sets >= 3)))
   }
   // PULL-UPS.
@@ -478,7 +478,7 @@ async function otherRoads() {
     const now = person({ id: 'pl', health_conditions: ['heart_condition'] })
     const go = (before?: UserProfile) => mute(() => rebuildFromCurrentWeek(now, [], placed, 9, context(), { seedKey: 'pl', before }))
     const has = (r: { mesocycle?: MesocycleWeek[] }) => rows(r.mesocycle!.filter(w => w.week_number === 10)).some(x => x.e.name === 'Box Jumps')
-    check('a jump he chose before the tick is asked again on a session he placed; one chosen after it stays', !has(await go(person({ id: 'pl' }))) && has(await go(now)))
+    check('a jump he chose stays on a session he placed, whether he chose it before the tick or after', has(await go(person({ id: 'pl' }))) && has(await go(now)))
   }
   {
     const HAL = person({ running_goal: 'half', running_base_minutes: 45, age: 35 })

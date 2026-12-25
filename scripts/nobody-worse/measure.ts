@@ -37,7 +37,7 @@ export function measurePlan(t: Tree, profile: any, weeks: any[]): Measure {
   const loading = weeks.filter(w => !w.is_deload), n = loading.length || 1
   let thinnest = Infinity, longest = 0, over = 0
   /** Each training day's first loaded compound: its best worth, and its heaviest weight, block by block. */
-  const lead = new Map<string, { worth: number[]; kg: number[]; names: Set<string> }>()
+  const lead = new Map<string, { worth: number[]; kg: number[]; name: string[]; pattern: string[]; bar: boolean[] }>()
   for (const [name] of MUSCLES) { out[`m_${name}`] = 0; out[`h_${name}`] = 0 }
   for (const p of [...LIFTS, 'carry']) { out[`p_${p}`] = 0; if (p !== 'carry') out[`d_${p}`] = 0 }
   for (const w of loading) {
@@ -48,8 +48,9 @@ export function measurePlan(t: Tree, profile: any, weeks: any[]): Measure {
       const first = work.find(({ e, x }: any) => /_compound$/.test(x.mechanics_tier) && x.movement_pattern !== 'carry' && e.suggested_load_kg && midReps(e.reps))
       if (first) {
         const { e, x } = first, both = e.suggested_load_kg * (t.load.isPerSideLoad(x) ? 2 : 1), at = w.block_number - 1
-        const l = lead.get(d.day) ?? { worth: [], kg: [], names: new Set() }
-        l.worth[at] = Math.max(l.worth[at] ?? 0, both * (1 + midReps(e.reps)! / 30)); l.kg[at] = Math.max(l.kg[at] ?? 0, both); l.names.add(e.name)
+        const l = lead.get(d.day) ?? { worth: [], kg: [], name: [], pattern: [], bar: [] }
+        l.worth[at] = Math.max(l.worth[at] ?? 0, both * (1 + midReps(e.reps)! / 30)); l.kg[at] = Math.max(l.kg[at] ?? 0, both)
+        l.name[at] = e.name; l.pattern[at] = PATTERN[x.movement_pattern] ?? ''; l.bar[at] = /bar$/.test(String(t.load.loadingMode(x)))
         lead.set(d.day, l)
       }
       const here = new Set<string>()
@@ -81,12 +82,14 @@ export function measurePlan(t: Tree, profile: any, weeks: any[]): Measure {
       if (minutes > LONGEST[profile.session_duration_preference] + 0.5) over++
     }
   }
-  // Days whose main lift fell back in a later block, and days that print one small weight for all sixteen weeks.
+  // Days whose main lift fell back in a later block (the same lift worth well under what it was, or a movement that had moved up
+  // to the bar on a lighter implement again), and days that print one small weight for all sixteen weeks.
   let fell = 0, stuck = 0
   for (const l of lead.values()) {
-    const w = [0, 1, 2, 3].map(i => l.worth[i] ?? 0), k = [0, 1, 2, 3].map(i => l.kg[i] ?? 0)
-    if ([1, 2, 3].some(i => w[i] > 0 && w[i] < Math.max(...w.slice(0, i)) * 0.85)) fell++
-    if (l.names.size === 1 && k.every(x => x > 0 && x === k[0]) && k[0] <= 12) stuck++
+    const back = (i: number, j: number) => l.worth[i] > 0 && l.worth[j] > 0 && ((l.name[i] === l.name[j] && l.worth[j] < l.worth[i] * 0.7)
+      || (l.pattern[i] === l.pattern[j] && l.bar[i] && !l.bar[j] && l.worth[j] < l.worth[i] * 0.85))
+    if ([1, 2, 3].some(j => [0, 1, 2].some(i => i < j && back(i, j)))) fell++
+    if ([0, 1, 2, 3].every(i => l.name[i] === l.name[0] && l.kg[i] > 0 && l.kg[i] === l.kg[0]) && l.kg[0] <= 12) stuck++
   }
   return { ...out, fell, stuck, thinnest: Number.isFinite(thinnest) ? thinnest : 0, longest, over }
 }

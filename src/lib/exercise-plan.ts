@@ -1653,14 +1653,15 @@ export function barTooHeavyFor(entry: ExerciseEntry, profile: UserProfile, block
  * IS THE BAR STILL TOO HEAVY IN THIS BLOCK? Once a lift has moved up to the bar it never goes back to a lighter implement (the
  * lead's CSCS decision, 25 Dec 2026): each block's own reps were asked alone, so a 48 kg woman squatted 20 kg in one block
  * and 6 kg in the next, twice over. And a deadlift's empty bar is fine from the second block for anyone with nothing on
- * the injuries list: the strongest movement there is, and a 6 kg kettlebell for sixteen weeks trained nothing.
+ * the injuries list: the strongest movement there is, and a 6 kg kettlebell for sixteen weeks trained nothing. Read per lift: an injury to a
+ * joint the lift does not load (a hip thrust with a sore knee) is no reason to keep her off it.
  */
 export function barStillTooHeavy(entry: ExerciseEntry, profile: UserProfile, blockIndex: number): boolean {
-  if (blockIndex > 0 && BAR_DEADLIFTS.has(entry.name) && (profile.injuries ?? []).length === 0) return false
+  if (blockIndex > 0 && BAR_HINGES.has(entry.name) && !entry.loads_joints.some(j => getFlaggedJoints(profile.injuries ?? []).has(j))) return false
   for (let b = 0; b <= blockIndex; b++) if (!barTooHeavyFor(entry, profile, b)) return false
   return true
 }
-const BAR_DEADLIFTS = new Set(['Deadlifts', 'Trap Bar Deadlift', 'Sumo Deadlift'])
+const BAR_HINGES = new Set(['Deadlifts', 'Trap Bar Deadlift', 'Sumo Deadlift', 'Hip Thrust', 'Barbell Glute Bridge'])
 
 /** Is this move held back for this person in this block (first-block.ts, or the bar)? A drill for a joint on his list never is. */
 function heldBack(entry: ExerciseEntry, profile: UserProfile, blockIndex: number, flagged: Set<string>): boolean {
@@ -9689,7 +9690,7 @@ export function generateMesocycle(
   /** The next real step for a stand-in at a new block (blockCarryKg says why and how far), or null. */
   const standInStepKg = (entry: ExerciseEntry, blockIndex: number): number | null => {
     const rec = bestMaxByLift.get(entry.name)
-    if (rec?.lastKg == null || rec.block !== blockIndex || printedCeilingHolds(entry) || typeof profile.weight_kg !== 'number' || (knownLevelOf(profile) ?? 'beginner') !== 'beginner') return null
+    if (rec?.lastKg == null || rec.block > blockIndex || printedCeilingHolds(entry) || typeof profile.weight_kg !== 'number' || (knownLevelOf(profile) ?? 'beginner') !== 'beginner') return null
     const mode = loadingMode(entry), rule = STANDS_IN[entry.movement_pattern], bar = findEntry(rule?.bar ?? '')
     if (!rule || !bar || blockIndex < rule.from || (mode !== 'dumbbell' && mode !== 'single_implement') || !/_compound$/.test(entry.mechanics_tier)) return null
     // (Asked of the first block, so the hand weight keeps the step it took once the bar has opened beside it.)
