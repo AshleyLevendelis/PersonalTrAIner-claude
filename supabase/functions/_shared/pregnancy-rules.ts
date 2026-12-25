@@ -93,7 +93,7 @@ export const PREGNANCY_LATE_EXCLUDED: ReadonlySet<string> = new Set([
   // ...and crawled on hands and feet (the same plank, moving)
   'Bear Crawl',
   // head below the hips, weight through the arms
-  'Pike Push-Ups',
+  'Pike Push-Ups', 'Pike Push-Ups (Hands Raised)',
   // 22 NOV 2026, THE PREGNANCY AUDIT (his "build fixes 2 and 3"; CSCS, mine): near-copies of the above that got through.
   // A renegade row is a plank with a row; a reverse Nordic leans back on the knees, loading the stretched stomach wall;
   // a Cossack squat is a deep side lunge; a standing one-leg calf raise is single-leg balance work; landmine and machine
@@ -144,7 +144,7 @@ export function lateReplacementKind(name: string, pattern: string): LateReplacem
 export const DOMING_CUE = 'Stop if your stomach domes down the middle'
 const DOMING_WATCH: ReadonlySet<string> = new Set([
   'Plank', 'Plank Shoulder Taps', 'Copenhagen Plank', 'Mountain Climbers', 'Push-Ups', 'Decline Push-Ups', 'Archer Push-Ups',
-  'Deficit Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Knee Push-Ups', 'Incline Push-Ups', 'Pike Push-Ups', 'Push-Ups (Fists)',
+  'Deficit Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups', 'Knee Push-Ups', 'Incline Push-Ups', 'Pike Push-Ups', 'Pike Push-Ups (Hands Raised)', 'Push-Ups (Fists)',
   'Renegade Row', 'Bear Crawl', 'Reverse Nordic Curl',
 ])
 /** The doming line for this exercise, or null: only while she is pregnant, on face-down and push-up work. */

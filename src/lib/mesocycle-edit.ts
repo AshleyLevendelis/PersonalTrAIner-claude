@@ -6,6 +6,8 @@ import { getConstrainedPool, getFlaggedJoints, daysOwnPatterns, mapMovementPatte
 import { prescribeLoad, type LoadPrescription, isExternallyLoaded, DELOAD_LOAD_FRACTION, impliedMaxKg, weightForMaxKg, printedClimbCapKg, capToPlateKg, loadingMode } from './load-prescription'
 import { getGoalPolicy } from './goal-policies'
 import { resolveLoadFields, primerPrescription } from './warmup'
+import { healthRepFloor } from './health-training'
+import { healthCautionApplies, HEALTH_SET_RPE_CEILING } from './health-conditions'
 import { PHASE_CONFIGS, getPhaseTempo, formatTempo, stepHoldSeconds, phaseOfLabel } from './periodization'
 // Dynamically imported inside recomputeLoad(), not statically here — importing
 // progression-engine.ts pulls in supabase.ts, which reads import.meta.env at
@@ -535,7 +537,7 @@ export function replacementProgramming(
   // A LOADED compound only: a push-up or an air squat in for a barbell lift has no weight to carry the main lift's low
   // reps, so it keeps its own climbing bracket (the review of 29 Nov 2026).
   const compound = (entry.mechanics_tier === 'tier1_compound' || entry.mechanics_tier === 'tier2_compound') && isExternallyLoaded(entry)
-  if (takesMainLift && compound && /^\d+(\s*-\s*\d+)?$/.test(slot.reps)) return { sets: slot.sets, reps: slot.reps, rest: slot.rest, tempo }
+  if (takesMainLift && compound && /^\d+(\s*-\s*\d+)?$/.test(slot.reps) && parseInt(slot.reps) >= healthRepFloor(profile)) return { sets: slot.sets, reps: slot.reps, rest: slot.rest, tempo }
   const own = repRangeForIncomingExercise(entry, profile, week, slot.intensity)
   if (own != null) return { sets: slot.sets, reps: own, rest: slot.rest, tempo }
   // THE WEEK'S PHASE COULD NOT BE READ (a plan row saved under a phase name
@@ -589,6 +591,39 @@ export async function priceAddedLift(
   return recomputeLoad(entry, profile, programming.intensity, programming.sets, programming.reps, false, week?.isCalibrationWeek === true, calibrates(mesocycle), undefined, late ? hold : null, phaseOfLabel(week?.phase_label) ?? undefined)
 }
 
+/** This effort label, no higher than a health tick allows ("RPE 8-9" is "RPE 7-8"); unchanged without one. */
+export function healthEffort<T extends string | undefined>(profile: UserProfile, intensity: T): T {
+  const m = /^RPE (\d+)(?:-(\d+))?$/.exec(intensity ?? '')
+  if (!m || !healthCautionApplies(profile)) return intensity
+  const top = Number(m[2] ?? m[1])
+  if (top <= HEALTH_SET_RPE_CEILING) return intensity
+  return (m[2] ? `RPE ${Math.min(Number(m[1]), HEALTH_SET_RPE_CEILING - 1)}-${HEALTH_SET_RPE_CEILING}` : `RPE ${HEALTH_SET_RPE_CEILING}`) as T
+}
+
+/**
+ * THE HEALTH TICK'S DOSE ON DAYS A ROAD COPIED (the review of wave 1, 25 Dec 2026): a block repeated from before the tick
+ * held bench presses at 4-6 and RPE 8-9. Each such lift is written again at the floor and the effort, through the one
+ * replacement road, so its weight comes down with it. Same week object where nothing was under the floor.
+ */
+export async function healthDoseOnWeek(week: MesocycleWeek, open: (dayName: string) => boolean, profile: UserProfile, planCalibrates: boolean, hold: LatePregnancyHold | null): Promise<MesocycleWeek> {
+  const floor = healthRepFloor(profile)
+  if (floor === 0) return week
+  const under = (e: Exercise) => (e.prescription_type ?? 'reps') === 'reps' && e.tier !== 'tier_0_primer' && /^\d+(\s*-\s*\d+)?$/.test(e.reps)
+    && (parseInt(e.reps) < floor || healthEffort(profile, e.intensity) !== e.intensity)
+  if (!week.days.some(d => open(d.day) && d.exercises.some(under))) return week
+  const days = await Promise.all(week.days.map(async d => {
+    if (!open(d.day) || !d.exercises.some(under)) return d
+    const exercises = await Promise.all(d.exercises.map(async e => {
+      const entry = under(e) ? getExerciseEntry(e.name) : undefined
+      if (!entry) return e
+      const built = await buildReplacementSlot(e, entry, profile, week, false, planCalibrates, undefined, hold)
+      return { ...built, substitution: e.substitution, ...(e.superset_label ? { superset_label: e.superset_label } : {}), ...(e.swapped_for ? { swapped_for: e.swapped_for } : {}), ...(e.stands_in_for ? { stands_in_for: e.stands_in_for } : {}) }
+    }))
+    return { ...d, exercises }
+  }))
+  return { ...week, days }
+}
+
 export async function buildReplacementSlot(
   slot: Exercise,
   entry: ExerciseEntry,
@@ -610,6 +645,8 @@ export async function buildReplacementSlot(
    */
   hold: LatePregnancyHold | null,
 ): Promise<Exercise> {
+  // (A plan made before a health tick, or by an older engine, can hand a slot over at RPE 8-9: capped before it is priced.)
+  slot = { ...slot, intensity: healthEffort(profile, slot.intensity) }
   const programming = replacementProgramming(slot, entry, profile, week, isMainLiftReset)
   // FROM 28 WEEKS PREGNANT THE WEIGHTS HOLD, ON EVERY ROAD THAT WRITES A REPLACEMENT (the lead's reviews of batch 1; his
   // "yes fix all four", 21 Nov 2026): a swap, a ban, a temporary ease-off, a rebuild, a ceiling change and a session

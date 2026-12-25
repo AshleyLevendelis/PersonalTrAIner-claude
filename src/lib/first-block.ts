@@ -9,7 +9,11 @@
 //   - pressing: wall push-up, incline push-up, knee push-up, push-up. A floor push-up is about 64% of body weight, a knee
 //     push-up about half, hands on a worktop about 40%, a wall much less (Ebben et al. 2011; Suprak et al. 2011);
 //   - legs: two feet or a supported split (squats, step-ups, split squats) before lunges and one-leg work;
+//   - overhead: a pike push-up with the hands raised, never the full one, so the week keeps its pressing day;
 //   - and for the heaviest beginners, no hanging or under-a-table rows, no hold on the hands, no landing move.
+// ONE THING GETS HARDER AT A TIME (ladderReps): a new rung starts at the bottom of its reps and climbs from there, and a
+// rung kept into the next block carries on climbing. A TRAINED LIFTER IS LEFT ALONE: body size never takes a pull-up or a
+// push-up from an intermediate or advanced lifter (only a landing from a BMI of 35), nor from anyone who has logged one.
 // Regression before progression is the standard order of teaching a movement (NSCA; ACSM's guidance for new exercisers).
 // It chooses WHICH move, never how much of it. Knowing more (he logs the top of the range) is wave 3's.
 //
@@ -18,8 +22,9 @@
 import type { UserProfile } from './types'
 import { knownLevelOf } from './training-level'
 import { isImpactMove } from './health-training'
+import { provenMovesOf } from './training-base'
 
-type Prof = Pick<UserProfile, 'training_experience' | 'age' | 'gender'> & Partial<Pick<UserProfile, 'height_cm' | 'weight_kg'>>
+type Prof = Pick<UserProfile, 'training_experience' | 'age' | 'gender'> & Partial<Pick<UserProfile, 'id' | 'height_cm' | 'weight_kg' | 'proven_moves'>>
 
 function bmi(p: Prof): number | null {
   const h = Number(p.height_cm), w = Number(p.weight_kg)
@@ -28,19 +33,21 @@ function bmi(p: Prof): number | null {
 
 /**
  * WHERE THIS PERSON STARTS: 'supported' (a beginner with a BMI of 35 or more), 'learning' (any other
- * beginner; a novice from a BMI of 30; anyone from 35), or null (no rule: they train as before). A level not read is a
- * beginner here, the safe side. BMI is read as load on the arms and one leg, never as a comment on the person.
+ * beginner; a novice from a BMI of 30), or null (no rule: they train as before). A level not read is a beginner here, the
+ * safe side. BMI is read as load on the arms and one leg, never as a comment on the person.
  */
 export function firstBlockStart(p: Prof): 'supported' | 'learning' | null {
   const level = knownLevelOf(p) ?? 'beginner'
   const b = bmi(p) ?? 0
   if (level === 'beginner') return b >= 35 ? 'supported' : 'learning'
-  return b >= 35 || (level === 'novice' && b >= 30) ? 'learning' : null
+  return level === 'novice' && b >= 30 ? 'learning' : null
 }
 
 /** The push-up ladder, easiest first, and its wrist-straight twin (hands as fists) for sore wrists. */
 export const PUSH_LADDER = ['Wall Push-Ups', 'Incline Push-Ups', 'Knee Push-Ups', 'Push-Ups'] as const
 export const FIST_LADDER = ['Wall Push-Ups (Fists)', 'Incline Push-Ups (Fists)', 'Incline Push-Ups (Fists)', 'Push-Ups (Fists)'] as const
+/** The overhead push for someone who cannot do a full pike push-up yet. */
+export const RAISED_PIKE = 'Pike Push-Ups (Hands Raised)'
 
 /** The push left when every press and push-up is out (a sore shoulder with no kit). */
 export const LAST_PUSH = 'Cushion Chest Squeeze'
@@ -55,8 +62,15 @@ export function pushRung(p: Prof, blockIndex: number): number | null {
   if (!start) return null
   const beginner = (knownLevelOf(p) ?? 'beginner') === 'beginner'
   const top = start === 'supported' || (beginner && (p.gender === 'female' || (typeof p.age === 'number' && p.age >= 60))) ? 2 : 3
+  // (A floor push-up he has logged is one he can do: never sent below it.)
+  if (proven(p, 'Push-Ups')) return 3
   return Math.min(top, (start === 'supported' ? 0 : 1) + Math.max(0, blockIndex))
 }
+/** The fist ladder's rung, at every level: on a sore wrist everyone starts on the raised version and moves up a block later. */
+function fistRung(p: Prof, blockIndex: number): number {
+  return proven(p, 'Push-Ups (Fists)') ? 3 : pushRung(p, blockIndex) ?? (blockIndex < 1 ? 1 : 3)
+}
+const proven = (p: Prof, name: string) => provenMovesOf(p).includes(name)
 
 /** Harder than a floor push-up, or most of the body on the arms: never in these plans by the plan's own choice. */
 const HARD_PRESS = new Set(['Pike Push-Ups', 'Decline Push-Ups', 'Deficit Push-Ups', 'Archer Push-Ups', 'Wide Push-Ups', 'Close-Grip Push-Ups'])
@@ -65,21 +79,31 @@ const LUNGE = new Set(['Reverse Lunge (Bodyweight)', 'Lateral Lunge (Bodyweight)
 const ONE_LEG = new Set(['Single-Leg RDL (Bodyweight)', 'Single-Leg Dumbbell RDL', 'Step-Down (Eccentric)', 'Bulgarian Split Squats', 'Single-Leg Glute Bridge', 'Cossack Squat (Bodyweight)', 'Single-Leg Sliding Leg Curl', 'Sissy Squat', 'Reverse Nordic Curl'])
 /** Hanging, hauling or holding the whole body: not for a 'supported' starter. */
 const WHOLE_BODY = new Set(['Pull-Ups', 'Chin-Ups', 'Pull-Up Negatives', 'Inverted Row', 'Table Row', 'Chair Dips', 'Tricep Dips', 'Chest Dips', 'Scapular Push-Ups', 'Plank Shoulder Taps', 'Hollow Body Hold', 'Copenhagen Plank', 'Bear Crawl', 'Mountain Climbers', 'Renegade Row'])
-/** A pull-up is the whole body on the arms: a machine or a row first. */
+/** A pull-up is the whole body on the arms: a machine or a row first, for a beginner and a heavy novice. */
 const PULL_UP = new Set(['Pull-Ups', 'Chin-Ups', 'Pull-Up Negatives'])
+
+/** Every move a road may hold back for level or size, so his log can say he does it (plan-edit-context.ts readTrainingHistory). */
+export const HELD_BACK_MOVES: readonly string[] = [...new Set([...PUSH_LADDER.slice(1), 'Push-Ups (Fists)', 'Plyo Push-Ups', ...HARD_PRESS, ...LUNGE, ...ONE_LEG, ...WHOLE_BODY, ...PULL_UP,
+  'Barbell Squats', 'Barbell Bench Press', 'Barbell Rows', 'Romanian Deadlifts', 'Trap Bar Deadlift', 'Overhead Press'])]
 
 /** Is this move too hard for this person in this block (0 = the first)? */
 export function tooHardYet(p: Prof, ex: { name: string; parent?: string | null }, blockIndex = 0): boolean {
+  // A MOVE HE HAS LOGGED IS NOT TOO HARD FOR HIM, whatever his size or level.
+  if (proven(p, ex.name) || (!!ex.parent && proven(p, ex.parent))) return false
+  if (ex.name === 'Push-Ups (Fists)' && fistRung(p, blockIndex) < 3) return true
+  if (ex.name === 'Incline Push-Ups (Fists)' && fistRung(p, blockIndex) < 1) return true
   const start = firstBlockStart(p)
+  // THE EXPLOSIVE PUSH-UP is past every rung of the ladder, and a landing on the hands for someone heavy.
+  if (ex.name === 'Plyo Push-Ups' && (start || (bmi(p) ?? 0) >= 35)) return true
   if (!start) return false
   const is = (s: ReadonlySet<string>) => s.has(ex.name) || (!!ex.parent && s.has(ex.parent))
   const rung = (PUSH_LADDER as readonly string[]).indexOf(ex.name)
   // (A 'learning' starter has the knee push-up beside the incline one from the start, so a chest day has two to use; the
   // floor waits for its block.)
   if (rung > Math.max(pushRung(p, blockIndex)!, start === 'learning' ? 2 : 0)) return true
-  if (ex.name === 'Push-Ups (Fists)' && pushRung(p, blockIndex)! < 3) return true
-  if (ex.name === 'Incline Push-Ups (Fists)' && pushRung(p, blockIndex)! < 1) return true
-  if (is(HARD_PRESS) || is(PULL_UP)) return true
+  if (is(HARD_PRESS)) return true
+  // (A novice under a BMI of 35 meets the lowering half of a pull-up in the third block, as on the leg moves below.)
+  if (is(PULL_UP)) return blockIndex < 2 || knownLevelOf(p) !== 'novice' || (bmi(p) ?? 0) >= 35
   if (is(ONE_LEG)) return start === 'supported' || blockIndex < 1
   if (is(LUNGE)) return blockIndex < (start === 'supported' ? 2 : 1)
   return start === 'supported' && (is(WHOLE_BODY) || isImpactMove(ex))
@@ -91,13 +115,47 @@ export function tooEasyNow(p: Prof, name: string, blockIndex = 0): boolean {
   const i = (PUSH_LADDER as readonly string[]).indexOf(name)
   // (The version before stays, for a day that holds two; the wall goes as soon as he is past it.)
   if (i >= 0) return i === 0 ? rung !== 0 : rung != null && i < rung - 1
-  return name === 'Wall Push-Ups (Fists)' && (rung ?? 3) > 0
+  if (name === RAISED_PIKE) return rung == null
+  const fist = (FIST_LADDER as readonly string[]).lastIndexOf(name)
+  return fist >= 0 && fist < fistRung(p, blockIndex)
 }
 
 /** The push-up a slot holds in this block, for one that started on a ladder: the block's own rung. Null off the ladders. */
 export function pushUpForBlock(p: Prof, name: string, blockIndex: number): string | null {
+  if ((FIST_LADDER as readonly string[]).includes(name)) return FIST_LADDER[fistRung(p, blockIndex)]
   const rung = pushRung(p, blockIndex)
-  if (rung == null) return null
-  if ((PUSH_LADDER as readonly string[]).includes(name)) return PUSH_LADDER[rung]
-  return (FIST_LADDER as readonly string[]).includes(name) ? FIST_LADDER[rung] : null
+  return rung != null && (PUSH_LADDER as readonly string[]).includes(name) ? PUSH_LADDER[rung] : null
+}
+
+/**
+ * THE REPS A LADDER MOVE IS DONE FOR (25 Dec 2026, the lead's CSCS decision), or null for any other move or person. The
+ * block's own rep scheme put a new, harder version and the plan's highest reps in the same week (knee push-ups 10-12, then
+ * floor push-ups 12-14), and dropped the reps on a rung that had not moved. So: a version new this block starts at the
+ * bottom of its range (six for the floor, which asks about a third more than the knees; eight for the others; ten in the
+ * first block, on the version chosen because he can do it), climbs two reps a loading week, and a version kept into the
+ * next block starts two above where it started. A lighter week takes the block's first range. Never past 20.
+ */
+export function ladderReps(p: Prof, name: string, blockIndex: number, weekInBlock: number, isDeload = false): string | null {
+  const at = (b: number) => (name === RAISED_PIKE ? (firstBlockStart(p) ? RAISED_PIKE : null) : pushUpForBlock(p, name, b))
+  const rung = pushRung(p, blockIndex), here = (PUSH_LADDER as readonly string[]).indexOf(name)
+  if (at(blockIndex) !== name) {
+    // A second push that day: the version above his rung starts low, the one below it carries on high.
+    if (rung == null || here < 0) return null
+    const low = (here < rung ? 12 : name === 'Push-Ups' ? 6 : 8) + (isDeload ? 0 : 2 * Math.max(0, Math.min(2, weekInBlock - 1)))
+    return `${low}-${low + 2}`
+  }
+  let since = blockIndex
+  while (since > 0 && at(since - 1) === name) since--
+  const floor = name === 'Push-Ups' || name === 'Push-Ups (Fists)'
+  const start = since === 0 ? (name === RAISED_PIKE || (floor && !proven(p, name)) ? 8 : 10) : floor ? 6 : 8
+  const low = Math.min(18, start + 2 * (blockIndex - since) + (isDeload ? 0 : 2 * Math.max(0, Math.min(2, weekInBlock - 1))))
+  return `${low}-${low + 2}`
+}
+
+/** "Why this exercise" for a rung new this plan, and for the bar coming back (exercise-plan.ts rotation). */
+export function ladderNote(now: string, was: string): string {
+  return `${now}: a step up from ${was}, with more of your weight on your arms. The reps start low and build from there.`
+}
+export function barBackNote(was: string): string {
+  return `Barbell Squats from this block: you've built up with ${was}, and the bar on its own weighs 20 kg. Keep the reps smooth.`
 }

@@ -456,6 +456,7 @@ const REGRESSION_VARIATIONS = new Set([
   'Wall Push-Ups',
   'Wall Push-Ups (Fists)',
   'Incline Push-Ups (Fists)',
+  'Pike Push-Ups (Hands Raised)',
   'Pull-Up Negatives',
   // 21 Nov 2026 (his "yes fix all five"): the counterweight takes bodyweight OFF a dip, so past novice it is the
   // easier version of the dip, offered to an advanced lifter beside a seated dip machine and real dips.

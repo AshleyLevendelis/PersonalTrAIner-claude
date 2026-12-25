@@ -27,6 +27,7 @@ import type { UserProfile, MesocycleWeek, SessionDuration } from './types'
 import { rebuildAgainstProfile, type PlanEditContext } from './plan-adaptations'
 import { getDurationBudgetSeconds } from './session-duration'
 import { isRunningGoal, runningGoalLabel } from './running'
+import { withTrainingBase } from './training-base'
 import { getFlaggedJoints } from './exercise-plan'
 import { isPregnant } from './health-conditions'
 import { DUE_DATE_REBUILD_WORDS } from './due-date-words'
@@ -521,7 +522,7 @@ export function rebuildKeepFor(profile: UserProfile, cause: PlanInvalidation | n
 }
 
 export async function rebuildFromCurrentWeek(
-  profile: UserProfile,
+  given: UserProfile,
   exclusions: string[],
   mesocycle: MesocycleWeek[],
   currentWeek: number,
@@ -550,6 +551,7 @@ export async function rebuildFromCurrentWeek(
     loadCarries?: boolean
   } = {},
 ): Promise<RebuildResult> {
+  const profile = withTrainingBase(given, context.trainingBaseWeeks)
   const forward = mesocycle.filter(w => w.week_number >= currentWeek).map(w => w.week_number)
   if (forward.length === 0) {
     // The block is over. Nothing ahead to rebuild is a legitimate outcome,
@@ -559,7 +561,7 @@ export async function rebuildFromCurrentWeek(
   }
 
   try {
-    const fresh = await rebuildAgainstProfile(profile, exclusions, mesocycle, forward, { ...context, ...(opts.fromDate ? { fromDate: opts.fromDate } : {}), loadCarries: opts.loadCarries === true }, opts.seedKey, opts.pickFreshWeek)
+    const fresh = await rebuildAgainstProfile(profile, exclusions, mesocycle, forward, { ...context, ...(opts.fromDate ? { fromDate: opts.fromDate } : {}), loadCarries: opts.loadCarries === true }, opts.seedKey, opts.pickFreshWeek, opts.before)
     let rebuilt = fresh
     if (opts.keep !== false) {
       const { keepAfterRebuild, profileForWeeks } = await import('./keep-his-lifts')

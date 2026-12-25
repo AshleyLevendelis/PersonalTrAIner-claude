@@ -6,7 +6,7 @@ import type {
 } from './types'
 import { truthfulCoachNote, mainLiftWeekChange, LOAD_UP_FIRST, LOAD_UP_AGAIN } from './week-progress-truth'
 import { mainLiftForBlock, variationNote, MAIN_LIFT_VARIATIONS } from './main-lift-variation'
-import { withinHardDayBudget, withIntervalsKept, placeLegDaysForHardSport } from './hard-days'
+import { withinHardDayBudget, withIntervalsKept, shortDaysHardOptional, placeLegDaysForHardSport } from './hard-days'
 import { getAppNow, getLocalDateString } from './dev-clock'
 import { mainLiftSlots, rampExclusion, calibrationRampScheme, type CalibrationRampKind } from './calibration-ramp'
 import { lifterContextOf, printedCeilingHolds as printedCeilingHoldsFor } from './lifter-context'
@@ -28,7 +28,9 @@ import { easyCardioOnly, hasHealthCondition, healthCautionApplies, healthConditi
 import { pregnancyExclusion, pregnancyWarning, type PregnancyReason } from './pregnancy-rules'
 import { WORKOUT_TYPE_WORDS } from './coach-voice'
 import { knownLevelOf } from './training-level'
-import { FIST_LADDER, LAST_PUSH, pushUpForBlock, tooEasyNow, tooHardYet } from './first-block'
+import { loadGuidance, printedBackstopShare } from './load-prescription'
+import { barBackNote, firstBlockStart, FIST_LADDER, ladderNote, ladderReps, LAST_PUSH, PUSH_LADDER, pushUpForBlock, RAISED_PIKE, tooEasyNow, tooHardYet } from './first-block'
+import { provenMovesOf } from './training-base'
 import { healthLeavesOut, healthRepFloor, isImpactMove } from './health-training'
 import { getGoalPolicy, restrictPhaseSequence, resolveConditioningFrequency, RECOVERY_SET_MULTIPLIER, MAIN_LIFT_REST_FLOOR_SECONDS, type GoalPolicy } from './goal-policies'
 import { HEAVY_TRACKS, activityDays, activityCountsAsLoad, reorderTracksForClassDays, effectiveRecoveryCapacity } from './concurrent-activity'
@@ -1627,16 +1629,30 @@ export function stageOlderBeginnerFilter(
 /**
  * IS THE EMPTY BAR ALREADY MORE THAN THE APP'S OWN ESTIMATE? (CSCS, the lead's.) A 50 kg beginner was pressing, rowing and
  * landmine-pressing the empty 20 kg bar for 13-15 reps in the week her dumbbell press was 2 kg a hand: the bar cannot go
- * lighter, so it is the first weight whatever she can lift. Asked of the undiscounted estimate at a first block's reps and
- * effort; a beginner only (a level not read is one), who gets the dumbbell or machine version of the same movement.
+ * lighter, so it is the first weight whatever she can lift. Asked of the undiscounted estimate at the first block's reps
+ * and effort; a beginner only (a level not read is one), who gets the dumbbell or machine version of the same movement.
+ * IN A LATER BLOCK it is asked at that block's own reps and effort, with the climb a beginner's plan prints by then
+ * (printedBackstopShare), so the bar comes back the moment she has reached it: a 52 kg woman squats it from her second
+ * block. A bar lift she has logged is never too heavy for her.
  */
-export function barTooHeavyFor(entry: ExerciseEntry, profile: UserProfile): boolean {
+export function barTooHeavyFor(entry: ExerciseEntry, profile: UserProfile, blockIndex = 0): boolean {
   if ((knownLevelOf(profile) ?? 'beginner') !== 'beginner') return false
   const mode = loadingMode(entry)
   if ((mode !== 'barbell' && mode !== 'ez_bar') || !isExternallyLoaded(entry)) return false
   // A bar lift the app has no estimate for (a landmine rotation) can only be the bar itself: not a beginner's.
   if (categorize(entry) == null) return true
-  return prescribeLoad(entry, profile, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '12-15' }).hold === 'floor'
+  if (provenMovesOf(profile).includes(entry.name)) return false
+  if (blockIndex < 1) return prescribeLoad(entry, profile, { targetRpeLabel: 'RPE 6-7', repRangeLabel: '12-15' }).hold === 'floor'
+  const phases = phaseSequenceFor(profile), phase = phases[Math.min(blockIndex, phases.length - 1)]
+  const reps = repRangeForIncomingExercise(entry, profile, { phase_label: PHASE_CONFIGS[phase].label, week_in_block: 1, is_deload: false })
+  const grown = typeof profile.weight_kg === 'number' ? { ...profile, weight_kg: profile.weight_kg * (1 + printedBackstopShare(profile)) } : profile
+  return prescribeLoad(entry, grown, { targetRpeLabel: resolveTargetRpe(phase, 'beginner', 1, false), repRangeLabel: reps ?? '8-12' }).hold === 'floor'
+}
+
+/** Is this the held squat (a goblet, dumbbells at the shoulders) a light beginner does until the bar is hers? */
+function isHeldSquat(entry: ExerciseEntry | undefined): boolean {
+  const mode = entry && isExternallyLoaded(entry) ? loadingMode(entry) : null
+  return entry?.movement_pattern === 'knee_dominant' && (mode === 'dumbbell' || mode === 'single_implement')
 }
 
 function stageFirstBlockFilter(pool: ExerciseEntry[], profile: UserProfile, blockIndex: number, trace: ConstraintTrace,
@@ -1657,10 +1673,20 @@ function stageFirstBlockFilter(pool: ExerciseEntry[], profile: UserProfile, bloc
       && meetsCapabilityRequirement(ex, profile.training_experience || 'novice') && isSkillAppropriate(ex.name, profile.training_experience || 'novice')), profile, { ...trace, skill_filtered: [] })
     result = [...result, ...off.filter(ex => !tooHardYet(profile, ex, blockIndex) && !tooEasyNow(profile, ex.name, blockIndex))]
   }
-  // The bar goes only where the movement keeps something to do it with.
-  const bar = new Set(result.filter(ex => barTooHeavyFor(ex, profile)))
+  // THE LADDER IGNORES STYLE WITH NO KIT (as the last pushes below do): a combat style tags no knee push-up, and its week was
+  // left with one press as if an injury had taken the rest.
+  if (firstBlockStart(profile) && equipmentTierFor(profile) === 'bodyweight') {
+    const ladder: readonly string[] = [...PUSH_LADDER, RAISED_PIKE]
+    result = [...result, ...beforeStyle.filter(ex => ladder.includes(ex.name) && !result.includes(ex) && !tooHardYet(profile, ex, blockIndex) && !tooEasyNow(profile, ex.name, blockIndex))]
+  }
+  // The raised pike is for a kit with no other overhead press he can do.
+  if (result.some(ex => ex.movement_pattern === 'vertical_push' && ex.mechanics_tier !== 'primer' && ex.name !== RAISED_PIKE)) result = result.filter(ex => ex.name !== RAISED_PIKE)
+  // The bar goes only where the movement keeps something to do it with: for a squat or a hinge, something with a real
+  // weight in it (a push-up or a row under a table is real work for the arms; an air squat is not a squat's).
+  const bar = new Set(result.filter(ex => barTooHeavyFor(ex, profile, blockIndex)))
   if (bar.size > 0) {
-    const left = new Set(result.filter(ex => !bar.has(ex) && ex.mechanics_tier !== 'primer').map(ex => ex.movement_pattern))
+    const legs = (ex: ExerciseEntry) => ex.movement_pattern === 'knee_dominant' || ex.movement_pattern === 'hip_hinge'
+    const left = new Set(result.filter(ex => !bar.has(ex) && ex.mechanics_tier !== 'primer' && (!legs(ex) || isExternallyLoaded(ex))).map(ex => ex.movement_pattern))
     result = result.filter(ex => !bar.has(ex) || !left.has(ex.movement_pattern) || out(ex, 'the empty bar is above this lifter\'s estimate'))
   }
   // THE LAST PUSHES (25 Dec 2026): the push-ups on the fists for sore wrists, then a still chest squeeze, each only where
@@ -4669,7 +4695,7 @@ function substituteFloorClampedIsolation(
       id: sibling.id,
       name: sibling.name,
       prescription_type: sibling.prescription_type,
-      load_guidance: `${experienceLoadGuidance} ${load.basis}`,
+      load_guidance: loadGuidance(experienceLoadGuidance, sibling, load.basis),
       suggested_load: load.display,
       suggested_load_kg: load.starting_weight_kg,
       load_source: load.load_source,
@@ -5000,7 +5026,7 @@ function rebuildExerciseForSwap(
     substitution: getSubstitution(newEntry, pool, allSelectedNames),
     intensity,
     prescription_type: newEntry.prescription_type,
-    load_guidance: isPrimer ? oldExercise.load_guidance : (assistance ? assistanceGuidance(assistance) : `${experience.load_guidance} ${load.basis}`),
+    load_guidance: isPrimer ? oldExercise.load_guidance : (assistance ? assistanceGuidance(assistance) : loadGuidance(experience.load_guidance, newEntry, load.basis)),
     // THE FOURTH SITE, and it was found by the gate rather than by reading.
     // The rotation path rebuilds a slot the same way the two generation sites
     // do, and a rule applied at three of four places is the shape that put a
@@ -5166,7 +5192,7 @@ function balanceWeeklyStructure(
       substitution: getSubstitution(entry, pool, allSelectedNames),
       intensity,
       prescription_type: entry.prescription_type,
-      load_guidance: isPrimer ? 'Stay light and controlled. This is preparation, not a working set.' : (assistance ? assistanceGuidance(assistance) : `${experience.load_guidance} ${load.basis}`),
+      load_guidance: isPrimer ? 'Stay light and controlled. This is preparation, not a working set.' : (assistance ? assistanceGuidance(assistance) : loadGuidance(experience.load_guidance, entry, load.basis)),
       // A PRIMER THAT NEEDS A BELL GETS ITS NUMBER — Ashley's ruling,
       // 18 Sep 2026, and "kept light" is half the working weight since the
       // day after. `resolveLoadFields` carries the whole reason, and carries
@@ -5797,9 +5823,12 @@ function logWeeklyBalanceDecision(message: string): void {
  * which weeks it covers.
  */
 export function pullHeavyIsPrescribed(profile: UserProfile, exclusions: string[] = []): boolean {
-  const presses = getConstrainedPool(profile, exclusions).filter(e =>
-    e.mechanics_tier !== 'primer' && (e.movement_pattern === 'horizontal_push' || e.movement_pattern === 'vertical_push'))
-  return presses.length <= 1
+  // (The push-ups on the fists are one press at two heights, 25 Dec 2026: read as two, sore wrists with no kit lost rows to
+  // balance the one press they have.)
+  const fists = new Set<string>(FIST_LADDER)
+  const presses = new Set(getConstrainedPool(profile, exclusions).filter(e =>
+    e.mechanics_tier !== 'primer' && (e.movement_pattern === 'horizontal_push' || e.movement_pattern === 'vertical_push')).map(e => (fists.has(e.name) ? FIST_LADDER[0] : e.name)))
+  return presses.size <= 1
 }
 
 function enforceWeeklyPatternBalance(
@@ -6998,16 +7027,20 @@ export function restDayForSeven(profile: Pick<UserProfile, 'training_days' | 'co
   const order = ['Sunday', 'Wednesday', 'Thursday', 'Saturday', 'Tuesday', 'Friday', 'Monday']
   return order.find(d => chosen.includes(d) && !sport.has(d)) ?? 'Sunday'
 }
-/** The profile the plan is built from: his own, with the seventh day resting. The same object under seven days. */
-function withRestDay(profile: UserProfile): UserProfile {
-  const rest = restDayForSeven(profile)
+/**
+ * The profile the plan is built from: his own, with the seventh day resting. The same object under seven days, and where low
+ * recovery rests days already; with three cardio days beside its four lifting days low recovery rests none, and the least
+ * recovered person was the only one training all seven (the review of wave 1, 25 Dec 2026).
+ */
+function withRestDay(profile: UserProfile, exclusions: string[]): UserProfile {
+  const rest = daysDroppedForRecovery(profile, exclusions).length > 0 ? null : restDayForSeven(profile)
   return rest ? { ...profile, training_days: profile.training_days.map(d => (d.day === rest ? { ...d, available: false } : d)) } : profile
 }
 
 /** The days rested for low recovery. `exclusions`: his never-again bans, so the class day is decided on the same pool
  *  generation decides it on (P3d item H); the standing list is joined in either way. */
 export function daysDroppedForRecovery(profile: UserProfile, exclusions: string[] = []): string[] {
-  // (Read from all the days he chose: low recovery's own four-day week already rests the seventh.)
+  // (Read from all the days he chose: where low recovery rests days, its own week already holds the seventh.)
   if (effectiveRecoveryCapacity(profile) !== 'low') return []
   let chosen = (profile.training_days || []).filter(d => d.available).map(d => d.day)
   const lifting = liftingDaysFor(profile, isStartingOut(profile), classSessionPossible(profile, exclusions))
@@ -7147,7 +7180,7 @@ export function trimLowRecoveryWeek(days: WorkoutDay[], profile: UserProfile, ex
 }
 
 export function generateExercisePlan(chosenProfile: UserProfile, exclusions: string[] = []): PlanResult {
-  const profile = effectiveRecoveryCapacity(chosenProfile) === 'low' ? chosenProfile : withRestDay(chosenProfile)
+  const profile = withRestDay(chosenProfile, exclusions)
   const trace: ConstraintTrace = {
     equipment_filtered: [],
     injury_filtered: [],
@@ -7380,7 +7413,7 @@ export function generateExercisePlan(chosenProfile: UserProfile, exclusions: str
         prescription_type: slot.entry.prescription_type,
         load_guidance: isPrimer
           ? 'Stay light and controlled. This is preparation, not a working set.'
-          : (assistance ? assistanceGuidance(assistance) : `${experience.load_guidance} ${load.basis}`),
+          : (assistance ? assistanceGuidance(assistance) : loadGuidance(experience.load_guidance, slot.entry, load.basis)),
         // A PRIMER THAT NEEDS A BELL GETS ITS NUMBER — Ashley's ruling,
         // 18 Sep 2026, and "kept light" is half the working weight since the
         // day after. `resolveLoadFields` carries the whole reason, and carries
@@ -9362,6 +9395,9 @@ export function carriedBlockMaxKg(c: { basisKg: number; lastBlock: number; block
   return c.basisKg * Math.pow(1 + gain, blocksOfGain)
 }
 
+/** A dumbbell or kettlebell at or under this cannot take a real step up inside a block (2 kg is a third of it or more). */
+const LIGHT_HAND_KG = 6
+
 export function generateMesocycle(
   chosenProfile: UserProfile,
   baseWorkout?: WorkoutDay[],
@@ -9381,7 +9417,7 @@ export function generateMesocycle(
    */
   planStartAt?: string | null,
 ): MesocycleWeek[] {
-  const profile = effectiveRecoveryCapacity(chosenProfile) === 'low' ? chosenProfile : withRestDay(chosenProfile)
+  const profile = withRestDay(chosenProfile, exclusions)
   // Asked once: the pool it reads does not change week to week.
   const keepPullingThisPlan = pullHeavyIsPrescribed(profile, exclusions)
   // requiredNames is only available when this function does its own base
@@ -9484,7 +9520,17 @@ export function generateMesocycle(
       basisKg: Math.max(rec.sum / rec.n, rec.floor ?? 0), lastBlock: rec.block, block: blockIndex + 1, partnerTrained,
       level: rampLifter?.experience ?? null, ceilingHolds: printedCeilingHolds(entry),
     })
-    return weightForMaxKg(maxKg, repsLabel, rpeLabel)
+    const carried = weightForMaxKg(maxKg, repsLabel, rpeLabel)
+    // A WEIGHT TOO SMALL TO STEP NEVER LEFT THE TESTING WEEK (25 Dec 2026, plans-to-nine wave 1; the lead's CSCS decision, no 2 kg
+    // stand-ins): the smallest step on a 2 kg dumbbell doubles it, so its first block climbs reps at the testing week's
+    // price, and every later block was carried from that. A 52 kg woman pressed 2 kg a hand for sixteen weeks against an
+    // estimate of 3 to 4. A new block starts such a light hand weight at the estimate itself, never past it.
+    const mode = loadingMode(entry)
+    if (carried != null && carried < LIGHT_HAND_KG && (mode === 'dumbbell' || mode === 'single_implement')) {
+      const fresh = prescribeLoad(entry, profile, { targetRpeLabel: rpeLabel, repRangeLabel: repsLabel, quietTableCeiling: true }).starting_weight_kg
+      if (fresh != null && fresh > carried && fresh <= LIGHT_HAND_KG) return fresh
+    }
+    return carried
   }
 
   // Whether this trainee may skip the calibration week.
@@ -9693,7 +9739,12 @@ export function generateMesocycle(
         // whole plan" (16 Nov) as the variation by level does.
         const climbed = blockIndex > 0 ? pushUpForBlock(profile, ex.name, blockIndex) : null
         const climbs = climbed && !usedNamesThisDay.has(climbed) && ladderPool.some(e => e.name === climbed) && !day.exercises.some((o, i) => i !== exIdx && o.name === climbed) ? climbed : null
-        const rotatedPlain = climbs ?? (baseTiers[exIdx] === 'main'
+        // ...AND THE BAR COMES BACK (barTooHeavyFor): a light beginner's held squat becomes the barbell squat at the block she
+        // has reached the empty bar, the day's first one only.
+        const barBack = blockIndex > 0 && isHeldSquat(findEntry(ex.name)) && blockPool.some(e => e.name === 'Barbell Squats') && !pool.some(e => e.name === 'Barbell Squats')
+          && !usedNamesThisDay.has('Barbell Squats') && !day.exercises.some(o => o.name === 'Barbell Squats') ? 'Barbell Squats' : null
+        const stepUp = climbs ?? barBack
+        const rotatedPlain = stepUp ?? (baseTiers[exIdx] === 'main'
           ? mainLiftForBlock(ex.name, profile.training_experience, blockIndex,
             // ...and never the same movement twice on the day (isGenuineDuplicate, the selector's and the scorer's line;
             // B5c, 12 Dec 2026: Chin-Ups beside the day's Pull-Up Negatives is one bar pull twice, while the catalogue files
@@ -9774,7 +9825,7 @@ export function generateMesocycle(
         // A MAIN LIFT'S VARIATION keeps the main slot's own prescription (its reps, sets and rest: the block's main-lift
         // work), with its own identity and a line saying why; its weight is priced fresh for the new lift (its own
         // estimate, and on the card a find-your-weight session, as any lift he has not done).
-        if (baseTiers[exIdx] === 'main') {
+        if (baseTiers[exIdx] === 'main' && rotated !== stepUp) {
           const v = findEntry(rotated)
           return { ...ex, id: v?.id ?? getExerciseId(rotated), name: rotated, ramp_up: carryRampUp(ex.ramp_up, ex.name, rotated, v), selection_note: variationNote(rotated, ex.name) }
         }
@@ -9801,7 +9852,8 @@ export function generateMesocycle(
           // at week-1 generation and says nothing true about `rotated`. Same
           // stale-identity bug as substituteFloorClampedIsolation/
           // rebuildExerciseForSwap.
-          selection_note: undefined,
+          selection_note: rotated === stepUp ? (rotated === barBack ? barBackNote(ex.name) : ladderNote(rotated, ex.name)) : undefined,
+          ...(rotated === barBack && newEntry ? { tier: mapTier(newEntry.mechanics_tier) } : {}),
         }
       })
       return { ...day, exercises }
@@ -10311,7 +10363,8 @@ export function generateMesocycle(
           } else {
             // MOVEMENT PREP IS NOT PERIODISED: a warm-up drill keeps its base reps in every block and week
             // (movementPrepReps), as a warm-up hold above keeps its base seconds.
-            reps = isPrimer ? baseReps : shiftReps(phaseReps, rampSteps, repFloor)
+            // A PUSH-UP ON HIS LADDER CLIMBS ITS OWN REPS (first-block.ts ladderReps): one thing gets harder at a time.
+            reps = isPrimer ? baseReps : (dbEntry && ladderReps(profile, dbEntry.name, blockIndex, w, isDeload)) ?? shiftReps(phaseReps, rampSteps, repFloor)
             restForWeek = adjustRest(ex.rest, restShift)
           }
 
@@ -10923,7 +10976,7 @@ export function generateMesocycle(
                     ? addedLoad.basis
                     // HELD AT THE ESTIMATE, SAID SO (his 3 Dec 2026 "Never past it, ask for a set"): a week whose reps were
                     // bought at the held weight is priced through the pin, whose own basis says nothing of the hold.
-                    : (load ? `${expConfig.load_guidance} ${naturalHold === 'ceiling' && !isDeload ? ESTIMATE_CEILING_BASIS : load.basis}` : ex.load_guidance)),
+                    : (load ? loadGuidance(expConfig.load_guidance, dbEntry, naturalHold === 'ceiling' && !isDeload ? ESTIMATE_CEILING_BASIS : load.basis) : ex.load_guidance)),
             suggested_load: load ? load.display : ex.suggested_load,
             suggested_load_kg: load ? load.starting_weight_kg : ex.suggested_load_kg,
             load_source: load ? load.load_source : ex.load_source,
@@ -11684,7 +11737,9 @@ export function generateMesocycle(
         if (typePool) days.splice(0, days.length, ...withWorkoutTypes(days, profile, { weekInBlock: w, blockIndex, isDeload, isCalibrationWeek, pool: typePool, classDay: typeClassDay }))
         // THE WEEK'S HARD DAYS (hard-days.ts, B5, the rulebook's C6): at most three, never two in a row; only the hard
         // cardio and conditioning the app added is eased, never his lifting or his sport. Last, after every session exists.
-        days.splice(0, days.length, ...withIntervalsKept([...days], withinHardDayBudget(days, profile.concurrent_activities, isDeload), profile.concurrent_activities, isDeload))
+        const capSeconds = getSessionMaximumSeconds(profile.session_duration_preference || '45-60')
+        const kept = withIntervalsKept([...days], withinHardDayBudget(days, profile.concurrent_activities, isDeload), profile.concurrent_activities, isDeload, capSeconds)
+        days.splice(0, days.length, ...(profile.session_duration_preference === '20-30' ? shortDaysHardOptional(kept, capSeconds) : kept))
       }
       // THE RAMP ITSELF, stamped last on the week as it ships (after every pass that adds, trims or moves a lift), on the
       // main lifts that are still the day's main lifts. A 20-30 minute session keeps its usual build-up (rule 6).

@@ -134,7 +134,7 @@ export function cardioDaysAnswerLines(profile: AdviceProfile, said: string): str
   if (a.recommended === 0) {
     lines.push(`You train ${a.trainingDays} day${a.trainingDays === 1 ? '' : 's'} a week and lifting keeps at least two, so I wouldn't take a lifting day for it; train one more day a week and that day can be easy cardio.`)
   } else {
-    const shape = a.intervalsAllowed && a.recommended >= 2 ? ': one steady, one intervals' : ', all easy'
+    const shape = a.intervalsAllowed && a.recommended >= 2 ? ': one steady, one intervals' : easyCardioOnly(profile) ? ', all easy to start with; the harder rounds come in after a few steady weeks' : ', all easy'
     lines.push(`For your week I'd make ${a.recommended === a.wanted ? days(a.recommended) : `${days(a.recommended)} (lifting keeps the other ${a.trainingDays - a.recommended})`} a week of ${EASY_SPAN}${shape}. They come out of your ${a.trainingDays} training days, so your week gets no longer.`)
   }
   lines.push(`Easy means you could hold a conversation the whole way: the talk test, no heart rate numbers needed.${hasHealthCondition(profile) ? ' With your health settings the effort stays comfortable, as it does now.' : ''}`)

@@ -24,6 +24,7 @@
 import type { ConcurrentActivity, PlannedActivity, RecommendedCardio, WorkoutDay } from './types'
 import { activityCountsAsLoad, activityDays } from './concurrent-activity'
 import { getExerciseEntry } from './exercise-db'
+import { estimateRequiredDaySeconds, yieldFillerTo } from './session-duration'
 import { easedFormat, formatActivity, formatHow, formatRounds, formatStations } from './training-format'
 import { CLASS_DAY_LIFT_WORDS } from './coach-voice'
 // A run's activity names (running.ts RUN_ACTIVITY and its walk-run), read here by name because running.ts imports
@@ -167,39 +168,74 @@ export function withinHardDayBudget(days: WorkoutDay[], activities: readonly Con
   return out
 }
 
+/** Fewer rounds than this, or minutes, is not an interval session. */
+const MIN_FINISHER_ROUNDS = 4
+const MIN_FINISHER_MINUTES = 6
+const FINISHER_LINE = 'A short hard finisher on your leg day: keeping the hard work together leaves the days between easy.'
+const OPTIONAL_LINE = 'Optional, on your leg day: extra if you have the time and the legs for it. The week is complete without it.'
+
 /**
  * THE WEEK'S HARD INTERVALS ARE KEPT IN A LOADING WEEK (25 Dec 2026, plans-to-nine wave 1; CSCS, the lead's). Where the
- * budget eased his interval day (or the goal's hard circuit) and left the week no hard cardio at all (heavy legs on the days either side), the rounds
- * go on a heavy-leg day as a session of their own, and the cardio day stays easy: hard work kept together adds no hard
- * day (the high-low model, and what his HIIT picks already do, workout-types.ts). Never on a hard sport day, never with
- * two or more hard sport days (the sport is the hard conditioning), never in a lighter week.
+ * budget eased his interval day (or the goal's hard circuit) and left the week no hard cardio at all (heavy legs on the days
+ * either side), the rounds go on a heavy-leg day, and the cardio day stays easy: hard work kept together adds no hard day
+ * (the high-low model, and what his HIIT picks already do, workout-types.ts). Never on a hard sport day, never with two or
+ * more hard sport days (the sport is the hard conditioning), never in a lighter week.
+ *
+ * INSIDE THE TIME HE ASKED FOR (`capSeconds`, the most his session may last; the review of wave 1, 25 Dec 2026): they came as
+ * a required session of their own, so a 20-30 minute person was given 51 to 55 minutes on one day. Now as many rounds as
+ * fit after the lifting, as the session's finisher, the optional mobility giving way first; where not even four do, the whole session stays
+ * on that day as an OPTIONAL one, labelled so and never owed.
  */
-export function withIntervalsKept(planned: readonly WorkoutDay[], budgeted: WorkoutDay[], activities: readonly ConcurrentActivity[] | null | undefined, isDeload = false): WorkoutDay[] {
+export function withIntervalsKept(planned: readonly WorkoutDay[], budgeted: WorkoutDay[], activities: readonly ConcurrentActivity[] | null | undefined, isDeload: boolean, capSeconds: number): WorkoutDay[] {
   const sport = hardSportDays(activities)
   if (isDeload || sport.size >= 2 || budgeted.some(d => addedHard(d))) return budgeted
   const from = planned.find(d => addedHard(d) !== null && !d.plannedActivity?.format && !d.recommendedCardio?.format)
   if (!from) return budgeted
   const hosts = budgeted.filter(d => isHeavyLegDay(d) && !sport.has(dayIndex(d.day)))
-  // A leg day with no conditioning of its own first (a block after the lifting, or a cardio machine in it), then the one
-  // with the least lifting.
-  const sets = (d: WorkoutDay) => d.exercises.reduce((n, e) => n + (e.sets ?? 0), 0)
-  const has = (d: WorkoutDay) => Number((!!d.recommendedCardio && !d.recommendedCardio.is_filler) || d.exercises.some(e => getExerciseEntry(e.name)?.movement_pattern === 'cardio'))
-  const host = [...hosts].sort((a, b) => has(a) - has(b) || sets(a) - sets(b) || dayIndex(a.day) - dayIndex(b.day))[0]
-  if (!host) return budgeted
-  const kept = 'A session of its own on your leg day: keeping the hard work together leaves the days between easy.'
   const p = addedHard(from) === 'planned' ? from.plannedActivity! : null
   if (p && !p.rounds) return budgeted
-  const rounds: RecommendedCardio = p
-    ? { activity: `Cardio intervals — ${p.rounds!.rounds} rounds of ${p.rounds!.workSeconds}s hard / ${p.rounds!.restSeconds}s easy`,
-        duration: p.duration, targetRpe: p.targetRpe ?? HARD_SESSION_RPE, timing: 'independent_session', reason: `${p.reason} ${kept}` }
-    : { ...from.recommendedCardio!, timing: 'independent_session', reason: kept }
+  /** The day's required work without any conditioning of its own, and the minutes left after it. */
+  const room = (d: WorkoutDay) => Math.floor((capSeconds - estimateRequiredDaySeconds({ ...d, recommendedCardio: undefined })) / 60)
+  const finisher = (d: WorkoutDay): RecommendedCardio | null => {
+    if (!p) return from.recommendedCardio!.duration <= room(d) ? { ...from.recommendedCardio!, timing: 'post_session', reason: FINISHER_LINE } : null
+    const each = p.rounds!.workSeconds + p.rounds!.restSeconds
+    const n = Math.min(p.rounds!.rounds, Math.floor(room(d) * 60 / each)), minutes = Math.ceil(n * each / 60)
+    return n >= MIN_FINISHER_ROUNDS && minutes >= MIN_FINISHER_MINUTES ? { activity: intervalsName(n, p.rounds!), duration: minutes, targetRpe: p.targetRpe ?? HARD_SESSION_RPE, timing: 'post_session', reason: FINISHER_LINE } : null
+  }
+  // A leg day with no conditioning of its own first (a block after the lifting, or a cardio machine in it), then one the
+  // rounds fit on, then the one with the least lifting.
+  const sets = (d: WorkoutDay) => d.exercises.reduce((n, e) => n + (e.sets ?? 0), 0)
+  const has = (d: WorkoutDay) => Number((!!d.recommendedCardio && !d.recommendedCardio.is_filler) || d.exercises.some(e => getExerciseEntry(e.name)?.movement_pattern === 'cardio'))
+  const host = [...hosts].sort((a, b) => has(a) - has(b) || Number(!finisher(a)) - Number(!finisher(b)) || sets(a) - sets(b) || dayIndex(a.day) - dayIndex(b.day))[0]
+  if (!host) return budgeted
+  const fits = finisher(host)
+  // An optional extra never takes the place of conditioning the day already asks for.
+  if (!fits && has(host) === 1) return budgeted
+  const rounds: RecommendedCardio = fits ?? { ...(p
+    ? { activity: intervalsName(p.rounds!.rounds, p.rounds!), duration: p.duration, targetRpe: p.targetRpe ?? HARD_SESSION_RPE }
+    : { ...from.recommendedCardio! }), timing: 'independent_session', is_filler: true, reason: OPTIONAL_LINE }
   // Nothing the week held is lost, and no session is added to it: the leg day's optional close-out moves to its own field
   // (as every short day with cardio has it), and the goal's own block, moved here, leaves an OPTIONAL easy one behind.
   const closeOut = host.recommendedCardio?.is_filler && !host.mobilityFiller
     ? { ...host.recommendedCardio, activity: 'Mobility & Movement Prep Flow', targetRpe: 2 } : host.mobilityFiller
-  const moved = !p && has(host) === 0
-  return budgeted.map(d => (d === host ? { ...withConditioning(d, rounds), ...(closeOut ? { mobilityFiller: closeOut } : {}) }
+  const moved = !p && !!fits && has(host) === 0
+  return budgeted.map(d => (d === host ? yieldFillerTo({ ...withConditioning(d, rounds), ...(closeOut ? { mobilityFiller: closeOut } : {}) }, capSeconds)
     : moved && d.day === from.day && d.recommendedCardio ? { ...d, recommendedCardio: { ...d.recommendedCardio, is_filler: true } } : d))
+}
+const intervalsName = (n: number, r: { workSeconds: number; restSeconds: number }) => `Cardio intervals — ${n} rounds of ${r.workSeconds}s hard / ${r.restSeconds}s easy`
+
+/**
+ * TWENTY TO THIRTY MINUTES IS THE WHOLE DAY (25 Dec 2026, the lead's CSCS decision): a hard session set apart from the lifting on
+ * the same day (the goal's conditioning day, a HIIT he picked on his leg day) is optional and says so where the two together pass
+ * the time he asked for. Longer sessions keep it as it was.
+ */
+export function shortDaysHardOptional(days: WorkoutDay[], capSeconds: number): WorkoutDay[] {
+  return days.map(d => {
+    const c = d.recommendedCardio
+    if (!c || c.is_filler || c.timing !== 'independent_session' || !hardSession(c) || d.exercises.length === 0) return d
+    if (estimateRequiredDaySeconds(d) + c.duration * 60 <= capSeconds) return d
+    return { ...d, recommendedCardio: { ...c, is_filler: true, reason: `${c.reason} Optional: your session already fills the time you asked for.`.trim() } }
+  })
 }
 
 /**

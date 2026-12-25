@@ -20,6 +20,7 @@
 // ---------------------------------------------------------------------------
 
 import { allergiesOf, allergyRestrictions } from './allergies'
+import { trainingBaseOf } from './training-base'
 
 export const HEALTH_CONDITION_OPTIONS: { value: string; icon: string; label: string }[] = [
   { value: 'high_blood_pressure', icon: '🩺', label: 'High blood pressure' },
@@ -83,11 +84,11 @@ export const CARDIO_BASE_WEEKS = 4
 
 /**
  * EASY, STEADY CARDIO ONLY (docs/plans/plans-to-nine.md wave 1; the lead's CSCS decision, 25 Dec 2026): a condition ticked
- * or a list not read, and fewer than CARDIO_BASE_WEEKS of logged weeks. `training_base_weeks` is worked out from the logs
- * by the rebuild road (training-base.ts); absent is not known, which is easy.
+ * or a list not read, and fewer than CARDIO_BASE_WEEKS of logged weeks (training-base.ts trainingBaseOf, the one place
+ * every road and the coach read it from; not known is easy).
  */
-export function easyCardioOnly(profile: { health_conditions?: readonly string[] | null; training_base_weeks?: number } | null | undefined): boolean {
-  return healthCautionApplies(profile) && (profile?.training_base_weeks ?? 0) < CARDIO_BASE_WEEKS
+export function easyCardioOnly(profile: { id?: string; health_conditions?: readonly string[] | null; training_base_weeks?: number } | null | undefined): boolean {
+  return healthCautionApplies(profile) && trainingBaseOf(profile) < CARDIO_BASE_WEEKS
 }
 
 /** Pregnant (the "Pregnant" tap, or said in setup): the plan's pregnancy rules and the held calorie target read this. */

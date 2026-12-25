@@ -523,7 +523,7 @@ export async function stopsOnKeptDays(
   keptDay: (dayName: string) => boolean,
   profile: UserProfile,
   weeks: readonly MesocycleWeek[],
-  opts: Pick<KeepOptions, 'exclusions' | 'planCreatedAt'>,
+  opts: Pick<KeepOptions, 'exclusions' | 'planCreatedAt' | 'before'>,
   planCalibrates: boolean,
 ): Promise<MesocycleWeek> {
   // A near-copy or machine version he chose is judged as itself (hardStopFor), so the table is loaded first.
@@ -534,7 +534,7 @@ export async function stopsOnKeptDays(
   let w = (await bringBackStandIns(week, keptDay, profile, weeks, opts, planCalibrates)).week
   for (const day of w.days) {
     if (!keptDay(day.day) || day.exercises.length === 0) continue
-    const stays = (e: Exercise) => allowed(profile, week.week_number, e.name) || hisOwnPick(e, reason(profile, week.week_number, e.name))
+    const stays = (e: Exercise) => allowed(profile, week.week_number, e.name) || hisOwnPick(e, reason(profile, week.week_number, e.name), opts.before)
     if (day.exercises.every(stays)) continue
     let exercises = [...day.exercises]
     for (let i = 0; i < exercises.length; i++) {

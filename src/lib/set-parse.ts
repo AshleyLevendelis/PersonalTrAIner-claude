@@ -6,7 +6,7 @@
 // imperative-classifier.ts.
 // ---------------------------------------------------------------------------
 
-import { EXERCISE_DATABASE, getExerciseEntry, searchExerciseCatalog, slugifyExerciseName, type ExerciseEntry } from './exercise-db'
+import { EXERCISE_DATABASE, entryByPlainName, getExerciseEntry, searchExerciseCatalog, slugifyExerciseName, type ExerciseEntry } from './exercise-db'
 import { isExternallyLoaded } from './load-prescription'
 import { effortFromWords, EFFORTS, type EffortKey } from './cardio-effort'
 import { exerciseAliasFor, normaliseAliasPhrase } from './exercise-aliases'
@@ -384,6 +384,12 @@ export function resolveExerciseName(phrase: string, todaysPlanExerciseNames: str
     if (EXERCISE_DATABASE.includes(singularEntry)) return { resolution: 'resolved', exerciseId: singularEntry.id, exerciseName: singularEntry.name, via: 'exact' }
     return { resolution: 'ambiguous', candidates: [singularEntry] }
   }
+
+  // THE WHOLE NAME, WRITTEN ANOTHER WAY (25 Dec 2026): "incline push-up", "wall pushup". Certain, because every word is there and
+  // no other catalogue name reads the same; the substring search below had begun to ask "which one?" about a version done
+  // on the fists that he has never been shown.
+  const plain = entryByPlainName(trimmed)
+  if (plain) return { resolution: 'resolved', exerciseId: plain.id, exerciseName: plain.name, via: 'exact' }
 
   // Global search (prefix/substring). A hit is CERTAIN only when the words
   // name it (isCertainCatalogueMatch); anything else is OFFERED, never

@@ -27,6 +27,8 @@ export const STOP_WORDS = {
   healthJumpKept: (name: string, why: string) => `${name} is a jumping move. ${why} It's in because you asked for it.`,
   buildUpTo: (name: string) => `${name} is one to build up to, so I won't put it in yet.`,
   buildUpToKept: (name: string) => `${name} is one to build up to. It's in because you asked for it; stop a rep or two early.`,
+  emptyBarKept: (name: string) => `${name} starts at the empty bar, 20 kg, which is more than your plan would start you with. It's in because you asked for it; stop the set early if it feels heavy.`,
+  hardCardioKept: (name: string) => `${name} is hard cardio, and your plan starts with easy, steady work for a few weeks first. It's in because you asked for it; keep it at a pace where you can still talk.`,
   olderJumpKept: (name: string) => `${name} has a jump with a landing, which your plan leaves out from 65. It's in because you asked for it; land softly.`,
 }
 const W = STOP_WORDS
@@ -49,7 +51,7 @@ export function designerStop(profile: UserProfile, exclusions: readonly string[]
  * from 65 no jump with a landing, and a beginner from 60's safer list (no technique, barbell, hanging or jumping lift).
  * A design treats both as stops (designerStop).
  */
-export function designerStopParts(profile: UserProfile, exclusions: readonly string[], date: string): { hard: (entry: ExerciseEntry) => string | null; advice: (entry: ExerciseEntry) => { left: string; kept: string } | null } {
+export function designerStopParts(profile: UserProfile, exclusions: readonly string[], date: string, /** The plan block he is in (0 = the first): what his own list is measured against. */ block = 0): { hard: (entry: ExerciseEntry) => string | null; advice: (entry: ExerciseEntry) => { left: string; kept: string } | null } {
   const known = injuriesKnown(profile)
   const unplaced = !known || partitionInjuries([...(profile.injuries ?? [])]).unrecognised.length > 0
   // THE LEVEL AS THE APP KNOWS IT (the lead's second review, L1): a level not read is the beginner tier, here as in the
@@ -74,7 +76,7 @@ export function designerStopParts(profile: UserProfile, exclusions: readonly str
         return { left: W.healthJump(entry.name, said), kept: W.healthJumpKept(entry.name, said) }
       }
       // DOABLE NOW (first-block.ts): a design starts where a new plan would.
-      if (tooHardYet(asKnown, entry)) return { left: W.buildUpTo(entry.name), kept: W.buildUpToKept(entry.name) }
+      if (tooHardYet(asKnown, entry, block)) return { left: W.buildUpTo(entry.name), kept: W.buildUpToKept(entry.name) }
       // A BEGINNER FROM 60 (or a pregnant beginner) GETS THE SAFER LIST (21 Nov 2026, older-beginner.ts; the lead's
       // review M7: the designer had no such stop, so a 62-year-old beginner's design could hold a barbell or a hang).
       const why = beginnerSafeguardExclusion(asKnown, entry)

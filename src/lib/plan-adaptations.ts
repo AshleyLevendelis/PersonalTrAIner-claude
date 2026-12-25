@@ -13,6 +13,7 @@ import { withinHardDayBudget } from './hard-days'
 import { latePregnancyHold, holdLatePregnancyWeeks, type LatePregnancyHold } from './late-pregnancy-hold'
 import { REBUILD_READ_FAILED } from './rebuild-guards'
 import { runningStartWeek } from './running'
+import { withTrainingBase } from './training-base'
 import type { MesocycleWeek, Exercise, UserProfile, EquipmentAccess, WorkoutDay } from './types'
 import { getExerciseEntry, isContraindicatedFor, dayLiftPatterns } from './exercise-db'
 import { getFlaggedJoints, isEquipmentAllowed, isLegPattern, isLegDay, withCompoundPlaced } from './exercise-plan'
@@ -759,7 +760,7 @@ export async function rebuildForInjury(params: RebuildForInjuryParams): Promise<
  * than hidden.
  */
 export async function rebuildAgainstProfile(
-  clone: UserProfile,
+  given: UserProfile,
   exclusions: string[],
   mesocycle: MesocycleWeek[],
   weekNumbers: number[] | undefined,
@@ -786,10 +787,14 @@ export async function rebuildAgainstProfile(
    * (his place in the plan is kept; only the content changes). Opt-in, so no other road changes.
    */
   pickFreshWeek?: (original: MesocycleWeek, fresh: MesocycleWeek[], index: number) => MesocycleWeek | undefined,
+  /** The profile before the change this rebuild is for: a pick of his from before a health tick is asked again (hisOwnPick). */
+  before?: UserProfile,
 ): Promise<MesocycleWeek[]> {
   // R3 (the lead, 11 Dec 2026): NEVER PLANNED ON A FAILED READ. Every rebuild road comes through here, so one refusal
   // covers them all; each caller already says a rebuild that throws did not happen.
   if (context.readFailed) throw new Error(REBUILD_READ_FAILED)
+  // His logged weeks ride on the profile for every step below, generation and the kept days alike (withTrainingBase).
+  const clone = withTrainingBase(given, context.trainingBaseWeeks)
   const targetWeeks = weekNumbers ? new Set(weekNumbers) : null
   const { generateExercisePlan, generateMesocycle, setRandomSource, resetRandomSource } = await import('./exercise-plan')
   const { seededRngFromKey } = await import('./seeded-random')
@@ -802,7 +807,7 @@ export async function rebuildAgainstProfile(
   // (planWeekStartDate), as every edit does: the from-28-weeks swaps per block, the weight hold and the lower effort are
   // each judged on the week's real date.
   const generate = (againstProfile: UserProfile): MesocycleWeek[] => {
-    const against: UserProfile = { ...againstProfile, running_start_week: runningStart, training_base_weeks: context.trainingBaseWeeks }
+    const against: UserProfile = { ...againstProfile, running_start_week: runningStart }
     // Both generate* calls are synchronous, so the seeded window never spans an
     // await and cannot leak into unrelated generation happening elsewhere.
     if (seedKey) setRandomSource(seededRngFromKey(seedKey))
@@ -861,7 +866,7 @@ export async function rebuildAgainstProfile(
     const stops = async (w: MesocycleWeek) => {
       if (!dayNames.some(keptOpen)) return w
       const { stopsOnKeptDays } = await import('./keep-his-lifts')
-      return stopsOnKeptDays(w, keptOpen, weekProfile, mesocycle, { exclusions, planCreatedAt: context.calendar.planCreatedAt }, calibrates(mesocycle))
+      return stopsOnKeptDays(w, keptOpen, weekProfile, mesocycle, { exclusions, planCreatedAt: context.calendar.planCreatedAt, before }, calibrates(mesocycle))
     }
     if (!dayNames.some(mayChange)) return stops(original)
     const identity = {
@@ -874,7 +879,7 @@ export async function rebuildAgainstProfile(
     const spliced = keepDays(original, restoreDisplacedSessions(original, identity, mayChange), mayChange)
     // THE WEEK'S HARD DAYS ON THE SPLICED WEEK (B5e, the lead's review F6): fresh days beside his kept ones can put the
     // app's hard cardio next to a kept heavy leg day; only the days this rebuild may change are eased.
-    const settled = await stops(await carryHerChoices(original, spliced, weekProfile, exclusions, mayChange, calibrates(mesocycle), context.loadCarries === true, hold))
+    const settled = await stops(await carryHerChoices(original, spliced, weekProfile, exclusions, mayChange, calibrates(mesocycle), context.loadCarries === true, hold, { weeks: mesocycle, planCreatedAt: context.calendar.planCreatedAt, before }))
     const days = withinHardDayBudget(settled.days, weekProfile.concurrent_activities, !!settled.is_deload, mayChange)
     return days.every((d, j) => d === settled.days[j]) ? settled : { ...settled, days }
   })), clone, hold, (weekNumber, day) => context.isProtected(weekNumber, day) || beforeStart(weekNumber, day))
@@ -903,9 +908,14 @@ async function carryHerChoices(
   planCalibrates: boolean,
   loadCarries: boolean,
   hold: LatePregnancyHold | null,
+  plan: { weeks: readonly MesocycleWeek[]; planCreatedAt: string | undefined; before?: UserProfile },
 ): Promise<MesocycleWeek> {
   const { patchBlockFromLiftedKg } = await import('./beat-target-offer')
-  const { loadRuleApplies, earnedMainKg, carriedMark } = await import('./keep-his-lifts')
+  const { loadRuleApplies, earnedMainKg, carriedMark, hardStopFor, hisOwnPick } = await import('./keep-his-lifts')
+  // HIS SWAP IS JUDGED BY HIS HARD STOPS, never by what the app would pick (his 28 Nov ruling; the review of wave 1, 25 Dec
+  // 2026): the first-block pool holds no floor push-up for a beginner, and a goal change dropped the one he had chosen.
+  const stop = hardStopFor(plan.weeks, { exclusions, planCreatedAt: plan.planCreatedAt })
+  const mayReturn = (row: Pick<Exercise, 'swapped_for'>, name: string) => { const why = stop(profile, next.week_number, name); return why === null || hisOwnPick(row, why, plan.before) }
   const lower = (n: string) => n.toLowerCase()
   const swaps = new Map<string, string>()
   const earned = new Map<string, { kg: number; reps: string; row: Exercise }>()
@@ -929,9 +939,9 @@ async function carryHerChoices(
       const slot = current.exercises[exIndex]
       const herChoice = swaps.get(lower(slot.name))
       if (herChoice && !banned.has(lower(herChoice)) && !current.exercises.some(e => lower(e.name) === lower(herChoice))) {
-        const allowed = getReplacementCandidates(slot.name, profile, exclusions, undefined, dayLiftPatterns(current.exercises.map(e => e.name))).find(c => lower(c.exercise.name) === lower(herChoice))
-        if (allowed) {
-          const replaced: Exercise = { ...(await buildReplacementSlot(slot, allowed.exercise, profile, week, isMainLiftSlot(slot), planCalibrates, undefined, hold)), swapped_for: slot.name }
+        const choice = getExerciseEntry(herChoice)
+        if (choice && !choice.retired && mayReturn({ swapped_for: slot.name }, herChoice)) {
+          const replaced: Exercise = { ...(await buildReplacementSlot(slot, choice, profile, week, isMainLiftSlot(slot), planCalibrates, undefined, hold)), swapped_for: slot.name }
           // Placed by the one rule (withCompoundPlaced), so a rebuild replaying his swap keeps the press with the
           // compounds. It only ever moves EARLIER, so no slot after this one shifts and the loop skips none.
           const placed = withCompoundPlaced(clearOrphanedSupersetLabels(current.exercises.map((e, i) => (i === exIndex ? replaced : e))), exIndex, slot.name)

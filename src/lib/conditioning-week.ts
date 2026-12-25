@@ -95,7 +95,7 @@ export function conditioningWeekFor(profile: P, shape: WeekDayShape[], sportSaid
   const ranked = [...free].sort((a, b) => Number(hardDay(at(idx(a) - 1))) - Number(hardDay(at(idx(b) - 1))) || idx(a) - idx(b))
   const sessions: ConditioningSession[] = []
   if (!daysUnknown) {
-    let noHardBecause: string | null = hardSessions >= 2 ? `your ${hardSessions} ${sport} sessions are the hard part of the week` : cautious || easyCardioOnly(profile) ? 'easy work builds the base first while you are new to this or recovering slowly' : null
+    let noHardBecause: string | null = hardSessions >= 2 ? `your ${hardSessions} ${sport} sessions are the hard part of the week` : cautious ? 'easy work builds the base first while you are new to this or recovering slowly' : easyCardioOnly(profile) ? 'a few steady weeks come first, then the harder rounds' : null
     // THE EASY BASE FIRST (80/20): it takes the best free days; a hard session only gets a day that is left.
     const easyDays = ranked
     // Spread: never two easy days back to back when another free day will do.

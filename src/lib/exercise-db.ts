@@ -1,7 +1,7 @@
 import { TrainingStyle, type TrainingExperience } from './types'
 import { isRegressionFor } from './periodization'
 import { MACHINE_VERSIONS } from './exercise-machine-versions'
-import { exerciseAliasFor, SEARCH_WORDS } from './exercise-aliases'
+import { exerciseAliasFor, plainNameKey, SEARCH_WORDS } from './exercise-aliases'
 
 export type MovementPattern =
   | 'horizontal_push'
@@ -5409,6 +5409,28 @@ export const EXERCISE_DATABASE: ExerciseEntry[] = [
     unilateral: false,
     avg_duration_seconds: 32,
   },
+  // THE OVERHEAD PUSH A NEW TRAINEE CAN DO (25 Dec 2026, plans-to-nine wave 1; first-block.ts RAISED_PIKE). The full pike push-up
+  // was the only overhead press with no kit, and it is too hard for a beginner; leaving it out left the week without its
+  // pressing day. With the hands up on a worktop most of the weight stays on the feet, and the angle trains the same lift.
+  {
+    name: 'Pike Push-Ups (Hands Raised)',
+    id: 'pike-push-ups-hands-raised',
+    movement_pattern: 'vertical_push',
+    mechanics_tier: 'tier2_compound',
+    prescription_type: 'reps',
+    angle_vector: 'vertical',
+    primary_muscles: ['shoulders', 'triceps'],
+    secondary_muscles: ['upper chest', 'upper traps', 'core'],
+    equipment: ['bodyweight'],
+    joint_stress: 'low',
+    form_cues: ['Hands on a sturdy worktop or table, feet back, hips bent and high', 'Lower your head towards your hands, only as far as you control', 'Press back up until the arms are straight, hips staying high', 'Walk the feet back to make it easier; use a lower surface to make it harder'],
+    coach_note_swap: 'An overhead press with no kit, with most of your weight still on your feet.',
+    loads_joints: ['shoulder', 'elbow', 'wrist'],
+    style_tags: ['functional', 'bodybuilding', 'combat', 'hybrid'],
+    substitution_group: 'overhead_press',
+    unilateral: false,
+    avg_duration_seconds: 34,
+  },
   {
     name: 'Pike Push-Ups',
     id: 'pike-push-ups',
@@ -7556,6 +7578,13 @@ export function isGenuineDuplicate(a: ExerciseEntry, b: ExerciseEntry): boolean 
     getMovementFamily(a) === getMovementFamily(b) &&
     a.angle_vector === b.angle_vector &&
     a.equipment.some(eq => b.equipment.includes(eq))
+}
+
+/** The one live catalogue exercise whose whole name these words are, however typed (plainNameKey), or undefined. */
+export function entryByPlainName(phrase: string): ExerciseEntry | undefined {
+  const key = plainNameKey(phrase)
+  const hits = key ? EXERCISE_DATABASE.filter(e => !e.retired && plainNameKey(e.name) === key) : []
+  return hits.length === 1 ? hits[0] : undefined
 }
 
 /**

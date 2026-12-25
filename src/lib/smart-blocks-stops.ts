@@ -13,6 +13,7 @@
 //      other days, and a day trained or gone by is never moved;
 //   3. the stated ceilings (ceiling-reconcile.ts repriceOverCeiling): a copied weight over what he said he can load is
 //      re-priced through prescribeLoad, where every clamp lives;
+//   and the health tick's own dose (mesocycle-edit.ts healthDoseOnWeek): no set under its rep floor or over its effort;
 //   4. the late-pregnancy hold (late-pregnancy-hold.ts) over the finished plan, only on the days written.
 // Pregnancy also keeps every offer quiet (smart-blocks.ts quietReason): steps 1 and 4 are the second lock, not the first.
 // ---------------------------------------------------------------------------
@@ -20,6 +21,7 @@
 import type { MesocycleWeek, UserProfile } from './types'
 import type { PlanEditContext } from './plan-adaptations'
 import type { DayGuard } from './smart-blocks-apply'
+import { withTrainingBase } from './training-base'
 
 export interface StopsInput {
   profile: UserProfile
@@ -33,10 +35,10 @@ export interface StopsInput {
 }
 
 export async function holdHardStops(weeks: MesocycleWeek[], written: DayGuard, o: StopsInput): Promise<MesocycleWeek[]> {
-  const [{ stopsOnKeptDays, profileForWeeks }, { calibrates }, { settleWeek }, { repriceOverCeiling }, { latePregnancyHold, holdLatePregnancyWeeks }] = await Promise.all([
+  const [{ stopsOnKeptDays, profileForWeeks }, { calibrates, healthDoseOnWeek }, { settleWeek }, { repriceOverCeiling }, { latePregnancyHold, holdLatePregnancyWeeks }] = await Promise.all([
     import('./keep-his-lifts'), import('./mesocycle-edit'), import('./settle-week'), import('./ceiling-reconcile'), import('./late-pregnancy-hold'),
   ])
-  const profileFor = profileForWeeks(o.profile, o.context, weeks, o.planCreatedAt, o.today)
+  const profileFor = profileForWeeks(withTrainingBase(o.profile, o.context.trainingBaseWeeks), o.context, weeks, o.planCreatedAt, o.today)
   const planCalibrates = calibrates(weeks)
   const out: MesocycleWeek[] = []
   for (const week of weeks) {
@@ -52,6 +54,7 @@ export async function holdHardStops(weeks: MesocycleWeek[], written: DayGuard, o
       if (now && JSON.stringify(now) !== JSON.stringify(d)) continue
       w = settleWeek(w, d.day, weekProfile, { weekBalance: false }).week
     }
+    w = await healthDoseOnWeek(w, open, weekProfile, planCalibrates, latePregnancyHold(o.profile, weeks, o.planCreatedAt))
     out.push(JSON.stringify(w.days) === before ? week : w)
   }
   const isWritten = (weekNumber: number, dayName: string) => weekNumber >= o.liveWeek && written(weekNumber, dayName)

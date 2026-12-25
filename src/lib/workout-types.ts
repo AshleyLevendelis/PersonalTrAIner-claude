@@ -19,6 +19,7 @@ import { WORKOUT_TYPE_WORDS as W } from './coach-voice'
 import { easyCardioOnly, healthCautionApplies, isPregnant } from './health-conditions'
 import { healthLeavesOut } from './health-training'
 import { knownLevelOf } from './training-level'
+import { PUSH_LADDER, pushRung, tooHardYet } from './first-block'
 import { getExerciseEntry, isBallisticMovement, isContraindicatedFor, INJURED_JOINTS, movementFamilyOverrides, type ExerciseEntry } from './exercise-db'
 import { estimateDaySeconds, getSessionMaximumSeconds } from './session-duration'
 import { isHeavyLegDay, withinHardDayBudget, dayIndex, hardSportDays, easedConditioning, easedPlanned } from './hard-days'
@@ -57,7 +58,7 @@ import { jumpsHeldBack, bmiOf } from './jump-gates'
 
 const LADDERS = {
   lower: ['Air Squat', 'Reverse Lunge (Bodyweight)', 'Goblet Squats', 'Step-Ups (Bodyweight)', 'Dumbbell Reverse Lunge', 'Walking Lunges'],
-  push: ['Incline Push-Ups', 'Knee Push-Ups', 'Push-Ups', 'Decline Push-Ups'],
+  push: ['Wall Push-Ups', 'Incline Push-Ups', 'Knee Push-Ups', 'Push-Ups', 'Decline Push-Ups'],
   pull: ['Seated Cable Row', 'Dumbbell Rows', 'Single-Arm Kettlebell Row', 'Inverted Row', 'Towel Row', 'Band Lat Pulldown'],
   hinge: ['Kettlebell Swings', 'Kettlebell Swing (Heavy)'],
   trunk: ['Dead Bug', 'Plank', 'Bird Dog', 'Side Plank', 'Plank Shoulder Taps'],
@@ -137,6 +138,17 @@ export function barredByBan(name: string, exclusions: readonly string[]): boolea
   if (exclusions.length === 0) return false
   const key = banKey(name)
   return exclusions.some(x => x === name || banKey(x) === key)
+}
+
+/**
+ * A STATION STARTS WHERE HIS LIFTS START (first-block.ts; the review of wave 1, 25 Dec 2026): a 130 kg beginner pressed off
+ * the wall in his session and did incline push-ups for timed rounds in the circuit after it. Timed work is done fast and
+ * tired, so a station is never a version his lifting has not reached: his push-up rung for the block, and no more.
+ */
+export function stationBeyondHim(name: string, p: Prof, blockIndex: number): boolean {
+  const who = p as Parameters<typeof tooHardYet>[0]
+  const rung = pushRung(who, blockIndex), at = (PUSH_LADDER as readonly string[]).indexOf(name)
+  return tooHardYet(who, { name, parent: getExerciseEntry(name)?.parent ?? null }, blockIndex) || (rung != null && at > rung)
 }
 
 /** The pool the formats and jumps may draw from: his pool, every station gate applied. */
@@ -279,7 +291,7 @@ export function withWorkoutTypes(days: WorkoutDay[], profile: Prof & Pick<UserPr
   const picks = enjoyedTrainingOf(profile)
   if (picks.length === 0) return days
   // Every station and jump from the GATED pool (the hard stops above), never the raw one.
-  const ctx: WorkoutTypesCtx = { ...rawCtx, pool: gatedPool(rawCtx.pool, profile) }
+  const ctx: WorkoutTypesCtx = { ...rawCtx, pool: new Set([...gatedPool(rawCtx.pool, profile)].filter(n => !stationBeyondHim(n, profile, rawCtx.blockIndex))) }
   let out = days.map(d => d)
 
   // 1. CLASSES: a class-style session on its own day (the day liftingDaysFor took out of lifting).

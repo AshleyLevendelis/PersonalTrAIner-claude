@@ -2271,6 +2271,24 @@ function resolveParentOneRepMaxKg(lift: LiftFamily, profile: UserProfile): numbe
 }
 
 /**
+ * A HELD SQUAT FOR A LIGHT LIFTER (25 Dec 2026, plans-to-nine wave 1; the lead's CSCS decision: a stand-in for a bar squat is a
+ * working load, never a 2-4 kg toy). A goblet squat's 0.35 of the back squat, and a dumbbell front squat's 0.4, are a strong
+ * lifter's: the arms give out holding the weight long before the legs do. Someone who squats 26 kg is not limited by holding
+ * 12, so below what arms hold easily (HELD_SQUAT_ARM_LIMIT_KG, as a max) the share is the legs' own 0.55, and it falls back
+ * to the table's as the squat grows. Above a squat max of about 63 kg nothing changes. Never while a stated squat prices it.
+ */
+const HELD_SQUAT_SHARE = 0.55
+const HELD_SQUAT_ARM_LIMIT_KG = 22
+/** The lightest a held squat is worth doing in a testing week, where the estimate is above it. */
+const LIGHTEST_HELD_SQUAT_KG = 6
+function heldSquatFactor(entry: ExerciseEntry, profile: UserProfile): number {
+  const table = entry.name === 'Dumbbell Front Squat' ? 0.4 : categorize(entry) === 'goblet_squat' ? 0.35 : null
+  if (table == null) return 1
+  const squat = resolveParentOneRepMaxKg('squat', profile)
+  return squat > 0 ? Math.max(1, Math.min(HELD_SQUAT_SHARE * squat, HELD_SQUAT_ARM_LIMIT_KG) / (table * squat)) : 1
+}
+
+/**
  * Resolves a COMPOUND standards category (a real lift, or a derived-family
  * scale of one) to the 1RM the standards model implies for this profile.
  * percentOf1RM() then converts that into an actual working weight for the
@@ -2424,6 +2442,16 @@ function withReadableLevel(profile: UserProfile): UserProfile {
   return { ...profile, training_experience: (level ?? 'beginner') as TrainingExperience }
 }
 
+/**
+ * THE LINE BEHIND A LIFT'S WEIGHT: the level's general words, then the number's own basis. A HOLD WITH NO WEIGHT has no weight to pick,
+ * no reps to count and no tempo to slow (the review of wave 1, 25 Dec 2026: a still cushion squeeze told a beginner "the weight is
+ * too heavy"), so it gets its own words.
+ */
+export function loadGuidance(general: string, entry: ExerciseEntry | undefined, basis: string): string {
+  if (entry?.prescription_type === 'time' && !isExternallyLoaded(entry)) return 'Hold still and keep breathing normally. Stop when your position slips; when the top of the range feels steady, add a few seconds.'
+  return `${general} ${basis}`
+}
+
 export function prescribeLoad(
   entry: ExerciseEntry,
   profile: UserProfile,
@@ -2561,6 +2589,7 @@ export function prescribeLoad(
     }
     // A lighter variant takes its share of the price, here and nowhere else (see variantPriceFraction).
     estimate *= variantPriceFraction(entry)
+    if (!fromKnownWeight) estimate *= heldSquatFactor(entry, profile)
     // A lift that works a joint on the injuries list starts lighter (15 Nov 2026, his ruling for a knee).
     estimate *= flaggedJointLoadFactor(entry, profile)
 
@@ -2583,7 +2612,7 @@ export function prescribeLoad(
       // FROM 60, AT MOST 0.70 (the lead's review of b1575ff, MUST 4; CSCS, mine): tendon and joint tolerance falls faster
       // with age than the strength tables do, and an overclaimed level costs more to an older trainee, so an
       // intermediate or advanced lifter from 60 tests at the novice's margin. A beginner keeps 0.55.
-      estimate *= testingWeekFactor(profile)
+      estimate = Math.max(estimate * testingWeekFactor(profile), heldSquatFactor(entry, profile) > 1 ? Math.min(estimate, LIGHTEST_HELD_SQUAT_KG) : 0)
     }
 
     // A per-side prescription is half the standard's total — two-implement
@@ -2656,7 +2685,10 @@ export function prescribeLoad(
     // Never BELOW the week before for the rounding alone: where the nearest plate to the estimate is the week before's,
     // that week holds (a real drop of the estimate, a plate or more, still comes down).
     const prevPlate = options.unverifiedPreviousLoadingWeekKg != null ? roundToPlate(options.unverifiedPreviousLoadingWeekKg, mode) : null
-    const arrivedDown = roundDownToPlate(estimate, mode)
+    // (...unless a step down is over a quarter of a light weight: a 3.6 kg estimate held at 2 for sixteen weeks is not a
+    // hold, it is nearly half the lift gone. The nearest plate stands there, a few hundred grams past the estimate.)
+    const downPlate = roundDownToPlate(estimate, mode)
+    const arrivedDown = downPlate < estimate * 0.75 ? roundToPlate(estimate, mode) : downPlate
     rounded = backstopBinds ? roundDownToPlate(estimate, mode)
       : rampArrived ? (prevPlate != null && arrivedDown < prevPlate && roundToPlate(estimate, mode) >= prevPlate ? prevPlate : arrivedDown)
       : roundToPlate(estimate, mode)
